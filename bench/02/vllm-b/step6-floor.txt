@@ -1,0 +1,32 @@
+=== STEP 6 floor-classifier idle latency, Tier B, 20 requests 2026-09-04T17:07:41+00:00 ===
+server: up tier-b @ 127.0.0.1:8004, otherwise idle, Tier A up and idle on 8000
+floor k=0 ttft=0.101s total=0.197s completion_tokens=3 verdict='RESPOND'
+floor k=1 ttft=0.185s total=0.288s completion_tokens=3 verdict='RESPOND'
+floor k=2 ttft=0.136s total=0.288s completion_tokens=4 verdict='SILENT'
+floor k=3 ttft=0.185s total=0.333s completion_tokens=4 verdict='SILENT'
+floor k=4 ttft=0.137s total=0.288s completion_tokens=4 verdict='SILENT'
+floor k=5 ttft=0.190s total=0.345s completion_tokens=4 verdict='SILENT'
+floor k=6 ttft=0.135s total=0.232s completion_tokens=3 verdict='RESPOND'
+floor k=7 ttft=0.141s total=0.288s completion_tokens=4 verdict='SILENT'
+floor k=8 ttft=0.143s total=0.290s completion_tokens=4 verdict='SILENT'
+floor k=9 ttft=0.191s total=0.335s completion_tokens=4 verdict='SILENT'
+floor k=10 ttft=0.187s total=0.331s completion_tokens=4 verdict='SILENT'
+floor k=11 ttft=0.192s total=0.335s completion_tokens=4 verdict='SILENT'
+floor k=12 ttft=0.145s total=0.288s completion_tokens=4 verdict='SILENT'
+floor k=13 ttft=0.138s total=0.286s completion_tokens=4 verdict='SILENT'
+floor k=14 ttft=0.189s total=0.283s completion_tokens=3 verdict='RESPOND'
+floor k=15 ttft=0.136s total=0.238s completion_tokens=3 verdict='RESPOND'
+floor k=16 ttft=0.140s total=0.286s completion_tokens=4 verdict='SILENT'
+floor k=17 ttft=0.139s total=0.288s completion_tokens=4 verdict='SILENT'
+floor k=18 ttft=0.191s total=0.334s completion_tokens=4 verdict='SILENT'
+floor k=19 ttft=0.191s total=0.333s completion_tokens=4 verdict='SILENT'
+
+http://127.0.0.1:8004  model=tier-b  n=20
+IDLE server, no deadline: floor TTFT mean 0.160s median 0.144s min 0.101s max 0.192s
+floor total  mean 0.294s median 0.288s min 0.197s max 0.345s
+completion_tokens [3, 3, 4, 4, 4, 4, 3, 4, 4, 4, 4, 4, 4, 4, 3, 3, 4, 4, 4, 4]
+
+task 01 Tier A, same probe, 10 requests (bench/01/runs/final-60m/floor-probe-idle.txt):
+  TTFT mean 0.402s median 0.417s min 0.289s max 0.426s
+  total mean 0.537s median 0.550s
+  -> this server is 0.40x Tier A on TTFT and 0.55x on total

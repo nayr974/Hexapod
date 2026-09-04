@@ -1,0 +1,65 @@
+==========================================================================
+loadgen summary -- task 02 Part D, robot-shaped load
+==========================================================================
+model            tier-a
+base_url         http://127.0.0.1:8000/v1
+tier B           tier-b at http://127.0.0.1:8004/v1
+routing          interactive=tier-a  ambient=tier-b  scene=tier-b  floor=tier-b
+floor deadline   1 s
+priority mode    send
+duration         1800 s requested, 1800.0 s elapsed (first 60 s excluded from stats)
+started/ended    2026-09-04T18:04:16.796+00:00 -> 2026-09-04T18:34:16.819+00:00
+host/python      gx10-1 / 3.12.14
+options          ignore_eos=False enable_thinking_false=True on=interactive,ambient,scene,floor
+
+-- headline ---------------------------------------------------
+interactive TTFT p50        4.904 s
+interactive TTFT p95        5.030 s
+interactive TTFT warm p50   4.904 s
+interactive TTFT warm p95   5.030 s
+interactive decode p50      12.04 tok/s
+ambient TTFT p50            0.378 s
+scene TTFT p50              0.381 s
+floor timeouts              0 of 58 (0 %), deadline 1 s on tier-b
+warm =                      interactive turns with seq >= 2, i.e. every turn after the first two of the run
+background TTFT p50 by target
+  tier-b    ambient 0.378 s  floor 0.475 s  scene 0.381 s
+
+-- per stream (post-warmup) -----------------------------------
+stream      target      n  ok  err  t/o   ttftP50   ttftP95   decP50  promptP50  cachedP50
+interactive tier-a     58  58    0    0     4.904     5.030     12.0      15324      11200
+ambient     tier-b    174 174    0    0     0.378     0.782     19.3       4761       3168
+scene       tier-b     87  87    0    0     0.381     0.795     21.2       1043        528
+floor       tier-b     58  58    0    0     0.475     0.607     12.5        525          0
+
+totals: 390 requests (377 scored), 0 errors, 0 timeouts
+
+-- vLLM /metrics deltas over the run ---------------------------
+[tier-a]
+  61 samples over 1800.0 s from http://127.0.0.1:8000/metrics
+  prefix cache  hits 673600  queries 919275  hit rate 0.7328
+  spec decode   accepted 1380  draft 2781  acceptance 0.4962
+    vllm:spec_decode_num_accepted_tokens_per_pos_created{position="0"} 0
+    vllm:spec_decode_num_accepted_tokens_per_pos_created{position="1"} 0
+    vllm:spec_decode_num_accepted_tokens_per_pos_created{position="2"} 0
+    vllm:spec_decode_num_accepted_tokens_per_pos_total{position="0"} 662
+    vllm:spec_decode_num_accepted_tokens_per_pos_total{position="1"} 460
+    vllm:spec_decode_num_accepted_tokens_per_pos_total{position="2"} 258
+  preemptions   0
+[tier-b]
+  61 samples over 1800.0 s from http://127.0.0.1:8004/metrics
+  prefix cache  hits 614592  queries 982518  hit rate 0.6255
+  spec decode   not exported by this server (no speculator)
+  preemptions   0
+
+-- prompt sizes (words = tokens * 0.75) ---------------
+  interactive_system_prefix      63296 B  ~ 16000 tok (nominal 16000)
+  interactive_volatile_tail       6260 B  ~  1500 tok (nominal 1500)
+  ambient_system_prefix          16042 B  ~  4000 tok (nominal 4000)
+  ambient_volatile_brief          4265 B  ~   989 tok (nominal 1000)
+  scene_system                     766 B  ~   149 tok
+  scene_text                      1970 B  ~   500 tok (nominal 500)
+  floor_system                     613 B  ~   145 tok
+  floor_prompt                    1316 B  ~   300 tok (nominal 300)
+  scene_image_png                 8476 B  640x480  crc32 0xc6250a8b
+==========================================================================

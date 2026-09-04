@@ -1,0 +1,190 @@
+=== docker pull nvcr.io/nvidia/vllm:26.08-py3 ===
+started: 2026-09-04T21:28:49+00:00
+26.08-py3: Pulling from nvidia/vllm
+0b613318ea87: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+006b2f0b2d16: Pulling fs layer
+c321fb1f65c9: Pulling fs layer
+e5f07761507e: Pulling fs layer
+054414d5bcb8: Pulling fs layer
+c321fb1f65c9: Waiting
+e5f07761507e: Waiting
+054414d5bcb8: Waiting
+8a4722421aeb: Pulling fs layer
+2e1cc4296931: Pulling fs layer
+8a4722421aeb: Waiting
+78e409cb4509: Pulling fs layer
+78e409cb4509: Waiting
+2e1cc4296931: Waiting
+438ea8cf7c6b: Pulling fs layer
+066c4afa53b6: Pulling fs layer
+438ea8cf7c6b: Waiting
+29475426a964: Pulling fs layer
+9d347c2856ec: Pulling fs layer
+9b7c9c20e6ce: Pulling fs layer
+066c4afa53b6: Waiting
+9b7c9c20e6ce: Waiting
+30a8821a3b4d: Pulling fs layer
+30a8821a3b4d: Waiting
+c6e62dc70db9: Pulling fs layer
+c509e5664864: Pulling fs layer
+c509e5664864: Waiting
+97c6a9bd6277: Pulling fs layer
+c6e62dc70db9: Waiting
+e6f23427214c: Pulling fs layer
+63116fa45bca: Pulling fs layer
+244f9cfe3e77: Pulling fs layer
+12efeab6c172: Pulling fs layer
+4a4fe2fba7ce: Pulling fs layer
+61915fa1bfa5: Pulling fs layer
+20c2be765ed3: Pulling fs layer
+dca4779df32f: Pulling fs layer
+61258e0b4aee: Pulling fs layer
+bd0293f55fe3: Pulling fs layer
+63116fa45bca: Waiting
+6650ef0d90e0: Pulling fs layer
+244f9cfe3e77: Waiting
+12efeab6c172: Waiting
+16fcb9a18003: Pulling fs layer
+69c3b4c79458: Pulling fs layer
+20c2be765ed3: Waiting
+4a4fe2fba7ce: Waiting
+61915fa1bfa5: Waiting
+dca4779df32f: Waiting
+baa12d7eaff1: Pulling fs layer
+bd0293f55fe3: Waiting
+3678f21f8183: Pulling fs layer
+97c6a9bd6277: Waiting
+e6f23427214c: Waiting
+baa12d7eaff1: Waiting
+6650ef0d90e0: Waiting
+8f6099f0474d: Pulling fs layer
+16fcb9a18003: Waiting
+3678f21f8183: Waiting
+61258e0b4aee: Waiting
+8f6099f0474d: Waiting
+4f4fb700ef54: Verifying Checksum
+4f4fb700ef54: Download complete
+006b2f0b2d16: Verifying Checksum
+006b2f0b2d16: Download complete
+0b613318ea87: Download complete
+c321fb1f65c9: Download complete
+8a4722421aeb: Download complete
+2e1cc4296931: Verifying Checksum
+2e1cc4296931: Download complete
+78e409cb4509: Verifying Checksum
+78e409cb4509: Download complete
+0b613318ea87: Pull complete
+4f4fb700ef54: Pull complete
+006b2f0b2d16: Pull complete
+c321fb1f65c9: Pull complete
+e5f07761507e: Verifying Checksum
+e5f07761507e: Download complete
+054414d5bcb8: Verifying Checksum
+054414d5bcb8: Download complete
+066c4afa53b6: Verifying Checksum
+066c4afa53b6: Download complete
+9d347c2856ec: Verifying Checksum
+9d347c2856ec: Download complete
+29475426a964: Verifying Checksum
+29475426a964: Download complete
+438ea8cf7c6b: Verifying Checksum
+438ea8cf7c6b: Download complete
+9b7c9c20e6ce: Download complete
+30a8821a3b4d: Verifying Checksum
+30a8821a3b4d: Download complete
+e5f07761507e: Pull complete
+c6e62dc70db9: Verifying Checksum
+c6e62dc70db9: Download complete
+e6f23427214c: Verifying Checksum
+e6f23427214c: Download complete
+63116fa45bca: Verifying Checksum
+63116fa45bca: Download complete
+054414d5bcb8: Pull complete
+8a4722421aeb: Pull complete
+2e1cc4296931: Pull complete
+78e409cb4509: Pull complete
+244f9cfe3e77: Verifying Checksum
+244f9cfe3e77: Download complete
+438ea8cf7c6b: Pull complete
+066c4afa53b6: Pull complete
+29475426a964: Pull complete
+9d347c2856ec: Pull complete
+9b7c9c20e6ce: Pull complete
+12efeab6c172: Verifying Checksum
+12efeab6c172: Download complete
+30a8821a3b4d: Pull complete
+97c6a9bd6277: Verifying Checksum
+97c6a9bd6277: Download complete
+61915fa1bfa5: Verifying Checksum
+61915fa1bfa5: Download complete
+20c2be765ed3: Verifying Checksum
+20c2be765ed3: Download complete
+4a4fe2fba7ce: Verifying Checksum
+4a4fe2fba7ce: Download complete
+dca4779df32f: Verifying Checksum
+dca4779df32f: Download complete
+61258e0b4aee: Verifying Checksum
+61258e0b4aee: Download complete
+c6e62dc70db9: Pull complete
+bd0293f55fe3: Verifying Checksum
+bd0293f55fe3: Download complete
+16fcb9a18003: Verifying Checksum
+16fcb9a18003: Download complete
+6650ef0d90e0: Verifying Checksum
+6650ef0d90e0: Download complete
+baa12d7eaff1: Verifying Checksum
+baa12d7eaff1: Download complete
+3678f21f8183: Verifying Checksum
+3678f21f8183: Download complete
+8f6099f0474d: Verifying Checksum
+8f6099f0474d: Download complete
+c509e5664864: Verifying Checksum
+c509e5664864: Download complete
+c509e5664864: Pull complete
+97c6a9bd6277: Pull complete
+e6f23427214c: Pull complete
+63116fa45bca: Pull complete
+244f9cfe3e77: Pull complete
+69c3b4c79458: Verifying Checksum
+69c3b4c79458: Download complete
+12efeab6c172: Pull complete
+4a4fe2fba7ce: Pull complete
+61915fa1bfa5: Pull complete
+20c2be765ed3: Pull complete
+dca4779df32f: Pull complete
+61258e0b4aee: Pull complete
+bd0293f55fe3: Pull complete
+6650ef0d90e0: Pull complete
+16fcb9a18003: Pull complete
+69c3b4c79458: Pull complete
+baa12d7eaff1: Pull complete
+3678f21f8183: Pull complete
+8f6099f0474d: Pull complete
+Digest: sha256:4b16878dc624fc3dcef3d9cf13564c148b602698219c846f275012d49cdb3b56
+Status: Downloaded newer image for nvcr.io/nvidia/vllm:26.08-py3
+nvcr.io/nvidia/vllm:26.08-py3
+	Command being timed: "sg docker -c docker pull nvcr.io/nvidia/vllm:26.08-py3"
+	User time (seconds): 0.23
+	System time (seconds): 0.22
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 4:32.30
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 26660
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 3
+	Minor (reclaiming a frame) page faults: 3289
+	Voluntary context switches: 12518
+	Involuntary context switches: 122
+	Swaps: 0
+	File system inputs: 1352
+	File system outputs: 40
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+finished: 2026-09-04T21:33:21+00:00

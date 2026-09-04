@@ -1,0 +1,29 @@
+=== STEP 7b: is --reasoning-parser qwen3 doing work? 2026-09-04T17:09:59+00:00 ===
+--- thinking ON (no chat_template_kwargs) ---
+content         : '\n\nYes'
+reasoning_content: ''
+usage           : {"prompt_tokens": 19, "total_tokens": 197, "completion_tokens": 178, "prompt_tokens_details": {"cached_tokens": 0, "created_cache_tokens": 0, "multimodal_tokens": null}, "completion_tokens_details": {"reasoning_tokens": 174}}
+
+--- thinking OFF (chat_template_kwargs enable_thinking=false, as loadgen sends) ---
+content         : 'Yes'
+reasoning_content: ''
+usage           : {"prompt_tokens": 21, "total_tokens": 23, "completion_tokens": 2, "prompt_tokens_details": {"cached_tokens": 0, "created_cache_tokens": 0, "multimodal_tokens": null}, "completion_tokens_details": {"reasoning_tokens": 0}}
+
+--- full message object, thinking ON (which field holds the reasoning?) ---
+role               assistant
+content            
+
+Yes
+refusal            None
+annotations        None
+audio              None
+function_call      None
+reasoning          Thinking Process:
+
+1.  **Analyze the Request:**
+    *   Question: "Is 17 prime?"
+    *   Constraint: "One word."
+
+2.  **Determine the Fact:**
+    *   Is 17 a prime number?
+    *   Definition of prime: A natural number gr...

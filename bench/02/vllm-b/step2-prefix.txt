@@ -1,0 +1,12 @@
+=== STEP 2 verification 2026-09-04T17:03:09+00:00 ===
+--- warmup (absorb JIT spike) ---
+warmup interactive16k status=200   4.23s prompt_tokens=15352 completion_tokens=32
+warmup small        status=200   0.40s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   1.41s prompt_tokens=1041 completion_tokens=24
+
+--- probe_b.py prefix (two identical ambient-appraiser prompts) ---
+prompt: system=3000 words + user=742 words (ambient appraiser shape)
+run 1: 2.560s prompt_tokens=4763 completion_tokens=37 cached_tokens=0
+run 2: 1.877s prompt_tokens=4763 completion_tokens=37 cached_tokens=4752
+metrics: vllm:prefix_cache_queries_total{engine="0",model_name="tier-b"} 25937.0
+metrics: vllm:prefix_cache_hits_total{engine="0",model_name="tier-b"} 4752.0

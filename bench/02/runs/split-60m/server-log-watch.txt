@@ -1,0 +1,11 @@
+# server log growth and error grep for split-60m
+# before: bench/02/logs/vllm-a-simul.log=1333 lines, bench/02/logs/vllm-b-final.log=745 lines
+# after:  2145 / 1917
+
+== tier-a (bench/02/logs/vllm-a-simul.log), lines 1334..2145 ==
+$ tail -n +1334 bench/02/logs/vllm-a-simul.log | grep -inE 'error|traceback|out of memory|oom|cuda error|abort|exception|restart|preempt'
+(no matches)
+
+== tier-b (bench/02/logs/vllm-b-final.log), lines 746..1917 ==
+$ tail -n +746 bench/02/logs/vllm-b-final.log | grep -inE 'error|traceback|out of memory|oom|cuda error|abort|exception|restart|preempt'
+(no matches)

@@ -2,13 +2,20 @@
 """Part E warm-up: 3 requests (16k interactive-shaped, small, image) after a
 server restart, so the first-request Triton/FlashInfer JIT spike never lands
 inside a timed run. Reuses loadgen's own prompt builders."""
-import sys, time, json
+import os, sys, time, json
 sys.path.insert(0, "/home/ryan/Repos/Hexapod/bench/01")
 import httpx
 import loadgen as L
 
-BASE = "http://127.0.0.1:8000/v1"
-MODEL = "tier-a"
+# Task 02 Part A/B: BASE and MODEL are now env-overridable so the same warm-up
+# can be run against Tier B (127.0.0.1:8004, "tier-b") as well as Tier A. The
+# defaults are exactly task 01's values, so `python bench/01/warmup.py` with no
+# environment is unchanged. Same variable names as bench/01/vllm/probe.py.
+#   VLLM_BASE=http://127.0.0.1:8004 SERVED=tier-b python bench/01/warmup.py
+BASE = os.environ.get("VLLM_BASE", "http://127.0.0.1:8000").rstrip("/")
+if not BASE.endswith("/v1"):
+    BASE += "/v1"
+MODEL = os.environ.get("SERVED", "tier-a")
 
 def post(name, body):
     t0 = time.monotonic()

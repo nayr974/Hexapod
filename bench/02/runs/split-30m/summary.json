@@ -1,0 +1,263 @@
+{
+  "config": {
+    "base_url": "http://127.0.0.1:8000/v1",
+    "model": "tier-a",
+    "tier_b_base_url": "http://127.0.0.1:8004/v1",
+    "tier_b_model": "tier-b",
+    "routing": {
+      "interactive": "tier-a",
+      "ambient": "tier-b",
+      "scene": "tier-b",
+      "floor": "tier-b"
+    },
+    "floor_deadline_s": 1.0,
+    "priority_mode": "send",
+    "duration_s": 1800.0,
+    "warmup_s": 60.0,
+    "ignore_eos": false,
+    "enable_thinking_false_sent": true,
+    "enable_thinking_false_streams": [
+      "interactive",
+      "ambient",
+      "scene",
+      "floor"
+    ],
+    "started": "2026-09-04T18:04:16.796+00:00",
+    "ended": "2026-09-04T18:34:16.819+00:00",
+    "elapsed_s": 1800.0,
+    "prompt_seed": "0x5eed12340001",
+    "words_per_token_assumption": 0.75,
+    "python": "3.12.14",
+    "host": "gx10-1",
+    "cadence_s": {
+      "interactive": 30.0,
+      "ambient": 10.0,
+      "scene": 20.0,
+      "floor": 30.0,
+      "floor_offset": 2.0
+    }
+  },
+  "prompt_sizes": {
+    "interactive_system_prefix": {
+      "bytes": 63296,
+      "words": 12000,
+      "approx_tokens": 16000,
+      "nominal_tokens": 16000
+    },
+    "interactive_volatile_tail": {
+      "bytes": 6260,
+      "words": 1125,
+      "approx_tokens": 1500,
+      "nominal_tokens": 1500
+    },
+    "ambient_system_prefix": {
+      "bytes": 16042,
+      "words": 3000,
+      "approx_tokens": 4000,
+      "nominal_tokens": 4000
+    },
+    "ambient_volatile_brief": {
+      "bytes": 4265,
+      "words": 742,
+      "approx_tokens": 989,
+      "nominal_tokens": 1000
+    },
+    "scene_system": {
+      "bytes": 766,
+      "words": 112,
+      "approx_tokens": 149,
+      "nominal_tokens": 0
+    },
+    "scene_text": {
+      "bytes": 1970,
+      "words": 375,
+      "approx_tokens": 500,
+      "nominal_tokens": 500
+    },
+    "floor_system": {
+      "bytes": 613,
+      "words": 109,
+      "approx_tokens": 145,
+      "nominal_tokens": 0
+    },
+    "floor_prompt": {
+      "bytes": 1316,
+      "words": 225,
+      "approx_tokens": 300,
+      "nominal_tokens": 300
+    },
+    "scene_image_png": {
+      "bytes": 8476,
+      "data_url_bytes": 11326,
+      "resolution": "640x480",
+      "crc32": "0xc6250a8b",
+      "note": "deterministic: identical bytes on every run"
+    }
+  },
+  "headline": {
+    "interactive_ttft_p50": 4.904003,
+    "interactive_ttft_p95": 5.029551,
+    "interactive_ttft_warm_p50": 4.904003,
+    "interactive_ttft_warm_p95": 5.029551,
+    "interactive_decode_tok_s_p50": 12.03655,
+    "ambient_ttft_p50": 0.377883,
+    "scene_ttft_p50": 0.38139,
+    "background_ttft_p50_by_target": {
+      "tier-b": {
+        "ambient": 0.377883,
+        "scene": 0.38139,
+        "floor": 0.474545
+      }
+    },
+    "floor_target": "tier-b",
+    "floor_deadline_s": 1.0,
+    "floor_timeouts": 0,
+    "floor_requests": 58,
+    "floor_timeout_rate": 0.0,
+    "warm_definition": "interactive turns with seq >= 2, i.e. every turn after the first two of the run"
+  },
+  "per_stream": {
+    "interactive": {
+      "target": "tier-a",
+      "target_base_url": "http://127.0.0.1:8000/v1",
+      "requests": 58,
+      "requests_including_warmup": 60,
+      "completed": 58,
+      "errors": 0,
+      "timeouts": 0,
+      "non_200": 0,
+      "ttft_p50": 4.904003,
+      "ttft_p95": 5.029551,
+      "total_p50": 8.074413,
+      "decode_tok_s_p50": 12.03655,
+      "completion_tokens_p50": 39.5,
+      "prompt_tokens_p50": 15324.0,
+      "cached_tokens_p50": 11200.0,
+      "cached_token_ratio": 0.731
+    },
+    "ambient": {
+      "target": "tier-b",
+      "target_base_url": "http://127.0.0.1:8004/v1",
+      "requests": 174,
+      "requests_including_warmup": 180,
+      "completed": 174,
+      "errors": 0,
+      "timeouts": 0,
+      "non_200": 0,
+      "ttft_p50": 0.377883,
+      "ttft_p95": 0.78151,
+      "total_p50": 2.458478,
+      "decode_tok_s_p50": 19.27535,
+      "completion_tokens_p50": 41.0,
+      "prompt_tokens_p50": 4761.0,
+      "cached_tokens_p50": 3168.0,
+      "cached_token_ratio": 0.6653
+    },
+    "scene": {
+      "target": "tier-b",
+      "target_base_url": "http://127.0.0.1:8004/v1",
+      "requests": 87,
+      "requests_including_warmup": 90,
+      "completed": 87,
+      "errors": 0,
+      "timeouts": 0,
+      "non_200": 0,
+      "ttft_p50": 0.38139,
+      "ttft_p95": 0.794745,
+      "total_p50": 4.152231,
+      "decode_tok_s_p50": 21.222,
+      "completion_tokens_p50": 80.0,
+      "prompt_tokens_p50": 1043.0,
+      "cached_tokens_p50": 528.0,
+      "cached_token_ratio": 0.5061
+    },
+    "floor": {
+      "target": "tier-b",
+      "target_base_url": "http://127.0.0.1:8004/v1",
+      "requests": 58,
+      "requests_including_warmup": 60,
+      "completed": 58,
+      "errors": 0,
+      "timeouts": 0,
+      "non_200": 0,
+      "ttft_p50": 0.474545,
+      "ttft_p95": 0.607454,
+      "total_p50": 0.785986,
+      "decode_tok_s_p50": 12.5014,
+      "completion_tokens_p50": 4.0,
+      "prompt_tokens_p50": 525.0,
+      "cached_tokens_p50": 0.0,
+      "cached_token_ratio": 0.0
+    }
+  },
+  "totals": {
+    "requests": 390,
+    "requests_scored": 377,
+    "errors": 0,
+    "timeouts": 0
+  },
+  "vllm_metrics": {
+    "available": true,
+    "target": "tier-a",
+    "url": "http://127.0.0.1:8000/metrics",
+    "samples": 61,
+    "window_s": 1800.0,
+    "prefix_cache_hits_delta": 673600.0,
+    "prefix_cache_queries_delta": 919275.0,
+    "prefix_cache_hit_rate": 0.7328,
+    "spec_decode_available": true,
+    "spec_decode_accepted_delta": 1380.0,
+    "spec_decode_draft_delta": 2781.0,
+    "spec_decode_acceptance_rate": 0.4962,
+    "spec_decode_accepted_per_pos_delta": {
+      "vllm:spec_decode_num_accepted_tokens_per_pos_total{position=\"0\"}": 662.0,
+      "vllm:spec_decode_num_accepted_tokens_per_pos_total{position=\"1\"}": 460.0,
+      "vllm:spec_decode_num_accepted_tokens_per_pos_total{position=\"2\"}": 258.0,
+      "vllm:spec_decode_num_accepted_tokens_per_pos_created{position=\"0\"}": 0.0,
+      "vllm:spec_decode_num_accepted_tokens_per_pos_created{position=\"1\"}": 0.0,
+      "vllm:spec_decode_num_accepted_tokens_per_pos_created{position=\"2\"}": 0.0
+    },
+    "preemptions_delta": 0.0,
+    "servers": {
+      "tier-a": {
+        "available": true,
+        "target": "tier-a",
+        "url": "http://127.0.0.1:8000/metrics",
+        "samples": 61,
+        "window_s": 1800.0,
+        "prefix_cache_hits_delta": 673600.0,
+        "prefix_cache_queries_delta": 919275.0,
+        "prefix_cache_hit_rate": 0.7328,
+        "spec_decode_available": true,
+        "spec_decode_accepted_delta": 1380.0,
+        "spec_decode_draft_delta": 2781.0,
+        "spec_decode_acceptance_rate": 0.4962,
+        "spec_decode_accepted_per_pos_delta": {
+          "vllm:spec_decode_num_accepted_tokens_per_pos_total{position=\"0\"}": 662.0,
+          "vllm:spec_decode_num_accepted_tokens_per_pos_total{position=\"1\"}": 460.0,
+          "vllm:spec_decode_num_accepted_tokens_per_pos_total{position=\"2\"}": 258.0,
+          "vllm:spec_decode_num_accepted_tokens_per_pos_created{position=\"0\"}": 0.0,
+          "vllm:spec_decode_num_accepted_tokens_per_pos_created{position=\"1\"}": 0.0,
+          "vllm:spec_decode_num_accepted_tokens_per_pos_created{position=\"2\"}": 0.0
+        },
+        "preemptions_delta": 0.0
+      },
+      "tier-b": {
+        "available": true,
+        "target": "tier-b",
+        "url": "http://127.0.0.1:8004/metrics",
+        "samples": 61,
+        "window_s": 1800.0,
+        "prefix_cache_hits_delta": 614592.0,
+        "prefix_cache_queries_delta": 982518.0,
+        "prefix_cache_hit_rate": 0.6255,
+        "spec_decode_available": false,
+        "spec_decode_accepted_delta": null,
+        "spec_decode_draft_delta": null,
+        "spec_decode_acceptance_rate": null,
+        "spec_decode_accepted_per_pos_delta": null,
+        "preemptions_delta": 0.0
+      }
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+ "battery_version": 1,
+ "endpoint": "http://127.0.0.1:8000",
+ "model_id": "tier-a",
+ "method": "two-call delta, temperature 0, max_tokens 80/680",
+ "results": [
+  {
+   "probe": "math (EN, eval-style)",
+   "tok_s": null
+  },
+  {
+   "probe": "code (EN)",
+   "tok_s": 22.9
+  },
+  {
+   "probe": "code (DE)",
+   "tok_s": 20.0
+  },
+  {
+   "probe": "technical explain (FR)",
+   "tok_s": 19.0
+  },
+  {
+   "probe": "reasoning (FR)",
+   "tok_s": 25.2
+  },
+  {
+   "probe": "free prose (EN)",
+   "tok_s": 17.1
+  },
+  {
+   "probe": "free prose (FR)",
+   "tok_s": 17.0
+  },
+  {
+   "probe": "free prose (DE)",
+   "tok_s": 16.2
+  }
+ ]
+}

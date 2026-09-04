@@ -1,0 +1,2 @@
+run=split-60m loadgen_pid=856413 gpu_sample_pid=856359 driver_start=2026-09-04T18:37:00+00:00 duration=3600 extra_args=--tier-b-base-url http://127.0.0.1:8004/v1 --tier-b-model tier-b
+END_ISO=2026-09-04T19:37:58+00:00

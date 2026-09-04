@@ -1,0 +1,433 @@
+--- bench/01/loadgen.py	2026-09-04 08:20:06.369800405 +0000
++++ bench/02/loadgen.py	2026-09-04 16:48:29.003936877 +0000
+@@ -1,5 +1,14 @@
+ #!/usr/bin/env python3
+-"""Robot-shaped load generator for task 01 Part E (GX10 / GB10, Tier A vLLM).
++"""Robot-shaped load generator for task 02 Part D (GX10 / GB10, Tier A + B).
++
++Task 02 copy of bench/01/loadgen.py. Two additions, no other behaviour change:
++  * --tier-b-base-url / --tier-b-model: send the ambient, scene and floor
++    streams to Tier B and keep the interactive stream on Tier A. Every record
++    in requests.jsonl carries the target it went to, the summary reports
++    background TTFT by target, and /metrics is scraped from both servers.
++  * --floor-deadline (default 1.0 s), replacing the hard-coded constant.
++Everything below this line is task 01's, unchanged.
++
+ 
+ Models the brain's real traffic (REWRITE-PLAN.md 6.1, RRROBOT-ONDEVICE-REVIEW.md
+ section 2) against an OpenAI-compatible vLLM server. Four independent asyncio
+@@ -73,6 +82,9 @@
+                               # across runs, processes and machines
+ 
+ STREAMS = ("interactive", "ambient", "scene", "floor")
++# the three background streams that move to Tier B when --tier-b-base-url is
++# given; the interactive turn always stays on Tier A
++TIER_B_STREAMS = ("ambient", "scene", "floor")
+ 
+ # nominal token budgets, from Part E of docs/tasks/01-gx10-baseline-and-tier-a.md
+ TOK_INTERACTIVE_PREFIX = 16000
+@@ -93,7 +105,7 @@
+ PERIOD_FLOOR = 30.0
+ OFFSET_FLOOR = 2.0  # +2 s from the interactive turn
+ 
+-FLOOR_DEADLINE_S = 1.0
++FLOOR_DEADLINE_S = 1.0  # default only; --floor-deadline is the live value
+ METRICS_PERIOD_S = 30.0
+ 
+ SCENE_W, SCENE_H = 640, 480
+@@ -975,6 +987,45 @@
+             ^ ((k + 1) * 0x9E3779B97F4A7C15)) & M64
+ 
+ 
++def _server(target: str, base_url: str, model: str) -> dict:
++    base = base_url.rstrip("/")
++    root = base[:-3].rstrip("/") if base.endswith("/v1") else base
++    return {"target": target, "base_url": base, "model": model,
++            "chat_url": base + "/chat/completions",
++            "metrics_url": root + "/metrics"}
++
++
++def build_routes(args):
++    """-> (servers, routes). Without --tier-b-base-url every stream goes to
++    Tier A, exactly as in task 01. With it, ambient, scene and floor go to
++    Tier B and interactive stays on Tier A."""
++    tier_a = _server("tier-a", args.base_url, args.model)
++    servers = [tier_a]
++    routes = {s: tier_a for s in STREAMS}
++    if getattr(args, "tier_b_base_url", None):
++        tier_b = _server("tier-b", args.tier_b_base_url,
++                         args.tier_b_model or args.model)
++        servers.append(tier_b)
++        for s in TIER_B_STREAMS:
++            routes[s] = tier_b
++    return servers, routes
++
++
++def routing_lines(servers, routes) -> list:
++    """The routing table, printed by --dry-run and at the top of a real run."""
++    out = [f"routing ({len(servers)} server"
++           f"{'s' if len(servers) > 1 else ''}):",
++           f"    {'stream':<12}{'target':<9}{'model':<18}endpoint"]
++    for s in STREAMS:
++        r = routes[s]
++        out.append(f"    {s:<12}{r['target']:<9}{r['model']:<18}"
++                   f"{r['chat_url']}")
++    for sv in servers:
++        out.append(f"    {'/metrics':<12}{sv['target']:<9}{'':<18}"
++                   f"{sv['metrics_url']}")
++    return out
++
++
+ # --------------------------------------------------------------------------
+ # the runner
+ # --------------------------------------------------------------------------
+@@ -982,16 +1033,18 @@
+ class LoadGen:
+     def __init__(self, args) -> None:
+         self.args = args
+-        self.base_url = args.base_url.rstrip("/")
+-        root = (self.base_url[:-3].rstrip("/")
+-                if self.base_url.endswith("/v1") else self.base_url)
+-        self.metrics_url = root + "/metrics"
+-        self.chat_url = self.base_url + "/chat/completions"
++        self.servers, self.routes = build_routes(args)
++        self.base_url = self.servers[0]["base_url"]
++        self.metrics_url = self.servers[0]["metrics_url"]
++        self.chat_url = self.servers[0]["chat_url"]
++        self.floor_deadline = float(args.floor_deadline)
+         self.out = os.path.abspath(args.out) if args.out else None
+         self.records: list[dict] = []
+         self.jsonl = None
+         self.metrics_fp = None
+-        self.metrics_samples: list[tuple[float, dict]] = []
++        # one sample list per server, keyed by target
++        self.metrics_samples: dict[str, list[tuple[float, dict]]] = {
++            sv["target"]: [] for sv in self.servers}
+         self.t0 = 0.0
+         self.started_wall = time.time()
+         self.ended_wall = self.started_wall
+@@ -1011,14 +1064,15 @@
+                     MAXTOK_SCENE, 1, None)
+         if stream == "floor":
+             return (build_floor_messages(rng), MAXTOK_FLOOR, 1,
+-                    FLOOR_DEADLINE_S)
++                    self.floor_deadline)
+         raise ValueError(stream)
+ 
+     # ---- one request ---------------------------------------------------
+     async def fire(self, client, stream: str, k: int) -> None:
+         messages, max_tokens, priority, deadline = self.build_request(stream, k)
++        route = self.routes[stream]
+         body = {
+-            "model": self.args.model,
++            "model": route["model"],
+             "messages": messages,
+             "max_tokens": max_tokens,
+             "temperature": 0.7 if stream == "interactive" else 0.0,
+@@ -1050,6 +1104,9 @@
+         rec = {
+             "stream": stream,
+             "seq": k,
++            "target": route["target"],
++            "target_base_url": route["base_url"],
++            "target_model": route["model"],
+             "ts": iso(time.time()),
+             "t_rel_s": round(sent - self.t0, 3),
+             "warmup": (sent - self.t0) < self.args.warmup,
+@@ -1067,7 +1124,8 @@
+         }
+ 
+         try:
+-            coro = self._stream_once(client, body, rec, deadline, sent)
++            coro = self._stream_once(client, body, rec, deadline, sent,
++                                     route["chat_url"])
+             if deadline is not None:
+                 await asyncio.wait_for(coro, timeout=deadline)
+             else:
+@@ -1094,12 +1152,13 @@
+                 rec["completion_tokens"] / (rec["total_s"] - rec["ttft_s"]), 4)
+         self.emit(rec)
+ 
+-    async def _stream_once(self, client, body, rec, deadline, sent) -> None:
++    async def _stream_once(self, client, body, rec, deadline, sent,
++                           chat_url=None) -> None:
+         headers = {"Content-Type": "application/json"}
+         if self.args.api_key:
+             headers["Authorization"] = f"Bearer {self.args.api_key}"
+         timeout = deadline if deadline is not None else self.args.timeout
+-        async with client.stream("POST", self.chat_url, json=body,
++        async with client.stream("POST", chat_url or self.chat_url, json=body,
+                                  headers=headers, timeout=timeout) as resp:
+             rec["http_status"] = resp.status_code
+             if resp.status_code != 200:
+@@ -1191,8 +1250,12 @@
+         await self.scrape(client)
+ 
+     async def scrape(self, client) -> None:
++        for sv in self.servers:
++            await self.scrape_one(client, sv)
++
++    async def scrape_one(self, client, sv: dict) -> None:
+         try:
+-            r = await client.get(self.metrics_url, timeout=10.0)
++            r = await client.get(sv["metrics_url"], timeout=10.0)
+             if r.status_code != 200:
+                 return
+             text = r.text
+@@ -1201,13 +1264,14 @@
+         ts = time.time()
+         if self.metrics_fp is not None:
+             self.metrics_fp.write(
+-                f"# ==== loadgen sample ts={iso(ts)} "
++                f"# ==== loadgen sample target={sv['target']} "
++                f"url={sv['metrics_url']} ts={iso(ts)} "
+                 f"t_rel_s={round(time.monotonic() - self.t0, 1)} ====\n")
+             self.metrics_fp.write(text)
+             if not text.endswith("\n"):
+                 self.metrics_fp.write("\n")
+             self.metrics_fp.flush()
+-        self.metrics_samples.append((ts, parse_prom(text)))
++        self.metrics_samples[sv["target"]].append((ts, parse_prom(text)))
+ 
+     async def progress_loop(self) -> None:
+         """One line a minute, and never a reason for the run to outlive
+@@ -1256,7 +1320,11 @@
+         print(f"loadgen: {self.args.model} at {self.chat_url}, "
+               f"priority-mode={self.args.priority_mode}, "
+               f"duration={self.args.duration:g}s, "
+-              f"warmup={self.args.warmup:g}s, out={self.out}", flush=True)
++              f"warmup={self.args.warmup:g}s, "
++              f"floor-deadline={self.floor_deadline:g}s, out={self.out}",
++              flush=True)
++        for line in routing_lines(self.servers, self.routes):
++            print("  " + line, flush=True)
+ 
+         limits = httpx.Limits(max_connections=32, max_keepalive_connections=32)
+         async with httpx.AsyncClient(limits=limits) as client:
+@@ -1343,6 +1411,8 @@
+             ct = [r["cached_tokens"] for r in good
+                   if r["cached_tokens"] is not None]
+             per_stream[name] = {
++                "target": self.routes[name]["target"],
++                "target_base_url": self.routes[name]["base_url"],
+                 "requests": len(rs),
+                 "requests_including_warmup": len(sel(recs, name)),
+                 "completed": len(good),
+@@ -1377,6 +1447,14 @@
+                 [r["decode_tok_s"] for r in ok(inter)], 0.50),
+             "ambient_ttft_p50": per_stream["ambient"]["ttft_p50"],
+             "scene_ttft_p50": per_stream["scene"]["ttft_p50"],
++            # ambient/scene/floor TTFT p50 grouped by the server they went to
++            "background_ttft_p50_by_target": {
++                self.routes[n]["target"]: {
++                    m: per_stream[m]["ttft_p50"] for m in TIER_B_STREAMS
++                    if self.routes[m]["target"] == self.routes[n]["target"]}
++                for n in TIER_B_STREAMS},
++            "floor_target": self.routes["floor"]["target"],
++            "floor_deadline_s": self.floor_deadline,
+             "floor_timeouts": floor_to,
+             "floor_requests": n_floor,
+             "floor_timeout_rate": (round(floor_to / n_floor, 4)
+@@ -1389,6 +1467,11 @@
+             "config": {
+                 "base_url": self.base_url,
+                 "model": self.args.model,
++                "tier_b_base_url": self.args.tier_b_base_url,
++                "tier_b_model": (self.routes["ambient"]["model"]
++                                 if len(self.servers) > 1 else None),
++                "routing": {s: self.routes[s]["target"] for s in STREAMS},
++                "floor_deadline_s": self.floor_deadline,
+                 "priority_mode": self.args.priority_mode,
+                 "duration_s": self.args.duration,
+                 "warmup_s": self.args.warmup,
+@@ -1426,19 +1509,31 @@
+         }
+ 
+     def metric_deltas(self) -> dict:
+-        if not self.metrics_samples:
++        """Task 01's shape for Tier A at the top level (so bench/01's
++        compare_runs.py still reads it), plus every server under
++        ["servers"][target]."""
++        per = {sv["target"]: self.server_deltas(sv) for sv in self.servers}
++        out = dict(per["tier-a"])
++        out["servers"] = per
++        return out
++
++    def server_deltas(self, sv: dict) -> dict:
++        samples = self.metrics_samples[sv["target"]]
++        if not samples:
+             return {"available": False,
++                    "target": sv["target"],
+                     "note": f"no /metrics sample scraped from "
+-                            f"{self.metrics_url}"}
+-        first_ts, first = self.metrics_samples[0]
+-        last_ts, last = self.metrics_samples[-1]
++                            f"{sv['metrics_url']}"}
++        first_ts, first = samples[0]
++        last_ts, last = samples[-1]
+         out = {
+             "available": True,
+-            "url": self.metrics_url,
+-            "samples": len(self.metrics_samples),
++            "target": sv["target"],
++            "url": sv["metrics_url"],
++            "samples": len(samples),
+             "window_s": round(last_ts - first_ts, 1),
+         }
+-        if len(self.metrics_samples) < 2:
++        if len(samples) < 2:
+             out["note"] = ("only one sample scraped; deltas equal the absolute "
+                            "counters at that moment")
+ 
+@@ -1458,6 +1553,9 @@
+ 
+         acc = d("vllm:spec_decode_num_accepted_tokens_total")
+         draft = d("vllm:spec_decode_num_draft_tokens_total")
++        # a server without a speculator (Tier B is expected to be one) simply
++        # does not export these; that is not an error
++        out["spec_decode_available"] = draft is not None
+         out["spec_decode_accepted_delta"] = acc
+         out["spec_decode_draft_delta"] = draft
+         out["spec_decode_acceptance_rate"] = (round(acc / draft, 4)
+@@ -1557,6 +1655,10 @@
+                 "scene": int(3600 / PERIOD_SCENE),
+                 "floor": int(3600 / PERIOD_FLOOR)}
+     print(f"  requests per hour: {per_hour} (total {sum(per_hour.values())})")
++    print(f"  floor deadline: {args.floor_deadline:g} s")
++    print()
++    for line in routing_lines(*build_routes(args)):
++        print("  " + line)
+     if args.out:
+         os.makedirs(args.out, exist_ok=True)
+         p = os.path.join(args.out, "prompt_sizes.json")
+@@ -1594,10 +1696,16 @@
+ def render_summary(s: dict) -> str:
+     c, h, m = s["config"], s["headline"], s["vllm_metrics"]
+     L = ["=" * 74,
+-         "loadgen summary -- task 01 Part E, robot-shaped load",
++         "loadgen summary -- task 02 Part D, robot-shaped load",
+          "=" * 74,
+          f"model            {c['model']}",
+          f"base_url         {c['base_url']}",
++         f"tier B           " + (f"{c['tier_b_model']} at {c['tier_b_base_url']}"
++                                 if c.get("tier_b_base_url")
++                                 else "not used (all four streams on Tier A)"),
++         f"routing          "
++         + "  ".join(f"{k}={v}" for k, v in c["routing"].items()),
++         f"floor deadline   {c['floor_deadline_s']:g} s",
+          f"priority mode    {c['priority_mode']}",
+          f"duration         {c['duration_s']:g} s requested, "
+          f"{c['elapsed_s']} s elapsed (first {c['warmup_s']:g} s excluded "
+@@ -1622,15 +1730,22 @@
+          f"floor timeouts              {h['floor_timeouts']} of "
+          f"{h['floor_requests']} "
+          f"({fmt((h['floor_timeout_rate'] or 0) * 100, ' %', 2)}), "
+-         f"deadline {FLOOR_DEADLINE_S:g} s",
+-         f"warm =                      {h['warm_definition']}",
+-         "",
+-         "-- per stream (post-warmup) -----------------------------------",
+-         f"{'stream':<12}{'n':>4}{'ok':>4}{'err':>5}{'t/o':>5}{'ttftP50':>10}"
+-         f"{'ttftP95':>10}{'decP50':>9}{'promptP50':>11}{'cachedP50':>11}"]
++         f"deadline {h['floor_deadline_s']:g} s on {h['floor_target']}",
++         f"warm =                      {h['warm_definition']}"]
++    L.append("background TTFT p50 by target")
++    for tgt, streams in sorted(h["background_ttft_p50_by_target"].items()):
++        L.append(f"  {tgt:<10}"
++                 + "  ".join(f"{n} {fmt(v, ' s')}"
++                             for n, v in sorted(streams.items())))
++    L += ["",
++          "-- per stream (post-warmup) -----------------------------------",
++          f"{'stream':<12}{'target':<9}{'n':>4}{'ok':>4}{'err':>5}{'t/o':>5}"
++          f"{'ttftP50':>10}{'ttftP95':>10}{'decP50':>9}{'promptP50':>11}"
++          f"{'cachedP50':>11}"]
+     for name in STREAMS:
+         p = s["per_stream"][name]
+-        L.append(f"{name:<12}{p['requests']:>4}{p['completed']:>4}"
++        L.append(f"{name:<12}{p['target']:<9}"
++                 f"{p['requests']:>4}{p['completed']:>4}"
+                  f"{p['errors']:>5}{p['timeouts']:>5}"
+                  f"{fmt(p['ttft_p50']):>10}{fmt(p['ttft_p95']):>10}"
+                  f"{fmt(p['decode_tok_s_p50'], '', 1):>9}"
+@@ -1642,25 +1757,31 @@
+           f"{t['errors']} errors, {t['timeouts']} timeouts",
+           "",
+           "-- vLLM /metrics deltas over the run ---------------------------"]
+-    if not m.get("available"):
+-        L.append(f"  {m.get('note', 'unavailable')}")
+-    else:
+-        L.append(f"  {m['samples']} samples over {m['window_s']} s "
+-                 f"from {m['url']}")
+-        if m.get("note"):
+-            L.append(f"  note: {m['note']}")
++    for tgt, mm in sorted((m.get("servers") or {"tier-a": m}).items()):
++        L.append(f"[{tgt}]")
++        if not mm.get("available"):
++            L.append(f"  {mm.get('note', 'unavailable')}")
++            continue
++        L.append(f"  {mm['samples']} samples over {mm['window_s']} s "
++                 f"from {mm['url']}")
++        if mm.get("note"):
++            L.append(f"  note: {mm['note']}")
+         L.append(f"  prefix cache  hits "
+-                 f"{fmt(m['prefix_cache_hits_delta'], '', 0)}  queries "
+-                 f"{fmt(m['prefix_cache_queries_delta'], '', 0)}  hit rate "
+-                 f"{fmt(m['prefix_cache_hit_rate'], '', 4)}")
+-        L.append(f"  spec decode   accepted "
+-                 f"{fmt(m['spec_decode_accepted_delta'], '', 0)}  draft "
+-                 f"{fmt(m['spec_decode_draft_delta'], '', 0)}  acceptance "
+-                 f"{fmt(m['spec_decode_acceptance_rate'], '', 4)}")
+-        for k, v in sorted((m.get("spec_decode_accepted_per_pos_delta")
+-                            or {}).items()):
+-            L.append(f"    {k} {fmt(v, '', 0)}")
+-        L.append(f"  preemptions   {fmt(m['preemptions_delta'], '', 0)}")
++                 f"{fmt(mm['prefix_cache_hits_delta'], '', 0)}  queries "
++                 f"{fmt(mm['prefix_cache_queries_delta'], '', 0)}  hit rate "
++                 f"{fmt(mm['prefix_cache_hit_rate'], '', 4)}")
++        if not mm.get("spec_decode_available"):
++            L.append("  spec decode   not exported by this server "
++                     "(no speculator)")
++        else:
++            L.append(f"  spec decode   accepted "
++                     f"{fmt(mm['spec_decode_accepted_delta'], '', 0)}  draft "
++                     f"{fmt(mm['spec_decode_draft_delta'], '', 0)}  acceptance "
++                     f"{fmt(mm['spec_decode_acceptance_rate'], '', 4)}")
++            for k, v in sorted((mm.get("spec_decode_accepted_per_pos_delta")
++                                or {}).items()):
++                L.append(f"    {k} {fmt(v, '', 0)}")
++        L.append(f"  preemptions   {fmt(mm['preemptions_delta'], '', 0)}")
+     L += ["",
+           f"-- prompt sizes (words = tokens * "
+           f"{c['words_per_token_assumption']}) ---------------"]
+@@ -1686,6 +1807,21 @@
+     p.add_argument("--base-url", default="http://127.0.0.1:8000/v1",
+                    help="OpenAI-compatible base URL (default: %(default)s)")
+     p.add_argument("--model", required=True, help="model name to request")
++    p.add_argument("--tier-b-base-url", default=None,
++                   help="Tier B's OpenAI-compatible base URL, e.g. "
++                        "http://127.0.0.1:8004/v1. When given, the ambient, "
++                        "scene and floor streams go to Tier B and the "
++                        "interactive stream stays on Tier A; both servers are "
++                        "scraped for /metrics and every requests.jsonl record "
++                        "carries its target. Omit for the all-on-A control "
++                        "run, which then behaves exactly as task 01's.")
++    p.add_argument("--tier-b-model", default=None,
++                   help="model name to request on Tier B (default: --model)")
++    p.add_argument("--floor-deadline", type=float, default=FLOOR_DEADLINE_S,
++                   help="hard client deadline in seconds for the floor "
++                        "classifier stream; a fire that has not produced a "
++                        "first content token by then is recorded as a timeout "
++                        "(default: %(default)s)")
+     p.add_argument("--api-key", default=os.environ.get("VLLM_API_KEY", ""),
+                    help="bearer token, if the server needs one")
+     p.add_argument("--priority-mode", choices=("send", "omit"), default="send",
+@@ -1705,8 +1841,8 @@
+                         "summary.json and summary.txt")
+     p.add_argument("--timeout", type=float, default=120.0,
+                    help="client timeout for the non-floor streams "
+-                        f"(default: %(default)s s); floor always uses "
+-                        f"{FLOOR_DEADLINE_S:g} s")
++                        "(default: %(default)s s); floor always uses "
++                        "--floor-deadline")
+     p.add_argument("--ignore-eos", action="store_true",
+                    help="send vLLM's ignore_eos so every reply is exactly "
+                         "max_tokens long (steadier decode tok/s; off by "

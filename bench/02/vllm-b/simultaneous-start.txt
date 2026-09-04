@@ -1,0 +1,104 @@
+=== Simultaneous-start test (task 02 Part B; RRRobot's 'sequential engine start' rule as a hypothesis) ===
+when: 2026-09-04T17:12:29+00:00
+hypothesis under test: does the SECOND engine fail on free memory when both are started at once?
+
+--- before: both up (control) ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        96Gi       1.3Gi       703Mi        25Gi        25Gi
+stopping both by PID (NOT pkill -f: the pattern matches the calling shell, see ladder.md)
+both stopped at 2026-09-04T17:12:39+00:00
+(no vllm processes)
+
+--- free -h with NEITHER server up ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       6.9Gi        91Gi       535Mi        25Gi       114Gi
+Swap:           15Gi       1.2Gi        14Gi
+
+=== SIMULTANEOUS START: both launched back-to-back, no wait between them ===
+T0=2026-09-04T17:12:46+00:00
+detached: pgid 604376 -> /home/ryan/Repos/Hexapod/bench/02/logs/vllm-a-simul.log
+detached: pgid 604417 -> /home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-simul.log
+the real server PID is the '(APIServer pid=N)' line in that log; record it.
+both launch commands returned at 2026-09-04T17:12:46+00:00
+gap between the two launches: see the two 'when' lines in the logs
+when     : 2026-09-04T17:12:46+00:00
+when     : 2026-09-04T17:12:46+00:00
+
+=== RESULT: the SECOND engine FAILED. The RRRobot sequential-start rule holds on this box. ===
+checked at 2026-09-04T17:14:56+00:00
+
+Tier A (gmu 0.50, launched 17:12:46): still loading weights, survived and went on to serve.
+Tier B (gmu 0.20, launched 17:12:46): DIED during memory profiling.
+
+It did NOT fail on the startup free-memory guard that task 01 hit
+("Free memory on device ... is less than desired GPU memory utilization").
+Both processes passed that check, because at 17:12:46 neither had allocated anything.
+It failed one step later, in KV-cache sizing, with a NEGATIVE pool:
+
+  (EngineCore pid=604712) INFO 09-04 17:14:06 [gpu_model_runner.py:5515] Model loading took 8.61 GiB memory and 59.491797 seconds
+  (EngineCore pid=604712) INFO 09-04 17:14:15 [gpu_worker.py:578] Available KV cache memory: -21.04 GiB
+  (EngineCore pid=604712) ERROR 09-04 17:14:15 [core.py:1346] ValueError: No available memory for the cache blocks.
+      Try increasing `gpu_memory_utilization` when initializing the engine ...
+      ... vllm/v1/core/kv_cache_utils.py, line 738, in _check_enough_kv_cache_memory
+  (APIServer pid=604417) RuntimeError: Engine core initialization failed. See root cause above.
+
+Mechanism. vLLM 0.28.0 sizes the KV pool as
+    pool = gpu_memory_utilization * TOTAL  -  (everything the device reports as consumed at profile time)
+On a unified-memory part 'the device' is the whole box, so Tier A's 21.81 GiB of
+weights, still streaming in at 17:14:15, were charged to Tier B's 24.33 GiB budget.
+0.20 * 121.63 GiB = 24.33 GiB minus what the profiler saw = -21.04 GiB.
+
+Two consequences worth writing into deploy/:
+  1. Start order is a hard dependency, not a preference. The second engine must not
+     profile until the first is DONE loading. Waiting on the first's /health endpoint
+     is the cheap, correct barrier (systemd: After= plus a health-gated ExecStartPre).
+  2. The failure is silent-ish and misleading: the error text says 'try increasing
+     gpu_memory_utilization', which is exactly the wrong fix here. Raising Tier B's
+     fraction while Tier A is loading makes the collision worse, not better.
+
+--- state right after the failure ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        47Gi        41Gi       616Mi        34Gi        73Gi
+604376 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4
+
+=== RESTORE: sequential start (Tier A first, wait for /health, then Tier B) ===
+Tier A healthy at 2026-09-04T17:16:42+00:00 (launched 17:12:46)
+(EngineCore pid=604751) INFO 09-04 17:16:17 [gpu_worker.py:578] Available KV cache memory: 36.21 GiB
+(EngineCore pid=604751) INFO 09-04 17:16:17 [kv_cache_utils.py:1869] GPU KV cache size: 815,689 tokens, Maximum concurrency for 65,536 tokens per request: 12.45x
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        73Gi        18Gi       623Mi        31Gi        48Gi
+now starting Tier B, T0=2026-09-04T17:16:42+00:00
+detached: pgid 605850 -> /home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-final.log
+the real server PID is the '(APIServer pid=N)' line in that log; record it.
+Tier B healthy at 2026-09-04T17:18:22+00:00
+(EngineCore pid=606020) INFO 09-04 17:18:05 [gpu_worker.py:578] Available KV cache memory: 11.55 GiB
+(EngineCore pid=606020) INFO 09-04 17:18:05 [kv_cache_utils.py:1869] GPU KV cache size: 308,709 tokens, Maximum concurrency for 16,384 tokens per request: 18.84x
+(EngineCore pid=606020) INFO 09-04 17:18:07 [gpu_worker.py:804] Free memory on device (46.15/121.63 GiB) on startup. Desired GPU memory utilization is (0.2, 24.33 GiB). Actual usage is 11.07 GiB for consumed memory (weights + non-torch), 1.71 GiB for peak activation, and 0.21 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=12017631949` (11.19 GiB) to fit into requested memory, or `--kv-cache-memory=35455624704` (33.02 GiB) to fully utilize gpu memory. Current kv cache memory in use is 11.55 GiB.
+
+--- both up again, sequentially ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        98Gi       1.3Gi       686Mi        23Gi        23Gi
+604376 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4
+605850 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B
+
+--- warm both after the restore ---
+Tier A:
+warmup interactive16k status=200  10.24s prompt_tokens=15352 completion_tokens=32
+warmup small        status=200   0.40s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   1.60s prompt_tokens=1041 completion_tokens=24
+Tier B:
+warmup interactive16k status=200   4.59s prompt_tokens=15352 completion_tokens=32
+warmup small        status=200   0.41s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   1.37s prompt_tokens=1041 completion_tokens=24
+
+=== FINAL STATE, 2026-09-04T17:18:51+00:00 ===
+Tier A: PID 604376  http://127.0.0.1:8000  model tier-a  gmu 0.50  log bench/02/logs/vllm-a-simul.log
+Tier B: PID 605850  http://127.0.0.1:8004  model tier-b  gmu 0.20  log bench/02/logs/vllm-b-final.log
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        99Gi       1.3Gi       709Mi        22Gi        21Gi
+Swap:           15Gi       1.3Gi        14Gi
+MemAvailable:   22923516 kB
+
+verdict: STARTING BOTH AT ONCE FAILS. Sequential start, gated on the first server's
+/health, is REQUIRED on this box. Recorded in deploy/tier-a-vllm.service and
+deploy/tier-b-vllm.service.

@@ -162,7 +162,10 @@ period**: it keeps landing in the same phase of the load cycle and reports mean
 power ~14 W and mean utilisation ~5 %, against 30.8 W mean / 68 W p90 and 47 %
 mean utilisation from a 1 Hz burst taken during the same run. Read the `gpu.csv`
 power and utilisation columns as aliased low; temperature, SM clock and the
-throttle bitmask are unaffected. For a real power figure use
+throttle bitmask are unaffected. **Correction (task 02, Part F): temperature
+and SM clock are aliased too — only the throttle bitmask is unaffected; see
+`docs/results/01-gx10-baseline-and-tier-a.md`, Part E, "The 10 s GPU sampler
+aliases against the ambient stream".** For a real power figure use
 
 ```bash
 nvidia-smi --query-gpu=timestamp,power.draw,temperature.gpu,clocks.sm,utilization.gpu \

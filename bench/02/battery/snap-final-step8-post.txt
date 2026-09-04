@@ -1,0 +1,34 @@
+=== final-step8 / post ===
+when      : 2026-09-04T21:22:41+00:00
+uptime    :  21:22:41 up 15:51,  3 users,  load average: 4.28, 4.73, 5.06
+loadavg   : 4.28 4.73 5.06 21/2128 1129690
+tier-a pid: 1127408
+tier-a up : Fri Sep 4 21:14:29 2026 / elapsed 08:11
+free -h   :
+                 total        used        free      shared  buff/cache   available
+  Mem:           121Gi        98Gi       1.2Gi       705Mi        24Gi        23Gi
+  Swap:           15Gi       1.7Gi        14Gi
+top cpu   :
+  %CPU     PID COMMAND
+   327   42271 gnome-shell
+  93.8 1127629 VLLM::EngineCor
+   9.6   42621 gnome-remote-de
+   7.1 1127408 vllm
+   5.8   43558 firefox
+gpu       : 27.71 W, 60, 2405 MHz, 96 %
+--- /metrics (tier-a) ---
+  vllm:spec_decode_num_drafts_total{engine="0",model_name="tier-a"} 1786.0
+  vllm:spec_decode_num_draft_tokens_total{engine="0",model_name="tier-a"} 12502.0
+  vllm:spec_decode_num_accepted_tokens_total{engine="0",model_name="tier-a"} 4035.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="0"} 1284.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="1"} 854.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="2"} 605.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="3"} 430.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="4"} 344.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="5"} 283.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="6"} 235.0
+  vllm:num_requests_running{engine="0",model_name="tier-a"} 0.0
+  vllm:prefix_cache_queries_total{engine="0",model_name="tier-a"} 17900.0
+  vllm:prefix_cache_hits_total{engine="0",model_name="tier-a"} 0.0
+  vllm:prompt_tokens_total{engine="0",model_name="tier-a"} 17900.0
+  vllm:generation_tokens_total{engine="0",model_name="tier-a"} 5807.0

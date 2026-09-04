@@ -1,0 +1,34 @@
+=== final-step8 / pre ===
+when      : 2026-09-04T21:18:46+00:00
+uptime    :  21:18:46 up 15:47,  3 users,  load average: 3.50, 5.10, 5.27
+loadavg   : 3.50 5.10 5.27 2/2126 1129129
+tier-a pid: 1127408
+tier-a up : Fri Sep 4 21:14:29 2026 / elapsed 04:16
+free -h   :
+                 total        used        free      shared  buff/cache   available
+  Mem:           121Gi        98Gi       1.2Gi       705Mi        24Gi        23Gi
+  Swap:           15Gi       1.7Gi        14Gi
+top cpu   :
+  %CPU     PID COMMAND
+   327   42271 gnome-shell
+  85.9 1127629 VLLM::EngineCor
+  12.7 1127408 vllm
+   9.6   42621 gnome-remote-de
+   5.8   43558 firefox
+gpu       : 13.54 W, 52, 2411 MHz, 5 %
+--- /metrics (tier-a) ---
+  vllm:spec_decode_num_drafts_total{engine="0",model_name="tier-a"} 13.0
+  vllm:spec_decode_num_draft_tokens_total{engine="0",model_name="tier-a"} 91.0
+  vllm:spec_decode_num_accepted_tokens_total{engine="0",model_name="tier-a"} 50.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="0"} 11.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="1"} 10.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="2"} 8.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="3"} 6.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="4"} 6.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="5"} 5.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="6"} 4.0
+  vllm:num_requests_running{engine="0",model_name="tier-a"} 0.0
+  vllm:prefix_cache_queries_total{engine="0",model_name="tier-a"} 16411.0
+  vllm:prefix_cache_hits_total{engine="0",model_name="tier-a"} 0.0
+  vllm:prompt_tokens_total{engine="0",model_name="tier-a"} 16411.0
+  vllm:generation_tokens_total{engine="0",model_name="tier-a"} 64.0

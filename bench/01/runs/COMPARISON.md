@@ -194,7 +194,13 @@ samples during `final-60m`) shows what is actually happening:
 `utilization.gpu` on GB10 reads essentially binary (2-5 % idle, 96 % busy), and
 power tracks it: ~14 W idle, ~68 W under a forward pass. **The 1 Hz numbers are
 the ones to quote; the `gpu.csv` power columns for all four runs should be read
-as "aliased low".** The temperature, clock and throttle columns are unaffected
+as "aliased low".** **Correction (task 02, Part F): the temperature and SM
+clock columns below are aliased too (max 66 °C and a 2366 MHz floor in the
+1 Hz burst, not 59 °C / 2405 MHz), and the 2366 MHz floor appears four times,
+not twice; only the throttle bitmask is unaffected — see
+`docs/results/01-gx10-baseline-and-tier-a.md`, Part E, "The 10 s GPU sampler
+aliases against the ambient stream".**
+The temperature, clock and throttle columns are unaffected
 (they move slowly): max 59-65 C, SM clock pinned at 2405 MHz with a 2366 MHz
 floor seen twice, and `clocks_throttle_reasons.active = 0x0` in every one of the
 900 samples across the four runs — **nothing throttled at any point**.

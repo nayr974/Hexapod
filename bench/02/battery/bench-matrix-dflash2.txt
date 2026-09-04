@@ -1,0 +1,13 @@
+Workload matrix v1, endpoint http://127.0.0.1:8000 (model id: tier-a)
+greedy, fresh single-turn prompts, decode net of prefill (two-call delta)
+
+  math (EN, eval-style)   :  43.6 tok/s
+  code (EN)               :  39.9 tok/s
+  code (DE)               :  23.4 tok/s
+  technical explain (FR)  :  23.9 tok/s
+  reasoning (FR)          :  43.1 tok/s
+  free prose (EN)         :  18.5 tok/s
+  free prose (FR)         :  16.8 tok/s
+  free prose (DE)         :  15.3 tok/s
+
+written: bench-matrix-dflash2.json   (post it: results are comparable across engines/boxes)

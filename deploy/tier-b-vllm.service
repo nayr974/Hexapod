@@ -1,0 +1,140 @@
+# Tier B LLM (Qwen3.5-4B, BF16) on vLLM, for gx10-1.
+#
+# ======================= DRAFT - UNTESTED =======================
+# This unit has NEVER been started. It was written from the launch command that
+# task 02 Part B verified by hand (bench/02/vllm-b/ladder.md, "The final
+# configuration"), but systemctl was never run against it: the GX10 session has
+# no sudo, and enabling it as a user unit would have taken port 8004 away from
+# the running server that Part D needs. Treat every directive below as a
+# proposal to review, not as something known to work.
+# ================================================================
+#
+# Intended as a USER unit:
+#   mkdir -p ~/.config/systemd/user
+#   cp deploy/tier-b-vllm.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user start tier-b-vllm
+#   loginctl enable-linger ryan     # so it survives logout
+# As a SYSTEM unit it additionally needs User=/Group= uncommented below and
+# root to install it, which this session does not have.
+#
+# =================== START ORDER AND MEMORY ====================
+# GB10 is a UNIFIED-MEMORY part: Tier A and Tier B share one 121.63 GiB pool,
+# and vLLM's --gpu-memory-utilization is a fraction of that TOTAL, not of what
+# is free. Tier A takes 0.50 and Tier B takes 0.20, which is 0.70 of the box
+# between them.
+#
+# THIS UNIT MUST NOT START WHILE TIER A IS STILL LOADING. Measured, task 02
+# Part B (bench/02/vllm-b/simultaneous-start.txt, logs/vllm-b-simul.log):
+# both engines launched in the same second, 2026-09-04T17:12:46Z, and this one
+# DIED 89 s later --
+#
+#   INFO  [gpu_worker.py:578] Available KV cache memory: -21.04 GiB
+#   ERROR [core.py:1346] ValueError: No available memory for the cache blocks.
+#         Try increasing `gpu_memory_utilization` when initializing the engine
+#   RuntimeError: Engine core initialization failed.
+#
+# It did NOT fail on vLLM's startup guard -- both processes passed that, because
+# at launch neither had allocated anything. It failed one phase later, in KV
+# sizing, which computes
+#     pool = gpu_memory_utilization x TOTAL - (everything consumed at profile time)
+# and on a unified-memory box "everything" includes Tier A's 21.81 GiB of
+# weights, still streaming in. 0.20 x 121.63 GiB minus that is negative.
+#
+# The error text says "try increasing gpu_memory_utilization". That is exactly
+# the wrong fix: a larger fraction here makes the collision worse. Sequence the
+# starts instead. It is also a RACE, so it will not fail every time -- a Tier B
+# that wins the race can size a pool against a half-loaded Tier A and then serve
+# quietly with a KV pool it never intended, which is worse than a crash.
+#
+# After= alone is NOT sufficient: systemd considers a Type=simple service
+# "started" the moment it forks, and Tier A then needs another ~230 s to load
+# weights, compile and capture CUDA graphs. The ExecStartPre below is the real
+# barrier -- it waits for Tier A's /health to answer 200.
+#
+# The same comment is in deploy/tier-a-vllm.service. Start order is
+# tier-a-vllm.service, then this one; stop order is the reverse.
+# ================================================================
+
+[Unit]
+Description=Tier B LLM: Qwen3.5-4B BF16 on vLLM (Hexapod)
+Documentation=file:///home/ryan/Repos/Hexapod/bench/02/vllm-b/ladder.md
+After=network.target tier-a-vllm.service
+Wants=network.target
+# Tier B is useless on its own in the Phase 1 layout (interactive turns are on
+# Tier A), and it must never be the engine that starts first. Requires= would
+# also tear Tier B down whenever Tier A is restarted; that is the intended
+# coupling, but review it before enabling -- a Tier A restart for Part E
+# tuning would then bounce Tier B too.
+#Requires=tier-a-vllm.service
+
+[Service]
+Type=simple
+
+# For a SYSTEM unit, uncomment these two. For a user unit, leave them out.
+#User=ryan
+#Group=ryan
+
+WorkingDirectory=/home/ryan
+
+# HF_HUB_OFFLINE=1 pins the served weights to what is already in the cache: the
+# revision is also pinned on the command line, so this only prevents the Hub
+# being contacted at all. Drop it for the first run on a machine with an empty
+# cache.
+Environment=HF_HUB_OFFLINE=1
+Environment=HF_HOME=/home/ryan/.cache/huggingface
+# ninja and nvcc are resolved by bare name by FlashInfer's JIT. This checkpoint
+# is BF16 and did not trigger an FP4 CUTLASS build on this box (ladder.md,
+# step 1), so the PATH is belt-and-braces here rather than load-bearing as it is
+# for Tier A -- but a future quantized Tier B would need it.
+Environment=PATH=/home/ryan/venvs/vllm/bin:/usr/local/cuda/bin:/usr/local/bin:/usr/bin:/bin
+# VLLM_USE_DEEP_GEMM is deliberately NOT set: task 01 proved it unnecessary for
+# qwen3_5_text on GB10 with vLLM 0.28.0.
+
+# The start-order barrier. See the block at the top of this file. Tier A's cold
+# start was measured at 228-231 s in task 02 Part A and Part B; 600 s leaves
+# room for a cold torch.compile cache. If Tier A is not up, this unit refuses to
+# start rather than racing it.
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 600); do curl -sf -m 2 http://127.0.0.1:8000/health >/dev/null && exit 0; sleep 1; done; echo "tier-a on :8000 did not become healthy in 600 s; refusing to start tier-b (see the start-order comment in this unit)" >&2; exit 1'
+
+ExecStart=/home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B \
+    --host 127.0.0.1 \
+    --port 8004 \
+    --served-model-name tier-b \
+    --revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a \
+    --tensor-parallel-size 1 \
+    --enable-prompt-tokens-details \
+    --gpu-memory-utilization 0.20 \
+    --reasoning-parser qwen3 \
+    --max-model-len 16384 \
+    --max-num-seqs 8 \
+    --enable-prefix-caching \
+    --scheduling-policy priority \
+    --limit-mm-per-prompt '{"image":4}' \
+    --enable-auto-tool-choice \
+    --tool-call-parser qwen3_coder
+
+Restart=on-failure
+RestartSec=15s
+
+# Measured on gx10-1 (bench/02/vllm-b/ladder.md): 181 s cold (first
+# torch.compile for this model), ~100 s warm. No FlashInfer FP4 JIT step, so
+# there is no 160 s one-off the way Tier A has. 600 s is generous; the
+# ExecStartPre wait above is counted against this too, so do not lower it below
+# TimeoutStartSec of Tier A plus this model's own start.
+TimeoutStartSec=900
+TimeoutStopSec=120
+
+# The engine forks worker processes; kill the whole group on stop.
+KillMode=control-group
+KillSignal=SIGTERM
+
+# vLLM reserves ~24 GiB of unified memory here (11.1 GiB weights + non-torch,
+# 11.5 GiB KV pool, ~1.7 GiB peak activation). With Tier A at 0.50 the box sits
+# at 99 GiB used / 21 GiB available. Review this before enabling.
+OOMScoreAdjust=-100
+
+StandardOutput=append:/home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log
+StandardError=append:/home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log
+
+[Install]
+WantedBy=default.target

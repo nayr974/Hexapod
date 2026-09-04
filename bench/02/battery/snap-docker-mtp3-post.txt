@@ -1,0 +1,32 @@
+=== docker-mtp3 / post ===
+when      : 2026-09-04T21:49:33+00:00
+uptime    :  21:49:33 up 16:18,  3 users,  load average: 4.58, 4.13, 4.42
+loadavg   : 4.58 4.13 4.42 2/1998 1173861
+runtime   : docker, nvcr.io/nvidia/vllm:26.08-py3, vLLM 0.27.1+93523f72.dev
+container : 7698fee5e608 vllm-a-step7 Up 12 minutes
+docker run pid: 1170100
+tier-a up : Fri Sep 4 21:36:36 2026 / elapsed 12:56
+free -h   :
+                 total        used        free      shared  buff/cache   available
+  Mem:           121Gi        71Gi       3.9Gi       641Mi        48Gi        50Gi
+  Swap:           15Gi       1.6Gi        14Gi
+top cpu   :
+  %CPU     PID COMMAND
+   329   42271 gnome-shell
+  86.6 1170894 VLLM::EngineCor
+   9.6   42621 gnome-remote-de
+   5.9   43558 firefox
+   4.8 1170207 vllm
+gpu       : 14.24 W, 57, 2405 MHz, 3 %
+--- /metrics (tier-a) ---
+  vllm:spec_decode_num_drafts_total{engine="0",model_name="tier-a"} 2167.0
+  vllm:spec_decode_num_draft_tokens_total{engine="0",model_name="tier-a"} 6501.0
+  vllm:spec_decode_num_accepted_tokens_total{engine="0",model_name="tier-a"} 3594.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="0"} 1644.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="1"} 1137.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="2"} 813.0
+  vllm:num_requests_running{engine="0",model_name="tier-a"} 0.0
+  vllm:prefix_cache_queries_total{engine="0",model_name="tier-a"} 17900.0
+  vllm:prefix_cache_hits_total{engine="0",model_name="tier-a"} 0.0
+  vllm:prompt_tokens_total{engine="0",model_name="tier-a"} 17900.0
+  vllm:generation_tokens_total{engine="0",model_name="tier-a"} 5765.0

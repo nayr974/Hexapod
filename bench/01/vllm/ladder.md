@@ -612,6 +612,11 @@ throughout — unified memory. `free -h` is the only real memory number on this 
 
 ## The server left running for Part E
 
+> **Correction (task 02, Part F): PID 162738 below is stale** — it served only
+> the first Part E run and was stopped at 10:04; the server actually left
+> running is PID 273403, superseding this section — see "The server left
+> running at the end of Part E" in `bench/01/runs/COMPARISON.md`.
+
 Launched 08:13:29 UTC, ready 08:17:14 UTC.
 
 | | |

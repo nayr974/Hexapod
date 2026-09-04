@@ -1,0 +1,810 @@
+# Task 02, Part G step 1: GPU-in-container check on gx10-1
+#
+# Scope: Part G step 1 ONLY. No vLLM server was started or stopped. Nothing
+# outside bench/02/docker/ was touched. No sudo was used or attempted.
+#
+# Box:      gx10-1 (DGX Spark, NVIDIA GB10, arm64, DGX OS / Ubuntu 24.04)
+# Driver:   580.173.02, CUDA 13.0
+# Docker:   server 29.2.1, nvidia-container-toolkit 1.20.0
+# Shell:    predates the docker-group change, so every docker command is run
+#           through `sg docker -c "..."`.
+#
+# Every command below is recorded with its full output, exit status, elapsed
+# time and wall-clock start/finish.
+#
+# $SCRATCH in the transcripts below is a per-session temporary directory
+# outside the repo, used only for intermediate JSON and helper scripts; no
+# recorded result depends on its path.
+
+==============================================================================
+## Step 1a: environment identification
+$ uname -a; echo; id; echo; getent group docker; echo; nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv; echo; dpkg -l | grep -Ei "nvidia-container|docker-ce|containerd" | awk "{print \$1, \$2, \$3}"
+started: 2026-09-04T16:44:26+00:00  (2026-09-04T16:44:26+00:00 UTC)
+------------------------------------------------------------------------------
+Linux gx10-1 6.17.0-1032-nvidia #32-Ubuntu SMP PREEMPT_DYNAMIC Wed Aug 19 17:40:46 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+
+uid=1000(ryan) gid=1000(ryan) groups=1000(ryan),4(adm),27(sudo),29(audio),30(dip),44(video),46(plugdev),100(users),122(lpadmin),993(render)
+
+docker:x:988:ryan
+
+name, driver_version, memory.total [MiB]
+NVIDIA GB10, 580.173.02, [N/A]
+
+ii containerd.io 2.2.1-1~ubuntu.24.04~noble
+ii docker-ce 5:29.2.1-1~ubuntu.24.04~noble
+ii docker-ce-cli 5:29.2.1-1~ubuntu.24.04~noble
+ii libnvidia-container-tools 1.20.0-1
+ii libnvidia-container1:arm64 1.20.0-1
+ii nvidia-container-toolkit 1.20.0-1
+ii nvidia-container-toolkit-base 1.20.0-1
+------------------------------------------------------------------------------
+exit status: 0
+elapsed: .040171163 s
+finished: 2026-09-04T16:44:26+00:00
+
+==============================================================================
+## Step 1b: docker info (full)
+$ sg docker -c "docker info"
+started: 2026-09-04T16:44:33+00:00  (2026-09-04T16:44:33+00:00 UTC)
+------------------------------------------------------------------------------
+Client: Docker Engine - Community
+ Version:    29.2.1
+ Context:    default
+ Debug Mode: false
+ Plugins:
+  buildx: Docker Buildx (Docker Inc.)
+    Version:  v0.31.1
+    Path:     /usr/libexec/docker/cli-plugins/docker-buildx
+  compose: Docker Compose (Docker Inc.)
+    Version:  v5.0.2
+    Path:     /usr/libexec/docker/cli-plugins/docker-compose
+
+Server:
+ Containers: 0
+  Running: 0
+  Paused: 0
+  Stopped: 0
+ Images: 0
+ Server Version: 29.2.1
+ Storage Driver: overlay2
+  Backing Filesystem: extfs
+  Supports d_type: true
+  Using metacopy: false
+  Native Overlay Diff: true
+  userxattr: false
+ Logging Driver: json-file
+ Cgroup Driver: systemd
+ Cgroup Version: 2
+ Plugins:
+  Volume: local
+  Network: bridge host ipvlan macvlan null overlay
+  Log: awslogs fluentd gcplogs gelf journald json-file local splunk syslog
+ CDI spec directories:
+  /etc/cdi
+  /run/cdi
+ Discovered Devices:
+  cdi: nvidia.com/gpu=0
+  cdi: nvidia.com/gpu=GPU-369354c8-7716-2b74-31df-6f2762370846
+  cdi: nvidia.com/gpu=all
+ Swarm: inactive
+ Runtimes: io.containerd.runc.v2 runc
+ Default Runtime: runc
+ Init Binary: docker-init
+ containerd version: dea7da592f5d1d2b7755e3a161be07f43fad8f75
+ runc version: v1.3.4-0-gd6d73eb8
+ init version: de40ad0
+ Security Options:
+  apparmor
+  seccomp
+   Profile: builtin
+  cgroupns
+ Kernel Version: 6.17.0-1032-nvidia
+ Operating System: Ubuntu 24.04.4 LTS
+ OSType: linux
+ Architecture: aarch64
+ CPUs: 20
+ Total Memory: 121.6GiB
+ Name: gx10-1
+ ID: 0a52172d-8d7d-481a-af55-1b48b088d8af
+ Docker Root Dir: /var/lib/docker
+ Debug Mode: false
+ Experimental: false
+ Insecure Registries:
+  127.0.0.0/8
+  ::1/128
+ Live Restore Enabled: false
+ Firewall Backend: iptables
+
+------------------------------------------------------------------------------
+exit status: 0
+elapsed: .045490486 s
+finished: 2026-09-04T16:44:33+00:00
+
+
+==============================================================================
+## Step 1c: docker info --format '{{json .}}', fields relevant to CDI / runtimes / experimental (full JSON saved to scratch; the Runtimes OCI feature blob is elided as noise, only runtime names are shown)
+$ sg docker -c "docker info --format '{{json .}}'" > $SCRATCH/dockerinfo.json; python3 -c '
+import json
+d=json.load(open("$SCRATCH/dockerinfo.json"))
+print("ServerVersion      =", d.get("ServerVersion"))
+print("DefaultRuntime     =", d.get("DefaultRuntime"))
+print("Runtimes (names)   =", sorted(d.get("Runtimes",{}).keys()))
+print("CDISpecDirs        =", d.get("CDISpecDirs","<absent>"))
+print("ExperimentalBuild  =", d.get("ExperimentalBuild","<absent>"))
+print("DiscoveredDevices  =")
+for x in d.get("DiscoveredDevices",[]): print("   ", x)
+print()
+print("--- every top-level key whose name matches /cdi/i ---")
+print([k for k in d if "cdi" in k.lower()])
+'
+started: 2026-09-04T16:45:02+00:00  (2026-09-04T16:45:02+00:00 UTC)
+------------------------------------------------------------------------------
+ServerVersion      = 29.2.1
+DefaultRuntime     = runc
+Runtimes (names)   = ['io.containerd.runc.v2', 'runc']
+CDISpecDirs        = ['/etc/cdi', '/run/cdi']
+ExperimentalBuild  = False
+DiscoveredDevices  =
+    {'Source': 'cdi', 'ID': 'nvidia.com/gpu=0'}
+    {'Source': 'cdi', 'ID': 'nvidia.com/gpu=GPU-369354c8-7716-2b74-31df-6f2762370846'}
+    {'Source': 'cdi', 'ID': 'nvidia.com/gpu=all'}
+
+--- every top-level key whose name matches /cdi/i ---
+['CDISpecDirs']
+------------------------------------------------------------------------------
+exit status: 0
+elapsed: .060099304 s
+finished: 2026-09-04T16:45:02+00:00
+
+==============================================================================
+## Step 1d: is there a /etc/docker/daemon.json?
+$ ls -la /etc/docker/ 2>&1; echo "--- cat daemon.json ---"; cat /etc/docker/daemon.json 2>&1
+started: 2026-09-04T16:45:02+00:00  (2026-09-04T16:45:02+00:00 UTC)
+------------------------------------------------------------------------------
+total 16
+drwxr-xr-x   2 root root  4096 Jul 25  2025 .
+drwxr-xr-x 176 root root 12288 Sep  4 16:27 ..
+--- cat daemon.json ---
+cat: /etc/docker/daemon.json: No such file or directory
+------------------------------------------------------------------------------
+exit status: 1
+elapsed: .004063321 s
+finished: 2026-09-04T16:45:02+00:00
+
+==============================================================================
+## Step 2a: the CDI spec on disk
+$ ls -la /var/run/cdi/ /etc/cdi/ 2>&1; echo; echo "--- readlink /var/run ---"; readlink -f /var/run; echo; echo "--- wc -l /var/run/cdi/nvidia.yaml ---"; wc -l /var/run/cdi/nvidia.yaml; echo; echo "--- head -40 /var/run/cdi/nvidia.yaml ---"; head -40 /var/run/cdi/nvidia.yaml
+started: 2026-09-04T16:45:11+00:00  (2026-09-04T16:45:11+00:00 UTC)
+------------------------------------------------------------------------------
+ls: cannot access '/etc/cdi/': No such file or directory
+/var/run/cdi/:
+total 24
+drwxr-xr-x  2 root root    60 Sep  4 05:30 .
+drwxr-xr-x 52 root root  1460 Sep  4 16:39 ..
+-rw-r--r--  1 root root 21521 Sep  4 05:30 nvidia.yaml
+
+--- readlink /var/run ---
+/run
+
+--- wc -l /var/run/cdi/nvidia.yaml ---
+623 /var/run/cdi/nvidia.yaml
+
+--- head -40 /var/run/cdi/nvidia.yaml ---
+---
+cdiVersion: 0.7.0
+kind: nvidia.com/gpu
+devices:
+    - name: "0"
+      containerEdits:
+        deviceNodes:
+            - path: /dev/nvidia0
+              major: 195
+              fileMode: 438
+              permissions: rwm
+            - path: /dev/dri/card1
+              major: 226
+              minor: 1
+              fileMode: 432
+              permissions: rwm
+              gid: 44
+            - path: /dev/dri/renderD128
+              major: 226
+              minor: 128
+              fileMode: 432
+              permissions: rwm
+              gid: 993
+        hooks:
+            - hookName: createContainer
+              path: /usr/bin/nvidia-cdi-hook
+              args:
+                - nvidia-cdi-hook
+                - create-symlinks
+                - --link
+                - ../card1::/dev/dri/by-path/pci-000f:01:00.0-card
+                - --link
+                - ../renderD128::/dev/dri/by-path/pci-000f:01:00.0-render
+              env:
+                - NVIDIA_CTK_DEBUG=false
+        additionalGids:
+            - 44
+            - 993
+    - name: GPU-369354c8-7716-2b74-31df-6f2762370846
+      containerEdits:
+------------------------------------------------------------------------------
+exit status: 0
+elapsed: .004734219 s
+finished: 2026-09-04T16:45:11+00:00
+
+==============================================================================
+## Step 2b: nvidia-ctk cdi list (unprivileged) + version
+$ nvidia-ctk --version; echo; nvidia-ctk cdi list
+started: 2026-09-04T16:45:11+00:00  (2026-09-04T16:45:11+00:00 UTC)
+------------------------------------------------------------------------------
+NVIDIA Container Toolkit CLI version 1.20.0
+commit: 5505e2f94d9aaa08561490db974ba3cd676af209
+
+time="2026-09-04T16:45:11Z" level=info msg="Found 3 CDI devices"
+nvidia.com/gpu=0
+nvidia.com/gpu=GPU-369354c8-7716-2b74-31df-6f2762370846
+nvidia.com/gpu=all
+------------------------------------------------------------------------------
+exit status: 0
+elapsed: .049076383 s
+finished: 2026-09-04T16:45:11+00:00
+
+==============================================================================
+## Step 3a: does nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04 exist? (manifest inspect, no pull)
+$ sg docker -c "docker manifest inspect nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04"
+started: 2026-09-04T16:45:21+00:00  (2026-09-04T16:45:21+00:00 UTC)
+------------------------------------------------------------------------------
+{
+   "schemaVersion": 2,
+   "mediaType": "application/vnd.docker.distribution.manifest.list.v2+json",
+   "manifests": [
+      {
+         "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+         "size": 1368,
+         "digest": "sha256:351f28235bee49fbfd8eb97819e8e24934ca33b369edc9656c6d5668bc64ed6c",
+         "platform": {
+            "architecture": "arm64",
+            "os": "linux"
+         }
+      },
+      {
+         "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+         "size": 1369,
+         "digest": "sha256:995e80db6d0c3a53d56bd00bba48a0ebd633b67b99a57e16acf9a306e7c744a7",
+         "platform": {
+            "architecture": "amd64",
+            "os": "linux"
+         }
+      }
+   ]
+}
+------------------------------------------------------------------------------
+exit status: 0
+elapsed: 2.101697241 s
+finished: 2026-09-04T16:45:24+00:00
+
+
+==============================================================================
+## Step 3b: arm64 sub-manifest of nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04 (compressed layer sizes)
+$ sg docker -c 'docker manifest inspect nvcr.io/nvidia/cuda@sha256:351f28235bee49fbfd8eb97819e8e24934ca33b369edc9656c6d5668bc64ed6c' | tee $SCRATCH/cuda-arm64.json; echo; echo '--- compressed size ---'; python3 $SCRATCH/sizes.py $SCRATCH/cuda-arm64.json
+started: 2026-09-04T16:45:45+00:00  (2026-09-04T16:45:45+00:00 UTC)
+------------------------------------------------------------------------------
+{
+	"mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+	"schemaVersion": 2,
+	"config": {
+		"mediaType": "application/vnd.docker.container.image.v1+json",
+		"digest": "sha256:bd59924159b366ede44d333b4ba86e8f0021529336f488a7b3506f8f919a0a5e",
+		"size": 11951
+	},
+	"layers": [
+		{
+			"mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+			"digest": "sha256:cc43ec4c13811c515d52d11a6039f3659696499c8782f5f3f601a3fdedf14082",
+			"size": 28860240
+		},
+		{
+			"mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+			"digest": "sha256:c7ba38867e8d046b206969939a5d345ebd47819cebd0cab2ebc03588a122bdbc",
+			"size": 4532539
+		},
+		{
+			"mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+			"digest": "sha256:c88eadd066162cb15485ec40863657a4c067ba748b3edd900c2538f45c76aeb5",
+			"size": 99730896
+		},
+		{
+			"mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+			"digest": "sha256:fd2e70db770294d16caaf4d4d3ff37c95a6984755ba22b3bb82ffb2d54216847",
+			"size": 185
+		},
+		{
+			"mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+			"digest": "sha256:c03b8ec8dd332435fbc4c1fe6eeb6f0e8e8da2dd9d5ddcb50ad14c4a7ebf8939",
+			"size": 6886
+		}
+	]
+}
+
+--- compressed size ---
+config digest : sha256:bd59924159b366ede44d333b4ba86e8f0021529336f488a7b3506f8f919a0a5e
+layers        : 5
+         27.5 MiB  sha256:cc43ec4c13811c515d52d11a6039f3659696499c8782f5f3f601a3fdedf14082
+          4.3 MiB  sha256:c7ba38867e8d046b206969939a5d345ebd47819cebd0cab2ebc03588a122bdbc
+         95.1 MiB  sha256:c88eadd066162cb15485ec40863657a4c067ba748b3edd900c2538f45c76aeb5
+          0.0 MiB  sha256:fd2e70db770294d16caaf4d4d3ff37c95a6984755ba22b3bb82ffb2d54216847
+          0.0 MiB  sha256:c03b8ec8dd332435fbc4c1fe6eeb6f0e8e8da2dd9d5ddcb50ad14c4a7ebf8939
+TOTAL compressed: 133130746 bytes = 127.0 MiB
+------------------------------------------------------------------------------
+exit status: 0
+elapsed: .695635905 s
+finished: 2026-09-04T16:45:46+00:00
+
+==============================================================================
+## Step 3c: pull the image
+$ sg docker -c 'docker pull nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04'
+started: 2026-09-04T16:45:56+00:00  (2026-09-04T16:45:56+00:00 UTC)
+------------------------------------------------------------------------------
+13.0.1-base-ubuntu24.04: Pulling from nvidia/cuda
+cc43ec4c1381: Pulling fs layer
+c7ba38867e8d: Pulling fs layer
+c88eadd06616: Pulling fs layer
+fd2e70db7702: Pulling fs layer
+c03b8ec8dd33: Pulling fs layer
+fd2e70db7702: Waiting
+c03b8ec8dd33: Waiting
+c7ba38867e8d: Verifying Checksum
+c7ba38867e8d: Download complete
+fd2e70db7702: Verifying Checksum
+fd2e70db7702: Download complete
+cc43ec4c1381: Download complete
+c03b8ec8dd33: Verifying Checksum
+c03b8ec8dd33: Download complete
+c88eadd06616: Verifying Checksum
+cc43ec4c1381: Pull complete
+c7ba38867e8d: Pull complete
+c88eadd06616: Pull complete
+fd2e70db7702: Pull complete
+c03b8ec8dd33: Pull complete
+Digest: sha256:f8ef28f579ea42a44b415d2c5d46f788e6a9b395c6c83f2929416e1fc192c143
+Status: Downloaded newer image for nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04
+nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04
+------------------------------------------------------------------------------
+exit status: 0
+elapsed: 5.660679037 s
+finished: 2026-09-04T16:46:01+00:00
+
+==============================================================================
+## Step 3d: local image digest, arch and on-disk size
+$ sg docker -c 'docker images nvcr.io/nvidia/cuda --digests'; echo; sg docker -c "docker image inspect nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04 --format 'Id: {{.Id}}{{println}}RepoDigests: {{.RepoDigests}}{{println}}Arch: {{.Architecture}}/{{.Os}}{{println}}Size (uncompressed): {{.Size}} bytes'"
+started: 2026-09-04T16:46:01+00:00  (2026-09-04T16:46:01+00:00 UTC)
+------------------------------------------------------------------------------
+REPOSITORY            TAG                       DIGEST                                                                    IMAGE ID       CREATED         SIZE
+nvcr.io/nvidia/cuda   13.0.1-base-ubuntu24.04   sha256:f8ef28f579ea42a44b415d2c5d46f788e6a9b395c6c83f2929416e1fc192c143   bd59924159b3   12 months ago   415MB
+
+Id: sha256:bd59924159b366ede44d333b4ba86e8f0021529336f488a7b3506f8f919a0a5e
+RepoDigests: [nvcr.io/nvidia/cuda@sha256:f8ef28f579ea42a44b415d2c5d46f788e6a9b395c6c83f2929416e1fc192c143]
+Arch: arm64/linux
+Size (uncompressed): 415213500 bytes
+------------------------------------------------------------------------------
+exit status: 0
+elapsed: .025462906 s
+finished: 2026-09-04T16:46:01+00:00
+
+==============================================================================
+## Step 4a: CDI path -- docker run --device nvidia.com/gpu=all ... nvidia-smi
+$ sg docker -c 'docker run --rm --device nvidia.com/gpu=all nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04 nvidia-smi'
+started: 2026-09-04T16:46:12+00:00  (2026-09-04T16:46:12+00:00 UTC)
+------------------------------------------------------------------------------
+Fri Sep  4 16:46:12 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   42C    P0             11W /  N/A  | Not Supported          |      2%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+------------------------------------------------------------------------------
+exit status: 0
+elapsed: .471333639 s
+finished: 2026-09-04T16:46:12+00:00
+
+==============================================================================
+## Step 4b: legacy path -- docker run --gpus all ... nvidia-smi
+##   (predicted to FAIL because no nvidia runtime is registered -- the prediction
+##    was WRONG, it PASSED: Docker 29.2.1 satisfies --gpus from the CDI spec too.
+##    See step 5b for how each flag resolves.)
+$ sg docker -c 'docker run --rm --gpus all nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04 nvidia-smi'
+started: 2026-09-04T16:46:22+00:00  (2026-09-04T16:46:22+00:00 UTC)
+------------------------------------------------------------------------------
+Fri Sep  4 16:46:22 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   43C    P0             10W /  N/A  | Not Supported          |      1%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+------------------------------------------------------------------------------
+exit status: 0
+elapsed: .289600365 s
+finished: 2026-09-04T16:46:22+00:00
+
+==============================================================================
+## Step 5a: in-container detail over the CDI path (--device nvidia.com/gpu=all)
+$ sg docker -c 'docker run --rm -v $SCRATCH/inside.sh:/inside.sh:ro --device nvidia.com/gpu=all nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04 bash /inside.sh'
+started: 2026-09-04T16:46:40+00:00  (2026-09-04T16:46:40+00:00 UTC)
+------------------------------------------------------------------------------
+== image CUDA env ==
+CUDA_VERSION=13.0.1
+NVIDIA_CTK_LIBCUDA_DIR=/usr/lib/aarch64-linux-gnu
+NVIDIA_DRIVER_CAPABILITIES=compute,utility
+NVIDIA_REQUIRE_CUDA=cuda>=13.0 brand=unknown,driver>=535,driver<536 brand=grid,driver>=535,driver<536 brand=tesla,driver>=535,driver<536 brand=nvidia,driver>=535,driver<536 brand=quadro,driver>=535,driver<536 brand=quadrortx,driver>=535,driver<536 brand=nvidiartx,driver>=535,driver<536 brand=vapps,driver>=535,driver<536 brand=vpc,driver>=535,driver<536 brand=vcs,driver>=535,driver<536 brand=vws,driver>=535,driver<536 brand=cloudgaming,driver>=535,driver<536 brand=unknown,driver>=550,driver<551 brand=grid,driver>=550,driver<551 brand=tesla,driver>=550,driver<551 brand=nvidia,driver>=550,driver<551 brand=quadro,driver>=550,driver<551 brand=quadrortx,driver>=550,driver<551 brand=nvidiartx,driver>=550,driver<551 brand=vapps,driver>=550,driver<551 brand=vpc,driver>=550,driver<551 brand=vcs,driver>=550,driver<551 brand=vws,driver>=550,driver<551 brand=cloudgaming,driver>=550,driver<551 brand=unknown,driver>=565,driver<566 brand=grid,driver>=565,driver<566 brand=tesla,driver>=565,driver<566 brand=nvidia,driver>=565,driver<566 brand=quadro,driver>=565,driver<566 brand=quadrortx,driver>=565,driver<566 brand=nvidiartx,driver>=565,driver<566 brand=vapps,driver>=565,driver<566 brand=vpc,driver>=565,driver<566 brand=vcs,driver>=565,driver<566 brand=vws,driver>=565,driver<566 brand=cloudgaming,driver>=565,driver<566 brand=unknown,driver>=570,driver<571 brand=grid,driver>=570,driver<571 brand=tesla,driver>=570,driver<571 brand=nvidia,driver>=570,driver<571 brand=quadro,driver>=570,driver<571 brand=quadrortx,driver>=570,driver<571 brand=nvidiartx,driver>=570,driver<571 brand=vapps,driver>=570,driver<571 brand=vpc,driver>=570,driver<571 brand=vcs,driver>=570,driver<571 brand=vws,driver>=570,driver<571 brand=cloudgaming,driver>=570,driver<571 brand=unknown,driver>=575,driver<576 brand=grid,driver>=575,driver<576 brand=tesla,driver>=575,driver<576 brand=nvidia,driver>=575,driver<576 brand=quadro,driver>=575,driver<576 brand=quadrortx,driver>=575,driver<576 brand=nvidiartx,driver>=575,driver<576 brand=vapps,driver>=575,driver<576 brand=vpc,driver>=575,driver<576 brand=vcs,driver>=575,driver<576 brand=vws,driver>=575,driver<576 brand=cloudgaming,driver>=575,driver<576
+NVIDIA_VISIBLE_DEVICES=void
+
+== nvidia-smi -L ==
+GPU 0: NVIDIA GB10 (UUID: GPU-369354c8-7716-2b74-31df-6f2762370846)
+
+== /proc/driver/nvidia/version ==
+NVRM version: NVIDIA UNIX Open Kernel Module for aarch64  580.173.02  Release Build  (dvs-builder@U22-A24-5-4)  Tue Jun 23 08:34:19 UTC 2026
+GCC version:  gcc version 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 
+
+== device nodes visible ==
+crw-rw-rw- 1 root root 195, 254 Sep  4 16:46 /dev/nvidia-modeset
+crw-rw-rw- 1 root root 496,   0 Sep  4 16:46 /dev/nvidia-uvm
+crw-rw-rw- 1 root root 496,   1 Sep  4 16:46 /dev/nvidia-uvm-tools
+crw-rw-rw- 1 root root 195,   0 Sep  4 16:46 /dev/nvidia0
+crw-rw-rw- 1 root root 195, 255 Sep  4 16:46 /dev/nvidiactl
+
+/dev/nvidia-caps:
+total 0
+cr-------- 1 root root 500, 1 Sep  4 16:46 nvidia-cap1
+cr--r--r-- 1 root root 500, 2 Sep  4 16:46 nvidia-cap2
+
+== libcuda / libnvidia-ml ==
+	libnvidia-ml.so.1 (libc6,AArch64) => /lib/aarch64-linux-gnu/libnvidia-ml.so.1
+	libnvidia-ml.so (libc6,AArch64) => /lib/aarch64-linux-gnu/libnvidia-ml.so
+	libcuda.so.1 (libc6,AArch64) => /lib/aarch64-linux-gnu/libcuda.so.1
+	libcuda.so (libc6,AArch64) => /lib/aarch64-linux-gnu/libcuda.so
+
+== uname -m ==
+aarch64
+
+== nvidia-smi --query-gpu=name,driver_version,compute_cap --format=csv ==
+name, driver_version, compute_cap
+NVIDIA GB10, 580.173.02, 12.1
+------------------------------------------------------------------------------
+exit status: 0
+elapsed: .293806870 s
+finished: 2026-09-04T16:46:40+00:00
+
+
+==============================================================================
+## Step 5b: which mechanism does each flag resolve to? (docker create + inspect; containers removed immediately, never started)
+$ sg docker -c 'bash $SCRATCH/mech.sh'
+started: 2026-09-04T16:47:03+00:00  (2026-09-04T16:47:03+00:00 UTC)
+------------------------------------------------------------------------------
+######## mode: docker create --device nvidia.com/gpu=all ########
+  Runtime         : "runc"
+  Devices         : []
+  DeviceRequests  : [{"Driver": "cdi", "Count": 0, "DeviceIDs": ["nvidia.com/gpu=all"], "Capabilities": null, "Options": null}]
+  CDIDevices      : "<key absent>"
+  Annotations     : "<key absent>"
+
+######## mode: docker create --gpus all ########
+  Runtime         : "runc"
+  Devices         : []
+  DeviceRequests  : [{"Driver": "", "Count": -1, "DeviceIDs": null, "Capabilities": [["gpu"]], "Options": {}}]
+  CDIDevices      : "<key absent>"
+  Annotations     : "<key absent>"
+
+------------------------------------------------------------------------------
+exit status: 0
+elapsed: .133163868 s
+finished: 2026-09-04T16:47:04+00:00
+
+==============================================================================
+## Step 6a: nvcr.io/nvidia/vllm:26.08-py3 -- manifest list only, NOT pulled (Part G step 2 pulls it later)
+$ sg docker -c 'docker manifest inspect nvcr.io/nvidia/vllm:26.08-py3' | tee $SCRATCH/vllm-list.json
+started: 2026-09-04T16:47:15+00:00  (2026-09-04T16:47:15+00:00 UTC)
+------------------------------------------------------------------------------
+{
+   "schemaVersion": 2,
+   "mediaType": "application/vnd.docker.distribution.manifest.list.v2+json",
+   "manifests": [
+      {
+         "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+         "size": 8769,
+         "digest": "sha256:601afa90b3eed5dd99aa8247b211993221fef321ec5769ad0802d3ae9cfe62af",
+         "platform": {
+            "architecture": "amd64",
+            "os": "linux"
+         }
+      },
+      {
+         "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+         "size": 8767,
+         "digest": "sha256:d049bead397430803ac5b705d50094492f23782716677d746ab721e43f054cf6",
+         "platform": {
+            "architecture": "arm64",
+            "os": "linux"
+         }
+      }
+   ]
+}
+------------------------------------------------------------------------------
+exit status: 0
+elapsed: 1.752377224 s
+finished: 2026-09-04T16:47:17+00:00
+
+==============================================================================
+## Step 6b: arm64 sub-manifest size of nvcr.io/nvidia/vllm:26.08-py3 (still NOT pulled)
+$ sg docker -c 'docker manifest inspect nvcr.io/nvidia/vllm@sha256:d049bead397430803ac5b705d50094492f23782716677d746ab721e43f054cf6' > $SCRATCH/vllm-arm64.json; python3 $SCRATCH/vsize.py $SCRATCH/vllm-arm64.json; echo; echo '--- confirm nothing was pulled: local images ---'; sg docker -c 'docker images'; echo; echo '--- disk free on /var/lib/docker ---'; df -h /var/lib/docker
+started: 2026-09-04T16:47:27+00:00  (2026-09-04T16:47:27+00:00 UTC)
+------------------------------------------------------------------------------
+arm64 config digest : sha256:20b5b6d2f4709f6a72aa954b87bf46f806462314c81df095f9d20252683158b4
+layer count         : 43
+8 largest layers (compressed):
+     6132.9 MiB  sha256:69c3b4c7945866afcee...
+     2236.7 MiB  sha256:c509e5664864518f93c...
+      565.3 MiB  sha256:97c6a9bd627718208d6...
+      536.2 MiB  sha256:3678f21f81838752c97...
+      316.4 MiB  sha256:4a4fe2fba7cef6e15dd...
+      298.1 MiB  sha256:6650ef0d90e0a971e8d...
+      257.8 MiB  sha256:c6e62dc70db99e531b3...
+      195.2 MiB  sha256:e5f07761507ec6b8c81...
+TOTAL compressed download: 11709742656 bytes = 10.91 GiB
+
+--- confirm nothing was pulled: local images ---
+WARNING: This output is designed for human readability. For machine-readable output, please use --format.
+IMAGE                                         ID             DISK USAGE   CONTENT SIZE   EXTRA
+nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04   bd59924159b3        415MB             0B   U    
+
+--- disk free on /var/lib/docker ---
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p2  916G   88G  782G  11% /
+------------------------------------------------------------------------------
+exit status: 0
+elapsed: .806013301 s
+finished: 2026-09-04T16:47:28+00:00
+
+==============================================================================
+## Step 4c: does Docker 29 need "features": {"cdi": true} in daemon.json? (docs check, no change made)
+$ cat <<'EOT'
+Answer: NO. No daemon.json, no sudo, and no restart are needed on this box.
+
+Empirical proof, from this file:
+  - There is no /etc/docker/daemon.json at all (step 1d), yet
+  - docker info reports "CDI spec directories: /etc/cdi, /run/cdi" and
+    lists three Discovered Devices with Source "cdi" (steps 1b, 1c), and
+  - --device nvidia.com/gpu=all produced working nvidia-smi output (step 4a).
+
+Documentation check (WebFetch of https://docs.docker.com/reference/cli/dockerd/,
+fetched 2026-09-04):
+  "CDI is currently only supported for Linux containers and is enabled by
+   default since Docker Engine 28.3.0."
+  "The feature in enabled by default. To disable it, use the cdi options in
+   the daemon.json file."
+  Default spec dirs: /etc/cdi (static) and /var/run/cdi (generated).
+
+This server is 29.2.1, which is >= 28.3.0, so CDI is on by default. The
+"features": {"cdi": true} flag is the pre-28.3 form and is not required here;
+in current Docker the daemon.json cdi options exist only to DISABLE it or to
+point at non-default spec directories.
+
+Therefore NOTHING is needed from Ryan. In particular, do NOT run
+    sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker
+It is unnecessary: the CDI path already works. (It would register an
+"nvidia" OCI runtime, which is the older mechanism that --gpus historically
+needed. Registering it is harmless but is not required by Part G, and it
+would change daemon state for no measured benefit.)
+EOT
+started: 2026-09-04T16:47:56+00:00  (2026-09-04T16:47:56+00:00 UTC)
+------------------------------------------------------------------------------
+Answer: NO. No daemon.json, no sudo, and no restart are needed on this box.
+
+Empirical proof, from this file:
+  - There is no /etc/docker/daemon.json at all (step 1d), yet
+  - docker info reports "CDI spec directories: /etc/cdi, /run/cdi" and
+    lists three Discovered Devices with Source "cdi" (steps 1b, 1c), and
+  - --device nvidia.com/gpu=all produced working nvidia-smi output (step 4a).
+
+Documentation check (WebFetch of https://docs.docker.com/reference/cli/dockerd/,
+fetched 2026-09-04):
+  "CDI is currently only supported for Linux containers and is enabled by
+   default since Docker Engine 28.3.0."
+  "The feature in enabled by default. To disable it, use the cdi options in
+   the daemon.json file."
+  Default spec dirs: /etc/cdi (static) and /var/run/cdi (generated).
+
+This server is 29.2.1, which is >= 28.3.0, so CDI is on by default. The
+"features": {"cdi": true} flag is the pre-28.3 form and is not required here;
+in current Docker the daemon.json cdi options exist only to DISABLE it or to
+point at non-default spec directories.
+
+Therefore NOTHING is needed from Ryan. In particular, do NOT run
+    sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker
+It is unnecessary: the CDI path already works. (It would register an
+"nvidia" OCI runtime, which is the older mechanism that --gpus historically
+needed. Registering it is harmless but is not required by Part G, and it
+would change daemon state for no measured benefit.)
+------------------------------------------------------------------------------
+exit status: 0
+elapsed: .003442152 s
+finished: 2026-09-04T16:47:56+00:00
+
+==============================================================================
+==============================================================================
+## SUMMARY -- Part G step 1, run 2026-09-04 16:44 to 16:47 UTC on gx10-1
+==============================================================================
+
+RESULT: GPU-in-container works. Both mechanisms succeed. Nothing is blocked,
+nothing needs sudo, no daemon configuration was or needs to be changed.
+
+1. docker info
+   Server Version   : 29.2.1
+   Runtimes         : io.containerd.runc.v2, runc   (no "nvidia" runtime)
+   Default Runtime  : runc
+   CDI spec dirs    : /etc/cdi, /run/cdi            (/etc/cdi does not exist)
+   Discovered Devices (Source "cdi"):
+        nvidia.com/gpu=0
+        nvidia.com/gpu=GPU-369354c8-7716-2b74-31df-6f2762370846
+        nvidia.com/gpu=all
+   ExperimentalBuild: false
+   /etc/docker/daemon.json: does not exist (/etc/docker is empty)
+
+   The brief's premise "the NVIDIA runtime is not registered with Docker" is
+   correct, but it does not matter: Docker >= 28.3.0 reads CDI specs natively,
+   so the runtime registration the old nvidia-docker flow needs is obsolete
+   here. The daemon found the spec on its own.
+
+2. CDI spec
+   /var/run/cdi/nvidia.yaml (/var/run -> /run), 21521 bytes, 623 lines,
+   root:root 0644, written 2026-09-04 05:30, cdiVersion 0.7.0,
+   kind nvidia.com/gpu.
+   nvidia-ctk 1.20.0 (commit 5505e2f94d9aaa08561490db974ba3cd676af209)
+   "Found 3 CDI devices": the three names listed above.
+   The spec injects /dev/nvidia0, /dev/nvidiactl, /dev/nvidia-uvm,
+   /dev/nvidia-uvm-tools, /dev/nvidia-modeset, /dev/nvidia-caps/*,
+   /dev/dri/card1 + renderD128, gids 44 (video) and 993 (render), and runs
+   /usr/bin/nvidia-cdi-hook at createContainer.
+
+3. Image used
+   nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04
+   manifest-list digest sha256:f8ef28f579ea42a44b415d2c5d46f788e6a9b395c6c83f2929416e1fc192c143
+   arm64 manifest    sha256:351f28235bee49fbfd8eb97819e8e24934ca33b369edc9656c6d5668bc64ed6c
+   image id          sha256:bd59924159b366ede44d333b4ba86e8f0021529336f488a7b3506f8f919a0a5e
+   5 layers, 133,130,746 bytes = 127.0 MiB compressed; 415 MB on disk.
+   Well under the ~500 MB compressed cap. Pull took 5.66 s.
+
+4. The two mechanisms -- BOTH WORK
+
+   (a) sg docker -c "docker run --rm --device nvidia.com/gpu=all <image> nvidia-smi"
+       PASS, exit 0, 0.471 s.
+   (b) sg docker -c "docker run --rm --gpus all <image> nvidia-smi"
+       PASS, exit 0, 0.290 s.
+   No errors to record; neither failed.
+
+   How each resolves (step 5b, docker create + inspect):
+       --device nvidia.com/gpu=all -> HostConfig.DeviceRequests
+                                      [{"Driver":"cdi","DeviceIDs":["nvidia.com/gpu=all"]}]
+       --gpus all                  -> HostConfig.DeviceRequests
+                                      [{"Driver":"","Count":-1,"Capabilities":[["gpu"]]}]
+       HostConfig.Runtime is "runc" in both cases.
+   So (a) names the CDI device explicitly, and (b) is the generic GPU request
+   that the 29.2.1 daemon also satisfies from the same CDI spec (there is no
+   nvidia runtime and no gpu driver plugin for it to use instead).
+
+   PREFERENCE for Part G step 2: use (a), --device nvidia.com/gpu=all. It is
+   explicit about the mechanism and does not depend on the daemon's
+   --gpus-to-CDI fallback. (b) is recorded as a working equivalent.
+
+5. nvidia-smi INSIDE the container, verbatim (CDI path, step 4a)
+
+Fri Sep  4 16:46:12 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   42C    P0             11W /  N/A  | Not Supported          |      2%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+
+   Seen inside the container:
+       driver         580.173.02   (identical to host)
+       CUDA           13.0         (driver's CUDA; image CUDA_VERSION=13.0.1)
+       GPU name       NVIDIA GB10
+       GPU UUID       GPU-369354c8-7716-2b74-31df-6f2762370846 (matches host)
+       compute cap    12.1
+       arch           aarch64
+       NVRM           NVIDIA UNIX Open Kernel Module for aarch64 580.173.02
+       libs injected  libcuda.so.1, libcuda.so, libnvidia-ml.so.1, libnvidia-ml.so
+                      in /lib/aarch64-linux-gnu
+       dev nodes      nvidia0, nvidiactl, nvidia-uvm, nvidia-uvm-tools,
+                      nvidia-modeset, nvidia-caps/nvidia-cap1, cap2
+       env            NVIDIA_VISIBLE_DEVICES=void (CDI sets this so the legacy
+                      hook does not double-inject)
+   /dev/nvidia-uvm and libcuda.so.1 both present, so this is a usable CUDA
+   container, not just an nvidia-smi that happens to run.
+
+   Note on "Memory-Usage: Not Supported": that is normal for GB10's unified
+   memory, not a container artifact -- host nvidia-smi reports memory.total
+   as [N/A] too (step 1a). GPU memory for task 02 must keep coming from
+   free -h / MemAvailable as task 01 did, inside containers as well as out.
+
+   Incidental observation, NOT acted on: nvidia-smi shows no running
+   processes and 10-11 W idle at 16:46 UTC, so no vLLM server appeared to be
+   resident on the GPU at that moment. This part of the brief forbade
+   starting or stopping any server, so nothing was done about it. Whoever
+   runs Part A should confirm Tier A's state rather than assuming it is up.
+
+6. vLLM container -- inspected only, NOT pulled
+   nvcr.io/nvidia/vllm:26.08-py3
+   manifest list has both platforms; the arm64 manifest EXISTS:
+       arm64 manifest digest sha256:d049bead397430803ac5b705d50094492f23782716677d746ab721e43f054cf6
+       arm64 config digest   sha256:20b5b6d2f4709f6a72aa954b87bf46f806462314c81df095f9d20252683158b4
+       (amd64, for reference  sha256:601afa90b3eed5dd99aa8247b211993221fef321ec5769ad0802d3ae9cfe62af)
+   43 layers, 11,709,742,656 bytes = 10.91 GiB compressed download.
+   Two layers dominate: 6132.9 MiB and 2236.7 MiB.
+   Disk: /var/lib/docker is on /dev/nvme0n1p2, 916G total, 782G available,
+   so the pull has room roughly 20x over. Expect ~25-30 GiB on disk once
+   uncompressed; still ample.
+   docker images confirms only the CUDA base image is local. Nothing else
+   was pulled.
+
+BLOCKING STATUS
+   Part G steps 2, 3 and 4 are NOT blocked. There is no prerequisite left
+   for Ryan: no sudo, no daemon.json, no runtime registration, no restart.
+   Step 2 can pull nvcr.io/nvidia/vllm:26.08-py3 (10.91 GiB) and run it with
+   --device nvidia.com/gpu=all, remembering that steps 2-4 require stopping
+   both native servers first, per the brief.
+
+------------------------------------------------------------------------------
+Cleanup note: the first attempt at step 5b failed on a docker-inspect Go
+template error (HostConfig has no "CDIDevices" key on Docker 29.2.1) after
+`docker create` but before `docker rm`, leaving one created-never-started
+container (4b493b2ba351, practical_bassi). It was removed at 16:49 UTC:
+    $ sg docker -c "docker rm 4b493b2ba351"
+    4b493b2ba351
+`docker ps -a` is now empty. The only lasting change to the box from this
+step is the pulled nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04 image (415 MB).
+No server was started or stopped, no daemon config was written, no sudo used.

@@ -3,7 +3,9 @@
 # ======================= DRAFT - UNTESTED =======================
 # This unit has NEVER been started. It was written from the launch command that
 # task 01 Part D verified by hand (bench/01/vllm/ladder.md, "Final
-# configuration"), but systemctl was never run against it: the GX10 session has
+# configuration") and updated in task 02 to Part A's 0.50 memory fraction and
+# Part E's DFlash2 speculator (= serve.sh STEP=8); systemctl was never run
+# against it at any point: the GX10 session has
 # no sudo, and enabling it as a user unit would have taken the port away from
 # the running server that Part E needs. Treat every directive below as a
 # proposal to review, not as something known to work.
@@ -16,6 +18,41 @@
 #   loginctl enable-linger ryan     # so it survives logout
 # As a SYSTEM unit it additionally needs User=/Group= uncommented below and
 # root to install it, which this session does not have.
+#
+# =================== START ORDER AND MEMORY ====================
+# Added in task 02 Part B. GB10 is a UNIFIED-MEMORY part: Tier A and Tier B
+# share one 121.63 GiB pool, and vLLM's --gpu-memory-utilization is a fraction
+# of that TOTAL, not of what is free. This unit takes 0.50 (60.81 GiB budget,
+# ~22-26 GiB of weights plus a 33-36 GiB KV pool) and deploy/tier-b-vllm.service
+# takes 0.20 (24.33 GiB), which is 0.70 of the box between them. With both up,
+# `free -h` reads 99 GiB used / 21 GiB available.
+#
+# THIS UNIT STARTS FIRST, AND TIER B MUST NOT START UNTIL IT IS HEALTHY.
+# Measured, task 02 Part B (bench/02/vllm-b/simultaneous-start.txt): both
+# engines launched in the same second, 2026-09-04T17:12:46Z; this one survived,
+# TIER B DIED 89 s later with
+#
+#   INFO  [gpu_worker.py:578] Available KV cache memory: -21.04 GiB
+#   ERROR [core.py:1346] ValueError: No available memory for the cache blocks.
+#
+# because vLLM sizes the KV pool as
+#     pool = gpu_memory_utilization x TOTAL - (everything consumed at profile time)
+# and this unit's 21.81 GiB of weights, still streaming in, were charged against
+# Tier B's 24.33 GiB budget. The RRRobot "sequential engine start" rule that
+# CLAUDE.md says to treat as a hypothesis is therefore CONFIRMED on this box.
+#
+# Tier B's unit carries the barrier (an ExecStartPre that polls
+# http://127.0.0.1:8000/health), because that is the side that must wait.
+# Nothing here needs to change for it -- but note two consequences for this
+# unit: (a) Restart=on-failure here will bounce Tier A under a live Tier B,
+# which is safe for Tier A but leaves Tier B holding a KV pool sized against the
+# old Tier A; prefer stopping both and starting them in order. (b) If Tier B's
+# unit is ever given Requires=tier-a-vllm.service, restarting this unit takes
+# Tier B down with it.
+#
+# Start order: tier-a-vllm.service, then tier-b-vllm.service.
+# Stop order:  the reverse.
+# ================================================================
 
 [Unit]
 Description=Tier A LLM: Qwen3.8-27B NVFP4 on vLLM (Hexapod)
@@ -46,6 +83,44 @@ Environment=PATH=/home/ryan/venvs/vllm/bin:/usr/local/cuda/bin:/usr/local/bin:/u
 # VLLM_USE_DEEP_GEMM is deliberately NOT set: nothing failed without it on GB10
 # with vLLM 0.28.0. See ladder.md, step 1, "DeepGEMM".
 
+# ================= SPECULATIVE DECODING: DFlash2 =================
+# Changed in task 02 Part E from '{"method":"mtp","num_speculative_tokens":3}'.
+# This ExecStart is now `bench/01/vllm/serve.sh` STEP=8, and it is the command
+# the Tier A server was left running on. Evidence: bench/02/battery/RUNS.md and
+# docs/results/02-tier-b-and-floor-deadline.md Part E.
+#
+# Why: the forum's frozen battery, run against this box at MTP widths 2/3/4/5 and
+# at DFlash2. DFlash2 tied the MTP widths on the prose mean (16.822 vs 16.833 for
+# n=2, inside the instrument's +/-0.13 noise) and beat every other content type by
+# a wide margin -- code EN 39.9-40.2 vs 20.7-22.9, reasoning FR 42.6-43.2 vs
+# 21.8-25.2, overall-excl-math 25.6-25.9 vs 18.6-19.6.
+#
+# The prose tie was broken on prose EN (18.37 vs 17.75, +0.62), because this repo
+# and the speech stack around it are English. DFlash2 LOSES prose DE (15.30 vs
+# 15.90, -0.60). IF THIS ROBOT'S TURNS ARE GERMAN, REVERSE THE CHOICE: MTP n=2,
+# i.e. serve.sh STEP=7 with
+# SPEC_CONFIG='{"method":"mtp","num_speculative_tokens":2}'.
+#
+# It REQUIRES the draft repo on disk (3.6 GB, not in the target model's cache):
+#   hf download z-lab/Qwen3.8-27B-DFlash2 --revision 50307d4c4cde6860d4eee73e2547cd786fe8e8a4
+# If that is missing the unit will fail at start-up, so pre-seed it before enabling.
+#
+# Two costs that this unit inherits, both recorded in Part E:
+#   - KV pool falls to 507,839 tokens (7.75x concurrency for 65,536-token requests)
+#     from 733,769 (11.20x) under MTP n=3 measured in the same Part E session,
+#     because the draft head takes budget. (Part D's MTP n=3 server measured
+#     815,689 / 12.45x on the same flags; on a unified-memory part the pool is
+#     sized against whatever the box holds at profile time, so both are real.)
+#     Still ample for the real traffic shape, but it is now BELOW --max-num-seqs 8
+#     at full context, where MTP n=3 was above it.
+#   - the drafter is text-only ("Draft model DFlash2Qwen3ForCausalLM does not
+#     support external multimodal embeddings"): image requests still serve, they
+#     just get no speculative speed-up.
+#
+# QUALITY WAS NOT MEASURED. Part E measured speed only. To revert, put back the
+# MTP line above (= serve.sh STEP=7) -- it needs no download and costs ~0.02 tok/s
+# of prose.
+# ================================================================
 ExecStart=/home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 \
     --host 127.0.0.1 \
     --port 8000 \
@@ -53,13 +128,13 @@ ExecStart=/home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 \
     --revision 57926baca9a82b4d6906b43f2750d55315f5b10f \
     --tensor-parallel-size 1 \
     --enable-prompt-tokens-details \
-    --gpu-memory-utilization 0.70 \
+    --gpu-memory-utilization 0.50 \
     --reasoning-parser qwen3 \
     --max-model-len 65536 \
     --max-num-seqs 8 \
     --enable-prefix-caching \
     --scheduling-policy priority \
-    --speculative-config '{"method":"mtp","num_speculative_tokens":3}' \
+    --speculative-config '{"method":"dflash","model":"z-lab/Qwen3.8-27B-DFlash2","revision":"50307d4c4cde6860d4eee73e2547cd786fe8e8a4","num_speculative_tokens":7}' \
     --kv-cache-dtype fp8 \
     --enable-auto-tool-choice \
     --tool-call-parser qwen3_coder \
@@ -78,8 +153,14 @@ TimeoutStopSec=120
 KillMode=control-group
 KillSignal=SIGTERM
 
-# vLLM reserves ~85 GiB of unified memory. Do not let the OOM killer prefer it
-# over the rest of the system without thought; review this before enabling.
+# vLLM reserves 60.81 GiB of unified memory at 0.50 (task 02 Part A lowered
+# this from task 01's 0.70 / 85.14 GiB to make room for Tier B). Measured KV
+# pool at 0.50: 32.7-36.2 GiB / 737k-816k tokens (11-12x the 8 x 65536 the
+# workload needs) under MTP n=3 = serve.sh STEP=7, but 31.3 GiB / 508k-511k
+# tokens (7.75-7.80x) under the DFlash2 config this ExecStart now carries,
+# because the draft head takes budget from the same fraction. See the
+# speculative-decoding block above. Do not let the OOM killer prefer this unit
+# over the rest of the system without thought; review before enabling.
 OOMScoreAdjust=-100
 
 StandardOutput=append:/home/ryan/Repos/Hexapod/bench/01/logs/vllm-systemd.log

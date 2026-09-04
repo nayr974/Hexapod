@@ -1,0 +1,10 @@
+=== STEP 1 (gmu 0.15) 2026-09-04T16:58:10+00:00 ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        89Gi       849Mi       700Mi        32Gi        31Gi
+Swap:           15Gi       1.2Gi        14Gi
+
+GET /health -> 200 in 0.00s
+GET /v1/models -> {"object": "list", "data": [{"id": "tier-b", "object": "model", "created": 1788541090, "owned_by": "vllm", "root": "Qwen/Qwen3.5-4B", "parent": null, "max_model_len": 16384, "permission": [{"id": "modelperm-b2ebb1d9266929f5", "object": "model_permission", "created": 1788541090, "allow_create_engine": false, "allow_sampling": true, "allow_logprobs": true, "allow_search_indices": false, "allow_view": true, "allow_fine_tuning": false, "organization": "*", "group": null, "is_blocking": false}]}]}
+wall 16.263s
+content   : 'Hello there, friend!'
+usage     : {"prompt_tokens": 18, "total_tokens": 24, "completion_tokens": 6, "prompt_tokens_details": {"cached_tokens": 0, "created_cache_tokens": 0, "multimodal_tokens": null}, "completion_tokens_details": {"reasoning_tokens": 0}}

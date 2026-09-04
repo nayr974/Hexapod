@@ -1,0 +1,2 @@
+gpu_sample.sh: 3660s at 1s intervals -> /home/ryan/Repos/Hexapod/bench/02/runs/split-60m/gpu.csv
+gpu_sample.sh: done, 3659s elapsed, output /home/ryan/Repos/Hexapod/bench/02/runs/split-60m/gpu.csv

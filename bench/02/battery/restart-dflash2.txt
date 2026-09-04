@@ -1,0 +1,12 @@
+[2026-09-04T20:35:25+00:00] tier-a pid=1075937  tier-b pid=605850
+[2026-09-04T20:35:27+00:00] tier-a exited
+[2026-09-04T20:35:27+00:00] port 8000 free
+[2026-09-04T20:35:27+00:00] tier-b still up: 200
+detached: pgid 1114905 -> /home/ryan/Repos/Hexapod/bench/02/logs/vllm-a-dflash2.log
+[2026-09-04T20:44:14+00:00] /health 200, time to ready 527 s
+[2026-09-04T20:44:14+00:00] new tier-a pid=1114905
+warmup interactive16k status=200  12.04s prompt_tokens=15352 completion_tokens=32
+warmup small        status=200   0.77s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   1.50s prompt_tokens=1041 completion_tokens=24
+[2026-09-04T20:44:29+00:00] warm; tier-b health 200
+TIME_TO_READY=527

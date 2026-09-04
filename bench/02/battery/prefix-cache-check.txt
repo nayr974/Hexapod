@@ -1,0 +1,5 @@
+metrics before: (5063873.0, 3257600.0)
+call 0 max_tokens=16: prompt_tokens=84 cached_tokens=0 completion_tokens=16
+  metrics after: (5063957.0, 3257600.0)
+call 1 max_tokens=16: prompt_tokens=84 cached_tokens=0 completion_tokens=16
+  metrics after: (5064041.0, 3257600.0)

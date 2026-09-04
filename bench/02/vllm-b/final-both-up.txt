@@ -1,0 +1,21 @@
+=== FINAL CONFIG: warmup both servers 2026-09-04T17:10:39+00:00 ===
+--- Tier B (127.0.0.1:8004, tier-b) ---
+warmup interactive16k status=200   4.12s prompt_tokens=15352 completion_tokens=32
+warmup small        status=200   0.39s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   1.45s prompt_tokens=1041 completion_tokens=24
+--- Tier A (127.0.0.1:8000, tier-a) ---
+warmup interactive16k status=200   3.95s prompt_tokens=15352 completion_tokens=32
+warmup small        status=200   0.39s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   1.58s prompt_tokens=1041 completion_tokens=24
+
+=== free -h, BOTH servers up, warm, idle ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        96Gi       1.5Gi       703Mi        25Gi        25Gi
+Swap:           15Gi       1.2Gi        14Gi
+MemTotal:       127535016 kB
+MemAvailable:   26446340 kB
+
+=== PIDs ===
+    PID     ELAPSED   RSS CMD
+ 594361       26:09 3537516 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --serve
+ 603201       02:52 3535756 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 8004 --served-model-na

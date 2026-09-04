@@ -1,0 +1,35 @@
+=== 2026-09-04T16:44:27+00:00 free -h BEFORE stop (tier-a @0.70 up) ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        95Gi       1.3Gi       637Mi        26Gi        26Gi
+Swap:           15Gi       1.2Gi        14Gi
+
+=== 2026-09-04T16:44:41+00:00 free -h AFTER stop (no vllm) ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       7.3Gi        89Gi       536Mi        26Gi       114Gi
+Swap:           15Gi       1.2Gi        14Gi
+LAUNCH_T0=2026-09-04T16:44:41+00:00
+=== 2026-09-04T16:48:50+00:00 warmup.py against Tier A @0.50 ===
+warmup interactive16k status=200   9.43s prompt_tokens=15352 completion_tokens=32
+warmup small        status=200   0.42s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   1.61s prompt_tokens=1041 completion_tokens=24
+rc=0
+
+=== 2026-09-04T16:50:42+00:00 free -h : Tier A @0.50 UP and IDLE (post-warmup) ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        70Gi        16Gi       636Mi        35Gi        50Gi
+Swap:           15Gi       1.2Gi        14Gi
+
+--- /proc/meminfo MemAvailable ---
+MemTotal:       127535016 kB
+MemAvailable:   53222032 kB
+SwapTotal:      16777212 kB
+SwapFree:       15526964 kB
+
+--- vLLM own accounting (bench/02/logs/vllm-a-gmu050.log) ---
+(EngineCore pid=594614) INFO 09-04 16:47:55 [gpu_model_runner.py:5515] Model loading took 22.13 GiB memory and 171.767595 seconds
+(EngineCore pid=594614) INFO 09-04 16:48:09 [gpu_worker.py:578] Available KV cache memory: 32.69 GiB
+(EngineCore pid=594614) INFO 09-04 16:48:09 [kv_cache_utils.py:1869] GPU KV cache size: 737,280 tokens, Maximum concurrency for 65,536 tokens per request: 11.25x
+(EngineCore pid=594614) INFO 09-04 16:48:14 [gpu_worker.py:804] Free memory on device (111.93/121.63 GiB) on startup. Desired GPU memory utilization is (0.5, 60.81 GiB). Actual usage is 25.63 GiB for consumed memory (weights + non-torch), 2.5 GiB for peak activation, and 0.45 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=34465297920` (32.1 GiB) to fit into requested memory, or `--kv-cache-memory=89354458624` (83.22 GiB) to fully utilize gpu memory. Current kv cache memory in use is 32.69 GiB.
+
+--- du model cache tier-b ---
+8.8G	/home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3.5-4B

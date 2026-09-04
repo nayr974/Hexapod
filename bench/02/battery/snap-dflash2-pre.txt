@@ -1,0 +1,34 @@
+=== dflash2 / pre ===
+when      : 2026-09-04T20:44:43+00:00
+uptime    :  20:44:43 up 15:13,  3 users,  load average: 4.26, 5.63, 5.58
+loadavg   : 4.26 5.63 5.58 21/2127 1119725
+tier-a pid: 1114905
+tier-a up : Fri Sep 4 20:35:27 2026 / elapsed 09:15
+free -h   :
+                 total        used        free      shared  buff/cache   available
+  Mem:           121Gi        98Gi       871Mi       708Mi        24Gi        23Gi
+  Swap:           15Gi       1.4Gi        14Gi
+top cpu   :
+  %CPU     PID COMMAND
+   325   42271 gnome-shell
+  60.4 1115203 VLLM::EngineCor
+   9.5   42621 gnome-remote-de
+   5.8   43558 firefox
+   5.3 1114905 vllm
+gpu       : 12.84 W, 51, 2411 MHz, 4 %
+--- /metrics (tier-a) ---
+  vllm:spec_decode_num_drafts_total{engine="0",model_name="tier-a"} 18.0
+  vllm:spec_decode_num_draft_tokens_total{engine="0",model_name="tier-a"} 126.0
+  vllm:spec_decode_num_accepted_tokens_total{engine="0",model_name="tier-a"} 45.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="0"} 15.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="1"} 12.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="2"} 8.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="3"} 5.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="4"} 2.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="5"} 2.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="6"} 1.0
+  vllm:num_requests_running{engine="0",model_name="tier-a"} 0.0
+  vllm:prefix_cache_queries_total{engine="0",model_name="tier-a"} 16411.0
+  vllm:prefix_cache_hits_total{engine="0",model_name="tier-a"} 0.0
+  vllm:prompt_tokens_total{engine="0",model_name="tier-a"} 16411.0
+  vllm:generation_tokens_total{engine="0",model_name="tier-a"} 64.0

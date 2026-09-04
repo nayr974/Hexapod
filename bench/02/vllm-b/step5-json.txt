@@ -1,0 +1,19 @@
+=== STEP 5 JSON verdict, NO response_format 2026-09-04T17:07:22+00:00 ===
+k=0 2.565s prompt=4763 completion=37 OK
+   reasoning_content=None
+   content: {"salience": 1, "drive": "calm", "impulse": "lean into the quiet", "suggest": "hold", "addressed": false}
+k=1 2.348s prompt=4749 completion=42 OK
+   reasoning_content=None
+   content: {"salience": 4, "drive": "curiosity", "impulse": "allison's pause feels like a held question", "suggest": "note", "addressed": true}
+k=2 2.485s prompt=4767 completion=44 OK
+   reasoning_content=None
+   content: {"salience": 4, "drive": "curiosity", "impulse": "Lena's voice cuts through the dim, demanding attention.", "suggest": "note", "addressed": true}
+k=3 2.191s prompt=4750 completion=39 OK
+   reasoning_content=None
+   content: {"salience": 2, "drive": "curiosity", "impulse": "the track is short do not", "suggest": "note", "addressed": true}
+k=4 2.366s prompt=4767 completion=42 OK
+   reasoning_content=None
+   content: {"salience": 1, "drive": "curiosity", "impulse": "devon's voice is dry, not urgent", "suggest": "note", "addressed": false}
+
+5/5 parsed and matched the contract shape (response_format=False)
+rc=0

@@ -1,0 +1,34 @@
+=== dflash2b / post ===
+when      : 2026-09-04T20:52:47+00:00
+uptime    :  20:52:47 up 15:22,  3 users,  load average: 3.96, 5.64, 5.67
+loadavg   : 3.96 5.64 5.67 2/2126 1120914
+tier-a pid: 1114905
+tier-a up : Fri Sep 4 20:35:27 2026 / elapsed 17:20
+free -h   :
+                 total        used        free      shared  buff/cache   available
+  Mem:           121Gi        97Gi       1.2Gi       706Mi        23Gi        23Gi
+  Swap:           15Gi       1.4Gi        14Gi
+top cpu   :
+  %CPU     PID COMMAND
+   325   42271 gnome-shell
+  78.2 1115203 VLLM::EngineCor
+   9.5   42621 gnome-remote-de
+   5.8   43558 firefox
+   4.8  606020 VLLM::EngineCor
+gpu       : 28.47 W, 61, 2405 MHz, 95 %
+--- /metrics (tier-a) ---
+  vllm:spec_decode_num_drafts_total{engine="0",model_name="tier-a"} 3564.0
+  vllm:spec_decode_num_draft_tokens_total{engine="0",model_name="tier-a"} 24948.0
+  vllm:spec_decode_num_accepted_tokens_total{engine="0",model_name="tier-a"} 8015.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="0"} 2561.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="1"} 1700.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="2"} 1202.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="3"} 853.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="4"} 678.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="5"} 558.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="6"} 463.0
+  vllm:num_requests_running{engine="0",model_name="tier-a"} 0.0
+  vllm:prefix_cache_queries_total{engine="0",model_name="tier-a"} 19389.0
+  vllm:prefix_cache_hits_total{engine="0",model_name="tier-a"} 0.0
+  vllm:prompt_tokens_total{engine="0",model_name="tier-a"} 19389.0
+  vllm:generation_tokens_total{engine="0",model_name="tier-a"} 11550.0

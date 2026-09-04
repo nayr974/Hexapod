@@ -1,0 +1,12 @@
+[2026-09-04T21:02:22+00:00] tier-a pid=1121023  tier-b pid=605850
+[2026-09-04T21:02:24+00:00] tier-a exited
+[2026-09-04T21:02:24+00:00] port 8000 free
+[2026-09-04T21:02:24+00:00] tier-b still up: 200
+detached: pgid 1123637 -> /home/ryan/Repos/Hexapod/bench/02/logs/vllm-a-mtp3b.log
+[2026-09-04T21:07:56+00:00] /health 200, time to ready 332 s
+[2026-09-04T21:07:56+00:00] new tier-a pid=1123637
+warmup interactive16k status=200  10.77s prompt_tokens=15352 completion_tokens=32
+warmup small        status=200   0.42s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   1.66s prompt_tokens=1041 completion_tokens=24
+[2026-09-04T21:08:09+00:00] warm; tier-b health 200
+TIME_TO_READY=332

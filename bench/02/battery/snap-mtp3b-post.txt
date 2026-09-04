@@ -1,0 +1,30 @@
+=== mtp3b / post ===
+when      : 2026-09-04T21:13:05+00:00
+uptime    :  21:13:05 up 15:42,  3 users,  load average: 3.39, 3.82, 4.95
+loadavg   : 3.39 3.82 4.95 3/2129 1126830
+tier-a pid: 1123637
+tier-a up : Fri Sep 4 21:02:24 2026 / elapsed 10:40
+free -h   :
+                 total        used        free      shared  buff/cache   available
+  Mem:           121Gi        96Gi       1.4Gi       704Mi        25Gi        24Gi
+  Swap:           15Gi       1.4Gi        14Gi
+top cpu   :
+  %CPU     PID COMMAND
+   327   42271 gnome-shell
+   100 1126841 ps
+  86.4 1123860 VLLM::EngineCor
+   9.6   42621 gnome-remote-de
+   5.8   43558 firefox
+gpu       : 30.05 W, 61, 2405 MHz, 96 %
+--- /metrics (tier-a) ---
+  vllm:spec_decode_num_drafts_total{engine="0",model_name="tier-a"} 2136.0
+  vllm:spec_decode_num_draft_tokens_total{engine="0",model_name="tier-a"} 6408.0
+  vllm:spec_decode_num_accepted_tokens_total{engine="0",model_name="tier-a"} 3523.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="0"} 1610.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="1"} 1108.0
+  vllm:spec_decode_num_accepted_tokens_per_pos_total{engine="0",model_name="tier-a",position="2"} 805.0
+  vllm:num_requests_running{engine="0",model_name="tier-a"} 0.0
+  vllm:prefix_cache_queries_total{engine="0",model_name="tier-a"} 17900.0
+  vllm:prefix_cache_hits_total{engine="0",model_name="tier-a"} 0.0
+  vllm:prompt_tokens_total{engine="0",model_name="tier-a"} 17900.0
+  vllm:generation_tokens_total{engine="0",model_name="tier-a"} 5654.0

@@ -1,0 +1,18 @@
+=== STEP 4 vision verification 2026-09-04T17:07:15+00:00 ===
+
+===== ONE IMAGE (ground truth: red square on white) =====
+HTTP 200
+RESPONSE VERBATIM:
+A red square.
+usage: {"prompt_tokens": 101, "total_tokens": 106, "completion_tokens": 5, "prompt_tokens_details": {"cached_tokens": 0, "created_cache_tokens": 0, "multimodal_tokens": {"image": 64}}, "completion_tokens_details": {"reasoning_tokens": 0}}
+
+===== FOUR IMAGES (ground truth: red square on white; blue circle on white; green horizontal stripe on white; yellow triangle on white) =====
+HTTP 200
+RESPONSE VERBATIM:
+Here are the descriptions of the images in order:
+
+- A solid red square.
+- A solid blue circle.
+- A solid green horizontal rectangle.
+- A solid yellow triangle.
+usage: {"prompt_tokens": 299, "total_tokens": 339, "completion_tokens": 40, "prompt_tokens_details": {"cached_tokens": 0, "created_cache_tokens": 0, "multimodal_tokens": {"image": 256}}, "completion_tokens_details": {"reasoning_tokens": 0}}

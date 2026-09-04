@@ -1,0 +1,13 @@
+Workload matrix v1, endpoint http://127.0.0.1:8000 (model id: tier-a)
+greedy, fresh single-turn prompts, decode net of prefill (two-call delta)
+
+  math (EN, eval-style)   :  23.6 tok/s
+  code (EN)               :  20.9 tok/s
+  code (DE)               :  20.0 tok/s
+  technical explain (FR)  :  18.1 tok/s
+  reasoning (FR)          :  22.0 tok/s
+  free prose (EN)         :  17.8 tok/s
+  free prose (FR)         :  16.9 tok/s
+  free prose (DE)         :  16.0 tok/s
+
+written: bench-matrix-mtp2.json   (post it: results are comparable across engines/boxes)
