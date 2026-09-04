@@ -161,7 +161,7 @@ The GX10 itself is not in this budget.
 | Consumer | Draw |
 |---|---|
 | GX10, idle headless | ~22 W at the wall (community figure, not yet measured here). Measured on gx10-1, task 01: GPU domain only, 10.2 W with no engine and 12.6 W with Tier A loaded and idle; the box exposes no input-power telemetry, so the wall figure needs the meter |
-| GX10, LLM inference | 60 to 90 W at the wall (community). Measured on gx10-1, task 01, GPU domain under the robot-shaped load at 1 Hz: mean 30.8 W, p90 68 W, max 69 W; wall pending the meter |
+| GX10, LLM inference | 60 to 90 W at the wall (community). Measured on gx10-1, task 01, GPU domain under the robot-shaped load at 1 Hz over a 30-minute run (task 02 control): mean 32 W, p90 66 W, max 71 W; with the ambient streams on a second small model, mean 26 W, p90 47 W, max 57 W; both servers loaded and idle, 10.9 W; wall pending the meter |
 | GX10, full load | ~200 W measured, 240 W supply |
 | GX10, realistic average under the RRRobot ambient-cognition load | ~50 W |
 | Inverter loss | 10 to 15 % |
@@ -455,6 +455,19 @@ missed its 1 s deadline on every request while sharing Tier A, so Tier B is
 required, not optional (task 02). Candidate speedups, none run yet: DFlash2
 speculation in the installed vLLM, a wider MTP draft, and measuring on an
 otherwise idle box.
+
+Task 02 (`docs/results/02-tier-b-and-floor-deadline.md`) added the process
+layout. A second vLLM process for the small model clears the floor
+classifier's 1 s deadline with margin, and costs the interactive turn 1.6 s
+of TTFT whenever it is busy, because GB10 has no MPS or MIG and two CUDA
+contexts time-slice. The interactive TTFT is the prefill of about 4,100
+uncached tokens, so the two levers are the ambient duty cycle on the second
+process and the uncached token count of the interactive prompt; task 03
+measures both. On the drafter, DFlash2 tied MTP on prose and won on code by
+1.6 to 1.8x, and Tier A was left on it; its output quality is unmeasured
+and the MTP drafter is one flag away. The NGC vLLM container works on this
+box through CDI with no daemon change and is a tested fallback, 5 % slower
+on prose than the native 0.28.0 venv.
 
 ### 8.1 Simulation and learned locomotion
 

@@ -24,10 +24,18 @@ in short form.
   loads on vLLM 0.28.0 native; decode 13.6 tok/s and warm TTFT 3.2 s on the
   16k prompt; priority forwarding is inert at this load; the floor
   classifier missed its 1 s deadline every time while sharing Tier A.
-- Task 02 is `docs/tasks/02-tier-b-and-floor-deadline.md`: Tier B as a
-  second vLLM process, the split load run, the 1 Hz sampler fix, and the
-  no-Docker tuning follow-ups. STT moved to task 03 because it needs a
-  recorded corpus from Ryan.
+- Task 02 is done (commit 4d8ac12, 2026-09-04) and reviewed. Headlines:
+  the split clears the floor deadline (0 % misses at 1 s) and costs the
+  interactive turn +1.6 s TTFT while Tier B is busy, because two CUDA
+  contexts time-slice on GB10; interactive TTFT is the prefill of ~4,100
+  uncached tokens; Tier B's duty cycle is 47 % of wall, 96 % of it the
+  appraiser and the gist; sequential engine start is required; Docker works
+  through CDI with no sudo; the NGC container is a tested fallback only;
+  Tier A was left on DFlash2 with quality unmeasured. Ryan has said the
+  Tier B model is a placeholder and model choice is not to be optimized now.
+- Task 03 is `docs/tasks/03-layout-and-prefix-levers.md`: the structural
+  levers with the same load generator and whatever models are loaded. STT
+  is task 04 because it needs a recorded corpus from Ryan.
 
 ## The worker
 
@@ -100,7 +108,7 @@ a measured number replaces a community one:
 
 Then write task 02.
 
-## Task 03, sketched
+## Task 04, sketched
 
 STT bake-off, per `REWRITE-PLAN.md` 6.2 table. Candidates: parakeet.cpp
 with the nemotron streaming 0.6B plus TDT rescore on an arm64 ggml-cuda
@@ -123,9 +131,13 @@ on the Reachy, RTP to the GX10, NVDEC, gaze round-trip latency).
 - Buy a 140 W 28 V USB-C GaN adapter for Part C (still not run).
 - `sudo usermod -aG docker ryan` on gx10-1, then a new login; unblocks the
   NGC container cross-check in task 02 Part G.
-- Wall-meter readings: the blanks in task 01 Parts B and E, and the
-  minute 10 and 30 readings task 02 asks for.
+- Wall-meter readings: deferred, Ryan has no meter available (2026-09-04).
+  The blanks in tasks 01 and 02 stay blank until one exists.
 - Confirm by eye that the GX10 has two QSFP ports on the back panel.
+- The GNOME remote-desktop session on gx10-1 held `gnome-shell` above
+  400 % CPU for 14 hours through task 02; every absolute tok/s in tasks 01
+  and 02 is depressed by an unknown amount. Ryan logged it out on
+  2026-09-04 before task 03.
 - Ask Memory Express about sale inclusion for the GX10 (may be moot now).
 
 ## Things this session learned the hard way
