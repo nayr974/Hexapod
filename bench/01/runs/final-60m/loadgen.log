@@ -1,0 +1,118 @@
+loadgen: tier-a at http://127.0.0.1:8000/v1/chat/completions, priority-mode=send, duration=3600s, warmup=60s, out=/home/ryan/Repos/Hexapod/bench/01/runs/final-60m
+  [   60s] requests=13 errors=2
+  [  120s] requests=26 errors=4
+  [  180s] requests=39 errors=6
+  [  240s] requests=52 errors=8
+  [  300s] requests=65 errors=10
+  [  360s] requests=78 errors=12
+  [  420s] requests=91 errors=14
+  [  480s] requests=104 errors=16
+  [  540s] requests=117 errors=18
+  [  600s] requests=130 errors=20
+  [  660s] requests=143 errors=22
+  [  720s] requests=156 errors=24
+  [  780s] requests=169 errors=26
+  [  840s] requests=182 errors=28
+  [  900s] requests=195 errors=30
+  [  960s] requests=208 errors=32
+  [ 1020s] requests=221 errors=34
+  [ 1080s] requests=234 errors=36
+  [ 1140s] requests=247 errors=38
+  [ 1200s] requests=260 errors=40
+  [ 1260s] requests=273 errors=42
+  [ 1320s] requests=286 errors=44
+  [ 1380s] requests=299 errors=46
+  [ 1440s] requests=312 errors=48
+  [ 1500s] requests=325 errors=50
+  [ 1560s] requests=338 errors=52
+  [ 1620s] requests=351 errors=54
+  [ 1680s] requests=364 errors=56
+  [ 1740s] requests=377 errors=58
+  [ 1800s] requests=390 errors=60
+  [ 1860s] requests=403 errors=62
+  [ 1920s] requests=416 errors=64
+  [ 1980s] requests=429 errors=66
+  [ 2040s] requests=442 errors=68
+  [ 2100s] requests=455 errors=70
+  [ 2160s] requests=468 errors=72
+  [ 2220s] requests=481 errors=74
+  [ 2280s] requests=494 errors=76
+  [ 2340s] requests=507 errors=78
+  [ 2400s] requests=520 errors=80
+  [ 2460s] requests=533 errors=82
+  [ 2520s] requests=546 errors=84
+  [ 2580s] requests=559 errors=86
+  [ 2640s] requests=572 errors=88
+  [ 2700s] requests=585 errors=90
+  [ 2760s] requests=598 errors=92
+  [ 2820s] requests=611 errors=94
+  [ 2880s] requests=624 errors=96
+  [ 2940s] requests=637 errors=98
+  [ 3000s] requests=650 errors=100
+  [ 3060s] requests=663 errors=102
+  [ 3120s] requests=676 errors=104
+  [ 3180s] requests=689 errors=106
+  [ 3240s] requests=702 errors=108
+  [ 3300s] requests=715 errors=110
+  [ 3360s] requests=728 errors=112
+  [ 3420s] requests=741 errors=114
+  [ 3480s] requests=754 errors=116
+  [ 3540s] requests=767 errors=118
+  [ 3600s] requests=780 errors=120
+
+==========================================================================
+loadgen summary -- task 01 Part E, robot-shaped load
+==========================================================================
+model            tier-a
+base_url         http://127.0.0.1:8000/v1
+priority mode    send
+duration         3600 s requested, 3600.0 s elapsed (first 60 s excluded from stats)
+started/ended    2026-09-04T10:09:22.543+00:00 -> 2026-09-04T11:09:22.559+00:00
+host/python      gx10-1 / 3.12.14
+options          ignore_eos=False enable_thinking_false=True on=interactive,ambient,scene,floor
+
+-- headline ---------------------------------------------------
+interactive TTFT p50        3.233 s
+interactive TTFT p95        4.341 s
+interactive TTFT warm p50   3.233 s
+interactive TTFT warm p95   4.341 s
+interactive decode p50      13.57 tok/s
+ambient TTFT p50            1.828 s
+scene TTFT p50              2.086 s
+floor timeouts              118 of 118 (100.00 %), deadline 1 s
+warm =                      interactive turns with seq >= 2, i.e. every turn after the first two of the run
+
+-- per stream (post-warmup) -----------------------------------
+stream         n  ok  err  t/o   ttftP50   ttftP95   decP50  promptP50  cachedP50
+interactive  118 118    0    0     3.233     4.341     13.6      15326      11200
+ambient      354 354    0    0     1.828     4.332     23.8       4761       1600
+scene        177 177    0    0     2.086     4.345     24.8       1044          0
+floor        118   0    0  118       n/a       n/a      n/a        n/a        n/a
+
+totals: 780 requests (767 scored), 0 errors, 118 timeouts
+
+-- vLLM /metrics deltas over the run ---------------------------
+  121 samples over 3600.0 s from http://127.0.0.1:8000/metrics
+  prefix cache  hits 1920000  queries 3754086  hit rate 0.5114
+  spec decode   accepted 23725  draft 32025  acceptance 0.7408
+    vllm:spec_decode_num_accepted_tokens_per_pos_created{position="0"} 0
+    vllm:spec_decode_num_accepted_tokens_per_pos_created{position="1"} 0
+    vllm:spec_decode_num_accepted_tokens_per_pos_created{position="2"} 0
+    vllm:spec_decode_num_accepted_tokens_per_pos_total{position="0"} 9445
+    vllm:spec_decode_num_accepted_tokens_per_pos_total{position="1"} 7866
+    vllm:spec_decode_num_accepted_tokens_per_pos_total{position="2"} 6414
+  preemptions   0
+
+-- prompt sizes (words = tokens * 0.75) ---------------
+  interactive_system_prefix      63296 B  ~ 16000 tok (nominal 16000)
+  interactive_volatile_tail       6261 B  ~  1500 tok (nominal 1500)
+  ambient_system_prefix          16042 B  ~  4000 tok (nominal 4000)
+  ambient_volatile_brief          4265 B  ~   989 tok (nominal 1000)
+  scene_system                     766 B  ~   149 tok
+  scene_text                      1970 B  ~   500 tok (nominal 500)
+  floor_system                     613 B  ~   145 tok
+  floor_prompt                    1316 B  ~   300 tok (nominal 300)
+  scene_image_png                 8476 B  640x480  crc32 0xc6250a8b
+==========================================================================
+
+loadgen: wrote requests.jsonl, metrics.prom, summary.json and summary.txt under /home/ryan/Repos/Hexapod/bench/01/runs/final-60m

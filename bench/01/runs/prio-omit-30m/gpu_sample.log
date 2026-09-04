@@ -1,0 +1,2 @@
+gpu_sample.sh: 1800s at 10s intervals -> bench/01/runs/prio-omit-30m/gpu.csv
+gpu_sample.sh: done, 1791s elapsed, output bench/01/runs/prio-omit-30m/gpu.csv

@@ -1,0 +1,90 @@
+# Pre-run state for task 01 Part B idle baseline (gx10-1)
+
+== date -Is ==
+2026-09-04T06:46:33+00:00
+
+== nvidia-smi ==
+Fri Sep  4 06:46:33 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   44C    P0             10W /  N/A  | Not Supported          |      2%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A           40974      G   /usr/lib/xorg/Xorg                      163MiB |
+|    0   N/A  N/A           41064      G   /usr/bin/gnome-shell                     17MiB |
+|    0   N/A  N/A           42621    C+G   ...c/gnome-remote-desktop-daemon        446MiB |
++-----------------------------------------------------------------------------------------+
+
+== nvidia-smi -q | grep -i 'display' ==
+    Display Attached                                   : No
+    Display Active                                     : Disabled
+
+== ps aux --sort=-%cpu | head -15 ==
+USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+ryan       42271 44.1  1.1 8418900 1415512 ?     RLsl 05:33  32:12 /usr/bin/gnome-shell
+ryan       42621  2.9  0.6 17861964 849448 ?     SLsl 05:33   2:07 /usr/libexec/gnome-remote-desktop-daemon --handover
+ryan        3739  2.0  0.0 133764 13460 ?        Ssl  05:31   1:32 /usr/bin/pipewire
+ryan       45105  1.0  0.3 6037808 422020 pts/0  Sl+  05:36   0:45 claude
+ryan       43558  0.4  0.4 3461428 516620 ?      Sl   05:33   0:20 /snap/firefox/8815/usr/lib/firefox/firefox https://github.com/login/oauth/authorize?[query-redacted]
+ryan       44603  0.1  0.1 2813688 248624 ?      Sl   05:33   0:08 /snap/firefox/8815/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:54417 -prefMapHandle 1:292867 -jsInitHandle 2:160936 -parentBuildID 20260827164755 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {12abc48a-2296-4e91-9008-a2c3ffc439af} -parentPid 43558 -crashHelperPid 43630 -crashHelper 6 -crashReporter 7 -greomni /snap/firefox/8815/usr/lib/firefox/omni.ja -appomni /snap/firefox/8815/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/8815/usr/lib/firefox/browser 10 tab
+ryan       43461  0.1  0.1 1213892516 193772 ?   SLl  05:33   0:08 /usr/lib/github-desktop/github-desktop --type=renderer --enable-crash-reporter=a0d42f47-1e68-480e-bde1-5c0a2a12c6e5,no_channel --user-data-dir=/home/ryan/.config/GitHub Desktop --app-path=/usr/lib/github-desktop/resources/app --no-sandbox --no-zygote --disable-blink-features=Auxclick --disable-gpu-compositing --lang=en-US --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=4 --time-ticks-at-unix-epoch=-1788499847161594 --launch-time-ticks=181460232 --shared-files=v8_context_snapshot_data:100 --field-trial-handle=3,i,9633603000312957114,7827873728506748219,262144 --disable-features=SpareRendererForSitePerProcess --variations-seed-version
+ryan       45067  0.1  0.0 764932 64260 ?        Ssl  05:35   0:06 /usr/libexec/gnome-terminal-server
+root          12  0.1  0.0      0     0 ?        I    05:30   0:06 [kworker/u80:0-mt76]
+root        2283  0.1  0.0 2530288 45068 ?       Ssl  05:30   0:04 /usr/bin/containerd
+ryan       43440  0.1  0.1 34245292 129416 ?     Sl   05:33   0:04 /usr/lib/github-desktop/github-desktop --type=gpu-process --enable-crash-reporter=a0d42f47-1e68-480e-bde1-5c0a2a12c6e5,no_channel --user-data-dir=/home/ryan/.config/GitHub Desktop --gpu-preferences=UAAAAAAAAAAgAAAEAAAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAABAAAAAAAAAAEAAAAAAAAAAIAAAAAAAAAAgAAAAAAAAA --use-gl=angle --use-angle=swiftshader-webgl --shared-files --field-trial-handle=3,i,9633603000312957114,7827873728506748219,262144 --disable-features=SpareRendererForSitePerProcess --variations-seed-version
+avahi       1601  0.0  0.0   8836  4104 ?        Ss   05:30   0:04 avahi-daemon: running [gx10-1.local]
+gdm        41064  0.0  0.1 4019196 238140 tty1   Sl+  05:31   0:04 /usr/bin/gnome-shell
+root          15  0.0  0.0      0     0 ?        I    05:30   0:03 [rcu_preempt]
+
+== free -h ==
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       7.0Gi       112Gi       541Mi       3.4Gi       114Gi
+Swap:           15Gi          0B        15Gi
+
+== cat /etc/dgx-release ==
+DGX_NAME="DGX Spark"
+DGX_PRETTY_NAME="NVIDIA DGX Spark"
+DGX_SWBUILD_DATE="2025-09-10-13-50-03"
+DGX_SWBUILD_VERSION="7.2.3"
+DGX_COMMIT_ID="833b4a7"
+DGX_PLATFORM="GX10"
+DGX_SERIAL_NUMBER="TAMSAG0093739ZE"
+
+DGX_OTA_VERSION="7.5.0"
+DGX_OTA_DATE="Thu Sep  3 20:19:27 UTC 2026"
+
+== NOTES ON BOX STATE DURING THIS RUN ==
+IMPORTANT -- DO NOT KILL THESE PROCESSES.
+
+A GNOME session is running and holding roughly 630 MiB of GPU memory:
+  - gnome-remote-desktop-daemon
+  - Xorg
+  - gnome-shell
+That session is Ryan's remote access to this box. It must NOT be killed,
+stopped, disabled or logged out to "clean up" the idle baseline. The idle
+number measured here is therefore the idle cost of the box AS IT IS ACTUALLY
+RUN: no inference engines, but the remote-desktop stack live.
+
+"Headless" here means no physical display is attached: `nvidia-smi -q` reports
+Display Attached: No (and Display Active: No). The GPU memory above is consumed
+by the virtual/remote X session, not by a monitor.
+
+No engines, no vLLM, no containers are running during this sample. If a future
+comparison wants a truly bare idle figure, that has to be arranged with Ryan
+out-of-band -- it is not something this session may do on its own.
+
+Telemetry that does not exist on this box (see nodes.txt): fan RPM, input/board
+power, lm-sensors, nvidia-smi memory.used and power.limit (both [N/A] on GB10).
+Wall watts must come from Ryan's external meter at minute 5, 10 and 15.

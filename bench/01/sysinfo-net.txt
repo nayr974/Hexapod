@@ -1,0 +1,303 @@
+# Network raw for ConnectX-7 question, collected 2026-09-04T07:02:00+00:00
+
+===== $ lspci -nn =====
+0000:00:00.0 PCI bridge [0604]: NVIDIA Corporation Device [10de:22ce] (rev 01)
+0002:00:00.0 PCI bridge [0604]: NVIDIA Corporation Device [10de:22ce] (rev 01)
+0004:00:00.0 PCI bridge [0604]: NVIDIA Corporation Device [10de:22ce] (rev 01)
+0004:01:00.0 Non-Volatile memory controller [0108]: Phison Electronics Corporation PS5027-E27T PCIe4 NVMe Controller (DRAM-less) [1987:5027] (rev 01)
+0007:00:00.0 PCI bridge [0604]: NVIDIA Corporation Device [10de:22d0] (rev 01)
+0007:01:00.0 Ethernet controller [0200]: Realtek Semiconductor Co., Ltd. Device [10ec:8127] (rev 05)
+0009:00:00.0 PCI bridge [0604]: NVIDIA Corporation Device [10de:22d0] (rev 01)
+0009:01:00.0 Network controller [0280]: MEDIATEK Corp. Device [14c3:7925]
+000f:00:00.0 PCI bridge [0604]: NVIDIA Corporation Device [10de:22d1]
+000f:01:00.0 VGA compatible controller [0300]: NVIDIA Corporation Device [10de:2e12] (rev a1)
+
+===== $ lspci -vv -s 0007:01:00.0 (unprivileged) =====
+0007:01:00.0 Ethernet controller: Realtek Semiconductor Co., Ltd. Device 8127 (rev 05)
+	Subsystem: Realtek Semiconductor Co., Ltd. Device 0123
+	Physical Slot: 7
+	Control: I/O+ Mem+ BusMaster+ SpecCycle- MemWINV- VGASnoop- ParErr- Stepping- SERR- FastB2B- DisINTx+
+	Status: Cap+ 66MHz- UDF- FastB2B- ParErr- DEVSEL=fast >TAbort- <TAbort- <MAbort- >SERR- <PERR- INTx-
+	Latency: 0, Cache Line Size: 64 bytes
+	Interrupt: pin A routed to IRQ 333
+	IOMMU group: 15
+	Region 0: I/O ports at 40000 [size=256]
+	Region 2: Memory at 6e900000 (64-bit, non-prefetchable) [size=256K]
+	Region 4: Memory at 6e940000 (64-bit, non-prefetchable) [size=16K]
+	Capabilities: <access denied>
+	Kernel driver in use: r8127
+	Kernel modules: r8127
+
+
+===== $ ethtool enP7s7 =====
+netlink error: Operation not permitted
+Settings for enP7s7:
+	Supported ports: [ TP ]
+	Supported link modes:   10baseT/Half 10baseT/Full
+	                        100baseT/Half 100baseT/Full
+	                        1000baseT/Full
+	                        10000baseT/Full
+	                        2500baseT/Full
+	                        5000baseT/Full
+	Supported pause frame use: Symmetric Receive-only
+	Supports auto-negotiation: Yes
+	Supported FEC modes: Not reported
+	Advertised link modes:  10baseT/Half 10baseT/Full
+	                        100baseT/Half 100baseT/Full
+	                        1000baseT/Full
+	                        10000baseT/Full
+	                        2500baseT/Full
+	                        5000baseT/Full
+	Advertised pause frame use: Symmetric Receive-only
+	Advertised auto-negotiation: Yes
+	Advertised FEC modes: Not reported
+	Link partner advertised link modes:  10baseT/Half 10baseT/Full
+	                                     100baseT/Half 100baseT/Full
+	                                     1000baseT/Half 1000baseT/Full
+	Link partner advertised pause frame use: Symmetric
+	Link partner advertised auto-negotiation: Yes
+	Link partner advertised FEC modes: Not reported
+	Speed: 1000Mb/s
+	Duplex: Full
+	Auto-negotiation: on
+	Port: Twisted Pair
+	PHYAD: 0
+	Transceiver: internal
+	MDI-X: on
+        Current message level: 0x00000033 (51)
+                               drv probe ifdown ifup
+	Link detected: yes
+
+===== $ ethtool -i enP7s7 =====
+driver: r8127
+version: 11.014.00-NAPI
+firmware-version: 
+expansion-rom-version: 
+bus-info: 0007:01:00.0
+supports-statistics: yes
+supports-test: no
+supports-eeprom-access: no
+supports-register-dump: yes
+supports-priv-flags: no
+
+===== $ ls /sys/class/net; ls /sys/class/infiniband =====
+docker0
+enP7s7
+lo
+wlP9s9
+
+===== $ lsmod | grep -i -E 'mlx|ib_' =====
+ib_iser                57344  0
+libiscsi               77824  1 ib_iser
+scsi_transport_iscsi   163840  2 ib_iser,libiscsi
+ib_umad                45056  0
+rdma_cm               147456  3 rpcrdma,ib_iser,rdma_ucm
+ib_ipoib              135168  0
+ib_cm                 147456  2 rdma_cm,ib_ipoib
+mlx5_fwctl             16384  0
+mlx5_ib               520192  0
+ib_uverbs             208896  2 rdma_ucm,mlx5_ib
+macsec                 77824  1 mlx5_ib
+ib_core               528384  10 rdma_cm,ib_ipoib,rpcrdma,iw_cm,ib_iser,ib_umad,rdma_ucm,ib_uverbs,mlx5_ib,ib_cm
+mlx5_core            2760704  2 mlx5_fwctl,mlx5_ib
+mlxfw                  32768  1 mlx5_core
+psample                24576  1 mlx5_core
+tls                   159744  1 mlx5_core
+pci_hyperv_intf        12288  1 mlx5_core
+
+===== $ dmesg | grep -i -E 'mlx|connectx' (unprivileged) =====
+
+===== $ journalctl -b --no-pager | grep -i -E 'mlx|connectx' =====
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: enabling device (0000 -> 0002)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: firmware version: 28.45.4028
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: 126.028 Gb/s available PCIe bandwidth (32.0 GT/s PCIe x4 link)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: Rate limit: 127 rates are supported, range: 0Mbps to 195312Mbps
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: E-Switch: Total vports 10, per vport: max uc(128) max mc(2048)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: Flow counters bulk query buffer size increased, bulk_query_len(8)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: Port module event: module 0, Cable unplugged
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: mlx5_pcie_event:326:(pid 12): Detected insufficient power on the PCIe slot (27W).
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: mlx5e: IPSec ESP acceleration enabled
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: MLX5E: StrdRq(1) RqSz(8) StrdSz(2048) RxCqeCmprss(0 enhanced)
+
+===== $ journalctl -b --no-pager | grep -i mlx5 (all lines) =====
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: enabling device (0000 -> 0002)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: firmware version: 28.45.4028
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: 126.028 Gb/s available PCIe bandwidth (32.0 GT/s PCIe x4 link)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: Rate limit: 127 rates are supported, range: 0Mbps to 195312Mbps
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: E-Switch: Total vports 10, per vport: max uc(128) max mc(2048)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: Flow counters bulk query buffer size increased, bulk_query_len(8)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: Port module event: module 0, Cable unplugged
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: mlx5_pcie_event:326:(pid 12): Detected insufficient power on the PCIe slot (27W).
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: mlx5e: IPSec ESP acceleration enabled
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0: MLX5E: StrdRq(1) RqSz(8) StrdSz(2048) RxCqeCmprss(0 enhanced)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.1: enabling device (0000 -> 0002)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.1: firmware version: 28.45.4028
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.1: 126.028 Gb/s available PCIe bandwidth (32.0 GT/s PCIe x4 link)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.1: Rate limit: 127 rates are supported, range: 0Mbps to 195312Mbps
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.1: E-Switch: Total vports 10, per vport: max uc(128) max mc(2048)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.1: Flow counters bulk query buffer size increased, bulk_query_len(8)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.1: Port module event: module 1, Cable unplugged
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.1: mlx5_pcie_event:326:(pid 387): Detected insufficient power on the PCIe slot (27W).
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.1: mlx5e: IPSec ESP acceleration enabled
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.1: MLX5E: StrdRq(1) RqSz(8) StrdSz(2048) RxCqeCmprss(0 enhanced)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.0: enabling device (0000 -> 0002)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.0: firmware version: 28.45.4028
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.0: 126.028 Gb/s available PCIe bandwidth (32.0 GT/s PCIe x4 link)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.0: Rate limit: 127 rates are supported, range: 0Mbps to 195312Mbps
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.0: E-Switch: Total vports 10, per vport: max uc(128) max mc(2048)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.0: Flow counters bulk query buffer size increased, bulk_query_len(8)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.0: Port module event: module 0, Cable unplugged
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.0: mlx5_pcie_event:326:(pid 12): Detected insufficient power on the PCIe slot (27W).
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.0: mlx5e: IPSec ESP acceleration enabled
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.0: MLX5E: StrdRq(1) RqSz(8) StrdSz(2048) RxCqeCmprss(0 enhanced)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.1: enabling device (0000 -> 0002)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.1: firmware version: 28.45.4028
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.1: 126.028 Gb/s available PCIe bandwidth (32.0 GT/s PCIe x4 link)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.1: Rate limit: 127 rates are supported, range: 0Mbps to 195312Mbps
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.1: E-Switch: Total vports 10, per vport: max uc(128) max mc(2048)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.1: Flow counters bulk query buffer size increased, bulk_query_len(8)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.1: Port module event: module 1, Cable unplugged
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.1: mlx5_pcie_event:326:(pid 426): Detected insufficient power on the PCIe slot (27W).
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.1: mlx5e: IPSec ESP acceleration enabled
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.1: MLX5E: StrdRq(1) RqSz(8) StrdSz(2048) RxCqeCmprss(0 enhanced)
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.1 enp1s0f1np1: renamed from eth1
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.0 enP2p1s0f0np0: renamed from eth2
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0000:01:00.0 enp1s0f0np0: renamed from eth0
+Sep 04 05:30:52 gx10-1 kernel: mlx5_core 0002:01:00.1 enP2p1s0f1np1: renamed from eth3
+Sep 04 05:30:53 gx10-1 kernel: mlx5_core 0000:01:00.0: E-Switch: Unload vfs: mode(LEGACY), nvfs(0), necvfs(0), active vports(0)
+Sep 04 05:30:53 gx10-1 kernel: mlx5_core 0000:01:00.0: E-Switch: Disable: mode(LEGACY), nvfs(0), necvfs(0), active vports(0)
+Sep 04 05:30:54 gx10-1 kernel: mlx5_core 0002:01:00.0 enP2p1s0f0np0: Link down
+Sep 04 05:30:54 gx10-1 kernel: mlx5_core 0002:01:00.1 enP2p1s0f1np1: Link down
+Sep 04 05:30:56 gx10-1 kernel: mlx5_core 0000:01:00.0: E-Switch: Disable: mode(LEGACY), nvfs(0), necvfs(0), active vports(0)
+Sep 04 05:30:57 gx10-1 kernel: mlx5_core 0000:01:00.0: E-Switch: cleanup
+Sep 04 05:30:57 gx10-1 NetworkManager[1735]: <info>  [1788499857.3475] device (enp1s0f0np0): driver 'mlx5_core' does not support carrier detection.
+Sep 04 05:30:57 gx10-1 kernel: mlx5_core 0000:01:00.1: E-Switch: Unload vfs: mode(LEGACY), nvfs(0), necvfs(0), active vports(0)
+Sep 04 05:30:57 gx10-1 kernel: mlx5_core 0000:01:00.1: E-Switch: Disable: mode(LEGACY), nvfs(0), necvfs(0), active vports(0)
+Sep 04 05:30:57 gx10-1 kernel: mlx5_core 0000:01:00.1 enp1s0f1np1: Link down
+Sep 04 05:30:59 gx10-1 kernel: mlx5_core 0000:01:00.1: E-Switch: Disable: mode(LEGACY), nvfs(0), necvfs(0), active vports(0)
+Sep 04 05:31:00 gx10-1 kernel: mlx5_core 0000:01:00.1: E-Switch: cleanup
+Sep 04 05:31:00 gx10-1 kernel: mlx5_core 0002:01:00.0: E-Switch: Unload vfs: mode(LEGACY), nvfs(0), necvfs(0), active vports(0)
+Sep 04 05:31:00 gx10-1 kernel: mlx5_core 0002:01:00.0: E-Switch: Disable: mode(LEGACY), nvfs(0), necvfs(0), active vports(0)
+Sep 04 05:31:03 gx10-1 kernel: mlx5_core 0002:01:00.0: E-Switch: Disable: mode(LEGACY), nvfs(0), necvfs(0), active vports(0)
+Sep 04 05:31:03 gx10-1 kernel: mlx5_core 0002:01:00.0: E-Switch: cleanup
+Sep 04 05:31:04 gx10-1 kernel: mlx5_core 0002:01:00.1: E-Switch: Unload vfs: mode(LEGACY), nvfs(0), necvfs(0), active vports(0)
+Sep 04 05:31:04 gx10-1 kernel: mlx5_core 0002:01:00.1: E-Switch: Disable: mode(LEGACY), nvfs(0), necvfs(0), active vports(0)
+Sep 04 05:31:07 gx10-1 kernel: mlx5_core 0002:01:00.1: E-Switch: Disable: mode(LEGACY), nvfs(0), necvfs(0), active vports(0)
+Sep 04 05:31:07 gx10-1 kernel: mlx5_core 0002:01:00.1: E-Switch: cleanup
+
+===== $ ls /sys/bus/pci/devices/ =====
+0000:00:00.0
+0002:00:00.0
+0004:00:00.0
+0004:01:00.0
+0007:00:00.0
+0007:01:00.0
+0009:00:00.0
+0009:01:00.0
+000f:00:00.0
+000f:01:00.0
+
+===== $ lspci -s 0000:01:00.0 -vv =====
+
+===== $ lsmod | grep mlx =====
+mlx5_fwctl             16384  0
+mlx5_ib               520192  0
+ib_uverbs             208896  2 rdma_ucm,mlx5_ib
+macsec                 77824  1 mlx5_ib
+ib_core               528384  10 rdma_cm,ib_ipoib,rpcrdma,iw_cm,ib_iser,ib_umad,rdma_ucm,ib_uverbs,mlx5_ib,ib_cm
+mlx5_core            2760704  2 mlx5_fwctl,mlx5_ib
+mlxfw                  32768  1 mlx5_core
+psample                24576  1 mlx5_core
+tls                   159744  1 mlx5_core
+pci_hyperv_intf        12288  1 mlx5_core
+
+===== $ ls /sys/class/infiniband ; ibstat / rdma link =====
+
+===== $ cat /sys/bus/pci/devices/0000:00:00.0/power/runtime_status; ls /sys/bus/pci/devices/0000:00:00.0/ | grep -E '^0000' =====
+suspended
+0000:00:00.0:pcie001
+0000:00:00.0:pcie002
+0000:00:00.0:pcie010
+
+===== $ ip -d link show (mlx interfaces?) ; ls /sys/class/net/*/device/driver =====
+/sys/class/net/docker0 -> 
+/sys/class/net/enP7s7 -> ../../../../bus/pci/drivers/r8127
+/sys/class/net/lo -> 
+/sys/class/net/wlP9s9 -> ../../../../bus/pci/drivers/mt7925e
+
+##### Additional ConnectX-7 evidence requested by planning session, collected 2026-09-04T07:02:59+00:00
+
+===== $ lspci -nn -d 15b3: =====
+
+===== $ lsmod | grep -E "mlx5|ib_" =====
+ib_iser                57344  0
+libiscsi               77824  1 ib_iser
+scsi_transport_iscsi   163840  2 ib_iser,libiscsi
+ib_umad                45056  0
+rdma_cm               147456  3 rpcrdma,ib_iser,rdma_ucm
+ib_ipoib              135168  0
+ib_cm                 147456  2 rdma_cm,ib_ipoib
+mlx5_fwctl             16384  0
+mlx5_ib               520192  0
+ib_uverbs             208896  2 rdma_ucm,mlx5_ib
+macsec                 77824  1 mlx5_ib
+ib_core               528384  10 rdma_cm,ib_ipoib,rpcrdma,iw_cm,ib_iser,ib_umad,rdma_ucm,ib_uverbs,mlx5_ib,ib_cm
+mlx5_core            2760704  2 mlx5_fwctl,mlx5_ib
+mlxfw                  32768  1 mlx5_core
+psample                24576  1 mlx5_core
+tls                   159744  1 mlx5_core
+pci_hyperv_intf        12288  1 mlx5_core
+
+===== $ dmesg | grep -i -E "mlx|connectx|qsfp|hotplug|pciehp" =====
+dmesg: read kernel buffer failed: Operation not permitted
+[exit 1 -- empty or not permitted]
+
+===== $ journalctl -b --no-pager | grep -i -E "connectx|qsfp|pciehp|hotplug" =====
+Sep 04 05:30:52 gx10-1 kernel: acpi PNP0A08:00: _OSC: platform does not support [SHPCHotplug DPC]
+Sep 04 05:30:52 gx10-1 kernel: acpi PNP0A08:00: _OSC: OS now controls [PCIeHotplug PME AER PCIeCapability LTR]
+Sep 04 05:30:52 gx10-1 kernel: acpi PNP0A08:01: _OSC: platform does not support [SHPCHotplug DPC]
+Sep 04 05:30:52 gx10-1 kernel: acpi PNP0A08:01: _OSC: OS now controls [PCIeHotplug PME AER PCIeCapability LTR]
+Sep 04 05:30:52 gx10-1 kernel: acpi PNP0A08:02: _OSC: platform does not support [SHPCHotplug DPC]
+Sep 04 05:30:52 gx10-1 kernel: acpi PNP0A08:02: _OSC: OS now controls [PCIeHotplug PME AER PCIeCapability LTR]
+Sep 04 05:30:52 gx10-1 kernel: acpi PNP0A08:03: _OSC: platform does not support [SHPCHotplug DPC]
+Sep 04 05:30:52 gx10-1 kernel: acpi PNP0A08:03: _OSC: OS now controls [PCIeHotplug PME AER PCIeCapability LTR]
+Sep 04 05:30:52 gx10-1 kernel: acpi PNP0A08:04: _OSC: platform does not support [SHPCHotplug DPC]
+Sep 04 05:30:52 gx10-1 kernel: acpi PNP0A08:04: _OSC: OS now controls [PCIeHotplug PME AER PCIeCapability LTR]
+Sep 04 05:30:52 gx10-1 kernel: acpi PNP0A08:05: _OSC: platform does not support [SHPCHotplug DPC]
+Sep 04 05:30:52 gx10-1 kernel: acpi PNP0A08:05: _OSC: OS now controls [PCIeHotplug PME AER PCIeCapability LTR]
+Sep 04 05:30:52 gx10-1 kernel: acpi PNP0A08:06: _OSC: platform does not support [SHPCHotplug DPC]
+Sep 04 05:30:52 gx10-1 kernel: acpi PNP0A08:06: _OSC: OS now controls [PCIeHotplug PME AER PCIeCapability LTR]
+Sep 04 05:30:52 gx10-1 kernel: acpi PNP0A08:0b: _OSC: platform does not support [SHPCHotplug DPC]
+Sep 04 05:30:52 gx10-1 kernel: acpi PNP0A08:0b: _OSC: OS now controls [PCIeHotplug PME AER PCIeCapability LTR]
+Sep 04 05:30:52 gx10-1 kernel: pcieport 0004:00:00.0: pciehp: Slot #4 AttnBtn- PwrCtrl- MRL- AttnInd- PwrInd- HotPlug+ Surprise+ Interlock- NoCompl+ IbPresDis- LLActRep+
+Sep 04 05:30:52 gx10-1 kernel: pcieport 0007:00:00.0: pciehp: Slot #7 AttnBtn- PwrCtrl- MRL- AttnInd- PwrInd- HotPlug+ Surprise+ Interlock- NoCompl+ IbPresDis- LLActRep+
+Sep 04 05:30:52 gx10-1 kernel: pcieport 0009:00:00.0: pciehp: Slot #9 AttnBtn- PwrCtrl- MRL- AttnInd- PwrInd- HotPlug+ Surprise+ Interlock- NoCompl+ IbPresDis- LLActRep+
+Sep 04 05:30:53 gx10-1 kernel: cx7-pcie-hotplug MTKP0001:00: PCIe hotplug driver initialized successfully
+Sep 04 05:30:53 gx10-1 kernel: cx7-pcie-hotplug MTKP0001:00: Hotplug enabled
+Sep 04 05:30:54 gx10-1 snapd[1644]: hotplug.go:206: hotplug device add event ignored, enable experimental.hotplug
+Sep 04 05:30:58 gx10-1 /usr/libexec/gdm-x-session[2573]: (WW) Hotplugging is on, devices using drivers 'kbd', 'mouse' or 'vmmouse' will be disabled.
+Sep 04 05:31:08 gx10-1 kernel: cx7-pcie-hotplug MTKP0001:00: Cable removal
+Sep 04 05:31:10 gx10-1 /usr/libexec/gdm-x-session[4587]: (WW) Hotplugging is on, devices using drivers 'kbd', 'mouse' or 'vmmouse' will be disabled.
+Sep 04 05:31:50 gx10-1 /usr/libexec/gdm-x-session[40974]: (WW) Hotplugging is on, devices using drivers 'kbd', 'mouse' or 'vmmouse' will be disabled.
+
+===== $ ls /sys/bus/pci/slots/ =====
+4
+7
+9
+
+===== $ for s in /sys/bus/pci/slots/*/; do echo "$s address=$(cat $s/address 2>/dev/null) power=$(cat $s/power 2>&1)"; done =====
+/sys/bus/pci/slots/4/ address=0004:01:00 power=1
+/sys/bus/pci/slots/7/ address=0007:01:00 power=1
+/sys/bus/pci/slots/9/ address=0009:01:00 power=1
+
+===== $ for d in 0000:00:00.0 0002:00:00.0; do echo "$d runtime_status=$(cat /sys/bus/pci/devices/$d/power/runtime_status) control=$(cat /sys/bus/pci/devices/$d/power/control)"; done =====
+0000:00:00.0 runtime_status=suspended control=auto
+0002:00:00.0 runtime_status=suspended control=auto
+
+===== $ cat /sys/class/dmi/id/bios_version /sys/class/dmi/id/bios_date /sys/class/dmi/id/board_name /sys/class/dmi/id/board_vendor /sys/class/dmi/id/product_name /sys/class/dmi/id/sys_vendor =====
+GX10DGX.0105.2026.0505.1153
+05/05/2026
+GX10
+ASUSTeK COMPUTER INC.
+GX10
+ASUSTeK COMPUTER INC.

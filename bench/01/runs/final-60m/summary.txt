@@ -1,0 +1,54 @@
+==========================================================================
+loadgen summary -- task 01 Part E, robot-shaped load
+==========================================================================
+model            tier-a
+base_url         http://127.0.0.1:8000/v1
+priority mode    send
+duration         3600 s requested, 3600.0 s elapsed (first 60 s excluded from stats)
+started/ended    2026-09-04T10:09:22.543+00:00 -> 2026-09-04T11:09:22.559+00:00
+host/python      gx10-1 / 3.12.14
+options          ignore_eos=False enable_thinking_false=True on=interactive,ambient,scene,floor
+
+-- headline ---------------------------------------------------
+interactive TTFT p50        3.233 s
+interactive TTFT p95        4.341 s
+interactive TTFT warm p50   3.233 s
+interactive TTFT warm p95   4.341 s
+interactive decode p50      13.57 tok/s
+ambient TTFT p50            1.828 s
+scene TTFT p50              2.086 s
+floor timeouts              118 of 118 (100.00 %), deadline 1 s
+warm =                      interactive turns with seq >= 2, i.e. every turn after the first two of the run
+
+-- per stream (post-warmup) -----------------------------------
+stream         n  ok  err  t/o   ttftP50   ttftP95   decP50  promptP50  cachedP50
+interactive  118 118    0    0     3.233     4.341     13.6      15326      11200
+ambient      354 354    0    0     1.828     4.332     23.8       4761       1600
+scene        177 177    0    0     2.086     4.345     24.8       1044          0
+floor        118   0    0  118       n/a       n/a      n/a        n/a        n/a
+
+totals: 780 requests (767 scored), 0 errors, 118 timeouts
+
+-- vLLM /metrics deltas over the run ---------------------------
+  121 samples over 3600.0 s from http://127.0.0.1:8000/metrics
+  prefix cache  hits 1920000  queries 3754086  hit rate 0.5114
+  spec decode   accepted 23725  draft 32025  acceptance 0.7408
+    vllm:spec_decode_num_accepted_tokens_per_pos_created{position="0"} 0
+    vllm:spec_decode_num_accepted_tokens_per_pos_created{position="1"} 0
+    vllm:spec_decode_num_accepted_tokens_per_pos_created{position="2"} 0
+    vllm:spec_decode_num_accepted_tokens_per_pos_total{position="0"} 9445
+    vllm:spec_decode_num_accepted_tokens_per_pos_total{position="1"} 7866
+    vllm:spec_decode_num_accepted_tokens_per_pos_total{position="2"} 6414
+  preemptions   0
+
+-- prompt sizes (words = tokens * 0.75) ---------------
+  interactive_system_prefix      63296 B  ~ 16000 tok (nominal 16000)
+  interactive_volatile_tail       6261 B  ~  1500 tok (nominal 1500)
+  ambient_system_prefix          16042 B  ~  4000 tok (nominal 4000)
+  ambient_volatile_brief          4265 B  ~   989 tok (nominal 1000)
+  scene_system                     766 B  ~   149 tok
+  scene_text                      1970 B  ~   500 tok (nominal 500)
+  floor_system                     613 B  ~   145 tok
+  floor_prompt                    1316 B  ~   300 tok (nominal 300)
+  scene_image_png                 8476 B  640x480  crc32 0xc6250a8b
+==========================================================================

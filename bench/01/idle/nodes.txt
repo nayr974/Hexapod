@@ -1,0 +1,64 @@
+# Telemetry nodes visible on gx10-1 (DGX Spark, GB10) for task 01 Part B
+# Collected: 2026-09-04T06:46:20+00:00
+# host: gx10-1  kernel: 6.17.0-1032-nvidia
+
+== fan RPM nodes: find /sys -name 'fan*_input' 2>/dev/null ==
+(end of fan results)
+
+== input/board power nodes: find /sys/class/hwmon -name 'power*_input' ==
+(end of power results)
+
+== /sys/class/power_supply ==
+(end of power_supply results)
+
+== lm-sensors ==
+sensors: not installed (no lm-sensors on this box; not installing, no sudo)
+
+== hwmon name mapping ==
+/sys/class/hwmon/hwmon0 -> name=acpitz
+    temp1_input = 48800 (millidegC)
+    temp2_input = 45800 (millidegC)
+    temp3_input = 47400 (millidegC)
+    temp4_input = 45800 (millidegC)
+    temp5_input = 48800 (millidegC)
+    temp6_input = 45600 (millidegC)
+    temp7_input = 45800 (millidegC)
+/sys/class/hwmon/hwmon1 -> name=nvme
+    temp1_input = 39850 (millidegC) label=Composite
+    temp2_input = 38850 (millidegC) label=Sensor 1
+/sys/class/hwmon/hwmon2 -> name=mt7925_phy0
+    temp1_input = 43000 (millidegC)
+
+== thermal zone mapping ==
+/sys/class/thermal/thermal_zone0 -> type=acpitz temp=48600 (millidegC)
+/sys/class/thermal/thermal_zone1 -> type=acpitz temp=45800 (millidegC)
+/sys/class/thermal/thermal_zone2 -> type=acpitz temp=47300 (millidegC)
+/sys/class/thermal/thermal_zone3 -> type=acpitz temp=45900 (millidegC)
+/sys/class/thermal/thermal_zone4 -> type=acpitz temp=48600 (millidegC)
+/sys/class/thermal/thermal_zone5 -> type=acpitz temp=45500 (millidegC)
+/sys/class/thermal/thermal_zone6 -> type=acpitz temp=46000 (millidegC)
+
+== nvidia-smi query fields used by sample.sh ==
+$ nvidia-smi --query-gpu=power.draw,temperature.gpu,clocks.sm,utilization.gpu,memory.used --format=csv,noheader,nounits
+10.81, 43, 2405, 0, [N/A]
+
+== nvidia-smi fan / power cap ==
+fan.speed [%], power.limit [W], enforced.power.limit [W]
+[N/A], [N/A], [N/A]
+
+== CONCLUSIONS ==
+- NO fan RPM node exists anywhere under /sys (find returned nothing). Fan
+  behaviour can only be recorded as audible/not audible by a human in the room.
+  nvidia-smi reports fan.speed as [N/A] on GB10.
+- NO input-power / board-power node exists: /sys/class/hwmon has no power*_input
+  and /sys/class/power_supply is EMPTY. Wall watts therefore require Ryan's
+  external meter; the box cannot report input power itself.
+- lm-sensors (`sensors`) is not installed and will not be installed (no sudo,
+  no system-package changes per CLAUDE.md). All temperatures come from sysfs.
+- nvidia-smi memory.used reports [N/A] on GB10 because host and GPU memory are
+  unified; sample.sh records it as NA. Use `free -h` / nvidia-smi process list
+  for memory instead.
+- Available idle telemetry is therefore: GPU power.draw, GPU temperature,
+  GPU SM clock, GPU utilization, 7 acpitz zones (hwmon0 temp1..temp7 are the
+  same sensors as thermal_zone0..6), NVMe composite temp (hwmon1), Wi-Fi
+  mt7925_phy0 temp (hwmon2), /proc/loadavg and /proc/stat.

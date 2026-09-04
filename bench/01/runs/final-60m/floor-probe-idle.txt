@@ -1,0 +1,14 @@
+floor k=0 ttft=0.289s total=0.426s completion_tokens=3
+floor k=1 ttft=0.416s total=0.551s completion_tokens=3
+floor k=2 ttft=0.418s total=0.555s completion_tokens=3
+floor k=3 ttft=0.424s total=0.564s completion_tokens=4
+floor k=4 ttft=0.404s total=0.538s completion_tokens=3
+floor k=5 ttft=0.426s total=0.556s completion_tokens=4
+floor k=6 ttft=0.419s total=0.549s completion_tokens=3
+floor k=7 ttft=0.403s total=0.539s completion_tokens=4
+floor k=8 ttft=0.403s total=0.536s completion_tokens=4
+floor k=9 ttft=0.418s total=0.553s completion_tokens=4
+
+IDLE server, no deadline: floor TTFT mean 0.402s median 0.417s min 0.289s max 0.426s
+floor total  mean 0.537s median 0.550s
+completion_tokens [3, 3, 3, 4, 3, 4, 3, 4, 4, 4]

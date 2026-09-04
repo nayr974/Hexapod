@@ -1,0 +1,458 @@
+==============================================================
+task 01 part D  step 1  runtime=native
+when     : 2026-09-04T07:15:17+00:00
+host     : gx10-1  kernel 6.17.0-1032-nvidia
+driver   : 580.173.02, NVIDIA GB10, 12.1
+model    : unsloth/Qwen3.8-27B-NVFP4 @ 57926baca9a82b4d6906b43f2750d55315f5b10f
+endpoint : http://127.0.0.1:8000   served-model-name: tier-a
+--------------------------------------------------------------
+==============================================================
+task 01 part D  step 1  runtime=native
+when     : 2026-09-04T07:15:17+00:00
+host     : gx10-1  kernel 6.17.0-1032-nvidia
+driver   : 580.173.02, NVIDIA GB10, 12.1
+model    : unsloth/Qwen3.8-27B-NVFP4 @ 57926baca9a82b4d6906b43f2750d55315f5b10f
+endpoint : http://127.0.0.1:8000   served-model-name: tier-a
+--------------------------------------------------------------
+COMMAND: /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --gpu-memory-utilization 0.70 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 
+COMMAND: /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --gpu-memory-utilization 0.70 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 
+(APIServer pid=95694) INFO 09-04 07:15:21 [api_utils.py:333] 
+(APIServer pid=95694) INFO 09-04 07:15:21 [api_utils.py:333]        █     █     █▄   ▄█
+(APIServer pid=95694) INFO 09-04 07:15:21 [api_utils.py:333]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.28.0
+(APIServer pid=95694) INFO 09-04 07:15:21 [api_utils.py:333]   █▄█▀ █     █     █     █  model   unsloth/Qwen3.8-27B-NVFP4
+(APIServer pid=95694) INFO 09-04 07:15:21 [api_utils.py:333]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=95694) INFO 09-04 07:15:21 [api_utils.py:333] 
+(APIServer pid=95694) INFO 09-04 07:15:21 [api_utils.py:272] non-default args: {'model_tag': 'unsloth/Qwen3.8-27B-NVFP4', 'host': '127.0.0.1', 'model': 'unsloth/Qwen3.8-27B-NVFP4', 'revision': '57926baca9a82b4d6906b43f2750d55315f5b10f', 'max_model_len': 65536, 'served_model_name': ['tier-a'], 'reasoning_parser': 'qwen3', 'gpu_memory_utilization': 0.7, 'max_num_seqs': 8}
+(APIServer pid=95694) INFO 09-04 07:15:21 [arg_utils.py:813] HF_HUB_OFFLINE is True, replace model_id [unsloth/Qwen3.8-27B-NVFP4] to model_path [/home/ryan/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-NVFP4/snapshots/57926baca9a82b4d6906b43f2750d55315f5b10f]
+(APIServer pid=95694) INFO 09-04 07:15:21 [model.py:672] Resolved architecture: Qwen3_5ForConditionalGeneration
+(APIServer pid=95694) INFO 09-04 07:15:21 [model.py:1965] Using max model len 65536
+(APIServer pid=95694) INFO 09-04 07:15:22 [config.py:605] Mamba cache mode is set to 'align' for Qwen3_5ForConditionalGeneration by default when prefix caching is enabled
+(APIServer pid=95694) INFO 09-04 07:15:22 [kernel.py:308] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+(APIServer pid=95694) [transformers] The `use_fast` parameter is deprecated and will be removed in a future version. Use `backend="torchvision"` instead of `use_fast=True`, or `backend="pil"` instead of `use_fast=False`.
+(EngineCore pid=95827) INFO 09-04 07:15:33 [core.py:122] Initializing a V1 LLM engine (v0.28.0) with config: model='/home/ryan/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-NVFP4/snapshots/57926baca9a82b4d6906b43f2750d55315f5b10f', speculative_config=None, tokenizer='/home/ryan/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-NVFP4/snapshots/57926baca9a82b4d6906b43f2750d55315f5b10f', skip_tokenizer_init=False, tokenizer_mode=auto, revision=57926baca9a82b4d6906b43f2750d55315f5b10f, tokenizer_revision=57926baca9a82b4d6906b43f2750d55315f5b10f, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=65536, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=compressed-tensors, quantization_config=None, enforce_eager=False, enable_return_routed_experts=False, kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='qwen3', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, kv_cache_metrics=False, kv_cache_metrics_sample=0.01, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=tier-a, enable_prefix_caching=True, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::linear_attention', 'vllm::qwen_gdn_attention_core', 'vllm::qwen_gdn_attention_core_fused_norm_packed', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::hpc_rope_norm_forward', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'compile_sizes': [], 'compile_ranges_endpoints': [2048], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8, 16], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'enable_sp': False, 'fuse_gemm_comms': False, 'fuse_allreduce_rms': False, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 16, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native']), enable_flashinfer_autotune=True, enable_cutedsl_warmup=True, enable_jit_warmup=True, enable_bf16x3_router_gemm=False, moe_backend='auto', linear_backend='auto')
+(EngineCore pid=95827) INFO 09-04 07:15:34 [parallel_state.py:1638] world_size=1 rank=0 local_rank=0 distributed_init_method=file:///tmp/vllm_dist_1303834c9f3848e4b1aaeab06e832b54 backend=nccl
+(EngineCore pid=95827) INFO 09-04 07:15:34 [parallel_state.py:1982] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, EP rank N/A, EPLB rank N/A
+(EngineCore pid=95827) INFO 09-04 07:15:36 [topk_topp_sampler.py:62] Using FlashInfer for top-p & top-k sampling.
+(EngineCore pid=95827) [transformers] The `use_fast` parameter is deprecated and will be removed in a future version. Use `backend="torchvision"` instead of `use_fast=True`, or `backend="pil"` instead of `use_fast=False`.
+(EngineCore pid=95827) INFO 09-04 07:15:40 [gpu_model_runner.py:5419] Starting to load model /home/ryan/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-NVFP4/snapshots/57926baca9a82b4d6906b43f2750d55315f5b10f...
+(EngineCore pid=95827) INFO 09-04 07:15:41 [cuda.py:545] Using backend AttentionBackendEnum.FLASH_ATTN for vit attention
+(EngineCore pid=95827) INFO 09-04 07:15:41 [mm_encoder_attention.py:375] Using AttentionBackendEnum.FLASH_ATTN for MMEncoderAttention.
+(EngineCore pid=95827) INFO 09-04 07:15:41 [__init__.py:720] Selected CutlassFP8ScaledMMLinearKernel for CompressedTensorsW8A8Fp8
+(EngineCore pid=95827) INFO 09-04 07:15:41 [deep_gemm.py:186] deep_gemm not found in site-packages, trying vendored vllm.third_party.deep_gemm
+(EngineCore pid=95827) INFO 09-04 07:15:41 [deep_gemm.py:213] DeepGEMM PDL enabled on vllm.third_party.deep_gemm.
+(EngineCore pid=95827) INFO 09-04 07:15:41 [deep_gemm.py:131] DeepGEMM E8M0 enabled on current platform.
+(EngineCore pid=95827) INFO 09-04 07:15:41 [qwen_gdn_linear_attn.py:158] Using Triton/FLA GDN prefill kernel (requested=auto, head_k_dim=128).
+(EngineCore pid=95827) INFO 09-04 07:15:41 [qwen_gdn_linear_attn.py:505] GDN decode kernel: cuda
+(EngineCore pid=95827) INFO 09-04 07:15:41 [__init__.py:1100] Using FlashInferCutlassNvFp4LinearKernel for NVFP4 GEMM
+(EngineCore pid=95827) INFO 09-04 07:15:41 [cuda.py:486] Using FLASHINFER attention backend out of potential backends: ['FLASHINFER', 'TRITON_ATTN'].
+(EngineCore pid=95827) INFO 09-04 07:15:42 [weight_utils.py:858] Filesystem type for checkpoints: EXT4. Checkpoint size: 21.81 GiB. Available RAM: 88.20 GiB.
+(EngineCore pid=95827) INFO 09-04 07:15:42 [weight_utils.py:881] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre). If you want to force prefetching, start vLLM with --safetensors-load-strategy=prefetch.
+(EngineCore pid=95827) Loading safetensors checkpoint shards:   0% Completed | 0/2 [00:00<?, ?it/s]
+(EngineCore pid=95827) Loading safetensors checkpoint shards:  50% Completed | 1/2 [02:15<02:15, 135.17s/it]
+(EngineCore pid=95827) Loading safetensors checkpoint shards: 100% Completed | 2/2 [02:15<00:00, 67.58s/it]
+(EngineCore pid=95827)  
+(EngineCore pid=95827) INFO 09-04 07:17:59 [default_loader.py:430] Loading weights took 137.11 seconds
+(EngineCore pid=95827) INFO 09-04 07:18:00 [gpu_model_runner.py:5515] Model loading took 21.34 GiB memory and 138.816728 seconds
+(EngineCore pid=95827) INFO 09-04 07:18:00 [interface.py:911] Setting attention block size to 1568 tokens to ensure that attention page size is >= mamba page size.
+(EngineCore pid=95827) INFO 09-04 07:18:00 [interface.py:935] Padding mamba page size by 0.13% to ensure that mamba page size and attention page size are exactly equal.
+(EngineCore pid=95827) INFO 09-04 07:18:00 [gpu_model_runner.py:6590] Encoder cache will be initialized with a budget of 16384 tokens, and profiled with 1 image items of the maximum feature size.
+(EngineCore pid=95827) INFO 09-04 07:18:18 [backends.py:1094] Using cache directory: /home/ryan/.cache/vllm/torch_compile_cache/e0565c45b8/rank_0_0/backbone for vLLM's torch.compile
+(EngineCore pid=95827) INFO 09-04 07:18:18 [backends.py:1155] Dynamo bytecode transform time: 11.74 s
+(EngineCore pid=95827) [rank0]:W0904 07:18:19.611000 95827 torch/_inductor/utils.py:1953] Not enough SMs to use max_autotune_gemm mode
+(EngineCore pid=95827) INFO 09-04 07:18:40 [backends.py:393] Compiling a graph for compile range (1, 2048) takes 20.90 s
+(EngineCore pid=95827) INFO 09-04 07:18:45 [backends.py:920] collected artifacts: 65 entries, 9 artifacts, 31177114 bytes total
+(EngineCore pid=95827) INFO 09-04 07:18:45 [decorators.py:708] saved AOT compiled function to /home/ryan/.cache/vllm/torch_compile_cache/torch_aot_compile/f789f8f403df79acef97e6ecbfd0a39822e19ab7d5614ecd3f469723116b5e6a/rank_0_0/model
+(EngineCore pid=95827) INFO 09-04 07:18:45 [monitor.py:53] torch.compile took 38.24 s in total
+(EngineCore pid=95827) /home/ryan/venvs/vllm/lib/python3.12/site-packages/triton/language/core.py:2284: UserWarning: tl.make_block_ptr is deprecated. Use TensorDescriptor or tl.make_tensor_descriptor instead.
+(EngineCore pid=95827)   warn("tl.make_block_ptr is deprecated. Use TensorDescriptor or tl.make_tensor_descriptor instead.")
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346] EngineCore failed to start.
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346] Traceback (most recent call last):
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 1315, in run_engine_core
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     engine_core = EngineCoreProc(*args, engine_index=dp_rank, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return func(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 1073, in __init__
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     super().__init__(
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 144, in __init__
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     kv_cache_config = self._initialize_kv_caches(vllm_config)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return func(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 296, in _initialize_kv_caches
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     available_gpu_memory = self.model_executor.determine_available_memory()
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/executor/abstract.py", line 149, in determine_available_memory
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return self.collective_rpc("determine_available_memory")
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/executor/uniproc_executor.py", line 103, in collective_rpc
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     result = run_method(self.driver_worker, method, args, kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/serial_utils.py", line 510, in run_method
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return func(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return func(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/worker/gpu_worker.py", line 519, in determine_available_memory
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     self.model_runner.profile_run()
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/worker/gpu_model_runner.py", line 6618, in profile_run
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     hidden_states, last_hidden_states = self._dummy_run(
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]                                         ^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return func(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/worker/gpu_model_runner.py", line 6266, in _dummy_run
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     outputs = self.model(
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]               ^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/compilation/cuda_graph.py", line 254, in __call__
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return self.runnable(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1778, in _wrapped_call_impl
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return self._call_impl(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1789, in _call_impl
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return forward_call(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/model_executor/models/qwen3_5.py", line 573, in forward
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     hidden_states = self.language_model.model(
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/compilation/decorators.py", line 670, in __call__
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     output = self.aot_compiled_fn(self, *args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_dynamo/aot_compile.py", line 244, in __call__
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return self.fn(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/model_executor/models/qwen3_next.py", line 620, in forward
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     def forward(
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/compilation/caching.py", line 225, in __call__
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return self.optimized_call(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "<string>", line 285, in execution_fn
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/compilation/cuda_graph.py", line 254, in __call__
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return self.runnable(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/compilation/piecewise_backend.py", line 380, in __call__
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return range_entry.runnable(*args)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_inductor/standalone_compile.py", line 321, in __call__
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return self.inner_fn(*args)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_dynamo/aot_compile_types.py", line 221, in __call__
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return self.compiled_fn(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_dynamo/eval_frame.py", line 1446, in _fn
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return fn(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_functorch/aot_autograd.py", line 1277, in forward
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return compiled_fn(full_args)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_functorch/_aot_autograd/runtime_wrappers.py", line 1141, in runtime_wrapper
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     result = _codegen_runtime_wrapper(
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]              ^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_functorch/_aot_autograd/subclass_codegen.py:codegen(runtime_wrapper_orchestration)", line 8, in _runtime_wrapper
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_functorch/_aot_autograd/runtime_wrappers.py", line 2548, in __call__
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return self.compiled_fn(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_inductor/output_code.py", line 763, in __call__
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return self.current_callable(inputs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/.cache/vllm/torch_compile_cache/torch_aot_compile/f789f8f403df79acef97e6ecbfd0a39822e19ab7d5614ecd3f469723116b5e6a/inductor_cache/vd/cvdp4bxafov2angqkjumerwidsmvowdghkhat27hiwlxdg73pijr.py", line 1349, in call
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     buf16 = torch.ops.vllm.flashinfer_mm_fp4.default(buf8, reinterpret_tensor(arg9_1, (2560, 34816), (1, 2560), 0), aten.view.dtype(buf15, torch.uint8), aten.view.dtype(reinterpret_tensor(arg8_1, (320, 34816), (1, 320), 0), torch.uint8), arg10_1, torch.bfloat16, False, 'cutlass')
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_ops.py", line 875, in __call__
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return self._op(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_compile.py", line 54, in inner
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return disable_fn(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_dynamo/eval_frame.py", line 1446, in _fn
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return fn(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_functorch/_aot_autograd/runtime_wrappers.py", line 432, in __torch_dispatch__
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     res = func(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]           ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_ops.py", line 875, in __call__
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return self._op(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_library/custom_ops.py", line 441, in backend_impl
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     result = self._backend_fns[device_type](*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_compile.py", line 54, in inner
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return disable_fn(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_dynamo/eval_frame.py", line 1446, in _fn
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return fn(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_library/custom_ops.py", line 502, in wrapped_fn
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return fn(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/utils/flashinfer.py", line 607, in flashinfer_mm_fp4
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return flashinfer_mm_fp4_(
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/utils.py", line 1421, in wrapper
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return func(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/api_logging.py", line 2333, in _auto_dump_wrapper
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return _inner(*args, **kwargs)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/gemm/gemm_base.py", line 6666, in mm_fp4
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     runners = [backend_to_runner_factory[cur_backend]() for cur_backend in backends]
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/gemm/gemm_base.py", line 6656, in <lambda>
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     "cutlass": lambda: get_cutlass_fp4_gemm_module(
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/gemm/gemm_base.py", line 1588, in get_cutlass_fp4_gemm_module
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     return get_gemm_sm120_module_cutlass_fp4()
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/gemm/gemm_base.py", line 1572, in get_gemm_sm120_module_cutlass_fp4
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     module = gen_gemm_sm120_module_cutlass_fp4().build_and_load()
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/jit/core.py", line 320, in build_and_load
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     self.build()
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/jit/core.py", line 427, in build
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     run_ninja(self.build_dir, self.ninja_path, verbose)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/jit/cpp_ext.py", line 370, in run_ninja
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     subprocess.run(
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/subprocess.py", line 548, in run
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     with Popen(*popenargs, **kwargs) as process:
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/subprocess.py", line 1026, in __init__
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     self._execute_child(args, executable, preexec_fn, close_fds,
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/subprocess.py", line 1955, in _execute_child
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346]     raise child_exception_type(errno_num, err_msg, err_filename)
+(EngineCore pid=95827) ERROR 09-04 07:19:21 [core.py:1346] FileNotFoundError: [Errno 2] No such file or directory: 'ninja'
+(EngineCore pid=95827) Process EngineCore:
+(EngineCore pid=95827) Traceback (most recent call last):
+(EngineCore pid=95827)   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+(EngineCore pid=95827)     self.run()
+(EngineCore pid=95827)   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/multiprocessing/process.py", line 108, in run
+(EngineCore pid=95827)     self._target(*self._args, **self._kwargs)
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 1350, in run_engine_core
+(EngineCore pid=95827)     raise e
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 1315, in run_engine_core
+(EngineCore pid=95827)     engine_core = EngineCoreProc(*args, engine_index=dp_rank, **kwargs)
+(EngineCore pid=95827)                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(EngineCore pid=95827)     return func(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 1073, in __init__
+(EngineCore pid=95827)     super().__init__(
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 144, in __init__
+(EngineCore pid=95827)     kv_cache_config = self._initialize_kv_caches(vllm_config)
+(EngineCore pid=95827)                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(EngineCore pid=95827)     return func(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 296, in _initialize_kv_caches
+(EngineCore pid=95827)     available_gpu_memory = self.model_executor.determine_available_memory()
+(EngineCore pid=95827)                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/executor/abstract.py", line 149, in determine_available_memory
+(EngineCore pid=95827)     return self.collective_rpc("determine_available_memory")
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/executor/uniproc_executor.py", line 103, in collective_rpc
+(EngineCore pid=95827)     result = run_method(self.driver_worker, method, args, kwargs)
+(EngineCore pid=95827)              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/serial_utils.py", line 510, in run_method
+(EngineCore pid=95827)     return func(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+(EngineCore pid=95827)     return func(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/worker/gpu_worker.py", line 519, in determine_available_memory
+(EngineCore pid=95827)     self.model_runner.profile_run()
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/worker/gpu_model_runner.py", line 6618, in profile_run
+(EngineCore pid=95827)     hidden_states, last_hidden_states = self._dummy_run(
+(EngineCore pid=95827)                                         ^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+(EngineCore pid=95827)     return func(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/worker/gpu_model_runner.py", line 6266, in _dummy_run
+(EngineCore pid=95827)     outputs = self.model(
+(EngineCore pid=95827)               ^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/compilation/cuda_graph.py", line 254, in __call__
+(EngineCore pid=95827)     return self.runnable(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1778, in _wrapped_call_impl
+(EngineCore pid=95827)     return self._call_impl(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1789, in _call_impl
+(EngineCore pid=95827)     return forward_call(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/model_executor/models/qwen3_5.py", line 573, in forward
+(EngineCore pid=95827)     hidden_states = self.language_model.model(
+(EngineCore pid=95827)                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/compilation/decorators.py", line 670, in __call__
+(EngineCore pid=95827)     output = self.aot_compiled_fn(self, *args, **kwargs)
+(EngineCore pid=95827)              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_dynamo/aot_compile.py", line 244, in __call__
+(EngineCore pid=95827)     return self.fn(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/model_executor/models/qwen3_next.py", line 620, in forward
+(EngineCore pid=95827)     def forward(
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/compilation/caching.py", line 225, in __call__
+(EngineCore pid=95827)     return self.optimized_call(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "<string>", line 285, in execution_fn
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/compilation/cuda_graph.py", line 254, in __call__
+(EngineCore pid=95827)     return self.runnable(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/compilation/piecewise_backend.py", line 380, in __call__
+(EngineCore pid=95827)     return range_entry.runnable(*args)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_inductor/standalone_compile.py", line 321, in __call__
+(EngineCore pid=95827)     return self.inner_fn(*args)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_dynamo/aot_compile_types.py", line 221, in __call__
+(EngineCore pid=95827)     return self.compiled_fn(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_dynamo/eval_frame.py", line 1446, in _fn
+(EngineCore pid=95827)     return fn(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_functorch/aot_autograd.py", line 1277, in forward
+(EngineCore pid=95827)     return compiled_fn(full_args)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_functorch/_aot_autograd/runtime_wrappers.py", line 1141, in runtime_wrapper
+(EngineCore pid=95827)     result = _codegen_runtime_wrapper(
+(EngineCore pid=95827)              ^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_functorch/_aot_autograd/subclass_codegen.py:codegen(runtime_wrapper_orchestration)", line 8, in _runtime_wrapper
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_functorch/_aot_autograd/runtime_wrappers.py", line 2548, in __call__
+(EngineCore pid=95827)     return self.compiled_fn(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_inductor/output_code.py", line 763, in __call__
+(EngineCore pid=95827)     return self.current_callable(inputs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/.cache/vllm/torch_compile_cache/torch_aot_compile/f789f8f403df79acef97e6ecbfd0a39822e19ab7d5614ecd3f469723116b5e6a/inductor_cache/vd/cvdp4bxafov2angqkjumerwidsmvowdghkhat27hiwlxdg73pijr.py", line 1349, in call
+(EngineCore pid=95827)     buf16 = torch.ops.vllm.flashinfer_mm_fp4.default(buf8, reinterpret_tensor(arg9_1, (2560, 34816), (1, 2560), 0), aten.view.dtype(buf15, torch.uint8), aten.view.dtype(reinterpret_tensor(arg8_1, (320, 34816), (1, 320), 0), torch.uint8), arg10_1, torch.bfloat16, False, 'cutlass')
+(EngineCore pid=95827)             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_ops.py", line 875, in __call__
+(EngineCore pid=95827)     return self._op(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_compile.py", line 54, in inner
+(EngineCore pid=95827)     return disable_fn(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_dynamo/eval_frame.py", line 1446, in _fn
+(EngineCore pid=95827)     return fn(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_functorch/_aot_autograd/runtime_wrappers.py", line 432, in __torch_dispatch__
+(EngineCore pid=95827)     res = func(*args, **kwargs)
+(EngineCore pid=95827)           ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_ops.py", line 875, in __call__
+(EngineCore pid=95827)     return self._op(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_library/custom_ops.py", line 441, in backend_impl
+(EngineCore pid=95827)     result = self._backend_fns[device_type](*args, **kwargs)
+(EngineCore pid=95827)              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_compile.py", line 54, in inner
+(EngineCore pid=95827)     return disable_fn(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_dynamo/eval_frame.py", line 1446, in _fn
+(EngineCore pid=95827)     return fn(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/torch/_library/custom_ops.py", line 502, in wrapped_fn
+(EngineCore pid=95827)     return fn(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/utils/flashinfer.py", line 607, in flashinfer_mm_fp4
+(EngineCore pid=95827)     return flashinfer_mm_fp4_(
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/utils.py", line 1421, in wrapper
+(EngineCore pid=95827)     return func(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/api_logging.py", line 2333, in _auto_dump_wrapper
+(EngineCore pid=95827)     return _inner(*args, **kwargs)
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/gemm/gemm_base.py", line 6666, in mm_fp4
+(EngineCore pid=95827)     runners = [backend_to_runner_factory[cur_backend]() for cur_backend in backends]
+(EngineCore pid=95827)                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/gemm/gemm_base.py", line 6656, in <lambda>
+(EngineCore pid=95827)     "cutlass": lambda: get_cutlass_fp4_gemm_module(
+(EngineCore pid=95827)                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/gemm/gemm_base.py", line 1588, in get_cutlass_fp4_gemm_module
+(EngineCore pid=95827)     return get_gemm_sm120_module_cutlass_fp4()
+(EngineCore pid=95827)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/gemm/gemm_base.py", line 1572, in get_gemm_sm120_module_cutlass_fp4
+(EngineCore pid=95827)     module = gen_gemm_sm120_module_cutlass_fp4().build_and_load()
+(EngineCore pid=95827)              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/jit/core.py", line 320, in build_and_load
+(EngineCore pid=95827)     self.build()
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/jit/core.py", line 427, in build
+(EngineCore pid=95827)     run_ninja(self.build_dir, self.ninja_path, verbose)
+(EngineCore pid=95827)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/flashinfer/jit/cpp_ext.py", line 370, in run_ninja
+(EngineCore pid=95827)     subprocess.run(
+(EngineCore pid=95827)   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/subprocess.py", line 548, in run
+(EngineCore pid=95827)     with Popen(*popenargs, **kwargs) as process:
+(EngineCore pid=95827)          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=95827)   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/subprocess.py", line 1026, in __init__
+(EngineCore pid=95827)     self._execute_child(args, executable, preexec_fn, close_fds,
+(EngineCore pid=95827)   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/subprocess.py", line 1955, in _execute_child
+(EngineCore pid=95827)     raise child_exception_type(errno_num, err_msg, err_filename)
+(EngineCore pid=95827) FileNotFoundError: [Errno 2] No such file or directory: 'ninja'
+[rank0]:[W904 07:19:22.104106420 ProcessGroupNCCL.cpp:1624] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+(APIServer pid=95694) INFO 09-04 07:19:23 [utils.py:615] [shutdown] Process manager: send sigterm to process EngineCore
+(APIServer pid=95694) Traceback (most recent call last):
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/bin/vllm", line 10, in <module>
+(APIServer pid=95694)     sys.exit(main())
+(APIServer pid=95694)              ^^^^^^
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/entrypoints/cli/main.py", line 97, in main
+(APIServer pid=95694)     args.dispatch_function(args)
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/entrypoints/cli/serve.py", line 152, in cmd
+(APIServer pid=95694)     uvloop.run(run_server(args))
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/uvloop/__init__.py", line 96, in run
+(APIServer pid=95694)     return __asyncio.run(
+(APIServer pid=95694)            ^^^^^^^^^^^^^^
+(APIServer pid=95694)   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/runners.py", line 195, in run
+(APIServer pid=95694)     return runner.run(main)
+(APIServer pid=95694)            ^^^^^^^^^^^^^^^^
+(APIServer pid=95694)   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/runners.py", line 118, in run
+(APIServer pid=95694)     return self._loop.run_until_complete(task)
+(APIServer pid=95694)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=95694)   File "uvloop/loop.pyx", line 1518, in uvloop.loop.Loop.run_until_complete
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/uvloop/__init__.py", line 48, in wrapper
+(APIServer pid=95694)     return await main
+(APIServer pid=95694)            ^^^^^^^^^^
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py", line 739, in run_server
+(APIServer pid=95694)     await run_server_worker(listen_address, sock, args, **uvicorn_kwargs)
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py", line 753, in run_server_worker
+(APIServer pid=95694)     async with build_async_engine_client(
+(APIServer pid=95694)                ^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=95694)   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", line 210, in __aenter__
+(APIServer pid=95694)     return await anext(self.gen)
+(APIServer pid=95694)            ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py", line 127, in build_async_engine_client
+(APIServer pid=95694)     async with build_async_engine_client_from_engine_args(
+(APIServer pid=95694)                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=95694)   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", line 210, in __aenter__
+(APIServer pid=95694)     return await anext(self.gen)
+(APIServer pid=95694)            ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py", line 163, in build_async_engine_client_from_engine_args
+(APIServer pid=95694)     async_llm = AsyncLLM.from_vllm_config(
+(APIServer pid=95694)                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py", line 220, in from_vllm_config
+(APIServer pid=95694)     return cls(
+(APIServer pid=95694)            ^^^^
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py", line 149, in __init__
+(APIServer pid=95694)     self.engine_core = EngineCoreClient.make_async_mp_client(
+(APIServer pid=95694)                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(APIServer pid=95694)     return func(*args, **kwargs)
+(APIServer pid=95694)            ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/engine/core_client.py", line 139, in make_async_mp_client
+(APIServer pid=95694)     return AsyncMPClient(*client_args)
+(APIServer pid=95694)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(APIServer pid=95694)     return func(*args, **kwargs)
+(APIServer pid=95694)            ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/engine/core_client.py", line 990, in __init__
+(APIServer pid=95694)     super().__init__(
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/engine/core_client.py", line 609, in __init__
+(APIServer pid=95694)     with launch_core_engines(
+(APIServer pid=95694)          ^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=95694)   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", line 144, in __exit__
+(APIServer pid=95694)     next(self.gen)
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/engine/utils.py", line 1206, in launch_core_engines
+(APIServer pid=95694)     wait_for_engine_startup(
+(APIServer pid=95694)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/v1/engine/utils.py", line 1286, in wait_for_engine_startup
+(APIServer pid=95694)     raise RuntimeError(
+(APIServer pid=95694) RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}

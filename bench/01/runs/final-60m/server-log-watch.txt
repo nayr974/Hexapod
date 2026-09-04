@@ -1,0 +1,15 @@
+=== run 4 server-log watch: bench/01/logs/vllm-final-run4.log ===
+checked 2026-09-04T11:15:57+00:00; log lines at run start: 172; at run end: 1818
+
+--- grep -inE "error|traceback|out of memory|oom|cuda error|abort|exception|restart|preempt" over the lines written DURING the run (tail -n +173) ---
+(no matches -- zero errors, zero OOM, zero restarts, zero preemptions logged)
+
+--- server process, unchanged since before the run ---
+ 273403 Fri Sep  4 10:05:09 2026    01:10:47 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --r
+
+--- what the log DID write during the run (last 5 lines) ---
+(APIServer pid=273403) INFO:     127.0.0.1:36110 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=273403) INFO 09-04 11:09:19 [loggers.py:310] Engine 000: Avg prompt throughput: 314.7 tokens/s, Avg generation throughput: 4.1 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 50.9%, MM cache hit rate: 99.4%
+(APIServer pid=273403) INFO 09-04 11:09:19 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.42, Accepted throughput: 2.90 tokens/s, Drafted throughput: 3.60 tokens/s, Accepted: 29 tokens, Drafted: 36 tokens, Per-position acceptance rate: 0.833, 0.833, 0.750, Avg Draft acceptance rate: 80.6%
+(APIServer pid=273403) INFO:     127.0.0.1:48944 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=273403) INFO 09-04 11:09:29 [loggers.py:310] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 0.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 50.9%, MM cache hit rate: 99.4%

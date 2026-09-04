@@ -1,0 +1,169 @@
+==============================================================
+task 01 part D  step 1  runtime=native
+when     : 2026-09-04T07:12:49+00:00
+host     : gx10-1  kernel 6.17.0-1032-nvidia
+driver   : 580.173.02, NVIDIA GB10, 12.1
+model    : unsloth/Qwen3.8-27B-NVFP4 @ 57926baca9a82b4d6906b43f2750d55315f5b10f
+endpoint : http://127.0.0.1:8000   served-model-name: tier-a
+--------------------------------------------------------------
+==============================================================
+task 01 part D  step 1  runtime=native
+when     : 2026-09-04T07:12:49+00:00
+host     : gx10-1  kernel 6.17.0-1032-nvidia
+driver   : 580.173.02, NVIDIA GB10, 12.1
+model    : unsloth/Qwen3.8-27B-NVFP4 @ 57926baca9a82b4d6906b43f2750d55315f5b10f
+endpoint : http://127.0.0.1:8000   served-model-name: tier-a
+--------------------------------------------------------------
+COMMAND: /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 
+COMMAND: /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 
+(APIServer pid=94995) INFO 09-04 07:12:53 [api_utils.py:333] 
+(APIServer pid=94995) INFO 09-04 07:12:53 [api_utils.py:333]        █     █     █▄   ▄█
+(APIServer pid=94995) INFO 09-04 07:12:53 [api_utils.py:333]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.28.0
+(APIServer pid=94995) INFO 09-04 07:12:53 [api_utils.py:333]   █▄█▀ █     █     █     █  model   unsloth/Qwen3.8-27B-NVFP4
+(APIServer pid=94995) INFO 09-04 07:12:53 [api_utils.py:333]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=94995) INFO 09-04 07:12:53 [api_utils.py:333] 
+(APIServer pid=94995) INFO 09-04 07:12:53 [api_utils.py:272] non-default args: {'model_tag': 'unsloth/Qwen3.8-27B-NVFP4', 'host': '127.0.0.1', 'model': 'unsloth/Qwen3.8-27B-NVFP4', 'revision': '57926baca9a82b4d6906b43f2750d55315f5b10f', 'max_model_len': 65536, 'served_model_name': ['tier-a'], 'reasoning_parser': 'qwen3', 'max_num_seqs': 8}
+(APIServer pid=94995) INFO 09-04 07:12:53 [arg_utils.py:813] HF_HUB_OFFLINE is True, replace model_id [unsloth/Qwen3.8-27B-NVFP4] to model_path [/home/ryan/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-NVFP4/snapshots/57926baca9a82b4d6906b43f2750d55315f5b10f]
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072] Error in inspecting model architecture 'Qwen3_5ForConditionalGeneration'
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072] Traceback (most recent call last):
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/model_executor/models/registry.py", line 1507, in _run_in_subprocess
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     returned.check_returncode()
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/usr/lib/python3.12/subprocess.py", line 502, in check_returncode
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     raise CalledProcessError(self.returncode, self.args, self.stdout,
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072] subprocess.CalledProcessError: Command '['/home/ryan/venvs/vllm/bin/python', '-m', 'vllm.model_executor.models.registry']' returned non-zero exit status 1.
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072] 
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072] The above exception was the direct cause of the following exception:
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072] 
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072] Traceback (most recent call last):
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/model_executor/models/registry.py", line 1070, in _try_inspect_model_cls
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     return model.inspect_model_cls()
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]            ^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/logging_utils/log_time.py", line 21, in _wrapper
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     result = func(*args, **kwargs)
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]              ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/model_executor/models/registry.py", line 1031, in inspect_model_cls
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     mi = _run_in_subprocess(
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]          ^^^^^^^^^^^^^^^^^^^
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/model_executor/models/registry.py", line 1510, in _run_in_subprocess
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     raise RuntimeError(
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072] RuntimeError: Error raised in subprocess:
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072] <frozen runpy>:128: RuntimeWarning: 'vllm.model_executor.models.registry' found in sys.modules after import of package 'vllm.model_executor.models', but prior to execution of 'vllm.model_executor.models.registry'; this may result in unpredictable behaviour
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072] /tmp/tmpd4rhjkax/cuda_utils.c:9:10: fatal error: Python.h: No such file or directory
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     9 | #include <Python.h>
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]       |          ^~~~~~~~~~
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072] compilation terminated.
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072] Traceback (most recent call last):
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "<frozen runpy>", line 198, in _run_module_as_main
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "<frozen runpy>", line 88, in _run_code
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/model_executor/models/registry.py", line 1533, in <module>
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     _run()
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/model_executor/models/registry.py", line 1526, in _run
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     result = fn()
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]              ^^^^
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/model_executor/models/registry.py", line 1032, in <lambda>
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     lambda: _ModelInfo.from_model_cls(self.load_model_cls())
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]                                       ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/model_executor/models/registry.py", line 1045, in load_model_cls
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     mod = importlib.import_module(self.module_name)
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/usr/lib/python3.12/importlib/__init__.py", line 90, in import_module
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     return _bootstrap._gcd_import(name[level:], package, level)
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "<frozen importlib._bootstrap_external>", line 995, in exec_module
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/model_executor/models/qwen3_5.py", line 41, in <module>
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     from vllm.model_executor.layers.mamba.gdn.qwen_gdn_linear_attn import (
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/model_executor/layers/mamba/gdn/qwen_gdn_linear_attn.py", line 50, in <module>
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     from vllm.third_party.flash_linear_attention.ops import (
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/third_party/flash_linear_attention/ops/__init__.py", line 9, in <module>
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     from .chunk import chunk_gated_delta_rule
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/third_party/flash_linear_attention/ops/chunk.py", line 13, in <module>
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     from .chunk_delta_h import chunk_gated_delta_rule_fwd_h
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/third_party/flash_linear_attention/ops/chunk_delta_h.py", line 15, in <module>
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     from .index import prepare_chunk_indices, prepare_chunk_offsets
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/third_party/flash_linear_attention/ops/index.py", line 15, in <module>
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     from .utils import tensor_cache
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/third_party/flash_linear_attention/ops/utils.py", line 145, in <module>
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     device_platform = _check_platform()
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]                       ^^^^^^^^^^^^^^^^^
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/third_party/flash_linear_attention/ops/utils.py", line 130, in _check_platform
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     device = get_available_device()
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]              ^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/third_party/flash_linear_attention/ops/utils.py", line 123, in get_available_device
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     return triton.runtime.driver.active.get_current_target().backend
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/triton/runtime/driver.py", line 39, in active
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     self._active = self.default
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]                    ^^^^^^^^^^^^
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/triton/runtime/driver.py", line 33, in default
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     self._default = _create_driver()
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]                     ^^^^^^^^^^^^^^^^
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/triton/runtime/driver.py", line 21, in _create_driver
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     return active_drivers[0]()
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]            ^^^^^^^^^^^^^^^^^^^
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/triton/backends/nvidia/driver.py", line 336, in __init__
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     self.utils = CudaUtils()  # TODO: make static
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]                  ^^^^^^^^^^^
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/triton/backends/nvidia/driver.py", line 66, in __init__
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     mod = compile_module_from_src(
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]           ^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/triton/runtime/build.py", line 93, in compile_module_from_src
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     so = _build(name, src_path, tmpdir, library_dirs or [], include_dirs or [], libraries or [], ccflags or [])
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/triton/runtime/build.py", line 48, in _build
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     subprocess.check_call(cc_cmd, stdout=subprocess.DEVNULL)
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]   File "/usr/lib/python3.12/subprocess.py", line 413, in check_call
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072]     raise CalledProcessError(retcode, cmd)
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072] subprocess.CalledProcessError: Command '['/usr/bin/gcc', '/tmp/tmpd4rhjkax/cuda_utils.c', '-O3', '-shared', '-fPIC', '-Wno-psabi', '-o', '/tmp/tmpd4rhjkax/cuda_utils.cpython-312-aarch64-linux-gnu.so', '-l:libcuda.so.1', '-L/home/ryan/venvs/vllm/lib/python3.12/site-packages/triton/backends/nvidia/lib', '-L/lib/aarch64-linux-gnu', '-I/home/ryan/venvs/vllm/lib/python3.12/site-packages/triton/backends/nvidia/include', '-I/tmp/tmpd4rhjkax', '-I/usr/include/python3.12']' returned non-zero exit status 1.
+(APIServer pid=94995) ERROR 09-04 07:12:58 [registry.py:1072] 
+(APIServer pid=94995) Traceback (most recent call last):
+(APIServer pid=94995)   File "/home/ryan/venvs/vllm/bin/vllm", line 10, in <module>
+(APIServer pid=94995)     sys.exit(main())
+(APIServer pid=94995)              ^^^^^^
+(APIServer pid=94995)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/entrypoints/cli/main.py", line 97, in main
+(APIServer pid=94995)     args.dispatch_function(args)
+(APIServer pid=94995)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/entrypoints/cli/serve.py", line 152, in cmd
+(APIServer pid=94995)     uvloop.run(run_server(args))
+(APIServer pid=94995)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/uvloop/__init__.py", line 96, in run
+(APIServer pid=94995)     return __asyncio.run(
+(APIServer pid=94995)            ^^^^^^^^^^^^^^
+(APIServer pid=94995)   File "/usr/lib/python3.12/asyncio/runners.py", line 194, in run
+(APIServer pid=94995)     return runner.run(main)
+(APIServer pid=94995)            ^^^^^^^^^^^^^^^^
+(APIServer pid=94995)   File "/usr/lib/python3.12/asyncio/runners.py", line 118, in run
+(APIServer pid=94995)     return self._loop.run_until_complete(task)
+(APIServer pid=94995)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=94995)   File "uvloop/loop.pyx", line 1518, in uvloop.loop.Loop.run_until_complete
+(APIServer pid=94995)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/uvloop/__init__.py", line 48, in wrapper
+(APIServer pid=94995)     return await main
+(APIServer pid=94995)            ^^^^^^^^^^
+(APIServer pid=94995)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py", line 739, in run_server
+(APIServer pid=94995)     await run_server_worker(listen_address, sock, args, **uvicorn_kwargs)
+(APIServer pid=94995)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py", line 753, in run_server_worker
+(APIServer pid=94995)     async with build_async_engine_client(
+(APIServer pid=94995)   File "/usr/lib/python3.12/contextlib.py", line 210, in __aenter__
+(APIServer pid=94995)     return await anext(self.gen)
+(APIServer pid=94995)            ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=94995)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py", line 127, in build_async_engine_client
+(APIServer pid=94995)     async with build_async_engine_client_from_engine_args(
+(APIServer pid=94995)   File "/usr/lib/python3.12/contextlib.py", line 210, in __aenter__
+(APIServer pid=94995)     return await anext(self.gen)
+(APIServer pid=94995)            ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=94995)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py", line 151, in build_async_engine_client_from_engine_args
+(APIServer pid=94995)     vllm_config = engine_args.create_engine_config(usage_context=usage_context)
+(APIServer pid=94995)                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=94995)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/engine/arg_utils.py", line 1969, in create_engine_config
+(APIServer pid=94995)     model_config = self.create_model_config()
+(APIServer pid=94995)                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=94995)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm/engine/arg_utils.py", line 1727, in create_model_config
+(APIServer pid=94995)     return ModelConfig(
+(APIServer pid=94995)            ^^^^^^^^^^^^
+(APIServer pid=94995)   File "/home/ryan/venvs/vllm/lib/python3.12/site-packages/pydantic/_internal/_dataclasses.py", line 121, in __init__
+(APIServer pid=94995)     s.__pydantic_validator__.validate_python(ArgsKwargs(args, kwargs), self_instance=s)
+(APIServer pid=94995) pydantic_core._pydantic_core.ValidationError: 1 validation error for ModelConfig
+(APIServer pid=94995)   Value error, Model architectures ['Qwen3_5ForConditionalGeneration'] failed to be inspected. Please check the logs for more details. [type=value_error, input_value=ArgsKwargs((), {'model': ...nderer_num_workers': 1}), input_type=ArgsKwargs]
+(APIServer pid=94995)     For further information visit https://errors.pydantic.dev/2.13/v/value_error
