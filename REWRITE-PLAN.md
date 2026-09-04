@@ -155,7 +155,10 @@ stream. Bandwidth is not the constraint once the CM4 encodes; latency is.
 
 Preferred: a USB Ethernet adapter on the Reachy's USB-C host port to a
 powered hub on the GX10. Wired, deterministic, no radio contention with the
-home LAN. Fallback: Wi-Fi to the Pi Zero AP. The CM4's hardware H.264
+home LAN. Fallback: Wi-Fi to the Pi Zero AP, or to the GX10 itself: task 01
+Part A measured that the GX10's MT7925 radio reports AP mode, so the box can
+host the fallback access point without the Pi Zero. Decision 4 stands until
+Ryan chooses. The CM4's hardware H.264
 encoder tops out at 1920 wide, which is why the SDK's WebRTC branch was
 fakesinked; a dedicated H.264 tee branch at 1280x720 or 1920x1080 from the
 2304 sensor mode, sent as RTP to the GX10 and decoded with NVDEC, is the
@@ -363,7 +366,7 @@ is chosen. The current engines are the baseline to beat.
 |---|---|---|---|
 | STT | parakeet.cpp, nemotron streaming 0.6B cache-aware, TDT 0.6B rescore | the same on an arm64 ggml-cuda build; NVIDIA's newer streaming and Canary-class models via NeMo or ONNX; Whisper-class large-turbo via CTranslate2 CUDA for the offline rescore | Streaming with a learned end-of-utterance hint matters more than raw WER; keep the cache-aware streaming family unless something beats it on both. |
 | TTS | Fish s2-pro on vLLM-Omni, Sohee clone, inline tags | the same on an arm64 vLLM-Omni build; the best open streaming TTS with voice cloning at the time of the test (candidates change monthly; pick by first-audio latency under 250 ms and clone fidelity) | Kokoro is the floor, not a goal: it is what runs if nothing better builds on arm64 in week one. |
-| LLM Tier A | Qwen3.6-27B INT8 with MTP | Qwen3.8-27B NVFP4 with MTP (measured on Spark); DeepSeek V4 Flash 3-bit single box or FP8 across the docked pair | Chosen by TTFT under real prefix load, not by benchmark score. See `DESIGN-SUMMARY.md` 6.3. |
+| LLM Tier A | Qwen3.6-27B INT8 with MTP | Qwen3.8-27B NVFP4 with MTP (task 01: loads on vLLM 0.28.0 on GB10, every flag passes; 13.6 tok/s decode and 3.2 s warm TTFT on the 16k robot prompt, see `docs/results/01-gx10-baseline-and-tier-a.md`); DeepSeek V4 Flash 3-bit single box or FP8 across the docked pair | Chosen by TTFT under real prefix load, not by benchmark score. See `DESIGN-SUMMARY.md` 6.3 and 8. |
 | LLM Tier B | none (Tier A does everything) | Qwen3.5-4B class VLM or successor | Must handle the appraiser, gist, floor classifier and enrichment at priority 1 without moving Tier A TTFT. |
 | VAD | Silero v5 ONNX CPU | the same; a learned turn detector (Smart Turn v3 was never deployed) as the EOU vote | VAD is a vote, not the decision. |
 | Diarization (nice to have) | Sortformer 4-speaker streaming, CPU, off | the same on GPU via NeMo arm64; lighter streaming diarizers if NeMo will not build | Ship it if it costs under 1 GB and adds under 50 ms to `final`; the protocol already has the fields. |
@@ -371,6 +374,12 @@ is chosen. The current engines are the baseline to beat.
 Every one of the Blackwell workarounds in the current launch scripts
 (`VLLM_USE_DEEP_GEMM=0`, the MTP config patch, ONNX Runtime on CPU, the KV
 pin, the sequential engine start) is re-tested on the GX10, not inherited.
+Task 01 retested three: `VLLM_USE_DEEP_GEMM=0` is not needed, the MTP
+config patch is not needed with the `unsloth` NVFP4 checkpoint, and
+`--kv-cache-dtype fp8` is a no-op because that checkpoint's KV scheme is
+already FP8. Two new GB10 requirements replaced them: `--gpu-memory-utilization`
+must be set below about 0.90 because unified memory is host memory, and the
+venv's `bin` must be on `PATH` for the FlashInfer NVFP4 JIT to find `ninja`.
 
 ### 6.3 Perception (from `service`, plus the body's sensors)
 
@@ -658,7 +667,7 @@ waits for hardware and can run its firmware and sim tracks at any time.
 | Adding an H.264 branch wedges the Reachy's camera pipeline | MJPEG branch over the USB Ethernet link, which has the bandwidth; or the Pi keeps a lores tee for the Coral tracker and streams a lower rate to the GX10 for identity only. |
 | Gaze over the link is worse than the Pi's local loop | Coral tracker on the Pi behind the flag; the body voices accept either source. |
 | NeMo will not build on arm64 for the diarizer | It is a nice to have; ship without it, the protocol fields stay. |
-| Two vLLM processes contend for memory or thermal headroom | Tier B on Tier A at priority 1; measured in Phase 1. |
+| Two vLLM processes contend for memory or thermal headroom | Tier B on Tier A at priority 1 was measured in task 01 and fails: the floor classifier missed its 1 s deadline on every request under ambient load, and priority never engaged because no queue formed. Tier B must be its own process (task 02), or the floor deadline and the ambient cadence change. |
 | Home LAN flaps while the robot roams | Integrations are probe-gated with backoff; nothing in the turn path awaits them. Tested as a path, not hoped. |
 | The rewrite drifts in behaviour | The replay harness is the gate on every phase; if a decision differs, the rule doc or the code is wrong and one of them is fixed before moving on. |
 
@@ -678,7 +687,10 @@ Recorded so they are not re-litigated. Each can be reopened with a reason.
    Phase 1, with today's engines as the baseline to beat.
 6. One SQLite store owned by the brain; markdown is a rendered view.
 7. sqlite-vec plus bge-small replaces qmd and node.
-8. Two model tiers, two vLLM processes, priority forwarded.
+8. Two model tiers, two vLLM processes, priority forwarded. (Task 01:
+    forwarding `priority` changed nothing at the robot's load because the
+    engine never queues; it stays because it is free, but the two-process
+    split is what protects the floor classifier, not the flag.)
 9. The voice gateway is a brain module, not a process.
 10. Perception writes through the brain's store socket, owns gaze, and
     ingests both the head stream and the body depth camera.

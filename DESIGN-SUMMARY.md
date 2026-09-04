@@ -130,7 +130,7 @@ Reasoning:
 | Depth camera | OAK-D Lite | $270 |
 | IMU | BNO085 class, on the Teensy | ~$25 |
 | Foot contact | 6 x FSR on the Teensy's analog inputs | ~$50 |
-| Onboard network | Spare Raspberry Pi Zero 2 W as access point (hostapd), bridged to the GX10 over USB Ethernet gadget | owned |
+| Onboard network | Spare Raspberry Pi Zero 2 W as access point (hostapd), bridged to the GX10 over USB Ethernet gadget. Task 01 Part A: the GX10's own MT7925 radio reports AP mode, so the box can host the fallback AP itself; whether the Pi Zero stays is open | owned |
 | USB | Two powered USB-C hubs, one for the camera, one for serial and lidar | ~$60 |
 
 Rejected for the reflex layer: Raspberry Pi Zero 2 W (soft real-time, one
@@ -160,8 +160,8 @@ The GX10 itself is not in this budget.
 
 | Consumer | Draw |
 |---|---|
-| GX10, idle headless | ~22 W |
-| GX10, LLM inference | 60 to 90 W |
+| GX10, idle headless | ~22 W at the wall (community figure, not yet measured here). Measured on gx10-1, task 01: GPU domain only, 10.2 W with no engine and 12.6 W with Tier A loaded and idle; the box exposes no input-power telemetry, so the wall figure needs the meter |
+| GX10, LLM inference | 60 to 90 W at the wall (community). Measured on gx10-1, task 01, GPU domain under the robot-shaped load at 1 Hz: mean 30.8 W, p90 68 W, max 69 W; wall pending the meter |
 | GX10, full load | ~200 W measured, 240 W supply |
 | GX10, realistic average under the RRRobot ambient-cognition load | ~50 W |
 | Inverter loss | 10 to 15 % |
@@ -214,8 +214,8 @@ Design rules:
 
 ## 6. Compute brain: evaluation
 
-Decision: **ASUS Ascent GX10**, NVIDIA GB10, 128 GB unified memory,
-273 GB/s. $5,499.99 CAD at Memory Express or Canada Computers as of
+Decision: **ASUS Ascent GX10**, NVIDIA GB10, 128 GB unified memory (121 GiB
+usable as measured in task 01), 273 GB/s. $5,499.99 CAD at Memory Express or Canada Computers as of
 2026-09-01, about $6,160 with BC tax. Education and Inception discounts
 were investigated and do not apply (no institutional affiliation; the
 corporation is a consulting firm, which Inception excludes).
@@ -234,15 +234,15 @@ field, so priority is configured and inert today. The rewrite fixes this; see
 
 | | Mac mini M5 Pro, MLX | GX10, CUDA |
 |---|---|---|
-| Prefill | 500 to 900 tok/s, estimated | ~4,000 tok/s, measured |
-| Ambient load as GPU duty | 60 to 100 % on the 27B, forcing a 4B second tier | ~15 % on the 27B |
-| Decode, Qwen3.8-27B | 15 to 30 tok/s, estimated | 28 to 38 tok/s, measured |
+| Prefill | 500 to 900 tok/s, estimated | ~4,000 tok/s community; **1,300 to 2,000 tok/s measured on gx10-1** (task 01: 1,965 at a cold 16k prompt, 1,388 at 63k) |
+| Ambient load as GPU duty | 60 to 100 % on the 27B, forcing a 4B second tier | ~15 % on the 27B, estimated; **measured 47 % mean at 1 Hz** under the task 01 robot-shaped load, and the floor classifier missed its 1 s deadline on every request, so the 4B second tier is needed here too |
+| Decode, Qwen3.8-27B | 15 to 30 tok/s, estimated | 28 to 38 tok/s community (code content, SGLang with a block drafter); **measured on gx10-1 with vLLM 0.28.0 and MTP n=3: 13.6 tok/s at 15k context, 24 tok/s at 1 to 5k** |
 | Prefix caching for hybrid Qwen | broken in every Mac server today | works, already in use |
 | Priority scheduling across consumers | must be built | vLLM, configured; gateway must forward the field |
 | Cortex engines | all three replaced, Fish voice lost | port nearly verbatim |
 | Perception | carries over | port CoreML to CUDA ONNX Runtime, days |
 | ROS 2 for the base | separate computer required | same box |
-| Idle / inference | 7 W / 30 to 65 W | 22 W / 60 to 90 W |
+| Idle / inference | 7 W / 30 to 65 W | 22 W / 60 to 90 W at the wall (community); GPU domain measured 10 to 13 W idle, 31 W mean and 69 W peak under load (task 01) |
 | Mass with inverter | ~1.4 kg | ~1.9 kg, minus the base computer it replaces |
 | Price | ~$2,200 USD | ~$4,000 USD |
 
@@ -275,9 +275,9 @@ with DSpark speculative decoding over the 200G ConnectX-7 direct cable:
 
 | Metric | V4 Flash, two GB10s | Qwen3.8-27B, one GB10 |
 |---|---|---|
-| Fresh prefill | ~1,740 tok/s | ~4,000 tok/s |
-| TTFT floor, warm | 0.29 s | ~0.5 s turn-level |
-| Decode, single stream | 40 tok/s, 60 to 67 with DSpark | 28 to 38 tok/s |
+| Fresh prefill | ~1,740 tok/s | ~4,000 tok/s community; 1,300 to 2,000 measured (task 01) |
+| TTFT floor, warm | 0.29 s | ~0.5 s community; measured 3.2 s p50 for the 16k robot prompt with 73 % served from cache, 0.4 s for a 450-token prompt (task 01) |
+| Decode, single stream | 40 tok/s, 60 to 67 with DSpark | 28 to 38 tok/s community, code content; 13.6 to 24 measured with MTP n=3 (task 01) |
 | Aggregate | ~120 tok/s at 12 seats, ~170 ceiling | ~85 tok/s at 10 |
 | Prefix-cache hit on agent workloads | 92.6 % | similar |
 | Per-turn cost for a 2 to 3k-token spoken tail | 1.2 to 1.7 s | ~0.6 s |
@@ -433,10 +433,28 @@ still matters:
 - **Camera frames on demand**, downscaled to 640 px, as the perception
   doctrine already specifies.
 
-Expected on the GX10 with Qwen3.8-27B NVFP4: 28 to 38 tok/s decode with
-speculative decoding, ~4,000 tok/s prefill, warm time to first token in the
-same 0.4 to 0.6 s range as today's workstation. End of speech to first word
-should stay near today's ~1.5 s.
+Expected before the box arrived: 28 to 38 tok/s decode with speculative
+decoding, ~4,000 tok/s prefill, warm time to first token in the same 0.4 to
+0.6 s range as today's workstation, end of speech to first word near today's
+~1.5 s.
+
+Measured on gx10-1, 2026-09-04, task 01 (`docs/results/01-gx10-baseline-and-tier-a.md`):
+vLLM 0.28.0 native, `unsloth/Qwen3.8-27B-NVFP4`, MTP n=3, under the
+robot-shaped load for 60 minutes. Interactive decode 13.6 tok/s p50 at 15k
+context (24 tok/s on 1 to 5k prompts); prefill 1,300 to 2,000 tok/s; warm
+interactive TTFT 3.2 s p50 with 73 % of the 16k prompt served from cache;
+0.4 s TTFT for a 450-token prompt on an idle server. The 28 to 38 figure
+traces to a code-content benchmark on SGLang with a block drafter; the same
+forum thread measured vLLM with this exact checkpoint and MTP at 16 tok/s on
+prose and 23 on code, which brackets this box (`bench/01/vllm/tuned-recipes.md`).
+Three things follow. The 16k prefix, not the model, costs most of the TTFT;
+the attention block is 1,600 tokens on this hybrid architecture, so prompts
+under 3,200 tokens cache nothing. Forwarding `priority` changed nothing
+because the engine never queued at this load. And the floor classifier
+missed its 1 s deadline on every request while sharing Tier A, so Tier B is
+required, not optional (task 02). Candidate speedups, none run yet: DFlash2
+speculation in the installed vLLM, a wider MTP draft, and measuring on an
+otherwise idle box.
 
 ### 8.1 Simulation and learned locomotion
 
@@ -533,7 +551,9 @@ has been present is the single largest runtime lever.
 3. **Confirm femur torque margin** on a single-leg rig at 12 to 13 kg all-up
    before ordering all 18 servos.
 4. **Thermal test the GX10** in a mock enclosure with ducted airflow under
-   sustained inference and perception load.
+   sustained inference and perception load. Open desk, task 01: 66 °C max
+   GPU at 1 Hz sampling, SM clock never more than 1.6 % off boost, no
+   throttle reason in 60 minutes of the robot-shaped load.
 5. **Ask Memory Express** whether the GX10 is in the current sale, then buy
    at $5,499.99 and expense it through the corporation.
 6. **Perception port**: switch ONNX Runtime providers from CoreML to CUDA,

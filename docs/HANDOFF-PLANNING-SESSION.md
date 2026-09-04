@@ -18,9 +18,16 @@ in short form.
 - This repo (`github.com/nayr974/Hexapod`, branch `main`) is the channel
   between the planning session and the GX10 worker. Briefs go in
   `docs/tasks/`, results come back in `docs/results/` and `bench/`.
-- Task 01 is issued: `docs/tasks/01-gx10-baseline-and-tier-a.md`. It has
-  been pushed. The worker has **not yet been told to start it**; that is
-  the first thing the new session does.
+- Task 01 is done (commit 8cfd3a6, 2026-09-04) and reviewed. Measured
+  numbers replaced the community ones in `DESIGN-SUMMARY.md` sections 5, 6
+  and 8 and in `REWRITE-PLAN.md` 3.2, 6.2, 9 and 10. Headlines: everything
+  loads on vLLM 0.28.0 native; decode 13.6 tok/s and warm TTFT 3.2 s on the
+  16k prompt; priority forwarding is inert at this load; the floor
+  classifier missed its 1 s deadline every time while sharing Tier A.
+- Task 02 is `docs/tasks/02-tier-b-and-floor-deadline.md`: Tier B as a
+  second vLLM process, the split load run, the 1 Hz sampler fix, and the
+  no-Docker tuning follow-ups. STT moved to task 03 because it needs a
+  recorded corpus from Ryan.
 
 ## The worker
 
@@ -29,7 +36,20 @@ in short form.
   `gx10-1-twinkly-barto [b39eb4]` at handoff; the suffix may change if the
   session is restarted). It is not visible to the desktop app's local
   session list, so use the agent list, not the app's session tools.
-- Message it with `SendMessage` to that name. First message to send:
+- **Reaching the worker needs two things (traced 2026-09-04, corrected by the
+  replacement session):**
+  1. `SendMessage` must exist. Desktop-app Code-tab sessions launch the CLI
+     with `--disallowedTools SendMessage`, so they can list the worker but
+     never send. Start the planning session from a terminal (`claude` in
+     Windows Terminal). The agent-teams env var is not the cause; it is set
+     in `~/.claude/settings.json` anyway and is harmless.
+  2. Remote Control must be connected on this session. Without it,
+     `ListAgents` shows only local peers (other Claude sessions on the
+     Windows box) and the GX10 worker is invisible. Verify on start with
+     `ToolSearch select:SendMessage`, then `ListAgents`, and look for a
+     `gx10-1-*` row. A `claude-<n>` row is a local session, not the worker.
+  If either is missing, Ryan relays the start line himself from
+  claude.ai/code or the phone:
 
   ```
   git pull, read CLAUDE.md, then do docs/tasks/01-gx10-baseline-and-tier-a.md.
@@ -38,7 +58,14 @@ in short form.
   ```
 
 - The worker reports by pushing files. When it says it has pushed, run
-  `git pull` here and read `docs/results/01-*.md` and `bench/01/`.
+  `git pull` here and read `docs/results/NN-*.md` and `bench/NN/`.
+- The worker's `ListAgents` row is titled by its current session title,
+  not `gx10-1-...`; the ref `[b39eb4]` is the stable part. Its replies
+  arrive from a `bridge:session_...` address; reply to that `from` value.
+- Push from the box works since 2026-09-04: `origin` is the SSH remote and
+  a deploy key with write access is registered on the repo. The worker's
+  permission classifier will not run `ssh-keygen` or change remotes, so
+  key rotation is Ryan's step at the box.
 
 ## Git on this machine
 
@@ -73,7 +100,7 @@ a measured number replaces a community one:
 
 Then write task 02.
 
-## Task 02, sketched
+## Task 03, sketched
 
 STT bake-off, per `REWRITE-PLAN.md` 6.2 table. Candidates: parakeet.cpp
 with the nemotron streaming 0.6B plus TDT rescore on an arm64 ggml-cuda
@@ -93,7 +120,12 @@ on the Reachy, RTP to the GX10, NVDEC, gaze round-trip latency).
 - Order a USB Ethernet adapter for the Reachy's USB-C host port and a
   depth camera for the base (OAK-D Pro or RealSense D455 class).
 - Rotate the two tracked secrets in RRRobot.
-- Buy a 140 W 28 V USB-C GaN adapter for Part C.
+- Buy a 140 W 28 V USB-C GaN adapter for Part C (still not run).
+- `sudo usermod -aG docker ryan` on gx10-1, then a new login; unblocks the
+  NGC container cross-check in task 02 Part G.
+- Wall-meter readings: the blanks in task 01 Parts B and E, and the
+  minute 10 and 30 readings task 02 asks for.
+- Confirm by eye that the GX10 has two QSFP ports on the back panel.
 - Ask Memory Express about sale inclusion for the GX10 (may be moot now).
 
 ## Things this session learned the hard way
