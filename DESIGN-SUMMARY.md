@@ -1,0 +1,617 @@
+# Hexapod Companion Robot: Feasibility Summary and Recommendations
+
+Status as of 2026-09-03. Research and decisions from the planning discussion.
+Purchased so far: Reachy Mini Wireless; ASUS Ascent GX10 ordered 2026-09-01;
+a second GX10 bought 2026-09-03 ahead of a price increase (role undecided,
+see section 6.3).
+
+Revision note: this document originally selected a Mac mini M5 Pro as the
+brain. After reviewing the existing RRRobot software (see
+`RRROBOT-ONDEVICE-REVIEW.md`), the brain decision changed to an NVIDIA GB10
+system, specifically the ASUS Ascent GX10. Section 6 records why. Everything
+downstream of that decision has been updated here.
+
+## 1. Concept
+
+Three interconnected subsystems:
+
+| Subsystem | Role | Status |
+|---|---|---|
+| Reachy Mini Wireless | Expressive head, camera, mic array, speaker | Purchased |
+| Compute brain: ASUS Ascent GX10 (NVIDIA GB10, 128 GB) | LLM, VLM, speech to text, text to speech, perception, navigation, high-level logic | Ordered 2026-09-01 |
+| Hexapod base | Walking, balance, obstacle avoidance, carries the battery | Custom build, budget under $5,000 |
+
+Hard requirements: fully offline, no internet or external network. Reasonable
+runtime on battery.
+
+## 2. Bottom line
+
+- Feasible under $5,000 for the base, power and sensors, but **not with any
+  off-the-shelf hexapod kit**. Every kit sold today tops out around 1 to 3 kg
+  payload. This robot's payload is about 5 to 7 kg.
+- The design is governed by **payload mass**. Every kilogram lands on the femur
+  servos and on walking power.
+- The compute choice is settled on the **ASUS Ascent GX10** because the
+  existing software is a prefill-heavy, concurrency-heavy CUDA workload that
+  ports to it nearly verbatim. Alternatives are recorded in section 6.
+
+## 3. Payload and mass budget
+
+Two power layouts are carried. Both keep the servo pack separate and bare,
+because a power station's 12 V port is limited to ~10 A and the femur servos
+surge past 40 A.
+
+| Item | Option A: power station | Option B: bare pack |
+|---|---|---|
+| ASUS Ascent GX10 | 1.2 kg | 1.2 kg |
+| Reachy Mini Wireless | 1.48 kg | 1.48 kg |
+| Compute power | Anker SOLIX C300, 288 Wh, integrated inverter, BMS, charger: 4.1 kg (River 3, 245 Wh: 3.5 kg) | 4S LiFePO4 40 Ah, 512 Wh, plus 300 W inverter, BMS, fusing: ~5.2 kg |
+| Servo pack | 4S LiFePO4 10 to 15 Ah, 130 to 190 Wh: 1 to 1.5 kg | shared with compute pack |
+| Lidar, depth camera, Teensy, IMU, Pi Zero 2 W, hubs | ~0.5 kg | ~0.5 kg |
+| Deck, wiring, Reachy charging pad | ~0.5 kg | ~0.5 kg |
+| **Payload total** | **~8.8 to 9.3 kg** | **~8.9 kg** |
+| Frame plus 18 servos | ~3 to 4 kg | ~3 to 4 kg |
+| **All-up robot** | **~12 to 13 kg** | **~12 to 13 kg** |
+
+Mass is a wash between the two. At the 250 to 300 Wh size a station costs
+about half a kilogram over a bare pack with its own inverter, because the
+inverter is required either way: the GX10 negotiates 48 V at 5 A on USB-C,
+which no consumer station's USB-C port supplies, so it runs from the AC
+socket through its own adapter in both layouts.
+
+Option A is the version-one choice: swappable in thirty seconds, no battery
+engineering, UPS mode for docked charging, a state-of-charge display, and
+USB-C for the Pi Zero, hubs and Teensy. If the 28 V test in section 5 passes,
+the station becomes the EcoFlow TRAIL 300 DC at 2.58 kg, which drops the
+Option A payload to ~7.3 to 7.8 kg and removes the inverter from the chain. Its costs are a 25 x 21 x 11 cm
+block on the deck, a compute-runtime ceiling near three hours, and consumer
+auto-off behaviour that must be disabled. Option B wins on density and
+footprint and is the upgrade if the runtime ceiling or the block bites.
+
+The GX10 is about half a kilogram heavier than the Mac mini it replaced, and
+it removes the separate base computer, so the electronics mass is roughly
+neutral. The all-up mass sits toward the top of what the chosen servos
+handle, and it is the first thing to verify on the single-leg rig (section 9).
+
+## 4. Hexapod base
+
+### 4.1 Servo selection (18 servos, mixed fleet)
+
+Single 12 V rail, single Feetech packet protocol, two physical buses.
+
+| Joint | Servo | Torque | Weight | Speed | Bus | Price | Qty | Subtotal |
+|---|---|---|---|---|---|---|---|---|
+| Femur | Feetech SM80BL-C001 | 80 kg·cm @ 12 V | 97.5 g | 0.161 s/60° | RS485 | $187 | 6 | $1,122 |
+| Coxa, tibia | Feetech STS3250 | 50 kg·cm @ 12 V | 74.5 g | 0.133 s/60° | TTL | ~$50 | 12 | ~$600 |
+| | | | | | | | **18** | **~$1,720** |
+
+Reasoning:
+
+- The femur is the only joint that needed the upgrade. At 10 kg all-up in a
+  tripod gait, each supporting leg carries ~3.3 kg. With the foot within 10 cm
+  horizontally of the femur joint that is ~35 kg·cm static, more when stepping.
+  At 12 to 13 kg all-up the static figure is ~45 kg·cm, still inside the
+  SM80BL's margin but with less room for dynamics. Verify on the rig.
+- SM80BL is brushless, so it runs cooler under sustained load, and it is half
+  the weight, faster and cheaper than the SM85CL alternative.
+- Tibia carries little torque if kept near vertical under the body. Coxa sees
+  mostly propulsion loads. 50 kg·cm is comfortable at both.
+- STS (TTL) and SM (RS485) share Feetech protocol 0 and the same SDK. They
+  cannot share a wire, so run a TTL bus and an RS485 bus from two UARTs on the
+  Teensy, with a MAX485-class transceiver on the RS485 side.
+- Rejected: 24 x STS3250 with doubled femurs ($1,200, more mechanical
+  complexity). Dynamixel XM540 ($420 to $495 each, ~$7,500 for 18). Hiwonder
+  HTD-85H femur + HTD-45H elsewhere (~$640 total, but 2S and 3S servos need
+  two rails, and potentiometer feedback).
+
+### 4.2 Servo power rail
+
+- SM80BL stalls at 5.9 A. Six femurs on a stumble plus twelve STS3250s means a
+  rail that delivers 40 A peaks without sagging.
+- Fuse each leg. Keep the servo rail isolated from the GX10's inverter feed.
+
+### 4.3 Kits evaluated and rejected
+
+| Kit | Why not |
+|---|---|
+| Hiwonder JetHexa (Jetson Nano, lidar, depth cam, 35 kg·cm servos) | 2 to 3 kg robot, ~1 to 2 kg payload. Closest turnkey option, still far short. |
+| Hiwonder SpiderPi Pro (Pi 5, 20 kg·cm servos) | Weaker still. |
+| CrustCrawler HexRod | 3.4 kg payload rating, discontinued. |
+| Freenove, DFRobot, Lynxmotion class | Hobby tier, sub-kilogram payload. |
+
+### 4.4 Control electronics and sensors
+
+| Item | Choice | Price |
+|---|---|---|
+| Reflex controller | Teensy 4.1: inverse kinematics, gait, IMU balance, both servo buses, foot contacts, E-stop, heartbeat watchdog, 100 to 200 Hz | ~$35 |
+| RS485 transceiver, bus wiring, DC-DC converters | | ~$80 |
+| Navigation computer | The GX10 itself, ROS 2 Jazzy native on DGX OS | included |
+| 2D lidar | RPLIDAR C1 or LDROBOT LD19 | $70 to $130 |
+| Depth camera | OAK-D Lite | $270 |
+| IMU | BNO085 class, on the Teensy | ~$25 |
+| Foot contact | 6 x FSR on the Teensy's analog inputs | ~$50 |
+| Onboard network | Spare Raspberry Pi Zero 2 W as access point (hostapd), bridged to the GX10 over USB Ethernet gadget | owned |
+| USB | Two powered USB-C hubs, one for the camera, one for serial and lidar | ~$60 |
+
+Rejected for the reflex layer: Raspberry Pi Zero 2 W (soft real-time, one
+usable UART, no ADC, SD card, 20 s boot). It is used for the access point and
+telemetry instead. A Pico 2 or ESP32-S3 would also work with compromises.
+
+### 4.5 Base budget
+
+| Item | Cost |
+|---|---|
+| 18 servos (6 x SM80BL, 12 x STS3250) | $1,720 |
+| Frame, aluminium brackets, printed or CNC body plates, fasteners | $400 |
+| Teensy, transceiver, DC-DC converters, hubs | $175 |
+| Lidar | $70 to $130 |
+| Depth camera | $270 |
+| IMU, foot sensors | $75 |
+| Power, Option A: Anker C300 or River 3 ($200 to $300) plus a bare 4S servo pack with BMS and fusing ($150) | $350 to $450 |
+| Power, Option B instead: 4S LiFePO4 40 Ah, inverter, BMS, fusing | $450 to $600 |
+| Deck, Reachy wireless charging pad, wiring, connectors | $200 |
+| Spares and rework allowance | $400 |
+| **Total** | **~$3,650 to $4,000, depending on the power option** |
+
+The separate base computer is gone, which offsets most of the larger pack.
+The GX10 itself is not in this budget.
+
+## 5. Power and runtime
+
+| Consumer | Draw |
+|---|---|
+| GX10, idle headless | ~22 W |
+| GX10, LLM inference | 60 to 90 W |
+| GX10, full load | ~200 W measured, 240 W supply |
+| GX10, realistic average under the RRRobot ambient-cognition load | ~50 W |
+| Inverter loss | 10 to 15 % |
+| Lidar, camera, Teensy, Pi Zero, hubs | ~10 W |
+| Hexapod walking at this mass | ~120 to 180 W (estimate, scaled; bench test before trusting) |
+| Hexapod sitting, torque off | ~0 W |
+
+The brain is never truly idle under this software: the inner-voice appraiser
+runs every 10 s, scene gist every 20 s, the SEV detector on motion, the floor
+classifier on every speech final. That is why the average is budgeted at
+50 W rather than the idle figure.
+
+Compute-side draw from the battery, both options: ~50 W brain average, ~10 W
+peripherals, 5 to 10 W inverter quiescent, 10 to 15 % conversion loss, so
+roughly 75 W.
+
+| Duty cycle | Option A, C300 288 Wh + 190 Wh servo pack | Option B, 512 Wh shared |
+|---|---|---|
+| Mostly conversing, servos off | ~3.2 h, compute-limited | ~6 h |
+| 25 % walking | ~3.2 h compute, ~4 h servo | ~3.5 h |
+| Continuous walking | ~1 h servo-limited | ~1.8 h |
+
+Option A's compute ceiling is fixed by the station; a second charged station
+swapped at the three-hour mark restores it in under a minute.
+
+Design rules:
+
+- **Sit down and disable servo torque whenever the robot is talking or
+  thinking.** Holding a standing pose is what drains hexapods and cooks servos.
+- The GX10 ships with a 240 W, 48 V adapter, but that adapter also advertises
+  28 V and 36 V profiles, the box's PD controller accepts lower contracts,
+  and a documented failure mode shows it boots and runs capped at ~30 W on a
+  failed negotiation. Whether it runs usefully on a 140 W, 28 V source has
+  not been published by anyone. **Test this first** with a $40 140 W GaN
+  adapter once the GX10 arrives: boot, read the negotiated cap, run the full
+  stack under load. If it holds, the compute station becomes the EcoFlow
+  TRAIL 300 DC (288 Wh, 2.58 kg, two 140 W USB-C ports, no inverter): 1.5 kg
+  lighter and ~10 % more efficient than the C300 on AC. If not, the C300 or
+  River 3 on AC through the stock adapter stays the plan.
+- No consumer station supplies 48 V on USB-C today. The Talix Zeta does at
+  1 kWh and 9.8 kg, too heavy; its 91 Wh 240 W power bank proves the category
+  and is worth watching. A DIY 12.8 V to 48 V EPR source is feasible in
+  principle, untested with the GX10, and not a plan.
+- Servo pack and brain rail stay isolated so servo surges never brown out the
+  GX10.
+- On a power station, disable the AC auto-off timer, and mount it away from
+  the Reachy's microphone array because of fan noise.
+- Airflow across the GX10 is a design requirement, not an afterthought.
+  Owners report units capping at 100 W with half the performance when hot.
+
+## 6. Compute brain: evaluation
+
+Decision: **ASUS Ascent GX10**, NVIDIA GB10, 128 GB unified memory,
+273 GB/s. $5,499.99 CAD at Memory Express or Canada Computers as of
+2026-09-01, about $6,160 with BC tax. Education and Inception discounts
+were investigated and do not apply (no institutional affiliation; the
+corporation is a consulting firm, which Inception excludes).
+
+### 6.1 Why the platform changed from the Mac mini
+
+The Mac mini M5 Pro was chosen on idle power and mass for a simple
+conversational loop. The existing RRRobot software is not that. It sustains
+on the order of 600 tokens per second of prefill demand all day from ambient
+cognition, and it is served today by vLLM with prefix caching, continuous
+batching and priority scheduling, all tuned and in production. (Correction,
+2026-09-04: the brain sends `priority` on every request and vLLM is launched
+with `--scheduling-policy priority`, but the Cortex gateway never forwards the
+field, so priority is configured and inert today. The rewrite fixes this; see
+`REWRITE-PLAN.md`.)
+
+| | Mac mini M5 Pro, MLX | GX10, CUDA |
+|---|---|---|
+| Prefill | 500 to 900 tok/s, estimated | ~4,000 tok/s, measured |
+| Ambient load as GPU duty | 60 to 100 % on the 27B, forcing a 4B second tier | ~15 % on the 27B |
+| Decode, Qwen3.8-27B | 15 to 30 tok/s, estimated | 28 to 38 tok/s, measured |
+| Prefix caching for hybrid Qwen | broken in every Mac server today | works, already in use |
+| Priority scheduling across consumers | must be built | vLLM, configured; gateway must forward the field |
+| Cortex engines | all three replaced, Fish voice lost | port nearly verbatim |
+| Perception | carries over | port CoreML to CUDA ONNX Runtime, days |
+| ROS 2 for the base | separate computer required | same box |
+| Idle / inference | 7 W / 30 to 65 W | 22 W / 60 to 90 W |
+| Mass with inverter | ~1.4 kg | ~1.9 kg, minus the base computer it replaces |
+| Price | ~$2,200 USD | ~$4,000 USD |
+
+Under this workload the Mac's idle-power advantage largely disappears, and
+the Mac path would have meant weeks of new serving-layer engineering to arrive
+at a slower version of what already runs. The CUDA path also keeps Jetson Thor
+open as a future drop-in if it ever becomes obtainable at a sane price.
+
+### 6.2 Alternatives considered
+
+| Option | Verdict |
+|---|---|
+| Mac mini M5 Pro 64 GB | Best idle power and mass. Rejected once the real workload was understood; see 6.1 |
+| Mac Studio M5 Max / Ultra | 2.7 to 3.6 kg, 480 W supply, no DC option. Not for legs |
+| MacBook Pro 16" M5 Max | Good power system, but a large flat rectangle that does not mount on a hexapod body |
+| AMD Strix Halo mini PC | Fast on this model but ROCm remains hobbyist-hostile next to CUDA and MLX; Fish via vLLM-Omni does not run on it |
+| Jetson AGX Thor | Purpose-built, DC input, robotics IO. $5,499 USD after the July 2026 hike and hard to obtain. Same software path as the GX10 |
+| Jetson AGX Orin 64 GB | ~8 to 10 tok/s on a 27B model, no FP4, poor value post-hike |
+| Other GB10 boxes in Canada | DGX Spark $7,300 to $9,449 CAD, Gigabyte AI TOP ATOM ~$8,200, Lenovo PGX $8,299, HP ZGX Nano $11,030, Dell Pro Max from $11,398. MSI EdgeXpert and Acer GN100 withdrawn from Canadian retail |
+
+### 6.3 The second GX10 and DeepSeek V4 Flash
+
+A second GX10 was bought ahead of a price rise. It is not required by the
+version-one design, but it opens a model class the single box cannot hold.
+
+**DeepSeek V4 Flash** (284B MoE, 13B active, MIT licence; the model the
+RRRobot brain already uses through OpenRouter) needs two GB10s at FP8
+(~167 GB). Current two-node numbers from the NVIDIA Spark forum, vLLM TP=2
+with DSpark speculative decoding over the 200G ConnectX-7 direct cable:
+
+| Metric | V4 Flash, two GB10s | Qwen3.8-27B, one GB10 |
+|---|---|---|
+| Fresh prefill | ~1,740 tok/s | ~4,000 tok/s |
+| TTFT floor, warm | 0.29 s | ~0.5 s turn-level |
+| Decode, single stream | 40 tok/s, 60 to 67 with DSpark | 28 to 38 tok/s |
+| Aggregate | ~120 tok/s at 12 seats, ~170 ceiling | ~85 tok/s at 10 |
+| Prefix-cache hit on agent workloads | 92.6 % | similar |
+| Per-turn cost for a 2 to 3k-token spoken tail | 1.2 to 1.7 s | ~0.6 s |
+| Vision | V4-Flash-Vision-Exp weights released 2026-08-31, no local serving support yet | native |
+| Peak SoC temperature on an open desk | 96.7 °C | lower |
+| Known failure modes | ConnectX-7 link wedge needing cold boot; shared-memory deadlock at 16 seats | routine |
+
+Single-box V4 Flash also exists: a 3-bit pruned EXL3 checkpoint at 99.5 GB
+runs on one GB10 at 44 to 47 tok/s with DSpark and ~625 tok/s prefill,
+quality around a Q4 to Q5 GGUF. Strong agent quality on one box, but a
+spoken turn is 4 to 5 s to first token. Suitable for the docked reasoner,
+marginal for voice.
+
+What two boxes on the robot cost: +1.2 kg plus hub and cable; both boxes at
+22 W idle and 60 to 90 W under load, so about 2 h awake on one TRAIL 300 DC;
+two heat sources in an enclosure; distributed failure modes; and a mass
+cascade, since a second box and a second station push all-up mass to 14 to
+15 kg, which takes the SM80BL femurs to their static limit and reopens the
+doubled-femur or stronger-femur question.
+
+Options, in the order they are being considered:
+
+1. **One box on the robot with the 27B; the pair at home.** When docked and
+   cabled to the second box, the pair forms and runs V4 Flash for the
+   nightly window (becoming, reflection, heavy planning). Off the dock the
+   robot's box reverts to its single-box model. Lowest risk; uses the pair
+   for what it is good at.
+2. **The pair on the robot** running V4 Flash as the conversational and
+   agentic brain, with the 27B alongside for vision until the vision
+   variant is servable. Defensible on the current numbers; decided by
+   runtime, heat and the base cascade rather than model speed.
+3. **Single-box V4 Flash** on the robot if agent quality matters more than
+   voice latency.
+
+Bench test before choosing, with both boxes on the desk and reachyd's
+cortex backend pointed at the pair: spoken-turn TTFT under the real RRRobot
+load (voice, perception, ambient cognition all live); wall power per box
+under that duty cycle, which nobody has published; and thermal behaviour
+with restricted airflow, a cardboard mock of the body around both boxes
+under sustained load. Keep vLLM concurrency at 8 to 12 seats.
+
+Meanwhile the second box's certain jobs: Isaac Lab and Newton for
+locomotion training (section 8.1), staging and bring-up of the Cortex and
+perception ports, and hot spare.
+
+## 7. System architecture
+
+```
+                 GX10 (DGX OS, Ubuntu 24.04 arm64)
+ +----------------------------------------------------------------+
+ | vLLM  .  cortex gateway  .  reachyd  .  FRS perception (CUDA)   |
+ |                                                                 |
+ | ROS 2 Jazzy: slam_toolbox . nav2 . depthai . lidar driver       |
+ |              base_bridge node  <->  /cmd_vel /odom /imu /contacts|
+ +------+--------------+--------------+---------------+------------+
+   USB-C hub        USB-C hub       USB gadget       Wi-Fi
+   (powered)        (powered)          |               |
+      |                |          Pi Zero 2 W AP    Reachy Mini
+   OAK-D Lite      RPLIDAR C1     (hostapd, bridge)  (CM4, rrrobot app)
+                                      |
+                   USB serial, 100 Hz |
+                 +--------------------+------------------+
+                 | Teensy 4.1 reflex controller          |
+                 | IK . gait . balance . watchdog        |
+                 | TTL bus -> 12x STS3250                |
+                 | RS485 bus -> 6x SM80BL                |
+                 | IMU (BNO085) . 6x foot FSR . E-stop   |
+                 +---------------------------------------+
+```
+
+| Layer | Runs on | Owns | Rate |
+|---|---|---|---|
+| Reflex | Teensy 4.1 | Inverse kinematics, gait, IMU balance, both servo buses, foot contacts, servo current and temperature limits, hardware E-stop, heartbeat watchdog | 100 to 200 Hz |
+| Navigation | GX10, ROS 2 | Lidar SLAM, costmaps, path planning, obstacle avoidance from depth, leg odometry fusion | 10 to 30 Hz |
+| Brain | GX10, reachyd | Where to go and why, as navigation goals and body-pose requests | per turn |
+| Body | Reachy CM4 | Head, antennas, mics, speaker, face camera, unchanged | unchanged |
+
+### 7.1 Serial contract, GX10 to Teensy
+
+Commands: linear and angular velocity, body height and tilt, gait mode, sit
+and stand, torque enable. Telemetry: joint positions, servo currents and
+temperatures, IMU, foot contact bits, leg-odometry estimate. Fixed-size binary
+packets with CRC at 100 Hz over USB CDC serial. A Python ROS 2 node translates
+to standard topics so nav2 sees an ordinary mobile base. micro-ROS is the
+fancier option and not needed.
+
+Watchdog: no heartbeat from the GX10 for 200 ms, the Teensy freezes the gait
+and lowers the body. The language model never touches a servo; it calls a
+tool that publishes a navigation goal, nav2 produces velocities, the Teensy
+produces legs, and the Teensy's limits override everything above it.
+
+### 7.2 Reachy Mini integration notes
+
+- Reachy Mini Wireless only talks over Wi-Fi. Its USB-C port is a host port
+  and does **not** charge it. It charges wirelessly, so the charging pad has
+  to be built into the deck.
+- Compute is a Raspberry Pi CM4 (4 GB) running the `robot/` app. It runs its
+  own 12.8 Wh battery for 2 to 4 h.
+- Power input if ever fed externally: 6.8 to 7.6 V.
+- Mass 1.475 kg, 30 x 20 x 15.5 cm extended. It sits high, so centre of mass
+  matters.
+- Today the perception service polls the Reachy's camera at `robot:8765` at
+  4 Hz and the Reachy polls the service back at 4 Hz. Under the rewrite
+  (`REWRITE-PLAN.md` 3.2) the head link is a USB Ethernet adapter on the
+  Reachy's USB-C host port into a powered hub on the GX10, carrying an
+  H.264 stream encoded on the CM4 (3 to 10 Mbps) plus the voice and body
+  sockets; the Pi Zero AP is the fallback. USB 2.0 is not the limit once
+  the CM4 encodes; gaze round-trip latency is what gets measured.
+- Division of labour: the Reachy's camera tracks people and objects above
+  the ground and never feeds navigation; the base's depth camera, wired to
+  the GX10 over USB 3, handles terrain, obstacles and map-frame positions
+  and never feeds identity.
+
+### 7.3 GX10 mounting notes
+
+- 150 x 150 x 51 mm, 1.2 kg, 240 W USB-C PD input.
+- Give it ducted airflow. Thermal capping at 100 W is a documented failure
+  mode in enclosures.
+- Use powered USB-C hubs; the ports are not specified for sustained
+  bus-powered peripherals. Pin serial device names with udev rules.
+- Run ROS 2 natively, not in a container, so it sees USB devices without
+  privilege work.
+- DGX OS is Ubuntu 24.04 arm64. ROS 2 Jazzy, slam_toolbox, nav2, DepthAI,
+  and the lidar drivers ship arm64 binaries.
+
+### 7.4 Size
+
+A 12 kg hexapod has a leg span near 70 cm. Plan a narrow-stance gait for
+doorways.
+
+## 8. LLM serving and latency
+
+On the GX10 the serving layer is vLLM, as it is today on the workstation.
+The MLX cache-broker design from the earlier revision is no longer needed;
+vLLM's prefix caching and priority scheduling do that job. The tuning that
+still matters:
+
+- **Keep the bootstrap prefix cache-resident.** The ~15 to 19k token system
+  prefix must never be evicted by ambient vision calls. Size the KV pool with
+  that in mind and keep ambient consumers at `priority: 1`, the resident at 0,
+  as the brain already does. The new gateway must actually pass the field
+  through to vLLM; the current one drops it.
+- **Volatile tokens at the tail.** The brain already places the room model,
+  self block, recall and wall clock in the last user message. History
+  compaction rebuilds the condensed head every turn past 12 turns, which
+  limits prefix reuse to the system message. Append-only history with a
+  periodic reseed extends the reusable prefix.
+- **Thinking off for spoken turns.** Time to first word on a reasoning model
+  is prefill plus every thinking token. The brain already pins this per turn
+  via the `cortex_thinking` knob.
+- **Stream text-to-speech** from the first complete sentence. Already how the
+  robot works.
+- **Camera frames on demand**, downscaled to 640 px, as the perception
+  doctrine already specifies.
+
+Expected on the GX10 with Qwen3.8-27B NVFP4: 28 to 38 tok/s decode with
+speculative decoding, ~4,000 tok/s prefill, warm time to first token in the
+same 0.4 to 0.6 s range as today's workstation. End of speech to first word
+should stay near today's ~1.5 s.
+
+### 8.1 Simulation and learned locomotion
+
+Three layers, built in order:
+
+1. **Classical gait on the Teensy, no learning.** Tripod, ripple and wave
+   gaits from a phase clock, leg inverse kinematics, IMU body levelling, and
+   a search-for-ground reflex on the foot sensors. This is how every working
+   hobby hexapod walks; it handles floors, rugs and cables and is the
+   fallback the learned controller degrades to.
+2. **Simulation as the test bench.** One robot model (URDF or MJCF from CAD)
+   used to tune the gait, check servo torque and current margins at 12 to
+   13 kg, verify the centre of mass with the Reachy and station up top, and
+   run the Teensy gait code compiled for the host before hardware.
+3. **A learned locomotion policy** for push recovery, stepping over things,
+   slopes and soft ground.
+
+Simulators and where they run:
+
+| Tool | On the GX10 | On the RTX PRO 6000 workstation |
+|---|---|---|
+| MuJoCo, CPU | yes | yes |
+| MuJoCo Warp / Newton, GPU-parallel | yes, confirmed on GB10 | yes |
+| Isaac Lab | arm64 builds are supported on Spark-class hardware; PhysX GPU is not yet working on GB10, use the Newton backend; expect rough edges | fully supported |
+
+Plan: model and unit-test in plain MuJoCo; train in Isaac Lab on the
+workstation, or on the second GX10 with the Newton backend; deploy on the
+robot's GX10.
+
+Modelling rules that decide sim-to-real on this robot:
+
+- Each joint is a PD position servo with a velocity ceiling (~450°/s for
+  the STS3250, slightly lower for the SM80BL), a torque limit, 4096-count
+  resolution and 5 to 10 ms of bus latency. Measure one real servo's step
+  response at the chosen gains and fit the simulated stiffness and damping
+  to it. Isaac Lab's actuator-network option is the fallback if the fit is
+  poor.
+- Run the servos softer than factory defaults: lower proportional gain and
+  a torque limit set per servo at boot by the Teensy, so joints yield under
+  a push. Put the same numbers in the simulator.
+- Randomize mass, friction, latency and motor strength during training.
+- Mount the IMU rigidly on the body frame, not on the deck with the station.
+- Keep the foot sensors out of the policy's observation; use them for reward
+  shaping and the classical gait's ground search only.
+
+The three behaviours: **walking** is a policy that observes IMU, joint
+positions and velocities, previous action and commanded velocity, and
+outputs 18 joint targets at 50 Hz; **balance** on a statically stable
+hexapod is posture, kept level with the centre of mass inside the support
+polygon, and falls out of the same policy with attitude and height reward
+terms plus randomized pushes; **terrain** comes from Isaac Lab's terrain
+curricula, blind proprioceptive policies handling domestic cases up to
+roughly a third of leg length, with a depth-camera heightmap as a later
+perceptive variant. Path planning stays with nav2.
+
+What this adds to the Teensy contract: a joint-target command mode beside
+the gait mode; sync-read telemetry (joint position, velocity, load, IMU)
+at 50 Hz with timestamps; a hard envelope under the policy (joint limits,
+maximum step per tick, current limits, watchdog); boot-time gain writes.
+The policy is a small MLP, well under a millisecond on the GX10, and would
+also fit on the Teensy if walking must survive without the GX10.
+
+Servo choice is unchanged. Torque-controllable actuators (Dynamixel X in
+current mode, quasi-direct-drive units) would improve disturbance rejection
+at four to eight times the price per joint; softened gains capture most of
+that on the servos chosen.
+
+### 8.2 Power station chemistry
+
+EcoFlow TRAIL 300 DC (LiFePO4, 288 Wh, 2.58 kg, 167 × 115 × 166 mm, two
+140 W USB-C) versus TRAIL Plus 300 DC (NMC, 288 Wh, 2.26 kg, 206 × 115 ×
+123 mm, three 140 W USB-C). The Plus is lower and slightly smaller by
+volume, a better deck shape, but NMC is rated for roughly 500 to 800 cycles
+against ~3,000 for LiFePO4 and can enter thermal runaway under abuse. On a
+machine that can fall, share a rail with 40 A servo surges and sit beside a
+200 W computer's exhaust, the 320 g saving is not worth it. Decision: the
+LiFePO4 TRAIL 300 DC in a printed cradle, unless the deck genuinely cannot
+fit a 166 mm block.
+
+Estimated runtime on the TRAIL 300 DC with one GX10, ~250 Wh usable at 90 %
+conversion: asleep (GX10 idle, sensors off, ambient cognition paused) ~9 h;
+awake and sitting, ~60 W at the ports, ~3.7 h; walking, the same on this
+pack, servo pack limits walking to ~1 h continuous or ~4 h at 25 % duty;
+heavy inference ~2.5 h. Stretching ambient-cognition intervals when nobody
+has been present is the single largest runtime lever.
+
+## 9. Open questions and next steps
+
+1. **Verify Fish s2-pro and parakeet.cpp on GB10** before buying. Both run
+   today on sm_120 with workarounds; the GB10 is sm_121 and arm64. Search the
+   NVIDIA Spark forums for vLLM-Omni and parakeet.cpp reports. If Fish does
+   not run, Kokoro is the fallback and the voice changes.
+2. **Bench the walking power figure.** Build one leg, load it, measure.
+3. **Confirm femur torque margin** on a single-leg rig at 12 to 13 kg all-up
+   before ordering all 18 servos.
+4. **Thermal test the GX10** in a mock enclosure with ducted airflow under
+   sustained inference and perception load.
+5. **Ask Memory Express** whether the GX10 is in the current sale, then buy
+   at $5,499.99 and expense it through the corporation.
+6. **Perception port**: switch ONNX Runtime providers from CoreML to CUDA,
+   re-export the Depth Anything metric model to ONNX, re-validate the tick
+   budget.
+7. **Rotate and untrack the secrets** in `robot/.env.cleanup-bak` before
+   anything else touches that repo.
+8. **Bench the GX10 pair** (section 6.3): V4 Flash TP=2 on the desk with
+   reachyd pointed at it; measure spoken-turn TTFT under the real load,
+   wall power per box, and thermals with restricted airflow. This decides
+   one box versus two on the robot.
+9. **Single-leg rig doubles as the actuator identification rig**: log step
+   responses at the chosen soft gains for the Isaac Lab actuator model.
+10. Rejected but worth remembering: a wheeled or tracked base with the same
+   sensors is ~$800, has several times the runtime, and needs no torque
+   engineering. The hexapod is a deliberate choice for terrain and character.
+
+## 10. Sources
+
+Hardware:
+
+- Reachy Mini hardware datasheet: https://huggingface.co/docs/reachy_mini/platforms/reachy_mini/hardware
+- Reachy Mini Wireless store page: https://store.pollen-robotics.com/products/reachy-mini-wireless-version
+- ASUS Ascent GX10 at Memory Express: https://www.memoryexpress.com/Products/MX00135681
+- ASUS Ascent GX10 at Canada Computers: https://www.canadacomputers.com/en/workstations/281714/asus-ascent-gx10-ai-desktop-gb10-128gb-1tb-gen4-1y-gx10-gg0010bn-gx10-gg0010bn.html
+- GB10 systems on Newegg.ca: https://www.newegg.ca/p/pl?d=gb10
+- DGX Spark hardware overview: https://docs.nvidia.com/dgx/dgx-spark/hardware.html
+- DGX Spark power clarification: https://forums.developer.nvidia.com/t/dgx-spark-power-clarification/349668
+- DGX Spark idle power update: https://www.tomshardware.com/tech-industry/artificial-intelligence/nvidia-dgx-spark-update-cuts-idle-power-by-32-percent-or-more-hot-plug-detection-on-connectx-nic-makes-for-a-more-efficient-ai-workstation
+- DGX Spark 100 W cap reports: https://forums.developer.nvidia.com/t/only-getting-half-the-advertised-performance-and-capping-at-100w/352253
+- Battery-powering the DGX Spark: https://forums.developer.nvidia.com/t/battery-powering-the-dgx-spark/369626
+- Mac mini specs (rejected option): https://www.apple.com/mac-mini/specs/
+- Mac mini 12 V DC conversion (rejected option): https://mikegyver.com/products/upgrade-service-12v-apple-mac-mini-m1-m2-m4-in-your-car-rv-boat
+
+Servos and base:
+
+- Feetech SM80BL: https://aifitlab.com/products/feetech-sm80bl-servo-motor
+- Feetech brushless series: https://www.feetechrc.com/brushless-actuator-series.html
+- Feetech STS3250 specs: https://servodatabase.com/servo/feetech/sts3250
+- Feetech FE-URT-1: https://www.feetechrc.com/FE-URT1-C001.html
+- LeRobot Feetech protocols: https://huggingface.co/docs/lerobot/integrate_hardware
+- Hiwonder HTD-85H: https://ozrobotics.com/shop/hiwonder-htd-85h-intelligent-serial-bus-servo-stainless-steel-gear-85kg-high-torque/
+- Dynamixel XM540-W270-T: https://www.robotis.us/dynamixel-xm540-w270-t/
+- Hiwonder JetHexa: https://www.hiwonder.com/products/jethexa
+- CrustCrawler HexRod: https://www.crustcrawler.com/products/hexrod/?prod=19
+- Jetson price increase, July 2026: https://www.cnx-software.com/2026/07/22/nvidia-increases-the-price-of-jetson-modules-and-devkits-by-up-to-101/
+- OAK-D Lite: https://shop.luxonis.com/products/oak-d-lite-1
+- RPLIDAR C1: https://www.slamtec.com/en/c1
+- Hexapod power consumption study: https://link.springer.com/article/10.1007/s10846-012-9771-9
+
+Models and serving:
+
+- Qwen3.8-27B specs: https://www.yottalabs.ai/post/qwen-3-8-27b-specs-hardware-requirements-how-to-run-2026
+- Qwen3.8-27B at 34 to 38 tok/s on DGX Spark: https://forums.developer.nvidia.com/t/qwen3-8-27b-at-34-38-tok-s-on-dgx-spark-open-source-one-command-setup-sglang-nvfp4-dspark/380257
+- Qwen3.8-27B NVFP4 vs FP8 on Spark: https://forums.developer.nvidia.com/t/qwen3-8-27b-on-dgx-spark-using-vllm-nvfp4-vs-fp8-performance/380258
+- mlx-lm hybrid prefix cache issue (why MLX was rejected): https://github.com/ml-explore/mlx-lm/issues/980
+- llama-server hybrid re-processing issue: https://github.com/ggml-org/llama.cpp/issues/21831
+
+Second box, V4 Flash, simulation, power station:
+
+- V4 Flash on two GB10 nodes, tuning and benchmark notes: https://forums.developer.nvidia.com/t/deepseek-v4-flash-on-two-gb10-nodes-tuning-and-benchmark-notes/380340
+- V4-Flash-DSpark on 2x Spark, 60 to 67 tok/s: https://forums.developer.nvidia.com/t/deepseek-v4-flash-dspark-on-2x-dgx-spark-gb10-big-single-stream-speed-boost-60-67-tok-s-1m-context-now-with-concurrency/374846
+- V4 Flash on a single GB10 with DSpark: https://forums.developer.nvidia.com/t/optimizing-deepseek-v4-flash-on-a-single-nvidia-gb10-gx10-with-dspark-speculative-decoding/376830
+- V4 Flash EXL3 on one DGX Spark: https://github.com/MiaAI-Lab/DeepSeek-v4-Flash-One-DGX-Spark
+- V4-Flash-Vision-Exp, Spark status: https://forums.developer.nvidia.com/t/deepseek-v4-flash-vision-exp-is-released-as-open-weights/381911
+- Dual Spark NCCL bandwidth reality: https://multimodalflow.net/en/blog/dgx-spark-dual-node-nccl-rdma/
+- ASUS GX10 ConnectX-7 and stacking: https://www.asus.com/us/support/faq/1056142/
+- Isaac Sim and Isaac Lab on DGX Spark: https://learn.arm.com/learning-paths/laptops-and-desktops/dgx_spark_isaac_robotics/
+- Newton on GB10, PhysX GPU workaround: https://github.com/isaac-sim/IsaacLab/issues/4813
+- Newton physics engine: https://github.com/newton-physics/newton
+- Deep RL control of a hexapod, 2026: https://doi.org/10.3390/act15010033
+- EcoFlow TRAIL 300 DC: https://renewableoutdoors.com/products/ecoflow-trail-300-dc-portable-power-station
+- EcoFlow TRAIL Plus 300 DC: https://solarpowersupply.eu/portable-power-stations/ecoflow-trail-plus-300-dc-portable-power-station
+- DGX Spark adapter PDOs: https://www.chargerlab.com/teardown-of-the-nvidia-dgx-spark-original-240w-usb-c-power-adapter/
+- DGX Spark power modes: https://ai-muninn.com/en/blog/dgx-spark-30w-power-safety-mode
+
+Discounts investigated:
+
+- DGX Spark GB10 discount routes, pi3g: https://pi3g.com/how-to-get-nvidia-dgx-spark-gb10-discounts/
+- NVIDIA education pricing: https://developer.nvidia.com/education-pricing
+- ASUS Canada special offers FAQ: https://special-offers.asus.com/ca-en/faq/

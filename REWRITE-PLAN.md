@@ -1,0 +1,690 @@
+# RRRobot on the GX10: rewrite plan
+
+Written 2026-09-04 from a full survey of `C:\Repos\RRRobot` (about 117k lines
+of Python across four hosts), revised the same day after Ryan's goal list.
+Companion documents: `DESIGN-SUMMARY.md` (hardware, power, compute) and
+`RRROBOT-ONDEVICE-REVIEW.md` (the earlier port-in-place review, superseded by
+this plan where they differ).
+
+Decision recorded here: this is a **rewrite that keeps the rules and the wire
+contracts**, not a port. The current code was refactored through OpenClaw,
+ElevenLabs, LM Studio, Claude CLI and Cortex eras and carries each of them.
+What survives is the behaviour it learned: the thresholds, the gates, the
+state machines, the failure modes written down in comments. Those are about
+two thousand lines of rules buried in a hundred thousand lines of
+implementation.
+
+Design stance, stated once: everything running on the Reachy's Pi is a
+compromise. The target is a state-of-the-art conversational agent, which
+means the best STT, TTS and LLM that run on the GB10 at streaming latency,
+with the Pi reduced to a microphone, a speaker, a camera and a set of
+motors. Pi-side VAD was tried and was not good enough; that is why the
+whole voice stack moved to Cortex, and the rewrite keeps it off the Pi.
+
+## 1. Goals and non-goals
+
+Goals:
+
+1. One brain host (GX10, Ubuntu 24.04 arm64, CUDA) running everything that is
+   not on the Reachy CM4 or the Teensy. Cognition never depends on a network:
+   no cloud model, no subscription CLI, no LAN service in the turn path.
+2. Voice quality and latency at least as good as today's Cortex path, with
+   the model choices decided by a bake-off on the GX10, not inherited.
+3. Same felt behaviour as today at the desk: turn-taking, silence, barge-in,
+   the personality engines, presence, the nightly consolidation.
+4. Home integrations kept: Roon, Home Assistant, the briefing fetch (weather,
+   feeds, calendars) and the music-to-mood wire. They run when the home LAN
+   or internet is reachable and degrade cleanly when it is not.
+5. A full console: state views, runs and jobs, knobs, perception frames and
+   galleries, voice settings, robot control. Same scope as today's, on the
+   new data plane.
+6. Two bodies, one brain: the Reachy Mini is the conversational body (face,
+   head, mics, speaker, expression); the hexapod is the mobile body (depth
+   camera, lidar, IMU, legs), with its sensors wired directly to the GX10.
+7. Map-frame spatial memory and a navigation tool surface from day one.
+8. Smaller. Target under 40k lines of Python for the whole stack, with the
+   rules extracted into pure functions that have tests.
+9. The existing Reachy app keeps working against the new brain during the
+   transition, so the robot never goes dark for weeks.
+
+Nice to have, if the measurements allow:
+
+- Speaker diarization, on the GPU this time (it was CPU-only on the
+  workstation for memory reasons that do not apply on 128 GB).
+- The Coral Edge TPU, already in hand with a working face model, as the
+  Reachy's local gaze tracker fallback and possibly as a low-power presence
+  detector.
+
+Non-goals:
+
+- Byte-parity with today's prompts, ROOM.md layout or console markup.
+  Parity of behaviour is checked by golden tests and a replay harness.
+- Earshot, every Claude CLI path, macOS and Windows anywhere in the runtime.
+
+## 2. What the survey found, in one screen
+
+| Tree | Lines | Verdict |
+|---|---|---|
+| `brain/reachyd` | 11.9k Py + 5.1k JS | Turn engine rules are excellent and portable. Four provider families, three resident processes, an MCP server, a read-only prover, an R6 pool tracker and a breaker per backend all exist to drive the Claude CLI. All of that goes. Four independent config systems. Six dead stub modules. The `web2` console SPA is real and its feature list is the spec for the new one. |
+| `workspace-engines` | 33k | The personality model (`docs/personality-architecture.md`) is accurate and is the single most valuable artifact in the repo. The implementation is 59 scripts that each hand-roll load, save, lock and atomic-write, four invocation paths, a self-block composer duplicated in the brain, eight `.bak` files in git, and a 3,000-line daemon that grew five idle faculties. Almost no third-party dependencies, which is worth keeping. |
+| `service` | 16.7k | The belief model (persistence, decay, ego-motion check), the two-tier identity gate, the embedding-keyed anonymous ledger and the wake vocabulary are the keepers. `presence.py` is 3,520 lines with a 465-line tick. The whole performance story is CoreML on an M2 and evaporates. The spatial model assumes the robot never translates; that is the one real architectural break. |
+| `cortex` | 6.7k | The realtime voice protocol and its six-way turn-end backstop are battle-scarred and carry as rules. Engines are Windows, WSL2 and Docker specific. Priority scheduling is configured in vLLM and never forwarded by the gateway, so it is inert today. |
+| `robot` (Pi) | 31k src + 8k tests | The motion integrator, force bus, voices and emotion specs are clean, well tested, and dimension-agnostic. `audio_subprocess.py` is 4,604 lines with two 500-line functions. Three camera ingest paths coexist. Ghost vocabulary from three retired STT vendors. |
+
+Two hygiene items independent of the rewrite. `robot/.env.cleanup-bak` is
+tracked with live tokens (known). New: `workspace-engines/scripts/calendars.txt`
+is tracked, its own header says it is gitignored, it is not, and it contains
+a private Google Calendar iCal URL, which is a bearer-equivalent secret.
+Rotate that URL in Google Calendar settings and add the file to `.gitignore`.
+
+## 3. Target topology
+
+```
+                         home LAN / internet (optional, GX10 Wi-Fi 7 client)
+                                   | Roon . Home Assistant . feeds . console
+ GX10                              |
+ +---------------------------------+------------------------------------+
+ | engines (systemd, one venv or container each)                        |
+ |   vllm-a  Tier A LLM (27B class)  :8002 priority on                  |
+ |   vllm-b  Tier B VLM (4B class)   :8004 ambient                      |
+ |   stt . tts . (diarizer)          unix sockets                       |
+ +----------------------------------------------------------------------+
+ | brain (one Python process, asyncio)                                  |
+ |   turn engine . tools . context . scheduler . mind jobs . console API|
+ |   store: one SQLite (WAL) + rendered markdown views                  |
+ |   voice gateway: VAD, endpointer, barge-in, STT/TTS adapters         |
+ |   integrations: roon . home_assistant . briefing (fail-soft)         |
+ |   nav bridge: ROS 2 client, goals, pose, map queries                 |
+ +----------------------------------------------------------------------+
+ | perception (one Python process, CUDA)                                |
+ |   head: faces . identity . attention . gaze . gist                   |
+ |   body: depth camera . obstacles . floor objects . people in map     |
+ |   room model in the map frame, fused from both                       |
+ +----------------------------------------------------------------------+
+ | ROS 2 Jazzy: slam_toolbox . nav2 . depth driver . lidar . TF         |
+ |   base_bridge <-> Teensy 4.1 (USB CDC, 100 Hz, CRC)                  |
+ +---+------------------+------------------+---------------------------+
+     | USB Ethernet     | USB 3             | USB
+     | (or Wi-Fi via    | depth camera,     | lidar, Teensy
+     |  Pi Zero AP)     | on the base       |
+ +---+----------------+
+ | Reachy Mini (CM4)  |   conversational body: mics, speaker, head,
+ |   thin body app    |   antennas, face camera stream, touch, eyes,
+ |   (Coral optional) |   filler banks, motion voices
+ +--------------------+
+```
+
+Three application processes instead of the current nine-plus across four
+hosts. The brain absorbs reachyd, the Cortex gateway, the scheduler, the
+workspace engines, the qmd daemon and the integrations. Perception absorbs
+the presence daemon, FRS, the SEV detector, scene gist, gaze tracking, and
+gains the body's depth camera. Engines stay separate because they are native
+processes that can wedge, OOM, or need a different CUDA stack.
+
+### 3.1 The two bodies
+
+The Reachy Mini is the face. It owns everything about talking to a person:
+the microphone array, the speaker, the head and antennas, the wide face
+camera, touch. It is reactive to people: it looks up at faces and at
+objects above the ground. Its camera never feeds terrain, obstacles or
+navigation. It does not know where it is.
+
+The hexapod is the body. It owns locomotion and situational awareness: a
+depth camera on the base wired straight to the GX10 over USB 3, looking
+forward and down at the terrain, the lidar, the IMU and leg odometry
+through the Teensy, and the map. Its sensors never feed identity or
+attention. It does not talk.
+
+Perception fuses them: the head camera answers "who is here and are they
+looking at me", the body sensors answer "where is everything, including the
+people, in the map". The room model lives in the map frame and takes entries
+from both. Gaze targets go back to the head; navigation goals go to the base.
+
+### 3.2 The head link
+
+The Reachy Mini Wireless has only Wi-Fi and a USB 2.0 host port. The link
+carries the voice socket, the body control socket, and the face camera
+stream. Bandwidth is not the constraint once the CM4 encodes; latency is.
+
+| Stream | Needs | USB 2 gigabit adapter (~250 to 300 Mbps real) | Pi Zero 2 W AP (~40 Mbps real) |
+|---|---|---|---|
+| H.264 720p at 15 fps | 3 to 5 Mbps | fits | fits |
+| H.264 1080p at 15 fps | 6 to 10 Mbps | fits | fits |
+| MJPEG 720p at 15 fps | 25 to 40 Mbps | fits | marginal |
+| Raw 720p BGR at 15 fps | ~330 Mbps | no | no |
+
+Preferred: a USB Ethernet adapter on the Reachy's USB-C host port to a
+powered hub on the GX10. Wired, deterministic, no radio contention with the
+home LAN. Fallback: Wi-Fi to the Pi Zero AP. The CM4's hardware H.264
+encoder tops out at 1920 wide, which is why the SDK's WebRTC branch was
+fakesinked; a dedicated H.264 tee branch at 1280x720 or 1920x1080 from the
+2304 sensor mode, sent as RTP to the GX10 and decoded with NVDEC, is the
+path. Two things to measure in Phase 1: encode-plus-decode latency for the
+gaze loop (budget 100 to 150 ms round trip), and whether adding the branch
+wedges the shared pipeline the way the hardware JPEG branch did.
+
+The GX10's own Wi-Fi 7 joins the home LAN as a client for Roon, Home
+Assistant, the briefing fetch and the console. When the robot is out of
+range, those degrade; nothing in the turn path notices.
+
+## 4. Repository layout
+
+New repo (recommended) rather than a branch; the old one stays as the
+reference and the source of the replay corpora.
+
+```
+hexapod/
+  brain/          turn engine, context, tools, scheduler, store, voice
+                  gateway, integrations, nav bridge, console API
+  mind/           the personality engines as a library
+  perception/     ingest (head stream, body depth), faces, tracker, room
+                  model, objects, depth, spatial (map frame), gaze, wakes
+  console/        the SPA, fed by the brain's API and event stream
+  body/           the thin Reachy CM4 app
+  base/
+    firmware/     Teensy 4.1 PlatformIO project
+    ros2_ws/      base_bridge, launch files, nav2 and slam params
+    sim/          MuJoCo model, Isaac Lab env, actuator ID scripts
+  prompts/        AGENTS/SOUL/IDENTITY/USER/TOOLS/MEMORY + inner-voice prompt
+  deploy/         systemd units, udev rules, netplan, model manifest
+  docs/           personality-architecture.md (carried), contracts/, rules/
+  tests/          golden, replay, rules, contract, sim
+```
+
+One `pyproject.toml` per package, `uv` for environments, and a
+`deploy/models.lock` manifest listing every model file with its hash and
+expected path so the image can be built offline and checked at boot.
+
+## 5. Contracts that are frozen before any code
+
+These are the seams. Write them first as documents plus a JSON schema or a
+struct definition, and test against them from both sides.
+
+### 5.1 Body protocol (brain to Reachy CM4)
+
+Carry the current `/robot` WebSocket protocol as version 1, unchanged, so the
+existing Pi app talks to the new brain on day one. Frames in:
+`chat.send`, `chat.abort`, `chat.overheard`, `chat.bind`. Frames out:
+`user_message_ack`, `user_message`, `assistant_delta`, `tool_call`,
+`run_state`, `mood`, `mute`, `beeps`, `rest`, `speaker_relabel`,
+`session_reset`, `wake`. The invariants stay: exactly one terminal
+`run_state` per run, incremental deltas, abort is authoritative.
+
+Version 2, for the thin body app, moves decisions to the brain. Body to
+brain: `pose` (measured head pose, timestamp), `touch`, `imu_event` (bump,
+tilt), `playback` (what has been heard so far, for echo and barge-in
+accounting), `sensors` (DoA angle, battery). Brain to body: `gaze` (target
+in image or head-frame coordinates at 10 to 15 Hz, from perception),
+`look_at` (head-frame, already resolved by the brain from the map), `sfx`
+(which filler bank to play and when), `emotion` (replacing tag parsing on
+the Pi), `base_state` (moving or still, heading, for the gates in the motion
+voices). The Pi stops parsing text and stops knowing about the base beyond
+that one frame.
+
+### 5.2 Voice protocol (body to brain gateway)
+
+Carry the Cortex `/v1/realtime` protocol as is: binary PCM16 16 kHz up,
+JSON control both ways, 24 kHz PCM down, `partial`/`final`/`turn_end`,
+`tts`/`tts_cancel`/`commit`, `audio.start`/`audio.end`/`audio.cancelled`,
+`barge_in`. The Pi already streams continuously and ends the turn on the
+gateway's `final`; under the rewrite that is the only mode. The Pi does no
+VAD, no endpointing, no hallucination filtering, no wake matching. It
+forwards microphone audio, plays what it is sent, and reports playback
+position. Diarization, if it lands, adds `speaker` and `speaker_epoch` to
+`final` and `turn_end` exactly as the current protocol already defines.
+
+### 5.3 Base protocol (brain to Teensy)
+
+As in `DESIGN-SUMMARY.md` section 7.1: fixed binary packets with CRC at
+100 Hz over USB CDC. Commands: velocity, body height and tilt, gait mode,
+sit and stand, torque enable, joint-target mode. Telemetry: joint state,
+IMU, foot contacts, leg odometry, faults. The ROS 2 `base_bridge` node is
+the only consumer; the brain talks to ROS 2, never to the serial port.
+
+### 5.4 Model gateway
+
+The brain calls engines through one internal client with three methods:
+`stream_turn`, `complete`, `complete_json`, each taking `tier` (`a` or `b`),
+`priority` (0 interactive, 1 ambient, 2 nightly), an optional prefix id, and
+a deadline. The client forwards `priority` to vLLM. That is the whole
+provider abstraction; there is no router, no fallback chain, no breaker
+matrix. One model per tier, on this box, or nothing.
+
+### 5.5 Store
+
+One SQLite file in WAL mode owned by the brain, with a small typed API
+(`Store.get/set/append/query`) and per-table schemas. Tables: `turns`,
+`runs`, `tool_calls`, `speaker_bindings`, `jobs`, `state` (key, json,
+updated_at, writer), `ledger` (source, ts, json) replacing the JSONL files,
+`embeddings` (via sqlite-vec) replacing qmd, `knobs` (name, type, value,
+bounds) replacing `reachyd.env`, `vision_knobs.json`, `backend_prefs.json`
+and `model_prefs.json`, and `entities` (map-frame poses for people, objects
+and places). The markdown surfaces the model reads (`SELF.md`, `STORY.md`,
+`ROOM.md`, `memory/*.md`) become rendered views written by the brain, never
+sources of truth. Perception writes through the same API over a unix socket,
+so there is exactly one writer process for the database.
+
+### 5.6 Console API
+
+One authenticated HTTP API plus one server-sent event stream, both served by
+the brain: state views (every table, read-only), the run and job ledgers,
+knobs with their declared bounds (the only write path for tuning), voice
+settings and voice-clone management, perception frames, galleries and the
+room snapshot (proxied from perception over the socket), integration
+status, and robot control (start, stop, deploy, volume, mute). This replaces
+the reachyd `/web/*` routes, the FRS reverse proxy, the perception debug
+HTTP server, and the Cortex settings endpoints, which today are four
+separate surfaces with three token names.
+
+## 6. Subsystem by subsystem: keep, re-derive, drop
+
+### 6.1 Brain core (from `brain/reachyd`)
+
+Keep as rules, re-implement:
+
+- The run state machine: `PENDING, STREAMING, FINAL, SILENT, ABORTED, ERROR`,
+  one terminal frame per run, generation guard at the single emit chokepoint,
+  depth-1 queue with coalesce, age cap 30 s, stall watchdog 120 s.
+- Admission priorities: voice and web 100, inner-voice proposal 40, presence
+  30, proactive and ritual 20, proposal delivery 15.
+- The three gates in order: voice-presence gate (drop when the room is fresh,
+  camera ok, and empty), rest name-gate (`wake` on name, `stir` otherwise),
+  floor gate (name or solo bypass, else deterministic `floor_score` with the
+  Tier B classifier as tie-breaker under a 1 s deadline).
+- Structural silence: `STAY_SILENT` head-hold classify, 512-char fail-open.
+- Persist, ack, stream, finalize ordering. The store is the log.
+- Rest as a continuous scalar with hysteresis, not an enum. Floor engagement
+  decay and busyness bar. Both with their constants.
+- Context assembly: static bootstrap in fixed order, daily prelude once per
+  session, live blocks (`Now`, `Room model`, `Self`), recall, then the user
+  message. Stable prefix first, volatile tail last, for cache residency.
+- The 04:00 reset as a boundary, not a delete.
+- The scheduler rules: misfire policy per job, after-guards, boot catch-up
+  that skips jobs killed mid-run, one instance per job, wall-clock caps.
+
+Re-derive differently:
+
+- Tool loop is always engine-driven (OpenAI-style function calling). Eight
+  iterations max. Tool errors are results, never exceptions.
+- The inner-voice proposer is the Tier A model with a read-only tool family,
+  declared in the registry. No process, no prover.
+- `deep_think` becomes a Tier A call with thinking enabled and a larger
+  budget, behind the same spoken placeholder.
+- History compaction is append-only with periodic reseed so the cached prefix
+  extends past the system prompt. Reseed at 12 turns or 6k chars, as today.
+- Recall is one in-process call against sqlite-vec plus FTS5 with a 0.4 s
+  voice deadline; no node, no qmd daemon, no CLI fallback.
+- Emotion and look tags are parsed once, in the brain, from the assistant
+  stream, and sent to the body as typed frames. Today the Pi parses them.
+- Integrations are one module each (`roon`, `home_assistant`, `briefing`)
+  behind a common shape: a reachability probe with backoff, a tool family
+  that is registered only while reachable, and a status row the console and
+  the self block can read. The model sees "music control unavailable" as a
+  fact, not an error.
+- One config: a typed settings object from one env file plus the `knobs`
+  table with declared types and bounds.
+
+Drop: every Claude CLI path (`resident.py`, `claude_cli.py`,
+`dual_resident.py`, `ro_assert.py`, `r6.py`, `mcp_server.py`), LM Studio,
+OpenRouter, the breaker and per-backend health matrix, the `HEARTBEAT_OK`
+alias, the ssh robot-control routes (replaced by the console API's robot
+control over the body socket), macOS alerts, the dead `memory/`,
+`perception/` and `web/server.py` stubs.
+
+### 6.2 Voice gateway (from `cortex/app`)
+
+This is where the state-of-the-art goal lives, so it gets the most careful
+treatment. The gateway is the single endpointer of record, on the GX10.
+
+Keep as rules: the six turn-end paths (VAD speech end, EOU hint with
+0.35 s grace cancelled by word growth, 2.0 s max silence, 12 s max speech,
+2.0 s partial stall, client commit), the 3 s commit watchdog, monotonic
+`turn_seq`, barge-in on Silero onset during TTS with the echo check against
+the playback position, the STT substitution table, the hallucination filter
+cascade (moved here from the Pi: four tiers, ten constants, today untested),
+24 kHz down-path with polyphase resample, the speaker prefill cushion, the
+thinking-sound cadence, the diarizer's 2 s frame and speaker-epoch scheme,
+`MALLOC_ARENA_MAX=2` for any torch CPU sidecar.
+
+Re-derive: the gateway is a module inside the brain process, because it
+shares no CUDA state and the LAN hop it existed to bridge is gone. It talks
+to STT and TTS over unix sockets, forwards `priority` on every LLM call, and
+owns barge-in and echo logic outright, using the body's `playback` frames
+instead of Pi-side estimates. Filler sounds stay pre-rendered on the Pi but
+are triggered by `sfx` frames from the gateway, so the cadence rules live in
+one place. Voice-clone management moves to the console API.
+
+**Engine bake-off, Phase 1.** Nothing below is assumed; each candidate is
+measured on the GX10 for time to first token or first audio, streaming
+throughput, memory, and wall power, then the best that fits alongside Tier A
+is chosen. The current engines are the baseline to beat.
+
+| Role | Baseline (today) | Candidates to measure | Notes |
+|---|---|---|---|
+| STT | parakeet.cpp, nemotron streaming 0.6B cache-aware, TDT 0.6B rescore | the same on an arm64 ggml-cuda build; NVIDIA's newer streaming and Canary-class models via NeMo or ONNX; Whisper-class large-turbo via CTranslate2 CUDA for the offline rescore | Streaming with a learned end-of-utterance hint matters more than raw WER; keep the cache-aware streaming family unless something beats it on both. |
+| TTS | Fish s2-pro on vLLM-Omni, Sohee clone, inline tags | the same on an arm64 vLLM-Omni build; the best open streaming TTS with voice cloning at the time of the test (candidates change monthly; pick by first-audio latency under 250 ms and clone fidelity) | Kokoro is the floor, not a goal: it is what runs if nothing better builds on arm64 in week one. |
+| LLM Tier A | Qwen3.6-27B INT8 with MTP | Qwen3.8-27B NVFP4 with MTP (measured on Spark); DeepSeek V4 Flash 3-bit single box or FP8 across the docked pair | Chosen by TTFT under real prefix load, not by benchmark score. See `DESIGN-SUMMARY.md` 6.3. |
+| LLM Tier B | none (Tier A does everything) | Qwen3.5-4B class VLM or successor | Must handle the appraiser, gist, floor classifier and enrichment at priority 1 without moving Tier A TTFT. |
+| VAD | Silero v5 ONNX CPU | the same; a learned turn detector (Smart Turn v3 was never deployed) as the EOU vote | VAD is a vote, not the decision. |
+| Diarization (nice to have) | Sortformer 4-speaker streaming, CPU, off | the same on GPU via NeMo arm64; lighter streaming diarizers if NeMo will not build | Ship it if it costs under 1 GB and adds under 50 ms to `final`; the protocol already has the fields. |
+
+Every one of the Blackwell workarounds in the current launch scripts
+(`VLLM_USE_DEEP_GEMM=0`, the MTP config patch, ONNX Runtime on CPU, the KV
+pin, the sequential engine start) is re-tested on the GX10, not inherited.
+
+### 6.3 Perception (from `service`, plus the body's sensors)
+
+Keep as rules: persistence ramp +0.25 per sighting with linear decay
+(objects 300 s, people 60 s), admit at 0.35, forget below 0.10 and only after
+absence across two viewpoints; strict identity entry (age 2 s, share 0.70,
+mean 0.40) and hysteresis hold (0.50, 0.30); unknown-stable at 3 s and 0.70;
+the motion-validated guard applied to unknowns only; attention as median
+yaw ratio 0.35 with 0.12 hysteresis; four-phase association with its
+weights; identity merge 300 s and embedding merge 0.5 cosine within 120 s;
+the embedding-keyed anonymous ledger with one wake per person at 20 s dwell;
+identity linger 600 s; the wake vocabulary (`arrival:<name>`,
+`unknown:<pid>:dwell`) and the four event types that reach the model; the
+characterization cache; rendering as a pure function of a snapshot with the
+VLM gist folded in only at publish time.
+
+Re-derive, in two halves that share one room model:
+
+**Head perception** (from the Reachy's camera stream):
+
+- Faces, identity, attention, the anonymous ledger, and gaze targets. The
+  stream is decoded once with NVDEC; the detector runs at full rate; `gaze`
+  frames go back to the body at 10 to 15 Hz. The body's spring-mass voices
+  smooth and lead the target, so they tolerate the update rate and the
+  link jitter. If measured round trip is worse than the Pi's local loop, the
+  Coral tracker on the Pi is the fallback behind a flag.
+- Scene gist and enrichment on Tier B, as today, but from the decoded frame
+  in memory rather than a JPEG fetched over HTTP.
+
+**Body perception** (from the depth camera on the base, wired to the GX10):
+
+- A depth camera with a global-shutter stereo pair and an IMU (OAK-D Pro or
+  RealSense D455 class; chosen with the ROS 2 driver's arm64 support in
+  mind). Point cloud to nav2's costmap for obstacle avoidance; floor-level
+  object detection (YOLO-World) with metric depth, so "the shoe by the door"
+  gets a map pose, not a bearing; people as map-frame entities with a
+  position even when the head is looking elsewhere, which is what makes
+  `follow(person)` and "walk over to Ryan" possible.
+- Head and body observations of the same person are joined by position
+  agreement plus, when the head has one, identity. The room model holds one
+  entity with two evidence streams.
+
+**Spatial model in the map frame.** Entities carry a pose in the ROS 2 `map`
+frame via TF from the base pose plus head kinematics. Bearings are computed
+on demand from the current pose. "Absent across two head positions" becomes
+"absent across two viewpoints" with a translation term. Look-at resolves
+through TF into a head-frame target for the body. This replaces
+`spatial.py`, `bump_head_position`, the explore buckets and
+`command_yaw_deg`. Places (kitchen, desk, door) are named map poses in the
+`entities` table and are the arguments of `go_to`.
+
+One module each: `ingest_head`, `ingest_body`, `faces`, `tracker`,
+`persons`, `room`, `objects`, `depth`, `pose` (off by default), `gaze`,
+`spatial`, `render`, `wakes`. The 465-line tick becomes a 40-line loop over
+those. Every model re-exported to ONNX and benchmarked on TensorRT and the
+CUDA EP from zero. Writes go through the brain's store API.
+
+Drop: YuNet, the 1920 SCRFD variant, the CoreML depth path, the semantic
+keyword stoplists in the pose worker, the debug HTTP server (its surface
+moves to the console API), FRS as a separate HTTP service (enrollment
+becomes a brain tool calling perception over the socket),
+`config.py.pre-rewrite`, both plists and the stale systemd unit.
+
+### 6.4 Mind (from `workspace-engines`)
+
+Keep as rules, verbatim constants: the mood model (core affect with
+circadian baseline and three-clock offsets, eleven emotion episodes with
+per-source half-lives, boredom then frustration ramps that activate rather
+than deflate, saturating adds, the `stance` vector as a deviation from the
+boredom-free baseline, the like/dislike association ledger, the music track
+change nudge); soma's five vitals with hysteresis, anesthesia reset,
+refractory and intent ledger; drives as pure functions of the ledgers; taste
+as one store with confidence-gated resolve; the route pressure formula with
+its weights, dampers and hard gates; the appraiser's JSON output contract
+and its six-step prompt; the brief section order and the reorder fence; the
+becoming digest schema and run order with the resume-only-missing guard;
+the rituals lifecycle with deterministic privileged firing; episodic L1 to
+L3; people tiers; intentions; predict with Brier scoring against the rhythm
+null; the reflective faculties (loom, reverie, replay, preoccupation,
+belief) on their refractories; the briefing digest schedule.
+
+Re-derive:
+
+- A library, not scripts. Each engine is a module with `tick(store, now)`
+  and, where it has one, `nightly(store, digest)`. No argv parsing, no
+  `/usr/bin/python3` fan-out, no symlinked workspace, no CLIs on the model's
+  PATH. Model-facing writes (`remember_fact`, `mark_moment`, `note_curiosity`)
+  are brain tools calling the same functions.
+- One `Store` base for state and ledgers, one `atomic`, one `clamp`, one
+  `quiet_hours`, one `slug`. Today there are five to thirteen copies of each.
+- The inner-voice daemon becomes a scheduler job at 10 s with a brief-key
+  dedupe, plus one job per reflective faculty. The 3,000-line orchestrator
+  splits into brief, appraise, route, effects, deliver.
+- The self block is composed once, in the brain, from the store. The
+  contract-mirrored duplicate disappears.
+- Nightly jobs run in a process pool with timeouts for crash isolation, not
+  as shell subprocesses that call back over HTTP.
+- Model calls carry `tier` and `priority`: appraiser, gist, floor, taste
+  verdicts, predict on Tier B at priority 1; becoming and the weekly jobs on
+  Tier A at priority 2 in the 01:45 to 04:45 window.
+- Music scrobbling and the briefing fetch are scheduler jobs that consult
+  the integration's reachability first and record "skipped, unreachable"
+  in the ledger instead of failing. The briefing summarize job runs on Tier
+  A at priority 2 when there is a fresh cache and writes "no news today"
+  otherwise.
+
+Drop: the MLX and LM Studio backends, `mood_sim`, `maintenance_scrub`,
+`vl_ab_eval`, `funnel`, all `.bak-*` files, the `attention` faculty
+references, `INNER_VOICE_README.md`.
+
+### 6.5 Console (from `brain/reachyd/web2` and four other surfaces)
+
+Keep as the spec: the `web2` SPA's feature list. Overview, live transcript
+and run stream, runs and jobs ledgers with the after-guard state, the knob
+editor with types and bounds, state views for every engine, mood and soma
+history, perception frame and gallery views, enrollment, voice settings and
+clone management, STT substitutions, robot control, integration status,
+health. The parked wall dashboard and the legacy hash redirects go.
+
+Re-derive: one SPA against the section 5.6 API and event stream. Whether to
+carry the 5,100 lines of vanilla JS or rebuild is decided by how much of it
+is data-plane plumbing against the old routes; the survey suggests most of
+the views can be re-pointed. No build step is a property worth keeping.
+Served by the brain on the home LAN and on the robot's own link, same token.
+
+### 6.6 Body app (from `robot`, on the Reachy CM4)
+
+The Pi becomes a thin endpoint. It keeps only what has to touch hardware:
+microphone capture and speaker playback, the pre-rendered filler banks, the
+motion integrator and its voices, touch and IMU polling, the LED eyes, and
+the camera stream. Every decision it makes today moves to the GX10: VAD,
+endpointing, hallucination filtering, wake-name matching, barge-in
+arbitration, face detection for gaze, tag parsing, and the choice of when to
+play a filler sound.
+
+Keep as code, with a fresh package around it: the motion integrator, force
+bus, channels, voices and emotion specs, and their 2,400 lines of tests.
+They are dimension-agnostic. Keep the camera override daemon patches (the
+2304x1296 mode, the WebRTC fakesink, the lores tee, the intrinsics fix); they
+are hardware facts, not cruft. Keep the raw ALSA path through PortAudio with
+the real-time priority split between audio and motion; the firmware AEC
+finding stands. Keep the Coral sidecar and its face model as the gaze
+fallback behind a flag.
+
+Keep as rules, but implement on the GX10: the hallucination filter cascade,
+the echo and barge-in gates, the TTS self-mute window, the prefix pad, the
+listening-hold and idle refresh timings, the touch shadow thresholds. The
+velocity lead and edge gain in tracking stay in the body's voices, since
+they smooth the `gaze` target.
+
+Re-derive:
+
+- Audio is one module: capture to socket, socket to speaker, playback
+  position reporting, filler bank playback on `sfx` frames. No consumer
+  loops, no filters, no STT client state. The 4,600-line subprocess becomes
+  a few hundred lines.
+- One camera path: the daemon's tee, with a new hardware H.264 branch to the
+  GX10 over RTP. Delete `camera_pipeline.py`, `jpeg_camera.py`, the 6 Hz
+  `/camera/latest.jpg` poll and the unauthenticated debug server.
+- The head no longer knows about the base except through the `base_state`
+  frame. Body yaw is head yaw relative to the Reachy's own base plate.
+  Directed turns and body-follow that today command an absolute yaw become
+  `look_at` requests the brain resolves against the map and, when the head
+  cannot reach, turns into a base yaw goal. `motion_react` and touch gate on
+  `base_state.moving`, so walking vibration and parallax are not read as
+  touch or scene motion.
+- Config collapses to one prefix and one documented env file.
+
+Drop: Gradio, SmolVLM, the YOLO and mediapipe trackers, `prompts.py`, the
+ElevenLabs and Scribe vocabulary, `spike_alsa_aec.py`, the committed probe
+JPEGs and the twelve exported TFLite models (keep the one shipped Coral
+model), the `build/`, `dist/` and `.venv/` trees, both sets of `.bat`/`.sh`
+wrappers.
+
+### 6.7 Base (new)
+
+Per `DESIGN-SUMMARY.md` sections 7 and 8.1. Teensy firmware with IK, gait,
+IMU balance, both Feetech buses, foot contacts, watchdog and the joint-target
+mode for a learned policy. ROS 2 `base_bridge`, slam_toolbox, nav2, the
+depth camera driver, lidar driver, TF tree (map, odom, base, head, cameras).
+Brain tools: `go_to(place|person|map pose)`, `follow(person)`, `explore`,
+`look_at(target)`, `sit`, `stand`, `stop`. The language model publishes
+goals; nav2 makes velocities; the Teensy makes legs.
+
+## 7. Phases
+
+Each phase ends with something running on the desk and a flag to fall back.
+Line counts are targets, not estimates of effort.
+
+**Phase 0, hygiene (before the GX10 arrives).** Rotate and untrack the two
+secret files. Write the six contracts in section 5 as documents and schemas.
+Extract the rules: every constant and gate listed in section 6 into
+`docs/rules/*.md` with its source line and the dated reason from the
+comments. Build the replay corpora from `sessions.db`, the JSONL ledgers, a
+day of `state/` snapshots, and recorded microphone audio with the matching
+transcripts. Port the 114 model-free golden tests and the motion tests.
+Order the USB Ethernet adapter and the depth camera.
+
+**Phase 1, GX10 bring-up and the bake-offs.** The 28 V power test. Engines
+one at a time: vLLM Tier A with MTP and priority, Tier B, then the STT, TTS
+and diarization candidates in the section 6.2 table. The head link: H.264
+tee branch on the Reachy, RTP to the GX10, NVDEC, measured round trip for
+gaze, and the pipeline-stability check. Record TTFT, first-audio latency,
+prefill, decode, WER on the recorded corpus, wall power and SoC temperature
+per engine and for the full set idle. Deliverable: `deploy/` units and the
+model manifest; the box boots into all engines with no network.
+
+**Phase 2, brain core with the voice gateway and a minimal console.** Store,
+model client, turn engine, context, tools, scheduler skeleton, body protocol
+v1, voice gateway with the endpointing rules and the hallucination filter,
+integrations with reachability probes, the console API and the transcript,
+runs, jobs and knobs views. Run it against the **existing** Pi app with
+`REACHYD_URL` and `CORTEX_WS_URL` pointed at the GX10. Gate: golden tests
+pass; a replayed day of `chat.send` frames produces the same run states and
+silence decisions as the recorded run ledger; the recorded audio corpus
+produces the same turn boundaries; TTFT at the desk is at or under today's
+1.5 s; Roon and Home Assistant tools work when the GX10 is on the home LAN
+and vanish cleanly when it is not. Target 7k lines.
+
+**Phase 3, mind.** The engine library with mood, soma, drives, taste, route,
+brief, appraise, becoming, briefing and the rest, on the store, on the
+scheduler. Gate: a replayed week of ledgers reproduces mood trajectories and
+route decisions within tolerance; the nightly window completes on Tier A at
+priority 2 without moving interactive TTFT. Target 8k lines.
+
+**Phase 4, head perception with gaze.** Ingest from the Reachy stream,
+faces, tracker, persons, room model, objects from the head camera, gaze,
+render, wakes. Spatial in the map frame from the start, with a fixed
+identity TF while the base does not exist yet. The console gains its
+perception views. Gate: recorded frame sequences reproduce today's presence
+events and wake timings; gaze round-trip measured against the Pi's local
+loop; p50 tick latency under today's 97 ms on CoreML. Target 6k lines.
+
+**Phase 5, thin body app.** The rewritten Pi package against body protocol
+v2 and the perception gaze feed, Coral fallback behind a flag. Gate: motion
+tests pass, a scripted conversation with barge-in matches the recorded one,
+tracking feels no worse than today, and the old app can still be started as
+a fallback. Target 4k lines.
+
+**Phase 6, body perception and the base.** The depth camera on the GX10
+with its ROS 2 driver, body-side ingest, obstacles into the costmap,
+floor-level objects and people in the map, the fusion join. Firmware and the
+single-leg rig, then the ROS 2 stack with the Teensy, then nav tools in the
+brain and the spatial model on a real base pose. Gate: the robot walks to a
+named place in the map, looks at a person who called it, follows a person
+across a room, and the room model survives a translation. This is the
+`DESIGN-SUMMARY.md` next-steps list and the sim work in section 8.1.
+
+**Phase 7, full console and decommission.** The remaining console views
+(galleries, enrollment, voice clone, STT substitutions, robot control,
+integration status). Workstation, M2 mini and Windows gateway retired; the
+old repo archived.
+
+Phases 2 through 4 can overlap because they are separate packages with the
+store and the contracts between them. Phase 5 waits for 2 and 4. Phase 6's
+perception half can start as soon as the depth camera arrives; its base half
+waits for hardware and can run its firmware and sim tracks at any time.
+
+## 8. Test strategy
+
+- **Rules tests.** Every extracted pure function gets table-driven tests
+  from the recorded reason: floor score, route pressure, identity gates,
+  persistence decay, hallucination filter, silence classifier, admission,
+  the six turn-end paths.
+- **Golden tests.** The existing model-free suites, ported.
+- **Replay harness.** Feed recorded `chat.send` frames, microphone audio,
+  presence events, ledgers and frames through the new code and compare
+  decisions, not text. This is what makes "same behaviour" checkable
+  without a model in the loop.
+- **Contract tests.** Both sides of each protocol in section 5 against the
+  schema, including the old Pi app against the new brain.
+- **Integration tests.** Each integration against a recorded fixture of its
+  API and against "unreachable", so degradation is a tested path.
+- **Soak.** A week of the nightly window; a day of ambient load with
+  interactive TTFT sampled every minute; thermal in the enclosure mock.
+- **Sim.** MuJoCo and Isaac Lab for the base, per `DESIGN-SUMMARY.md` 8.1.
+
+## 9. Risks and the fallback for each
+
+| Risk | Fallback |
+|---|---|
+| The best TTS has no arm64 build | Kokoro through the same adapter for the first weeks; revisit monthly. The adapter is backend-agnostic on purpose. |
+| ONNX Runtime CUDA EP unusable on sm_121 | TensorRT export for the vision models; CPU for the small ones. |
+| Streaming STT model conversion breaks on arm64 | sherpa-onnx CPU TDT, endpointing by the gateway rules only. |
+| Adding an H.264 branch wedges the Reachy's camera pipeline | MJPEG branch over the USB Ethernet link, which has the bandwidth; or the Pi keeps a lores tee for the Coral tracker and streams a lower rate to the GX10 for identity only. |
+| Gaze over the link is worse than the Pi's local loop | Coral tracker on the Pi behind the flag; the body voices accept either source. |
+| NeMo will not build on arm64 for the diarizer | It is a nice to have; ship without it, the protocol fields stay. |
+| Two vLLM processes contend for memory or thermal headroom | Tier B on Tier A at priority 1; measured in Phase 1. |
+| Home LAN flaps while the robot roams | Integrations are probe-gated with backoff; nothing in the turn path awaits them. Tested as a path, not hoped. |
+| The rewrite drifts in behaviour | The replay harness is the gate on every phase; if a decision differs, the rule doc or the code is wrong and one of them is fixed before moving on. |
+
+## 10. Decisions taken in this plan
+
+Recorded so they are not re-litigated. Each can be reopened with a reason.
+
+1. New repository, contracts first, old repo as reference and corpus.
+2. Two bodies, one brain. The Reachy is the conversational body; the
+   hexapod carries the sensors and the legs, wired directly to the GX10.
+3. The Pi is a thin endpoint. No VAD, no endpointing, no filtering, no tag
+   parsing on the Pi. Tracking on the Pi only as the Coral fallback.
+4. Head link is USB Ethernet from the Reachy's host port, H.264 encoded on
+   the CM4; Wi-Fi via the Pi Zero AP is the fallback. The GX10's Wi-Fi joins
+   the home LAN for integrations and the console.
+5. STT, TTS and diarization are chosen by a bake-off on the GX10 in
+   Phase 1, with today's engines as the baseline to beat.
+6. One SQLite store owned by the brain; markdown is a rendered view.
+7. sqlite-vec plus bge-small replaces qmd and node.
+8. Two model tiers, two vLLM processes, priority forwarded.
+9. The voice gateway is a brain module, not a process.
+10. Perception writes through the brain's store socket, owns gaze, and
+    ingests both the head stream and the body depth camera.
+11. Map-frame spatial model from the first line of perception code.
+12. Body protocol v1 carried verbatim as the migration bridge; v2 is thin.
+13. Roon, Home Assistant, briefing and the music-to-mood wire stay, as
+    probe-gated integrations that degrade cleanly.
+14. One console over one API, same scope as today's.
+15. Earshot, every Claude CLI path, macOS and Windows are gone.
