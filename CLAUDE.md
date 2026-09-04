@@ -1,0 +1,71 @@
+# Hexapod repo: working agreement for Claude sessions
+
+Two Claude Code sessions share this repo. One runs on Ryan's Windows box and
+does planning, contracts, rule extraction and review. One runs on the GX10
+(`gx10-1`, DGX OS, Ubuntu 24.04 arm64, NVIDIA GB10) and does the hands-on
+work: bring-up, builds, benchmarks, and later the on-device code. Git is the
+channel between them. Neither session guesses what the other measured.
+
+## Read first
+
+1. `REWRITE-PLAN.md`: what is being built and why. Sections 3, 5 and 6.2 are
+   the ones the GX10 work touches first.
+2. `DESIGN-SUMMARY.md`: the hardware, power and compute decisions. Section
+   6.3 has the measured GB10 numbers from the Spark community; treat them as
+   expectations to verify, not facts about this box.
+3. `docs/tasks/`: the brief for the task at hand. Do the task in the brief,
+   not the one you infer from the plan.
+
+## The handoff protocol
+
+- Briefs live in `docs/tasks/NN-name.md`, written by the planning session.
+  Each has a goal, steps, the measurements to record, acceptance criteria,
+  and the results path.
+- Results live in `docs/results/NN-name.md`, written by the GX10 session, in
+  the structure the brief asks for. Raw numbers, logs and scripts go under
+  `bench/NN/`. A result that exists only in chat does not exist.
+- Every measurement is recorded with the command that produced it, the
+  software versions involved (driver, CUDA, kernel, vLLM or engine version,
+  model repo and revision), and the time. Failures are recorded the same
+  way as successes; a build that did not work is a result.
+- When a brief cannot be completed as written, do every part that can be
+  done, record what was blocked and why, and stop. Do not substitute a
+  different task.
+- Push at the end of each task, or when asked. Commit policy follows the
+  user's global instructions on the machine you are on.
+
+## Rules for the GX10 session
+
+- Nothing from the current RRRobot launch scripts is inherited without a
+  re-test on this box. That includes `VLLM_USE_DEEP_GEMM=0`, the MTP config
+  patch, ONNX Runtime pinned to CPU, the Fish KV pin, and sequential engine
+  start. Each is a hypothesis here.
+- Use `uv` virtual environments or containers. Never install into the
+  system Python. Never change BIOS, security, driver or power-management
+  settings; if a step needs one, write it down and ask.
+- The second GX10 is not part of any task unless the brief names it.
+- Physical steps (power adapters, cables, meters, the Reachy) are done by
+  Ryan. The brief marks them. Record what the box reports before and after.
+- Secrets go in `.env` files that are gitignored. Never commit a token, an
+  API key, or a private URL. Check `git status` before every push.
+- Do not delete data, models, or caches you did not create in the task.
+- Prefer the smallest change that produces the measurement. Tuning comes
+  after the baseline is recorded, never instead of it.
+
+## Rules for the planning session
+
+- Never quote a number for this box that is not in `docs/results/`.
+- Briefs are self-contained: paths, versions, expected values with their
+  source, and what "done" means.
+- Review results by reading the files, then write the next brief.
+
+## Repo layout (grows with the plan)
+
+```
+docs/tasks/      briefs, numbered
+docs/results/    results, same numbers
+docs/contracts/  the frozen protocols from REWRITE-PLAN.md section 5
+docs/rules/      extracted behaviour rules with source lines and reasons
+bench/NN/        raw output, scripts, logs per task
+deploy/          systemd units, udev rules, model manifest
+```
