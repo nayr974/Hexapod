@@ -1,0 +1,110 @@
+# Handoff to the next planning session
+
+Written 2026-09-04 by the Windows-side planning session, which lost its
+session-to-session messaging tool and is being replaced. Read this, then
+`CLAUDE.md`, then `REWRITE-PLAN.md`. Project memory in
+`~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
+in short form.
+
+## Where things stand
+
+- Hardware: Reachy Mini Wireless in hand. Two ASUS Ascent GX10 (GB10) in
+  hand; the first is set up as the worker box. Hexapod base not built.
+  Servo, power and control decisions are in `DESIGN-SUMMARY.md`.
+- Software decision: rewrite, not port. `REWRITE-PLAN.md` is the plan;
+  Ryan has reviewed and revised its goals (section 1) and the two-body
+  split (section 3.1). Do not re-open the decisions in section 10 without
+  a reason.
+- This repo (`github.com/nayr974/Hexapod`, branch `main`) is the channel
+  between the planning session and the GX10 worker. Briefs go in
+  `docs/tasks/`, results come back in `docs/results/` and `bench/`.
+- Task 01 is issued: `docs/tasks/01-gx10-baseline-and-tier-a.md`. It has
+  been pushed. The worker has **not yet been told to start it**; that is
+  the first thing the new session does.
+
+## The worker
+
+- A Claude Code session on the GX10 with Remote Control on. It appears in
+  `ListAgents` under Ryan's account as `gx10-1-<words>` (it was
+  `gx10-1-twinkly-barto [b39eb4]` at handoff; the suffix may change if the
+  session is restarted). It is not visible to the desktop app's local
+  session list, so use the agent list, not the app's session tools.
+- Message it with `SendMessage` to that name. First message to send:
+
+  ```
+  git pull, read CLAUDE.md, then do docs/tasks/01-gx10-baseline-and-tier-a.md.
+  Record results to the paths in the brief and push when done. Part C needs
+  Ryan at the box; stop and say so when you reach it.
+  ```
+
+- The worker reports by pushing files. When it says it has pushed, run
+  `git pull` here and read `docs/results/01-*.md` and `bench/01/`.
+
+## Git on this machine
+
+- `git push` needs `GIT_TERMINAL_PROMPT=0` in the Bash tool (the credential
+  manager cannot prompt without a TTY). `gh` is not installed.
+- Ryan's global rule is no commits or pushes unless asked. He asked this
+  session to coordinate, and that covered committing and pushing the
+  handoff files. Confirm the same for the new session before pushing.
+- Never commit secrets. Two are already tracked in the *RRRobot* repo
+  (`robot/.env.cleanup-bak`, `workspace-engines/scripts/calendars.txt`);
+  Ryan has been told to rotate and untrack them. Nothing secret is in
+  this repo.
+
+## Reviewing task 01 when it lands
+
+Check, in this order, and write corrections into `DESIGN-SUMMARY.md` where
+a measured number replaces a community one:
+
+1. Part A: anything that differs from the spec in `DESIGN-SUMMARY.md`
+   (memory, ports, Wi-Fi chipset and whether it supports AP mode; the AP
+   answer matters for `REWRITE-PLAN.md` 3.2).
+2. Part B: idle watts and temperature. Update section 5 runtime estimates
+   if idle is not about 22 W.
+3. Part C: the 28 V result decides the power station (TRAIL 300 DC if it
+   boots and does not cap; Anker C300 on AC if not). Update section 5 and
+   the memory file.
+4. Part D: which vLLM build and flags worked on GB10. Note every workaround
+   that turned out to be needed, and every one that did not.
+5. Part E: the three priority runs. The conclusion sentence is what
+   matters: does forwarding `priority` cut interactive TTFT under ambient
+   load. This validates `REWRITE-PLAN.md` decision 8.
+
+Then write task 02.
+
+## Task 02, sketched
+
+STT bake-off, per `REWRITE-PLAN.md` 6.2 table. Candidates: parakeet.cpp
+with the nemotron streaming 0.6B plus TDT rescore on an arm64 ggml-cuda
+build (the baseline); NVIDIA's current streaming and Canary-class models
+via NeMo or ONNX; a Whisper-class large-turbo via CTranslate2 CUDA for the
+offline rescore only. Measure on a recorded corpus (Ryan needs to supply or
+record one; the RRRobot Pi can capture raw 16 kHz PCM) for streaming
+partial latency, final latency after end of speech, WER, GPU memory, and
+power. Keep Tier A loaded during the test so contention is real. Task 03
+is TTS with the same shape (first-audio latency under 250 ms, clone
+fidelity, memory, power, Fish s2-pro on an arm64 vLLM-Omni build as the
+baseline, Kokoro as the floor). Task 04 is the head link (H.264 tee branch
+on the Reachy, RTP to the GX10, NVDEC, gaze round-trip latency).
+
+## Open items Ryan owns
+
+- Order a USB Ethernet adapter for the Reachy's USB-C host port and a
+  depth camera for the base (OAK-D Pro or RealSense D455 class).
+- Rotate the two tracked secrets in RRRobot.
+- Buy a 140 W 28 V USB-C GaN adapter for Part C.
+- Ask Memory Express about sale inclusion for the GX10 (may be moot now).
+
+## Things this session learned the hard way
+
+- Ryan tracks the NVIDIA Spark forum closely and corrects stale numbers.
+  Quote nothing about GB10 performance that is not in `docs/results/`.
+- Do not re-propose a Mac or MLX. Do not propose Strix Halo or Thor.
+- Pi-side VAD was tried and failed; everything on the Pi is a compromise.
+  The Pi is a thin endpoint in the rewrite.
+- Roon, Home Assistant, the briefing fetch and a full console are goals,
+  not cruft. Earshot, the Claude CLI paths, macOS and Windows are the only
+  non-goals.
+- The Reachy looks at people and above-ground objects; the base's depth
+  camera handles terrain. Never mix those roles.
