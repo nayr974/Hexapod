@@ -1,0 +1,24 @@
+load() wall 2.9 s
+  voices_json                      "/home/ryan/Repos/Hexapod/bench/06/engines/qwen3_tts_fq2/config-chunk12/voices.json"
+  chunk_size_frames                12
+  chunk_size_ms                    960.0
+  seed_explicit                    null
+  seed_effective                   780975343
+  seed_source                      "md5(voice_name) mod 2**31 (server default)"
+  sampling_set_in_voices_json      {}
+  sampling_defaults                {"temperature": 0.8, "top_k": 50, "top_p": 0.9}
+  image                            "faster-qwen3-tts-dgx-spark:local-u026"
+  image_id                         "sha256:55acc9bebf7e09b2e60f5893ae324a6937686408e3cdc397dda8ff22a47a44eb"
+  instruct_supported               "detected from /openapi.json: True"
+  ref_text_matches_bench05_ref     true
+  voice_config                     {"ref_audio": "/voices/voice.wav", "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.", "language": "English", "chunk_size": 12, "speaker_embeddings": "/config/speakers/ref_voice.pt"}
+WARM: TTFA 0.764 s, 11 chunks, 238080 bytes = 4.96 s audio, wall 3.828 s
+PROBE: 4 reads, 238080 bytes, first read at 1.531 s
+PROBE bursts: 4, median burst 65536 bytes = 1365.3 ms of audio
+PROBE median inter-burst gap 0.737 s -> RTF 0.54
+PROBE first 8 burst sizes: [65536, 65536, 65536, 41472]
+reads=62 bytes=238080 audio=4.96s first_read=0.788s wall=3.702s
+bursts=6  first burst 46080 B = 960 ms of audio  (chunk_size x 80 ms)
+median burst 46080 B = 960 ms   median inter-burst gap 0.662 s -> RTF 0.69
+burst sizes(ms): [960, 960, 960, 960, 960, 160]
+burst starts(s): [0.788, 1.516, 2.253, 2.911, 3.573, 3.701]

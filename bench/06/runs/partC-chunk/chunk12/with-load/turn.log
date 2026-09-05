@@ -1,0 +1,42 @@
+align-prefix 1600: 13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)
+[2026-09-05T23:26:18.399+00:00] engine=qwen3_tts_fq2 adapter=adapters/qwen3_tts_fq2.py load=8.5s turns=10 period=30s -> /home/ryan/Repos/Hexapod/bench/06/runs/partC-chunk/chunk12/with-load
+  turn  1/10  ttft 0.638s  sent1 2.415s  audio1 6.366s  lasttok 4.570s  lastaudio 18.655s  tail 14.085s  3 sent  23 chunks  9.28s audio  9.6 tok/s
+  turn  2/10  ttft 0.523s  sent1 1.359s  audio1 5.347s  lasttok 4.336s  lastaudio 19.671s  tail 15.335s  3 sent  15 chunks  6.48s audio  6.9 tok/s
+  turn  3/10  ttft 0.504s  sent1 2.128s  audio1 6.104s  lasttok 2.919s  lastaudio 10.011s  tail 7.091s  2 sent  11 chunks  4.72s audio  10.3 tok/s
+  turn  4/10  ttft 0.508s  sent1 2.664s  audio1 6.740s  lasttok 2.664s  lastaudio 9.993s  tail 7.329s  1 sent  6 chunks  2.88s audio  8.0 tok/s
+  turn  5/10  ttft 0.521s  sent1 2.435s  audio1 6.420s  lasttok 7.016s  lastaudio 27.672s  tail 20.656s  3 sent  32 chunks  14.88s audio  7.9 tok/s
+  turn  6/10  ttft 0.515s  sent1 1.539s  audio1 5.556s  lasttok 5.373s  lastaudio 21.564s  tail 16.191s  3 sent  21 chunks  8.64s audio  6.7 tok/s
+  turn  7/10  ttft 0.520s  sent1 3.218s  audio1 6.844s  lasttok 4.121s  lastaudio 11.597s  tail 7.477s  2 sent  16 chunks  7.20s audio  10.2 tok/s
+  turn  8/10  ttft 0.520s  sent1 2.476s  audio1 6.433s  lasttok 3.044s  lastaudio 15.478s  tail 12.434s  2 sent  10 chunks  4.72s audio  8.0 tok/s
+  turn  9/10  ttft 0.511s  sent1 2.355s  audio1 6.321s  lasttok 2.918s  lastaudio 9.586s  tail 6.667s  2 sent  10 chunks  3.92s audio  10.3 tok/s
+  turn 10/10  ttft 0.512s  sent1 2.964s  audio1 6.933s  lasttok 4.432s  lastaudio 20.545s  tail 16.113s  2 sent  18 chunks  7.68s audio  8.4 tok/s
+arm               with-load
+engine            qwen3_tts_fq2 (adapters/qwen3_tts_fq2.py)
+capability        streaming=True  native_rate=24000 Hz  emotion_control=style_prompt  version=faster-qwen3-tts local 5ae964a39fad / Qwen/Qwen3-TTS-12Hz-1.7B-Base @ fd4b25438912
+request           tier-a at http://127.0.0.1:8000/v1/chat/completions  priority=0  max_tokens=150  tail=500 tok  thinking=off
+align-prefix      13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)
+turns             10 (scored 10, warmup 0, error 0, no done 0, with audio 10, chunks 162)
+wall              290.6 s over 30 s periods, load 8.5 s, 70.4 s audio synthesised
+
+metric                       p50       p95      mean       min       max  n
+LLM TTFT                  0.517s    0.586s    0.527s    0.504s    0.638s  10
+first sentence            2.425s    3.104s    2.355s    1.359s    3.218s  10
+first audio               6.393s    6.893s    6.306s    5.347s    6.933s  10
+decode tok/s               8.198    10.302     8.635     6.683    10.314  10
+tail latency             13.260s   18.647s   12.338s    6.667s   20.656s  10
+decode tok/s (content)     8.512    10.785     8.989     6.999    10.801  10
+last token                4.228s    6.277s    4.139s    2.664s    7.016s  10
+last audio               17.066s   24.923s   16.477s    9.586s   27.672s  10
+audio per turn            6.840s   12.360s    7.040s    2.880s   14.880s  10
+LLM request wall          4.392s    6.498s    4.285s    2.765s    7.230s  10
+turn wall                17.071s   24.930s   16.480s    9.588s   27.679s  10
+sentences                  2.000     3.000     2.300     1.000     3.000  10
+completion tokens         31.000    46.700    31.700    18.000    53.000  10
+prompt tokens          15023.000 15037.650 15023.200 15008.000 15039.000  10
+cached tokens          14112.000 14112.000 14112.000 14112.000 14112.000  10
+uncached tokens          911.000   925.650   911.200   896.000   927.000  10
+granularity            170.542 ms 462.000 ms 258.325 ms 170.542 ms 480.000 ms  10
+
+underruns         9 of 10 turns, 39 events, 42.513 s total gap  (engine 39 events / 42.513 s)
+turns             /home/ryan/Repos/Hexapod/bench/06/runs/partC-chunk/chunk12/with-load/turns.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/06/runs/partC-chunk/chunk12/with-load/summary.json

@@ -1,0 +1,9 @@
+engine=qwen3_tts_fq2
+arm=with-load
+with_load=1
+turns=10
+period=30
+started=2026-09-05T23:18:23+00:00
+ended=2026-09-05T23:24:01+00:00
+turn_rc=0
+py=python3

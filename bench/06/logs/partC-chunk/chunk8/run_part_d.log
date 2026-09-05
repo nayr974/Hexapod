@@ -1,0 +1,16 @@
+[2026-09-05T23:18:22+00:00] === task 06 Part C, engine=qwen3_tts_fq2 -> /home/ryan/Repos/Hexapod/bench/06/runs/partC-chunk/chunk8 ===
+[2026-09-05T23:18:22+00:00] PY=python3  PY_LOAD=/home/ryan/venvs/vllm/bin/python  turns=10 period=30s load_duration=750s
+[2026-09-05T23:18:22+00:00] tier health A=200 B=200
+[2026-09-05T23:18:22+00:00] engine 'qwen3_tts_fq2' server: http://127.0.0.1:8013 (host=127.0.0.1 port=8013)
+[2026-09-05T23:18:22+00:00] engine 'qwen3_tts_fq2' HTTP: 200
+[2026-09-05T23:18:22+00:00] arms to run: with-load
+[2026-09-05T23:18:22+00:00] tier health A=200 B=200
+[2026-09-05T23:18:22+00:00] sampler 1 Hz pid 619614 -> /home/ryan/Repos/Hexapod/bench/06/runs/partC-chunk/chunk8/with-load/gpu.csv
+[2026-09-05T23:18:23+00:00] r6 load pid 619672, 750s -> /home/ryan/Repos/Hexapod/bench/06/runs/partC-chunk/chunk8/with-load/load
+[2026-09-05T23:18:33+00:00] settling 30s under load
+[2026-09-05T23:19:03+00:00] turns: with-load (10 x 30s) -> /home/ryan/Repos/Hexapod/bench/06/runs/partC-chunk/chunk8/with-load
+[2026-09-05T23:23:58+00:00] turns: with-load rc=0
+[2026-09-05T23:24:01+00:00] load stopped
+[2026-09-05T23:24:01+00:00] writing /home/ryan/Repos/Hexapod/bench/06/runs/partC-chunk/chunk8/SUMMARY.md
+/home/ryan/Repos/Hexapod/bench/06/runs/partC-chunk/chunk8/SUMMARY.md
+[2026-09-05T23:24:01+00:00] === Part C for qwen3_tts_fq2 complete (rc=0) -> /home/ryan/Repos/Hexapod/bench/06/runs/partC-chunk/chunk8/SUMMARY.md ===

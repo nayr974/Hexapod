@@ -1,0 +1,7 @@
+engine=qwen3_tts_fq2
+url=http://127.0.0.1:8013
+host=127.0.0.1
+port=8013
+tcp=open
+http_code=200
+checked=2026-09-05T23:18:22+00:00

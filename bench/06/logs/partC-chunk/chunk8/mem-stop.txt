@@ -1,0 +1,15 @@
+=== after chunk8 stop 2026-09-05T23:24:17+00:00 ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        18Gi       242Mi        27Gi        44Gi
+Swap:           15Gi        12Gi       3.4Gi
+MemFree:        19693380 kB
+MemAvailable:   47128788 kB
+-- ports 8010-8013 --
+all free
+-- docker ps -a --
+CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
+-- tiers --
+  :8000 200
+  :8004 200
+1176880  1-01:23:40
+4086353    05:35:32

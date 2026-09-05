@@ -25,7 +25,15 @@
 # ("Reduce latency: CUDA warmup, chunk_size=4, max-seq-len 2048"), against
 # the patched server's default of 12.
 #
-# Env: PORT (8013), IMAGE, NAME, MAX_SEQ_LEN (4096), HF, SNAP.
+# Env: PORT (8013), IMAGE, NAME, MAX_SEQ_LEN (4096), HF, SNAP, CONFIG_DIR.
+#
+# CONFIG_DIR (added for the Part C chunk_size addendum, 2026-09-05): the host
+# directory bind-mounted at /config. Default `config` -- the Part C directory,
+# chunk_size 4 -- so every earlier invocation is unchanged. The addendum runs
+# used `config-chunk8` and `config-chunk12`, each a `cp -a` of `config` with
+# only `"chunk_size"` changed in voices.json (run_server.py and
+# speakers/ref_voice.pt byte-identical; no `seed` key in any of them, so the
+# server's derived default 780975343 applies in all three).
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -39,8 +47,10 @@ NAME="${NAME:-qwen3-tts-fq2}"
 MAX_SEQ_LEN="${MAX_SEQ_LEN:-4096}"
 HF="${HF:-/home/ryan/.cache/huggingface}"
 SNAP="${SNAP:-hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3}"
+CONFIG_DIR="${CONFIG_DIR:-config}"
+CFG="$HERE/$CONFIG_DIR"
 LOG="$HERE/logs"
-mkdir -p "$LOG" "$HERE/config/speakers"
+mkdir -p "$LOG" "$CFG/speakers"
 
 d() { sg docker -c "$*"; }
 
@@ -51,14 +61,17 @@ start)
     echo "ABORT: no model snapshot at $HF/$SNAP" >&2; exit 2
   fi
   d "docker rm -f $NAME" >/dev/null 2>&1
-  echo "[$(date -Is)] starting $NAME from $IMAGE on :$PORT (max-seq-len $MAX_SEQ_LEN)"
+  if [ ! -f "$CFG/voices.json" ]; then
+    echo "ABORT: no voices.json in $CFG (CONFIG_DIR=$CONFIG_DIR)" >&2; exit 2
+  fi
+  echo "[$(date -Is)] starting $NAME from $IMAGE on :$PORT (max-seq-len $MAX_SEQ_LEN, config $CFG, chunk_size $(grep -o '"chunk_size"[^,]*' "$CFG/voices.json" || echo unset))"
   d "docker run -d --name $NAME \
       --device nvidia.com/gpu=all \
       -p 127.0.0.1:$PORT:8000 \
       -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 \
       -v $HF:/hf:ro \
       -v $B5/ref:/voices:ro \
-      -v $HERE/config:/config:rw \
+      -v $CFG:/config:rw \
       $IMAGE \
       python3 /config/run_server.py \
         --model /hf/$SNAP \

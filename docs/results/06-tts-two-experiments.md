@@ -1005,6 +1005,96 @@ exceeded 57.9 W and `MemAvailable` never fell below 36.4 GiB in any arm.
 half of Part C does not exist, by the brief's own gate, and no Fish number in
 this section is new.
 
+### Addendum: chunk_size 8 and 12 under the r6 load
+
+Run 2026-09-05 23:16–23:31 UTC, after the Part C section above was written.
+**Raw:** `bench/06/runs/partC-chunk/` (`SUMMARY.md` plus `chunk8/` and
+`chunk12/`) and `bench/06/logs/partC-chunk/`. Nothing under
+`bench/06/runs/partC/` was modified.
+
+**The question.** Part C found that `chunk_size: 4` — the setting that won Part
+B's standalone pass — cannot keep up inside a turn under load: 0.518 s to
+produce each 320 ms chunk (RTF 1.62), first audio 5.678 s, 9 of 10 turns
+underrunning. Does a bigger chunk fix it?
+
+**Method.** Two config directories, `config-chunk8/` and `config-chunk12/`, each
+a `cp -a` of Part C's `config/` with **one line of `voices.json` changed**
+(`"chunk_size": 4` → `8` / `12`) and nothing else: `run_server.py` byte-identical
+(`sha256 16a6c710481a…`), `speakers/ref_voice.pt` byte-identical
+(`sha256 00fa8b552d54…`), same image `faster-qwen3-tts-dgx-spark:local-u026`,
+same `--max-seq-len 4096`, same read-only `bench/05/ref` clip. **No `seed` key in
+any of the three**, so the server's derived default **780975343**
+(`md5("ref_voice") mod 2**31`) applies in all three, confirmed in each arm's
+`warm.log`; `sampling_set_in_voices_json` is `{}` in all three, so the same
+`temperature 0.8 / top_k 50 / top_p 0.9` defaults apply. `serve.sh` gained a
+`CONFIG_DIR` knob (default `config`, so every earlier invocation is unchanged)
+and `run_part_d.sh` an `ARMS` knob (default all three arms). **Only the
+`with-load` arm was rerun**, at Part C's own `TURNS=10 PERIOD=30 SLACK=420`; the
+no-TTS baseline below is Part C's `no-tts-with-load` arm (decode 10.222 tok/s,
+TTFT 0.703 s), **not re-measured**. All three `with-load` arms drew the identical
+load — 75 requests, 34 ambient / 17 scene / 12 floor / 12 interactive, 0 errors —
+and the same 15 023 / 14 112 prompt / cached tokens. 20 new turns, 0 errors, both
+tiers `/health` 200 before and after both arms, both tier PIDs never signalled.
+`chunk_size` was confirmed on the wire, not just in the file: a raw-socket probe
+before each run measured the **first server chunk at exactly `chunk_size` × 80 ms**
+of PCM — 640 ms for 8, 960 ms for 12, against Part C's 320 ms for 4.
+
+p50 / p95 unless stated. The chunk-4 column is Part C's `with-load` arm
+recomputed from its `turns.jsonl` by the same script, and it reproduces every
+published Part C number exactly.
+
+| | **chunk 4** (Part C) | **chunk 8** | **chunk 12** |
+|---|---|---|---|
+| server chunk | 320 ms | 640 ms | 960 ms |
+| **end of prompt → first audio** | **5.678 s / 6.251 s** | **6.159 s / 6.541 s** | **6.393 s / 6.893 s** |
+| end of prompt → first sentence complete (p50) | 2.708 s | 2.691 s | 2.425 s |
+| **engine TTFA in-turn** (first audio − sentence 1 fed) | **3.001 s / 3.019 s** | **3.478 s / 3.589 s** | **3.968 s / 4.013 s** |
+| **in-turn `rtf_gen`** (p50 / max) | **1.719 / 2.458** | **1.371 / 2.211** | **1.376 / 2.210** |
+| **server chunk cadence** (median inter-chunk gap → RTF) | **0.517 s → RTF 1.62** | **0.558 s → RTF 0.87** | **1.140 s → RTF 1.19** |
+| **tail after last token** (p50 / p95) | **15.206 s / 19.470 s** | **12.226 s / 15.893 s** | **13.260 s / 18.647 s** |
+| **underrun turns** | **9 / 10** | **9 / 10** | **9 / 10** |
+| underrun events / total gap | 116 ev / 53.76 s | 48 ev / 34.06 s | 39 ev / 42.51 s |
+| **engine-charged** (events / seconds) | **113 / 52.93 s** | **48 / 34.06 s** | **39 / 42.51 s** |
+| audio per turn (p50) | 6.48 s | 7.48 s | 6.84 s |
+| **Tier A decode tok/s with TTS** | **8.359 / 10.323** | **9.094 / 10.096** | **8.198 / 10.302** |
+| *vs Part C no-TTS 10.222 tok/s* | **−1.863, −18.2 %** | **−1.128, −11.0 %** | **−2.024, −19.8 %** |
+| **Tier A TTFT** | **0.543 s / 0.673 s** | **0.511 s / 0.593 s** | **0.517 s / 0.586 s** |
+| *vs Part C no-TTS 0.703 s* | −0.159 s, −22.7 % | −0.192 s, −27.3 % | −0.186 s, −26.4 % |
+| **GPU util, whole arm** (mean / p90) | **78.6 % / 96 %** | **81.7 % / 96 %** | **80.2 % / 96 %** |
+| GPU util in Tier A's decode windows (mean / p90) | 80.8 % / 96 % | 95.9 % / 96 % | 93.6 % / 96 % |
+| GPU power (mean / p90 W) | 26.47 / 35.31 | 26.57 / 37.14 | 26.88 / 35.94 |
+| turns scored / errors / no `done` | 10 / 0 / 0 | 10 / 0 / 0 | 10 / 0 / 0 |
+| turns that produced audio | 9 of 10 † | 10 of 10 | 10 of 10 |
+
+† Part C's turn 5, whose whole Tier A reply was the bare string
+`[EMOTION:curious]`; excluded from the audio-side percentiles (n = 9 there).
+Both new arms had a full reply in all ten turns.
+
+**The headroom Tier A's decode leaves, from Part C's `no-tts-with-load`
+`gpu.csv` — no new run.** Over each turn's decode window in that arm (first
+token wall to last token wall, from `turns.jsonl`), 1 Hz `utilization.gpu`:
+**mean 96.0 %, p50 96 %, p90 96 %, min 96 %, all 49 samples at the ceiling**;
+whole arm mean 65.0 %, p50 96 %, p90 96 %. `utilization.gpu` is "any kernel
+resident", not SM occupancy, so it bounds *scheduling* headroom — which is what
+an interleaved TTS decode needs.
+
+> **No `chunk_size` keeps up under the r6 load — all three underrun 9 of 10
+> turns — but `chunk_size: 8` is the only one whose per-chunk cadence beats real
+> time (0.558 s per 640 ms chunk, RTF 0.87, against 4's RTF 1.62 and 12's 1.19),
+> and it cuts engine-charged underrun from 52.93 s to 34.06 s, the tail from
+> 15.206 s to 12.226 s and Tier A's decode cost from −18.2 % to −11.0 % — at a
+> cost of 0.48 s of first audio (5.678 s → 6.159 s, all of it engine TTFA:
+> 3.001 s → 3.478 s), while `chunk_size: 12` is worse than 8 on every axis and
+> worse than 4 on decode cost.**
+
+> **This is a shared-GPU problem, not a chunk problem: with no TTS engine on the
+> box at all, the r6 load plus Tier A already hold the GPU at 96 % through every
+> one of the 49 one-second samples inside a decode window, so there is no
+> resolvable headroom for synthesis to run in, and `chunk_size` can only
+> redistribute the resulting deficit — fewer, longer stalls at 12 (39 events,
+> 42.51 s) against more, shorter ones at 4 (113 events, 52.93 s) — never remove
+> it.**
+
 ## Acceptance
 
 The brief's five criteria, in its order.

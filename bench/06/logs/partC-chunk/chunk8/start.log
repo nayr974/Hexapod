@@ -1,0 +1,3 @@
+[2026-09-05T23:16:50+00:00] starting qwen3-tts-fq2 from faster-qwen3-tts-dgx-spark:local-u026 on :8013 (max-seq-len 4096, config /home/ryan/Repos/Hexapod/bench/06/engines/qwen3_tts_fq2/config-chunk8, chunk_size "chunk_size": 8)
+a87f127db0a1cc131ea2743dbd629d723d4e63e44842eaf14797da44bfcb3a2a
+ready after 36s

@@ -186,6 +186,65 @@ string; **Part B remains the measurement of what `instruct` does with real
 tags**, and Part C measures the engine's latency inside a real turn while
 carrying one.
 
+### Addendum — `chunk_size` 8 and 12 under the r6 load
+
+Does a bigger chunk fix what Part C found (`chunk_size: 4` at RTF 1.62 inside a
+turn, 9/10 turns underrunning)? Two extra `with-load` arms, run 2026-09-05
+23:16–23:31 UTC. Raw: `bench/06/runs/partC-chunk/` (`SUMMARY.md`, `chunk8/`,
+`chunk12/`); serve / warm / stop records: `bench/06/logs/partC-chunk/`. Results:
+`docs/results/06-tts-two-experiments.md` § Part C → *Addendum*.
+
+Two knobs were added for it, both defaulting to the previous behaviour exactly:
+
+- `serve.sh` **`CONFIG_DIR`** (default `config`) — the host directory
+  bind-mounted at `/config`. `start` now also prints the mounted `chunk_size`
+  and aborts if the directory has no `voices.json`.
+- `run_part_d.sh` **`ARMS`** (default `with-load idle no-tts-with-load`) — the
+  subset of arms to run. Its `SUMMARY.md` writer already tolerated a missing arm.
+
+`config-chunk8/` and `config-chunk12/` are each a `cp -a` of `config/` with **one
+line of `voices.json` changed** and nothing else; `run_server.py` and
+`speakers/ref_voice.pt` are byte-identical across all three, and none of the
+three has a `seed` key, so the server's derived default `780975343` applies
+throughout.
+
+```bash
+# for N in 8 12 -- one engine resident at a time, container stopped after each
+free -h; grep -E 'MemFree|MemAvailable' /proc/meminfo   # -> logs/partC-chunk/chunkN/mem-before.txt
+ss -ltn | grep -E ':801[0-3]'                          # -> nothing
+
+CONFIG_DIR=config-chunkN bash bench/06/engines/qwen3_tts_fq2/serve.sh start
+CONFIG_DIR=config-chunkN bash bench/06/engines/qwen3_tts_fq2/serve.sh wait   # 36-37 s
+curl -s http://127.0.0.1:8013/health                   # {"status":"ok","model_loaded":true}
+
+# warm one sentence + confirm chunk_size on the wire: the first server chunk is
+# exactly chunk_size x 80 ms of PCM (640 ms for 8, 960 ms for 12, 320 ms for 4).
+# The server never logs the chunk size, so this probe is the confirmation.
+#   -> bench/06/logs/partC-chunk/chunkN/warm.log
+
+# ONLY the with-load arm. The no-TTS baseline is Part C's own
+# (10.222 tok/s p50, TTFT 0.703 s) and was NOT rerun.
+ARMS="with-load" TURNS=10 PERIOD=30 SLACK=420 \
+  ADAPTER_OPT="voices_json=$PWD/bench/06/engines/qwen3_tts_fq2/config-chunkN/voices.json" \
+  bash bench/06/run_part_d.sh qwen3_tts_fq2 bench/06/runs/partC-chunk/chunkN
+
+CONFIG_DIR=config-chunkN bash bench/06/engines/qwen3_tts_fq2/serve.sh stop
+free -h; ss -ltn | grep -E ':801[0-3]'                 # -> nothing
+for p in 8000 8004; do curl -s -o /dev/null -w "$p %{http_code}\n" http://127.0.0.1:$p/health; done
+```
+
+`ADAPTER_OPT` points the adapter at the same `voices.json` the container mounts,
+so `load_info.chunk_size_frames` / `seed_effective` in `turns.jsonl` describe the
+configuration that actually ran.
+
+**The answer, in one line:** none of the three keeps up (all underrun 9/10
+turns); `chunk_size: 8` is the only one whose per-chunk cadence beats real time
+(RTF 0.87) and it costs 0.48 s of first audio; `chunk_size: 12` is worse than 8
+everywhere. With **no** TTS engine on the box, the r6 load plus Tier A already
+sit at 96 % GPU utilisation through every one-second sample of every decode
+window, so this is a shared-GPU problem that `chunk_size` can only
+redistribute. Full numbers: `bench/06/runs/partC-chunk/SUMMARY.md`.
+
 ### How bench/06 runs the task 05 harness without touching bench/05
 
 `tts_feed.py` puts its own directory at the front of `sys.path` and imports
@@ -230,5 +289,12 @@ bench/06/run_part_d.sh        Part C: bench/05/run_part_d.sh, three lines change
 bench/06/runs/partC/          Part C: the three arms + SUMMARY.md
 bench/06/logs/partC/          Part C: MemFree before/after/stop, warm, openapi,
                               start and run logs
+bench/06/engines/qwen3_tts_fq2/config-chunk8/, config-chunk12/
+                              Part C addendum: config/ copied with only
+                              voices.json's chunk_size changed
+bench/06/runs/partC-chunk/    Part C addendum: chunk8/ and chunk12/ with-load
+                              arms + SUMMARY.md (chunk 4 vs 8 vs 12)
+bench/06/logs/partC-chunk/    Part C addendum: mem before/after/stop, warm and
+                              the chunk-cadence probe, start/stop and run logs
 bench/06/listen/              listening folders, INDEX.md, levels.tsv
 ```

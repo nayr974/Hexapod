@@ -67,6 +67,12 @@
 #   NO_GPU=1      skip the 1 Hz sampler
 #   SKIP_LOAD=1   run every arm with no ambient load (a dry check of the
 #                 script; the SUMMARY says so)
+#   ARMS          space-separated subset of `with-load idle no-tts-with-load`
+#                 to run, in that order (default: all three). Added
+#                 2026-09-05 for the Part C chunk_size addendum, which reruns
+#                 ONLY the with-load arm and reuses Part C's no-TTS numbers.
+#                 The SUMMARY.md writer already tolerates a missing arm (its
+#                 load() returns None and the cells print as `-`).
 set -u
 
 # keeps a __pycache__ out of bench/05/adapters/, which
@@ -90,6 +96,8 @@ SETTLE="${SETTLE:-30}"
 SLACK="${SLACK:-90}"
 NO_GPU="${NO_GPU:-0}"
 SKIP_LOAD="${SKIP_LOAD:-0}"
+ARMS="${ARMS:-with-load idle no-tts-with-load}"
+want_arm() { case " $ARMS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 
 OUT=$(readlink -f "$OUT")
 mkdir -p "$OUT" || exit 1
@@ -305,20 +313,27 @@ box "$OUT/box-start.txt" "box-start"
 { echo "engine=$E"; echo "outdir=$OUT"; echo "started=$(date -Is)"
   echo "py=$PY"; echo "py_load=$PY_LOAD"; echo "turns=$TURNS"
   echo "period=$PERIOD"; echo "idle=$IDLE"; echo "settle=$SETTLE"
+  echo "arms=$ARMS"
   echo "slack=$SLACK"; echo "load_duration=$LOAD_DUR"
   echo "extra_turn_args=${EXTRA[*]-}"; echo "adapter_opt=${ADAPTER_OPT:-}"
   echo; printf '%s\n' "$LOAD_NOTE"
 } > "$OUT/run-meta.txt"
 
 RC=0
-arm "$OUT/with-load" "with-load" 1 --engine "$E" "${AOPTS[@]}" || RC=1
+say "arms to run: $ARMS"
 
-say "$IDLE s idle"
-sleep "$IDLE"
+if want_arm with-load; then
+  arm "$OUT/with-load" "with-load" 1 --engine "$E" "${AOPTS[@]}" || RC=1
+fi
 
-arm "$OUT/idle" "idle" 0 --engine "$E" "${AOPTS[@]}" || RC=1
+if want_arm idle; then
+  if want_arm with-load; then say "$IDLE s idle"; sleep "$IDLE"; fi
+  arm "$OUT/idle" "idle" 0 --engine "$E" "${AOPTS[@]}" || RC=1
+fi
 
-arm "$OUT/no-tts-with-load" "no-tts-with-load" 1 --no-tts || RC=1
+if want_arm no-tts-with-load; then
+  arm "$OUT/no-tts-with-load" "no-tts-with-load" 1 --no-tts || RC=1
+fi
 
 # --------------------------------------------------------------- SUMMARY.md
 
