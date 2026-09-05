@@ -51,13 +51,22 @@ in short form.
   and the ONNX Runtime CUDA provider works on sm_121, clearing two plan
   risks; CUDA context creation can fail when page cache is high. Written
   into REWRITE-PLAN 3, 6.2 and 9, DESIGN-SUMMARY 9.
-- Task 05 is `docs/tasks/05-tts-bakeoff.md`, the last engine bake-off.
-  Ryan's criteria: voice quality and emotive range first, judged by him
-  from a committed listening set; time to first audio and the objective
-  proxies are supporting columns. Kokoro floor, Fish s2-pro baseline, two
-  candidates, 90-minute build caps, minutes of measurement. After it the
-  only Phase 1 measurement left is the head link, which needs hardware;
-  then Phase 2 is building the brain, not measuring.
+- Task 05 is done (commit 625c8cf, 2026-09-05) and reviewed. Five TTS
+  engines built. Ryan ranked the listening set: Fish s2-pro first, Qwen3-TTS
+  second, Kokoro third, CosyVoice 3 fourth. Fish is compute-bound at half
+  real time on GB10 in vLLM-Omni's default recipe; the vendor's fp16-codec
+  recipe is untested and SGLang rejects sm_121. Qwen3-TTS drifts on
+  vLLM-Omni but renders byte-identically per seed on faster-qwen3-tts,
+  whose published image lacks emotion control and ships a 960 ms chunk.
+  Synthesis costs Tier A's decode 30 to 40 %, TTFT nothing; one TTS engine
+  fits beside the tiers. End of prompt to first audio 2.7 to 3.3 s, mostly
+  the LLM's first sentence. Written into REWRITE-PLAN 3, 6.1, 6.2, 9 and
+  DESIGN-SUMMARY 8, 9, sources. Tier A is at 0.45 now.
+- The engine bake-offs are complete. Two things remain before Phase 2:
+  Ryan's TTS decision, for which `docs/tasks/06-tts-two-experiments.md`
+  is drafted (Fish fp16-codec recipe; faster-qwen3-tts built with instruct
+  and a short chunk; about two hours) and only runs if Ryan says so; and
+  the head link, which waits on hardware.
 
 ## The worker
 

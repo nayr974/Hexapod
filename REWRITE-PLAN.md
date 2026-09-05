@@ -140,7 +140,11 @@ create when page cache is high even with 30 GiB reported available, because
 CUDA follows `MemFree`; engines therefore create their context first, while
 small, and load weights afterwards. Anything that loads audio needs its own
 decoder: the box has no ffmpeg, sox or flac, and torchaudio cannot decode
-without them; `libsndfile` through ctypes works.
+without them; `libsndfile` through ctypes works. Task 05 added the TTS
+engine's share: synthesis costs Tier A's decode 30 to 40 % while the reply
+is still streaming and its TTFT nothing, and only one vLLM-Omni TTS engine
+fits beside the two tiers, so `deploy/` pins one resident TTS engine with
+its memory fraction and starts it after both tiers are healthy.
 
 ### 3.1 The two bodies
 
@@ -344,6 +348,12 @@ Re-derive differently:
 
 - Tool loop is always engine-driven (OpenAI-style function calling). Eight
   iterations max. Tool errors are results, never exceptions.
+- The first spoken sentence is short. Task 05 measured end of prompt to
+  first audio at 2.7 to 3.3 s, of which the engine was 0.4 to 1.1 s and the
+  rest was Tier A producing the first complete sentence at 7 to 10 tok/s.
+  The reply template opens with a short clause the gateway can hand to TTS
+  at once, and the gateway cuts on the first clause boundary, not the first
+  sentence.
 - The inner-voice proposer is the Tier A model with a read-only tool family,
   declared in the registry. No process, no prover.
 - `deep_think` becomes a Tier A call with thinking enabled and a larger
@@ -400,7 +410,7 @@ is chosen. The current engines are the baseline to beat.
 | Role | Baseline (today) | Candidates to measure | Notes |
 |---|---|---|---|
 | STT | parakeet.cpp, nemotron streaming 0.6B cache-aware, TDT 0.6B rescore | the same on an arm64 ggml-cuda build; NVIDIA's newer streaming and Canary-class models via NeMo or ONNX; Whisper-class large-turbo via CTranslate2 CUDA for the offline rescore | Streaming with a learned end-of-utterance hint matters more than raw WER; keep the cache-aware streaming family unless something beats it on both. **Task 04 (`docs/results/04-stt-bakeoff.md`): every candidate built without sudo. NVIDIA's NeMo-Speech.cpp, a prebuilt arm64 CUDA 13 binary, beats the baseline on both criteria (final 13 ms after end of speech, 3.3 % WER on short clean speech, 22 % on far-field assistant requests against the baseline's 32 %) and is the recommended runtime; the baseline runtime cannot read NVIDIA's GGUF of the English streaming checkpoint, so its row was a model gap. Runtime and model are separate decisions and the model is not chosen. The only learned end-of-utterance signal on the box is the 120M model through parakeet.cpp: fires after end of speech, never before, no timestamp, no GGUF for the recommended runtime yet. Timer endpointers fired inside utterances and one doubled WER; they are not a turn-end vote. A streaming STT session costs the interactive turn 0.03 to 0.07 s of TTFT.** |
-| TTS | Fish s2-pro on vLLM-Omni, Sohee clone, inline tags | the same on an arm64 vLLM-Omni build; the best open streaming TTS with voice cloning at the time of the test (candidates change monthly; pick by first-audio latency under 250 ms and clone fidelity) | Kokoro is the floor, not a goal: it is what runs if nothing better builds on arm64 in week one. |
+| TTS | Fish s2-pro on vLLM-Omni, Sohee clone, inline tags | the same on an arm64 vLLM-Omni build; the best open streaming TTS with voice cloning at the time of the test (candidates change monthly; pick by first-audio latency under 250 ms and clone fidelity) | Kokoro is the floor, not a goal: it is what runs if nothing better builds on arm64 in week one. **Task 05 (`docs/results/05-tts-bakeoff.md`): five engines built without sudo. Ryan ranked the listening set Fish first, Qwen3-TTS second, Kokoro third, CosyVoice 3 fourth. Fish on vLLM-Omni's default recipe is compute-bound at about half real time on GB10 (95 % GPU, bf16 transformer, float32 codec, eager second stage) and cannot keep up with its own output; the vendor's fp16-codec recipe is untested and its SGLang path rejects sm_121 by allowlist. Qwen3-TTS meets 250 ms first audio but drifts voice between renders on vLLM-Omni; the same weights on faster-qwen3-tts render byte-identically per seed. Synthesis costs Tier A's TTFT nothing and its decode 30 to 40 %. Only one vLLM-Omni TTS engine fits beside the two tiers. End of prompt to first audio is 2.7 to 3.3 s and the language model's first sentence is most of it.** |
 | LLM Tier A | Qwen3.6-27B INT8 with MTP | Qwen3.8-27B NVFP4 with MTP (task 01: loads on vLLM 0.28.0 on GB10, every flag passes; 13.6 tok/s decode and 3.2 s warm TTFT on the 16k robot prompt, see `docs/results/01-gx10-baseline-and-tier-a.md`); DeepSeek V4 Flash 3-bit single box or FP8 across the docked pair | Chosen by TTFT under real prefix load, not by benchmark score. See `DESIGN-SUMMARY.md` 6.3 and 8. |
 | LLM Tier B | none (Tier A does everything) | a small VLM; the slot is a placeholder until Ryan calls a bake-off (task 02 used Qwen3.5-4B BF16 to measure the mechanism, not as a choice) | Must handle the appraiser, gist, floor classifier and enrichment at priority 1 without moving Tier A TTFT. Task 02: it clears the floor deadline; it moves Tier A TTFT by +1.6 s while busy, so its duty cycle is the constraint. |
 | VAD | Silero v5 ONNX CPU | the same; a learned turn detector (Smart Turn v3 was never deployed) as the EOU vote | VAD is a vote, not the decision. |
@@ -696,7 +706,7 @@ waits for hardware and can run its firmware and sim tracks at any time.
 
 | Risk | Fallback |
 |---|---|
-| The best TTS has no arm64 build | Kokoro through the same adapter for the first weeks; revisit monthly. The adapter is backend-agnostic on purpose. |
+| The best TTS has no arm64 build | Measured in task 05: every candidate built. The real risk is different: the best-sounding engine, Fish s2-pro, runs at half real time on GB10 in its default recipe. Fallbacks in order: the vendor's fp16-codec recipe if it reaches real time; Qwen3-TTS on faster-qwen3-tts with per-voice seeding; Kokoro. The adapter stays backend-agnostic. |
 | ONNX Runtime CUDA EP unusable on sm_121 | Cleared in task 04: `onnxruntime-gpu` 1.29.0 has an aarch64 CUDA 13 wheel and its CUDA provider creates a session and runs on sm_121. TensorRT export is no longer forced. |
 | Streaming STT model conversion breaks on arm64 | Measured in task 04: nothing broke; NeMo, NeMo-Speech.cpp, ONNX Runtime and a patched CTranslate2 all run the candidates. sherpa-onnx has no usable CUDA build for GB10 but runs on the CPU at 15 ms finals, so it remains the fallback. |
 | Adding an H.264 branch wedges the Reachy's camera pipeline | MJPEG branch over the USB Ethernet link, which has the bandwidth; or the Pi keeps a lores tee for the Coral tracker and streams a lower rate to the GX10 for identity only. |

@@ -43,7 +43,7 @@ every pass and were never signalled.
 
 **Ryan's ranking row.** Given 2026-09-05 after listening to the folders, and
 reproduced here verbatim from **`bench/05/listen/RANKING.md`**, which is the
-source of record and carries his closing paragraph as well. Ryan ranked the
+source of record; its closing paragraph is the planning session's note, not Ryan's. Ryan ranked the
 **four** folders that existed when he listened; `qwen3_tts_fq` was added later
 the same evening (see "The fifth column" below) and has no rank. Nothing else
 in this row is the pass agent's wording.

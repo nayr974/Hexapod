@@ -457,7 +457,9 @@ still matters:
   is prefill plus every thinking token. The brain already pins this per turn
   via the `cortex_thinking` knob.
 - **Stream text-to-speech** from the first complete sentence. Already how the
-  robot works.
+  robot works. Task 05 measured that the first sentence, not the engine, is
+  most of the 2.7 to 3.3 s from end of prompt to first audio, so the reply
+  opens with a short clause and the cut is on the first clause boundary.
 - **Camera frames on demand**, downscaled to 640 px, as the perception
   doctrine already specifies.
 
@@ -601,7 +603,11 @@ has been present is the single largest runtime lever.
    not run, Kokoro is the fallback and the voice changes. Task 04:
    parakeet.cpp builds and runs on GB10, but it cannot read NVIDIA's GGUF of
    the English streaming checkpoint; NVIDIA's own NeMo-Speech.cpp runs it
-   and is the recommended STT runtime. Fish is task 05.
+   and is the recommended STT runtime. Task 05: Fish s2-pro runs on GB10
+   through vLLM-Omni and Ryan ranked its voice first, but the default
+   recipe is compute-bound at half real time and cannot speak live; one
+   untested vendor recipe remains. Qwen3-TTS is the fallback with the same
+   cloned voice, Kokoro the floor.
 2. **Bench the walking power figure.** Build one leg, load it, measure.
 3. **Confirm femur torque margin** on a single-leg rig at 12 to 13 kg all-up
    before ordering all 18 servos.
@@ -686,6 +692,7 @@ Second box, V4 Flash, simulation, power station:
 - ASUS GX10 ConnectX-7 and stacking: https://www.asus.com/us/support/faq/1056142/
 - GLM-5.3-Flash W4A16 on two Sparks: https://forums.developer.nvidia.com/t/intel-glm-5-3-flash-w4a16-autoround/382041/5
 - DeepSeek V4 Flash Vision Exp on two Sparks, DSpark, 1M context: https://github.com/tonyd2wild/DeepSeek-v4-Flash-Vision-Exp-DSpark-1M-NVFP4-KV-2x-DGX-Spark
+- faster-qwen3-tts for DGX Spark: https://github.com/mARTin-B78/dgx-spark-faster-qwen3-tts and https://forums.developer.nvidia.com/t/three-times-voiceclone-voicedesign-customvoice-faster-qwen3-tts-for-nvidia-dgx-spark-gb10/370530
 - Isaac Sim and Isaac Lab on DGX Spark: https://learn.arm.com/learning-paths/laptops-and-desktops/dgx_spark_isaac_robotics/
 - Newton on GB10, PhysX GPU workaround: https://github.com/isaac-sim/IsaacLab/issues/4813
 - Newton physics engine: https://github.com/newton-physics/newton

@@ -11,6 +11,7 @@ measured columns in `bench/05/runs/TABLE.md`. Ryan's words, verbatim.
 | 3 | `kokoro` | Overall excellent, less emotive, does not have the cloning. |
 | 4 | `cosyvoice` (CosyVoice 3, 0.5B) | Acceptable quality, samples have some noticeable low fidelity and noise at times. |
 
-Read with the measured columns: the top-ranked engine is the one that ran
-at about half real time on this box in Part C, and the second-ranked one
-has the best first-audio latency but varies its voice between generations.
+Planning-side note, not Ryan's words: read with the measured columns, the
+top-ranked engine is the one that ran at about half real time on this box in
+Part C, and the second-ranked one has the best first-audio latency but varied
+its voice between generations on the vLLM-Omni serving path.
