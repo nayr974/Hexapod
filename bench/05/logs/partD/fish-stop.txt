@@ -1,0 +1,51 @@
+=== stopping Fish s2-pro (:8010) after its Part D arms ===
+2026-09-05T19:50:30+00:00
+-- uptime / load --
+ 19:50:30 up 1 day, 14:19,  4 users,  load average: 0.24, 0.52, 0.84
+-- nvidia-smi compute apps before --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51741 MiB
+217767, 14360 MiB
+218654, 1517 MiB
+-- peak RSS (VmHWM) of the Fish processes --
+pid 217450 VmHWM:	 1909064 kB
+pid 311458 VmHWM:	    3224 kB
+pid 311460 VmHWM:	    2356 kB
+pid 311466 
+pid 217767 VmHWM:	 8677864 kB
+pid 218654 VmHWM:	 5557488 kB
+pid 311458 VmHWM:	    3224 kB
+pid 311460 VmHWM:	    2356 kB
+-- free -h before --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        98Gi        10Gi       439Mi        14Gi        23Gi
+Swap:           15Gi        12Gi       3.8Gi
+MemFree:        10594896 kB
+MemAvailable:   24184388 kB
+SwapFree:        3996888 kB
+-- kill 217450 --
+2026-09-05T19:50:45+00:00 after kill
+port 8010: 000
+311458 /bin/bash -c source <session-shell-snapshot.sh> 2>/dev/null || true && shopt -u extglob 2>/dev/null || true && { \builtin unalias -- 'unsetenv'; \builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'cd /home/ryan/Repos/Hexapod; L=bench/05/logs/partD/fish-stop.txt { echo "=== stopping Fish s2-pro (:8010) after its Part D arms ==="   echo "$(date -Is)"   echo "-- uptime / load --"; uptime   echo "-- nvidia-smi compute apps before --"; nvidia-smi --query-compute-apps=pid,used_memory --format=csv   echo "-- peak RSS (VmHWM) of the Fish processes --"   for p in $(pgrep -f "vllm-omni serve fishaudio" ; pgrep -f "StageEngineCoreProc" ); do echo "pid $p $(grep VmHWM /proc/$p/status 2>/dev/null)"; done   echo "-- free -h before --"; free -h; grep -E '"'"'MemFree|MemAvailable|SwapFree'"'"' /proc/meminfo   echo "-- kill 217450 --" } | tee "$L" kill 217450; sleep 15 { echo "$(date -Is) after kill"   echo "port 8010: $(curl -s -o /dev/null -w '"'"'%{http_code}'"'"' --max-time 5 http://127.0.0.1:8010/health)"   pgrep -af "vllm-omni serve fishaudio" || echo "all Fish processes gone"   echo "-- free -h after --"; free -h; grep -E '"'"'MemFree|MemAvailable|SwapFree'"'"' /proc/meminfo   echo "-- uptime / load --"; uptime   echo "-- tiers still up --"; for p in 8000 8004; do echo "  :$p -> $(curl -s -o /dev/null -w '"'"'%{http_code}'"'"' --max-time 5 http://127.0.0.1:$p/health)"; done   ps -p 4086353,1176880 -o pid,etime --no-headers   echo "-- nvidia-smi compute apps after --"; nvidia-smi --query-compute-apps=pid,used_memory --format=csv } | tee -a "$L"' < /dev/null && pwd -P >| <session-cwd-marker>
+311559 /bin/bash -c source <session-shell-snapshot.sh> 2>/dev/null || true && shopt -u extglob 2>/dev/null || true && { \builtin unalias -- 'unsetenv'; \builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'cd /home/ryan/Repos/Hexapod; L=bench/05/logs/partD/fish-stop.txt { echo "=== stopping Fish s2-pro (:8010) after its Part D arms ==="   echo "$(date -Is)"   echo "-- uptime / load --"; uptime   echo "-- nvidia-smi compute apps before --"; nvidia-smi --query-compute-apps=pid,used_memory --format=csv   echo "-- peak RSS (VmHWM) of the Fish processes --"   for p in $(pgrep -f "vllm-omni serve fishaudio" ; pgrep -f "StageEngineCoreProc" ); do echo "pid $p $(grep VmHWM /proc/$p/status 2>/dev/null)"; done   echo "-- free -h before --"; free -h; grep -E '"'"'MemFree|MemAvailable|SwapFree'"'"' /proc/meminfo   echo "-- kill 217450 --" } | tee "$L" kill 217450; sleep 15 { echo "$(date -Is) after kill"   echo "port 8010: $(curl -s -o /dev/null -w '"'"'%{http_code}'"'"' --max-time 5 http://127.0.0.1:8010/health)"   pgrep -af "vllm-omni serve fishaudio" || echo "all Fish processes gone"   echo "-- free -h after --"; free -h; grep -E '"'"'MemFree|MemAvailable|SwapFree'"'"' /proc/meminfo   echo "-- uptime / load --"; uptime   echo "-- tiers still up --"; for p in 8000 8004; do echo "  :$p -> $(curl -s -o /dev/null -w '"'"'%{http_code}'"'"' --max-time 5 http://127.0.0.1:$p/health)"; done   ps -p 4086353,1176880 -o pid,etime --no-headers   echo "-- nvidia-smi compute apps after --"; nvidia-smi --query-compute-apps=pid,used_memory --format=csv } | tee -a "$L"' < /dev/null && pwd -P >| <session-cwd-marker>
+-- free -h after --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        31Gi       276Mi        14Gi        44Gi
+Swap:           15Gi        12Gi       3.8Gi
+MemFree:        33336440 kB
+MemAvailable:   46927144 kB
+SwapFree:        3996952 kB
+-- uptime / load --
+ 19:50:45 up 1 day, 14:19,  4 users,  load average: 0.19, 0.49, 0.83
+-- tiers still up --
+  :8000 -> 200
+  :8004 -> 200
+1176880    21:50:09
+4086353    02:02:00
+-- nvidia-smi compute apps after --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51741 MiB

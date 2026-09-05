@@ -1,0 +1,33 @@
+=== serving footprint, sdpa run (gmu 0.10, seqs 4, ccf 15), 4 servers resident ===
+2026-09-05T18:14:26+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       115Gi       3.4Gi       690Mi       4.3Gi       6.1Gi
+Swap:           15Gi        15Gi       1.3Mi
+MemFree:         3588240 kB
+MemAvailable:    6346012 kB
+--- nvidia-smi compute apps (4146390 api, 4154360 stage0, 4158640 stage1 are ours) ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51505 MiB
+4146708, 14360 MiB
+4146390, 1426 MiB
+4153327, 1505 MiB
+4154360, 8552 MiB
+4158640, 2370 MiB
+--- listeners ---
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*          
+LISTEN 0      2048                                  127.0.0.1:8000       0.0.0.0:*          
+LISTEN 0      2048                                  127.0.0.1:8010       0.0.0.0:*          
+LISTEN 0      2048                                  127.0.0.1:8011       0.0.0.0:*          
+2026-09-05T18:17:19+00:00
+--- after stop ---
+2026-09-05T18:18:00+00:00
+cosyvoice server stopped (pgid 4146390, api pid 4146390, stage0 4154360, stage1 4158640)
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        97Gi        21Gi       413Mi       4.2Gi        23Gi
+Swap:           15Gi        14Gi       1.1Gi
+MemFree:        22585816 kB
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*          
+LISTEN 0      2048                                  127.0.0.1:8000       0.0.0.0:*          
+LISTEN 0      2048                                  127.0.0.1:8010       0.0.0.0:*          

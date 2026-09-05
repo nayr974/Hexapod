@@ -16,30 +16,37 @@ every pass and were never signalled.
 
 ## The table
 
-| | **Kokoro** (floor) | **Fish s2-pro** (baseline) | **CosyVoice 3** (PICK A) | **Qwen3-TTS** (PICK B) |
-|---|---|---|---|---|
-| **emotion control** | **none** — tags stripped, nothing substituted | **tags** — free-form inline `[...]` in `input`, passed through verbatim | **style_prompt** — instruct text in `ref_text` before `<\|endofprompt\|>`, **plus** native inline markers `[laughter]` / `[sigh]` | **style_prompt** — natural-language string on `instructions` → the model's `instruct`; tags stripped from the text |
-| **pause handling** | none — `[long pause]` produced no pause (0.31 s max internal silence vs a 0.31 s median) | **engine-rendered** — 0.74 s / 0.58 s on items 29 / 38 vs a 0.34 s median | adapter-side 350 ms silence (engine never sees the tag) → 1.56 s / 1.56 s vs a 0.92 s median | adapter-side 700 ms silence → 1.74 s / 1.38 s vs a 0.50 s median |
-| **languages** | **9 by voice prefix**, 55 voices: `a` en-US (21), `b` en-GB (8), `z` zh (8), `j` ja (5), `h` hi (4), `e` es (3), `p` pt-BR (3), `i` it (2), `f` fr-FR (1) — `engines/kokoro/BUILD.md` | **79 declared** in the model card — `engines/fish_omni/BUILD.md` §3 | **not recorded in this task.** The model is multilingual, but no file under `bench/05/` states a count and none is asserted here. Open. | **not recorded as a count.** `language: "English"` is sent explicitly on every request and the server accepted it (the adapter's fallback to `"Auto"` never fired) |
-| **TTFA p50 / p95** | **0.085 s / 0.162 s** *(not comparable — see note)* | 0.496 s / 0.510 s | 0.752 s / 0.770 s | **0.190 s / 0.197 s** |
-| **RTF p50** (brief's definition: last audio − first **text**, over audio seconds) | **0.030** | **2.142** | 0.461 | 0.456 |
-| **RTF p50, generation-only** (`rtf_gen`: last audio − first **audio**) | 0.000 | **2.020** | 0.356 | 0.413 |
-| **underruns, engine-charged** (items / events / gap) | **0 / 0 / 0.000 s** | **40 / 331 / 229.23 s** | **1 / 1 / 0.369 s** | 31 / 31 / 18.82 s |
-| *(text-pace gap, not the engine's)* | 5 / 5 / 2.57 s | 12 / 47 / 15.66 s | 0 / 0 / 0.000 s | 14 / 16 / 7.44 s |
-| **chunk granularity p50** | 3040 ms **[one WAV per sentence]** | **92.9 ms** (min 92.8, max 92.9) | 684 ms (min 184, max 827) | 317 ms (min 170.5, max 464) |
-| **clone similarity p50** (vs `ref/voice.wav`) | +0.391 *(no cloning; see note)* | **0.827** | **0.893** | 0.855 |
-| — floor, a different speaker | +0.118 | +0.118 | +0.118 | +0.118 |
-| — Kokoro's original LibriSpeech-ref column | **−0.098** (floor +0.142) | — | — | — |
-| **round-trip WER** (neutral / emotive) | **0.43 %** (0.61 / 0.00) | **0.71 %** (1.01 / **0.00**) | 1.57 % (1.82 / 0.97) | 0.86 % (0.81 / 0.97) |
-| **tags spoken aloud** | **0 of 40** | **0 of 40** | **0 of 40** | **0 of 40** |
-| **level, rms p50** (not normalised) | −22.30 dBFS | −24.00 dBFS | −22.16 dBFS | −24.77 dBFS |
-| **items clipping** | **0** (3 single-sample full-scale peaks) | **0** | **0** | **0** |
-| **dynamic range, neutral → emotive median** | −22.40 → −22.28 dBFS (**0.12 dB**) | −24.09 → −22.67 dBFS, whisper −25.75, thoughtful −28.80 (**8.1 dB spread**) | −22.23 → −22.11 dBFS (**0.12 dB**) | −24.42 → −24.94 dBFS; whisper −23.46, i.e. **louder** than neutral |
-| **GPU memory** — `nvidia-smi` aggregate is **`Not Supported`** on GB10, so these are per-process | ~3.0 GiB process footprint (ORT CUDA arena included); no vLLM stages | **15.57 GiB** = stage0 14 360 MiB + stage1 1 583 MiB (API server holds none) | **12.00 GiB** = api 1 424 + stage0 8 518 + stage1 2 345 MiB | **15.32 GiB** = stage0 12 834 + stage1 2 853 MiB (API server holds none) |
-| **peak RSS** (`VmHWM`) | 1.57 GiB (one process) | 1.72 / 8.55 / 5.38 GiB (api / stage0 / stage1) | 4.23 / 4.41 / 4.41 GiB | 1.07 / 5.81 / 2.58 GiB |
-| **`free -h` MemFree released on stop** | n/a (in-process) | 21.0 → 40.9 GiB (**+19.9**) | 17.2 → 36.8 GiB (**+19.6**) | 25.7 → 45.3 GiB (**+19.6**) |
-| **load / ready time** | **0.55 s** graph load; adapter `load_s` **1.0 s** | **136 s** to `/health` — the build agent's figure at `gmu 0.145 / ctx 4096`; **this pass did not restart Fish**, it used the server that was already up (PID 4145281). Adapter `load_s` **3.5 s** | **67 s** to `/health` warm (3 m 40 s cold); adapter `load_s` 5.4 s | **93 s** to `/health` warm (209 s on the first successful boot); adapter `load_s` 1.4 s |
-| **Ryan's ranking** | | | | |
+| | **Kokoro** (floor) | **Fish s2-pro** (baseline) | **CosyVoice 3** (PICK A) | **Qwen3-TTS** (PICK B) | **faster-qwen3-tts** (fifth engine) |
+|---|---|---|---|---|---|
+| **emotion control** | **none** — tags stripped, nothing substituted | **tags** — free-form inline `[...]` in `input`, passed through verbatim | **style_prompt** — instruct text in `ref_text` before `<\|endofprompt\|>`, **plus** native inline markers `[laughter]` / `[sigh]` | **style_prompt** — natural-language string on `instructions` → the model's `instruct`; tags stripped from the text | **none** — the published image has no per-request `instruct`; tags stripped, nothing substituted (see the note) |
+| **pause handling** | none — `[long pause]` produced no pause (0.31 s max internal silence vs a 0.31 s median) | **engine-rendered** — 0.74 s / 0.58 s on items 29 / 38 vs a 0.34 s median | adapter-side 350 ms silence (engine never sees the tag) → 1.56 s / 1.56 s vs a 0.92 s median | adapter-side 700 ms silence → 1.74 s / 1.38 s vs a 0.50 s median | adapter-side 700 ms silence → 1.46 s / 1.38 s vs a 0.75 s median |
+| **languages** | **9 by voice prefix**, 55 voices: `a` en-US (21), `b` en-GB (8), `z` zh (8), `j` ja (5), `h` hi (4), `e` es (3), `p` pt-BR (3), `i` it (2), `f` fr-FR (1) — `engines/kokoro/BUILD.md` | **79 declared** in the model card — `engines/fish_omni/BUILD.md` §3 | **not recorded in this task.** The model is multilingual, but no file under `bench/05/` states a count and none is asserted here. Open. | **not recorded as a count.** `language: "English"` is sent explicitly on every request and the server accepted it (the adapter's fallback to `"Auto"` never fired) | **not recorded as a count.** Same multilingual model as PICK B, but there is **no `language` request field** on this image: it is per voice in `voices.json`, set to `English` |
+| **TTFA p50 / p95** | **0.085 s / 0.162 s** *(not comparable — see note)* | 0.496 s / 0.510 s | 0.752 s / 0.770 s | **0.190 s / 0.197 s** | 0.792 s / 0.800 s (min 0.770, max 0.818 — the tightest spread of the five) |
+| **RTF p50** (brief's definition: last audio − first **text**, over audio seconds) | **0.030** | **2.142** | 0.461 | 0.456 | 0.764 |
+| **RTF p50, generation-only** (`rtf_gen`: last audio − first **audio**) | 0.000 | **2.020** | 0.356 | 0.413 | 0.601 |
+| **underruns, engine-charged** (items / events / gap) | **0 / 0 / 0.000 s** | **40 / 331 / 229.23 s** | **1 / 1 / 0.369 s** | 31 / 31 / 18.82 s | **2 / 2 / 0.657 s** |
+| *(text-pace gap, not the engine's)* | 5 / 5 / 2.57 s | 12 / 47 / 15.66 s | 0 / 0 / 0.000 s | 14 / 16 / 7.44 s | **0 / 0 / 0.000 s** |
+| **chunk granularity p50** | 3040 ms **[one WAV per sentence]** | **92.9 ms** (min 92.8, max 92.9) | 684 ms (min 184, max 827) | 317 ms (min 170.5, max 464) | 220 ms (min 170.5, max 480) — *socket* reads, as for PICK B; the server's own chunk is `chunk_size: 12` frames = **960 ms** |
+| **clone similarity p50** (vs `ref/voice.wav`) | +0.391 *(no cloning; see note)* | **0.827** | **0.893** | 0.855 | **0.859** (mean 0.846, min 0.699, max 0.905) |
+| — floor, a different speaker | +0.118 | +0.118 | +0.118 | +0.118 | +0.118 |
+| — Kokoro's original LibriSpeech-ref column | **−0.098** (floor +0.142) | — | — | — | — |
+| **round-trip WER** (neutral / emotive) | **0.43 %** (0.61 / 0.00) | **0.71 %** (1.01 / **0.00**) | 1.57 % (1.82 / 0.97) | 0.86 % (0.81 / 0.97) | **0.86 %** (0.81 / 0.97) |
+| **tags spoken aloud** | **0 of 40** | **0 of 40** | **0 of 40** | **0 of 40** | **0 of 40** |
+| **level, rms p50** (not normalised) | −22.30 dBFS | −24.00 dBFS | −22.16 dBFS | −24.77 dBFS | −24.74 dBFS |
+| **items clipping** | **0** (3 items carry 1–2 full-scale samples each, 4 in all) | **0** | **0** | **0** | **0** (loudest peak −1.40 dBFS, item 39) |
+| **dynamic range, neutral → emotive median** | −22.40 → −22.28 dBFS (**0.12 dB**) | −24.09 → −22.67 dBFS, whisper −25.75, thoughtful −28.80 (**8.1 dB spread**) | −22.23 → −22.11 dBFS (**0.12 dB**) | −24.42 → −24.94 dBFS; whisper −23.46, i.e. **louder** than neutral | −24.74 → −24.81 dBFS (**0.07 dB**); whisper −23.50, i.e. **louder** than neutral — as expected with no control |
+| **GPU memory** — `nvidia-smi` aggregate is **`Not Supported`** on GB10, so these are per-process | ~3.0 GiB process footprint (ORT CUDA arena included); no vLLM stages | **15.57 GiB** = stage0 14 360 MiB + stage1 1 583 MiB (API server holds none) | **12.00 GiB** = api 1 424 + stage0 8 518 + stage1 2 345 MiB | **15.32 GiB** = stage0 12 834 + stage1 2 853 MiB (API server holds none) | **5.89 GiB** = one container process (6 029 MiB), no stages. 5.55 GiB before the first request |
+| **peak RSS** (`VmHWM`) | 1.57 GiB (one process) | 1.72 / 8.55 / 5.38 GiB (api / stage0 / stage1) | 4.23 / 4.41 / 4.41 GiB | 1.07 / 5.81 / 2.58 GiB | 4.56 GiB (one process); `docker stats` 3.49 GiB |
+| **`free -h` MemFree released on stop** | n/a (in-process) | 21.0 → 40.9 GiB (**+19.9**) | 17.2 → 36.8 GiB (**+19.6**) | 25.7 → 45.3 GiB (**+19.6**) | 10.8 → 19.3 GiB (**+8.5**) |
+| **load / ready time** | **0.55 s** graph load; adapter `load_s` **1.0 s** | **136 s** to `/health` — the build agent's figure at `gmu 0.145 / ctx 4096`; **this pass did not restart Fish**, it used the server that was already up (PID 4145281). Adapter `load_s` **3.5 s** | **67 s** to `/health` warm (3 m 40 s cold); adapter `load_s` 5.4 s | **93 s** to `/health` warm (209 s on the first successful boot); adapter `load_s` 1.4 s | **33 s** to `/health`, cold, on a just-pulled image (CUDA graphs captured during boot). Image pull **118.5 s**. Adapter `load_s` **2.8 s** |
+| **Ryan's ranking** (`listen/RANKING.md`, his words verbatim) | **3** — "Overall excellent, less emotive, does not have the cloning." | **1** — "Highest quality, most consistent." | **4** — "Acceptable quality, samples have some noticeable low fidelity and noise at times." | **2** — "Excellent quality, voice characteristics inconsistent from generation to generation." | *not ranked — folder added after the ranking* |
+
+**Ryan's ranking row.** Given 2026-09-05 after listening to the folders, and
+reproduced here verbatim from **`bench/05/listen/RANKING.md`**, which is the
+source of record and carries his closing paragraph as well. Ryan ranked the
+**four** folders that existed when he listened; `qwen3_tts_fq` was added later
+the same evening (see "The fifth column" below) and has no rank. Nothing else
+in this row is the pass agent's wording.
 
 ### The extra Qwen3-TTS row: `codec_chunk_adaptive`
 
@@ -58,8 +65,8 @@ One additional pass, same server restarted with `ADAPTIVE=1`, recorded in
 | chunks over the 40 items | 421 | 636 |
 | items / errors | 40 / 0 | 40 / 0 |
 
-**The adaptive ramp costs 50 ms of first audio and removes 94 % of the
-engine-caused gap.** It is what the shipped YAML's own comment says it is for:
+**The adaptive ramp costs 50 ms of first audio and removes 99 % of the
+engine-caused gap** (18.82 s → 0.199 s; 94 % of the events, 31 → 2). It is what the shipped YAML's own comment says it is for:
 "chunk 1+ sizes from live buffer-depth feedback … self-tunes across hardware and
 load conditions." The shipped 1 → 25 cliff is real on this box.
 
@@ -118,3 +125,59 @@ cloning engines each had the box to themselves apart from the two tiers.
 **Tier A was at 0.45 for all four passes** — it was lowered from 0.50 by the
 Fish build agent at 17:48:31 under the brief's authorised fallback, before any
 of this, and was left there.
+
+---
+
+## The fifth column: faster-qwen3-tts, added after the four
+
+Added 2026-09-05 20:24–20:37 UTC by the fifth-engine agent, after Part D
+finished (`runs/partD/SUMMARY.md` at 20:22) and once `:8010`–`:8012` were
+clear. Tier A (`:8000`, PID 4086353, `gmu 0.45`) and Tier B (`:8004`, PID
+1176880) were up, `/health` 200 before and after, never signalled. Pass:
+`bash bench/05/run_pass.sh qwen3_tts_fq bench/05/runs/qwen3_tts_fq` with the
+same `REF` / `FLOOR` / `TOOL_PY` as the four above, on host `:8013`.
+`MemFree` 12.4 GiB before, 11.4 GiB after. Build record:
+`engines/qwen3_tts_fq/BUILD.md`; scoping: `scoping.md` §"Fifth engine".
+
+**It is the same weights as PICK B.** `Qwen/Qwen3-TTS-12Hz-1.7B-Base` @
+`fd4b254389122332181a7c3db7f27e918eec64e3`, the same safetensors blob on this
+box's disk, the same reference clip. What changed is the runtime:
+`andimarafioti/faster-qwen3-tts` **0.2.6** (commit `7cdef7e4…`, 2026-04-22)
+inside `martinb78/faster-qwen3-tts-dgx-spark:latest-streaming`, digest
+**`sha256:0438723a00ff1968c045446ac371b8de8285291c0f2baed659c56b2b3a1316ed`**,
+arm64, 3.61 GiB compressed / 7.15 GiB on disk, MIT — instead of vLLM-Omni
+0.28.0. So columns 4 and 5 are a **runtime comparison at fixed weights**, and
+that is how they should be read.
+
+**Its emotion-control cell is a fact about the published image, not about
+Qwen3-TTS.** The packaging repo's changelog runs to v6.10 (2026-08-18) but its
+newest published tag was pushed **2026-06-26**; per-request `instruct` on the
+clone server is the **v6.9** feature. The served request model really is only
+`model, input, voice, response_format, speed` — read from `GET /openapi.json`
+and confirmed against the baked `openai_server.py`. `adapters/qwen3_tts_fq.py`
+detects that at load time, sets `emotion_control = "none"`, still strips every
+tag out of the text (Qwen3-TTS would read `[super happy]` aloud — and did not,
+0 of 40) and records the string each tag *would* have mapped to. **Rank this
+folder on voice quality only**, the way `listen/INDEX.md` says to rank Kokoro's.
+
+**The trade against PICK B, in one line each.**
+
+| | PICK B, vLLM-Omni | fifth engine, container |
+|---|---|---|
+| first audio | **0.190 s** — 1 codec frame (80 ms) before the first byte | 0.792 s — `chunk_size: 12` frames (960 ms) before the first byte |
+| staying ahead | 31 items underran, 18.82 s of gap | **2 items, 0.657 s** |
+| GPU held | 15.32 GiB (two vLLM stages) | **5.89 GiB** (one process) |
+| ready | 93 s warm / 209 s first boot, after a build | **33 s** cold, after a 118.5 s pull |
+| emotion | style prompt on `instructions` | **none on this image** |
+| same seed, twice | **not** identical (7.04 s vs 8.80 s) | **byte-identical**, three for three |
+
+The 4.2× first-audio gap is `chunk_size`, which is a per-voice field this
+engine exposes and the repo's own v2 changelog once set to 4. **It was not
+touched**: the brief puts tuning beyond an engine's documented standard
+configuration out of scope, so the shipped default is what is on the table.
+
+`runs/drift/qwen3_tts_fq/` has the seeded item-31 renders. Nothing in columns
+1–4 was re-measured, re-run or edited for this; `listen/levels.tsv` was
+regenerated by `listen/levels.py` and now covers five folders; the
+"Levels across all five folders" section in `listen/INDEX.md` was retitled and
+given a `qwen3_tts_fq` row to match.

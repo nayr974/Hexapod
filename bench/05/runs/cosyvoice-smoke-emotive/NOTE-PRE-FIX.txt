@@ -1,0 +1,20 @@
+PRE-FIX SMOKE RUN. The WAVs in listen/ ARE NOT VALID AUDIO.
+
+This directory was written before the two adapter fixes of 2026-09-05 18:31 /
+18:41 (bench/05/logs/partC/adapter-fixes.diff):
+
+  1. the odd-byte carry -- resp.read1() splits a PCM16 sample across two socket
+     reads, the harness dropped the trailing byte, and everything after the
+     first odd read is full-scale noise;
+  2. the ordered single worker -- one thread per sentence interleaved two
+     sentences' chunks in the assembled WAV.
+
+Its timings (TTFA, RTF, granularity, chunk counts) do not depend on sample
+alignment and are real. Its audio, its levels and anything derived from them
+are not. The clipping and "12 dB hotter" finding once drawn from the CosyVoice
+smokes here is RETRACTED -- see the retraction at the head of
+bench/05/engines/cosyvoice/BUILD.md section 7, and docs/results/05-tts-bakeoff.md
+section C.0.
+
+The valid forty-item passes are bench/05/runs/<engine>/ and the ranked
+listening set is bench/05/listen/<engine>/.

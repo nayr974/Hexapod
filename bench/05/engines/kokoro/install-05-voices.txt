@@ -1,0 +1,10 @@
+=== 2026-09-05T17:30:34+00:00 build voices npz from per-voice .bin ===
+voices: 55 shape example af_heart: (510, 1, 256) float32
+wrote bench/05/engines/kokoro/model/voices-v1.0.npz 28738922 bytes sha256 c3bf79648d4d8b7874b992e1cc6275688e7881f0818ec6ed8e7255c32d05ba11
+=== 2026-09-05T17:30:34+00:00 link model ===
+total 28080
+drwxrwxr-x 2 ryan ryan     4096 Sep  5 17:30 .
+drwxrwxr-x 3 ryan ryan     4096 Sep  5 17:30 ..
+lrwxrwxrwx 1 ryan ryan      145 Sep  5 17:30 kokoro-v1.0.onnx -> /home/ryan/.cache/huggingface/hub/models--onnx-community--Kokoro-82M-v1.0-ONNX/snapshots/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model.onnx
+-rw-rw-r-- 1 ryan ryan 28738922 Sep  5 17:30 voices-v1.0.npz
+=== 2026-09-05T17:30:34+00:00 done ===

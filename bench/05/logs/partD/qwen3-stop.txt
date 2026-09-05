@@ -1,0 +1,42 @@
+=== stopping Qwen3-TTS (:8012) after its Part D arms and the drift renders ===
+2026-09-05T20:12:29+00:00
+ 20:12:29 up 1 day, 14:41,  4 users,  load average: 0.43, 0.78, 0.90
+-- nvidia-smi compute apps before --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51741 MiB
+311813, 13027 MiB
+312634, 2855 MiB
+-- peak RSS (VmHWM) --
+pid 311641 VmHWM:	 1121708 kB
+pid 311813 VmHWM:	 6106376 kB
+pid 312634 VmHWM:	 2719304 kB
+-- free -h before --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        95Gi        24Gi       740Mi       3.2Gi        25Gi
+Swap:           15Gi        15Gi       957Mi
+MemFree:        25652776 kB
+MemAvailable:   27231724 kB
+SwapFree:         980216 kB
+2026-09-05T20:12:49+00:00 after kill 311641
+port 8012: 000
+STILL RUNNING
+-- free -h after --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        43Gi       255Mi       2.9Gi        45Gi
+Swap:           15Gi        12Gi       3.3Gi
+MemFree:        46105940 kB
+MemAvailable:   47840912 kB
+SwapFree:        3509472 kB
+-- tiers --
+  :8000 -> 200
+  :8004 -> 200
+1176880    22:12:13
+4086353    02:24:04
+-- nvidia-smi compute apps after --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51741 MiB
+confirmed via nvidia-smi above

@@ -1,0 +1,68 @@
+=== FA3 RUN: server booted WITHOUT DIFFUSION_ATTENTION_BACKEND ===
+2026-09-05T18:02:04+00:00
+MemFree:         5795836 kB
+load_s      : 30.950
+load info   : {'served_models': ['FunAudioLLM/Fun-CosyVoice3-0.5B-2512'], 'voice': {'success': True, 'voice': {'name': 'hexapod-ref', 'consent': 'Task 05 bake-off: LibriSpeech test-clean 5105, public-domain corpus, local benchmark only.', 'created_at': 1788631324, 'mime_type': 'audio/wav', 'file_size': 464684, 'ref_text': "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help."}}, 'native_rate': 24000, 'probe_wav_bytes': 115244, 'warmup_pcm_bytes': [63360, 86400]}
+tags        : ''
+instruct    : None
+applied     : []
+input sent  : 'Yes, I can see the workbench from here.'
+native rate : 24000 Hz
+chunks      : 6
+  [ 0] t=  0.731 s     8186 B   0.171 s audio  engine
+  [ 1] t=  0.731 s    37894 B   0.789 s audio  engine
+  [ 2] t=  1.427 s     8186 B   0.171 s audio  engine
+  [ 3] t=  1.427 s    49414 B   1.029 s audio  engine
+  [ 4] t=  2.011 s     8186 B   0.171 s audio  engine
+  [ 5] t=  2.011 s    55174 B   1.149 s audio  engine
+chunk dt    : min 0.000  median 0.000  max 0.696
+TTFA        : 0.731 s
+audio       : 3.480 s
+wall        : 2.019 s
+RTF         : 0.580
+done event  : True
+wrote       : out/fa3-neutral.wav
+### probe exit 0 2026-09-05T18:02:37+00:00
+
+=== FA3 RUN (CUDNN_ATTN): emotive item 28 ===
+2026-09-05T18:03:03+00:00
+load_s      : 2.333
+load info   : {'served_models': ['FunAudioLLM/Fun-CosyVoice3-0.5B-2512'], 'native_rate': 24000, 'probe_wav_bytes': 115244}
+tags        : 'super happy,laughing'
+instruct    : 'Speak with bright, delighted joy.<|endofprompt|>'
+applied     : ["super happy -> instruct 'Speak with bright, delighted joy.'", 'laughing -> [laughter]']
+input sent  : 'The whole loop ran clean, [laughter] which almost never happens on a Friday.'
+native rate : 24000 Hz
+chunks      : 9
+  [ 0] t=  0.723 s     8186 B   0.171 s audio  engine
+  [ 1] t=  0.723 s    37894 B   0.789 s audio  engine
+  [ 2] t=  1.336 s     8186 B   0.171 s audio  engine
+  [ 3] t=  1.336 s    49414 B   1.029 s audio  engine
+  [ 4] t=  2.054 s     8185 B   0.171 s audio  engine
+  [ 5] t=  2.054 s    65536 B   1.365 s audio  engine
+  [ 6] t=  2.054 s    41479 B   0.864 s audio  engine
+  [ 7] t=  2.548 s     8186 B   0.171 s audio  engine
+  [ 8] t=  2.548 s    12934 B   0.269 s audio  engine
+chunk dt    : min 0.000  median 0.000  max 0.718
+TTFA        : 0.723 s
+audio       : 5.000 s
+wall        : 2.556 s
+RTF         : 0.511
+done event  : True
+wrote       : out/fa3-emotive-28.wav
+### exit 0
+--- backend lines, verbatim ---
+--- diffusion attention backend selection, verbatim (no sdpa override) ---
+diffattn : <unset: fa3-fwd path, expect 'no kernel image is available'>
+diffattn : <unset: fa3-fwd path, expect 'no kernel image is available'>
+(StageEngineCoreProc_stage0_replica0 pid=4116483) INFO 09-05 17:57:37 [cuda.py:486] Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN', 'FLEX_ATTENTION'].
+(StageEngineCoreProc_stage0_replica0 pid=4116483) INFO 09-05 17:57:37 [flash_attn.py:866] Using FlashAttention version 2
+(StageEngineCoreProc_stage0_replica0 pid=4116483) INFO 09-05 17:59:29 [gpu_worker.py:804] Free memory on device (38.46/121.63 GiB) on startup. Desired GPU memory utilization is (0.0667, 8.11 GiB). Actual usage is 5.64 GiB for consumed memory (weights + non-torch), 1.06 GiB for peak activation, and 0.07 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=1285655621` (1.2 GiB) to fit into requested memory, or `--kv-cache-memory=33871144448` (31.54 GiB) to fully utilize gpu memory. Current kv cache memory in use is 5.8 GiB.
+(StageEngineCoreProc_stage1_replica0 pid=4126793) INFO 09-05 17:59:41 [platform.py:221] Defaulting to diffusion attention backend CUDNN_ATTN (Blackwell sm_121, cuDNN 92000)
+(StageEngineCoreProc_stage1_replica0 pid=4126793) INFO 09-05 17:59:41 [selector.py:89] Resolved diffusion attention backend 'CUDNN_ATTN' for role='self' via platform default
+--- memory lines, verbatim ---
+(StageEngineCoreProc_stage0_replica0 pid=4116483) INFO 09-05 17:57:39 [gpu_model_runner.py:5515] Model loading took 0.95 GiB memory and 1.708735 seconds
+(StageEngineCoreProc_stage0_replica0 pid=4116483) INFO 09-05 17:58:25 [base.py:147] Available KV cache memory: 5.8 GiB (process-scoped)
+(StageEngineCoreProc_stage0_replica0 pid=4116483) INFO 09-05 17:58:25 [kv_cache_utils.py:1869] GPU KV cache size: 506,960 tokens, Maximum concurrency for 2,048 tokens per request: 247.54x
+(StageEngineCoreProc_stage0_replica0 pid=4116483) INFO 09-05 17:59:29 [gpu_worker.py:804] Free memory on device (38.46/121.63 GiB) on startup. Desired GPU memory utilization is (0.0667, 8.11 GiB). Actual usage is 5.64 GiB for consumed memory (weights + non-torch), 1.06 GiB for peak activation, and 0.07 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=1285655621` (1.2 GiB) to fit into requested memory, or `--kv-cache-memory=33871144448` (31.54 GiB) to fully utilize gpu memory. Current kv cache memory in use is 5.8 GiB.
+(StageEngineCoreProc_stage1_replica0 pid=4126793) INFO 09-05 17:59:43 [gpu_model_runner.py:5515] Model loading took 0.83 GiB memory and 1.387652 seconds

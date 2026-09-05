@@ -1,0 +1,10 @@
+engine            cosyvoice (adapters/cosyvoice.py)
+capability        streaming=True  native_rate=24000 Hz  emotion_control=style_prompt  version=vllm-omni 0.28.0 / FunAudioLLM/Fun-CosyVoice3-0.5B-2512 (diffusion attn: CUDNN_ATTN, platform default on sm_121)
+items             40 (ok 40, error 0, no done 0, with audio 40, chunks 476)
+audio             299.0 s synthesised, run wall 162.5 s, load 5.4 s
+TTFA              p50 0.752s  p95 0.770s  (n=40, min 0.607s, max 0.771s)
+RTF               p50 0.461  p95 0.608  (n=40)   generation-only p50 0.356
+underruns         1 of 40 items, 1 events, 0.369 s total gap  (engine 1 items / 1 events / 0.369 s; text pace 0 / 0 / 0.000 s)
+granularity       p50 684.2 ms  (min 184.2, max 826.8, n=40 items)
+pacing            sentence send late p50 0.000s max 0.000s
+listening set     40 WAV -> /home/ryan/Repos/Hexapod/bench/05/listen/cosyvoice

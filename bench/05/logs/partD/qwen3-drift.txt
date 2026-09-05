@@ -1,0 +1,80 @@
+[
+  {
+    "name": "noseed-1",
+    "seed": null,
+    "path": "/home/ryan/Repos/Hexapod/bench/05/runs/drift/qwen3_tts/noseed-1.wav",
+    "bytes": 303404,
+    "sha256": "b0d4b89d989efbf81fb91632e18636169028e033edbb960ae90acfef42f79c1f",
+    "pcm_sha256": "7b94fc1e887b11b022a5441e6f93e733fffd1f3a1a5a0a489ff6c2efad599b3d",
+    "wall_s": 2.805,
+    "request": {
+      "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+      "input": "The front left leg is reporting a slightly higher current than the others, but it is still inside the normal band.",
+      "task_type": "Base",
+      "ref_audio": "file:///home/ryan/Repos/Hexapod/bench/05/ref/voice.wav",
+      "ref_text": "Hello there. I'm your robot assistant, a...",
+      "language": "English",
+      "response_format": "wav"
+    }
+  },
+  {
+    "name": "noseed-2",
+    "seed": null,
+    "path": "/home/ryan/Repos/Hexapod/bench/05/runs/drift/qwen3_tts/noseed-2.wav",
+    "bytes": 376364,
+    "sha256": "de832e4819756a43b996682d64a944e38358aa341ff75f82238788a2553bf36f",
+    "pcm_sha256": "09a19b99d8bdbe94acaa0e0fde645944a9bc0ed3a36b9b4e9a03a5ab8d91ade6",
+    "wall_s": 3.422,
+    "request": {
+      "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+      "input": "The front left leg is reporting a slightly higher current than the others, but it is still inside the normal band.",
+      "task_type": "Base",
+      "ref_audio": "file:///home/ryan/Repos/Hexapod/bench/05/ref/voice.wav",
+      "ref_text": "Hello there. I'm your robot assistant, a...",
+      "language": "English",
+      "response_format": "wav"
+    }
+  },
+  {
+    "name": "seed-1",
+    "seed": 1234,
+    "path": "/home/ryan/Repos/Hexapod/bench/05/runs/drift/qwen3_tts/seed-1.wav",
+    "bytes": 337964,
+    "sha256": "f0ad844dd03f4a3f98132d6b34931bf7e3ecf32e33b8a01830c5d4608c4c9458",
+    "pcm_sha256": "4a679b94a9da0b8675e2622277229ad826ec5339009f6bc5687009423fa9f215",
+    "wall_s": 3.125,
+    "request": {
+      "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+      "input": "The front left leg is reporting a slightly higher current than the others, but it is still inside the normal band.",
+      "task_type": "Base",
+      "ref_audio": "file:///home/ryan/Repos/Hexapod/bench/05/ref/voice.wav",
+      "ref_text": "Hello there. I'm your robot assistant, a...",
+      "language": "English",
+      "response_format": "wav",
+      "seed": 1234
+    }
+  },
+  {
+    "name": "seed-2",
+    "seed": 1234,
+    "path": "/home/ryan/Repos/Hexapod/bench/05/runs/drift/qwen3_tts/seed-2.wav",
+    "bytes": 422444,
+    "sha256": "46b5b5bcd67ef8632add72b2c42411f6a632d8c3ed5bba24a595fd03c0700c42",
+    "pcm_sha256": "e4aca00bb6293da1cb9dffb8d347c084d3f8e14d4072575d41d357679087604a",
+    "wall_s": 3.855,
+    "request": {
+      "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+      "input": "The front left leg is reporting a slightly higher current than the others, but it is still inside the normal band.",
+      "task_type": "Base",
+      "ref_audio": "file:///home/ryan/Repos/Hexapod/bench/05/ref/voice.wav",
+      "ref_text": "Hello there. I'm your robot assistant, a...",
+      "language": "English",
+      "response_format": "wav",
+      "seed": 1234
+    }
+  }
+]
+
+noseed-1 == noseed-2 (whole file): False
+seed-1   == seed-2   (whole file): False
+seed-1   == seed-2   (PCM only)  : False

@@ -1,0 +1,72 @@
+
+=== boot attempt 2 RESULT: SERVED ===
+launched 2026-09-05T19:00:16, /health 200 at 19:03:45 -- ready in 209 s. Log: bench/05/logs/qwen3-fa3-boot2.log
+FA3=1, so DIFFUSION_ATTENTION_BACKEND was NEVER SET. MemFree at launch 34 282 784 kB (32.7 GiB).
+
+--- every mention of fa3 / flash / diffusion attention / kernel image in the boot log ---
+85:(StageEngineCoreProc_stage0_replica0 pid=184233) INFO 09-05 19:00:30 [cuda.py:486] Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN'
+86:(StageEngineCoreProc_stage0_replica0 pid=184233) INFO 09-05 19:00:30 [flash_attn.py:866] Using FlashAttention version 2
+
+--- stage/KV/memory lines ---
+(StageEngineCoreProc_stage0_replica0 pid=184233) INFO 09-05 19:00:30 [cuda.py:486] Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN', 'FLEX_ATTENTION'].
+(StageEngineCoreProc_stage0_replica0 pid=184233) INFO 09-05 19:00:52 [gpu_model_runner.py:5515] Model loading took 3.91 GiB memory and 22.111072 seconds
+(StageEngineCoreProc_stage0_replica0 pid=184233) INFO 09-05 19:01:37 [base.py:147] Available KV cache memory: 7.78 GiB (process-scoped)
+(StageEngineCoreProc_stage0_replica0 pid=184233) INFO 09-05 19:01:37 [kv_cache_utils.py:1869] GPU KV cache size: 72,848 tokens, Maximum concurrency for 4,096 tokens per request: 17.79x
+(StageEngineCoreProc_stage0_replica0 pid=184233) INFO 09-05 19:02:28 [gpu_worker.py:804] Free memory on device (43.78/121.63 GiB) on startup. Desired GPU memory utilization is (0.1, 12.16 GiB). Actual usage is 6.3 GiB for consumed
+(StageEngineCoreProc_stage0_replica0 pid=184233) INFO 09-05 19:02:29 [core.py:347] init engine (profile, create kv cache, warmup model) took 96.18 s (compilation: 0.13 s)
+(StageEngineCoreProc_stage1_replica0 pid=187285) INFO 09-05 19:02:46 [gpu_model_runner.py:5515] Model loading took 0.53 GiB memory and 2.840839 seconds
+(StageEngineCoreProc_stage1_replica0 pid=187285) INFO 09-05 19:03:07 [core.py:354] init engine (profile, create kv cache, warmup model) took 21.27 s
+(APIServer pid=184065) INFO 09-05 19:03:41 [api_server.py:574] Starting vLLM API server 0 on http://127.0.0.1:8012
+(APIServer pid=184065) INFO:     Application startup complete.
+
+--- pids and per-process GPU memory ---
+184065 /home/ryan/venvs/qwen3-tts/bin/python /home/ryan/venvs/qwen3-tts/bin/vllm serve Qwen/Qwen3-TTS-12Hz-1.7B-Base --r
+184233 VLLM::StageEngineCoreProc_stage0_replica0_DP0
+187285 VLLM::StageEngineCoreProc_stage1_replica0_DP0
+188821 /bin/bash -c source <session-shell-snapshot.sh> 2>/dev/null || true 
+188823 /bin/bash -c source <session-shell-snapshot.sh> 2>/dev/null || true 
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51505 MiB
+184233, 12834 MiB
+187285, 2853 MiB
+--- free -h ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        94Gi        27Gi       769Mi       1.9Gi        27Gi
+Swap:           15Gi        15Gi       638Mi
+MemFree:        28608824 kB
+MemAvailable:   28436644 kB
+SwapFree:         653356 kB
+
+=== boot 3 (the one measured): FA3=1 + --allowed-local-media-path ===
+launched 19:05:21, ready in 93 s (warm caches). MemFree at launch 47 481 012 kB (45.3 GiB).
+--- attention backends actually chosen ---
+85:(StageEngineCoreProc_stage0_replica0 pid=189436) INFO 09-05 19:05:37 [cuda.py:486] Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN'
+86:(StageEngineCoreProc_stage0_replica0 pid=189436) INFO 09-05 19:05:37 [flash_attn.py:866] Using FlashAttention version 2
+--- memory ---
+(StageEngineCoreProc_stage0_replica0 pid=189436) INFO 09-05 19:06:00 [gpu_model_runner.py:5515] Model loading took 3.91 GiB memory and 22.665576 seconds
+(StageEngineCoreProc_stage0_replica0 pid=189436) INFO 09-05 19:06:04 [base.py:147] Available KV cache memory: 7.78 GiB (process-scoped)
+(StageEngineCoreProc_stage0_replica0 pid=189436) INFO 09-05 19:06:04 [kv_cache_utils.py:1869] GPU KV cache size: 72,848 tokens, Maximum concurrency for 4,096 tokens per request: 17.79x
+(StageEngineCoreProc_stage0_replica0 pid=189436) INFO 09-05 19:06:19 [gpu_worker.py:804] Free memory on device (43.85/121.63 GiB) on startup. Desired GPU memory utilization is (0.1, 12.16 GiB). Actual usage is 5.56 GiB for consumed memory (weights + non-torch)
+(StageEngineCoreProc_stage0_replica0 pid=189436) INFO 09-05 19:06:20 [core.py:347] init engine (profile, create kv cache, warmup model) took 19.49 s (compilation: 0.17 s)
+(StageEngineCoreProc_stage1_replica0 pid=189945) INFO 09-05 19:06:30 [gpu_model_runner.py:5515] Model loading took 0.53 GiB memory and 2.359623 seconds
+(StageEngineCoreProc_stage1_replica0 pid=189945) INFO 09-05 19:06:45 [core.py:354] init engine (profile, create kv cache, warmup model) took 15.25 s
+--- pids / GPU ---
+189259 /home/ryan/venvs/qwen3-tts/bin/python /home/ryan/venvs/qwen3-tts/bin/vllm serve Qwen/Qwen3-TT
+189436 VLLM::StageEngineCoreProc_stage0_replica0_DP0
+189945 VLLM::StageEngineCoreProc_stage1_replica0_DP0
+190815 /bin/bash -c source <session-shell-snapshot.sh> 
+190817 /bin/bash -c source <session-shell-snapshot.sh> 
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51505 MiB
+189436, 12834 MiB
+189945, 2853 MiB
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        94Gi        27Gi       747Mi       1.8Gi        27Gi
+Swap:           15Gi        15Gi       878Mi
+MemFree:        28404844 kB
+MemAvailable:   28553800 kB
+SwapFree:         899468 kB

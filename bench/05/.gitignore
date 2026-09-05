@@ -1,0 +1,15 @@
+# Task 05: artefacts that are regenerated rather than carried.
+# Both are documented in bench/05/README.md, "Artefacts that are not in the
+# repo, and how to get them back", and in engines/kokoro/BUILD.md §4.
+
+# 27 MB voice pack, repacked from the pinned Kokoro revision by two commands.
+engines/kokoro/model/voices-v1.0.npz
+
+# absolute symlink into this box's Hugging Face cache; recreated by dl.py.
+engines/kokoro/model/kokoro-v1.0.onnx
+
+# machine-local absolute paths written by dl.py.
+engines/kokoro/model/paths.json
+
+# stale pid file from a serve that has since been stopped.
+engines/qwen3_tts/logs/serve-8012.pid

@@ -1,0 +1,96 @@
+### fa3-fwd static evidence, qwen3-tts venv, 2026-09-05T17:59:48+00:00
+-rwxrwxr-x 4 ryan ryan 102808480 Sep  5 17:28 /home/ryan/venvs/qwen3-tts/lib/python3.12/site-packages/fa3_fwd/_C.abi3.so
+-- cuobjdump --list-elf (SASS) --
+     12 sm_80
+     86 sm_90a
+-- cuobjdump --list-ptx (PTX) --
+(empty above = no PTX, so no JIT fallback)
+
+### does the qwen3_tts model path reach vllm_omni.diffusion at all?
+-- grep -rn 'diffusion' in model_executor/models/qwen3_tts/ --
+/home/ryan/venvs/qwen3-tts/lib/python3.12/site-packages/vllm_omni/model_executor/models/qwen3_tts/tokenizer_25hz/vq/whisper_encoder.py:25:from vllm_omni.diffusion.attention.backends.utils.fa import HAS_FLASH_ATTN, flash_attn_varlen_func
+-- grep -rn 'fa3_fwd' in model_executor/models/qwen3_tts/ --
+(no hits)
+-- where fa3_fwd IS imported in the wheel --
+vllm_omni/diffusion/attention/backends/utils/fa.py:78:            from fa3_fwd_interface import flash_attn_func, flash_attn_varlen_func  # noqa: F401
+vllm_omni/diffusion/attention/backends/utils/fa.py:128:        # (fa3_fwd_interface, flash_attn_interface), or FA2 (flash_attn).
+vllm_omni/diffusion/attention/backends/utils/fa.py:139:            import fa3_fwd_interface  # noqa: F401
+vllm_omni/diffusion/attention/backends/ring/ring_kernels.py:15:    fa3_fwd_func,
+vllm_omni/diffusion/attention/backends/ring/ring_kernels.py:187:    assert fa3_fwd_func is not None, "FA3 low-level API (fa3_fwd_func) not available"
+vllm_omni/diffusion/attention/backends/ring/ring_kernels.py:190:    out, softmax_lse, *_ = fa3_fwd_func(
+vllm_omni/diffusion/attention/backends/ring/ring_globals.py:19:# Source 2: fa3_fwd_interface (from fa3-fwd PyPI package, supports Ampere/Ada/Hopper)
+vllm_omni/diffusion/attention/backends/ring/ring_globals.py:23:fa3_fwd_func = None  # Low-level forward function (_flash_attn_forward)
+vllm_omni/diffusion/attention/backends/ring/ring_globals.py:41:    from flash_attn_interface import _flash_attn_forward as fa3_fwd_func  # noqa: F401
+vllm_omni/diffusion/attention/backends/ring/ring_globals.py:48:# Fallback: try fa3_fwd_interface (PyPI package, supports Ampere/Ada/Hopper)
+vllm_omni/diffusion/attention/backends/ring/ring_globals.py:51:        from fa3_fwd_interface import _flash_attn_forward as fa3_fwd_func  # noqa: F401
+vllm_omni/diffusion/attention/backends/ring/ring_globals.py:52:        from fa3_fwd_interface import flash_attn_func as fa3_attn_func  # noqa: F401
+vllm_omni/diffusion/attention/backends/ring/ring_globals.py:60:flash_attn_forward_hopper = fa3_fwd_func
+-- qwen3_tts tts_adapter / pipeline stage keys --
+3:"""Qwen3-TTS pipeline: Talker (text → RVQ codec) → Code2Wav (codec → audio).
+19:    # Pipeline-level default; the code2wav stage overrides per-stage below.
+24:            model_stage="qwen3_tts",
+29:            async_chunk_process_next_stage_input_func=(f"{_PROC}.talker2code2wav_async_chunk"),
+30:            custom_process_next_stage_input_func=f"{_PROC}.talker2code2wav_full_payload",
+38:            model_stage="code2wav",
+44:            model_arch="Qwen3TTSCode2Wav",
+49:            # ``talker2code2wav_full_payload`` producer.  Under async_chunk
+52:            sync_process_input_func=f"{_PROC}.talker2code2wav_token_only",
+
+### refinement: the ONLY diffusion import under qwen3_tts is in tokenizer_25hz, not tokenizer_12hz
+-- tokenizer_12hz --
+/home/ryan/venvs/qwen3-tts/lib/python3.12/site-packages/vllm_omni/model_executor/models/qwen3_tts/tokenizer_12hz/modeling_qwen3_tts_tokenizer_v2.py:168:    _supports_flash_attn = True
+/home/ryan/venvs/qwen3-tts/lib/python3.12/site-packages/vllm_omni/model_executor/models/qwen3_tts/tokenizer_12hz/modeling_qwen3_tts_tokenizer_v2.py:1605:    _supports_flash_attn = True
+-- tokenizer_25hz --
+vllm_omni/model_executor/models/qwen3_tts/tokenizer_25hz/vq/whisper_encoder.py:25:from vllm_omni.diffusion.attention.backends.utils.fa import HAS_FLASH_ATTN, flash_attn_varlen_func
+vllm_omni/model_executor/models/qwen3_tts/tokenizer_25hz/vq/whisper_encoder.py:115:        self.use_flash_attention = use_flash_attention and HAS_FLASH_ATTN
+-- which tokenizer does the 12Hz model select? --
+vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_tokenizer.py:28:from .tokenizer_12hz.configuration_qwen3_tts_tokenizer_v2 import Qwen3TTSTokenizerV2Config
+vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_tokenizer.py:29:from .tokenizer_12hz.modeling_qwen3_tts_tokenizer_v2 import (
+vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_tokenizer.py:33:from .tokenizer_25hz.configuration_qwen3_tts_tokenizer_v1 import Qwen3TTSTokenizerV1Config
+vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_tokenizer.py:34:from .tokenizer_25hz.modeling_qwen3_tts_tokenizer_v1 import (
+vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_tokenizer.py:86:        AutoConfig.register("qwen3_tts_tokenizer_12hz", Qwen3TTSTokenizerV2Config)
+vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_tokenizer.py:89:        AutoConfig.register("qwen3_tts_tokenizer_25hz", Qwen3TTSTokenizerV1Config)
+vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_tokenizer.py:337:            if model_type == "qwen3_tts_tokenizer_25hz":
+vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_tokenizer.py:366:            elif model_type == "qwen3_tts_tokenizer_12hz":
+vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_tokenizer.py:382:                (e.g. "qwen3_tts_tokenizer_25hz" / "qwen3_tts_tokenizer_12hz").
+vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_code2wav.py:19:from .tokenizer_12hz.configuration_qwen3_tts_tokenizer_v2 import (
+vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_code2wav.py:22:from .tokenizer_12hz.modeling_qwen3_tts_tokenizer_v2 import (
+vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_talker.py:36:from .tokenizer_12hz.configuration_qwen3_tts_tokenizer_v2 import Qwen3TTSTokenizerV2Config
+vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_talker.py:37:from .tokenizer_12hz.modeling_qwen3_tts_tokenizer_v2 import Qwen3TTSTokenizerV2Encoder
+-- fa.py: is the flash import lazy or at module import? --
+    try:
+        from flash_attn_interface import flash_attn_func, flash_attn_varlen_func  # noqa: F401
+    except (ImportError, ModuleNotFoundError):
+        pass
+else:
+    # CUDA: prefer the CuTe-based FA4 package when present.  This matters on
+    # Blackwell, where an importable Hopper-only FA3 wheel may otherwise be
+    # selected and fail at launch with "no kernel image is available".
+    if _is_blackwell():
+        try:
+            from flash_attn.cute import flash_attn_func, flash_attn_varlen_func  # noqa: F401
+
+            logger.info("Using CuTe FlashAttention-4 on Blackwell")
+        except Exception as exc:
+            # Optional FA4 dependencies may be present but ABI-incompatible
+            # (for example, mismatched CUTLASS DSL and Quack builds). Treat
+            # that as unavailable so backend discovery can continue.
+            logger.debug("CuTe FlashAttention-4 is unavailable: %s", exc)
+
+    # Try FA3 -> FA2 fallback chain.
+    # Try FA3 from fa3-fwd PyPI package
+    if flash_attn_func is None:
+        try:
+            from fa3_fwd_interface import flash_attn_func, flash_attn_varlen_func  # noqa: F401
+        except (ImportError, ModuleNotFoundError):
+            pass
+
+    # Fallback: Try FA3 from flash-attention source build
+    if flash_attn_func is None:
+        try:
+            from flash_attn_interface import flash_attn_func, flash_attn_varlen_func  # noqa: F401
+        except (ImportError, ModuleNotFoundError):
+            pass
+
+    # Fallback: Try FA2 from flash-attn package (try multiple import paths)
+    if flash_attn_func is None:

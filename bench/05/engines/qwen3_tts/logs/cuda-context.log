@@ -1,0 +1,14 @@
+### CUDA context probe 2026-09-05T17:53:59+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        93Gi        26Gi       567Mi       3.6Gi        28Gi
+Swap:           15Gi       7.2Gi       8.8Gi
+MemFree:        27770348 kB
+MemAvailable:   29395292 kB
+CUDA context OK in 0.27s
+device: NVIDIA GB10 (12, 1)
+torch: 2.13.0+cu130 cuda: 13.0
+mem_get_info: free=25.78 GiB total=121.63 GiB
+--- after ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        93Gi        26Gi       568Mi       3.8Gi        27Gi
+Swap:           15Gi       7.2Gi       8.8Gi

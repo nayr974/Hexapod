@@ -1,0 +1,84 @@
+$ /home/ryan/venvs/nemo/bin/python /home/ryan/Repos/Hexapod/bench/05/fidelity.py --ref bench/05/ref/voice.wav --items /home/ryan/Repos/Hexapod/bench/05/listen/fish_omni --out /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/fidelity.csv --floor bench/05/ref/other-7021.wav
+OneLogger: Setting error_handling_strategy to DISABLE_QUIETLY_AND_REPORT_METRIC_ERROR for rank (rank=0) with OneLogger disabled. To override: explicitly set error_handling_strategy parameter.
+No exporters were provided. This means that no telemetry data will be collected.
+[NeMo W 2026-09-05 18:51:16 modelPT:175] If you intend to do training or fine-tuning, please call the ModelPT.setup_training_data() method and provide a valid configuration file to setup the train data loader.
+    Train config : 
+    manifest_filepath: /manifests/combined_fisher_swbd_voxceleb12_librispeech/train.json
+    sample_rate: 16000
+    labels: null
+    batch_size: 64
+    shuffle: true
+    is_tarred: false
+    tarred_audio_filepaths: null
+    tarred_shard_strategy: scatter
+    augmentor:
+      noise:
+        manifest_path: /manifests/noise/rir_noise_manifest.json
+        prob: 0.5
+        min_snr_db: 0
+        max_snr_db: 15
+      speed:
+        prob: 0.5
+        sr: 16000
+        resample_type: kaiser_fast
+        min_speed_rate: 0.95
+        max_speed_rate: 1.05
+    num_workers: 15
+    pin_memory: true
+    
+[NeMo W 2026-09-05 18:51:16 modelPT:182] If you intend to do validation, please call the ModelPT.setup_validation_data() or ModelPT.setup_multiple_validation_data() method and provide a valid configuration file to setup the validation data loader(s). 
+    Validation config : 
+    manifest_filepath: /manifests/combined_fisher_swbd_voxceleb12_librispeech/dev.json
+    sample_rate: 16000
+    labels: null
+    batch_size: 128
+    shuffle: false
+    num_workers: 15
+    pin_memory: true
+    
+[NeMo I 2026-09-05 18:51:16 save_restore_connector:287] Model EncDecSpeakerLabelModel was successfully restored from /home/ryan/.cache/huggingface/hub/models--nvidia--speakerverification_en_titanet_large/snapshots/0dc382f40121a5fbd34db10a2bb04d826c2be6a8/speakerverification_en_titanet_large.nemo.
+titanet_large nvidia/speakerverification_en_titanet_large@0dc382f40121 loaded in 3.75 s on cuda
+reference bench/05/ref/voice.wav  9.680 s  24000 Hz
+01-got-it-im-on.wav                       1.718 s  44100 Hz  cos=0.7904
+02-yes-i-can-see.wav                      2.508 s  44100 Hz  cos=0.8222
+03-which-of-those-two.wav                 2.322 s  44100 Hz  cos=0.7550
+04-should-i-pick-the.wav                  2.601 s  44100 Hz  cos=0.7695
+05-the-front-left-leg.wav                 6.594 s  44100 Hz  cos=0.8616
+06-i-keep-two-maps.wav                   15.000 s  44100 Hz  cos=0.8504
+07-that-one-is-charging.wav               2.276 s  44100 Hz  cos=0.7757
+08-my-hearing-works-better.wav           15.139 s  44100 Hz  cos=0.8634
+09-i-can-do-that.wav                      4.226 s  44100 Hz  cos=0.8467
+10-okay-moving-to-the.wav                 2.554 s  44100 Hz  cos=0.7940
+11-the-short-version-is.wav              14.303 s  44100 Hz  cos=0.8862
+12-there-are-three-people.wav             3.576 s  44100 Hz  cos=0.8268
+13-i-can-reach-the.wav                    6.037 s  44100 Hz  cos=0.8277
+14-done-the-battery-is.wav                2.043 s  44100 Hz  cos=0.7701
+15-i-can-hear-you.wav                     9.381 s  44100 Hz  cos=0.8526
+16-the-reason-i-stopped.wav              12.585 s  44100 Hz  cos=0.8772
+17-is-this-a-good.wav                     2.786 s  44100 Hz  cos=0.8749
+18-understood-ill-keep-the.wav            2.647 s  44100 Hz  cos=0.7881
+19-the-charger-is-plugged.wav             5.851 s  44100 Hz  cos=0.8572
+20-do-you-want-me.wav                     3.437 s  44100 Hz  cos=0.7513
+21-the-map-is-a.wav                       4.876 s  44100 Hz  cos=0.8374
+22-i-hear-you-give.wav                    1.625 s  44100 Hz  cos=0.7701
+23-i-did-not-move.wav                    10.542 s  44100 Hz  cos=0.8841
+24-right-now-the-room.wav                 5.851 s  44100 Hz  cos=0.8323
+25-i-stopped-recording-when.wav           3.854 s  44100 Hz  cos=0.8458
+26-i-dropped-it-i.wav                     4.365 s  44100 Hz  cos=0.8346
+27-i-think-i-have.wav                     4.087 s  44100 Hz  cos=0.8085
+28-the-whole-loop-ran.wav                 4.365 s  44100 Hz  cos=0.7983
+29-give-me-a-second.wav                   3.669 s  44100 Hz  cos=0.7577
+30-the-fan-came-back.wav                  5.666 s  44100 Hz  cos=0.8265
+31-i-like-it-when.wav                     5.434 s  44100 Hz  cos=0.8451
+32-what-is-that-noise.wav                 2.647 s  44100 Hz  cos=0.8136
+33-i-have-asked-twice.wav                 3.901 s  44100 Hz  cos=0.8360
+34-you-asked-me-that.wav                  4.876 s  44100 Hz  cos=0.7419
+35-there-is-somebody-standing.wav         2.415 s  44100 Hz  cos=0.6988
+36-wait-is-that-the.wav                   2.972 s  44100 Hz  cos=0.7881
+37-i-walked-straight-into.wav             4.412 s  44100 Hz  cos=0.8344
+38-i-checked-the-shelf.wav                5.573 s  44100 Hz  cos=0.9041
+39-youre-back-i-kept.wav                  2.786 s  44100 Hz  cos=0.7437
+40-dont-wake-him-ill.wav                  3.158 s  44100 Hz  cos=0.8135
+floor (other-7021.wav): cos=0.1181
+wrote /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/fidelity.csv and /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/fidelity.summary.json
+n=40  p50=0.8266  mean=0.8164  min=0.6988  max=0.9041  floor=0.1181

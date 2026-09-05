@@ -3,6 +3,15 @@
 Every engine clones the **same** clip, so the fidelity column compares engines
 rather than references.
 
+> **Update, 2026-09-05 18:00 — Ryan's clip arrived and is the reference this
+> task actually used.** `voice.wav` + `voice.txt`, provenance and sha256 in
+> **`bench/05/ref/PROVENANCE.md`**. Every engine in Part C cloned it and every
+> fidelity number in `bench/05/runs/TABLE.md` is against it. The LibriSpeech
+> files below remain the fidelity instrument's self-test material (ceiling and
+> floor) and Kokoro's second column. The section "When Ryan's clip arrives" is
+> kept as the procedure that was followed, with `ref-ryan.wav` read as
+> `voice.wav`.
+
 Ryan's own cloned-voice clip had not arrived on this box when Part A was
 written (the brief, "Ryan's parts"), so the stand-in is one LibriSpeech
 test-clean speaker, per the brief's Part A.1.

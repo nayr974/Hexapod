@@ -1,0 +1,12 @@
+[2026-09-05T18:43:29+00:00] manifest /home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv: 40 items; listening set -> /home/ryan/Repos/Hexapod/bench/05/listen/fish_omni
+[2026-09-05T18:43:29+00:00] free -h before -> /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/free-before.txt
+[2026-09-05T18:43:29+00:00] starting gpu_sample.sh 3600s -> /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/gpu.csv
+[2026-09-05T18:43:30+00:00] tts_feed: engine=fish_omni args: --note task05 PartC full paced pass (3rd run: odd-byte fix + ordered single-worker fix), Fish s2-pro vLLM-Omni :8010 gmu0.145 ctx4096 PID 4145281
+[2026-09-05T18:51:12+00:00] tts_feed exited rc=0 (log /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/tts_feed.log)
+[2026-09-05T18:51:12+00:00] sampler stopped, 463 samples
+[2026-09-05T18:51:12+00:00] free -h after -> /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/free-after.txt
+[2026-09-05T18:51:12+00:00] fidelity.py on /home/ryan/Repos/Hexapod/bench/05/listen/fish_omni
+[2026-09-05T18:51:19+00:00] fidelity rc=0 -> /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/fidelity.txt
+[2026-09-05T18:51:19+00:00] intelligibility.py on /home/ryan/Repos/Hexapod/bench/05/listen/fish_omni
+[2026-09-05T18:51:21+00:00] intelligibility rc=0 -> /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility.txt
+[2026-09-05T18:51:21+00:00] pass-summary -> /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/pass-summary.txt

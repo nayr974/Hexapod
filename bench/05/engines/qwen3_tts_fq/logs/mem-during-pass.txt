@@ -1,0 +1,28 @@
+2026-09-05T20:34:21+00:00
+=== nvidia-smi per-process (aggregate is Not Supported on GB10) ===
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A           40974      G   /usr/lib/xorg/Xorg                      163MiB |
+|    0   N/A  N/A           41064      G   /usr/bin/gnome-shell                     18MiB |
+|    0   N/A  N/A           42621    C+G   ...c/gnome-remote-desktop-daemon        449MiB |
+|    0   N/A  N/A          372814      C   python3                                6029MiB |
+|    0   N/A  N/A         1177096      C   VLLM::EngineCore                      19678MiB |
+|    0   N/A  N/A         4087293      C   VLLM::EngineCore                      51741MiB |
++-----------------------------------------------------------------------------------------+
+
+container root pid = 372814
+VmSize:	34417724 kB
+VmHWM:	 4784464 kB
+VmRSS:	 3176824 kB
+
+=== docker stats ===
+CONTAINER ID   NAME           CPU %     MEM USAGE / LIMIT     MEM %     NET I/O          BLOCK I/O        PIDS
+66bb23266441   qwen3-tts-fq   0.23%     3.493GiB / 121.6GiB   2.87%     152kB / 12.5MB   1.05GB / 207MB   104
+
+=== free -h ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        85Gi        10Gi       294Mi        27Gi        36Gi
+Swap:           15Gi        12Gi       3.4Gi
+MemFree:        11028500 kB

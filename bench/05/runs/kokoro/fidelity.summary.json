@@ -1,0 +1,17 @@
+{
+  "device": "cuda",
+  "floor": 0.14244888722896576,
+  "floor_file": "/home/ryan/Repos/Hexapod/bench/05/ref/other-7021.wav",
+  "items_dir": "/home/ryan/Repos/Hexapod/bench/05/listen/kokoro",
+  "load_s": 4.609,
+  "max": -0.011233167722821236,
+  "mean": -0.09989877115003765,
+  "min": -0.16094191372394562,
+  "model": "nvidia/speakerverification_en_titanet_large",
+  "n": 40,
+  "n_failed": 0,
+  "p50": -0.09836063161492348,
+  "ref": "/home/ryan/Repos/Hexapod/bench/05/ref/ref-librispeech-5105.wav",
+  "ref_seconds": 29.14,
+  "revision": "0dc382f40121a5fbd34db10a2bb04d826c2be6a8"
+}

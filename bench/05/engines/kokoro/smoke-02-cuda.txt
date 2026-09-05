@@ -1,0 +1,50 @@
+=== 2026-09-05T17:32:39+00:00 smoke test, retry with ort.preload_dlls() ===
+$ free -h (before)
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        83Gi        31Gi       291Mi       7.9Gi        37Gi
+Swap:           15Gi        11Gi       4.8Gi
+
+$ ONNX_PROVIDER=CUDAExecutionProvider /home/ryan/venvs/kokoro/bin/python bench/05/engines/kokoro/smoke.py
+[mem start] MemFree=31950MiB MemAvailable=38833MiB Cached=7270MiB SwapFree=4961/16383MiB
+onnxruntime 1.29.0 device GPU
+available providers: ['CUDAExecutionProvider', 'CPUExecutionProvider']
+ort.preload_dlls(): ok
+CUDA primary context created on a 1-node graph in 0.360s; providers=['CUDAExecutionProvider', 'CPUExecutionProvider']
+[mem after-cuda-context] MemFree=31031MiB MemAvailable=38065MiB Cached=7466MiB SwapFree=4961/16383MiB
+[0;93m2026-09-05 17:32:40.793221599 [W:onnxruntime:, transformer_memcpy.cc:111 ApplyImpl] 17 Memcpy nodes are added to the graph main_graph for CUDAExecutionProvider. It might have negative impact on performance (including unable to run CUDA graph). Set session_options.log_severity_level=1 to see the detail logs before this message.[m
+[0;93m2026-09-05 17:32:40.800942592 [W:onnxruntime:, session_state.cc:1398 VerifyEachNodeIsAssignedToAnEp] Some nodes were not assigned to the preferred execution providers which may or may not have an negative impact on performance. e.g. ORT explicitly assigns shape related ops to CPU to improve perf.[m
+[0;93m2026-09-05 17:32:40.800985712 [W:onnxruntime:, session_state.cc:1400 VerifyEachNodeIsAssignedToAnEp] Rerunning with verbose output on a non-minimal build will show node assignments.[m
+[0;93m2026-09-05 17:32:40.933947361 [W:onnxruntime:Default, scatter_nd.h:50 ScatterNDWithAtomicReduction] ScatterND with reduction=='none' only guarantees to be correct if indices are not duplicated.[m
+LOAD_S 0.547
+session providers: ['CUDAExecutionProvider', 'CPUExecutionProvider']
+model inputs: {'input_ids': ('tensor(int64)', [1, 'sequence_length']), 'style': ('tensor(float)', [1, 256]), 'speed': ('tensor(float)', [1])}
+model outputs: ['waveform']
+has_timings: False
+VOICES 55: af af_alloy af_aoede af_bella af_heart af_jessica af_kore af_nicole af_nova af_river af_sarah af_sky am_adam am_echo am_eric am_fenrir am_liam am_michael am_onyx am_puck am_santa bf_alice bf_emma bf_isabella bf_lily bm_daniel bm_fable bm_george bm_lewis ef_dora em_alex em_santa ff_siwis hf_alpha hf_beta hm_omega hm_psi if_sara im_nicola jf_alpha jf_gongitsune jf_nezumi jf_tebukuro jm_kumo pf_dora pm_alex pm_santa zf_xiaobei zf_xiaoni zf_xiaoxiao zf_xiaoyi zm_yunjian zm_yunxi zm_yunxia zm_yunyang
+[mem after-load] MemFree=29988MiB MemAvailable=37026MiB Cached=7469MiB SwapFree=4961/16383MiB
+run 0: wall=464.8ms audio=2.453s rtf=0.1895 sr=24000
+run 1: wall=88.4ms audio=2.453s rtf=0.0360 sr=24000
+run 2: wall=54.9ms audio=2.453s rtf=0.0224 sr=24000
+run 3: wall=53.2ms audio=2.453s rtf=0.0217 sr=24000
+run 4: wall=54.0ms audio=2.453s rtf=0.0220 sr=24000
+run 5: wall=54.5ms audio=2.453s rtf=0.0222 sr=24000
+[mem after-synth] MemFree=28958MiB MemAvailable=36051MiB Cached=7526MiB SwapFree=4961/16383MiB
+COLD_FIRST_AUDIO_MS 464.8
+WARM_FIRST_AUDIO_MS_MEDIAN 54.5  min 53.2 max 88.4
+WARM_RTF_MEDIAN 0.0222
+SAMPLE_RATE 24000
+MEM_DELTA_MiB load=1043 total_process=2992
+MAX_RSS_MiB 1357
+wrote bench/05/engines/kokoro/smoke/af_heart.wav
+TOTAL_S 2.0
+
+real	0m2.436s
+user	0m2.643s
+sys	0m1.117s
+rc=0
+
+$ free -h (after)
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        84Gi        30Gi       291Mi       8.2Gi        37Gi
+Swap:           15Gi        11Gi       4.8Gi
+=== 2026-09-05T17:32:42+00:00 end ===

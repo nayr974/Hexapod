@@ -1,0 +1,10 @@
+engine            cosyvoice (adapters/cosyvoice.py)
+capability        streaming=True  native_rate=24000 Hz  emotion_control=style_prompt  version=vllm-omni 0.28.0 / FunAudioLLM/Fun-CosyVoice3-0.5B-2512 (SDPA diffusion attn)
+items             3 (ok 3, error 0, no done 0, with audio 3, chunks 34)
+audio             18.9 s synthesised, run wall 10.8 s, load 5.2 s
+TTFA              p50 0.641s  p95 0.735s  (n=3, min 0.625s, max 0.746s)
+RTF               p50 0.477  p95 0.593  (n=3)   generation-only p50 0.377
+underruns         0 of 3 items, 0 events, 0.000 s total gap  (engine 0 items / 0 events / 0.000 s; text pace 0 / 0 / 0.000 s)
+granularity       p50 389.7 ms  (min 349.5, max 789.5, n=3 items)
+pacing            sentence send late p50 0.000s max 0.000s
+listening set     3 WAV -> /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice-smoke-emotive/listen

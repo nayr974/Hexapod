@@ -1,0 +1,36 @@
+=== stopping CosyVoice 3 (:8011) after its pass ===
+2026-09-05T18:57:49+00:00
+--- nvidia-smi compute apps ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51505 MiB
+172642, 1426 MiB
+172993, 8554 MiB
+173385, 2512 MiB
+--- peak RSS (VmHWM) ---
+pid 172642 VmHWM: VmHWM:	 4430684 kB
+pid 172993 VmHWM: VmHWM:	 4626620 kB
+pid 173385 VmHWM: VmHWM:	 4621112 kB
+--- free -h before ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        96Gi        17Gi       532Mi        10Gi        25Gi
+Swap:           15Gi        11Gi       4.1Gi
+MemFree:        17984904 kB
+MemAvailable:   26439112 kB
+SwapFree:        4283072 kB
+--- after kill 172642 (api; stages 172993/173385 are its children) ---
+2026-09-05T18:58:04+00:00
+all three CosyVoice processes gone
+port 8011: 000
+no listener
+--- free -h after ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        36Gi       255Mi       9.8Gi        44Gi
+Swap:           15Gi        11Gi       4.1Gi
+MemFree:        38624764 kB
+MemAvailable:   47078992 kB
+SwapFree:        4283080 kB
+--- tiers ---
+port 8000 health: 200
+port 8004 health: 200

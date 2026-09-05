@@ -1,0 +1,34 @@
+Second Fish pass, 2026-09-05T18:33:14 -> 18:40:19. The odd-byte bug of
+`runs/fish_omni-oddbyte-invalid/` is fixed here and the audio is at proper level
+(rms p50 -23.98 dBFS, peak p50 0.465, ZERO clipped items), clone similarity rose
+from 0.728 to 0.819 and round-trip WER fell from 65.19 % to 26.53 %.
+
+It is still invalid, for a second and independent reason found in its own
+numbers: **the two sentences of a multi-sentence item are woven together in the
+assembled WAV.**
+
+`adapters/fish_omni.py` started one thread per sentence, so with RTF > 1 on this
+box sentence k is still streaming when sentence k+1 is sent, and their chunks
+interleave in the adapter's output list. Item 06's chunk order, by sentence
+index, from this run's items.jsonl:
+
+    (s0 x12) (s1 x8) (s0 x3) (s1 x4) (s0 x3) (s1 x3) (s0 x3) (s1 x3)
+    (s0 x3)  (s1 x3) (s0 x3) (s1 x3) (s0 x3) (s1 x5)
+
+and item 08's the same shape. The round-trip WER of this run is concentrated
+exactly there -- every item over 0.45 WER is a two-sentence item (06 0.733 with
+14 insertions, 08 0.660 with 25 substitutions, 11 0.698, 15 0.548 with 10
+insertions, 16 0.636, 23 0.676, 31 0.455, 36 0.818), while the single-sentence
+items are clean. It also makes `rtf` too low on those items (1.05-1.30 against
+the 2.14 the single-sentence items show), because two sentences were synthesised
+concurrently -- which no gateway can do, since audio has to be played in order.
+
+THE FIX
+-------
+`bench/05/logs/partC/adapter-fixes.diff` -- `fish_omni.py` and `cosyvoice.py`
+now use one queue and one worker thread, strictly in order, which is what
+`qwen3_tts.py` already did and for this exact reason. Verified on items 06, 08,
+14 before the rerun: chunk order became (s0 x30)(s1 x29) and (s0 x27)(s1 x29),
+and both transcribe word-perfect.
+
+The valid pass is `runs/fish_omni/`.

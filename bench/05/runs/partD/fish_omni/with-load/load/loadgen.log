@@ -1,0 +1,17 @@
+loadgen: --align-prefix 1600: 13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)
+loadgen: tier-a at http://127.0.0.1:8000/v1/chat/completions, priority-mode=send, duration=750s, warmup=60s, floor-deadline=30s, tail=500 tok, align-prefix=1600 (13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)), out=/home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/with-load/load
+  routing (2 servers):
+      stream      target     period  offset  maxtok  model             endpoint
+      interactive tier-a        30s      0s     150  tier-a            http://127.0.0.1:8000/v1/chat/completions
+      ambient     tier-a        10s      0s      60  tier-a            http://127.0.0.1:8000/v1/chat/completions
+      scene       tier-a        20s      0s      80  tier-a            http://127.0.0.1:8000/v1/chat/completions
+      floor       tier-b        30s      2s      24  tier-b            http://127.0.0.1:8004/v1/chat/completions
+      /metrics    tier-a                                               http://127.0.0.1:8000/metrics
+      /metrics    tier-b                                               http://127.0.0.1:8004/metrics
+  [   60s] requests=13 errors=0
+  [  120s] requests=26 errors=0
+  [  180s] requests=39 errors=0
+  [  240s] requests=52 errors=0
+  [  300s] requests=65 errors=0
+
+loadgen: stopping; summaries will be written with what was collected so far...

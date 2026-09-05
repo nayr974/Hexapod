@@ -1,0 +1,44 @@
+=== intelligibility on the 6 smoke items (tags spoken aloud check) ===
+2026-09-05T18:12:38+00:00
+01-got-it-im-on.wav
+02-yes-i-can-see.wav
+03-which-of-those-two.wav
+28-the-whole-loop-ran.wav
+29-give-me-a-second.wav
+40-dont-wake-him-ill.wav
+no audio for 34 item(s): 04,05,06,07,08,09,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,30,31,32,33,34,35,36,37,38,39
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 124545 MiB):
+  Device 0: NVIDIA GB10, compute capability 12.1, VMM: yes, VRAM: 124545 MiB
+/work/src/runtime/ggml/backend.cpp:43:<init_backends> Found 2 devices.
+/work/src/runtime/ggml/backend.cpp:50:<init_backends> Device 0: CUDA0
+/work/src/runtime/ggml/backend.cpp:73:<init_backends> Using GPU backend: CUDA0
+/work/src/runtime/ggml/backend.cpp:101:<init_backends> Using CPU backend
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CUDA0
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU_REPACK
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU
+/work/src/runtime/ggml/loader.cpp:246:<GGUFLoader> GGUF file size: 713975456
+/work/src/runtime/ggml/loader.cpp:249:<GGUFLoader> GGUF has 701 tensors
+/work/src/runtime/ggml/loader.cpp:270:<GGUFLoader> Max tensor size: 39 MB
+/work/src/asr/model.cpp:1361:<load> [asr_model] arch=asr head=tdt d_model=1024 n_layers=24 n_heads=8 d_ff=4096 k=9 feat_in=128 sr=16000 vocab=8192
+/work/src/asr/model.cpp:1599:<RnntModel> [asr_model] rnnt vocab=8193 blank=8192 pred_hidden=640 joint_dim=640 durations=0,1,2,3,4,
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+[asr] mode=offline head=tdt attention=full-context
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x1c46fe80 signature=98f4ddf135fdf683 uid=7 nodes=14 first=node_0 last=node_13
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x17ffca70 signature=5ad14eb7c5e293e0 uid=5 nodes=76 first=node_0 last=rnnt.state.c1.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x1c4f0730 signature=bea6432bf80d2db5 uid=9 nodes=76 first=node_0 last=rnnt.state.c0.1 (view)
+01       3.20 s 24000 Hz  Got it. I'm on my way.
+02       3.16 s 24000 Hz  Yes, I can see the workbench from here.
+03       2.88 s 24000 Hz  Which of those two is the one you meant?
+28       5.92 s 24000 Hz  The whole loop ran clean. Happens on a Friday?
+29       6.39 s 24000 Hz  Give me a second. I think the answer is
+40       6.60 s 24000 Hz  Don't wake him. Oh
+ref  runs/cosyvoice-smoke-emotive/intelligibility/ref.tsv (40 utterances)
+hyp  runs/cosyvoice-smoke-emotive/intelligibility/hyps.tsv (tsv)
+out  runs/cosyvoice-smoke-emotive/intelligibility/per_utt.csv
+hyp records: 6 read, 0 skipped, 0 not in the reference, 34 reference utterances had no hypothesis
+SUMMARY subset=all utts=40 N=701 S=1 I=0 D=656 errors=657 WER=0.9372 (93.72%)
+
+WER 93.72% over 40 manifest items, 6 of them with audio (701 ref words)
+    neutral 95.34%   emotive 89.86%
+tags spoken aloud: 0 item(s) -
+wrote runs/cosyvoice-smoke-emotive/intelligibility

@@ -1,0 +1,235 @@
+=== SDPA RUN: server booted WITH DIFFUSION_ATTENTION_BACKEND=sdpa ===
+2026-09-05T18:08:48+00:00
+MemFree:         3190988 kB
+--- what the stage-1 selector actually resolved (verbatim) ---
+(StageEngineCoreProc_stage0_replica0 pid=4154360) WARNING 09-05 18:06:25 [cosyvoice3.py:163] CosyVoice3: TensorRT campplus build failed (No module named 'tensorrt'); falling back to ONNX-Runtime speaker embedding
+(StageEngineCoreProc_stage1_replica0 pid=4158640) WARNING 09-05 18:07:29 [cosyvoice3.py:163] CosyVoice3: TensorRT campplus build failed (No module named 'tensorrt'); falling back to ONNX-Runtime speaker embedding
+(StageEngineCoreProc_stage1_replica0 pid=4158640) INFO 09-05 18:07:40 [platform.py:221] Defaulting to diffusion attention backend CUDNN_ATTN (Blackwell sm_121, cuDNN 92000)
+(StageEngineCoreProc_stage1_replica0 pid=4158640) INFO 09-05 18:07:40 [selector.py:89] Resolved diffusion attention backend 'CUDNN_ATTN' for role='self' via platform default
+(APIServer pid=4146390) WARNING 09-05 18:07:50 [cosyvoice3.py:163] CosyVoice3: TensorRT campplus build failed (No module named 'tensorrt'); falling back to ONNX-Runtime speaker embedding
+--- neutral ---
+load_s      : 9.804
+load info   : {'served_models': ['FunAudioLLM/Fun-CosyVoice3-0.5B-2512'], 'voice': {'success': True, 'voice': {'name': 'hexapod-ref', 'consent': 'Task 05 bake-off: LibriSpeech test-clean 5105, public-domain corpus, local benchmark only.', 'created_at': 1788631728, 'mime_type': 'audio/wav', 'file_size': 464684, 'ref_text': "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help."}}, 'native_rate': 24000, 'probe_wav_bytes': 115244, 'warmup_pcm_bytes': [63360, 86400]}
+tags        : ''
+instruct    : None
+applied     : []
+input sent  : 'Yes, I can see the workbench from here.'
+native rate : 24000 Hz
+chunks      : 6
+  [ 0] t=  2.748 s     8186 B   0.171 s audio  engine
+  [ 1] t=  2.748 s    37894 B   0.789 s audio  engine
+  [ 2] t=  4.463 s     8186 B   0.171 s audio  engine
+  [ 3] t=  4.463 s    49414 B   1.029 s audio  engine
+  [ 4] t=  5.868 s     8186 B   0.171 s audio  engine
+  [ 5] t=  5.868 s    55174 B   1.149 s audio  engine
+chunk dt    : min 0.000  median 0.000  max 1.715
+TTFA        : 2.748 s
+audio       : 3.480 s
+wall        : 5.874 s
+RTF         : 1.688
+done event  : True
+wrote       : out/sdpa-neutral.wav
+--- repeat x3, same server, to separate engine cost from box contention ---
+### repeat 1  2026-09-05T18:09:15+00:00  MemFree:         3618052 kB  swap_used=15186MB
+chunks      : 7
+  [ 0] t=  3.766 s     8186 B   0.171 s audio  engine
+  [ 1] t=  3.766 s    37894 B   0.789 s audio  engine
+  [ 2] t=  6.018 s     8186 B   0.171 s audio  engine
+  [ 3] t=  6.018 s    49414 B   1.029 s audio  engine
+  [ 4] t=  9.730 s     8185 B   0.171 s audio  engine
+  [ 5] t=  9.730 s    65536 B   1.365 s audio  engine
+  [ 6] t=  9.730 s    47239 B   0.984 s audio  engine
+TTFA        : 3.766 s
+audio       : 4.680 s
+wall        : 9.739 s
+RTF         : 2.081
+### repeat 2  2026-09-05T18:09:31+00:00  MemFree:         3511516 kB  swap_used=15181MB
+chunks      : 7
+  [ 0] t=  2.170 s     8186 B   0.171 s audio  engine
+  [ 1] t=  2.170 s    37894 B   0.789 s audio  engine
+  [ 2] t=  2.797 s     8186 B   0.171 s audio  engine
+  [ 3] t=  2.798 s    49414 B   1.029 s audio  engine
+  [ 4] t=  3.375 s     8185 B   0.171 s audio  engine
+  [ 5] t=  3.375 s    65536 B   1.365 s audio  engine
+  [ 6] t=  3.375 s    20359 B   0.424 s audio  engine
+TTFA        : 2.170 s
+audio       : 4.120 s
+wall        : 3.382 s
+RTF         : 0.821
+### repeat 3  2026-09-05T18:09:40+00:00  MemFree:         3549584 kB  swap_used=15168MB
+chunks      : 6
+  [ 0] t=  0.748 s     8186 B   0.171 s audio  engine
+  [ 1] t=  0.748 s    37894 B   0.789 s audio  engine
+  [ 2] t=  1.223 s     8186 B   0.171 s audio  engine
+  [ 3] t=  1.223 s    49414 B   1.029 s audio  engine
+  [ 4] t=  1.641 s     8186 B   0.171 s audio  engine
+  [ 5] t=  1.642 s    14854 B   0.309 s audio  engine
+TTFA        : 0.748 s
+audio       : 2.640 s
+wall        : 1.652 s
+RTF         : 0.626
+--- box state ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       116Gi       3.4Gi       690Mi       3.3Gi       5.0Gi
+Swap:           15Gi        14Gi       1.2Gi
+ 18:09:44 up 1 day, 12:38,  4 users,  load average: 2.22, 1.99, 1.67
+--- other TTS servers up? ---
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*          
+LISTEN 0      2048                                  127.0.0.1:8000       0.0.0.0:*          
+LISTEN 0      2048                                  127.0.0.1:8010       0.0.0.0:*          
+LISTEN 0      2048                                  127.0.0.1:8011       0.0.0.0:*          
+--- emotive item 28 (super happy + laughing) ---
+2026-09-05T18:09:56+00:00
+load_s      : 4.574
+load info   : {'served_models': ['FunAudioLLM/Fun-CosyVoice3-0.5B-2512'], 'native_rate': 24000, 'probe_wav_bytes': 115244}
+tags        : 'super happy,laughing'
+instruct    : 'Speak with bright, delighted joy.<|endofprompt|>'
+applied     : ["super happy -> instruct 'Speak with bright, delighted joy.'", 'laughing -> [laughter]']
+input sent  : 'The whole loop ran clean, [laughter] which almost never happens on a Friday.'
+native rate : 24000 Hz
+chunks      : 4
+  [ 0] t=  2.045 s     8186 B   0.171 s audio  engine
+  [ 1] t=  2.045 s    37894 B   0.789 s audio  engine
+  [ 2] t=  3.025 s     8186 B   0.171 s audio  engine
+  [ 3] t=  3.025 s    11014 B   0.229 s audio  engine
+chunk dt    : min 0.000  median 0.000  max 0.980
+TTFA        : 2.045 s
+audio       : 1.360 s
+wall        : 3.035 s
+RTF         : 2.232
+done event  : True
+wrote       : out/sdpa-emotive-28.wav
+--- emotive item 40 (whisper) ---
+2026-09-05T18:10:04+00:00
+load_s      : 4.313
+load info   : {'served_models': ['FunAudioLLM/Fun-CosyVoice3-0.5B-2512'], 'native_rate': 24000, 'probe_wav_bytes': 103724}
+tags        : 'whisper'
+instruct    : 'Whisper softly.<|endofprompt|>'
+applied     : ["whisper -> instruct 'Whisper softly.'"]
+input sent  : "Don't wake him. I'll fold the legs down and stay where I am."
+native rate : 24000 Hz
+chunks      : 9
+  [ 0] t=  2.184 s     8186 B   0.171 s audio  engine
+  [ 1] t=  2.184 s    37894 B   0.789 s audio  engine
+  [ 2] t=  3.571 s     8186 B   0.171 s audio  engine
+  [ 3] t=  3.571 s    49414 B   1.029 s audio  engine
+  [ 4] t=  5.879 s     8185 B   0.171 s audio  engine
+  [ 5] t=  5.879 s    65536 B   1.365 s audio  engine
+  [ 6] t=  5.879 s    41479 B   0.864 s audio  engine
+  [ 7] t=  7.105 s     8186 B   0.171 s audio  engine
+  [ 8] t=  7.105 s     5254 B   0.109 s audio  engine
+chunk dt    : min 0.000  median 0.000  max 2.308
+TTFA        : 2.184 s
+audio       : 4.840 s
+wall        : 7.110 s
+RTF         : 1.469
+done event  : True
+wrote       : out/sdpa-emotive-40.wav
+--- item 29: the adapter-side pause ---
+2026-09-05T18:10:16+00:00
+load_s      : 3.092
+load info   : {'served_models': ['FunAudioLLM/Fun-CosyVoice3-0.5B-2512'], 'native_rate': 24000, 'probe_wav_bytes': 113324}
+tags        : 'thoughtful,long pause'
+instruct    : 'Speak thoughtfully, considered and unhurried.<|endofprompt|>'
+applied     : ["thoughtful -> instruct 'Speak thoughtfully, considered and unhurried.'", 'long pause -> 350 ms adapter-side silence']
+input sent  : 'Give me a second, [pause:350ms] I think the answer is behind the door.'
+native rate : 24000 Hz
+chunks      : 7
+  [ 0] t=  0.637 s     8186 B   0.171 s audio  engine
+  [ 1] t=  0.637 s    11014 B   0.229 s audio  engine
+  [ 2] t=  0.637 s    16800 B   0.350 s audio  silence
+  [ 3] t=  1.357 s     8186 B   0.171 s audio  engine
+  [ 4] t=  1.357 s    37894 B   0.789 s audio  engine
+  [ 5] t=  1.778 s     8186 B   0.171 s audio  engine
+  [ 6] t=  1.778 s    39814 B   0.829 s audio  engine
+chunk dt    : min 0.000  median 0.000  max 0.720
+TTFA        : 0.637 s
+audio       : 2.710 s
+wall        : 1.786 s
+RTF         : 0.659
+done event  : True
+wrote       : out/sdpa-emotive-29.wav
+--- item 28 repeated x3: audio length stability on the instruct2 path ---
+### rep 1
+chunks      : 4
+  [ 0] t=  0.785 s     8186 B   0.171 s audio  engine
+  [ 1] t=  0.785 s    37894 B   0.789 s audio  engine
+  [ 2] t=  1.194 s     8186 B   0.171 s audio  engine
+  [ 3] t=  1.194 s    18694 B   0.389 s audio  engine
+TTFA        : 0.785 s
+audio       : 1.520 s
+wall        : 1.200 s
+RTF         : 0.790
+### rep 2
+chunks      : 4
+  [ 0] t=  0.650 s     8186 B   0.171 s audio  engine
+  [ 1] t=  0.650 s    37894 B   0.789 s audio  engine
+  [ 2] t=  1.015 s     8186 B   0.171 s audio  engine
+  [ 3] t=  1.015 s     9094 B   0.189 s audio  engine
+TTFA        : 0.650 s
+audio       : 1.320 s
+wall        : 1.025 s
+RTF         : 0.776
+### rep 3
+chunks      : 4
+  [ 0] t=  0.647 s     8186 B   0.171 s audio  engine
+  [ 1] t=  0.647 s    37894 B   0.789 s audio  engine
+  [ 2] t=  1.028 s     8186 B   0.171 s audio  engine
+  [ 3] t=  1.028 s    26374 B   0.549 s audio  engine
+TTFA        : 0.647 s
+audio       : 1.680 s
+wall        : 1.038 s
+RTF         : 0.618
+--- the same text with NO instruct (zero-shot), x2, for comparison ---
+### zs 1
+chunks      : 9
+  [ 0] t=  0.727 s     8186 B   0.171 s audio  engine
+  [ 1] t=  0.727 s    37894 B   0.789 s audio  engine
+  [ 2] t=  1.342 s     8186 B   0.171 s audio  engine
+  [ 3] t=  1.342 s    49414 B   1.029 s audio  engine
+  [ 4] t=  2.123 s     8185 B   0.171 s audio  engine
+  [ 5] t=  2.124 s    65536 B   1.365 s audio  engine
+  [ 6] t=  2.124 s    41479 B   0.864 s audio  engine
+  [ 7] t=  2.619 s     8186 B   0.171 s audio  engine
+  [ 8] t=  2.619 s    32134 B   0.669 s audio  engine
+TTFA        : 0.727 s
+audio       : 5.400 s
+wall        : 2.628 s
+RTF         : 0.487
+### zs 2
+chunks      : 9
+  [ 0] t=  0.975 s     8186 B   0.171 s audio  engine
+  [ 1] t=  0.976 s    37894 B   0.789 s audio  engine
+  [ 2] t=  2.322 s     8186 B   0.171 s audio  engine
+  [ 3] t=  2.322 s    49414 B   1.029 s audio  engine
+  [ 4] t=  4.734 s     8185 B   0.171 s audio  engine
+  [ 5] t=  4.734 s    65536 B   1.365 s audio  engine
+  [ 6] t=  4.734 s    41479 B   0.864 s audio  engine
+  [ 7] t=  5.973 s     8186 B   0.171 s audio  engine
+  [ 8] t=  5.973 s    41734 B   0.869 s audio  engine
+TTFA        : 0.975 s
+audio       : 5.600 s
+wall        : 5.982 s
+RTF         : 1.068
+--- instruct_mode=prefix (instruct + <|endofprompt|> + reference transcript) x3 ---
+### prefix 1
+ref_text sent: Speak with bright, delighted joy.<|endofprompt|>Hello there. I'm your robot assistant, and I'm glad to be here with you 
+chunks      : 9
+TTFA        : 0.747 s
+audio       : 5.840 s
+wall        : 2.769 s
+RTF         : 0.474
+### prefix 2
+ref_text sent: Speak with bright, delighted joy.<|endofprompt|>Hello there. I'm your robot assistant, and I'm glad to be here with you 
+chunks      : 10
+TTFA        : 0.778 s
+audio       : 6.880 s
+wall        : 2.921 s
+RTF         : 0.425
+### prefix 3
+ref_text sent: Speak with bright, delighted joy.<|endofprompt|>Hello there. I'm your robot assistant, and I'm glad to be here with you 
+chunks      : 10
+TTFA        : 0.716 s
+audio       : 6.840 s
+wall        : 2.901 s
+RTF         : 0.424

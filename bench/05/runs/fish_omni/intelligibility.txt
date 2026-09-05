@@ -1,0 +1,70 @@
+$ /home/ryan/venvs/nemo/bin/python /home/ryan/Repos/Hexapod/bench/05/intelligibility.py --items /home/ryan/Repos/Hexapod/bench/05/listen/fish_omni --manifest /home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv --out /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 124545 MiB):
+  Device 0: NVIDIA GB10, compute capability 12.1, VMM: yes, VRAM: 124545 MiB
+/work/src/runtime/ggml/backend.cpp:43:<init_backends> Found 2 devices.
+/work/src/runtime/ggml/backend.cpp:50:<init_backends> Device 0: CUDA0
+/work/src/runtime/ggml/backend.cpp:73:<init_backends> Using GPU backend: CUDA0
+/work/src/runtime/ggml/backend.cpp:101:<init_backends> Using CPU backend
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CUDA0
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU_REPACK
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU
+/work/src/runtime/ggml/loader.cpp:246:<GGUFLoader> GGUF file size: 713975456
+/work/src/runtime/ggml/loader.cpp:249:<GGUFLoader> GGUF has 701 tensors
+/work/src/runtime/ggml/loader.cpp:270:<GGUFLoader> Max tensor size: 39 MB
+/work/src/asr/model.cpp:1361:<load> [asr_model] arch=asr head=tdt d_model=1024 n_layers=24 n_heads=8 d_ff=4096 k=9 feat_in=128 sr=16000 vocab=8192
+/work/src/asr/model.cpp:1599:<RnntModel> [asr_model] rnnt vocab=8193 blank=8192 pred_hidden=640 joint_dim=640 durations=0,1,2,3,4,
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+[asr] mode=offline head=tdt attention=full-context
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xbfcd77b5b7b0 signature=9a79f2bb37fbe7ad uid=5 nodes=76 first=node_0 last=rnnt.state.c1.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xbfcd7bfc18b0 signature=cd9fa94264aed8d3 uid=7 nodes=76 first=node_0 last=rnnt.state.c0.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xbfcd7c26de00 signature=42e6ff4eb1c73500 uid=45 nodes=14 first=node_0 last=node_13
+01       1.72 s 44100 Hz  Got it. I'm on my way.
+02       2.51 s 44100 Hz  Yes, I can see the workbench from here.
+03       2.32 s 44100 Hz  Which of those two is the one you meant?
+04       2.60 s 44100 Hz  Should I pick the near one or the one behind it?
+05       6.59 s 44100 Hz  The front left leg is reporting a slightly higher current than the others, but it is still inside the normal band.
+06      15.00 s 44100 Hz  I keep two maps. A rough one that updates every few seconds. And a careful one that only updates when I stand still. When you ask me where something is, I answer from the careful one. Which is why I sometimes pause before I reply.
+07       2.28 s 44100 Hz  That one is charging, so I left it alone.
+08      15.14 s 44100 Hz  My hearing works better when the fan is off, because the fan sits right under the microphone and it fills the low end. If you hear me asking you to repeat things all evening, that is usually the reason. And closing the lid helps more than shouting.
+09       4.23 s 44100 Hz  I can do that, but it will take me a minute to turn around in this corner.
+10       2.55 s 44100 Hz  Okay, moving to the left side of the room.
+11      14.30 s 44100 Hz  The short version is that the left rear leg calibrates about 2 mm low, so every time I plant it, the body leans a little. It is small enough that walking hides it, and obvious the moment I try to stand perfectly still.
+12       3.58 s 44100 Hz  There are three people in the room, and only one of them is facing me.
+13       6.04 s 44100 Hz  I can reach the top shelf if I stand on the ramp, but I would rather not carry anything while I do it.
+14       2.04 s 44100 Hz  The battery is back on the charger.
+15       9.38 s 44100 Hz  I can hear you fine from across the room, as long as nobody is running water. The sink is louder than a conversation, and my microphone does not know the difference.
+16      12.59 s 44100 Hz  The reason I stopped, is that the floor sensor lost the edge of the mat. And I would rather not guess where the drop is. If you nudge the mat back into place, I can pick the path up again without a full rescan.
+17       2.79 s 44100 Hz  Is this a good time, or should I come back later?
+18       2.65 s 44100 Hz  Understood. I'll keep the camera pointed at the door.
+19       5.85 s 44100 Hz  The charger is plugged in, the light is green, and the last full cycle finished about an hour ago.
+20       3.44 s 44100 Hz  Do you want me to follow you? Or wait here and keep watch?
+21       4.88 s 44100 Hz  The map is a little stale on that side, so I would rather walk it again before I answer.
+22       1.63 s 44100 Hz  I hear you. Give me a second.
+23      10.54 s 44100 Hz  I did not move because the path I wanted crosses the cable run, and I have caught a foot on that before. Give me a moment, and I will take the long way around the table instead.
+24       5.85 s 44100 Hz  Right now the room is 21 degrees. And the fan on the compute box has not come on yet.
+25       3.85 s 44100 Hz  I stopped recording when you left, and started again when you came back.
+26       4.37 s 44100 Hz  I dropped it. I had it balanced and then the leg gave out and I am sorry.
+27       4.09 s 44100 Hz  I think I have seen that before, but I cannot place where.
+28       4.37 s 44100 Hz  The whole loop ran clean, which almost never happens on a Friday.
+29       3.67 s 44100 Hz  Give me a second. I think the answer is behind the door.
+30       5.67 s 44100 Hz  The fan came back on, so you are going to have to speak up for the rest of the evening.
+31       5.43 s 44100 Hz  I like it when you sit down here to work. It is the only time I get to watch something happen slowly.
+32       2.65 s 44100 Hz  What is that noise coming from under the table?
+33       3.90 s 44100 Hz  I have asked twice now, and the door is still blocked.
+34       4.88 s 44100 Hz  You asked me that four times today, and I gave you a different answer every time.
+35       2.41 s 44100 Hz  There is somebody standing right behind you.
+36       2.97 s 44100 Hz  Wait, is that the new leg? Can I try it now?
+37       4.41 s 44100 Hz  I walked straight into the chair again, and I still cannot see it on the map.
+38       5.57 s 44100 Hz  I checked the shelf, the bench and the floor. And your glasses are not in this room.
+39       2.79 s 44100 Hz  You're back. I kept the light on by the door for you.
+40       3.16 s 44100 Hz  Don't wake him. I'll fold the legs down and stay where I am.
+ref  /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility/ref.tsv (40 utterances)
+hyp  /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility/hyps.tsv (tsv)
+out  /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility/per_utt.csv
+hyp records: 40 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=all utts=40 N=701 S=3 I=0 D=2 errors=5 WER=0.0071 (0.71%)
+
+WER 0.71% over 40 manifest items, 40 of them with audio (701 ref words)
+    neutral 1.01%   emotive 0.00%
+tags spoken aloud: 0 item(s) -
+wrote /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility

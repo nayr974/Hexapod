@@ -1,0 +1,34 @@
+=== CosyVoice 3 ready ===
+2026-09-05T18:54:10+00:00
+ready in 67 s from launch 2026-09-05T18:52:52 (torch.compile cache and page cache warm from the build agent's boots; its cold first boot was 3 m 40 s)
+--- resolved diffusion attention backend ---
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=173385)[0;0m [32mINFO[0m [90m09-05 18:53:48[0m [90m[platform.py:221][0m Defaulting to diffusion attention backend CUDNN_ATTN (Blackwell sm_121, cuDNN 92000)
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=173385)[0;0m [32mINFO[0m [90m09-05 18:53:48[0m [90m[selector.py:89][0m Resolved diffusion attention backend 'CUDNN_ATTN' for role='self' via platform default
+--- KV / memory lines ---
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4158640)[0;0m [32mINFO[0m [90m09-05 18:07:46[0m [90m[gpu_model_runner.py:5515][0m Model loading took 0.83 GiB memory and 5.388264 seconds
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=172993)[0;0m [32mINFO[0m [90m09-05 18:53:25[0m [90m[gpu_model_runner.py:5515][0m Model loading took 0.95 GiB memory and 1.773846 seconds
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=172993)[0;0m [32mINFO[0m [90m09-05 18:53:28[0m [90m[base.py:147][0m Available KV cache memory: 5.8 GiB (process-scoped)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=172993)[0;0m [32mINFO[0m [90m09-05 18:53:28[0m [90m[kv_cache_utils.py:1869][0m GPU KV cache size: 506,960 tokens, Maximum concurrency for 2,048 tokens per request: 247.54x
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=172993)[0;0m [32mINFO[0m [90m09-05 18:53:36[0m [90m[gpu_worker.py:804][0m Free memory on device (42.77/121.63 GiB) on startup. Desired GPU memory utilization is (0.0667, 8.11 GiB). Actual usage is 4.0 GiB for consumed memory (weights + non-torch), 1.06 GiB for peak activation, and -0.01 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=3136461893` (2.92 GiB) to fit into requested memory, or `--kv-cache-memory=40351540736` (37.58 GiB) to fully utilize gpu memory. Current kv cache memory in use is 5.8 GiB.
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=173385)[0;0m [32mINFO[0m [90m09-05 18:53:50[0m [90m[gpu_model_runner.py:5515][0m Model loading took 0.83 GiB memory and 1.446463 seconds
+--- pids ---
+172642 /home/ryan/venvs/cosyvoice/bin/python3 /home/ryan/venvs/cosyvoice/bin/vllm-omni serve FunAudioLLM/Fun-CosyVoice3-0.5B-2512 --omni --r
+172993 VLLM::StageEngineCoreProc_stage0_replica0_DP0
+173385 VLLM::StageEngineCoreProc_stage1_replica0_DP0
+173855 /bin/bash -c source <session-shell-snapshot.sh> 2>/dev/null || true && shopt -u extglob 
+173857 /bin/bash -c source <session-shell-snapshot.sh> 2>/dev/null || true && shopt -u extglob 
+--- nvidia-smi compute apps ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51505 MiB
+172642, 1424 MiB
+172993, 8518 MiB
+173385, 2345 MiB
+--- free -h ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        95Gi        18Gi       532Mi        10Gi        26Gi
+Swap:           15Gi        11Gi       4.1Gi
+MemFree:        18891972 kB
+MemAvailable:   27308344 kB
+SwapFree:        4282452 kB

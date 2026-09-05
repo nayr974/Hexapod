@@ -1,0 +1,53 @@
+[2026-09-05T18:21:17+00:00] engine=fish_omni adapter=adapters/fish_omni.py streaming=True rate=44100 emotion=tags rows=40 pace=9 tok/s out=/home/ryan/Repos/Hexapod/bench/05/runs/fish_omni
+    1/40 01                   sent  1  chunks   14  audio   1.58s  ttfa 0.507s  rtf 2.217  under 6/1.78s
+    2/40 02                   sent  1  chunks   17  audio   2.74s  ttfa 0.491s  rtf 2.168  under 6/3.31s
+    3/40 03                   sent  1  chunks   14  audio   1.86s  ttfa 0.505s  rtf 2.198  under 6/2.36s
+    4/40 04                   sent  1  chunks   17  audio   2.97s  ttfa 0.497s  rtf 2.163  under 7/3.56s
+    5/40 05                   sent  1  chunks   29  audio   7.01s  ttfa 0.505s  rtf 2.136  under 10/8.44s
+    6/40 06                   sent  2  chunks   61  audio  15.98s  ttfa 0.502s  rtf 1.215  under 11/3.71s
+    7/40 07                   sent  1  chunks   15  audio   2.18s  ttfa 0.497s  rtf 2.181  under 6/3.05s
+    8/40 08                   sent  2  chunks   57  audio  14.63s  ttfa 0.500s  rtf 1.303  under 11/4.86s
+    9/40 09                   sent  1  chunks   20  audio   4.18s  ttfa 0.503s  rtf 2.147  under 8/4.93s
+   10/40 10                   sent  1  chunks   17  audio   2.60s  ttfa 0.487s  rtf 2.171  under 6/3.31s
+   11/40 11                   sent  2  chunks   52  audio  12.72s  ttfa 0.493s  rtf 1.051  under 12/2.82s
+   12/40 12                   sent  1  chunks   20  audio   3.58s  ttfa 0.490s  rtf 2.153  under 7/4.58s
+   13/40 13                   sent  1  chunks   24  audio   5.57s  ttfa 0.495s  rtf 2.131  under 9/6.68s
+   14/40 14                   sent  2  chunks   18  audio   2.18s  ttfa 0.510s  rtf 2.297  under 8/2.92s
+   15/40 15                   sent  2  chunks   44  audio   9.43s  ttfa 0.499s  rtf 1.306  under 14/2.92s
+   16/40 16                   sent  2  chunks   47  audio  10.77s  ttfa 0.507s  rtf 1.129  under 11/2.86s
+   17/40 17                   sent  1  chunks   18  audio   3.39s  ttfa 0.488s  rtf 2.149  under 7/4.42s
+   18/40 18                   sent  2  chunks   21  audio   2.65s  ttfa 0.493s  rtf 2.189  under 9/3.53s
+   19/40 19                   sent  1  chunks   26  audio   6.13s  ttfa 0.492s  rtf 2.137  under 9/7.16s
+   20/40 20                   sent  1  chunks   18  audio   3.34s  ttfa 0.506s  rtf 2.156  under 7/4.33s
+   21/40 21                   sent  1  chunks   21  audio   4.60s  ttfa 0.505s  rtf 2.138  under 8/5.79s
+   22/40 22                   sent  2  chunks   16  audio   1.49s  ttfa 0.502s  rtf 1.546  under 4/0.39s
+   23/40 23                   sent  2  chunks   41  audio   8.41s  ttfa 0.512s  rtf 1.119  under 13/2.59s
+   24/40 24                   sent  1  chunks   24  audio   5.53s  ttfa 0.510s  rtf 2.138  under 9/6.61s
+   25/40 25                   sent  1  chunks   20  audio   3.76s  ttfa 0.495s  rtf 2.155  under 7/4.59s
+   26/40 26                   sent  2  chunks   29  audio   5.20s  ttfa 0.500s  rtf 2.235  under 12/6.84s
+   27/40 27                   sent  1  chunks   20  audio   3.85s  ttfa 0.507s  rtf 2.148  under 7/4.57s
+   28/40 28                   sent  1  chunks   20  audio   4.09s  ttfa 0.494s  rtf 2.148  under 8/4.75s
+   29/40 29                   sent  1  chunks   20  audio   3.90s  ttfa 0.505s  rtf 2.151  under 7/4.59s
+   30/40 30                   sent  1  chunks   23  audio   5.39s  ttfa 0.504s  rtf 2.140  under 9/6.33s
+   31/40 31                   sent  2  chunks   35  audio   5.67s  ttfa 0.497s  rtf 1.619  under 12/4.00s
+   32/40 32                   sent  1  chunks   17  audio   2.60s  ttfa 0.490s  rtf 2.173  under 6/3.31s
+   33/40 33                   sent  1  chunks   18  audio   3.30s  ttfa 0.496s  rtf 2.149  under 7/4.21s
+   34/40 34                   sent  1  chunks   24  audio   5.53s  ttfa 0.488s  rtf 2.129  under 9/6.58s
+   35/40 35                   sent  1  chunks   17  audio   2.65s  ttfa 0.496s  rtf 2.175  under 6/3.30s
+   36/40 36                   sent  2  chunks   24  audio   2.23s  ttfa 0.498s  rtf 1.413  under 4/0.51s
+   37/40 37                   sent  1  chunks   23  audio   4.78s  ttfa 0.502s  rtf 2.144  under 8/5.87s
+   38/40 38                   sent  1  chunks   24  audio   5.53s  ttfa 0.496s  rtf 2.131  under 9/6.58s
+   39/40 39                   sent  2  chunks   25  audio   2.88s  ttfa 0.508s  rtf 2.069  under 10/3.35s
+   40/40 40                   sent  2  chunks   25  audio   3.58s  ttfa 0.492s  rtf 2.166  under 10/4.17s
+engine            fish_omni (adapters/fish_omni.py)
+capability        streaming=True  native_rate=44100 Hz  emotion_control=tags  version=vllm-omni 0.28.0 / fishaudio/s2-pro
+items             40 (ok 40, error 0, no done 0, with audio 40, chunks 1015)
+audio             200.4 s synthesised, run wall 382.3 s, load 3.4 s
+TTFA              p50 0.498s  p95 0.510s  (n=40, min 0.487s, max 0.512s)
+RTF               p50 2.147  p95 2.218  (n=40)   generation-only p50 2.004
+underruns         40 of 40 items, 335 events, 170.457 s total gap  (engine 40 items / 289 events / 158.610 s; text pace 12 / 46 / 11.847 s)
+granularity       p50 92.9 ms  (min 92.8, max 92.9, n=40 items)
+pacing            sentence send late p50 0.000s max 0.000s
+listening set     40 WAV -> /home/ryan/Repos/Hexapod/bench/05/listen/fish_omni
+items             /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/items.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/summary.json

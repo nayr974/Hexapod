@@ -1,0 +1,21 @@
+{
+  "engine": "fish_omni",
+  "module": "fish_omni",
+  "load_s": 7.943,
+  "text": "Ready when you are.",
+  "chunks": 12,
+  "pcm_bytes": 98304,
+  "ttfa_s": 0.498,
+  "last_audio_s": 2.518,
+  "done": true,
+  "info": {
+    "name": "fish_omni",
+    "class": "FishOmniAdapter",
+    "module": "adapters.fish_omni",
+    "streaming": true,
+    "native_rate": 44100,
+    "emotion_control": "tags",
+    "version": "vllm-omni 0.28.0 / fishaudio/s2-pro",
+    "opts": {}
+  }
+}

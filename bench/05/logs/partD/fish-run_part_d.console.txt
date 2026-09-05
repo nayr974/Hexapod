@@ -1,0 +1,27 @@
+[2026-09-05T19:32:39+00:00] === task 05 Part D, engine=fish_omni -> /home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni ===
+[2026-09-05T19:32:39+00:00] PY=python3  PY_LOAD=/home/ryan/venvs/vllm/bin/python  turns=10 period=30s load_duration=750s
+[2026-09-05T19:32:39+00:00] tier health A=200 B=200
+[2026-09-05T19:32:39+00:00] engine 'fish_omni' server: http://127.0.0.1:8010 (host=127.0.0.1 port=8010)
+[2026-09-05T19:32:39+00:00] engine 'fish_omni' HTTP: 200
+[2026-09-05T19:32:39+00:00] tier health A=200 B=200
+[2026-09-05T19:32:39+00:00] sampler 1 Hz pid 262996 -> /home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/with-load/gpu.csv
+[2026-09-05T19:32:40+00:00] r6 load pid 263053, 750s -> /home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/with-load/load
+[2026-09-05T19:32:50+00:00] settling 30s under load
+[2026-09-05T19:33:20+00:00] turns: with-load (10 x 30s) -> /home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/with-load
+[2026-09-05T19:38:28+00:00] turns: with-load rc=0
+[2026-09-05T19:38:31+00:00] load stopped
+[2026-09-05T19:38:31+00:00] 60 s idle
+[2026-09-05T19:39:31+00:00] tier health A=200 B=200
+[2026-09-05T19:39:31+00:00] sampler 1 Hz pid 280888 -> /home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/idle/gpu.csv
+[2026-09-05T19:39:32+00:00] turns: idle (10 x 30s) -> /home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/idle
+[2026-09-05T19:44:27+00:00] turns: idle rc=0
+[2026-09-05T19:44:27+00:00] tier health A=200 B=200
+[2026-09-05T19:44:27+00:00] sampler 1 Hz pid 295523 -> /home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/no-tts-with-load/gpu.csv
+[2026-09-05T19:44:28+00:00] r6 load pid 295580, 750s -> /home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/no-tts-with-load/load
+[2026-09-05T19:44:38+00:00] settling 30s under load
+[2026-09-05T19:45:08+00:00] turns: no-tts-with-load (10 x 30s) -> /home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/no-tts-with-load
+[2026-09-05T19:49:41+00:00] turns: no-tts-with-load rc=0
+[2026-09-05T19:49:44+00:00] load stopped
+[2026-09-05T19:49:44+00:00] writing /home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/SUMMARY.md
+/home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/SUMMARY.md
+[2026-09-05T19:49:44+00:00] === Part D for fish_omni complete (rc=0) -> /home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/SUMMARY.md ===

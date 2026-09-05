@@ -1,0 +1,13 @@
+=== 2026-09-05T17:29:10+00:00 download model+voices, repo onnx-community/Kokoro-82M-v1.0-ONNX rev 1939ad2a8e416c0acfeecc08a694d14ef25f2231 ===
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+downloaded 58 files
+sha256 8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb  325532232  onnx/model.onnx
+sha256 df34b4f930b23447cd4dc410fabfb42eb3f24e803e6c3f97d618fb359380a36f  44  config.json
+sha256 77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34  3497  tokenizer.json
+sha256 d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b  522240  voices/af_heart.bin
+model at: /home/ryan/.cache/huggingface/hub/models--onnx-community--Kokoro-82M-v1.0-ONNX/snapshots/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model.onnx
+
+real	1m7.006s
+user	0m1.003s
+sys	0m0.632s
+=== 2026-09-05T17:30:17+00:00 done ===

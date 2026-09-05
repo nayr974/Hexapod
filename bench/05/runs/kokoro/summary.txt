@@ -1,0 +1,10 @@
+engine            kokoro (adapters/kokoro.py)
+capability        streaming=False  native_rate=24000 Hz  emotion_control=none  version=kokoro-onnx 0.6.1 / onnxruntime-gpu 1.29.0 / Kokoro-82M v1.0
+items             40 (ok 40, error 0, no done 0, with audio 40, chunks 54)
+audio             184.3 s synthesised, run wall 50.7 s, load 1.0 s
+TTFA              p50 0.085s  p95 0.162s  (n=40, min 0.048s, max 0.428s)
+RTF               p50 0.030  p95 0.472  (n=40)   generation-only p50 0.000
+underruns         5 of 40 items, 5 events, 2.569 s total gap  (engine 0 items / 0 events / 0.000 s; text pace 5 / 5 / 2.569 s)
+granularity       p50 3040.0 ms  (min 981.3, max 6741.3, n=40 items)  [one WAV per sentence]
+pacing            sentence send late p50 0.000s max 0.000s
+listening set     40 WAV -> /home/ryan/Repos/Hexapod/bench/05/listen/kokoro

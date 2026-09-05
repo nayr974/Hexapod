@@ -1,0 +1,5 @@
+file,seconds,rate_in,cosine
+noseed-1.wav,6.320,24000,0.8601
+noseed-2.wav,7.840,24000,0.8849
+seed-1.wav,7.040,24000,0.8182
+seed-2.wav,8.800,24000,0.8631

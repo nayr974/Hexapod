@@ -1,0 +1,24 @@
+=== 2026-09-05T17:48:31+00:00 Tier A 0.50 -> 0.45 (task 05 brief fallback; Fish stage 1 could not create its CUDA context) ===
+--- before: free / MemFree / tier A cmdline ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        83Gi        26Gi       291Mi        13Gi        38Gi
+Swap:           15Gi        11Gi       4.8Gi
+MemFree:        27596916 kB
+MemAvailable:   40287280 kB
+/home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt {"image":4} 
+--- kill 2167803 ---
+gone at 2026-09-05T17:48:44+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        25Gi        84Gi       199Mi        13Gi        96Gi
+Swap:           15Gi       6.4Gi       9.6Gi
+MemFree:        88181520 kB
+MemAvailable:   100872960 kB
+detached: pgid 4086353 -> bench/05/logs/vllm-a-step7-nospec-045.log
+--- tier A ready 2026-09-05T17:52:48+00:00, PID 4086353, gmu 0.45 ---
+(EngineCore pid=4087293) INFO 09-05 17:52:09 [kv_cache_utils.py:1869] GPU KV cache size: 776,874 tokens, Maximum concurrency for 65,536 tokens per request: 11.85x
+(EngineCore pid=4087293) INFO 09-05 17:52:13 [gpu_worker.py:804] Free memory on device (93.4/121.63 GiB) on startup. Desired GPU memory utilization is (0.45, 54.73 GiB). Actual usage is 25.12 GiB for consumed memory (weights + non-torch), 2.35 GiB for peak activation, and 0.41 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=28680456909` (26.71 GiB) to fit into requested memory, or `--kv-cache-memory=70197872128` (65.38 GiB) to fully utilize gpu memory. Current kv cache memory in use is 27.27 GiB.
+(EngineCore pid=4087293) INFO 09-05 17:52:14 [core.py:347] init engine (profile, create kv cache, warmup model) took 58.98 s (compilation: 8.86 s)
+--- warmup ---
+warmup interactive16k status=200   9.88s prompt_tokens=15352 completion_tokens=32
+warmup small        status=200   0.75s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   2.90s prompt_tokens=1041 completion_tokens=24

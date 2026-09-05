@@ -1,0 +1,9 @@
+engine            qwen3_tts (adapters/qwen3_tts.py)
+capability        streaming=True  native_rate=24000 Hz  emotion_control=style_prompt  version=vllm-omni 0.28.0 / Qwen/Qwen3-TTS-12Hz-1.7B-Base @ fd4b25438912
+items             40 (ok 40, error 0, no done 0, with audio 40, chunks 636)
+audio             227.8 s synthesised, run wall 129.7 s, load 5.0 s
+TTFA              p50 0.240s  p95 0.261s  (n=40, min 0.231s, max 0.284s)
+RTF               p50 0.470  p95 0.664  (n=40)   generation-only p50 0.410
+underruns         3 of 40 items, 3 events, 0.620 s total gap  (engine 2 items / 2 events / 0.199 s; text pace 1 / 1 / 0.421 s)
+granularity       p50 170.5 ms  (min 170.5, max 170.5, n=40 items)
+pacing            sentence send late p50 0.000s max 0.001s

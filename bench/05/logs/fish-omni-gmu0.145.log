@@ -1,0 +1,26 @@
+==============================================================
+task 05 part C  fish s2-pro on vLLM-Omni
+when     : 2026-09-05T18:03:32+00:00
+host     : gx10-1  kernel 6.17.0-1032-nvidia
+driver   : 580.173.02, NVIDIA GB10, 12.1
+venv     : /home/ryan/venvs/vllm-omni
+versions : vllm-omni 0.28.0 vllm 0.28.0 torch 2.13.0+cu130
+model    : fishaudio/s2-pro @ 1de9996b6be38b745688de084d87a5633f714e4e
+endpoint : http://127.0.0.1:8010/v1/audio/speech
+gmu      : 0.145 total across 2 stages
+free     : MemFree:        22187244 kB
+--------------------------------------------------------------
+COMMAND: /home/ryan/venvs/vllm-omni/bin/vllm-omni serve fishaudio/s2-pro --omni --revision 1de9996b6be38b745688de084d87a5633f714e4e --host 127.0.0.1 --port 8010 --deploy-config /home/ryan/Repos/Hexapod/bench/05/logs/fish-deploy-gmu0.145-ctx4096.yaml --trust-remote-code 
+==============================================================
+task 05 part C  fish s2-pro on vLLM-Omni
+when     : 2026-09-05T18:13:30+00:00
+host     : gx10-1  kernel 6.17.0-1032-nvidia
+driver   : 580.173.02, NVIDIA GB10, 12.1
+venv     : /home/ryan/venvs/vllm-omni
+versions : vllm-omni 0.28.0 vllm 0.28.0 torch 2.13.0+cu130
+model    : fishaudio/s2-pro @ 1de9996b6be38b745688de084d87a5633f714e4e
+endpoint : http://127.0.0.1:8010/v1/audio/speech
+gmu      : 0.145 total across 2 stages
+free     : MemFree:         3712936 kB
+--------------------------------------------------------------
+COMMAND: /home/ryan/venvs/vllm-omni/bin/vllm-omni serve fishaudio/s2-pro --omni --revision 1de9996b6be38b745688de084d87a5633f714e4e --host 127.0.0.1 --port 8010 --deploy-config /home/ryan/Repos/Hexapod/bench/05/logs/fish-deploy-gmu0.145-ctx4096.yaml --trust-remote-code 

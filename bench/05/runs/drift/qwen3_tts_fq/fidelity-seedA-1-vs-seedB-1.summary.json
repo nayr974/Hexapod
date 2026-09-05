@@ -1,0 +1,17 @@
+{
+  "device": "cuda",
+  "floor": null,
+  "floor_file": null,
+  "items_dir": "$SCRATCH/fidpair",
+  "load_s": 3.67,
+  "max": 0.8981338143348694,
+  "mean": 0.8981338143348694,
+  "min": 0.8981338143348694,
+  "model": "nvidia/speakerverification_en_titanet_large",
+  "n": 1,
+  "n_failed": 0,
+  "p50": 0.8981338143348694,
+  "ref": "/home/ryan/Repos/Hexapod/bench/05/runs/drift/qwen3_tts_fq/seedA-1.wav",
+  "ref_seconds": 6.16,
+  "revision": "0dc382f40121a5fbd34db10a2bb04d826c2be6a8"
+}

@@ -1,0 +1,13 @@
+=== 2026-09-05T17:35:18+00:00 preconditions ===
+port 8000 /health -> 200
+port 8004 /health -> 200
+--- PIDs ---
+1176880 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 8004 --served-model-name tier-b --revision
+2167803 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a 
+4057580 /bin/bash -c source <session-shell-snapshot.sh> 2>/dev/null || true && shopt -u extglob 2>/dev/null || true
+4057582 /bin/bash -c source <session-shell-snapshot.sh> 2>/dev/null || true && shopt -u extglob 2>/dev/null || true
+--- free ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        83Gi        30Gi       291Mi       8.9Gi        38Gi
+Swap:           15Gi        11Gi       4.8Gi
+MemFree:        32073576 kB

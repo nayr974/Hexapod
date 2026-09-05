@@ -1,0 +1,13 @@
+=== 2026-09-05T17:33:10+00:00 third-CUDA-context probe (task 04 precondition) ===
+--- free -h before ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        83Gi        30Gi       291Mi       8.6Gi        38Gi
+Swap:           15Gi        11Gi       4.8Gi
+MemFree:        32423348 kB
+OK context created in 0.22 s; mem_get_info free=30.37 GiB total=121.63 GiB
+--- free -h after ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        83Gi        30Gi       291Mi       8.6Gi        38Gi
+Swap:           15Gi        11Gi       4.8Gi
+MemFree:        32440740 kB
+=== 2026-09-05T17:33:11+00:00 ===

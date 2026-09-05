@@ -1,0 +1,8 @@
+### download t0 2026-09-05T17:51:42+00:00
+++ /home/ryan/venvs/qwen3-tts/bin/hf download Qwen/Qwen3-TTS-12Hz-1.7B-Base --revision fd4b254389122332181a7c3db7f27e918eec64e3
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+path=/home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3
+++ /home/ryan/venvs/qwen3-tts/bin/hf download Qwen/Qwen3-TTS-Tokenizer-12Hz --revision 7dd38ad4e9bad454aae9cd937d0cd577604fe229
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+path=/home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-Tokenizer-12Hz/snapshots/7dd38ad4e9bad454aae9cd937d0cd577604fe229
+exit=0 2026-09-05T17:52:16+00:00

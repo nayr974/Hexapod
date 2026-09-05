@@ -1,0 +1,22 @@
+engine=qwen3_tts
+outdir=/home/ryan/Repos/Hexapod/bench/05/runs/partD/qwen3_tts
+started=2026-09-05T19:53:36+00:00
+py=python3
+py_load=/home/ryan/venvs/vllm/bin/python
+turns=10
+period=30
+idle=60
+settle=30
+slack=420
+load_duration=750
+extra_turn_args=
+adapter_opt=
+
+bench/03/loadgen.py r6 flags, run AS IS: loadgen has no option to
+disable its interactive stream (--route takes ambient|scene|floor only;
+interactive=a is accepted and ignored, interactive=b is refused; the
+interactive period is the constant PERIOD_INTERACTIVE, not a flag). So this
+arm's background load is ambient + scene on Tier A, floor on Tier B, AND
+loadgen's own 30 s interactive fire (priority 0, 150 tokens) on Tier A, which
+is additional load beyond 'ambient only'. Command:
+  /home/ryan/venvs/vllm/bin/python bench/03/loadgen.py --model tier-a --route ambient=a --route scene=a --route floor=b --interactive-tail-tokens 500 --align-prefix 1600 --priority-mode send --duration 750 --floor-deadline 30 --tier-b-base-url http://127.0.0.1:8004/v1 --tier-b-model tier-b

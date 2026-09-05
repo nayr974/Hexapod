@@ -1,0 +1,20 @@
+{
+  "adapter": "nemo_speech_tdt",
+  "audio_s": 28.01,
+  "corpus": "/home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv",
+  "decode_s": 0.829,
+  "info": {
+    "class": "NemoSpeechTDT",
+    "emits_eou": false,
+    "module": "adapters.nemo_speech",
+    "name": "nemo_speech_tdt",
+    "opts": {},
+    "streaming": false,
+    "version": "NeMo-Speech.cpp nemo-speech-asr 0.1.0 | parakeet-tdt-0.6b-v3.q8_0.gguf | cuda:0"
+  },
+  "load_s": 0.274,
+  "n_items": 3,
+  "ref_words": 66,
+  "rtf": 0.0296,
+  "wer": 0.01515
+}

@@ -1,0 +1,161 @@
+{
+  "schema": "bench05-tts-summary/1",
+  "counts": {
+    "items": 3,
+    "ok": 3,
+    "error": 0,
+    "timed_out": 0,
+    "with_audio": 3,
+    "chunks": 15
+  },
+  "audio_s_total": 7.6,
+  "streaming": true,
+  "metrics": {
+    "ttfa_s": {
+      "n": 3,
+      "p50": 0.188935,
+      "p95": 0.189497,
+      "mean": 0.188941,
+      "min": 0.188327,
+      "max": 0.18956
+    },
+    "rtf": {
+      "n": 3,
+      "p50": 0.484423,
+      "p95": 0.503379,
+      "mean": 0.481868,
+      "min": 0.455697,
+      "max": 0.505485
+    },
+    "rtf_gen": {
+      "n": 3,
+      "p50": 0.403215,
+      "p95": 0.405218,
+      "mean": 0.398812,
+      "min": 0.387781,
+      "max": 0.40544
+    },
+    "underruns": {
+      "items": 3,
+      "items_total": 3,
+      "events": 3,
+      "total_gap_s": 1.699802,
+      "engine_items": 3,
+      "engine_events": 3,
+      "engine_gap_s": 1.699802,
+      "text_pace_items": 0,
+      "text_pace_events": 0,
+      "text_pace_gap_s": 0.0
+    },
+    "granularity_ms": {
+      "n": 3,
+      "p50": 170.521,
+      "p95": 302.65225,
+      "mean": 219.4515,
+      "min": 170.5,
+      "max": 317.3335
+    },
+    "granularity_is_sentence": false,
+    "pacing": {
+      "send_late_s_max": {
+        "n": 3,
+        "p50": 0.0,
+        "p95": 0.0,
+        "mean": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    }
+  },
+  "engine": "qwen3_tts",
+  "adapter_module": "adapters/qwen3_tts.py",
+  "adapter": {
+    "name": "qwen3_tts",
+    "class": "Qwen3TTSAdapter",
+    "module": "adapters.qwen3_tts",
+    "streaming": true,
+    "native_rate": 24000,
+    "emotion_control": "style_prompt",
+    "version": "vllm-omni 0.28.0 / Qwen/Qwen3-TTS-12Hz-1.7B-Base @ fd4b25438912",
+    "opts": {},
+    "load_info": {
+      "ref_wav": "/home/ryan/Repos/Hexapod/bench/05/ref/voice.wav",
+      "model_revision": "fd4b254389122332181a7c3db7f27e918eec64e3",
+      "tokenizer_repo": "Qwen/Qwen3-TTS-Tokenizer-12Hz",
+      "tokenizer_revision": "7dd38ad4e9bad454aae9cd937d0cd577604fe229",
+      "served_models": [
+        "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
+      ],
+      "language": "English",
+      "native_rate": 24000,
+      "probe_wav_bytes": 80684,
+      "probe_audio_s": 1.68,
+      "warmup_pcm_bytes": 72960
+    },
+    "tag_table": {
+      "happy": "speak happily, warm and bright",
+      "super happy": "speak with bright, delighted happiness, energetic and warm",
+      "sad": "speak sadly, subdued",
+      "very sad": "speak with deep sadness, heavy and quiet",
+      "surprised": "sound surprised",
+      "shocked": "sound shocked and startled, urgent",
+      "whisper": "whisper softly",
+      "whispers": "whisper softly",
+      "laughing": "laughing",
+      "chuckle": "laughing lightly",
+      "sighs": "sighing, weary",
+      "sigh": "sighing, weary",
+      "exhale": "sighing, weary",
+      "excited": "excited, energetic",
+      "excited tone": "excited, energetic",
+      "angry": "speak angrily, firm and clipped",
+      "very angry": "speak with sharp anger, hard and clipped",
+      "thoughtful": "speak thoughtfully, considered and unhurried",
+      "very affectionate": "speak warmly and affectionately, gentle and close",
+      "very curious": "sound curious and inquisitive",
+      "curious": "sound curious and inquisitive"
+    },
+    "pause_ms": {
+      "pause_ms": 400,
+      "short_pause_ms": 250,
+      "long_pause_ms": 700
+    }
+  },
+  "manifest": "/home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv",
+  "limit": 3,
+  "paced": true,
+  "pace": {
+    "tok_per_s": 9.0,
+    "words_per_token": 0.75,
+    "count": "plain"
+  },
+  "prebuffer_s": 0.1,
+  "underrun_eps_s": 0.0,
+  "gap_s": 0.5,
+  "poll_ms": 5.0,
+  "done_timeout_s": 60.0,
+  "started_iso": "2026-09-05T19:07:13+00:00",
+  "ended_iso": "2026-09-05T19:07:18+00:00",
+  "wall_s": 4.627,
+  "load_s": 4.768,
+  "listen_dir": "/home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts-smoke/listen",
+  "wav_written": 3,
+  "host": "gx10-1",
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "bench/05/tts_feed.py",
+    "--engine",
+    "qwen3_tts",
+    "--manifest",
+    "bench/05/text/manifest.tsv",
+    "--limit",
+    "3",
+    "--out",
+    "bench/05/runs/qwen3_tts-smoke",
+    "--listen-dir",
+    "bench/05/runs/qwen3_tts-smoke/listen"
+  ],
+  "note": null,
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts-smoke/items.jsonl"
+}

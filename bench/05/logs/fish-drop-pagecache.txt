@@ -1,0 +1,3 @@
+fadvise DONTNEED on 24 files, 65.7 GiB of file
+MemFree  4.7 -> 39.2 GiB
+Cached   36.4 -> 2.0 GiB

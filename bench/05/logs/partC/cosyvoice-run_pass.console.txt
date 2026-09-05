@@ -1,0 +1,12 @@
+[2026-09-05T18:54:22+00:00] manifest /home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv: 40 items; listening set -> /home/ryan/Repos/Hexapod/bench/05/listen/cosyvoice
+[2026-09-05T18:54:22+00:00] free -h before -> /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice/free-before.txt
+[2026-09-05T18:54:22+00:00] starting gpu_sample.sh 3600s -> /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice/gpu.csv
+[2026-09-05T18:54:23+00:00] tts_feed: engine=cosyvoice args: --note task05 PartC full paced pass, CosyVoice 3 on vLLM-Omni :8011 gmu0.10 seqs4 ccf15 pgid 172642, adapters fixed (odd-byte carry + ordered worker)
+[2026-09-05T18:57:11+00:00] tts_feed exited rc=0 (log /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice/tts_feed.log)
+[2026-09-05T18:57:11+00:00] sampler stopped, 169 samples
+[2026-09-05T18:57:11+00:00] free -h after -> /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice/free-after.txt
+[2026-09-05T18:57:11+00:00] fidelity.py on /home/ryan/Repos/Hexapod/bench/05/listen/cosyvoice
+[2026-09-05T18:57:17+00:00] fidelity rc=0 -> /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice/fidelity.txt
+[2026-09-05T18:57:17+00:00] intelligibility.py on /home/ryan/Repos/Hexapod/bench/05/listen/cosyvoice
+[2026-09-05T18:57:19+00:00] intelligibility rc=0 -> /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice/intelligibility.txt
+[2026-09-05T18:57:19+00:00] pass-summary -> /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice/pass-summary.txt

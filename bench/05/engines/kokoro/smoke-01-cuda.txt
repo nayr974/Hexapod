@@ -1,0 +1,44 @@
+=== 2026-09-05T17:31:13+00:00 smoke test ===
+$ free -h (before)
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        83Gi        31Gi       291Mi       7.5Gi        37Gi
+Swap:           15Gi        11Gi       4.8Gi
+
+$ ONNX_PROVIDER=CUDAExecutionProvider KOKORO_LOG_LEVEL=debug /home/ryan/venvs/kokoro/bin/python bench/05/engines/kokoro/smoke.py
+[mem start] MemFree=32368MiB MemAvailable=38802MiB Cached=6833MiB SwapFree=4956/16383MiB
+onnxruntime 1.29.0 device GPU
+available providers: ['CUDAExecutionProvider', 'CPUExecutionProvider']
+CUDA primary context created on a 1-node graph in 0.554s; providers=['CUDAExecutionProvider', 'CPUExecutionProvider']
+[mem after-cuda-context] MemFree=31908MiB MemAvailable=38415MiB Cached=6949MiB SwapFree=4956/16383MiB
+[0;93m2026-09-05 17:31:14.510030765 [W:onnxruntime:, transformer_memcpy.cc:111 ApplyImpl] 17 Memcpy nodes are added to the graph main_graph for CUDAExecutionProvider. It might have negative impact on performance (including unable to run CUDA graph). Set session_options.log_severity_level=1 to see the detail logs before this message.[m
+[0;93m2026-09-05 17:31:14.516190284 [W:onnxruntime:, session_state.cc:1398 VerifyEachNodeIsAssignedToAnEp] Some nodes were not assigned to the preferred execution providers which may or may not have an negative impact on performance. e.g. ORT explicitly assigns shape related ops to CPU to improve perf.[m
+[0;93m2026-09-05 17:31:14.516198348 [W:onnxruntime:, session_state.cc:1400 VerifyEachNodeIsAssignedToAnEp] Rerunning with verbose output on a non-minimal build will show node assignments.[m
+[1;31m2026-09-05 17:31:14.623167370 [E:onnxruntime:, inference_session.cc:2879 operator()] Exception during initialization: /onnxruntime_src/onnxruntime/core/providers/cuda/cuda_kernel.h:272 static cudnnContext* onnxruntime::cuda::CudaKernel::RequireCudnnHandle(cudnnHandle_t) [ONNXRuntimeError] : 9 : NOT_IMPLEMENTED : cuDNN is unavailable or disabled for CUDA Execution Provider: dlopen failed for libcudnn.so: libcudnn.so: cannot open shared object file: No such file or directory
+[m
+Traceback (most recent call last):
+  File "/home/ryan/Repos/Hexapod/bench/05/engines/kokoro/smoke.py", line 62, in <module>
+    k = Kokoro(MODEL, VOICES)
+        ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ryan/venvs/kokoro/lib/python3.12/site-packages/kokoro_onnx/__init__.py", line 37, in __init__
+    session=create_session(model_path),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ryan/venvs/kokoro/lib/python3.12/site-packages/kokoro_onnx/session.py", line 73, in create_session
+    return rt.InferenceSession(model_path, providers=providers)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ryan/venvs/kokoro/lib/python3.12/site-packages/onnxruntime/capi/onnxruntime_inference_collection.py", line 534, in __init__
+    self._create_inference_session(providers, provider_options, disabled_optimizers)
+  File "/home/ryan/venvs/kokoro/lib/python3.12/site-packages/onnxruntime/capi/onnxruntime_inference_collection.py", line 640, in _create_inference_session
+    sess.initialize_session(providers, provider_options, disabled_optimizers)
+onnxruntime.capi.onnxruntime_pybind11_state.NotImplemented: [ONNXRuntimeError] : 9 : NOT_IMPLEMENTED : Exception during initialization: /onnxruntime_src/onnxruntime/core/providers/cuda/cuda_kernel.h:272 static cudnnContext* onnxruntime::cuda::CudaKernel::RequireCudnnHandle(cudnnHandle_t) [ONNXRuntimeError] : 9 : NOT_IMPLEMENTED : cuDNN is unavailable or disabled for CUDA Execution Provider: dlopen failed for libcudnn.so: libcudnn.so: cannot open shared object file: No such file or directory
+
+
+real	0m1.754s
+user	0m2.191s
+sys	0m0.843s
+rc=1
+
+$ free -h (after)
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        83Gi        31Gi       291Mi       7.9Gi        38Gi
+Swap:           15Gi        11Gi       4.8Gi
+=== 2026-09-05T17:31:14+00:00 end ===

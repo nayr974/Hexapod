@@ -1,0 +1,56 @@
+This pass is INVALID and is kept only as the evidence for the bug it found.
+
+2026-09-05T18:21:14 -> 18:27:54, Fish s2-pro on :8010 (PID 4145281), 40/40
+items, no errors. Every number in it is real except the audio, and the audio is
+wrong on 36 of the 40 items.
+
+WHAT HAPPENED
+-------------
+`adapters/fish_omni.py` handed the harness the raw result of
+`resp.read1(65536)` on the server's `response_format="pcm"` body. That body is
+ONE CONTINUOUS PCM16 STREAM, and a socket read is not a sample boundary:
+read1() splits a 2-byte sample across two reads whenever the TCP framing says
+so. Measured on this server, one utterance's read sizes were
+
+    8186, 8198, 8186, 8198, 8186, 8198, 8186, 8198, 8186, 8198, 8186,
+    8198, 8185, 65536, 28679, 8186, 20486
+                ^^^^          ^^^^^  odd
+
+`tts_feed.py:497-499` treats each chunk as whole samples and, on an odd byte
+count, DROPS the trailing byte and counts it in `odd_byte_chunks`. Dropping one
+byte shifts every subsequent byte of the utterance by one, and PCM16 read one
+byte off its alignment is full-scale noise.
+
+THE PROOF, from this directory
+------------------------------
+`odd_byte_chunks` per item, from items.jsonl: 238 across the pass, and exactly
+four items have none -- 01, 14, 22, 36. Those four, and only those four, came
+out at ordinary speech level with no clipping:
+
+    01  -20.58 dBFS  peak 0.585  clip 0.000 %
+    14  -22.38 dBFS  peak 0.634  clip 0.000 %
+    22  -26.00 dBFS  peak 0.240  clip 0.000 %
+    36  -23.37 dBFS  peak 0.527  clip 0.000 %
+
+The other 36 sit at rms p50 -8.09 dBFS with peak 1.000 and clipping. A per-100
+ms level profile of 02 and 05 shows ordinary speech (-17 to -32 dBFS) up to the
+first odd read and a flat -5 dBFS from there to the end. Round-trip WER was
+65.19 % with 399 of the 457 errors being deletions, which is what a recogniser
+does with full-scale noise.
+
+The engine is not at fault: three back-to-back raw-HTTP streaming requests to
+the same server, concatenated without the per-chunk odd-byte drop, came back at
+-21.3 / -25.1 / -22.9 dBFS with no clipping.
+
+THE FIX
+-------
+`bench/05/logs/partC/adapter-oddbyte-fix.diff` -- each of the three vLLM-Omni
+streaming adapters (`fish_omni.py`, `cosyvoice.py`, `qwen3_tts.py`) now carries
+a trailing odd byte over to the next chunk, so every chunk it emits contains
+whole samples. Nothing else changed. The valid pass is `runs/fish_omni/`.
+
+WHAT IS STILL USABLE HERE
+-------------------------
+The timing columns, which do not depend on sample alignment: TTFA p50 0.498 s
+(p95 0.510), RTF p50 2.147 (rtf_gen 2.004), granularity p50 92.9 ms, 40/40
+items with audio, load 3.4 s. The rerun reproduces them.

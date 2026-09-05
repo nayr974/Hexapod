@@ -1,0 +1,20 @@
+=== box state before CosyVoice 3 serve ===
+2026-09-05T18:52:47+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        40Gi       254Mi       5.7Gi        44Gi
+Swap:           15Gi        11Gi       4.1Gi
+MemFree:        42903344 kB
+MemAvailable:   47043584 kB
+SwapFree:        4282192 kB
+--- servers up ---
+port 8000: 200
+port 8004: 200
+port 8010: 000
+no listener
+port 8011: 000
+no listener
+port 8012: 000
+no listener
+command: DETACH=1 bash bench/05/engines/cosyvoice/serve.sh   (GPU_MEM_UTIL=0.10 default, max_num_seqs 4, codec_chunk_frames 15, DIFFUSION_ATTENTION_BACKEND=TORCH_SDPA default)
+deploy   : /home/ryan/Repos/Hexapod/bench/05/logs/cosyvoice-deploy-gmu0.10-seqs4-ccf15.yaml  (stage0 0.0667 + stage1 0.0333 = 0.10, max_num_seqs 4, codec_chunk_frames 15)
+detached: pgid 172642 -> /home/ryan/Repos/Hexapod/bench/05/logs/cosyvoice-gmu0.10-sdpa.log

@@ -1,0 +1,23 @@
+=== tag-spoken detector check, both ways ===
+added at review, 2026-09-05; no GPU, no ASR: this exercises
+intelligibility.tag_flags() directly against the manifest.
+$ python3 -c 'import intelligibility as I; I.tag_flags(rows, hyps)'
+
+1. hypotheses = each item's own tag-stripped text_plain (all 40 items)
+   flagged: 0  -> none
+   the detector does not fire on clean speech.
+
+2. hypotheses = items 28, 30, 40 with their [tags] read aloud
+   item 28  word happy        hyp:  super happy  The whole loop ran clean,  laughing  which almost never happens on a Friday.
+   item 28  word laughing     hyp:  super happy  The whole loop ran clean,  laughing  which almost never happens on a Friday.
+   item 28  word super        hyp:  super happy  The whole loop ran clean,  laughing  which almost never happens on a Friday.
+   item 30  word sad          hyp:  sighs  The fan came back on,  sad  so you are going to have to speak up for the rest of the evening.
+   item 30  word sighs        hyp:  sighs  The fan came back on,  sad  so you are going to have to speak up for the rest of the evening.
+   item 40  word whisper      hyp:  whisper  Don't wake him. I'll fold the legs down and stay where I am.
+   flagged: ['28', '30', '40']
+
+3. the same over all 40: every one of the 15 emotive items flags,
+   no neutral item does -> ['26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40']
+
+The flag is a superset of real leakage; tags_spoken.csv prints the
+hypothesis beside text_plain so a reader can judge each one.

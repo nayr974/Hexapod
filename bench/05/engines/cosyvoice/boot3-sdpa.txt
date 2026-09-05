@@ -1,0 +1,8 @@
+=== boot 3: WITH DIFFUSION_ATTENTION_BACKEND=sdpa (the default) ===
+2026-09-05T18:04:16+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        79Gi        38Gi       257Mi       5.4Gi        42Gi
+Swap:           15Gi        10Gi       5.9Gi
+MemFree:        40046744 kB
+deploy   : /home/ryan/Repos/Hexapod/bench/05/logs/cosyvoice-deploy-gmu0.10-seqs4-ccf15.yaml  (stage0 0.0667 + stage1 0.0333 = 0.10, max_num_seqs 4, codec_chunk_frames 15)
+detached: pgid 4146390 -> /home/ryan/Repos/Hexapod/bench/05/logs/cosyvoice-gmu0.10-sdpa.log

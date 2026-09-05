@@ -1,0 +1,43 @@
+=== stopping Fish s2-pro (:8010) after its pass ===
+2026-09-05T18:52:10+00:00
+--- nvidia-smi compute apps, ours, before the stop ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51505 MiB
+4146708, 14360 MiB
+4153327, 1583 MiB
+--- peak RSS of the three Fish processes (VmHWM) ---
+pid 4145281 VmHWM: VmHWM:	 1799732 kB
+pid 4146708 VmHWM: VmHWM:	 8971228 kB
+pid 4153327 VmHWM: VmHWM:	 5638208 kB
+--- free -h before ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        96Gi        20Gi       417Mi       5.8Gi        24Gi
+Swap:           15Gi        14Gi       1.3Gi
+MemFree:        21950348 kB
+MemAvailable:   26090996 kB
+SwapFree:        1389068 kB
+--- after kill 4145281 ---
+2026-09-05T18:52:22+00:00
+4145281 /home/ryan/venvs/vllm-omni/bin/python3 /home/ryan/venvs/vllm-omni/bin/vllm-omni serve fishaudio/s2-pro --omni --revision 1de9996b6be38b745688de084d87a5633f714e4e --host 127.0.0.1 --port 8010 --deploy-config /home/ryan/Repos/Hexapod/bench/05/logs/fish-deploy-gmu0.145-ctx4096.yaml --trust-remote-code
+port 8010: 000
+no listener
+--- free -h after ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        77Gi        39Gi       255Mi       5.7Gi        43Gi
+Swap:           15Gi        12Gi       3.5Gi
+MemFree:        41912868 kB
+MemAvailable:   46052928 kB
+SwapFree:        3682696 kB
+--- tiers still up ---
+port 8000 health: 200
+port 8004 health: 200
+--- 20 s after kill ---
+2026-09-05T18:52:38+00:00
+all three Fish processes gone
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        40Gi       254Mi       5.7Gi        44Gi
+Swap:           15Gi        11Gi       4.1Gi
+MemFree:        42924860 kB
+SwapFree:        4282156 kB

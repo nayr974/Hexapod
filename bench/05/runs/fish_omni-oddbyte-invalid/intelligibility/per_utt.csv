@@ -1,0 +1,41 @@
+id,duration_s,under_8s,n_ref,n_hyp,sub,ins,del,errors,wer,missing_hyp,ref_norm,hyp_norm
+01,1.579,,6,6,0,0,0,0,0.000000,0,got it im on my way,got it im on my way
+02,2.740,,8,5,0,0,3,3,0.375000,0,yes i can see the workbench from here,yes i can see here
+03,1.858,,9,7,0,0,2,2,0.222222,0,which of those two is the one you meant,which of those two is the one
+04,2.972,,11,8,0,0,3,3,0.272727,0,should i pick the near one or the one behind it,should i pick the near one behind it
+05,7.012,,21,5,0,0,16,16,0.761905,0,the front left leg is reporting a slightly higher current than the others but it is still inside the normal band,the front left leg is
+06,15.975,,45,16,9,0,29,38,0.844444,0,i keep two maps a rough one that updates every few seconds and a careful one that only updates when i stand still when you ask me where something is i answer from the careful one which is why i sometimes pause before i reply,i keep two maps when you ask ask me once where to stand oh stand still
+07,2.183,,9,4,0,0,5,5,0.555556,0,that one is charging so i left it alone,that one is charging
+08,14.628,,47,13,6,0,34,40,0.851064,0,my hearing works better when the fan is off because the fan sits right under the microphone and it fills the low end if you hear me asking you to repeat things all evening that is usually the reason and closing the lid helps more than shouting,my hearing works better if you hear better let me ask my best
+09,4.180,,17,4,0,0,13,13,0.764706,0,i can do that but it will take me a minute to turn around in this corner,i can do that
+10,2.601,,9,3,0,0,6,6,0.666667,0,okay moving to the left side of the room,okay moving to
+11,12.724,,43,16,6,0,27,33,0.767442,0,the short version is that the left rear leg calibrates about two millimetres low so every time i plant it the body leans a little it is small enough that walking hides it and obvious the moment i try to stand perfectly still,the short version is it is small enough that were going to be able to do
+12,3.576,,15,7,0,0,8,8,0.533333,0,there are three people in the room and only one of them is facing me,there are three people in the room
+13,5.573,,23,8,3,0,15,18,0.782609,0,i can reach the top shelf if i stand on the ramp but i would rather not carry anything while i do it,i can reach the top shift oh and
+14,2.183,,8,8,0,0,0,0,0.000000,0,done the battery is back on the charger,done the battery is back on the charger
+15,9.427,,31,14,4,0,17,21,0.677419,0,i can hear you fine from across the room as long as nobody is running water the sink is louder than a conversation and my microphone does not know the difference,i can hear you fine for the sink is loud and my button prince
+16,10.774,,44,10,3,0,34,37,0.840909,0,the reason i stopped is that the floor sensor lost the edge of the mat and i would rather not guess where the drop is if you nudge the mat back into place i can pick the path up again without a full rescan,the reason i stop if you nudge the match matchkin
+17,3.390,,11,5,0,0,6,6,0.545455,0,is this a good time or should i come back later,is this a good time
+18,2.647,,9,7,2,0,2,4,0.444444,0,understood ill keep the camera pointed at the door,understood ill keep the camera pointing towards
+19,6.130,,19,9,3,0,10,13,0.684211,0,the charger is plugged in the light is green and the last full cycle finished about an hour ago,the charger is plugged in last for a go
+20,3.344,,13,7,0,0,6,6,0.461538,0,do you want me to follow you or wait here and keep watch,do you want me to follow you
+21,4.597,,19,7,1,0,12,13,0.684211,0,the map is a little stale on that side so i would rather walk it again before i answer,the map is a little sticky so
+22,1.486,,7,6,3,0,1,4,0.571429,0,i hear you give me a second,i he give your mew second
+23,8.406,,37,9,1,0,28,29,0.783784,0,i did not move because the path i wanted crosses the cable run and i have caught a foot on that before give me a moment and i will take the long way around the table instead,i did not move but give me a moment
+24,5.526,,20,6,0,0,14,14,0.700000,0,right now the room is twenty one degrees and the fan on the compute box has not come on yet,right now the room is not
+25,3.762,,13,11,2,1,3,6,0.461538,0,i stopped recording when you left and started again when you came back,i stopped recording when you finished it and started recording back
+26,5.201,,17,10,1,0,7,8,0.470588,0,i dropped it i had it balanced and then the leg gave out and i am sorry,i dropped it i had it balanced and i think
+27,3.854,,12,9,0,0,3,3,0.250000,0,i think i have seen that before but i cannot place where,i think i have seen that before but where
+28,4.087,,12,7,0,0,5,5,0.416667,0,the whole loop ran clean which almost never happens on a friday,the whole loop ran on a friday
+29,3.901,,12,4,0,0,8,8,0.666667,0,give me a second i think the answer is behind the door,give me a second
+30,5.387,,20,4,2,0,16,18,0.900000,0,the fan came back on so you are going to have to speak up for the rest of the evening,the fan can be
+31,5.666,,22,12,1,1,11,13,0.590909,0,i like it when you sit down here to work it is the only time i get to watch something happen slowly,i like it when you s it is its the only time
+32,2.601,,9,6,0,0,3,3,0.333333,0,what is that noise coming from under the table,what is that noise coming from
+33,3.297,,11,4,0,0,7,7,0.636364,0,i have asked twice now and the door is still blocked,i have asked twice
+34,5.526,,16,6,2,1,11,14,0.875000,0,you asked me that four times today and i gave you a different answer every time,heh you asked me to say
+35,2.647,,7,5,0,0,2,2,0.285714,0,there is somebody standing right behind you,there is somebody standing you
+36,2.229,,11,8,5,0,3,8,0.727273,0,wait is that the new leg can i try it now,wait can i ch it try that now
+37,4.783,,16,5,0,0,11,11,0.687500,0,i walked straight into the chair again and i still cannot see it on the map,i walked straight into the
+38,5.526,,17,4,1,0,13,14,0.823529,0,i checked the shelf the bench and the floor and your glasses are not in this room,i check the shelf
+39,2.879,,12,9,0,0,3,3,0.250000,0,youre back i kept the light on by the door for you,youre back i kept the light on by the
+40,3.576,,13,11,0,0,2,2,0.153846,0,dont wake him ill fold the legs down and stay where i am,dont wake him ill fold the legs down where i am

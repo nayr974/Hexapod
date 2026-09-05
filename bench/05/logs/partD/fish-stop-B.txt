@@ -1,0 +1,38 @@
+=== stopping Fish s2-pro (:8010) after the addendum-(B) utilisation measurement ===
+2026-09-05T20:19:36+00:00
+ 20:19:36 up 1 day, 14:48,  4 users,  load average: 0.29, 0.74, 0.88
+-- nvidia-smi compute apps before --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51741 MiB
+364189, 14360 MiB
+365079, 1451 MiB
+-- free -h before --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       100Gi       8.9Gi       403Mi        14Gi        21Gi
+Swap:           15Gi        12Gi       3.3Gi
+MemFree:         9342876 kB
+MemAvailable:   22483112 kB
+SwapFree:        3512516 kB
+2026-09-05T20:19:56+00:00 after kill 363878
+port 8010: 000
+-- free -h after --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        32Gi       240Mi        14Gi        45Gi
+Swap:           15Gi        12Gi       3.3Gi
+MemFree:        34250188 kB
+MemAvailable:   47390500 kB
+SwapFree:        3512580 kB
+-- tiers --
+  :8000 -> 200
+  :8004 -> 200
+1176880    22:19:20 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve 
+4086353    02:31:11 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve 
+-- nvidia-smi compute apps after --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51741 MiB
+-- uptime / load --
+ 20:19:56 up 1 day, 14:49,  4 users,  load average: 0.34, 0.72, 0.87

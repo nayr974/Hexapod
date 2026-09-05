@@ -1,0 +1,243 @@
+{
+  "schema": "bench05-turn-summary/1",
+  "counts": {
+    "turns": 10,
+    "scored": 10,
+    "warmup": 0,
+    "error": 0,
+    "timed_out": 0,
+    "with_audio": 10,
+    "chunks": 386
+  },
+  "audio_s_total": 66.827,
+  "metrics": {
+    "llm_ttft_s": {
+      "n": 10,
+      "p50": 0.504194,
+      "p95": 0.519291,
+      "mean": 0.502929,
+      "min": 0.473546,
+      "max": 0.519838
+    },
+    "llm_ttft_s_note": "send -> first content token",
+    "first_sentence_s": {
+      "n": 10,
+      "p50": 2.234999,
+      "p95": 2.799698,
+      "mean": 2.291931,
+      "min": 1.899794,
+      "max": 2.84184
+    },
+    "first_sentence_s_note": "end of prompt -> sentence 1 complete",
+    "first_audio_s": {
+      "n": 10,
+      "p50": 3.321159,
+      "p95": 3.763578,
+      "mean": 3.337159,
+      "min": 2.991626,
+      "max": 3.93508
+    },
+    "first_audio_s_note": "end of prompt -> first audio chunk",
+    "decode_tok_s": {
+      "n": 10,
+      "p50": 6.80405,
+      "p95": 9.994835,
+      "mean": 7.40558,
+      "min": 6.2313,
+      "max": 11.1368
+    },
+    "decode_tok_s_note": "completion_tokens / (total - ttft)",
+    "tail_latency_s": {
+      "n": 10,
+      "p50": 13.609763,
+      "p95": 15.434911,
+      "mean": 13.405003,
+      "min": 10.792164,
+      "max": 15.85544
+    },
+    "tail_latency_s_note": "last token -> last audio",
+    "decode_tok_s_content": {
+      "n": 10,
+      "p50": 7.09795,
+      "p95": 10.47146,
+      "mean": 7.73214,
+      "min": 6.4479,
+      "max": 11.606
+    },
+    "last_token_s": {
+      "n": 10,
+      "p50": 5.581227,
+      "p95": 6.951193,
+      "mean": 5.388415,
+      "min": 2.748192,
+      "max": 7.087597
+    },
+    "last_audio_s": {
+      "n": 10,
+      "p50": 19.394077,
+      "p95": 22.005852,
+      "mean": 18.793417,
+      "min": 13.699599,
+      "max": 22.639916
+    },
+    "audio_s": {
+      "n": 10,
+      "p50": 6.919547,
+      "p95": 7.846022,
+      "mean": 6.682703,
+      "min": 4.96907,
+      "max": 8.034104
+    },
+    "total_s": {
+      "n": 10,
+      "p50": 19.396684,
+      "p95": 22.00804,
+      "mean": 18.795802,
+      "min": 13.702166,
+      "max": 22.641469
+    },
+    "llm_total_s": {
+      "n": 10,
+      "p50": 5.800438,
+      "p95": 7.172663,
+      "mean": 5.594282,
+      "min": 2.842573,
+      "max": 7.296555
+    },
+    "prompt_tokens": {
+      "n": 10,
+      "p50": 15022.0,
+      "p95": 15036.65,
+      "mean": 15022.2,
+      "min": 15007,
+      "max": 15038
+    },
+    "cached_tokens": {
+      "n": 10,
+      "p50": 14112.0,
+      "p95": 14112.0,
+      "mean": 14112.0,
+      "min": 14112,
+      "max": 14112
+    },
+    "uncached_tokens": {
+      "n": 10,
+      "p50": 910.0,
+      "p95": 924.65,
+      "mean": 910.2,
+      "min": 895,
+      "max": 926
+    },
+    "completion_tokens": {
+      "n": 10,
+      "p50": 36.0,
+      "p95": 44.1,
+      "mean": 36.0,
+      "min": 26,
+      "max": 45
+    },
+    "n_sentences": {
+      "n": 10,
+      "p50": 2.0,
+      "p95": 3.0,
+      "mean": 2.2,
+      "min": 1,
+      "max": 3
+    },
+    "rtf": {
+      "n": 10,
+      "p50": 2.802796,
+      "p95": 2.909275,
+      "mean": 2.813381,
+      "min": 2.733433,
+      "max": 2.933769
+    },
+    "rtf_gen": {
+      "n": 10,
+      "p50": 2.338326,
+      "p95": 2.41796,
+      "mean": 2.302983,
+      "min": 2.06647,
+      "max": 2.43676
+    },
+    "granularity_ms": {
+      "n": 10,
+      "p50": 92.948,
+      "p95": 92.948,
+      "mean": 92.948,
+      "min": 92.948,
+      "max": 92.948
+    },
+    "underruns": {
+      "items": 10,
+      "items_total": 10,
+      "events": 136,
+      "total_gap_s": 93.942465,
+      "engine_events": 107,
+      "engine_gap_s": 75.458895
+    }
+  },
+  "engine": "fish_omni",
+  "no_tts": false,
+  "adapter_module": "adapters/fish_omni.py",
+  "adapter": {
+    "name": "fish_omni",
+    "class": "FishOmniAdapter",
+    "module": "adapters.fish_omni",
+    "streaming": true,
+    "native_rate": 44100,
+    "emotion_control": "tags",
+    "version": "vllm-omni 0.28.0 / fishaudio/s2-pro",
+    "opts": {}
+  },
+  "label": "idle",
+  "base_url": "http://127.0.0.1:8000/v1",
+  "chat_url": "http://127.0.0.1:8000/v1/chat/completions",
+  "model": "tier-a",
+  "max_tokens": 150,
+  "tail_tokens": 500,
+  "thinking": false,
+  "priority": 0,
+  "align": {
+    "n": 1600,
+    "before": 13630,
+    "after": 14400,
+    "filler_words": 736,
+    "method": "messages",
+    "calls": 4,
+    "note": "13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)"
+  },
+  "seed_offset": 1000000,
+  "turns_requested": 10,
+  "period": 30.0,
+  "warmup_turns": 0,
+  "prebuffer_s": 0.1,
+  "underrun_eps_s": 0.0,
+  "poll_ms": 5.0,
+  "done_timeout_s": 60.0,
+  "started_iso": "2026-09-05T19:39:36.387+00:00",
+  "ended_iso": "2026-09-05T19:44:26.991+00:00",
+  "wall_s": 290.605,
+  "load_s": 3.528,
+  "audio_dir": "/home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/idle/audio",
+  "wav_written": 10,
+  "host": "gx10-1",
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "loadgen": "/home/ryan/Repos/Hexapod/bench/03/loadgen.py",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/05/turn.py",
+    "--turns",
+    "10",
+    "--period",
+    "30",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/idle",
+    "--note",
+    "idle",
+    "--engine",
+    "fish_omni"
+  ],
+  "note": "idle",
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/idle/turns.jsonl"
+}

@@ -1,0 +1,9 @@
+engine=fish_omni
+arm=idle
+with_load=0
+turns=10
+period=30
+started=2026-09-05T19:39:32+00:00
+ended=2026-09-05T19:44:27+00:00
+turn_rc=0
+py=python3

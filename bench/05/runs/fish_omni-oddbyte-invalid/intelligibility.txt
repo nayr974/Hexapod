@@ -1,0 +1,71 @@
+$ /home/ryan/venvs/nemo/bin/python /home/ryan/Repos/Hexapod/bench/05/intelligibility.py --items /home/ryan/Repos/Hexapod/bench/05/listen/fish_omni --manifest /home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv --out /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 124545 MiB):
+  Device 0: NVIDIA GB10, compute capability 12.1, VMM: yes, VRAM: 124545 MiB
+/work/src/runtime/ggml/backend.cpp:43:<init_backends> Found 2 devices.
+/work/src/runtime/ggml/backend.cpp:50:<init_backends> Device 0: CUDA0
+/work/src/runtime/ggml/backend.cpp:73:<init_backends> Using GPU backend: CUDA0
+/work/src/runtime/ggml/backend.cpp:101:<init_backends> Using CPU backend
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CUDA0
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU_REPACK
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU
+/work/src/runtime/ggml/loader.cpp:246:<GGUFLoader> GGUF file size: 713975456
+/work/src/runtime/ggml/loader.cpp:249:<GGUFLoader> GGUF has 701 tensors
+/work/src/runtime/ggml/loader.cpp:270:<GGUFLoader> Max tensor size: 39 MB
+/work/src/asr/model.cpp:1361:<load> [asr_model] arch=asr head=tdt d_model=1024 n_layers=24 n_heads=8 d_ff=4096 k=9 feat_in=128 sr=16000 vocab=8192
+/work/src/asr/model.cpp:1599:<RnntModel> [asr_model] rnnt vocab=8193 blank=8192 pred_hidden=640 joint_dim=640 durations=0,1,2,3,4,
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+[asr] mode=offline head=tdt attention=full-context
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xb8f6896ac730 signature=c77670cdc55e3eb0 uid=5 nodes=76 first=node_0 last=rnnt.state.c1.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xb8f68db114b0 signature=2a34bc5575b17109 uid=7 nodes=76 first=node_0 last=rnnt.state.c0.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xb8f68de4ffc0 signature=d58acc4affd64501 uid=13 nodes=14 first=node_0 last=node_13
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xb8f69046e6d0 signature=da8f70e61e334c46 uid=99 nodes=1556 first=node_0 last= (view)
+01       1.58 s 44100 Hz  Got it, I'm on my way.
+02       2.74 s 44100 Hz  Yes, I can see here.
+03       1.86 s 44100 Hz  Which of those two is the one?
+04       2.97 s 44100 Hz  Should I pick the near one? Behind it.
+05       7.01 s 44100 Hz  The front left leg is
+06      15.98 s 44100 Hz  I keep two maps. When you ask, ask me once where to stand. Oh stand still.
+07       2.18 s 44100 Hz  That one is charging.
+08      14.63 s 44100 Hz  My hearing works better if you hear better. Let me ask my best.
+09       4.18 s 44100 Hz  I can do that.
+10       2.60 s 44100 Hz  Okay, moving to
+11      12.72 s 44100 Hz  The short version is it is small enough that we're going to be able to do
+12       3.58 s 44100 Hz  There are three people in the room.
+13       5.57 s 44100 Hz  I can reach the top shift. Oh, and
+14       2.18 s 44100 Hz  Done, the battery is back on the charger.
+15       9.43 s 44100 Hz  I can hear you fine for the sink is loud and my button. Prince.
+16      10.77 s 44100 Hz  The reason I stop if you nudge the match matchkin.
+17       3.39 s 44100 Hz  Is this a good time?
+18       2.65 s 44100 Hz  Understood. I'll keep the camera pointing towards.
+19       6.13 s 44100 Hz  The charger is plugged in last for a go.
+20       3.34 s 44100 Hz  Do you want me to follow you?
+21       4.60 s 44100 Hz  The map is a little sticky, so
+22       1.49 s 44100 Hz  I he give your mew second.
+23       8.41 s 44100 Hz  I did not move, but give me a moment.
+24       5.53 s 44100 Hz  Right now the room is not.
+25       3.76 s 44100 Hz  I stopped recording when you finished it and started recording back.
+26       5.20 s 44100 Hz  I dropped it. I had it balanced. And I think.
+27       3.85 s 44100 Hz  I think I have seen that before but where
+28       4.09 s 44100 Hz  The whole loop ran on a Friday.
+29       3.90 s 44100 Hz  Give me a second.
+30       5.39 s 44100 Hz  The fan can be.
+31       5.67 s 44100 Hz  I like it when you s it is it's the only time.
+32       2.60 s 44100 Hz  What is that noise coming from?
+33       3.30 s 44100 Hz  I have asked twice.
+34       5.53 s 44100 Hz  Heh, you asked me to say.
+35       2.65 s 44100 Hz  There is somebody standing you.
+36       2.23 s 44100 Hz  Wait, can I ch it try that now?
+37       4.78 s 44100 Hz  I walked straight into the
+38       5.53 s 44100 Hz  I check the shelf.
+39       2.88 s 44100 Hz  You're back. I kept the light on by the
+40       3.58 s 44100 Hz  Don't wake him. I'll fold the legs down. Where I am.
+ref  /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility/ref.tsv (40 utterances)
+hyp  /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility/hyps.tsv (tsv)
+out  /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility/per_utt.csv
+hyp records: 40 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=all utts=40 N=701 S=55 I=3 D=399 errors=457 WER=0.6519 (65.19%)
+
+WER 65.19% over 40 manifest items, 40 of them with audio (701 ref words)
+    neutral 68.42%   emotive 57.49%
+tags spoken aloud: 0 item(s) -
+wrote /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility

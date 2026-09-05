@@ -1,0 +1,17 @@
+=== boot 1: WITHOUT DIFFUSION_ATTENTION_BACKEND (FA3=1) ===
+2026-09-05T17:55:16+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       100Gi       9.6Gi       567Mi        12Gi        20Gi
+Swap:           15Gi       7.4Gi       8.6Gi
+MemFree:        10104588 kB
+deploy   : /home/ryan/Repos/Hexapod/bench/05/logs/cosyvoice-deploy-gmu0.10-seqs4-ccf15.yaml  (stage0 0.0667 + stage1 0.0333 = 0.10, max_num_seqs 4, codec_chunk_frames 15)
+detached: pgid 4110139 -> /home/ryan/Repos/Hexapod/bench/05/logs/cosyvoice-gmu0.10-fa3.log
+
+=== boot 2 (after s3tokenizer): still WITHOUT DIFFUSION_ATTENTION_BACKEND (FA3=1) ===
+2026-09-05T17:56:25+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        81Gi        29Gi       263Mi        12Gi        40Gi
+Swap:           15Gi       7.4Gi       8.6Gi
+MemFree:        30668352 kB
+deploy   : /home/ryan/Repos/Hexapod/bench/05/logs/cosyvoice-deploy-gmu0.10-seqs4-ccf15.yaml  (stage0 0.0667 + stage1 0.0333 = 0.10, max_num_seqs 4, codec_chunk_frames 15)
+detached: pgid 4115060 -> /home/ryan/Repos/Hexapod/bench/05/logs/cosyvoice-gmu0.10-fa3-b2.log

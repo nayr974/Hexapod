@@ -1,0 +1,6 @@
+=== re-serving Fish for addendum (B) utilisation measurement, 2026-09-05T20:13:00+00:00 ===
+MemFree:        46088624 kB
+MemAvailable:   47824172 kB
+deploy   : /home/ryan/Repos/Hexapod/bench/05/logs/fish-deploy-gmu0.145-ctx4096.yaml  (stage0 0.1063 + stage1 0.0387 = 0.145, ctx 4096)
+detached: pgid 363878 -> /home/ryan/Repos/Hexapod/bench/05/logs/partD/fish-omni-partD-B.log
+READY after 150s at 2026-09-05T20:15:37+00:00

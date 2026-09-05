@@ -1,0 +1,72 @@
+=== restarting Qwen3-TTS with ADAPTIVE=1 for the one extra pass ===
+2026-09-05T19:10:34+00:00
+kill 189259 (api pid of the default-chunking server)
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        95Gi        24Gi       748Mi       4.0Gi        26Gi
+Swap:           15Gi        14Gi       1.0Gi
+MemFree:        25232236 kB
+SwapFree:        1082744 kB
+--- after stop ---
+2026-09-05T19:10:49+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        75Gi        43Gi       263Mi       3.6Gi        46Gi
+Swap:           15Gi        12Gi       3.4Gi
+MemFree:        45733492 kB
+SwapFree:        3602484 kB
+adaptive deploy config: /home/ryan/Repos/Hexapod/bench/05/engines/qwen3_tts/logs/qwen3_tts-adaptive-20260905T191100.yaml (from /home/ryan/venvs/qwen3-tts/lib/python3.12/site-packages/vllm_omni/deploy/qwen3_tts.yaml)
+# qwen3_tts serve.sh  2026-09-05T19:11:00+00:00
+# venv       : /home/ryan/venvs/qwen3-tts
+# model      : Qwen/Qwen3-TTS-12Hz-1.7B-Base @ fd4b254389122332181a7c3db7f27e918eec64e3
+# port       : 8012
+# gmu        : stage0=0.10 stage1=0.10 (sum 0.2)
+# adaptive   : 1   fa3(no-sdpa): 1
+# log        : /home/ryan/Repos/Hexapod/bench/05/logs/qwen3-adaptive-boot.log
+# ref dir    : /home/ryan/Repos/Hexapod/bench/05/ref  (--allowed-local-media-path)
+# env        : VLLM_LOGGING_LEVEL=INFO
+# cmd        : /home/ryan/venvs/qwen3-tts/bin/vllm serve Qwen/Qwen3-TTS-12Hz-1.7B-Base --revision fd4b254389122332181a7c3db7f27e918eec64e3 --omni --host 127.0.0.1 --port 8012 --trust-remote-code --allowed-local-media-path /home/ryan/Repos/Hexapod/bench/05/ref --deploy-config /home/ryan/Repos/Hexapod/bench/05/engines/qwen3_tts/logs/qwen3_tts-adaptive-20260905T191100.yaml --stage-overrides \{\"0\":\{\"gpu_memory_utilization\":0.10\}\,\"1\":\{\"gpu_memory_utilization\":0.10\}\}
+# MemFree    : 45742792 kB
+# pid        : 201256
+# ready in 147s
+
+=== ADAPTIVE=1 pass done; stopping Qwen3-TTS ===
+2026-09-05T19:16:18+00:00
+--- nvidia-smi compute apps ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51505 MiB
+201431, 13029 MiB
+203390, 3399 MiB
+--- peak RSS (VmHWM) ---
+pid 201256 VmHWM: VmHWM:	 1117108 kB
+pid 201431 VmHWM: VmHWM:	 6091088 kB
+pid 201431 VmHWM: VmHWM:	 6091088 kB
+pid 203390 VmHWM: VmHWM:	 2700568 kB
+pid 213965 VmHWM: VmHWM:	    3224 kB
+pid 213967 VmHWM: VmHWM:	    2432 kB
+pid 213972 VmHWM: gone
+--- free -h before ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        95Gi        25Gi       756Mi       2.0Gi        25Gi
+Swap:           15Gi        15Gi       759Mi
+MemFree:        26918792 kB
+MemAvailable:   27041436 kB
+SwapFree:         777908 kB
+--- after kill 201256 ---
+2026-09-05T19:16:33+00:00
+213965
+214046
+port 8012: 000
+no listener
+--- free -h after ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        75Gi        45Gi       271Mi       1.7Gi        45Gi
+Swap:           15Gi        12Gi       3.5Gi
+MemFree:        47531564 kB
+MemAvailable:   47905340 kB
+SwapFree:        3619880 kB
+--- tiers, untouched throughout ---
+port 8000 health: 200
+port 8004 health: 200
+no TTS server is now running:
+  (none)

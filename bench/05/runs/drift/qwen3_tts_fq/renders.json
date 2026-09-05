@@ -1,0 +1,118 @@
+{
+  "generated": "2026-09-05T20:35:19+0000",
+  "engine": "qwen3_tts_fq",
+  "image": "martinb78/faster-qwen3-tts-dgx-spark:latest-streaming",
+  "image_digest": "sha256:0438723a00ff1968c045446ac371b8de8285291c0f2baed659c56b2b3a1316ed",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base@fd4b254389122332181a7c3db7f27e918eec64e3",
+  "voice": "ref_voice",
+  "voices_json": "/home/ryan/Repos/Hexapod/bench/05/engines/qwen3_tts_fq/config/voices.json",
+  "seed_mechanism": "per-VOICE, not per-request: there is no `seed` field on SpeechRequest. POST /voice-seed {voice, seed} rewrites voices.json; the server hot-reloads it on mtime and calls _seed_rng(voice_cfg.get('seed', _voice_seed(voice_name))) once per request. With no key the seed is md5(voice_name) mod 2**31.",
+  "seed_default_for_voice": 780975343,
+  "item": {
+    "id": "31",
+    "slug": "i-like-it-when",
+    "kind": "emotive",
+    "tags": "very affectionate",
+    "text_tagged": "[very affectionate] I like it when you sit down here to work. It is the only time I get to watch something happen slowly.",
+    "text_plain": "I like it when you sit down here to work. It is the only time I get to watch something happen slowly."
+  },
+  "text_sent": "I like it when you sit down here to work. It is the only time I get to watch something happen slowly.",
+  "renders": [
+    {
+      "name": "seedA-1",
+      "seed": 1234,
+      "file": "/home/ryan/Repos/Hexapod/bench/05/runs/drift/qwen3_tts_fq/seedA-1.wav",
+      "wall_s": 4.564,
+      "frames": 147840,
+      "rate": 24000,
+      "audio_s": 6.16,
+      "sha256_pcm": "400948a5d3331ee41078102fc7c002e98a0adba2d145268ab9041359db49d1d1",
+      "request": {
+        "model": "tts-1",
+        "input": "I like it when you sit down here to work. It is the only time I get to watch something happen slowly.",
+        "voice": "ref_voice",
+        "response_format": "wav"
+      },
+      "voices_json_seed": 1234,
+      "sha256_raw_response": "ebb1a294a38707373a05fb08e893755a8754b8485d4827c301698aa5db0ac183",
+      "raw_response_bytes": 295724,
+      "pcm_bytes": 295680,
+      "header_note": "the server streams a RIFF header with a placeholder length (data size 0xFFFFFFDC), so the file as received declares 89478.485 s; the file on disk has been rewritten with a correct header over the identical PCM payload",
+      "sha256_fixed_file": "5d30182b0934726601d8118cb8f05cfc45edce27937b736bec196a1f4caa53d9"
+    },
+    {
+      "name": "seedA-2",
+      "seed": 1234,
+      "file": "/home/ryan/Repos/Hexapod/bench/05/runs/drift/qwen3_tts_fq/seedA-2.wav",
+      "wall_s": 4.554,
+      "frames": 147840,
+      "rate": 24000,
+      "audio_s": 6.16,
+      "sha256_pcm": "400948a5d3331ee41078102fc7c002e98a0adba2d145268ab9041359db49d1d1",
+      "request": {
+        "model": "tts-1",
+        "input": "I like it when you sit down here to work. It is the only time I get to watch something happen slowly.",
+        "voice": "ref_voice",
+        "response_format": "wav"
+      },
+      "voices_json_seed": 1234,
+      "sha256_raw_response": "ebb1a294a38707373a05fb08e893755a8754b8485d4827c301698aa5db0ac183",
+      "raw_response_bytes": 295724,
+      "pcm_bytes": 295680,
+      "header_note": "the server streams a RIFF header with a placeholder length (data size 0xFFFFFFDC), so the file as received declares 89478.485 s; the file on disk has been rewritten with a correct header over the identical PCM payload",
+      "sha256_fixed_file": "5d30182b0934726601d8118cb8f05cfc45edce27937b736bec196a1f4caa53d9"
+    },
+    {
+      "name": "seedA-3",
+      "seed": 1234,
+      "file": "/home/ryan/Repos/Hexapod/bench/05/runs/drift/qwen3_tts_fq/seedA-3.wav",
+      "wall_s": 4.536,
+      "frames": 147840,
+      "rate": 24000,
+      "audio_s": 6.16,
+      "sha256_pcm": "400948a5d3331ee41078102fc7c002e98a0adba2d145268ab9041359db49d1d1",
+      "request": {
+        "model": "tts-1",
+        "input": "I like it when you sit down here to work. It is the only time I get to watch something happen slowly.",
+        "voice": "ref_voice",
+        "response_format": "wav"
+      },
+      "voices_json_seed": 1234,
+      "sha256_raw_response": "ebb1a294a38707373a05fb08e893755a8754b8485d4827c301698aa5db0ac183",
+      "raw_response_bytes": 295724,
+      "pcm_bytes": 295680,
+      "header_note": "the server streams a RIFF header with a placeholder length (data size 0xFFFFFFDC), so the file as received declares 89478.485 s; the file on disk has been rewritten with a correct header over the identical PCM payload",
+      "sha256_fixed_file": "5d30182b0934726601d8118cb8f05cfc45edce27937b736bec196a1f4caa53d9"
+    },
+    {
+      "name": "seedB-1",
+      "seed": 4321,
+      "file": "/home/ryan/Repos/Hexapod/bench/05/runs/drift/qwen3_tts_fq/seedB-1.wav",
+      "wall_s": 5.268,
+      "frames": 172800,
+      "rate": 24000,
+      "audio_s": 7.2,
+      "sha256_pcm": "ebf7dd1aa2d54fd24ae0780fc53c46a5395d5df773e869c342da0e055a379c60",
+      "request": {
+        "model": "tts-1",
+        "input": "I like it when you sit down here to work. It is the only time I get to watch something happen slowly.",
+        "voice": "ref_voice",
+        "response_format": "wav"
+      },
+      "voices_json_seed": 4321,
+      "sha256_raw_response": "b68ac7f8a051a0342e6b9c43507daefaa1566f40b5680c81eb5f112a4c1b69fc",
+      "raw_response_bytes": 345644,
+      "pcm_bytes": 345600,
+      "header_note": "the server streams a RIFF header with a placeholder length (data size 0xFFFFFFDC), so the file as received declares 89478.485 s; the file on disk has been rewritten with a correct header over the identical PCM payload",
+      "sha256_fixed_file": "361cb759f92d443753105ce1927477bd089f66156793f06439e15f52e65766fd"
+    }
+  ],
+  "identical": {
+    "seedA-1 == seedA-2 (raw HTTP response)": true,
+    "seedA-1 == seedA-3 (raw HTTP response)": true,
+    "seedA-2 == seedA-3 (raw HTTP response)": true,
+    "seedA-1 == seedA-2 (PCM payload)": true,
+    "seedA-1 == seedA-3 (PCM payload)": true,
+    "seedA-1 == seedB-1 (PCM payload)": false
+  }
+}

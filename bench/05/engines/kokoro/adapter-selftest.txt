@@ -1,0 +1,73 @@
+=== 2026-09-05T17:36:08+00:00 adapter self-test ===
+manifest rows: 40
+LOAD_S 1.084
+load_detail: {
+ "preload_dlls": "ok",
+ "available_providers": [
+  "CUDAExecutionProvider",
+  "CPUExecutionProvider"
+ ],
+ "requested_provider": "CUDAExecutionProvider",
+ "session_providers": [
+  "CUDAExecutionProvider",
+  "CPUExecutionProvider"
+ ],
+ "cuda_context_s": 0.37120676040649414,
+ "graph_load_s": 0.504051923751831,
+ "model_path": "/home/ryan/.cache/huggingface/hub/models--onnx-community--Kokoro-82M-v1.0-ONNX/blobs/8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb",
+ "voices_path": "/home/ryan/Repos/Hexapod/bench/05/engines/kokoro/model/voices-v1.0.npz",
+ "voice": "af_heart",
+ "speed": 1.0,
+ "lang": "en-us",
+ "voices_available": 55
+}
+info: {
+ "name": "kokoro",
+ "class": "KokoroAdapter",
+ "module": "adapters.kokoro",
+ "streaming": false,
+ "native_rate": 24000,
+ "emotion_control": "none",
+ "version": "kokoro-onnx 0.6.1 / onnxruntime-gpu 1.29.0 / Kokoro-82M v1.0",
+ "opts": {}
+}
+
+--- item 01 (neutral) tags=''
+    tagged : Got it, I'm on my way.
+    mapped : Got it, I'm on my way.
+    plain  : Got it, I'm on my way.
+    map_text == text_plain ? True
+    tag_map: {"control": "none", "tags": "", "applied": "none \u2014 stripped", "note": "Kokoro v1.0 takes only input_ids, a voice-selected style vector and speed. No tag, style prompt, reference clip or emotion parameter is accepted, so every inline tag is removed by map_text() before synthesis and nothing is substituted for it. Voice af_heart for every item."}
+    TTFA 442.6 ms  audio 1.472 s  rate 24000  rtf 0.3007
+    wrote bench/05/engines/kokoro/selftest/01-got-it-im-on.wav
+
+--- item 26 (emotive) tags='very sad'
+    tagged : [very sad] I dropped it. I had it balanced and then the leg gave out, and I am sorry.
+    mapped : I dropped it. I had it balanced and then the leg gave out, and I am sorry.
+    plain  : I dropped it. I had it balanced and then the leg gave out, and I am sorry.
+    map_text == text_plain ? True
+    tag_map: {"control": "none", "tags": "very sad", "applied": "none \u2014 stripped", "note": "Kokoro v1.0 takes only input_ids, a voice-selected style vector and speed. No tag, style prompt, reference clip or emotion parameter is accepted, so every inline tag is removed by map_text() before synthesis and nothing is substituted for it. Voice af_heart for every item."}
+    TTFA 98.1 ms  audio 3.989 s  rate 24000  rtf 0.0246
+    wrote bench/05/engines/kokoro/selftest/26-i-dropped-it-i.wav
+
+--- item 28 (emotive) tags='super happy,laughing'
+    tagged : [super happy] The whole loop ran clean, [laughing] which almost never happens on a Friday.
+    mapped : The whole loop ran clean, which almost never happens on a Friday.
+    plain  : The whole loop ran clean, which almost never happens on a Friday.
+    map_text == text_plain ? True
+    tag_map: {"control": "none", "tags": "super happy,laughing", "applied": "none \u2014 stripped", "note": "Kokoro v1.0 takes only input_ids, a voice-selected style vector and speed. No tag, style prompt, reference clip or emotion parameter is accepted, so every inline tag is removed by map_text() before synthesis and nothing is substituted for it. Voice af_heart for every item."}
+    TTFA 89.6 ms  audio 3.605 s  rate 24000  rtf 0.0249
+    wrote bench/05/engines/kokoro/selftest/28-the-whole-loop-ran.wav
+
+--- item 29 (emotive) tags='thoughtful,long pause'
+    tagged : [thoughtful] Give me a second, [long pause] I think the answer is behind the door.
+    mapped : Give me a second, I think the answer is behind the door.
+    plain  : Give me a second, I think the answer is behind the door.
+    map_text == text_plain ? True
+    tag_map: {"control": "none", "tags": "thoughtful,long pause", "applied": "none \u2014 stripped", "note": "Kokoro v1.0 takes only input_ids, a voice-selected style vector and speed. No tag, style prompt, reference clip or emotion parameter is accepted, so every inline tag is removed by map_text() before synthesis and nothing is substituted for it. Voice af_heart for every item."}
+    TTFA 83.3 ms  audio 3.115 s  rate 24000  rtf 0.0267
+    wrote bench/05/engines/kokoro/selftest/29-give-me-a-second.wav
+
+self-test ok
+rc=0
+=== 2026-09-05T17:36:10+00:00 end ===

@@ -1,0 +1,22 @@
+### s3tokenizer install 2026-09-05T17:56:14+00:00
+++ VIRTUAL_ENV=/home/ryan/venvs/cosyvoice
+++ uv pip install s3tokenizer
+Using Python 3.12.14 environment at: /home/ryan/venvs/cosyvoice
+Resolved 46 packages in 356ms
+Downloading virtualenv (5.1MiB)
+ Downloaded virtualenv
+Prepared 8 packages in 217ms
+Uninstalled 1 package in 8ms
+Installed 11 packages in 384ms
+ + cfgv==3.5.0
+ + distlib==0.4.3
+ + identify==2.6.19
+ + nodeenv==1.10.0
+ ~ nvidia-cusparselt-cu13==0.8.1
+ + onnx==1.22.0
+ + platformdirs==4.11.7
+ + pre-commit==4.6.2
+ + python-discovery==1.6.0
+ + s3tokenizer==0.3.0
+ + virtualenv==21.7.8
+### exit 0 2026-09-05T17:56:15+00:00

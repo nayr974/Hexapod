@@ -1,0 +1,28 @@
+arm               with-load
+engine            fish_omni (adapters/fish_omni.py)
+capability        streaming=True  native_rate=44100 Hz  emotion_control=tags  version=vllm-omni 0.28.0 / fishaudio/s2-pro
+request           tier-a at http://127.0.0.1:8000/v1/chat/completions  priority=0  max_tokens=150  tail=500 tok  thinking=off
+align-prefix      13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)
+turns             10 (scored 10, warmup 0, error 0, no done 0, with audio 10, chunks 360)
+wall              299.9 s over 30 s periods, load 8.0 s, 53.6 s audio synthesised
+
+metric                       p50       p95      mean       min       max  n
+LLM TTFT                  0.646s    0.714s    0.621s    0.504s    0.728s  10
+first sentence            2.001s    3.669s    2.350s    1.431s    3.995s  10
+first audio               3.099s    4.809s    3.454s    2.506s    5.163s  10
+decode tok/s               6.264     7.382     6.144     4.211     7.585  10
+tail latency             21.566s   32.803s   22.304s    6.527s   35.093s  10
+decode tok/s (content)     6.759     7.724     6.530     4.322     7.944  10
+last token                5.505s    7.975s    5.618s    3.829s    8.834s  10
+last audio               29.446s   38.449s   27.922s   10.963s   40.243s  10
+audio per turn            5.480s    7.839s    5.364s    1.765s    8.173s  10
+LLM request wall          5.730s    8.199s    5.909s    4.058s    9.053s  10
+turn wall                29.450s   38.453s   27.925s   10.963s   40.247s  10
+sentences                  2.000     3.000     2.400     2.000     3.000  10
+completion tokens         34.500    38.550    31.500    21.000    39.000  10
+prompt tokens          15022.000 15036.650 15022.200 15007.000 15038.000  10
+cached tokens          14112.000 14112.000 14112.000 14112.000 14112.000  10
+uncached tokens          910.000   924.650   910.200   895.000   926.000  10
+granularity            92.914 ms 92.948 ms 92.900 ms 92.812 ms 92.948 ms  10
+
+underruns         10 of 10 turns, 158 events, 195.255 s total gap  (engine 131 events / 173.502 s)

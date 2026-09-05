@@ -1,0 +1,30 @@
+=== final box state, end of the Part C passes ===
+2026-09-05T19:23:00+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        44Gi       271Mi       2.9Gi        45Gi
+Swap:           15Gi        12Gi       3.5Gi
+MemFree:        46177444 kB
+MemAvailable:   47796916 kB
+SwapTotal:      16777212 kB
+SwapFree:        3688064 kB
+--- servers ---
+port 8000: 200
+port 8004: 200
+port 8010: 000
+no listener
+port 8011: 000
+no listener
+port 8012: 000
+no listener
+--- listeners ---
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*          
+LISTEN 0      2048                                  127.0.0.1:8000       0.0.0.0:*          
+--- nvidia-smi compute apps ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51505 MiB
+--- tier PIDs unchanged: A 4086353, B 1176880 ---
+1176880    21:22:24 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B --ho
+4086353    01:34:15 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-
+--- no TTS process of ours remains ---

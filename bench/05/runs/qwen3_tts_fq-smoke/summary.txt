@@ -1,0 +1,10 @@
+engine            qwen3_tts_fq (adapters/qwen3_tts_fq.py)
+capability        streaming=True  native_rate=24000 Hz  emotion_control=none  version=faster-qwen3-tts 0438723a00ff / Qwen/Qwen3-TTS-12Hz-1.7B-Base @ fd4b25438912
+items             3 (ok 3, error 0, no done 0, with audio 3, chunks 21)
+audio             8.8 s synthesised, run wall 7.9 s, load 2.8 s
+TTFA              p50 0.773s  p95 0.786s  (n=3, min 0.772s, max 0.788s)
+RTF               p50 0.775  p95 0.813  (n=3)   generation-only p50 0.539
+underruns         0 of 3 items, 0 events, 0.000 s total gap  (engine 0 items / 0 events / 0.000 s; text pace 0 / 0 / 0.000 s)
+granularity       p50 200.0 ms  (min 170.5, max 280.0, n=3 items)
+pacing            sentence send late p50 0.000s max 0.000s
+listening set     3 WAV -> /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts_fq-smoke/listen

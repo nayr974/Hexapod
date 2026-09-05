@@ -1,0 +1,29 @@
+=== 2026-09-05T17:28:01+00:00 uninstall CPU onnxruntime, reinstall onnxruntime-gpu[cuda,cudnn] ===
+$ uv pip uninstall onnxruntime onnxruntime-gpu
+Using Python 3.12.14 environment at: /home/ryan/venvs/kokoro
+Uninstalled 2 packages in 3ms
+ - onnxruntime==1.29.0
+ - onnxruntime-gpu==1.29.0
+
+$ uv pip install --no-deps "onnxruntime-gpu[cuda,cudnn]==1.29.0"
+Using Python 3.12.14 environment at: /home/ryan/venvs/kokoro
+Resolved 12 packages in 2ms
+Installed 8 packages in 5ms
+ + nvidia-cublas==13.6.1.10
+ + nvidia-cuda-nvrtc==13.3.33
+ + nvidia-cuda-runtime==13.3.29
+ + nvidia-cudnn-cu13==9.25.1.1
+ + nvidia-cufft==12.3.0.29
+ + nvidia-curand==10.4.3.29
+ + nvidia-nvjitlink==13.3.33
+ + onnxruntime-gpu==1.29.0
+
+real	0m0.013s
+user	0m0.005s
+sys	0m0.023s
+
+$ python -c import onnxruntime; providers
+1.29.0 /home/ryan/venvs/kokoro/lib/python3.12/site-packages/onnxruntime/__init__.py
+['CUDAExecutionProvider', 'CPUExecutionProvider']
+get_device: GPU
+=== 2026-09-05T17:28:01+00:00 done ===

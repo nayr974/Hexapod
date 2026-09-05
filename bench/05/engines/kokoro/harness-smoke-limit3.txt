@@ -1,0 +1,24 @@
+=== 2026-09-05T17:39:07+00:00 tts_feed smoke, --engine kokoro --limit 3 ===
+$ /home/ryan/venvs/kokoro/bin/python bench/05/tts_feed.py --engine kokoro --limit 3 --manifest bench/05/text/manifest.tsv --out bench/05/tmp-kokoro-smoke
+[2026-09-05T17:39:08+00:00] engine=kokoro adapter=adapters/kokoro.py streaming=False rate=24000 emotion=none rows=3 pace=9 tok/s out=/home/ryan/Repos/Hexapod/bench/05/tmp-kokoro-smoke
+    1/3 01                   sent  1  chunks    1  audio   1.47s  ttfa 0.416s  rtf 0.283  under 0/0.00s
+    2/3 02                   sent  1  chunks    1  audio   2.09s  ttfa 0.064s  rtf 0.031  under 0/0.00s
+    3/3 03                   sent  1  chunks    1  audio   1.88s  ttfa 0.057s  rtf 0.031  under 0/0.00s
+engine            kokoro (adapters/kokoro.py)
+capability        streaming=False  native_rate=24000 Hz  emotion_control=none  version=kokoro-onnx 0.6.1 / onnxruntime-gpu 1.29.0 / Kokoro-82M v1.0
+items             3 (ok 3, error 0, no done 0, with audio 3, chunks 3)
+audio             5.4 s synthesised, run wall 1.6 s, load 1.0 s
+TTFA              p50 0.064s  p95 0.381s  (n=3, min 0.057s, max 0.416s)
+RTF               p50 0.031  p95 0.257  (n=3)   generation-only p50 0.000
+underruns         0 of 3 items, 0 events, 0.000 s total gap
+granularity       p50 1877.3 ms  (min 1472.0, max 2090.7, n=3 items)  [one WAV per sentence]
+pacing            sentence send late p50 0.000s max 0.000s
+listening set     3 WAV -> /home/ryan/Repos/Hexapod/bench/05/tmp-kokoro-smoke/listen
+items             /home/ryan/Repos/Hexapod/bench/05/tmp-kokoro-smoke/items.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/05/tmp-kokoro-smoke/summary.json
+
+real	0m2.888s
+user	0m2.523s
+sys	0m1.066s
+rc=0
+=== 2026-09-05T17:39:10+00:00 end ===

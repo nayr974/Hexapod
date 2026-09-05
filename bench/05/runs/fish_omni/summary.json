@@ -1,0 +1,119 @@
+{
+  "schema": "bench05-tts-summary/1",
+  "counts": {
+    "items": 40,
+    "ok": 40,
+    "error": 0,
+    "timed_out": 0,
+    "with_audio": 40,
+    "chunks": 1038
+  },
+  "audio_s_total": 204.661,
+  "streaming": true,
+  "metrics": {
+    "ttfa_s": {
+      "n": 40,
+      "p50": 0.495891,
+      "p95": 0.509975,
+      "mean": 0.497404,
+      "min": 0.485731,
+      "max": 0.521672
+    },
+    "rtf": {
+      "n": 40,
+      "p50": 2.141618,
+      "p95": 2.22276,
+      "mean": 2.160011,
+      "min": 2.11724,
+      "max": 2.44362
+    },
+    "rtf_gen": {
+      "n": 40,
+      "p50": 2.020257,
+      "p95": 2.084388,
+      "mean": 2.024866,
+      "min": 1.90078,
+      "max": 2.203531
+    },
+    "underruns": {
+      "items": 40,
+      "items_total": 40,
+      "events": 378,
+      "total_gap_s": 244.887575,
+      "engine_items": 40,
+      "engine_events": 331,
+      "engine_gap_s": 229.229533,
+      "text_pace_items": 12,
+      "text_pace_events": 47,
+      "text_pace_gap_s": 15.658042
+    },
+    "granularity_ms": {
+      "n": 40,
+      "p50": 92.948,
+      "p95": 92.948,
+      "mean": 92.9174,
+      "min": 92.812,
+      "max": 92.948
+    },
+    "granularity_is_sentence": false,
+    "pacing": {
+      "send_late_s_max": {
+        "n": 40,
+        "p50": 0.0,
+        "p95": 0.000203,
+        "mean": 4.3e-05,
+        "min": 0.0,
+        "max": 0.000211
+      }
+    }
+  },
+  "engine": "fish_omni",
+  "adapter_module": "adapters/fish_omni.py",
+  "adapter": {
+    "name": "fish_omni",
+    "class": "FishOmniAdapter",
+    "module": "adapters.fish_omni",
+    "streaming": true,
+    "native_rate": 44100,
+    "emotion_control": "tags",
+    "version": "vllm-omni 0.28.0 / fishaudio/s2-pro",
+    "opts": {}
+  },
+  "manifest": "/home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv",
+  "limit": null,
+  "paced": true,
+  "pace": {
+    "tok_per_s": 9.0,
+    "words_per_token": 0.75,
+    "count": "plain"
+  },
+  "prebuffer_s": 0.1,
+  "underrun_eps_s": 0.0,
+  "gap_s": 0.5,
+  "poll_ms": 5.0,
+  "done_timeout_s": 60.0,
+  "started_iso": "2026-09-05T18:43:34+00:00",
+  "ended_iso": "2026-09-05T18:51:12+00:00",
+  "wall_s": 458.066,
+  "load_s": 3.54,
+  "listen_dir": "/home/ryan/Repos/Hexapod/bench/05/listen/fish_omni",
+  "wav_written": 40,
+  "host": "gx10-1",
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/05/tts_feed.py",
+    "--engine",
+    "fish_omni",
+    "--manifest",
+    "/home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/05/runs/fish_omni",
+    "--listen-dir",
+    "/home/ryan/Repos/Hexapod/bench/05/listen/fish_omni",
+    "--note",
+    "task05 PartC full paced pass (3rd run: odd-byte fix + ordered single-worker fix), Fish s2-pro vLLM-Omni :8010 gmu0.145 ctx4096 PID 4145281"
+  ],
+  "note": "task05 PartC full paced pass (3rd run: odd-byte fix + ordered single-worker fix), Fish s2-pro vLLM-Omni :8010 gmu0.145 ctx4096 PID 4145281",
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/items.jsonl"
+}

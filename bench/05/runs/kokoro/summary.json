@@ -1,0 +1,137 @@
+{
+  "schema": "bench05-tts-summary/1",
+  "counts": {
+    "items": 40,
+    "ok": 40,
+    "error": 0,
+    "timed_out": 0,
+    "with_audio": 40,
+    "chunks": 54
+  },
+  "audio_s_total": 184.299,
+  "streaming": false,
+  "metrics": {
+    "ttfa_s": {
+      "n": 40,
+      "p50": 0.084843,
+      "p95": 0.162067,
+      "mean": 0.097927,
+      "min": 0.047827,
+      "max": 0.427861
+    },
+    "rtf": {
+      "n": 40,
+      "p50": 0.030369,
+      "p95": 0.472194,
+      "mean": 0.146397,
+      "min": 0.02112,
+      "max": 0.541608
+    },
+    "rtf_gen": {
+      "n": 40,
+      "p50": 0.0,
+      "p95": 0.456931,
+      "mean": 0.11729,
+      "min": 0.0,
+      "max": 0.524877
+    },
+    "underruns": {
+      "items": 5,
+      "items_total": 40,
+      "events": 5,
+      "total_gap_s": 2.569002,
+      "engine_items": 0,
+      "engine_events": 0,
+      "engine_gap_s": 0.0,
+      "text_pace_items": 5,
+      "text_pace_events": 5,
+      "text_pace_gap_s": 2.569002
+    },
+    "granularity_ms": {
+      "n": 40,
+      "p50": 3040.0,
+      "p95": 6597.866675,
+      "mean": 3422.933375,
+      "min": 981.3335,
+      "max": 6741.3335
+    },
+    "granularity_is_sentence": true,
+    "pacing": {
+      "send_late_s_max": {
+        "n": 40,
+        "p50": 0.0,
+        "p95": 0.000182,
+        "mean": 5.3e-05,
+        "min": 0.0,
+        "max": 0.000286
+      }
+    }
+  },
+  "engine": "kokoro",
+  "adapter_module": "adapters/kokoro.py",
+  "adapter": {
+    "name": "kokoro",
+    "class": "KokoroAdapter",
+    "module": "adapters.kokoro",
+    "streaming": false,
+    "native_rate": 24000,
+    "emotion_control": "none",
+    "version": "kokoro-onnx 0.6.1 / onnxruntime-gpu 1.29.0 / Kokoro-82M v1.0",
+    "opts": {},
+    "load_detail": {
+      "preload_dlls": "ok",
+      "available_providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "requested_provider": "CUDAExecutionProvider",
+      "session_providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "cuda_context_s": 0.33391785621643066,
+      "graph_load_s": 0.5411560535430908,
+      "model_path": "/home/ryan/.cache/huggingface/hub/models--onnx-community--Kokoro-82M-v1.0-ONNX/blobs/8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb",
+      "voices_path": "/home/ryan/Repos/Hexapod/bench/05/engines/kokoro/model/voices-v1.0.npz",
+      "voice": "af_heart",
+      "speed": 1.0,
+      "lang": "en-us",
+      "voices_available": 55
+    }
+  },
+  "manifest": "/home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv",
+  "limit": null,
+  "paced": true,
+  "pace": {
+    "tok_per_s": 9.0,
+    "words_per_token": 0.75,
+    "count": "plain"
+  },
+  "prebuffer_s": 0.1,
+  "underrun_eps_s": 0.0,
+  "gap_s": 0.5,
+  "poll_ms": 5.0,
+  "done_timeout_s": 60.0,
+  "started_iso": "2026-09-05T17:44:49+00:00",
+  "ended_iso": "2026-09-05T17:45:40+00:00",
+  "wall_s": 50.691,
+  "load_s": 1.048,
+  "listen_dir": "/home/ryan/Repos/Hexapod/bench/05/listen/kokoro",
+  "wav_written": 40,
+  "host": "gx10-1",
+  "python": "3.12.14",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/05/tts_feed.py",
+    "--engine",
+    "kokoro",
+    "--manifest",
+    "/home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/05/runs/kokoro",
+    "--listen-dir",
+    "/home/ryan/Repos/Hexapod/bench/05/listen/kokoro"
+  ],
+  "note": null,
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/05/runs/kokoro/items.jsonl"
+}

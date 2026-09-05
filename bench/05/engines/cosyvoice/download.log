@@ -1,0 +1,30 @@
+### download start 2026-09-05T17:50:42+00:00
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+No local file found. Retrying..
+path=/home/ryan/.cache/huggingface/hub/models--FunAudioLLM--Fun-CosyVoice3-0.5B-2512/snapshots/29e01c4e8d000f4bcd70751be16fa94bf3d85a18
+### download complete 2026-09-05T17:52:45+00:00
+snapshot: /home/ryan/.cache/huggingface/hub/models--FunAudioLLM--Fun-CosyVoice3-0.5B-2512/snapshots/29e01c4e8d000f4bcd70751be16fa94bf3d85a18
+9.1G	/home/ryan/.cache/huggingface/hub/models--FunAudioLLM--Fun-CosyVoice3-0.5B-2512/snapshots/29e01c4e8d000f4bcd70751be16fa94bf3d85a18
+9747516745	/home/ryan/.cache/huggingface/hub/models--FunAudioLLM--Fun-CosyVoice3-0.5B-2512/snapshots/29e01c4e8d000f4bcd70751be16fa94bf3d85a18
+--- files (deref size, name) ---
+  2024682701  llm.rl.pt
+  2024669519  llm.pt
+  1329116148  flow.pt
+  1326216933  flow.decoder.estimator.fp32.onnx
+   969451579  speech_tokenizer_v3.batch.onnx
+   969451503  speech_tokenizer_v3.onnx
+    83202622  hift.pt
+    28303423  campplus.onnx
+       11982  README.md
+        6934  cosyvoice3.yaml
+        4096  CosyVoice-BlankEN
+        4096  asset
+          47  configuration.json
+           2  config.json
+--- blob sha256 (HF blob filenames ARE the sha256 for non-LFS; verify LFS) ---
+44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a  config.json
+f5a6b2c6f05139d0f18861a1fe506f751e787026b77c05f7e8fef9f8a4405965  cosyvoice3.yaml
+69f43bd545131c30e98947fb360ea8b4dc9916d8e83dded7757c7ea4f5a24970  llm.pt
+a6fab32a7825e5b0bc855ddd948f8db9370b0a786fbc249caa4595e95b608e4b  flow.pt
+b279d7641eb97ae55b3b540cfba4f953c26492a2df758328a89a4d007ab87a65  hift.pt
+--- LICENSE head ---

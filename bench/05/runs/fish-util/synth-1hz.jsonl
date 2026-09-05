@@ -1,0 +1,2 @@
+{"event": "sent", "iso": "2026-09-05T20:16:15+0000", "mono": 0.0, "label": "1Hz"}
+{"event": "done", "label": "1Hz", "chunks": 50, "pcm_bytes": 1351680, "audio_s": 15.325, "ttfa_s": 0.511, "last_audio_s": 32.766, "rtf_gen": 2.105, "rtf_total": 2.138, "iso": "2026-09-05T20:16:48+0000"}

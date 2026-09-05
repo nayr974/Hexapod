@@ -1,0 +1,119 @@
+{
+  "schema": "bench05-tts-summary/1",
+  "counts": {
+    "items": 3,
+    "ok": 3,
+    "error": 0,
+    "timed_out": 0,
+    "with_audio": 3,
+    "chunks": 34
+  },
+  "audio_s_total": 18.91,
+  "streaming": true,
+  "metrics": {
+    "ttfa_s": {
+      "n": 3,
+      "p50": 0.641067,
+      "p95": 0.735153,
+      "mean": 0.670721,
+      "min": 0.625488,
+      "max": 0.745607
+    },
+    "rtf": {
+      "n": 3,
+      "p50": 0.476847,
+      "p95": 0.592687,
+      "mean": 0.516899,
+      "min": 0.468293,
+      "max": 0.605558
+    },
+    "rtf_gen": {
+      "n": 3,
+      "p50": 0.376523,
+      "p95": 0.497361,
+      "mean": 0.409885,
+      "min": 0.342345,
+      "max": 0.510787
+    },
+    "underruns": {
+      "items": 0,
+      "items_total": 3,
+      "events": 0,
+      "total_gap_s": 0.0,
+      "engine_items": 0,
+      "engine_events": 0,
+      "engine_gap_s": 0.0,
+      "text_pace_items": 0,
+      "text_pace_events": 0,
+      "text_pace_gap_s": 0.0
+    },
+    "granularity_ms": {
+      "n": 3,
+      "p50": 389.729,
+      "p95": 749.4851,
+      "mean": 509.548333,
+      "min": 349.458,
+      "max": 789.458
+    },
+    "granularity_is_sentence": false,
+    "pacing": {
+      "send_late_s_max": {
+        "n": 3,
+        "p50": 0.0,
+        "p95": 4.9e-05,
+        "mean": 1.8e-05,
+        "min": 0.0,
+        "max": 5.5e-05
+      }
+    }
+  },
+  "engine": "cosyvoice",
+  "adapter_module": "adapters/cosyvoice.py",
+  "adapter": {
+    "name": "cosyvoice",
+    "class": "CosyVoice3Adapter",
+    "module": "adapters.cosyvoice",
+    "streaming": true,
+    "native_rate": 24000,
+    "emotion_control": "style_prompt",
+    "version": "vllm-omni 0.28.0 / FunAudioLLM/Fun-CosyVoice3-0.5B-2512 (SDPA diffusion attn)",
+    "opts": {}
+  },
+  "manifest": "/home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv",
+  "limit": null,
+  "paced": true,
+  "pace": {
+    "tok_per_s": 9.0,
+    "words_per_token": 0.75,
+    "count": "plain"
+  },
+  "prebuffer_s": 0.1,
+  "underrun_eps_s": 0.0,
+  "gap_s": 0.5,
+  "poll_ms": 5.0,
+  "done_timeout_s": 60.0,
+  "started_iso": "2026-09-05T18:12:19+00:00",
+  "ended_iso": "2026-09-05T18:12:30+00:00",
+  "wall_s": 10.828,
+  "load_s": 5.185,
+  "listen_dir": "/home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice-smoke-emotive/listen",
+  "wav_written": 3,
+  "host": "gx10-1",
+  "python": "3.12.14",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "tts_feed.py",
+    "--engine",
+    "cosyvoice",
+    "--manifest",
+    "text/manifest.tsv",
+    "--limit-ids",
+    "$SCRATCH/emotive3.txt",
+    "--out",
+    "runs/cosyvoice-smoke-emotive",
+    "--listen-dir",
+    "runs/cosyvoice-smoke-emotive/listen"
+  ],
+  "note": null,
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice-smoke-emotive/items.jsonl"
+}

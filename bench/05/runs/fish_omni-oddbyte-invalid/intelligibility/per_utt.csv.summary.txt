@@ -1,0 +1,4 @@
+ref /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility/ref.tsv
+hyp /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility/hyps.tsv (tsv)
+hyp records: 40 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=all utts=40 N=701 S=55 I=3 D=399 errors=457 WER=0.6519 (65.19%)

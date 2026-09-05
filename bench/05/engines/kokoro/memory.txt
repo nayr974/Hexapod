@@ -1,0 +1,33 @@
+=== 2026-09-05T17:46:37+00:00 per-process memory measurement: the same 40-item pass under /usr/bin/time -v ===
+# The run_pass.sh free-h before/after delta is not usable on this box today:
+# MemAvailable is draining at ~0.15 GiB/s from other work on the shared box,
+# before this process starts and after it exits (see gpu.csv, 17:45:40 onward).
+
+$ grep -E "MemFree|MemAvailable" /proc/meminfo   # before
+MemFree:         6221440 kB
+MemAvailable:   19376676 kB
+
+$ /usr/bin/time -v python bench/05/tts_feed.py --engine kokoro --manifest ... --no-pace --out <tmp> --no-wav
+engine            kokoro (adapters/kokoro.py)
+capability        streaming=False  native_rate=24000 Hz  emotion_control=none  version=kokoro-onnx 0.6.1 / onnxruntime-gpu 1.29.0 / Kokoro-82M v1.0
+items             40 (ok 40, error 0, no done 0, with audio 40, chunks 54)
+audio             184.3 s synthesised, run wall 50.5 s, load 1.0 s
+TTFA              p50 0.079s  p95 0.155s  (n=40, min 0.047s, max 0.430s)
+RTF               p50 0.028  p95 0.470  (n=40)   generation-only p50 0.000
+underruns         5 of 40 items, 5 events, 2.546 s total gap  (engine 0 items / 0 events / 0.000 s; text pace 5 / 5 / 2.546 s)
+granularity       p50 3040.0 ms  (min 981.3, max 6741.3, n=40 items)  [one WAV per sentence]
+pacing            sentence send late p50 0.000s max 0.000s
+items             $SCRATCH/kokoro-mem/items.jsonl
+	Command being timed: "/home/ryan/venvs/kokoro/bin/python bench/05/tts_feed.py --engine kokoro --manifest bench/05/text/manifest.tsv --out $SCRATCH/kokoro-mem --no-wav --quiet"
+	User time (seconds): 7.04
+	System time (seconds): 1.26
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:51.86
+	Maximum resident set size (kbytes): 1647660
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 392758
+	Swaps: 0
+
+$ grep -E "MemFree|MemAvailable" /proc/meminfo   # after
+MemFree:        27568744 kB
+MemAvailable:   40247516 kB
+=== 2026-09-05T17:47:29+00:00 end ===

@@ -1,0 +1,44 @@
+=== Qwen3-TTS boot attempt 1: FA3=1, no DIFFUSION_ATTENTION_BACKEND ===
+launched 2026-09-05T18:58:12, died after 74 s. Log: bench/05/logs/qwen3-fa3-boot1.log
+
+It did NOT fail on fa3-fwd. grep -ic 'fa3|no kernel image|CUDNN_ATTN|diffusion attention' over the whole log = 0.
+It failed because FlashInfer JIT-compiles its sampling kernels at the first profile run and shells out to ninja BY BARE NAME, and ninja is in the venv (/home/ryan/venvs/qwen3-tts/bin/ninja) but not on PATH. serve.sh does not export it; bench/05/engines/cosyvoice/serve.sh does, citing the same failure from task 01 (bench/01/vllm/ladder.md step 1 attempt 3).
+
+--- verbatim, the root cause and the frames above it ---
+File "/home/ryan/venvs/qwen3-tts/lib/python3.12/site-packages/flashinfer/api_logging.py", line 2333, in _auto_dump_wrapper
+return _inner(*args, **kwargs)
+^^^^^^^^^^^^^^^^^^^^^^^
+File "/home/ryan/venvs/qwen3-tts/lib/python3.12/site-packages/flashinfer/sampling.py", line 1974, in top_k_mask_logits
+return get_sampling_module().top_k_mask_logits(
+^^^^^^^^^^^^^^^^^^^^^
+File "/home/ryan/venvs/qwen3-tts/lib/python3.12/site-packages/flashinfer/sampling.py", line 68, in get_sampling_module
+module = gen_sampling_module().build_and_load()
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+File "/home/ryan/venvs/qwen3-tts/lib/python3.12/site-packages/flashinfer/jit/core.py", line 320, in build_and_load
+self.build()
+File "/home/ryan/venvs/qwen3-tts/lib/python3.12/site-packages/flashinfer/jit/core.py", line 427, in build
+run_ninja(self.build_dir, self.ninja_path, verbose)
+File "/home/ryan/venvs/qwen3-tts/lib/python3.12/site-packages/flashinfer/jit/cpp_ext.py", line 370, in run_ninja
+subprocess.run(
+File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/subprocess.py", line 548, in run
+with Popen(*popenargs, **kwargs) as process:
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/subprocess.py", line 1026, in __init__
+self._execute_child(args, executable, preexec_fn, close_fds,
+File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/subprocess.py", line 1955, in _execute_child
+raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: 'ninja'
+(StageEngineCoreProc_stage0_replica0 pid=183249) Process StageEngineCoreProc_stage0_replica0:
+(StageEngineCoreProc_stage0_replica0 pid=183249) Traceback (most recent call last):
+(StageEngineCoreProc_stage0_replica0 pid=183249)   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+
+--- and what the orchestrator turned it into ---
+(APIServer pid=182791) ERROR 09-05 18:59:24 [stage_runtime.py:254]     raise RuntimeError(
+(APIServer pid=182791) ERROR 09-05 18:59:24 [stage_runtime.py:254] RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}
+(APIServer pid=182791) ERROR 09-05 18:59:24 [async_omni_engine.py:442]     raise RuntimeError(
+(APIServer pid=182791) ERROR 09-05 18:59:24 [async_omni_engine.py:442] RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}
+(APIServer pid=182791)     raise self._exception
+(APIServer pid=182791) RuntimeError: Orchestrator initialization failed: Engine core initialization failed. See root cause above. Failed core proc(s): {}
+
+--- MemFree at launch: 38 619 116 kB (36.8 GiB); the two stages asked for 2 x 0.10 x 121.63 = 24.3 GiB ---
+--- so this is NOT a memory failure either ---

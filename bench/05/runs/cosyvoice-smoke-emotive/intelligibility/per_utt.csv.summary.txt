@@ -1,0 +1,4 @@
+ref runs/cosyvoice-smoke-emotive/intelligibility/ref.tsv
+hyp runs/cosyvoice-smoke-emotive/intelligibility/hyps.tsv (tsv)
+hyp records: 6 read, 0 skipped, 0 not in the reference, 34 reference utterances had no hypothesis
+SUMMARY subset=all utts=40 N=701 S=1 I=0 D=656 errors=657 WER=0.9372 (93.72%)

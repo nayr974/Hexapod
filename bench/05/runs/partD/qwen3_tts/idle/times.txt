@@ -1,0 +1,9 @@
+engine=qwen3_tts
+arm=idle
+with_load=0
+turns=10
+period=30
+started=2026-09-05T20:00:06+00:00
+ended=2026-09-05T20:04:45+00:00
+turn_rc=0
+py=python3

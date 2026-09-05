@@ -1,0 +1,119 @@
+{
+  "schema": "bench05-tts-summary/1",
+  "counts": {
+    "items": 40,
+    "ok": 40,
+    "error": 0,
+    "timed_out": 0,
+    "with_audio": 40,
+    "chunks": 476
+  },
+  "audio_s_total": 299.02,
+  "streaming": true,
+  "metrics": {
+    "ttfa_s": {
+      "n": 40,
+      "p50": 0.752226,
+      "p95": 0.769701,
+      "mean": 0.744841,
+      "min": 0.60748,
+      "max": 0.771383
+    },
+    "rtf": {
+      "n": 40,
+      "p50": 0.461036,
+      "p95": 0.607665,
+      "mean": 0.490272,
+      "min": 0.422014,
+      "max": 0.692757
+    },
+    "rtf_gen": {
+      "n": 40,
+      "p50": 0.355898,
+      "p95": 0.46467,
+      "mean": 0.367695,
+      "min": 0.275873,
+      "max": 0.591266
+    },
+    "underruns": {
+      "items": 1,
+      "items_total": 40,
+      "events": 1,
+      "total_gap_s": 0.36928,
+      "engine_items": 1,
+      "engine_events": 1,
+      "engine_gap_s": 0.36928,
+      "text_pace_items": 0,
+      "text_pace_events": 0,
+      "text_pace_gap_s": 0.0
+    },
+    "granularity_ms": {
+      "n": 40,
+      "p50": 684.167,
+      "p95": 826.8125,
+      "mean": 604.599438,
+      "min": 184.167,
+      "max": 826.8125
+    },
+    "granularity_is_sentence": false,
+    "pacing": {
+      "send_late_s_max": {
+        "n": 40,
+        "p50": 0.0,
+        "p95": 0.000185,
+        "mean": 4.2e-05,
+        "min": 0.0,
+        "max": 0.000203
+      }
+    }
+  },
+  "engine": "cosyvoice",
+  "adapter_module": "adapters/cosyvoice.py",
+  "adapter": {
+    "name": "cosyvoice",
+    "class": "CosyVoice3Adapter",
+    "module": "adapters.cosyvoice",
+    "streaming": true,
+    "native_rate": 24000,
+    "emotion_control": "style_prompt",
+    "version": "vllm-omni 0.28.0 / FunAudioLLM/Fun-CosyVoice3-0.5B-2512 (diffusion attn: CUDNN_ATTN, platform default on sm_121)",
+    "opts": {}
+  },
+  "manifest": "/home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv",
+  "limit": null,
+  "paced": true,
+  "pace": {
+    "tok_per_s": 9.0,
+    "words_per_token": 0.75,
+    "count": "plain"
+  },
+  "prebuffer_s": 0.1,
+  "underrun_eps_s": 0.0,
+  "gap_s": 0.5,
+  "poll_ms": 5.0,
+  "done_timeout_s": 60.0,
+  "started_iso": "2026-09-05T18:54:29+00:00",
+  "ended_iso": "2026-09-05T18:57:11+00:00",
+  "wall_s": 162.497,
+  "load_s": 5.392,
+  "listen_dir": "/home/ryan/Repos/Hexapod/bench/05/listen/cosyvoice",
+  "wav_written": 40,
+  "host": "gx10-1",
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/05/tts_feed.py",
+    "--engine",
+    "cosyvoice",
+    "--manifest",
+    "/home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice",
+    "--listen-dir",
+    "/home/ryan/Repos/Hexapod/bench/05/listen/cosyvoice",
+    "--note",
+    "task05 PartC full paced pass, CosyVoice 3 on vLLM-Omni :8011 gmu0.10 seqs4 ccf15 pgid 172642, adapters fixed (odd-byte carry + ordered worker)"
+  ],
+  "note": "task05 PartC full paced pass, CosyVoice 3 on vLLM-Omni :8011 gmu0.10 seqs4 ccf15 pgid 172642, adapters fixed (odd-byte carry + ordered worker)",
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice/items.jsonl"
+}

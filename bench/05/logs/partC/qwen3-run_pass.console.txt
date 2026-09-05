@@ -1,0 +1,12 @@
+[2026-09-05T19:07:28+00:00] manifest /home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv: 40 items; listening set -> /home/ryan/Repos/Hexapod/bench/05/listen/qwen3_tts
+[2026-09-05T19:07:28+00:00] free -h before -> /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts/free-before.txt
+[2026-09-05T19:07:28+00:00] starting gpu_sample.sh 3600s -> /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts/gpu.csv
+[2026-09-05T19:07:29+00:00] tts_feed: engine=qwen3_tts args: --note task05 PartC full paced pass, Qwen3-TTS 12Hz 1.7B Base on vLLM-Omni :8012, FA3=1 (no DIFFUSION_ATTENTION_BACKEND), gmu 0.10+0.10, shipped initial_codec_chunk_frames=1, pid 189259
+[2026-09-05T19:09:39+00:00] tts_feed exited rc=0 (log /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts/tts_feed.log)
+[2026-09-05T19:09:39+00:00] sampler stopped, 131 samples
+[2026-09-05T19:09:39+00:00] free -h after -> /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts/free-after.txt
+[2026-09-05T19:09:39+00:00] fidelity.py on /home/ryan/Repos/Hexapod/bench/05/listen/qwen3_tts
+[2026-09-05T19:09:48+00:00] fidelity rc=0 -> /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts/fidelity.txt
+[2026-09-05T19:09:48+00:00] intelligibility.py on /home/ryan/Repos/Hexapod/bench/05/listen/qwen3_tts
+[2026-09-05T19:09:50+00:00] intelligibility rc=0 -> /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts/intelligibility.txt
+[2026-09-05T19:09:50+00:00] pass-summary -> /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts/pass-summary.txt

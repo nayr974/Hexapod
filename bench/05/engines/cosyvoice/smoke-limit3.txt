@@ -1,0 +1,67 @@
+=== smoke: tts_feed.py --engine cosyvoice --limit 3 ===
+2026-09-05T18:12:03+00:00
+[2026-09-05T18:12:08+00:00] engine=cosyvoice adapter=adapters/cosyvoice.py streaming=True rate=24000 emotion=style_prompt rows=3 pace=9 tok/s out=/home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice-smoke
+    1/3 01                   sent  1  chunks    6  audio   3.20s  ttfa 0.738s  rtf 0.551  under 0/0.00s
+    2/3 02                   sent  1  chunks    6  audio   3.16s  ttfa 0.749s  rtf 0.562  under 0/0.00s
+    3/3 03                   sent  1  chunks    6  audio   2.88s  ttfa 0.738s  rtf 0.588  under 0/0.00s
+engine            cosyvoice (adapters/cosyvoice.py)
+capability        streaming=True  native_rate=24000 Hz  emotion_control=style_prompt  version=vllm-omni 0.28.0 / FunAudioLLM/Fun-CosyVoice3-0.5B-2512 (SDPA diffusion attn)
+items             3 (ok 3, error 0, no done 0, with audio 3, chunks 18)
+audio             9.2 s synthesised, run wall 6.2 s, load 4.8 s
+TTFA              p50 0.738s  p95 0.748s  (n=3, min 0.738s, max 0.749s)
+RTF               p50 0.562  p95 0.585  (n=3)   generation-only p50 0.325
+underruns         0 of 3 items, 0 events, 0.000 s total gap  (engine 0 items / 0 events / 0.000 s; text pace 0 / 0 / 0.000 s)
+granularity       p50 480.0 ms  (min 360.0, max 480.0, n=3 items)
+pacing            sentence send late p50 0.000s max 0.000s
+listening set     3 WAV -> /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice-smoke/listen
+items             /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice-smoke/items.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice-smoke/summary.json
+
+=== smoke: three emotive items (28 super happy+laughing, 29 pause, 40 whisper) ===
+2026-09-05T18:12:14+00:00
+[2026-09-05T18:12:19+00:00] engine=cosyvoice adapter=adapters/cosyvoice.py streaming=True rate=24000 emotion=style_prompt rows=3 pace=9 tok/s out=/home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice-smoke-emotive
+    1/3 28                   sent  1  chunks    9  audio   5.92s  ttfa 0.746s  rtf 0.468  under 0/0.00s
+    2/3 29                   sent  1  chunks   12  audio   6.39s  ttfa 0.641s  rtf 0.477  under 0/0.00s
+    3/3 40                   sent  2  chunks   13  audio   6.60s  ttfa 0.625s  rtf 0.606  under 0/0.00s
+engine            cosyvoice (adapters/cosyvoice.py)
+capability        streaming=True  native_rate=24000 Hz  emotion_control=style_prompt  version=vllm-omni 0.28.0 / FunAudioLLM/Fun-CosyVoice3-0.5B-2512 (SDPA diffusion attn)
+items             3 (ok 3, error 0, no done 0, with audio 3, chunks 34)
+audio             18.9 s synthesised, run wall 10.8 s, load 5.2 s
+TTFA              p50 0.641s  p95 0.735s  (n=3, min 0.625s, max 0.746s)
+RTF               p50 0.477  p95 0.593  (n=3)   generation-only p50 0.377
+underruns         0 of 3 items, 0 events, 0.000 s total gap  (engine 0 items / 0 events / 0.000 s; text pace 0 / 0 / 0.000 s)
+granularity       p50 389.7 ms  (min 349.5, max 789.5, n=3 items)
+pacing            sentence send late p50 0.000s max 0.000s
+listening set     3 WAV -> /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice-smoke-emotive/listen
+items             /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice-smoke-emotive/items.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice-smoke-emotive/summary.json
+
+=== emotive smoke, repeat, to test whether the hot/clipped level repeats ===
+2026-09-05T18:13:52+00:00
+    2/3 29                   sent  1  chunks   15  audio   9.39s  ttfa 0.695s  rtf 0.449  under 0/0.00s
+    3/3 40                   sent  2  chunks   12  audio   5.76s  ttfa 0.757s  rtf 0.585  under 0/0.00s
+engine            cosyvoice (adapters/cosyvoice.py)
+capability        streaming=True  native_rate=24000 Hz  emotion_control=style_prompt  version=vllm-omni 0.28.0 / FunAudioLLM/Fun-CosyVoice3-0.5B-2512 (SDPA diffusion attn)
+items             3 (ok 3, error 0, no done 0, with audio 3, chunks 37)
+audio             22.1 s synthesised, run wall 11.5 s, load 4.9 s
+TTFA              p50 0.746s  p95 0.756s  (n=3, min 0.695s, max 0.757s)
+RTF               p50 0.449  p95 0.572  (n=3)   generation-only p50 0.375
+underruns         0 of 3 items, 0 events, 0.000 s total gap  (engine 0 items / 0 events / 0.000 s; text pace 0 / 0 / 0.000 s)
+granularity       p50 709.5 ms  (min 170.5, max 806.8, n=3 items)
+pacing            sentence send late p50 0.000s max 0.000s
+listening set     3 WAV -> /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice-smoke-emotive2/listen
+items             /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice-smoke-emotive2/items.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice-smoke-emotive2/summary.json
+--- levels, both emotive runs and the neutral run ---
+runs/cosyvoice-smoke-emotive/listen/01-got-it-im-on.wav   3.20 s  rms  -22.4 dBFS  peak 0.945  clipped 0.00%
+runs/cosyvoice-smoke-emotive/listen/02-yes-i-can-see.wav   3.16 s  rms  -22.8 dBFS  peak 0.990  clipped 0.00%
+runs/cosyvoice-smoke-emotive/listen/03-which-of-those-two.wav   2.88 s  rms  -22.2 dBFS  peak 0.567  clipped 0.00%
+runs/cosyvoice-smoke-emotive/listen/28-the-whole-loop-ran.wav   5.92 s  rms  -10.0 dBFS  peak 1.000  clipped 0.10%
+runs/cosyvoice-smoke-emotive/listen/29-give-me-a-second.wav   6.39 s  rms  -12.4 dBFS  peak 1.000  clipped 0.06%
+runs/cosyvoice-smoke-emotive/listen/40-dont-wake-him-ill.wav   6.60 s  rms  -10.3 dBFS  peak 1.000  clipped 0.10%
+runs/cosyvoice-smoke-emotive2/listen/28-the-whole-loop-ran.wav   6.92 s  rms   -8.3 dBFS  peak 1.000  clipped 0.17%
+runs/cosyvoice-smoke-emotive2/listen/29-give-me-a-second.wav   9.39 s  rms   -9.8 dBFS  peak 1.000  clipped 0.11%
+runs/cosyvoice-smoke-emotive2/listen/40-dont-wake-him-ill.wav   5.76 s  rms  -22.7 dBFS  peak 0.703  clipped 0.00%
+runs/cosyvoice-smoke/listen/01-got-it-im-on.wav        3.20 s  rms  -22.4 dBFS  peak 0.945  clipped 0.00%
+runs/cosyvoice-smoke/listen/02-yes-i-can-see.wav       3.16 s  rms  -22.8 dBFS  peak 0.990  clipped 0.00%
+runs/cosyvoice-smoke/listen/03-which-of-those-two.wav   2.88 s  rms  -22.2 dBFS  peak 0.567  clipped 0.00%

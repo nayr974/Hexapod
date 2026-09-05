@@ -1,0 +1,17 @@
+{
+  "device": "cuda",
+  "floor": null,
+  "floor_file": null,
+  "items_dir": "/home/ryan/Repos/Hexapod/bench/05/runs/drift/qwen3_tts",
+  "load_s": 5.31,
+  "max": 0.8849174976348877,
+  "mean": 0.8565735816955566,
+  "min": 0.8182480931282043,
+  "model": "nvidia/speakerverification_en_titanet_large",
+  "n": 4,
+  "n_failed": 0,
+  "p50": 0.8615643680095673,
+  "ref": "/home/ryan/Repos/Hexapod/bench/05/ref/voice.wav",
+  "ref_seconds": 9.68,
+  "revision": "0dc382f40121a5fbd34db10a2bb04d826c2be6a8"
+}

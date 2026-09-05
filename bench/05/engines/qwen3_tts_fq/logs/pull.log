@@ -1,0 +1,80 @@
+# docker pull, task 05 fifth engine
+2026-09-05T20:24:26+00:00
+
+$ sg docker -c "docker pull martinb78/faster-qwen3-tts-dgx-spark:latest-streaming"
+latest-streaming: Pulling from martinb78/faster-qwen3-tts-dgx-spark
+b8a35db46e38: Pulling fs layer
+7be1e3dd81ad: Pulling fs layer
+653ca2e1b0e9: Pulling fs layer
+66c8341e87a6: Pulling fs layer
+66c8341e87a6: Waiting
+526d5438c009: Pulling fs layer
+2bc350db8bb6: Pulling fs layer
+526d5438c009: Waiting
+4e6ffb766a40: Pulling fs layer
+2bc350db8bb6: Waiting
+4e6ffb766a40: Waiting
+5623af7dadc3: Pulling fs layer
+dc2bae023fbc: Pulling fs layer
+5623af7dadc3: Waiting
+dc2bae023fbc: Waiting
+e5cac74992c7: Pulling fs layer
+e5cac74992c7: Waiting
+3eb6c80a554c: Pulling fs layer
+3eb6c80a554c: Waiting
+65cff734e8e5: Pulling fs layer
+23b3db47bbf6: Pulling fs layer
+65cff734e8e5: Waiting
+1825c2a5fe84: Pulling fs layer
+23b3db47bbf6: Waiting
+1825c2a5fe84: Waiting
+cc0e5011fb0b: Pulling fs layer
+7be1e3dd81ad: Verifying Checksum
+7be1e3dd81ad: Download complete
+66c8341e87a6: Verifying Checksum
+66c8341e87a6: Download complete
+526d5438c009: Download complete
+b8a35db46e38: Download complete
+4e6ffb766a40: Verifying Checksum
+4e6ffb766a40: Download complete
+b8a35db46e38: Pull complete
+7be1e3dd81ad: Pull complete
+653ca2e1b0e9: Verifying Checksum
+653ca2e1b0e9: Download complete
+5623af7dadc3: Verifying Checksum
+5623af7dadc3: Download complete
+dc2bae023fbc: Download complete
+e5cac74992c7: Verifying Checksum
+e5cac74992c7: Download complete
+65cff734e8e5: Verifying Checksum
+65cff734e8e5: Download complete
+3eb6c80a554c: Verifying Checksum
+3eb6c80a554c: Download complete
+653ca2e1b0e9: Pull complete
+66c8341e87a6: Pull complete
+526d5438c009: Pull complete
+1825c2a5fe84: Verifying Checksum
+1825c2a5fe84: Download complete
+2bc350db8bb6: Verifying Checksum
+2bc350db8bb6: Download complete
+cc0e5011fb0b: Verifying Checksum
+cc0e5011fb0b: Download complete
+2bc350db8bb6: Pull complete
+4e6ffb766a40: Pull complete
+5623af7dadc3: Pull complete
+dc2bae023fbc: Pull complete
+e5cac74992c7: Pull complete
+3eb6c80a554c: Pull complete
+65cff734e8e5: Pull complete
+23b3db47bbf6: Verifying Checksum
+23b3db47bbf6: Download complete
+23b3db47bbf6: Pull complete
+1825c2a5fe84: Pull complete
+cc0e5011fb0b: Pull complete
+Digest: sha256:0438723a00ff1968c045446ac371b8de8285291c0f2baed659c56b2b3a1316ed
+Status: Downloaded newer image for martinb78/faster-qwen3-tts-dgx-spark:latest-streaming
+docker.io/martinb78/faster-qwen3-tts-dgx-spark:latest-streaming
+
+rc=0
+elapsed_s=118.479359727
+2026-09-05T20:26:24+00:00

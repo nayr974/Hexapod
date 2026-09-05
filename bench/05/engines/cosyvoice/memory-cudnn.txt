@@ -1,0 +1,26 @@
+=== serving footprint, CUDNN_ATTN run (gmu 0.10, seqs 4, ccf 15) ===
+2026-09-05T18:03:27+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        95Gi        21Gi       535Mi       5.6Gi        25Gi
+Swap:           15Gi        12Gi       3.3Gi
+MemFree:        22862788 kB
+MemAvailable:   27228156 kB
+--- nvidia-smi compute apps ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51505 MiB
+4115060, 1426 MiB
+4116483, 8526 MiB
+4126793, 2364 MiB
+--- our processes ---
+    PID    PPID     ELAPSED   RSS CMD
+4103747   45105       09:42  3264 /bin/bash -c source <session-shell-snapshot.sh> 2>/dev/null |
+4106856   45105       08:56  3264 /bin/bash -c source <session-shell-snapshot.sh> 2>/dev/null |
+4115060    3720       06:56 1802372 /home/ryan/venvs/cosyvoice/bin/python3 /home/ryan/venvs/cosyvoice/bin/vllm-omni serve FunAudioLLM/Fun-Co
+4116483 4115060       06:36 2063476 VLLM::StageEngineCoreProc_stage0_replica0_DP0
+4119721   45105       05:48  3272 /bin/bash -c source <session-shell-snapshot.sh> 2>/dev/null |
+4126793 4115060       03:56 3590396 VLLM::StageEngineCoreProc_stage1_replica0_DP0
+4142264   45105       00:00  3404 /bin/bash -c source <session-shell-snapshot.sh> 2>/dev/null |
+4142266 4142264       00:00  2404 /bin/bash -c source <session-shell-snapshot.sh> 2>/dev/null |
+4142273 4142266       00:00  4376 ps -o pid,ppid,etime,rss,cmd -p 4103747,4106856,4115060,4116483,4119721,4126793,4142264,4142266,4142273

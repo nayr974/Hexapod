@@ -1,0 +1,257 @@
+# task 05 pass summary: engine=kokoro
+generated:   2026-09-05T17:45:51+00:00   host gx10-1
+outdir:      /home/ryan/Repos/Hexapod/bench/05/runs/kokoro
+command:     bash bench/05/run_pass.sh kokoro /home/ryan/Repos/Hexapod/bench/05/runs/kokoro 
+manifest:    /home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv (40 items)
+listen dir:  /home/ryan/Repos/Hexapod/bench/05/listen/kokoro
+started:     2026-09-05T17:44:48+00:00
+ended:       2026-09-05T17:45:40+00:00
+tts_feed:    rc=0
+
+== metrics (bench/05/tts_feed.py summary.txt) ==
+engine            kokoro (adapters/kokoro.py)
+capability        streaming=False  native_rate=24000 Hz  emotion_control=none  version=kokoro-onnx 0.6.1 / onnxruntime-gpu 1.29.0 / Kokoro-82M v1.0
+items             40 (ok 40, error 0, no done 0, with audio 40, chunks 54)
+audio             184.3 s synthesised, run wall 50.7 s, load 1.0 s
+TTFA              p50 0.085s  p95 0.162s  (n=40, min 0.048s, max 0.428s)
+RTF               p50 0.030  p95 0.472  (n=40)   generation-only p50 0.000
+underruns         5 of 40 items, 5 events, 2.569 s total gap  (engine 0 items / 0 events / 0.000 s; text pace 5 / 5 / 2.569 s)
+granularity       p50 3040.0 ms  (min 981.3, max 6741.3, n=40 items)  [one WAV per sentence]
+pacing            sentence send late p50 0.000s max 0.000s
+listening set     40 WAV -> /home/ryan/Repos/Hexapod/bench/05/listen/kokoro
+
+== listening set ==
+40 wav in /home/ryan/Repos/Hexapod/bench/05/listen/kokoro
+01-got-it-im-on.wav	70700
+02-yes-i-can-see.wav	100396
+03-which-of-those-two.wav	90156
+04-should-i-pick-the.wav	118828
+05-the-front-left-leg.wav	316460
+06-i-keep-two-maps.wav	647212
+07-that-one-is-charging.wav	113708
+08-my-hearing-works-better.wav	644140
+09-i-can-do-that.wav	169004
+10-okay-moving-to-the.wav	112684
+11-the-short-version-is.wav	603180
+12-there-are-three-people.wav	167980
+13-i-can-reach-the.wav	258092
+14-done-the-battery-is.wav	120876
+15-i-can-hear-you.wav	428076
+16-the-reason-i-stopped.wav	543788
+17-is-this-a-good.wav	124972
+18-understood-ill-keep-the.wav	139308
+19-the-charger-is-plugged.wav	267308
+20-do-you-want-me.wav	142380
+21-the-map-is-a.wav	226348
+22-i-hear-you-give.wav	94252
+23-i-did-not-move.wav	454700
+24-right-now-the-room.wav	241708
+25-i-stopped-recording-when.wav	166956
+26-i-dropped-it-i.wav	194604
+27-i-think-i-have.wav	140332
+28-the-whole-loop-ran.wav	173100
+29-give-me-a-second.wav	149548
+30-the-fan-came-back.wav	202796
+31-i-like-it-when.wav	256044
+32-what-is-that-noise.wav	109612
+33-i-have-asked-twice.wav	138284
+34-you-asked-me-that.wav	209964
+35-there-is-somebody-standing.wav	105516
+36-wait-is-that-the.wav	127020
+37-i-walked-straight-into.wav	179244
+38-i-checked-the-shelf.wav	202796
+39-youre-back-i-kept.wav	137260
+40-dont-wake-him-ill.wav	158764
+
+== free -h, before and after ==
+-- before --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        84Gi        23Gi       291Mi        15Gi        37Gi
+Swap:           15Gi        11Gi       4.8Gi
+-- after --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        98Gi       8.5Gi       596Mi        16Gi        23Gi
+Swap:           15Gi        11Gi       4.8Gi
+
+== gpu.csv (1 Hz sampler) ==
+samples           118
+gpu power W       mean 12.5  p90 14.0  max 15.4
+gpu util %        mean 6.8  p90 22.0  max 78.0
+MemAvailable GiB  start 37.1  min 18.8  end 18.9
+
+== fidelity (rc=0; 3 = the script does not exist yet) ==
+$ /home/ryan/venvs/nemo/bin/python /home/ryan/Repos/Hexapod/bench/05/fidelity.py --ref /home/ryan/Repos/Hexapod/bench/05/ref/ref-librispeech-5105.wav --items /home/ryan/Repos/Hexapod/bench/05/listen/kokoro --out /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/fidelity.csv --floor /home/ryan/Repos/Hexapod/bench/05/ref/other-7021.wav
+OneLogger: Setting error_handling_strategy to DISABLE_QUIETLY_AND_REPORT_METRIC_ERROR for rank (rank=0) with OneLogger disabled. To override: explicitly set error_handling_strategy parameter.
+No exporters were provided. This means that no telemetry data will be collected.
+[NeMo W 2026-09-05 17:45:46 modelPT:175] If you intend to do training or fine-tuning, please call the ModelPT.setup_training_data() method and provide a valid configuration file to setup the train data loader.
+    Train config : 
+    manifest_filepath: /manifests/combined_fisher_swbd_voxceleb12_librispeech/train.json
+    sample_rate: 16000
+    labels: null
+    batch_size: 64
+    shuffle: true
+    is_tarred: false
+    tarred_audio_filepaths: null
+    tarred_shard_strategy: scatter
+    augmentor:
+      noise:
+        manifest_path: /manifests/noise/rir_noise_manifest.json
+        prob: 0.5
+        min_snr_db: 0
+        max_snr_db: 15
+      speed:
+        prob: 0.5
+        sr: 16000
+        resample_type: kaiser_fast
+        min_speed_rate: 0.95
+        max_speed_rate: 1.05
+    num_workers: 15
+    pin_memory: true
+    
+[NeMo W 2026-09-05 17:45:46 modelPT:182] If you intend to do validation, please call the ModelPT.setup_validation_data() or ModelPT.setup_multiple_validation_data() method and provide a valid configuration file to setup the validation data loader(s). 
+    Validation config : 
+    manifest_filepath: /manifests/combined_fisher_swbd_voxceleb12_librispeech/dev.json
+    sample_rate: 16000
+    labels: null
+    batch_size: 128
+    shuffle: false
+    num_workers: 15
+    pin_memory: true
+    
+[NeMo I 2026-09-05 17:45:46 save_restore_connector:287] Model EncDecSpeakerLabelModel was successfully restored from /home/ryan/.cache/huggingface/hub/models--nvidia--speakerverification_en_titanet_large/snapshots/0dc382f40121a5fbd34db10a2bb04d826c2be6a8/speakerverification_en_titanet_large.nemo.
+titanet_large nvidia/speakerverification_en_titanet_large@0dc382f40121 loaded in 4.61 s on cuda
+reference /home/ryan/Repos/Hexapod/bench/05/ref/ref-librispeech-5105.wav  29.140 s  16000 Hz
+01-got-it-im-on.wav                       1.472 s  24000 Hz  cos=-0.0848
+02-yes-i-can-see.wav                      2.091 s  24000 Hz  cos=-0.1268
+03-which-of-those-two.wav                 1.877 s  24000 Hz  cos=-0.0416
+04-should-i-pick-the.wav                  2.475 s  24000 Hz  cos=-0.1233
+05-the-front-left-leg.wav                 6.592 s  24000 Hz  cos=-0.1343
+06-i-keep-two-maps.wav                   13.483 s  24000 Hz  cos=-0.0947
+07-that-one-is-charging.wav               2.368 s  24000 Hz  cos=-0.0999
+08-my-hearing-works-better.wav           13.419 s  24000 Hz  cos=-0.0921
+09-i-can-do-that.wav                      3.520 s  24000 Hz  cos=-0.0972
+10-okay-moving-to-the.wav                 2.347 s  24000 Hz  cos=-0.1609
+11-the-short-version-is.wav              12.565 s  24000 Hz  cos=-0.1349
+12-there-are-three-people.wav             3.499 s  24000 Hz  cos=-0.1053
+13-i-can-reach-the.wav                    5.376 s  24000 Hz  cos=-0.0853
+14-done-the-battery-is.wav                2.517 s  24000 Hz  cos=-0.0112
+15-i-can-hear-you.wav                     8.917 s  24000 Hz  cos=-0.0916
+16-the-reason-i-stopped.wav              11.328 s  24000 Hz  cos=-0.1381
+17-is-this-a-good.wav                     2.603 s  24000 Hz  cos=-0.0849
+18-understood-ill-keep-the.wav            2.901 s  24000 Hz  cos=-0.1476
+19-the-charger-is-plugged.wav             5.568 s  24000 Hz  cos=-0.1149
+20-do-you-want-me.wav                     2.965 s  24000 Hz  cos=-0.0223
+21-the-map-is-a.wav                       4.715 s  24000 Hz  cos=-0.1504
+22-i-hear-you-give.wav                    1.963 s  24000 Hz  cos=-0.0970
+23-i-did-not-move.wav                     9.472 s  24000 Hz  cos=-0.1366
+24-right-now-the-room.wav                 5.035 s  24000 Hz  cos=-0.1053
+25-i-stopped-recording-when.wav           3.477 s  24000 Hz  cos=-0.0966
+26-i-dropped-it-i.wav                     4.053 s  24000 Hz  cos=-0.0731
+27-i-think-i-have.wav                     2.923 s  24000 Hz  cos=-0.1131
+28-the-whole-loop-ran.wav                 3.605 s  24000 Hz  cos=-0.0897
+29-give-me-a-second.wav                   3.115 s  24000 Hz  cos=-0.1346
+30-the-fan-came-back.wav                  4.224 s  24000 Hz  cos=-0.0853
+31-i-like-it-when.wav                     5.333 s  24000 Hz  cos=-0.0995
+32-what-is-that-noise.wav                 2.283 s  24000 Hz  cos=-0.1397
+33-i-have-asked-twice.wav                 2.880 s  24000 Hz  cos=-0.0872
+34-you-asked-me-that.wav                  4.373 s  24000 Hz  cos=-0.0430
+35-there-is-somebody-standing.wav         2.197 s  24000 Hz  cos=-0.1531
+36-wait-is-that-the.wav                   2.645 s  24000 Hz  cos=-0.1059
+37-i-walked-straight-into.wav             3.733 s  24000 Hz  cos=-0.1243
+38-i-checked-the-shelf.wav                4.224 s  24000 Hz  cos=-0.0720
+39-youre-back-i-kept.wav                  2.859 s  24000 Hz  cos=-0.0285
+40-dont-wake-him-ill.wav                  3.307 s  24000 Hz  cos=-0.0695
+floor (other-7021.wav): cos=0.1424
+wrote /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/fidelity.csv and /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/fidelity.summary.json
+n=40  p50=-0.0984  mean=-0.0999  min=-0.1609  max=-0.0112  floor=0.1424
+
+== intelligibility (rc=0; 3 = the script does not exist yet) ==
+$ /home/ryan/venvs/nemo/bin/python /home/ryan/Repos/Hexapod/bench/05/intelligibility.py --items /home/ryan/Repos/Hexapod/bench/05/listen/kokoro --manifest /home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv --out /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/intelligibility
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 124545 MiB):
+  Device 0: NVIDIA GB10, compute capability 12.1, VMM: yes, VRAM: 124545 MiB
+/work/src/runtime/ggml/backend.cpp:43:<init_backends> Found 2 devices.
+/work/src/runtime/ggml/backend.cpp:50:<init_backends> Device 0: CUDA0
+/work/src/runtime/ggml/backend.cpp:73:<init_backends> Using GPU backend: CUDA0
+/work/src/runtime/ggml/backend.cpp:101:<init_backends> Using CPU backend
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CUDA0
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU_REPACK
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU
+/work/src/runtime/ggml/loader.cpp:246:<GGUFLoader> GGUF file size: 713975456
+/work/src/runtime/ggml/loader.cpp:249:<GGUFLoader> GGUF has 701 tensors
+/work/src/runtime/ggml/loader.cpp:270:<GGUFLoader> Max tensor size: 39 MB
+/work/src/asr/model.cpp:1361:<load> [asr_model] arch=asr head=tdt d_model=1024 n_layers=24 n_heads=8 d_ff=4096 k=9 feat_in=128 sr=16000 vocab=8192
+/work/src/asr/model.cpp:1599:<RnntModel> [asr_model] rnnt vocab=8193 blank=8192 pred_hidden=640 joint_dim=640 durations=0,1,2,3,4,
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+[asr] mode=offline head=tdt attention=full-context
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xc67b5626e430 signature=77a566cba0de29fc uid=5 nodes=76 first=node_0 last=rnnt.state.c1.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xc67b5a6d2830 signature=85f77a396fbeb25e uid=7 nodes=76 first=node_0 last=rnnt.state.c0.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xc67b5a84f680 signature=dce2b10fb72d5bc9 uid=9 nodes=14 first=node_0 last=node_13
+01       1.47 s 24000 Hz  Got it, I'm on my way.
+02       2.09 s 24000 Hz  Yes, I can see the workbench from here.
+03       1.88 s 24000 Hz  Which of those two is the one you meant?
+04       2.47 s 24000 Hz  Should I pick the near one, or the one behind it?
+05       6.59 s 24000 Hz  The front left leg is reporting a slightly higher current than the others, but it is still inside the normal band.
+06      13.48 s 24000 Hz  I keep two maps, a rough one that updates every few seconds, and a careful one that only updates when I stand still. When you ask me where something is, I answer from the careful one, which is why I sometimes pause before I reply.
+07       2.37 s 24000 Hz  That one is charging, so I left it alone.
+08      13.42 s 24000 Hz  My hearing works better when the fan is off, because the fan sits right under the microphone and it fills the low end. If you hear me asking you to repeat things all evening, that is usually the reason, and closing the lid helps more than shouting.
+09       3.52 s 24000 Hz  I can do that, but it will take me a minute to turn around in this corner.
+10       2.35 s 24000 Hz  Okay, moving to the left side of the room.
+11      12.57 s 24000 Hz  The short version is that the left rear leg calibrates about two millimeters low, so every time I plant it the body leans a little. It is small enough that walking hides it, and obvious the moment I try to stand perfectly still.
+12       3.50 s 24000 Hz  There are three people in the room, and only one of them is facing me.
+13       5.38 s 24000 Hz  I can reach the top shelf if I stand on the ramp, but I would rather not carry anything while I do it.
+14       2.52 s 24000 Hz  Done, the battery is back on the charger.
+15       8.92 s 24000 Hz  I can hear you fine from across the room, as long as nobody is running water. The sink is louder than a conversation, and my microphone does not know the difference.
+16      11.33 s 24000 Hz  The reason I stopped is that the floor sensor lost the edge of the mat, and I would rather not guess where the drop is. If you nudge the mat back into place, I can pick the path up again without a full rescan.
+17       2.60 s 24000 Hz  Is this a good time, or should I come back later?
+18       2.90 s 24000 Hz  Understood, I'll keep the camera pointed at the door.
+19       5.57 s 24000 Hz  The charger is plugged in, the light is green, and the last full cycle finished about an hour ago.
+20       2.97 s 24000 Hz  Do you want me to follow you, or wait here and keep watch?
+21       4.71 s 24000 Hz  The map is a little stale on that side, so I would rather walk it again before I answer.
+22       1.96 s 24000 Hz  I hear you. Give me a second.
+23       9.47 s 24000 Hz  I did not move because the path I wanted crosses the cable run, and I have caught a foot on that before. Give me a moment, and I will take the long way around the table instead.
+24       5.03 s 24000 Hz  Right now the room is 21 degrees, and the fan on the compute box has not come on yet.
+25       3.48 s 24000 Hz  I stopped recording when you left, and started again when you came back.
+26       4.05 s 24000 Hz  I dropped it, I had it balanced and then the leg gave out, and I am sorry.
+27       2.92 s 24000 Hz  I think I have seen that before, but I cannot place where.
+28       3.61 s 24000 Hz  The whole loop ran clean, which almost never happens on a Friday.
+29       3.11 s 24000 Hz  Give me a second, I think the answer is behind the door.
+30       4.22 s 24000 Hz  The fan came back on, so you are going to have to speak up for the rest of the evening.
+31       5.33 s 24000 Hz  I like it when you sit down here to work. It is the only time I get to watch something happen slowly.
+32       2.28 s 24000 Hz  What is that noise coming from under the table?
+33       2.88 s 24000 Hz  I have asked twice now, and the door is still blocked.
+34       4.37 s 24000 Hz  You asked me that four times today, and I gave you a different answer every time.
+35       2.20 s 24000 Hz  There is somebody standing right behind you.
+36       2.65 s 24000 Hz  Wait, is that the new leg? Can I try it now?
+37       3.73 s 24000 Hz  I walked straight into the chair again, and I still cannot see it on the map.
+38       4.22 s 24000 Hz  I checked the shelf, the bench and the floor, and your glasses are not in this room.
+39       2.86 s 24000 Hz  You're back, I kept the light on by the door for you.
+40       3.31 s 24000 Hz  Don't wake him, I'll fold the legs down and stay where I am.
+ref  /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/intelligibility/ref.tsv (40 utterances)
+hyp  /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/intelligibility/hyps.tsv (tsv)
+out  /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/intelligibility/per_utt.csv
+hyp records: 40 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=all utts=40 N=701 S=2 I=0 D=1 errors=3 WER=0.0043 (0.43%)
+
+WER 0.43% over 40 manifest items, 40 of them with audio (701 ref words)
+    neutral 0.61%   emotive 0.00%
+tags spoken aloud: 0 item(s) -
+wrote /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/intelligibility
+
+== files ==
+total 192
+drwxrwxr-x 3 ryan ryan   4096 Sep  5 17:45 .
+drwxrwxr-x 4 ryan ryan   4096 Sep  5 17:44 ..
+-rw-rw-r-- 1 ryan ryan   1848 Sep  5 17:45 fidelity.csv
+-rw-rw-r-- 1 ryan ryan    581 Sep  5 17:45 fidelity.summary.json
+-rw-rw-r-- 1 ryan ryan   5573 Sep  5 17:45 fidelity.txt
+-rw-rw-r-- 1 ryan ryan   1974 Sep  5 17:45 free-after.txt
+-rw-rw-r-- 1 ryan ryan   1974 Sep  5 17:44 free-before.txt
+-rw-rw-r-- 1 ryan ryan   9709 Sep  5 17:45 gpu.csv
+-rw-rw-r-- 1 ryan ryan     94 Sep  5 17:44 gpu_sample.log
+drwxrwxr-x 2 ryan ryan   4096 Sep  5 17:45 intelligibility
+-rw-rw-r-- 1 ryan ryan   7144 Sep  5 17:45 intelligibility.txt
+-rw-rw-r-- 1 ryan ryan 101802 Sep  5 17:45 items.jsonl
+-rw-rw-r-- 1 ryan ryan  16258 Sep  5 17:45 pass-summary.txt
+-rw-rw-r-- 1 ryan ryan   3501 Sep  5 17:45 summary.json
+-rw-rw-r-- 1 ryan ryan    839 Sep  5 17:45 summary.txt
+-rw-rw-r-- 1 ryan ryan   6415 Sep  5 17:45 tts_feed.log

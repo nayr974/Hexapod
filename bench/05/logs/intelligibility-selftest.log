@@ -1,0 +1,31 @@
+2026-09-05T17:35:42+00:00
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 124545 MiB):
+  Device 0: NVIDIA GB10, compute capability 12.1, VMM: yes, VRAM: 124545 MiB
+/work/src/runtime/ggml/backend.cpp:43:<init_backends> Found 2 devices.
+/work/src/runtime/ggml/backend.cpp:50:<init_backends> Device 0: CUDA0
+/work/src/runtime/ggml/backend.cpp:73:<init_backends> Using GPU backend: CUDA0
+/work/src/runtime/ggml/backend.cpp:101:<init_backends> Using CPU backend
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CUDA0
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU_REPACK
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU
+/work/src/runtime/ggml/loader.cpp:246:<GGUFLoader> GGUF file size: 713975456
+/work/src/runtime/ggml/loader.cpp:249:<GGUFLoader> GGUF has 701 tensors
+/work/src/runtime/ggml/loader.cpp:270:<GGUFLoader> Max tensor size: 39 MB
+/work/src/asr/model.cpp:1361:<load> [asr_model] arch=asr head=tdt d_model=1024 n_layers=24 n_heads=8 d_ff=4096 k=9 feat_in=128 sr=16000 vocab=8192
+/work/src/asr/model.cpp:1599:<RnntModel> [asr_model] rnnt vocab=8193 blank=8192 pred_hidden=640 joint_dim=640 durations=0,1,2,3,4,
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+[asr] mode=offline head=tdt attention=full-context
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x19e96030 signature=20806a7c2f7b4bec uid=5 nodes=76 first=node_0 last=rnnt.state.c1.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x1cd30df0 signature=2dd4baace8893f87 uid=9 nodes=76 first=node_0 last=rnnt.state.c0.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x1cceb980 signature=14f961884328e8f5 uid=7 nodes=14 first=node_0 last=node_13
+1089-134686-0006  10.55 s 16000 Hz  The dull light fell more faintly upon the page, whereon another equation began to unfold itself slowly and to spread abroad its widening tale.
+1089-134686-0012  11.64 s 16000 Hz  Her eyes seemed to regard him with mild pity. Her holiness, a strange light glowing faintly upon her frail flesh, did not humiliate the sinner who approached her.
+1089-134686-0015   5.82 s 16000 Hz  but the dusk, deepening in the schoolroom, covered over his thoughts. The bell rang,
+ref  /home/ryan/Repos/Hexapod/bench/05/runs/intelligibility-selftest/ref.tsv (3 utterances)
+hyp  /home/ryan/Repos/Hexapod/bench/05/runs/intelligibility-selftest/hyps.tsv (tsv)
+out  /home/ryan/Repos/Hexapod/bench/05/runs/intelligibility-selftest/per_utt.csv
+hyp records: 3 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=all utts=3 N=66 S=1 I=0 D=0 errors=1 WER=0.0152 (1.52%)
+
+self-test WER 1.52% over 3 utterances (66 ref words)
+self-test: PASS (task 04 measured ~2 % for this role)

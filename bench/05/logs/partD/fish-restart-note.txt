@@ -1,0 +1,2 @@
+STOPPING the first fish_omni run at 2026-09-05T19:32:02+00:00: turn 0 took ~50 s wall (RTF ~2 engine tail), so 10 turns will take ~500 s but SLACK=90 gives LOAD_DUR=420 s -- the last turns of the with-load arm would have run with the load already finished, which breaks the like-for-like pair against no-tts-with-load. Restarting with SLACK=420 (the load is killed as soon as the turns finish, so this costs no extra wall).
+run_part_d pid 262945 at 2026-09-05T19:32:39+00:00

@@ -1,0 +1,61 @@
+=== box state before Qwen3-TTS serve, attempt 1: FA3=1 (NO DIFFUSION_ATTENTION_BACKEND override) ===
+2026-09-05T18:58:12+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        36Gi       255Mi       9.8Gi        44Gi
+Swap:           15Gi        11Gi       4.1Gi
+MemFree:        38619560 kB
+MemAvailable:   47073860 kB
+SwapFree:        4283192 kB
+--- listeners ---
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*          
+LISTEN 0      2048                                  127.0.0.1:8000       0.0.0.0:*          
+--- command ---
+DETACH=1 FA3=1 bash bench/05/engines/qwen3_tts/serve.sh   (GPU_MEM_UTIL=0.10 both stages = 24.3 GiB requested)
+# qwen3_tts serve.sh  2026-09-05T18:58:12+00:00
+# venv       : /home/ryan/venvs/qwen3-tts
+# model      : Qwen/Qwen3-TTS-12Hz-1.7B-Base @ fd4b254389122332181a7c3db7f27e918eec64e3
+# port       : 8012
+# gmu        : stage0=0.10 stage1=0.10 (sum 0.2)
+# adaptive   : 0   fa3(no-sdpa): 1
+# log        : /home/ryan/Repos/Hexapod/bench/05/logs/qwen3-fa3-boot1.log
+# env        : VLLM_LOGGING_LEVEL=INFO
+# cmd        : /home/ryan/venvs/qwen3-tts/bin/vllm serve Qwen/Qwen3-TTS-12Hz-1.7B-Base --revision fd4b254389122332181a7c3db7f27e918eec64e3 --omni --host 127.0.0.1 --port 8012 --trust-remote-code --stage-overrides \{\"0\":\{\"gpu_memory_utilization\":0.10\}\,\"1\":\{\"gpu_memory_utilization\":0.10\}\}
+# MemFree    : 38619116 kB
+# pid        : 182791
+# server exited before becoming ready after 74s; see /home/ryan/Repos/Hexapod/bench/05/logs/qwen3-fa3-boot1.log
+
+=== boot attempt 2: same FA3=1, with the venv bin on PATH (no file changed; PATH set at invocation) ===
+2026-09-05T19:00:06+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        32Gi       255Mi        13Gi        45Gi
+Swap:           15Gi        11Gi       4.0Gi
+MemFree:        34298620 kB
+SwapFree:        4233204 kB
+# qwen3_tts serve.sh  2026-09-05T19:00:16+00:00
+# venv       : /home/ryan/venvs/qwen3-tts
+# model      : Qwen/Qwen3-TTS-12Hz-1.7B-Base @ fd4b254389122332181a7c3db7f27e918eec64e3
+# port       : 8012
+# gmu        : stage0=0.10 stage1=0.10 (sum 0.2)
+# adaptive   : 0   fa3(no-sdpa): 1
+# log        : /home/ryan/Repos/Hexapod/bench/05/logs/qwen3-fa3-boot2.log
+# env        : VLLM_LOGGING_LEVEL=INFO
+# cmd        : /home/ryan/venvs/qwen3-tts/bin/vllm serve Qwen/Qwen3-TTS-12Hz-1.7B-Base --revision fd4b254389122332181a7c3db7f27e918eec64e3 --omni --host 127.0.0.1 --port 8012 --trust-remote-code --stage-overrides \{\"0\":\{\"gpu_memory_utilization\":0.10\}\,\"1\":\{\"gpu_memory_utilization\":0.10\}\}
+# MemFree    : 34282784 kB
+# pid        : 184065
+# ready in 209s
+=== restarting Qwen3-TTS with --allowed-local-media-path, FA3=1 again ===
+2026-09-05T19:04:52+00:00
+kill 184065 (api)
+# qwen3_tts serve.sh  2026-09-05T19:05:21+00:00
+# venv       : /home/ryan/venvs/qwen3-tts
+# model      : Qwen/Qwen3-TTS-12Hz-1.7B-Base @ fd4b254389122332181a7c3db7f27e918eec64e3
+# port       : 8012
+# gmu        : stage0=0.10 stage1=0.10 (sum 0.2)
+# adaptive   : 0   fa3(no-sdpa): 1
+# log        : /home/ryan/Repos/Hexapod/bench/05/logs/qwen3-fa3-boot3-media.log
+# ref dir    : /home/ryan/Repos/Hexapod/bench/05/ref  (--allowed-local-media-path)
+# env        : VLLM_LOGGING_LEVEL=INFO
+# cmd        : /home/ryan/venvs/qwen3-tts/bin/vllm serve Qwen/Qwen3-TTS-12Hz-1.7B-Base --revision fd4b254389122332181a7c3db7f27e918eec64e3 --omni --host 127.0.0.1 --port 8012 --trust-remote-code --allowed-local-media-path /home/ryan/Repos/Hexapod/bench/05/ref --stage-overrides \{\"0\":\{\"gpu_memory_utilization\":0.10\}\,\"1\":\{\"gpu_memory_utilization\":0.10\}\}
+# MemFree    : 47481012 kB
+# pid        : 189259
+# ready in 93s

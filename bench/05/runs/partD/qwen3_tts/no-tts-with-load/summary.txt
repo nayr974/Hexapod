@@ -1,0 +1,20 @@
+arm               no-tts-with-load
+engine            (none: --no-tts, LLM only)
+request           tier-a at http://127.0.0.1:8000/v1/chat/completions  priority=0  max_tokens=150  tail=500 tok  thinking=off
+align-prefix      13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)
+turns             10 (scored 10, warmup 0, error 0, no done 0, with audio 0, chunks 0)
+wall              272.8 s over 30 s periods, load 0.0 s, 0.0 s audio synthesised
+
+metric                       p50       p95      mean       min       max  n
+LLM TTFT                  0.697s    0.884s    0.713s    0.549s    0.885s  10
+first sentence            2.445s    3.743s    2.552s    1.099s    3.807s  10
+decode tok/s              10.199    11.718    10.357     9.391    12.354  10
+decode tok/s (content)    10.493    13.158    10.898     9.808    14.553  10
+last token                3.527s    4.598s    3.435s    1.099s    4.601s  10
+LLM request wall          3.626s    4.698s    3.534s    1.197s    4.700s  10
+turn wall                 3.630s    4.698s    3.536s    1.202s    4.701s  10
+sentences                  2.000     2.000     1.900     1.000     2.000  10
+completion tokens         29.500    37.000    28.600     8.000    37.000  10
+prompt tokens          15022.000 15036.650 15022.200 15007.000 15038.000  10
+cached tokens          14112.000 14112.000 14112.000 14112.000 14112.000  10
+uncached tokens          910.000   924.650   910.200   895.000   926.000  10

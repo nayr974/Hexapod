@@ -1,0 +1,22 @@
+=== 2026-09-05T17:44:47+00:00 FULL PASS (re-run; the first attempt's tts_feed stage completed 40/40 but run_pass.sh was being edited on disk mid-execution by the Part B agent and bash died at line 103 before the instrument stage) ===
+$ sha256sum bench/05/run_pass.sh
+2f516fe9e42672c84599b274f3d43ae2de49bf669203f39961848815848688ac  bench/05/run_pass.sh
+$ PY=/home/ryan/venvs/kokoro/bin/python TOOL_PY=/home/ryan/venvs/nemo/bin/python bash bench/05/run_pass.sh kokoro bench/05/runs/kokoro
+[2026-09-05T17:44:47+00:00] manifest /home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv: 40 items; listening set -> /home/ryan/Repos/Hexapod/bench/05/listen/kokoro
+[2026-09-05T17:44:47+00:00] free -h before -> /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/free-before.txt
+[2026-09-05T17:44:47+00:00] starting gpu_sample.sh 3600s -> /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/gpu.csv
+[2026-09-05T17:44:48+00:00] tts_feed: engine=kokoro args: 
+[2026-09-05T17:45:40+00:00] tts_feed exited rc=0 (log /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/tts_feed.log)
+[2026-09-05T17:45:40+00:00] sampler stopped, 107 samples
+[2026-09-05T17:45:40+00:00] free -h after -> /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/free-after.txt
+[2026-09-05T17:45:40+00:00] fidelity.py on /home/ryan/Repos/Hexapod/bench/05/listen/kokoro
+[2026-09-05T17:45:49+00:00] fidelity rc=0 -> /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/fidelity.txt
+[2026-09-05T17:45:49+00:00] intelligibility.py on /home/ryan/Repos/Hexapod/bench/05/listen/kokoro
+[2026-09-05T17:45:51+00:00] intelligibility rc=0 -> /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/intelligibility.txt
+[2026-09-05T17:45:51+00:00] pass-summary -> /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/pass-summary.txt
+
+real	1m4.276s
+user	0m17.986s
+sys	0m6.749s
+rc=0
+=== 2026-09-05T17:45:51+00:00 end ===

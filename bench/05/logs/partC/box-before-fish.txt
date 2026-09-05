@@ -1,0 +1,37 @@
+=== box state before fish_omni full pass ===
+2026-09-05T18:21:07+00:00
+--- free -h ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        97Gi        21Gi       413Mi       4.2Gi        23Gi
+Swap:           15Gi        14Gi       1.1Gi
+--- /proc/meminfo ---
+MemFree:        22584164 kB
+MemAvailable:   25039128 kB
+Cached:          3754584 kB
+SwapCached:        48652 kB
+SwapTotal:      16777212 kB
+SwapFree:        1193928 kB
+--- servers ---
+port 8000 health: 200
+port 8004 health: 200
+port 8010 health: 200
+PIDs: tierA 4086353 (gmu 0.45, lowered by the Fish agent per the brief), tierB 1176880, fish 4145281
+=== box state before fish_omni RERUN (after odd-byte fix) ===
+2026-09-05T18:33:09+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        97Gi        19Gi       413Mi       5.8Gi        23Gi
+Swap:           15Gi        14Gi       1.2Gi
+MemFree:        20841352 kB
+MemAvailable:   24894416 kB
+SwapFree:        1208756 kB
+port 8000 health: 200
+port 8004 health: 200
+port 8010 health: 200
+=== box state before fish_omni RERUN 2 (after ordering fix) ===
+2026-09-05T18:43:22+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        97Gi        20Gi       417Mi       5.8Gi        24Gi
+Swap:           15Gi        14Gi       1.3Gi
+MemFree:        21564616 kB
+MemAvailable:   25667924 kB
+SwapFree:        1348836 kB

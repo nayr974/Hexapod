@@ -1,0 +1,41 @@
+id,duration_s,under_8s,n_ref,n_hyp,sub,ins,del,errors,wer,missing_hyp,ref_norm,hyp_norm
+01,2.080,,6,6,0,0,0,0,0.000000,0,got it im on my way,got it im on my way
+02,3.440,,8,8,0,0,0,0,0.000000,0,yes i can see the workbench from here,yes i can see the workbench from here
+03,3.280,,9,9,0,0,0,0,0.000000,0,which of those two is the one you meant,which of those two is the one you meant
+04,3.280,,11,11,0,0,0,0,0.000000,0,should i pick the near one or the one behind it,should i pick the near one or the one behind it
+05,7.600,,21,21,0,0,0,0,0.000000,0,the front left leg is reporting a slightly higher current than the others but it is still inside the normal band,the front left leg is reporting a slightly higher current than the others but it is still inside the normal band
+06,16.160,,45,45,0,0,0,0,0.000000,0,i keep two maps a rough one that updates every few seconds and a careful one that only updates when i stand still when you ask me where something is i answer from the careful one which is why i sometimes pause before i reply,i keep two maps a rough one that updates every few seconds and a careful one that only updates when i stand still when you ask me where something is i answer from the careful one which is why i sometimes pause before i reply
+07,3.280,,9,9,0,0,0,0,0.000000,0,that one is charging so i left it alone,that one is charging so i left it alone
+08,15.120,,47,47,0,0,0,0,0.000000,0,my hearing works better when the fan is off because the fan sits right under the microphone and it fills the low end if you hear me asking you to repeat things all evening that is usually the reason and closing the lid helps more than shouting,my hearing works better when the fan is off because the fan sits right under the microphone and it fills the low end if you hear me asking you to repeat things all evening that is usually the reason and closing the lid helps more than shouting
+09,4.880,,17,17,0,0,0,0,0.000000,0,i can do that but it will take me a minute to turn around in this corner,i can do that but it will take me a minute to turn around in this corner
+10,3.280,,9,9,0,0,0,0,0.000000,0,okay moving to the left side of the room,okay moving to the left side of the room
+11,14.480,,43,43,2,0,0,2,0.046512,0,the short version is that the left rear leg calibrates about two millimetres low so every time i plant it the body leans a little it is small enough that walking hides it and obvious the moment i try to stand perfectly still,the short version is that the left rear leg calibrates about 2 mm low so every time i plant it the body leans a little it is small enough that walking hides it and obvious the moment i try to stand perfectly still
+12,4.320,,15,15,0,0,0,0,0.000000,0,there are three people in the room and only one of them is facing me,there are three people in the room and only one of them is facing me
+13,6.880,,23,23,0,0,0,0,0.000000,0,i can reach the top shelf if i stand on the ramp but i would rather not carry anything while i do it,i can reach the top shelf if i stand on the ramp but i would rather not carry anything while i do it
+14,3.760,,8,8,0,0,0,0,0.000000,0,done the battery is back on the charger,done the battery is back on the charger
+15,10.880,,31,31,0,0,0,0,0.000000,0,i can hear you fine from across the room as long as nobody is running water the sink is louder than a conversation and my microphone does not know the difference,i can hear you fine from across the room as long as nobody is running water the sink is louder than a conversation and my microphone does not know the difference
+16,13.600,,44,44,0,0,0,0,0.000000,0,the reason i stopped is that the floor sensor lost the edge of the mat and i would rather not guess where the drop is if you nudge the mat back into place i can pick the path up again without a full rescan,the reason i stopped is that the floor sensor lost the edge of the mat and i would rather not guess where the drop is if you nudge the mat back into place i can pick the path up again without a full rescan
+17,3.840,,11,11,0,0,0,0,0.000000,0,is this a good time or should i come back later,is this a good time or should i come back later
+18,3.760,,9,9,0,0,0,0,0.000000,0,understood ill keep the camera pointed at the door,understood ill keep the camera pointed at the door
+19,7.360,,19,19,0,0,0,0,0.000000,0,the charger is plugged in the light is green and the last full cycle finished about an hour ago,the charger is plugged in the light is green and the last full cycle finished about an hour ago
+20,4.000,,13,13,0,0,0,0,0.000000,0,do you want me to follow you or wait here and keep watch,do you want me to follow you or wait here and keep watch
+21,5.760,,19,19,0,0,0,0,0.000000,0,the map is a little stale on that side so i would rather walk it again before i answer,the map is a little stale on that side so i would rather walk it again before i answer
+22,3.040,,7,7,0,0,0,0,0.000000,0,i hear you give me a second,i hear you give me a second
+23,11.120,,37,37,0,0,0,0,0.000000,0,i did not move because the path i wanted crosses the cable run and i have caught a foot on that before give me a moment and i will take the long way around the table instead,i did not move because the path i wanted crosses the cable run and i have caught a foot on that before give me a moment and i will take the long way around the table instead
+24,6.000,,20,19,1,0,1,2,0.100000,0,right now the room is twenty one degrees and the fan on the compute box has not come on yet,right now the room is 21 degrees and the fan on the compute box has not come on yet
+25,4.320,,13,13,0,0,0,0,0.000000,0,i stopped recording when you left and started again when you came back,i stopped recording when you left and started again when you came back
+26,6.080,,17,17,0,0,0,0,0.000000,0,i dropped it i had it balanced and then the leg gave out and i am sorry,i dropped it i had it balanced and then the leg gave out and i am sorry
+27,4.240,,12,12,0,0,0,0,0.000000,0,i think i have seen that before but i cannot place where,i think i have seen that before but i cannot place where
+28,4.720,,12,12,0,0,0,0,0.000000,0,the whole loop ran clean which almost never happens on a friday,the whole loop ran clean which almost never happens on a friday
+29,5.020,,12,12,0,0,0,0,0.000000,0,give me a second i think the answer is behind the door,give me a second i think the answer is behind the door
+30,5.360,,20,19,1,0,1,2,0.100000,0,the fan came back on so you are going to have to speak up for the rest of the evening,the fan came back on so youre going to have to speak up for the rest of the evening
+31,6.560,,22,22,0,0,0,0,0.000000,0,i like it when you sit down here to work it is the only time i get to watch something happen slowly,i like it when you sit down here to work it is the only time i get to watch something happen slowly
+32,3.520,,9,9,0,0,0,0,0.000000,0,what is that noise coming from under the table,what is that noise coming from under the table
+33,4.480,,11,11,0,0,0,0,0.000000,0,i have asked twice now and the door is still blocked,i have asked twice now and the door is still blocked
+34,5.440,,16,16,0,0,0,0,0.000000,0,you asked me that four times today and i gave you a different answer every time,you asked me that four times today and i gave you a different answer every time
+35,2.800,,7,7,0,0,0,0,0.000000,0,there is somebody standing right behind you,there is somebody standing right behind you
+36,4.320,,11,11,0,0,0,0,0.000000,0,wait is that the new leg can i try it now,wait is that the new leg can i try it now
+37,5.360,,16,16,0,0,0,0,0.000000,0,i walked straight into the chair again and i still cannot see it on the map,i walked straight into the chair again and i still cannot see it on the map
+38,6.940,,17,17,0,0,0,0,0.000000,0,i checked the shelf the bench and the floor and your glasses are not in this room,i checked the shelf the bench and the floor and your glasses are not in this room
+39,4.480,,12,12,0,0,0,0,0.000000,0,youre back i kept the light on by the door for you,youre back i kept the light on by the door for you
+40,5.040,,13,13,0,0,0,0,0.000000,0,dont wake him ill fold the legs down and stay where i am,dont wake him ill fold the legs down and stay where i am

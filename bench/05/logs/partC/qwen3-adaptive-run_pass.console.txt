@@ -1,0 +1,8 @@
+[2026-09-05T19:13:49+00:00] manifest /home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv: 40 items; listening set -> /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts-adaptive/listen-skipped
+[2026-09-05T19:13:49+00:00] free -h before -> /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts-adaptive/free-before.txt
+[2026-09-05T19:13:49+00:00] starting gpu_sample.sh 3600s -> /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts-adaptive/gpu.csv
+[2026-09-05T19:13:50+00:00] tts_feed: engine=qwen3_tts args: --no-wav --note task05 PartC EXTRA pass: Qwen3-TTS ADAPTIVE=1 (codec_chunk_adaptive true, codec_chunk_min_frames 2), FA3=1, gmu 0.10+0.10, pid 201256. --no-wav: no listening folder for this variant (repo size); the ranked folder is listen/qwen3_tts from the default-chunking pass.
+[2026-09-05T19:16:05+00:00] tts_feed exited rc=0 (log /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts-adaptive/tts_feed.log)
+[2026-09-05T19:16:05+00:00] sampler stopped, 136 samples
+[2026-09-05T19:16:05+00:00] free -h after -> /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts-adaptive/free-after.txt
+[2026-09-05T19:16:05+00:00] pass-summary -> /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts-adaptive/pass-summary.txt

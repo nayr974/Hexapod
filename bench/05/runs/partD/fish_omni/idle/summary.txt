@@ -1,0 +1,28 @@
+arm               idle
+engine            fish_omni (adapters/fish_omni.py)
+capability        streaming=True  native_rate=44100 Hz  emotion_control=tags  version=vllm-omni 0.28.0 / fishaudio/s2-pro
+request           tier-a at http://127.0.0.1:8000/v1/chat/completions  priority=0  max_tokens=150  tail=500 tok  thinking=off
+align-prefix      13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)
+turns             10 (scored 10, warmup 0, error 0, no done 0, with audio 10, chunks 386)
+wall              290.6 s over 30 s periods, load 3.5 s, 66.8 s audio synthesised
+
+metric                       p50       p95      mean       min       max  n
+LLM TTFT                  0.504s    0.519s    0.503s    0.474s    0.520s  10
+first sentence            2.235s    2.800s    2.292s    1.900s    2.842s  10
+first audio               3.321s    3.764s    3.337s    2.992s    3.935s  10
+decode tok/s               6.804     9.995     7.406     6.231    11.137  10
+tail latency             13.610s   15.435s   13.405s   10.792s   15.855s  10
+decode tok/s (content)     7.098    10.471     7.732     6.448    11.606  10
+last token                5.581s    6.951s    5.388s    2.748s    7.088s  10
+last audio               19.394s   22.006s   18.793s   13.700s   22.640s  10
+audio per turn            6.920s    7.846s    6.683s    4.969s    8.034s  10
+LLM request wall          5.800s    7.173s    5.594s    2.843s    7.297s  10
+turn wall                19.397s   22.008s   18.796s   13.702s   22.641s  10
+sentences                  2.000     3.000     2.200     1.000     3.000  10
+completion tokens         36.000    44.100    36.000    26.000    45.000  10
+prompt tokens          15022.000 15036.650 15022.200 15007.000 15038.000  10
+cached tokens          14112.000 14112.000 14112.000 14112.000 14112.000  10
+uncached tokens          910.000   924.650   910.200   895.000   926.000  10
+granularity            92.948 ms 92.948 ms 92.948 ms 92.948 ms 92.948 ms  10
+
+underruns         10 of 10 turns, 136 events, 93.942 s total gap  (engine 107 events / 75.459 s)

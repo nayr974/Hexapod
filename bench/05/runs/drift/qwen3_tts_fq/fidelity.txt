@@ -1,0 +1,73 @@
+### vs bench/05/ref/voice.wav (all four, floor = other-7021.wav)
+titanet_large nvidia/speakerverification_en_titanet_large@0dc382f40121 loaded in 3.61 s on cuda
+reference bench/05/ref/voice.wav  9.680 s  24000 Hz
+seedA-1.wav                               6.160 s  24000 Hz  cos=0.8866
+seedA-2.wav                               6.160 s  24000 Hz  cos=0.8866
+seedA-3.wav                               6.160 s  24000 Hz  cos=0.8866
+seedB-1.wav                               7.200 s  24000 Hz  cos=0.8692
+floor (other-7021.wav): cos=0.1181
+wrote bench/05/runs/drift/qwen3_tts_fq/fidelity-vs-ref.csv and bench/05/runs/drift/qwen3_tts_fq/fidelity-vs-ref.summary.json
+n=4  p50=0.8866  mean=0.8823  min=0.8692  max=0.8866  floor=0.1181
+
+### seedA-1 vs seedA-2
+CUDA context failed: AcceleratorError("CUDA error: out of memory\nSearch for `cudaErrorMemoryAllocation' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.\nThe CUDA driver logged these messages, which may provide useful details:\nReturning 2 (CUDA_ERROR_OUT_OF_MEMORY) from cuDevicePrimaryCtxRetain\n\n")
+Mem:           121Gi        84Gi        10Gi       294Mi        27Gi        36Gi
+Swap:           15Gi        12Gi       3.4Gi
+Traceback (most recent call last):
+torch.AcceleratorError: CUDA error: out of memory
+Search for `cudaErrorMemoryAllocation' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+The CUDA driver logged these messages, which may provide useful details:
+Returning 2 (CUDA_ERROR_OUT_OF_MEMORY) from cuDevicePrimaryCtxRetain
+
+### seedA-1 vs seedA-3
+CUDA context failed: AcceleratorError("CUDA error: out of memory\nSearch for `cudaErrorMemoryAllocation' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.\nThe CUDA driver logged these messages, which may provide useful details:\nReturning 2 (CUDA_ERROR_OUT_OF_MEMORY) from cuDevicePrimaryCtxRetain\n\n")
+Mem:           121Gi        84Gi        10Gi       294Mi        27Gi        36Gi
+Swap:           15Gi        12Gi       3.4Gi
+Traceback (most recent call last):
+torch.AcceleratorError: CUDA error: out of memory
+Search for `cudaErrorMemoryAllocation' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+The CUDA driver logged these messages, which may provide useful details:
+Returning 2 (CUDA_ERROR_OUT_OF_MEMORY) from cuDevicePrimaryCtxRetain
+
+### seedA-1 vs seedB-1
+titanet_large nvidia/speakerverification_en_titanet_large@0dc382f40121 loaded in 3.67 s on cuda
+reference bench/05/runs/drift/qwen3_tts_fq/seedA-1.wav  6.160 s  24000 Hz
+seedB-1.wav                               7.200 s  24000 Hz  cos=0.8981
+wrote bench/05/runs/drift/qwen3_tts_fq/fidelity-seedA-1-vs-seedB-1.csv and bench/05/runs/drift/qwen3_tts_fq/fidelity-seedA-1-vs-seedB-1.summary.json
+n=1  p50=0.8981  mean=0.8981  min=0.8981  max=0.8981
+
+### seedA-1 vs seedA-2  (retry after the transient CUDA OOM above)
+CUDA context failed: AcceleratorError("CUDA error: out of memory\nSearch for `cudaErrorMemoryAllocation' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.\nThe CUDA driver logged these messages, which may provide useful details:\nReturning 2 (CUDA_ERROR_OUT_OF_MEMORY) from cuDevicePrimaryCtxRetain\n\n")
+Mem:           121Gi        84Gi        10Gi       293Mi        27Gi        36Gi
+Swap:           15Gi        12Gi       3.4Gi
+Traceback (most recent call last):
+torch.AcceleratorError: CUDA error: out of memory
+Search for `cudaErrorMemoryAllocation' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+The CUDA driver logged these messages, which may provide useful details:
+Returning 2 (CUDA_ERROR_OUT_OF_MEMORY) from cuDevicePrimaryCtxRetain
+
+### seedA-1 vs seedA-3  (retry after the transient CUDA OOM above)
+CUDA context failed: AcceleratorError("CUDA error: out of memory\nSearch for `cudaErrorMemoryAllocation' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.\nThe CUDA driver logged these messages, which may provide useful details:\nReturning 2 (CUDA_ERROR_OUT_OF_MEMORY) from cuDevicePrimaryCtxRetain\n\n")
+Mem:           121Gi        84Gi        10Gi       292Mi        27Gi        36Gi
+Swap:           15Gi        12Gi       3.4Gi
+Traceback (most recent call last):
+torch.AcceleratorError: CUDA error: out of memory
+Search for `cudaErrorMemoryAllocation' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+The CUDA driver logged these messages, which may provide useful details:
+Returning 2 (CUDA_ERROR_OUT_OF_MEMORY) from cuDevicePrimaryCtxRetain
+
+### retried after stopping the container (the two above failed with the box under memory pressure)
+
+### seedA-1 vs seedA-2
+titanet_large nvidia/speakerverification_en_titanet_large@0dc382f40121 loaded in 3.63 s on cuda
+reference bench/05/runs/drift/qwen3_tts_fq/seedA-1.wav  6.160 s  24000 Hz
+seedA-2.wav                               6.160 s  24000 Hz  cos=1.0000
+wrote bench/05/runs/drift/qwen3_tts_fq/fidelity-seedA-1-vs-seedA-2.csv and bench/05/runs/drift/qwen3_tts_fq/fidelity-seedA-1-vs-seedA-2.summary.json
+n=1  p50=1.0000  mean=1.0000  min=1.0000  max=1.0000
+
+### seedA-1 vs seedA-3
+titanet_large nvidia/speakerverification_en_titanet_large@0dc382f40121 loaded in 3.66 s on cuda
+reference bench/05/runs/drift/qwen3_tts_fq/seedA-1.wav  6.160 s  24000 Hz
+seedA-3.wav                               6.160 s  24000 Hz  cos=1.0000
+wrote bench/05/runs/drift/qwen3_tts_fq/fidelity-seedA-1-vs-seedA-3.csv and bench/05/runs/drift/qwen3_tts_fq/fidelity-seedA-1-vs-seedA-3.summary.json
+n=1  p50=1.0000  mean=1.0000  min=1.0000  max=1.0000

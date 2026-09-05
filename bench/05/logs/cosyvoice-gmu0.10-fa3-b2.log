@@ -1,0 +1,603 @@
+==============================================================
+task 05 part C  PICK A  CosyVoice 3 on vLLM-Omni
+when     : 2026-09-05T17:56:25+00:00
+host     : gx10-1  kernel 6.17.0-1032-nvidia
+driver   : 580.173.02, NVIDIA GB10, 12.1
+venv     : /home/ryan/venvs/cosyvoice
+versions : vllm-omni 0.28.0 vllm 0.28.0 torch 2.13.0+cu130
+model    : FunAudioLLM/Fun-CosyVoice3-0.5B-2512 @ 29e01c4e8d000f4bcd70751be16fa94bf3d85a18
+endpoint : http://127.0.0.1:8011/v1/audio/speech
+gmu      : 0.10 total across 2 stages  max_num_seqs=4  codec_chunk_frames=15
+diffattn : <unset: fa3-fwd path, expect 'no kernel image is available'>
+free     : MemFree:        30402072 kB
+--------------------------------------------------------------
+deploy   : /home/ryan/Repos/Hexapod/bench/05/logs/cosyvoice-deploy-gmu0.10-seqs4-ccf15.yaml  (stage0 0.0667 + stage1 0.0333 = 0.10, max_num_seqs 4, codec_chunk_frames 15)
+==============================================================
+task 05 part C  PICK A  CosyVoice 3 on vLLM-Omni
+when     : 2026-09-05T17:56:30+00:00
+host     : gx10-1  kernel 6.17.0-1032-nvidia
+driver   : 580.173.02, NVIDIA GB10, 12.1
+venv     : /home/ryan/venvs/cosyvoice
+versions : vllm-omni 0.28.0 vllm 0.28.0 torch 2.13.0+cu130
+model    : FunAudioLLM/Fun-CosyVoice3-0.5B-2512 @ 29e01c4e8d000f4bcd70751be16fa94bf3d85a18
+endpoint : http://127.0.0.1:8011/v1/audio/speech
+gmu      : 0.10 total across 2 stages  max_num_seqs=4  codec_chunk_frames=15
+diffattn : <unset: fa3-fwd path, expect 'no kernel image is available'>
+free     : MemFree:        30389440 kB
+--------------------------------------------------------------
+COMMAND: DIFFUSION_ATTENTION_BACKEND=\<unset\> /home/ryan/venvs/cosyvoice/bin/vllm-omni serve FunAudioLLM/Fun-CosyVoice3-0.5B-2512 --omni --revision 29e01c4e8d000f4bcd70751be16fa94bf3d85a18 --host 127.0.0.1 --port 8011 --deploy-config /home/ryan/Repos/Hexapod/bench/05/logs/cosyvoice-deploy-gmu0.10-seqs4-ccf15.yaml --trust-remote-code 
+COMMAND: DIFFUSION_ATTENTION_BACKEND=\<unset\> /home/ryan/venvs/cosyvoice/bin/vllm-omni serve FunAudioLLM/Fun-CosyVoice3-0.5B-2512 --omni --revision 29e01c4e8d000f4bcd70751be16fa94bf3d85a18 --host 127.0.0.1 --port 8011 --deploy-config /home/ryan/Repos/Hexapod/bench/05/logs/cosyvoice-deploy-gmu0.10-seqs4-ccf15.yaml --trust-remote-code 
+INFO 09-05 17:56:40 [patch.py:252] NVFP4 W4A4 weight_scale NaN-clamp: installed.
+INFO 09-05 17:56:40 [patch.py:503] inductor factorable-divisibility patch: installed.
+INFO 09-05 17:56:40 [patch.py:568] [cumem-cuda] CuMemAllocator._python_free_callback patched: asleep guard extended to all platforms.
+/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/huggingface_hub/utils/_validators.py:205: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
+  warnings.warn(
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+INFO 09-05 17:56:41 [logo.py:52]        [97m█     █     █▄   ▄█[0m    [34m   ▄▀▀[38;5;208m▀▀▄ [0m[97m█▄   ▄█ █▄    █ ▀█▀ [0m
+INFO 09-05 17:56:41 [logo.py:52]  [38;5;208m▄▄[0m [34m▄█[0m [97m█     █     █ ▀▄▀ █[0m[97m  ▄▄▄ [0m[34m █    [38;5;208m█ [0m[97m█ ▀▄▀ █ █ ▀▄  █  █  [0m
+INFO 09-05 17:56:41 [logo.py:52]   [38;5;208m█[0m[34m▄█▀[0m [97m█     █     █     █[0m[97m      [0m[34m █    [38;5;208m█ [0m[97m█     █ █   ▀▄█  █  [0m
+INFO 09-05 17:56:41 [logo.py:52]    [34m▀▀[0m  [97m▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀[0m      [35m  ▀▀▀▀  [0m[97m▀     ▀ ▀     ▀ ▀▀▀ [0m
+INFO 09-05 17:56:41 [logo.py:52] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:41 [api_utils.py:333] vLLM server version 0.28.0, serving model FunAudioLLM/Fun-CosyVoice3-0.5B-2512
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:41 [api_utils.py:272] non-default args: {'model_tag': 'FunAudioLLM/Fun-CosyVoice3-0.5B-2512', 'host': '127.0.0.1', 'port': 8011, 'model': 'FunAudioLLM/Fun-CosyVoice3-0.5B-2512', 'trust_remote_code': True, 'revision': '29e01c4e8d000f4bcd70751be16fa94bf3d85a18'}
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:41 [weight_utils.py:51] Using model weights format ['*']
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:42 [omni_base.py:205] [AsyncOmni] Initializing with model FunAudioLLM/Fun-CosyVoice3-0.5B-2512
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:42 [async_omni_engine.py:160] [AsyncOmniEngine] Initializing with model FunAudioLLM/Fun-CosyVoice3-0.5B-2512
+[0;36m(APIServer pid=4115060)[0;0m ERROR 09-05 17:56:42 [repo_utils.py:106] Error parsing config for FunAudioLLM/Fun-CosyVoice3-0.5B-2512: Unrecognized model in FunAudioLLM/Fun-CosyVoice3-0.5B-2512. Should have a `model_type` key in its config.json., retrying 1 of 2
+[0;36m(APIServer pid=4115060)[0;0m ERROR 09-05 17:56:44 [repo_utils.py:104] Error parsing config for FunAudioLLM/Fun-CosyVoice3-0.5B-2512: Unrecognized model in FunAudioLLM/Fun-CosyVoice3-0.5B-2512. Should have a `model_type` key in its config.json.
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:44 [async_omni_engine.py:259] [AsyncOmniEngine] Launching Orchestrator thread with 2 stages
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:44 [initialization.py:356] Loaded OmniTransferConfig with 1 connector configurations
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:44 [arg_utils.py:299] Patched empty HF config with model_type=cosyvoice3 at /tmp/omni_hf_config_1mke7h_u
+[0;36m(APIServer pid=4115060)[0;0m Fetching 3 files:   0%|          | 0/3 [00:00<?, ?it/s]Fetching 3 files: 100%|██████████| 3/3 [00:00<00:00, 1982.81it/s]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:45 [arg_utils.py:400] Downloaded tokenizer from FunAudioLLM/Fun-CosyVoice3-0.5B-2512/CosyVoice-BlankEN
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:45 [model.py:672] Resolved architecture: CosyVoice3Model
+[0;36m(APIServer pid=4115060)[0;0m ERROR 09-05 17:56:45 [repo_utils.py:106] Error retrieving safetensors: 'FunAudioLLM/Fun-CosyVoice3-0.5B-2512' is not a safetensors repo. Couldn't find 'model.safetensors.index.json' or 'model.safetensors' files., retrying 1 of 2
+[0;36m(APIServer pid=4115060)[0;0m ERROR 09-05 17:56:47 [repo_utils.py:104] Error retrieving safetensors: 'FunAudioLLM/Fun-CosyVoice3-0.5B-2512' is not a safetensors repo. Couldn't find 'model.safetensors.index.json' or 'model.safetensors' files.
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:47 [model.py:2296] Downcasting torch.float32 to torch.bfloat16.
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 17:56:47 [model.py:2373] The model's config.json does not contain any of the keys to determine the original maximum length of the model. Assuming the model's maximum length is 2048.
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:47 [model.py:1965] Using max model len 2048
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 17:56:47 [model.py:963] Model does not support mm_device_do_normalize, forcing mm_device_do_normalize = False.
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:48 [scheduler.py:242] Chunked prefill is enabled with max_num_batched_tokens=32768.
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 17:56:48 [scheduler.py:271] max_num_batched_tokens (32768) exceeds max_num_seqs * max_model_len (8192). This may lead to unexpected behavior.
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:48 [kernel.py:308] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:48 [arg_utils.py:299] Patched empty HF config with model_type=cosyvoice3 at /tmp/omni_hf_config_nfm1tcv8
+[0;36m(APIServer pid=4115060)[0;0m Fetching 3 files:   0%|          | 0/3 [00:00<?, ?it/s]Fetching 3 files: 100%|██████████| 3/3 [00:00<00:00, 1733.42it/s]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:48 [arg_utils.py:400] Downloaded tokenizer from FunAudioLLM/Fun-CosyVoice3-0.5B-2512/CosyVoice-BlankEN
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:48 [model.py:672] Resolved architecture: CosyVoice3Model
+[0;36m(APIServer pid=4115060)[0;0m ERROR 09-05 17:56:48 [repo_utils.py:106] Error retrieving safetensors: 'FunAudioLLM/Fun-CosyVoice3-0.5B-2512' is not a safetensors repo. Couldn't find 'model.safetensors.index.json' or 'model.safetensors' files., retrying 1 of 2
+[0;36m(APIServer pid=4115060)[0;0m ERROR 09-05 17:56:50 [repo_utils.py:104] Error retrieving safetensors: 'FunAudioLLM/Fun-CosyVoice3-0.5B-2512' is not a safetensors repo. Couldn't find 'model.safetensors.index.json' or 'model.safetensors' files.
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:50 [model.py:2296] Downcasting torch.float32 to torch.bfloat16.
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:50 [model.py:1965] Using max model len 32768
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 17:56:50 [model.py:963] Model does not support mm_device_do_normalize, forcing mm_device_do_normalize = False.
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 17:56:50 [vllm.py:1285] Enforce eager set, disabling torch.compile and CUDAGraphs. This is equivalent to setting -cc.mode=none -cc.cudagraph_mode=none
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 17:56:50 [vllm.py:1354] Inductor compilation was disabled by user settings, optimizations settings that are only active during inductor compilation will be ignored.
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:50 [kernel.py:308] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['vllm_c', 'native'], fused_add_rms_norm=['vllm_c', 'native'])
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:50 [vllm.py:1533] Cudagraph is disabled under eager mode
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:50 [compilation.py:329] Enabled custom fusions: norm_quant, act_quant
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:56:50 [stage_runtime.py:559] [stage_init] Stage-0 set runtime devices: 0
+[32mINFO[0m [90m09-05 17:56:54[0m [90m[patch.py:252][0m NVFP4 W4A4 weight_scale NaN-clamp: installed.
+[32mINFO[0m [90m09-05 17:56:54[0m [90m[patch.py:503][0m inductor factorable-divisibility patch: installed.
+[32mINFO[0m [90m09-05 17:56:54[0m [90m[patch.py:568][0m [cumem-cuda] CuMemAllocator._python_free_callback patched: asleep guard extended to all platforms.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:56:55[0m [90m[core.py:122][0m Initializing a V1 LLM engine (v0.28.0) with config: model='FunAudioLLM/Fun-CosyVoice3-0.5B-2512', speculative_config=None, tokenizer='/home/ryan/.cache/huggingface/hub/models--FunAudioLLM--Fun-CosyVoice3-0.5B-2512/snapshots/29e01c4e8d000f4bcd70751be16fa94bf3d85a18/CosyVoice-BlankEN', skip_tokenizer_init=False, tokenizer_mode=auto, revision=29e01c4e8d000f4bcd70751be16fa94bf3d85a18, tokenizer_revision=29e01c4e8d000f4bcd70751be16fa94bf3d85a18, trust_remote_code=True, dtype=torch.bfloat16, max_seq_len=2048, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=None, quantization_config=None, enforce_eager=False, enable_return_routed_experts=False, kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, kv_cache_metrics=False, kv_cache_metrics_sample=0.01, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=FunAudioLLM/Fun-CosyVoice3-0.5B-2512, enable_prefix_caching=False, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::linear_attention', 'vllm::qwen_gdn_attention_core', 'vllm::qwen_gdn_attention_core_fused_norm_packed', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::hpc_rope_norm_forward', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'compile_sizes': [], 'compile_ranges_endpoints': [32768], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'enable_sp': False, 'fuse_gemm_comms': False, 'fuse_allreduce_rms': False, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 8, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native']), enable_flashinfer_autotune=True, enable_cutedsl_warmup=True, enable_jit_warmup=True, enable_bf16x3_router_gemm=False, moe_backend='auto', linear_backend='auto')
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:56:56[0m [90m[parallel_state.py:1638][0m world_size=1 rank=0 local_rank=0 distributed_init_method=file:///tmp/vllm_dist_9e97ab7f55eb423aaf372d801276c6c5 backend=nccl
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:56:56[0m [90m[parallel_state.py:1982][0m rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, EP rank N/A, EPLB rank N/A
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [33mWARNING[0m [90m09-05 17:56:56[0m [90m[gpu_ar_worker.py:118][0m OMNI GPUARWorker forces v1 model runner for omni hooks.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:56:56[0m [90m[topk_topp_sampler.py:62][0m Using FlashInfer for top-p & top-k sampling.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m Fetching 20 files:   0%|          | 0/20 [00:00<?, ?it/s]Fetching 20 files: 100%|██████████| 20/20 [00:00<00:00, 3133.12it/s]
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [33mWARNING[0m [90m09-05 17:56:57[0m [90m[cosyvoice3.py:163][0m CosyVoice3: TensorRT campplus build failed (No module named 'tensorrt'); falling back to ONNX-Runtime speaker embedding
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:56:57[0m [90m[speaker_cache.py:239][0m Speaker cache ready (max_bytes=536870912)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m Downloading onnx checkpoint:   0%|                  | 0.00/925M [00:00<?, ?iB/s]Downloading onnx checkpoint:   0%|          | 896k/925M [00:00<01:47, 9.02MiB/s]Downloading onnx checkpoint:   0%|         | 2.06M/925M [00:00<01:30, 10.6MiB/s]Downloading onnx checkpoint:   0%|         | 4.61M/925M [00:00<00:54, 17.8MiB/s]Downloading onnx checkpoint:   1%|         | 7.27M/925M [00:00<00:44, 21.7MiB/s]Downloading onnx checkpoint:   1%|         | 10.3M/925M [00:00<00:38, 25.0MiB/s]Downloading onnx checkpoint:   1%|▏        | 13.4M/925M [00:00<00:34, 27.3MiB/s]Downloading onnx checkpoint:   2%|▏        | 16.4M/925M [00:00<00:33, 28.7MiB/s]Downloading onnx checkpoint:   2%|▏        | 19.2M/925M [00:00<00:33, 28.7MiB/s]Downloading onnx checkpoint:   2%|▏        | 21.9M/925M [00:00<00:35, 26.9MiB/s]Downloading onnx checkpoint:   3%|▏        | 24.7M/925M [00:01<00:35, 26.8MiB/s]Downloading onnx checkpoint:   3%|▎        | 27.3M/925M [00:01<00:35, 26.6MiB/s]Downloading onnx checkpoint:   3%|▎        | 30.5M/925M [00:01<00:32, 28.8MiB/s]Downloading onnx checkpoint:   4%|▎        | 33.3M/925M [00:01<00:33, 28.1MiB/s]Downloading onnx checkpoint:   4%|▎        | 36.0M/925M [00:01<00:33, 27.8MiB/s]Downloading onnx checkpoint:   4%|▍        | 38.7M/925M [00:01<00:40, 23.0MiB/s]Downloading onnx checkpoint:   4%|▍        | 41.0M/925M [00:01<00:40, 22.6MiB/s]Downloading onnx checkpoint:   5%|▍        | 43.2M/925M [00:01<00:40, 22.7MiB/s]Downloading onnx checkpoint:   5%|▍        | 46.0M/925M [00:01<00:37, 24.5MiB/s]Downloading onnx checkpoint:   5%|▍        | 49.0M/925M [00:02<00:35, 26.0MiB/s]Downloading onnx checkpoint:   6%|▌        | 52.0M/925M [00:02<00:33, 27.6MiB/s]Downloading onnx checkpoint:   6%|▌        | 55.0M/925M [00:02<00:32, 28.4MiB/s]Downloading onnx checkpoint:   6%|▌        | 57.7M/925M [00:02<00:32, 28.4MiB/s]Downloading onnx checkpoint:   7%|▌        | 60.6M/925M [00:02<00:32, 28.2MiB/s]Downloading onnx checkpoint:   7%|▌        | 63.3M/925M [00:02<00:33, 26.6MiB/s]Downloading onnx checkpoint:   7%|▋        | 65.8M/925M [00:02<00:34, 26.0MiB/s]Downloading onnx checkpoint:   7%|▋        | 68.3M/925M [00:02<00:42, 21.0MiB/s]Downloading onnx checkpoint:   8%|▋        | 71.3M/925M [00:02<00:38, 23.5MiB/s]Downloading onnx checkpoint:   8%|▋        | 74.1M/925M [00:03<00:35, 24.8MiB/s]Downloading onnx checkpoint:   8%|▊        | 77.1M/925M [00:03<00:33, 26.5MiB/s]Downloading onnx checkpoint:   9%|▊        | 80.1M/925M [00:03<00:31, 27.8MiB/s]Downloading onnx checkpoint:   9%|▊        | 82.9M/925M [00:03<00:31, 27.7MiB/s]Downloading onnx checkpoint:   9%|▊        | 85.7M/925M [00:03<00:31, 28.3MiB/s]Downloading onnx checkpoint:  10%|▊        | 88.6M/925M [00:03<00:30, 28.8MiB/s]Downloading onnx checkpoint:  10%|▉        | 91.4M/925M [00:03<00:30, 28.8MiB/s]Downloading onnx checkpoint:  10%|▉        | 94.3M/925M [00:03<00:29, 29.4MiB/s]Downloading onnx checkpoint:  11%|▉        | 97.1M/925M [00:03<00:31, 27.8MiB/s]Downloading onnx checkpoint:  11%|▉        | 99.8M/925M [00:04<00:31, 27.3MiB/s]Downloading onnx checkpoint:  11%|█         | 103M/925M [00:04<00:31, 27.3MiB/s]Downloading onnx checkpoint:  11%|█▏        | 105M/925M [00:04<00:30, 28.4MiB/s]Downloading onnx checkpoint:  12%|█▏        | 108M/925M [00:04<00:30, 28.4MiB/s]Downloading onnx checkpoint:  12%|█▏        | 111M/925M [00:04<00:29, 28.8MiB/s]Downloading onnx checkpoint:  12%|█▏        | 114M/925M [00:04<00:29, 28.7MiB/s]Downloading onnx checkpoint:  13%|█▎        | 117M/925M [00:04<00:29, 28.7MiB/s]Downloading onnx checkpoint:  13%|█▎        | 119M/925M [00:04<00:32, 25.9MiB/s]Downloading onnx checkpoint:  13%|█▎        | 122M/925M [00:04<00:32, 26.2MiB/s]Downloading onnx checkpoint:  14%|█▎        | 125M/925M [00:04<00:30, 27.5MiB/s]Downloading onnx checkpoint:  14%|█▍        | 128M/925M [00:05<00:29, 28.3MiB/s]Downloading onnx checkpoint:  14%|█▍        | 131M/925M [00:05<00:29, 28.6MiB/s]Downloading onnx checkpoint:  14%|█▍        | 134M/925M [00:05<00:28, 29.0MiB/s]Downloading onnx checkpoint:  15%|█▍        | 137M/925M [00:05<00:29, 28.0MiB/s]Downloading onnx checkpoint:  15%|█▌        | 139M/925M [00:05<00:28, 28.5MiB/s]Downloading onnx checkpoint:  15%|█▌        | 142M/925M [00:05<00:28, 28.7MiB/s]Downloading onnx checkpoint:  16%|█▌        | 145M/925M [00:05<00:28, 28.8MiB/s]Downloading onnx checkpoint:  16%|█▌        | 148M/925M [00:05<00:28, 28.8MiB/s]Downloading onnx checkpoint:  16%|█▋        | 151M/925M [00:05<00:28, 28.5MiB/s]Downloading onnx checkpoint:  17%|█▋        | 154M/925M [00:06<00:28, 28.7MiB/s]Downloading onnx checkpoint:  17%|█▋        | 156M/925M [00:06<00:29, 27.3MiB/s]Downloading onnx checkpoint:  17%|█▋        | 159M/925M [00:06<00:28, 27.9MiB/s]Downloading onnx checkpoint:  18%|█▊        | 162M/925M [00:06<00:28, 28.1MiB/s]Downloading onnx checkpoint:  18%|█▊        | 165M/925M [00:06<00:27, 28.8MiB/s]Downloading onnx checkpoint:  18%|█▊        | 168M/925M [00:06<00:27, 29.4MiB/s]Downloading onnx checkpoint:  18%|█▊        | 171M/925M [00:06<00:26, 29.4MiB/s]Downloading onnx checkpoint:  19%|█▉        | 174M/925M [00:06<00:26, 29.6MiB/s]Downloading onnx checkpoint:  19%|█▉        | 177M/925M [00:06<00:27, 28.7MiB/s]Downloading onnx checkpoint:  19%|█▉        | 180M/925M [00:06<00:26, 29.3MiB/s]Downloading onnx checkpoint:  20%|█▉        | 182M/925M [00:07<00:26, 29.3MiB/s]Downloading onnx checkpoint:  20%|██        | 185M/925M [00:07<00:26, 28.8MiB/s]Downloading onnx checkpoint:  20%|██        | 188M/925M [00:07<00:26, 29.7MiB/s]Downloading onnx checkpoint:  21%|██        | 191M/925M [00:07<00:26, 29.1MiB/s]Downloading onnx checkpoint:  21%|██        | 194M/925M [00:07<00:27, 28.2MiB/s]Downloading onnx checkpoint:  21%|██▏       | 197M/925M [00:07<00:26, 28.6MiB/s]Downloading onnx checkpoint:  22%|██▏       | 200M/925M [00:07<00:26, 28.8MiB/s]Downloading onnx checkpoint:  22%|██▏       | 202M/925M [00:07<00:26, 29.1MiB/s]Downloading onnx checkpoint:  22%|██▏       | 205M/925M [00:07<00:26, 28.6MiB/s]Downloading onnx checkpoint:  23%|██▎       | 208M/925M [00:07<00:25, 29.0MiB/s]Downloading onnx checkpoint:  23%|██▎       | 211M/925M [00:08<00:25, 29.4MiB/s]Downloading onnx checkpoint:  23%|██▎       | 214M/925M [00:08<00:25, 29.8MiB/s]Downloading onnx checkpoint:  23%|██▎       | 217M/925M [00:08<00:24, 30.1MiB/s]Downloading onnx checkpoint:  24%|██▍       | 220M/925M [00:08<00:24, 30.0MiB/s]Downloading onnx checkpoint:  24%|██▍       | 223M/925M [00:08<00:24, 30.1MiB/s]Downloading onnx checkpoint:  24%|██▍       | 226M/925M [00:08<00:24, 29.9MiB/s]Downloading onnx checkpoint:  25%|██▍       | 229M/925M [00:08<00:24, 29.8MiB/s]Downloading onnx checkpoint:  25%|██▌       | 232M/925M [00:08<00:24, 30.0MiB/s]Downloading onnx checkpoint:  25%|██▌       | 235M/925M [00:08<00:24, 29.2MiB/s]Downloading onnx checkpoint:  26%|██▌       | 237M/925M [00:09<00:24, 29.3MiB/s]Downloading onnx checkpoint:  26%|██▌       | 240M/925M [00:09<00:24, 29.4MiB/s]Downloading onnx checkpoint:  26%|██▋       | 243M/925M [00:09<00:23, 29.9MiB/s]Downloading onnx checkpoint:  27%|██▋       | 246M/925M [00:09<00:24, 28.8MiB/s]Downloading onnx checkpoint:  27%|██▋       | 249M/925M [00:09<00:24, 29.2MiB/s]Downloading onnx checkpoint:  27%|██▋       | 252M/925M [00:09<00:24, 29.4MiB/s]Downloading onnx checkpoint:  28%|██▊       | 255M/925M [00:09<00:24, 28.3MiB/s]Downloading onnx checkpoint:  28%|██▊       | 258M/925M [00:09<00:24, 28.4MiB/s]Downloading onnx checkpoint:  28%|██▊       | 261M/925M [00:09<00:24, 28.9MiB/s]Downloading onnx checkpoint:  29%|██▊       | 264M/925M [00:09<00:23, 29.7MiB/s]Downloading onnx checkpoint:  29%|██▉       | 267M/925M [00:10<00:22, 30.4MiB/s]Downloading onnx checkpoint:  29%|██▉       | 270M/925M [00:10<00:22, 30.6MiB/s]Downloading onnx checkpoint:  29%|██▉       | 273M/925M [00:10<00:22, 30.0MiB/s]Downloading onnx checkpoint:  30%|██▉       | 276M/925M [00:10<00:22, 29.8MiB/s]Downloading onnx checkpoint:  30%|███       | 278M/925M [00:10<00:24, 28.2MiB/s]Downloading onnx checkpoint:  30%|███       | 281M/925M [00:10<00:23, 28.5MiB/s]Downloading onnx checkpoint:  31%|███       | 284M/925M [00:10<00:23, 28.6MiB/s]Downloading onnx checkpoint:  31%|███       | 287M/925M [00:10<00:25, 25.8MiB/s]Downloading onnx checkpoint:  31%|███▏      | 289M/925M [00:10<00:25, 25.8MiB/s]Downloading onnx checkpoint:  32%|███▏      | 292M/925M [00:11<00:26, 25.3MiB/s]Downloading onnx checkpoint:  32%|███▏      | 295M/925M [00:11<00:24, 26.5MiB/s]Downloading onnx checkpoint:  32%|███▏      | 298M/925M [00:11<00:23, 27.6MiB/s]Downloading onnx checkpoint:  32%|███▏      | 300M/925M [00:11<00:23, 27.5MiB/s]Downloading onnx checkpoint:  33%|███▎      | 303M/925M [00:11<00:23, 28.1MiB/s]Downloading onnx checkpoint:  33%|███▎      | 306M/925M [00:11<00:23, 28.0MiB/s]Downloading onnx checkpoint:  33%|███▎      | 309M/925M [00:11<00:22, 28.6MiB/s]Downloading onnx checkpoint:  34%|███▎      | 311M/925M [00:11<00:22, 28.4MiB/s]Downloading onnx checkpoint:  34%|███▍      | 314M/925M [00:11<00:22, 28.4MiB/s]Downloading onnx checkpoint:  34%|███▍      | 317M/925M [00:11<00:21, 29.0MiB/s]Downloading onnx checkpoint:  35%|███▍      | 320M/925M [00:12<00:21, 29.2MiB/s]Downloading onnx checkpoint:  35%|███▍      | 323M/925M [00:12<00:21, 29.7MiB/s]Downloading onnx checkpoint:  35%|███▌      | 326M/925M [00:12<00:21, 29.3MiB/s]Downloading onnx checkpoint:  36%|███▌      | 329M/925M [00:12<00:21, 29.4MiB/s]Downloading onnx checkpoint:  36%|███▌      | 332M/925M [00:12<00:21, 29.4MiB/s]Downloading onnx checkpoint:  36%|███▌      | 335M/925M [00:12<00:20, 29.9MiB/s]Downloading onnx checkpoint:  36%|███▋      | 337M/925M [00:12<00:20, 29.9MiB/s]Downloading onnx checkpoint:  37%|███▋      | 340M/925M [00:12<00:20, 29.9MiB/s]Downloading onnx checkpoint:  37%|███▋      | 343M/925M [00:12<00:20, 29.7MiB/s]Downloading onnx checkpoint:  37%|███▋      | 346M/925M [00:12<00:20, 29.9MiB/s]Downloading onnx checkpoint:  38%|███▊      | 349M/925M [00:13<00:21, 27.5MiB/s]Downloading onnx checkpoint:  38%|███▊      | 352M/925M [00:13<00:22, 26.6MiB/s]Downloading onnx checkpoint:  38%|███▊      | 354M/925M [00:13<00:23, 25.8MiB/s]Downloading onnx checkpoint:  39%|███▊      | 357M/925M [00:13<00:21, 27.2MiB/s]Downloading onnx checkpoint:  39%|███▉      | 360M/925M [00:13<00:20, 28.2MiB/s]Downloading onnx checkpoint:  39%|███▉      | 363M/925M [00:13<00:20, 29.0MiB/s]Downloading onnx checkpoint:  40%|███▉      | 366M/925M [00:13<00:19, 29.9MiB/s]Downloading onnx checkpoint:  40%|███▉      | 369M/925M [00:13<00:19, 29.6MiB/s]Downloading onnx checkpoint:  40%|████      | 372M/925M [00:13<00:19, 30.0MiB/s]Downloading onnx checkpoint:  41%|████      | 375M/925M [00:14<00:19, 29.9MiB/s]Downloading onnx checkpoint:  41%|████      | 378M/925M [00:14<00:19, 30.1MiB/s]Downloading onnx checkpoint:  41%|████      | 381M/925M [00:14<00:19, 29.8MiB/s]Downloading onnx checkpoint:  41%|████▏     | 383M/925M [00:14<00:20, 28.2MiB/s]Downloading onnx checkpoint:  42%|████▏     | 386M/925M [00:14<00:19, 28.3MiB/s]Downloading onnx checkpoint:  42%|████▏     | 389M/925M [00:14<00:19, 28.2MiB/s]Downloading onnx checkpoint:  42%|████▏     | 392M/925M [00:14<00:19, 28.6MiB/s]Downloading onnx checkpoint:  43%|████▎     | 395M/925M [00:14<00:19, 28.4MiB/s]Downloading onnx checkpoint:  43%|████▎     | 397M/925M [00:14<00:19, 28.2MiB/s]Downloading onnx checkpoint:  43%|████▎     | 400M/925M [00:14<00:18, 29.8MiB/s]Downloading onnx checkpoint:  44%|████▎     | 403M/925M [00:15<00:18, 30.3MiB/s]Downloading onnx checkpoint:  44%|████▍     | 406M/925M [00:15<00:17, 30.3MiB/s]Downloading onnx checkpoint:  44%|████▍     | 409M/925M [00:15<00:17, 30.3MiB/s]Downloading onnx checkpoint:  45%|████▍     | 412M/925M [00:15<00:17, 30.5MiB/s]Downloading onnx checkpoint:  45%|████▍     | 416M/925M [00:15<00:17, 30.8MiB/s]Downloading onnx checkpoint:  45%|████▌     | 418M/925M [00:15<00:18, 29.1MiB/s]Downloading onnx checkpoint:  46%|████▌     | 421M/925M [00:15<00:17, 29.4MiB/s]Downloading onnx checkpoint:  46%|████▌     | 424M/925M [00:15<00:17, 29.6MiB/s]Downloading onnx checkpoint:  46%|████▌     | 427M/925M [00:15<00:17, 29.6MiB/s]Downloading onnx checkpoint:  47%|████▋     | 430M/925M [00:16<00:17, 29.8MiB/s]Downloading onnx checkpoint:  47%|████▋     | 433M/925M [00:16<00:17, 30.1MiB/s]Downloading onnx checkpoint:  47%|████▋     | 436M/925M [00:16<00:17, 29.9MiB/s]Downloading onnx checkpoint:  47%|████▋     | 439M/925M [00:16<00:16, 30.3MiB/s]Downloading onnx checkpoint:  48%|████▊     | 442M/925M [00:16<00:16, 29.9MiB/s]Downloading onnx checkpoint:  48%|████▊     | 445M/925M [00:16<00:16, 30.0MiB/s]Downloading onnx checkpoint:  48%|████▊     | 448M/925M [00:16<00:16, 29.9MiB/s]Downloading onnx checkpoint:  49%|████▊     | 451M/925M [00:16<00:16, 30.2MiB/s]Downloading onnx checkpoint:  49%|████▉     | 453M/925M [00:16<00:16, 29.9MiB/s]Downloading onnx checkpoint:  49%|████▉     | 456M/925M [00:16<00:17, 27.5MiB/s]Downloading onnx checkpoint:  50%|████▉     | 459M/925M [00:17<00:17, 27.3MiB/s]Downloading onnx checkpoint:  50%|████▉     | 462M/925M [00:17<00:17, 28.2MiB/s]Downloading onnx checkpoint:  50%|█████     | 465M/925M [00:17<00:16, 28.9MiB/s]Downloading onnx checkpoint:  51%|█████     | 468M/925M [00:17<00:16, 28.9MiB/s]Downloading onnx checkpoint:  51%|█████     | 471M/925M [00:17<00:16, 28.9MiB/s]Downloading onnx checkpoint:  51%|█████     | 473M/925M [00:17<00:16, 29.4MiB/s]Downloading onnx checkpoint:  52%|█████▏    | 476M/925M [00:17<00:16, 28.6MiB/s]Downloading onnx checkpoint:  52%|█████▏    | 479M/925M [00:17<00:16, 27.6MiB/s]Downloading onnx checkpoint:  52%|█████▏    | 482M/925M [00:17<00:16, 28.2MiB/s]Downloading onnx checkpoint:  52%|█████▏    | 485M/925M [00:18<00:16, 28.2MiB/s]Downloading onnx checkpoint:  53%|█████▎    | 488M/925M [00:18<00:15, 28.8MiB/s]Downloading onnx checkpoint:  53%|█████▎    | 490M/925M [00:18<00:15, 28.6MiB/s]Downloading onnx checkpoint:  53%|█████▎    | 493M/925M [00:18<00:15, 29.3MiB/s]Downloading onnx checkpoint:  54%|█████▎    | 496M/925M [00:18<00:15, 29.6MiB/s]Downloading onnx checkpoint:  54%|█████▍    | 499M/925M [00:18<00:15, 29.6MiB/s]Downloading onnx checkpoint:  54%|█████▍    | 502M/925M [00:18<00:14, 30.1MiB/s]Downloading onnx checkpoint:  55%|█████▍    | 505M/925M [00:18<00:14, 30.4MiB/s]Downloading onnx checkpoint:  55%|█████▍    | 508M/925M [00:18<00:14, 29.8MiB/s]Downloading onnx checkpoint:  55%|█████▌    | 511M/925M [00:18<00:15, 28.7MiB/s]Downloading onnx checkpoint:  56%|█████▌    | 514M/925M [00:19<00:14, 28.7MiB/s]Downloading onnx checkpoint:  56%|█████▌    | 517M/925M [00:19<00:14, 29.7MiB/s]Downloading onnx checkpoint:  56%|█████▌    | 520M/925M [00:19<00:14, 28.5MiB/s]Downloading onnx checkpoint:  57%|█████▋    | 522M/925M [00:19<00:15, 27.5MiB/s]Downloading onnx checkpoint:  57%|█████▋    | 525M/925M [00:19<00:14, 28.6MiB/s]Downloading onnx checkpoint:  57%|█████▋    | 528M/925M [00:19<00:14, 29.0MiB/s]Downloading onnx checkpoint:  57%|█████▋    | 531M/925M [00:19<00:14, 29.1MiB/s]Downloading onnx checkpoint:  58%|█████▊    | 534M/925M [00:19<00:13, 29.4MiB/s]Downloading onnx checkpoint:  58%|█████▊    | 537M/925M [00:19<00:13, 29.8MiB/s]Downloading onnx checkpoint:  58%|█████▊    | 540M/925M [00:19<00:13, 30.3MiB/s]Downloading onnx checkpoint:  59%|█████▊    | 543M/925M [00:20<00:13, 28.9MiB/s]Downloading onnx checkpoint:  59%|█████▉    | 546M/925M [00:20<00:13, 29.0MiB/s]Downloading onnx checkpoint:  59%|█████▉    | 549M/925M [00:20<00:14, 27.7MiB/s]Downloading onnx checkpoint:  60%|█████▉    | 551M/925M [00:20<00:14, 27.3MiB/s]Downloading onnx checkpoint:  60%|█████▉    | 554M/925M [00:20<00:13, 27.9MiB/s]Downloading onnx checkpoint:  60%|██████    | 557M/925M [00:20<00:13, 28.5MiB/s]Downloading onnx checkpoint:  61%|██████    | 560M/925M [00:20<00:13, 28.3MiB/s]Downloading onnx checkpoint:  61%|██████    | 563M/925M [00:20<00:14, 26.3MiB/s]Downloading onnx checkpoint:  61%|██████    | 566M/925M [00:20<00:13, 28.3MiB/s]Downloading onnx checkpoint:  61%|██████▏   | 569M/925M [00:21<00:13, 27.8MiB/s]Downloading onnx checkpoint:  62%|██████▏   | 571M/925M [00:21<00:13, 27.9MiB/s]Downloading onnx checkpoint:  62%|██████▏   | 574M/925M [00:21<00:12, 29.0MiB/s]Downloading onnx checkpoint:  62%|██████▏   | 577M/925M [00:21<00:12, 28.6MiB/s]Downloading onnx checkpoint:  63%|██████▎   | 580M/925M [00:21<00:12, 28.6MiB/s]Downloading onnx checkpoint:  63%|██████▎   | 583M/925M [00:21<00:13, 26.4MiB/s]Downloading onnx checkpoint:  63%|██████▎   | 586M/925M [00:21<00:13, 27.1MiB/s]Downloading onnx checkpoint:  64%|██████▎   | 588M/925M [00:21<00:13, 25.8MiB/s]Downloading onnx checkpoint:  64%|██████▍   | 591M/925M [00:21<00:14, 24.6MiB/s]Downloading onnx checkpoint:  64%|██████▍   | 594M/925M [00:22<00:13, 26.6MiB/s]Downloading onnx checkpoint:  65%|██████▍   | 597M/925M [00:22<00:12, 27.9MiB/s]Downloading onnx checkpoint:  65%|██████▍   | 600M/925M [00:22<00:12, 28.1MiB/s]Downloading onnx checkpoint:  65%|██████▌   | 602M/925M [00:22<00:11, 28.6MiB/s]Downloading onnx checkpoint:  65%|██████▌   | 605M/925M [00:22<00:11, 28.4MiB/s]Downloading onnx checkpoint:  66%|██████▌   | 608M/925M [00:22<00:11, 29.1MiB/s]Downloading onnx checkpoint:  66%|██████▌   | 611M/925M [00:22<00:11, 29.6MiB/s]Downloading onnx checkpoint:  66%|██████▋   | 614M/925M [00:22<00:10, 29.8MiB/s]Downloading onnx checkpoint:  67%|██████▋   | 617M/925M [00:22<00:11, 28.9MiB/s]Downloading onnx checkpoint:  67%|██████▋   | 620M/925M [00:22<00:10, 29.5MiB/s]Downloading onnx checkpoint:  67%|██████▋   | 623M/925M [00:23<00:10, 29.5MiB/s]Downloading onnx checkpoint:  68%|██████▊   | 626M/925M [00:23<00:10, 29.7MiB/s]Downloading onnx checkpoint:  68%|██████▊   | 628M/925M [00:23<00:10, 28.7MiB/s]Downloading onnx checkpoint:  68%|██████▊   | 631M/925M [00:23<00:10, 28.1MiB/s]Downloading onnx checkpoint:  69%|██████▊   | 634M/925M [00:23<00:11, 26.8MiB/s]Downloading onnx checkpoint:  69%|██████▉   | 637M/925M [00:23<00:10, 27.9MiB/s]Downloading onnx checkpoint:  69%|██████▉   | 639M/925M [00:23<00:10, 27.5MiB/s]Downloading onnx checkpoint:  69%|██████▉   | 642M/925M [00:23<00:10, 28.3MiB/s]Downloading onnx checkpoint:  70%|██████▉   | 645M/925M [00:23<00:10, 27.6MiB/s]Downloading onnx checkpoint:  70%|███████   | 648M/925M [00:24<00:10, 28.2MiB/s]Downloading onnx checkpoint:  70%|███████   | 651M/925M [00:24<00:09, 29.4MiB/s]Downloading onnx checkpoint:  71%|███████   | 654M/925M [00:24<00:09, 28.9MiB/s]Downloading onnx checkpoint:  71%|███████   | 657M/925M [00:24<00:10, 26.2MiB/s]Downloading onnx checkpoint:  71%|███████▏  | 659M/925M [00:24<00:10, 27.0MiB/s]Downloading onnx checkpoint:  72%|███████▏  | 662M/925M [00:24<00:09, 27.8MiB/s]Downloading onnx checkpoint:  72%|███████▏  | 665M/925M [00:24<00:09, 28.4MiB/s]Downloading onnx checkpoint:  72%|███████▏  | 668M/925M [00:24<00:09, 29.8MiB/s]Downloading onnx checkpoint:  73%|███████▎  | 671M/925M [00:24<00:09, 29.0MiB/s]Downloading onnx checkpoint:  73%|███████▎  | 674M/925M [00:24<00:08, 29.3MiB/s]Downloading onnx checkpoint:  73%|███████▎  | 677M/925M [00:25<00:08, 29.7MiB/s]Downloading onnx checkpoint:  74%|███████▎  | 681M/925M [00:25<00:08, 30.8MiB/s]Downloading onnx checkpoint:  74%|███████▍  | 683M/925M [00:25<00:08, 28.2MiB/s]Downloading onnx checkpoint:  74%|███████▍  | 686M/925M [00:25<00:08, 28.0MiB/s]Downloading onnx checkpoint:  75%|███████▍  | 689M/925M [00:25<00:08, 28.4MiB/s]Downloading onnx checkpoint:  75%|███████▍  | 692M/925M [00:25<00:08, 27.9MiB/s]Downloading onnx checkpoint:  75%|███████▌  | 694M/925M [00:25<00:08, 27.5MiB/s]Downloading onnx checkpoint:  75%|███████▌  | 697M/925M [00:25<00:09, 26.1MiB/s]Downloading onnx checkpoint:  76%|███████▌  | 700M/925M [00:25<00:08, 26.6MiB/s]Downloading onnx checkpoint:  76%|███████▌  | 703M/925M [00:26<00:08, 27.5MiB/s]Downloading onnx checkpoint:  76%|███████▋  | 705M/925M [00:26<00:08, 27.5MiB/s]Downloading onnx checkpoint:  77%|███████▋  | 708M/925M [00:26<00:08, 27.4MiB/s]Downloading onnx checkpoint:  77%|███████▋  | 711M/925M [00:26<00:09, 23.5MiB/s]Downloading onnx checkpoint:  77%|███████▋  | 713M/925M [00:26<00:09, 22.3MiB/s]Downloading onnx checkpoint:  77%|███████▋  | 715M/925M [00:26<00:09, 23.4MiB/s]Downloading onnx checkpoint:  78%|███████▊  | 718M/925M [00:26<00:08, 25.4MiB/s]Downloading onnx checkpoint:  78%|███████▊  | 721M/925M [00:26<00:08, 26.2MiB/s]Downloading onnx checkpoint:  78%|███████▊  | 724M/925M [00:26<00:07, 27.3MiB/s]Downloading onnx checkpoint:  79%|███████▊  | 727M/925M [00:27<00:07, 28.8MiB/s]Downloading onnx checkpoint:  79%|███████▉  | 730M/925M [00:27<00:06, 29.2MiB/s]Downloading onnx checkpoint:  79%|███████▉  | 733M/925M [00:27<00:06, 29.2MiB/s]Downloading onnx checkpoint:  80%|███████▉  | 736M/925M [00:27<00:06, 28.5MiB/s]Downloading onnx checkpoint:  80%|███████▉  | 739M/925M [00:27<00:06, 29.1MiB/s]Downloading onnx checkpoint:  80%|████████  | 742M/925M [00:27<00:06, 29.7MiB/s]Downloading onnx checkpoint:  81%|████████  | 745M/925M [00:27<00:06, 29.6MiB/s]Downloading onnx checkpoint:  81%|████████  | 748M/925M [00:27<00:06, 28.0MiB/s]Downloading onnx checkpoint:  81%|████████  | 750M/925M [00:27<00:07, 25.2MiB/s]Downloading onnx checkpoint:  81%|████████▏ | 753M/925M [00:28<00:06, 26.6MiB/s]Downloading onnx checkpoint:  82%|████████▏ | 756M/925M [00:28<00:06, 27.4MiB/s]Downloading onnx checkpoint:  82%|████████▏ | 759M/925M [00:28<00:06, 28.6MiB/s]Downloading onnx checkpoint:  82%|████████▏ | 762M/925M [00:28<00:06, 28.3MiB/s]Downloading onnx checkpoint:  83%|████████▎ | 765M/925M [00:28<00:06, 27.5MiB/s]Downloading onnx checkpoint:  83%|████████▎ | 767M/925M [00:28<00:05, 28.2MiB/s]Downloading onnx checkpoint:  83%|████████▎ | 770M/925M [00:28<00:05, 27.9MiB/s]Downloading onnx checkpoint:  84%|████████▎ | 773M/925M [00:28<00:05, 27.6MiB/s]Downloading onnx checkpoint:  84%|████████▍ | 775M/925M [00:28<00:05, 27.5MiB/s]Downloading onnx checkpoint:  84%|████████▍ | 778M/925M [00:28<00:05, 27.6MiB/s]Downloading onnx checkpoint:  84%|████████▍ | 781M/925M [00:29<00:05, 28.1MiB/s]Downloading onnx checkpoint:  85%|████████▍ | 784M/925M [00:29<00:05, 28.4MiB/s]Downloading onnx checkpoint:  85%|████████▌ | 786M/925M [00:29<00:05, 28.2MiB/s]Downloading onnx checkpoint:  85%|████████▌ | 789M/925M [00:29<00:05, 27.9MiB/s]Downloading onnx checkpoint:  86%|████████▌ | 792M/925M [00:29<00:04, 28.1MiB/s]Downloading onnx checkpoint:  86%|████████▌ | 795M/925M [00:29<00:04, 28.8MiB/s]Downloading onnx checkpoint:  86%|████████▋ | 798M/925M [00:29<00:04, 28.9MiB/s]Downloading onnx checkpoint:  87%|████████▋ | 800M/925M [00:29<00:04, 28.3MiB/s]Downloading onnx checkpoint:  87%|████████▋ | 803M/925M [00:29<00:04, 28.6MiB/s]Downloading onnx checkpoint:  87%|████████▋ | 806M/925M [00:29<00:04, 29.5MiB/s]Downloading onnx checkpoint:  88%|████████▊ | 809M/925M [00:30<00:04, 29.9MiB/s]Downloading onnx checkpoint:  88%|████████▊ | 812M/925M [00:30<00:03, 30.3MiB/s]Downloading onnx checkpoint:  88%|████████▊ | 815M/925M [00:30<00:03, 30.0MiB/s]Downloading onnx checkpoint:  88%|████████▊ | 818M/925M [00:30<00:03, 29.0MiB/s]Downloading onnx checkpoint:  89%|████████▉ | 821M/925M [00:30<00:03, 29.5MiB/s]Downloading onnx checkpoint:  89%|████████▉ | 824M/925M [00:30<00:03, 30.0MiB/s]Downloading onnx checkpoint:  89%|████████▉ | 827M/925M [00:30<00:03, 30.2MiB/s]Downloading onnx checkpoint:  90%|████████▉ | 830M/925M [00:30<00:03, 28.5MiB/s]Downloading onnx checkpoint:  90%|█████████ | 833M/925M [00:30<00:03, 28.4MiB/s]Downloading onnx checkpoint:  90%|█████████ | 835M/925M [00:31<00:03, 28.2MiB/s]Downloading onnx checkpoint:  91%|█████████ | 838M/925M [00:31<00:03, 26.4MiB/s]Downloading onnx checkpoint:  91%|█████████ | 841M/925M [00:31<00:03, 27.3MiB/s]Downloading onnx checkpoint:  91%|█████████▏| 844M/925M [00:31<00:03, 27.0MiB/s]Downloading onnx checkpoint:  92%|█████████▏| 847M/925M [00:31<00:02, 28.2MiB/s]Downloading onnx checkpoint:  92%|█████████▏| 850M/925M [00:31<00:02, 28.8MiB/s]Downloading onnx checkpoint:  92%|█████████▏| 853M/925M [00:31<00:02, 29.2MiB/s]Downloading onnx checkpoint:  93%|█████████▎| 856M/925M [00:31<00:02, 29.8MiB/s]Downloading onnx checkpoint:  93%|█████████▎| 858M/925M [00:31<00:02, 29.5MiB/s]Downloading onnx checkpoint:  93%|█████████▎| 861M/925M [00:31<00:02, 29.3MiB/s]Downloading onnx checkpoint:  93%|█████████▎| 864M/925M [00:32<00:02, 29.8MiB/s]Downloading onnx checkpoint:  94%|█████████▍| 867M/925M [00:32<00:02, 30.0MiB/s]Downloading onnx checkpoint:  94%|█████████▍| 870M/925M [00:32<00:01, 30.2MiB/s]Downloading onnx checkpoint:  94%|█████████▍| 873M/925M [00:32<00:01, 29.6MiB/s]Downloading onnx checkpoint:  95%|█████████▍| 876M/925M [00:32<00:01, 30.1MiB/s]Downloading onnx checkpoint:  95%|█████████▌| 879M/925M [00:32<00:01, 29.8MiB/s]Downloading onnx checkpoint:  95%|█████████▌| 882M/925M [00:32<00:01, 29.6MiB/s]Downloading onnx checkpoint:  96%|█████████▌| 885M/925M [00:32<00:01, 30.1MiB/s]Downloading onnx checkpoint:  96%|█████████▌| 888M/925M [00:32<00:01, 29.6MiB/s]Downloading onnx checkpoint:  96%|█████████▋| 891M/925M [00:33<00:01, 29.4MiB/s]Downloading onnx checkpoint:  97%|█████████▋| 893M/925M [00:33<00:01, 29.1MiB/s]Downloading onnx checkpoint:  97%|█████████▋| 896M/925M [00:33<00:01, 29.5MiB/s]Downloading onnx checkpoint:  97%|█████████▋| 899M/925M [00:33<00:00, 29.4MiB/s]Downloading onnx checkpoint:  98%|█████████▊| 902M/925M [00:33<00:00, 29.0MiB/s]Downloading onnx checkpoint:  98%|█████████▊| 905M/925M [00:33<00:00, 29.1MiB/s]Downloading onnx checkpoint:  98%|█████████▊| 908M/925M [00:33<00:00, 29.3MiB/s]Downloading onnx checkpoint:  98%|█████████▊| 911M/925M [00:33<00:00, 29.8MiB/s]Downloading onnx checkpoint:  99%|█████████▉| 914M/925M [00:33<00:00, 30.0MiB/s]Downloading onnx checkpoint:  99%|█████████▉| 916M/925M [00:33<00:00, 29.7MiB/s]Downloading onnx checkpoint:  99%|█████████▉| 919M/925M [00:34<00:00, 30.1MiB/s]Downloading onnx checkpoint: 100%|█████████▉| 922M/925M [00:34<00:00, 27.9MiB/s]Downloading onnx checkpoint: 100%|██████████| 925M/925M [00:34<00:00, 28.3MiB/s]
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:57:37[0m [90m[factory.py:46][0m Created connector: SharedMemoryConnector
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [33mWARNING[0m [90m09-05 17:57:37[0m [90m[base.py:193][0m [LLM Worker 0] Sleep Mode DISABLED.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [33mWARNING[0m [90m09-05 17:57:37[0m [90m[base.py:193][0m [LLM Worker 0] Sleep Mode DISABLED.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:57:37[0m [90m[gpu_model_runner.py:5419][0m Starting to load model FunAudioLLM/Fun-CosyVoice3-0.5B-2512...
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m Fetching 20 files:   0%|          | 0/20 [00:00<?, ?it/s]Fetching 20 files: 100%|██████████| 20/20 [00:00<00:00, 3819.60it/s]
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:57:37[0m [90m[kernel.py:308][0m Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:57:37[0m [90m[cuda.py:486][0m Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN', 'FLEX_ATTENTION'].
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:57:37[0m [90m[flash_attn.py:866][0m Using FlashAttention version 2
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:57:39[0m [90m[default_loader.py:430][0m Loading weights took 131212.00 seconds
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:57:39[0m [90m[gpu_model_runner.py:5515][0m Model loading took 0.95 GiB memory and 1.708735 seconds
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:57:40[0m [90m[gpu_model_runner.py:6563][0m Skipping memory profiling for multimodal encoder and encoder cache.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:57:42[0m [90m[backends.py:1094][0m Using cache directory: /home/ryan/.cache/vllm/torch_compile_cache/0a4b599367/rank_0_0/backbone for vLLM's torch.compile
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:57:42[0m [90m[backends.py:1155][0m Dynamo bytecode transform time: 1.78 s
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [rank0]:W0905 17:57:45.501000 4116483 torch/_inductor/utils.py:1953] Not enough SMs to use max_autotune_gemm mode
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:57:47[0m [90m[backends.py:393][0m Compiling a graph for compile range (1, 32768) takes 4.39 s
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:57:48[0m [90m[backends.py:920][0m collected artifacts: 25 entries, 4 artifacts, 7049056 bytes total
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:57:48[0m [90m[decorators.py:708][0m saved AOT compiled function to /home/ryan/.cache/vllm/torch_compile_cache/torch_aot_compile/b62ec48685b66a8cdd8a94be09165b3a63b0a3cb18637185d70f988f0c67ff5d/rank_0_0/model
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:57:48[0m [90m[monitor.py:53][0m torch.compile took 7.35 s in total
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:57:48[0m [90m[monitor.py:81][0m Initial profiling/warmup run took 0.20 s
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:58:25[0m [90m[base.py:147][0m Available KV cache memory: 5.8 GiB (process-scoped)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:58:25[0m [90m[kv_cache_utils.py:1869][0m GPU KV cache size: 506,960 tokens, Maximum concurrency for 2,048 tokens per request: 247.54x
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [33mWARNING[0m [90m09-05 17:58:25[0m [90m[base.py:193][0m [LLM Worker 0] Sleep Mode DISABLED.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:58:26[0m [90m[kernel_warmup.py:260][0m Using FlashInfer autotune cache file: /home/ryan/.cache/vllm/flashinfer_autotune_cache/0.6.16.post3/121a/fe5e237cc5c6657f00172359401af630093027e5950b54d0b432b035a8186bf7/autotune_configs.json
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m 2026-09-05 17:58:26,392 - INFO - autotuner.py:829 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m 2026-09-05 17:58:26,912 - INFO - autotuner.py:852 - flashinfer.jit: [Autotuner]: Autotuning process ends
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m 2026-09-05 17:58:26,922 - INFO - autotuner.py:2269 - flashinfer.jit: [Autotuner]: Saved 0 configs to /home/ryan/.cache/vllm/flashinfer_autotune_cache/0.6.16.post3/121a/fe5e237cc5c6657f00172359401af630093027e5950b54d0b432b035a8186bf7/autotune_configs.json (0 new, 0 from previous config)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:58:26[0m [90m[gpu_model_runner.py:7002][0m Rank 0: Torch profiler disabled for CUDA graph capture
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):   0%|          | 0/4 [00:00<?, ?it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  25%|██▌       | 1/4 [00:00<00:02,  1.04it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  50%|█████     | 2/4 [00:01<00:01,  1.06it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  75%|███████▌  | 3/4 [00:02<00:00,  1.08it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE): 100%|██████████| 4/4 [00:03<00:00,  1.08it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE): 100%|██████████| 4/4 [00:03<00:00,  1.07it/s]
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m Capturing CUDA graphs (decode, FULL):   0%|          | 0/3 [00:00<?, ?it/s]Capturing CUDA graphs (decode, FULL):  33%|███▎      | 1/3 [00:55<01:51, 55.76s/it]Capturing CUDA graphs (decode, FULL):  67%|██████▋   | 2/3 [00:56<00:23, 23.49s/it]Capturing CUDA graphs (decode, FULL): 100%|██████████| 3/3 [00:57<00:00, 13.17s/it]Capturing CUDA graphs (decode, FULL): 100%|██████████| 3/3 [00:57<00:00, 19.18s/it]
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:59:29[0m [90m[gpu_model_runner.py:7048][0m Graph capturing finished in 62 secs, took 0.07 GiB
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:59:29[0m [90m[gpu_worker.py:804][0m Free memory on device (38.46/121.63 GiB) on startup. Desired GPU memory utilization is (0.0667, 8.11 GiB). Actual usage is 5.64 GiB for consumed memory (weights + non-torch), 1.06 GiB for peak activation, and 0.07 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=1285655621` (1.2 GiB) to fit into requested memory, or `--kv-cache-memory=33871144448` (31.54 GiB) to fully utilize gpu memory. Current kv cache memory in use is 5.8 GiB.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:59:30[0m [90m[jit_monitor.py:85][0m Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:59:30[0m [90m[torch_utils.py:262][0m Reducing Torch threads from 20 to 1 for serving. Set OMP_NUM_THREADS in the external environment to override.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:59:30[0m [90m[core.py:347][0m init engine (profile, create kv cache, warmup model) took 110.63 s (compilation: 7.35 s)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [33mWARNING[0m [90m09-05 17:59:30[0m [90m[scheduler.py:182][0m Using custom scheduler class vllm_omni.core.sched.omni_ar_scheduler.OmniARAsyncScheduler. This scheduler interface is not public and compatibility may not be maintained. If you have subclassed Scheduler instead of AsyncScheduler, you will see degraded performance due to async scheduling being disabled.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:59:30[0m [90m[factory.py:46][0m Created connector: SharedMemoryConnector
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4116483)[0;0m [32mINFO[0m [90m09-05 17:59:31[0m [90m[kernel.py:308][0m Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:59:31 [stage_runtime.py:595] [StageRuntime] Stage 0 engine startup completed
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:59:31 [stage_engine_core_client.py:158] [StageEngineCoreClient] stage-0 [rep-0] initializing EngineCore
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:59:31 [stage_engine_core_client.py:214] [StageEngineCoreClient] stage-0 [rep-0] EngineCore running
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:59:31 [stage_runtime.py:610] [StageRuntime] Stage 0 initialized
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 17:59:31 [stage_runtime.py:559] [stage_init] Stage-1 set runtime devices: 0
+[32mINFO[0m [90m09-05 17:59:34[0m [90m[patch.py:252][0m NVFP4 W4A4 weight_scale NaN-clamp: installed.
+[32mINFO[0m [90m09-05 17:59:34[0m [90m[patch.py:503][0m inductor factorable-divisibility patch: installed.
+[32mINFO[0m [90m09-05 17:59:34[0m [90m[patch.py:568][0m [cumem-cuda] CuMemAllocator._python_free_callback patched: asleep guard extended to all platforms.
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 17:59:36[0m [90m[core.py:122][0m Initializing a V1 LLM engine (v0.28.0) with config: model='FunAudioLLM/Fun-CosyVoice3-0.5B-2512', speculative_config=None, tokenizer='/home/ryan/.cache/huggingface/hub/models--FunAudioLLM--Fun-CosyVoice3-0.5B-2512/snapshots/29e01c4e8d000f4bcd70751be16fa94bf3d85a18/CosyVoice-BlankEN', skip_tokenizer_init=False, tokenizer_mode=auto, revision=29e01c4e8d000f4bcd70751be16fa94bf3d85a18, tokenizer_revision=29e01c4e8d000f4bcd70751be16fa94bf3d85a18, trust_remote_code=True, dtype=torch.bfloat16, max_seq_len=32768, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=None, quantization_config=None, enforce_eager=True, enable_return_routed_experts=False, kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, kv_cache_metrics=False, kv_cache_metrics_sample=0.01, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=FunAudioLLM/Fun-CosyVoice3-0.5B-2512, enable_prefix_caching=False, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.NONE: 0>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['all'], 'ir_enable_torch_wrap': False, 'splitting_ops': [], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'compile_sizes': [], 'compile_ranges_endpoints': [32768], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.NONE: 0>, 'cudagraph_num_of_warmups': 0, 'cudagraph_capture_sizes': [], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': True, 'fuse_act_quant': True, 'fuse_attn_quant': False, 'enable_sp': False, 'fuse_gemm_comms': False, 'fuse_allreduce_rms': False, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 0, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['vllm_c', 'native'], fused_add_rms_norm=['vllm_c', 'native']), enable_flashinfer_autotune=True, enable_cutedsl_warmup=True, enable_jit_warmup=True, enable_bf16x3_router_gemm=False, moe_backend='auto', linear_backend='auto')
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 17:59:36[0m [90m[parallel_state.py:1638][0m world_size=1 rank=0 local_rank=0 distributed_init_method=file:///tmp/vllm_dist_6a89b89bba0943199cbbea9877227da1 backend=nccl
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 17:59:36[0m [90m[parallel_state.py:1982][0m rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, EP rank N/A, EPLB rank N/A
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [33mWARNING[0m [90m09-05 17:59:36[0m [90m[gpu_generation_worker.py:101][0m OMNI GPUGenerationWorker forces v1 model runner for omni hooks.
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 17:59:37[0m [90m[topk_topp_sampler.py:62][0m Using FlashInfer for top-p & top-k sampling.
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m Fetching 20 files:   0%|          | 0/20 [00:00<?, ?it/s]Fetching 20 files: 100%|██████████| 20/20 [00:00<00:00, 3168.26it/s]
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [33mWARNING[0m [90m09-05 17:59:37[0m [90m[cosyvoice3.py:163][0m CosyVoice3: TensorRT campplus build failed (No module named 'tensorrt'); falling back to ONNX-Runtime speaker embedding
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 17:59:37[0m [90m[speaker_cache.py:239][0m Speaker cache ready (max_bytes=536870912)
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 17:59:41[0m [90m[factory.py:46][0m Created connector: SharedMemoryConnector
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [33mWARNING[0m [90m09-05 17:59:41[0m [90m[base.py:193][0m [LLM Worker 0] Sleep Mode DISABLED.
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [33mWARNING[0m [90m09-05 17:59:41[0m [90m[base.py:193][0m [LLM Worker 0] Sleep Mode DISABLED.
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 17:59:41[0m [90m[gpu_model_runner.py:5419][0m Starting to load model FunAudioLLM/Fun-CosyVoice3-0.5B-2512...
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m Fetching 20 files:   0%|          | 0/20 [00:00<?, ?it/s]Fetching 20 files: 100%|██████████| 20/20 [00:00<00:00, 3114.97it/s]
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 17:59:41[0m [90m[platform.py:221][0m Defaulting to diffusion attention backend CUDNN_ATTN (Blackwell sm_121, cuDNN 92000)
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 17:59:41[0m [90m[selector.py:89][0m Resolved diffusion attention backend 'CUDNN_ATTN' for role='self' via platform default
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 17:59:41[0m [90m[cfm.py:279][0m input frame rate=25
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 17:59:42[0m [90m[cosyvoice3_code2wav.py:310][0m Loaded flow weights from /home/ryan/.cache/huggingface/hub/models--FunAudioLLM--Fun-CosyVoice3-0.5B-2512/snapshots/29e01c4e8d000f4bcd70751be16fa94bf3d85a18/flow.pt
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 17:59:42[0m [90m[cosyvoice3_code2wav.py:319][0m Loaded hift weights from /home/ryan/.cache/huggingface/hub/models--FunAudioLLM--Fun-CosyVoice3-0.5B-2512/snapshots/29e01c4e8d000f4bcd70751be16fa94bf3d85a18/hift.pt
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 17:59:42[0m [90m[default_loader.py:430][0m Loading weights took 131335.44 seconds
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 17:59:43[0m [90m[gpu_model_runner.py:5515][0m Model loading took 0.83 GiB memory and 1.387652 seconds
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [33mWARNING[0m [90m09-05 17:59:43[0m [90m[base.py:193][0m [LLM Worker 0] Sleep Mode DISABLED.
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 17:59:43[0m [90m[kernel_warmup.py:260][0m Using FlashInfer autotune cache file: /home/ryan/.cache/vllm/flashinfer_autotune_cache/0.6.16.post3/121a/d202d6ecf7756d5a0c551c98cf0811c1cf8d8b1be287a9a794544611bd83c8a0/autotune_configs.json
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m 2026-09-05 17:59:43,690 - INFO - autotuner.py:829 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m Fetching 1 files:   0%|          | 0/1 [00:00<?, ?it/s]Fetching 1 files: 100%|██████████| 1/1 [00:16<00:00, 16.40s/it]Fetching 1 files: 100%|██████████| 1/1 [00:16<00:00, 16.40s/it]
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [33mWARNING[0m [90m09-05 18:00:00[0m [90m[cosyvoice3.py:969][0m CosyVoice3 code2wav: TensorRT estimator build failed (No module named 'tensorrt'); keeping torch estimator
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m 2026-09-05 18:00:00,411 - INFO - autotuner.py:852 - flashinfer.jit: [Autotuner]: Autotuning process ends
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m 2026-09-05 18:00:00,423 - INFO - autotuner.py:2269 - flashinfer.jit: [Autotuner]: Saved 0 configs to /home/ryan/.cache/vllm/flashinfer_autotune_cache/0.6.16.post3/121a/d202d6ecf7756d5a0c551c98cf0811c1cf8d8b1be287a9a794544611bd83c8a0/autotune_configs.json (0 new, 0 from previous config)
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [33mWARNING[0m [90m09-05 18:00:00[0m [90m[gpu_generation_model_runner.py:554][0m Dummy sampler run is not implemented for generation model
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 18:00:00[0m [90m[jit_monitor.py:85][0m Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 18:00:02[0m [90m[torch_utils.py:262][0m Reducing Torch threads from 20 to 1 for serving. Set OMP_NUM_THREADS in the external environment to override.
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 18:00:02[0m [90m[core.py:354][0m init engine (profile, create kv cache, warmup model) took 19.02 s
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [33mWARNING[0m [90m09-05 18:00:02[0m [90m[scheduler.py:182][0m Using custom scheduler class vllm_omni.core.sched.omni_generation_scheduler.OmniGenerationScheduler. This scheduler interface is not public and compatibility may not be maintained. If you have subclassed Scheduler instead of AsyncScheduler, you will see degraded performance due to async scheduling being disabled.
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [33mWARNING[0m [90m09-05 18:00:02[0m [90m[core.py:154][0m Disabling chunked prefill for model without KVCache
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 18:00:03[0m [90m[factory.py:46][0m Created connector: SharedMemoryConnector
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [33mWARNING[0m [90m09-05 18:00:03[0m [90m[vllm.py:1285][0m Enforce eager set, disabling torch.compile and CUDAGraphs. This is equivalent to setting -cc.mode=none -cc.cudagraph_mode=none
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [33mWARNING[0m [90m09-05 18:00:03[0m [90m[vllm.py:1354][0m Inductor compilation was disabled by user settings, optimizations settings that are only active during inductor compilation will be ignored.
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 18:00:03[0m [90m[kernel.py:308][0m Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['vllm_c', 'native'], fused_add_rms_norm=['vllm_c', 'native'])
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 18:00:03[0m [90m[vllm.py:1533][0m Cudagraph is disabled under eager mode
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:03 [stage_runtime.py:595] [StageRuntime] Stage 1 engine startup completed
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:03 [stage_engine_core_client.py:158] [StageEngineCoreClient] stage-1 [rep-0] initializing EngineCore
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [32mINFO[0m [90m09-05 18:00:03[0m [90m[compilation.py:329][0m Enabled custom fusions: norm_quant, act_quant
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:03 [stage_engine_core_client.py:214] [StageEngineCoreClient] stage-1 [rep-0] EngineCore running
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:03 [stage_runtime.py:610] [StageRuntime] Stage 1 initialized
+[0;36m(APIServer pid=4115060)[0;0m Fetching 20 files:   0%|          | 0/20 [00:00<?, ?it/s]Fetching 20 files: 100%|██████████| 20/20 [00:00<00:00, 2788.67it/s]
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 18:00:04 [cosyvoice3.py:163] CosyVoice3: TensorRT campplus build failed (No module named 'tensorrt'); falling back to ONNX-Runtime speaker embedding
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:04 [speaker_cache.py:239] Speaker cache ready (max_bytes=536870912)
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:09 [orchestrator.py:610] [Orchestrator] Starting event loop
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:09 [async_omni_engine.py:291] [AsyncOmniEngine] Orchestrator ready with 2 stages
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:09 [omni_base.py:225] [AsyncOmni] AsyncOmniEngine initialized in 207.72 seconds
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:09 [omni_base.py:245] [AsyncOmni] Initialized with 2 stages for model FunAudioLLM/Fun-CosyVoice3-0.5B-2512
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:09 [api_server.py:867] Supported tasks: {'generate', 'speech'}
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [hf.py:551] Detected the chat template content format to be 'string'. You can set `--chat-template-content-format` to override this.
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [base.py:235] Multi-modal warmup completed in 0.480s
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [serving_speech.py:316] Speaker storage: dir=/home/ryan/.cache/vllm-omni/speakers, max_speakers=1000, restored=0
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [serving_speech.py:462] Resolved TTS serving adapter: CosyVoice3Adapter
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 18:00:10 [capabilities.py:60] Failed to load codec frame rate from speech tokenizer config: FunAudioLLM/Fun-CosyVoice3-0.5B-2512 does not appear to have a file named speech_tokenizer/config.json. Checkout 'https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512/tree/main' for available files.
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [serving_speech.py:468] Loaded 0 supported speakers: []
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [serving.py:45] OpenAIServingRealtime initialized for task: realtime
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [serving_video.py:103] Video response frame conversion pool configured: workers=8
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [api_server.py:574] Starting vLLM API server 0 on http://127.0.0.1:8011
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:51] Available routes are:
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /openapi.json, Methods: HEAD, GET
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /docs, Methods: HEAD, GET
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /docs/oauth2-redirect, Methods: HEAD, GET
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /redoc, Methods: HEAD, GET
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /load, Methods: GET
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /version, Methods: GET
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /health, Methods: GET
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /metrics, Methods: GET
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /tokenize, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /detokenize, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /ping, Methods: GET
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /ping, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /invocations, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/responses, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/responses/{response_id}, Methods: GET
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/responses/{response_id}/cancel, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/completions, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/messages, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/messages/count_tokens, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /generative_scoring, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /scale_elastic_ep, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /is_scaling_elastic_ep, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/chat/completions/render, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/completions/render, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/chat/completions/derender, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/completions/derender, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /inference/v1/generate, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/chat/completions, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/chat/completions/batch, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/audio/speech, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/audio/speech/batch, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/audio/generate, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/audio/voices, Methods: GET
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/audio/voices, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/audio/voices/{name}, Methods: DELETE
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /health, Methods: GET
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/models, Methods: GET
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/images/generations, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/images/edits, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/videos, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/videos/sync, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/videos, Methods: GET
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/videos/{video_id}, Methods: GET
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/videos/{video_id}, Methods: DELETE
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/videos/{video_id}/content, Methods: GET
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/omni/sleep, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:60] Route: /v1/omni/wakeup, Methods: POST
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:71] Route: /v1/audio/speech/stream, Endpoint: streaming_speech
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:71] Route: /v1/video/chat/stream, Endpoint: streaming_video_chat
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:71] Route: /v1/realtime/video, Endpoint: streaming_video_output
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:71] Route: /v1/realtime, Endpoint: realtime_websocket
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:71] Route: /v1/realtime/robot/openpi, Endpoint: realtime_robot_openpi
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:00:10 [launcher.py:71] Route: /v1/duplex, Endpoint: duplex_websocket
+[0;36m(APIServer pid=4115060)[0;0m INFO:     Started server process [4115060]
+[0;36m(APIServer pid=4115060)[0;0m INFO:     Waiting for application startup.
+[0;36m(APIServer pid=4115060)[0;0m INFO:     Application startup complete.
+[0;36m(APIServer pid=4115060)[0;0m INFO:     127.0.0.1:44130 - "GET /v1/models HTTP/1.1" 200 OK
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:04 [serving_speech.py:1159] Uploaded new voice 'hexapod-ref' with consent ID 'Task 05 bake-off: LibriSpeech test-clean 5105, public-domain corpus, local benchmark only.'
+[0;36m(APIServer pid=4115060)[0;0m INFO:     127.0.0.1:44144 - "POST /v1/audio/voices HTTP/1.1" 200 OK
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:04 [serving_speech.py:1001] Resolved uploaded voice 'hexapod-ref' for cosyvoice3
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:04 [serving_speech.py:3070] TTS speech request speech-b6666b6b5c61616f: model=cosyvoice3
+[0;36m(APIServer pid=4115060)[0;0m Fetching 20 files:   0%|          | 0/20 [00:00<?, ?it/s]Fetching 20 files: 100%|██████████| 20/20 [00:00<00:00, 1678.43it/s]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:04 [cosyvoice3.py:108] CosyVoice3 dynamic tokens: text_tokens=3, min_tokens=6, max_tokens=60
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 18:02:04 [input_processor.py:296] Passing raw prompts to InputProcessor is deprecated and will be removed in v0.18. You should instead pass the outputs of Renderer.render_cmpl() or Renderer.render_chat().
+[0;36m(StageEngineCoreProc_stage1_replica0 pid=4126793)[0;0m [33mWARNING[0m [90m09-05 18:02:30[0m [90m[jit_monitor.py:141][0m Triton kernel JIT compilation during inference: SnakeBeta._init_triton.<locals>._kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:811] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:811] [Overall Summary]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:811] +-----------------------------+------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:811] | Field                       |      Value |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:811] +-----------------------------+------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:811] | e2e_requests                |          1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:811] | e2e_wall_time_ms            | 26,907.976 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:811] | e2e_total_tokens            |        353 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:811] | e2e_avg_time_per_request_ms | 26,907.976 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:811] | e2e_avg_tokens_per_s        |     13.119 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:811] | input_preprocess_time_ms    |    443.263 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:811] | e2e_stage_0_wall_time_ms    | 24,204.021 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:811] | e2e_stage_1_wall_time_ms    | 26,384.531 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:811] +-----------------------------+------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:837] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:837] [RequestE2EStats [request_id=speech-b6666b6b5c61616f-b563307d]]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:837] +------------------+------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:837] | Field            |      Value |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:837] +------------------+------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:837] | e2e_total_ms     | 26,458.096 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:837] | e2e_total_tokens |        353 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:837] +------------------+------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:878] [OmniTiming] req=speech-b6666b6b5c61616f-b563307d total=26.46s preprocess=0.44s engine=26.01s stages=[0:24.19s,1:26.38s] transfers=[0->1=0.00ms]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] [StageRequestStats [request_id=speech-b6666b6b5c61616f-b563307d]]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] +---------------------------------+--------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | Field                           |            0 |             1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] +---------------------------------+--------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | audio_duration_s                |        0.000 |         2.400 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | audio_generated_frames          |            0 |        57,600 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | audio_sample_rate               |            0 |        24,000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | batch_id                        |            1 |             1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | batch_size                      |            1 |             1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | inter_output_latencies_ms       |              |               |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | num_tokens_in                   |          293 |             0 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | num_tokens_out                  |           60 |             0 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | output_unit_count               |           60 |        57,600 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | output_unit_type                |       stream |         audio |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | serving_time_to_first_output_ms |   24,641.746 |    26,904.873 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | stage_gen_time_ms               |   24,189.769 |    26,382.212 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | time_per_output_unit_ms         |        0.046 |         0.000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | vllm_itl_ms                     |        6.506 |       744.910 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | vllm_itls_ms                    | 6.506 (n=59) | 744.910 (n=1) |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | vllm_tpot_ms                    |        6.506 |         0.000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] | vllm_ttft_ms                    |   24,256.659 |    25,635.548 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:31 [stats.py:920] +---------------------------------+--------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 18:02:33 [serving_speech.py:711] Usage: could not load a text tokenizer (Couldn't instantiate the backend tokenizer from one of: 
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 18:02:33 [serving_speech.py:711] (1) a `tokenizers` library serialization file, 
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 18:02:33 [serving_speech.py:711] (2) a slow tokenizer instance to convert or 
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 18:02:33 [serving_speech.py:711] (3) an equivalent slow tokenizer class to instantiate and convert. 
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 18:02:33 [serving_speech.py:711] You need to have sentencepiece or tiktoken installed to convert a slow tokenizer to a fast one.); text_tokens will be 0
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:33 [serving_speech.py:3641] [SpeechE2E] request_id=speech-b6666b6b5c61616f stream=false status=ok total_ms=28600.53 response_bytes=115244
+[0;36m(APIServer pid=4115060)[0;0m INFO:     127.0.0.1:44150 - "POST /v1/audio/speech HTTP/1.1" 200 OK
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:33 [serving_speech.py:1001] Resolved uploaded voice 'hexapod-ref' for cosyvoice3
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:33 [serving_speech.py:3070] TTS speech request speech-960386d32fcd9071: model=cosyvoice3
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:33 [cosyvoice3.py:108] CosyVoice3 dynamic tokens: text_tokens=4, min_tokens=8, max_tokens=80
+[0;36m(APIServer pid=4115060)[0;0m INFO:     127.0.0.1:60278 - "POST /v1/audio/speech HTTP/1.1" 200 OK
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:811] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:811] [Overall Summary]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:811] +-----------------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:811] | Field                       |     Value |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:811] +-----------------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:811] | e2e_requests                |         1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:811] | e2e_wall_time_ms            | 1,006.452 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:811] | e2e_total_tokens            |       328 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:811] | e2e_avg_time_per_request_ms | 1,006.452 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:811] | e2e_avg_tokens_per_s        |   325.897 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:811] | input_preprocess_time_ms    |     1.729 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:811] | e2e_stage_0_wall_time_ms    |   270.282 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:811] | e2e_stage_1_wall_time_ms    | 1,003.065 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:811] +-----------------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:837] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:837] [RequestE2EStats [request_id=speech-960386d32fcd9071-a640fe4c]]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:837] +------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:837] | Field            |     Value |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:837] +------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:837] | e2e_total_ms     | 1,004.578 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:837] | e2e_total_tokens |       328 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:837] +------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:878] [OmniTiming] req=speech-960386d32fcd9071-a640fe4c total=1.00s preprocess=0.00s engine=1.00s stages=[0:0.27s,1:1.00s] transfers=[0->1=0.00ms]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] [StageRequestStats [request_id=speech-960386d32fcd9071-a640fe4c]]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] +---------------------------------+--------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | Field                           |            0 |             1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] +---------------------------------+--------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | audio_duration_s                |        0.000 |         1.320 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | audio_generated_frames          |            0 |        31,680 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | audio_sample_rate               |            0 |        24,000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | batch_id                        |            2 |             2 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | batch_size                      |            1 |             1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | inter_output_latencies_ms       | 7.378 (n=33) | 406.708 (n=1) |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | inter_output_latency_ms         |        7.378 |       406.708 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | num_tokens_in                   |          294 |             0 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | num_tokens_out                  |           34 |             0 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | output_unit_count               |           34 |         8,640 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | output_unit_type                |       stream |         audio |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | serving_time_to_first_output_ms |       28.363 |       598.425 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | stage_gen_time_ms               |      269.591 |     1,002.334 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | time_per_output_unit_ms         |        7.381 |         0.000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | vllm_itl_ms                     |        7.444 |       406.621 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | vllm_itls_ms                    | 7.444 (n=33) | 406.621 (n=1) |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | vllm_tpot_ms                    |        7.444 |         0.000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] | vllm_ttft_ms                    |       26.899 |       593.423 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [stats.py:920] +---------------------------------+--------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [serving_speech.py:2312] [SpeechE2E] request_id=speech-960386d32fcd9071 stream=true status=ok total_ms=1104.99 first_chunk_ms=697.25
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [serving_speech.py:1001] Resolved uploaded voice 'hexapod-ref' for cosyvoice3
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [serving_speech.py:3070] TTS speech request speech-888f6182f6b5c254: model=cosyvoice3
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:34 [cosyvoice3.py:108] CosyVoice3 dynamic tokens: text_tokens=4, min_tokens=8, max_tokens=80
+[0;36m(APIServer pid=4115060)[0;0m INFO:     127.0.0.1:60280 - "POST /v1/audio/speech HTTP/1.1" 200 OK
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:811] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:811] [Overall Summary]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:811] +-----------------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:811] | Field                       |     Value |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:811] +-----------------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:811] | e2e_requests                |         1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:811] | e2e_wall_time_ms            | 1,102.906 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:811] | e2e_total_tokens            |       302 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:811] | e2e_avg_time_per_request_ms | 1,102.906 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:811] | e2e_avg_tokens_per_s        |   273.822 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:811] | input_preprocess_time_ms    |     0.780 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:811] | e2e_stage_0_wall_time_ms    |   670.202 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:811] | e2e_stage_1_wall_time_ms    | 1,101.598 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:811] +-----------------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:837] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:837] [RequestE2EStats [request_id=speech-888f6182f6b5c254-8e984ee1]]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:837] +------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:837] | Field            |     Value |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:837] +------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:837] | e2e_total_ms     | 1,102.056 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:837] | e2e_total_tokens |       302 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:837] +------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:878] [OmniTiming] req=speech-888f6182f6b5c254-8e984ee1 total=1.10s preprocess=0.00s engine=1.10s stages=[0:0.67s,1:1.10s] transfers=[0->1=0.00ms]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] [StageRequestStats [request_id=speech-888f6182f6b5c254-8e984ee1]]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] +---------------------------------+---------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | Field                           |             0 |             1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] +---------------------------------+---------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | audio_duration_s                |         0.000 |         1.800 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | audio_generated_frames          |             0 |        43,200 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | audio_sample_rate               |             0 |        24,000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | batch_id                        |             3 |             3 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | batch_size                      |             1 |             1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | inter_output_latencies_ms       | 14.316 (n=45) | 405.494 (n=1) |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | inter_output_latency_ms         |        14.316 |       405.494 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | num_tokens_in                   |           256 |             0 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | num_tokens_out                  |            46 |             0 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | output_unit_count               |            46 |        20,160 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | output_unit_type                |        stream |         audio |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | serving_time_to_first_output_ms |        26.555 |       696.980 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | stage_gen_time_ms               |       669.802 |     1,101.253 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | time_per_output_unit_ms         |        14.318 |         0.000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | vllm_itl_ms                     |        14.299 |       405.638 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | vllm_itls_ms                    | 14.299 (n=45) | 405.638 (n=1) |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | vllm_tpot_ms                    |        14.299 |         0.000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] | vllm_ttft_ms                    |        25.774 |       695.462 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [stats.py:920] +---------------------------------+---------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [serving_speech.py:2312] [SpeechE2E] request_id=speech-888f6182f6b5c254 stream=true status=ok total_ms=1108.03 first_chunk_ms=702.17
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [serving_speech.py:1001] Resolved uploaded voice 'hexapod-ref' for cosyvoice3
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [serving_speech.py:3070] TTS speech request speech-81f875bd1534bcc3: model=cosyvoice3
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:35 [cosyvoice3.py:108] CosyVoice3 dynamic tokens: text_tokens=11, min_tokens=22, max_tokens=220
+[0;36m(APIServer pid=4115060)[0;0m INFO:     127.0.0.1:60286 - "POST /v1/audio/speech HTTP/1.1" 200 OK
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:811] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:811] [Overall Summary]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:811] +-----------------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:811] | Field                       |     Value |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:811] +-----------------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:811] | e2e_requests                |         1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:811] | e2e_wall_time_ms            | 2,003.427 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:811] | e2e_total_tokens            |       389 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:811] | e2e_avg_time_per_request_ms | 2,003.427 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:811] | e2e_avg_tokens_per_s        |   194.167 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:811] | input_preprocess_time_ms    |     0.722 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:811] | e2e_stage_0_wall_time_ms    | 1,335.050 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:811] | e2e_stage_1_wall_time_ms    | 2,002.017 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:811] +-----------------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:837] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:837] [RequestE2EStats [request_id=speech-81f875bd1534bcc3-9ba3478f]]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:837] +------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:837] | Field            |     Value |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:837] +------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:837] | e2e_total_ms     | 2,002.631 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:837] | e2e_total_tokens |       389 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:837] +------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:878] [OmniTiming] req=speech-81f875bd1534bcc3-9ba3478f total=2.00s preprocess=0.00s engine=2.00s stages=[0:1.33s,1:2.00s] transfers=[0->1=0.00ms]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] [StageRequestStats [request_id=speech-81f875bd1534bcc3-9ba3478f]]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] +---------------------------------+---------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | Field                           |             0 |             1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] +---------------------------------+---------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | audio_duration_s                |         0.000 |         3.480 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | audio_generated_frames          |             0 |        83,520 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | audio_sample_rate               |             0 |        24,000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | batch_id                        |             4 |             4 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | batch_size                      |             1 |             1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | inter_output_latencies_ms       | 15.023 (n=87) | 639.092 (n=2) |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | inter_output_latency_ms         |        15.023 |       639.092 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | num_tokens_in                   |           301 |             0 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | num_tokens_out                  |            88 |             0 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | output_unit_count               |            88 |        31,680 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | output_unit_type                |        stream |         audio |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | serving_time_to_first_output_ms |        27.932 |       724.472 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | stage_gen_time_ms               |     1,333.943 |     2,001.342 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | time_per_output_unit_ms         |        15.024 |         0.000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | vllm_itl_ms                     |        15.036 |       638.441 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | vllm_itls_ms                    | 15.036 (n=87) | 638.441 (n=2) |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | vllm_tpot_ms                    |        15.036 |         0.000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] | vllm_ttft_ms                    |        25.965 |       722.875 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [stats.py:920] +---------------------------------+---------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:02:37 [serving_speech.py:2312] [SpeechE2E] request_id=speech-81f875bd1534bcc3 stream=true status=ok total_ms=2009.90 first_chunk_ms=729.39
+[0;36m(APIServer pid=4115060)[0;0m INFO:     127.0.0.1:42578 - "GET /v1/models HTTP/1.1" 200 OK
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:03 [serving_speech.py:1001] Resolved uploaded voice 'hexapod-ref' for cosyvoice3
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:03 [serving_speech.py:3070] TTS speech request speech-abf524a71441846b: model=cosyvoice3
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:03 [cosyvoice3.py:108] CosyVoice3 dynamic tokens: text_tokens=3, min_tokens=6, max_tokens=60
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:811] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:811] [Overall Summary]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:811] +-----------------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:811] | Field                       |     Value |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:811] +-----------------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:811] | e2e_requests                |         1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:811] | e2e_wall_time_ms            | 1,180.221 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:811] | e2e_total_tokens            |       353 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:811] | e2e_avg_time_per_request_ms | 1,180.221 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:811] | e2e_avg_tokens_per_s        |   299.097 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:811] | input_preprocess_time_ms    |     1.615 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:811] | e2e_stage_0_wall_time_ms    |   784.571 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:811] | e2e_stage_1_wall_time_ms    | 1,178.066 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:811] +-----------------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:837] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:837] [RequestE2EStats [request_id=speech-abf524a71441846b-ab9bc4ba]]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:837] +------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:837] | Field            |     Value |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:837] +------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:837] | e2e_total_ms     | 1,178.446 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:837] | e2e_total_tokens |       353 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:837] +------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:878] [OmniTiming] req=speech-abf524a71441846b-ab9bc4ba total=1.18s preprocess=0.00s engine=1.18s stages=[0:0.78s,1:1.18s] transfers=[0->1=0.00ms]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] [StageRequestStats [request_id=speech-abf524a71441846b-ab9bc4ba]]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] +---------------------------------+---------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | Field                           |             0 |             1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] +---------------------------------+---------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | audio_duration_s                |         0.000 |         2.400 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | audio_generated_frames          |             0 |        57,600 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | audio_sample_rate               |             0 |        24,000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | batch_id                        |             5 |             5 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | batch_size                      |             1 |             1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | inter_output_latencies_ms       |               |               |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | num_tokens_in                   |           293 |             0 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | num_tokens_out                  |            60 |             0 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | output_unit_count               |            60 |        57,600 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | output_unit_type                |        stream |         audio |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | serving_time_to_first_output_ms |       785.680 |     1,179.681 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | stage_gen_time_ms               |       783.877 |     1,177.615 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | time_per_output_unit_ms         |         0.001 |         0.000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | vllm_itl_ms                     |        12.829 |       422.140 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | vllm_itls_ms                    | 12.829 (n=59) | 422.140 (n=1) |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | vllm_tpot_ms                    |        12.829 |         0.000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] | vllm_ttft_ms                    |        27.606 |       752.308 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:04 [stats.py:920] +---------------------------------+---------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 18:03:05 [serving_speech.py:711] Usage: could not load a text tokenizer (Couldn't instantiate the backend tokenizer from one of: 
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 18:03:05 [serving_speech.py:711] (1) a `tokenizers` library serialization file, 
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 18:03:05 [serving_speech.py:711] (2) a slow tokenizer instance to convert or 
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 18:03:05 [serving_speech.py:711] (3) an equivalent slow tokenizer class to instantiate and convert. 
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 18:03:05 [serving_speech.py:711] You need to have sentencepiece or tiktoken installed to convert a slow tokenizer to a fast one.); text_tokens will be 0
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:05 [serving_speech.py:3641] [SpeechE2E] request_id=speech-abf524a71441846b stream=false status=ok total_ms=2322.12 response_bytes=115244
+[0;36m(APIServer pid=4115060)[0;0m INFO:     127.0.0.1:42580 - "POST /v1/audio/speech HTTP/1.1" 200 OK
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:05 [serving_speech.py:1001] Resolved uploaded voice 'hexapod-ref' for cosyvoice3
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:06 [serving_speech.py:3070] TTS speech request speech-9055a042932eba8a: model=cosyvoice3
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:06 [cosyvoice3.py:108] CosyVoice3 dynamic tokens: text_tokens=16, min_tokens=32, max_tokens=320
+[0;36m(APIServer pid=4115060)[0;0m INFO:     127.0.0.1:42592 - "POST /v1/audio/speech HTTP/1.1" 200 OK
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:811] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:811] [Overall Summary]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:811] +-----------------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:811] | Field                       |     Value |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:811] +-----------------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:811] | e2e_requests                |         1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:811] | e2e_wall_time_ms            | 2,537.195 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:811] | e2e_total_tokens            |       394 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:811] | e2e_avg_time_per_request_ms | 2,537.195 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:811] | e2e_avg_tokens_per_s        |   155.290 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:811] | input_preprocess_time_ms    |     2.406 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:811] | e2e_stage_0_wall_time_ms    | 1,582.824 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:811] | e2e_stage_1_wall_time_ms    | 2,533.980 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:811] +-----------------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:837] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:837] [RequestE2EStats [request_id=speech-9055a042932eba8a-ac119714]]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:837] +------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:837] | Field            |     Value |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:837] +------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:837] | e2e_total_ms     | 2,534.515 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:837] | e2e_total_tokens |       394 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:837] +------------------+-----------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:878] [OmniTiming] req=speech-9055a042932eba8a-ac119714 total=2.53s preprocess=0.00s engine=2.53s stages=[0:1.58s,1:2.53s] transfers=[0->1=0.00ms]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] 
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] [StageRequestStats [request_id=speech-9055a042932eba8a-ac119714]]
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] +---------------------------------+----------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | Field                           |              0 |             1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] +---------------------------------+----------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | audio_duration_s                |          0.000 |         5.000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | audio_generated_frames          |              0 |       120,000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | audio_sample_rate               |              0 |        24,000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | batch_id                        |              6 |             6 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | batch_size                      |              1 |             1 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | inter_output_latencies_ms       | 12.469 (n=125) | 607.846 (n=3) |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | inter_output_latency_ms         |         12.469 |       607.846 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | num_tokens_in                   |            268 |             0 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | num_tokens_out                  |            126 |             0 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | output_unit_count               |            126 |        10,560 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | output_unit_type                |         stream |         audio |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | serving_time_to_first_output_ms |         26.263 |       713.108 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | stage_gen_time_ms               |      1,582.129 |     2,533.518 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | time_per_output_unit_ms         |         12.470 |         0.000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | vllm_itl_ms                     |         12.485 |       607.668 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | vllm_itls_ms                    | 12.485 (n=125) | 607.668 (n=3) |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | vllm_tpot_ms                    |         12.485 |         0.000 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] | vllm_ttft_ms                    |         24.378 |       709.696 |
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [stats.py:920] +---------------------------------+----------------+---------------+
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:08 [serving_speech.py:2312] [SpeechE2E] request_id=speech-9055a042932eba8a stream=true status=ok total_ms=2545.89 first_chunk_ms=721.30
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:36 [launcher.py:114] [shutdown] API server: shutdown triggered
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:36 [launcher.py:130] [shutdown] API server: stopping engine client mode=abort timeout=0s
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:36 [omni_base.py:768] [AsyncOmni] Shutting down
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:36 [async_omni_engine.py:2066] [AsyncOmniEngine] Shutting down Orchestrator
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:36 [orchestrator.py:711] [Orchestrator] Received shutdown signal
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:36 [orchestrator.py:3042] [Orchestrator] Shutting down all 2 client(s)
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:36 [core_client.py:689] [shutdown] MPClient: start timeout=default
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:36 [core_client.py:691] [shutdown] MPClient: stopping engine manager
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:36 [utils.py:615] [shutdown] Process manager: send sigterm to process StageEngineCoreProc_stage0_replica0
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 18:03:41 [utils.py:635] [shutdown] Process manager: force killing remaining processes count=1
+[0;36m(APIServer pid=4115060)[0;0m WARNING 09-05 18:03:41 [utils.py:640] [shutdown] Process manager: force killing remaining process StageEngineCoreProc_stage0_replica0 pid 4116483
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:41 [core_client.py:693] [shutdown] MPClient: engine manager stopped
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:41 [core_client.py:694] [shutdown] MPClient: cleaning up background resources
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:41 [core_client.py:696] [shutdown] MPClient: complete
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:41 [stage_pool.py:1328] [StagePool] Stage 0 replica 0 shut down
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:41 [core_client.py:689] [shutdown] MPClient: start timeout=default
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:41 [utils.py:615] [shutdown] Process manager: send sigterm to process StageEngineCoreProc_stage1_replica0
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:43 [stage_pool.py:1328] [StagePool] Stage 1 replica 0 shut down
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:43 [launcher.py:139] [shutdown] API server: engine client stopped
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:43 [launcher.py:142] [shutdown] API server: signalling HTTP server shutdown
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:43 [launcher.py:163] [shutdown] API server: shutting down FastAPI HTTP server
+[0;36m(APIServer pid=4115060)[0;0m INFO:     Shutting down
+[0;36m(APIServer pid=4115060)[0;0m INFO:     Waiting for application shutdown.
+[0;36m(APIServer pid=4115060)[0;0m INFO:     Application shutdown complete.
+[0;36m(APIServer pid=4115060)[0;0m INFO 09-05 18:03:43 [omni_base.py:768] [AsyncOmni] Shutting down

@@ -1,0 +1,34 @@
+=== 2026-09-05T17:27:42+00:00 uv venv ===
+Using CPython 3.12.14
+Creating virtual environment at: /home/ryan/venvs/kokoro
+Activate with: source /home/ryan/venvs/kokoro/bin/activate
+
+real	0m0.040s
+user	0m0.003s
+sys	0m0.011s
+=== 2026-09-05T17:27:42+00:00 pip install kokoro-onnx onnxruntime-gpu==1.29.0 ===
+Using Python 3.12.14 environment at: /home/ryan/venvs/kokoro
+Resolved 14 packages in 367ms
+Downloading espeakng-loader (9.6MiB)
+ Downloaded espeakng-loader
+Prepared 4 packages in 374ms
+Installed 14 packages in 30ms
+ + attrs==26.1.0
+ + cloudpickle==3.1.2
+ + dlinfo==2.0.0
+ + espeakng-loader==0.2.4
+ + flatbuffers==25.12.19
+ + joblib==1.6.0
+ + kokoro-onnx==0.6.1
+ + numpy==2.5.2
+ + onnxruntime==1.29.0
+ + onnxruntime-gpu==1.29.0
+ + packaging==26.3
+ + phonemizer==3.4.0
+ + protobuf==7.36.1
+ + typing-extensions==4.16.0
+
+real	0m0.830s
+user	0m0.145s
+sys	0m0.134s
+=== 2026-09-05T17:27:43+00:00 done rc=0 ===

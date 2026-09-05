@@ -1,0 +1,57 @@
+[0;93m2026-09-05 17:44:49.708180412 [W:onnxruntime:, transformer_memcpy.cc:111 ApplyImpl] 17 Memcpy nodes are added to the graph main_graph for CUDAExecutionProvider. It might have negative impact on performance (including unable to run CUDA graph). Set session_options.log_severity_level=1 to see the detail logs before this message.[m
+[0;93m2026-09-05 17:44:49.715489585 [W:onnxruntime:, session_state.cc:1398 VerifyEachNodeIsAssignedToAnEp] Some nodes were not assigned to the preferred execution providers which may or may not have an negative impact on performance. e.g. ORT explicitly assigns shape related ops to CPU to improve perf.[m
+[0;93m2026-09-05 17:44:49.715509313 [W:onnxruntime:, session_state.cc:1400 VerifyEachNodeIsAssignedToAnEp] Rerunning with verbose output on a non-minimal build will show node assignments.[m
+[0;93m2026-09-05 17:44:49.845361168 [W:onnxruntime:Default, scatter_nd.h:50 ScatterNDWithAtomicReduction] ScatterND with reduction=='none' only guarantees to be correct if indices are not duplicated.[m
+[2026-09-05T17:44:49+00:00] engine=kokoro adapter=adapters/kokoro.py streaming=False rate=24000 emotion=none rows=40 pace=9 tok/s out=/home/ryan/Repos/Hexapod/bench/05/runs/kokoro
+    1/40 01                   sent  1  chunks    1  audio   1.47s  ttfa 0.428s  rtf 0.291  under 0/0.00s
+    2/40 02                   sent  1  chunks    1  audio   2.09s  ttfa 0.067s  rtf 0.032  under 0/0.00s
+    3/40 03                   sent  1  chunks    1  audio   1.88s  ttfa 0.060s  rtf 0.032  under 0/0.00s
+    4/40 04                   sent  1  chunks    1  audio   2.47s  ttfa 0.071s  rtf 0.028  under 0/0.00s
+    5/40 05                   sent  1  chunks    1  audio   6.59s  ttfa 0.164s  rtf 0.025  under 0/0.00s
+    6/40 06                   sent  2  chunks    2  audio  13.48s  ttfa 0.156s  rtf 0.252  under 0/0.00s
+    7/40 07                   sent  1  chunks    1  audio   2.37s  ttfa 0.072s  rtf 0.030  under 0/0.00s
+    8/40 08                   sent  2  chunks    2  audio  13.42s  ttfa 0.137s  rtf 0.276  under 0/0.00s
+    9/40 09                   sent  1  chunks    1  audio   3.52s  ttfa 0.091s  rtf 0.026  under 0/0.00s
+   10/40 10                   sent  1  chunks    1  audio   2.35s  ttfa 0.072s  rtf 0.031  under 0/0.00s
+   11/40 11                   sent  2  chunks    2  audio  12.57s  ttfa 0.162s  rtf 0.222  under 0/0.00s
+   12/40 12                   sent  1  chunks    1  audio   3.50s  ttfa 0.088s  rtf 0.025  under 0/0.00s
+   13/40 13                   sent  1  chunks    1  audio   5.38s  ttfa 0.120s  rtf 0.022  under 0/0.00s
+   14/40 14                   sent  2  chunks    2  audio   2.52s  ttfa 0.050s  rtf 0.437  under 1/0.29s
+   15/40 15                   sent  2  chunks    2  audio   8.92s  ttfa 0.099s  rtf 0.261  under 0/0.00s
+   16/40 16                   sent  2  chunks    2  audio  11.33s  ttfa 0.143s  rtf 0.259  under 0/0.00s
+   17/40 17                   sent  1  chunks    1  audio   2.60s  ttfa 0.075s  rtf 0.029  under 0/0.00s
+   18/40 18                   sent  2  chunks    2  audio   2.90s  ttfa 0.050s  rtf 0.431  under 1/0.18s
+   19/40 19                   sent  1  chunks    1  audio   5.57s  ttfa 0.125s  rtf 0.022  under 0/0.00s
+   20/40 20                   sent  1  chunks    1  audio   2.97s  ttfa 0.079s  rtf 0.027  under 0/0.00s
+   21/40 21                   sent  1  chunks    1  audio   4.71s  ttfa 0.108s  rtf 0.023  under 0/0.00s
+   22/40 22                   sent  2  chunks    2  audio   1.96s  ttfa 0.050s  rtf 0.328  under 0/0.00s
+   23/40 23                   sent  2  chunks    2  audio   9.47s  ttfa 0.125s  rtf 0.245  under 0/0.00s
+   24/40 24                   sent  1  chunks    1  audio   5.03s  ttfa 0.106s  rtf 0.021  under 0/0.00s
+   25/40 25                   sent  1  chunks    1  audio   3.48s  ttfa 0.088s  rtf 0.025  under 0/0.00s
+   26/40 26                   sent  2  chunks    2  audio   4.05s  ttfa 0.050s  rtf 0.532  under 1/1.07s
+   27/40 27                   sent  1  chunks    1  audio   2.92s  ttfa 0.078s  rtf 0.027  under 0/0.00s
+   28/40 28                   sent  1  chunks    1  audio   3.61s  ttfa 0.091s  rtf 0.025  under 0/0.00s
+   29/40 29                   sent  1  chunks    1  audio   3.11s  ttfa 0.082s  rtf 0.026  under 0/0.00s
+   30/40 30                   sent  1  chunks    1  audio   4.22s  ttfa 0.100s  rtf 0.024  under 0/0.00s
+   31/40 31                   sent  2  chunks    2  audio   5.33s  ttfa 0.063s  rtf 0.350  under 0/0.00s
+   32/40 32                   sent  1  chunks    1  audio   2.28s  ttfa 0.070s  rtf 0.030  under 0/0.00s
+   33/40 33                   sent  1  chunks    1  audio   2.88s  ttfa 0.078s  rtf 0.027  under 0/0.00s
+   34/40 34                   sent  1  chunks    1  audio   4.37s  ttfa 0.103s  rtf 0.024  under 0/0.00s
+   35/40 35                   sent  1  chunks    1  audio   2.20s  ttfa 0.069s  rtf 0.031  under 0/0.00s
+   36/40 36                   sent  2  chunks    2  audio   2.65s  ttfa 0.058s  rtf 0.300  under 0/0.00s
+   37/40 37                   sent  1  chunks    1  audio   3.73s  ttfa 0.091s  rtf 0.024  under 0/0.00s
+   38/40 38                   sent  1  chunks    1  audio   4.22s  ttfa 0.101s  rtf 0.024  under 0/0.00s
+   39/40 39                   sent  2  chunks    2  audio   2.86s  ttfa 0.048s  rtf 0.542  under 1/0.63s
+   40/40 40                   sent  2  chunks    2  audio   3.31s  ttfa 0.051s  rtf 0.469  under 1/0.40s
+engine            kokoro (adapters/kokoro.py)
+capability        streaming=False  native_rate=24000 Hz  emotion_control=none  version=kokoro-onnx 0.6.1 / onnxruntime-gpu 1.29.0 / Kokoro-82M v1.0
+items             40 (ok 40, error 0, no done 0, with audio 40, chunks 54)
+audio             184.3 s synthesised, run wall 50.7 s, load 1.0 s
+TTFA              p50 0.085s  p95 0.162s  (n=40, min 0.048s, max 0.428s)
+RTF               p50 0.030  p95 0.472  (n=40)   generation-only p50 0.000
+underruns         5 of 40 items, 5 events, 2.569 s total gap  (engine 0 items / 0 events / 0.000 s; text pace 5 / 5 / 2.569 s)
+granularity       p50 3040.0 ms  (min 981.3, max 6741.3, n=40 items)  [one WAV per sentence]
+pacing            sentence send late p50 0.000s max 0.000s
+listening set     40 WAV -> /home/ryan/Repos/Hexapod/bench/05/listen/kokoro
+items             /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/items.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/05/runs/kokoro/summary.json

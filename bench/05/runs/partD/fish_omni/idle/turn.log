@@ -1,0 +1,42 @@
+align-prefix 1600: 13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)
+[2026-09-05T19:39:36.387+00:00] engine=fish_omni adapter=adapters/fish_omni.py load=3.5s turns=10 period=30s -> /home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/idle
+  turn  1/10  ttft 0.474s  sent1 2.149s  audio1 3.233s  lasttok 4.212s  lastaudio 17.106s  tail 12.894s  2 sent  36 chunks  6.22s audio  7.6 tok/s
+  turn  2/10  ttft 0.498s  sent1 2.355s  audio1 3.427s  lasttok 6.784s  lastaudio 22.640s  tail 15.855s  3 sent  51 chunks  8.03s audio  6.6 tok/s
+  turn  3/10  ttft 0.498s  sent1 2.455s  audio1 3.554s  lasttok 7.088s  lastaudio 21.127s  tail 14.040s  2 sent  38 chunks  7.34s audio  6.6 tok/s
+  turn  4/10  ttft 0.505s  sent1 1.900s  audio1 2.992s  lasttok 6.310s  lastaudio 21.231s  tail 14.921s  3 sent  49 chunks  7.62s audio  6.3 tok/s
+  turn  5/10  ttft 0.508s  sent1 2.748s  audio1 3.431s  lasttok 2.748s  lastaudio 13.700s  tail 10.951s  1 sent  23 chunks  4.97s audio  11.1 tok/s
+  turn  6/10  ttft 0.503s  sent1 2.271s  audio1 3.351s  lasttok 4.763s  lastaudio 16.532s  tail 11.769s  2 sent  34 chunks  5.80s audio  7.4 tok/s
+  turn  7/10  ttft 0.507s  sent1 2.842s  audio1 3.935s  lasttok 4.249s  lastaudio 19.041s  tail 14.792s  2 sent  38 chunks  6.97s audio  8.6 tok/s
+  turn  8/10  ttft 0.519s  sent1 1.920s  audio1 2.999s  lasttok 6.567s  lastaudio 19.747s  tail 13.180s  3 sent  45 chunks  6.87s audio  6.2 tok/s
+  turn  9/10  ttft 0.498s  sent1 2.081s  audio1 3.159s  lasttok 5.421s  lastaudio 16.213s  tail 10.792s  2 sent  34 chunks  5.53s audio  6.8 tok/s
+  turn 10/10  ttft 0.520s  sent1 2.199s  audio1 3.292s  lasttok 5.742s  lastaudio 20.597s  tail 14.855s  2 sent  38 chunks  7.48s audio  6.8 tok/s
+arm               idle
+engine            fish_omni (adapters/fish_omni.py)
+capability        streaming=True  native_rate=44100 Hz  emotion_control=tags  version=vllm-omni 0.28.0 / fishaudio/s2-pro
+request           tier-a at http://127.0.0.1:8000/v1/chat/completions  priority=0  max_tokens=150  tail=500 tok  thinking=off
+align-prefix      13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)
+turns             10 (scored 10, warmup 0, error 0, no done 0, with audio 10, chunks 386)
+wall              290.6 s over 30 s periods, load 3.5 s, 66.8 s audio synthesised
+
+metric                       p50       p95      mean       min       max  n
+LLM TTFT                  0.504s    0.519s    0.503s    0.474s    0.520s  10
+first sentence            2.235s    2.800s    2.292s    1.900s    2.842s  10
+first audio               3.321s    3.764s    3.337s    2.992s    3.935s  10
+decode tok/s               6.804     9.995     7.406     6.231    11.137  10
+tail latency             13.610s   15.435s   13.405s   10.792s   15.855s  10
+decode tok/s (content)     7.098    10.471     7.732     6.448    11.606  10
+last token                5.581s    6.951s    5.388s    2.748s    7.088s  10
+last audio               19.394s   22.006s   18.793s   13.700s   22.640s  10
+audio per turn            6.920s    7.846s    6.683s    4.969s    8.034s  10
+LLM request wall          5.800s    7.173s    5.594s    2.843s    7.297s  10
+turn wall                19.397s   22.008s   18.796s   13.702s   22.641s  10
+sentences                  2.000     3.000     2.200     1.000     3.000  10
+completion tokens         36.000    44.100    36.000    26.000    45.000  10
+prompt tokens          15022.000 15036.650 15022.200 15007.000 15038.000  10
+cached tokens          14112.000 14112.000 14112.000 14112.000 14112.000  10
+uncached tokens          910.000   924.650   910.200   895.000   926.000  10
+granularity            92.948 ms 92.948 ms 92.948 ms 92.948 ms 92.948 ms  10
+
+underruns         10 of 10 turns, 136 events, 93.942 s total gap  (engine 107 events / 75.459 s)
+turns             /home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/idle/turns.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/05/runs/partD/fish_omni/idle/summary.json

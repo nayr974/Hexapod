@@ -1,0 +1,20 @@
+=== 2026-09-05T17:27:53+00:00 check both onnxruntime dists present ===
+$ uv pip list | grep -i onnx
+kokoro-onnx       0.6.1
+onnxruntime       1.29.0
+onnxruntime-gpu   1.29.0
+$ python -c import onnxruntime; providers
+1.29.0 /home/ryan/venvs/kokoro/lib/python3.12/site-packages/onnxruntime/__init__.py
+['AzureExecutionProvider', 'CPUExecutionProvider']
+
+# kokoro-onnx dependency pin:
+Name: kokoro-onnx
+Version: 0.6.1
+Location: /home/ryan/venvs/kokoro/lib/python3.12/site-packages
+Requires: espeakng-loader, numpy, onnxruntime, phonemizer
+Required-by:
+Requires-Dist: espeakng-loader>=0.2.4
+Requires-Dist: numpy>=2.0.2
+Requires-Dist: onnxruntime>=1.20.1
+Requires-Dist: phonemizer>=3.4.0
+Requires-Dist: onnxruntime-gpu>=1.20.1; (platform_machine == 'x86_64' and sys_platform != 'darwin') and extra == 'gpu'

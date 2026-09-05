@@ -1,0 +1,258 @@
+# task 05 pass summary: engine=fish_omni
+generated:   2026-09-05T18:27:51+00:00   host gx10-1
+outdir:      /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni
+command:     bash bench/05/run_pass.sh fish_omni /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni --note task05 PartC full paced pass, Fish s2-pro on vLLM-Omni :8010 gmu0.145 ctx4096 PID 4145281
+manifest:    /home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv (40 items)
+listen dir:  /home/ryan/Repos/Hexapod/bench/05/listen/fish_omni
+started:     2026-09-05T18:21:14+00:00
+ended:       2026-09-05T18:27:39+00:00
+tts_feed:    rc=0
+
+== metrics (bench/05/tts_feed.py summary.txt) ==
+engine            fish_omni (adapters/fish_omni.py)
+capability        streaming=True  native_rate=44100 Hz  emotion_control=tags  version=vllm-omni 0.28.0 / fishaudio/s2-pro
+items             40 (ok 40, error 0, no done 0, with audio 40, chunks 1015)
+audio             200.4 s synthesised, run wall 382.3 s, load 3.4 s
+TTFA              p50 0.498s  p95 0.510s  (n=40, min 0.487s, max 0.512s)
+RTF               p50 2.147  p95 2.218  (n=40)   generation-only p50 2.004
+underruns         40 of 40 items, 335 events, 170.457 s total gap  (engine 40 items / 289 events / 158.610 s; text pace 12 / 46 / 11.847 s)
+granularity       p50 92.9 ms  (min 92.8, max 92.9, n=40 items)
+pacing            sentence send late p50 0.000s max 0.000s
+listening set     40 WAV -> /home/ryan/Repos/Hexapod/bench/05/listen/fish_omni
+
+== listening set ==
+40 wav in /home/ryan/Repos/Hexapod/bench/05/listen/fish_omni
+01-got-it-im-on.wav	139308
+02-yes-i-can-see.wav	241706
+03-which-of-those-two.wav	163882
+04-should-i-pick-the.wav	262186
+05-the-front-left-leg.wav	618530
+06-i-keep-two-maps.wav	1409046
+07-that-one-is-charging.wav	192556
+08-my-hearing-works-better.wav	1290262
+09-i-can-do-that.wav	368678
+10-okay-moving-to-the.wav	229418
+11-the-short-version-is.wav	1122330
+12-there-are-three-people.wav	315432
+13-i-can-reach-the.wav	491556
+14-done-the-battery-is.wav	192556
+15-i-can-hear-you.wav	831520
+16-the-reason-i-stopped.wav	950302
+17-is-this-a-good.wav	299048
+18-understood-ill-keep-the.wav	233514
+19-the-charger-is-plugged.wav	540708
+20-do-you-want-me.wav	294952
+21-the-map-is-a.wav	405542
+22-i-hear-you-give.wav	131116
+23-i-did-not-move.wav	741410
+24-right-now-the-room.wav	487460
+25-i-stopped-recording-when.wav	331816
+26-i-dropped-it-i.wav	458790
+27-i-think-i-have.wav	340008
+28-the-whole-loop-ran.wav	360488
+29-give-me-a-second.wav	344104
+30-the-fan-came-back.wav	475172
+31-i-like-it-when.wav	499750
+32-what-is-that-noise.wav	229418
+33-i-have-asked-twice.wav	290856
+34-you-asked-me-that.wav	487460
+35-there-is-somebody-standing.wav	233514
+36-wait-is-that-the.wav	196652
+37-i-walked-straight-into.wav	421926
+38-i-checked-the-shelf.wav	487460
+39-youre-back-i-kept.wav	253994
+40-dont-wake-him-ill.wav	315434
+
+== free -h, before and after ==
+-- before --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        97Gi        21Gi       413Mi       4.2Gi        23Gi
+Swap:           15Gi        14Gi       1.1Gi
+-- after --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        97Gi        21Gi       413Mi       4.3Gi        23Gi
+Swap:           15Gi        14Gi       1.2Gi
+
+== gpu.csv (1 Hz sampler) ==
+samples           387
+gpu power W       mean 29.0  p90 31.3  max 32.4
+gpu util %        mean 89.7  p90 96.0  max 96.0
+MemAvailable GiB  start 23.9  min 23.6  end 23.7
+
+== fidelity (rc=0; 3 = the script does not exist yet) ==
+$ /home/ryan/venvs/nemo/bin/python /home/ryan/Repos/Hexapod/bench/05/fidelity.py --ref bench/05/ref/voice.wav --items /home/ryan/Repos/Hexapod/bench/05/listen/fish_omni --out /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/fidelity.csv --floor bench/05/ref/other-7021.wav
+OneLogger: Setting error_handling_strategy to DISABLE_QUIETLY_AND_REPORT_METRIC_ERROR for rank (rank=0) with OneLogger disabled. To override: explicitly set error_handling_strategy parameter.
+No exporters were provided. This means that no telemetry data will be collected.
+[NeMo W 2026-09-05 18:27:46 modelPT:175] If you intend to do training or fine-tuning, please call the ModelPT.setup_training_data() method and provide a valid configuration file to setup the train data loader.
+    Train config : 
+    manifest_filepath: /manifests/combined_fisher_swbd_voxceleb12_librispeech/train.json
+    sample_rate: 16000
+    labels: null
+    batch_size: 64
+    shuffle: true
+    is_tarred: false
+    tarred_audio_filepaths: null
+    tarred_shard_strategy: scatter
+    augmentor:
+      noise:
+        manifest_path: /manifests/noise/rir_noise_manifest.json
+        prob: 0.5
+        min_snr_db: 0
+        max_snr_db: 15
+      speed:
+        prob: 0.5
+        sr: 16000
+        resample_type: kaiser_fast
+        min_speed_rate: 0.95
+        max_speed_rate: 1.05
+    num_workers: 15
+    pin_memory: true
+    
+[NeMo W 2026-09-05 18:27:46 modelPT:182] If you intend to do validation, please call the ModelPT.setup_validation_data() or ModelPT.setup_multiple_validation_data() method and provide a valid configuration file to setup the validation data loader(s). 
+    Validation config : 
+    manifest_filepath: /manifests/combined_fisher_swbd_voxceleb12_librispeech/dev.json
+    sample_rate: 16000
+    labels: null
+    batch_size: 128
+    shuffle: false
+    num_workers: 15
+    pin_memory: true
+    
+[NeMo I 2026-09-05 18:27:46 save_restore_connector:287] Model EncDecSpeakerLabelModel was successfully restored from /home/ryan/.cache/huggingface/hub/models--nvidia--speakerverification_en_titanet_large/snapshots/0dc382f40121a5fbd34db10a2bb04d826c2be6a8/speakerverification_en_titanet_large.nemo.
+titanet_large nvidia/speakerverification_en_titanet_large@0dc382f40121 loaded in 5.38 s on cuda
+reference bench/05/ref/voice.wav  9.680 s  24000 Hz
+01-got-it-im-on.wav                       1.579 s  44100 Hz  cos=0.7711
+02-yes-i-can-see.wav                      2.740 s  44100 Hz  cos=0.7491
+03-which-of-those-two.wav                 1.858 s  44100 Hz  cos=0.5731
+04-should-i-pick-the.wav                  2.972 s  44100 Hz  cos=0.7893
+05-the-front-left-leg.wav                 7.012 s  44100 Hz  cos=0.6407
+06-i-keep-two-maps.wav                   15.975 s  44100 Hz  cos=0.7454
+07-that-one-is-charging.wav               2.183 s  44100 Hz  cos=0.6658
+08-my-hearing-works-better.wav           14.628 s  44100 Hz  cos=0.6421
+09-i-can-do-that.wav                      4.179 s  44100 Hz  cos=0.7279
+10-okay-moving-to-the.wav                 2.601 s  44100 Hz  cos=0.6466
+11-the-short-version-is.wav              12.724 s  44100 Hz  cos=0.7282
+12-there-are-three-people.wav             3.576 s  44100 Hz  cos=0.6912
+13-i-can-reach-the.wav                    5.573 s  44100 Hz  cos=0.7291
+14-done-the-battery-is.wav                2.183 s  44100 Hz  cos=0.7999
+15-i-can-hear-you.wav                     9.427 s  44100 Hz  cos=0.7428
+16-the-reason-i-stopped.wav              10.774 s  44100 Hz  cos=0.7427
+17-is-this-a-good.wav                     3.390 s  44100 Hz  cos=0.7022
+18-understood-ill-keep-the.wav            2.647 s  44100 Hz  cos=0.7768
+19-the-charger-is-plugged.wav             6.130 s  44100 Hz  cos=0.6273
+20-do-you-want-me.wav                     3.344 s  44100 Hz  cos=0.7610
+21-the-map-is-a.wav                       4.598 s  44100 Hz  cos=0.6683
+22-i-hear-you-give.wav                    1.486 s  44100 Hz  cos=0.7321
+23-i-did-not-move.wav                     8.405 s  44100 Hz  cos=0.7568
+24-right-now-the-room.wav                 5.526 s  44100 Hz  cos=0.7633
+25-i-stopped-recording-when.wav           3.762 s  44100 Hz  cos=0.7755
+26-i-dropped-it-i.wav                     5.201 s  44100 Hz  cos=0.7881
+27-i-think-i-have.wav                     3.854 s  44100 Hz  cos=0.7059
+28-the-whole-loop-ran.wav                 4.087 s  44100 Hz  cos=0.7136
+29-give-me-a-second.wav                   3.901 s  44100 Hz  cos=0.6920
+30-the-fan-came-back.wav                  5.387 s  44100 Hz  cos=0.5747
+31-i-like-it-when.wav                     5.666 s  44100 Hz  cos=0.7927
+32-what-is-that-noise.wav                 2.601 s  44100 Hz  cos=0.7458
+33-i-have-asked-twice.wav                 3.297 s  44100 Hz  cos=0.5694
+34-you-asked-me-that.wav                  5.526 s  44100 Hz  cos=0.6239
+35-there-is-somebody-standing.wav         2.647 s  44100 Hz  cos=0.6597
+36-wait-is-that-the.wav                   2.229 s  44100 Hz  cos=0.5674
+37-i-walked-straight-into.wav             4.783 s  44100 Hz  cos=0.5683
+38-i-checked-the-shelf.wav                5.526 s  44100 Hz  cos=0.6318
+39-youre-back-i-kept.wav                  2.879 s  44100 Hz  cos=0.7504
+40-dont-wake-him-ill.wav                  3.576 s  44100 Hz  cos=0.7771
+floor (other-7021.wav): cos=0.1181
+wrote /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/fidelity.csv and /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/fidelity.summary.json
+n=40  p50=0.7280  mean=0.7027  min=0.5674  max=0.7999  floor=0.1181
+
+== intelligibility (rc=0; 3 = the script does not exist yet) ==
+$ /home/ryan/venvs/nemo/bin/python /home/ryan/Repos/Hexapod/bench/05/intelligibility.py --items /home/ryan/Repos/Hexapod/bench/05/listen/fish_omni --manifest /home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv --out /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 124545 MiB):
+  Device 0: NVIDIA GB10, compute capability 12.1, VMM: yes, VRAM: 124545 MiB
+/work/src/runtime/ggml/backend.cpp:43:<init_backends> Found 2 devices.
+/work/src/runtime/ggml/backend.cpp:50:<init_backends> Device 0: CUDA0
+/work/src/runtime/ggml/backend.cpp:73:<init_backends> Using GPU backend: CUDA0
+/work/src/runtime/ggml/backend.cpp:101:<init_backends> Using CPU backend
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CUDA0
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU_REPACK
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU
+/work/src/runtime/ggml/loader.cpp:246:<GGUFLoader> GGUF file size: 713975456
+/work/src/runtime/ggml/loader.cpp:249:<GGUFLoader> GGUF has 701 tensors
+/work/src/runtime/ggml/loader.cpp:270:<GGUFLoader> Max tensor size: 39 MB
+/work/src/asr/model.cpp:1361:<load> [asr_model] arch=asr head=tdt d_model=1024 n_layers=24 n_heads=8 d_ff=4096 k=9 feat_in=128 sr=16000 vocab=8192
+/work/src/asr/model.cpp:1599:<RnntModel> [asr_model] rnnt vocab=8193 blank=8192 pred_hidden=640 joint_dim=640 durations=0,1,2,3,4,
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+[asr] mode=offline head=tdt attention=full-context
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xb8f6896ac730 signature=c77670cdc55e3eb0 uid=5 nodes=76 first=node_0 last=rnnt.state.c1.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xb8f68db114b0 signature=2a34bc5575b17109 uid=7 nodes=76 first=node_0 last=rnnt.state.c0.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xb8f68de4ffc0 signature=d58acc4affd64501 uid=13 nodes=14 first=node_0 last=node_13
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xb8f69046e6d0 signature=da8f70e61e334c46 uid=99 nodes=1556 first=node_0 last= (view)
+01       1.58 s 44100 Hz  Got it, I'm on my way.
+02       2.74 s 44100 Hz  Yes, I can see here.
+03       1.86 s 44100 Hz  Which of those two is the one?
+04       2.97 s 44100 Hz  Should I pick the near one? Behind it.
+05       7.01 s 44100 Hz  The front left leg is
+06      15.98 s 44100 Hz  I keep two maps. When you ask, ask me once where to stand. Oh stand still.
+07       2.18 s 44100 Hz  That one is charging.
+08      14.63 s 44100 Hz  My hearing works better if you hear better. Let me ask my best.
+09       4.18 s 44100 Hz  I can do that.
+10       2.60 s 44100 Hz  Okay, moving to
+11      12.72 s 44100 Hz  The short version is it is small enough that we're going to be able to do
+12       3.58 s 44100 Hz  There are three people in the room.
+13       5.57 s 44100 Hz  I can reach the top shift. Oh, and
+14       2.18 s 44100 Hz  Done, the battery is back on the charger.
+15       9.43 s 44100 Hz  I can hear you fine for the sink is loud and my button. Prince.
+16      10.77 s 44100 Hz  The reason I stop if you nudge the match matchkin.
+17       3.39 s 44100 Hz  Is this a good time?
+18       2.65 s 44100 Hz  Understood. I'll keep the camera pointing towards.
+19       6.13 s 44100 Hz  The charger is plugged in last for a go.
+20       3.34 s 44100 Hz  Do you want me to follow you?
+21       4.60 s 44100 Hz  The map is a little sticky, so
+22       1.49 s 44100 Hz  I he give your mew second.
+23       8.41 s 44100 Hz  I did not move, but give me a moment.
+24       5.53 s 44100 Hz  Right now the room is not.
+25       3.76 s 44100 Hz  I stopped recording when you finished it and started recording back.
+26       5.20 s 44100 Hz  I dropped it. I had it balanced. And I think.
+27       3.85 s 44100 Hz  I think I have seen that before but where
+28       4.09 s 44100 Hz  The whole loop ran on a Friday.
+29       3.90 s 44100 Hz  Give me a second.
+30       5.39 s 44100 Hz  The fan can be.
+31       5.67 s 44100 Hz  I like it when you s it is it's the only time.
+32       2.60 s 44100 Hz  What is that noise coming from?
+33       3.30 s 44100 Hz  I have asked twice.
+34       5.53 s 44100 Hz  Heh, you asked me to say.
+35       2.65 s 44100 Hz  There is somebody standing you.
+36       2.23 s 44100 Hz  Wait, can I ch it try that now?
+37       4.78 s 44100 Hz  I walked straight into the
+38       5.53 s 44100 Hz  I check the shelf.
+39       2.88 s 44100 Hz  You're back. I kept the light on by the
+40       3.58 s 44100 Hz  Don't wake him. I'll fold the legs down. Where I am.
+ref  /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility/ref.tsv (40 utterances)
+hyp  /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility/hyps.tsv (tsv)
+out  /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility/per_utt.csv
+hyp records: 40 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=all utts=40 N=701 S=55 I=3 D=399 errors=457 WER=0.6519 (65.19%)
+
+WER 65.19% over 40 manifest items, 40 of them with audio (701 ref words)
+    neutral 68.42%   emotive 57.49%
+tags spoken aloud: 0 item(s) -
+wrote /home/ryan/Repos/Hexapod/bench/05/runs/fish_omni/intelligibility
+
+== files ==
+total 448
+drwxrwxr-x 3 ryan ryan   4096 Sep  5 18:27 .
+drwxrwxr-x 9 ryan ryan   4096 Sep  5 18:21 ..
+-rw-rw-r-- 1 ryan ryan   1808 Sep  5 18:27 fidelity.csv
+-rw-rw-r-- 1 ryan ryan    534 Sep  5 18:27 fidelity.summary.json
+-rw-rw-r-- 1 ryan ryan   5435 Sep  5 18:27 fidelity.txt
+-rw-rw-r-- 1 ryan ryan   1974 Sep  5 18:27 free-after.txt
+-rw-rw-r-- 1 ryan ryan   1974 Sep  5 18:21 free-before.txt
+-rw-rw-r-- 1 ryan ryan  31846 Sep  5 18:27 gpu.csv
+-rw-rw-r-- 1 ryan ryan     97 Sep  5 18:21 gpu_sample.log
+drwxrwxr-x 2 ryan ryan   4096 Sep  5 18:27 intelligibility
+-rw-rw-r-- 1 ryan ryan   5321 Sep  5 18:27 intelligibility.txt
+-rw-rw-r-- 1 ryan ryan 333606 Sep  5 18:27 items.jsonl
+-rw-rw-r-- 1 ryan ryan  14388 Sep  5 18:27 pass-summary.txt
+-rw-rw-r-- 1 ryan ryan   2950 Sep  5 18:27 summary.json
+-rw-rw-r-- 1 ryan ryan    809 Sep  5 18:27 summary.txt
+-rw-rw-r-- 1 ryan ryan   5367 Sep  5 18:27 tts_feed.log

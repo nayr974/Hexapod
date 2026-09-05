@@ -1,0 +1,55 @@
+=== task 05 Part D: starting Qwen3-TTS (:8012) ===
+when: 2026-09-05T19:50:56+00:00
+-- uptime --
+ 19:50:56 up 1 day, 14:20,  4 users,  load average: 0.16, 0.48, 0.82
+-- free -h BEFORE --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        31Gi       276Mi        14Gi        44Gi
+Swap:           15Gi        12Gi       3.8Gi
+-- MemFree/MemAvailable BEFORE --
+MemFree:        33297744 kB
+MemAvailable:   46888504 kB
+SwapFree:        3997040 kB
+-- tiers --
+  :8000 -> 200
+  :8004 -> 200
+-- nvidia-smi compute-apps BEFORE --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51741 MiB
+-- command (default chunking: ADAPTIVE unset; FA3=1 as Part C's headline row) --
+PATH=/home/ryan/venvs/qwen3-tts/bin:/usr/local/cuda/bin:$PATH FA3=1 GPU_MEM_UTIL=0.10 DETACH=1 LOG=bench/05/logs/partD/qwen3-tts-partD.log bench/05/engines/qwen3_tts/serve.sh
+# qwen3_tts serve.sh  2026-09-05T19:50:56+00:00
+# venv       : /home/ryan/venvs/qwen3-tts
+# model      : Qwen/Qwen3-TTS-12Hz-1.7B-Base @ fd4b254389122332181a7c3db7f27e918eec64e3
+# port       : 8012
+# gmu        : stage0=0.10 stage1=0.10 (sum 0.2)
+# adaptive   : 0   fa3(no-sdpa): 1
+# log        : /home/ryan/Repos/Hexapod/bench/05/logs/partD/qwen3-tts-partD.log
+# ref dir    : /home/ryan/Repos/Hexapod/bench/05/ref  (--allowed-local-media-path)
+# env        : VLLM_LOGGING_LEVEL=INFO
+# cmd        : /home/ryan/venvs/qwen3-tts/bin/vllm serve Qwen/Qwen3-TTS-12Hz-1.7B-Base --revision fd4b254389122332181a7c3db7f27e918eec64e3 --omni --host 127.0.0.1 --port 8012 --trust-remote-code --allowed-local-media-path /home/ryan/Repos/Hexapod/bench/05/ref --stage-overrides \{\"0\":\{\"gpu_memory_utilization\":0.10\}\,\"1\":\{\"gpu_memory_utilization\":0.10\}\}
+# MemFree    : 33281760 kB
+# pid        : 311641
+# ready in 132s
+ready_iso=2026-09-05T19:53:22+00:00  (launched 19:50:56, '# ready in 132s')
+server pid: 311641
+-- free -h AFTER ready --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        94Gi        27Gi       739Mi       1.5Gi        27Gi
+Swap:           15Gi        15Gi       525Mi
+MemFree:        28589292 kB
+MemAvailable:   28433532 kB
+SwapFree:         538056 kB
+-- nvidia-smi compute-apps AFTER --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51741 MiB
+311813, 12834 MiB
+312634, 2853 MiB
+-- health --
+  :8000 -> 200
+  :8004 -> 200
+  :8012 -> 200

@@ -1,0 +1,207 @@
+{
+  "schema": "bench05-tts-summary/1",
+  "counts": {
+    "items": 40,
+    "ok": 40,
+    "error": 0,
+    "timed_out": 0,
+    "with_audio": 40,
+    "chunks": 540
+  },
+  "audio_s_total": 239.88,
+  "streaming": true,
+  "metrics": {
+    "ttfa_s": {
+      "n": 40,
+      "p50": 0.791608,
+      "p95": 0.800213,
+      "mean": 0.788803,
+      "min": 0.769507,
+      "max": 0.818025
+    },
+    "rtf": {
+      "n": 40,
+      "p50": 0.764226,
+      "p95": 0.85318,
+      "mean": 0.773235,
+      "min": 0.692938,
+      "max": 0.927714
+    },
+    "rtf_gen": {
+      "n": 40,
+      "p50": 0.600796,
+      "p95": 0.69601,
+      "mean": 0.607517,
+      "min": 0.450786,
+      "max": 0.799613
+    },
+    "underruns": {
+      "items": 2,
+      "items_total": 40,
+      "events": 2,
+      "total_gap_s": 0.657062,
+      "engine_items": 2,
+      "engine_events": 2,
+      "engine_gap_s": 0.657062,
+      "text_pace_items": 0,
+      "text_pace_events": 0,
+      "text_pace_gap_s": 0.0
+    },
+    "granularity_ms": {
+      "n": 40,
+      "p50": 220.0,
+      "p95": 469.9851,
+      "mean": 262.1626,
+      "min": 170.542,
+      "max": 480.0
+    },
+    "granularity_is_sentence": false,
+    "pacing": {
+      "send_late_s_max": {
+        "n": 40,
+        "p50": 0.0,
+        "p95": 0.000332,
+        "mean": 5.1e-05,
+        "min": 0.0,
+        "max": 0.000363
+      }
+    }
+  },
+  "engine": "qwen3_tts_fq",
+  "adapter_module": "adapters/qwen3_tts_fq.py",
+  "adapter": {
+    "name": "qwen3_tts_fq",
+    "class": "Qwen3TTSFasterAdapter",
+    "module": "adapters.qwen3_tts_fq",
+    "streaming": true,
+    "native_rate": 24000,
+    "emotion_control": "none",
+    "version": "faster-qwen3-tts 0438723a00ff / Qwen/Qwen3-TTS-12Hz-1.7B-Base @ fd4b25438912",
+    "opts": {},
+    "load_info": {
+      "image": "martinb78/faster-qwen3-tts-dgx-spark:latest-streaming",
+      "image_digest": "sha256:0438723a00ff1968c045446ac371b8de8285291c0f2baed659c56b2b3a1316ed",
+      "model_revision": "fd4b254389122332181a7c3db7f27e918eec64e3",
+      "clone_is": "server-side voices.json entry, not a request field",
+      "voices_json": "/home/ryan/Repos/Hexapod/bench/05/engines/qwen3_tts_fq/config/voices.json",
+      "voice": "ref_voice",
+      "sampling_defaults": {
+        "temperature": 0.8,
+        "top_k": 50,
+        "top_p": 0.9
+      },
+      "chunk_size_default_frames": 12,
+      "ref_wav_expected": "/home/ryan/Repos/Hexapod/bench/05/adapters/../ref/voice.wav",
+      "ref_text_file": "/home/ryan/Repos/Hexapod/bench/05/adapters/../ref/voice.txt",
+      "voice_config": {
+        "ref_audio": "/voices/voice.wav",
+        "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+        "language": "English",
+        "speaker_embeddings": "/config/speakers/ref_voice.pt"
+      },
+      "ref_audio_in_container": "/voices/voice.wav",
+      "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+      "seed_explicit": null,
+      "seed_effective": 780975343,
+      "seed_source": "md5(voice_name) mod 2**31 (server default)",
+      "ref_text_matches_bench05_ref": true,
+      "health": {
+        "status": "ok",
+        "model_loaded": true
+      },
+      "speakers": [
+        "ref_voice"
+      ],
+      "instruct_detection": {
+        "schemas": [
+          "HTTPValidationError",
+          "SpeechRequest",
+          "ValidationError"
+        ],
+        "speech_schemas": [
+          "SpeechRequest"
+        ],
+        "speech_fields": {
+          "SpeechRequest": [
+            "input",
+            "model",
+            "response_format",
+            "speed",
+            "voice"
+          ]
+        }
+      },
+      "instruct_supported": "detected from /openapi.json: False",
+      "emotion_control": "none",
+      "native_rate": 24000,
+      "probe_wav_bytes": 99884,
+      "probe_audio_s": 2.08,
+      "warmup_pcm_bytes": 61440
+    },
+    "tag_table": {
+      "happy": "speak happily, warm and bright",
+      "super happy": "speak with bright, delighted happiness, energetic and warm",
+      "sad": "speak sadly, subdued",
+      "very sad": "speak with deep sadness, heavy and quiet",
+      "surprised": "sound surprised",
+      "shocked": "sound shocked and startled, urgent",
+      "whisper": "whisper softly",
+      "whispers": "whisper softly",
+      "laughing": "laughing",
+      "chuckle": "laughing lightly",
+      "sighs": "sighing, weary",
+      "sigh": "sighing, weary",
+      "exhale": "sighing, weary",
+      "excited": "excited, energetic",
+      "excited tone": "excited, energetic",
+      "angry": "speak angrily, firm and clipped",
+      "very angry": "speak with sharp anger, hard and clipped",
+      "thoughtful": "speak thoughtfully, considered and unhurried",
+      "very affectionate": "speak warmly and affectionately, gentle and close",
+      "very curious": "sound curious and inquisitive",
+      "curious": "sound curious and inquisitive"
+    },
+    "pause_ms": {
+      "pause_ms": 400,
+      "short_pause_ms": 250,
+      "long_pause_ms": 700
+    },
+    "image": "martinb78/faster-qwen3-tts-dgx-spark:latest-streaming",
+    "image_digest": "sha256:0438723a00ff1968c045446ac371b8de8285291c0f2baed659c56b2b3a1316ed"
+  },
+  "manifest": "/home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv",
+  "limit": null,
+  "paced": true,
+  "pace": {
+    "tok_per_s": 9.0,
+    "words_per_token": 0.75,
+    "count": "plain"
+  },
+  "prebuffer_s": 0.1,
+  "underrun_eps_s": 0.0,
+  "gap_s": 0.5,
+  "poll_ms": 5.0,
+  "done_timeout_s": 60.0,
+  "started_iso": "2026-09-05T20:30:16+00:00",
+  "ended_iso": "2026-09-05T20:33:39+00:00",
+  "wall_s": 202.847,
+  "load_s": 2.796,
+  "listen_dir": "/home/ryan/Repos/Hexapod/bench/05/listen/qwen3_tts_fq",
+  "wav_written": 40,
+  "host": "gx10-1",
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/05/tts_feed.py",
+    "--engine",
+    "qwen3_tts_fq",
+    "--manifest",
+    "/home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts_fq",
+    "--listen-dir",
+    "/home/ryan/Repos/Hexapod/bench/05/listen/qwen3_tts_fq"
+  ],
+  "note": null,
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts_fq/items.jsonl"
+}

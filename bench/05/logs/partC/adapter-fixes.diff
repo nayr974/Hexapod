@@ -1,0 +1,323 @@
+# NOTE (review, 2026-09-05): the `---` header paths in this file originally
+# pointed at the session scratchpad the .orig copies were kept in; they were
+# rewritten to `$SCRATCH` before commit. Apply with `-p0` after copying the
+# pre-fix file, or read it as the record it is. The `+++` paths are the real
+# files under bench/05/adapters/.
+
+=== fish_omni.py ===
+--- $SCRATCH/fish_omni.py.orig	2026-09-05 18:31:48.215031611 +0000
++++ fish_omni.py	2026-09-05 18:41:07.815931481 +0000
+@@ -73,6 +73,7 @@
+ 
+ import json
+ import os
++import queue
+ import re
+ import threading
+ import uuid
+@@ -161,7 +162,8 @@
+ 
+         self._out = []
+         self._lock = threading.Lock()
+-        self._threads = []
++        self._q = None
++        self._worker = None
+         self._item = None
+         self._pending = 0
+         self._tagnotes = []
+@@ -298,23 +300,53 @@
+         self._info_extra = info
+         return info
+ 
++    def _ensure_worker(self):
++        """One worker, one queue, strictly in order.
++
++        The first version of this adapter started a thread per sentence. With
++        RTF > 1 on this box sentence k is still streaming when sentence k+1 is
++        sent, so their chunks interleave in `_out` and the assembled listening
++        WAV has the two sentences woven together -- measured on item 06, whose
++        chunk order came out
++        (s0 x12, s1 x8, s0 x3, s1 x4, s0 x3, s1 x3, ...) and whose round-trip
++        transcript had 14 insertions. Audio cannot be played out of order, so
++        this is also what a gateway has to do; `qwen3_tts.py` is built the same
++        way for the same reason.
++        """
++        if self._worker is None or not self._worker.is_alive():
++            self._q = queue.Queue()
++            self._worker = threading.Thread(target=self._run, daemon=True,
++                                            name="fish-omni-synth")
++            self._worker.start()
++
++    def _run(self):
++        while True:
++            job = self._q.get()
++            if job is None:
++                return
++            text, is_final = job
++            self._synth(text, is_final)
++
+     def open(self, item=None):
+         self._item = item or {}
+         with self._lock:
+             self._out = []
+-        self._threads = []
+         self._pending = 0
+         self._tagnotes = []
++        self._ensure_worker()
++        while True:                      # drop anything an errored item left
++            try:
++                self._q.get_nowait()
++            except queue.Empty:
++                break
+ 
+     def feed_text(self, text_piece, is_final):
+-        """Start one streaming POST for this sentence and return at once."""
++        """Queue one sentence and return at once."""
+         text = (text_piece or "").strip()
+         with self._lock:
+             self._pending += 1
+-        t = threading.Thread(target=self._synth, args=(text, bool(is_final)),
+-                             daemon=True, name="fish-omni-synth")
+-        self._threads.append(t)
+-        t.start()
++        self._ensure_worker()
++        self._q.put((text, bool(is_final)))
+ 
+     def _synth(self, text, is_final):
+         try:
+@@ -323,10 +355,27 @@
+                     "/v1/audio/speech",
+                     self._speech_body(text, stream=True), stream=True)
+                 try:
++                    # A socket read is not a sample boundary. `response_format
++                    # = "pcm"` is one continuous PCM16 stream and read1() will
++                    # happily split a 2-byte sample across two reads (measured
++                    # on this server: sizes ... 8186, 8198, 8185, 65536, 28679
++                    # ...). The harness treats every chunk as whole samples and
++                    # DROPS a trailing odd byte (tts_feed.py:497), which shifts
++                    # the whole rest of the utterance by one byte and turns it
++                    # into full-scale noise. So carry the odd byte over here.
++                    carry = b""
+                     while True:
+                         chunk = resp.read1(self.read_size)
+                         if not chunk:
+                             break
++                        if carry:
++                            chunk = carry + chunk
++                            carry = b""
++                        if len(chunk) % 2:
++                            carry = chunk[-1:]
++                            chunk = chunk[:-1]
++                            if not chunk:
++                                continue
+                         # stamped in the thread that received it, as base.py asks
+                         with self._lock:
+                             self._out.append({"type": "audio", "pcm": chunk,
+@@ -354,13 +403,17 @@
+         return iter(out)
+ 
+     def close(self):
+-        for t in self._threads:
+-            t.join(timeout=self.timeout)
+         with self._lock:
+             self._out = []
+-        self._threads = []
+         self._item = None
+ 
++    def shutdown(self):
++        if self._q is not None:
++            self._q.put(None)
++        if self._worker is not None:
++            self._worker.join(timeout=10.0)
++        self._worker = None
++
+     # -- text and tags -----------------------------------------------------
+     def map_text(self, text, item=None):
+         out, applied, dropped = _to_fish_tags(text)
+=== cosyvoice.py ===
+--- $SCRATCH/cosyvoice.py.orig	2026-09-05 18:31:48.216582413 +0000
++++ cosyvoice.py	2026-09-05 18:41:27.298417508 +0000
+@@ -214,6 +214,7 @@
+ 
+ import json
+ import os
++import queue
+ import re
+ import threading
+ import uuid
+@@ -400,7 +401,8 @@
+ 
+         self._out = []
+         self._lock = threading.Lock()
+-        self._threads = []
++        self._q = None
++        self._worker = None
+         self._item = None
+         self._plan = []          # per-sentence instructs, in map_text order
+         self._plan_i = 0
+@@ -570,19 +572,47 @@
+         self._item = item or {}
+         with self._lock:
+             self._out = []
+-        self._threads = []
++        self._ensure_worker()
++        while True:                      # drop anything an errored item left
++            try:
++                self._q.get_nowait()
++            except queue.Empty:
++                break
++
++    def _ensure_worker(self):
++        """One worker, one queue, strictly in order.
++
++        The first version of this adapter started a thread per sentence. When
++        sentence k is still streaming as sentence k+1 is sent -- which happens
++        whenever RTF approaches 1 -- their chunks interleave in `_out` and the
++        assembled listening WAV weaves the two sentences together. It was
++        measured doing exactly that on the Fish baseline (item 06: chunk order
++        s0 x12, s1 x8, s0 x3, s1 x4, ...; 14 insertions in the round-trip
++        transcript). Audio cannot be played out of order, so serialising is
++        also what a gateway has to do; `qwen3_tts.py` is built the same way.
++        """
++        if self._worker is None or not self._worker.is_alive():
++            self._q = queue.Queue()
++            self._worker = threading.Thread(target=self._run, daemon=True,
++                                            name="cosyvoice-synth")
++            self._worker.start()
++
++    def _run(self):
++        while True:
++            job = self._q.get()
++            if job is None:
++                return
++            text, instructs, is_final = job
++            self._synth(text, instructs, is_final)
+ 
+     def feed_text(self, text_piece, is_final):
+-        """Start this sentence's synthesis and return at once."""
++        """Queue this sentence and return at once."""
+         instructs = []
+         if self._plan_i < len(self._plan):
+             instructs = self._plan[self._plan_i]
+         self._plan_i += 1
+-        t = threading.Thread(target=self._synth,
+-                             args=(text_piece or "", instructs, bool(is_final)),
+-                             daemon=True, name="cosyvoice-synth")
+-        self._threads.append(t)
+-        t.start()
++        self._ensure_worker()
++        self._q.put((text_piece or "", instructs, bool(is_final)))
+ 
+     def _silence(self, ms):
+         return b"\x00" * (2 * int(self.native_rate * ms / 1000.0))
+@@ -592,10 +622,25 @@
+             "/v1/audio/speech",
+             self._speech_body(text, instructs, stream=True), stream=True)
+         try:
++            # A socket read is not a sample boundary: `response_format="pcm"`
++            # is one continuous PCM16 stream and read1() can split a 2-byte
++            # sample across two reads. The harness treats each chunk as whole
++            # samples and DROPS a trailing odd byte (tts_feed.py:497), which
++            # shifts the rest of the utterance by one byte and turns it into
++            # full-scale noise. Carry the odd byte over instead.
++            carry = b""
+             while True:
+                 chunk = resp.read1(self.read_size)
+                 if not chunk:
+                     break
++                if carry:
++                    chunk = carry + chunk
++                    carry = b""
++                if len(chunk) % 2:
++                    carry = chunk[-1:]
++                    chunk = chunk[:-1]
++                    if not chunk:
++                        continue
+                 # stamped in the thread that received it, as base.py asks
+                 with self._lock:
+                     self._out.append({"type": "audio", "pcm": chunk,
+@@ -644,13 +689,17 @@
+         return iter(out)
+ 
+     def close(self):
+-        for t in self._threads:
+-            t.join(timeout=self.timeout)
+         with self._lock:
+             self._out = []
+-        self._threads = []
+         self._item = None
+ 
++    def shutdown(self):
++        if self._q is not None:
++            self._q.put(None)
++        if self._worker is not None:
++            self._worker.join(timeout=10.0)
++        self._worker = None
++
+     # -- text and tags -----------------------------------------------------
+     def map_text(self, text, item=None):
+         mapped, instructs, notes = plan_sentence(text)
+=== qwen3_tts.py ===
+--- $SCRATCH/qwen3_tts.py.orig	2026-09-05 18:31:48.217666350 +0000
++++ qwen3_tts.py	2026-09-05 18:32:13.407237779 +0000
+@@ -546,10 +546,25 @@
+             self._speech_body(text, stream=True, instructions=instructions),
+             stream=True)
+         try:
++            # A socket read is not a sample boundary: `response_format="pcm"`
++            # is one continuous PCM16 stream and read1() can split a 2-byte
++            # sample across two reads. The harness treats each chunk as whole
++            # samples and DROPS a trailing odd byte (tts_feed.py:497), which
++            # shifts the rest of the utterance by one byte and turns it into
++            # full-scale noise. Carry the odd byte over instead.
++            carry = b""
+             while True:
+                 chunk = resp.read1(self.read_size)
+                 if not chunk:
+                     break
++                if carry:
++                    chunk = carry + chunk
++                    carry = b""
++                if len(chunk) % 2:
++                    carry = chunk[-1:]
++                    chunk = chunk[:-1]
++                    if not chunk:
++                        continue
+                 # Stamped in the thread that received it, as base.py asks.
+                 self._emit({"type": "audio", "pcm": chunk,
+                             "sample_rate": self.native_rate,
+--- $SCRATCH/qwen3_serve.sh.orig	2026-09-05 19:04:45.363742938 +0000
++++ serve.sh	2026-09-05 19:04:45.377316923 +0000
+@@ -137,12 +137,24 @@
+ STAGE_OVERRIDES="$(printf '{"0":{"gpu_memory_utilization":%s},"1":{"gpu_memory_utilization":%s}}' \
+                    "$GPU_MEM_UTIL" "$STAGE1_MEM")"
+ 
++# `bench/05/adapters/qwen3_tts.py` sends the cloning reference as
++# `ref_audio: "file:///.../bench/05/ref/voice.wav"` -- a file:// URI, so that a
++# ~465 KB base64 blob does not ride on every request and the server's own
++# content cache can hold the decoded clip. vLLM refuses to open a local path
++# unless it is told which directory is allowed:
++#   {"error":{"message":"Speech generation failed: Cannot load local files
++#    without `--allowed-local-media-path`.","type":"BadRequestError",...}}
++# So the reference directory, and only that, is allowed. Added by the Part C
++# pass agent 2026-09-05; see docs/results/05-tts-bakeoff.md Part C.
++REF_DIR="${REF_DIR:-$(cd "$HERE/../../ref" && pwd)}"
++
+ CMD=("$VLLM" serve "$MODEL"
+      --revision "$REVISION"
+      --omni
+      --host 127.0.0.1
+      --port "$PORT"
+      --trust-remote-code
++     --allowed-local-media-path "$REF_DIR"
+      "${DEPLOY_ARGS[@]}"
+      --stage-overrides "$STAGE_OVERRIDES")
+ 
+@@ -153,6 +165,7 @@
+ echo "# gmu        : stage0=$GPU_MEM_UTIL stage1=$STAGE1_MEM (sum $(awk "BEGIN{print $GPU_MEM_UTIL+$STAGE1_MEM}"))"
+ echo "# adaptive   : $ADAPTIVE   fa3(no-sdpa): $FA3"
+ echo "# log        : $LOG"
++echo "# ref dir    : $REF_DIR  (--allowed-local-media-path)"
+ echo "# env        : ${ENVV[*]}"
+ printf '# cmd        :'; printf ' %q' "${CMD[@]}"; echo
+ echo "# MemFree    : $(awk '/MemFree/{print $2" kB"}' /proc/meminfo)"

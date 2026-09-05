@@ -1,0 +1,62 @@
+# task 05 pass summary: engine=qwen3_tts
+generated:   2026-09-05T19:16:05+00:00   host gx10-1
+outdir:      /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts-adaptive
+command:     bash bench/05/run_pass.sh qwen3_tts /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts-adaptive --no-wav --note task05 PartC EXTRA pass: Qwen3-TTS ADAPTIVE=1 (codec_chunk_adaptive true, codec_chunk_min_frames 2), FA3=1, gmu 0.10+0.10, pid 201256. --no-wav: no listening folder for this variant (repo size); the ranked folder is listen/qwen3_tts from the default-chunking pass.
+manifest:    /home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv (40 items)
+listen dir:  /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts-adaptive/listen-skipped
+started:     2026-09-05T19:13:50+00:00
+ended:       2026-09-05T19:16:05+00:00
+tts_feed:    rc=0
+
+== metrics (bench/05/tts_feed.py summary.txt) ==
+engine            qwen3_tts (adapters/qwen3_tts.py)
+capability        streaming=True  native_rate=24000 Hz  emotion_control=style_prompt  version=vllm-omni 0.28.0 / Qwen/Qwen3-TTS-12Hz-1.7B-Base @ fd4b25438912
+items             40 (ok 40, error 0, no done 0, with audio 40, chunks 636)
+audio             227.8 s synthesised, run wall 129.7 s, load 5.0 s
+TTFA              p50 0.240s  p95 0.261s  (n=40, min 0.231s, max 0.284s)
+RTF               p50 0.470  p95 0.664  (n=40)   generation-only p50 0.410
+underruns         3 of 40 items, 3 events, 0.620 s total gap  (engine 2 items / 2 events / 0.199 s; text pace 1 / 1 / 0.421 s)
+granularity       p50 170.5 ms  (min 170.5, max 170.5, n=40 items)
+pacing            sentence send late p50 0.000s max 0.001s
+
+== listening set ==
+0 wav in /home/ryan/Repos/Hexapod/bench/05/runs/qwen3_tts-adaptive/listen-skipped
+
+== free -h, before and after ==
+-- before --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        94Gi        27Gi       756Mi       1.6Gi        27Gi
+Swap:           15Gi        15Gi       554Mi
+-- after --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        95Gi        25Gi       756Mi       2.0Gi        25Gi
+Swap:           15Gi        15Gi       755Mi
+
+== gpu.csv (1 Hz sampler) ==
+samples           136
+gpu power W       mean 26.7  p90 31.0  max 32.1
+gpu util %        mean 73.6  p90 95.0  max 96.0
+MemAvailable GiB  start 27.1  min 25.7  end 25.7
+
+== fidelity (rc=3; 3 = the script does not exist yet) ==
+(SKIP_TOOLS=1)
+
+== intelligibility (rc=3; 3 = the script does not exist yet) ==
+(SKIP_TOOLS=1)
+
+== files ==
+total 300
+drwxrwxr-x  3 ryan ryan   4096 Sep  5 19:16 .
+drwxrwxr-x 15 ryan ryan   4096 Sep  5 19:13 ..
+-rw-rw-r--  1 ryan ryan     15 Sep  5 19:16 fidelity.txt
+-rw-rw-r--  1 ryan ryan   1974 Sep  5 19:16 free-after.txt
+-rw-rw-r--  1 ryan ryan   1974 Sep  5 19:13 free-before.txt
+-rw-rw-r--  1 ryan ryan  11256 Sep  5 19:16 gpu.csv
+-rw-rw-r--  1 ryan ryan    106 Sep  5 19:13 gpu_sample.log
+-rw-rw-r--  1 ryan ryan     15 Sep  5 19:16 intelligibility.txt
+-rw-rw-r--  1 ryan ryan 237300 Sep  5 19:16 items.jsonl
+drwxrwxr-x  2 ryan ryan   4096 Sep  5 19:13 listen-skipped
+-rw-rw-r--  1 ryan ryan   2554 Sep  5 19:16 pass-summary.txt
+-rw-rw-r--  1 ryan ryan   4984 Sep  5 19:16 summary.json
+-rw-rw-r--  1 ryan ryan    755 Sep  5 19:16 summary.txt
+-rw-rw-r--  1 ryan ryan   5337 Sep  5 19:16 tts_feed.log

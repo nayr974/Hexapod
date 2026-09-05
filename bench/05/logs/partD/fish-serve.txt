@@ -1,0 +1,52 @@
+=== task 05 Part D: starting Fish s2-pro (:8010) ===
+when: 2026-09-05T19:26:20+00:00
+-- uptime --
+ 19:26:20 up 1 day, 13:55,  4 users,  load average: 0.58, 0.47, 0.93
+-- free -h BEFORE --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        43Gi       271Mi       3.0Gi        45Gi
+Swap:           15Gi        12Gi       3.5Gi
+-- MemFree/MemAvailable BEFORE --
+MemFree:        46015824 kB
+MemAvailable:   47754292 kB
+SwapFree:        3703044 kB
+-- tiers --
+  :8000 -> 200
+  :8004 -> 200
+1176880    21:25:44 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 8004 --served-model-name tier-b --revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.20 --reasoning-parser qwen3 --max-model-len 16384 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --limit-mm-per-prompt {"image":4} --enable-auto-tool-choice --tool-call-parser qwen3_coder
+4086353    01:37:36 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.45 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt {"image":4}
+-- nvidia-smi compute-apps BEFORE --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51505 MiB
+-- command --
+GPU_MEM_UTIL=0.145 MAX_MODEL_LEN=4096 DETACH=1 LOG=bench/05/logs/partD/fish-omni-partD.log bench/05/engines/fish_omni/serve.sh
+start_iso=2026-09-05T19:26:27+00:00
+deploy   : /home/ryan/Repos/Hexapod/bench/05/logs/fish-deploy-gmu0.145-ctx4096.yaml  (stage0 0.1063 + stage1 0.0387 = 0.145, ctx 4096)
+detached: pgid 217450 -> /home/ryan/Repos/Hexapod/bench/05/logs/partD/fish-omni-partD.log
+ready_iso=2026-09-05T19:28:58+00:00
+ready_seconds=151 (start 19:26:27 -> health 200 19:28:58)
+-- free -h AFTER ready --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        97Gi        11Gi       430Mi        14Gi        24Gi
+Swap:           15Gi        12Gi       3.4Gi
+-- MemFree/MemAvailable AFTER --
+MemFree:        11845144 kB
+MemAvailable:   25232432 kB
+SwapFree:        3590300 kB
+-- nvidia-smi compute-apps AFTER --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51505 MiB
+217767, 13494 MiB
+218654, 944 MiB
+-- fish processes --
+ 217450    3720       02:31 1684040 /home/ryan/venvs/vllm-omni/bin/python3 /home/ryan/venvs/vllm-omni/bin/vllm-omni serve fishaudio/s2-pro --omni --revision 1de9996b6be38b745688de084d87a5633f714e4e --host 127.0.0.1 --port 8010 --deploy-config /home/ryan/Repos/Hexapod/bench/05/logs/fish-deploy-gmu0.145-ctx4096.yaml --trust-remote-code
+ 219023  219020       00:00  1616 tee -a bench/05/logs/partD/fish-serve.txt
+1177096 1176880    21:28:14 46684 VLLM::EngineCore
+4087293 4086353    01:40:05 44820 VLLM::EngineCore
+-- tiers --
+  :8000 -> 200
+  :8004 -> 200

@@ -1,0 +1,344 @@
+==============================================================
+task 05 part C  fish s2-pro on vLLM-Omni
+when     : 2026-09-05T17:40:15+00:00
+host     : gx10-1  kernel 6.17.0-1032-nvidia
+driver   : 580.173.02, NVIDIA GB10, 12.1
+venv     : /home/ryan/venvs/vllm-omni
+versions : vllm-omni 0.28.0 vllm 0.28.0 torch 2.13.0+cu130
+model    : fishaudio/s2-pro @ 1de9996b6be38b745688de084d87a5633f714e4e
+endpoint : http://127.0.0.1:8010/v1/audio/speech
+gmu      : 0.15 total across 2 stages
+free     : MemFree:        27992532 kB
+--------------------------------------------------------------
+deploy   : /home/ryan/Repos/Hexapod/bench/05/logs/fish-deploy-gmu0.15.yaml  (stage0 0.1100 + stage1 0.0400 = 0.15)
+==============================================================
+task 05 part C  fish s2-pro on vLLM-Omni
+when     : 2026-09-05T17:40:21+00:00
+host     : gx10-1  kernel 6.17.0-1032-nvidia
+driver   : 580.173.02, NVIDIA GB10, 12.1
+venv     : /home/ryan/venvs/vllm-omni
+versions : vllm-omni 0.28.0 vllm 0.28.0 torch 2.13.0+cu130
+model    : fishaudio/s2-pro @ 1de9996b6be38b745688de084d87a5633f714e4e
+endpoint : http://127.0.0.1:8010/v1/audio/speech
+gmu      : 0.15 total across 2 stages
+free     : MemFree:        27572592 kB
+--------------------------------------------------------------
+COMMAND: /home/ryan/venvs/vllm-omni/bin/vllm-omni serve fishaudio/s2-pro --omni --revision 1de9996b6be38b745688de084d87a5633f714e4e --host 127.0.0.1 --port 8010 --deploy-config /home/ryan/Repos/Hexapod/bench/05/logs/fish-deploy-gmu0.15.yaml --trust-remote-code 
+COMMAND: /home/ryan/venvs/vllm-omni/bin/vllm-omni serve fishaudio/s2-pro --omni --revision 1de9996b6be38b745688de084d87a5633f714e4e --host 127.0.0.1 --port 8010 --deploy-config /home/ryan/Repos/Hexapod/bench/05/logs/fish-deploy-gmu0.15.yaml --trust-remote-code 
+INFO 09-05 17:40:30 [patch.py:252] NVFP4 W4A4 weight_scale NaN-clamp: installed.
+INFO 09-05 17:40:30 [patch.py:503] inductor factorable-divisibility patch: installed.
+INFO 09-05 17:40:30 [patch.py:568] [cumem-cuda] CuMemAllocator._python_free_callback patched: asleep guard extended to all platforms.
+/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/huggingface_hub/utils/_validators.py:205: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
+  warnings.warn(
+INFO 09-05 17:40:31 [logo.py:52]        [97m█     █     █▄   ▄█[0m    [34m   ▄▀▀[38;5;208m▀▀▄ [0m[97m█▄   ▄█ █▄    █ ▀█▀ [0m
+INFO 09-05 17:40:31 [logo.py:52]  [38;5;208m▄▄[0m [34m▄█[0m [97m█     █     █ ▀▄▀ █[0m[97m  ▄▄▄ [0m[34m █    [38;5;208m█ [0m[97m█ ▀▄▀ █ █ ▀▄  █  █  [0m
+INFO 09-05 17:40:31 [logo.py:52]   [38;5;208m█[0m[34m▄█▀[0m [97m█     █     █     █[0m[97m      [0m[34m █    [38;5;208m█ [0m[97m█     █ █   ▀▄█  █  [0m
+INFO 09-05 17:40:31 [logo.py:52]    [34m▀▀[0m  [97m▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀[0m      [35m  ▀▀▀▀  [0m[97m▀     ▀ ▀     ▀ ▀▀▀ [0m
+INFO 09-05 17:40:31 [logo.py:52] 
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:40:31 [api_utils.py:333] vLLM server version 0.28.0, serving model fishaudio/s2-pro
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:40:31 [api_utils.py:272] non-default args: {'model_tag': 'fishaudio/s2-pro', 'host': '127.0.0.1', 'port': 8010, 'model': 'fishaudio/s2-pro', 'trust_remote_code': True, 'revision': '1de9996b6be38b745688de084d87a5633f714e4e'}
+[0;36m(APIServer pid=4061271)[0;0m Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:40:31 [weight_utils.py:51] Using model weights format ['*']
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:40:31 [omni_base.py:205] [AsyncOmni] Initializing with model fishaudio/s2-pro
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:40:31 [async_omni_engine.py:160] [AsyncOmniEngine] Initializing with model fishaudio/s2-pro
+[0;36m(APIServer pid=4061271)[0;0m WARNING 09-05 17:40:32 [config.py:750] Model config does not have a top-level 'architectures' field: expecting `hf_overrides={'architectures': ['...']}` to be passed in engine args.
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:40:32 [async_omni_engine.py:259] [AsyncOmniEngine] Launching Orchestrator thread with 2 stages
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:40:32 [initialization.py:356] Loaded OmniTransferConfig with 1 connector configurations
+[0;36m(APIServer pid=4061271)[0;0m WARNING 09-05 17:40:32 [config.py:750] Model config does not have a top-level 'architectures' field: expecting `hf_overrides={'architectures': ['...']}` to be passed in engine args.
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:40:32 [model.py:672] Resolved architecture: FishSpeechSlowARForConditionalGeneration
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:40:32 [model.py:1965] Using max model len 16384
+[0;36m(APIServer pid=4061271)[0;0m WARNING 09-05 17:40:32 [arg_utils.py:2664] This model does not officially support disabling chunked prefill. Disabling this manually may cause the engine to crash or produce incorrect outputs.
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:40:32 [kernel.py:308] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+[0;36m(APIServer pid=4061271)[0;0m WARNING 09-05 17:40:32 [config.py:750] Model config does not have a top-level 'architectures' field: expecting `hf_overrides={'architectures': ['...']}` to be passed in engine args.
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:40:32 [model.py:672] Resolved architecture: FishSpeechDACDecoder
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:40:32 [model.py:1965] Using max model len 16384
+[0;36m(APIServer pid=4061271)[0;0m WARNING 09-05 17:40:32 [vllm.py:1285] Enforce eager set, disabling torch.compile and CUDAGraphs. This is equivalent to setting -cc.mode=none -cc.cudagraph_mode=none
+[0;36m(APIServer pid=4061271)[0;0m WARNING 09-05 17:40:32 [vllm.py:1354] Inductor compilation was disabled by user settings, optimizations settings that are only active during inductor compilation will be ignored.
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:40:32 [kernel.py:308] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['vllm_c', 'native'], fused_add_rms_norm=['vllm_c', 'native'])
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:40:32 [vllm.py:1533] Cudagraph is disabled under eager mode
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:40:32 [compilation.py:329] Enabled custom fusions: norm_quant, act_quant
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:40:32 [stage_runtime.py:559] [stage_init] Stage-0 set runtime devices: 0
+[32mINFO[0m [90m09-05 17:40:36[0m [90m[patch.py:252][0m NVFP4 W4A4 weight_scale NaN-clamp: installed.
+[32mINFO[0m [90m09-05 17:40:36[0m [90m[patch.py:503][0m inductor factorable-divisibility patch: installed.
+[32mINFO[0m [90m09-05 17:40:36[0m [90m[patch.py:568][0m [cumem-cuda] CuMemAllocator._python_free_callback patched: asleep guard extended to all platforms.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:40:37[0m [90m[core.py:122][0m Initializing a V1 LLM engine (v0.28.0) with config: model='fishaudio/s2-pro', speculative_config=None, tokenizer='fishaudio/s2-pro', skip_tokenizer_init=False, tokenizer_mode=auto, revision=1de9996b6be38b745688de084d87a5633f714e4e, tokenizer_revision=1de9996b6be38b745688de084d87a5633f714e4e, trust_remote_code=True, dtype=torch.bfloat16, max_seq_len=16384, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=None, quantization_config=None, enforce_eager=False, enable_return_routed_experts=False, kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, kv_cache_metrics=False, kv_cache_metrics_sample=0.01, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=fishaudio/s2-pro, enable_prefix_caching=False, enable_chunked_prefill=False, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::linear_attention', 'vllm::qwen_gdn_attention_core', 'vllm::qwen_gdn_attention_core_fused_norm_packed', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::hpc_rope_norm_forward', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'compile_sizes': [], 'compile_ranges_endpoints': [16384], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'enable_sp': False, 'fuse_gemm_comms': False, 'fuse_allreduce_rms': False, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 8, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native']), enable_flashinfer_autotune=True, enable_cutedsl_warmup=True, enable_jit_warmup=True, enable_bf16x3_router_gemm=False, moe_backend='auto', linear_backend='auto')
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:40:37[0m [90m[parallel_state.py:1638][0m world_size=1 rank=0 local_rank=0 distributed_init_method=file:///tmp/vllm_dist_3259abb22cd24d8cb76b2e2e40274b72 backend=nccl
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:40:37[0m [90m[parallel_state.py:1982][0m rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, EP rank 0, EPLB rank N/A
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:40:38[0m [90m[topk_topp_sampler.py:62][0m Using FlashInfer for top-p & top-k sampling.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:40:38[0m [90m[factory.py:46][0m Created connector: SharedMemoryConnector
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [33mWARNING[0m [90m09-05 17:40:38[0m [90m[base.py:193][0m [LLM Worker 0] Sleep Mode DISABLED.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [33mWARNING[0m [90m09-05 17:40:38[0m [90m[base.py:193][0m [LLM Worker 0] Sleep Mode DISABLED.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:40:38[0m [90m[gpu_model_runner.py:5419][0m Starting to load model fishaudio/s2-pro...
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:40:38[0m [90m[cuda.py:486][0m Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN', 'FLEX_ATTENTION'].
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:40:38[0m [90m[flash_attn.py:866][0m Using FlashAttention version 2
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:40:39[0m [90m[fish_kvcache_backend.py:408][0m Installed Fish decode-only kvcache attention backend on 36 attention layers
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:40:39[0m [90m[fish_speech_slow_ar.py:298][0m Fixed RoPE style to interleaved (GPT-J) for 36 layers
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:40:39[0m [90m[speaker_cache.py:239][0m Speaker cache ready (max_bytes=536870912)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:40:39[0m [90m[weight_utils.py:858][0m Filesystem type for checkpoints: EXT4. Checkpoint size: 8.50 GiB. Available RAM: 25.93 GiB.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:40:39[0m [90m[weight_utils.py:881][0m Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre). If you want to force prefetching, start vLLM with --safetensors-load-strategy=prefetch.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m Loading safetensors checkpoint shards:   0% Completed | 0/2 [00:00<?, ?it/s]
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m Loading safetensors checkpoint shards:  50% Completed | 1/2 [00:27<00:27, 27.96s/it]
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m Loading safetensors checkpoint shards: 100% Completed | 2/2 [00:51<00:00, 25.22s/it]
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m Loading safetensors checkpoint shards: 100% Completed | 2/2 [00:51<00:00, 25.63s/it]
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m 
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:41:31[0m [90m[fish_speech_slow_ar.py:805][0m Loaded 319 weights for FishSpeechSlowARForConditionalGeneration
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:41:31[0m [90m[fish_speech_slow_ar.py:816][0m Truncated 2 RoPE cos_sin_cache buffers to bf16 precision
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m /home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/torch/nn/utils/weight_norm.py:144: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m   WeightNorm.apply(module, name, dim)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:41:36[0m [90m[dac_encoder.py:65][0m Loaded DAC codec encoder from /home/ryan/.cache/huggingface/hub/models--fishaudio--s2-pro/snapshots/1de9996b6be38b745688de084d87a5633f714e4e/codec.pth (cuda:0, dtype=torch.float32)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:41:36[0m [90m[default_loader.py:430][0m Loading weights took 56.64 seconds
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:41:36[0m [90m[gpu_model_runner.py:5515][0m Model loading took 10.86 GiB memory and 57.796863 seconds
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:41:36[0m [90m[fish_kvcache_backend.py:104][0m Prewarmed Fish kvcache attention workspaces for capture sizes [1, 2, 4, 8] (num_heads=32 head_dim=128 max_seq_len=16384)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:41:41[0m [90m[backends.py:1094][0m Using cache directory: /home/ryan/.cache/vllm/torch_compile_cache/7ed292901d/rank_0_0/backbone for vLLM's torch.compile
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:41:41[0m [90m[backends.py:1155][0m Dynamo bytecode transform time: 3.50 s
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [rank0]:W0905 17:41:42.507000 4061585 torch/_inductor/utils.py:1953] Not enough SMs to use max_autotune_gemm mode
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:41:57[0m [90m[backends.py:393][0m Compiling a graph for compile range (1, 16384) takes 15.30 s
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:41:59[0m [90m[backends.py:920][0m collected artifacts: 37 entries, 4 artifacts, 8479841 bytes total
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:41:59[0m [90m[decorators.py:708][0m saved AOT compiled function to /home/ryan/.cache/vllm/torch_compile_cache/torch_aot_compile/aec31df9c10e94be3f7721b236ee271b0d8460f94d85a670426ae49c45e6584b/rank_0_0/model
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:41:59[0m [90m[monitor.py:53][0m torch.compile took 21.01 s in total
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:41:59[0m [90m[monitor.py:81][0m Initial profiling/warmup run took 0.58 s
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [32mINFO[0m [90m09-05 17:42:38[0m [90m[base.py:147][0m Available KV cache memory: 2.15 GiB (process-scoped)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m StageEngineCoreProc failed to start.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m Traceback (most recent call last):
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_engine_core_proc.py", line 142, in run_stage_core
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m     engine_core = StageEngineCoreProc(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m                   ^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m     return func(*args, **kwargs)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m            ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 1073, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m     super().__init__(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 144, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m     kv_cache_config = self._initialize_kv_caches(vllm_config)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m     return func(*args, **kwargs)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m            ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 307, in _initialize_kv_caches
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m     kv_cache_configs = get_kv_cache_configs(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m                        ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/v1/core/kv_cache_utils.py", line 2193, in get_kv_cache_configs
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m     _check_enough_kv_cache_memory(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/v1/core/kv_cache_utils.py", line 758, in _check_enough_kv_cache_memory
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m     raise ValueError(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m [31mERROR[0m [90m09-05 17:42:38[0m [90m[stage_engine_core_proc.py:191][0m ValueError: To serve at least one request with the model's max seq len (16384), (2.25 GiB KV cache is needed, which is larger than the available KV cache memory (2.15 GiB). Based on the available memory, the estimated maximum model length is 15632. Try increasing `gpu_memory_utilization` (which also controls CPU memory on the CPU backend) or decreasing `max_model_len` when initializing the engine. See https://docs.vllm.ai/en/latest/configuration/conserving_memory/ for more details.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m Process StageEngineCoreProc_stage0_replica0:
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m Traceback (most recent call last):
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m     self.run()
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/multiprocessing/process.py", line 108, in run
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m     self._target(*self._args, **self._kwargs)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_engine_core_proc.py", line 142, in run_stage_core
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m     engine_core = StageEngineCoreProc(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m                   ^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m     return func(*args, **kwargs)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m            ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 1073, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m     super().__init__(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 144, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m     kv_cache_config = self._initialize_kv_caches(vllm_config)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m     return func(*args, **kwargs)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m            ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 307, in _initialize_kv_caches
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m     kv_cache_configs = get_kv_cache_configs(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m                        ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/v1/core/kv_cache_utils.py", line 2193, in get_kv_cache_configs
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m     _check_enough_kv_cache_memory(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/v1/core/kv_cache_utils.py", line 758, in _check_enough_kv_cache_memory
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m     raise ValueError(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4061585)[0;0m ValueError: To serve at least one request with the model's max seq len (16384), (2.25 GiB KV cache is needed, which is larger than the available KV cache memory (2.15 GiB). Based on the available memory, the estimated maximum model length is 15632. Try increasing `gpu_memory_utilization` (which also controls CPU memory on the CPU backend) or decreasing `max_model_len` when initializing the engine. See https://docs.vllm.ai/en/latest/configuration/conserving_memory/ for more details.
+[rank0]:[W905 17:42:39.458066509 ProcessGroupNCCL.cpp:1624] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:42:40 [utils.py:615] [shutdown] Process manager: send sigterm to process StageEngineCoreProc_stage0_replica0
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254] [StageRuntime] Stage initialization failed; shutting down 0 initialized client(s)
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254] Traceback (most recent call last):
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 241, in initialize
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]     initialized_clients = self._initialize_stage_replicas(stage_plans, self._stage_init_timeout)
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 508, in _initialize_stage_replicas
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]     raise primary_exc
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 469, in _init_group
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]     client = self._initialize_replica(
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]              ^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 534, in _initialize_replica
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]     return self._initialize_local_llm_replica(plan, stage_init_timeout)
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 581, in _initialize_local_llm_replica
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]     with launch_stage_replica(
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]          ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", line 144, in __exit__
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]     next(self.gen)
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_engine_startup.py", line 1180, in launch_stage_replica
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]     wait_for_engine_startup(
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/v1/engine/utils.py", line 1286, in wait_for_engine_startup
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254]     raise RuntimeError(
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [stage_runtime.py:254] RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442] [AsyncOmniEngine] Orchestrator thread crashed
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442] Traceback (most recent call last):
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 436, in _bootstrap_orchestrator
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]     loop.run_until_complete(_run_orchestrator())
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]     return future.result()
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]            ^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 388, in _run_orchestrator
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]     self._initialize_stages(stage_init_timeout)
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 335, in _initialize_stages
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]     self._runtime.initialize()
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 260, in initialize
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]     raise exc
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 241, in initialize
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]     initialized_clients = self._initialize_stage_replicas(stage_plans, self._stage_init_timeout)
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 508, in _initialize_stage_replicas
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]     raise primary_exc
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 469, in _init_group
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]     client = self._initialize_replica(
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]              ^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 534, in _initialize_replica
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]     return self._initialize_local_llm_replica(plan, stage_init_timeout)
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 581, in _initialize_local_llm_replica
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]     with launch_stage_replica(
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]          ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", line 144, in __exit__
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]     next(self.gen)
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_engine_startup.py", line 1180, in launch_stage_replica
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]     wait_for_engine_startup(
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/v1/engine/utils.py", line 1286, in wait_for_engine_startup
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442]     raise RuntimeError(
+[0;36m(APIServer pid=4061271)[0;0m ERROR 09-05 17:42:41 [async_omni_engine.py:442] RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}
+[0;36m(APIServer pid=4061271)[0;0m Exception in thread orchestrator:
+[0;36m(APIServer pid=4061271)[0;0m Traceback (most recent call last):
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/threading.py", line 1075, in _bootstrap_inner
+[0;36m(APIServer pid=4061271)[0;0m INFO 09-05 17:42:41 [async_omni_engine.py:2066] [AsyncOmniEngine] Shutting down Orchestrator
+[0;36m(APIServer pid=4061271)[0;0m     self.run()
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/threading.py", line 1012, in run
+[0;36m(APIServer pid=4061271)[0;0m     self._target(*self._args, **self._kwargs)
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 436, in _bootstrap_orchestrator
+[0;36m(APIServer pid=4061271)[0;0m     loop.run_until_complete(_run_orchestrator())
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+[0;36m(APIServer pid=4061271)[0;0m     return future.result()
+[0;36m(APIServer pid=4061271)[0;0m            ^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 388, in _run_orchestrator
+[0;36m(APIServer pid=4061271)[0;0m     self._initialize_stages(stage_init_timeout)
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 335, in _initialize_stages
+[0;36m(APIServer pid=4061271)[0;0m     self._runtime.initialize()
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 260, in initialize
+[0;36m(APIServer pid=4061271)[0;0m     raise exc
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 241, in initialize
+[0;36m(APIServer pid=4061271)[0;0m     initialized_clients = self._initialize_stage_replicas(stage_plans, self._stage_init_timeout)
+[0;36m(APIServer pid=4061271)[0;0m                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 508, in _initialize_stage_replicas
+[0;36m(APIServer pid=4061271)[0;0m     raise primary_exc
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 469, in _init_group
+[0;36m(APIServer pid=4061271)[0;0m     client = self._initialize_replica(
+[0;36m(APIServer pid=4061271)[0;0m              ^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 534, in _initialize_replica
+[0;36m(APIServer pid=4061271)[0;0m     return self._initialize_local_llm_replica(plan, stage_init_timeout)
+[0;36m(APIServer pid=4061271)[0;0m            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 581, in _initialize_local_llm_replica
+[0;36m(APIServer pid=4061271)[0;0m     with launch_stage_replica(
+[0;36m(APIServer pid=4061271)[0;0m          ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", line 144, in __exit__
+[0;36m(APIServer pid=4061271)[0;0m     next(self.gen)
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_engine_startup.py", line 1180, in launch_stage_replica
+[0;36m(APIServer pid=4061271)[0;0m     wait_for_engine_startup(
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/v1/engine/utils.py", line 1286, in wait_for_engine_startup
+[0;36m(APIServer pid=4061271)[0;0m     raise RuntimeError(
+[0;36m(APIServer pid=4061271)[0;0m RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}
+[0;36m(APIServer pid=4061271)[0;0m Traceback (most recent call last):
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/threading.py", line 1075, in _bootstrap_inner
+[0;36m(APIServer pid=4061271)[0;0m     self.run()
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/threading.py", line 1012, in run
+[0;36m(APIServer pid=4061271)[0;0m     self._target(*self._args, **self._kwargs)
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 436, in _bootstrap_orchestrator
+[0;36m(APIServer pid=4061271)[0;0m     loop.run_until_complete(_run_orchestrator())
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+[0;36m(APIServer pid=4061271)[0;0m     return future.result()
+[0;36m(APIServer pid=4061271)[0;0m            ^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 388, in _run_orchestrator
+[0;36m(APIServer pid=4061271)[0;0m     self._initialize_stages(stage_init_timeout)
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 335, in _initialize_stages
+[0;36m(APIServer pid=4061271)[0;0m     self._runtime.initialize()
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 260, in initialize
+[0;36m(APIServer pid=4061271)[0;0m     raise exc
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 241, in initialize
+[0;36m(APIServer pid=4061271)[0;0m     initialized_clients = self._initialize_stage_replicas(stage_plans, self._stage_init_timeout)
+[0;36m(APIServer pid=4061271)[0;0m                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 508, in _initialize_stage_replicas
+[0;36m(APIServer pid=4061271)[0;0m     raise primary_exc
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 469, in _init_group
+[0;36m(APIServer pid=4061271)[0;0m     client = self._initialize_replica(
+[0;36m(APIServer pid=4061271)[0;0m              ^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 534, in _initialize_replica
+[0;36m(APIServer pid=4061271)[0;0m     return self._initialize_local_llm_replica(plan, stage_init_timeout)
+[0;36m(APIServer pid=4061271)[0;0m            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 581, in _initialize_local_llm_replica
+[0;36m(APIServer pid=4061271)[0;0m     with launch_stage_replica(
+[0;36m(APIServer pid=4061271)[0;0m          ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", line 144, in __exit__
+[0;36m(APIServer pid=4061271)[0;0m     next(self.gen)
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/stage_engine_startup.py", line 1180, in launch_stage_replica
+[0;36m(APIServer pid=4061271)[0;0m     wait_for_engine_startup(
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm/v1/engine/utils.py", line 1286, in wait_for_engine_startup
+[0;36m(APIServer pid=4061271)[0;0m     raise RuntimeError(
+[0;36m(APIServer pid=4061271)[0;0m RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}
+[0;36m(APIServer pid=4061271)[0;0m 
+[0;36m(APIServer pid=4061271)[0;0m The above exception was the direct cause of the following exception:
+[0;36m(APIServer pid=4061271)[0;0m 
+[0;36m(APIServer pid=4061271)[0;0m Traceback (most recent call last):
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/bin/vllm-omni", line 10, in <module>
+[0;36m(APIServer pid=4061271)[0;0m     sys.exit(main())
+[0;36m(APIServer pid=4061271)[0;0m              ^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/entrypoints/cli/main.py", line 72, in main
+[0;36m(APIServer pid=4061271)[0;0m     args.dispatch_function(args)
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/entrypoints/cli/serve.py", line 122, in cmd
+[0;36m(APIServer pid=4061271)[0;0m     uvloop.run(omni_run_server(args))
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/uvloop/__init__.py", line 96, in run
+[0;36m(APIServer pid=4061271)[0;0m     return __asyncio.run(
+[0;36m(APIServer pid=4061271)[0;0m            ^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/runners.py", line 195, in run
+[0;36m(APIServer pid=4061271)[0;0m     return runner.run(main)
+[0;36m(APIServer pid=4061271)[0;0m            ^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/runners.py", line 118, in run
+[0;36m(APIServer pid=4061271)[0;0m     return self._loop.run_until_complete(task)
+[0;36m(APIServer pid=4061271)[0;0m            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "uvloop/loop.pyx", line 1518, in uvloop.loop.Loop.run_until_complete
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/uvloop/__init__.py", line 48, in wrapper
+[0;36m(APIServer pid=4061271)[0;0m     return await main
+[0;36m(APIServer pid=4061271)[0;0m            ^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/entrypoints/openai/api_server.py", line 480, in omni_run_server
+[0;36m(APIServer pid=4061271)[0;0m     await omni_run_server_worker(listen_address, sock, args, **uvicorn_kwargs)
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/entrypoints/openai/api_server.py", line 507, in omni_run_server_worker
+[0;36m(APIServer pid=4061271)[0;0m     async with build_async_omni(
+[0;36m(APIServer pid=4061271)[0;0m                ^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", line 210, in __aenter__
+[0;36m(APIServer pid=4061271)[0;0m     return await anext(self.gen)
+[0;36m(APIServer pid=4061271)[0;0m            ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/entrypoints/openai/api_server.py", line 667, in build_async_omni
+[0;36m(APIServer pid=4061271)[0;0m     async with build_async_omni_from_stage_config(
+[0;36m(APIServer pid=4061271)[0;0m                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", line 210, in __aenter__
+[0;36m(APIServer pid=4061271)[0;0m     return await anext(self.gen)
+[0;36m(APIServer pid=4061271)[0;0m            ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/entrypoints/openai/api_server.py", line 733, in build_async_omni_from_stage_config
+[0;36m(APIServer pid=4061271)[0;0m     async_omni = AsyncOmni(model=model, **kwargs)
+[0;36m(APIServer pid=4061271)[0;0m                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/entrypoints/async_omni.py", line 150, in __init__
+[0;36m(APIServer pid=4061271)[0;0m     OmniBase.__init__(self, model=model, **kwargs)
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/entrypoints/omni_base.py", line 212, in __init__
+[0;36m(APIServer pid=4061271)[0;0m     self.engine = AsyncOmniEngine(
+[0;36m(APIServer pid=4061271)[0;0m                   ^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 274, in __init__
+[0;36m(APIServer pid=4061271)[0;0m     self._wait_for_orchestrator_init(startup_future, startup_timeout)
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 487, in _wait_for_orchestrator_init
+[0;36m(APIServer pid=4061271)[0;0m     startup_future.result(
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+[0;36m(APIServer pid=4061271)[0;0m     return self.__get_result()
+[0;36m(APIServer pid=4061271)[0;0m            ^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4061271)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+[0;36m(APIServer pid=4061271)[0;0m     raise self._exception
+[0;36m(APIServer pid=4061271)[0;0m RuntimeError: Orchestrator initialization failed: Engine core initialization failed. See root cause above. Failed core proc(s): {}

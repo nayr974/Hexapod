@@ -1,0 +1,447 @@
+==============================================================
+task 05 part C  PICK A  CosyVoice 3 on vLLM-Omni
+when     : 2026-09-05T17:55:16+00:00
+host     : gx10-1  kernel 6.17.0-1032-nvidia
+driver   : 580.173.02, NVIDIA GB10, 12.1
+venv     : /home/ryan/venvs/cosyvoice
+versions : vllm-omni 0.28.0 vllm 0.28.0 torch 2.13.0+cu130
+model    : FunAudioLLM/Fun-CosyVoice3-0.5B-2512 @ 29e01c4e8d000f4bcd70751be16fa94bf3d85a18
+endpoint : http://127.0.0.1:8011/v1/audio/speech
+gmu      : 0.10 total across 2 stages  max_num_seqs=4  codec_chunk_frames=15
+diffattn : <unset: fa3-fwd path, expect 'no kernel image is available'>
+free     : MemFree:        10764028 kB
+--------------------------------------------------------------
+deploy   : /home/ryan/Repos/Hexapod/bench/05/logs/cosyvoice-deploy-gmu0.10-seqs4-ccf15.yaml  (stage0 0.0667 + stage1 0.0333 = 0.10, max_num_seqs 4, codec_chunk_frames 15)
+==============================================================
+task 05 part C  PICK A  CosyVoice 3 on vLLM-Omni
+when     : 2026-09-05T17:55:21+00:00
+host     : gx10-1  kernel 6.17.0-1032-nvidia
+driver   : 580.173.02, NVIDIA GB10, 12.1
+venv     : /home/ryan/venvs/cosyvoice
+versions : vllm-omni 0.28.0 vllm 0.28.0 torch 2.13.0+cu130
+model    : FunAudioLLM/Fun-CosyVoice3-0.5B-2512 @ 29e01c4e8d000f4bcd70751be16fa94bf3d85a18
+endpoint : http://127.0.0.1:8011/v1/audio/speech
+gmu      : 0.10 total across 2 stages  max_num_seqs=4  codec_chunk_frames=15
+diffattn : <unset: fa3-fwd path, expect 'no kernel image is available'>
+free     : MemFree:        11641680 kB
+--------------------------------------------------------------
+COMMAND: DIFFUSION_ATTENTION_BACKEND=\<unset\> /home/ryan/venvs/cosyvoice/bin/vllm-omni serve FunAudioLLM/Fun-CosyVoice3-0.5B-2512 --omni --revision 29e01c4e8d000f4bcd70751be16fa94bf3d85a18 --host 127.0.0.1 --port 8011 --deploy-config /home/ryan/Repos/Hexapod/bench/05/logs/cosyvoice-deploy-gmu0.10-seqs4-ccf15.yaml --trust-remote-code 
+COMMAND: DIFFUSION_ATTENTION_BACKEND=\<unset\> /home/ryan/venvs/cosyvoice/bin/vllm-omni serve FunAudioLLM/Fun-CosyVoice3-0.5B-2512 --omni --revision 29e01c4e8d000f4bcd70751be16fa94bf3d85a18 --host 127.0.0.1 --port 8011 --deploy-config /home/ryan/Repos/Hexapod/bench/05/logs/cosyvoice-deploy-gmu0.10-seqs4-ccf15.yaml --trust-remote-code 
+INFO 09-05 17:55:31 [patch.py:252] NVFP4 W4A4 weight_scale NaN-clamp: installed.
+INFO 09-05 17:55:31 [patch.py:503] inductor factorable-divisibility patch: installed.
+INFO 09-05 17:55:31 [patch.py:568] [cumem-cuda] CuMemAllocator._python_free_callback patched: asleep guard extended to all platforms.
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/huggingface_hub/utils/_validators.py:205: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
+  warnings.warn(
+INFO 09-05 17:55:33 [logo.py:52]        [97m█     █     █▄   ▄█[0m    [34m   ▄▀▀[38;5;208m▀▀▄ [0m[97m█▄   ▄█ █▄    █ ▀█▀ [0m
+INFO 09-05 17:55:33 [logo.py:52]  [38;5;208m▄▄[0m [34m▄█[0m [97m█     █     █ ▀▄▀ █[0m[97m  ▄▄▄ [0m[34m █    [38;5;208m█ [0m[97m█ ▀▄▀ █ █ ▀▄  █  █  [0m
+INFO 09-05 17:55:33 [logo.py:52]   [38;5;208m█[0m[34m▄█▀[0m [97m█     █     █     █[0m[97m      [0m[34m █    [38;5;208m█ [0m[97m█     █ █   ▀▄█  █  [0m
+INFO 09-05 17:55:33 [logo.py:52]    [34m▀▀[0m  [97m▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀[0m      [35m  ▀▀▀▀  [0m[97m▀     ▀ ▀     ▀ ▀▀▀ [0m
+INFO 09-05 17:55:33 [logo.py:52] 
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:33 [api_utils.py:333] vLLM server version 0.28.0, serving model FunAudioLLM/Fun-CosyVoice3-0.5B-2512
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:33 [api_utils.py:272] non-default args: {'model_tag': 'FunAudioLLM/Fun-CosyVoice3-0.5B-2512', 'host': '127.0.0.1', 'port': 8011, 'model': 'FunAudioLLM/Fun-CosyVoice3-0.5B-2512', 'trust_remote_code': True, 'revision': '29e01c4e8d000f4bcd70751be16fa94bf3d85a18'}
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:34 [weight_utils.py:51] Using model weights format ['*']
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:34 [omni_base.py:205] [AsyncOmni] Initializing with model FunAudioLLM/Fun-CosyVoice3-0.5B-2512
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:34 [async_omni_engine.py:160] [AsyncOmniEngine] Initializing with model FunAudioLLM/Fun-CosyVoice3-0.5B-2512
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:55:34 [repo_utils.py:106] Error parsing config for FunAudioLLM/Fun-CosyVoice3-0.5B-2512: Unrecognized model in FunAudioLLM/Fun-CosyVoice3-0.5B-2512. Should have a `model_type` key in its config.json., retrying 1 of 2
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:55:36 [repo_utils.py:104] Error parsing config for FunAudioLLM/Fun-CosyVoice3-0.5B-2512: Unrecognized model in FunAudioLLM/Fun-CosyVoice3-0.5B-2512. Should have a `model_type` key in its config.json.
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:36 [async_omni_engine.py:259] [AsyncOmniEngine] Launching Orchestrator thread with 2 stages
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:36 [initialization.py:356] Loaded OmniTransferConfig with 1 connector configurations
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:37 [arg_utils.py:299] Patched empty HF config with model_type=cosyvoice3 at /tmp/omni_hf_config_spj59_x3
+[0;36m(APIServer pid=4110139)[0;0m Fetching 3 files:   0%|          | 0/3 [00:00<?, ?it/s]Fetching 3 files: 100%|██████████| 3/3 [00:00<00:00, 1919.88it/s]
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:37 [arg_utils.py:400] Downloaded tokenizer from FunAudioLLM/Fun-CosyVoice3-0.5B-2512/CosyVoice-BlankEN
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:43 [model.py:672] Resolved architecture: CosyVoice3Model
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:55:43 [repo_utils.py:106] Error retrieving safetensors: 'FunAudioLLM/Fun-CosyVoice3-0.5B-2512' is not a safetensors repo. Couldn't find 'model.safetensors.index.json' or 'model.safetensors' files., retrying 1 of 2
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:55:45 [repo_utils.py:104] Error retrieving safetensors: 'FunAudioLLM/Fun-CosyVoice3-0.5B-2512' is not a safetensors repo. Couldn't find 'model.safetensors.index.json' or 'model.safetensors' files.
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:45 [model.py:2296] Downcasting torch.float32 to torch.bfloat16.
+[0;36m(APIServer pid=4110139)[0;0m WARNING 09-05 17:55:45 [model.py:2373] The model's config.json does not contain any of the keys to determine the original maximum length of the model. Assuming the model's maximum length is 2048.
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:45 [model.py:1965] Using max model len 2048
+[0;36m(APIServer pid=4110139)[0;0m WARNING 09-05 17:55:46 [model.py:963] Model does not support mm_device_do_normalize, forcing mm_device_do_normalize = False.
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:46 [scheduler.py:242] Chunked prefill is enabled with max_num_batched_tokens=32768.
+[0;36m(APIServer pid=4110139)[0;0m WARNING 09-05 17:55:46 [scheduler.py:271] max_num_batched_tokens (32768) exceeds max_num_seqs * max_model_len (8192). This may lead to unexpected behavior.
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:46 [kernel.py:308] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:46 [arg_utils.py:299] Patched empty HF config with model_type=cosyvoice3 at /tmp/omni_hf_config_1pdvnxkm
+[0;36m(APIServer pid=4110139)[0;0m Fetching 3 files:   0%|          | 0/3 [00:00<?, ?it/s]Fetching 3 files: 100%|██████████| 3/3 [00:00<00:00, 2718.87it/s]
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:46 [arg_utils.py:400] Downloaded tokenizer from FunAudioLLM/Fun-CosyVoice3-0.5B-2512/CosyVoice-BlankEN
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:46 [model.py:672] Resolved architecture: CosyVoice3Model
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:55:46 [repo_utils.py:106] Error retrieving safetensors: 'FunAudioLLM/Fun-CosyVoice3-0.5B-2512' is not a safetensors repo. Couldn't find 'model.safetensors.index.json' or 'model.safetensors' files., retrying 1 of 2
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:55:48 [repo_utils.py:104] Error retrieving safetensors: 'FunAudioLLM/Fun-CosyVoice3-0.5B-2512' is not a safetensors repo. Couldn't find 'model.safetensors.index.json' or 'model.safetensors' files.
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:48 [model.py:2296] Downcasting torch.float32 to torch.bfloat16.
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:48 [model.py:1965] Using max model len 32768
+[0;36m(APIServer pid=4110139)[0;0m WARNING 09-05 17:55:49 [model.py:963] Model does not support mm_device_do_normalize, forcing mm_device_do_normalize = False.
+[0;36m(APIServer pid=4110139)[0;0m WARNING 09-05 17:55:49 [vllm.py:1285] Enforce eager set, disabling torch.compile and CUDAGraphs. This is equivalent to setting -cc.mode=none -cc.cudagraph_mode=none
+[0;36m(APIServer pid=4110139)[0;0m WARNING 09-05 17:55:49 [vllm.py:1354] Inductor compilation was disabled by user settings, optimizations settings that are only active during inductor compilation will be ignored.
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:49 [kernel.py:308] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['vllm_c', 'native'], fused_add_rms_norm=['vllm_c', 'native'])
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:49 [vllm.py:1533] Cudagraph is disabled under eager mode
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:49 [compilation.py:329] Enabled custom fusions: norm_quant, act_quant
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:49 [stage_runtime.py:559] [stage_init] Stage-0 set runtime devices: 0
+[32mINFO[0m [90m09-05 17:55:54[0m [90m[patch.py:252][0m NVFP4 W4A4 weight_scale NaN-clamp: installed.
+[32mINFO[0m [90m09-05 17:55:54[0m [90m[patch.py:503][0m inductor factorable-divisibility patch: installed.
+[32mINFO[0m [90m09-05 17:55:54[0m [90m[patch.py:568][0m [cumem-cuda] CuMemAllocator._python_free_callback patched: asleep guard extended to all platforms.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [32mINFO[0m [90m09-05 17:55:55[0m [90m[core.py:122][0m Initializing a V1 LLM engine (v0.28.0) with config: model='FunAudioLLM/Fun-CosyVoice3-0.5B-2512', speculative_config=None, tokenizer='/home/ryan/.cache/huggingface/hub/models--FunAudioLLM--Fun-CosyVoice3-0.5B-2512/snapshots/29e01c4e8d000f4bcd70751be16fa94bf3d85a18/CosyVoice-BlankEN', skip_tokenizer_init=False, tokenizer_mode=auto, revision=29e01c4e8d000f4bcd70751be16fa94bf3d85a18, tokenizer_revision=29e01c4e8d000f4bcd70751be16fa94bf3d85a18, trust_remote_code=True, dtype=torch.bfloat16, max_seq_len=2048, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=None, quantization_config=None, enforce_eager=False, enable_return_routed_experts=False, kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, kv_cache_metrics=False, kv_cache_metrics_sample=0.01, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=FunAudioLLM/Fun-CosyVoice3-0.5B-2512, enable_prefix_caching=False, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::linear_attention', 'vllm::qwen_gdn_attention_core', 'vllm::qwen_gdn_attention_core_fused_norm_packed', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::hpc_rope_norm_forward', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'compile_sizes': [], 'compile_ranges_endpoints': [32768], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'enable_sp': False, 'fuse_gemm_comms': False, 'fuse_allreduce_rms': False, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 8, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native']), enable_flashinfer_autotune=True, enable_cutedsl_warmup=True, enable_jit_warmup=True, enable_bf16x3_router_gemm=False, moe_backend='auto', linear_backend='auto')
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [32mINFO[0m [90m09-05 17:55:55[0m [90m[parallel_state.py:1638][0m world_size=1 rank=0 local_rank=0 distributed_init_method=file:///tmp/vllm_dist_0ce945d685cd4239938a12615fd1d4c0 backend=nccl
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [32mINFO[0m [90m09-05 17:55:55[0m [90m[parallel_state.py:1982][0m rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, EP rank N/A, EPLB rank N/A
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [33mWARNING[0m [90m09-05 17:55:56[0m [90m[gpu_ar_worker.py:118][0m OMNI GPUARWorker forces v1 model runner for omni hooks.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [32mINFO[0m [90m09-05 17:55:57[0m [90m[topk_topp_sampler.py:62][0m Using FlashInfer for top-p & top-k sampling.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m Fetching 20 files:   0%|          | 0/20 [00:00<?, ?it/s]Fetching 20 files: 100%|██████████| 20/20 [00:00<00:00, 3240.35it/s]
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [33mWARNING[0m [90m09-05 17:55:58[0m [90m[cosyvoice3.py:163][0m CosyVoice3: TensorRT campplus build failed (No module named 'tensorrt'); falling back to ONNX-Runtime speaker embedding
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [32mINFO[0m [90m09-05 17:55:58[0m [90m[speaker_cache.py:239][0m Speaker cache ready (max_bytes=536870912)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m StageEngineCoreProc failed to start.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m Traceback (most recent call last):
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/model_executor/models/cosyvoice3/cosyvoice3.py", line 208, in _ensure_s3_model
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     import s3tokenizer as _s3
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m ModuleNotFoundError: No module named 's3tokenizer'
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m 
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m The above exception was the direct cause of the following exception:
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m 
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m Traceback (most recent call last):
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_engine_core_proc.py", line 142, in run_stage_core
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     engine_core = StageEngineCoreProc(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m                   ^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     return func(*args, **kwargs)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m            ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 1073, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     super().__init__(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 133, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     self.model_executor = executor_class(vllm_config)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     return func(*args, **kwargs)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m            ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/v1/executor/abstract.py", line 110, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     self._init_executor()
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/v1/executor/uniproc_executor.py", line 69, in _init_executor
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     self.driver_worker.init_device()
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/v1/worker/worker_base.py", line 335, in init_device
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     self.worker.init_device()  # type: ignore
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     ^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     return func(*args, **kwargs)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m            ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/worker/gpu_ar_worker.py", line 122, in init_device
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     self.model_runner = self.model_runner_cls(self.vllm_config, self.device)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/worker/gpu_ar_model_runner.py", line 325, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     super().__init__(*args, **kwargs)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/worker/gpu_model_runner.py", line 82, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     super().__init__(*args, **kwargs)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/v1/worker/gpu_model_runner.py", line 915, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     MultiModalBudget(self.vllm_config, self.mm_registry)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/multimodal/encoder_budget.py", line 94, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     all_mm_max_toks_per_item = get_mm_max_toks_per_item(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m                                ^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/multimodal/encoder_budget.py", line 33, in get_mm_max_toks_per_item
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     mm_inputs = mm_registry.get_dummy_mm_inputs(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/multimodal/registry.py", line 263, in get_dummy_mm_inputs
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     mm_inputs = processor.apply(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m                 ^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/multimodal/processing/processor.py", line 1849, in apply
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     ) = self._cached_apply_hf_processor(inputs, timing_ctx)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/multimodal/processing/processor.py", line 1605, in _cached_apply_hf_processor
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     return self._apply_hf_processor(inputs, timing_ctx)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/multimodal/processing/processor.py", line 1556, in _apply_hf_processor
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     ) = self._apply_hf_processor_main(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/multimodal/processing/processor.py", line 1428, in _apply_hf_processor_main
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     return self._apply_hf_processor_text_mm(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/multimodal/processing/processor.py", line 1301, in _apply_hf_processor_text_mm
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     processed_data = self._call_hf_processor(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m                      ^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/model_executor/models/cosyvoice3/cosyvoice3.py", line 329, in _call_hf_processor
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     speech_token, speech_token_len = self._extract_speech_token_via_s3(audio, device)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/model_executor/models/cosyvoice3/cosyvoice3.py", line 227, in _extract_speech_token_via_s3
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     model, _s3, dev = self._ensure_s3_model()
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m                       ^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/model_executor/models/cosyvoice3/cosyvoice3.py", line 210, in _ensure_s3_model
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m     raise ImportError(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m [31mERROR[0m [90m09-05 17:55:58[0m [90m[stage_engine_core_proc.py:191][0m ImportError: CosyVoice3 speech-token extraction requires the 's3tokenizer' package; install it with `pip install s3tokenizer`.
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m Process StageEngineCoreProc_stage0_replica0:
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m Traceback (most recent call last):
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/model_executor/models/cosyvoice3/cosyvoice3.py", line 208, in _ensure_s3_model
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     import s3tokenizer as _s3
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m ModuleNotFoundError: No module named 's3tokenizer'
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m 
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m The above exception was the direct cause of the following exception:
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m 
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m Traceback (most recent call last):
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     self.run()
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/multiprocessing/process.py", line 108, in run
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     self._target(*self._args, **self._kwargs)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_engine_core_proc.py", line 142, in run_stage_core
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     engine_core = StageEngineCoreProc(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m                   ^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     return func(*args, **kwargs)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m            ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 1073, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     super().__init__(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 133, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     self.model_executor = executor_class(vllm_config)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     return func(*args, **kwargs)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m            ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/v1/executor/abstract.py", line 110, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     self._init_executor()
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/v1/executor/uniproc_executor.py", line 69, in _init_executor
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     self.driver_worker.init_device()
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/v1/worker/worker_base.py", line 335, in init_device
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     self.worker.init_device()  # type: ignore
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     ^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     return func(*args, **kwargs)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m            ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/worker/gpu_ar_worker.py", line 122, in init_device
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     self.model_runner = self.model_runner_cls(self.vllm_config, self.device)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/worker/gpu_ar_model_runner.py", line 325, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     super().__init__(*args, **kwargs)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/worker/gpu_model_runner.py", line 82, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     super().__init__(*args, **kwargs)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/v1/worker/gpu_model_runner.py", line 915, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     MultiModalBudget(self.vllm_config, self.mm_registry)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/multimodal/encoder_budget.py", line 94, in __init__
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     all_mm_max_toks_per_item = get_mm_max_toks_per_item(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m                                ^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/multimodal/encoder_budget.py", line 33, in get_mm_max_toks_per_item
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     mm_inputs = mm_registry.get_dummy_mm_inputs(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/multimodal/registry.py", line 263, in get_dummy_mm_inputs
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     mm_inputs = processor.apply(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m                 ^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/multimodal/processing/processor.py", line 1849, in apply
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     ) = self._cached_apply_hf_processor(inputs, timing_ctx)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/multimodal/processing/processor.py", line 1605, in _cached_apply_hf_processor
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     return self._apply_hf_processor(inputs, timing_ctx)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/multimodal/processing/processor.py", line 1556, in _apply_hf_processor
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     ) = self._apply_hf_processor_main(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/multimodal/processing/processor.py", line 1428, in _apply_hf_processor_main
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     return self._apply_hf_processor_text_mm(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/multimodal/processing/processor.py", line 1301, in _apply_hf_processor_text_mm
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     processed_data = self._call_hf_processor(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m                      ^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/model_executor/models/cosyvoice3/cosyvoice3.py", line 329, in _call_hf_processor
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     speech_token, speech_token_len = self._extract_speech_token_via_s3(audio, device)
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/model_executor/models/cosyvoice3/cosyvoice3.py", line 227, in _extract_speech_token_via_s3
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     model, _s3, dev = self._ensure_s3_model()
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m                       ^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/model_executor/models/cosyvoice3/cosyvoice3.py", line 210, in _ensure_s3_model
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m     raise ImportError(
+[0;36m(StageEngineCoreProc_stage0_replica0 pid=4112365)[0;0m ImportError: CosyVoice3 speech-token extraction requires the 's3tokenizer' package; install it with `pip install s3tokenizer`.
+[rank0]:[W905 17:55:59.933097407 ProcessGroupNCCL.cpp:1624] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:55:59 [utils.py:615] [shutdown] Process manager: send sigterm to process StageEngineCoreProc_stage0_replica0
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254] [StageRuntime] Stage initialization failed; shutting down 0 initialized client(s)
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254] Traceback (most recent call last):
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 241, in initialize
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]     initialized_clients = self._initialize_stage_replicas(stage_plans, self._stage_init_timeout)
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 508, in _initialize_stage_replicas
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]     raise primary_exc
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 469, in _init_group
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]     client = self._initialize_replica(
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]              ^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 534, in _initialize_replica
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]     return self._initialize_local_llm_replica(plan, stage_init_timeout)
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 581, in _initialize_local_llm_replica
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]     with launch_stage_replica(
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]          ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", line 144, in __exit__
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]     next(self.gen)
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_engine_startup.py", line 1180, in launch_stage_replica
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]     wait_for_engine_startup(
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/v1/engine/utils.py", line 1286, in wait_for_engine_startup
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254]     raise RuntimeError(
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [stage_runtime.py:254] RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442] [AsyncOmniEngine] Orchestrator thread crashed
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442] Traceback (most recent call last):
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 436, in _bootstrap_orchestrator
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]     loop.run_until_complete(_run_orchestrator())
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]     return future.result()
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]            ^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 388, in _run_orchestrator
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]     self._initialize_stages(stage_init_timeout)
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 335, in _initialize_stages
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]     self._runtime.initialize()
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 260, in initialize
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]     raise exc
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 241, in initialize
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]     initialized_clients = self._initialize_stage_replicas(stage_plans, self._stage_init_timeout)
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 508, in _initialize_stage_replicas
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]     raise primary_exc
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 469, in _init_group
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]     client = self._initialize_replica(
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]              ^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 534, in _initialize_replica
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]     return self._initialize_local_llm_replica(plan, stage_init_timeout)
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 581, in _initialize_local_llm_replica
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]     with launch_stage_replica(
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]          ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", line 144, in __exit__
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]     next(self.gen)
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_engine_startup.py", line 1180, in launch_stage_replica
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]     wait_for_engine_startup(
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/v1/engine/utils.py", line 1286, in wait_for_engine_startup
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442]     raise RuntimeError(
+[0;36m(APIServer pid=4110139)[0;0m ERROR 09-05 17:56:00 [async_omni_engine.py:442] RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}
+[0;36m(APIServer pid=4110139)[0;0m INFO 09-05 17:56:00 [async_omni_engine.py:2066] [AsyncOmniEngine] Shutting down Orchestrator
+[0;36m(APIServer pid=4110139)[0;0m Exception in thread orchestrator:
+[0;36m(APIServer pid=4110139)[0;0m Traceback (most recent call last):
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/threading.py", line 1075, in _bootstrap_inner
+[0;36m(APIServer pid=4110139)[0;0m     self.run()
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/threading.py", line 1012, in run
+[0;36m(APIServer pid=4110139)[0;0m     self._target(*self._args, **self._kwargs)
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 436, in _bootstrap_orchestrator
+[0;36m(APIServer pid=4110139)[0;0m     loop.run_until_complete(_run_orchestrator())
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+[0;36m(APIServer pid=4110139)[0;0m     return future.result()
+[0;36m(APIServer pid=4110139)[0;0m            ^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 388, in _run_orchestrator
+[0;36m(APIServer pid=4110139)[0;0m     self._initialize_stages(stage_init_timeout)
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 335, in _initialize_stages
+[0;36m(APIServer pid=4110139)[0;0m     self._runtime.initialize()
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 260, in initialize
+[0;36m(APIServer pid=4110139)[0;0m     raise exc
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 241, in initialize
+[0;36m(APIServer pid=4110139)[0;0m     initialized_clients = self._initialize_stage_replicas(stage_plans, self._stage_init_timeout)
+[0;36m(APIServer pid=4110139)[0;0m                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 508, in _initialize_stage_replicas
+[0;36m(APIServer pid=4110139)[0;0m     raise primary_exc
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 469, in _init_group
+[0;36m(APIServer pid=4110139)[0;0m     client = self._initialize_replica(
+[0;36m(APIServer pid=4110139)[0;0m              ^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 534, in _initialize_replica
+[0;36m(APIServer pid=4110139)[0;0m     return self._initialize_local_llm_replica(plan, stage_init_timeout)
+[0;36m(APIServer pid=4110139)[0;0m            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 581, in _initialize_local_llm_replica
+[0;36m(APIServer pid=4110139)[0;0m     with launch_stage_replica(
+[0;36m(APIServer pid=4110139)[0;0m          ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", line 144, in __exit__
+[0;36m(APIServer pid=4110139)[0;0m     next(self.gen)
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_engine_startup.py", line 1180, in launch_stage_replica
+[0;36m(APIServer pid=4110139)[0;0m     wait_for_engine_startup(
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/v1/engine/utils.py", line 1286, in wait_for_engine_startup
+[0;36m(APIServer pid=4110139)[0;0m     raise RuntimeError(
+[0;36m(APIServer pid=4110139)[0;0m RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}
+[0;36m(APIServer pid=4110139)[0;0m Traceback (most recent call last):
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/threading.py", line 1075, in _bootstrap_inner
+[0;36m(APIServer pid=4110139)[0;0m     self.run()
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/threading.py", line 1012, in run
+[0;36m(APIServer pid=4110139)[0;0m     self._target(*self._args, **self._kwargs)
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 436, in _bootstrap_orchestrator
+[0;36m(APIServer pid=4110139)[0;0m     loop.run_until_complete(_run_orchestrator())
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+[0;36m(APIServer pid=4110139)[0;0m     return future.result()
+[0;36m(APIServer pid=4110139)[0;0m            ^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 388, in _run_orchestrator
+[0;36m(APIServer pid=4110139)[0;0m     self._initialize_stages(stage_init_timeout)
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 335, in _initialize_stages
+[0;36m(APIServer pid=4110139)[0;0m     self._runtime.initialize()
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 260, in initialize
+[0;36m(APIServer pid=4110139)[0;0m     raise exc
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 241, in initialize
+[0;36m(APIServer pid=4110139)[0;0m     initialized_clients = self._initialize_stage_replicas(stage_plans, self._stage_init_timeout)
+[0;36m(APIServer pid=4110139)[0;0m                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 508, in _initialize_stage_replicas
+[0;36m(APIServer pid=4110139)[0;0m     raise primary_exc
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 469, in _init_group
+[0;36m(APIServer pid=4110139)[0;0m     client = self._initialize_replica(
+[0;36m(APIServer pid=4110139)[0;0m              ^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 534, in _initialize_replica
+[0;36m(APIServer pid=4110139)[0;0m     return self._initialize_local_llm_replica(plan, stage_init_timeout)
+[0;36m(APIServer pid=4110139)[0;0m            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_runtime.py", line 581, in _initialize_local_llm_replica
+[0;36m(APIServer pid=4110139)[0;0m     with launch_stage_replica(
+[0;36m(APIServer pid=4110139)[0;0m          ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", line 144, in __exit__
+[0;36m(APIServer pid=4110139)[0;0m     next(self.gen)
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/stage_engine_startup.py", line 1180, in launch_stage_replica
+[0;36m(APIServer pid=4110139)[0;0m     wait_for_engine_startup(
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm/v1/engine/utils.py", line 1286, in wait_for_engine_startup
+[0;36m(APIServer pid=4110139)[0;0m     raise RuntimeError(
+[0;36m(APIServer pid=4110139)[0;0m RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}
+[0;36m(APIServer pid=4110139)[0;0m 
+[0;36m(APIServer pid=4110139)[0;0m The above exception was the direct cause of the following exception:
+[0;36m(APIServer pid=4110139)[0;0m 
+[0;36m(APIServer pid=4110139)[0;0m Traceback (most recent call last):
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/bin/vllm-omni", line 10, in <module>
+[0;36m(APIServer pid=4110139)[0;0m     sys.exit(main())
+[0;36m(APIServer pid=4110139)[0;0m              ^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/entrypoints/cli/main.py", line 72, in main
+[0;36m(APIServer pid=4110139)[0;0m     args.dispatch_function(args)
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/entrypoints/cli/serve.py", line 122, in cmd
+[0;36m(APIServer pid=4110139)[0;0m     uvloop.run(omni_run_server(args))
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/uvloop/__init__.py", line 96, in run
+[0;36m(APIServer pid=4110139)[0;0m     return __asyncio.run(
+[0;36m(APIServer pid=4110139)[0;0m            ^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/runners.py", line 195, in run
+[0;36m(APIServer pid=4110139)[0;0m     return runner.run(main)
+[0;36m(APIServer pid=4110139)[0;0m            ^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/runners.py", line 118, in run
+[0;36m(APIServer pid=4110139)[0;0m     return self._loop.run_until_complete(task)
+[0;36m(APIServer pid=4110139)[0;0m            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "uvloop/loop.pyx", line 1518, in uvloop.loop.Loop.run_until_complete
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/uvloop/__init__.py", line 48, in wrapper
+[0;36m(APIServer pid=4110139)[0;0m     return await main
+[0;36m(APIServer pid=4110139)[0;0m            ^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/entrypoints/openai/api_server.py", line 480, in omni_run_server
+[0;36m(APIServer pid=4110139)[0;0m     await omni_run_server_worker(listen_address, sock, args, **uvicorn_kwargs)
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/entrypoints/openai/api_server.py", line 507, in omni_run_server_worker
+[0;36m(APIServer pid=4110139)[0;0m     async with build_async_omni(
+[0;36m(APIServer pid=4110139)[0;0m                ^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", line 210, in __aenter__
+[0;36m(APIServer pid=4110139)[0;0m     return await anext(self.gen)
+[0;36m(APIServer pid=4110139)[0;0m            ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/entrypoints/openai/api_server.py", line 667, in build_async_omni
+[0;36m(APIServer pid=4110139)[0;0m     async with build_async_omni_from_stage_config(
+[0;36m(APIServer pid=4110139)[0;0m                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/contextlib.py", line 210, in __aenter__
+[0;36m(APIServer pid=4110139)[0;0m     return await anext(self.gen)
+[0;36m(APIServer pid=4110139)[0;0m            ^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/entrypoints/openai/api_server.py", line 733, in build_async_omni_from_stage_config
+[0;36m(APIServer pid=4110139)[0;0m     async_omni = AsyncOmni(model=model, **kwargs)
+[0;36m(APIServer pid=4110139)[0;0m                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/entrypoints/async_omni.py", line 150, in __init__
+[0;36m(APIServer pid=4110139)[0;0m     OmniBase.__init__(self, model=model, **kwargs)
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/entrypoints/omni_base.py", line 212, in __init__
+[0;36m(APIServer pid=4110139)[0;0m     self.engine = AsyncOmniEngine(
+[0;36m(APIServer pid=4110139)[0;0m                   ^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 274, in __init__
+[0;36m(APIServer pid=4110139)[0;0m     self._wait_for_orchestrator_init(startup_future, startup_timeout)
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/venvs/cosyvoice/lib/python3.12/site-packages/vllm_omni/engine/async_omni_engine.py", line 487, in _wait_for_orchestrator_init
+[0;36m(APIServer pid=4110139)[0;0m     startup_future.result(
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+[0;36m(APIServer pid=4110139)[0;0m     return self.__get_result()
+[0;36m(APIServer pid=4110139)[0;0m            ^^^^^^^^^^^^^^^^^^^
+[0;36m(APIServer pid=4110139)[0;0m   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+[0;36m(APIServer pid=4110139)[0;0m     raise self._exception
+[0;36m(APIServer pid=4110139)[0;0m RuntimeError: Orchestrator initialization failed: Engine core initialization failed. See root cause above. Failed core proc(s): {}
+==============================================================
+task 05 part C  PICK A  CosyVoice 3 on vLLM-Omni
+when     : 2026-09-05T18:17:00+00:00
+host     : gx10-1  kernel 6.17.0-1032-nvidia
+driver   : 580.173.02, NVIDIA GB10, 12.1
+venv     : /home/ryan/venvs/cosyvoice
+versions : vllm-omni 0.28.0 vllm 0.28.0 torch 2.13.0+cu130
+model    : FunAudioLLM/Fun-CosyVoice3-0.5B-2512 @ 29e01c4e8d000f4bcd70751be16fa94bf3d85a18
+endpoint : http://127.0.0.1:8011/v1/audio/speech
+gmu      : 0.10 total across 2 stages  max_num_seqs=4  codec_chunk_frames=15
+diffattn : <unset - platform default>  (the RESOLVED backend is in the stage-1 selector.py line below, and on sm_121 it is CUDNN_ATTN either way)
+free     : MemFree:         3347884 kB
+--------------------------------------------------------------
+COMMAND: DIFFUSION_ATTENTION_BACKEND=\<unset\> /home/ryan/venvs/cosyvoice/bin/vllm-omni serve FunAudioLLM/Fun-CosyVoice3-0.5B-2512 --omni --revision 29e01c4e8d000f4bcd70751be16fa94bf3d85a18 --host 127.0.0.1 --port 8011 --deploy-config /home/ryan/Repos/Hexapod/bench/05/logs/cosyvoice-deploy-gmu0.10-seqs4-ccf15.yaml --trust-remote-code 

@@ -1,0 +1,17 @@
+{
+  "device": "cuda",
+  "floor": 0.11808846145868301,
+  "floor_file": "bench/05/ref/other-7021.wav",
+  "items_dir": "/home/ryan/Repos/Hexapod/bench/05/listen/fish_omni",
+  "load_s": 3.557,
+  "max": 0.8849346041679382,
+  "mean": 0.8054651752114296,
+  "min": 0.5445700883865356,
+  "model": "nvidia/speakerverification_en_titanet_large",
+  "n": 40,
+  "n_failed": 0,
+  "p50": 0.8189141154289246,
+  "ref": "/home/ryan/Repos/Hexapod/bench/05/ref/voice.wav",
+  "ref_seconds": 9.68,
+  "revision": "0dc382f40121a5fbd34db10a2bb04d826c2be6a8"
+}

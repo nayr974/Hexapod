@@ -1,0 +1,6 @@
+=== free -h / MemFree BEFORE start ===
+2026-09-05T20:27:14+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        24Gi       245Mi        21Gi        44Gi
+Swap:           15Gi        12Gi       3.4Gi
+MemFree:        25979032 kB

@@ -1,0 +1,4 @@
+ref /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice/intelligibility/ref.tsv
+hyp /home/ryan/Repos/Hexapod/bench/05/runs/cosyvoice/intelligibility/hyps.tsv (tsv)
+hyp records: 40 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=all utts=40 N=701 S=4 I=5 D=2 errors=11 WER=0.0157 (1.57%)

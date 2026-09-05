@@ -1,0 +1,42 @@
+align-prefix 1600: 13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)
+[2026-09-05T19:54:21.129+00:00] engine=qwen3_tts adapter=adapters/qwen3_tts.py load=3.3s turns=10 period=30s -> /home/ryan/Repos/Hexapod/bench/05/runs/partD/qwen3_tts/with-load
+  turn  1/10  ttft 0.720s  sent1 2.557s  audio1 2.929s  lasttok 8.429s  lastaudio 15.784s  tail 7.355s  3 sent  23 chunks  12.40s audio  6.3 tok/s
+  turn  2/10  ttft 0.713s  sent1 2.136s  audio1 2.499s  lasttok 4.091s  lastaudio 6.677s  tail 2.586s  2 sent  12 chunks  6.96s audio  7.5 tok/s
+  turn  3/10  ttft 0.689s  sent1 2.533s  audio1 2.915s  lasttok 5.993s  lastaudio 11.083s  tail 5.090s  2 sent  15 chunks  8.00s audio  7.0 tok/s
+  turn  4/10  ttft 0.710s  sent1 2.575s  audio1 2.950s  lasttok 3.572s  lastaudio 5.970s  tail 2.398s  2 sent  11 chunks  5.60s audio  8.8 tok/s
+  turn  5/10  ttft 0.695s  sent1 3.728s  audio1 4.098s  lasttok 13.008s  lastaudio 22.760s  tail 9.752s  3 sent  33 chunks  19.36s audio  6.2 tok/s
+  turn  6/10  ttft 0.670s  sent1 1.540s  audio1 1.916s  lasttok 4.314s  lastaudio 7.042s  tail 2.728s  3 sent  15 chunks  7.28s audio  7.3 tok/s
+  turn  7/10  ttft 0.681s  sent1 1.765s  audio1 2.125s  lasttok 2.808s  lastaudio 5.787s  tail 2.979s  2 sent  8 chunks  3.60s audio  7.7 tok/s
+  turn  8/10  ttft 0.681s  sent1 2.568s  audio1 2.950s  lasttok 6.500s  lastaudio 11.661s  tail 5.162s  3 sent  16 chunks  8.56s audio  7.0 tok/s
+  turn  9/10  ttft 0.711s  sent1 2.968s  audio1 3.336s  lasttok 6.026s  lastaudio 12.270s  tail 6.245s  2 sent  18 chunks  8.88s audio  7.3 tok/s
+  turn 10/10  ttft 0.694s  sent1 2.588s  audio1 2.956s  lasttok 6.134s  lastaudio 11.046s  tail 4.912s  2 sent  17 chunks  8.56s audio  7.1 tok/s
+arm               with-load
+engine            qwen3_tts (adapters/qwen3_tts.py)
+capability        streaming=True  native_rate=24000 Hz  emotion_control=style_prompt  version=vllm-omni 0.28.0 / Qwen/Qwen3-TTS-12Hz-1.7B-Base @ fd4b25438912
+request           tier-a at http://127.0.0.1:8000/v1/chat/completions  priority=0  max_tokens=150  tail=500 tok  thinking=off
+align-prefix      13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)
+turns             10 (scored 10, warmup 0, error 0, no done 0, with audio 10, chunks 168)
+wall              281.1 s over 30 s periods, load 3.3 s, 89.2 s audio synthesised
+
+metric                       p50       p95      mean       min       max  n
+LLM TTFT                  0.695s    0.717s    0.696s    0.670s    0.720s  10
+first sentence            2.563s    3.386s    2.496s    1.540s    3.728s  10
+first audio               2.939s    3.755s    2.867s    1.916s    4.098s  10
+decode tok/s               7.180     8.335     7.233     6.233     8.844  10
+tail latency              5.001s    8.673s    4.921s    2.398s    9.752s  10
+decode tok/s (content)     7.440     8.996     7.565     6.335     9.432  10
+last token                6.009s   10.947s    6.087s    2.808s   13.008s  10
+last audio               11.064s   19.621s   11.008s    5.787s   22.760s  10
+audio per turn            8.280s   16.228s    8.920s    3.600s   19.360s  10
+LLM request wall          6.155s   11.155s    6.276s    3.015s   13.210s  10
+turn wall                11.068s   19.623s   11.011s    5.790s   22.764s  10
+sentences                  2.000     3.000     2.400     2.000     3.000  10
+completion tokens         39.000    65.400    38.800    18.000    78.000  10
+prompt tokens          15022.000 15036.650 15022.200 15007.000 15038.000  10
+cached tokens          14112.000 14112.000 14112.000 14112.000 14112.000  10
+uncached tokens          910.000   924.650   910.200   895.000   926.000  10
+granularity            183.948 ms 464.167 ms 253.567 ms 170.500 ms 464.167 ms  10
+
+underruns         10 of 10 turns, 18 events, 18.236 s total gap  (engine 6 events / 1.103 s)
+turns             /home/ryan/Repos/Hexapod/bench/05/runs/partD/qwen3_tts/with-load/turns.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/05/runs/partD/qwen3_tts/with-load/summary.json
