@@ -1,0 +1,29 @@
+=== after stopping qwen3-tts-fq2 (Part C) 2026-09-05T22:48:43+00:00 ===
+-- free -h --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        18Gi       241Mi        27Gi        44Gi
+Swap:           15Gi        12Gi       3.4Gi
+
+MemFree:        19695144 kB
+MemAvailable:   47101240 kB
+Buffers:          404744 kB
+Cached:         28110296 kB
+SwapFree:        3588372 kB
+
+-- docker ps -a --
+  (nothing listed = container removed)
+-- ports 8010-8013 --
+  none listening
+-- :8013 --
+  http_code=000
+-- tier health --
+  :8000 -> 200
+  :8004 -> 200
+-- tier pids --
+1176880  1-00:48:07 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B --host 127.0.0
+4086353    04:59:58 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --ho
+-- nvidia-smi compute-apps --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51741 MiB

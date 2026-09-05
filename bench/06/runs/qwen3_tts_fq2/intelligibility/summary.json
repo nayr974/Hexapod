@@ -1,0 +1,28 @@
+{
+  "adapter": "nemo_speech_tdt",
+  "audio_s": 238.84,
+  "decode_s": 1.639,
+  "info": {
+    "class": "NemoSpeechTDT",
+    "emits_eou": false,
+    "module": "adapters.nemo_speech",
+    "name": "nemo_speech_tdt",
+    "opts": {},
+    "streaming": false,
+    "version": "NeMo-Speech.cpp nemo-speech-asr 0.1.0 | parakeet-tdt-0.6b-v3.q8_0.gguf | cuda:0"
+  },
+  "items_dir": "/home/ryan/Repos/Hexapod/bench/06/listen/qwen3_tts_fq2",
+  "load_s": 0.267,
+  "manifest": "/home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv",
+  "missing_ids": [],
+  "n_items": 40,
+  "ref_words": 701,
+  "ref_words_emotive": 207,
+  "ref_words_neutral": 494,
+  "rtf": 0.0069,
+  "tags_spoken_items": [],
+  "tags_spoken_n": 0,
+  "wer": 0.00999,
+  "wer_emotive": 0.01449,
+  "wer_neutral": 0.0081
+}

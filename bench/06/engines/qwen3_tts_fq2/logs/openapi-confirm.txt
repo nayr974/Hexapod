@@ -1,0 +1,48 @@
+paths: ['/health', '/seed-sample/{voice_name}/{seed}', '/seed-samples/{voice_name}', '/speakers', '/v1/audio/models', '/v1/audio/speech', '/v1/audio/voices', '/v1/models', '/voice-seed', '/{path}']
+schemas: ['HTTPValidationError', 'SpeechRequest', 'ValidationError']
+
+SpeechRequest.properties = ['input', 'instruct', 'model', 'response_format', 'speed', 'voice']
+{
+  "properties": {
+    "model": {
+      "type": "string",
+      "title": "Model",
+      "default": "tts-1"
+    },
+    "input": {
+      "type": "string",
+      "title": "Input"
+    },
+    "voice": {
+      "type": "string",
+      "title": "Voice",
+      "default": "alloy"
+    },
+    "response_format": {
+      "type": "string",
+      "title": "Response Format",
+      "default": "wav"
+    },
+    "speed": {
+      "type": "number",
+      "title": "Speed",
+      "default": 1.0
+    },
+    "instruct": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Instruct"
+    }
+  },
+  "type": "object",
+  "required": [
+    "input"
+  ],
+  "title": "SpeechRequest"
+}

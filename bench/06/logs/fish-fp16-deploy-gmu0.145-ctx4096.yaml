@@ -1,0 +1,148 @@
+# Task 06 Part A: Fish s2-pro on vLLM-Omni's fp16-codec recipe, gx10-1.
+#
+# THIS FILE IS `bench/05/engines/fish_omni/fish_qwen3_omni.gx10.yaml` WITH THE
+# BRIEF'S SEVEN `extra:` KEYS APPLIED AND NOTHING ELSE CHANGED. The seven come
+# verbatim from vLLM-Omni 0.28.0's own second Fish recipe,
+#   /home/ryan/venvs/vllm-omni/lib/python3.12/site-packages/vllm_omni/deploy/
+#     fish_qwen3_omni_high_concurrency_single_gpu.yaml
+# ("keeps the optimized Fish runtime path explicit instead of changing the
+# default fish_qwen3_omni.yaml deployment").
+#
+# The seven, as docs/tasks/06-tts-two-experiments.md Part A names them:
+#
+#   connectors.connector_of_shared_memory.extra:
+#     connector_get_sleep_s                   0.01  ->  0.001   (CHANGED)
+#     fish_speech_dac_dtype                   absent ->  fp16   (ADDED)
+#     fish_speech_tensor_codes                absent ->  true   (ADDED)
+#     fish_speech_single_initial_chunk        absent ->  true   (ADDED)
+#     fish_speech_backlog_codec_chunk_frames  absent ->  50     (ADDED)
+#     fish_speech_dac_max_padded_frames       absent ->  256    (ADDED)
+#     fish_speech_dac_max_batch               absent ->  0      (ADDED)
+#
+# NOT applied, deliberately: the vendor recipe also carries
+# `fish_speech_backlog_load_threshold: 0.75` in the same block. The task 06
+# brief lists seven keys and that is not one of them, so it is left absent
+# (the code's own default applies). Recorded because the vendor block is
+# quoted verbatim in docs/results/06-tts-two-experiments.md.
+#
+# NOT changed, deliberately: the memory fractions and the context stay exactly
+# as task 05 measured them -- stage 0 gpu_memory_utilization 0.11, stage 1
+# 0.04, both max_model_len/max_num_batched_tokens 16384 in this source file,
+# with serve.sh rendering GPU_MEM_UTIL=0.145 (11:4 -> 0.1063 / 0.0387) and
+# MAX_MODEL_LEN=4096 over them, as task 05's serve.sh does. The vendor recipe's
+# own 0.72 + 0.18 = 0.90 of the device, and its max_num_seqs 64 / 64, are NOT
+# taken: 0.90 cannot start beside Tier A (0.45) and Tier B (0.20), and the
+# brief says the `extra:` block only. `codec_chunk_frames: 25`,
+# `codec_left_context_frames: 25` and `initial_codec_chunk_frames: 4` are the
+# same in both recipes anyway.
+#
+# ---------------------------------------------------------------------------
+# Below this line: task 05's file, unchanged except for the seven keys, its
+# own header comment included.
+# ---------------------------------------------------------------------------
+# Task 05 Part C candidate 2: Fish s2-pro on vLLM-Omni, sized for gx10-1.
+#
+# Diff against the PACKAGED recipe (fish_qwen3_omni.packaged.yaml, sha256
+# 87da2a5a1a2bcb5477b8e67e3d12fa197ead03a7bd3cc0780666d138c4e6d8ee, copied
+# verbatim from vllm_omni/deploy/fish_qwen3_omni.yaml of vllm-omni 0.28.0):
+# ONE field changed, per stage.
+#
+#   stage 0  gpu_memory_utilization  0.6 -> ${FISH_GMU_STAGE0}   (default 0.11)
+#   stage 1  gpu_memory_utilization  0.1 -> ${FISH_GMU_STAGE1}   (default 0.04)
+#
+# Everything else -- connectors, codec chunk frames, max_model_len,
+# max_num_batched_tokens, sampling params, enforce_eager -- is the packaged
+# recipe untouched. This is the brief's "documented standard CUDA
+# configuration"; only the memory fraction is ours, because it has to be.
+#
+# WHY: the packaged recipe asks for 0.6 + 0.1 = 0.70 of the device. On gx10-1
+# Tier A (0.50) and Tier B (0.20) already hold 0.70 of a 121.63 GiB unified
+# pool, and vLLM refuses to start when the requested fraction exceeds the
+# FREE memory at that moment. Measured free at launch time (third CUDA
+# context probe, bench/05/logs/fish-cuda-context-probe.txt):
+#   torch.cuda.mem_get_info -> 30.37 GiB free / 121.63 GiB total = 0.249
+# so the whole two-stage pipeline has to live inside ~0.15, which the brief
+# sets as the starting point.
+#
+# The split 0.11 / 0.04 follows the checkpoint: model.safetensors.index.json
+# is 8.50 GiB total, 326 of its 358 tensors under `text_model.` (stage 0,
+# fish_speech_slow_ar) and 32 under `audio_decoder.`; codec.pth is a further
+# 1.78 GiB and belongs to stage 1 (dac_decoder). So stage 0 carries ~8 GiB of
+# weights and gets 0.11 = 13.4 GiB; stage 1 carries ~2 GiB and gets
+# 0.04 = 4.9 GiB.
+#
+# NOTE each stage is a SEPARATE engine process and its gpu_memory_utilization
+# is a fraction of the WHOLE device, not of what is left. They add up.
+#
+# Override without editing: serve.sh substitutes GPU_MEM_UTIL across the two
+# stages in the same 11:4 ratio and writes the rendered file to
+# bench/05/logs/.
+#
+# The RRRobot "Fish KV pin" (--kv-cache-memory-bytes, cortex/engines/fish-s2/
+# run-fish-s2.sh:38) is deliberately NOT set here -- CLAUDE.md's rule is that
+# nothing from RRRobot is inherited without a re-test on this box. serve.sh's
+# KV_BYTES adds it as `engine_extras.kv_cache_memory_bytes` if the untuned
+# run turns out to need it.
+async_chunk: true
+enable_chunked_prefill: false
+
+connectors:
+  connector_of_shared_memory:
+    name: SharedMemoryConnector
+    extra:
+      codec_streaming: true
+      connector_get_sleep_s: 0.001          # task 05: 0.01  -- task 06 Part A
+      connector_get_max_wait_first_chunk: 3000
+      connector_get_max_wait: 300
+      # ~21 Hz codec; 25 frames ~= 1.16s of audio.
+      codec_chunk_frames: 25
+      codec_left_context_frames: 25
+      initial_codec_chunk_frames: 4
+      # --- task 06 Part A: the vendor fp16-codec block, six added keys ---
+      fish_speech_tensor_codes: true
+      fish_speech_single_initial_chunk: true
+      fish_speech_backlog_codec_chunk_frames: 50
+      fish_speech_dac_dtype: fp16
+      fish_speech_dac_max_padded_frames: 256
+      fish_speech_dac_max_batch: 0
+
+stages:
+  - stage_id: 0
+    max_num_seqs: 4
+    gpu_memory_utilization: 0.1063        # rendered by serve.sh
+    enforce_eager: false
+    trust_remote_code: true
+    enable_prefix_caching: false
+    async_scheduling: false
+    max_num_batched_tokens: 4096
+    max_model_len: 4096
+    devices: "0"
+    output_connectors:
+      to_stage_1: connector_of_shared_memory
+    default_sampling_params:
+      temperature: 0.8
+      top_k: 30
+      top_p: 0.9
+      max_tokens: 2048
+      seed: 42
+      repetition_penalty: 1.0
+
+  - stage_id: 1
+    max_num_seqs: 1
+    gpu_memory_utilization: 0.0387        # rendered by serve.sh
+    enforce_eager: true
+    trust_remote_code: true
+    enable_prefix_caching: false
+    async_scheduling: false
+    max_num_batched_tokens: 4096
+    max_model_len: 4096
+    devices: "0"
+    input_connectors:
+      from_stage_0: connector_of_shared_memory
+    default_sampling_params:
+      temperature: 0.0
+      top_p: 1.0
+      top_k: -1
+      max_tokens: 65536
+      seed: 42
+      repetition_penalty: 1.0

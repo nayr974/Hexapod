@@ -1,0 +1,26 @@
+=== BEFORE the page-cache drop ===
+2026-09-05T21:55:09+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        16Gi       244Mi        30Gi        44Gi
+Swap:           15Gi        12Gi       3.4Gi
+MemFree:        16782932 kB
+MemAvailable:   46896128 kB
+Cached:         30928400 kB
+SwapFree:        3604628 kB
+
+=== drop_pagecache.py 2026-09-05T21:55:09+00:00 ===
+fadvise DONTNEED on 25 files, 66.3 GiB of file
+MemFree  16.0 -> 30.6 GiB
+Cached   29.5 -> 14.9 GiB
+
+=== AFTER the page-cache drop ===
+2026-09-05T21:55:09+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        30Gi       244Mi        15Gi        44Gi
+Swap:           15Gi        12Gi       3.4Gi
+MemFree:        32051260 kB
+MemAvailable:   46902772 kB
+Cached:         15665324 kB
+SwapFree:        3604628 kB
+LAUNCH 2026-09-05T21:55:23+00:00
+READY 2026-09-05T21:57:39+00:00  ready_in_s=136

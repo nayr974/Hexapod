@@ -1,0 +1,17 @@
+{
+  "device": "cuda",
+  "floor": 0.11808846145868301,
+  "floor_file": "/home/ryan/Repos/Hexapod/bench/05/ref/other-7021.wav",
+  "items_dir": "/home/ryan/Repos/Hexapod/bench/06/listen/qwen3_tts_fq2",
+  "load_s": 3.838,
+  "max": 0.905367910861969,
+  "mean": 0.8533116340637207,
+  "min": 0.6596518158912659,
+  "model": "nvidia/speakerverification_en_titanet_large",
+  "n": 40,
+  "n_failed": 0,
+  "p50": 0.8596997559070587,
+  "ref": "/home/ryan/Repos/Hexapod/bench/05/ref/voice.wav",
+  "ref_seconds": 9.68,
+  "revision": "0dc382f40121a5fbd34db10a2bb04d826c2be6a8"
+}

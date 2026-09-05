@@ -1,0 +1,21 @@
+=== health / openapi confirm 2026-09-05T22:29:47+00:00 ===
+-- GET /health --
+{"status":"ok","model_loaded":true}
+http_code=200
+
+-- GET /v1/models --
+{"object":"list","data":[{"id":"ref_voice","object":"model","created":1686935002,"owned_by":"qwen"}]}
+-- SpeechRequest properties from /openapi.json --
+properties: ['input', 'instruct', 'model', 'response_format', 'speed', 'voice']
+instruct schema: {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Instruct"}
+
+-- voices.json as mounted --
+{
+  "ref_voice": {
+    "ref_audio": "/voices/voice.wav",
+    "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+    "language": "English",
+    "chunk_size": 4,
+    "speaker_embeddings": "/config/speakers/ref_voice.pt"
+  }
+}

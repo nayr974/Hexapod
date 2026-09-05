@@ -1,0 +1,53 @@
+[2026-09-05T22:13:29+00:00] engine=qwen3_tts_fq2 adapter=adapters/qwen3_tts_fq2.py streaming=True rate=24000 emotion=style_prompt rows=40 pace=9 tok/s out=/home/ryan/Repos/Hexapod/bench/06/runs/qwen3_tts_fq2
+    1/40 01                   sent  1  chunks   15  audio   2.32s  ttfa 0.330s  rtf 0.970  under 0/0.00s
+    2/40 02                   sent  1  chunks   19  audio   3.04s  ttfa 0.354s  rtf 0.915  under 0/0.00s
+    3/40 03                   sent  1  chunks   19  audio   2.96s  ttfa 0.348s  rtf 0.924  under 0/0.00s
+    4/40 04                   sent  1  chunks   18  audio   2.88s  ttfa 0.339s  rtf 0.912  under 0/0.00s
+    5/40 05                   sent  1  chunks   46  audio   7.36s  ttfa 0.354s  rtf 0.812  under 0/0.00s
+    6/40 06                   sent  2  chunks  102  audio  16.16s  ttfa 0.351s  rtf 0.804  under 0/0.00s
+    7/40 07                   sent  1  chunks   23  audio   3.60s  ttfa 0.338s  rtf 0.885  under 0/0.00s
+    8/40 08                   sent  2  chunks   95  audio  15.12s  ttfa 0.336s  rtf 0.805  under 0/0.00s
+    9/40 09                   sent  1  chunks   29  audio   4.56s  ttfa 0.340s  rtf 0.856  under 0/0.00s
+   10/40 10                   sent  1  chunks   24  audio   3.84s  ttfa 0.339s  rtf 0.869  under 0/0.00s
+   11/40 11                   sent  2  chunks   93  audio  14.72s  ttfa 0.349s  rtf 0.808  under 0/0.00s
+   12/40 12                   sent  1  chunks   28  audio   4.48s  ttfa 0.335s  rtf 0.851  under 0/0.00s
+   13/40 13                   sent  1  chunks   42  audio   6.64s  ttfa 0.354s  rtf 0.815  under 0/0.00s
+   14/40 14                   sent  2  chunks   24  audio   3.84s  ttfa 0.353s  rtf 0.952  under 0/0.00s
+   15/40 15                   sent  2  chunks   62  audio   9.84s  ttfa 0.354s  rtf 0.844  under 0/0.00s
+   16/40 16                   sent  2  chunks   82  audio  12.96s  ttfa 0.339s  rtf 0.819  under 0/0.00s
+   17/40 17                   sent  1  chunks   23  audio   3.68s  ttfa 0.361s  rtf 0.888  under 0/0.00s
+   18/40 18                   sent  2  chunks   25  audio   3.92s  ttfa 0.336s  rtf 0.966  under 0/0.00s
+   19/40 19                   sent  1  chunks   45  audio   7.12s  ttfa 0.359s  rtf 0.812  under 0/0.00s
+   20/40 20                   sent  1  chunks   23  audio   3.60s  ttfa 0.348s  rtf 0.890  under 0/0.00s
+   21/40 21                   sent  1  chunks   36  audio   5.76s  ttfa 0.405s  rtf 0.835  under 0/0.00s
+   22/40 22                   sent  2  chunks   19  audio   2.88s  ttfa 0.349s  rtf 1.015  under 0/0.00s
+   23/40 23                   sent  2  chunks   72  audio  11.44s  ttfa 0.348s  rtf 0.827  under 0/0.00s
+   24/40 24                   sent  1  chunks   39  audio   6.24s  ttfa 0.347s  rtf 0.824  under 0/0.00s
+   25/40 25                   sent  1  chunks   31  audio   4.88s  ttfa 0.337s  rtf 0.865  under 0/0.00s
+   26/40 26                   sent  2  chunks   38  audio   6.08s  ttfa 0.341s  rtf 0.952  under 1/0.22s
+   27/40 27                   sent  1  chunks   27  audio   4.32s  ttfa 0.350s  rtf 0.862  under 0/0.00s
+   28/40 28                   sent  1  chunks   31  audio   4.88s  ttfa 0.341s  rtf 0.846  under 0/0.00s
+   29/40 29                   sent  1  chunks   29  audio   5.18s  ttfa 0.334s  rtf 0.829  under 0/0.00s
+   30/40 30                   sent  1  chunks   35  audio   5.60s  ttfa 0.355s  rtf 0.834  under 0/0.00s
+   31/40 31                   sent  2  chunks   44  audio   6.96s  ttfa 0.349s  rtf 0.888  under 0/0.00s
+   32/40 32                   sent  1  chunks   24  audio   3.84s  ttfa 0.364s  rtf 0.875  under 0/0.00s
+   33/40 33                   sent  1  chunks   23  audio   3.68s  ttfa 0.351s  rtf 0.886  under 0/0.00s
+   34/40 34                   sent  1  chunks   38  audio   6.00s  ttfa 0.362s  rtf 0.826  under 0/0.00s
+   35/40 35                   sent  1  chunks   19  audio   3.04s  ttfa 0.342s  rtf 0.913  under 0/0.00s
+   36/40 36                   sent  2  chunks   28  audio   4.40s  ttfa 0.348s  rtf 0.963  under 0/0.00s
+   37/40 37                   sent  1  chunks   29  audio   4.56s  ttfa 0.341s  rtf 0.855  under 0/0.00s
+   38/40 38                   sent  1  chunks   41  audio   7.10s  ttfa 0.337s  rtf 0.812  under 0/0.00s
+   39/40 39                   sent  2  chunks   29  audio   4.48s  ttfa 0.348s  rtf 0.958  under 0/0.00s
+   40/40 40                   sent  2  chunks   31  audio   4.88s  ttfa 0.339s  rtf 0.928  under 0/0.00s
+engine            qwen3_tts_fq2 (adapters/qwen3_tts_fq2.py)
+capability        streaming=True  native_rate=24000 Hz  emotion_control=style_prompt  version=faster-qwen3-tts local 5ae964a39fad / Qwen/Qwen3-TTS-12Hz-1.7B-Base @ fd4b25438912
+items             40 (ok 40, error 0, no done 0, with audio 40, chunks 1500)
+audio             238.8 s synthesised, run wall 223.8 s, load 3.6 s
+TTFA              p50 0.348s  p95 0.362s  (n=40, min 0.330s, max 0.405s)
+RTF               p50 0.864  p95 0.966  (n=40)   generation-only p50 0.790
+underruns         1 of 40 items, 1 events, 0.222 s total gap  (engine 1 items / 1 events / 0.222 s; text pace 0 / 0 / 0.000 s)
+granularity       p50 160.0 ms  (min 149.5, max 160.0, n=40 items)
+pacing            sentence send late p50 0.000s max 0.001s
+listening set     40 WAV -> /home/ryan/Repos/Hexapod/bench/06/listen/qwen3_tts_fq2
+items             /home/ryan/Repos/Hexapod/bench/06/runs/qwen3_tts_fq2/items.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/06/runs/qwen3_tts_fq2/summary.json

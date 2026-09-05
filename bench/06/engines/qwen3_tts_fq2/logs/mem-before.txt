@@ -1,0 +1,46 @@
+=== date -Is ===
+2026-09-05T22:08:01+00:00
+=== ss -ltn (8010-8013) ===
+(none)
+=== processes vllm_omni/serve.sh ===
+(none)
+=== free -h ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        75Gi        27Gi       238Mi        18Gi        45Gi
+Swap:           15Gi        12Gi       3.2Gi
+=== /proc/meminfo ===
+MemFree:        29341144 kB
+MemAvailable:   48002232 kB
+SwapFree:        3369228 kB
+=== tiers ===
+:8000 health=200
+:8004 health=200
+=== nvidia-smi ===
+Sat Sep  5 22:08:01 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   42C    P0              9W /  N/A  | Not Supported          |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A           40974      G   /usr/lib/xorg/Xorg                      163MiB |
+|    0   N/A  N/A           41064      G   /usr/bin/gnome-shell                     18MiB |
+=== attempt 2: image local-u026 ===
+2026-09-05T22:11:40+00:00
+MemFree:        24019560 kB
+MemAvailable:   47906308 kB
+SwapFree:        3371672 kB
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        75Gi        22Gi       238Mi        23Gi        45Gi
+Swap:           15Gi        12Gi       3.2Gi

@@ -1,0 +1,34 @@
+align-prefix 1600: 13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)
+[2026-09-05T22:43:36.710+00:00] no-tts (LLM only) turns=10 period=30s -> /home/ryan/Repos/Hexapod/bench/06/runs/partC/qwen3_tts_fq2/no-tts-with-load
+  turn  1/10  ttft 0.843s  sent1 2.781s  audio1 -  lasttok 5.261s  lastaudio -  tail -  2 sent  0 chunks  0.00s audio  9.7 tok/s
+  turn  2/10  ttft 0.561s  sent1 1.790s  audio1 -  lasttok 2.083s  lastaudio -  tail -  2 sent  0 chunks  0.00s audio  11.1 tok/s
+  turn  3/10  ttft 0.876s  sent1 2.815s  audio1 -  lasttok 5.297s  lastaudio -  tail -  3 sent  0 chunks  0.00s audio  9.7 tok/s
+  turn  4/10  ttft 0.557s  sent1 1.493s  audio1 -  lasttok 2.757s  lastaudio -  tail -  3 sent  0 chunks  0.00s audio  10.9 tok/s
+  turn  5/10  ttft 0.902s  sent1 3.831s  audio1 -  lasttok 5.419s  lastaudio -  tail -  3 sent  0 chunks  0.00s audio  9.7 tok/s
+  turn  6/10  ttft 0.560s  sent1 1.592s  audio1 -  lasttok 2.277s  lastaudio -  tail -  3 sent  0 chunks  0.00s audio  11.0 tok/s
+  turn  7/10  ttft 0.889s  sent1 3.814s  audio1 -  lasttok 4.708s  lastaudio -  tail -  2 sent  0 chunks  0.00s audio  9.7 tok/s
+  turn  8/10  ttft 0.563s  sent1 1.886s  audio1 -  lasttok 2.376s  lastaudio -  tail -  2 sent  0 chunks  0.00s audio  11.0 tok/s
+  turn  9/10  ttft 0.876s  sent1 2.813s  audio1 -  lasttok 3.210s  lastaudio -  tail -  2 sent  0 chunks  0.00s audio  9.4 tok/s
+  turn 10/10  ttft 0.561s  sent1 2.851s  audio1 -  lasttok 3.828s  lastaudio -  tail -  3 sent  0 chunks  0.00s audio  10.7 tok/s
+arm               no-tts-with-load
+engine            (none: --no-tts, LLM only)
+request           tier-a at http://127.0.0.1:8000/v1/chat/completions  priority=0  max_tokens=150  tail=500 tok  thinking=off
+align-prefix      13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)
+turns             10 (scored 10, warmup 0, error 0, no done 0, with audio 0, chunks 0)
+wall              273.9 s over 30 s periods, load 0.0 s, 0.0 s audio synthesised
+
+metric                       p50       p95      mean       min       max  n
+LLM TTFT                  0.703s    0.896s    0.719s    0.557s    0.902s  10
+first sentence            2.797s    3.823s    2.567s    1.493s    3.831s  10
+decode tok/s              10.222    11.064    10.302     9.431    11.103  10
+decode tok/s (content)    10.489    11.744    10.711     9.856    11.824  10
+last token                3.519s    5.364s    3.722s    2.083s    5.419s  10
+LLM request wall          3.621s    5.463s    3.821s    2.182s    5.517s  10
+turn wall                 3.624s    5.467s    3.824s    2.182s    5.520s  10
+sentences                  2.500     3.000     2.500     2.000     3.000  10
+completion tokens         30.500    44.550    31.400    18.000    45.000  10
+prompt tokens          15023.000 15037.650 15023.200 15008.000 15039.000  10
+cached tokens          14112.000 14112.000 14112.000 14112.000 14112.000  10
+uncached tokens          911.000   925.650   911.200   896.000   927.000  10
+turns             /home/ryan/Repos/Hexapod/bench/06/runs/partC/qwen3_tts_fq2/no-tts-with-load/turns.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/06/runs/partC/qwen3_tts_fq2/no-tts-with-load/summary.json

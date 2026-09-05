@@ -1,0 +1,42 @@
+align-prefix 1600: 13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)
+[2026-09-05T22:32:22.080+00:00] engine=qwen3_tts_fq2 adapter=adapters/qwen3_tts_fq2.py load=9.7s turns=10 period=30s -> /home/ryan/Repos/Hexapod/bench/06/runs/partC/qwen3_tts_fq2/with-load
+  turn  1/10  ttft 0.749s  sent1 2.688s  audio1 5.678s  lasttok 4.267s  lastaudio 12.443s  tail 8.176s  2 sent  44 chunks  6.88s audio  9.9 tok/s
+  turn  2/10  ttft 0.580s  sent1 3.137s  audio1 6.140s  lasttok 4.041s  lastaudio 19.763s  tail 15.723s  2 sent  39 chunks  6.16s audio  8.4 tok/s
+  turn  3/10  ttft 0.557s  sent1 2.581s  audio1 5.602s  lasttok 6.053s  lastaudio 23.210s  tail 17.157s  3 sent  67 chunks  10.72s audio  8.6 tok/s
+  turn  4/10  ttft 0.547s  sent1 2.728s  audio1 5.734s  lasttok 3.632s  lastaudio 18.838s  tail 15.206s  2 sent  35 chunks  5.60s audio  8.1 tok/s
+  turn  5/10  ttft 0.525s  sent1 2.088s  audio1 5.095s  lasttok 2.199s  lastaudio 9.643s  tail 7.444s  2 sent  29 chunks  4.48s audio  10.6 tok/s
+  turn  6/10  ttft 0.547s  sent1 1.754s  audio1 -  lasttok 1.754s  lastaudio -  tail -  1 sent  0 chunks  0.00s audio  6.1 tok/s
+  turn  7/10  ttft 0.538s  sent1 3.179s  audio1 5.410s  lasttok 4.645s  lastaudio 19.060s  tail 14.416s  3 sent  58 chunks  9.04s audio  10.0 tok/s
+  turn  8/10  ttft 0.533s  sent1 2.248s  audio1 5.247s  lasttok 4.180s  lastaudio 21.849s  tail 17.670s  3 sent  43 chunks  6.80s audio  8.0 tok/s
+  turn  9/10  ttft 0.540s  sent1 2.813s  audio1 5.836s  lasttok 6.894s  lastaudio 27.564s  tail 20.670s  3 sent  80 chunks  12.64s audio  8.2 tok/s
+  turn 10/10  ttft 0.520s  sent1 3.324s  audio1 6.326s  lasttok 3.888s  lastaudio 17.730s  tail 13.842s  2 sent  29 chunks  4.64s audio  8.3 tok/s
+arm               with-load
+engine            qwen3_tts_fq2 (adapters/qwen3_tts_fq2.py)
+capability        streaming=True  native_rate=24000 Hz  emotion_control=style_prompt  version=faster-qwen3-tts local 5ae964a39fad / Qwen/Qwen3-TTS-12Hz-1.7B-Base @ fd4b25438912
+request           tier-a at http://127.0.0.1:8000/v1/chat/completions  priority=0  max_tokens=150  tail=500 tok  thinking=off
+align-prefix      13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)
+turns             10 (scored 10, warmup 0, error 0, no done 0, with audio 9, chunks 424)
+wall              287.7 s over 30 s periods, load 9.7 s, 67.0 s audio synthesised
+
+metric                       p50       p95      mean       min       max  n
+LLM TTFT                  0.543s    0.673s    0.564s    0.520s    0.749s  10
+first sentence            2.708s    3.259s    2.654s    1.754s    3.324s  10
+first audio               5.678s    6.251s    5.674s    5.095s    6.326s  9
+decode tok/s               8.359    10.323     8.625     6.126    10.621  10
+tail latency             15.206s   19.470s   14.478s    7.444s   20.670s  9
+decode tok/s (content)     8.640    10.847     8.979     6.631    11.347  10
+last token                4.110s    6.515s    4.155s    1.754s    6.894s  10
+last audio               19.060s   25.822s   18.900s    9.643s   27.564s  9
+audio per turn            6.480s   11.776s    6.696s    0.000s   12.640s  10
+LLM request wall          4.227s    6.726s    4.287s    1.853s    7.105s  10
+turn wall                18.951s   25.608s   17.199s    1.863s   27.567s  10
+sentences                  2.000     3.000     2.300     1.000     3.000  10
+completion tokens         30.000    51.750    32.300     8.000    54.000  10
+prompt tokens          15023.000 15037.650 15023.200 15008.000 15039.000  10
+cached tokens          14112.000 14112.000 14112.000 14112.000 14112.000  10
+uncached tokens          911.000   925.650   911.200   896.000   927.000  10
+granularity            160.000 ms 160.000 ms 155.900 ms 149.458 ms 160.000 ms  9
+
+underruns         9 of 10 turns, 116 events, 53.761 s total gap  (engine 113 events / 52.931 s)
+turns             /home/ryan/Repos/Hexapod/bench/06/runs/partC/qwen3_tts_fq2/with-load/turns.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/06/runs/partC/qwen3_tts_fq2/with-load/summary.json

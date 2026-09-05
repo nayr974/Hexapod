@@ -1,0 +1,18 @@
+{
+ "device": "cuda",
+ "floor": null,
+ "floor_file": null,
+ "items_dir": "$SCRATCH/pairwise",
+ "items_dir_note": "scratch working copy of the two WAVs being compared; the originals are the seedA-*/seedB-*.wav beside this file. Absolute scratch path redacted to $SCRATCH.",
+ "load_s": 3.472,
+ "max": 0.9999998807907104,
+ "mean": 0.9999998807907104,
+ "min": 0.9999998807907104,
+ "model": "nvidia/speakerverification_en_titanet_large",
+ "n": 1,
+ "n_failed": 0,
+ "p50": 0.9999998807907104,
+ "ref": "/home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/seedA-1.wav",
+ "ref_seconds": 7.2,
+ "revision": "0dc382f40121a5fbd34db10a2bb04d826c2be6a8"
+}

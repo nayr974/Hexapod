@@ -1,0 +1,26 @@
+=== MemFree before qwen3_tts_fq2 start (Part C) 2026-09-05T22:29:02+00:00 ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        19Gi       241Mi        27Gi        45Gi
+Swap:           15Gi        12Gi       3.2Gi
+
+MemFree:        20430872 kB
+MemAvailable:   47323376 kB
+Buffers:          392756 kB
+Cached:         27613044 kB
+SwapFree:        3380712 kB
+
+-- tier health --
+  :8000 -> 200
+  :8004 -> 200
+-- tier pids --
+1176880  1-00:28:26 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 8004 --served-model-name tier-b --revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.20 --reasoning-parser qwen3 --max-model-len 16384 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --limit-mm-per-prompt {"image":4} --enable-auto-tool-choice --tool-call-parser qwen3_coder
+4086353    04:40:17 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.45 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt {"image":4}
+-- ports 8010-8013 --
+  none listening
+-- docker ps -a --
+  (empty = no containers)
+-- nvidia-smi --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51741 MiB

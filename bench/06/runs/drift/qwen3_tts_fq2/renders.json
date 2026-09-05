@@ -1,0 +1,100 @@
+{
+  "url": "http://127.0.0.1:8013",
+  "voice": "ref_voice",
+  "item": {
+    "id": "31",
+    "slug": "i-like-it-when",
+    "kind": "emotive",
+    "tags": "very affectionate",
+    "text_tagged": "[very affectionate] I like it when you sit down here to work. It is the only time I get to watch something happen slowly.",
+    "text_plain": "I like it when you sit down here to work. It is the only time I get to watch something happen slowly.",
+    "words": "22"
+  },
+  "instruct": "speak warmly and affectionately, gentle and close",
+  "seed_a": 1234,
+  "seed_b": 4321,
+  "renders": [
+    {
+      "name": "seedA-1",
+      "seed": 1234,
+      "wall_s": 5.82,
+      "http_bytes": 345644,
+      "pcm_bytes": 345600,
+      "audio_s": 7.2,
+      "sha256_http_response": "a5c452d76299058dcfae0c8e7a0cb48258c823aa9210c220d95efb37e5e7d6d3",
+      "sha256_pcm": "f5e15747a2175962e44c8af3cbb3e88b68584a43f1763127e2916aac87b615c3",
+      "sha256_rewritten_wav": "a4d14fe4c433de3f0e2a161d6a644e32dc86903bc3daf65d68a44bcb07b1bbce",
+      "request_body": {
+        "model": "tts-1",
+        "input": "I like it when you sit down here to work. It is the only time I get to watch something happen slowly.",
+        "voice": "ref_voice",
+        "response_format": "wav",
+        "instruct": "speak warmly and affectionately, gentle and close"
+      }
+    },
+    {
+      "name": "seedA-2",
+      "seed": 1234,
+      "wall_s": 5.801,
+      "http_bytes": 345644,
+      "pcm_bytes": 345600,
+      "audio_s": 7.2,
+      "sha256_http_response": "a5c452d76299058dcfae0c8e7a0cb48258c823aa9210c220d95efb37e5e7d6d3",
+      "sha256_pcm": "f5e15747a2175962e44c8af3cbb3e88b68584a43f1763127e2916aac87b615c3",
+      "sha256_rewritten_wav": "a4d14fe4c433de3f0e2a161d6a644e32dc86903bc3daf65d68a44bcb07b1bbce",
+      "request_body": {
+        "model": "tts-1",
+        "input": "I like it when you sit down here to work. It is the only time I get to watch something happen slowly.",
+        "voice": "ref_voice",
+        "response_format": "wav",
+        "instruct": "speak warmly and affectionately, gentle and close"
+      }
+    },
+    {
+      "name": "seedA-3",
+      "seed": 1234,
+      "wall_s": 5.824,
+      "http_bytes": 345644,
+      "pcm_bytes": 345600,
+      "audio_s": 7.2,
+      "sha256_http_response": "a5c452d76299058dcfae0c8e7a0cb48258c823aa9210c220d95efb37e5e7d6d3",
+      "sha256_pcm": "f5e15747a2175962e44c8af3cbb3e88b68584a43f1763127e2916aac87b615c3",
+      "sha256_rewritten_wav": "a4d14fe4c433de3f0e2a161d6a644e32dc86903bc3daf65d68a44bcb07b1bbce",
+      "request_body": {
+        "model": "tts-1",
+        "input": "I like it when you sit down here to work. It is the only time I get to watch something happen slowly.",
+        "voice": "ref_voice",
+        "response_format": "wav",
+        "instruct": "speak warmly and affectionately, gentle and close"
+      }
+    },
+    {
+      "name": "seedB-1",
+      "seed": 4321,
+      "wall_s": 4.932,
+      "http_bytes": 288044,
+      "pcm_bytes": 288000,
+      "audio_s": 6.0,
+      "sha256_http_response": "1b83219efe382225725d38e4125ddcbebf326e89ac6c85585b10dbd3138fbc98",
+      "sha256_pcm": "01f38285ac7a518767149f9b93e5eb31956e5ddcfcbf95fdbea5496d14077025",
+      "sha256_rewritten_wav": "b63d38349d29b1d87948294f60a140337134ad271510bd69782827b80852ee90",
+      "request_body": {
+        "model": "tts-1",
+        "input": "I like it when you sit down here to work. It is the only time I get to watch something happen slowly.",
+        "voice": "ref_voice",
+        "response_format": "wav",
+        "instruct": "speak warmly and affectionately, gentle and close"
+      }
+    }
+  ],
+  "byte_identity": {
+    "seedA-1==seedA-2 http": true,
+    "seedA-1==seedA-2 pcm": true,
+    "seedA-1==seedA-3 http": true,
+    "seedA-1==seedA-3 pcm": true,
+    "seedA-2==seedA-3 http": true,
+    "seedA-2==seedA-3 pcm": true,
+    "seedA-1==seedB-1 http": false,
+    "seedA-1==seedB-1 pcm": false
+  }
+}

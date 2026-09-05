@@ -1,0 +1,27 @@
+=== after /health 200, before any request  2026-09-05T21:58:38+00:00 ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        98Gi       5.5Gi       399Mi        19Gi        23Gi
+Swap:           15Gi        12Gi       3.2Gi
+MemFree:         5757224 kB
+MemAvailable:   24368268 kB
+Cached:         19650596 kB
+SwapFree:        3347176 kB
+
+=== nvidia-smi processes ===
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51741 MiB
+493250, 13494 MiB
+494843, 594 MiB
+
+=== fish process tree ===
+ 492870    3720 1712692 /home/ryan/venvs/vllm-omni/bin/python3 /home/ryan/venvs/vllm-omni/bin/vllm-omni serve fishaudio/s2-pro --omni --revision 1de9996b6be38b745688de084d87a5633f714e4e --host 127.0.0.1 --port 8010 --deploy-config /home/ryan/Repos/Hexapod/bench/06/logs/fish-fp16-deploy-gmu0.145-ctx4096.yaml --trust-remote-code
+ 493249  492870 15708 /home/ryan/venvs/vllm-omni/bin/python3 -c from multiprocessing.resource_tracker import main;main(58)
+ 493250  492870 4288148 VLLM::StageEngineCoreProc_stage0_replica0_DP0
+ 494843  492870 3723072 VLLM::StageEngineCoreProc_stage1_replica0_DP0
+
+=== VmHWM / VmRSS per fish pid ===
+pid 492870: VmHWM:	 1771472 kB VmRSS:	 1712692 kB 
+pid 493250: VmHWM:	 8799980 kB VmRSS:	 4288148 kB 
+pid 494843: VmHWM:	 5397120 kB VmRSS:	 3723072 kB 

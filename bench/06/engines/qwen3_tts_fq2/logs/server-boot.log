@@ -1,0 +1,34 @@
+INFO:openai_server:Loaded 1 voice(s) from /config/voices.json
+INFO:openai_server:Loading model /hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3 on cuda …
+INFO:faster_qwen3_tts.model:Loading Qwen3-TTS model: /hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3
+`torch_dtype` is deprecated! Use `dtype` instead!
+INFO:qwen_tts.core.models.configuration_qwen3_tts:talker_config is None. Initializing talker model with default values
+INFO:qwen_tts.core.models.configuration_qwen3_tts:speaker_encoder_config is None. Initializing talker model with default values
+INFO:qwen_tts.core.models.configuration_qwen3_tts:code_predictor_config is None. Initializing code_predictor model with default values
+INFO:qwen_tts.core.models.configuration_qwen3_tts:code_predictor_config is None. Initializing code_predictor model with default values
+INFO:qwen_tts.core.tokenizer_12hz.configuration_qwen3_tts_tokenizer_v2:encoder_config is None. Initializing encoder with default values
+INFO:qwen_tts.core.tokenizer_12hz.configuration_qwen3_tts_tokenizer_v2:decoder_config is None. Initializing decoder with default values
+INFO:faster_qwen3_tts.model:Building CUDA graphs...
+INFO:faster_qwen3_tts.model:CUDA graphs initialized (will capture on first run)
+WARNING:faster_qwen3_tts.model:Could not infer sample rate from base model; defaulting to 24000 Hz.
+INFO:openai_server:Model ready. Sample rate: 24000 Hz
+INFO:openai_server:Server listening on http://0.0.0.0:8000
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+INFO:__main__:Warming up CUDA graphs (first request will be fast)...
+INFO:faster_qwen3_tts.model:Warming up CUDA graphs...
+INFO:faster_qwen3_tts.model:CUDA graphs captured and ready
+INFO:__main__:CUDA warmup complete — server ready.
+INFO:     Application startup complete.
+INFO:__main__:Background precomputing embedding for 'ref_voice'...
+INFO:openai_server:Precomputing and saving speaker embedding for voice 'ref_voice'...
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:openai_server:Saved speaker embedding to /config/speakers/ref_voice.pt
+
+Warming up predictor (3 runs)...
+Capturing CUDA graph for predictor...
+CUDA graph captured!
+Warming up talker graph (3 runs)...
+Capturing CUDA graph for talker decode...
+Talker CUDA graph captured!
+INFO:     172.17.0.1:44924 - "GET /health HTTP/1.1" 200 OK

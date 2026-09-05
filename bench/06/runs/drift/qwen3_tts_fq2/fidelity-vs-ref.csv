@@ -1,0 +1,5 @@
+file,seconds,rate_in,cosine
+seedA-1.wav,7.200,24000,0.8993
+seedA-2.wav,7.200,24000,0.8993
+seedA-3.wav,7.200,24000,0.8993
+seedB-1.wav,6.000,24000,0.8543

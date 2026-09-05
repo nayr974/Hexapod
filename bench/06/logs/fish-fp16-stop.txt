@@ -1,0 +1,64 @@
+=== stopping Fish (task 06 Part A) ===
+before: 2026-09-05T22:05:30+00:00
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        98Gi       5.5Gi       401Mi        19Gi        23Gi
+Swap:           15Gi        12Gi       3.2Gi
+MemFree:         5776716 kB
+MemAvailable:   24422560 kB
+
+$ ps -o pid,ppid,cmd -p 492870
+    PID    PPID CMD
+ 492870    3720 /home/ryan/venvs/vllm-omni/bin/python3 /home/ryan/venvs/vllm-omni/bin/vllm-omni serve fishaudio/s2-pro --omni --revision 1de9996b6be38b745688de084d87a5633f714e4e --host 127.0.0.1 --port 8010 --deploy-config /home/ryan/Repos/Hexapod/bench/06/logs/fish-fp16-deploy-gmu0.145-ctx4096.yaml --trust-remote-code
+
+$ kill 492870   (the vllm-omni API server; its two stage engine cores are its children)
+
+after: 2026-09-05T22:06:53+00:00
+$ pgrep -af 'vllm-omni|StageEngineCoreProc'
+(the two lines below are this session's own shell wrapper, which pgrep matched
+ because the pattern appears in its command line; harness scratch paths are
+ shown as $SCRATCH. The authoritative checks are the three at the end.)
+502768 /bin/bash -c source $SCRATCH/shell-snapshot.sh 2>/dev/null || true && shopt -u extglob 2>/dev/null || true && { \builtin unalias -- 'unsetenv'; \builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'cd /home/ryan/Repos/Hexapod { echo "=== stopping Fish (task 06 Part A) ===" echo "before: $(date -Is)"; free -h; grep -E '"'"'MemFree|MemAvailable'"'"' /proc/meminfo echo; echo "\$ ps -o pid,ppid,cmd -p 492870"; ps -o pid,ppid,cmd -p 492870 echo; echo "\$ kill 492870   (the vllm-omni API server; its two stage engine cores are its children)" kill 492870 } | tee bench/06/logs/fish-fp16-stop.txt for i in $(seq 1 40); do   if ! kill -0 492870 2>/dev/null && ! pgrep -f '"'"'StageEngineCoreProc_stage'"'"' >/dev/null; then break; fi   sleep 2 done sleep 3 { echo; echo "after: $(date -Is)" echo "\$ pgrep -af '"'"'vllm-omni|StageEngineCoreProc'"'"'"; pgrep -af '"'"'vllm-omni|StageEngineCoreProc'"'"' || echo "(none -- all Fish processes gone)" echo; echo "\$ ss -ltnp | grep -E '"'"'8010|8011|8012|8013'"'"'"; ss -ltnp 2>/dev/null | grep -E '"'"'801[0-3]'"'"' || echo "(nothing listening on 8010-8013)" echo; printf '"'"'$ curl :8010/health -> '"'"'; curl -s -o /dev/null -w '"'"'%{http_code}'"'"' --max-time 3 http://127.0.0.1:8010/health; echo " (000 = no listener)" echo; echo "\$ free -h"; free -h; grep -E '"'"'MemFree|MemAvailable|^Cached|SwapFree'"'"' /proc/meminfo echo; echo "=== the two tiers, untouched ===" for p in 8000 8004; do printf '"'"'port %s /health -> '"'"' "$p"; curl -s -o /dev/null -w '"'"'%{http_code}'"'"' --max-time 20 http://127.0.0.1:$p/health; echo; done ps -o pid,lstart,etime -p 4086353,1176880 echo; echo "\$ nvidia-smi --query-compute-apps=pid,used_memory --format=csv"; nvidia-smi --query-compute-apps=pid,used_memory --format=csv } | tee -a bench/06/logs/fish-fp16-stop.txt' < /dev/null && pwd -P >| $SCRATCH/cwd
+504175 /bin/bash -c source $SCRATCH/shell-snapshot.sh 2>/dev/null || true && shopt -u extglob 2>/dev/null || true && { \builtin unalias -- 'unsetenv'; \builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'cd /home/ryan/Repos/Hexapod { echo "=== stopping Fish (task 06 Part A) ===" echo "before: $(date -Is)"; free -h; grep -E '"'"'MemFree|MemAvailable'"'"' /proc/meminfo echo; echo "\$ ps -o pid,ppid,cmd -p 492870"; ps -o pid,ppid,cmd -p 492870 echo; echo "\$ kill 492870   (the vllm-omni API server; its two stage engine cores are its children)" kill 492870 } | tee bench/06/logs/fish-fp16-stop.txt for i in $(seq 1 40); do   if ! kill -0 492870 2>/dev/null && ! pgrep -f '"'"'StageEngineCoreProc_stage'"'"' >/dev/null; then break; fi   sleep 2 done sleep 3 { echo; echo "after: $(date -Is)" echo "\$ pgrep -af '"'"'vllm-omni|StageEngineCoreProc'"'"'"; pgrep -af '"'"'vllm-omni|StageEngineCoreProc'"'"' || echo "(none -- all Fish processes gone)" echo; echo "\$ ss -ltnp | grep -E '"'"'8010|8011|8012|8013'"'"'"; ss -ltnp 2>/dev/null | grep -E '"'"'801[0-3]'"'"' || echo "(nothing listening on 8010-8013)" echo; printf '"'"'$ curl :8010/health -> '"'"'; curl -s -o /dev/null -w '"'"'%{http_code}'"'"' --max-time 3 http://127.0.0.1:8010/health; echo " (000 = no listener)" echo; echo "\$ free -h"; free -h; grep -E '"'"'MemFree|MemAvailable|^Cached|SwapFree'"'"' /proc/meminfo echo; echo "=== the two tiers, untouched ===" for p in 8000 8004; do printf '"'"'port %s /health -> '"'"' "$p"; curl -s -o /dev/null -w '"'"'%{http_code}'"'"' --max-time 20 http://127.0.0.1:$p/health; echo; done ps -o pid,lstart,etime -p 4086353,1176880 echo; echo "\$ nvidia-smi --query-compute-apps=pid,used_memory --format=csv"; nvidia-smi --query-compute-apps=pid,used_memory --format=csv } | tee -a bench/06/logs/fish-fp16-stop.txt' < /dev/null && pwd -P >| $SCRATCH/cwd
+
+$ ss -ltnp | grep -E '8010|8011|8012|8013'
+(nothing listening on 8010-8013)
+
+$ curl :8010/health -> 000 (000 = no listener)
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        75Gi        27Gi       238Mi        18Gi        45Gi
+Swap:           15Gi        12Gi       3.2Gi
+MemFree:        29333820 kB
+MemAvailable:   47981192 kB
+Cached:         18895200 kB
+SwapFree:        3368780 kB
+
+=== the two tiers, untouched ===
+port 8000 /health -> 200
+port 8004 /health -> 200
+    PID                  STARTED     ELAPSED
+1176880 Fri Sep  4 22:00:35 2026  1-00:06:17
+4086353 Sat Sep  5 17:48:44 2026    04:18:08
+
+$ nvidia-smi --query-compute-apps=pid,used_memory --format=csv
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51741 MiB
+
+(the pgrep above also matched this session's own shell command line, which
+ contains the pattern; the authoritative checks are the three below.)
+$ ps -eo pid,cmd | grep -c '[v]llm-omni serve fishaudio'
+0
+$ ps -eo pid,comm | grep -c '[S]tageEngi'
+0
+$ nvidia-smi --query-compute-apps=pid,used_memory --format=csv
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51741 MiB
+-> only Xorg/gnome (42621), Tier B (1177096) and Tier A (4087293) hold GPU memory.
+
+memsample stopped: 3 memsample processes left
+final: 2026-09-05T22:07:08+00:00

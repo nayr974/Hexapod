@@ -1,0 +1,29 @@
+=== date -Is ===
+2026-09-05T22:12:30+00:00
+=== free -h ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        83Gi        12Gi       287Mi        27Gi        38Gi
+Swap:           15Gi        12Gi       3.2Gi
+=== /proc/meminfo ===
+MemFree:        12784972 kB
+MemAvailable:   39879232 kB
+SwapFree:        3371724 kB
+=== docker stats ===
+MEM 3.384GiB / 121.6GiB  CPU 0.19%  PIDS 105
+=== nvidia-smi per-process ===
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A           40974      G   /usr/lib/xorg/Xorg                      163MiB |
+|    0   N/A  N/A           41064      G   /usr/bin/gnome-shell                     18MiB |
+|    0   N/A  N/A           42621    C+G   ...c/gnome-remote-desktop-daemon        449MiB |
+|    0   N/A  N/A          507792      C   python3                                5605MiB |
+|    0   N/A  N/A         1177096      C   VLLM::EngineCore                      19678MiB |
+|    0   N/A  N/A         4087293      C   VLLM::EngineCore                      51741MiB |
++-----------------------------------------------------------------------------------------+
+=== container root pid VmRSS/VmHWM ===
+host pid 507792
+VmHWM:	 4789008 kB
+VmRSS:	 2841544 kB

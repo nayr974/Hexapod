@@ -2,8 +2,9 @@
 
 Written by the Part B agent on `gx10-1`, 2026-09-05. **The task 05 columns and
 the task 05 reference columns are quoted from `bench/05/runs/TABLE.md`; nothing
-in bench/05 was re-run, re-measured or edited.** Part A owns its own column and
-adds it to this file.
+in bench/05 was re-run, re-measured or edited.** **Part A added no column**: it
+stopped at step 1 on the brief's RTF gate (2.09 against ~1.2), so there was no
+40-item pass and there is no Fish row here — `bench/06/runs/partA/README.md`.
 
 Pass command, identical in shape to the five task 05 passes:
 

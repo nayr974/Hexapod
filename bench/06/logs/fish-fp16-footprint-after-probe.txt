@@ -1,0 +1,21 @@
+=== after the probe, server still up  2026-09-05T22:05:16+00:00 ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        98Gi       5.5Gi       401Mi        19Gi        23Gi
+Swap:           15Gi        12Gi       3.2Gi
+MemFree:         5772160 kB
+MemAvailable:   24417912 kB
+Cached:         19063204 kB
+SwapFree:        3368728 kB
+
+=== nvidia-smi per-process (GB10 aggregate is 'Not Supported') ===
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51741 MiB
+493250, 14360 MiB
+494843, 815 MiB
+
+=== VmHWM / VmRSS ===
+pid 492870 (vllm-omni): VmHWM:	 1944188 kB VmRSS:	 1941352 kB 
+pid 493250 (VLLM::StageEngi): VmHWM:	 8799980 kB VmRSS:	 4627544 kB 
+pid 494843 (VLLM::StageEngi): VmHWM:	 5397120 kB VmRSS:	 2724368 kB 

@@ -1,0 +1,37 @@
+### 1. vs the reference clip, all four renders
+$ /home/ryan/venvs/nemo/bin/python bench/05/fidelity.py --ref bench/05/ref/voice.wav --items /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2 --out /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/fidelity-vs-ref.csv --floor bench/05/ref/other-7021.wav
+titanet_large nvidia/speakerverification_en_titanet_large@0dc382f40121 loaded in 3.66 s on cuda
+reference bench/05/ref/voice.wav  9.680 s  24000 Hz
+seedA-1.wav                               7.200 s  24000 Hz  cos=0.8993
+seedA-2.wav                               7.200 s  24000 Hz  cos=0.8993
+seedA-3.wav                               7.200 s  24000 Hz  cos=0.8993
+seedB-1.wav                               6.000 s  24000 Hz  cos=0.8543
+floor (other-7021.wav): cos=0.1181
+wrote /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/fidelity-vs-ref.csv and /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/fidelity-vs-ref.summary.json
+n=4  p50=0.8993  mean=0.8881  min=0.8543  max=0.8993  floor=0.1181
+
+### 2. pairwise: the other render becomes --ref, --items is a dir holding one file
+$ /home/ryan/venvs/nemo/bin/python bench/05/fidelity.py --ref /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/seedA-1.wav --items <dir with seedA-2.wav> --out /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/pairwise-seedA-1-seedA-2.csv
+titanet_large nvidia/speakerverification_en_titanet_large@0dc382f40121 loaded in 3.47 s on cuda
+reference /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/seedA-1.wav  7.200 s  24000 Hz
+seedA-2.wav                               7.200 s  24000 Hz  cos=1.0000
+wrote /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/pairwise-seedA-1-seedA-2.csv and /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/pairwise-seedA-1-seedA-2.summary.json
+n=1  p50=1.0000  mean=1.0000  min=1.0000  max=1.0000
+$ /home/ryan/venvs/nemo/bin/python bench/05/fidelity.py --ref /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/seedA-1.wav --items <dir with seedA-3.wav> --out /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/pairwise-seedA-1-seedA-3.csv
+titanet_large nvidia/speakerverification_en_titanet_large@0dc382f40121 loaded in 3.65 s on cuda
+reference /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/seedA-1.wav  7.200 s  24000 Hz
+seedA-3.wav                               7.200 s  24000 Hz  cos=1.0000
+wrote /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/pairwise-seedA-1-seedA-3.csv and /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/pairwise-seedA-1-seedA-3.summary.json
+n=1  p50=1.0000  mean=1.0000  min=1.0000  max=1.0000
+$ /home/ryan/venvs/nemo/bin/python bench/05/fidelity.py --ref /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/seedA-2.wav --items <dir with seedA-3.wav> --out /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/pairwise-seedA-2-seedA-3.csv
+titanet_large nvidia/speakerverification_en_titanet_large@0dc382f40121 loaded in 3.62 s on cuda
+reference /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/seedA-2.wav  7.200 s  24000 Hz
+seedA-3.wav                               7.200 s  24000 Hz  cos=1.0000
+wrote /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/pairwise-seedA-2-seedA-3.csv and /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/pairwise-seedA-2-seedA-3.summary.json
+n=1  p50=1.0000  mean=1.0000  min=1.0000  max=1.0000
+$ /home/ryan/venvs/nemo/bin/python bench/05/fidelity.py --ref /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/seedA-1.wav --items <dir with seedB-1.wav> --out /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/pairwise-seedA-1-seedB-1.csv
+titanet_large nvidia/speakerverification_en_titanet_large@0dc382f40121 loaded in 3.63 s on cuda
+reference /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/seedA-1.wav  7.200 s  24000 Hz
+seedB-1.wav                               6.000 s  24000 Hz  cos=0.8691
+wrote /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/pairwise-seedA-1-seedB-1.csv and /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/pairwise-seedA-1-seedB-1.summary.json
+n=1  p50=0.8691  mean=0.8691  min=0.8691  max=0.8691

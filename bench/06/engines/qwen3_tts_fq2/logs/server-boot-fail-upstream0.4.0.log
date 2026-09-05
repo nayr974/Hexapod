@@ -1,0 +1,40 @@
+INFO:openai_server:Loaded 1 voice(s) from /config/voices.json
+INFO:openai_server:Loading model /hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3 on cuda …
+INFO:faster_qwen3_tts.model:Loading Qwen3-TTS model: /hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3
+`torch_dtype` is deprecated! Use `dtype` instead!
+Traceback (most recent call last):
+  File "/config/run_server.py", line 212, in <module>
+    openai_server.main()
+  File "/app/examples/openai_server.py", line 608, in main
+    tts_model = FasterQwen3TTS.from_pretrained(
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/examples/../faster_qwen3_tts/model.py", line 192, in from_pretrained
+    base_model = Qwen3TTSModel.from_pretrained(
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/qwen_tts/inference/qwen3_tts_model.py", line 112, in from_pretrained
+    model = AutoModel.from_pretrained(pretrained_model_name_or_path, **kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/transformers/models/auto/auto_factory.py", line 549, in from_pretrained
+    config, kwargs = AutoConfig.from_pretrained(
+
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/transformers/models/auto/configuration_auto.py", line 1372, in from_pretrained
+    return config_class.from_dict(config_dict, **unused_kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/transformers/configuration_utils.py", line 808, in from_dict
+    config = cls(**config_dict)
+             ^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/qwen_tts/core/models/configuration_qwen3_tts.py", line 494, in __init__
+    self.talker_config = Qwen3TTSTalkerConfig(**talker_config)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/qwen_tts/core/models/configuration_qwen3_tts.py", line 445, in __init__
+    self.code_predictor_config = Qwen3TTSTalkerCodePredictorConfig(**code_predictor_config)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/qwen_tts/core/models/configuration_qwen3_tts.py", line 247, in __init__
+    self.standardize_rope_params()
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/transformers/configuration_utils.py", line 207, in __getattribute__
+    return super().__getattribute__(key)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'Qwen3TTSTalkerCodePredictorConfig' object has no attribute 'standardize_rope_params'
+1 

@@ -1,0 +1,10 @@
+== 1 Hz   22:01:01 -> 22:01:33   (33 samples in window, 410 in file)
+   util %   mean 93.2  p50 95  p90 96  min 33  max 96
+   power W  mean 27.12  p90 27.91  max 28.06
+   SM MHz   p50 2411  min 2405  max 2411  distinct [2405, 2411]
+   idle before the run: util p50 0, power p50 9.77 W (n=16)
+== 200 ms   22:02:32 -> 22:03:03   (160 samples in window, 1569 in file)
+   util %   mean 94.5  p50 95  p90 95  min 83  max 95
+   power W  mean 27.99  p90 28.52  max 28.63
+   SM MHz   p50 2411  min 2411  max 2411  distinct [2411]
+   idle before the run: util p50 0, power p50 10.43 W (n=57)

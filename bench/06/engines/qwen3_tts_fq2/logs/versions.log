@@ -1,0 +1,21 @@
+Python 3.12.3
+---
+accelerate             1.12.0
+fastapi                0.141.1
+faster-qwen3-tts       0.4.0        /app
+gradio                 6.17.3
+numpy                  2.5.2
+pydub                  0.25.1
+soundfile              0.14.0
+tokenizers             0.22.2
+torch                  2.14.0+cu130
+torchaudio             2.11.0+cu130
+torchvision            0.29.0+cu130
+transformers           4.57.6
+uvicorn                0.52.4
+---
+Name: faster-qwen3-tts
+Version: 0.4.0
+Summary: Real-time Qwen3-TTS inference using manual CUDA graph capture
+Home-page: https://github.com/andimarafioti/faster-qwen3-tts
+Author: Andres Marafioti

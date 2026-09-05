@@ -1,0 +1,9 @@
+2026-09-05T22:08:07+00:00
+[2026-09-05T22:08:07+00:00] starting qwen3-tts-fq2 from faster-qwen3-tts-dgx-spark:local on :8013 (max-seq-len 4096)
+94e4be9aa713a50b086c0fa4d205ef6b1c1a88d573ce386407c3e2e7db332acf
+container exited after 4s
+wall to ready: 4.4 s
+[2026-09-05T22:11:40+00:00] starting qwen3-tts-fq2 from faster-qwen3-tts-dgx-spark:local-u026 on :8013 (max-seq-len 4096)
+0d20cdc41055eb8c5a1aac0257fc59618aade7b744d56d133bd81ca63709831d
+ready after 34s
+wall to ready (attempt 2): 34.0 s

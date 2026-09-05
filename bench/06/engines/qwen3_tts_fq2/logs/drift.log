@@ -1,0 +1,18 @@
+item 31 kind=emotive tag='very affectionate' instruct='speak warmly and affectionately, gentle and close'
+text: I like it when you sit down here to work. It is the only time I get to watch something happen slowly.
+  POST /voice-seed 1234 -> 200 {"ok":true,"voice":"ref_voice","seed":1234}
+  seedA-1  seed=1234   345644 B http   345600 B pcm   7.200 s audio   5.82 s wall  pcm f5e15747a2175962
+  seedA-2  seed=1234   345644 B http   345600 B pcm   7.200 s audio   5.80 s wall  pcm f5e15747a2175962
+  seedA-3  seed=1234   345644 B http   345600 B pcm   7.200 s audio   5.82 s wall  pcm f5e15747a2175962
+  POST /voice-seed 4321 -> 200 {"ok":true,"voice":"ref_voice","seed":4321}
+  seedB-1  seed=4321   288044 B http   288000 B pcm   6.000 s audio   4.93 s wall  pcm 01f38285ac7a5187
+  POST /voice-seed null -> 200 {"ok":true,"voice":"ref_voice","seed":null}
+  seedA-1==seedA-2 http        : True
+  seedA-1==seedA-2 pcm         : True
+  seedA-1==seedA-3 http        : True
+  seedA-1==seedA-3 pcm         : True
+  seedA-2==seedA-3 http        : True
+  seedA-2==seedA-3 pcm         : True
+  seedA-1==seedB-1 http        : False
+  seedA-1==seedB-1 pcm         : False
+wrote /home/ryan/Repos/Hexapod/bench/06/runs/drift/qwen3_tts_fq2/renders.json

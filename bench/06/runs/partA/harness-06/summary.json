@@ -1,0 +1,121 @@
+{
+  "schema": "bench05-tts-summary/1",
+  "counts": {
+    "items": 1,
+    "ok": 1,
+    "error": 0,
+    "timed_out": 0,
+    "with_audio": 1,
+    "chunks": 42
+  },
+  "audio_s_total": 15.047,
+  "streaming": true,
+  "metrics": {
+    "ttfa_s": {
+      "n": 1,
+      "p50": 0.488986,
+      "p95": 0.488986,
+      "mean": 0.488986,
+      "min": 0.488986,
+      "max": 0.488986
+    },
+    "rtf": {
+      "n": 1,
+      "p50": 2.091568,
+      "p95": 2.091568,
+      "mean": 2.091568,
+      "min": 2.091568,
+      "max": 2.091568
+    },
+    "rtf_gen": {
+      "n": 1,
+      "p50": 2.05907,
+      "p95": 2.05907,
+      "mean": 2.05907,
+      "min": 2.05907,
+      "max": 2.05907
+    },
+    "underruns": {
+      "items": 1,
+      "items_total": 1,
+      "events": 13,
+      "total_gap_s": 16.624773,
+      "engine_items": 1,
+      "engine_events": 12,
+      "engine_gap_s": 14.508032,
+      "text_pace_items": 1,
+      "text_pace_events": 1,
+      "text_pace_gap_s": 2.116741
+    },
+    "granularity_ms": {
+      "n": 1,
+      "p50": 325.17,
+      "p95": 325.17,
+      "mean": 325.17,
+      "min": 325.17,
+      "max": 325.17
+    },
+    "granularity_is_sentence": false,
+    "pacing": {
+      "send_late_s_max": {
+        "n": 1,
+        "p50": 5.7e-05,
+        "p95": 5.7e-05,
+        "mean": 5.7e-05,
+        "min": 5.7e-05,
+        "max": 5.7e-05
+      }
+    }
+  },
+  "engine": "fish_omni",
+  "adapter_module": "adapters/fish_omni.py",
+  "adapter": {
+    "name": "fish_omni",
+    "class": "FishOmniAdapter",
+    "module": "adapters.fish_omni",
+    "streaming": true,
+    "native_rate": 44100,
+    "emotion_control": "tags",
+    "version": "vllm-omni 0.28.0 / fishaudio/s2-pro",
+    "opts": {}
+  },
+  "manifest": "/home/ryan/Repos/Hexapod/bench/05/text/manifest.tsv",
+  "limit": null,
+  "paced": true,
+  "pace": {
+    "tok_per_s": 9.0,
+    "words_per_token": 0.75,
+    "count": "plain"
+  },
+  "prebuffer_s": 0.1,
+  "underrun_eps_s": 0.0,
+  "gap_s": 0.5,
+  "poll_ms": 5.0,
+  "done_timeout_s": 60.0,
+  "started_iso": "2026-09-05T22:04:01+00:00",
+  "ended_iso": "2026-09-05T22:04:32+00:00",
+  "wall_s": 31.477,
+  "load_s": 3.788,
+  "listen_dir": "/home/ryan/Repos/Hexapod/bench/06/runs/partA/harness-06/listen",
+  "wav_written": 1,
+  "host": "gx10-1",
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "bench/05/tts_feed.py",
+    "--engine",
+    "fish_omni",
+    "--manifest",
+    "bench/05/text/manifest.tsv",
+    "--limit-ids",
+    "bench/06/runs/partA/limit-ids-06.txt",
+    "--out",
+    "bench/06/runs/partA/harness-06",
+    "--listen-dir",
+    "bench/06/runs/partA/harness-06/listen",
+    "--note",
+    "task 06 Part A step 1: fp16-codec recipe, single item 06, harness RTF"
+  ],
+  "note": "task 06 Part A step 1: fp16-codec recipe, single item 06, harness RTF",
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/06/runs/partA/harness-06/items.jsonl"
+}

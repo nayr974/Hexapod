@@ -1,0 +1,34 @@
+=== docker images ===
+faster-qwen3-tts-dgx-spark:local id=a3bb090c7d54 size=8.43GB created=2026-09-05 21:56:55 +0000 UTC
+
+=== docker inspect (selected) ===
+sha256:a3bb090c7d54828a67c8d470123838a4ff73b27048a3acd64372397072d11456|2026-09-05T21:56:55.28235783Z|arm64/linux|8433016129|["python","examples/openai_server.py","--model","/models/Qwen3-TTS","--voices","/config/voices.json","--port","8000"]|["PATH=/opt/venv/bin:/usr/local/nvidia/bin:/usr/local/cuda/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin","NVARCH=sbsa","NVIDIA_REQUIRE_CUDA=cuda>=13.0 brand=unknown,driver>=535,driver<536 brand=grid,driver>=535,driver<536 brand=tesla,driver>=535,driver<536 brand=nvidia,driver>=535,driver<536 brand=quadro,driver>=535,driver<536 brand=quadrortx,driver>=535,driver<536 brand=nvidiartx,driver>=535,driver<536 brand=vapps,driver>=535,driver<536 brand=vpc,driver>=535,driver<536 brand=vcs,driver>=535,driver<536 brand=vws,driver>=535,driver<536 brand=cloudgaming,driver>=535,driver<536 brand=unknown,driver>=550,driver<551 brand=grid,driver>=550,driver<551 brand=tesla,driver>=550,driver<551 brand=nvidia,driver>=550,driver<551 brand=quadro,driver>=550,driver<551 brand=quadrortx,driver>=550,driver<551 brand=nvidiartx,driver>=550,driver<551 brand=vapps,driver>=550,driver<551 brand=vpc,driver>=550,driver<551 brand=vcs,driver>=550,driver<551 brand=vws,driver>=550,driver<551 brand=cloudgaming,driver>=550,driver<551 brand=unknown,driver>=565,driver<566 brand=grid,driver>=565,driver<566 brand=tesla,driver>=565,driver<566 brand=nvidia,driver>=565,driver<566 brand=quadro,driver>=565,driver<566 brand=quadrortx,driver>=565,driver<566 brand=nvidiartx,driver>=565,driver<566 brand=vapps,driver>=565,driver<566 brand=vpc,driver>=565,driver<566 brand=vcs,driver>=565,driver<566 brand=vws,driver>=565,driver<566 brand=cloudgaming,driver>=565,driver<566 brand=unknown,driver>=570,driver<571 brand=grid,driver>=570,driver<571 brand=tesla,driver>=570,driver<571 brand=nvidia,driver>=570,driver<571 brand=quadro,driver>=570,driver<571 brand=quadrortx,driver>=570,driver<571 brand=nvidiartx,driver>=570,driver<571 brand=vapps,driver>=570,driver<571 brand=vpc,driver>=570,driver<571 brand=vcs,driver>=570,driver<571 brand=vws,driver>=570,driver<571 brand=cloudgaming,driver>=570,driver<571 brand=unknown,driver>=575,driver<576 brand=grid,driver>=575,driver<576 brand=tesla,driver>=575,driver<576 brand=nvidia,driver>=575,driver<576 brand=quadro,driver>=575,driver<576 brand=quadrortx,driver>=575,driver<576 brand=nvidiartx,driver>=575,driver<576 brand=vapps,driver>=575,driver<576 brand=vpc,driver>=575,driver<576 brand=vcs,driver>=575,driver<576 brand=vws,driver>=575,driver<576 brand=cloudgaming,driver>=575,driver<576","NV_CUDA_CUDART_VERSION=13.0.96-1","CUDA_VERSION=13.0.2","LD_LIBRARY_PATH=/usr/local/nvidia/lib:/usr/local/nvidia/lib64:/usr/local/cuda/lib64","NVIDIA_VISIBLE_DEVICES=all","NVIDIA_DRIVER_CAPABILITIES=compute,utility","DEBIAN_FRONTEND=noninteractive","VIRTUAL_ENV=/opt/venv"]
+
+=== upstream checkout inside the image ===
+e2a215f61984c0e72a242f8dd72333338e7672f4
+2026-08-25T15:44:09+02:00 Merge pull request #137 from andimarafioti/release/0.4.0
+---
+92f9208138d47950578a6435a8edd4c97f1586c763bb23122e1b12b68cf9a8ae  /app/examples/openai_server.py
+622 /app/examples/openai_server.py
+---
+138:class SpeechRequest(BaseModel):
+139-    model: str = "tts-1"
+140-    input: str
+141-    voice: str = "alloy"
+142-    response_format: str = "wav"  # wav | pcm | mp3 | zip
+143-    speed: float = 1.0           # scales audio tempo
+144-    instruct: Optional[str] = None  # per-line delivery direction, see _merge_instruct
+145-
+146-
+147-# ---------------------------------------------------------------------------
+148-# Text chunking for long input
+149-#
+150-# A single generate call is capped at MAX_SEQ_LEN codec tokens (the CUDA
+151-# graph's static cache size). Rather than raising that cache to cover the
+152-# longest text anyone might send — which burns VRAM permanently for every
+153-# request — long input is split into paragraph/sentence-sized segments that
+154-# each fit comfortably under the cap, generated back-to-back, and stitched
+155-# into one continuous stream/file.
+156-# ---------------------------------------------------------------------------
+157-
+158-_CODEC_HZ = 12          # talker codec frame rate (generated audio tokens/sec)

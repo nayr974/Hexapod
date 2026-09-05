@@ -1,0 +1,10 @@
+engine            fish_omni (adapters/fish_omni.py)
+capability        streaming=True  native_rate=44100 Hz  emotion_control=tags  version=vllm-omni 0.28.0 / fishaudio/s2-pro
+items             1 (ok 1, error 0, no done 0, with audio 1, chunks 42)
+audio             15.0 s synthesised, run wall 31.5 s, load 3.8 s
+TTFA              p50 0.489s  p95 0.489s  (n=1, min 0.489s, max 0.489s)
+RTF               p50 2.092  p95 2.092  (n=1)   generation-only p50 2.059
+underruns         1 of 1 items, 13 events, 16.625 s total gap  (engine 1 items / 12 events / 14.508 s; text pace 1 / 1 / 2.117 s)
+granularity       p50 325.2 ms  (min 325.2, max 325.2, n=1 items)
+pacing            sentence send late p50 0.000s max 0.000s
+listening set     1 WAV -> /home/ryan/Repos/Hexapod/bench/06/runs/partA/harness-06/listen

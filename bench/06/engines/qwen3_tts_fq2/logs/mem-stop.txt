@@ -1,0 +1,28 @@
+=== before stop ===
+2026-09-05T22:19:27+00:00
+MemFree:        10962996 kB
+MemAvailable:   37989224 kB
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        85Gi        10Gi       288Mi        27Gi        36Gi
+Swap:           15Gi        12Gi       3.2Gi
+MEM 3.779GiB / 121.6GiB
+|    0   N/A  N/A          507792      C   python3                                6139MiB |
+|    0   N/A  N/A         1177096      C   VLLM::EngineCore                      19678MiB |
+|    0   N/A  N/A         4087293      C   VLLM::EngineCore                      51741MiB |
+=== stop ===
+qwen3-tts-fq2
+qwen3-tts-fq2
+=== after stop ===
+2026-09-05T22:19:35+00:00
+MemFree:        20363952 kB
+MemAvailable:   47220608 kB
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        19Gi       239Mi        27Gi        45Gi
+Swap:           15Gi        12Gi       3.2Gi
+|    0   N/A  N/A         1177096      C   VLLM::EngineCore                      19678MiB |
+|    0   N/A  N/A         4087293      C   VLLM::EngineCore                      51741MiB |
+=== ports ===
+(8010-8013 free)
+=== tiers ===
+:8000 health=200
+:8004 health=200

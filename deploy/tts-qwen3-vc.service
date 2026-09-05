@@ -1,0 +1,339 @@
+# TTS voice-clone engine (faster-qwen3-tts, built locally) on gx10-1.
+#
+# ======================= DRAFT - UNTESTED =======================
+# This unit has NEVER been started. It was written from the docker run line
+# that task 06 Part B ran by hand (bench/06/engines/qwen3_tts_fq2/serve.sh and
+# BUILD.md §5, container `qwen3-tts-fq2`, 2026-09-05T22:07-22:19Z); systemctl
+# was never run against it. The GX10 session has no sudo, and starting it here
+# would have taken the box's one TTS slot. Treat every directive below as a
+# proposal to review, not as something known to work.
+# ================================================================
+#
+# ==================== WHY THIS ENGINE ===========================
+# Ryan, 2026-09-05, on the task 06 Part B listening set:
+#   "this sounds great, I think that's the winner"
+# Measured row: docs/results/06-tts-two-experiments.md Part B,
+# bench/06/runs/TABLE.md. TTFA p50 0.348 s / p95 0.362 s, RTF p50 0.864,
+# 1 underrun event in 40 items (0.222 s), socket-read granularity p50 160 ms,
+# clone similarity p50 0.8597 against a +0.118 different-speaker floor,
+# round-trip WER 1.00 %, 0 of 40 tags spoken aloud, GPU held 6.00 GiB,
+# ready in 34 s.
+# ================================================================
+#
+# Intended as a USER unit:
+#   mkdir -p ~/.config/systemd/user
+#   cp deploy/tts-qwen3-vc.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user start tts-qwen3-vc
+#   loginctl enable-linger ryan     # so it survives logout
+# As a SYSTEM unit it additionally needs User=/Group= uncommented below and
+# root to install it, which this session does not have.
+#
+# ================ ASSUMPTION: THE DOCKER GROUP ==================
+# Every docker command in task 06 was run as `sg docker -c "docker ..."`,
+# because the interactive login session's supplementary groups predate the
+# group change. /etc/group DOES list ryan in `docker` (gid 988) and
+# `id` in that session does NOT, which is exactly the "added after login"
+# case. Under systemd the wrapper is not needed IF the user manager's group
+# set includes docker -- which it will after a fresh login (or a reboot), and
+# will not before it.
+#
+# VERIFY BEFORE THE FIRST START, from the same manager that will run this:
+#   systemctl --user daemon-reload
+#   docker ps           # in a NEW login shell; if this needs `sg docker`,
+#                       # the user manager does not have the group either
+# If it turns out the manager lacks the group, the smallest fix is to wrap the
+# two docker Exec lines the way the bench script does:
+#   ExecStart=/usr/bin/sg docker -c "/usr/bin/docker run --rm --name ... "
+# and NOT to add a SupplementaryGroups= (that is a system-unit directive and
+# needs root). This was not tested either way.
+# ================================================================
+#
+# ============ THE IMAGE IS LOCAL AND NOT PULLABLE ===============
+# `faster-qwen3-tts-dgx-spark:local-u026` was BUILT ON THIS BOX. It is not on
+# Docker Hub, it has no RepoDigest, and it cannot be recovered by `docker
+# pull`. The published `martinb78/faster-qwen3-tts-dgx-spark:latest-streaming`
+# is NOT a substitute: it predates the packaging repo's v6.9 per-request
+# `instruct`, which is the feature this engine was chosen for
+# (bench/05/scoping.md §F.3, bench/06/engines/qwen3_tts_fq2/BUILD.md §5.1).
+#
+# To rebuild it, byte-for-byte the way task 06 did:
+#
+#   git clone https://github.com/mARTin-B78/dgx-spark-faster-qwen3-tts \
+#       /home/ryan/build/dgx-spark-faster-qwen3-tts
+#   git -C /home/ryan/build/dgx-spark-faster-qwen3-tts \
+#       checkout 4eafdc338bc4b5f9115d87edddc79060862bf5ef
+#   cd /home/ryan/build/dgx-spark-faster-qwen3-tts
+#   sg docker -c "docker build --progress=plain \
+#       --build-arg FASTER_QWEN3_TTS_REF=0.2.6 \
+#       -t faster-qwen3-tts-dgx-spark:local-u026 ."
+#
+# THE --build-arg IS NOT OPTIONAL. The Dockerfile's default is
+# `ARG FASTER_QWEN3_TTS_REF=main`, and on the repo's defaults today the image
+# builds and then DIES FOUR SECONDS INTO BOOT: the Dockerfile's last pip line
+# (`qwen-asr`) downgrades transformers to 4.57.6, and upstream 0.4.0 calls the
+# transformers 5.x API `standardize_rope_params()` unconditionally ->
+# `AttributeError: 'Qwen3TTSTalkerCodePredictorConfig' object has no attribute
+# 'standardize_rope_params'`. Verbatim traceback and the whole analysis:
+# bench/06/engines/qwen3_tts_fq2/BUILD.md §3.2 and
+# logs/server-boot-fail-upstream0.4.0.log. Pinning upstream to 0.2.6 costs
+# nothing on the feature under test -- /app/examples/openai_server.py is
+# byte-identical in both images (sha256 92f9208138d4...), because the
+# packaging patch rewrites the whole served surface.
+#
+# Build facts, for the ExecStartPre guard below:
+#   packaging repo   mARTin-B78/dgx-spark-faster-qwen3-tts, MIT
+#   commit           4eafdc338bc4b5f9115d87edddc79060862bf5ef (2026-08-26)
+#   upstream pin     andimarafioti/faster-qwen3-tts tag 0.2.6
+#                    = 5ae964a39fadec39141db779f5c5e4768ddd2b22
+#   image tag        faster-qwen3-tts-dgx-spark:local-u026
+#   image id         sha256:55acc9bebf7e09b2e60f5893ae324a6937686408e3cdc397dda8ff22a47a44eb
+#   size / platform  8 325 377 311 B = 7.75 GiB, arm64
+#   built            2026-09-05T22:09:03Z -> 22:11:06Z, 131 s, rc 0
+# A tag is mutable and this one is local, so the tag ALONE is not a pin. The
+# first ExecStartPre refuses to start unless the tag still resolves to that
+# id. (`docker run` by id would also work; the tag is kept in ExecStart so the
+# line stays readable.)
+# ================================================================
+#
+# ============== START ORDER, MEMORY, ONE-AT-A-TIME ==============
+# GB10 is a UNIFIED-MEMORY part: this container, Tier A and Tier B all draw on
+# the same 121.63 GiB pool, and vLLM's --gpu-memory-utilization is a fraction
+# of the TOTAL, not of what is free. Tier A takes 0.50 and Tier B 0.20; this
+# engine takes what it takes, and it is measured, not budgeted:
+#
+#   GPU after boot + warmup          5 605 MiB = 5.47 GiB
+#   GPU after the 40-item pass       6 139 MiB = 6.00 GiB   <- plan on 6.0 GiB
+#   host RSS / peak (VmRSS/VmHWM)    2.71 / 4.57 GiB
+#   docker stats MEM USAGE           3.38 -> 3.78 GiB
+#   MemFree, before start -> ready   29.34 -> 12.19 GiB
+#   MemFree, before stop -> stopped  10.45 -> 19.42 GiB  (+8.97 released)
+# (bench/06/engines/qwen3_tts_fq2/BUILD.md §6; mem-before/mem-after/mem-stop
+# under logs/. `nvidia-smi`'s aggregate column is `Not Supported` on GB10, so
+# these come from the per-process table and /proc/meminfo.)
+#
+# ONE TTS ENGINE AT A TIME. Every TTS measurement in tasks 05 and 06 was taken
+# under that rule, and task 06 Part B waited on a gate that polled :8010-:8013
+# and the `vllm_omni` / `serve.sh` process names every 60 s until three
+# consecutive clean polls before it started (bench/06/logs/gate.log). This unit
+# does NOT re-implement that gate: it only takes :8013 and it will fail to bind
+# if something else holds it. If a Fish, CosyVoice or vLLM-Omni TTS server is
+# ever given a unit of its own, put Conflicts= between them.
+#
+# THIS UNIT STARTS LAST, AFTER TIER B IS HEALTHY. The reason is the same one
+# recorded at length in deploy/tier-a-vllm.service and
+# deploy/tier-b-vllm.service: on a unified-memory box vLLM sizes its KV pool as
+#     pool = gpu_memory_utilization x TOTAL - (everything consumed at profile time)
+# so anything else holding memory while an engine is profiling is charged
+# against that engine's budget. Task 02 Part B killed Tier B that way. This
+# container is ~6 GiB and would not have killed anything at task 04's
+# margins, but it would silently shrink whichever vLLM engine was still
+# profiling, so it waits for both.
+#
+# After= alone is NOT sufficient -- systemd considers a Type=simple service
+# started the moment it forks, and Tier B then needs another ~100-180 s. The
+# second ExecStartPre below is the real barrier, and it is deliberately the
+# same mechanism (a curl poll of /health) that tier-b-vllm.service uses to wait
+# for tier-a; the only differences are the port (8004, Tier B) and the message.
+# Waiting on Tier B implies waiting on Tier A, because Tier B's own barrier
+# already did.
+#
+# Start order: tier-a-vllm.service, tier-b-vllm.service, then this one.
+# Stop order:  the reverse.
+# ================================================================
+
+[Unit]
+Description=TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013 (Hexapod)
+Documentation=file:///home/ryan/Repos/Hexapod/bench/06/engines/qwen3_tts_fq2/BUILD.md
+Documentation=file:///home/ryan/Repos/Hexapod/docs/results/06-tts-two-experiments.md
+Documentation=file:///home/ryan/Repos/Hexapod/deploy/models.md
+After=network.target docker.service tier-a-vllm.service tier-b-vllm.service
+Wants=network.target
+# The speech path is useless without a brain to speak for, and this engine must
+# never be the thing that starts first. Requires= also means a Tier B restart
+# tears this down with it; that is the intended coupling, but review it before
+# enabling -- and note Tier B's own unit ships its Requires=tier-a commented
+# out for the same reason.
+Requires=tier-b-vllm.service
+
+[Service]
+Type=simple
+
+# For a SYSTEM unit, uncomment these two. For a user unit, leave them out.
+#User=ryan
+#Group=ryan
+
+WorkingDirectory=/home/ryan
+
+# 1. Clear a stale container of the same name. `-` so a missing container is
+#    not a failure. (ExecStart uses --rm, so this should be a no-op except
+#    after a hard kill of the manager.)
+ExecStartPre=-/usr/bin/docker rm -f qwen3-tts-vc
+
+# 2. THE IMAGE PIN. The tag is local and mutable; this refuses to start unless
+#    it still resolves to the id task 06 measured. No shell variables are used
+#    here on purpose: systemd applies its own $VAR expansion to Exec lines.
+ExecStartPre=/bin/sh -c '/usr/bin/docker image inspect -f "{{.Id}}" faster-qwen3-tts-dgx-spark:local-u026 2>/dev/null | grep -qx "sha256:55acc9bebf7e09b2e60f5893ae324a6937686408e3cdc397dda8ff22a47a44eb" || { echo "image faster-qwen3-tts-dgx-spark:local-u026 is missing or is not sha256:55acc9be...4a44eb; rebuild it with the git clone + docker build --build-arg FASTER_QWEN3_TTS_REF=0.2.6 recorded in the header of this unit; refusing to start" >&2; exit 1; }'
+
+# 3. The start-order barrier, the same mechanism tier-b-vllm.service uses to
+#    wait for tier-a, pointed at Tier B on :8004. Tier B's cold start was
+#    measured at 181 s (100 s warm) after its own wait on Tier A, so the wait
+#    here can be long; 600 s is the same budget tier-b uses. The loop is
+#    written so nothing depends on `$i` surviving systemd's own expansion,
+#    which is also how tier-b's barrier is written.
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 600); do curl -sf -m 2 http://127.0.0.1:8004/health >/dev/null && exit 0; sleep 1; done; echo "tier-b on :8004 did not become healthy in 600 s; refusing to start the TTS engine (see the start-order comment in this unit)" >&2; exit 1'
+
+# 4. The server writes the cached speaker embedding here on first boot.
+ExecStartPre=/bin/mkdir -p /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc/speakers
+
+# ===================== THE RUN LINE =============================
+# Transcribed from bench/06/engines/qwen3_tts_fq2/serve.sh `start`, which is
+# what actually ran on 2026-09-05, with four deliberate differences and no
+# others:
+#   a. no `sg docker` wrapper           -- see the docker-group note above
+#   b. no `-d`; foreground, so systemd supervises the container's own process
+#      and `docker stop` in ExecStop is what ends it
+#   c. --rm, and the name is `qwen3-tts-vc` rather than the bench's
+#      `qwen3-tts-fq2`, so a deployment and a bench run cannot collide
+#   d. /config and /voices are deploy/tts-qwen3-vc, NOT bench/06's config
+#      directory. bench/06 is a measurement record and this unit must not
+#      write into it -- and the server DOES write /config (the speaker .pt,
+#      and voices.json itself whenever POST /voice-seed is used).
+#
+# Everything else is the measured configuration:
+#   --device nvidia.com/gpu=all   GPU over CDI. No `--runtime nvidia`, no
+#                                 `nvidia-ctk runtime configure` (no sudo);
+#                                 CDI is what task 05 and 06 both used.
+#   -p 127.0.0.1:8013:8000        host 8013, loopback only. Container is 8000.
+#   -e HOME=/tmp                  the server writes cache under $HOME
+#   -e HF_HUB_OFFLINE=1
+#   -e TRANSFORMERS_OFFLINE=1     a network fetch fails loudly instead of
+#                                 quietly re-resolving the weights
+#   -v ...huggingface:/hf:ro      READ-ONLY. The snapshot's entries are
+#                                 relative symlinks into ../../blobs, so the
+#                                 whole hub tree is bound and --model points
+#                                 at the snapshot path inside it. The revision
+#                                 is pinned in that path:
+#                                 fd4b254389122332181a7c3db7f27e918eec64e3
+#                                 of Qwen/Qwen3-TTS-12Hz-1.7B-Base.
+#   --max-seq-len 4096            the packaging author's own value for the
+#                                 streaming backend. Not tuned here.
+# Sampling defaults are UNSET on purpose, exactly as measured: no temperature,
+# top_k or top_p key anywhere, so the patched server's own defaults apply --
+# temperature 0.8, top_k 50, top_p 0.9. `repetition_penalty` is NOT a key this
+# server reads at all (the 1.05 in the task 05/06 briefs is the vLLM-Omni
+# deploy YAML's value and has nothing to apply to here).
+# `chunk_size: 4` (= 320 ms at the 12.5 Hz codec) and the pinned `seed: 1234`
+# live in deploy/tts-qwen3-vc/voices.json; see the block after ExecStop.
+# ================================================================
+ExecStart=/usr/bin/docker run --rm --name qwen3-tts-vc \
+    --device nvidia.com/gpu=all \
+    -p 127.0.0.1:8013:8000 \
+    -e HOME=/tmp \
+    -e HF_HUB_OFFLINE=1 \
+    -e TRANSFORMERS_OFFLINE=1 \
+    -v /home/ryan/.cache/huggingface:/hf:ro \
+    -v /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc:/voices:ro \
+    -v /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc:/config:rw \
+    faster-qwen3-tts-dgx-spark:local-u026 \
+    python3 /config/run_server.py \
+      --model /hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3 \
+      --voices /config/voices.json \
+      --port 8000 \
+      --max-seq-len 4096
+
+# `docker stop` sends SIGTERM to PID 1 in the container and SIGKILLs after the
+# grace period; 30 s is what bench/06/engines/qwen3_tts_fq2/serve.sh used, and
+# the container stopped and released 8.97 GiB in that window on 2026-09-05.
+# `-` so stopping an already-gone container is not a failure.
+ExecStop=-/usr/bin/docker stop -t 30 qwen3-tts-vc
+
+Restart=on-failure
+RestartSec=15s
+
+# ================== TIMEOUTS, AND THE ARITHMETIC =================
+# The engine itself reached /health 200 in 34 s COLD on 2026-09-05 -- docker
+# run to 200, including the model load, the CUDA graph capture on sm_121 and
+# the warmup (bench/06/engines/qwen3_tts_fq2/logs/start.log, BUILD.md §5).
+# 180 s is a 5x margin on that and covers a cold page cache.
+# But systemd charges the ExecStartPre chain to the SAME clock, and the Tier B
+# barrier above can legitimately burn its full 600 s. So:
+#     600 s (barrier)  +  180 s (engine, 34 s measured)  =  780 s
+# Lower this only together with the 600 in the barrier.
+TimeoutStartSec=780
+TimeoutStopSec=120
+
+# The docker CLI is a client; the container's processes are the daemon's
+# children, not this unit's. ExecStop is what actually ends the container --
+# KillMode=control-group here would only kill the client. Keep the ExecStop.
+KillMode=control-group
+KillSignal=SIGTERM
+
+# ~6.0 GiB of unified memory with Tier A (0.50) and Tier B (0.20) also up; see
+# the memory block in the header for the measured numbers. Review this before
+# enabling: the OOM killer preferring the two LLMs over this engine is
+# probably right, since a robot that can hear and think but not speak is less
+# broken than one that cannot think.
+OOMScoreAdjust=0
+
+# Deliberately NOT logging into bench/06: that tree is task 06's measurement
+# record. Container stdout/stderr goes to the journal --
+#   journalctl --user -u tts-qwen3-vc -f
+# and note that with --rm there is no container left to `docker logs` after it
+# exits.
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target
+
+# ===================== THE VOICE AND THE SEED ====================
+# deploy/tts-qwen3-vc/voices.json is the whole clone configuration, copied from
+# bench/06/engines/qwen3_tts_fq2/config/voices.json with ONE key added -- see
+# below. Beside it:
+#   voice.wav       Ryan's reference clip, byte-identical to bench/05/ref/
+#                   voice.wav, and its hash matches bench/05/ref/PROVENANCE.md:
+#   sha256 3833d22d5f5ca8f6ad76bb467a94ebe42ece341973a0eba47a1f5a3b964c04ab
+#                   24 kHz mono 16-bit PCM, 9.68 s, 464 684 B. The clip every
+#                   engine in tasks 05 and 06 cloned from.
+#   run_server.py   the packaging repo's own file, verbatim:
+#   sha256 16a6c710481ab1bd4daefe2f194fcaee0ee839b72ea6740fed98e87f2c497610
+#                   identical to the copies task 05 and task 06 ran. It is NOT
+#                   baked into the image; the image expects it on /config,
+#                   which is why /config is a bind mount at all.
+#   speakers/       where the server caches the computed .pt (37 045 B in
+#                   task 06). WART, not tested here: the container runs as
+#                   root, so that file lands root-owned in a repo directory.
+#                   Task 06 handed ownership back with a throwaway `alpine:3`
+#                   container afterwards. If that matters, either pre-seed the
+#                   .pt or add a --user to the run line and re-measure.
+#   ref_text        whitespace-identical to bench/05/ref/voice.txt (142 B).
+#                   The adapter asserts this at load(); do not reflow it.
+#
+# THE SEED IS PER VOICE, NOT PER REQUEST. This server has no `seed` field on
+# SpeechRequest. The patched handler does
+#     _seed_rng(voice_cfg.get("seed", _voice_seed(voice_name)))
+# once per request just before generation, so a `"seed"` key in voices.json IS
+# the supported mechanism and no ExecStartPost curl is needed. POST /voice-seed
+# is only a runtime helper that rewrites that same key in the same file (the
+# server hot-reloads it on mtime); it is what
+# bench/06/runs/drift/qwen3_tts_fq2/README.md §2 used, because it was changing
+# the seed between renders.
+#
+# 1234 is pinned here because it is the seed the drift renders actually ran at,
+# and at that seed three renders of the same emotive line with `instruct` on
+# came back BYTE-IDENTICAL -- all 345 644 bytes of each HTTP response, pairwise
+# cosine 1.0000, 0.8993 against the reference. Seed 4321 gave a genuinely
+# different 6.000 s render of the same 7.200 s line, so the value is load-
+# bearing, not cosmetic.
+#
+# Two honest caveats:
+#   - The 40-item measured pass in bench/06/runs/ ran with NO seed key, i.e.
+#     at the server's derived default md5("ref_voice") mod 2**31 = 780975343.
+#     Pinning 1234 changes which performance you get; it does not change the
+#     engine, the weights, the voice identity (that is the cached ICL prompt)
+#     or any latency number.
+#   - Seed stability across a server RESTART, across --max-seq-len, across
+#     chunk_size, and under concurrent load was NOT tested
+#     (bench/06/runs/drift/qwen3_tts_fq2/README.md §6). This unit restarts the
+#     server, so that untested case is exactly the one it will hit.
+# ================================================================

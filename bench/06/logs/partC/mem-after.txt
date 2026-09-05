@@ -1,0 +1,21 @@
+=== MemFree after qwen3_tts_fq2 ready + warm (Part C) 2026-09-05T22:31:25+00:00 ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        84Gi        10Gi       289Mi        28Gi        36Gi
+Swap:           15Gi        12Gi       3.2Gi
+
+MemFree:        11088640 kB
+MemAvailable:   38644800 kB
+Buffers:          395268 kB
+Cached:         28316316 kB
+SwapFree:        3380948 kB
+
+-- container --
+qwen3-tts-fq2 Up 2 minutes faster-qwen3-tts-dgx-spark:local-u026 dae724c1f4e4
+-- :8013 health --
+{"status":"ok","model_loaded":true} http_code=200
+-- nvidia-smi compute-apps --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+4087293, 51741 MiB
+524876, 6043 MiB

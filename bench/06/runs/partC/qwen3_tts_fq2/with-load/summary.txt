@@ -1,0 +1,28 @@
+arm               with-load
+engine            qwen3_tts_fq2 (adapters/qwen3_tts_fq2.py)
+capability        streaming=True  native_rate=24000 Hz  emotion_control=style_prompt  version=faster-qwen3-tts local 5ae964a39fad / Qwen/Qwen3-TTS-12Hz-1.7B-Base @ fd4b25438912
+request           tier-a at http://127.0.0.1:8000/v1/chat/completions  priority=0  max_tokens=150  tail=500 tok  thinking=off
+align-prefix      13630 -> 14400 tokens, 736 filler words, 4 /tokenize calls (messages form)
+turns             10 (scored 10, warmup 0, error 0, no done 0, with audio 9, chunks 424)
+wall              287.7 s over 30 s periods, load 9.7 s, 67.0 s audio synthesised
+
+metric                       p50       p95      mean       min       max  n
+LLM TTFT                  0.543s    0.673s    0.564s    0.520s    0.749s  10
+first sentence            2.708s    3.259s    2.654s    1.754s    3.324s  10
+first audio               5.678s    6.251s    5.674s    5.095s    6.326s  9
+decode tok/s               8.359    10.323     8.625     6.126    10.621  10
+tail latency             15.206s   19.470s   14.478s    7.444s   20.670s  9
+decode tok/s (content)     8.640    10.847     8.979     6.631    11.347  10
+last token                4.110s    6.515s    4.155s    1.754s    6.894s  10
+last audio               19.060s   25.822s   18.900s    9.643s   27.564s  9
+audio per turn            6.480s   11.776s    6.696s    0.000s   12.640s  10
+LLM request wall          4.227s    6.726s    4.287s    1.853s    7.105s  10
+turn wall                18.951s   25.608s   17.199s    1.863s   27.567s  10
+sentences                  2.000     3.000     2.300     1.000     3.000  10
+completion tokens         30.000    51.750    32.300     8.000    54.000  10
+prompt tokens          15023.000 15037.650 15023.200 15008.000 15039.000  10
+cached tokens          14112.000 14112.000 14112.000 14112.000 14112.000  10
+uncached tokens          911.000   925.650   911.200   896.000   927.000  10
+granularity            160.000 ms 160.000 ms 155.900 ms 149.458 ms 160.000 ms  9
+
+underruns         9 of 10 turns, 116 events, 53.761 s total gap  (engine 113 events / 52.931 s)
