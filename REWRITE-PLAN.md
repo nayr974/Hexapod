@@ -123,10 +123,18 @@ processes that can wedge, OOM, or need a different CUDA stack.
 
 Task 02 measured what two engines cost on GB10. There is no MPS or MIG, so
 two CUDA contexts time-slice, and a busy Tier B roughly doubles Tier A's
-prefill time for the interactive turn. The second process earns its place
-only if its duty cycle is low; the ambient cadence and reply lengths, not
-the model, set that. Engines start sequentially: a simultaneous start sizes
-the second engine's KV pool against a half-loaded first engine and fails.
+prefill time for the interactive turn. Task 03 found the layout that works:
+the floor classifier alone on Tier B, at a 2 percent duty cycle, costs the
+interactive turn 0.2 s; the appraiser and the gist stay on Tier A, where
+the scheduler folds them into its own steps. Cutting the ambient cadence or
+reply length with everything on Tier B did not help, because Tier B being
+busy at all is the cost. So `vllm-b` carries the floor classifier and other
+sub-second verdicts only, and every ambient consumer with a multi-second
+reply goes to Tier A at priority 1. Engines start sequentially: a
+simultaneous start sizes the second engine's KV pool against a half-loaded
+first engine and fails. Any further CUDA context, STT and TTS included, is
+subject to the same tax and must be measured against the interactive turn
+before it is admitted (task 04).
 
 ### 3.1 The two bodies
 
@@ -314,7 +322,14 @@ Keep as rules, re-implement:
   1,000 uncached tokens. The hybrid model caches in 1,600-token blocks, so
   the stable prefix must end on a block boundary and the volatile tail must
   be as short as the rules allow. Uncached tokens per turn is a budgeted
-  number, not an outcome (task 03).
+  number, not an outcome. Task 03 priced it: about 1 ms of TTFT per
+  uncached token on this box, from pairs that share no run. Aligning the
+  stable prefix to the 1,600-token block and cutting the tail to 500 tokens
+  took the turn from 4,125 uncached tokens to 2,214 and TTFT from 3.1 s to
+  2.2 s; with no speculator the last block caches too, 898 uncached tokens
+  and 1.0 s TTFT. The budget for the brain is therefore: stable prefix
+  padded to a block boundary, volatile tail at or under 500 tokens, and the
+  tail's contents (room, self, recall, clock, user text) sized to that.
 - The 04:00 reset as a boundary, not a delete.
 - The scheduler rules: misfire policy per job, after-guards, boot catch-up
   that skips jobs killed mid-run, one instance per job, wall-clock caps.
@@ -681,7 +696,7 @@ waits for hardware and can run its firmware and sim tracks at any time.
 | Adding an H.264 branch wedges the Reachy's camera pipeline | MJPEG branch over the USB Ethernet link, which has the bandwidth; or the Pi keeps a lores tee for the Coral tracker and streams a lower rate to the GX10 for identity only. |
 | Gaze over the link is worse than the Pi's local loop | Coral tracker on the Pi behind the flag; the body voices accept either source. |
 | NeMo will not build on arm64 for the diarizer | It is a nice to have; ship without it, the protocol fields stay. |
-| Two vLLM processes contend for memory or thermal headroom | Measured in tasks 01 and 02. All on Tier A: the floor classifier needs a 3 s deadline. Split: the floor classifier passes 1 s with margin, but a busy Tier B costs the interactive turn 1.6 s of TTFT (+49 %) because the two contexts time-slice. Memory and heat were not the problem; GPU time is. The levers are Tier B's duty cycle (ambient cadence, reply length, which streams it carries) and the interactive turn's uncached tokens; task 03 measures them. |
+| Two vLLM processes contend for memory or thermal headroom | Measured in tasks 01 to 03. All on Tier A: the floor classifier needs a 3 s deadline. Full split: the floor classifier passes 1 s, but a busy Tier B costs the interactive turn 1.6 s of TTFT because the two contexts time-slice. Resolved layout (task 03 r6): only the floor classifier on Tier B, appraiser and gist on Tier A, aligned prefix, 500-token tail: floor p95 0.38 s and interactive TTFT p50 2.2 s with the MTP drafter, 1.0 s without it. Memory and heat were never the problem; GPU time is. |
 | Home LAN flaps while the robot roams | Integrations are probe-gated with backoff; nothing in the turn path awaits them. Tested as a path, not hoped. |
 | The rewrite drifts in behaviour | The replay harness is the gate on every phase; if a decision differs, the rule doc or the code is wrong and one of them is fixed before moving on. |
 
@@ -705,8 +720,22 @@ Recorded so they are not re-litigated. Each can be reopened with a reason.
     forwarding `priority` changed nothing at the robot's load because the
     engine never queues; it stays because it is free. Task 02: the second
     process clears the floor deadline and costs the interactive turn 1.6 s
-    while Tier B is busy. The split stands; the ambient duty cycle and the
-    uncached prefix are the levers, measured in task 03.)
+    while Tier B is busy. Task 03: Tier B carries only the floor classifier
+    and other sub-second verdicts; the multi-second ambient consumers stay
+    on Tier A. With that, an aligned prefix and a 500-token tail, both
+    budgets are met.)
+16. The interactive engine's speculative decoder is chosen by reply
+    length, not by decode rate. Task 03 measured that on this box the MTP
+    drafter keeps the last 1,600-token prefix block out of the cache and
+    costs 1.2 s of TTFT for 3 tok/s of decode; the two finish level at
+    about 45 output tokens. Spoken replies are consumed by TTS at roughly
+    3 tok/s, so decode above that rate is not heard, and the turn engine's
+    tool-call iterations are short. Decided by Ryan, 2026-09-05: the focus
+    is time to first audio, so a second off TTFT beats 3 tok/s of decode.
+    Tier A runs without a speculator for the interactive path; the nightly
+    window may restart with one. This is a stance, not a tuning: it holds
+    for whatever model sits in the slot, and nothing is tuned further until
+    the model question is reopened.
 9. The voice gateway is a brain module, not a process.
 10. Perception writes through the brain's store socket, owns gaze, and
     ingests both the head stream and the body depth camera.

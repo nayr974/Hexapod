@@ -281,9 +281,30 @@ with DSpark speculative decoding over the 200G ConnectX-7 direct cable:
 | Aggregate | ~120 tok/s at 12 seats, ~170 ceiling | ~85 tok/s at 10 |
 | Prefix-cache hit on agent workloads | 92.6 % | similar |
 | Per-turn cost for a 2 to 3k-token spoken tail | 1.2 to 1.7 s | ~0.6 s |
-| Vision | V4-Flash-Vision-Exp weights released 2026-08-31, no local serving support yet | native |
+| Vision | V4-Flash-Vision-Exp weights released 2026-08-31. Correction 2026-09-04: a community port serves it on two Sparks at TP=2 with the model's own ViT inside a patched vLLM 0.21 image, NVFP4 MLA KV, 1M context, DSpark n=5; reported single-stream decode 34.6 tok/s prose, 64.2 code, 67.6 mean, prefill 1,513 tok/s at 8k and 2,639 at 100k, a 336 px image answered in 1.03 s; five bind-mounted patch files, one of which halves decode silently if omitted (tonyd2wild, GitHub, updated 2026-08-31; community numbers, not measured here) | native |
 | Peak SoC temperature on an open desk | 96.7 °C | lower |
 | Known failure modes | ConnectX-7 link wedge needing cold boot; shared-memory deadlock at 16 seats | routine |
+
+A second candidate for the pair, added 2026-09-04 from the NVIDIA Spark
+forum (one user, miken, thread 382041, post 5; community numbers, not
+measured here): **GLM-5.3-Flash**, a frontier-class MoE (about 320B total,
+18B active per the companion thread), as `Intel/GLM-5.3-Flash-W4A16-AutoRound`
+(4-bit GPTQ, 82 GiB of weights) on two Sparks at TP=2 under a vLLM
+development build with FP8 KV and the DFlash2 drafter. Reported: cold
+prefill 1,405 tok/s; decode at concurrency 1 of 23 to 25 tok/s on prose, 52
+on code, 39 on structured output; 26 to 75 tok/s per stream under an 8-way
+load; a cached 32k-context turn at 0.7 s TTFT with 99 % prefix hits; 524k
+context; a tool-calling bench score of 90 out of 100; 10 minutes to boot.
+Against the single-box numbers this repo measured for Qwen3.8-27B (tasks 01
+to 03: prefill 1,260 to 1,965 tok/s, decode 13.6 tok/s at 15k context and 24
+at short context, 2.2 s TTFT on the best layout), the pair matches or beats
+the 27B on speed while running a far more capable model. Together with the V4 Flash Vision port in the table above, the pair now has
+two frontier-class candidates with vision or tool-calling evidence on
+record. That is the strongest argument yet for option 2 below, and it
+depends on the bare-board mass in section 9 and on the power and heat
+costs that have not changed. Both recipes run patched or pre-release vLLM
+builds in containers with hand-applied fixes; the bench in next-step 8
+must record every patch the way task 01 recorded flags.
 
 Single-box V4 Flash also exists: a 3-bit pruned EXL3 checkpoint at 99.5 GB
 runs on one GB10 at 44 to 47 tok/s with DSpark and ~625 tok/s prefill,
@@ -394,6 +415,13 @@ produces legs, and the Teensy's limits override everything above it.
 ### 7.3 GX10 mounting notes
 
 - 150 x 150 x 51 mm, 1.2 kg, 240 W USB-C PD input.
+- Ryan's observation, 2026-09-04: most of that mass is the thick metal
+  chassis, which is not part of the cooling path, and it opens with four
+  screws. A custom mount carrying the bare board and its cooler could put
+  both GX10s on the robot for less than one cased unit. Unmeasured; see
+  section 9. Things to check when it is opened: whether the shell forms
+  the blower's intake or exhaust duct, where the Wi-Fi antennas live,
+  what the shell grounds, and how the QSFP and USB-C ports are supported.
 - Give it ducted airflow. Thermal capping at 100 W is a documented failure
   mode in enclosures.
 - Use powered USB-C hubs; the ports are not specified for sustained
@@ -464,8 +492,19 @@ contexts time-slice. The interactive TTFT is the prefill of about 4,100
 uncached tokens, so the two levers are the ambient duty cycle on the second
 process and the uncached token count of the interactive prompt; task 03
 measures both. On the drafter, DFlash2 tied MTP on prose and won on code by
-1.6 to 1.8x, and Tier A was left on it; its output quality is unmeasured
-and the MTP drafter is one flag away. The NGC vLLM container works on this
+1.6 to 1.8x; its output quality is unmeasured.
+
+Task 03 (`docs/results/03-layout-and-prefix-levers.md`) found the layout and
+the prompt shape that meet both budgets. Floor classifier alone on the
+second process, appraiser and gist on Tier A, stable prefix padded to the
+1,600-token block, volatile tail 500 tokens: floor TTFT p95 0.38 s,
+interactive TTFT p50 2.2 s with the MTP drafter and 1.0 s without it, at
+9.2 tok/s decode. One uncached token costs about 1 ms of TTFT here, and the
+drafter keeps the last prefix block out of the cache, so it trades 1.2 s of
+TTFT for 3 tok/s; the two finish level at about 45 output tokens. Raising
+the scheduler's batched-token limit made TTFT worse. Cutting ambient
+cadence or reply length did not help while those streams shared the second
+process. Tier A is back on MTP n=3 pending a drafter decision. The NGC vLLM container works on this
 box through CDI with no daemon change and is a tested fallback, 5 % slower
 on prose than the native 0.28.0 venv.
 
@@ -580,7 +619,15 @@ has been present is the single largest runtime lever.
    one box versus two on the robot.
 9. **Single-leg rig doubles as the actuator identification rig**: log step
    responses at the chosen soft gains for the Isaac Lab actuator model.
-10. Rejected but worth remembering: a wheeled or tracked base with the same
+10. **Weigh a bare GX10.** Open one (four screws), weigh the board with its
+    cooler against the cased unit, and note what the shell does for airflow,
+    antennas and grounding. If two bare boards weigh less than one cased
+    box, the mass cascade in section 6.3 that argued against the pair on
+    the robot disappears, and tasks 02 and 03 give a second reason for the
+    pair: on one box a busy second engine time-slices the GPU and costs the
+    interactive turn up to 1.6 s of TTFT; a second GPU removes that
+    entirely. Power and heat remain, as section 6.3 says.
+11. Rejected but worth remembering: a wheeled or tracked base with the same
    sensors is ~$800, has several times the runtime, and needs no torque
    engineering. The hexapod is a deliberate choice for terrain and character.
 
@@ -634,6 +681,8 @@ Second box, V4 Flash, simulation, power station:
 - V4-Flash-Vision-Exp, Spark status: https://forums.developer.nvidia.com/t/deepseek-v4-flash-vision-exp-is-released-as-open-weights/381911
 - Dual Spark NCCL bandwidth reality: https://multimodalflow.net/en/blog/dgx-spark-dual-node-nccl-rdma/
 - ASUS GX10 ConnectX-7 and stacking: https://www.asus.com/us/support/faq/1056142/
+- GLM-5.3-Flash W4A16 on two Sparks: https://forums.developer.nvidia.com/t/intel-glm-5-3-flash-w4a16-autoround/382041/5
+- DeepSeek V4 Flash Vision Exp on two Sparks, DSpark, 1M context: https://github.com/tonyd2wild/DeepSeek-v4-Flash-Vision-Exp-DSpark-1M-NVFP4-KV-2x-DGX-Spark
 - Isaac Sim and Isaac Lab on DGX Spark: https://learn.arm.com/learning-paths/laptops-and-desktops/dgx_spark_isaac_robotics/
 - Newton on GB10, PhysX GPU workaround: https://github.com/isaac-sim/IsaacLab/issues/4813
 - Newton physics engine: https://github.com/newton-physics/newton

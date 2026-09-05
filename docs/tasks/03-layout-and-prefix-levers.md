@@ -83,7 +83,10 @@ Diff both scripts against task 02's copies in the results file.
 
 ## Part B: the runs
 
-All runs: 30 minutes, `--priority-mode send`, thinking off on every stream,
+Screening runs r0 to r5 are 10 minutes each; r6 and r7 are 30 minutes. The
+effects are large (a 1.6 s TTFT shift, a 100 versus 0 percent miss rate)
+and 18 scored interactive turns resolve them; only the candidate needs to
+show it holds. All runs: `--priority-mode send`, thinking off on every stream,
 `bench/01/warmup.py` against each server after any restart, the 1 Hz
 sampler from `bench/02/gpu_sample.sh`, and the minute-29 snapshot, exactly
 as task 02 Part D did. Use `bench/02/run_part_d.sh` or a copy under
@@ -130,6 +133,18 @@ default unset so `STEP` 1 to 8 stay byte-identical on a dry run), warm up,
 and repeat r6 as `r7-batched-8192`. Record the KV pool change and the
 interactive TTFT delta. Leave Tier A on whichever of r6 and r7 had the lower
 interactive TTFT p50, and record which.
+
+## Part C2: the drafter's share of the uncached tokens
+
+Added 2026-09-04 after r6. Task 01 measured that with the MTP drafter the
+last complete 1,600-token block of the prefix is never served from cache,
+which would be about 1,600 of r6's 2,214 uncached tokens. Two 10-minute
+runs on the r6 configuration, Tier A restarted each time, in the same
+one-row table: `r8-no-spec` with no speculative config at all (add a
+`NO_SPEC=1` override to `bench/01/vllm/serve.sh` that drops step 4's flag,
+default unset), and `r9-dflash2` on `STEP=8`. Record uncached tokens p50,
+interactive TTFT p50 and interactive decode p50 for each, and state in one
+sentence what the drafter costs in TTFT against what it returns in decode.
 
 ## Part D: leave the box in a known state
 

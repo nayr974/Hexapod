@@ -33,9 +33,19 @@ in short form.
   through CDI with no sudo; the NGC container is a tested fallback only;
   Tier A was left on DFlash2 with quality unmeasured. Ryan has said the
   Tier B model is a placeholder and model choice is not to be optimized now.
-- Task 03 is `docs/tasks/03-layout-and-prefix-levers.md`: the structural
-  levers with the same load generator and whatever models are loaded. STT
-  is task 04 because it needs a recorded corpus from Ryan.
+- Task 03 is done (commit 0560645, 2026-09-05) and reviewed. Headlines:
+  the floor classifier alone on Tier B costs the interactive turn 0.2 s and
+  clears its deadline; ambient consumers stay on Tier A; an aligned prefix
+  and a 500-token tail cut uncached tokens from 4,125 to 2,214; one uncached
+  token costs about 1 ms of TTFT; with no speculator the turn is 1.0 s TTFT
+  at 9.2 tok/s against 2.2 s and 12.3 tok/s with MTP, crossover about 45
+  output tokens; a larger batched-token limit made TTFT worse. Tier A is on
+  plain STEP=7 (MTP n=3), Tier B unchanged. Written into REWRITE-PLAN 3,
+  6.1, 9, 10 (new decision 16, pending Ryan) and DESIGN-SUMMARY 8.
+- Task 04 is `docs/tasks/04-stt-bakeoff.md`: the STT engines on arm64
+  with a public read-speech corpus as the instrument, plus the contention
+  cost of a third CUDA context on the interactive turn. Ryan's own recorded
+  corpus is the confirmation step and is not blocking.
 
 ## The worker
 
@@ -108,7 +118,10 @@ a measured number replaces a community one:
 
 Then write task 02.
 
-## Task 04, sketched
+## Task 05, sketched
+
+TTS bake-off, then the head link. (The STT text below is superseded by
+`docs/tasks/04-stt-bakeoff.md` and kept for the corpus notes.)
 
 STT bake-off, per `REWRITE-PLAN.md` 6.2 table. Candidates: parakeet.cpp
 with the nemotron streaming 0.6B plus TDT rescore on an arm64 ggml-cuda
@@ -137,7 +150,12 @@ on the Reachy, RTP to the GX10, NVDEC, gaze round-trip latency).
 - The GNOME remote-desktop session on gx10-1 held `gnome-shell` above
   400 % CPU for 14 hours through task 02; every absolute tok/s in tasks 01
   and 02 is depressed by an unknown amount. Ryan logged it out on
-  2026-09-04 before task 03.
+  2026-09-04 before task 03, and task 03's box was clean.
+- Weigh a bare GX10 board against the cased unit (DESIGN-SUMMARY 9, item
+  10). This gates the pair-on-robot option, which now has two frontier
+  candidates on record (DESIGN-SUMMARY 6.3).
+- Record a speech corpus for task 04's confirmation step: see the brief's
+  "Ryan's parts".
 - Ask Memory Express about sale inclusion for the GX10 (may be moot now).
 
 ## Things this session learned the hard way
