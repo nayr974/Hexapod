@@ -1,0 +1,2 @@
+run=r3-short-replies loadgen_pid=1566995 gpu_sample_pid=1566941 driver_start=2026-09-05T00:58:21+00:00 duration=1800 extra_args=--floor-deadline 30 --tier-b-base-url http://127.0.0.1:8004/v1 --tier-b-model tier-b --ambient-max-tokens 24 --scene-max-tokens 40
+END_ISO=2026-09-05T01:29:22+00:00 loadgen_rc=0

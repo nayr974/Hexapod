@@ -1,0 +1,34 @@
+=== box state BEFORE for r9-dflash2 ===
+=== date -Is ===
+2026-09-05T03:37:47+00:00
+=== uptime ===
+ 03:37:47 up 22:07,  3 users,  load average: 1.13, 0.97, 0.92
+=== ps aux --sort=-%cpu | head -5   (%CPU is a LIFETIME AVERAGE) ===
+USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+ryan       42271  263  0.5 8018740 704208 ?      Ssl  Sep04 3483:02 /usr/bin/gnome-shell
+ryan     2043761 92.1  2.6 95032448 3428300 ?    Sl   03:33   3:38 VLLM::EngineCore
+ryan     2043553 11.2  2.8 24285672 3600172 ?    Ssl  03:33   0:28 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --speculative-config {"method":"dflash","model":"z-lab/Qwen3.8-27B-DFlash2","revision":"50307d4c4cde6860d4eee73e2547cd786fe8e8a4","num_speculative_tokens":7} --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt {"image":4}
+ryan       42621  7.6  0.1 17031228 167364 ?     Ssl  Sep04 101:30 /usr/libexec/gnome-remote-desktop-daemon --handover
+=== top -bn1 | head -12   (instantaneous) ===
+top - 03:37:47 up 22:07,  3 users,  load average: 1.13, 0.97, 0.92
+Tasks: 503 total,   1 running, 502 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.0 us,  0.5 sy,  0.0 ni, 99.5 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem : 124545.9 total,   1418.9 free,  97101.3 used,  27318.6 buff/cache     
+MiB Swap:  16384.0 total,  13991.3 free,   2392.7 used.  27444.6 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  43558 ryan      20   0   11.4g 425644 166952 S   9.1   0.3  63:44.43 firefox
+2043761 ryan      20   0   90.6g   3.3g 677036 S   9.1   2.7   3:38.84 VLLM::E+
+2045101 ryan      20   0   25424   5120   3032 R   9.1   0.0   0:00.01 top
+      1 root      20   0   23696  12300   7732 S   0.0   0.0   0:06.12 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.26 kthreadd
+=== gnome-shell alone, top -bn2 -d 1 (2nd sample = instantaneous) ===
+MiB Mem : 124545.9 total,   1411.6 free,  97108.6 used,  27318.6 buff/cache     
+MiB Swap:  16384.0 total,  13991.3 free,   2392.7 used.  27437.4 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  41064 gdm       20   0 4020204  84864  51412 S   0.0   0.1   1:23.17 gnome-s+
+  42271 ryan      20   0 8018740 704208 144636 S   0.0   0.6     58,03 gnome-s+
+=== gnome-shell, /proc utime+stime delta over 1 s, % of ONE core ===
+pid 41064 (gdm) 0.0 % of one core
+pid 42271 (ryan) 0.0 % of one core

@@ -1,0 +1,17 @@
+### versions  2026-09-04T22:58:50+00:00
+$ uname -r
+6.17.0-1032-nvidia
+$ nvidia-smi --query-gpu=driver_version,name,compute_cap --format=csv,noheader
+580.173.02, NVIDIA GB10, 12.1
+$ nvcc --version | tail -2
+Cuda compilation tools, release 13.0, V13.0.88
+Build cuda_13.0.r13.0/compiler.36424714_0
+$ /home/ryan/venvs/vllm/bin/python -V
+Python 3.12.14
+$ /home/ryan/venvs/vllm/bin/pip show vllm | head -2
+$ /home/ryan/venvs/vllm/bin/python -c 'import torch;print(torch.__version__)'
+2.13.0+cu130
+$ lsb_release -ds
+Ubuntu 24.04.4 LTS
+$ /home/ryan/venvs/vllm/bin/python -c 'import vllm;print(vllm.__version__)'
+0.28.0

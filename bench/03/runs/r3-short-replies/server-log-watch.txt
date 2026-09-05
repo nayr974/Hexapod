@@ -1,0 +1,11 @@
+# server log growth and error grep for r3-short-replies
+# before: bench/03/logs/vllm-a-step7.log=2157 lines, bench/02/logs/vllm-b-restored.log=841 lines
+# after:  2538 / 1425
+
+== tier-a (bench/03/logs/vllm-a-step7.log), lines 2158..2538 ==
+$ tail -n +2158 bench/03/logs/vllm-a-step7.log | grep -inE 'error|traceback|out of memory|oom|cuda error|abort|exception|restart|preempt'
+(no matches)
+
+== tier-b (bench/02/logs/vllm-b-restored.log), lines 842..1425 ==
+$ tail -n +842 bench/02/logs/vllm-b-restored.log | grep -inE 'error|traceback|out of memory|oom|cuda error|abort|exception|restart|preempt'
+(no matches)

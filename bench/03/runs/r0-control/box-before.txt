@@ -1,0 +1,29 @@
+=== box state BEFORE for r0-control ===
+=== date -Is ===
+2026-09-04T23:18:58+00:00
+=== uptime ===
+ 23:18:58 up 17:48,  3 users,  load average: 0.39, 0.45, 1.28
+=== ps aux --sort=-%cpu | head -5   (%CPU is a LIFETIME AVERAGE) ===
+USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+ryan       42271  326  0.5 8018740 704912 ?      Ssl  05:33 3482:39 /usr/bin/gnome-shell
+ryan     1224552 21.3  2.4 91295388 3067600 ?    Sl   23:00   4:01 VLLM::EngineCore
+ryan       42621  9.5  0.1 17031228 168700 ?     Ssl  05:33 101:16 /usr/libexec/gnome-remote-desktop-daemon --handover
+ryan       43558  5.8  0.3 11930696 383632 ?     Sl   05:33  62:38 /snap/firefox/8815/usr/lib/firefox/firefox https://github.com/login/oauth/authorize?client_id=3a723b10ac5575cc5bb9&scope=repo%20user%20workflow&state=2faf2a8b-42e6-4919-bfec-38da3f29a627
+=== top -bn1 | head -12   (instantaneous) ===
+top - 23:18:58 up 17:48,  3 users,  load average: 0.39, 0.45, 1.28
+Tasks: 502 total,   1 running, 501 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.0 us,  0.5 sy,  0.0 ni, 99.5 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem : 124545.9 total,   1473.5 free,  96340.2 used,  28540.4 buff/cache     
+MiB Swap:  16384.0 total,  14816.7 free,   1567.3 used.  28205.7 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+1177096 ryan      20   0   47.7g   2.8g 632196 S   9.1   2.3   3:26.29 VLLM::E+
+1224552 ryan      20   0   87.1g   2.9g 658932 S   9.1   2.4   4:01.55 VLLM::E+
+1228627 ryan      20   0   25424   5184   3096 R   9.1   0.0   0:00.01 top
+      1 root      20   0   23696  12256   7704 S   0.0   0.0   0:05.50 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.20 kthreadd
+=== gnome-shell alone, top -bn2 -d 1 (2nd sample = instantaneous) ===
+MiB Swap:  16384.0 total,  14816.7 free,   1567.3 used.  28205.7 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  41064 gdm       20   0 4020204  84264  51592 S   1.0   0.1   1:05.36 gnome-s+

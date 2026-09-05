@@ -8,6 +8,10 @@
 #   DRY_RUN=1 STEP=7 ./serve.sh     # print the command, run nothing
 #   SPEC_CONFIG='{"method":"mtp","num_speculative_tokens":5}' ./serve.sh
 #                                   # step 4's --speculative-config, overridden (task 02 Part E)
+#   MAX_NUM_BATCHED_TOKENS=8192 ./serve.sh
+#                                   # + --max-num-batched-tokens, EVERY step (task 03 Part C)
+#   NO_SPEC=1 STEP=7 ./serve.sh     # step 4's --speculative-config DROPPED entirely,
+#                                   # i.e. no speculative decoding (task 03 Part C, r8)
 #
 # RUNTIME=native is the default and is what every recorded measurement used.
 # RUNTIME=docker was UNTESTED documentation from task 01 (ryan was not in the docker
@@ -112,6 +116,29 @@ fi
 
 SPEC_CONFIG="${SPEC_CONFIG:-$SPEC_CONFIG_DEFAULT}"
 
+# --- NO_SPEC (task 03 Part C, r8-no-spec) ------------------------------------
+# NO_SPEC=1 drops step 4's --speculative-config ENTIRELY, so the engine runs with no
+# speculative decoding at all. SPEC_CONFIG cannot express that: vLLM 0.28.0 has no
+# "method":"none", and an empty value is a parse error.
+#
+#   NO_SPEC=1 STEP=7 ./serve.sh     # step 7 minus the speculator
+#
+# Why it exists: every speculative run in tasks 01-02 is also a run whose last
+# complete attention block is never served from the prefix cache (task 01), and
+# task 03 Part C needs the speculator's TTFT cost separated from its decode gain.
+#
+# Unset (0) by default, exactly like MAX_NUM_BATCHED_TOKENS below, so STEP 1..8 stay
+# BYTE-IDENTICAL to task 01's ladder on a dry run -- verified in
+# bench/03/logs/serve-dryrun-nospec/ against bench/03/logs/serve-dryrun-after/.
+#
+# It applies at STEP>=4 only (below that step 4 never fires) and it also suppresses
+# step 8's DFlash2 config, since step 8's whole effect is the SPEC_CONFIG_DEFAULT
+# swap above: NO_SPEC=1 STEP=8 is step 8 with no drafter, i.e. the same command line
+# as NO_SPEC=1 STEP=7. DROP_FLAGS='--speculative-config' does the same thing
+# subtractively; NO_SPEC is kept as the named knob because it reads at the call site
+# and because DROP_FLAGS' look-ahead rule is a Part G mechanism for a foreign engine.
+NO_SPEC="${NO_SPEC:-0}"
+
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 LOGDIR="$REPO_ROOT/bench/01/logs"
 LOG="${LOG:-$LOGDIR/vllm-step${STEP}.log}"
@@ -141,7 +168,7 @@ step_flags() {
     1) printf '%s\0' --max-model-len 65536 --max-num-seqs 8 ;;
     2) printf '%s\0' --enable-prefix-caching ;;
     3) printf '%s\0' --scheduling-policy priority ;;
-    4) printf '%s\0' --speculative-config "$SPEC_CONFIG" ;;   # default = {"method":"mtp","num_speculative_tokens":3}; override with SPEC_CONFIG
+    4) [ "$NO_SPEC" = "1" ] || printf '%s\0' --speculative-config "$SPEC_CONFIG" ;;   # default = {"method":"mtp","num_speculative_tokens":3}; override with SPEC_CONFIG, remove with NO_SPEC=1
     5) printf '%s\0' --kv-cache-dtype fp8 ;;
     6) printf '%s\0' --enable-auto-tool-choice --tool-call-parser qwen3_coder ;;
     7) printf '%s\0' --limit-mm-per-prompt '{"image":4}' ;;
@@ -156,6 +183,29 @@ ARGS=("${BASE[@]}")
 for s in $(seq 1 "$STEP"); do
   while IFS= read -r -d '' f; do ARGS+=("$f"); done < <(step_flags "$s")
 done
+
+# --- MAX_NUM_BATCHED_TOKENS (task 03 Part C) ---------------------------------
+# Every speculative run in tasks 01 and 02 logged that max_num_scheduled_tokens was
+# clamped to 2048 by the speculative config, with vLLM itself suggesting a larger
+# --max-num-batched-tokens. Task 03 Part C A/Bs 8192 on top of the r6 configuration
+# (r7-batched-8192) and records the KV pool change and the interactive TTFT delta:
+#   MAX_NUM_BATCHED_TOKENS=8192 STEP=7 ./serve.sh
+#
+# Unset by default, exactly as SPEC_CONFIG is inert below STEP 4, so STEP 1..8 stay
+# BYTE-IDENTICAL to task 01's ladder on a dry run. Verified both ways in
+# bench/03/logs/serve-dryrun-before/ vs serve-dryrun-after/.
+#
+# It is deliberately NOT a ladder step: it applies to EVERY step, and to both the
+# native and the docker branch, because it is a knob to be A/B'd on top of whatever
+# step is being served, not a rung task 01 measured. Appended here, BEFORE the
+# DROP_FLAGS filter, so an older engine that rejects it can have it dropped like any
+# other flag, and so both run_native and run_docker pick it up from "${ARGS[@]}".
+#
+# The brace pitfall recorded for SPEC_CONFIG above does not bite here only because
+# the value is a bare integer: `${MAX_NUM_BATCHED_TOKENS:-}` has no `}` inside the
+# expansion. Never give this a default that contains one.
+MAX_NUM_BATCHED_TOKENS="${MAX_NUM_BATCHED_TOKENS:-}"
+[ -n "$MAX_NUM_BATCHED_TOKENS" ] && ARGS+=( --max-num-batched-tokens "$MAX_NUM_BATCHED_TOKENS" )
 
 # --- DROP_FLAGS (task 02 Part G) ---------------------------------------------
 # Space-separated list of long options to REMOVE from the assembled command line,

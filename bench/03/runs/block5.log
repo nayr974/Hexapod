@@ -1,0 +1,73 @@
+[2026-09-05T03:16:08+00:00] BLOCK5 START (old tier-a pid 1882112)
+=== Tier A restart: nospec ===
+=== date -Is ===
+2026-09-05T03:16:08+00:00
+=== overrides: GPU_MEM_UTIL=0.50 STEP=7 NO_SPEC=1 ===
+=== tier B /health BEFORE: 200 ===
+=== old Tier A, before the kill ===
+    PID                  STARTED     ELAPSED COMMAND
+1882112 Sat Sep  5 02:36:49 2026       39:19 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --r
+=== free -h before kill ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        94Gi       1.5Gi       452Mi        26Gi        26Gi
+Swap:           15Gi       2.3Gi        13Gi
+=== kill 1882112  (2026-09-05T03:16:08+00:00) ===
+=== pid 1882112 gone after 2 s (2026-09-05T03:16:10+00:00) ===
+=== :8000 free after 2 s ===
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*    users:(("vllm",pid=1176880,fd=43))           
+=== free -h after kill, before launch ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        29Gi        66Gi       253Mi        26Gi        92Gi
+Swap:           15Gi       2.3Gi        13Gi
+=== launch (2026-09-05T03:16:10+00:00) ===
+COMMAND-LINE: env NO_SPEC=1 GPU_MEM_UTIL=0.50 STEP=7 DETACH=1 LOG=bench/03/logs/vllm-a-step7-nospec.log bench/01/vllm/serve.sh
+detached: pgid 1974155 -> bench/03/logs/vllm-a-step7-nospec.log
+  t+30s health=000000
+  t+61s health=000000
+  t+91s health=000000
+  t+121s health=000000
+  t+151s health=000000
+  t+181s health=000000
+  t+211s health=000000
+  t+241s health=000000
+  t+270s health=000000
+=== /health 200 at t+290s (2026-09-05T03:21:00+00:00); launched 2026-09-05T03:16:10+00:00 ===
+TIME_TO_READY_S=290
+NEW_TIER_A_PID=1974155
+    PID    PPID                  STARTED     ELAPSED COMMAND
+1974155    3720 Sat Sep  5 03:16:10 2026       04:49 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-
+=== /proc/1974155/cmdline ===
+/home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt {"image":4} 
+=== COMMAND line from bench/03/logs/vllm-a-step7-nospec.log ===
+18:COMMAND: /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt \{\"image\":4\} 
+=== KV pool / concurrency / batched-tokens lines from bench/03/logs/vllm-a-step7-nospec.log ===
+74:(EngineCore pid=1974383) INFO 09-05 03:20:17 [gpu_worker.py:578] Available KV cache memory: 33.14 GiB
+76:(EngineCore pid=1974383) INFO 09-05 03:20:17 [kv_cache_utils.py:1869] GPU KV cache size: 944,810 tokens, Maximum concurrency for 65,536 tokens per request: 14.42x
+89:(EngineCore pid=1974383) INFO 09-05 03:20:42 [gpu_worker.py:804] Free memory on device (89.67/121.63 GiB) on startup. Desired GPU memory utilization is (0.5, 60.81 GiB). Actual usage is 25.34 GiB for consumed memory (weights + non-torch), 2.33 GiB for peak activation, and 0.18 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=35236910592` (32.82 GiB) to fit into requested memory, or `--kv-cache-memory=66224629248` (61.68 GiB) to fully utilize gpu memory. Current kv cache memory in use is 33.14 GiB.
+=== the max_num_scheduled_tokens 2048 warning, present or gone ===
+GONE (no 'max_num_scheduled_tokens is set to 2048' line in bench/03/logs/vllm-a-step7-nospec.log)
+(no max_num_scheduled_tokens line at all)
+=== errors in bench/03/logs/vllm-a-step7-nospec.log ===
+=== free -h after ready ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        92Gi       5.0Gi       334Mi        26Gi        29Gi
+Swap:           15Gi       2.3Gi        13Gi
+=== tier B /health AFTER: 200 ===
+1176880 Fri Sep  4 22:00:35 2026    05:20:24
+=== done 2026-09-05T03:21:00+00:00 ===
+[2026-09-05T03:21:13+00:00] warmup-a rc=0
+[2026-09-05T03:21:17+00:00] warmup-b rc=0
+[2026-09-05T03:21:17+00:00] health 8000 = 200
+[2026-09-05T03:21:17+00:00] health 8004 = 200
+[2026-09-05T03:21:17+00:00] warmup skipped (WARM=0); both servers already warm, no restart since
+[2026-09-05T03:21:21+00:00] box-before.txt written
+[2026-09-05T03:21:21+00:00] starting gpu_sample.sh 660 -> /home/ryan/Repos/Hexapod/bench/03/runs/r8-no-spec/gpu.csv
+[2026-09-05T03:21:22+00:00] starting loadgen (duration 600) args: --floor-deadline 30 --tier-b-base-url http://127.0.0.1:8004/v1 --tier-b-model tier-b --route ambient=a --route scene=a --align-prefix 1600 --interactive-tail-tokens 500
+run=r8-no-spec loadgen_pid=1976244 gpu_sample_pid=1976190 driver_start=2026-09-05T03:21:22+00:00 duration=600 extra_args=--floor-deadline 30 --tier-b-base-url http://127.0.0.1:8004/v1 --tier-b-model tier-b --route ambient=a --route scene=a --align-prefix 1600 --interactive-tail-tokens 500
+[2026-09-05T03:30:22+00:00] snapshot written
+[2026-09-05T03:31:22+00:00] loadgen exited rc=0
+[2026-09-05T03:32:20+00:00] gpu_sample exited
+[2026-09-05T03:32:23+00:00] box-after.txt written
+[2026-09-05T03:32:23+00:00] done r8-no-spec rc=0
+[2026-09-05T03:32:23+00:00] r8-no-spec rc=0
+[2026-09-05T03:32:23+00:00] BLOCK5 DONE

@@ -1,0 +1,2 @@
+run=r8-no-spec loadgen_pid=1976244 gpu_sample_pid=1976190 driver_start=2026-09-05T03:21:22+00:00 duration=600 extra_args=--floor-deadline 30 --tier-b-base-url http://127.0.0.1:8004/v1 --tier-b-model tier-b --route ambient=a --route scene=a --align-prefix 1600 --interactive-tail-tokens 500
+END_ISO=2026-09-05T03:32:23+00:00 loadgen_rc=0

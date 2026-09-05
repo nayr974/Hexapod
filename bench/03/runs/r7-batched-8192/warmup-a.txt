@@ -1,0 +1,3 @@
+warmup interactive16k status=200  13.02s prompt_tokens=15352 completion_tokens=32
+warmup small        status=200   0.40s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   1.62s prompt_tokens=1041 completion_tokens=24

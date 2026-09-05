@@ -1,0 +1,34 @@
+=== box state BEFORE for r7-batched-8192 ===
+=== date -Is ===
+2026-09-05T02:44:15+00:00
+=== uptime ===
+ 02:44:15 up 21:13,  3 users,  load average: 0.71, 1.13, 0.93
+=== ps aux --sort=-%cpu | head -5   (%CPU is a LIFETIME AVERAGE) ===
+USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+ryan       42271  274  0.5 8018740 704592 ?      Ssl  Sep04 3482:58 /usr/bin/gnome-shell
+ryan     1882312 84.1  2.7 94005520 3481544 ?    Sl   02:37   6:02 VLLM::EngineCore
+ryan       42621  7.9  0.1 17031228 167460 ?     Ssl  Sep04 101:27 /usr/libexec/gnome-remote-desktop-daemon --handover
+ryan     1882112  6.3  2.7 24239596 3555264 ?    Ssl  02:36   0:28 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --speculative-config {"method":"mtp","num_speculative_tokens":3} --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt {"image":4} --max-num-batched-tokens 8192
+=== top -bn1 | head -12   (instantaneous) ===
+top - 02:44:15 up 21:13,  3 users,  load average: 0.71, 1.13, 0.93
+Tasks: 509 total,   1 running, 508 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.4 us,  0.0 sy,  0.0 ni, 98.4 id,  1.2 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem : 124545.9 total,   1431.2 free,  96921.4 used,  27615.0 buff/cache     
+MiB Swap:  16384.0 total,  13991.2 free,   2392.8 used.  27624.5 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  45105 ryan      20   0 6088036 541992  67540 S  10.0   0.4  43:01.37 claude
+1882312 ryan      20   0   89.7g   3.3g 800748 S  10.0   2.7   6:02.46 VLLM::E+
+      1 root      20   0   23696  12300   7732 S   0.0   0.0   0:05.95 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.24 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_wo+
+=== gnome-shell alone, top -bn2 -d 1 (2nd sample = instantaneous) ===
+MiB Mem : 124545.9 total,   1430.2 free,  96922.1 used,  27615.3 buff/cache     
+MiB Swap:  16384.0 total,  13991.2 free,   2392.8 used.  27623.8 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  41064 gdm       20   0 4020204  84536  51412 S   0.0   0.1   1:19.32 gnome-s+
+  42271 ryan      20   0 8018740 704592 145084 S   0.0   0.6     58,02 gnome-s+
+=== gnome-shell, /proc utime+stime delta over 1 s, % of ONE core ===
+pid 41064 (gdm) 1.0 % of one core
+pid 42271 (ryan) 0.0 % of one core

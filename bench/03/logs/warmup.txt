@@ -1,0 +1,122 @@
+### Warm-up  2026-09-04T23:04:09+00:00
+
+$ VLLM_BASE=http://127.0.0.1:8000 SERVED=tier-a /home/ryan/venvs/vllm/bin/python bench/01/warmup.py
+warmup interactive16k status=200   9.54s prompt_tokens=15353 completion_tokens=32
+warmup small        status=200   0.51s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   1.48s prompt_tokens=1041 completion_tokens=24
+exit=0  wall=12 s   at 2026-09-04T23:04:21+00:00
+
+$ VLLM_BASE=http://127.0.0.1:8004 SERVED=tier-b /home/ryan/venvs/vllm/bin/python bench/01/warmup.py
+warmup interactive16k status=200   1.86s prompt_tokens=15353 completion_tokens=26
+warmup small        status=200   0.44s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   1.24s prompt_tokens=1041 completion_tokens=24
+exit=0  wall=4 s   at 2026-09-04T23:04:29+00:00
+
+-- post-warm-up checks  2026-09-04T23:04:39+00:00 --
+$ curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/health
+200
+$ curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8004/health
+200
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        93Gi       1.4Gi       350Mi        27Gi        27Gi
+Swap:           15Gi       1.5Gi        14Gi
+
+-- one 8-token completion on Tier A --
+$ curl -s http://127.0.0.1:8000/v1/chat/completions -H "Content-Type: application/json" -d '{"model":"tier-a","messages":[{"role":"user","content":"Say hello in one short sentence."}],"max_tokens":8,"temperature":0,"chat_template_kwargs":{"enable_thinking":false}}'
+{
+    "id": "chatcmpl-a79ddb571bac5272",
+    "object": "chat.completion",
+    "created": 1788563079,
+    "model": "tier-a",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "Hello!",
+                "refusal": null,
+                "annotations": null,
+                "audio": null,
+                "function_call": null,
+                "reasoning": null
+            },
+            "logprobs": null,
+            "finish_reason": "stop",
+            "stop_reason": null,
+            "token_ids": null,
+            "routed_experts": null
+        }
+    ],
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.28.0-8ae357cc",
+    "usage": {
+        "prompt_tokens": 19,
+        "total_tokens": 22,
+        "completion_tokens": 3,
+        "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+        },
+        "completion_tokens_details": {
+            "reasoning_tokens": 0
+        }
+    },
+    "prompt_logprobs": null,
+    "prompt_token_ids": null,
+    "prompt_text": null,
+    "kv_transfer_params": null,
+    "ec_transfer_params": null,
+    "metrics": null
+}
+
+-- one 8-token completion on Tier B --
+$ curl -s http://127.0.0.1:8004/v1/chat/completions ... {"model":"tier-b", ... "max_tokens":8 ...}
+{
+    "id": "chatcmpl-935876ff2c78fa49",
+    "object": "chat.completion",
+    "created": 1788563080,
+    "model": "tier-b",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "Hello!",
+                "refusal": null,
+                "annotations": null,
+                "audio": null,
+                "function_call": null,
+                "reasoning": null
+            },
+            "logprobs": null,
+            "finish_reason": "stop",
+            "stop_reason": null,
+            "token_ids": null,
+            "routed_experts": null
+        }
+    ],
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.28.0-5352e545",
+    "usage": {
+        "prompt_tokens": 19,
+        "total_tokens": 22,
+        "completion_tokens": 3,
+        "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+        },
+        "completion_tokens_details": {
+            "reasoning_tokens": 0
+        }
+    },
+    "prompt_logprobs": null,
+    "prompt_token_ids": null,
+    "prompt_text": null,
+    "kv_transfer_params": null,
+    "ec_transfer_params": null,
+    "metrics": null
+}

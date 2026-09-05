@@ -1,0 +1,112 @@
+=== task 03 Part D: final box state ===
+=== date -Is ===
+2026-09-05T03:55:09+00:00
+
+=== BOTH SERVERS UP, STARTED SEQUENTIALLY, TIER A FIRST ===
+Tier B (PID 1176880) has been up since 2026-09-04T22:00:35Z and was never restarted in task 03.
+Tier A was restarted four times in Part C, each time ALONE and each time while Tier B
+stayed up and healthy: batched8192 (PID 1882112), nospec (1974155), dflash2 (2043553),
+and the final restore to plain STEP=7 (PID 2076966, ready 03:54:27Z).
+Every one of those restarts is the Tier-A-first half of the sequential rule: Tier A is
+brought up and /health-gated before any load or any Tier B interaction; Tier B was never
+started while Tier A was loading (it was already up, which is the same ordering).
+Tier B's /health was checked 200 immediately before and after each Tier A restart
+(bench/03/logs/tier-a-restart-*.txt).
+
+=== PIDs and start times ===
+    PID    PPID                  STARTED     ELAPSED COMMAND
+1176880    3720 Fri Sep  4 22:00:35 2026    05:54:33 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 8004 --served-model-name tier-b --revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.20 --reasoning-parser qwen3 --max-model-len 16384 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --limit-mm-per-prompt {"image":4} --enable-auto-to
+2076966    3720 Sat Sep  5 03:50:05 2026       05:03 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --speculative-config {"method":"mtp","nu
+
+=== Tier A: /proc/2076966/cmdline ===
+/home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --speculative-config {"method":"mtp","num_speculative_tokens":3} --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt {"image":4} 
+
+=== Tier A: the COMMAND line from bench/03/logs/vllm-a-step7-final.log ===
+COMMAND: /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --speculative-config \{\"method\":\"mtp\"\,\"num_speculative_tokens\":3\} --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt \{\"image\":4\} 
+
+=== Tier A: how it was launched (task 03 Part C, the r6 configuration) ===
+export PATH=/home/ryan/venvs/vllm/bin:$HOME/.local/bin:$PATH
+GPU_MEM_UTIL=0.50 STEP=7 DETACH=1 LOG=bench/03/logs/vllm-a-step7-final.log bench/01/vllm/serve.sh
+  (no MAX_NUM_BATCHED_TOKENS, no NO_SPEC, no SPEC_CONFIG -- MTP n=3, exactly as r0-r6)
+
+=== Tier B: /proc/1176880/cmdline ===
+/home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 8004 --served-model-name tier-b --revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.20 --reasoning-parser qwen3 --max-model-len 16384 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --limit-mm-per-prompt {"image":4} --enable-auto-tool-choice --tool-call-parser qwen3_coder 
+
+=== Tier B: how it was launched (task 02 Part B, untouched by task 03) ===
+GPU_MEM_UTIL=0.20 STEP=7 DETACH=1 LOG=bench/02/logs/vllm-b-restored.log bench/02/vllm-b/serve.sh
+
+=== /health ===
+http://127.0.0.1:8000/health -> 200
+http://127.0.0.1:8004/health -> 200
+
+=== ss -ltnp on 8000/8004 ===
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*    users:(("vllm",pid=1176880,fd=43))           
+LISTEN 0      2048                                  127.0.0.1:8000       0.0.0.0:*    users:(("vllm",pid=2076966,fd=43))           
+
+=== free -h ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        92Gi       2.4Gi       354Mi        27Gi        28Gi
+Swap:           15Gi       2.3Gi        13Gi
+
+=== nvidia-smi ===
+Sat Sep  5 03:55:09 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   45C    P0             11W /  N/A  | Not Supported          |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A           40974      G   /usr/lib/xorg/Xorg                      163MiB |
+|    0   N/A  N/A           41064      G   /usr/bin/gnome-shell                     18MiB |
+|    0   N/A  N/A           42621    C+G   ...c/gnome-remote-desktop-daemon        449MiB |
+|    0   N/A  N/A         1177096      C   VLLM::EngineCore                      19678MiB |
+|    0   N/A  N/A         2077193      C   VLLM::EngineCore                      58480MiB |
++-----------------------------------------------------------------------------------------+
+
+=== uptime ===
+ 03:55:09 up 22:24,  3 users,  load average: 0.79, 0.88, 0.85
+
+=== top -bn1 | head -14 ===
+top - 03:55:09 up 22:24,  3 users,  load average: 0.79, 0.88, 0.85
+Tasks: 498 total,   1 running, 497 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.0 us,  0.5 sy,  0.0 ni, 99.5 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem : 124545.9 total,   2450.8 free,  94932.7 used,  28451.8 buff/cache     
+MiB Swap:  16384.0 total,  13991.0 free,   2393.0 used.  29613.2 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+2078698 ryan      20   0   25424   5120   3032 R   9.1   0.0   0:00.01 top
+      1 root      20   0   23696  12284   7716 S   0.0   0.0   0:06.14 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.26 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_wo+
+      4 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      5 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      6 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+
+=== gnome-shell, /proc utime+stime delta over 1 s, % of ONE core ===
+pid 41064 (gdm) 0.0 % of one core
+pid 42271 (ryan) 1.0 % of one core
+
+=== Tier A KV pool of the final process ===
+(EngineCore pid=2077193) INFO 09-05 03:54:05 [gpu_worker.py:578] Available KV cache memory: 32.78 GiB
+(EngineCore pid=2077193) INFO 09-05 03:54:05 [kv_cache_utils.py:1869] GPU KV cache size: 738,450 tokens, Maximum concurrency for 65,536 tokens per request: 11.27x
+
+=== warm-up after the restore (both servers, rc=0) ===
+warmup interactive16k status=200   9.43s prompt_tokens=15352 completion_tokens=32
+warmup small        status=200   0.51s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   1.35s prompt_tokens=1041 completion_tokens=24
+rc=0
+warmup interactive16k status=200   2.06s prompt_tokens=15352 completion_tokens=32
+warmup small        status=200   0.40s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   1.24s prompt_tokens=1041 completion_tokens=24
+rc=0

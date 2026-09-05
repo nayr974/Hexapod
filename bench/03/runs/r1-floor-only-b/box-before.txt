@@ -1,0 +1,29 @@
+=== box state BEFORE for r1-floor-only-b ===
+=== date -Is ===
+2026-09-04T23:50:00+00:00
+=== uptime ===
+ 23:50:00 up 18:19,  3 users,  load average: 0.34, 0.43, 0.65
+=== ps aux --sort=-%cpu | head -5   (%CPU is a LIFETIME AVERAGE) ===
+USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+ryan       42271  317  0.5 8018740 704608 ?      Ssl  05:33 3482:42 /usr/bin/gnome-shell
+ryan     1224552 35.7  2.4 91356076 3149424 ?    Sl   23:00  17:49 VLLM::EngineCore
+ryan       42621  9.2  0.1 17031228 168560 ?     Ssl  05:33 101:18 /usr/libexec/gnome-remote-desktop-daemon --handover
+ryan       43558  5.7  0.3 11938888 434088 ?     Sl   05:33  62:47 /snap/firefox/8815/usr/lib/firefox/firefox https://github.com/login/oauth/authorize?client_id=3a723b10ac5575cc5bb9&scope=repo%20user%20workflow&state=2faf2a8b-42e6-4919-bfec-38da3f29a627
+=== top -bn1 | head -12   (instantaneous) ===
+top - 23:50:00 up 18:19,  3 users,  load average: 0.34, 0.43, 0.65
+Tasks: 499 total,   2 running, 497 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.0 us,  0.5 sy,  0.0 ni, 99.5 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem : 124545.9 total,   2713.7 free,  96015.3 used,  27114.3 buff/cache     
+MiB Swap:  16384.0 total,  14815.6 free,   1568.4 used.  28530.6 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+1177096 ryan      20   0   47.7g   2.8g 630248 S  20.0   2.3   4:12.20 VLLM::E+
+   1605 dgx-das+  20   0 2801084  17140   8076 S  10.0   0.0   1:29.56 dashboa+
+  45105 ryan      20   0 6088036 494384  50232 S  10.0   0.4  37:57.09 claude
+1352304 ryan      20   0   25424   5128   3036 R  10.0   0.0   0:00.01 top
+1352306 dgx-das+  20   0  189192  21000   5960 R  10.0   0.0   0:00.01 nvidia-+
+=== gnome-shell alone, top -bn2 -d 1 (2nd sample = instantaneous) ===
+MiB Swap:  16384.0 total,  14815.6 free,   1568.4 used.  28522.2 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  41064 gdm       20   0 4020204  84248  51444 S   0.0   0.1   1:07.48 gnome-s+

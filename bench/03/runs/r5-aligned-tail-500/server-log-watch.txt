@@ -1,0 +1,11 @@
+# server log growth and error grep for r5-aligned-tail-500
+# before: bench/03/logs/vllm-a-step7.log=2651 lines, bench/02/logs/vllm-b-restored.log=1625 lines
+# after:  2775 / 1823
+
+== tier-a (bench/03/logs/vllm-a-step7.log), lines 2652..2775 ==
+$ tail -n +2652 bench/03/logs/vllm-a-step7.log | grep -inE 'error|traceback|out of memory|oom|cuda error|abort|exception|restart|preempt'
+(no matches)
+
+== tier-b (bench/02/logs/vllm-b-restored.log), lines 1626..1823 ==
+$ tail -n +1626 bench/02/logs/vllm-b-restored.log | grep -inE 'error|traceback|out of memory|oom|cuda error|abort|exception|restart|preempt'
+(no matches)

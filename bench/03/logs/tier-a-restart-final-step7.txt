@@ -1,0 +1,58 @@
+=== Tier A restart: final-step7 ===
+=== date -Is ===
+2026-09-05T03:50:04+00:00
+=== overrides: GPU_MEM_UTIL=0.50 STEP=7  ===
+=== tier B /health BEFORE: 200 ===
+=== old Tier A, before the kill ===
+    PID                  STARTED     ELAPSED COMMAND
+2043553 Sat Sep  5 03:33:35 2026       16:28 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --r
+=== free -h before kill ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        94Gi       1.3Gi       356Mi        26Gi        26Gi
+Swap:           15Gi       2.3Gi        13Gi
+=== kill 2043553  (2026-09-05T03:50:04+00:00) ===
+=== pid 2043553 gone after 2 s (2026-09-05T03:50:06+00:00) ===
+=== :8000 free after 2 s ===
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*    users:(("vllm",pid=1176880,fd=43))           
+=== free -h after kill, before launch ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        29Gi        66Gi       253Mi        26Gi        92Gi
+Swap:           15Gi       2.3Gi        13Gi
+=== launch (2026-09-05T03:50:06+00:00) ===
+COMMAND-LINE: env  GPU_MEM_UTIL=0.50 STEP=7 DETACH=1 LOG=bench/03/logs/vllm-a-step7-final.log bench/01/vllm/serve.sh
+detached: pgid 2076966 -> bench/03/logs/vllm-a-step7-final.log
+  t+30s health=000000
+  t+60s health=000000
+  t+90s health=000000
+  t+120s health=000000
+  t+150s health=000000
+  t+180s health=000000
+  t+210s health=000000
+  t+241s health=000000
+=== /health 200 at t+261s (2026-09-05T03:54:27+00:00); launched 2026-09-05T03:50:06+00:00 ===
+TIME_TO_READY_S=261
+NEW_TIER_A_PID=2076966
+    PID    PPID                  STARTED     ELAPSED COMMAND
+2076966    3720 Sat Sep  5 03:50:05 2026       04:21 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-
+=== /proc/2076966/cmdline ===
+/home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --speculative-config {"method":"mtp","num_speculative_tokens":3} --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt {"image":4} 
+=== COMMAND line from bench/03/logs/vllm-a-step7-final.log ===
+18:COMMAND: /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --speculative-config \{\"method\":\"mtp\"\,\"num_speculative_tokens\":3\} --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt \{\"image\":4\} 
+=== KV pool / concurrency / batched-tokens lines from bench/03/logs/vllm-a-step7-final.log ===
+37:(APIServer pid=2076966) WARNING 09-05 03:50:11 [vllm.py:1862] max_num_scheduled_tokens is set to 2048 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens.
+66:(EngineCore pid=2077193) WARNING 09-05 03:53:20 [vllm.py:1862] max_num_scheduled_tokens is set to 2048 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens.
+92:(EngineCore pid=2077193) INFO 09-05 03:54:05 [gpu_worker.py:578] Available KV cache memory: 32.78 GiB
+95:(EngineCore pid=2077193) INFO 09-05 03:54:05 [kv_cache_utils.py:1869] GPU KV cache size: 738,450 tokens, Maximum concurrency for 65,536 tokens per request: 11.27x
+108:(EngineCore pid=2077193) INFO 09-05 03:54:10 [gpu_worker.py:804] Free memory on device (89.36/121.63 GiB) on startup. Desired GPU memory utilization is (0.5, 60.81 GiB). Actual usage is 25.42 GiB for consumed memory (weights + non-torch), 2.61 GiB for peak activation, and 0.27 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=34757776896` (32.37 GiB) to fit into requested memory, or `--kv-cache-memory=65408607744` (60.92 GiB) to fully utilize gpu memory. Current kv cache memory in use is 32.78 GiB.
+=== the max_num_scheduled_tokens 2048 warning, present or gone ===
+PRESENT:
+37:(APIServer pid=2076966) WARNING 09-05 03:50:11 [vllm.py:1862] max_num_scheduled_tokens is set to 2048 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens.
+66:(EngineCore pid=2077193) WARNING 09-05 03:53:20 [vllm.py:1862] max_num_scheduled_tokens is set to 2048 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens.
+=== errors in bench/03/logs/vllm-a-step7-final.log ===
+=== free -h after ready ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        92Gi       2.9Gi       334Mi        28Gi        29Gi
+Swap:           15Gi       2.3Gi        13Gi
+=== tier B /health AFTER: 200 ===
+1176880 Fri Sep  4 22:00:35 2026    05:53:51
+=== done 2026-09-05T03:54:27+00:00 ===

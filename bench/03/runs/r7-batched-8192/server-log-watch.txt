@@ -1,0 +1,11 @@
+# server log growth and error grep for r7-batched-8192
+# before: bench/03/logs/vllm-a-step7-batched8192.log=178 lines, bench/02/logs/vllm-b-restored.log=2093 lines
+# after:  936 / 2336
+
+== tier-a (bench/03/logs/vllm-a-step7-batched8192.log), lines 179..936 ==
+$ tail -n +179 bench/03/logs/vllm-a-step7-batched8192.log | grep -inE 'error|traceback|out of memory|oom|cuda error|abort|exception|restart|preempt'
+(no matches)
+
+== tier-b (bench/02/logs/vllm-b-restored.log), lines 2094..2336 ==
+$ tail -n +2094 bench/02/logs/vllm-b-restored.log | grep -inE 'error|traceback|out of memory|oom|cuda error|abort|exception|restart|preempt'
+(no matches)

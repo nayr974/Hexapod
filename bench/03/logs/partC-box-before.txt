@@ -1,0 +1,54 @@
+=== box state BEFORE Part C Tier A restart ===
+=== date -Is ===
+2026-09-05T02:36:13+00:00
+=== uptime ===
+ 02:36:13 up 21:05,  3 users,  load average: 0.01, 0.15, 0.40
+=== top -bn1 | head -12 ===
+top - 02:36:13 up 21:05,  3 users,  load average: 0.01, 0.15, 0.40
+Tasks: 504 total,   1 running, 503 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.5 us,  0.5 sy,  0.0 ni, 99.1 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem : 124545.9 total,   4273.5 free,  95921.7 used,  25635.6 buff/cache     
+MiB Swap:  16384.0 total,  14584.7 free,   1799.3 used.  28624.2 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  45105 ryan      20   0 6088036 577544  76196 S   9.1   0.5  42:48.04 claude
+1224552 ryan      20   0   87.1g   3.0g 689640 S   9.1   2.5  65:03.18 VLLM::E+
+      1 root      20   0   23696  12300   7732 S   0.0   0.0   0:05.94 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.24 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_wo+
+=== free -h ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        93Gi       4.2Gi       356Mi        25Gi        27Gi
+Swap:           15Gi       1.8Gi        14Gi
+=== ps -o pid,lstart,etime of both servers ===
+    PID                  STARTED     ELAPSED COMMAND
+1176880 Fri Sep  4 22:00:35 2026    04:35:37 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 8004 
+1224364 Fri Sep  4 22:59:52 2026    03:36:20 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --
+=== health ===
+port 8000: 200
+port 8004: 200
+=== nvidia-smi ===
+Sat Sep  5 02:36:13 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   38C    P0              9W /  N/A  | Not Supported          |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A           40974      G   /usr/lib/xorg/Xorg                      163MiB |
+|    0   N/A  N/A           41064      G   /usr/bin/gnome-shell                     18MiB |
+|    0   N/A  N/A           42621    C+G   ...c/gnome-remote-desktop-daemon        449MiB |
+|    0   N/A  N/A         1177096      C   VLLM::EngineCore                      19678MiB |
+|    0   N/A  N/A         1224552      C   VLLM::EngineCore                      58692MiB |
++-----------------------------------------------------------------------------------------+

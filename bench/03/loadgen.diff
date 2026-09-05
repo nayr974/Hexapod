@@ -1,0 +1,684 @@
+--- bench/02/loadgen.py	2026-09-04 16:48:29.003936877 +0000
++++ bench/03/loadgen.py	2026-09-05 03:56:06.513145868 +0000
+@@ -1,7 +1,23 @@
+ #!/usr/bin/env python3
+-"""Robot-shaped load generator for task 02 Part D (GX10 / GB10, Tier A + B).
++"""Robot-shaped load generator for task 03 Part B (GX10 / GB10, Tier A + B).
+ 
+-Task 02 copy of bench/01/loadgen.py. Two additions, no other behaviour change:
++Task 03 copy of bench/02/loadgen.py. Seven additions, no other behaviour
++change (docs/tasks/03-layout-and-prefix-levers.md, Part A):
++  * --route STREAM=TARGET, repeatable, TARGET a or b, for ambient, scene and
++    floor. The interactive turn is always Tier A. The default is task 02's:
++    all three to b when --tier-b-base-url is given, else all four to a.
++  * --ambient-period / --scene-period / --floor-period, seconds, defaults
++    10 / 20 / 30. The floor offset stays +2 s from the interactive turn.
++  * --ambient-max-tokens / --scene-max-tokens, defaults 60 / 80.
++  * --interactive-tail-tokens N, default 1500: the size of the volatile tail,
++    scaled proportionally across the room / self / recall / user blocks.
++  * --align-prefix N: at startup, POST the stable interactive prefix to Tier
++    A's /tokenize and pad it with deterministic filler until the count is a
++    multiple of N. prefix_tokens_before/after go into summary.json.
++  * every requests.jsonl record gains uncached_tokens = prompt - cached.
++  * every new option is recorded under config in summary.json.
++
++Task 02's two additions to task 01's script, unchanged:
+   * --tier-b-base-url / --tier-b-model: send the ambient, scene and floor
+     streams to Tier B and keep the interactive stream on Tier A. Every record
+     in requests.jsonl carries the target it went to, the summary reports
+@@ -83,8 +99,10 @@
+ 
+ STREAMS = ("interactive", "ambient", "scene", "floor")
+ # the three background streams that move to Tier B when --tier-b-base-url is
+-# given; the interactive turn always stays on Tier A
++# given; the interactive turn always stays on Tier A. They are also the three
++# streams --route may re-target.
+ TIER_B_STREAMS = ("ambient", "scene", "floor")
++ROUTE_TARGETS = {"a": "tier-a", "b": "tier-b"}  # --route STREAM=a|b
+ 
+ # nominal token budgets, from Part E of docs/tasks/01-gx10-baseline-and-tier-a.md
+ TOK_INTERACTIVE_PREFIX = 16000
+@@ -95,15 +113,16 @@
+ TOK_FLOOR_PROMPT = 300
+ 
+ MAXTOK_INTERACTIVE = 150
+-MAXTOK_AMBIENT = 60
+-MAXTOK_SCENE = 80
++MAXTOK_AMBIENT = 60   # default only; --ambient-max-tokens is the live value
++MAXTOK_SCENE = 80     # default only; --scene-max-tokens is the live value
+ MAXTOK_FLOOR = 24
+ 
+ PERIOD_INTERACTIVE = 30.0
+-PERIOD_AMBIENT = 10.0
+-PERIOD_SCENE = 20.0
+-PERIOD_FLOOR = 30.0
+-OFFSET_FLOOR = 2.0  # +2 s from the interactive turn
++PERIOD_AMBIENT = 10.0  # default only; --ambient-period is the live value
++PERIOD_SCENE = 20.0    # default only; --scene-period is the live value
++PERIOD_FLOOR = 30.0    # default only; --floor-period is the live value
++OFFSET_FLOOR = 2.0  # +2 s from the interactive turn; not an option
++MAX_ALIGN_ITERS = 10  # --align-prefix: at most this many /tokenize retries
+ 
+ FLOOR_DEADLINE_S = 1.0  # default only; --floor-deadline is the live value
+ METRICS_PERIOD_S = 30.0
+@@ -499,6 +518,46 @@
+ 
+ 
+ # --------------------------------------------------------------------------
++# --align-prefix: deterministic filler appended to the stable interactive
++# prefix so that its token count, as the server counts it, is a whole number
++# of attention blocks. Appended to the system message, so the padded prefix
++# is still one byte-identical block in front of every volatile tail.
++# --------------------------------------------------------------------------
++
++ALIGN_HEAD = ("\n\n## Block alignment filler\n\n(Padding only, so the "
++              "stable prefix above ends on a whole attention block. It "
++              "carries no instruction and no content; ignore it.)\n")
++
++# Short, common words, one BPE token each: the count then moves in steps of
++# one and an exact multiple is reachable. align_filler(w) and
++# align_filler(w+1) share their first w words, so the search below only ever
++# lengthens or shortens one deterministic stream.
++ALIGN_WORDS = """the of and to in a is it that for on with as at by from or
++an be this are was not but they will can has had one all you we she its
++their there when what which who how why then than into over about after
++before under while some more most other such only own same few both each
++""".split()
++
++
++def align_filler(words: int) -> str:
++    """`words` filler words under a labelled header. Deterministic: identical
++    text for the same count on every run, process and machine."""
++    if words <= 0:
++        return ""
++    rng = Rng(PROMPT_SEED ^ 0xF117E5)
++    return ALIGN_HEAD + " ".join(
++        rng.choice(ALIGN_WORDS) for _ in range(words)) + "\n"
++
++
++def set_interactive_prefix(text: str) -> None:
++    """--align-prefix rewrites the stable prefix once, before the run starts.
++    build_interactive_messages and prompt_size_table read the global, so both
++    see the padded text from then on."""
++    global INTERACTIVE_PREFIX
++    INTERACTIVE_PREFIX = text
++
++
++# --------------------------------------------------------------------------
+ # volatile blocks: new content every call, identical shape every call
+ # --------------------------------------------------------------------------
+ 
+@@ -661,11 +720,14 @@
+             + sentence(rng, max(4, words - 3)).lower())
+ 
+ 
+-def build_interactive_messages(rng: Rng):
+-    """16k stable system prefix + ~1.5k volatile tail. The prefix is its own
+-    leading message so the server's prefix cache sees identical bytes first;
++def build_interactive_messages(rng: Rng,
++                              tail_tokens: int = TOK_INTERACTIVE_TAIL):
++    """16k stable system prefix + a volatile tail of `tail_tokens` tokens
++    (--interactive-tail-tokens, default 1500), whose room / self / recall /
++    user shares scale proportionally with it. The prefix is its own leading
++    message so the server's prefix cache sees identical bytes first;
+     everything volatile lands in the trailing user message, as the brain does."""
+-    w = tokens_to_words(TOK_INTERACTIVE_TAIL)
++    w = tokens_to_words(tail_tokens)
+     live = "\n".join([
+         now_block(datetime.now().astimezone()),
+         room_model_block(rng, int(w * 0.36)),
+@@ -992,36 +1054,85 @@
+     root = base[:-3].rstrip("/") if base.endswith("/v1") else base
+     return {"target": target, "base_url": base, "model": model,
+             "chat_url": base + "/chat/completions",
+-            "metrics_url": root + "/metrics"}
++            "metrics_url": root + "/metrics",
++            # vLLM mounts /tokenize on the root app, not under /v1
++            "tokenize_url": root + "/tokenize"}
++
++
++def parse_route_flags(values) -> dict:
++    """['ambient=a', 'floor=b'] -> {'ambient': 'a', 'floor': 'b'}. Raises
++    ValueError on anything else. `interactive=a` is accepted and ignored;
++    `interactive=b` is refused -- the interactive turn is always Tier A."""
++    out: dict[str, str] = {}
++    for v in values or ():
++        stream, sep, tgt = str(v).partition("=")
++        stream, tgt = stream.strip().lower(), tgt.strip().lower()
++        if not sep or not stream or not tgt:
++            raise ValueError(f"--route wants STREAM=TARGET, got {v!r}")
++        if stream == "interactive":
++            if tgt != "a":
++                raise ValueError("--route interactive=b: the interactive turn "
++                                 "always stays on Tier A")
++            continue
++        if stream not in TIER_B_STREAMS:
++            raise ValueError(f"--route: unknown stream {stream!r} (one of "
++                             f"{', '.join(TIER_B_STREAMS)}, interactive)")
++        if tgt not in ROUTE_TARGETS:
++            raise ValueError(f"--route {stream}: TARGET is a or b, "
++                             f"got {tgt!r}")
++        out[stream] = tgt
++    return out
+ 
+ 
+ def build_routes(args):
+     """-> (servers, routes). Without --tier-b-base-url every stream goes to
+     Tier A, exactly as in task 01. With it, ambient, scene and floor go to
+-    Tier B and interactive stays on Tier A."""
++    Tier B (task 02's default) unless --route STREAM=a pulls one back, and
++    interactive stays on Tier A. Tier B, once given, is scraped for /metrics
++    whether or not a stream is routed to it."""
+     tier_a = _server("tier-a", args.base_url, args.model)
+     servers = [tier_a]
+     routes = {s: tier_a for s in STREAMS}
++    wanted = parse_route_flags(getattr(args, "route", None))
+     if getattr(args, "tier_b_base_url", None):
+         tier_b = _server("tier-b", args.tier_b_base_url,
+                          args.tier_b_model or args.model)
+         servers.append(tier_b)
+         for s in TIER_B_STREAMS:
+-            routes[s] = tier_b
++            if wanted.get(s, "b") == "b":
++                routes[s] = tier_b
++    elif "b" in wanted.values():
++        raise ValueError("--route STREAM=b needs --tier-b-base-url")
+     return servers, routes
+ 
+ 
+-def routing_lines(servers, routes) -> list:
+-    """The routing table, printed by --dry-run and at the top of a real run."""
++def stream_plan(args) -> dict:
++    """-> {stream: (period_s, offset_s, max_tokens)}. The interactive period
++    and the floor's +2 s offset are not options."""
++    return {
++        "interactive": (PERIOD_INTERACTIVE, 0.0, MAXTOK_INTERACTIVE),
++        "ambient": (float(args.ambient_period), 0.0,
++                    int(args.ambient_max_tokens)),
++        "scene": (float(args.scene_period), 0.0, int(args.scene_max_tokens)),
++        "floor": (float(args.floor_period), OFFSET_FLOOR, MAXTOK_FLOOR),
++    }
++
++
++def routing_lines(servers, routes, plan) -> list:
++    """The routing table, printed by --dry-run and at the top of a real run.
++    Task 03 adds the per-stream period, offset and reply cap, so one line
++    shows where a stream goes, how often, and how long its reply may be."""
+     out = [f"routing ({len(servers)} server"
+            f"{'s' if len(servers) > 1 else ''}):",
+-           f"    {'stream':<12}{'target':<9}{'model':<18}endpoint"]
++           f"    {'stream':<12}{'target':<9}{'period':>8}{'offset':>8}"
++           f"{'maxtok':>8}  {'model':<18}endpoint"]
+     for s in STREAMS:
+         r = routes[s]
+-        out.append(f"    {s:<12}{r['target']:<9}{r['model']:<18}"
+-                   f"{r['chat_url']}")
++        period, offset, maxtok = plan[s]
++        out.append(f"    {s:<12}{r['target']:<9}{period:>7g}s{offset:>7g}s"
++                   f"{maxtok:>8}  {r['model']:<18}{r['chat_url']}")
+     for sv in servers:
+-        out.append(f"    {'/metrics':<12}{sv['target']:<9}{'':<18}"
++        out.append(f"    {'/metrics':<12}{sv['target']:<9}{'':>24}  {'':<18}"
+                    f"{sv['metrics_url']}")
+     return out
+ 
+@@ -1038,6 +1149,13 @@
+         self.metrics_url = self.servers[0]["metrics_url"]
+         self.chat_url = self.servers[0]["chat_url"]
+         self.floor_deadline = float(args.floor_deadline)
++        self.plan = stream_plan(args)
++        self.tail_tokens = int(args.interactive_tail_tokens)
++        self.align_n = int(args.align_prefix or 0)
++        self.align_method = None
++        self.prefix_tokens_before = None
++        self.prefix_tokens_after = None
++        self.align_note = "not requested" if not self.align_n else "not run"
+         self.out = os.path.abspath(args.out) if args.out else None
+         self.records: list[dict] = []
+         self.jsonl = None
+@@ -1055,15 +1173,17 @@
+     def build_request(self, stream: str, k: int):
+         """-> (messages, max_tokens, priority, hard_deadline_s or None)."""
+         rng = Rng(stream_seed(stream, k))
++        maxtok = self.plan[stream][2]
+         if stream == "interactive":
+-            return build_interactive_messages(rng), MAXTOK_INTERACTIVE, 0, None
++            return (build_interactive_messages(rng, self.tail_tokens),
++                    maxtok, 0, None)
+         if stream == "ambient":
+-            return build_ambient_messages(rng), MAXTOK_AMBIENT, 1, None
++            return build_ambient_messages(rng), maxtok, 1, None
+         if stream == "scene":
+             return (build_scene_messages(rng, self.image_url),
+-                    MAXTOK_SCENE, 1, None)
++                    maxtok, 1, None)
+         if stream == "floor":
+-            return (build_floor_messages(rng), MAXTOK_FLOOR, 1,
++            return (build_floor_messages(rng), maxtok, 1,
+                     self.floor_deadline)
+         raise ValueError(stream)
+ 
+@@ -1118,6 +1238,7 @@
+             "decode_tok_s": None,
+             "prompt_tokens": None,
+             "cached_tokens": None,
++            "uncached_tokens": None,
+             "http_status": None,
+             "timeout": False,
+             "error": None,
+@@ -1146,6 +1267,10 @@
+ 
+     def _finish_rec(self, rec: dict, sent: float) -> None:
+         rec["total_s"] = round(time.monotonic() - sent, 6)
++        if (rec["prompt_tokens"] is not None
++                and rec["cached_tokens"] is not None):
++            # what this turn actually had to prefill
++            rec["uncached_tokens"] = rec["prompt_tokens"] - rec["cached_tokens"]
+         if (rec["ttft_s"] is not None and rec["completion_tokens"]
+                 and rec["total_s"] > rec["ttft_s"]):
+             rec["decode_tok_s"] = round(
+@@ -1273,6 +1398,105 @@
+             self.metrics_fp.flush()
+         self.metrics_samples[sv["target"]].append((ts, parse_prom(text)))
+ 
++    # ---- --align-prefix --------------------------------------------------
++    async def align_prefix(self, httpx) -> int:
++        """Pad the stable interactive prefix until Tier A's /tokenize count is
++        a multiple of --align-prefix N. Returns 0, or 3 if the run must not go
++        ahead (a run that says "aligned" and is not would be mislabelled).
++
++        vLLM 0.28.0 serves POST {root}/tokenize -- on the root app, not under
++        /v1 (vllm/entrypoints/serve/tokenize/api_router.py) -- accepting
++        either {"model", "prompt", "add_special_tokens"} or {"model",
++        "messages", "add_generation_prompt", "add_special_tokens"}
++        (TokenizeCompletionRequest / TokenizeChatRequest in that package's
++        protocol.py) and answering {"count", "max_model_len", "tokens"}.
++        The messages form is used: it counts the prefix exactly as the run
++        sends it -- chat template applied, the run's own chat_template_kwargs,
++        no generation prompt appended -- so the count is the number of tokens
++        that precede the volatile tail. The prompt form counts the bare
++        string, i.e. without the template's role markers, so it is only the
++        fallback for a server that rejects the messages form (this box
++        accepts both: docs/results/03-layout-and-prefix-levers.md,
++        Preconditions).
++        """
++        n, base, sv = self.align_n, INTERACTIVE_PREFIX, self.servers[0]
++        url = sv["tokenize_url"]
++        headers = {"Content-Type": "application/json"}
++        if self.args.api_key:
++            headers["Authorization"] = f"Bearer {self.args.api_key}"
++
++        async def count(client, text: str) -> int:
++            messages = {"model": sv["model"],
++                        "messages": [{"role": "system", "content": text}],
++                        "add_generation_prompt": False,
++                        "add_special_tokens": False}
++            if (not self.args.no_think_kwarg
++                    and not self.args.interactive_thinking):
++                # the same chat_template_kwargs the interactive turn sends
++                messages["chat_template_kwargs"] = {"enable_thinking": False}
++            forms = {"messages": messages,
++                     "prompt": {"model": sv["model"], "prompt": text,
++                                "add_special_tokens": False}}
++            order = ([self.align_method] if self.align_method
++                     else ["messages", "prompt"])
++            last = None
++            for form in order:
++                r = await client.post(url, json=forms[form], headers=headers,
++                                      timeout=120.0)
++                if r.status_code == 200:
++                    self.align_method = form
++                    return int(r.json()["count"])
++                last = f"http {r.status_code} on the {form} form: {r.text[:200]}"
++            raise RuntimeError(last)
++
++        try:
++            async with httpx.AsyncClient() as client:
++                c0 = await count(client, base)
++                self.prefix_tokens_before = c0
++                if c0 % n == 0:
++                    self.prefix_tokens_after = c0
++                    self.align_note = (f"already a multiple of {n}; no filler "
++                                       f"added ({self.align_method} form)")
++                    return 0
++                # one filler word is one token, so this converges in a couple
++                # of calls; the ratio is re-measured each time anyway, and an
++                # overshoot simply moves the target to the next multiple.
++                per_word = 1.0 / WORDS_PER_TOKEN
++                words = max(1, int(round(((-c0) % n) * WORDS_PER_TOKEN)))
++                text, c, used = base, c0, 0
++                for used in range(1, MAX_ALIGN_ITERS + 1):
++                    text = base + align_filler(words)
++                    c = await count(client, text)
++                    if c % n == 0:
++                        break
++                    if c > c0:
++                        per_word = max(0.25, (c - c0) / float(words))
++                    target = max(n * (c0 // n + 1), n * math.ceil(c / n))
++                    step = int(round((target - c) / per_word))
++                    words = max(1, words + (step if step
++                                            else (1 if target > c else -1)))
++        except Exception as exc:  # noqa: BLE001 - a failure here stops the run
++            self.align_note = f"failed: {type(exc).__name__}: {exc}"[:300]
++            print(f"loadgen: --align-prefix {n}: {self.align_note}\n"
++                  f"loadgen: refusing to run; the prefix would not be aligned.",
++                  file=sys.stderr)
++            return 3
++        if c % n != 0:
++            self.prefix_tokens_after = c0
++            self.align_note = (f"failed: {MAX_ALIGN_ITERS} /tokenize calls did "
++                               f"not reach a multiple of {n} (last count {c})")
++            print(f"loadgen: --align-prefix {n}: {self.align_note}\n"
++                  f"loadgen: refusing to run; the prefix would not be aligned.",
++                  file=sys.stderr)
++            return 3
++        set_interactive_prefix(text)
++        self.prefix_tokens_after = c
++        self.align_note = (f"{c0} -> {c} tokens, {words} filler words, "
++                           f"{used + 1} /tokenize calls "
++                           f"({self.align_method} form)")
++        print(f"loadgen: --align-prefix {n}: {self.align_note}", flush=True)
++        return 0
++
+     async def progress_loop(self) -> None:
+         """One line a minute, and never a reason for the run to outlive
+         --duration."""
+@@ -1315,28 +1539,36 @@
+             except (NotImplementedError, RuntimeError):
+                 pass
+ 
++        if self.align_n:
++            rc = await self.align_prefix(httpx)
++            if rc:
++                for fp in (self.jsonl, self.metrics_fp):
++                    if fp is not None:
++                        fp.close()
++                self.jsonl = self.metrics_fp = None
++                return rc
++
+         self.t0 = time.monotonic()
+         self.started_wall = time.time()
+         print(f"loadgen: {self.args.model} at {self.chat_url}, "
+               f"priority-mode={self.args.priority_mode}, "
+               f"duration={self.args.duration:g}s, "
+               f"warmup={self.args.warmup:g}s, "
+-              f"floor-deadline={self.floor_deadline:g}s, out={self.out}",
++              f"floor-deadline={self.floor_deadline:g}s, "
++              f"tail={self.tail_tokens} tok, "
++              f"align-prefix={self.align_n or 'off'} ({self.align_note}), "
++              f"out={self.out}",
+               flush=True)
+-        for line in routing_lines(self.servers, self.routes):
++        for line in routing_lines(self.servers, self.routes, self.plan):
+             print("  " + line, flush=True)
+ 
+         limits = httpx.Limits(max_connections=32, max_keepalive_connections=32)
+         async with httpx.AsyncClient(limits=limits) as client:
+             tasks = [
+                 asyncio.create_task(self.stream_loop(
+-                    client, "interactive", PERIOD_INTERACTIVE, 0.0)),
+-                asyncio.create_task(self.stream_loop(
+-                    client, "ambient", PERIOD_AMBIENT, 0.0)),
+-                asyncio.create_task(self.stream_loop(
+-                    client, "scene", PERIOD_SCENE, 0.0)),
+-                asyncio.create_task(self.stream_loop(
+-                    client, "floor", PERIOD_FLOOR, OFFSET_FLOOR)),
++                    client, name, self.plan[name][0], self.plan[name][1]))
++                for name in STREAMS
++            ] + [
+                 asyncio.create_task(self.metrics_loop(client)),
+                 asyncio.create_task(self.progress_loop()),
+             ]
+@@ -1410,6 +1642,8 @@
+             pt = [r["prompt_tokens"] for r in good if r["prompt_tokens"]]
+             ct = [r["cached_tokens"] for r in good
+                   if r["cached_tokens"] is not None]
++            uc = [r["uncached_tokens"] for r in good
++                  if r["uncached_tokens"] is not None]
+             per_stream[name] = {
+                 "target": self.routes[name]["target"],
+                 "target_base_url": self.routes[name]["base_url"],
+@@ -1428,6 +1662,7 @@
+                     [r["completion_tokens"] for r in good], 0.50),
+                 "prompt_tokens_p50": pct(pt, 0.50),
+                 "cached_tokens_p50": pct(ct, 0.50),
++                "uncached_tokens_p50": pct(uc, 0.50),
+                 "cached_token_ratio": (round(sum(ct) / sum(pt), 4)
+                                        if ct and pt and sum(pt) else None),
+             }
+@@ -1468,9 +1703,27 @@
+                 "base_url": self.base_url,
+                 "model": self.args.model,
+                 "tier_b_base_url": self.args.tier_b_base_url,
+-                "tier_b_model": (self.routes["ambient"]["model"]
++                # servers[1] IS Tier B when there is one (build_routes appends it
++                # after Tier A), so this reports the model --tier-b-model named even
++                # when no stream is routed there. Fixed after task 03's last run:
++                # it previously read self.routes["ambient"]["model"], which records
++                # "tier-a" in any run where --route ambient=a pulls ambient back to
++                # Tier A while the floor stream still goes to Tier B -- r1, r6, r7,
++                # r8 and r9 all show that. Cosmetic: it never touched a measurement,
++                # only this one config field and the "client" column
++                # bench/03/compare_runs.py builds from it. See task 03 results,
++                # Part B "Defects found while running Part B" and Part D.
++                "tier_b_model": (self.servers[1]["model"]
+                                  if len(self.servers) > 1 else None),
+                 "routing": {s: self.routes[s]["target"] for s in STREAMS},
++                "route_flags": list(getattr(self.args, "route", None) or []),
++                "max_tokens": {s: self.plan[s][2] for s in STREAMS},
++                "interactive_tail_tokens": self.tail_tokens,
++                "align_prefix": self.align_n or None,
++                "prefix_tokens_before": self.prefix_tokens_before,
++                "prefix_tokens_after": self.prefix_tokens_after,
++                "align_prefix_note": self.align_note,
++                "align_prefix_method": self.align_method,
+                 "floor_deadline_s": self.floor_deadline,
+                 "priority_mode": self.args.priority_mode,
+                 "duration_s": self.args.duration,
+@@ -1489,13 +1742,12 @@
+                 "words_per_token_assumption": WORDS_PER_TOKEN,
+                 "python": sys.version.split()[0],
+                 "host": os.uname().nodename,
+-                "cadence_s": {"interactive": PERIOD_INTERACTIVE,
+-                              "ambient": PERIOD_AMBIENT,
+-                              "scene": PERIOD_SCENE,
+-                              "floor": PERIOD_FLOOR,
+-                              "floor_offset": OFFSET_FLOOR},
++                "cadence_s": dict(
++                    [(s, self.plan[s][0]) for s in STREAMS]
++                    + [("floor_offset", OFFSET_FLOOR)]),
+             },
+-            "prompt_sizes": prompt_size_table(self.image_url),
++            "prompt_sizes": prompt_size_table(self.image_url,
++                                              self.tail_tokens),
+             "headline": headline,
+             "per_stream": per_stream,
+             "totals": {
+@@ -1573,7 +1825,8 @@
+ # dry run and reporting
+ # --------------------------------------------------------------------------
+ 
+-def prompt_size_table(image_url: str | None = None) -> dict:
++def prompt_size_table(image_url: str | None = None,
++                      tail_tokens: int = TOK_INTERACTIVE_TAIL) -> dict:
+     img = image_url if image_url is not None else scene_data_url()
+     rows: dict[str, dict] = {}
+ 
+@@ -1586,8 +1839,9 @@
+         }
+ 
+     add("interactive_system_prefix", INTERACTIVE_PREFIX, TOK_INTERACTIVE_PREFIX)
+-    im = build_interactive_messages(Rng(stream_seed("interactive", 0)))
+-    add("interactive_volatile_tail", im[1]["content"], TOK_INTERACTIVE_TAIL)
++    im = build_interactive_messages(Rng(stream_seed("interactive", 0)),
++                                    tail_tokens)
++    add("interactive_volatile_tail", im[1]["content"], tail_tokens)
+     add("ambient_system_prefix", AMBIENT_PREFIX, TOK_AMBIENT_PREFIX)
+     am = build_ambient_messages(Rng(stream_seed("ambient", 0)))
+     add("ambient_volatile_brief", am[1]["content"], TOK_AMBIENT_BRIEF)
+@@ -1609,7 +1863,7 @@
+ 
+ 
+ def do_dry_run(args) -> int:
+-    rows = prompt_size_table()
++    rows = prompt_size_table(None, args.interactive_tail_tokens)
+     print("loadgen --dry-run: prompt sizes (no server contacted)")
+     print(f"  token approximation: words = tokens * {WORDS_PER_TOKEN} "
+           f"(~1.33 tok/word). Real prompt_tokens are recorded per request.")
+@@ -1650,14 +1904,32 @@
+           f"{build_interactive_prefix() == INTERACTIVE_PREFIX} "
+           f"(interactive), "
+           f"{build_ambient_prefix() == AMBIENT_PREFIX} (ambient)")
+-    per_hour = {"interactive": int(3600 / PERIOD_INTERACTIVE),
+-                "ambient": int(3600 / PERIOD_AMBIENT),
+-                "scene": int(3600 / PERIOD_SCENE),
+-                "floor": int(3600 / PERIOD_FLOOR)}
++    plan = stream_plan(args)
++    per_hour = {s: int(3600 / plan[s][0]) for s in STREAMS}
+     print(f"  requests per hour: {per_hour} (total {sum(per_hour.values())})")
+     print(f"  floor deadline: {args.floor_deadline:g} s")
+     print()
+-    for line in routing_lines(*build_routes(args)):
++    print("  periods and reply caps (task 03 options):")
++    for s in STREAMS:
++        period, offset, maxtok = plan[s]
++        print(f"    {s:<12}period {period:>5g} s  offset {offset:>3g} s  "
++              f"max_tokens {maxtok:>4}")
++    tail = rows["interactive_volatile_tail"]
++    print(f"  interactive tail: {args.interactive_tail_tokens} tok requested, "
++          f"~{tail['approx_tokens']} tok estimated "
++          f"({tail['words']} words, {tail['bytes']} B), scaled proportionally "
++          f"across the room / self / recall / user blocks")
++    if args.align_prefix:
++        print(f"  --align-prefix {args.align_prefix}: align skipped in dry-run "
++              f"-- no server is contacted. A real run POSTs the "
++              f"{rows['interactive_system_prefix']['approx_tokens']}-token "
++              f"(estimated) stable prefix to "
++              f"{build_routes(args)[0][0]['tokenize_url']} and pads it with "
++              f"filler until the count is a multiple of {args.align_prefix}.")
++    else:
++        print("  --align-prefix: off (the prefix is sent unpadded)")
++    print()
++    for line in routing_lines(*build_routes(args), plan):
+         print("  " + line)
+     if args.out:
+         os.makedirs(args.out, exist_ok=True)
+@@ -1670,7 +1942,8 @@
+         os.makedirs(args.dump_prompts, exist_ok=True)
+         pairs = {
+             "interactive": build_interactive_messages(
+-                Rng(stream_seed("interactive", 0))),
++                Rng(stream_seed("interactive", 0)),
++                args.interactive_tail_tokens),
+             "ambient": build_ambient_messages(Rng(stream_seed("ambient", 0))),
+             "floor": build_floor_messages(Rng(stream_seed("floor", 0))),
+         }
+@@ -1696,7 +1969,7 @@
+ def render_summary(s: dict) -> str:
+     c, h, m = s["config"], s["headline"], s["vllm_metrics"]
+     L = ["=" * 74,
+-         "loadgen summary -- task 02 Part D, robot-shaped load",
++         "loadgen summary -- task 03 Part B, robot-shaped load",
+          "=" * 74,
+          f"model            {c['model']}",
+          f"base_url         {c['base_url']}",
+@@ -1715,6 +1988,14 @@
+          f"options          ignore_eos={c['ignore_eos']} "
+          f"enable_thinking_false={c['enable_thinking_false_sent']} "
+          f"on={','.join(c.get('enable_thinking_false_streams') or ['-'])}",
++         f"periods (s)      "
++         + "  ".join(f"{k}={v:g}" for k, v in c["cadence_s"].items()),
++         f"max_tokens       "
++         + "  ".join(f"{k}={v}" for k, v in c["max_tokens"].items()),
++         f"tail / align     tail={c['interactive_tail_tokens']} tok  "
++         f"align-prefix={c['align_prefix'] or 'off'}  "
++         f"prefix_tokens {c['prefix_tokens_before']} -> "
++         f"{c['prefix_tokens_after']}  ({c['align_prefix_note']})",
+          "",
+          "-- headline ---------------------------------------------------",
+          f"interactive TTFT p50        {fmt(h['interactive_ttft_p50'], ' s')}",
+@@ -1741,7 +2022,7 @@
+           "-- per stream (post-warmup) -----------------------------------",
+           f"{'stream':<12}{'target':<9}{'n':>4}{'ok':>4}{'err':>5}{'t/o':>5}"
+           f"{'ttftP50':>10}{'ttftP95':>10}{'decP50':>9}{'promptP50':>11}"
+-          f"{'cachedP50':>11}"]
++          f"{'cachedP50':>11}{'uncachedP50':>13}"]
+     for name in STREAMS:
+         p = s["per_stream"][name]
+         L.append(f"{name:<12}{p['target']:<9}"
+@@ -1750,7 +2031,8 @@
+                  f"{fmt(p['ttft_p50']):>10}{fmt(p['ttft_p95']):>10}"
+                  f"{fmt(p['decode_tok_s_p50'], '', 1):>9}"
+                  f"{fmt(p['prompt_tokens_p50'], '', 0):>11}"
+-                 f"{fmt(p['cached_tokens_p50'], '', 0):>11}")
++                 f"{fmt(p['cached_tokens_p50'], '', 0):>11}"
++                 f"{fmt(p['uncached_tokens_p50'], '', 0):>13}")
+     t = s["totals"]
+     L += ["",
+           f"totals: {t['requests']} requests ({t['requests_scored']} scored), "
+@@ -1817,6 +2099,40 @@
+                         "run, which then behaves exactly as task 01's.")
+     p.add_argument("--tier-b-model", default=None,
+                    help="model name to request on Tier B (default: --model)")
++    p.add_argument("--route", action="append", metavar="STREAM=TARGET",
++                   default=None,
++                   help="route one background stream: ambient|scene|floor = "
++                        "a (Tier A) or b (Tier B). Repeatable. The default is "
++                        "task 02's: all three on b when --tier-b-base-url is "
++                        "given, all four on a otherwise. The interactive turn "
++                        "is always Tier A (interactive=a is accepted and "
++                        "ignored).")
++    p.add_argument("--ambient-period", type=float, default=PERIOD_AMBIENT,
++                   help="seconds between ambient fires (default: %(default)s)")
++    p.add_argument("--scene-period", type=float, default=PERIOD_SCENE,
++                   help="seconds between scene fires (default: %(default)s)")
++    p.add_argument("--floor-period", type=float, default=PERIOD_FLOOR,
++                   help="seconds between floor fires (default: %(default)s); "
++                        "the floor offset stays +2 s from the interactive "
++                        "turn, which keeps its 30 s period")
++    p.add_argument("--ambient-max-tokens", type=int, default=MAXTOK_AMBIENT,
++                   help="reply cap on the ambient stream "
++                        "(default: %(default)s)")
++    p.add_argument("--scene-max-tokens", type=int, default=MAXTOK_SCENE,
++                   help="reply cap on the scene stream (default: %(default)s)")
++    p.add_argument("--interactive-tail-tokens", type=int,
++                   default=TOK_INTERACTIVE_TAIL, metavar="N",
++                   help="size of the interactive turn's volatile tail in "
++                        "tokens (default: %(default)s), scaled proportionally "
++                        "across the room, self, recall, wall-clock and user "
++                        "blocks")
++    p.add_argument("--align-prefix", type=int, default=None, metavar="N",
++                   help="pad the stable interactive prefix with deterministic "
++                        "filler until its token count, as Tier A's /tokenize "
++                        "reports it at startup, is a multiple of N (e.g. 1600, "
++                        "the attention block). The counts before and after go "
++                        "into summary.json. Off by default; skipped, with a "
++                        "note, under --dry-run.")
+     p.add_argument("--floor-deadline", type=float, default=FLOOR_DEADLINE_S,
+                    help="hard client deadline in seconds for the floor "
+                         "classifier stream; a fire that has not produced a "
+@@ -1868,7 +2184,23 @@
+     p.add_argument("--dump-prompts", default=None,
+                    help="with --dry-run, also write one sample prompt per "
+                         "stream and scene.png into this directory")
+-    return p.parse_args(argv)
++    a = p.parse_args(argv)
++    try:
++        routed = parse_route_flags(a.route)
++    except ValueError as exc:
++        p.error(str(exc))
++    if "b" in routed.values() and not a.tier_b_base_url:
++        p.error("--route STREAM=b needs --tier-b-base-url")
++    for name in ("ambient_period", "scene_period", "floor_period"):
++        if getattr(a, name) <= 0:
++            p.error(f"--{name.replace('_', '-')} must be > 0")
++    for name in ("ambient_max_tokens", "scene_max_tokens",
++                 "interactive_tail_tokens"):
++        if getattr(a, name) <= 0:
++            p.error(f"--{name.replace('_', '-')} must be > 0")
++    if a.align_prefix is not None and a.align_prefix <= 0:
++        p.error("--align-prefix must be > 0")
++    return a
+ 
+ 
+ def main(argv=None) -> int:

@@ -1,0 +1,118 @@
+--- bench/02/contention_probe.py	2026-09-04 19:42:16.518036223 +0000
++++ bench/03/contention_probe.py	2026-09-04 23:17:36.126840428 +0000
+@@ -1,23 +1,37 @@
+ #!/usr/bin/env python3
+-"""Part D follow-up: is the interactive TTFT regression in the split runs
+-caused by Tier B's *process* sharing the GPU, or by anything on Tier A?
++"""Task 03 Part B: the contention probe, with Tier B carrying ONLY the floor
++stream.
+ 
+-`split-30m` and `split-60m` moved three of the four streams off Tier A and
+-interactive TTFT p50 got *worse* (3.271 s -> 4.874 s), with no queue on
+-either engine (`Waiting: 0` throughout both engine logs). This probe is the
+-controlled version of that comparison, in two phases against the same two
+-warm servers, ~2 minutes:
+-
+-  phase A  Tier B idle.   N interactive-shaped fires at Tier A, 10 s apart.
+-  phase B  Tier B carrying exactly the split runs' background load (ambient
+-           every 10 s, scene every 20 s, floor every 30 s, the same prompt
+-           builders loadgen uses).  Same N fires at Tier A.
+-
+-Tier A's own work is identical in both phases, so the difference between the
+-two TTFT medians is what a second resident CUDA context costs the big model.
+-
+-    /home/ryan/venvs/vllm/bin/python bench/02/contention_probe.py \
+-        --n 6 --out bench/02/runs/contention-probe.txt
++Copy of `bench/02/contention_probe.py` (see that file for the original
++argument). One behaviour change and nothing else: **phase B starts only the
++`floor` background stream on Tier B** — the r1-floor-only-b layout — instead
++of task 02's ambient + scene + floor. The two `--bg` values keep both
++available from one script:
++
++  --bg floor   (default here)  Tier B fires `floor` every 30 s, offset +2 s,
++                               24-token cap: task 03 r1's layout, ~2.6 % of
++                               wall time in flight (task 02 Part D addendum
++                               section 2).
++  --bg split                   task 02's exact phase B: ambient every 10 s,
++                               scene every 20 s, floor every 30 s.
++
++Two phases against the same two warm servers, Tier A carrying **only** the
++interactive stream in both, so the difference between the medians is what a
++second resident CUDA context costs the big model at that duty cycle:
++
++  phase A  Tier B idle.   N interactive-shaped fires at Tier A, `--period` apart.
++  phase B  Tier B carrying the `--bg` load.  Same N fires at Tier A.
++
++It imports `bench/03/loadgen.py` (this file's own directory), so the prompt
++builders are task 03's; their defaults are byte-identical to task 02's.
++
++    /home/ryan/venvs/vllm/bin/python bench/03/contention_probe.py \
++        --n 5 --period 30 --settle 60 --bg floor \
++        --out bench/03/runs/contention-probe.txt
++
++Task 02 measured 2.344 s idle and 4.788 s with the full split load
++(`docs/results/02-tier-b-and-floor-deadline.md`, "Why interactive TTFT got
++worse, measured").
+ """
+ from __future__ import annotations
+ import argparse, asyncio, os, statistics, sys, time
+@@ -102,16 +116,15 @@
+         idle = []
+         await interactive_fires(client, a.n, a.period, idle)
+ 
+-        print("phase B: Tier B carrying the split background load", flush=True)
++        print(f"phase B: Tier B carrying the {a.bg} background load", flush=True)
+         stop = asyncio.Event()
+-        bgs = [
+-            asyncio.create_task(bg_stream(client, stop, "ambient", 10.0, 0.0,
+-                                          L.build_ambient_messages, 60)),
+-            asyncio.create_task(bg_stream(client, stop, "scene", 20.0, 0.0,
+-                                          L.build_scene_messages, 80)),
+-            asyncio.create_task(bg_stream(client, stop, "floor", 30.0, 2.0,
+-                                          L.build_floor_messages, 24)),
+-        ]
++        # task 03: phase B carries only the floor stream by default (r1's
++        # layout); --bg split restores task 02's three-stream background.
++        specs = [("floor", 30.0, 2.0, L.build_floor_messages, 24)]
++        if a.bg == "split":
++            specs = [("ambient", 10.0, 0.0, L.build_ambient_messages, 60),
++                     ("scene", 20.0, 0.0, L.build_scene_messages, 80)] + specs
++        bgs = [asyncio.create_task(bg_stream(client, stop, *sp)) for sp in specs]
+         await asyncio.sleep(a.settle)  # let the background load settle
+         busy = []
+         await interactive_fires(client, a.n, a.period, busy)
+@@ -120,16 +133,21 @@
+             t.cancel()
+         await asyncio.gather(*bgs, return_exceptions=True)
+ 
++    bg_desc = ("floor only, every 30 s at +2 s, 24-token cap"
++               if a.bg == "floor" else
++               "ambient 10 s / scene 20 s / floor 30 s, task 02's phase B")
++
+     def med(v):
+         v = [x for x in v if x is not None]
+         return statistics.median(v) if v else float("nan")
+ 
+     lines.append(f"contention probe, {time.strftime('%Y-%m-%dT%H:%M:%S%z')}, "
+                  f"n={a.n} interactive fires per phase, {a.period:g} s apart, "
+-                 f"phase-B settle {a.settle:g} s")
++                 f"phase-B settle {a.settle:g} s, "
++                 f"bg={a.bg} ({bg_desc})")
+     lines.append(f"  phase A (Tier B idle)   TTFT: "
+                  f"{[round(x, 3) for x in idle]}")
+-    lines.append(f"  phase B (Tier B loaded) TTFT: "
++    lines.append(f"  phase B (Tier B {a.bg}) TTFT: "
+                  f"{[round(x, 3) for x in busy]}")
+     lines.append(f"  median A {med(idle):.3f} s   median B {med(busy):.3f} s   "
+                  f"delta {med(busy) - med(idle):+.3f} s "
+@@ -153,6 +171,10 @@
+                         "runs' own cadence)")
+     p.add_argument("--settle", type=float, default=12.0,
+                    help="seconds of Tier B load before phase B starts timing")
++    p.add_argument("--bg", choices=("floor", "split"), default="floor",
++                   help="what Tier B carries in phase B: floor only (task 03 "
++                        "r1's layout, the default here) or task 02's three "
++                        "streams")
+     p.add_argument("--out", default=None)
+     return asyncio.run(main_async(p.parse_args()))
+ 

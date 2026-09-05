@@ -1,0 +1,4 @@
+contention probe, 2026-09-05T00:26:12+0000, n=5 interactive fires per phase, 30 s apart, phase-B settle 60 s, bg=floor (floor only, every 30 s at +2 s, 24-token cap)
+  phase A (Tier B idle)   TTFT: [2.242, 2.236, 2.233, 2.235, 2.235]
+  phase B (Tier B floor) TTFT: [2.426, 2.438, 2.426, 2.448, 2.477]
+  median A 2.235 s   median B 2.438 s   delta +0.202 s (+9.1 %)

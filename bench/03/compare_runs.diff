@@ -1,0 +1,282 @@
+--- bench/02/compare_runs.py	2026-09-04 17:33:14.735217352 +0000
++++ bench/03/compare_runs.py	2026-09-05 03:56:06.513988557 +0000
+@@ -1,6 +1,22 @@
+ #!/usr/bin/env python3
+-"""Part D: fold the task 02 loadgen run directories into
+-bench/02/runs/COMPARISON.md.
++"""Part B: fold the task 03 loadgen run directories into
++bench/03/runs/COMPARISON.md.
++
++Task 03 copy of bench/02/compare_runs.py. Four additions, no other behaviour
++change (docs/tasks/03-layout-and-prefix-levers.md, Part A item 7):
++
++  * a leading **one row per run** table -- r0..r7 side by side, with the
++    columns Part B asks for.
++  * uncached tokens p50 on the interactive turn (prompt - cached, from the
++    record's `uncached_tokens` if the run wrote one, else recomputed, so
++    task 02 runs fold in as well).
++  * Tier B's in-flight fraction: the union of `[ts, ts+total_s)` over the
++    `target: tier-b` records, clipped to the run window -- the method of
++    `bench/02/part_d_addendum.py` section 1(a), so the numbers are
++    comparable with task 02's.
++  * the task 03 option values (routing, periods, reply caps, tail, align),
++    read from `config` in summary.json. A task 02 summary, which has no such
++    keys, reads `n/a` instead of failing.
+ 
+ bench/01/compare_runs.py still reads task 02's summary.json (the Tier A
+ metrics stay at the top level in task 01's shape), but it cannot see anything
+@@ -17,18 +33,19 @@
+   * the full floor TTFT / total distribution (p50/p90/p95/p99/max), which
+     only exists on a run whose --floor-deadline did not truncate it.
+ 
+-    python3 bench/02/compare_runs.py \
+-        bench/02/runs/all-on-a-30m bench/02/runs/split-30m \
+-        --final bench/02/runs/split-60m \
+-        --floor-dist bench/02/runs/all-on-a-30m \
++    python3 bench/03/compare_runs.py \
++        bench/03/runs/r0-control bench/03/runs/r1-floor-only-b \
++        --floor-dist bench/03/runs/r0-control \
+         > body.md
+ 
+ No dependencies beyond the standard library.
+ """
+ from __future__ import annotations
+ import argparse, csv, json, os, statistics, sys
++from datetime import datetime
+ 
+ DEADLINES = (1.0, 1.5, 2.0, 2.5, 3.0)
++TARGET_LETTER = {"tier-a": "A", "tier-b": "B"}
+ 
+ 
+ def pct(vals, q):
+@@ -95,9 +112,8 @@
+     return o
+ 
+ 
+-def floor_records(d):
+-    """post-warmup floor records from requests.jsonl (loadgen scores
+-    `not warmup`)."""
++def records(d):
++    """every record in requests.jsonl, in order."""
+     out = []
+     p = os.path.join(d, "requests.jsonl")
+     if not os.path.exists(p):
+@@ -105,14 +121,101 @@
+     with open(p) as fh:
+         for line in fh:
+             line = line.strip()
+-            if not line:
+-                continue
+-            r = json.loads(line)
+-            if r.get("stream") == "floor" and not r.get("warmup"):
+-                out.append(r)
++            if line:
++                out.append(json.loads(line))
+     return out
+ 
+ 
++def floor_records(recs):
++    """post-warmup floor records (loadgen scores `not warmup`)."""
++    return [r for r in recs
++            if r.get("stream") == "floor" and not r.get("warmup")]
++
++
++def uncached(r):
++    """what this request had to prefill. Task 03 records carry it; task 02
++    records have the two halves, so the difference is recomputed."""
++    if r.get("uncached_tokens") is not None:
++        return r["uncached_tokens"]
++    if r.get("prompt_tokens") is not None and r.get("cached_tokens") is not None:
++        return r["prompt_tokens"] - r["cached_tokens"]
++    return None
++
++
++def uncached_p50(recs, stream="interactive"):
++    return pct([uncached(r) for r in recs
++                if r.get("stream") == stream and not r.get("warmup")
++                and not r.get("error")], .50)
++
++
++def tier_b_inflight(s):
++    """Tier B's in-flight fraction of the run window: the union of
++    [ts, ts+total_s) over every record with target `tier-b`, clipped to
++    [started, started + duration_s). This is the method of
++    bench/02/part_d_addendum.py section 1(a) -- client-observed in-flight
++    time, i.e. queue + prefill + decode + HTTP -- so a task 03 row can be
++    read against task 02's 46.9 %. None when nothing went to Tier B, or when
++    the records predate the `target` field."""
++    c = s["config"]
++    if not any(r.get("target") == "tier-b" for r in s["_recs"]):
++        return None
++    try:
++        lo = datetime.fromisoformat(c["started"]).timestamp()
++    except (KeyError, ValueError):
++        return None
++    hi = lo + float(c["duration_s"])
++    iv = []
++    for r in s["_recs"]:
++        if r.get("target") != "tier-b" or r.get("total_s") is None:
++            continue
++        try:
++            a = datetime.fromisoformat(r["ts"]).timestamp()
++        except (KeyError, ValueError):
++            continue
++        iv.append([a, a + r["total_s"]])
++    merged, busy = [], 0.0
++    for a, b in sorted(iv):
++        a, b = max(a, lo), min(b, hi)
++        if b <= a:
++            continue
++        if merged and a <= merged[-1][1]:
++            merged[-1][1] = max(merged[-1][1], b)
++        else:
++            merged.append([a, b])
++    busy = sum(b - a for a, b in merged)
++    return busy / (hi - lo) if hi > lo else None
++
++
++def opts(s):
++    """The task 03 option values, from `config`. A task 02 summary has none
++    of the new keys, so each falls back to `n/a`."""
++    c = s["config"]
++    rt = c.get("routing") or {}
++    cad = c.get("cadence_s") or {}
++    cap = c.get("max_tokens") or {}
++
++    def j(d, keys, nd=0):
++        vals = [d.get(k) for k in keys]
++        if any(v is None for v in vals):
++            return "n/a"
++        return " / ".join(f"{v:.{nd}f}" if isinstance(v, float) else str(v)
++                          for v in vals)
++
++    align = c.get("align_prefix")
++    if align:
++        align = (f"{align} ({c.get('prefix_tokens_before')} -> "
++                 f"{c.get('prefix_tokens_after')} tok)")
++    return {
++        "routing": "/".join(TARGET_LETTER.get(rt.get(k), "?") for k in
++                            ("interactive", "ambient", "scene", "floor")),
++        "periods": j(cad, ("ambient", "scene", "floor")),
++        "caps": j(cap, ("ambient", "scene")),
++        "tail": (str(c["interactive_tail_tokens"])
++                 if c.get("interactive_tail_tokens") is not None else "n/a"),
++        "align": align if align else ("off" if "align_prefix" in c else "n/a"),
++    }
++
++
+ def miss_rate(recs, deadline):
+     if not recs:
+         return None, 0, 0
+@@ -126,9 +229,19 @@
+     s["_gpu"] = gpu_stats(os.path.join(d, "gpu.csv"))
+     s["_dir"] = d
+     s["_name"] = os.path.basename(os.path.normpath(d))
+-    s["_floor"] = floor_records(d)
+-    snap = os.path.join(d, "snapshot-min30.txt")
+-    s["_snapshot"] = snap if os.path.exists(snap) else None
++    s["_recs"] = records(d)
++    s["_floor"] = floor_records(s["_recs"])
++    # The task 03 drivers name the snapshot after the minute it was taken at:
++    # snapshot-min29.txt for a 30-minute run and snapshot-min9.txt for a
++    # 10-minute one. task 02's snapshot-min30.txt is kept first in the list so
++    # task 02's run directories still fold in. The value is stored and never
++    # read, so this changes no number in the output; fixed after task 03's last
++    # run. See task 03 results, Part B "Defects found while running Part B".
++    s["_snapshot"] = next(
++        (os.path.join(d, f) for f in ("snapshot-min30.txt",
++                                      "snapshot-min29.txt",
++                                      "snapshot-min9.txt")
++         if os.path.exists(os.path.join(d, f))), None)
+     return s
+ 
+ 
+@@ -160,10 +273,17 @@
+             return "n/a"
+         return f"{hr:.4f} ({int(hi)} / {int(q)})"
+ 
++    o = opts(s)
++    tb = tier_b_inflight(s)
+     rows = {
+         "routing (interactive / ambient / scene / floor)":
+             " / ".join(c["routing"][k] for k in
+                        ("interactive", "ambient", "scene", "floor")),
++        "routing, short": o["routing"],
++        "periods, ambient / scene / floor (s)": o["periods"],
++        "reply caps, ambient / scene (tok)": o["caps"],
++        "interactive tail (tok)": o["tail"],
++        "--align-prefix": o["align"],
+         "floor deadline used by the client (s)": n(c["floor_deadline_s"], 1),
+         "interactive TTFT p50 (s)": n(h["interactive_ttft_p50"]),
+         "interactive TTFT p95 (s)": n(h["interactive_ttft_p95"]),
+@@ -189,6 +309,9 @@
+         "timeouts": str(t["timeouts"]),
+         "interactive prompt_tokens p50": n(ps["interactive"]["prompt_tokens_p50"], 0),
+         "interactive cached_tokens p50": n(ps["interactive"]["cached_tokens_p50"], 0),
++        "interactive uncached_tokens p50": n(uncached_p50(s["_recs"]), 0),
++        "Tier B in-flight fraction of the run window (%)":
++            n(tb * 100, 1) if tb is not None else "n/a",
+         "prefix cache hit rate, Tier A (hits / queries)": cache("tier-a"),
+         "prefix cache hit rate, Tier B (hits / queries)": cache("tier-b"),
+         "MTP acceptance rate on Tier A":
+@@ -214,6 +337,47 @@
+     return rows
+ 
+ 
++WIDE = [
++    ("run", lambda s: f"`{s['_name']}`"),
++    ("routing<br>i/a/s/f", lambda s: opts(s)["routing"]),
++    ("periods<br>a/s/f (s)", lambda s: opts(s)["periods"]),
++    ("caps<br>a/s", lambda s: opts(s)["caps"]),
++    ("tail", lambda s: opts(s)["tail"]),
++    ("align", lambda s: opts(s)["align"]),
++    ("inter TTFT<br>p50 (s)", lambda s: n(s["headline"]["interactive_ttft_p50"])),
++    ("inter TTFT<br>p95 (s)", lambda s: n(s["headline"]["interactive_ttft_p95"])),
++    ("inter decode<br>p50 (tok/s)",
++     lambda s: n(s["headline"]["interactive_decode_tok_s_p50"], 2)),
++    ("uncached<br>p50 (tok)", lambda s: n(uncached_p50(s["_recs"]), 0)),
++    ("floor TTFT<br>p95 (s)", lambda s: n(s["per_stream"]["floor"]["ttft_p95"])),
++    ("floor miss<br>at 1.0 s",
++     lambda s: (lambda r, m, t: "n/a" if r is None
++                else f"{m} / {t} ({r * 100:.1f} %)")(*miss_rate(s["_floor"], 1.0))),
++    ("ambient TTFT<br>p50 (s)",
++     lambda s: f"{n(s['headline']['ambient_ttft_p50'])} "
++               f"[{s['per_stream']['ambient']['target']}]"),
++    ("scene TTFT<br>p50 (s)",
++     lambda s: f"{n(s['headline']['scene_ttft_p50'])} "
++               f"[{s['per_stream']['scene']['target']}]"),
++    ("Tier B<br>in flight (%)",
++     lambda s: (lambda v: "n/a" if v is None else n(v * 100, 1))(
++         tier_b_inflight(s))),
++    ("GPU power<br>mean / p90 (W)",
++     lambda s: f"{n(s['_gpu']['power_mean'], 1)} / "
++               f"{n(s['_gpu']['power_p90'], 1)}"),
++    ("MemAvail<br>min (GiB)", lambda s: n(s["_gpu"]["memavail_min_gib"], 1)),
++]
++
++
++def wide_table(runs):
++    """One row per run: the table docs/results/03 asks for."""
++    out = ["| " + " | ".join(h for h, _ in WIDE) + " |",
++           "|" + "---|" * len(WIDE)]
++    for s in runs:
++        out.append("| " + " | ".join(f(s) for _, f in WIDE) + " |")
++    return "\n".join(out)
++
++
+ def table(runs, headers):
+     body = [rows_for(s) for s in runs]
+     keys = list(body[0].keys())
+@@ -283,6 +447,12 @@
+               f"--duration {c['duration_s']:g} --floor-deadline "
+               f"{c['floor_deadline_s']:g}`{tb} |")
+     print()
++    print("### One row per run")
++    print()
++    print(wide_table(runs))
++    print()
++    print("### Every metric, one run per column")
++    print()
+     print(table(runs, heads))
+     if a.floor_dist:
+         print()

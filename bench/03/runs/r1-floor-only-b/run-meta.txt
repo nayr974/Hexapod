@@ -1,0 +1,2 @@
+run=r1-floor-only-b loadgen_pid=1352375 gpu_sample_pid=1352321 driver_start=2026-09-04T23:50:03+00:00 duration=1800 extra_args=--floor-deadline 30 --tier-b-base-url http://127.0.0.1:8004/v1 --tier-b-model tier-b --route ambient=a --route scene=a
+END_ISO=2026-09-05T00:21:02+00:00 loadgen_rc=0

@@ -53,6 +53,39 @@
 # Start order: tier-a-vllm.service, then tier-b-vllm.service.
 # Stop order:  the reverse.
 # ================================================================
+#
+# ============ TASK 03 PART C: MEASURED, NOT ADOPTED =============
+# NOTHING BELOW WAS CHANGED BY TASK 03. Two knobs were A/B'd against this
+# unit's shape on the r6 workload and neither was taken up; the numbers are
+# here so the decisions can be revisited without re-running them.
+# Source: docs/results/03-layout-and-prefix-levers.md Part C,
+# bench/03/runs/COMPARISON.md.
+#
+# 1. --max-num-batched-tokens 8192 (r7-batched-8192, 1800 s). It DOES remove the
+#    "max_num_scheduled_tokens is set to 2048" warning every speculative run in
+#    tasks 01-02 logged, and it costs little memory (KV pool 31.62 GiB /
+#    712,704 tok / 10.88x against 32.84 GiB / 739,620 tok / 11.29x without it),
+#    but on this workload it made the interactive turn WORSE:
+#    interactive TTFT p50 3.053 s with it against 2.214 s without, +0.839 s
+#    (+37.9 %), on identical load and an identical 2,214 uncached tokens per
+#    turn. Decode p50 improved 12.26 -> 13.59 tok/s. NOT ADOPTED; the flag is
+#    available as MAX_NUM_BATCHED_TOKENS in bench/01/vllm/serve.sh, unset by
+#    default.
+#
+# 2. The speculator, on the same 600 s load (r8-no-spec, r9-dflash2):
+#      no speculator   interactive TTFT p50 1.013 s, decode  9.24 tok/s,
+#                      uncached 898 tok/turn, KV pool 33.14 GiB / 944,810 tok
+#      MTP n=3 (r6)    2.214 s, 12.26 tok/s, 2,214 tok, 32.84 GiB / 739,620 tok
+#      DFlash2 (r9,    3.425 s, 14.88 tok/s, 3,474 tok, 30.93 GiB / 505,526 tok
+#      = this ExecStart)
+#    i.e. the drafter this unit carries buys ~5.6 tok/s of decode for ~2.4 s of
+#    TTFT and 2,576 extra uncached prompt tokens per turn, because the draft
+#    tokens keep the tail of the prompt out of the prefix cache. Task 03 did NOT
+#    change this ExecStart: the brief's scope is layout and prompt levers, the
+#    speculator choice is task 02 Part E's and its quality is still unmeasured.
+#    Read it before enabling this unit, and see the "Follow-ups" list in task
+#    03's results.
+# ================================================================
 
 [Unit]
 Description=Tier A LLM: Qwen3.8-27B NVFP4 on vLLM (Hexapod)

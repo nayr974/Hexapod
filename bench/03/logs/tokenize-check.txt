@@ -1,0 +1,25 @@
+### Tier A /tokenize verification  2026-09-04T23:04:55+00:00
+Part A's --align-prefix depends on this endpoint.
+
+--- form 1: prompt form ---
+$ curl -s -w "\n<< HTTP %{http_code}\n" http://127.0.0.1:8000/tokenize -H "Content-Type: application/json" -d '{"model":"tier-a","prompt":"hello world"}'
+{"count":2,"max_model_len":65536,"tokens":[14556,1814],"token_strs":null}
+<< HTTP 200
+
+--- form 2: messages form ---
+$ curl -s -w "\n<< HTTP %{http_code}\n" http://127.0.0.1:8000/tokenize -H "Content-Type: application/json" -d '{"model":"tier-a","messages":[{"role":"user","content":"hello world"}]}'
+{"count":54,"max_model_len":65536,"tokens":[248045,8678,198,24342,286,4879,369,716,310,830,11553,13,5044,1683,15060,1472,279,3274,11,9307,1328,30800,11,2814,47675,25605,11,321,60445,55404,11,27224,11,321,30246,303,279,1534,4087,13,248046,198,248045,846,198,14556,1814,248046,198,248045,74455,198,248068,198],"token_strs":null}
+<< HTTP 200
+
+--- form 1 with add_special_tokens=false (raw prefix token count, no BOS) ---
+$ ... -d '{"model":"tier-a","prompt":"hello world","add_special_tokens":false}'
+{"count":2,"max_model_len":65536,"tokens":[14556,1814],"token_strs":null}
+<< HTTP 200
+
+--- form 1 with return_token_strs=true ---
+{"count":2,"max_model_len":65536,"tokens":[14556,1814],"token_strs":["hello","Ġworld"]}
+<< HTTP 200
+
+--- same on Tier B, for completeness ---
+{"count":2,"max_model_len":16384,"tokens":[14556,1814],"token_strs":null}
+<< HTTP 200

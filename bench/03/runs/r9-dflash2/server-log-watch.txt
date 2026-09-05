@@ -1,0 +1,11 @@
+# server log growth and error grep for r9-dflash2
+# before: bench/03/logs/vllm-a-step8.log=163 lines, bench/02/logs/vllm-b-restored.log=2431 lines
+# after:  420 / 2514
+
+== tier-a (bench/03/logs/vllm-a-step8.log), lines 164..420 ==
+$ tail -n +164 bench/03/logs/vllm-a-step8.log | grep -inE 'error|traceback|out of memory|oom|cuda error|abort|exception|restart|preempt'
+(no matches)
+
+== tier-b (bench/02/logs/vllm-b-restored.log), lines 2432..2514 ==
+$ tail -n +2432 bench/02/logs/vllm-b-restored.log | grep -inE 'error|traceback|out of memory|oom|cuda error|abort|exception|restart|preempt'
+(no matches)

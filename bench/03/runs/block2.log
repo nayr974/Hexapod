@@ -1,0 +1,26 @@
+[2026-09-05T00:27:10+00:00] BLOCK2 START
+[2026-09-05T00:27:10+00:00] health 8000 = 200
+[2026-09-05T00:27:10+00:00] health 8004 = 200
+[2026-09-05T00:27:10+00:00] warmup skipped (WARM=0); both servers already warm, no restart since
+[2026-09-05T00:27:14+00:00] box-before.txt written
+[2026-09-05T00:27:14+00:00] starting gpu_sample.sh 1860 -> /home/ryan/Repos/Hexapod/bench/03/runs/r2-decimated/gpu.csv
+[2026-09-05T00:27:15+00:00] starting loadgen (duration 1800) args: --floor-deadline 30 --tier-b-base-url http://127.0.0.1:8004/v1 --tier-b-model tier-b --ambient-period 30 --scene-period 60
+run=r2-decimated loadgen_pid=1442456 gpu_sample_pid=1442402 driver_start=2026-09-05T00:27:15+00:00 duration=1800 extra_args=--floor-deadline 30 --tier-b-base-url http://127.0.0.1:8004/v1 --tier-b-model tier-b --ambient-period 30 --scene-period 60
+[2026-09-05T00:56:15+00:00] snapshot written
+[2026-09-05T00:57:15+00:00] loadgen exited rc=0
+[2026-09-05T00:58:13+00:00] gpu_sample exited
+[2026-09-05T00:58:16+00:00] box-after.txt written
+[2026-09-05T00:58:16+00:00] done r2-decimated rc=0
+[2026-09-05T00:58:16+00:00] r2-decimated rc=0
+[2026-09-05T00:58:16+00:00] health 8000 = 200
+[2026-09-05T00:58:16+00:00] health 8004 = 200
+[2026-09-05T00:58:16+00:00] warmup skipped (WARM=0); both servers already warm, no restart since
+[2026-09-05T00:58:20+00:00] box-before.txt written
+[2026-09-05T00:58:20+00:00] starting gpu_sample.sh 1860 -> /home/ryan/Repos/Hexapod/bench/03/runs/r3-short-replies/gpu.csv
+[2026-09-05T00:58:21+00:00] starting loadgen (duration 1800) args: --floor-deadline 30 --tier-b-base-url http://127.0.0.1:8004/v1 --tier-b-model tier-b --ambient-max-tokens 24 --scene-max-tokens 40
+run=r3-short-replies loadgen_pid=1566995 gpu_sample_pid=1566941 driver_start=2026-09-05T00:58:21+00:00 duration=1800 extra_args=--floor-deadline 30 --tier-b-base-url http://127.0.0.1:8004/v1 --tier-b-model tier-b --ambient-max-tokens 24 --scene-max-tokens 40
+[2026-09-05T01:27:21+00:00] snapshot written
+[2026-09-05T01:28:21+00:00] loadgen exited rc=0
+[2026-09-05T01:29:19+00:00] gpu_sample exited
+[2026-09-05T01:29:22+00:00] box-after.txt written
+[2026-09-05T01:29:22+00:00] done r3-short-replies rc=0

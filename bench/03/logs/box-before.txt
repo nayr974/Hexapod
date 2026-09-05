@@ -1,0 +1,91 @@
+### box state BEFORE  captured 2026-09-04T22:58:37+00:00  (UTC: 2026-09-04T22:58:37+00:00)
+
+$ uptime
+ 22:58:37 up 17:27,  3 users,  load average: 0.19, 1.98, 3.52
+
+$ ps aux --sort=-%cpu | head -5   # NOTE: ps %CPU is a LIFETIME AVERAGE, not instantaneous
+USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+ryan       42271  333  0.5 8018740 709820 ?      Ssl  05:33 3482:38 /usr/bin/gnome-shell
+ryan       42621  9.6  0.1 17031228 170176 ?     Ssl  05:33 101:15 /usr/libexec/gnome-remote-desktop-daemon --handover
+ryan     1175411  7.0  2.6 94965988 3398192 ?    Sl   21:56   4:23 VLLM::EngineCore
+ryan       43558  5.9  0.3 11930856 396840 ?     Sl   05:33  62:34 /snap/firefox/8815/usr/lib/firefox/firefox https://github.com/login/oauth/authorize?client_id=3a723b10ac5575cc5bb9&scope=repo%20user%20workflow&state=2faf2a8b-42e6-4919-bfec-38da3f29a627
+
+$ top -bn1 | head -15            # instantaneous CPU
+top - 22:58:38 up 17:27,  3 users,  load average: 0.19, 1.98, 3.52
+Tasks: 501 total,   1 running, 500 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.5 us,  1.4 sy,  0.0 ni, 97.7 id,  0.5 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem : 124545.9 total,   7285.2 free,  98314.2 used,  20235.9 buff/cache     
+MiB Swap:  16384.0 total,  14942.9 free,   1441.1 used.  26231.7 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+1175411 ryan      20   0   90.6g   3.2g 641912 S   9.1   2.7   4:23.28 VLLM::E+
+      1 root      20   0   23696  12256   7704 S   0.0   0.0   0:05.48 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.20 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_wo+
+      4 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      5 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      6 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      7 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+
+$ ps -o pid,ppid,etime,%cpu,%mem,comm -p 42271   # gnome-shell (lifetime avg)
+    PID    PPID     ELAPSED %CPU %MEM COMMAND
+  42271    3720    17:24:57  333  0.5 gnome-shell
+
+$ loginctl list-sessions
+SESSION  UID USER SEAT  TTY  STATE  IDLE SINCE
+      2 1000 ryan -     -    active no   -
+      6 1000 ryan -     -    active no   -
+     c2  126 gdm  seat0 tty1 active yes  17h ago
+
+3 sessions listed.
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        96Gi       7.1Gi       357Mi        19Gi        25Gi
+Swap:           15Gi       1.4Gi        14Gi
+
+$ nvidia-smi
+Fri Sep  4 22:58:38 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   41C    P0              9W /  N/A  | Not Supported          |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A           40974      G   /usr/lib/xorg/Xorg                      163MiB |
+|    0   N/A  N/A           41064      G   /usr/bin/gnome-shell                     18MiB |
+|    0   N/A  N/A           42621    C+G   ...c/gnome-remote-desktop-daemon        449MiB |
+|    0   N/A  N/A         1175411      C   VLLM::EngineCore                      60509MiB |
+|    0   N/A  N/A         1177096      C   VLLM::EngineCore                      19676MiB |
++-----------------------------------------------------------------------------------------+
+
+$ top -bn2 -d 1 -p 42271 | tail -6    # gnome-shell instantaneous CPU (2nd sample is the real one)
+%Cpu(s):  0.4 us,  0.3 sy,  0.0 ni, 99.3 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem : 124545.9 total,   7244.6 free,  98353.6 used,  20237.1 buff/cache     
+MiB Swap:  16384.0 total,  14942.9 free,   1441.1 used.  26192.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  42271 ryan      20   0 8018740 709892 146432 S   0.0   0.6     58,02 gnome-s+
+
+$ top -bn2 -d 1 -p 42271,42621,1175190,1175411,1176880,1177096 | tail -10
+MiB Mem : 124545.9 total,   7238.8 free,  98359.5 used,  20237.1 buff/cache     
+MiB Swap:  16384.0 total,  14942.9 free,   1441.1 used.  26186.4 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+1175411 ryan      20   0   90.6g   3.2g 641912 S   3.0   2.7   4:23.54 VLLM::E+
+1177096 ryan      20   0   47.7g   2.8g 634304 S   2.0   2.3   2:53.31 VLLM::E+
+  42271 ryan      20   0 8018740 709892 146432 S   0.0   0.6     58,02 gnome-s+
+  42621 ryan      20   0   16.2g 170176 124512 S   0.0   0.1 101:15.87 gnome-r+
+1175190 ryan      20   0   23.1g   3.4g 325096 S   0.0   2.8   0:34.00 vllm
+1176880 ryan      20   0   23.1g   3.3g 325252 S   0.0   2.7   0:30.74 vllm

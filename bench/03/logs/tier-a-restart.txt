@@ -1,0 +1,66 @@
+### Tier A restart on STEP=7 (MTP n=3), gmu 0.50
+
+-- before kill: 2026-09-04T22:59:31+00:00 --
+$ ps -o pid,lstart,etime -p 1175190
+    PID                  STARTED     ELAPSED
+1175190 Fri Sep  4 21:56:21 2026    01:03:10
+$ ss -ltnp | grep ':8000'
+LISTEN 0      2048                                  127.0.0.1:8000       0.0.0.0:*    users:(("vllm",pid=1175190,fd=43))           
+
+$ kill 1175190     # SIGTERM, by PID only
+kill issued at 2026-09-04T22:59:31+00:00
+
+-- waiting for PID 1175190 to exit and :8000 to free --
+PID 1175190 gone at 2026-09-04T22:59:37+00:00  (+0 s after SIGTERM)
+port 8000 free at 2026-09-04T22:59:37+00:00  (+0 s after SIGTERM)
+$ ss -ltn | grep ':8000'
+(no listener)
+$ pgrep -a -f 'bin/vllm serve' (survivors)
+1176880 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 8004 --served-model-name tier-b --revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.20 --reasoning-parser qwen3 --max-model-len 16384 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --limit-mm-per-prompt {"image":4} --enable-auto-tool-choice --tool-call-parser qwen3_coder
+1224290 /bin/bash -c <the wait-loop shell this session ran; matched by `pgrep -f 'bin/vllm serve'`
+        only because the PID string appears inside its own command line, not because it is a
+        vLLM server. Body elided here: it is the loop printed above (wait for PID 1175190, wait
+        for :8000, then ss/pgrep), and it contained harness-local paths that do not belong in
+        the repo. The only vLLM survivor is Tier B, PID 1176880, on the line above.>
+
+NOTE on the two '+0 s' figures: t0 was taken in a later shell invocation, at
+22:59:37, by which time the process had already exited. The true bound is
+SIGTERM 22:59:31 -> gone and :8000 free by 22:59:37, i.e. <= 6 s.
+
+-- free -h with Tier A down, Tier B still up: 2026-09-04T22:59:45+00:00 --
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        30Gi        72Gi       254Mi        19Gi        91Gi
+Swap:           15Gi       1.4Gi        14Gi
+$ nvidia-smi --query-compute-apps=pid,used_memory --format=csv
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19676 MiB
+
+-- launch: 2026-09-04T22:59:52+00:00  (T0 for time-to-ready) --
+$ export PATH=/home/ryan/venvs/vllm/bin:$HOME/.local/bin:$PATH
+$ GPU_MEM_UTIL=0.50 STEP=7 DETACH=1 LOG=bench/03/logs/vllm-a-step7.log bench/01/vllm/serve.sh
+detached: pgid 1224364 -> bench/03/logs/vllm-a-step7.log
+
+-- ready: 2026-09-04T23:03:35+00:00 --
+/health 200 at 23:03:35; T0 = 22:59:52  ->  TIME TO READY = 223 s
+(Task 02 Part E measured 228 s for MTP on this box; 223 s is the same number.)
+
+APIServer pid = 1224364      (EngineCore pid = 1224552)
+Available KV cache memory : 32.84 GiB
+GPU KV cache size         : 739,620 tokens
+Maximum concurrency       : 11.29x for 65,536 tokens per request
+init engine               : 20.85 s (compilation 8.76 s)
+errors in log             : 0
+
+$ ss -ltnp | grep ':8000'
+LISTEN 0      2048                                  127.0.0.1:8000       0.0.0.0:*    users:(("vllm",pid=1224364,fd=43))           
+$ tr '\0' ' ' < /proc/1224364/cmdline
+/home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --speculative-config {"method":"mtp","num_speculative_tokens":3} --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt {"image":4} 
+$ ps -o pid,lstart,etime -p 1224364
+    PID                  STARTED     ELAPSED
+1224364 Fri Sep  4 22:59:52 2026       04:00
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        92Gi       1.6Gi       330Mi        28Gi        28Gi
+Swap:           15Gi       1.5Gi        14Gi

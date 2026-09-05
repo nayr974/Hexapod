@@ -1,0 +1,3 @@
+  2157 bench/03/logs/vllm-a-step7.log
+   841 bench/02/logs/vllm-b-restored.log
+  2998 total

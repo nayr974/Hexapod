@@ -1,0 +1,51 @@
+[2026-09-04T23:18:48+00:00] BLOCK1 START
+[2026-09-04T23:18:48+00:00] health 8000 = 200
+[2026-09-04T23:18:48+00:00] health 8004 = 200
+[2026-09-04T23:18:48+00:00] warmup tier-a
+[2026-09-04T23:18:54+00:00] warmup-a rc=0
+[2026-09-04T23:18:54+00:00] warmup tier-b
+[2026-09-04T23:18:58+00:00] warmup-b rc=0
+[2026-09-04T23:19:00+00:00] box-before.txt written
+[2026-09-04T23:19:00+00:00] starting gpu_sample.sh 1860 -> /home/ryan/Repos/Hexapod/bench/03/runs/r0-control/gpu.csv
+[2026-09-04T23:19:01+00:00] starting loadgen (duration 1800) args: --floor-deadline 30
+run=r0-control loadgen_pid=1228697 gpu_sample_pid=1228643 driver_start=2026-09-04T23:19:01+00:00 duration=1800 extra_args=--floor-deadline 30
+[2026-09-04T23:48:01+00:00] snapshot written
+[2026-09-04T23:49:01+00:00] loadgen exited rc=0
+[2026-09-04T23:49:59+00:00] gpu_sample exited
+[2026-09-04T23:50:00+00:00] box-after.txt written
+[2026-09-04T23:50:00+00:00] done r0-control rc=0
+[2026-09-04T23:50:00+00:00] r0-control rc=0
+[2026-09-04T23:50:00+00:00] health 8000 = 200
+[2026-09-04T23:50:00+00:00] health 8004 = 200
+[2026-09-04T23:50:00+00:00] warmup skipped (WARM=0); both servers already warm, no restart since
+[2026-09-04T23:50:02+00:00] box-before.txt written
+[2026-09-04T23:50:02+00:00] starting gpu_sample.sh 1860 -> /home/ryan/Repos/Hexapod/bench/03/runs/r1-floor-only-b/gpu.csv
+[2026-09-04T23:50:03+00:00] starting loadgen (duration 1800) args: --floor-deadline 30 --tier-b-base-url http://127.0.0.1:8004/v1 --tier-b-model tier-b --route ambient=a --route scene=a
+run=r1-floor-only-b loadgen_pid=1352375 gpu_sample_pid=1352321 driver_start=2026-09-04T23:50:03+00:00 duration=1800 extra_args=--floor-deadline 30 --tier-b-base-url http://127.0.0.1:8004/v1 --tier-b-model tier-b --route ambient=a --route scene=a
+[2026-09-05T00:19:03+00:00] snapshot written
+[2026-09-05T00:20:03+00:00] loadgen exited rc=0
+[2026-09-05T00:21:01+00:00] gpu_sample exited
+[2026-09-05T00:21:02+00:00] box-after.txt written
+[2026-09-05T00:21:02+00:00] done r1-floor-only-b rc=0
+[2026-09-05T00:21:02+00:00] r1-floor-only-b rc=0
+[2026-09-05T00:21:02+00:00] contention probe (between r1 and r2), bg=floor
+phase A: Tier B idle
+    interactive fire 0: TTFT 2.242 s
+    interactive fire 1: TTFT 2.236 s
+    interactive fire 2: TTFT 2.233 s
+    interactive fire 3: TTFT 2.235 s
+    interactive fire 4: TTFT 2.235 s
+phase B: Tier B carrying the floor background load
+    interactive fire 0: TTFT 2.426 s
+    interactive fire 1: TTFT 2.438 s
+    interactive fire 2: TTFT 2.426 s
+    interactive fire 3: TTFT 2.448 s
+    interactive fire 4: TTFT 2.477 s
+
+contention probe, 2026-09-05T00:26:12+0000, n=5 interactive fires per phase, 30 s apart, phase-B settle 60 s, bg=floor (floor only, every 30 s at +2 s, 24-token cap)
+  phase A (Tier B idle)   TTFT: [2.242, 2.236, 2.233, 2.235, 2.235]
+  phase B (Tier B floor) TTFT: [2.426, 2.438, 2.426, 2.448, 2.477]
+  median A 2.235 s   median B 2.438 s   delta +0.202 s (+9.1 %)
+appended to bench/03/runs/contention-probe.txt
+[2026-09-05T00:26:12+00:00] probe rc=0
+[2026-09-05T00:26:12+00:00] BLOCK1 DONE

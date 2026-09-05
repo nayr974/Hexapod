@@ -1,0 +1,61 @@
+=== Tier A restart: batched8192 ===
+=== date -Is ===
+2026-09-05T02:36:47+00:00
+=== overrides: GPU_MEM_UTIL=0.50 STEP=7 MAX_NUM_BATCHED_TOKENS=8192 ===
+=== tier B /health BEFORE: 200 ===
+=== old Tier A, before the kill ===
+    PID                  STARTED     ELAPSED COMMAND
+1224364 Fri Sep  4 22:59:52 2026    03:36:54 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --r
+=== free -h before kill ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        93Gi       4.3Gi       356Mi        25Gi        28Gi
+Swap:           15Gi       1.8Gi        14Gi
+=== kill 1224364  (2026-09-05T02:36:47+00:00) ===
+=== pid 1224364 gone after 2 s (2026-09-05T02:36:49+00:00) ===
+=== :8000 free after 2 s ===
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*    users:(("vllm",pid=1176880,fd=43))           
+=== free -h after kill, before launch ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        29Gi        67Gi       256Mi        24Gi        91Gi
+Swap:           15Gi       1.8Gi        14Gi
+=== launch (2026-09-05T02:36:49+00:00) ===
+COMMAND-LINE: env MAX_NUM_BATCHED_TOKENS=8192 GPU_MEM_UTIL=0.50 STEP=7 DETACH=1 LOG=bench/03/logs/vllm-a-step7-batched8192.log bench/01/vllm/serve.sh
+detached: pgid 1882112 -> bench/03/logs/vllm-a-step7-batched8192.log
+  t+30s health=000000
+  t+60s health=000000
+  t+90s health=000000
+  t+120s health=000000
+  t+150s health=000000
+  t+181s health=000000
+  t+211s health=000000
+  t+241s health=000000
+  t+271s health=000000
+  t+301s health=000000
+  t+331s health=000000
+  t+360s health=000000
+=== /health 200 at t+384s (2026-09-05T02:43:13+00:00); launched 2026-09-05T02:36:49+00:00 ===
+TIME_TO_READY_S=384
+NEW_TIER_A_PID=1882112
+    PID    PPID                  STARTED     ELAPSED COMMAND
+1882112    3720 Sat Sep  5 02:36:49 2026       06:23 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-
+=== /proc/1882112/cmdline ===
+/home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --speculative-config {"method":"mtp","num_speculative_tokens":3} --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt {"image":4} --max-num-batched-tokens 8192 
+=== COMMAND line from bench/03/logs/vllm-a-step7-batched8192.log ===
+18:COMMAND: /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --speculative-config \{\"method\":\"mtp\"\,\"num_speculative_tokens\":3\} --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt \{\"image\":4\} --max-num-batched-tokens 8192 
+=== KV pool / concurrency / batched-tokens lines from bench/03/logs/vllm-a-step7-batched8192.log ===
+25:(APIServer pid=1882112) INFO 09-05 02:36:53 [api_utils.py:272] non-default args: {'model_tag': 'unsloth/Qwen3.8-27B-NVFP4', 'enable_auto_tool_choice': True, 'tool_call_parser': 'qwen3_coder', 'enable_prompt_tokens_details': True, 'host': '127.0.0.1', 'model': 'unsloth/Qwen3.8-27B-NVFP4', 'revision': '57926baca9a82b4d6906b43f2750d55315f5b10f', 'max_model_len': 65536, 'served_model_name': ['tier-a'], 'reasoning_parser': 'qwen3', 'gpu_memory_utilization': 0.5, 'kv_cache_dtype': 'fp8', 'enable_prefix_caching': True, 'limit_mm_per_prompt': {'image': 4}, 'max_num_batched_tokens': 8192, 'max_num_seqs': 8, 'scheduling_policy': 'priority', 'speculative_config': {'method': 'mtp', 'num_speculative_tokens': 3}}
+35:(APIServer pid=1882112) INFO 09-05 02:36:55 [scheduler.py:242] Chunked prefill is enabled with max_num_batched_tokens=8192.
+100:(EngineCore pid=1882312) INFO 09-05 02:41:30 [gpu_worker.py:578] Available KV cache memory: 31.62 GiB
+103:(EngineCore pid=1882312) INFO 09-05 02:41:30 [kv_cache_utils.py:1869] GPU KV cache size: 712,704 tokens, Maximum concurrency for 65,536 tokens per request: 10.88x
+116:(EngineCore pid=1882312) INFO 09-05 02:42:54 [gpu_worker.py:804] Free memory on device (89.04/121.63 GiB) on startup. Desired GPU memory utilization is (0.5, 60.81 GiB). Actual usage is 26.59 GiB for consumed memory (weights + non-torch), 2.6 GiB for peak activation, and 0.23 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=33554023936` (31.25 GiB) to fit into requested memory, or `--kv-cache-memory=63858931200` (59.47 GiB) to fully utilize gpu memory. Current kv cache memory in use is 31.62 GiB.
+=== the max_num_scheduled_tokens 2048 warning, present or gone ===
+GONE (no 'max_num_scheduled_tokens is set to 2048' line in bench/03/logs/vllm-a-step7-batched8192.log)
+(no max_num_scheduled_tokens line at all)
+=== errors in bench/03/logs/vllm-a-step7-batched8192.log ===
+=== free -h after ready ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        91Gi       4.1Gi       434Mi        27Gi        30Gi
+Swap:           15Gi       2.3Gi        13Gi
+=== tier B /health AFTER: 200 ===
+1176880 Fri Sep  4 22:00:35 2026    04:42:37
+=== done 2026-09-05T02:43:13+00:00 ===

@@ -1,0 +1,11 @@
+=== final warm-up after the Part C restore restart, 2026-09-05T03:54:33+00:00 ===
+=== tier-a (PID 2076966, :8000) ===
+warmup interactive16k status=200   9.43s prompt_tokens=15352 completion_tokens=32
+warmup small        status=200   0.51s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   1.35s prompt_tokens=1041 completion_tokens=24
+rc=0
+=== tier-b (PID 1176880, :8004) ===
+warmup interactive16k status=200   2.06s prompt_tokens=15352 completion_tokens=32
+warmup small        status=200   0.40s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   1.24s prompt_tokens=1041 completion_tokens=24
+rc=0

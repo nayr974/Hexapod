@@ -1,0 +1,57 @@
+=== Tier A restart: dflash2 ===
+=== date -Is ===
+2026-09-05T03:33:33+00:00
+=== overrides: GPU_MEM_UTIL=0.50 STEP=8  ===
+=== tier B /health BEFORE: 200 ===
+=== old Tier A, before the kill ===
+    PID                  STARTED     ELAPSED COMMAND
+1974155 Sat Sep  5 03:16:10 2026       17:22 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --r
+=== free -h before kill ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        92Gi       6.8Gi       346Mi        23Gi        29Gi
+Swap:           15Gi       2.3Gi        13Gi
+=== kill 1974155  (2026-09-05T03:33:33+00:00) ===
+=== pid 1974155 gone after 2 s (2026-09-05T03:33:35+00:00) ===
+=== :8000 free after 2 s ===
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*    users:(("vllm",pid=1176880,fd=43))           
+=== free -h after kill, before launch ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        29Gi        69Gi       253Mi        23Gi        92Gi
+Swap:           15Gi       2.3Gi        13Gi
+=== launch (2026-09-05T03:33:35+00:00) ===
+COMMAND-LINE: env  GPU_MEM_UTIL=0.50 STEP=8 DETACH=1 LOG=bench/03/logs/vllm-a-step8.log bench/01/vllm/serve.sh
+detached: pgid 2043553 -> bench/03/logs/vllm-a-step8.log
+  t+30s health=000000
+  t+60s health=000000
+  t+90s health=000000
+  t+121s health=000000
+  t+151s health=000000
+  t+181s health=000000
+  t+211s health=000000
+=== /health 200 at t+235s (2026-09-05T03:37:30+00:00); launched 2026-09-05T03:33:35+00:00 ===
+TIME_TO_READY_S=235
+NEW_TIER_A_PID=2043553
+    PID    PPID                  STARTED     ELAPSED COMMAND
+2043553    3720 Sat Sep  5 03:33:35 2026       03:54 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-
+=== /proc/2043553/cmdline ===
+/home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --speculative-config {"method":"dflash","model":"z-lab/Qwen3.8-27B-DFlash2","revision":"50307d4c4cde6860d4eee73e2547cd786fe8e8a4","num_speculative_tokens":7} --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt {"image":4} 
+=== COMMAND line from bench/03/logs/vllm-a-step8.log ===
+18:COMMAND: /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --speculative-config \{\"method\":\"dflash\"\,\"model\":\"z-lab/Qwen3.8-27B-DFlash2\"\,\"revision\":\"50307d4c4cde6860d4eee73e2547cd786fe8e8a4\"\,\"num_speculative_tokens\":7\} --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt \{\"image\":4\} 
+=== KV pool / concurrency / batched-tokens lines from bench/03/logs/vllm-a-step8.log ===
+35:(APIServer pid=2043553) WARNING 09-05 03:33:41 [vllm.py:1862] max_num_scheduled_tokens is set to 2048 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens.
+61:(EngineCore pid=2043761) WARNING 09-05 03:36:17 [vllm.py:1862] max_num_scheduled_tokens is set to 2048 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens.
+87:(EngineCore pid=2043761) INFO 09-05 03:36:58 [gpu_worker.py:578] Available KV cache memory: 30.93 GiB
+90:(EngineCore pid=2043761) INFO 09-05 03:36:58 [kv_cache_utils.py:1869] GPU KV cache size: 505,526 tokens, Maximum concurrency for 65,536 tokens per request: 7.71x
+106:(EngineCore pid=2043761) INFO 09-05 03:37:10 [gpu_worker.py:804] Free memory on device (89.42/121.63 GiB) on startup. Desired GPU memory utilization is (0.5, 60.81 GiB). Actual usage is 28.03 GiB for consumed memory (weights + non-torch), 1.85 GiB for peak activation, and 0.57 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=32443588096` (30.22 GiB) to fit into requested memory, or `--kv-cache-memory=63162039808` (58.82 GiB) to fully utilize gpu memory. Current kv cache memory in use is 30.93 GiB.
+=== the max_num_scheduled_tokens 2048 warning, present or gone ===
+PRESENT:
+35:(APIServer pid=2043553) WARNING 09-05 03:33:41 [vllm.py:1862] max_num_scheduled_tokens is set to 2048 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens.
+61:(EngineCore pid=2043761) WARNING 09-05 03:36:17 [vllm.py:1862] max_num_scheduled_tokens is set to 2048 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens.
+=== errors in bench/03/logs/vllm-a-step8.log ===
+=== free -h after ready ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        94Gi       1.8Gi       352Mi        26Gi        27Gi
+Swap:           15Gi       2.3Gi        13Gi
+=== tier B /health AFTER: 200 ===
+1176880 Fri Sep  4 22:00:35 2026    05:36:54
+=== done 2026-09-05T03:37:30+00:00 ===
