@@ -42,10 +42,22 @@ in short form.
   output tokens; a larger batched-token limit made TTFT worse. Tier A is on
   plain STEP=7 (MTP n=3), Tier B unchanged. Written into REWRITE-PLAN 3,
   6.1, 9, 10 (new decision 16, pending Ryan) and DESIGN-SUMMARY 8.
-- Task 04 is `docs/tasks/04-stt-bakeoff.md`: the STT engines on arm64
-  with a public read-speech corpus as the instrument, plus the contention
-  cost of a third CUDA context on the interactive turn. Ryan's own recorded
-  corpus is the confirmation step and is not blocking.
+- Task 04 is done (commit 0dffb00, 2026-09-05) and reviewed. Headlines:
+  all five STT candidates built without sudo; NVIDIA's NeMo-Speech.cpp
+  beats the parakeet.cpp baseline on latency and WER and is the
+  recommended runtime, model not chosen; the only learned EOU is the
+  120M model in parakeet.cpp, timers are useless as a vote; a streaming
+  STT context costs the interactive turn 0.03 to 0.07 s; NeMo installs
+  and the ONNX Runtime CUDA provider works on sm_121, clearing two plan
+  risks; CUDA context creation can fail when page cache is high. Written
+  into REWRITE-PLAN 3, 6.2 and 9, DESIGN-SUMMARY 9.
+- Task 05 is `docs/tasks/05-tts-bakeoff.md`, the last engine bake-off.
+  Ryan's criteria: voice quality and emotive range first, judged by him
+  from a committed listening set; time to first audio and the objective
+  proxies are supporting columns. Kokoro floor, Fish s2-pro baseline, two
+  candidates, 90-minute build caps, minutes of measurement. After it the
+  only Phase 1 measurement left is the head link, which needs hardware;
+  then Phase 2 is building the brain, not measuring.
 
 ## The worker
 
@@ -118,23 +130,12 @@ a measured number replaces a community one:
 
 Then write task 02.
 
-## Task 05, sketched
+## Task 06, sketched
 
-TTS bake-off, then the head link. (The STT text below is superseded by
-`docs/tasks/04-stt-bakeoff.md` and kept for the corpus notes.)
-
-STT bake-off, per `REWRITE-PLAN.md` 6.2 table. Candidates: parakeet.cpp
-with the nemotron streaming 0.6B plus TDT rescore on an arm64 ggml-cuda
-build (the baseline); NVIDIA's current streaming and Canary-class models
-via NeMo or ONNX; a Whisper-class large-turbo via CTranslate2 CUDA for the
-offline rescore only. Measure on a recorded corpus (Ryan needs to supply or
-record one; the RRRobot Pi can capture raw 16 kHz PCM) for streaming
-partial latency, final latency after end of speech, WER, GPU memory, and
-power. Keep Tier A loaded during the test so contention is real. Task 03
-is TTS with the same shape (first-audio latency under 250 ms, clone
-fidelity, memory, power, Fish s2-pro on an arm64 vLLM-Omni build as the
-baseline, Kokoro as the floor). Task 04 is the head link (H.264 tee branch
-on the Reachy, RTP to the GX10, NVDEC, gaze round-trip latency).
+The head link (`REWRITE-PLAN.md` 3.2): H.264 tee branch on the Reachy,
+RTP to the GX10, NVDEC, gaze round-trip latency, and whether the extra
+branch wedges the shared camera pipeline. Needs the USB Ethernet adapter
+Ryan is ordering and the Reachy powered on the desk.
 
 ## Open items Ryan owns
 
@@ -147,6 +148,13 @@ on the Reachy, RTP to the GX10, NVDEC, gaze round-trip latency).
 - Wall-meter readings: deferred, Ryan has no meter available (2026-09-04).
   The blanks in tasks 01 and 02 stay blank until one exists.
 - Confirm by eye that the GX10 has two QSFP ports on the back panel.
+- Rotate the worker's `CLAUDE_CODE_MESSAGING_TOKEN`: during task 04 it was
+  written into eight log files by an `export -p` dump and scrubbed before
+  commit; nothing pushed contains it (grep of tree and history on the
+  planning side agrees), but it was on disk and must be treated as exposed.
+- Look up the four licences task 04 left blank before any adoption: NeMo
+  toolkit, `nvidia/canary-1b-flash`, ONNX Runtime and sherpa-onnx with
+  their model bundles, and CTranslate2.
 - The GNOME remote-desktop session on gx10-1 held `gnome-shell` above
   400 % CPU for 14 hours through task 02; every absolute tok/s in tasks 01
   and 02 is depressed by an unknown amount. Ryan logged it out on
@@ -154,8 +162,8 @@ on the Reachy, RTP to the GX10, NVDEC, gaze round-trip latency).
 - Weigh a bare GX10 board against the cased unit (DESIGN-SUMMARY 9, item
   10). This gates the pair-on-robot option, which now has two frontier
   candidates on record (DESIGN-SUMMARY 6.3).
-- Record a speech corpus for task 04's confirmation step: see the brief's
-  "Ryan's parts".
+- No speech corpus is needed from Ryan: task 04's confirmation step uses
+  VOiCES (CC BY 4.0) and SLURP (audio CC BY-NC 4.0, evaluation only).
 - Ask Memory Express about sale inclusion for the GX10 (may be moot now).
 
 ## Things this session learned the hard way

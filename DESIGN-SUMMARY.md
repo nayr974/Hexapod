@@ -598,7 +598,10 @@ has been present is the single largest runtime lever.
 1. **Verify Fish s2-pro and parakeet.cpp on GB10** before buying. Both run
    today on sm_120 with workarounds; the GB10 is sm_121 and arm64. Search the
    NVIDIA Spark forums for vLLM-Omni and parakeet.cpp reports. If Fish does
-   not run, Kokoro is the fallback and the voice changes.
+   not run, Kokoro is the fallback and the voice changes. Task 04:
+   parakeet.cpp builds and runs on GB10, but it cannot read NVIDIA's GGUF of
+   the English streaming checkpoint; NVIDIA's own NeMo-Speech.cpp runs it
+   and is the recommended STT runtime. Fish is task 05.
 2. **Bench the walking power figure.** Build one leg, load it, measure.
 3. **Confirm femur torque margin** on a single-leg rig at 12 to 13 kg all-up
    before ordering all 18 servos.

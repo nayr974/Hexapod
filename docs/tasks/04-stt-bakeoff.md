@@ -10,9 +10,9 @@ context on a box where a busy second one costs the interactive turn
 seconds (`docs/results/02-tier-b-and-floor-deadline.md`, Part D;
 `docs/results/03-layout-and-prefix-levers.md`, contention probe).
 
-The measuring instrument is a public read-speech corpus, so the bake-off
-does not wait on Ryan. Ryan's own recordings through the Reachy's
-microphones are the confirmation step, in Part F, and are not blocking.
+The measuring instrument is a public read-speech corpus, and the
+confirmation step in Part F uses two public far-field corpora, so nothing
+in this task waits on a recording.
 
 Results go to `docs/results/04-stt-bakeoff.md`. Raw output, scripts and
 logs under `bench/04/`. Task 01 to 03 files stay as they are.
@@ -30,8 +30,8 @@ By the end of this task we know, from files in this repo:
 3. What a streaming STT session costs the interactive turn on Tier A, in
    TTFT, with the task 03 r6 layout running underneath.
 4. A recommendation for the voice gateway's STT adapter, stated as
-   "baseline stands" or "candidate X beats it on latency and WER", pending
-   the real-microphone corpus.
+   "baseline stands" or "candidate X beats it on latency and WER", on
+   both the read-speech instrument and the far-field sets.
 
 ## Preconditions
 
@@ -178,13 +178,52 @@ signal, and how far behind end of speech it lands, because the gateway's
 turn-end rules take it as a vote. Do not adopt anything into `deploy/`
 yet; that waits for Part F.
 
-## Part F: Ryan's corpus, when it exists
+## Part F: the far-field confirmation sets
 
-Not blocking. When `bench/04/corpus-ryan/` appears in the repo with a
-manifest in the Part A format, run every engine that passed Part C over
-it, add a column to the per-engine table, and revise Part E if the order
-changes. Far-field microphone audio is what the robot hears, and it is
-where read-speech WER stops predicting.
+Ryan cannot record a microphone corpus now, so the confirmation step uses
+two public far-field corpora that match what the robot hears better than
+read speech does. Build a manifest for each in the Part A format under
+`bench/04/corpus-far/`, run the distinct recognisers that passed Part C
+over both, add the WER columns to the per-engine table, and revise Part E
+if the order changes. Both are 16 kHz WAV already.
+
+Part F is a WER measurement, not a latency one; latency is Part C's.
+Feed the audio faster than real time, with no pacing, and report WER
+only. Endpointer and end-of-utterance variants share a recogniser with
+their base row and are not rerun. For the streaming engines, run a
+20-file VOiCES subset once at real-time pace and confirm the transcripts
+match the unpaced run; if they differ, say so and run that engine paced.
+Record the wall time Part F took. The whole part should fit in about an
+hour of box time.
+
+1. **VOiCES** (SRI and Lab41, CC BY 4.0, commercial use allowed). LibriSpeech
+   clean speech played through a loudspeaker in two real rooms, recorded on
+   distant microphones with none, music, television or babble as the
+   distractor. Public S3 bucket `s3://lab41openaudiocorpus`, registered on
+   the AWS open data registry; fetch with the AWS CLI `--no-sign-request`
+   or plain HTTPS, no account. Take from `distant-16k` a seeded draw of
+   200 files balanced across the two rooms, the four distractor types, and
+   the `clo`, `mid`, `far` and one obstructed microphone position; decode
+   the room, distractor, mic and source ids from the file name; take the
+   reference transcript from the corpus's `.refs` file via the LibriSpeech
+   speaker, chapter and segment ids. Record the bucket listing command,
+   the seed, and the SHA-256 of every file drawn. Report WER and final
+   latency per distractor type and per mic position as well as overall.
+2. **SLURP** (Emotech and Heriot-Watt; text CC BY 4.0, **audio CC BY-NC
+   4.0**, so evaluation only, nothing derived from it ships). Single-turn
+   requests to a home assistant, 18 domains, recorded on a headset and on
+   distant microphones; the far-field files are the ones without the
+   `-headset` suffix under `slurp_real`. Audio comes from Zenodo through the
+   repo's `scripts/download_audio.sh` (about 6 GB, FLAC). Draw 200
+   far-field utterances from the test split with a seed, convert to WAV as
+   in Part A, and take the normalised `sentence` field from the annotation
+   files as the reference. This is the closest public match to what is
+   said to the robot; report it separately and note the licence beside it.
+
+Sources:
+https://registry.opendata.aws/lab41-sri-voices/ ,
+https://iqtlabs.github.io/voices/Lab41-SRI-VOiCES_README/ ,
+https://github.com/pswietojanski/slurp .
 
 ## Acceptance
 
@@ -195,17 +234,17 @@ where read-speech WER stops predicting.
   in the per-engine table.
 - Part D has both sentences with numbers, or the reason it was not
   reached.
-- Part E is written.
+- Part F has both manifests and the far-field columns for every engine
+  that passed Part C, with VOiCES broken out by distractor and mic
+  position.
+- Part E is written and takes Part F into account.
 - `bench/04/README.md` says how to reproduce every row.
 
 ## Ryan's parts, not blocking
 
-- Record a confirmation corpus through the Reachy's microphones: 30 to 60
-  utterances of the kind said to the robot, 1 to 8 s each, at 1 to 3 m,
-  some with the robot's own fan and room noise, a few with music playing.
-  16 kHz mono PCM16 WAV, one file per utterance, plus a manifest in the
-  Part A format with your transcripts. Put it under `bench/04/corpus-ryan/`
-  (10 MB or so is fine in the repo) and tell the worker.
+- No recording is needed; Part F uses public far-field corpora. If a
+  Reachy-microphone corpus becomes possible later, it goes under
+  `bench/04/corpus-ryan/` in the Part A format and gets the same treatment.
 - The 28 V adapter test, the QSFP port check, the bare-board weighing and
   the wall meter remain open and are not part of this task.
 
