@@ -1,0 +1,102 @@
+{
+  "schema": "bench04-stream-summary/1",
+  "counts": {
+    "utterances": 200,
+    "ok": 200,
+    "error": 0,
+    "timed_out": 0,
+    "with_final": 200,
+    "partial_events": 6922
+  },
+  "audio_s_total": 3144.025,
+  "streaming": true,
+  "eou_seen": false,
+  "metrics": {
+    "partial_latency_s": {
+      "n": 6922,
+      "p50": -1.6e-05,
+      "p95": -7e-06,
+      "mean": -1.7e-05,
+      "min": -6.8e-05,
+      "max": -5e-06,
+      "pacing": "unpaced"
+    },
+    "final_latency_s": {
+      "n": 200,
+      "p50": 0.015178,
+      "p95": 0.026703,
+      "mean": 0.016866,
+      "min": 0.012569,
+      "max": 0.082601,
+      "pacing": "unpaced"
+    },
+    "eou_latency_s": "n/a",
+    "pacing": {
+      "feed_overrun_s": {
+        "n": 200,
+        "p50": -15.236425,
+        "p95": -13.518044,
+        "mean": -14.997717,
+        "min": -23.725303,
+        "max": -3.51791,
+        "pacing": "unpaced"
+      },
+      "chunk_late_s_max": {
+        "n": 200,
+        "p50": -0.079823,
+        "p95": -0.079807,
+        "mean": -0.079432,
+        "min": -0.079837,
+        "max": -0.00187,
+        "pacing": "unpaced"
+      }
+    },
+    "latency_pacing": "unpaced"
+  },
+  "paced": false,
+  "pacing_mode": "unpaced",
+  "pacing_warning": "UNPACED RUN: audio was fed as fast as the adapter accepted it, not at wall-clock pace. WER is valid; every latency below (partial, final, EOU, feed_overrun_s, chunk_late_s) is NOT comparable with a paced run and must not be quoted as a streaming latency.",
+  "engine": "parakeet_stream",
+  "adapter_module": "adapters/parakeet_stream.py",
+  "adapter": {
+    "name": "parakeet_stream",
+    "class": "ParakeetStream",
+    "module": "adapters.parakeet_cpp",
+    "streaming": true,
+    "emits_eou": false,
+    "version": "parakeet.cpp e75de9b6b9b6 | nemotron-3.5-asr-streaming-0.6b-f16.gguf | CUDA0",
+    "opts": {}
+  },
+  "emits_eou_declared": false,
+  "manifest": "/home/ryan/Repos/Hexapod/bench/04/corpus-far/voices/manifest.tsv",
+  "subset": "all",
+  "limit": null,
+  "gap_s": 0.0,
+  "chunk_ms": 80,
+  "poll_ms": 5.0,
+  "final_timeout_s": 30.0,
+  "started_iso": "2026-09-05T14:40:55+00:00",
+  "ended_iso": "2026-09-05T14:43:33+00:00",
+  "wall_s": 158.501,
+  "load_s": 1.078,
+  "host": "gx10-1",
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/04/stream_feed.py",
+    "--engine",
+    "parakeet_stream",
+    "--manifest",
+    "/home/ryan/Repos/Hexapod/bench/04/corpus-far/voices/manifest.tsv",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/parakeet_stream",
+    "--hyp-out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/parakeet_stream/hyps.tsv",
+    "--no-pace",
+    "--gap",
+    "0"
+  ],
+  "note": null,
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/parakeet_stream/utterances.jsonl",
+  "hyps": "/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/parakeet_stream/hyps.tsv"
+}

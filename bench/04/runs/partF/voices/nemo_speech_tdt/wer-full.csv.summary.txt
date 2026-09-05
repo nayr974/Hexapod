@@ -1,0 +1,4 @@
+ref /home/ryan/Repos/Hexapod/bench/04/corpus-far/voices/manifest.tsv
+hyp /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo_speech_tdt/hyps.tsv (tsv)
+hyp records: 200 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=all utts=200 N=8623 S=551 I=37 D=294 errors=882 WER=0.1023 (10.23%)

@@ -1,0 +1,4 @@
+ref /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv
+hyp /home/ryan/Repos/Hexapod/bench/04/runs/nemo-att70x1/hyps.tsv (tsv)
+hyp records: 200 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=under_8s utts=119 N=1522 S=39 I=6 D=7 errors=52 WER=0.0342 (3.42%)

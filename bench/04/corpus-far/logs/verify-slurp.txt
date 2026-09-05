@@ -1,0 +1,5 @@
+corpus    slurp
+manifest  /home/ryan/Repos/Hexapod/bench/04/corpus-far/slurp/manifest.tsv (200 rows)
+wav dir   /home/ryan/corpora/slurp/wav
+verified 200 rows: 0 missing, 0 sha256 mismatches, 0 format mismatches, 0 duration mismatches
+total audio 616.87 s (10.28 min)

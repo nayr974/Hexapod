@@ -1,0 +1,53 @@
+=== Tier A restart: step7-nospec ===
+=== date -Is ===
+2026-09-05T05:54:28+00:00
+=== overrides: GPU_MEM_UTIL=0.50 STEP=7 NO_SPEC=1 ===
+=== tier B /health BEFORE: 200 ===
+=== old Tier A, before the kill ===
+    PID                  STARTED     ELAPSED COMMAND
+2076966 Sat Sep  5 03:50:05 2026    02:04:22 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --r
+=== free -h before kill ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        92Gi       6.5Gi       353Mi        23Gi        28Gi
+Swap:           15Gi       2.3Gi        13Gi
+=== kill 2076966  (2026-09-05T05:54:28+00:00) ===
+=== pid 2076966 gone after 2 s (2026-09-05T05:54:30+00:00) ===
+=== :8000 free after 2 s ===
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*    users:(("vllm",pid=1176880,fd=43))           
+=== free -h after kill, before launch ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        29Gi        69Gi       253Mi        23Gi        92Gi
+Swap:           15Gi       2.3Gi        13Gi
+=== launch (2026-09-05T05:54:30+00:00) ===
+COMMAND-LINE: env NO_SPEC=1 GPU_MEM_UTIL=0.50 STEP=7 DETACH=1 LOG=bench/04/logs/vllm-a-step7-nospec.log bench/01/vllm/serve.sh
+detached: pgid 2167803 -> bench/04/logs/vllm-a-step7-nospec.log
+  t+30s health=000000
+  t+60s health=000000
+  t+90s health=000000
+  t+120s health=000000
+  t+150s health=000000
+  t+180s health=000000
+=== /health 200 at t+201s (2026-09-05T05:57:51+00:00); launched 2026-09-05T05:54:30+00:00 ===
+TIME_TO_READY_S=201
+NEW_TIER_A_PID=2167803
+    PID    PPID                  STARTED     ELAPSED COMMAND
+2167803    3720 Sat Sep  5 05:54:30 2026       03:20 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-
+=== /proc/2167803/cmdline ===
+/home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt {"image":4} 
+=== COMMAND line from bench/04/logs/vllm-a-step7-nospec.log ===
+18:COMMAND: /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt \{\"image\":4\} 
+=== KV pool / concurrency / batched-tokens lines from bench/04/logs/vllm-a-step7-nospec.log ===
+68:(EngineCore pid=2168105) INFO 09-05 05:57:25 [gpu_worker.py:578] Available KV cache memory: 33.37 GiB
+70:(EngineCore pid=2168105) INFO 09-05 05:57:25 [kv_cache_utils.py:1869] GPU KV cache size: 951,637 tokens, Maximum concurrency for 65,536 tokens per request: 14.52x
+83:(EngineCore pid=2168105) INFO 09-05 05:57:32 [gpu_worker.py:804] Free memory on device (89.31/121.63 GiB) on startup. Desired GPU memory utilization is (0.5, 60.81 GiB). Actual usage is 25.16 GiB for consumed memory (weights + non-torch), 2.29 GiB for peak activation, and 0.19 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=35466130944` (33.03 GiB) to fit into requested memory, or `--kv-cache-memory=66060600832` (61.52 GiB) to fully utilize gpu memory. Current kv cache memory in use is 33.37 GiB.
+=== the max_num_scheduled_tokens 2048 warning, present or gone ===
+GONE (no 'max_num_scheduled_tokens is set to 2048' line in bench/04/logs/vllm-a-step7-nospec.log)
+(no max_num_scheduled_tokens line at all)
+=== errors in bench/04/logs/vllm-a-step7-nospec.log ===
+=== free -h after ready ===
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        89Gi       3.2Gi       302Mi        30Gi        32Gi
+Swap:           15Gi       4.4Gi        11Gi
+=== tier B /health AFTER: 200 ===
+1176880 Fri Sep  4 22:00:35 2026    07:57:15
+=== done 2026-09-05T05:57:51+00:00 ===

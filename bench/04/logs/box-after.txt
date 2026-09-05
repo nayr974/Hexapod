@@ -1,0 +1,74 @@
+=== bench/04/logs/box-after.txt  captured 2026-09-05T05:58:40+00:00 ===
+=== Tier A PID 2167803 (NO_SPEC=1 STEP=7 gmu 0.50), Tier B PID 1176880, both warmed ===
+
+$ uptime
+ 05:58:40 up 1 day, 27 min,  3 users,  load average: 1.04, 0.94, 0.52
+
+$ top -bn1 | head -12
+top - 05:58:40 up 1 day, 27 min,  3 users,  load average: 1.04, 0.94, 0.52
+Tasks: 501 total,   1 running, 500 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.0 us,  0.5 sy,  0.0 ni, 99.5 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem : 124545.9 total,   2075.8 free,  92003.8 used,  31753.8 buff/cache     
+MiB Swap:  16384.0 total,  11890.8 free,   4493.2 used.  32542.1 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+1177096 ryan      20   0   47.7g   1.5g 583856 S   9.1   1.2  16:26.39 VLLM::E+
+2171071 ryan      20   0  115444  14256   9840 S   9.1   0.0   0:00.88 curl
+2171170 ryan      20   0   25424   5136   3036 R   9.1   0.0   0:00.01 top
+      1 root      20   0   23696  12040   7716 S   0.0   0.0   0:06.37 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.28 kthreadd
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        89Gi       2.0Gi       313Mi        31Gi        31Gi
+Swap:           15Gi       4.4Gi        11Gi
+
+$ nvidia-smi
+Sat Sep  5 05:58:40 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   44C    P0             10W /  N/A  | Not Supported          |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A           40974      G   /usr/lib/xorg/Xorg                      163MiB |
+|    0   N/A  N/A           41064      G   /usr/bin/gnome-shell                     18MiB |
+|    0   N/A  N/A           42621    C+G   ...c/gnome-remote-desktop-daemon        449MiB |
+|    0   N/A  N/A         1177096      C   VLLM::EngineCore                      19678MiB |
+|    0   N/A  N/A         2168105      C   VLLM::EngineCore                      57865MiB |
++-----------------------------------------------------------------------------------------+
+
+$ ps -o pid,lstart,etime,args -p 2167803,1176880 | cut -c1-400
+    PID                  STARTED     ELAPSED COMMAND
+1176880 Fri Sep  4 22:00:35 2026    07:58:04 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 8004 --served-model-name tier-b --revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.20 --reasoning-parser qwen3 --max-model-len 16384 --max-num-seqs 8 --enable-pr
+2167803 Sat Sep  5 05:54:30 2026       04:10 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 -
+
+$ ss -ltnp | grep -E '8000|8004'
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*    users:(("vllm",pid=1176880,fd=43))           
+LISTEN 0      2048                                  127.0.0.1:8000       0.0.0.0:*    users:(("vllm",pid=2167803,fd=43))           
+
+$ curl /health tier A
+200
+$ curl /health tier B
+200
+
+=== grep -c speculative-config /proc/2167803/cmdline ===
+0
+0 (no --speculative-config in the new Tier A cmdline)
+
+$ free -h  (final; this is what the STT engines get)
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        89Gi       2.0Gi       313Mi        31Gi        31Gi
+Swap:           15Gi       4.4Gi        11Gi
+=== end 2026-09-05T05:58:40+00:00 ===

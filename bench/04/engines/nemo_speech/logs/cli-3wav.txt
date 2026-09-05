@@ -1,0 +1,191 @@
+### date
+2026-09-05T06:27:51Z
+===== stream-en 1089-134686-0006.wav =====
+[nemo-speech] transcribe session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=streaming head=rnnt left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+[nemo-speech] transcribe session finished
+The dull light fell more faintly upon the page whereon another equation began to unfold itself slowly and to spread abroad its widening tail.
+
+real	0m1.022s
+user	0m0.547s
+sys	0m0.469s
+===== stream-en 1089-134686-0012.wav =====
+[nemo-speech] transcribe session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=streaming head=rnnt left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+[nemo-speech] transcribe session finished
+Her eyes seemed to regard him with mild pity, her holiness a strange light glowing faintly upon her frail flesh did not humiliate the sinner who approached her?
+
+real	0m1.050s
+user	0m0.574s
+sys	0m0.473s
+===== stream-en 1089-134686-0015.wav =====
+[nemo-speech] transcribe session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=streaming head=rnnt left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+[nemo-speech] transcribe session finished
+But the dusk deepening in the schoolroom covered over his thoughts. The bell rang.
+
+real	0m0.877s
+user	0m0.374s
+sys	0m0.490s
+===== batch-en 1089-134686-0006.wav =====
+[nemo-speech] transcribe session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=offline head=rnnt attention-left=70 attention-right=13 encoder-frames
+[nemo-speech] transcribe session finished
+The dull light fell more faintly upon the page whereon another equation began to unfold itself slowly and to spread abroad its widening tail.
+
+real	0m0.882s
+user	0m0.250s
+sys	0m0.627s
+===== batch-en 1089-134686-0012.wav =====
+[nemo-speech] transcribe session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=offline head=rnnt attention-left=70 attention-right=13 encoder-frames
+[nemo-speech] transcribe session finished
+Her eyes seemed to regard him with mild pity her holiness a strange light glowing faintly upon her frail flesh did not humiliate the sinner who approached her.
+
+real	0m0.886s
+user	0m0.244s
+sys	0m0.628s
+===== batch-en 1089-134686-0015.wav =====
+[nemo-speech] transcribe session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=offline head=rnnt attention-left=70 attention-right=13 encoder-frames
+[nemo-speech] transcribe session finished
+But the dusk deepening in the schoolroom covered over his thoughts. The bell rang.
+
+real	0m0.868s
+user	0m0.235s
+sys	0m0.617s
+===== batch-tdt 1089-134686-0006.wav =====
+[nemo-speech] transcribe session started
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+[asr] mode=offline head=tdt attention=full-context
+[nemo-speech] transcribe session finished
+The dull light fell more faintly upon the page, whereon another equation began to unfold itself slowly and to spread abroad its widening tale.
+
+real	0m0.655s
+user	0m0.111s
+sys	0m0.539s
+===== batch-tdt 1089-134686-0012.wav =====
+[nemo-speech] transcribe session started
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+[asr] mode=offline head=tdt attention=full-context
+[nemo-speech] transcribe session finished
+Her eyes seemed to regard him with mild pity. Her holiness, a strange light glowing faintly upon her frail flesh, did not humiliate the sinner who approached her.
+
+real	0m0.652s
+user	0m0.120s
+sys	0m0.526s
+===== batch-tdt 1089-134686-0015.wav =====
+[nemo-speech] transcribe session started
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+[asr] mode=offline head=tdt attention=full-context
+[nemo-speech] transcribe session finished
+but the dusk, deepening in the schoolroom, covered over his thoughts. The bell rang,
+
+real	0m0.592s
+user	0m0.101s
+sys	0m0.487s
+===== stream-tdt 1089-134686-0006.wav =====
+[nemo-speech] transcribe session started
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+nemo-speech transcribe: /home/ryan/corpora/librispeech/wav/1089-134686-0006.wav: this transducer encoder is offline-only and cannot serve StreamingRecognize
+[nemo-speech] transcribe session failed (exit code 1)
+
+real	0m0.577s
+user	0m0.085s
+sys	0m0.487s
+===== stream-tdt 1089-134686-0012.wav =====
+[nemo-speech] transcribe session started
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+nemo-speech transcribe: /home/ryan/corpora/librispeech/wav/1089-134686-0012.wav: this transducer encoder is offline-only and cannot serve StreamingRecognize
+[nemo-speech] transcribe session failed (exit code 1)
+
+real	0m0.559s
+user	0m0.081s
+sys	0m0.471s
+===== stream-tdt 1089-134686-0015.wav =====
+[nemo-speech] transcribe session started
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+nemo-speech transcribe: /home/ryan/corpora/librispeech/wav/1089-134686-0015.wav: this transducer encoder is offline-only and cannot serve StreamingRecognize
+[nemo-speech] transcribe session failed (exit code 1)
+
+real	0m0.570s
+user	0m0.079s
+sys	0m0.479s
+### endpointing on, stream EN
+[nemo-speech] transcribe session started
+transcribe: model=/home/ryan/build/nemo-speech/models/nvidia/nemotron-speech-streaming-en-0.6b/ebe59e5a817142986528bbbee5dba8db7b38ed50/nemotron-speech-streaming-en-0.6b.q8_0.gguf inputs=1 concurrency=1 device=0
+/work/src/asr/model.cpp:1361:<load> [asr_model] arch=asr head=rnnt d_model=1024 n_layers=24 n_heads=8 d_ff=4096 k=9 feat_in=128 sr=16000 vocab=1024
+/work/src/asr/model.cpp:1599:<RnntModel> [asr_model] rnnt vocab=1025 blank=1024 pred_hidden=640 joint_dim=640
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=streaming head=rnnt left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+[nemo-speech] transcribe session finished
+The dull light fell more faintly upon the page whereon another equation began to unfold itself slowly. And to Spread abroad its widening tail.
+
+real	0m1.034s
+user	0m0.552s
+sys	0m0.478s
+### json, stream EN
+{
+  "file": "/home/ryan/corpora/librispeech/wav/1089-134686-0006.wav",
+  "text": "The dull light fell more faintly upon the page whereon another equation began to unfold itself slowly and to spread abroad its widening tail.",
+  "confidence": 1,
+  "duration": 10.555,
+  "languages": [],
+  "words": [
+    {"word": "The", "start": 0.64, "end": 0.72, "confidence": 1},
+    {"word": "dull", "start": 1.28, "end": 1.36, "confidence": 1},
+    {"word": "light", "start": 1.44, "end": 1.52, "confidence": 1},
+    {"word": "fell", "start": 1.76, "end": 1.84, "confidence": 1},
+    {"word": "more", "start": 2.08, "end": 2.16, "confidence": 1},
+    {"word": "faintly", "start": 2.24, "end": 2.48, "confidence": 1},
+    {"word": "upon", "start": 2.56, "end": 2.64, "confidence": 1},
+    {"word": "the", "start": 2.8, "end": 2.88, "confidence": 1},
+    {"word": "page", "start": 3.2, "end": 3.28, "confidence": 1},
+    {"word": "whereon", "start": 3.84, "end": 4, "confidence": 1},
+    {"word": "another", "start": 4.08, "end": 4.24, "confidence": 1},
+    {"word": "equation", "start": 4.48, "end": 4.88, "confidence": 1},
+    {"word": "began", "start": 5.12, "end": 5.2, "confidence": 1},
+    {"word": "to", "start": 5.36, "end": 5.44, "confidence": 1},
+    {"word": "unfold", "start": 5.84, "end": 6.08, "confidence": 1},
+    {"word": "itself", "start": 6.24, "end": 6.4, "confidence": 1},
+    {"word": "slowly", "start": 6.88, "end": 7.04, "confidence": 1},
+    {"word": "and", "start": 8, "end": 8.08, "confidence": 1},
+    {"word": "to", "start": 8.08, "end": 8.16, "confidence": 1},
+    {"word": "spread", "start": 8.16, "end": 8.24, "confidence": 1},
+    {"word": "abroad", "start": 8.64, "end": 8.72, "confidence": 1},
+    {"word": "its", "start": 9.12, "end": 9.2, "confidence": 1},
+    {"word": "widening", "start": 9.36, "end": 9.68, "confidence": 1},
+    {"word": "tail.", "start": 10.08, "end": 10.64, "confidence": 1}
+  ]
+}
+### mudler f16 GGUF in nemo-speech (reverse dialect test)
+{
+  "architecture": "parakeet",
+  "errors": [
+    "the GGUF architecture is not recognized by this NeMo-Speech.cpp runtime"
+  ],
+  "languages": [],
+  "name": "/home/mudler/_git/parakeet.cpp/models/nemotron/model.nemo",
+  "path": "/home/ryan/build/parakeet-models/nemotron-3.5-asr-streaming-0.6b-f16.gguf",
+  "required_companion_roles": [],
+  "runtime_compatible": false,
+  "size": 1484324992,
+  "tensor_count": 657,
+  "tensor_types": {
+    "f16": 219,
+    "f32": 438
+  },
+  "warnings": []
+}
+[nemo-speech] transcribe session started
+nemo-speech transcribe: Unknown general.architecture='parakeet'. Supported: 'asr' (preferred), 'parakeet-ctc'.
+[nemo-speech] transcribe session failed (exit code 1)
+### exit=1
+### done
+2026-09-05T06:28:02Z

@@ -1,0 +1,23 @@
+$ python3 bench/04/wer.py --self-test
+start: 2026-09-05T05:59:33+00:00
+wer.py self-test: 11 hand-made cases
+case                         S     I     D     N     WER     result
+identity                     0     0     0     4     0.0000  PASS
+one substitution             1     0     0     4     0.2500  PASS
+one insertion                0     1     0     4     0.2500  PASS
+one deletion                 0     0     1     4     0.2500  PASS
+empty hypothesis             0     0     4     4     1.0000  PASS
+all three at once            1     1     0     5     0.4000  PASS
+punctuation and case         0     0     0     4     0.0000  PASS
+hyphen splits both sides     0     0     0     4     0.0000  PASS
+whitespace collapse          0     0     0     4     0.0000  PASS
+digits are not spelled out   1     0     1     2     1.0000  PASS
+empty reference, extra words 0     2     0     0     n/a     PASS
+
+pooled over cases 1-5: SUMMARY subset=selftest utts=5 N=20 S=1 I=1 D=5 errors=7 WER=0.3500 (35.00%)  PASS
+missing hypothesis scores as 3 deletions of 3, flagged=1  PASS
+--subset under_8s keeps 1 of 2 rows, N=2, S=0  PASS
+
+0 of 14 checks failed
+exit=0
+end: 2026-09-05T05:59:33+00:00

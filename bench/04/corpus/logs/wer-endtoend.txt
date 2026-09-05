@@ -1,0 +1,45 @@
+# NOTE: $SCRATCH below stands in for the session-local scratch directory these
+# throwaway hypothesis files were written to, outside the repo. Substituted
+# before commit; nothing else in this capture was changed.
+$ python3 bench/04/wer.py --ref corpus/manifest.tsv --hyp <perfect JSONL> --out ...
+2026-09-05T05:59:50+00:00
+ref  corpus/manifest.tsv (200 utterances)
+hyp  $SCRATCH/perfect.jsonl (jsonl)
+out  $SCRATCH/perfect_per_utt.csv
+hyp records: 200 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=all utts=200 N=4358 S=0 I=0 D=0 errors=0 WER=0.0000 (0.00%)
+
+$ ... --subset under_8s
+ref  corpus/manifest.tsv (200 utterances)
+hyp  $SCRATCH/perfect.jsonl (jsonl)
+out  $SCRATCH/perfect_u8.csv
+hyp records: 200 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=under_8s utts=119 N=1522 S=0 I=0 D=0 errors=0 WER=0.0000 (0.00%)
+
+$ python3 bench/04/wer.py --ref corpus/manifest.tsv --hyp <noisy TSV, 20 rows missing> --out ...
+ref  corpus/manifest.tsv (200 utterances)
+hyp  $SCRATCH/noisy.tsv (tsv)
+out  $SCRATCH/noisy_per_utt.csv
+hyp records: 180 read, 0 skipped, 0 not in the reference, 20 reference utterances had no hypothesis
+SUMMARY subset=all utts=200 N=4358 S=62 I=18 D=452 errors=532 WER=0.1221 (12.21%)
+
+$ ... --subset under_8s
+ref  corpus/manifest.tsv (200 utterances)
+hyp  $SCRATCH/noisy.tsv (tsv)
+out  $SCRATCH/noisy_u8.csv
+hyp records: 180 read, 0 skipped, 0 not in the reference, 11 reference utterances had no hypothesis
+SUMMARY subset=under_8s utts=119 N=1522 S=37 I=10 D=159 errors=206 WER=0.1353 (13.53%)
+
+head of the per-utterance CSV:
+id,duration_s,under_8s,n_ref,n_hyp,sub,ins,del,errors,wer,missing_hyp,ref_norm,hyp_norm
+1089-134686-0006,10.555,0,24,0,0,0,24,24,1.000000,1,the dull light fell more faintly upon the page whereon another equation began to unfold itself slowly and to spread abroad its widening tail,
+1089-134686-0012,11.640,0,28,28,0,0,0,0,0.000000,0,her eyes seemed to regard him with mild pity her holiness a strange light glowing faintly upon her frail flesh did not humiliate the sinner who appro
+1089-134686-0015,5.815,1,14,14,0,0,0,0,0.000000,0,but the dusk deepening in the schoolroom covered over his thoughts the bell rang,but the dusk deepening in the schoolroom covered over his thoughts th
+
+rows in each CSV:
+   201 $SCRATCH/perfect_per_utt.csv
+   120 $SCRATCH/perfect_u8.csv
+   201 $SCRATCH/noisy_per_utt.csv
+   120 $SCRATCH/noisy_u8.csv
+   642 total
+2026-09-05T05:59:50+00:00

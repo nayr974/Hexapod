@@ -1,0 +1,96 @@
+{
+  "schema": "bench04-stream-summary/1",
+  "counts": {
+    "utterances": 2,
+    "ok": 2,
+    "error": 0,
+    "timed_out": 0,
+    "with_final": 2,
+    "partial_events": 67
+  },
+  "audio_s_total": 22.195,
+  "streaming": true,
+  "eou_seen": true,
+  "metrics": {
+    "partial_latency_s": {
+      "n": 67,
+      "p50": -2.6e-05,
+      "p95": -2e-05,
+      "mean": -2.9e-05,
+      "min": -4.5e-05,
+      "max": -2e-05
+    },
+    "final_latency_s": {
+      "n": 2,
+      "p50": 0.026224,
+      "p95": 0.044462,
+      "mean": 0.026224,
+      "min": 0.00596,
+      "max": 0.046488
+    },
+    "eou_latency_s": {
+      "n": 2,
+      "p50": 0.026183,
+      "p95": 0.044418,
+      "mean": 0.026183,
+      "min": 0.005923,
+      "max": 0.046444
+    },
+    "pacing": {
+      "feed_overrun_s": {
+        "n": 2,
+        "p50": 0.007992,
+        "p95": 0.010402,
+        "mean": 0.007992,
+        "min": 0.005313,
+        "max": 0.01067
+      },
+      "chunk_late_s_max": {
+        "n": 2,
+        "p50": 0.165387,
+        "p95": 0.262802,
+        "mean": 0.165387,
+        "min": 0.057148,
+        "max": 0.273626
+      }
+    }
+  },
+  "engine": "parakeet_stream",
+  "adapter_module": "adapters/parakeet_stream.py",
+  "adapter": {
+    "name": "parakeet_stream",
+    "class": "ParakeetStream",
+    "module": "adapters.parakeet_cpp",
+    "streaming": true,
+    "emits_eou": true,
+    "version": "parakeet.cpp e75de9b6b9b6 | realtime_eou_120m-v1-f16.gguf | CUDA0",
+    "opts": {}
+  },
+  "emits_eou_declared": true,
+  "manifest": "/home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv",
+  "subset": "all",
+  "limit": 2,
+  "gap_s": 1.0,
+  "chunk_ms": 80,
+  "poll_ms": 5.0,
+  "final_timeout_s": 30.0,
+  "started_iso": "2026-09-05T06:20:34+00:00",
+  "ended_iso": "2026-09-05T06:20:58+00:00",
+  "wall_s": 23.367,
+  "load_s": 0.413,
+  "host": "gx10-1",
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "stream_feed.py",
+    "--engine",
+    "parakeet_stream",
+    "--manifest",
+    "corpus/manifest.tsv",
+    "--limit",
+    "2"
+  ],
+  "note": null,
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/04/runs/parakeet_stream-20260905T062034/utterances.jsonl",
+  "hyps": "/home/ryan/Repos/Hexapod/bench/04/runs/parakeet_stream-20260905T062034/hyps.tsv"
+}

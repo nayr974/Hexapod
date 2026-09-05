@@ -1,0 +1,22 @@
+=== pre-pass 2026-09-05T06:45:38+00:00 ===
+-- free -h --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        82Gi       3.7Gi       293Mi        36Gi        39Gi
+Swap:           15Gi        11Gi       4.4Gi
+-- /health --
+  :8000 -> 200
+  :8004 -> 200
+-- tier pids --
+1176880    08:45:02
+2167803       51:08
+-- nvidia-smi compute-apps --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+2168105, 57865 MiB
+-- env --
+PY=python3
+PARAKEET_DEVICE=CUDA0
+PARAKEET_LANG=en-US
+PARAKEET_LIB=/home/ryan/build/parakeet.cpp/build/libparakeet.so
+PARAKEET_MODEL=/home/ryan/build/parakeet-models/nemotron-3.5-asr-streaming-0.6b-f16.gguf

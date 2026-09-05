@@ -1,0 +1,327 @@
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 124545 MiB):
+  Device 0: NVIDIA GB10, compute capability 12.1, VMM: yes, VRAM: 124545 MiB
+/work/src/runtime/ggml/backend.cpp:43:<init_backends> Found 2 devices.
+/work/src/runtime/ggml/backend.cpp:50:<init_backends> Device 0: CUDA0
+/work/src/runtime/ggml/backend.cpp:73:<init_backends> Using GPU backend: CUDA0
+/work/src/runtime/ggml/backend.cpp:101:<init_backends> Using CPU backend
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CUDA0
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU_REPACK
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU
+/work/src/runtime/ggml/loader.cpp:246:<GGUFLoader> GGUF file size: 699872960
+/work/src/runtime/ggml/loader.cpp:249:<GGUFLoader> GGUF has 653 tensors
+/work/src/runtime/ggml/loader.cpp:270:<GGUFLoader> Max tensor size: 39 MB
+/work/src/asr/model.cpp:1361:<load> [asr_model] arch=asr head=rnnt d_model=1024 n_layers=24 n_heads=8 d_ff=4096 k=9 feat_in=128 sr=16000 vocab=1024
+/work/src/asr/model.cpp:1599:<RnntModel> [asr_model] rnnt vocab=1025 blank=1024 pred_hidden=640 joint_dim=640
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[2026-09-05T11:42:42+00:00] engine=nemo_speech_stream adapter=adapters/nemo_speech_stream.py streaming=True rows=200 subset=all gap=1.0s chunk=80ms out=/home/ryan/Repos/Hexapod/bench/04/runs/nemo_speech_stream
+[asr] mode=streaming head=rnnt left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xecb2b10 signature=b538f945f0d86d93 uid=3 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xfd92460 signature=e60e847926aeb40e uid=7 nodes=1560 first=node_0 last=encoder.cache.conv.23 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x120d7900 signature=f450a94ee9e1c65c uid=11 nodes=8 first=node_0 last=node_7
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x11df8b00 signature=dea63083b5dc3e16 uid=9 nodes=63 first=node_0 last=rnnt.state.c1.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12994640 signature=479438d592a48b60 uid=13 nodes=63 first=node_0 last=rnnt.state.c0.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12ac9940 signature=8969434d600b5bd1 uid=15 nodes=8 first=node_0 last=node_7
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+    1/200 1089-134686-0006       audio 10.55s feed 10.56s partials 122 final 0.014s eou -
+    2/200 1089-134686-0012       audio 11.64s feed 11.64s partials 134 final 0.014s eou -
+    3/200 1089-134686-0015       audio  5.82s feed  5.82s partials  69 final 0.010s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+    4/200 1089-134686-0037       audio  5.21s feed  5.24s partials  54 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+    5/200 1089-134691-0012       audio 15.03s feed 15.03s partials 180 final 0.014s eou -
+    6/200 1188-133604-0001       audio  9.04s feed  9.04s partials  97 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+    7/200 1188-133604-0002       audio 17.96s feed 17.97s partials 213 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+    8/200 1188-133604-0027       audio 11.24s feed 11.25s partials 131 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+    9/200 1188-133604-0036       audio  7.97s feed  7.97s partials  88 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   10/200 1188-133604-0037       audio 14.51s feed 14.51s partials 172 final 0.014s eou -
+   11/200 121-121726-0006        audio  3.90s feed  3.90s partials  35 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   12/200 121-123859-0000        audio 17.39s feed 17.39s partials 202 final 0.013s eou -
+   13/200 121-127105-0005        audio  5.82s feed  5.83s partials  61 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+   14/200 121-127105-0007        audio  5.79s feed  5.79s partials  63 final 0.009s eou -
+   15/200 121-127105-0032        audio  3.17s feed  3.17s partials  28 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   16/200 1221-135766-0003       audio 13.72s feed 13.72s partials 164 final 0.013s eou -
+   17/200 1221-135766-0006       audio 11.41s feed 11.42s partials 131 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   18/200 1221-135766-0011       audio 21.34s feed 21.35s partials 257 final 0.009s eou -
+   19/200 1221-135767-0008       audio  3.10s feed  3.10s partials  27 final 0.010s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   20/200 1221-135767-0017       audio 16.72s feed 16.73s partials 201 final 0.013s eou -
+   21/200 1284-1180-0005         audio  6.55s feed  6.55s partials  72 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+   22/200 1284-1180-0012         audio  4.88s feed  4.88s partials  55 final 0.013s eou -
+   23/200 1284-1180-0032         audio  5.78s feed  5.79s partials  67 final 0.009s eou -
+   24/200 1284-1181-0002         audio  3.83s feed  3.84s partials  38 final 0.015s eou -
+   25/200 1284-1181-0004         audio  7.15s feed  7.15s partials  78 final 0.013s eou -
+   26/200 1320-122612-0013       audio  6.55s feed  6.55s partials  72 final 0.013s eou -
+   27/200 1320-122617-0000       audio  7.83s feed  7.84s partials  84 final 0.013s eou -
+   28/200 1320-122617-0010       audio 10.00s feed 10.01s partials 113 final 0.015s eou -
+   29/200 1320-122617-0015       audio  5.12s feed  5.13s partials  59 final 0.013s eou -
+   30/200 1320-122617-0018       audio  9.70s feed  9.70s partials 116 final 0.013s eou -
+   31/200 1580-141083-0005       audio  2.75s feed  2.75s partials  29 final 0.010s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b69cf0 signature=fa12583b7b83cc19 uid=27 nodes=9 first=node_0 last=node_8
+   32/200 1580-141083-0008       audio  4.30s feed  4.31s partials  50 final 0.014s eou -
+   33/200 1580-141083-0029       audio 10.05s feed 10.06s partials 120 final 0.014s eou -
+   34/200 1580-141083-0051       audio  1.98s feed  1.99s partials  17 final 0.010s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+   35/200 1580-141084-0016       audio  5.96s feed  5.97s partials  65 final 0.009s eou -
+   36/200 1995-1826-0004         audio  3.04s feed  3.04s partials  28 final 0.014s eou -
+   37/200 1995-1836-0013         audio  5.30s feed  5.31s partials  55 final 0.010s eou -
+   38/200 1995-1836-0014         audio  9.04s feed  9.05s partials 102 final 0.013s eou -
+   39/200 1995-1837-0008         audio  1.96s feed  1.96s partials  15 final 0.010s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   40/200 1995-1837-0023         audio 16.96s feed 16.97s partials 205 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   41/200 2094-142345-0006       audio 13.82s feed 13.83s partials 161 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   42/200 2094-142345-0011       audio 16.26s feed 16.26s partials 190 final 0.014s eou -
+   43/200 2094-142345-0016       audio  2.26s feed  2.27s partials  13 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+   44/200 2094-142345-0041       audio  1.42s feed  1.42s partials   6 final 0.014s eou -
+   45/200 2094-142345-0059       audio 10.01s feed 10.01s partials 114 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   46/200 2300-131720-0013       audio 13.89s feed 13.89s partials 164 final 0.015s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   47/200 2300-131720-0017       audio 19.91s feed 19.92s partials 237 final 0.010s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   48/200 2300-131720-0031       audio 16.59s feed 16.59s partials 192 final 0.013s eou -
+   49/200 2300-131720-0032       audio 11.69s feed 11.70s partials 133 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   50/200 2300-131720-0033       audio 17.61s feed 17.61s partials 209 final 0.013s eou -
+   51/200 237-126133-0005        audio  6.51s feed  6.51s partials  74 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+   52/200 237-134493-0000        audio  4.11s feed  4.11s partials  42 final 0.016s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   53/200 237-134493-0003        audio 12.77s feed 12.77s partials 148 final 0.014s eou -
+   54/200 237-134493-0012        audio  3.66s feed  3.66s partials  40 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+   55/200 237-134500-0038        audio  2.44s feed  2.44s partials  21 final 0.010s eou -
+   56/200 260-123286-0004        audio  3.46s feed  3.47s partials  32 final 0.013s eou -
+   57/200 260-123286-0007        audio  4.55s feed  4.56s partials  43 final 0.008s eou -
+   58/200 260-123286-0016        audio  7.00s feed  7.00s partials  74 final 0.014s eou -
+   59/200 260-123286-0028        audio  7.46s feed  7.47s partials  78 final 0.013s eou -
+   60/200 260-123440-0011        audio  4.87s feed  4.88s partials  51 final 0.009s eou -
+   61/200 2830-3980-0007         audio 10.19s feed 10.19s partials 118 final 0.013s eou -
+   62/200 2830-3980-0043         audio  1.98s feed  1.98s partials  13 final 0.010s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+   63/200 2830-3980-0048         audio 10.44s feed 10.45s partials 123 final 0.009s eou -
+   64/200 2830-3980-0049         audio  3.42s feed  3.43s partials  33 final 0.010s eou -
+   65/200 2830-3980-0063         audio  5.42s feed  5.42s partials  54 final 0.014s eou -
+   66/200 2961-960-0001          audio  8.25s feed  8.25s partials  88 final 0.013s eou -
+   67/200 2961-960-0005          audio 10.36s feed 10.36s partials 122 final 0.013s eou -
+   68/200 2961-961-0001          audio  9.19s feed  9.19s partials 103 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   69/200 2961-961-0002          audio 19.99s feed 19.99s partials 236 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   70/200 2961-961-0012          audio 13.02s feed 13.02s partials 147 final 0.009s eou -
+   71/200 3570-5694-0005         audio  8.40s feed  8.41s partials  94 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   72/200 3570-5695-0001         audio 14.71s feed 14.72s partials 170 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   73/200 3570-5695-0012         audio 14.76s feed 14.77s partials 177 final 0.010s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   74/200 3570-5695-0014         audio 10.54s feed 10.54s partials 124 final 0.013s eou -
+   75/200 3570-5696-0010         audio  7.57s feed  7.58s partials  83 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+   76/200 3575-170457-0025       audio  9.21s feed  9.21s partials 104 final 0.013s eou -
+   77/200 3575-170457-0029       audio  6.05s feed  6.06s partials  62 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   78/200 3575-170457-0036       audio 28.27s feed 28.27s partials 342 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   79/200 3575-170457-0041       audio 14.01s feed 14.01s partials 166 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   80/200 3575-170457-0042       audio 12.21s feed 12.22s partials 143 final 0.009s eou -
+   81/200 3729-6852-0012         audio  2.86s feed  2.86s partials  22 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+   82/200 3729-6852-0018         audio  6.21s feed  6.21s partials  64 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xff2a490 signature=621ca0855be61f19 uid=151 nodes=12 first=fe.in.audio (view) last=log_mel
+   83/200 3729-6852-0026         audio  4.69s feed  4.69s partials  45 final 0.009s eou -
+   84/200 3729-6852-0036         audio  5.24s feed  5.24s partials  58 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   85/200 3729-6852-0042         audio 15.16s feed 15.17s partials 180 final 0.013s eou -
+   86/200 4077-13751-0002        audio  9.75s feed  9.75s partials 112 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   87/200 4077-13751-0009        audio 12.15s feed 12.15s partials 140 final 0.013s eou -
+   88/200 4077-13751-0019        audio  2.92s feed  2.93s partials  25 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+   89/200 4077-13754-0004        audio  4.99s feed  4.99s partials  51 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+   90/200 4077-13754-0012        audio 22.09s feed 22.10s partials 265 final 0.011s eou -
+   91/200 4446-2271-0008         audio  5.50s feed  5.50s partials  59 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+   92/200 4446-2271-0014         audio  5.34s feed  5.35s partials  55 final 0.009s eou -
+   93/200 4446-2273-0001         audio  4.66s feed  4.67s partials  51 final 0.010s eou -
+   94/200 4446-2273-0004         audio  5.43s feed  5.44s partials  62 final 0.015s eou -
+   95/200 4446-2275-0044         audio  2.62s feed  2.62s partials  17 final 0.009s eou -
+   96/200 4507-16021-0003        audio  4.89s feed  4.90s partials  52 final 0.014s eou -
+   97/200 4507-16021-0005        audio  4.21s feed  4.22s partials  45 final 0.009s eou -
+   98/200 4507-16021-0046        audio  4.59s feed  4.59s partials  48 final 0.014s eou -
+   99/200 4507-16021-0052        audio  6.28s feed  6.28s partials  65 final 0.009s eou -
+  100/200 4507-16021-0054        audio  4.32s feed  4.32s partials  44 final 0.014s eou -
+  101/200 4970-29093-0001        audio 11.92s feed 11.92s partials 137 final 0.013s eou -
+  102/200 4970-29093-0007        audio  7.00s feed  7.00s partials  78 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b482d0 signature=91064e431a0b8f4f uid=183 nodes=12 first=fe.in.audio (view) last=log_mel
+  103/200 4970-29093-0018        audio  9.71s feed  9.72s partials 110 final 0.013s eou -
+  104/200 4970-29095-0034        audio  5.81s feed  5.82s partials  63 final 0.010s eou -
+  105/200 4970-29095-0037        audio  6.88s feed  6.89s partials  77 final 0.013s eou -
+  106/200 4992-23283-0007        audio  4.04s feed  4.05s partials  39 final 0.010s eou -
+  107/200 4992-23283-0019        audio  6.58s feed  6.59s partials  75 final 0.009s eou -
+  108/200 4992-41797-0013        audio  9.80s feed  9.81s partials 117 final 0.009s eou -
+  109/200 4992-41797-0020        audio  7.49s feed  7.49s partials  84 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+  110/200 4992-41806-0011        audio  7.84s feed  7.84s partials  84 final 0.014s eou -
+  111/200 5105-28233-0006        audio  5.50s feed  5.51s partials  57 final 0.009s eou -
+  112/200 5105-28240-0005        audio  7.40s feed  7.41s partials  85 final 0.009s eou -
+  113/200 5105-28240-0009        audio 11.65s feed 11.65s partials 134 final 0.016s eou -
+  114/200 5105-28240-0022        audio  4.72s feed  4.73s partials  50 final 0.013s eou -
+  115/200 5105-28241-0000        audio  6.46s feed  6.46s partials  71 final 0.009s eou -
+  116/200 5142-33396-0011        audio  3.52s feed  3.52s partials  36 final 0.014s eou -
+  117/200 5142-33396-0036        audio  4.26s feed  4.26s partials  46 final 0.014s eou -
+  118/200 5142-33396-0051        audio  5.57s feed  5.57s partials  62 final 0.015s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b69cf0 signature=fa12583b7b83cc19 uid=27 nodes=9 first=node_0 last=node_8
+  119/200 5142-36377-0010        audio  4.29s feed  4.30s partials  40 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  120/200 5142-36377-0022        audio 11.24s feed 11.25s partials 135 final 0.009s eou -
+  121/200 5639-40744-0009        audio  2.38s feed  2.38s partials  22 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+  122/200 5639-40744-0017        audio  5.88s feed  5.88s partials  62 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  123/200 5639-40744-0027        audio 23.26s feed 23.27s partials 275 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  124/200 5639-40744-0032        audio 17.43s feed 17.43s partials 206 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  125/200 5639-40744-0034        audio 13.05s feed 13.06s partials 150 final 0.014s eou -
+  126/200 5683-32865-0011        audio  6.36s feed  6.36s partials  70 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+  127/200 5683-32865-0014        audio  2.62s feed  2.62s partials  19 final 0.009s eou -
+  128/200 5683-32866-0012        audio  8.26s feed  8.26s partials  90 final 0.014s eou -
+  129/200 5683-32866-0018        audio  5.46s feed  5.46s partials  55 final 0.010s eou -
+  130/200 5683-32866-0024        audio  9.86s feed  9.86s partials 114 final 0.014s eou -
+  131/200 61-70968-0010          audio  8.29s feed  8.30s partials  94 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+  132/200 61-70968-0034          audio  4.23s feed  4.24s partials  37 final 0.012s eou -
+  133/200 61-70970-0011          audio  6.08s feed  6.08s partials  62 final 0.014s eou -
+  134/200 61-70970-0012          audio  3.13s feed  3.14s partials  32 final 0.015s eou -
+  135/200 61-70970-0028          audio  6.55s feed  6.55s partials  70 final 0.014s eou -
+  136/200 672-122797-0000        audio  4.07s feed  4.07s partials  39 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x13baf2d0 signature=f26e52ad35329525 uid=239 nodes=12 first=fe.in.audio (view) last=log_mel
+  137/200 672-122797-0021        audio  4.15s feed  4.15s partials  42 final 0.014s eou -
+  138/200 672-122797-0027        audio  4.79s feed  4.79s partials  48 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  139/200 672-122797-0042        audio 15.31s feed 15.31s partials 180 final 0.014s eou -
+  140/200 672-122797-0074        audio  8.73s feed  8.73s partials  98 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+  141/200 6829-68769-0003        audio  4.21s feed  4.22s partials  47 final 0.009s eou -
+  142/200 6829-68769-0022        audio  4.12s feed  4.12s partials  44 final 0.016s eou -
+  143/200 6829-68769-0028        audio  3.29s feed  3.29s partials  30 final 0.014s eou -
+  144/200 6829-68769-0050        audio  2.92s feed  2.92s partials  25 final 0.009s eou -
+  145/200 6829-68771-0013        audio  7.19s feed  7.19s partials  78 final 0.014s eou -
+  146/200 6930-75918-0006        audio  5.85s feed  5.85s partials  64 final 0.014s eou -
+  147/200 6930-75918-0012        audio  1.94s feed  1.95s partials  15 final 0.010s eou -
+  148/200 6930-76324-0000        audio  3.02s feed  3.03s partials  24 final 0.013s eou -
+  149/200 6930-76324-0024        audio  4.05s feed  4.06s partials  45 final 0.010s eou -
+  150/200 6930-81414-0007        audio  4.37s feed  4.37s partials  47 final 0.010s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  151/200 7021-79730-0004        audio 17.95s feed 17.95s partials 217 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  152/200 7021-79730-0008        audio 11.77s feed 11.77s partials 142 final 0.013s eou -
+  153/200 7021-85628-0005        audio  5.01s feed  5.02s partials  53 final 0.010s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+  154/200 7021-85628-0015        audio 11.54s feed 11.55s partials 133 final 0.010s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xff2a490 signature=2d31ae452b578cfe uid=263 nodes=12 first=fe.in.audio (view) last=log_mel
+  155/200 7021-85628-0022        audio  5.14s feed  5.15s partials  51 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+  156/200 7127-75946-0001        audio  2.17s feed  2.17s partials  10 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  157/200 7127-75946-0026        audio 20.15s feed 20.15s partials 242 final 0.014s eou -
+  158/200 7127-75947-0021        audio  4.00s feed  4.00s partials  36 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+  159/200 7127-75947-0031        audio  1.92s feed  1.92s partials  12 final 0.013s eou -
+  160/200 7127-75947-0037        audio  8.82s feed  8.83s partials 101 final 0.009s eou -
+  161/200 7176-88083-0003        audio  7.60s feed  7.60s partials  89 final 0.014s eou -
+  162/200 7176-88083-0014        audio  4.67s feed  4.68s partials  49 final 0.009s eou -
+  163/200 7176-92135-0002        audio  3.42s feed  3.42s partials  33 final 0.008s eou -
+  164/200 7176-92135-0027        audio  2.83s feed  2.84s partials  24 final 0.015s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b69cf0 signature=fa12583b7b83cc19 uid=27 nodes=9 first=node_0 last=node_8
+  165/200 7176-92135-0041        audio  4.94s feed  4.94s partials  50 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  166/200 7729-102255-0006       audio 17.00s feed 17.01s partials 199 final 0.009s eou -
+  167/200 7729-102255-0021       audio  7.93s feed  7.93s partials  94 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+  168/200 7729-102255-0022       audio 11.79s feed 11.80s partials 142 final 0.013s eou -
+  169/200 7729-102255-0025       audio  5.49s feed  5.49s partials  55 final 0.009s eou -
+  170/200 7729-102255-0030       audio  7.25s feed  7.26s partials  79 final 0.009s eou -
+  171/200 8224-274381-0007       audio 10.09s feed 10.09s partials 113 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  172/200 8224-274381-0009       audio 28.41s feed 28.41s partials 346 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  173/200 8224-274381-0015       audio 12.65s feed 12.66s partials 145 final 0.010s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  174/200 8224-274381-0017       audio 17.82s feed 17.83s partials 207 final 0.009s eou -
+  175/200 8224-274384-0006       audio  6.81s feed  6.81s partials  74 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  176/200 8230-279154-0009       audio 16.91s feed 16.91s partials 196 final 0.015s eou -
+  177/200 8230-279154-0017       audio  7.93s feed  7.93s partials  92 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  178/200 8230-279154-0031       audio 12.66s feed 12.67s partials 151 final 0.009s eou -
+  179/200 8230-279154-0036       audio  3.23s feed  3.24s partials  27 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  180/200 8230-279154-0041       audio 14.95s feed 14.95s partials 175 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  181/200 8455-210777-0001       audio 18.12s feed 18.13s partials 213 final 0.009s eou -
+  182/200 8455-210777-0029       audio  3.08s feed  3.09s partials  25 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  183/200 8455-210777-0051       audio 13.96s feed 13.97s partials 165 final 0.009s eou -
+  184/200 8455-210777-0054       audio  2.52s feed  2.52s partials  24 final 0.015s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+  185/200 8455-210777-0065       audio  3.92s feed  3.92s partials  37 final 0.010s eou -
+  186/200 8463-287645-0003       audio  7.91s feed  7.91s partials  87 final 0.009s eou -
+  187/200 8463-294825-0004       audio  3.68s feed  3.68s partials  36 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  188/200 8463-294825-0007       audio 21.05s feed 21.05s partials 254 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  189/200 8463-294825-0013       audio 17.64s feed 17.65s partials 207 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b69cf0 signature=fa12583b7b83cc19 uid=27 nodes=9 first=node_0 last=node_8
+  190/200 8463-294828-0013       audio  7.20s feed  7.20s partials  82 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+  191/200 8555-284447-0009       audio  3.27s feed  3.28s partials  27 final 0.010s eou -
+  192/200 8555-284447-0019       audio 10.28s feed 10.28s partials 121 final 0.009s eou -
+  193/200 8555-284449-0007       audio  9.31s feed  9.32s partials 109 final 0.009s eou -
+  194/200 8555-292519-0002       audio  1.81s feed  1.82s partials   7 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x12b8ccf0 signature=44457d2b2a991976 uid=19 nodes=9 first=node_0 last=node_8
+  195/200 8555-292519-0009       audio 17.96s feed 17.97s partials 203 final 0.009s eou -
+  196/200 908-157963-0002        audio  2.75s feed  2.76s partials  21 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xdbdf390 signature=02d6b19651cd4558 uid=21 nodes=12 first=fe.in.audio (view) last=log_mel
+  197/200 908-31957-0006         audio  5.89s feed  5.89s partials  62 final 0.014s eou -
+  198/200 908-31957-0011         audio  2.33s feed  2.34s partials  20 final 0.015s eou -
+  199/200 908-31957-0019         audio  9.54s feed  9.54s partials 108 final 0.013s eou -
+  200/200 908-31957-0023         audio  8.52s feed  8.52s partials  97 final 0.009s eou -
+engine            nemo_speech_stream (adapters/nemo_speech_stream.py)
+utterances        200 (ok 200, error 0, timed out 0, finals 200, partial events 18859)
+audio             1678.4 s fed, run wall 1890.7 s
+partial latency   p50 -0.000s  p95 -0.000s  (n=18859, mean -0.000s, max -0.000s)
+final latency     p50 0.013s  p95 0.015s  (n=200, mean 0.012s, max 0.016s)
+EOU latency       n/a
+pacing            feed overrun p50 0.002s p95 0.006s max 0.031s; worst chunk late p95 0.007s max 0.206s
+hyps              200 rows -> /home/ryan/Repos/Hexapod/bench/04/runs/nemo_speech_stream/hyps.tsv
+jsonl             /home/ryan/Repos/Hexapod/bench/04/runs/nemo_speech_stream/utterances.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/04/runs/nemo_speech_stream/summary.json

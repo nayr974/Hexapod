@@ -1,0 +1,4 @@
+ref /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv
+hyp /home/ryan/Repos/Hexapod/bench/04/runs/onnx_parakeet_tdt/hyps.tsv (tsv)
+hyp records: 200 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=all utts=200 N=4358 S=90 I=11 D=15 errors=116 WER=0.0266 (2.66%)

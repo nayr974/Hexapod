@@ -1,0 +1,71 @@
+# task 04 pass summary: engine=nemo_canary
+generated:   2026-09-05T15:01:01+00:00   host gx10-1
+outdir:      /home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_canary
+command:     bash bench/04/run_pass.sh nemo_canary /home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_canary --adapter-opt source_lang=en --adapter-opt target_lang=en --adapter-opt task=asr --adapter-opt pnc=yes --no-pace --gap 0
+manifest:    /home/ryan/Repos/Hexapod/bench/04/corpus-far/slurp/manifest.tsv (200 rows, 198 under 8 s)
+started:     2026-09-05T14:59:38+00:00
+ended:       2026-09-05T15:01:01+00:00
+stream_feed: rc=0
+
+== metrics (bench/04/stream_feed.py summary.json) ==
+engine            nemo_canary (adapters/nemo_canary.py), streaming=False, eou_seen=False
+utterances        200 (ok 200, error 0, timed out 0, finals 200, partial events 0)
+audio / wall      616.9 s fed, 30.5 s wall, load 51.0 s
+partial latency   n/a
+final latency     p50 0.093 s  p95 0.142 s  (n=200, mean 0.102, max 0.609)
+EOU latency       n/a
+pacing            feed overrun p50 -2.752 s  p95 -1.529 s  (n=200, mean -3.084, max -0.896)
+
+== free -h, before and after ==
+-- before --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        83Gi        34Gi       297Mi       5.6Gi        38Gi
+Swap:           15Gi        11Gi       4.9Gi
+-- after --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        83Gi        30Gi       297Mi       8.9Gi        38Gi
+Swap:           15Gi        11Gi       4.9Gi
+
+== gpu.csv (1 Hz sampler) ==
+samples           85
+gpu power W       mean 16.1  p90 24.0  max 27.8
+gpu util %        mean 20.4  p90 67.6  max 86.0
+MemAvailable GiB  start 38.5  min 28.7  end 34.4
+
+== WER, full manifest (rc=0) ==
+$ /home/ryan/venvs/nemo/bin/python /home/ryan/Repos/Hexapod/bench/04/wer.py --ref /home/ryan/Repos/Hexapod/bench/04/corpus-far/slurp/manifest.tsv --hyp /home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_canary/hyps.tsv --out /home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_canary/wer-full.csv
+ref  /home/ryan/Repos/Hexapod/bench/04/corpus-far/slurp/manifest.tsv (200 utterances)
+hyp  /home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_canary/hyps.tsv (tsv)
+out  /home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_canary/wer-full.csv
+hyp records: 200 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=all utts=200 N=1451 S=157 I=83 D=15 errors=255 WER=0.1757 (17.57%)
+
+== WER, under-8 s subset (rc=0) ==
+$ /home/ryan/venvs/nemo/bin/python /home/ryan/Repos/Hexapod/bench/04/wer.py --ref /home/ryan/Repos/Hexapod/bench/04/corpus-far/slurp/manifest.tsv --hyp /home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_canary/hyps.tsv --out /home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_canary/wer-under8s.csv --subset under_8s
+ref  /home/ryan/Repos/Hexapod/bench/04/corpus-far/slurp/manifest.tsv (200 utterances)
+hyp  /home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_canary/hyps.tsv (tsv)
+out  /home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_canary/wer-under8s.csv
+hyp records: 200 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=under_8s utts=198 N=1369 S=155 I=82 D=15 errors=252 WER=0.1841 (18.41%)
+
+== files ==
+total 436
+drwxrwxr-x 2 ryan ryan   4096 Sep  5 15:01 .
+drwxrwxr-x 8 ryan ryan   4096 Sep  5 14:59 ..
+-rw-rw-r-- 1 ryan ryan   1974 Sep  5 15:01 free-after.txt
+-rw-rw-r-- 1 ryan ryan   1974 Sep  5 14:59 free-before.txt
+-rw-rw-r-- 1 ryan ryan   7045 Sep  5 15:01 gpu.csv
+-rw-rw-r-- 1 ryan ryan    111 Sep  5 14:59 gpu_sample.log
+-rw-rw-r-- 1 ryan ryan  11501 Sep  5 15:01 hyps.tsv
+-rw-rw-r-- 1 ryan ryan  42205 Sep  5 14:59 manifest-under8s.tsv
+-rw-rw-r-- 1 ryan ryan   3352 Sep  5 15:01 pass-summary.txt
+-rw-rw-r-- 1 ryan ryan    520 Sep  5 14:59 pre-pass.txt
+-rw-rw-r-- 1 ryan ryan  49997 Sep  5 15:01 stream_feed.log
+-rw-rw-r-- 1 ryan ryan   3174 Sep  5 15:01 summary.json
+-rw-rw-r-- 1 ryan ryan 223418 Sep  5 15:01 utterances.jsonl
+-rw-rw-r-- 1 ryan ryan  25359 Sep  5 15:01 wer-full.csv
+-rw-rw-r-- 1 ryan ryan    331 Sep  5 15:01 wer-full.csv.summary.txt
+-rw-rw-r-- 1 ryan ryan    737 Sep  5 15:01 wer-full.txt
+-rw-rw-r-- 1 ryan ryan  24304 Sep  5 15:01 wer-under8s.csv
+-rw-rw-r-- 1 ryan ryan    336 Sep  5 15:01 wer-under8s.csv.summary.txt
+-rw-rw-r-- 1 ryan ryan    766 Sep  5 15:01 wer-under8s.txt

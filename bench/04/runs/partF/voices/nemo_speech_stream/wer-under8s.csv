@@ -1,0 +1,4 @@
+id,duration_s,under_8s,n_ref,n_hyp,sub,ins,del,errors,wer,missing_hyp,ref_norm,hyp_norm
+Lab41-SRI-VOiCES-rm1-babb-sp3118-ch005909-sg0026-mc05-stu-far-dg050,5.005,1,7,7,1,0,0,1,0.142857,0,some farther reflections concerning justice and injustice,some further reflections concerning justice and injustice
+Lab41-SRI-VOiCES-rm1-tele-sp2035-ch147961-sg0002-mc01-stu-clo-dg060,6.995,1,25,25,1,0,0,1,0.040000,0,she asked peter to wait a moment and when she came back from the kitchen she brought a bag of sandwiches and doughnuts for us,she asked peter to wait a moment and when she came back from the kitchen she brought a bag of sandwiches and donuts for us
+Lab41-SRI-VOiCES-rm4-tele-sp1447-ch130550-sg0026-mc05-stu-far-dg010,3.670,1,4,4,1,0,0,1,0.250000,0,he was inexhaustibly voluble,he was inexhaustibly vulnerable

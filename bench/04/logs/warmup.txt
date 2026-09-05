@@ -1,0 +1,23 @@
+=== bench/04/logs/warmup.txt ===
+when: 2026-09-05T05:58:06+00:00
+
+=== /health before warm-up ===
+tier A: 200
+tier B: 200
+
+$ python bench/01/warmup.py                                        # Tier A (VLLM_BASE default 127.0.0.1:8000, SERVED default tier-a)
+warmup interactive16k status=200   9.80s prompt_tokens=15352 completion_tokens=32
+warmup small        status=200   0.74s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   2.84s prompt_tokens=1041 completion_tokens=24
+exit=0
+
+$ VLLM_BASE=http://127.0.0.1:8004 SERVED=tier-b python bench/01/warmup.py   # Tier B
+warmup interactive16k status=200   2.17s prompt_tokens=15352 completion_tokens=32
+warmup small        status=200   0.41s prompt_tokens=18 completion_tokens=8
+warmup scene_image  status=200   1.26s prompt_tokens=1041 completion_tokens=24
+exit=0
+
+=== /health after warm-up ===
+tier A: 200
+tier B: 200
+=== done 2026-09-05T05:58:23+00:00 ===

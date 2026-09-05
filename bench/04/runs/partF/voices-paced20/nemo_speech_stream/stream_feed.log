@@ -1,0 +1,79 @@
+# [64 lines of a stray shell environment dump (`export -p`) removed before commit;
+#  they were captured by this redirect, are not output of any script here, and
+#  contained session-local socket paths and a messaging token. Nothing measured.]
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 124545 MiB):
+  Device 0: NVIDIA GB10, compute capability 12.1, VMM: yes, VRAM: 124545 MiB
+/work/src/runtime/ggml/backend.cpp:43:<init_backends> Found 2 devices.
+/work/src/runtime/ggml/backend.cpp:50:<init_backends> Device 0: CUDA0
+/work/src/runtime/ggml/backend.cpp:73:<init_backends> Using GPU backend: CUDA0
+/work/src/runtime/ggml/backend.cpp:101:<init_backends> Using CPU backend
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CUDA0
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU_REPACK
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU
+/work/src/runtime/ggml/loader.cpp:246:<GGUFLoader> GGUF file size: 699872960
+/work/src/runtime/ggml/loader.cpp:249:<GGUFLoader> GGUF has 653 tensors
+/work/src/runtime/ggml/loader.cpp:270:<GGUFLoader> Max tensor size: 39 MB
+/work/src/asr/model.cpp:1361:<load> [asr_model] arch=asr head=rnnt d_model=1024 n_layers=24 n_heads=8 d_ff=4096 k=9 feat_in=128 sr=16000 vocab=1024
+/work/src/asr/model.cpp:1599:<RnntModel> [asr_model] rnnt vocab=1025 blank=1024 pred_hidden=640 joint_dim=640
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[2026-09-05T15:09:49+00:00] engine=nemo_speech_stream adapter=adapters/nemo_speech_stream.py streaming=True rows=20 subset=all gap=1.0s chunk=80ms out=/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/nemo_speech_stream
+[asr] mode=streaming head=rnnt left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x1f3b6a50 signature=75020f014088da09 uid=3 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x204967e0 signature=4e4861b31bbc5c31 uid=7 nodes=1560 first=node_0 last=encoder.cache.conv.23 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x227dbc80 signature=ffb6a2b39ab64a6d uid=11 nodes=8 first=node_0 last=node_7
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x224fce80 signature=9b5be6b228066288 uid=9 nodes=63 first=node_0 last=rnnt.state.c1.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x230f1e40 signature=f20b70d25546af87 uid=15 nodes=8 first=node_0 last=node_7
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x23098240 signature=fee5a2e351f73ed1 uid=13 nodes=63 first=node_0 last=rnnt.state.c0.1 (view)
+    1/20 Lab41-SRI-VOiCES-rm1-b audio 15.71s feed 15.71s partials 183 final 0.010s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+    2/20 Lab41-SRI-VOiCES-rm1-m audio 14.19s feed 14.19s partials 154 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+    3/20 Lab41-SRI-VOiCES-rm1-n audio 16.23s feed 16.23s partials 189 final 0.009s eou -
+    4/20 Lab41-SRI-VOiCES-rm1-t audio  7.00s feed  7.00s partials  76 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x1e2e2710 signature=25974b985e1c17e7 uid=23 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+    5/20 Lab41-SRI-VOiCES-rm1-t audio 16.80s feed 16.80s partials 194 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+    6/20 Lab41-SRI-VOiCES-rm2-n audio 15.34s feed 15.34s partials 172 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+    7/20 Lab41-SRI-VOiCES-rm2-n audio 15.48s feed 15.48s partials 176 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+    8/20 Lab41-SRI-VOiCES-rm2-n audio 16.14s feed 16.14s partials 192 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+    9/20 Lab41-SRI-VOiCES-rm2-t audio 16.92s feed 16.92s partials 202 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+   10/20 Lab41-SRI-VOiCES-rm2-t audio 17.11s feed 17.12s partials 204 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+   11/20 Lab41-SRI-VOiCES-rm3-b audio 16.70s feed 16.71s partials 161 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+   12/20 Lab41-SRI-VOiCES-rm3-m audio 15.53s feed 15.53s partials 183 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+   13/20 Lab41-SRI-VOiCES-rm3-m audio 15.53s feed 15.53s partials 185 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+   14/20 Lab41-SRI-VOiCES-rm3-m audio 16.28s feed 16.28s partials 188 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+   15/20 Lab41-SRI-VOiCES-rm3-t audio 16.18s feed 16.19s partials 193 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+   16/20 Lab41-SRI-VOiCES-rm4-b audio 15.61s feed 15.61s partials   0 final 0.015s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x224fce80 signature=9b5be6b228066288 uid=9 nodes=63 first=node_0 last=rnnt.state.c1.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x23098240 signature=fee5a2e351f73ed1 uid=13 nodes=63 first=node_0 last=rnnt.state.c0.1 (view)
+   17/20 Lab41-SRI-VOiCES-rm4-b audio  9.59s feed  9.59s partials  16 final 0.013s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x230f1e40 signature=f20b70d25546af87 uid=15 nodes=8 first=node_0 last=node_7
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206a58f0 signature=0389e71d2e6159a6 uid=21 nodes=9 first=node_0 last=node_8
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+   18/20 Lab41-SRI-VOiCES-rm4-b audio 16.64s feed 16.64s partials 188 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206a58f0 signature=0389e71d2e6159a6 uid=21 nodes=9 first=node_0 last=node_8
+   19/20 Lab41-SRI-VOiCES-rm4-m audio 15.31s feed 15.31s partials 174 final 0.014s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x206611f0 signature=761d2c0154ec9b11 uid=19 nodes=9 first=node_0 last=node_8
+   20/20 Lab41-SRI-VOiCES-rm4-n audio 16.39s feed 16.40s partials 189 final 0.009s eou -
+engine            nemo_speech_stream (adapters/nemo_speech_stream.py)
+utterances        20 (ok 20, error 0, timed out 0, finals 20, partial events 3219)
+audio             304.6 s fed, run wall 325.0 s
+partial latency   p50 -0.000s  p95 -0.000s  (n=3219, mean -0.000s, max -0.000s)
+final latency     p50 0.013s  p95 0.014s  (n=20, mean 0.013s, max 0.015s)
+EOU latency       n/a
+pacing            feed overrun p50 0.001s p95 0.006s max 0.016s; worst chunk late p95 0.028s max 0.263s
+hyps              20 rows -> /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/nemo_speech_stream/hyps.tsv
+jsonl             /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/nemo_speech_stream/utterances.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/nemo_speech_stream/summary.json

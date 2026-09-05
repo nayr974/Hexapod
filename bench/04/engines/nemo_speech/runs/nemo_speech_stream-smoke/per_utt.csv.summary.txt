@@ -1,0 +1,4 @@
+ref /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv
+hyp /home/ryan/Repos/Hexapod/bench/04/engines/nemo_speech/runs/nemo_speech_stream-smoke/hyps.tsv (tsv)
+hyp records: 3 read, 0 skipped, 0 not in the reference, 197 reference utterances had no hypothesis
+SUMMARY subset=all utts=200 N=4358 S=0 I=0 D=4292 errors=4292 WER=0.9849 (98.49%)

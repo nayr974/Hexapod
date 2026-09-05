@@ -1,0 +1,1 @@
+gpu_sample.sh: 3600s at 1s intervals -> /home/ryan/Repos/Hexapod/bench/04/runs/onnx_parakeet_tdt/gpu.csv

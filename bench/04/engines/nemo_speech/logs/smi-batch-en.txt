@@ -1,0 +1,1 @@
+2187394, /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech, 1094 MiB

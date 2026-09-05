@@ -1,0 +1,6 @@
+cudaGetDeviceCount -> 0 (no error), n=1
+cudaSetDevice(0) -> 0 (no error)
+cudaFree(0) -> 0 (no error)
+cudaMemGetInfo -> 0 (no error) free=23.15 GiB total=121.63 GiB
+dev0: NVIDIA GB10 sm_121
+cudaMalloc 256MB -> 0 (no error)

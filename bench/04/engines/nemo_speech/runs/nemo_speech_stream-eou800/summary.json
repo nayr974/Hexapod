@@ -1,0 +1,105 @@
+{
+  "schema": "bench04-stream-summary/1",
+  "counts": {
+    "utterances": 3,
+    "ok": 3,
+    "error": 0,
+    "timed_out": 0,
+    "with_final": 3,
+    "partial_events": 299
+  },
+  "audio_s_total": 28.01,
+  "streaming": true,
+  "eou_seen": true,
+  "metrics": {
+    "partial_latency_s": {
+      "n": 299,
+      "p50": -1.8e-05,
+      "p95": -1.6e-05,
+      "mean": -1.9e-05,
+      "min": -4.9e-05,
+      "max": -1.5e-05
+    },
+    "final_latency_s": {
+      "n": 3,
+      "p50": 0.013655,
+      "p95": 0.013791,
+      "mean": 0.01242,
+      "min": 0.009798,
+      "max": 0.013806
+    },
+    "eou_latency_s": {
+      "n": 3,
+      "p50": -2.620429,
+      "p95": -1.240059,
+      "mean": -3.750937,
+      "min": -7.545697,
+      "max": -1.086684
+    },
+    "pacing": {
+      "feed_overrun_s": {
+        "n": 3,
+        "p50": 0.00114,
+        "p95": 0.006218,
+        "mean": 0.002899,
+        "min": 0.000775,
+        "max": 0.006782
+      },
+      "chunk_late_s_max": {
+        "n": 3,
+        "p50": 0.015478,
+        "p95": 0.172365,
+        "mean": 0.073466,
+        "min": 0.015123,
+        "max": 0.189797
+      }
+    }
+  },
+  "engine": "nemo_speech_stream",
+  "adapter_module": "adapters/nemo_speech_stream.py",
+  "adapter": {
+    "name": "nemo_speech_stream",
+    "class": "NemoSpeechStream",
+    "module": "adapters.nemo_speech",
+    "streaming": true,
+    "emits_eou": true,
+    "version": "NeMo-Speech.cpp nemo-speech-asr 0.1.0 | nemotron-speech-streaming-en-0.6b.q8_0.gguf | cuda:0",
+    "opts": {
+      "endpointing": 1,
+      "eou_ms": 800
+    }
+  },
+  "emits_eou_declared": true,
+  "manifest": "/home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv",
+  "subset": "all",
+  "limit": 3,
+  "gap_s": 1.0,
+  "chunk_ms": 80,
+  "poll_ms": 5.0,
+  "final_timeout_s": 30.0,
+  "started_iso": "2026-09-05T06:38:09+00:00",
+  "ended_iso": "2026-09-05T06:38:39+00:00",
+  "wall_s": 30.228,
+  "load_s": 0.237,
+  "host": "gx10-1",
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/04/stream_feed.py",
+    "--engine",
+    "nemo_speech_stream",
+    "--manifest",
+    "/home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv",
+    "--limit",
+    "3",
+    "--adapter-opt",
+    "endpointing=1",
+    "--adapter-opt",
+    "eou_ms=800",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/04/engines/nemo_speech/runs/nemo_speech_stream-eou800"
+  ],
+  "note": null,
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/04/engines/nemo_speech/runs/nemo_speech_stream-eou800/utterances.jsonl",
+  "hyps": "/home/ryan/Repos/Hexapod/bench/04/engines/nemo_speech/runs/nemo_speech_stream-eou800/hyps.tsv"
+}

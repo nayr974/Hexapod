@@ -1,0 +1,51 @@
+========================================================================
+task 04 part C candidate 4 - CTranslate2 CUDA / faster-whisper
+========================================================================
+ctranslate2           4.8.2
+cuda_device_count     1
+cuda compute types    ['bfloat16', 'float16', 'float32', 'int8', 'int8_bfloat16', 'int8_float16', 'int8_float32']
+libctranslate2        /home/ryan/venvs/ct2/lib/python3.12/site-packages/ctranslate2/__init__.py
+faster_whisper        1.2.1
+model repo            mobiuslabsgmbh/faster-whisper-large-v3-turbo
+model revision        0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf
+
+audio                 /home/ryan/corpora/librispeech/wav/1089-134686-0015.wav
+  source              manifest row 1089-134686-0015 (5.815 s)
+  16000 Hz, 5.815 s, 93040 samples
+  reference           BUT THE DUSK DEEPENING IN THE SCHOOLROOM COVERED OVER HIS THOUGHTS THE BELL RANG
+
+------------------------------------------------------------------------
+compute_type = float16
+------------------------------------------------------------------------
+load_s                1.689
+host RSS             0.369 -> 0.63 GiB (delta 0.262 GiB)
+MemAvailable         37.693 -> 34.564 GiB (delta -3.13 GiB)
+
+  decode path 'pyav' (WAV path -> faster-whisper -> av/ffmpeg libs)
+    cold latency      0.691 s (RTF 0.119, 2 segment(s))
+    text              'but the dusk, deepening in the schoolroom, covered over his thoughts. The bell rang.'
+    warm latency      p50 0.225 s, min 0.224 s, max 0.232 s (RTF p50 0.039)
+
+  decode path 'stdlib' (wave module -> float32 numpy -> faster-whisper)
+    cold latency      0.211 s (RTF 0.036, 2 segment(s))
+    text              'but the dusk, deepening in the schoolroom, covered over his thoughts. The bell rang.'
+    warm latency      p50 0.212 s, min 0.211 s, max 0.216 s (RTF p50 0.036)
+
+------------------------------------------------------------------------
+compute_type = int8_float16
+------------------------------------------------------------------------
+load_s                1.339
+host RSS             0.977 -> 2.262 GiB (delta 1.285 GiB)
+MemAvailable         36.201 -> 33.524 GiB (delta -2.677 GiB)
+
+  decode path 'pyav' (WAV path -> faster-whisper -> av/ffmpeg libs)
+    cold latency      0.251 s (RTF 0.043, 2 segment(s))
+    text              'but the dusk, deepening in the schoolroom, covered over his thoughts. The bell rang.'
+    warm latency      p50 0.218 s, min 0.216 s, max 0.228 s (RTF p50 0.037)
+
+  decode path 'stdlib' (wave module -> float32 numpy -> faster-whisper)
+    cold latency      0.209 s (RTF 0.036, 2 segment(s))
+    text              'but the dusk, deepening in the schoolroom, covered over his thoughts. The bell rang.'
+    warm latency      p50 0.209 s, min 0.206 s, max 0.211 s (RTF p50 0.036)
+
+wrote bench/04/engines/ct2/logs/first-run.json

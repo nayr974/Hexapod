@@ -1,0 +1,71 @@
+# task 04 pass summary: engine=nemo_speech_tdt
+generated:   2026-09-05T14:53:22+00:00   host gx10-1
+outdir:      /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo_speech_tdt
+command:     bash bench/04/run_pass.sh nemo_speech_tdt /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo_speech_tdt --no-pace --gap 0
+manifest:    /home/ryan/Repos/Hexapod/bench/04/corpus-far/voices/manifest.tsv (200 rows, 3 under 8 s)
+started:     2026-09-05T14:53:00+00:00
+ended:       2026-09-05T14:53:22+00:00
+stream_feed: rc=0
+
+== metrics (bench/04/stream_feed.py summary.json) ==
+engine            nemo_speech_tdt (adapters/nemo_speech_tdt.py), streaming=False, eou_seen=False
+utterances        200 (ok 200, error 0, timed out 0, finals 200, partial events 0)
+audio / wall      3144.0 s fed, 20.9 s wall, load 0.3 s
+partial latency   n/a
+final latency     p50 0.051 s  p95 0.056 s  (n=200, mean 0.052, max 0.267)
+EOU latency       n/a
+pacing            feed overrun p50 -15.945 s  p95 -14.187 s  (n=200, mean -15.720, max -3.670)
+
+== free -h, before and after ==
+-- before --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        83Gi        33Gi       297Mi       6.0Gi        38Gi
+Swap:           15Gi        11Gi       4.9Gi
+-- after --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        83Gi        33Gi       297Mi       6.0Gi        38Gi
+Swap:           15Gi        11Gi       4.9Gi
+
+== gpu.csv (1 Hz sampler) ==
+samples           23
+gpu power W       mean 22.9  p90 24.8  max 25.0
+gpu util %        mean 24.9  p90 30.0  max 31.0
+MemAvailable GiB  start 38.5  min 36.9  end 36.9
+
+== WER, full manifest (rc=0) ==
+$ python3 /home/ryan/Repos/Hexapod/bench/04/wer.py --ref /home/ryan/Repos/Hexapod/bench/04/corpus-far/voices/manifest.tsv --hyp /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo_speech_tdt/hyps.tsv --out /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo_speech_tdt/wer-full.csv
+ref  /home/ryan/Repos/Hexapod/bench/04/corpus-far/voices/manifest.tsv (200 utterances)
+hyp  /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo_speech_tdt/hyps.tsv (tsv)
+out  /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo_speech_tdt/wer-full.csv
+hyp records: 200 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=all utts=200 N=8623 S=551 I=37 D=294 errors=882 WER=0.1023 (10.23%)
+
+== WER, under-8 s subset (rc=0) ==
+$ python3 /home/ryan/Repos/Hexapod/bench/04/wer.py --ref /home/ryan/Repos/Hexapod/bench/04/corpus-far/voices/manifest.tsv --hyp /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo_speech_tdt/hyps.tsv --out /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo_speech_tdt/wer-under8s.csv --subset under_8s
+ref  /home/ryan/Repos/Hexapod/bench/04/corpus-far/voices/manifest.tsv (200 utterances)
+hyp  /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo_speech_tdt/hyps.tsv (tsv)
+out  /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo_speech_tdt/wer-under8s.csv
+hyp records: 200 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=under_8s utts=3 N=36 S=2 I=0 D=0 errors=2 WER=0.0556 (5.56%)
+
+== files ==
+total 608
+drwxrwxr-x 2 ryan ryan   4096 Sep  5 14:53 .
+drwxrwxr-x 6 ryan ryan   4096 Sep  5 14:52 ..
+-rw-rw-r-- 1 ryan ryan   1974 Sep  5 14:53 free-after.txt
+-rw-rw-r-- 1 ryan ryan   1974 Sep  5 14:52 free-before.txt
+-rw-rw-r-- 1 ryan ryan   2014 Sep  5 14:53 gpu.csv
+-rw-rw-r-- 1 ryan ryan    116 Sep  5 14:52 gpu_sample.log
+-rw-rw-r-- 1 ryan ryan  59524 Sep  5 14:53 hyps.tsv
+-rw-rw-r-- 1 ryan ryan   1188 Sep  5 14:52 manifest-under8s.tsv
+-rw-rw-r-- 1 ryan ryan   3261 Sep  5 14:53 pass-summary.txt
+-rw-rw-r-- 1 ryan ryan    495 Sep  5 14:52 pre-pass.txt
+-rw-rw-r-- 1 ryan ryan  20784 Sep  5 14:53 stream_feed.log
+-rw-rw-r-- 1 ryan ryan   2792 Sep  5 14:53 summary.json
+-rw-rw-r-- 1 ryan ryan 359673 Sep  5 14:53 utterances.jsonl
+-rw-rw-r-- 1 ryan ryan 111631 Sep  5 14:53 wer-full.csv
+-rw-rw-r-- 1 ryan ryan    338 Sep  5 14:53 wer-full.csv.summary.txt
+-rw-rw-r-- 1 ryan ryan    735 Sep  5 14:53 wer-full.txt
+-rw-rw-r-- 1 ryan ryan    814 Sep  5 14:53 wer-under8s.csv
+-rw-rw-r-- 1 ryan ryan    331 Sep  5 14:53 wer-under8s.csv.summary.txt
+-rw-rw-r-- 1 ryan ryan    752 Sep  5 14:53 wer-under8s.txt

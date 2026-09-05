@@ -1,0 +1,7 @@
+$ curl -sL https://zenodo.org/api/records/4274930
+title   SLURP: A Spoken Language Understanding Resource Package
+licence {'id': 'other-nc'}
+doi     10.5281/zenodo.4274930
+LICENSE.txt                     287  md5:eb6f866654ad4facb53b038dc24f9c6a
+slurp_synth.tar.gz       2839670545  md5:6186b4d2475aa8020afe746096e30b4f
+slurp_real.tar.gz        3918185662  md5:9efc0f058ced47bf5131c7cb2cade513

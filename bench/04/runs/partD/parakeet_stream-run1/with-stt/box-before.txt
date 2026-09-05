@@ -1,0 +1,34 @@
+=== box-before with-stt 2026-09-05T13:28:20+00:00 ===
+-- free -h --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        82Gi        28Gi       295Mi        11Gi        38Gi
+Swap:           15Gi        11Gi       4.7Gi
+-- /health --
+  :8000 -> 200
+  :8004 -> 200
+-- tier pids --
+1176880    15:27:44
+2167803    07:33:50
+-- nvidia-smi compute-apps --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+2168105, 57865 MiB
+-- nvidia-smi head --
+Sat Sep  5 13:28:21 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   38C    P0              9W /  N/A  | Not Supported          |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+-- env --
+PARAKEET_DEVICE=CUDA0
+PARAKEET_LANG=en-US
+PARAKEET_LIB=/home/ryan/build/parakeet.cpp/build/libparakeet.so
+PARAKEET_MODEL=/home/ryan/build/parakeet-models/nemotron-3.5-asr-streaming-0.6b-f16.gguf

@@ -1,0 +1,107 @@
+{
+  "ctranslate2": "4.8.2",
+  "faster_whisper": "1.2.1",
+  "cuda_device_count": 1,
+  "model_repo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+  "model_revision": "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+  "wav": "/home/ryan/corpora/librispeech/wav/1089-134686-0015.wav",
+  "audio_source": "manifest row 1089-134686-0015 (5.815 s)",
+  "duration_s": 5.815,
+  "reference": "BUT THE DUSK DEEPENING IN THE SCHOOLROOM COVERED OVER HIS THOUGHTS THE BELL RANG",
+  "device": "cuda",
+  "beam_size": 1,
+  "runs": [
+    {
+      "compute_type": "float16",
+      "load_s": 1.6886967770115007,
+      "rss_before_gib": 0.369,
+      "rss_after_gib": 0.63,
+      "rss_delta_gib": 0.262,
+      "mem_available_before_gib": 37.693,
+      "mem_available_after_gib": 34.564,
+      "mem_available_delta_gib": -3.13,
+      "gpu_used_before_mib": null,
+      "gpu_used_after_mib": null,
+      "decode_paths": {
+        "pyav": {
+          "ok": true,
+          "cold_s": 0.6914929580088938,
+          "warm_s": [
+            0.22826355398865417,
+            0.22415153500332963,
+            0.23211173400341067,
+            0.22435675001179334,
+            0.2254466229933314
+          ],
+          "warm_p50_s": 0.2254466229933314,
+          "rtf_p50": 0.03876984058354796,
+          "text": "but the dusk, deepening in the schoolroom, covered over his thoughts. The bell rang.",
+          "language": "en",
+          "language_probability": 1
+        },
+        "stdlib": {
+          "ok": true,
+          "cold_s": 0.211318243003916,
+          "warm_s": [
+            0.21585250199132133,
+            0.212432786996942,
+            0.21083235400146805,
+            0.21185369799786713,
+            0.21160337899345905
+          ],
+          "warm_p50_s": 0.21185369799786713,
+          "rtf_p50": 0.03643227824554895,
+          "text": "but the dusk, deepening in the schoolroom, covered over his thoughts. The bell rang.",
+          "language": "en",
+          "language_probability": 1
+        }
+      }
+    },
+    {
+      "compute_type": "int8_float16",
+      "load_s": 1.3391354509949451,
+      "rss_before_gib": 0.977,
+      "rss_after_gib": 2.262,
+      "rss_delta_gib": 1.285,
+      "mem_available_before_gib": 36.201,
+      "mem_available_after_gib": 33.524,
+      "mem_available_delta_gib": -2.677,
+      "gpu_used_before_mib": null,
+      "gpu_used_after_mib": null,
+      "decode_paths": {
+        "pyav": {
+          "ok": true,
+          "cold_s": 0.25118472600297537,
+          "warm_s": [
+            0.21629285300150514,
+            0.22786918499332387,
+            0.2172389340121299,
+            0.21805845499329735,
+            0.2186899920052383
+          ],
+          "warm_p50_s": 0.21805845499329735,
+          "rtf_p50": 0.03749930438405801,
+          "text": "but the dusk, deepening in the schoolroom, covered over his thoughts. The bell rang.",
+          "language": "en",
+          "language_probability": 1
+        },
+        "stdlib": {
+          "ok": true,
+          "cold_s": 0.208707518002484,
+          "warm_s": [
+            0.21060279999801423,
+            0.20941663898702245,
+            0.20559695499832742,
+            0.20604610799637157,
+            0.20935223800188396
+          ],
+          "warm_p50_s": 0.20935223800188396,
+          "rtf_p50": 0.03600210455750369,
+          "text": "but the dusk, deepening in the schoolroom, covered over his thoughts. The bell rang.",
+          "language": "en",
+          "language_probability": 1
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+engine=parakeet_stream arm=with-stt
+stt_started=2026-09-05T14:16:14+00:00
+stt_stopped=2026-09-05T14:26:19+00:00
+load_started=2026-09-05T14:16:14+00:00
+load_ended=2026-09-05T14:26:14+00:00
+load_rc=0
+load_wall_s=600

@@ -1,0 +1,4 @@
+dd79fd878bcf0faa250a918e13e8f1f0a19463ce1dc29bc343c3a55d0fa72329  VOiCES_devkit.tar.gz
+7f8fdd5e58960d22d2d0557612a407dd57bfa6188776f2d4fd47926a68b18dd5  slurp_real.tar.gz
+9efc0f058ced47bf5131c7cb2cade513  slurp_real.tar.gz
+45c573afc80de8a027b2c870c77dac548bc6c90ac6c475e059193699607396fc  recording_data.tar.gz

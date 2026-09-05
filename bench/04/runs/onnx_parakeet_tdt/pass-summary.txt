@@ -1,0 +1,71 @@
+# task 04 pass summary: engine=onnx_parakeet_tdt
+generated:   2026-09-05T11:08:24+00:00   host gx10-1
+outdir:      /home/ryan/Repos/Hexapod/bench/04/runs/onnx_parakeet_tdt
+command:     bash bench/04/run_pass.sh onnx_parakeet_tdt /home/ryan/Repos/Hexapod/bench/04/runs/onnx_parakeet_tdt 
+manifest:    /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv (200 rows, 119 under 8 s)
+started:     2026-09-05T10:36:17+00:00
+ended:       2026-09-05T11:08:24+00:00
+stream_feed: rc=0
+
+== metrics (bench/04/stream_feed.py summary.json) ==
+engine            onnx_parakeet_tdt (adapters/onnx_parakeet_tdt.py), streaming=False, eou_seen=False
+utterances        200 (ok 200, error 0, timed out 0, finals 200, partial events 0)
+audio / wall      1678.4 s fed, 1924.8 s wall, load 1.9 s
+partial latency   n/a
+final latency     p50 0.155 s  p95 0.390 s  (n=200, mean 0.186, max 0.658)
+EOU latency       n/a
+pacing            feed overrun p50 0.000 s  p95 0.001 s  (n=200, mean 0.000, max 0.001)
+
+== free -h, before and after ==
+-- before --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        82Gi        31Gi       296Mi       8.5Gi        39Gi
+Swap:           15Gi        11Gi       4.5Gi
+-- after --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        82Gi        31Gi       296Mi       9.1Gi        38Gi
+Swap:           15Gi        11Gi       4.5Gi
+
+== gpu.csv (1 Hz sampler) ==
+samples           1928
+gpu power W       mean 9.6  p90 9.8  max 10.2
+gpu util %        mean 0.0  p90 0.0  max 0.0
+MemAvailable GiB  start 39.0  min 37.7  end 37.7
+
+== WER, full manifest (rc=0) ==
+$ /home/ryan/venvs/onnx/bin/python /home/ryan/Repos/Hexapod/bench/04/wer.py --ref /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv --hyp /home/ryan/Repos/Hexapod/bench/04/runs/onnx_parakeet_tdt/hyps.tsv --out /home/ryan/Repos/Hexapod/bench/04/runs/onnx_parakeet_tdt/wer-full.csv
+ref  /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv (200 utterances)
+hyp  /home/ryan/Repos/Hexapod/bench/04/runs/onnx_parakeet_tdt/hyps.tsv (tsv)
+out  /home/ryan/Repos/Hexapod/bench/04/runs/onnx_parakeet_tdt/wer-full.csv
+hyp records: 200 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=all utts=200 N=4358 S=90 I=11 D=15 errors=116 WER=0.0266 (2.66%)
+
+== WER, under-8 s subset (rc=0) ==
+$ /home/ryan/venvs/onnx/bin/python /home/ryan/Repos/Hexapod/bench/04/wer.py --ref /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv --hyp /home/ryan/Repos/Hexapod/bench/04/runs/onnx_parakeet_tdt/hyps.tsv --out /home/ryan/Repos/Hexapod/bench/04/runs/onnx_parakeet_tdt/wer-under8s.csv --subset under_8s
+ref  /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv (200 utterances)
+hyp  /home/ryan/Repos/Hexapod/bench/04/runs/onnx_parakeet_tdt/hyps.tsv (tsv)
+out  /home/ryan/Repos/Hexapod/bench/04/runs/onnx_parakeet_tdt/wer-under8s.csv
+hyp records: 200 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=under_8s utts=119 N=1522 S=31 I=6 D=7 errors=44 WER=0.0289 (2.89%)
+
+== files ==
+total 640
+drwxrwxr-x  2 ryan ryan   4096 Sep  5 11:08 .
+drwxrwxr-x 23 ryan ryan   4096 Sep  5 10:36 ..
+-rw-rw-r--  1 ryan ryan   1974 Sep  5 11:08 free-after.txt
+-rw-rw-r--  1 ryan ryan   1974 Sep  5 10:36 free-before.txt
+-rw-rw-r--  1 ryan ryan 154380 Sep  5 11:08 gpu.csv
+-rw-rw-r--  1 ryan ryan    105 Sep  5 10:36 gpu_sample.log
+-rw-rw-r--  1 ryan ryan  27816 Sep  5 11:08 hyps.tsv
+-rw-rw-r--  1 ryan ryan  25249 Sep  5 10:36 manifest-under8s.tsv
+-rw-rw-r--  1 ryan ryan   3134 Sep  5 11:08 pass-summary.txt
+-rw-rw-r--  1 ryan ryan    520 Sep  5 10:36 pre-pass.txt
+-rw-rw-r--  1 ryan ryan  18908 Sep  5 11:08 stream_feed.log
+-rw-rw-r--  1 ryan ryan   2433 Sep  5 11:08 summary.json
+-rw-rw-r--  1 ryan ryan 270698 Sep  5 11:08 utterances.jsonl
+-rw-rw-r--  1 ryan ryan  58059 Sep  5 11:08 wer-full.csv
+-rw-rw-r--  1 ryan ryan    313 Sep  5 11:08 wer-full.csv.summary.txt
+-rw-rw-r--  1 ryan ryan    691 Sep  5 11:08 wer-full.txt
+-rw-rw-r--  1 ryan ryan  22052 Sep  5 11:08 wer-under8s.csv
+-rw-rw-r--  1 ryan ryan    315 Sep  5 11:08 wer-under8s.csv.summary.txt
+-rw-rw-r--  1 ryan ryan    717 Sep  5 11:08 wer-under8s.txt

@@ -1,0 +1,99 @@
+{
+  "schema": "bench04-stream-summary/1",
+  "counts": {
+    "utterances": 200,
+    "ok": 200,
+    "error": 0,
+    "timed_out": 0,
+    "with_final": 200,
+    "partial_events": 5259
+  },
+  "audio_s_total": 1678.395,
+  "streaming": true,
+  "eou_seen": false,
+  "metrics": {
+    "partial_latency_s": {
+      "n": 5259,
+      "p50": 0.023904,
+      "p95": 0.062745,
+      "mean": 0.030073,
+      "min": 0.02262,
+      "max": 0.078212
+    },
+    "final_latency_s": {
+      "n": 200,
+      "p50": 0.040355,
+      "p95": 0.069774,
+      "mean": 0.037186,
+      "min": 0.022654,
+      "max": 0.078227
+    },
+    "eou_latency_s": "n/a",
+    "pacing": {
+      "feed_overrun_s": {
+        "n": 200,
+        "p50": 0.000235,
+        "p95": 0.000849,
+        "mean": 0.000358,
+        "min": 4e-05,
+        "max": 0.001551
+      },
+      "chunk_late_s_max": {
+        "n": 200,
+        "p50": 0.001084,
+        "p95": 0.001663,
+        "mean": 0.001691,
+        "min": 0.000651,
+        "max": 0.09813
+      }
+    }
+  },
+  "engine": "nemo",
+  "adapter_module": "adapters/nemo_cache_aware.py",
+  "adapter": {
+    "name": "nemo_cache_aware",
+    "class": "NemoCacheAware",
+    "module": "adapters.nemo_cache_aware",
+    "streaming": true,
+    "emits_eou": false,
+    "version": "nemo 3.0.0 / torch 2.14.0+cu130 / nvidia/nemotron-speech-streaming-en-0.6b@ebe59e5a / att_context=[70, 1]",
+    "opts": {
+      "model": "/home/ryan/.cache/huggingface/hub/models--nvidia--nemotron-speech-streaming-en-0.6b/snapshots/ebe59e5a817142986528bbbee5dba8db7b38ed50/nemotron-speech-streaming-en-0.6b.nemo",
+      "device": "cuda",
+      "att_context": "70,1",
+      "amp": 0,
+      "_streaming_cfg": "CacheAwareStreamingConfig(chunk_size=[9, 16], shift_size=[9, 16], cache_drop_size=0, last_channel_cache_size=70, valid_out_len=2, pre_encode_cache_size=[0, 9], drop_extra_pre_encoded=2, last_channel_num=0, last_time_num=0)"
+    }
+  },
+  "emits_eou_declared": false,
+  "manifest": "/home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv",
+  "subset": "all",
+  "limit": null,
+  "gap_s": 1.0,
+  "chunk_ms": 80,
+  "poll_ms": 5.0,
+  "final_timeout_s": 30.0,
+  "started_iso": "2026-09-05T08:57:04+00:00",
+  "ended_iso": "2026-09-05T09:28:41+00:00",
+  "wall_s": 1897.55,
+  "load_s": 25.43,
+  "host": "gx10-1",
+  "python": "3.12.14",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/04/stream_feed.py",
+    "--engine",
+    "nemo",
+    "--manifest",
+    "/home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/nemo-att70x1",
+    "--hyp-out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/nemo-att70x1/hyps.tsv",
+    "--adapter-opt",
+    "att_context=70,1"
+  ],
+  "note": null,
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/04/runs/nemo-att70x1/utterances.jsonl",
+  "hyps": "/home/ryan/Repos/Hexapod/bench/04/runs/nemo-att70x1/hyps.tsv"
+}

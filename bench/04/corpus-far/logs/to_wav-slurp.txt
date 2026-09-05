@@ -1,0 +1,17 @@
+corpus    slurp
+manifest  /home/ryan/Repos/Hexapod/bench/04/corpus-far/slurp/manifest.tsv (200 rows)
+wav dir   /home/ryan/corpora/slurp/wav
+audio     /home/ryan/corpora/slurp/slurp_real
+backend   libsndfile libsndfile-1.2.2
+   50/200  slurp-3008-36005
+  100/200  slurp-6485-20279
+  150/200  slurp-11720-18402
+  200/200  slurp-17179-14263
+
+materialised 200, already present 0, 200 rows total
+audio 616.87 s (10.28 min), wall 0.08 s, 7449.8x realtime
+sha256 column filled in /home/ryan/Repos/Hexapod/bench/04/corpus-far/slurp/manifest.tsv
+
+real	0m0.132s
+user	0m0.086s
+sys	0m0.025s

@@ -1,0 +1,15 @@
+[2026-09-05T08:23:38+00:00] manifest /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv: 200 rows, 119 under 8 s -> /home/ryan/Repos/Hexapod/bench/04/runs/nemo/manifest-under8s.tsv
+[2026-09-05T08:23:38+00:00] free -h before -> /home/ryan/Repos/Hexapod/bench/04/runs/nemo/free-before.txt
+[2026-09-05T08:23:38+00:00] starting gpu_sample.sh 3600s -> /home/ryan/Repos/Hexapod/bench/04/runs/nemo/gpu.csv
+[2026-09-05T08:23:39+00:00] stream_feed: engine=nemo args: --adapter-opt att_context=70,13
+[2026-09-05T08:55:37+00:00] stream_feed exited rc=0 (log /home/ryan/Repos/Hexapod/bench/04/runs/nemo/stream_feed.log)
+[2026-09-05T08:55:37+00:00] sampler stopped, 1920 samples
+[2026-09-05T08:55:37+00:00] free -h after -> /home/ryan/Repos/Hexapod/bench/04/runs/nemo/free-after.txt
+[2026-09-05T08:55:37+00:00] wer.py on the full manifest
+[2026-09-05T08:55:37+00:00] wer full rc=0 -> /home/ryan/Repos/Hexapod/bench/04/runs/nemo/wer-full.txt
+[2026-09-05T08:55:37+00:00] wer.py on the under-8 s subset
+[2026-09-05T08:55:37+00:00] wer under_8s rc=0 -> /home/ryan/Repos/Hexapod/bench/04/runs/nemo/wer-under8s.txt
+[2026-09-05T08:55:37+00:00] pass-summary -> /home/ryan/Repos/Hexapod/bench/04/runs/nemo/pass-summary.txt
+=== post-pass 2026-09-05T08:55:37+00:00 ===
+wall_s=1919  rc=0
+utterances=200 errors=0 timed_out=0 err_pct=0.00%

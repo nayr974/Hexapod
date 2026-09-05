@@ -1,0 +1,14 @@
+$ which ffmpeg sox flac; echo exit=$?
+2026-09-05T05:57:03+00:00
+exit=1
+
+$ dpkg -l | grep -iE 'ffmpeg|sox|flac|sndfile'
+ii  libflac12t64:arm64                               1.4.3+ds-2.1ubuntu2                              arm64        Free Lossless Audio Codec - runtime C library
+ii  libsndfile1:arm64                                1.2.2-1ubuntu5.24.04.1                           arm64        Library for reading/writing audio files
+
+$ /home/ryan/venvs/vllm/bin/python -c 'import soundfile / torchaudio'
+soundfile ABSENT ModuleNotFoundError No module named 'soundfile'
+torchaudio present 2.11.0+cu130
+
+$ python3 -c 'ctypes libsndfile version'
+libsndfile-1.2.2

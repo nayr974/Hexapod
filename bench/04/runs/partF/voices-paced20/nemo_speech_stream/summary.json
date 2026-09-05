@@ -1,0 +1,97 @@
+{
+  "schema": "bench04-stream-summary/1",
+  "counts": {
+    "utterances": 20,
+    "ok": 20,
+    "error": 0,
+    "timed_out": 0,
+    "with_final": 20,
+    "partial_events": 3219
+  },
+  "audio_s_total": 304.64,
+  "streaming": true,
+  "eou_seen": false,
+  "metrics": {
+    "partial_latency_s": {
+      "n": 3219,
+      "p50": -1.9e-05,
+      "p95": -1.5e-05,
+      "mean": -2.1e-05,
+      "min": -9.5e-05,
+      "max": -1.4e-05
+    },
+    "final_latency_s": {
+      "n": 20,
+      "p50": 0.013417,
+      "p95": 0.014439,
+      "mean": 0.012657,
+      "min": 0.008841,
+      "max": 0.015149
+    },
+    "eou_latency_s": "n/a",
+    "pacing": {
+      "feed_overrun_s": {
+        "n": 20,
+        "p50": 0.001123,
+        "p95": 0.005877,
+        "mean": 0.002551,
+        "min": 0.000282,
+        "max": 0.015734
+      },
+      "chunk_late_s_max": {
+        "n": 20,
+        "p50": 0.00631,
+        "p95": 0.028082,
+        "mean": 0.019613,
+        "min": 0.005612,
+        "max": 0.262687
+      }
+    }
+  },
+  "engine": "nemo_speech_stream",
+  "adapter_module": "adapters/nemo_speech_stream.py",
+  "adapter": {
+    "name": "nemo_speech_stream",
+    "class": "NemoSpeechStream",
+    "module": "adapters.nemo_speech",
+    "streaming": true,
+    "emits_eou": false,
+    "version": "NeMo-Speech.cpp nemo-speech-asr 0.1.0 | nemotron-speech-streaming-en-0.6b.q8_0.gguf | cuda:0",
+    "opts": {}
+  },
+  "emits_eou_declared": false,
+  "manifest": "/home/ryan/Repos/Hexapod/bench/04/corpus-far/voices/manifest.tsv",
+  "subset": "all",
+  "limit": null,
+  "gap_s": 1.0,
+  "chunk_ms": 80,
+  "poll_ms": 5.0,
+  "final_timeout_s": 30.0,
+  "started_iso": "2026-09-05T15:09:49+00:00",
+  "ended_iso": "2026-09-05T15:15:14+00:00",
+  "wall_s": 325.008,
+  "load_s": 0.257,
+  "host": "gx10-1",
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/04/stream_feed.py",
+    "--engine",
+    "nemo_speech_stream",
+    "--manifest",
+    "/home/ryan/Repos/Hexapod/bench/04/corpus-far/voices/manifest.tsv",
+    "--limit-ids",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-subset20.ids",
+    "--gap",
+    "1.0",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/nemo_speech_stream",
+    "--hyp-out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/nemo_speech_stream/hyps.tsv"
+  ],
+  "note": null,
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/nemo_speech_stream/utterances.jsonl",
+  "hyps": "/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/nemo_speech_stream/hyps.tsv",
+  "limit_ids_file": "/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-subset20.ids",
+  "limit_ids_n": 20
+}

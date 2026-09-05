@@ -1,0 +1,21 @@
+members 20255, uncompressed 37667337627 bytes (35.1 GiB)
+    256  distant-16k/distractors
+    192  distant-16k/room-response
+  19200  distant-16k/speech
+      1  references/Lab41-SRI-VOiCES-speaker-book-chapter.tbl
+      1  references/Lab41-SRI-VOiCES-speaker-gender-dataset.tbl
+      1  references/Test-Set_Speakers.csv
+      1  references/filename_transcripts
+      1  references/test_index.csv
+      1  references/time_values.csv
+      1  references/train_index.csv
+    200  source-16k/test
+    400  source-16k/train
+
+     18153  VOiCES_devkit/references/Lab41-SRI-VOiCES-speaker-book-chapter.tbl
+      6851  VOiCES_devkit/references/Lab41-SRI-VOiCES-speaker-gender-dataset.tbl
+      2390  VOiCES_devkit/references/Test-Set_Speakers.csv
+ 304872725  VOiCES_devkit/references/filename_transcripts
+   3564566  VOiCES_devkit/references/test_index.csv
+ 273687942  VOiCES_devkit/references/time_values.csv
+   7170342  VOiCES_devkit/references/train_index.csv

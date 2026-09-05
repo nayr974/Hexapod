@@ -1,0 +1,16 @@
+onnxruntime: 1.29.0
+onnx       : 1.22.0
+ort.get_device(): GPU
+available providers: ['CUDAExecutionProvider', 'CPUExecutionProvider']
+wrote /home/ryan/build/onnx-test/tiny.onnx
+ort.preload_dlls(): ok
+
+=== providers=['CUDAExecutionProvider'] ===
+session created in 0.394 s
+session.get_providers() -> ['CUDAExecutionProvider', 'CPUExecutionProvider']
+run ok, shape (1, 64)
+
+=== providers=['CPUExecutionProvider'] ===
+session created in 0.014 s
+session.get_providers() -> ['CPUExecutionProvider']
+run ok, shape (1, 64)

@@ -1,0 +1,61 @@
+test.jsonl      /home/ryan/corpora/slurp/meta/test.jsonl
+metadata.json   /home/ryan/corpora/slurp/meta/metadata.json
+audio root      /home/ryan/corpora/slurp/slurp_real
+wav dir         /home/ryan/corpora/slurp/wav
+manifest        /home/ryan/Repos/Hexapod/bench/04/corpus-far/slurp/manifest.tsv
+seed            20260905
+n               200
+reference field sentence
+
+test.jsonl entries          2974
+entries with far-field audio 2856
+entries with none            118 (no non-headset recording, or its FLAC is absent)
+far-field files listed but absent from --audio-root: 0
+far-field recordings available 6797 across 2856 entries
+
+strata: 18 scenarios, quota [11, 12]
+  alarm            pool   95  drawn  11
+  audio            pool   61  drawn  11
+  calendar         pool  389  drawn  12
+  cooking          pool   69  drawn  11
+  datetime         pool  103  drawn  11
+  email            pool  253  drawn  11
+  general          pool  178  drawn  11
+  iot              pool  212  drawn  11
+  lists            pool  136  drawn  12
+  music            pool   77  drawn  11
+  news             pool  121  drawn  11
+  play             pool  377  drawn  11
+  qa               pool  275  drawn  11
+  recommendation   pool   90  drawn  11
+  social           pool   97  drawn  11
+  takeaway         pool   56  drawn  11
+  transport        pool  118  drawn  11
+  weather          pool  149  drawn  11
+
+selection, full set: 200 utterances, total 616.87 s (10.28 min)
+  min 0.90 s  p50 2.75 s  mean 3.08 s  p95 5.89 s  max 19.45 s
+  histogram, 2 s bins:
+      0.0 -   2.0 s   36  ####################################
+      2.0 -   4.0 s  132  ############################################################
+      4.0 -   6.0 s   23  #######################
+      6.0 -   8.0 s    7  #######
+      8.0 -  10.0 s    1  #
+     10.0 -  12.0 s    0  
+     12.0 -  14.0 s    0  
+     14.0 -  16.0 s    0  
+     16.0 -  18.0 s    0  
+     18.0 -  20.0 s    1  #
+
+selection, under-8 s subset: 198 utterances, total 587.76 s (9.80 min)
+  min 0.90 s  p50 2.75 s  mean 2.97 s  p95 5.76 s  max 7.04 s
+  histogram, 2 s bins:
+      0.0 -   2.0 s   36  ####################################
+      2.0 -   4.0 s  132  ############################################################
+      4.0 -   6.0 s   23  #######################
+      6.0 -   8.0 s    7  #######
+
+speaker mix from usrid (not a stratum): gender {'M': 76, 'F': 102, 'UNK': 22}, native-language {'O': 96, 'E': 82, 'UNK': 22}
+distinct speakers 89, distinct scenarios 18, distinct actions 39
+
+wrote /home/ryan/Repos/Hexapod/bench/04/corpus-far/slurp/manifest.tsv (200 rows; sha256 is PENDING until to_wav.py runs)

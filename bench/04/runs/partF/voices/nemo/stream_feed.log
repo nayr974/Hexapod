@@ -1,0 +1,375 @@
+OneLogger: Setting error_handling_strategy to DISABLE_QUIETLY_AND_REPORT_METRIC_ERROR for rank (rank=0) with OneLogger disabled. To override: explicitly set error_handling_strategy parameter.
+No exporters were provided. This means that no telemetry data will be collected.
+[NeMo I 2026-09-05 14:49:01 mixins:194] Tokenizer SentencePieceTokenizer initialized with 1024 tokens
+[NeMo W 2026-09-05 14:49:01 modelPT:175] If you intend to do training or fine-tuning, please call the ModelPT.setup_training_data() method and provide a valid configuration file to setup the train data loader.
+    Train config : 
+    use_lhotse: true
+    skip_missing_manifest_entries: true
+    input_cfg: null
+    tarred_audio_filepaths: null
+    manifest_filepath: null
+    sample_rate: 16000
+    shuffle: true
+    num_workers: 2
+    pin_memory: true
+    max_duration: 40.0
+    min_duration: 0.1
+    text_field: answer
+    batch_duration: null
+    use_bucketing: true
+    max_tps: null
+    bucket_duration_bins: null
+    bucket_batch_size: null
+    num_buckets: null
+    bucket_buffer_size: null
+    shuffle_buffer_size: null
+    augmentor: null
+    
+[NeMo W 2026-09-05 14:49:01 modelPT:182] If you intend to do validation, please call the ModelPT.setup_validation_data() or ModelPT.setup_multiple_validation_data() method and provide a valid configuration file to setup the validation data loader(s). 
+    Validation config : 
+    use_lhotse: true
+    manifest_filepath: /data/ASR/en/librispeech/test-other.json
+    sample_rate: 16000
+    batch_size: 32
+    shuffle: false
+    max_duration: 40.0
+    min_duration: 0.1
+    num_workers: 2
+    pin_memory: true
+    text_field: answer
+    tarred_audio_filepaths: null
+    
+[NeMo I 2026-09-05 14:49:03 rnnt_models:226] Using RNNT Loss : warprnnt_numba
+    Loss warprnnt_numba_kwargs: {'fastemit_lambda': 0.005, 'clamp': -1.0}
+[NeMo I 2026-09-05 14:49:03 rnnt_models:226] Using RNNT Loss : warprnnt_numba
+    Loss warprnnt_numba_kwargs: {'fastemit_lambda': 0.005, 'clamp': -1.0}
+[NeMo I 2026-09-05 14:49:03 rnnt_models:226] Using RNNT Loss : warprnnt_numba
+    Loss warprnnt_numba_kwargs: {'fastemit_lambda': 0.005, 'clamp': -1.0}
+[NeMo I 2026-09-05 14:49:25 save_restore_connector:287] Model EncDecRNNTBPEModel was successfully restored from /home/ryan/.cache/huggingface/hub/models--nvidia--nemotron-speech-streaming-en-0.6b/snapshots/ebe59e5a817142986528bbbee5dba8db7b38ed50/nemotron-speech-streaming-en-0.6b.nemo.
+[NeMo I 2026-09-05 14:49:25 rnnt_models:226] Using RNNT Loss : warprnnt_numba
+    Loss warprnnt_numba_kwargs: {'fastemit_lambda': 0.005, 'clamp': -1.0}
+[NeMo I 2026-09-05 14:49:25 rnnt_decoding:1032] Joint fused batch size <= 0; Will temporarily disable fused batch step in the Joint.
+[NeMo I 2026-09-05 14:49:25 rnnt_bpe_models:436] Changed decoding strategy to 
+    model_type: rnnt
+    strategy: greedy
+    compute_hypothesis_token_set: false
+    preserve_alignments: false
+    tdt_include_token_duration: null
+    confidence_cfg:
+      preserve_frame_confidence: false
+      preserve_token_confidence: false
+      preserve_word_confidence: false
+      exclude_blank: true
+      aggregation: min
+      tdt_include_duration: false
+      method_cfg:
+        name: entropy
+        entropy_type: tsallis
+        alpha: 0.33
+        entropy_norm: exp
+        temperature: DEPRECATED
+    fused_batch_size: -1
+    compute_timestamps: null
+    compute_langs: false
+    word_seperator: ' '
+    segment_seperators:
+    - .
+    - '!'
+    - '?'
+    segment_gap_threshold: null
+    rnnt_timestamp_type: all
+    greedy:
+      max_symbols_per_step: 10
+      preserve_alignments: false
+      preserve_frame_confidence: false
+      tdt_include_token_duration: false
+      tdt_include_duration_confidence: false
+      confidence_method_cfg:
+        name: entropy
+        entropy_type: tsallis
+        alpha: 0.33
+        entropy_norm: exp
+        temperature: DEPRECATED
+      loop_labels: true
+      use_cuda_graph_decoder: true
+      ngram_lm_model: null
+      ngram_lm_alpha: 0.0
+      boosting_tree:
+        model_path: null
+        key_phrases_file: null
+        key_phrases_list: null
+        key_phrase_items_list: null
+        context_score: 1.0
+        depth_scaling: 2.0
+        unk_score: 0.0
+        final_eos_score: 1.0
+        score_per_phrase: 0.0
+        source_lang: en
+        use_triton: true
+        uniform_weights: false
+        use_bpe_dropout: false
+        num_of_transcriptions: 5
+        bpe_alpha: 0.3
+      boosting_tree_alpha: 0.0
+      enable_per_stream_biasing: false
+      max_symbols: 10
+    beam:
+      beam_size: 2
+      search_type: default
+      score_norm: true
+      return_best_hypothesis: false
+      tsd_max_sym_exp_per_step: 50
+      alsd_max_target_len: 2.0
+      nsc_max_timesteps_expansion: 1
+      nsc_prefix_alpha: 1
+      maes_num_steps: 2
+      maes_prefix_alpha: 1
+      maes_expansion_gamma: 2.3
+      maes_expansion_beta: 2
+      language_model: null
+      softmax_temperature: 1.0
+      preserve_alignments: false
+      ngram_lm_model: null
+      ngram_lm_alpha: 0.0
+      boosting_tree:
+        model_path: null
+        key_phrases_file: null
+        key_phrases_list: null
+        key_phrase_items_list: null
+        context_score: 1.0
+        depth_scaling: 2.0
+        unk_score: 0.0
+        final_eos_score: 1.0
+        score_per_phrase: 0.0
+        source_lang: en
+        use_triton: true
+        uniform_weights: false
+        use_bpe_dropout: false
+        num_of_transcriptions: 5
+        bpe_alpha: 0.3
+      boosting_tree_alpha: 0.0
+      hat_subtract_ilm: false
+      hat_ilm_weight: 0.0
+      max_symbols_per_step: 10
+      blank_lm_score_mode: LM_WEIGHTED_FULL
+      pruning_mode: LATE
+      allow_cuda_graphs: true
+      tsd_max_sym_exp: 50
+    temperature: 1.0
+    durations: []
+    big_blank_durations: []
+    strip_lang_tags: false
+    lang_tag_pattern: null
+    
+[2026-09-05T14:49:25+00:00] engine=nemo adapter=adapters/nemo_cache_aware.py streaming=True rows=200 subset=all gap=0.0s chunk=80ms pacing=UNPACED out=/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo
+    1/200 Lab41-SRI-VOiCES-rm1-b audio 15.91s feed  0.00s partials  15 final 1.079s eou -
+    2/200 Lab41-SRI-VOiCES-rm1-b audio 15.32s feed  0.00s partials  14 final 0.435s eou -
+    3/200 Lab41-SRI-VOiCES-rm1-b audio 15.98s feed  0.00s partials  15 final 0.464s eou -
+    4/200 Lab41-SRI-VOiCES-rm1-b audio 16.00s feed  0.00s partials  14 final 0.479s eou -
+    5/200 Lab41-SRI-VOiCES-rm1-b audio 15.91s feed  0.00s partials  15 final 0.455s eou -
+    6/200 Lab41-SRI-VOiCES-rm1-b audio  5.00s feed  0.00s partials   4 final 0.148s eou -
+    7/200 Lab41-SRI-VOiCES-rm1-b audio 16.86s feed  0.00s partials  16 final 0.515s eou -
+    8/200 Lab41-SRI-VOiCES-rm1-b audio 16.05s feed  0.00s partials  15 final 0.456s eou -
+    9/200 Lab41-SRI-VOiCES-rm1-b audio 15.71s feed  0.00s partials  15 final 0.477s eou -
+   10/200 Lab41-SRI-VOiCES-rm1-b audio 16.46s feed  0.00s partials  15 final 0.487s eou -
+   11/200 Lab41-SRI-VOiCES-rm1-b audio 15.68s feed  0.00s partials  14 final 0.455s eou -
+   12/200 Lab41-SRI-VOiCES-rm1-b audio 15.88s feed  0.00s partials  14 final 0.479s eou -
+   13/200 Lab41-SRI-VOiCES-rm1-m audio 14.77s feed  0.00s partials  14 final 0.449s eou -
+   14/200 Lab41-SRI-VOiCES-rm1-m audio 16.11s feed  0.00s partials  15 final 0.476s eou -
+   15/200 Lab41-SRI-VOiCES-rm1-m audio 15.38s feed  0.00s partials  13 final 0.450s eou -
+   16/200 Lab41-SRI-VOiCES-rm1-m audio 15.95s feed  0.00s partials  15 final 0.487s eou -
+   17/200 Lab41-SRI-VOiCES-rm1-m audio 16.54s feed  0.00s partials  13 final 0.467s eou -
+   18/200 Lab41-SRI-VOiCES-rm1-m audio 14.19s feed  0.00s partials   9 final 0.392s eou -
+   19/200 Lab41-SRI-VOiCES-rm1-m audio 16.25s feed  0.00s partials  15 final 0.455s eou -
+   20/200 Lab41-SRI-VOiCES-rm1-m audio 15.87s feed  0.00s partials  15 final 0.474s eou -
+   21/200 Lab41-SRI-VOiCES-rm1-m audio 16.14s feed  0.00s partials  15 final 0.473s eou -
+   22/200 Lab41-SRI-VOiCES-rm1-m audio 16.21s feed  0.00s partials  15 final 0.487s eou -
+   23/200 Lab41-SRI-VOiCES-rm1-m audio 16.00s feed  0.00s partials  14 final 0.450s eou -
+   24/200 Lab41-SRI-VOiCES-rm1-m audio 16.43s feed  0.00s partials  14 final 0.483s eou -
+   25/200 Lab41-SRI-VOiCES-rm1-m audio 14.07s feed  0.00s partials  13 final 0.416s eou -
+   26/200 Lab41-SRI-VOiCES-rm1-m audio 15.57s feed  0.00s partials  14 final 0.435s eou -
+   27/200 Lab41-SRI-VOiCES-rm1-n audio 24.80s feed  0.00s partials  21 final 0.769s eou -
+   28/200 Lab41-SRI-VOiCES-rm1-n audio 15.71s feed  0.00s partials  13 final 0.459s eou -
+   29/200 Lab41-SRI-VOiCES-rm1-n audio 16.66s feed  0.00s partials  15 final 0.479s eou -
+   30/200 Lab41-SRI-VOiCES-rm1-n audio 16.50s feed  0.00s partials  14 final 0.477s eou -
+   31/200 Lab41-SRI-VOiCES-rm1-n audio 16.23s feed  0.00s partials  15 final 0.464s eou -
+   32/200 Lab41-SRI-VOiCES-rm1-n audio 15.86s feed  0.00s partials  14 final 0.451s eou -
+   33/200 Lab41-SRI-VOiCES-rm1-n audio 16.16s feed  0.00s partials  14 final 0.473s eou -
+   34/200 Lab41-SRI-VOiCES-rm1-n audio 15.05s feed  0.00s partials  14 final 0.441s eou -
+   35/200 Lab41-SRI-VOiCES-rm1-n audio 16.59s feed  0.00s partials  15 final 0.469s eou -
+   36/200 Lab41-SRI-VOiCES-rm1-n audio 15.71s feed  0.00s partials  12 final 0.449s eou -
+   37/200 Lab41-SRI-VOiCES-rm1-n audio 15.81s feed  0.00s partials  15 final 0.456s eou -
+   38/200 Lab41-SRI-VOiCES-rm1-n audio 14.35s feed  0.00s partials  12 final 0.403s eou -
+   39/200 Lab41-SRI-VOiCES-rm1-t audio 14.90s feed  0.00s partials  11 final 0.443s eou -
+   40/200 Lab41-SRI-VOiCES-rm1-t audio 16.55s feed  0.00s partials  15 final 0.464s eou -
+   41/200 Lab41-SRI-VOiCES-rm1-t audio 15.44s feed  0.00s partials  10 final 0.422s eou -
+   42/200 Lab41-SRI-VOiCES-rm1-t audio  7.00s feed  0.00s partials   7 final 0.216s eou -
+   43/200 Lab41-SRI-VOiCES-rm1-t audio 16.23s feed  0.00s partials  14 final 0.483s eou -
+   44/200 Lab41-SRI-VOiCES-rm1-t audio 16.80s feed  0.00s partials  16 final 0.507s eou -
+   45/200 Lab41-SRI-VOiCES-rm1-t audio 15.53s feed  0.00s partials  14 final 0.429s eou -
+   46/200 Lab41-SRI-VOiCES-rm1-t audio 16.04s feed  0.00s partials  13 final 0.472s eou -
+   47/200 Lab41-SRI-VOiCES-rm1-t audio 15.89s feed  0.00s partials  14 final 0.469s eou -
+   48/200 Lab41-SRI-VOiCES-rm1-t audio 14.79s feed  0.00s partials  14 final 0.450s eou -
+   49/200 Lab41-SRI-VOiCES-rm1-t audio 16.57s feed  0.00s partials  15 final 0.463s eou -
+   50/200 Lab41-SRI-VOiCES-rm1-t audio 17.11s feed  0.00s partials  15 final 0.491s eou -
+   51/200 Lab41-SRI-VOiCES-rm2-b audio 15.89s feed  0.00s partials  15 final 0.478s eou -
+   52/200 Lab41-SRI-VOiCES-rm2-b audio 16.61s feed  0.00s partials  13 final 0.473s eou -
+   53/200 Lab41-SRI-VOiCES-rm2-b audio 15.83s feed  0.00s partials  15 final 0.482s eou -
+   54/200 Lab41-SRI-VOiCES-rm2-b audio 14.09s feed  0.00s partials  13 final 0.393s eou -
+   55/200 Lab41-SRI-VOiCES-rm2-b audio 16.27s feed  0.00s partials  14 final 0.473s eou -
+   56/200 Lab41-SRI-VOiCES-rm2-b audio 16.31s feed  0.00s partials  15 final 0.462s eou -
+   57/200 Lab41-SRI-VOiCES-rm2-b audio 15.28s feed  0.00s partials  13 final 0.452s eou -
+   58/200 Lab41-SRI-VOiCES-rm2-b audio 16.64s feed  0.00s partials  15 final 0.496s eou -
+   59/200 Lab41-SRI-VOiCES-rm2-b audio 15.75s feed  0.00s partials  14 final 0.468s eou -
+   60/200 Lab41-SRI-VOiCES-rm2-b audio 15.49s feed  0.00s partials  12 final 0.447s eou -
+   61/200 Lab41-SRI-VOiCES-rm2-b audio 16.11s feed  0.00s partials  15 final 0.489s eou -
+   62/200 Lab41-SRI-VOiCES-rm2-b audio 15.15s feed  0.00s partials  14 final 0.431s eou -
+   63/200 Lab41-SRI-VOiCES-rm2-m audio 16.21s feed  0.00s partials  15 final 0.485s eou -
+   64/200 Lab41-SRI-VOiCES-rm2-m audio 15.72s feed  0.00s partials  14 final 0.465s eou -
+   65/200 Lab41-SRI-VOiCES-rm2-m audio 16.28s feed  0.00s partials  15 final 0.464s eou -
+   66/200 Lab41-SRI-VOiCES-rm2-m audio 15.88s feed  0.00s partials  14 final 0.452s eou -
+   67/200 Lab41-SRI-VOiCES-rm2-m audio 16.50s feed  0.00s partials  15 final 0.492s eou -
+   68/200 Lab41-SRI-VOiCES-rm2-m audio 15.42s feed  0.00s partials  12 final 0.452s eou -
+   69/200 Lab41-SRI-VOiCES-rm2-m audio 16.99s feed  0.00s partials  15 final 0.509s eou -
+   70/200 Lab41-SRI-VOiCES-rm2-m audio 16.85s feed  0.00s partials  15 final 0.489s eou -
+   71/200 Lab41-SRI-VOiCES-rm2-m audio 15.33s feed  0.00s partials  14 final 0.451s eou -
+   72/200 Lab41-SRI-VOiCES-rm2-m audio 15.94s feed  0.00s partials  14 final 0.480s eou -
+   73/200 Lab41-SRI-VOiCES-rm2-m audio 16.12s feed  0.00s partials  15 final 0.460s eou -
+   74/200 Lab41-SRI-VOiCES-rm2-m audio 15.82s feed  0.00s partials  14 final 0.482s eou -
+   75/200 Lab41-SRI-VOiCES-rm2-m audio 15.21s feed  0.00s partials  13 final 0.443s eou -
+   76/200 Lab41-SRI-VOiCES-rm2-n audio 15.34s feed  0.00s partials  13 final 0.454s eou -
+   77/200 Lab41-SRI-VOiCES-rm2-n audio 16.57s feed  0.00s partials  14 final 0.460s eou -
+   78/200 Lab41-SRI-VOiCES-rm2-n audio 16.57s feed  0.00s partials  15 final 0.477s eou -
+   79/200 Lab41-SRI-VOiCES-rm2-n audio 15.59s feed  0.00s partials  13 final 0.434s eou -
+   80/200 Lab41-SRI-VOiCES-rm2-n audio 15.48s feed  0.00s partials  10 final 0.448s eou -
+   81/200 Lab41-SRI-VOiCES-rm2-n audio 16.38s feed  0.00s partials  15 final 0.470s eou -
+   82/200 Lab41-SRI-VOiCES-rm2-n audio 15.12s feed  0.00s partials  14 final 0.436s eou -
+   83/200 Lab41-SRI-VOiCES-rm2-n audio 15.49s feed  0.00s partials  13 final 0.462s eou -
+   84/200 Lab41-SRI-VOiCES-rm2-n audio 16.58s feed  0.00s partials  15 final 0.494s eou -
+   85/200 Lab41-SRI-VOiCES-rm2-n audio 17.06s feed  0.00s partials  16 final 0.488s eou -
+   86/200 Lab41-SRI-VOiCES-rm2-n audio 15.11s feed  0.00s partials  13 final 0.436s eou -
+   87/200 Lab41-SRI-VOiCES-rm2-n audio 16.14s feed  0.00s partials  15 final 0.460s eou -
+   88/200 Lab41-SRI-VOiCES-rm2-t audio 15.79s feed  0.00s partials  14 final 0.482s eou -
+   89/200 Lab41-SRI-VOiCES-rm2-t audio 14.61s feed  0.00s partials  14 final 0.447s eou -
+   90/200 Lab41-SRI-VOiCES-rm2-t audio 16.07s feed  0.00s partials  12 final 0.476s eou -
+   91/200 Lab41-SRI-VOiCES-rm2-t audio  8.97s feed  0.00s partials   7 final 0.281s eou -
+   92/200 Lab41-SRI-VOiCES-rm2-t audio 15.46s feed  0.00s partials  14 final 0.469s eou -
+   93/200 Lab41-SRI-VOiCES-rm2-t audio 15.87s feed  0.00s partials  15 final 0.495s eou -
+   94/200 Lab41-SRI-VOiCES-rm2-t audio 16.92s feed  0.00s partials  16 final 0.506s eou -
+   95/200 Lab41-SRI-VOiCES-rm2-t audio 15.91s feed  0.00s partials  12 final 0.486s eou -
+   96/200 Lab41-SRI-VOiCES-rm2-t audio 15.04s feed  0.00s partials  14 final 0.448s eou -
+   97/200 Lab41-SRI-VOiCES-rm2-t audio 16.08s feed  0.00s partials  13 final 0.488s eou -
+   98/200 Lab41-SRI-VOiCES-rm2-t audio 17.11s feed  0.00s partials  16 final 0.502s eou -
+   99/200 Lab41-SRI-VOiCES-rm2-t audio 16.09s feed  0.00s partials  14 final 0.468s eou -
+  100/200 Lab41-SRI-VOiCES-rm2-t audio 15.81s feed  0.00s partials  14 final 0.475s eou -
+  101/200 Lab41-SRI-VOiCES-rm3-b audio 16.80s feed  0.00s partials   4 final 0.468s eou -
+  102/200 Lab41-SRI-VOiCES-rm3-b audio 16.30s feed  0.00s partials  13 final 0.472s eou -
+  103/200 Lab41-SRI-VOiCES-rm3-b audio 15.48s feed  0.00s partials  14 final 0.453s eou -
+  104/200 Lab41-SRI-VOiCES-rm3-b audio 15.07s feed  0.00s partials   6 final 0.437s eou -
+  105/200 Lab41-SRI-VOiCES-rm3-b audio 16.29s feed  0.00s partials  14 final 0.486s eou -
+  106/200 Lab41-SRI-VOiCES-rm3-b audio 15.38s feed  0.00s partials  14 final 0.427s eou -
+  107/200 Lab41-SRI-VOiCES-rm3-b audio 16.14s feed  0.00s partials  14 final 0.483s eou -
+  108/200 Lab41-SRI-VOiCES-rm3-b audio 14.04s feed  0.00s partials  13 final 0.421s eou -
+  109/200 Lab41-SRI-VOiCES-rm3-b audio 16.27s feed  0.00s partials  12 final 0.484s eou -
+  110/200 Lab41-SRI-VOiCES-rm3-b audio 16.70s feed  0.00s partials  14 final 0.488s eou -
+  111/200 Lab41-SRI-VOiCES-rm3-b audio 15.77s feed  0.00s partials   7 final 0.468s eou -
+  112/200 Lab41-SRI-VOiCES-rm3-b audio 16.15s feed  0.00s partials  15 final 0.490s eou -
+  113/200 Lab41-SRI-VOiCES-rm3-b audio 15.89s feed  0.00s partials   8 final 0.455s eou -
+  114/200 Lab41-SRI-VOiCES-rm3-b audio 15.37s feed  0.00s partials  13 final 0.462s eou -
+  115/200 Lab41-SRI-VOiCES-rm3-m audio 16.44s feed  0.00s partials  15 final 0.477s eou -
+  116/200 Lab41-SRI-VOiCES-rm3-m audio 16.64s feed  0.00s partials  14 final 0.483s eou -
+  117/200 Lab41-SRI-VOiCES-rm3-m audio 15.50s feed  0.00s partials  12 final 0.441s eou -
+  118/200 Lab41-SRI-VOiCES-rm3-m audio 16.59s feed  0.00s partials  11 final 0.486s eou -
+  119/200 Lab41-SRI-VOiCES-rm3-m audio 15.53s feed  0.00s partials  14 final 0.461s eou -
+  120/200 Lab41-SRI-VOiCES-rm3-m audio 15.53s feed  0.00s partials  13 final 0.439s eou -
+  121/200 Lab41-SRI-VOiCES-rm3-m audio 14.13s feed  0.00s partials  12 final 0.412s eou -
+  122/200 Lab41-SRI-VOiCES-rm3-m audio 16.07s feed  0.00s partials  13 final 0.483s eou -
+  123/200 Lab41-SRI-VOiCES-rm3-m audio 16.38s feed  0.00s partials  14 final 0.493s eou -
+  124/200 Lab41-SRI-VOiCES-rm3-m audio 16.50s feed  0.00s partials  13 final 0.491s eou -
+  125/200 Lab41-SRI-VOiCES-rm3-m audio 16.09s feed  0.00s partials  15 final 0.495s eou -
+  126/200 Lab41-SRI-VOiCES-rm3-m audio 16.28s feed  0.00s partials  12 final 0.473s eou -
+  127/200 Lab41-SRI-VOiCES-rm3-m audio 16.02s feed  0.00s partials  14 final 0.490s eou -
+  128/200 Lab41-SRI-VOiCES-rm3-n audio 16.07s feed  0.00s partials  13 final 0.465s eou -
+  129/200 Lab41-SRI-VOiCES-rm3-n audio 15.98s feed  0.00s partials  15 final 0.492s eou -
+  130/200 Lab41-SRI-VOiCES-rm3-n audio 16.12s feed  0.00s partials  14 final 0.492s eou -
+  131/200 Lab41-SRI-VOiCES-rm3-n audio 15.75s feed  0.00s partials  14 final 0.474s eou -
+  132/200 Lab41-SRI-VOiCES-rm3-n audio 15.73s feed  0.00s partials  14 final 0.484s eou -
+  133/200 Lab41-SRI-VOiCES-rm3-n audio 16.45s feed  0.00s partials  14 final 0.453s eou -
+  134/200 Lab41-SRI-VOiCES-rm3-n audio 15.81s feed  0.00s partials  14 final 0.472s eou -
+  135/200 Lab41-SRI-VOiCES-rm3-n audio 15.96s feed  0.00s partials  14 final 0.481s eou -
+  136/200 Lab41-SRI-VOiCES-rm3-n audio 16.20s feed  0.00s partials  13 final 0.499s eou -
+  137/200 Lab41-SRI-VOiCES-rm3-n audio 15.94s feed  0.00s partials  14 final 0.458s eou -
+  138/200 Lab41-SRI-VOiCES-rm3-n audio 15.97s feed  0.00s partials  14 final 0.469s eou -
+  139/200 Lab41-SRI-VOiCES-rm3-n audio 15.44s feed  0.00s partials  13 final 0.445s eou -
+  140/200 Lab41-SRI-VOiCES-rm3-t audio 14.74s feed  0.00s partials  12 final 0.440s eou -
+  141/200 Lab41-SRI-VOiCES-rm3-t audio 16.18s feed  0.00s partials  15 final 0.494s eou -
+  142/200 Lab41-SRI-VOiCES-rm3-t audio 16.59s feed  0.00s partials  14 final 0.490s eou -
+  143/200 Lab41-SRI-VOiCES-rm3-t audio 14.55s feed  0.00s partials  12 final 0.449s eou -
+  144/200 Lab41-SRI-VOiCES-rm3-t audio 16.18s feed  0.00s partials  14 final 0.479s eou -
+  145/200 Lab41-SRI-VOiCES-rm3-t audio 16.79s feed  0.00s partials  16 final 0.488s eou -
+  146/200 Lab41-SRI-VOiCES-rm3-t audio 16.23s feed  0.00s partials  14 final 0.471s eou -
+  147/200 Lab41-SRI-VOiCES-rm3-t audio 15.19s feed  0.00s partials  13 final 0.440s eou -
+  148/200 Lab41-SRI-VOiCES-rm3-t audio 16.11s feed  0.00s partials  15 final 0.467s eou -
+  149/200 Lab41-SRI-VOiCES-rm3-t audio 15.74s feed  0.00s partials  15 final 0.484s eou -
+  150/200 Lab41-SRI-VOiCES-rm3-t audio 15.61s feed  0.00s partials   8 final 0.462s eou -
+  151/200 Lab41-SRI-VOiCES-rm3-t audio 15.59s feed  0.00s partials   5 final 0.421s eou -
+  152/200 Lab41-SRI-VOiCES-rm3-t audio 16.75s feed  0.00s partials  15 final 0.506s eou -
+  153/200 Lab41-SRI-VOiCES-rm4-b audio 15.76s feed  0.00s partials  15 final 0.491s eou -
+  154/200 Lab41-SRI-VOiCES-rm4-b audio 15.10s feed  0.00s partials   7 final 0.451s eou -
+  155/200 Lab41-SRI-VOiCES-rm4-b audio 15.72s feed  0.00s partials   7 final 0.477s eou -
+  156/200 Lab41-SRI-VOiCES-rm4-b audio 15.61s feed  0.00s partials   0 final 0.430s eou -
+  157/200 Lab41-SRI-VOiCES-rm4-b audio 16.17s feed  0.00s partials  14 final 0.482s eou -
+  158/200 Lab41-SRI-VOiCES-rm4-b audio 16.10s feed  0.00s partials  15 final 0.487s eou -
+  159/200 Lab41-SRI-VOiCES-rm4-b audio 16.14s feed  0.00s partials  14 final 0.474s eou -
+  160/200 Lab41-SRI-VOiCES-rm4-b audio  9.59s feed  0.00s partials   8 final 0.298s eou -
+  161/200 Lab41-SRI-VOiCES-rm4-b audio 15.82s feed  0.00s partials  14 final 0.466s eou -
+  162/200 Lab41-SRI-VOiCES-rm4-b audio 16.64s feed  0.00s partials  13 final 0.487s eou -
+  163/200 Lab41-SRI-VOiCES-rm4-b audio 16.56s feed  0.00s partials  13 final 0.476s eou -
+  164/200 Lab41-SRI-VOiCES-rm4-b audio 16.35s feed  0.00s partials  15 final 0.465s eou -
+  165/200 Lab41-SRI-VOiCES-rm4-m audio 16.03s feed  0.00s partials  14 final 0.459s eou -
+  166/200 Lab41-SRI-VOiCES-rm4-m audio 15.79s feed  0.00s partials   0 final 0.455s eou -
+  167/200 Lab41-SRI-VOiCES-rm4-m audio 15.68s feed  0.00s partials  14 final 0.463s eou -
+  168/200 Lab41-SRI-VOiCES-rm4-m audio 16.62s feed  0.00s partials  15 final 0.477s eou -
+  169/200 Lab41-SRI-VOiCES-rm4-m audio 15.86s feed  0.00s partials  15 final 0.457s eou -
+  170/200 Lab41-SRI-VOiCES-rm4-m audio 16.33s feed  0.00s partials  13 final 0.457s eou -
+  171/200 Lab41-SRI-VOiCES-rm4-m audio 16.31s feed  0.00s partials  14 final 0.485s eou -
+  172/200 Lab41-SRI-VOiCES-rm4-m audio 16.32s feed  0.00s partials  14 final 0.495s eou -
+  173/200 Lab41-SRI-VOiCES-rm4-m audio 15.21s feed  0.00s partials  14 final 0.434s eou -
+  174/200 Lab41-SRI-VOiCES-rm4-m audio 15.31s feed  0.00s partials  13 final 0.444s eou -
+  175/200 Lab41-SRI-VOiCES-rm4-m audio 16.29s feed  0.00s partials  15 final 0.499s eou -
+  176/200 Lab41-SRI-VOiCES-rm4-m audio 15.04s feed  0.00s partials  14 final 0.447s eou -
+  177/200 Lab41-SRI-VOiCES-rm4-n audio 16.79s feed  0.00s partials  16 final 0.518s eou -
+  178/200 Lab41-SRI-VOiCES-rm4-n audio 16.30s feed  0.00s partials  14 final 0.470s eou -
+  179/200 Lab41-SRI-VOiCES-rm4-n audio 16.05s feed  0.00s partials  14 final 0.493s eou -
+  180/200 Lab41-SRI-VOiCES-rm4-n audio 15.61s feed  0.00s partials  11 final 0.443s eou -
+  181/200 Lab41-SRI-VOiCES-rm4-n audio 16.19s feed  0.00s partials  15 final 0.471s eou -
+  182/200 Lab41-SRI-VOiCES-rm4-n audio 16.39s feed  0.00s partials  14 final 0.497s eou -
+  183/200 Lab41-SRI-VOiCES-rm4-n audio 15.72s feed  0.00s partials  15 final 0.476s eou -
+  184/200 Lab41-SRI-VOiCES-rm4-n audio 16.70s feed  0.00s partials  15 final 0.499s eou -
+  185/200 Lab41-SRI-VOiCES-rm4-n audio 16.00s feed  0.00s partials  14 final 0.483s eou -
+  186/200 Lab41-SRI-VOiCES-rm4-n audio 15.78s feed  0.00s partials  15 final 0.478s eou -
+  187/200 Lab41-SRI-VOiCES-rm4-n audio 16.27s feed  0.00s partials  14 final 0.462s eou -
+  188/200 Lab41-SRI-VOiCES-rm4-n audio 14.00s feed  0.00s partials  13 final 0.406s eou -
+  189/200 Lab41-SRI-VOiCES-rm4-t audio 15.87s feed  0.00s partials  15 final 0.490s eou -
+  190/200 Lab41-SRI-VOiCES-rm4-t audio 16.93s feed  0.00s partials  16 final 0.483s eou -
+  191/200 Lab41-SRI-VOiCES-rm4-t audio  3.67s feed  0.00s partials   3 final 0.136s eou -
+  192/200 Lab41-SRI-VOiCES-rm4-t audio 15.44s feed  0.00s partials  13 final 0.463s eou -
+  193/200 Lab41-SRI-VOiCES-rm4-t audio 15.82s feed  0.00s partials  14 final 0.450s eou -
+  194/200 Lab41-SRI-VOiCES-rm4-t audio 16.88s feed  0.00s partials  16 final 0.511s eou -
+  195/200 Lab41-SRI-VOiCES-rm4-t audio 14.87s feed  0.00s partials  14 final 0.422s eou -
+  196/200 Lab41-SRI-VOiCES-rm4-t audio 15.56s feed  0.00s partials  13 final 0.444s eou -
+  197/200 Lab41-SRI-VOiCES-rm4-t audio 15.73s feed  0.00s partials  15 final 0.453s eou -
+  198/200 Lab41-SRI-VOiCES-rm4-t audio 15.30s feed  0.00s partials  13 final 0.433s eou -
+  199/200 Lab41-SRI-VOiCES-rm4-t audio 14.95s feed  0.00s partials  14 final 0.441s eou -
+  200/200 Lab41-SRI-VOiCES-rm4-t audio 16.42s feed  0.00s partials  15 final 0.481s eou -
+PACING            UNPACED (--no-pace): WER is valid, every latency below is not
+engine            nemo (adapters/nemo_cache_aware.py)
+utterances        200 (ok 200, error 0, timed out 0, finals 200, partial events 2674)
+audio             3144.0 s fed, run wall 103.8 s
+partial latency   p50 0.265s  p95 0.468s  (n=2674, mean 0.266s, max 1.079s)
+final latency     p50 0.469s  p95 0.499s  (n=200, mean 0.465s, max 1.079s)
+EOU latency       n/a
+pacing            feed overrun p50 -15.945s p95 -14.187s max -3.670s; worst chunk late p95 -0.080s max -0.080s
+hyps              200 rows -> /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo/hyps.tsv
+jsonl             /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo/utterances.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo/summary.json

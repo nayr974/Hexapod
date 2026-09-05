@@ -1,0 +1,5 @@
+engine=nemo_speech_stream arm=no-stt
+load_started=2026-09-05T14:03:39+00:00
+load_ended=2026-09-05T14:13:40+00:00
+load_rc=0
+load_wall_s=601

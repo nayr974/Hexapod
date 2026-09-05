@@ -1,0 +1,4 @@
+=== dry run of the exact task-04 launch, taken BEFORE the running server was touched ===
+when: 2026-09-05T05:54:10+00:00
+$ NO_SPEC=1 GPU_MEM_UTIL=0.50 STEP=7 DRY_RUN=1 LOG=/dev/null bash bench/01/vllm/serve.sh
+COMMAND: /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt \{\"image\":4\} 

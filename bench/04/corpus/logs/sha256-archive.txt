@@ -1,0 +1,8 @@
+$ sha256sum test-clean.tar.gz
+start: 2026-09-05T05:54:46+00:00
+39fde525e59672dc6d1551919b1478f724438a95aa55f874b576be21967e6c23  test-clean.tar.gz
+
+real	0m0.176s
+user	0m0.131s
+sys	0m0.043s
+end: 2026-09-05T05:54:46+00:00

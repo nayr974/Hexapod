@@ -1,0 +1,3 @@
+[2026-09-05T13:51:39+00:00] stt pass 1 -> /home/ryan/Repos/Hexapod/bench/04/runs/partD/nemo_speech_stream/with-stt/stt
+[2026-09-05T14:02:33+00:00] stt pass 1 exited rc=0
+[2026-09-05T14:02:33+00:00] stt loop done after 1 pass(es)

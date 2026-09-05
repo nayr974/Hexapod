@@ -1,0 +1,21 @@
+=== pre-pass 2026-09-05T14:54:38+00:00 ===
+-- free -h --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        83Gi        33Gi       297Mi       6.0Gi        38Gi
+Swap:           15Gi        11Gi       4.9Gi
+-- /health --
+  :8000 -> 200
+  :8004 -> 200
+-- tier pids --
+1176880    16:54:02
+2167803    09:00:07
+-- nvidia-smi compute-apps --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+2168105, 57935 MiB
+-- env --
+PY=python3
+PARAKEET_DEVICE=CUDA0
+PARAKEET_LIB=/home/ryan/build/parakeet.cpp/build/libparakeet.so
+PARAKEET_TDT_MODEL=/home/ryan/build/parakeet-models/tdt-0.6b-v2-f16.gguf

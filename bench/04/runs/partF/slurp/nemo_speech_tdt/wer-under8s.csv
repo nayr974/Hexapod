@@ -1,0 +1,199 @@
+id,duration_s,under_8s,n_ref,n_hyp,sub,ins,del,errors,wer,missing_hyp,ref_norm,hyp_norm
+slurp-89-1061,3.310,1,7,9,6,2,0,8,1.142857,0,could you order sushi for tonight dinner,but the other solution for the night in there
+slurp-132-45694,0.896,1,3,2,0,0,1,1,0.333333,0,order a takeaway,a takeaway
+slurp-170-23304,1.664,1,4,4,0,0,0,0,0.000000,0,do they deliver home,do they deliver home
+slurp-201-10376,1.920,1,6,6,3,0,0,3,0.500000,0,delete the alarm i just set,delete me alone i just said
+slurp-258-52521,2.176,1,4,4,0,0,0,0,0.000000,0,i cant hear you,i cant hear you
+slurp-281-24682,3.264,1,11,11,0,0,0,0,0.000000,0,what is the exchange rate of us dollar to pound sterling,what is the exchange rate of us dollar to pound sterling
+slurp-299-46453,1.536,1,4,5,1,1,0,2,0.500000,0,what is the weather,what is the worst one
+slurp-379-4931,2.944,1,13,13,0,0,0,0,0.000000,0,i want the music to be saved can you do it for me,i want the music to be saved can you do it for me
+slurp-424-11642,2.240,1,5,5,0,0,0,0,0.000000,0,what are the breaking news,what are the breaking news
+slurp-441-5192,2.176,1,6,6,0,0,0,0,0.000000,0,what are the latest news headlines,what are the latest news headlines
+slurp-443-29690,0.896,1,2,2,0,0,0,0,0.000000,0,raise volume,raise volume
+slurp-475-38463,2.717,1,6,6,0,0,0,0,0.000000,0,what mistakes do you usually make,what mistakes do you usually make
+slurp-555-44444,3.413,1,4,4,1,0,0,1,0.250000,0,play mf doom anything,play mf do anything
+slurp-590-25451,1.920,1,5,5,0,0,0,0,0.000000,0,what is the current weather,what is the current weather
+slurp-730-49114,1.152,1,4,3,0,0,1,1,0.250000,0,turn the lights off,the lights off
+slurp-768-37638,3.456,1,7,5,4,0,2,6,0.857143,0,tell me about the latest political news,the need as political newers
+slurp-862-50414,1.600,1,2,2,0,0,0,0,0.000000,0,alarm settings,alarm settings
+slurp-870-36784,1.344,1,2,2,0,0,0,0,0.000000,0,opinion save,opinion save
+slurp-967-9304,3.072,1,7,7,1,0,0,1,0.142857,0,can i get takeout from pf changs,can i get takeout from pf chanks
+slurp-1352-50919,2.048,1,6,5,1,0,1,2,0.333333,0,please slow down volume of speaker,please low volume of speaker
+slurp-1404-35338,4.737,1,12,12,0,0,0,0,0.000000,0,can i please have the weather for tomorrow here in costa mesa,can i please have the weather for tomorrow here in costa mesa
+slurp-1489-5329,2.688,1,6,7,2,1,0,3,0.500000,0,play the latest songs by dalida,play the lady songs by delhi bell
+slurp-1607-22804,2.432,1,7,7,1,0,0,1,0.142857,0,tell me current time in los angels,tell me current time in los angeles
+slurp-1677-20112,6.719,1,6,12,0,6,0,6,1.000000,0,what music is currently playing on,what music is the currently playing on fm ninety nine point nine
+slurp-1710-6969,2.176,1,6,6,0,0,0,0,0.000000,0,change the music mode to rock,change the music mode to rock
+slurp-1741-25334,4.031,1,14,13,1,0,1,2,0.142857,0,hey olly please tell me the name of this song that is currently playing,pda please tell me the name of this song that is currently playing
+slurp-1794-9618,2.880,1,6,7,1,1,0,2,0.333333,0,will trump visit russia anytime soon,will trump visit russia any time soon
+slurp-1830-17093,2.560,1,7,7,1,0,0,1,0.142857,0,i want to eat some spicy thing,i want to eat some spicy things
+slurp-1831-24909,3.008,1,6,6,0,0,0,0,0.000000,0,order one pizza from pizza hut,order one pizza from pizza hut
+slurp-1862-38199,2.647,1,6,6,0,0,0,0,0.000000,0,when does my alarm go off,when does my alarm go off
+slurp-2016-24930,2.624,1,4,4,0,0,0,0,0.000000,0,lower lights in kitchen,lower lights in kitchen
+slurp-2057-23732,1.920,1,7,7,0,0,0,0,0.000000,0,put that song in my favourite list,put that song in my favourite list
+slurp-2178-31579,2.944,1,9,7,3,0,2,5,0.555556,0,what is the current weather condition in my place,whats the current wider condition in matrix
+slurp-2203-39834,3.583,1,3,3,1,0,0,1,0.333333,0,bbc world headlines,bbc world headline
+slurp-2205-51328,2.176,1,4,4,0,0,0,0,0.000000,0,silence for two hours,silence for two hours
+slurp-2220-15643,2.304,1,3,3,1,0,0,1,0.333333,0,weather in paris,whether in paris
+slurp-2338-43869,4.807,1,12,12,0,0,0,0,0.000000,0,make an order for noodles one pack make it as takeaway order,make an order for noodles one pack make it as takeaway order
+slurp-2560-26192,1.792,1,3,3,1,0,0,1,0.333333,0,play random music,playing random music
+slurp-2651-48445,2.176,1,5,7,1,2,0,3,0.600000,0,latest news from the area,that is the news from the area
+slurp-2673-51243,6.463,1,13,13,0,0,0,0,0.000000,0,did i remember to set a reminder alarm for my next doctors appointment,did i remember to set a reminder alarm for my next doctors appointment
+slurp-2679-18926,3.200,1,14,14,0,0,0,0,0.000000,0,will the temperature stay about the same or is it going to get colder,will the temperature stay about the same or is it going to get colder
+slurp-2690-34108,2.560,1,4,7,4,3,0,7,1.750000,0,turn off the socket,so im all kind of stuck here
+slurp-2753-31891,2.304,1,6,6,0,0,0,0,0.000000,0,i need a cup of coffee,i need a cup of coffee
+slurp-2780-10385,3.776,1,6,8,1,2,0,3,0.500000,0,are there any upcoming concerts by,are there any upcoming concerts finding you too
+slurp-2801-32262,1.920,1,6,6,0,0,0,0,0.000000,0,what time is it in london,what time is it in london
+slurp-2840-26778,2.496,1,9,9,2,0,0,2,0.222222,0,the second of next mont lands on what day,the second of the month lands on what day
+slurp-2850-7996,3.264,1,6,7,0,1,0,1,0.166667,0,is there takeaway at papa johns,is there a takeaway at papa johns
+slurp-2957-35389,2.577,1,7,8,4,1,0,5,0.714286,0,is there an alarm for ten am,its time and alarm for ten a m
+slurp-2995-25656,3.456,1,9,9,0,0,0,0,0.000000,0,please tell me news related to the stock market,please tell me news related to the stock market
+slurp-3008-36005,3.520,1,8,8,0,0,0,0,0.000000,0,can you raise the lights for me please,can you raise the lights for me please
+slurp-3021-36735,2.176,1,4,4,1,0,0,1,0.250000,0,take out available louies,take out available duties
+slurp-3222-15631,2.688,1,5,5,2,0,0,2,0.400000,0,i want a lower light,i want a nowhere night
+slurp-3522-7392,3.264,1,6,6,0,0,0,0,0.000000,0,please turn on my balcony lights,please turn on my balcony lights
+slurp-3624-29872,1.408,1,3,3,0,0,0,0,0.000000,0,news from cnn,news from cnn
+slurp-3669-41586,2.944,1,6,7,1,1,0,2,0.333333,0,tell me the time in someplace,tell me the time in some place
+slurp-3725-14085,2.240,1,4,4,0,0,0,0,0.000000,0,today is which date,today is which date
+slurp-3819-32363,3.008,1,7,7,0,0,0,0,0.000000,0,please rate current song as five stars,please rate current song as five stars
+slurp-4090-50614,2.048,1,7,7,1,0,0,1,0.142857,0,turn up the volume on my speakers,turn up the volume on my speaker
+slurp-4119-48121,3.328,1,13,14,0,1,0,1,0.076923,0,i want to know everything that breaks about the dam breaking in california,i want you to know everything that breaks about the dam breaking in california
+slurp-4121-49879,1.984,1,7,7,0,0,0,0,0.000000,0,what time have you set the alarm,what time have you set the alarm
+slurp-4168-47874,1.408,1,6,5,0,0,1,1,0.166667,0,please check the weather in kansas,check the weather in kansas
+slurp-4186-32834,2.944,1,6,5,0,0,1,1,0.166667,0,hey olly what time is it,hey what time is it
+slurp-4248-16963,1.792,1,3,2,1,0,1,2,0.666667,0,house lights blue,outlight blue
+slurp-4312-12700,3.750,1,10,10,2,0,0,2,0.200000,0,will the weather be less than ten degree in paris,will the weather be less than ten degrees in ankh
+slurp-4334-26695,2.304,1,7,7,0,0,0,0,0.000000,0,what does my facebook feed look like,what does my facebook feed look like
+slurp-4492-41267,2.944,1,9,9,2,0,0,2,0.222222,0,what are the latest crime statistics for me area,what are the latest crime statistics in my area
+slurp-4601-49387,1.664,1,7,6,5,0,1,6,0.857143,0,tell me when it is five pm,it will if its five years
+slurp-4638-22857,2.496,1,7,7,0,0,0,0,0.000000,0,change volume settings in the negative alexa,change volume settings in the negative alexa
+slurp-4653-50308,1.792,1,5,5,1,0,0,1,0.200000,0,set the speakers to mute,said the speakers to mute
+slurp-4692-11859,3.264,1,7,7,0,0,0,0,0.000000,0,play me a song by van halen,play me a song by van halen
+slurp-4772-46695,3.344,1,8,8,0,0,0,0,0.000000,0,tell me the time in this time zone,tell me the time in this time zone
+slurp-4780-25851,3.520,1,12,11,1,0,1,2,0.166667,0,what day does my birthday fall on this year june twenty seventh,what does my birthday call on this year june twenty seventh
+slurp-4955-15212,2.624,1,5,5,0,0,0,0,0.000000,0,would you love to see,would you love to see
+slurp-4988-36729,1.920,1,7,7,0,0,0,0,0.000000,0,prepare a cup of coffee for me,prepare a cup of coffee for me
+slurp-4994-49729,1.664,1,4,4,0,0,0,0,0.000000,0,please mute my speaker,please mute my speaker
+slurp-5006-51038,2.752,1,7,7,1,0,0,1,0.142857,0,what times are my alarms set for,what times are my love set for
+slurp-5062-47746,2.560,1,7,6,1,0,1,2,0.285714,0,please play me songs from the eighties,please play me songs from there
+slurp-5131-16197,3.328,1,9,10,1,1,0,2,0.222222,0,please tell me what is the time in sanfranscio,please tell me what is the time in san francisco
+slurp-5165-44711,2.944,1,5,5,0,0,0,0,0.000000,0,lower the intensity of light,lower the intensity of light
+slurp-5204-16337,3.967,1,9,9,0,0,0,0,0.000000,0,convert eight am manila time to new york time,convert eight am manila time to new york time
+slurp-5221-47203,2.560,1,6,7,0,1,0,1,0.166667,0,turn the vibrate off from speaker,turn the vibrate off from my speaker
+slurp-5229-40433,1.152,1,3,3,0,0,0,0,0.000000,0,i like music,i like music
+slurp-5261-25515,2.048,1,5,5,1,0,0,1,0.200000,0,is the song by shakira,its the song by shakira
+slurp-5307-30974,2.176,1,5,6,1,1,0,2,0.400000,0,is it twentieth march today,is it twenty of march today
+slurp-5475-51783,3.072,1,10,11,1,1,0,2,0.200000,0,i need you to get me up at six am,i need you to get me up at six a m
+slurp-5488-26542,2.176,1,4,4,0,0,0,0,0.000000,0,order pizza for delivery,order pizza for delivery
+slurp-5552-6296,3.008,1,9,9,0,0,0,0,0.000000,0,who takes less of duration of time for delivery,who takes less of duration of time for delivery
+slurp-5579-10560,2.048,1,6,8,0,2,0,2,0.333333,0,can you change the volume at,can you change the volume at ninety decibels
+slurp-5911-15101,2.304,1,3,4,2,1,0,3,1.000000,0,replay the musics,we play the music
+slurp-5948-21719,2.432,1,8,7,1,0,1,2,0.250000,0,play some good song from my play list,play some good song from my playlist
+slurp-5955-20606,3.328,1,9,9,1,0,0,1,0.111111,0,how safe is the city regarding law and order,how safe is the senior regarding law and order
+slurp-6025-6571,2.816,1,6,6,0,0,0,0,0.000000,0,will i need sunscreen this afternoon,will i need sunscreen this afternoon
+slurp-6147-9399,1.664,1,3,3,0,0,0,0,0.000000,0,find funny jokes,find funny jokes
+slurp-6166-49829,2.240,1,5,5,0,0,0,0,0.000000,0,please mute for five minutes,please mute for five minutes
+slurp-6213-42684,3.072,1,8,8,1,0,0,1,0.125000,0,hey tell me more about my meetings today,hey tell me more about our meetings today
+slurp-6313-44034,2.090,1,5,5,0,0,0,0,0.000000,0,today i saw a bulldog,today i saw a bulldog
+slurp-6402-14509,2.432,1,5,6,1,1,0,2,0.400000,0,give me some health tips,no give me some help tips
+slurp-6411-22643,1.664,1,5,5,0,0,0,0,0.000000,0,whats the weather next wednesday,whats the weather next wednesday
+slurp-6426-21017,1.088,1,1,1,0,0,0,0,0.000000,0,technology,technology
+slurp-6485-20279,1.984,1,4,4,0,0,0,0,0.000000,0,what i like today,what i like today
+slurp-6568-12295,5.887,1,8,8,0,0,0,0,0.000000,0,what happens to me if you become sentient,what happens to me if you become sentient
+slurp-6646-34399,3.456,1,8,8,0,0,0,0,0.000000,0,what is the top searches in google today,what is the top searches in google today
+slurp-6850-27565,1.344,1,5,5,2,0,0,2,0.400000,0,list out my schedule today,missed that my schedule today
+slurp-6964-41707,4.863,1,15,15,1,1,1,3,0.200000,0,can you remind my next meeting with my boss one hour before it will happen,can you remind me my next meeting with my boss one hour before itll happen
+slurp-7232-23419,1.536,1,6,6,0,0,0,0,0.000000,0,what are the events next week,what are the events next week
+slurp-7294-40060,3.072,1,9,9,0,0,0,0,0.000000,0,remove the appointment with george adams from my calendar,remove the appointment with george adams from my calendar
+slurp-7295-44695,2.304,1,4,4,0,0,0,0,0.000000,0,please clear my calendar,please clear my calendar
+slurp-7583-16549,3.904,1,6,7,2,1,0,3,0.500000,0,buddy adding event in your calendar,are they adding events in your calendar
+slurp-8085-4259,5.183,1,9,9,0,0,0,0,0.000000,0,id like to set a date for this week,id like to set a date for this week
+slurp-8320-14007,4.415,1,10,9,1,0,1,2,0.200000,0,i need to know more about the parade this weekend,i need to know more about operate this weekend
+slurp-8415-21455,4.735,1,13,13,2,0,0,2,0.153846,0,add a meeting at the office with brian for three pm on tuesday,at a meeting at the office with brian four three pm on tuesday
+slurp-8553-14254,4.223,1,11,14,5,3,0,8,0.727273,0,add a meeting to my calendar for nine am with tom,i had a meeting to my town uh for nine a m at all
+slurp-8559-40593,2.048,1,7,8,3,1,0,4,0.571429,0,do i have anything scheduled for today,well i have a fit schedule for today
+slurp-8674-39621,4.351,1,7,7,1,0,0,1,0.142857,0,where is my meeting at nine am,where is my meeting at nine a
+slurp-8731-26798,5.759,1,16,15,2,0,1,3,0.187500,0,set a repeating reminder alarm for the facebook event i have to attend on seventh april,set a repeating reminder alarm for the facebook events i have attended on seventh april
+slurp-8867-10284,3.583,1,5,6,1,1,0,2,0.400000,0,olly set alarm for reminder,set our set alarm for reminder
+slurp-9124-41491,3.840,1,11,11,2,0,0,2,0.181818,0,show me the events in my work calendar for next week,showing me the events in my white calendar for next week
+slurp-9594-11111,3.644,1,7,7,0,0,0,0,0.000000,0,fm ninety three point five radio songs,fm ninety three point five radio songs
+slurp-9943-15842,4.223,1,9,9,0,0,0,0,0.000000,0,how long does it take to make vegetable lasagna,how long does it take to make vegetable lasagna
+slurp-10019-14811,4.735,1,10,10,2,0,0,2,0.200000,0,please tell me how to i bake twelve oatmeal cookies,please tell me how do i make twelve oatmeal cookies
+slurp-10027-47207,2.048,1,5,5,0,0,0,0,0.000000,0,instructions to make a meal,instructions to make a meal
+slurp-10038-15698,2.688,1,6,6,0,0,0,0,0.000000,0,i need good ideas for cooking,i need good ideas for cooking
+slurp-10049-36282,3.135,1,9,9,0,0,0,0,0.000000,0,tell me how to make a poor boy sandwich,tell me how to make a poor boy sandwich
+slurp-10055-24804,2.944,1,6,7,0,1,0,1,0.166667,0,whats the recipe for fried chicken,pda whats the recipe for fried chicken
+slurp-10076-14376,3.583,1,8,8,0,0,0,0,0.000000,0,can you substitute baking soda for baking powder,can you substitute baking soda for baking powder
+slurp-10150-22130,1.408,1,4,4,0,0,0,0,0.000000,0,how to make taco,how to make taco
+slurp-10217-22705,3.583,1,8,9,2,1,0,3,0.375000,0,find the recipe for sambar in cookingforu application,find the recipe for sembar in cooking foreau application
+slurp-10220-37918,2.926,1,10,10,0,0,0,0,0.000000,0,what ingredients do i need to bake a large cake,what ingredients do i need to bake a large cake
+slurp-10226-31745,2.560,1,8,8,0,0,0,0,0.000000,0,let me know the recipe for preparing pasta,let me know the recipe for preparing pasta
+slurp-10317-35871,2.926,1,6,6,3,0,0,3,0.500000,0,play me in tic tac toe,play me in тик так то
+slurp-10433-41256,1.984,1,4,4,0,0,0,0,0.000000,0,remove my task list,remove my task list
+slurp-10451-11041,2.688,1,7,7,0,0,0,0,0.000000,0,what i am going to do today,what i am going to do today
+slurp-10645-11014,2.240,1,7,7,1,0,0,1,0.142857,0,add red wine to my shopping list,add red wine to my shopping glass
+slurp-10667-48896,2.048,1,6,6,1,0,0,1,0.166667,0,recite the schedules of the list,recite the shadows of the list
+slurp-10687-51502,4.095,1,9,9,0,0,0,0,0.000000,0,if there is event of show then remove it,if there is event of show then remove it
+slurp-10756-38150,2.438,1,5,5,0,0,0,0,0.000000,0,clear out the shopping list,clear out the shopping list
+slurp-10760-47326,1.984,1,9,9,0,0,0,0,0.000000,0,tell me that list i wrote two days ago,tell me that list i wrote two days ago
+slurp-10957-38097,2.995,1,8,8,0,0,0,0,0.000000,0,remind me of how many lists i have,remind me of how many lists i have
+slurp-10990-30338,3.072,1,7,4,2,0,3,5,0.714286,0,on my to dos remove mop kitchen,amadeus removed mop kitchen
+slurp-11186-7827,2.432,1,5,5,1,0,0,1,0.200000,0,i have my clothes list,i have my closed list
+slurp-11238-9183,2.048,1,7,7,0,0,0,0,0.000000,0,please create a new list for me,please create a new list for me
+slurp-11306-41172,4.351,1,8,8,1,0,0,1,0.125000,0,play that podcast i was listening to yesterday,play the podcast i was listening to yesterday
+slurp-11345-44057,2.647,1,5,5,0,0,0,0,0.000000,0,play next episode of podcast,play next episode of podcast
+slurp-11474-26776,2.368,1,3,3,0,0,0,0,0.000000,0,resume series podcast,resume series podcast
+slurp-11665-21293,4.671,1,15,15,1,0,0,1,0.066667,0,olly im looking for some dress shows can you find clothing stores within one mile,ollie im looking for some dress shows can you find clothing stores within one mile
+slurp-11677-45328,1.920,1,5,4,2,0,1,3,0.600000,0,locate me the amazon restaurants,okay the amazon restaurant
+slurp-11706-8706,1.920,1,5,5,1,0,0,1,0.200000,0,what shops are round here,what shops are around here
+slurp-11720-18402,2.496,1,1,1,0,0,0,0,0.000000,0,swimming,swimming
+slurp-11860-47130,3.200,1,5,5,0,0,0,0,0.000000,0,tell me the local events,tell me the local events
+slurp-11904-46607,3.413,1,7,7,0,0,0,0,0.000000,0,whats going on around here this weekend,whats going on around here this weekend
+slurp-12244-3763,4.095,1,10,10,0,0,0,0,0.000000,0,book a taxi to go to the movies at one,book a taxi to go to the movies at one
+slurp-12261-15379,6.399,1,14,14,2,0,0,2,0.142857,0,tell me my options for a train to los angles next wednesday or thursday,tell me my options for a train to del a next wednesday or thursday
+slurp-12263-32499,2.560,1,1,1,1,0,0,1,1.000000,0,california,carletonia
+slurp-12329-36031,2.299,1,3,3,1,0,0,1,0.333333,0,call yellow cab,call yellow cup
+slurp-12339-35620,5.016,1,14,12,2,0,2,4,0.285714,0,book a train ticket for one one way for this tuesday at nine am,book a train ticket for 11 way for this tuesday at 9am
+slurp-12413-3587,3.712,1,6,6,0,0,0,0,0.000000,0,what is the current traffic situation,what is the current traffic situation
+slurp-12604-39861,2.816,1,8,10,2,2,0,4,0.500000,0,how do i book a train ticket online,how do i book a tree and ticket on lens
+slurp-12736-9605,1.536,1,2,2,0,0,0,0,0.000000,0,road traffic,road traffic
+slurp-12797-23758,3.072,1,7,7,1,0,0,1,0.142857,0,train times from near me to location,twenty times from near me to location
+slurp-12873-36512,2.496,1,2,2,1,0,0,1,0.500000,0,train ticket,trend ticket
+slurp-12930-30301,2.112,1,8,9,1,1,0,2,0.250000,0,look up the map to stores near me,look up at the map of stores near me
+slurp-13031-25720,2.048,1,6,6,0,0,0,0,0.000000,0,what is the nearest pizza shop,what is the nearest pizza shop
+slurp-13181-7014,6.783,1,17,17,1,0,0,1,0.058824,0,check for all the movie theater prices and availability for a newly released movie in my location,check for all the movie data prices and availability for a newly released movie in my location
+slurp-13330-36354,4.249,1,6,6,0,0,0,0,0.000000,0,what size is a sperm whale,what size is a sperm whale
+slurp-13348-45407,4.095,1,13,14,2,1,0,3,0.230769,0,i need to ask you how many angels can dance on a pinhead,i need to ask you how many angels can dance on the pink hand
+slurp-13516-35689,2.577,1,4,4,0,0,0,0,0.000000,0,why are whales big,why are whales big
+slurp-13619-43251,3.456,1,10,10,0,0,0,0,0.000000,0,are there any free events on in my area today,are there any free events on in my area today
+slurp-13630-43131,3.456,1,8,8,1,0,0,1,0.125000,0,wheres the closest zoo to where im at,wheres the closest zoom to where im at
+slurp-13740-43382,3.840,1,7,8,1,1,0,2,0.285714,0,whats the currency exchange rate for china,what is the currency exchange rate for china
+slurp-13997-26474,2.688,1,6,6,0,0,0,0,0.000000,0,how much is the average house,how much is the average house
+slurp-14414-31597,3.200,1,6,7,1,1,0,2,0.333333,0,describe about the computer hard disk,he described about the computer hard disk
+slurp-14419-24297,2.560,1,8,8,0,0,0,0,0.000000,0,is angeline having a new movie this year,is angeline having a new movie this year
+slurp-14567-41395,4.223,1,8,8,0,0,0,0,0.000000,0,what is the largest active volcano on earth,what is the largest active volcano on earth
+slurp-14644-12506,2.560,1,2,2,0,0,0,0,0.000000,0,stock price,stock price
+slurp-14653-26340,3.328,1,6,6,0,0,0,0,0.000000,0,what is the population of russia,what is the population of russia
+slurp-14884-10124,6.207,1,11,11,0,0,0,0,0.000000,0,what is the least tornado prone state in the entire us,what is the least tornado prone state in the entire us
+slurp-15200-5945,3.200,1,6,6,0,0,0,0,0.000000,0,get me latest updates from facebook,get me latest updates from facebook
+slurp-15205-29996,2.752,1,8,8,1,0,0,1,0.125000,0,give me my facebook update every three hours,give me my facebook cute every three hours
+slurp-15213-41970,1.920,1,5,5,2,0,0,2,0.400000,0,what is the trending now,what is trent doing now
+slurp-15318-24958,3.328,1,9,9,0,0,0,0,0.000000,0,i want to thank everyone for the birthday wishes,i want to thank everyone for the birthday wishes
+slurp-15345-23868,2.304,1,7,7,0,0,0,0,0.000000,0,please check the trending topics on twitter,please check the trending topics on twitter
+slurp-15382-20964,3.264,1,11,11,0,0,0,0,0.000000,0,can you contact samsung and say my washer is on fire,can you contact samsung and say my washer is on fire
+slurp-15487-37845,5.294,1,8,9,2,1,0,3,0.375000,0,tweet kohls about the cleanliness of their store,tweet calls about the clean cleaningless of their store
+slurp-15513-15622,6.143,1,8,11,0,3,0,3,0.375000,0,is there anything important happening on social media,is there anything important happening on social media for example the
+slurp-15598-30895,3.200,1,6,7,2,1,0,3,0.500000,0,open company name and find complaints,over and company name and defined complaints
+slurp-15618-35219,3.692,1,7,7,1,0,0,1,0.142857,0,tweet esurance and tell them they suck,tweet assurance and tell them they suck
+slurp-15703-31400,7.039,1,12,12,0,0,0,0,0.000000,0,twitter to destination xl that they run out of sizes too fast,twitter to destination xl that they run out of sizes too fast
+slurp-15948-26478,1.856,1,6,6,0,0,0,0,0.000000,0,open contacts and call john smith,open contacts and call john smith
+slurp-15957-23452,3.583,1,11,10,0,0,1,1,0.090909,0,email alice to let her know we are on the way,email alice to let her know we are on way
+slurp-16201-47240,3.264,1,10,10,1,0,0,1,0.100000,0,please load new email for bruce and send message now,please load new email for bruce and send messages now
+slurp-16228-37183,3.307,1,8,7,1,0,1,2,0.250000,0,is it anyone i knows birthday this month,is anyone i know birthday this month
+slurp-16535-13733,2.432,1,7,7,0,0,0,0,0.000000,0,can you write an email to chelsea,can you write an email to chelsea
+slurp-16593-47264,2.688,1,8,8,1,0,0,1,0.125000,0,that last email needs to be answer asap,the last email needs to be answer asap
+slurp-16713-34559,5.887,1,12,12,1,0,0,1,0.083333,0,please check my emails and notify me if exists any new email,please check my emails and notify me if exist any new email
+slurp-17015-14097,2.944,1,2,2,1,0,0,1,0.500000,0,start reply,start replaying
+slurp-17107-30713,1.856,1,3,3,1,0,0,1,0.333333,0,check new emails,tech new emails
+slurp-17142-27585,2.688,1,8,8,0,0,0,0,0.000000,0,whats in my inbox since we last looked,whats in my inbox since we last looked
+slurp-17179-14263,2.944,1,6,6,1,0,0,1,0.166667,0,has john sent me an email,because john sent me an email

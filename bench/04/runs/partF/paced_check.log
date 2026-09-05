@@ -1,0 +1,39 @@
+===== PACED CHECK START 2026-09-05T15:04:18+00:00 =====
+===== [2026-09-05T15:04:18+00:00] paced20: parakeet_stream =====
+      rc=0 wall_s=330
+      final latency     p50 0.016s  p95 0.022s  (n=20, mean 0.017s, max 0.028s)
+      EOU latency       n/a
+      pacing            feed overrun p50 0.001s p95 0.015s max 0.015s; worst chunk late p95 0.041s max 0.319s
+      hyps              20 rows -> /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/parakeet_stream/hyps.tsv
+      jsonl             /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/parakeet_stream/utterances.jsonl
+      summary           /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/parakeet_stream/summary.json
+===== [2026-09-05T15:09:48+00:00] paced20: nemo_speech_stream =====
+      rc=0 wall_s=326
+      final latency     p50 0.013s  p95 0.014s  (n=20, mean 0.013s, max 0.015s)
+      EOU latency       n/a
+      pacing            feed overrun p50 0.001s p95 0.006s max 0.016s; worst chunk late p95 0.028s max 0.263s
+      hyps              20 rows -> /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/nemo_speech_stream/hyps.tsv
+      jsonl             /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/nemo_speech_stream/utterances.jsonl
+      summary           /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/nemo_speech_stream/summary.json
+===== [2026-09-05T15:15:14+00:00] paced20: nemo =====
+      rc=0 wall_s=365
+      final latency     p50 0.028s  p95 0.063s  (n=20, mean 0.032s, max 0.065s)
+      EOU latency       n/a
+      pacing            feed overrun p50 0.000s p95 0.001s max 0.001s; worst chunk late p95 0.007s max 0.098s
+      hyps              20 rows -> /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/nemo/hyps.tsv
+      jsonl             /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/nemo/utterances.jsonl
+      summary           /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-paced20/nemo/summary.json
+===== PACED CHECK RUNS COMPLETE 2026-09-05T15:21:19+00:00 =====
+# Part F: paced vs unpaced, the 20-file VOiCES subset
+
+For each engine: the final transcript of the same 20 utterances from the **paced** run (`--gap 1.0`, wall-clock chunk pacing, the Part C regime) and from the **unpaced** full-VOiCES run (`--no-pace --gap 0`), compared after `bench/04/wer.py`'s normalisation. 0 mismatches means the unpaced WER is the paced WER.
+
+ids: `/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices-subset20.ids` (20)
+
+| engine | ids compared | identical | mismatched | verdict |
+|---|---:|---:|---:|---|
+| `parakeet_stream` | 20 | 20 | 0 | identical — unpaced WER is valid |
+| `nemo_speech_stream` | 20 | 20 | 0 | identical — unpaced WER is valid |
+| `nemo` | 20 | 20 | 0 | identical — unpaced WER is valid |
+
+**All three streaming engines transcribe the subset identically paced and unpaced.**

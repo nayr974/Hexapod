@@ -1,0 +1,237 @@
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 124545 MiB):
+  Device 0: NVIDIA GB10, compute capability 12.1, VMM: yes, VRAM: 124545 MiB
+/work/src/runtime/ggml/backend.cpp:43:<init_backends> Found 2 devices.
+/work/src/runtime/ggml/backend.cpp:50:<init_backends> Device 0: CUDA0
+/work/src/runtime/ggml/backend.cpp:73:<init_backends> Using GPU backend: CUDA0
+/work/src/runtime/ggml/backend.cpp:101:<init_backends> Using CPU backend
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CUDA0
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU_REPACK
+/work/src/runtime/ggml/backend.cpp:120:<init_backends> Buffer type: CPU
+/work/src/runtime/ggml/loader.cpp:246:<GGUFLoader> GGUF file size: 699872960
+/work/src/runtime/ggml/loader.cpp:249:<GGUFLoader> GGUF has 653 tensors
+/work/src/runtime/ggml/loader.cpp:270:<GGUFLoader> Max tensor size: 39 MB
+/work/src/asr/model.cpp:1361:<load> [asr_model] arch=asr head=rnnt d_model=1024 n_layers=24 n_heads=8 d_ff=4096 k=9 feat_in=128 sr=16000 vocab=1024
+/work/src/asr/model.cpp:1599:<RnntModel> [asr_model] rnnt vocab=1025 blank=1024 pred_hidden=640 joint_dim=640
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[2026-09-05T14:47:51+00:00] engine=nemo_speech_stream adapter=adapters/nemo_speech_stream.py streaming=True rows=200 subset=all gap=0.0s chunk=80ms pacing=UNPACED out=/home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_speech_stream
+[asr] mode=streaming head=rnnt left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xcf727d0 signature=5c19fe03d3a28daf uid=3 nodes=12 first=fe.in.audio (view) last=log_mel
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xe0523a0 signature=335eae9ed35d9a3b uid=7 nodes=1560 first=node_0 last=encoder.cache.conv.23 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x10397840 signature=b4a0ff866c96f337 uid=11 nodes=8 first=node_0 last=node_7
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x100b8a40 signature=f92ed2e8d4cbd567 uid=9 nodes=63 first=node_0 last=rnnt.state.c1.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x10c54100 signature=d64442818771a472 uid=13 nodes=63 first=node_0 last=rnnt.state.c0.1 (view)
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x10cc5940 signature=6c5c1cf9784cf305 uid=15 nodes=8 first=node_0 last=node_7
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x10e3f170 signature=4d81ac5e842ca60f uid=19 nodes=9 first=node_0 last=node_8
+    1/200 slurp-89-1061          audio  3.31s feed  0.33s partials  20 final 0.016s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0x10e83870 signature=b9b70c1bcecf5938 uid=21 nodes=9 first=node_0 last=node_8
+    2/200 slurp-132-45694        audio  0.90s feed  0.04s partials   0 final 0.016s eou -
+    3/200 slurp-170-23304        audio  1.66s feed  0.05s partials   7 final 0.009s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete key=0xbbd30d0 signature=17d2dd38f1a67f3e uid=23 nodes=12 first=fe.in.audio (view) last=log_mel
+    4/200 slurp-201-10376        audio  1.92s feed  0.06s partials   8 final 0.016s eou -
+    5/200 slurp-258-52521        audio  2.18s feed  0.07s partials  10 final 0.014s eou -
+    6/200 slurp-281-24682        audio  3.26s feed  0.10s partials  31 final 0.010s eou -
+    7/200 slurp-299-46453        audio  1.54s feed  0.05s partials   6 final 0.014s eou -
+    8/200 slurp-379-4931         audio  2.94s feed  0.09s partials  29 final 0.010s eou -
+    9/200 slurp-424-11642        audio  2.24s feed  0.07s partials  10 final 0.015s eou -
+   10/200 slurp-441-5192         audio  2.18s feed  0.07s partials  14 final 0.019s eou -
+   11/200 slurp-443-29690        audio  0.90s feed  0.03s partials   0 final 0.015s eou -
+   12/200 slurp-475-38463        audio  2.72s feed  0.08s partials  14 final 0.017s eou -
+   13/200 slurp-555-44444        audio  3.41s feed  0.10s partials  23 final 0.009s eou -
+   14/200 slurp-590-25451        audio  1.92s feed  0.06s partials  16 final 0.015s eou -
+   15/200 slurp-730-49114        audio  1.15s feed  0.04s partials   0 final 0.009s eou -
+   16/200 slurp-768-37638        audio  3.46s feed  0.11s partials  34 final 0.015s eou -
+   17/200 slurp-862-50414        audio  1.60s feed  0.05s partials   0 final 0.015s eou -
+   18/200 slurp-870-36784        audio  1.34s feed  0.05s partials   7 final 0.009s eou -
+   19/200 slurp-967-9304         audio  3.07s feed  0.10s partials  29 final 0.010s eou -
+   20/200 slurp-1352-50919       audio  2.05s feed  0.06s partials   8 final 0.015s eou -
+   21/200 slurp-1404-35338       audio  4.74s feed  0.15s partials  34 final 0.015s eou -
+   22/200 slurp-1489-5329        audio  2.69s feed  0.08s partials  16 final 0.015s eou -
+   23/200 slurp-1607-22804       audio  2.43s feed  0.08s partials  23 final 0.009s eou -
+   24/200 slurp-1677-20112       audio  6.72s feed  0.21s partials  64 final 0.015s eou -
+   25/200 slurp-1710-6969        audio  2.18s feed  0.07s partials  12 final 0.016s eou -
+   26/200 slurp-1741-25334       audio  4.03s feed  0.13s partials  35 final 0.009s eou -
+   27/200 slurp-1794-9618        audio  2.88s feed  0.09s partials  18 final 0.015s eou -
+   28/200 slurp-1830-17093       audio  2.56s feed  0.08s partials  24 final 0.014s eou -
+   29/200 slurp-1831-24909       audio  3.01s feed  0.09s partials  14 final 0.015s eou -
+   30/200 slurp-1862-38199       audio  2.65s feed  0.09s partials  16 final 0.015s eou -
+   31/200 slurp-2016-24930       audio  2.62s feed  0.08s partials   7 final 0.010s eou -
+   32/200 slurp-2057-23732       audio  1.92s feed  0.06s partials  10 final 0.014s eou -
+   33/200 slurp-2178-31579       audio  2.94s feed  0.09s partials  19 final 0.010s eou -
+   34/200 slurp-2203-39834       audio  3.58s feed  0.11s partials   7 final 0.010s eou -
+   35/200 slurp-2205-51328       audio  2.18s feed  0.07s partials  12 final 0.014s eou -
+   36/200 slurp-2220-15643       audio  2.30s feed  0.07s partials   1 final 0.009s eou -
+   37/200 slurp-2338-43869       audio  4.81s feed  0.16s partials  45 final 0.009s eou -
+   38/200 slurp-2560-26192       audio  1.79s feed  0.06s partials   9 final 0.010s eou -
+   39/200 slurp-2651-48445       audio  2.18s feed  0.07s partials  12 final 0.014s eou -
+   40/200 slurp-2673-51243       audio  6.46s feed  0.21s partials  59 final 0.010s eou -
+   41/200 slurp-2679-18926       audio  3.20s feed  0.10s partials  26 final 0.015s eou -
+   42/200 slurp-2690-34108       audio  2.56s feed  0.08s partials   2 final 0.015s eou -
+   43/200 slurp-2753-31891       audio  2.30s feed  0.08s partials  15 final 0.009s eou -
+   44/200 slurp-2780-10385       audio  3.78s feed  0.12s partials  22 final 0.017s eou -
+   45/200 slurp-2801-32262       audio  1.92s feed  0.06s partials  10 final 0.015s eou -
+   46/200 slurp-2840-26778       audio  2.50s feed  0.08s partials  22 final 0.015s eou -
+   47/200 slurp-2850-7996        audio  3.26s feed  0.10s partials  21 final 0.009s eou -
+   48/200 slurp-2957-35389       audio  2.58s feed  0.08s partials  13 final 0.010s eou -
+   49/200 slurp-2995-25656       audio  3.46s feed  0.11s partials  32 final 0.018s eou -
+   50/200 slurp-3008-36005       audio  3.52s feed  0.11s partials  16 final 0.015s eou -
+   51/200 slurp-3021-36735       audio  2.18s feed  0.07s partials  10 final 0.014s eou -
+   52/200 slurp-3222-15631       audio  2.69s feed  0.08s partials  20 final 0.015s eou -
+   53/200 slurp-3522-7392        audio  3.26s feed  0.11s partials  25 final 0.010s eou -
+   54/200 slurp-3624-29872       audio  1.41s feed  0.04s partials   4 final 0.015s eou -
+   55/200 slurp-3669-41586       audio  2.94s feed  0.09s partials  21 final 0.009s eou -
+   56/200 slurp-3725-14085       audio  2.24s feed  0.07s partials  16 final 0.014s eou -
+   57/200 slurp-3819-32363       audio  3.01s feed  0.09s partials  18 final 0.014s eou -
+   58/200 slurp-4090-50614       audio  2.05s feed  0.07s partials  12 final 0.015s eou -
+   59/200 slurp-4119-48121       audio  3.33s feed  0.10s partials  32 final 0.015s eou -
+   60/200 slurp-4121-49879       audio  1.98s feed  0.06s partials   7 final 0.011s eou -
+   61/200 slurp-4168-47874       audio  1.41s feed  0.04s partials   4 final 0.015s eou -
+   62/200 slurp-4186-32834       audio  2.94s feed  0.09s partials  19 final 0.011s eou -
+   63/200 slurp-4248-16963       audio  1.79s feed  0.06s partials   0 final 0.009s eou -
+   64/200 slurp-4312-12700       audio  3.75s feed  0.12s partials  29 final 0.010s eou -
+   65/200 slurp-4334-26695       audio  2.30s feed  0.08s partials  19 final 0.009s eou -
+   66/200 slurp-4492-41267       audio  2.94s feed  0.09s partials  23 final 0.010s eou -
+   67/200 slurp-4601-49387       audio  1.66s feed  0.05s partials   3 final 0.011s eou -
+   68/200 slurp-4638-22857       audio  2.50s feed  0.08s partials  20 final 0.015s eou -
+   69/200 slurp-4653-50308       audio  1.79s feed  0.06s partials   5 final 0.010s eou -
+   70/200 slurp-4692-11859       audio  3.26s feed  0.10s partials  19 final 0.010s eou -
+   71/200 slurp-4772-46695       audio  3.34s feed  0.10s partials  16 final 0.015s eou -
+   72/200 slurp-4780-25851       audio  3.52s feed  0.11s partials  34 final 0.015s eou -
+   73/200 slurp-4955-15212       audio  2.62s feed  0.08s partials   7 final 0.010s eou -
+   74/200 slurp-4988-36729       audio  1.92s feed  0.06s partials   6 final 0.015s eou -
+   75/200 slurp-4994-49729       audio  1.66s feed  0.05s partials   5 final 0.009s eou -
+   76/200 slurp-5006-51038       audio  2.75s feed  0.09s partials  13 final 0.010s eou -
+   77/200 slurp-5062-47746       audio  2.56s feed  0.08s partials   8 final 0.018s eou -
+   78/200 slurp-5131-16197       audio  3.33s feed  0.10s partials  28 final 0.015s eou -
+   79/200 slurp-5165-44711       audio  2.94s feed  0.10s partials  15 final 0.009s eou -
+   80/200 slurp-5204-16337       audio  3.97s feed  0.13s partials  36 final 0.014s eou -
+   81/200 slurp-5221-47203       audio  2.56s feed  0.08s partials  12 final 0.016s eou -
+   82/200 slurp-5229-40433       audio  1.15s feed  0.04s partials   1 final 0.009s eou -
+   83/200 slurp-5261-25515       audio  2.05s feed  0.06s partials  12 final 0.015s eou -
+   84/200 slurp-5307-30974       audio  2.18s feed  0.07s partials  16 final 0.014s eou -
+   85/200 slurp-5475-51783       audio  3.07s feed  0.10s partials  25 final 0.010s eou -
+   86/200 slurp-5488-26542       audio  2.18s feed  0.07s partials  12 final 0.014s eou -
+   87/200 slurp-5552-6296        audio  3.01s feed  0.10s partials  24 final 0.015s eou -
+   88/200 slurp-5579-10560       audio  2.05s feed  0.06s partials  12 final 0.015s eou -
+   89/200 slurp-5911-15101       audio  2.30s feed  0.07s partials   9 final 0.009s eou -
+   90/200 slurp-5948-21719       audio  2.43s feed  0.08s partials  17 final 0.009s eou -
+   91/200 slurp-5955-20606       audio  3.33s feed  0.11s partials  26 final 0.015s eou -
+   92/200 slurp-6025-6571        audio  2.82s feed  0.09s partials  20 final 0.015s eou -
+   93/200 slurp-6147-9399        audio  1.66s feed  0.05s partials   5 final 0.010s eou -
+   94/200 slurp-6166-49829       audio  2.24s feed  0.07s partials  10 final 0.016s eou -
+   95/200 slurp-6213-42684       audio  3.07s feed  0.10s partials  19 final 0.011s eou -
+   96/200 slurp-6313-44034       audio  2.09s feed  0.07s partials  17 final 0.009s eou -
+   97/200 slurp-6402-14509       audio  2.43s feed  0.08s partials  17 final 0.010s eou -
+   98/200 slurp-6411-22643       audio  1.66s feed  0.05s partials  11 final 0.012s eou -
+   99/200 slurp-6426-21017       audio  1.09s feed  0.03s partials   2 final 0.015s eou -
+  100/200 slurp-6485-20279       audio  1.98s feed  0.06s partials   9 final 0.009s eou -
+  101/200 slurp-6568-12295       audio  5.89s feed  0.18s partials  52 final 0.015s eou -
+  102/200 slurp-6646-34399       audio  3.46s feed  0.11s partials  26 final 0.015s eou -
+  103/200 slurp-6850-27565       audio  1.34s feed  0.04s partials   5 final 0.010s eou -
+  104/200 slurp-6964-41707       audio  4.86s feed  0.16s partials  49 final 0.009s eou -
+  105/200 slurp-7232-23419       audio  1.54s feed  0.05s partials   4 final 0.015s eou -
+  106/200 slurp-7294-40060       audio  3.07s feed  0.10s partials  27 final 0.010s eou -
+  107/200 slurp-7295-44695       audio  2.30s feed  0.07s partials  11 final 0.009s eou -
+  108/200 slurp-7583-16549       audio  3.90s feed  0.12s partials  23 final 0.010s eou -
+  109/200 slurp-8085-4259        audio  5.18s feed  0.15s partials  39 final 0.009s eou -
+  110/200 slurp-8320-14007       audio  4.42s feed  0.14s partials  36 final 0.016s eou -
+  111/200 slurp-8415-21455       audio  4.74s feed  0.15s partials  42 final 0.014s eou -
+  112/200 slurp-8553-14254       audio  4.22s feed  0.14s partials  29 final 0.009s eou -
+  113/200 slurp-8559-40593       audio  2.05s feed  0.06s partials   4 final 0.015s eou -
+  114/200 slurp-8674-39621       audio  4.35s feed  0.14s partials  19 final 0.009s eou -
+  115/200 slurp-8731-26798       audio  5.76s feed  0.18s partials  54 final 0.015s eou -
+  116/200 slurp-8867-10284       audio  3.58s feed  0.11s partials  21 final 0.010s eou -
+  117/200 slurp-9124-41491       audio  3.84s feed  0.12s partials  32 final 0.014s eou -
+  118/200 slurp-9594-11111       audio  3.64s feed  0.11s partials  28 final 0.015s eou -
+  119/200 slurp-9943-15842       audio  4.22s feed  0.13s partials  31 final 0.009s eou -
+  120/200 slurp-10019-14811      audio  4.74s feed  0.15s partials  44 final 0.015s eou -
+  121/200 slurp-10027-47207      audio  2.05s feed  0.07s partials  12 final 0.015s eou -
+  122/200 slurp-10038-15698      audio  2.69s feed  0.08s partials  14 final 0.015s eou -
+  123/200 slurp-10049-36282      audio  3.13s feed  0.10s partials  26 final 0.014s eou -
+  124/200 slurp-10055-24804      audio  2.94s feed  0.09s partials  21 final 0.010s eou -
+  125/200 slurp-10076-14376      audio  3.58s feed  0.11s partials  23 final 0.009s eou -
+  126/200 slurp-10150-22130      audio  1.41s feed  0.04s partials  10 final 0.014s eou -
+  127/200 slurp-10217-22705      audio  3.58s feed  0.11s partials  33 final 0.010s eou -
+  128/200 slurp-10220-37918      audio  2.93s feed  0.09s partials  21 final 0.010s eou -
+  129/200 slurp-10226-31745      audio  2.56s feed  0.08s partials  20 final 0.016s eou -
+  130/200 slurp-10317-35871      audio  2.93s feed  0.09s partials  13 final 0.010s eou -
+  131/200 slurp-10433-41256      audio  1.98s feed  0.06s partials  13 final 0.009s eou -
+  132/200 slurp-10451-11041      audio  2.69s feed  0.08s partials  18 final 0.015s eou -
+  133/200 slurp-10645-11014      audio  2.24s feed  0.07s partials   8 final 0.015s eou -
+  134/200 slurp-10667-48896      audio  2.05s feed  0.06s partials  10 final 0.014s eou -
+  135/200 slurp-10687-51502      audio  4.10s feed  0.13s partials  40 final 0.015s eou -
+  136/200 slurp-10756-38150      audio  2.44s feed  0.08s partials  13 final 0.009s eou -
+  137/200 slurp-10760-47326      audio  1.98s feed  0.06s partials  13 final 0.010s eou -
+  138/200 slurp-10846-3663       audio  9.66s feed  0.31s partials 111 final 0.009s eou -
+  139/200 slurp-10957-38097      audio  3.00s feed  0.09s partials  24 final 0.014s eou -
+  140/200 slurp-10990-30338      audio  3.07s feed  0.10s partials  17 final 0.010s eou -
+  141/200 slurp-11186-7827       audio  2.43s feed  0.08s partials  13 final 0.010s eou -
+  142/200 slurp-11238-9183       audio  2.05s feed  0.06s partials  12 final 0.015s eou -
+  143/200 slurp-11306-41172      audio  4.35s feed  0.14s partials  31 final 0.009s eou -
+  144/200 slurp-11345-44057      audio  2.65s feed  0.08s partials  20 final 0.015s eou -
+  145/200 slurp-11474-26776      audio  2.37s feed  0.07s partials  12 final 0.015s eou -
+  146/200 slurp-11650-8872       audio 19.45s feed  0.63s partials 226 final 0.015s eou -
+  147/200 slurp-11665-21293      audio  4.67s feed  0.15s partials  43 final 0.009s eou -
+  148/200 slurp-11677-45328      audio  1.92s feed  0.06s partials  10 final 0.014s eou -
+  149/200 slurp-11706-8706       audio  1.92s feed  0.06s partials   2 final 0.015s eou -
+  150/200 slurp-11720-18402      audio  2.50s feed  0.08s partials  18 final 0.015s eou -
+  151/200 slurp-11860-47130      audio  3.20s feed  0.10s partials  22 final 0.014s eou -
+  152/200 slurp-11904-46607      audio  3.41s feed  0.11s partials  27 final 0.010s eou -
+  153/200 slurp-12244-3763       audio  4.10s feed  0.13s partials  30 final 0.016s eou -
+  154/200 slurp-12261-15379      audio  6.40s feed  0.20s partials  60 final 0.015s eou -
+  155/200 slurp-12263-32499      audio  2.56s feed  0.08s partials   8 final 0.015s eou -
+  156/200 slurp-12329-36031      audio  2.30s feed  0.07s partials   9 final 0.010s eou -
+  157/200 slurp-12339-35620      audio  5.02s feed  0.16s partials  45 final 0.009s eou -
+  158/200 slurp-12413-3587       audio  3.71s feed  0.12s partials  29 final 0.009s eou -
+  159/200 slurp-12604-39861      audio  2.82s feed  0.09s partials  16 final 0.014s eou -
+  160/200 slurp-12736-9605       audio  1.54s feed  0.05s partials   4 final 0.015s eou -
+  161/200 slurp-12797-23758      audio  3.07s feed  0.10s partials  21 final 0.011s eou -
+  162/200 slurp-12873-36512      audio  2.50s feed  0.08s partials  14 final 0.015s eou -
+  163/200 slurp-12930-30301      audio  2.11s feed  0.07s partials  15 final 0.009s eou -
+  164/200 slurp-13031-25720      audio  2.05s feed  0.06s partials  14 final 0.015s eou -
+  165/200 slurp-13181-7014       audio  6.78s feed  0.22s partials  67 final 0.009s eou -
+  166/200 slurp-13330-36354      audio  4.25s feed  0.13s partials  32 final 0.014s eou -
+  167/200 slurp-13348-45407      audio  4.10s feed  0.13s partials  42 final 0.015s eou -
+  168/200 slurp-13516-35689      audio  2.58s feed  0.08s partials   9 final 0.009s eou -
+  169/200 slurp-13619-43251      audio  3.46s feed  0.11s partials  26 final 0.015s eou -
+  170/200 slurp-13630-43131      audio  3.46s feed  0.11s partials  26 final 0.014s eou -
+  171/200 slurp-13740-43382      audio  3.84s feed  0.12s partials  32 final 0.014s eou -
+  172/200 slurp-13997-26474      audio  2.69s feed  0.08s partials  20 final 0.015s eou -
+  173/200 slurp-14414-31597      audio  3.20s feed  0.10s partials  20 final 0.015s eou -
+  174/200 slurp-14419-24297      audio  2.56s feed  0.08s partials  12 final 0.015s eou -
+  175/200 slurp-14567-41395      audio  4.22s feed  0.13s partials  41 final 0.010s eou -
+  176/200 slurp-14644-12506      audio  2.56s feed  0.08s partials  14 final 0.014s eou -
+  177/200 slurp-14653-26340      audio  3.33s feed  0.10s partials  26 final 0.015s eou -
+  178/200 slurp-14884-10124      audio  6.21s feed  0.19s partials  60 final 0.015s eou -
+  179/200 slurp-15200-5945       audio  3.20s feed  0.10s partials  20 final 0.015s eou -
+  180/200 slurp-15205-29996      audio  2.75s feed  0.09s partials  25 final 0.009s eou -
+  181/200 slurp-15213-41970      audio  1.92s feed  0.06s partials  10 final 0.016s eou -
+  182/200 slurp-15318-24958      audio  3.33s feed  0.10s partials  24 final 0.015s eou -
+  183/200 slurp-15345-23868      audio  2.30s feed  0.08s partials  19 final 0.009s eou -
+  184/200 slurp-15382-20964      audio  3.26s feed  0.10s partials  31 final 0.010s eou -
+  185/200 slurp-15487-37845      audio  5.29s feed  0.17s partials  47 final 0.010s eou -
+  186/200 slurp-15513-15622      audio  6.14s feed  0.20s partials  55 final 0.009s eou -
+  187/200 slurp-15598-30895      audio  3.20s feed  0.10s partials  22 final 0.015s eou -
+  188/200 slurp-15618-35219      audio  3.69s feed  0.12s partials  23 final 0.009s eou -
+  189/200 slurp-15703-31400      audio  7.04s feed  0.22s partials  66 final 0.016s eou -
+  190/200 slurp-15948-26478      audio  1.86s feed  0.06s partials  12 final 0.015s eou -
+  191/200 slurp-15957-23452      audio  3.58s feed  0.12s partials  27 final 0.009s eou -
+  192/200 slurp-16201-47240      audio  3.26s feed  0.11s partials  27 final 0.011s eou -
+  193/200 slurp-16228-37183      audio  3.31s feed  0.10s partials  24 final 0.015s eou -
+  194/200 slurp-16535-13733      audio  2.43s feed  0.08s partials  23 final 0.009s eou -
+  195/200 slurp-16593-47264      audio  2.69s feed  0.08s partials  26 final 0.016s eou -
+  196/200 slurp-16713-34559      audio  5.89s feed  0.19s partials  60 final 0.014s eou -
+  197/200 slurp-17015-14097      audio  2.94s feed  0.09s partials  19 final 0.010s eou -
+  198/200 slurp-17107-30713      audio  1.86s feed  0.06s partials   4 final 0.015s eou -
+  199/200 slurp-17142-27585      audio  2.69s feed  0.08s partials  14 final 0.015s eou -
+  200/200 slurp-17179-14263      audio  2.94s feed  0.09s partials  19 final 0.009s eou -
+PACING            UNPACED (--no-pace): WER is valid, every latency below is not
+engine            nemo_speech_stream (adapters/nemo_speech_stream.py)
+utterances        200 (ok 200, error 0, timed out 0, finals 200, partial events 4393)
+audio             616.9 s fed, run wall 32.3 s
+partial latency   p50 -0.000s  p95 -0.000s  (n=4393, mean -0.000s, max -0.000s)
+final latency     p50 0.014s  p95 0.016s  (n=200, mean 0.013s, max 0.019s)
+EOU latency       n/a
+pacing            feed overrun p50 -2.662s p95 -1.482s max -0.860s; worst chunk late p95 -0.079s max -0.072s
+hyps              200 rows -> /home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_speech_stream/hyps.tsv
+jsonl             /home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_speech_stream/utterances.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_speech_stream/summary.json

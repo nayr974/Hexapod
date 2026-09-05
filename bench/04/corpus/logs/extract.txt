@@ -1,0 +1,7 @@
+$ tar -xzf test-clean.tar.gz --strip-components=1 -C /home/ryan/corpora/librispeech
+start: 2026-09-05T05:54:55+00:00
+
+real	0m1.448s
+user	0m1.365s
+sys	0m0.447s
+end: 2026-09-05T05:54:56+00:00

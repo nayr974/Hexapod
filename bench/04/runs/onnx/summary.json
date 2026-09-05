@@ -1,0 +1,107 @@
+{
+  "schema": "bench04-stream-summary/1",
+  "counts": {
+    "utterances": 200,
+    "ok": 200,
+    "error": 0,
+    "timed_out": 0,
+    "with_final": 200,
+    "partial_events": 5039
+  },
+  "audio_s_total": 1678.395,
+  "streaming": true,
+  "eou_seen": true,
+  "metrics": {
+    "partial_latency_s": {
+      "n": 5039,
+      "p50": 0.040635,
+      "p95": 0.049334,
+      "mean": 0.038698,
+      "min": 0.026216,
+      "max": 0.051901
+    },
+    "final_latency_s": {
+      "n": 200,
+      "p50": 0.014547,
+      "p95": 0.046921,
+      "mean": 0.019509,
+      "min": 0.000121,
+      "max": 0.050156
+    },
+    "eou_latency_s": {
+      "n": 35,
+      "p50": -6.133821,
+      "p95": -0.618398,
+      "mean": -6.771725,
+      "min": -15.583462,
+      "max": 0.032958
+    },
+    "pacing": {
+      "feed_overrun_s": {
+        "n": 200,
+        "p50": 0.000191,
+        "p95": 0.000757,
+        "mean": 0.000249,
+        "min": 4e-05,
+        "max": 0.001261
+      },
+      "chunk_late_s_max": {
+        "n": 200,
+        "p50": 0.00102,
+        "p95": 0.001422,
+        "mean": 0.001045,
+        "min": 0.00049,
+        "max": 0.002063
+      }
+    }
+  },
+  "engine": "onnx",
+  "adapter_module": "adapters/onnx_sherpa.py",
+  "adapter": {
+    "name": "onnx_sherpa",
+    "class": "SherpaOnnxStreaming",
+    "module": "adapters.onnx_sherpa",
+    "streaming": true,
+    "emits_eou": true,
+    "version": "sherpa-onnx 1.13.7 / provider=cpu (actual cpu) / sherpa-onnx-nemotron-speech-streaming-en-0.6b-160ms-int8-2026-04-25",
+    "opts": {
+      "model": "/home/ryan/build/sherpa-models/sherpa-onnx-nemotron-speech-streaming-en-0.6b-160ms-int8-2026-04-25",
+      "provider": "cpu",
+      "num_threads": 4,
+      "endpoint": 1,
+      "rule1": 2.4,
+      "rule2": 1.2,
+      "rule3": 20.0,
+      "provider_actual": "cpu"
+    }
+  },
+  "emits_eou_declared": true,
+  "manifest": "/home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv",
+  "subset": "all",
+  "limit": null,
+  "gap_s": 1.0,
+  "chunk_ms": 80,
+  "poll_ms": 5.0,
+  "final_timeout_s": 30.0,
+  "started_iso": "2026-09-05T10:03:43+00:00",
+  "ended_iso": "2026-09-05T10:35:15+00:00",
+  "wall_s": 1891.829,
+  "load_s": 1.954,
+  "host": "gx10-1",
+  "python": "3.12.14",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/04/stream_feed.py",
+    "--engine",
+    "onnx",
+    "--manifest",
+    "/home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/onnx",
+    "--hyp-out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/onnx/hyps.tsv"
+  ],
+  "note": null,
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/04/runs/onnx/utterances.jsonl",
+  "hyps": "/home/ryan/Repos/Hexapod/bench/04/runs/onnx/hyps.tsv"
+}

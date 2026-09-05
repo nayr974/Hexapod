@@ -1,0 +1,67 @@
+===== [2026-09-05T07:18:26+00:00] pass 2: parakeet_stream-eou120m (engine=parakeet_stream) =====
+      env: PARAKEET_LIB=/home/ryan/build/parakeet.cpp/build/libparakeet.so PARAKEET_MODEL=/home/ryan/build/parakeet-models/realtime_eou_120m-v1-f16.gguf PARAKEET_DEVICE=CUDA0 PARAKEET_LANG=   extra: 
+      rc=0
+      wall_s=1891  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+===== [2026-09-05T07:49:58+00:00] pass 2 done: parakeet_stream-eou120m =====
+===== [2026-09-05T07:50:58+00:00] pass 3: parakeet_tdt (engine=parakeet_tdt) =====
+      env: PARAKEET_LIB=/home/ryan/build/parakeet.cpp/build/libparakeet.so PARAKEET_TDT_MODEL=/home/ryan/build/parakeet-models/tdt-0.6b-v2-f16.gguf PARAKEET_DEVICE=CUDA0   extra: 
+      rc=0
+      wall_s=1899  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+===== [2026-09-05T08:22:38+00:00] pass 3 done: parakeet_tdt =====
+===== [2026-09-05T08:23:38+00:00] pass 4: nemo (engine=nemo) =====
+      env: PY=/home/ryan/venvs/nemo/bin/python   extra: --adapter-opt att_context=70,13
+      rc=0
+      wall_s=1919  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+===== [2026-09-05T08:55:37+00:00] pass 4 done: nemo =====
+===== [2026-09-05T08:56:37+00:00] pass 5: nemo-att70x1 (engine=nemo) =====
+      env: PY=/home/ryan/venvs/nemo/bin/python   extra: --adapter-opt att_context=70,1
+      rc=0
+      wall_s=1926  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+===== [2026-09-05T09:28:43+00:00] pass 5 done: nemo-att70x1 =====
+===== [2026-09-05T09:29:43+00:00] pass 6: nemo_canary (engine=nemo_canary) =====
+      env: PY=/home/ryan/venvs/nemo/bin/python   extra: --adapter-opt source_lang=en --adapter-opt target_lang=en --adapter-opt task=asr --adapter-opt pnc=yes
+      rc=0
+      wall_s=1977  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+===== [2026-09-05T10:02:40+00:00] pass 6 done: nemo_canary =====
+===== [2026-09-05T10:03:40+00:00] pass 7: onnx (engine=onnx) =====
+      env: PY=/home/ryan/venvs/onnx/bin/python   extra: 
+      rc=0
+      wall_s=1896  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+===== [2026-09-05T10:35:16+00:00] pass 7 done: onnx =====
+===== [2026-09-05T10:36:16+00:00] pass 8: onnx_parakeet_tdt (engine=onnx_parakeet_tdt) =====
+      env: PY=/home/ryan/venvs/onnx/bin/python   extra: 
+      rc=0
+      wall_s=1928  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+===== [2026-09-05T11:08:24+00:00] pass 8 done: onnx_parakeet_tdt =====
+===== [2026-09-05T11:09:24+00:00] pass 9: ct2 (engine=ct2) =====
+      env: PY=/home/ryan/venvs/ct2/bin/python   extra: 
+      rc=0
+      wall_s=1937  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+===== [2026-09-05T11:41:41+00:00] pass 9 done: ct2 =====
+===== [2026-09-05T11:42:41+00:00] pass 10: nemo_speech_stream (engine=nemo_speech_stream) =====
+      env:    extra: 
+      rc=0
+      wall_s=1892  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+===== [2026-09-05T12:14:13+00:00] pass 10 done: nemo_speech_stream =====
+===== [2026-09-05T12:15:13+00:00] pass 11: nemo_speech_stream-eou (engine=nemo_speech_stream) =====
+      env:    extra: --adapter-opt endpointing=1
+      rc=0
+      wall_s=1893  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+===== [2026-09-05T12:46:46+00:00] pass 11 done: nemo_speech_stream-eou =====
+===== [2026-09-05T12:47:46+00:00] pass 12: nemo_speech_tdt (engine=nemo_speech_tdt) =====
+      env:    extra: 
+      rc=0
+      wall_s=1897  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+===== [2026-09-05T13:19:23+00:00] pass 12 done: nemo_speech_tdt =====
+ALL PASSES COMPLETE 2026-09-05T13:20:23+00:00

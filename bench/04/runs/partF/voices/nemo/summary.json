@@ -1,0 +1,110 @@
+{
+  "schema": "bench04-stream-summary/1",
+  "counts": {
+    "utterances": 200,
+    "ok": 200,
+    "error": 0,
+    "timed_out": 0,
+    "with_final": 200,
+    "partial_events": 2674
+  },
+  "audio_s_total": 3144.025,
+  "streaming": true,
+  "eou_seen": false,
+  "metrics": {
+    "partial_latency_s": {
+      "n": 2674,
+      "p50": 0.264742,
+      "p95": 0.46785,
+      "mean": 0.26575,
+      "min": 0.030731,
+      "max": 1.079336,
+      "pacing": "unpaced"
+    },
+    "final_latency_s": {
+      "n": 200,
+      "p50": 0.468627,
+      "p95": 0.499163,
+      "mean": 0.464913,
+      "min": 0.135546,
+      "max": 1.079349,
+      "pacing": "unpaced"
+    },
+    "eou_latency_s": "n/a",
+    "pacing": {
+      "feed_overrun_s": {
+        "n": 200,
+        "p50": -15.944617,
+        "p95": -14.186898,
+        "mean": -15.719606,
+        "min": -24.799449,
+        "max": -3.669834,
+        "pacing": "unpaced"
+      },
+      "chunk_late_s_max": {
+        "n": 200,
+        "p50": -0.079974,
+        "p95": -0.079941,
+        "mean": -0.079971,
+        "min": -0.079991,
+        "max": -0.079909,
+        "pacing": "unpaced"
+      }
+    },
+    "latency_pacing": "unpaced"
+  },
+  "paced": false,
+  "pacing_mode": "unpaced",
+  "pacing_warning": "UNPACED RUN: audio was fed as fast as the adapter accepted it, not at wall-clock pace. WER is valid; every latency below (partial, final, EOU, feed_overrun_s, chunk_late_s) is NOT comparable with a paced run and must not be quoted as a streaming latency.",
+  "engine": "nemo",
+  "adapter_module": "adapters/nemo_cache_aware.py",
+  "adapter": {
+    "name": "nemo_cache_aware",
+    "class": "NemoCacheAware",
+    "module": "adapters.nemo_cache_aware",
+    "streaming": true,
+    "emits_eou": false,
+    "version": "nemo 3.0.0 / torch 2.14.0+cu130 / nvidia/nemotron-speech-streaming-en-0.6b@ebe59e5a / att_context=[70, 13]",
+    "opts": {
+      "model": "/home/ryan/.cache/huggingface/hub/models--nvidia--nemotron-speech-streaming-en-0.6b/snapshots/ebe59e5a817142986528bbbee5dba8db7b38ed50/nemotron-speech-streaming-en-0.6b.nemo",
+      "device": "cuda",
+      "att_context": "70,13",
+      "amp": 0,
+      "_streaming_cfg": "CacheAwareStreamingConfig(chunk_size=[105, 112], shift_size=[105, 112], cache_drop_size=0, last_channel_cache_size=70, valid_out_len=14, pre_encode_cache_size=[0, 9], drop_extra_pre_encoded=2, last_channel_num=0, last_time_num=0)"
+    }
+  },
+  "emits_eou_declared": false,
+  "manifest": "/home/ryan/Repos/Hexapod/bench/04/corpus-far/voices/manifest.tsv",
+  "subset": "all",
+  "limit": null,
+  "gap_s": 0.0,
+  "chunk_ms": 80,
+  "poll_ms": 5.0,
+  "final_timeout_s": 30.0,
+  "started_iso": "2026-09-05T14:49:25+00:00",
+  "ended_iso": "2026-09-05T14:51:09+00:00",
+  "wall_s": 103.8,
+  "load_s": 30.296,
+  "host": "gx10-1",
+  "python": "3.12.14",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/04/stream_feed.py",
+    "--engine",
+    "nemo",
+    "--manifest",
+    "/home/ryan/Repos/Hexapod/bench/04/corpus-far/voices/manifest.tsv",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo",
+    "--hyp-out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo/hyps.tsv",
+    "--adapter-opt",
+    "att_context=70,13",
+    "--no-pace",
+    "--gap",
+    "0"
+  ],
+  "note": null,
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo/utterances.jsonl",
+  "hyps": "/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo/hyps.tsv"
+}

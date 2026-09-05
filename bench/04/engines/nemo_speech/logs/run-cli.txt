@@ -1,0 +1,139 @@
+nemo-speech 0.1.0
+Usage: /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech transcribe INPUT [--model MODEL] [options]
+       /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech transcribe --live [--model MODEL] [options]
+
+Transcribe a WAV file, directory, or the default microphone. Directory
+work shares one recognizer; --concurrency feeds multiple utterances to
+that recognizer so compatible inference is batched on the GPU.
+
+Options:
+  -m, --model MODEL         ASR GGUF path or indexed HF repo
+                            (default: nvidia/nemotron-3.5-asr-streaming-0.6b)
+  --live                    Transcribe the default microphone until Ctrl-C
+  -l, --language CODE       Language code or prompt
+  --device, --backend DEVICE
+                            auto, cpu, cuda[:N], metal, or vulkan[:N]
+  -c, --concurrency N       Concurrent utterances; one shared model
+  -f, --format FORMAT       text, json, srt, or vtt (default: text)
+  -o, --output PATH         Output path for one input
+  --output-dir DIR          Preserve directory layout under DIR
+  -r, --recursive           Recurse into input directories
+  --word-times              Compatibility flag; JSON/subtitles imply it
+  --vad-model PATH          Optional Silero VAD GGUF
+  --vad-masking             Mask silence features (requires --vad-model)
+  --diarize                 Tag words with the default Sortformer diarizer
+  --diar-model MODEL        Tag words with a selected Sortformer diarizer
+  --itn-model-dir DIR       Inverse text normalization grammars
+  --pnc-model PATH          Punctuation/capitalization GGUF
+  --translate-to CODE       Translate the final transcript
+  --nmt-model MODEL         Translation GGUF path or installed id
+  --no-punctuation          Disable automatic punctuation
+  --verbatim                Disable ordinary ITN
+  --stream                  Stream chunks from a recorded WAV input
+  --endpointing             Finalize streaming utterances on silence
+  --stop-history-eou-ms N   Endpoint silence threshold (default 800)
+  --max-alternatives N      Request N-best; current decoders return one
+  --speech-context PHRASE   Add a decoder boost phrase (repeatable)
+  --speech-context-boost N  Boost applied to speech context phrases
+  --profanity-filter        Mask words from the configured list
+  --config FILE             Load the complete ASR YAML config tree
+  --asr.SECTION.KEY VALUE   Override any C++ ASR engine setting
+  --nmt.SECTION.KEY VALUE   Override any C++ NMT engine setting
+  --no-warmup               Skip model warmup
+  --no-batching             Disable dynamic batching
+  --force                   Replace existing output files
+===== stream-en 1089-134686-0006.wav =====
+[nemo-speech] transcribe session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=streaming head=rnnt left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+[nemo-speech] transcribe session finished
+The dull light fell more faintly upon the page whereon another equation began to unfold itself slowly and to spread abroad its widening tail.
+
+real	0m1.021s
+user	0m0.524s
+sys	0m0.480s
+===== batch-en 1089-134686-0006.wav =====
+[nemo-speech] transcribe session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=offline head=rnnt attention-left=70 attention-right=13 encoder-frames
+[nemo-speech] transcribe session finished
+The dull light fell more faintly upon the page whereon another equation began to unfold itself slowly and to spread abroad its widening tail.
+
+real	0m0.883s
+user	0m0.245s
+sys	0m0.623s
+===== batch-tdt 1089-134686-0006.wav =====
+[nemo-speech] transcribe session started
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+[asr] mode=offline head=tdt attention=full-context
+[nemo-speech] transcribe session finished
+The dull light fell more faintly upon the page, whereon another equation began to unfold itself slowly and to spread abroad its widening tale.
+
+real	0m0.617s
+user	0m0.117s
+sys	0m0.494s
+===== stream-en 1089-134686-0012.wav =====
+[nemo-speech] transcribe session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=streaming head=rnnt left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+[nemo-speech] transcribe session finished
+Her eyes seemed to regard him with mild pity, her holiness a strange light glowing faintly upon her frail flesh did not humiliate the sinner who approached her?
+
+real	0m1.059s
+user	0m0.567s
+sys	0m0.485s
+===== batch-en 1089-134686-0012.wav =====
+[nemo-speech] transcribe session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=offline head=rnnt attention-left=70 attention-right=13 encoder-frames
+[nemo-speech] transcribe session finished
+Her eyes seemed to regard him with mild pity her holiness a strange light glowing faintly upon her frail flesh did not humiliate the sinner who approached her.
+
+real	0m0.854s
+user	0m0.254s
+sys	0m0.595s
+===== batch-tdt 1089-134686-0012.wav =====
+[nemo-speech] transcribe session started
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+[asr] mode=offline head=tdt attention=full-context
+[nemo-speech] transcribe session finished
+Her eyes seemed to regard him with mild pity. Her holiness, a strange light glowing faintly upon her frail flesh, did not humiliate the sinner who approached her.
+
+real	0m0.629s
+user	0m0.112s
+sys	0m0.513s
+===== stream-en 1089-134686-0015.wav =====
+[nemo-speech] transcribe session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=streaming head=rnnt left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+[nemo-speech] transcribe session finished
+But the dusk deepening in the schoolroom covered over his thoughts. The bell rang.
+
+real	0m0.910s
+user	0m0.387s
+sys	0m0.512s
+===== batch-en 1089-134686-0015.wav =====
+[nemo-speech] transcribe session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=offline head=rnnt attention-left=70 attention-right=13 encoder-frames
+[nemo-speech] transcribe session finished
+But the dusk deepening in the schoolroom covered over his thoughts. The bell rang.
+
+real	0m0.861s
+user	0m0.248s
+sys	0m0.600s
+===== batch-tdt 1089-134686-0015.wav =====
+[nemo-speech] transcribe session started
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+[asr] mode=offline head=tdt attention=full-context
+[nemo-speech] transcribe session finished
+but the dusk, deepening in the schoolroom, covered over his thoughts. The bell rang,
+
+real	0m0.593s
+user	0m0.118s
+sys	0m0.471s
+===== stream-tdt (expected to be refused) =====
+[nemo-speech] transcribe session started
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+nemo-speech transcribe: /home/ryan/corpora/librispeech/wav/1089-134686-0006.wav: this transducer encoder is offline-only and cannot serve StreamingRecognize
+[nemo-speech] transcribe session failed (exit code 1)

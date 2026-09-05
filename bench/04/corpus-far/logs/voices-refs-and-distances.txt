@@ -1,0 +1,13 @@
+manifest rows                                  200
+found in references/filename_transcripts       200
+transcripts differing from test_index.csv      0
+
+mic-to-foreground distance, recording_data/distances.csv, for the drawn rows
+  rm1 clo  n= 25  38 in  (0.97 m)
+  rm1 far  n= 25  119 in  (3.02 m)
+  rm2 clo  n= 25  80 in  (2.03 m)
+  rm2 far  n= 25  228 in  (5.79 m)
+  rm3 clo  n= 27  67 in  (1.70 m)
+  rm3 far  n= 25  281 in  (7.14 m)
+  rm4 clo  n= 24  72 in  (1.83 m)
+  rm4 far  n= 24  387 in  (9.83 m)

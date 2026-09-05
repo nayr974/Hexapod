@@ -1,0 +1,91 @@
+{
+  "schema": "bench04-stream-summary/1",
+  "counts": {
+    "utterances": 3,
+    "ok": 3,
+    "error": 0,
+    "timed_out": 0,
+    "with_final": 3,
+    "partial_events": 325
+  },
+  "audio_s_total": 28.01,
+  "streaming": true,
+  "eou_seen": false,
+  "metrics": {
+    "partial_latency_s": {
+      "n": 325,
+      "p50": -2.7e-05,
+      "p95": -1.8e-05,
+      "mean": -2.8e-05,
+      "min": -7.7e-05,
+      "max": -1.6e-05
+    },
+    "final_latency_s": {
+      "n": 3,
+      "p50": 0.013888,
+      "p95": 0.014795,
+      "mean": 0.012765,
+      "min": 0.009512,
+      "max": 0.014896
+    },
+    "eou_latency_s": "n/a",
+    "pacing": {
+      "feed_overrun_s": {
+        "n": 3,
+        "p50": 0.001007,
+        "p95": 0.005026,
+        "mean": 0.002434,
+        "min": 0.000823,
+        "max": 0.005473
+      },
+      "chunk_late_s_max": {
+        "n": 3,
+        "p50": 0.008416,
+        "p95": 0.194605,
+        "mean": 0.077068,
+        "min": 0.007495,
+        "max": 0.215293
+      }
+    }
+  },
+  "engine": "nemo_speech_stream",
+  "adapter_module": "adapters/nemo_speech_stream.py",
+  "adapter": {
+    "name": "nemo_speech_stream",
+    "class": "NemoSpeechStream",
+    "module": "adapters.nemo_speech",
+    "streaming": true,
+    "emits_eou": false,
+    "version": "NeMo-Speech.cpp nemo-speech-asr 0.1.0 | nemotron-speech-streaming-en-0.6b.q8_0.gguf | cuda:0",
+    "opts": {}
+  },
+  "emits_eou_declared": false,
+  "manifest": "/home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv",
+  "subset": "all",
+  "limit": 3,
+  "gap_s": 1.0,
+  "chunk_ms": 80,
+  "poll_ms": 5.0,
+  "final_timeout_s": 30.0,
+  "started_iso": "2026-09-05T06:37:08+00:00",
+  "ended_iso": "2026-09-05T06:37:38+00:00",
+  "wall_s": 30.231,
+  "load_s": 0.299,
+  "host": "gx10-1",
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/04/stream_feed.py",
+    "--engine",
+    "nemo_speech_stream",
+    "--manifest",
+    "/home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv",
+    "--limit",
+    "3",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/04/engines/nemo_speech/runs/nemo_speech_stream-smoke"
+  ],
+  "note": null,
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/04/engines/nemo_speech/runs/nemo_speech_stream-smoke/utterances.jsonl",
+  "hyps": "/home/ryan/Repos/Hexapod/bench/04/engines/nemo_speech/runs/nemo_speech_stream-smoke/hyps.tsv"
+}

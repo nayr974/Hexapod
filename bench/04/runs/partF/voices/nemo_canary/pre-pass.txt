@@ -1,0 +1,18 @@
+=== pre-pass 2026-09-05T14:56:23+00:00 ===
+-- free -h --
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        83Gi        32Gi       297Mi       6.8Gi        38Gi
+Swap:           15Gi        11Gi       4.9Gi
+-- /health --
+  :8000 -> 200
+  :8004 -> 200
+-- tier pids --
+1176880    16:55:47
+2167803    09:01:53
+-- nvidia-smi compute-apps --
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+1177096, 19678 MiB
+2168105, 57935 MiB
+-- env --
+PY=/home/ryan/venvs/nemo/bin/python

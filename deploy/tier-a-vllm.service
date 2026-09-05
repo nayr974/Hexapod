@@ -3,12 +3,42 @@
 # ======================= DRAFT - UNTESTED =======================
 # This unit has NEVER been started. It was written from the launch command that
 # task 01 Part D verified by hand (bench/01/vllm/ladder.md, "Final
-# configuration") and updated in task 02 to Part A's 0.50 memory fraction and
-# Part E's DFlash2 speculator (= serve.sh STEP=8); systemctl was never run
-# against it at any point: the GX10 session has
-# no sudo, and enabling it as a user unit would have taken the port away from
-# the running server that Part E needs. Treat every directive below as a
-# proposal to review, not as something known to work.
+# configuration"), updated in task 02 to Part A's 0.50 memory fraction and
+# Part E's DFlash2 speculator, and updated again in task 04 to REMOVE the
+# speculator (see the next block); systemctl was never run against it at any
+# point: the GX10 session has no sudo, and enabling it as a user unit would
+# have taken the port away from the running server the current task needs.
+# Treat every directive below as a proposal to review, not as something known
+# to work.
+# ================================================================
+#
+# ============ TASK 04: NO SPECULATOR (DECISION 16) ==============
+# The ExecStart below is now, verbatim, what
+#
+#   NO_SPEC=1 GPU_MEM_UTIL=0.50 STEP=7 bench/01/vllm/serve.sh
+#
+# prints (verified with DRY_RUN=1 before the running server was touched:
+# bench/04/logs/tier-a-dryrun-step7-nospec.txt). As in the Tier B unit, the
+# command is transcribed here rather than invoked through serve.sh, so the unit
+# has no dependency on the repo working tree; the serve.sh invocation above is
+# the single source of truth for what it should say, and any change to one must
+# be made to the other.
+#
+# Why: REWRITE-PLAN.md decision 16 -- "the interactive engine's speculative
+# decoder is chosen by reply length, not by decode rate". Task 03 measured on
+# this box that the MTP drafter keeps the last 1,600-token prefix block out of
+# the cache and costs ~1.2 s of TTFT for ~3 tok/s of decode, and the two finish
+# level at about 45 output tokens; spoken replies are consumed by TTS at
+# roughly 3 tok/s, so decode above that rate is never heard. Decided by Ryan,
+# 2026-09-05: the focus is time to first audio, so a second off TTFT beats
+# 3 tok/s of decode. Tier A runs without a speculator for the interactive path;
+# the nightly window may restart with one.
+#
+# First live run of this configuration as the standing Tier A:
+# docs/results/04-stt-bakeoff.md Preconditions and bench/04/logs/preconditions.md
+# (PID 2167803, 2026-09-05T05:54:30Z, /health 200 at t+201 s, KV pool
+# 33.37 GiB / 951,637 tokens / 14.52x, no max_num_scheduled_tokens 2048 clamp).
+# Brief: docs/tasks/04-stt-bakeoff.md, Preconditions.
 # ================================================================
 #
 # Intended as a USER unit:
@@ -25,7 +55,14 @@
 # of that TOTAL, not of what is free. This unit takes 0.50 (60.81 GiB budget,
 # ~22-26 GiB of weights plus a 33-36 GiB KV pool) and deploy/tier-b-vllm.service
 # takes 0.20 (24.33 GiB), which is 0.70 of the box between them. With both up,
-# `free -h` reads 99 GiB used / 21 GiB available.
+# `free -h` read 99 GiB used / 21 GiB available in task 02; on the
+# no-speculator ExecStart below, measured 2026-09-05 with both engines up and
+# warm, it reads 89 GiB used / 31 GiB available
+# (bench/04/logs/box-after.txt). Read that 31 GiB with care: free RAM at that
+# moment was 2.0 GiB and 31 GiB sat in buff/cache, so "available" here is almost
+# entirely reclaimable page cache, not idle RAM -- and CUDA's own free memory
+# follows MemFree, not MemAvailable (task 04 Findings 6: cudaSetDevice returned
+# 2/out-of-memory with 30 GiB "available"). Swap was 4.4 GiB of 15 GiB.
 #
 # THIS UNIT STARTS FIRST, AND TIER B MUST NOT START UNTIL IT IS HEALTHY.
 # Measured, task 02 Part B (bench/02/vllm-b/simultaneous-start.txt): both
@@ -54,10 +91,11 @@
 # Stop order:  the reverse.
 # ================================================================
 #
-# ============ TASK 03 PART C: MEASURED, NOT ADOPTED =============
-# NOTHING BELOW WAS CHANGED BY TASK 03. Two knobs were A/B'd against this
-# unit's shape on the r6 workload and neither was taken up; the numbers are
-# here so the decisions can be revisited without re-running them.
+# ====== TASK 03 PART C: THE NUMBERS DECISION 16 RESTS ON ========
+# Task 03 itself changed nothing here. Two knobs were A/B'd against this unit's
+# then-shape on the r6 workload; the first was not taken up, and the second is
+# what task 04 acted on. The numbers are kept so the decisions can be revisited
+# without re-running them.
 # Source: docs/results/03-layout-and-prefix-levers.md Part C,
 # bench/03/runs/COMPARISON.md.
 #
@@ -74,17 +112,15 @@
 #
 # 2. The speculator, on the same 600 s load (r8-no-spec, r9-dflash2):
 #      no speculator   interactive TTFT p50 1.013 s, decode  9.24 tok/s,
-#                      uncached 898 tok/turn, KV pool 33.14 GiB / 944,810 tok
+#      (r8 = this      uncached 898 tok/turn, KV pool 33.14 GiB / 944,810 tok
+#       ExecStart)
 #      MTP n=3 (r6)    2.214 s, 12.26 tok/s, 2,214 tok, 32.84 GiB / 739,620 tok
-#      DFlash2 (r9,    3.425 s, 14.88 tok/s, 3,474 tok, 30.93 GiB / 505,526 tok
-#      = this ExecStart)
-#    i.e. the drafter this unit carries buys ~5.6 tok/s of decode for ~2.4 s of
-#    TTFT and 2,576 extra uncached prompt tokens per turn, because the draft
-#    tokens keep the tail of the prompt out of the prefix cache. Task 03 did NOT
-#    change this ExecStart: the brief's scope is layout and prompt levers, the
-#    speculator choice is task 02 Part E's and its quality is still unmeasured.
-#    Read it before enabling this unit, and see the "Follow-ups" list in task
-#    03's results.
+#      DFlash2 (r9)    3.425 s, 14.88 tok/s, 3,474 tok, 30.93 GiB / 505,526 tok
+#    i.e. a drafter buys ~3-5.6 tok/s of decode for ~1.2-2.4 s of TTFT and
+#    1,300-2,600 extra uncached prompt tokens per turn, because the draft tokens
+#    keep the tail of the prompt out of the prefix cache. ADOPTED IN TASK 04:
+#    r8 is now this ExecStart, under REWRITE-PLAN.md decision 16 (see the header
+#    block). See also the "Follow-ups" list in task 03's results.
 # ================================================================
 
 [Unit]
@@ -116,10 +152,19 @@ Environment=PATH=/home/ryan/venvs/vllm/bin:/usr/local/cuda/bin:/usr/local/bin:/u
 # VLLM_USE_DEEP_GEMM is deliberately NOT set: nothing failed without it on GB10
 # with vLLM 0.28.0. See ladder.md, step 1, "DeepGEMM".
 
-# ================= SPECULATIVE DECODING: DFlash2 =================
-# Changed in task 02 Part E from '{"method":"mtp","num_speculative_tokens":3}'.
-# This ExecStart is now `bench/01/vllm/serve.sh` STEP=8, and it is the command
-# the Tier A server was left running on. Evidence: bench/02/battery/RUNS.md and
+# ===== SPECULATIVE DECODING: SUPERSEDED, HISTORY ONLY =====
+# ================================================================
+# EVERYTHING IN THIS BLOCK IS SUPERSEDED BY TASK 04 AND DESCRIBES AN ExecStart
+# THAT NO LONGER EXISTS. The unit carried DFlash2 (= serve.sh STEP=8) from task
+# 02 Part E until task 04 removed the speculator entirely under REWRITE-PLAN.md
+# decision 16 (see the header block). There is NO --speculative-config on the
+# ExecStart below, so none of the costs or downloads described here apply any
+# more. It is kept because decision 16 says it can be reopened with a reason,
+# and this is the evidence that would have to be re-argued.
+# ================================================================
+#
+# Task 02 Part E changed the unit from '{"method":"mtp","num_speculative_tokens":3}'
+# to DFlash2. Evidence: bench/02/battery/RUNS.md and
 # docs/results/02-tier-b-and-floor-deadline.md Part E.
 #
 # Why: the forum's frozen battery, run against this box at MTP widths 2/3/4/5 and
@@ -134,11 +179,12 @@ Environment=PATH=/home/ryan/venvs/vllm/bin:/usr/local/cuda/bin:/usr/local/bin:/u
 # i.e. serve.sh STEP=7 with
 # SPEC_CONFIG='{"method":"mtp","num_speculative_tokens":2}'.
 #
-# It REQUIRES the draft repo on disk (3.6 GB, not in the target model's cache):
+# It REQUIRED the draft repo on disk (3.6 GB, not in the target model's cache):
 #   hf download z-lab/Qwen3.8-27B-DFlash2 --revision 50307d4c4cde6860d4eee73e2547cd786fe8e8a4
-# If that is missing the unit will fail at start-up, so pre-seed it before enabling.
+# THAT PRE-SEED IS NO LONGER NEEDED: this unit no longer names a draft model.
 #
-# Two costs that this unit inherits, both recorded in Part E:
+# Two costs that this unit USED TO inherit, both recorded in Part E, and both
+# gone with the flag:
 #   - KV pool falls to 507,839 tokens (7.75x concurrency for 65,536-token requests)
 #     from 733,769 (11.20x) under MTP n=3 measured in the same Part E session,
 #     because the draft head takes budget. (Part D's MTP n=3 server measured
@@ -150,10 +196,17 @@ Environment=PATH=/home/ryan/venvs/vllm/bin:/usr/local/cuda/bin:/usr/local/bin:/u
 #     support external multimodal embeddings"): image requests still serve, they
 #     just get no speculative speed-up.
 #
-# QUALITY WAS NOT MEASURED. Part E measured speed only. To revert, put back the
-# MTP line above (= serve.sh STEP=7) -- it needs no download and costs ~0.02 tok/s
-# of prose.
-# ================================================================
+# QUALITY WAS NEVER MEASURED. Part E measured speed only, and task 03 then
+# measured what the speculator costs the interactive turn, which is what
+# decision 16 turns on. To put a speculator back at all, add one
+# --speculative-config line to the ExecStart below and record the reason:
+#   MTP n=3    '{"method":"mtp","num_speculative_tokens":3}'     (= serve.sh STEP=7 with no NO_SPEC)
+#   MTP n=2    '{"method":"mtp","num_speculative_tokens":2}'     (task 02 Part E's prose winner)
+#   DFlash2    the dflash blob described above                    (= serve.sh STEP=8, needs the 3.6 GB download)
+# ============= END OF SUPERSEDED HISTORY BLOCK ==================
+#
+# ExecStart = `NO_SPEC=1 GPU_MEM_UTIL=0.50 STEP=7 bench/01/vllm/serve.sh`,
+# verbatim. Do not add --speculative-config here without reopening decision 16.
 ExecStart=/home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 \
     --host 127.0.0.1 \
     --port 8000 \
@@ -167,7 +220,6 @@ ExecStart=/home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 \
     --max-num-seqs 8 \
     --enable-prefix-caching \
     --scheduling-policy priority \
-    --speculative-config '{"method":"dflash","model":"z-lab/Qwen3.8-27B-DFlash2","revision":"50307d4c4cde6860d4eee73e2547cd786fe8e8a4","num_speculative_tokens":7}' \
     --kv-cache-dtype fp8 \
     --enable-auto-tool-choice \
     --tool-call-parser qwen3_coder \
@@ -177,8 +229,11 @@ Restart=on-failure
 RestartSec=15s
 
 # Measured cold start on gx10-1 is 200-360 s (weights + torch.compile + CUDA
-# graph capture + the MTP draft head). 900 s leaves room for a cold FlashInfer
-# JIT cache, which cost an extra ~160 s the first time.
+# graph capture). 900 s leaves room for a cold FlashInfer JIT cache, which cost
+# an extra ~160 s the first time. The no-speculator configuration this unit now
+# carries reached /health in 201 s on 2026-09-05 with a warm compile cache
+# (bench/04/logs/tier-a-restart-step7-nospec.txt): weights 133.9 s,
+# torch.compile 8.6 s from the AOT cache, engine init 21.2 s.
 TimeoutStartSec=900
 TimeoutStopSec=120
 
@@ -188,12 +243,16 @@ KillSignal=SIGTERM
 
 # vLLM reserves 60.81 GiB of unified memory at 0.50 (task 02 Part A lowered
 # this from task 01's 0.70 / 85.14 GiB to make room for Tier B). Measured KV
-# pool at 0.50: 32.7-36.2 GiB / 737k-816k tokens (11-12x the 8 x 65536 the
-# workload needs) under MTP n=3 = serve.sh STEP=7, but 31.3 GiB / 508k-511k
-# tokens (7.75-7.80x) under the DFlash2 config this ExecStart now carries,
-# because the draft head takes budget from the same fraction. See the
-# speculative-decoding block above. Do not let the OOM killer prefer this unit
-# over the rest of the system without thought; review before enabling.
+# pool at 0.50 with NO speculator, which is what this ExecStart now carries:
+# 33.14-33.37 GiB / 944,810-951,637 tokens / 14.42-14.52x the 8 x 65536 the
+# workload needs (task 03 r8; task 04 preconditions, PID 2167803). For
+# comparison, the same fraction gave 32.7-36.2 GiB / 737k-816k tokens
+# (11-12x) under MTP n=3 and 30.9-31.3 GiB / 506k-511k tokens (7.75-7.80x)
+# under DFlash2, because a draft head takes budget from the same fraction.
+# With Tier B's 0.20 also up, `free -h` reads 89 GiB used / 31 GiB available,
+# of which only ~2 GiB is free RAM; the rest is reclaimable page cache.
+# Do not let the OOM killer prefer this unit over the rest of the system
+# without thought; review before enabling.
 OOMScoreAdjust=-100
 
 StandardOutput=append:/home/ryan/Repos/Hexapod/bench/01/logs/vllm-systemd.log

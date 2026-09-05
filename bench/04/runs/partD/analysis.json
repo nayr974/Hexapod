@@ -1,0 +1,364 @@
+{
+  "parakeet_stream": {
+    "with-stt": {
+      "times": {
+        "engine": "parakeet_stream arm=with-stt",
+        "stt_started": "2026-09-05T14:16:14+00:00",
+        "stt_stopped": "2026-09-05T14:26:19+00:00",
+        "load_started": "2026-09-05T14:16:14+00:00",
+        "load_ended": "2026-09-05T14:26:14+00:00",
+        "load_rc": "0",
+        "load_wall_s": "600"
+      },
+      "load": {
+        "int_p50": 0.810463,
+        "int_p95": 1.001564,
+        "int_decode_p50": 8.2411,
+        "amb_p50": 0.456622,
+        "scene_p50": 0.980982,
+        "floor_p50": 0.225863,
+        "floor_p95": 0.245228,
+        "floor_timeouts": 0,
+        "floor_requests": 18,
+        "int_n": 18,
+        "errors": 0,
+        "started": null,
+        "ended": null
+      },
+      "gpu_load_window": {
+        "samples": 601,
+        "power_mean": 23.535058236272878,
+        "power_p90": 29.05,
+        "power_max": 49.59,
+        "util_mean": 66.17138103161398,
+        "util_p90": 96.0,
+        "mem_start_gib": 35.967918395996094,
+        "mem_min_gib": 35.8478889465332,
+        "mem_end_gib": 35.94871520996094
+      },
+      "gpu_arm": {
+        "samples": 661,
+        "power_mean": 22.369757942511345,
+        "power_p90": 27.71,
+        "power_max": 49.59,
+        "util_mean": 60.41754916792738,
+        "util_p90": 96.0,
+        "mem_start_gib": 38.45075988769531,
+        "mem_min_gib": 35.845924377441406,
+        "mem_end_gib": 38.39519119262695
+      },
+      "stt": {
+        "passes": [
+          [
+            "stt",
+            66
+          ]
+        ],
+        "n_total": 66,
+        "n_window": 61,
+        "n_final": 61,
+        "final_p50": 0.229857,
+        "final_p95": 0.412605,
+        "final_max": 0.549578,
+        "errors": 0,
+        "timeouts": 0,
+        "partial_p50": -5.6e-05,
+        "partial_p95": -2.2e-05,
+        "feed_chunk_late_p95_of_utt_p95": 0.301549,
+        "feed_overrun_p95": 0.207636
+      }
+    },
+    "no-stt": {
+      "times": {
+        "engine": "parakeet_stream arm=no-stt",
+        "load_started": "2026-09-05T14:27:20+00:00",
+        "load_ended": "2026-09-05T14:37:21+00:00",
+        "load_rc": "0",
+        "load_wall_s": "601"
+      },
+      "load": {
+        "int_p50": 0.742221,
+        "int_p95": 0.893562,
+        "int_decode_p50": 9.2505,
+        "amb_p50": 0.488687,
+        "scene_p50": 0.867279,
+        "floor_p50": 0.220244,
+        "floor_p95": 0.23338,
+        "floor_timeouts": 0,
+        "floor_requests": 18,
+        "int_n": 18,
+        "errors": 0,
+        "started": null,
+        "ended": null
+      },
+      "gpu_load_window": {
+        "samples": 601,
+        "power_mean": 21.889417637271215,
+        "power_p90": 29.78,
+        "power_max": 48.67,
+        "util_mean": 59.79034941763727,
+        "util_p90": 96.0,
+        "mem_start_gib": 38.39029312133789,
+        "mem_min_gib": 38.16470718383789,
+        "mem_end_gib": 38.36257553100586
+      },
+      "gpu_arm": {
+        "samples": 602,
+        "power_mean": 21.870996677740862,
+        "power_p90": 29.764,
+        "power_max": 48.67,
+        "util_mean": 59.691029900332225,
+        "util_p90": 96.0,
+        "mem_start_gib": 38.39675521850586,
+        "mem_min_gib": 38.16470718383789,
+        "mem_end_gib": 38.36257553100586
+      }
+    }
+  },
+  "nemo_speech_stream": {
+    "with-stt": {
+      "times": {
+        "engine": "nemo_speech_stream arm=with-stt",
+        "stt_started": "2026-09-05T13:52:33+00:00",
+        "stt_stopped": "2026-09-05T14:02:38+00:00",
+        "load_started": "2026-09-05T13:52:33+00:00",
+        "load_ended": "2026-09-05T14:02:33+00:00",
+        "load_rc": "0",
+        "load_wall_s": "600"
+      },
+      "load": {
+        "int_p50": 0.773791,
+        "int_p95": 1.107995,
+        "int_decode_p50": 9.07865,
+        "amb_p50": 0.520551,
+        "scene_p50": 0.913986,
+        "floor_p50": 0.226149,
+        "floor_p95": 0.250478,
+        "floor_timeouts": 0,
+        "floor_requests": 18,
+        "int_n": 18,
+        "errors": 0,
+        "started": null,
+        "ended": null
+      },
+      "gpu_load_window": {
+        "samples": 601,
+        "power_mean": 23.102545757071546,
+        "power_p90": 30.06,
+        "power_max": 51.94,
+        "util_mean": 62.40765391014975,
+        "util_p90": 96.0,
+        "mem_start_gib": 37.18454360961914,
+        "mem_min_gib": 37.069400787353516,
+        "mem_end_gib": 37.11709976196289
+      },
+      "gpu_arm": {
+        "samples": 661,
+        "power_mean": 21.98084720121029,
+        "power_p90": 29.37,
+        "power_max": 51.94,
+        "util_mean": 56.92738275340393,
+        "util_p90": 96.0,
+        "mem_start_gib": 38.455387115478516,
+        "mem_min_gib": 37.069400787353516,
+        "mem_end_gib": 38.3792610168457
+      },
+      "stt": {
+        "passes": [
+          [
+            "stt",
+            68
+          ]
+        ],
+        "n_total": 68,
+        "n_window": 63,
+        "n_final": 63,
+        "final_p50": 0.032715,
+        "final_p95": 0.048571,
+        "final_max": 0.088745,
+        "errors": 0,
+        "timeouts": 0,
+        "partial_p50": -2.2e-05,
+        "partial_p95": -1.7e-05,
+        "feed_chunk_late_p95_of_utt_p95": 0.108421,
+        "feed_overrun_p95": 0.017084
+      }
+    },
+    "no-stt": {
+      "times": {
+        "engine": "nemo_speech_stream arm=no-stt",
+        "load_started": "2026-09-05T14:03:39+00:00",
+        "load_ended": "2026-09-05T14:13:40+00:00",
+        "load_rc": "0",
+        "load_wall_s": "601"
+      },
+      "load": {
+        "int_p50": 0.740089,
+        "int_p95": 0.909979,
+        "int_decode_p50": 9.1521,
+        "amb_p50": 0.43803,
+        "scene_p50": 0.866316,
+        "floor_p50": 0.221311,
+        "floor_p95": 0.233337,
+        "floor_timeouts": 0,
+        "floor_requests": 18,
+        "int_n": 18,
+        "errors": 0,
+        "started": null,
+        "ended": null
+      },
+      "gpu_load_window": {
+        "samples": 601,
+        "power_mean": 21.985890183028285,
+        "power_p90": 28.88,
+        "power_max": 49.32,
+        "util_mean": 58.490848585690514,
+        "util_p90": 96.0,
+        "mem_start_gib": 38.429222106933594,
+        "mem_min_gib": 38.311527252197266,
+        "mem_end_gib": 38.343841552734375
+      },
+      "gpu_arm": {
+        "samples": 602,
+        "power_mean": 21.967109634551495,
+        "power_p90": 28.871,
+        "power_max": 49.32,
+        "util_mean": 58.3936877076412,
+        "util_p90": 96.0,
+        "mem_start_gib": 38.43162536621094,
+        "mem_min_gib": 38.311527252197266,
+        "mem_end_gib": 38.343841552734375
+      }
+    }
+  },
+  "parakeet_stream-run1": {
+    "with-stt": {
+      "times": {
+        "engine": "parakeet_stream arm=with-stt",
+        "stt_started": "2026-09-05T13:29:18+00:00",
+        "stt_stopped": "2026-09-05T13:39:23+00:00",
+        "load_started": "2026-09-05T13:29:18+00:00",
+        "load_ended": "2026-09-05T13:39:18+00:00",
+        "load_rc": "0",
+        "load_wall_s": "600"
+      },
+      "load": {
+        "int_p50": 0.997338,
+        "int_p95": 1.328089,
+        "int_decode_p50": 7.60865,
+        "amb_p50": 1.50619,
+        "scene_p50": 1.620603,
+        "floor_p50": 0.207717,
+        "floor_p95": 0.253929,
+        "floor_timeouts": 0,
+        "floor_requests": 18,
+        "int_n": 18,
+        "errors": 0,
+        "started": null,
+        "ended": null
+      },
+      "gpu_load_window": {
+        "samples": 601,
+        "power_mean": 27.588535773710483,
+        "power_p90": 48.38,
+        "power_max": 69.83,
+        "util_mean": 72.58901830282862,
+        "util_p90": 96.0,
+        "mem_start_gib": 36.180912017822266,
+        "mem_min_gib": 35.844093322753906,
+        "mem_end_gib": 35.935054779052734
+      },
+      "gpu_arm": {
+        "samples": 663,
+        "power_mean": 25.97003016591252,
+        "power_p90": 44.972,
+        "power_max": 69.83,
+        "util_mean": 66.10708898944193,
+        "util_p90": 96.0,
+        "mem_start_gib": 38.8050422668457,
+        "mem_min_gib": 35.844093322753906,
+        "mem_end_gib": 38.532676696777344
+      },
+      "stt": {
+        "passes": [
+          [
+            "stt",
+            66
+          ]
+        ],
+        "n_total": 66,
+        "n_window": 60,
+        "n_final": 60,
+        "final_p50": 0.23088,
+        "final_p95": 0.428594,
+        "final_max": 0.525315,
+        "errors": 0,
+        "timeouts": 0,
+        "partial_p50": -6.5e-05,
+        "partial_p95": -2.3e-05,
+        "feed_chunk_late_p95_of_utt_p95": 0.288127,
+        "feed_overrun_p95": 0.21323
+      }
+    },
+    "no-stt": {
+      "times": {
+        "engine": "parakeet_stream arm=no-stt",
+        "load_started": "2026-09-05T13:40:24+00:00",
+        "load_ended": "2026-09-05T13:50:25+00:00",
+        "load_rc": "0",
+        "load_wall_s": "601"
+      },
+      "load": {
+        "int_p50": 0.752074,
+        "int_p95": 1.022851,
+        "int_decode_p50": 9.47175,
+        "amb_p50": 0.487434,
+        "scene_p50": 0.861508,
+        "floor_p50": 0.224738,
+        "floor_p95": 0.23824,
+        "floor_timeouts": 0,
+        "floor_requests": 18,
+        "int_n": 18,
+        "errors": 0,
+        "started": null,
+        "ended": null
+      },
+      "gpu_load_window": {
+        "samples": 601,
+        "power_mean": 22.016073211314474,
+        "power_p90": 29.75,
+        "power_max": 48.95,
+        "util_mean": 60.25623960066556,
+        "util_p90": 96.0,
+        "mem_start_gib": 38.524532318115234,
+        "mem_min_gib": 38.34223937988281,
+        "mem_end_gib": 38.394676208496094
+      },
+      "gpu_arm": {
+        "samples": 602,
+        "power_mean": 21.997242524916945,
+        "power_p90": 29.729,
+        "power_max": 48.95,
+        "util_mean": 60.15614617940199,
+        "util_p90": 96.0,
+        "mem_start_gib": 38.53358840942383,
+        "mem_min_gib": 38.34223937988281,
+        "mem_end_gib": 38.394676208496094
+      }
+    }
+  }
+}
+
+======================================================================================================================
+engine               arm         intP50   intP95   flrP50   flrP95   decP50  pwr_mean   pwr_p90    memMin
+======================================================================================================================
+parakeet_stream      with-stt     0.810    1.002    0.226    0.245     8.24      23.5      29.1      35.8
+parakeet_stream      no-stt       0.742    0.894    0.220    0.233     9.25      21.9      29.8      38.2
+parakeet_stream      stt       stt final p50 0.230 p95 0.413  (n=61 in window, 66 total, passes [('stt', 66)], err 0)
+nemo_speech_stream   with-stt     0.774    1.108    0.226    0.250     9.08      23.1      30.1      37.1
+nemo_speech_stream   no-stt       0.740    0.910    0.221    0.233     9.15      22.0      28.9      38.3
+nemo_speech_stream   stt       stt final p50 0.033 p95 0.049  (n=63 in window, 68 total, passes [('stt', 68)], err 0)
+parakeet_stream-run1 with-stt     0.997    1.328    0.208    0.254     7.61      27.6      48.4      35.8
+parakeet_stream-run1 no-stt       0.752    1.023    0.225    0.238     9.47      22.0      29.8      38.3
+parakeet_stream-run1 stt       stt final p50 0.231 p95 0.429  (n=60 in window, 66 total, passes [('stt', 66)], err 0)
+======================================================================================================================

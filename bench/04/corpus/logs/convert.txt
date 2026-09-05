@@ -1,0 +1,23 @@
+$ python3 bench/04/corpus/flac2wav.py --backend libsndfile
+start: 2026-09-05T05:57:09+00:00
+manifest  /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv
+flac root /home/ryan/corpora/librispeech/test-clean
+wav dir   /home/ryan/corpora/librispeech/wav
+backend   libsndfile libsndfile-1.2.2
+   25/200  1284-1181-0004  7.15 s
+   50/200  2300-131720-0033  17.61 s
+   75/200  3570-5696-0010  7.57 s
+  100/200  4507-16021-0054  4.32 s
+  125/200  5639-40744-0034  13.05 s
+  150/200  6930-81414-0007  4.37 s
+  175/200  8224-274384-0006  6.81 s
+  200/200  908-31957-0023  8.52 s
+
+converted 200, already present 0, 200 rows total
+audio 1678.39 s (27.97 min), wall 0.22 s, 7541.9x realtime
+sha256 column filled in /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv
+
+real	0m0.259s
+user	0m0.207s
+sys	0m0.051s
+end: 2026-09-05T05:57:09+00:00

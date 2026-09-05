@@ -1,0 +1,16 @@
+[2026-09-05T13:51:38+00:00] === ARM with-stt, engine=nemo_speech_stream ===
+health A=200 B=200
+[2026-09-05T13:51:38+00:00] sampler 1 Hz -> /home/ryan/Repos/Hexapod/bench/04/runs/partD/nemo_speech_stream/with-stt/gpu.csv
+[2026-09-05T13:51:39+00:00] stt loop pid 3684386
+bench/04/runs/partD/run_part_d.sh: line 112: /home/ryan/Repos/Hexapod/bench/04/runs/partD/nemo_speech_stream/with-stt/stt/utterances.jsonl: No such file or directory
+[2026-09-05T13:52:33+00:00] stt reached 5 utterances
+[2026-09-05T13:52:33+00:00] starting load (600 s) -> /home/ryan/Repos/Hexapod/bench/04/runs/partD/nemo_speech_stream/with-stt/load
+[2026-09-05T14:02:33+00:00] load rc=0, 600 s
+[2026-09-05T14:02:33+00:00] stopping stt loop
+[2026-09-05T14:02:38+00:00] with-stt arm done
+[2026-09-05T14:02:38+00:00] 60 s idle
+[2026-09-05T14:03:38+00:00] === ARM no-stt, engine=nemo_speech_stream ===
+health A=200 B=200
+[2026-09-05T14:13:40+00:00] load rc=0, 601 s
+[2026-09-05T14:13:40+00:00] no-stt arm done
+[2026-09-05T14:13:40+00:00] === ENGINE nemo_speech_stream COMPLETE ===

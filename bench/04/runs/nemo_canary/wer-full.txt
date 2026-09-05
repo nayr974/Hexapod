@@ -1,0 +1,6 @@
+$ /home/ryan/venvs/nemo/bin/python /home/ryan/Repos/Hexapod/bench/04/wer.py --ref /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv --hyp /home/ryan/Repos/Hexapod/bench/04/runs/nemo_canary/hyps.tsv --out /home/ryan/Repos/Hexapod/bench/04/runs/nemo_canary/wer-full.csv
+ref  /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv (200 utterances)
+hyp  /home/ryan/Repos/Hexapod/bench/04/runs/nemo_canary/hyps.tsv (tsv)
+out  /home/ryan/Repos/Hexapod/bench/04/runs/nemo_canary/wer-full.csv
+hyp records: 200 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=all utts=200 N=4358 S=57 I=7 D=17 errors=81 WER=0.0186 (1.86%)

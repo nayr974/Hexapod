@@ -1,0 +1,374 @@
+OneLogger: Setting error_handling_strategy to DISABLE_QUIETLY_AND_REPORT_METRIC_ERROR for rank (rank=0) with OneLogger disabled. To override: explicitly set error_handling_strategy parameter.
+No exporters were provided. This means that no telemetry data will be collected.
+[NeMo I 2026-09-05 08:56:43 mixins:194] Tokenizer SentencePieceTokenizer initialized with 1024 tokens
+[NeMo W 2026-09-05 08:56:43 modelPT:175] If you intend to do training or fine-tuning, please call the ModelPT.setup_training_data() method and provide a valid configuration file to setup the train data loader.
+    Train config : 
+    use_lhotse: true
+    skip_missing_manifest_entries: true
+    input_cfg: null
+    tarred_audio_filepaths: null
+    manifest_filepath: null
+    sample_rate: 16000
+    shuffle: true
+    num_workers: 2
+    pin_memory: true
+    max_duration: 40.0
+    min_duration: 0.1
+    text_field: answer
+    batch_duration: null
+    use_bucketing: true
+    max_tps: null
+    bucket_duration_bins: null
+    bucket_batch_size: null
+    num_buckets: null
+    bucket_buffer_size: null
+    shuffle_buffer_size: null
+    augmentor: null
+    
+[NeMo W 2026-09-05 08:56:43 modelPT:182] If you intend to do validation, please call the ModelPT.setup_validation_data() or ModelPT.setup_multiple_validation_data() method and provide a valid configuration file to setup the validation data loader(s). 
+    Validation config : 
+    use_lhotse: true
+    manifest_filepath: /data/ASR/en/librispeech/test-other.json
+    sample_rate: 16000
+    batch_size: 32
+    shuffle: false
+    max_duration: 40.0
+    min_duration: 0.1
+    num_workers: 2
+    pin_memory: true
+    text_field: answer
+    tarred_audio_filepaths: null
+    
+[NeMo I 2026-09-05 08:56:50 rnnt_models:226] Using RNNT Loss : warprnnt_numba
+    Loss warprnnt_numba_kwargs: {'fastemit_lambda': 0.005, 'clamp': -1.0}
+[NeMo I 2026-09-05 08:56:50 rnnt_models:226] Using RNNT Loss : warprnnt_numba
+    Loss warprnnt_numba_kwargs: {'fastemit_lambda': 0.005, 'clamp': -1.0}
+[NeMo I 2026-09-05 08:56:50 rnnt_models:226] Using RNNT Loss : warprnnt_numba
+    Loss warprnnt_numba_kwargs: {'fastemit_lambda': 0.005, 'clamp': -1.0}
+[NeMo I 2026-09-05 08:57:03 save_restore_connector:287] Model EncDecRNNTBPEModel was successfully restored from /home/ryan/.cache/huggingface/hub/models--nvidia--nemotron-speech-streaming-en-0.6b/snapshots/ebe59e5a817142986528bbbee5dba8db7b38ed50/nemotron-speech-streaming-en-0.6b.nemo.
+[NeMo I 2026-09-05 08:57:04 rnnt_models:226] Using RNNT Loss : warprnnt_numba
+    Loss warprnnt_numba_kwargs: {'fastemit_lambda': 0.005, 'clamp': -1.0}
+[NeMo I 2026-09-05 08:57:04 rnnt_decoding:1032] Joint fused batch size <= 0; Will temporarily disable fused batch step in the Joint.
+[NeMo I 2026-09-05 08:57:04 rnnt_bpe_models:436] Changed decoding strategy to 
+    model_type: rnnt
+    strategy: greedy
+    compute_hypothesis_token_set: false
+    preserve_alignments: false
+    tdt_include_token_duration: null
+    confidence_cfg:
+      preserve_frame_confidence: false
+      preserve_token_confidence: false
+      preserve_word_confidence: false
+      exclude_blank: true
+      aggregation: min
+      tdt_include_duration: false
+      method_cfg:
+        name: entropy
+        entropy_type: tsallis
+        alpha: 0.33
+        entropy_norm: exp
+        temperature: DEPRECATED
+    fused_batch_size: -1
+    compute_timestamps: null
+    compute_langs: false
+    word_seperator: ' '
+    segment_seperators:
+    - .
+    - '!'
+    - '?'
+    segment_gap_threshold: null
+    rnnt_timestamp_type: all
+    greedy:
+      max_symbols_per_step: 10
+      preserve_alignments: false
+      preserve_frame_confidence: false
+      tdt_include_token_duration: false
+      tdt_include_duration_confidence: false
+      confidence_method_cfg:
+        name: entropy
+        entropy_type: tsallis
+        alpha: 0.33
+        entropy_norm: exp
+        temperature: DEPRECATED
+      loop_labels: true
+      use_cuda_graph_decoder: true
+      ngram_lm_model: null
+      ngram_lm_alpha: 0.0
+      boosting_tree:
+        model_path: null
+        key_phrases_file: null
+        key_phrases_list: null
+        key_phrase_items_list: null
+        context_score: 1.0
+        depth_scaling: 2.0
+        unk_score: 0.0
+        final_eos_score: 1.0
+        score_per_phrase: 0.0
+        source_lang: en
+        use_triton: true
+        uniform_weights: false
+        use_bpe_dropout: false
+        num_of_transcriptions: 5
+        bpe_alpha: 0.3
+      boosting_tree_alpha: 0.0
+      enable_per_stream_biasing: false
+      max_symbols: 10
+    beam:
+      beam_size: 2
+      search_type: default
+      score_norm: true
+      return_best_hypothesis: false
+      tsd_max_sym_exp_per_step: 50
+      alsd_max_target_len: 2.0
+      nsc_max_timesteps_expansion: 1
+      nsc_prefix_alpha: 1
+      maes_num_steps: 2
+      maes_prefix_alpha: 1
+      maes_expansion_gamma: 2.3
+      maes_expansion_beta: 2
+      language_model: null
+      softmax_temperature: 1.0
+      preserve_alignments: false
+      ngram_lm_model: null
+      ngram_lm_alpha: 0.0
+      boosting_tree:
+        model_path: null
+        key_phrases_file: null
+        key_phrases_list: null
+        key_phrase_items_list: null
+        context_score: 1.0
+        depth_scaling: 2.0
+        unk_score: 0.0
+        final_eos_score: 1.0
+        score_per_phrase: 0.0
+        source_lang: en
+        use_triton: true
+        uniform_weights: false
+        use_bpe_dropout: false
+        num_of_transcriptions: 5
+        bpe_alpha: 0.3
+      boosting_tree_alpha: 0.0
+      hat_subtract_ilm: false
+      hat_ilm_weight: 0.0
+      max_symbols_per_step: 10
+      blank_lm_score_mode: LM_WEIGHTED_FULL
+      pruning_mode: LATE
+      allow_cuda_graphs: true
+      tsd_max_sym_exp: 50
+    temperature: 1.0
+    durations: []
+    big_blank_durations: []
+    strip_lang_tags: false
+    lang_tag_pattern: null
+    
+[2026-09-05T08:57:04+00:00] engine=nemo adapter=adapters/nemo_cache_aware.py streaming=True rows=200 subset=all gap=1.0s chunk=80ms out=/home/ryan/Repos/Hexapod/bench/04/runs/nemo-att70x1
+    1/200 1089-134686-0006       audio 10.55s feed 10.56s partials  29 final 0.049s eou -
+    2/200 1089-134686-0012       audio 11.64s feed 11.64s partials  36 final 0.045s eou -
+    3/200 1089-134686-0015       audio  5.82s feed  5.82s partials  19 final 0.024s eou -
+    4/200 1089-134686-0037       audio  5.21s feed  5.21s partials  16 final 0.024s eou -
+    5/200 1089-134691-0012       audio 15.03s feed 15.03s partials  52 final 0.045s eou -
+    6/200 1188-133604-0001       audio  9.04s feed  9.04s partials  26 final 0.024s eou -
+    7/200 1188-133604-0002       audio 17.96s feed 17.96s partials  59 final 0.048s eou -
+    8/200 1188-133604-0027       audio 11.24s feed 11.25s partials  29 final 0.025s eou -
+    9/200 1188-133604-0036       audio  7.97s feed  7.97s partials  26 final 0.045s eou -
+   10/200 1188-133604-0037       audio 14.51s feed 14.51s partials  50 final 0.045s eou -
+   11/200 121-121726-0006        audio  3.90s feed  3.90s partials   7 final 0.025s eou -
+   12/200 121-123859-0000        audio 17.39s feed 17.39s partials  41 final 0.045s eou -
+   13/200 121-127105-0005        audio  5.82s feed  5.82s partials  17 final 0.031s eou -
+   14/200 121-127105-0007        audio  5.79s feed  5.79s partials  16 final 0.024s eou -
+   15/200 121-127105-0032        audio  3.17s feed  3.17s partials  10 final 0.045s eou -
+   16/200 1221-135766-0003       audio 13.72s feed 13.72s partials  47 final 0.073s eou -
+   17/200 1221-135766-0006       audio 11.41s feed 11.42s partials  36 final 0.024s eou -
+   18/200 1221-135766-0011       audio 21.34s feed 21.35s partials  68 final 0.025s eou -
+   19/200 1221-135767-0008       audio  3.10s feed  3.10s partials  10 final 0.025s eou -
+   20/200 1221-135767-0017       audio 16.72s feed 16.72s partials  56 final 0.024s eou -
+   21/200 1284-1180-0005         audio  6.55s feed  6.55s partials  20 final 0.046s eou -
+   22/200 1284-1180-0012         audio  4.88s feed  4.88s partials  14 final 0.024s eou -
+   23/200 1284-1180-0032         audio  5.78s feed  5.78s partials  21 final 0.026s eou -
+   24/200 1284-1181-0002         audio  3.83s feed  3.84s partials  14 final 0.044s eou -
+   25/200 1284-1181-0004         audio  7.15s feed  7.15s partials  21 final 0.046s eou -
+   26/200 1320-122612-0013       audio  6.55s feed  6.55s partials  21 final 0.045s eou -
+   27/200 1320-122617-0000       audio  7.83s feed  7.84s partials  25 final 0.045s eou -
+   28/200 1320-122617-0010       audio 10.00s feed 10.00s partials  30 final 0.043s eou -
+   29/200 1320-122617-0015       audio  5.12s feed  5.13s partials  16 final 0.041s eou -
+   30/200 1320-122617-0018       audio  9.70s feed  9.70s partials  35 final 0.024s eou -
+   31/200 1580-141083-0005       audio  2.75s feed  2.75s partials   8 final 0.025s eou -
+   32/200 1580-141083-0008       audio  4.30s feed  4.31s partials  15 final 0.045s eou -
+   33/200 1580-141083-0029       audio 10.05s feed 10.06s partials  35 final 0.076s eou -
+   34/200 1580-141083-0051       audio  1.98s feed  1.98s partials   6 final 0.025s eou -
+   35/200 1580-141084-0016       audio  5.96s feed  5.96s partials  26 final 0.027s eou -
+   36/200 1995-1826-0004         audio  3.04s feed  3.04s partials   8 final 0.045s eou -
+   37/200 1995-1836-0013         audio  5.30s feed  5.30s partials  18 final 0.031s eou -
+   38/200 1995-1836-0014         audio  9.04s feed  9.05s partials  34 final 0.024s eou -
+   39/200 1995-1837-0008         audio  1.96s feed  1.96s partials   7 final 0.025s eou -
+   40/200 1995-1837-0023         audio 16.96s feed 16.97s partials  55 final 0.040s eou -
+   41/200 2094-142345-0006       audio 13.82s feed 13.82s partials  40 final 0.024s eou -
+   42/200 2094-142345-0011       audio 16.26s feed 16.26s partials  47 final 0.070s eou -
+   43/200 2094-142345-0016       audio  2.26s feed  2.26s partials   4 final 0.026s eou -
+   44/200 2094-142345-0041       audio  1.42s feed  1.42s partials   3 final 0.076s eou -
+   45/200 2094-142345-0059       audio 10.01s feed 10.01s partials  36 final 0.024s eou -
+   46/200 2300-131720-0013       audio 13.89s feed 13.89s partials  48 final 0.046s eou -
+   47/200 2300-131720-0017       audio 19.91s feed 19.92s partials  59 final 0.024s eou -
+   48/200 2300-131720-0031       audio 16.59s feed 16.59s partials  51 final 0.046s eou -
+   49/200 2300-131720-0032       audio 11.69s feed 11.69s partials  36 final 0.042s eou -
+   50/200 2300-131720-0033       audio 17.61s feed 17.61s partials  50 final 0.041s eou -
+   51/200 237-126133-0005        audio  6.51s feed  6.51s partials  22 final 0.046s eou -
+   52/200 237-134493-0000        audio  4.11s feed  4.11s partials  12 final 0.045s eou -
+   53/200 237-134493-0003        audio 12.77s feed 12.77s partials  44 final 0.044s eou -
+   54/200 237-134493-0012        audio  3.66s feed  3.66s partials  14 final 0.045s eou -
+   55/200 237-134500-0038        audio  2.44s feed  2.44s partials   7 final 0.024s eou -
+   56/200 260-123286-0004        audio  3.46s feed  3.47s partials   8 final 0.070s eou -
+   57/200 260-123286-0007        audio  4.55s feed  4.55s partials  13 final 0.025s eou -
+   58/200 260-123286-0016        audio  7.00s feed  7.00s partials  22 final 0.049s eou -
+   59/200 260-123286-0028        audio  7.46s feed  7.47s partials  22 final 0.045s eou -
+   60/200 260-123440-0011        audio  4.87s feed  4.87s partials  18 final 0.024s eou -
+   61/200 2830-3980-0007         audio 10.19s feed 10.19s partials  35 final 0.045s eou -
+   62/200 2830-3980-0043         audio  1.98s feed  1.98s partials   5 final 0.034s eou -
+   63/200 2830-3980-0048         audio 10.44s feed 10.44s partials  33 final 0.045s eou -
+   64/200 2830-3980-0049         audio  3.42s feed  3.42s partials  11 final 0.025s eou -
+   65/200 2830-3980-0063         audio  5.42s feed  5.42s partials  16 final 0.044s eou -
+   66/200 2961-960-0001          audio  8.25s feed  8.25s partials  24 final 0.044s eou -
+   67/200 2961-960-0005          audio 10.36s feed 10.36s partials  33 final 0.045s eou -
+   68/200 2961-961-0001          audio  9.19s feed  9.19s partials  27 final 0.025s eou -
+   69/200 2961-961-0002          audio 19.99s feed 19.99s partials  69 final 0.046s eou -
+   70/200 2961-961-0012          audio 13.02s feed 13.02s partials  36 final 0.025s eou -
+   71/200 3570-5694-0005         audio  8.40s feed  8.41s partials  27 final 0.023s eou -
+   72/200 3570-5695-0001         audio 14.71s feed 14.72s partials  52 final 0.046s eou -
+   73/200 3570-5695-0012         audio 14.76s feed 14.76s partials  60 final 0.025s eou -
+   74/200 3570-5695-0014         audio 10.54s feed 10.54s partials  46 final 0.046s eou -
+   75/200 3570-5696-0010         audio  7.57s feed  7.57s partials  27 final 0.025s eou -
+   76/200 3575-170457-0025       audio  9.21s feed  9.21s partials  31 final 0.025s eou -
+   77/200 3575-170457-0029       audio  6.05s feed  6.06s partials  21 final 0.046s eou -
+   78/200 3575-170457-0036       audio 28.27s feed 28.27s partials  82 final 0.048s eou -
+   79/200 3575-170457-0041       audio 14.01s feed 14.01s partials  51 final 0.024s eou -
+   80/200 3575-170457-0042       audio 12.21s feed 12.21s partials  40 final 0.025s eou -
+   81/200 3729-6852-0012         audio  2.86s feed  2.86s partials   7 final 0.045s eou -
+   82/200 3729-6852-0018         audio  6.21s feed  6.21s partials  15 final 0.046s eou -
+   83/200 3729-6852-0026         audio  4.69s feed  4.69s partials  15 final 0.025s eou -
+   84/200 3729-6852-0036         audio  5.24s feed  5.24s partials  12 final 0.075s eou -
+   85/200 3729-6852-0042         audio 15.16s feed 15.17s partials  44 final 0.045s eou -
+   86/200 4077-13751-0002        audio  9.75s feed  9.75s partials  31 final 0.048s eou -
+   87/200 4077-13751-0009        audio 12.15s feed 12.15s partials  36 final 0.045s eou -
+   88/200 4077-13751-0019        audio  2.92s feed  2.92s partials  11 final 0.024s eou -
+   89/200 4077-13754-0004        audio  4.99s feed  4.99s partials  17 final 0.025s eou -
+   90/200 4077-13754-0012        audio 22.09s feed 22.10s partials  72 final 0.034s eou -
+   91/200 4446-2271-0008         audio  5.50s feed  5.50s partials  24 final 0.024s eou -
+   92/200 4446-2271-0014         audio  5.34s feed  5.34s partials  19 final 0.025s eou -
+   93/200 4446-2273-0001         audio  4.66s feed  4.66s partials  19 final 0.027s eou -
+   94/200 4446-2273-0004         audio  5.43s feed  5.44s partials  21 final 0.048s eou -
+   95/200 4446-2275-0044         audio  2.62s feed  2.62s partials   9 final 0.025s eou -
+   96/200 4507-16021-0003        audio  4.89s feed  4.90s partials  11 final 0.025s eou -
+   97/200 4507-16021-0005        audio  4.21s feed  4.21s partials  10 final 0.024s eou -
+   98/200 4507-16021-0046        audio  4.59s feed  4.59s partials  11 final 0.045s eou -
+   99/200 4507-16021-0052        audio  6.28s feed  6.28s partials  14 final 0.024s eou -
+  100/200 4507-16021-0054        audio  4.32s feed  4.32s partials  10 final 0.078s eou -
+  101/200 4970-29093-0001        audio 11.92s feed 11.92s partials  35 final 0.024s eou -
+  102/200 4970-29093-0007        audio  7.00s feed  7.00s partials  23 final 0.045s eou -
+  103/200 4970-29093-0018        audio  9.71s feed  9.72s partials  35 final 0.046s eou -
+  104/200 4970-29095-0034        audio  5.81s feed  5.81s partials  16 final 0.024s eou -
+  105/200 4970-29095-0037        audio  6.88s feed  6.89s partials  20 final 0.040s eou -
+  106/200 4992-23283-0007        audio  4.04s feed  4.05s partials  13 final 0.037s eou -
+  107/200 4992-23283-0019        audio  6.58s feed  6.59s partials  21 final 0.058s eou -
+  108/200 4992-41797-0013        audio  9.80s feed  9.80s partials  32 final 0.045s eou -
+  109/200 4992-41797-0020        audio  7.49s feed  7.49s partials  25 final 0.045s eou -
+  110/200 4992-41806-0011        audio  7.84s feed  7.84s partials  25 final 0.078s eou -
+  111/200 5105-28233-0006        audio  5.50s feed  5.51s partials  18 final 0.025s eou -
+  112/200 5105-28240-0005        audio  7.40s feed  7.40s partials  25 final 0.046s eou -
+  113/200 5105-28240-0009        audio 11.65s feed 11.65s partials  38 final 0.045s eou -
+  114/200 5105-28240-0022        audio  4.72s feed  4.73s partials  19 final 0.042s eou -
+  115/200 5105-28241-0000        audio  6.46s feed  6.46s partials  24 final 0.024s eou -
+  116/200 5142-33396-0011        audio  3.52s feed  3.52s partials  13 final 0.046s eou -
+  117/200 5142-33396-0036        audio  4.26s feed  4.26s partials  16 final 0.046s eou -
+  118/200 5142-33396-0051        audio  5.57s feed  5.57s partials  22 final 0.047s eou -
+  119/200 5142-36377-0010        audio  4.29s feed  4.30s partials  15 final 0.046s eou -
+  120/200 5142-36377-0022        audio 11.24s feed 11.25s partials  50 final 0.026s eou -
+  121/200 5639-40744-0009        audio  2.38s feed  2.38s partials   9 final 0.045s eou -
+  122/200 5639-40744-0017        audio  5.88s feed  5.88s partials  24 final 0.045s eou -
+  123/200 5639-40744-0027        audio 23.26s feed 23.26s partials  75 final 0.028s eou -
+  124/200 5639-40744-0032        audio 17.43s feed 17.43s partials  55 final 0.045s eou -
+  125/200 5639-40744-0034        audio 13.05s feed 13.06s partials  42 final 0.024s eou -
+  126/200 5683-32865-0011        audio  6.36s feed  6.36s partials  20 final 0.045s eou -
+  127/200 5683-32865-0014        audio  2.62s feed  2.62s partials   9 final 0.035s eou -
+  128/200 5683-32866-0012        audio  8.26s feed  8.26s partials  23 final 0.070s eou -
+  129/200 5683-32866-0018        audio  5.46s feed  5.46s partials  18 final 0.034s eou -
+  130/200 5683-32866-0024        audio  9.86s feed  9.86s partials  35 final 0.025s eou -
+  131/200 61-70968-0010          audio  8.29s feed  8.30s partials  31 final 0.045s eou -
+  132/200 61-70968-0034          audio  4.23s feed  4.23s partials  13 final 0.024s eou -
+  133/200 61-70970-0011          audio  6.08s feed  6.08s partials  18 final 0.045s eou -
+  134/200 61-70970-0012          audio  3.13s feed  3.14s partials  11 final 0.047s eou -
+  135/200 61-70970-0028          audio  6.55s feed  6.55s partials  24 final 0.045s eou -
+  136/200 672-122797-0000        audio  4.07s feed  4.07s partials  10 final 0.027s eou -
+  137/200 672-122797-0021        audio  4.15s feed  4.15s partials  14 final 0.077s eou -
+  138/200 672-122797-0027        audio  4.79s feed  4.79s partials  15 final 0.049s eou -
+  139/200 672-122797-0042        audio 15.31s feed 15.31s partials  30 final 0.045s eou -
+  140/200 672-122797-0074        audio  8.73s feed  8.73s partials  12 final 0.024s eou -
+  141/200 6829-68769-0003        audio  4.21s feed  4.22s partials  14 final 0.025s eou -
+  142/200 6829-68769-0022        audio  4.12s feed  4.12s partials  16 final 0.046s eou -
+  143/200 6829-68769-0028        audio  3.29s feed  3.29s partials  12 final 0.025s eou -
+  144/200 6829-68769-0050        audio  2.92s feed  2.92s partials  11 final 0.024s eou -
+  145/200 6829-68771-0013        audio  7.19s feed  7.19s partials  21 final 0.078s eou -
+  146/200 6930-75918-0006        audio  5.85s feed  5.85s partials  22 final 0.025s eou -
+  147/200 6930-75918-0012        audio  1.94s feed  1.94s partials   5 final 0.029s eou -
+  148/200 6930-76324-0000        audio  3.02s feed  3.03s partials   7 final 0.077s eou -
+  149/200 6930-76324-0024        audio  4.05s feed  4.05s partials  14 final 0.024s eou -
+  150/200 6930-81414-0007        audio  4.37s feed  4.37s partials  11 final 0.041s eou -
+  151/200 7021-79730-0004        audio 17.95s feed 17.95s partials  55 final 0.024s eou -
+  152/200 7021-79730-0008        audio 11.77s feed 11.77s partials  28 final 0.024s eou -
+  153/200 7021-85628-0005        audio  5.01s feed  5.02s partials  15 final 0.025s eou -
+  154/200 7021-85628-0015        audio 11.54s feed 11.55s partials  32 final 0.024s eou -
+  155/200 7021-85628-0022        audio  5.14s feed  5.15s partials  16 final 0.024s eou -
+  156/200 7127-75946-0001        audio  2.17s feed  2.17s partials   3 final 0.024s eou -
+  157/200 7127-75946-0026        audio 20.15s feed 20.15s partials  67 final 0.045s eou -
+  158/200 7127-75947-0021        audio  4.00s feed  4.00s partials  14 final 0.045s eou -
+  159/200 7127-75947-0031        audio  1.92s feed  1.92s partials   5 final 0.046s eou -
+  160/200 7127-75947-0037        audio  8.82s feed  8.83s partials  30 final 0.024s eou -
+  161/200 7176-88083-0003        audio  7.60s feed  7.60s partials  25 final 0.024s eou -
+  162/200 7176-88083-0014        audio  4.67s feed  4.67s partials  18 final 0.024s eou -
+  163/200 7176-92135-0002        audio  3.42s feed  3.42s partials  13 final 0.024s eou -
+  164/200 7176-92135-0027        audio  2.83s feed  2.84s partials  10 final 0.046s eou -
+  165/200 7176-92135-0041        audio  4.94s feed  4.94s partials  17 final 0.046s eou -
+  166/200 7729-102255-0006       audio 17.00s feed 17.01s partials  51 final 0.025s eou -
+  167/200 7729-102255-0021       audio  7.93s feed  7.93s partials  26 final 0.024s eou -
+  168/200 7729-102255-0022       audio 11.79s feed 11.80s partials  36 final 0.044s eou -
+  169/200 7729-102255-0025       audio  5.49s feed  5.49s partials  12 final 0.042s eou -
+  170/200 7729-102255-0030       audio  7.25s feed  7.25s partials  20 final 0.026s eou -
+  171/200 8224-274381-0007       audio 10.09s feed 10.09s partials  25 final 0.044s eou -
+  172/200 8224-274381-0009       audio 28.41s feed 28.41s partials  75 final 0.025s eou -
+  173/200 8224-274381-0015       audio 12.65s feed 12.66s partials  33 final 0.032s eou -
+  174/200 8224-274381-0017       audio 17.82s feed 17.83s partials  50 final 0.024s eou -
+  175/200 8224-274384-0006       audio  6.81s feed  6.81s partials  15 final 0.024s eou -
+  176/200 8230-279154-0009       audio 16.91s feed 16.91s partials  48 final 0.046s eou -
+  177/200 8230-279154-0017       audio  7.93s feed  7.93s partials  25 final 0.045s eou -
+  178/200 8230-279154-0031       audio 12.66s feed 12.67s partials  41 final 0.025s eou -
+  179/200 8230-279154-0036       audio  3.23s feed  3.24s partials   7 final 0.025s eou -
+  180/200 8230-279154-0041       audio 14.95s feed 14.95s partials  43 final 0.025s eou -
+  181/200 8455-210777-0001       audio 18.12s feed 18.13s partials  66 final 0.042s eou -
+  182/200 8455-210777-0029       audio  3.08s feed  3.09s partials   8 final 0.025s eou -
+  183/200 8455-210777-0051       audio 13.96s feed 13.96s partials  48 final 0.025s eou -
+  184/200 8455-210777-0054       audio  2.52s feed  2.52s partials   7 final 0.046s eou -
+  185/200 8455-210777-0065       audio  3.92s feed  3.92s partials  16 final 0.024s eou -
+  186/200 8463-287645-0003       audio  7.91s feed  7.91s partials  25 final 0.033s eou -
+  187/200 8463-294825-0004       audio  3.68s feed  3.68s partials  12 final 0.045s eou -
+  188/200 8463-294825-0007       audio 21.05s feed 21.05s partials  66 final 0.024s eou -
+  189/200 8463-294825-0013       audio 17.64s feed 17.64s partials  58 final 0.024s eou -
+  190/200 8463-294828-0013       audio  7.20s feed  7.20s partials  25 final 0.046s eou -
+  191/200 8555-284447-0009       audio  3.27s feed  3.28s partials  10 final 0.041s eou -
+  192/200 8555-284447-0019       audio 10.28s feed 10.28s partials  37 final 0.026s eou -
+  193/200 8555-284449-0007       audio  9.31s feed  9.31s partials  28 final 0.025s eou -
+  194/200 8555-292519-0002       audio  1.81s feed  1.81s partials   2 final 0.042s eou -
+  195/200 8555-292519-0009       audio 17.96s feed 17.97s partials  53 final 0.025s eou -
+  196/200 908-157963-0002        audio  2.75s feed  2.76s partials   7 final 0.024s eou -
+  197/200 908-31957-0006         audio  5.89s feed  5.89s partials  14 final 0.044s eou -
+  198/200 908-31957-0011         audio  2.33s feed  2.34s partials   4 final 0.047s eou -
+  199/200 908-31957-0019         audio  9.54s feed  9.54s partials  23 final 0.045s eou -
+  200/200 908-31957-0023         audio  8.52s feed  8.52s partials  20 final 0.024s eou -
+engine            nemo (adapters/nemo_cache_aware.py)
+utterances        200 (ok 200, error 0, timed out 0, finals 200, partial events 5259)
+audio             1678.4 s fed, run wall 1897.5 s
+partial latency   p50 0.024s  p95 0.063s  (n=5259, mean 0.030s, max 0.078s)
+final latency     p50 0.040s  p95 0.070s  (n=200, mean 0.037s, max 0.078s)
+EOU latency       n/a
+pacing            feed overrun p50 0.000s p95 0.001s max 0.002s; worst chunk late p95 0.002s max 0.098s
+hyps              200 rows -> /home/ryan/Repos/Hexapod/bench/04/runs/nemo-att70x1/hyps.tsv
+jsonl             /home/ryan/Repos/Hexapod/bench/04/runs/nemo-att70x1/utterances.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/04/runs/nemo-att70x1/summary.json

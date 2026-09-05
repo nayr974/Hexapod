@@ -1,0 +1,95 @@
+{
+  "schema": "bench04-stream-summary/1",
+  "counts": {
+    "utterances": 200,
+    "ok": 200,
+    "error": 0,
+    "timed_out": 0,
+    "with_final": 200,
+    "partial_events": 0
+  },
+  "audio_s_total": 1678.395,
+  "streaming": false,
+  "eou_seen": false,
+  "metrics": {
+    "partial_latency_s": "n/a",
+    "final_latency_s": {
+      "n": 200,
+      "p50": 0.207623,
+      "p95": 0.29449,
+      "mean": 0.220436,
+      "min": 0.155643,
+      "max": 0.783124
+    },
+    "eou_latency_s": "n/a",
+    "pacing": {
+      "feed_overrun_s": {
+        "n": 200,
+        "p50": 0.000182,
+        "p95": 0.000785,
+        "mean": 0.000282,
+        "min": 3.5e-05,
+        "max": 0.001023
+      },
+      "chunk_late_s_max": {
+        "n": 200,
+        "p50": 0.001036,
+        "p95": 0.001462,
+        "mean": 0.001061,
+        "min": 0.000295,
+        "max": 0.00247
+      }
+    }
+  },
+  "engine": "ct2",
+  "adapter_module": "adapters/ctranslate2_whisper.py",
+  "adapter": {
+    "name": "ct2_whisper",
+    "class": "CTranslate2WhisperAdapter",
+    "module": "adapters.ctranslate2_whisper",
+    "streaming": false,
+    "emits_eou": false,
+    "version": "ctranslate2 4.8.2 / faster-whisper 1.2.1 / mobiuslabsgmbh/faster-whisper-large-v3-turbo@0a363e9161cb / float16",
+    "opts": {},
+    "model": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+    "revision": "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+    "compute_type": "float16",
+    "device": "cuda",
+    "device_index": 0,
+    "beam_size": 1,
+    "language": "en",
+    "vad_filter": false,
+    "temperature": 0.0,
+    "batch_only": true,
+    "note": "Whisper is an offline encoder-decoder over a 30 s window: no streaming API, no partials, no endpoint signal. Partial and EOU metrics are n/a by construction."
+  },
+  "emits_eou_declared": false,
+  "manifest": "/home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv",
+  "subset": "all",
+  "limit": null,
+  "gap_s": 1.0,
+  "chunk_ms": 80,
+  "poll_ms": 5.0,
+  "final_timeout_s": 30.0,
+  "started_iso": "2026-09-05T11:09:28+00:00",
+  "ended_iso": "2026-09-05T11:41:40+00:00",
+  "wall_s": 1931.78,
+  "load_s": 2.439,
+  "host": "gx10-1",
+  "python": "3.12.14",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/04/stream_feed.py",
+    "--engine",
+    "ct2",
+    "--manifest",
+    "/home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/ct2",
+    "--hyp-out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/ct2/hyps.tsv"
+  ],
+  "note": null,
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/04/runs/ct2/utterances.jsonl",
+  "hyps": "/home/ryan/Repos/Hexapod/bench/04/runs/ct2/hyps.tsv"
+}

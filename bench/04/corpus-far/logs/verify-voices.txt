@@ -1,0 +1,5 @@
+corpus    voices
+manifest  /home/ryan/Repos/Hexapod/bench/04/corpus-far/voices/manifest.tsv (200 rows)
+wav dir   /home/ryan/corpora/voices/wav
+verified 200 rows: 0 missing, 0 sha256 mismatches, 0 format mismatches, 0 duration mismatches
+total audio 3144.03 s (52.40 min)

@@ -1,0 +1,11 @@
+=== bench/04/logs/completions.txt: one 8-token completion per tier, with usage ===
+when: 2026-09-05T05:58:31+00:00
+
+$ curl -s http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/json' -d '{"model":"tier-a","messages":[{"role":"user","content":"Say hello in one short sentence."}],"max_tokens":8,"temperature":0.0,"chat_template_kwargs":{"enable_thinking":false}}'
+{"id":"chatcmpl-8daadda3d704a310","object":"chat.completion","created":1788587911,"model":"tier-a","choices":[{"index":0,"message":{"role":"assistant","content":"Hello!","refusal":null,"annotations":null,"audio":null,"function_call":null,"reasoning":null},"logprobs":null,"finish_reason":"stop","stop_reason":null,"token_ids":null,"routed_experts":null}],"service_tier":null,"system_fingerprint":"vllm-0.28.0-91639efa","usage":{"prompt_tokens":19,"total_tokens":22,"completion_tokens":3,"prompt_tokens_details":{"cached_tokens":0,"created_cache_tokens":0,"multimodal_tokens":null},"completion_tokens_details":{"reasoning_tokens":0}},"prompt_logprobs":null,"prompt_token_ids":null,"prompt_text":null,"kv_transfer_params":null,"ec_transfer_params":null,"metrics":null}
+wall: .303508230 s
+
+$ curl -s http://127.0.0.1:8004/v1/chat/completions -H 'Content-Type: application/json' -d '{"model":"tier-b","messages":[{"role":"user","content":"Say hello in one short sentence."}],"max_tokens":8,"temperature":0.0,"chat_template_kwargs":{"enable_thinking":false}}'
+{"id":"chatcmpl-9917fba116dc38f7","object":"chat.completion","created":1788587911,"model":"tier-b","choices":[{"index":0,"message":{"role":"assistant","content":"Hello!","refusal":null,"annotations":null,"audio":null,"function_call":null,"reasoning":null},"logprobs":null,"finish_reason":"stop","stop_reason":null,"token_ids":null,"routed_experts":null}],"service_tier":null,"system_fingerprint":"vllm-0.28.0-5352e545","usage":{"prompt_tokens":19,"total_tokens":22,"completion_tokens":3,"prompt_tokens_details":{"cached_tokens":0,"created_cache_tokens":0,"multimodal_tokens":null},"completion_tokens_details":{"reasoning_tokens":0}},"prompt_logprobs":null,"prompt_token_ids":null,"prompt_text":null,"kv_transfer_params":null,"ec_transfer_params":null,"metrics":null}
+wall: .244338162 s
+=== done 2026-09-05T05:58:31+00:00 ===

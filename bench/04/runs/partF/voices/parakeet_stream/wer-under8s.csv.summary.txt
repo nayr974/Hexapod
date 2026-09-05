@@ -1,0 +1,4 @@
+ref /home/ryan/Repos/Hexapod/bench/04/corpus-far/voices/manifest.tsv
+hyp /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/parakeet_stream/hyps.tsv (tsv)
+hyp records: 200 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=under_8s utts=3 N=36 S=3 I=0 D=0 errors=3 WER=0.0833 (8.33%)

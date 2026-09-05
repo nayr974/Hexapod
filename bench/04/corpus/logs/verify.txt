@@ -1,0 +1,14 @@
+$ python3 bench/04/corpus/flac2wav.py --verify
+start: 2026-09-05T05:57:50+00:00
+manifest  /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv
+flac root /home/ryan/corpora/librispeech/test-clean
+wav dir   /home/ryan/corpora/librispeech/wav
+backend   libsndfile libsndfile-1.2.2
+verified 200 rows: 0 missing, 0 sha256 mismatches, 0 PCM MD5 mismatches
+total audio 1678.39 s (27.97 min)
+
+real	0m0.201s
+user	0m0.150s
+sys	0m0.030s
+exit=0
+end: 2026-09-05T05:57:50+00:00

@@ -1,0 +1,84 @@
+{
+  "schema": "bench04-stream-summary/1",
+  "counts": {
+    "utterances": 200,
+    "ok": 200,
+    "error": 0,
+    "timed_out": 0,
+    "with_final": 200,
+    "partial_events": 0
+  },
+  "audio_s_total": 1678.395,
+  "streaming": false,
+  "eou_seen": false,
+  "metrics": {
+    "partial_latency_s": "n/a",
+    "final_latency_s": {
+      "n": 200,
+      "p50": 0.041707,
+      "p95": 0.095871,
+      "mean": 0.049213,
+      "min": 0.018699,
+      "max": 0.258957
+    },
+    "eou_latency_s": "n/a",
+    "pacing": {
+      "feed_overrun_s": {
+        "n": 200,
+        "p50": 0.000179,
+        "p95": 0.00079,
+        "mean": 0.000283,
+        "min": 3.8e-05,
+        "max": 0.001165
+      },
+      "chunk_late_s_max": {
+        "n": 200,
+        "p50": 0.001049,
+        "p95": 0.001564,
+        "mean": 0.001086,
+        "min": 0.000578,
+        "max": 0.003575
+      }
+    }
+  },
+  "engine": "parakeet_tdt",
+  "adapter_module": "adapters/parakeet_tdt.py",
+  "adapter": {
+    "name": "parakeet_tdt",
+    "class": "ParakeetTDT",
+    "module": "adapters.parakeet_cpp",
+    "streaming": false,
+    "emits_eou": false,
+    "version": "parakeet.cpp e75de9b6b9b6 | tdt-0.6b-v2-f16.gguf | CUDA0",
+    "opts": {}
+  },
+  "emits_eou_declared": false,
+  "manifest": "/home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv",
+  "subset": "all",
+  "limit": null,
+  "gap_s": 1.0,
+  "chunk_ms": 80,
+  "poll_ms": 5.0,
+  "final_timeout_s": 30.0,
+  "started_iso": "2026-09-05T07:51:00+00:00",
+  "ended_iso": "2026-09-05T08:22:37+00:00",
+  "wall_s": 1897.498,
+  "load_s": 0.937,
+  "host": "gx10-1",
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/04/stream_feed.py",
+    "--engine",
+    "parakeet_tdt",
+    "--manifest",
+    "/home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/parakeet_tdt",
+    "--hyp-out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/parakeet_tdt/hyps.tsv"
+  ],
+  "note": null,
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/04/runs/parakeet_tdt/utterances.jsonl",
+  "hyps": "/home/ryan/Repos/Hexapod/bench/04/runs/parakeet_tdt/hyps.tsv"
+}

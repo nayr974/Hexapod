@@ -1,0 +1,94 @@
+{
+  "schema": "bench04-stream-summary/1",
+  "counts": {
+    "utterances": 200,
+    "ok": 200,
+    "error": 0,
+    "timed_out": 0,
+    "with_final": 200,
+    "partial_events": 0
+  },
+  "audio_s_total": 616.872,
+  "streaming": false,
+  "eou_seen": false,
+  "metrics": {
+    "partial_latency_s": "n/a",
+    "final_latency_s": {
+      "n": 200,
+      "p50": 0.016743,
+      "p95": 0.025223,
+      "mean": 0.018766,
+      "min": 0.012178,
+      "max": 0.255291,
+      "pacing": "unpaced"
+    },
+    "eou_latency_s": "n/a",
+    "pacing": {
+      "feed_overrun_s": {
+        "n": 200,
+        "p50": -2.751588,
+        "p95": -1.529387,
+        "mean": -3.084313,
+        "min": -19.45297,
+        "max": -0.895854,
+        "pacing": "unpaced"
+      },
+      "chunk_late_s_max": {
+        "n": 200,
+        "p50": -0.079996,
+        "p95": -0.079994,
+        "mean": -0.079996,
+        "min": -0.079997,
+        "max": -0.079984,
+        "pacing": "unpaced"
+      }
+    },
+    "latency_pacing": "unpaced"
+  },
+  "paced": false,
+  "pacing_mode": "unpaced",
+  "pacing_warning": "UNPACED RUN: audio was fed as fast as the adapter accepted it, not at wall-clock pace. WER is valid; every latency below (partial, final, EOU, feed_overrun_s, chunk_late_s) is NOT comparable with a paced run and must not be quoted as a streaming latency.",
+  "engine": "nemo_speech_tdt",
+  "adapter_module": "adapters/nemo_speech_tdt.py",
+  "adapter": {
+    "name": "nemo_speech_tdt",
+    "class": "NemoSpeechTDT",
+    "module": "adapters.nemo_speech",
+    "streaming": false,
+    "emits_eou": false,
+    "version": "NeMo-Speech.cpp nemo-speech-asr 0.1.0 | parakeet-tdt-0.6b-v3.q8_0.gguf | cuda:0",
+    "opts": {}
+  },
+  "emits_eou_declared": false,
+  "manifest": "/home/ryan/Repos/Hexapod/bench/04/corpus-far/slurp/manifest.tsv",
+  "subset": "all",
+  "limit": null,
+  "gap_s": 0.0,
+  "chunk_ms": 80,
+  "poll_ms": 5.0,
+  "final_timeout_s": 30.0,
+  "started_iso": "2026-09-05T14:53:53+00:00",
+  "ended_iso": "2026-09-05T14:54:07+00:00",
+  "wall_s": 13.87,
+  "load_s": 0.246,
+  "host": "gx10-1",
+  "python": "3.12.3",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/04/stream_feed.py",
+    "--engine",
+    "nemo_speech_tdt",
+    "--manifest",
+    "/home/ryan/Repos/Hexapod/bench/04/corpus-far/slurp/manifest.tsv",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_speech_tdt",
+    "--hyp-out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_speech_tdt/hyps.tsv",
+    "--no-pace",
+    "--gap",
+    "0"
+  ],
+  "note": null,
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_speech_tdt/utterances.jsonl",
+  "hyps": "/home/ryan/Repos/Hexapod/bench/04/runs/partF/slurp/nemo_speech_tdt/hyps.tsv"
+}

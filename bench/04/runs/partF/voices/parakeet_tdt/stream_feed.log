@@ -1,0 +1,538 @@
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 124545 MiB):
+  Device 0: NVIDIA GB10, compute capability 12.1, VMM: yes, VRAM: 124545 MiB
+[parakeet] pk::Backend using device: CUDA0
+[2026-09-05T14:54:41+00:00] engine=parakeet_tdt adapter=adapters/parakeet_tdt.py streaming=False rows=200 subset=all gap=0.0s chunk=80ms pacing=UNPACED out=/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/parakeet_tdt
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+    1/200 Lab41-SRI-VOiCES-rm1-b audio 15.91s feed  0.00s partials   0 final 0.319s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+    2/200 Lab41-SRI-VOiCES-rm1-b audio 15.32s feed  0.00s partials   0 final 0.081s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+    3/200 Lab41-SRI-VOiCES-rm1-b audio 15.98s feed  0.00s partials   0 final 0.092s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+    4/200 Lab41-SRI-VOiCES-rm1-b audio 16.00s feed  0.00s partials   0 final 0.092s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+    5/200 Lab41-SRI-VOiCES-rm1-b audio 15.91s feed  0.00s partials   0 final 0.077s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+    6/200 Lab41-SRI-VOiCES-rm1-b audio  5.00s feed  0.00s partials   0 final 0.037s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+    7/200 Lab41-SRI-VOiCES-rm1-b audio 16.86s feed  0.00s partials   0 final 0.088s eou -
+    8/200 Lab41-SRI-VOiCES-rm1-b audio 16.05s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+    9/200 Lab41-SRI-VOiCES-rm1-b audio 15.71s feed  0.00s partials   0 final 0.075s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   10/200 Lab41-SRI-VOiCES-rm1-b audio 16.46s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   11/200 Lab41-SRI-VOiCES-rm1-b audio 15.68s feed  0.00s partials   0 final 0.070s eou -
+   12/200 Lab41-SRI-VOiCES-rm1-b audio 15.88s feed  0.00s partials   0 final 0.072s eou -
+   13/200 Lab41-SRI-VOiCES-rm1-m audio 14.77s feed  0.00s partials   0 final 0.061s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   14/200 Lab41-SRI-VOiCES-rm1-m audio 16.11s feed  0.00s partials   0 final 0.067s eou -
+   15/200 Lab41-SRI-VOiCES-rm1-m audio 15.38s feed  0.00s partials   0 final 0.070s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   16/200 Lab41-SRI-VOiCES-rm1-m audio 15.95s feed  0.00s partials   0 final 0.075s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   17/200 Lab41-SRI-VOiCES-rm1-m audio 16.54s feed  0.00s partials   0 final 0.074s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   18/200 Lab41-SRI-VOiCES-rm1-m audio 14.19s feed  0.00s partials   0 final 0.054s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   19/200 Lab41-SRI-VOiCES-rm1-m audio 16.25s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   20/200 Lab41-SRI-VOiCES-rm1-m audio 15.87s feed  0.00s partials   0 final 0.070s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   21/200 Lab41-SRI-VOiCES-rm1-m audio 16.14s feed  0.00s partials   0 final 0.066s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   22/200 Lab41-SRI-VOiCES-rm1-m audio 16.21s feed  0.00s partials   0 final 0.074s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   23/200 Lab41-SRI-VOiCES-rm1-m audio 16.00s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   24/200 Lab41-SRI-VOiCES-rm1-m audio 16.43s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   25/200 Lab41-SRI-VOiCES-rm1-m audio 14.07s feed  0.00s partials   0 final 0.060s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   26/200 Lab41-SRI-VOiCES-rm1-m audio 15.57s feed  0.00s partials   0 final 0.074s eou -
+   27/200 Lab41-SRI-VOiCES-rm1-n audio 24.80s feed  0.00s partials   0 final 0.112s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   28/200 Lab41-SRI-VOiCES-rm1-n audio 15.71s feed  0.00s partials   0 final 0.069s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   29/200 Lab41-SRI-VOiCES-rm1-n audio 16.66s feed  0.00s partials   0 final 0.069s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   30/200 Lab41-SRI-VOiCES-rm1-n audio 16.50s feed  0.00s partials   0 final 0.074s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   31/200 Lab41-SRI-VOiCES-rm1-n audio 16.23s feed  0.00s partials   0 final 0.067s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   32/200 Lab41-SRI-VOiCES-rm1-n audio 15.86s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   33/200 Lab41-SRI-VOiCES-rm1-n audio 16.16s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   34/200 Lab41-SRI-VOiCES-rm1-n audio 15.05s feed  0.00s partials   0 final 0.064s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   35/200 Lab41-SRI-VOiCES-rm1-n audio 16.59s feed  0.00s partials   0 final 0.073s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   36/200 Lab41-SRI-VOiCES-rm1-n audio 15.71s feed  0.00s partials   0 final 0.065s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   37/200 Lab41-SRI-VOiCES-rm1-n audio 15.81s feed  0.00s partials   0 final 0.073s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   38/200 Lab41-SRI-VOiCES-rm1-n audio 14.35s feed  0.00s partials   0 final 0.063s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   39/200 Lab41-SRI-VOiCES-rm1-t audio 14.90s feed  0.00s partials   0 final 0.060s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   40/200 Lab41-SRI-VOiCES-rm1-t audio 16.55s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   41/200 Lab41-SRI-VOiCES-rm1-t audio 15.44s feed  0.00s partials   0 final 0.060s eou -
+   42/200 Lab41-SRI-VOiCES-rm1-t audio  7.00s feed  0.00s partials   0 final 0.040s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   43/200 Lab41-SRI-VOiCES-rm1-t audio 16.23s feed  0.00s partials   0 final 0.070s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   44/200 Lab41-SRI-VOiCES-rm1-t audio 16.80s feed  0.00s partials   0 final 0.077s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   45/200 Lab41-SRI-VOiCES-rm1-t audio 15.53s feed  0.00s partials   0 final 0.074s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   46/200 Lab41-SRI-VOiCES-rm1-t audio 16.04s feed  0.00s partials   0 final 0.067s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   47/200 Lab41-SRI-VOiCES-rm1-t audio 15.89s feed  0.00s partials   0 final 0.080s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   48/200 Lab41-SRI-VOiCES-rm1-t audio 14.79s feed  0.00s partials   0 final 0.064s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   49/200 Lab41-SRI-VOiCES-rm1-t audio 16.57s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   50/200 Lab41-SRI-VOiCES-rm1-t audio 17.11s feed  0.00s partials   0 final 0.075s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   51/200 Lab41-SRI-VOiCES-rm2-b audio 15.89s feed  0.00s partials   0 final 0.070s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   52/200 Lab41-SRI-VOiCES-rm2-b audio 16.61s feed  0.00s partials   0 final 0.065s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   53/200 Lab41-SRI-VOiCES-rm2-b audio 15.83s feed  0.00s partials   0 final 0.073s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   54/200 Lab41-SRI-VOiCES-rm2-b audio 14.09s feed  0.00s partials   0 final 0.070s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   55/200 Lab41-SRI-VOiCES-rm2-b audio 16.27s feed  0.00s partials   0 final 0.066s eou -
+   56/200 Lab41-SRI-VOiCES-rm2-b audio 16.31s feed  0.00s partials   0 final 0.069s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   57/200 Lab41-SRI-VOiCES-rm2-b audio 15.28s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   58/200 Lab41-SRI-VOiCES-rm2-b audio 16.64s feed  0.00s partials   0 final 0.073s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   59/200 Lab41-SRI-VOiCES-rm2-b audio 15.75s feed  0.00s partials   0 final 0.066s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   60/200 Lab41-SRI-VOiCES-rm2-b audio 15.49s feed  0.00s partials   0 final 0.067s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   61/200 Lab41-SRI-VOiCES-rm2-b audio 16.11s feed  0.00s partials   0 final 0.067s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   62/200 Lab41-SRI-VOiCES-rm2-b audio 15.15s feed  0.00s partials   0 final 0.066s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   63/200 Lab41-SRI-VOiCES-rm2-m audio 16.21s feed  0.00s partials   0 final 0.069s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   64/200 Lab41-SRI-VOiCES-rm2-m audio 15.72s feed  0.00s partials   0 final 0.062s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   65/200 Lab41-SRI-VOiCES-rm2-m audio 16.28s feed  0.00s partials   0 final 0.073s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   66/200 Lab41-SRI-VOiCES-rm2-m audio 15.88s feed  0.00s partials   0 final 0.069s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   67/200 Lab41-SRI-VOiCES-rm2-m audio 16.50s feed  0.00s partials   0 final 0.076s eou -
+   68/200 Lab41-SRI-VOiCES-rm2-m audio 15.42s feed  0.00s partials   0 final 0.066s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   69/200 Lab41-SRI-VOiCES-rm2-m audio 16.99s feed  0.00s partials   0 final 0.073s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   70/200 Lab41-SRI-VOiCES-rm2-m audio 16.85s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   71/200 Lab41-SRI-VOiCES-rm2-m audio 15.33s feed  0.00s partials   0 final 0.070s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   72/200 Lab41-SRI-VOiCES-rm2-m audio 15.94s feed  0.00s partials   0 final 0.070s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   73/200 Lab41-SRI-VOiCES-rm2-m audio 16.12s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   74/200 Lab41-SRI-VOiCES-rm2-m audio 15.82s feed  0.00s partials   0 final 0.076s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   75/200 Lab41-SRI-VOiCES-rm2-m audio 15.21s feed  0.00s partials   0 final 0.062s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   76/200 Lab41-SRI-VOiCES-rm2-n audio 15.34s feed  0.00s partials   0 final 0.065s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   77/200 Lab41-SRI-VOiCES-rm2-n audio 16.57s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   78/200 Lab41-SRI-VOiCES-rm2-n audio 16.57s feed  0.00s partials   0 final 0.084s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   79/200 Lab41-SRI-VOiCES-rm2-n audio 15.59s feed  0.00s partials   0 final 0.073s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   80/200 Lab41-SRI-VOiCES-rm2-n audio 15.48s feed  0.00s partials   0 final 0.061s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   81/200 Lab41-SRI-VOiCES-rm2-n audio 16.38s feed  0.00s partials   0 final 0.074s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   82/200 Lab41-SRI-VOiCES-rm2-n audio 15.12s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   83/200 Lab41-SRI-VOiCES-rm2-n audio 15.49s feed  0.00s partials   0 final 0.069s eou -
+   84/200 Lab41-SRI-VOiCES-rm2-n audio 16.58s feed  0.00s partials   0 final 0.076s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   85/200 Lab41-SRI-VOiCES-rm2-n audio 17.06s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   86/200 Lab41-SRI-VOiCES-rm2-n audio 15.11s feed  0.00s partials   0 final 0.065s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   87/200 Lab41-SRI-VOiCES-rm2-n audio 16.14s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   88/200 Lab41-SRI-VOiCES-rm2-t audio 15.79s feed  0.00s partials   0 final 0.066s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   89/200 Lab41-SRI-VOiCES-rm2-t audio 14.61s feed  0.00s partials   0 final 0.063s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   90/200 Lab41-SRI-VOiCES-rm2-t audio 16.07s feed  0.00s partials   0 final 0.066s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   91/200 Lab41-SRI-VOiCES-rm2-t audio  8.97s feed  0.00s partials   0 final 0.042s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   92/200 Lab41-SRI-VOiCES-rm2-t audio 15.46s feed  0.00s partials   0 final 0.070s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   93/200 Lab41-SRI-VOiCES-rm2-t audio 15.87s feed  0.00s partials   0 final 0.069s eou -
+   94/200 Lab41-SRI-VOiCES-rm2-t audio 16.92s feed  0.00s partials   0 final 0.074s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   95/200 Lab41-SRI-VOiCES-rm2-t audio 15.91s feed  0.00s partials   0 final 0.060s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   96/200 Lab41-SRI-VOiCES-rm2-t audio 15.04s feed  0.00s partials   0 final 0.069s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   97/200 Lab41-SRI-VOiCES-rm2-t audio 16.08s feed  0.00s partials   0 final 0.067s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   98/200 Lab41-SRI-VOiCES-rm2-t audio 17.11s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+   99/200 Lab41-SRI-VOiCES-rm2-t audio 16.09s feed  0.00s partials   0 final 0.067s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  100/200 Lab41-SRI-VOiCES-rm2-t audio 15.81s feed  0.00s partials   0 final 0.072s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  101/200 Lab41-SRI-VOiCES-rm3-b audio 16.80s feed  0.00s partials   0 final 0.070s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  102/200 Lab41-SRI-VOiCES-rm3-b audio 16.30s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  103/200 Lab41-SRI-VOiCES-rm3-b audio 15.48s feed  0.00s partials   0 final 0.073s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  104/200 Lab41-SRI-VOiCES-rm3-b audio 15.07s feed  0.00s partials   0 final 0.060s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  105/200 Lab41-SRI-VOiCES-rm3-b audio 16.29s feed  0.00s partials   0 final 0.074s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  106/200 Lab41-SRI-VOiCES-rm3-b audio 15.38s feed  0.00s partials   0 final 0.065s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  107/200 Lab41-SRI-VOiCES-rm3-b audio 16.14s feed  0.00s partials   0 final 0.073s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  108/200 Lab41-SRI-VOiCES-rm3-b audio 14.04s feed  0.00s partials   0 final 0.061s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  109/200 Lab41-SRI-VOiCES-rm3-b audio 16.27s feed  0.00s partials   0 final 0.064s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  110/200 Lab41-SRI-VOiCES-rm3-b audio 16.70s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  111/200 Lab41-SRI-VOiCES-rm3-b audio 15.77s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  112/200 Lab41-SRI-VOiCES-rm3-b audio 16.15s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  113/200 Lab41-SRI-VOiCES-rm3-b audio 15.89s feed  0.00s partials   0 final 0.063s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  114/200 Lab41-SRI-VOiCES-rm3-b audio 15.37s feed  0.00s partials   0 final 0.070s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  115/200 Lab41-SRI-VOiCES-rm3-m audio 16.44s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  116/200 Lab41-SRI-VOiCES-rm3-m audio 16.64s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  117/200 Lab41-SRI-VOiCES-rm3-m audio 15.50s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  118/200 Lab41-SRI-VOiCES-rm3-m audio 16.59s feed  0.00s partials   0 final 0.065s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  119/200 Lab41-SRI-VOiCES-rm3-m audio 15.53s feed  0.00s partials   0 final 0.066s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  120/200 Lab41-SRI-VOiCES-rm3-m audio 15.53s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  121/200 Lab41-SRI-VOiCES-rm3-m audio 14.13s feed  0.00s partials   0 final 0.062s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  122/200 Lab41-SRI-VOiCES-rm3-m audio 16.07s feed  0.00s partials   0 final 0.069s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  123/200 Lab41-SRI-VOiCES-rm3-m audio 16.38s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  124/200 Lab41-SRI-VOiCES-rm3-m audio 16.50s feed  0.00s partials   0 final 0.066s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+  125/200 Lab41-SRI-VOiCES-rm3-m audio 16.09s feed  0.00s partials   0 final 0.068s eou -
+  126/200 Lab41-SRI-VOiCES-rm3-m audio 16.28s feed  0.00s partials   0 final 0.068s eou -
+  127/200 Lab41-SRI-VOiCES-rm3-m audio 16.02s feed  0.00s partials   0 final 0.068s eou -
+  128/200 Lab41-SRI-VOiCES-rm3-n audio 16.07s feed  0.00s partials   0 final 0.069s eou -
+  129/200 Lab41-SRI-VOiCES-rm3-n audio 15.98s feed  0.00s partials   0 final 0.072s eou -
+  130/200 Lab41-SRI-VOiCES-rm3-n audio 16.12s feed  0.00s partials   0 final 0.071s eou -
+  131/200 Lab41-SRI-VOiCES-rm3-n audio 15.75s feed  0.00s partials   0 final 0.070s eou -
+  132/200 Lab41-SRI-VOiCES-rm3-n audio 15.73s feed  0.00s partials   0 final 0.065s eou -
+  133/200 Lab41-SRI-VOiCES-rm3-n audio 16.45s feed  0.00s partials   0 final 0.066s eou -
+  134/200 Lab41-SRI-VOiCES-rm3-n audio 15.81s feed  0.00s partials   0 final 0.068s eou -
+  135/200 Lab41-SRI-VOiCES-rm3-n audio 15.96s feed  0.00s partials   0 final 0.065s eou -
+  136/200 Lab41-SRI-VOiCES-rm3-n audio 16.20s feed  0.00s partials   0 final 0.071s eou -
+  137/200 Lab41-SRI-VOiCES-rm3-n audio 15.94s feed  0.00s partials   0 final 0.068s eou -
+  138/200 Lab41-SRI-VOiCES-rm3-n audio 15.97s feed  0.00s partials   0 final 0.072s eou -
+  139/200 Lab41-SRI-VOiCES-rm3-n audio 15.44s feed  0.00s partials   0 final 0.063s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  140/200 Lab41-SRI-VOiCES-rm3-t audio 14.74s feed  0.00s partials   0 final 0.060s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+  141/200 Lab41-SRI-VOiCES-rm3-t audio 16.18s feed  0.00s partials   0 final 0.074s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  142/200 Lab41-SRI-VOiCES-rm3-t audio 16.59s feed  0.00s partials   0 final 0.070s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  143/200 Lab41-SRI-VOiCES-rm3-t audio 14.55s feed  0.00s partials   0 final 0.060s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+  144/200 Lab41-SRI-VOiCES-rm3-t audio 16.18s feed  0.00s partials   0 final 0.070s eou -
+  145/200 Lab41-SRI-VOiCES-rm3-t audio 16.79s feed  0.00s partials   0 final 0.068s eou -
+  146/200 Lab41-SRI-VOiCES-rm3-t audio 16.23s feed  0.00s partials   0 final 0.071s eou -
+  147/200 Lab41-SRI-VOiCES-rm3-t audio 15.19s feed  0.00s partials   0 final 0.061s eou -
+  148/200 Lab41-SRI-VOiCES-rm3-t audio 16.11s feed  0.00s partials   0 final 0.070s eou -
+  149/200 Lab41-SRI-VOiCES-rm3-t audio 15.74s feed  0.00s partials   0 final 0.069s eou -
+  150/200 Lab41-SRI-VOiCES-rm3-t audio 15.61s feed  0.00s partials   0 final 0.069s eou -
+  151/200 Lab41-SRI-VOiCES-rm3-t audio 15.59s feed  0.00s partials   0 final 0.072s eou -
+  152/200 Lab41-SRI-VOiCES-rm3-t audio 16.75s feed  0.00s partials   0 final 0.073s eou -
+  153/200 Lab41-SRI-VOiCES-rm4-b audio 15.76s feed  0.00s partials   0 final 0.070s eou -
+  154/200 Lab41-SRI-VOiCES-rm4-b audio 15.10s feed  0.00s partials   0 final 0.047s eou -
+  155/200 Lab41-SRI-VOiCES-rm4-b audio 15.72s feed  0.00s partials   0 final 0.065s eou -
+  156/200 Lab41-SRI-VOiCES-rm4-b audio 15.61s feed  0.00s partials   0 final 0.060s eou -
+  157/200 Lab41-SRI-VOiCES-rm4-b audio 16.17s feed  0.00s partials   0 final 0.072s eou -
+  158/200 Lab41-SRI-VOiCES-rm4-b audio 16.10s feed  0.00s partials   0 final 0.076s eou -
+  159/200 Lab41-SRI-VOiCES-rm4-b audio 16.14s feed  0.00s partials   0 final 0.069s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  160/200 Lab41-SRI-VOiCES-rm4-b audio  9.59s feed  0.00s partials   0 final 0.046s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+  161/200 Lab41-SRI-VOiCES-rm4-b audio 15.82s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  162/200 Lab41-SRI-VOiCES-rm4-b audio 16.64s feed  0.00s partials   0 final 0.070s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  163/200 Lab41-SRI-VOiCES-rm4-b audio 16.56s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+  164/200 Lab41-SRI-VOiCES-rm4-b audio 16.35s feed  0.00s partials   0 final 0.073s eou -
+  165/200 Lab41-SRI-VOiCES-rm4-m audio 16.03s feed  0.00s partials   0 final 0.069s eou -
+  166/200 Lab41-SRI-VOiCES-rm4-m audio 15.79s feed  0.00s partials   0 final 0.051s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  167/200 Lab41-SRI-VOiCES-rm4-m audio 15.68s feed  0.00s partials   0 final 0.074s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  168/200 Lab41-SRI-VOiCES-rm4-m audio 16.62s feed  0.00s partials   0 final 0.074s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  169/200 Lab41-SRI-VOiCES-rm4-m audio 15.86s feed  0.00s partials   0 final 0.069s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  170/200 Lab41-SRI-VOiCES-rm4-m audio 16.33s feed  0.00s partials   0 final 0.066s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  171/200 Lab41-SRI-VOiCES-rm4-m audio 16.31s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  172/200 Lab41-SRI-VOiCES-rm4-m audio 16.32s feed  0.00s partials   0 final 0.070s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  173/200 Lab41-SRI-VOiCES-rm4-m audio 15.21s feed  0.00s partials   0 final 0.065s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  174/200 Lab41-SRI-VOiCES-rm4-m audio 15.31s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  175/200 Lab41-SRI-VOiCES-rm4-m audio 16.29s feed  0.00s partials   0 final 0.074s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  176/200 Lab41-SRI-VOiCES-rm4-m audio 15.04s feed  0.00s partials   0 final 0.061s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  177/200 Lab41-SRI-VOiCES-rm4-n audio 16.79s feed  0.00s partials   0 final 0.073s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  178/200 Lab41-SRI-VOiCES-rm4-n audio 16.30s feed  0.00s partials   0 final 0.065s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  179/200 Lab41-SRI-VOiCES-rm4-n audio 16.05s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  180/200 Lab41-SRI-VOiCES-rm4-n audio 15.61s feed  0.00s partials   0 final 0.062s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  181/200 Lab41-SRI-VOiCES-rm4-n audio 16.19s feed  0.00s partials   0 final 0.070s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  182/200 Lab41-SRI-VOiCES-rm4-n audio 16.39s feed  0.00s partials   0 final 0.067s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  183/200 Lab41-SRI-VOiCES-rm4-n audio 15.72s feed  0.00s partials   0 final 0.067s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  184/200 Lab41-SRI-VOiCES-rm4-n audio 16.70s feed  0.00s partials   0 final 0.073s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  185/200 Lab41-SRI-VOiCES-rm4-n audio 16.00s feed  0.00s partials   0 final 0.070s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  186/200 Lab41-SRI-VOiCES-rm4-n audio 15.78s feed  0.00s partials   0 final 0.068s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  187/200 Lab41-SRI-VOiCES-rm4-n audio 16.27s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  188/200 Lab41-SRI-VOiCES-rm4-n audio 14.00s feed  0.00s partials   0 final 0.062s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  189/200 Lab41-SRI-VOiCES-rm4-t audio 15.87s feed  0.00s partials   0 final 0.074s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+  190/200 Lab41-SRI-VOiCES-rm4-t audio 16.93s feed  0.00s partials   0 final 0.069s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  191/200 Lab41-SRI-VOiCES-rm4-t audio  3.67s feed  0.00s partials   0 final 0.025s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  192/200 Lab41-SRI-VOiCES-rm4-t audio 15.44s feed  0.00s partials   0 final 0.069s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  193/200 Lab41-SRI-VOiCES-rm4-t audio 15.82s feed  0.00s partials   0 final 0.070s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+  194/200 Lab41-SRI-VOiCES-rm4-t audio 16.88s feed  0.00s partials   0 final 0.071s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  195/200 Lab41-SRI-VOiCES-rm4-t audio 14.87s feed  0.00s partials   0 final 0.065s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  196/200 Lab41-SRI-VOiCES-rm4-t audio 15.56s feed  0.00s partials   0 final 0.066s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  197/200 Lab41-SRI-VOiCES-rm4-t audio 15.73s feed  0.00s partials   0 final 0.069s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  198/200 Lab41-SRI-VOiCES-rm4-t audio 15.30s feed  0.00s partials   0 final 0.080s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  199/200 Lab41-SRI-VOiCES-rm4-t audio 14.95s feed  0.00s partials   0 final 0.064s eou -
+ggml_backend_cuda_graph_compute: CUDA graph warmup reset
+ggml_backend_cuda_graph_compute: CUDA graph warmup complete
+  200/200 Lab41-SRI-VOiCES-rm4-t audio 16.42s feed  0.00s partials   0 final 0.070s eou -
+PACING            UNPACED (--no-pace): WER is valid, every latency below is not
+engine            parakeet_tdt (adapters/parakeet_tdt.py)
+utterances        200 (ok 200, error 0, timed out 0, finals 200, partial events 0)
+audio             3144.0 s fed, run wall 24.1 s
+partial latency   n/a
+final latency     p50 0.069s  p95 0.077s  (n=200, mean 0.070s, max 0.319s)
+EOU latency       n/a
+pacing            feed overrun p50 -15.945s p95 -14.187s max -3.670s; worst chunk late p95 -0.080s max -0.080s
+hyps              200 rows -> /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/parakeet_tdt/hyps.tsv
+jsonl             /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/parakeet_tdt/utterances.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/parakeet_tdt/summary.json

@@ -1,0 +1,21 @@
+# VOiCES 20-file subset for Part F's paced-vs-unpaced check. seed=20260905, quotas room<=5 distractor<=5 mic<=10.
+Lab41-SRI-VOiCES-rm1-babb-sp6550-ch053320-sg0025-mc05-stu-far-dg090
+Lab41-SRI-VOiCES-rm1-musi-sp1456-ch130553-sg0010-mc05-stu-far-dg020
+Lab41-SRI-VOiCES-rm1-none-sp1390-ch130493-sg0016-mc05-stu-far-dg030
+Lab41-SRI-VOiCES-rm1-tele-sp2035-ch147961-sg0002-mc01-stu-clo-dg060
+Lab41-SRI-VOiCES-rm1-tele-sp2628-ch109663-sg0023-mc01-stu-clo-dg040
+Lab41-SRI-VOiCES-rm2-none-sp0115-ch121896-sg0012-mc05-stu-far-dg050
+Lab41-SRI-VOiCES-rm2-none-sp1641-ch130505-sg0021-mc01-stu-clo-dg100
+Lab41-SRI-VOiCES-rm2-none-sp8465-ch246942-sg0026-mc01-stu-clo-dg010
+Lab41-SRI-VOiCES-rm2-tele-sp1323-ch138548-sg0012-mc05-stu-far-dg020
+Lab41-SRI-VOiCES-rm2-tele-sp2182-ch181173-sg0033-mc01-stu-clo-dg130
+Lab41-SRI-VOiCES-rm3-babb-sp4071-ch176278-sg0024-mc05-stu-far-dg020
+Lab41-SRI-VOiCES-rm3-musi-sp1195-ch037134-sg0008-mc01-stu-clo-dg100
+Lab41-SRI-VOiCES-rm3-musi-sp1195-ch037134-sg0017-mc01-stu-clo-dg040
+Lab41-SRI-VOiCES-rm3-musi-sp4039-ch184264-sg0010-mc01-stu-clo-dg030
+Lab41-SRI-VOiCES-rm3-tele-sp0175-ch127696-sg0007-mc01-stu-clo-dg160
+Lab41-SRI-VOiCES-rm4-babb-sp0606-ch130296-sg0029-mc05-stu-far-dg150
+Lab41-SRI-VOiCES-rm4-babb-sp2035-ch147960-sg0010-mc05-stu-far-dg160
+Lab41-SRI-VOiCES-rm4-babb-sp2494-ch156014-sg0007-mc01-stu-clo-dg160
+Lab41-SRI-VOiCES-rm4-musi-sp8011-ch280922-sg0023-mc05-stu-far-dg170
+Lab41-SRI-VOiCES-rm4-none-sp5012-ch080192-sg0016-mc05-stu-far-dg110

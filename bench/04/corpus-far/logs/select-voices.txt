@@ -1,0 +1,86 @@
+index     /home/ryan/corpora/voices/devkit_meta/VOiCES_devkit__references__test_index.csv
+wav dir   /home/ryan/corpora/voices/wav
+manifest  /home/ryan/Repos/Hexapod/bench/04/corpus-far/voices/manifest.tsv
+seed      20260905
+n         200
+
+index rows            6400
+rooms                 ['rm1', 'rm2', 'rm3', 'rm4']
+distractors           ['babb', 'musi', 'none', 'tele']
+mic channels          ['mc01-stu-clo', 'mc05-stu-far']
+mic positions         ['clo', 'far']
+source segments       200
+sample rates          [16000]
+
+cells (room x distractor x mic position): 32
+source segments available: 200
+quota per cell: [(6, 24), (7, 8)]
+
+drawn per cell:
+  rm1  babb clo   6
+  rm1  babb far   6
+  rm1  musi clo   7
+  rm1  musi far   7
+  rm1  none clo   6
+  rm1  none far   6
+  rm1  tele clo   6
+  rm1  tele far   6
+  rm2  babb clo   6
+  rm2  babb far   6
+  rm2  musi clo   7
+  rm2  musi far   6
+  rm2  none clo   6
+  rm2  none far   6
+  rm2  tele clo   6
+  rm2  tele far   7
+  rm3  babb clo   7
+  rm3  babb far   7
+  rm3  musi clo   7
+  rm3  musi far   6
+  rm3  none clo   6
+  rm3  none far   6
+  rm3  tele clo   7
+  rm3  tele far   6
+  rm4  babb clo   6
+  rm4  babb far   6
+  rm4  musi clo   6
+  rm4  musi far   6
+  rm4  none clo   6
+  rm4  none far   6
+  rm4  tele clo   6
+  rm4  tele far   6
+marginal by room:        {'rm1': 50, 'rm2': 50, 'rm3': 52, 'rm4': 48}
+marginal by distractor:  {'babb': 50, 'musi': 52, 'none': 48, 'tele': 50}
+marginal by mic position: {'clo': 101, 'far': 99}
+distinct source segments in the draw: 200
+distinct transcripts in the draw:     200
+distinct LibriSpeech speakers:        100
+
+selection, full set: 200 utterances, total 3144.03 s (52.40 min)
+  min 3.67 s  p50 15.94 s  mean 15.72 s  p95 16.80 s  max 24.80 s
+  histogram, 2 s bins:
+      0.0 -   2.0 s    0  
+      2.0 -   4.0 s    1  #
+      4.0 -   6.0 s    1  #
+      6.0 -   8.0 s    1  #
+      8.0 -  10.0 s    2  ##
+     10.0 -  12.0 s    0  
+     12.0 -  14.0 s    0  
+     14.0 -  16.0 s  100  ############################################################
+     16.0 -  18.0 s   94  ############################################################
+     18.0 -  20.0 s    0  
+     20.0 -  22.0 s    0  
+     22.0 -  24.0 s    0  
+     24.0 -  26.0 s    1  #
+
+selection, under-8 s subset: 3 utterances, total 15.67 s (0.26 min)
+  min 3.67 s  p50 5.00 s  mean 5.22 s  p95 7.00 s  max 7.00 s
+  histogram, 2 s bins:
+      0.0 -   2.0 s    0  
+      2.0 -   4.0 s    1  #
+      4.0 -   6.0 s    1  #
+      6.0 -   8.0 s    1  #
+
+NOTE: VOiCES segments are long; the under-8 s subset is 3 rows. SLURP is the far-field set that covers 1-8 s speech.
+
+wrote /home/ryan/Repos/Hexapod/bench/04/corpus-far/voices/manifest.tsv (200 rows; sha256 is PENDING until to_wav.py runs)

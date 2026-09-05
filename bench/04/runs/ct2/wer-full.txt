@@ -1,0 +1,6 @@
+$ /home/ryan/venvs/ct2/bin/python /home/ryan/Repos/Hexapod/bench/04/wer.py --ref /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv --hyp /home/ryan/Repos/Hexapod/bench/04/runs/ct2/hyps.tsv --out /home/ryan/Repos/Hexapod/bench/04/runs/ct2/wer-full.csv
+ref  /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv (200 utterances)
+hyp  /home/ryan/Repos/Hexapod/bench/04/runs/ct2/hyps.tsv (tsv)
+out  /home/ryan/Repos/Hexapod/bench/04/runs/ct2/wer-full.csv
+hyp records: 200 read, 0 skipped, 0 not in the reference, 0 reference utterances had no hypothesis
+SUMMARY subset=all utts=200 N=4358 S=70 I=6 D=12 errors=88 WER=0.0202 (2.02%)

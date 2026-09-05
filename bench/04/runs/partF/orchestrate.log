@@ -1,0 +1,114 @@
+===== PART F START 2026-09-05T14:40:53+00:00 =====
+===== [2026-09-05T14:40:53+00:00] pass 1: partF/voices/parakeet_stream =====
+      env: PARAKEET_LIB=/home/ryan/build/parakeet.cpp/build/libparakeet.so PARAKEET_MODEL=/home/ryan/build/parakeet-models/nemotron-3.5-asr-streaming-0.6b-f16.gguf PARAKEET_DEVICE=CUDA0 PARAKEET_LANG=en-US   extra:  --no-pace --gap 0
+      rc=0 wall_s=161
+      wall_s=161  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+      full  SUMMARY subset=all utts=200 N=8623 S=850 I=55 D=722 errors=1627 WER=0.1887 (18.87%)
+      u8s   SUMMARY subset=under_8s utts=3 N=36 S=3 I=0 D=0 errors=3 WER=0.0833 (8.33%)
+===== [2026-09-05T14:43:34+00:00] pass 1 done: partF/voices/parakeet_stream =====
+===== [2026-09-05T14:44:04+00:00] pass 2: partF/slurp/parakeet_stream =====
+      env: PARAKEET_LIB=/home/ryan/build/parakeet.cpp/build/libparakeet.so PARAKEET_MODEL=/home/ryan/build/parakeet-models/nemotron-3.5-asr-streaming-0.6b-f16.gguf PARAKEET_DEVICE=CUDA0 PARAKEET_LANG=en-US   extra:  --no-pace --gap 0
+      rc=0 wall_s=51
+      wall_s=51  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+      full  SUMMARY subset=all utts=200 N=1451 S=281 I=56 D=124 errors=461 WER=0.3177 (31.77%)
+      u8s   SUMMARY subset=under_8s utts=198 N=1369 S=270 I=51 D=122 errors=443 WER=0.3236 (32.36%)
+===== [2026-09-05T14:44:55+00:00] pass 2 done: partF/slurp/parakeet_stream =====
+===== [2026-09-05T14:45:25+00:00] pass 3: partF/voices/nemo_speech_stream =====
+      env:    extra:  --no-pace --gap 0
+      rc=0 wall_s=114
+      wall_s=114  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+      full  SUMMARY subset=all utts=200 N=8623 S=592 I=41 D=606 errors=1239 WER=0.1437 (14.37%)
+      u8s   SUMMARY subset=under_8s utts=3 N=36 S=3 I=0 D=0 errors=3 WER=0.0833 (8.33%)
+===== [2026-09-05T14:47:20+00:00] pass 3 done: partF/voices/nemo_speech_stream =====
+===== [2026-09-05T14:47:50+00:00] pass 4: partF/slurp/nemo_speech_stream =====
+      env:    extra:  --no-pace --gap 0
+      rc=0 wall_s=34
+      wall_s=34  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+      full  SUMMARY subset=all utts=200 N=1451 S=172 I=45 D=92 errors=309 WER=0.2130 (21.30%)
+      u8s   SUMMARY subset=under_8s utts=198 N=1369 S=169 I=43 D=92 errors=304 WER=0.2221 (22.21%)
+===== [2026-09-05T14:48:24+00:00] pass 4 done: partF/slurp/nemo_speech_stream =====
+===== [2026-09-05T14:48:54+00:00] pass 5: partF/voices/nemo =====
+      env: PY=/home/ryan/venvs/nemo/bin/python   extra: --adapter-opt att_context=70,13 --no-pace --gap 0
+      rc=0 wall_s=136
+      wall_s=136  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+      full  SUMMARY subset=all utts=200 N=8623 S=564 I=39 D=516 errors=1119 WER=0.1298 (12.98%)
+      u8s   SUMMARY subset=under_8s utts=3 N=36 S=2 I=0 D=0 errors=2 WER=0.0556 (5.56%)
+===== [2026-09-05T14:51:10+00:00] pass 5 done: partF/voices/nemo =====
+===== [2026-09-05T14:51:40+00:00] pass 6: partF/slurp/nemo =====
+      env: PY=/home/ryan/venvs/nemo/bin/python   extra: --adapter-opt att_context=70,13 --no-pace --gap 0
+      rc=0 wall_s=49
+      wall_s=49  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+      full  SUMMARY subset=all utts=200 N=1451 S=147 I=38 D=34 errors=219 WER=0.1509 (15.09%)
+      u8s   SUMMARY subset=under_8s utts=198 N=1369 S=142 I=37 D=34 errors=213 WER=0.1556 (15.56%)
+===== [2026-09-05T14:52:29+00:00] pass 6 done: partF/slurp/nemo =====
+===== [2026-09-05T14:52:59+00:00] pass 7: partF/voices/nemo_speech_tdt =====
+      env:    extra:  --no-pace --gap 0
+      rc=0 wall_s=23
+      wall_s=23  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+      full  SUMMARY subset=all utts=200 N=8623 S=551 I=37 D=294 errors=882 WER=0.1023 (10.23%)
+      u8s   SUMMARY subset=under_8s utts=3 N=36 S=2 I=0 D=0 errors=2 WER=0.0556 (5.56%)
+===== [2026-09-05T14:53:22+00:00] pass 7 done: partF/voices/nemo_speech_tdt =====
+===== [2026-09-05T14:53:52+00:00] pass 8: partF/slurp/nemo_speech_tdt =====
+      env:    extra:  --no-pace --gap 0
+      rc=0 wall_s=16
+      wall_s=16  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+      full  SUMMARY subset=all utts=200 N=1451 S=143 I=51 D=26 errors=220 WER=0.1516 (15.16%)
+      u8s   SUMMARY subset=under_8s utts=198 N=1369 S=141 I=50 D=26 errors=217 WER=0.1585 (15.85%)
+===== [2026-09-05T14:54:08+00:00] pass 8 done: partF/slurp/nemo_speech_tdt =====
+===== [2026-09-05T14:54:38+00:00] pass 9: partF/voices/parakeet_tdt =====
+      env: PARAKEET_LIB=/home/ryan/build/parakeet.cpp/build/libparakeet.so PARAKEET_TDT_MODEL=/home/ryan/build/parakeet-models/tdt-0.6b-v2-f16.gguf PARAKEET_DEVICE=CUDA0   extra:  --no-pace --gap 0
+      rc=0 wall_s=27
+      wall_s=27  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+      full  SUMMARY subset=all utts=200 N=8623 S=458 I=32 D=286 errors=776 WER=0.0900 (9.00%)
+      u8s   SUMMARY subset=under_8s utts=3 N=36 S=1 I=0 D=0 errors=1 WER=0.0278 (2.78%)
+===== [2026-09-05T14:55:05+00:00] pass 9 done: partF/voices/parakeet_tdt =====
+===== [2026-09-05T14:55:35+00:00] pass 10: partF/slurp/parakeet_tdt =====
+      env: PARAKEET_LIB=/home/ryan/build/parakeet.cpp/build/libparakeet.so PARAKEET_TDT_MODEL=/home/ryan/build/parakeet-models/tdt-0.6b-v2-f16.gguf PARAKEET_DEVICE=CUDA0   extra:  --no-pace --gap 0
+      rc=0 wall_s=18
+      wall_s=18  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+      full  SUMMARY subset=all utts=200 N=1451 S=164 I=48 D=30 errors=242 WER=0.1668 (16.68%)
+      u8s   SUMMARY subset=under_8s utts=198 N=1369 S=162 I=47 D=30 errors=239 WER=0.1746 (17.46%)
+===== [2026-09-05T14:55:53+00:00] pass 10 done: partF/slurp/parakeet_tdt =====
+===== [2026-09-05T14:56:23+00:00] pass 11: partF/voices/nemo_canary =====
+      env: PY=/home/ryan/venvs/nemo/bin/python   extra: --adapter-opt source_lang=en --adapter-opt target_lang=en --adapter-opt task=asr --adapter-opt pnc=yes --no-pace --gap 0
+      rc=0 wall_s=164
+      wall_s=163  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+      full  SUMMARY subset=all utts=200 N=8623 S=213 I=20 D=676 errors=909 WER=0.1054 (10.54%)
+      u8s   SUMMARY subset=under_8s utts=3 N=36 S=1 I=0 D=0 errors=1 WER=0.0278 (2.78%)
+===== [2026-09-05T14:59:07+00:00] pass 11 done: partF/voices/nemo_canary =====
+===== [2026-09-05T14:59:37+00:00] pass 12: partF/slurp/nemo_canary =====
+      env: PY=/home/ryan/venvs/nemo/bin/python   extra: --adapter-opt source_lang=en --adapter-opt target_lang=en --adapter-opt task=asr --adapter-opt pnc=yes --no-pace --gap 0
+      rc=0 wall_s=84
+      wall_s=84  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+      full  SUMMARY subset=all utts=200 N=1451 S=157 I=83 D=15 errors=255 WER=0.1757 (17.57%)
+      u8s   SUMMARY subset=under_8s utts=198 N=1369 S=155 I=82 D=15 errors=252 WER=0.1841 (18.41%)
+===== [2026-09-05T15:01:01+00:00] pass 12 done: partF/slurp/nemo_canary =====
+===== [2026-09-05T15:01:31+00:00] pass 13: partF/voices/ct2 =====
+      env: PY=/home/ryan/venvs/ct2/bin/python   extra:  --no-pace --gap 0
+      rc=0 wall_s=71
+      wall_s=71  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+      full  SUMMARY subset=all utts=200 N=8623 S=653 I=98 D=331 errors=1082 WER=0.1255 (12.55%)
+      u8s   SUMMARY subset=under_8s utts=3 N=36 S=3 I=0 D=0 errors=3 WER=0.0833 (8.33%)
+===== [2026-09-05T15:02:42+00:00] pass 13 done: partF/voices/ct2 =====
+===== [2026-09-05T15:03:12+00:00] pass 14: partF/slurp/ct2 =====
+      env: PY=/home/ryan/venvs/ct2/bin/python   extra:  --no-pace --gap 0
+      rc=0 wall_s=49
+      wall_s=49  rc=0
+      utterances=200 errors=0 timed_out=0 err_pct=0.00%
+      full  SUMMARY subset=all utts=200 N=1451 S=145 I=33 D=39 errors=217 WER=0.1496 (14.96%)
+      u8s   SUMMARY subset=under_8s utts=198 N=1369 S=142 I=33 D=38 errors=213 WER=0.1556 (15.56%)
+===== [2026-09-05T15:04:01+00:00] pass 14 done: partF/slurp/ct2 =====
+===== PART F UNPACED PASSES COMPLETE 2026-09-05T15:04:31+00:00 =====

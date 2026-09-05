@@ -1,0 +1,99 @@
+{
+  "schema": "bench04-stream-summary/1",
+  "counts": {
+    "utterances": 200,
+    "ok": 200,
+    "error": 0,
+    "timed_out": 0,
+    "with_final": 200,
+    "partial_events": 0
+  },
+  "audio_s_total": 1678.395,
+  "streaming": false,
+  "eou_seen": false,
+  "metrics": {
+    "partial_latency_s": "n/a",
+    "final_latency_s": {
+      "n": 200,
+      "p50": 0.187597,
+      "p95": 0.424355,
+      "mean": 0.22017,
+      "min": 0.056827,
+      "max": 0.982676
+    },
+    "eou_latency_s": "n/a",
+    "pacing": {
+      "feed_overrun_s": {
+        "n": 200,
+        "p50": 0.000181,
+        "p95": 0.000706,
+        "mean": 0.000281,
+        "min": 5.2e-05,
+        "max": 0.001191
+      },
+      "chunk_late_s_max": {
+        "n": 200,
+        "p50": 0.001073,
+        "p95": 0.001746,
+        "mean": 0.001116,
+        "min": 0.000464,
+        "max": 0.002262
+      }
+    }
+  },
+  "engine": "nemo_canary",
+  "adapter_module": "adapters/nemo_canary.py",
+  "adapter": {
+    "name": "nemo_canary",
+    "class": "NemoCanary",
+    "module": "adapters.nemo_cache_aware",
+    "streaming": false,
+    "emits_eou": false,
+    "version": "nemo 3.0.0 / torch 2.14.0+cu130 / nvidia/canary-1b-flash@2b6e4d2d",
+    "opts": {
+      "model": "/home/ryan/.cache/huggingface/hub/models--nvidia--canary-1b-flash/snapshots/2b6e4d2dacb11cc1b1724de31bb48fe68c26c12e/canary-1b-flash.nemo",
+      "device": "cuda",
+      "source_lang": "en",
+      "target_lang": "en",
+      "task": "asr",
+      "pnc": 1
+    }
+  },
+  "emits_eou_declared": false,
+  "manifest": "/home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv",
+  "subset": "all",
+  "limit": null,
+  "gap_s": 1.0,
+  "chunk_ms": 80,
+  "poll_ms": 5.0,
+  "final_timeout_s": 30.0,
+  "started_iso": "2026-09-05T09:30:25+00:00",
+  "ended_iso": "2026-09-05T10:02:39+00:00",
+  "wall_s": 1933.633,
+  "load_s": 41.215,
+  "host": "gx10-1",
+  "python": "3.12.14",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/04/stream_feed.py",
+    "--engine",
+    "nemo_canary",
+    "--manifest",
+    "/home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/nemo_canary",
+    "--hyp-out",
+    "/home/ryan/Repos/Hexapod/bench/04/runs/nemo_canary/hyps.tsv",
+    "--adapter-opt",
+    "source_lang=en",
+    "--adapter-opt",
+    "target_lang=en",
+    "--adapter-opt",
+    "task=asr",
+    "--adapter-opt",
+    "pnc=yes"
+  ],
+  "note": null,
+  "jsonl": "/home/ryan/Repos/Hexapod/bench/04/runs/nemo_canary/utterances.jsonl",
+  "hyps": "/home/ryan/Repos/Hexapod/bench/04/runs/nemo_canary/hyps.tsv"
+}

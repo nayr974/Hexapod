@@ -1,0 +1,52 @@
+### bench asr stream EN c=1 n=3
+2026-09-05T06:39:49Z
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        82Gi       9.1Gi       297Mi        31Gi        39Gi
+[nemo-speech] bench session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=streaming head=rnnt left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+[nemo-speech] bench session finished
+Model: .nemotron-speech-streaming-en-0.6b.q8_0.gguf
+Mode: stream
+Load: 232.1 ms  Warmup: 670.7 ms
+CONCURRENCY  WALL (s)     RTFx         UTT/s        MISMATCH  
+1            2.668        31.50        3.37         0         
+### bench asr offline EN c=1 n=3
+[nemo-speech] bench session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=offline head=rnnt attention-left=70 attention-right=13 encoder-frames
+[nemo-speech] bench session finished
+Model: .nemotron-speech-streaming-en-0.6b.q8_0.gguf
+Mode: offline
+Load: 244.7 ms  Warmup: 485.4 ms
+CONCURRENCY  WALL (s)     RTFx         UTT/s        MISMATCH  
+1            0.265        317.44       34.00        0         
+### bench asr offline TDT c=1 n=3
+[nemo-speech] bench session started
+[asr] model=parakeet-tdt-0.6b-v3.oss-align.q8_0 head=tdt backend=CUDA0
+[asr] mode=offline head=tdt attention=full-context
+[nemo-speech] bench session finished
+Model: parakeet-tdt-0.6b-v3.oss-align.q8_0
+Mode: offline
+Load: 244.9 ms  Warmup: 243.2 ms
+CONCURRENCY  WALL (s)     RTFx         UTT/s        MISMATCH  
+1            0.235        357.87       38.33        0         
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        82Gi       9.1Gi       297Mi        31Gi        39Gi
+2026-09-05T06:39:54Z
+### bench asr stream nemotron-3.5 (multilingual, the model parakeet.cpp streams) c=1 n=3
+[nemo-speech] bench session started
+[asr] model=.nemotron-3.5-asr-streaming-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=streaming head=rnnt left=56 center=1 right=1 attention=58 encoder-frames step=160ms
+[nemo-speech] bench session finished
+Model: .nemotron-3.5-asr-streaming-0.6b.q8_0.gguf
+Mode: stream
+Load: 237.3 ms  Warmup: 738.3 ms
+CONCURRENCY  WALL (s)     RTFx         UTT/s        MISMATCH  
+1            2.935        28.63        3.07         0         
+### transcribe stream nemotron-3.5, one clip
+[nemo-speech] transcribe session started
+[asr] model=.nemotron-3.5-asr-streaming-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=streaming head=rnnt left=56 center=1 right=1 attention=58 encoder-frames step=160ms
+[nemo-speech] transcribe session finished
+But the dusk deepening in the schooling covered over his thoughts, the bell rang.

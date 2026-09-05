@@ -1,0 +1,640 @@
+OneLogger: Setting error_handling_strategy to DISABLE_QUIETLY_AND_REPORT_METRIC_ERROR for rank (rank=0) with OneLogger disabled. To override: explicitly set error_handling_strategy parameter.
+No exporters were provided. This means that no telemetry data will be collected.
+[NeMo I 2026-09-05 14:56:32 mixins:218] _setup_tokenizer: detected an aggregate tokenizer
+[NeMo I 2026-09-05 14:56:32 mixins:357] Tokenizer SentencePieceTokenizer initialized with 1152 tokens
+[NeMo I 2026-09-05 14:56:32 mixins:357] Tokenizer SentencePieceTokenizer initialized with 1024 tokens
+[NeMo I 2026-09-05 14:56:32 mixins:357] Tokenizer SentencePieceTokenizer initialized with 1024 tokens
+[NeMo I 2026-09-05 14:56:32 mixins:357] Tokenizer SentencePieceTokenizer initialized with 1024 tokens
+[NeMo I 2026-09-05 14:56:32 mixins:357] Tokenizer SentencePieceTokenizer initialized with 1024 tokens
+[NeMo I 2026-09-05 14:56:32 aggregate_tokenizer:73] Aggregate vocab size: 5248
+[NeMo W 2026-09-05 14:56:32 modelPT:175] If you intend to do training or fine-tuning, please call the ModelPT.setup_training_data() method and provide a valid configuration file to setup the train data loader.
+    Train config : 
+    use_lhotse: true
+    input_cfg: null
+    tarred_audio_filepaths: null
+    manifest_filepath: null
+    sample_rate: 16000
+    shuffle: true
+    num_workers: 8
+    pin_memory: true
+    prompt_format: canary2
+    max_tps: 25
+    max_duration: 40.0
+    text_field: answer
+    lang_field: target_lang
+    use_bucketing: true
+    bucket_duration_bins:
+    - - 3.971
+      - 30
+    - - 3.971
+      - 48
+    - - 4.973
+      - 37
+    - - 4.973
+      - 60
+    - - 5.85
+      - 42
+    - - 5.85
+      - 71
+    - - 6.56
+      - 46
+    - - 6.56
+      - 79
+    - - 7.32
+      - 49
+    - - 7.32
+      - 88
+    - - 8.19
+      - 54
+    - - 8.19
+      - 99
+    - - 8.88
+      - 61
+    - - 8.88
+      - 107
+    - - 9.76
+      - 66
+    - - 9.76
+      - 118
+    - - 10.56
+      - 72
+    - - 10.56
+      - 127
+    - - 11.214
+      - 76
+    - - 11.214
+      - 135
+    - - 11.867
+      - 79
+    - - 11.867
+      - 143
+    - - 12.53
+      - 82
+    - - 12.53
+      - 151
+    - - 13.08
+      - 87
+    - - 13.08
+      - 157
+    - - 13.62
+      - 91
+    - - 13.62
+      - 164
+    - - 14.16
+      - 93
+    - - 14.16
+      - 170
+    - - 14.7
+      - 96
+    - - 14.7
+      - 177
+    - - 15.2
+      - 99
+    - - 15.2
+      - 183
+    - - 15.68
+      - 101
+    - - 15.68
+      - 189
+    - - 16.135
+      - 102
+    - - 16.135
+      - 194
+    - - 16.67
+      - 105
+    - - 16.67
+      - 201
+    - - 17.197
+      - 108
+    - - 17.197
+      - 207
+    - - 17.73
+      - 111
+    - - 17.73
+      - 213
+    - - 18.2
+      - 114
+    - - 18.2
+      - 219
+    - - 18.69
+      - 117
+    - - 18.69
+      - 225
+    - - 19.153
+      - 120
+    - - 19.153
+      - 230
+    - - 19.63
+      - 123
+    - - 19.63
+      - 236
+    - - 20.44
+      - 122
+    - - 20.44
+      - 246
+    - - 32.567
+      - 174
+    - - 32.567
+      - 391
+    - - 36.587
+      - 227
+    - - 36.587
+      - 440
+    - - 40.0
+      - 253
+    - - 40.0
+      - 480
+    bucket_batch_size:
+    - 273
+    - 248
+    - 217
+    - 190
+    - 190
+    - 161
+    - 165
+    - 140
+    - 149
+    - 126
+    - 134
+    - 113
+    - 120
+    - 100
+    - 109
+    - 93
+    - 99
+    - 86
+    - 94
+    - 79
+    - 86
+    - 72
+    - 82
+    - 69
+    - 79
+    - 66
+    - 74
+    - 63
+    - 71
+    - 61
+    - 68
+    - 57
+    - 66
+    - 55
+    - 66
+    - 54
+    - 63
+    - 52
+    - 61
+    - 50
+    - 59
+    - 48
+    - 57
+    - 46
+    - 55
+    - 45
+    - 53
+    - 43
+    - 51
+    - 41
+    - 50
+    - 39
+    - 50
+    - 39
+    - 28
+    - 21
+    - 24
+    - 18
+    - 21
+    - 17
+    bucket_buffer_size: 40000
+    shuffle_buffer_size: 10000
+    concurrent_bucketing: false
+    augmentor: null
+    
+[NeMo W 2026-09-05 14:56:32 modelPT:182] If you intend to do validation, please call the ModelPT.setup_validation_data() or ModelPT.setup_multiple_validation_data() method and provide a valid configuration file to setup the validation data loader(s). 
+    Validation config : 
+    use_lhotse: true
+    prompt_format: canary2
+    manifest_filepath: /data/ASR/en/librispeech/test-other.json
+    sample_rate: 16000
+    batch_size: 32
+    shuffle: false
+    num_workers: 2
+    pin_memory: true
+    text_field: answer
+    lang_field: target_lang
+    tarred_audio_filepaths: null
+    
+Error getting class at nemo.collections.asr.modules.transformer.get_nemo_transformer: Located non-class of type 'function' while loading 'nemo.collections.asr.modules.transformer.get_nemo_transformer'
+[NeMo I 2026-09-05 14:57:47 save_restore_connector:287] Model EncDecMultiTaskModel was successfully restored from /home/ryan/.cache/huggingface/hub/models--nvidia--canary-1b-flash/snapshots/2b6e4d2dacb11cc1b1724de31bb48fe68c26c12e/canary-1b-flash.nemo.
+[2026-09-05T14:57:47+00:00] engine=nemo_canary adapter=adapters/nemo_canary.py streaming=False rows=200 subset=all gap=0.0s chunk=80ms pacing=UNPACED out=/home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo_canary
+[NeMo W 2026-09-05 14:57:47 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+    1/200 Lab41-SRI-VOiCES-rm1-b audio 15.91s feed  0.00s partials   0 final 0.876s eou -
+[NeMo W 2026-09-05 14:57:48 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+    2/200 Lab41-SRI-VOiCES-rm1-b audio 15.32s feed  0.00s partials   0 final 0.369s eou -
+[NeMo W 2026-09-05 14:57:49 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+    3/200 Lab41-SRI-VOiCES-rm1-b audio 15.98s feed  0.00s partials   0 final 0.404s eou -
+[NeMo W 2026-09-05 14:57:49 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+    4/200 Lab41-SRI-VOiCES-rm1-b audio 16.00s feed  0.00s partials   0 final 0.384s eou -
+[NeMo W 2026-09-05 14:57:49 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+    5/200 Lab41-SRI-VOiCES-rm1-b audio 15.91s feed  0.00s partials   0 final 0.371s eou -
+[NeMo W 2026-09-05 14:57:50 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+    6/200 Lab41-SRI-VOiCES-rm1-b audio  5.00s feed  0.00s partials   0 final 0.148s eou -
+[NeMo W 2026-09-05 14:57:50 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+    7/200 Lab41-SRI-VOiCES-rm1-b audio 16.86s feed  0.00s partials   0 final 0.375s eou -
+[NeMo W 2026-09-05 14:57:50 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+    8/200 Lab41-SRI-VOiCES-rm1-b audio 16.05s feed  0.00s partials   0 final 0.346s eou -
+[NeMo W 2026-09-05 14:57:51 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+    9/200 Lab41-SRI-VOiCES-rm1-b audio 15.71s feed  0.00s partials   0 final 0.370s eou -
+[NeMo W 2026-09-05 14:57:51 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   10/200 Lab41-SRI-VOiCES-rm1-b audio 16.46s feed  0.00s partials   0 final 0.352s eou -
+[NeMo W 2026-09-05 14:57:52 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   11/200 Lab41-SRI-VOiCES-rm1-b audio 15.68s feed  0.00s partials   0 final 0.352s eou -
+[NeMo W 2026-09-05 14:57:52 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   12/200 Lab41-SRI-VOiCES-rm1-b audio 15.88s feed  0.00s partials   0 final 0.356s eou -
+[NeMo W 2026-09-05 14:57:53 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   13/200 Lab41-SRI-VOiCES-rm1-m audio 14.77s feed  0.00s partials   0 final 0.295s eou -
+[NeMo W 2026-09-05 14:57:53 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   14/200 Lab41-SRI-VOiCES-rm1-m audio 16.11s feed  0.00s partials   0 final 0.323s eou -
+[NeMo W 2026-09-05 14:57:53 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   15/200 Lab41-SRI-VOiCES-rm1-m audio 15.38s feed  0.00s partials   0 final 0.376s eou -
+[NeMo W 2026-09-05 14:57:54 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   16/200 Lab41-SRI-VOiCES-rm1-m audio 15.95s feed  0.00s partials   0 final 0.398s eou -
+[NeMo W 2026-09-05 14:57:54 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   17/200 Lab41-SRI-VOiCES-rm1-m audio 16.54s feed  0.00s partials   0 final 0.366s eou -
+[NeMo W 2026-09-05 14:57:55 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   18/200 Lab41-SRI-VOiCES-rm1-m audio 14.19s feed  0.00s partials   0 final 0.211s eou -
+[NeMo W 2026-09-05 14:57:55 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   19/200 Lab41-SRI-VOiCES-rm1-m audio 16.25s feed  0.00s partials   0 final 0.319s eou -
+[NeMo W 2026-09-05 14:57:55 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   20/200 Lab41-SRI-VOiCES-rm1-m audio 15.87s feed  0.00s partials   0 final 0.383s eou -
+[NeMo W 2026-09-05 14:57:56 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   21/200 Lab41-SRI-VOiCES-rm1-m audio 16.14s feed  0.00s partials   0 final 0.300s eou -
+[NeMo W 2026-09-05 14:57:56 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   22/200 Lab41-SRI-VOiCES-rm1-m audio 16.21s feed  0.00s partials   0 final 0.413s eou -
+[NeMo W 2026-09-05 14:57:56 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   23/200 Lab41-SRI-VOiCES-rm1-m audio 16.00s feed  0.00s partials   0 final 0.346s eou -
+[NeMo W 2026-09-05 14:57:57 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   24/200 Lab41-SRI-VOiCES-rm1-m audio 16.43s feed  0.00s partials   0 final 0.321s eou -
+[NeMo W 2026-09-05 14:57:57 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   25/200 Lab41-SRI-VOiCES-rm1-m audio 14.07s feed  0.00s partials   0 final 0.309s eou -
+[NeMo W 2026-09-05 14:57:58 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   26/200 Lab41-SRI-VOiCES-rm1-m audio 15.57s feed  0.00s partials   0 final 0.433s eou -
+[NeMo W 2026-09-05 14:57:58 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   27/200 Lab41-SRI-VOiCES-rm1-n audio 24.80s feed  0.00s partials   0 final 0.582s eou -
+[NeMo W 2026-09-05 14:57:59 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   28/200 Lab41-SRI-VOiCES-rm1-n audio 15.71s feed  0.00s partials   0 final 0.370s eou -
+[NeMo W 2026-09-05 14:57:59 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   29/200 Lab41-SRI-VOiCES-rm1-n audio 16.66s feed  0.00s partials   0 final 0.318s eou -
+[NeMo W 2026-09-05 14:57:59 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   30/200 Lab41-SRI-VOiCES-rm1-n audio 16.50s feed  0.00s partials   0 final 0.407s eou -
+[NeMo W 2026-09-05 14:58:00 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   31/200 Lab41-SRI-VOiCES-rm1-n audio 16.23s feed  0.00s partials   0 final 0.313s eou -
+[NeMo W 2026-09-05 14:58:00 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   32/200 Lab41-SRI-VOiCES-rm1-n audio 15.86s feed  0.00s partials   0 final 0.359s eou -
+[NeMo W 2026-09-05 14:58:01 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   33/200 Lab41-SRI-VOiCES-rm1-n audio 16.16s feed  0.00s partials   0 final 0.329s eou -
+[NeMo W 2026-09-05 14:58:01 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   34/200 Lab41-SRI-VOiCES-rm1-n audio 15.05s feed  0.00s partials   0 final 0.335s eou -
+[NeMo W 2026-09-05 14:58:01 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   35/200 Lab41-SRI-VOiCES-rm1-n audio 16.59s feed  0.00s partials   0 final 0.413s eou -
+[NeMo W 2026-09-05 14:58:02 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   36/200 Lab41-SRI-VOiCES-rm1-n audio 15.71s feed  0.00s partials   0 final 0.275s eou -
+[NeMo W 2026-09-05 14:58:02 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   37/200 Lab41-SRI-VOiCES-rm1-n audio 15.81s feed  0.00s partials   0 final 0.411s eou -
+[NeMo W 2026-09-05 14:58:03 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   38/200 Lab41-SRI-VOiCES-rm1-n audio 14.35s feed  0.00s partials   0 final 0.344s eou -
+[NeMo W 2026-09-05 14:58:03 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   39/200 Lab41-SRI-VOiCES-rm1-t audio 14.90s feed  0.00s partials   0 final 0.275s eou -
+[NeMo W 2026-09-05 14:58:03 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   40/200 Lab41-SRI-VOiCES-rm1-t audio 16.55s feed  0.00s partials   0 final 0.361s eou -
+[NeMo W 2026-09-05 14:58:04 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   41/200 Lab41-SRI-VOiCES-rm1-t audio 15.44s feed  0.00s partials   0 final 0.210s eou -
+[NeMo W 2026-09-05 14:58:04 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   42/200 Lab41-SRI-VOiCES-rm1-t audio  7.00s feed  0.00s partials   0 final 0.197s eou -
+[NeMo W 2026-09-05 14:58:04 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   43/200 Lab41-SRI-VOiCES-rm1-t audio 16.23s feed  0.00s partials   0 final 0.387s eou -
+[NeMo W 2026-09-05 14:58:05 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   44/200 Lab41-SRI-VOiCES-rm1-t audio 16.80s feed  0.00s partials   0 final 0.431s eou -
+[NeMo W 2026-09-05 14:58:05 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   45/200 Lab41-SRI-VOiCES-rm1-t audio 15.53s feed  0.00s partials   0 final 0.446s eou -
+[NeMo W 2026-09-05 14:58:06 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   46/200 Lab41-SRI-VOiCES-rm1-t audio 16.04s feed  0.00s partials   0 final 0.319s eou -
+[NeMo W 2026-09-05 14:58:06 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   47/200 Lab41-SRI-VOiCES-rm1-t audio 15.89s feed  0.00s partials   0 final 0.285s eou -
+[NeMo W 2026-09-05 14:58:07 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   48/200 Lab41-SRI-VOiCES-rm1-t audio 14.79s feed  0.00s partials   0 final 0.340s eou -
+[NeMo W 2026-09-05 14:58:07 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   49/200 Lab41-SRI-VOiCES-rm1-t audio 16.57s feed  0.00s partials   0 final 0.347s eou -
+[NeMo W 2026-09-05 14:58:07 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   50/200 Lab41-SRI-VOiCES-rm1-t audio 17.11s feed  0.00s partials   0 final 0.428s eou -
+[NeMo W 2026-09-05 14:58:08 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   51/200 Lab41-SRI-VOiCES-rm2-b audio 15.89s feed  0.00s partials   0 final 0.375s eou -
+[NeMo W 2026-09-05 14:58:08 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   52/200 Lab41-SRI-VOiCES-rm2-b audio 16.61s feed  0.00s partials   0 final 0.297s eou -
+[NeMo W 2026-09-05 14:58:09 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   53/200 Lab41-SRI-VOiCES-rm2-b audio 15.83s feed  0.00s partials   0 final 0.424s eou -
+[NeMo W 2026-09-05 14:58:09 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   54/200 Lab41-SRI-VOiCES-rm2-b audio 14.09s feed  0.00s partials   0 final 0.338s eou -
+[NeMo W 2026-09-05 14:58:09 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   55/200 Lab41-SRI-VOiCES-rm2-b audio 16.27s feed  0.00s partials   0 final 0.344s eou -
+[NeMo W 2026-09-05 14:58:10 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   56/200 Lab41-SRI-VOiCES-rm2-b audio 16.31s feed  0.00s partials   0 final 0.357s eou -
+[NeMo W 2026-09-05 14:58:10 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   57/200 Lab41-SRI-VOiCES-rm2-b audio 15.28s feed  0.00s partials   0 final 0.325s eou -
+[NeMo W 2026-09-05 14:58:11 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   58/200 Lab41-SRI-VOiCES-rm2-b audio 16.64s feed  0.00s partials   0 final 0.407s eou -
+[NeMo W 2026-09-05 14:58:11 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   59/200 Lab41-SRI-VOiCES-rm2-b audio 15.75s feed  0.00s partials   0 final 0.349s eou -
+[NeMo W 2026-09-05 14:58:11 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   60/200 Lab41-SRI-VOiCES-rm2-b audio 15.49s feed  0.00s partials   0 final 0.348s eou -
+[NeMo W 2026-09-05 14:58:12 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   61/200 Lab41-SRI-VOiCES-rm2-b audio 16.11s feed  0.00s partials   0 final 0.348s eou -
+[NeMo W 2026-09-05 14:58:12 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   62/200 Lab41-SRI-VOiCES-rm2-b audio 15.15s feed  0.00s partials   0 final 0.374s eou -
+[NeMo W 2026-09-05 14:58:13 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   63/200 Lab41-SRI-VOiCES-rm2-m audio 16.21s feed  0.00s partials   0 final 0.350s eou -
+[NeMo W 2026-09-05 14:58:13 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   64/200 Lab41-SRI-VOiCES-rm2-m audio 15.72s feed  0.00s partials   0 final 0.282s eou -
+[NeMo W 2026-09-05 14:58:13 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   65/200 Lab41-SRI-VOiCES-rm2-m audio 16.28s feed  0.00s partials   0 final 0.450s eou -
+[NeMo W 2026-09-05 14:58:14 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   66/200 Lab41-SRI-VOiCES-rm2-m audio 15.88s feed  0.00s partials   0 final 0.299s eou -
+[NeMo W 2026-09-05 14:58:14 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   67/200 Lab41-SRI-VOiCES-rm2-m audio 16.50s feed  0.00s partials   0 final 0.430s eou -
+[NeMo W 2026-09-05 14:58:15 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   68/200 Lab41-SRI-VOiCES-rm2-m audio 15.42s feed  0.00s partials   0 final 0.318s eou -
+[NeMo W 2026-09-05 14:58:15 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   69/200 Lab41-SRI-VOiCES-rm2-m audio 16.99s feed  0.00s partials   0 final 0.412s eou -
+[NeMo W 2026-09-05 14:58:16 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   70/200 Lab41-SRI-VOiCES-rm2-m audio 16.85s feed  0.00s partials   0 final 0.361s eou -
+[NeMo W 2026-09-05 14:58:16 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   71/200 Lab41-SRI-VOiCES-rm2-m audio 15.33s feed  0.00s partials   0 final 0.379s eou -
+[NeMo W 2026-09-05 14:58:16 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   72/200 Lab41-SRI-VOiCES-rm2-m audio 15.94s feed  0.00s partials   0 final 0.337s eou -
+[NeMo W 2026-09-05 14:58:17 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   73/200 Lab41-SRI-VOiCES-rm2-m audio 16.12s feed  0.00s partials   0 final 0.388s eou -
+[NeMo W 2026-09-05 14:58:17 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   74/200 Lab41-SRI-VOiCES-rm2-m audio 15.82s feed  0.00s partials   0 final 0.441s eou -
+[NeMo W 2026-09-05 14:58:18 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   75/200 Lab41-SRI-VOiCES-rm2-m audio 15.21s feed  0.00s partials   0 final 0.257s eou -
+[NeMo W 2026-09-05 14:58:18 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   76/200 Lab41-SRI-VOiCES-rm2-n audio 15.34s feed  0.00s partials   0 final 0.302s eou -
+[NeMo W 2026-09-05 14:58:18 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   77/200 Lab41-SRI-VOiCES-rm2-n audio 16.57s feed  0.00s partials   0 final 0.328s eou -
+[NeMo W 2026-09-05 14:58:19 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   78/200 Lab41-SRI-VOiCES-rm2-n audio 16.57s feed  0.00s partials   0 final 0.340s eou -
+[NeMo W 2026-09-05 14:58:19 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   79/200 Lab41-SRI-VOiCES-rm2-n audio 15.59s feed  0.00s partials   0 final 0.425s eou -
+[NeMo W 2026-09-05 14:58:20 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   80/200 Lab41-SRI-VOiCES-rm2-n audio 15.48s feed  0.00s partials   0 final 0.260s eou -
+[NeMo W 2026-09-05 14:58:20 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   81/200 Lab41-SRI-VOiCES-rm2-n audio 16.38s feed  0.00s partials   0 final 0.422s eou -
+[NeMo W 2026-09-05 14:58:20 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   82/200 Lab41-SRI-VOiCES-rm2-n audio 15.12s feed  0.00s partials   0 final 0.377s eou -
+[NeMo W 2026-09-05 14:58:21 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   83/200 Lab41-SRI-VOiCES-rm2-n audio 15.49s feed  0.00s partials   0 final 0.371s eou -
+[NeMo W 2026-09-05 14:58:21 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   84/200 Lab41-SRI-VOiCES-rm2-n audio 16.58s feed  0.00s partials   0 final 0.480s eou -
+[NeMo W 2026-09-05 14:58:22 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   85/200 Lab41-SRI-VOiCES-rm2-n audio 17.06s feed  0.00s partials   0 final 0.403s eou -
+[NeMo W 2026-09-05 14:58:22 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   86/200 Lab41-SRI-VOiCES-rm2-n audio 15.11s feed  0.00s partials   0 final 0.344s eou -
+[NeMo W 2026-09-05 14:58:23 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   87/200 Lab41-SRI-VOiCES-rm2-n audio 16.14s feed  0.00s partials   0 final 0.337s eou -
+[NeMo W 2026-09-05 14:58:23 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   88/200 Lab41-SRI-VOiCES-rm2-t audio 15.79s feed  0.00s partials   0 final 0.332s eou -
+[NeMo W 2026-09-05 14:58:23 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   89/200 Lab41-SRI-VOiCES-rm2-t audio 14.61s feed  0.00s partials   0 final 0.326s eou -
+[NeMo W 2026-09-05 14:58:24 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   90/200 Lab41-SRI-VOiCES-rm2-t audio 16.07s feed  0.00s partials   0 final 0.339s eou -
+[NeMo W 2026-09-05 14:58:24 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   91/200 Lab41-SRI-VOiCES-rm2-t audio  8.97s feed  0.00s partials   0 final 0.192s eou -
+[NeMo W 2026-09-05 14:58:24 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   92/200 Lab41-SRI-VOiCES-rm2-t audio 15.46s feed  0.00s partials   0 final 0.383s eou -
+[NeMo W 2026-09-05 14:58:25 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   93/200 Lab41-SRI-VOiCES-rm2-t audio 15.87s feed  0.00s partials   0 final 0.398s eou -
+[NeMo W 2026-09-05 14:58:25 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   94/200 Lab41-SRI-VOiCES-rm2-t audio 16.92s feed  0.00s partials   0 final 0.393s eou -
+[NeMo W 2026-09-05 14:58:26 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   95/200 Lab41-SRI-VOiCES-rm2-t audio 15.91s feed  0.00s partials   0 final 0.227s eou -
+[NeMo W 2026-09-05 14:58:26 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   96/200 Lab41-SRI-VOiCES-rm2-t audio 15.04s feed  0.00s partials   0 final 0.358s eou -
+[NeMo W 2026-09-05 14:58:27 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   97/200 Lab41-SRI-VOiCES-rm2-t audio 16.08s feed  0.00s partials   0 final 0.314s eou -
+[NeMo W 2026-09-05 14:58:27 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   98/200 Lab41-SRI-VOiCES-rm2-t audio 17.11s feed  0.00s partials   0 final 0.338s eou -
+[NeMo W 2026-09-05 14:58:27 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+   99/200 Lab41-SRI-VOiCES-rm2-t audio 16.09s feed  0.00s partials   0 final 0.298s eou -
+[NeMo W 2026-09-05 14:58:28 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  100/200 Lab41-SRI-VOiCES-rm2-t audio 15.81s feed  0.00s partials   0 final 0.600s eou -
+[NeMo W 2026-09-05 14:58:28 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  101/200 Lab41-SRI-VOiCES-rm3-b audio 16.80s feed  0.00s partials   0 final 0.077s eou -
+[NeMo W 2026-09-05 14:58:28 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  102/200 Lab41-SRI-VOiCES-rm3-b audio 16.30s feed  0.00s partials   0 final 0.410s eou -
+[NeMo W 2026-09-05 14:58:29 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  103/200 Lab41-SRI-VOiCES-rm3-b audio 15.48s feed  0.00s partials   0 final 0.436s eou -
+[NeMo W 2026-09-05 14:58:29 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  104/200 Lab41-SRI-VOiCES-rm3-b audio 15.07s feed  0.00s partials   0 final 0.080s eou -
+[NeMo W 2026-09-05 14:58:29 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  105/200 Lab41-SRI-VOiCES-rm3-b audio 16.29s feed  0.00s partials   0 final 0.430s eou -
+[NeMo W 2026-09-05 14:58:30 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  106/200 Lab41-SRI-VOiCES-rm3-b audio 15.38s feed  0.00s partials   0 final 0.325s eou -
+[NeMo W 2026-09-05 14:58:30 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  107/200 Lab41-SRI-VOiCES-rm3-b audio 16.14s feed  0.00s partials   0 final 0.354s eou -
+[NeMo W 2026-09-05 14:58:31 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  108/200 Lab41-SRI-VOiCES-rm3-b audio 14.04s feed  0.00s partials   0 final 0.335s eou -
+[NeMo W 2026-09-05 14:58:31 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  109/200 Lab41-SRI-VOiCES-rm3-b audio 16.27s feed  0.00s partials   0 final 0.286s eou -
+[NeMo W 2026-09-05 14:58:31 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  110/200 Lab41-SRI-VOiCES-rm3-b audio 16.70s feed  0.00s partials   0 final 0.078s eou -
+[NeMo W 2026-09-05 14:58:32 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  111/200 Lab41-SRI-VOiCES-rm3-b audio 15.77s feed  0.00s partials   0 final 0.078s eou -
+[NeMo W 2026-09-05 14:58:32 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  112/200 Lab41-SRI-VOiCES-rm3-b audio 16.15s feed  0.00s partials   0 final 0.404s eou -
+[NeMo W 2026-09-05 14:58:32 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  113/200 Lab41-SRI-VOiCES-rm3-b audio 15.89s feed  0.00s partials   0 final 0.074s eou -
+[NeMo W 2026-09-05 14:58:32 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  114/200 Lab41-SRI-VOiCES-rm3-b audio 15.37s feed  0.00s partials   0 final 0.397s eou -
+[NeMo W 2026-09-05 14:58:33 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  115/200 Lab41-SRI-VOiCES-rm3-m audio 16.44s feed  0.00s partials   0 final 0.372s eou -
+[NeMo W 2026-09-05 14:58:33 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  116/200 Lab41-SRI-VOiCES-rm3-m audio 16.64s feed  0.00s partials   0 final 0.345s eou -
+[NeMo W 2026-09-05 14:58:34 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  117/200 Lab41-SRI-VOiCES-rm3-m audio 15.50s feed  0.00s partials   0 final 0.317s eou -
+[NeMo W 2026-09-05 14:58:34 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  118/200 Lab41-SRI-VOiCES-rm3-m audio 16.59s feed  0.00s partials   0 final 0.297s eou -
+[NeMo W 2026-09-05 14:58:34 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  119/200 Lab41-SRI-VOiCES-rm3-m audio 15.53s feed  0.00s partials   0 final 0.350s eou -
+[NeMo W 2026-09-05 14:58:35 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  120/200 Lab41-SRI-VOiCES-rm3-m audio 15.53s feed  0.00s partials   0 final 0.374s eou -
+[NeMo W 2026-09-05 14:58:35 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  121/200 Lab41-SRI-VOiCES-rm3-m audio 14.13s feed  0.00s partials   0 final 0.317s eou -
+[NeMo W 2026-09-05 14:58:36 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  122/200 Lab41-SRI-VOiCES-rm3-m audio 16.07s feed  0.00s partials   0 final 0.324s eou -
+[NeMo W 2026-09-05 14:58:36 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  123/200 Lab41-SRI-VOiCES-rm3-m audio 16.38s feed  0.00s partials   0 final 0.391s eou -
+[NeMo W 2026-09-05 14:58:36 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  124/200 Lab41-SRI-VOiCES-rm3-m audio 16.50s feed  0.00s partials   0 final 0.314s eou -
+[NeMo W 2026-09-05 14:58:37 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  125/200 Lab41-SRI-VOiCES-rm3-m audio 16.09s feed  0.00s partials   0 final 0.367s eou -
+[NeMo W 2026-09-05 14:58:37 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  126/200 Lab41-SRI-VOiCES-rm3-m audio 16.28s feed  0.00s partials   0 final 0.301s eou -
+[NeMo W 2026-09-05 14:58:37 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  127/200 Lab41-SRI-VOiCES-rm3-m audio 16.02s feed  0.00s partials   0 final 0.354s eou -
+[NeMo W 2026-09-05 14:58:38 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  128/200 Lab41-SRI-VOiCES-rm3-n audio 16.07s feed  0.00s partials   0 final 0.280s eou -
+[NeMo W 2026-09-05 14:58:38 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  129/200 Lab41-SRI-VOiCES-rm3-n audio 15.98s feed  0.00s partials   0 final 0.449s eou -
+[NeMo W 2026-09-05 14:58:39 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  130/200 Lab41-SRI-VOiCES-rm3-n audio 16.12s feed  0.00s partials   0 final 0.391s eou -
+[NeMo W 2026-09-05 14:58:39 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  131/200 Lab41-SRI-VOiCES-rm3-n audio 15.75s feed  0.00s partials   0 final 0.403s eou -
+[NeMo W 2026-09-05 14:58:40 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  132/200 Lab41-SRI-VOiCES-rm3-n audio 15.73s feed  0.00s partials   0 final 0.297s eou -
+[NeMo W 2026-09-05 14:58:40 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  133/200 Lab41-SRI-VOiCES-rm3-n audio 16.45s feed  0.00s partials   0 final 0.353s eou -
+[NeMo W 2026-09-05 14:58:40 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  134/200 Lab41-SRI-VOiCES-rm3-n audio 15.81s feed  0.00s partials   0 final 0.359s eou -
+[NeMo W 2026-09-05 14:58:41 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  135/200 Lab41-SRI-VOiCES-rm3-n audio 15.96s feed  0.00s partials   0 final 0.301s eou -
+[NeMo W 2026-09-05 14:58:41 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  136/200 Lab41-SRI-VOiCES-rm3-n audio 16.20s feed  0.00s partials   0 final 0.380s eou -
+[NeMo W 2026-09-05 14:58:42 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  137/200 Lab41-SRI-VOiCES-rm3-n audio 15.94s feed  0.00s partials   0 final 0.337s eou -
+[NeMo W 2026-09-05 14:58:42 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  138/200 Lab41-SRI-VOiCES-rm3-n audio 15.97s feed  0.00s partials   0 final 0.351s eou -
+[NeMo W 2026-09-05 14:58:42 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  139/200 Lab41-SRI-VOiCES-rm3-n audio 15.44s feed  0.00s partials   0 final 0.364s eou -
+[NeMo W 2026-09-05 14:58:43 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  140/200 Lab41-SRI-VOiCES-rm3-t audio 14.74s feed  0.00s partials   0 final 0.277s eou -
+[NeMo W 2026-09-05 14:58:43 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  141/200 Lab41-SRI-VOiCES-rm3-t audio 16.18s feed  0.00s partials   0 final 0.383s eou -
+[NeMo W 2026-09-05 14:58:44 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  142/200 Lab41-SRI-VOiCES-rm3-t audio 16.59s feed  0.00s partials   0 final 0.369s eou -
+[NeMo W 2026-09-05 14:58:44 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  143/200 Lab41-SRI-VOiCES-rm3-t audio 14.55s feed  0.00s partials   0 final 0.286s eou -
+[NeMo W 2026-09-05 14:58:44 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  144/200 Lab41-SRI-VOiCES-rm3-t audio 16.18s feed  0.00s partials   0 final 0.371s eou -
+[NeMo W 2026-09-05 14:58:45 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  145/200 Lab41-SRI-VOiCES-rm3-t audio 16.79s feed  0.00s partials   0 final 0.328s eou -
+[NeMo W 2026-09-05 14:58:45 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  146/200 Lab41-SRI-VOiCES-rm3-t audio 16.23s feed  0.00s partials   0 final 0.338s eou -
+[NeMo W 2026-09-05 14:58:45 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  147/200 Lab41-SRI-VOiCES-rm3-t audio 15.19s feed  0.00s partials   0 final 0.310s eou -
+[NeMo W 2026-09-05 14:58:46 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  148/200 Lab41-SRI-VOiCES-rm3-t audio 16.11s feed  0.00s partials   0 final 0.397s eou -
+[NeMo W 2026-09-05 14:58:46 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  149/200 Lab41-SRI-VOiCES-rm3-t audio 15.74s feed  0.00s partials   0 final 0.391s eou -
+[NeMo W 2026-09-05 14:58:47 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  150/200 Lab41-SRI-VOiCES-rm3-t audio 15.61s feed  0.00s partials   0 final 0.078s eou -
+[NeMo W 2026-09-05 14:58:47 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  151/200 Lab41-SRI-VOiCES-rm3-t audio 15.59s feed  0.00s partials   0 final 0.075s eou -
+[NeMo W 2026-09-05 14:58:47 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  152/200 Lab41-SRI-VOiCES-rm3-t audio 16.75s feed  0.00s partials   0 final 0.376s eou -
+[NeMo W 2026-09-05 14:58:47 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  153/200 Lab41-SRI-VOiCES-rm4-b audio 15.76s feed  0.00s partials   0 final 0.373s eou -
+[NeMo W 2026-09-05 14:58:48 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  154/200 Lab41-SRI-VOiCES-rm4-b audio 15.10s feed  0.00s partials   0 final 0.076s eou -
+[NeMo W 2026-09-05 14:58:48 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  155/200 Lab41-SRI-VOiCES-rm4-b audio 15.72s feed  0.00s partials   0 final 0.081s eou -
+[NeMo W 2026-09-05 14:58:48 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  156/200 Lab41-SRI-VOiCES-rm4-b audio 15.61s feed  0.00s partials   0 final 0.078s eou -
+[NeMo W 2026-09-05 14:58:48 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  157/200 Lab41-SRI-VOiCES-rm4-b audio 16.17s feed  0.00s partials   0 final 0.407s eou -
+[NeMo W 2026-09-05 14:58:49 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  158/200 Lab41-SRI-VOiCES-rm4-b audio 16.10s feed  0.00s partials   0 final 0.433s eou -
+[NeMo W 2026-09-05 14:58:49 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  159/200 Lab41-SRI-VOiCES-rm4-b audio 16.14s feed  0.00s partials   0 final 0.367s eou -
+[NeMo W 2026-09-05 14:58:50 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  160/200 Lab41-SRI-VOiCES-rm4-b audio  9.59s feed  0.00s partials   0 final 0.068s eou -
+[NeMo W 2026-09-05 14:58:50 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  161/200 Lab41-SRI-VOiCES-rm4-b audio 15.82s feed  0.00s partials   0 final 0.391s eou -
+[NeMo W 2026-09-05 14:58:50 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  162/200 Lab41-SRI-VOiCES-rm4-b audio 16.64s feed  0.00s partials   0 final 0.360s eou -
+[NeMo W 2026-09-05 14:58:51 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  163/200 Lab41-SRI-VOiCES-rm4-b audio 16.56s feed  0.00s partials   0 final 0.368s eou -
+[NeMo W 2026-09-05 14:58:51 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  164/200 Lab41-SRI-VOiCES-rm4-b audio 16.35s feed  0.00s partials   0 final 0.078s eou -
+[NeMo W 2026-09-05 14:58:51 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  165/200 Lab41-SRI-VOiCES-rm4-m audio 16.03s feed  0.00s partials   0 final 0.366s eou -
+[NeMo W 2026-09-05 14:58:52 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  166/200 Lab41-SRI-VOiCES-rm4-m audio 15.79s feed  0.00s partials   0 final 0.083s eou -
+[NeMo W 2026-09-05 14:58:52 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  167/200 Lab41-SRI-VOiCES-rm4-m audio 15.68s feed  0.00s partials   0 final 0.416s eou -
+[NeMo W 2026-09-05 14:58:52 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  168/200 Lab41-SRI-VOiCES-rm4-m audio 16.62s feed  0.00s partials   0 final 0.441s eou -
+[NeMo W 2026-09-05 14:58:53 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  169/200 Lab41-SRI-VOiCES-rm4-m audio 15.86s feed  0.00s partials   0 final 0.349s eou -
+[NeMo W 2026-09-05 14:58:53 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  170/200 Lab41-SRI-VOiCES-rm4-m audio 16.33s feed  0.00s partials   0 final 0.305s eou -
+[NeMo W 2026-09-05 14:58:53 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  171/200 Lab41-SRI-VOiCES-rm4-m audio 16.31s feed  0.00s partials   0 final 0.218s eou -
+[NeMo W 2026-09-05 14:58:54 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  172/200 Lab41-SRI-VOiCES-rm4-m audio 16.32s feed  0.00s partials   0 final 0.342s eou -
+[NeMo W 2026-09-05 14:58:54 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  173/200 Lab41-SRI-VOiCES-rm4-m audio 15.21s feed  0.00s partials   0 final 0.365s eou -
+[NeMo W 2026-09-05 14:58:54 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  174/200 Lab41-SRI-VOiCES-rm4-m audio 15.31s feed  0.00s partials   0 final 0.386s eou -
+[NeMo W 2026-09-05 14:58:55 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  175/200 Lab41-SRI-VOiCES-rm4-m audio 16.29s feed  0.00s partials   0 final 0.383s eou -
+[NeMo W 2026-09-05 14:58:55 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  176/200 Lab41-SRI-VOiCES-rm4-m audio 15.04s feed  0.00s partials   0 final 0.315s eou -
+[NeMo W 2026-09-05 14:58:56 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  177/200 Lab41-SRI-VOiCES-rm4-n audio 16.79s feed  0.00s partials   0 final 0.387s eou -
+[NeMo W 2026-09-05 14:58:56 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  178/200 Lab41-SRI-VOiCES-rm4-n audio 16.30s feed  0.00s partials   0 final 0.336s eou -
+[NeMo W 2026-09-05 14:58:57 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  179/200 Lab41-SRI-VOiCES-rm4-n audio 16.05s feed  0.00s partials   0 final 0.393s eou -
+[NeMo W 2026-09-05 14:58:57 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  180/200 Lab41-SRI-VOiCES-rm4-n audio 15.61s feed  0.00s partials   0 final 0.291s eou -
+[NeMo W 2026-09-05 14:58:57 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  181/200 Lab41-SRI-VOiCES-rm4-n audio 16.19s feed  0.00s partials   0 final 0.368s eou -
+[NeMo W 2026-09-05 14:58:58 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  182/200 Lab41-SRI-VOiCES-rm4-n audio 16.39s feed  0.00s partials   0 final 0.329s eou -
+[NeMo W 2026-09-05 14:58:58 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  183/200 Lab41-SRI-VOiCES-rm4-n audio 15.72s feed  0.00s partials   0 final 0.341s eou -
+[NeMo W 2026-09-05 14:58:59 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  184/200 Lab41-SRI-VOiCES-rm4-n audio 16.70s feed  0.00s partials   0 final 0.397s eou -
+[NeMo W 2026-09-05 14:58:59 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  185/200 Lab41-SRI-VOiCES-rm4-n audio 16.00s feed  0.00s partials   0 final 0.349s eou -
+[NeMo W 2026-09-05 14:58:59 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  186/200 Lab41-SRI-VOiCES-rm4-n audio 15.78s feed  0.00s partials   0 final 0.370s eou -
+[NeMo W 2026-09-05 14:59:00 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  187/200 Lab41-SRI-VOiCES-rm4-n audio 16.27s feed  0.00s partials   0 final 0.334s eou -
+[NeMo W 2026-09-05 14:59:00 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  188/200 Lab41-SRI-VOiCES-rm4-n audio 14.00s feed  0.00s partials   0 final 0.312s eou -
+[NeMo W 2026-09-05 14:59:01 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  189/200 Lab41-SRI-VOiCES-rm4-t audio 15.87s feed  0.00s partials   0 final 0.356s eou -
+[NeMo W 2026-09-05 14:59:01 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  190/200 Lab41-SRI-VOiCES-rm4-t audio 16.93s feed  0.00s partials   0 final 0.369s eou -
+[NeMo W 2026-09-05 14:59:01 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  191/200 Lab41-SRI-VOiCES-rm4-t audio  3.67s feed  0.00s partials   0 final 0.096s eou -
+[NeMo W 2026-09-05 14:59:02 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  192/200 Lab41-SRI-VOiCES-rm4-t audio 15.44s feed  0.00s partials   0 final 0.313s eou -
+[NeMo W 2026-09-05 14:59:02 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  193/200 Lab41-SRI-VOiCES-rm4-t audio 15.82s feed  0.00s partials   0 final 0.386s eou -
+[NeMo W 2026-09-05 14:59:02 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  194/200 Lab41-SRI-VOiCES-rm4-t audio 16.88s feed  0.00s partials   0 final 0.408s eou -
+[NeMo W 2026-09-05 14:59:03 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  195/200 Lab41-SRI-VOiCES-rm4-t audio 14.87s feed  0.00s partials   0 final 0.352s eou -
+[NeMo W 2026-09-05 14:59:03 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  196/200 Lab41-SRI-VOiCES-rm4-t audio 15.56s feed  0.00s partials   0 final 0.333s eou -
+[NeMo W 2026-09-05 14:59:04 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  197/200 Lab41-SRI-VOiCES-rm4-t audio 15.73s feed  0.00s partials   0 final 0.383s eou -
+[NeMo W 2026-09-05 14:59:04 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  198/200 Lab41-SRI-VOiCES-rm4-t audio 15.30s feed  0.00s partials   0 final 0.310s eou -
+[NeMo W 2026-09-05 14:59:04 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  199/200 Lab41-SRI-VOiCES-rm4-t audio 14.95s feed  0.00s partials   0 final 0.322s eou -
+[NeMo W 2026-09-05 14:59:05 aed_multitask_models:607] Chunking is disabled. Please pass a single audio file or set batch_size to 1
+  200/200 Lab41-SRI-VOiCES-rm4-t audio 16.42s feed  0.00s partials   0 final 0.336s eou -
+PACING            UNPACED (--no-pace): WER is valid, every latency below is not
+engine            nemo_canary (adapters/nemo_canary.py)
+utterances        200 (ok 200, error 0, timed out 0, finals 200, partial events 0)
+audio             3144.0 s fed, run wall 78.0 s
+partial latency   n/a
+final latency     p50 0.350s  p95 0.434s  (n=200, mean 0.338s, max 0.876s)
+EOU latency       n/a
+pacing            feed overrun p50 -15.945s p95 -14.187s max -3.670s; worst chunk late p95 -0.080s max -0.080s
+hyps              200 rows -> /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo_canary/hyps.tsv
+jsonl             /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo_canary/utterances.jsonl
+summary           /home/ryan/Repos/Hexapod/bench/04/runs/partF/voices/nemo_canary/summary.json
