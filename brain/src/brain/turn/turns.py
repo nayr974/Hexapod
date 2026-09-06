@@ -144,6 +144,14 @@ class Run:
     #: and the 0.4 s budget is spent once per turn rather than once per burst.
     recall_block: str = ""
     recall: Any = None
+    #: Task 13 E.14, defect D-E2. The guard that stops a CONTINUATION request
+    #: from re-emitting text this run has already spoken (`engine._EchoGuard`),
+    #: armed for the request and `None` outside one, plus how many characters
+    #: it swallowed over the whole turn. The counter is ledger-only, on the
+    #: `tool_loop` and `decode_pacing` rows, so "the model said it twice and
+    #: the engine caught it" is queryable rather than invisible.
+    echo: Any = None
+    echo_suppressed_chars: int = 0
 
     @property
     def priority(self) -> int:

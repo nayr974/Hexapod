@@ -110,6 +110,10 @@ class Sink:
     def terminals(self) -> list[dict]:
         return self.of("run_state")
 
+    def reply(self) -> str:
+        """Every `assistant_delta` in order: what the Pi would have spoken."""
+        return "".join(f["text"] for f in self.of("assistant_delta"))
+
 
 def text(*parts: str):
     return [TextDelta(text=p) for p in parts]
@@ -1031,3 +1035,130 @@ async def test_the_gateway_request_carries_the_turn(store, clock):
     assert all(
         "[Body: standing]" not in (r["text"] or "") for r in store.query("turns")
     )
+
+
+# --------------------------------------------------------------------------
+# Task 13 E.14, defect D-E2: a two-request turn says its reply ONCE
+#
+# The live shape (`docs/results/13-console-and-golden-tests.md` E.13.2 item 1,
+# E.13.11): `history-probe` turn 3, run `r0e8387b6a4c6`. Request 1 wrote the
+# answer and a `remember_fact` call (`finish_reason: "tool_calls"`, 177
+# completion tokens), the tool ran, and request 2 wrote the SAME answer again
+# (41 tokens). Both copies went out as `assistant_delta` frames and both are
+# in the persisted assistant turn (`turns` row 420), so on the voice path the
+# robot says its whole reply twice.
+#
+# The assistant message the loop appends already carries the pre-tool text to
+# stop this (`_assistant_tool_message`, "preserved, or the model re-says it
+# and the user hears it twice") -- a prompt-side mitigation the model is free
+# to ignore, and did. `engine._EchoGuard` is the emit-side backstop.
+# --------------------------------------------------------------------------
+
+
+class PerRequestGateway:
+    """A Tier A that answers request k with script k. One list per request."""
+
+    def __init__(self, scripts) -> None:
+        self.scripts = [list(s) for s in scripts]
+        self.requests: list[object] = []
+
+    def stream_turn(self, req):
+        index = len(self.requests)
+        self.requests.append(req)
+        return self._run(index)
+
+    async def _run(self, index):
+        if index >= len(self.scripts):
+            await asyncio.Event().wait()
+        for item in self.scripts[index]:
+            yield item
+
+
+def _echo_registry(seen: list | None = None):
+    from brain.tools import ToolRegistry
+    from brain.tools.registry import Tool
+
+    async def look(arguments, context):
+        (seen if seen is not None else []).append(arguments)
+        return {"seen": "a wall"}
+
+    return ToolRegistry([Tool(name="look", description="look at something.",
+                              parameters={"type": "object", "properties": {}},
+                              executor=look, family="camera")])
+
+
+ANSWER = "You asked me about the tripod gait, which I answered."
+
+
+async def test_a_post_tool_request_that_re_says_the_reply_says_it_once(store, clock):
+    """D-E2, the live shape: request 1 answers and calls a tool, request 2
+    repeats the answer verbatim. The Pi must see it once, and the persisted
+    assistant turn must hold it once."""
+    gateway = PerRequestGateway([
+        [TextDelta(text=ANSWER), ToolCallDelta(id="t1", name="look", arguments_json="{}")],
+        [TextDelta(text="\n\n" + ANSWER), UsageDelta(prompt_tokens=10, cached_tokens=0,
+                                                     completion_tokens=4)],
+    ])
+    engine, sink = make_engine(store, gateway, clock, tools=_echo_registry())
+    run_id, _ = await engine.submit(Turn(text="what did I just ask you"))
+    await settle(engine)
+
+    assert len(gateway.requests) == 2, "the loop's two requests, as the live turn made"
+    assert sink.reply() == ANSWER, "said once on the wire"
+    assert sink.reply().count("tripod gait") == 1
+    rows = store.query("turns", where={"run_id": run_id}, order="id asc")
+    assert [r["role"] for r in rows] == ["user", "assistant"]
+    assert rows[-1]["text"] == ANSWER, "and once in the store"
+    assert [f["state"] for f in sink.terminals()] == ["final"]
+    # And it is recorded rather than silently swallowed.
+    dropped = [r["json"] for r in store.query("ledger", where={"source": "gateway"})
+               if (r["json"] or {}).get("event") == "echo_suppressed"]
+    assert len(dropped) == 1
+    assert dropped[0]["chars"] == len("\n\n" + ANSWER)
+    assert dropped[0]["run_id"] == run_id
+
+
+async def test_a_post_tool_request_that_re_says_it_and_goes_on_keeps_the_rest(store, clock):
+    """The other half: the model re-says the whole answer and then adds to it.
+    Only the duplicate goes; the new tail is spoken."""
+    tail = " The wave gait is the slow one."
+    gateway = PerRequestGateway([
+        [TextDelta(text=ANSWER), ToolCallDelta(id="t1", name="look", arguments_json="{}")],
+        [TextDelta(text=ANSWER[:20]), TextDelta(text=ANSWER[20:]), TextDelta(text=tail)],
+    ])
+    engine, sink = make_engine(store, gateway, clock, tools=_echo_registry())
+    await engine.submit(Turn(text="what did I just ask you"))
+    await settle(engine)
+
+    assert sink.reply() == ANSWER + tail
+    assert sink.reply().count("tripod gait") == 1
+
+
+async def test_an_ordinary_post_tool_continuation_is_untouched(store, clock):
+    """The guard must cost a normal turn nothing: request 2 says something
+    else, and every delta of it is emitted, in order, unchanged."""
+    gateway = PerRequestGateway([
+        [TextDelta(text="Let me look. "), ToolCallDelta(id="t1", name="look",
+                                                        arguments_json="{}")],
+        [TextDelta(text="I can see "), TextDelta(text="a wall "), TextDelta(text="in front.")],
+    ])
+    engine, sink = make_engine(store, gateway, clock, tools=_echo_registry())
+    await engine.submit(Turn(text="what do you see"))
+    await settle(engine)
+
+    assert sink.reply() == "Let me look. I can see a wall in front."
+    assert [f["text"] for f in sink.of("assistant_delta")] == [
+        "Let me look. ", "I can see ", "a wall ", "in front."], "delta for delta"
+    assert [r["json"] for r in store.query("ledger", where={"source": "gateway"})
+            if (r["json"] or {}).get("event") == "echo_suppressed"] == []
+
+
+async def test_the_first_request_of_a_turn_is_never_guarded(store, clock):
+    """Nothing has been said yet, so there is nothing a first request could be
+    repeating -- and a reply that happens to open with its own words is not a
+    duplicate."""
+    gateway = PerRequestGateway([[TextDelta(text="Yes. "), TextDelta(text="Yes, really.")]])
+    engine, sink = make_engine(store, gateway, clock)
+    await engine.submit(Turn(text="are you sure"))
+    await settle(engine)
+    assert sink.reply() == "Yes. Yes, really."

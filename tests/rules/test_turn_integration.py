@@ -279,3 +279,34 @@ async def test_recall_off_is_the_slice_1_path(tmp_path):
         assert ledger_rows(store, "recall") == []
         assert "## Recall" not in user_message(gateway.requests[0])
         assert ledger_rows(store, "gate"), "the gates are unaffected by the recall knob"
+
+
+async def test_recall_is_scoped_to_the_turns_own_session(wired):
+    """Task 13 E.14, defect D-E4. `docs/rules/brain-core.md` section 8,
+    "Recall scope: this session only".
+
+    The engine never passed `session_id` to `recall_for_turn`, so recall read
+    the whole store: on 2026-09-06 `history-probe` turn 3 came back with a
+    line from task 12's `restart-probe` session and the model quoted it as
+    something Ryan had just said (results E.13.2 item 2). Here the same shape
+    -- one session says the thing, another asks about it -- and the block must
+    stay empty.
+    """
+    engine, store, gateway, _ = wired
+
+    await say(engine, FIRST)                       # session `reachy`
+    await say(engine, SECOND, session_id="history-probe")
+
+    tail = user_message(gateway.requests[-1])
+    assert "## Recall" not in tail, "another session's turn is not this one's memory"
+    assert "kettle" not in tail
+    recalls = ledger_rows(store, "recall")
+    assert recalls[-1]["session_id"] == "history-probe"
+    assert recalls[-1]["hits"] == 0
+    assert recalls[-1]["reason"] == "empty"
+
+    # ... and the same session asking recalls it, so the scope narrowed rather
+    # than broke the leg.
+    await say(engine, SECOND)
+    assert "kettle" in user_message(gateway.requests[-1])
+    assert ledger_rows(store, "recall")[-1]["hits"] >= 1

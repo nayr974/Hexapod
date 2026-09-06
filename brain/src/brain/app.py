@@ -848,7 +848,12 @@ class Brain:
         from .scheduler import build_brain_scheduler
 
         if self.config.prefix_warm:
-            self._warm_task = asyncio.create_task(self.warm_prefix(), name="prefix-warm")
+            # `seal_first`: defect D-E3. The robot session's region is padded
+            # to its block boundary BEFORE this request is built, so the start
+            # pays one warm on the prefix its first real turn sends instead of
+            # one on an unsealed region plus the reseal's re-warm behind it.
+            self._warm_task = asyncio.create_task(
+                self.warm_prefix(seal_first=True), name="prefix-warm")
         self.scheduler = build_brain_scheduler(self)
         # Task 12 Part D: one probe job per integration, plus `briefing_fetch`,
         # registered before the loop starts. `attach` arms them and probes
@@ -891,7 +896,8 @@ class Brain:
                           "the prefix warm carries no tools")
             return None
 
-    async def warm_prefix(self) -> dict[str, Any]:
+    async def warm_prefix(self, session_id: str | None = None, *,
+                          seal_first: bool = False) -> dict[str, Any]:
         """One synthetic turn on the aligned prefix, then `/health` is ready.
 
         Task 10 Part A.3, from task 09 finding 11: the first turn after a
@@ -923,23 +929,50 @@ class Brain:
         A tier that is down must not leave the brain unready forever: the
         failure is logged, `ready` is set anyway, and the next real turn pays
         what task 09 measured.
+
+        **`session_id` is defect D-E1's fix** (E.13.5, E.14). The warm carries
+        a session's history region, so it must carry the region of the session
+        the caller is warming FOR: `reseal_history` passes the session it has
+        just sealed. Before E.14 this method built with `self.config.session_id`
+        unconditionally, so all five reseals of the closing pass -- three of
+        them on probe sessions -- warmed a prompt carrying the ROBOT's
+        transcript, and the block the reseal had just added stayed cold.
+        `None` still means the robot's own session, which is every other
+        caller (startup, the 04:00 rebuild, a tools realign).
+
+        **`seal_first` is defect D-E3's fix.** The startup warm builds the
+        robot session's region for the first time in this process, and a
+        region that has never been sealed `needs_reseal` by definition
+        (`SessionHistory.needs_reseal`, `sealed_blocks <= 0`): the warm was
+        therefore issued on an UNSEALED region, `build` signalled the reseed
+        from inside it, and the reseal that followed re-warmed the same prefix
+        a second time -- 6.9 s at `cached 14112` plus 6.7 s at
+        `cached 23520`, 13.7 s of `warming` against 402 ms before Part E.
+        With `seal_first` the order is seal, then warm, once: the region is
+        padded to its block boundary before the request is built, so the warm
+        prefills the prefix the next real turn sends and `build` has nothing
+        to signal.
         """
         from .gateway import TurnRequest, UsageDelta
 
+        session = session_id or self.config.session_id
         t0 = time.monotonic()
         result: dict[str, Any] = {
-            "ran": True, "ok": False, "max_tokens": self.config.prefix_warm_max_tokens
+            "ran": True, "ok": False, "session": session,
+            "max_tokens": self.config.prefix_warm_max_tokens,
         }
         try:
+            if seal_first:
+                result["sealed"] = await self._seal_before_warm(session)
             specs = self.warm_tool_specs()
             result["tools"] = len(specs) if specs else 0
-            # Task 13 Part E: the warm turn carries the robot session's
-            # history too, or it would warm a prefix one region short of the
-            # one every real turn sends -- exactly the mistake task 12 Part E
-            # found with the `tools` field (`cached 0`, TTFT 7,366 ms). This is
-            # also what makes a reseal's re-warm pay for the block the reseal
-            # just added, rather than leaving the next person's turn to.
-            built = self.assembler.build(WARM_TEXT, session_id=self.config.session_id)
+            # Task 13 Part E: the warm turn carries the session's history too,
+            # or it would warm a prefix one region short of the one every real
+            # turn sends -- exactly the mistake task 12 Part E found with the
+            # `tools` field (`cached 0`, TTFT 7,366 ms). This is also what
+            # makes a reseal's re-warm pay for the block the reseal just
+            # added, rather than leaving the next person's turn to.
+            built = self.assembler.build(WARM_TEXT, session_id=session)
             result["history_turns"] = built.history_turns
             result["history_blocks"] = built.history_blocks
             req = TurnRequest(
@@ -969,15 +1002,60 @@ class Brain:
             self.ready = True
         if result["ok"]:
             log.info(
-                "context: prefix warm %d ms (prompt %s, cached %s, %s completion "
-                "token(s), %s tool spec(s) on the request)",
+                "context: prefix warm %d ms for session %s (prompt %s, cached %s, "
+                "%s completion token(s), %s tool spec(s) on the request, "
+                "history %s turn(s) / %s block(s))",
                 result["ms"],
+                session,
                 result.get("prompt_tokens"),
                 result.get("cached_tokens"),
                 result.get("completion_tokens"),
                 result.get("tools"),
+                result.get("history_turns"),
+                result.get("history_blocks"),
             )
         return result
+
+    async def _seal_before_warm(self, session_id: str) -> dict[str, Any]:
+        """Seal `session_id`'s region, if it has one, before the warm builds.
+
+        Defect D-E3. Never raises and never blocks the warm: a region that
+        cannot be sealed (no alignment, no history source, `/tokenize` down)
+        leaves the warm exactly where it was before this method existed -- one
+        request on an unsealed region -- and the reseed hook still fires from
+        the build.
+        """
+        out: dict[str, Any] = {"ran": False}
+        if not self.config.history or self.assembler is None or self.aligned is None:
+            out["reason"] = "no sealable region"
+            return out
+        try:
+            region = self.assembler.refresh_history(session_id)
+            if region is None or not region.needs_reseal:
+                out["reason"] = ("the region is already sealed" if region is not None
+                                 else "history is off")
+                return out
+            out["ran"] = True
+            t0 = time.monotonic()
+            reseed = await asyncio.to_thread(
+                self.assembler.seal_history, session_id, self.prefix_token_counter())
+            out["align_ms"] = int((time.monotonic() - t0) * 1000)
+            if reseed is None:
+                out["reason"] = "there was nothing to seal"
+                return out
+            out["reseed"] = reseed.as_dict()
+            self._record_history_reseed(reseed)
+            # The startup seal is a reseal like any other as far as the
+            # throttle is concerned: the next one waits its window.
+            self._history_after = time.monotonic() + max(
+                0.0, self.config.history_reseal_min_s)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - a failed seal is not a failed start
+            out["error"] = f"{type(exc).__name__}: {exc}"
+            log.warning("history: the pre-warm seal of session %s failed (%s); "
+                        "the warm runs on the region as it stands", session_id, exc)
+        return out
 
     async def _start_store_socket(self, store_server_cls: Any) -> Any:
         path = self.config.store_socket
@@ -1383,7 +1461,12 @@ class Brain:
             result["reseed"] = reseed.as_dict()
             self._record_history_reseed(reseed)
             if self.config.prefix_warm:
-                result["warm"] = await self.warm_prefix()
+                # D-E1: the session it just sealed, never `BRAIN_SESSION_ID`.
+                # Everything below the new seal is already in Tier A's prefix
+                # cache, so this request re-prefills the block the reseal
+                # added and nothing else -- which is what the warm row's
+                # `cached_tokens` is read for.
+                result["warm"] = await self.warm_prefix(session_id)
             result["ok"] = True
         except asyncio.CancelledError:
             raise

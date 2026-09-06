@@ -1,0 +1,190 @@
+# bench/13/history/measure.py -- task 13 Part E
+$ date -u -> 2026-09-06T19:58:59Z
+connect ws://127.0.0.1:18792/robot?session=history-probe&token=<masked>
+prefix_block: 1568 (source metrics)
+prefix_tokens at start: 15680
+history at start (history-probe): {"blocks": 3, "boundary_seq": 154, "dropped": 0, "filler_words": 957, "max_blocks": 8, "pending": 1, "reseeds": 2, "scale": 0.9361, "sealed_at": 1788724611.0816293, "session": "history-probe", "tokens": 3477, "turns": 78}
+history at start (primary): {"blocks": 7, "boundary_seq": 154, "dropped": 0, "enabled": true, "filler_words": 761, "max_blocks": 8, "pending": 0, "reseeds": 1, "scale": 1.0604, "sealed_at": 1788724530.057446, "session": "reachy", "sessions": 2, "tokens": 9863, "turns": 298}
+prefix_warm at start: {"cached_tokens": 18816, "completion_tokens": 8, "history_blocks": 3, "history_turns": 68, "max_tokens": 8, "ms": 1910, "ok": true, "prompt_tokens": 20622, "ran": true, "session": "history-probe", "tools": 7}
+
+--- turn 1: Good evening. My name is Ryan, and I am going to ask you ten things in a row. Please answer each one in two or three sentences.
+    reply: '[EMOTION:happy] [LOOK:ryan] Good evening, Ryan — ten questions, each two to three sentences. Ready when you are.'
+    run rbb3ff300f985 prompt=21012 cached=18816 uncached=2196 ttft_ms=1295 requests=1
+      request 1: prompt=21012 cached=18816 completion=31 ttft_ms=1264.785 finish=stop
+    history(history-probe): turns=80 tokens=3563 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 2: What is the difference between a hexapod's tripod gait and its wave gait?
+    reply: "[EMOTION:curious] Tripod gait splits the six legs into two groups of three that step alternately — one set moves while the other holds the body steady, so it's faster and more efficient. Wave gait ripples the legs one at a time around the body, keeping more feet on the ground at once, which makes it steadier on rough terrain but slower."
+    run r0925de6025da prompt=21039 cached=18816 uncached=2223 ttft_ms=1313 requests=1
+      request 1: prompt=21039 cached=18816 completion=80 ttft_ms=1290.084 finish=stop
+    history(history-probe): turns=82 tokens=3621 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 3: What did I just ask you?
+    reply: '[EMOTION:curious] You just asked me the difference between a hexapod’s tripod gait and its wave gait — the one I answered right before this.'
+    run rb06f648faf95 prompt=21020 cached=18816 uncached=2204 ttft_ms=1288 requests=1
+      request 1: prompt=21020 cached=18816 completion=37 ttft_ms=1273.057 finish=stop
+    history(history-probe): turns=84 tokens=3716 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 4: Now tell me about the ripple gait, and say how it differs from the one you just described.
+    reply: "[EMOTION:curious] The ripple gait moves legs one at a time in a rolling sequence around the body, with loose, fluid timing rather than a rigid fixed pattern. It differs from the wave gait I just described mainly in how strictly it's phase-locked: wave gait has a set, predictable phase offset between legs, while ripple gait lets each leg's timing drift based on the others, which handles uneven terr"
+    run rbb75fb2167a2 prompt=21094 cached=18816 uncached=2278 ttft_ms=1343 requests=1
+      request 1: prompt=21094 cached=18816 completion=96 ttft_ms=1316.612 finish=stop
+    history(history-probe): turns=86 tokens=3755 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 5: I have three questions about the kitchen: is the light on, is the kettle hot, and is the window open?
+    reply: "[EMOTION:confused] Same answer as every time, Ryan — I can't tell. My eyes are in the study, I have no line of sight into the kitchen and no sensors in there, so the light, the kettle and the window would all just be guesses. I'd genuinely need a smart-plug or thermostat hook for that room, or you'd have to check from in there yourself."
+    run r8b0cb476a30a prompt=21136 cached=18816 uncached=2320 ttft_ms=1349 requests=1
+      request 1: prompt=21136 cached=18816 completion=84 ttft_ms=1321.096 finish=stop
+    history(history-probe): turns=88 tokens=3872 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 6: And the second one?
+    reply: 'The second one was the ripple gait — you asked me to describe it and how it differs from the wave gait I had just laid out.'
+    run r476e3f1d729b prompt=20977 cached=18816 uncached=2161 ttft_ms=1260 requests=1
+      request 1: prompt=20977 cached=18816 completion=31 ttft_ms=1254.663 finish=stop
+    history(history-probe): turns=90 tokens=3979 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 7: What is my name?
+    reply: '[EMOTION:happy] Ryan.'
+    run r23c521af0930 prompt=20986 cached=18816 uncached=2170 ttft_ms=1259 requests=1
+      request 1: prompt=20986 cached=18816 completion=9 ttft_ms=1258.332 finish=stop
+    history(history-probe): turns=92 tokens=4020 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 8: Describe, in three sentences, what you would do if your camera went blind in the middle of a conversation.
+    reply: '[EMOTION:confused] I\'d say it straight — "I can\'t see right now" — rather than narrating the room from memory like it was still live. I\'d keep going from what you\'re telling me and my last real snapshot, and only ask you to re-orient me if what comes next actually depends on what\'s in front of me. And I\'d treat the blind stretch as a gap I want back, not just shrug it off.'
+    run r73b2b59b6e9a prompt=21177 cached=18816 uncached=2361 ttft_ms=1388 requests=1
+      request 1: prompt=21177 cached=18816 completion=97 ttft_ms=1363.271 finish=stop
+    history(history-probe): turns=94 tokens=4030 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 9: Summarise everything I have asked you so far, one short line each.
+    reply: '1. Greeting and setup: ten questions, two to three sentences each.\n2. Tripod gait vs. wave gait on a hexapod.\n3. What I had just been asked.\n4. The ripple gait and how it differs from the wave gait.\n5. Three kitchen questions: light on, kettle hot, window open.\n6. "And the second one?"\n7. My name.\n8. What I\'d do if my camera went blind mid-conversation.\n9. Which of my questions I couldn\'t actually'
+    run ra8c66d73d938 prompt=21221 cached=18816 uncached=2405 ttft_ms=1401 requests=1
+      request 1: prompt=21221 cached=18816 completion=139 ttft_ms=1380.905 finish=stop
+    history(history-probe): turns=96 tokens=4147 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 10: Which of my questions have you not actually been able to answer, and why?
+    reply: "The kitchen one, always — the light, the kettle, the window. My camera is in the study and I have no sensors in the kitchen, so I can only tell you what I can't see, not guess. Everything else — the gaits, the recall, the blind-camera hypotheticals — I've been able to answer honestly."
+    run rf4333a528149 prompt=21291 cached=18816 uncached=2475 ttft_ms=1454 requests=1
+      request 1: prompt=21291 cached=18816 completion=70 ttft_ms=1434.127 finish=stop
+    history(history-probe): turns=98 tokens=4271 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 11: Describe, in three sentences, what you would do if your camera went blind in the middle of a conversation.
+    reply: '[EMOTION:confused] I\'d say it straight — "I can\'t see right now" — rather than narrating the room from memory like it were still live. I\'d keep going from what you\'re telling me and my last real snapshot, and only ask you to re-orient me if what comes next actually depends on what\'s in front of me. And I\'d treat the blind stretch as a gap I want back, not just shrug it off.'
+    run r856052d2f537 prompt=21292 cached=20384 uncached=908 ttft_ms=606 requests=1
+      request 1: prompt=21292 cached=20384 completion=97 ttft_ms=582.404 finish=stop
+    history(history-probe): turns=100 tokens=4358 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 12: What is my name?
+    reply: '[EMOTION:happy] Ryan.'
+    run r6c42f105dbf6 prompt=21144 cached=20384 uncached=760 ttft_ms=471 requests=1
+      request 1: prompt=21144 cached=20384 completion=9 ttft_ms=470.632 finish=stop
+    history(history-probe): turns=102 tokens=4476 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 13: Which of my questions have you not actually been able to answer, and why?
+    reply: "[EMOTION:thinking] The kitchen one — the light, the kettle, the window. My eyes are in the study and I have no sensors in the kitchen, so those three would just be guesses. That's the only real wall I've hit; everything else I could answer honestly or at least name the limit plainly."
+    run rfcd553bbc4ae prompt=21356 cached=20384 uncached=972 ttft_ms=605 requests=1
+      request 1: prompt=21356 cached=20384 completion=67 ttft_ms=583.976 finish=stop
+    history(history-probe): turns=104 tokens=4486 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 14: Summarise everything I have asked you so far, one short line each.
+    reply: '[EMOTION:curious] 1. The difference between a hexapod\'s tripod gait and its wave gait. 2. What you had just asked me. 3. The ripple gait and how it differs from the wave gait. 4. Three kitchen questions: light on, kettle hot, window open. 5. "And the second one?" 6. What your name is. 7. What I\'d do if my camera went blind mid-conversation. 8. Which of your questions I couldn\'t actually answer, an'
+    run r262d12e14515 prompt=21370 cached=20384 uncached=986 ttft_ms=623 requests=1
+      request 1: prompt=21370 cached=20384 completion=120 ttft_ms=600.733 finish=stop
+    history(history-probe): turns=106 tokens=4570 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 15: Describe, in three sentences, what you would do if your camera went blind in the middle of a conversation.
+    reply: '[EMOTION:confused] I\'d say it straight — "I can\'t see right now" — rather than narrating the room from memory like it were still live. I\'d keep going from what you\'re telling me and my last real snapshot, and only ask you to re-orient me if what comes next actually depends on what\'s in front of me. And I\'d treat the blind stretch as a gap I want back, not just shrug it off.'
+    run re3e160404250 prompt=21383 cached=20384 uncached=999 ttft_ms=1056 requests=1
+      request 1: prompt=21383 cached=20384 completion=97 ttft_ms=1029.708 finish=stop
+    history(history-probe): turns=108 tokens=5006 blocks=4 reseeds=3 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 16: What is my name?
+    reply: '[EMOTION:happy] Ryan.'
+    run r7c9cd723e799 prompt=22191 cached=20384 uncached=1807 ttft_ms=1114 requests=1
+      request 1: prompt=22191 cached=20384 completion=9 ttft_ms=1112.966 finish=stop
+    history(history-probe): turns=110 tokens=5132 blocks=4 reseeds=3 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 17: Which of my questions have you not actually been able to answer, and why?
+    reply: "[EMOTION:thinking] The kitchen one — light, kettle, window. My eyes are in the study and I have no sensors in there, so those three would just be guesses. That's the only real wall I've hit; everything else I could answer from what I know or by naming the limit honestly."
+    run r13b9aa6c2f7d prompt=22403 cached=20384 uncached=2019 ttft_ms=1230 requests=1
+      request 1: prompt=22403 cached=20384 completion=65 ttft_ms=1219.304 finish=stop
+    history(history-probe): turns=112 tokens=5142 blocks=4 reseeds=3 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 18: Summarise everything I have asked you so far, one short line each.
+    reply: '[EMOTION:curious] 1. The difference between a hexapod\'s tripod gait and its wave gait. 2. What you had just asked me. 3. The ripple gait and how it differs from the wave gait. 4. Three kitchen questions: light on, kettle hot, window open. 5. "And the second one?" 6. What your name is. 7. What I\'d do if my camera went blind mid-conversation. 8. Which of your questions I couldn\'t actually answer, an'
+    run rad696f20dc63 prompt=22417 cached=20384 uncached=2033 ttft_ms=1238 requests=1
+      request 1: prompt=22417 cached=20384 completion=120 ttft_ms=1223.955 finish=stop
+    history(history-probe): turns=114 tokens=5230 blocks=4 reseeds=3 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 19: Describe, in three sentences, what you would do if your camera went blind in the middle of a conversation.
+    reply: '[EMOTION:confused] I\'d say it straight — "I can\'t see right now" — rather than narrating the room from memory like it were still live. I\'d keep going from what you\'re telling me and my last real snapshot, and only ask you to re-orient me if what comes next actually depends on what\'s in front of me. And I\'d treat the blind stretch as a gap I want back, not just shrug it off.'
+    run r9aeee9bc0143 prompt=22458 cached=20384 uncached=2074 ttft_ms=1251 requests=1
+      request 1: prompt=22458 cached=20384 completion=97 ttft_ms=1234.997 finish=stop
+    history(history-probe): turns=116 tokens=5347 blocks=4 reseeds=3 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 20: What is my name?
+    reply: '[EMOTION:happy] Ryan.'
+    run r8f292114f306 prompt=22310 cached=20384 uncached=1926 ttft_ms=1167 requests=1
+      request 1: prompt=22310 cached=20384 completion=9 ttft_ms=1167.027 finish=stop
+    history(history-probe): turns=118 tokens=5472 blocks=4 reseeds=3 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+
+| n | prompt | cached | uncached | Δcached | requests | ttft_ms | hist turns | hist tokens | blocks | reseeds |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 21012 | 18816 | 2196 |  | 1 | 1295 | 80 | 3563 | 3 | 2 |
+| 2 | 21039 | 18816 | 2223 | 0 | 1 | 1313 | 82 | 3621 | 3 | 2 |
+| 3 | 21020 | 18816 | 2204 | 0 | 1 | 1288 | 84 | 3716 | 3 | 2 |
+| 4 | 21094 | 18816 | 2278 | 0 | 1 | 1343 | 86 | 3755 | 3 | 2 |
+| 5 | 21136 | 18816 | 2320 | 0 | 1 | 1349 | 88 | 3872 | 3 | 2 |
+| 6 | 20977 | 18816 | 2161 | 0 | 1 | 1260 | 90 | 3979 | 3 | 2 |
+| 7 | 20986 | 18816 | 2170 | 0 | 1 | 1259 | 92 | 4020 | 3 | 2 |
+| 8 | 21177 | 18816 | 2361 | 0 | 1 | 1388 | 94 | 4030 | 3 | 2 |
+| 9 | 21221 | 18816 | 2405 | 0 | 1 | 1401 | 96 | 4147 | 3 | 2 |
+| 10 | 21291 | 18816 | 2475 | 0 | 1 | 1454 | 98 | 4271 | 3 | 2 |
+| 11 | 21292 | 20384 | 908 | 1568 | 1 | 606 | 100 | 4358 | 3 | 2 |
+| 12 | 21144 | 20384 | 760 | 0 | 1 | 471 | 102 | 4476 | 3 | 2 |
+| 13 | 21356 | 20384 | 972 | 0 | 1 | 605 | 104 | 4486 | 3 | 2 |
+| 14 | 21370 | 20384 | 986 | 0 | 1 | 623 | 106 | 4570 | 3 | 2 |
+| 15 | 21383 | 20384 | 999 | 0 | 1 | 1056 | 108 | 5006 | 4 | 3 |
+| 16 | 22191 | 20384 | 1807 | 0 | 1 | 1114 | 110 | 5132 | 4 | 3 |
+| 17 | 22403 | 20384 | 2019 | 0 | 1 | 1230 | 112 | 5142 | 4 | 3 |
+| 18 | 22417 | 20384 | 2033 | 0 | 1 | 1238 | 114 | 5230 | 4 | 3 |
+| 19 | 22458 | 20384 | 2074 | 0 | 1 | 1251 | 116 | 5347 | 4 | 3 |
+| 20 | 22310 | 20384 | 1926 | 0 | 1 | 1167 | 118 | 5472 | 4 | 3 |
+
+# every Tier A request, in order. `cached` on a turn's LAST request is what the table above reports; a two-request turn's second request re-sends a prompt its own first request has just prefilled, which is where E.13.2's -1,568 came from.
+| n | # | prompt | cached | uncached | completion | ttft_ms | finish |
+|---|---|---|---|---|---|---|---|
+| 1 | 1 | 21012 | 18816 | 2196 | 31 | 1264.785 | stop |
+| 2 | 1 | 21039 | 18816 | 2223 | 80 | 1290.084 | stop |
+| 3 | 1 | 21020 | 18816 | 2204 | 37 | 1273.057 | stop |
+| 4 | 1 | 21094 | 18816 | 2278 | 96 | 1316.612 | stop |
+| 5 | 1 | 21136 | 18816 | 2320 | 84 | 1321.096 | stop |
+| 6 | 1 | 20977 | 18816 | 2161 | 31 | 1254.663 | stop |
+| 7 | 1 | 20986 | 18816 | 2170 | 9 | 1258.332 | stop |
+| 8 | 1 | 21177 | 18816 | 2361 | 97 | 1363.271 | stop |
+| 9 | 1 | 21221 | 18816 | 2405 | 139 | 1380.905 | stop |
+| 10 | 1 | 21291 | 18816 | 2475 | 70 | 1434.127 | stop |
+| 11 | 1 | 21292 | 20384 | 908 | 97 | 582.404 | stop |
+| 12 | 1 | 21144 | 20384 | 760 | 9 | 470.632 | stop |
+| 13 | 1 | 21356 | 20384 | 972 | 67 | 583.976 | stop |
+| 14 | 1 | 21370 | 20384 | 986 | 120 | 600.733 | stop |
+| 15 | 1 | 21383 | 20384 | 999 | 97 | 1029.708 | stop |
+| 16 | 1 | 22191 | 20384 | 1807 | 9 | 1112.966 | stop |
+| 17 | 1 | 22403 | 20384 | 2019 | 65 | 1219.304 | stop |
+| 18 | 1 | 22417 | 20384 | 2033 | 120 | 1223.955 | stop |
+| 19 | 1 | 22458 | 20384 | 2074 | 97 | 1234.997 | stop |
+| 20 | 1 | 22310 | 20384 | 1926 | 9 | 1167.027 | stop |
+
+turns whose reply is doubled: none
+turns whose emitted text differs from the persisted one: none
+turns where the engine suppressed a re-say (D-E2's guard): none
+ttft_ms n=20 p50=1255.0 min=471 max=1454
+
+steps in cached_tokens: [1568]
+every step a whole block of 1568: YES
+
+history at end (history-probe): {"blocks": 4, "boundary_seq": 154, "dropped": 0, "filler_words": 573, "max_blocks": 8, "pending": 1, "reseeds": 3, "scale": 1.0015, "sealed_at": 1788724866.7844698, "session": "history-probe", "tokens": 5472, "turns": 118}
+/health.history (whole): {"blocks": 7, "boundary_seq": 154, "dropped": 0, "enabled": true, "filler_words": 761, "max_blocks": 8, "others": [{"blocks": 4, "boundary_seq": 154, "dropped": 0, "filler_words": 573, "max_blocks": 8, "pending": 1, "reseeds": 3, "scale": 1.0015, "sealed_at": 1788724866.7844698, "session": "history-probe", "tokens": 5472, "turns": 118}], "pending": 0, "reseeds": 1, "scale": 1.0604, "sealed_at": 1788724530.057446, "session": "reachy", "sessions": 2, "tokens": 9863, "turns": 298}
+/health.history_reseed: {"align_ms": 231, "ok": true, "ran": true, "reseed": {"at": 1788724866.7844698, "blocks_after": 4, "blocks_before": 3, "dropped": 0, "event": "history_reseed", "filler_words": 922, "prefix_tokens_after": 21952, "prefix_tokens_before": 20384, "reason": "grew", "scale": 1.0015, "session_id": "history-probe", "turns": 108}, "session": "history-probe", "warm": {"cached_tokens": 20384, "completion_tokens": 8, "history_blocks": 4, "history_turns": 108, "max_tokens": 8, "ms": 2136, "ok": true, "prompt_tokens": 22158, "ran": true, "session": "history-probe", "tools": 7}}
+rows -> bench/13/history/04-twenty-turns-after-fixes.json
+exit=0

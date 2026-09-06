@@ -92,6 +92,25 @@ TURNS: tuple[str, ...] = (
 )
 
 
+def _said_once(reply: str) -> bool:
+    """False when the reply contains its own first half a second time.
+
+    Defect D-E2's live signature: the whole reply, verbatim, twice, separated
+    by a blank line (`turns` row 420, 2026-09-06). Whitespace-insensitive, and
+    it only fires on a doubling of at least 40 characters, so a repeated short
+    phrase in a normal answer is not called a defect.
+    """
+    body = " ".join((reply or "").split())
+    if len(body) < 80:
+        return True
+    half = len(body) // 2
+    for size in range(half, 39, -1):
+        head = body[:size]
+        if head and body.count(head) > 1:
+            return False
+    return True
+
+
 def token(env_file: str) -> str:
     """`BRAIN_TOKEN` from the env file. Never printed (bench/11/partF)."""
     path = pathlib.Path(env_file).expanduser()
@@ -112,21 +131,85 @@ def health(url: str) -> dict:
         return {"error": f"{type(exc).__name__}: {exc}"}
 
 
+def region_of(body: dict, session: str) -> dict:
+    """THIS session's history region out of `/health.history`. **Defect D-E5.**
+
+    `/health.history` reports `BRAIN_SESSION_ID`'s region as the top-level
+    body and every other session under `others`
+    (`brain/context/assembly.py:history_health`). The first version of this
+    script read the top-level body only, so on 2026-09-06 every history
+    column of `00-ten-turns.txt` and `02-twenty-turns.txt` described the
+    ROBOT's 220-turn region and not the probe's -- the run's own numbers had
+    to be recovered afterwards from `bench/13/live/health_poll.py`
+    (`docs/results/13-console-and-golden-tests.md` E.13.2, E.13.11 D-E5).
+
+    Returns `{}` when the probe session has no region yet, which is what the
+    first turn of a fresh session looks like and is not an error.
+    """
+    hist = body.get("history") or {}
+    if hist.get("session") == session:
+        return hist
+    for other in hist.get("others") or ():
+        if other.get("session") == session:
+            return other
+    return {}
+
+
 def runs_row(store: str, run_id: str) -> dict:
+    """The turn's `runs` row, its Tier A requests, and its persisted reply.
+
+    `requests` and `per_request` come from the `model_gateway` ledger rows
+    tagged with this run: a turn can make more than one Tier A request (the
+    tool loop, and `first_clause_hold`'s continuation), the `runs` row carries
+    only the LAST one's counts, and a table that does not say so cannot be
+    read (E.13.2, the -1,568 columns). `reply_stored` is the assistant `turns`
+    row, so the emitted text can be checked against what was persisted --
+    defect D-E2 put the whole reply in both, twice.
+    """
     db = sqlite3.connect(f"file:{pathlib.Path(store).expanduser()}?mode=ro", uri=True)
     try:
         row = db.execute(
             "select state, prompt_tokens, cached_tokens, completion_tokens, ttft_ms, total_ms "
             "from runs where run_id=? and state in ('FINAL','SILENT','ABORTED','ERROR') "
             "order by id desc limit 1", (run_id,)).fetchone()
+        # `ledger.json` is a JSON *object* for `brain.turn`'s rows and a JSON
+        # *string* (double-encoded) for `model_gateway`'s, so the only pattern
+        # that finds both is the bare run id.
+        calls = db.execute(
+            "select json from ledger where writer='model_gateway' and json like ? "
+            "order by id", (f"%{run_id}%",)).fetchall()
+        said = db.execute(
+            "select text from turns where run_id=? and role='assistant' order by id",
+            (run_id,)).fetchall()
+        echoes = db.execute(
+            "select json from ledger where json like ? and json like '%echo_suppressed%' "
+            "order by id", (f"%{run_id}%",)).fetchall()
     finally:
         db.close()
+    per_request = []
+    for (raw,) in calls:
+        try:
+            payload = json.loads(raw)
+            if isinstance(payload, str):
+                payload = json.loads(payload)
+        except Exception:  # noqa: BLE001 - a row that will not parse is a blank
+            continue
+        per_request.append({k: payload.get(k) for k in
+                            ("prompt_tokens", "cached_tokens", "completion_tokens",
+                             "ttft_ms", "finish_reason", "error")})
+    out = {
+        "requests": len(per_request) or None,
+        "per_request": per_request,
+        "reply_stored": said[-1][0] if said else None,
+        "echo_suppressed": len(echoes),
+    }
     if not row:
-        return {}
+        return out
     state, prompt, cached, completion, ttft, total = row
-    return {"state": state, "prompt_tokens": prompt, "cached_tokens": cached,
-            "completion_tokens": completion, "ttft_ms": ttft, "total_ms": total,
-            "uncached": None if prompt is None or cached is None else prompt - cached}
+    out.update({"state": state, "prompt_tokens": prompt, "cached_tokens": cached,
+                "completion_tokens": completion, "ttft_ms": ttft, "total_ms": total,
+                "uncached": None if prompt is None or cached is None else prompt - cached})
+    return out
 
 
 async def one_turn(url: str, text: str, timeout: float) -> tuple[str | None, str]:
@@ -183,7 +266,12 @@ async def main() -> int:
     print(f"prefix_block: {block} (source "
           f"{((start.get('prefix_block') or {}).get('source'))})")
     print(f"prefix_tokens at start: {start.get('prefix_tokens')}")
-    print(f"history at start: {json.dumps(start.get('history'), sort_keys=True)}")
+    # D-E5: THIS session's region, not `BRAIN_SESSION_ID`'s.
+    print(f"history at start ({a.session}): "
+          f"{json.dumps(region_of(start, a.session), sort_keys=True)}")
+    primary = {k: v for k, v in (start.get("history") or {}).items() if k != "others"}
+    print(f"history at start (primary): {json.dumps(primary, sort_keys=True)}")
+    print(f"prefix_warm at start: {json.dumps(start.get('prefix_warm'), sort_keys=True)}")
     print()
 
     texts = [TURNS[i] if i < len(TURNS) else TURNS[len(TURNS) - 1 - (i % 4)]
@@ -194,7 +282,7 @@ async def main() -> int:
         run_id, reply = await one_turn(url, text, a.timeout)
         elapsed = time.monotonic() - t0
         after = health(a.health)
-        hist = after.get("history") or {}
+        hist = region_of(after, a.session)
         row = {
             "n": index, "run_id": run_id, "text": text, "reply": reply,
             "wall_s": round(elapsed, 3),
@@ -205,22 +293,37 @@ async def main() -> int:
             **runs_row(a.store, run_id or ""),
         }
         rows.append(row)
+        # D-E2: the run must have said its reply once. The emitted text (the
+        # `assistant_delta` frames, joined) is compared with the persisted
+        # assistant `turns` row, and both are checked for a doubled half.
+        row["said_once"] = _said_once(reply)
+        row["emitted_matches_stored"] = (
+            None if row.get("reply_stored") is None
+            else reply.strip() == (row["reply_stored"] or "").strip())
         print(f"--- turn {index}: {text}")
         print(f"    reply: {reply[:400]!r}")
         print(f"    run {run_id} prompt={row.get('prompt_tokens')} "
               f"cached={row.get('cached_tokens')} uncached={row.get('uncached')} "
-              f"ttft_ms={row.get('ttft_ms')}")
-        print(f"    history: turns={row['history_turns']} tokens={row['history_tokens']} "
-              f"blocks={row['history_blocks']} reseeds={row['reseeds']} "
-              f"dropped={row['dropped']}")
+              f"ttft_ms={row.get('ttft_ms')} requests={row.get('requests')}")
+        for k, call in enumerate(row.get("per_request") or (), start=1):
+            print(f"      request {k}: prompt={call['prompt_tokens']} "
+                  f"cached={call['cached_tokens']} completion={call['completion_tokens']} "
+                  f"ttft_ms={call['ttft_ms']} finish={call['finish_reason']}"
+                  + (f" error={call['error']}" if call.get("error") else ""))
+        print(f"    history({a.session}): turns={row['history_turns']} "
+              f"tokens={row['history_tokens']} blocks={row['history_blocks']} "
+              f"reseeds={row['reseeds']} dropped={row['dropped']}")
+        print(f"    said once: {row['said_once']}  emitted==stored: "
+              f"{row['emitted_matches_stored']}  echo_suppressed rows: "
+              f"{row.get('echo_suppressed')}")
         if a.settle:
             await asyncio.sleep(a.settle)
 
     # -- the table and the step-up check ------------------------------------
     print()
-    print("| n | prompt | cached | uncached | Δcached | hist turns | hist tokens "
-          "| blocks | reseeds |")
-    print("|---|---|---|---|---|---|---|---|---|")
+    print("| n | prompt | cached | uncached | Δcached | requests | ttft_ms "
+          "| hist turns | hist tokens | blocks | reseeds |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
     previous = None
     steps: list[int] = []
     for row in rows:
@@ -231,8 +334,42 @@ async def main() -> int:
         previous = cached if cached is not None else previous
         print(f"| {row['n']} | {row.get('prompt_tokens')} | {cached} | "
               f"{row.get('uncached')} | {'' if delta is None else delta} | "
+              f"{row.get('requests')} | {row.get('ttft_ms')} | "
               f"{row['history_turns']} | {row['history_tokens']} | "
               f"{row['history_blocks']} | {row['reseeds']} |")
+
+    # -- the first request of each turn, which is the one the rule is about --
+    print()
+    print("# every Tier A request, in order. `cached` on a turn's LAST "
+          "request is what the table above reports; a two-request turn's "
+          "second request re-sends a prompt its own first request has just "
+          "prefilled, which is where E.13.2's -1,568 came from.")
+    print("| n | # | prompt | cached | uncached | completion | ttft_ms | finish |")
+    print("|---|---|---|---|---|---|---|---|")
+    for row in rows:
+        for k, call in enumerate(row.get("per_request") or (), start=1):
+            prompt, cached = call.get("prompt_tokens"), call.get("cached_tokens")
+            unc = None if prompt is None or cached is None else prompt - cached
+            print(f"| {row['n']} | {k} | {prompt} | {cached} | {unc} | "
+                  f"{call.get('completion_tokens')} | {call.get('ttft_ms')} | "
+                  f"{call.get('finish_reason')} |")
+
+    # -- D-E2: every reply said once ---------------------------------------
+    print()
+    doubled = [r["n"] for r in rows if r.get("said_once") is False]
+    mismatched = [r["n"] for r in rows if r.get("emitted_matches_stored") is False]
+    echoed = [(r["n"], r.get("echo_suppressed")) for r in rows if r.get("echo_suppressed")]
+    print(f"turns whose reply is doubled: {doubled or 'none'}")
+    print(f"turns whose emitted text differs from the persisted one: "
+          f"{mismatched or 'none'}")
+    print(f"turns where the engine suppressed a re-say (D-E2's guard): "
+          f"{echoed or 'none'}")
+
+    ttfts = sorted(r["ttft_ms"] for r in rows if r.get("ttft_ms") is not None)
+    if ttfts:
+        mid = len(ttfts) // 2
+        p50 = ttfts[mid] if len(ttfts) % 2 else (ttfts[mid - 1] + ttfts[mid]) / 2
+        print(f"ttft_ms n={len(ttfts)} p50={p50} min={ttfts[0]} max={ttfts[-1]}")
 
     print()
     if not steps:
@@ -244,10 +381,17 @@ async def main() -> int:
     print(f"every step a whole block of {block}: {'YES' if steps and not bad else 'no'}"
           + (f" -- offenders {bad}" if bad else ""))
 
+    end = health(a.health)
+    print()
+    print(f"history at end ({a.session}): "
+          f"{json.dumps(region_of(end, a.session), sort_keys=True)}")
+    print(f"/health.history (whole): {json.dumps(end.get('history'), sort_keys=True)}")
+    print(f"/health.history_reseed: {json.dumps(end.get('history_reseed'), sort_keys=True)}")
+
     if a.json:
         pathlib.Path(a.json).write_text(json.dumps(rows, indent=2, sort_keys=True))
         print(f"rows -> {a.json}")
-    return 0 if not bad else 1
+    return 0 if not bad and not doubled and not mismatched else 1
 
 
 if __name__ == "__main__":

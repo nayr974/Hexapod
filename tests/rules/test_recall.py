@@ -207,6 +207,92 @@ def test_session_scope_narrows_the_lexical_leg(store, embedder):
     assert not any(h.source_table == "turns" for h in hit_other.hits)
 
 
+# -- E.14, defect D-E4: the scope is the rule, and it covers EVERY leg -------
+#
+# `docs/rules/brain-core.md` section 8: "Recall scope: this session only",
+# carried verbatim. Before E.14 only `turns_fts` took the session, the VECTOR
+# leg took none, and the turn path passed none at all -- so on 2026-09-06
+# `history-probe` turn 3 was answered with "before that, you asked if I could
+# tell which way you were facing", which is `turns` row 327 of task 12's
+# `restart-probe` session, quoted back as if Ryan had just said it
+# (`docs/results/13-console-and-golden-tests.md` E.13.2 item 2).
+# ---------------------------------------------------------------------------
+
+
+def test_the_vector_leg_is_scoped_to_the_session_too(store, embedder):
+    """The leg that leaked. The fixture corpus is all `s1`, so a query from
+    another session must come back with no `turns` hit at all -- even though
+    the vector leg is the one that scores them highest."""
+    mine = recall(store, "the kitchen breaker keeps tripping over",
+                  embed=embed_query(embedder), session_id="s1")
+    theirs = recall(store, "the kitchen breaker keeps tripping over",
+                    embed=embed_query(embedder), session_id="history-probe")
+
+    assert "vec" in mine.legs and "vec" in theirs.legs, "the leg ran both times"
+    assert any(h.source_table == "turns" and "vec" in h.legs for h in mine.hits)
+    assert [h for h in theirs.hits if h.source_table == "turns"] == []
+    assert "kettle" not in theirs.block, "and none of it reached the block"
+
+
+def test_another_sessions_turn_never_reaches_the_block(store, embedder):
+    """The live shape: two sessions in one store, each recalling its own."""
+    other = store.append(
+        "turns",
+        {"session_id": "restart-probe", "turn_seq": 0, "role": "user",
+         "text": "can you tell which way I am facing in the kitchen",
+         "speaker": "ryan", "source": "voice"},
+        writer="test",
+    )
+    write_embeddings_for(
+        store, "turns", other, "can you tell which way I am facing in the kitchen",
+        embed=lambda t: embedder.encode([t])[0],
+    )
+    asked = "which way am I facing in the kitchen right now"
+
+    unscoped = recall(store, asked, embed=embed_query(embedder))
+    scoped = recall(store, asked, embed=embed_query(embedder), session_id="s1")
+
+    assert other in [h.source_id for h in unscoped.hits if h.source_table == "turns"], (
+        "corpus-wide, the other session's line is the best hit -- the defect"
+    )
+    assert other not in [h.source_id for h in scoped.hits if h.source_table == "turns"]
+    assert "which way I am facing" not in scoped.block
+
+
+def test_a_ledger_row_stamped_with_another_session_is_dropped(store, embedder):
+    """And one stamped with none is kept: a `perception` observation is
+    something that happened in the room, not something a session said."""
+    store.append(
+        "ledger",
+        {"source": "memory", "json": {"event": "remember_fact", "session_id": "restart-probe",
+                                      "note": "the kitchen breaker keeps tripping"}},
+        writer="test",
+    )
+    store.append(
+        "ledger",
+        {"source": "memory", "json": {"event": "remember_fact", "session_id": "s1",
+                                      "note": "the kitchen kettle is the old one"}},
+        writer="test",
+    )
+    result = recall(store, "the kitchen breaker and the kettle", embed=None, session_id="s1")
+
+    events = [h.text for h in result.hits if h.source_table == "ledger"]
+    assert any("kettle is the old one" in e for e in events), "this session's memory"
+    assert not any("breaker keeps tripping" in e for e in events), "not the other's"
+
+
+def test_a_ledger_row_that_belongs_to_no_session_survives_the_scope(store, embedder):
+    """The fixture's `perception` row carries no `session_id`: it is something
+    that happened in the room. Dropping those would empty the leg for every
+    turn, which is not what "this session only" is about."""
+    scoped = recall(store, "the kitchen breaker tripped and the kettle",
+                    embed=embed_query(embedder), session_id="s1")
+    assert any("kitchen circuit out" in h.text
+               for h in scoped.hits if h.source_table == "ledger")
+    assert all(h.source == "perception"
+               for h in scoped.hits if h.source_table == "ledger")
+
+
 # -- the block ----------------------------------------------------------------
 
 

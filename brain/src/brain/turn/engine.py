@@ -225,6 +225,86 @@ class _AudioWaiter:
             pass
 
 
+class _EchoGuard:
+    """Suppress a continuation request that re-says what was already spoken.
+
+    **Defect D-E2**, task 13 E.14. A turn can take more than one Tier A
+    request: `first_clause_hold` splits the reply at the first clause and
+    resumes it, and the tool loop re-opens the turn after every tool. On the
+    second request the model is free to start its reply again from the top,
+    and on 2026-09-06 it did -- `history-probe` turn 3, run `r0e8387b6a4c6`:
+    request 1 wrote 45 tokens of answer and a `remember_fact` call, the tool
+    ran, and request 2 wrote the same 41 tokens of answer a second time. Both
+    copies went out as `assistant_delta` frames and both are in the persisted
+    assistant turn (`turns` row 420), so on the voice path the robot says its
+    reply twice.
+
+    The assistant message the loop appends already carries the pre-tool text
+    for exactly this reason (`_assistant_tool_message`, carried verbatim from
+    `cortex_resident.py:168-172`, "preserved, or the model re-says it and the
+    user hears it twice") -- it is a prompt-side mitigation and the model is
+    not obliged to honour it. This is the emit-side backstop, and it is
+    deliberately narrow: **only a literal re-say of the text already emitted
+    is suppressed.**
+
+    The state machine, fed each released delta of a continuation request:
+
+    * while what the request has produced so far is a leading slice of what
+      the run has already said, hold it and emit nothing;
+    * the moment it grows PAST that text, the model has re-said the whole
+      thing and gone on -- emit only what is past it, and stand down;
+    * the moment it DIVERGES from it -- the ordinary case, a genuine
+      continuation, decided on the first delta -- release everything held,
+      unchanged, and stand down.
+
+    So an ordinary continuation costs one delta of buffering and nothing else,
+    and a full re-say costs the duplicate. Leading whitespace is compared
+    loosely (the live duplicate arrived as `"\n\nYou asked me..."`) but
+    released verbatim, so a burst that resumes mid-word -- the paced path,
+    where `continue_final_message` means the request opens with the rest of a
+    sentence -- is byte-identical to what it was before this class existed.
+    """
+
+    __slots__ = ("prior", "buffer", "active", "suppressed")
+
+    def __init__(self, prior: str) -> None:
+        self.prior = (prior or "").strip()
+        self.buffer = ""
+        self.suppressed = 0
+        self.active = bool(self.prior)
+
+    def feed(self, text: str) -> str:
+        """The part of `text` that may be emitted. `""` while holding."""
+        if not self.active:
+            return text
+        self.buffer += text
+        probe = self.buffer.lstrip()
+        if not probe:
+            return ""
+        if self.prior.startswith(probe):
+            return ""
+        self.active = False
+        if probe.startswith(self.prior):
+            # The whole of it, said again, and then some. The tail is new.
+            self.suppressed += len(self.buffer) - len(probe[len(self.prior):])
+            return probe[len(self.prior):]
+        held, self.buffer = self.buffer, ""
+        return held
+
+    def close(self) -> int:
+        """End of the request. Returns the characters dropped as a duplicate.
+
+        Still holding here means the request never grew past what had already
+        been said: it was a duplicate, whole or partial, and it is dropped.
+        """
+        if not self.active:
+            return self.suppressed
+        self.active = False
+        self.suppressed += len(self.buffer)
+        self.buffer = ""
+        return self.suppressed
+
+
 def _noop_broadcast(session_id: str, frame: dict[str, Any]) -> None:
     """The default sink: a brain with no body attached still runs."""
 
@@ -1039,11 +1119,19 @@ class RunEngine:
             return None
 
     async def _stream_continuous(self, session: _Session, run: Run) -> tuple[RunState, str]:
-        """One request, `max_tokens` at the reply cap. The path since task 08."""
+        """One request, `max_tokens` at the reply cap. The path since task 08.
+
+        A post-tool pass is a CONTINUATION: the reply is already part-spoken
+        and the messages end in a `tool` message, which `continue_final_message`
+        cannot resume, so nothing but the assistant message stops the model
+        starting its answer again from the top. `_EchoGuard` is what stops the
+        robot saying it twice when it does (defect D-E2).
+        """
         request = self._request_for(run)
         stream = self.gateway.stream_turn(request)
         session.stream = stream
         self._arm_watchdog(session, run)
+        self._arm_echo(run, run.text if run.tool_iterations else "")
         try:
             async for delta in stream:
                 self._arm_watchdog(session, run)  # inactivity timer, 6.1 as corrected
@@ -1054,9 +1142,52 @@ class RunEngine:
             run.error = f"{type(exc).__name__}: {exc}"
             return RunState.ERROR, str(exc)
         finally:
+            self._disarm_echo(run)
             self._disarm_watchdog(run)
             session.stream = None
         return self._terminal_for(session, run)
+
+    def _arm_echo(self, run: Run, prior: str) -> None:
+        """Arm D-E2's re-say guard for the request about to be issued."""
+        run.echo = _EchoGuard(prior) if prior else None
+
+    def _disarm_echo(self, run: Run) -> None:
+        """Disarm it, charging whatever it is still holding to the counter."""
+        guard, run.echo = run.echo, None
+        if guard is None:
+            return
+        dropped = guard.close()
+        if not dropped:
+            return
+        run.echo_suppressed_chars += dropped
+        log.info(
+            "run %s: a continuation re-said %d character(s) of the reply; they "
+            "were not emitted a second time (D-E2)", run.run_id, dropped)
+        # One `ledger` row, and only when it happened: an ADDITIVE event, so
+        # every exact-shape assertion on the `tool_loop` and `decode_pacing`
+        # rows still reads what it read. `source='gateway'` for the reason
+        # `_record_pacing` gives -- this is the brain talking about its own
+        # request, and `runs` has no `json` column to put it in.
+        try:
+            self.store.append(
+                "ledger",
+                {
+                    "source": "gateway",
+                    "json": {
+                        "event": "echo_suppressed",
+                        "run_id": run.run_id,
+                        "session_id": run.session_id,
+                        "chars": dropped,
+                        "turn_total_chars": run.echo_suppressed_chars,
+                        "tool_iterations": run.tool_iterations,
+                        "requests": run.bursts,
+                    },
+                },
+                writer=self.writer,
+            )
+        except Exception:  # noqa: BLE001 - a record is never worth the turn
+            log.debug("the echo_suppressed ledger row could not be written",
+                      exc_info=True)
 
     async def _stream_paced(self, session: _Session, run: Run) -> tuple[RunState, str]:
         """The reply in bursts, each a continuation of the text so far.
@@ -1331,6 +1462,11 @@ class RunEngine:
         before_prompt = run.prompt_tokens or 0
         stream = self.gateway.stream_turn(request)
         session.stream = stream
+        # D-E2: request 2 of the hold path continues an assistant message the
+        # engine has already spoken. `continue_final_message` is supposed to
+        # make a re-say impossible; the guard costs one delta of buffering and
+        # is what happens when it does not.
+        self._arm_echo(run, text_so_far)
         parts: list[str] = []
         text = ""
         aborted = False
@@ -1356,6 +1492,7 @@ class RunEngine:
             run.error = f"{type(exc).__name__}: {exc}"
             return None, 0, False
         finally:
+            self._disarm_echo(run)
             session.stream = None
         # A request boundary is a provider event, exactly as a burst boundary
         # is: the 120 s inactivity watchdog must not fire across the hold.
@@ -1501,6 +1638,11 @@ class RunEngine:
             text = self._hold_for(run).feed(delta.text) if self.silence else delta.text
             if not text:
                 return ""
+            if run.echo is not None:
+                # D-E2: a continuation that re-says the reply says it once.
+                text = run.echo.feed(text)
+                if not text:
+                    return ""
             run.text += text
             self._emit_delta(session, run, text)
             return text
@@ -2075,6 +2217,10 @@ class RunEngine:
         every recall finds is the sentence the speaker has just said, quoted
         back at them inside a block that says it came from memory.
 
+        `session_id` is the run's, always (task 13 E.14, defect D-E4). The
+        rule is "Recall scope: this session only" and the module honours it
+        when it is told which session it is in; nothing else knows.
+
         "Recall is garnish" (`docs/rules/brain-core.md` section 11): a turn
         with no recall is a turn, so nothing in this method can stop one.
         """
@@ -2087,6 +2233,13 @@ class RunEngine:
                 deadline_s=self.recall_deadline_s,
                 gateway=self.gateway,
                 exclude=exclude,
+                # `docs/rules/brain-core.md` section 8, "Recall scope: this
+                # session only". Defect D-E4: this argument was never passed,
+                # so recall read the whole store and turn 3 of the closing
+                # pass was answered with a sentence from task 12's
+                # `restart-probe` session, quoted back as if Ryan had said it
+                # (results E.13.2 item 2).
+                session_id=run.session_id,
             )
             run.recall_block = getattr(run.recall, "block", "") or ""
         except Exception:  # noqa: BLE001 - garnish; a broken hook is not a lost turn

@@ -554,3 +554,145 @@ def test_history_off_sends_the_prompt_this_brain_sent_before(store):
     built = asm.build("x", session_id=SESSION)
     assert built.history_turns == 0
     assert built.messages[0]["content"] == asm.aligned.text
+
+
+# -- E.14: the two defects the closing pass found in the warm ---------------
+#
+# D-E1  a reseal re-warmed `BRAIN_SESSION_ID`'s region, not the region it had
+#       just sealed. All five reseals of 2026-09-06 -- three of them on probe
+#       sessions -- warmed a prompt carrying `reachy`'s transcript
+#       (`docs/results/13-console-and-golden-tests.md` E.13.5).
+# D-E3  the startup warm built the robot session's region for the first time
+#       from INSIDE the warm, so it warmed an unsealed region and the reseed
+#       it signalled re-warmed the same prefix again: 6.9 s at `cached 14112`
+#       plus 6.7 s at `cached 23520`, against 402 ms before Part E.
+# --------------------------------------------------------------------------
+PROBE = "history-probe"
+
+
+def _brain_for_warm(store, monkeypatch, *, live_hook: bool = False, **cfg):
+    """A brain wired for the warm path, `/tokenize` stubbed.
+
+    `live_hook` wires the assembler's reseed signal to the process's real
+    `_on_history_reseed`, which schedules a reseal task; the reseal tests want
+    the inert hook so that the only reseal is the one they ask for.
+    """
+    from brain.app import Brain, Config
+
+    brain = Brain(Config(prompts_root=str(PROMPTS), session_id=SESSION,
+                         history_reseal_min_s=0.0, **cfg))
+    brain.store = store
+    brain.gateway = _WarmGateway()
+    brain.assembler = assembler(
+        store, on_history_reseed=brain._on_history_reseed if live_hook else lambda r: None)
+    brain.aligned = brain.assembler.align(stub_tokens)
+    monkeypatch.setattr(Brain, "prefix_token_counter", lambda self, specs=None: stub_tokens)
+    return brain
+
+
+@pytest.mark.asyncio
+async def test_a_reseal_rewarms_the_session_it_sealed_and_not_the_robots(store, monkeypatch):
+    """D-E1. Two sessions with two different transcripts; the probe's reseal
+    must warm the PROBE's prefix, and the robot's line must not be in it."""
+    brain = _brain_for_warm(store, monkeypatch)
+    say(store, SESSION, "r1", "is the kitchen light on", "the kitchen light is off")
+    say(store, PROBE, "p1", "what did I just ask you", "you asked about the light")
+    brain.assembler.build("x", session_id=SESSION)
+    brain.assembler.build("x", session_id=PROBE)
+
+    result = await brain.reseal_history(PROBE)
+
+    assert result["ran"] is True and result["ok"] is True
+    assert result["session"] == PROBE
+    assert result["warm"]["session"] == PROBE
+    warmed = brain.gateway.requests[-1].messages[0]["content"]
+    assert "you asked about the light" in warmed, "the region it just sealed"
+    assert "the kitchen light is off" not in warmed, "not BRAIN_SESSION_ID's"
+    assert stub_tokens(warmed) % BLOCK_TOKENS == 0, "and it is the sealed prefix"
+    # The robot's own reseal still warms the robot's own region.
+    brain.gateway.requests.clear()
+    result = await brain.reseal_history(SESSION)
+    assert result["warm"]["session"] == SESSION
+    assert "the kitchen light is off" in brain.gateway.requests[-1].messages[0]["content"]
+
+
+@pytest.mark.asyncio
+async def test_a_rewarm_after_a_reseal_reprefills_only_the_new_block(store, monkeypatch):
+    """D-E1's consequence, and the reason the warm has to carry the region.
+
+    The warm request's system message must be the sealed prefix -- the same
+    bytes the next turn of that session sends -- so everything below the seal
+    is already in Tier A's prefix cache and only the block the reseal added
+    is re-prefilled. Asserted as an identity against `build`, which is what
+    makes `cached_tokens` on the live warm row readable as "one block".
+    """
+    brain = _brain_for_warm(store, monkeypatch)
+    say(store, PROBE, "p1", "what did I just ask you", "you asked about the light")
+    brain.assembler.build("x", session_id=PROBE)
+    await brain.reseal_history(PROBE)
+    warmed = brain.gateway.requests[-1].messages[0]["content"]
+
+    turn = brain.assembler.build("the next thing anybody says", session_id=PROBE)
+    assert turn.messages[0]["content"] == warmed
+    assert turn.history_blocks == 1
+
+
+@pytest.mark.asyncio
+async def test_the_startup_warm_seals_first_and_warms_once(store, monkeypatch):
+    """D-E3. One request, on a sealed region, and no reseed left to signal."""
+    brain = _brain_for_warm(store, monkeypatch, live_hook=True)
+    say(store, SESSION, "r1", "is the kitchen light on", "the kitchen light is off")
+
+    result = await brain.warm_prefix(seal_first=True)
+
+    assert result["ok"] is True
+    assert result["sealed"]["ran"] is True
+    assert result["sealed"]["reseed"]["reason"] == "first"
+    assert result["history_blocks"] == 1, "the warm ran on the SEALED region"
+    assert len(brain.gateway.requests) == 1, "one warm, not warm-reseal-warm"
+    warmed = brain.gateway.requests[0].messages[0]["content"]
+    assert "the kitchen light is off" in warmed
+    assert stub_tokens(warmed) % BLOCK_TOKENS == 0
+    # Nothing left to re-seal, so nothing schedules a second warm.
+    assert brain.assembler.histories[SESSION].needs_reseal is False
+    assert brain._history_task is None
+
+
+@pytest.mark.asyncio
+async def test_the_startup_warm_without_the_seal_is_what_D_E3_measured(store, monkeypatch):
+    """The before-picture, kept as a test so the fix cannot quietly regress.
+
+    Without `seal_first` the warm builds an unsealed region, `build` signals
+    the reseed from inside it, and a second warm follows.
+    """
+    brain = _brain_for_warm(store, monkeypatch, live_hook=True)
+    say(store, SESSION, "r1", "is the kitchen light on", "the kitchen light is off")
+
+    result = await brain.warm_prefix()
+
+    assert result.get("sealed") is None
+    assert result["history_blocks"] == 0, "unsealed: the padding was never taken"
+    assert brain._history_task is not None, "and a reseal was scheduled behind it"
+    await brain._history_task
+    assert len(brain.gateway.requests) == 2, "the second warm D-E3 is about"
+
+
+@pytest.mark.asyncio
+async def test_the_pre_warm_seal_never_costs_the_start(store, monkeypatch):
+    """A `/tokenize` that is down leaves the warm exactly where it was."""
+    from brain.app import Brain
+
+    brain = _brain_for_warm(store, monkeypatch)
+    say(store, SESSION, "r1", "is the kitchen light on", "the kitchen light is off")
+
+    def broken(self, specs=None):
+        def _count(text: str) -> int:
+            raise RuntimeError("tier a: connection refused")
+        return _count
+
+    monkeypatch.setattr(Brain, "prefix_token_counter", broken)
+    result = await brain.warm_prefix(seal_first=True)
+
+    assert result["ok"] is True and brain.ready is True
+    assert "error" in result["sealed"]
+    assert len(brain.gateway.requests) == 1

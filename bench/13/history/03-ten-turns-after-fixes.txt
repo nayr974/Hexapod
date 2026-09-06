@@ -1,0 +1,111 @@
+# bench/13/history/measure.py -- task 13 Part E
+$ date -u -> 2026-09-06T19:56:18Z
+connect ws://127.0.0.1:18792/robot?session=history-probe&token=<masked>
+prefix_block: 1568 (source metrics)
+prefix_tokens at start: 15680
+history at start (history-probe): {}
+history at start (primary): {"blocks": 7, "boundary_seq": 154, "dropped": 0, "enabled": true, "filler_words": 761, "max_blocks": 8, "pending": 0, "reseeds": 1, "scale": 1.0604, "sealed_at": 1788724530.057446, "session": "reachy", "sessions": 1, "tokens": 9863, "turns": 298}
+prefix_warm at start: {"cached_tokens": 25088, "completion_tokens": 8, "history_blocks": 7, "history_turns": 298, "max_tokens": 8, "ms": 2003, "ok": true, "prompt_tokens": 26863, "ran": true, "sealed": {"align_ms": 182, "ran": true, "reseed": {"at": 1788724530.057446, "blocks_after": 7, "blocks_before": 0, "dropped": 0, "event": "history_reseed", "filler_words": 761, "prefix_tokens_after": 26656, "prefix_tokens_before": 15680, "reason": "first", "scale": 1.0604, "session_id": "reachy", "turns": 298}}, "session": "reachy", "tools": 7}
+
+--- turn 1: Good evening. My name is Ryan, and I am going to ask you ten things in a row. Please answer each one in two or three sentences.
+    reply: '[EMOTION:happy] [LOOK:ryan] Good evening, Ryan. Ten questions, two to three sentences each — ready when you are.'
+    run r48c3dda4a344 prompt=19067 cached=17248 uncached=1819 ttft_ms=2371 requests=None
+    history(history-probe): turns=60 tokens=2981 blocks=2 reseeds=1 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 2: What is the difference between a hexapod's tripod gait and its wave gait?
+    reply: '[EMOTION:curious] Tripod gait splits the six legs into two sets of three that move alternately — one group steps while the other holds the body, so it’s quick and efficient. Wave gait ripples the legs one at a time, keeping more feet down at once, which makes it steadier but slower.'
+    run r61fd7b59f7fe prompt=19173 cached=17248 uncached=1925 ttft_ms=1140 requests=None
+    history(history-probe): turns=62 tokens=3045 blocks=2 reseeds=1 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 3: What did I just ask you?
+    reply: "[EMOTION:curious] You just asked me the difference between a hexapod's tripod gait and its wave gait — the one I answered right before this."
+    run r2d139ce32f16 prompt=19158 cached=17248 uncached=1910 ttft_ms=1119 requests=None
+    history(history-probe): turns=64 tokens=3136 blocks=2 reseeds=1 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 4: Now tell me about the ripple gait, and say how it differs from the one you just described.
+    reply: '[EMOTION:curious] The ripple gait moves the legs in a loose, rolling sequence — each leg lifts and places in turn, like a wave rolling around the body, rather than a strict fixed pattern. It differs from the wave gait I just described mainly in timing and rigidity: wave gait is a crisp, phase-locked pattern with predictable foot placement, while ripple gait is more fluid and adaptive, letting each'
+    run r18cee6eaa704 prompt=19250 cached=18816 uncached=434 ttft_ms=349 requests=None
+    history(history-probe): turns=66 tokens=3180 blocks=2 reseeds=1 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 5: I have three questions about the kitchen: is the light on, is the kettle hot, and is the window open?
+    reply: "[EMOTION:confused] Same wall as before, Ryan — my eyes are in the study, not the kitchen. I have no line of sight to the kitchen light, kettle, or window, and no sensors in there, so all three would be guesses. The only thing I can honestly say is that I can't tell, not that I can tell you the answer."
+    run rdfc267bfcf89 prompt=20765 cached=20384 uncached=381 ttft_ms=550 requests=None
+    history(history-probe): turns=68 tokens=3002 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 6: And the second one?
+    reply: 'The second one was the ripple gait — you asked me to describe it and say how it differs from the wave gait.'
+    run rdff6adb8c428 prompt=20650 cached=18816 uncached=1834 ttft_ms=1115 requests=None
+    history(history-probe): turns=70 tokens=3104 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 7: What is my name?
+    reply: '[EMOTION:happy] Ryan.'
+    run r3c0830fd59eb prompt=20659 cached=18816 uncached=1843 ttft_ms=1126 requests=None
+    history(history-probe): turns=72 tokens=3140 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 8: Describe, in three sentences, what you would do if your camera went blind in the middle of a conversation.
+    reply: 'I\'d say it plainly — "I can\'t see right now" — rather than narrating the room from memory as if it were still live. I\'d keep the conversation going from what you\'re telling me and my last real snapshot, and only ask you to re-orient me if what comes next actually depends on what\'s in front of me. And I\'d treat the blind stretch as a gap I want back, not just shrug it off.'
+    run racc0be60b685 prompt=20850 cached=18816 uncached=2034 ttft_ms=1219 requests=None
+    history(history-probe): turns=74 tokens=3150 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 9: Summarise everything I have asked you so far, one short line each.
+    reply: '[EMOTION:curious] Here’s the running tally, one line each:\n\n1. What you’d just asked me (first round).\n2. The ripple gait and how it differs from the wave gait.\n3. Three kitchen questions: light on, kettle hot, window open.\n4. "And the second one?"\n5. What your name is.\n6. What I’d do if my camera went blind mid-conversation.\n7. Which of your questions I couldn’t actually answer, and why.\n8. Summa'
+    run rb398cba17dbb prompt=20889 cached=18816 uncached=2073 ttft_ms=1221 requests=None
+    history(history-probe): turns=76 tokens=3270 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 10: Which of my questions have you not actually been able to answer, and why?
+    reply: "[EMOTION:thinking] The kitchen one, again — light, kettle, window. I can't see into the kitchen and have no sensors there, so all three would just be guesses. Everything else — the gaits, the recall questions, the blind-camera hypothetical — I could answer honestly from what I know or by naming the limit plainly."
+    run r6d37346db996 prompt=21026 cached=18816 uncached=2210 ttft_ms=1318 requests=None
+    history(history-probe): turns=78 tokens=3477 blocks=3 reseeds=2 dropped=0
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+
+| n | prompt | cached | uncached | Δcached | requests | ttft_ms | hist turns | hist tokens | blocks | reseeds |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 19067 | 17248 | 1819 |  | None | 2371 | 60 | 2981 | 2 | 1 |
+| 2 | 19173 | 17248 | 1925 | 0 | None | 1140 | 62 | 3045 | 2 | 1 |
+| 3 | 19158 | 17248 | 1910 | 0 | None | 1119 | 64 | 3136 | 2 | 1 |
+| 4 | 19250 | 18816 | 434 | 1568 | None | 349 | 66 | 3180 | 2 | 1 |
+| 5 | 20765 | 20384 | 381 | 1568 | None | 550 | 68 | 3002 | 3 | 2 |
+| 6 | 20650 | 18816 | 1834 | -1568 | None | 1115 | 70 | 3104 | 3 | 2 |
+| 7 | 20659 | 18816 | 1843 | 0 | None | 1126 | 72 | 3140 | 3 | 2 |
+| 8 | 20850 | 18816 | 2034 | 0 | None | 1219 | 74 | 3150 | 3 | 2 |
+| 9 | 20889 | 18816 | 2073 | 0 | None | 1221 | 76 | 3270 | 3 | 2 |
+| 10 | 21026 | 18816 | 2210 | 0 | None | 1318 | 78 | 3477 | 3 | 2 |
+
+# every Tier A request, in order. `cached` on a turn's LAST request is what the table above reports; a two-request turn's second request re-sends a prompt its own first request has just prefilled, which is where E.13.2's -1,568 came from.
+| n | # | prompt | cached | uncached | completion | ttft_ms | finish |
+|---|---|---|---|---|---|---|---|
+
+turns whose reply is doubled: none
+turns whose emitted text differs from the persisted one: none
+turns where the engine suppressed a re-say (D-E2's guard): none
+ttft_ms n=10 p50=1133.0 min=349 max=2371
+
+steps in cached_tokens: [1568, 1568, -1568]
+every step a whole block of 1568: YES
+
+history at end (history-probe): {"blocks": 3, "boundary_seq": 154, "dropped": 0, "filler_words": 957, "max_blocks": 8, "pending": 1, "reseeds": 2, "scale": 0.9361, "sealed_at": 1788724611.0816293, "session": "history-probe", "tokens": 3477, "turns": 78}
+/health.history (whole): {"blocks": 7, "boundary_seq": 154, "dropped": 0, "enabled": true, "filler_words": 761, "max_blocks": 8, "others": [{"blocks": 3, "boundary_seq": 154, "dropped": 0, "filler_words": 957, "max_blocks": 8, "pending": 1, "reseeds": 2, "scale": 0.9361, "sealed_at": 1788724611.0816293, "session": "history-probe", "tokens": 3477, "turns": 78}], "pending": 0, "reseeds": 1, "scale": 1.0604, "sealed_at": 1788724530.057446, "session": "reachy", "sessions": 2, "tokens": 9863, "turns": 298}
+/health.history_reseed: {"align_ms": 178, "ok": true, "ran": true, "reseed": {"at": 1788724611.0816293, "blocks_after": 3, "blocks_before": 2, "dropped": 0, "event": "history_reseed", "filler_words": 1441, "prefix_tokens_after": 20384, "prefix_tokens_before": 18816, "reason": "grew", "scale": 0.9361, "session_id": "history-probe", "turns": 66}, "session": "history-probe", "throttled_s": 25.798, "warm": {"cached_tokens": 18816, "completion_tokens": 8, "history_blocks": 3, "history_turns": 68, "max_tokens": 8, "ms": 1910, "ok": true, "prompt_tokens": 20622, "ran": true, "session": "history-probe", "tools": 7}}
+rows -> bench/13/history/03-ten-turns-after-fixes.json
+exit=0
+
+# ADDENDUM, re-derived 2026-09-06T20:0xZ after the run.
+# The `requests` column above is blank and the per-request table empty:
+# the revision of measure.py this run used matched the ledger with
+# `json like '%"run_id": "r..."%'`, and `model_gateway` rows store their
+# json DOUBLE-ENCODED (`\"run_id\": \"r...\"`), so nothing matched. The
+# script now matches on the bare run id; the same query, run against the
+# same rows afterwards, gives the table the run should have printed.
+| n | requests | # | prompt | cached | uncached | completion | ttft_ms | finish |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | 1 | 19067 | 17248 | 1819 | 31 | 2345.057 | stop |
+| 2 | 1 | 1 | 19173 | 17248 | 1925 | 70 | 1113.899 | stop |
+| 3 | 1 | 1 | 19158 | 17248 | 1910 | 37 | 1104.384 | stop |
+| 4 | 1 | 1 | 19250 | 18816 | 434 | 107 | 323.74 | stop |
+| 5 | 1 | 1 | 20765 | 20384 | 381 | 78 | 512.048 | stop |
+| 6 | 1 | 1 | 20650 | 18816 | 1834 | 27 | 1114.143 | stop |
+| 7 | 1 | 1 | 20659 | 18816 | 1843 | 9 | 1125.717 | stop |
+| 8 | 1 | 1 | 20850 | 18816 | 2034 | 93 | 1188.355 | stop |
+| 9 | 1 | 1 | 20889 | 18816 | 2073 | 274 | 1200.425 | stop |
+| 10 | 1 | 1 | 21026 | 18816 | 2210 | 71 | 1296.354 | stop |
+# json re-written with the requests/per_request fields filled in.

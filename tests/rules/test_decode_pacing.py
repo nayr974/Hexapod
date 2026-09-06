@@ -1851,3 +1851,76 @@ def test_a_discarded_waiter_is_never_called_and_discarding_twice_is_fine():
     progress.note_first_audio_sent()
     assert calls == [], "a discarded waiter is not woken"
 
+
+
+# --------------------------------------------------------------------------
+# Task 13 E.14, defect D-E2, on the hold path
+#
+# `first_clause_hold` is two full requests, and request 2 resumes through
+# `continue_final_message` -- which is supposed to make a re-say impossible,
+# because the model is handed its own half-finished sentence rather than a
+# fresh turn. The tool loop is where it was actually seen (E.13.2 item 1, and
+# `tests/rules/test_run_engine.py`), but the hold path is the one that reaches
+# the speaker, so the guard covers it too and this is that shape:
+#
+#     request 1  yields the clause, and is aborted at it
+#     request 2  yields the WHOLE reply again, clause included
+#     the Pi     sees the reply once
+# --------------------------------------------------------------------------
+
+
+@asyncio_test
+async def test_a_continuation_that_re_says_the_clause_is_spoken_once(store, clock):
+    """D-E2. Everything decoded is still emitted -- once."""
+    rest = "It should not take long at all."
+    gateway = BurstGateway([(OPENING, 40), (OPENING_ABORTED + rest, 6)], prompt=1000)
+    progress = SpeechProgress()
+    engine, sink = make_engine(
+        store, gateway, clock, progress=progress,
+        pacing=hold(burst_tokens=40, hold_max_s=4.0), max_tokens=400,
+    )
+    run_id, _ = await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+    assert sink.reply() == OPENING_ABORTED, "request 1's clause, as always"
+
+    progress.note_first_audio_sent()
+    clock.advance(0.25)
+    await settle(engine)
+
+    assert gateway.opened == 2, "the same two requests the mode always makes"
+    assert gateway.prefixes() == [None, OPENING_ABORTED]
+    assert sink.reply() == OPENING_ABORTED + rest, "the reply, once"
+    assert sink.reply().count(OPENING_CLAUSE) == 1
+    assert [f["state"] for f in sink.of("run_state")] == ["final"]
+    final = store.query("turns", where={"run_id": run_id, "role": "assistant"})[-1]
+    assert final["text"] == OPENING_ABORTED + rest, "and once in the store"
+    row = [r["json"] for r in store.query("ledger", where={"source": "gateway"})
+           if (r["json"] or {}).get("event") == "echo_suppressed"]
+    assert len(row) == 1 and row[0]["chars"] == len(OPENING_ABORTED)
+
+
+@asyncio_test
+async def test_an_ordinary_hold_continuation_is_byte_identical(store, clock):
+    """And a continuation that resumes MID-SENTENCE -- which is what
+    `continue_final_message` normally produces, and what the paced path
+    produces on every burst -- is emitted exactly as it arrives, leading
+    space and all."""
+    rest = " and here is the rest of it."
+    aborted = abort_point(OPENING, 3)
+    gateway = BurstGateway([(OPENING, 40), (rest, 6)], prompt=1000, chunk=3)
+    progress = SpeechProgress()
+    engine, sink = make_engine(
+        store, gateway, clock, progress=progress,
+        pacing=hold(burst_tokens=40, hold_max_s=4.0), max_tokens=400,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+    progress.note_first_audio_sent()
+    clock.advance(0.25)
+    await settle(engine)
+
+    assert sink.reply() == aborted + rest
+    tail = "".join(f["text"] for f in sink.of("assistant_delta"))[len(aborted):]
+    assert tail == rest, "not one character of it moved"
+    assert [r["json"] for r in store.query("ledger", where={"source": "gateway"})
+            if (r["json"] or {}).get("event") == "echo_suppressed"] == []

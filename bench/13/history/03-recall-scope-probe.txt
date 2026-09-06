@@ -1,0 +1,35 @@
+# bench/13/history/03-recall-scope-probe.txt -- task 13 E.14, defect D-E4, live
+$ date -u -> 2026-09-06T20:00:26Z
+#
+# The rule: docs/rules/brain-core.md section 8, "Recall scope: this session
+# only". Run against a BACKUP COPY of the live store (sqlite3 Connection.
+# backup into the session scratch dir, nothing written to
+# ~/.local/share/hexapod/hexapod.db), with the real BAAI/bge-small-en-v1.5
+# embedder, so the vector leg is the live one and not a hash stand-in.
+#
+# The second query is the one E.13.2 item 2 caught: unscoped it returns
+# `reachy`'s turns to a `history-probe` question, which is how
+# "before that, you asked if I could tell which way you were facing" got
+# into turn 3's answer. Scoped -- which is what RunEngine._prepare_recall
+# now always passes -- only this session's rows come back.
+
+embedder: BgeSmallEmbedder <bound method BgeSmallEmbedder.available of <brain.gateway.embed.BgeSmallEmbedder object at 0xfbfd05b63380>>
+
+query='What did I just ask you?' session_id=None hits=0 legs=()
+
+query='What did I just ask you?' session_id='history-probe' hits=4 legs=('vec', 'turns_fts', 'ledger_fts')
+   turns#467 session='history-probe' score=1.005 'What did I just ask you?'
+   turns#583 session='history-probe' score=0.955 'What did I just ask you?'
+   turns#563 session='history-probe' score=0.955 'What did I just ask you?'
+   turns#419 session='history-probe' score=0.340 'What did I just ask you?'
+
+query='can you tell which way I am facing' session_id=None hits=5 legs=('vec', 'turns_fts', 'ledger_fts')
+   turns#420 session='history-probe' score=0.708 "You asked me the difference between a hexapod's tripod gait and its wa"
+   turns#196 session='reachy' score=0.675 "[EMOTION:confused] I can't tell if this is something you're actually a"
+   turns#568 session='history-probe' score=0.672 '[EMOTION:confused] Same wall as before, Ryan — my eyes are in the stud'
+   ledger#1575 session='' score=0.339 'note_curiosity'
+   turns#441 session='reachy' score=0.339 '[EMOTION:curious] Yeah? Yeah to what, though — "you should be good"? T'
+
+query='can you tell which way I am facing' session_id='history-probe' hits=2 legs=('vec', 'turns_fts', 'ledger_fts')
+   turns#420 session='history-probe' score=0.708 "You asked me the difference between a hexapod's tripod gait and its wa"
+   turns#568 session='history-probe' score=0.672 '[EMOTION:confused] Same wall as before, Ryan — my eyes are in the stud'

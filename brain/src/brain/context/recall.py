@@ -243,10 +243,29 @@ def recall(
     the block quoting the speaker to themselves. Added by the task 11
     integration; the deployed brain is the only caller that uses it.
 
-    `session_id` narrows the lexical legs to one session when the caller wants
-    the rule's "Recall scope: this session only". It is not the default: the
-    port note on that rule points at a corpus-wide store, and the 04:00
-    boundary is a boundary, not a delete (store contract rule 1).
+    `session_id` is **the rule**, not an option: `docs/rules/brain-core.md`
+    section 8, "Recall scope: this session only", carried verbatim from
+    `recall.py:46-82`. Given one, EVERY leg is scoped to it -- the vector leg
+    and the lexical legs alike -- and the turn path always gives one
+    (`RunEngine._prepare_recall`). Before task 13 E.14 only the `turns_fts`
+    leg took it and the turn path passed nothing, so the vector leg could and
+    did reach across sessions: on 2026-09-06 `history-probe` turn 3 was
+    answered with a line from task 12's `restart-probe` session quoted back as
+    if Ryan had just said it (defect D-E4, results E.13.2 item 2).
+
+    What "scoped" means per leg, since the three tables are not the same shape:
+
+    * `turns` hits -- from either leg -- are kept only when the `turns` row
+      carries this `session_id`;
+    * `ledger` hits are kept when the row's json carries this `session_id`,
+      and also when it carries NO session at all: a `perception` observation
+      or a `scheduler` job is something that happened in the room, not
+      something a session said, and dropping those would empty the leg. A row
+      stamped with a DIFFERENT session is another conversation and goes.
+
+    `None` leaves the store corpus-wide. It is not what the turn path does;
+    it is for a caller that is deliberately searching everything (a bench
+    script, a test, a future memory tool that says so).
 
     Never raises. See the module docstring.
     """
@@ -274,7 +293,7 @@ def recall(
 
     for name, leg in (
         ("vec", lambda: _vector_leg(store, vector, k, min_score)),
-        ("turns_fts", lambda: _turns_fts_leg(store, text, k_fts, session_id)),
+        ("turns_fts", lambda: _turns_fts_leg(store, text, k_fts)),
         ("ledger_fts", lambda: _ledger_fts_leg(store, text, k_fts)),
     ):
         if name == "vec" and vector is None:
@@ -294,6 +313,11 @@ def recall(
 
     for key in exclude:
         hits.pop((str(key[0]), int(key[1])), None)
+    # The rule, applied once over the merged set rather than three times
+    # inside the legs: a hit is a hit whichever leg found it, and scoping in
+    # one place is what stops the next leg being added unscoped (D-E4).
+    if session_id is not None:
+        hits = _scope_to_session(store, hits, session_id)
     ordered = sorted(hits.values(), key=_rank_key)[: k + 2 * k_fts]
     if ordered and not budget.gone(clock):
         ordered = _hydrate_turns(store, ordered)
@@ -468,7 +492,7 @@ def _vector_leg(store: Any, vector: Sequence[float] | None, k: int, min_score: f
     return hits
 
 
-def _turns_fts_leg(store: Any, text: str, k: int, session_id: str | None) -> list[Hit]:
+def _turns_fts_leg(store: Any, text: str, k: int) -> list[Hit]:
     if k <= 0:
         return []
     rows = store.query("turns_fts", where={"turns_fts": _match_query(text)},
@@ -484,14 +508,64 @@ def _turns_fts_leg(store: Any, text: str, k: int, session_id: str | None) -> lis
                 legs=("fts",),
             )
         )
-    if session_id is None:
-        return hits
-    ids = [h.source_id for h in hits]
-    kept = {
-        int(r["id"])
-        for r in store.query("turns", where={"id": ids, "session_id": session_id})
-    } if ids else set()
-    return [h for h in hits if h.source_id in kept]
+    return hits
+
+
+def _scope_to_session(
+    store: Any, hits: dict[tuple[str, int], Hit], session_id: str
+) -> dict[tuple[str, int], Hit]:
+    """Drop every hit that belongs to another conversation. D-E4.
+
+    Two reads at most, both over a primary key with an `IN`, both after the
+    legs have already narrowed the set to at most `k + 2*k_fts` rows -- so
+    the rule costs the same shape of query `_hydrate_turns` already pays.
+    A read that fails drops nothing: recall is garnish, but a leak is worse
+    than a miss, so a failure here empties the affected table's hits instead.
+    """
+    turn_ids = sorted({h.source_id for h in hits.values() if h.source_table == "turns"})
+    ledger_ids = sorted({h.source_id for h in hits.values() if h.source_table == "ledger"})
+    kept_turns: set[int] = set()
+    kept_ledger: set[int] = set()
+    if turn_ids:
+        try:
+            kept_turns = {
+                int(r["id"])
+                for r in store.query("turns", where={"id": turn_ids,
+                                                     "session_id": session_id})
+            }
+        except Exception:  # noqa: BLE001 - a failed scope drops, never leaks
+            log.warning("recall: the session scope over turns failed", exc_info=True)
+    if ledger_ids:
+        try:
+            for row in store.query("ledger", where={"id": ledger_ids}):
+                owner = _ledger_session(row.get("json"))
+                if owner is None or owner == session_id:
+                    kept_ledger.add(int(row["id"]))
+        except Exception:  # noqa: BLE001 - same
+            log.warning("recall: the session scope over ledger failed", exc_info=True)
+    out: dict[tuple[str, int], Hit] = {}
+    for key, hit in hits.items():
+        if hit.source_table == "turns" and hit.source_id not in kept_turns:
+            continue
+        if hit.source_table == "ledger" and hit.source_id not in kept_ledger:
+            continue
+        out[key] = hit
+    return out
+
+
+def _ledger_session(raw: Any) -> str | None:
+    """The `session_id` a ledger row's json carries, or `None` for a row that
+    belongs to no conversation (a perception observation, a scheduler job)."""
+    value = raw
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return None
+    if isinstance(value, dict):
+        owner = value.get("session_id") or value.get("session")
+        return str(owner) if owner else None
+    return None
 
 
 def _ledger_fts_leg(store: Any, text: str, k: int) -> list[Hit]:
