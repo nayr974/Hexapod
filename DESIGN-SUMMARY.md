@@ -506,7 +506,13 @@ speaker, of which the GX10's own stages are 0.65 s; the rest is the Pi
 waiting for a whole first sentence (1.4 s) and the TTS engine's first audio
 while Tier A decodes beside it (up to 3.7 s). Long replies skipped because
 the TTS engine ran below real time under that decode. The wired link is
-3 ms from the robot against 88 ms over Wi-Fi.
+3 ms from the robot against 88 ms over Wi-Fi. Task 10 moved speech
+orchestration to the GX10, closed the body socket with a token, and
+measured decode pacing: not adopted. First clause to first audio is a
+constant 3.6 s while Tier A decodes and 0.56 s when it does not, two thirds
+of the delay; holding decode for the first clause brought first audio to
+3.7 s, and the 2.1 s the TTS engine still took for that first driven clause
+is the next thing to find.
 
 Task 03 (`docs/results/03-layout-and-prefix-levers.md`) found the layout and
 the prompt shape that meet both budgets. Floor classifier alone on the

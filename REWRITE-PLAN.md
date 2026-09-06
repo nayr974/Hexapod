@@ -443,9 +443,19 @@ Re-derive differently:
   real time while Tier A decoded the same reply and at 0.6 to 0.9 once
   decode stopped, and the speaker ran dry on the long replies. Decode at
   7 to 11 tok/s outruns speech at about 3 tok/s, so the brain does not need
-  the whole reply early. Task 10 measures decode in sentence-sized bursts
-  paced to playback against continuous decode; if it holds first audio and
-  removes the underruns, it becomes the rule.
+  the whole reply early. Task 10 measured decode in sentence-sized bursts
+  paced to playback against continuous decode, three arms on the same ten
+  inputs (`docs/results/10-turn-latency-and-hardening.md`, addendum). Not adopted: pacing did not
+  remove the underruns (33 against 7 for continuous, the waits land as
+  gaps) and each burst re-prefills modulo the 1,568-token cache block, two
+  to three times the prompt tokens per turn. One variant is worth keeping
+  on record: ending the first burst at the first clause and holding decode
+  until the first audio chunk is out cut first audio from 5.65 s to 3.66 s
+  and finished every turn, at the same underrun rate and twice the tokens.
+  It exposed the next item: even with decode held, the TTS engine's first
+  chunk for a driven clause took 2.1 s against 0.56 s measured standalone,
+  so the remaining lever is inside the TTS request path, not in decode
+  scheduling. Continuous decode stays the rule; the knob is off.
 - The inner-voice proposer is the Tier A model with a read-only tool family,
   declared in the registry. No process, no prover.
 - `deep_think` becomes a Tier A call with thinking enabled and a larger
@@ -523,6 +533,13 @@ and this box measures 1.0 s TTFT, so it is re-sized from the measured
 distribution. The 24 kHz down-path has no recorded reason and is two
 resample stages today; the rewrite picks the TTS engine's native rate and
 resamples once, on the Pi.
+
+Speech is driven from the GX10 as of task 10: the gateway cuts the run
+engine's deltas at the first clause and at sentences, synthesises, and
+pushes audio; the existing Pi app plays only, behind a flag, on a 57-line
+patch (voice protocol v1.1, `tts {driven: true}`). The Pi's own cutter is
+no longer in the loop, and its 10 s driven grace held through gaps that v1's
+3 s backstop would have cut.
 
 Measured on the robot, 2026-09-06, task 09 (`docs/results/09-voice-gateway-and-robot-deploy.md`):
 end of speech to first audio out of the speaker, 5.0 s p50 on warm turns.

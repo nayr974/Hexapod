@@ -126,6 +126,18 @@ in short form.
   rollback race, prefix warm at start, the first-clause cut on the Pi, chunk
   8 applied for real, and the paced-decode experiment; re-measured with the
   conformance client and, if Ryan is there, spoken turns.
+- Task 10 is done (commits e483609 and 87f7b4c, 2026-09-06): defects
+  fixed, tokens on both sides of the body socket, per-turn gateway marks,
+  speech driven from the GX10 with a play-only Pi patch (0.2.562 on the
+  robot, branch hexapod/tts-driven in the GX10's RRRobot clone, never
+  pushed), and the paced-decode experiment: not adopted, knob off. First
+  clause to first audio is 3.6 s under decode and 0.56 s idle; with decode
+  held the driven first chunk still took 2.1 s, which is task 11's Part A.
+  Ryan's direction: the robot never orchestrates TTS chunking.
+- Task 11 is `docs/tasks/11-brain-slice-2-gates-recall-blocks.md`: the
+  driven first-chunk investigation, then the three gates, recall, the live
+  blocks, the daily prelude in the prefix, and the scheduler skeleton,
+  all from `docs/rules/brain-core.md`.
 - Ryan's standing authorisation (2026-09-06): the planning session commits
   and pushes at will in this repo (CLAUDE.md, planning rules). Ryan wants
   technical decisions reported with their reasoning, not put to him;
