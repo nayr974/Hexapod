@@ -1110,6 +1110,65 @@ def test_the_speech_progress_hook_counts_what_was_emitted_and_spoken() -> None:
         PROGRESS.clear()
 
 
+def test_the_flush_hook_speaks_the_clause_the_cutter_is_holding() -> None:
+    """The other half of the Part D addendum, on the real socket.
+
+    `SpeechProgress.request_flush` is what breaks the deadlock of
+    `bench/10/runs/d-paced/BLOCK.md`, and it only works if the socket that is
+    speaking has registered it. A reply that stops with no sentence mark -- the
+    run is still open, so `_on_terminal` has not flushed -- leaves the cutter
+    holding text, and the engine's call is what gets it spoken. The call goes
+    through a route because the run engine makes it from the server's own
+    loop, which is where the flush spawns its synthesis.
+    """
+    from brain.turn.pacing import PROGRESS
+
+    PROGRESS.clear()
+    hub = Hub()
+    engine = SteppedRunEngine(
+        hub,
+        head=[
+            "The opening clause is long enough to be cut here, "
+            "and then some more words follow with no mark on the end "
+        ],
+        tail=["and the rest arrives later. "],
+    )
+    # A short clause of PCM, so `audio.end` is inside `read_until`'s budget.
+    app, _, _, tts = build(engine=engine, hub=hub, tts=StubTtsEngine(ms_per_char=1.0))
+    add_submit_route(app, engine)
+
+    @app.post("/test/flush")
+    async def _flush() -> dict:  # noqa: ANN202
+        progress = PROGRESS.get("reachy")
+        return {"flushed": bool(progress is not None and progress.request_flush())}
+
+    try:
+        with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+            ws.send_json(DRIVEN)
+            session = wait_for_driven(app)
+            client.post("/test/chat-send?text=help")
+            read_until(ws, "audio.start")
+            # The first cut went out; the run is not over, so what follows it
+            # is still in the cutter with no sentence mark to release it.
+            deadline = time.monotonic() + 2.0
+            while time.monotonic() < deadline and not session._cutter.buffer.strip():
+                time.sleep(0.005)
+            held = session._cutter.buffer.strip()
+            assert held, "the cutter is holding a tail"
+            assert client.post("/test/flush").json() == {"flushed": True}
+            deadline = time.monotonic() + 2.0
+            while time.monotonic() < deadline and session._cutter.buffer:
+                time.sleep(0.005)
+            assert session._cutter.buffer == "", "the tail was released"
+            assert held in [text for text, _ in tts.requests]
+            # A second call has nothing to release and says so.
+            assert client.post("/test/flush").json() == {"flushed": False}
+            client.post("/test/finish")
+            read_until(ws, "audio.end")
+    finally:
+        PROGRESS.clear()
+
+
 # --------------------------------------------------------------------------
 # 7b. `?speak=0`: submit the turn, leave the speech to the driven socket
 # --------------------------------------------------------------------------

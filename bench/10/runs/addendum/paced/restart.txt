@@ -1,0 +1,29 @@
+# BRAIN_DECODE_PACING -> paced, and the restart that loads it
+$ date -u -> 2026-09-06T11:15:58Z
+
+$ before:
+BRAIN_DECODE_PACING=off
+$ after:
+BRAIN_DECODE_PACING=paced
+$ stat -c '%a %U' $ENVF -> 600 ryan
+$ wc -l $ENVF -> 97 lines (unchanged unless the key was appended)
+
+$ systemctl --user restart brain
+restart issued at 2026-09-06T11:15:59Z
+health after 1s: {"status":"ok","prefix_warm":{"ran":true,"ok":true,"max_tokens":8,"prompt_tokens":14438,"cached_tokens":14112,"completion_tokens":2,"ms":331},"version":"0.0.0","session_id":"reachy","store":"/home/rya
+robot sockets ESTAB: 2 after 2s
+ESTAB 0      0                                     10.0.0.42:18792            10.0.0.43:52818       
+ESTAB 0      0                                     10.0.0.42:18800            10.0.0.43:50538       
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp
+MainPID=316748
+NRestarts=0
+ActiveEnterTimestamp=Sun 2026-09-06 11:15:59 UTC
+
+$ the brain log from the restart (prefix warm, robot, voice socket):
+
+$ tail ~/.local/state/hexapod/log/brain.log (the mode it loaded, the warm, the robot) -- added after the fact; the restart script read the journal, which is not where this unit logs:
+2026-09-06 11:15:59,432 INFO    brain.app: turn: decode_pacing=paced (burst 40 tokens, buffer 6.0 s at 15 chars/s)
+2026-09-06 11:15:59,781 INFO    brain.app: context: prefix warm 331 ms (prompt 14438, cached 14112, 2 completion token(s))
+2026-09-06 11:15:59,947 INFO    brain.body.server: robot robot-e55c91bc connected to session reachy
+2026-09-06 11:16:00,983 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)

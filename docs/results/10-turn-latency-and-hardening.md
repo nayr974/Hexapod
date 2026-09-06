@@ -2392,11 +2392,16 @@ detaches in `aclose`. Any turn on a session with nothing attached still
 degrades to continuous, which is the safe direction and is why this half
 could be built without touching `session.py` while it was being edited.
 
-**Knobs.** `BRAIN_DECODE_PACING` (`off` | `paced`, default `off`; any other
-value reads as `off`, so a typo in the env file cannot turn an experiment on
-in front of a person), `BRAIN_PACING_BURST_TOKENS` (40),
-`BRAIN_PACING_BUFFER_S` (6.0), `BRAIN_PACING_CHARS_PER_S` (15). All four are
-in `deploy/brain.env.example`.
+**Knobs.** `BRAIN_DECODE_PACING` (`off` | `paced` | `paced_first_clause`,
+default `off`; the third value was added by "Addendum fixes" §3 below and any
+other value still reads as `off`, so a typo in the env file cannot turn an
+experiment on in front of a person), `BRAIN_PACING_BURST_TOKENS` (40),
+`BRAIN_PACING_BUFFER_S` (6.0), `BRAIN_PACING_CHARS_PER_S` (15),
+`BRAIN_PACING_FIRST_BURST_TOKENS` (24, `paced_first_clause` only). All five are
+in `deploy/brain.env.example`. **The deployed value is `off`**, set by the
+restart at 11:39:18Z after the three-arm rerun measured all three
+(`bench/10/runs/addendum/restart-final-off.txt`, and "The knob's final
+position" under the rerun below).
 
 **Tests** (`tests/rules/test_decode_pacing.py`, 23 cases, all offline with a
 `ManualClock` and a scripted per-burst gateway):
@@ -2437,7 +2442,18 @@ evidenced counts are Part B phase 2's 409 at 09:10:31Z
 runs deadlocked each other for 14 minutes at the same point, which is what the
 830 s KeyboardInterrupt in this session's scrollback was.)
 
-### Measurement
+### Measurement (addendum rerun, three arms)
+
+#### First run (superseded)
+
+Kept verbatim, because it is the record of the deadlock the addendum fixes
+were written for and of the arm that could not be run to ten. Its numbers are
+superseded by the three-arm rerun below, which was measured on the fixed
+build; where the two disagree — and on underruns they disagree flatly — the
+rerun is the measurement, and "The finding this rerun changes" below says why.
+Its sub-headings are one level deeper than they were, so they stay inside this
+block; nothing else in it was touched.
+
 
 Written by the C.3/D measurement agent, 2026-09-06 10:01–10:17 UTC. Raw output:
 **`bench/10/runs/d-paced/`** — `BLOCK.md` first, then `NOTES.md`, `measure.md`,
@@ -2453,7 +2469,7 @@ input), but on turn 3 of ten it deadlocked the run for good, silenced the robot
 mid-sentence and blocked every turn behind it, so `paced` does not become the
 `REWRITE-PLAN.md` 6.1 rule and the knob is left `off`.*
 
-#### How the arm was run, and how it ended
+##### How the arm was run, and how it ended
 
 `BRAIN_DECODE_PACING=paced` was appended to `~/.config/hexapod/brain.env` (600
 `ryan`; no other key read, written or printed; the other three knobs left at
@@ -2490,7 +2506,7 @@ produced at 10:11:24Z, after the harness's 420 s client timeout, and **was never
 submitted** — the hung run holds the session and every turn behind it. The arm
 was stopped at 10:13:37Z with a `SIGINT` to the harness's own pid.
 
-#### The mechanism, from the code
+##### The mechanism, from the code
 
 A circular wait between the paced release threshold and the clause cutter's
 forced-cut ceiling. `brain/` was not edited; this is read only.
@@ -2517,7 +2533,7 @@ completed through the same socket with the same flags, the hung run stopped
 *between* bursts rather than at the start, and the harness only ever polls the
 store read-only.
 
-#### The brief's metrics, both modes
+##### The brief's metrics, both modes
 
 | metric | continuous (10 turns) | paced (3 replies) |
 |---|---|---|
@@ -2537,7 +2553,7 @@ store read-only.
 Per-turn tables for both arms, including the split-utterance caveats, are in
 `bench/10/runs/COMPARISON.md`; the continuous arm's is also in C3 above.
 
-#### What the numbers say beyond the sentence
+##### What the numbers say beyond the sentence
 
 **Paced does fix the underruns, and the mechanism is visible from both ends.**
 Zero underruns on all three replies against twelve on ten, and the Pi's
@@ -2571,7 +2587,7 @@ loses it.
 turns, with no timeout, no error, a robot silent mid-sentence and every later
 turn blocked, is disqualifying whatever the underrun win.
 
-#### The knob's final position
+##### The knob's final position
 
 `BRAIN_DECODE_PACING=off` in `~/.config/hexapod/brain.env`, loaded by the second
 and last restart at 10:16:45Z — `/health` 200 at +2 s, both robot sockets back at
@@ -2581,7 +2597,7 @@ terminal: the honest record. `off` is both the shipped default and the value the
 C.3 arm was measured on, so the deployed brain is now exactly the configuration
 C.3 measured.
 
-#### The follow-up this leaves
+##### The follow-up this leaves
 
 The bug is an inequality, not a design fault, and the underrun result is good
 enough to be worth returning to. Three candidate fixes, cheapest last:
@@ -2597,6 +2613,359 @@ enough to be worth returning to. Three candidate fixes, cheapest last:
 
 Then re-run these same ten inputs in both arms. Not done here: this task's rule
 is no edits under `brain/`.
+
+#### The rerun: three arms, ten turns each, one box state
+
+Written by the addendum rerun agent, 2026-09-06 11:05–11:40 UTC, on the brain
+restarted at 11:03:25Z with all three addendum fixes in it
+(`bench/10/logs/brain-restart-addendum.txt`). Raw output:
+**`bench/10/runs/addendum/`** — `COMPARISON.md` first, then per arm
+`continuous/`, `paced/`, `paced_first_clause/`, each with `NOTES.md`,
+`measure.md`, `arm-summary.md`, `arm-table.txt`, `ledger-audit.txt`,
+`chain.json` / `chain.txt`, `pi-journal.txt`, `box-before.txt`,
+`box-after.txt`, `mic_feed.stdout.txt`, `store-snapshot.sqlite`, and — for the
+two arms that needed one — `restart.txt`. The knob restore is
+`addendum/restart-final-off.txt`. The instruments are
+`bench/10/runs/arm_table.py` (extended with first clause → first audio, prompt
+tokens per turn and `prompt_tokens_per_burst`) plus three small scripts beside
+the runs: `addendum/box_state.sh`, `addendum/ledger_audit.py`,
+`addendum/arm_summary.py`.
+
+**The sentence, one per arm.**
+
+*`continuous` (`off`) leaves the underruns where they are lowest — 7 over ten
+replies, 0.061 per 100 chunks — reaches first audio in a 5.648 s p50, finishes
+in a 19.84 s p50, and pays one ~14.4 k prefix per turn (144,481 over the arm).*
+
+*`paced` no longer deadlocks — all ten turns finished, input 3's run included,
+the one that hung for good in the first run — but it no longer removes the
+underruns either: **33** over ten replies, 0.208 per 100 chunks, 3.4× the
+continuous rate, buying a slightly earlier first audio (5.048 s p50) and a
+slightly later finish (20.91 s p50) for **3.3× the prompt tokens** (480,537,
+up to 190,970 on one 13-burst reply).*
+
+*`paced_first_clause` cuts first audio hard and consistently — **3.656 s p50**
+against 5.648 s, in a 3.536–3.722 s band, because the opening burst is a fixed
+24 tokens and the decoder then stands still while the first clause is
+synthesised (first clause → first audio 2.119 s against 3.688 s) — finishes
+every turn at a 19.32 s p50, and pays with **12 underruns over nine replies**
+(0.209 per 100 chunks, the same rate as `paced`) and **2.0× the prompt tokens**
+(289,228).*
+
+**Every arm finished every turn.** Ten of ten in each, thirty runs, no run in
+any window left without a terminal row. One turn in the `paced_first_clause`
+arm (`r6083c58d4cf4`) ended `SILENT` — a terminal state, a reply that was empty
+once tags and cues were stripped — so it contributed no audio; the other
+twenty-nine are `FINAL`. That is the addendum's main result: the deadlock is
+gone, on the same input that produced it.
+
+#### The three-arm table
+
+p50 over each arm's *clean* turns (a turn the endpointer split leaves its
+second half with no `speech_end` anchor, so its eos-anchored numbers are
+artefacts of the anchor; each `arm-summary.md` carries the all-turns p50
+beside it and they agree closely).
+
+| metric | `continuous` | `paced` | `paced_first_clause` |
+|---|---|---|---|
+| **turns that finished, of ten** | **10** | **10** | **10** (9 `FINAL` + 1 `SILENT`) |
+| clean turns behind the p50 | 9 | 8 | 6 |
+| eos → first TTS request, p50 | 2.231 s | **1.856 s** | 1.949 s |
+| eos → first audio sent, p50 | 5.648 s | 5.048 s | **3.656 s** |
+| first clause → first audio, p50 | 3.688 s | 3.114 s | **2.119 s** |
+| total (eos → audio.end), p50 | 19.84 s | 20.91 s | **19.32 s** |
+| **underruns, total** | **7** / 10 replies | 33 / 10 replies | 12 / 9 replies |
+| underruns, per reply | 0,1,1,1,0,1,0,0,1,2 | 0,5,1,2,15,1,3,2,2,2 | 2,0,3,2,0,1,3,0,1 |
+| underruns per 100 chunks | **0.061** | 0.208 | 0.209 |
+| `behind` as % of the Pi's reply wall, p50 | **49.1 %** | 63.9 % | 68.4 % |
+| Tier A tok/s while TTS runs, p50 | **7.25** | 3.51 wall (7.02–9.19 ex-wait) | 6.16 wall (6.09–8.53 ex-wait) |
+| bursts per turn | n/a (no row) | 1,3,2,2,**13**,2,4,1,3,2 | 2,2,3,2,2,2,1,2,2,2 |
+| `pacing_wait_s` per turn, p50 | n/a | 11.46 s | 0.75 s |
+| **prompt tokens per turn, p50** | **14,448** | 28,936 | 28,918 |
+| prompt tokens per turn, max | 14,455 | **190,970** | 43,432 |
+| prompt tokens over the arm | **144,481** | 480,537 | 289,228 |
+| prompt tokens per burst | n/a | one ~14.4 k prefix per burst, +40 each | one ~14.4 k prefix per burst, +24 then +40 |
+| eos → final, p50 | 0.393 s | 0.393 s | 0.392 s |
+| send → first delta (TTFT), p50 | 0.254 s | 0.254 s | 0.249 s |
+
+#### `paced_first_clause` verified per turn, not only in the aggregate
+
+Both halves of the mode's contract were checked on every turn from the
+`decode_pacing` ledger row's new fields and the wall clock of each Tier A
+request (`model_gateway` writes one ledger row per burst, so a burst started at
+its row's `ts` minus its `total_ms`) —
+`bench/10/runs/addendum/paced_first_clause/ledger-audit.txt`:
+
+* **Burst 1 ended at the first clause boundary.** Burst 1 is exactly 24
+  completion tokens (`first_burst_tokens`) on every turn, and burst 2's prefix
+  is the base prefix plus 24 — `prompt_tokens_per_burst` `[14444, 14468]`,
+  `[14450, 14474]`, `[14453, 14477]` … — so everything burst 1 produced was
+  carried, nothing lost or sent twice. That the cut happened is visible in what
+  follows: on eight of ten turns the engine then entered the first-audio wait
+  (`wait_s` 0.752–0.754), which is reachable only once a clause has been
+  emitted.
+* **Burst 2 waited for first audio.** On those eight turns burst 2 started
+  **0.169–0.192 s after** the `first_audio` mark — one poll interval, the
+  shortest the wait can be — while burst 1 had started 3.1–5.9 s *before* it.
+  From burst 3 on it is `paced`'s buffer rule again.
+* **The two exceptions are the two the mode documents.** `r7f5994dd4183` found
+  no clause boundary in 24 tokens and took the **one-shot extension**: a second
+  request of 15 tokens issued back to back, `wait_s` 0.00, capped under
+  `BRAIN_PACING_BURST_TOKENS`. `r6083c58d4cf4` produced one burst and a
+  `SILENT` terminal: no clause to speak, so no second burst.
+* **The mark order holds.** Every `turn_marks` row in the arm has `first_clause`
+  before `first_audio`, by 0.9–3.9 s.
+
+#### The planning session's 2.2 s prediction: not met, and the miss is instructive
+
+Predicted **~2.2 s** to first audio for the first-clause arm = 0.4 s VAD +
+0.25 s TTFT + ~1 s for a ten-token clause + 0.56 s of idle synthesis. Measured
+**3.656 s p50**, **1.46 s over**.
+
+| component | predicted | measured (p50) |
+|---|---|---|
+| eos → first TTS request (VAD + STT + TTFT + the opening clause) | ~1.65 s | **1.949 s** |
+| first clause → first audio (synthesis, decoder idle) | 0.56 s | **2.119 s** |
+| **eos → first audio** | **~2.2 s** | **3.656 s** |
+
+The front half held: `eos → final` 0.392 s and TTFT 0.249 s are exactly where
+the prediction put them. The whole error is the last term — **synthesising the
+first clause costs 2.1 s on `tts-qwen3-vc` even with the decoder verifiably
+standing still**, not the 0.56 s an idle engine was assumed to take. Pausing
+the decoder does help (continuous pays 3.688 s for the same span), but the
+remaining ~1.5 s is the TTS engine's own first-clause latency. **A sub-2.5 s
+first audio on this box is a TTS problem, not a decode-schedule problem** — and
+first clause → first audio is now the largest single term in the turn's latency
+budget.
+
+The prediction was right about direction and about which arm wins on first
+audio: `paced_first_clause` is 1.99 s p50 earlier than continuous with a
+four-times tighter spread.
+
+#### The finding this rerun changes
+
+The first run concluded "paced removes every underrun but does not finish".
+With the deadlock fixed and ten turns measured instead of three, **the underrun
+win does not survive**: three paced replies that happened to ride the Pi's
+3000 ms high-water mark were not a distribution. The flush hook is part of the
+reason — text that used to sit undelivered inside `ClauseCutter` (which is what
+deadlocked the engine, and incidentally kept the speaker busy) is now released
+promptly, so the Pi drains it and then waits on the next burst. Pacing at a 6 s
+buffer and a 40-token burst hands the speaker less than it can drink, and the
+Pi's `max gap` column shows the waits arriving as 3–11 s of silence. Both paced
+modes lose on the same number at the same rate, which makes it a
+buffer-sizing question rather than a mode question.
+
+#### The knob's final position
+
+**`BRAIN_DECODE_PACING=off`**, by the brief's rule: the winner is the mode that
+removes the underruns without costing first audio *and* finishes every turn,
+and **neither paced mode removes the underruns**. All three now finish every
+turn, but both paced modes roughly triple the underrun rate, make `behind`
+worse, and cost 2–3.3× the prompt tokens. `off` is the only arm that clears the
+first clause of the rule, so it wins despite `paced_first_clause` beating it
+decisively on first audio.
+
+Set and loaded by the restart at 11:39:18Z — `/health` 200 at +1 s, both robot
+sockets ESTAB at +2 s, `MainPID=323227`, `NRestarts=0`, and **no
+`decode_pacing=` line in the brain's log**, which is how the process says `off`
+(`bench/10/runs/addendum/restart-final-off.txt`). The deployed brain is
+therefore the configuration arm 1 measured.
+
+#### Hygiene, all three arms
+
+* **No human turn landed in any window.** Every `turns` row in all three
+  windows is a phrase of a WAV the harness streamed. There were five endpointer
+  splits across the three arms — input 8 in arm 1; inputs 4 and 8 in arm 2;
+  inputs 2, 7 and 8 in arm 3 — and each split half is excluded from that arm's
+  percentiles (`clean = n` in `arm-summary.md`) and named in the arm's
+  `NOTES.md`. The `model_gateway` ledger rows are **11 / 37 / 26**, every one
+  `tags.consumer='turn'` — no ambient, no scene, no floor; the paced arms have
+  more rows than runs because a paced run makes one request per burst.
+* **Nothing else was on the box.** `box-before.txt` / `box-after.txt` per arm:
+  the same five units active, both robot sockets ESTAB on the same ports and
+  peer, `free -h` unmoved at 101 Gi used, no `loadgen` / `gpu_sample` /
+  `stream_feed` / `tts_feed` process, and `nvidia-smi --query-compute-apps`
+  showing only Tier A (55,853 MiB), Tier B (20,356 MiB), NeMo-Speech
+  (1,114 MiB), the TTS container (5,949 MiB) and the desktop's remote-desktop
+  daemon.
+* **The knob was moved twice and restored once**, each time by rewriting only
+  the `BRAIN_DECODE_PACING=` line of `~/.config/hexapod/brain.env` (600 `ryan`,
+  97 lines before and after; no other key read, written or printed), followed
+  by `systemctl --user restart brain` and a wait for `/health` and both robot
+  sockets. All three restarts are recorded, and each names the mode the brain's
+  own log says it loaded.
+* **The Pi's token leak was masked again.** Each brain restart makes the robot
+  reconnect and the Pi writes the voice token in clear on its own reconnect
+  line; the value was replaced with `<masked>` in the two saved journal
+  excerpts and a grep for an unmasked token over the whole of
+  `bench/10/runs/addendum/` returns nothing. Arm 1's journal has no token at
+  all, because that arm needed no restart. The Pi-side fix is still owed (see
+  "Pi-side follow-up for the next Pi patch").
+
+#### What is worth returning to
+
+1. **The first-clause win is real and is the cheapest effect to keep**: two
+   seconds off first audio, a four-times tighter spread, one extra prefill on a
+   typical turn. If the underrun cost can be paid another way — a larger
+   `BRAIN_PACING_BUFFER_S` from burst 2 on, or reverting to continuous after
+   the first clause instead of staying paced — the mode becomes a candidate on
+   its own merits.
+2. **The TTS engine's first-clause latency (2.1 s with an idle decoder) is the
+   next measurement**, and it is a `tts-qwen3-vc` measurement, not a brain one.
+3. **A burst-count cap** would bound the 13-burst, 190,970-prompt-token reply
+   the `paced` arm produced at the 512-token reply cap.
+
+### Addendum fixes
+
+Written 2026-09-06 by the addendum agent, on the box, under `brain/` this time.
+`make test`: **429 passed** (414 before), `make lint` clean, both run once and
+alone. **The brain must be restarted for any of this to reach the running
+service** — nothing below is live until it is.
+
+#### 1. The paced deadlock: option (a), a flush the cutter honours
+
+The release condition now accounts for text held in the cutter, by asking the
+speaker to release it rather than by moving the threshold.
+
+* `SpeechProgress` gains `set_flush(callable)` / `request_flush()`
+  (`brain/src/brain/turn/pacing.py`). The speaker registers "cut what you are
+  holding and speak it"; the call returns whether there was anything to release.
+* `VoiceSession._flush_cutter` is that callable
+  (`brain/src/brain/gateway_voice/session.py`). It is synchronous and
+  non-blocking — the caller is the run engine's drive loop — and spawns
+  `_cutter.flush()` plus the same `_speak_clause` the run's terminal frame
+  would have used. It is registered in `_progress_if_speaker()`, the one place
+  that knows the cutter and the hook belong to the same reply, and cleared when
+  the socket gives the accounting up.
+* `RunEngine._await_buffer` calls it **only after a whole poll interval in
+  which the buffer did not move at all** — read as "the speaker is idle with
+  text pending only in its cutter". A reply whose clauses are draining normally
+  never reaches it, so nothing is cut mid-sentence to buy the fix; after a
+  flush the wait re-checks at `PACING_POLL_S` instead of sleeping out the
+  backlog.
+
+Option (b) — clamping the release threshold to
+`LATER_CUT_MAX_CHARS / chars_per_s` = 13.3 s — was **not** taken. It is one
+line, but it removes the deadlock by removing the pacing (it releases every
+burst the shipped 6 s buffer was meant to hold), and it would have rewritten
+three existing cases that encode the 6 s rule. The reasoning is in
+`pacing.py`'s docstring and in `_await_buffer`'s, so the rejected option stays
+on the record beside the taken one.
+
+**The reproducing test** is
+`tests/rules/test_decode_pacing.py::test_a_reply_without_sentence_marks_does_not_deadlock`:
+a scripted three-burst reply with **no sentence punctuation anywhere**, and a
+real `ClauseCutter` between `note_emitted` and `note_spoken` (the missing
+coverage the review named — the original 23 cases moved both counters by hand,
+so text was never *held*). Burst 1 is over the 70-character first-cut ceiling,
+so the cutter makes its first cut and switches to the 200-character later rule;
+burst 2 then leaves it holding 124 characters, which is over the 90-character
+release threshold and under the forced cut. Against the pre-fix engine it fails,
+after 40 s of fake clock and with no timeout of any kind:
+
+```
+>       assert gateway.opened == 3, "every burst went out"
+E       AssertionError: every burst went out
+E       assert 2 == 3
+```
+
+— the run still `STREAMING`, no `run_state` frame, and the last 124 characters
+never spoken: the block of `bench/10/runs/d-paced/BLOCK.md` in fourteen lines
+of test. After the fix the burst loop completes, the reply is emitted whole,
+the run ends `FINAL` and the cutter is empty. Two more guard it:
+`test_a_draining_speaker_is_never_cut_mid_sentence` (a normal reply reaches
+`request_flush` zero times and keeps its sentence boundaries) and
+`tests/contract/test_voice_protocol_v1.py::test_the_flush_hook_speaks_the_clause_the_cutter_is_holding`
+(the hook is really registered on the deployed socket, and the tail really is
+synthesised).
+
+#### 2. The driven row's run id, when two runs overlap
+
+Finding 8/11 above: "the Pi's per-reply socket for reply *n* is still attached
+when run *n+1* starts, and its `turn_marks` row is stamped with the session's
+current run". The id was re-read from `RunObserver.run_id` on **every** delta
+(`session.py:on_run_text`), and the observer's id is the session's current run.
+
+The row now carries the run whose deltas the socket actually spoke, taken once
+from the first text it is handed and never again; text and terminals belonging
+to any other run are ignored, because a driven socket speaks exactly one reply
+(contract 2.3). `RunObserver._begin` also drops the sinks that were bound to the
+run that just ended — without that, reply *n*'s socket was still handed run
+*n+1*'s deltas, which marked them `consumed` and cost the socket that was opened
+*for* reply *n+1* its opening words.
+
+`tests/test_turn_marks.py::test_a_driven_row_keeps_the_run_it_spoke_when_the_next_run_overlaps`
+stages the overlap directly — two `VoiceSession`s on one `RunObserver` and a TTS
+engine that holds reply A's clause open while run B is acked, because it is a
+race no websocket test can stage. A's row keeps A, B's row gets B, and run B's
+words go to run B's socket only. Pre-fix:
+
+```
+>       assert by_socket[a.socket_id]["run_id"] == RUN_A
+E       AssertionError: assert 'rbbbbbbbbbbbb' == 'raaaaaaaaaaaa'
+```
+
+#### 3. A third knob value: `BRAIN_DECODE_PACING=paced_first_clause`
+
+`off` and `paced` are unchanged. The third value pays the first-audio cost
+where it actually is: burst 1 ends at the **first clause boundary** — the
+gateway cutter's own rule, `ClauseCutter._first_boundary` imported as
+`pacing.cut_at_first_clause`, so the eight-word floor and "a sentence end
+anywhere" hold in one place — and burst 2 waits not for the buffer but for the
+speaker to report that the **first audio chunk has been sent**
+(`SpeechProgress.note_first_audio_sent()`, called from `_begin_audio` where the
+`first_audio` mark is taken). From burst 2 on it is `paced` exactly, deadlock
+fix included.
+
+The opening burst is issued at `BRAIN_PACING_FIRST_BURST_TOKENS` (**24**) and
+truncated post-hoc at the boundary with the remainder carried, exactly as
+`cut_at_sentence_end` does for `paced`; if no boundary has arrived it is
+extended **once**, capped in total at `BRAIN_PACING_BURST_TOKENS` — at the
+shipped 24 and 40 that is one request of 24 and one of 16, back to back with no
+wait between them, because there is no clause to speak yet. A reply shorter than
+a clause ends normally in one burst. With no speaker the mode degrades to
+`paced`'s rule, and `_await_first_audio` has two more exits than "the audio
+went" — the speaker consumed everything emitted and produced none (a refused
+clause, an all-emoji opening), and the session's hook stopped being the one the
+wait started on — because a wait with one exit is the bug this addendum fixes.
+
+The `decode_pacing` ledger row gains `first_burst_tokens` and
+**`prompt_tokens_per_burst`**, so the re-prefill a paced turn pays is queryable
+per burst instead of only as the sum on the `runs` row — which is the number
+this section's own table ("the cache holds, but in blocks") had to reconstruct
+by hand.
+
+Tests, all in `tests/rules/test_decode_pacing.py`:
+`test_cut_at_first_clause_is_the_gateway_cutters_first_boundary` (six cases,
+the eight-word floor and the mark-at-the-end included),
+`test_burst_one_stops_at_the_first_clause_then_waits_for_first_audio` (30 s of
+clock does not release burst 2; `note_first_audio_sent()` does; burst 3 is then
+gated on the buffer as in `paced`),
+`test_a_reply_shorter_than_a_clause_ends_normally`,
+`test_the_opening_burst_is_extended_once_and_capped` (`max_tokens` 24 then 16,
+no wait between),
+`test_first_clause_mode_does_not_deadlock_without_punctuation` (the same
+no-punctuation reply, through the real cutter), and
+`test_the_ledger_row_carries_the_mode_and_the_prompt_tokens_per_burst`. The
+knob test now covers the third value and `BRAIN_PACING_FIRST_BURST_TOKENS`.
+All three values are documented in `deploy/brain.env.example` and in
+`pacing.py`'s module docstring.
+
+#### Pi-side follow-up for the next Pi patch
+
+**The Pi logs the voice token in clear on its reconnect line.** Every brain
+restart makes the robot reconnect and write the bearer token into its own
+journal, so the token is readable to anything that can read the Pi's journal
+and it leaks into any journal excerpt taken from it. It was caught while
+saving `bench/10/runs/d-paced/pi-journal.txt` and masked by hand there
+(`bench/10/runs/d-paced/NOTES.md`, "What is and is not in this directory":
+"the Pi logs the voice token in clear on its own reconnect line, which the
+brain restart caused; the value was replaced with `<masked>` in the saved
+excerpt and appears nowhere else under `bench/10/runs/`"). Masking by hand is
+not a fix — the next Pi patch should log the URL with the token elided, and the
+value should be rotated once that ships. Nothing under `brain/` can prevent it;
+this is `robot/` and out of this task's scope.
 
 ## Acceptance
 
@@ -2659,22 +3028,33 @@ number is first audio *played* (an upper bound with 500 ms of slack) and this on
 is first audio *sent*, so they are not the same event.
 
 **4. Part D: both modes measured on the same inputs, the sentence written, the
-knob left in the winning position — PARTIAL.**
-Continuous: ten turns, complete (`bench/10/runs/c3-continuous/`). Paced: the mode
-engaged — three `decode_pacing` rows, `bursts` 1, 2 and 4, `pacing_wait_s` up to
-44.42 s — but **the arm could not be run to ten**: input 3's run deadlocked
-permanently and blocked every turn behind it
-(`bench/10/runs/d-paced/BLOCK.md`, and "Measurement" above for the mechanism: the
-paced release threshold of 90 characters sits below `ClauseCutter`'s 200-character
-forced-cut ceiling, so the engine waits for the cutter and the cutter waits for
-the engine). Three paced replies are measured against ten continuous ones, which
-is enough for the decision but not for the p50 comparison the brief asked for.
-The sentence is written (top of "Measurement"). The knob is left in the winning
-position, `BRAIN_DECODE_PACING=off`, loaded by the restart at 10:16:45Z
-(`bench/10/runs/d-paced/restart-restore.txt`). Per the task's rule the defect was
-recorded verbatim and the arm stopped; **nothing under `brain/` was edited**.
-What is outstanding is one re-run of the paced arm after the inequality is fixed;
-`bench/10/runs/COMPARISON.md` closes with the three candidate fixes.
+knob left in the winning position — PASS**, on the addendum rerun; it was
+PARTIAL on the first run and the first run's verdict is kept above as
+"First run (superseded)".
+The first run measured continuous to ten and could not run paced past turn 3:
+input 3's run deadlocked permanently and blocked every turn behind it
+(`bench/10/runs/d-paced/BLOCK.md`; the mechanism is the paced release threshold
+of 90 characters sitting below `ClauseCutter`'s 200-character forced-cut
+ceiling). Per the task's rule the defect was recorded verbatim, the arm was
+stopped, and nothing under `brain/` was edited in that pass.
+The rerun closes it. On the fixed build, **three arms of ten turns each on the
+same ten inputs, and every turn in every arm finished** — `continuous` (`off`),
+`paced`, and the third value `paced_first_clause`, thirty runs with no run left
+without a terminal (`bench/10/runs/addendum/`, `COMPARISON.md` first). The mode
+engaged in both paced arms, with `bursts`, `first_burst_tokens` and
+`prompt_tokens_per_burst` on every `decode_pacing` row, and
+`paced_first_clause` was verified per turn: burst 1 stopped at the first clause
+boundary and burst 2 started 0.169–0.192 s after the `first_audio` mark. One
+sentence per arm is at the top of "The rerun" above. The knob is left in the
+winning position, **`BRAIN_DECODE_PACING=off`**, loaded by the restart at
+11:39:18Z (`bench/10/runs/addendum/restart-final-off.txt`) — the winner by the
+brief's rule because neither paced mode removes the underruns: they roughly
+triple the rate (0.208 and 0.209 per 100 chunks against `off`'s 0.061) while
+costing 2–3.3× the prompt tokens. What the rerun leaves open is not an arm but
+a component: `paced_first_clause` reaches first audio 1.99 s earlier
+(3.656 s p50 against 5.648 s) and misses the planning session's 2.2 s
+prediction only on the TTS engine's own first-clause latency, 2.1 s with the
+decoder verifiably idle.
 
 **5. `make test` and `make lint` clean; new tests for the system-context merge,
 the ledger marks, and the paced-decode burst boundary — PASS.**

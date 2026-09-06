@@ -35,6 +35,7 @@ from .pacing import (
     PacingConfig,
     SpeechProgress,
     SpeechProgressRegistry,
+    cut_at_first_clause,
     cut_at_sentence_end,
 )
 from .states import (
@@ -72,6 +73,7 @@ __all__ = [
     "SpeechProgressRegistry",
     "TimerHandle",
     "Turn",
+    "cut_at_first_clause",
     "cut_at_sentence_end",
     "new_run_id",
     "priority_of",

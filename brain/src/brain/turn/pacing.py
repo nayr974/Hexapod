@@ -10,9 +10,23 @@ becomes the rule."
 This module is the *mechanism*, not the decision. It holds three things and
 no state machine:
 
-1. **`PacingConfig`** -- the four knobs, read from the environment.
-   `turn.decode_pacing` is `BRAIN_DECODE_PACING`, `off` (today) or `paced`,
-   and it defaults to `off`, so nothing here runs unless it is asked for.
+1. **`PacingConfig`** -- the knobs, read from the environment.
+   `turn.decode_pacing` is `BRAIN_DECODE_PACING` and it defaults to `off`, so
+   nothing here runs unless it is asked for. **Three values:**
+
+   * `off` -- one streaming request at `BRAIN_MAX_TOKENS`. The path since
+     task 08, byte for byte.
+   * `paced` -- sentence-sized bursts (`BRAIN_PACING_BURST_TOKENS`), each
+     issued when the unspoken buffer has drained under
+     `BRAIN_PACING_BUFFER_S` of speech.
+   * `paced_first_clause` -- the same, except that burst 1 is small
+     (`BRAIN_PACING_FIRST_BURST_TOKENS`, 24, extended once up to
+     `BRAIN_PACING_BURST_TOKENS`) and is cut at the **first clause boundary**,
+     and burst 2 waits not for the buffer but for the speaker to report that
+     the **first audio frame has been sent** (`note_first_audio_sent`). From
+     burst 2 on it is `paced` exactly. The mode exists because the opening
+     clause is the whole of the robot's first-audio latency: everything after
+     it can be decoded while the Pi is already talking.
 2. **`SpeechProgress`** -- the "unspoken text buffer" as a number the run
    engine can read. Task D's threshold is "6 s of speech at the measured
    15 chars/s", and the only honest way to know how much speech is still
@@ -21,11 +35,24 @@ no state machine:
    that: it sees every `assistant_delta` on the hub and it is the thing
    that writes PCM frames down the socket. So the voice session updates
    this object and the engine only reads it.
-3. **`cut_at_sentence_end`** -- the post-hoc truncation of a burst, using
-   the *same* boundary rule the TTS adapter cuts clauses with
-   (`gateway_voice/tts.py`, `ClauseCutter`). Imported, never re-spelled: a
-   second copy of "what ends a sentence" is a bug waiting for a decimal
-   point.
+3. **`cut_at_sentence_end`** and **`cut_at_first_clause`** -- the post-hoc
+   truncation of a burst, using the *same* boundary rules the TTS adapter
+   cuts clauses with (`gateway_voice/tts.py`, `ClauseCutter`). Imported,
+   never re-spelled: a second copy of "what ends a sentence" is a bug waiting
+   for a decimal point.
+
+**The deadlock this module used to have.** Task 10 Part D's paced arm hung on
+turn 3 of ten (`bench/10/runs/d-paced/BLOCK.md`): the release threshold is
+`buffer_s x chars_per_s` = 90 characters at the defaults, but the speaker's
+`ClauseCutter` holds text with no sentence mark in it up to
+`LATER_CUT_MAX_CHARS` = 200 characters before it forces a cut, and text inside
+the cutter is *emitted* and not *spoken*. The engine waited for the cutter and
+the cutter waited for the engine. The fix is `SpeechProgress.set_flush` /
+`request_flush`: the speaker registers "cut what you are holding and speak it",
+and the engine calls it from the wait as soon as a whole poll interval passes
+with the buffer not draining. The alternative -- flooring the threshold at
+`LATER_CUT_MAX_CHARS / chars_per_s`, 13.3 s at the defaults -- was rejected:
+it removes the deadlock by removing the pacing.
 
 **Degrading to continuous.** A brain with no voice socket attached -- a
 text-only `/robot` turn, the conformance client, the prefix warm -- has no
@@ -67,29 +94,40 @@ Pi's problem, which is what "sent" means here.
 from __future__ import annotations
 
 import dataclasses
+import logging
 import os
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from ..gateway_voice.tts import SENTENCE_MARKS, ClauseCutter
+
+log = logging.getLogger(__name__)
 
 __all__ = [
     "DEFAULT_BUFFER_S",
     "DEFAULT_BURST_TOKENS",
     "DEFAULT_CHARS_PER_S",
+    "DEFAULT_FIRST_BURST_TOKENS",
     "MODE_OFF",
     "MODE_PACED",
+    "MODE_PACED_FIRST_CLAUSE",
     "PROGRESS",
     "PacingConfig",
     "SpeechProgress",
     "SpeechProgressRegistry",
+    "cut_at_first_clause",
     "cut_at_sentence_end",
 ]
 
-#: `turn.decode_pacing`. Two values and no third: the brief's experiment is
-#: a comparison of two arms, not a spectrum.
+#: `turn.decode_pacing`. `off` is the continuous path; the other two pace.
 MODE_OFF = "off"
 MODE_PACED = "paced"
+#: The addendum's third arm: burst 1 ends at the *first clause* boundary and
+#: burst 2 waits for the first audio frame to have been sent, rather than for
+#: the unspoken buffer. Everything after burst 2 is `paced` exactly.
+MODE_PACED_FIRST_CLAUSE = "paced_first_clause"
+#: The two modes that take the burst loop, in the order they were added.
+PACED_MODES = (MODE_PACED, MODE_PACED_FIRST_CLAUSE)
 
 #: "about one sentence" (task 10 Part D). Qwen3 averages a little over two
 #: characters a token in English prose, so 40 tokens is ~90 characters, which
@@ -99,6 +137,12 @@ DEFAULT_BURST_TOKENS = 40
 DEFAULT_BUFFER_S = 6.0
 #: Task 09's measured speaking rate, `docs/results/09-...md` Part D.
 DEFAULT_CHARS_PER_S = 15.0
+#: `paced_first_clause`: the opening burst, sized to "about the first clause"
+#: rather than about a sentence. It is a ceiling, not a target -- the burst is
+#: truncated post-hoc at the first clause boundary and the remainder is
+#: carried -- and it is extended once, up to `burst_tokens` in total, when the
+#: model has not reached a boundary yet.
+DEFAULT_FIRST_BURST_TOKENS = 24
 
 
 def _flag_int(value: str | None, default: int) -> int:
@@ -117,22 +161,30 @@ def _flag_float(value: str | None, default: float) -> float:
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class PacingConfig:
-    """The four knobs. `off` is the default and the byte-identical path."""
+    """The knobs. `off` is the default and the byte-identical path."""
 
     mode: str = MODE_OFF
     burst_tokens: int = DEFAULT_BURST_TOKENS
     buffer_s: float = DEFAULT_BUFFER_S
     chars_per_s: float = DEFAULT_CHARS_PER_S
+    #: `paced_first_clause` only: the opening burst's ceiling.
+    first_burst_tokens: int = DEFAULT_FIRST_BURST_TOKENS
 
     @property
     def paced(self) -> bool:
-        return self.mode == MODE_PACED
+        """Does this mode take the burst loop at all? Both paced ones do."""
+        return self.mode in PACED_MODES
+
+    @property
+    def first_clause(self) -> bool:
+        """`paced_first_clause`: a short opening burst, then first audio."""
+        return self.mode == MODE_PACED_FIRST_CLAUSE
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> PacingConfig:
         get = (os.environ if env is None else env).get
         mode = (get("BRAIN_DECODE_PACING") or MODE_OFF).strip().lower()
-        if mode not in (MODE_OFF, MODE_PACED):
+        if mode not in (MODE_OFF, *PACED_MODES):
             # An unknown value is `off`: a typo in the env file must not turn
             # an experiment on in front of a person.
             mode = MODE_OFF
@@ -142,6 +194,10 @@ class PacingConfig:
             buffer_s=max(0.0, _flag_float(get("BRAIN_PACING_BUFFER_S"), DEFAULT_BUFFER_S)),
             chars_per_s=max(
                 1.0, _flag_float(get("BRAIN_PACING_CHARS_PER_S"), DEFAULT_CHARS_PER_S)
+            ),
+            first_burst_tokens=max(
+                1,
+                _flag_int(get("BRAIN_PACING_FIRST_BURST_TOKENS"), DEFAULT_FIRST_BURST_TOKENS),
             ),
         )
 
@@ -156,12 +212,14 @@ class SpeechProgress:
     reset together by `reset()`.
     """
 
-    __slots__ = ("_emitted", "_lock", "_spoken", "chars_per_s")
+    __slots__ = ("_emitted", "_first_audio", "_flush", "_lock", "_spoken", "chars_per_s")
 
     def __init__(self, chars_per_s: float = DEFAULT_CHARS_PER_S) -> None:
         self.chars_per_s = float(chars_per_s)
         self._emitted = 0
         self._spoken = 0
+        self._first_audio = False
+        self._flush: Callable[[], bool] | None = None
         self._lock = threading.Lock()
 
     # -- the voice session's side ----------------------------------------
@@ -178,11 +236,69 @@ class SpeechProgress:
         with self._lock:
             self._spoken += max(0, n)
 
+    def note_first_audio_sent(self) -> None:
+        """The turn's first PCM frame has gone down the socket.
+
+        `paced_first_clause` holds burst 2 on exactly this and nothing else:
+        the point of the mode is that the opening clause is *audible* before
+        the rest of the reply is asked for. The voice session marks it where
+        it marks `first_audio` (`gateway_voice/session.py:_begin_audio`), which
+        is the `audio.start` that precedes the first frame.
+        """
+        with self._lock:
+            self._first_audio = True
+
+    @property
+    def first_audio_sent(self) -> bool:
+        with self._lock:
+            return self._first_audio
+
+    # -- the deadlock escape (the Part D addendum) -----------------------
+
+    def set_flush(self, flush: Callable[[], bool] | None) -> None:
+        """Register the speaker's "release what you are holding" callback.
+
+        The speaker cuts the reply into clauses before it synthesises them
+        (`gateway_voice/tts.py`, `ClauseCutter`), and a clause with no sentence
+        mark in it is held until `LATER_CUT_MAX_CHARS`. That text is *emitted*
+        and not *spoken*, so it counts against the release threshold while
+        nothing can release it but more text -- which is what the engine is
+        waiting to send. Task 10 Part D's arm 2 hung on exactly that
+        (`bench/10/runs/d-paced/BLOCK.md`).
+
+        The callback returns True when it had something to release. It is
+        called from the engine's wait, so it must not block: the voice session
+        spawns the synthesis and returns.
+        """
+        with self._lock:
+            self._flush = flush
+
+    def request_flush(self) -> bool:
+        """Ask the speaker to cut and speak the tail it is holding.
+
+        False when there is no speaker hook or it was holding nothing, which
+        is what tells the engine that waiting longer is all it can do.
+        """
+        with self._lock:
+            flush = self._flush
+        if flush is None:
+            return False
+        try:
+            return bool(flush())
+        except Exception:  # noqa: BLE001 - a broken speaker must not stop decode
+            log.exception("the speaker's flush hook failed; the wait continues")
+            return False
+
     def reset(self) -> None:
-        """A new turn starts with an empty buffer."""
+        """A new turn starts with an empty buffer, and no audio sent yet.
+
+        The flush hook is *not* cleared: it belongs to the socket, not to the
+        turn, and the socket re-registers it on every delta anyway.
+        """
         with self._lock:
             self._emitted = 0
             self._spoken = 0
+            self._first_audio = False
 
     # -- the engine's side -----------------------------------------------
 
@@ -210,7 +326,7 @@ class SpeechProgress:
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return (
             f"SpeechProgress(emitted={self.emitted_chars}, spoken={self.spoken_chars}, "
-            f"unspoken={self.unspoken_seconds():.2f}s)"
+            f"unspoken={self.unspoken_seconds():.2f}s, first_audio={self.first_audio_sent})"
         )
 
 
@@ -302,3 +418,30 @@ def cut_at_sentence_end(text: str) -> tuple[str, str]:
             off += 1
         cut = off
     return text[:cut], text[cut:]
+
+
+def cut_at_first_clause(text: str) -> tuple[str, str]:
+    """Split at the **first clause** boundary: (the opening clause, the rest).
+
+    `paced_first_clause`'s burst 1. The rule is `ClauseCutter._first_boundary`,
+    imported and not restated -- "comma, semicolon, colon, dash, or a sentence
+    end; a sentence end anywhere, a clause mark only after
+    `FIRST_CUT_MIN_WORDS` words" (task 10 Part C.2) -- so the burst ends where
+    the speaker's own first cut will fall and the opening clause is complete
+    the moment it is emitted.
+
+    `("", text)` when there is no boundary yet, which is the engine's signal to
+    extend the opening burst once. As in `cut_at_sentence_end`, a mark that is
+    the last character of `text` is not a boundary: a burst truncated by
+    `max_tokens` may have stopped inside "3." or "e.g.", and the next request
+    finishes it.
+    """
+    if not text:
+        return "", ""
+    index = ClauseCutter()._first_boundary(text)
+    if index is None or index + 1 >= len(text):
+        return "", text
+    off = index + 1
+    while off < len(text) and text[off].isspace():
+        off += 1
+    return text[:off], text[off:]

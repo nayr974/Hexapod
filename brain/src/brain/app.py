@@ -242,9 +242,10 @@ class Brain:
             pacing=pacing,
             speech_progress=PROGRESS.get,
         )
-        if pacing.paced:
+        if pacing.paced:  # `paced` or `paced_first_clause`
             log.info(
-                "turn: decode_pacing=paced (burst %d tokens, buffer %.1f s at %.0f chars/s)",
+                "turn: decode_pacing=%s (burst %d tokens, buffer %.1f s at %.0f chars/s)",
+                pacing.mode,
                 pacing.burst_tokens,
                 pacing.buffer_s,
                 pacing.chars_per_s,

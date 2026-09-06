@@ -14,7 +14,8 @@ is the write-up; nothing here is a conclusion.
 | `partB/` | Part B's tokens |
 | `partC/` | Part C's levers and the C.3 measurement |
 | `partD/` | Part D's two decode modes |
-| `runs/` | the C.3 / D measurement itself: `c3-continuous/` (ten turns, continuous), `d-paced/` (the paced arm, stopped at turn 3 -- read its `BLOCK.md`), `COMPARISON.md`, `arm_table.py` |
+| `runs/` | the C.3 / D measurement itself: `c3-continuous/` (ten turns, continuous), `d-paced/` (the first paced arm, stopped at turn 3 -- read its `BLOCK.md`), `COMPARISON.md`, `arm_table.py` |
+| `runs/addendum/` | the three-arm rerun on the fixed build: `continuous/`, `paced/`, `paced_first_clause/`, ten turns each on the same ten inputs, `COMPARISON.md` first; plus `box_state.sh`, `ledger_audit.py`, `arm_summary.py` and `restart-final-off.txt` |
 
 ---
 

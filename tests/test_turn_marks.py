@@ -16,6 +16,7 @@ in raw sqlite3, which is the query `bench/10/README.md` publishes.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sqlite3
 import time
@@ -23,9 +24,11 @@ import time
 import pytest
 from brain.body import Hub, frames
 from brain.gateway_voice import (
+    RunObservers,
     StubSttEngine,
     StubTtsEngine,
     VoiceConfig,
+    VoiceSession,
     build_turn_marks_row,
     mount_voice,
 )
@@ -336,3 +339,140 @@ def test_the_commit_anchor_is_the_fallback_and_says_so() -> None:
     assert row["chain"]["eos_to_final_ms"] == 400.0
     assert row["chain"]["send_to_first_delta_ms"] is None
     assert row["marks_ms"] == {"commit": 0.0, "final": 400.0, "first_audio": 2000.0}
+
+
+# --------------------------------------------------------------------------
+# the run id on a driven row, when two runs overlap
+# --------------------------------------------------------------------------
+#
+# Task 10 Part D addendum. `bench/10/runs/c3-continuous/NOTES.md`: "two
+# `driven` rows in the window carry that run id ... because the Pi's per-reply
+# socket for the *first* half was still attached when the second run started.
+# The run id on a driven row is filled in from the session's current run, so an
+# overlap like this mis-attributes it." Seen once per arm (`r4f5cf208b192`,
+# `r6e7fe784f159`). These build the overlap directly -- two `VoiceSession`s,
+# one `RunObserver`, a TTS engine that holds reply A's clause open while run B
+# is acked -- because it is a race that a websocket test cannot stage.
+
+RUN_A = "raaaaaaaaaaaa"
+RUN_B = "rbbbbbbbbbbbb"
+
+
+class HeldTtsEngine:
+    """A TTS engine whose clause emits one frame and then waits to be let go."""
+
+    sample_rate = 24000
+
+    def __init__(self) -> None:
+        self.gate: asyncio.Event | None = None
+        self.requests: list[str] = []
+
+    async def health(self) -> dict:
+        return {"status": "ok"}
+
+    async def stream(self, text: str, instruct: str | None = None):
+        self.requests.append(text)
+        if self.gate is None:
+            self.gate = asyncio.Event()
+        yield b"\x00\x00" * 240
+        await self.gate.wait()
+
+    def release(self) -> None:
+        if self.gate is not None:
+            self.gate.set()
+
+    async def aclose(self) -> None:
+        return None
+
+
+def driven_session(hub, observers, tts, rows):
+    """One driven socket, with nothing between it and the observer."""
+
+    async def send_json(frame) -> None:
+        return None
+
+    async def send_bytes(data) -> None:
+        return None
+
+    return VoiceSession(
+        send_json=send_json,
+        send_bytes=send_bytes,
+        config=VoiceConfig(),
+        stt_engine=StubSttEngine(),
+        tts_engine=tts,
+        hub=hub,
+        observers=observers,
+        ledger=rows.append,
+        session_id="reachy",
+    )
+
+
+async def spin(times: int = 40) -> None:
+    """Let the observer's pump and the sessions' queue workers run."""
+    for _ in range(times):
+        await asyncio.sleep(0)
+
+
+@pytest.mark.asyncio
+async def test_a_driven_row_keeps_the_run_it_spoke_when_the_next_run_overlaps() -> None:
+    """A's row keeps A, B's row gets B.
+
+    Against the pre-fix `on_run_text` -- which re-read `self._observer.run_id`
+    on every delta, and was therefore stamped with whatever run the session was
+    on when the last delta arrived -- this fails on the first assertion:
+
+        assert by_socket[a.socket_id]["run_id"] == RUN_A
+        AssertionError: assert 'rbbbbbbbbbbbb' == 'raaaaaaaaaaaa'
+
+    because socket A, still draining reply A's audio, was handed run B's deltas
+    and took its id.
+    """
+    hub = Hub()
+    observers = RunObservers(hub)
+    rows: list[dict] = []
+    tts_a, tts_b = HeldTtsEngine(), HeldTtsEngine()
+
+    a = driven_session(hub, observers, tts_a, rows)
+    await a.start()
+    await a.attach_driven()
+
+    # Run A: acked, one delta, terminal -- with the clause's audio still going.
+    hub.broadcast("reachy", frames.user_message_ack("m1", RUN_A))
+    await spin()
+    hub.broadcast("reachy", frames.assistant_delta(RUN_A, 0, "Here is the first reply. "))
+    await spin()
+    hub.broadcast("reachy", frames.run_state(RUN_A, "final", ""))
+    await spin()
+    assert tts_a.requests == ["Here is the first reply."]
+    assert rows == [], "A's row is not written while its audio is in flight"
+
+    # The Pi opens the next reply's socket and run B is acked, both while A is
+    # still speaking. This is the overlap.
+    b = driven_session(hub, observers, tts_b, rows)
+    await b.start()
+    await b.attach_driven()
+    hub.broadcast("reachy", frames.user_message_ack("m2", RUN_B))
+    await spin()
+    hub.broadcast("reachy", frames.assistant_delta(RUN_B, 0, "And here is the second. "))
+    await spin()
+    hub.broadcast("reachy", frames.run_state(RUN_B, "final", ""))
+    await spin()
+
+    # Run B's words went to run B's socket and nowhere else.
+    assert tts_a.requests == ["Here is the first reply."], "A did not speak B's reply"
+    assert tts_b.requests == ["And here is the second."]
+
+    tts_a.release()
+    tts_b.release()
+    await spin(200)
+    # And it still has not, now that its queue has drained: run B's text was
+    # never enqueued on socket A at all.
+    assert tts_a.requests == ["Here is the first reply."]
+    await a.aclose()
+    await b.aclose()
+
+    driven_rows = [r for r in rows if r["driven"]]
+    by_socket = {r["socket_id"]: r for r in driven_rows}
+    assert set(by_socket) == {a.socket_id, b.socket_id}, "one row per socket"
+    assert by_socket[a.socket_id]["run_id"] == RUN_A
+    assert by_socket[b.socket_id]["run_id"] == RUN_B

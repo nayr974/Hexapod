@@ -77,6 +77,10 @@ class Run:
     #: Seconds this run spent waiting for the unspoken buffer to drain,
     #: summed over the burst boundaries. Ledger only, same row.
     pacing_wait_s: float = 0.0
+    #: `prompt_tokens` per burst, in order, so the re-prefill a paced turn
+    #: paid is queryable per burst and not only as the sum on the `runs` row
+    #: (task 10 Part D addendum). Ledger only, same row.
+    burst_prompt_tokens: list[int] = dataclasses.field(default_factory=list)
     #: The store row's `turn_seq` for this run's user turn, echoed as
     #: `user_message.seq` (contract 4.2).
     user_seq: int | None = None

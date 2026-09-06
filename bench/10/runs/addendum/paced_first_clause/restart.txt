@@ -1,0 +1,33 @@
+# BRAIN_DECODE_PACING -> paced_first_clause, and the restart that loads it
+$ date -u -> 2026-09-06T11:27:54Z
+
+$ before:
+BRAIN_DECODE_PACING=paced
+$ after:
+BRAIN_DECODE_PACING=paced_first_clause
+$ stat -c '%a %U' $ENVF -> 600 ryan
+$ wc -l $ENVF -> 97 lines (unchanged unless the key was appended)
+
+$ systemctl --user restart brain
+restart issued at 2026-09-06T11:27:55Z
+health after 1s: {"status":"ok","prefix_warm":{"ran":true,"ok":true,"max_tokens":8,"prompt_tokens":14438,"cached_tokens":14112,"completion_tokens":3,"ms":420},"version":"0.0.0","session_id":"reachy","store":"/home/rya
+robot sockets ESTAB: 2 after 2s
+ESTAB 0      0                                     10.0.0.42:18792            10.0.0.43:42180       
+ESTAB 0      0                                     10.0.0.42:18800            10.0.0.43:49872       
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp
+MainPID=320095
+NRestarts=0
+ActiveEnterTimestamp=Sun 2026-09-06 11:27:55 UTC
+
+$ tail ~/.local/state/hexapod/log/brain.log (the mode it loaded, the warm, the robot):
+2026-09-06 11:25:12,133 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-06 11:26:05,708 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-06 11:27:55,341 INFO    brain.app: turn: decode_pacing=paced_first_clause (burst 40 tokens, buffer 6.0 s at 15 chars/s)
+2026-09-06 11:27:55,778 INFO    brain.app: context: prefix warm 420 ms (prompt 14438, cached 14112, 3 completion token(s))
+2026-09-06 11:27:55,878 INFO    brain.body.server: robot robot-fdca89a1 connected to session reachy
+2026-09-06 11:27:56,930 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+
+$ systemctl --user status brain (journal side):
+2026-09-06T11:27:55+00:00 gx10-1 systemd[2143]: Starting brain.service - Hexapod brain: body protocol v1 on /robot, the store and the model gateway...
+2026-09-06T11:27:55+00:00 gx10-1 systemd[2143]: Started brain.service - Hexapod brain: body protocol v1 on /robot, the store and the model gateway.

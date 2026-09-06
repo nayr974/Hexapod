@@ -98,6 +98,10 @@ class RunObserver:
         self._client: Any = None
         self._pump: asyncio.Task[None] | None = None
         self._sinks: list[SpeechSink] = []
+        #: The sinks that have been handed text of the **current** run. A
+        #: driven socket speaks exactly one reply (contract 2.3), so these are
+        #: dropped when the next run begins -- see `_begin`.
+        self._bound: list[SpeechSink] = []
 
     # ------------------------------------------------------------ lifecycle
 
@@ -117,6 +121,7 @@ class RunObserver:
 
     async def aclose(self) -> None:
         self._sinks.clear()
+        self._bound.clear()
         self.speaker = None
         if self.progress is not None:
             from ..turn.pacing import PROGRESS
@@ -153,13 +158,19 @@ class RunObserver:
             return
         self.consumed = len(self.text)
         if tail:
+            self._bind(sink)
             await sink.on_run_text(tail)
         if self.done is not None:
             await sink.on_run_end(self.done)
 
     def detach(self, sink: SpeechSink) -> None:
-        if sink in self._sinks:
-            self._sinks.remove(sink)
+        self._sinks = [s for s in self._sinks if s is not sink]
+        self._bound = [s for s in self._bound if s is not sink]
+
+    def _bind(self, sink: SpeechSink) -> None:
+        """Record that this sink has been given text of the current run."""
+        if not any(s is sink for s in self._bound):
+            self._bound.append(sink)
 
     # ---------------------------------------------------------- the speaker
 
@@ -215,6 +226,7 @@ class RunObserver:
             if self._sinks:
                 self.consumed = len(self.text)
                 for sink in list(self._sinks):
+                    self._bind(sink)
                     await sink.on_run_text(text)
         elif kind == "run_state":
             self.done = str(frame.get("state") or "")
@@ -222,6 +234,18 @@ class RunObserver:
                 await sink.on_run_end(self.done)
 
     def _begin(self, run_id: str) -> None:
+        if self.run_id is not None and self._bound:
+            # The sockets that were speaking the run that just ended do not
+            # speak this one: the Pi opens one socket per reply and reply *n*'s
+            # socket is still draining its audio when run *n+1* is acked. While
+            # they stayed attached they were handed the new run's text -- which
+            # marked it `consumed`, so the socket that WAS opened for it lost
+            # the opening words, and stamped their `turn_marks` row with the
+            # wrong run (`bench/10/runs/c3-continuous/NOTES.md`).
+            self._sinks = [
+                s for s in self._sinks if not any(b is s for b in self._bound)
+            ]
+            self._bound.clear()
         if self.progress is not None:
             # One turn, one buffer (task 10 Part D). Resetting here rather
             # than only at the speaker's attach is what keeps a reply that is

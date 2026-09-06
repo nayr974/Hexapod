@@ -39,6 +39,9 @@ owes them, in the order the rules state them:
   and **off** by default. `paced` asks Tier A for the reply in
   sentence-sized bursts instead of one request, each burst a continuation of
   the text so far, held until the Pi's unspoken text buffer has drained.
+  `paced_first_clause` is the same with a short opening burst cut at the
+  first clause boundary and burst 2 held until the first audio frame has
+  been sent.
   Bursts are invisible to every rule above: one ack, the same deltas in the
   same order with the same `seq`, one terminal frame, one run id, one set of
   `runs` rows. `pacing.py` has the mechanism and the knobs.
@@ -74,7 +77,7 @@ from ..gateway import (
 )
 from .clock import Clock, LoopClock
 from .gate import AdmitEveryTurn, Gate, GateDecision
-from .pacing import PacingConfig, SpeechProgress, cut_at_sentence_end
+from .pacing import PacingConfig, SpeechProgress, cut_at_first_clause, cut_at_sentence_end
 from .states import Admission, RunState
 from .turns import Run, Turn, new_run_id
 
@@ -538,6 +541,10 @@ class RunEngine:
         * `paced` -- the same reply in sentence-sized bursts, each one a
           streaming request that continues the previous text, issued when the
           unspoken buffer has drained under the threshold.
+        * `paced_first_clause` -- `paced`, except that burst 1 is small and
+          ends at the first *clause* boundary and burst 2 waits for the
+          speaker to report the first audio frame sent
+          (`_await_first_audio`). From burst 2 on the two are identical.
 
         The **frames are the same either way**. `docs/rules/brain-core.md`
         section 1 is a per-run contract -- one ack, N deltas, one terminal --
@@ -621,21 +628,40 @@ class RunEngine:
         prefix = ""
         carry = ""
         budget = max(1, self.max_tokens)
+        # `paced_first_clause`: the opening stage. `opening_left` is what the
+        # opening burst may still spend (it is extended once, and the total is
+        # capped at the burst-token knob); `opening` is False the moment the
+        # first clause boundary has been found or given up on, and
+        # `first_audio_pending` is the one wait that follows it.
+        opening = self.pacing.first_clause
+        opening_left = self.pacing.burst_tokens
+        first_audio_pending = self.pacing.first_clause
         self._arm_watchdog(session, run)
         try:
             while not run.finalized and not self._closed and budget > 0:
-                if run.bursts:
-                    # The gate: hold the next burst while the Pi still has
-                    # more than `buffer_s` of speech it has not played.
+                if run.bursts and not opening:
                     progress = self._progress_for(run.session_id)
                     if progress is not None:
-                        await self._await_buffer(session, run, progress)
+                        if first_audio_pending:
+                            # `paced_first_clause`: burst 2 waits for the
+                            # opening clause to be audible, not for the buffer.
+                            await self._await_first_audio(session, run, progress)
+                        else:
+                            # The gate: hold the next burst while the Pi still
+                            # has more than `buffer_s` of speech it has not
+                            # played.
+                            await self._await_buffer(session, run, progress)
+                    first_audio_pending = False
                     if run.finalized or self._closed:
                         break
-                take = max(1, min(self.pacing.burst_tokens, budget))
+                if opening:
+                    take = max(1, min(self.pacing.first_burst_tokens, opening_left, budget))
+                else:
+                    take = max(1, min(self.pacing.burst_tokens, budget))
                 request = self._burst_request(run, base, prefix + carry, take)
                 run.bursts += 1
                 before = run.completion_tokens or 0
+                before_prompt = run.prompt_tokens or 0
                 stream = self.gateway.stream_turn(request)
                 session.stream = stream
                 parts: list[str] = []
@@ -653,9 +679,8 @@ class RunEngine:
                 # A burst boundary is a provider event: the 120 s inactivity
                 # watchdog must not fire between bursts of a healthy reply.
                 self._arm_watchdog(session, run)
+                run.burst_prompt_tokens.append((run.prompt_tokens or 0) - before_prompt)
                 text = "".join(parts)
-                head, carry = cut_at_sentence_end(carry + text)
-                prefix += head
                 produced = (run.completion_tokens or 0) - before
                 if produced <= 0:
                     # No usage from this tier: charge the budget an estimate so
@@ -663,7 +688,33 @@ class RunEngine:
                     # little over three characters a token).
                     produced = max(1, len(text) // 3)
                 budget -= produced
-                if not text or produced < take:
+                done = not text or produced < take
+                if opening:
+                    opening_left -= take
+                    head, tail = cut_at_first_clause(carry + text)
+                    if head:
+                        # The opening clause is complete: burst 2 waits for it
+                        # to be heard.
+                        opening = False
+                        carry = tail
+                        prefix += head
+                    elif done or opening_left <= 0:
+                        # The model stopped, or the opening has spent its
+                        # ceiling, before any clause boundary. A reply shorter
+                        # than a clause just ends; a longer one falls back to
+                        # the sentence rule from here.
+                        opening = False
+                        head, carry = cut_at_sentence_end(carry + text)
+                        prefix += head
+                    else:
+                        # Extend the opening burst once, with no wait: there is
+                        # no clause to speak yet, so there is nothing to pace
+                        # against.
+                        carry = carry + text
+                else:
+                    head, carry = cut_at_sentence_end(carry + text)
+                    prefix += head
+                if done:
                     break
         finally:
             self._disarm_watchdog(run)
@@ -734,17 +785,92 @@ class RunEngine:
         session over. A wait that outlived its speaker would hold the reply
         against speech that is never going to be produced; the next boundary
         resolves whatever is there now.
+
+        **The Part D addendum: the wait may not depend on text the speaker is
+        holding.** Task 10 Part D's measurement deadlocked here
+        (`bench/10/runs/d-paced/BLOCK.md`): the threshold is 90 characters at
+        the defaults, the speaker's `ClauseCutter` holds a clause with no
+        sentence mark in it up to 200 characters before it forces a cut, and
+        text inside the cutter counts as emitted and not spoken. The engine
+        waited for the cutter; the cutter waited for the engine.
+
+        So a poll interval in which the buffer did not move at all is read as
+        "the speaker is idle with text pending only in its cutter", and the
+        speaker is asked to cut it (`SpeechProgress.request_flush`). The check
+        is on *no progress* rather than on entering the wait, so a reply whose
+        clauses are draining normally is never cut mid-sentence. A speaker that
+        registers no flush hook is not covered -- and does not need to be:
+        with no cutter between `note_emitted` and `note_spoken` there is no
+        text to hold. The alternative fix, flooring the threshold at
+        `LATER_CUT_MAX_CHARS / chars_per_s` = 13.3 s, was not taken: it removes
+        the deadlock by removing the pacing.
         """
         started = self.clock.now()
+        buffer_s = self.pacing.buffer_s
+        last: int | None = None
         try:
             while not run.finalized and not self._closed:
                 if self._progress_for(run.session_id) is not progress:
                     return
-                left = progress.unspoken_seconds(self.pacing.chars_per_s) - self.pacing.buffer_s
+                unspoken = progress.unspoken_chars()
+                left = progress.unspoken_seconds(self.pacing.chars_per_s) - buffer_s
                 if left <= 0:
                     return
+                flushed = False
+                if last is not None and unspoken >= last:
+                    flushed = progress.request_flush()
+                last = unspoken
                 self._arm_watchdog(session, run)
-                await self._sleep(max(PACING_POLL_S, min(left, self.pacing.buffer_s)))
+                # After a flush the clause is being synthesised, so re-check at
+                # the poll rate rather than sleeping out the whole backlog.
+                await self._sleep(
+                    PACING_POLL_S if flushed else max(PACING_POLL_S, min(left, buffer_s))
+                )
+        finally:
+            run.pacing_wait_s += self.clock.now() - started
+
+    async def _await_first_audio(
+        self, session: _Session, run: Run, progress: SpeechProgress
+    ) -> None:
+        """`paced_first_clause`: hold burst 2 until the first audio frame went.
+
+        The mode's whole claim is that the opening clause reaches the Pi's
+        speaker before the rest of the reply is even asked for, so the gate on
+        burst 2 is `SpeechProgress.first_audio_sent` -- set where the voice
+        session marks `first_audio` -- and not the buffer.
+
+        Two ways out that are not "the audio went", because a wait with one
+        exit is the bug this addendum is fixing:
+
+        * the speaker consumed everything that was emitted and produced no
+          audio at all (`unspoken == 0` with something emitted): a TTS backend
+          that refused the clause, an opening that was all emoji. There will be
+          no first audio for this turn, so the reply carries on under `paced`'s
+          own rule from here.
+        * the hook stopped being the one this wait started on, as in
+          `_await_buffer`.
+
+        and, as there, a poll interval with nothing moving asks the speaker to
+        flush the clause it is holding -- which is the case that matters most
+        here, since the opening burst is cut at a *clause* boundary and its
+        remainder may carry no sentence mark at all.
+        """
+        started = self.clock.now()
+        last: int | None = None
+        try:
+            while not run.finalized and not self._closed:
+                if self._progress_for(run.session_id) is not progress:
+                    return
+                if progress.first_audio_sent:
+                    return
+                unspoken = progress.unspoken_chars()
+                if unspoken == 0 and progress.emitted_chars > 0:
+                    return
+                if last is not None and unspoken >= last:
+                    progress.request_flush()
+                last = unspoken
+                self._arm_watchdog(session, run)
+                await self._sleep(PACING_POLL_S)
         finally:
             run.pacing_wait_s += self.clock.now() - started
 
@@ -1057,6 +1183,11 @@ class RunEngine:
                         "mode": self.pacing.mode,
                         "bursts": run.bursts,
                         "burst_tokens": self.pacing.burst_tokens,
+                        "first_burst_tokens": self.pacing.first_burst_tokens,
+                        # The re-prefill this turn paid, per burst: the sum is
+                        # already on the `runs` row and hides the shape (task 10
+                        # Part D, "the cache holds, but in blocks").
+                        "prompt_tokens_per_burst": list(run.burst_prompt_tokens),
                         "buffer_s": self.pacing.buffer_s,
                         "chars_per_s": self.pacing.chars_per_s,
                         "wait_s": round(run.pacing_wait_s, 3),

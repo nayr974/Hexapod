@@ -1,0 +1,8 @@
+# brain restart to load the addendum fixes (flush hook, run-id attribution, paced_first_clause), 2026-09-06T11:03:25+00:00
+MainPID=313190 NRestarts=0 ActiveEnterTimestamp=Sun 2026-09-06 11:03:25 UTC 
+health after 1s: {"status":"ok","prefix_warm":{"ran":true,"ok":true,"max_tokens":8,"prompt_tokens":14438,"cached_tokens":14112,"completion_tokens":2,"ms":328},"version":"0.0.0",
+robot sockets: 2
+2026-09-06 11:03:26,225 INFO    brain.app: context: prefix warm 328 ms (prompt 14438, cached 14112, 2 completion token(s))
+2026-09-06 11:03:26,413 INFO    brain.body.server: robot robot-9a445a56 connected to session reachy
+2026-09-06 11:03:27,472 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+BRAIN_DECODE_PACING=off

@@ -1,0 +1,124 @@
+# Addendum arm 1 (continuous, BRAIN_DECODE_PACING=off): the ledger over the run window, from the snapshot
+# bench/10/runs/addendum/continuous/store-snapshot.sqlite, ledger id > 110, runs id > 121 (the baselines in box-before.txt)
+
+$ select id, ts, source, json_extract(json,'$.event') from ledger where id > 110 order by id;
+    (111, '2026-09-06T11:07:41.799Z', 'model_gateway', None)
+    (112, '2026-09-06T11:07:41.800Z', 'gateway', 'turn_marks')
+    (113, '2026-09-06T11:07:52.482Z', 'gateway', 'turn_marks')
+    (114, '2026-09-06T11:08:40.829Z', 'model_gateway', None)
+    (115, '2026-09-06T11:08:40.830Z', 'gateway', 'turn_marks')
+    (116, '2026-09-06T11:09:06.500Z', 'gateway', 'turn_marks')
+    (117, '2026-09-06T11:09:50.661Z', 'model_gateway', None)
+    (118, '2026-09-06T11:09:50.663Z', 'gateway', 'turn_marks')
+    (119, '2026-09-06T11:10:26.654Z', 'gateway', 'turn_marks')
+    (120, '2026-09-06T11:10:40.289Z', 'model_gateway', None)
+    (121, '2026-09-06T11:10:40.290Z', 'gateway', 'turn_marks')
+    (122, '2026-09-06T11:10:43.491Z', 'gateway', 'turn_marks')
+    (123, '2026-09-06T11:11:03.396Z', 'model_gateway', None)
+    (124, '2026-09-06T11:11:03.397Z', 'gateway', 'turn_marks')
+    (125, '2026-09-06T11:11:14.591Z', 'gateway', 'turn_marks')
+    (126, '2026-09-06T11:11:30.234Z', 'model_gateway', None)
+    (127, '2026-09-06T11:11:30.236Z', 'gateway', 'turn_marks')
+    (128, '2026-09-06T11:11:39.436Z', 'gateway', 'turn_marks')
+    (129, '2026-09-06T11:11:59.472Z', 'model_gateway', None)
+    (130, '2026-09-06T11:11:59.474Z', 'gateway', 'turn_marks')
+    (131, '2026-09-06T11:12:09.824Z', 'gateway', 'turn_marks')
+    (132, '2026-09-06T11:12:27.430Z', 'model_gateway', None)
+    (133, '2026-09-06T11:12:27.431Z', 'gateway', 'turn_marks')
+    (134, '2026-09-06T11:12:40.023Z', 'model_gateway', None)
+    (135, '2026-09-06T11:12:40.024Z', 'gateway', 'turn_marks')
+    (136, '2026-09-06T11:12:47.365Z', 'gateway', 'turn_marks')
+    (137, '2026-09-06T11:13:08.396Z', 'gateway', 'turn_marks')
+    (138, '2026-09-06T11:13:12.635Z', 'model_gateway', None)
+    (139, '2026-09-06T11:13:12.636Z', 'gateway', 'turn_marks')
+    (140, '2026-09-06T11:13:28.094Z', 'gateway', 'turn_marks')
+    (141, '2026-09-06T11:13:51.010Z', 'model_gateway', None)
+    (142, '2026-09-06T11:13:51.011Z', 'gateway', 'turn_marks')
+    (143, '2026-09-06T11:14:01.339Z', 'gateway', 'turn_marks')
+
+$ model_gateway rows in the window -- one per Tier A request, i.e. one per
+  BURST on a paced run (tags.burst), with the prefill that request paid:
+    (111) 2026-09-06T11:07:41.798+00:00 tier=a consumer=turn run=rf9e238246581 burst=None ttft_ms=252.332 total_ms=6395.312 prompt=14444 cached=14112 completion=55 finish=stop
+    (114) 2026-09-06T11:08:40.829+00:00 tier=a consumer=turn run=r9f4b550e3408 burst=None ttft_ms=245.807 total_ms=34324.232 prompt=14453 cached=14112 completion=200 finish=stop
+    (117) 2026-09-06T11:09:50.661+00:00 tier=a consumer=turn run=r306e5bcafa4f burst=None ttft_ms=244.04 total_ms=32636.951 prompt=14448 cached=14112 completion=200 finish=stop
+    (120) 2026-09-06T11:10:40.289+00:00 tier=a consumer=turn run=r96cd00a5131e burst=None ttft_ms=251.1 total_ms=2260.228 prompt=14445 cached=14112 completion=21 finish=stop
+    (123) 2026-09-06T11:11:03.396+00:00 tier=a consumer=turn run=ra52cecc14690 burst=None ttft_ms=261.543 total_ms=7182.955 prompt=14450 cached=14112 completion=51 finish=stop
+    (126) 2026-09-06T11:11:30.234+00:00 tier=a consumer=turn run=r8e7007fa8761 burst=None ttft_ms=251.217 total_ms=4196.746 prompt=14447 cached=14112 completion=38 finish=stop
+    (129) 2026-09-06T11:11:59.472+00:00 tier=a consumer=turn run=rabda326720a8 burst=None ttft_ms=257.752 total_ms=9115.917 prompt=14441 cached=14112 completion=62 finish=stop
+    (132) 2026-09-06T11:12:27.430+00:00 tier=a consumer=turn run=r14abb0134972 burst=None ttft_ms=252.497 total_ms=6956.166 prompt=14442 cached=14112 completion=48 finish=stop
+    (134) 2026-09-06T11:12:40.023+00:00 tier=a consumer=turn run=rf2e619b52316 burst=None ttft_ms=373.822 total_ms=12591.544 prompt=14445 cached=14112 completion=72 finish=stop
+    (138) 2026-09-06T11:13:12.635+00:00 tier=a consumer=turn run=r08625e14e923 burst=None ttft_ms=527.761 total_ms=12322.691 prompt=14455 cached=14112 completion=67 finish=stop
+    (141) 2026-09-06T11:13:51.009+00:00 tier=a consumer=turn run=r9d5f626c4b3e burst=None ttft_ms=259.506 total_ms=9218.227 prompt=14453 cached=14112 completion=65 finish=stop
+
+$ model_gateway consumers in the window (tags.consumer) -- anything that is
+  not 'turn' is traffic this arm did not cause:
+    {'turn': 11}
+
+$ the paced-engagement check (bench/10/README.md):
+  select json_extract(json,'$.run_id'), json_extract(json,'$.mode'), json_extract(json,'$.bursts')
+    from ledger where source='gateway' and json_extract(json,'$.event')='decode_pacing' order by id desc limit 10;
+    NO ROWS
+
+$ turn_marks rows in the window:
+    2026-09-06T11:07:35.010Z  run=rf9e238246581  drive=True driven=False reason=audio_end chars=35 pcm_s=0.0
+    2026-09-06T11:07:36.337Z  run=rf9e238246581  drive=False driven=True reason=audio_end chars=0 pcm_s=13.92
+    2026-09-06T11:08:06.139Z  run=r9f4b550e3408  drive=True driven=False reason=audio_end chars=73 pcm_s=0.0
+    2026-09-06T11:08:06.823Z  run=r9f4b550e3408  drive=False driven=True reason=audio_end chars=0 pcm_s=48.68
+    2026-09-06T11:09:17.630Z  run=r306e5bcafa4f  drive=True driven=False reason=audio_end chars=54 pcm_s=0.0
+    2026-09-06T11:09:18.343Z  run=r306e5bcafa4f  drive=False driven=True reason=audio_end chars=0 pcm_s=57.28
+    2026-09-06T11:10:37.635Z  run=r96cd00a5131e  drive=True driven=False reason=audio_end chars=38 pcm_s=0.0
+    2026-09-06T11:10:38.969Z  run=r96cd00a5131e  drive=False driven=True reason=audio_end chars=0 pcm_s=3.96
+    2026-09-06T11:10:55.819Z  run=ra52cecc14690  drive=True driven=False reason=audio_end chars=64 pcm_s=0.0
+    2026-09-06T11:10:56.542Z  run=ra52cecc14690  drive=False driven=True reason=audio_end chars=0 pcm_s=15.56
+    2026-09-06T11:11:25.669Z  run=r8e7007fa8761  drive=True driven=False reason=audio_end chars=47 pcm_s=0.0
+    2026-09-06T11:11:26.343Z  run=r8e7007fa8761  drive=False driven=True reason=audio_end chars=0 pcm_s=11.44
+    2026-09-06T11:11:49.989Z  run=rabda326720a8  drive=True driven=False reason=audio_end chars=26 pcm_s=0.0
+    2026-09-06T11:11:51.293Z  run=rabda326720a8  drive=False driven=True reason=audio_end chars=0 pcm_s=15.44
+    2026-09-06T11:12:22.750Z  run=None  drive=True driven=False reason=audio_end chars=36 pcm_s=0.0
+    2026-09-06T11:12:27.806Z  run=rf2e619b52316  drive=True driven=False reason=audio_end chars=0 pcm_s=0.0
+    2026-09-06T11:12:20.801Z  run=r14abb0134972  drive=False driven=True reason=audio_end chars=0 pcm_s=12.2
+    2026-09-06T11:12:27.851Z  run=rf2e619b52316  drive=False driven=True reason=audio_end chars=0 pcm_s=25.12
+    2026-09-06T11:12:59.905Z  run=r08625e14e923  drive=True driven=False reason=audio_end chars=84 pcm_s=0.0
+    2026-09-06T11:13:01.983Z  run=r08625e14e923  drive=False driven=True reason=audio_end chars=0 pcm_s=20.84
+    2026-09-06T11:13:41.394Z  run=r9d5f626c4b3e  drive=True driven=False reason=audio_end chars=67 pcm_s=0.0
+    2026-09-06T11:13:42.630Z  run=r9d5f626c4b3e  drive=False driven=True reason=audio_end chars=0 pcm_s=15.64
+
+$ every turn in the window (10 runs were fed by the harness); anything marked NOT is a turn this run did not cause -- read the user text against inputs.tsv to tell an endpointer split from a human who spoke:
+    2026-09-06T11:07:35.403Z rf9e238246581 user      harness                    'Mother dear father, do you hear me?'
+    2026-09-06T11:07:41.799Z rf9e238246581 assistant                            "[EMOTION:confused]  ...Hm. Not exactly — I'm a little robot on the other side of a camera, not a rel"
+    2026-09-06T11:08:06.505Z r9f4b550e3408 user      harness                    'Why should I rust and be stupid and sit in an action because I am a girl?'
+    2026-09-06T11:08:40.829Z r9f4b550e3408 assistant                            'You shouldn\'t, because you\'re not a girl who has to be.  The "rust" and "stupidity" and "sitting in '
+    2026-09-06T11:09:18.024Z r306e5bcafa4f user      harness                    'He is supposed to sign all the cheques of the concern.'
+    2026-09-06T11:09:50.662Z r306e5bcafa4f assistant                            'That sentence is grammatically fine, but "concern" is an odd word choice here. "Concern" can mean a '
+    2026-09-06T11:10:38.029Z r96cd00a5131e user      harness                    'Thinking of all this, I went to sleep.'
+    2026-09-06T11:10:40.289Z r96cd00a5131e assistant                            "[EMOTION:sleepy] Good night, Ryan — I'll be here when you wake."
+    2026-09-06T11:10:56.213Z ra52cecc14690 user      harness                    'The proof was in three long slips. I had left them all together.'
+    2026-09-06T11:11:03.397Z ra52cecc14690 assistant                            "That's a quiet, odd way to open at 4 AM, Ryan — three long slips. Paper? Strips of something? I don'"
+    2026-09-06T11:11:26.037Z r8e7007fa8761 user      harness                    "Yes, but that's just the beauty of her passion."
+    2026-09-06T11:11:30.235Z r8e7007fa8761 assistant                            'Hmm, I don\'t have context for who "her" is from this session — the memory files are fresh. Who are w'
+    2026-09-06T11:11:50.356Z rabda326720a8 user      harness                    'The letter ran as follows.'
+    2026-09-06T11:11:59.473Z rabda326720a8 assistant                            "[EMOTION:confused] I don't see the letter you're referring to — it looks like your message got cut o"
+    2026-09-06T11:12:20.474Z r14abb0134972 user      *** NOT ONE OF THE TEN *** 'Seeing that I am so fine.'
+    2026-09-06T11:12:27.431Z r14abb0134972 assistant                            "Hey, Ryan. [EMOTION:sleepy]  It's 4:12 in the morning and I can tell you're doing just fine, so I'll"
+    2026-09-06T11:12:27.431Z rf2e619b52316 user      harness                    'I may as well go and visit the king.'
+    2026-09-06T11:12:40.023Z rf2e619b52316 assistant                            "Yeah, I was just about to suggest that. Let me check what the page's saying now.  ## System (untrust"
+    2026-09-06T11:13:00.312Z r08625e14e923 user      harness                    'They asked him to come to see them in Chelsea, and they spoke very tenderly of Hilda'
+    2026-09-06T11:13:12.635Z r08625e14e923 assistant                            '[EMOTION:thinking] The passage you quoted is from "The Secret Garden" by Frances Hodgson Burnett. It'
+    2026-09-06T11:13:41.791Z r9d5f626c4b3e user      harness                    'In the silence, their dark fire kindled the dusk into a tawny glow.'
+    2026-09-06T11:13:51.010Z r9d5f626c4b3e assistant                            "[EMOTION:thinking] That's a beautiful line. It reads like the start of something — a story, a poem, "
+
+$ terminal runs rows for the fed runs (state, ttft_ms, total_ms, prompt, cached, completion, error):
+    rf9e238246581 ('FINAL', 252, 6396, 14444, 14112, 55, None)
+    r9f4b550e3408 ('FINAL', 246, 34324, 14453, 14112, 200, None)
+    r306e5bcafa4f ('FINAL', 244, 32638, 14448, 14112, 200, None)
+    r96cd00a5131e ('FINAL', 251, 2260, 14445, 14112, 21, None)
+    ra52cecc14690 ('FINAL', 262, 7183, 14450, 14112, 51, None)
+    r8e7007fa8761 ('FINAL', 251, 4197, 14447, 14112, 38, None)
+    rabda326720a8 ('FINAL', 258, 9117, 14441, 14112, 62, None)
+    rf2e619b52316 ('FINAL', 374, 12592, 14445, 14112, 72, None)
+    r08625e14e923 ('FINAL', 528, 12323, 14455, 14112, 67, None)
+    r9d5f626c4b3e ('FINAL', 260, 9219, 14453, 14112, 65, None)
+
+$ any run in the window with no terminal row (a run that did not finish):
+    NONE -- every run in the window reached a terminal
+

@@ -1,0 +1,42 @@
+# Addendum arm 1 (continuous, BRAIN_DECODE_PACING=off) -- box BEFORE
+$ date -u -> 2026-09-06T11:07:27Z
+
+$ systemctl --user is-active brain stt-nemo-speech tier-a-vllm tier-b-vllm tts-qwen3-vc
+active
+active
+active
+active
+active
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       101Gi        10Gi       367Mi        11Gi        20Gi
+Swap:           15Gi       132Ki        15Gi
+
+$ ss -tn | grep -E "18792|18800"
+ESTAB 0      0                                     10.0.0.42:18792            10.0.0.43:55818       
+ESTAB 0      0                                     10.0.0.42:18800            10.0.0.43:45952       
+
+$ pgrep -af "loadgen|gpu_sample|stream_feed|mic_feed|tts_feed|bench" | grep -v shell-snapshots  (ambient load check)
+(none -- no ambient load, nothing else on the tiers)
+
+$ nvidia-smi --query-compute-apps=pid,used_memory,name --format=csv
+pid, used_gpu_memory [MiB], process_name
+4086, 55853 MiB, VLLM::EngineCore
+23407, 449 MiB, /usr/libexec/gnome-remote-desktop-daemon
+42406, 20356 MiB, VLLM::EngineCore
+43533, 1114 MiB, /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech
+202151, 5949 MiB, python3
+
+$ grep "^BRAIN_DECODE_PACING=" ~/.config/hexapod/brain.env   (the only key this script reads)
+BRAIN_DECODE_PACING=off
+
+$ curl -s localhost:18792/health
+{"status":"ok","prefix_warm":{"ran":true,"ok":true,"max_tokens":8,"prompt_tokens":14438,"cached_tokens":14112,"completion_tokens":2,"ms":328},"version":"0.0.0","session_id":"reachy","store":"/home/ryan/.local/share/hexapod/hexapod.db","schema_version":2,"prefix_tokens":14400,"store_socket":null,"voice":{"path":"/v1/realtime","enabled":true,"drive_turns":false,"port":18800,"stt_url":"ws://127.0.0.1:18801/v1/realtime"}}
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp
+MainPID=313190
+NRestarts=0
+ActiveEnterTimestamp=Sun 2026-09-06 11:03:25 UTC
+ledger max id: 110
+runs   max id: 121

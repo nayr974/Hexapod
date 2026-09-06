@@ -1,0 +1,15 @@
+           run    state   ttft ms   comp tok   decode s   tok/s wall   tok/s ex-wait   bursts   wait s   fc>fa s   prompt tok   first burst tok
+--------------  -------  --------  ---------  ---------  -----------  --------------  -------  -------  --------  -----------  ----------------
+ rf9e238246581    FINAL       252         55      6.144         8.95               -        -        -     2.939        14444                 -
+ r9f4b550e3408    FINAL       246        200     34.078         5.87               -        -        -     3.688        14453                 -
+ r306e5bcafa4f    FINAL       244        200     32.394         6.17               -        -        -     3.681        14448                 -
+ r96cd00a5131e    FINAL       251         21      2.009        10.45               -        -        -     0.786        14445                 -
+ ra52cecc14690    FINAL       262         51      6.921         7.37               -        -        -     3.688        14450                 -
+ r8e7007fa8761    FINAL       251         38      3.946         9.63               -        -        -     3.009        14447                 -
+ rabda326720a8    FINAL       258         62      8.859         7.00               -        -        -     3.690        14441                 -
+ rf2e619b52316    FINAL       374         72     12.218         5.89               -        -        -    14.125        14445                 -
+ r08625e14e923    FINAL       528         67     11.795         5.68               -        -        -     7.003        14455                 -
+ r9d5f626c4b3e    FINAL       260         65      8.959         7.25               -        -        -     3.705        14453                 -
+
+prompt tokens per burst (decode_pacing ledger row; absent on a continuous run):
+  (no decode_pacing rows -- this arm ran continuous)

@@ -315,6 +315,7 @@ class VoiceSession:
             # burst against speech nobody is going to produce.
             if self._progress is not None:
                 self._progress.reset()
+                self._progress.set_flush(None)
             self._observer.release(self)
         if self._progress is not None and self._owns_progress:
             from ..turn.pacing import PROGRESS
@@ -383,7 +384,40 @@ class VoiceSession:
         speaker = self._observer.speaker if self._observer is not None else None
         if speaker is not None and speaker is not self:
             return None
+        # Part D addendum: the engine's paced wait can ask the speaker to
+        # release a clause it is still holding, and this is the one place that
+        # knows the cutter and the hook are the same reply's. Registered on
+        # every read rather than once, because "which socket is the speaker"
+        # is exactly what this method decides and it can change mid-reply.
+        self._progress.set_flush(self._flush_cutter)
         return self._progress
+
+    def _flush_cutter(self) -> bool:
+        """`SpeechProgress.request_flush`: cut what the cutter is holding.
+
+        The deadlock this exists for is `bench/10/runs/d-paced/BLOCK.md`: the
+        engine holds the next burst until the unspoken buffer drains under 90
+        characters, `ClauseCutter` holds a clause with no sentence mark in it
+        until 200, and text in the cutter is emitted and not spoken. Neither
+        side can move. The engine calls this when a whole poll interval has
+        passed with the buffer not moving, and it is the same cut the run's
+        terminal frame would have made -- `flush()`, the cutter's own -- only
+        earlier.
+
+        Synchronous and non-blocking: it returns whether there was anything to
+        release and leaves the synthesis to a task, because the caller is the
+        run engine's drive loop.
+        """
+        if self.closed or self._driven_done or not self._speaks:
+            return False
+        if not self._cutter.buffer.strip():
+            return False
+        self._spawn(self._flush_cutter_now(), "voice:flush")
+        return True
+
+    async def _flush_cutter_now(self) -> None:
+        for clause in self._cutter.flush():
+            await self._speak_clause(clause)
 
     def _spawn(self, coro, name: str) -> asyncio.Task[Any]:
         task = asyncio.get_running_loop().create_task(coro, name=name)
@@ -583,16 +617,42 @@ class VoiceSession:
         await self._observer.attach(self)
 
     async def on_run_text(self, text: str) -> None:
-        """`driven.SpeechSink`: more of the reply. Same path as drive mode."""
+        """`driven.SpeechSink`: more of the reply. Same path as drive mode.
+
+        **The run id is taken once, from the first text this socket speaks,
+        and never again** (task 10 Part D addendum). It used to be re-read
+        from the observer on every delta, and the observer's run id is the
+        *session's current* run: the Pi opens one socket per reply and the
+        socket for reply *n* is still draining its audio when run *n+1* is
+        acked, so both `turn_marks` rows ended up stamped with run *n+1* and
+        the join from a row to its run was lost
+        (`bench/10/runs/c3-continuous/NOTES.md`, the split utterance;
+        `r4f5cf208b192` and `r6e7fe784f159`). A driven socket speaks exactly
+        one reply, so text belonging to any other run is not this socket's to
+        speak either.
+        """
         if self._driven_done:
             return
-        self._turn_run_id = self._observer.run_id if self._observer else None
+        run_id = self._observer.run_id if self._observer else None
+        if self._turn_run_id is None:
+            self._turn_run_id = run_id
+        elif run_id != self._turn_run_id:
+            return
         self.marks.setdefault("first_delta", time.monotonic())
         await self._on_delta(text)
 
     async def on_run_end(self, state: str) -> None:
-        """`driven.SpeechSink`: the run's one terminal frame."""
+        """`driven.SpeechSink`: the run's one terminal frame.
+
+        The terminal of a *different* run does not end this socket's reply,
+        for the same reason its deltas are not spoken here: this socket is
+        speaking the run it took, and its own terminal has either arrived
+        already or is still coming.
+        """
         if self._driven_done:
+            return
+        run_id = self._observer.run_id if self._observer else None
+        if self._turn_run_id is not None and run_id != self._turn_run_id:
             return
         await self._on_terminal(state)
 
@@ -690,6 +750,11 @@ class VoiceSession:
         self._speaking = True
         self._drop = False
         self.marks.setdefault("first_audio", time.monotonic())
+        # Part D addendum: `paced_first_clause` holds burst 2 on exactly this
+        # -- the reply is audible, so the rest of it can be decoded now.
+        progress = self._progress_if_speaker()
+        if progress is not None:
+            progress.note_first_audio_sent()
         await self.send(protocol.audio_start(self.tts_engine.sample_rate))
 
     async def _end_audio(self, *, force: bool = False) -> None:
