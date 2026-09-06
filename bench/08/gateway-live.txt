@@ -1,0 +1,641 @@
+# gateway live smoke, 2026-09-06T03:21:02+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.260
+  total_s             0.988
+  ledger ttft_ms      259.81
+  ledger total_ms     987.647
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.144
+  total_s             0.528
+  ledger ttft_ms      144.366
+  ledger total_ms     527.796
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T03:21:22+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.117
+  total_s             0.846
+  ledger ttft_ms      116.698
+  ledger total_ms     845.502
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.145
+  total_s             0.527
+  ledger ttft_ms      145.071
+  ledger total_ms     527.084
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T03:22:00+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.115
+  total_s             0.842
+  ledger ttft_ms      115.306
+  ledger total_ms     841.802
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.147
+  total_s             0.529
+  ledger ttft_ms      147.308
+  ledger total_ms     529.0
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T03:22:18+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.117
+  total_s             0.841
+  ledger ttft_ms      116.58
+  ledger total_ms     840.796
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.150
+  total_s             0.531
+  ledger ttft_ms      149.942
+  ledger total_ms     531.141
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T03:22:33+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.119
+  total_s             0.847
+  ledger ttft_ms      118.83
+  ledger total_ms     847.37
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.137
+  total_s             0.519
+  ledger ttft_ms      137.034
+  ledger total_ms     519.289
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T03:22:59+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.119
+  total_s             0.849
+  ledger ttft_ms      119.21
+  ledger total_ms     848.615
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.142
+  total_s             0.531
+  ledger ttft_ms      142.149
+  ledger total_ms     530.546
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T03:23:20+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.138
+  total_s             0.865
+  ledger ttft_ms      137.689
+  ledger total_ms     864.655
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.147
+  total_s             0.530
+  ledger ttft_ms      147.244
+  ledger total_ms     529.79
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+
+# ---------------------------------------------------------------------------
+# cached_tokens probe, 2026-09-06, Part B.
+# Not part of test_live_smoke: the smoke test's 38-token prompt is too short to
+# fill enough 16-token prefix blocks for vLLM to report a hit, so every run
+# above shows cached_tokens 0. This probe sends the SAME 2,220-token prompt to
+# Tier A twice through the gateway, to show that
+# usage.prompt_tokens_details.cached_tokens reaches the UsageDelta.
+#
+#   uv run python - <<'PY'   (bench/08/cached-tokens-probe.py)
+#
+#   call 0: ttft=0.941 prompt=2220 cached=0    completion=3
+#   call 1: ttft=0.371 prompt=2220 cached=1568 completion=3
+#
+# Both engines run --enable-prompt-tokens-details (deploy/tier-{a,b}-vllm.service),
+# which the contract's usage delta requires.
+# gateway live smoke, 2026-09-06T03:26:18+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.117
+  total_s             0.847
+  ledger ttft_ms      117.112
+  ledger total_ms     846.433
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.142
+  total_s             0.522
+  ledger ttft_ms      142.346
+  ledger total_ms     521.835
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T03:27:17+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.118
+  total_s             0.845
+  ledger ttft_ms      118.323
+  ledger total_ms     844.405
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.140
+  total_s             0.522
+  ledger ttft_ms      140.009
+  ledger total_ms     522.031
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T03:27:35+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.116
+  total_s             0.845
+  ledger ttft_ms      115.568
+  ledger total_ms     844.87
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.147
+  total_s             0.535
+  ledger ttft_ms      147.433
+  ledger total_ms     534.53
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T03:28:34+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.117
+  total_s             0.844
+  ledger ttft_ms      116.606
+  ledger total_ms     843.505
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.138
+  total_s             0.523
+  ledger ttft_ms      138.01
+  ledger total_ms     523.274
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T03:28:57+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.115
+  total_s             0.841
+  ledger ttft_ms      115.445
+  ledger total_ms     840.423
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.140
+  total_s             0.523
+  ledger ttft_ms      139.858
+  ledger total_ms     522.931
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T03:29:12+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.115
+  total_s             0.846
+  ledger ttft_ms      115.441
+  ledger total_ms     845.956
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.134
+  total_s             0.515
+  ledger ttft_ms      134.069
+  ledger total_ms     515.086
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T03:29:15+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.117
+  total_s             0.847
+  ledger ttft_ms      116.838
+  ledger total_ms     846.787
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.144
+  total_s             0.528
+  ledger ttft_ms      144.125
+  ledger total_ms     528.045
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T03:49:13+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.120
+  total_s             0.847
+  ledger ttft_ms      119.563
+  ledger total_ms     846.853
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.135
+  total_s             0.522
+  ledger ttft_ms      135.283
+  ledger total_ms     522.126
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T03:54:27+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.117
+  total_s             0.845
+  ledger ttft_ms      117.1
+  ledger total_ms     845.063
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.139
+  total_s             0.518
+  ledger ttft_ms      138.526
+  ledger total_ms     518.033
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T03:58:28+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.117
+  total_s             0.846
+  ledger ttft_ms      116.61
+  ledger total_ms     845.545
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.136
+  total_s             0.522
+  ledger ttft_ms      136.125
+  ledger total_ms     521.44
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T04:04:59+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.298
+  total_s             1.060
+  ledger ttft_ms      297.544
+  ledger total_ms     1059.98
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.140
+  total_s             0.640
+  ledger ttft_ms      139.487
+  ledger total_ms     640.304
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T04:05:20+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.116
+  total_s             0.846
+  ledger ttft_ms      116.37
+  ledger total_ms     845.813
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.139
+  total_s             0.526
+  ledger ttft_ms      138.813
+  ledger total_ms     526.127
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T04:06:35+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.116
+  total_s             1.453
+  ledger ttft_ms      116.337
+  ledger total_ms     1453.271
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.143
+  total_s             1.026
+  ledger ttft_ms      142.976
+  ledger total_ms     1026.15
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T04:20:28+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.117
+  total_s             0.846
+  ledger ttft_ms      117.135
+  ledger total_ms     845.849
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.134
+  total_s             0.522
+  ledger ttft_ms      134.097
+  ledger total_ms     522.198
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T04:28:40+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.135
+  total_s             0.867
+  ledger ttft_ms      135.401
+  ledger total_ms     867.31
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.132
+  total_s             0.517
+  ledger ttft_ms      132.098
+  ledger total_ms     516.468
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T04:28:51+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.120
+  total_s             0.842
+  ledger ttft_ms      119.531
+  ledger total_ms     841.513
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.142
+  total_s             0.531
+  ledger ttft_ms      142.439
+  ledger total_ms     531.292
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T04:29:37+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.116
+  total_s             0.846
+  ledger ttft_ms      116.094
+  ledger total_ms     846.242
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.136
+  total_s             0.524
+  ledger ttft_ms      135.638
+  ledger total_ms     523.767
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'
+# gateway live smoke, 2026-09-06T04:33:18+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.119
+  total_s             0.849
+  ledger ttft_ms      119.007
+  ledger total_ms     848.535
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.137
+  total_s             0.526
+  ledger ttft_ms      137.028
+  ledger total_ms     525.405
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'

@@ -1,0 +1,53 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.14, pytest-9.1.1, pluggy-1.6.0 -- /home/ryan/Repos/Hexapod/.venv/bin/python
+rootdir: /home/ryan/Repos/Hexapod
+configfile: pyproject.toml
+plugins: anyio-4.15.1, asyncio-1.4.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 43 items
+
+tests/contract/test_store.py::test_scope_one_file_in_wal_mode_with_foreign_keys_on PASSED [  2%]
+tests/contract/test_store.py::test_tables_every_table_the_contract_names_exists PASSED [  4%]
+tests/contract/test_store.py::test_tables_every_table_has_id_and_ts_keyed_tables_add_key_and_updated_at PASSED [  6%]
+tests/contract/test_store.py::test_tables_the_keyed_and_append_split_is_the_contract_s PASSED [  9%]
+tests/contract/test_store.py::test_tables_keyed_tables_have_a_unique_key PASSED [ 11%]
+tests/contract/test_store.py::test_tables_embeddings_is_a_sqlite_vec_table_of_384_floats PASSED [ 13%]
+tests/contract/test_store.py::test_tables_fts5_indexes_the_turns_text PASSED [ 16%]
+tests/contract/test_store.py::test_api_get_and_set_are_for_keyed_tables PASSED [ 18%]
+tests/contract/test_store.py::test_api_append_is_for_append_only_tables_and_returns_the_row_id PASSED [ 20%]
+tests/contract/test_store.py::test_api_query_is_read_only_and_never_joins PASSED [ 23%]
+tests/contract/test_store.py::test_api_writer_is_stored_on_every_write PASSED [ 25%]
+tests/contract/test_store.py::test_api_timestamps_are_utc_iso8601_with_milliseconds PASSED [ 27%]
+tests/contract/test_store.py::test_rule_1_the_04_00_reset_is_a_boundary_not_a_delete PASSED [ 30%]
+tests/contract/test_store.py::test_rule_1_the_boundary_hour_is_04_00_local PASSED [ 32%]
+tests/contract/test_store.py::test_rule_2_retention_the_brain_never_prunes_the_append_tables PASSED [ 34%]
+tests/contract/test_store.py::test_rule_3_knobs_bounds_survive_a_value_only_set PASSED [ 37%]
+tests/contract/test_store.py::test_rule_4_a_render_failure_is_logged_and_never_blocks_a_write PASSED [ 39%]
+tests/contract/test_store.py::test_rule_4_register_view_hook_is_the_registration_point_and_starts_empty PASSED [ 41%]
+tests/contract/test_store.py::test_rule_5_no_transaction_is_held_across_a_call PASSED [ 44%]
+tests/contract/test_store.py::test_rule_6_embeddings_carry_their_source_table_and_id PASSED [ 46%]
+tests/contract/test_store.py::test_conformance_schema_creates_from_empty PASSED [ 48%]
+tests/contract/test_store.py::test_conformance_schema_version_is_set PASSED [ 51%]
+tests/contract/test_store.py::test_conformance_a_second_open_with_a_newer_version_refuses PASSED [ 53%]
+tests/contract/test_store.py::test_conformance_set_on_a_bounded_knob_outside_its_bounds_raises_with_the_bounds PASSED [ 55%]
+tests/contract/test_store.py::test_conformance_set_on_an_enum_knob_outside_its_choices_raises_with_the_choices PASSED [ 58%]
+tests/contract/test_store.py::test_conformance_append_to_turns_round_trips_every_column PASSED [ 60%]
+tests/contract/test_store.py::test_conformance_append_to_runs_round_trips_every_column PASSED [ 62%]
+tests/contract/test_store.py::test_conformance_query_with_where_order_limit_returns_the_expected_rows PASSED [ 65%]
+tests/contract/test_store.py::test_conformance_two_writer_names_on_the_same_key_the_last_one_wins PASSED [ 67%]
+tests/contract/test_store.py::test_conformance_socket_form_a_second_process_performs_all_four_calls PASSED [ 69%]
+tests/contract/test_store.py::test_socket_form_is_json_lines_one_request_and_one_reply_per_line PASSED [ 72%]
+tests/contract/test_store.py::test_socket_form_re_raises_the_store_s_own_error_classes PASSED [ 74%]
+tests/contract/test_store.py::test_socket_form_carries_an_embedding_vector_across_json PASSED [ 76%]
+tests/contract/test_store.py::test_conformance_recall_over_embeddings_and_fts5_returns_the_planted_rows PASSED [ 79%]
+tests/contract/test_store.py::test_conformance_the_50000_row_recall_timing_is_recorded_not_asserted PASSED [ 81%]
+tests/contract/test_store.py::test_migrations_are_numbered_and_recorded_in_schema_migrations PASSED [ 83%]
+tests/contract/test_store.py::test_migrations_are_not_reapplied_on_a_second_open PASSED [ 86%]
+tests/contract/test_store.py::test_an_unknown_table_raises PASSED        [ 88%]
+tests/contract/test_store.py::test_an_unknown_or_store_owned_column_raises PASSED [ 90%]
+tests/contract/test_store.py::test_a_check_constraint_holds_the_contract_s_enumerations PASSED [ 93%]
+tests/contract/test_store.py::test_embeddings_reject_a_vector_that_is_not_384_floats PASSED [ 95%]
+tests/contract/test_store.py::test_rule_6_embeddings_without_a_source_row_are_refused PASSED [ 97%]
+tests/contract/test_store.py::test_order_and_where_reject_anything_that_is_not_a_column PASSED [100%]
+
+============================== 43 passed in 0.41s ==============================

@@ -1,0 +1,70 @@
+=== task 08 review: live gateway + context tests, re-run before commit ===
+2026-09-06T04:28:51+00:00
+host: gx10-1
+
+--- tier health ---
+:8000 -> ok
+:8004 -> ok
+:8013 -> ok
+systemctl --user is-active: active active active 
+
+--- uv run pytest -m live --live -v ---
+============================= test session starts ==============================
+platform linux -- Python 3.12.14, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/ryan/Repos/Hexapod
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.15.1, asyncio-1.4.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 190 items / 188 deselected / 2 selected
+
+tests/contract/test_model_gateway.py .                                   [ 50%]
+tests/rules/test_context.py .                                            [100%]
+
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+.venv/lib/python3.12/site-packages/starlette/testclient.py:53
+  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================ 2 passed, 188 deselected, 2 warnings in 1.66s =================
+
+--- the two artefacts these tests wrote ---
+bench/08/gateway-live.txt: 23 blocks (append-only; it grows on every make test with the tiers up)
+last block:
+  # gateway live smoke, 2026-09-06T04:28:51+0000
+  # tests/contract/test_model_gateway.py::test_live_smoke
+  # one 20-token streamed completion per tier, priority 0, thinking off.
+  
+  tier a (tier-a at http://127.0.0.1:8000)
+    ttft_s              0.120
+    total_s             0.842
+    ledger ttft_ms      119.531
+    ledger total_ms     841.513
+    usage.prompt_tokens 38
+    usage.cached_tokens 0
+    usage.completion_tokens 9
+    finish_reason       stop
+    reply               'Hello, I can see your text.'
+  
+  tier b (tier-b at http://127.0.0.1:8004)
+    ttft_s              0.142
+    total_s             0.531
+    ledger ttft_ms      142.439
+    ledger total_ms     531.292
+    usage.prompt_tokens 38
+    usage.cached_tokens 0
+    usage.completion_tokens 9
+    finish_reason       stop
+    reply               'Hello, and I see a user.'
+
+bench/08/context-align.txt (rewritten by the context live test):
+  prefix tokens before   13137
+  prefix tokens after    14400  (= 9 x 1600)
+  padding added          1263 tokens, 1229 filler words
+  /tokenize calls        4
+  example tail           40 tokens (Now + a 7-word user turn), budget 500

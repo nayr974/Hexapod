@@ -1,0 +1,609 @@
+"""The store: one SQLite file, one writer process, four typed methods.
+
+`docs/contracts/store.md` is the specification. The four methods are its API
+verbatim -- `get`, `set`, `append`, `query` -- and they are synchronous by
+design, not by omission: contract rule 5 says "No caller holds a transaction
+across an `await`. Writes are single statements; batches use `executemany`
+inside one call." The connection runs in SQLite's autocommit mode, so every
+call here is one statement that has committed by the time it returns and
+`connection.in_transaction` is never true between calls. That is what makes it
+safe to call these from the brain's event loop without a thread pool, and it is
+why there is no `async def` on this class. Other *processes* reach the same four
+methods over the unix socket in `brain.store.server`, which is asyncio.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import json
+import logging
+import os
+import re
+import sqlite3
+import threading
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import sqlite_vec
+
+from . import migrate as _migrate
+from .boundary import default_session_id, service_day
+from .errors import (
+    ColumnError,
+    KnobBoundsError,
+    SchemaVersionError,
+    TableKindError,
+    UnknownTableError,
+)
+
+log = logging.getLogger(__name__)
+
+#: A row is a plain dict of column name to value. No ORM, by decision.
+Row = dict[str, Any]
+
+#: Called after a write that may change a rendered markdown surface, with the
+#: table and (for keyed tables) the key. See `Store.register_view_hook`.
+ViewHook = Callable[[str, str | None], None]
+
+KEYED_TABLES = frozenset({"speaker_bindings", "jobs", "state", "knobs", "entities"})
+APPEND_TABLES = frozenset({"turns", "runs", "tool_calls", "ledger", "embeddings"})
+
+#: bge-small. No embedding model is loaded in this slice; the width is fixed
+#: here so a wrong-width vector is rejected at the API and not at the engine.
+EMBEDDING_DIM = 384
+
+_VECTOR_COLUMN = {"embeddings": "embedding"}
+#: Selectable only when the query carries a MATCH; SQLite errors on them if not.
+_MATCH_COLUMNS = {"embeddings": ("distance",), "turns_fts": ("rank",)}
+#: vec0's k-nearest constraint reads like a column but is not one.
+_PSEUDO_COLUMNS = {"embeddings": ("k",)}
+
+#: Columns the contract annotates "(json)". The store owns their encoding in
+#: both directions: pass the Python value to `set`/`append` and get the Python
+#: value back from `get`/`query`. Never pass an already-serialised JSON string --
+#: it would be encoded twice.
+_JSON_COLUMNS = frozenset(
+    {
+        ("tool_calls", "arguments"),
+        ("tool_calls", "result"),
+        ("jobs", "after_guards"),
+        ("knobs", "choices"),
+        ("state", "json"),
+        ("ledger", "json"),
+    }
+)
+
+_OPS = {
+    "=": "=",
+    "!=": "!=",
+    "<": "<",
+    "<=": "<=",
+    ">": ">",
+    ">=": ">=",
+    "like": "LIKE",
+    "match": "MATCH",
+}
+
+_ORDER_TERM = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)(?:\s+(asc|desc))?$", re.IGNORECASE)
+
+
+def utcnow() -> str:
+    """The contract's timestamp: UTC ISO 8601 with milliseconds."""
+    return _dt.datetime.now(_dt.UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _q(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+@dataclass(frozen=True)
+class _Table:
+    name: str
+    kind: str  # "keyed" | "append" | "read-only"
+    columns: tuple[str, ...]
+    virtual: bool
+    select: str
+
+
+class Store:
+    """One SQLite file, opened for writing by exactly one process.
+
+    Use `Store.open`; the constructor takes an already-configured connection and
+    exists so tests and the socket server can hand one in.
+    """
+
+    def __init__(self, conn: sqlite3.Connection, path: Path) -> None:
+        self._conn = conn
+        self._path = path
+        self._lock = threading.RLock()
+        self._tables: dict[str, _Table] = {}
+        self._hooks: list[tuple[str, ViewHook, frozenset[str] | None]] = []
+        self._closed = False
+
+    # ------------------------------------------------------------- lifecycle
+
+    @classmethod
+    def open(cls, path: str | os.PathLike[str]) -> Store:
+        """Open (creating if needed) the store at ``path`` and migrate it.
+
+        WAL, foreign keys on, sqlite-vec loaded, migrations applied, the views
+        in `brain/store/views/` (re)created. Raises `SchemaVersionError` and
+        leaves nothing open if the file is newer than this build.
+        """
+        file = Path(path).expanduser()
+        if file.parent and str(file.parent) not in ("", "."):
+            file.parent.mkdir(parents=True, exist_ok=True)
+        # isolation_level=None is autocommit: contract rule 5, one statement per
+        # call, no transaction ever open across a caller's await.
+        conn = sqlite3.connect(str(file), isolation_level=None, check_same_thread=False)
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA foreign_keys = ON")
+            conn.execute("PRAGMA synchronous = NORMAL")
+            conn.execute("PRAGMA busy_timeout = 5000")
+            conn.enable_load_extension(True)
+            sqlite_vec.load(conn)
+            conn.enable_load_extension(False)
+            _migrate.migrate(conn, now=utcnow())
+        except BaseException:
+            conn.close()
+            raise
+        store = cls(conn, file)
+        store._load_views()
+        store._reflect()
+        return store
+
+    def close(self) -> None:
+        """Close the connection. Idempotent."""
+        with self._lock:
+            if not self._closed:
+                self._conn.close()
+                self._closed = True
+
+    def __enter__(self) -> Store:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    @property
+    def path(self) -> Path:
+        return self._path
+
+    @property
+    def schema_version(self) -> int | None:
+        """The `state.schema_version` row the contract requires."""
+        with self._lock:
+            return _migrate.schema_version(self._conn)
+
+    @property
+    def tables(self) -> tuple[str, ...]:
+        """Every table and view `query` will accept, in name order."""
+        return tuple(sorted(self._tables))
+
+    def columns(self, table: str) -> tuple[str, ...]:
+        """The columns of ``table``, as the database reports them."""
+        return self._table(table).columns
+
+    def kind(self, table: str) -> str:
+        """``"keyed"``, ``"append"`` or ``"read-only"``."""
+        return self._table(table).kind
+
+    def pragma(self, name: str) -> Any:
+        """Read one PRAGMA. The only way out of the typed API, and read-only."""
+        if not name.isidentifier():
+            raise ColumnError(f"not a pragma name: {name!r}")
+        with self._lock:
+            row = self._conn.execute(f"PRAGMA {name}").fetchone()
+        return None if row is None else row[0]
+
+    # ------------------------------------------------------------ the four
+
+    def get(self, table: str, key: str) -> Row | None:
+        """One row of a keyed table, or None."""
+        info = self._require(table, "keyed", "get")
+        with self._lock:
+            row = self._conn.execute(
+                f"SELECT {info.select} FROM {_q(table)} WHERE {_q('key')} = ?", (key,)
+            ).fetchone()
+        return None if row is None else self._decode(info, row)
+
+    def set(self, table: str, key: str, value: dict, *, writer: str) -> None:
+        """Insert or update ``key`` in a keyed table.
+
+        Only the columns named in ``value`` are written; the rest of the row is
+        left alone. That is what makes contract rule 3 work -- a console writing
+        ``{"value": 12}`` to a knob is checked against the `min`/`max` already
+        stored on the row rather than erasing them.
+
+        `ts` is the row's creation time and never changes; `updated_at` and
+        `writer` are set on every write.
+        """
+        info = self._require(table, "keyed", "set")
+        payload = self._payload(info, value, ("id", "key", "ts", "updated_at", "writer"))
+        if table == "knobs":
+            payload = self._check_knob_bounds(key, payload)
+        now = utcnow()
+        names = ["key", "ts", "updated_at", "writer", *payload]
+        params: list[Any] = [key, now, now, writer, *payload.values()]
+        updates = ", ".join(
+            f"{_q(c)} = excluded.{_q(c)}" for c in ("updated_at", "writer", *payload)
+        )
+        sql = (
+            f"INSERT INTO {_q(table)} ({', '.join(_q(n) for n in names)}) "
+            f"VALUES ({', '.join('?' * len(names))}) "
+            f"ON CONFLICT({_q('key')}) DO UPDATE SET {updates}"
+        )
+        with self._lock:
+            self._conn.execute(sql, params)
+        self._fire_view_hooks(table, key)
+
+    def append(self, table: str, value: dict, *, writer: str) -> int:
+        """Add one row to an append-only table; return its id."""
+        info = self._require(table, "append", "append")
+        payload = self._payload(info, value, ("id", "ts", "writer"))
+        if table in _VECTOR_COLUMN:
+            payload = self._prepare_vector(table, payload)
+        names = ["ts", "writer", *payload]
+        params: list[Any] = [utcnow(), writer, *payload.values()]
+        sql = (
+            f"INSERT INTO {_q(table)} ({', '.join(_q(n) for n in names)}) "
+            f"VALUES ({', '.join('?' * len(names))})"
+        )
+        with self._lock:
+            cur = self._conn.execute(sql, params)
+            rowid = cur.lastrowid
+            if rowid is None:  # virtual tables do not always set it
+                rowid = self._conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+        self._fire_view_hooks(table, None)
+        return int(rowid)
+
+    def query(
+        self,
+        table: str,
+        where: dict | None = None,
+        order: str | None = None,
+        limit: int | None = None,
+    ) -> list[Row]:
+        """Read rows. Never joins -- a join is a view under `brain/store/views/`.
+
+        ``where`` keys are column names. A scalar means ``=``; a list means
+        ``IN``; a one-entry dict is an operator, one of ``= != < <= > >= like
+        match``. On the virtual tables the table's own name is a key meaning
+        ``MATCH`` (`turns_fts`), and on `embeddings` a vector value on the
+        `embedding` column is a k-nearest MATCH whose ``k`` is ``limit`` unless
+        ``where["k"]`` says otherwise.
+        """
+        info = self._table(table)
+        clauses, params, matched, k_governs = self._where(info, where or {}, limit)
+        select = info.select
+        if matched:
+            select += "".join(f", {_q(c)}" for c in _MATCH_COLUMNS.get(table, ()))
+        sql = f"SELECT {select} FROM {_q(table)}"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        if order:
+            sql += " ORDER BY " + self._order(info, order, matched)
+        # vec0 rejects a LIMIT alongside `k`: the neighbour count is the limit.
+        if limit is not None and not k_governs:
+            sql += " LIMIT ?"
+            params.append(int(limit))
+        with self._lock:
+            rows = self._conn.execute(sql, params).fetchall()
+        return [self._decode(info, r) for r in rows]
+
+    # ------------------------------------------------------- rendered views
+
+    def register_view_hook(
+        self, name: str, hook: ViewHook, *, tables: Iterable[str] | None = None
+    ) -> None:
+        """Register a rendered-markdown renderer, called after matching writes.
+
+        Contract rule 4: "Rendered markdown views are regenerated on a timer and
+        on the writes that change them; a render failure is logged and never
+        blocks a write." Hooks run after the statement has committed, and an
+        exception is logged and swallowed, so a broken renderer cannot cost a
+        turn. ``tables`` limits the hook; None means every write.
+
+        Nothing registers a hook in this slice -- `SELF.md`, `STORY.md`,
+        `ROOM.md` and `memory/*.md` are later slices. This is the point they
+        attach to.
+        """
+        self._hooks.append((name, hook, None if tables is None else frozenset(tables)))
+
+    @property
+    def view_hooks(self) -> tuple[str, ...]:
+        """The names of the registered hooks, in registration order."""
+        return tuple(name for name, _, _ in self._hooks)
+
+    def _fire_view_hooks(self, table: str, key: str | None) -> None:
+        for name, hook, tables in self._hooks:
+            if tables is not None and table not in tables:
+                continue
+            try:
+                hook(table, key)
+            except Exception:
+                log.exception("view hook %r failed after a write to %s", name, table)
+
+    # -------------------------------------------------------- 04:00 boundary
+
+    def day_boundary(
+        self,
+        *,
+        writer: str,
+        session_id: str | None = None,
+        now: _dt.datetime | None = None,
+    ) -> Row:
+        """Close the robot's day and open the next one. Deletes nothing.
+
+        Contract rule 1 and `docs/rules/brain-core.md` section 9: writes a
+        `state.day_boundary` row and starts a new `session_id`. The boundary key
+        is the highest turn id at the moment of the boundary, not a timestamp
+        (`session.py:181`, "monotonic, unambiguous regardless of ms
+        granularity"), so history queries scope with ``id > boundary_seq``.
+
+        Returns the `state.day_boundary` row it wrote.
+        """
+        day = service_day(now)
+        new_session = session_id or default_session_id(now)
+        previous_row = self.get("state", "session_id")
+        previous = previous_row["json"] if previous_row else None
+        with self._lock:
+            seq = self._conn.execute("SELECT COALESCE(MAX(id), 0) FROM turns").fetchone()[0]
+        record = {
+            "at": utcnow(),
+            "service_day": day.isoformat(),
+            "session_id": new_session,
+            "previous_session_id": previous,
+            "boundary_seq": int(seq),
+        }
+        self.set("state", "day_boundary", {"json": record}, writer=writer)
+        self.set("state", "session_id", {"json": new_session}, writer=writer)
+        row = self.get("state", "day_boundary")
+        assert row is not None
+        return row
+
+    def current_session_id(self) -> str | None:
+        """The session id the last boundary opened, or None before the first."""
+        row = self.get("state", "session_id")
+        return None if row is None else str(row["json"])
+
+    # ------------------------------------------------------------- internals
+
+    def _load_views(self) -> None:
+        views = Path(__file__).parent / "views"
+        if not views.is_dir():
+            return
+        for sql in sorted(views.glob("*.sql")):
+            self._conn.executescript(sql.read_text(encoding="utf-8"))
+
+    def _reflect(self) -> None:
+        rows = self._conn.execute(
+            "SELECT name, sql FROM sqlite_master WHERE type IN ('table', 'view')"
+        ).fetchall()
+        virtual = {
+            r["name"] for r in rows if (r["sql"] or "").upper().startswith("CREATE VIRTUAL TABLE")
+        }
+        shadow_prefixes = tuple(f"{name}_" for name in virtual)
+        for row in rows:
+            name = row["name"]
+            if name.startswith("sqlite_") or name.startswith(shadow_prefixes):
+                continue
+            cols = tuple(
+                c["name"] for c in self._conn.execute(f"PRAGMA table_info({_q(name)})").fetchall()
+            )
+            if name in KEYED_TABLES:
+                kind = "keyed"
+            elif name in APPEND_TABLES:
+                kind = "append"
+            else:
+                kind = "read-only"
+            # A virtual table with no `id` column still has a rowid, and the
+            # contract's "every table has id" is what callers expect back.
+            select = ", ".join(_q(c) for c in cols)
+            if "id" not in cols:
+                select = f"rowid AS {_q('id')}" + (f", {select}" if select else "")
+            self._tables[name] = _Table(name, kind, cols, name in virtual, select)
+
+    def _decode(self, info: _Table, row: sqlite3.Row) -> Row:
+        """Undo `_JSON_COLUMNS` encoding, so a json column round-trips."""
+        out = dict(row)
+        for column in info.columns:
+            if (info.name, column) in _JSON_COLUMNS and isinstance(out.get(column), str):
+                try:
+                    out[column] = json.loads(out[column])
+                except json.JSONDecodeError:
+                    pass  # written by hand or by an older build; hand it back raw
+        return out
+
+    def _table(self, table: str) -> _Table:
+        try:
+            return self._tables[table]
+        except KeyError:
+            raise UnknownTableError(
+                f"no table or view {table!r}; the store has {', '.join(self.tables)}"
+            ) from None
+
+    def _require(self, table: str, kind: str, method: str) -> _Table:
+        info = self._table(table)
+        if info.kind != kind:
+            article = "an" if info.kind[0] in "aeiou" else "a"
+            raise TableKindError(
+                f"{table!r} is {article} {info.kind} table; {method}() is for {kind} tables "
+                "(docs/contracts/store.md, API)"
+            )
+        return info
+
+    def _payload(self, info: _Table, value: dict, reserved: Sequence[str]) -> dict[str, Any]:
+        if not isinstance(value, dict):
+            raise ColumnError(f"value must be a dict, got {type(value).__name__}")
+        out: dict[str, Any] = {}
+        for name, item in value.items():
+            if name in reserved:
+                raise ColumnError(f"{info.name}.{name} is written by the store, not the caller")
+            if name not in info.columns:
+                raise ColumnError(
+                    f"{info.name} has no column {name!r}; columns are {', '.join(info.columns)}"
+                )
+            if (info.name, name) in _JSON_COLUMNS and item is not None:
+                item = json.dumps(item)
+            out[name] = item
+        return out
+
+    def _prepare_vector(self, table: str, payload: dict[str, Any]) -> dict[str, Any]:
+        column = _VECTOR_COLUMN[table]
+        raw = payload.get(column)
+        if raw is None:
+            raise ColumnError(f"{table}.{column} is required and must be {EMBEDDING_DIM} floats")
+        # Contract rule 6: an embedding "carries its table and id". vec0 also
+        # refuses a NULL metadata column, so this is the readable version of
+        # that refusal.
+        for required in ("source_table", "source_id"):
+            if payload.get(required) is None:
+                raise ColumnError(
+                    f"{table}.{required} is required: an embedding carries the table and id of "
+                    "the row it came from (docs/contracts/store.md rule 6)"
+                )
+        payload[column] = _serialize_vector(raw, f"{table}.{column}")
+        return payload
+
+    def _check_knob_bounds(self, key: str, payload: dict[str, Any]) -> dict[str, Any]:
+        """Contract rule 3: reject a value outside `min`/`max` or `choices`."""
+        if "value" not in payload:
+            return payload
+        stored = self.get("knobs", key) or {}
+        knob_type = payload.get("type", stored.get("type"))
+        value = _coerce_knob(key, knob_type, payload["value"])
+        low = payload.get("min", stored.get("min"))
+        high = payload.get("max", stored.get("max"))
+        raw_choices = payload.get("choices", stored.get("choices"))
+        choices = json.loads(raw_choices) if isinstance(raw_choices, str) else raw_choices
+        bounds = f"min={low!r}, max={high!r}, choices={choices!r}"
+        if choices and value not in choices:
+            raise KnobBoundsError(f"knobs.{key}: {value!r} is not one of {choices!r} ({bounds})")
+        if low is not None and value < low:
+            raise KnobBoundsError(f"knobs.{key}: {value!r} is below the bounds ({bounds})")
+        if high is not None and value > high:
+            raise KnobBoundsError(f"knobs.{key}: {value!r} is above the bounds ({bounds})")
+        return {**payload, "value": value}
+
+    def _where(
+        self, info: _Table, where: dict, limit: int | None
+    ) -> tuple[list[str], list[Any], bool, bool]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        matched = False
+        vector_column = _VECTOR_COLUMN.get(info.name)
+        pseudo = _PSEUDO_COLUMNS.get(info.name, ())
+        for name, value in where.items():
+            if name == info.name and info.virtual:
+                clauses.append(f"{_q(name)} MATCH ?")
+                params.append(value)
+                matched = True
+                continue
+            if name in pseudo:
+                clauses.append(f"{_q(name)} = ?")
+                params.append(value)
+                continue
+            if name not in info.columns:
+                raise ColumnError(
+                    f"{info.name} has no column {name!r}; columns are {', '.join(info.columns)}"
+                )
+            if isinstance(value, dict) and len(value) == 1:
+                op, operand = next(iter(value.items()))
+                if op not in _OPS:
+                    raise ColumnError(f"unknown operator {op!r}; one of {', '.join(_OPS)}")
+                if op == "match":
+                    matched = True
+                    if name == vector_column:
+                        operand = _serialize_vector(operand, f"{info.name}.{name}")
+                clauses.append(f"{_q(name)} {_OPS[op]} ?")
+                params.append(operand)
+            elif name == vector_column:
+                clauses.append(f"{_q(name)} MATCH ?")
+                params.append(_serialize_vector(value, f"{info.name}.{name}"))
+                matched = True
+            elif isinstance(value, (list, tuple, set)):
+                items = list(value)
+                clauses.append(f"{_q(name)} IN ({', '.join('?' * len(items))})")
+                params.extend(items)
+            else:
+                clauses.append(f"{_q(name)} = ?")
+                params.append(value)
+        k_governs = bool(vector_column) and matched
+        if k_governs and "k" not in where:
+            # vec0 requires a k with every MATCH. `limit` is the natural one.
+            if limit is None:
+                raise ColumnError(
+                    f"a {info.name} MATCH needs a neighbour count: pass limit=, or where={{'k': n}}"
+                )
+            clauses.append(f"{_q('k')} = ?")
+            params.append(int(limit))
+        return clauses, params, matched, k_governs
+
+    def _order(self, info: _Table, order: str, matched: bool) -> str:
+        allowed = set(info.columns) | {"id"}
+        if matched:
+            allowed |= set(_MATCH_COLUMNS.get(info.name, ()))
+        terms: list[str] = []
+        for raw in order.split(","):
+            term = _ORDER_TERM.match(raw.strip())
+            if term is None or term.group(1) not in allowed:
+                raise ColumnError(
+                    f"cannot order {info.name} by {raw.strip()!r}; "
+                    f"orderable: {', '.join(sorted(allowed))}"
+                )
+            direction = (term.group(2) or "asc").upper()
+            terms.append(f"{_q(term.group(1))} {direction}")
+        return ", ".join(terms)
+
+
+def _serialize_vector(value: Any, what: str) -> bytes:
+    if isinstance(value, bytes):
+        if len(value) != EMBEDDING_DIM * 4:
+            raise ColumnError(
+                f"{what}: {len(value)} bytes is not {EMBEDDING_DIM} float32s "
+                f"({EMBEDDING_DIM * 4} bytes)"
+            )
+        return value
+    floats = [float(v) for v in value]
+    if len(floats) != EMBEDDING_DIM:
+        raise ColumnError(f"{what}: {len(floats)} floats, expected {EMBEDDING_DIM} (bge-small)")
+    return sqlite_vec.serialize_float32(floats)
+
+
+def _coerce_knob(key: str, knob_type: str | None, value: Any) -> Any:
+    """Make ``value`` the Python type the knob's `type` column declares."""
+    try:
+        if knob_type == "int":
+            return int(value)
+        if knob_type == "float":
+            return float(value)
+        if knob_type == "bool":
+            if isinstance(value, str):
+                return int(value.strip().lower() in ("1", "true", "yes", "on"))
+            return int(bool(value))
+        if knob_type in ("str", "enum"):
+            return str(value)
+    except (TypeError, ValueError) as exc:
+        raise KnobBoundsError(f"knobs.{key}: {value!r} is not a {knob_type}: {exc}") from None
+    return value
+
+
+__all__ = [
+    "APPEND_TABLES",
+    "EMBEDDING_DIM",
+    "KEYED_TABLES",
+    "ColumnError",
+    "KnobBoundsError",
+    "Row",
+    "SchemaVersionError",
+    "Store",
+    "TableKindError",
+    "UnknownTableError",
+    "ViewHook",
+    "utcnow",
+]

@@ -1,0 +1,92 @@
+=== task 08 Part C manual smoke, 2026-09-06T03:50:27Z, gx10-1 ===
+# Reviewer note, 2026-09-06: the store path in the log lines below was a
+# per-session scratch directory outside the repo; it is written here as
+# $SCRATCH/brainsmoke/hexapod.db.  Nothing else in this transcript was edited.
+
+brain started with:
+  BRAIN_STORE_PATH=<scratch>/hexapod.db BRAIN_STORE_SOCKET= \
+  uv run brain --port 8090 --prompts prompts --env-file /dev/null
+
+--- brain startup log ---
+2026-09-06 03:49:58,432 INFO    brain.app: store: $SCRATCH/brainsmoke/hexapod.db (schema version 1)
+2026-09-06 03:49:58,432 INFO    brain.app: context: aligning the stable prefix (11344 tokens by word budget)
+2026-09-06 03:49:58,461 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 03:49:58,484 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 03:49:58,506 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 03:49:58,529 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 03:49:58,530 INFO    brain.context.assembly: prefix alignment: 13137 -> 14400 tokens, 1229 filler words, 4 token counts
+2026-09-06 03:49:58,530 INFO    brain.context.assembly: context: 5 bootstrap files, prefix 13137 -> 14400 tokens (+1263 padding)
+2026-09-06 03:49:58,530 INFO    brain.app: context: prefix aligned 13137 -> 14400 tokens (+1263 padding, 9 block(s))
+2026-09-06 03:49:58,530 INFO    brain.app: boot reconcile: 0 non-terminal run(s) closed as error
+2026-09-06 03:49:58,547 INFO    brain.app: brain: serving /robot on ws://127.0.0.1:8090/robot
+INFO:     Started server process [943449]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8090 (Press CTRL+C to quit)
+
+--- GET /health ---
+{"status":"ok","version":"0.0.0","session_id":"reachy","store":"$SCRATCH/brainsmoke/hexapod.db","schema_version":1,"prefix_tokens":14400,"store_socket":null}
+
+--- uv run python bench/08/logs/partC-smoke-client.py --port 8090 ---
+connect  ws://127.0.0.1:8090/robot?session=reachy
+  + 0.000s  converge  {"type": "mute", "muted": false}
+  + 0.000s  converge  {"type": "beeps", "enabled": true}
+  + 0.000s  ->        {"type": "chat.send", "text": "hello reachy, say hello back in one short sentence", "speaker": "speaker_0", "speaker_epoch": "partC-smoke", "client_msg_id": "15532931355f4359ae2098da17ed5f5a"}
+  + 0.009s  <-        {"type": "user_message_ack", "client_msg_id": "15532931355f4359ae2098da17ed5f5a", "run_id": "r1469f7f1ed4f"}
+  + 0.009s  <-        {"type": "user_message", "run_id": "r1469f7f1ed4f", "text": "hello reachy, say hello back in one short sentence", "speaker": "speaker_0", "label": "speaker_0", "seq": 1, "via": "voice", "trigger": "voice", "client_msg_id": "15532931355f4359ae2098da17ed5f5a"}
+  + 6.349s  <-        {"type": "assistant_delta", "run_id": "r1469f7f1ed4f", "seq": 0, "text": "Hey"}   [TTFT]
+  + 6.624s  <-        {"type": "run_state", "run_id": "r1469f7f1ed4f", "state": "final", "reason": ""}
+
+converge frames   ['mute', 'beeps']
+ack client_msg_id 15532931355f4359ae2098da17ed5f5a
+deltas            3
+terminal frames   1
+TTFT              6.349 s
+total             6.624 s
+reply             'Hey there!'
+
+--- second turn, same brain (the prefix is now cached) ---
+connect  ws://127.0.0.1:8090/robot?session=reachy
+  + 0.000s  converge  {"type": "mute", "muted": false}
+  + 0.000s  converge  {"type": "beeps", "enabled": true}
+  + 0.000s  ->        {"type": "chat.send", "text": "and what is two plus two, one short sentence", "speaker": "speaker_0", "speaker_epoch": "partC-smoke", "client_msg_id": "978d4b7c9ddc4e6ebf40fcaede37f713"}
+  + 0.002s  <-        {"type": "user_message_ack", "client_msg_id": "978d4b7c9ddc4e6ebf40fcaede37f713", "run_id": "rd403be43ac87"}
+  + 0.002s  <-        {"type": "user_message", "run_id": "rd403be43ac87", "text": "and what is two plus two, one short sentence", "speaker": "speaker_0", "label": "speaker_0", "seq": 3, "via": "voice", "trigger": "voice", "client_msg_id": "978d4b7c9ddc4e6ebf40fcaede37f713"}
+  + 0.242s  <-        {"type": "assistant_delta", "run_id": "rd403be43ac87", "seq": 0, "text": "["}   [TTFT]
+  + 1.356s  <-        {"type": "run_state", "run_id": "rd403be43ac87", "state": "final", "reason": ""}
+
+converge frames   ['mute', 'beeps']
+ack client_msg_id 978d4b7c9ddc4e6ebf40fcaede37f713
+deltas            12
+terminal frames   1
+TTFT              0.242 s
+total             1.356 s
+reply             '[EMOTION:happy] Two plus two is four.'
+
+--- the runs and turns rows the brain wrote ---
+runs:
+   {'run_id': 'r1469f7f1ed4f', 'state': 'PENDING', 'ttft_ms': None, 'total_ms': None, 'prompt_tokens': None, 'cached_tokens': None, 'completion_tokens': None, 'admission_priority': 100, 'gate': 'admit-all'}
+   {'run_id': 'r1469f7f1ed4f', 'state': 'STREAMING', 'ttft_ms': 6347, 'total_ms': None, 'prompt_tokens': None, 'cached_tokens': None, 'completion_tokens': None, 'admission_priority': 100, 'gate': 'admit-all'}
+   {'run_id': 'r1469f7f1ed4f', 'state': 'FINAL', 'ttft_ms': 6347, 'total_ms': 6622, 'prompt_tokens': 14450, 'cached_tokens': 0, 'completion_tokens': 4, 'admission_priority': 100, 'gate': 'admit-all'}
+   {'run_id': 'rd403be43ac87', 'state': 'PENDING', 'ttft_ms': None, 'total_ms': None, 'prompt_tokens': None, 'cached_tokens': None, 'completion_tokens': None, 'admission_priority': 100, 'gate': 'admit-all'}
+   {'run_id': 'rd403be43ac87', 'state': 'STREAMING', 'ttft_ms': 240, 'total_ms': None, 'prompt_tokens': None, 'cached_tokens': None, 'completion_tokens': None, 'admission_priority': 100, 'gate': 'admit-all'}
+   {'run_id': 'rd403be43ac87', 'state': 'FINAL', 'ttft_ms': 240, 'total_ms': 1354, 'prompt_tokens': 14449, 'cached_tokens': 14112, 'completion_tokens': 13, 'admission_priority': 100, 'gate': 'admit-all'}
+turns:
+   {'id': 1, 'turn_seq': 1, 'role': 'user', 'text': 'hello reachy, say hello back in one short senten', 'speaker': 'speaker_0', 'source': 'voice', 'run_id': 'r1469f7f1ed4f'}
+   {'id': 2, 'turn_seq': 2, 'role': 'assistant', 'text': 'Hey there!', 'speaker': None, 'source': None, 'run_id': 'r1469f7f1ed4f'}
+   {'id': 3, 'turn_seq': 3, 'role': 'user', 'text': 'and what is two plus two, one short sentence', 'speaker': 'speaker_0', 'source': 'voice', 'run_id': 'rd403be43ac87'}
+   {'id': 4, 'turn_seq': 4, 'role': 'assistant', 'text': '[EMOTION:happy] Two plus two is four.', 'speaker': None, 'source': None, 'run_id': 'rd403be43ac87'}
+ledger rows: 2
+last ledger: {"ts": "2026-09-06T03:50:48.490+00:00", "method": "stream_turn", "tier": "a", "priority": 0, "prefix_id": null, "deadline_s": null, "ttft_ms": 239.829, "total_ms": 1353.923, "prompt_tokens": 14449, "cached_tokens": 14112, "completion_tokens": 13, "finish_reason": "stop", "error": null, "error_message": null, "tags": {"consumer": "turn", "run_id": "rd403be43ac87", "session": "reachy"}}
+
+--- shutdown ---
+
+--- shutdown (SIGTERM) ---
+INFO:     connection closed
+2026-09-06 03:50:48,492 INFO    brain.body.server: robot robot-cb924b13 disconnected from session reachy
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [943449]
+
+port 8090 free after stop; the scratch store was left in place and is not in the repo.

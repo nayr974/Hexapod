@@ -1,0 +1,235 @@
+--- bench/03/loadgen.py	2026-09-05 03:56:06.513145868 +0000
++++ bench/08/loadgen_ambient.py	2026-09-06 03:35:54.681105508 +0000
+@@ -1,5 +1,27 @@
+ #!/usr/bin/env python3
+-"""Robot-shaped load generator for task 03 Part B (GX10 / GB10, Tier A + B).
++"""Robot-shaped load generator for task 08 Part E (GX10 / GB10, Tier A + B).
++
++Task 08 copy of bench/03/loadgen.py with ONE addition and no other behaviour
++change (docs/tasks/08-brain-slice-1.md, Part E):
++  * --no-interactive (equivalently --route interactive=off) removes the
++    interactive stream from the run entirely: no schedule, no fire, no
++    request. Task 08's interactive turn is bench/08/conformance_client.py
++    talking body protocol v1 to the brain, so the loadgen must carry only
++    the ambient load (ambient + scene + floor). Task 05 recorded that
++    bench/03/loadgen.py has no way to switch that stream off
++    (docs/results/05-tts-bakeoff.md:1778-1782: "it has no option to turn
++    its own interactive stream off (--route takes ambient|scene|floor
++    only; the interactive period is a constant, not a flag)"); this is
++    that option.
++    summary.json gains config.interactive_stream ("on" or "off") and its
++    per_stream.interactive row reads 0 requests. Everything else -- the
++    prompt text, the seeds, the schedules of the other three streams,
++    --align-prefix (which still pads and reports the stable interactive
++    prefix so the run stays comparable to r6/r8) -- is byte-identical to
++    bench/03/loadgen.py.
++
++Everything below this line is task 03's, unchanged.
++
+ 
+ Task 03 copy of bench/02/loadgen.py. Seven additions, no other behaviour
+ change (docs/tasks/03-layout-and-prefix-levers.md, Part A):
+@@ -1062,7 +1084,9 @@
+ def parse_route_flags(values) -> dict:
+     """['ambient=a', 'floor=b'] -> {'ambient': 'a', 'floor': 'b'}. Raises
+     ValueError on anything else. `interactive=a` is accepted and ignored;
+-    `interactive=b` is refused -- the interactive turn is always Tier A."""
++    `interactive=b` is refused -- the interactive turn is always Tier A.
++    Task 08 adds `interactive=off`, which is kept in the dict and switches
++    the stream off (see interactive_off)."""
+     out: dict[str, str] = {}
+     for v in values or ():
+         stream, sep, tgt = str(v).partition("=")
+@@ -1070,9 +1094,13 @@
+         if not sep or not stream or not tgt:
+             raise ValueError(f"--route wants STREAM=TARGET, got {v!r}")
+         if stream == "interactive":
++            if tgt == "off":          # task 08: switch the stream off
++                out[stream] = "off"
++                continue
+             if tgt != "a":
+                 raise ValueError("--route interactive=b: the interactive turn "
+-                                 "always stays on Tier A")
++                                 "always stays on Tier A (task 08 also "
++                                 "accepts interactive=off)")
+             continue
+         if stream not in TIER_B_STREAMS:
+             raise ValueError(f"--route: unknown stream {stream!r} (one of "
+@@ -1084,6 +1112,22 @@
+     return out
+ 
+ 
++def interactive_off(args) -> bool:
++    """Task 08's one addition: True when --no-interactive or
++    --route interactive=off was given. The interactive stream is then never
++    scheduled and never fired."""
++    if getattr(args, "no_interactive", False):
++        return True
++    return parse_route_flags(getattr(args, "route", None)).get(
++        "interactive") == "off"
++
++
++def active_streams(args) -> tuple:
++    """STREAMS, minus any stream switched off. Only interactive can be."""
++    return tuple(s for s in STREAMS
++                 if not (s == "interactive" and interactive_off(args)))
++
++
+ def build_routes(args):
+     """-> (servers, routes). Without --tier-b-base-url every stream goes to
+     Tier A, exactly as in task 01. With it, ambient, scene and floor go to
+@@ -1118,10 +1162,12 @@
+     }
+ 
+ 
+-def routing_lines(servers, routes, plan) -> list:
++def routing_lines(servers, routes, plan, active=STREAMS) -> list:
+     """The routing table, printed by --dry-run and at the top of a real run.
+     Task 03 adds the per-stream period, offset and reply cap, so one line
+-    shows where a stream goes, how often, and how long its reply may be."""
++    shows where a stream goes, how often, and how long its reply may be.
++    Task 08 adds `active`: a stream not in it prints as OFF and is never
++    scheduled."""
+     out = [f"routing ({len(servers)} server"
+            f"{'s' if len(servers) > 1 else ''}):",
+            f"    {'stream':<12}{'target':<9}{'period':>8}{'offset':>8}"
+@@ -1129,6 +1175,10 @@
+     for s in STREAMS:
+         r = routes[s]
+         period, offset, maxtok = plan[s]
++        if s not in active:
++            out.append(f"    {s:<12}{'OFF':<9}{'-':>8}{'-':>8}{'-':>8}  "
++                       f"{'-':<18}(not scheduled, not fired)")
++            continue
+         out.append(f"    {s:<12}{r['target']:<9}{period:>7g}s{offset:>7g}s"
+                    f"{maxtok:>8}  {r['model']:<18}{r['chat_url']}")
+     for sv in servers:
+@@ -1150,6 +1200,7 @@
+         self.chat_url = self.servers[0]["chat_url"]
+         self.floor_deadline = float(args.floor_deadline)
+         self.plan = stream_plan(args)
++        self.active = active_streams(args)   # task 08: interactive may be off
+         self.tail_tokens = int(args.interactive_tail_tokens)
+         self.align_n = int(args.align_prefix or 0)
+         self.align_method = None
+@@ -1559,7 +1610,12 @@
+               f"align-prefix={self.align_n or 'off'} ({self.align_note}), "
+               f"out={self.out}",
+               flush=True)
+-        for line in routing_lines(self.servers, self.routes, self.plan):
++        if "interactive" not in self.active:
++            print("  interactive stream: OFF (--no-interactive / --route "
++                  "interactive=off); the brain's conformance client is the "
++                  "interactive turn in this run", flush=True)
++        for line in routing_lines(self.servers, self.routes, self.plan,
++                                  self.active):
+             print("  " + line, flush=True)
+ 
+         limits = httpx.Limits(max_connections=32, max_keepalive_connections=32)
+@@ -1567,7 +1623,7 @@
+             tasks = [
+                 asyncio.create_task(self.stream_loop(
+                     client, name, self.plan[name][0], self.plan[name][1]))
+-                for name in STREAMS
++                for name in self.active
+             ] + [
+                 asyncio.create_task(self.metrics_loop(client)),
+                 asyncio.create_task(self.progress_loop()),
+@@ -1645,7 +1701,8 @@
+             uc = [r["uncached_tokens"] for r in good
+                   if r["uncached_tokens"] is not None]
+             per_stream[name] = {
+-                "target": self.routes[name]["target"],
++                "target": (self.routes[name]["target"]
++                           if name in self.active else "off"),
+                 "target_base_url": self.routes[name]["base_url"],
+                 "requests": len(rs),
+                 "requests_including_warmup": len(sel(recs, name)),
+@@ -1715,8 +1772,14 @@
+                 # Part B "Defects found while running Part B" and Part D.
+                 "tier_b_model": (self.servers[1]["model"]
+                                  if len(self.servers) > 1 else None),
+-                "routing": {s: self.routes[s]["target"] for s in STREAMS},
++                "routing": {s: (self.routes[s]["target"]
++                                if s in self.active else "off")
++                            for s in STREAMS},
+                 "route_flags": list(getattr(self.args, "route", None) or []),
++                # task 08's one addition
++                "interactive_stream": ("on" if "interactive" in self.active
++                                       else "off"),
++                "active_streams": list(self.active),
+                 "max_tokens": {s: self.plan[s][2] for s in STREAMS},
+                 "interactive_tail_tokens": self.tail_tokens,
+                 "align_prefix": self.align_n or None,
+@@ -1898,19 +1961,30 @@
+     }
+     print()
+     print("  per-request text prompt totals (image tokens not included):")
++    _active_dry = active_streams(args)
+     for k, v in tot.items():
++        if k not in _active_dry:
++            print(f"    {k:<12} OFF (not fired)")
++            continue
+         print(f"    {k:<12} ~{v} tok")
+     print(f"  prefix determinism: rebuild identical = "
+           f"{build_interactive_prefix() == INTERACTIVE_PREFIX} "
+           f"(interactive), "
+           f"{build_ambient_prefix() == AMBIENT_PREFIX} (ambient)")
+     plan = stream_plan(args)
+-    per_hour = {s: int(3600 / plan[s][0]) for s in STREAMS}
++    active = active_streams(args)
++    if "interactive" not in active:
++        print()
++        print("  interactive stream: OFF (--no-interactive / --route "
++              "interactive=off)")
++        print("    no schedule, no fire, 0 requests; summary.json reports "
++              "config.interactive_stream=off")
++    per_hour = {s: int(3600 / plan[s][0]) for s in active}
+     print(f"  requests per hour: {per_hour} (total {sum(per_hour.values())})")
+     print(f"  floor deadline: {args.floor_deadline:g} s")
+     print()
+     print("  periods and reply caps (task 03 options):")
+-    for s in STREAMS:
++    for s in active:
+         period, offset, maxtok = plan[s]
+         print(f"    {s:<12}period {period:>5g} s  offset {offset:>3g} s  "
+               f"max_tokens {maxtok:>4}")
+@@ -1929,7 +2003,7 @@
+     else:
+         print("  --align-prefix: off (the prefix is sent unpadded)")
+     print()
+-    for line in routing_lines(*build_routes(args), plan):
++    for line in routing_lines(*build_routes(args), plan, active):
+         print("  " + line)
+     if args.out:
+         os.makedirs(args.out, exist_ok=True)
+@@ -2025,6 +2099,10 @@
+           f"{'cachedP50':>11}{'uncachedP50':>13}"]
+     for name in STREAMS:
+         p = s["per_stream"][name]
++        if p["target"] == "off":
++            L.append(f"{name:<12}{'off':<9}{0:>4}{0:>4}{0:>5}{0:>5}"
++                     f"{'-':>10}{'-':>10}{'-':>9}{'-':>11}{'-':>11}{'-':>13}")
++            continue
+         L.append(f"{name:<12}{p['target']:<9}"
+                  f"{p['requests']:>4}{p['completed']:>4}"
+                  f"{p['errors']:>5}{p['timeouts']:>5}"
+@@ -2106,7 +2184,17 @@
+                         "task 02's: all three on b when --tier-b-base-url is "
+                         "given, all four on a otherwise. The interactive turn "
+                         "is always Tier A (interactive=a is accepted and "
+-                        "ignored).")
++                        "ignored; task 08 adds interactive=off, which "
++                        "switches the stream off entirely).")
++    p.add_argument("--no-interactive", action="store_true",
++                   help="task 08's one addition: do not schedule or fire the "
++                        "interactive stream at all. Equivalent to "
++                        "--route interactive=off. The run then carries only "
++                        "the ambient load (ambient, scene, floor) and "
++                        "summary.json reports config.interactive_stream=off "
++                        "with 0 interactive requests. Used by Part E, where "
++                        "bench/08/conformance_client.py is the interactive "
++                        "turn.")
+     p.add_argument("--ambient-period", type=float, default=PERIOD_AMBIENT,
+                    help="seconds between ambient fires (default: %(default)s)")
+     p.add_argument("--scene-period", type=float, default=PERIOD_SCENE,

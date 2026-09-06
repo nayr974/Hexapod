@@ -41,7 +41,9 @@ body = { workspace = true }
 # pytest is the test runner (task 07 Part C.1). ruff is here only because the
 # Makefile's `lint` target needs it (task 07 Part C.3); nothing imports it.
 dev = [
+    "jsonschema>=4.26.0",
     "pytest>=8.3",
+    "pytest-asyncio>=1.4.0",
     "ruff>=0.14",
 ]
 
@@ -52,6 +54,16 @@ testpaths = ["tests"]
 # keeps tests/ free of __init__.py.
 addopts = "-q -p no:cacheprovider --import-mode=importlib"
 python_files = ["test_*.py"]
+# `live` marks a test that talks to a running engine on loopback (task 08:
+# the gateway smoke test and the context aligner against Tier A's /tokenize).
+# Each such test skips itself when its tier is down, so the default run is
+# still offline; `-m "not live"` skips them without asking.
+markers = ["live: needs a running Tier A or Tier B on loopback; skips when down"]
+# pytest-asyncio: strict mode, so every async test carries its own
+# `@pytest.mark.asyncio` and nothing is collected by accident. The fixture loop
+# scope is pinned only to silence the unset-default deprecation warning.
+asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 target-version = "py312"

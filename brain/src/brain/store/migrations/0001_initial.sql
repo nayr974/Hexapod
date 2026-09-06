@@ -1,0 +1,13 @@
+-- 0001: the initial schema.
+--
+-- docs/contracts/store.md puts the schema at `brain/store/schema.sql`, and the
+-- task 08 brief asks for numbered migrations. Both are true with one copy of
+-- the SQL: this migration includes that file. `-- include: NAME` is the only
+-- directive the migrator understands (brain/store/migrate.py); the named file
+-- is resolved next to the store package and spliced in where the line sits.
+--
+-- Migration 0002 onward carries its own SQL rather than including this file.
+-- It does still edit schema.sql, because that file is the head of the schema
+-- and a fresh database is created from it -- see the header there.
+
+-- include: schema.sql

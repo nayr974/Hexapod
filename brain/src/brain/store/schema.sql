@@ -1,0 +1,229 @@
+-- brain/store/schema.sql -- the whole store, one CREATE ... IF NOT EXISTS per
+-- table, exactly as docs/contracts/store.md requires.
+--
+-- This file is the head of the schema: what a fresh database is created with.
+-- It is applied by migration 0001, which includes it (see
+-- migrations/0001_initial.sql), and it is never applied twice.
+--
+-- A change to a table therefore lands in two places: here, so a fresh database
+-- is created with the new shape, and in a new numbered migration that carries
+-- its own SQL to bring an existing database to the same shape. The consequence,
+-- and the rule for every migration after 0001: a migration that edits this file
+-- also runs on a fresh database that already has the new shape, so it must be
+-- correct there too. `migrations/0002_speaker_epoch_text.sql` is the worked
+-- example.
+--
+-- Contract rules honoured here:
+--   * every table has `id` (INTEGER PRIMARY KEY) and `ts`;
+--   * keyed tables add `key` (unique) and `updated_at`;
+--   * `writer` is stored on every write, so every table carries the column;
+--   * `ts` / `updated_at` are UTC ISO 8601 with milliseconds, written by the
+--     Python layer (`brain.store.store.utcnow`), never by SQLite.
+--
+-- No table declares a FOREIGN KEY. `PRAGMA foreign_keys` is ON (Store.open),
+-- but the append tables repeat their logical keys by design -- `runs` holds one
+-- row per state transition of a `run_id`, so `run_id` is not unique and cannot
+-- be a parent key -- and `embeddings.source_id` points into whichever table
+-- `source_table` names. The pragma is on so that any constraint a later
+-- migration adds is enforced from the first row.
+
+-- ---------------------------------------------------------------- migrations
+
+CREATE TABLE IF NOT EXISTS schema_migrations (
+    version    INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL,
+    applied_at TEXT NOT NULL
+);
+
+-- -------------------------------------------------------------- append tables
+
+-- Replaces sessions.db messages.
+CREATE TABLE IF NOT EXISTS turns (
+    id            INTEGER PRIMARY KEY,
+    ts            TEXT NOT NULL,
+    writer        TEXT NOT NULL,
+    session_id    TEXT NOT NULL,
+    turn_seq      INTEGER,
+    role          TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
+    text          TEXT,
+    speaker       TEXT,
+    speaker_epoch TEXT,          -- a string on the wire; migration 0002
+    source        TEXT CHECK (source IS NULL OR source IN ('voice', 'web', 'overheard')),
+    run_id        TEXT
+);
+
+CREATE INDEX IF NOT EXISTS turns_session_seq ON turns (session_id, turn_seq);
+CREATE INDEX IF NOT EXISTS turns_run         ON turns (run_id);
+CREATE INDEX IF NOT EXISTS turns_ts          ON turns (ts);
+
+-- Replaces the run ledger JSONL. Append-only: one row per state transition,
+-- so `run_id` repeats and the current state of a run is its newest row.
+CREATE TABLE IF NOT EXISTS runs (
+    id                 INTEGER PRIMARY KEY,
+    ts                 TEXT NOT NULL,
+    writer             TEXT NOT NULL,
+    run_id             TEXT NOT NULL,
+    session_id         TEXT NOT NULL,
+    state              TEXT NOT NULL CHECK (state IN (
+                           'PENDING', 'STREAMING', 'FINAL', 'SILENT', 'ABORTED', 'ERROR')),
+    admission_priority INTEGER,
+    gate               TEXT,
+    ttft_ms            INTEGER,
+    total_ms           INTEGER,
+    prompt_tokens      INTEGER,
+    cached_tokens      INTEGER,
+    completion_tokens  INTEGER,
+    error              TEXT
+);
+
+CREATE INDEX IF NOT EXISTS runs_run         ON runs (run_id);
+CREATE INDEX IF NOT EXISTS runs_session_ts  ON runs (session_id, ts);
+
+-- Replaces the tool ledger.
+CREATE TABLE IF NOT EXISTS tool_calls (
+    id        INTEGER PRIMARY KEY,
+    ts        TEXT NOT NULL,
+    writer    TEXT NOT NULL,
+    run_id    TEXT NOT NULL,
+    name      TEXT NOT NULL,
+    arguments TEXT,          -- json
+    result    TEXT,          -- json
+    ms        INTEGER,
+    error     TEXT
+);
+
+CREATE INDEX IF NOT EXISTS tool_calls_run ON tool_calls (run_id);
+
+-- Replaces every JSONL ledger.
+CREATE TABLE IF NOT EXISTS ledger (
+    id     INTEGER PRIMARY KEY,
+    ts     TEXT NOT NULL,
+    writer TEXT NOT NULL,
+    source TEXT NOT NULL CHECK (source IN (
+               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration')),
+    json   TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS ledger_source_ts ON ledger (source, ts);
+
+-- --------------------------------------------------------------- keyed tables
+
+-- Replaces chat.bind state.
+CREATE TABLE IF NOT EXISTS speaker_bindings (
+    id         INTEGER PRIMARY KEY,
+    key        TEXT NOT NULL UNIQUE,   -- speaker id
+    ts         TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    writer     TEXT NOT NULL,
+    name       TEXT,
+    face_id    TEXT,
+    confidence REAL,
+    bound_by   TEXT
+);
+
+-- Replaces scheduler state.
+CREATE TABLE IF NOT EXISTS jobs (
+    id             INTEGER PRIMARY KEY,
+    key            TEXT NOT NULL UNIQUE,   -- job name
+    ts             TEXT NOT NULL,
+    updated_at     TEXT NOT NULL,
+    writer         TEXT NOT NULL,
+    schedule       TEXT,
+    misfire_policy TEXT CHECK (misfire_policy IS NULL OR misfire_policy IN ('skip', 'coalesce')),
+    after_guards   TEXT,       -- json
+    last_start     TEXT,
+    last_end       TEXT,
+    last_status    TEXT,
+    running_pid    INTEGER,
+    wall_cap_s     REAL
+);
+
+-- Replaces state/*.json. `schema_version` and `day_boundary` live here.
+CREATE TABLE IF NOT EXISTS state (
+    id         INTEGER PRIMARY KEY,
+    key        TEXT NOT NULL UNIQUE,   -- dotted name
+    ts         TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    writer     TEXT NOT NULL,
+    json       TEXT NOT NULL
+);
+
+-- Replaces reachyd.env tunables and the three prefs files. `value`, `min` and
+-- `max` are declared with no type on purpose: SQLite's blank affinity stores an
+-- int as an int and a float as a float, so a knob round-trips the Python type
+-- its `type` column declares.
+CREATE TABLE IF NOT EXISTS knobs (
+    id                INTEGER PRIMARY KEY,
+    key               TEXT NOT NULL UNIQUE,   -- knob name
+    ts                TEXT NOT NULL,
+    updated_at        TEXT NOT NULL,
+    writer            TEXT NOT NULL,
+    type              TEXT CHECK (type IS NULL OR type IN (
+                          'int', 'float', 'bool', 'str', 'enum')),
+    value,
+    "min",
+    "max",
+    choices           TEXT,     -- json array
+    description       TEXT,
+    restart_required  INTEGER
+);
+
+-- Replaces ROOM.md entries and room_now.json. `pose` is flattened to the
+-- map-frame columns the contract names.
+CREATE TABLE IF NOT EXISTS entities (
+    id         INTEGER PRIMARY KEY,
+    key        TEXT NOT NULL UNIQUE,   -- entity id
+    ts         TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    writer     TEXT NOT NULL,
+    kind       TEXT CHECK (kind IS NULL OR kind IN ('person', 'object', 'place')),
+    label      TEXT,
+    x          REAL,
+    y          REAL,
+    z          REAL,
+    yaw        REAL,
+    frame      TEXT,
+    last_seen  TEXT,
+    confidence REAL,
+    source     TEXT CHECK (source IS NULL OR source IN ('head', 'body', 'fused'))
+);
+
+CREATE INDEX IF NOT EXISTS entities_kind ON entities (kind);
+
+-- ------------------------------------------------------------- search indexes
+
+-- Replaces qmd. sqlite-vec virtual table; 384 floats is bge-small. No embedding
+-- model is loaded in this slice (task 08 Part A) -- the table exists and takes
+-- vectors, and the recall module that fills it is a later slice.
+CREATE VIRTUAL TABLE IF NOT EXISTS embeddings USING vec0 (
+    id           INTEGER PRIMARY KEY,
+    embedding    FLOAT[384] distance_metric=cosine,
+    source_table TEXT,
+    source_id    INTEGER,
+    +text        TEXT,
+    +ts          TEXT,
+    +writer      TEXT
+);
+
+-- The FTS5 half of recall. docs/contracts/store.md names FTS5 in the
+-- performance envelope and in the last conformance test but not in the table
+-- list, because it is an index over `turns`, not a table of its own: external
+-- content, so the text is stored once, in `turns`.
+CREATE VIRTUAL TABLE IF NOT EXISTS turns_fts USING fts5 (
+    text,
+    content='turns',
+    content_rowid='id'
+);
+
+CREATE TRIGGER IF NOT EXISTS turns_fts_insert AFTER INSERT ON turns BEGIN
+    INSERT INTO turns_fts (rowid, text) VALUES (new.id, new.text);
+END;
+
+CREATE TRIGGER IF NOT EXISTS turns_fts_delete AFTER DELETE ON turns BEGIN
+    INSERT INTO turns_fts (turns_fts, rowid, text) VALUES ('delete', old.id, old.text);
+END;
+
+CREATE TRIGGER IF NOT EXISTS turns_fts_update AFTER UPDATE ON turns BEGIN
+    INSERT INTO turns_fts (turns_fts, rowid, text) VALUES ('delete', old.id, old.text);
+    INSERT INTO turns_fts (rowid, text) VALUES (new.id, new.text);
+END;

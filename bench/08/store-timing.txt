@@ -1,0 +1,29 @@
+# Task 08 Part A: store recall timing, 50,000 rows
+
+date (UTC)        : 2026-09-06T03:25:05+00:00
+host              : gx10-1 (aarch64)
+kernel            : 6.17.0-1032-nvidia
+python            : 3.12.14
+sqlite3 library   : 3.53.1
+sqlite-vec        : 0.1.9
+repo commit       : c549be5
+command           : uv run python bench/08/store_timing.py
+database          : /tmp/hexapod-store-timing-iql2ab02/hexapod.db (/dev/nvme0n1p2 on ext4; deleted at exit)
+
+rows              : 50,000 turns + 50,000 embeddings (384 float32) + the FTS5 index
+ingest            : 9.5 s through Store.append (10,518 rows/s)
+database size     : 96.4 MB (journal_mode=wal)
+
+trials            : 50 (a fresh random probe vector and a random FTS term each)
+
+leg                          p50 ms    p95 ms     max ms
+sqlite-vec top-3              21.35     22.06      24.21
+FTS5 top-2                    10.04     10.14      10.35
+both legs (recall)            31.41     32.11      34.56
+
+recall budget     : 400 ms (REWRITE-PLAN.md 6.1, the voice path)
+headroom at p95   : 367.9 ms (8.0 % of the budget used)
+mean of both legs : 31.51 ms
+
+Recorded, not asserted: docs/contracts/store.md puts this number in the
+results file and keeps it out of the test suite.

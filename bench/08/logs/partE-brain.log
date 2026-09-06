@@ -1,0 +1,49 @@
+2026-09-06 04:00:55,265 INFO    brain.app: store: bench/08/runs/partE/brain.sqlite (schema version 1)
+2026-09-06 04:00:55,265 WARNING brain.app: store socket directory /run/hexapod does not exist; the socket is not started (perception is a later slice)
+2026-09-06 04:00:55,266 INFO    brain.app: context: aligning the stable prefix (11344 tokens by word budget)
+2026-09-06 04:00:55,295 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 04:00:55,317 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 04:00:55,339 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 04:00:55,363 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 04:00:55,363 INFO    brain.context.assembly: prefix alignment: 13137 -> 14400 tokens, 1229 filler words, 4 token counts
+2026-09-06 04:00:55,363 INFO    brain.context.assembly: context: 5 bootstrap files, prefix 13137 -> 14400 tokens (+1263 padding)
+2026-09-06 04:00:55,363 INFO    brain.app: context: prefix aligned 13137 -> 14400 tokens (+1263 padding, 9 block(s))
+2026-09-06 04:00:55,364 INFO    brain.app: boot reconcile: 0 non-terminal run(s) closed as error
+2026-09-06 04:00:55,379 INFO    brain.app: brain: serving /robot on ws://127.0.0.1:8090/robot
+INFO:     Started server process [946943]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8090 (Press CTRL+C to quit)
+INFO:     127.0.0.1:49704 - "WebSocket /robot?session=reachy" [accepted]
+INFO:     connection open
+2026-09-06 04:01:08,959 INFO    brain.body.server: robot robot-0a991bd2 connected to session reachy
+2026-09-06 04:01:10,999 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:01:15,809 INFO    brain.body.server: robot robot-0a991bd2 disconnected from session reachy
+INFO:     127.0.0.1:37674 - "WebSocket /robot?session=reachy" [accepted]
+INFO:     connection open
+2026-09-06 04:01:55,575 INFO    brain.body.server: robot robot-878b1ccf connected to session reachy
+2026-09-06 04:01:57,623 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:02:25,609 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:03:05,787 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:03:43,424 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:03:55,601 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:04:25,609 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:04:55,605 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:05:25,609 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:05:55,604 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:06:25,602 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:06:55,610 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:07:25,601 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:08:04,015 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:08:55,601 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:09:29,816 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:09:55,600 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:10:25,612 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:10:56,666 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:11:32,112 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 04:12:02,759 INFO    brain.body.server: robot robot-878b1ccf disconnected from session reachy
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+2026-09-06 04:18:23,855 INFO    brain.app: brain stopped
+INFO:     Application shutdown complete.
+INFO:     Finished server process [946943]

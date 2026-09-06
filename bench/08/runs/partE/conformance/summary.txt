@@ -1,0 +1,86 @@
+
+=== bench/08 conformance client: body protocol v1 ===
+url               ws://127.0.0.1:8090/robot?session=reachy
+schema            /home/ryan/Repos/Hexapod/docs/contracts/body-protocol-v1.schema.json
+started / ended   2026-09-06T04:01:55.575+00:00 -> 2026-09-06T04:12:02.759+00:00 (607.2 s)
+turns             21 sent (20 requested, period 30 s), abort at [7], queued send at [13]
+
+-- converge push on connect -----------------------------------
+order received    ['mute', 'beeps']
+contract order    ['mood', 'mute', 'beeps', 'rest'] (mood and rest conditional; mute and beeps always)
+  +  0.000s  {"type": "mute", "muted": false}
+  +  0.000s  {"type": "beeps", "enabled": true}
+
+-- headline ---------------------------------------------------
+TTFT p50 / p95    0.567 s / 12.521 s
+total p50 / p95   25.787 s / 49.601 s
+ack dt p50        0.002 s
+frames            3570 in, 22 out
+runs              20 (20 with exactly one terminal, 0 with more, 0 with none)
+terminal states   {'final': 18, 'aborted': 2}
+ack shapes        {'acked-with-run-id': 19, 'no-ack': 2}
+late deltas       0
+schema failures   0
+emitter-required  0 missing field(s) (x-emitter-required, not a schema failure)
+unknown types     none
+
+-- turns ------------------------------------------------------
+  # role          run_id              ack     TTFT    total  dlt     term reason / notes
+  1 normal        rb2493759f021      0.00    0.661    6.334   59    final 
+  2 normal        r85d181768119      0.00    0.506   40.157  374    final 
+  3 normal        rc6ba68e32990     10.17   11.532   47.807  351    final 
+  4 normal        rdef9b8b3c457     17.81   18.123   23.720   15    final 
+  5 normal        r8806d6cb07e1      0.00    0.560   16.137  144    final 
+  6 normal        r6adc43a89a9b      0.00    0.565   14.820  131    final 
+  7 abort         r59c93398f651      0.00    0.573    1.024    3  aborted user
+  8 normal        rfbcd28676b6f      0.00    0.566    7.573   61    final 
+  9 normal        rba52c8190ee6      0.00    0.563   27.855  261    final 
+ 10 normal        r983bbd79fc14      0.00    0.503    4.124   25    final 
+ 11 normal        r00be1e195cda      0.00    0.569    7.219   62    final 
+ 12 normal        r40b682a7d742      0.00    0.560   38.394  311    final 
+ 13 queued        rfe7e3b96b134      8.40    8.704   59.762  484    final 
+ 13 queued-second -                     -        -        -    0        -  | no user_message_ack within 30s (contract ambiguity 2: a coalesced send
+ 14 normal        -                     -        -        -    0        -  | no user_message_ack within 30s (contract ambiguity 2: a coalesced send
+ 15 normal        r4e9a67b008b4      0.00    0.573   34.199  314    final 
+ 16 normal        r8b3ebe038c80      4.20    4.612    7.170   11    final 
+ 17 normal        r949f6d8bb55b      0.00    0.565    4.296   32    final 
+ 18 normal        r7095d31e4cf0      0.00    0.499   31.039  283    final 
+ 19 normal        r7fc5a17d57b3      1.05    1.459   36.493  329    final 
+ 20 normal        rcb00a5c05a65      6.49    6.894   34.177  257    final 
+
+-- assertions -------------------------------------------------
+PASS  A1  every received frame validates against the schema
+          0 failure(s) of 3570 received
+PASS  A2  no web-only frame type on /robot
+          0 web-only frame(s): []
+PASS  A3  converge push arrives first, in contract order, with mute and beeps
+          order=['mute', 'beeps'] order_ok=True mute+beeps=True turn frames in the window=0
+PASS  A4  every non-null ack run_id matches ^r[0-9a-f]{12}$
+          bad: []
+PASS  A5  the ack precedes every delta and the terminal of its run
+          0 run(s) out of order: []
+PASS  A6  exactly one terminal run_state per run
+          20 run(s), one terminal each
+PASS  A7  assistant_delta.seq starts at 0 and increments by one
+          0 run(s): {}
+PASS  A8  no assistant_delta after that run's terminal
+          none
+PASS  A9  every terminal state is final/silent/aborted/error
+          {}
+PASS  A10 a silent terminal implies zero deltas
+          {}
+PASS  A11 the aborted turn terminates with state 'aborted'
+          turns not aborted: []
+PASS  A12 every ack echoes the client_msg_id we sent
+          turns: []
+PASS  A13 every acked run reached a terminal
+          runs without a terminal: []
+PASS  A14 every frame we sent is schema-valid on the inbound side
+          0 failure(s) of 22 sent
+SKIP  A15 chat.overheard produces no ack, no run and no reply frame
+          not exercised: no --overheard-at turn ran
+SKIP  A16 chat.bind is answered with a speaker_relabel
+          not exercised: no --bind-at turn ran
+
+RESULT: PASS
+

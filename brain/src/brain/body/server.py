@@ -1,0 +1,274 @@
+"""The `/robot` WebSocket, body protocol v1, on FastAPI.
+
+`docs/contracts/body-protocol-v1.md` sections 1, 2 and 3 are the whole of this
+module. What it does, in the contract's own order:
+
+1. **Endpoint and session.** `/robot`, one JSON object per text message, and
+   the session from `?session=<id>` with the default `"reachy"`
+   (`app.py:33,346`). The default is hard-wired, and carries the contract's
+   own note (ambiguity 6): a robot on another session gets the connect-time
+   pushes but none of the later ambient ones, because in RRRobot the `rest`,
+   `mood`, `mute` and `beeps` pushes were themselves hard-wired to `"reachy"`.
+   Here the turn frames follow the socket's session properly; the ambient
+   pushes have no producer yet in this slice, so the note stands unchanged.
+2. **Auth.** With no token configured every connection is accepted. With one,
+   the client must present `?token=` or `Authorization: Bearer`; otherwise
+   the server accepts the socket and then closes it with code `4401`, sending
+   no frame (`app.py:197-201,342-345`).
+3. **The converge push**, queued before the pump starts so it precedes
+   everything: `mood` (only if enabled and `state.mood` is younger than 35
+   minutes), `mute`, `beeps`, `rest` -- in that order, from the `state`
+   table (`app.py:349-373`).
+4. **The receive loop.** Dispatch on `type`; unknown types fall through with
+   no effect and no reply; every field is read with `.get`, so extra fields
+   are ignored and missing fields take the per-frame default
+   (`app.py:385-433`).
+5. **Disconnect.** Unregister (which pushes the close sentinel), cancel the
+   pump, join it (`app.py:428-433`).
+
+Frames are validated against `body-protocol-v1.schema.json` at this boundary
+when the app is built with `debug_frames=True` -- both directions, and an out
+frame that fails is a bug in the brain, so it raises rather than shipping.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import time
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+
+from ..turn.turns import Turn
+from . import frames
+from .hub import Hub, pump
+
+log = logging.getLogger(__name__)
+
+#: `app.py:33,346`, and the Pi's own local `session_key` (`brain_bridge.py:62`).
+DEFAULT_SESSION_ID = "reachy"
+#: `app.py:342-345`: accept, then close with this code, sending no frame.
+UNAUTHORIZED_CLOSE_CODE = 4401
+
+
+class ConvergeState:
+    """The four connect-time frames, read from the store's `state` table.
+
+    `mute` and `beeps` are always sent and have defaults, because "The Pi
+    treats `mute`, `beeps` and `rest` as absolute state on every connect"
+    (contract 2.1) -- a brain with an empty store must still push something
+    definite. `mood` and `rest` are conditional exactly as the contract says.
+    """
+
+    def __init__(
+        self,
+        store: Any,
+        *,
+        mood_push_enabled: bool = True,
+        mood_fresh_s: float = frames.MOOD_FRESH_S,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self.store = store
+        self.mood_push_enabled = mood_push_enabled
+        self.mood_fresh_s = mood_fresh_s
+        self.clock = clock
+
+    def _state(self, key: str) -> Any:
+        try:
+            row = self.store.get("state", key)
+        except Exception:
+            log.exception("converge: state.%s could not be read", key)
+            return None
+        return None if row is None else row.get("json")
+
+    def frames(self) -> list[frames.Frame]:
+        out: list[frames.Frame] = []
+        mood = self._mood_frame()
+        if mood is not None:
+            out.append(mood)
+        muted = self._state("mute")
+        out.append(frames.mute(bool(muted) if muted is not None else False))
+        enabled = self._state("beeps")
+        out.append(frames.beeps(bool(enabled) if enabled is not None else True))
+        rest = self._state("rest")
+        if isinstance(rest, dict):
+            # `rest.py:226-233`: the connect push carries `event: null`.
+            out.append(
+                frames.rest(
+                    float(rest.get("depth") or 0.0),
+                    bool(rest.get("resting")),
+                    None,
+                    "",
+                )
+            )
+        return out
+
+    def _mood_frame(self) -> frames.Frame | None:
+        if not self.mood_push_enabled:
+            return None  # `prosody.py:51-55`: REACHYD_MOODPUSH=0|false|off
+        mood = self._state("mood")
+        if not isinstance(mood, dict):
+            return None
+        at = mood.get("at")
+        if at is not None:
+            try:
+                if self.clock() - float(at) > self.mood_fresh_s:
+                    return None  # `prosody.py:29`: older than 35 minutes
+            except (TypeError, ValueError):
+                return None
+        dominant = mood.get("dominant")
+        return frames.mood(
+            str(dominant) if dominant else None,
+            float(mood.get("intensity") or 0.0),
+            float(mood.get("valence") or 0.0),
+            float(mood.get("arousal") or 0.0),
+        )
+
+
+def build_app(
+    *,
+    engine: Any,
+    hub: Hub,
+    converge: ConvergeState,
+    token: str | None = None,
+    debug_frames: bool = False,
+    default_session_id: str = DEFAULT_SESSION_ID,
+    health: Callable[[], dict[str, Any]] | None = None,
+    lifespan: Any = None,
+) -> FastAPI:
+    """The FastAPI app carrying `/robot` and `/health`."""
+    app = FastAPI(title="Hexapod brain", version="1", lifespan=lifespan)
+    app.state.engine = engine
+    app.state.hub = hub
+
+    def send_out(websocket: WebSocket) -> Callable[[dict[str, Any]], Awaitable[None]]:
+        async def send(frame: dict[str, Any]) -> None:
+            if debug_frames:
+                frames.validate_out(frame)
+            await websocket.send_json(frame)
+
+        return send
+
+    @app.get("/health")
+    async def health_route() -> dict[str, Any]:
+        return health() if health is not None else {"status": "ok"}
+
+    @app.websocket("/robot")
+    async def robot(websocket: WebSocket) -> None:
+        await websocket.accept()
+        if not _authorized(websocket, token):
+            # Contract 1: accept, then close 4401; no frame is sent.
+            await websocket.close(code=UNAUTHORIZED_CLOSE_CODE)
+            return
+        session_id = websocket.query_params.get("session") or default_session_id
+        client = hub.register(session_id, "robot")
+        log.info("robot %s connected to session %s", client.id, session_id)
+        # 2.1 step 3: queue the converge frames BEFORE the pump starts, so
+        # they precede anything a concurrent run might broadcast.
+        for frame in converge.frames():
+            if debug_frames:
+                frames.validate_out(frame)
+            client.put(frame, guaranteed=True)
+        task = asyncio.get_running_loop().create_task(
+            pump(client, send_out(websocket)), name=f"pump:{client.id}"
+        )
+        try:
+            while True:
+                frame = await websocket.receive_json()
+                if debug_frames and isinstance(frame, dict):
+                    # An inbound frame that fails the schema is the *body's*
+                    # bug, and the contract's rule for it is "ignore, no
+                    # reply" (invariant 12; `app.py:412-413` drops a
+                    # `chat.bind` with an empty field). So the debug check
+                    # logs it and the dispatcher still runs; only an outbound
+                    # frame that fails raises, because that one is ours.
+                    try:
+                        frames.validate_in(frame)
+                    except frames.FrameSchemaError as exc:
+                        log.warning("inbound frame failed the protocol schema: %s", exc)
+                await dispatch(engine, session_id, frame)
+        except WebSocketDisconnect:
+            pass
+        finally:
+            hub.unregister(client)
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
+            log.info("robot %s disconnected from session %s", client.id, session_id)
+
+    return app
+
+
+def _authorized(websocket: WebSocket, token: str | None) -> bool:
+    """Contract 1: `?token=` or `Authorization: Bearer`; no token means open."""
+    if not token:
+        return True
+    if websocket.query_params.get("token") == token:
+        return True
+    header = websocket.headers.get("authorization") or ""
+    return header.removeprefix("Bearer ").strip() == token
+
+
+async def dispatch(engine: Any, session_id: str, frame: Any) -> None:
+    """One inbound frame (`app.py:388-433`).
+
+    `type` is required for dispatch; every other field is read with `.get`
+    and takes the per-frame default; an unknown `type` falls through with no
+    effect and no reply (the parser has no `else`).
+    """
+    if not isinstance(frame, dict):
+        return
+    kind = frame.get("type")
+    if kind == "chat.send":
+        await engine.submit(
+            Turn(
+                text=frame.get("text") or "",
+                session_id=session_id,
+                speaker=frame.get("speaker"),
+                speaker_epoch=frame.get("speaker_epoch"),
+                client_msg_id=frame.get("client_msg_id"),
+                system_context=frame.get("system_context"),
+                supersedes_run_id=frame.get("supersedes_run_id"),
+                trigger="voice",
+                via="voice",
+            )
+        )
+    elif kind == "chat.abort":
+        # `app.py:420-425`: a missing run id means the session's active run,
+        # and the default reason is "user".
+        await engine.abort(
+            session_id,
+            frame.get("run_id"),
+            reason=frame.get("reason") or "user",
+        )
+    elif kind == "chat.overheard":
+        engine.overheard(
+            Turn(
+                text=frame.get("text") or "",
+                session_id=session_id,
+                speaker=frame.get("speaker"),
+                speaker_epoch=frame.get("speaker_epoch"),
+                trigger="voice",
+                via="voice",
+            )
+        )
+    elif kind == "chat.bind":
+        # `app.py:412-417`: both strings must be non-empty or the frame is
+        # ignored; an unparseable confidence becomes 1.0.
+        speaker = str(frame.get("speaker") or "")
+        label = str(frame.get("label") or "")
+        if not speaker or not label:
+            return
+        try:
+            confidence = float(frame.get("confidence", 1.0))
+        except (TypeError, ValueError):
+            confidence = 1.0
+        engine.bind_speaker(
+            str(frame.get("session_id") or session_id),
+            speaker,
+            label,
+            confidence=confidence,
+        )

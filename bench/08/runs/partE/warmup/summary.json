@@ -1,0 +1,348 @@
+{
+  "config": {
+    "url": "ws://127.0.0.1:8090/robot?session=reachy",
+    "session": "reachy",
+    "schema": "/home/ryan/Repos/Hexapod/docs/contracts/body-protocol-v1.schema.json",
+    "turns_requested": 1,
+    "period_s": 30.0,
+    "abort_at": [],
+    "abort_after_deltas": 3,
+    "abort_reason": "user",
+    "queued_send_at": [],
+    "queued_send_count": 1,
+    "overheard_at": [],
+    "bind_at": [],
+    "seed": 8,
+    "speaker": "speaker_0",
+    "converge_window_s": 2.0,
+    "ack_timeout_s": 30.0,
+    "run_timeout_s": 180.0,
+    "started": "2026-09-06T04:01:08.959+00:00",
+    "ended": "2026-09-06T04:01:15.809+00:00",
+    "elapsed_s": 6.8,
+    "python": "3.12.14",
+    "host": "gx10-1",
+    "connect_error": null
+  },
+  "converge_push": {
+    "window_s": 2.0,
+    "order": [
+      "mute",
+      "beeps"
+    ],
+    "expected_order": [
+      "mood",
+      "mute",
+      "beeps",
+      "rest"
+    ],
+    "always_expected": [
+      "mute",
+      "beeps"
+    ],
+    "frames": [
+      {
+        "type": "mute",
+        "muted": false
+      },
+      {
+        "type": "beeps",
+        "enabled": true
+      }
+    ],
+    "arrival_t_s": [
+      3.8e-05,
+      0.000488
+    ]
+  },
+  "headline": {
+    "turns_sent": 1,
+    "turns_scored": 1,
+    "ttft_p50_s": 0.267521,
+    "ttft_p95_s": 0.267521,
+    "total_p50_s": 1.842622,
+    "total_p95_s": 1.842622,
+    "ack_dt_p50_s": 0.016653,
+    "runs_seen": 1,
+    "terminals_per_run": {
+      "r58504bfeb64e": 1
+    },
+    "runs_with_one_terminal": 1,
+    "runs_with_extra_terminals": 0,
+    "runs_missing_terminal": 0,
+    "terminal_states": {
+      "final": 1
+    },
+    "ack_shapes": {
+      "acked-with-run-id": 1
+    },
+    "schema_failures": 0,
+    "emitter_required_missing": 0,
+    "late_deltas": 0,
+    "frames_in": 22,
+    "frames_out": 1,
+    "unknown_frame_types": [],
+    "non_json_messages": 0
+  },
+  "assertions": [
+    {
+      "id": "A1",
+      "assertion": "every received frame validates against the schema",
+      "pass": true,
+      "skipped": false,
+      "detail": "0 failure(s) of 22 received"
+    },
+    {
+      "id": "A2",
+      "assertion": "no web-only frame type on /robot",
+      "pass": true,
+      "skipped": false,
+      "detail": "0 web-only frame(s): []"
+    },
+    {
+      "id": "A3",
+      "assertion": "converge push arrives first, in contract order, with mute and beeps",
+      "pass": true,
+      "skipped": false,
+      "detail": "order=['mute', 'beeps'] order_ok=True mute+beeps=True turn frames in the window=0"
+    },
+    {
+      "id": "A4",
+      "assertion": "every non-null ack run_id matches ^r[0-9a-f]{12}$",
+      "pass": true,
+      "skipped": false,
+      "detail": "bad: []"
+    },
+    {
+      "id": "A5",
+      "assertion": "the ack precedes every delta and the terminal of its run",
+      "pass": true,
+      "skipped": false,
+      "detail": "0 run(s) out of order: []"
+    },
+    {
+      "id": "A6",
+      "assertion": "exactly one terminal run_state per run",
+      "pass": true,
+      "skipped": false,
+      "detail": "1 run(s), one terminal each"
+    },
+    {
+      "id": "A7",
+      "assertion": "assistant_delta.seq starts at 0 and increments by one",
+      "pass": true,
+      "skipped": false,
+      "detail": "0 run(s): {}"
+    },
+    {
+      "id": "A8",
+      "assertion": "no assistant_delta after that run's terminal",
+      "pass": true,
+      "skipped": false,
+      "detail": "none"
+    },
+    {
+      "id": "A9",
+      "assertion": "every terminal state is final/silent/aborted/error",
+      "pass": true,
+      "skipped": false,
+      "detail": "{}"
+    },
+    {
+      "id": "A10",
+      "assertion": "a silent terminal implies zero deltas",
+      "pass": true,
+      "skipped": false,
+      "detail": "{}"
+    },
+    {
+      "id": "A11",
+      "assertion": "the aborted turn terminates with state 'aborted'",
+      "pass": true,
+      "skipped": true,
+      "detail": "not exercised: no --abort-at turn ran"
+    },
+    {
+      "id": "A12",
+      "assertion": "every ack echoes the client_msg_id we sent",
+      "pass": true,
+      "skipped": false,
+      "detail": "turns: []"
+    },
+    {
+      "id": "A13",
+      "assertion": "every acked run reached a terminal",
+      "pass": true,
+      "skipped": false,
+      "detail": "runs without a terminal: []"
+    },
+    {
+      "id": "A14",
+      "assertion": "every frame we sent is schema-valid on the inbound side",
+      "pass": true,
+      "skipped": false,
+      "detail": "0 failure(s) of 1 sent"
+    },
+    {
+      "id": "A15",
+      "assertion": "chat.overheard produces no ack, no run and no reply frame",
+      "pass": true,
+      "skipped": true,
+      "detail": "not exercised: no --overheard-at turn ran"
+    },
+    {
+      "id": "A16",
+      "assertion": "chat.bind is answered with a speaker_relabel",
+      "pass": true,
+      "skipped": true,
+      "detail": "not exercised: no --bind-at turn ran"
+    }
+  ],
+  "assertions_failed": [],
+  "schema_failure_list": [],
+  "emitter_required_missing_list": [],
+  "late_delta_list": [],
+  "overheard_sent": [],
+  "bind_sent": [],
+  "speaker_relabels": [],
+  "ambient_frames_after_converge": [],
+  "turns": [
+    {
+      "turn": 1,
+      "role": "normal",
+      "parent_turn": null,
+      "client_msg_id": "f7f968121ab5494e89842e2ead5e5008",
+      "text": "reachy listen I am thinking about moving the plant off the windowsill because the afternoon light has been scorching the leaves on one side",
+      "text_words": 24,
+      "sent_wall": "2026-09-06T04:01:10.961+00:00",
+      "sent_t": 2.002034,
+      "sent_while_runs_active": [],
+      "ack": {
+        "wall": "2026-09-06T04:01:10.978+00:00",
+        "t": 2.018687,
+        "client_msg_id": "f7f968121ab5494e89842e2ead5e5008",
+        "run_id": "r58504bfeb64e",
+        "dt_s": 0.016653
+      },
+      "ack_shape": "acked-with-run-id",
+      "run_id": "r58504bfeb64e",
+      "ttft_s": 0.267521,
+      "total_s": 1.842622,
+      "n_deltas": 17,
+      "deltas": [
+        {
+          "seq": 0,
+          "t": 2.269555,
+          "wall": "2026-09-06T04:01:11.229+00:00",
+          "chars": 4
+        },
+        {
+          "seq": 1,
+          "t": 2.355332,
+          "wall": "2026-09-06T04:01:11.315+00:00",
+          "chars": 6
+        },
+        {
+          "seq": 2,
+          "t": 2.448534,
+          "wall": "2026-09-06T04:01:11.408+00:00",
+          "chars": 2
+        },
+        {
+          "seq": 3,
+          "t": 2.542394,
+          "wall": "2026-09-06T04:01:11.502+00:00",
+          "chars": 10
+        },
+        {
+          "seq": 4,
+          "t": 2.633273,
+          "wall": "2026-09-06T04:01:11.593+00:00",
+          "chars": 4
+        },
+        {
+          "seq": 5,
+          "t": 2.727428,
+          "wall": "2026-09-06T04:01:11.687+00:00",
+          "chars": 4
+        },
+        {
+          "seq": 6,
+          "t": 2.820937,
+          "wall": "2026-09-06T04:01:11.780+00:00",
+          "chars": 3
+        },
+        {
+          "seq": 7,
+          "t": 2.911783,
+          "wall": "2026-09-06T04:01:11.871+00:00",
+          "chars": 7
+        },
+        {
+          "seq": 8,
+          "t": 3.008188,
+          "wall": "2026-09-06T04:01:11.968+00:00",
+          "chars": 1
+        },
+        {
+          "seq": 9,
+          "t": 3.100431,
+          "wall": "2026-09-06T04:01:12.060+00:00",
+          "chars": 6
+        },
+        {
+          "seq": 10,
+          "t": 3.194283,
+          "wall": "2026-09-06T04:01:12.154+00:00",
+          "chars": 2
+        },
+        {
+          "seq": 11,
+          "t": 3.287902,
+          "wall": "2026-09-06T04:01:12.247+00:00",
+          "chars": 4
+        },
+        {
+          "seq": 12,
+          "t": 3.38157,
+          "wall": "2026-09-06T04:01:12.341+00:00",
+          "chars": 5
+        },
+        {
+          "seq": 13,
+          "t": 3.471789,
+          "wall": "2026-09-06T04:01:12.431+00:00",
+          "chars": 3
+        },
+        {
+          "seq": 14,
+          "t": 3.567781,
+          "wall": "2026-09-06T04:01:12.527+00:00",
+          "chars": 4
+        },
+        {
+          "seq": 15,
+          "t": 3.657436,
+          "wall": "2026-09-06T04:01:12.617+00:00",
+          "chars": 3
+        },
+        {
+          "seq": 16,
+          "t": 3.750466,
+          "wall": "2026-09-06T04:01:12.710+00:00",
+          "chars": 1
+        }
+      ],
+      "late_deltas": [],
+      "terminal": {
+        "wall": "2026-09-06T04:01:12.804+00:00",
+        "t": 3.844656,
+        "state": "final",
+        "reason": ""
+      },
+      "terminal_count": 1,
+      "abort_sent": null,
+      "notes": []
+    }
+  ]
+}

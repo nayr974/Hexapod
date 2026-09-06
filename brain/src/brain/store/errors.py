@@ -1,0 +1,47 @@
+"""Every error the store raises. One base class, so callers can catch broadly.
+
+The socket form (`brain.store.server`) sends the class name on the wire and the
+client re-raises the same class, so these names are part of the contract's API
+surface as much as the four methods are.
+"""
+
+from __future__ import annotations
+
+
+class StoreError(Exception):
+    """Base for every store error."""
+
+
+class UnknownTableError(StoreError):
+    """A table name that is not in the schema."""
+
+
+class TableKindError(StoreError):
+    """`get`/`set` on an append table, or `append` on a keyed table.
+
+    `docs/contracts/store.md`: "`get`, `set` are for keyed tables ...
+    `append` is for append-only tables".
+    """
+
+
+class ColumnError(StoreError):
+    """A `value`, `where` or `order` naming something that is not a column."""
+
+
+class KnobBoundsError(StoreError):
+    """A knob `set` outside `min`/`max` or `choices`.
+
+    Contract rule 3: "A `set` outside `min`/`max` or `choices` is rejected with
+    the bounds in the error." The bounds are in `str(exc)`.
+    """
+
+
+class SchemaVersionError(StoreError):
+    """The database is at a schema version this build does not know.
+
+    Contract: "the brain refuses to start on a version it does not know".
+    """
+
+
+class StoreRemoteError(StoreError):
+    """The socket server raised something the client has no local class for."""

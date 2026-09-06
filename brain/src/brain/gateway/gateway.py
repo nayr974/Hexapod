@@ -1,0 +1,496 @@
+"""`ModelGateway`: the brain's one way to reach a language model.
+
+`docs/contracts/model-gateway.md` is the specification. One in-process
+client, one `httpx` connection pool per tier, three methods, four error
+classes, one ledger row per call. No router, no fallback chain, no breaker
+matrix, no provider abstraction beyond one OpenAI-compatible HTTP client per
+tier: a tier that is down raises `TierUnavailable` and the caller decides
+what silence means.
+
+The wire shape is the one task 03's `bench/03/loadgen.py` ran against these
+engines: `priority` as a top-level field (both units run
+`--scheduling-policy priority`), `chat_template_kwargs.enable_thinking`,
+`stream_options.include_usage` on every stream, and `cached_tokens` read
+from `usage.prompt_tokens_details` (both units run
+`--enable-prompt-tokens-details`).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import time
+from collections.abc import AsyncIterator, Mapping, Sequence
+from datetime import UTC, datetime
+from typing import Any
+
+import httpx
+
+from .errors import (
+    BadJson,
+    DeadlineExceeded,
+    EngineError,
+    GatewayError,
+    ImageLimitExceeded,
+    TierUnavailable,
+)
+from .ledger import InMemoryLedger, LedgerRow, LedgerSink, write_row
+from .types import (
+    MAX_IMAGES,
+    Completion,
+    CompletionRequest,
+    Delta,
+    GatewayConfig,
+    JsonRequest,
+    Message,
+    ReasoningDelta,
+    TextDelta,
+    TierConfig,
+    ToolCallDelta,
+    TurnRequest,
+    Usage,
+    UsageDelta,
+    count_images,
+)
+
+#: How much of an error body the ledger and the console keep.
+BODY_SNIPPET = 2000
+
+
+def _now_iso() -> str:
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
+
+
+class _Call:
+    """Timing and usage for one call; writes exactly one ledger row."""
+
+    __slots__ = ("method", "req", "t0", "ttft_s", "prompt", "cached", "completion", "finish")
+
+    def __init__(self, method: str, req: Any) -> None:
+        self.method = method
+        self.req = req
+        self.t0 = time.monotonic()
+        self.ttft_s: float | None = None
+        self.prompt: int | None = None
+        self.cached: int | None = None
+        self.completion: int | None = None
+        self.finish: str | None = None
+
+    def first_token(self) -> None:
+        if self.ttft_s is None:
+            self.ttft_s = time.monotonic() - self.t0
+
+    def take_usage(self, usage: Mapping[str, Any] | None) -> None:
+        if not usage:
+            return
+        self.prompt = usage.get("prompt_tokens", self.prompt)
+        self.completion = usage.get("completion_tokens", self.completion)
+        details = usage.get("prompt_tokens_details") or {}
+        if isinstance(details, Mapping) and details.get("cached_tokens") is not None:
+            self.cached = details["cached_tokens"]
+
+    def usage(self) -> Usage:
+        return Usage(
+            prompt_tokens=self.prompt,
+            cached_tokens=self.cached,
+            completion_tokens=self.completion,
+        )
+
+    def row(self, error: BaseException | None) -> LedgerRow:
+        return LedgerRow(
+            ts=_now_iso(),
+            method=self.method,
+            tier=self.req.tier,
+            priority=self.req.priority,
+            prefix_id=self.req.prefix_id,
+            deadline_s=self.req.deadline_s,
+            ttft_ms=None if self.ttft_s is None else round(self.ttft_s * 1000, 3),
+            total_ms=round((time.monotonic() - self.t0) * 1000, 3),
+            prompt_tokens=self.prompt,
+            cached_tokens=self.cached,
+            completion_tokens=self.completion,
+            finish_reason=self.finish,
+            error=None if error is None else type(error).__name__,
+            error_message=None if error is None else str(error)[:BODY_SNIPPET],
+            tags=dict(self.req.tags),
+        )
+
+
+class _Budget:
+    """The caller's wall-clock deadline, call to last token."""
+
+    __slots__ = ("deadline_s", "t0", "tier")
+
+    def __init__(self, deadline_s: float | None, t0: float, tier: str) -> None:
+        self.deadline_s = deadline_s
+        self.t0 = t0
+        self.tier = tier
+
+    def remaining(self) -> float | None:
+        if self.deadline_s is None:
+            return None
+        left = self.deadline_s - (time.monotonic() - self.t0)
+        if left <= 0:
+            raise DeadlineExceeded(
+                f"tier {self.tier}: deadline of {self.deadline_s} s passed",
+                tier=self.tier,
+                deadline_s=self.deadline_s,
+            )
+        return left
+
+
+class _ToolCalls:
+    """Assembles streamed tool-call fragments into complete calls."""
+
+    __slots__ = ("_by_index", "_order")
+
+    def __init__(self) -> None:
+        self._by_index: dict[int, dict[str, str]] = {}
+        self._order: list[int] = []
+
+    def add(self, fragment: Mapping[str, Any]) -> None:
+        index = int(fragment.get("index") or 0)
+        if index not in self._by_index:
+            self._by_index[index] = {"id": "", "name": "", "arguments_json": ""}
+            self._order.append(index)
+        acc = self._by_index[index]
+        if fragment.get("id"):
+            acc["id"] = fragment["id"]
+        function = fragment.get("function") or {}
+        if function.get("name"):
+            acc["name"] += function["name"]
+        if function.get("arguments"):
+            acc["arguments_json"] += function["arguments"]
+
+    def flush(self) -> list[ToolCallDelta]:
+        out = [
+            ToolCallDelta(
+                id=self._by_index[i]["id"],
+                name=self._by_index[i]["name"],
+                arguments_json=self._by_index[i]["arguments_json"],
+            )
+            for i in self._order
+        ]
+        self._by_index.clear()
+        self._order.clear()
+        return out
+
+
+class ModelGateway:
+    """One client, two tiers. See the module docstring for the contract."""
+
+    def __init__(
+        self,
+        config: GatewayConfig | None = None,
+        *,
+        ledger: LedgerSink | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self.config = config or GatewayConfig.default()
+        self.ledger: LedgerSink = ledger if ledger is not None else InMemoryLedger()
+        self._transport = transport
+        self._clients: dict[str, httpx.AsyncClient] = {}
+
+    # ---- lifecycle -----------------------------------------------------
+
+    def client(self, tier: str) -> httpx.AsyncClient:
+        """The pool for one tier. Invariant 3: one per tier, never shared."""
+        cfg = self.config.for_tier(tier)
+        client = self._clients.get(tier)
+        if client is None or client.is_closed:
+            client = httpx.AsyncClient(
+                # Invariant 5: the read budget is the caller's deadline, set
+                # per request. Only the connect timeout is configuration.
+                timeout=httpx.Timeout(None, connect=cfg.connect_timeout_s),
+                limits=httpx.Limits(max_connections=8, max_keepalive_connections=8),
+                transport=self._transport,
+            )
+            self._clients[tier] = client
+        return client
+
+    async def aclose(self) -> None:
+        for client in list(self._clients.values()):
+            with contextlib.suppress(Exception):
+                await client.aclose()
+        self._clients.clear()
+
+    async def __aenter__(self) -> ModelGateway:
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        await self.aclose()
+
+    async def health(self, tier: str) -> bool:
+        """True when the tier's `health_path` answers 200 within connect_timeout_s."""
+        cfg = self.config.for_tier(tier)
+        try:
+            resp = await self.client(tier).get(
+                cfg.health_url, timeout=httpx.Timeout(cfg.connect_timeout_s)
+            )
+        except httpx.HTTPError:
+            return False
+        return resp.status_code == 200
+
+    # ---- the three methods ---------------------------------------------
+
+    async def stream_turn(self, req: TurnRequest) -> AsyncIterator[Delta]:
+        """Stream an assistant reply: text, reasoning, tool calls, usage last.
+
+        Cancellation: close the iterator (`aclose`, or leave the `async for`)
+        and the HTTP stream is aborted. That is how `chat.abort` reaches the
+        engine.
+        """
+        cfg = self.config.for_tier(req.tier)
+        _check_images(req.messages)
+        call = _Call("stream_turn", req)
+        budget = _Budget(req.deadline_s, call.t0, req.tier)
+        body = _body(cfg, req, stream=True)
+        error: BaseException | None = None
+        written = False
+
+        def record(failure: BaseException | None) -> None:
+            # At most one row, written as soon as the last token is in hand:
+            # a consumer that stops pulling after the usage delta (it knows
+            # the delta is last) must not leave the row unwritten until the
+            # generator is collected.
+            nonlocal written
+            if not written:
+                written = True
+                write_row(self.ledger, call.row(failure))
+
+        try:
+            async with self.client(req.tier).stream(
+                "POST",
+                cfg.chat_url,
+                json=body,
+                headers=_headers(cfg),
+                timeout=_timeout(cfg, req.deadline_s),
+            ) as resp:
+                if resp.status_code >= 400:
+                    raise _engine_error(req.tier, resp.status_code, (await resp.aread()))
+                tools = _ToolCalls()
+                lines = resp.aiter_lines()
+                while True:
+                    remaining = budget.remaining()
+                    try:
+                        if remaining is None:
+                            line = await lines.__anext__()
+                        else:
+                            line = await asyncio.wait_for(lines.__anext__(), remaining)
+                    except StopAsyncIteration:
+                        break
+                    chunk = _sse_json(line)
+                    if chunk is None:
+                        if line.strip() == "data: [DONE]":
+                            break
+                        continue
+                    for delta in _deltas(chunk, call, tools):
+                        yield delta
+                for tool_call in tools.flush():
+                    yield tool_call
+            record(None)
+            # Exactly once, last, whether or not the engine sent a usage block.
+            yield UsageDelta(
+                prompt_tokens=call.prompt,
+                cached_tokens=call.cached,
+                completion_tokens=call.completion,
+            )
+        except GatewayError as exc:
+            error = exc
+            raise
+        except BaseException as exc:
+            mapped = _map_transport(exc, tier=req.tier, deadline_s=req.deadline_s)
+            error = mapped or exc
+            if mapped is None:
+                # Cancellation, including the GeneratorExit that `chat.abort`
+                # produces when it closes the iterator: re-raised untouched,
+                # and still recorded in the ledger by the `finally` below.
+                raise
+            raise mapped from exc
+        finally:
+            record(error)
+
+    async def complete(self, req: CompletionRequest) -> Completion:
+        """Non-streaming completion: the appraiser, gist, enrichment, nightly."""
+        cfg = self.config.for_tier(req.tier)
+        call, data = await self._post("complete", req, _body(cfg, req, stream=False))
+        choice = (data.get("choices") or [{}])[0]
+        message = choice.get("message") or {}
+        return Completion(
+            text=message.get("content") or "",
+            usage=call.usage(),
+            finish_reason=choice.get("finish_reason"),
+        )
+
+    async def complete_json(self, req: JsonRequest) -> dict[str, Any]:
+        """`complete` with the caller's JSON schema; the parsed object back.
+
+        Text that does not parse raises `BadJson` with the raw text attached.
+        The gateway does not retry; retry policy belongs to the caller.
+        """
+        cfg = self.config.for_tier(req.tier)
+        body = _body(cfg, req, stream=False)
+        body["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": req.schema_name, "schema": dict(req.schema), "strict": True},
+        }
+        _call, data = await self._post("complete_json", req, body)
+        choice = (data.get("choices") or [{}])[0]
+        raw = (choice.get("message") or {}).get("content") or ""
+        try:
+            parsed = json.loads(raw)
+        except ValueError as exc:
+            raise BadJson(f"tier {req.tier}: reply is not JSON ({exc})", raw=raw) from exc
+        if not isinstance(parsed, dict):
+            raise BadJson(f"tier {req.tier}: reply is JSON but not an object", raw=raw)
+        return parsed
+
+    # ---- the one non-streaming round trip -------------------------------
+
+    async def _post(
+        self, method: str, req: Any, body: dict[str, Any]
+    ) -> tuple[_Call, dict[str, Any]]:
+        cfg = self.config.for_tier(req.tier)
+        _check_images(req.messages)
+        call = _Call(method, req)
+        error: BaseException | None = None
+        try:
+            async with asyncio.timeout(req.deadline_s):
+                resp = await self.client(req.tier).post(
+                    cfg.chat_url,
+                    json=body,
+                    headers=_headers(cfg),
+                    timeout=_timeout(cfg, req.deadline_s),
+                )
+            if resp.status_code >= 400:
+                raise _engine_error(req.tier, resp.status_code, resp.content)
+            data = resp.json()
+            call.first_token()
+            choice = (data.get("choices") or [{}])[0]
+            call.finish = choice.get("finish_reason")
+            call.take_usage(data.get("usage"))
+            return call, data
+        except GatewayError as exc:
+            error = exc
+            raise
+        except BaseException as exc:
+            mapped = _map_transport(exc, tier=req.tier, deadline_s=req.deadline_s)
+            error = mapped or exc
+            if mapped is None:
+                raise
+            raise mapped from exc
+        finally:
+            write_row(self.ledger, call.row(error))
+
+
+# --------------------------------------------------------------------------
+# request and response plumbing
+# --------------------------------------------------------------------------
+
+
+def _check_images(messages: Sequence[Message]) -> None:
+    """Tier A takes four images per request; the fifth never leaves here."""
+    count = count_images(messages)
+    if count > MAX_IMAGES:
+        raise ImageLimitExceeded(
+            f"{count} image parts in one request; the engines take {MAX_IMAGES}",
+            count=count,
+            limit=MAX_IMAGES,
+        )
+
+
+def _headers(cfg: TierConfig) -> dict[str, str]:
+    headers = {"Content-Type": "application/json"}
+    if cfg.api_key:
+        headers["Authorization"] = f"Bearer {cfg.api_key}"
+    return headers
+
+
+def _timeout(cfg: TierConfig, deadline_s: float | None) -> httpx.Timeout:
+    """Invariant 5: the caller's deadline, never a library default."""
+    return httpx.Timeout(deadline_s, connect=cfg.connect_timeout_s)
+
+
+def _body(cfg: TierConfig, req: Any, *, stream: bool) -> dict[str, Any]:
+    """The request body. Invariant 1: `messages` is passed through as given.
+
+    `prefix_id` and `tags` are gateway accounting and are never sent.
+    """
+    body: dict[str, Any] = {
+        "model": cfg.served_model_name,
+        "messages": list(req.messages),
+        # Invariant 2: forwarded on every request, on both tiers.
+        "priority": req.priority,
+        "chat_template_kwargs": {"enable_thinking": bool(req.thinking)},
+    }
+    if req.max_tokens is not None:
+        body["max_tokens"] = req.max_tokens
+    if req.temperature is not None:
+        body["temperature"] = req.temperature
+    if req.stop:
+        body["stop"] = list(req.stop)
+    if getattr(req, "tools", None):
+        body["tools"] = list(req.tools)
+    if stream:
+        body["stream"] = True
+        body["stream_options"] = {"include_usage": True}
+    return body
+
+
+def _sse_json(line: str) -> dict[str, Any] | None:
+    if not line.startswith("data:"):
+        return None
+    payload = line[len("data:") :].strip()
+    if not payload or payload == "[DONE]":
+        return None
+    try:
+        obj = json.loads(payload)
+    except ValueError:
+        return None
+    return obj if isinstance(obj, dict) else None
+
+
+def _deltas(chunk: Mapping[str, Any], call: _Call, tools: _ToolCalls) -> list[Delta]:
+    """One SSE chunk to zero or more deltas. Emitted, never buffered."""
+    out: list[Delta] = []
+    for choice in chunk.get("choices") or ():
+        delta = choice.get("delta") or {}
+        reasoning = delta.get("reasoning_content") or delta.get("reasoning")
+        if reasoning:
+            call.first_token()
+            out.append(ReasoningDelta(text=reasoning))
+        content = delta.get("content")
+        if content:
+            call.first_token()
+            out.append(TextDelta(text=content))
+        for fragment in delta.get("tool_calls") or ():
+            tools.add(fragment)
+        if choice.get("finish_reason"):
+            call.finish = choice["finish_reason"]
+    call.take_usage(chunk.get("usage"))
+    return out
+
+
+def _engine_error(tier: str, status_code: int, body: bytes) -> EngineError:
+    text = body.decode("utf-8", "replace")[:BODY_SNIPPET]
+    return EngineError(
+        f"tier {tier}: HTTP {status_code}: {text}", tier=tier, status_code=status_code, body=text
+    )
+
+
+def _map_transport(
+    exc: BaseException, *, tier: str, deadline_s: float | None
+) -> GatewayError | None:
+    """httpx and asyncio failures onto the contract's four classes."""
+    if isinstance(exc, httpx.ConnectError | httpx.ConnectTimeout | ConnectionError):
+        return TierUnavailable(f"tier {tier} is not answering: {exc!r}", tier=tier)
+    if isinstance(exc, httpx.TimeoutException | TimeoutError):
+        return DeadlineExceeded(
+            f"tier {tier}: deadline of {deadline_s} s passed ({type(exc).__name__})",
+            tier=tier,
+            deadline_s=deadline_s,
+        )
+    if isinstance(exc, httpx.TransportError):
+        return TierUnavailable(f"tier {tier} dropped the connection: {exc!r}", tier=tier)
+    return None

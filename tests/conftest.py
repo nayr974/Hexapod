@@ -21,7 +21,16 @@ DEFAULT_REPLAY_ROOT = pathlib.Path.home() / "corpora" / "rrrobot"
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    """Add ``--replay-root``, pointing at the recorded RRRobot corpora."""
+    """Add ``--live`` and ``--replay-root``."""
+    parser.addoption(
+        "--live",
+        action="store_true",
+        default=False,
+        help=(
+            "Run the tests marked `live` even when their tier's /health is not "
+            "answering, instead of letting them skip themselves (task 08)."
+        ),
+    )
     parser.addoption(
         "--replay-root",
         action="store",

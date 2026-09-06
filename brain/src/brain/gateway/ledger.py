@@ -1,0 +1,117 @@
+"""The ledger row the gateway writes for every call.
+
+`docs/contracts/model-gateway.md`, "What the gateway records": one `ledger`
+row per call with tier, priority, prefix_id, deadline, TTFT, total time,
+prompt and cached and completion tokens, finish reason, error class if any,
+and the tags. That is the data the yield rule and the prefix budget are
+checked against, so a failed call writes a row exactly like a good one.
+
+The sink is a protocol, not the store: task 08 builds the store in parallel
+with the gateway, and the gateway must not import it. The default sink keeps
+rows in a list; `store_ledger_sink` adapts anything with the store
+contract's `append(table, value, *, writer)` method.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, field
+from typing import Any, Protocol, runtime_checkable
+
+log = logging.getLogger(__name__)
+
+#: The `ledger` table's `source` value for these rows (store contract).
+LEDGER_SOURCE = "model_gateway"
+
+
+@dataclass(frozen=True, slots=True)
+class LedgerRow:
+    """One call. `ts` is UTC ISO 8601 with milliseconds, per the store."""
+
+    ts: str
+    method: str
+    tier: str
+    priority: int
+    prefix_id: str | None
+    deadline_s: float | None
+    ttft_ms: float | None
+    total_ms: float
+    prompt_tokens: int | None
+    cached_tokens: int | None
+    completion_tokens: int | None
+    finish_reason: str | None
+    error: str | None
+    error_message: str | None
+    tags: Mapping[str, str] = field(default_factory=dict)
+
+    def as_dict(self) -> dict[str, Any]:
+        row = asdict(self)
+        row["tags"] = dict(self.tags)
+        return row
+
+
+@runtime_checkable
+class LedgerSink(Protocol):
+    """Anything that can take a ledger row."""
+
+    def write(self, row: Mapping[str, Any]) -> None: ...
+
+
+class InMemoryLedger:
+    """The default sink: the rows, in order, in a list."""
+
+    def __init__(self) -> None:
+        self.rows: list[dict[str, Any]] = []
+
+    def write(self, row: Mapping[str, Any]) -> None:
+        self.rows.append(dict(row))
+
+    def __len__(self) -> int:
+        return len(self.rows)
+
+    def __iter__(self):
+        return iter(self.rows)
+
+
+class _StoreLedgerSink:
+    def __init__(self, store: Any, writer: str, source: str, encode: Any) -> None:
+        self._store = store
+        self._writer = writer
+        self._source = source
+        self._encode = encode
+
+    def write(self, row: Mapping[str, Any]) -> None:
+        payload = dict(row)
+        self._store.append(
+            "ledger",
+            {"source": self._source, "json": self._encode(payload) if self._encode else payload},
+            writer=self._writer,
+        )
+
+
+def store_ledger_sink(
+    store: Any,
+    *,
+    writer: str = LEDGER_SOURCE,
+    source: str = LEDGER_SOURCE,
+    encode: Any = json.dumps,
+) -> LedgerSink:
+    """Adapt a store object to `LedgerSink` without importing the store.
+
+    `store` needs one method, the store contract's
+    ``append(table, value, *, writer) -> int``. Pass ``encode=None`` if the
+    store serialises the `json` column itself.
+    """
+    return _StoreLedgerSink(store, writer, source, encode)
+
+
+def write_row(sink: LedgerSink, row: LedgerRow) -> None:
+    """Write one row. A sink failure is logged and never fails the call."""
+    try:
+        sink.write(row.as_dict())
+    except Exception:  # noqa: BLE001 - the ledger never breaks a model call
+        log.exception(
+            "model gateway: ledger write failed for a %s call on tier %s", row.method, row.tier
+        )

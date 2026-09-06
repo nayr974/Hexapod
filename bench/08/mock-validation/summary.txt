@@ -1,0 +1,71 @@
+
+=== bench/08 conformance client: body protocol v1 ===
+url               ws://127.0.0.1:18899/robot?session=reachy
+schema            /home/ryan/Repos/Hexapod/docs/contracts/body-protocol-v1.schema.json
+started / ended   2026-09-06T03:32:50.298+00:00 -> 2026-09-06T03:33:11.621+00:00 (21.3 s)
+turns             4 sent (3 requested, period 8 s), abort at [2], queued send at [3]
+
+-- converge push on connect -----------------------------------
+order received    ['mood', 'mute', 'beeps', 'rest']
+contract order    ['mood', 'mute', 'beeps', 'rest'] (mood and rest conditional; mute and beeps always)
+  +  0.000s  {"type": "mood", "dominant": "curious", "intensity": 0.62, "valence": 0.31, "arousal": 0.44}
+  +  0.000s  {"type": "mute", "muted": false}
+  +  0.001s  {"type": "beeps", "enabled": true}
+  +  0.001s  {"type": "rest", "depth": 0.0, "resting": false, "event": null, "reason": ""}
+
+-- headline ---------------------------------------------------
+TTFT p50 / p95    0.352 s / 0.353 s
+total p50 / p95   1.056 s / 1.057 s
+ack dt p50        0.051 s
+frames            44 in, 7 out
+runs              4 (4 with exactly one terminal, 0 with more, 0 with none)
+terminal states   {'final': 3, 'aborted': 1}
+ack shapes        {'acked-with-run-id': 3, 'acked-on-promotion': 1}
+late deltas       0
+schema failures   0
+emitter-required  0 missing field(s) (x-emitter-required, not a schema failure)
+unknown types     none
+
+-- turns ------------------------------------------------------
+  # role          run_id              ack     TTFT    total  dlt     term reason / notes
+  1 normal        rc12de1b56a6f      0.05    0.353    1.057    8    final  | chat.overheard sent mid-run: it must produce no ack, no run and no rep
+  2 abort         rd3fde9b5e8ae      0.05    0.353    0.654    3  aborted user
+  3 queued        r28dad2613ccb      0.05    0.352    1.056    8    final 
+  3 queued-second r007ce6b09149      0.75    1.054    1.759    8    final  | queued, then acked when the first run terminated: the 'acked on promot
+
+-- assertions -------------------------------------------------
+PASS  A1  every received frame validates against the schema
+          0 failure(s) of 44 received
+PASS  A2  no web-only frame type on /robot
+          0 web-only frame(s): []
+PASS  A3  converge push arrives first, in contract order, with mute and beeps
+          order=['mood', 'mute', 'beeps', 'rest'] order_ok=True mute+beeps=True turn frames in the window=0
+PASS  A4  every non-null ack run_id matches ^r[0-9a-f]{12}$
+          bad: []
+PASS  A5  the ack precedes every delta and the terminal of its run
+          0 run(s) out of order: []
+PASS  A6  exactly one terminal run_state per run
+          4 run(s), one terminal each
+PASS  A7  assistant_delta.seq starts at 0 and increments by one
+          0 run(s): {}
+PASS  A8  no assistant_delta after that run's terminal
+          none
+PASS  A9  every terminal state is final/silent/aborted/error
+          {}
+PASS  A10 a silent terminal implies zero deltas
+          {}
+PASS  A11 the aborted turn terminates with state 'aborted'
+          turns not aborted: []
+PASS  A12 every ack echoes the client_msg_id we sent
+          turns: []
+PASS  A13 every acked run reached a terminal
+          runs without a terminal: []
+PASS  A14 every frame we sent is schema-valid on the inbound side
+          0 failure(s) of 7 sent
+PASS  A15 chat.overheard produces no ack, no run and no reply frame
+          turns: []
+PASS  A16 chat.bind is answered with a speaker_relabel
+          turns without a relabel: []
+
+RESULT: PASS
+

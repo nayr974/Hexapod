@@ -1,0 +1,61 @@
+# taken 2026-09-06T04:01:25+00:00 on gx10-1
+## uname -a
+Linux gx10-1 6.17.0-1032-nvidia #32-Ubuntu SMP PREEMPT_DYNAMIC Wed Aug 19 17:40:46 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+## uptime
+ 04:01:25 up 1 day, 22:30,  4 users,  load average: 0.18, 0.22, 0.26
+## nvidia-smi
+Sun Sep  6 04:01:25 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   39C    P0              9W /  N/A  | Not Supported          |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A           40974      G   /usr/lib/xorg/Xorg                      163MiB |
+|    0   N/A  N/A           41064      G   /usr/bin/gnome-shell                     18MiB |
+## free -g
+               total        used        free      shared  buff/cache   available
+Mem:             121         103          10           0           9          18
+Swap:             15           2          13
+## /proc/loadavg
+0.18 0.22 0.26 1/2279 947149
+## listening ports (8000, 8004, brain)
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*    users:(("vllm",pid=884817,fd=43))           
+LISTEN 0      2048                                  127.0.0.1:8000       0.0.0.0:*    users:(("vllm",pid=881698,fd=43))           
+LISTEN 0      2048                                  127.0.0.1:8090       0.0.0.0:*    users:(("brain",pid=946943,fd=9))           
+## engine + brain processes
+ 881698    01:10:45 3534444 vllm          /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.50 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt {"image":4}
+ 884817    01:07:34 3444052 vllm          /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 8004 --served-model-name tier-b --revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.20 --reasoning-parser qwen3 --max-model-len 16384 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --limit-mm-per-prompt {"image":4} --enable-auto-tool-choice --tool-call-parser qwen3_coder
+ 946940       00:30 27768 uv              uv run brain
+ 885151    01:07:23 15752 python          /home/ryan/venvs/vllm/bin/python -c from multiprocessing.resource_tracker import main;main(71)
+ 882000    01:10:33 15740 python          /home/ryan/venvs/vllm/bin/python -c from multiprocessing.resource_tracker import main;main(71)
+ 946936       00:30  2184 bash            [shell that launched the brain; wrapper elided by the reviewer] env BRAIN_PORT=8090 BRAIN_STORE_PATH=bench/08/runs/partE/brain.sqlite BRAIN_PROMPTS_ROOT=prompts uv run brain > bench/08/logs/partE-brain.log
+## versions
+Python 3.12.3
+websockets 17.1
+jsonschema 4.26.0
+httpx 0.28.1
+
+## ADDENDUM (appended by the Part E operator, not by run_part_e.sh)
+# systemctl --user is-active and free -h were read at 2026-09-06T04:00:55Z,
+# 30 s before this snapshot, when the brain was started. Unchanged since.
+systemctl --user is-active tier-a-vllm.service  -> active
+systemctl --user is-active tier-b-vllm.service  -> active
+systemctl --user is-active tts-qwen3-vc.service -> active
+free -h:
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       103Gi        10Gi       278Mi       9.0Gi        18Gi
+Swap:           15Gi       2.6Gi        13Gi
+# The three engines are the standing units; nothing was started, stopped or
+# reconfigured by this run. The brain ran as PID 946943 on :8090.

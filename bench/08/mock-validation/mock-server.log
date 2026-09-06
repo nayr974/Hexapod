@@ -1,0 +1,11 @@
+======================================================================
+  mock_robot_server.py -- THIS IS NOT THE BRAIN.
+  A scripted, schema-valid /robot server whose only purpose is to
+  validate bench/08/conformance_client.py. No number from it is a
+  measurement; nothing from it belongs in docs/results/.
+======================================================================
+  ws://127.0.0.1:18899/robot?session=reachy   deltas=8 every 0.1s, queue-shape=promote
+[mock] connect session='reachy' from 127.0.0.1
+  [mock] abort rd3fde9b5e8ae reason='user'
+  [mock] queued (depth-1 slot) cmid=02183cbe975f4b82a1bc75a67a776548
+[mock] disconnect session='reachy'

@@ -3,7 +3,20 @@ name = "brain"
 version = "0.0.0"
 description = "Turn engine, context, tools, scheduler, store, voice gateway, integrations, nav bridge, console API."
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "fastapi>=0.141.1",
+    "httpx>=0.28.1",
+    "pydantic>=2.13.5",
+    "sqlite-vec>=0.1.9",
+    "uvicorn[standard]>=0.52.4",
+    "websockets>=17.1",
+]
+
+[project.scripts]
+# Task 08 Goal 1: `uv run brain` starts the process. `brain.app:main` parses
+# the flags, reads the env file, and runs uvicorn; `python -m brain` is the
+# same entry point through `brain/__main__.py`.
+brain = "brain.app:main"
 
 [build-system]
 requires = ["hatchling"]

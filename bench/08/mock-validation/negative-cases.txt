@@ -1,0 +1,85 @@
+bench/08 conformance client: the deliberately non-conformant mock knobs
+=======================================================================
+Each row runs bench/08/mock_robot_server.py with one knob that breaks the
+contract, to prove the matching client assertion actually fires. The mock
+is NOT the brain; these are tests of the client, not measurements.
+Recorded 2026-09-06T03:26:50+00:00 on gx10-1.
+
+--- late-deltas
+    mock:   --late-deltas 2 --deltas 4
+    client: --turns 2 --period 5 --abort-at 2
+    exit:   1
+    FAIL  A8  no assistant_delta after that run's terminal
+    RESULT: FAIL ['A8']
+
+--- extra-terminal
+    mock:   --extra-terminal-at 1 --deltas 4
+    client: --turns 2 --period 5 --abort-at 2
+    exit:   1
+    FAIL  A6  exactly one terminal run_state per run
+    RESULT: FAIL ['A6']
+
+--- web-only-frame
+    mock:   --emit-web-only --deltas 3
+    client: --turns 1 --period 5
+    exit:   1
+    FAIL  A1  every received frame validates against the schema
+    FAIL  A2  no web-only frame type on /robot
+    FAIL  A3  converge push arrives first, in contract order, with mute and beeps
+    SKIP  A11 the aborted turn terminates with state 'aborted'
+    RESULT: FAIL ['A1', 'A2', 'A3']
+
+--- bad-terminal
+    mock:   --bad-terminal-at 1 --deltas 3
+    client: --turns 1 --period 5
+    exit:   1
+    FAIL  A1  every received frame validates against the schema
+    FAIL  A9  every terminal state is final/silent/aborted/error
+    SKIP  A11 the aborted turn terminates with state 'aborted'
+    RESULT: FAIL ['A1', 'A9']
+
+--- gate-drop
+    mock:   --gate-drop-at 1 --deltas 3
+    client: --turns 2 --period 5
+    exit:   0
+    SKIP  A11 the aborted turn terminates with state 'aborted'
+    RESULT: PASS
+
+--- silent-run
+    mock:   --silent-at 1 --deltas 3
+    client: --turns 2 --period 5
+    exit:   0
+    SKIP  A11 the aborted turn terminates with state 'aborted'
+    RESULT: PASS
+
+--- queue-age-cap
+    mock:   --queue-shape agecap --queue-age-cap 0.2 --deltas 12 --delta-interval 0.25
+    client: --turns 1 --period 5 --queued-send-at 1 --ack-timeout 6
+    exit:   0
+    SKIP  A11 the aborted turn terminates with state 'aborted'
+    RESULT: PASS
+
+--- queue-coalesce
+    mock:   --queue-shape coalesce --deltas 20 --delta-interval 0.2
+    client: --turns 1 --period 5 --queued-send-at 1 --queued-send-count 2 --queued-send-gap 0.4 --ack-timeout 8
+    exit:   0
+    SKIP  A11 the aborted turn terminates with state 'aborted'
+    RESULT: PASS
+
+Ack shapes and terminal states observed per case
+------------------------------------------------
+late-deltas      {'acked-with-run-id': 2}   terminals={'final': 1, 'aborted': 1}
+extra-terminal   {'acked-with-run-id': 2}   terminals={'final': 1, 'aborted': 1}
+web-only-frame   {'acked-with-run-id': 1}   terminals={'final': 1}
+bad-terminal     {'acked-with-run-id': 1}   terminals={'streaming': 1}
+gate-drop        {'null-run-ack': 1, 'acked-with-run-id': 1}   terminals={'final': 1}
+silent-run       {'acked-with-run-id': 2}   terminals={'silent': 1, 'final': 1}
+queue-age-cap    {'acked-with-run-id': 1, 'no-ack': 1}   terminals={'final': 1, 'aborted': 1}
+queue-coalesce   {'acked-with-run-id': 1, 'no-ack': 1, 'acked-on-promotion': 1}   terminals={'final': 2}
+
+The four conformant edge cases (gate-drop, silent-run, queue-age-cap,
+queue-coalesce) PASS: they are contract-legal shapes the client must
+record rather than reject. queue-age-cap shows the un-acked terminal
+(run_state aborted / queue-age-cap for a run id no ack ever named), and
+queue-coalesce shows the earlier correlation id never being acked while
+the later one is acked on promotion -- contract ambiguity 2.

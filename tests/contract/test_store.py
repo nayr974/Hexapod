@@ -1,0 +1,905 @@
+"""Contract tests for the store: `docs/contracts/store.md`.
+
+One test per sentence of the contract that says something checkable, named after
+the sentence so the mapping is auditable. `docs/results/08-brain-slice-1.md`
+Part A carries the table.
+
+The one case that is recorded rather than asserted is the last conformance
+bullet: "Recall query over 50,000 synthetic embeddings plus FTS5 returns in
+under 0.4 s on the GX10 (recorded, not asserted, on the Windows side)." The
+50,000-row run is `bench/08/store_timing.py`; its output is
+`bench/08/store-timing.txt`. What is asserted here is that the query shape works
+and that the record exists.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import random
+import re
+import sqlite3
+import sys
+from pathlib import Path
+
+import pytest
+import sqlite_vec
+from brain.store import (
+    APPEND_TABLES,
+    EMBEDDING_DIM,
+    KEYED_TABLES,
+    MIGRATIONS_DIR,
+    ColumnError,
+    KnobBoundsError,
+    SchemaVersionError,
+    Store,
+    StoreClient,
+    StoreServer,
+    TableKindError,
+    UnknownTableError,
+    utcnow,
+)
+from brain.store.migrate import migrate as apply_migrations
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+#: `docs/contracts/store.md`, the Tables table, in its own order.
+CONTRACT_TABLES = (
+    "turns",
+    "runs",
+    "tool_calls",
+    "speaker_bindings",
+    "jobs",
+    "state",
+    "ledger",
+    "embeddings",
+    "knobs",
+    "entities",
+)
+
+ISO_MS = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$"
+
+#: The newest migration this build carries: `migrations/0002_speaker_epoch_text.sql`.
+SCHEMA_VERSION = 2
+
+
+@pytest.fixture
+def store(tmp_path: Path):
+    """A fresh store in a tmp file, closed at the end of the test."""
+    with Store.open(tmp_path / "hexapod.db") as opened:
+        yield opened
+
+
+def _rand_vector(rng: random.Random) -> list[float]:
+    return [rng.uniform(-1.0, 1.0) for _ in range(EMBEDDING_DIM)]
+
+
+def _pids_holding(path: Path) -> set[int]:
+    """Every pid of this user with ``path`` open. The contract's /proc check.
+
+    Other users' `/proc/<pid>/fd` is not readable, so this proves it for the
+    processes this test could have started, which is what the test is about.
+    """
+    target = str(path.resolve())
+    pids: set[int] = set()
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            for fd in (entry / "fd").iterdir():
+                if os.readlink(fd) == target:
+                    pids.add(int(entry.name))
+                    break
+        except (PermissionError, FileNotFoundError, ProcessLookupError, OSError):
+            continue
+    return pids
+
+
+# --------------------------------------------------------------------- Scope
+# "One database file, `hexapod.db`, WAL mode, owned by the brain process."
+
+
+def test_scope_one_file_in_wal_mode_with_foreign_keys_on(store: Store) -> None:
+    assert store.pragma("journal_mode") == "wal"
+    assert store.pragma("foreign_keys") == 1
+    assert store.path.name == "hexapod.db"
+
+
+# -------------------------------------------------------------------- Tables
+
+
+def test_tables_every_table_the_contract_names_exists(store: Store) -> None:
+    missing = [t for t in CONTRACT_TABLES if t not in store.tables]
+    assert missing == []
+
+
+def test_tables_every_table_has_id_and_ts_keyed_tables_add_key_and_updated_at(
+    store: Store,
+) -> None:
+    for table in CONTRACT_TABLES:
+        columns = store.columns(table)
+        assert "id" in columns, table
+        assert "ts" in columns, table
+        if table in KEYED_TABLES:
+            assert "key" in columns, table
+            assert "updated_at" in columns, table
+
+
+def test_tables_the_keyed_and_append_split_is_the_contract_s(store: Store) -> None:
+    assert KEYED_TABLES == {"speaker_bindings", "jobs", "state", "knobs", "entities"}
+    assert APPEND_TABLES == {"turns", "runs", "tool_calls", "ledger", "embeddings"}
+    for table in CONTRACT_TABLES:
+        expected = "keyed" if table in KEYED_TABLES else "append"
+        assert store.kind(table) == expected, table
+
+
+def test_tables_keyed_tables_have_a_unique_key(store: Store) -> None:
+    store.set("entities", "e1", {"kind": "person", "label": "Ryan"}, writer="perception")
+    store.set("entities", "e1", {"label": "Ryan again"}, writer="perception")
+    assert len(store.query("entities")) == 1
+
+
+def test_tables_embeddings_is_a_sqlite_vec_table_of_384_floats(store: Store) -> None:
+    rng = random.Random(1)
+    row_id = store.append(
+        "embeddings",
+        {"embedding": _rand_vector(rng), "source_table": "turns", "source_id": 7, "text": "hi"},
+        writer="brain.recall",
+    )
+    stored = store.query("embeddings", where={"source_id": 7})
+    assert len(stored) == 1
+    assert stored[0]["id"] == row_id
+    assert len(stored[0]["embedding"]) == EMBEDDING_DIM * 4  # float32 blob
+
+
+def test_tables_fts5_indexes_the_turns_text(store: Store) -> None:
+    store.append(
+        "turns",
+        {"session_id": "reachy", "role": "user", "text": "the kettle is boiling"},
+        writer="brain.body",
+    )
+    hits = store.query("turns_fts", where={"turns_fts": "kettle"}, order="rank", limit=5)
+    assert [h["text"] for h in hits] == ["the kettle is boiling"]
+
+
+# ----------------------------------------------------------------------- API
+# "get, set are for keyed tables ... append is for append-only tables ...
+#  query is read-only and never joins ... writer is ... stored on every write."
+
+
+def test_api_get_and_set_are_for_keyed_tables(store: Store) -> None:
+    store.set("speaker_bindings", "spk-1", {"name": "Ryan"}, writer="brain.body")
+    assert store.get("speaker_bindings", "spk-1")["name"] == "Ryan"
+    assert store.get("speaker_bindings", "nobody") is None
+    with pytest.raises(TableKindError):
+        store.get("turns", "1")
+    with pytest.raises(TableKindError):
+        store.set("turns", "1", {"text": "no"}, writer="x")
+
+
+def test_api_append_is_for_append_only_tables_and_returns_the_row_id(store: Store) -> None:
+    first = store.append("ledger", {"source": "gateway", "json": {"n": 1}}, writer="brain.gateway")
+    second = store.append("ledger", {"source": "gateway", "json": {"n": 2}}, writer="brain.gateway")
+    assert second == first + 1
+    with pytest.raises(TableKindError):
+        store.append("state", {"json": 1}, writer="x")
+
+
+def test_api_query_is_read_only_and_never_joins(store: Store) -> None:
+    store.append("turns", {"session_id": "s", "role": "user", "text": "a"}, writer="w")
+    before = store.query("turns")
+    store.query("turns", where={"role": "user"}, order="id desc", limit=1)
+    assert store.query("turns") == before
+    # No join reaches the caller: `where` keys are columns of one table only.
+    with pytest.raises(ColumnError):
+        store.query("turns", where={"runs.state": "FINAL"})
+
+
+def test_api_writer_is_stored_on_every_write(store: Store) -> None:
+    store.append("turns", {"session_id": "s", "role": "user", "text": "a"}, writer="brain.body")
+    store.set("state", "mute", {"json": False}, writer="brain.body")
+    store.append(
+        "embeddings",
+        {"embedding": _rand_vector(random.Random(2)), "source_table": "turns", "source_id": 1},
+        writer="brain.recall",
+    )
+    assert store.query("turns")[0]["writer"] == "brain.body"
+    assert store.get("state", "mute")["writer"] == "brain.body"
+    assert store.query("embeddings")[0]["writer"] == "brain.recall"
+
+
+def test_api_timestamps_are_utc_iso8601_with_milliseconds(store: Store) -> None:
+    store.append("turns", {"session_id": "s", "role": "user", "text": "a"}, writer="w")
+    store.set("state", "k", {"json": 1}, writer="w")
+    row = store.get("state", "k")
+    for stamp in (store.query("turns")[0]["ts"], row["ts"], row["updated_at"]):
+        assert re.match(ISO_MS, stamp), stamp
+
+
+# --------------------------------------------------------------------- Rules
+
+
+def test_rule_1_the_04_00_reset_is_a_boundary_not_a_delete(store: Store) -> None:
+    for seq in range(3):
+        store.append(
+            "turns",
+            {"session_id": "day-one", "turn_seq": seq, "role": "user", "text": f"t{seq}"},
+            writer="brain.body",
+        )
+    before = store.query("turns")
+    boundary = store.day_boundary(writer="brain.scheduler", session_id="day-two")
+    record = boundary["json"]
+    assert record["session_id"] == "day-two"
+    assert record["previous_session_id"] is None
+    assert record["boundary_seq"] == before[-1]["id"]
+    assert store.current_session_id() == "day-two"
+    # "Nothing is removed."
+    assert store.query("turns") == before
+    # And the next one carries the previous id forward.
+    again = store.day_boundary(writer="brain.scheduler", session_id="day-three")
+    assert again["json"]["previous_session_id"] == "day-two"
+
+
+def test_rule_1_the_boundary_hour_is_04_00_local(store: Store) -> None:
+    import datetime as dt
+
+    from brain.store import BOUNDARY_HOUR, next_boundary, service_day
+
+    assert BOUNDARY_HOUR == 4
+    assert service_day(dt.datetime(2026, 9, 6, 3, 59)) == dt.date(2026, 9, 5)
+    assert service_day(dt.datetime(2026, 9, 6, 4, 0)) == dt.date(2026, 9, 6)
+    assert next_boundary(dt.datetime(2026, 9, 6, 3, 59)).hour == 4
+    assert next_boundary(dt.datetime(2026, 9, 6, 3, 59)).date() == dt.date(2026, 9, 6)
+    assert next_boundary(dt.datetime(2026, 9, 6, 4, 1)).date() == dt.date(2026, 9, 7)
+
+
+def test_rule_2_retention_the_brain_never_prunes_the_append_tables(tmp_path: Path) -> None:
+    path = tmp_path / "hexapod.db"
+    with Store.open(path) as first:
+        for table, value in (
+            ("turns", {"session_id": "s", "role": "user", "text": "keep me"}),
+            ("runs", {"run_id": "r", "session_id": "s", "state": "FINAL"}),
+            ("tool_calls", {"run_id": "r", "name": "camera", "arguments": {}}),
+            ("ledger", {"source": "scheduler", "json": {"job": "digest"}}),
+        ):
+            first.append(table, value, writer="w")
+    # The API has no way to remove a row: no delete, no prune, no truncate.
+    assert not [n for n in dir(Store) if n.split("_")[0] in ("delete", "prune", "truncate")]
+    with Store.open(path) as second:
+        for table in ("turns", "runs", "tool_calls", "ledger"):
+            assert len(second.query(table)) == 1, table
+
+
+def test_rule_3_knobs_bounds_survive_a_value_only_set(store: Store) -> None:
+    store.set(
+        "knobs",
+        "floor_theta0",
+        {"type": "float", "value": 0.35, "min": 0.0, "max": 1.0, "description": "the bar"},
+        writer="console",
+    )
+    store.set("knobs", "floor_theta0", {"value": 0.5}, writer="console")
+    knob = store.get("knobs", "floor_theta0")
+    assert (knob["value"], knob["min"], knob["max"]) == (0.5, 0.0, 1.0)
+    assert knob["description"] == "the bar"
+    with pytest.raises(KnobBoundsError):
+        store.set("knobs", "floor_theta0", {"value": 1.5}, writer="console")
+
+
+def test_rule_4_a_render_failure_is_logged_and_never_blocks_a_write(store: Store) -> None:
+    seen: list[tuple[str, str | None]] = []
+
+    def broken(table: str, key: str | None) -> None:
+        raise RuntimeError("SELF.md render failed")
+
+    store.register_view_hook("broken", broken)
+    store.register_view_hook("state-only", lambda t, k: seen.append((t, k)), tables=["state"])
+
+    store.set("state", "mood", {"json": "calm"}, writer="brain.mind")
+    row_id = store.append("turns", {"session_id": "s", "role": "user", "text": "a"}, writer="w")
+
+    assert store.get("state", "mood")["json"] == "calm"
+    assert row_id == 1
+    assert seen == [("state", "mood")]  # the filtered hook did not see the turn
+
+
+def test_rule_4_register_view_hook_is_the_registration_point_and_starts_empty(
+    store: Store,
+) -> None:
+    assert store.view_hooks == ()
+    store.register_view_hook("SELF.md", lambda t, k: None, tables=["state"])
+    assert store.view_hooks == ("SELF.md",)
+
+
+def test_rule_5_no_transaction_is_held_across_a_call(store: Store) -> None:
+    conn = store._conn  # noqa: SLF001 - the point of the test is the connection state
+    assert not conn.in_transaction
+    store.append("turns", {"session_id": "s", "role": "user", "text": "a"}, writer="w")
+    assert not conn.in_transaction
+    store.set("state", "k", {"json": 1}, writer="w")
+    assert not conn.in_transaction
+    store.query("turns")
+    assert not conn.in_transaction
+
+
+def test_rule_6_embeddings_carry_their_source_table_and_id(store: Store) -> None:
+    turn_id = store.append(
+        "turns", {"session_id": "s", "role": "user", "text": "the kettle"}, writer="brain.body"
+    )
+    store.append(
+        "embeddings",
+        {
+            "embedding": _rand_vector(random.Random(3)),
+            "source_table": "turns",
+            "source_id": turn_id,
+            "text": "the kettle",
+        },
+        writer="brain.recall",
+    )
+    row = store.query("embeddings", where={"source_table": "turns"})[0]
+    assert row["source_id"] == turn_id
+    assert store.query("turns", where={"id": row["source_id"]})[0]["text"] == "the kettle"
+
+
+# ------------------------------------------------------- Conformance tests
+# The bulleted list at the end of docs/contracts/store.md, in its order.
+
+
+def test_conformance_schema_creates_from_empty(tmp_path: Path) -> None:
+    path = tmp_path / "hexapod.db"
+    assert not path.exists()
+    with Store.open(path) as store:
+        assert set(CONTRACT_TABLES) <= set(store.tables)
+    assert path.exists()
+
+
+def test_conformance_schema_version_is_set(store: Store) -> None:
+    assert store.schema_version == SCHEMA_VERSION
+    row = store.get("state", "schema_version")
+    assert row is not None and row["json"] == SCHEMA_VERSION
+
+
+def test_conformance_a_second_open_with_a_newer_version_refuses(tmp_path: Path) -> None:
+    path = tmp_path / "hexapod.db"
+    with Store.open(path) as store:
+        known = store.schema_version
+        store.set("state", "schema_version", {"json": known + 1}, writer="a-newer-brain")
+    with pytest.raises(SchemaVersionError) as excinfo:
+        Store.open(path)
+    assert str(known + 1) in str(excinfo.value)
+    assert str(known) in str(excinfo.value)
+
+
+def test_conformance_set_on_a_bounded_knob_outside_its_bounds_raises_with_the_bounds(
+    store: Store,
+) -> None:
+    store.set(
+        "knobs",
+        "rest_tau_min",
+        {"type": "int", "value": 60, "min": 1, "max": 600},
+        writer="console",
+    )
+    with pytest.raises(KnobBoundsError) as excinfo:
+        store.set("knobs", "rest_tau_min", {"value": 9000}, writer="console")
+    message = str(excinfo.value)
+    assert "min=1" in message and "max=600" in message
+    with pytest.raises(KnobBoundsError):
+        store.set("knobs", "rest_tau_min", {"value": 0}, writer="console")
+    # The rejected write did not land.
+    assert store.get("knobs", "rest_tau_min")["value"] == 60
+
+
+def test_conformance_set_on_an_enum_knob_outside_its_choices_raises_with_the_choices(
+    store: Store,
+) -> None:
+    store.set(
+        "knobs",
+        "speaker_labels",
+        {"type": "enum", "value": "auto", "choices": ["auto", "always", "off"]},
+        writer="console",
+    )
+    with pytest.raises(KnobBoundsError) as excinfo:
+        store.set("knobs", "speaker_labels", {"value": "sometimes"}, writer="console")
+    assert "auto" in str(excinfo.value) and "always" in str(excinfo.value)
+
+
+def test_conformance_append_to_turns_round_trips_every_column(store: Store) -> None:
+    value = {
+        "session_id": "reachy",
+        "turn_seq": 12,
+        "role": "assistant",
+        "text": "the kettle is on",
+        "speaker": "spk-1",
+        "speaker_epoch": "aosc-7f3a",
+        "source": "voice",
+        "run_id": "run-abc",
+    }
+    row_id = store.append("turns", value, writer="brain.turn")
+    row = store.query("turns", where={"id": row_id})[0]
+    for column, expected in value.items():
+        assert row[column] == expected, column
+    assert row["writer"] == "brain.turn"
+    assert re.match(ISO_MS, row["ts"])
+
+
+def test_conformance_append_to_runs_round_trips_every_column(store: Store) -> None:
+    value = {
+        "run_id": "run-abc",
+        "session_id": "reachy",
+        "state": "FINAL",
+        "admission_priority": 100,
+        "gate": "floor:respond margin=0.42",
+        "ttft_ms": 980,
+        "total_ms": 4210,
+        "prompt_tokens": 4800,
+        "cached_tokens": 3200,
+        "completion_tokens": 47,
+        "error": None,
+    }
+    row_id = store.append("runs", value, writer="brain.turn")
+    row = store.query("runs", where={"id": row_id})[0]
+    for column, expected in value.items():
+        assert row[column] == expected, column
+
+
+def test_conformance_query_with_where_order_limit_returns_the_expected_rows(
+    store: Store,
+) -> None:
+    for seq, (session, role, text) in enumerate(
+        [
+            ("a", "user", "one"),
+            ("a", "assistant", "two"),
+            ("b", "user", "three"),
+            ("a", "user", "four"),
+        ]
+    ):
+        store.append(
+            "turns",
+            {"session_id": session, "turn_seq": seq, "role": role, "text": text},
+            writer="w",
+        )
+    assert [r["text"] for r in store.query("turns", where={"session_id": "a"})] == [
+        "one",
+        "two",
+        "four",
+    ]
+    assert [r["text"] for r in store.query("turns", where={"session_id": "a", "role": "user"})] == [
+        "one",
+        "four",
+    ]
+    assert [r["text"] for r in store.query("turns", order="id desc", limit=2)] == ["four", "three"]
+    assert [r["text"] for r in store.query("turns", where={"role": ["user", "assistant"]})] == [
+        "one",
+        "two",
+        "three",
+        "four",
+    ]
+    assert [r["text"] for r in store.query("turns", where={"turn_seq": {">=": 2}})] == [
+        "three",
+        "four",
+    ]
+    assert store.query("turns", where={"session_id": "nothing"}) == []
+
+
+def test_conformance_two_writer_names_on_the_same_key_the_last_one_wins(store: Store) -> None:
+    store.set("state", "mute", {"json": False}, writer="brain.body")
+    first = store.get("state", "mute")
+    store.set("state", "mute", {"json": True}, writer="brain.console")
+    second = store.get("state", "mute")
+    assert second["writer"] == "brain.console"
+    assert second["json"] is True
+    assert second["updated_at"] >= first["updated_at"]
+    assert second["ts"] == first["ts"]  # ts is the creation time, updated_at moves
+    assert second["id"] == first["id"]
+
+
+# ---------------------------------------------------------- the socket form
+# "The socket form is the same four calls as JSON lines, one request per line,
+#  one reply per line, over /run/hexapod/store.sock. Perception is the only
+#  planned client." and "There is exactly one process with the file open for
+#  writing."
+
+CLIENT_SCRIPT = """
+import asyncio, json, os, sys
+from brain.store import StoreClient
+
+
+async def main(sock):
+    async with StoreClient(sock) as client:
+        appended = await client.append(
+            "turns",
+            {"session_id": "perception", "role": "user", "text": "second process was here"},
+            writer="perception",
+        )
+        await client.set(
+            "speaker_bindings", "spk-9", {"name": "Guest", "confidence": 0.5}, writer="perception"
+        )
+        got = await client.get("speaker_bindings", "spk-9")
+        rows = await client.query(
+            "turns", where={"session_id": "perception"}, order="id desc", limit=1
+        )
+    print(json.dumps({"pid": os.getpid(), "append": appended, "get": got, "query": rows}))
+    sys.stdout.flush()
+    sys.stdin.readline()  # stay alive so the parent can inspect /proc
+
+
+asyncio.run(main(sys.argv[1]))
+"""
+
+
+@pytest.mark.asyncio
+async def test_conformance_socket_form_a_second_process_performs_all_four_calls(
+    tmp_path: Path,
+) -> None:
+    db = tmp_path / "hexapod.db"
+    sock = tmp_path / "s.sock"
+    with Store.open(db) as store:
+        async with StoreServer(store, sock):
+            proc = await asyncio.create_subprocess_exec(
+                sys.executable,
+                "-c",
+                CLIENT_SCRIPT,
+                str(sock),
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            try:
+                line = await asyncio.wait_for(proc.stdout.readline(), timeout=60)
+                assert line, (await proc.stderr.read()).decode()
+                payload = json.loads(line)
+
+                # "the file is opened for writing by one process only", checked
+                # by /proc while the second process is still alive, and by the
+                # locking mode the store runs in.
+                assert payload["pid"] != os.getpid()
+                assert _pids_holding(db) == {os.getpid()}
+                # WAL needs NORMAL locking for its shared-memory index; the one
+                # writer is enforced by this architecture (everyone else comes
+                # through the socket), not by an exclusive file lock.
+                assert store.pragma("locking_mode") == "normal"
+            finally:
+                proc.stdin.close()
+                await proc.wait()
+
+        # All four calls landed in the one file.
+        assert payload["append"] == 1
+        assert payload["get"]["name"] == "Guest"
+        assert payload["get"]["writer"] == "perception"
+        assert payload["query"][0]["text"] == "second process was here"
+        assert store.query("turns")[0]["writer"] == "perception"
+        assert store.get("speaker_bindings", "spk-9")["confidence"] == 0.5
+
+
+@pytest.mark.asyncio
+async def test_socket_form_is_json_lines_one_request_and_one_reply_per_line(
+    tmp_path: Path,
+) -> None:
+    with Store.open(tmp_path / "hexapod.db") as store:
+        sock = tmp_path / "s.sock"
+        async with StoreServer(store, sock):
+            reader, writer = await asyncio.open_unix_connection(str(sock))
+            requests = [
+                {"id": 1, "method": "append", "args": {
+                    "table": "ledger",
+                    "value": {"source": "perception", "json": {"seen": 1}},
+                    "writer": "perception",
+                }},
+                {"id": 2, "method": "query", "args": {"table": "ledger"}},
+                {"id": 3, "method": "nope", "args": {}},
+            ]
+            writer.write(b"".join(json.dumps(r).encode() + b"\n" for r in requests))
+            await writer.drain()
+            replies = [json.loads(await reader.readline()) for _ in requests]
+            writer.close()
+        assert [r["id"] for r in replies] == [1, 2, 3]
+        assert replies[0] == {"id": 1, "ok": True, "result": 1}
+        assert replies[1]["result"][0]["json"] == {"seen": 1}
+        assert replies[2]["ok"] is False
+        assert replies[2]["error"]["type"] == "StoreError"
+
+
+@pytest.mark.asyncio
+async def test_socket_form_re_raises_the_store_s_own_error_classes(tmp_path: Path) -> None:
+    with Store.open(tmp_path / "hexapod.db") as store:
+        sock = tmp_path / "s.sock"
+        store.set("knobs", "k", {"type": "int", "value": 1, "min": 0, "max": 5}, writer="console")
+        async with StoreServer(store, sock), StoreClient(sock) as client:
+            with pytest.raises(KnobBoundsError) as excinfo:
+                await client.set("knobs", "k", {"value": 9}, writer="console")
+            assert "max=5" in str(excinfo.value)
+            with pytest.raises(UnknownTableError):
+                await client.query("nowhere")
+
+
+@pytest.mark.asyncio
+async def test_socket_form_carries_an_embedding_vector_across_json(tmp_path: Path) -> None:
+    with Store.open(tmp_path / "hexapod.db") as store:
+        sock = tmp_path / "s.sock"
+        vector = _rand_vector(random.Random(4))
+        async with StoreServer(store, sock), StoreClient(sock) as client:
+            await client.append(
+                "embeddings",
+                {"embedding": vector, "source_table": "turns", "source_id": 1},
+                writer="perception",
+            )
+            hits = await client.query("embeddings", where={"embedding": vector}, limit=1)
+        assert hits[0]["source_id"] == 1
+        assert isinstance(hits[0]["embedding"], bytes)
+
+
+# ------------------------------------------------------ recall, and its cost
+# "Recall query over 50,000 synthetic embeddings plus FTS5 returns in under
+#  0.4 s on the GX10 (recorded, not asserted, on the Windows side)."
+
+
+def test_conformance_recall_over_embeddings_and_fts5_returns_the_planted_rows(
+    store: Store,
+) -> None:
+    rng = random.Random(5)
+    planted = _rand_vector(rng)
+    for index in range(500):
+        turn_id = store.append(
+            "turns",
+            {"session_id": "s", "turn_seq": index, "role": "user", "text": f"filler line {index}"},
+            writer="w",
+        )
+        store.append(
+            "embeddings",
+            {"embedding": _rand_vector(rng), "source_table": "turns", "source_id": turn_id},
+            writer="brain.recall",
+        )
+    needle_id = store.append(
+        "turns",
+        {"session_id": "s", "turn_seq": 500, "role": "user", "text": "the kettle is boiling"},
+        writer="w",
+    )
+    store.append(
+        "embeddings",
+        {"embedding": planted, "source_table": "turns", "source_id": needle_id},
+        writer="brain.recall",
+    )
+    # The two legs of recall (docs/rules/brain-core.md section 8, "Recall: legs").
+    nearest = store.query("embeddings", where={"embedding": planted}, limit=3)
+    assert nearest[0]["source_id"] == needle_id
+    assert len(nearest) == 3
+    hits = store.query("turns_fts", where={"turns_fts": "kettle"}, order="rank", limit=2)
+    assert [h["id"] for h in hits] == [needle_id]
+
+
+def test_conformance_the_50000_row_recall_timing_is_recorded_not_asserted() -> None:
+    """The contract records this number rather than asserting it. This checks the record."""
+    record = REPO_ROOT / "bench" / "08" / "store-timing.txt"
+    assert record.is_file(), f"{record} is missing; run bench/08/store_timing.py on the box"
+    text = record.read_text()
+    assert "50000" in text.replace(",", "")
+    assert "sqlite-vec" in text and "FTS5" in text
+
+
+# ------------------------------------------------------------- migrations
+
+
+def test_migrations_are_numbered_and_recorded_in_schema_migrations(store: Store) -> None:
+    applied = store.query("schema_migrations", order="version")
+    assert [row["version"] for row in applied] == [1, 2]
+    assert [row["name"] for row in applied] == ["initial", "speaker_epoch_text"]
+    assert all(re.match(ISO_MS, row["applied_at"]) for row in applied)
+    names = sorted(path.name for path in MIGRATIONS_DIR.glob("*.sql"))
+    assert names == ["0001_initial.sql", "0002_speaker_epoch_text.sql"]
+    assert all(re.match(r"^\d{4}_.+\.sql$", name) for name in names)
+    assert len(names) == SCHEMA_VERSION
+
+
+def test_migrations_are_not_reapplied_on_a_second_open(tmp_path: Path) -> None:
+    path = tmp_path / "hexapod.db"
+    with Store.open(path) as first:
+        first.append("turns", {"session_id": "s", "role": "user", "text": "survive"}, writer="w")
+        first_rows = first.query("schema_migrations", order="version")
+        applied_at = [row["applied_at"] for row in first_rows]
+    with Store.open(path) as second:
+        rows = second.query("schema_migrations", order="version")
+        assert [row["applied_at"] for row in rows] == applied_at
+        assert len(rows) == SCHEMA_VERSION
+        assert second.query("turns")[0]["text"] == "survive"
+
+
+# ------------------------------------------- migration 0002: speaker_epoch TEXT
+
+
+def _column_type(path: Path, table: str, column: str) -> str:
+    """The declared type of one column, straight from `PRAGMA table_info`."""
+    conn = sqlite3.connect(str(path))
+    try:
+        rows = conn.execute(f"PRAGMA table_info({table})").fetchall()
+    finally:
+        conn.close()
+    return next(row[2] for row in rows if row[1] == column)
+
+
+def _turns_indexes(path: Path) -> list[str]:
+    conn = sqlite3.connect(str(path))
+    try:
+        rows = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'turns' "
+            "AND name NOT LIKE 'sqlite_%' ORDER BY name"
+        ).fetchall()
+    finally:
+        conn.close()
+    return [row[0] for row in rows]
+
+
+#: The rows the v1 fixture plants: two integer epochs and a NULL.
+V1_TURNS = (
+    ("the kettle is on", 3),
+    ("hello there", 7),
+    ("no epoch at all", None),
+)
+
+
+def _v1_database(tmp_path: Path) -> Path:
+    """A database at schema version 1, written by the real migrator.
+
+    Version 1's `turns` differed from head in exactly one column, so instead of
+    a second copy of the whole schema this takes today's `schema.sql` and puts
+    `speaker_epoch` back to INTEGER. Everything else -- the tables, the
+    indexes, the FTS5 index and its triggers, the `schema_migrations` row and
+    `state.schema_version` -- is written by `brain.store.migrate` against a
+    migrations directory holding only 0001, so what comes out is a real v1
+    database and not a hand-built approximation of one.
+    """
+    head = (MIGRATIONS_DIR.parent / "schema.sql").read_text(encoding="utf-8")
+    v1_schema = re.sub(
+        r"^(\s*speaker_epoch\s+)TEXT,.*$", r"\1INTEGER,", head, count=1, flags=re.MULTILINE
+    )
+    assert "speaker_epoch INTEGER," in v1_schema, "schema.sql no longer matches the v1 patch"
+    root = tmp_path / "v1"
+    (root / "migrations").mkdir(parents=True)
+    (root / "schema.sql").write_text(v1_schema, encoding="utf-8")
+    (root / "migrations" / "0001_initial.sql").write_text(
+        "-- include: schema.sql\n", encoding="utf-8"
+    )
+
+    path = tmp_path / "hexapod.db"
+    conn = sqlite3.connect(str(path), isolation_level=None)
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.enable_load_extension(True)
+        sqlite_vec.load(conn)
+        conn.enable_load_extension(False)
+        assert apply_migrations(conn, now=utcnow(), directory=root / "migrations") == 1
+        for seq, (text, epoch) in enumerate(V1_TURNS, start=1):
+            conn.execute(
+                "INSERT INTO turns (ts, writer, session_id, turn_seq, role, text, speaker, "
+                "speaker_epoch, source, run_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (utcnow(), "brain.turn", "reachy", seq, "user", text, "spk-1", epoch, "voice",
+                 f"r{seq}"),
+            )
+    finally:
+        conn.close()
+    assert _column_type(path, "turns", "speaker_epoch") == "INTEGER"
+    return path
+
+
+def test_migration_0002_a_fresh_database_declares_speaker_epoch_text(tmp_path: Path) -> None:
+    path = tmp_path / "hexapod.db"
+    with Store.open(path) as store:
+        assert store.schema_version == SCHEMA_VERSION == 2
+        applied = store.query("schema_migrations", order="version")
+        assert [row["version"] for row in applied] == [1, 2]
+    # 0002 runs on a fresh database too -- `schema.sql` already has TEXT, and
+    # the rebuild is written to be a no-op there (see the migration's header).
+    assert _column_type(path, "turns", "speaker_epoch") == "TEXT"
+    assert _turns_indexes(path) == ["turns_run", "turns_session_seq", "turns_ts"]
+
+
+def test_migration_0002_converts_a_version_1_database_and_keeps_its_rows(tmp_path: Path) -> None:
+    path = _v1_database(tmp_path)
+    with Store.open(path) as store:
+        assert store.schema_version == 2
+        rows = store.query("turns", order="id")
+        # The integers come back as the strings the protocol says they are.
+        assert [row["speaker_epoch"] for row in rows] == ["3", "7", None]
+        assert all(isinstance(row["speaker_epoch"], str) for row in rows[:2])
+        # And nothing else on the row moved.
+        assert [row["text"] for row in rows] == [text for text, _ in V1_TURNS]
+        assert [row["turn_seq"] for row in rows] == [1, 2, 3]
+        assert [row["run_id"] for row in rows] == ["r1", "r2", "r3"]
+        assert {row["speaker"] for row in rows} == {"spk-1"}
+        assert {row["writer"] for row in rows} == {"brain.turn"}
+        assert all(re.match(ISO_MS, row["ts"]) for row in rows)
+    assert _column_type(path, "turns", "speaker_epoch") == "TEXT"
+    assert _turns_indexes(path) == ["turns_run", "turns_session_seq", "turns_ts"]
+
+
+def test_migration_0002_rebuilds_the_fts_index_over_the_new_turns_table(tmp_path: Path) -> None:
+    path = _v1_database(tmp_path)
+    with Store.open(path) as store:
+        kettle = store.query("turns", where={"text": V1_TURNS[0][0]})[0]["id"]
+        # The index the migration rebuilt still finds the pre-migration row...
+        hits = store.query("turns_fts", where={"turns_fts": "kettle"}, order="rank")
+        assert [hit["id"] for hit in hits] == [kettle]
+        assert hits[0]["text"] == V1_TURNS[0][0]
+        # ...and the recreated triggers still index a row written afterwards.
+        fresh = store.append(
+            "turns",
+            {"session_id": "reachy", "role": "user", "text": "the kettle is loud"},
+            writer="brain.turn",
+        )
+        found = store.query("turns_fts", where={"turns_fts": "kettle"})
+        assert {hit["id"] for hit in found} == {kettle, fresh}
+
+
+def test_migration_0002_a_string_speaker_epoch_round_trips_as_a_string(store: Store) -> None:
+    row_id = store.append(
+        "turns",
+        {"session_id": "reachy", "role": "user", "text": "hi", "speaker_epoch": "7"},
+        writer="brain.turn",
+    )
+    epoch = store.query("turns", where={"id": row_id})[0]["speaker_epoch"]
+    assert epoch == "7"
+    assert isinstance(epoch, str)
+    # The protocol's own shape (`body-protocol-v1.md` 3.1), for good measure.
+    hexy = store.append(
+        "turns",
+        {"session_id": "reachy", "role": "user", "text": "hi", "speaker_epoch": "aosc-7f3a"},
+        writer="brain.turn",
+    )
+    assert store.query("turns", where={"id": hexy})[0]["speaker_epoch"] == "aosc-7f3a"
+
+
+# ------------------------------------------------------------- typed guards
+
+
+def test_an_unknown_table_raises(store: Store) -> None:
+    with pytest.raises(UnknownTableError):
+        store.query("sessions")
+    with pytest.raises(UnknownTableError):
+        store.append("jsonl", {}, writer="w")
+
+
+def test_an_unknown_or_store_owned_column_raises(store: Store) -> None:
+    with pytest.raises(ColumnError):
+        store.append("turns", {"session_id": "s", "role": "user", "colour": "red"}, writer="w")
+    with pytest.raises(ColumnError):
+        store.append("turns", {"session_id": "s", "role": "user", "ts": "now"}, writer="w")
+    with pytest.raises(ColumnError):
+        store.set("state", "k", {"json": 1, "writer": "sneaky"}, writer="w")
+
+
+def test_a_check_constraint_holds_the_contract_s_enumerations(store: Store) -> None:
+    with pytest.raises(sqlite3.IntegrityError):
+        store.append("turns", {"session_id": "s", "role": "narrator", "text": "no"}, writer="w")
+    with pytest.raises(sqlite3.IntegrityError):
+        store.append("runs", {"run_id": "r", "session_id": "s", "state": "THINKING"}, writer="w")
+    with pytest.raises(sqlite3.IntegrityError):
+        store.append("ledger", {"source": "somewhere", "json": {}}, writer="w")
+
+
+def test_embeddings_reject_a_vector_that_is_not_384_floats(store: Store) -> None:
+    with pytest.raises(ColumnError) as excinfo:
+        store.append(
+            "embeddings",
+            {"embedding": [0.1] * 10, "source_table": "turns", "source_id": 1},
+            writer="brain.recall",
+        )
+    assert "384" in str(excinfo.value)
+    with pytest.raises(ColumnError):
+        store.append("embeddings", {"source_table": "turns", "source_id": 1}, writer="brain.recall")
+
+
+def test_rule_6_embeddings_without_a_source_row_are_refused(store: Store) -> None:
+    with pytest.raises(ColumnError) as excinfo:
+        store.append(
+            "embeddings", {"embedding": _rand_vector(random.Random(6))}, writer="brain.recall"
+        )
+    assert "source_table" in str(excinfo.value)
+
+
+def test_order_and_where_reject_anything_that_is_not_a_column(store: Store) -> None:
+    with pytest.raises(ColumnError):
+        store.query("turns", order="text; DROP TABLE turns")
+    with pytest.raises(ColumnError):
+        store.query("turns", order="1")
+    with pytest.raises(ColumnError):
+        store.query("turns", where={"text": {"regexp": "x"}})
+    assert store.query("turns", order="session_id asc, turn_seq desc") == []

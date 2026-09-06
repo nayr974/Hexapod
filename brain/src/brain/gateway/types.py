@@ -1,0 +1,221 @@
+"""Typed requests, deltas and results for the model gateway.
+
+Shapes come from `docs/contracts/model-gateway.md`: the header arguments are
+common to all three methods, `stream_turn` adds the turn's messages and
+tools, `complete_json` adds the caller's JSON schema, and the four `Delta`
+kinds are the contract's table, field for field.
+
+Every request dataclass is keyword-only: the header fields have defaults and
+the body fields do not, and keyword-only construction keeps that legal and
+keeps call sites readable.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+Tier = Literal["a", "b"]
+Message = Mapping[str, Any]
+
+#: `--limit-mm-per-prompt '{"image":4}'` on Tier A (task 01, ladder step 7).
+MAX_IMAGES = 4
+
+DEFAULT_TIER_A_BASE_URL = "http://127.0.0.1:8000"
+DEFAULT_TIER_B_BASE_URL = "http://127.0.0.1:8004"
+
+
+# --------------------------------------------------------------------------
+# configuration ("Configuration": base_url, served_model_name, api_key,
+# health_path, connect_timeout_s, per tier. Nothing else.)
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
+class TierConfig:
+    base_url: str
+    served_model_name: str
+    api_key: str = ""
+    health_path: str = "/health"
+    connect_timeout_s: float = 2.0
+
+    @property
+    def root_url(self) -> str:
+        """The server root, with a trailing ``/v1`` (if any) removed."""
+        base = self.base_url.rstrip("/")
+        return base[: -len("/v1")].rstrip("/") if base.endswith("/v1") else base
+
+    @property
+    def chat_url(self) -> str:
+        return f"{self.root_url}/v1/chat/completions"
+
+    @property
+    def health_url(self) -> str:
+        return self.root_url + "/" + self.health_path.lstrip("/")
+
+
+@dataclass(frozen=True, slots=True)
+class GatewayConfig:
+    a: TierConfig
+    b: TierConfig
+
+    @classmethod
+    def default(cls) -> GatewayConfig:
+        return cls(
+            a=TierConfig(base_url=DEFAULT_TIER_A_BASE_URL, served_model_name="tier-a"),
+            b=TierConfig(base_url=DEFAULT_TIER_B_BASE_URL, served_model_name="tier-b"),
+        )
+
+    def for_tier(self, tier: str) -> TierConfig:
+        if tier == "a":
+            return self.a
+        if tier == "b":
+            return self.b
+        raise ValueError(f"unknown tier {tier!r}: the contract has 'a' and 'b'")
+
+    @classmethod
+    def from_mapping(cls, values: Mapping[str, Any]) -> GatewayConfig:
+        """Build from flat ``gateway.tier_a.base_url`` style names.
+
+        The same five names per tier the contract's "Configuration" section
+        lists, so one reader serves both the `knobs` table and the env file
+        (which the caller lowercases and dots itself).
+        """
+        base = cls.default()
+        return cls(
+            a=_tier_from_mapping(values, "a", base.a),
+            b=_tier_from_mapping(values, "b", base.b),
+        )
+
+
+def _tier_from_mapping(values: Mapping[str, Any], tier: str, base: TierConfig) -> TierConfig:
+    def pick(name: str, fallback: Any) -> Any:
+        got = values.get(f"gateway.tier_{tier}.{name}", fallback)
+        return fallback if got is None else got
+
+    return TierConfig(
+        base_url=str(pick("base_url", base.base_url)),
+        served_model_name=str(pick("served_model_name", base.served_model_name)),
+        api_key=str(pick("api_key", base.api_key)),
+        health_path=str(pick("health_path", base.health_path)),
+        connect_timeout_s=float(pick("connect_timeout_s", base.connect_timeout_s)),
+    )
+
+
+# --------------------------------------------------------------------------
+# requests
+# --------------------------------------------------------------------------
+
+
+@dataclass(kw_only=True, slots=True)
+class _Header:
+    """The header arguments common to all three methods."""
+
+    tier: Tier
+    priority: int
+    deadline_s: float | None
+    prefix_id: str | None = None
+    thinking: bool = False
+    tags: Mapping[str, str] = field(default_factory=dict)
+
+
+@dataclass(kw_only=True, slots=True)
+class TurnRequest(_Header):
+    """`stream_turn`: stable prefix first, volatile tail last."""
+
+    messages: Sequence[Message]
+    tools: Sequence[Mapping[str, Any]] | None = None
+    max_tokens: int | None = None
+    stop: Sequence[str] | None = None
+    # Not in the contract's request table. `docs/rules/brain-core.md` needs it
+    # (the floor classifier is temperature 0) and it is omitted from the body
+    # when None, so the contract's shape is unchanged for callers that ignore
+    # it. Recorded as a difference in docs/results/08-brain-slice-1.md.
+    temperature: float | None = None
+
+
+@dataclass(kw_only=True, slots=True)
+class CompletionRequest(_Header):
+    """`complete`: the appraiser, the gist, enrichment, the nightly jobs."""
+
+    messages: Sequence[Message]
+    tools: Sequence[Mapping[str, Any]] | None = None
+    max_tokens: int | None = None
+    stop: Sequence[str] | None = None
+    temperature: float | None = None
+
+
+@dataclass(kw_only=True, slots=True)
+class JsonRequest(_Header):
+    """`complete_json`: `complete` plus the caller's JSON schema."""
+
+    messages: Sequence[Message]
+    schema: Mapping[str, Any]
+    schema_name: str = "response"
+    max_tokens: int | None = None
+    stop: Sequence[str] | None = None
+    temperature: float | None = None
+
+
+# --------------------------------------------------------------------------
+# results
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Usage:
+    prompt_tokens: int | None
+    cached_tokens: int | None
+    completion_tokens: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class Completion:
+    text: str
+    usage: Usage
+    finish_reason: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class TextDelta:
+    text: str
+    kind: Literal["text"] = "text"
+
+
+@dataclass(frozen=True, slots=True)
+class ReasoningDelta:
+    text: str
+    kind: Literal["reasoning"] = "reasoning"
+
+
+@dataclass(frozen=True, slots=True)
+class ToolCallDelta:
+    id: str
+    name: str
+    arguments_json: str
+    kind: Literal["tool_call"] = "tool_call"
+
+
+@dataclass(frozen=True, slots=True)
+class UsageDelta:
+    prompt_tokens: int | None
+    cached_tokens: int | None
+    completion_tokens: int | None
+    kind: Literal["usage"] = "usage"
+
+
+Delta = TextDelta | ReasoningDelta | ToolCallDelta | UsageDelta
+
+
+def count_images(messages: Sequence[Message]) -> int:
+    """Image parts in OpenAI ``image_url`` form, across all messages."""
+    n = 0
+    for message in messages:
+        content = message.get("content")
+        if isinstance(content, str) or content is None:
+            continue
+        for part in content:
+            if isinstance(part, Mapping) and part.get("type") == "image_url":
+                n += 1
+    return n

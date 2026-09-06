@@ -1,0 +1,663 @@
+"""The run engine against `docs/rules/brain-core.md`, with a clock we drive.
+
+Task 08 Part C: "`tests/rules/test_run_engine.py` is table-driven over the
+state machine, queue, age cap, watchdog and ack shapes, with a fake clock."
+
+Every test here runs offline: the gateway is a script, the store is a real
+SQLite file in `tmp_path` (so the store writes are asserted against the real
+schema, not a double), the broadcast sink is a list, and time is
+`brain.turn.ManualClock`, so the 30 s age cap and the 120 s watchdog are
+crossed in microseconds and the assertions are exact rather than timed.
+
+Each test names the rule it holds and the line in the extraction that fixed
+it, so a rule that changes has one place to look.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import dataclasses
+
+import pytest
+from brain.gateway import TextDelta, TierUnavailable, ToolCallDelta, UsageDelta
+from brain.store import Store
+from brain.turn import (
+    Admission,
+    DropEveryTurn,
+    ManualClock,
+    RunEngine,
+    RunState,
+    Turn,
+)
+from brain.turn.engine import _Session
+from brain.turn.turns import Run
+
+pytestmark = pytest.mark.asyncio
+
+
+# --------------------------------------------------------------------------
+# doubles
+# --------------------------------------------------------------------------
+
+
+class ScriptedGateway:
+    """A `ModelGateway` stand-in with the contract's delta types.
+
+    `script` is a list of deltas; a `Hang` entry parks the stream forever,
+    which is what the watchdog and abort tests need. `stream_turn` is an
+    async generator, exactly as the real one is, so `aclose()` and
+    cancellation behave the same way.
+    """
+
+    class Hang:
+        pass
+
+    def __init__(self, script=None, error: Exception | None = None) -> None:
+        self.script = list(script or [])
+        self.error = error
+        self.requests: list[object] = []
+        self.closed = 0
+        self.started = asyncio.Event()
+
+    def stream_turn(self, req):
+        self.requests.append(req)
+        return self._run()
+
+    async def _run(self):
+        self.started.set()
+        try:
+            if self.error is not None:
+                raise self.error
+            for item in self.script:
+                if isinstance(item, ScriptedGateway.Hang):
+                    await asyncio.Event().wait()
+                else:
+                    yield item
+        finally:
+            self.closed += 1
+
+    async def aclose(self) -> None:
+        pass
+
+
+class Sink:
+    """Every broadcast frame, in order, with the session it went to."""
+
+    def __init__(self) -> None:
+        self.frames: list[tuple[str, dict]] = []
+
+    def __call__(self, session_id: str, frame: dict) -> None:
+        self.frames.append((session_id, dict(frame)))
+
+    def types(self) -> list[str]:
+        return [f["type"] for _, f in self.frames]
+
+    def of(self, kind: str) -> list[dict]:
+        return [f for _, f in self.frames if f["type"] == kind]
+
+    def terminals(self) -> list[dict]:
+        return self.of("run_state")
+
+
+def text(*parts: str):
+    return [TextDelta(text=p) for p in parts]
+
+
+@pytest.fixture
+def store(tmp_path):
+    with Store.open(tmp_path / "hexapod.db") as store:
+        yield store
+
+
+@pytest.fixture
+def clock():
+    return ManualClock(1_000.0)
+
+
+def make_engine(store, gateway, clock, **kwargs) -> tuple[RunEngine, Sink]:
+    sink = Sink()
+    engine = RunEngine(
+        store=store,
+        gateway=gateway,
+        broadcast=sink,
+        clock=clock,
+        **kwargs,
+    )
+    return engine, sink
+
+
+async def settle(engine: RunEngine) -> None:
+    await engine.drain()
+
+
+# --------------------------------------------------------------------------
+# 1. the state machine, table-driven
+# --------------------------------------------------------------------------
+
+
+@dataclasses.dataclass
+class Case:
+    name: str
+    script: list | None
+    error: Exception | None
+    terminal: RunState
+    reason: str
+    deltas: int
+
+
+STATE_MACHINE_CASES = [
+    # `engine.py:221-230`: the four terminals, and only the four.
+    Case("spoken reply is FINAL", text("Hi ", "there"), None, RunState.FINAL, "", 2),
+    # Invariant 4: "A `silent` run has zero deltas."
+    Case("no text at all is SILENT", [], None, RunState.SILENT, "", 0),
+    Case("an empty fragment emits nothing", [TextDelta(text="")], None, RunState.SILENT, "", 0),
+    Case("usage only is SILENT", [UsageDelta(None, None, None)], None, RunState.SILENT, "", 0),
+    # model-gateway contract, Errors: never a bare exception on the emit path.
+    Case(
+        "a tier that is down is ERROR",
+        None,
+        TierUnavailable("tier a refused the connection", tier="a"),
+        RunState.ERROR,
+        "tier a refused the connection",
+        0,
+    ),
+]
+
+
+@pytest.mark.parametrize("case", STATE_MACHINE_CASES, ids=lambda c: c.name)
+async def test_state_machine_terminals(store, clock, case):
+    gateway = ScriptedGateway(case.script, error=case.error)
+    engine, sink = make_engine(store, gateway, clock)
+    run_id, admission = await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+
+    assert admission is Admission.RUN_NOW
+    terminals = sink.terminals()
+    assert len(terminals) == 1, "exactly one terminal run_state per run (invariant 1)"
+    assert terminals[0] == {
+        "type": "run_state",
+        "run_id": run_id,
+        "state": case.terminal.wire,
+        "reason": case.reason,
+    }
+    assert len(sink.of("assistant_delta")) == case.deltas
+    if case.terminal is RunState.SILENT:
+        assert sink.of("assistant_delta") == [], "invariant 4: a silent run has zero deltas"
+
+
+async def test_wire_states_are_only_the_four_terminals(store, clock):
+    """Invariant 2: `pending` and `streaming` are engine-internal."""
+    engine, sink = make_engine(store, ScriptedGateway(text("hi")), clock)
+    await engine.submit(Turn(text="hello"))
+    await settle(engine)
+    assert {f["state"] for f in sink.terminals()} <= {"final", "silent", "aborted", "error"}
+
+
+# --------------------------------------------------------------------------
+# 2. persist, ack, stream, finalize -- the ordering and the store writes
+# --------------------------------------------------------------------------
+
+
+async def test_frame_order_is_ack_then_message_then_deltas_then_terminal(store, clock):
+    """Invariant 6 and `engine.py:966-1040`."""
+    engine, sink = make_engine(store, ScriptedGateway(text("a", "b")), clock)
+    run_id, _ = await engine.submit(Turn(text="hello there", client_msg_id="m1"))
+    await settle(engine)
+    assert sink.types() == [
+        "user_message_ack",
+        "user_message",
+        "assistant_delta",
+        "assistant_delta",
+        "run_state",
+    ]
+    assert all(f.get("run_id") == run_id for _, f in sink.frames)
+
+
+async def test_deltas_are_incremental_and_seq_starts_at_zero(store, clock):
+    """Invariant 3 (`engine.py:1287-1288`)."""
+    engine, sink = make_engine(store, ScriptedGateway(text("one ", "two ", "three")), clock)
+    await engine.submit(Turn(text="hello"))
+    await settle(engine)
+    deltas = sink.of("assistant_delta")
+    assert [d["seq"] for d in deltas] == [0, 1, 2]
+    assert [d["text"] for d in deltas] == ["one ", "two ", "three"]
+
+
+async def test_no_user_message_frame_when_the_text_is_empty(store, clock):
+    """Contract 4.2: "only if the turn text is non-empty"."""
+    engine, sink = make_engine(store, ScriptedGateway(text("hm")), clock)
+    await engine.submit(Turn(text=""))
+    await settle(engine)
+    assert "user_message" not in sink.types()
+
+
+async def test_store_writes_land_in_the_order_the_rules_name(store, clock):
+    """`engine.py:1002`: the user turn is persisted BEFORE the ack.
+
+    Asserted by the store itself: the user row exists at the moment the ack
+    is broadcast, which the recording sink checks as it goes.
+    """
+    seen: list[tuple[str, int]] = []
+
+    def record(session_id, frame):
+        rows = store.query("turns", where={"session_id": session_id})
+        seen.append((frame["type"], len(rows)))
+
+    gateway = ScriptedGateway(text("hi"))
+    engine = RunEngine(store=store, gateway=gateway, broadcast=record, clock=clock)
+    await engine.submit(Turn(text="hello"))
+    await settle(engine)
+
+    by_type = dict(seen)
+    assert by_type["user_message_ack"] == 1, "the user row is written before the ack"
+    assert by_type["run_state"] == 2, "the assistant row is written before the terminal"
+
+
+async def test_runs_rows_carry_the_usage_the_gateway_reported(store, clock):
+    """Task 08 Part D.4: prompt and cached tokens are a queryable number."""
+    script = [
+        *text("hello"),
+        UsageDelta(prompt_tokens=14_400, cached_tokens=12_800, completion_tokens=9),
+    ]
+    engine, sink = make_engine(store, ScriptedGateway(script), clock)
+    run_id, _ = await engine.submit(Turn(text="hello"))
+    await settle(engine)
+
+    rows = store.query("runs", where={"run_id": run_id}, order="id asc")
+    assert [r["state"] for r in rows] == ["PENDING", "STREAMING", "FINAL"]
+    final = rows[-1]
+    assert final["prompt_tokens"] == 14_400
+    assert final["cached_tokens"] == 12_800
+    assert final["completion_tokens"] == 9
+    assert final["prompt_tokens"] - final["cached_tokens"] == 1_600
+    assert final["admission_priority"] == 100
+    assert final["ttft_ms"] is not None and final["total_ms"] is not None
+
+
+async def test_turns_rows_are_the_user_then_the_assistant(store, clock):
+    engine, _ = make_engine(store, ScriptedGateway(text("hello back")), clock)
+    run_id, _ = await engine.submit(Turn(text="hello", speaker="speaker_0"))
+    await settle(engine)
+    rows = store.query("turns", where={"run_id": run_id}, order="id asc")
+    assert [r["role"] for r in rows] == ["user", "assistant"]
+    assert rows[0]["text"] == "hello"
+    assert rows[0]["speaker"] == "speaker_0"
+    assert rows[0]["source"] == "voice"
+    assert rows[1]["text"] == "hello back"
+    assert [r["turn_seq"] for r in rows] == [1, 2]
+
+
+# --------------------------------------------------------------------------
+# 3. the three ack shapes (contract ambiguity 2) plus the null-run ack
+# --------------------------------------------------------------------------
+
+
+async def test_ack_shape_admitted_run_is_acked_on_promotion(store, clock):
+    engine, sink = make_engine(store, ScriptedGateway(text("hi")), clock)
+    run_id, _ = await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+    assert sink.of("user_message_ack") == [
+        {"type": "user_message_ack", "client_msg_id": "m1", "run_id": run_id}
+    ]
+    assert run_id is not None and len(run_id) == 13 and run_id[0] == "r"
+
+
+async def test_ack_shape_gate_dropped_is_a_null_run_ack_and_no_terminal(store, clock):
+    """Contract 4.1 and invariant 1: the null-run ack is the only frame."""
+    engine, sink = make_engine(store, ScriptedGateway(text("hi")), clock, gate=DropEveryTurn())
+    run_id, admission = await engine.submit(Turn(text="hello", client_msg_id="m9"))
+    await settle(engine)
+
+    assert (run_id, admission) == (None, Admission.DROPPED)
+    assert sink.types() == ["user_message_ack"]
+    assert sink.frames[0][1] == {
+        "type": "user_message_ack",
+        "client_msg_id": "m9",
+        "run_id": None,
+    }
+    assert store.query("turns") == [], "a dropped turn persists nothing (engine.py:239)"
+    assert store.query("runs") == []
+
+
+async def test_ack_shape_age_capped_queue_gets_a_terminal_and_no_ack(store, clock):
+    """`engine.py:1521-1531` and contract ambiguity 2 and 10.
+
+    The queued run id is minted before any frame mentions it, so the
+    `queue-age-cap` terminal is the first and only frame carrying it.
+    """
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, sink = make_engine(store, gateway, clock)
+    first, _ = await engine.submit(Turn(text="one", client_msg_id="m1"))
+    await settle(engine)
+    queued, admission = await engine.submit(Turn(text="two", client_msg_id="m2"))
+    assert admission is Admission.QUEUED
+
+    clock.advance(31.0)  # past QUEUE_AGE_CAP_S
+    await engine.abort("reachy", first, reason="user")
+    await settle(engine)
+
+    acked = [f["client_msg_id"] for f in sink.of("user_message_ack")]
+    assert acked == ["m1"], "the queued turn is never acked"
+    terminals = {f["run_id"]: f for f in sink.terminals()}
+    assert terminals[queued] == {
+        "type": "run_state",
+        "run_id": queued,
+        "state": "aborted",
+        "reason": "queue-age-cap",
+    }
+    rows = store.query("runs", where={"run_id": queued}, order="id asc")
+    assert [r["state"] for r in rows] == ["PENDING", "ABORTED"]
+
+
+async def test_ack_shape_coalesce_loses_the_earlier_correlation_id(store, clock):
+    """`engine.py:390-407`, and ambiguity 2's "never acked" earlier id."""
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, sink = make_engine(store, gateway, clock)
+    await engine.submit(Turn(text="one", client_msg_id="m1"))
+    await settle(engine)
+    queued, first = await engine.submit(Turn(text="two", client_msg_id="m2"))
+    same, second = await engine.submit(Turn(text="three", client_msg_id="m3"))
+
+    assert (first, second) == (Admission.QUEUED, Admission.COALESCED)
+    assert same == queued, "the coalesced turn keeps the queued run id"
+    await engine.abort("reachy", reason="user")
+    await settle(engine)
+
+    ids = [f["client_msg_id"] for f in sink.of("user_message_ack")]
+    assert ids == ["m1", "m3"], "m2 is never acked; the Pi times it out"
+    promoted = [f for f in sink.of("user_message") if f["run_id"] == queued]
+    assert promoted[0]["text"] == "two / three"
+
+
+async def test_coalesced_text_is_capped(store, clock):
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, _ = make_engine(store, gateway, clock, coalesce_max_chars=20)
+    await engine.submit(Turn(text="one"))
+    await settle(engine)
+    await engine.submit(Turn(text="a" * 15))
+    await engine.submit(Turn(text="b" * 15))
+    assert len(engine._sessions["reachy"].queued.text) == 20
+
+
+# --------------------------------------------------------------------------
+# 4. the depth-1 queue and single-flight
+# --------------------------------------------------------------------------
+
+
+async def test_queue_is_depth_one_and_promotes_after_the_terminal(store, clock):
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, sink = make_engine(store, gateway, clock)
+    first, _ = await engine.submit(Turn(text="one", client_msg_id="m1"))
+    await settle(engine)
+    queued, admission = await engine.submit(Turn(text="two", client_msg_id="m2"))
+    assert admission is Admission.QUEUED
+    assert engine.active_run_id("reachy") == first
+    assert engine.queued_run_id("reachy") == queued
+
+    await engine.abort("reachy", first)
+    await settle(engine)
+    assert engine.active_run_id("reachy") == queued
+    assert engine.queued_run_id("reachy") is None
+    assert [f["run_id"] for f in sink.of("user_message_ack")] == [first, queued]
+
+
+async def test_a_low_priority_turn_colliding_with_a_run_is_busy(store, clock):
+    """`engine.py:748`. `chat.send` is priority 100 and never sees this."""
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, _ = make_engine(store, gateway, clock)
+    await engine.submit(Turn(text="one"))
+    await settle(engine)
+    run_id, admission = await engine.submit(Turn(text="tick", trigger="proactive", via=None))
+    assert (run_id, admission) == (None, Admission.BUSY)
+
+
+async def test_a_stale_queued_turn_is_dropped_when_a_newer_one_arrives(store, clock):
+    """The other half of the 30 s cap: coalesce eligibility (`engine.py:741`)."""
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, sink = make_engine(store, gateway, clock)
+    await engine.submit(Turn(text="one", client_msg_id="m1"))
+    await settle(engine)
+    stale, _ = await engine.submit(Turn(text="two", client_msg_id="m2"))
+    clock.advance(31.0)
+    fresh, admission = await engine.submit(Turn(text="three", client_msg_id="m3"))
+
+    assert admission is Admission.QUEUED and fresh != stale
+    dropped = [f for f in sink.terminals() if f["run_id"] == stale]
+    assert dropped == [
+        {"type": "run_state", "run_id": stale, "state": "aborted", "reason": "queue-age-cap"}
+    ]
+
+
+# --------------------------------------------------------------------------
+# 5. abort, and the watchdog
+# --------------------------------------------------------------------------
+
+
+async def test_abort_is_authoritative_and_no_delta_follows_the_terminal(store, clock):
+    """Invariant 5 (`engine.py:1283-1291`, `1374`)."""
+    gateway = ScriptedGateway([*text("half "), ScriptedGateway.Hang()])
+    engine, sink = make_engine(store, gateway, clock)
+    run_id, _ = await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+    assert sink.of("assistant_delta")
+
+    assert await engine.abort("reachy", run_id, reason="superseded-merge") is True
+    await settle(engine)
+
+    kinds = sink.types()
+    terminal_at = kinds.index("run_state")
+    assert "assistant_delta" not in kinds[terminal_at:]
+    assert sink.terminals() == [
+        {
+            "type": "run_state",
+            "run_id": run_id,
+            "state": "aborted",
+            "reason": "superseded-merge",
+        }
+    ]
+    # Every delta the Pi did see carries the aborted run's id, which is what
+    # its own filter keys on (invariant 5, `audio_coordinator.py:350-356`).
+    assert {d["run_id"] for d in sink.of("assistant_delta")} == {run_id}
+    # `engine.py:1471-1477`: a superseded-merge abort writes no assistant row.
+    assert [r["role"] for r in store.query("turns", where={"run_id": run_id})] == ["user"]
+
+
+async def test_the_emit_chokepoint_drops_stale_and_terminal_deltas(store, clock):
+    """The guard itself, called directly (`engine.py:1283-1291`).
+
+    Three cases through one chokepoint: same generation and live (emits),
+    already terminal (dropped), stale generation (dropped). This is what
+    makes "after a run's `run_state` no `assistant_delta` for that `run_id`
+    is ever sent" true no matter which path produced the terminal.
+    """
+    engine, sink = make_engine(store, ScriptedGateway([]), clock)
+    session = _Session("reachy")
+    run = Run(
+        run_id="r0123456789ab",
+        session_id="reachy",
+        turn=Turn(text="hello"),
+        generation=0,
+        started_at=clock.now(),
+    )
+
+    engine._emit_delta(session, run, "live")
+    assert [f["text"] for f in sink.of("assistant_delta")] == ["live"]
+    assert run.seq == 1
+
+    run.finalized = True
+    engine._emit_delta(session, run, "after the terminal")
+    run.finalized = False
+    session.generation += 1
+    engine._emit_delta(session, run, "after an abort")
+
+    assert [f["text"] for f in sink.of("assistant_delta")] == ["live"]
+    assert run.seq == 1, "a dropped delta does not consume a seq"
+
+
+async def test_abort_of_an_unknown_run_id_is_a_silent_no_op(store, clock):
+    """Contract 3.2: idempotent; a foreign run id does nothing, sends nothing."""
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, sink = make_engine(store, gateway, clock)
+    await engine.submit(Turn(text="one"))
+    await settle(engine)
+    before = len(sink.frames)
+    assert await engine.abort("reachy", "rdeadbeefdead") is False
+    assert await engine.abort("nobody") is False
+    assert len(sink.frames) == before
+
+
+async def test_abort_twice_still_produces_one_terminal(store, clock):
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, sink = make_engine(store, gateway, clock)
+    run_id, _ = await engine.submit(Turn(text="one"))
+    await settle(engine)
+    await engine.abort("reachy", run_id)
+    await engine.abort("reachy", run_id)
+    await settle(engine)
+    assert len(sink.terminals()) == 1
+
+
+async def test_watchdog_aborts_after_120s_of_provider_silence(store, clock):
+    """REWRITE-PLAN 6.1 as corrected over D6: an inactivity timer."""
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, sink = make_engine(store, gateway, clock)
+    run_id, _ = await engine.submit(Turn(text="hello"))
+    await settle(engine)
+
+    clock.advance(119.0)
+    await settle(engine)
+    assert sink.terminals() == [], "the watchdog has not fired yet"
+
+    clock.advance(2.0)
+    await settle(engine)
+    assert sink.terminals() == [
+        {"type": "run_state", "run_id": run_id, "state": "aborted", "reason": "stall-timeout"}
+    ]
+
+
+async def test_watchdog_is_reset_by_every_provider_event(store, clock):
+    """The correction itself: "long turns that are still producing survive"."""
+    gate = asyncio.Event()
+
+    class Slow(ScriptedGateway):
+        async def _run(self):
+            self.started.set()
+            yield TextDelta(text="tick ")
+            await gate.wait()
+            yield TextDelta(text="tock")
+
+    engine, sink = make_engine(store, Slow(), clock)
+    run_id, _ = await engine.submit(Turn(text="hello"))
+    await settle(engine)
+
+    clock.advance(119.0)          # 119 s since the first delta: still alive
+    await settle(engine)
+    gate.set()                    # a provider event arrives and re-arms
+    await settle(engine)
+    clock.advance(119.0)
+    await settle(engine)
+
+    assert sink.terminals() == [
+        {"type": "run_state", "run_id": run_id, "state": "final", "reason": ""}
+    ]
+    assert [d["text"] for d in sink.of("assistant_delta")] == ["tick ", "tock"]
+
+
+async def test_robot_overflow_aborts_the_run(store, clock):
+    """`hub.py:114-122`, `engine.py:1385-1389`."""
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, sink = make_engine(store, gateway, clock)
+    run_id, _ = await engine.submit(Turn(text="hello"))
+    await settle(engine)
+    engine.on_robot_overflow("reachy", run_id)
+    await settle(engine)
+    assert sink.terminals() == [
+        {"type": "run_state", "run_id": run_id, "state": "aborted", "reason": "robot-overflow"}
+    ]
+
+
+# --------------------------------------------------------------------------
+# 6. the non-run inbounds, and boot reconcile
+# --------------------------------------------------------------------------
+
+
+async def test_overheard_is_stored_with_no_run_and_no_frame(store, clock):
+    """Contract 3.3 (`engine.py:1391-1420`)."""
+    engine, sink = make_engine(store, ScriptedGateway([]), clock)
+    row_id = engine.overheard(Turn(text="did you feed the cat", speaker="speaker_1"))
+    assert row_id is not None
+    assert sink.frames == []
+    assert store.query("runs") == []
+    row = store.query("turns")[0]
+    assert (row["source"], row["run_id"], row["role"]) == ("overheard", None, "user")
+    assert engine.overheard(Turn(text="   ")) is None, "whitespace is discarded"
+
+
+async def test_bind_persists_and_broadcasts_speaker_relabel(store, clock):
+    """Contract 3.4 and 4.10."""
+    engine, sink = make_engine(store, ScriptedGateway([]), clock)
+    engine.bind_speaker("reachy", "speaker_0", "ryan", confidence=0.9)
+    assert store.get("speaker_bindings", "speaker_0")["name"] == "ryan"
+    assert sink.of("speaker_relabel") == [
+        {"type": "speaker_relabel", "speaker": "speaker_0", "label": "ryan", "seq_floor": 1}
+    ]
+    assert engine.label_for("speaker_0") == "ryan"
+    assert engine.label_for("speaker_9") == "speaker_9"
+    assert engine.label_for(None) is None
+
+
+async def test_a_bound_label_reaches_the_user_message_frame(store, clock):
+    engine, sink = make_engine(store, ScriptedGateway(text("hi")), clock)
+    engine.bind_speaker("reachy", "speaker_0", "ryan")
+    await engine.submit(Turn(text="hello", speaker="speaker_0"))
+    await settle(engine)
+    assert sink.of("user_message")[0]["label"] == "ryan"
+
+
+async def test_boot_reconcile_closes_non_terminal_runs(store, clock):
+    """`session.py:439-446`, ops-6: "no dangling runs"."""
+    for run_id, state in (("rdead00000001", "STREAMING"), ("rdead00000002", "FINAL")):
+        store.append(
+            "runs",
+            {"run_id": run_id, "session_id": "reachy", "state": state},
+            writer="test",
+        )
+    engine, sink = make_engine(store, ScriptedGateway([]), clock)
+    assert engine.reconcile_boot() == ["rdead00000001"]
+    rows = store.query("runs", where={"run_id": "rdead00000001"}, order="id asc")
+    assert [r["state"] for r in rows] == ["STREAMING", "ERROR"]
+    assert rows[-1]["error"] == "boot-reconcile"
+    assert sink.frames == [], "boot reconcile emits no frames; nobody is connected"
+    assert engine.reconcile_boot() == [], "idempotent on a second boot"
+
+
+async def test_a_tool_call_delta_becomes_the_contract_frame(store, clock):
+    """Contract 4.4: `args` is a one-line preview string, not JSON."""
+    script = [
+        ToolCallDelta(id="t1", name="camera_look", arguments_json='{"direction": "left"}'),
+        *text("looking"),
+    ]
+    engine, sink = make_engine(store, ScriptedGateway(script), clock)
+    run_id, _ = await engine.submit(Turn(text="look left"))
+    await settle(engine)
+    assert sink.of("tool_call") == [
+        {"type": "tool_call", "run_id": run_id, "name": "camera_look", "args": "direction='left'"}
+    ]
+
+
+async def test_the_gateway_request_carries_the_turn(store, clock):
+    gateway = ScriptedGateway(text("hi"))
+    engine, _ = make_engine(store, gateway, clock)
+    run_id, _ = await engine.submit(
+        Turn(text="hello", system_context="[Body: standing]")
+    )
+    await settle(engine)
+    request = gateway.requests[0]
+    assert request.tier == "a" and request.priority == 0
+    assert request.tags["run_id"] == run_id
+    assert request.messages[0]["content"] == "hello"
+    # Contract 3.1: the per-turn directive is model-visible and never persisted.
+    assert request.messages[-1]["content"] == "[Body: standing]"
+    assert all(
+        "[Body: standing]" not in (r["text"] or "") for r in store.query("turns")
+    )

@@ -1,0 +1,51 @@
+bench/08/runs/partE/runs-table.txt
+the brain's own runs table for the Part E window, joined to
+conformance/turns.jsonl on run_id.  Written 2026-09-06 after the run.
+
+  sqlite3 bench/08/runs/partE/brain.sqlite
+  SELECT run_id, ts, ttft_ms, total_ms, prompt_tokens, cached_tokens,
+         completion_tokens, prompt_tokens - cached_tokens AS uncached
+  FROM runs WHERE prompt_tokens IS NOT NULL AND ts >= '2026-09-06T04:01:55'
+  ORDER BY id;
+
+NOTE: bench/08/README.md's SQL says `WHERE started_at >= ...`; the column
+in schema.sql is `ts`, and `runs` carries one row per state transition, so
+`prompt_tokens IS NOT NULL` is what selects the terminal row of each run.
+The 04:01:12Z warm-up run r58504bfeb64e is excluded by the ts bound:
+  r58504bfeb64e  ttft 265 ms  total 1840 ms  prompt 14467  cached 14112  uncached 355  completion 18
+
+run_id            prompt  cached uncached  compl store ttft client ttft client total  role
+rb2493759f021      14467   14112      355     60      0.659       0.661        6.334  normal
+r85d181768119      14472   14112      360    375      0.503       0.506       40.157  normal
+rc6ba68e32990      14472   14112      360    352      1.364      11.532       47.807  normal
+rdef9b8b3c457      14466   14112      354     49      0.315      18.123       23.720  normal
+r8806d6cb07e1      14465   14112      353    145      0.558       0.560       16.137  normal
+r6adc43a89a9b      14473   14112      361    132      0.563       0.565       14.820  normal
+rfbcd28676b6f      14467   14112      355     62      0.564       0.566        7.573  normal
+rba52c8190ee6      14467   14112      355    262      0.561       0.563       27.855  normal
+r983bbd79fc14      14472   14112      360     26      0.501       0.503        4.124  normal
+r00be1e195cda      14473   14112      361     63      0.567       0.569        7.219  normal
+r40b682a7d742      14468   14112      356    357      0.558       0.560       38.394  normal
+rfe7e3b96b134      14469   14112      357    485      0.307       8.704       59.762  queued
+r4e9a67b008b4      14466   14112      354    315      0.570       0.573       34.199  normal
+r8b3ebe038c80      14469   14112      357     27      0.412       4.612        7.170  normal
+r949f6d8bb55b      14466   14112      354     33      0.561       0.565        4.296  normal
+r7095d31e4cf0      14470   14112      358    284      0.497       0.499       31.039  normal
+r7fc5a17d57b3      14467   14112      355    330      0.408       1.459       36.493  normal
+rcb00a5c05a65      14467   14112      355    258      0.401       6.894       34.177  normal
+
+n = 18 runs with a usage block (18 of the 20; the two aborted runs never
+    reached a terminal usage row: the turn-7 user abort and the
+    queue-age-cap abort r04b8807e8fb0)
+
+uncached (prompt - cached)  p50 355.5   min 353   max 361   mean 356.7
+prompt                      p50 14467.5   min 14465   max 14473
+cached                      p50 14112.0   min 14112   max 14112
+completion                  p50 201.5   min 26   max 485
+store-side ttft_ms          p50 0.558 s   p95 0.765 s
+
+The r8 reference: uncached p50 898, cached p50 14,112, TTFT p50 1.013 s.
+Cached p50 is identical (14,112) because both align the stable prefix to
+the same 1,600-token boundary at 14,400 tokens; the uncached count is
+smaller here because the brain's volatile tail is ~355 tokens against
+r8's 500-token synthetic tail plus its unaligned remainder.

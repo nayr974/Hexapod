@@ -1,0 +1,1060 @@
+"""Conformance tests for `docs/contracts/model-gateway.md`.
+
+The contract's own "Conformance tests" section names five cases; the rest of
+the document names a dozen more (the invariants, the error table, the two
+non-streaming methods, the ledger row). Every one of them is a test here,
+named after the sentence it comes from.
+
+The stub is a real OpenAI-compatible HTTP server: FastAPI on uvicorn, two
+instances on free ports, one per tier, each recording the requests it saw and
+able to stall, fail, or stream a scripted SSE transcript. That is deliberate
+-- the gateway's job is httpx behaviour (streams, timeouts, aborts), and a
+mocked transport would test the mock.
+
+`test_live_smoke` is the exception: it talks to the real engines on loopback
+and is marked `live`. It runs when `--live` is given or when both tiers
+answer `/health`, and appends its numbers to `bench/08/gateway-live.txt`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import socket
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+import uvicorn
+from brain.gateway import (
+    BadJson,
+    Completion,
+    CompletionRequest,
+    DeadlineExceeded,
+    EngineError,
+    GatewayConfig,
+    ImageLimitExceeded,
+    InMemoryLedger,
+    JsonRequest,
+    ModelGateway,
+    ReasoningDelta,
+    TextDelta,
+    TierConfig,
+    TierUnavailable,
+    ToolCallDelta,
+    TurnRequest,
+    UsageDelta,
+    store_ledger_sink,
+)
+from brain.gateway.gateway import _timeout
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+LIVE_OUT = Path(
+    os.environ.get("HEXAPOD_GATEWAY_LIVE_OUT", REPO_ROOT / "bench/08/gateway-live.txt")
+)
+
+
+# --------------------------------------------------------------------------
+# the stub engine
+# --------------------------------------------------------------------------
+
+
+def chunk(**delta: Any) -> dict[str, Any]:
+    return {
+        "id": "chatcmpl-stub",
+        "object": "chat.completion.chunk",
+        "model": "stub",
+        "choices": [{"index": 0, "delta": delta, "finish_reason": None}],
+    }
+
+
+def finish_chunk(reason: str = "stop") -> dict[str, Any]:
+    return {
+        "id": "chatcmpl-stub",
+        "object": "chat.completion.chunk",
+        "model": "stub",
+        "choices": [{"index": 0, "delta": {}, "finish_reason": reason}],
+    }
+
+
+def usage_chunk(prompt: int = 1600, cached: int = 1536, completion: int = 7) -> dict[str, Any]:
+    return {
+        "id": "chatcmpl-stub",
+        "object": "chat.completion.chunk",
+        "model": "stub",
+        "choices": [],
+        "usage": {
+            "prompt_tokens": prompt,
+            "completion_tokens": completion,
+            "total_tokens": prompt + completion,
+            "prompt_tokens_details": {"cached_tokens": cached, "multimodal_tokens": None},
+        },
+    }
+
+
+def default_script() -> list[dict[str, Any]]:
+    return [
+        chunk(role="assistant", content=""),
+        chunk(content="Hello"),
+        chunk(content=", "),
+        chunk(content="Ryan."),
+        finish_chunk("stop"),
+        usage_chunk(),
+    ]
+
+
+def tool_call_script() -> list[dict[str, Any]]:
+    return [
+        chunk(role="assistant", content=""),
+        chunk(content="Checking."),
+        chunk(
+            tool_calls=[
+                {
+                    "index": 0,
+                    "id": "chatcmpl-tool-92f3efacbd406137",
+                    "type": "function",
+                    "function": {"name": "get_weather", "arguments": ""},
+                }
+            ]
+        ),
+        chunk(tool_calls=[{"index": 0, "function": {"arguments": '{"city": "Cal'}}]),
+        chunk(tool_calls=[{"index": 0, "function": {"arguments": 'gary"}'}}]),
+        finish_chunk("tool_calls"),
+        usage_chunk(prompt=311, cached=0, completion=40),
+    ]
+
+
+def completion_body(
+    text: str = "Hi.", finish: str = "stop", prompt: int = 20, cached: int = 0, completion: int = 5
+) -> dict[str, Any]:
+    return {
+        "id": "chatcmpl-stub",
+        "object": "chat.completion",
+        "model": "stub",
+        "choices": [
+            {
+                "index": 0,
+                "message": {"role": "assistant", "content": text, "reasoning": None},
+                "finish_reason": finish,
+            }
+        ],
+        "usage": {
+            "prompt_tokens": prompt,
+            "completion_tokens": completion,
+            "total_tokens": prompt + completion,
+            "prompt_tokens_details": {"cached_tokens": cached, "multimodal_tokens": None},
+        },
+    }
+
+
+@dataclass
+class StubState:
+    requests: list[dict[str, Any]] = field(default_factory=list)
+    script: list[dict[str, Any]] = field(default_factory=default_script)
+    completion: dict[str, Any] = field(default_factory=completion_body)
+    chunk_delay_s: float = 0.0
+    response_delay_s: float = 0.0
+    status: int = 200
+    error_body: str = ""
+    health_status: int = 200
+    streams_completed: int = 0
+    streams_aborted: int = 0
+
+    def reset(self) -> None:
+        self.requests.clear()
+        self.script = default_script()
+        self.completion = completion_body()
+        self.chunk_delay_s = 0.0
+        self.response_delay_s = 0.0
+        self.status = 200
+        self.error_body = ""
+        self.health_status = 200
+        self.streams_completed = 0
+        self.streams_aborted = 0
+
+    @property
+    def last(self) -> dict[str, Any]:
+        return self.requests[-1]
+
+
+def build_app(state: StubState) -> FastAPI:
+    app = FastAPI()
+
+    @app.get("/health")
+    async def health() -> PlainTextResponse:
+        return PlainTextResponse("ok", status_code=state.health_status)
+
+    @app.post("/v1/chat/completions")
+    async def chat(request: Request) -> Any:
+        body = await request.json()
+        state.requests.append({"body": body, "headers": dict(request.headers)})
+        if state.status != 200:
+            return PlainTextResponse(state.error_body, status_code=state.status)
+        if state.response_delay_s:
+            await asyncio.sleep(state.response_delay_s)
+        if not body.get("stream"):
+            return JSONResponse(state.completion)
+
+        async def sse() -> Any:
+            done = False
+            try:
+                for item in state.script:
+                    if state.chunk_delay_s:
+                        await asyncio.sleep(state.chunk_delay_s)
+                    yield f"data: {json.dumps(item)}\n\n"
+                yield "data: [DONE]\n\n"
+                done = True
+            finally:
+                if done:
+                    state.streams_completed += 1
+                else:
+                    state.streams_aborted += 1
+
+        return StreamingResponse(sse(), media_type="text/event-stream")
+
+    return app
+
+
+class StubServer:
+    def __init__(self) -> None:
+        self.state = StubState()
+        self.port = _free_port()
+        config = uvicorn.Config(
+            build_app(self.state),
+            host="127.0.0.1",
+            port=self.port,
+            log_level="error",
+            lifespan="off",
+        )
+        self.server = uvicorn.Server(config)
+        self.thread = threading.Thread(target=self.server.run, daemon=True)
+
+    @property
+    def base_url(self) -> str:
+        return f"http://127.0.0.1:{self.port}"
+
+    def start(self) -> None:
+        self.thread.start()
+        deadline = time.monotonic() + 15
+        while not self.server.started and time.monotonic() < deadline:
+            time.sleep(0.02)
+        if not self.server.started:  # pragma: no cover - the box is broken
+            raise RuntimeError("stub engine did not start")
+
+    def stop(self) -> None:
+        self.server.should_exit = True
+        self.thread.join(timeout=10)
+
+
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+@dataclass
+class Stubs:
+    a: StubServer
+    b: StubServer
+
+    def config(self, *, connect_timeout_s: float = 2.0, api_key: str = "") -> GatewayConfig:
+        return GatewayConfig(
+            a=TierConfig(
+                base_url=self.a.base_url,
+                served_model_name="tier-a",
+                api_key=api_key,
+                connect_timeout_s=connect_timeout_s,
+            ),
+            b=TierConfig(
+                base_url=self.b.base_url,
+                served_model_name="tier-b",
+                api_key=api_key,
+                connect_timeout_s=connect_timeout_s,
+            ),
+        )
+
+
+@pytest.fixture(scope="module")
+def servers() -> Any:
+    stubs = Stubs(a=StubServer(), b=StubServer())
+    stubs.a.start()
+    stubs.b.start()
+    try:
+        yield stubs
+    finally:
+        stubs.a.stop()
+        stubs.b.stop()
+
+
+@pytest.fixture
+def stubs(servers: Stubs) -> Stubs:
+    servers.a.state.reset()
+    servers.b.state.reset()
+    return servers
+
+
+def make_gateway(stubs: Stubs, **kwargs: Any) -> ModelGateway:
+    # `is None`, not `or`: an empty InMemoryLedger is falsy (it has __len__).
+    ledger = kwargs.pop("ledger", None)
+    if ledger is None:
+        ledger = InMemoryLedger()
+    return ModelGateway(stubs.config(**kwargs), ledger=ledger)
+
+
+def turn(**kwargs: Any) -> TurnRequest:
+    base: dict[str, Any] = {
+        "tier": "a",
+        "priority": 0,
+        "deadline_s": None,
+        "messages": [{"role": "user", "content": "hello"}],
+        "max_tokens": 150,
+    }
+    base.update(kwargs)
+    return TurnRequest(**base)
+
+
+def completion(**kwargs: Any) -> CompletionRequest:
+    base: dict[str, Any] = {
+        "tier": "a",
+        "priority": 1,
+        "deadline_s": None,
+        "messages": [{"role": "user", "content": "hello"}],
+        "max_tokens": 24,
+    }
+    base.update(kwargs)
+    return CompletionRequest(**base)
+
+
+def json_request(**kwargs: Any) -> JsonRequest:
+    base: dict[str, Any] = {
+        "tier": "b",
+        "priority": 1,
+        "deadline_s": None,
+        "messages": [{"role": "user", "content": "verdict?"}],
+        "schema": {
+            "type": "object",
+            "properties": {"verdict": {"type": "string"}},
+            "required": ["verdict"],
+        },
+        "max_tokens": 24,
+    }
+    base.update(kwargs)
+    return JsonRequest(**base)
+
+
+async def drain(gw: ModelGateway, req: TurnRequest) -> list[Any]:
+    return [delta async for delta in gw.stream_turn(req)]
+
+
+# --------------------------------------------------------------------------
+# "every call carries priority"
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method", ["stream_turn", "complete", "complete_json"])
+@pytest.mark.parametrize("priority", [0, 1, 2])
+async def test_every_call_forwards_priority(stubs: Stubs, method: str, priority: int) -> None:
+    stubs.b.state.completion = completion_body(text='{"verdict": "SILENT"}')
+    async with make_gateway(stubs) as gw:
+        if method == "stream_turn":
+            await drain(gw, turn(priority=priority))
+            state = stubs.a.state
+        elif method == "complete":
+            await gw.complete(completion(priority=priority))
+            state = stubs.a.state
+        else:
+            await gw.complete_json(json_request(priority=priority))
+            state = stubs.b.state
+    assert state.last["body"]["priority"] == priority
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tier", ["a", "b"])
+async def test_priority_is_forwarded_on_both_tiers(stubs: Stubs, tier: str) -> None:
+    async with make_gateway(stubs) as gw:
+        await drain(gw, turn(tier=tier, priority=2))
+    state = stubs.a.state if tier == "a" else stubs.b.state
+    assert state.last["body"]["priority"] == 2
+
+
+# --------------------------------------------------------------------------
+# "thinking maps to the template kwarg"
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("thinking", [False, True])
+async def test_thinking_maps_to_chat_template_kwargs(stubs: Stubs, thinking: bool) -> None:
+    async with make_gateway(stubs) as gw:
+        await drain(gw, turn(thinking=thinking))
+    assert stubs.a.state.last["body"]["chat_template_kwargs"] == {"enable_thinking": thinking}
+
+
+@pytest.mark.asyncio
+async def test_thinking_defaults_to_off(stubs: Stubs) -> None:
+    async with make_gateway(stubs) as gw:
+        await gw.complete(completion())
+    assert stubs.a.state.last["body"]["chat_template_kwargs"] == {"enable_thinking": False}
+
+
+# --------------------------------------------------------------------------
+# "images are capped at four"
+# --------------------------------------------------------------------------
+
+
+def image_messages(n: int) -> list[dict[str, Any]]:
+    parts: list[dict[str, Any]] = [{"type": "text", "text": "what is in these?"}]
+    parts += [
+        {"type": "image_url", "image_url": {"url": f"data:image/png;base64,AAAA{i}"}}
+        for i in range(n)
+    ]
+    return [{"role": "user", "content": parts}]
+
+
+@pytest.mark.asyncio
+async def test_four_images_are_sent(stubs: Stubs) -> None:
+    async with make_gateway(stubs) as gw:
+        await drain(gw, turn(messages=image_messages(4)))
+    assert len(stubs.a.state.requests) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method", ["stream_turn", "complete", "complete_json"])
+async def test_a_fifth_image_is_rejected_before_sending(stubs: Stubs, method: str) -> None:
+    messages = image_messages(5)
+    async with make_gateway(stubs) as gw:
+        with pytest.raises(ImageLimitExceeded) as caught:
+            if method == "stream_turn":
+                await drain(gw, turn(messages=messages))
+            elif method == "complete":
+                await gw.complete(completion(messages=messages))
+            else:
+                await gw.complete_json(json_request(tier="a", messages=messages))
+    assert caught.value.count == 5
+    assert caught.value.limit == 4
+    assert stubs.a.state.requests == []
+
+
+# --------------------------------------------------------------------------
+# stream_turn against a recorded SSE transcript
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_stream_turn_yields_text_deltas_in_order(stubs: Stubs) -> None:
+    async with make_gateway(stubs) as gw:
+        deltas = await drain(gw, turn())
+    texts = [d.text for d in deltas if isinstance(d, TextDelta)]
+    assert texts == ["Hello", ", ", "Ryan."]
+
+
+@pytest.mark.asyncio
+async def test_stream_turn_emits_on_every_chunk_and_does_not_buffer(stubs: Stubs) -> None:
+    stubs.a.state.script = [chunk(content=c) for c in "abcdef"] + [finish_chunk(), usage_chunk()]
+    async with make_gateway(stubs) as gw:
+        deltas = await drain(gw, turn())
+    assert [d.text for d in deltas if isinstance(d, TextDelta)] == list("abcdef")
+
+
+@pytest.mark.asyncio
+async def test_stream_turn_assembles_one_tool_call(stubs: Stubs) -> None:
+    stubs.a.state.script = tool_call_script()
+    async with make_gateway(stubs) as gw:
+        tools = [{"type": "function", "function": {"name": "get_weather"}}]
+        deltas = await drain(gw, turn(tools=tools))
+    calls = [d for d in deltas if isinstance(d, ToolCallDelta)]
+    assert len(calls) == 1
+    assert calls[0].id == "chatcmpl-tool-92f3efacbd406137"
+    assert calls[0].name == "get_weather"
+    assert json.loads(calls[0].arguments_json) == {"city": "Calgary"}
+    assert stubs.a.state.last["body"]["tools"][0]["function"]["name"] == "get_weather"
+
+
+@pytest.mark.asyncio
+async def test_stream_turn_yields_one_final_usage_with_cached_tokens(stubs: Stubs) -> None:
+    async with make_gateway(stubs) as gw:
+        deltas = await drain(gw, turn())
+    usages = [d for d in deltas if isinstance(d, UsageDelta)]
+    assert len(usages) == 1
+    assert deltas[-1] is usages[0]
+    assert (usages[0].prompt_tokens, usages[0].cached_tokens, usages[0].completion_tokens) == (
+        1600,
+        1536,
+        7,
+    )
+    assert stubs.a.state.last["body"]["stream_options"] == {"include_usage": True}
+
+
+@pytest.mark.asyncio
+async def test_cached_tokens_is_none_without_prompt_tokens_details(stubs: Stubs) -> None:
+    """`--enable-prompt-tokens-details` off (task 01): the field is None."""
+    last = usage_chunk()
+    last["usage"].pop("prompt_tokens_details")
+    stubs.a.state.script = [chunk(content="hi"), finish_chunk(), last]
+    async with make_gateway(stubs) as gw:
+        deltas = await drain(gw, turn())
+    assert deltas[-1].cached_tokens is None
+    assert deltas[-1].prompt_tokens == 1600
+
+
+@pytest.mark.asyncio
+async def test_stream_turn_yields_reasoning_deltas(stubs: Stubs) -> None:
+    stubs.a.state.script = [
+        chunk(reasoning_content="thinking "),
+        chunk(reasoning_content="about it"),
+        chunk(content="Yes."),
+        finish_chunk(),
+        usage_chunk(),
+    ]
+    async with make_gateway(stubs) as gw:
+        deltas = await drain(gw, turn(thinking=True))
+    assert [d.text for d in deltas if isinstance(d, ReasoningDelta)] == ["thinking ", "about it"]
+    assert [d.text for d in deltas if isinstance(d, TextDelta)] == ["Yes."]
+
+
+@pytest.mark.asyncio
+async def test_stream_turn_still_yields_usage_when_the_engine_sends_none(stubs: Stubs) -> None:
+    stubs.a.state.script = [chunk(content="hi"), finish_chunk()]
+    async with make_gateway(stubs) as gw:
+        deltas = await drain(gw, turn())
+    assert isinstance(deltas[-1], UsageDelta)
+    assert deltas[-1].prompt_tokens is None
+
+
+# --------------------------------------------------------------------------
+# deadlines and cancellation
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_deadline_of_0_05_raises_deadline_exceeded_and_closes_the_connection(
+    stubs: Stubs,
+) -> None:
+    stubs.a.state.chunk_delay_s = 1.0
+    started = time.monotonic()
+    async with make_gateway(stubs) as gw:
+        with pytest.raises(DeadlineExceeded) as caught:
+            await drain(gw, turn(deadline_s=0.05))
+    assert caught.value.deadline_s == 0.05
+    assert time.monotonic() - started < 1.0
+    await _wait_for(lambda: stubs.a.state.streams_aborted == 1)
+    assert stubs.a.state.streams_completed == 0
+
+
+@pytest.mark.asyncio
+async def test_complete_raises_deadline_exceeded(stubs: Stubs) -> None:
+    stubs.a.state.response_delay_s = 1.0
+    async with make_gateway(stubs) as gw:
+        with pytest.raises(DeadlineExceeded):
+            await gw.complete(completion(deadline_s=0.05))
+
+
+@pytest.mark.asyncio
+async def test_closing_the_iterator_mid_stream_closes_the_http_stream(stubs: Stubs) -> None:
+    """`chat.abort`: the caller closes the iterator, the gateway aborts."""
+    stubs.a.state.chunk_delay_s = 0.05
+    stubs.a.state.script = [chunk(content=f"{i} ") for i in range(200)]
+    stubs.a.state.script += [finish_chunk(), usage_chunk()]
+    async with make_gateway(stubs) as gw:
+        stream = gw.stream_turn(turn())
+        first = await stream.__anext__()
+        assert isinstance(first, TextDelta)
+        await stream.aclose()
+        await _wait_for(lambda: stubs.a.state.streams_aborted == 1)
+        assert stubs.a.state.streams_completed == 0
+        # the pool is reusable straight afterwards
+        deltas = await drain(gw, turn(messages=[{"role": "user", "content": "again"}]))
+    assert isinstance(deltas[-1], UsageDelta)
+
+
+@pytest.mark.asyncio
+async def test_an_aborted_stream_still_writes_its_ledger_row(stubs: Stubs) -> None:
+    stubs.a.state.chunk_delay_s = 0.05
+    stubs.a.state.script = [chunk(content=f"{i} ") for i in range(200)]
+    stubs.a.state.script += [finish_chunk(), usage_chunk()]
+    ledger = InMemoryLedger()
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        stream = gw.stream_turn(turn(tags={"turn_id": "t-1"}))
+        await stream.__anext__()
+        await stream.aclose()
+    assert len(ledger) == 1
+    assert ledger.rows[0]["error"] == "GeneratorExit"
+    assert ledger.rows[0]["tags"] == {"turn_id": "t-1"}
+
+
+# --------------------------------------------------------------------------
+# the error table
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method", ["stream_turn", "complete", "complete_json"])
+async def test_a_refused_connection_raises_tier_unavailable_within_connect_timeout(
+    stubs: Stubs, method: str
+) -> None:
+    dead = GatewayConfig(
+        a=TierConfig(
+            base_url=f"http://127.0.0.1:{_free_port()}",
+            served_model_name="tier-a",
+            connect_timeout_s=1.0,
+        ),
+        b=stubs.config().b,
+    )
+    started = time.monotonic()
+    async with ModelGateway(dead) as gw:
+        with pytest.raises(TierUnavailable) as caught:
+            if method == "stream_turn":
+                await drain(gw, turn())
+            elif method == "complete":
+                await gw.complete(completion())
+            else:
+                await gw.complete_json(json_request(tier="a"))
+    assert caught.value.tier == "a"
+    assert time.monotonic() - started < 1.0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [400, 404, 500, 503])
+@pytest.mark.parametrize("method", ["stream_turn", "complete"])
+async def test_http_4xx_and_5xx_raise_engine_error_with_the_body(
+    stubs: Stubs, status: int, method: str
+) -> None:
+    stubs.a.state.status = status
+    stubs.a.state.error_body = '{"error": "no such model"}'
+    async with make_gateway(stubs) as gw:
+        with pytest.raises(EngineError) as caught:
+            if method == "stream_turn":
+                await drain(gw, turn())
+            else:
+                await gw.complete(completion())
+    assert caught.value.status_code == status
+    assert "no such model" in caught.value.body
+    assert caught.value.tier == "a"
+
+
+@pytest.mark.asyncio
+async def test_complete_json_raises_bad_json_with_the_raw_text_and_does_not_retry(
+    stubs: Stubs,
+) -> None:
+    stubs.b.state.completion = completion_body(text="Sure! Here you go: {verdict")
+    async with make_gateway(stubs) as gw:
+        with pytest.raises(BadJson) as caught:
+            await gw.complete_json(json_request())
+    assert caught.value.raw == "Sure! Here you go: {verdict"
+    assert len(stubs.b.state.requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_complete_json_rejects_json_that_is_not_an_object(stubs: Stubs) -> None:
+    stubs.b.state.completion = completion_body(text="[1, 2, 3]")
+    async with make_gateway(stubs) as gw:
+        with pytest.raises(BadJson):
+            await gw.complete_json(json_request())
+
+
+# --------------------------------------------------------------------------
+# complete and complete_json
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_complete_returns_text_usage_and_finish_reason(stubs: Stubs) -> None:
+    stubs.a.state.completion = completion_body(
+        text="A red square.", finish="length", prompt=311, cached=256, completion=40
+    )
+    async with make_gateway(stubs) as gw:
+        got = await gw.complete(completion())
+    assert isinstance(got, Completion)
+    assert got.text == "A red square."
+    assert got.finish_reason == "length"
+    assert (got.usage.prompt_tokens, got.usage.cached_tokens, got.usage.completion_tokens) == (
+        311,
+        256,
+        40,
+    )
+    assert stubs.a.state.last["body"].get("stream") is None
+
+
+@pytest.mark.asyncio
+async def test_complete_json_sends_the_schema_and_returns_the_parsed_object(stubs: Stubs) -> None:
+    stubs.b.state.completion = completion_body(text='{"verdict": "RESPOND"}')
+    async with make_gateway(stubs) as gw:
+        got = await gw.complete_json(json_request())
+    assert got == {"verdict": "RESPOND"}
+    fmt = stubs.b.state.last["body"]["response_format"]
+    assert fmt["type"] == "json_schema"
+    assert fmt["json_schema"]["schema"]["required"] == ["verdict"]
+
+
+# --------------------------------------------------------------------------
+# the invariants
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_messages_are_never_rewritten_reordered_or_truncated(stubs: Stubs) -> None:
+    messages = [
+        {"role": "system", "content": "stable prefix"},
+        {"role": "user", "content": "volatile tail"},
+        {"role": "assistant", "content": "earlier reply"},
+        {"role": "user", "content": "now"},
+    ]
+    async with make_gateway(stubs) as gw:
+        await drain(gw, turn(messages=messages))
+    assert stubs.a.state.last["body"]["messages"] == messages
+
+
+@pytest.mark.asyncio
+async def test_prefix_id_and_tags_are_never_sent_to_the_engine(stubs: Stubs) -> None:
+    async with make_gateway(stubs) as gw:
+        await drain(gw, turn(prefix_id="interactive-v0", tags={"consumer": "turn", "job": "chat"}))
+    body = stubs.a.state.last["body"]
+    assert "prefix_id" not in body
+    assert "tags" not in body
+    assert "interactive-v0" not in json.dumps(body)
+
+
+@pytest.mark.asyncio
+async def test_one_pool_per_tier_and_no_request_reaches_the_other_tier(stubs: Stubs) -> None:
+    async with make_gateway(stubs) as gw:
+        await drain(gw, turn(tier="a"))
+        await gw.complete(completion(tier="b"))
+        assert gw.client("a") is not gw.client("b")
+        assert gw.client("a") is gw.client("a")
+    assert len(stubs.a.state.requests) == 1
+    assert len(stubs.b.state.requests) == 1
+    assert stubs.a.state.last["body"]["model"] == "tier-a"
+    assert stubs.b.state.last["body"]["model"] == "tier-b"
+
+
+@pytest.mark.asyncio
+async def test_an_unknown_tier_is_refused(stubs: Stubs) -> None:
+    async with make_gateway(stubs) as gw:
+        with pytest.raises(ValueError, match="unknown tier"):
+            await gw.complete(completion(tier="c"))
+
+
+def test_timeouts_are_the_callers_deadline_never_a_library_default() -> None:
+    cfg = TierConfig(
+        base_url="http://127.0.0.1:8000", served_model_name="tier-a", connect_timeout_s=0.7
+    )
+    bounded = _timeout(cfg, 3.5)
+    assert (bounded.read, bounded.write, bounded.connect) == (3.5, 3.5, 0.7)
+    unbounded = _timeout(cfg, None)
+    assert (unbounded.read, unbounded.write) == (None, None)
+    assert unbounded.connect == 0.7
+
+
+@pytest.mark.asyncio
+async def test_the_pools_own_timeout_has_no_read_default(stubs: Stubs) -> None:
+    async with make_gateway(stubs, connect_timeout_s=0.9) as gw:
+        assert gw.client("a").timeout.read is None
+        assert gw.client("a").timeout.connect == 0.9
+
+
+@pytest.mark.asyncio
+async def test_a_slow_stream_with_no_deadline_is_not_cut_off(stubs: Stubs) -> None:
+    stubs.a.state.chunk_delay_s = 0.4
+    stubs.a.state.script = [chunk(content="slow"), finish_chunk(), usage_chunk()]
+    async with make_gateway(stubs) as gw:
+        deltas = await drain(gw, turn(deadline_s=None))
+    assert [d.text for d in deltas if isinstance(d, TextDelta)] == ["slow"]
+
+
+@pytest.mark.asyncio
+async def test_an_api_key_is_sent_as_a_bearer_header(stubs: Stubs) -> None:
+    async with make_gateway(stubs, api_key="loopback-token") as gw:
+        await drain(gw, turn())
+    assert stubs.a.state.last["headers"]["authorization"] == "Bearer loopback-token"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status,expected", [(200, True), (503, False)])
+async def test_health_reports_the_tier(stubs: Stubs, status: int, expected: bool) -> None:
+    stubs.a.state.health_status = status
+    async with make_gateway(stubs) as gw:
+        assert await gw.health("a") is expected
+
+
+@pytest.mark.asyncio
+async def test_health_is_false_when_the_tier_is_refused() -> None:
+    cfg = GatewayConfig(
+        a=TierConfig(
+            base_url=f"http://127.0.0.1:{_free_port()}",
+            served_model_name="tier-a",
+            connect_timeout_s=0.5,
+        ),
+        b=GatewayConfig.default().b,
+    )
+    async with ModelGateway(cfg) as gw:
+        assert await gw.health("a") is False
+
+
+def test_configuration_comes_from_the_five_contract_names() -> None:
+    cfg = GatewayConfig.from_mapping(
+        {
+            "gateway.tier_a.base_url": "http://127.0.0.1:9000/v1",
+            "gateway.tier_a.connect_timeout_s": "1.5",
+            "gateway.tier_b.served_model_name": "tier-b",
+        }
+    )
+    assert cfg.a.chat_url == "http://127.0.0.1:9000/v1/chat/completions"
+    assert cfg.a.health_url == "http://127.0.0.1:9000/health"
+    assert cfg.a.connect_timeout_s == 1.5
+    assert cfg.b.base_url == "http://127.0.0.1:8004"
+    assert GatewayConfig.default().a.base_url == "http://127.0.0.1:8000"
+
+
+# --------------------------------------------------------------------------
+# the ledger row
+# --------------------------------------------------------------------------
+
+LEDGER_FIELDS = {
+    "ts",
+    "method",
+    "tier",
+    "priority",
+    "prefix_id",
+    "deadline_s",
+    "ttft_ms",
+    "total_ms",
+    "prompt_tokens",
+    "cached_tokens",
+    "completion_tokens",
+    "finish_reason",
+    "error",
+    "error_message",
+    "tags",
+}
+
+
+@pytest.mark.asyncio
+async def test_a_streamed_call_writes_one_ledger_row_with_every_contract_field(
+    stubs: Stubs,
+) -> None:
+    ledger = InMemoryLedger()
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        req = turn(prefix_id="interactive-v0", deadline_s=30.0, tags={"consumer": "turn"})
+        await drain(gw, req)
+    assert len(ledger) == 1
+    row = ledger.rows[0]
+    assert set(row) == LEDGER_FIELDS
+    assert row["method"] == "stream_turn"
+    assert row["tier"] == "a"
+    assert row["priority"] == 0
+    assert row["prefix_id"] == "interactive-v0"
+    assert row["deadline_s"] == 30.0
+    assert row["ttft_ms"] is not None and row["ttft_ms"] > 0
+    assert row["total_ms"] >= row["ttft_ms"]
+    assert (row["prompt_tokens"], row["cached_tokens"], row["completion_tokens"]) == (1600, 1536, 7)
+    assert row["finish_reason"] == "stop"
+    assert row["error"] is None
+    assert row["tags"] == {"consumer": "turn"}
+
+
+@pytest.mark.asyncio
+async def test_the_ledger_row_is_written_by_the_time_the_usage_delta_arrives(
+    stubs: Stubs,
+) -> None:
+    """A consumer may stop at the usage delta; the row is already written."""
+    ledger = InMemoryLedger()
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        stream = gw.stream_turn(turn())
+        async for delta in stream:
+            if isinstance(delta, UsageDelta):
+                break
+        assert len(ledger) == 1
+        assert ledger.rows[0]["error"] is None
+        await stream.aclose()
+    assert len(ledger) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method", ["complete", "complete_json"])
+async def test_a_non_streaming_call_writes_one_ledger_row(stubs: Stubs, method: str) -> None:
+    stubs.b.state.completion = completion_body(text='{"verdict": "SILENT"}', prompt=300, cached=128)
+    ledger = InMemoryLedger()
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        if method == "complete":
+            await gw.complete(completion(tier="b", priority=1))
+        else:
+            await gw.complete_json(json_request(priority=1))
+    assert len(ledger) == 1
+    row = ledger.rows[0]
+    assert row["method"] == method
+    assert row["tier"] == "b"
+    assert (row["prompt_tokens"], row["cached_tokens"]) == (300, 128)
+    assert row["error"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "make_failure,error_class",
+    [
+        ("status", "EngineError"),
+        ("deadline", "DeadlineExceeded"),
+    ],
+)
+async def test_a_failed_call_writes_a_ledger_row_naming_the_error_class(
+    stubs: Stubs, make_failure: str, error_class: str
+) -> None:
+    ledger = InMemoryLedger()
+    if make_failure == "status":
+        stubs.a.state.status = 500
+        stubs.a.state.error_body = "boom"
+        req = turn()
+    else:
+        stubs.a.state.chunk_delay_s = 1.0
+        req = turn(deadline_s=0.05)
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        with pytest.raises(Exception):  # noqa: B017 - the class is the assertion below
+            await drain(gw, req)
+    assert len(ledger) == 1
+    assert ledger.rows[0]["error"] == error_class
+    assert ledger.rows[0]["total_ms"] > 0
+
+
+@pytest.mark.asyncio
+async def test_a_ledger_sink_that_raises_never_breaks_a_call(stubs: Stubs) -> None:
+    class Angry:
+        def write(self, row: dict[str, Any]) -> None:
+            raise RuntimeError("the store is closed")
+
+    async with ModelGateway(stubs.config(), ledger=Angry()) as gw:
+        deltas = await drain(gw, turn())
+    assert isinstance(deltas[-1], UsageDelta)
+
+
+@pytest.mark.asyncio
+async def test_store_ledger_sink_appends_through_the_store_contract(stubs: Stubs) -> None:
+    class FakeStore:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, dict[str, Any], str]] = []
+
+        def append(self, table: str, value: dict[str, Any], *, writer: str) -> int:
+            self.calls.append((table, value, writer))
+            return len(self.calls)
+
+    store = FakeStore()
+    async with ModelGateway(stubs.config(), ledger=store_ledger_sink(store)) as gw:
+        await drain(gw, turn())
+    assert len(store.calls) == 1
+    table, value, writer = store.calls[0]
+    assert (table, writer) == ("ledger", "model_gateway")
+    assert value["source"] == "model_gateway"
+    assert json.loads(value["json"])["method"] == "stream_turn"
+
+
+# --------------------------------------------------------------------------
+# helpers
+# --------------------------------------------------------------------------
+
+
+async def _wait_for(predicate: Any, timeout: float = 5.0) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return
+        await asyncio.sleep(0.02)
+    raise AssertionError("condition not reached within the timeout")
+
+
+# --------------------------------------------------------------------------
+# the live smoke test
+# --------------------------------------------------------------------------
+
+LIVE_TIERS = {
+    "a": ("http://127.0.0.1:8000", "tier-a"),
+    "b": ("http://127.0.0.1:8004", "tier-b"),
+}
+
+
+def _tiers_are_up() -> bool:
+    for base, _ in LIVE_TIERS.values():
+        try:
+            if httpx.get(f"{base}/health", timeout=2.0).status_code != 200:
+                return False
+        except httpx.HTTPError:
+            return False
+    return True
+
+
+@pytest.mark.live
+@pytest.mark.asyncio
+async def test_live_smoke(request: pytest.FixtureRequest) -> None:
+    """One 20-token completion on each tier, TTFT and `usage` recorded.
+
+    Runs when `--live` is given or when both tiers answer `/health`; skipped
+    otherwise. Numbers go to `bench/08/gateway-live.txt`.
+    """
+    if not request.config.getoption("--live") and not _tiers_are_up():
+        pytest.skip("tiers on :8000 and :8004 are not answering /health; pass --live to force")
+
+    config = GatewayConfig(
+        a=TierConfig(base_url=LIVE_TIERS["a"][0], served_model_name=LIVE_TIERS["a"][1]),
+        b=TierConfig(base_url=LIVE_TIERS["b"][0], served_model_name=LIVE_TIERS["b"][1]),
+    )
+    ledger = InMemoryLedger()
+    lines = [
+        f"# gateway live smoke, {time.strftime('%Y-%m-%dT%H:%M:%S%z')}",
+        "# tests/contract/test_model_gateway.py::test_live_smoke",
+        "# one 20-token streamed completion per tier, priority 0, thinking off.",
+    ]
+    async with ModelGateway(config, ledger=ledger) as gw:
+        for tier in ("a", "b"):
+            assert await gw.health(tier) is True
+            req = TurnRequest(
+                tier=tier,
+                priority=0,
+                deadline_s=30.0,
+                prefix_id=f"live-smoke-{tier}",
+                thinking=False,
+                tags={"consumer": "test_live_smoke"},
+                messages=[
+                    {"role": "system", "content": "You are a robot. Answer in one short sentence."},
+                    {"role": "user", "content": "Say hello and name one thing you can see."},
+                ],
+                max_tokens=20,
+                temperature=0.0,
+            )
+            started = time.monotonic()
+            ttft = None
+            text = []
+            usage = None
+            async for delta in gw.stream_turn(req):
+                if isinstance(delta, TextDelta):
+                    if ttft is None:
+                        ttft = time.monotonic() - started
+                    text.append(delta.text)
+                elif isinstance(delta, UsageDelta):
+                    usage = delta
+            total = time.monotonic() - started
+            assert usage is not None
+            assert ttft is not None
+            assert "".join(text).strip()
+            row = ledger.rows[-1]
+            lines += [
+                "",
+                f"tier {tier} ({LIVE_TIERS[tier][1]} at {LIVE_TIERS[tier][0]})",
+                f"  ttft_s              {ttft:.3f}",
+                f"  total_s             {total:.3f}",
+                f"  ledger ttft_ms      {row['ttft_ms']}",
+                f"  ledger total_ms     {row['total_ms']}",
+                f"  usage.prompt_tokens {usage.prompt_tokens}",
+                f"  usage.cached_tokens {usage.cached_tokens}",
+                f"  usage.completion_tokens {usage.completion_tokens}",
+                f"  finish_reason       {row['finish_reason']}",
+                f"  reply               {''.join(text).strip()!r}",
+            ]
+    assert len(ledger) == 2
+    LIVE_OUT.parent.mkdir(parents=True, exist_ok=True)
+    with LIVE_OUT.open("a", encoding="utf-8") as handle:
+        handle.write("\n".join(lines) + "\n")

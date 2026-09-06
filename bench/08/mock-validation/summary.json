@@ -1,0 +1,589 @@
+{
+  "config": {
+    "url": "ws://127.0.0.1:18899/robot?session=reachy",
+    "session": "reachy",
+    "schema": "/home/ryan/Repos/Hexapod/docs/contracts/body-protocol-v1.schema.json",
+    "turns_requested": 3,
+    "period_s": 8.0,
+    "abort_at": [
+      2
+    ],
+    "abort_after_deltas": 3,
+    "abort_reason": "user",
+    "queued_send_at": [
+      3
+    ],
+    "queued_send_count": 1,
+    "overheard_at": [
+      1
+    ],
+    "bind_at": [
+      1
+    ],
+    "seed": 8,
+    "speaker": "speaker_0",
+    "converge_window_s": 2.0,
+    "ack_timeout_s": 30.0,
+    "run_timeout_s": 180.0,
+    "started": "2026-09-06T03:32:50.298+00:00",
+    "ended": "2026-09-06T03:33:11.621+00:00",
+    "elapsed_s": 21.3,
+    "python": "3.12.14",
+    "host": "gx10-1",
+    "connect_error": null
+  },
+  "converge_push": {
+    "window_s": 2.0,
+    "order": [
+      "mood",
+      "mute",
+      "beeps",
+      "rest"
+    ],
+    "expected_order": [
+      "mood",
+      "mute",
+      "beeps",
+      "rest"
+    ],
+    "always_expected": [
+      "mute",
+      "beeps"
+    ],
+    "frames": [
+      {
+        "type": "mood",
+        "dominant": "curious",
+        "intensity": 0.62,
+        "valence": 0.31,
+        "arousal": 0.44
+      },
+      {
+        "type": "mute",
+        "muted": false
+      },
+      {
+        "type": "beeps",
+        "enabled": true
+      },
+      {
+        "type": "rest",
+        "depth": 0.0,
+        "resting": false,
+        "event": null,
+        "reason": ""
+      }
+    ],
+    "arrival_t_s": [
+      2.8e-05,
+      0.000491,
+      0.000758,
+      0.001026
+    ]
+  },
+  "headline": {
+    "turns_sent": 4,
+    "turns_scored": 2,
+    "ttft_p50_s": 0.352258,
+    "ttft_p95_s": 0.352911,
+    "total_p50_s": 1.056085,
+    "total_p95_s": 1.056597,
+    "ack_dt_p50_s": 0.0514,
+    "runs_seen": 4,
+    "terminals_per_run": {
+      "rc12de1b56a6f": 1,
+      "rd3fde9b5e8ae": 1,
+      "r28dad2613ccb": 1,
+      "r007ce6b09149": 1
+    },
+    "runs_with_one_terminal": 4,
+    "runs_with_extra_terminals": 0,
+    "runs_missing_terminal": 0,
+    "terminal_states": {
+      "final": 3,
+      "aborted": 1
+    },
+    "ack_shapes": {
+      "acked-with-run-id": 3,
+      "acked-on-promotion": 1
+    },
+    "schema_failures": 0,
+    "emitter_required_missing": 0,
+    "late_deltas": 0,
+    "frames_in": 44,
+    "frames_out": 7,
+    "unknown_frame_types": [],
+    "non_json_messages": 0
+  },
+  "assertions": [
+    {
+      "id": "A1",
+      "assertion": "every received frame validates against the schema",
+      "pass": true,
+      "skipped": false,
+      "detail": "0 failure(s) of 44 received"
+    },
+    {
+      "id": "A2",
+      "assertion": "no web-only frame type on /robot",
+      "pass": true,
+      "skipped": false,
+      "detail": "0 web-only frame(s): []"
+    },
+    {
+      "id": "A3",
+      "assertion": "converge push arrives first, in contract order, with mute and beeps",
+      "pass": true,
+      "skipped": false,
+      "detail": "order=['mood', 'mute', 'beeps', 'rest'] order_ok=True mute+beeps=True turn frames in the window=0"
+    },
+    {
+      "id": "A4",
+      "assertion": "every non-null ack run_id matches ^r[0-9a-f]{12}$",
+      "pass": true,
+      "skipped": false,
+      "detail": "bad: []"
+    },
+    {
+      "id": "A5",
+      "assertion": "the ack precedes every delta and the terminal of its run",
+      "pass": true,
+      "skipped": false,
+      "detail": "0 run(s) out of order: []"
+    },
+    {
+      "id": "A6",
+      "assertion": "exactly one terminal run_state per run",
+      "pass": true,
+      "skipped": false,
+      "detail": "4 run(s), one terminal each"
+    },
+    {
+      "id": "A7",
+      "assertion": "assistant_delta.seq starts at 0 and increments by one",
+      "pass": true,
+      "skipped": false,
+      "detail": "0 run(s): {}"
+    },
+    {
+      "id": "A8",
+      "assertion": "no assistant_delta after that run's terminal",
+      "pass": true,
+      "skipped": false,
+      "detail": "none"
+    },
+    {
+      "id": "A9",
+      "assertion": "every terminal state is final/silent/aborted/error",
+      "pass": true,
+      "skipped": false,
+      "detail": "{}"
+    },
+    {
+      "id": "A10",
+      "assertion": "a silent terminal implies zero deltas",
+      "pass": true,
+      "skipped": false,
+      "detail": "{}"
+    },
+    {
+      "id": "A11",
+      "assertion": "the aborted turn terminates with state 'aborted'",
+      "pass": true,
+      "skipped": false,
+      "detail": "turns not aborted: []"
+    },
+    {
+      "id": "A12",
+      "assertion": "every ack echoes the client_msg_id we sent",
+      "pass": true,
+      "skipped": false,
+      "detail": "turns: []"
+    },
+    {
+      "id": "A13",
+      "assertion": "every acked run reached a terminal",
+      "pass": true,
+      "skipped": false,
+      "detail": "runs without a terminal: []"
+    },
+    {
+      "id": "A14",
+      "assertion": "every frame we sent is schema-valid on the inbound side",
+      "pass": true,
+      "skipped": false,
+      "detail": "0 failure(s) of 7 sent"
+    },
+    {
+      "id": "A15",
+      "assertion": "chat.overheard produces no ack, no run and no reply frame",
+      "pass": true,
+      "skipped": false,
+      "detail": "turns: []"
+    },
+    {
+      "id": "A16",
+      "assertion": "chat.bind is answered with a speaker_relabel",
+      "pass": true,
+      "skipped": false,
+      "detail": "turns without a relabel: []"
+    }
+  ],
+  "assertions_failed": [],
+  "schema_failure_list": [],
+  "emitter_required_missing_list": [],
+  "late_delta_list": [],
+  "overheard_sent": [
+    {
+      "turn": 1,
+      "t": 2.356256,
+      "runs_before": 1
+    }
+  ],
+  "bind_sent": [
+    {
+      "turn": 1,
+      "t": 3.059725,
+      "relabels_before": 0
+    }
+  ],
+  "speaker_relabels": [
+    {
+      "t": 3.060462,
+      "frame": {
+        "type": "speaker_relabel",
+        "speaker": "speaker_0",
+        "label": "ryan",
+        "seq_floor": 1
+      }
+    }
+  ],
+  "ambient_frames_after_converge": [
+    {
+      "wall": "2026-09-06T03:32:53.359+00:00",
+      "t": 3.060462,
+      "frame": {
+        "type": "speaker_relabel",
+        "speaker": "speaker_0",
+        "label": "ryan",
+        "seq_floor": 1
+      }
+    }
+  ],
+  "turns": [
+    {
+      "turn": 1,
+      "role": "normal",
+      "parent_turn": null,
+      "client_msg_id": "b54169bd05884baea99a3f557e79a73d",
+      "text": "reachy listen I am thinking about moving the plant off the windowsill because the afternoon light has been scorching the leaves on one side",
+      "text_words": 24,
+      "sent_wall": "2026-09-06T03:32:52.301+00:00",
+      "sent_t": 2.002713,
+      "sent_while_runs_active": [],
+      "ack": {
+        "wall": "2026-09-06T03:32:52.352+00:00",
+        "t": 2.054104,
+        "client_msg_id": "b54169bd05884baea99a3f557e79a73d",
+        "run_id": "rc12de1b56a6f",
+        "dt_s": 0.051391
+      },
+      "ack_shape": "acked-with-run-id",
+      "run_id": "rc12de1b56a6f",
+      "ttft_s": 0.352984,
+      "total_s": 1.056654,
+      "n_deltas": 8,
+      "deltas": [
+        {
+          "seq": 0,
+          "t": 2.355697,
+          "wall": "2026-09-06T03:32:52.654+00:00",
+          "chars": 24
+        },
+        {
+          "seq": 1,
+          "t": 2.457219,
+          "wall": "2026-09-06T03:32:52.756+00:00",
+          "chars": 3
+        },
+        {
+          "seq": 2,
+          "t": 2.556439,
+          "wall": "2026-09-06T03:32:52.855+00:00",
+          "chars": 17
+        },
+        {
+          "seq": 3,
+          "t": 2.657162,
+          "wall": "2026-09-06T03:32:52.955+00:00",
+          "chars": 8
+        },
+        {
+          "seq": 4,
+          "t": 2.758757,
+          "wall": "2026-09-06T03:32:53.057+00:00",
+          "chars": 14
+        },
+        {
+          "seq": 5,
+          "t": 2.858796,
+          "wall": "2026-09-06T03:32:53.157+00:00",
+          "chars": 11
+        },
+        {
+          "seq": 6,
+          "t": 2.959393,
+          "wall": "2026-09-06T03:32:53.258+00:00",
+          "chars": 13
+        },
+        {
+          "seq": 7,
+          "t": 3.05887,
+          "wall": "2026-09-06T03:32:53.357+00:00",
+          "chars": 16
+        }
+      ],
+      "late_deltas": [],
+      "terminal": {
+        "wall": "2026-09-06T03:32:53.358+00:00",
+        "t": 3.059367,
+        "state": "final",
+        "reason": ""
+      },
+      "terminal_count": 1,
+      "abort_sent": null,
+      "notes": [
+        "chat.overheard sent mid-run: it must produce no ack, no run and no reply frame",
+        "chat.bind sent; speaker_relabel received"
+      ]
+    },
+    {
+      "turn": 2,
+      "role": "abort",
+      "parent_turn": null,
+      "client_msg_id": "d7bce3d59cf948f5b9f1f0cd0cf657a1",
+      "text": "hi there reachy what would you do differently if you had to introduce yourself to a room of people who had never met a robot before today how would you approach that",
+      "text_words": 32,
+      "sent_wall": "2026-09-06T03:32:58.301+00:00",
+      "sent_t": 8.002961,
+      "sent_while_runs_active": [],
+      "ack": {
+        "wall": "2026-09-06T03:32:58.353+00:00",
+        "t": 8.05437,
+        "client_msg_id": "d7bce3d59cf948f5b9f1f0cd0cf657a1",
+        "run_id": "rd3fde9b5e8ae",
+        "dt_s": 0.051409
+      },
+      "ack_shape": "acked-with-run-id",
+      "run_id": "rd3fde9b5e8ae",
+      "ttft_s": 0.352786,
+      "total_s": 0.654496,
+      "n_deltas": 3,
+      "deltas": [
+        {
+          "seq": 0,
+          "t": 8.355747,
+          "wall": "2026-09-06T03:32:58.654+00:00",
+          "chars": 24
+        },
+        {
+          "seq": 1,
+          "t": 8.456397,
+          "wall": "2026-09-06T03:32:58.755+00:00",
+          "chars": 3
+        },
+        {
+          "seq": 2,
+          "t": 8.557516,
+          "wall": "2026-09-06T03:32:58.856+00:00",
+          "chars": 17
+        }
+      ],
+      "late_deltas": [],
+      "terminal": {
+        "wall": "2026-09-06T03:32:58.956+00:00",
+        "t": 8.657457,
+        "state": "aborted",
+        "reason": "user"
+      },
+      "terminal_count": 1,
+      "abort_sent": {
+        "wall": "2026-09-06T03:32:58.856+00:00",
+        "t": 8.558056,
+        "after_deltas": 3,
+        "reason": "user"
+      },
+      "notes": []
+    },
+    {
+      "turn": 3,
+      "role": "queued",
+      "parent_turn": null,
+      "client_msg_id": "c74def52d9684a9094c39c93394bf670",
+      "text": "hi there reachy I keep forgetting to water the herbs on the counter and I want a way of remembering that does not involve another phone notification how would you approach that",
+      "text_words": 32,
+      "sent_wall": "2026-09-06T03:33:06.307+00:00",
+      "sent_t": 16.009095,
+      "sent_while_runs_active": [],
+      "ack": {
+        "wall": "2026-09-06T03:33:06.359+00:00",
+        "t": 16.060332,
+        "client_msg_id": "c74def52d9684a9094c39c93394bf670",
+        "run_id": "r28dad2613ccb",
+        "dt_s": 0.051237
+      },
+      "ack_shape": "acked-with-run-id",
+      "run_id": "r28dad2613ccb",
+      "ttft_s": 0.351531,
+      "total_s": 1.055516,
+      "n_deltas": 8,
+      "deltas": [
+        {
+          "seq": 0,
+          "t": 16.360626,
+          "wall": "2026-09-06T03:33:06.659+00:00",
+          "chars": 24
+        },
+        {
+          "seq": 1,
+          "t": 16.460582,
+          "wall": "2026-09-06T03:33:06.759+00:00",
+          "chars": 3
+        },
+        {
+          "seq": 2,
+          "t": 16.561837,
+          "wall": "2026-09-06T03:33:06.860+00:00",
+          "chars": 17
+        },
+        {
+          "seq": 3,
+          "t": 16.661529,
+          "wall": "2026-09-06T03:33:06.960+00:00",
+          "chars": 8
+        },
+        {
+          "seq": 4,
+          "t": 16.762493,
+          "wall": "2026-09-06T03:33:07.061+00:00",
+          "chars": 14
+        },
+        {
+          "seq": 5,
+          "t": 16.86332,
+          "wall": "2026-09-06T03:33:07.162+00:00",
+          "chars": 11
+        },
+        {
+          "seq": 6,
+          "t": 16.96419,
+          "wall": "2026-09-06T03:33:07.263+00:00",
+          "chars": 13
+        },
+        {
+          "seq": 7,
+          "t": 17.064104,
+          "wall": "2026-09-06T03:33:07.362+00:00",
+          "chars": 16
+        }
+      ],
+      "late_deltas": [],
+      "terminal": {
+        "wall": "2026-09-06T03:33:07.363+00:00",
+        "t": 17.064611,
+        "state": "final",
+        "reason": ""
+      },
+      "terminal_count": 1,
+      "abort_sent": null,
+      "notes": []
+    },
+    {
+      "turn": 3,
+      "role": "queued-second",
+      "parent_turn": 3,
+      "client_msg_id": "02183cbe975f4b82a1bc75a67a776548",
+      "text": "reachy listen what would you do differently if you had to introduce yourself to a room of people who had never met a robot before today any ideas",
+      "text_words": 28,
+      "sent_wall": "2026-09-06T03:33:06.660+00:00",
+      "sent_t": 16.361222,
+      "sent_while_runs_active": [
+        "r28dad2613ccb"
+      ],
+      "ack": {
+        "wall": "2026-09-06T03:33:07.413+00:00",
+        "t": 17.114741,
+        "client_msg_id": "02183cbe975f4b82a1bc75a67a776548",
+        "run_id": "r007ce6b09149",
+        "dt_s": 0.753519
+      },
+      "ack_shape": "acked-on-promotion",
+      "run_id": "r007ce6b09149",
+      "ttft_s": 1.053759,
+      "total_s": 1.759423,
+      "n_deltas": 8,
+      "deltas": [
+        {
+          "seq": 0,
+          "t": 17.414981,
+          "wall": "2026-09-06T03:33:07.713+00:00",
+          "chars": 24
+        },
+        {
+          "seq": 1,
+          "t": 17.515893,
+          "wall": "2026-09-06T03:33:07.814+00:00",
+          "chars": 3
+        },
+        {
+          "seq": 2,
+          "t": 17.616248,
+          "wall": "2026-09-06T03:33:07.915+00:00",
+          "chars": 17
+        },
+        {
+          "seq": 3,
+          "t": 17.717499,
+          "wall": "2026-09-06T03:33:08.016+00:00",
+          "chars": 8
+        },
+        {
+          "seq": 4,
+          "t": 17.817652,
+          "wall": "2026-09-06T03:33:08.116+00:00",
+          "chars": 14
+        },
+        {
+          "seq": 5,
+          "t": 17.918113,
+          "wall": "2026-09-06T03:33:08.216+00:00",
+          "chars": 11
+        },
+        {
+          "seq": 6,
+          "t": 18.019293,
+          "wall": "2026-09-06T03:33:08.318+00:00",
+          "chars": 13
+        },
+        {
+          "seq": 7,
+          "t": 18.120135,
+          "wall": "2026-09-06T03:33:08.418+00:00",
+          "chars": 16
+        }
+      ],
+      "late_deltas": [],
+      "terminal": {
+        "wall": "2026-09-06T03:33:08.419+00:00",
+        "t": 18.120645,
+        "state": "final",
+        "reason": ""
+      },
+      "terminal_count": 1,
+      "abort_sent": null,
+      "notes": [
+        "queued, then acked when the first run terminated: the 'acked on promotion' shape"
+      ]
+    }
+  ]
+}
