@@ -319,6 +319,12 @@ cascade, since a second box and a second station push all-up mass to 14 to
 15 kg, which takes the SM80BL femurs to their static limit and reopens the
 doubled-femur or stronger-femur question.
 
+Direction stated by Ryan on 2026-09-06, after weighing a bare board and
+after tasks 02 to 12 measured the single-box GPU contention: he wants both
+boxes on the robot, and may reconsider the hexapod base design to carry
+them. Not a decision for today; option 2 below is the intent, and the base
+sections 3 and 4 are open again where mass and runtime bind.
+
 Options, in the order they are being considered:
 
 1. **One box on the robot with the 27B; the pair at home.** When docked and
