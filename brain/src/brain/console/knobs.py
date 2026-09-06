@@ -1,0 +1,407 @@
+"""The knob catalogue, its validation, and what actually picks a change up.
+
+`docs/contracts/store.md` rule 3: "`knobs` is the only write path for tuning at
+runtime, and the console API is its only writer." `docs/contracts/console-api.md`
+adds the shape: `PUT /api/knobs/{name}` with `{"value": ...}`, "validated
+against `type`, `min`, `max`, `choices`; 422 with the bounds on failure;
+`restart_required` knobs return 202 and a note", and rule 2: "Knob writes are
+the only way to tune at runtime; env changes need a restart and the health
+object says so."
+
+TWO THINGS THIS MODULE HAD TO SETTLE, both recorded in
+`docs/results/13-console-and-golden-tests.md` Part A.
+
+1. **Nothing declared a knob.** The `knobs` table has existed since task 08 and
+   no code has ever written a row to it: every setting this brain has is read
+   from the environment once, at start (`brain.app.Config.from_env`,
+   `GateConfig.from_env`, `PacingConfig.from_env`, `ToolsConfig.from_env`,
+   `VoiceConfig.from_env`). A `PUT` against an empty table would have had no
+   `type`, no `min`, no `max` and no `choices` to validate against, which is
+   the whole of what the contract asks for. So the catalogue below is the
+   declaration: `CATALOGUE` is seeded into `knobs` on mount, once, for any name
+   that has no row, and the bounds a write is checked against are the row's --
+   never the catalogue's -- so a knob whose bounds Ryan later edits in the
+   store stays edited.
+
+2. **A knob has to reach something.** `GateConfig` is frozen (and says so:
+   "Read once at construction ... on this box that is the `knobs` table plus a
+   restart"). `restart_required` was therefore the honest answer for every
+   knob, and a console whose every write says "restart the brain" is a text
+   editor with extra steps. `APPLIERS` is the other half: for the knobs whose
+   live target is a plain attribute on an object the brain already holds, the
+   write is applied in the same request and the next turn reads it.
+   `GateStack` re-reads `self.config` on every decision, so replacing that
+   frozen dataclass with `dataclasses.replace` is a live change to the three
+   gate modes; `RunEngine.max_tokens`, `.max_tool_iterations` and
+   `.recall_deadline_s` are read per run. Everything else is declared
+   `restart_required` and answers 202, which is the contract's own path for it.
+
+The applier list is deliberately short. A knob that claims to be live and is
+not is worse than one that admits it needs a restart.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import logging
+from collections.abc import Callable
+from typing import Any
+
+from .errors import ConsoleError
+
+log = logging.getLogger("brain.console.knobs")
+
+WRITER = "brain.console"
+
+#: `knobs.type`, from `schema.sql`'s CHECK. Anything else is a 422.
+TYPES = ("int", "float", "bool", "str", "enum")
+
+#: `brain.turn.gates`: the three modes every gate takes.
+GATE_MODES = ["off", "shadow", "enforce"]
+
+
+@dataclasses.dataclass(frozen=True)
+class KnobSpec:
+    """One declared knob: what it is, what it accepts, and what reads it."""
+
+    name: str
+    type: str
+    value: Any
+    min: Any = None
+    max: Any = None
+    choices: list[Any] | None = None
+    description: str = ""
+    restart_required: bool = False
+
+
+def _spec(name: str, **kw: Any) -> KnobSpec:
+    return KnobSpec(name=name, **kw)
+
+
+#: THE CATALOGUE. Every knob the console offers, with the default this brain
+#: starts with and the bound that makes a wrong value impossible rather than
+#: merely unlikely. `restart_required` is the truth about this build, not a
+#: wish: a knob is `False` only if it has an entry in `APPLIERS` below.
+CATALOGUE: tuple[KnobSpec, ...] = (
+    # --- the three gates (task 11 Part B). Live: GateStack re-reads config.
+    _spec(
+        "gate.presence",
+        type="enum",
+        value="shadow",
+        choices=GATE_MODES,
+        description="Presence gate: off, shadow (decide and record, admit anyway), enforce.",
+    ),
+    _spec(
+        "gate.rest",
+        type="enum",
+        value="shadow",
+        choices=GATE_MODES,
+        description="Rest gate: off, shadow, enforce.",
+    ),
+    _spec(
+        "gate.floor",
+        type="enum",
+        value="shadow",
+        choices=GATE_MODES,
+        description="Floor gate: off, shadow, enforce.",
+    ),
+    _spec(
+        "gate.floor_theta0",
+        type="float",
+        value=0.5,
+        min=0.0,
+        max=1.0,
+        description="Floor gate base threshold theta0.",
+    ),
+    # --- the turn (task 08/10/12). Live: RunEngine reads these per run.
+    _spec(
+        "turn.max_tokens",
+        type="int",
+        value=512,
+        min=16,
+        max=4096,
+        description="Completion budget for one turn.",
+    ),
+    _spec(
+        "turn.tool_max_iterations",
+        type="int",
+        value=8,
+        min=0,
+        max=8,
+        description="Tool-loop cap; 0 sends no tools at all.",
+    ),
+    _spec(
+        "turn.recall_deadline_s",
+        type="float",
+        value=0.4,
+        min=0.0,
+        max=5.0,
+        description="Recall's budget on the voice turn (rules, brain-core section 11).",
+    ),
+    # --- decode pacing (task 10 Part D). Not live: PacingConfig is frozen and
+    # its derived sizes are computed at construction.
+    _spec(
+        "turn.decode_pacing",
+        type="enum",
+        value="off",
+        choices=["off", "paced", "paced_first_clause", "first_clause_hold"],
+        description="Decode path. BRAIN_DECODE_PACING; needs a brain restart.",
+        restart_required=True,
+    ),
+    # --- the robot's absolute state (body protocol 2.1, 4.7, 4.8).
+    _spec(
+        "robot.volume",
+        type="int",
+        value=70,
+        min=0,
+        max=100,
+        description="Speaker volume 0-100. No body-protocol v1 frame carries it; see results.",
+    ),
+    _spec(
+        "robot.mute",
+        type="bool",
+        value=False,
+        description="Microphone mute. Pushed as the body `mute` frame.",
+    ),
+    _spec(
+        "robot.beeps",
+        type="bool",
+        value=True,
+        description="Robot beeps. Pushed as the body `beeps` frame.",
+    ),
+    # --- the voice path (task 09 Part C). The engine object is live.
+    _spec(
+        "tts.voice",
+        type="str",
+        value="ref_voice",
+        description="Voice id in the TTS unit's voices.json. Live on the next clause.",
+    ),
+    _spec(
+        "tts.speed",
+        type="float",
+        value=1.0,
+        min=0.5,
+        max=2.0,
+        description="Stored only: this TTS server takes no speed on a request. See results.",
+        restart_required=True,
+    ),
+    _spec(
+        "tts.volume",
+        type="int",
+        value=100,
+        min=0,
+        max=100,
+        description="Stored only: this TTS server takes no volume on a request. See results.",
+        restart_required=True,
+    ),
+    _spec(
+        "tts.instruct",
+        type="str",
+        value="",
+        description="Default per-request `instruct` direction; empty sends none.",
+    ),
+)
+
+CATALOGUE_BY_NAME: dict[str, KnobSpec] = {spec.name: spec for spec in CATALOGUE}
+
+
+# ------------------------------------------------------------------ appliers
+
+Applier = Callable[[Any, Any], str]
+"""`(brain, value) -> a one-line note about what was changed.`"""
+
+
+def _gate_field(field: str) -> Applier:
+    """Replace the frozen `GateConfig` on the live `GateStack`.
+
+    `GateStack.decide` reads `self.config.<mode>` on every turn (`gates.py`),
+    so swapping the whole dataclass is what makes a gate knob live. It has to
+    be a swap and not an assignment: `GateConfig` is `frozen=True, slots=True`.
+    """
+
+    def apply(brain: Any, value: Any) -> str:
+        gates = getattr(brain, "gates", None)
+        if gates is None or getattr(gates, "config", None) is None:
+            raise _unavailable("the gate stack")
+        gates.config = dataclasses.replace(gates.config, **{field: value})
+        return f"gates.{field} = {value!r}; the next turn's decision reads it"
+
+    return apply
+
+
+def _engine_attr(field: str) -> Applier:
+    def apply(brain: Any, value: Any) -> str:
+        engine = getattr(brain, "engine", None)
+        if engine is None:
+            raise _unavailable("the run engine")
+        setattr(engine, field, value)
+        return f"engine.{field} = {value!r}; read on the next run"
+
+    return apply
+
+
+def _tts_attr(field: str) -> Applier:
+    def apply(brain: Any, value: Any) -> str:
+        tts = getattr(brain, "tts", None)
+        if tts is None:
+            raise _unavailable("the TTS engine client (BRAIN_VOICE_ENABLED=0?)")
+        setattr(tts, field, value)
+        return f"tts.{field} = {value!r}; read on the next clause"
+
+    return apply
+
+
+def _unavailable(what: str) -> ConsoleError:
+    return ConsoleError(
+        503,
+        f"the knob was stored but {what} is not running in this process",
+        {"applied": False},
+    )
+
+
+#: The knobs whose change reaches a running object in the same request. Every
+#: name here is `restart_required = False` in the catalogue, and every name not
+#: here is `True`. `robot.mute`, `robot.beeps` and `robot.volume` are absent on
+#: purpose: they are pushed to the robot by `POST /api/robot/{action}`, which is
+#: where the body frame belongs, and a knob write only records the intent.
+APPLIERS: dict[str, Applier] = {
+    "gate.presence": _gate_field("presence_mode"),
+    "gate.rest": _gate_field("rest_mode"),
+    "gate.floor": _gate_field("floor_mode"),
+    "gate.floor_theta0": _gate_field("floor_theta0"),
+    "turn.max_tokens": _engine_attr("max_tokens"),
+    "turn.tool_max_iterations": _engine_attr("max_tool_iterations"),
+    "turn.recall_deadline_s": _engine_attr("recall_deadline_s"),
+    "tts.voice": _tts_attr("voice"),
+}
+
+
+def seed(store: Any, *, writer: str = WRITER + ".seed") -> list[str]:
+    """Write every catalogue knob that has no row yet. Returns the names added.
+
+    Existing rows are never touched -- not their value, not their bounds. The
+    catalogue is a declaration of what exists, not an assertion of what it
+    should be set to.
+    """
+    added: list[str] = []
+    for spec in CATALOGUE:
+        try:
+            if store.get("knobs", spec.name) is not None:
+                continue
+            store.set(
+                "knobs",
+                spec.name,
+                {
+                    "type": spec.type,
+                    "value": spec.value,
+                    "min": spec.min,
+                    "max": spec.max,
+                    "choices": spec.choices,
+                    "description": spec.description,
+                    "restart_required": 1 if spec.restart_required else 0,
+                },
+                writer=writer,
+            )
+            added.append(spec.name)
+        except Exception:
+            log.exception("console: seeding knob %s failed", spec.name)
+    return added
+
+
+def row_bounds(row: dict[str, Any]) -> dict[str, Any]:
+    """The `type`/`min`/`max`/`choices` a 422 has to carry, from the row."""
+    choices = row.get("choices")
+    if isinstance(choices, str):
+        try:
+            choices = json.loads(choices)
+        except ValueError:  # pragma: no cover - the store writes valid json
+            choices = None
+    return {
+        "type": row.get("type"),
+        "min": row.get("min"),
+        "max": row.get("max"),
+        "choices": choices,
+    }
+
+
+def coerce(name: str, knob_type: str | None, value: Any) -> Any:
+    """The declared Python type, or a 422. Mirrors `Store._coerce_knob`.
+
+    Done here as well as in the store so the failure is an HTTP 422 carrying
+    the bounds rather than a `KnobBoundsError` turning into a 500, and so a
+    bool knob does not silently accept the string `"maybe"` as truthy.
+    """
+    try:
+        if knob_type == "int":
+            if isinstance(value, bool):
+                raise ValueError("a boolean is not an int here")
+            if isinstance(value, float) and not value.is_integer():
+                raise ValueError(f"{value!r} is not a whole number")
+            return int(value)
+        if knob_type == "float":
+            if isinstance(value, bool):
+                raise ValueError("a boolean is not a float here")
+            return float(value)
+        if knob_type == "bool":
+            if isinstance(value, bool):
+                return 1 if value else 0
+            if isinstance(value, (int, float)) and value in (0, 1):
+                return int(value)
+            if isinstance(value, str) and value.strip().lower() in (
+                "1", "true", "yes", "on", "0", "false", "no", "off",
+            ):
+                return 1 if value.strip().lower() in ("1", "true", "yes", "on") else 0
+            raise ValueError(f"{value!r} is not a boolean")
+        if knob_type in ("str", "enum"):
+            if not isinstance(value, (str, int, float)) or isinstance(value, bool):
+                raise ValueError(f"{value!r} is not a string")
+            return str(value)
+    except (TypeError, ValueError) as exc:
+        raise ConsoleError(
+            422,
+            f"knobs.{name}: {value!r} is not a {knob_type}: {exc}",
+            {"name": name, "value": value, "type": knob_type},
+        ) from None
+    return value
+
+
+def validate(name: str, row: dict[str, Any], value: Any) -> Any:
+    """`type`, then `choices`, then `min`, then `max`. 422 with the bounds."""
+    bounds = row_bounds(row)
+    typed = coerce(name, bounds["type"], value)
+    detail = {"name": name, "value": value, **bounds}
+    choices = bounds["choices"]
+    if choices and typed not in choices:
+        raise ConsoleError(422, f"knobs.{name}: {typed!r} is not one of {choices!r}", detail)
+    low, high = bounds["min"], bounds["max"]
+    if low is not None and typed < low:
+        raise ConsoleError(422, f"knobs.{name}: {typed!r} is below min {low!r}", detail)
+    if high is not None and typed > high:
+        raise ConsoleError(422, f"knobs.{name}: {typed!r} is above max {high!r}", detail)
+    return typed
+
+
+def public(row: dict[str, Any]) -> dict[str, Any]:
+    """One knob row as the API renders it: bounds decoded, flags as booleans."""
+    out = dict(row)
+    out["choices"] = row_bounds(row)["choices"]
+    out["restart_required"] = bool(row.get("restart_required"))
+    out["live"] = row.get("key") in APPLIERS
+    return out
+
+
+__all__ = [
+    "APPLIERS",
+    "CATALOGUE",
+    "CATALOGUE_BY_NAME",
+    "GATE_MODES",
+    "TYPES",
+    "WRITER",
+    "KnobSpec",
+    "coerce",
+    "public",
+    "row_bounds",
+    "seed",
+    "validate",
+]

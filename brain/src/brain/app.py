@@ -283,6 +283,22 @@ class Config:
     #: start: "Integrations must not block startup."
     integration_first_probe_s: float = FIRST_PROBE_S
     integration_probe_timeout_s: float = PROBE_TIMEOUT_S
+    #: Task 13 Part A: the console API and its SPA
+    #: (`docs/contracts/console-api.md`). `CONSOLE_TOKEN` is the contract's own
+    #: name -- not `BRAIN_*`, because "There is one token name; the three the
+    #: current surfaces use are retired" -- and it is read from the same env
+    #: file as everything else. **Empty means no console is mounted at all**:
+    #: this API reads the whole store and writes the knobs, and the brain binds
+    #: the LAN addresses, so an unauthenticated console is not a degraded mode
+    #: it is allowed to fall into. `BRAIN_CONSOLE=0` turns it off with the
+    #: token still set.
+    console: bool = True
+    console_token: str | None = None
+    #: `CONSOLE_DIR`: the static SPA. Default `console/` at the repo root
+    #: (`REWRITE-PLAN.md` section 4); missing is fine and only the API is
+    #: served. `CONSOLE_STATIC=0` mounts the API without the files.
+    console_dir: str | None = None
+    console_static: bool = True
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> Config:
@@ -353,6 +369,10 @@ class Config:
             integration_probe_timeout_s=max(
                 0.1, float(get("BRAIN_INTEGRATION_PROBE_TIMEOUT_S", str(PROBE_TIMEOUT_S)))
             ),
+            console=_flag(get("BRAIN_CONSOLE"), True),
+            console_token=get("CONSOLE_TOKEN") or None,
+            console_dir=get("CONSOLE_DIR") or None,
+            console_static=_flag(get("CONSOLE_STATIC"), True),
         )
 
 
@@ -455,6 +475,12 @@ class Brain:
         #: Task 12 Part D: the integration supervisor. Built in `start()`,
         #: attached to the scheduler on the lifespan.
         self.integrations: Any = None
+        #: Task 13 Part A: the console's in-process event bus, built BEFORE
+        #: the engine because the engine's `broadcast` is tapped through it
+        #: (`brain.console.frame_tap`), and the console API object once it is
+        #: mounted (`None` with no `CONSOLE_TOKEN`).
+        self.events: Any = None
+        self.console: Any = None
         #: Task 10 Part A.3: `/health` reports `warming` until the synthetic
         #: turn on the aligned prefix has finished (or failed).
         self.ready = not config.prefix_warm
@@ -464,6 +490,8 @@ class Brain:
 
     async def start(self) -> Any:
         from .body import ConvergeState, Hub, build_app
+        from .console import EventBus as ConsoleEventBus
+        from .console import frame_tap as console_frame_tap
         from .context import (
             ContextAssembler,
             LiveBlockSource,
@@ -607,11 +635,19 @@ class Brain:
         # registered by the first successful probe and withdrawn by the first
         # failure, which is `REWRITE-PLAN.md:494-496`.
         self.integrations = self._build_integrations()
+        # Task 13 Part A: the console's event bus, and the tap that feeds it.
+        # The tap wraps `Hub.broadcast` rather than replacing it -- the robot
+        # is served first and the bus second -- and it has to be applied HERE,
+        # because the engine binds the callable it is given at construction.
+        # With the console off the bus still exists and still rings: it costs a
+        # `deque` append per frame, and a console mounted later (or a test)
+        # then has the last 1,000 events to replay.
+        self.events = ConsoleEventBus()
         self.engine = RunEngine(
             store=self.store,
             gateway=self.gateway,
             assembler=self.assembler,
-            broadcast=self.hub.broadcast,
+            broadcast=console_frame_tap(self.events, self.hub.broadcast),
             max_tokens=cfg.max_tokens,
             clock=clock,
             gate=self.gates,
@@ -650,7 +686,46 @@ class Brain:
             lifespan=self._lifespan,
         )
         self._mount_voice()
+        self._mount_console()
         return self.app
+
+    def _mount_console(self) -> None:
+        """Task 13 Part A: `/api/*` and `/console/` on the same app and port.
+
+        Nothing is contacted here and nothing is started: `mount_console` adds
+        routes, seeds the knob catalogue into the store for any name that has
+        no row, registers the store view hook that publishes `turn`, `job` and
+        `knob` events, and mounts the static bundle if `console/` exists. The
+        unit probes in `GET /api/health` are made per request (cached 3 s), so
+        a brain whose engines are all down still answers the console.
+
+        With `CONSOLE_TOKEN` unset this logs one line and mounts nothing --
+        see `brain.console.mount_console` for why an open console is not a
+        mode this brain has.
+        """
+        cfg = self.config
+        if not cfg.console:
+            log.info("console: disabled (BRAIN_CONSOLE=0)")
+            return
+        from .console import mount_console
+
+        try:
+            self.console = mount_console(
+                self.app,
+                store=self.store,
+                token=cfg.console_token,
+                brain=self,
+                bus=self.events,
+                session_id=cfg.session_id,
+                hub=self.hub,
+                engine=self.engine,
+                static_dir=pathlib.Path(cfg.console_dir).expanduser() if cfg.console_dir else None,
+                serve_static=cfg.console_static,
+            )
+        except Exception:
+            # A console that cannot be built must not stop the robot answering.
+            log.exception("console: mounting failed; /robot and /health are unaffected")
+            self.console = None
 
     def _mount_voice(self) -> None:
         """Task 09 Part C.5: `/v1/realtime` on the same app and the same port.
@@ -1335,6 +1410,16 @@ class Brain:
                 self.integrations.health() if self.integrations is not None else None
             ),
             "views_dir": str(self.views.directory) if self.views else None,
+            # Task 13 Part A: whether the console API is mounted, and the
+            # event ring behind `GET /api/events`. `mounted: false` with
+            # `token: false` is the documented state of a brain started with
+            # no `CONSOLE_TOKEN`, not a fault.
+            "console": {
+                "mounted": self.console is not None,
+                "token": bool(self.config.console_token),
+                "enabled": bool(self.config.console),
+                "events": self.events.health() if self.events is not None else None,
+            },
             "voice": {
                 "path": self.config.voice.path if self.config.voice else None,
                 "enabled": bool(self.config.voice and self.config.voice.enabled),

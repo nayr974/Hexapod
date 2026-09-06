@@ -1,0 +1,25 @@
+routes: [
+ "/console",
+ "/docs",
+ "/docs/oauth2-redirect",
+ "/health",
+ "/openapi.json",
+ "/redoc",
+ "/robot"
+]
+console mounted: True
+engine broadcast: frame_tap.<locals>.broadcast
+openapi /api paths: 20
+GET /api/health -> 200
+  units: [('tier_a', 'active', 200), ('tier_b', 'active', 200), ('tts', 'active', 200), ('stt', 'active', 200), ('brain', 'active', None)]
+  store schema: 6 socket: None
+  perception: False
+  events: {'ring': 1000, 'buffered': 5, 'first_id': 1, 'last_id': 5, 'subscribers': 0, 'counts': {'job': 5}}
+  brain.console: {'mounted': True, 'token': True, 'enabled': True, 'events': {'ring': 1000, 'buffered': 5, 'first_id': 1, 'last_id': 5, 'subscribers': 0, 'counts': {'job': 5}}}
+GET /console/ -> 200
+GET /health -> 200
+GET /api/knobs -> 200 15
+PUT knob -> 200 gates.floor_mode = 'enforce'; the next turn's decision reads it
+  live gate mode: enforce
+  console ledger rows: 1 knob_write
+401: 401

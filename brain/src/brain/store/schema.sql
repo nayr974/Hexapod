@@ -97,19 +97,21 @@ CREATE INDEX IF NOT EXISTS tool_calls_run ON tool_calls (run_id);
 -- Replaces every JSONL ledger.
 --
 -- `source` names the writer's *kind*, not its module (`writer` is the module).
--- The first five are task 08's; the last five were added by migration 0005 --
+-- The first five are task 08's; the next five were added by migration 0005 --
 -- `memory` for the three model-facing writes (`REWRITE-PLAN.md:697`), and
 -- `mood`, `soma`, `appraiser` and `becoming` for the 6.4 shapes that write a
 -- ledger of their own (`REWRITE-PLAN.md:676-686`). A new value is a rebuild of
 -- this table, because SQLite cannot ALTER a CHECK; 0005's header says what
--- that costs and why the five were taken together.
+-- that costs and why the five were taken together. `console` was added by
+-- migration 0006 for `docs/contracts/console-api.md`'s rule 4, "Every write is
+-- a `ledger` row with `source: console`" (task 13 Part A).
 CREATE TABLE IF NOT EXISTS ledger (
     id     INTEGER PRIMARY KEY,
     ts     TEXT NOT NULL,
     writer TEXT NOT NULL,
     source TEXT NOT NULL CHECK (source IN (
                'model_gateway', 'scheduler', 'perception', 'gateway', 'integration',
-               'memory', 'mood', 'soma', 'appraiser', 'becoming')),
+               'memory', 'mood', 'soma', 'appraiser', 'becoming', 'console')),
     json   TEXT NOT NULL
 );
 

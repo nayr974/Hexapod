@@ -857,11 +857,14 @@ def test_migration_0002_a_string_speaker_epoch_round_trips_as_a_string(store: St
 
 # ---------------------------------------- migration 0005: ledger.source widens
 
-#: The ten values `ledger.source` takes from migration 0005 on. The first five
-#: are task 08's; `memory` is what the task 12 memory tools write
-#: (`REWRITE-PLAN.md:697`) and the other four are the 6.4 shapes that keep a
-#: ledger of their own (`REWRITE-PLAN.md:676-686`). Typed out here rather than
-#: read off `schema.sql`, because this list *is* the contract
+#: The eleven values `ledger.source` takes from migration 0006 on. The first
+#: five are task 08's; `memory` is what the task 12 memory tools write
+#: (`REWRITE-PLAN.md:697`) and the next four are the 6.4 shapes that keep a
+#: ledger of their own (`REWRITE-PLAN.md:676-686`), all five added by 0005.
+#: `console` was added by migration 0006 for the console API's rule 4, "Every
+#: write is a `ledger` row with `source: console`"
+#: (`docs/contracts/console-api.md`, task 13 Part A). Typed out here rather
+#: than read off `schema.sql`, because this list *is* the contract
 #: (`docs/contracts/store.md`, Tables) and a test that reads the value it is
 #: checking asserts nothing.
 LEDGER_SOURCES = (
@@ -875,6 +878,7 @@ LEDGER_SOURCES = (
     "soma",
     "appraiser",
     "becoming",
+    "console",
 )
 
 #: The five `ledger` rows a v4 database is built with below: every source that
@@ -919,7 +923,7 @@ def _v4_database(tmp_path: Path) -> Path:
     v4_schema = head.replace(
         "    source TEXT NOT NULL CHECK (source IN (\n"
         "               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration',\n"
-        "               'memory', 'mood', 'soma', 'appraiser', 'becoming')),",
+        "               'memory', 'mood', 'soma', 'appraiser', 'becoming', 'console')),",
         "    source TEXT NOT NULL CHECK (source IN (\n"
         "               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration')),",
         1,
@@ -961,14 +965,17 @@ def _v4_database(tmp_path: Path) -> Path:
     return path
 
 
-def test_migration_0005_a_fresh_database_declares_all_ten_sources(tmp_path: Path) -> None:
+def test_migration_0005_and_0006_a_fresh_database_declares_all_eleven_sources(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "hexapod.db"
     with Store.open(path) as store:
         assert store.schema_version == SCHEMA_VERSION
         applied = store.query("schema_migrations", order="version")
         assert [row["version"] for row in applied] == MIGRATION_VERSIONS
-        # 0005 runs on a fresh database too -- `schema.sql` already carries the
-        # ten values and the rebuild is a no-op in content (its header).
+        # 0005 and 0006 run on a fresh database too -- `schema.sql` already
+        # carries the eleven values and each rebuild is a no-op in content
+        # (their headers).
         for source in LEDGER_SOURCES:
             store.append("ledger", {"source": source, "json": {"s": source}}, writer="w")
     assert _ledger_sources(path) == list(LEDGER_SOURCES)
@@ -1001,8 +1008,10 @@ def test_migration_0005_widens_a_version_4_database_and_keeps_its_ledger_rows(
         assert [row["json"] for row in rows] == [payload for _, payload in V4_LEDGER]
         assert {row["writer"] for row in rows} == {"brain.test"}
         assert all(re.match(ISO_MS, row["ts"]) for row in rows)
-        # And the value the rebuild was for is now accepted, on the same table.
+        # And the values the two rebuilds were for are now accepted, on the
+        # same table: 0005's `memory` and 0006's `console`.
         store.append("ledger", {"source": "memory", "json": {"m": 1}}, writer="w")
+        store.append("ledger", {"source": "console", "json": {"c": 1}}, writer="w")
     assert _ledger_sources(path) == list(LEDGER_SOURCES)
 
 

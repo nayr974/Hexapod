@@ -1,0 +1,829 @@
+"""Every route of `docs/contracts/console-api.md`, on the brain's listener.
+
+One `APIRouter` under `/api`, mounted onto the app `brain.body.server.build_app`
+already built, so `/robot`, `/v1/realtime`, `/health` and the console are one
+process on one port -- which is what "both served by the brain" means.
+
+THE FOUR RULES, and where each is honoured:
+
+1. *"The API never blocks the turn path: every handler reads the store or an
+   in-memory snapshot; the only calls into the turn engine are `robot` actions
+   and `session/reset`, and those enqueue."* Every read route is a
+   `Store.query`/`Store.get`. `robot` actions put a frame on the hub's queues
+   (which never awaits a client) and `session/reset` calls `Store.day_boundary`
+   and broadcasts; neither awaits the engine.
+2. *"Knob writes are the only way to tune at runtime."* `PUT /api/knobs/{name}`
+   is the only route that changes a running object, and it does it through
+   `brain.console.knobs.APPLIERS` after the row is written, so the store is the
+   record and the applier is the consequence -- never the other way round.
+3. *"No engine endpoint is exposed through the console."* There is no proxy
+   route to any engine. `GET /api/health` reports what the brain's own probe
+   saw from loopback (`brain.console.health`).
+4. *"Every write is a `ledger` row with `source: console` and the client's
+   remote address."* `_ledger` is called by every write handler, and migration
+   0006 is what lets the row exist.
+
+AUTH. One bearer token, `CONSOLE_TOKEN`, compared with `hmac.compare_digest`,
+exactly as `/robot` and the voice socket compare theirs. Two carriers: the
+`Authorization: Bearer` header, and `?token=` -- the second because
+`EventSource`, which is what a browser opens `GET /api/events` with, cannot set
+a header, and the SSE stream is not optional. `brain.app.install_token_masking`
+already scrubs both `token=<value>` and `Bearer <value>` out of every log line,
+so the query carrier costs nothing in the log.
+
+A brain with no `CONSOLE_TOKEN` mounts NO console at all (`mount_console`
+returns `None` and logs one line). The contract says every request carries the
+token; an unauthenticated console on `BRAIN_HOST=...,10.0.0.44` would be the
+whole store and the knob writer on the LAN. Recorded as a difference: the
+absent-token case is "no API", not "an open API".
+"""
+
+from __future__ import annotations
+
+import contextlib
+import hmac
+import json
+import logging
+import pathlib
+import time
+from typing import Any
+
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse, StreamingResponse
+
+from ..store.errors import ColumnError, KnobBoundsError, TableKindError, UnknownTableError
+from . import knobs as knobmod
+from . import voice as voicemod
+from .errors import ConsoleError
+from .events import HEARTBEAT_S, EventBus, parse_last_event_id, sse_stream
+from .health import HealthMonitor
+
+log = logging.getLogger("brain.console")
+
+WRITER = "brain.console"
+LEDGER_SOURCE = "console"
+
+#: `GET /api/state/{table}` reaches every store table. The two virtual ones are
+#: reachable too -- they are how a console searches -- but `embeddings` is not:
+#: a 384-float blob per row is not a state view, and `query` on it demands a
+#: neighbour vector the console has no way to hold.
+READABLE_TABLES = (
+    "turns",
+    "runs",
+    "tool_calls",
+    "ledger",
+    "speaker_bindings",
+    "jobs",
+    "state",
+    "knobs",
+    "entities",
+    "turns_fts",
+    "ledger_fts",
+    "schema_migrations",
+)
+
+#: A read's row cap, and the default when `limit` is absent. A console view
+#: that wants more pages.
+MAX_LIMIT = 1000
+DEFAULT_LIMIT = 100
+
+#: `POST /api/robot/{action}`: the contract's six, plus `restart`, which is the
+#: other half of the voice-clone route's answer (a new voice needs the TTS unit
+#: restarted). `restart` adds no route -- the action is a path parameter -- and
+#: is recorded as an addition in the results.
+ROBOT_ACTIONS = ("start", "stop", "restart", "deploy", "volume", "mute", "unmute")
+
+#: Which units `start`/`stop`/`restart` may name, by the short name the health
+#: object uses. `brain` is deliberately absent from `stop` and `restart`: this
+#: process serves the console, so stopping it from the console would be a
+#: request that can never answer, and restarting it would drop the SSE stream
+#: that is meant to report the result.
+UNIT_ALIASES = {
+    "tier_a": "tier-a-vllm.service",
+    "tier-a": "tier-a-vllm.service",
+    "tier_b": "tier-b-vllm.service",
+    "tier-b": "tier-b-vllm.service",
+    "tts": "tts-qwen3-vc.service",
+    "stt": "stt-nemo-speech.service",
+    "brain": "brain.service",
+}
+SELF_UNIT = "brain.service"
+
+
+class ConsoleAPI:
+    """Everything the routes need, in one object the app builds once."""
+
+    def __init__(
+        self,
+        *,
+        store: Any,
+        token: str | None,
+        bus: EventBus | None = None,
+        monitor: HealthMonitor | None = None,
+        brain: Any = None,
+        hub: Any = None,
+        engine: Any = None,
+        session_id: str = "reachy",
+        systemctl: Any = None,
+        voices_dir: pathlib.Path | None = None,
+        console_dir: pathlib.Path | None = None,
+        scheduler: Any = None,
+        heartbeat_s: float = HEARTBEAT_S,
+    ) -> None:
+        self.store = store
+        self.token = token or None
+        self.bus = bus if bus is not None else EventBus()
+        self.brain = brain
+        self.hub = hub if hub is not None else getattr(brain, "hub", None)
+        self.engine = engine if engine is not None else getattr(brain, "engine", None)
+        self.session_id = session_id
+        self.voices_dir = voicemod.voices_dir(voices_dir)
+        self.console_dir = console_dir
+        self._scheduler = scheduler
+        self.heartbeat_s = float(heartbeat_s)
+        from .health import run_systemctl
+
+        self.systemctl = systemctl or run_systemctl
+        self.monitor = monitor or HealthMonitor(brain=brain, store=store, bus=self.bus)
+
+    # ------------------------------------------------------------------ auth
+
+    def authorize(self, request: Request) -> None:
+        """`Authorization: Bearer`, then `?token=`. Constant-time either way."""
+        if not self.token:  # `mount_console` refuses to mount without one
+            raise ConsoleError(401, "the console API has no token configured", None)
+        header = request.headers.get("authorization") or ""
+        if header.startswith("Bearer ") and _equal(header[7:].strip(), self.token):
+            return
+        if _equal(request.query_params.get("token") or "", self.token):
+            return
+        raise ConsoleError(
+            401,
+            "a valid CONSOLE_TOKEN bearer token is required",
+            {"carriers": ["Authorization: Bearer <token>", "?token=<token>"]},
+        )
+
+    # ---------------------------------------------------------------- ledger
+
+    def ledger(self, request: Request, event: str, payload: dict[str, Any]) -> int | None:
+        """Rule 4: one `ledger` row per write, `source='console'`, with the peer.
+
+        The remote address is `request.client.host` -- an address, never a
+        header a caller controls, so nothing a client sends can be written into
+        the store through this. A ledger write that fails is logged and does
+        not fail the request: the effect has already happened, and losing the
+        audit line is better than telling a caller a completed write failed.
+        """
+        client = getattr(request, "client", None)
+        row = {
+            "event": event,
+            "remote": getattr(client, "host", None),
+            "path": str(request.url.path),
+            **payload,
+        }
+        try:
+            return self.store.append(
+                "ledger", {"source": LEDGER_SOURCE, "json": row}, writer=WRITER
+            )
+        except Exception:
+            log.exception("console: the ledger row for %s could not be written", event)
+            return None
+
+    # ------------------------------------------------------------ broadcast
+
+    def broadcast(self, frame: dict[str, Any], session_id: str | None = None) -> int:
+        """One body-protocol frame to every client of the session. Never awaits.
+
+        Returns the number of clients it was queued to, which is what the
+        console shows as "the robot heard it": 0 means the Reachy is not
+        connected and the frame went nowhere, and a route says so rather than
+        reporting success.
+        """
+        session = session_id or self.session_id
+        if self.hub is None:
+            return 0
+        clients = 0
+        with contextlib.suppress(Exception):
+            clients = len(self.hub.clients(session))
+        with contextlib.suppress(Exception):
+            self.hub.broadcast(session, frame)
+        return clients
+
+    @property
+    def scheduler(self) -> Any:
+        return self._scheduler if self._scheduler is not None else getattr(
+            self.brain, "scheduler", None
+        )
+
+
+def _equal(a: str, b: str) -> bool:
+    return hmac.compare_digest(a, b)
+
+
+def _limit(raw: str | None, default: int = DEFAULT_LIMIT) -> int:
+    if raw is None or not str(raw).strip():
+        return default
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise ConsoleError(422, f"limit must be an integer, got {raw!r}", None) from None
+    if value < 1 or value > MAX_LIMIT:
+        raise ConsoleError(422, f"limit must be 1..{MAX_LIMIT}", {"limit": value}) from None
+    return value
+
+
+def _where(raw: str | None) -> dict[str, Any]:
+    """`?where=` is "a JSON object in the query string" (the contract's table)."""
+    if raw is None or not raw.strip():
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except ValueError as exc:
+        raise ConsoleError(422, f"where must be a JSON object: {exc}", {"where": raw}) from None
+    if not isinstance(parsed, dict):
+        raise ConsoleError(422, "where must be a JSON object", {"where": raw})
+    return parsed
+
+
+async def _json_body(request: Request) -> dict[str, Any]:
+    raw = await request.body()
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except ValueError as exc:
+        raise ConsoleError(400, f"the body must be JSON: {exc}", None) from None
+    if not isinstance(parsed, dict):
+        raise ConsoleError(400, "the body must be a JSON object", None)
+    return parsed
+
+
+def _query(api: ConsoleAPI, table: str, where: dict, order: str | None, limit: int) -> list[dict]:
+    try:
+        return api.store.query(table, where=where or None, order=order, limit=limit)
+    except (UnknownTableError, TableKindError) as exc:
+        raise ConsoleError(404, str(exc), {"table": table}) from None
+    except ColumnError as exc:
+        raise ConsoleError(422, str(exc), {"table": table, "where": where}) from None
+
+
+def build_router(api: ConsoleAPI) -> APIRouter:
+    """The whole contract, in the contract's own order."""
+    router = APIRouter(prefix="/api", tags=["console"])
+
+    # ------------------------------------------------------------ read paths
+
+    @router.get("/state/{table}", summary="rows of one store table")
+    async def state_table(table: str, request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        if table not in READABLE_TABLES:
+            raise ConsoleError(
+                404, f"{table!r} is not a readable store table", {"tables": list(READABLE_TABLES)}
+            )
+        params = request.query_params
+        limit = _limit(params.get("limit"))
+        rows = _query(api, table, _where(params.get("where")), params.get("order"), limit)
+        return {"table": table, "count": len(rows), "limit": limit, "rows": rows}
+
+    @router.get("/state/{table}/{key}", summary="one keyed row")
+    async def state_row(table: str, key: str, request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        if table not in READABLE_TABLES:
+            raise ConsoleError(
+                404, f"{table!r} is not a readable store table", {"tables": list(READABLE_TABLES)}
+            )
+        try:
+            row = api.store.get(table, key)
+        except (UnknownTableError, TableKindError) as exc:
+            raise ConsoleError(404, str(exc), {"table": table, "key": key}) from None
+        if row is None:
+            raise ConsoleError(404, f"{table}.{key} does not exist", {"table": table, "key": key})
+        return {"table": table, "key": key, "row": knobmod.public(row) if table == "knobs" else row}
+
+    @router.get("/runs", summary="the run ledger with gate decisions and timings")
+    async def runs(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        params = request.query_params
+        where: dict[str, Any] = {}
+        if params.get("since"):
+            where["ts"] = {">=": params["since"]}
+        if params.get("session"):
+            where["session_id"] = params["session"]
+        if params.get("run_id"):
+            where["run_id"] = params["run_id"]
+        limit = _limit(params.get("limit"))
+        rows = _query(api, "runs", where, params.get("order") or "id desc", limit)
+        return {"count": len(rows), "limit": limit, "runs": rows}
+
+    @router.get("/turns", summary="the transcript")
+    async def turns(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        params = request.query_params
+        where: dict[str, Any] = {}
+        if params.get("session"):
+            where["session_id"] = params["session"]
+        if params.get("since"):
+            where["ts"] = {">=": params["since"]}
+        limit = _limit(params.get("limit"))
+        rows = _query(api, "turns", where, params.get("order") or "id desc", limit)
+        return {"count": len(rows), "limit": limit, "turns": rows}
+
+    @router.get("/jobs", summary="jobs with schedule, last run, after-guard state")
+    async def jobs(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        rows = _query(api, "jobs", {}, "key asc", MAX_LIMIT)
+        scheduler = api.scheduler
+        specs: dict[str, Any] = {}
+        if scheduler is not None:
+            with contextlib.suppress(Exception):
+                specs = {spec["name"]: spec for spec in scheduler.health().get("jobs", [])}
+        merged = []
+        for row in rows:
+            spec = specs.get(row.get("key")) or {}
+            merged.append(
+                {
+                    **row,
+                    # `after_guards` is the store's json column; `after` is the
+                    # scheduler's live view of the same guard list.
+                    "after": spec.get("after"),
+                    "next_fire": spec.get("next_fire"),
+                    "triggers": spec.get("triggers"),
+                    "quiet": spec.get("quiet"),
+                    "running": bool(row.get("running_pid")),
+                }
+            )
+        for name, spec in specs.items():  # armed but never run: no row yet
+            if not any(row.get("key") == name for row in rows):
+                merged.append({"key": name, **spec, "last_status": spec.get("last_status")})
+        return {
+            "count": len(merged),
+            "jobs": merged,
+            "scheduler": scheduler.health() if scheduler is not None else None,
+        }
+
+    @router.get("/ledger", summary="any ledger source")
+    async def ledger(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        params = request.query_params
+        where: dict[str, Any] = {}
+        if params.get("source"):
+            sources = [s for s in params["source"].split(",") if s]
+            where["source"] = sources if len(sources) > 1 else sources[0]
+        if params.get("since"):
+            where["ts"] = {">=": params["since"]}
+        limit = _limit(params.get("limit"))
+        rows = _query(api, "ledger", where, params.get("order") or "id desc", limit)
+        return {"count": len(rows), "limit": limit, "ledger": rows}
+
+    @router.get("/health", summary="brain, engines, store, integrations, prefix")
+    async def health(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        force = request.query_params.get("force") in ("1", "true", "yes")
+        return await api.monitor.health(force=force)
+
+    # ----------------------------------------------------------- write paths
+
+    @router.get("/knobs", summary="every declared knob with its bounds")
+    async def knob_list(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        rows = _query(api, "knobs", {}, "key asc", MAX_LIMIT)
+        return {"count": len(rows), "knobs": [knobmod.public(row) for row in rows]}
+
+    @router.put("/knobs/{name}", summary="write one knob, validated against its bounds")
+    async def knob_write(name: str, request: Request) -> Any:
+        api.authorize(request)
+        body = await _json_body(request)
+        if "value" not in body:
+            raise ConsoleError(422, "the body must be {\"value\": ...}", {"name": name})
+        row = api.store.get("knobs", name)
+        if row is None:
+            raise ConsoleError(
+                404,
+                f"there is no knob {name!r}; the console declares its knobs at start",
+                {"name": name, "known": sorted(knobmod.CATALOGUE_BY_NAME)},
+            )
+        value = knobmod.validate(name, row, body["value"])
+        try:
+            api.store.set("knobs", name, {"value": value}, writer=WRITER)
+        except KnobBoundsError as exc:  # pragma: no cover - `validate` got there first
+            raise ConsoleError(422, str(exc), knobmod.row_bounds(row)) from None
+        restart_required = bool(row.get("restart_required"))
+        applier = knobmod.APPLIERS.get(name)
+        applied: str | None = None
+        error: str | None = None
+        if applier is not None and not restart_required:
+            try:
+                applied = applier(api.brain, value)
+            except ConsoleError as exc:
+                error = exc.message
+            except Exception as exc:  # pragma: no cover - an applier bug
+                log.exception("console: applying knob %s failed", name)
+                error = f"{type(exc).__name__}: {exc}"
+        api.ledger(
+            request,
+            "knob_write",
+            {
+                "name": name,
+                "value": value,
+                "previous": row.get("value"),
+                "applied": applied,
+                "restart_required": restart_required,
+                "error": error,
+            },
+        )
+        payload = {
+            "name": name,
+            "value": value,
+            "previous": row.get("value"),
+            **knobmod.row_bounds(row),
+            "restart_required": restart_required,
+            "applied": applied,
+            "error": error,
+            "note": (
+                f"stored; {name} is read from the environment at start, so this "
+                "takes effect on the next brain restart"
+                if restart_required
+                else applied or "stored"
+            ),
+        }
+        # Contract: "`restart_required` knobs return 202 and a note".
+        return JSONResponse(payload, status_code=202 if restart_required else 200)
+
+    @router.post("/robot/{action}", summary="a body-protocol frame or a systemd action")
+    async def robot(action: str, request: Request) -> Any:
+        api.authorize(request)
+        if action not in ROBOT_ACTIONS:
+            raise ConsoleError(
+                404, f"{action!r} is not a robot action", {"actions": list(ROBOT_ACTIONS)}
+            )
+        body = await _json_body(request)
+        return await _robot_action(api, request, action, body)
+
+    @router.post("/voice/clone", summary="register a reference clip as a TTS voice")
+    async def voice_clone(request: Request) -> Any:
+        api.authorize(request)
+        length = request.headers.get("content-length")
+        if length and length.isdigit() and int(length) > voicemod.MAX_UPLOAD_BYTES:
+            raise ConsoleError(
+                413,
+                f"the body is {length} bytes; the cap is {voicemod.MAX_UPLOAD_BYTES}",
+                {"max_bytes": voicemod.MAX_UPLOAD_BYTES},
+            )
+        parts = voicemod.parse_multipart(request.headers.get("content-type"), await request.body())
+        missing = [f for f in ("audio", "ref_text", "name") if f not in parts]
+        if missing:
+            raise ConsoleError(
+                422, f"the multipart body is missing {', '.join(missing)}", {"missing": missing}
+            )
+        result = voicemod.clone(
+            directory=api.voices_dir,
+            name=parts["name"].text,
+            ref_text=parts["ref_text"].text,
+            audio=parts["audio"].data,
+            replace=request.query_params.get("replace") in ("1", "true", "yes"),
+        )
+        api.ledger(
+            request,
+            "voice_clone",
+            {
+                "voice": result["voice"],
+                "audio_bytes": result["audio_bytes"],
+                "voices_json": result["voices_json"],
+                "restart_required": result["restart_required"]["unit"],
+            },
+        )
+        return result
+
+    @router.put("/voice/settings", summary="speed, volume and the engine's options, as knobs")
+    async def voice_settings(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        body = await _json_body(request)
+        unknown = sorted(set(body) - set(voicemod.SETTINGS_KNOBS))
+        if unknown:
+            raise ConsoleError(
+                422,
+                f"unknown voice settings: {', '.join(unknown)}",
+                {"settings": sorted(voicemod.SETTINGS_KNOBS)},
+            )
+        written: dict[str, Any] = {}
+        for field, value in body.items():
+            name = voicemod.SETTINGS_KNOBS[field]
+            row = api.store.get("knobs", name)
+            if row is None:
+                raise ConsoleError(404, f"there is no knob {name!r}", {"name": name})
+            typed = knobmod.validate(name, row, value)
+            api.store.set("knobs", name, {"value": typed}, writer=WRITER)
+            applier = knobmod.APPLIERS.get(name)
+            if applier is not None and not row.get("restart_required"):
+                with contextlib.suppress(ConsoleError, Exception):
+                    applier(api.brain, typed)
+            written[field] = {"knob": name, "value": typed,
+                              "restart_required": bool(row.get("restart_required"))}
+        api.ledger(request, "voice_settings", {"settings": written})
+        return {"settings": written}
+
+    @router.put("/stt/substitutions", summary="replace the whole substitution table")
+    async def stt_substitutions(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        body = await _json_body(request)
+        table = body.get("substitutions", body.get("table"))
+        if table is None:
+            raise ConsoleError(
+                422, 'the body must be {"substitutions": [[pattern, replacement], ...]}', None
+            )
+        rules = _substitutions(table)
+        api.store.set(
+            "state", "stt_substitutions", {"json": {"rules": rules}}, writer=WRITER
+        )
+        api.ledger(request, "stt_substitutions", {"count": len(rules)})
+        return {
+            "count": len(rules),
+            "substitutions": rules,
+            "applied": False,
+            "note": (
+                "stored in state.stt_substitutions. This brain has no STT substitution "
+                "service: the wake-name aliases the gates use are the seeded constant "
+                "brain.turn.gates.SEEDED_WAKE_ALIASES (BRAIN_WAKE_ALIASES). See the "
+                "task 13 results."
+            ),
+        }
+
+    @router.post("/speakers/{speaker_id}/relabel", summary="rename a speaker and tell the robot")
+    async def speaker_relabel(speaker_id: str, request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        body = await _json_body(request)
+        label = str(body.get("name") or body.get("label") or "").strip()
+        if not label:
+            raise ConsoleError(422, 'the body must be {"name": "..."}', {"speaker": speaker_id})
+        confidence = body.get("confidence", 1.0)
+        try:
+            confidence = float(confidence)
+        except (TypeError, ValueError):
+            confidence = 1.0
+        session = body.get("session") or api.session_id
+        seq_floor = 0
+        with contextlib.suppress(Exception):
+            rows = api.store.query(
+                "turns", where={"session_id": session}, order="turn_seq desc", limit=1
+            )
+            seq_floor = int((rows[0].get("turn_seq") if rows else 0) or 0)
+        api.store.set(
+            "speaker_bindings",
+            speaker_id,
+            {"name": label, "confidence": confidence, "bound_by": "console"},
+            writer=WRITER,
+        )
+        from ..body import frames
+
+        frame = frames.speaker_relabel(speaker_id, label, seq_floor)
+        clients = api.broadcast(frame, session)
+        api.ledger(
+            request,
+            "speaker_relabel",
+            {"speaker": speaker_id, "label": label, "session": session, "clients": clients},
+        )
+        return {
+            "speaker": speaker_id,
+            "name": label,
+            "confidence": confidence,
+            "seq_floor": seq_floor,
+            "frame": frame,
+            "clients": clients,
+        }
+
+    @router.post("/session/reset", summary="the 04:00 boundary, on demand")
+    async def session_reset(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        body = await _json_body(request)
+        # `session_id` is optional and usually absent: `Store.day_boundary`
+        # mints the service day's own id when it is not named
+        # (`store.boundary.default_session_id`), which is what the 04:00
+        # boundary does. Naming one is for a person who wants a labelled
+        # session, and it is the only way this route can keep the old id.
+        session_id = body.get("session_id") or None
+        previous = None
+        with contextlib.suppress(Exception):
+            previous = api.store.current_session_id()
+        try:
+            result = api.store.day_boundary(writer=WRITER, session_id=session_id)
+        except Exception as exc:
+            raise ConsoleError(500, f"the day boundary failed: {exc}", None) from None
+        from ..body import frames
+
+        # The frame goes to the robot on the socket's session, which is the
+        # brain's configured one and not the store's new day id.
+        clients = api.broadcast(frames.session_reset())
+        api.ledger(
+            request,
+            "session_reset",
+            {"previous": previous, "session_id": session_id, "clients": clients},
+        )
+        return {"previous": previous, "session": result, "clients": clients}
+
+    # ---------------------------------------------------- perception proxies
+
+    @router.get("/perception/frame", summary="the latest annotated frame (Phase 4)")
+    async def perception_frame(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        source = request.query_params.get("source", "head")
+        if source not in ("head", "body"):
+            raise ConsoleError(422, "source must be head or body", {"source": source})
+        raise _perception_unavailable("frame", {"source": source})
+
+    @router.get("/perception/room", summary="the room snapshot (Phase 4)")
+    async def perception_room(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        raise _perception_unavailable("room", None)
+
+    @router.get("/perception/gallery", summary="the enrolled face gallery (Phase 4)")
+    async def perception_gallery(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        raise _perception_unavailable(
+            "gallery", {"person": request.query_params.get("person")}
+        )
+
+    @router.post("/perception/enroll", summary="enrol a face (Phase 4)")
+    async def perception_enroll(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        raise _perception_unavailable("enroll", None)
+
+    # ------------------------------------------------------------ the stream
+
+    @router.get("/events", summary="the SSE stream: replay, live, heartbeat")
+    async def events(request: Request) -> StreamingResponse:
+        api.authorize(request)
+        last = parse_last_event_id(
+            request.headers.get("last-event-id") or request.query_params.get("last_event_id")
+        )
+        stream = sse_stream(
+            api.bus,
+            last_event_id=last,
+            heartbeat_s=api.heartbeat_s,
+            is_disconnected=request.is_disconnected,
+        )
+        return StreamingResponse(
+            stream,
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache, no-transform",
+                "Connection": "keep-alive",
+                # nginx and any other buffering proxy in front of the brain.
+                "X-Accel-Buffering": "no",
+            },
+        )
+
+    return router
+
+
+# ------------------------------------------------------------------ helpers
+
+
+def _perception_unavailable(what: str, detail: dict[str, Any] | None) -> ConsoleError:
+    """The one "unavailable" shape every perception route answers with.
+
+    503, because it is a dependency that is not there rather than a request
+    that is wrong, and `detail.phase` says when it will be: `perception/` holds
+    one empty `__init__.py` and `REWRITE-PLAN.md` puts the perception stack in
+    Phase 4. A console view reads `error.detail.available` and shows "not yet".
+    """
+    return ConsoleError(
+        503,
+        f"perception is not running: {what} is Phase 4",
+        {"available": False, "phase": 4, "what": what, **(detail or {})},
+    )
+
+
+def _substitutions(raw: Any) -> list[list[str]]:
+    """"validated as a list of `[pattern, replacement]`" -- and nothing else."""
+    if not isinstance(raw, list):
+        raise ConsoleError(422, "substitutions must be a list", {"got": type(raw).__name__})
+    out: list[list[str]] = []
+    for index, entry in enumerate(raw):
+        if isinstance(entry, dict) and "from" in entry and "to" in entry:
+            entry = [entry["from"], entry["to"]]
+        if (
+            not isinstance(entry, (list, tuple))
+            or len(entry) != 2
+            or not all(isinstance(part, str) and part for part in entry[:1])
+            or not isinstance(entry[1], str)
+        ):
+            raise ConsoleError(
+                422,
+                f"substitution {index} is not a [pattern, replacement] pair",
+                {"index": index, "entry": entry},
+            )
+        out.append([str(entry[0]), str(entry[1])])
+    return out
+
+
+async def _robot_action(
+    api: ConsoleAPI, request: Request, action: str, body: dict[str, Any]
+) -> Any:
+    from ..body import frames
+
+    if action in ("mute", "unmute"):
+        muted = action == "mute"
+        frame = frames.mute(muted)
+        api.store.set("state", "mute", {"json": muted}, writer=WRITER)
+        with contextlib.suppress(Exception):
+            api.store.set("knobs", "robot.mute", {"value": 1 if muted else 0}, writer=WRITER)
+        clients = api.broadcast(frame, body.get("session"))
+        api.ledger(request, "robot_action", {"action": action, "muted": muted, "clients": clients})
+        return {"action": action, "muted": muted, "frame": frame, "clients": clients}
+
+    if action == "volume":
+        if "level" not in body:
+            raise ConsoleError(422, 'volume takes {"level": 0..100}', {"action": action})
+        row = api.store.get("knobs", "robot.volume") or {
+            "type": "int", "min": 0, "max": 100, "key": "robot.volume"
+        }
+        level = knobmod.validate("robot.volume", row, body["level"])
+        with contextlib.suppress(Exception):
+            api.store.set("knobs", "robot.volume", {"value": level}, writer=WRITER)
+        api.store.set("state", "volume", {"json": level}, writer=WRITER)
+        api.ledger(request, "robot_action", {"action": action, "level": level})
+        # Body protocol v1 has no `volume` frame: its out set is
+        # user_message_ack, user_message, assistant_delta, tool_call, run_state,
+        # mood, mute, beeps, rest, speaker_relabel, session_reset, wake
+        # (`docs/contracts/body-protocol-v1.schema.json`). The level is stored
+        # and the difference is recorded; v2 is where the frame belongs.
+        return {
+            "action": action,
+            "level": level,
+            "frame": None,
+            "clients": 0,
+            "note": (
+                "stored as knobs.robot.volume and state.volume; body protocol v1 "
+                "declares no volume frame, so nothing was sent to the robot"
+            ),
+        }
+
+    if action == "deploy":
+        raise ConsoleError(
+            501,
+            "deploy is not driven from the console on this box",
+            {
+                "why": (
+                    "the robot deploy is an SSH build-and-install against the Pi "
+                    "(body/deploy/robot_deploy.py), minutes long and interactive"
+                ),
+                "use": "make robot-deploy DRY=1, then make robot-deploy",
+            },
+        )
+
+    # start / stop / restart: systemd, on the box's own user manager.
+    alias = str(body.get("unit") or "").strip()
+    if not alias:
+        raise ConsoleError(
+            422,
+            f'{action} takes {{"unit": "..."}}',
+            {"units": sorted(set(UNIT_ALIASES))},
+        )
+    unit = UNIT_ALIASES.get(alias) or (alias if alias.endswith(".service") else None)
+    if unit not in set(UNIT_ALIASES.values()):
+        raise ConsoleError(
+            422, f"{alias!r} is not one of this box's units", {"units": sorted(set(UNIT_ALIASES))}
+        )
+    if unit == SELF_UNIT and action in ("stop", "restart"):
+        raise ConsoleError(
+            409,
+            f"the console is served by {SELF_UNIT}; {action} it from a shell, not from itself",
+            {"unit": unit, "action": action},
+        )
+    started = time.perf_counter()
+    rc, out, err = await api.systemctl([action, unit])
+    ms = round((time.perf_counter() - started) * 1000, 1)
+    api.ledger(
+        request,
+        "unit_action",
+        {"action": action, "unit": unit, "rc": rc, "ms": ms, "stderr": err.strip()[:500]},
+    )
+    state: dict[str, Any] | None = None
+    with contextlib.suppress(Exception):
+        units = await api.monitor.units_health(force=True)
+        state = next((u for u in units if u["unit"] == unit), None)
+    payload = {
+        "action": action,
+        "unit": unit,
+        "rc": rc,
+        "ms": ms,
+        "stdout": out.strip()[:2000],
+        "stderr": err.strip()[:2000],
+        "state": state,
+    }
+    if rc != 0:
+        raise ConsoleError(502, f"systemctl --user {action} {unit} exited {rc}", payload)
+    return payload
+
+
+__all__ = [
+    "DEFAULT_LIMIT",
+    "LEDGER_SOURCE",
+    "MAX_LIMIT",
+    "READABLE_TABLES",
+    "ROBOT_ACTIONS",
+    "UNIT_ALIASES",
+    "WRITER",
+    "ConsoleAPI",
+    "build_router",
+]

@@ -1,0 +1,1129 @@
+"""Contract tests for the console API: `docs/contracts/console-api.md`.
+
+One test per sentence of the contract that says something checkable, named
+after the sentence, the way `tests/contract/test_store.py` is. The contract's
+own "Conformance tests" section lists five; each of them is here by name, and
+the rest of the file covers the route tables, the auth rule, the error shape
+and the four Rules.
+
+Everything runs on a seeded temporary store with the gateway stubbed, on
+Starlette's `TestClient`. Nothing here starts an engine, forks `systemctl`, or
+touches the live store, the live brain or the robot: the systemd runner is a
+stub that records its argv (`StubSystemctl`), the engine probe is a stub, and
+the TTS voices directory is a `tmp_path`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+import sqlite3
+import threading
+from pathlib import Path
+from typing import Any
+
+import pytest
+from brain.body import Hub
+from brain.console import EventBus, mount_console
+from brain.console.api import ROBOT_ACTIONS, UNIT_ALIASES
+from brain.console.events import frame_tap
+from brain.console.health import HealthMonitor, parse_show, unit_state
+from brain.store import Store
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+CONTRACT = REPO_ROOT / "docs" / "contracts" / "console-api.md"
+TOKEN = "console-token-for-the-tests"
+
+# --------------------------------------------------------------------------
+# The contract's route list, transcribed from `docs/contracts/console-api.md`.
+# Typed out here rather than parsed out of the file, for the reason
+# `tests/contract/test_store.py` gives about `LEDGER_SOURCES`: a test that
+# reads the value it is checking asserts nothing. `test_every_contract_route_
+# is_in_the_contract_file` then proves each path below is really in that file,
+# so the transcription cannot drift silently either.
+# --------------------------------------------------------------------------
+CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
+    # Read paths (state views)
+    ("GET", "/api/state/{table}"),
+    ("GET", "/api/state/{table}/{key}"),
+    ("GET", "/api/runs"),
+    ("GET", "/api/turns"),
+    ("GET", "/api/jobs"),
+    ("GET", "/api/ledger"),
+    ("GET", "/api/health"),
+    ("GET", "/api/knobs"),  # task 13 Part A addition, in the contract's table
+    # Write paths
+    ("PUT", "/api/knobs/{name}"),
+    ("POST", "/api/robot/{action}"),
+    ("POST", "/api/voice/clone"),
+    ("PUT", "/api/voice/settings"),
+    ("PUT", "/api/stt/substitutions"),
+    ("POST", "/api/speakers/{id}/relabel"),
+    ("POST", "/api/session/reset"),
+    # Perception proxies
+    ("GET", "/api/perception/frame"),
+    ("GET", "/api/perception/room"),
+    ("GET", "/api/perception/gallery"),
+    ("POST", "/api/perception/enroll"),
+    # Event stream
+    ("GET", "/api/events"),
+)
+
+#: The contract writes `POST /api/speakers/{id}/relabel`; FastAPI names the
+#: parameter in the function signature, and `{speaker_id}` is clearer in the
+#: generated document than `{id}` shadowing the builtin. A path parameter's
+#: NAME is not part of the wire contract -- the shape is -- so the comparison
+#: normalises every `{...}` to `{}` and this map records the one difference.
+PARAM_ALIASES = {"/api/speakers/{speaker_id}/relabel": "/api/speakers/{id}/relabel"}
+
+
+def _normalise(path: str) -> str:
+    return re.sub(r"\{[^}]*\}", "{}", path)
+
+
+# ------------------------------------------------------------------ fixtures
+
+
+class StubSystemctl:
+    """`systemctl --user ...` that runs nothing and records what it was asked.
+
+    The brief's rule: "the systemd-mapped robot actions ... must be implemented
+    against `systemctl --user` with a dry-run/stub in tests and must NOT be
+    invoked live". This is the stub. The real runner is
+    `brain.console.health.run_systemctl`.
+    """
+
+    def __init__(self, rc: int = 0, stdout: str = "", stderr: str = "") -> None:
+        self.calls: list[list[str]] = []
+        self.rc = rc
+        self.stdout = stdout
+        self.stderr = stderr
+
+    async def __call__(self, argv: list[str]) -> tuple[int, str, str]:
+        self.calls.append(list(argv))
+        if argv and argv[0] == "show":
+            return 0, SHOW_OUTPUT, ""
+        return self.rc, self.stdout, self.stderr
+
+
+SHOW_OUTPUT = "\n".join(
+    [
+        "Id=tier-a-vllm.service",
+        "LoadState=loaded",
+        "ActiveState=active",
+        "SubState=running",
+        "UnitFileState=enabled",
+        "Result=success",
+        "MainPID=4242",
+        "NRestarts=0",
+        "ExecMainStartTimestamp=Sat 2026-09-06 02:00:00 UTC",
+        "ActiveEnterTimestamp=Sat 2026-09-06 02:00:01 UTC",
+    ]
+)
+
+
+async def _stub_probe(url: str) -> dict[str, Any]:
+    return {"url": url, "ok": True, "status": 200, "ms": 1.0, "body": None, "error": None}
+
+
+class StubBrain:
+    """What `HealthMonitor` and the knob appliers read off the brain object."""
+
+    def __init__(self, store: Store, hub: Hub) -> None:
+        self.store = store
+        self.hub = hub
+        self.store_server = None
+        self.engine = None
+        self.gates = None
+        self.tts = None
+        self.scheduler = None
+
+    def health(self) -> dict[str, Any]:
+        return {
+            "status": "ok",
+            "version": "0.0.0",
+            "session_id": self.store.current_session_id(),
+            "integrations": {"credentials": None, "integrations": []},
+            "tools": {"count": 0, "families": []},
+            "prefix_tokens": 15680,
+            "gates": {"presence": "shadow", "rest": "shadow", "floor": "shadow"},
+        }
+
+
+@pytest.fixture
+def store(tmp_path: Path) -> Any:
+    with Store.open(tmp_path / "hexapod.db") as opened:
+        opened.day_boundary(writer="test", session_id="reachy")
+        yield opened
+
+
+@pytest.fixture
+def seeded(store: Store) -> Store:
+    """A store with a turn, a run, a job, a ledger row and a speaker binding."""
+    store.append(
+        "turns",
+        {"session_id": "reachy", "turn_seq": 1, "role": "user", "text": "hello there",
+         "source": "voice", "run_id": "run-1"},
+        writer="test",
+    )
+    store.append(
+        "turns",
+        {"session_id": "reachy", "turn_seq": 2, "role": "assistant", "text": "hi",
+         "run_id": "run-1"},
+        writer="test",
+    )
+    store.append(
+        "runs",
+        {"run_id": "run-1", "session_id": "reachy", "state": "PENDING"},
+        writer="test",
+    )
+    store.append(
+        "runs",
+        {"run_id": "run-1", "session_id": "reachy", "state": "FINAL", "ttft_ms": 410,
+         "total_ms": 1900, "gate": "admit"},
+        writer="test",
+    )
+    store.append("ledger", {"source": "scheduler", "json": {"job": "digest"}}, writer="test")
+    store.set(
+        "jobs",
+        "digest",
+        {"schedule": "0 4 * * *", "misfire_policy": "skip", "last_status": "ok",
+         "after_guards": ["quiet"]},
+        writer="test",
+    )
+    store.set("speaker_bindings", "speaker_0", {"name": "ryan", "confidence": 1.0}, writer="test")
+    return store
+
+
+@pytest.fixture
+def hub() -> Hub:
+    return Hub()
+
+
+@pytest.fixture
+def systemctl() -> StubSystemctl:
+    return StubSystemctl()
+
+
+@pytest.fixture
+def app(seeded: Store, hub: Hub, systemctl: StubSystemctl, tmp_path: Path):
+    """The brain's app with the console mounted, and nothing else running."""
+    application = FastAPI()
+    brain = StubBrain(seeded, hub)
+    voices = tmp_path / "voices"
+    voices.mkdir()
+    (voices / "voices.json").write_text(
+        json.dumps({"ref_voice": {"ref_audio": "/voices/voice.wav", "ref_text": "hi"}}),
+        encoding="utf-8",
+    )
+    static = tmp_path / "console"
+    static.mkdir()
+    (static / "index.html").write_text("<h1>console: not built yet</h1>", encoding="utf-8")
+    api = mount_console(
+        application,
+        store=seeded,
+        token=TOKEN,
+        brain=brain,
+        session_id="reachy",
+        hub=hub,
+        systemctl=systemctl,
+        voices_dir=voices,
+        static_dir=static,
+        # 15 s is the contract's heartbeat; the tests use a short one so a
+        # stream test never waits a quarter of a minute to notice a close.
+        heartbeat_s=0.2,
+    )
+    assert api is not None
+    api.monitor = HealthMonitor(
+        brain=brain, store=seeded, bus=api.bus, runner=systemctl, prober=_stub_probe
+    )
+    application.state.console = api
+    return application
+
+
+@pytest.fixture
+def client(app) -> Any:
+    with TestClient(app) as opened:
+        yield opened
+
+
+def auth(extra: dict[str, str] | None = None) -> dict[str, str]:
+    return {"Authorization": f"Bearer {TOKEN}", **(extra or {})}
+
+
+# --------------------------------------------------- the routes and the doc
+
+
+def test_every_contract_route_is_in_the_contract_file() -> None:
+    """The transcription above is really this file's route list."""
+    text = CONTRACT.read_text(encoding="utf-8")
+    for method, path in CONTRACT_ROUTES:
+        assert f"{method} {path}" in text, f"{method} {path} is not in {CONTRACT.name}"
+
+
+def test_the_openapi_document_matches_the_contract_route_list(app) -> None:
+    """"The OpenAPI document generated from the app matches this file's route
+    list; the test fails on any route present in one and not the other."
+
+    Both directions, method-exact. The app side is every path under `/api`, so
+    `/health`, `/robot`, `/v1/realtime` and the `/console/` static mount -- which
+    are not console API routes -- are out of scope, and the static mount is not
+    in the OpenAPI document at all.
+    """
+    document = app.openapi()
+    app_routes = {
+        (method.upper(), _normalise(PARAM_ALIASES.get(path, path)))
+        for path, operations in document["paths"].items()
+        if path.startswith("/api")
+        for method in operations
+        if method.upper() in ("GET", "PUT", "POST", "DELETE", "PATCH")
+    }
+    contract_routes = {(method, _normalise(path)) for method, path in CONTRACT_ROUTES}
+    missing = sorted(contract_routes - app_routes)
+    extra = sorted(app_routes - contract_routes)
+    assert not missing, f"in the contract and not in the app: {missing}"
+    assert not extra, f"in the app and not in the contract: {extra}"
+
+
+@pytest.mark.parametrize(("method", "path"), CONTRACT_ROUTES)
+def test_every_route_exists_and_requires_the_token(client, method: str, path: str) -> None:
+    """"Every route in the tables above exists, requires the token."
+
+    A route that did not exist would answer 404; the assertion is that it
+    answers 401 without the token, which only an existing, guarded route does.
+    """
+    concrete = (
+        path.replace("{table}", "state")
+        .replace("{key}", "mute")
+        .replace("{name}", "gate.floor")
+        .replace("{action}", "mute")
+        .replace("{id}", "speaker_0")
+    )
+    response = client.request(method, concrete, json={})
+    assert response.status_code == 401, (concrete, response.status_code, response.text)
+    body = response.json()
+    assert set(body) == {"error"}
+    assert set(body["error"]) == {"code", "message", "detail"}
+    assert body["error"]["code"] == 401
+    assert TOKEN not in response.text
+
+
+def test_the_token_is_compared_constant_time_and_both_carriers_work(client) -> None:
+    assert client.get("/api/health", headers=auth()).status_code == 200
+    assert client.get(f"/api/health?token={TOKEN}").status_code == 200
+    assert client.get("/api/health", headers={"Authorization": TOKEN}).status_code == 401
+    assert client.get("/api/health", headers={"Authorization": "Bearer nope"}).status_code == 401
+    assert client.get("/api/health?token=nope").status_code == 401
+
+    import inspect
+
+    from brain.console import api as apimod
+
+    assert "hmac.compare_digest" in inspect.getsource(apimod._equal)
+
+
+def test_no_console_is_mounted_without_a_token(seeded: Store) -> None:
+    """Contract rule 5 (task 13 Part A): absent token means no API, not an open one.
+
+    Checked on the OpenAPI document rather than on `app.routes`: FastAPI 0.141
+    wraps an included router in a single `_IncludedRouter` entry, so the routes
+    are not flat in `app.routes` and a scan of it would pass whether they were
+    mounted or not.
+    """
+    application = FastAPI()
+    assert mount_console(application, store=seeded, token=None) is None
+    assert not [p for p in application.openapi()["paths"] if p.startswith("/api")]
+    with TestClient(application) as client:
+        assert client.get("/api/health").status_code == 404
+
+
+# ------------------------------------------------------------- the read paths
+
+
+def test_state_table_and_state_row(client) -> None:
+    rows = client.get("/api/state/turns?limit=10", headers=auth()).json()
+    assert rows["table"] == "turns" and rows["count"] == 2
+    assert {row["role"] for row in rows["rows"]} == {"user", "assistant"}
+    one = client.get("/api/state/jobs/digest", headers=auth()).json()
+    assert one["row"]["schedule"] == "0 4 * * *"
+    assert client.get("/api/state/jobs/nope", headers=auth()).status_code == 404
+    assert client.get("/api/state/not_a_table", headers=auth()).status_code == 404
+    # `where` is "a JSON object in the query string".
+    filtered = client.get(
+        '/api/state/turns?where={"role": "user"}&order=id asc', headers=auth()
+    ).json()
+    assert [row["text"] for row in filtered["rows"]] == ["hello there"]
+    assert client.get("/api/state/turns?where=notjson", headers=auth()).status_code == 422
+    assert client.get("/api/state/turns?limit=0", headers=auth()).status_code == 422
+
+
+def test_runs_turns_jobs_and_ledger(client) -> None:
+    runs = client.get("/api/runs?limit=5", headers=auth()).json()
+    assert [r["state"] for r in runs["runs"]] == ["FINAL", "PENDING"]
+    assert runs["runs"][0]["ttft_ms"] == 410 and runs["runs"][0]["gate"] == "admit"
+    turns = client.get("/api/turns?session=reachy", headers=auth()).json()
+    assert turns["count"] == 2
+    assert client.get("/api/turns?session=other", headers=auth()).json()["count"] == 0
+    jobs = client.get("/api/jobs", headers=auth()).json()
+    assert jobs["jobs"][0]["key"] == "digest"
+    assert jobs["jobs"][0]["after_guards"] == ["quiet"]
+    ledger = client.get("/api/ledger?source=scheduler", headers=auth()).json()
+    assert ledger["count"] == 1 and ledger["ledger"][0]["json"] == {"job": "digest"}
+
+
+def test_health_covers_the_brain_the_units_the_store_and_the_integrations(
+    client, systemctl: StubSystemctl
+) -> None:
+    body = client.get("/api/health", headers=auth()).json()
+    assert body["status"] == "ok"
+    assert body["store"]["open"] and body["store"]["schema_version"] >= 6
+    assert body["versions"]["brain"] and body["versions"]["python"]
+    assert isinstance(body["uptime_s"], float)
+    assert body["integrations"] == {"credentials": None, "integrations": []}
+    assert body["perception"] == {
+        "available": False,
+        "reason": "perception is Phase 4; no perception process exists yet",
+        "store_socket": None,
+        "store_socket_up": False,
+    }
+    units = {unit["name"]: unit for unit in body["units"]}
+    assert set(units) == {"tier_a", "tier_b", "tts", "stt", "brain"}
+    assert units["tier_a"]["state"] == "active" and units["tier_a"]["main_pid"] == 4242
+    assert units["tier_a"]["health"]["ok"] is True
+    assert units["brain"]["health"] is None  # this process; no HTTP call to itself
+    assert body["events"]["ring"] == 1000
+    # Every unit is asked for with one `systemctl --user show`.
+    assert [call[0] for call in systemctl.calls] == ["show"] * 5
+
+
+def test_the_health_object_is_cached_for_a_few_seconds(client, systemctl: StubSystemctl) -> None:
+    client.get("/api/health", headers=auth())
+    first = len(systemctl.calls)
+    client.get("/api/health", headers=auth())
+    assert len(systemctl.calls) == first, "the second call re-forked systemctl"
+    client.get("/api/health?force=1", headers=auth())
+    assert len(systemctl.calls) == first + 5
+
+
+def test_parse_show_and_unit_state() -> None:
+    parsed = parse_show(SHOW_OUTPUT)
+    assert parsed["ActiveState"] == "active" and parsed["NRestarts"] == "0"
+    assert unit_state(parsed) == "active"
+    assert unit_state({"LoadState": "not-found", "ActiveState": "inactive"}) == "absent"
+    assert unit_state({}) == "unknown"
+
+
+# ------------------------------------------------------------ the knob writes
+
+
+def test_the_knob_catalogue_is_seeded_and_listed(client, seeded: Store) -> None:
+    from brain.console.knobs import CATALOGUE
+
+    listed = client.get("/api/knobs", headers=auth()).json()
+    assert listed["count"] == len(CATALOGUE)
+    by_name = {row["key"]: row for row in listed["knobs"]}
+    assert by_name["gate.floor"]["choices"] == ["off", "shadow", "enforce"]
+    assert by_name["gate.floor"]["restart_required"] is False
+    assert by_name["turn.decode_pacing"]["restart_required"] is True
+    assert by_name["turn.max_tokens"]["min"] == 16 and by_name["turn.max_tokens"]["max"] == 4096
+
+
+def test_a_knob_write_outside_bounds_returns_422_with_the_bounds(client) -> None:
+    """"A knob write outside bounds returns 422 with `min`, `max` or `choices`.\""""
+    over = client.put("/api/knobs/turn.max_tokens", headers=auth(), json={"value": 99999})
+    assert over.status_code == 422
+    detail = over.json()["error"]["detail"]
+    assert detail["min"] == 16 and detail["max"] == 4096
+    under = client.put("/api/knobs/turn.max_tokens", headers=auth(), json={"value": 1})
+    assert under.status_code == 422 and under.json()["error"]["detail"]["min"] == 16
+    bad_choice = client.put("/api/knobs/gate.floor", headers=auth(), json={"value": "maybe"})
+    assert bad_choice.status_code == 422
+    assert bad_choice.json()["error"]["detail"]["choices"] == ["off", "shadow", "enforce"]
+    bad_type = client.put("/api/knobs/turn.max_tokens", headers=auth(), json={"value": "lots"})
+    assert bad_type.status_code == 422
+    assert bad_type.json()["error"]["detail"]["type"] == "int"
+    assert client.put("/api/knobs/nope", headers=auth(), json={"value": 1}).status_code == 404
+    assert client.put("/api/knobs/gate.floor", headers=auth(), json={}).status_code == 422
+
+
+def test_a_knob_write_inside_bounds_is_stored_and_ledgered(client, seeded: Store) -> None:
+    ok = client.put("/api/knobs/turn.max_tokens", headers=auth(), json={"value": 256})
+    assert ok.status_code == 200
+    assert ok.json()["value"] == 256 and ok.json()["previous"] == 512
+    assert seeded.get("knobs", "turn.max_tokens")["value"] == 256
+    rows = seeded.query("ledger", where={"source": "console"}, order="id desc", limit=1)
+    assert rows[0]["json"]["event"] == "knob_write"
+    assert rows[0]["json"]["name"] == "turn.max_tokens"
+    assert rows[0]["json"]["remote"]  # rule 4: "and the client's remote address"
+    assert rows[0]["writer"] == "brain.console"
+
+
+def test_a_restart_required_knob_returns_202_and_a_note(client) -> None:
+    """"`restart_required` knobs return 202 and a note.\""""
+    response = client.put("/api/knobs/turn.decode_pacing", headers=auth(), json={"value": "paced"})
+    assert response.status_code == 202
+    assert response.json()["restart_required"] is True
+    assert "restart" in response.json()["note"]
+
+
+def test_a_live_knob_reaches_the_running_object(seeded: Store, hub: Hub) -> None:
+    """The gate modes and the engine's per-run knobs apply in the same request."""
+    import dataclasses
+
+    from brain.turn.gates import GateConfig
+
+    class LiveBrain(StubBrain):
+        pass
+
+    class Gates:
+        def __init__(self) -> None:
+            self.config = GateConfig()
+
+    class Engine:
+        def __init__(self) -> None:
+            self.max_tokens = 512
+            self.max_tool_iterations = 8
+            self.recall_deadline_s = 0.4
+
+    application = FastAPI()
+    brain = LiveBrain(seeded, hub)
+    brain.gates = Gates()
+    brain.engine = Engine()
+    mount_console(application, store=seeded, token=TOKEN, brain=brain, hub=hub,
+                  serve_static=False)
+    with TestClient(application) as live:
+        assert live.put(
+            "/api/knobs/gate.floor", headers=auth(), json={"value": "enforce"}
+        ).status_code == 200
+        assert brain.gates.config.floor_mode == "enforce"
+        assert dataclasses.is_dataclass(brain.gates.config)
+        assert live.put(
+            "/api/knobs/turn.max_tokens", headers=auth(), json={"value": 128}
+        ).status_code == 200
+        assert brain.engine.max_tokens == 128
+        body = live.put(
+            "/api/knobs/turn.recall_deadline_s", headers=auth(), json={"value": 0.9}
+        ).json()
+        assert brain.engine.recall_deadline_s == 0.9
+        assert "engine.recall_deadline_s" in body["applied"]
+
+
+# ----------------------------------------------------------- the robot actions
+
+
+def test_robot_volume_150_is_rejected_and_40_is_stored(client, seeded: Store) -> None:
+    """"`robot/volume` with a level of 150 is rejected; with 40 ..."
+
+    ... "it emits the body frame the body-protocol schema validates" is the half
+    this build cannot honour: body protocol v1 declares no `volume` frame. See
+    the contract's "Differences recorded by task 13 Part A", item 1.
+    """
+    bad = client.post("/api/robot/volume", headers=auth(), json={"level": 150})
+    assert bad.status_code == 422
+    assert bad.json()["error"]["detail"]["max"] == 100
+    ok = client.post("/api/robot/volume", headers=auth(), json={"level": 40})
+    assert ok.status_code == 200 and ok.json()["level"] == 40
+    assert ok.json()["frame"] is None
+    assert seeded.get("knobs", "robot.volume")["value"] == 40
+    assert seeded.get("state", "volume")["json"] == 40
+    assert "volume" not in SCHEMA_OUT_FRAMES
+
+
+def test_robot_mute_emits_a_frame_the_body_protocol_schema_validates(
+    client, hub: Hub, seeded: Store
+) -> None:
+    from brain.body import frames as body_frames
+
+    hub_client = hub.register("reachy", "robot")
+    response = client.post("/api/robot/mute", headers=auth(), json={})
+    assert response.status_code == 200
+    frame = response.json()["frame"]
+    assert frame == {"type": "mute", "muted": True}
+    body_frames.validate_out(frame)  # the real schema, not a copy of it
+    assert response.json()["clients"] == 1
+    assert list(hub_client.queue)[-1] == frame
+    assert seeded.get("state", "mute")["json"] is True
+    unmuted = client.post("/api/robot/unmute", headers=auth(), json={}).json()
+    assert unmuted["frame"] == {"type": "mute", "muted": False}
+    body_frames.validate_out(unmuted["frame"])
+
+
+def test_robot_unit_actions_go_to_systemctl_user_and_never_run_live(
+    client, systemctl: StubSystemctl
+) -> None:
+    response = client.post("/api/robot/restart", headers=auth(), json={"unit": "tts"})
+    assert response.status_code == 200
+    assert ["restart", "tts-qwen3-vc.service"] in systemctl.calls
+    assert response.json()["rc"] == 0
+    # an unknown unit, a missing unit, and the unit serving this request
+    assert client.post("/api/robot/start", headers=auth(), json={}).status_code == 422
+    assert client.post(
+        "/api/robot/start", headers=auth(), json={"unit": "nginx"}
+    ).status_code == 422
+    refused = client.post("/api/robot/restart", headers=auth(), json={"unit": "brain"})
+    assert refused.status_code == 409
+    assert "brain.service" in refused.json()["error"]["message"]
+    assert ["restart", "brain.service"] not in systemctl.calls
+
+
+def test_robot_deploy_says_what_to_run_instead(client) -> None:
+    response = client.post("/api/robot/deploy", headers=auth(), json={})
+    assert response.status_code == 501
+    assert "robot_deploy.py" in response.json()["error"]["detail"]["why"]
+
+
+def test_an_unknown_robot_action_is_404(client) -> None:
+    assert client.post("/api/robot/dance", headers=auth(), json={}).status_code == 404
+    assert set(ROBOT_ACTIONS) >= {"start", "stop", "deploy", "volume", "mute", "unmute"}
+    assert set(UNIT_ALIASES.values()) == {
+        "tier-a-vllm.service",
+        "tier-b-vllm.service",
+        "tts-qwen3-vc.service",
+        "stt-nemo-speech.service",
+        "brain.service",
+    }
+
+
+# ------------------------------------------------------- voice, stt, speakers
+
+
+def _wav(seconds: float = 0.1, rate: int = 24000) -> bytes:
+    import struct
+
+    frames = int(seconds * rate)
+    data = b"\x00\x00" * frames
+    header = b"RIFF" + struct.pack("<I", 36 + len(data)) + b"WAVE"
+    header += b"fmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16)
+    header += b"data" + struct.pack("<I", len(data))
+    return header + data
+
+
+def test_voice_clone_writes_the_voices_directory_and_asks_for_a_restart(
+    client, seeded: Store, tmp_path: Path
+) -> None:
+    audio = _wav()
+    response = client.post(
+        "/api/voice/clone",
+        headers=auth(),
+        files={"audio": ("clip.wav", audio, "audio/wav")},
+        data={"ref_text": "Hello there, this is the reference.", "name": "Ryan Evening"},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["voice"] == "ryan_evening"
+    assert body["enabled"] is False
+    assert body["enable_with"] == "PUT /api/knobs/tts.voice"
+    assert body["restart_required"]["unit"] == "tts-qwen3-vc.service"
+    assert body["restart_required"]["command"] == (
+        "systemctl --user restart tts-qwen3-vc.service"
+    )
+    written = Path(body["audio_path"])
+    assert written.read_bytes() == audio
+    voices = json.loads(Path(body["voices_json"]).read_text(encoding="utf-8"))
+    assert voices["ryan_evening"]["ref_audio"] == "/voices/ryan_evening.wav"
+    assert voices["ryan_evening"]["ref_text"] == "Hello there, this is the reference."
+    assert voices["ryan_evening"]["speaker_embeddings"] == "/config/speakers/ryan_evening.pt"
+    assert "ref_voice" in voices, "the existing voice was not preserved"
+    row = seeded.query("ledger", where={"source": "console"}, order="id desc", limit=1)[0]
+    assert row["json"]["event"] == "voice_clone" and row["json"]["voice"] == "ryan_evening"
+    # A second upload of the same name is a 409 unless replace= is passed.
+    again = client.post(
+        "/api/voice/clone",
+        headers=auth(),
+        files={"audio": ("clip.wav", audio, "audio/wav")},
+        data={"ref_text": "again", "name": "ryan evening"},
+    )
+    assert again.status_code == 409
+
+
+def test_voice_clone_rejects_a_body_that_is_not_a_clone(client) -> None:
+    missing = client.post(
+        "/api/voice/clone", headers=auth(), files={"audio": ("c.wav", _wav(), "audio/wav")}
+    )
+    assert missing.status_code == 422 and missing.json()["error"]["detail"]["missing"] == [
+        "ref_text",
+        "name",
+    ]
+    not_wav = client.post(
+        "/api/voice/clone",
+        headers=auth(),
+        files={"audio": ("c.wav", b"not a wav at all, not even close to it ok", "audio/wav")},
+        data={"ref_text": "x", "name": "n"},
+    )
+    assert not_wav.status_code == 415
+    no_text = client.post(
+        "/api/voice/clone",
+        headers=auth(),
+        files={"audio": ("c.wav", _wav(), "audio/wav")},
+        data={"ref_text": "  ", "name": "n"},
+    )
+    assert no_text.status_code == 422
+    assert client.post("/api/voice/clone", headers=auth(), json={}).status_code == 415
+
+
+def test_voice_settings_are_stored_as_knobs(client, seeded: Store) -> None:
+    response = client.put(
+        "/api/voice/settings", headers=auth(), json={"speed": 1.2, "voice": "ref_voice"}
+    )
+    assert response.status_code == 200
+    assert seeded.get("knobs", "tts.speed")["value"] == 1.2
+    assert seeded.get("knobs", "tts.voice")["value"] == "ref_voice"
+    assert response.json()["settings"]["speed"]["knob"] == "tts.speed"
+    assert client.put(
+        "/api/voice/settings", headers=auth(), json={"speed": 9.0}
+    ).status_code == 422
+    assert client.put(
+        "/api/voice/settings", headers=auth(), json={"pitch": 1}
+    ).status_code == 422
+
+
+def test_stt_substitutions_replace_the_table_and_are_validated(client, seeded: Store) -> None:
+    ok = client.put(
+        "/api/stt/substitutions",
+        headers=auth(),
+        json={"substitutions": [["Richie", "Reachy"], ["Ritchie", "Reachy"]]},
+    )
+    assert ok.status_code == 200 and ok.json()["count"] == 2
+    assert seeded.get("state", "stt_substitutions")["json"]["rules"] == [
+        ["Richie", "Reachy"],
+        ["Ritchie", "Reachy"],
+    ]
+    replaced = client.put(
+        "/api/stt/substitutions", headers=auth(), json={"substitutions": [["a", "b"]]}
+    )
+    assert replaced.json()["count"] == 1
+    assert seeded.get("state", "stt_substitutions")["json"]["rules"] == [["a", "b"]]
+    for bad in ({"substitutions": "nope"}, {"substitutions": [["only"]]},
+                {"substitutions": [[1, 2]]}, {}):
+        assert client.put("/api/stt/substitutions", headers=auth(), json=bad).status_code == 422
+
+
+def test_speaker_relabel_updates_the_binding_and_emits_the_frame(
+    client, hub: Hub, seeded: Store
+) -> None:
+    from brain.body import frames as body_frames
+
+    hub_client = hub.register("reachy", "robot")
+    response = client.post(
+        "/api/speakers/speaker_0/relabel", headers=auth(), json={"name": "Ryan"}
+    )
+    assert response.status_code == 200
+    frame = response.json()["frame"]
+    assert frame["type"] == "speaker_relabel" and frame["label"] == "Ryan"
+    body_frames.validate_out(frame)
+    assert list(hub_client.queue)[-1] == frame
+    assert seeded.get("speaker_bindings", "speaker_0")["name"] == "Ryan"
+    assert seeded.get("speaker_bindings", "speaker_0")["bound_by"] == "console"
+    assert client.post(
+        "/api/speakers/speaker_0/relabel", headers=auth(), json={}
+    ).status_code == 422
+
+
+def test_session_reset_runs_the_day_boundary_and_tells_the_robot(
+    client, hub: Hub, seeded: Store
+) -> None:
+    from brain.body import frames as body_frames
+
+    hub_client = hub.register("reachy", "robot")
+    before = seeded.current_session_id()
+    response = client.post("/api/session/reset", headers=auth(), json={})
+    assert response.status_code == 200
+    assert response.json()["previous"] == before
+    # No session_id in the body, so the boundary mints the service day's own
+    # id -- exactly what the 04:00 boundary does.
+    assert seeded.current_session_id() != before
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", seeded.current_session_id())
+    assert response.json()["session"]["json"]["previous_session_id"] == before
+    assert list(hub_client.queue)[-1] == {"type": "session_reset"}
+    body_frames.validate_out({"type": "session_reset"})
+    row = seeded.query("ledger", where={"source": "console"}, order="id desc", limit=1)[0]
+    assert row["json"]["event"] == "session_reset"
+
+
+# --------------------------------------------------------- perception proxies
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/api/perception/frame?source=head"),
+        ("GET", "/api/perception/frame?source=body"),
+        ("GET", "/api/perception/room"),
+        ("GET", "/api/perception/gallery?person=ryan"),
+        ("POST", "/api/perception/enroll"),
+    ],
+)
+def test_the_perception_proxies_answer_the_unavailable_shape(client, method, path) -> None:
+    response = client.request(method, path, headers=auth())
+    assert response.status_code == 503
+    detail = response.json()["error"]["detail"]
+    assert detail["available"] is False and detail["phase"] == 4
+
+
+def test_perception_frame_validates_its_source(client) -> None:
+    assert client.get("/api/perception/frame?source=knee", headers=auth()).status_code == 422
+
+
+# ------------------------------------------------------------- the SSE stream
+#
+# These run against a REAL uvicorn server on an ephemeral loopback port, in a
+# thread, and not against `TestClient`. Starlette's `TestClient` buffers the
+# whole response before it returns it (`_TestClientTransport.handle_request`
+# runs the app to completion and then wraps the bytes in an `httpx.ByteStream`),
+# and httpx's `ASGITransport` collects `body_parts` the same way, so neither can
+# read from a stream that has not ended -- and this one never ends. A real
+# socket is also the only way the "within 100 ms" assertion means anything: the
+# event is published from the test's thread and read off a TCP socket, which is
+# the `call_soon_threadsafe` path `Subscriber._notify` exists for.
+
+
+@pytest.fixture
+def live(app):
+    """The app on 127.0.0.1 on an ephemeral port. Nothing else is bound."""
+    import time
+
+    import httpx
+    import uvicorn
+
+    config = uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning")
+    server = uvicorn.Server(config)
+    thread = threading.Thread(target=server.run, name="console-test-server", daemon=True)
+    thread.start()
+    deadline = time.time() + 15
+    while not server.started and time.time() < deadline:
+        time.sleep(0.01)
+    assert server.started, "the test server did not start"
+    port = server.servers[0].sockets[0].getsockname()[1]
+    with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10.0) as opened:
+        yield opened
+    server.should_exit = True
+    thread.join(timeout=15)
+    assert not thread.is_alive(), "the test server did not stop"
+
+
+def _read_event(lines) -> dict[str, Any]:
+    """Read one `id/event/data` block off an SSE line iterator."""
+    out: dict[str, Any] = {}
+    for line in lines:
+        if not line:
+            if out:
+                return out
+            continue
+        field, _, value = line.partition(":")
+        value = value.strip()
+        if field == "id":
+            out["id"] = int(value)
+        elif field == "event":
+            out["event"] = value
+        elif field == "data":
+            out["data"] = json.loads(value)
+    raise AssertionError("the stream ended before a whole event arrived")
+
+
+def test_the_stream_delivers_a_run_state_within_100ms_of_the_engine_emitting_one(
+    app, live, hub: Hub
+) -> None:
+    """"The SSE stream delivers a `run_state` within 100 ms of the turn engine
+    emitting one on a stub body connection."
+
+    The stub body connection is a `Hub` client; the emitter is the tap the
+    brain wires into `RunEngine(broadcast=...)` (`brain.app` passes
+    `console_frame_tap(self.events, self.hub.broadcast)`), so this is the real
+    path and not a direct `publish`.
+    """
+    import time
+
+    api = app.state.console
+    broadcast = frame_tap(api.bus, hub.broadcast)
+    robot = hub.register("reachy", "robot")
+    with live.stream("GET", "/api/events", headers=auth()) as stream:
+        assert stream.headers["content-type"].startswith("text/event-stream")
+        assert stream.headers["cache-control"].startswith("no-cache")
+        lines = stream.iter_lines()
+        assert _read_event(lines)["event"] == "hello"
+        started = time.perf_counter()
+        broadcast("reachy", {"type": "run_state", "run_id": "run-9", "state": "final"})
+        seen = _read_event(lines)
+        elapsed = time.perf_counter() - started
+    assert seen["event"] == "run_state"
+    assert seen["data"]["data"]["run_id"] == "run-9"
+    assert seen["data"]["data"]["session"] == "reachy"
+    assert elapsed < 0.1, f"{elapsed:.3f}s"
+    # The robot got the frame too, and got it first.
+    assert list(robot.queue)[-1]["type"] == "run_state"
+
+
+def test_the_frame_tap_maps_the_three_named_frames_and_bins_the_rest(hub: Hub) -> None:
+    bus = EventBus()
+    broadcast = frame_tap(bus, hub.broadcast)
+    broadcast("reachy", {"type": "run_state", "run_id": "r", "state": "final"})
+    broadcast("reachy", {"type": "assistant_delta", "run_id": "r", "seq": 0, "text": "hi"})
+    broadcast("reachy", {"type": "mood", "dominant": "curious"})
+    broadcast("reachy", {"type": "tool_call", "run_id": "r", "name": "web_search"})
+    broadcast("reachy", {"type": "user_message", "text": "hello"})
+    assert [event.name for event in bus.since(0)] == [
+        "run_state",
+        "assistant_delta",
+        "mood",
+        "frame",
+        "frame",
+    ]
+
+
+def test_the_stream_replays_after_a_reconnect_with_last_event_id(app, live) -> None:
+    """"... and replays after reconnect with `Last-Event-ID`.\""""
+    api = app.state.console
+    for index in range(5):
+        api.bus.publish("run_state", {"run_id": f"run-{index}", "state": "final"})
+    with live.stream(
+        "GET", "/api/events", headers=auth({"Last-Event-ID": "2"})
+    ) as stream:
+        lines = stream.iter_lines()
+        hello = _read_event(lines)
+        assert hello["event"] == "hello"
+        assert hello["data"]["first_id"] == 1 and hello["data"]["last_id"] == 5
+        assert hello["data"]["gap"] is False
+        replayed = [_read_event(lines) for _ in range(3)]
+    assert [event["id"] for event in replayed] == [3, 4, 5]
+    assert [event["data"]["data"]["run_id"] for event in replayed] == ["run-2", "run-3", "run-4"]
+
+
+def test_replay_past_the_ring_gives_what_is_left_and_says_there_is_a_gap(app, live) -> None:
+    """The ring is 1,000 events; a client further behind than that is told so."""
+    api = app.state.console
+    small = EventBus(ring=4)
+    api.bus = small
+    for index in range(10):
+        small.publish("turn", {"n": index})
+    assert small.first_id == 7 and small.last_id == 10
+    with live.stream("GET", "/api/events", headers=auth({"Last-Event-ID": "1"})) as stream:
+        lines = stream.iter_lines()
+        hello = _read_event(lines)
+        assert hello["data"]["gap"] is True
+        assert hello["data"]["replayed_from"] == 6
+        replayed = [_read_event(lines) for _ in range(4)]
+    assert [event["id"] for event in replayed] == [7, 8, 9, 10]
+
+
+def test_the_stream_sends_a_heartbeat(app, live) -> None:
+    """"The stream sends a `heartbeat` event every 15 s." (0.2 s in this app.)"""
+    with live.stream("GET", "/api/events", headers=auth()) as stream:
+        lines = stream.iter_lines()
+        assert _read_event(lines)["event"] == "hello"
+        beat = _read_event(lines)
+    assert beat["event"] == "heartbeat"
+    # No `id:` on a heartbeat, so it cannot advance Last-Event-ID and cannot
+    # push a real event out of the replay window.
+    assert "id" not in beat
+
+
+def test_a_junk_last_event_id_is_a_fresh_stream_and_not_an_error(app, live) -> None:
+    app.state.console.bus.publish("turn", {"n": 1})
+    with live.stream(
+        "GET", "/api/events", headers=auth({"Last-Event-ID": "not-a-number"})
+    ) as stream:
+        hello = _read_event(stream.iter_lines())
+    assert hello["event"] == "hello" and hello["data"]["last_event_id"] is None
+
+
+def test_the_stream_takes_the_token_in_the_query_because_eventsource_cannot(
+    app, live
+) -> None:
+    with live.stream("GET", f"/api/events?token={TOKEN}") as stream:
+        assert stream.status_code == 200
+    refused = live.get("/api/events?token=wrong")
+    assert refused.status_code == 401
+
+
+def test_the_store_tap_publishes_turn_knob_and_integration_events(app, seeded: Store) -> None:
+    """The contract's `turn`, `knob`, `job` and `integration` events."""
+    bus = app.state.console.bus
+    before = bus.last_id
+    seeded.append(
+        "turns",
+        {"session_id": "reachy", "turn_seq": 3, "role": "user", "text": "and again"},
+        writer="test",
+    )
+    seeded.set("knobs", "gate.rest", {"value": "off"}, writer="test")
+    seeded.set("jobs", "digest", {"last_status": "error"}, writer="test")
+    seeded.set(
+        "state",
+        "integration.home_assistant",
+        {"json": {"reachable": True, "detail": "ok", "since": "x", "last_error": None}},
+        writer="test",
+    )
+    seeded.set("state", "mood", {"json": {"dominant": "curious"}}, writer="test")
+    published = list(bus.since(before))
+    names = [event.name for event in published]
+    assert names == ["turn", "knob", "job", "integration"], names
+    assert published[0].data["text"] == "and again"
+    assert published[1].data == {"name": "gate.rest", "value": "off", "writer": "test"}
+    assert published[3].data["name"] == "home_assistant"
+    assert published[3].data["reachable"] is True
+
+
+# ------------------------------------------------------------------ the rules
+
+
+def test_rule_1_no_handler_touches_the_turn_engine(app) -> None:
+    """"the only calls into the turn engine are `robot` actions and `session/reset`\""""
+    import inspect
+
+    from brain.console import api as apimod
+
+    source = inspect.getsource(apimod)
+    assert "await api.engine" not in source
+    assert ".submit(" not in source and ".abort(" not in source
+
+
+def test_rule_3_no_engine_endpoint_is_reachable_through_the_console(app, client) -> None:
+    """"No engine endpoint is exposed through the console; vLLM and the TTS
+    container stay on loopback."
+
+    There is no proxy route: the only place an engine URL appears in a response
+    is inside `GET /api/health`'s per-unit probe result, which is what the
+    brain saw from loopback and not a path a client can call.
+    """
+    paths = set(app.openapi()["paths"])
+    assert not any("proxy" in path or "engine" in path or "vllm" in path for path in paths)
+    for path in paths:
+        assert "127.0.0.1" not in path and ":8000" not in path
+    assert client.get("/api/tier_a/health", headers=auth()).status_code == 404
+    assert client.get("/api/state/turns/../../v1/models", headers=auth()).status_code in (
+        404,
+        422,
+    )
+
+
+def test_rule_4_every_write_lands_in_the_ledger_as_source_console(
+    client, seeded: Store
+) -> None:
+    before = len(seeded.query("ledger", where={"source": "console"}, limit=1000))
+    client.put("/api/knobs/gate.rest", headers=auth(), json={"value": "off"})
+    client.post("/api/robot/mute", headers=auth(), json={})
+    client.put("/api/stt/substitutions", headers=auth(), json={"substitutions": []})
+    client.post("/api/speakers/speaker_0/relabel", headers=auth(), json={"name": "R"})
+    client.post("/api/session/reset", headers=auth(), json={})
+    rows = seeded.query("ledger", where={"source": "console"}, order="id asc", limit=1000)
+    assert len(rows) - before == 5
+    assert [row["json"]["event"] for row in rows[before:]] == [
+        "knob_write",
+        "robot_action",
+        "stt_substitutions",
+        "speaker_relabel",
+        "session_reset",
+    ]
+    assert all(row["json"]["remote"] for row in rows[before:])
+    assert all(row["writer"] == "brain.console" for row in rows[before:])
+
+
+def test_the_ledger_check_accepts_console_since_migration_0006(seeded: Store) -> None:
+    assert seeded.schema_version >= 6
+    row_id = seeded.append("ledger", {"source": "console", "json": {"x": 1}}, writer="t")
+    assert seeded.query("ledger", where={"id": row_id})[0]["source"] == "console"
+    with pytest.raises(sqlite3.IntegrityError):
+        seeded.append("ledger", {"source": "not_a_source", "json": {}}, writer="t")
+
+
+def test_no_response_or_error_ever_carries_the_token(client) -> None:
+    for method, path, kwargs in (
+        ("GET", "/api/health", {}),
+        ("PUT", "/api/knobs/turn.max_tokens", {"json": {"value": 99999}}),
+        ("POST", "/api/robot/dance", {"json": {}}),
+        ("GET", "/api/state/knobs", {}),
+    ):
+        response = client.request(method, path, headers=auth(), **kwargs)
+        assert TOKEN not in response.text
+    # And the 401 path, which is the one that has the wrong token in hand.
+    assert TOKEN not in client.get("/api/health?token=nearly").text
+
+
+# ------------------------------------------------------------- static mount
+
+
+def test_the_console_bundle_is_served_at_console(client) -> None:
+    response = client.get("/console/")
+    assert response.status_code == 200
+    assert "console" in response.text
+    # The bundle carries no data, so it is not behind the token; everything it
+    # asks for afterwards is (contract rule 6, task 13 Part A).
+    assert "Authorization" not in response.request.headers
+
+
+def test_the_repo_has_a_console_directory_with_an_index(client) -> None:
+    assert (REPO_ROOT / "console" / "index.html").is_file()
+
+
+# ----------------------------------------------- the bus, off the HTTP path
+
+
+def test_the_ring_is_1000_events_and_ids_are_monotonic() -> None:
+    bus = EventBus()
+    assert bus.ring_max == 1000
+    for index in range(1200):
+        bus.publish("turn", {"n": index})
+    assert bus.last_id == 1200
+    assert bus.first_id == 201
+    assert bus.size == 1000
+    assert [event.id for event in bus.since(1195)] == [1196, 1197, 1198, 1199, 1200]
+    assert bus.since(1200) == []
+    assert len(bus.since(0)) == 1000
+
+
+def test_publish_never_raises_and_never_blocks_the_caller() -> None:
+    bus = EventBus()
+
+    class Exploding:
+        def offer(self, event):
+            raise RuntimeError("boom")
+
+    bus._subscribers.add(Exploding())  # noqa: SLF001 - the point of the test
+    assert bus.publish("turn", {"n": 1}) is not None
+    assert bus.last_id == 1
+
+
+def test_publish_from_another_thread_reaches_a_subscriber() -> None:
+    """The store tap can run on the store socket server's thread."""
+
+    async def run() -> list[str]:
+        bus = EventBus()
+        subscriber = bus.subscribe()
+        thread = threading.Thread(target=bus.publish, args=("turn", {"n": 1}))
+        thread.start()
+        thread.join()
+        events = await subscriber.get(1.0)
+        return [event.name for event in events]
+
+    assert asyncio.run(run()) == ["turn"]
+
+
+#: The out-frame enum of `docs/contracts/body-protocol-v1.schema.json`, for the
+#: volume difference: there is no `volume` in it.
+SCHEMA_OUT_FRAMES = (
+    "user_message_ack",
+    "user_message",
+    "assistant_delta",
+    "tool_call",
+    "run_state",
+    "mood",
+    "mute",
+    "beeps",
+    "rest",
+    "speaker_relabel",
+    "session_reset",
+    "wake",
+)
+
+
+def test_body_protocol_v1_really_has_no_volume_frame() -> None:
+    """The evidence for difference 1, read off the schema itself."""
+    schema = json.loads(
+        (REPO_ROOT / "docs" / "contracts" / "body-protocol-v1.schema.json").read_text()
+    )
+    found = json.dumps(schema)
+    assert '"volume"' not in found
+    for name in SCHEMA_OUT_FRAMES:
+        assert f'"{name}"' in found

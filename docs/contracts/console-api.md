@@ -30,6 +30,7 @@ Every store table (`docs/contracts/store.md`) is readable:
 | `GET /api/jobs` | jobs with schedule, last run, after-guard state |
 | `GET /api/ledger?source=&since=&limit=` | any ledger source |
 | `GET /api/health` | brain, each engine's `/health`, store, perception socket, integrations' reachability, uptime, versions |
+| `GET /api/knobs` | *(task 13 Part A, added)* every declared knob with its `type`, `min`, `max`, `choices`, `restart_required` and whether a write applies live. The knobs editor's list; `GET /api/state/knobs` returns the same rows undecoded |
 
 ## Write paths
 
@@ -78,6 +79,25 @@ JSON `data`. Names and payloads:
 The stream sends a `heartbeat` event every 15 s. Clients reconnect with
 `Last-Event-ID`; the brain replays from an in-memory ring of the last 1,000
 events, not from the store.
+
+Task 13 Part A, additions to this table, all recorded in
+`docs/results/13-console-and-golden-tests.md`:
+
+| event | payload | why |
+|---|---|---|
+| `hello` | `{ ring, first_id, last_id, last_event_id, replayed_from, gap, heartbeat_s }` | the first event of every stream. `gap: true` says the client's `Last-Event-ID` had already fallen off the back of the ring, so the replay is partial. Replay past the ring is **not** an error: there is nowhere else to get those events (replay is "not from the store"), so the client is given what the ring still holds and told what it missed |
+| `frame` | any body-protocol frame the three named events do not cover, plus `session` | `user_message`, `user_message_ack`, `tool_call`, `rest`, `mute`, `beeps`, `speaker_relabel`, `session_reset`, `wake`. The transcript and tool views need them and the table above has no name for them. A client that only knows this file's names ignores `frame` and sees exactly this file's stream |
+
+`hello` and `heartbeat` carry no `id:` field, so neither advances a client's
+`Last-Event-ID` and a heartbeat cannot push a real event out of the replay
+window. Event ids are monotonic from 1 for the life of the brain process; they
+do not survive a restart, and a client whose `Last-Event-ID` is ahead of
+`last_id` is treated as a fresh stream.
+
+The SSE connection accepts the token as `?token=` as well as
+`Authorization: Bearer`, because `EventSource` cannot set a request header.
+`brain.app.install_token_masking` already scrubs `token=<value>` and
+`Bearer <value>` from every log line, so the query carrier leaks nothing.
 
 ## Integration status (task 12 Part D)
 
@@ -143,7 +163,17 @@ SSE event. The store holds the same truth as `state.integration.<name>`
 3. No engine endpoint is exposed through the console; vLLM and the TTS
    container stay on loopback.
 4. Every write is a `ledger` row with `source: console` and the client's
-   remote address.
+   remote address. Migration `0006_ledger_console.sql` (task 13 Part A) is what
+   lets that row exist: the CHECK migration 0005 left listed ten sources and
+   not this one.
+5. *(task 13 Part A)* **A brain with no `CONSOLE_TOKEN` mounts no console at
+   all.** `/robot`'s "an empty token means every connection is accepted" is not
+   carried here: this API reads the whole store and writes the knobs, and the
+   brain binds the LAN addresses. The absent-token case is "no API", not "an
+   open API"; `GET /health`'s `console` object says `mounted: false`.
+6. *(task 13 Part A)* `/console/` is the static bundle and is served
+   **unauthenticated**: it is HTML and JavaScript and carries no data. Every
+   `/api/*` request it then makes carries the token.
 
 ## Conformance tests (`tests/contract/test_console_api.py`)
 
@@ -157,3 +187,46 @@ SSE event. The store holds the same truth as `state.integration.<name>`
   frame the body-protocol schema validates.
 - The OpenAPI document generated from the app matches this file's route
   list; the test fails on any route present in one and not the other.
+
+## Differences recorded by task 13 Part A
+
+Full detail, with the evidence for each, in
+`docs/results/13-console-and-golden-tests.md` Part A. In brief:
+
+1. **`POST /api/robot/volume` sends no frame.** Body protocol v1 declares no
+   `volume` frame (`docs/contracts/body-protocol-v1.schema.json`, the out-frame
+   enum). A level of 150 is rejected 422 as this file requires; a level of 40 is
+   stored as `knobs.robot.volume` and `state.volume` and nothing is sent to the
+   robot. The frame belongs in body protocol v2.
+2. **`POST /api/robot/deploy` answers 501.** The robot deploy is an SSH
+   build-and-install against the Pi (`body/deploy/robot_deploy.py`), minutes
+   long; the route exists and says what to run instead.
+3. **`POST /api/robot/{action}` also accepts `restart`.** No new route -- the
+   action is a path parameter -- and it is the other half of the voice-clone
+   answer. `start`, `stop` and `restart` take `{"unit": ...}` naming one of the
+   five units of `deploy/` and run `systemctl --user`; `stop` and `restart` of
+   `brain.service` are refused 409, because that is the unit serving the
+   request.
+4. **`PUT /api/stt/substitutions` stores and does not apply.** The table is
+   written to `state.stt_substitutions`; this brain has no STT substitution
+   service, and the wake-name aliases the gates use are the seeded constant
+   `brain.turn.gates.SEEDED_WAKE_ALIASES` (`BRAIN_WAKE_ALIASES`).
+5. **`POST /api/voice/clone` writes `deploy/tts-qwen3-vc/` and requires
+   `systemctl --user restart tts-qwen3-vc.service`.** The unit binds that one
+   host directory as `/voices:ro` and `/config:rw` and starts the server with
+   `--voices /config/voices.json`; `run_server.py` reads that file at import and
+   precomputes the speaker embeddings on startup, and its only runtime writer
+   (`POST /voice-seed`) rewrites the `seed` of an existing voice. There is no
+   hot-reload for a new voice. The route writes and returns `restart_required`;
+   it never restarts the unit itself.
+6. **The perception routes answer 503** with
+   `detail: {available: false, phase: 4, ...}`. This file did not fix the
+   "unavailable" shape; that is it.
+7. **The knob catalogue is declared by the console.** Nothing had ever written
+   a `knobs` row: every setting this brain has is read from the environment at
+   start. `brain/console/knobs.py` declares the knobs, seeds any that have no
+   row (existing rows are never touched), and marks `restart_required` honestly
+   -- `false` only for the knobs that reach a live object in the same request
+   (the three gate modes and `gate.floor_theta0` via `GateStack.config`,
+   `turn.max_tokens`, `turn.tool_max_iterations`, `turn.recall_deadline_s` on
+   the engine, and `tts.voice` on the TTS client).

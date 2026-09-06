@@ -53,7 +53,7 @@ planned client.
 | `speaker_bindings` | keyed | speaker id | `name`, `face_id`, `confidence`, `bound_by` | `chat.bind` state |
 | `jobs` | keyed | job name | `schedule`, `misfire_policy`, `after_guards` (json), `last_start`, `last_end`, `last_status`, `running_pid`, `wall_cap_s` | scheduler state |
 | `state` | keyed | dotted name | `json`, `writer` | `state/*.json` |
-| `ledger` | append | | `source` (`model_gateway`, `scheduler`, `perception`, `gateway`, `integration`, `memory`, `mood`, `soma`, `appraiser`, `becoming` -- the last five from migration `0005`, see below), `json` | every JSONL ledger |
+| `ledger` | append | | `source` (`model_gateway`, `scheduler`, `perception`, `gateway`, `integration`, `memory`, `mood`, `soma`, `appraiser`, `becoming`, `console` -- the five before `console` from migration `0005`, `console` from `0006`, see below), `json` | every JSONL ledger |
 | `embeddings` | append (sqlite-vec virtual table) | | `text`, `source_table`, `source_id`, `embedding` (bge-small, 384 floats) | qmd |
 | `knobs` | keyed | knob name | `type` (`int`, `float`, `bool`, `str`, `enum`), `value`, `min`, `max`, `choices` (json), `description`, `restart_required` | `reachyd.env` tunables and the three prefs files |
 | `entities` | keyed | entity id | `kind` (`person`, `object`, `place`), `label`, `pose` (map-frame `x`, `y`, `z`, `yaw`, `frame`), `last_seen`, `confidence`, `source` (`head`, `body`, `fused`) | `ROOM.md` entries, `room_now.json` |
@@ -103,11 +103,17 @@ the ledger was small. The four mind values are declared and **not yet
 written**: naming them costs nothing until 6.4 lands, and mislabelling a row
 in the live store cannot be undone.
 
+Migration `0006` (task 13 Part A) added an eleventh, `console`, by the same
+rebuild for the same reason: `docs/contracts/console-api.md` rule 4 is "Every
+write is a `ledger` row with `source: console`", and labelling those writes
+`gateway` would have been a lie the store cannot undo.
+
 Reading them back: `brain/context/recall.py`'s `LEDGER_SOURCES` is the list
 recall's FTS5 leg will put in front of the model -- `perception`,
 `integration`, `scheduler`, `memory`. `model_gateway` and `gateway` are this
-process talking to itself; the four mind sources are 6.4's call to make when
-it writes its first row.
+process talking to itself; `console` is a person changing a setting, which is
+configuration and not a memory; the four mind sources are 6.4's call to make
+when it writes its first row.
 
 ### `tool_calls`: what the six columns hold (task 12 Part B)
 

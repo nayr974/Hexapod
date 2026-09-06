@@ -1,0 +1,180 @@
+"""`brain/console/`: the console API, its event bus, and the static SPA mount.
+
+`docs/contracts/console-api.md` is the whole specification; `REWRITE-PLAN.md`
+5.6 is why it exists -- one authenticated HTTP API plus one server-sent event
+stream, both served by the brain, replacing the reachyd `/web/*` routes, the
+FRS reverse proxy, the perception debug server and the Cortex settings
+endpoints.
+
+Five modules:
+
+* `events.py`  the 1,000-event ring, `Last-Event-ID` replay, the SSE stream,
+               and the two taps that feed it (the engine's frames, the store's
+               writes).
+* `knobs.py`   the knob catalogue -- nothing declared one before -- its
+               validation against `type`/`min`/`max`/`choices`, and the small
+               list of knobs whose change reaches a running object.
+* `health.py`  `GET /api/health`: the brain, the five units (`systemctl --user
+               show` plus each engine's own `/health` on loopback), the store,
+               perception, the integrations and the prefix, cached 3 s.
+* `voice.py`   the voice-clone write into the TTS unit's voices directory, and
+               the restart it needs.
+* `api.py`     the router: every route in the contract, the bearer token, and
+               the `ledger` row with `source='console'` behind every write.
+
+`mount_console(app, ...)` is the one entry point `brain.app` calls.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import logging
+import os
+import pathlib
+from typing import Any
+
+from .api import ConsoleAPI, build_router
+from .errors import ConsoleError, console_error_handler
+from .events import (
+    HEARTBEAT_S,
+    RING_MAX,
+    Event,
+    EventBus,
+    frame_tap,
+    parse_last_event_id,
+    sse_stream,
+    store_tap,
+)
+from .health import HealthMonitor
+from .knobs import APPLIERS, CATALOGUE
+
+log = logging.getLogger("brain.console")
+
+#: The env key `docs/contracts/console-api.md` names: "One bearer token,
+#: `CONSOLE_TOKEN`, from the env file. ... There is one token name; the three
+#: the current surfaces use are retired."
+TOKEN_ENV = "CONSOLE_TOKEN"
+#: Where the SPA is served from, and where Part B's bundle lands:
+#: `console/` at the repo root (`REWRITE-PLAN.md` section 4).
+DEFAULT_CONSOLE_DIR = pathlib.Path(__file__).resolve().parents[4] / "console"
+CONSOLE_PATH = "/console"
+
+
+def console_dir(override: str | None = None) -> pathlib.Path:
+    raw = override or os.environ.get("CONSOLE_DIR") or DEFAULT_CONSOLE_DIR
+    return pathlib.Path(raw).expanduser()
+
+
+def mount_console(
+    app: Any,
+    *,
+    store: Any,
+    token: str | None,
+    brain: Any = None,
+    bus: EventBus | None = None,
+    session_id: str = "reachy",
+    hub: Any = None,
+    engine: Any = None,
+    systemctl: Any = None,
+    voices_dir: pathlib.Path | None = None,
+    static_dir: pathlib.Path | None = None,
+    seed_knobs: bool = True,
+    serve_static: bool = True,
+    heartbeat_s: float = HEARTBEAT_S,
+) -> ConsoleAPI | None:
+    """Mount `/api/*` and `/console/` on `app`. `None` when there is no token.
+
+    **No token means no console.** The contract says every request and the SSE
+    connection carry `CONSOLE_TOKEN`; `/robot`'s "an empty token means every
+    connection is accepted" is not carried here, because this API reads the
+    whole store and writes the knobs, and the brain binds the LAN addresses
+    (`BRAIN_HOST=127.0.0.1,10.0.0.44,10.0.0.42`). A brain started without
+    `CONSOLE_TOKEN` logs one line and serves `/robot`, `/v1/realtime` and
+    `/health` exactly as before.
+    """
+    if not token:
+        log.warning(
+            "console: %s is unset, so no console API is mounted "
+            "(set it in the env file; the console is authenticated or absent)",
+            TOKEN_ENV,
+        )
+        return None
+
+    bus = bus if bus is not None else EventBus()
+    api = ConsoleAPI(
+        store=store,
+        token=token,
+        bus=bus,
+        brain=brain,
+        hub=hub,
+        engine=engine,
+        session_id=session_id,
+        systemctl=systemctl,
+        voices_dir=voices_dir,
+        heartbeat_s=heartbeat_s,
+    )
+    app.add_exception_handler(ConsoleError, console_error_handler)
+    app.include_router(build_router(api))
+
+    if seed_knobs:
+        from .knobs import seed
+
+        added = seed(store)
+        log.info(
+            "console: %d knob(s) declared, %d seeded now (%s)",
+            len(CATALOGUE),
+            len(added),
+            ", ".join(added) or "-",
+        )
+
+    # The `turn`, `job`, `knob` and `integration` events of the contract's
+    # table. Registered for those four tables only, so no other write pays for
+    # it -- `ledger` in particular, which takes tens of rows per turn.
+    with contextlib.suppress(Exception):
+        store.register_view_hook(
+            "console.events",
+            store_tap(bus, store),
+            tables=("turns", "jobs", "knobs", "state"),
+        )
+
+    if serve_static:
+        directory = static_dir if static_dir is not None else console_dir()
+        if directory.is_dir():
+            from starlette.staticfiles import StaticFiles
+
+            # The bundle itself is unauthenticated: it is HTML and JavaScript
+            # and carries no data. Everything it then asks for -- every /api/*
+            # route and the SSE stream -- carries the token.
+            app.mount(
+                CONSOLE_PATH, StaticFiles(directory=str(directory), html=True), name="console"
+            )
+            log.info("console: serving %s/ from %s", CONSOLE_PATH, directory)
+        else:
+            log.info("console: %s does not exist; %s/ is not served", directory, CONSOLE_PATH)
+
+    log.info("console: API mounted on /api (token set, %d-event ring)", bus.ring_max)
+    return api
+
+
+__all__ = [
+    "APPLIERS",
+    "CATALOGUE",
+    "CONSOLE_PATH",
+    "DEFAULT_CONSOLE_DIR",
+    "HEARTBEAT_S",
+    "RING_MAX",
+    "TOKEN_ENV",
+    "ConsoleAPI",
+    "ConsoleError",
+    "Event",
+    "EventBus",
+    "HealthMonitor",
+    "build_router",
+    "console_dir",
+    "console_error_handler",
+    "frame_tap",
+    "mount_console",
+    "parse_last_event_id",
+    "sse_stream",
+    "store_tap",
+]
