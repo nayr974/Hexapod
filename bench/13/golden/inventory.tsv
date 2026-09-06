@@ -1,0 +1,403 @@
+file	test	line	area	exercises	rrrobot_source
+brain/tests/golden/test_app.py	test_health_ok	14	app	the FastAPI app boots; bearer auth on /v1/ping	brain/reachyd/app.py, config.py
+brain/tests/golden/test_app.py	test_ping_open_when_no_token	23	app	the FastAPI app boots; bearer auth on /v1/ping	brain/reachyd/app.py, config.py
+brain/tests/golden/test_app.py	test_ping_requires_bearer_when_token_set	29	app	the FastAPI app boots; bearer auth on /v1/ping	brain/reachyd/app.py, config.py
+brain/tests/golden/test_backpressure.py	test_hub_force_delivers_terminal_to_full_robot_queue	46	body-protocol / run state machine	rules 1, 'Terminal frame delivery to robot' (H4)	brain/reachyd/turn/hub.py, engine.py
+brain/tests/golden/test_backpressure.py	test_hub_reset_overflow_clears_latch	59	body-protocol / run state machine	rules 1, the per-run overflow latch (H5)	brain/reachyd/turn/hub.py, engine.py
+brain/tests/golden/test_backpressure.py	test_robot_overflow_aborts_run_and_delivers_terminal	68	body-protocol / run state machine	rules 1, 'Robot overflow aborts the run'	brain/reachyd/turn/hub.py, engine.py
+brain/tests/golden/test_backpressure.py	test_overflow_latch_resets_across_runs	80	body-protocol / run state machine	rules 1, H5: the latch resets per run	brain/reachyd/turn/hub.py, engine.py
+brain/tests/golden/test_backpressure.py	test_head_hold_flushed_on_error	96	body-protocol / run state machine	rules 4, 'Unflushed head at terminal' (M1)	brain/reachyd/turn/hub.py, engine.py
+brain/tests/golden/test_breaker.py	test_opens_at_threshold_and_rearms	5	providers	circuit breaker: >= re-arm and cooldown reset	brain/reachyd/providers/breaker.py
+brain/tests/golden/test_breaker.py	test_record_ok_resets	19	providers	circuit breaker: >= re-arm and cooldown reset	brain/reachyd/providers/breaker.py
+brain/tests/golden/test_breaker.py	test_independent_backends	28	providers	circuit breaker: >= re-arm and cooldown reset	brain/reachyd/providers/breaker.py
+brain/tests/golden/test_compaction_labels.py	test_compaction_prefers_bound_label	6	compaction	compact_history prefers the bound label over the raw speaker_N	brain/reachyd/turn/compaction.py
+brain/tests/golden/test_compaction_labels.py	test_compaction_bare_when_label_speakers_off	17	compaction	compact_history prefers the bound label over the raw speaker_N	brain/reachyd/turn/compaction.py
+brain/tests/golden/test_context.py	test_bootstrap_order_wrapper_and_bootstrap_absent	28	context assembly	bootstrap order/filter/caps, self_block freshness, daily prelude, builder assembly	brain/reachyd/context/bootstrap.py, self_block.py, daily_memory.py, builder.py
+brain/tests/golden/test_context.py	test_bootstrap_cron_filter_excludes_memory	38	context assembly	bootstrap order/filter/caps, self_block freshness, daily prelude, builder assembly	brain/reachyd/context/bootstrap.py, self_block.py, daily_memory.py, builder.py
+brain/tests/golden/test_context.py	test_bootstrap_subagent_filter_only_agents_tools	46	context assembly	bootstrap order/filter/caps, self_block freshness, daily prelude, builder assembly	brain/reachyd/context/bootstrap.py, self_block.py, daily_memory.py, builder.py
+brain/tests/golden/test_context.py	test_bootstrap_per_file_cap_truncates	54	context assembly	bootstrap order/filter/caps, self_block freshness, daily prelude, builder assembly	brain/reachyd/context/bootstrap.py, self_block.py, daily_memory.py, builder.py
+brain/tests/golden/test_context.py	test_self_block_fresh_shows_room_and_roster	61	context assembly	bootstrap order/filter/caps, self_block freshness, daily prelude, builder assembly	brain/reachyd/context/bootstrap.py, self_block.py, daily_memory.py, builder.py
+brain/tests/golden/test_context.py	test_self_block_stale_perception_degrades_and_drops_roster	72	context assembly	bootstrap order/filter/caps, self_block freshness, daily prelude, builder assembly	brain/reachyd/context/bootstrap.py, self_block.py, daily_memory.py, builder.py
+brain/tests/golden/test_context.py	test_self_block_camera_dark_withholds_room_despite_fresh_heartbeat	88	context assembly	bootstrap order/filter/caps, self_block freshness, daily prelude, builder assembly	brain/reachyd/context/bootstrap.py, self_block.py, daily_memory.py, builder.py
+brain/tests/golden/test_context.py	test_self_block_reachout_fails_closed_without_budget	106	context assembly	bootstrap order/filter/caps, self_block freshness, daily prelude, builder assembly	brain/reachyd/context/bootstrap.py, self_block.py, daily_memory.py, builder.py
+brain/tests/golden/test_context.py	test_daily_prelude_loads_days_and_slugged_with_guard	114	context assembly	bootstrap order/filter/caps, self_block freshness, daily prelude, builder assembly	brain/reachyd/context/bootstrap.py, self_block.py, daily_memory.py, builder.py
+brain/tests/golden/test_context.py	test_builder_assembles_system_live_history	123	context assembly	bootstrap order/filter/caps, self_block freshness, daily prelude, builder assembly	brain/reachyd/context/bootstrap.py, self_block.py, daily_memory.py, builder.py
+brain/tests/golden/test_dual_resident.py	test_deep_triggers_excludes_presence	63	providers	per-trigger routing between two claude-CLI sub-processes	brain/reachyd/providers/dual_resident.py
+brain/tests/golden/test_dual_resident.py	test_routing	69	providers	per-trigger routing between two claude-CLI sub-processes	brain/reachyd/providers/dual_resident.py
+brain/tests/golden/test_dual_resident.py	test_env_pinning	81	providers	per-trigger routing between two claude-CLI sub-processes	brain/reachyd/providers/dual_resident.py
+brain/tests/golden/test_dual_resident.py	test_catch_up_on_switch_only	99	providers	per-trigger routing between two claude-CLI sub-processes	brain/reachyd/providers/dual_resident.py
+brain/tests/golden/test_dual_resident.py	test_catch_up_handles_image_block_content	123	providers	per-trigger routing between two claude-CLI sub-processes	brain/reachyd/providers/dual_resident.py
+brain/tests/golden/test_dual_resident.py	test_catch_up_failure_never_breaks_a_turn	146	providers	per-trigger routing between two claude-CLI sub-processes	brain/reachyd/providers/dual_resident.py
+brain/tests/golden/test_dual_resident.py	test_abort_propagates_to_selected_subproc	159	providers	per-trigger routing between two claude-CLI sub-processes	brain/reachyd/providers/dual_resident.py
+brain/tests/golden/test_dual_resident.py	test_health_and_respawn_and_complete	170	providers	per-trigger routing between two claude-CLI sub-processes	brain/reachyd/providers/dual_resident.py
+brain/tests/golden/test_engine.py	test_incremental_deltas_and_final	78	run state machine	rules 1 + 5: incremental deltas, seq from 0, ack -> user_message -> deltas -> one terminal; the joined buffer is the assistant row	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_accept_binding_vote_persists_and_renders	107	run state machine	contract 3.4 chat.bind: the vote persists additively and junk votes are ignored	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_wake_turns_get_the_tool_grounding_directive	119	run state machine	the per-turn wake tool directive	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_voice_reasoning_buffered_then_split_on_say	134	run state machine	the structured-wake reasoning/speech split and its inner_voice frames	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_voice_tool_use_streams_preamble_then_followup	161	run state machine	rules 4, 'Tool call flushes the head': the preamble streams before the chip, the followup after	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_whole_turn_sentinel_is_silent_no_deltas	188	run state machine	rules 4: whole-turn STAY_SILENT is a typed terminal with ZERO deltas and an empty assistant row	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_structured_wake_splits_reasoning_from_speech	205	run state machine	the structured-wake reasoning/speech split and its inner_voice frames	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_fast_wake_decline_persists_no_reasoning	232	run state machine	the structured-wake reasoning/speech split and its inner_voice frames	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_structured_presence_greeting_without_marker_is_spoken	252	run state machine	the structured-wake reasoning/speech split and its inner_voice frames	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_structured_deliberative_no_marker_stays_quiet	268	run state machine	the structured-wake reasoning/speech split and its inner_voice frames	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_legacy_heartbeat_alias_still_silent	282	run state machine	rules 4, 'Sentinel': the HEARTBEAT_OK alias	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_tag_prefixed_sentinel_still_silent	296	run state machine	rules 4: a leading action tag then the sentinel, split across deltas	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_tag_only_turn_is_not_silent	309	run state machine	rules 4: an action tag with no words is not silence	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_heartbeat_prefix_then_diverges_flushes_all	322	run state machine	rules 4: a sentinel prefix is held, then the whole prefix flushes when it diverges	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_single_flight_proactive_collision_is_busy	338	run state machine	rules 1, BUSY: priority < 100 colliding with an active run	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_two_user_turns_queue_then_run	351	run state machine	rules 1, depth-1 queue and promotion	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_third_user_turn_coalesces	371	run state machine	rules 1, Coalesce: joined with ' / ', incoming ids win	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_abort_is_authoritative_no_post_abort_deltas	385	run state machine	rules 1, the generation guard at the single emit chokepoint	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_real_user_turn_preempts_lower_priority_run	407	run state machine	rules 1, Preempt (port note verbatim)	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_queue_age_cap_drops_stale_turn	425	run state machine	rules 1, QUEUE_AGE_CAP_S 30 s and its terminal frame	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_recall_block_from_daemon_lands_in_messages	465	run state machine	rules 8: the recall block reaches the messages behind the guard fence	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_iv_proposal_deliver_voices_tagged_draft	479	run state machine	the read-only IV proposer's delivery path	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_iv_proposal_deliver_stay_silent_led_not_spoken	490	run state machine	the read-only IV proposer's delivery path	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_iv_proposal_deliver_explicit_stay_silent_still_declines	501	run state machine	the read-only IV proposer's delivery path	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_recall_qmd_mode_lex_drops_vec_leg	509	run state machine	the recall_qmd_mode safety lever	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_recall_skipped_for_short_utterances	519	run state machine	rules 8, 'Recall: trigger': text >= 24 chars or no search	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_recall_past_deadline_ships_turn_without_block	527	run state machine	rules 11, 'Past-deadline behaviour'	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_recall_fts_leg_surfaces_past_conversation	541	run state machine	rules 8, 'Recall scope': this session, spoken turns only, no wake scaffolding	brain/reachyd/turn/engine.py
+brain/tests/golden/test_engine.py	test_recall_daemon_error_fails_soft	568	run state machine	rules 11, 'Recall is garnish': never raises, failure -> empty block	brain/reachyd/turn/engine.py
+brain/tests/golden/test_floor_gate.py	test_score_name_bypass	25	gates / floor score	rules 7: the name is an absolute bypass (A=1, theta=0)	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_score_solo_flagged	31	gates / floor score	rules 3, 'Solo bypass'; a failed presence read degrades to solo	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_score_engaged_group_positive_margin	39	gates / floor score	rules 7: engagement + gaze clear a 2-person bar	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_score_cold_group_negative_margin	45	gates / floor score	rules 7: no engagement, no gaze, two voices	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_score_n_speakers_raises_bar_flips_marginal	51	gates / floor score	rules 7, 'Busyness load': a gradient, not a mode flip	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_score_theta_soft_saturates_never_exceeds_max	58	gates / floor score	rules 7, 'Bar theta': tanh, never past FLOOR_THETA_MAX	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_name_word_boundary_matcher	67	gates / floor score	rules 3, 'Wake names': word-boundary, case-insensitive	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_tracker_knob_defaults_off	89	gates / floor score	rules 3, 'Floor gate enable': the knob and theta0	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_tracker_observe_window_and_prune	97	gates / floor score	rules 7, 'Observe window': 45 s, prune at 4x	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_tracker_engagement_keying_and_decay	109	gates / floor score	rules 7, 'Engagement E': exp(-dt/25) for the last FINAL addressee only	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_knob_off_clean_bypass	171	gates / floor score	rules 3: gate off is a clean bypass, before any signal read	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_solo_room_responds	183	gates / floor score	rules 3, 'Solo bypass'	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_group_crosstalk_dropped_overheard_and_stirred	193	gates / floor score	rules 3, 'AMBIENT drop side effects' (C4)	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_group_name_responds	210	gates / floor score	rules 3, 'Name bypass'	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_group_engaged_speaker_responds	221	gates / floor score	rules 7: the follow-up window	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_group_gaze_flips_to_respond	234	gates / floor score	rules 7, 'Gaze window' and the aggregate fallback	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_midreply_margin_only_no_classifier	264	gates / floor score	rules 3, 'Classifier run condition' (#29)	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_classifier_respond_admits_would_be_ambient_and_golden_payload	290	gates / floor score	rules 3, 'Classifier call shape' and the verbatim prompt	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_classifier_silent_drops_would_be_margin_pass	318	gates / floor score	rules 3, 'Verdict precedence' / D3	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_classifier_acknowledge_folds_to_ambient	333	gates / floor score	rules 3: ACKNOWLEDGE folds to AMBIENT	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_classifier_failure_falls_back_to_margin_drop_direction	347	gates / floor score	rules 3, 'Classifier deadline': fail-open to the margin	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_classifier_failure_falls_back_to_margin_pass_direction	367	gates / floor score	rules 3: the classifier can never mute what the margin admits	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_classifier_never_called_on_name_or_solo	386	gates / floor score	rules 3: the bypasses are upstream of the classifier	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_classifier_unconfigured_margin_governs	405	gates / floor score	rules 3: no classifier -> the margin governs both directions	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_engagement_marked_on_final_only	423	gates / floor score	rules 7, 'Engagement is marked on FINAL only'	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_supersede_resend_never_regated	445	gates / floor score	rules 3, 'Continuations never re-gated'	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_failopen_corrupt_room_now	462	gates / floor score	rules 3, 'Gate failure mode': fail open	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_room_people_count_stale_and_fresh	475	gates / floor score	rules 3, 'n_present source': people + unknowns, stale -> 1	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_gaze_missing_file_false	484	gates / floor score	rules 7, 'Gaze fallback': bound speaker, unbound aggregate, missing data False	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_gaze_bound_ident_fresh_and_stale	489	gates / floor score	rules 7, 'Gaze fallback': bound speaker, unbound aggregate, missing data False	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_gaze_unbound_speaker_aggregates	499	gates / floor score	rules 7, 'Gaze fallback': bound speaker, unbound aggregate, missing data False	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_floor_gate.py	test_self_block_overheard_line_gated_and_fresh_only	510	gates / floor score	rules 7, 'Overheard ring': surfaced only when the gate is on, <= 90 s	brain/reachyd/turn/floor.py, engine.py
+brain/tests/golden/test_health_ops.py	test_robot_status_disconnected_then_flowing	20	compaction / health	the /health gaps: robot link state, the R6 pool, qmd index lag, the alert latch	brain/reachyd/alerts.py, health.py, providers/health.py, providers/r6.py, turn/compaction.py, turn/hub.py
+brain/tests/golden/test_health_ops.py	test_r6_tracker_observes_and_persists	38	compaction / health	the /health gaps: robot link state, the R6 pool, qmd index lag, the alert latch	brain/reachyd/alerts.py, health.py, providers/health.py, providers/r6.py, turn/compaction.py, turn/hub.py
+brain/tests/golden/test_health_ops.py	test_qmd_index_health_behind_and_missing	55	compaction / health	the /health gaps: robot link state, the R6 pool, qmd index lag, the alert latch	brain/reachyd/alerts.py, health.py, providers/health.py, providers/r6.py, turn/compaction.py, turn/hub.py
+brain/tests/golden/test_health_ops.py	test_alert_latch_fires_once_and_cools_down	74	compaction / health	the /health gaps: robot link state, the R6 pool, qmd index lag, the alert latch	brain/reachyd/alerts.py, health.py, providers/health.py, providers/r6.py, turn/compaction.py, turn/hub.py
+brain/tests/golden/test_health_ops.py	test_compact_history_head_squeeze_and_tail_verbatim	100	compaction / health	rules 11: the condensed head + verbatim tail, 12 turns / 6,000 chars, and the reseed's 14 / 4,000	brain/reachyd/alerts.py, health.py, providers/health.py, providers/r6.py, turn/compaction.py, turn/hub.py
+brain/tests/golden/test_health_ops.py	test_compact_history_small_history_passes_through	112	compaction / health	rules 11: the condensed head + verbatim tail, 12 turns / 6,000 chars, and the reseed's 14 / 4,000	brain/reachyd/alerts.py, health.py, providers/health.py, providers/r6.py, turn/compaction.py, turn/hub.py
+brain/tests/golden/test_health_ops.py	test_compact_history_skips_empty_and_system_rows	118	compaction / health	rules 11: the condensed head + verbatim tail, 12 turns / 6,000 chars, and the reseed's 14 / 4,000	brain/reachyd/alerts.py, health.py, providers/health.py, providers/r6.py, turn/compaction.py, turn/hub.py
+brain/tests/golden/test_health_ops.py	test_compact_transcript_newest_survives_budget	124	compaction / health	rules 11: the condensed head + verbatim tail, 12 turns / 6,000 chars, and the reseed's 14 / 4,000	brain/reachyd/alerts.py, health.py, providers/health.py, providers/r6.py, turn/compaction.py, turn/hub.py
+brain/tests/golden/test_mcp_server.py	test_tool_result_plain_dict_is_text	32	tools	the stdio MCP bridge that gave claude-CLI turns the ToolRegistry	brain/reachyd/tools/mcp_server.py, providers/claude_cli.py
+brain/tests/golden/test_mcp_server.py	test_tool_result_error_dict_sets_iserror	39	tools	the stdio MCP bridge that gave claude-CLI turns the ToolRegistry	brain/reachyd/tools/mcp_server.py, providers/claude_cli.py
+brain/tests/golden/test_mcp_server.py	test_tool_result_image_becomes_image_block	45	tools	the stdio MCP bridge that gave claude-CLI turns the ToolRegistry	brain/reachyd/tools/mcp_server.py, providers/claude_cli.py
+brain/tests/golden/test_mcp_server.py	test_render_config_writes_server_entry	57	tools	the stdio MCP bridge that gave claude-CLI turns the ToolRegistry	brain/reachyd/tools/mcp_server.py, providers/claude_cli.py
+brain/tests/golden/test_mcp_server.py	test_resolve_mcp_config_disabled_and_explicit	66	tools	the stdio MCP bridge that gave claude-CLI turns the ToolRegistry	brain/reachyd/tools/mcp_server.py, providers/claude_cli.py
+brain/tests/golden/test_mcp_server.py	test_resident_argv_carries_rendered_mcp_config	82	tools	the stdio MCP bridge that gave claude-CLI turns the ToolRegistry	brain/reachyd/tools/mcp_server.py, providers/claude_cli.py
+brain/tests/golden/test_mcp_server.py	test_stream_argv_has_mcp_but_oneshot_does_not	90	tools	the stdio MCP bridge that gave claude-CLI turns the ToolRegistry	brain/reachyd/tools/mcp_server.py, providers/claude_cli.py
+brain/tests/golden/test_mcp_server.py	test_read_only_store_greps_but_cannot_write	101	tools	the stdio MCP bridge that gave claude-CLI turns the ToolRegistry	brain/reachyd/tools/mcp_server.py, providers/claude_cli.py
+brain/tests/golden/test_mcp_server.py	test_mcp_specs_exclude_web_tools	115	tools	the stdio MCP bridge that gave claude-CLI turns the ToolRegistry	brain/reachyd/tools/mcp_server.py, providers/claude_cli.py
+brain/tests/golden/test_mcp_server.py	test_protocol_end_to_end_subprocess	127	tools	the stdio MCP bridge that gave claude-CLI turns the ToolRegistry	brain/reachyd/tools/mcp_server.py, providers/claude_cli.py
+brain/tests/golden/test_model_config.py	test_is_thinking_model	13	providers	per-backend model selection and the Qwen think-strip	brain/reachyd/providers/_openai_compat.py, app.py
+brain/tests/golden/test_model_config.py	test_should_strip_modes	19	providers	per-backend model selection and the Qwen think-strip	brain/reachyd/providers/_openai_compat.py, app.py
+brain/tests/golden/test_model_config.py	test_backend_get_includes_models	42	providers	per-backend model selection and the Qwen think-strip	brain/reachyd/providers/_openai_compat.py, app.py
+brain/tests/golden/test_model_config.py	test_vllm_backend_wired	50	providers	per-backend model selection and the Qwen think-strip	brain/reachyd/providers/_openai_compat.py, app.py
+brain/tests/golden/test_model_config.py	test_set_model_configures_without_switching	65	providers	per-backend model selection and the Qwen think-strip	brain/reachyd/providers/_openai_compat.py, app.py
+brain/tests/golden/test_model_config.py	test_switch_without_model_still_works	74	providers	per-backend model selection and the Qwen think-strip	brain/reachyd/providers/_openai_compat.py, app.py
+brain/tests/golden/test_model_config.py	test_backend_selection_is_sticky_across_restart	79	providers	per-backend model selection and the Qwen think-strip	brain/reachyd/providers/_openai_compat.py, app.py
+brain/tests/golden/test_model_config.py	test_set_model_rejects_claude_cli	95	providers	per-backend model selection and the Qwen think-strip	brain/reachyd/providers/_openai_compat.py, app.py
+brain/tests/golden/test_parse.py	test_plain_object	7	providers	the tolerant JSON extractor	brain/reachyd/providers/parse.py
+brain/tests/golden/test_parse.py	test_fenced_json_lang	11	providers	the tolerant JSON extractor	brain/reachyd/providers/parse.py
+brain/tests/golden/test_parse.py	test_fenced_no_lang	15	providers	the tolerant JSON extractor	brain/reachyd/providers/parse.py
+brain/tests/golden/test_parse.py	test_preamble_prose	19	providers	the tolerant JSON extractor	brain/reachyd/providers/parse.py
+brain/tests/golden/test_parse.py	test_nested_object	24	providers	the tolerant JSON extractor	brain/reachyd/providers/parse.py
+brain/tests/golden/test_parse.py	test_array_reply	28	providers	the tolerant JSON extractor	brain/reachyd/providers/parse.py
+brain/tests/golden/test_parse.py	test_array_with_preamble	32	providers	the tolerant JSON extractor	brain/reachyd/providers/parse.py
+brain/tests/golden/test_parse.py	test_no_json_raises	36	providers	the tolerant JSON extractor	brain/reachyd/providers/parse.py
+brain/tests/golden/test_prefill_oneshot.py	test_chatml_prompt_folds_system_and_user_and_opens_assistant_with_prefill	23	providers	ChatML prefill one-shots against LM Studio	brain/reachyd/providers/_openai_compat.py
+brain/tests/golden/test_prefill_oneshot.py	test_chatml_prompt_multiple_users_fold_and_no_system_block_when_absent	31	providers	ChatML prefill one-shots against LM Studio	brain/reachyd/providers/_openai_compat.py
+brain/tests/golden/test_prefill_oneshot.py	test_chatml_prompt_rejects_non_text_content	37	providers	ChatML prefill one-shots against LM Studio	brain/reachyd/providers/_openai_compat.py
+brain/tests/golden/test_prefill_oneshot.py	test_prefill_uses_raw_completions_with_stop_and_knobs	65	providers	ChatML prefill one-shots against LM Studio	brain/reachyd/providers/_openai_compat.py
+brain/tests/golden/test_prefill_oneshot.py	test_plain_chat_path_unchanged	80	providers	ChatML prefill one-shots against LM Studio	brain/reachyd/providers/_openai_compat.py
+brain/tests/golden/test_prefill_oneshot.py	test_vision_prefill_uses_chat_with_trailing_assistant	91	providers	ChatML prefill one-shots against LM Studio	brain/reachyd/providers/_openai_compat.py
+brain/tests/golden/test_prefill_oneshot.py	test_empty_text_raises_emptycompletion_without_breaker_fail	103	providers	ChatML prefill one-shots against LM Studio	brain/reachyd/providers/_openai_compat.py
+brain/tests/golden/test_prefill_oneshot.py	test_model_pin_discards_foreign_model_output	124	providers	ChatML prefill one-shots against LM Studio	brain/reachyd/providers/_openai_compat.py
+brain/tests/golden/test_prefill_oneshot.py	test_oneshot_by_name_rejects_unknown_backend	147	providers	ChatML prefill one-shots against LM Studio	brain/reachyd/providers/_openai_compat.py
+brain/tests/golden/test_prosody.py	test_mood_push_frame	14	body-protocol	the mood push frame, its clamps and its staleness gate	brain/reachyd/turn/prosody.py
+brain/tests/golden/test_prosody.py	test_moodpush_kill_switch	45	body-protocol	the mood push frame, its clamps and its staleness gate	brain/reachyd/turn/prosody.py
+brain/tests/golden/test_prosody.py	test_robot_ws_connect_pushes_current_mood	55	body-protocol	the mood push frame, its clamps and its staleness gate	brain/reachyd/turn/prosody.py
+brain/tests/golden/test_providers_helpers.py	test_with_system_prepends	8	providers	system prepend, image attach, model-health latch	brain/reachyd/providers/_openai_compat.py, providers/health.py
+brain/tests/golden/test_providers_helpers.py	test_attach_images_to_last_user	14	providers	system prepend, image attach, model-health latch	brain/reachyd/providers/_openai_compat.py, providers/health.py
+brain/tests/golden/test_providers_helpers.py	test_attach_images_montage_path_labels_frames	24	providers	system prepend, image attach, model-health latch	brain/reachyd/providers/_openai_compat.py, providers/health.py
+brain/tests/golden/test_providers_helpers.py	test_attach_images_as_video_is_plain_no_labels	33	providers	system prepend, image attach, model-health latch	brain/reachyd/providers/_openai_compat.py, providers/health.py
+brain/tests/golden/test_providers_helpers.py	test_video_fps_from_frame_times	43	providers	system prepend, image attach, model-health latch	brain/reachyd/providers/_openai_compat.py, providers/health.py
+brain/tests/golden/test_providers_helpers.py	test_usage_maps_openai_fields	51	providers	system prepend, image attach, model-health latch	brain/reachyd/providers/_openai_compat.py, providers/health.py
+brain/tests/golden/test_providers_helpers.py	test_model_health_alerts_once	56	providers	system prepend, image attach, model-health latch	brain/reachyd/providers/_openai_compat.py, providers/health.py
+brain/tests/golden/test_qmd_daemon.py	test_parse_hits_shapes	18	recall	the warm qmd daemon: hit parsing, snippets, the route's error-as-payload	brain/reachyd/tools/qmd_daemon.py
+brain/tests/golden/test_qmd_daemon.py	test_snippet_extraction	27	recall	the warm qmd daemon: hit parsing, snippets, the route's error-as-payload	brain/reachyd/tools/qmd_daemon.py
+brain/tests/golden/test_qmd_daemon.py	test_route_error_is_payload_not_5xx	39	recall	the warm qmd daemon: hit parsing, snippets, the route's error-as-payload	brain/reachyd/tools/qmd_daemon.py
+brain/tests/golden/test_qmd_daemon.py	test_tool_prefers_daemon_then_cli	62	recall	the warm qmd daemon: hit parsing, snippets, the route's error-as-payload	brain/reachyd/tools/qmd_daemon.py
+brain/tests/golden/test_qmd_daemon.py	test_both_legs_sanitized	106	recall	the warm qmd daemon: hit parsing, snippets, the route's error-as-payload	brain/reachyd/tools/qmd_daemon.py
+brain/tests/golden/test_qmd_daemon.py	test_semantic_toolerror_does_not_kill_or_retry	131	recall	the warm qmd daemon: hit parsing, snippets, the route's error-as-payload	brain/reachyd/tools/qmd_daemon.py
+brain/tests/golden/test_reset.py	test_reset_scopes_history_but_keeps_corpus	31	04:00 boundary	rules 9, 'Boundary, not delete' and 'Boundary key'	brain/reachyd/turn/engine.py, session.py
+brain/tests/golden/test_reset.py	test_reset_aborts_inflight_run	52	04:00 boundary	rules 9, 'Reset action': abort the in-flight run first	brain/reachyd/turn/engine.py, session.py
+brain/tests/golden/test_reset_command.py	test_purge_session_deletes_turns_and_corpus	20	04:00 boundary	the /reset chat command, a HARD purge of the day's turns	brain/reachyd/turn/engine.py, app.py
+brain/tests/golden/test_reset_command.py	test_engine_purge_broadcasts_and_clears	47	04:00 boundary	the /reset chat command, a HARD purge of the day's turns	brain/reachyd/turn/engine.py, app.py
+brain/tests/golden/test_reset_command.py	test_web_reset_endpoint	74	04:00 boundary	the /reset chat command, a HARD purge of the day's turns	brain/reachyd/turn/engine.py, app.py
+brain/tests/golden/test_resident.py	test_backoff_schedule_and_cap	19	providers	the resident claude proc lifecycle, backoff, reseed framing, abort interrupt	brain/reachyd/providers/resident.py
+brain/tests/golden/test_resident.py	test_classify_error	26	providers	the resident claude proc lifecycle, backoff, reseed framing, abort interrupt	brain/reachyd/providers/resident.py
+brain/tests/golden/test_resident.py	test_reseed_frame_is_single_priming_message	35	providers	the resident claude proc lifecycle, backoff, reseed framing, abort interrupt	brain/reachyd/providers/resident.py
+brain/tests/golden/test_resident.py	test_reader_demuxes_and_resolves_control_response	85	providers	the resident claude proc lifecycle, backoff, reseed framing, abort interrupt	brain/reachyd/providers/resident.py
+brain/tests/golden/test_resident.py	test_resident_stream_turn_yields_deltas_then_final	104	providers	the resident claude proc lifecycle, backoff, reseed framing, abort interrupt	brain/reachyd/providers/resident.py
+brain/tests/golden/test_resident.py	test_resident_eof_midturn_is_error_and_notes_crash	132	providers	the resident claude proc lifecycle, backoff, reseed framing, abort interrupt	brain/reachyd/providers/resident.py
+brain/tests/golden/test_resident.py	test_abort_via_aclose_sends_interrupt	145	providers	the resident claude proc lifecycle, backoff, reseed framing, abort interrupt	brain/reachyd/providers/resident.py
+brain/tests/golden/test_resident.py	test_crash_loop_opens_breaker	168	providers	the resident claude proc lifecycle, backoff, reseed framing, abort interrupt	brain/reachyd/providers/resident.py
+brain/tests/golden/test_resident.py	test_health_surface_shape	182	providers	the resident claude proc lifecycle, backoff, reseed framing, abort interrupt	brain/reachyd/providers/resident.py
+brain/tests/golden/test_resident.py	test_abort_without_ack_condemns_proc_for_respawn	194	providers	the resident claude proc lifecycle, backoff, reseed framing, abort interrupt	brain/reachyd/providers/resident.py
+brain/tests/golden/test_resident.py	test_reseed_ack_timeout_condemns_proc	213	providers	the resident claude proc lifecycle, backoff, reseed framing, abort interrupt	brain/reachyd/providers/resident.py
+brain/tests/golden/test_resident.py	test_reseed_ack_consumed_keeps_proc	228	providers	the resident claude proc lifecycle, backoff, reseed framing, abort interrupt	brain/reachyd/providers/resident.py
+brain/tests/golden/test_resident.py	test_unacked_abort_resyncs_in_band_without_condemning	239	providers	the resident claude proc lifecycle, backoff, reseed framing, abort interrupt	brain/reachyd/providers/resident.py
+brain/tests/golden/test_resident.py	test_stale_pre_turn_events_are_drained_before_writing	281	providers	the resident claude proc lifecycle, backoff, reseed framing, abort interrupt	brain/reachyd/providers/resident.py
+brain/tests/golden/test_resident_routing.py	test_unarmed_router_stays_per_call	19	providers	the warm resident serves only the armed interactive claude-cli path	brain/reachyd/providers/router.py, resident.py
+brain/tests/golden/test_resident_routing.py	test_armed_router_serves_resident_interactive_only	25	providers	the warm resident serves only the armed interactive claude-cli path	brain/reachyd/providers/router.py, resident.py
+brain/tests/golden/test_resident_routing.py	test_flag_off_disables_resident	35	providers	the warm resident serves only the armed interactive claude-cli path	brain/reachyd/providers/router.py, resident.py
+brain/tests/golden/test_resident_routing.py	test_engine_reset_can_reach_supervisor	42	providers	the warm resident serves only the armed interactive claude-cli path	brain/reachyd/providers/router.py, resident.py
+brain/tests/golden/test_resident_routing.py	test_oneshot_spawns_are_niced_interactive_is_not	49	providers	the warm resident serves only the armed interactive claude-cli path	brain/reachyd/providers/router.py, resident.py
+brain/tests/golden/test_resident_routing.py	test_resident_spawn_disables_thinking_oneshots_keep_it	67	providers	the warm resident serves only the armed interactive claude-cli path	brain/reachyd/providers/router.py, resident.py
+brain/tests/golden/test_rest_gate.py	test_decision_not_resting_passes	26	gates / rest	rules 3, 'Rest name-gate decision'	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_decision_name_wakes_case_insensitive	30	gates / rest	rules 3: the name wakes, case-insensitively	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_decision_non_name_stirs	35	gates / rest	rules 3: resting + no name -> stir and drop	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_decision_word_boundary_no_substring_match	40	gates / rest	rules 3: 'preachy'/'reachyness' must not hit	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_decision_matches_fixup_aliases	46	gates / rest	rules 3, 'Name aliases': exact aliases, not fuzzy	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_wake_names_merges_aliases	57	gates / rest	rules 3, 'Name aliases': canonical union the fixup aliases	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_decay_one_tau_reaches_1_over_e	82	gates / rest	rules 6: W *= exp(-dt/tau)	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_decay_clock_guard_never_backwards	90	gates / rest	rules 6: the clock guard	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_night_mult_accelerates	98	gates / rest	rules 6, rest_night_mult and quiet hours	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_wake_resets_and_records_reason	107	gates / rest	rules 6: wake snaps W to 1 and records the reason	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_groggy_stamp_only_when_waking_from_sleep	115	gates / rest	rules 6, 'Groggy window'	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_stir_adds_and_clamps	129	gates / rest	rules 6, rest_stir +0.15, clamped	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_depth_endpoints_and_ramp	139	gates / rest	rules 6, 'Depth'	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_resting_hysteresis_no_flap	153	gates / rest	rules 6, 'Hysteresis _HYST_BAND' 0.06	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_disabled_holds_awake	170	gates / rest	rules 6, 'Knob off holds awake'	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_take_frame_change_gated	178	gates / rest	rules 6, 'Frame gating'	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_take_frame_keepalive_while_down	191	gates / rest	rules 6: the 60 s keepalive while depth > 0	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_surface_settle_are_overlays_not_state_changes	205	gates / rest	rules 6, 'Surface / settle'	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_deliberate_wake_silent_settles_stays_asleep	228	gates / rest	rules 6, 'Surface / settle' on an iv_proposal_deliver wake	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_deliberate_wake_final_full_wakes	241	gates / rest	rules 6, 'Surface / settle' on an iv_proposal_deliver wake	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_persistence_roundtrip	251	gates / rest	rules 6, 'Persistence': survive a restart mid-doze	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_resting_nonname_voice_dropped_and_stirred	301	gates / rest	rules 3: DROPPED, no run, no row, W stirred	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_resting_name_voice_wakes_and_responds	314	gates / rest	rules 3 + 6: the name wakes fully and the turn runs	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_awake_voice_not_gated	325	gates / rest	rules 3: the gate is inert while awake	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_web_turn_never_gated_and_resets	334	gates / rest	rules 3: voice-only; rules 6 EARLY reset	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_disabled_knob_no_gating	345	gates / rest	rules 6: knob off -> inert	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_final_spoken_run_wakes_silent_does_not	356	gates / rest	rules 6, 'Reset tiers' LATE: SILENT declines never wake it	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_rest_gate.py	test_presence_gate_runs_before_rest_gate	376	gates / rest	rules 3, 'Gate order': an empty-room drop never stirs	brain/reachyd/turn/rest.py, engine.py
+brain/tests/golden/test_review_fixes.py	test_think_stripper_removes_leading_block_across_chunks	18	providers	streaming <think> strip, base64 reject, per-component health, retry loop	brain/reachyd/providers/_openai_compat.py, app.py, providers/health.py
+brain/tests/golden/test_review_fixes.py	test_think_stripper_passthrough_when_no_think	23	providers	streaming <think> strip, base64 reject, per-component health, retry loop	brain/reachyd/providers/_openai_compat.py, app.py, providers/health.py
+brain/tests/golden/test_review_fixes.py	test_think_stripper_unclosed_flushes_remainder	28	providers	streaming <think> strip, base64 reject, per-component health, retry loop	brain/reachyd/providers/_openai_compat.py, app.py, providers/health.py
+brain/tests/golden/test_review_fixes.py	test_base64_invalid_returns_envelope_not_500	50	providers	streaming <think> strip, base64 reject, per-component health, retry loop	brain/reachyd/providers/_openai_compat.py, app.py, providers/health.py
+brain/tests/golden/test_review_fixes.py	test_per_component_health_keys_distinct	56	providers	streaming <think> strip, base64 reject, per-component health, retry loop	brain/reachyd/providers/_openai_compat.py, app.py, providers/health.py
+brain/tests/golden/test_review_fixes.py	test_attempts_one_does_not_retry	66	providers	streaming <think> strip, base64 reject, per-component health, retry loop	brain/reachyd/providers/_openai_compat.py, app.py, providers/health.py
+brain/tests/golden/test_review_fixes.py	test_lmstudio_unreachable_fails_cleanly	72	providers	streaming <think> strip, base64 reject, per-component health, retry loop	brain/reachyd/providers/_openai_compat.py, app.py, providers/health.py
+brain/tests/golden/test_review_fixes2.py	test_drive_crash_finalizes_error_and_frees_slot	27	run state machine / recall	rules 1, 'Drive-crash guard' (S1)	brain/reachyd/turn/engine.py, context/recall.py, self_block.py, providers/parse.py, turn/session.py
+brain/tests/golden/test_review_fixes2.py	test_recall_failsoft_on_scalar	47	run state machine / recall	rules 11, recall fail-soft and the guard fence	brain/reachyd/turn/engine.py, context/recall.py, self_block.py, providers/parse.py, turn/session.py
+brain/tests/golden/test_review_fixes2.py	test_recall_failsoft_on_nonstring_snippet	55	run state machine / recall	rules 11, recall fail-soft and the guard fence	brain/reachyd/turn/engine.py, context/recall.py, self_block.py, providers/parse.py, turn/session.py
+brain/tests/golden/test_review_fixes2.py	test_recall_has_untrusted_guard	64	run state machine / recall	rules 11, recall fail-soft and the guard fence	brain/reachyd/turn/engine.py, context/recall.py, self_block.py, providers/parse.py, turn/session.py
+brain/tests/golden/test_review_fixes2.py	test_self_block_survives_bad_perception_ts	74	run state machine / recall	rules 8, the Self block's freshness read	brain/reachyd/turn/engine.py, context/recall.py, self_block.py, providers/parse.py, turn/session.py
+brain/tests/golden/test_review_fixes2.py	test_extract_json_trailing_prose_brace	83	run state machine / recall	the tolerant JSON extractor	brain/reachyd/turn/engine.py, context/recall.py, self_block.py, providers/parse.py, turn/session.py
+brain/tests/golden/test_review_fixes2.py	test_schema_migration_adds_reset_seq	89	run state machine / recall	the sessions.reset_seq migration	brain/reachyd/turn/engine.py, context/recall.py, self_block.py, providers/parse.py, turn/session.py
+brain/tests/golden/test_review_fixes2.py	test_lcm_grep_natural_language_query	105	run state machine / recall	the FTS query sanitiser	brain/reachyd/turn/engine.py, context/recall.py, self_block.py, providers/parse.py, turn/session.py
+brain/tests/golden/test_s4_attach.py	test_deictic_regex_is_narrow	21	context / vision	the deictic/arrival image attach: the trigger regex and the never-persist property	brain/reachyd/turn/engine.py
+brain/tests/golden/test_s4_attach.py	test_stdin_messages_plain_without_image	32	context / vision	the deictic/arrival image attach: the trigger regex and the never-persist property	brain/reachyd/turn/engine.py
+brain/tests/golden/test_s4_attach.py	test_wake_drops_the_guidance_directive	48	context / vision	the deictic/arrival image attach: the trigger regex and the never-persist property	brain/reachyd/turn/engine.py
+brain/tests/golden/test_s4_attach.py	test_stdin_messages_image_blocks_on_final_message_only	59	context / vision	the deictic/arrival image attach: the trigger regex and the never-persist property	brain/reachyd/turn/engine.py
+brain/tests/golden/test_s4_attach.py	test_vision_knobs_missing_file_is_empty	71	context / vision	the deictic/arrival image attach: the trigger regex and the never-persist property	brain/reachyd/turn/engine.py
+brain/tests/golden/test_scheduler.py	test_load_jobs_real_registry	18	scheduler	rules 10: the jobs.yaml registry, its per-job misfire and after lists	brain/reachyd/scheduler/scheduler.py, jobs.yaml
+brain/tests/golden/test_scheduler.py	test_all_cron_exprs_are_valid	39	scheduler	every declared cron line parses	brain/reachyd/scheduler/scheduler.py, jobs.yaml
+brain/tests/golden/test_scheduler.py	test_ledger_roundtrip_and_orphans	47	scheduler	rules 10, 'Orphan runs at boot'	brain/reachyd/scheduler/scheduler.py, jobs.yaml
+brain/tests/golden/test_scheduler.py	test_after_satisfied_requires_recent_dep_success	61	scheduler	rules 10, 'After-guards' and AFTER_LOOKBACK_S 26 h	brain/reachyd/scheduler/scheduler.py, jobs.yaml
+brain/tests/golden/test_scheduler.py	test_should_catch_up_coalesce_missed	76	scheduler	rules 10, 'Boot catch-up': a missed coalesce fire runs once	brain/reachyd/scheduler/scheduler.py, jobs.yaml
+brain/tests/golden/test_scheduler.py	test_should_catch_up_skip_job_never_catches_up	83	scheduler	rules 10: skip jobs never catch up	brain/reachyd/scheduler/scheduler.py, jobs.yaml
+brain/tests/golden/test_scheduler.py	test_should_catch_up_already_ran	89	scheduler	rules 10: a success after the fire cancels the catch-up	brain/reachyd/scheduler/scheduler.py, jobs.yaml
+brain/tests/golden/test_scheduler.py	test_should_catch_up_killed_mid_run_is_skipped	98	scheduler	rules 10, 'Killed-mid-run guard' (ops-6)	brain/reachyd/scheduler/scheduler.py, jobs.yaml
+brain/tests/golden/test_scheduler.py	test_previous_fire_daily	108	scheduler	rules 10, the previous-fire search	brain/reachyd/scheduler/scheduler.py, jobs.yaml
+brain/tests/golden/test_scheduler.py	test_run_job_shell_success	120	scheduler	run_job: a job that succeeds records success	brain/reachyd/scheduler/scheduler.py, jobs.yaml
+brain/tests/golden/test_scheduler.py	test_run_job_shell_failure_records_error	129	scheduler	run_job: 'It never raises for a job that failed: the failure is the row'	brain/reachyd/scheduler/scheduler.py, jobs.yaml
+brain/tests/golden/test_scheduler.py	test_run_job_after_guard_skips	136	scheduler	rules 10: an unsatisfied after-guard is recorded skipped	brain/reachyd/scheduler/scheduler.py, jobs.yaml
+brain/tests/golden/test_scheduler.py	test_run_job_internal_handler	145	scheduler	run_job: an internal handler runs and records success	brain/reachyd/scheduler/scheduler.py, jobs.yaml
+brain/tests/golden/test_scheduler.py	test_scheduler_builds_all_triggers	156	scheduler	the trigger count and the health payload's tz/jobs	brain/reachyd/scheduler/scheduler.py, jobs.yaml
+brain/tests/golden/test_scheduler.py	test_jobs_view_shape	169	scheduler	the console Jobs payload: every spec, next_fire, ledger fold-in, recent runs	brain/reachyd/scheduler/scheduler.py, jobs.yaml
+brain/tests/golden/test_session_store.py	test_turns_append_with_incrementing_seq	9	store	store contract, the turns row: append-only with an incrementing per-session seq	brain/reachyd/turn/session.py
+brain/tests/golden/test_session_store.py	test_message_log_filters_to_user_assistant	21	store	store contract, turns.role	brain/reachyd/turn/session.py
+brain/tests/golden/test_session_store.py	test_seq_is_per_session	31	store	store contract: the sequence is per session	brain/reachyd/turn/session.py
+brain/tests/golden/test_session_store.py	test_fts_grep_finds_tool_output	40	store	store contract, turns_fts	brain/reachyd/turn/session.py
+brain/tests/golden/test_session_store.py	test_meta_roundtrips_as_json	49	store	the turns.meta json column	brain/reachyd/turn/session.py
+brain/tests/golden/test_session_store.py	test_run_ledger_and_orphan_reconcile	56	store	rules 1, 'Boot reconcile'	brain/reachyd/turn/session.py
+brain/tests/golden/test_session_store.py	test_reset_starts_new_session_keeping_old_turns	65	store	rules 9, 'Boundary, not delete'	brain/reachyd/turn/session.py
+brain/tests/golden/test_session_store.py	test_bind_speaker_render_join	76	store	the retroactive speaker-binding render join, its seq_floor and diar_epoch scoping	brain/reachyd/turn/session.py
+brain/tests/golden/test_session_store.py	test_unbound_speaker_falls_back_never_null	87	store	the retroactive speaker-binding render join, its seq_floor and diar_epoch scoping	brain/reachyd/turn/session.py
+brain/tests/golden/test_session_store.py	test_binding_is_retroactive	96	store	the retroactive speaker-binding render join, its seq_floor and diar_epoch scoping	brain/reachyd/turn/session.py
+brain/tests/golden/test_session_store.py	test_grep_renders_label	105	store	the retroactive speaker-binding render join, its seq_floor and diar_epoch scoping	brain/reachyd/turn/session.py
+brain/tests/golden/test_session_store.py	test_reset_preserves_pre_reset_bindings	113	store	the retroactive speaker-binding render join, its seq_floor and diar_epoch scoping	brain/reachyd/turn/session.py
+brain/tests/golden/test_session_store.py	test_epoch_scopes_bindings_no_stale_inherit	132	store	the retroactive speaker-binding render join, its seq_floor and diar_epoch scoping	brain/reachyd/turn/session.py
+brain/tests/golden/test_session_store.py	test_purge_clears_bindings	155	store	the retroactive speaker-binding render join, its seq_floor and diar_epoch scoping	brain/reachyd/turn/session.py
+brain/tests/golden/test_session_store.py	test_render_kill_switch_off_returns_raw_speaker	164	store	the retroactive speaker-binding render join, its seq_floor and diar_epoch scoping	brain/reachyd/turn/session.py
+brain/tests/golden/test_session_store.py	test_read_only_db_without_table	171	store	the read-only open against a pre-migration schema	brain/reachyd/turn/session.py
+brain/tests/golden/test_speech_grounding.py	test_turn_spoken_flag	27	compaction	rules 4, 'SILENT persistence' and 'Silent turns replay as a marker'	brain/reachyd/tools/memory_tools.py, turn/compaction.py
+brain/tests/golden/test_speech_grounding.py	test_lcm_grep_marks_silent_and_inlines_marker	35	compaction	the resident-facing read paths must not replay an unspoken draft	brain/reachyd/tools/memory_tools.py, turn/compaction.py
+brain/tests/golden/test_speech_grounding.py	test_lcm_grep_spoken_only_excludes_the_draft	42	compaction	the resident-facing read paths must not replay an unspoken draft	brain/reachyd/tools/memory_tools.py, turn/compaction.py
+brain/tests/golden/test_speech_grounding.py	test_compact_history_collapses_silent_draft	49	compaction	rules 4, 'SILENT persistence' and 'Silent turns replay as a marker'	brain/reachyd/tools/memory_tools.py, turn/compaction.py
+brain/tests/golden/test_speech_grounding.py	test_compact_transcript_collapses_silent_draft	57	compaction	the reseed's collapse of a silent draft	brain/reachyd/tools/memory_tools.py, turn/compaction.py
+brain/tests/golden/test_supersede_merge.py	test_revise_in_place_and_stub_skip	86	run state machine	speaker-aware supersede-merge: one utterance = one user row	brain/reachyd/turn/engine.py, session.py, app.py
+brain/tests/golden/test_supersede_merge.py	test_system_context_reaches_model_not_log	112	run state machine	speaker-aware supersede-merge: one utterance = one user row	brain/reachyd/turn/engine.py, session.py, app.py
+brain/tests/golden/test_supersede_merge.py	test_fallback_insert_when_supersede_id_unknown	132	run state machine	speaker-aware supersede-merge: one utterance = one user row	brain/reachyd/turn/engine.py, session.py, app.py
+brain/tests/golden/test_supersede_merge.py	test_overheard_lands_in_ring_not_log	149	run state machine	speaker-aware supersede-merge: one utterance = one user row	brain/reachyd/turn/engine.py, session.py, app.py
+brain/tests/golden/test_supersede_merge.py	test_abort_reason_superseded_merge_skips_stub	170	run state machine	speaker-aware supersede-merge: one utterance = one user row	brain/reachyd/turn/engine.py, session.py, app.py
+brain/tests/golden/test_supersede_merge.py	test_revise_scrubs_completed_superseded_reply	184	run state machine	speaker-aware supersede-merge: one utterance = one user row	brain/reachyd/turn/engine.py, session.py, app.py
+brain/tests/golden/test_supersede_merge.py	test_normal_turn_never_scrubs	210	run state machine	speaker-aware supersede-merge: one utterance = one user row	brain/reachyd/turn/engine.py, session.py, app.py
+brain/tests/golden/test_supersede_merge.py	test_coalesce_preserves_directive_and_supersede_id	227	run state machine	speaker-aware supersede-merge: one utterance = one user row	brain/reachyd/turn/engine.py, session.py, app.py
+brain/tests/golden/test_supersede_merge.py	test_abort_default_reason_writes_stub	250	run state machine	speaker-aware supersede-merge: one utterance = one user row	brain/reachyd/turn/engine.py, session.py, app.py
+brain/tests/golden/test_tool_fallback.py	test_is_tool_template_error	13	providers	retry without tools when the model's jinja template cannot render them	brain/reachyd/providers/_openai_compat.py
+brain/tests/golden/test_tool_fallback.py	test_falls_back_to_no_tools_on_template_error	58	providers	retry without tools when the model's jinja template cannot render them	brain/reachyd/providers/_openai_compat.py
+brain/tests/golden/test_tool_fallback.py	test_keeps_tools_when_model_supports_them	69	providers	retry without tools when the model's jinja template cannot render them	brain/reachyd/providers/_openai_compat.py
+brain/tests/golden/test_tools.py	test_registry_specs_and_execute	23	tools	the tool registry, the engine-driven tool loop, camera transport, tool-error-as-body	brain/reachyd/tools/*, turn/engine.py
+brain/tests/golden/test_tools.py	test_registry_unknown_tool_is_error_body	40	tools	the tool registry, the engine-driven tool loop, camera transport, tool-error-as-body	brain/reachyd/tools/*, turn/engine.py
+brain/tests/golden/test_tools.py	test_registry_executor_exception_becomes_error_body	46	tools	the tool registry, the engine-driven tool loop, camera transport, tool-error-as-body	brain/reachyd/tools/*, turn/engine.py
+brain/tests/golden/test_tools.py	test_build_registry_has_mandated_tools	57	tools	the tool registry, the engine-driven tool loop, camera transport, tool-error-as-body	brain/reachyd/tools/*, turn/engine.py
+brain/tests/golden/test_tools.py	test_self_driven_tool_call_broadcasts_without_executing	110	tools	the tool registry, the engine-driven tool loop, camera transport, tool-error-as-body	brain/reachyd/tools/*, turn/engine.py
+brain/tests/golden/test_tools.py	test_map_stream_event_yields_every_tool_use_block	132	tools	the tool registry, the engine-driven tool loop, camera transport, tool-error-as-body	brain/reachyd/tools/*, turn/engine.py
+brain/tests/golden/test_tools.py	test_engine_drives_openai_tool_loop	147	tools	the tool registry, the engine-driven tool loop, camera transport, tool-error-as-body	brain/reachyd/tools/*, turn/engine.py
+brain/tests/golden/test_tools.py	test_camera_fetch_ok_returns_base64	174	tools	the tool registry, the engine-driven tool loop, camera transport, tool-error-as-body	brain/reachyd/tools/*, turn/engine.py
+brain/tests/golden/test_tools.py	test_camera_fetch_http_error_is_soft	188	tools	the tool registry, the engine-driven tool loop, camera transport, tool-error-as-body	brain/reachyd/tools/*, turn/engine.py
+brain/tests/golden/test_tools.py	test_camera_fetch_unreachable_is_soft	197	tools	the tool registry, the engine-driven tool loop, camera transport, tool-error-as-body	brain/reachyd/tools/*, turn/engine.py
+brain/tests/golden/test_tools.py	test_web_fetch_html_to_text	207	tools	the tool registry, the engine-driven tool loop, camera transport, tool-error-as-body	brain/reachyd/tools/*, turn/engine.py
+brain/tests/golden/test_tools.py	test_shell_wrapper_runs_script	218	tools	the tool registry, the engine-driven tool loop, camera transport, tool-error-as-body	brain/reachyd/tools/*, turn/engine.py
+brain/tests/golden/test_tools.py	test_shell_wrapper_missing_script_is_unavailable	227	tools	the tool registry, the engine-driven tool loop, camera transport, tool-error-as-body	brain/reachyd/tools/*, turn/engine.py
+brain/tests/golden/test_voice_presence_gate.py	test_decision_nobody_visible_blocks	26	gates / presence	rules 3, 'Presence gate decision': fresh + camera_ok + empty -> drop	brain/reachyd/turn/engine.py
+brain/tests/golden/test_voice_presence_gate.py	test_decision_known_person_responds	31	gates / presence	rules 3: present -> respond	brain/reachyd/turn/engine.py
+brain/tests/golden/test_voice_presence_gate.py	test_decision_unknown_visitor_responds	36	gates / presence	rules 3: unknowns count as present	brain/reachyd/turn/engine.py
+brain/tests/golden/test_voice_presence_gate.py	test_decision_camera_dead_responds	42	gates / presence	rules 3: camera-dark is a carve-out	brain/reachyd/turn/engine.py
+brain/tests/golden/test_voice_presence_gate.py	test_decision_daemon_down_responds	48	gates / presence	rules 3, VOICE_PRESENCE_FRESH_S: a stale heartbeat responds	brain/reachyd/turn/engine.py
+brain/tests/golden/test_voice_presence_gate.py	test_decision_no_snapshot_responds	53	gates / presence	rules 3: no perception -> respond	brain/reachyd/turn/engine.py
+brain/tests/golden/test_voice_presence_gate.py	test_decision_ms_timestamp_tolerated	59	gates / presence	rules 3: a millisecond heartbeat is tolerated	brain/reachyd/turn/engine.py
+brain/tests/golden/test_voice_presence_gate.py	test_enforce_drops_when_nobody_visible	107	gates / presence	rules 3, 'Dropped turn': no run, nothing persisted	brain/reachyd/turn/engine.py
+brain/tests/golden/test_voice_presence_gate.py	test_enforce_responds_when_person_present	118	gates / presence	rules 3: the enforce path admits a visible room	brain/reachyd/turn/engine.py
+brain/tests/golden/test_voice_presence_gate.py	test_enforce_responds_when_camera_dead	129	gates / presence	rules 3: fail open on a blind camera	brain/reachyd/turn/engine.py
+brain/tests/golden/test_voice_presence_gate.py	test_shadow_responds_but_logs	139	gates / presence	rules 3, the mode knob: shadow logs and admits	brain/reachyd/turn/engine.py
+brain/tests/golden/test_voice_presence_gate.py	test_off_disables_gate	149	gates / presence	rules 3, the mode knob: off	brain/reachyd/turn/engine.py
+brain/tests/golden/test_voice_presence_gate.py	test_web_turn_never_gated	159	gates / presence	rules 3: the three gates are voice-only	brain/reachyd/turn/engine.py
+brain/tests/golden/test_voice_presence_gate.py	test_no_workspace_fails_open	169	gates / presence	rules 3: no perception source -> respond	brain/reachyd/turn/engine.py
+brain/tests/golden/test_voice_presence_gate.py	test_grace_recent_presence_overrides_empty_snapshot	179	gates / presence	rules 3, VOICE_PRESENCE_GRACE_S (the 07-04 full-room mute)	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake.py	test_proactive_fired_marks_engaged_and_reports_gate	58	wakes	the wake fold-in: mark-engaged-on-act, gate_was_open, busy	brain/reachyd/turn/wake.py, engine.py
+brain/tests/golden/test_wake.py	test_proactive_silent_does_not_mark_engaged	72	wakes	the wake fold-in: mark-engaged-on-act, gate_was_open, busy	brain/reachyd/turn/wake.py, engine.py
+brain/tests/golden/test_wake.py	test_inner_voice_fired_does_not_mark_engaged	80	wakes	the wake fold-in: mark-engaged-on-act, gate_was_open, busy	brain/reachyd/turn/wake.py, engine.py
+brain/tests/golden/test_wake.py	test_ritual_fired_marks_engaged	89	wakes	the wake fold-in: mark-engaged-on-act, gate_was_open, busy	brain/reachyd/turn/wake.py, engine.py
+brain/tests/golden/test_wake.py	test_wake_busy_when_active_run_holds_slot	97	wakes	the wake fold-in: mark-engaged-on-act, gate_was_open, busy	brain/reachyd/turn/wake.py, engine.py
+brain/tests/golden/test_wake_parse.py	test_say_marker_splits_reasoning_and_speech	14	structural silence	_parse_wake_output: the structured-wake reasoning/speech split and its fail-open/fail-quiet rescue	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_say_stay_silent_yields_no_speech	20	structural silence	_parse_wake_output: the structured-wake reasoning/speech split and its fail-open/fail-quiet rescue	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_no_marker_plain_prose_fails_quiet	25	structural silence	_parse_wake_output: the structured-wake reasoning/speech split and its fail-open/fail-quiet rescue	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_no_marker_tagged_speech_is_rescued	31	structural silence	_parse_wake_output: the structured-wake reasoning/speech split and its fail-open/fail-quiet rescue	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_no_marker_greeting_fail_open	38	structural silence	_parse_wake_output: the structured-wake reasoning/speech split and its fail-open/fail-quiet rescue	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_bare_sentinel_no_marker_is_clean_decline	43	structural silence	rules 4: a bare sentinel is a clean decline	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_presence_decline_with_trailing_backtick_sentinel_is_silent	52	structural silence	rules 4: a decline whose sentinel trails free reasoning is never spoken (2026-06-18)	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_trailing_sentinel_beats_fail_open_plain	61	structural silence	rules 4: a decline whose sentinel trails free reasoning is never spoken (2026-06-18)	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_leading_tag_then_wrapped_sentinel_is_decline	66	structural silence	rules 4: a tag must not rescue a wrapped decline	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_marker_then_wrapped_sentinel_is_silent	72	structural silence	rules 4: a cue then a wrapped sentinel is a decline	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_fail_open_greeting_not_ending_in_sentinel_still_speaks	77	structural silence	rules 4: real speech is never a false decline	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_midchain_sentinel_mention_does_not_suppress_real_speech	83	structural silence	rules 4: a mid-sentence mention is prose	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_sentinel_helpers	89	structural silence	_is_sentinel / _ends_in_sentinel, the positional checks	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_strip_say_prefix_keeps_tags	102	structural silence	rules, 'Leading SAY: stripped on direct turns': the literal never reaches TTS, the tags survive	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_strip_say_prefix_noop_without_marker	107	structural silence	the stripper is a no-op without the cue	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_strip_lead_handles_say_then_tags	112	structural silence	rules 4: strip_lead peels tags and the cue in either order	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_heartbeat_holds_partial_say_marker	117	structural silence	rules 4, 'Head-hold classify': a partial cue holds	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_heartbeat_normal_prose_unaffected	125	structural silence	rules 4: prose diverges to 'no'	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_leading_sentinel_is_a_decline_not_speech	132	structural silence	a sentinel-led decline with prose after it	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_say_payload_prose_wrapped_sentinel_is_silent	141	structural silence	a prose-wrapped sentinel inside the SAY: payload (2026-06-29)	brain/reachyd/turn/engine.py
+brain/tests/golden/test_wake_parse.py	test_contains_sentinel_helper	154	structural silence	rules 4: the underscore token anywhere is a decline	brain/reachyd/turn/engine.py
+brain/tests/golden/test_warm_cache.py	test_build_writes_warm_recall_with_all_legs	30	recall	the Tier-2 warm cache builder and injector	brain/reachyd/context/warm_cache.py
+brain/tests/golden/test_warm_cache.py	test_inject_basic_dedup_echo	55	recall	the Tier-2 warm cache builder and injector	brain/reachyd/context/warm_cache.py
+brain/tests/golden/test_warm_cache.py	test_inject_decay_then_resurfaces	74	recall	the Tier-2 warm cache builder and injector	brain/reachyd/context/warm_cache.py
+brain/tests/golden/test_warm_cache.py	test_inject_fresh_gate_and_corrupt	92	recall	the Tier-2 warm cache builder and injector	brain/reachyd/context/warm_cache.py
+brain/tests/golden/test_warm_cache.py	test_rerank_reorders_and_failsoft	104	recall	the Tier-2 warm cache builder and injector	brain/reachyd/context/warm_cache.py
+brain/tests/golden/test_warm_cache.py	test_distill_id_validates_and_failsoft	126	recall	the Tier-2 warm cache builder and injector	brain/reachyd/context/warm_cache.py
+brain/tests/golden/test_warm_cache.py	test_distill_rejects_malformed_ids	153	recall	the Tier-2 warm cache builder and injector	brain/reachyd/context/warm_cache.py
+brain/tests/golden/test_warm_cache.py	test_build_skips_when_seq_unchanged	186	recall	the Tier-2 warm cache builder and injector	brain/reachyd/context/warm_cache.py
+brain/tests/golden/test_warm_cache.py	test_distill_idle_gate_bails_when_a_turn_lands	197	recall	the Tier-2 warm cache builder and injector	brain/reachyd/context/warm_cache.py
+brain/tests/golden/test_warm_cache.py	test_inject_multi_entry_decay_independent	215	recall	the Tier-2 warm cache builder and injector	brain/reachyd/context/warm_cache.py
+brain/tests/golden/test_warm_cache.py	test_inject_disabled_and_missing	232	recall	the Tier-2 warm cache builder and injector	brain/reachyd/context/warm_cache.py
+brain/tests/golden/test_web.py	test_console_html_served	25	console	the console SPA, backend selector, /health, knobs, mute and beeps round-trips	brain/reachyd/app.py, web/
+brain/tests/golden/test_web.py	test_backend_get_lists_available	35	console	the console SPA, backend selector, /health, knobs, mute and beeps round-trips	brain/reachyd/app.py, web/
+brain/tests/golden/test_web.py	test_backend_switch_changes_engine_provider	42	console	the console SPA, backend selector, /health, knobs, mute and beeps round-trips	brain/reachyd/app.py, web/
+brain/tests/golden/test_web.py	test_backend_unknown_rejected	53	console	the console SPA, backend selector, /health, knobs, mute and beeps round-trips	brain/reachyd/app.py, web/
+brain/tests/golden/test_web.py	test_health_surfaces_scheduler_when_attached	58	console	the console SPA, backend selector, /health, knobs, mute and beeps round-trips	brain/reachyd/app.py, web/
+brain/tests/golden/test_web.py	test_robot_mute_roundtrip_and_persistence	69	console	the console SPA, backend selector, /health, knobs, mute and beeps round-trips	brain/reachyd/app.py, web/
+brain/tests/golden/test_web.py	test_health_robot_carries_mic_muted	86	console	the console SPA, backend selector, /health, knobs, mute and beeps round-trips	brain/reachyd/app.py, web/
+brain/tests/golden/test_web.py	test_knobs_endpoint_whitelisted_roundtrip	93	console	the console SPA, backend selector, /health, knobs, mute and beeps round-trips	brain/reachyd/app.py, web/
+brain/tests/golden/test_web.py	test_robot_beeps_knob_roundtrip_and_broadcast	115	console	the console SPA, backend selector, /health, knobs, mute and beeps round-trips	brain/reachyd/app.py, web/
+brain/tests/golden/test_web2.py	test_v2_shell_served	26	console	the /v2 static shell and the /web/overview composite	brain/reachyd/app.py, web/
+brain/tests/golden/test_web2.py	test_overview_composite	32	console	the /v2 static shell and the /web/overview composite	brain/reachyd/app.py, web/
+brain/tests/golden/test_web2.py	test_overview_fail_soft_on_empty_workspace	67	console	the /v2 static shell and the /web/overview composite	brain/reachyd/app.py, web/
+brain/tests/golden/test_web_frs.py	test_every_spec_path_is_allowlisted	9	console / perception	the perception proxy allowlist and its timeout tiers	brain/reachyd/web/frs.py
+brain/tests/golden/test_web_frs.py	test_get_resolution_and_query_passthrough	21	console / perception	the perception proxy allowlist and its timeout tiers	brain/reachyd/web/frs.py
+brain/tests/golden/test_web_frs.py	test_method_split	30	console / perception	the perception proxy allowlist and its timeout tiers	brain/reachyd/web/frs.py
+brain/tests/golden/test_web_frs.py	test_unlisted_and_traversal_paths_refuse	37	console / perception	the perception proxy allowlist and its timeout tiers	brain/reachyd/web/frs.py
+brain/tests/golden/test_web_frs.py	test_timeout_tiers	44	console / perception	the perception proxy allowlist and its timeout tiers	brain/reachyd/web/frs.py
+brain/tests/golden/test_web_ops.py	test_unknown_op_is_none	22	console	the /web/ops whitelist and its argv construction	brain/reachyd/web/ops.py
+brain/tests/golden/test_web_ops.py	test_missing_fields_raise	27	console	the /web/ops whitelist and its argv construction	brain/reachyd/web/ops.py
+brain/tests/golden/test_web_ops.py	test_people_argv_shapes	40	console	the /web/ops whitelist and its argv construction	brain/reachyd/web/ops.py
+brain/tests/golden/test_web_ops.py	test_goals_curiosities_opinions_interests_shapes	51	console	the /web/ops whitelist and its argv construction	brain/reachyd/web/ops.py
+brain/tests/golden/test_web_ops.py	test_rituals_shapes_and_update_stdin	60	console	the /web/ops whitelist and its argv construction	brain/reachyd/web/ops.py
+brain/tests/golden/test_web_ops.py	test_injection_stays_one_token	70	console	the /web/ops whitelist and its argv construction	brain/reachyd/web/ops.py
+brain/tests/golden/test_web_ops.py	test_run_op_executes_scratch_script	79	console	the /web/ops whitelist and its argv construction	brain/reachyd/web/ops.py
+brain/tests/golden/test_web_ops.py	test_route_404_400	96	console	the /web/ops whitelist and its argv construction	brain/reachyd/web/ops.py
+brain/tests/golden/test_web_ops.py	test_things_argv_shapes	107	console	the /web/ops whitelist and its argv construction	brain/reachyd/web/ops.py
+brain/tests/golden/test_web_state.py	test_every_view_renders_on_empty_workspace	25	console	the /web/state/<name> whitelist reader and the wake chip	brain/reachyd/web/state.py
+brain/tests/golden/test_web_state.py	test_unknown_view_is_none	33	console	the /web/state/<name> whitelist reader and the wake chip	brain/reachyd/web/state.py
+brain/tests/golden/test_web_state.py	test_plain_view_payload_and_age	39	console	the /web/state/<name> whitelist reader and the wake chip	brain/reachyd/web/state.py
+brain/tests/golden/test_web_state.py	test_self_view_folds_associations_and_interests	47	console	the /web/state/<name> whitelist reader and the wake chip	brain/reachyd/web/state.py
+brain/tests/golden/test_web_state.py	test_becoming_log_trims_to_last_run	63	console	the /web/state/<name> whitelist reader and the wake chip	brain/reachyd/web/state.py
+brain/tests/golden/test_web_state.py	test_inner_voice_view_tails_streams	72	console	the /web/state/<name> whitelist reader and the wake chip	brain/reachyd/web/state.py
+brain/tests/golden/test_web_state.py	test_tail_jsonl_tolerates_partial_and_garbage	83	console	the /web/state/<name> whitelist reader and the wake chip	brain/reachyd/web/state.py
+brain/tests/golden/test_web_state.py	test_web_state_route_and_wake_chip	93	console	the /web/state/<name> whitelist reader and the wake chip	brain/reachyd/web/state.py
+brain/tests/golden/test_web_state.py	test_frs_proxy_allowlist_and_unreachable	147	console	the /web/state/<name> whitelist reader and the wake chip	brain/reachyd/web/state.py
+brain/tests/golden/test_ws.py	test_robot_ws_streams_incremental_deltas	39	body-protocol	contract 4.1-4.5: the ack, incremental deltas, seq, the terminal	brain/reachyd/app.py, turn/hub.py, engine.py
+brain/tests/golden/test_ws.py	test_robot_ws_silent_turn_has_no_deltas	63	body-protocol	contract invariant 4: a silent run has zero deltas	brain/reachyd/app.py, turn/hub.py, engine.py
+brain/tests/golden/test_ws.py	test_dropped_turn_gets_null_run_ack	78	body-protocol	contract 4.1: the null-run ack is the only frame of a dropped turn	brain/reachyd/app.py, turn/hub.py, engine.py
+brain/tests/golden/test_ws.py	test_web_message_round_trips_to_log	100	body-protocol	the /web/message and /v1/wake HTTP surfaces and the socket's bearer auth	brain/reachyd/app.py, turn/hub.py, engine.py
+brain/tests/golden/test_ws.py	test_wake_endpoint_returns_result	119	body-protocol	the /web/message and /v1/wake HTTP surfaces and the socket's bearer auth	brain/reachyd/app.py, turn/hub.py, engine.py
+brain/tests/golden/test_ws.py	test_wake_silent_reports_not_fired	131	body-protocol	the /web/message and /v1/wake HTTP surfaces and the socket's bearer auth	brain/reachyd/app.py, turn/hub.py, engine.py
+brain/tests/golden/test_ws.py	test_robot_ws_requires_token_when_set	139	body-protocol	the /web/message and /v1/wake HTTP surfaces and the socket's bearer auth	brain/reachyd/app.py, turn/hub.py, engine.py
+brain/tests/golden/test_ws.py	test_silent_voice_turn_fires_misfire_alert	148	body-protocol	rules 4, 'SILENT on a direct turn is a misfire'	brain/reachyd/app.py, turn/hub.py, engine.py
+brain/tests/integration/test_qwen_live.py	test_qwen_complete_returns_text	30	live	a live one-shot against LM Studio's Qwen	brain/reachyd/providers/lmstudio.py, app.py
+brain/tests/integration/test_qwen_live.py	test_qwen_stream_turn_yields_deltas	37	live	a live one-shot against LM Studio's Qwen	brain/reachyd/providers/lmstudio.py, app.py
+brain/tests/integration/test_qwen_live.py	test_complete_json_endpoint_against_qwen	53	live	a live one-shot against LM Studio's Qwen	brain/reachyd/providers/lmstudio.py, app.py
+cortex/tests/test_substitutions.py	test_apply_basic_and_case	21	substitution table	voice-gateway rules 5: the table rewrites a mishearing to the robot's name, case-insensitively	cortex/app/substitutions.py, main.py
+cortex/tests/test_substitutions.py	test_apply_word_boundary	29	substitution table	voice-gateway rules 5: whole-word by default	cortex/app/substitutions.py, main.py
+cortex/tests/test_substitutions.py	test_apply_idempotent_and_empty	35	substitution table	idempotence, the case-sensitive flag, the mtime hot reload, the two HTTP endpoints	cortex/app/substitutions.py, main.py
+cortex/tests/test_substitutions.py	test_word_boundary_false_matches_substring	42	substitution table	voice-gateway rules 5: whole-word by default	cortex/app/substitutions.py, main.py
+cortex/tests/test_substitutions.py	test_case_sensitive_flag	48	substitution table	idempotence, the case-sensitive flag, the mtime hot reload, the two HTTP endpoints	cortex/app/substitutions.py, main.py
+cortex/tests/test_substitutions.py	test_hot_reload_on_mtime	54	substitution table	idempotence, the case-sensitive flag, the mtime hot reload, the two HTTP endpoints	cortex/app/substitutions.py, main.py
+cortex/tests/test_substitutions.py	test_missing_file_is_passthrough	67	substitution table	idempotence, the case-sensitive flag, the mtime hot reload, the two HTTP endpoints	cortex/app/substitutions.py, main.py
+cortex/tests/test_substitutions.py	test_malformed_entries_skipped_fail_open	72	substitution table	voice-gateway rules 5, 'Fail-open': a bad file keeps last-good rules; entries are normalised	cortex/app/substitutions.py, main.py
+cortex/tests/test_substitutions.py	test_set_rejects_non_array	81	substitution table	voice-gateway rules 5, 'Fail-open': a bad file keeps last-good rules; entries are normalised	cortex/app/substitutions.py, main.py
+cortex/tests/test_substitutions.py	test_set_normalizes_defaults	90	substitution table	voice-gateway rules 5, 'Fail-open': a bad file keeps last-good rules; entries are normalised	cortex/app/substitutions.py, main.py
+cortex/tests/test_substitutions.py	test_endpoints_roundtrip	98	substitution table	idempotence, the case-sensitive flag, the mtime hot reload, the two HTTP endpoints	cortex/app/substitutions.py, main.py
+cortex/tests/test_turn_detector.py	test_short_turn_without_eou_is_held	19	turn-end paths	voice-gateway rules 1, VAD_MIN_TURN_S: a sub-min-turn fragment is held	cortex/app/turn_detector.py
+cortex/tests/test_turn_detector.py	test_short_turn_with_eou_completes	26	turn-end paths	voice-gateway rules 1: a learned EOU is authoritative	cortex/app/turn_detector.py
+cortex/tests/test_turn_detector.py	test_long_turn_completes_on_silence	33	turn-end paths	voice-gateway rules 1, path 1	cortex/app/turn_detector.py
+cortex/tests/test_turn_detector.py	test_boundary_at_min_turn_completes	39	turn-end paths	voice-gateway rules 1: the boundary is inclusive	cortex/app/turn_detector.py
+cortex/tests/test_turn_detector.py	test_zero_min_turn_disables_guard	45	turn-end paths	voice-gateway rules 1: 0 disables the guard	cortex/app/turn_detector.py
+cortex/tests/test_turn_detector.py	test_empty_audio_is_held	51	turn-end paths	voice-gateway rules 1: an empty turn is held	cortex/app/turn_detector.py
+cortex/tests/test_turn_detector.py	test_factory_threads_min_turn	56	turn-end paths	make_endpointer threads min_turn_s and defaults to the silence kind	cortex/app/turn_detector.py
+cortex/tests/test_turn_detector.py	test_factory_default_silence_has_guard	62	turn-end paths	make_endpointer threads min_turn_s and defaults to the silence kind	cortex/app/turn_detector.py

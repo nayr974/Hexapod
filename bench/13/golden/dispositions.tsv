@@ -1,0 +1,403 @@
+file	test	disposition	ported_to	reason
+brain/tests/golden/test_app.py	test_health_ok	dropped		Part A owns the console/HTTP app this task; `brain/app.py` is another agent's file and its auth is `tests/contract/test_console_api.py`
+brain/tests/golden/test_app.py	test_ping_open_when_no_token	dropped		Part A owns the console/HTTP app this task; `brain/app.py` is another agent's file and its auth is `tests/contract/test_console_api.py`
+brain/tests/golden/test_app.py	test_ping_requires_bearer_when_token_set	dropped		Part A owns the console/HTTP app this task; `brain/app.py` is another agent's file and its auth is `tests/contract/test_console_api.py`
+brain/tests/golden/test_backpressure.py	test_hub_force_delivers_terminal_to_full_robot_queue	carried	tests/golden/test_body_frames.py::test_hub_force_delivers_terminal_to_full_robot_queue	
+brain/tests/golden/test_backpressure.py	test_hub_reset_overflow_clears_latch	carried	tests/golden/test_body_frames.py::test_hub_reset_overflow_clears_latch	
+brain/tests/golden/test_backpressure.py	test_robot_overflow_aborts_run_and_delivers_terminal	carried	tests/golden/test_body_frames.py::test_robot_overflow_aborts_run_and_delivers_terminal	
+brain/tests/golden/test_backpressure.py	test_overflow_latch_resets_across_runs	carried	tests/golden/test_body_frames.py::test_overflow_latch_resets_across_runs	
+brain/tests/golden/test_backpressure.py	test_head_hold_flushed_on_error	carried	tests/golden/test_run_state_machine.py::test_head_hold_flushed_on_error	
+brain/tests/golden/test_breaker.py	test_opens_at_threshold_and_rearms	dropped		no CircuitBreaker in the new brain; the model gateway owns retry/deadline (`docs/contracts/model-gateway.md`) and `tests/contract/test_model_gateway.py` covers it
+brain/tests/golden/test_breaker.py	test_record_ok_resets	dropped		no CircuitBreaker in the new brain; the model gateway owns retry/deadline (`docs/contracts/model-gateway.md`) and `tests/contract/test_model_gateway.py` covers it
+brain/tests/golden/test_breaker.py	test_independent_backends	dropped		no CircuitBreaker in the new brain; the model gateway owns retry/deadline (`docs/contracts/model-gateway.md`) and `tests/contract/test_model_gateway.py` covers it
+brain/tests/golden/test_compaction_labels.py	test_compaction_prefers_bound_label	dropped		no compaction and no history in the new brain (`grep -rniE 'compact|condens' brain/src` is empty); see tests/golden/test_compaction.py header
+brain/tests/golden/test_compaction_labels.py	test_compaction_bare_when_label_speakers_off	dropped		no compaction and no history in the new brain (`grep -rniE 'compact|condens' brain/src` is empty); see tests/golden/test_compaction.py header
+brain/tests/golden/test_context.py	test_bootstrap_order_wrapper_and_bootstrap_absent	dropped		already covered by tests/rules/test_context.py (1404 lines) against `brain/context/` -- re-porting would duplicate the rules suite, not add evidence
+brain/tests/golden/test_context.py	test_bootstrap_cron_filter_excludes_memory	dropped		already covered by tests/rules/test_context.py (1404 lines) against `brain/context/` -- re-porting would duplicate the rules suite, not add evidence
+brain/tests/golden/test_context.py	test_bootstrap_subagent_filter_only_agents_tools	dropped		already covered by tests/rules/test_context.py (1404 lines) against `brain/context/` -- re-porting would duplicate the rules suite, not add evidence
+brain/tests/golden/test_context.py	test_bootstrap_per_file_cap_truncates	dropped		already covered by tests/rules/test_context.py (1404 lines) against `brain/context/` -- re-porting would duplicate the rules suite, not add evidence
+brain/tests/golden/test_context.py	test_self_block_fresh_shows_room_and_roster	dropped		already covered by tests/rules/test_context.py (1404 lines) against `brain/context/` -- re-porting would duplicate the rules suite, not add evidence
+brain/tests/golden/test_context.py	test_self_block_stale_perception_degrades_and_drops_roster	dropped		already covered by tests/rules/test_context.py (1404 lines) against `brain/context/` -- re-porting would duplicate the rules suite, not add evidence
+brain/tests/golden/test_context.py	test_self_block_camera_dark_withholds_room_despite_fresh_heartbeat	dropped		already covered by tests/rules/test_context.py (1404 lines) against `brain/context/` -- re-porting would duplicate the rules suite, not add evidence
+brain/tests/golden/test_context.py	test_self_block_reachout_fails_closed_without_budget	dropped		already covered by tests/rules/test_context.py (1404 lines) against `brain/context/` -- re-porting would duplicate the rules suite, not add evidence
+brain/tests/golden/test_context.py	test_daily_prelude_loads_days_and_slugged_with_guard	dropped		already covered by tests/rules/test_context.py (1404 lines) against `brain/context/` -- re-porting would duplicate the rules suite, not add evidence
+brain/tests/golden/test_context.py	test_builder_assembles_system_live_history	dropped		already covered by tests/rules/test_context.py (1404 lines) against `brain/context/` -- re-porting would duplicate the rules suite, not add evidence
+brain/tests/golden/test_dual_resident.py	test_deep_triggers_excludes_presence	dropped		the claude-CLI resident is gone (REWRITE-PLAN 6.1: one model gateway, two vLLM tiers)
+brain/tests/golden/test_dual_resident.py	test_routing	dropped		the claude-CLI resident is gone (REWRITE-PLAN 6.1: one model gateway, two vLLM tiers)
+brain/tests/golden/test_dual_resident.py	test_env_pinning	dropped		the claude-CLI resident is gone (REWRITE-PLAN 6.1: one model gateway, two vLLM tiers)
+brain/tests/golden/test_dual_resident.py	test_catch_up_on_switch_only	dropped		the claude-CLI resident is gone (REWRITE-PLAN 6.1: one model gateway, two vLLM tiers)
+brain/tests/golden/test_dual_resident.py	test_catch_up_handles_image_block_content	dropped		the claude-CLI resident is gone (REWRITE-PLAN 6.1: one model gateway, two vLLM tiers)
+brain/tests/golden/test_dual_resident.py	test_catch_up_failure_never_breaks_a_turn	dropped		the claude-CLI resident is gone (REWRITE-PLAN 6.1: one model gateway, two vLLM tiers)
+brain/tests/golden/test_dual_resident.py	test_abort_propagates_to_selected_subproc	dropped		the claude-CLI resident is gone (REWRITE-PLAN 6.1: one model gateway, two vLLM tiers)
+brain/tests/golden/test_dual_resident.py	test_health_and_respawn_and_complete	dropped		the claude-CLI resident is gone (REWRITE-PLAN 6.1: one model gateway, two vLLM tiers)
+brain/tests/golden/test_engine.py	test_incremental_deltas_and_final	carried	tests/golden/test_run_state_machine.py::test_incremental_deltas_and_final	
+brain/tests/golden/test_engine.py	test_accept_binding_vote_persists_and_renders	carried-failing	tests/golden/test_run_state_machine.py::test_accept_binding_vote_persists_and_junk_votes_are_ignored	xfail(strict): brain/turn/engine.py:640-664 has no junk-vote guard
+brain/tests/golden/test_engine.py	test_wake_turns_get_the_tool_grounding_directive	dropped		rules 'Found but unlisted', Per-turn wake tool directive: port note 're-derive with the new inner voice'. No wake directive in brain/src
+brain/tests/golden/test_engine.py	test_voice_reasoning_buffered_then_split_on_say	dropped		rules 4, 'Structured wakes hold everything': port note 're-derive'. No _parse_wake_output and no inner_voice frame in brain/src
+brain/tests/golden/test_engine.py	test_voice_tool_use_streams_preamble_then_followup	carried	tests/golden/test_run_state_machine.py::test_voice_tool_use_streams_preamble_then_followup	
+brain/tests/golden/test_engine.py	test_whole_turn_sentinel_is_silent_no_deltas	carried	tests/golden/test_run_state_machine.py::test_whole_turn_sentinel_is_silent_no_deltas	
+brain/tests/golden/test_engine.py	test_structured_wake_splits_reasoning_from_speech	dropped		rules 4, 'Structured wakes hold everything': port note 're-derive'. No _parse_wake_output and no inner_voice frame in brain/src
+brain/tests/golden/test_engine.py	test_fast_wake_decline_persists_no_reasoning	dropped		rules 4, 'Structured wakes hold everything': port note 're-derive'. No _parse_wake_output and no inner_voice frame in brain/src
+brain/tests/golden/test_engine.py	test_structured_presence_greeting_without_marker_is_spoken	dropped		rules 4, 'Structured wakes hold everything': port note 're-derive'. No _parse_wake_output and no inner_voice frame in brain/src
+brain/tests/golden/test_engine.py	test_structured_deliberative_no_marker_stays_quiet	dropped		rules 4, 'Structured wakes hold everything': port note 're-derive'. No _parse_wake_output and no inner_voice frame in brain/src
+brain/tests/golden/test_engine.py	test_legacy_heartbeat_alias_still_silent	re-derived	tests/golden/test_run_state_machine.py::test_the_legacy_heartbeat_alias_is_no_longer_a_sentinel	rules 4 port note: 'drop the alias (plan 6.1 drops it)'; the assertion is inverted, not deleted
+brain/tests/golden/test_engine.py	test_tag_prefixed_sentinel_still_silent	carried	tests/golden/test_run_state_machine.py::test_tag_prefixed_sentinel_still_silent	
+brain/tests/golden/test_engine.py	test_tag_only_turn_is_not_silent	carried	tests/golden/test_run_state_machine.py::test_tag_only_turn_is_not_silent	
+brain/tests/golden/test_engine.py	test_heartbeat_prefix_then_diverges_flushes_all	re-derived	tests/golden/test_run_state_machine.py::test_sentinel_prefix_then_diverges_flushes_all	the fixture's 'HEART' prefix is the dropped alias; the rule moves to STAY_SILENT's prefix
+brain/tests/golden/test_engine.py	test_single_flight_proactive_collision_is_busy	carried	tests/golden/test_run_state_machine.py::test_single_flight_proactive_collision_is_busy	
+brain/tests/golden/test_engine.py	test_two_user_turns_queue_then_run	carried	tests/golden/test_run_state_machine.py::test_two_user_turns_queue_then_run	
+brain/tests/golden/test_engine.py	test_third_user_turn_coalesces	carried	tests/golden/test_run_state_machine.py::test_third_user_turn_coalesces	
+brain/tests/golden/test_engine.py	test_abort_is_authoritative_no_post_abort_deltas	carried	tests/golden/test_run_state_machine.py::test_abort_is_authoritative_no_post_abort_deltas	
+brain/tests/golden/test_engine.py	test_real_user_turn_preempts_lower_priority_run	carried-failing	tests/golden/test_run_state_machine.py::test_real_user_turn_preempts_lower_priority_run	xfail(strict): submit has no preempt branch; Admission.PREEMPT is never returned
+brain/tests/golden/test_engine.py	test_queue_age_cap_drops_stale_turn	carried	tests/golden/test_run_state_machine.py::test_queue_age_cap_drops_stale_turn	
+brain/tests/golden/test_engine.py	test_recall_block_from_daemon_lands_in_messages	re-derived	tests/golden/test_run_state_machine.py::test_recall_block_lands_in_the_messages_behind_the_untrusted_guard	rules 8 'Recall: legs' port note: 're-derive on sqlite-vec + FTS5'; the daemon and its hybrid knob are gone
+brain/tests/golden/test_engine.py	test_iv_proposal_deliver_voices_tagged_draft	dropped		rules 5/8, 'Proposal consume / respool' and 'Prelude excluded for the IV proposer': port note 'drop with the proposer'
+brain/tests/golden/test_engine.py	test_iv_proposal_deliver_stay_silent_led_not_spoken	dropped		rules 5/8, 'Proposal consume / respool' and 'Prelude excluded for the IV proposer': port note 'drop with the proposer'
+brain/tests/golden/test_engine.py	test_iv_proposal_deliver_explicit_stay_silent_still_declines	dropped		rules 5/8, 'Proposal consume / respool' and 'Prelude excluded for the IV proposer': port note 'drop with the proposer'
+brain/tests/golden/test_engine.py	test_recall_qmd_mode_lex_drops_vec_leg	dropped		the knob and its vec/lex legs belong to qmd, which is gone
+brain/tests/golden/test_engine.py	test_recall_skipped_for_short_utterances	carried	tests/golden/test_run_state_machine.py::test_recall_skipped_for_short_utterances	
+brain/tests/golden/test_engine.py	test_recall_past_deadline_ships_turn_without_block	carried	tests/golden/test_run_state_machine.py::test_recall_past_deadline_ships_turn_without_block	
+brain/tests/golden/test_engine.py	test_recall_fts_leg_surfaces_past_conversation	dropped		covered by tests/rules/test_recall.py against brain/context/recall.py; the RRRobot fixture is qmd-shaped
+brain/tests/golden/test_engine.py	test_recall_daemon_error_fails_soft	carried	tests/golden/test_run_state_machine.py::test_recall_error_fails_soft	
+brain/tests/golden/test_floor_gate.py	test_score_name_bypass	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_score_solo_flagged	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_score_engaged_group_positive_margin	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_score_cold_group_negative_margin	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_score_n_speakers_raises_bar_flips_marginal	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_score_theta_soft_saturates_never_exceeds_max	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_name_word_boundary_matcher	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_tracker_knob_defaults_off	re-derived	tests/golden/test_gates_floor.py::test_tracker_knob_default_and_theta0	rules 3 port note and D4: the plan makes the gate a rule, so the dark default became the three-way mode (default shadow)
+brain/tests/golden/test_floor_gate.py	test_tracker_observe_window_and_prune	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_tracker_engagement_keying_and_decay	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_knob_off_clean_bypass	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_solo_room_responds	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_group_crosstalk_dropped_overheard_and_stirred	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_group_name_responds	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_group_engaged_speaker_responds	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_group_gaze_flips_to_respond	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_midreply_margin_only_no_classifier	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_classifier_respond_admits_would_be_ambient_and_golden_payload	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_classifier_silent_drops_would_be_margin_pass	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_classifier_acknowledge_folds_to_ambient	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_classifier_failure_falls_back_to_margin_drop_direction	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_classifier_failure_falls_back_to_margin_pass_direction	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_classifier_never_called_on_name_or_solo	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_classifier_unconfigured_margin_governs	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_engagement_marked_on_final_only	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_supersede_resend_never_regated	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_failopen_corrupt_room_now	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_room_people_count_stale_and_fresh	carried	tests/golden/test_gates_floor.py	
+brain/tests/golden/test_floor_gate.py	test_gaze_missing_file_false	dropped		covered by tests/rules/test_gates.py's gaze_on_robot table; the RRRobot fixture is present_set.json, which docs/contracts/store.md folded into state.room_now.gaze
+brain/tests/golden/test_floor_gate.py	test_gaze_bound_ident_fresh_and_stale	dropped		covered by tests/rules/test_gates.py's gaze_on_robot table; the RRRobot fixture is present_set.json, which docs/contracts/store.md folded into state.room_now.gaze
+brain/tests/golden/test_floor_gate.py	test_gaze_unbound_speaker_aggregates	dropped		covered by tests/rules/test_gates.py's gaze_on_robot table; the RRRobot fixture is present_set.json, which docs/contracts/store.md folded into state.room_now.gaze
+brain/tests/golden/test_floor_gate.py	test_self_block_overheard_line_gated_and_fresh_only	dropped		rules 7 port note 're-derive storage; keep the rule'. The ring is in-memory (brain/turn/gates.py:822-824) and nothing renders it into the Self block yet
+brain/tests/golden/test_health_ops.py	test_robot_status_disconnected_then_flowing	dropped		the health object is Part A's (docs/contracts/console-api.md); R6 and qmd have no successor
+brain/tests/golden/test_health_ops.py	test_r6_tracker_observes_and_persists	dropped		the health object is Part A's (docs/contracts/console-api.md); R6 and qmd have no successor
+brain/tests/golden/test_health_ops.py	test_qmd_index_health_behind_and_missing	dropped		the health object is Part A's (docs/contracts/console-api.md); R6 and qmd have no successor
+brain/tests/golden/test_health_ops.py	test_alert_latch_fires_once_and_cools_down	dropped		the health object is Part A's (docs/contracts/console-api.md); R6 and qmd have no successor
+brain/tests/golden/test_health_ops.py	test_compact_history_head_squeeze_and_tail_verbatim	dropped		NOT YET BUILT: no compaction and no conversation history in brain/src; rules 11 carries the rule as 'verbatim'. Recorded as a Phase 2 gap
+brain/tests/golden/test_health_ops.py	test_compact_history_small_history_passes_through	dropped		NOT YET BUILT: no compaction and no conversation history in brain/src; rules 11 carries the rule as 'verbatim'. Recorded as a Phase 2 gap
+brain/tests/golden/test_health_ops.py	test_compact_history_skips_empty_and_system_rows	dropped		NOT YET BUILT: no compaction and no conversation history in brain/src; rules 11 carries the rule as 'verbatim'. Recorded as a Phase 2 gap
+brain/tests/golden/test_health_ops.py	test_compact_transcript_newest_survives_budget	dropped		NOT YET BUILT: no compaction and no conversation history in brain/src; rules 11 carries the rule as 'verbatim'. Recorded as a Phase 2 gap
+brain/tests/golden/test_mcp_server.py	test_tool_result_plain_dict_is_text	dropped		no claude-CLI and no MCP bridge (REWRITE-PLAN 6.1); the registry is `brain/tools/registry.py` and `tests/rules/test_tool_loop.py` covers it
+brain/tests/golden/test_mcp_server.py	test_tool_result_error_dict_sets_iserror	dropped		no claude-CLI and no MCP bridge (REWRITE-PLAN 6.1); the registry is `brain/tools/registry.py` and `tests/rules/test_tool_loop.py` covers it
+brain/tests/golden/test_mcp_server.py	test_tool_result_image_becomes_image_block	dropped		no claude-CLI and no MCP bridge (REWRITE-PLAN 6.1); the registry is `brain/tools/registry.py` and `tests/rules/test_tool_loop.py` covers it
+brain/tests/golden/test_mcp_server.py	test_render_config_writes_server_entry	dropped		no claude-CLI and no MCP bridge (REWRITE-PLAN 6.1); the registry is `brain/tools/registry.py` and `tests/rules/test_tool_loop.py` covers it
+brain/tests/golden/test_mcp_server.py	test_resolve_mcp_config_disabled_and_explicit	dropped		no claude-CLI and no MCP bridge (REWRITE-PLAN 6.1); the registry is `brain/tools/registry.py` and `tests/rules/test_tool_loop.py` covers it
+brain/tests/golden/test_mcp_server.py	test_resident_argv_carries_rendered_mcp_config	dropped		no claude-CLI and no MCP bridge (REWRITE-PLAN 6.1); the registry is `brain/tools/registry.py` and `tests/rules/test_tool_loop.py` covers it
+brain/tests/golden/test_mcp_server.py	test_stream_argv_has_mcp_but_oneshot_does_not	dropped		no claude-CLI and no MCP bridge (REWRITE-PLAN 6.1); the registry is `brain/tools/registry.py` and `tests/rules/test_tool_loop.py` covers it
+brain/tests/golden/test_mcp_server.py	test_read_only_store_greps_but_cannot_write	dropped		no claude-CLI and no MCP bridge (REWRITE-PLAN 6.1); the registry is `brain/tools/registry.py` and `tests/rules/test_tool_loop.py` covers it
+brain/tests/golden/test_mcp_server.py	test_mcp_specs_exclude_web_tools	dropped		no claude-CLI and no MCP bridge (REWRITE-PLAN 6.1); the registry is `brain/tools/registry.py` and `tests/rules/test_tool_loop.py` covers it
+brain/tests/golden/test_mcp_server.py	test_protocol_end_to_end_subprocess	dropped		no claude-CLI and no MCP bridge (REWRITE-PLAN 6.1); the registry is `brain/tools/registry.py` and `tests/rules/test_tool_loop.py` covers it
+brain/tests/golden/test_model_config.py	test_is_thinking_model	dropped		backend switching is gone: two fixed tiers behind one gateway (`docs/contracts/model-gateway.md`)
+brain/tests/golden/test_model_config.py	test_should_strip_modes	dropped		backend switching is gone: two fixed tiers behind one gateway (`docs/contracts/model-gateway.md`)
+brain/tests/golden/test_model_config.py	test_backend_get_includes_models	dropped		backend switching is gone: two fixed tiers behind one gateway (`docs/contracts/model-gateway.md`)
+brain/tests/golden/test_model_config.py	test_vllm_backend_wired	dropped		backend switching is gone: two fixed tiers behind one gateway (`docs/contracts/model-gateway.md`)
+brain/tests/golden/test_model_config.py	test_set_model_configures_without_switching	dropped		backend switching is gone: two fixed tiers behind one gateway (`docs/contracts/model-gateway.md`)
+brain/tests/golden/test_model_config.py	test_switch_without_model_still_works	dropped		backend switching is gone: two fixed tiers behind one gateway (`docs/contracts/model-gateway.md`)
+brain/tests/golden/test_model_config.py	test_backend_selection_is_sticky_across_restart	dropped		backend switching is gone: two fixed tiers behind one gateway (`docs/contracts/model-gateway.md`)
+brain/tests/golden/test_model_config.py	test_set_model_rejects_claude_cli	dropped		backend switching is gone: two fixed tiers behind one gateway (`docs/contracts/model-gateway.md`)
+brain/tests/golden/test_parse.py	test_plain_object	dropped		no tolerant extractor: `complete_json` takes a schema and the engine constrains the reply (`docs/contracts/model-gateway.md`)
+brain/tests/golden/test_parse.py	test_fenced_json_lang	dropped		no tolerant extractor: `complete_json` takes a schema and the engine constrains the reply (`docs/contracts/model-gateway.md`)
+brain/tests/golden/test_parse.py	test_fenced_no_lang	dropped		no tolerant extractor: `complete_json` takes a schema and the engine constrains the reply (`docs/contracts/model-gateway.md`)
+brain/tests/golden/test_parse.py	test_preamble_prose	dropped		no tolerant extractor: `complete_json` takes a schema and the engine constrains the reply (`docs/contracts/model-gateway.md`)
+brain/tests/golden/test_parse.py	test_nested_object	dropped		no tolerant extractor: `complete_json` takes a schema and the engine constrains the reply (`docs/contracts/model-gateway.md`)
+brain/tests/golden/test_parse.py	test_array_reply	dropped		no tolerant extractor: `complete_json` takes a schema and the engine constrains the reply (`docs/contracts/model-gateway.md`)
+brain/tests/golden/test_parse.py	test_array_with_preamble	dropped		no tolerant extractor: `complete_json` takes a schema and the engine constrains the reply (`docs/contracts/model-gateway.md`)
+brain/tests/golden/test_parse.py	test_no_json_raises	dropped		no tolerant extractor: `complete_json` takes a schema and the engine constrains the reply (`docs/contracts/model-gateway.md`)
+brain/tests/golden/test_prefill_oneshot.py	test_chatml_prompt_folds_system_and_user_and_opens_assistant_with_prefill	dropped		LM Studio and the hand-built ChatML prefill are gone; vLLM is the engine on this box
+brain/tests/golden/test_prefill_oneshot.py	test_chatml_prompt_multiple_users_fold_and_no_system_block_when_absent	dropped		LM Studio and the hand-built ChatML prefill are gone; vLLM is the engine on this box
+brain/tests/golden/test_prefill_oneshot.py	test_chatml_prompt_rejects_non_text_content	dropped		LM Studio and the hand-built ChatML prefill are gone; vLLM is the engine on this box
+brain/tests/golden/test_prefill_oneshot.py	test_prefill_uses_raw_completions_with_stop_and_knobs	dropped		LM Studio and the hand-built ChatML prefill are gone; vLLM is the engine on this box
+brain/tests/golden/test_prefill_oneshot.py	test_plain_chat_path_unchanged	dropped		LM Studio and the hand-built ChatML prefill are gone; vLLM is the engine on this box
+brain/tests/golden/test_prefill_oneshot.py	test_vision_prefill_uses_chat_with_trailing_assistant	dropped		LM Studio and the hand-built ChatML prefill are gone; vLLM is the engine on this box
+brain/tests/golden/test_prefill_oneshot.py	test_empty_text_raises_emptycompletion_without_breaker_fail	dropped		LM Studio and the hand-built ChatML prefill are gone; vLLM is the engine on this box
+brain/tests/golden/test_prefill_oneshot.py	test_model_pin_discards_foreign_model_output	dropped		LM Studio and the hand-built ChatML prefill are gone; vLLM is the engine on this box
+brain/tests/golden/test_prefill_oneshot.py	test_oneshot_by_name_rejects_unknown_backend	dropped		LM Studio and the hand-built ChatML prefill are gone; vLLM is the engine on this box
+brain/tests/golden/test_prosody.py	test_mood_push_frame	dropped		the mood frame's shape is `brain/body/frames.mood` and is covered by `tests/contract/test_body_protocol_v1.py`; the mood MODEL is Phase 3 (REWRITE-PLAN 6.4)
+brain/tests/golden/test_prosody.py	test_moodpush_kill_switch	dropped		the mood frame's shape is `brain/body/frames.mood` and is covered by `tests/contract/test_body_protocol_v1.py`; the mood MODEL is Phase 3 (REWRITE-PLAN 6.4)
+brain/tests/golden/test_prosody.py	test_robot_ws_connect_pushes_current_mood	dropped		the mood frame's shape is `brain/body/frames.mood` and is covered by `tests/contract/test_body_protocol_v1.py`; the mood MODEL is Phase 3 (REWRITE-PLAN 6.4)
+brain/tests/golden/test_providers_helpers.py	test_with_system_prepends	dropped		the OpenAI-compat helpers moved into `brain/gateway/gateway.py` and are covered by `tests/contract/test_model_gateway.py`
+brain/tests/golden/test_providers_helpers.py	test_attach_images_to_last_user	dropped		the OpenAI-compat helpers moved into `brain/gateway/gateway.py` and are covered by `tests/contract/test_model_gateway.py`
+brain/tests/golden/test_providers_helpers.py	test_attach_images_montage_path_labels_frames	dropped		the OpenAI-compat helpers moved into `brain/gateway/gateway.py` and are covered by `tests/contract/test_model_gateway.py`
+brain/tests/golden/test_providers_helpers.py	test_attach_images_as_video_is_plain_no_labels	dropped		the OpenAI-compat helpers moved into `brain/gateway/gateway.py` and are covered by `tests/contract/test_model_gateway.py`
+brain/tests/golden/test_providers_helpers.py	test_video_fps_from_frame_times	dropped		the OpenAI-compat helpers moved into `brain/gateway/gateway.py` and are covered by `tests/contract/test_model_gateway.py`
+brain/tests/golden/test_providers_helpers.py	test_usage_maps_openai_fields	dropped		the OpenAI-compat helpers moved into `brain/gateway/gateway.py` and are covered by `tests/contract/test_model_gateway.py`
+brain/tests/golden/test_providers_helpers.py	test_model_health_alerts_once	dropped		the OpenAI-compat helpers moved into `brain/gateway/gateway.py` and are covered by `tests/contract/test_model_gateway.py`
+brain/tests/golden/test_qmd_daemon.py	test_parse_hits_shapes	dropped		qmd is gone; recall is sqlite-vec + FTS5 in-process (REWRITE-PLAN 6.1) and `tests/rules/test_recall.py` covers it
+brain/tests/golden/test_qmd_daemon.py	test_snippet_extraction	dropped		qmd is gone; recall is sqlite-vec + FTS5 in-process (REWRITE-PLAN 6.1) and `tests/rules/test_recall.py` covers it
+brain/tests/golden/test_qmd_daemon.py	test_route_error_is_payload_not_5xx	dropped		qmd is gone; recall is sqlite-vec + FTS5 in-process (REWRITE-PLAN 6.1) and `tests/rules/test_recall.py` covers it
+brain/tests/golden/test_qmd_daemon.py	test_tool_prefers_daemon_then_cli	dropped		qmd is gone; recall is sqlite-vec + FTS5 in-process (REWRITE-PLAN 6.1) and `tests/rules/test_recall.py` covers it
+brain/tests/golden/test_qmd_daemon.py	test_both_legs_sanitized	dropped		qmd is gone; recall is sqlite-vec + FTS5 in-process (REWRITE-PLAN 6.1) and `tests/rules/test_recall.py` covers it
+brain/tests/golden/test_qmd_daemon.py	test_semantic_toolerror_does_not_kill_or_retry	dropped		qmd is gone; recall is sqlite-vec + FTS5 in-process (REWRITE-PLAN 6.1) and `tests/rules/test_recall.py` covers it
+brain/tests/golden/test_reset.py	test_reset_scopes_history_but_keeps_corpus	carried	tests/golden/test_store_session.py::test_reset_starts_new_session_keeping_old_turns	
+brain/tests/golden/test_reset.py	test_reset_aborts_inflight_run	carried	tests/golden/test_store_session.py::test_reset_aborts_inflight_run	
+brain/tests/golden/test_reset_command.py	test_purge_session_deletes_turns_and_corpus	dropped		`docs/rules/brain-core.md` section 9, '/reset is different': port note 'drop or keep behind the console, not a rule'. No purge_session in `brain/src`
+brain/tests/golden/test_reset_command.py	test_engine_purge_broadcasts_and_clears	dropped		`docs/rules/brain-core.md` section 9, '/reset is different': port note 'drop or keep behind the console, not a rule'. No purge_session in `brain/src`
+brain/tests/golden/test_reset_command.py	test_web_reset_endpoint	dropped		`docs/rules/brain-core.md` section 9, '/reset is different': port note 'drop or keep behind the console, not a rule'. No purge_session in `brain/src`
+brain/tests/golden/test_resident.py	test_backoff_schedule_and_cap	dropped		no resident sub-process (REWRITE-PLAN 6.1)
+brain/tests/golden/test_resident.py	test_classify_error	dropped		no resident sub-process (REWRITE-PLAN 6.1)
+brain/tests/golden/test_resident.py	test_reseed_frame_is_single_priming_message	dropped		no resident sub-process (REWRITE-PLAN 6.1)
+brain/tests/golden/test_resident.py	test_reader_demuxes_and_resolves_control_response	dropped		no resident sub-process (REWRITE-PLAN 6.1)
+brain/tests/golden/test_resident.py	test_resident_stream_turn_yields_deltas_then_final	dropped		no resident sub-process (REWRITE-PLAN 6.1)
+brain/tests/golden/test_resident.py	test_resident_eof_midturn_is_error_and_notes_crash	dropped		no resident sub-process (REWRITE-PLAN 6.1)
+brain/tests/golden/test_resident.py	test_abort_via_aclose_sends_interrupt	dropped		no resident sub-process (REWRITE-PLAN 6.1)
+brain/tests/golden/test_resident.py	test_crash_loop_opens_breaker	dropped		no resident sub-process (REWRITE-PLAN 6.1)
+brain/tests/golden/test_resident.py	test_health_surface_shape	dropped		no resident sub-process (REWRITE-PLAN 6.1)
+brain/tests/golden/test_resident.py	test_abort_without_ack_condemns_proc_for_respawn	dropped		no resident sub-process (REWRITE-PLAN 6.1)
+brain/tests/golden/test_resident.py	test_reseed_ack_timeout_condemns_proc	dropped		no resident sub-process (REWRITE-PLAN 6.1)
+brain/tests/golden/test_resident.py	test_reseed_ack_consumed_keeps_proc	dropped		no resident sub-process (REWRITE-PLAN 6.1)
+brain/tests/golden/test_resident.py	test_unacked_abort_resyncs_in_band_without_condemning	dropped		no resident sub-process (REWRITE-PLAN 6.1)
+brain/tests/golden/test_resident.py	test_stale_pre_turn_events_are_drained_before_writing	dropped		no resident sub-process (REWRITE-PLAN 6.1)
+brain/tests/golden/test_resident_routing.py	test_unarmed_router_stays_per_call	dropped		same: no resident, no router
+brain/tests/golden/test_resident_routing.py	test_armed_router_serves_resident_interactive_only	dropped		same: no resident, no router
+brain/tests/golden/test_resident_routing.py	test_flag_off_disables_resident	dropped		same: no resident, no router
+brain/tests/golden/test_resident_routing.py	test_engine_reset_can_reach_supervisor	dropped		same: no resident, no router
+brain/tests/golden/test_resident_routing.py	test_oneshot_spawns_are_niced_interactive_is_not	dropped		same: no resident, no router
+brain/tests/golden/test_resident_routing.py	test_resident_spawn_disables_thinking_oneshots_keep_it	dropped		same: no resident, no router
+brain/tests/golden/test_rest_gate.py	test_decision_not_resting_passes	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_decision_name_wakes_case_insensitive	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_decision_non_name_stirs	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_decision_word_boundary_no_substring_match	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_decision_matches_fixup_aliases	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_wake_names_merges_aliases	re-derived	tests/golden/test_gates_rest.py::test_wake_names_merges_aliases	port note: 'source of aliases moves to the new STT table'; set_aliases became GateConfig.all_names over SEEDED_WAKE_ALIASES
+brain/tests/golden/test_rest_gate.py	test_decay_one_tau_reaches_1_over_e	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_decay_clock_guard_never_backwards	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_night_mult_accelerates	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_wake_resets_and_records_reason	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_groggy_stamp_only_when_waking_from_sleep	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_stir_adds_and_clamps	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_depth_endpoints_and_ramp	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_resting_hysteresis_no_flap	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_disabled_holds_awake	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_take_frame_change_gated	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_take_frame_keepalive_while_down	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_surface_settle_are_overlays_not_state_changes	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_deliberate_wake_silent_settles_stays_asleep	dropped		the IV proposer and its deliver trigger are dropped (rules 5, 'Proposal consume / respool')
+brain/tests/golden/test_rest_gate.py	test_deliberate_wake_final_full_wakes	dropped		the IV proposer and its deliver trigger are dropped (rules 5, 'Proposal consume / respool')
+brain/tests/golden/test_rest_gate.py	test_persistence_roundtrip	re-derived	tests/golden/test_gates_rest.py::test_persistence_roundtrip	port note: 're-derive: becomes a store row' -- state.rest, not state/rest.json
+brain/tests/golden/test_rest_gate.py	test_resting_nonname_voice_dropped_and_stirred	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_resting_name_voice_wakes_and_responds	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_awake_voice_not_gated	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_web_turn_never_gated_and_resets	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_disabled_knob_no_gating	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_final_spoken_run_wakes_silent_does_not	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_rest_gate.py	test_presence_gate_runs_before_rest_gate	carried	tests/golden/test_gates_rest.py	
+brain/tests/golden/test_review_fixes.py	test_think_stripper_removes_leading_block_across_chunks	dropped		the OpenAI-compat provider is gone; its successors are the gateway's, covered by `tests/contract/test_model_gateway.py`
+brain/tests/golden/test_review_fixes.py	test_think_stripper_passthrough_when_no_think	dropped		the OpenAI-compat provider is gone; its successors are the gateway's, covered by `tests/contract/test_model_gateway.py`
+brain/tests/golden/test_review_fixes.py	test_think_stripper_unclosed_flushes_remainder	dropped		the OpenAI-compat provider is gone; its successors are the gateway's, covered by `tests/contract/test_model_gateway.py`
+brain/tests/golden/test_review_fixes.py	test_base64_invalid_returns_envelope_not_500	dropped		the OpenAI-compat provider is gone; its successors are the gateway's, covered by `tests/contract/test_model_gateway.py`
+brain/tests/golden/test_review_fixes.py	test_per_component_health_keys_distinct	dropped		the OpenAI-compat provider is gone; its successors are the gateway's, covered by `tests/contract/test_model_gateway.py`
+brain/tests/golden/test_review_fixes.py	test_attempts_one_does_not_retry	dropped		the OpenAI-compat provider is gone; its successors are the gateway's, covered by `tests/contract/test_model_gateway.py`
+brain/tests/golden/test_review_fixes.py	test_lmstudio_unreachable_fails_cleanly	dropped		the OpenAI-compat provider is gone; its successors are the gateway's, covered by `tests/contract/test_model_gateway.py`
+brain/tests/golden/test_review_fixes2.py	test_drive_crash_finalizes_error_and_frees_slot	carried	tests/golden/test_run_state_machine.py::test_drive_crash_finalizes_error_and_frees_slot	
+brain/tests/golden/test_review_fixes2.py	test_recall_failsoft_on_scalar	dropped		covered by tests/rules/test_recall.py against brain/context/recall.py
+brain/tests/golden/test_review_fixes2.py	test_recall_failsoft_on_nonstring_snippet	dropped		covered by tests/rules/test_recall.py against brain/context/recall.py
+brain/tests/golden/test_review_fixes2.py	test_recall_has_untrusted_guard	dropped		covered by tests/rules/test_recall.py against brain/context/recall.py
+brain/tests/golden/test_review_fixes2.py	test_self_block_survives_bad_perception_ts	dropped		covered by tests/rules/test_context.py against brain/context/blocks.py
+brain/tests/golden/test_review_fixes2.py	test_extract_json_trailing_prose_brace	dropped		no tolerant extractor; complete_json is schema-constrained
+brain/tests/golden/test_review_fixes2.py	test_schema_migration_adds_reset_seq	dropped		the boundary is state.day_boundary now (docs/contracts/store.md); migrations are tests/contract/test_store.py
+brain/tests/golden/test_review_fixes2.py	test_lcm_grep_natural_language_query	dropped		covered by tests/rules/test_recall.py and tests/rules/test_tools_memory.py
+brain/tests/golden/test_s4_attach.py	test_deictic_regex_is_narrow	dropped		`docs/rules/brain-core.md` 'Found but unlisted', Image attach: port note 're-derive under the vision plan' (Phase 4). Not implemented
+brain/tests/golden/test_s4_attach.py	test_stdin_messages_plain_without_image	dropped		`docs/rules/brain-core.md` 'Found but unlisted', Image attach: port note 're-derive under the vision plan' (Phase 4). Not implemented
+brain/tests/golden/test_s4_attach.py	test_wake_drops_the_guidance_directive	dropped		`docs/rules/brain-core.md` 'Found but unlisted', Image attach: port note 're-derive under the vision plan' (Phase 4). Not implemented
+brain/tests/golden/test_s4_attach.py	test_stdin_messages_image_blocks_on_final_message_only	dropped		`docs/rules/brain-core.md` 'Found but unlisted', Image attach: port note 're-derive under the vision plan' (Phase 4). Not implemented
+brain/tests/golden/test_s4_attach.py	test_vision_knobs_missing_file_is_empty	dropped		`docs/rules/brain-core.md` 'Found but unlisted', Image attach: port note 're-derive under the vision plan' (Phase 4). Not implemented
+brain/tests/golden/test_scheduler.py	test_load_jobs_real_registry	re-derived	tests/golden/test_scheduler.py::test_load_jobs_declares_what_it_schedules	REWRITE-PLAN 6.4 moves the 26 engine jobs to the mind package; two jobs exist here
+brain/tests/golden/test_scheduler.py	test_all_cron_exprs_are_valid	carried	tests/golden/test_scheduler.py::test_all_cron_exprs_are_valid	
+brain/tests/golden/test_scheduler.py	test_ledger_roundtrip_and_orphans	carried	tests/golden/test_scheduler.py::test_ledger_roundtrip_and_orphans	
+brain/tests/golden/test_scheduler.py	test_after_satisfied_requires_recent_dep_success	carried	tests/golden/test_scheduler.py::test_after_satisfied_requires_recent_dep_success	
+brain/tests/golden/test_scheduler.py	test_should_catch_up_coalesce_missed	carried	tests/golden/test_scheduler.py::test_should_catch_up_coalesce_missed	
+brain/tests/golden/test_scheduler.py	test_should_catch_up_skip_job_never_catches_up	carried	tests/golden/test_scheduler.py::test_should_catch_up_skip_job_never_catches_up	
+brain/tests/golden/test_scheduler.py	test_should_catch_up_already_ran	carried	tests/golden/test_scheduler.py::test_should_catch_up_already_ran	
+brain/tests/golden/test_scheduler.py	test_should_catch_up_killed_mid_run_is_skipped	carried	tests/golden/test_scheduler.py::test_should_catch_up_killed_mid_run_is_skipped	
+brain/tests/golden/test_scheduler.py	test_previous_fire_daily	carried	tests/golden/test_scheduler.py::test_previous_fire_daily	
+brain/tests/golden/test_scheduler.py	test_run_job_shell_success	re-derived	tests/golden/test_scheduler.py::test_run_job_success	JobSpec.kind may only be internal in this slice (brain/scheduler/jobs.py:126-131)
+brain/tests/golden/test_scheduler.py	test_run_job_shell_failure_records_error	carried-failing	tests/golden/test_scheduler.py::test_run_job_failure_records_error + ::test_run_job_failure_of_a_sync_handler_records_error	the async form passes; xfail(strict) on the sync form -- _run_capped calls handler() outside any try
+brain/tests/golden/test_scheduler.py	test_run_job_after_guard_skips	carried	tests/golden/test_scheduler.py::test_run_job_after_guard_skips	
+brain/tests/golden/test_scheduler.py	test_run_job_internal_handler	carried	tests/golden/test_scheduler.py::test_run_job_internal_handler	
+brain/tests/golden/test_scheduler.py	test_scheduler_builds_all_triggers	dropped		asserts the 26-job registry that moved to the mind package
+brain/tests/golden/test_scheduler.py	test_jobs_view_shape	re-derived	tests/golden/test_scheduler.py::test_jobs_view_shape	the payload is GET /api/jobs (docs/contracts/console-api.md); Scheduler.health() is the surviving assembler
+brain/tests/golden/test_session_store.py	test_turns_append_with_incrementing_seq	carried	tests/golden/test_store_session.py::test_turns_append_with_incrementing_seq	
+brain/tests/golden/test_session_store.py	test_message_log_filters_to_user_assistant	re-derived	tests/golden/test_store_session.py::test_message_log_filters_to_user_assistant	docs/contracts/store.md gives role three values and puts tool I/O in tool_calls
+brain/tests/golden/test_session_store.py	test_seq_is_per_session	carried	tests/golden/test_store_session.py::test_seq_is_per_session	
+brain/tests/golden/test_session_store.py	test_fts_grep_finds_tool_output	re-derived	tests/golden/test_store_session.py::test_fts_grep_finds_a_past_turn	turns_fts indexes turns only; tool I/O is tool_calls and is not indexed
+brain/tests/golden/test_session_store.py	test_meta_roundtrips_as_json	dropped		docs/contracts/store.md's turns row has no meta column
+brain/tests/golden/test_session_store.py	test_run_ledger_and_orphan_reconcile	carried	tests/golden/test_store_session.py::test_run_ledger_and_orphan_reconcile	
+brain/tests/golden/test_session_store.py	test_reset_starts_new_session_keeping_old_turns	carried	tests/golden/test_store_session.py::test_reset_starts_new_session_keeping_old_turns	
+brain/tests/golden/test_session_store.py	test_bind_speaker_render_join	dropped		NOT YET BUILT: speaker_bindings exists and RunEngine.bind_speaker/label_for use it, but nothing joins it onto turns at read time and there is no seq_floor or epoch scoping in brain/src. Recorded as a Phase 2 gap
+brain/tests/golden/test_session_store.py	test_unbound_speaker_falls_back_never_null	dropped		NOT YET BUILT: speaker_bindings exists and RunEngine.bind_speaker/label_for use it, but nothing joins it onto turns at read time and there is no seq_floor or epoch scoping in brain/src. Recorded as a Phase 2 gap
+brain/tests/golden/test_session_store.py	test_binding_is_retroactive	dropped		NOT YET BUILT: speaker_bindings exists and RunEngine.bind_speaker/label_for use it, but nothing joins it onto turns at read time and there is no seq_floor or epoch scoping in brain/src. Recorded as a Phase 2 gap
+brain/tests/golden/test_session_store.py	test_grep_renders_label	dropped		NOT YET BUILT: speaker_bindings exists and RunEngine.bind_speaker/label_for use it, but nothing joins it onto turns at read time and there is no seq_floor or epoch scoping in brain/src. Recorded as a Phase 2 gap
+brain/tests/golden/test_session_store.py	test_reset_preserves_pre_reset_bindings	dropped		NOT YET BUILT: speaker_bindings exists and RunEngine.bind_speaker/label_for use it, but nothing joins it onto turns at read time and there is no seq_floor or epoch scoping in brain/src. Recorded as a Phase 2 gap
+brain/tests/golden/test_session_store.py	test_epoch_scopes_bindings_no_stale_inherit	dropped		NOT YET BUILT: speaker_bindings exists and RunEngine.bind_speaker/label_for use it, but nothing joins it onto turns at read time and there is no seq_floor or epoch scoping in brain/src. Recorded as a Phase 2 gap
+brain/tests/golden/test_session_store.py	test_purge_clears_bindings	dropped		NOT YET BUILT: speaker_bindings exists and RunEngine.bind_speaker/label_for use it, but nothing joins it onto turns at read time and there is no seq_floor or epoch scoping in brain/src. Recorded as a Phase 2 gap
+brain/tests/golden/test_session_store.py	test_render_kill_switch_off_returns_raw_speaker	dropped		NOT YET BUILT: speaker_bindings exists and RunEngine.bind_speaker/label_for use it, but nothing joins it onto turns at read time and there is no seq_floor or epoch scoping in brain/src. Recorded as a Phase 2 gap
+brain/tests/golden/test_session_store.py	test_read_only_db_without_table	dropped		no read-only store mode (the MCP server that needed it is gone); migrations are tests/contract/test_store.py
+brain/tests/golden/test_speech_grounding.py	test_turn_spoken_flag	re-derived	tests/golden/test_compaction.py::test_a_silent_run_persists_no_draft	the draft is never persisted now, so the read-path marker has nothing to mark
+brain/tests/golden/test_speech_grounding.py	test_lcm_grep_marks_silent_and_inlines_marker	re-derived	tests/golden/test_compaction.py::test_a_silent_run_cannot_come_back_through_recall	same: the corpus never carries the draft
+brain/tests/golden/test_speech_grounding.py	test_lcm_grep_spoken_only_excludes_the_draft	re-derived	tests/golden/test_compaction.py::test_a_silent_run_cannot_come_back_through_recall	same: the corpus never carries the draft
+brain/tests/golden/test_speech_grounding.py	test_compact_history_collapses_silent_draft	re-derived	tests/golden/test_compaction.py::test_a_silent_run_persists_no_draft	the draft is never persisted now, so the read-path marker has nothing to mark
+brain/tests/golden/test_speech_grounding.py	test_compact_transcript_collapses_silent_draft	dropped		no compact_transcript and no reseed in brain/src
+brain/tests/golden/test_supersede_merge.py	test_revise_in_place_and_stub_skip	dropped		covered end to end by `tests/rules/test_run_engine.py` and `tests/contract/test_body_protocol_v1.py` against `brain/turn/engine.py`'s supersede path; the RRRobot harness is a TestClient over `create_app`, which is Part A's file this task
+brain/tests/golden/test_supersede_merge.py	test_system_context_reaches_model_not_log	dropped		covered end to end by `tests/rules/test_run_engine.py` and `tests/contract/test_body_protocol_v1.py` against `brain/turn/engine.py`'s supersede path; the RRRobot harness is a TestClient over `create_app`, which is Part A's file this task
+brain/tests/golden/test_supersede_merge.py	test_fallback_insert_when_supersede_id_unknown	dropped		covered end to end by `tests/rules/test_run_engine.py` and `tests/contract/test_body_protocol_v1.py` against `brain/turn/engine.py`'s supersede path; the RRRobot harness is a TestClient over `create_app`, which is Part A's file this task
+brain/tests/golden/test_supersede_merge.py	test_overheard_lands_in_ring_not_log	dropped		covered end to end by `tests/rules/test_run_engine.py` and `tests/contract/test_body_protocol_v1.py` against `brain/turn/engine.py`'s supersede path; the RRRobot harness is a TestClient over `create_app`, which is Part A's file this task
+brain/tests/golden/test_supersede_merge.py	test_abort_reason_superseded_merge_skips_stub	dropped		covered end to end by `tests/rules/test_run_engine.py` and `tests/contract/test_body_protocol_v1.py` against `brain/turn/engine.py`'s supersede path; the RRRobot harness is a TestClient over `create_app`, which is Part A's file this task
+brain/tests/golden/test_supersede_merge.py	test_revise_scrubs_completed_superseded_reply	dropped		covered end to end by `tests/rules/test_run_engine.py` and `tests/contract/test_body_protocol_v1.py` against `brain/turn/engine.py`'s supersede path; the RRRobot harness is a TestClient over `create_app`, which is Part A's file this task
+brain/tests/golden/test_supersede_merge.py	test_normal_turn_never_scrubs	dropped		covered end to end by `tests/rules/test_run_engine.py` and `tests/contract/test_body_protocol_v1.py` against `brain/turn/engine.py`'s supersede path; the RRRobot harness is a TestClient over `create_app`, which is Part A's file this task
+brain/tests/golden/test_supersede_merge.py	test_coalesce_preserves_directive_and_supersede_id	dropped		covered end to end by `tests/rules/test_run_engine.py` and `tests/contract/test_body_protocol_v1.py` against `brain/turn/engine.py`'s supersede path; the RRRobot harness is a TestClient over `create_app`, which is Part A's file this task
+brain/tests/golden/test_supersede_merge.py	test_abort_default_reason_writes_stub	dropped		covered end to end by `tests/rules/test_run_engine.py` and `tests/contract/test_body_protocol_v1.py` against `brain/turn/engine.py`'s supersede path; the RRRobot harness is a TestClient over `create_app`, which is Part A's file this task
+brain/tests/golden/test_tool_fallback.py	test_is_tool_template_error	dropped		LM Studio / Gemma specific; the gateway talks to two pinned vLLM tiers
+brain/tests/golden/test_tool_fallback.py	test_falls_back_to_no_tools_on_template_error	dropped		LM Studio / Gemma specific; the gateway talks to two pinned vLLM tiers
+brain/tests/golden/test_tool_fallback.py	test_keeps_tools_when_model_supports_them	dropped		LM Studio / Gemma specific; the gateway talks to two pinned vLLM tiers
+brain/tests/golden/test_tools.py	test_registry_specs_and_execute	dropped		already covered by `tests/rules/test_tool_loop.py`, `test_tools_*.py` (2800 lines) against `brain/tools/`; re-porting duplicates the rules suite
+brain/tests/golden/test_tools.py	test_registry_unknown_tool_is_error_body	dropped		already covered by `tests/rules/test_tool_loop.py`, `test_tools_*.py` (2800 lines) against `brain/tools/`; re-porting duplicates the rules suite
+brain/tests/golden/test_tools.py	test_registry_executor_exception_becomes_error_body	dropped		already covered by `tests/rules/test_tool_loop.py`, `test_tools_*.py` (2800 lines) against `brain/tools/`; re-porting duplicates the rules suite
+brain/tests/golden/test_tools.py	test_build_registry_has_mandated_tools	dropped		already covered by `tests/rules/test_tool_loop.py`, `test_tools_*.py` (2800 lines) against `brain/tools/`; re-porting duplicates the rules suite
+brain/tests/golden/test_tools.py	test_self_driven_tool_call_broadcasts_without_executing	dropped		already covered by `tests/rules/test_tool_loop.py`, `test_tools_*.py` (2800 lines) against `brain/tools/`; re-porting duplicates the rules suite
+brain/tests/golden/test_tools.py	test_map_stream_event_yields_every_tool_use_block	dropped		already covered by `tests/rules/test_tool_loop.py`, `test_tools_*.py` (2800 lines) against `brain/tools/`; re-porting duplicates the rules suite
+brain/tests/golden/test_tools.py	test_engine_drives_openai_tool_loop	dropped		already covered by `tests/rules/test_tool_loop.py`, `test_tools_*.py` (2800 lines) against `brain/tools/`; re-porting duplicates the rules suite
+brain/tests/golden/test_tools.py	test_camera_fetch_ok_returns_base64	dropped		already covered by `tests/rules/test_tool_loop.py`, `test_tools_*.py` (2800 lines) against `brain/tools/`; re-porting duplicates the rules suite
+brain/tests/golden/test_tools.py	test_camera_fetch_http_error_is_soft	dropped		already covered by `tests/rules/test_tool_loop.py`, `test_tools_*.py` (2800 lines) against `brain/tools/`; re-porting duplicates the rules suite
+brain/tests/golden/test_tools.py	test_camera_fetch_unreachable_is_soft	dropped		already covered by `tests/rules/test_tool_loop.py`, `test_tools_*.py` (2800 lines) against `brain/tools/`; re-porting duplicates the rules suite
+brain/tests/golden/test_tools.py	test_web_fetch_html_to_text	dropped		already covered by `tests/rules/test_tool_loop.py`, `test_tools_*.py` (2800 lines) against `brain/tools/`; re-porting duplicates the rules suite
+brain/tests/golden/test_tools.py	test_shell_wrapper_runs_script	dropped		already covered by `tests/rules/test_tool_loop.py`, `test_tools_*.py` (2800 lines) against `brain/tools/`; re-porting duplicates the rules suite
+brain/tests/golden/test_tools.py	test_shell_wrapper_missing_script_is_unavailable	dropped		already covered by `tests/rules/test_tool_loop.py`, `test_tools_*.py` (2800 lines) against `brain/tools/`; re-porting duplicates the rules suite
+brain/tests/golden/test_voice_presence_gate.py	test_decision_nobody_visible_blocks	carried	tests/golden/test_gates_presence.py	
+brain/tests/golden/test_voice_presence_gate.py	test_decision_known_person_responds	carried	tests/golden/test_gates_presence.py	
+brain/tests/golden/test_voice_presence_gate.py	test_decision_unknown_visitor_responds	carried	tests/golden/test_gates_presence.py	
+brain/tests/golden/test_voice_presence_gate.py	test_decision_camera_dead_responds	carried	tests/golden/test_gates_presence.py	
+brain/tests/golden/test_voice_presence_gate.py	test_decision_daemon_down_responds	carried	tests/golden/test_gates_presence.py	
+brain/tests/golden/test_voice_presence_gate.py	test_decision_no_snapshot_responds	carried	tests/golden/test_gates_presence.py	
+brain/tests/golden/test_voice_presence_gate.py	test_decision_ms_timestamp_tolerated	carried	tests/golden/test_gates_presence.py	
+brain/tests/golden/test_voice_presence_gate.py	test_enforce_drops_when_nobody_visible	carried	tests/golden/test_gates_presence.py	
+brain/tests/golden/test_voice_presence_gate.py	test_enforce_responds_when_person_present	carried	tests/golden/test_gates_presence.py	
+brain/tests/golden/test_voice_presence_gate.py	test_enforce_responds_when_camera_dead	carried	tests/golden/test_gates_presence.py	
+brain/tests/golden/test_voice_presence_gate.py	test_shadow_responds_but_logs	re-derived	tests/golden/test_gates_presence.py::test_shadow_responds_but_logs	the log became a ledger row (docs/contracts/store.md, runs.gate), which is what the assertion targets
+brain/tests/golden/test_voice_presence_gate.py	test_off_disables_gate	carried	tests/golden/test_gates_presence.py	
+brain/tests/golden/test_voice_presence_gate.py	test_web_turn_never_gated	carried	tests/golden/test_gates_presence.py	
+brain/tests/golden/test_voice_presence_gate.py	test_no_workspace_fails_open	carried	tests/golden/test_gates_presence.py	
+brain/tests/golden/test_voice_presence_gate.py	test_grace_recent_presence_overrides_empty_snapshot	carried	tests/golden/test_gates_presence.py	
+brain/tests/golden/test_wake.py	test_proactive_fired_marks_engaged_and_reports_gate	dropped		no WakeService in `brain/src`; wakes are Phase 3/4 (REWRITE-PLAN 6.4, 6.3)
+brain/tests/golden/test_wake.py	test_proactive_silent_does_not_mark_engaged	dropped		no WakeService in `brain/src`; wakes are Phase 3/4 (REWRITE-PLAN 6.4, 6.3)
+brain/tests/golden/test_wake.py	test_inner_voice_fired_does_not_mark_engaged	dropped		no WakeService in `brain/src`; wakes are Phase 3/4 (REWRITE-PLAN 6.4, 6.3)
+brain/tests/golden/test_wake.py	test_ritual_fired_marks_engaged	dropped		no WakeService in `brain/src`; wakes are Phase 3/4 (REWRITE-PLAN 6.4, 6.3)
+brain/tests/golden/test_wake.py	test_wake_busy_when_active_run_holds_slot	dropped		no WakeService in `brain/src`; wakes are Phase 3/4 (REWRITE-PLAN 6.4, 6.3)
+brain/tests/golden/test_wake_parse.py	test_say_marker_splits_reasoning_and_speech	dropped		no _parse_wake_output in brain/src; rules 4, 'Structured wakes hold everything', port note 're-derive'
+brain/tests/golden/test_wake_parse.py	test_say_stay_silent_yields_no_speech	dropped		no _parse_wake_output in brain/src; rules 4, 'Structured wakes hold everything', port note 're-derive'
+brain/tests/golden/test_wake_parse.py	test_no_marker_plain_prose_fails_quiet	dropped		no _parse_wake_output in brain/src; rules 4, 'Structured wakes hold everything', port note 're-derive'
+brain/tests/golden/test_wake_parse.py	test_no_marker_tagged_speech_is_rescued	dropped		no _parse_wake_output in brain/src; rules 4, 'Structured wakes hold everything', port note 're-derive'
+brain/tests/golden/test_wake_parse.py	test_no_marker_greeting_fail_open	dropped		no _parse_wake_output in brain/src; rules 4, 'Structured wakes hold everything', port note 're-derive'
+brain/tests/golden/test_wake_parse.py	test_bare_sentinel_no_marker_is_clean_decline	carried	tests/golden/test_structural_silence.py::test_bare_sentinel_no_marker_is_clean_decline	
+brain/tests/golden/test_wake_parse.py	test_presence_decline_with_trailing_backtick_sentinel_is_silent	carried-failing	tests/golden/test_structural_silence.py::test_a_trailing_sentinel_wake_decline_is_not_spoken	xfail(strict): the wake split carried this and has no successor; the head-hold releases on the leading prose
+brain/tests/golden/test_wake_parse.py	test_trailing_sentinel_beats_fail_open_plain	carried-failing	tests/golden/test_structural_silence.py::test_a_trailing_sentinel_wake_decline_is_not_spoken	xfail(strict): the wake split carried this and has no successor; the head-hold releases on the leading prose
+brain/tests/golden/test_wake_parse.py	test_leading_tag_then_wrapped_sentinel_is_decline	carried	tests/golden/test_structural_silence.py::test_leading_tag_then_wrapped_sentinel_is_decline	
+brain/tests/golden/test_wake_parse.py	test_marker_then_wrapped_sentinel_is_silent	carried	tests/golden/test_structural_silence.py::test_marker_then_wrapped_sentinel_is_silent	
+brain/tests/golden/test_wake_parse.py	test_fail_open_greeting_not_ending_in_sentinel_still_speaks	carried	tests/golden/test_structural_silence.py::test_fail_open_greeting_not_ending_in_sentinel_still_speaks	
+brain/tests/golden/test_wake_parse.py	test_midchain_sentinel_mention_does_not_suppress_real_speech	carried	tests/golden/test_structural_silence.py::test_midchain_sentinel_mention_does_not_suppress_real_speech	
+brain/tests/golden/test_wake_parse.py	test_sentinel_helpers	re-derived	tests/golden/test_structural_silence.py::test_sentinel_helpers	rules 4, 'Whole-turn SILENT test': contains-anywhere replaced the positional checks (engine.py:163-170)
+brain/tests/golden/test_wake_parse.py	test_strip_say_prefix_keeps_tags	carried-failing	tests/golden/test_structural_silence.py::test_strip_say_prefix_keeps_tags + ::test_strip_say_prefix_is_case_insensitive	the uppercase half passes; xfail(strict) on the lowercase half -- SAY_PREFIX_RE has no IGNORECASE
+brain/tests/golden/test_wake_parse.py	test_strip_say_prefix_noop_without_marker	carried	tests/golden/test_structural_silence.py::test_strip_say_prefix_noop_without_marker	
+brain/tests/golden/test_wake_parse.py	test_strip_lead_handles_say_then_tags	carried	tests/golden/test_structural_silence.py::test_strip_lead_handles_say_then_tags	
+brain/tests/golden/test_wake_parse.py	test_heartbeat_holds_partial_say_marker	carried	tests/golden/test_structural_silence.py::test_heartbeat_holds_partial_say_marker	
+brain/tests/golden/test_wake_parse.py	test_heartbeat_normal_prose_unaffected	carried	tests/golden/test_structural_silence.py::test_heartbeat_normal_prose_unaffected	
+brain/tests/golden/test_wake_parse.py	test_leading_sentinel_is_a_decline_not_speech	dropped		_parse_wake_output's; RRRobot's own head-hold returns 'no' for this shape, so it is not a head-hold rule
+brain/tests/golden/test_wake_parse.py	test_say_payload_prose_wrapped_sentinel_is_silent	dropped		same: _parse_wake_output's, and covered by the carried-failing trailing-sentinel test
+brain/tests/golden/test_wake_parse.py	test_contains_sentinel_helper	re-derived	tests/golden/test_structural_silence.py::test_contains_sentinel_helper	every line carried except HEARTBEAT_OK, which rules 4 drops; the assertion is inverted
+brain/tests/golden/test_warm_cache.py	test_build_writes_warm_recall_with_all_legs	dropped		`docs/rules/brain-core.md` section 8, Tier-2 warm cache: port note 're-derive or drop; plan 6.1 names one in-process recall call'. Dropped: no warm_cache module
+brain/tests/golden/test_warm_cache.py	test_inject_basic_dedup_echo	dropped		`docs/rules/brain-core.md` section 8, Tier-2 warm cache: port note 're-derive or drop; plan 6.1 names one in-process recall call'. Dropped: no warm_cache module
+brain/tests/golden/test_warm_cache.py	test_inject_decay_then_resurfaces	dropped		`docs/rules/brain-core.md` section 8, Tier-2 warm cache: port note 're-derive or drop; plan 6.1 names one in-process recall call'. Dropped: no warm_cache module
+brain/tests/golden/test_warm_cache.py	test_inject_fresh_gate_and_corrupt	dropped		`docs/rules/brain-core.md` section 8, Tier-2 warm cache: port note 're-derive or drop; plan 6.1 names one in-process recall call'. Dropped: no warm_cache module
+brain/tests/golden/test_warm_cache.py	test_rerank_reorders_and_failsoft	dropped		`docs/rules/brain-core.md` section 8, Tier-2 warm cache: port note 're-derive or drop; plan 6.1 names one in-process recall call'. Dropped: no warm_cache module
+brain/tests/golden/test_warm_cache.py	test_distill_id_validates_and_failsoft	dropped		`docs/rules/brain-core.md` section 8, Tier-2 warm cache: port note 're-derive or drop; plan 6.1 names one in-process recall call'. Dropped: no warm_cache module
+brain/tests/golden/test_warm_cache.py	test_distill_rejects_malformed_ids	dropped		`docs/rules/brain-core.md` section 8, Tier-2 warm cache: port note 're-derive or drop; plan 6.1 names one in-process recall call'. Dropped: no warm_cache module
+brain/tests/golden/test_warm_cache.py	test_build_skips_when_seq_unchanged	dropped		`docs/rules/brain-core.md` section 8, Tier-2 warm cache: port note 're-derive or drop; plan 6.1 names one in-process recall call'. Dropped: no warm_cache module
+brain/tests/golden/test_warm_cache.py	test_distill_idle_gate_bails_when_a_turn_lands	dropped		`docs/rules/brain-core.md` section 8, Tier-2 warm cache: port note 're-derive or drop; plan 6.1 names one in-process recall call'. Dropped: no warm_cache module
+brain/tests/golden/test_warm_cache.py	test_inject_multi_entry_decay_independent	dropped		`docs/rules/brain-core.md` section 8, Tier-2 warm cache: port note 're-derive or drop; plan 6.1 names one in-process recall call'. Dropped: no warm_cache module
+brain/tests/golden/test_warm_cache.py	test_inject_disabled_and_missing	dropped		`docs/rules/brain-core.md` section 8, Tier-2 warm cache: port note 're-derive or drop; plan 6.1 names one in-process recall call'. Dropped: no warm_cache module
+brain/tests/golden/test_web.py	test_console_html_served	dropped		Part A of this task owns the console API and `tests/contract/test_console_api.py`
+brain/tests/golden/test_web.py	test_backend_get_lists_available	dropped		Part A of this task owns the console API and `tests/contract/test_console_api.py`
+brain/tests/golden/test_web.py	test_backend_switch_changes_engine_provider	dropped		Part A of this task owns the console API and `tests/contract/test_console_api.py`
+brain/tests/golden/test_web.py	test_backend_unknown_rejected	dropped		Part A of this task owns the console API and `tests/contract/test_console_api.py`
+brain/tests/golden/test_web.py	test_health_surfaces_scheduler_when_attached	dropped		Part A of this task owns the console API and `tests/contract/test_console_api.py`
+brain/tests/golden/test_web.py	test_robot_mute_roundtrip_and_persistence	dropped		Part A of this task owns the console API and `tests/contract/test_console_api.py`
+brain/tests/golden/test_web.py	test_health_robot_carries_mic_muted	dropped		Part A of this task owns the console API and `tests/contract/test_console_api.py`
+brain/tests/golden/test_web.py	test_knobs_endpoint_whitelisted_roundtrip	dropped		Part A of this task owns the console API and `tests/contract/test_console_api.py`
+brain/tests/golden/test_web.py	test_robot_beeps_knob_roundtrip_and_broadcast	dropped		Part A of this task owns the console API and `tests/contract/test_console_api.py`
+brain/tests/golden/test_web2.py	test_v2_shell_served	dropped		same: Part A / Part B
+brain/tests/golden/test_web2.py	test_overview_composite	dropped		same: Part A / Part B
+brain/tests/golden/test_web2.py	test_overview_fail_soft_on_empty_workspace	dropped		same: Part A / Part B
+brain/tests/golden/test_web_frs.py	test_every_spec_path_is_allowlisted	dropped		the perception proxies return the contract's 'unavailable' shape until Phase 4 (`docs/contracts/console-api.md`); Part A's file
+brain/tests/golden/test_web_frs.py	test_get_resolution_and_query_passthrough	dropped		the perception proxies return the contract's 'unavailable' shape until Phase 4 (`docs/contracts/console-api.md`); Part A's file
+brain/tests/golden/test_web_frs.py	test_method_split	dropped		the perception proxies return the contract's 'unavailable' shape until Phase 4 (`docs/contracts/console-api.md`); Part A's file
+brain/tests/golden/test_web_frs.py	test_unlisted_and_traversal_paths_refuse	dropped		the perception proxies return the contract's 'unavailable' shape until Phase 4 (`docs/contracts/console-api.md`); Part A's file
+brain/tests/golden/test_web_frs.py	test_timeout_tiers	dropped		the perception proxies return the contract's 'unavailable' shape until Phase 4 (`docs/contracts/console-api.md`); Part A's file
+brain/tests/golden/test_web_ops.py	test_unknown_op_is_none	dropped		the engine-script ops are Phase 3 (mind) and Phase 7 (console); nothing to target
+brain/tests/golden/test_web_ops.py	test_missing_fields_raise	dropped		the engine-script ops are Phase 3 (mind) and Phase 7 (console); nothing to target
+brain/tests/golden/test_web_ops.py	test_people_argv_shapes	dropped		the engine-script ops are Phase 3 (mind) and Phase 7 (console); nothing to target
+brain/tests/golden/test_web_ops.py	test_goals_curiosities_opinions_interests_shapes	dropped		the engine-script ops are Phase 3 (mind) and Phase 7 (console); nothing to target
+brain/tests/golden/test_web_ops.py	test_rituals_shapes_and_update_stdin	dropped		the engine-script ops are Phase 3 (mind) and Phase 7 (console); nothing to target
+brain/tests/golden/test_web_ops.py	test_injection_stays_one_token	dropped		the engine-script ops are Phase 3 (mind) and Phase 7 (console); nothing to target
+brain/tests/golden/test_web_ops.py	test_run_op_executes_scratch_script	dropped		the engine-script ops are Phase 3 (mind) and Phase 7 (console); nothing to target
+brain/tests/golden/test_web_ops.py	test_route_404_400	dropped		the engine-script ops are Phase 3 (mind) and Phase 7 (console); nothing to target
+brain/tests/golden/test_web_ops.py	test_things_argv_shapes	dropped		the engine-script ops are Phase 3 (mind) and Phase 7 (console); nothing to target
+brain/tests/golden/test_web_state.py	test_every_view_renders_on_empty_workspace	dropped		the state files became store rows (`docs/contracts/store.md`); the console reads them through Part A's routes
+brain/tests/golden/test_web_state.py	test_unknown_view_is_none	dropped		the state files became store rows (`docs/contracts/store.md`); the console reads them through Part A's routes
+brain/tests/golden/test_web_state.py	test_plain_view_payload_and_age	dropped		the state files became store rows (`docs/contracts/store.md`); the console reads them through Part A's routes
+brain/tests/golden/test_web_state.py	test_self_view_folds_associations_and_interests	dropped		the state files became store rows (`docs/contracts/store.md`); the console reads them through Part A's routes
+brain/tests/golden/test_web_state.py	test_becoming_log_trims_to_last_run	dropped		the state files became store rows (`docs/contracts/store.md`); the console reads them through Part A's routes
+brain/tests/golden/test_web_state.py	test_inner_voice_view_tails_streams	dropped		the state files became store rows (`docs/contracts/store.md`); the console reads them through Part A's routes
+brain/tests/golden/test_web_state.py	test_tail_jsonl_tolerates_partial_and_garbage	dropped		the state files became store rows (`docs/contracts/store.md`); the console reads them through Part A's routes
+brain/tests/golden/test_web_state.py	test_web_state_route_and_wake_chip	dropped		the state files became store rows (`docs/contracts/store.md`); the console reads them through Part A's routes
+brain/tests/golden/test_web_state.py	test_frs_proxy_allowlist_and_unreachable	dropped		the state files became store rows (`docs/contracts/store.md`); the console reads them through Part A's routes
+brain/tests/golden/test_ws.py	test_robot_ws_streams_incremental_deltas	carried	tests/golden/test_body_frames.py::test_robot_ws_streams_incremental_deltas	
+brain/tests/golden/test_ws.py	test_robot_ws_silent_turn_has_no_deltas	carried	tests/golden/test_body_frames.py::test_robot_ws_silent_turn_has_no_deltas	
+brain/tests/golden/test_ws.py	test_dropped_turn_gets_null_run_ack	carried	tests/golden/test_body_frames.py::test_dropped_turn_gets_null_run_ack	
+brain/tests/golden/test_ws.py	test_web_message_round_trips_to_log	dropped		the HTTP app is Part A's file this task; /v1/wake has no successor (wakes are Phase 3/4)
+brain/tests/golden/test_ws.py	test_wake_endpoint_returns_result	dropped		the HTTP app is Part A's file this task; /v1/wake has no successor (wakes are Phase 3/4)
+brain/tests/golden/test_ws.py	test_wake_silent_reports_not_fired	dropped		the HTTP app is Part A's file this task; /v1/wake has no successor (wakes are Phase 3/4)
+brain/tests/golden/test_ws.py	test_robot_ws_requires_token_when_set	dropped		the HTTP app is Part A's file this task; /v1/wake has no successor (wakes are Phase 3/4)
+brain/tests/golden/test_ws.py	test_silent_voice_turn_fires_misfire_alert	dropped		rules 4 port note: 'verbatim rule; alert transport changes'. No alerts module in brain/src; the transport is undecided
+brain/tests/integration/test_qwen_live.py	test_qwen_complete_returns_text	dropped		not model-free (the brief: 'nothing reaches the brain, the tiers or the robot'); the live equivalent is `tests/contract/test_model_gateway.py::test_live_smoke`, marked `live`
+brain/tests/integration/test_qwen_live.py	test_qwen_stream_turn_yields_deltas	dropped		not model-free (the brief: 'nothing reaches the brain, the tiers or the robot'); the live equivalent is `tests/contract/test_model_gateway.py::test_live_smoke`, marked `live`
+brain/tests/integration/test_qwen_live.py	test_complete_json_endpoint_against_qwen	dropped		not model-free (the brief: 'nothing reaches the brain, the tiers or the robot'); the live equivalent is `tests/contract/test_model_gateway.py::test_live_smoke`, marked `live`
+cortex/tests/test_substitutions.py	test_apply_basic_and_case	re-derived	tests/golden/test_substitutions.py::test_apply_basic_and_case	no substitution service in brain/src; the surviving consumer is the wake-name matcher
+cortex/tests/test_substitutions.py	test_apply_word_boundary	re-derived	tests/golden/test_substitutions.py::test_apply_word_boundary	same; name_pattern is the surviving word-boundary alternation
+cortex/tests/test_substitutions.py	test_apply_idempotent_and_empty	dropped		no substitutions module, no config file and no /v1/stt_substitutions in brain/src; the console route is docs/contracts/console-api.md:44 and Part A's file
+cortex/tests/test_substitutions.py	test_word_boundary_false_matches_substring	re-derived	tests/golden/test_substitutions.py::test_apply_word_boundary	same; name_pattern is the surviving word-boundary alternation
+cortex/tests/test_substitutions.py	test_case_sensitive_flag	dropped		no substitutions module, no config file and no /v1/stt_substitutions in brain/src; the console route is docs/contracts/console-api.md:44 and Part A's file
+cortex/tests/test_substitutions.py	test_hot_reload_on_mtime	dropped		no substitutions module, no config file and no /v1/stt_substitutions in brain/src; the console route is docs/contracts/console-api.md:44 and Part A's file
+cortex/tests/test_substitutions.py	test_missing_file_is_passthrough	dropped		no substitutions module, no config file and no /v1/stt_substitutions in brain/src; the console route is docs/contracts/console-api.md:44 and Part A's file
+cortex/tests/test_substitutions.py	test_malformed_entries_skipped_fail_open	re-derived	tests/golden/test_substitutions.py::test_malformed_entries_skipped_fail_open	GateConfig.all_names is the normaliser; PUT /api/stt/substitutions (console contract) owns validation and is Part A's
+cortex/tests/test_substitutions.py	test_set_rejects_non_array	re-derived	tests/golden/test_substitutions.py::test_malformed_entries_skipped_fail_open	GateConfig.all_names is the normaliser; PUT /api/stt/substitutions (console contract) owns validation and is Part A's
+cortex/tests/test_substitutions.py	test_set_normalizes_defaults	re-derived	tests/golden/test_substitutions.py::test_malformed_entries_skipped_fail_open	GateConfig.all_names is the normaliser; PUT /api/stt/substitutions (console contract) owns validation and is Part A's
+cortex/tests/test_substitutions.py	test_endpoints_roundtrip	dropped		no substitutions module, no config file and no /v1/stt_substitutions in brain/src; the console route is docs/contracts/console-api.md:44 and Part A's file
+cortex/tests/test_turn_detector.py	test_short_turn_without_eou_is_held	carried	tests/golden/test_turn_end.py	
+cortex/tests/test_turn_detector.py	test_short_turn_with_eou_completes	carried	tests/golden/test_turn_end.py	
+cortex/tests/test_turn_detector.py	test_long_turn_completes_on_silence	carried	tests/golden/test_turn_end.py	
+cortex/tests/test_turn_detector.py	test_boundary_at_min_turn_completes	carried	tests/golden/test_turn_end.py	
+cortex/tests/test_turn_detector.py	test_zero_min_turn_disables_guard	carried	tests/golden/test_turn_end.py	
+cortex/tests/test_turn_detector.py	test_empty_audio_is_held	carried	tests/golden/test_turn_end.py	
+cortex/tests/test_turn_detector.py	test_factory_threads_min_turn	re-derived	tests/golden/test_turn_end.py::test_the_default_min_turn_guards_short_fragments	REWRITE-PLAN 6.2 keeps one endpointer; the factory and its 'kinds' have no successor
+cortex/tests/test_turn_detector.py	test_factory_default_silence_has_guard	re-derived	tests/golden/test_turn_end.py::test_the_default_min_turn_guards_short_fragments	REWRITE-PLAN 6.2 keeps one endpointer; the factory and its 'kinds' have no successor
