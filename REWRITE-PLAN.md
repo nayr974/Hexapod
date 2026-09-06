@@ -509,7 +509,14 @@ Re-derive differently:
   price is the unsealed part, re-read every turn: Tier A's first token
   went from 0.24 s without history to 1.2 to 1.4 s with it on live turns.
   That is the cost of short-term memory at this engine's block size and is
-  accepted; it is why the first-clause hold and the solo bypass matter.
+  accepted; it is why the first-clause hold matters. The task 13 addendum
+  then measured a second cost: fully cached tokens are not free on the
+  first token. With the history region the cached prefix went from 15,680
+  to 28,224 tokens and the model's own first-token time from 0.37 s to
+  0.77 s as it will run and 1.57 s like for like, on the same engine. So
+  the history ceiling is a latency knob, not just a memory one: the
+  default drops from eight blocks to four until task 14 measures first
+  token against cached size at two, four, six and eight blocks.
 - Recall is one in-process call against sqlite-vec plus FTS5 with a 0.4 s
   voice deadline; no node, no qmd daemon, no CLI fallback.
 - Emotion and look tags are parsed once, in the brain, from the assistant
@@ -863,9 +870,12 @@ model manifest; the box boots into all engines with no network.
 ported from 402 inventoried, 156 pass, one expected failure by ruling.
 Rules tests hold, 552. Contract tests hold on both sides, the deployed
 play-only Pi serving live turns against the brain. TTFT at the desk is
-not called: 1.44 s p50 on live turns with history, of which the floor
-classifier is about 0.8 s, pending the solo-bypass check and Ryan's ten
-spoken turns. Roon and Home Assistant: gone-when-unreachable is live,
+not called: 1.42 s p50 as it will run, inside the bar by 76 ms with a
+2.6 s p90, pending Ryan's ten spoken turns. The addendum corrected the
+earlier attribution: the floor classifier did not run on those turns; it
+runs only for a room row under 90 s old with two or more people, so it is
+off the one-on-one path with or without perception, and costs about 0.8 s
+when it does run. Roon and Home Assistant: gone-when-unreachable is live,
 present-when-reachable is stub-proven until credentials exist. The console
 is live at the brain's port under a token.
 
