@@ -418,8 +418,12 @@ produces legs, and the Teensy's limits override everything above it.
 - Ryan's observation, 2026-09-04: most of that mass is the thick metal
   chassis, which is not part of the cooling path, and it opens with four
   screws. A custom mount carrying the bare board and its cooler could put
-  both GX10s on the robot for less than one cased unit. Unmeasured; see
-  section 9. Things to check when it is opened: whether the shell forms
+  both GX10s on the robot for less than one cased unit. Measured by Ryan
+  on 2026-09-06: the bare board with its cooler reads about 950 g against
+  the 1.2 kg cased unit, so the shell is about 250 g, not most of the
+  mass. Two bare boards are about 1.9 kg: the pair on the robot costs
+  roughly 0.7 kg over one cased box, plus hub and cable, not the 1.2 kg
+  the section 6.3 cascade assumed, and not nothing. Things to check when it is opened: whether the shell forms
   the blower's intake or exhaust duct, where the Wi-Fi antennas live,
   what the shell grounds, and how the QSFP and USB-C ports are supported.
 - Give it ducted airflow. Thermal capping at 100 W is a documented failure
@@ -653,14 +657,16 @@ has been present is the single largest runtime lever.
    one box versus two on the robot.
 9. **Single-leg rig doubles as the actuator identification rig**: log step
    responses at the chosen soft gains for the Isaac Lab actuator model.
-10. **Weigh a bare GX10.** Open one (four screws), weigh the board with its
-    cooler against the cased unit, and note what the shell does for airflow,
-    antennas and grounding. If two bare boards weigh less than one cased
-    box, the mass cascade in section 6.3 that argued against the pair on
-    the robot disappears, and tasks 02 and 03 give a second reason for the
-    pair: on one box a busy second engine time-slices the GPU and costs the
-    interactive turn up to 1.6 s of TTFT; a second GPU removes that
-    entirely. Power and heat remain, as section 6.3 says.
+10. **Weigh a bare GX10.** Done 2026-09-06: about 950 g bare against
+    1.2 kg cased, so the shell is about 250 g. Two bare boards are about
+    1.9 kg, roughly 0.7 kg over one cased box; the section 6.3 cascade
+    softens but does not disappear, and all-up mass with the pair lands
+    near 13.5 to 14 kg, still at the femur servos' margin. The case for
+    the pair now rests on what tasks 02 to 12 measured, not on mass: on one
+    box the reply's own decode and the speech engine time-slice the GPU,
+    which is what every remaining second of first-audio latency and every
+    underrun comes from, and a second GPU removes it. What the shell does
+    for airflow, antennas and grounding is still to note.
 11. Rejected but worth remembering: a wheeled or tracked base with the same
    sensors is ~$800, has several times the runtime, and needs no torque
    engineering. The hexapod is a deliberate choice for terrain and character.
