@@ -1,0 +1,15 @@
+# check 2 (like-for-like): the log windows, 20:38:18 - 20:44:32Z
+$ wc -l tier-a-vllm.log -> 10922 (baseline 10473, so 449 new lines)
+$ tail -n +10474 tier-a-vllm.log | grep -cE 'ERROR|Traceback|Exception|CRITICAL' -> 0
+$ tail -n +10474 tier-a-vllm.log | grep -cE 'abort|cancel|disconnect' -> 0
+$ tail -n +10474 tier-a-vllm.log | grep -c 'POST /v1/chat/completions' -> 23
+$ tail -n +10474 tier-a-vllm.log | grep -c ' 400 Bad Request' -> 0
+
+$ wc -l tier-b-vllm.log -> 1135 (baseline 1111, so 24 new lines)
+$ tail -n +1112 tier-b-vllm.log | grep -c 'POST /v1/chat/completions' -> 8
+   (the floor classifier's calls: check 1 made 0, this arm makes one per non-solo turn)
+$ tail -n +1112 tier-b-vllm.log | grep -cE 'ERROR|Traceback|Exception|CRITICAL' -> 0
+
+$ wc -l brain.log -> 6491 (baseline 6288, so 203 new lines)
+$ tail -n +6289 brain.log | grep -cE 'ERROR|Traceback|CRITICAL' -> 0
+$ tail -n +6289 brain.log | grep -c 'floor: classifier overrode the margin' -> 0

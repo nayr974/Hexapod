@@ -1,0 +1,21 @@
+# why this arm was rerun
+$ date -u -> 2026-09-06T20:48:51Z
+
+This is check 1's FIRST attempt, 20:29:26 - 20:35:39Z. It is kept, not
+discarded, because its TTFT numbers agree with the rerun's and because the
+reason it was rerun is itself a measurement.
+
+Three turns the arm did not feed landed inside its window -- the robot's own
+ambient turns on session `reachy` (`r998a25248f78`, `r28b89083085c`,
+`r448f320a060d`, all `floor:solo`, see `ttft-and-tierb.md`) -- `/metrics` read
+`running = 2` (`metrics-check.txt`, against `running = 1` in task 12 arm B and
+in check 2), and four of the ten turns lost their Pi-side audio marks to it:
+`rc2a2cc742431`, `rb1f6d925eaaf`, `r22c6633d75bf` and `re7838b8c2719` report
+`chunks 0`, `behind 0` and `buffered at end ~48 KB` in `measure.md`, so
+`eos > first audio` has n=4 instead of n=8-10 and three turns released their
+hold on the 4 s `cap` rather than on `audio_sent`.
+
+Task 12's release pass did the same thing with its own perturbed arm
+(`bench/12/release/runs/event-perturbed/`) and for the same reason.
+
+The rerun is `bench/13/addendum/check1/`.

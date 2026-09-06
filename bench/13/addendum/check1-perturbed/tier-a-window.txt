@@ -1,0 +1,14 @@
+# check 1 (as it will run): the log windows, 20:29:26 - 20:35:39Z
+$ wc -l tier-a-vllm.log -> 10473 (baseline 10015, so 458 new lines)
+$ tail -n +10016 tier-a-vllm.log | grep -cE 'ERROR|Traceback|Exception|CRITICAL' -> 0
+$ tail -n +10016 tier-a-vllm.log | grep -cE 'abort|cancel|disconnect' -> 0
+$ tail -n +10016 tier-a-vllm.log | grep -c 'POST /v1/chat/completions' -> 26
+$ tail -n +10016 tier-a-vllm.log | grep -c ' 400 Bad Request' -> 0
+
+$ wc -l tier-b-vllm.log -> 1111 (baseline 1111, so 0 new lines)
+$ tail -n +1112 tier-b-vllm.log | grep -c 'POST /v1/chat/completions' -> 0
+   (this is the direct check that the floor classifier made no Tier B call in this arm)
+
+$ wc -l brain.log -> 6288 (baseline 6095, so 193 new lines)
+$ tail -n +6096 brain.log | grep -cE 'ERROR|Traceback|CRITICAL' -> 0
+$ tail -n +6096 brain.log | grep -c 'floor: classifier overrode the margin' -> 0

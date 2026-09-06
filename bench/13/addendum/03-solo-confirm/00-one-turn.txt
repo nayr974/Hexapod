@@ -1,0 +1,25 @@
+$ date -u -> 2026-09-06T20:46:15Z
+# the fixture keepalive was stopped at 20:44:48Z; room_now's payload ts is now older than
+# FLOOR_N_PRESENT_FRESH_S = 90 s, so n_present_from() must fall back to 1 = the solo bypass.
+$ uv run python bench/12/partE/one_turn.py --session addendum13-probe --text ...
+# one_turn.py solo-confirm after the keepalive stopped
+$ date -u -> 2026-09-06T20:46:15Z
+connect ws://127.0.0.1:18792/robot?session=addendum13-probe&token=<masked>
+text: 'Just checking the floor gate: say one short sentence.'
+   0.010s  user_message_ack run=r048f2cefb82e
+   1.223s  run_state state=final reason=''
+reply (33 chars): "All clear—morning's quiet so far."
+runs row: state=FINAL prompt_tokens=15975 cached_tokens=15680 uncached=295 completion=11 ttft_ms=266 total_ms=1208
+runs.gate: 'presence:daemon-stale rest:awake floor:solo'
+ledger tool_loop: {"calls": 0, "cap_hit": false, "event": "tool_loop", "final_no_tools": false, "iterations": 0, "max_iterations": 8, "ms": 0, "run_id": "r048f2cefb82e", "session_id": "addendum13-probe", "tools_offered": 7, "truncated": 0}
+ledger recall: {"chars": 0, "deadline_s": 0.4, "embed_ms": 15.368, "event": "recall", "hits": 0, "legs": ["vec", "turns_fts", "ledger_fts"], "query_ms": 1.893, "reason": "empty", "run_id": "r048f2cefb82e", "session_id": "addendum13-probe", "total_ms": 17.261, "truncated": false}
+
+# every ledger row written after id 2862 (the one_turn.py turn), source and tags:
+  id=2863 2026-09-06T20:46:15.807Z source=gateway tier=None kind=None total_ms=None
+  id=2864 2026-09-06T20:46:15.814Z source=model_gateway tier=embed kind=recall.write total_ms=5.891
+  id=2865 2026-09-06T20:46:15.823Z source=model_gateway tier=embed kind=recall total_ms=15.152
+  id=2866 2026-09-06T20:46:17.015Z source=model_gateway tier=a kind=turn total_ms=1189.657
+  id=2867 2026-09-06T20:46:17.016Z source=gateway tier=None kind=tool_loop total_ms=None
+  id=2868 2026-09-06T20:46:17.017Z source=gateway tier=None kind=recall total_ms=17.261
+  id=2869 2026-09-06T20:46:17.032Z source=model_gateway tier=embed kind=recall.write total_ms=12.226
+  -- tier-b floor-classify rows for this run: **0**

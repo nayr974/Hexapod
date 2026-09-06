@@ -1,0 +1,6 @@
+tier-a-vllm.log lines before check 1: 10015
+tier-b-vllm.log lines before check 1: 1111
+brain.log lines before check 1: 6095
+ledger baseline id: 2582
+runs baseline id: 946
+started (UTC): 2026-09-06T20:29:17Z

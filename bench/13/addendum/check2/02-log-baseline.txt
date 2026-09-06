@@ -1,0 +1,4 @@
+tier-a-vllm.log lines before check 2: 10473
+tier-b-vllm.log lines before check 2: 1111
+brain.log lines before check 2: 6288
+started (UTC): 2026-09-06T20:37:57Z

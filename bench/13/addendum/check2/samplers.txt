@@ -1,0 +1,4 @@
+# check 2 samplers, started 2026-09-06T20:38:05Z, each stopped by the PID recorded here
+fixture_keepalive.sh  pid 1112151   (interval 120 s, as task 12 arm B)
+gpu_sample.sh         pid 1112152
+metrics_sample.sh     pid 1112153

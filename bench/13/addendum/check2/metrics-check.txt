@@ -1,0 +1,4 @@
+# check 2: /metrics 1 Hz, 393 samples
+  running: max 1.0 last 0.0
+  waiting: max 0.0 last 0.0
+# gpu 1 Hz, 403 samples: power p50 35.05 W max 80.46; util max 96 %; temp p50 57 C max 68 C

@@ -1,0 +1,92 @@
+$ date -u -> 2026-09-06T20:28:23Z
+$ sqlite3 'file:~/.local/share/hexapod/hexapod.db?mode=ro' (read-only)
+
+== every `state` row whose key starts with room / rest / presence / daemon ==
+  id=4  key='rest'
+    writer     = 'brain.turn.gates'
+    ts         = '2026-09-06T13:00:21.674Z'
+    updated_at = '2026-09-06T20:18:36.390Z'
+    json       = {"w": 1.0, "resting": false, "depth": 0.0, "ts": "2026-09-06T20:18:36.390Z", "reason": "spoke"}
+    -> payload ts age at capture: 587 s (presence fresh 60 s, floor n_present fresh 90 s, block ROOM_FRESH_S 360 s)
+  id=5  key='room_now'
+    writer     = 'bench.11.partD.fixture'
+    ts         = '2026-09-06T13:03:52.999Z'
+    updated_at = '2026-09-06T17:26:43.120Z'
+    json       = {"ts": "2026-09-06T17:26:31.120Z", "camera_ok": true, "people": 1, "unknowns": 1, "last_present_ts": "2026-09-06T17:26:31.120Z", "names": ["Ryan"], "gaze": {"Ryan": "2026-09-06T17:26:40.120Z"}}
+    -> payload ts age at capture: 10913 s (presence fresh 60 s, floor n_present fresh 90 s, block ROOM_FRESH_S 360 s)
+  -- 2 row(s)
+
+== every `state` row: key, writer, updated_at ==
+  curiosity.is-that-model-shuttle-on-the-wall-an-ac-7fc56350     brain.tools.memory         2026-09-06T16:04:15.778Z
+  curiosity.what-were-the-three-long-slips-the-proo-99c8f6ef     brain.tools.memory         2026-09-06T17:03:30.524Z
+  curiosity.where-is-the-repeated-line-in-the-silen-08c93375     brain.tools.memory         2026-09-06T17:26:24.508Z
+  day_boundary                                                   brain.scheduler            2026-09-06T12:59:22.924Z
+  fact.reachy.state.my-left-front-knee-servo-has-been-runni-2802c1d6 brain.tools.memory         2026-09-06T18:59:01.983Z
+  fact.ryan.state.the-spare-key-is-in-the-blue-tin-on-the-840347ff brain.tools.memory         2026-09-06T16:55:52.331Z
+  fact.ryan.state.the-spare-key-is-kept-in-the-blue-tin-o-c3a35697 brain.tools.memory         2026-09-06T16:12:47.078Z
+  integration.briefing                                           brain.integrations         2026-09-06T19:55:33.054Z
+  integration.home_assistant                                     brain.integrations         2026-09-06T19:55:32.055Z
+  integration.roon                                               brain.integrations         2026-09-06T19:55:32.555Z
+  rest                                                           brain.turn.gates           2026-09-06T20:18:36.390Z
+  room_now                                                       bench.11.partD.fixture     2026-09-06T17:26:43.120Z
+  schema_version                                                 brain.store.migrate        2026-09-06T19:55:29.514Z
+  self.concept                                                   bench.11.partD.fixture     2026-09-06T17:26:43.120Z
+  self.goal                                                      bench.11.partD.fixture     2026-09-06T17:26:43.120Z
+  self.intent                                                    bench.11.partD.fixture     2026-09-06T17:26:43.120Z
+  self.lately                                                    bench.11.partD.fixture     2026-09-06T17:26:43.120Z
+  self.mood                                                      bench.11.partD.fixture     2026-09-06T17:26:43.120Z
+  self.needs                                                     bench.11.partD.fixture     2026-09-06T17:26:43.120Z
+  self.overheard                                                 bench.11.partD.fixture     2026-09-06T17:26:43.120Z
+  self.realign                                                   bench.11.partD.fixture     2026-09-06T17:26:43.120Z
+  self.soma                                                      bench.11.partD.fixture     2026-09-06T17:26:43.120Z
+  self.stance                                                    bench.11.partD.fixture     2026-09-06T17:26:43.120Z
+  self.taste                                                     bench.11.partD.fixture     2026-09-06T17:26:43.120Z
+  self.with_you                                                  bench.11.partD.fixture     2026-09-06T17:26:43.120Z
+  session_id                                                     brain.scheduler            2026-09-06T12:59:22.924Z
+
+== `entities` rows: key, writer, last_seen ==
+  object:couch           bench.11.partD.fixture     last_seen=2026-09-06T17:25:08.120Z  label='the couch'
+  person:ryan            bench.11.partD.fixture     last_seen=2026-09-06T17:26:40.120Z  label='Ryan'
+  person:unknown-2       bench.11.partD.fixture     last_seen=2026-09-06T17:26:02.120Z  label='someone'
+  place:kitchen-door     bench.11.partD.fixture     last_seen=2026-09-06T17:21:43.120Z  label='the kitchen doorway'
+
+== gate traces of the last 30 `runs` rows on session reachy ==
+  2026-09-06T20:18:36.390Z  r803ecd77375a  FINAL      'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:18:16.574Z  r803ecd77375a  STREAMING  'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:18:13.802Z  r803ecd77375a  PENDING    'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:16:26.776Z  r408e0d031ba6  FINAL      'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:16:19.148Z  r408e0d031ba6  STREAMING  'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:16:17.886Z  r408e0d031ba6  PENDING    'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:15:05.407Z  rb65570294edf  FINAL      'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:15:04.431Z  rb65570294edf  STREAMING  'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:15:03.190Z  rb65570294edf  PENDING    'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:12:29.053Z  r961493ccb614  FINAL      'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:12:20.150Z  r961493ccb614  STREAMING  'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:12:18.913Z  r961493ccb614  PENDING    'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:11:01.233Z  ra8a6658e3793  FINAL      'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:10:55.239Z  ra8a6658e3793  STREAMING  'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:10:52.278Z  ra8a6658e3793  PENDING    'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:10:52.276Z  r1db2cfeea26e  ABORTED    'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:10:49.119Z  r1db2cfeea26e  STREAMING  'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:10:47.796Z  r1db2cfeea26e  PENDING    'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:07:30.555Z  r5d3cf398c6c3  FINAL      'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:07:21.373Z  r5d3cf398c6c3  STREAMING  'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:07:20.174Z  r5d3cf398c6c3  PENDING    'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:07:03.110Z  ra3e3aaa7315d  FINAL      'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:06:58.594Z  ra3e3aaa7315d  STREAMING  'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:06:57.212Z  ra3e3aaa7315d  PENDING    'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:06:57.209Z  r3f930df13383  ABORTED    'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:06:52.191Z  r3f930df13383  STREAMING  'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T20:06:51.949Z  r3f930df13383  PENDING    'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T19:17:29.859Z  rda2608552de9  FINAL      'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T19:17:24.038Z  rda2608552de9  STREAMING  'presence:daemon-stale rest:awake floor:solo'
+  2026-09-06T19:17:21.564Z  rda2608552de9  PENDING    'presence:daemon-stale rest:awake floor:solo'
+  -- floor verdicts over those 30 rows (10 distinct runs): {'floor:solo': 30}
+  -- floor:solo = 30   floor:shadow:* = 0   any classifier call = 0
+
+== when the floor classifier last ran, over ALL runs rows ==
+  n=6    runs=2    2026-09-06T14:22:20.105Z .. 2026-09-06T16:04:33.201Z  gate='presence:daemon-stale rest:awake floor:classifier:respond'
+  n=2    runs=1    2026-09-06T16:07:22.168Z .. 2026-09-06T16:07:27.205Z  gate='presence:present rest:awake floor:classifier:respond'
+  n=111  runs=37   2026-09-06T13:07:46.127Z .. 2026-09-06T17:23:16.005Z  gate='presence:present rest:awake floor:shadow:classifier:ambient'
+  n=63   runs=21   2026-09-06T13:10:17.986Z .. 2026-09-06T17:26:44.618Z  gate='presence:daemon-stale rest:awake floor:shadow:classifier:ambient'
+  -- last runs row whose floor gate did anything but solo/name/off: 2026-09-06T17:26:44.618Z

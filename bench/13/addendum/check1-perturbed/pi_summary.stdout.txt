@@ -1,0 +1,1 @@
+wrote bench/13/addendum/check1/measure.md  (20 chain rows, 13 Pi summaries)

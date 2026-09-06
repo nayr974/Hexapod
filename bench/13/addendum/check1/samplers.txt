@@ -1,0 +1,4 @@
+# check 1 rerun samplers, started 2026-09-06T20:49:02Z, each stopped by the PID recorded here
+gpu_sample.sh         pid 1136938
+metrics_sample.sh     pid 1136939
+fixture_keepalive.sh  NOT STARTED -- this arm is the brain as it will actually run

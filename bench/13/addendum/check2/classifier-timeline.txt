@@ -1,0 +1,35 @@
+# check 2: the Tier B floor-classify call against the Tier A turn request, per run
+# (ledger `ts` is written when the call RETURNS; `total_ms` is its duration, so
+#  start = ts - total_ms.  runs' PENDING row is when _start_run ran.)
+
+run             classify end               classify msrun start                      gap classify_end->run_start s
+re0a92c9e0e92   2026-09-06T20:38:18.301Z         826.52026-09-06T20:38:18.305Z                               0.004
+r5584bb1f8a8b   2026-09-06T20:38:37.305Z         830.22026-09-06T20:38:37.307Z                               0.002
+rbaf17a6bfd80   2026-09-06T20:39:23.966Z         831.52026-09-06T20:39:23.969Z                               0.003
+rab401df8fd61   2026-09-06T20:39:23.966Z         831.52026-09-06T20:40:04.323Z                              40.357
+rc5a9b3481b19   2026-09-06T20:40:35.193Z         827.62026-09-06T20:40:35.201Z                               0.008
+rffd9db9bcf55   2026-09-06T20:41:19.655Z         826.92026-09-06T20:41:19.662Z                               0.007
+r5c46def6d1d0   2026-09-06T20:41:19.655Z         826.92026-09-06T20:41:50.377Z                              30.722
+r91c518e893b9   2026-09-06T20:42:44.126Z         831.12026-09-06T20:42:44.133Z                               0.007
+rd3de965e1a8a   2026-09-06T20:43:12.519Z         836.32026-09-06T20:43:12.522Z                               0.003
+r98152385ac44   2026-09-06T20:44:20.289Z         828.62026-09-06T20:44:20.291Z                               0.002
+
+# Tier A `turn` calls in each arm: the gateway's own ttft_ms (not runs.ttft_ms)
+Traceback (most recent call last):
+  File "<stdin>", line 43, in <module>
+  File "<stdin>", line 42, in p
+IndexError: list index out of range
+
+# Tier A `turn` calls per arm, the model gateway's OWN ttft_ms (not runs.ttft_ms)
+  check 1 (no classifier)      n=0    (ttft null on 0) p50=     nan p90=     nan min=     0.0 max=     0.0
+  check 1 perturbed            n=0    (ttft null on 0) p50=     nan p90=     nan min=     0.0 max=     0.0
+  check 2 (classifier 8/10)    n=0    (ttft null on 0) p50=     nan p90=     nan min=     0.0 max=     0.0
+  task 12 arm B                n=0    (ttft null on 0) p50=     nan p90=     nan min=     0.0 max=     0.0
+
+# Tier A's OWN ttft_ms per arm (model_gateway rows, tags.consumer='turn'), by burst.
+# Burst 1 is the first-clause request; its ttft is what `runs.ttft_ms` reflects.
+# The floor classifier is NOT inside these -- it finishes 2-8 ms before the run starts.
+  task 12 arm B (no history)       burst 1: n=8 p50=334 p90=679 ms | burst 2: n=7 p50=691 p90=784 ms | burst ?: n=6 p50=630 p90=1287 ms
+  check 1 rerun (no classifier)    burst 1: n=10 p50=757 p90=1893 ms | burst 2: n=10 p50=1385 p90=1447 ms | burst ?: n=1 p50=1880 p90=1880 ms
+  check 1 perturbed                burst 1: n=10 p50=1438 p90=2918 ms | burst 2: n=9 p50=959 p90=1223 ms
+  check 2 (classifier 8/10)        burst 1: n=10 p50=1537 p90=1694 ms | burst 2: n=9 p50=1118 p90=1423 ms
