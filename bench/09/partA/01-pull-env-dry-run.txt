@@ -1,0 +1,6 @@
+==> Resolving the .env path on the robot
+  read-only $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'ls -d /venvs/apps_venv/lib/python3.* 2>/dev/null | head -n1'
+    /venvs/apps_venv/lib/python3.12/.env
+==> Pulling /venvs/apps_venv/lib/python3.12/.env -> body/env/robot.env
+  DRY-RUN $ scp -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env /home/ryan/Repos/Hexapod/body/env/robot.env
+==> Dry run: no file was fetched, so no diff or key report follows.

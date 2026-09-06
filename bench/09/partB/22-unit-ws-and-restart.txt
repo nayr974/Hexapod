@@ -1,0 +1,232 @@
+# Task 09 Part B: the unit-managed STT server transcribing, then a stop/start
+# for a second cold-start number. Same probe as 11-ws-probe.txt, but this time
+# against the server systemd started with --asr.batching.enabled=false.
+$ /home/ryan/.local/bin/uv run bench/09/partB/ws_probe.py /home/ryan/corpora/librispeech/wav/1089-134686-0006.wav
+--- 2026-09-06T04:52:04,228703457+00:00 ---
+# /home/ryan/corpora/librispeech/wav/1089-134686-0006.wav: 16000 Hz, 10.55 s, 337760 B, 80 ms chunks (2560 B), pace=True
+    0.009s  fed=  0.00s  session.created                                            ''
+    0.051s  fed=  0.00s  session.updated                                            ''
+    1.018s  fed=  0.88s  conversation.item.input_audio_transcription.delta          'The'
+    1.092s  fed=  0.96s  conversation.item.input_audio_transcription.delta          ''
+    1.178s  fed=  1.04s  conversation.item.input_audio_transcription.delta          ''
+    1.253s  fed=  1.12s  conversation.item.input_audio_transcription.delta          ''
+    1.338s  fed=  1.20s  conversation.item.input_audio_transcription.delta          ''
+    1.413s  fed=  1.28s  conversation.item.input_audio_transcription.delta          ''
+    1.497s  fed=  1.36s  conversation.item.input_audio_transcription.delta          ''
+    1.572s  fed=  1.44s  conversation.item.input_audio_transcription.delta          ''
+    1.658s  fed=  1.52s  conversation.item.input_audio_transcription.delta          ' dull'
+    1.733s  fed=  1.60s  conversation.item.input_audio_transcription.delta          ''
+    1.821s  fed=  1.68s  conversation.item.input_audio_transcription.delta          ' light'
+    1.892s  fed=  1.76s  conversation.item.input_audio_transcription.delta          ''
+    1.977s  fed=  1.84s  conversation.item.input_audio_transcription.delta          ''
+    2.053s  fed=  1.92s  conversation.item.input_audio_transcription.delta          ''
+    2.136s  fed=  2.00s  conversation.item.input_audio_transcription.delta          ' fell'
+    2.213s  fed=  2.08s  conversation.item.input_audio_transcription.delta          ''
+    2.297s  fed=  2.16s  conversation.item.input_audio_transcription.delta          ''
+    2.373s  fed=  2.24s  conversation.item.input_audio_transcription.delta          ''
+    2.458s  fed=  2.32s  conversation.item.input_audio_transcription.delta          ' more'
+    2.533s  fed=  2.40s  conversation.item.input_audio_transcription.delta          ''
+    2.618s  fed=  2.48s  conversation.item.input_audio_transcription.delta          ' faint'
+    2.693s  fed=  2.56s  conversation.item.input_audio_transcription.delta          ''
+    2.778s  fed=  2.64s  conversation.item.input_audio_transcription.delta          'ly'
+    2.853s  fed=  2.72s  conversation.item.input_audio_transcription.delta          ''
+    2.937s  fed=  2.80s  conversation.item.input_audio_transcription.delta          ' upon'
+    3.013s  fed=  2.88s  conversation.item.input_audio_transcription.delta          ''
+    3.098s  fed=  2.96s  conversation.item.input_audio_transcription.delta          ' the'
+    3.172s  fed=  3.04s  conversation.item.input_audio_transcription.delta          ''
+    3.257s  fed=  3.12s  conversation.item.input_audio_transcription.delta          ''
+    3.333s  fed=  3.20s  conversation.item.input_audio_transcription.delta          ''
+    3.417s  fed=  3.28s  conversation.item.input_audio_transcription.delta          ''
+    3.493s  fed=  3.36s  conversation.item.input_audio_transcription.delta          ''
+    3.577s  fed=  3.44s  conversation.item.input_audio_transcription.delta          ' page'
+    3.651s  fed=  3.52s  conversation.item.input_audio_transcription.delta          ''
+    3.737s  fed=  3.60s  conversation.item.input_audio_transcription.delta          ''
+    3.813s  fed=  3.68s  conversation.item.input_audio_transcription.delta          ''
+    3.896s  fed=  3.76s  conversation.item.input_audio_transcription.delta          ''
+    3.973s  fed=  3.84s  conversation.item.input_audio_transcription.delta          ''
+    4.056s  fed=  3.92s  conversation.item.input_audio_transcription.delta          ''
+    4.132s  fed=  4.00s  conversation.item.input_audio_transcription.delta          ''
+    4.217s  fed=  4.08s  conversation.item.input_audio_transcription.delta          ' whereon'
+    4.294s  fed=  4.16s  conversation.item.input_audio_transcription.delta          ''
+    4.377s  fed=  4.24s  conversation.item.input_audio_transcription.delta          ' an'
+    4.453s  fed=  4.32s  conversation.item.input_audio_transcription.delta          ''
+    4.538s  fed=  4.40s  conversation.item.input_audio_transcription.delta          'other'
+    4.613s  fed=  4.48s  conversation.item.input_audio_transcription.delta          ''
+    4.697s  fed=  4.56s  conversation.item.input_audio_transcription.delta          ''
+    4.773s  fed=  4.64s  conversation.item.input_audio_transcription.delta          ''
+    4.857s  fed=  4.72s  conversation.item.input_audio_transcription.delta          ' equat'
+    4.934s  fed=  4.80s  conversation.item.input_audio_transcription.delta          ''
+    5.017s  fed=  4.88s  conversation.item.input_audio_transcription.delta          ''
+    5.093s  fed=  4.96s  conversation.item.input_audio_transcription.delta          ''
+    5.177s  fed=  5.04s  conversation.item.input_audio_transcription.delta          'ion'
+    5.254s  fed=  5.12s  conversation.item.input_audio_transcription.delta          ''
+    5.337s  fed=  5.20s  conversation.item.input_audio_transcription.delta          ''
+    5.412s  fed=  5.28s  conversation.item.input_audio_transcription.delta          ''
+    5.497s  fed=  5.36s  conversation.item.input_audio_transcription.delta          ' began'
+    5.572s  fed=  5.44s  conversation.item.input_audio_transcription.delta          ''
+    5.656s  fed=  5.52s  conversation.item.input_audio_transcription.delta          ' to'
+    5.733s  fed=  5.60s  conversation.item.input_audio_transcription.delta          ''
+    5.817s  fed=  5.68s  conversation.item.input_audio_transcription.delta          ''
+    5.894s  fed=  5.76s  conversation.item.input_audio_transcription.delta          ''
+    5.976s  fed=  5.84s  conversation.item.input_audio_transcription.delta          ''
+    6.053s  fed=  5.92s  conversation.item.input_audio_transcription.delta          ''
+    6.136s  fed=  6.00s  conversation.item.input_audio_transcription.delta          ' un'
+    6.213s  fed=  6.08s  conversation.item.input_audio_transcription.delta          ''
+    6.298s  fed=  6.16s  conversation.item.input_audio_transcription.delta          'fold'
+    6.374s  fed=  6.24s  conversation.item.input_audio_transcription.delta          ''
+    6.457s  fed=  6.32s  conversation.item.input_audio_transcription.delta          ''
+    6.533s  fed=  6.40s  conversation.item.input_audio_transcription.delta          ''
+    6.617s  fed=  6.48s  conversation.item.input_audio_transcription.delta          ' itself'
+    6.696s  fed=  6.56s  conversation.item.input_audio_transcription.delta          ''
+    6.778s  fed=  6.64s  conversation.item.input_audio_transcription.delta          ''
+    6.853s  fed=  6.72s  conversation.item.input_audio_transcription.delta          ''
+    6.937s  fed=  6.80s  conversation.item.input_audio_transcription.delta          ''
+    7.014s  fed=  6.88s  conversation.item.input_audio_transcription.delta          ''
+    7.096s  fed=  6.96s  conversation.item.input_audio_transcription.delta          ''
+    7.172s  fed=  7.04s  conversation.item.input_audio_transcription.delta          ''
+    7.258s  fed=  7.12s  conversation.item.input_audio_transcription.delta          ' slowly'
+    7.334s  fed=  7.20s  conversation.item.input_audio_transcription.delta          ''
+    7.416s  fed=  7.28s  conversation.item.input_audio_transcription.delta          ''
+    7.492s  fed=  7.36s  conversation.item.input_audio_transcription.delta          ''
+    7.577s  fed=  7.44s  conversation.item.input_audio_transcription.delta          ''
+    7.652s  fed=  7.52s  conversation.item.input_audio_transcription.delta          ''
+    7.737s  fed=  7.60s  conversation.item.input_audio_transcription.delta          ''
+    7.812s  fed=  7.68s  conversation.item.input_audio_transcription.delta          ''
+    7.896s  fed=  7.76s  conversation.item.input_audio_transcription.delta          ''
+    7.972s  fed=  7.84s  conversation.item.input_audio_transcription.delta          ''
+    8.057s  fed=  7.92s  conversation.item.input_audio_transcription.delta          ''
+    8.132s  fed=  8.00s  conversation.item.input_audio_transcription.delta          ''
+    8.216s  fed=  8.08s  conversation.item.input_audio_transcription.delta          ''
+    8.292s  fed=  8.16s  conversation.item.input_audio_transcription.delta          ''
+    8.377s  fed=  8.24s  conversation.item.input_audio_transcription.delta          ' and to'
+    8.452s  fed=  8.32s  conversation.item.input_audio_transcription.delta          ''
+    8.537s  fed=  8.40s  conversation.item.input_audio_transcription.delta          ' spread'
+    8.612s  fed=  8.48s  conversation.item.input_audio_transcription.delta          ''
+    8.696s  fed=  8.56s  conversation.item.input_audio_transcription.delta          ''
+    8.773s  fed=  8.64s  conversation.item.input_audio_transcription.delta          ''
+    8.858s  fed=  8.72s  conversation.item.input_audio_transcription.delta          ''
+    8.932s  fed=  8.80s  conversation.item.input_audio_transcription.delta          ''
+    9.016s  fed=  8.88s  conversation.item.input_audio_transcription.delta          ' abroad'
+    9.093s  fed=  8.96s  conversation.item.input_audio_transcription.delta          ''
+    9.176s  fed=  9.04s  conversation.item.input_audio_transcription.delta          ''
+    9.252s  fed=  9.12s  conversation.item.input_audio_transcription.delta          ''
+    9.337s  fed=  9.20s  conversation.item.input_audio_transcription.delta          ''
+    9.412s  fed=  9.28s  conversation.item.input_audio_transcription.delta          ''
+    9.498s  fed=  9.36s  conversation.item.input_audio_transcription.delta          ' its'
+    9.572s  fed=  9.44s  conversation.item.input_audio_transcription.delta          ''
+    9.656s  fed=  9.52s  conversation.item.input_audio_transcription.delta          ' wid'
+    9.734s  fed=  9.60s  conversation.item.input_audio_transcription.delta          ''
+    9.816s  fed=  9.68s  conversation.item.input_audio_transcription.delta          'en'
+    9.892s  fed=  9.76s  conversation.item.input_audio_transcription.delta          ''
+    9.976s  fed=  9.84s  conversation.item.input_audio_transcription.delta          'ing'
+   10.053s  fed=  9.92s  conversation.item.input_audio_transcription.delta          ''
+   10.136s  fed= 10.00s  conversation.item.input_audio_transcription.delta          ''
+   10.213s  fed= 10.08s  conversation.item.input_audio_transcription.delta          ''
+   10.297s  fed= 10.16s  conversation.item.input_audio_transcription.delta          ''
+   10.374s  fed= 10.24s  conversation.item.input_audio_transcription.delta          ''
+   10.457s  fed= 10.32s  conversation.item.input_audio_transcription.delta          ' tail'
+   10.533s  fed= 10.40s  conversation.item.input_audio_transcription.delta          ''
+   10.617s  fed= 10.48s  conversation.item.input_audio_transcription.delta          ''
+   10.694s  fed= 10.56s  conversation.item.input_audio_transcription.delta          ''
+   10.769s  <end of audio, 10.56 s fed>
+   10.769s  -> input_audio_buffer.commit
+   10.784s  fed= 10.56s  conversation.item.input_audio_transcription.completed      'The dull light fell more faintly upon the page whereon another equation began to unfold itself slowly and to spread abroad its widening tail.'
+   10.784s  fed= 10.56s  input_audio_buffer.committed                               ''
+
+# 122 partials, 1 finals
+# partial lag vs audio fed: p50 0.136s  p95 0.138s  max 0.141s  (n=122)
+# final at t+10.784s = 0.015s after end of speech, 0.015s after commit
+# transcript: 'The dull light fell more faintly upon the page whereon another equation began to unfold itself slowly and to spread abroad its widening tail.'
+[exit 0]
+
+$ /home/ryan/.local/bin/uv run bench/09/partB/ws_two_turns.py /home/ryan/corpora/librispeech/wav/1089-134686-0015.wav /home/ryan/corpora/librispeech/wav/1089-134686-0012.wav
+--- 2026-09-06T04:52:15,075089996+00:00 ---
+--- turn 1: /home/ryan/corpora/librispeech/wav/1089-134686-0015.wav (5.82 s) ---
+    0.010s  session.created                                            ''
+    5.836s  conversation.item.input_audio_transcription.completed      'But the dusk deepening in the schoolroom covered over his thoughts. The bell rang.'
+    5.836s  input_audio_buffer.committed                               ''
+  turn 1 final 0.010s after end of speech: 'But the dusk deepening in the schoolroom covered over his thoughts. The bell rang.'
+--- turn 2: /home/ryan/corpora/librispeech/wav/1089-134686-0012.wav (11.64 s) ---
+   17.555s  conversation.item.input_audio_transcription.completed      'Her eyes seemed to regard him with mild pity, her holiness a strange light glowing faintly upon her frail flesh did not humiliate the sinner who approached her?'
+   17.555s  input_audio_buffer.committed                               ''
+  turn 2 final 0.056s after end of speech: 'Her eyes seemed to regard him with mild pity, her holiness a strange light glowing faintly upon her frail flesh did not humiliate the sinner who approached her?'
+[exit 0]
+
+===== STOP, TIMED =====
+$ systemctl --user stop stt-nemo-speech
+--- 2026-09-06T04:52:32,696809157+00:00 ---
+[exit 0]
+
+STOP took 0 s
+MemFree:        14928696 kB
+MemAvailable:   18532036 kB
+Cached:          3976548 kB
+SwapCached:       102896 kB
+$ bash -c ss\ -ltn\ \|\ grep\ 18801\ \|\|\ echo\ \'port\ 18801\ free\'
+--- 2026-09-06T04:52:32,843267361+00:00 ---
+port 18801 free
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,used_memory --format=csv
+--- 2026-09-06T04:52:32,859134480+00:00 ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+882001, 58925 MiB
+885152, 22292 MiB
+886822, 6017 MiB
+[exit 0]
+
+===== START AGAIN, TIMED =====
+$ date -Ins
+--- 2026-09-06T04:52:32,883969624+00:00 ---
+2026-09-06T04:52:32,884913081+00:00
+[exit 0]
+
+t0=1788670352
+$ bash -c systemctl\ --user\ start\ stt-nemo-speech\ \>\>bench/09/partB/22-systemctl-start.txt\ 2\>\&1\ \&\ echo\ issued
+--- 2026-09-06T04:52:32,890765823+00:00 ---
+issued
+[exit 0]
+
+$ bash bench/09/partB/wait_health.sh 18801 1788670352 stt-restart 300
+--- 2026-09-06T04:52:32,897496597+00:00 ---
+stt-restart: /health 200 on :18801 at 2026-09-06T04:52:34+00:00, t+2 s from t0
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemFree\|MemAvailable\|Cached:\'\ /proc/meminfo
+--- 2026-09-06T04:52:34,928473378+00:00 ---
+MemFree:        13600112 kB
+MemAvailable:   17204532 kB
+Cached:          4022476 kB
+SwapCached:       102896 kB
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,process_name\,used_memory --format=csv
+--- 2026-09-06T04:52:34,936677801+00:00 ---
+pid, process_name, used_gpu_memory [MiB]
+42621, /usr/libexec/gnome-remote-desktop-daemon, 449 MiB
+882001, VLLM::EngineCore, 58925 MiB
+885152, VLLM::EngineCore, 22292 MiB
+886822, python3, 6017 MiB
+1041756, /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech, 1094 MiB
+[exit 0]
+
+$ bash -c systemctl\ --user\ show\ stt-nemo-speech\ -p\ MainPID\ -p\ ActiveState\ -p\ NRestarts
+--- 2026-09-06T04:52:34,964719300+00:00 ---
+MainPID=1041756
+NRestarts=0
+ActiveState=active
+[exit 0]
+
+$ bash -c tail\ -8\ /home/ryan/.local/state/hexapod/log/stt-nemo-speech.log
+--- 2026-09-06T04:52:34,977038208+00:00 ---
+[asr] mode=streaming head=rnnt left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+[nemo-speech] serve session finished
+HTTP API listening on http://127.0.0.1:18801
+fadvise DONTNEED on 28 files, 68.4 GiB of file
+MemFree  14.2 -> 14.9 GiB
+Cached   3.8 -> 3.1 GiB
+[nemo-speech] serve session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[exit 0]
+

@@ -1,0 +1,88 @@
+$ date -Ins
+--- 2026-09-06T04:39:24,601546775+00:00 ---
+2026-09-06T04:39:24,603198339+00:00
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemFree\|MemAvailable\|Cached:\'\ /proc/meminfo
+--- 2026-09-06T04:39:24,607385928+00:00 ---
+MemFree:        10484652 kB
+MemAvailable:   18969512 kB
+Cached:          8662140 kB
+SwapCached:        99112 kB
+[exit 0]
+
+$ /usr/bin/python3 deploy/drop-pagecache.py
+--- 2026-09-06T04:39:24,614695109+00:00 ---
+fadvise DONTNEED on 25 files, 66.3 GiB of file
+MemFree  10.0 -> 14.2 GiB
+Cached   8.3 -> 4.0 GiB
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemFree\|MemAvailable\|Cached:\'\ /proc/meminfo
+--- 2026-09-06T04:39:24,687521034+00:00 ---
+MemFree:        14921888 kB
+MemAvailable:   18973476 kB
+Cached:          4228868 kB
+SwapCached:        99112 kB
+[exit 0]
+
+$ bash -c curl\ -s\ -m\ 5\ http://127.0.0.1:18801/health\;\ echo\;\ curl\ -s\ -m\ 5\ http://127.0.0.1:18801/ready\;\ echo\;\ curl\ -s\ -m\ 5\ http://127.0.0.1:18801/version\;\ echo\;\ curl\ -s\ -m\ 5\ http://127.0.0.1:18801/v1/models
+--- 2026-09-06T04:39:35,715349450+00:00 ---
+{"status":"ok","version":"0.1.0"}
+{"capabilities":["asr"],"device":"cuda:0","ready":true}
+{"version":"0.1.0"}
+{"data":[{"capability":"transcription","device":"cuda:0","id":".nemotron-speech-streaming-en-0.6b.q8_0.gguf","object":"model","owned_by":"local"}],"object":"list"}[exit 0]
+
+$ bash -c curl\ -s\ -o\ /dev/null\ -w\ \'health\ http\ %\{http_code\}\\n\'\ -m\ 5\ http://127.0.0.1:18801/health
+--- 2026-09-06T04:39:35,739671102+00:00 ---
+health http 200
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,process_name\,used_memory --format=csv
+--- 2026-09-06T04:39:35,749237478+00:00 ---
+pid, process_name, used_gpu_memory [MiB]
+42621, /usr/libexec/gnome-remote-desktop-daemon, 449 MiB
+882001, VLLM::EngineCore, 58925 MiB
+885152, VLLM::EngineCore, 22292 MiB
+886822, python3, 5593 MiB
+1035565, /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech, 1134 MiB
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemFree\|MemAvailable\|Cached:\'\ /proc/meminfo
+--- 2026-09-06T04:39:35,775237237+00:00 ---
+MemFree:        12978064 kB
+MemAvailable:   17642892 kB
+Cached:          4896308 kB
+SwapCached:        98968 kB
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemFree\|MemAvailable\|Cached:\'\ /proc/meminfo
+--- 2026-09-06T04:41:17,383368424+00:00 ---
+MemFree:        12933208 kB
+MemAvailable:   17662568 kB
+Cached:          4946612 kB
+SwapCached:        98976 kB
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemFree\|MemAvailable\|Cached:\'\ /proc/meminfo
+--- 2026-09-06T04:41:21,392377997+00:00 ---
+MemFree:        14280672 kB
+MemAvailable:   19010056 kB
+Cached:          4901392 kB
+SwapCached:        98976 kB
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,process_name\,used_memory --format=csv
+--- 2026-09-06T04:41:21,399051985+00:00 ---
+pid, process_name, used_gpu_memory [MiB]
+42621, /usr/libexec/gnome-remote-desktop-daemon, 449 MiB
+882001, VLLM::EngineCore, 58925 MiB
+885152, VLLM::EngineCore, 22292 MiB
+886822, python3, 5593 MiB
+[exit 0]
+
+$ bash -c ss\ -ltn\ \|\ grep\ 18801\ \|\|\ echo\ \'port\ 18801\ free\'
+--- 2026-09-06T04:41:21,425855221+00:00 ---
+port 18801 free
+[exit 0]
+

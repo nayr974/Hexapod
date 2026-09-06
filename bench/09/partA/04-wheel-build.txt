@@ -1,0 +1,304 @@
+# Part A: the real wheel build (local only -- the robot is not contacted,
+# and RRRobot's pyproject.toml is NOT patch-bumped: uv build, not the script).
+# date: 2026-09-06T04:43:51Z
+
+$ git -C ~/Repos/RRRobot log -1 --format="%H %ad %s"
+eeebaf7a264073e481499570624b155f3f9b9a63 Wed Jul 15 17:33:33 2026 -0700 Update hardware descriptions in README.md
+$ git -C ~/Repos/RRRobot status --porcelain   (empty == clean)
+
+$ make robot-build-wheel
+python3 body/deploy/robot_deploy.py --build-only  
+==> Building from /home/ryan/Repos/RRRobot/robot at eeebaf7a264073e481499570624b155f3f9b9a63
+  $ /home/ryan/.local/bin/uv build --wheel --out-dir /home/ryan/Repos/Hexapod/body/env/wheels /home/ryan/Repos/RRRobot/robot
+Building wheel...
+/home/ryan/.cache/uv/builds-v0/.tmpKydT0Z/lib/python3.12/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: SetuptoolsDeprecationWarning: `project.license` as a TOML table is deprecated
+!!
+
+        ********************************************************************************
+        Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+        By 2027-Feb-18, you need to update your project and remove deprecated calls
+        or your builds will no longer be supported.
+
+        See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+        ********************************************************************************
+
+!!
+  corresp(dist, value, root_dir)
+/home/ryan/.cache/uv/builds-v0/.tmpKydT0Z/lib/python3.12/site-packages/setuptools/config/_apply_pyprojecttoml.py:61: SetuptoolsDeprecationWarning: License classifiers are deprecated.
+!!
+
+        ********************************************************************************
+        Please consider removing the following classifiers in favor of a SPDX license expression:
+
+        License :: OSI Approved :: Apache Software License
+
+        See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+        ********************************************************************************
+
+!!
+  dist._finalize_license_expression()
+/home/ryan/.cache/uv/builds-v0/.tmpKydT0Z/lib/python3.12/site-packages/setuptools/dist.py:765: SetuptoolsDeprecationWarning: License classifiers are deprecated.
+!!
+
+        ********************************************************************************
+        Please consider removing the following classifiers in favor of a SPDX license expression:
+
+        License :: OSI Approved :: Apache Software License
+
+        See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+        ********************************************************************************
+
+!!
+  self._finalize_license_expression()
+running egg_info
+writing src/rrrobot.egg-info/PKG-INFO
+writing dependency_links to src/rrrobot.egg-info/dependency_links.txt
+writing entry points to src/rrrobot.egg-info/entry_points.txt
+writing requirements to src/rrrobot.egg-info/requires.txt
+writing top-level names to src/rrrobot.egg-info/top_level.txt
+reading manifest file 'src/rrrobot.egg-info/SOURCES.txt'
+adding license file 'LICENSE'
+writing manifest file 'src/rrrobot.egg-info/SOURCES.txt'
+/home/ryan/.cache/uv/builds-v0/.tmpKydT0Z/lib/python3.12/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: SetuptoolsDeprecationWarning: `project.license` as a TOML table is deprecated
+!!
+
+        ********************************************************************************
+        Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+        By 2027-Feb-18, you need to update your project and remove deprecated calls
+        or your builds will no longer be supported.
+
+        See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+        ********************************************************************************
+
+!!
+  corresp(dist, value, root_dir)
+/home/ryan/.cache/uv/builds-v0/.tmpKydT0Z/lib/python3.12/site-packages/setuptools/config/_apply_pyprojecttoml.py:61: SetuptoolsDeprecationWarning: License classifiers are deprecated.
+!!
+
+        ********************************************************************************
+        Please consider removing the following classifiers in favor of a SPDX license expression:
+
+        License :: OSI Approved :: Apache Software License
+
+        See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+        ********************************************************************************
+
+!!
+  dist._finalize_license_expression()
+/home/ryan/.cache/uv/builds-v0/.tmpKydT0Z/lib/python3.12/site-packages/setuptools/dist.py:765: SetuptoolsDeprecationWarning: License classifiers are deprecated.
+!!
+
+        ********************************************************************************
+        Please consider removing the following classifiers in favor of a SPDX license expression:
+
+        License :: OSI Approved :: Apache Software License
+
+        See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+        ********************************************************************************
+
+!!
+  self._finalize_license_expression()
+running bdist_wheel
+running build
+running build_py
+running egg_info
+writing src/rrrobot.egg-info/PKG-INFO
+writing dependency_links to src/rrrobot.egg-info/dependency_links.txt
+writing entry points to src/rrrobot.egg-info/entry_points.txt
+writing requirements to src/rrrobot.egg-info/requires.txt
+writing top-level names to src/rrrobot.egg-info/top_level.txt
+reading manifest file 'src/rrrobot.egg-info/SOURCES.txt'
+adding license file 'LICENSE'
+writing manifest file 'src/rrrobot.egg-info/SOURCES.txt'
+installing to build/bdist.linux-aarch64/wheel
+running install
+running install_lib
+creating build/bdist.linux-aarch64/wheel
+creating build/bdist.linux-aarch64/wheel/rrrobot
+copying build/lib/rrrobot/audio_subprocess.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+creating build/bdist.linux-aarch64/wheel/rrrobot/binder
+copying build/lib/rrrobot/binder/rings.py -> build/bdist.linux-aarch64/wheel/./rrrobot/binder
+copying build/lib/rrrobot/binder/asd_binder.py -> build/bdist.linux-aarch64/wheel/./rrrobot/binder
+copying build/lib/rrrobot/binder/mouth_motion.py -> build/bdist.linux-aarch64/wheel/./rrrobot/binder
+copying build/lib/rrrobot/binder/__init__.py -> build/bdist.linux-aarch64/wheel/./rrrobot/binder
+copying build/lib/rrrobot/binder/signal.py -> build/bdist.linux-aarch64/wheel/./rrrobot/binder
+copying build/lib/rrrobot/binder/mouth_roi.py -> build/bdist.linux-aarch64/wheel/./rrrobot/binder
+copying build/lib/rrrobot/binder/aggregator.py -> build/bdist.linux-aarch64/wheel/./rrrobot/binder
+copying build/lib/rrrobot/_camera_override.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/audio_ambient.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/vision_ipc.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/ipc.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/audio_bridge.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+creating build/bdist.linux-aarch64/wheel/rrrobot/prompts
+copying build/lib/rrrobot/prompts/default.txt -> build/bdist.linux-aarch64/wheel/./rrrobot/prompts
+copying build/lib/rrrobot/lores_camera.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/wide_face_client.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/speech_router.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+creating build/bdist.linux-aarch64/wheel/rrrobot/motion
+copying build/lib/rrrobot/motion/bus.py -> build/bdist.linux-aarch64/wheel/./rrrobot/motion
+copying build/lib/rrrobot/motion/voices.py -> build/bdist.linux-aarch64/wheel/./rrrobot/motion
+copying build/lib/rrrobot/motion/emotion_specs.py -> build/bdist.linux-aarch64/wheel/./rrrobot/motion
+copying build/lib/rrrobot/motion/__init__.py -> build/bdist.linux-aarch64/wheel/./rrrobot/motion
+copying build/lib/rrrobot/motion/manager.py -> build/bdist.linux-aarch64/wheel/./rrrobot/motion
+copying build/lib/rrrobot/motion/integrator.py -> build/bdist.linux-aarch64/wheel/./rrrobot/motion
+copying build/lib/rrrobot/motion/emotion.py -> build/bdist.linux-aarch64/wheel/./rrrobot/motion
+copying build/lib/rrrobot/motion/channels.py -> build/bdist.linux-aarch64/wheel/./rrrobot/motion
+copying build/lib/rrrobot/ambient_ring.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/__init__.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/audio_segments.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/motion_react.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/brain_bridge.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+creating build/bdist.linux-aarch64/wheel/rrrobot/tools
+copying build/lib/rrrobot/tools/__init__.py -> build/bdist.linux-aarch64/wheel/./rrrobot/tools
+copying build/lib/rrrobot/tools/core_tools.py -> build/bdist.linux-aarch64/wheel/./rrrobot/tools
+copying build/lib/rrrobot/debug_api.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+creating build/bdist.linux-aarch64/wheel/rrrobot/vision
+copying build/lib/rrrobot/vision/__init__.py -> build/bdist.linux-aarch64/wheel/./rrrobot/vision
+copying build/lib/rrrobot/vision/yunet_tracker.py -> build/bdist.linux-aarch64/wheel/./rrrobot/vision
+copying build/lib/rrrobot/vision/mediapipe_tracker.py -> build/bdist.linux-aarch64/wheel/./rrrobot/vision
+copying build/lib/rrrobot/vision/head_tracker.py -> build/bdist.linux-aarch64/wheel/./rrrobot/vision
+copying build/lib/rrrobot/vision/coral_tracker.py -> build/bdist.linux-aarch64/wheel/./rrrobot/vision
+copying build/lib/rrrobot/vision/face_tracker.py -> build/bdist.linux-aarch64/wheel/./rrrobot/vision
+copying build/lib/rrrobot/vision/yolo_head_tracker.py -> build/bdist.linux-aarch64/wheel/./rrrobot/vision
+copying build/lib/rrrobot/vision/processors.py -> build/bdist.linux-aarch64/wheel/./rrrobot/vision
+copying build/lib/rrrobot/vision_shm.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/audio_ipc.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/main.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+creating build/bdist.linux-aarch64/wheel/rrrobot/voice
+copying build/lib/rrrobot/voice/turn_route.py -> build/bdist.linux-aarch64/wheel/./rrrobot/voice
+copying build/lib/rrrobot/voice/vad.py -> build/bdist.linux-aarch64/wheel/./rrrobot/voice
+copying build/lib/rrrobot/voice/prefix_pad.py -> build/bdist.linux-aarch64/wheel/./rrrobot/voice
+copying build/lib/rrrobot/voice/__init__.py -> build/bdist.linux-aarch64/wheel/./rrrobot/voice
+copying build/lib/rrrobot/voice/turn_detector.py -> build/bdist.linux-aarch64/wheel/./rrrobot/voice
+copying build/lib/rrrobot/voice/transcript.py -> build/bdist.linux-aarch64/wheel/./rrrobot/voice
+copying build/lib/rrrobot/voice/cortex_client.py -> build/bdist.linux-aarch64/wheel/./rrrobot/voice
+copying build/lib/rrrobot/voice/volume_gate.py -> build/bdist.linux-aarch64/wheel/./rrrobot/voice
+copying build/lib/rrrobot/voice/commit_gate.py -> build/bdist.linux-aarch64/wheel/./rrrobot/voice
+copying build/lib/rrrobot/voice/tts_instructions.py -> build/bdist.linux-aarch64/wheel/./rrrobot/voice
+copying build/lib/rrrobot/voice/doa_face_match.py -> build/bdist.linux-aarch64/wheel/./rrrobot/voice
+copying build/lib/rrrobot/voice/clause_chunking.py -> build/bdist.linux-aarch64/wheel/./rrrobot/voice
+copying build/lib/rrrobot/config.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/eyes.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/wide_attention.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/touch.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+creating build/bdist.linux-aarch64/wheel/rrrobot/coral
+creating build/bdist.linux-aarch64/wheel/rrrobot/coral/models
+copying build/lib/rrrobot/coral/models/yolov8n-face_320_edgetpu.tflite -> build/bdist.linux-aarch64/wheel/./rrrobot/coral/models
+copying build/lib/rrrobot/coral/__init__.py -> build/bdist.linux-aarch64/wheel/./rrrobot/coral
+copying build/lib/rrrobot/coral/sidecar.py -> build/bdist.linux-aarch64/wheel/./rrrobot/coral
+copying build/lib/rrrobot/clock.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/camera_pipeline.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/audio_coordinator.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/vision_subprocess.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/gradio_app.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/prompts.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/jpeg_camera.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/run_tracker.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+creating build/bdist.linux-aarch64/wheel/rrrobot/audio
+copying build/lib/rrrobot/audio/head_wobbler.py -> build/bdist.linux-aarch64/wheel/./rrrobot/audio
+copying build/lib/rrrobot/audio/__init__.py -> build/bdist.linux-aarch64/wheel/./rrrobot/audio
+copying build/lib/rrrobot/audio/io.py -> build/bdist.linux-aarch64/wheel/./rrrobot/audio
+copying build/lib/rrrobot/audio/filler_sounds.py -> build/bdist.linux-aarch64/wheel/./rrrobot/audio
+copying build/lib/rrrobot/camera_worker.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+copying build/lib/rrrobot/vision_bridge.py -> build/bdist.linux-aarch64/wheel/./rrrobot
+running install_egg_info
+Copying src/rrrobot.egg-info to build/bdist.linux-aarch64/wheel/./rrrobot-0.2.556-py3.12.egg-info
+running install_scripts
+creating build/bdist.linux-aarch64/wheel/rrrobot-0.2.556.dist-info/WHEEL
+creating '/home/ryan/Repos/Hexapod/body/env/wheels/.tmp-51vmfm8w/rrrobot-0.2.556-py3-none-any.whl' and adding 'build/bdist.linux-aarch64/wheel' to it
+adding 'rrrobot/__init__.py'
+adding 'rrrobot/_camera_override.py'
+adding 'rrrobot/ambient_ring.py'
+adding 'rrrobot/audio_ambient.py'
+adding 'rrrobot/audio_bridge.py'
+adding 'rrrobot/audio_coordinator.py'
+adding 'rrrobot/audio_ipc.py'
+adding 'rrrobot/audio_segments.py'
+adding 'rrrobot/audio_subprocess.py'
+adding 'rrrobot/brain_bridge.py'
+adding 'rrrobot/camera_pipeline.py'
+adding 'rrrobot/camera_worker.py'
+adding 'rrrobot/clock.py'
+adding 'rrrobot/config.py'
+adding 'rrrobot/debug_api.py'
+adding 'rrrobot/eyes.py'
+adding 'rrrobot/gradio_app.py'
+adding 'rrrobot/ipc.py'
+adding 'rrrobot/jpeg_camera.py'
+adding 'rrrobot/lores_camera.py'
+adding 'rrrobot/main.py'
+adding 'rrrobot/motion_react.py'
+adding 'rrrobot/prompts.py'
+adding 'rrrobot/run_tracker.py'
+adding 'rrrobot/speech_router.py'
+adding 'rrrobot/touch.py'
+adding 'rrrobot/vision_bridge.py'
+adding 'rrrobot/vision_ipc.py'
+adding 'rrrobot/vision_shm.py'
+adding 'rrrobot/vision_subprocess.py'
+adding 'rrrobot/wide_attention.py'
+adding 'rrrobot/wide_face_client.py'
+adding 'rrrobot/audio/__init__.py'
+adding 'rrrobot/audio/filler_sounds.py'
+adding 'rrrobot/audio/head_wobbler.py'
+adding 'rrrobot/audio/io.py'
+adding 'rrrobot/binder/__init__.py'
+adding 'rrrobot/binder/aggregator.py'
+adding 'rrrobot/binder/asd_binder.py'
+adding 'rrrobot/binder/mouth_motion.py'
+adding 'rrrobot/binder/mouth_roi.py'
+adding 'rrrobot/binder/rings.py'
+adding 'rrrobot/binder/signal.py'
+adding 'rrrobot/coral/__init__.py'
+adding 'rrrobot/coral/sidecar.py'
+adding 'rrrobot/coral/models/yolov8n-face_320_edgetpu.tflite'
+adding 'rrrobot/motion/__init__.py'
+adding 'rrrobot/motion/bus.py'
+adding 'rrrobot/motion/channels.py'
+adding 'rrrobot/motion/emotion.py'
+adding 'rrrobot/motion/emotion_specs.py'
+adding 'rrrobot/motion/integrator.py'
+adding 'rrrobot/motion/manager.py'
+adding 'rrrobot/motion/voices.py'
+adding 'rrrobot/prompts/default.txt'
+adding 'rrrobot/tools/__init__.py'
+adding 'rrrobot/tools/core_tools.py'
+adding 'rrrobot/vision/__init__.py'
+adding 'rrrobot/vision/coral_tracker.py'
+adding 'rrrobot/vision/face_tracker.py'
+adding 'rrrobot/vision/head_tracker.py'
+adding 'rrrobot/vision/mediapipe_tracker.py'
+adding 'rrrobot/vision/processors.py'
+adding 'rrrobot/vision/yolo_head_tracker.py'
+adding 'rrrobot/vision/yunet_tracker.py'
+adding 'rrrobot/voice/__init__.py'
+adding 'rrrobot/voice/clause_chunking.py'
+adding 'rrrobot/voice/commit_gate.py'
+adding 'rrrobot/voice/cortex_client.py'
+adding 'rrrobot/voice/doa_face_match.py'
+adding 'rrrobot/voice/prefix_pad.py'
+adding 'rrrobot/voice/transcript.py'
+adding 'rrrobot/voice/tts_instructions.py'
+adding 'rrrobot/voice/turn_detector.py'
+adding 'rrrobot/voice/turn_route.py'
+adding 'rrrobot/voice/vad.py'
+adding 'rrrobot/voice/volume_gate.py'
+adding 'rrrobot-0.2.556.dist-info/licenses/LICENSE'
+adding 'rrrobot-0.2.556.dist-info/METADATA'
+adding 'rrrobot-0.2.556.dist-info/WHEEL'
+adding 'rrrobot-0.2.556.dist-info/entry_points.txt'
+adding 'rrrobot-0.2.556.dist-info/top_level.txt'
+adding 'rrrobot-0.2.556.dist-info/RECORD'
+removing build/bdist.linux-aarch64/wheel
+Successfully built body/env/wheels/rrrobot-0.2.556-py3-none-any.whl
+    wheel   rrrobot-0.2.556-py3-none-any.whl
+    version 0.2.556
+    commit  eeebaf7a264073e481499570624b155f3f9b9a63
+    sha256  8501f89c6d6ce4cb8c1df27843cda06a3e285b0974dbce1003606d2d4b0e6d61
+    bytes   3241557
+exit=0
+
+$ git -C ~/Repos/RRRobot status --porcelain   (after the build, still clean)
+(empty above == the build left RRRobot's working tree untouched)

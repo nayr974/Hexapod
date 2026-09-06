@@ -1,0 +1,17 @@
+# Part A step 1: SSH check to the robot
+# host: gx10-1   date: 2026-09-06T04:36:40Z
+
+$ ssh -o BatchMode=yes -o ConnectTimeout=15 -i ~/.ssh/id_ed25519 pollen@10.0.0.43 whoami
+Host key verification failed.
+exit=255
+
+# Cause: 10.0.0.43 absent from ~/.ssh/known_hosts (trust-on-first-use), not an auth failure.
+# ~/.ssh/config does not exist; no ssh config was created or edited.
+
+$ ssh-keyscan -t ed25519 10.0.0.43 | ssh-keygen -lf -
+256 SHA256:AJbYmXN/ArsJUzM3Qkowvaxx8x/Acqb7/YeGrsveyJM 10.0.0.43 (ED25519)
+
+$ ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i ~/.ssh/id_ed25519 pollen@10.0.0.43 whoami
+Warning: Permanently added '10.0.0.43' (ED25519) to the list of known hosts.
+pollen
+exit=0

@@ -1,0 +1,122 @@
+==> Resolving the .env path on the robot
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'ls -d /venvs/apps_venv/lib/python3.* 2>/dev/null | head -n1'
+    /venvs/apps_venv/lib/python3.12/.env
+==> Pulling /venvs/apps_venv/lib/python3.12/.env -> body/env/robot.env
+  $ scp -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env /home/ryan/Repos/Hexapod/body/env/robot.env
+    history: body/env/history/20260906T044110Z-pull.env
+==> Diff against the previous pull (none -- first pull)
+  (first pull: 39 keys, listed below as additions)
+  + AMBIENT_AUDIO_ENABLED = true
+  + AMBIENT_WS_URL = ws://10.0.0.26:18801/v1/ambient
+  + ASD_BINDER_ENABLED = true
+  + ASD_BINDER_SHADOW = false   # LIVE 2026-06-27: sends binds (chat.bind → brain render-join names turns). Thresholds are the validated-ish placeholders (votes ~0.5 vs noise ~0); re-tune ASD_ABS_FLOOR/ASD_MARGIN from asd-vote logs if mis-binds appear.
+  + BEEP_VOLUME_SCALE = 1.5
+  + CHIRP_VOLUME_SCALE = 0.5
+  + COMMIT_GATE_MODE = shadow
+  + CORTEX_AUTH_TOKEN = <masked:43 chars>
+  + CORTEX_WS_URL = ws://10.0.0.26:18800/v1/realtime
+  + ENABLE_BODY_CONTEXT_PROMPT = false
+  + ENABLE_CAMERA = true
+  + ENABLE_FACE_TRACKING = true
+  + FACE_WIDE_SERVICE_TOKEN = <masked:48 chars>
+  + FACE_WIDE_SERVICE_URL = http://10.0.0.6:18791/faces.json
+  + HEAD_TRACKER_TYPE = coral
+  + IDLE_REFRESH_ENABLED = true
+  + LISTENING_HOLD_ENABLED = true
+  + LOG_HTTPX_REQUESTS = false
+  + MOTION_REACT_ENABLED = false
+  + REACHYD_TOKEN = <masked:empty>
+  + REACHYD_URL = ws://10.0.0.6:18792/robot
+  + REFRESH_PERIOD_S = 24
+  + REFRESH_SLEW_DEG_PER_S = 35
+  + REFRESH_WEIGHT = 0.85
+  + REST_ENABLED = true
+  + REST_PITCH_TARGET = -0.55
+  + REST_TAU_MIN = 5
+  + ROBOT_NAME = Reacy
+  + RRROBOT_OWN_CAMERA = 1
+  + SEMANTIC_ENDPOINTER_MODEL_PATH = /home/pollen/.cache/livekit-eou/model_quantized.onnx
+  + SEMANTIC_ENDPOINTER_TOKENIZER_PATH = <masked:46 chars>
+  + THINKING_VOLUME_SCALE = 0.25
+  + TOUCH_SHADOW = false
+  + TRANSCRIBE_REQUIRE_FACE = true
+  + TTS_INSTRUCTIONS_ENABLED = true
+  + USE_SEMANTIC_ENDPOINTER = true
+  + VAD_BEEP_VOLUME_SCALE = 0.1
+  + VOLUME_GATE_MODE = off
+  + YUNET_NUM_THREADS = 2
+==> Key-set comparison with RRRobot's .env.sample
+  sample: /home/ryan/Repos/RRRobot/robot/.env.sample  (72 keys documented)
+  robot:  39 keys set
+  set on the robot but NOT documented in .env.sample (18):
+    ! AMBIENT_AUDIO_ENABLED
+    ! AMBIENT_WS_URL
+    ! ASD_BINDER_ENABLED
+    ! ASD_BINDER_SHADOW
+    ! CHIRP_VOLUME_SCALE
+    ! COMMIT_GATE_MODE
+    ! IDLE_REFRESH_ENABLED
+    ! LISTENING_HOLD_ENABLED
+    ! MOTION_REACT_ENABLED
+    ! REFRESH_PERIOD_S
+    ! REFRESH_SLEW_DEG_PER_S
+    ! REFRESH_WEIGHT
+    ! REST_ENABLED
+    ! REST_PITCH_TARGET
+    ! REST_TAU_MIN
+    ! THINKING_VOLUME_SCALE
+    ! TOUCH_SHADOW
+    ! TTS_INSTRUCTIONS_ENABLED
+  documented in .env.sample but NOT set on the robot (51):
+    . CORAL_IOU
+    . CORAL_MODEL
+    . CORAL_NICE
+    . CORAL_SCORE
+    . CORAL_SOCKET
+    . CORAL_VENV_PYTHON
+    . ENABLE_LOCAL_VISION
+    . F3_EARLY_COMMIT_ENABLE
+    . F3_STABILITY_PARTIALS
+    . FACE_WIDE_POLL_HZ
+    . HALL_FILTER_2WORD_MIN_AVG_RMS
+    . HALL_FILTER_2WORD_MIN_PEAK_RMS
+    . HALL_FILTER_3WORD_MIN_DENSITY
+    . HALL_FILTER_MAX_MIN_LOGPROB
+    . HALL_FILTER_MAX_WORDS
+    . HALL_FILTER_MIN_AVG_RMS
+    . HALL_FILTER_MIN_PEAK_RMS
+    . HF_HOME
+    . LOCAL_VISION_MODEL
+    . REACHY_CAMERA_MODE
+    . REACHY_ENABLE_HW_JPEG
+    . REACHY_ENABLE_LORES
+    . REACHY_MINI_CUSTOM_PROFILE
+    . RRROBOT_AUDIO_RT_PRIORITY
+    . RRROBOT_DEBUG_API_PORT
+    . RRROBOT_DIAG_MIC
+    . RRROBOT_DIAG_STALLS
+    . RRROBOT_DIAG_TRANSCRIPT
+    . RRROBOT_DIAG_TTS
+    . RRROBOT_ECHO_FRESHNESS_S
+    . RRROBOT_MIN_BARGE_IN_SPEECH_RUN_S
+    . RYAN_MIC_GAIN
+    . SEMANTIC_ENDPOINTER_THRESHOLD
+    . TRANSCRIBE_FACE_DECAY_S
+    . USE_CORTEX_STT
+    . USE_CORTEX_TTS
+    . VAD_CONFIDENCE_AVG_LOGPROB_THRESHOLD
+    . VAD_CONFIDENCE_WINDOW
+    . VAD_MIN_SILENCE_MS
+    . VAD_MIN_SILENCE_MS_CLEAN
+    . VAD_MIN_SILENCE_MS_COMPLETE
+    . VAD_MIN_SILENCE_MS_INCOMPLETE
+    . VAD_MIN_SILENCE_MS_VERY_COMPLETE
+    . VAD_MIN_SPEECH_MS
+    . VAD_PREFIX_PADDING_MS
+    . VAD_THRESHOLD
+    . VISION_ACQUIRE_THROTTLE_HZ
+    . VISION_DEVICE
+    . VOLUME_GATE_ABSENT_PEAK
+    . VOLUME_GATE_FACE_DECAY_S
+    . VOLUME_GATE_PRESENT_PEAK
+==> Pull complete. `make robot-deploy` will now run.

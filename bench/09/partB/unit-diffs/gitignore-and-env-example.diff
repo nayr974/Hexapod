@@ -1,0 +1,57 @@
+diff --git a/.gitignore b/.gitignore
+index b433cab..db81cba 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -13,3 +13,22 @@ __pycache__/
+ *.egg-info/
+ build/
+ dist/
++
++# task 09 Part A: the robot's live .env and its history. Pulled from the Pi,
++# full of the robot's own tokens, never committed. body/env/overrides.env IS
++# tracked -- it holds two URLs and no secret. wheels/ is the rollback store:
++# the last two wheels actually deployed to the robot.
++body/env/robot.env
++body/env/merged.env
++body/env/history/
++body/env/wheels/
++
++# task 09 Part B: the brain's environment file. deploy/brain.service reads
++# ~/.config/hexapod/brain.env, OUTSIDE this repo, because BRAIN_TOKEN is a
++# secret and neither `.env` nor `.env.*` above matches `deploy/brain.env`
++# (git check-ignore exits 1 on it). This line covers a copy left behind by
++# anyone following the task 08 draft's instructions; nothing reads it.
++deploy/brain.env
++
++# task 07/09: derived runtime speaker cache, regenerated from deploy/tts-qwen3-vc/voice.wav on first TTS start
++deploy/tts-qwen3-vc/speakers/*.pt
+diff --git a/deploy/brain.env.example b/deploy/brain.env.example
+index a9ba12d..ab2c509 100644
+--- a/deploy/brain.env.example
++++ b/deploy/brain.env.example
+@@ -1,10 +1,20 @@
+ # deploy/brain.env.example -- the environment deploy/brain.service reads.
+ #
+-# COPY, DO NOT EDIT IN PLACE:
+-#     cp deploy/brain.env.example deploy/brain.env      # gitignored
+-# and point EnvironmentFile= at the copy. `.env` and `.env.*` are gitignored
+-# at the repo root (see .gitignore); this .example file is the committed
+-# template and must never hold a secret.
++# COPY, DO NOT EDIT IN PLACE, AND COPY IT OUT OF THE REPOSITORY:
++#     mkdir -p ~/.config/hexapod
++#     cp deploy/brain.env.example ~/.config/hexapod/brain.env
++#     chmod 600 ~/.config/hexapod/brain.env
++# That is the path deploy/brain.service's EnvironmentFile= names. This .example
++# file is the committed template and must never hold a secret.
++#
++# CHANGED IN TASK 09 PART B. Until then this file said to copy to
++# `deploy/brain.env` "gitignored". IT IS NOT: .gitignore holds `.env` and
++# `.env.*`, and neither pattern matches `deploy/brain.env` --
++# `git check-ignore -v deploy/brain.env` exits 1. BRAIN_TOKEN below is the
++# Pi's bearer token, so the file this unit reads will hold a secret; it now
++# lives under ~/.config, where no `git add -A` in this repo can reach it.
++# `deploy/brain.env` was added to .gitignore in the same pass so an old copy
++# cannot be committed either, but nothing reads it any more.
+ #
+ # Format is systemd's EnvironmentFile: KEY=value, one per line, `#` comments,
+ # no shell, no interpolation. `brain.app.load_env_file` parses the same shape,

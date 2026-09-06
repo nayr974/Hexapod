@@ -21,7 +21,17 @@ What starting the brain does, in order:
 6. Align the stable prefix against Tier A's `/tokenize`, once, logging the
    count before and after (task 08 Part D.3). A tier that is down is logged
    and the unaligned prefix is used; the brain still answers.
-7. Serve `/robot` and `/health` with uvicorn.
+7. Mount the voice gateway's `/v1/realtime` on the same app (task 09 Part C;
+   `REWRITE-PLAN.md` 6.2, "the gateway is a module inside the brain
+   process"). No engine is contacted here: the STT socket is opened per
+   client and the TTS client on the first clause, so a brain with neither
+   engine up still serves `/robot`.
+8. Serve `/robot`, `/v1/realtime` and `/health` with uvicorn, on one
+   listener of one app per (host, port): the brain's port (18792) and the
+   voice port (18800, the Pi's `CORTEX_WS_URL` default), each on every
+   address `BRAIN_HOST` names (it takes a comma-separated list, so the
+   deployed brain answers the robot on the LAN and its own unit's health
+   barriers on 127.0.0.1 without binding 0.0.0.0).
 
 Shutdown reverses it: uvicorn stops, every live run is aborted, the gateway's
 pools close, the socket server stops, the store closes.
@@ -40,6 +50,7 @@ import sys
 from typing import Any
 
 from . import __version__
+from .gateway_voice import VoiceConfig
 
 log = logging.getLogger("brain.app")
 
@@ -102,6 +113,8 @@ class Config:
     debug_frames: bool = False
     max_tokens: int = 512
     log_level: str = "INFO"
+    #: Task 09 Part C: the voice gateway's own keys, all `BRAIN_VOICE_*`.
+    voice: Any = None
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> Config:
@@ -125,6 +138,7 @@ class Config:
             debug_frames=_flag(get("BRAIN_DEBUG_FRAMES"), False),
             max_tokens=int(get("BRAIN_MAX_TOKENS", "512")),
             log_level=get("BRAIN_LOG_LEVEL", "INFO"),
+            voice=VoiceConfig.from_env(env),
         )
 
 
@@ -140,6 +154,8 @@ class Brain:
         self.engine: Any = None
         self.hub: Any = None
         self.app: Any = None
+        self.stt: Any = None
+        self.tts: Any = None
         self.aligned: Any = None
         self._stopped = False
 
@@ -195,7 +211,53 @@ class Brain:
             health=self.health,
             lifespan=self._lifespan,
         )
+        self._mount_voice()
         return self.app
+
+    def _mount_voice(self) -> None:
+        """Task 09 Part C.5: `/v1/realtime` on the same app and the same port.
+
+        Nothing is contacted here. `NemoSpeechWsEngine` dials
+        `stt-nemo-speech.service` when a client connects -- the brain opens no
+        CUDA context of its own (task 09 Part B) -- and `Qwen3TtsEngine` opens
+        its HTTP client on the first clause, so a brain with neither engine up
+        still serves `/robot` and answers `/health`.
+        """
+        voice: VoiceConfig = self.config.voice or VoiceConfig()
+        if not voice.enabled:
+            log.info("voice: gateway disabled (BRAIN_VOICE_ENABLED=0)")
+            return
+        from .gateway_voice import NemoSpeechWsEngine, Qwen3TtsEngine, mount_voice
+
+        voice.debug_frames = voice.debug_frames or self.config.debug_frames
+        self.stt = NemoSpeechWsEngine(
+            url=voice.stt_url,
+            language=voice.stt_language,
+            punctuation=voice.stt_punctuation,
+            connect_timeout=voice.stt_connect_timeout,
+        )
+        self.tts = Qwen3TtsEngine(
+            url=voice.tts_url,
+            voice=voice.tts_voice,
+            model=voice.tts_model,
+            sample_rate=voice.tts_sample_rate,
+        )
+        mount_voice(
+            self.app,
+            config=voice,
+            stt_engine=self.stt,
+            tts_engine=self.tts,
+            engine=self.engine,
+            hub=self.hub,
+            default_session_id=self.config.session_id,
+        )
+        log.info(
+            "voice: serving %s (drive_turns=%s, stt=%s, token=%s)",
+            voice.path,
+            voice.drive_turns,
+            voice.stt_url,
+            "set" if voice.token else "open",
+        )
 
     @contextlib.asynccontextmanager
     async def _lifespan(self, app: Any):
@@ -265,6 +327,13 @@ class Brain:
             "schema_version": self.store.schema_version if self.store else None,
             "prefix_tokens": self.aligned.tokens_after if self.aligned else None,
             "store_socket": str(self.store_server.path) if self.store_server else None,
+            "voice": {
+                "path": self.config.voice.path if self.config.voice else None,
+                "enabled": bool(self.config.voice and self.config.voice.enabled),
+                "drive_turns": bool(self.config.voice and self.config.voice.drive_turns),
+                "port": self.config.voice.port if self.config.voice else None,
+                "stt_url": self.config.voice.stt_url if self.config.voice else None,
+            },
         }
 
     async def stop(self) -> None:
@@ -275,6 +344,10 @@ class Brain:
         if self.engine is not None:
             with contextlib.suppress(Exception):
                 await self.engine.aclose()
+        for engine in (self.tts, self.stt):
+            if engine is not None:
+                with contextlib.suppress(Exception):
+                    await engine.aclose()
         if self.gateway is not None:
             with contextlib.suppress(Exception):
                 await self.gateway.aclose()
@@ -299,7 +372,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             "BRAIN_* name; see deploy/brain.env.example."
         ),
     )
-    parser.add_argument("--host", default=None, help=f"bind address (default {DEFAULT_HOST})")
+    parser.add_argument(
+        "--host",
+        default=None,
+        help=(
+            f"bind address, or several separated by commas -- one listening "
+            f"socket each (default {DEFAULT_HOST})"
+        ),
+    )
     parser.add_argument(
         "--port",
         type=int,
@@ -357,28 +437,82 @@ def config_from(args: argparse.Namespace) -> Config:
 
 
 async def serve(config: Config) -> None:
-    """Build everything, run uvicorn, tear everything down."""
+    """Build everything, run uvicorn, tear everything down.
+
+    One app, one process, and one listening socket per (host, port) pair: the
+    brain's port (the body contract's 18792) and the voice gateway's (the
+    voice contract's 18800, which is the Pi's `CORTEX_WS_URL` default), each
+    on every address `BRAIN_HOST` names. uvicorn takes them all as pre-bound
+    sockets, so there is one server, one event loop and one run engine behind
+    every one of them, and every route answers on all of them.
+
+    `BRAIN_HOST` is a **comma-separated list** (task 09, before Part D). The
+    robot reaches this box on the LAN address and everything else on it --
+    both `ExecStartPre` health barriers in `deploy/brain.service`,
+    `deploy/check-models.sh`, and Part E's tooling -- uses `127.0.0.1`, so
+    the deployed value is `127.0.0.1,10.0.0.44`: two explicit addresses
+    rather than `0.0.0.0`, which would also have published the brain on
+    `docker0` (172.17.0.1) and on every interface added later.
+    """
     import uvicorn
 
     brain = Brain(config)
     app = await brain.start()
-    server = uvicorn.Server(
-        uvicorn.Config(
-            app,
-            host=config.host,
-            port=config.port,
-            log_level=config.log_level.lower(),
-            access_log=False,
-            # "auto" rather than "websockets": uvicorn 0.52 deprecates the
-            # named implementation and will repoint it at websockets-sansio.
-            ws="auto",
-        )
+    hosts = _hosts(config.host)
+    uconfig = uvicorn.Config(
+        app,
+        host=hosts[0],
+        port=config.port,
+        log_level=config.log_level.lower(),
+        access_log=False,
+        # "auto" rather than "websockets": uvicorn 0.52 deprecates the
+        # named implementation and will repoint it at websockets-sansio.
+        ws="auto",
     )
-    log.info("brain: serving /robot on ws://%s:%d/robot", config.host, config.port)
+    server = uvicorn.Server(uconfig)
+    voice = config.voice
+    second = voice.port if voice and voice.enabled else 0
+    pairs = [(host, config.port) for host in hosts]
+    if second and second != config.port:
+        # `BRAIN_VOICE_HOST` overrides the list for the voice listener only;
+        # empty (the default) means the same addresses as `/robot`.
+        voice_hosts = _hosts(voice.host) if voice and voice.host else hosts
+        pairs += [(host, second) for host in voice_hosts]
+    sockets = [_bind(uvicorn, uconfig, host, port) for host, port in pairs]
+    log.info(
+        "brain: serving /robot%s on %s",
+        " and " + voice.path if voice and voice.enabled else "",
+        ", ".join(f"ws://{host}:{port}" for host, port in pairs),
+    )
     try:
-        await server.serve()
+        await server.serve(sockets=sockets)
     finally:
         await brain.stop()
+
+
+def _hosts(spec: str | None) -> list[str]:
+    """`BRAIN_HOST` as a list of bind addresses, `,`-separated.
+
+    One address is the ordinary case and reads exactly as it did before.
+    Several is what the robot needs: the LAN address for the Pi and
+    `127.0.0.1` for the unit's own health barriers, without `0.0.0.0`
+    publishing the brain on `docker0` as well.
+    """
+    found = [host.strip() for host in (spec or "").split(",") if host.strip()]
+    return found or [DEFAULT_HOST]
+
+
+def _bind(uvicorn: Any, uconfig: Any, host: str, port: int) -> Any:
+    """One listening socket for the same app, bound uvicorn's own way."""
+    other = uvicorn.Config(
+        uconfig.app,
+        host=host,
+        port=port,
+        log_level=uconfig.log_level,
+        access_log=False,
+        ws="auto",
+    )
+    return other.bind_socket()
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,0 +1,214 @@
+"""Voice protocol v1 frames, built in one place, plus the schema check.
+
+`docs/contracts/voice-protocol-v1.md` sections 4 and 5 and its schema. One
+builder per JSON frame the gateway may send or receive, so no `type` string
+is spelled twice, and `validate_out` / `validate_in` at the socket boundary
+when the app is built with `debug_frames=True` -- the same arrangement
+`brain/body/frames.py` uses for the body protocol.
+
+Two things the contract says that shape this module:
+
+* Every receiver on this wire reads fields with `.get` and a default, so the
+  schema's `required` list is "the fields the emitter always writes"
+  (schema description) rather than something a peer enforces. An outbound
+  frame that fails the schema is therefore *our* bug and raises; an inbound
+  one is the client's and is logged, matching `body/server.py`.
+* Binary frames are audio and carry no JSON, in either direction (contract
+  2.1, 2.2), so nothing here describes them.
+"""
+
+from __future__ import annotations
+
+import functools
+import json
+import pathlib
+from typing import Any
+
+Frame = dict[str, Any]
+
+#: The frozen schema, beside the contract it belongs to.
+SCHEMA_PATH = (
+    pathlib.Path(__file__).resolve().parents[4]
+    / "docs"
+    / "contracts"
+    / "voice-protocol-v1.schema.json"
+)
+
+#: Contract 1: rejected before `accept()`. Ambiguity 2 records that a client
+#: probably sees an HTTP 403 handshake failure instead of this code.
+UNAUTHORIZED_CLOSE_CODE = 4401
+#: Contract 1: after `accept()`, `engine_unavailable` then this close code.
+ENGINE_UNAVAILABLE_CLOSE_CODE = 4502
+
+#: Contract 5.8, "Codes seen in code". These four and no others.
+ERROR_ENGINE_UNAVAILABLE = "engine_unavailable"
+ERROR_TTS_UNAVAILABLE = "tts_unavailable"
+ERROR_TTS_BACKEND = "tts_backend"
+ERROR_STREAM_BEGIN_FAILED = "stream_begin_failed"
+ERROR_CODES = (
+    ERROR_ENGINE_UNAVAILABLE,
+    ERROR_TTS_UNAVAILABLE,
+    ERROR_TTS_BACKEND,
+    ERROR_STREAM_BEGIN_FAILED,
+)
+
+#: Contract 2.2: the down-path rate the TTS engine announces, and the format
+#: string the client resamples from. 24 kHz is the engine's native rate
+#: (decision 17, task 06 Part B), so nothing resamples on this side.
+TTS_SAMPLE_RATE = 24000
+TTS_FORMAT = "pcm16"
+#: Contract 2.2: 20 ms frames, "the last frame of an utterance may be shorter".
+TTS_FRAME_MS = 20
+
+#: Contract 2.1: the up-path is PCM16LE mono at this rate, undeclared on the
+#: wire. Nothing on this socket says so; the VAD and the STT engine assume it.
+STT_SAMPLE_RATE = 16000
+
+#: Contract 4: the client frames the dispatcher acts on. Anything else is
+#: ignored with no reply (`realtime.py:498-519`).
+CLIENT_TYPES = ("commit", "tts", "tts_cancel", "configure", "cancel")
+
+
+# --------------------------------------------------------------- server to client
+
+
+def partial(text: str) -> Frame:
+    """Contract 5.1. `text` is cumulative, the whole turn so far."""
+    return {"type": "partial", "text": text}
+
+
+def final(text: str) -> Frame:
+    """Contract 5.2, with the four diarization fields absent.
+
+    Task 09 Part C.1 and the contract both: the fields "are present together
+    only when the diarizer produced a result, and are absent otherwise", and
+    `DIAR_ENABLED` is off in this build (no diarizer is wired at all). The
+    schema's `dependentRequired` makes any partial set invalid, so absence is
+    the only correct shape, and a `null` `speaker_epoch` would fail its own
+    `type: string`. The nulls the brief asks for ride the *body* protocol
+    instead: `chat.send.speaker` and `.speaker_epoch` are typed
+    `["string","null"]` and this gateway sends them null.
+    """
+    return {"type": "final", "text": text}
+
+
+def turn_end() -> Frame:
+    """Contract 5.3: immediately after every `final`, same code path."""
+    return {"type": "turn_end"}
+
+
+def audio_start(sample_rate: int = TTS_SAMPLE_RATE, fmt: str = TTS_FORMAT) -> Frame:
+    """Contract 5.4: binary frames follow until `audio.end`/`audio.cancelled`."""
+    return {"type": "audio.start", "sample_rate": int(sample_rate), "format": fmt}
+
+
+def audio_end() -> Frame:
+    """Contract 5.5: one per clause that started, including after a failure."""
+    return {"type": "audio.end"}
+
+
+def audio_cancelled() -> Frame:
+    """Contract 5.6: only for a clause that had already sent `audio.start`."""
+    return {"type": "audio.cancelled"}
+
+
+def barge_in() -> Frame:
+    """Contract 5.7. Emitted only when this session both hears an onset and
+    is speaking, which the Pi's two-socket topology makes impossible
+    (contract 2.3, ambiguity 11). Built here because the wire has it."""
+    return {"type": "barge_in"}
+
+
+def error(code: str, message: str, status: int | None = None) -> Frame:
+    """Contract 5.8. `status` only on a `tts_backend` from a non-200 reply."""
+    frame: Frame = {"type": "error", "error": code, "message": message}
+    if status is not None:
+        frame["status"] = int(status)
+    return frame
+
+
+# --------------------------------------------------------------- client to server
+
+
+def commit() -> Frame:
+    """Contract 4.1. The Pi never sends it; the schema and the tests do."""
+    return {"type": "commit"}
+
+
+def tts(text: str, flush: bool = True, instructions: str | None = None) -> Frame:
+    """Contract 4.2, as the Pi emits it: one clause, `flush: true`, and
+    `instructions` present only when non-empty."""
+    frame: Frame = {"type": "tts", "text": text, "flush": bool(flush)}
+    if instructions:
+        frame["instructions"] = instructions
+    return frame
+
+
+def tts_cancel() -> Frame:
+    """Contract 4.3."""
+    return {"type": "tts_cancel"}
+
+
+# ------------------------------------------------------------------- validation
+
+
+class FrameSchemaError(ValueError):
+    """A frame that does not match `voice-protocol-v1.schema.json`."""
+
+
+@functools.lru_cache(maxsize=1)
+def _schema() -> dict[str, Any] | None:
+    try:
+        return json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    except OSError:
+        return None
+
+
+@functools.lru_cache(maxsize=1)
+def _validators() -> tuple[Any, Any, Any] | None:
+    """(root, clientToServer, serverToClient), or None when unavailable.
+
+    `jsonschema` is a dev dependency: the brain does not import it at run
+    time unless `debug_frames` is on, and a missing library degrades to no
+    checking rather than refusing to serve.
+    """
+    schema = _schema()
+    if schema is None:
+        return None
+    try:
+        import jsonschema
+    except ImportError:
+        return None
+    defs = {"$defs": schema["$defs"]}
+    return (
+        jsonschema.Draft202012Validator(schema),
+        jsonschema.Draft202012Validator({**schema["$defs"]["clientToServer"], **defs}),
+        jsonschema.Draft202012Validator({**schema["$defs"]["serverToClient"], **defs}),
+    )
+
+
+def schema_available() -> bool:
+    return _validators() is not None
+
+
+def _validate(frame: Frame, *, direction: str) -> None:
+    validators = _validators()
+    if validators is None:
+        return
+    root, to_server, to_client = validators
+    validator = to_client if direction == "out" else to_server
+    try:
+        root.validate(frame)
+        validator.validate(frame)
+    except Exception as exc:  # jsonschema.ValidationError, kept off the import path
+        raise FrameSchemaError(f"{direction} frame {frame!r}: {exc}") from exc
+
+
+def validate_out(frame: Frame) -> None:
+    """Raise on a frame the gateway is about to send. Ours to get right."""
+    _validate(frame, direction="out")
+
+
+def validate_in(frame: Frame) -> None:
+    """Raise on a frame the client sent. The caller logs and carries on."""
+    _validate(frame, direction="in")

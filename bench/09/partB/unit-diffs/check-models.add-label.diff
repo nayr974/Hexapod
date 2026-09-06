@@ -1,0 +1,81 @@
+--- a/check-models.sh.orig  (pre-task-09 copy)	2026-09-06 04:45:01.638712897 +0000
++++ deploy/check-models.sh	2026-09-06 04:45:51.598136747 +0000
+@@ -8,6 +8,8 @@
+ #   deploy/check-models.sh --full       + sha256 over every file (~20 s, 35 GiB)
+ #   deploy/check-models.sh --lock PATH  check a different lock file
+ #   deploy/check-models.sh --quiet      only print misses and the summary
++#   deploy/check-models.sh --label PRE  only the lock lines whose label starts
++#                                       with PRE (e.g. --label stt-)
+ #
+ # Exit status:
+ #   0  every required file present and correct
+@@ -17,6 +19,12 @@
+ # Files marked 'opt' in the lock (row 3b's tokeniser repo, which no unit
+ # references) warn on a miss and do not change the exit status.
+ #
++# --label (task 09) is for a unit that wants only its own precondition, not the
++# whole box's: deploy/stt-nemo-speech.service runs `--quiet --label stt-` as an
++# ExecStartPre, so a missing Tier A weight does not stop the microphone and a
++# swapped STT checkpoint does. A prefix that selects NOTHING is a failure, not
++# a pass -- it means the caller and the lock disagree about what is in it.
++#
+ # Size-only is the default on purpose: it catches the failures that actually
+ # happen to a HF cache -- a deleted snapshot, a dangling symlink, a truncated
+ # download -- in milliseconds, so a unit can afford to run it every start.
+@@ -28,14 +36,16 @@
+ lock="$here/models.lock"
+ full=0
+ quiet=0
++want_label=""
+ 
+ while [ $# -gt 0 ]; do
+     case "$1" in
+         --full)  full=1; shift ;;
+         --quiet) quiet=1; shift ;;
+         --lock)  lock="${2:?--lock needs a path}"; shift 2 ;;
++        --label) want_label="${2:?--label needs a prefix}"; shift 2 ;;
+         -h|--help)
+-            sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
++            sed -n '2,35p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+             exit 0 ;;
+         *) echo "check-models: unknown argument: $1 (try --help)" >&2; exit 2 ;;
+     esac
+@@ -55,6 +65,15 @@
+ # Fields: path sha256 size req label rel blob
+ while IFS=$'\t' read -r path sha size req label rel _blob; do
+     case "$path" in ''|'#'*) continue ;; esac
++    # --label: keep only the lock lines whose label column starts with the
++    # requested prefix. `$label` below is the LOCK's field (the read above
++    # names it), so the option is held in `$want_label`.
++    if [ -n "$want_label" ]; then
++        case "$label" in
++            "$want_label"*) : ;;
++            *) continue ;;
++        esac
++    fi
+     checked=$((checked + 1))
+ 
+     if [ "$req" = "req" ]; then lvl="FAIL"; else lvl="WARN"; fi
+@@ -96,13 +115,21 @@
+ elapsed=$(awk -v a="$start" -v b="$end" 'BEGIN{printf "%.2f", b-a}')
+ 
+ if [ "$checked" -eq 0 ]; then
++    if [ -n "$want_label" ]; then
++        echo "check-models: FAIL: no line in $lock has a label starting with" >&2
++        echo "check-models: FAIL: '$want_label'. The caller and the lock disagree" >&2
++        echo "check-models: FAIL: about what is in it; regenerate with" >&2
++        echo "check-models: FAIL: deploy/gen-models-lock.py." >&2
++        exit 1
++    fi
+     echo "check-models: FAIL: $lock has no file lines" >&2
+     exit 2
+ fi
+ 
+ mode=$([ "$full" -eq 1 ] && echo "size + sha256" || echo "size only")
++scope=$([ -n "$want_label" ] && echo ", label=$want_label*" || echo "")
+ say "check-models: $ok/$checked files OK ($mode), $(awk -v b="$bytes" \
+-    'BEGIN{printf "%.2f", b/1073741824}') GiB, ${elapsed} s, lock=$lock"
++    'BEGIN{printf "%.2f", b/1073741824}') GiB, ${elapsed} s, lock=$lock$scope"
+ 
+ if [ "$warned" -gt 0 ]; then
+     say "check-models: $warned optional file(s) missing -- not a failure"

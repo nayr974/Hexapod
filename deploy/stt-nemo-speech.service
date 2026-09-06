@@ -1,0 +1,459 @@
+# STT: NVIDIA NeMo-Speech.cpp serving the cache-aware streaming English
+# recogniser on :18801, for gx10-1.
+#
+# ==================== TESTED 2026-09-06 ========================
+# TESTED 2026-09-06 -- cold start 2 s, log bench/09/partB/20-cold-start-stt.txt
+#
+# Written and started in task 09 Part B. Installed as a USER unit under linger
+# beside the three engine units, started for real by `systemctl --user start`,
+# reached /health 200, transcribed over the WebSocket, and was enabled at
+# 04:53:05Z. NOTHING IN THIS UNIT HAD TO CHANGE TO START: it reached /health
+# 200 on the first attempt, with no edit of any kind, and `systemd-analyze
+# --user verify` was silent on it.
+#   first start, chain live      2 s   (20-cold-start-stt.txt)
+#   stop -> start, chain live    2 s   (22-unit-ws-and-restart.txt)
+# Both are `systemctl --user start` to /health 200 measured at 1 Hz from a
+# single t0 by bench/09/partB/wait_health.sh -- task 07 Part A's instrument.
+# `systemctl --user stop` returned in under a second and released the port and
+# the 1,094 MiB immediately. NRestarts=0 across both.
+#
+# THE PAGE-CACHE DROP WAS LOAD-BEARING ON THE FIRST START AND THE NUMBER SAYS
+# SO. The 1 Hz sampler beside the start (20-memfree-stt.tsv) caught MemFree at
+# **2.26 GiB** the second before the drop ran and 13.34 GiB the second after --
+# the drop turned 68.4 GiB of clean page cache into 12.6 GiB of MemFree in
+# under a second, and the CUDA context was created in that window. 2.26 GiB is
+# INSIDE the band where task 07 Part A watched the TTS container die of
+# `cuDevicePrimaryCtxRetain` OOM three times (1.06-1.51 GiB failed, 2.57 GiB
+# succeeded). Do not remove ExecStartPre 4.
+#
+# Records: bench/09/partB/ (10-smoke-serve.txt, 11-ws-probe.txt,
+# 12-ws-two-turns.txt, 13-batching-ab.txt, 20-cold-start-stt.txt,
+# 20-memfree-stt.tsv, 22-unit-ws-and-restart.txt, 23-enable-stt.txt) and
+# docs/results/09-voice-gateway-and-robot-deploy.md Part B.
+# =================================================================
+#
+# ============ WHY THIS UNIT IS A SERVER AND NOT A LIBRARY ========
+# Task 04 drove this engine IN-PROCESS through its C ABI
+# (lib/libnemo_speech_asr_c.so.1, bench/04/adapters/nemo_speech.py) and
+# bench/04/engines/nemo_speech/BUILD.md §6 records "No `serve` / websocket
+# path" as one of the things that task did not do. It exists anyway:
+#
+#   $ bin/nemo-speech doctor
+#   Features: asr backend_cuda diarization http integrated_vad model_pull
+#             punctuation realtime_websocket speech_translation translation tts
+#   $ bin/nemo-speech serve --help
+#   Start the local speech HTTP API and browser playground.
+#             Realtime ASR: WebSocket /v1/realtime
+#
+# and it was exercised end to end before this unit was written
+# (bench/09/partB/10-smoke-serve.txt, 11-ws-probe.txt, 12-ws-two-turns.txt).
+# So the STT engine on this box IS a server, this unit runs it, and the voice
+# gateway reaches it over loopback rather than loading a CUDA context of its
+# own inside the brain process. That is the whole reason to prefer the server:
+# ONE CUDA CONTEXT, OWNED BY SYSTEMD. Task 04 Finding 6 / task 07 Part A price
+# a context on this layout at +0.03-0.07 s of interactive TTFT and, worse, make
+# context *creation* the thing that fails when page cache is high. A gateway
+# that dlopen()s the C ABI inside brain.service would create that context
+# whenever the brain restarts, with no page-cache drop in front of it and no
+# barrier behind it. This unit puts the drop and the barrier where they belong.
+#
+# WHAT IS GIVEN UP by not using the C ABI, measured, not assumed:
+#   * final latency 0.015 s (server, batching off) vs 0.013-0.015 s
+#     (in-process, task 04 §5.1) -- no cost, PROVIDED batching is off; see THE
+#     BATCHING FLAG below, because the serve DEFAULT costs 37 ms.
+#   * `delta` events are INCREMENTAL fragments, not the cumulative hypothesis
+#     the C ABI returns and the voice contract's `partial` field wants. The
+#     gateway accumulates. See HOW THE GATEWAY TALKS TO THIS UNIT.
+#   * `nemo_speech_asr_stream_force_endpoint` (latch an EOU on the caller's
+#     command) has no WebSocket equivalent. Nothing needs it: the gateway is
+#     the endpointer of record (docs/rules/voice-gateway.md §1) and closes a
+#     turn with `input_audio_buffer.commit`.
+# =================================================================
+#
+# =============== HOW THE GATEWAY TALKS TO THIS UNIT ==============
+# THIS IS THE HANDOFF TO TASK 09 PART C. Everything here was observed on this
+# box on 2026-09-06 against this exact unit; the reference is the tarball's own
+# share/doc/nemo-speech/docs/api.md §"WebSocket /v1/realtime".
+#
+#   ws://127.0.0.1:18801/v1/realtime        (alias: /v1/audio/transcriptions/realtime)
+#
+# NOTE THE COLLISION OF NAMES: the gateway serves the Pi on `/v1/realtime` too
+# (the Pi's CORTEX_WS_URL default is ws://<host>:18800/v1/realtime,
+# docs/results/07-phase2-box-kickoff.md). Same path, different port, different
+# protocol. :18800 is the gateway's, :18801 is this engine's.
+#
+# Up-path, in order:
+#   1. connect. The server sends {"type":"session.created"} immediately.
+#   2. OPTIONALLY one {"type":"session.update","session":{...}} JSON event,
+#      BEFORE the first audio frame (it is rejected once audio has started).
+#      Fields used here: sample_rate (16000), automatic_punctuation (default
+#      true), word_timestamps, verbatim, profanity_filter, endpointing_ms,
+#      speech_contexts. Answered with {"type":"session.updated"}.
+#      LEAVE endpointing_ms ALONE -- see THE ENDPOINTER, below.
+#   3. binary little-endian PCM16 frames, mono, 16 kHz. The gateway's up-path
+#      from the Pi is already exactly this (docs/contracts/voice-protocol-v1.md),
+#      so frames are relayed, not transcoded. Base64 in
+#      `input_audio_buffer.append` also works and is slower; do not use it.
+#   4. {"type":"input_audio_buffer.commit"} to close the turn.
+#   5. {"type":"input_audio_buffer.clear"} or {"type":"response.cancel"}
+#      discards buffered audio; answered with `input_audio_buffer.cleared`.
+#
+# Down-path events, all JSON:
+#   conversation.item.input_audio_transcription.delta       -> a PARTIAL
+#   conversation.item.input_audio_transcription.completed   -> the FINAL
+#   input_audio_buffer.committed / .cleared / session.created / .updated / error
+#
+# THREE THINGS THE GATEWAY MUST GET RIGHT, each measured:
+#
+#   a. `delta` IS INCREMENTAL. On 1089-134686-0006.wav the deltas arrive as
+#      'The', '', '', ' dull', '', ' light', ... ' wid', 'en', 'ing', ' tail'
+#      -- fragments, often EMPTY, that concatenate to the transcript. The
+#      contract's `partial` is CUMULATIVE, so the gateway keeps a running
+#      string per turn, appends every delta, and emits a `partial` only when
+#      the string actually grew. Empty deltas are the common case (122 deltas,
+#      ~35 non-empty, on a 10.55 s clip) and must not be forwarded: the rules'
+#      turn-end path 5 re-arms its 2.0 s stall timer on WORD GROWTH only
+#      (docs/rules/voice-gateway.md §1, `_note_partial`), and forwarding empty
+#      partials would either never grow the high-water word count or churn it.
+#      Reset the accumulator on `.completed`. Measured: 11-ws-probe.txt.
+#
+#   b. THE FINAL COMES ONLY IN REPLY TO `commit`, which is exactly the shape
+#      cortex's engine contract already has ("the engine emits {final} only in
+#      reply to {commit}", docs/rules/voice-gateway.md §1). Measured on this
+#      unit: the `.completed` event lands 0.015 s after the commit is sent and
+#      0.015 s after the last audio frame, with `input_audio_buffer.committed`
+#      immediately after it. The rules' COMMIT_TIMEOUT_S watchdog (3.0 s) has
+#      two orders of margin over that; it is still needed, because a wedged
+#      socket is what it is for.
+#
+#   c. ONE SOCKET SURVIVES MANY TURNS. Feed, commit, read the final, keep
+#      feeding, commit again -- no reconnect, and the second turn's transcript
+#      carries nothing of the first (bench/09/partB/12-ws-two-turns.txt:
+#      5.82 s turn final in 0.051 s, then an 11.64 s turn final in 0.089 s on
+#      the same socket, both clean). So it is ONE STT SOCKET PER GATEWAY
+#      SESSION, opened when the Pi binds and closed when it goes, which is what
+#      task 09 Part C.2 asks for ("one session per socket").
+#
+# Latency to budget with, from 11-ws-probe.txt (batching off, real-time feed,
+# 80 ms chunks, the two vLLM tiers and the TTS container up):
+#   partial lag behind the audio it covers   p50 0.134 s  p95 0.136 s  (n=122)
+#   final after end of speech                0.015 s
+# The 0.134 s is the encoder's own step, not the socket: the engine reports
+# `step=160ms` and a cache-aware right context of 1. In-process (task 04 §5.1)
+# the same partials measured ~0 s because the C ABI returns the interim
+# synchronously inside the same feed() call and the harness stamped it there;
+# the audio it covers is the same audio. Do not read the two numbers as a
+# regression.
+#
+# NOT AVAILABLE HERE, and the gateway must not wait for it: an `eou_hint`.
+# See THE ENDPOINTER.
+# =================================================================
+#
+# ==================== THE MODEL, AND ONLY ONE ====================
+# `nvidia/nemotron-speech-streaming-en-0.6b` @ ebe59e5a817142986528bbbee5dba8db7b38ed50,
+# nemotron-speech-streaming-en-0.6b.q8_0.gguf, 699,872,960 B,
+# sha256 d9a01898d2a611c8764e23a1c2f45e70bbd5a425dc4de93692ac951dd603812d,
+# NVIDIA Open Model License. This is the checkpoint RRRobot actually streams and
+# the one docs/results/04-stt-bakeoff.md Part E recommends the runtime for:
+# 3.29 % WER against the baseline's 4.53 % on LibriSpeech under-8 s, and
+# 5.79 % against 9.59 % in the 1-3 m far-field cells the robot is spoken to in.
+# Pinned in deploy/models.md and deploy/models.lock (label `stt-en-stream`);
+# the ExecStartPre below refuses to start if the file on disk is not it.
+#
+# THE SERVER LOADS EXACTLY ONE ASR MODEL. `--asr-model` is singular and
+# `/v1/audio/transcriptions` uses "its one loaded ASR model" (the tarball's
+# api.md). So THERE IS NO TDT RESCORING PATH IN THIS UNIT.
+# `nvidia/parakeet-tdt-0.6b-v3` @ 541d1f99c6b0c3cd0b11a95167540bb8edefd82b is on
+# this disk, pinned, and locked as OPTIONAL, because task 04 §5.2 measured it
+# (55 ms and 28 ms finals on 11.64 s and 5.82 s clips, RTF 0.005) and RRRobot
+# bounds a rescore at PARAKEET_RESCORE_TIMEOUT_S=2.5. If a rescore is ever
+# wanted, it is a SECOND instance of this unit on a second port with
+# --asr-model pointed at the TDT gguf, and it costs one more CUDA context.
+# It is not wired up and nothing depends on it today.
+# `nvidia/nemotron-3.5-asr-streaming-0.6b` @ 1c8deaecc64b91f034d73e08dd8b64625eb3395d
+# is also on the disk (task 04 pulled it as the multilingual stand-in); it is
+# NOT locked and NOT used -- Part E's recommendation is the English checkpoint.
+# =================================================================
+#
+# ==================== THE ENDPOINTER =============================
+# `asr.endpointing.enable` is FALSE and stays false. That is the tarball's own
+# default, so nothing is passed on the command line to hold it there, and this
+# block is why no one should add one.
+#
+# Task 04 measured what turning it on does (BUILD.md §5.5, Part E): the 800 ms
+# token-silence rule fired on 99 of 200 utterances at -5.866 s p50 / -1.231 s
+# p95 relative to end of speech and NEVER ONCE AFTER IT -- on continuous speech
+# an 800 ms silence rule measures the longest internal pause, not the end of
+# the turn. And it costs transcript: WER 2.68 % -> 5.30 % on the full set,
+# deletions 11 -> 75, because each cut restarts the RNN-T state and the word
+# straddling the boundary is lost. At 200 ms on the smoke set it was 0 % ->
+# 16.67 %.
+#
+# So this engine emits NO end-of-utterance vote, by choice. The gateway is the
+# endpointer of record (docs/rules/voice-gateway.md §1, carried from
+# cortex/app/realtime.py:3) and closes turns with `commit`; its `engine_eou`
+# vote (rules §1 path 2, EOU_GRACE_S) has no source in this runtime and is a
+# stub, exactly as task 09 Part C.3 already says. `session.update`'s
+# `endpointing_ms` field is the per-socket version of the same knob and is
+# subject to the same finding: do not send it.
+# =================================================================
+#
+# ==================== THE BATCHING FLAG ==========================
+# `--asr.batching.enabled=false` is the ONE non-default on the ExecStart line
+# and it is worth 37 ms of every turn.
+#
+# The tarball's own config/asr.example.yaml says of `asr.batching.enabled`:
+# "nemo-speech serve default; disable to minimize single-request latency"
+# (max_batch_size 1024, max_queue_delay_us 5000). This box serves ONE robot,
+# ONE stream at a time. Measured A/B on the same 10.55 s clip, same server
+# binary, same model, same real-time 80 ms feed, minutes apart
+# (bench/09/partB/13-batching-ab.txt, baseline in 11-ws-probe.txt):
+#
+#   batching   final after end of speech   partial lag p50 / p95   transcript
+#   on (dflt)  0.052 s                     0.134 / 0.138 s         identical
+#   off        0.015 s                     0.134 / 0.136 s         identical
+#
+# 0.015 s is task 04 §5.1's in-process number (0.010-0.015 s) reproduced over
+# the socket, so this flag is what makes the server cost nothing against the
+# library. It buys 37 ms straight off end-of-speech-to-first-audio, which is
+# the number task 09 Part D reports. It is not a tuning experiment on top of a
+# baseline; it is the setting that RESTORES the measured baseline.
+# Everything else is a default: batching's other keys, streaming
+# (chunk_size 0.16, rnnt_right_context 1 -- the `left=70 center=1 right=1
+# step=160ms` task 04 measured), decoder greedy, no VAD model, no PnC model,
+# no ITN, no diarizer, --threads 4, --max-upload-mb 512, timeouts 30 s.
+# =================================================================
+#
+# ================== START ORDER AND THE BARRIER ==================
+# The chain is tier-a (:8000) -> tier-b (:8004) -> tts (:8013) -> THIS (:18801)
+# -> brain (:18792), each gated on the previous one's /health. This unit is
+# fourth. Task 09 Part B.1 asks for it "ordered after the TTS unit with a
+# readiness barrier", and the barrier is written exactly as the one in
+# tts-qwen3-vc.service and brain.service with the port moved to 8013:
+# `-m 2` per probe, one probe a second, 600 tries, nothing depending on `$i`
+# surviving systemd's own expansion, and a timeout that is a refusal to start
+# rather than a slow start.
+#
+# WHY THIS ENGINE WAITS FOR THE OTHER THREE AT ALL, since STT is on the
+# up-path and needs none of them: because of the page-cache drop below and
+# nothing else. Tier A and Tier B read ~31 GB of checkpoints and the TTS
+# container reads another 4.2 GB; on GB10 that lands in Cached, MemFree
+# collapses, and the NEXT CUDA context is the one that fails to create (task 04
+# Finding 6, bench/05 §6, and three real OOM deaths of the TTS container in
+# task 07 Part A). Starting after all three means the drop happens when the
+# cache is full and stays dropped while this context is created. Starting
+# before them would put this engine's context first and safe, but would then
+# make it the cache that has to be dropped for everything else.
+#
+# Requires= is deliberately NOT set. tier-b ships its Requires=tier-a commented
+# out and brain.service sets none, for the same reason: ordering yes, coupling
+# no. A TTS restart must not take the microphone down with it -- STT is the
+# up-path and TTS is the down-path, and a robot that can hear but not speak is
+# less broken than one that can do neither.
+# =================================================================
+#
+# ================== WHERE THIS UNIT LOGS =========================
+# The same place and the same way as the four units beside it:
+#     tail -f ~/.local/state/hexapod/log/stt-nemo-speech.log
+# systemd's own lines about the unit are still in
+# `journalctl --user -u stt-nemo-speech -f`.
+#
+# %h EXPANDS TO /home/ryan IN A UNIT FILE (verified on this box in task 07,
+# bench/07/logs/partA/40-enable-and-logging.md; `systemd-run --user -p
+# StandardOutput=append:%h/...` does NOT expand it, so do not test it that way).
+#
+# THE DIRECTORY MUST ALREADY EXIST. systemd opens the stdout file BEFORE it
+# runs the first ExecStartPre, so the mkdir below CANNOT create its own log
+# directory; with it missing the first Exec line dies with status=209/STDOUT
+# (measured in task 07 on the TTS unit). The mkdir is kept because it
+# re-creates the directory for every Exec line after the first and states the
+# dependency in the unit itself -- it is not a guard. If
+# ~/.local/state/hexapod/log is ever deleted, `mkdir -p` it once.
+#
+# `append:` NEVER TRUNCATES and nothing here rotates it. `--access-log` is NOT
+# passed, so the file gets one line per session and the `[asr]` banner, not one
+# line per request; the smoke run used it and its output is in
+# bench/09/partB/10-smoke-server.log.
+# =================================================================
+
+[Unit]
+Description=STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod)
+Documentation=file:///home/ryan/Repos/Hexapod/bench/04/engines/nemo_speech/BUILD.md
+Documentation=file:///home/ryan/Repos/Hexapod/docs/results/04-stt-bakeoff.md
+Documentation=file:///home/ryan/Repos/Hexapod/docs/rules/voice-gateway.md
+Documentation=file:///home/ryan/Repos/Hexapod/deploy/models.md
+Documentation=file:///home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/share/doc/nemo-speech/docs/api.md
+After=network.target tier-a-vllm.service tier-b-vllm.service tts-qwen3-vc.service
+Wants=network.target
+# No Requires=. See START ORDER AND THE BARRIER in the header.
+
+[Service]
+Type=simple
+
+# For a SYSTEM unit, uncomment these two. For a user unit, leave them out.
+#User=ryan
+#Group=ryan
+
+WorkingDirectory=/home/ryan
+
+# The binary resolves every library it needs out of its own tree through
+# RUNPATH=$ORIGIN:$ORIGIN/../lib -- 14 bundled .so files including a CUDA 13
+# runtime and NVIDIA's cuBLAS shim; the only host libraries are glibc, libgomp's
+# host pieces and the driver's libcuda.so.1 (BUILD.md §1.3, zero `not found`
+# lines). So NO LD_LIBRARY_PATH is set here on purpose: setting one would be a
+# way to load somebody else's ggml.
+#
+# NEMO_SPEECH_MODEL_DIR is where `nemo-speech pull` and indexed model NAMES
+# resolve. --asr-model below names an absolute path instead, so this is only
+# for a `nemo-speech model`/`pull` run by hand with the same environment.
+Environment=NEMO_SPEECH_MODEL_DIR=/home/ryan/build/nemo-speech/models
+# The engine keys can also come from the environment as NEMO_SPEECH_<KEY>
+# (dots and dashes to underscores, uppercased). Nothing is set that way here:
+# the ExecStart is the one place a setting is written.
+
+# 1. The log directory, first in the chain. See WHERE THIS UNIT LOGS.
+ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
+
+# 2. THE MODEL PIN, the analogue of the TTS unit's image-id check. Every file
+#    in deploy/models.lock whose label starts with `stt-` must be present and
+#    the right size, or this unit refuses to start rather than serving a
+#    checkpoint nobody measured. Size-only, so it costs milliseconds; run
+#    `deploy/check-models.sh --full --label stt-` by hand for the hashes.
+ExecStartPre=/home/ryan/Repos/Hexapod/deploy/check-models.sh --quiet --label stt-
+
+# 3. The start-order barrier on the TTS engine, :8013 -- the last engine in the
+#    chain, which already waits on Tier B, which waits on Tier A. See START
+#    ORDER AND THE BARRIER.
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 600); do curl -sf -m 2 http://127.0.0.1:8013/health >/dev/null && exit 0; sleep 1; done; echo "tts on :8013 did not become healthy in 600 s; refusing to start the STT engine (see the start-order comment in this unit)" >&2; exit 1'
+
+# 4. THE PAGE-CACHE DROP, LAST IN THE CHAIN ON PURPOSE, exactly as
+#    tts-qwen3-vc.service does it and for exactly the same reason: on GB10
+#    CUDA's free figure follows MemFree and reclaimable page cache is NOT
+#    available to a new context (task 04 Finding 6, bench/05 §6, and the three
+#    CUDA-context OOM deaths of the TTS container in task 07 Part A). The drop
+#    is only worth anything in the seconds before the context is created, so it
+#    must come AFTER the barrier, not before it.
+#    Two paths: the HF hub blob store (what the two tiers and the TTS container
+#    just read) and this engine's own model directory, so a RESTART of this
+#    unit also drops the 0.7 GB gguf it read last time. `-` because a failed
+#    drop must not stop the engine: this is a precondition improver, not a
+#    guard. /usr/bin/python3 is the system interpreter deliberately -- the
+#    script imports `os` and nothing else and must not depend on a venv.
+#    Measured here, 2026-09-06: MemFree 10.0 -> 14.2 GiB, Cached 8.3 -> 4.0 GiB,
+#    in 0.07 s (bench/09/partB/10-smoke-serve.txt).
+ExecStartPre=-/usr/bin/python3 /home/ryan/Repos/Hexapod/deploy/drop-pagecache.py /home/ryan/.cache/huggingface/hub /home/ryan/build/nemo-speech/models
+
+# ===================== THE RUN LINE =============================
+#   serve                     the HTTP + WebSocket server. `--help` and
+#                             `doctor`'s feature list are quoted in the header.
+#   --host 127.0.0.1          loopback only. The gateway is on this box. The
+#                             tarball's server.md is explicit that remote
+#                             access means --host 0.0.0.0 WITH TLS and an API
+#                             key, and TLS needs a source build
+#                             (NEMO_SPEECH_HTTP_TLS=ON) this prebuilt release
+#                             does not have. So: loopback, and no --api-key,
+#                             because there is nothing to protect a loopback
+#                             socket from that a key would help with.
+#   --port 18801              see THE PORT, below.
+#   --no-ui                   the bundled browser playground is off. It needs
+#                             no network and ships no CDN assets, but this is a
+#                             robot's microphone, not a demo.
+#   --asr-model <abs path>    the pinned revision directory, named outright.
+#                             An indexed name would resolve through
+#                             NEMO_SPEECH_MODEL_DIR and hide the revision.
+#   --device cuda:0           explicit. `auto` would also pick the GB10, but a
+#                             unit should not decide that at boot.
+#   --asr.batching.enabled=false   see THE BATCHING FLAG. Worth 37 ms a turn.
+# No --endpointing (see THE ENDPOINTER), no --vad-model, no --pnc-model, no
+# --diar-model, no --tts-model: this unit is ASR and nothing else, and
+# `/v1/models` confirms it answers with capabilities ["asr"] only.
+#
+# THE PORT. 18801. Nothing in docs/contracts/ names an STT port, so it is
+# chosen here and recorded: :18800 is the PI'S port -- CORTEX_WS_URL defaults
+# to ws://<host>:18800/v1/realtime (robot/src/rrrobot/config.py:28, quoted in
+# docs/results/07-phase2-box-kickoff.md) and task 09 Part C's gateway serves
+# that. :18801 is the next port up, was free on this box when task 07 probed it
+# from the robot, and keeps the engine and the gateway one digit apart in every
+# log. :18792 is the brain's /robot socket.
+# ================================================================
+ExecStart=/home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech serve \
+    --host 127.0.0.1 \
+    --port 18801 \
+    --no-ui \
+    --asr-model /home/ryan/build/nemo-speech/models/nvidia/nemotron-speech-streaming-en-0.6b/ebe59e5a817142986528bbbee5dba8db7b38ed50/nemotron-speech-streaming-en-0.6b.q8_0.gguf \
+    --device cuda:0 \
+    --asr.batching.enabled=false
+
+Restart=on-failure
+RestartSec=15s
+
+# Measured on this box, 2026-09-06: **2 s** from `systemctl --user start` to
+# /health 200 with the chain already up, twice (a first start and a
+# stop/start). The four ExecStartPre lines (mkdir, the 20-line model check at
+# 0.03 s, one barrier probe against an already-healthy :8013, and the
+# page-cache drop) and the engine's own start all fit inside those 2 s; they
+# were not timed separately. The engine loads the 0.67 GiB gguf, creates its
+# context, JITs the cuBLAS
+# shim's compute_80 PTX on sm_121 and warms up in the rest (BUILD.md §1.2 and
+# §5.1: 0.249 s to create the recognizer in-process, plus the lazy first-chunk
+# warmup). This is by far the cheapest unit in the chain -- Tier A is 178-222 s,
+# Tier B ~100 s warm, the TTS container 34 s. 120 s is a 60x margin on it.
+# systemd charges the ExecStartPre chain to the SAME clock and the TTS barrier
+# above can legitimately burn its full 600 s, so:
+#     600 s (barrier) + 120 s (engine, 12 s measured) = 720 s
+# Lower this only together with the 600 in the barrier.
+TimeoutStartSec=720
+TimeoutStopSec=60
+
+# SIGTERM is the stop: server.md says "SIGINT/SIGTERM stops HTTP admission and
+# releases loaded models". Measured by hand before this unit was written -- the
+# process logged "serve session finished", :18801 was free and the 1,134 MiB of
+# device memory was back within 4 s (bench/09/partB/10-smoke-serve.txt).
+# One process, no workers, but control-group kill matches the units beside it.
+KillMode=control-group
+KillSignal=SIGTERM
+
+# 1,094 MiB of unified memory under systemd, measured beside Tier A
+# (58,925 MiB), Tier B (22,292 MiB) and the TTS container (6,017 MiB), on both
+# starts. Task 04 §5.4 measured 1,096 MiB for the same model through the C ABI
+# in a python3 process, so the server costs the same to two significant
+# figures. (The hand-started smoke read 1,134 MiB; that one had batching on.)
+# Host cost is below `free -h`'s resolution; MemFree moved 13.60 -> 14.93 GiB
+# when it stopped, which is the device allocation coming back out of the
+# unified pool.
+#
+# OOMScoreAdjust=0, the TTS unit's value, not the engines' -100, and the
+# reasoning is the TTS unit's turned around: a robot that can speak but not
+# hear is as broken as one that can hear but not speak, and both are less
+# important than the brain that would be doing the speaking. Review before
+# changing.
+OOMScoreAdjust=0
+
+# See WHERE THIS UNIT LOGS. The directory must exist before the unit starts.
+StandardOutput=append:%h/.local/state/hexapod/log/stt-nemo-speech.log
+StandardError=append:%h/.local/state/hexapod/log/stt-nemo-speech.log
+
+[Install]
+WantedBy=default.target
+
+# ================= WHAT THIS UNIT DOES NOT DO ====================
+# * No TDT rescoring. One loaded ASR model per server; see THE MODEL.
+# * No diarization. `doctor` reports the feature and
+#   diar_streaming_sortformer_4spk-v2 is indexed and pullable, but task 09's
+#   Out of scope names diarization and the contract says the `speaker` and
+#   `speaker_epoch` fields are null.
+# * No VAD. `--vad-model` would load a Silero GGUF for FEATURE MASKING inside
+#   this engine; the gateway's Silero (docs/rules/voice-gateway.md §3, ONNX on
+#   CPU, 512-sample window) is a different thing in a different process and is
+#   the one the turn-end rules vote on. Do not confuse them.
+# * No punctuation or ITN model. `automatic_punctuation` defaults true and the
+#   transcripts measured here come back cased and punctuated from the model's
+#   own head; --pnc-model would add a separate one.
+# * No network at run time. `nemo-speech pull` is the only thing that fetches,
+#   and it is not on this line. HF_HUB_OFFLINE has no meaning for this engine:
+#   it is not a transformers process.
+# * No health check after start. Type=simple means systemd calls this started
+#   the moment it forks; /health answers a few seconds later. Anything that
+#   needs it ready barriers on `curl -sf http://127.0.0.1:18801/health` --
+#   which is what brain.service now does.
+# =================================================================

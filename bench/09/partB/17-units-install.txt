@@ -1,0 +1,43 @@
+$ systemd-analyze --user verify deploy/stt-nemo-speech.service deploy/brain.service
+--- 2026-09-06T04:51:11,911398744+00:00 ---
+[exit 0]
+
+$ make units-install
+--- 2026-09-06T04:51:11,955114715+00:00 ---
+mkdir -p /home/ryan/.config/systemd/user
+cp -v deploy/*.service /home/ryan/.config/systemd/user/
+'deploy/brain.service' -> '/home/ryan/.config/systemd/user/brain.service'
+'deploy/stt-nemo-speech.service' -> '/home/ryan/.config/systemd/user/stt-nemo-speech.service'
+'deploy/tier-a-vllm.service' -> '/home/ryan/.config/systemd/user/tier-a-vllm.service'
+'deploy/tier-b-vllm.service' -> '/home/ryan/.config/systemd/user/tier-b-vllm.service'
+'deploy/tts-qwen3-vc.service' -> '/home/ryan/.config/systemd/user/tts-qwen3-vc.service'
+systemctl --user daemon-reload
+Units copied to /home/ryan/.config/systemd/user. Nothing was enabled or started.
+[exit 0]
+
+$ bash -c ls\ -la\ ~/.config/systemd/user/
+--- 2026-09-06T04:51:12,095764026+00:00 ---
+total 120
+drwxr-xr-x 4 ryan ryan  4096 Sep  6 04:51 .
+drwxr-xr-x 3 ryan ryan  4096 Sep  3 23:53 ..
+-rw-rw-r-- 1 ryan ryan 14908 Sep  6 04:51 brain.service
+drwxr-xr-x 2 ryan ryan  4096 Sep  6 02:45 default.target.wants
+-rw-rw-r-- 1 ryan ryan 26235 Sep  6 04:51 stt-nemo-speech.service
+-rw-rw-r-- 1 ryan ryan 17991 Sep  6 04:51 tier-a-vllm.service
+-rw-rw-r-- 1 ryan ryan 11261 Sep  6 04:51 tier-b-vllm.service
+drwxr-xr-x 2 ryan ryan  4096 Sep  5 08:26 timers.target.wants
+-rw-rw-r-- 1 ryan ryan 28531 Sep  6 04:51 tts-qwen3-vc.service
+[exit 0]
+
+$ bash -c systemctl\ --user\ show\ stt-nemo-speech\ -p\ Id\ -p\ UnitFileState\ -p\ ActiveState\ -p\ ExecStartPre\ -p\ ExecStart\ --no-pager\ \|\ tr\ \'\\n\'\ \'\\n\'
+--- 2026-09-06T04:51:12,104299969+00:00 ---
+ExecStartPre={ path=/bin/mkdir ; argv[]=/bin/mkdir -p /home/ryan/.local/state/hexapod/log ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+ExecStartPre={ path=/home/ryan/Repos/Hexapod/deploy/check-models.sh ; argv[]=/home/ryan/Repos/Hexapod/deploy/check-models.sh --quiet --label stt- ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+ExecStartPre={ path=/bin/sh ; argv[]=/bin/sh -c for i in $(seq 1 600); do curl -sf -m 2 http://127.0.0.1:8013/health >/dev/null && exit 0; sleep 1; done; echo "tts on :8013 did not become healthy in 600 s; refusing to start the STT engine (see the start-order comment in this unit)" >&2; exit 1 ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+ExecStartPre={ path=/usr/bin/python3 ; argv[]=/usr/bin/python3 /home/ryan/Repos/Hexapod/deploy/drop-pagecache.py /home/ryan/.cache/huggingface/hub /home/ryan/build/nemo-speech/models ; ignore_errors=yes ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+ExecStart={ path=/home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech ; argv[]=/home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech serve --host 127.0.0.1 --port 18801 --no-ui --asr-model /home/ryan/build/nemo-speech/models/nvidia/nemotron-speech-streaming-en-0.6b/ebe59e5a817142986528bbbee5dba8db7b38ed50/nemotron-speech-streaming-en-0.6b.q8_0.gguf --device cuda:0 --asr.batching.enabled=false ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Id=stt-nemo-speech.service
+ActiveState=inactive
+UnitFileState=disabled
+[exit 0]
+

@@ -1,0 +1,37 @@
+# Part A: make robot-rollback DRY=1
+# date: 2026-09-06T04:44:52Z
+
+## 1. With one pull and one wheel on record, rollback refuses. This is
+##    the correct state after the very first deploy: there is no previous
+##    artifact to go back to, and inventing one would be worse than a stop.
+
+$ make robot-rollback DRY=1
+python3 body/deploy/robot_rollback.py --dry-run  
+ERROR: only 1 wheels on record; there is nothing to roll back to. Deploy at least twice, or name one with the explicit flag.
+make: *** [Makefile:66: robot-rollback] Error 1
+exit=2
+
+## 2. Naming both artifacts explicitly, so the full command list prints.
+##    (The wheel and env named here are the ones that DO exist; after a
+##     real Part D deploy the defaults resolve to them on their own.)
+
+$ python3 body/deploy/robot_rollback.py --dry-run --wheel body/env/wheels/rrrobot-0.2.556-py3-none-any.whl --env body/env/history/20260906T044110Z-pull.env
+==> Rolling back
+    wheel -> rrrobot-0.2.556-py3-none-any.whl
+    env   -> 20260906T044110Z-pull.env
+    target   pollen@10.0.0.43:/venvs/apps_venv
+  read-only $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'ls -d /venvs/apps_venv/lib/python3.* 2>/dev/null | head -n1'
+==> Reinstalling rrrobot-0.2.556-py3-none-any.whl
+  DRY-RUN $ scp -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes body/env/wheels/rrrobot-0.2.556-py3-none-any.whl pollen@10.0.0.43:/tmp/rrrobot-0.2.556-py3-none-any.whl
+  DRY-RUN $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 '/venvs/apps_venv/bin/pip install --force-reinstall --no-deps '"'"'/tmp/rrrobot-0.2.556-py3-none-any.whl'"'"''
+  DRY-RUN $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'rm -f '"'"'/tmp/rrrobot-0.2.556-py3-none-any.whl'"'"''
+==> Verifying entry point (deploy_to_robot_mac.sh:204-206)
+  DRY-RUN $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 '/venvs/apps_venv/bin/python -c '"'"'from importlib.metadata import entry_points; eps=[e.name for e in entry_points(group="reachy_mini_apps")]; print("reachy_mini_apps:", eps); assert "rrrobot" in eps, "rrrobot entry point not registered"'"'"''
+==> Restoring 20260906T044110Z-pull.env -> /venvs/apps_venv/lib/python3.12/.env
+  DRY-RUN $ scp -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes body/env/history/20260906T044110Z-pull.env pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env
+  DRY-RUN $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'chmod 600 '"'"'/venvs/apps_venv/lib/python3.12/.env'"'"''
+==> Restarting reachy-mini-daemon
+  DRY-RUN $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'sudo -n systemctl restart reachy-mini-daemon'
+
+==> Dry run complete. Nothing was installed, written or restarted.
+exit=0

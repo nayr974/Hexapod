@@ -1,0 +1,13 @@
+$ /home/ryan/.local/bin/uv run bench/09/partB/ws_two_turns.py /home/ryan/corpora/librispeech/wav/1089-134686-0015.wav /home/ryan/corpora/librispeech/wav/1089-134686-0012.wav
+--- 2026-09-06T04:40:46,199959758+00:00 ---
+--- turn 1: /home/ryan/corpora/librispeech/wav/1089-134686-0015.wav (5.82 s) ---
+    0.031s  session.created                                            ''
+    5.898s  conversation.item.input_audio_transcription.completed      'But the dusk deepening in the schoolroom covered over his thoughts. The bell rang.'
+    5.898s  input_audio_buffer.committed                               ''
+  turn 1 final 0.051s after end of speech: 'But the dusk deepening in the schoolroom covered over his thoughts. The bell rang.'
+--- turn 2: /home/ryan/corpora/librispeech/wav/1089-134686-0012.wav (11.64 s) ---
+   17.630s  conversation.item.input_audio_transcription.completed      'Her eyes seemed to regard him with mild pity, her holiness a strange light glowing faintly upon her frail flesh did not humiliate the sinner who approached her?'
+   17.630s  input_audio_buffer.committed                               ''
+  turn 2 final 0.089s after end of speech: 'Her eyes seemed to regard him with mild pity, her holiness a strange light glowing faintly upon her frail flesh did not humiliate the sinner who approached her?'
+[exit 0]
+

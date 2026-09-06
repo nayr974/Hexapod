@@ -538,7 +538,10 @@ on a box whose tiers are up. 11 runs were in `bench/08/gateway-live.txt` when
 this was written, from 2026-09-06T03:21:02+0000 onward; the table below
 summarises **those first 11 blocks only**. Tiers were the standing
 `tier-a-vllm.service` on :8000 and `tier-b-vllm.service` on :8004, no other
-load.
+load. (Since the task 08 review the test no longer appends: `bench/08/gateway-live.txt`
+and `bench/08/context-align.txt` are frozen at their committed content — the smoke
+blocks and the alignment record this file cites — and each later run writes its own
+`gateway-live.txt` / `context-align.txt` under `bench/08/live/<UTC timestamp>/`.)
 
 | tier | TTFT s min/med/max | total s min/med/max | prompt | cached | completion | finish |
 |---|---|---|---|---|---|---|
@@ -558,13 +561,13 @@ twice through the gateway gives `cached=0` then `cached=1568`, with TTFT
 0.941 s then 0.371 s.
 
 *(Reviewer, 2026-09-06 04:28Z, pre-commit: the file is append-only and now
-holds **23 blocks**, the last written by the pre-commit live re-run recorded in
-`bench/08/logs/review-live.txt`. Over all 23 the medians are unmoved — Tier A
+holds **25 blocks**, the last written by the pre-commit live re-run recorded in
+`bench/08/logs/review-live.txt`. Over all 25 the medians are unmoved — Tier A
 TTFT 0.117 s, Tier B 0.140 s — but the maxima are not: Tier A TTFT 0.298 s and
 total 1.453 s, Tier B TTFT 0.150 s and total 1.026 s, all from later blocks
 taken while Part E's ambient load was on the box. The min/median/max in the
 table are the first 11 blocks, as its sentence above now says; anyone
-re-deriving from the raw file gets the 23-block figures instead. Every block
+re-deriving from the raw file gets the 25-block figures instead. Every block
 is `prompt 38 / cached 0 / completion 9 / finish stop` on both tiers.)*
 
 These TTFT numbers are not comparable to task 03's 1.0 s interactive figure:
@@ -1701,7 +1704,7 @@ and what it said:
   `bench/08/README.md` SQL fix (follow-up 5); `gateway 902` → `982`
   (follow-up 8); follow-up 1 marked resolved by migration 0002; the Part A
   non-Python line counts; a note that `gateway-live.txt` is append-only and
-  now holds 23 blocks so the 11-block table cannot be re-derived from the
+  now holds 25 blocks so the 11-block table cannot be re-derived from the
   whole file; Part E's "the brain's log is 44 lines" → 49, the teardown the
   same paragraph describes having appended five more; scratch and harness
   paths scrubbed out of

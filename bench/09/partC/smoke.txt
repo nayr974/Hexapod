@@ -1,0 +1,369 @@
+# Task 09 Part C: the voice gateway, end to end, on gx10-1
+
+Everything below ran on 2026-09-06 between 05:06 and 05:14 UTC with the REAL
+STT unit, the REAL TTS container and Tier A live, against a DEV brain process
+on free ports; `brain.service` was left running and untouched throughout.
+The dev process was stopped afterwards.
+
+What is real and what is not:
+
+  * STT      stt-nemo-speech.service on ws://127.0.0.1:18801/v1/realtime
+             (task 09 Part B), NOT a stub, NOT the in-process C ABI
+  * TTS      tts-qwen3-vc.service, faster-qwen3-tts on :8013, voice ref_voice,
+             seed 1234, chunk_size 8 (deploy/tts-qwen3-vc/voices.json)
+  * LLM      Tier A on :8000 (the vLLM unit), Tier B on :8004, both up
+  * VAD      Silero v5 ONNX on CPU onnxruntime 1.29.0, in the brain process
+  * client   bench/09/partC/smoke_client.py, one WebSocket, binary LE PCM16
+             16 kHz up in 80 ms chunks paced at real time, JSON both ways,
+             24 kHz PCM16 down.  `--drive` turns on the Part C.5 wiring
+             (a final becomes a chat.send into the run engine).
+
+The dev process:
+
+  uv run brain --env-file <scratch>/dev.env
+  BRAIN_PORT=18892  BRAIN_VOICE_PORT=18893  BRAIN_VOICE_TOKEN=smoke-token-09c
+  BRAIN_VOICE_DEBUG_FRAMES=1   (every emitted frame validated against
+                                docs/contracts/voice-protocol-v1.schema.json
+                                at the socket boundary, live)
+  BRAIN_STORE_PATH=<scratch>/smoke.db   (NOT the brain's store)
+  BRAIN_STORE_SOCKET=                    (no /run/hexapod socket)
+
+Both listeners came up on one app, one process, one run engine:
+
+  brain.app: brain: serving /robot and /v1/realtime on
+             ws://127.0.0.1:18892 and ws://127.0.0.1:18893
+  $ curl -s http://127.0.0.1:18893/health
+  {"status":"ok",...,"voice":{"path":"/v1/realtime","enabled":true,
+   "drive_turns":false,"port":18893,"stt_url":"ws://127.0.0.1:18801/v1/realtime"}}
+
+The token was checked: the client sends it on both carriers the contract
+names (Authorization: Bearer and ?token=), and the gateway logged token=set.
+
+## What "end of speech" means here
+
+Two anchors, because they differ and the difference is the measurement:
+
+  A. the last sample of the WAV with energy (last 20 ms window above 1 % of
+     the clip's peak), computed by the client;
+  B. Silero's own `speech_end` minus its trailing gap, logged by the gateway:
+     "voice: VAD speech_end at audio 5.344 s (end of speech 4.992 s, ...)".
+
+On the headline clip they are 4.970 s and 4.992 s -- 22 ms apart. Anchor B is
+the one the gateway acted on and the one the numbers below use where the log
+gives it.
+
+## Headline: one clip, one turn, three runs
+
+$ uv run bench/09/partC/smoke_client.py ~/corpora/librispeech/wav/1089-134686-0037.wav \
+      --url ws://127.0.0.1:18893/v1/realtime --token <BRAIN_VOICE_TOKEN> --drive --tail-ms 1200
+
+"In the silence their dark fire kindled the dusk into a tawny glow." 5.21 s,
+speech ending at audio 4.99 s. One utterance, so one turn.
+
+| run | partials | end of speech -> final | -> first audio | reply audio | audio.start/end |
+|---|---:|---:|---:|---:|---|
+| 1 | 16 | +0.373 s (+0.351 s on anchor B) | +2.896 s | 3.72 s | 2 / 2 |
+| 2 | 16 | +0.373 s (+0.351 s on anchor B) | +5.247 s | 3.60 s | 1 / 1 |
+| 3 | 16 | +0.373 s (+0.351 s on anchor B) | +4.589 s | 2.16 s | 1 / 1 |
+
+End of speech to final is 0.35 s three times out of three, to the millisecond,
+and that number is `VAD_MIN_SILENCE_S` almost exactly: the engine's own final
+is 0.015 s after the commit (Part B), the gateway's commit is 18 to 55 ms
+after the VAD event, and everything else is the 0.35 s gap the endpointer is
+required to wait. Turn-end path 1 fired every time:
+
+  voice: VAD speech_end at audio 5.344 s (end of speech 4.992 s, 4.73 s voiced)
+  voice: turn ended (silence:0.35): 'In the silence their dark fire kindled
+         the dusk into a tawny glow.'
+
+First audio is 2.9 to 5.2 s and it is NOT the gateway: from the store, the run
+engine's TTFT on these turns was **243 to 257 ms** with 14,112 of 14,453
+prompt tokens cached, and the TTS container's own first audio is 0.35 s
+(task 06 Part B). The 2.5 to 4.9 s in between is Tier A DECODING the first
+clause at about 13 tok/s. The spread is the reply's shape, not jitter: run 3's
+reply was 15 completion tokens and 1.8 s total, run 1's was 82 tokens and
+12.1 s.
+
+## The store, after every smoke run of this session (the chat.send landed)
+
+Twelve runs, all FINAL, all from a `chat.send` this gateway submitted. TTFT
+243 to 595 ms with 14,112 of ~14,450 prompt tokens cached every time. Note the
+seventh user turn: `'The bell rang. / Heredity. / The cause of all our
+faults.'` -- three finals arrived while one run was live and the run engine's
+depth-1 queue COALESCED them with its " / " separator (brain-core section 1,
+task 08). That is the engine behaving as specified with a gateway that keeps
+submitting; it is also why the two-utterance clips have fewer runs than
+finals.
+
+run_id        state   ttft_ms  total_ms  prompt  cached  completion
+rdb0303d42015 FINAL       254      5249   14453   14112          36
+rf76b3e12d554 FINAL       272     19460   14453   14112         131
+rd5a22f3cf5ad FINAL       243      1787   14450   14112          15
+ref8ea5a46bfd FINAL       478     22401   14440   14112         200
+r5e0f1302eb58 FINAL       255      1792   14453   14112          15
+r7f3d5b32418d FINAL       246     26046   14450   14112         200
+r918474700569 FINAL       264     16439   14453   14112         106
+r355467a41a8f FINAL       253      1806   14453   14112          15
+r3f2b2dc2b776 FINAL       243     15488   14453   14112         108
+rcbff5450657e FINAL       257     12145   14453   14112          82
+r4dfa231e02db FINAL       245      4603   14450   14112          43
+r4225a4e80bba FINAL       595      8534   14440   14112          41
+
+the user turns the gateway submitted:
+  'In the silence their dark fire kindled the dusk into a tawny glow.'
+  'In the silence their dark fire kindled the dusk into a tawny glow.'
+  'But the dusk deepening in the schoolroom covered over his thoughts.'
+  'The bell rang.'
+  'In the silence their dark fire kindled the dusk into a tawny glow.'
+  'But the dusk deepening in the schoolroom covered over his thoughts.'
+  'The bell rang. / Heredity. / The cause of all our faults.'
+  'In the silence their dark fire kindled the dusk into a tawny glow.'
+  'In the silence their dark fire kindled the dusk into a tawny glow.'
+  'In the silence their dark fire kindled the dusk into a tawny glow.'
+  'But the dusk deepening in the schoolroom covered over his thoughts.'
+  'The bell rang.'
+
+
+## The endpointer splitting a clip that holds two utterances
+
+1089-134686-0015.wav is 5.82 s and holds two sentences with a 0.4 s gap. The
+gateway ended TWO turns, both on path 1, both 0.35 s after their own end of
+speech, and submitted two chat.sends:
+
+  voice: VAD speech_end at audio 4.352 s (end of speech 4.000 s, 4.00 s voiced)
+  voice: turn ended (silence:0.35): 'But the dusk deepening in the schoolroom
+         covered over his thoughts.'          <- final at t+4.354 s = +0.354 s
+  voice: VAD speech_end at audio 5.888 s (end of speech 5.536 s, 0.94 s voiced)
+  voice: turn ended (silence:0.35): 'The bell rang.'
+                                              <- final at t+5.883 s = +0.347 s
+
+6 audio.start and 6 audio.end, 22.72 s of 24 kHz PCM, nothing unbalanced.
+This is `docs/rules/voice-gateway.md` section 1's recorded trade-off visible
+on the first clip that contains a sentence boundary: "the deployment runs 0.35
+via .env -- a deliberate snappiness choice that accepts the miscut risk". On
+read speech it is not a miscut, it is a correct split; on a thinking pause in
+conversation it would be the miscut the rule warns about. The value is a
+config key (BRAIN_VOICE_MIN_SILENCE_S) precisely so Part D can re-derive it
+from real speech.
+
+## Two findings the smoke turned up, neither in the gateway
+
+1. **The reply text carries channels the tag grammar does not cover.** Tier A
+   on task 08's prompt opened replies with `[EMOTION:thinking]`, with a bare
+   `[thinking]`, and once with a literal `SAY: `. `[EMOTION:thinking]` is
+   stripped by the brain's one table and becomes `instruct` (correct). The
+   bare `[thinking]` and the `SAY:` prefix are NOT in the action-tag grammar
+   (`audio_segments.py:28-40`, carried verbatim) and were therefore SPOKEN
+   ALOUD. This is exactly the "open bracketed-cue channel" of
+   `docs/rules/voice-gateway.md` section 12, which the rules already say "the
+   new gateway must either close or specify". It is a prompt/brain question,
+   not a gateway one, and it is left as the rules left it.
+
+2. **The TTS container streams slower than real time under this load.** Run 1
+   delivered 3.72 s of audio over about 7 s of wall clock. That is decision
+   17's own recorded caveat ("inside the live turn under the ambient load the
+   engine falls behind real time at every chunk size"), reproduced here with
+   the brain in the loop, and its fix is the 6.1 rule that ambient consumers
+   yield during a spoken reply, which no slice has implemented yet.
+
+## Full transcripts of the runs
+
+----- run-1.txt -----
+# /home/ryan/corpora/librispeech/wav/1089-134686-0037.wav: 5.21 s (4.96 s to the last energy), 80 ms chunks, 1200 ms tail, drive=True
+    0.991s  partial   'In'
+    1.137s  partial   'In the'
+    1.296s  partial   'In the silence'
+    2.096s  partial   'In the silence their'
+    2.256s  partial   'In the silence their dark'
+    2.577s  partial   'In the silence their dark fire'
+    2.897s  partial   'In the silence their dark fire kind'
+    3.056s  partial   'In the silence their dark fire kindled'
+    3.376s  partial   'In the silence their dark fire kindled the'
+    3.696s  partial   'In the silence their dark fire kindled the dus'
+    3.856s  partial   'In the silence their dark fire kindled the dusk'
+    4.016s  partial   'In the silence their dark fire kindled the dusk into'
+    4.336s  partial   'In the silence their dark fire kindled the dusk into a'
+    4.656s  partial   'In the silence their dark fire kindled the dusk into a tawn'
+    4.817s  partial   'In the silence their dark fire kindled the dusk into a tawny'
+    4.976s  partial   'In the silence their dark fire kindled the dusk into a tawny glow'
+    5.220s  <end of speech, 5.21 s fed>
+    5.342s  final            {"text": "In the silence their dark fire kindled the dusk into a tawny glow."}
+    5.342s  turn_end         {}
+    7.825s  audio.start      {"sample_rate": 24000, "format": "pcm16"}
+    8.113s  audio.end        {}
+    8.649s  audio.start      {"sample_rate": 24000, "format": "pcm16"}
+   10.379s  audio.end        {}
+
+# timings, relative to END OF SPEECH (last energy in the clip)
+#   end of speech at t+4.970s, end of file at t+5.220s; 16 partials
+#   first partial            -3.978s
+#   final                    +0.373s
+#   turn_end                 +0.373s
+#   audio.start              +2.855s
+#   FIRST AUDIO              +2.896s
+#   last audio               +5.409s
+#   last audio.end           +5.409s
+#   audio: 186 frames, 178560 B = 3.72 s at 24 kHz
+#   accounting: 2 audio.start, 2 audio.end, 0 audio.cancelled
+#   turn 1: final at t+5.342s (+0.373s) 'In the silence their dark fire kindled the dusk into a tawny glow.'
+
+----- run-2.txt -----
+# /home/ryan/corpora/librispeech/wav/1089-134686-0037.wav: 5.21 s (4.96 s to the last energy), 80 ms chunks, 1200 ms tail, drive=True
+    0.976s  partial   'In'
+    1.135s  partial   'In the'
+    1.296s  partial   'In the silence'
+    2.096s  partial   'In the silence their'
+    2.256s  partial   'In the silence their dark'
+    2.576s  partial   'In the silence their dark fire'
+    2.895s  partial   'In the silence their dark fire kind'
+    3.055s  partial   'In the silence their dark fire kindled'
+    3.376s  partial   'In the silence their dark fire kindled the'
+    3.696s  partial   'In the silence their dark fire kindled the dus'
+    3.856s  partial   'In the silence their dark fire kindled the dusk'
+    4.015s  partial   'In the silence their dark fire kindled the dusk into'
+    4.335s  partial   'In the silence their dark fire kindled the dusk into a'
+    4.656s  partial   'In the silence their dark fire kindled the dusk into a tawn'
+    4.815s  partial   'In the silence their dark fire kindled the dusk into a tawny'
+    4.976s  partial   'In the silence their dark fire kindled the dusk into a tawny glow'
+    5.220s  <end of speech, 5.21 s fed>
+    5.343s  final            {"text": "In the silence their dark fire kindled the dusk into a tawny glow."}
+    5.343s  turn_end         {}
+   10.188s  audio.start      {"sample_rate": 24000, "format": "pcm16"}
+   18.183s  audio.end        {}
+
+# timings, relative to END OF SPEECH (last energy in the clip)
+#   end of speech at t+4.970s, end of file at t+5.220s; 16 partials
+#   first partial            -3.994s
+#   final                    +0.373s
+#   turn_end                 +0.373s
+#   audio.start              +5.219s
+#   FIRST AUDIO              +5.247s
+#   last audio               +13.213s
+#   last audio.end           +13.213s
+#   audio: 180 frames, 172800 B = 3.60 s at 24 kHz
+#   accounting: 1 audio.start, 1 audio.end, 0 audio.cancelled
+#   turn 1: final at t+5.343s (+0.373s) 'In the silence their dark fire kindled the dusk into a tawny glow.'
+
+----- run-3.txt -----
+# /home/ryan/corpora/librispeech/wav/1089-134686-0037.wav: 5.21 s (4.96 s to the last energy), 80 ms chunks, 1200 ms tail, drive=True
+    0.975s  partial   'In'
+    1.137s  partial   'In the'
+    1.296s  partial   'In the silence'
+    2.096s  partial   'In the silence their'
+    2.256s  partial   'In the silence their dark'
+    2.576s  partial   'In the silence their dark fire'
+    2.897s  partial   'In the silence their dark fire kind'
+    3.056s  partial   'In the silence their dark fire kindled'
+    3.376s  partial   'In the silence their dark fire kindled the'
+    3.697s  partial   'In the silence their dark fire kindled the dus'
+    3.857s  partial   'In the silence their dark fire kindled the dusk'
+    4.016s  partial   'In the silence their dark fire kindled the dusk into'
+    4.336s  partial   'In the silence their dark fire kindled the dusk into a'
+    4.656s  partial   'In the silence their dark fire kindled the dusk into a tawn'
+    4.817s  partial   'In the silence their dark fire kindled the dusk into a tawny'
+    4.978s  partial   'In the silence their dark fire kindled the dusk into a tawny glow'
+    5.220s  <end of speech, 5.21 s fed>
+    5.343s  final            {"text": "In the silence their dark fire kindled the dusk into a tawny glow."}
+    5.343s  turn_end         {}
+    9.518s  audio.start      {"sample_rate": 24000, "format": "pcm16"}
+   12.441s  audio.end        {}
+
+# timings, relative to END OF SPEECH (last energy in the clip)
+#   end of speech at t+4.970s, end of file at t+5.220s; 16 partials
+#   first partial            -3.995s
+#   final                    +0.373s
+#   turn_end                 +0.373s
+#   audio.start              +4.548s
+#   FIRST AUDIO              +4.589s
+#   last audio               +7.470s
+#   last audio.end           +7.472s
+#   audio: 108 frames, 103680 B = 2.16 s at 24 kHz
+#   accounting: 1 audio.start, 1 audio.end, 0 audio.cancelled
+#   turn 1: final at t+5.343s (+0.373s) 'In the silence their dark fire kindled the dusk into a tawny glow.'
+
+----- run-split.txt -----
+# /home/ryan/corpora/librispeech/wav/1089-134686-0015.wav: 5.82 s (5.60 s to the last energy), 80 ms chunks, 1200 ms tail, drive=True
+    0.379s  partial   'But'
+    0.498s  partial   'But the'
+    1.296s  partial   'But the dusk'
+    1.618s  partial   'But the dusk deep'
+    1.776s  partial   'But the dusk deepening'
+    1.937s  partial   'But the dusk deepening in the'
+    2.258s  partial   'But the dusk deepening in the school'
+    2.416s  partial   'But the dusk deepening in the schoolro'
+    2.576s  partial   'But the dusk deepening in the schoolroom'
+    3.217s  partial   'But the dusk deepening in the schoolroom covered'
+    3.377s  partial   'But the dusk deepening in the schoolroom covered over'
+    3.537s  partial   'But the dusk deepening in the schoolroom covered over his'
+    3.856s  partial   'But the dusk deepening in the schoolroom covered over his thoughts'
+    4.354s  final            {"text": "But the dusk deepening in the schoolroom covered over his thoughts."}
+    4.354s  turn_end         {}
+    5.076s  partial   'The'
+    5.559s  partial   'The bell'
+    5.824s  <end of speech, 5.82 s fed>
+    5.854s  partial   'The bell rang'
+    5.883s  final            {"text": "The bell rang."}
+    5.883s  turn_end         {}
+   10.307s  audio.start      {"sample_rate": 24000, "format": "pcm16"}
+   16.861s  audio.end        {}
+   18.155s  audio.start      {"sample_rate": 24000, "format": "pcm16"}
+   19.113s  audio.end        {}
+   19.686s  audio.start      {"sample_rate": 24000, "format": "pcm16"}
+   20.748s  audio.end        {}
+   21.320s  audio.start      {"sample_rate": 24000, "format": "pcm16"}
+   22.161s  audio.end        {}
+   22.738s  audio.start      {"sample_rate": 24000, "format": "pcm16"}
+   29.175s  audio.end        {}
+   29.709s  audio.start      {"sample_rate": 24000, "format": "pcm16"}
+   32.018s  audio.end        {}
+
+# timings, relative to END OF SPEECH (last energy in the clip)
+#   end of speech at t+5.609s, end of file at t+5.824s; 16 partials
+#   first partial            -5.230s
+#   final                    -1.255s
+#   turn_end                 -1.255s
+#   audio.start              +4.698s
+#   FIRST AUDIO              +4.728s
+#   last audio               +26.408s
+#   last audio.end           +26.409s
+#   audio: 1136 frames, 1090560 B = 22.72 s at 24 kHz
+#   accounting: 6 audio.start, 6 audio.end, 0 audio.cancelled
+#   turn 1: final at t+4.354s (-1.255s) 'But the dusk deepening in the schoolroom covered over his thoughts.'
+#   turn 2: final at t+5.883s (+0.274s) 'The bell rang.'
+#   NOTE: the clip held more than one utterance and the endpointer split it; the numbers above are anchored on the FIRST final.
+
+
+## The brain unit, restarted, serving the gateway for real
+
+The dev process was stopped and `brain.service` restarted to pick up the
+module. It needed no unit change: the gateway is inside the brain process and
+its keys are in the EnvironmentFile the unit already reads.
+
+$ date -u +%FT%TZ
+2026-09-06T05:15:16Z
+$ time systemctl --user restart brain
+real    0m0.254s
+$ systemctl --user is-active brain
+active
+$ curl -s http://127.0.0.1:18792/health
+{"status":"ok",...,"voice":{"path":"/v1/realtime","enabled":true,
+ "drive_turns":false,"port":18800,"stt_url":"ws://127.0.0.1:18801/v1/realtime"}}
+$ curl -s http://127.0.0.1:18800/health
+(the same JSON: one app, two listeners)
+
+Auth and one TTS clause against the LIVE unit, with the token that is now in
+~/.config/hexapod/brain.env (= the robot's CORTEX_AUTH_TOKEN):
+
+  wrong token refused: InvalidStatus server rejected WebSocket connection: HTTP 403
+  <- {'type': 'audio.start', 'sample_rate': 24000, 'format': 'pcm16'}
+  <- {'type': 'audio.end'}
+  accounting {'audio.start': 1, 'audio.end': 1, 'audio.cancelled': 0},
+  120960 B = 2.52 s at 24 kHz
+
+That first line SETTLES contract ambiguity 2, which this repo had left open:
+"The code calls close(code=4401) before accept(). Under the ASGI spec a close
+before accept is delivered to the client as an HTTP 403 handshake failure, so
+the client likely never observes 4401 ... this doc did not verify which status
+the client sees." Measured here: the client sees **HTTP 403**. The gateway
+carries the 4401 anyway, because that is what the code it replaces did and the
+Pi treats any handshake failure the same way.

@@ -1,0 +1,15 @@
+$ bash -c deploy/check-models.sh\;\ echo\ \'---\ label\ stt-\ ---\'\;\ deploy/check-models.sh\ --label\ stt-\;\ echo\ \'---\ full\ label\ stt-\ ---\'\;\ deploy/check-models.sh\ --full\ --label\ stt-\;\ echo\ \'---\ bogus\ label\ ---\'\;\ deploy/check-models.sh\ --label\ nope-\;\ echo\ \"bogus\ rc=\$\?\"
+--- 2026-09-06T04:49:21,103376665+00:00 ---
+check-models: 69/69 files OK (size only), 36.80 GiB, 0.08 s, lock=/home/ryan/Repos/Hexapod/deploy/models.lock
+--- label stt- ---
+check-models: 20/20 files OK (size only), 1.40 GiB, 0.03 s, lock=/home/ryan/Repos/Hexapod/deploy/models.lock, label=stt-*
+--- full label stt- ---
+check-models: 20/20 files OK (size + sha256), 1.40 GiB, 0.76 s, lock=/home/ryan/Repos/Hexapod/deploy/models.lock, label=stt-*
+--- bogus label ---
+check-models: FAIL: no line in /home/ryan/Repos/Hexapod/deploy/models.lock has a label starting with
+check-models: FAIL: 'nope-'. The caller and the lock disagree
+check-models: FAIL: about what is in it; regenerate with
+check-models: FAIL: deploy/gen-models-lock.py.
+bogus rc=1
+[exit 0]
+

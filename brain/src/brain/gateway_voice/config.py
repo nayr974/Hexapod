@@ -1,0 +1,140 @@
+"""Every knob the voice gateway reads, with its `BRAIN_VOICE_*` name.
+
+`REWRITE-PLAN.md` 6.2: "the gateway is a module inside the brain process,
+because it shares no CUDA state and the LAN hop it existed to bridge is gone."
+So the route is mounted on the app that already serves `/robot` -- one
+process, one app, one run engine.
+
+**The port, decided here and recorded in the results.** The brain's `/robot`
+is `18792` (body contract 1) and the Pi's `CORTEX_WS_URL` default is
+`ws://<host>:18800/v1/realtime` (voice contract 1). The gateway keeps
+**18800**, so the Pi's own default URL needs only its host changed, and the
+one process binds *both* listeners on the *same* app: `app.py` hands uvicorn
+two sockets. The consequence, and it is deliberate: every route is served on
+both ports, so `/robot` answers on 18800 and `/v1/realtime` on 18792 as well.
+Set `BRAIN_VOICE_PORT` equal to `BRAIN_PORT` to collapse it to one listener.
+
+Every turn-end constant is here as well as in `turn_end.py`, because the rules
+mark most of them "re-derive" and configuration is where a re-derivation
+lands. The defaults are exactly the module constants.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+
+from . import stt, tts, turn_end, vad
+
+__all__ = ["VoiceConfig"]
+
+
+def _flag(value: str | None, default: bool) -> bool:
+    if value is None:
+        return default
+    return value.strip().lower() not in ("0", "false", "off", "no", "")
+
+
+@dataclasses.dataclass
+class VoiceConfig:
+    """The gateway's settings. Built by `brain.app` from the same env file."""
+
+    enabled: bool = True
+    #: Contract 1: the path and the port. `port` 0 or `port == BRAIN_PORT`
+    #: means "no second listener"; the route is on the brain's port either way.
+    path: str = "/v1/realtime"
+    port: int = 18800
+    host: str | None = None
+    #: Contract 1: `Authorization: Bearer` or `?token=`. Unset means open,
+    #: which is `brain/body/server.py`'s rule; Cortex closed 4401 when its
+    #: `AUTH_TOKEN` was unset, and that difference is recorded in the results.
+    token: str | None = None
+    #: Task 09 Part C.5. Off by default: with the deployed Pi the turn already
+    #: reaches the brain as `chat.send` over `/robot`, so a gateway that also
+    #: submitted it would run every turn twice. `?drive=1` on the socket, or
+    #: this key, turns it on -- which is what the Part C smoke uses and what
+    #: body protocol v2 will make the only mode.
+    drive_turns: bool = False
+    #: Rules 4: `BARGE_IN_ENABLED` True, carried. It can only fire on a socket
+    #: that both hears the user and is speaking, which the Pi's two-socket
+    #: topology never produces (contract 2.3, ambiguity 11).
+    barge_in: bool = True
+    #: Validate every frame against the schema at the socket boundary.
+    debug_frames: bool = False
+
+    # -- STT ---------------------------------------------------------------
+    #: Task 09 Part B: the STT unit's own WebSocket. The brain opens no CUDA
+    #: context of its own; `stt-nemo-speech.service` owns the model.
+    stt_url: str = stt.DEFAULT_STT_URL
+    stt_language: str = ""
+    stt_punctuation: bool = True
+    stt_connect_timeout: float = 5.0
+
+    # -- VAD ---------------------------------------------------------------
+    vad_model: str = vad.DEFAULT_MODEL_PATH
+    vad_threshold: float = turn_end.VAD_THRESHOLD
+    vad_strong_threshold: float = turn_end.VAD_STRONG_THRESHOLD
+    vad_min_speech_s: float = turn_end.VAD_MIN_SPEECH_S
+
+    # -- turn end ----------------------------------------------------------
+    min_silence_s: float = turn_end.VAD_MIN_SILENCE_S
+    min_turn_s: float = turn_end.VAD_MIN_TURN_S
+    max_silence_s: float = turn_end.TURN_MAX_SILENCE_S
+    max_speech_s: float = turn_end.TURN_MAX_SPEECH_S
+    partial_stall_s: float = turn_end.TURN_MAX_PARTIAL_STALL_S
+    eou_grace_s: float = turn_end.EOU_GRACE_S
+    commit_timeout_s: float = turn_end.COMMIT_TIMEOUT_S
+
+    # -- TTS ---------------------------------------------------------------
+    tts_url: str = "http://127.0.0.1:8013"
+    tts_voice: str = "ref_voice"
+    tts_model: str = "tts-1"
+    tts_sample_rate: int = tts.TTS_SAMPLE_RATE
+    tts_first_cut_chars: int = tts.FIRST_CUT_MAX_CHARS
+    tts_later_cut_chars: int = tts.LATER_CUT_MAX_CHARS
+
+    @classmethod
+    def from_env(cls, env: dict[str, str]) -> VoiceConfig:
+        get = env.get
+        return cls(
+            enabled=_flag(get("BRAIN_VOICE_ENABLED"), True),
+            path=get("BRAIN_VOICE_PATH", "/v1/realtime"),
+            port=int(get("BRAIN_VOICE_PORT", "18800")),
+            host=get("BRAIN_VOICE_HOST") or None,
+            token=get("BRAIN_VOICE_TOKEN") or get("BRAIN_TOKEN") or None,
+            drive_turns=_flag(get("BRAIN_VOICE_DRIVE_TURNS"), False),
+            barge_in=_flag(get("BRAIN_VOICE_BARGE_IN"), True),
+            debug_frames=_flag(get("BRAIN_VOICE_DEBUG_FRAMES"), False),
+            stt_url=get("BRAIN_VOICE_STT_URL", stt.DEFAULT_STT_URL),
+            stt_language=get("BRAIN_VOICE_STT_LANGUAGE", ""),
+            stt_punctuation=_flag(get("BRAIN_VOICE_STT_PUNCTUATION"), True),
+            stt_connect_timeout=float(get("BRAIN_VOICE_STT_CONNECT_TIMEOUT_S", "5.0")),
+            vad_model=get("BRAIN_VOICE_VAD_MODEL", vad.DEFAULT_MODEL_PATH),
+            vad_threshold=float(get("BRAIN_VOICE_VAD_THRESHOLD", turn_end.VAD_THRESHOLD)),
+            vad_strong_threshold=float(
+                get("BRAIN_VOICE_VAD_STRONG_THRESHOLD", turn_end.VAD_STRONG_THRESHOLD)
+            ),
+            vad_min_speech_s=float(
+                get("BRAIN_VOICE_VAD_MIN_SPEECH_S", turn_end.VAD_MIN_SPEECH_S)
+            ),
+            min_silence_s=float(get("BRAIN_VOICE_MIN_SILENCE_S", turn_end.VAD_MIN_SILENCE_S)),
+            min_turn_s=float(get("BRAIN_VOICE_MIN_TURN_S", turn_end.VAD_MIN_TURN_S)),
+            max_silence_s=float(get("BRAIN_VOICE_MAX_SILENCE_S", turn_end.TURN_MAX_SILENCE_S)),
+            max_speech_s=float(get("BRAIN_VOICE_MAX_SPEECH_S", turn_end.TURN_MAX_SPEECH_S)),
+            partial_stall_s=float(
+                get("BRAIN_VOICE_PARTIAL_STALL_S", turn_end.TURN_MAX_PARTIAL_STALL_S)
+            ),
+            eou_grace_s=float(get("BRAIN_VOICE_EOU_GRACE_S", turn_end.EOU_GRACE_S)),
+            commit_timeout_s=float(
+                get("BRAIN_VOICE_COMMIT_TIMEOUT_S", turn_end.COMMIT_TIMEOUT_S)
+            ),
+            tts_url=get("BRAIN_VOICE_TTS_URL", "http://127.0.0.1:8013"),
+            tts_voice=get("BRAIN_VOICE_TTS_VOICE", "ref_voice"),
+            tts_model=get("BRAIN_VOICE_TTS_MODEL", "tts-1"),
+            tts_sample_rate=int(get("BRAIN_VOICE_TTS_SAMPLE_RATE", tts.TTS_SAMPLE_RATE)),
+            tts_first_cut_chars=int(
+                get("BRAIN_VOICE_TTS_FIRST_CUT_CHARS", tts.FIRST_CUT_MAX_CHARS)
+            ),
+            tts_later_cut_chars=int(
+                get("BRAIN_VOICE_TTS_LATER_CUT_CHARS", tts.LATER_CUT_MAX_CHARS)
+            ),
+        )

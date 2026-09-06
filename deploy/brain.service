@@ -1,21 +1,54 @@
 # The Hexapod brain on gx10-1: one asyncio process, body protocol v1 on
 # /robot, backed by the store and the model gateway.
 #
-# ==================== DRAFT -- UNTESTED ==========================
-# NOT STARTED, NOT ENABLED, NEVER RUN BY SYSTEMD. Task 08 Part F asks for the
-# draft only. Everything below was written from the three engine units in this
-# directory and from what task 08 Part C actually ran BY HAND:
+# ==================== TESTED 2026-09-06 ==========================
+# TESTED 2026-09-06 -- cold start 1 s, log bench/09/partB/21-cold-start-brain.txt
+#
+# Started for real by systemd in task 09 Part B, after the STT unit, with the
+# whole engine chain up. **1 s** from `systemctl --user start` to /health 200,
+# measured at 1 Hz from a single t0 by bench/09/partB/wait_health.sh (task 07
+# Part A's instrument); NRestarts=0; enabled at 04:53:29Z. Nothing in the unit
+# had to change to start: `systemd-analyze --user verify` was silent on it and
+# it reached /health 200 on the first attempt. It created the store at
+# ~/.local/share/hexapod/hexapod.db (schema version 2), skipped the store
+# socket with the expected warning because /run/hexapod does not exist, and
+# ALIGNED THE STABLE PREFIX against Tier A's /tokenize in four calls over
+# 101 ms:
+#     context: prefix aligned 13137 -> 14400 tokens (+1263 padding, 9 block(s))
+# -- the 14,400-token prefix task 08 Part C measured, reached this time by
+# systemd with no flag on the command line. Records:
+# bench/09/partB/21-cold-start-brain.txt, 24-enable-brain.txt and
+# docs/results/09-voice-gateway-and-robot-deploy.md Part B.
+#
+# It was a DRAFT until then. Task 08 Part F asked for the draft only, and
+# everything in it was written from the three engine units in this directory
+# and from what task 08 Part C ran BY HAND:
 #
 #     BRAIN_STORE_PATH=<scratch>/hexapod.db BRAIN_STORE_SOCKET= \
 #       uv run brain --port 8090 --prompts prompts --env-file /dev/null
 #
-# recorded in bench/08/logs/partC-smoke.txt (one chat.send, ack, deltas, one
-# terminal run_state, reply from the live Tier A). What is UNTESTED here is
-# everything systemd adds: the barrier, the environment file, the log file,
-# the working directory, the stop behaviour under `systemctl --user stop`.
-# Before the first start, read this whole header, then:
-#     cp deploy/brain.env.example deploy/brain.env    # and edit the copy
+# (bench/08/logs/partC-smoke.txt: one chat.send, ack, deltas, one terminal
+# run_state, reply from the live Tier A). Task 09 Part B tested the part
+# systemd adds -- the barriers, the environment file, the log file, the working
+# directory, the stop behaviour -- and changed THREE things, each recorded as a
+# diff in bench/09/partB/unit-diffs/:
+#   1. a second readiness barrier, on the STT unit's :18801, and
+#      stt-nemo-speech.service added to After=. The STT unit did not exist when
+#      this draft was written; the chain is now five deep.
+#   2. TimeoutStartSec 660 -> 1260, because systemd charges BOTH barriers to
+#      the same clock.
+#   3. EnvironmentFile moved OUT of the repository to
+#      /home/ryan/.config/hexapod/brain.env. THE DRAFT'S CLAIM WAS WRONG:
+#      `.gitignore` holds `.env` and `.env.*`, neither of which matches
+#      `deploy/brain.env` (`git check-ignore -v deploy/brain.env` exits 1), so
+#      a BRAIN_TOKEN written where the draft said to put it would have been a
+#      tracked file. See THE ENVIRONMENT FILE below.
+#
+# To bring this up on a fresh box, in this order:
 #     mkdir -p ~/.local/state/hexapod/log             # see WHERE THIS LOGS
+#     mkdir -p ~/.config/hexapod
+#     cp deploy/brain.env.example ~/.config/hexapod/brain.env   # edit the copy
+#     chmod 600 ~/.config/hexapod/brain.env
 #     make units-install                              # copies, enables nothing
 #     systemctl --user start brain
 # =================================================================
@@ -39,12 +72,12 @@
 # =================================================================
 #
 # ================ START ORDER AND THE BARRIER ====================
-# The chain on this box is tier-a (:8000) -> tier-b (:8004) -> tts (:8013),
-# each gated on the previous one's /health (deploy/models.md). The brain is
-# fourth. After= gives systemd the ordering; the ExecStartPre curl loop is the
-# readiness barrier, because After= only means "started", not "answering".
-# It is written exactly as tts-qwen3-vc.service's barrier on Tier B is, with
-# the port moved to 8013:
+# The chain on this box is tier-a (:8000) -> tier-b (:8004) -> tts (:8013) ->
+# stt (:18801), each gated on the previous one's /health (deploy/models.md).
+# The brain is FIFTH. After= gives systemd the ordering; the ExecStartPre curl
+# loops are the readiness barriers, because After= only means "started", not
+# "answering". Both are written exactly as tts-qwen3-vc.service's barrier on
+# Tier B is, with the port moved:
 #   * `-m 2` per probe, one probe a second, 600 tries;
 #   * nothing depends on $i surviving systemd's own expansion;
 #   * a timeout is a refusal to start, not a slow start.
@@ -58,6 +91,17 @@
 # robot that can think but not speak is the thing this chain is for), and it
 # is the first line to reconsider when the voice gateway lands: a brain that
 # serves text turns does not need a TTS engine.
+#
+# AND WHY THERE IS A SECOND BARRIER, ON :18801 (task 09 Part B). The STT engine
+# starts after the TTS engine and waits on the same :8013, so the STT barrier
+# alone would subsume the TTS one. BOTH are kept, in chain order, because they
+# say different things: the first is "the down-path engine answers", the second
+# is "the up-path engine answers", and task 09 Part C's voice gateway -- a
+# module inside THIS process (REWRITE-PLAN.md 6.2) -- needs both before it can
+# serve the Pi a single turn. Two probes against an already-healthy chain cost
+# two curls. If the gateway is ever split out, drop the TTS barrier here and
+# leave the STT one, not the other way round: the brain's own turn needs a
+# recogniser, not a voice.
 #
 # WHAT THE BRAIN ITSELF DOES AT STARTUP, and why the barrier matters:
 # it opens the store, starts the store socket, reconciles non-terminal runs,
@@ -82,7 +126,8 @@ Documentation=file:///home/ryan/Repos/Hexapod/docs/contracts/body-protocol-v1.md
 Documentation=file:///home/ryan/Repos/Hexapod/docs/contracts/store.md
 Documentation=file:///home/ryan/Repos/Hexapod/docs/contracts/model-gateway.md
 Documentation=file:///home/ryan/Repos/Hexapod/docs/results/08-brain-slice-1.md
-After=network.target tier-a-vllm.service tier-b-vllm.service tts-qwen3-vc.service
+Documentation=file:///home/ryan/Repos/Hexapod/docs/results/09-voice-gateway-and-robot-deploy.md
+After=network.target tier-a-vllm.service tier-b-vllm.service tts-qwen3-vc.service stt-nemo-speech.service
 Wants=network.target
 
 [Service]
@@ -125,15 +170,43 @@ ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
 # the file lives.
 ExecStartPre=/bin/mkdir -p %h/.local/share/hexapod
 
-# THE READINESS BARRIER on the TTS engine, :8013. Same shape as the Tier B
+# READINESS BARRIER 1, the TTS engine on :8013. Same shape as the Tier B
 # barrier in tts-qwen3-vc.service; see START ORDER above for why it is here.
 ExecStartPre=/bin/sh -c 'for i in $(seq 1 600); do curl -sf -m 2 http://127.0.0.1:8013/health >/dev/null && exit 0; sleep 1; done; echo "tts on :8013 did not become healthy in 600 s; refusing to start the brain (see the start-order comment in this unit)" >&2; exit 1'
 
-# The environment. Copy deploy/brain.env.example to deploy/brain.env and edit
-# the copy: `.env` and `.env.*` are gitignored, the .example is the committed
-# template, and a token never goes in the template. `-` so a missing file is
-# not a failure -- every setting has a default and the brain starts without it.
-EnvironmentFile=-/home/ryan/Repos/Hexapod/deploy/brain.env
+# READINESS BARRIER 2, the STT engine on :18801 (added in task 09 Part B).
+# NeMo-Speech.cpp's `serve` answers GET /health with {"status":"ok",...} and
+# GET /ready with the device and the loaded capabilities; /health is used here
+# so all five units in this chain barrier on the same path. See START ORDER
+# above for why both barriers are kept.
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 600); do curl -sf -m 2 http://127.0.0.1:18801/health >/dev/null && exit 0; sleep 1; done; echo "stt on :18801 did not become healthy in 600 s; refusing to start the brain (see the start-order comment in this unit)" >&2; exit 1'
+
+# ================== THE ENVIRONMENT FILE =========================
+# ~/.config/hexapod/brain.env, OUTSIDE THE REPOSITORY. Copy
+# deploy/brain.env.example there and edit the copy; the .example is the
+# committed template and a token never goes in the template.
+#
+# CHANGED IN TASK 09 PART B, and this is the reason. The draft pointed at
+# /home/ryan/Repos/Hexapod/deploy/brain.env and its comment said "`.env` and
+# `.env.*` are gitignored". They are -- and NEITHER PATTERN MATCHES
+# `deploy/brain.env`: `.env` matches a file whose whole name is `.env`, and
+# `.env.*` a file whose name starts `.env.`. Checked on this box:
+#     $ git check-ignore -v deploy/brain.env ; echo $?
+#     1
+# i.e. not ignored. BRAIN_TOKEN is the Pi's bearer token (contract section 1,
+# an unauthorized socket is closed with 4401), so the file this unit reads will
+# hold a secret the day the robot is not on a trusted LAN. Putting it under
+# ~/.config, which no `git add -A` in this repo can reach, is the fix that does
+# not depend on a pattern being right. `deploy/brain.env` was ALSO added to
+# .gitignore in the same pass, so an old copy of the draft's file cannot be
+# committed either; nothing reads it any more.
+#
+# `-` so a missing file is not a failure -- every setting has a default and the
+# brain starts without it. Format is systemd's: KEY=value, no shell, no
+# interpolation; brain.app.load_env_file parses the same shape.
+# Mode 600 on this box (it is a secret's home, even while it holds none).
+# =================================================================
+EnvironmentFile=-/home/ryan/.config/hexapod/brain.env
 
 # `uv` is not on a non-login PATH, so the absolute path, the same way the
 # Makefile resolves it. `uv run` syncs the workspace .venv if it is stale and
@@ -153,11 +226,15 @@ ExecStart=/home/ryan/.local/bin/uv run brain
 KillSignal=SIGTERM
 TimeoutStopSec=30
 
-# The engines take minutes; this process takes under a second once the barrier
-# clears. 600 (barrier) + 60 (startup, ~0.15 s measured with the alignment
-# against a warm Tier A) = 660. Lower this only together with the 600 in the
-# barrier.
-TimeoutStartSec=660
+# The engines take minutes; this process takes under a second once the barriers
+# clear. systemd charges the WHOLE ExecStartPre chain to this clock and there
+# are now TWO 600 s barriers on it, so 600 + 600 + 60 (startup; **1 s**
+# measured in task 09 Part B from `systemctl --user start` to /health 200
+# against a warm chain -- the store opens, the prefix alignment costs four
+# /tokenize calls in 101 ms, and the socket is up 111 ms after the first log
+# line) = 1260.
+# Lower this only together with the two 600s in the barriers.
+TimeoutStartSec=1260
 
 Restart=on-failure
 RestartSec=5s

@@ -1,0 +1,174 @@
+# Task 09 Part B: COLD START of stt-nemo-speech.service.
+# First start this unit has ever had from systemd. Tier A, Tier B and the TTS
+# container are up and are not touched. Compare with the hand-started smoke in
+# 10-smoke-serve.txt (same binary, same flags but batching, no barrier, no
+# check-models, no unit).
+$ date -Ins
+--- 2026-09-06T04:51:33,034805166+00:00 ---
+2026-09-06T04:51:33,036347392+00:00
+[exit 0]
+
+$ bash -c systemctl\ --user\ is-active\ tier-a-vllm\ tier-b-vllm\ tts-qwen3-vc\;\ true
+--- 2026-09-06T04:51:33,040773235+00:00 ---
+active
+active
+active
+[exit 0]
+
+$ bash -c systemctl\ --user\ show\ stt-nemo-speech\ -p\ Id\ -p\ ActiveState\ -p\ UnitFileState\ -p\ NRestarts
+--- 2026-09-06T04:51:33,050970380+00:00 ---
+NRestarts=0
+Id=stt-nemo-speech.service
+ActiveState=inactive
+UnitFileState=disabled
+[exit 0]
+
+$ bash -c ss\ -ltn\ \|\ grep\ -E\ \':18801\'\ \|\|\ echo\ \'port\ 18801\ free\'
+--- 2026-09-06T04:51:33,064508311+00:00 ---
+port 18801 free
+[exit 0]
+
+$ free -h
+--- 2026-09-06T04:51:33,082225622+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       103Gi       2.3Gi       284Mi        16Gi        17Gi
+Swap:           15Gi       2.5Gi        13Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemTotal\|MemFree\|MemAvailable\|Cached:\|SwapFree\'\ /proc/meminfo
+--- 2026-09-06T04:51:33,088467228+00:00 ---
+MemTotal:       127535016 kB
+MemFree:         2364680 kB
+MemAvailable:   18522624 kB
+Cached:         16530904 kB
+SwapCached:       102872 kB
+SwapFree:       14104360 kB
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,process_name\,used_memory --format=csv
+--- 2026-09-06T04:51:33,096066962+00:00 ---
+pid, process_name, used_gpu_memory [MiB]
+42621, /usr/libexec/gnome-remote-desktop-daemon, 449 MiB
+882001, VLLM::EngineCore, 58925 MiB
+885152, VLLM::EngineCore, 22292 MiB
+886822, python3, 6017 MiB
+[exit 0]
+
+memsample.sh pid 1041104 -> /home/ryan/Repos/Hexapod/bench/09/partB/20-memfree-stt.tsv
+===== THE COLD START =====
+$ date -Ins
+--- 2026-09-06T04:51:33,126223899+00:00 ---
+2026-09-06T04:51:33,127546332+00:00
+[exit 0]
+
+t0 epoch = 1788670293
+$ bash -c $'systemctl --user start stt-nemo-speech >>/home/ryan/Repos/Hexapod/bench/09/partB/20-systemctl-start.txt 2>&1 &\n             echo \'start command issued\''
+--- 2026-09-06T04:51:33,133653073+00:00 ---
+start command issued
+[exit 0]
+
+$ bash /home/ryan/Repos/Hexapod/bench/09/partB/wait_health.sh 18801 1788670293 stt 300
+--- 2026-09-06T04:51:33,140709831+00:00 ---
+stt: /health 200 on :18801 at 2026-09-06T04:51:35+00:00, t+2 s from t0
+[exit 0]
+
+STT /health 200 at t+2 s from the start command
+===== AFTER =====
+$ bash -c systemctl\ --user\ show\ stt-nemo-speech\ -p\ Id\ -p\ MainPID\ -p\ ActiveState\ -p\ SubState\ -p\ NRestarts\ -p\ UnitFileState\ -p\ ExecMainStartTimestamp
+--- 2026-09-06T04:51:40,170495713+00:00 ---
+MainPID=1041180
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 04:51:33 UTC
+Id=stt-nemo-speech.service
+ActiveState=active
+SubState=running
+UnitFileState=disabled
+[exit 0]
+
+$ bash -c curl\ -s\ -m\ 5\ http://127.0.0.1:18801/health\;\ echo\;\ curl\ -s\ -m\ 5\ http://127.0.0.1:18801/ready\;\ echo\;\ curl\ -s\ -m\ 5\ http://127.0.0.1:18801/v1/models\;\ echo
+--- 2026-09-06T04:51:40,181371546+00:00 ---
+{"status":"ok","version":"0.1.0"}
+{"capabilities":["asr"],"device":"cuda:0","ready":true}
+{"data":[{"capability":"transcription","device":"cuda:0","id":".nemotron-speech-streaming-en-0.6b.q8_0.gguf","object":"model","owned_by":"local"}],"object":"list"}
+[exit 0]
+
+$ bash -c ss\ -ltnp\ \|\ grep\ 18801\ \|\|\ echo\ \'NOT\ LISTENING\'
+--- 2026-09-06T04:51:40,202445036+00:00 ---
+LISTEN 0      5                                     127.0.0.1:18801      0.0.0.0:*    users:(("nemo-speech",pid=1041180,fd=32))   
+[exit 0]
+
+$ free -h
+--- 2026-09-06T04:51:40,228270082+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       105Gi        13Gi       328Mi       4.7Gi        16Gi
+Swap:           15Gi       2.5Gi        13Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemTotal\|MemFree\|MemAvailable\|Cached:\|SwapFree\'\ /proc/meminfo
+--- 2026-09-06T04:51:40,234372823+00:00 ---
+MemTotal:       127535016 kB
+MemFree:        13681052 kB
+MemAvailable:   17282820 kB
+Cached:          4020340 kB
+SwapCached:       102896 kB
+SwapFree:       14104368 kB
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,process_name\,used_memory --format=csv
+--- 2026-09-06T04:51:40,241714718+00:00 ---
+pid, process_name, used_gpu_memory [MiB]
+42621, /usr/libexec/gnome-remote-desktop-daemon, 449 MiB
+882001, VLLM::EngineCore, 58925 MiB
+885152, VLLM::EngineCore, 22292 MiB
+886822, python3, 6017 MiB
+1041180, /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech, 1094 MiB
+[exit 0]
+
+$ bash -c echo\ \'---\ MemFree\ around\ the\ start\,\ 1\ Hz\ ---\'\;\ cat\ /home/ryan/Repos/Hexapod/bench/09/partB/20-memfree-stt.tsv\ \|\ awk\ -F\'\\t\'\ \'NR==1\{print\;next\}\{printf\ \"%s\\t%.2f\ GiB\\t%.2f\ GiB\\n\"\,\ \$1\,\ \$2/1048576\,\ \$3/1048576\}\'
+--- 2026-09-06T04:51:40,265783474+00:00 ---
+--- MemFree around the start, 1 Hz ---
+iso	MemFree_kB	MemAvailable_kB	SwapFree_kB
+2026-09-06T04:51:33+00:00	2.26 GiB	17.67 GiB
+2026-09-06T04:51:34+00:00	13.34 GiB	16.58 GiB
+2026-09-06T04:51:35+00:00	13.08 GiB	16.52 GiB
+2026-09-06T04:51:36+00:00	13.08 GiB	16.52 GiB
+2026-09-06T04:51:37+00:00	13.07 GiB	16.50 GiB
+2026-09-06T04:51:38+00:00	13.06 GiB	16.49 GiB
+2026-09-06T04:51:39+00:00	13.05 GiB	16.49 GiB
+[exit 0]
+
+$ bash -c ls\ -la\ /home/ryan/.local/state/hexapod/log
+--- 2026-09-06T04:51:40,274418953+00:00 ---
+total 392
+drwxrwxr-x 2 ryan ryan   4096 Sep  6 04:51 .
+drwxrwxr-x 3 ryan ryan   4096 Sep  6 02:46 ..
+-rw-rw-r-- 1 ryan ryan    214 Sep  6 04:51 stt-nemo-speech.log
+-rw-rw-r-- 1 ryan ryan  99473 Sep  6 04:41 tier-a-vllm.log
+-rw-rw-r-- 1 ryan ryan 119071 Sep  6 02:49 tier-a-vllm.pre-move.log
+-rw-rw-r-- 1 ryan ryan  54154 Sep  6 04:41 tier-b-vllm.log
+-rw-rw-r-- 1 ryan ryan  91408 Sep  6 02:49 tier-b-vllm.pre-move.log
+-rw-rw-r-- 1 ryan ryan   2882 Sep  6 04:51 tts-qwen3-vc.log
+[exit 0]
+
+$ bash -c echo\ \'---\ stt-nemo-speech.log\ ---\'\;\ cat\ /home/ryan/.local/state/hexapod/log/stt-nemo-speech.log
+--- 2026-09-06T04:51:40,281080191+00:00 ---
+--- stt-nemo-speech.log ---
+fadvise DONTNEED on 28 files, 68.4 GiB of file
+MemFree  2.3 -> 14.9 GiB
+Cached   15.8 -> 3.2 GiB
+[nemo-speech] serve session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[exit 0]
+
+$ bash -c cd\ /home/ryan/Repos/Hexapod\ \&\&\ git\ status\ --short\ bench/01\ bench/02\ bench/03\ bench/04\ bench/05\ bench/06\ bench/07\ bench/08\;\ echo\ \'\[end\]\'
+--- 2026-09-06T04:51:40,286901172+00:00 ---
+ M bench/08/README.md
+?? bench/08/live/
+[end]
+[exit 0]
+
+$ date -Ins
+--- 2026-09-06T04:51:40,297071645+00:00 ---
+2026-09-06T04:51:40,298617070+00:00
+[exit 0]
+

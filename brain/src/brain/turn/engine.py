@@ -55,6 +55,7 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from ..body import frames
+from ..context.emotion_tags import parse_reply
 from ..gateway import (
     GatewayError,
     ReasoningDelta,
@@ -592,6 +593,7 @@ class RunEngine:
             # `engine.py:1471-1477`: a superseded-merge abort writes no
             # assistant row -- "its half-reply stub is noise".
             self._persist_assistant_turn(run)
+            self._record_stripped_cues(run)
         self._append_run_row(run, state)
         if session.active is run:
             session.active = None
@@ -730,6 +732,46 @@ class RunEngine:
                 "role": "assistant",
                 "text": run.text,
                 "run_id": run.run_id,
+            },
+            writer=self.writer,
+        )
+
+    def _record_stripped_cues(self, run: Run) -> None:
+        """The cues this reply carried that never reach the speaker.
+
+        WHERE THIS GOES, and why not on the `runs` row. `docs/contracts/store.md`
+        gives `runs` a fixed column list -- `run_id`, `session_id`, `state`,
+        `admission_priority`, `gate`, `ttft_ms`, `total_ms`, the three token
+        counts, `error` -- and no `json` or `metadata` column
+        (`brain/store/schema.sql`). The closest DOCUMENTED place is `ledger`,
+        the contract's "every JSONL ledger", whose columns are `source` and
+        `json`; `gateway` is the source that means this side of the process.
+        One row per run that carried a cue, none for a clean reply:
+
+            {"event": "stripped_cues", "run_id": ..., "session_id": ...,
+             "cues": ["SAY:", "[thinking]"]}
+
+        so `select json from ledger where source='gateway'` answers "how often
+        is the prompt still emitting these" without a migration. Adding a
+        `runs.json` column is the alternative and it is a schema change for a
+        record that is not per state transition -- this is per reply.
+
+        The `turns` row keeps the reply VERBATIM. What the model said and what
+        the speaker hears are different things and the store keeps both.
+        """
+        _, _, cues = parse_reply(run.text, head=True)
+        if not cues:
+            return
+        self.store.append(
+            "ledger",
+            {
+                "source": "gateway",
+                "json": {
+                    "event": "stripped_cues",
+                    "run_id": run.run_id,
+                    "session_id": run.session_id,
+                    "cues": cues,
+                },
             },
             writer=self.writer,
         )

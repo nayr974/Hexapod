@@ -1,0 +1,10 @@
+# Part A: robot-deploy refuses when no pull exists
+# (body/env/robot.env temporarily moved aside; nothing on the robot touched)
+
+$ make robot-deploy DRY=1
+python3 body/deploy/robot_deploy.py --dry-run  
+ERROR: no pull exists at /home/ryan/Repos/Hexapod/body/env/robot.env.
+  Run `make robot-pull-env` first: a deploy must never write an .env
+  that did not come off the robot (task 09 Part A.2).
+make: *** [Makefile:63: robot-deploy] Error 1
+exit=2

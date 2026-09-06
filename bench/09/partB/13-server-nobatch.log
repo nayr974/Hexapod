@@ -1,0 +1,5 @@
+[nemo-speech] serve session started
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=streaming head=rnnt left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+[nemo-speech] serve session finished
+HTTP API listening on http://127.0.0.1:18801

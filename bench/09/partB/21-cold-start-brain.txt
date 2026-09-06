@@ -1,0 +1,131 @@
+# Task 09 Part B: COLD START of brain.service -- its first start by systemd
+# ever (task 08 shipped it as a DRAFT and ran the brain only by hand). The four
+# engine units are up and are not touched. Method is task 07 Part A's: one
+# `systemctl --user start`, 1 Hz /health polling from a single t0.
+$ date -Ins
+--- 2026-09-06T04:53:18,378806820+00:00 ---
+2026-09-06T04:53:18,379777285+00:00
+[exit 0]
+
+$ bash -c systemctl\ --user\ is-active\ tier-a-vllm\ tier-b-vllm\ tts-qwen3-vc\ stt-nemo-speech\;\ true
+--- 2026-09-06T04:53:18,384105994+00:00 ---
+active
+active
+active
+active
+[exit 0]
+
+$ bash -c systemctl\ --user\ show\ brain\ -p\ Id\ -p\ ActiveState\ -p\ UnitFileState\ -p\ NRestarts\ -p\ TimeoutStartUSec
+--- 2026-09-06T04:53:18,393044579+00:00 ---
+TimeoutStartUSec=21min
+NRestarts=0
+Id=brain.service
+ActiveState=inactive
+UnitFileState=disabled
+[exit 0]
+
+$ bash -c ss\ -ltn\ \|\ grep\ -E\ \':18792\'\ \|\|\ echo\ \'port\ 18792\ free\'
+--- 2026-09-06T04:53:18,404434335+00:00 ---
+port 18792 free
+[exit 0]
+
+$ bash -c ls\ -la\ ~/.local/share/hexapod\ 2\>\&1\ \|\|\ echo\ \'store\ dir\ does\ not\ exist\ yet\'
+--- 2026-09-06T04:53:18,419308959+00:00 ---
+ls: cannot access '/home/ryan/.local/share/hexapod': No such file or directory
+store dir does not exist yet
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemFree\|MemAvailable\|Cached:\'\ /proc/meminfo
+--- 2026-09-06T04:53:18,426143142+00:00 ---
+MemFree:        13599544 kB
+MemAvailable:   17217560 kB
+Cached:          4031780 kB
+SwapCached:       102928 kB
+[exit 0]
+
+t0 epoch = 1788670398
+$ bash -c systemctl\ --user\ start\ brain\ \>\>bench/09/partB/21-systemctl-start.txt\ 2\>\&1\ \&\ echo\ \'start\ command\ issued\'
+--- 2026-09-06T04:53:18,434147054+00:00 ---
+start command issued
+[exit 0]
+
+$ bash bench/09/partB/wait_health.sh 18792 1788670398 brain 300
+--- 2026-09-06T04:53:18,440660981+00:00 ---
+brain: /health 200 on :18792 at 2026-09-06T04:53:19+00:00, t+1 s from t0
+[exit 0]
+
+BRAIN /health 200 at t+1 s from the start command
+$ bash -c systemctl\ --user\ show\ brain\ -p\ Id\ -p\ MainPID\ -p\ ActiveState\ -p\ SubState\ -p\ NRestarts\ -p\ UnitFileState\ -p\ ExecMainStartTimestamp
+--- 2026-09-06T04:53:21,464699252+00:00 ---
+MainPID=1042345
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 04:53:18 UTC
+Id=brain.service
+ActiveState=active
+SubState=running
+UnitFileState=disabled
+[exit 0]
+
+$ bash -c curl\ -s\ -m\ 5\ http://127.0.0.1:18792/health\;\ echo
+--- 2026-09-06T04:53:21,476373665+00:00 ---
+{"status":"ok","version":"0.0.0","session_id":"reachy","store":"/home/ryan/.local/share/hexapod/hexapod.db","schema_version":2,"prefix_tokens":14400,"store_socket":null}
+[exit 0]
+
+$ bash -c curl\ -s\ -o\ /dev/null\ -w\ \'health\ http\ %\{http_code\}\\n\'\ -m\ 5\ http://127.0.0.1:18792/health
+--- 2026-09-06T04:53:21,486975308+00:00 ---
+health http 200
+[exit 0]
+
+$ bash -c ss\ -ltnp\ \|\ grep\ 18792\ \|\|\ echo\ \'NOT\ LISTENING\'
+--- 2026-09-06T04:53:21,497366710+00:00 ---
+LISTEN 0      2048                                  127.0.0.1:18792      0.0.0.0:*    users:(("brain",pid=1042348,fd=9))          
+[exit 0]
+
+$ bash -c ls\ -la\ ~/.local/share/hexapod
+--- 2026-09-06T04:53:21,522608481+00:00 ---
+total 440
+drwxrwxr-x  2 ryan ryan   4096 Sep  6 04:53 .
+drwx------ 21 ryan ryan   4096 Sep  6 04:53 ..
+-rw-r--r--  1 ryan ryan   4096 Sep  6 04:53 hexapod.db
+-rw-r--r--  1 ryan ryan  32768 Sep  6 04:53 hexapod.db-shm
+-rw-r--r--  1 ryan ryan 403792 Sep  6 04:53 hexapod.db-wal
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemFree\|MemAvailable\|Cached:\'\ /proc/meminfo
+--- 2026-09-06T04:53:21,530151113+00:00 ---
+MemFree:        13553000 kB
+MemAvailable:   17174464 kB
+Cached:          4035376 kB
+SwapCached:       102964 kB
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,process_name\,used_memory --format=csv
+--- 2026-09-06T04:53:21,537697921+00:00 ---
+pid, process_name, used_gpu_memory [MiB]
+42621, /usr/libexec/gnome-remote-desktop-daemon, 449 MiB
+882001, VLLM::EngineCore, 58925 MiB
+885152, VLLM::EngineCore, 22292 MiB
+886822, python3, 6017 MiB
+1041756, /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech, 1094 MiB
+[exit 0]
+
+$ bash -c cat\ /home/ryan/.local/state/hexapod/log/brain.log
+--- 2026-09-06T04:53:21,566392351+00:00 ---
+2026-09-06 04:53:18,671 INFO    brain.app: store: /home/ryan/.local/share/hexapod/hexapod.db (schema version 2)
+2026-09-06 04:53:18,671 WARNING brain.app: store socket directory /run/hexapod does not exist; the socket is not started (perception is a later slice)
+2026-09-06 04:53:18,672 INFO    brain.app: context: aligning the stable prefix (11344 tokens by word budget)
+2026-09-06 04:53:18,701 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 04:53:18,725 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 04:53:18,749 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 04:53:18,772 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 04:53:18,773 INFO    brain.context.assembly: prefix alignment: 13137 -> 14400 tokens, 1229 filler words, 4 token counts
+2026-09-06 04:53:18,773 INFO    brain.context.assembly: context: 5 bootstrap files, prefix 13137 -> 14400 tokens (+1263 padding)
+2026-09-06 04:53:18,773 INFO    brain.app: context: prefix aligned 13137 -> 14400 tokens (+1263 padding, 9 block(s))
+2026-09-06 04:53:18,773 INFO    brain.app: boot reconcile: 0 non-terminal run(s) closed as error
+2026-09-06 04:53:18,782 INFO    brain.app: brain: serving /robot on ws://127.0.0.1:18792/robot
+INFO:     Started server process [1042348]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:18792 (Press CTRL+C to quit)
+[exit 0]
+

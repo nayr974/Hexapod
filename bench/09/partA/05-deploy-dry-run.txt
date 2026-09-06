@@ -1,0 +1,32 @@
+# Part A: make robot-deploy DRY=1  (nothing built, uploaded, installed or restarted)
+# date: 2026-09-06T04:44:00Z
+
+$ make robot-deploy DRY=1
+python3 body/deploy/robot_deploy.py --dry-run  
+==> Preflight
+    RRRobot     /home/ryan/Repos/RRRobot/robot
+    commit      eeebaf7a264073e481499570624b155f3f9b9a63
+    pulled env  body/env/robot.env (39 keys)
+    target      pollen@10.0.0.43:/venvs/apps_venv
+    ssh key     /home/ryan/.ssh/id_ed25519
+==> Running RRRobot's deploy_to_robot_mac.sh (it builds the wheel and bumps the patch version in RRRobot's pyproject.toml)
+  DRY-RUN $ /home/ryan/Repos/RRRobot/robot/deploy_to_robot_mac.sh -RobotHost 10.0.0.43 -RobotUser pollen -AppsVenv /venvs/apps_venv -SshKey /home/ryan/.ssh/id_ed25519 -SkipEnv -SkipDaemonRestart -AntennaPid 100,0,20 -StewartPid 300,0,0 -BodyPid 200,0,0 -CameraMode R2304x1296at30fps
+==> Stocking the rollback wheel store
+    DRY-RUN: would copy the newest /home/ryan/Repos/RRRobot/robot/dist/rrrobot-*.whl into body/env/wheels and prune to 2
+==> Merging body/env/overrides.env over the pulled .env
+    replaced in place: REACHYD_URL (line 14)
+    replaced in place: CORTEX_WS_URL (line 221)
+
+==> Masked diff: the robot's live .env -> what would be written
+  ~ CORTEX_WS_URL: 'ws://10.0.0.26:18800/v1/realtime' -> 'ws://10.0.0.44:18800/v1/realtime'
+  ~ REACHYD_URL: 'ws://10.0.0.6:18792/robot' -> 'ws://10.0.0.44:18792/robot'
+
+  read-only $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'ls -d /venvs/apps_venv/lib/python3.* 2>/dev/null | head -n1'
+==> Dry run: writing the merged file locally for inspection only
+    body/env/merged.env
+  DRY-RUN $ scp -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes /home/ryan/Repos/Hexapod/body/env/merged.env pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env
+  DRY-RUN $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'chmod 600 '"'"'/venvs/apps_venv/lib/python3.12/.env'"'"''
+  DRY-RUN $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'sudo -n systemctl restart reachy-mini-daemon'
+
+==> Dry run complete. Nothing was built, uploaded, installed or restarted.
+exit=0

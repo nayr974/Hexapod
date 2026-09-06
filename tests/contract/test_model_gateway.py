@@ -13,14 +13,15 @@ mocked transport would test the mock.
 
 `test_live_smoke` is the exception: it talks to the real engines on loopback
 and is marked `live`. It runs when `--live` is given or when both tiers
-answer `/health`, and appends its numbers to `bench/08/gateway-live.txt`.
+answer `/health`, and writes its numbers to `gateway-live.txt` inside this
+run's own directory under `bench/08/live/` (the `live_out_dir` fixture in
+`tests/conftest.py`).
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
-import os
 import socket
 import threading
 import time
@@ -54,12 +55,6 @@ from brain.gateway import (
 from brain.gateway.gateway import _timeout
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-LIVE_OUT = Path(
-    os.environ.get("HEXAPOD_GATEWAY_LIVE_OUT", REPO_ROOT / "bench/08/gateway-live.txt")
-)
-
 
 # --------------------------------------------------------------------------
 # the stub engine
@@ -989,11 +984,14 @@ def _tiers_are_up() -> bool:
 
 @pytest.mark.live
 @pytest.mark.asyncio
-async def test_live_smoke(request: pytest.FixtureRequest) -> None:
+async def test_live_smoke(request: pytest.FixtureRequest, live_out_dir: Path) -> None:
     """One 20-token completion on each tier, TTFT and `usage` recorded.
 
     Runs when `--live` is given or when both tiers answer `/health`; skipped
-    otherwise. Numbers go to `bench/08/gateway-live.txt`.
+    otherwise. Numbers go to `gateway-live.txt` in this run's own directory
+    under `bench/08/live/` -- one file per run, written whole, never appended.
+    `bench/08/gateway-live.txt` is the frozen historical record and is not
+    touched.
     """
     if not request.config.getoption("--live") and not _tiers_are_up():
         pytest.skip("tiers on :8000 and :8004 are not answering /health; pass --live to force")
@@ -1055,6 +1053,5 @@ async def test_live_smoke(request: pytest.FixtureRequest) -> None:
                 f"  reply               {''.join(text).strip()!r}",
             ]
     assert len(ledger) == 2
-    LIVE_OUT.parent.mkdir(parents=True, exist_ok=True)
-    with LIVE_OUT.open("a", encoding="utf-8") as handle:
-        handle.write("\n".join(lines) + "\n")
+    live_out_dir.mkdir(parents=True, exist_ok=True)
+    (live_out_dir / "gateway-live.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")

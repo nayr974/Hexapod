@@ -6,6 +6,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.141.1",
     "httpx>=0.28.1",
+    "onnxruntime>=1.23",
     "pydantic>=2.13.5",
     "sqlite-vec>=0.1.9",
     "uvicorn[standard]>=0.52.4",

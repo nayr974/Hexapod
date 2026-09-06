@@ -1,23 +1,30 @@
 """Shared pytest configuration for the Hexapod test tree.
 
-Empty of fixtures on purpose at task 07: the test tree exists and runs, and
-the fixtures arrive with the code they serve. What is here now is the one
-piece of wiring that is already decided -- where the replay corpora live.
+Two pieces of wiring live here because more than one test directory needs
+them.
 
+The first is where the replay corpora live.
 `docs/tasks/07-phase2-box-kickoff.md`, "Ryan's parts": the RRRobot runtime
 data (``sessions.db``, the JSONL ledgers, a day of ``state/`` snapshots,
 recorded microphone audio with transcripts) is wanted on the GX10 under
 ``~/corpora/rrrobot/`` and is **not in git**. `REWRITE-PLAN.md` section 8
 makes that corpus the replay harness's oracle.
+
+The second is where the tests marked `live` write what they measured: one
+directory per pytest run under ``bench/08/live/``, see ``live_out_dir``.
 """
 
 from __future__ import annotations
 
+import datetime
+import os
 import pathlib
 
 import pytest
 
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 DEFAULT_REPLAY_ROOT = pathlib.Path.home() / "corpora" / "rrrobot"
+LIVE_ROOT = REPO_ROOT / "bench" / "08" / "live"
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -51,3 +58,35 @@ def replay_root(request: pytest.FixtureRequest) -> pathlib.Path:
     is Ryan's to deliver and the rest of the suite must run without it.
     """
     return pathlib.Path(request.config.getoption("--replay-root")).expanduser()
+
+
+@pytest.fixture(scope="session")
+def live_out_dir() -> pathlib.Path:
+    """Where this run's `live` tests write: ``bench/08/live/<UTC stamp>/``.
+
+    One directory per pytest run, named for the UTC time the first `live`
+    test asked for it (``bench/08/live/20260906T053000Z/``), and one file per
+    test inside it -- ``gateway-live.txt`` from
+    `tests/contract/test_model_gateway.py::test_live_smoke`,
+    ``context-align.txt`` from
+    `tests/rules/test_context.py::test_live_prefix_alignment_against_tier_a_tokenize`.
+    Session-scoped, so the two tests of one run land in the same directory.
+
+    Every file is written whole, never appended: a run's numbers are its own,
+    and nothing outside its own directory is touched. The historical
+    ``bench/08/gateway-live.txt`` and ``bench/08/context-align.txt`` are frozen
+    at their committed content -- task 08 Part B's table and Part D's alignment
+    record cite them -- and no test writes to them any more.
+
+    The directory is not created here. A `live` test decides to skip itself
+    inside its own body, after its fixtures have been set up, so creating the
+    directory eagerly would leave an empty one behind on every offline run.
+    Each test calls ``mkdir(parents=True, exist_ok=True)`` on this path once it
+    knows it is going to run. ``HEXAPOD_LIVE_OUT_DIR`` overrides the whole
+    path for a one-off run that wants its output somewhere else.
+    """
+    override = os.environ.get("HEXAPOD_LIVE_OUT_DIR")
+    if override:
+        return pathlib.Path(override).expanduser()
+    stamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%SZ")
+    return LIVE_ROOT / stamp

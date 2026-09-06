@@ -1,0 +1,19 @@
+# Part A: lint. date: 2026-09-06T04:50:08Z
+
+# ruff's extend-exclude in pyproject.toml never covered body/, so
+# body/deploy/ was already in scope and no config change was needed.
+
+$ uv run ruff check body/deploy/
+All checks passed!
+exit=0
+
+$ uv run ruff check . --statistics   (whole tree, for the record)
+1	E501 	line-too-long
+1	UP031	printf-string-formatting
+Found 2 errors.
+No fixes available (1 hidden fix can be enabled with the `--unsafe-fixes` option).
+
+# NOTE: at this timestamp the whole-tree run reports 2 findings, both in
+# brain/src/brain/gateway_voice/ (turn_end.py:376 UP031, vad.py:193 E501).
+# That is Part C's tree, which landed while Part A was being written.
+# Part A did not touch it and does not fix it. body/deploy/ is clean.

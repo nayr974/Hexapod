@@ -1,0 +1,169 @@
+# Task 09 Part B: the whole chain, after the STT unit and the brain unit were
+# installed, started and enabled. Five user units under linger; nothing here
+# changed a tier fraction or an engine flag.
+$ date -Ins
+--- 2026-09-06T04:54:54,515913980+00:00 ---
+2026-09-06T04:54:54,517314270+00:00
+[exit 0]
+
+$ bash -c systemctl\ --user\ list-units\ --no-pager\ \'tier-\*\'\ \'tts-\*\'\ \'stt-\*\'\ \'brain\*\'
+--- 2026-09-06T04:54:54,521216706+00:00 ---
+  UNIT                    LOAD   ACTIVE SUB     DESCRIPTION
+  brain.service           loaded active running Hexapod brain: body protocol v1 on /robot, the store and the model gateway
+  stt-nemo-speech.service loaded active running STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod)
+  tier-a-vllm.service     loaded active running Tier A LLM: Qwen3.8-27B NVFP4 on vLLM (Hexapod)
+  tier-b-vllm.service     loaded active running Tier B LLM: Qwen3.5-4B BF16 on vLLM (Hexapod)
+  tts-qwen3-vc.service    loaded active running TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013 (Hexapod)
+
+Legend: LOAD   → Reflects whether the unit definition was properly loaded.
+        ACTIVE → The high-level unit activation state, i.e. generalization of SUB.
+        SUB    → The low-level unit activation state, values depend on unit type.
+
+5 loaded units listed. Pass --all to see loaded but inactive units, too.
+To show all installed unit files use 'systemctl list-unit-files'.
+[exit 0]
+
+$ bash -c systemctl\ --user\ list-unit-files\ --no-pager\ \'tier-\*\'\ \'tts-\*\'\ \'stt-\*\'\ \'brain\*\'
+--- 2026-09-06T04:54:54,528823068+00:00 ---
+UNIT FILE               STATE   PRESET
+brain.service           enabled enabled
+stt-nemo-speech.service enabled enabled
+tier-a-vllm.service     enabled enabled
+tier-b-vllm.service     enabled enabled
+tts-qwen3-vc.service    enabled enabled
+
+5 unit files listed.
+[exit 0]
+
+$ bash -c systemctl\ --user\ show\ tier-a-vllm\ tier-b-vllm\ tts-qwen3-vc\ stt-nemo-speech\ brain\ -p\ Id\ -p\ ActiveState\ -p\ SubState\ -p\ UnitFileState\ -p\ MainPID\ -p\ NRestarts\ -p\ ExecMainStartTimestamp
+--- 2026-09-06T04:54:54,538767559+00:00 ---
+MainPID=881698
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 02:50:39 UTC
+Id=tier-a-vllm.service
+ActiveState=active
+SubState=running
+UnitFileState=enabled
+
+MainPID=884817
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 02:53:50 UTC
+Id=tier-b-vllm.service
+ActiveState=active
+SubState=running
+UnitFileState=enabled
+
+MainPID=886773
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 02:55:38 UTC
+Id=tts-qwen3-vc.service
+ActiveState=active
+SubState=running
+UnitFileState=enabled
+
+MainPID=1041756
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 04:52:33 UTC
+Id=stt-nemo-speech.service
+ActiveState=active
+SubState=running
+UnitFileState=enabled
+
+MainPID=1042345
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 04:53:18 UTC
+Id=brain.service
+ActiveState=active
+SubState=running
+UnitFileState=enabled
+[exit 0]
+
+$ bash -c for\ p\ in\ 8000\ 8004\ 8013\ 18801\ 18792\;\ do\ printf\ \'%-6s\ \'\ \$p\;\ curl\ -s\ -o\ /dev/null\ -w\ \'%\{http_code\}\\n\'\ -m\ 5\ http://127.0.0.1:\$p/health\;\ done
+--- 2026-09-06T04:54:54,552727656+00:00 ---
+8000   200
+8004   200
+8013   200
+18801  200
+18792  200
+[exit 0]
+
+$ bash -c ss\ -ltnp\ \|\ grep\ -E\ \':8000\|:8004\|:8013\|:18801\|:18792\'
+--- 2026-09-06T04:54:54,580883018+00:00 ---
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*    users:(("vllm",pid=884817,fd=43))           
+LISTEN 0      2048                                  127.0.0.1:8000       0.0.0.0:*    users:(("vllm",pid=881698,fd=43))           
+LISTEN 0      4096                                  127.0.0.1:8013       0.0.0.0:*                                                
+LISTEN 0      2048                                  127.0.0.1:18792      0.0.0.0:*    users:(("brain",pid=1042348,fd=9))          
+LISTEN 0      5                                     127.0.0.1:18801      0.0.0.0:*    users:(("nemo-speech",pid=1041756,fd=32))   
+[exit 0]
+
+$ bash -c loginctl\ show-user\ ryan\ -p\ Linger
+--- 2026-09-06T04:54:54,605035206+00:00 ---
+Linger=yes
+[exit 0]
+
+$ free -h
+--- 2026-09-06T04:54:54,615028306+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       105Gi        12Gi       328Mi       4.7Gi        16Gi
+Swap:           15Gi       2.5Gi        13Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemTotal\|MemFree\|MemAvailable\|Cached:\|SwapTotal\|SwapFree\'\ /proc/meminfo
+--- 2026-09-06T04:54:54,621660186+00:00 ---
+MemTotal:       127535016 kB
+MemFree:        13594528 kB
+MemAvailable:   17218824 kB
+Cached:          4036984 kB
+SwapCached:       102956 kB
+SwapTotal:      16777212 kB
+SwapFree:       14104928 kB
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,process_name\,used_memory --format=csv
+--- 2026-09-06T04:54:54,629149443+00:00 ---
+pid, process_name, used_gpu_memory [MiB]
+42621, /usr/libexec/gnome-remote-desktop-daemon, 449 MiB
+882001, VLLM::EngineCore, 58925 MiB
+885152, VLLM::EngineCore, 22292 MiB
+886822, python3, 6017 MiB
+1041756, /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech, 1094 MiB
+[exit 0]
+
+$ nvidia-smi --query-gpu=memory.total\,memory.used\,memory.free --format=csv
+--- 2026-09-06T04:54:54,656853300+00:00 ---
+memory.total [MiB], memory.used [MiB], memory.free [MiB]
+[N/A], [N/A], [N/A]
+[exit 0]
+
+$ deploy/check-models.sh
+--- 2026-09-06T04:54:54,680073712+00:00 ---
+check-models: 69/69 files OK (size only), 36.80 GiB, 0.09 s, lock=/home/ryan/Repos/Hexapod/deploy/models.lock
+[exit 0]
+
+$ bash -c ls\ -la\ /home/ryan/.local/state/hexapod/log/
+--- 2026-09-06T04:54:54,779570614+00:00 ---
+total 396
+drwxrwxr-x 2 ryan ryan   4096 Sep  6 04:53 .
+drwxrwxr-x 3 ryan ryan   4096 Sep  6 02:46 ..
+-rw-rw-r-- 1 ryan ryan   1570 Sep  6 04:53 brain.log
+-rw-rw-r-- 1 ryan ryan    605 Sep  6 04:52 stt-nemo-speech.log
+-rw-rw-r-- 1 ryan ryan  99890 Sep  6 04:54 tier-a-vllm.log
+-rw-rw-r-- 1 ryan ryan 119071 Sep  6 02:49 tier-a-vllm.pre-move.log
+-rw-rw-r-- 1 ryan ryan  54235 Sep  6 04:54 tier-b-vllm.log
+-rw-rw-r-- 1 ryan ryan  91408 Sep  6 02:49 tier-b-vllm.pre-move.log
+-rw-rw-r-- 1 ryan ryan   3059 Sep  6 04:54 tts-qwen3-vc.log
+[exit 0]
+
+$ bash -c git\ status\ --short\ bench/01\ bench/02\ bench/03\ bench/04\ bench/05\ bench/06\ bench/07\ bench/08\ docs/results/01-gx10-baseline-and-tier-a.md\ docs/results/02-tier-b-and-floor-deadline.md\ docs/results/03-layout-and-prefix-levers.md\ docs/results/04-stt-bakeoff.md\ docs/results/05-tts-bakeoff.md\ docs/results/06-tts-two-experiments.md\ docs/results/07-phase2-box-kickoff.md\ docs/results/08-brain-slice-1.md\;\ echo\ \'\[end\]\'
+--- 2026-09-06T04:54:54,786305278+00:00 ---
+ M bench/08/README.md
+ M docs/results/08-brain-slice-1.md
+?? bench/08/live/
+[end]
+[exit 0]
+
+$ date -Ins
+--- 2026-09-06T04:54:54,797493739+00:00 ---
+2026-09-06T04:54:54,798537885+00:00
+[exit 0]
+

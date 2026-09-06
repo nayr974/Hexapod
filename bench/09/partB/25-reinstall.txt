@@ -1,0 +1,46 @@
+$ bash -c systemd-analyze\ --user\ verify\ deploy/stt-nemo-speech.service\ deploy/brain.service\ \&\&\ make\ units-install\ \&\&\ systemctl\ --user\ show\ stt-nemo-speech\ brain\ -p\ Id\ -p\ ActiveState\ -p\ NeedDaemonReload\ -p\ MainPID
+--- 2026-09-06T04:54:07,774122529+00:00 ---
+mkdir -p /home/ryan/.config/systemd/user
+cp -v deploy/*.service /home/ryan/.config/systemd/user/
+'deploy/brain.service' -> '/home/ryan/.config/systemd/user/brain.service'
+'deploy/stt-nemo-speech.service' -> '/home/ryan/.config/systemd/user/stt-nemo-speech.service'
+'deploy/tier-a-vllm.service' -> '/home/ryan/.config/systemd/user/tier-a-vllm.service'
+'deploy/tier-b-vllm.service' -> '/home/ryan/.config/systemd/user/tier-b-vllm.service'
+'deploy/tts-qwen3-vc.service' -> '/home/ryan/.config/systemd/user/tts-qwen3-vc.service'
+systemctl --user daemon-reload
+Units copied to /home/ryan/.config/systemd/user. Nothing was enabled or started.
+MainPID=1041756
+Id=stt-nemo-speech.service
+ActiveState=active
+NeedDaemonReload=no
+
+MainPID=1042345
+Id=brain.service
+ActiveState=active
+NeedDaemonReload=no
+[exit 0]
+
+$ bash -c systemd-analyze\ --user\ verify\ deploy/stt-nemo-speech.service\ deploy/brain.service\ \&\&\ make\ units-install\ \&\&\ systemctl\ --user\ show\ stt-nemo-speech\ brain\ -p\ Id\ -p\ ActiveState\ -p\ NeedDaemonReload\ -p\ MainPID\ -p\ NRestarts
+--- 2026-09-06T04:54:29,569195091+00:00 ---
+mkdir -p /home/ryan/.config/systemd/user
+cp -v deploy/*.service /home/ryan/.config/systemd/user/
+'deploy/brain.service' -> '/home/ryan/.config/systemd/user/brain.service'
+'deploy/stt-nemo-speech.service' -> '/home/ryan/.config/systemd/user/stt-nemo-speech.service'
+'deploy/tier-a-vllm.service' -> '/home/ryan/.config/systemd/user/tier-a-vllm.service'
+'deploy/tier-b-vllm.service' -> '/home/ryan/.config/systemd/user/tier-b-vllm.service'
+'deploy/tts-qwen3-vc.service' -> '/home/ryan/.config/systemd/user/tts-qwen3-vc.service'
+systemctl --user daemon-reload
+Units copied to /home/ryan/.config/systemd/user. Nothing was enabled or started.
+MainPID=1041756
+NRestarts=0
+Id=stt-nemo-speech.service
+ActiveState=active
+NeedDaemonReload=no
+
+MainPID=1042345
+NRestarts=0
+Id=brain.service
+ActiveState=active
+NeedDaemonReload=no
+[exit 0]
+

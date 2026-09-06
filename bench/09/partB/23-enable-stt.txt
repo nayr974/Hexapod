@@ -1,0 +1,26 @@
+$ bash -c systemctl\ --user\ is-enabled\ stt-nemo-speech\;\ true
+--- 2026-09-06T04:53:05,457550000+00:00 ---
+disabled
+[exit 0]
+
+$ systemctl --user enable stt-nemo-speech
+--- 2026-09-06T04:53:05,466583753+00:00 ---
+Created symlink /home/ryan/.config/systemd/user/default.target.wants/stt-nemo-speech.service → /home/ryan/.config/systemd/user/stt-nemo-speech.service.
+[exit 0]
+
+$ bash -c systemctl\ --user\ is-enabled\ stt-nemo-speech
+--- 2026-09-06T04:53:05,635631605+00:00 ---
+enabled
+[exit 0]
+
+$ bash -c ls\ -la\ ~/.config/systemd/user/default.target.wants/
+--- 2026-09-06T04:53:05,644334094+00:00 ---
+total 8
+drwxr-xr-x 2 ryan ryan 4096 Sep  6 04:53 .
+drwxr-xr-x 4 ryan ryan 4096 Sep  6 04:51 ..
+lrwxrwxrwx 1 ryan ryan   55 Sep  6 04:53 stt-nemo-speech.service -> /home/ryan/.config/systemd/user/stt-nemo-speech.service
+lrwxrwxrwx 1 ryan ryan   51 Sep  6 02:45 tier-a-vllm.service -> /home/ryan/.config/systemd/user/tier-a-vllm.service
+lrwxrwxrwx 1 ryan ryan   51 Sep  6 02:45 tier-b-vllm.service -> /home/ryan/.config/systemd/user/tier-b-vllm.service
+lrwxrwxrwx 1 ryan ryan   52 Sep  6 02:45 tts-qwen3-vc.service -> /home/ryan/.config/systemd/user/tts-qwen3-vc.service
+[exit 0]
+

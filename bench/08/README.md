@@ -8,7 +8,7 @@ sampler records the box. Every frame in both directions is validated against
 
 The other files in this directory belong to the other Part A–D measurements
 (`store_timing.py`, `cached-tokens-probe.py`, `gateway-live.txt`,
-`context-align.txt`, `logs/`); the four below are Part E's.
+`context-align.txt`, `live/`, `logs/`); the four below are Part E's.
 
 | file | what it is |
 |---|---|
@@ -17,6 +17,40 @@ The other files in this directory belong to the other Part A–D measurements
 | `mock_robot_server.py` | **not the brain.** A scripted `/robot` server used only to validate the client before the brain existed. |
 | `run_part_e.sh` | wires the sampler, the load and the client together and writes `pass-summary.txt`. |
 | `mock-validation/` | the recorded output of the client against the mock, including the deliberately non-conformant cases. |
+
+## `live/`: what the `live`-marked tests write
+
+The two tests marked `live` in the pytest tree talk to the running engines on
+loopback and record what they measured:
+
+| test | file it writes |
+|---|---|
+| `tests/contract/test_model_gateway.py::test_live_smoke` | `gateway-live.txt` |
+| `tests/rules/test_context.py::test_live_prefix_alignment_against_tier_a_tokenize` | `context-align.txt` |
+
+Each pytest run gets **one directory of its own**, named for the UTC time the
+run started, and writes **one file per test** inside it:
+
+```
+bench/08/live/20260906T053000Z/gateway-live.txt
+bench/08/live/20260906T053000Z/context-align.txt
+```
+
+The directory comes from the session-scoped `live_out_dir` fixture in
+`tests/conftest.py`, so both tests of one run land in the same directory. Files
+are written whole, never appended, and a run never touches anything outside its
+own directory — so `make test` on a box whose tiers are up adds a directory
+instead of growing a file, and any block of numbers can be traced to the run
+that produced it. The directory is created only when a `live` test actually
+runs; an offline run that skips them leaves nothing behind.
+`HEXAPOD_LIVE_OUT_DIR` overrides the whole path for a one-off run.
+
+`bench/08/gateway-live.txt` and `bench/08/context-align.txt` in this directory
+are the **historical** records, frozen at their committed content: the appended
+smoke blocks plus the `cached_tokens` probe in the first, the Part D alignment
+record in the second. `docs/results/08-brain-slice-1.md` Part B and Part D cite
+them, so they stay exactly as they are. No test writes to them any more; new
+runs go under `bench/08/live/`.
 
 ## Running Part E once the brain is up
 

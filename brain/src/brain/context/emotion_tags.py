@@ -1,0 +1,350 @@
+"""The one emotion-tag table the brain owns, and the action-tag strip.
+
+`REWRITE-PLAN.md` 6.1: "Emotion and look tags are parsed once, in the brain,
+from the assistant stream ... The tag vocabulary Tier A emits
+(`[EMOTION:curious]` and its eleven siblings) must be the one the TTS
+instruction table maps, or the tag survives the strip and carries no
+direction; **the brain owns that single table**."
+
+So this module is the single place where
+
+1. the closed tag set lives (`EPISODE_TAGS`, eleven names,
+   `docs/rules/voice-gateway.md` section 12: "the emotion-tag and mood
+   vocabularies are the SAME set"),
+2. the action-tag grammar the LLM emits is parsed and **stripped from the
+   spoken text** (rules 12, "Action tag grammar": `[LOOK:x]`, `[EMOTION:x]`,
+   `[DANCE:x]`, `[FACE_TRACKING:on/off]`, `[STOP]`; the strip moves from the
+   Pi to the gateway per plan), and
+3. a `(tag, register)` pair becomes the `instruct` string the TTS engine
+   takes (`EmotionSpan` stepping, rules 12: the first sentence after a tag is
+   `dramatic`, the second `subtle`, then back to the mood baseline).
+
+Why the table is `(tag, register) -> natural language` and not the Fish
+bracket wording it replaced: rules 12, discrepancy 12 -- "The `_EMOTION_TAG`
+table is Fish-specific wording. Qwen3-TTS ... consumed a natural-language
+prompt ... The 11-name closed set carries; the 22 strings do not." Decision 17
+puts Qwen3-TTS back in the slot, and its `instruct` field is a
+natural-language style direction (`bench/06/adapters/qwen3_tts_fq2.py`,
+"`instruct` ... per-line delivery direction").
+
+Provenance of every string below, so the two halves cannot drift:
+
+* **carried** -- the phrasing is `TAG_INSTRUCTIONS` in
+  `bench/05/adapters/qwen3_tts.py:242-273`, verbatim, reached through the Fish
+  `(tag, register) -> [bracket wording]` map in `docs/rules/voice-gateway.md`
+  section 12 (`streaming_tts.py:151-163`). Example: `(happy, dramatic)` ->
+  Fish `[super happy]` -> "speak with bright, delighted happiness, energetic
+  and warm".
+* **derived** -- the Fish wording has no row in `TAG_INSTRUCTIONS`
+  (`very excited`, `affectionate`, `sleepy`, `very sleepy`, `intensely
+  focused`, `calm`, `confused`, `very confused`). Written here in the same
+  voice as the carried rows and marked below. Nothing about them is measured.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import re
+
+__all__ = [
+    "ACTION_TAG_RE",
+    "BARE_CUE_WORDS",
+    "DEFAULT_REGISTER",
+    "EPISODE_TAGS",
+    "MAX_INSTRUCT_CHARS",
+    "MOOD_INTENSITY_FLOOR",
+    "REGISTERS",
+    "SAY_PREFIX_RE",
+    "SPAN_SENTENCES",
+    "TAG_INSTRUCTIONS",
+    "ActionTag",
+    "EmotionSpan",
+    "instruct_for",
+    "parse_reply",
+    "parse_tags",
+    "strip_tags",
+]
+
+#: `brain/reachyd/turn/prosody.py:24-27` (`EPISODE_TAGS`) and
+#: `robot/src/rrrobot/voice/tts_instructions.py:32-35` (`_TAGS`), verbatim:
+#: "the emotion-tag and mood vocabularies are the SAME set ... Keep this set
+#: in sync" (rules 12).
+EPISODE_TAGS: tuple[str, ...] = (
+    "excited",
+    "happy",
+    "surprised",
+    "curious",
+    "affectionate",
+    "sad",
+    "sleepy",
+    "thinking",
+    "focused",
+    "confused",
+    "angry",
+)
+
+#: `tts_instructions.py:1-5`: the `instructions` key is
+#: `emotion:<tag>:<register>`, and there are two registers.
+REGISTERS: tuple[str, str] = ("dramatic", "subtle")
+DEFAULT_REGISTER = "subtle"
+
+#: `tts_instructions.py:37-43`: "1st sentence after the tag `dramatic`, 2nd
+#: `subtle`, then back to mood baseline".
+SPAN_SENTENCES = 2
+
+#: `tts_instructions.py:46-51`: the mood baseline is `emotion:<tag>:subtle`
+#: only when mood intensity is at or above this; below it the field is empty
+#: and the engine's own voice is used.
+MOOD_INTENSITY_FLOOR = 0.35
+
+#: `bench/05/adapters/qwen3_tts.py:217` (`MAX_INSTRUCTIONS`), carried.
+MAX_INSTRUCT_CHARS = 500
+
+#: The one table. `(tag, register) -> instruct`.
+TAG_INSTRUCTIONS: dict[tuple[str, str], str] = {
+    # carried: Fish [very excited] / [excited] -> TAG_INSTRUCTIONS["excited"]
+    ("excited", "dramatic"): "excited, energetic, near breathless",  # derived
+    ("excited", "subtle"): "excited, energetic",
+    # carried: [super happy] / [happy]
+    ("happy", "dramatic"): "speak with bright, delighted happiness, energetic and warm",
+    ("happy", "subtle"): "speak happily, warm and bright",
+    # carried: [shocked] / [surprised]
+    ("surprised", "dramatic"): "sound shocked and startled, urgent",
+    ("surprised", "subtle"): "sound surprised",
+    # carried: [very curious] / [curious] (one phrasing for both in the table)
+    ("curious", "dramatic"): "sound curious and inquisitive",
+    ("curious", "subtle"): "sound curious and inquisitive",
+    # carried: [very affectionate]; derived: [affectionate]
+    ("affectionate", "dramatic"): "speak warmly and affectionately, gentle and close",
+    ("affectionate", "subtle"): "speak warmly, gentle and close",  # derived
+    # carried: [very sad] / [sad]
+    ("sad", "dramatic"): "speak with deep sadness, heavy and quiet",
+    ("sad", "subtle"): "speak sadly, subdued",
+    # derived: [very sleepy] / [sleepy] have no row in the table
+    ("sleepy", "dramatic"): "speak very sleepily, slow and drowsy",  # derived
+    ("sleepy", "subtle"): "speak sleepily, slow and soft",  # derived
+    # carried: [thoughtful] for both registers, as Fish had it
+    ("thinking", "dramatic"): "speak thoughtfully, considered and unhurried",
+    ("thinking", "subtle"): "speak thoughtfully, considered and unhurried",
+    # derived: [intensely focused] / [calm]
+    ("focused", "dramatic"): "speak with intense focus, deliberate and precise",  # derived
+    ("focused", "subtle"): "speak calmly, steady and even",  # derived
+    # derived: [very confused] / [confused]
+    ("confused", "dramatic"): "sound very confused, hesitant and uncertain",  # derived
+    ("confused", "subtle"): "sound confused, uncertain",  # derived
+    # carried: [very angry] / [angry]
+    ("angry", "dramatic"): "speak with sharp anger, hard and clipped",
+    ("angry", "subtle"): "speak angrily, firm and clipped",
+}
+
+#: `robot/src/rrrobot/audio_segments.py:28-40`, verbatim: the strip regex is
+#: exhaustive, and anything else in brackets is passthrough text (rules 12,
+#: "Open bracketed-cue channel").
+ACTION_TAG_RE = re.compile(
+    r"\[(LOOK|EMOTION|DANCE|FACE_TRACKING):(\w+)\]|\[(STOP)\]"
+)
+
+#: The bare cues the carried prompts emit, and the whole closed set of them.
+#:
+#: Task 09 Part C's smoke (`bench/09/partC/smoke.txt`, finding 1) caught Tier
+#: A on task 08's prompt opening a reply with a bare `[thinking]` -- not
+#: `[EMOTION:thinking]`, which `ACTION_TAG_RE` strips -- and the words were
+#: SPOKEN ALOUD by the TTS engine. `docs/rules/voice-gateway.md` section 12
+#: names this the "open bracketed-cue channel" and says the new gateway "must
+#: either close or specify" it. This closes it for the vocabulary the prompt
+#: actually has, and only for that:
+#:
+#: * the eleven `EPISODE_TAGS` bare, i.e. an `[EMOTION:x]` that lost its
+#:   label -- `prompts/AGENTS.md` calls those eleven "the COMPLETE AND ONLY
+#:   valid set", so a bare one is a malformed emotion tag and nothing else;
+#: * the five action labels bare, i.e. an action tag that lost its parameter.
+#:
+#: NOTHING ELSE. `AGENTS.md` "Voice delivery" makes every other bracketed
+#: word a deliberate free-form voice cue -- `[whisper]`, `[laughing]`,
+#: `[long pause]`, "anything (open-ended, not a fixed list)" -- which "passes
+#: through into the spoken text and steers the voice only". A `\[\w+\]` strip
+#: would silently eat those, so the set is closed and enumerated.
+BARE_CUE_WORDS: tuple[str, ...] = (
+    *EPISODE_TAGS,
+    "look",
+    "emotion",
+    "dance",
+    "face_tracking",
+    "stop",
+)
+
+#: `prompts/AGENTS.md`, "How a wake turn works": a wake turn answers with
+#: `SAY: <the words to speak>` and "only what follows `SAY:` reaches the
+#: speaker"; the old Pi consumed the prefix. The smoke saw a literal `SAY: `
+#: reach TTS. Anchored at the head, and uppercase, so an ordinary "I'll say:
+#: this" mid-sentence is untouched.
+SAY_PREFIX_RE = re.compile(r"^[ \t\r\n]*(SAY[ \t]*:)[ \t]*")
+
+#: `ACTION_TAG_RE` with the bare cues appended, in one pass, so a cue and a
+#: tag in the same chunk are removed in the order they appear.
+#:
+#: THE ACTION ALTERNATIVES COME FIRST and are unchanged, so the tag half
+#: behaves exactly as it did: `[STOP]` is the action tag, and only a
+#: lower- or mixed-case `[stop]` -- which the carried regex never matched and
+#: which no robot ever executed -- falls through to the cue branch. The cue
+#: branch carries a SCOPED case-insensitive flag (`[Thinking]` is the same
+#: mistake as `[thinking]`) while the action grammar stays case-sensitive as
+#: carried.
+_STRIP_RE = re.compile(
+    r"\[(?P<label>LOOK|EMOTION|DANCE|FACE_TRACKING):(?P<param>\w+)\]"
+    r"|\[(?P<stop>STOP)\]"
+    r"|(?P<cue>(?i:\[(?:" + "|".join(BARE_CUE_WORDS) + r")\]))"
+)
+
+#: Sentence step for `EmotionSpan`: `tts_instructions.py:62-87`, "steps on
+#: `[.!?](?=\s|$)` -- exactly where cortex cuts its frames".
+_SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)")
+
+
+@dataclasses.dataclass(frozen=True)
+class ActionTag:
+    """One `[LABEL:param]` the LLM emitted, stripped out of the speech."""
+
+    label: str
+    param: str = ""
+
+    @property
+    def is_emotion(self) -> bool:
+        return self.label == "EMOTION"
+
+
+def parse_reply(text: str, *, head: bool = False) -> tuple[str, list[ActionTag], list[str]]:
+    """One chunk of reply text as `(speech, action tags, stripped cues)`.
+
+    Two channels are removed, in this order:
+
+    1. **The `SAY:` prefix**, and only at the head of the reply (`head=True`,
+       which the caller sets for the first delta of a run and for a whole
+       reply). `prompts/AGENTS.md` "How a wake turn works": a tagged wake turn
+       answers with `SAY: <words>` on its own line and "only what follows
+       `SAY:` reaches the speaker". Mid-sentence it is ordinary text -- "I'll
+       say: nothing" must not lose its verb -- so it is anchored.
+    2. **Bare cues**: `[thinking]` and the rest of `BARE_CUE_WORDS`, which is
+       closed on purpose. `AGENTS.md` "Voice delivery" makes every OTHER
+       bracketed word a free-form voice cue that "passes through into the
+       spoken text and steers the voice", so a blanket `\\[\\w+\\]` strip
+       would eat `[whisper]` and `[laughing]`, which are meant to be spoken
+       to the engine.
+
+    and the action tags of `ACTION_TAG_RE` are parsed out as before
+    (`audio_segments.py:69-81`, "The tags will be executed and stripped before
+    your words are spoken aloud"). Whitespace left by a removed tag is
+    collapsed, but the leading and trailing spaces of the chunk are preserved,
+    because the caller is reassembling a token stream and a lost space joins
+    two words.
+
+    A cue is **stripped and recorded, never executed**. A bare `[thinking]`
+    does not arm an `EmotionSpan`: rules 12 is explicit that a tag outside the
+    grammar "carries no direction", and inventing one here would make the
+    brain's one table two. The record is what closes the loop -- the real fix
+    is in the prompt that emitted it (task 09 Part C follow-ups).
+    """
+    text = text or ""
+    cues: list[str] = []
+    if head:
+        prefix = SAY_PREFIX_RE.match(text)
+        if prefix is not None:
+            cues.append(prefix.group(1))
+            text = text[prefix.end() :]
+    tags: list[ActionTag] = []
+    out: list[str] = []
+    pos = 0
+    for match in _STRIP_RE.finditer(text):
+        out.append(text[pos : match.start()])
+        pos = match.end()
+        if match.group("cue"):
+            cues.append(match.group("cue"))
+        elif match.group("stop"):
+            tags.append(ActionTag("STOP"))
+        else:
+            tags.append(ActionTag(match.group("label"), match.group("param")))
+    out.append(text[pos:])
+    joined = "".join(out)
+    # A tag between two words leaves "a  b"; a tag on its own line leaves the
+    # newlines. Collapse runs of blanks but keep one, and keep the ends.
+    return re.sub(r"[ \t]{2,}", " ", joined), tags, cues
+
+
+def parse_tags(text: str, *, head: bool = False) -> tuple[str, list[ActionTag]]:
+    """`parse_reply` without the cue list, for the speech path."""
+    speech, tags, _ = parse_reply(text, head=head)
+    return speech, tags
+
+
+def strip_tags(text: str, *, head: bool = False) -> str:
+    """`parse_tags(text)[0]`, for callers that only want the speech."""
+    return parse_reply(text, head=head)[0]
+
+
+def instruct_for(tag: str | None, register: str = DEFAULT_REGISTER) -> str | None:
+    """The `instruct` string for one `(tag, register)`, or None.
+
+    None means "send no `instruct`", which is the engine's own voice --
+    `tts_instructions.py:46-51`, "Empty (-> cortex omits the field -> today's
+    voice)". An unknown tag is None rather than an error: rules 12 records
+    that an out-of-set tag "survives the strip and carries no direction", and
+    the brain must not invent one.
+    """
+    if not tag:
+        return None
+    key = (tag.strip().lower(), register if register in REGISTERS else DEFAULT_REGISTER)
+    value = TAG_INSTRUCTIONS.get(key)
+    return None if value is None else value[:MAX_INSTRUCT_CHARS]
+
+
+class EmotionSpan:
+    """The register that a `[EMOTION:x]` tag holds over the next sentences.
+
+    `tts_instructions.py:37-43`, carried: the first sentence after the tag is
+    `dramatic`, the second `subtle`, and then the span expires back to the
+    mood baseline. Stepping is per sentence, "so the style is stable WITHIN a
+    sentence and only changes right after `. ! ?`".
+    """
+
+    __slots__ = ("tag", "sentences", "mood_tag", "mood_intensity")
+
+    def __init__(self, *, mood_tag: str | None = None, mood_intensity: float = 0.0) -> None:
+        self.tag: str | None = None
+        self.sentences = 0
+        self.mood_tag = mood_tag
+        self.mood_intensity = float(mood_intensity)
+
+    def arm(self, tag: str) -> None:
+        """A `[EMOTION:tag]` was seen; the span restarts at `dramatic`."""
+        if tag and tag.strip().lower() in EPISODE_TAGS:
+            self.tag = tag.strip().lower()
+            self.sentences = 0
+
+    def instruct(self) -> str | None:
+        """The `instruct` for the sentence about to be spoken."""
+        if self.tag is not None and self.sentences < SPAN_SENTENCES:
+            register = REGISTERS[0] if self.sentences == 0 else REGISTERS[1]
+            return instruct_for(self.tag, register)
+        return self.baseline()
+
+    def baseline(self) -> str | None:
+        """The mood baseline: `subtle`, and only above the intensity floor."""
+        if self.mood_tag and self.mood_intensity >= MOOD_INTENSITY_FLOOR:
+            return instruct_for(self.mood_tag, DEFAULT_REGISTER)
+        return None
+
+    def advance(self, spoken: str) -> None:
+        """Step the span by however many sentences `spoken` completed."""
+        if self.tag is None:
+            return
+        steps = len(_SENTENCE_END_RE.findall(spoken or ""))
+        if steps <= 0:
+            return
+        self.sentences += steps
+        if self.sentences >= SPAN_SENTENCES:
+            self.tag = None
+            self.sentences = 0
+
+    def set_mood(self, tag: str | None, intensity: float) -> None:
+        self.mood_tag = tag
+        self.mood_intensity = float(intensity)

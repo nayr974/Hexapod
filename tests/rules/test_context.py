@@ -183,9 +183,11 @@ def _tier_a_up() -> bool:
 
 
 @pytest.mark.live
-def test_live_prefix_alignment_against_tier_a_tokenize():
+def test_live_prefix_alignment_against_tier_a_tokenize(live_out_dir):
     """The real aligner, the real tokenizer, the real `prompts/`. Records the
-    before/after counts to bench/08/context-align.txt (task 08 Part D)."""
+    before/after counts to `context-align.txt` in this run's own directory
+    under bench/08/live/ (task 08 Part D). One file per run; the historical
+    bench/08/context-align.txt is frozen and is not touched."""
     if not _tier_a_up():
         pytest.skip(f"Tier A is not answering at {TIER_A_BASE}/health")
     asm = ContextAssembler(PROMPTS, count_tokens=tier_a_counter(TIER_A_BASE, TIER_A_MODEL))
@@ -195,8 +197,8 @@ def test_live_prefix_alignment_against_tier_a_tokenize():
 
     ctx = asm.build("what did we decide about the kitchen light",
                     now=datetime.datetime.now().timestamp())
-    out = REPO / "bench" / "08" / "context-align.txt"
-    out.parent.mkdir(parents=True, exist_ok=True)
+    live_out_dir.mkdir(parents=True, exist_ok=True)
+    out = live_out_dir / "context-align.txt"
     stamp = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
     out.write_text("\n".join([
         "Task 08 Part D: the stable prefix, aligned by Tier A's own tokenizer.",

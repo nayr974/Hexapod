@@ -13,3 +13,22 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+
+# task 09 Part A: the robot's live .env and its history. Pulled from the Pi,
+# full of the robot's own tokens, never committed. body/env/overrides.env IS
+# tracked -- it holds two URLs and no secret. wheels/ is the rollback store:
+# the last two wheels actually deployed to the robot.
+body/env/robot.env
+body/env/merged.env
+body/env/history/
+body/env/wheels/
+
+# task 09 Part B: the brain's environment file. deploy/brain.service reads
+# ~/.config/hexapod/brain.env, OUTSIDE this repo, because BRAIN_TOKEN is a
+# secret and neither `.env` nor `.env.*` above matches `deploy/brain.env`
+# (git check-ignore exits 1 on it). This line covers a copy left behind by
+# anyone following the task 08 draft's instructions; nothing reads it.
+deploy/brain.env
+
+# task 07/09: derived runtime speaker cache, regenerated from deploy/tts-qwen3-vc/voice.wav on first TTS start
+deploy/tts-qwen3-vc/speakers/*.pt

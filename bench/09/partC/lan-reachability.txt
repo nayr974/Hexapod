@@ -1,0 +1,137 @@
+# Task 09, pre-Part-D: the brain on the LAN -- the host decision, the restart,
+# and what each of the four sockets actually answers.
+#
+# gx10-1, 2026-09-06 05:26 UTC. No secret is printed below: the voice token was
+# passed to the probe through the environment out of ~/.config/hexapod/brain.env
+# (mode 600) and the probe prints only "REAL token" / "BAD token" / "no token".
+
+## The decision: BRAIN_HOST=127.0.0.1,10.0.0.44 -- a LIST, not 0.0.0.0
+
+`BRAIN_HOST` now accepts a comma-separated list of bind addresses and the
+process binds ONE SOCKET PER (host, port): brain/src/brain/app.py `_hosts()`
+and `serve()`. Four sockets, one app, one event loop, one run engine.
+
+Why not LAN-only (10.0.0.44 alone): loopback is load-bearing on this box.
+Both `ExecStartPre` readiness barriers in deploy/brain.service curl 127.0.0.1,
+deploy/check-models.sh and Part E's tooling use 127.0.0.1, and the engine
+chain is reached BY the brain over loopback (STT :18801, TTS :8013, Tier A
+:8000, Tier B :8004) rather than the other way round -- so a LAN-only bind
+would have broken every local health check while buying nothing.
+
+Why not 0.0.0.0: it would ALSO publish the brain on docker0 (172.17.0.1,
+`ip -brief addr` on this box) and on every interface added later. Two named
+addresses say exactly what is exposed.
+
+NOTE ON THE ADDRESS. The GX10 is **10.0.0.44** on wlP9s9 (which is what
+body/env/overrides.env has always said). The plan for this pass named
+10.0.0.42; from the robot, `curl -m 3 http://10.0.0.42:18800/v1/realtime`
+returns 000 (nothing there) while 10.0.0.44 answers. 10.0.0.42 is not this box.
+
+## The restart
+
+  $ systemctl --user restart brain          # issued 2026-09-06T05:26:13Z
+  health 200 on http://127.0.0.1:18792/health after 1 s (05:26:14Z)
+  ExecMainStartTimestamp=Sun 2026-09-06 05:26:13 UTC   NRestarts=0
+  ActiveState=active  SubState=running
+
+  brain.app: brain: serving /robot and /v1/realtime on ws://127.0.0.1:18792,
+             ws://10.0.0.44:18792, ws://127.0.0.1:18800, ws://10.0.0.44:18800
+
+  $ ss -ltnp | grep -E '18792|18800'
+  LISTEN 0 2048  10.0.0.44:18792  users:(("brain",pid=1053855,fd=10))
+  LISTEN 0 2048  10.0.0.44:18800  users:(("brain",pid=1053855,fd=12))
+  LISTEN 0 2048  127.0.0.1:18792  users:(("brain",pid=1053855,fd=9))
+  LISTEN 0 2048  127.0.0.1:18800  users:(("brain",pid=1053855,fd=11))
+
+## /health, from the GX10
+
+  http://127.0.0.1:18792/health      200
+  http://127.0.0.1:18800/health      200
+  http://10.0.0.44:18792/health      200
+  http://10.0.0.44:18800/health      200
+
+  $ curl -s http://10.0.0.44:18792/health
+  {"status":"ok","version":"0.0.0","session_id":"reachy",
+   "store":"/home/ryan/.local/share/hexapod/hexapod.db","schema_version":2,
+   "prefix_tokens":14400,"store_socket":null,
+   "voice":{"path":"/v1/realtime","enabled":true,"drive_turns":false,
+            "port":18800,"stt_url":"ws://127.0.0.1:18801/v1/realtime"}}
+
+## Reachability FROM THE ROBOT (read-only; nothing on the Pi was changed)
+
+  $ ssh -o BatchMode=yes -i ~/.ssh/id_ed25519 pollen@10.0.0.43 \
+        'curl -s -m 3 -o /dev/null -w "%{http_code}" <url>'
+  robot: reachy-mini, 2026-09-06T05:26:29Z
+
+  http://10.0.0.42:18800/v1/realtime       000    <- not this box (see above)
+  http://10.0.0.44:18800/v1/realtime       404
+  http://10.0.0.44:18792/v1/realtime       404
+  http://10.0.0.44:18792/health            200    <- reachable
+  http://10.0.0.44:18800/health            200    <- reachable
+  http://10.0.0.44:18792/robot             404
+
+A plain GET to a WebSocket route is **404**, not the 403/426 the plan
+expected: Starlette's routing table matches `/v1/realtime` and `/robot` for
+the `websocket` scope only, so an `http` scope request never reaches the
+handler and therefore never reaches the token check. The 404 proves the
+listener is reachable from the robot and nothing else; the two /health 200s
+prove the same thing more plainly. AUTH IS PROVEN BY A REAL HANDSHAKE, below.
+
+## The token gate, by real WebSocket handshake (from the GX10, all four sockets)
+
+  ws://127.0.0.1:18792/v1/realtime   no token    -> http 403
+  ws://127.0.0.1:18792/v1/realtime   BAD token   -> http 403
+  ws://127.0.0.1:18792/v1/realtime   REAL token  -> open
+  ws://127.0.0.1:18792/robot         no token    -> OPEN, {"type":"mute","muted":false}
+  ws://127.0.0.1:18800/v1/realtime   no token    -> http 403
+  ws://127.0.0.1:18800/v1/realtime   BAD token   -> http 403
+  ws://127.0.0.1:18800/v1/realtime   REAL token  -> open
+  ws://127.0.0.1:18800/robot         no token    -> OPEN
+  ws://10.0.0.44:18792/v1/realtime   no token    -> http 403
+  ws://10.0.0.44:18792/v1/realtime   BAD token   -> http 403
+  ws://10.0.0.44:18792/v1/realtime   REAL token  -> open
+  ws://10.0.0.44:18792/robot         no token    -> OPEN
+  ws://10.0.0.44:18800/v1/realtime   no token    -> http 403
+  ws://10.0.0.44:18800/v1/realtime   BAD token   -> http 403
+  ws://10.0.0.44:18800/v1/realtime   REAL token  -> open
+  ws://10.0.0.44:18800/robot         no token    -> OPEN
+
+Two things this settles, one of them not the answer that was expected:
+
+1. **`/v1/realtime` requires the token on BOTH listeners and on BOTH
+   addresses**, identically -- because there is one app behind all four
+   sockets, so the port a route answers on has nothing to do with its auth.
+   The gateway's `close(4401)` happens BEFORE `accept()`, which the client
+   sees as an HTTP 403 on the handshake; that is exactly contract ambiguity
+   2's note ("a client most likely sees an HTTP 403, not the close code").
+   A wrong token is refused the same as no token (`hmac.compare_digest`).
+
+2. **`/robot` is OPEN on the LAN.** `BRAIN_TOKEN` is empty in
+   ~/.config/hexapod/brain.env, and an unset token means "accept every
+   connection" (brain/body/server.py, the same rule Cortex inverted). Before
+   this change that was loopback-only and harmless; it is now reachable from
+   anything on 10.0.0.0/24, and a bare `websockets.connect` gets the live
+   body socket and its first `mute` frame. `/health` is unauthenticated by
+   design on every socket.
+
+   It is left as it is for now, deliberately, because closing it needs BOTH
+   sides in one step: the robot's own `REACHYD_TOKEN` is empty
+   (body/env/robot.env, recorded in Part A follow-up 3), so setting
+   BRAIN_TOKEN here alone would lock the Pi out of the brain at exactly the
+   moment Part D points it at this box. Part D's deploy is where the pair is
+   set: a value in ~/.config/hexapod/brain.env and the same value in the
+   robot's .env. It is a home LAN, so this is a follow-up and not a stop.
+
+## A second restart, 05:32:57Z, for the tag-table change
+
+The cue strip (`brain/context/emotion_tags.py`) landed after the restart
+above, so the unit was restarted once more to carry it:
+
+  $ systemctl --user restart brain          # issued 2026-09-06T05:32:57Z
+  health 200 after 1 s (05:32:58Z), ExecMainStartTimestamp 05:32:57 UTC,
+  NRestarts=0, active (running), and all four /health still 200:
+      127.0.0.1:18792  127.0.0.1:18800  10.0.0.44:18792  10.0.0.44:18800
+
+A third restart at 2026-09-06T05:36:06Z carried an export-only follow-up
+(`parse_reply` re-exported from brain.context), so the running unit is
+exactly the working tree. health 200 in 1 s again, all four sockets up.
