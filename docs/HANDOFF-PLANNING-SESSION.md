@@ -166,6 +166,19 @@ in short form.
 - Task 13 is `docs/tasks/13-console-and-golden-tests.md`: the console API
   and minimal SPA, the golden tests ported, and the Phase 2 gate stated.
   The worker posts the console URL for Ryan.
+- Task 13 is done (commit a239fb8, 2026-09-06): the console API and SPA
+  live at http://10.0.0.42:18792/console/ (CONSOLE_TOKEN in
+  ~/.config/hexapod/brain.env on the GX10); 157 golden tests ported with
+  five rulings; session history built with its cost measured (TTFT 1.2 to
+  1.4 s with history against 0.24 s without); preempt implemented but
+  unreachable until the mind's lower-priority runs exist; the Phase 2
+  gate stated: golden, rules and contracts hold, TTFT not called at 1.44 s
+  (floor classifier 0.8 s of it, solo bypass being checked), integrations
+  half until credentials. 1,385 tests.
+- Next: the mind (Phase 3). Three extraction agents are writing
+  docs/rules/mind-affect.md, mind-inner-voice.md and mind-faculties.md
+  from workspace-engines; task 14 is the first mind slice and makes the
+  yield rule and preempt real.
 - Ryan's standing authorisation (2026-09-06): the planning session commits
   and pushes at will in this repo (CLAUDE.md, planning rules). Ryan wants
   technical decisions reported with their reasoning, not put to him;

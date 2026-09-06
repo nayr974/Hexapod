@@ -501,6 +501,15 @@ Re-derive differently:
   carried: reseed when the appended history crosses one 1,600-token
   attention block (task 01's cache granularity), so the cached prefix grows
   in whole blocks and the volatile tail stays under its 500-token budget.
+  Built and measured in task 13: history sits above the prelude boundary
+  in the stable region, reseals one block higher at 96 tokens of headroom,
+  keeps at most eight blocks dropping the oldest whole one, and is scoped
+  to the session and the day boundary; cached tokens stepped up by exactly
+  one block under live speech and follow-ups were answered from it. Its
+  price is the unsealed part, re-read every turn: Tier A's first token
+  went from 0.24 s without history to 1.2 to 1.4 s with it on live turns.
+  That is the cost of short-term memory at this engine's block size and is
+  accepted; it is why the first-clause hold and the solo bypass matter.
 - Recall is one in-process call against sqlite-vec plus FTS5 with a 0.4 s
   voice deadline; no node, no qmd daemon, no CLI fallback.
 - Emotion and look tags are parsed once, in the brain, from the assistant
@@ -849,6 +858,16 @@ gaze, and the pipeline-stability check. Record TTFT, first-audio latency,
 prefill, decode, WER on the recorded corpus, wall power and SoC temperature
 per engine and for the full set idle. Deliverable: `deploy/` units and the
 model manifest; the box boots into all engines with no network.
+
+**Phase 2 gate as stated in task 13 (2026-09-06).** Golden tests hold: 157
+ported from 402 inventoried, 156 pass, one expected failure by ruling.
+Rules tests hold, 552. Contract tests hold on both sides, the deployed
+play-only Pi serving live turns against the brain. TTFT at the desk is
+not called: 1.44 s p50 on live turns with history, of which the floor
+classifier is about 0.8 s, pending the solo-bypass check and Ryan's ten
+spoken turns. Roon and Home Assistant: gone-when-unreachable is live,
+present-when-reachable is stub-proven until credentials exist. The console
+is live at the brain's port under a token.
 
 **Phase 2, brain core with the voice gateway and a minimal console.** Store,
 model client, turn engine, context, tools, scheduler skeleton, body protocol
