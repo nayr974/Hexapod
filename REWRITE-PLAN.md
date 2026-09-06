@@ -704,6 +704,15 @@ JPEGs and the twelve exported TFLite models (keep the one shipped Coral
 model), the `build/`, `dist/` and `.venv/` trees, both sets of `.bat`/`.sh`
 wrappers.
 
+Measured 2026-09-06 (task 07 Part B addendum): the current Pi app exits two
+minutes after start if the voice gateway is unreachable, because its audio
+subprocess must complete the realtime handshake before the app's own debug
+API and camera path even bind; the whole robot goes dark when the brain host
+is down. The thin body app does not inherit that ordering. It comes up, serves
+its local functions (camera, motion voices, filler sounds, the debug surface)
+and reports "brain unreachable" over the body protocol's status, reconnecting
+with backoff, so a brain restart or a LAN flap never takes the body down.
+
 ### 6.7 Base (new)
 
 Per `DESIGN-SUMMARY.md` sections 7 and 8.1. Teensy firmware with IK, gait,

@@ -191,8 +191,11 @@ Ryan is ordering and the Reachy powered on the desk.
   The blanks in tasks 01 and 02 stay blank until one exists.
 - Confirm by eye that the GX10 has two QSFP ports on the back panel.
 - Plug the GX10's Ethernet into the LAN (`enP7s7` has had no carrier).
-- Start the rrrobot app on the Reachy when the brain is ready to be pointed
-  at (its `REACHYD_URL` and `CORTEX_WS_URL` will need to point at the GX10).
+- The rrrobot app on the Reachy exits if Cortex on the Mac (10.0.0.26:18800)
+  is unreachable, and its debug API never binds; the task 07 Part B probes
+  of port 8765 are still unverified for that reason. It comes back in task 09
+  when `REACHYD_URL` and `CORTEX_WS_URL` point at the GX10. The Wi-Fi 110 ms
+  outlier was intermittent: a second sample maxed at 16 ms.
 - Optional: `sudo nmcli` or the router, to run the no-network cold start.
 - Rotate the worker's `CLAUDE_CODE_MESSAGING_TOKEN`: during task 04 it was
   written into eight log files by an `export -p` dump and scrubbed before
