@@ -382,7 +382,9 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
 - The three gates in order: voice-presence gate (drop when the room is fresh,
   camera ok, and empty), rest name-gate (`wake` on name, `stir` otherwise),
   floor gate (name or solo bypass, else the Tier B classifier's verdict under
-  a 1 s deadline, with the deterministic `floor_score` margin deciding only
+  a 1 s deadline; task 11 measured that call at about 0.8 s on the path to
+  the first TTS request when the room is occupied, which is why the solo
+  bypass matters, with the deterministic `floor_score` margin deciding only
   when the classifier is unavailable, late, unparseable, or the robot is
   mid-reply). Extraction D3: this is the code's precedence, the classifier is
   the arbiter and the margin the fallback, and it is carried as such; the
@@ -399,7 +401,10 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   and prefilling them is the whole of the 3.3 s TTFT, about 0.8 s per
   1,000 uncached tokens. The hybrid model caches in 1,600-token blocks, so
   the stable prefix must end on a block boundary and the volatile tail must
-  be as short as the rules allow. Uncached tokens per turn is a budgeted
+  be as short as the rules allow. The block is whatever the engine reports,
+  not a constant: Tier A's is 1,568 tokens, and task 11 found the 1,600
+  constant had left 320 prefix tokens uncached on every turn; the brain
+  reads the block size from the engine's metrics at start. Uncached tokens per turn is a budgeted
   number, not an outcome. Task 03 priced it: about 1 ms of TTFT per
   uncached token on this box, from pairs that share no run. Aligning the
   stable prefix to the 1,600-token block and cutting the tail to 500 tokens
@@ -455,7 +460,14 @@ Re-derive differently:
   It exposed the next item: even with decode held, the TTS engine's first
   chunk for a driven clause took 2.1 s against 0.56 s measured standalone,
   so the remaining lever is inside the TTS request path, not in decode
-  scheduling. Continuous decode stays the rule; the knob is off.
+  scheduling. Continuous decode stays the rule; the knob is off. Task 11
+  Part A then found that lever is not ours either: the container writes
+  nothing until eight codec frames exist, and under Tier A's decode it
+  makes them at a fifth of real time; the brain's whole path adds one
+  millisecond. What remains is holding decode from the instant the first
+  clause is cut so the engine's eight frames are made on a free GPU; task
+  11's first attempt sized the first request at 40 tokens and the hold
+  never engaged, and the addendum sizes it at the clause.
 - The inner-voice proposer is the Tier A model with a read-only tool family,
   declared in the registry. No process, no prover.
 - `deep_think` becomes a Tier A call with thinking enabled and a larger

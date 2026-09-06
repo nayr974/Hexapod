@@ -138,6 +138,20 @@ in short form.
   driven first-chunk investigation, then the three gates, recall, the live
   blocks, the daily prelude in the prefix, and the scheduler skeleton,
   all from `docs/rules/brain-core.md`.
+- Task 11 is done (commit 11bb1f8, 2026-09-06): brain slice 2. The three
+  gates in the code's precedence (shadow mode until perception), structural
+  silence, recall with bge-small in-process (6.5 ms live), the live blocks,
+  the daily prelude in the prefix, the scheduler with the 04:00 boundary;
+  685 tests. Part A: the driven first chunk's 1.5 s is the TTS container
+  needing eight codec frames under Tier A's decode, our path adds 1 ms.
+  The prefix now aligns to the engine's reported 1,568-token block, which
+  recovered 320 uncached tokens per turn. Two open items went to an
+  addendum: the first-clause hold sized at the clause, and 'SAY:
+  STAY_SILENT' being spoken aloud.
+- Task 12 is `docs/tasks/12-brain-slice-3-tools-and-integrations.md`: the
+  tool registry and loop, camera, deep_think, memory and web tools, and the
+  integration shape with Home Assistant first if Ryan supplies its URL and
+  token.
 - Ryan's standing authorisation (2026-09-06): the planning session commits
   and pushes at will in this repo (CLAUDE.md, planning rules). Ryan wants
   technical decisions reported with their reasoning, not put to him;
