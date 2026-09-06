@@ -147,7 +147,10 @@ in short form.
   The prefix now aligns to the engine's reported 1,568-token block, which
   recovered 320 uncached tokens per turn. Two open items went to an
   addendum: the first-clause hold sized at the clause, and 'SAY:
-  STAY_SILENT' being spoken aloud.
+  STAY_SILENT' being spoken aloud. The addendum (commit 43077d7) fixed
+  both and sized the hold at the clause: first audio 3.8 s against 5.8 s.
+  The planning session turned it on over the brief's rule, by decision
+  16's priority; the underrun rise is the continuation's re-prefill.
 - Task 12 is `docs/tasks/12-brain-slice-3-tools-and-integrations.md`: the
   tool registry and loop, camera, deep_think, memory and web tools, and the
   integration shape with Home Assistant first if Ryan supplies its URL and

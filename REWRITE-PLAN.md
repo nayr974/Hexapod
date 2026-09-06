@@ -467,7 +467,13 @@ Re-derive differently:
   millisecond. What remains is holding decode from the instant the first
   clause is cut so the engine's eight frames are made on a free GPU; task
   11's first attempt sized the first request at 40 tokens and the hold
-  never engaged, and the addendum sizes it at the clause.
+  never engaged. The addendum sized it at the clause, aborting the stream
+  on the cut and continuing after first audio: first audio 3.8 s against
+  5.8 s continuous, first clause to first audio 0.9 s against 3.7 s, with
+  underruns up from 0.17 to 0.26 per hundred chunks and total turn time up.
+  Adopted on 2026-09-06 as the rule, by decision 16's priority on time to
+  first audio; the underrun rise is the continuation's re-prefill landing
+  mid-stream and is the next lever (task 12).
 - The inner-voice proposer is the Tier A model with a read-only tool family,
   declared in the registry. No process, no prover.
 - `deep_think` becomes a Tier A call with thinking enabled and a larger
