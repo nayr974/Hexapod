@@ -183,7 +183,10 @@ powered hub on the GX10. Wired, deterministic, no radio contention with the
 home LAN. Fallback: Wi-Fi to the Pi Zero AP, or to the GX10 itself: task 01
 Part A measured that the GX10's MT7925 radio reports AP mode, so the box can
 host the fallback access point without the Pi Zero. Decision 4 stands until
-Ryan chooses. The CM4's hardware H.264
+Ryan chooses. For Phase 2, decided 2026-09-05, the Reachy stays on its own
+Wi-Fi on the home LAN and the GX10 is reached over the LAN; the head-link
+measurement waits for the USB Ethernet adapter and does not gate the brain
+build. The CM4's hardware H.264
 encoder tops out at 1920 wide, which is why the SDK's WebRTC branch was
 fakesinked; a dedicated H.264 tee branch at 1280x720 or 1920x1080 from the
 2304 sensor mode, sent as RTP to the GX10 and decoded with NVDEC, is the
@@ -622,6 +625,18 @@ depth camera driver, lidar driver, TF tree (map, odom, base, head, cameras).
 Brain tools: `go_to(place|person|map pose)`, `follow(person)`, `explore`,
 `look_at(target)`, `sit`, `stand`, `stop`. The language model publishes
 goals; nav2 makes velocities; the Teensy makes legs.
+
+Candidate for the accelerated half of the base stack, noted 2026-09-05:
+NVIDIA Isaac ROS lists DGX Spark as a supported platform from release 4.2.0
+(February 2026, ROS 2 Humble) with caveats that matter here: cuVSLAM is not
+supported on DGX Spark, the H.264 encoder may fail to open, and RealSense
+cameras were not yet supported for SDK and kernel reasons. Its packages of
+interest are nvblox for 3D costmaps, TensorRT-backed depth and DNN inference,
+and AprilTag. It is Humble-based where this plan says Jazzy, and it ships as
+Docker dev containers, which task 02 showed work on this box through CDI.
+Decide in Phase 6 by measuring one package against the slam_toolbox and
+nav2 baseline; the depth camera choice (OAK-D Pro versus RealSense) should
+read the RealSense caveat first.
 
 ## 7. Phases
 

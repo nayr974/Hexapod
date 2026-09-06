@@ -73,9 +73,14 @@ in short form.
   the least bad under load) and `deploy/models.md` are drafted, untested.
   New brain rule in REWRITE-PLAN 6.1: ambient consumers yield while the
   robot speaks; measuring it is the natural first Phase 2 check.
-- The engine bake-offs are complete. Before Phase 2 only the head link
-  remains, and it waits on hardware. Phase 2 is building the brain against
-  the numbers in `docs/results/01` to `06`.
+- The engine bake-offs are complete. Ryan opened Phase 2 on 2026-09-05
+  with the Reachy on its own Wi-Fi over the home LAN; the head-link
+  measurement waits for the adapter and does not gate anything. Phase 0's
+  planning-side deliverables were never done: `docs/contracts/` and
+  `docs/rules/` are empty. They are this session's job and Phase 2's first
+  dependency; the worker's first Phase 2 task is what does not depend on
+  them (installing and cold-booting the four draft units, the LAN path to
+  the Reachy, the code scaffold).
 
 ## The worker
 
