@@ -682,7 +682,447 @@ recorded.
 
 ## Part C: the inner-voice loop
 
-*Not written by this pass.*
+**The question, verbatim.** "Scheduler jobs, per `mind-inner-voice.md` section
+1.2's owner assignments: brief, appraise, route and effects, deliver, and the
+other loop residents ... Tests: the loop's cadence, dedupe, presence gating and
+delivery reconciliation with a fake clock and a stub gateway; the JSON contract
+against recorded appraiser outputs from the evals directory if any are usable."
+
+**The answer in one paragraph.** The 3,000-line daemon is **ten scheduler jobs
+over six modules** in `brain/src/brain/mind_loop/`, all gated behind one knob
+(`BRAIN_MIND_LOOP`, code default now **1**), and it is running on the live
+brain: three 10 s jobs ticking, presence-gated to `absent` because the room row
+is stale, so no model call has been made in production yet
+(`bench/14/partC/09-health-mind-live.txt`, `10-live-jobs.txt`). The appraiser
+is on **Tier A at priority 1** with the rules' 10 s deadline and 90 max tokens,
+and it answers in **4.0-5.2 s (p50 4.34 s)** on the 4,745-token prompt carried
+from RRRobot; against RRRobot's 16 held-out eval briefs **16/16 satisfied the
+JSON contract**, drive 11/16, suggest 11/16, both 8/16 against a lock target of
+13/16, 10/16, 10/16. One measured decision changed the shape of the contract:
+requiring all nine fields of the schema (rather than the prompt's five) doubled
+the latency to 8.1 s **and** made the model invent a `felt_unnamed` at
+confidence 0.85 for an empty Sunday afternoon, which the `>= 0.8` consumer
+would have admitted as a moment every tick. Delivery needed exactly **one
+additive engine hook** -- `Turn.read_only`, three lines in
+`RunEngine._tool_specs` -- because the frame, the grounding block and the
+proposer's own persisted history all fall out of `system_context` and the
+per-session history region that already exist. 147 rules tests, `make lint`
+clean.
+
+### C.1 What, and where
+
+Every path is `brain/src/brain/` unless it says otherwise.
+
+| what | where | section |
+|---|---|---|
+| the brief: 27 sections in emitted order, the reorder fence, the meta | `mind_loop/brief.py:402` (`SECTIONS`), `:444` (`assemble`), `:468` (`build`) | 2.1-2.3 |
+| the brief-key dedupe as the normalisation list | `mind_loop/brief.py:545` (`brief_key`), the seven substitutions at `:522` | 1.1, D11 |
+| the appraiser prompt | `prompts/appraiser.md`, loaded by `mind_loop/appraise.py:147` | 3.2, D1 |
+| the JSON output contract | `mind_loop/appraise.py:87` (`SCHEMA`), `:157` (`validate`) | 3.1, D7 |
+| the one call, Tier A priority 1, 10 s, 90 tokens, temp 0.3 | `mind_loop/appraise.py:230` (`appraise`) | 3.3 |
+| the synthetic verdict a failed call still writes | `mind_loop/appraise.py:214` (`unreachable`) | 1.1 |
+| the bid handed to `mind.route`, and the tier | `mind_loop/route_effects.py:205` (`resolve`) | 4.1 |
+| every effect a verdict earns | `mind_loop/route_effects.py:408` (`apply`) | 4.2 |
+| the thoughts and status rows | `mind_loop/route_effects.py:509` (`record_appraisal`) | 4.2 |
+| the proposer turn (frame, grounding block, read-only tools) | `mind_loop/deliver.py:620` (`proposer_turn`) | 5.3 |
+| the three-row spool, one slot per row | `mind_loop/deliver.py:391` (`spool`), `:463` (`pick`) | 5.4 |
+| consume only on a committed terminal; two declines | `mind_loop/deliver.py:504` (`respool_or_consume`), `:584` (`await_terminal`) | 5.4 |
+| the delivery turn at priority 15 | `mind_loop/deliver.py:647` (`deliver_turn`) | 5.2 |
+| the PROPOSE parser and its tripwire | `mind_loop/deliver.py:269` (`parse_output`) | 5.4 |
+| utterance mining, forward-only cursor | `mind_loop/residents.py:158` (`mine_utterances`) | 1.2 |
+| intent extraction, <=3 a spin, Tier B | `mind_loop/residents.py:265` (`extract_intents`) | 1.2 |
+| the need lane, its floor, dwell, steal and bands | `mind_loop/residents.py:364` (`elect_lane`) | 1.2 |
+| the idle proposal push, its cooldown and storm guard | `mind_loop/residents.py:503` (`idle_push_due`) | 5.5 |
+| the presence gate | `mind_loop/residents.py:118` (`present_now`) | 1.1 |
+| the ten jobs, the lock, the counters | `mind_loop/loop.py:625` (`JOB_SPECS`), `:304` (`tick_appraise`) | 1.1, 1.2 |
+| `/health.mind` | `mind_loop/loop.py:546` (`health`), wired at `app.py:2027` | -- |
+| the knob, and building the loop | `app.py:1229` (`_build_mind`), built `:805`, attached `:948` | -- |
+| the one engine hook | `turn/turns.py:46` (`Turn.read_only`), `turn/engine.py:1971` (`_tool_specs`) | D3d |
+| the store rows | `docs/contracts/store.md`, "`state` rows the mind writes" | -- |
+| the env section | `deploy/brain.env.example`, "THE MIND" | -- |
+
+Sizes: `brief.py` 568 lines, `deliver.py` 695, `loop.py` 733, `residents.py`
+577, `route_effects.py` 621, `appraise.py` 307, `__init__.py` 41 -- 3,542
+lines for a 2,998-line orchestrator plus its four helpers, with the comments
+carrying the rule and its source line.
+
+### C.2 The job table
+
+Registered at runtime through `Scheduler.add_job`, not declared in
+`jobs.yaml`, for the reason task 12 Part D's integration probes are: a job in
+the file whose handler is missing records an error row on every fire, and
+whether these exist depends on a knob. `MindLoop.attach` (`loop.py:602`).
+
+| job | cadence | owner (s1.2 / the rules) | quiet | wall cap | what it does |
+|---|---|---|---|---|---|
+| `mind_mood` | every 900 s | mind-affect preamble, `jobs.yaml:35` | no | 60 s | `mind.mood.tick` |
+| `mind_soma` | every 600 s | mind-affect preamble, `jobs.yaml:41` | no | 60 s | `mind.soma.tick` |
+| `mind_drives` | every 600 s | rule 97 + s1.2 "need lane" | no | 60 s | levels + 7-day chronic -> `mind.drives` |
+| `mind_taste` | `*/15 6-22 * * *` | mind-affect preamble, `jobs.yaml:53` | no | 120 s | `mind.taste.tick`, **dry run** (C.7) |
+| `mind_rhythm` | every 60 s | s1.2 "Rhythm comparator, <=1/min" | **yes** | 30 s | `mind.rhythm.tick` (`update_now`) |
+| `mind_route` | every 10 s | s1.1 alone branch, "decays pressure" | **yes** | 5 s | `route.tick` with no bid |
+| `mind_appraise` | every 10 s | s1.1 `TICK_INTERVAL_S` (`IV:83`) | **yes** | 25 s | presence -> brief -> dedupe -> the call -> route -> effects |
+| `mind_residents` | every 10 s | s1.2 "every spin" x4 | **yes** | 45 s | mining, told-silent, intent, need lane, idle push |
+| `mind_propose` | armed | s5.3, by an `act` verdict | **yes** | 200 s | the `iv_proposal` turn |
+| `mind_deliver` | armed | s5.5, by the idle push | **yes** | 140 s | the `iv_proposal_deliver` turn |
+
+**Why six are quiet.** `JobSpec.quiet` keeps the `jobs` row and writes no
+`ledger` history (task 12 Part D). The four short-cadence jobs would write
+about **26,000 scheduler rows a day** into a table `docs/contracts/store.md`
+rule 2 never prunes, saying nothing the `jobs` row does not. What the *mind*
+records per tick is a different thing and is written regardless: one
+`source = "appraiser"` row per appraisal and one `source = "route"` row per
+decision. Verified live: `bench/14/partC/10-live-jobs.txt`, "scheduler ledger
+rows naming a mind job (quiet => 0): **0**".
+
+**Why the two armed jobs exist at all.** Each is a whole turn through the
+`RunEngine`, up to `WAKE_TIMEOUT_S` (180 s). A 10 s job that awaited one would
+hold its own one-instance slot for three minutes and stop appraising, so the
+`act` verdict and the idle push arm them with `Scheduler.schedule_in` instead
+-- task 12 Part D's variable-interval mechanism, used unchanged.
+
+**One lock.** The scheduler runs each job as its own task and `Store` writes
+are single statements with no transaction across an `await`, so a
+read-modify-write of `mind.route` in the appraise job could interleave with the
+route job's decay. `MindLoop._lock` is held across each handler's store phases
+and released across every model call and awaited turn, so the 10 s jobs are
+never queued behind a 10 s model call.
+
+### C.3 The appraiser prompt: provenance and size
+
+`prompts/appraiser.md`, **130 lines, 18,495 bytes, 4,745 tokens** on `tier-a`
+(`bench/14/partC/05-prompt-tokens.txt`; the same `/tokenize` method
+`prompts/PROVENANCE.md` uses for the bootstrap files).
+
+It is `inner_voice_prompt.txt` and `inner_voice_prompt_v3.txt` at `fae7481`,
+joined by two newlines -- the join `inner_voice_model.py:170-179` performs at
+every load, so the "prompt" that runs on that box is the concatenation and not
+either file. D1 offers "ship them as one file, or keep the concatenation rule";
+this is the first, done once, with both source hashes recorded.
+
+| file | lines | bytes | sha256 |
+|---|---|---|---|
+| `inner_voice_prompt.txt` | 115 | 15,052 | `b4fab35d…f430ff` |
+| `inner_voice_prompt_v3.txt` | 13 | 3,441 | `4efde927…f266f2f` |
+| `prompts/appraiser.md` | 130 | 18,495 | `c1dbd9c5…cd864b45` |
+
+It is **not** a bootstrap file: `brain/context/bootstrap.py:ORDER` names the
+eight that make the stable prefix and the loader takes only those, so adding
+it moves neither the prefix nor its alignment. It is sent as the appraiser
+call's `system` message and Tier A's prefix cache holds it after the first
+call -- measured `cached_tokens` **4,704** of a 4,820-token prompt
+(`bench/14/partC/02-schema-shape.txt`). Full provenance, including why the
+prompt's stale section roster is carried unedited, is in
+`prompts/PROVENANCE.md`.
+
+### C.4 The live JSON-contract check
+
+Tier A `unsloth/Qwen3.8-27B-NVFP4` on vLLM, `127.0.0.1:8000`, 2026-09-06
+22:20-22:25 UTC, unit **not restarted by this pass**. Versions in
+`bench/14/partC/00-versions.txt`.
+
+**Three commands, all recorded.**
+
+```
+uv run python bench/14/partC/schema_shape.py            # -> 02-schema-shape.txt
+uv run python bench/14/partC/appraiser_probe.py --n 16  # -> 03-holdout-16.txt, appraiser-probe.json
+uv run python bench/14/partC/loop_smoke.py              # -> 06-loop-smoke.txt
+```
+
+**The schema shape, and why `required` is five and not nine.** One brief, the
+same prompt, 2026-09-06 22:23:10-22:23:34Z:
+
+| request | latency | what came back |
+|---|---|---|
+| no schema (1) | 3,321 ms | the five fields, 35 completion tokens |
+| no schema (2) | 3,493 ms | the five fields, 36 tokens |
+| **nine required** | **8,390 ms** | the five **plus** `felt_unnamed_gist: "contented companionable quiet"` at conf 0.85 and `instantiates_id: "companionable-quiet-work"` at 0.9 |
+| **five required** | **3,957 ms** | the five |
+| five required (2) | 3,860 ms | the five |
+
+The prompt calls `felt_unnamed` "RARE, OPTIONAL -- omit it almost always"
+(`prompt.txt:9`) and its consumer admits at 0.8 (`IV:1838`), so the nine-field
+form would have admitted a moment on **every tick** on an empty afternoon, and
+paid double the latency for it. D7 says the rewrite "can require all five ...
+but the prompt text must change with it"; the prompt is carried verbatim, so
+the schema requires the prompt's five and leaves the other four optional, and
+`validate` still enforces the *code's* three-field contract on top
+(`appraise.py:87`, the comment carries this measurement).
+
+**The 16 held-out briefs, end to end** (2026-09-06 22:23:38-22:24:48Z, 70.4 s
+wall, `bench/14/partC/03-holdout-16.txt`, `04-holdout-scores.txt`):
+
+| | value |
+|---|---|
+| contract satisfied | **16/16** |
+| drive matches `ideal_drive` | 11/16 |
+| suggest matches `ideal_suggest` | 11/16 |
+| both | 8/16 |
+| mean \|salience - ideal\| | 0.69 (median 1) |
+| latency p50 / p90 / max | **4,343 / 4,598 / 5,150 ms** |
+| the bar (README:5, the 2026-06-05 merge prompt, on RRRobot's own model) | drive 13/16, suggest 10/16, both 10/16 |
+
+The bar is **not** met on drive or on both, and this is a different model
+(Qwen3.8-27B-NVFP4 here, Qwen3.6-35B-A3B-MTP there) with a structured-output
+decoder the original never had, so it is a first reading and not a regression.
+It is recorded as the number to move; the eval runner that scores against
+`ideal_*` is `bench/14/partC/appraiser_probe.py` and is the harness for it.
+
+**Are there recorded appraiser outputs to check the contract against?** No.
+`inner_voice_evals/` at `fae7481` holds `README.md`, `run_eval.py`,
+`scenario_bank.json` (26) and `holdout.json` (16), and `run_eval.py --out`
+writes to a path outside the repository -- so no model **output** was ever
+committed. What the bank does carry is `ideal_drive` / `ideal_suggest` /
+`ideal_salience` per scenario, which is an appraisal in the contract's own
+vocabulary. Two things were done with it, and both are said plainly:
+`tests/rules/test_mind_loop.py::test_the_recorded_eval_bank_validates_under_the_contract`
+asserts `validate` accepts all sixteen ideal triples, and the probe above
+re-runs the sixteen briefs live. The 16 briefs are copied to
+`bench/14/partC/holdout.json` so the test does not need the RRRobot checkout.
+
+**One whole tick, live** (`bench/14/partC/06-loop-smoke.txt`, a scratch store
+in `/tmp`, nothing submitted to the run engine): the six engine ticks in
+0-27 ms each, a 443-character brief, appraisal #1 in **4,105 ms** returning
+salience 3 / curiosity / hold, appraisal #2 **skipped in 3 ms** on the
+brief-key dedupe, and three ledger rows (`mood`, `route`, `appraiser`).
+
+### C.5 The delivery lifecycle as built
+
+**The proposal run.** `Turn(trigger="iv_proposal", session_id="reachy-iv")`,
+priority **40** from `states.PRIORITY`, submitted through the ordinary
+`RunEngine.submit`. It never meets a voice turn because it is on another
+session (D4), and a collision with another `reachy-iv` run is `BUSY`-dropped,
+never queued -- `engine.py:748`, and `IV:2404-2408`'s "the next tick is the
+retry". The three things the proposer needs beyond a voice turn:
+
+1. **its own history, persisted and reseeded** (D3a). Free. `ContextAssembler`
+   keys the history region by `session_id`, and `_persist_assistant_turn`
+   writes the proposer's *whole* text -- reasoning, self-effects and the
+   PROPOSE line -- on every terminal including `SILENT`. Asserted end to end:
+   the `reachy-iv` assistant row contains both "The sill is bare" and
+   "PROPOSE[ask]".
+2. **the engine-injected grammar frame** (D3b). `Turn.system_context` --
+   contract 3.1's per-turn directive, which the assembler renders into the
+   *system* message as a delimited final section after the aligned prefix --
+   carries `IV_PROPOSER_FRAME` and `_WAKE_TOOL_DIRECTIVE` verbatim. No engine
+   change: RRRobot needed one only because its `directive` field was dropped
+   for wakes.
+3. **the grounding block** (D3c). Same channel, ahead of the frame: the last
+   12 `reachy` turns at 200 characters and the shared-world tool calls of the
+   last 600 s, under `ivp:537-538`'s header verbatim.
+
+**The one engine hook.** `ToolRegistry.specs(read_only=True)` already existed;
+`RunEngine._tool_specs` rendered `specs()` with no argument. `Turn.read_only`
+(`turns.py:46`) and three lines at `engine.py:1971` make the proposer's turn
+carry only the tools whose `Tool.read_only` is true -- on this box `look`
+(camera) and the two web tools -- and every other turn's rendered list is
+byte-identical. `run` defaults to `None` so `Brain.warm_tool_specs` and
+`tests/test_prefix_warm.py`, which compare against this same renderer, are
+untouched. That is the whole of D3d: "the read-only tool family is a flag on
+the registry, not a separate registry", and the startup `tools/list` assertion
+is dropped with the subprocess it guarded.
+
+**The spool is three `state` rows**, not three files: `mind.proposal.moment`,
+`.reflective`, `.ritual`. `ivp:339-341`'s "the freshest proposal of a row owns
+its one slot" *is* a keyed upsert, with no unlink-the-others pass to get wrong.
+Every constant of `ivp:41-53` is carried: moment 45 s, reflective 1,800 s with
+a 600 s retag price and a 120 s dedup lookback, ritual 900 s with no dedup;
+pick order ritual > reflective > moment; `RESPOOL_MAX_DECLINES` 2.
+
+**The delivery run.** `Turn(trigger="iv_proposal_deliver", session_id="reachy")`
+at priority **15**: `BUSY`-dropped against anything active, preempted by any
+higher trigger, and it can queue nothing. The render block and the per-shape
+directive ride `system_context`.
+
+**Consumed only on a committed terminal.** `await_terminal` polls the `runs`
+table -- the durable record of the same event the terminal frame is, and no
+engine hook -- and `respool_or_consume` runs **only** for `FINAL` or `SILENT`.
+`ABORTED` (preempt, stall) and `ERROR` leave the row untouched, which is
+`ivp:466-468`'s "an abort/preempt between this prep and the actual render
+re-offers it next turn". Tested against the real engine: a delivery aborted
+with `reason=preempt` mid-stream leaves the moment row with its original id.
+
+**Reflective proposals survive two silent declines**; moment and ritual rows
+are consumed on either terminal; a respool keeps the original `expires_at`, so
+the TTL still bounds it.
+
+**The idle push** (5.5) is the delivery path this slice built: ritual pushes at
+once, a moment waits for a 25 s lull, a reflection waits for 120 s of silence,
+with a 30 s cooldown between pushes and the 300 s per-spool-signature storm
+guard that `IV:1360-1365` earned live ("24 wasted deliver turns/hr on ONE stuck
+ask").
+
+**End to end, in a test** (`test_end_to_end_a_proposal_is_made_delivered_and_consumed`):
+a pending wake -> the proposer run through the real `RunEngine` with a scripted
+gateway -> the `NOTE` self-effect applied and the `PROPOSE[ask]` line spooled
+on the reflective row, `retagged: true` because the hint was `comment` -> the
+delivery run -> `FINAL` -> consumed, spool empty, counters 1/1/1. Nothing
+reached a robot: `Hub.broadcast` is session-scoped and there is no hub in the
+test at all.
+
+### C.6 What runs live now
+
+The brain restarted at **22:35:27Z** (another session's restart, for its own
+measurement; this pass restarted nothing) and picked the working tree up with
+the knob at its new default. `bench/14/partC/09-health-mind-live.txt`,
+`10-live-jobs.txt`:
+
+* all ten jobs registered, `mind_appraise`, `mind_route` and `mind_residents`
+  ticking at 10 s and ending `success`, `mind_rhythm` at 60 s;
+* **zero** scheduler `ledger` rows naming a mind job (the quiet flag);
+* `mind.loop` says `state: "absent"`, `why: "room row 6753s old"` -- the
+  presence gate is closed because perception (6.3) does not exist and the one
+  `state.room_now` row on this store is nearly two hours old, so **no appraisal
+  has run in production and no Tier A call has been made by the loop**;
+* `/health.mind` reports the appraiser's header, the last appraisal, the last
+  tick, the proposal counts, the need lane, the counters and the Part D hold
+  placeholder.
+
+That is the intended state: the loop is on, and it costs nothing until
+something writes a fresh presence row -- which is exactly what Part D's arms
+and Part F do.
+
+### C.7 Differences from the brief, and from the rules
+
+Recorded in the order the brief lists the work. The rules win everywhere.
+
+1. **Presence fails open to "present", inverting `IV:103-122`.** The rule is
+   "any failure -> false" because on that box a missing `room_now.json` meant a
+   dead camera. Here it means perception has not been built. A **missing** row
+   reads as present; a row that **exists** is judged by the rule verbatim
+   (stale > 360 s, `camera_ok: false`, or empty -> not present). The brief asks
+   for exactly this, and it is the only inversion.
+2. **Eleven of the brief's 27 sections have no producer** and emit nothing:
+   `OBJECTS`, `SCENE`, the HAPPENING block, `RECALL`, `OVERHEARD`,
+   `PERSON-STATE`, `DIRECTED-AT-ME`, `CONNECT`, `WINDOW`, `OPPORTUNITY` and
+   `INTENTION`, plus `GOAL`, `ON MY MIND`, `RHYTHM I'VE LEARNED` and the
+   prediction lines (perception 6.3, and task 15's faculties). Each keeps its
+   slot in `brief.SECTIONS` with an emitter that returns nothing, which is what
+   a stale source does today ("every read is best-effort", `brief:1`), so
+   nothing moves when the producer lands.
+3. **The prompt's section roster is stale and is carried anyway.**
+   `prompt.txt:6` omits eleven sections `build_brief` emits ("Found but
+   unlisted"). Regenerating it from `brief.SECTIONS` is the obvious fix and is
+   **not done**: constants carry verbatim, and a prompt whose eval scores are
+   the bar to beat is not edited in the slice that first measures it.
+4. **The appraiser is on Tier A, not 6.4's Tier B.** Task 14's brief says Tier
+   A at priority 1 and Tier A is the warmed, measured engine on this box.
+   `BRAIN_MIND_APPRAISER_TIER` is the knob.
+5. **The JSON schema requires the prompt's five, not the code's three or all
+   nine** -- D7's resolution, measured (C.4). `validate` still enforces the
+   code's three-field contract on top of whatever comes back.
+6. **`compose_curiosity` is not ported.** The curiosity bubble writes the
+   appraiser's own `impulse` as the question instead of making a second
+   100-token model call with a prose veto the extraction itself records as
+   unreliable (`model:35-40`). The three floors (`IV_CURIOSITY_FLOOR` 4, the
+   90 s attempt cooldown, the 1,200 s create refractory) and the env default
+   (off, `IV:69`) are carried verbatim.
+7. **`frame_wake` is dropped** (`model:379-392`), on the extraction's own port
+   note: "the proposer sees the whole brief anyway".
+8. **The vision confirm on a bind is not built** (`IV:1059-1106`): it needs a
+   camera frame, which is perception's (6.3). Neither is directed-bid
+   detection; `route_effects.directed_bid_met` is the effect
+   (`IV:2757-2767`'s affectionate 0.4) waiting for its producer.
+9. **The `note` channel's file is dropped** (D10, "no consumer"). The `route`
+   ledger row is the note.
+10. **The feel deltas stay ignored** (D8) and are **recorded** so: every
+    `route` ledger row carries `effects.feel_deltas_ignored: {dv, da}`, so
+    "computed and never used" is a queryable fact rather than a sentence in a
+    document. `apply_emotion` passes the tag and the salience-derived intensity
+    only, which is what `IV:2298-2301` does.
+11. **`mind_drives` is a job RRRobot does not have.** Rule 97's engine owns no
+    state and RRRobot snapshots the levels inside each mood tick, so a
+    `drives.tick` job of its own would compute and discard. It exists here
+    because the need lane is what the levels are *for*: the 600 s job does the
+    expensive half (a 12-hour presence walk and a 7-day chronic scan) into
+    `mind.drives`, and `mind_residents` re-elects the lane from that row every
+    10 s, which is s1.2's "every spin".
+12. **`mind_taste` runs its dry-run path** (`classify=None`). The verdict
+    classifier is a Tier B model call the rules put at priority 1, it is not
+    one of Part C's five components, and `taste.tick`'s own rule is that a dry
+    run "never advances the cursor" -- so turning it on later loses no turn.
+    `BRAIN_MIND_TASTE_VERDICTS=0` is the knob and the code default.
+13. **Ride-the-user's-turn is not built** (5.2, `engine.py:1104-1115`: on a
+    voice turn with a spool present the block is appended after the user's
+    text). It needs a second engine hook inside the voice session's message
+    assembly plus a reconciliation lane for terminals this module did not
+    await. The idle push (5.5) is the other delivery path, is built, and is
+    also what puts a delivery run in flight for Part D's preempt arm.
+14. **`iv_act_shapes` is decided ON and the knob removed**, which is the
+    extraction's own port note ("re-derive: decide on, and remove the knob").
+    Off, every proposal collapses to `comment` on the moment row and the rows
+    table means nothing.
+15. **`action_families` matches tool names, not shell fragments.**
+    `ivp:246-255` matched `ha.sh` and `music-scrobble` because RRRobot's
+    actions were subprocesses; here a tool carries its family on the registry.
+    The `home_assistant` -> `music` implication is kept for its recorded reason.
+16. **The frame, the directives and the observation templates stay in code.**
+    The rules' "Prompts" table wants them under `prompts/`; this part's
+    ownership of that directory is `appraiser*.md`, and RRRobot keeps them in
+    the module that injects them. Moving them is a later slice's.
+17. **Owned by task 15, and recorded as such** (s1.2, s1.3): rest transition
+    beats (`route_effects.rest_beat` is the effect and exists; its producer is
+    the rest gate's flip and `moments` is task 15's faculty), the curiosity
+    decay commit, the five reflective faculty schedulers, the writeback drain,
+    and the person-state read (perception 6.3). The proposer self-effect drain
+    is **gone rather than deferred**: 4.3's port note makes the proposer's
+    writes tool calls, so there is no spool to drain, and the grammar lines it
+    still emits are applied in-process at parse time
+    (`loop.apply_self_effects`), keeping `IV:1282-1287`'s NOTE source guard.
+
+### C.8 Tests and lint
+
+`bench/14/partC/08-tests-and-lint.txt`. `pgrep -a pytest` was empty before each
+run.
+
+```
+uv run pytest tests/rules/test_mind_loop*.py tests/rules/test_scheduler.py \
+              tests/rules/test_run_engine.py tests/rules/test_tool_loop.py
+```
+**290 passed in 2.90 s** (3.09 s wall), 2026-09-06 22:35:08Z. Of those,
+**147 are this part's**: `tests/rules/test_mind_loop.py` **84** (presence 6,
+brief order and the fence 5, the brief key 8, the JSON contract 15, route and
+effects 14, the residents 21, the loop and the job table 15) and
+`tests/rules/test_mind_loop_deliver.py` **63** (the parser 12, shapes and rows
+17, referents 4, the pick 5, respool 8, the idle push 5, the two turns through
+the real engine 12). The other 143 are the carried scheduler, run-engine and
+tool-loop suites, unchanged and still green after the `_tool_specs` edit.
+
+```
+make lint     # uv run ruff check .
+```
+**All checks passed**, 2026-09-06 22:35:19Z. `make test` was not run (the brief
+forbids it).
+
+`uv run python -c "import brain.app"` was checked after every edit, as the
+brief requires, because another session restarts `brain.service` off this
+working tree.
+
+### C.9 Not verified
+
+* **No proposal has been made or delivered live.** The end-to-end path is
+  exercised through the real `RunEngine` in a test with a scripted gateway; the
+  live one is Part F's, and it needs a fresh presence row before the loop will
+  appraise at all.
+* **The eval bar is a first reading, not a comparison.** Drive 11/16 against a
+  13/16 target was measured on a different model with a different decoder; no
+  claim is made that the prompt got worse or better.
+* **The intent extractor has not run against a real utterance.** Its Tier B
+  call is wired, unit-tested with a stub, and gated by
+  `BRAIN_MIND_INTENT`; on the live store the mining cursor started at
+  `MAX(id)` (as the rule requires), so nothing has been extracted yet.
+* **`mind_mood`, `mind_soma` and `mind_drives` have not fired live** at the
+  time of writing -- their first fire is 600-900 s after the 22:35:27Z restart.
+  Their handlers are the Part A engines' own `tick`, exercised in
+  `bench/14/partC/06-loop-smoke.txt` and in Part A's tests.
+* **`mind_taste` has never fired** (the cron's next fire is 06:00 local) and
+  would be a dry run if it did.
+* **The hold state is a placeholder.** `MindLoop.hold()` exists, the appraise
+  job honours it, and `/health.mind.hold` reports it; nothing sets it. Wiring
+  it to the first streamed token and the last audio chunk is Part D's.
+* **No reflective, ritual or `do` shaped proposal has been produced by a real
+  model.** The shape matrix is tested exhaustively against
+  `resolve_shape`; which shapes the Tier A proposer actually tags is unknown.
 
 ## Part D: the yield rule and preempt, made real
 

@@ -1,0 +1,3 @@
+# curl -s http://127.0.0.1:8000/tokenize -d '{"model":"tier-a","prompt":<prompts/appraiser.md>}'
+prompts/appraiser.md: 18353 chars, 18495 bytes, 130 lines, 4745 tokens on tier-a
+sha256 c1dbd9c5391948f03c325f99152bbc8c9dd3d118cda9e14a043b482cdc864b45

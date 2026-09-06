@@ -1,0 +1,21 @@
+n=16 contract_ok=16/16 drive=11/16 suggest=11/16 both=8/16
+|salience - ideal| mean 0.69, median 1.0
+latency ms: p50 4343  p90 4598  max 5150  wall 70.42 s
+RRRobot lock target (README:5, the merge prompt, 2026-06-05): drive 13/16, suggest 10/16, both 10/16
+
+holdout-1-a    ideal care      /feel /4  got calm      /note /4  4137 ms
+holdout-1-b    ideal curiosity /note /6  got curiosity /note /6  4591 ms
+holdout-2-a    ideal care      /feel /5  got care      /hold /6  4034 ms
+holdout-3-a    ideal play      /feel /4  got social    /act  /7  4615 ms
+holdout-3-b    ideal curiosity /note /3  got curiosity /note /4  4589 ms
+holdout-4-a    ideal curiosity /hold /3  got calm      /hold /2  5150 ms
+holdout-4-b    ideal care      /note /5  got care      /note /5  4372 ms
+holdout-5-a    ideal curiosity /feel /4  got curiosity /note /4  4285 ms
+holdout-5-b    ideal calm      /hold /2  got calm      /hold /1  4306 ms
+holdout-6-b    ideal care      /feel /6  got care      /hold /5  4496 ms
+holdout-7-a    ideal calm      /hold /2  got calm      /hold /1  4401 ms
+holdout-7-b    ideal calm      /hold /1  got calm      /hold /0  4286 ms
+holdout-8-a    ideal social    /act  /8  got social    /act  /8  4598 ms
+holdout-8-b    ideal restless  /act  /6  got curiosity /act  /6  4112 ms
+holdout-9-a    ideal social    /note /3  got curiosity /note /4  4314 ms
+holdout-9-b    ideal play      /act  /7  got play      /act  /7  4121 ms

@@ -1,0 +1,52 @@
+# uv run python bench/14/partC/appraiser_probe.py --n 16
+2026-09-06T22:23:38Z
+holdout-1-a    ok=True  sal=4 drive=calm suggest=note 4137 ms
+holdout-1-b    ok=True  sal=6 drive=curiosity suggest=note 4591 ms
+holdout-2-a    ok=True  sal=6 drive=care suggest=hold 4034 ms
+holdout-3-a    ok=True  sal=7 drive=social suggest=act 4615 ms
+holdout-3-b    ok=True  sal=4 drive=curiosity suggest=note 4589 ms
+holdout-4-a    ok=True  sal=2 drive=calm suggest=hold 5150 ms
+holdout-4-b    ok=True  sal=5 drive=care suggest=note 4372 ms
+holdout-5-a    ok=True  sal=4 drive=curiosity suggest=note 4285 ms
+holdout-5-b    ok=True  sal=1 drive=calm suggest=hold 4306 ms
+holdout-6-b    ok=True  sal=5 drive=care suggest=hold 4496 ms
+holdout-7-a    ok=True  sal=1 drive=calm suggest=hold 4401 ms
+holdout-7-b    ok=True  sal=0 drive=calm suggest=hold 4286 ms
+holdout-8-a    ok=True  sal=8 drive=social suggest=act 4598 ms
+holdout-8-b    ok=True  sal=6 drive=curiosity suggest=act 4112 ms
+holdout-9-a    ok=True  sal=4 drive=curiosity suggest=note 4314 ms
+holdout-9-b    ok=True  sal=7 drive=play suggest=act 4121 ms
+{
+ "at": "2026-09-06T22:24:48Z",
+ "tier": "a",
+ "url": "http://127.0.0.1:8000",
+ "prompt_chars": 18353,
+ "n": 16,
+ "contract_ok": 16,
+ "drive_match": 11,
+ "suggest_match": 11,
+ "wall_s": 70.42,
+ "latency_ms": [
+  4034,
+  4112,
+  4121,
+  4137,
+  4285,
+  4286,
+  4306,
+  4314,
+  4372,
+  4401,
+  4496,
+  4589,
+  4591,
+  4598,
+  4615,
+  5150
+ ]
+}
+
+real	1m10.567s
+user	0m0.165s
+sys	0m0.056s
+2026-09-06T22:24:48Z

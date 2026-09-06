@@ -1,0 +1,57 @@
+{
+ "enabled": true,
+ "appraiser": {
+  "tier": "a",
+  "priority": 1,
+  "timeout_s": 10.0,
+  "max_tokens": 90
+ },
+ "last_appraisal": {
+  "at": null,
+  "age_s": null,
+  "tier": null,
+  "why": null,
+  "salience": null,
+  "drive": null,
+  "latency_ms": null
+ },
+ "last_tick": {
+  "at": "2026-09-06T22:35:57.899Z",
+  "state": "absent"
+ },
+ "proposals": {
+  "pending": {},
+  "made": 0,
+  "delivered": 0,
+  "consumed": 0,
+  "declined": 0
+ },
+ "need_lane": {
+  "lane": null,
+  "bands": {
+   "connection": "low",
+   "stimulation": "low",
+   "growth": "low"
+  }
+ },
+ "hold": {
+  "held": false,
+  "since": null,
+  "reason": ""
+ },
+ "counters": {
+  "ticks": 3,
+  "absent": 3,
+  "held": 0,
+  "deduped": 0,
+  "appraised": 0,
+  "contract_failures": 0,
+  "unreachable": 0,
+  "acts": 0,
+  "proposals_made": 0,
+  "proposals_delivered": 0,
+  "proposals_consumed": 0,
+  "proposals_declined": 0
+ },
+ "last_error": null
+}

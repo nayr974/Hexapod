@@ -265,6 +265,65 @@ probe, because rule 2 below never prunes it. The `integration_*` probe jobs are
 declared `quiet` (`JobSpec.quiet`) for the same reason: they keep their `jobs`
 row and write no scheduler history.
 
+### `state` rows the mind writes (task 14)
+
+Every row the mind owns is keyed `mind.` plus its name (`mind/common.py`,
+`STATE_PREFIX`), so a reader can tell the personality's state from the brain's
+at a glance. Writer `mind.<engine>` for the affect engines (Part A) and
+`brain.mind_loop` for the inner voice (Part C). Two families of them are
+frozen here because something outside the mind reads them: the console, and
+`GET /health`.
+
+**`mind.proposal.<row>`** — the inner-voice proposal spool, one row per
+delivery row: `mind.proposal.moment`, `mind.proposal.reflective`,
+`mind.proposal.ritual`. Replaces RRRobot's `state/iv_proposals/<uuid16>.json`
+files. There are at most three, and that is the rule rather than an
+implementation detail: `iv_proposal.py:339-348`, "the freshest proposal of a
+row owns its one slot", which a keyed upsert *is*. An empty object is the
+absence of a proposal (a `state` row is never deleted).
+
+| key | type | required | meaning |
+|---|---|---|---|
+| `id` | string | yes | `p` + the millisecond stamp in hex. The identity a delivery is reconciled against. |
+| `row` | string | yes | `moment` \| `reflective` \| `ritual`. The row this slot is, and what its TTL and dedup lookback are (`iv_proposal.py:41-49`). |
+| `shape` | string | yes | `comment` \| `play` \| `do` \| `share-thought` \| `ask` \| `ritual-beat`. Picks the delivery directive. |
+| `retagged` | boolean | yes | the proposer's `[tag]` moved it from the moment row to the reflective one, which prices it at the 600 s retag TTL rather than 1,800 s. |
+| `proposal_text` | string | yes | what the proposer offered, at most 2,000 characters. |
+| `observation` | string | yes | the wake text it was formed from, rendered under the block as "(it came from: …)". |
+| `referent` | object | yes | `{tokens: [≤30], families: []}` — the anti-double-action dedup signal (`iv_proposal.py:124-133`). |
+| `run_id` | string | yes | the **proposer's** run id, which is the identity the voiced gate matches on. |
+| `ts` / `at` | number / string | yes | epoch seconds, and the same instant as UTC ISO 8601. |
+| `expires_at` | number | yes | epoch seconds. A proposal at or past this is cleared when the spool is read; nothing sweeps it on a timer. |
+| `declines` | integer | yes | silent declines so far. A reflective proposal dies at 2 (`RESPOOL_MAX_DECLINES`); a moment or ritual is consumed on any committed terminal. |
+
+**`mind.need_lane`** — the drives' lane election, read by the Self block's
+`Needs:` line, by the brief's `WANTING:` line and by the route's need gain.
+Replaces `inner_voice.json`'s `need_lane` / `need_bands` / `need_routed`.
+
+| key | type | required | meaning |
+|---|---|---|---|
+| `ts` | number | yes | epoch seconds of the election. |
+| `lane` | string or null | yes | `connection` \| `stimulation` \| `growth`, or null below the 0.30 floor. |
+| `why` | string | yes | `elected` \| `held` \| `stolen` \| `below floor`. |
+| `lane_since` | number | yes | when the current lane was elected; the 300 s dwell is measured from it. |
+| `levels` | object | yes | the **raw** drive levels per lane. The route receives these, not the discounted ones (`inner_voice.py:2793`). |
+| `discounted` | object | yes | the same levels after the 1,800 s post-act cooldown. The election reads these. |
+| `bands` | object | yes | `low` \| `moderate` \| `high` per lane, with the 0.70-on / 0.65-off hysteresis. |
+| `acted_at` | object | yes | lane → epoch seconds of the last act that discharged it. |
+| `routed` | boolean | yes | the elected lane is also in its high band. |
+
+The other mind rows are `mind.mood`, `mind.soma`, `mind.robot_intent`,
+`mind.taste`, `mind.taste_verdicts`, `mind.route`,
+`mind.route_intents_durable`, `mind.rhythm_baseline`, `mind.rhythm_now`
+(Part A), and `mind.drives`, `mind.utterances`, `mind.appraisal`, `mind.loop`,
+`mind.pending_wake`, `mind.deliver_push` (Part C). They are the mind's own and
+are not frozen here.
+
+**Curiosities are NOT under the `mind.` prefix.** `note_curiosity` writes
+`curiosity.<slug>` (`brain/tools/memory.py`), and the inner voice's curiosity
+bubble writes the same key with the same shape, because the model's questions
+and the mind's must be one set or `HOOKS:` shows half of them.
+
 ## Rules
 
 1. The 04:00 reset is a boundary, not a delete (`REWRITE-PLAN.md` 6.1): it

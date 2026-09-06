@@ -1,0 +1,35 @@
+jobs columns: ['id', 'key', 'ts', 'updated_at', 'writer', 'schedule', 'misfire_policy', 'after_guards', 'last_start', 'last_end', 'last_status', 'running_pid', 'wall_cap_s']
+
+{'key': 'mind_appraise', 'schedule': 'every 10s', 'last_status': 'success', 'last_start': '2026-09-06T22:36:17.901Z', 'last_end': '2026-09-06T22:36:17.904Z'}
+{'key': 'mind_deliver', 'schedule': None, 'last_status': None, 'last_start': None, 'last_end': None}
+{'key': 'mind_drives', 'schedule': 'every 600s', 'last_status': None, 'last_start': None, 'last_end': None}
+{'key': 'mind_mood', 'schedule': 'every 900s', 'last_status': None, 'last_start': None, 'last_end': None}
+{'key': 'mind_propose', 'schedule': None, 'last_status': None, 'last_start': None, 'last_end': None}
+{'key': 'mind_residents', 'schedule': 'every 10s', 'last_status': 'running', 'last_start': '2026-09-06T22:36:17.901Z', 'last_end': '2026-09-06T22:36:07.923Z'}
+{'key': 'mind_rhythm', 'schedule': 'every 60s', 'last_status': None, 'last_start': None, 'last_end': None}
+{'key': 'mind_route', 'schedule': 'every 10s', 'last_status': 'success', 'last_start': '2026-09-06T22:36:17.902Z', 'last_end': '2026-09-06T22:36:17.906Z'}
+{'key': 'mind_soma', 'schedule': 'every 600s', 'last_status': None, 'last_start': None, 'last_end': None}
+{'key': 'mind_taste', 'schedule': '*/15 6-22 * * *', 'last_status': None, 'last_start': None, 'last_end': None}
+
+scheduler ledger rows naming a mind job (quiet ⇒ 0): 0
+mind state rows: ['mind.loop', 'mind.need_lane', 'mind.route', 'mind.utterances']
+  ledger[route]: 0
+  ledger[appraiser]: 0
+  ledger[mood]: 0
+  ledger[soma]: 0
+  ledger[taste]: 0
+  ledger[rhythm]: 0
+  ledger[intent]: 0
+
+--- second snapshot, ~22:36:28Z ---
+{'key': 'mind_appraise', 'schedule': 'every 10s', 'last_status': 'success', 'last_start': '2026-09-06T22:36:27.903Z', 'last_end': '2026-09-06T22:36:27.905Z'}
+{'key': 'mind_deliver', 'schedule': None, 'last_status': None, 'last_start': None, 'last_end': None}
+{'key': 'mind_drives', 'schedule': 'every 600s', 'last_status': None, 'last_start': None, 'last_end': None}
+{'key': 'mind_mood', 'schedule': 'every 900s', 'last_status': None, 'last_start': None, 'last_end': None}
+{'key': 'mind_propose', 'schedule': None, 'last_status': None, 'last_start': None, 'last_end': None}
+{'key': 'mind_residents', 'schedule': 'every 10s', 'last_status': 'running', 'last_start': '2026-09-06T22:36:27.903Z', 'last_end': '2026-09-06T22:36:20.096Z'}
+{'key': 'mind_rhythm', 'schedule': 'every 60s', 'last_status': 'success', 'last_start': '2026-09-06T22:36:27.895Z', 'last_end': '2026-09-06T22:36:27.899Z'}
+{'key': 'mind_route', 'schedule': 'every 10s', 'last_status': 'success', 'last_start': '2026-09-06T22:36:27.903Z', 'last_end': '2026-09-06T22:36:27.909Z'}
+{'key': 'mind_soma', 'schedule': 'every 600s', 'last_status': None, 'last_start': None, 'last_end': None}
+{'key': 'mind_taste', 'schedule': '*/15 6-22 * * *', 'last_status': None, 'last_start': None, 'last_end': None}
+mind.loop: {"ts": 1788734187.9033933, "at": "2026-09-06T22:36:27.903Z", "state": "absent", "why": "room row 6753s old"}

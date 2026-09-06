@@ -85,8 +85,12 @@ from typing import Any
 
 from . import __version__
 from .context.align import DEFAULT_TIER_A_LOG
+from .context.history import DEFAULT_LAYOUT as HISTORY_LAYOUT
 from .context.history import DEFAULT_MAX_BLOCKS as HISTORY_MAX_BLOCKS
 from .context.history import DEFAULT_ROBOT_LABEL as HISTORY_ROBOT_LABEL
+from .context.history import DEFAULT_SUMMARY_DEADLINE_S as HISTORY_SUMMARY_DEADLINE_S
+from .context.history import DEFAULT_SUMMARY_MAX_TOKENS as HISTORY_SUMMARY_MAX_TOKENS
+from .context.history import HISTORY_LAYOUTS, LAYOUT_PER_TURN
 from .context.recall import DEADLINE_S as _RECALL_DEADLINE_S
 from .gateway_voice import VoiceConfig
 from .integrations import (
@@ -152,6 +156,23 @@ def _flag(value: str | None, default: bool) -> bool:
     if value is None:
         return default
     return value.strip().lower() not in ("0", "false", "off", "no", "")
+
+
+def _history_layout(value: str | None) -> str:
+    """`BRAIN_HISTORY_LAYOUT`, or the compiled-in default. Task 14 Part E.2.
+
+    A typo falls back with a warning rather than crashing, for `_int_or_none`'s
+    reason: this knob decides the shape of every prompt the brain sends, and a
+    misspelling must leave it on the layout the code was tested with.
+    """
+    raw = (value or "").strip().lower()
+    if not raw:
+        return HISTORY_LAYOUT
+    if raw not in HISTORY_LAYOUTS:
+        log.warning("BRAIN_HISTORY_LAYOUT=%r is not one of %s; using %r",
+                    raw, ", ".join(HISTORY_LAYOUTS), HISTORY_LAYOUT)
+        return HISTORY_LAYOUT
+    return raw
 
 
 def _int_or_none(value: str | None) -> int | None:
@@ -301,10 +322,20 @@ class Config:
     #: only way back to the task 12 prefix byte for byte.
     history: bool = True
     #: `BRAIN_HISTORY_MAX_BLOCKS`: the ceiling on the region, in whole engine
-    #: blocks. When a reseal would pass it the oldest whole block of turns is
-    #: dropped instead; summarisation is not in scope
-    #: (`brain/context/history.py`, "What is NOT carried from RRRobot").
+    #: blocks under `spend_down` and in whole turns under `per_turn`. When a
+    #: reseal would pass it `spend_down` drops the oldest whole block of turns
+    #: and `per_turn` replaces the sealed blocks with one summary block
+    #: (`brain/context/history.py`, the `LAYOUT_*` constants).
     history_max_blocks: int = HISTORY_MAX_BLOCKS
+    #: `BRAIN_HISTORY_LAYOUT`: `spend_down` (task 13 Part E) or `per_turn`
+    #: (task 14 Part E.2). Anything else falls back to the default with a
+    #: warning -- a typo must not silently change the prompt's shape.
+    history_layout: str = HISTORY_LAYOUT
+    #: `BRAIN_HISTORY_SUMMARY_MAX_TOKENS` / `BRAIN_HISTORY_SUMMARY_DEADLINE_S`:
+    #: the bounds on the `per_turn` ceiling's background summary call. Unused
+    #: under `spend_down`, which makes no model call at all.
+    history_summary_max_tokens: int = HISTORY_SUMMARY_MAX_TOKENS
+    history_summary_deadline_s: float = HISTORY_SUMMARY_DEADLINE_S
     #: `BRAIN_HISTORY_RESEAL_MIN_S`: the throttle above.
     history_reseal_min_s: float = HISTORY_RESEAL_MIN_S
     #: `BRAIN_HISTORY_ROBOT_LABEL`: what the robot's own replayed lines are
@@ -322,6 +353,14 @@ class Config:
     #: token still set.
     console: bool = True
     console_token: str | None = None
+    #: Task 14 Part C: the mind. `BRAIN_MIND_LOOP` gates the six affect-engine
+    #: tick jobs AND the five inner-voice jobs together
+    #: (`brain.mind_loop.loop.MindConfig`, every `BRAIN_MIND_*` name it reads),
+    #: because a partially built tree that registers a job with no handler
+    #: writes an error row every ten seconds. `None` when the package is not
+    #: importable, which is the only state in which this brain starts with no
+    #: mind at all.
+    mind: Any = None
     #: `CONSOLE_DIR`: the static SPA. Default `console/` at the repo root
     #: (`REWRITE-PLAN.md` section 4); missing is fine and only the API is
     #: served. `CONSOLE_STATIC=0` mounts the API without the files.
@@ -341,6 +380,14 @@ class Config:
         except ImportError:  # pragma: no cover - the pre-Part-C tree
             log.warning("tools: brain.tools.config is not importable; no core families")
             tools = None
+
+        try:  # task 14 Part C; a brain whose mind package is older still starts
+            from .mind_loop import MindConfig
+
+            mind: Any = MindConfig.from_env(env)
+        except ImportError:  # pragma: no cover - the pre-Part-C tree
+            log.warning("mind: brain.mind_loop is not importable; the loop is off")
+            mind = None
 
         return cls(
             host=get("BRAIN_HOST", DEFAULT_HOST),
@@ -405,10 +452,20 @@ class Config:
                 0.0, float(get("BRAIN_HISTORY_RESEAL_MIN_S", str(HISTORY_RESEAL_MIN_S)))
             ),
             history_robot_label=get("BRAIN_HISTORY_ROBOT_LABEL", HISTORY_ROBOT_LABEL),
+            history_layout=_history_layout(get("BRAIN_HISTORY_LAYOUT")),
+            history_summary_max_tokens=max(
+                32, int(get("BRAIN_HISTORY_SUMMARY_MAX_TOKENS",
+                            str(HISTORY_SUMMARY_MAX_TOKENS)))
+            ),
+            history_summary_deadline_s=max(
+                1.0, float(get("BRAIN_HISTORY_SUMMARY_DEADLINE_S",
+                               str(HISTORY_SUMMARY_DEADLINE_S)))
+            ),
             console=_flag(get("BRAIN_CONSOLE"), True),
             console_token=get("CONSOLE_TOKEN") or None,
             console_dir=get("CONSOLE_DIR") or None,
             console_static=_flag(get("CONSOLE_STATIC"), True),
+            mind=mind,
         )
 
 
@@ -492,6 +549,9 @@ class Brain:
         self.rewarm: Any = None
         #: Task 11 Part E: built and started on the lifespan, not in `start()`.
         self.scheduler: Any = None
+        #: Task 14 Part C. Built in `start()` when `BRAIN_MIND_LOOP` is on and
+        #: attached to the scheduler in `_lifespan`, beside the integrations.
+        self.mind: Any = None
         #: Task 12 Part B/C: the tool registry, and the core families that were
         #: registered onto it at start. The integration families are not here:
         #: they come and go with their probes.
@@ -515,6 +575,14 @@ class Brain:
         self.history_reseed: dict[str, Any] | None = None
         self._history_task: Any = None
         self._history_after: float = 0.0
+        #: Task 14 Part E.2, `per_turn` only: the last summary call's record on
+        #: `/health` as `history_summary`, the loop the store's view hook hands
+        #: work back to (the hook may fire on a worker thread), and the session
+        #: whose seal is owed one more pass because a turn landed while the
+        #: last one was still running.
+        self.history_summary: dict[str, Any] | None = None
+        self._history_loop: Any = None
+        self._history_owed: str | None = None
         #: Task 12 Part D: the integration supervisor. Built in `start()`,
         #: attached to the scheduler on the lifespan.
         self.integrations: Any = None
@@ -635,8 +703,15 @@ class Brain:
             history=HistorySource(self.store, logger=log) if cfg.history else None,
             history_max_blocks=cfg.history_max_blocks,
             history_robot_label=cfg.history_robot_label,
+            # Task 14 Part E.2: `spend_down` or `per_turn`, one per process.
+            history_layout=cfg.history_layout,
             on_history_reseed=self._on_history_reseed,
         )
+        # Task 14 Part E.2: `per_turn` needs one event the process did not have
+        # -- "a turn became terminal" -- and the store already fires one.
+        # `spend_down` registers nothing and is byte for byte what it was.
+        if cfg.history and cfg.history_layout == LAYOUT_PER_TURN:
+            self._arm_per_turn_seal()
         # Task 11 Part D.2: the prelude joins the stable prefix *before* it is
         # aligned, so the padding lands after it and the whole thing caches.
         self._render_prelude()
@@ -723,6 +798,11 @@ class Brain:
         )
         self.pacing = pacing
         log_decode_pacing(pacing)
+        # Task 14 Part C: the mind. Built here -- it needs the store, the
+        # gateway and the engine -- and started nowhere: `_lifespan` attaches
+        # its ten jobs to the scheduler, and nothing it does happens off the
+        # scheduler's own loop.
+        self.mind = self._build_mind()
         self.hub.on_robot_overflow = self.engine.on_robot_overflow
         closed = self.engine.reconcile_boot()
         log.info("boot reconcile: %d non-terminal run(s) closed as error", len(closed))
@@ -861,6 +941,11 @@ class Brain:
         if self.integrations is not None:
             with contextlib.suppress(Exception):
                 self.integrations.attach(self.scheduler)
+        # Task 14 Part C: the mind's ten jobs, registered the same way and for
+        # the same reason (`brain.mind_loop.loop.MindLoop.attach`).
+        if self.mind is not None:
+            with contextlib.suppress(Exception):
+                self.mind.attach(self.scheduler)
         await self.scheduler.start()
         yield
         await self.scheduler.stop()
@@ -1044,7 +1129,7 @@ class Brain:
                 out["reason"] = "there was nothing to seal"
                 return out
             out["reseed"] = reseed.as_dict()
-            self._record_history_reseed(reseed)
+            self._record_history_row(reseed)
             # The startup seal is a reseal like any other as far as the
             # throttle is concerned: the next one waits its window.
             self._history_after = time.monotonic() + max(
@@ -1141,6 +1226,44 @@ class Brain:
         return self.embedder
 
     # ------------------------------------------------- task 12 Part D
+    def _build_mind(self) -> Any:
+        """The inner-voice loop, or None. Task 14 Part C.
+
+        Guarded twice over: the knob, and an import that a tree without the
+        package must survive. A brain with `self.mind is None` is the pre-slice
+        brain -- no mind jobs are registered, `/health.mind` says `enabled:
+        false`, and every other path is byte-identical.
+        """
+        cfg = self.config.mind
+        if cfg is None or not getattr(cfg, "enabled", False):
+            log.info("mind: disabled (BRAIN_MIND_LOOP=0)")
+            return None
+        try:
+            from .mind_loop import MindLoop
+        except ImportError as exc:  # pragma: no cover - the pre-Part-C tree
+            log.warning("mind: brain.mind_loop is not importable (%s)", exc)
+            return None
+        try:
+            loop = MindLoop(
+                store=self.store, gateway=self.gateway, engine=self.engine, config=cfg
+            )
+            # Read the appraiser prompt now, so a missing `prompts/appraiser.md`
+            # is one line at start rather than an error row every ten seconds.
+            tokens = len(loop.prompt)
+        except Exception as exc:  # noqa: BLE001 - a broken mind is not a dead brain
+            log.warning("mind: could not be built (%s: %s)", type(exc).__name__, exc)
+            return None
+        log.info(
+            "mind: loop built, appraiser on tier %s at priority %d "
+            "(deadline %.3g s, %d max tokens, prompt %d chars)",
+            cfg.appraiser.tier,
+            cfg.appraiser.priority,
+            cfg.appraiser.timeout_s,
+            cfg.appraiser.max_tokens,
+            tokens,
+        )
+        return loop
+
     def _build_integrations(self) -> Any:
         """The three integrations, built and not probed.
 
@@ -1409,19 +1532,238 @@ class Brain:
             return
         if self.aligned is None or not self.config.align:
             return
-        if self._history_task is not None and not self._history_task.done():
-            return
         session = getattr(region, "session_id", "") or self.config.session_id
+        if self._history_task is not None and not self._history_task.done():
+            if self.config.history_layout == LAYOUT_PER_TURN:
+                # Part E.2: the running per-turn seal picks the owed session up
+                # on its next pass, so this signal is not lost.
+                self._history_owed = session
+            return
         try:
             loop = asyncio.get_running_loop()
         except RuntimeError:
             log.debug("history: session %s outgrew its seal off the event loop; "
                       "the region keeps its padding until the next turn", session)
             return
+        if self.config.history_layout == LAYOUT_PER_TURN:
+            # Task 14 Part E.2: under `per_turn` this signal is the race's
+            # fallback -- a turn arrived before the seal its predecessor owed
+            # had finished -- so it takes the per-turn path, unthrottled, and
+            # checks the ceiling on the way out.
+            self._history_task = loop.create_task(
+                self.per_turn_seal(session), name="history-per-turn")
+            return
         self._history_task = loop.create_task(
             self.reseal_history(session), name="history-reseal")
 
-    async def reseal_history(self, session_id: str) -> dict[str, Any]:
+    # ------------------------------------------------- task 14 Part E.2
+    def _arm_per_turn_seal(self) -> None:
+        """`per_turn`: seal after every terminal turn, driven by the store.
+
+        The layout needs one event this process did not have -- "a turn became
+        terminal" -- and the only honest source of it is the write itself:
+        `RunEngine._finalize` appends the assistant `turns` row, and
+        `Store.register_view_hook` (contract rule 4) fires after that write has
+        committed, with its exceptions logged and swallowed so a hook can never
+        cost a turn. Nothing else in this process registers one.
+
+        Why not `ContextAssembler.build`'s reseed signal, which the
+        `spend_down` layout uses: `build` runs *while* a turn's prompt is being
+        assembled, so a seal driven from it is always one turn late -- the
+        request has already been built on the region with the open block in it,
+        which is precisely the cost `per_turn` exists to remove.
+        """
+        try:
+            self._history_loop = asyncio.get_running_loop()
+        except RuntimeError:  # pragma: no cover - start() is always awaited
+            self._history_loop = None
+            log.warning("history: per-turn sealing needs a running loop; "
+                        "the region falls back to sealing when it outgrows its padding")
+            return
+        try:
+            self.store.register_view_hook(
+                "history-per-turn", self._on_turn_row, tables=("turns",))
+        except Exception:  # noqa: BLE001 - a hook that will not register is not a failed start
+            log.exception("history: the per-turn seal hook could not be registered")
+            return
+        log.info("history: per-turn sealing armed (layout=%s, ceiling %d turn(s))",
+                 self.config.history_layout, self.config.history_max_blocks)
+
+    def _on_turn_row(self, table: str, key: Any = None) -> None:
+        """A `turns` row landed. If it is a reply, seal that session's region.
+
+        Runs inside the store write's caller, which may be a worker thread, so
+        the only thing it does on this side is one indexed read and a
+        `call_soon_threadsafe`. Never raises: `Store._fire_view_hooks` logs and
+        swallows, but a hook that throws on every turn is still noise.
+        """
+        if self._stopped or self._history_loop is None or self.store is None:
+            return
+        try:
+            rows = self.store.query("turns", order="id desc", limit=1)
+        except Exception:  # noqa: BLE001 - a store hiccup is not a lost turn
+            return
+        row = rows[0] if rows else None
+        # The user row of the same run is written first and is not terminal;
+        # the assistant row is what `_finalize` writes, silence included.
+        if not row or row.get("role") != "assistant":
+            return
+        session = str(row.get("session_id") or "")
+        if not session:
+            return
+        try:
+            self._history_loop.call_soon_threadsafe(self._schedule_per_turn_seal, session)
+        except RuntimeError:  # pragma: no cover - the loop closed under us
+            return
+
+    def _schedule_per_turn_seal(self, session_id: str) -> None:
+        """One seal task at a time; a turn that lands during one is owed."""
+        if self._stopped or self.assembler is None or self.aligned is None:
+            return
+        if not self.config.history or self.config.history_layout != LAYOUT_PER_TURN:
+            return
+        if self._history_task is not None and not self._history_task.done():
+            # The running task re-reads the region when it is done, so the
+            # only thing that can be lost is the *session*: remember it.
+            self._history_owed = session_id
+            return
+        self._history_owed = None
+        self._history_task = self._history_loop.create_task(
+            self.per_turn_seal(session_id), name="history-per-turn")
+
+    async def per_turn_seal(self, session_id: str) -> dict[str, Any]:
+        """Seal the region to the next boundary, warm it, summarise at the top.
+
+        The whole of the `per_turn` layout's runtime, in order: re-pad (never
+        throttled -- a per-turn seal that waited a 30 s window would leave the
+        open block in the prompt for every turn inside it), re-warm the block
+        it just added in the background, and, if the region has reached its
+        ceiling, ask Tier A for the summary that replaces the sealed blocks.
+
+        Bounded at three passes: a turn that lands while this is running is
+        picked up by the loop rather than by another task, and a region that
+        somehow never settles gives up rather than spinning.
+        """
+        result: dict[str, Any] = {"ran": False, "session": session_id, "passes": 0}
+        for _ in range(3):
+            session = self._history_owed or session_id
+            self._history_owed = None
+            # The reply that triggered this landed AFTER the turn's own
+            # `build`, so the region has not seen it yet: read the new rows in
+            # before asking whether there is anything to seal. (`spend_down`'s
+            # reseal is signalled from inside `build`, which has just refreshed
+            # it, so it needs no equivalent.)
+            with contextlib.suppress(Exception):
+                if self.assembler is not None:
+                    self.assembler.refresh_history(session)
+            sealed = await self.reseal_history(session, throttle=False)
+            result["passes"] += 1
+            result.setdefault("seals", []).append(sealed)
+            if sealed.get("ran"):
+                result["ran"] = True
+            region = (self.assembler.histories.get(session)
+                      if self.assembler is not None else None)
+            if region is not None and region.needs_summary:
+                result["summary"] = await self.summarise_history(session)
+            if self._stopped or self._history_owed is None:
+                break
+        return result
+
+    async def summarise_history(self, session_id: str) -> dict[str, Any]:
+        """The ceiling under `per_turn`: one summary block, written by Tier A.
+
+        Task 14 Part E.2, and the replacement for drop-oldest. Part E.6
+        measured the turn after a drop paying **8.2 s** -- a drop shifts every
+        byte above it, so the whole region is re-prefilled -- and the trade
+        taken here is a shorter verbatim memory instead: at the ceiling the
+        sealed blocks become ONE summary block and the count restarts.
+
+        Three properties, all of them the point:
+
+        * **Nothing waits for it.** One `complete` on Tier A at priority 1,
+          behind every spoken turn, under `BRAIN_HISTORY_SUMMARY_DEADLINE_S`,
+          off the turn path entirely. `docs/rules/brain-core.md` section 11's
+          "no model calls in the turn path" holds.
+        * **The region stays intact until it lands.** `begin_summary` only
+          claims the call; every turn in flight is served the full verbatim
+          region, so there is no window in which the robot has no history.
+        * **A failure keeps the region.** `fail_summary` puts it back as it
+          was and the next terminal turn tries again.
+
+        One `ledger` row per call, success or failure, `source='gateway'` and
+        `event='history_summary'` -- the same source and shape the reseal row
+        uses, so no migration and no new `ledger.source` value.
+        """
+        from .context.history import HistorySummary, summary_messages
+        from .gateway import CompletionRequest
+
+        result: dict[str, Any] = {"ran": False, "ok": False, "session": session_id}
+        region = (self.assembler.histories.get(session_id)
+                  if self.assembler is not None else None)
+        if region is None or not region.needs_summary:
+            result["reason"] = "there is nothing to summarise"
+            return result
+        text, upto, turns = region.begin_summary()
+        blocks_before = region.blocks
+        result.update({"ran": True, "turns": turns, "blocks_before": blocks_before,
+                       "upto_row_id": upto, "input_chars": len(text)})
+        t0 = time.monotonic()
+        usage: Any = None
+        error: str | None = None
+        chars = 0
+        try:
+            completion = await self.gateway.complete(CompletionRequest(
+                tier="a",
+                priority=1,
+                deadline_s=self.config.history_summary_deadline_s,
+                thinking=False,
+                messages=summary_messages(text),
+                max_tokens=self.config.history_summary_max_tokens,
+                temperature=0.0,
+                tags={"consumer": "history_summary", "session": session_id},
+            ))
+            usage = completion.usage
+            folded = region.install_summary(completion.text or "", upto)
+            if not folded:
+                raise RuntimeError("the summary came back empty")
+            chars = len(region.summary)
+            result.update({"ok": True, "folded": folded, "chars": chars,
+                           "finish_reason": completion.finish_reason})
+        except asyncio.CancelledError:
+            region.fail_summary()
+            raise
+        except Exception as exc:  # noqa: BLE001 - a failed summary is not a failed brain
+            region.fail_summary()
+            error = f"{type(exc).__name__}: {exc}"
+            result["error"] = error
+            log.warning("history: the summary of session %s failed (%s); the region "
+                        "keeps its %d turn(s) and the next one retries",
+                        session_id, exc, turns)
+        ms = int((time.monotonic() - t0) * 1000)
+        result["ms"] = ms
+        record = HistorySummary(
+            session_id=session_id, turns=turns, blocks_before=blocks_before,
+            prompt_tokens=getattr(usage, "prompt_tokens", None),
+            cached_tokens=getattr(usage, "cached_tokens", None),
+            completion_tokens=getattr(usage, "completion_tokens", None),
+            chars=chars, ms=ms, ok=error is None, error=error, at=time.time(),
+        )
+        self.history_summary = record.as_dict()
+        self._record_history_row(record)
+        if error is None:
+            log.info("history: session %s summarised -- %d turn(s) in %d block(s) -> "
+                     "one block of %d char(s), %s prompt / %s completion token(s), %d ms; "
+                     "it wrote: %s",
+                     session_id, turns, blocks_before, chars,
+                     record.prompt_tokens, record.completion_tokens, ms,
+                     region.summary[:300].replace("\n", " | "))
+            # The region's first bytes have changed, so nothing of it is cached
+            # any more: re-seal and re-warm before the next turn arrives.
+            result["reseal"] = await self.reseal_history(session_id, throttle=False)
+        return result
+
+    async def reseal_history(self, session_id: str, *,
+                             throttle: bool = True) -> dict[str, Any]:
         """Re-pad one session's history region, then re-warm. Never raises.
 
         The runtime half of task 13 Part E, and the third caller of the two
@@ -1436,10 +1778,19 @@ class Brain:
         `RunEngine._record_stripped_cues` already uses for "this side of the
         process", and the store contract's `ledger.source` list has no
         `context` value to add without a migration this task does not need.
+
+        `throttle` is task 14 Part E.2's one addition. A `per_turn` seal is
+        driven by the conversation itself -- one per terminal turn, by design
+        -- so `BRAIN_HISTORY_RESEAL_MIN_S` does not apply to it: a seal that
+        waited a 30 s window would leave the open block in the prompt for every
+        turn inside that window, which is the whole cost the layout removes. It
+        still holds for `spend_down`, where a reseal is an occasional event a
+        talkative minute could otherwise fire repeatedly.
         """
-        result: dict[str, Any] = {"ran": False, "ok": False, "session": session_id}
+        result: dict[str, Any] = {"ran": False, "ok": False, "session": session_id,
+                                  "throttled": throttle}
         try:
-            delay = self._history_after - time.monotonic()
+            delay = (self._history_after - time.monotonic()) if throttle else 0.0
             if delay > 0:
                 result["throttled_s"] = round(delay, 3)
                 await asyncio.sleep(delay)
@@ -1459,7 +1810,7 @@ class Brain:
                 result["reason"] = "there was nothing to seal"
                 return result
             result["reseed"] = reseed.as_dict()
-            self._record_history_reseed(reseed)
+            self._record_history_row(reseed)
             if self.config.prefix_warm:
                 # D-E1: the session it just sealed, never `BRAIN_SESSION_ID`.
                 # Everything below the new seal is already in Tier A's prefix
@@ -1474,14 +1825,15 @@ class Brain:
             result["error"] = f"{type(exc).__name__}: {exc}"
             log.warning("history: the reseal failed (%s); keeping the previous seal", exc)
         finally:
-            if result["ran"]:
+            if result["ran"] and throttle:
                 self._history_after = time.monotonic() + max(
                     0.0, self.config.history_reseal_min_s)
             self.history_reseed = result
         return result
 
-    def _record_history_reseed(self, reseed: Any) -> None:
-        """One `ledger` row per reseal. A failure to record is not a failure."""
+    def _record_history_row(self, reseed: Any) -> None:
+        """One `ledger` row per reseal or summary. Failing to record is not a
+        failure."""
         if self.store is None:
             return
         try:
@@ -1620,6 +1972,9 @@ class Brain:
                       "sealed_at": None, "reseeds": 0}
             ),
             "history_reseed": self.history_reseed,
+            # Task 14 Part E.2: the last summary call under the `per_turn`
+            # layout. `None` under `spend_down`, which makes no model call.
+            "history_summary": self.history_summary,
             # Task 11 Part B: which gates are live, and in which mode. A
             # `shadow` gate records its ruling and admits the turn anyway.
             "gates": {
@@ -1666,6 +2021,13 @@ class Brain:
             },
             "integrations": (
                 self.integrations.health() if self.integrations is not None else None
+            ),
+            # Task 14 Part C: the inner-voice loop. `enabled: false` with no
+            # other key is `BRAIN_MIND_LOOP=0`, which is the pre-slice brain.
+            "mind": (
+                self.mind.health()
+                if self.mind is not None
+                else {"enabled": False, "reason": "BRAIN_MIND_LOOP=0 or unavailable"}
             ),
             "views_dir": str(self.views.directory) if self.views else None,
             # Task 13 Part A: whether the console API is mounted, and the

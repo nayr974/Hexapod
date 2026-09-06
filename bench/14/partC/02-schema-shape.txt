@@ -1,0 +1,8 @@
+# uv run python bench/14/partC/schema_shape.py
+2026-09-06T22:23:10Z
+no-schema-1: 3321 ms Usage(prompt_tokens=4820, cached_tokens=4704, completion_tokens=35) '{"salience": 1, "drive": "calm", "impulse": "Sunday afternoon, just him and the quiet", "suggest": "hold"}'
+no-schema-2: 3493 ms Usage(prompt_tokens=4820, cached_tokens=4704, completion_tokens=36) '{"salience": 1, "drive": "calm", "impulse": "Sunday afternoon, he\'s just here — content", "suggest": "hold"}'
+nine-required: 8390 ms -> {'salience': 1, 'drive': 'calm', 'impulse': 'quiet afternoon, just watching him work', 'suggest': 'hold', 'addressed': False, 'felt_unnamed_gist': 'contented companionable quiet', 'felt_unnamed_conf': 0.85, 'instantiates_id': 'companionable-quiet-work', 'instantiates_conf': 0.9}
+five-required: 3957 ms -> {'salience': 1, 'drive': 'calm', 'impulse': 'Sunday afternoon, just him and the quiet', 'suggest': 'hold', 'addressed': False}
+five-required-2: 3860 ms -> {'salience': 1, 'drive': 'calm', 'impulse': 'Sunday afternoon, just watching him work', 'suggest': 'hold', 'addressed': False}
+2026-09-06T22:23:34Z

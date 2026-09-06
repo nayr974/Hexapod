@@ -1,0 +1,84 @@
+2026-09-06T22:34:09Z
+engine ticks:
+  mind_mood: 2 ms
+  mind_soma: 27 ms
+  mind_drives: 1 ms
+  mind_taste: 0 ms
+  mind_rhythm: 0 ms
+  mind_route: 0 ms
+residents: {"mined": 0, "lane": null, "intents": {"called": 0}, "push": "spool empty"}
+
+--- the brief (443 chars, present=True) ---
+NOW: Ryan present [local_time 15:34]
+RECENT: nothing notable
+HEARD (recent things said — STATED, weigh against what you SEE):
+  Ryan: "it was there this morning"
+ME: mood=bright (v+0.3/a+0.7), restlessness=low, energy=lively, last engaged ~0 min ago
+— STANDING CONTEXT (standing, not this tick's news — weigh the live read above against it) —
+BACKDROP (standing — NOT this tick's news, weigh it under the live read)
+  WHO: Ryan
+TIME: Sun 15:34
+---
+appraise #1: 4105 ms {"tier": "hold", "why": "", "effects": {"tier": "hold", "feel": null, "moment": null, "curiosity": null, "spiked": null, "feel_deltas_ignored": {"dv": 0.03, "da": 0.06}}, "latency_ms": 4098}
+appraise #2: 3 ms {"skipped": "brief-key unchanged"}
+
+health.mind: {
+ "enabled": true,
+ "appraiser": {
+  "tier": "a",
+  "priority": 1,
+  "timeout_s": 10.0,
+  "max_tokens": 90
+ },
+ "last_appraisal": {
+  "at": "2026-09-06T22:34:09.380Z",
+  "age_s": 4.1,
+  "tier": "hold",
+  "why": "",
+  "salience": 3,
+  "drive": "curiosity",
+  "latency_ms": 4098
+ },
+ "last_tick": {
+  "at": "2026-09-06T22:34:13.485Z",
+  "state": "deduped"
+ },
+ "proposals": {
+  "pending": {},
+  "made": 0,
+  "delivered": 0,
+  "consumed": 0,
+  "declined": 0
+ },
+ "need_lane": {
+  "lane": null,
+  "bands": {
+   "connection": "low",
+   "stimulation": "low",
+   "growth": "low"
+  }
+ },
+ "hold": {
+  "held": false,
+  "since": null,
+  "reason": ""
+ },
+ "counters": {
+  "ticks": 2,
+  "absent": 0,
+  "held": 0,
+  "deduped": 1,
+  "appraised": 1,
+  "contract_failures": 0,
+  "unreachable": 0,
+  "acts": 0,
+  "proposals_made": 0,
+  "proposals_delivered": 0,
+  "proposals_consumed": 0,
+  "proposals_declined": 0
+ },
+ "last_error": null
+}
+
+ledger rows written: [{"source": "mood", "event": "mood_history"}, {"source": "route", "event": "decision"}, {"source": "appraiser", "event": "appraisal"}]
+2026-09-06T22:34:13Z

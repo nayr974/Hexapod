@@ -1,0 +1,804 @@
+"""The inner-voice loop against `docs/rules/mind-inner-voice.md`, sections 1-4.
+
+Task 14 Part C: "the loop's cadence, dedupe, presence gating and delivery
+reconciliation with a fake clock and a stub gateway". Delivery is
+`test_mind_loop_deliver.py`; this file is the brief, the appraiser contract,
+the presence gate and the effects.
+
+Nothing here reaches a model or a clock: the store is a real SQLite file in
+`tmp_path`, the gateway is a stub whose reply is scripted per test, and every
+`now` is a number the test chooses.
+"""
+
+from __future__ import annotations
+
+import json
+
+import brain.mind_loop.appraise as ap
+import brain.mind_loop.brief as bf
+import pytest
+from brain.mind_loop import residents, route_effects
+from brain.mind_loop.loop import MindConfig, MindLoop
+from brain.store import Store
+from mind.common import iso, read_state, write_state
+
+from mind import mood as mood_engine
+from mind import route as route_engine
+
+pytestmark = pytest.mark.asyncio
+
+#: A fixed instant, so every wall-clock rule in here is exact.
+NOW = 1_788_000_000.0  # 2026-09-07 in America/Vancouver terms
+
+
+@pytest.fixture
+def store(tmp_path):
+    with Store.open(tmp_path / "hexapod.db") as s:
+        yield s
+
+
+def room(store, *, people=1, unknowns=0, ok=True, ts=NOW, names=("Ryan",)):
+    store.set(
+        "state",
+        "room_now",
+        {
+            "json": {
+                "ts": iso(ts),
+                "camera_ok": ok,
+                "people": people,
+                "unknowns": unknowns,
+                "names": list(names),
+            }
+        },
+        writer="test",
+    )
+
+
+class StubGateway:
+    """`complete_json`, scripted. One reply per call, or one exception."""
+
+    def __init__(self, replies=None, error: Exception | None = None) -> None:
+        self.replies = list(replies or [])
+        self.error = error
+        self.requests: list[object] = []
+
+    async def complete_json(self, req):
+        self.requests.append(req)
+        if self.error is not None:
+            raise self.error
+        return self.replies.pop(0) if self.replies else {}
+
+
+def verdict(**kw):
+    base = {"salience": 5, "drive": "curiosity", "impulse": "the light changed",
+            "suggest": "note", "addressed": False}
+    base.update(kw)
+    return base
+
+
+# --------------------------------------------------------------------------
+# 1. presence (1.1's gate, with the Phase 4 inversion)
+# --------------------------------------------------------------------------
+
+
+PRESENCE_CASES = [
+    # (name, row kwargs or None, expected present)
+    ("no row at all fails OPEN until Phase 4", None, True),
+    ("a fresh row with a person is present", {"people": 1}, True),
+    ("a fresh row with only an unknown is present", {"people": 0, "unknowns": 1}, True),
+    ("an empty room is not present", {"people": 0, "unknowns": 0}, False),
+    ("a dark camera is not present", {"people": 1, "ok": False}, False),
+    ("a stale row is not present", {"people": 1, "ts": NOW - 400.0}, False),
+]
+
+
+@pytest.mark.parametrize("name,kwargs,expected", PRESENCE_CASES, ids=[c[0] for c in PRESENCE_CASES])
+def test_presence_gate(store, name, kwargs, expected):
+    """`IV:103-122`, and the one inversion task 14's brief asks for.
+
+    "a dead camera or presence daemon freezes room_now.json with its last
+    roster ... Blind -> False (unknown biases to quiet)" is carried for every
+    row that EXISTS; a MISSING row means perception has not been built yet
+    (6.3) and reads as present.
+    """
+    if kwargs is not None:
+        room(store, **kwargs)
+    assert residents.present_now(store, NOW).present is expected
+
+
+# --------------------------------------------------------------------------
+# 2. the brief: order, the fence, and the numeric-free reorder
+# --------------------------------------------------------------------------
+
+
+def test_reorder_ships_unconditionally_and_fences_the_standing_lines():
+    """`brief:372-378`, `407-422`: HAPPENING under the live read, standing
+    below one fence, `TIME:` last."""
+    out = bf.assemble(
+        [
+            "NOW: Ryan present",
+            "HOOKS: an open question",
+            "RECENT: nothing notable",
+            "BACKDROP (standing)",
+            "  WHO: Ryan",
+            "TIME: Sun 14:02",
+            "ME: mood=content",
+        ]
+    ).splitlines()
+    assert out[0] == "NOW: Ryan present"
+    assert out[-1].startswith("TIME:")
+    fence = out.index(bf.FENCE)
+    assert [line for line in out[:fence] if line.startswith(bf.STANDING_PREFIXES)] == []
+    assert out[fence + 1:-1] == ["HOOKS: an open question", "BACKDROP (standing)", "  WHO: Ryan"]
+
+
+def test_the_fence_text_is_verbatim():
+    """`brief:372-373`. The v3 override refers to it by name (`prompt_v3:3`),
+    so the wording is part of the prompt contract, not decoration."""
+    assert bf.FENCE == (
+        "— STANDING CONTEXT (standing, not this tick's news — weigh the live read "
+        "above against it) —"
+    )
+
+
+def test_the_reorder_adds_no_number():
+    """`brief:410`: "the _brief_key skip-if-unchanged keystone"."""
+    lines = ["NOW: Ryan present", "HOOKS: q", "TIME: Sun 14:02"]
+    before = sum(c.isdigit() for line in lines for c in line)
+    after = sum(c.isdigit() for c in bf.assemble(lines))
+    assert after == before
+
+
+def test_section_order_is_the_rules_order():
+    """Section 2.2's 27 sections, in the emitted order, all present."""
+    names = [n for n, _ in bf.SECTIONS]
+    assert names[0] == "NOW" and names[-1] == "TIME"
+    assert len(names) == 27 and len(set(names)) == 27
+    assert names.index("HAPPENING") > names.index("SCENE")
+    assert names.index("HEARD") > names.index("RECENT")
+    assert names.index("ME") > names.index("HEARD")
+
+
+def test_the_brief_names_who_is_present_and_what_was_heard(store):
+    room(store)
+    write_state(
+        store,
+        residents.UTTERANCE_STATE,
+        {"cursor": 5, "items": [{"ts": NOW - 30, "speaker": "Ryan", "text": "where did that go"}]},
+        writer="test",
+    )
+    text, meta = bf.build(store, NOW)
+    assert "NOW: Ryan" in text and "where did that go" in text
+    assert meta["present"] is True and meta["people"] == ["Ryan"]
+    assert meta["flags"]["live_call"] is False  # `brief:775`, hard-coded
+
+
+def test_an_empty_room_still_produces_a_brief(store):
+    room(store, people=0, unknowns=0)
+    text, meta = bf.build(store, NOW)
+    assert "no one present — empty room" in text
+    assert meta["present"] is False
+
+
+# --------------------------------------------------------------------------
+# 3. the brief key: a normalisation list, not a hash (D11)
+# --------------------------------------------------------------------------
+
+
+KEY_CASES = [
+    ("a relative age churns and must not re-trigger",
+     "NOW: Ryan present\nRECENT: the mug moved 3m ago",
+     "NOW: Ryan present\nRECENT: the mug moved 12m ago"),
+    ("the wall clock in NOW is stripped",
+     "NOW: Ryan present [local_time 14:02]",
+     "NOW: Ryan present [local_time 14:03]"),
+    ("the whole TIME line is stripped",
+     "NOW: Ryan present\nTIME: Sun 14:02",
+     "NOW: Ryan present\nTIME: Sun 21:47 — QUIET HOURS (23–8)"),
+    ("dwell seconds are collapsed",
+     "NOW: Ryan present 41s",
+     "NOW: Ryan present 900s"),
+    ("(seen) clauses are object-presence churn",
+     "OBJECTS: a mug (seen); a book (seen); the lamp",
+     "OBJECTS: a plant (seen); the lamp"),
+    ("ON MY MIND must not re-trigger on its own",
+     "NOW: Ryan present\nON MY MIND: the hall light",
+     "NOW: Ryan present\nON MY MIND: the kitchen tap"),
+    ("RHYTHM I'VE LEARNED must not re-trigger on its own",
+     "NOW: Ryan present\nRHYTHM I'VE LEARNED: he plays music after five",
+     "NOW: Ryan present\nRHYTHM I'VE LEARNED: he makes tea after five"),
+]
+
+
+@pytest.mark.parametrize("name,a,b", KEY_CASES, ids=[c[0] for c in KEY_CASES])
+def test_brief_key_normalisation(name, a, b):
+    """`IV:385-395`, the seven substitutions, one test each."""
+    assert bf.brief_key(a) == bf.brief_key(b)
+
+
+def test_brief_key_still_sees_real_news():
+    """The dedupe gates churn, not change: "while someone is PRESENT the brief
+    still churns through volatile words" (`IV:378-384`)."""
+    assert bf.brief_key("NOW: Ryan present\nRECENT: nothing notable") != bf.brief_key(
+        "NOW: Ryan present\nRECENT: the plant is gone"
+    )
+
+
+# --------------------------------------------------------------------------
+# 4. the appraiser's JSON output contract (3.1)
+# --------------------------------------------------------------------------
+
+
+CONTRACT_CASES = [
+    ("the five the prompt requires are accepted", verdict(), True),
+    ("a missing salience rejects the whole appraisal", {**verdict(), "salience": None}, False),
+    ("salience absent rejects the whole appraisal",
+     {k: v for k, v in verdict().items() if k != "salience"}, False),
+    ("a drive outside the six is rejected", verdict(drive="grumpy"), False),
+    ("a suggest outside the four is rejected", verdict(suggest="shout"), False),
+    ("a missing drive is rejected", {k: v for k, v in verdict().items() if k != "drive"}, False),
+    ("an empty impulse is allowed in code", verdict(impulse=""), True),
+    ("addressed absent defaults to False",
+     {k: v for k, v in verdict().items() if k != "addressed"}, True),
+    ("not an object at all is rejected", ["salience", 5], False),
+]
+
+
+@pytest.mark.parametrize("name,obj,ok", CONTRACT_CASES, ids=[c[0] for c in CONTRACT_CASES])
+def test_json_contract(name, obj, ok):
+    """`model:594-646`: only salience, drive and suggest are required in code."""
+    assert (ap.validate(obj) is not None) is ok
+
+
+def test_salience_is_clamped_not_rejected():
+    """`model:643`: `int()`, then clamp 0..10."""
+    assert ap.validate(verdict(salience=42)).salience == 10
+
+
+def test_felt_unnamed_needs_both_fields():
+    """`model:621-629`: the gist is kept only with a valid confidence."""
+    assert ap.validate(verdict(felt_unnamed_gist="the quiet after he leaves")).felt_unnamed_gist \
+        is None
+    got = ap.validate(verdict(felt_unnamed_gist="the quiet after", felt_unnamed_conf=0.9))
+    assert got.felt_unnamed_gist == "the quiet after" and got.felt_unnamed_conf == 0.9
+
+
+def test_instantiates_id_must_be_in_this_ticks_kinds():
+    """`IV:1899-1903`: "the orchestrator rejects any id not in this tick's
+    candidate set"."""
+    obj = verdict(instantiates_id="being shown to someone new", instantiates_conf=0.9)
+    assert ap.validate(obj, kinds=("something else",)).instantiates_id is None
+    assert ap.validate(obj, kinds=("being shown to someone new",)).instantiates_id == \
+        "being shown to someone new"
+
+
+def test_the_schema_requires_the_prompts_five_and_no_more():
+    """The measured decision in `appraise.SCHEMA` (`bench/14/partC/02-schema-shape.txt`)."""
+    assert ap.SCHEMA["required"] == ["salience", "drive", "impulse", "suggest", "addressed"]
+    assert ap.SCHEMA["additionalProperties"] is False
+    assert set(ap.SCHEMA["properties"]) == {
+        "salience", "drive", "impulse", "suggest", "addressed",
+        "felt_unnamed_gist", "felt_unnamed_conf", "instantiates_id", "instantiates_conf",
+    }
+    # `model:65-76`, the flat-only rule, now a schema constraint.
+    assert all(p["type"] != "object" for p in ap.SCHEMA["properties"].values())
+
+
+async def test_a_transport_failure_becomes_hold_and_still_writes_a_row(store):
+    """`IV:2714-2736` (W3, 2026-06-13): "DON'T go dark"."""
+    got, telemetry = await ap.appraise(
+        StubGateway(error=RuntimeError("tier a refused")), "NOW: x", prompt="p"
+    )
+    assert got is None and telemetry["ok"] is False
+    synthetic = ap.unreachable()
+    assert (synthetic.salience, synthetic.drive, synthetic.suggest) == (0, "calm", "hold")
+    assert synthetic.impulse == "(appraiser unreachable — holding)"
+
+
+async def test_the_call_carries_the_rules_header(store):
+    """3.3: Tier A, priority 1, the 10 s timeout, 90 max tokens, temp 0.3."""
+    gateway = StubGateway([verdict()])
+    await ap.appraise(gateway, "NOW: x", prompt="the prompt")
+    req = gateway.requests[0]
+    assert (req.tier, req.priority, req.deadline_s) == ("a", 1, ap.TIMEOUT_S)
+    assert (req.max_tokens, req.temperature) == (ap.MAX_TOKENS, ap.TEMPERATURE)
+    assert req.messages[0] == {"role": "system", "content": "the prompt"}
+    # `model:598-599`, verbatim.
+    assert req.messages[1]["content"].endswith("\n\nRespond with ONLY the JSON.")
+
+
+def test_the_recorded_eval_bank_validates_under_the_contract():
+    """Task 14 Part C: "the JSON contract against recorded appraiser outputs
+    from the evals directory if any are usable".
+
+    There are none. `inner_voice_evals/` at `fae7481` holds `README.md`,
+    `run_eval.py`, `scenario_bank.json` (26) and `holdout.json` (16), and
+    `run_eval.py --out` writes its results to a path outside the repository --
+    so no appraiser OUTPUT was ever committed. What the bank does carry is the
+    `ideal_drive` / `ideal_suggest` / `ideal_salience` triple per scenario,
+    which is an appraisal in the contract's own vocabulary. This asserts the
+    contract accepts every one of them, so a triple the bank considers correct
+    can never be rejected by `validate`. The live half -- the same 16 briefs
+    through the real Tier A -- is `bench/14/partC/appraiser_probe.py`.
+    """
+    path = _holdout_path()
+    if path is None:
+        pytest.skip("RRRobot's holdout bank is not on this box")
+    bank = json.loads(path.read_text(encoding="utf-8"))
+    assert len(bank) == 16
+    for scenario in bank:
+        got = ap.validate(
+            {
+                "salience": scenario["ideal_salience"],
+                "drive": scenario["ideal_drive"],
+                "suggest": scenario["ideal_suggest"],
+                "impulse": scenario.get("ideal_impulse_qualities", "")[:120],
+                "addressed": False,
+            }
+        )
+        assert got is not None, scenario["id"]
+        assert got.drive == scenario["ideal_drive"]
+        assert got.suggest == scenario["ideal_suggest"]
+
+
+def _holdout_path():
+    import pathlib
+    import subprocess
+
+    path = pathlib.Path(__file__).resolve().parents[2] / "bench" / "14" / "partC" / "holdout.json"
+    if path.is_file():
+        return path
+    repo = pathlib.Path.home() / "Repos" / "RRRobot"
+    if not (repo / ".git").exists():
+        return None
+    try:
+        raw = subprocess.run(
+            ["git", "-C", str(repo), "show",
+             "fae7481:workspace-engines/scripts/inner_voice_evals/holdout.json"],
+            capture_output=True, check=True, timeout=20,
+        ).stdout
+    except Exception:  # noqa: BLE001
+        return None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(raw)
+    return path
+
+
+# --------------------------------------------------------------------------
+# 5. route and effects (4.1, 4.2, D8)
+# --------------------------------------------------------------------------
+
+
+def seed_mood(store, **kw):
+    state = mood_engine.fresh_state(NOW, alone=False)
+    state.update(kw)
+    write_state(store, mood_engine.STATE, state, writer="test")
+    return state
+
+
+def test_a_feel_verdict_raises_the_drives_episode_at_the_salience_intensity(store):
+    """4.2 + `IV:2298-2301`: tag from `_DRIVE_AFFECT`, intensity from salience."""
+    seed_mood(store)
+    got = ap.validate(verdict(drive="social", suggest="feel", salience=5))
+    ctx = route_effects.LoopContext(now=NOW)
+    done = route_effects.apply(store, got, {"tier": "feel", "lane": "connection"}, ctx)
+    assert done["feel"] == {"tag": "affectionate", "intensity": 0.4}
+    episodes = read_state(store, mood_engine.STATE)["episodes"]
+    assert episodes["affectionate"]["nuance"] == "the light changed"
+    assert episodes["affectionate"]["source"] == "inner_voice"
+
+
+def test_the_feel_deltas_are_computed_and_ignored(store):
+    """D8: `_decision_for` computes `dvalence`/`darousal`; `execute()` never
+    reads them. They are recorded on the row so the fact is queryable."""
+    seed_mood(store)
+    got = ap.validate(verdict(drive="play", suggest="feel", salience=5))
+    before = read_state(store, mood_engine.STATE)["valence"]
+    done = route_effects.apply(store, got, {"tier": "feel"}, route_effects.LoopContext(now=NOW))
+    assert done["feel_deltas_ignored"] == {"dv": 0.2, "da": 0.15}
+    # The valence did not move by dv: only the episode was raised.
+    assert read_state(store, mood_engine.STATE)["valence"] == before
+    row = store.query("ledger", where={"source": "route"}, order="id desc", limit=1)[0]
+    assert row["json"]["effects"]["feel_deltas_ignored"] == {"dv": 0.2, "da": 0.15}
+
+
+FEEL_INTENSITY_CASES = [(0, 0.2), (1, 0.24), (5, 0.4), (10, 0.6), (20, 0.6)]
+
+
+@pytest.mark.parametrize("salience,expected", FEEL_INTENSITY_CASES)
+def test_feel_intensity_curve(salience, expected):
+    """`IV:2298-2301`: `clamp(0.2 + 0.04 * salience, 0.2, 0.6)`."""
+    assert round(route_effects.feel_intensity(salience), 3) == expected
+
+
+def test_felt_unnamed_admits_a_moment_at_conf_08_regardless_of_tier(store):
+    """`IV:1830-1844`, `IV:1838`: "Record-only; never behaviour"."""
+    got = ap.validate(
+        verdict(suggest="hold", felt_unnamed_gist="the quiet after he leaves",
+                felt_unnamed_conf=0.85)
+    )
+    route_effects.apply(store, got, {"tier": "hold"}, route_effects.LoopContext(now=NOW))
+    rows = store.query("ledger", where={"source": "memory"}, order="id desc", limit=1)
+    assert rows[0]["json"]["event"] == "mark_moment"
+    assert rows[0]["json"]["source"] == "felt_unnamed"
+    assert rows[0]["json"]["moment"] == "the quiet after he leaves"
+
+
+def test_a_low_confidence_felt_unnamed_admits_nothing(store):
+    got = ap.validate(
+        verdict(felt_unnamed_gist="a kind of moment", felt_unnamed_conf=0.5)
+    )
+    route_effects.apply(store, got, {"tier": "note"}, route_effects.LoopContext(now=NOW))
+    assert store.query("ledger", where={"source": "memory"}) == []
+
+
+def test_the_curiosity_bubble_is_off_by_default_and_gated_when_on(store):
+    """`IV:58-69`, `IV:2934-2957`: env default off; floor 4, 90 s attempt
+    cooldown, 1200 s create refractory -- and rule 144's cold start, which
+    seeds `last_curiosity_create_at` to `now` so nothing bubbles for the first
+    twenty minutes after a restart."""
+    got = ap.validate(verdict(suggest="note", salience=6, impulse="why does that flicker"))
+    route_effects.apply(store, got, {"tier": "note"}, route_effects.LoopContext(now=NOW))
+    assert store.query("state", where={"key": {"like": "curiosity.%"}}) == []
+
+    # On, but inside the cold start's own refractory: still nothing.
+    cold = route_effects.apply(
+        store, got, {"tier": "note"}, route_effects.LoopContext(now=NOW), curiosity_create=True
+    )
+    assert cold["curiosity"] == {"skipped": "create refractory"}
+
+    later = NOW + route_effects.CURIOSITY_CREATE_REFRACT_S + 1.0
+    done = route_effects.apply(
+        store, got, {"tier": "note"}, route_effects.LoopContext(now=later), curiosity_create=True
+    )
+    assert done["curiosity"] == "curiosity.why-does-that-flicker"
+    rows = residents.read_curiosities(store)
+    assert rows[0]["question"] == "why does that flicker" and rows[0]["status"] == "open"
+
+    # The create refractory then holds the next one off for 1200 s.
+    again = route_effects.apply(
+        store, got, {"tier": "note"},
+        route_effects.LoopContext(now=later + 100.0), curiosity_create=True,
+    )
+    assert again["curiosity"] == {"skipped": "create refractory"}
+
+
+def test_below_the_curiosity_floor_nothing_is_attempted(store):
+    write_state(store, route_engine.STATE, route_engine.cold_start(), writer="test")
+    got = ap.validate(verdict(suggest="note", salience=3, impulse="a small thing"))
+    done = route_effects.apply(
+        store, got, {"tier": "note"}, route_effects.LoopContext(now=NOW), curiosity_create=True
+    )
+    assert done["curiosity"] == {"skipped": "salience 3 < floor 4"}
+
+
+def test_a_dup_impulse_downgrades_a_note_to_hold(store):
+    """`IV:2856-2859`: "a `note` verdict on a dup impulse is downgraded to
+    `hold` and not filed"."""
+    got = ap.validate(verdict(suggest="note"))
+    ctx = route_effects.LoopContext(now=NOW, dup_impulse=True)
+    assert route_effects.resolve(store, got, ctx)["tier"] == "hold"
+
+
+def test_an_act_marks_the_lane_and_writes_a_route_row(store):
+    write_state(
+        store, residents.NEED_STATE,
+        {"lane": "connection", "levels": {"connection": 0.9}, "bands": {"connection": "high"}},
+        writer="test",
+    )
+    got = ap.validate(verdict(drive="social", suggest="act", salience=8))
+    ctx = route_effects.LoopContext(now=NOW, lane="connection")
+    route_effects.apply(store, got, {"tier": "act", "lane": "connection"}, ctx)
+    assert read_state(store, residents.NEED_STATE)["acted_at"]["connection"] == NOW
+    row = store.query("ledger", where={"source": "route"}, order="id desc", limit=1)[0]
+    assert row["json"]["tier"] == "act" and row["json"]["drive"] == "social"
+
+
+def test_told_silent_is_captured_from_what_was_heard(store):
+    """`IV:2134-2157`: the regex over utterances within two ticks."""
+    write_state(
+        store, residents.UTTERANCE_STATE,
+        {"cursor": 1, "items": [{"ts": NOW - 5, "speaker": "Ryan", "text": "not now please"}]},
+        writer="test",
+    )
+    assert route_effects.capture_told_silent(store, NOW) is True
+    assert read_state(store, route_engine.STATE)["told_silent_at"] == NOW
+
+
+# --------------------------------------------------------------------------
+# 6. the residents (1.2)
+# --------------------------------------------------------------------------
+
+
+def add_turn(store, text, *, role="user", source="voice", speaker="Ryan", session="reachy"):
+    return store.append(
+        "turns",
+        {"session_id": session, "role": role, "text": text, "speaker": speaker, "source": source},
+        writer="test",
+    )
+
+
+def test_mining_never_replays_history_on_first_sight(store):
+    """`RU:94-142`: "first sight starts at MAX(id) (never replays history)"."""
+    for i in range(3):
+        add_turn(store, f"old line {i}")
+    first = residents.mine_utterances(store, NOW)
+    assert first["items"] == [] and first["cursor"] == 3
+    add_turn(store, "something new")
+    second = residents.mine_utterances(store, NOW)
+    assert [i["text"] for i in second["items"]] == ["something new"]
+    assert second["cursor"] == 4
+
+
+def test_mining_drops_system_shaped_lines(store):
+    """`RU:42-62`."""
+    residents.mine_utterances(store, NOW)  # set the cursor
+    for text in ("[laughs]", "## a heading", "HEARTBEAT", "STAY_SILENT", "a real thing"):
+        add_turn(store, text)
+    got = residents.mine_utterances(store, NOW)
+    assert [i["text"] for i in got["items"]] == ["a real thing"]
+
+
+def test_mining_is_forward_only_across_calls(store):
+    residents.mine_utterances(store, NOW)
+    add_turn(store, "one")
+    residents.mine_utterances(store, NOW)
+    assert residents.mine_utterances(store, NOW)["mined"] == 0
+
+
+def test_the_heard_window_is_1200_s_and_four_items(store):
+    """`RU:145-150`."""
+    items = [{"ts": NOW - 60 * n, "speaker": "Ryan", "text": f"line {n}"} for n in range(10, 0, -1)]
+    write_state(store, residents.UTTERANCE_STATE, {"cursor": 1, "items": items}, writer="test")
+    got = residents.heard_window(store, NOW)
+    assert len(got) == 4 and got[-1]["text"] == "line 1"
+    old = [{"ts": NOW - 3000, "speaker": "Ryan", "text": "ancient"}]
+    write_state(store, residents.UTTERANCE_STATE, {"cursor": 1, "items": old}, writer="test")
+    assert residents.heard_window(store, NOW) == []
+
+
+BACKCHANNELS = ["ok", "yeah", "thanks", "mm", "right", "hi"]
+
+
+@pytest.mark.parametrize("text", BACKCHANNELS)
+def test_backchannels_are_not_sent_to_the_intent_extractor(text):
+    """`IV:2475-2493`: "skipped for backchannels"."""
+    assert residents.extractable(text) is False
+
+
+def test_a_real_statement_is_sent_to_the_intent_extractor():
+    assert residents.extractable("I'll water the plants tonight") is True
+
+
+async def test_intent_extraction_is_capped_at_three_per_spin(store):
+    """`IV:2480`: "cap fan-out: <=3 extract calls/tick (anti-wedge)"."""
+    items = [
+        {"ts": NOW, "speaker": "Ryan", "text": f"I'll do the thing number {n}", "seen": False}
+        for n in range(6)
+    ]
+    write_state(store, residents.UTTERANCE_STATE, {"cursor": 1, "items": items}, writer="test")
+    gateway = StubGateway([{"intent": f"do thing {n}", "fulfilling": []} for n in range(6)])
+    got = await residents.extract_intents(store, gateway, NOW)
+    assert got["considered"] == 3 and got["called"] == 3
+    assert len(read_state(store, route_engine.STATE)["intents"]) == 3
+
+
+async def test_a_deferred_cue_also_lands_in_the_durable_ledger(store):
+    """Rule 147 / review #16: "a deferred commitment would die there unseen"."""
+    write_state(
+        store, residents.UTTERANCE_STATE,
+        {"cursor": 1,
+         "items": [{"ts": NOW, "speaker": "Ryan",
+                    "text": "I'll water the plants tomorrow", "seen": False}]},
+        writer="test",
+    )
+    gateway = StubGateway([{"intent": "water the plants", "fulfilling": ["watering can"]}])
+    got = await residents.extract_intents(store, gateway, NOW)
+    assert got["durable"] == 1
+    durable = read_state(store, route_engine.DURABLE_STATE)["intents"]
+    assert durable[0]["when_hint"] == "tomorrow" and durable[0]["status"] == "open"
+
+
+LANE_CASES = [
+    ("below the floor elects nothing", {"social": 0.1}, None),
+    ("above the floor elects the lane", {"social": 0.5}, "connection"),
+    ("restless is the stimulation lane", {"restless": 0.6}, "stimulation"),
+    ("competence is the growth lane", {"competence": 0.8}, "growth"),
+]
+
+
+@pytest.mark.parametrize("name,levels,lane", LANE_CASES, ids=[c[0] for c in LANE_CASES])
+def test_lane_election(name, levels, lane):
+    """`IV:1731-1792`: floor 0.30."""
+    assert residents.elect_lane(levels, {}, NOW)["lane"] == lane
+
+
+def test_a_lane_is_held_until_025_and_stolen_only_after_the_dwell():
+    """`IV:1695-1700`: hold until 0.25, steal margin 0.15, dwell 300 s."""
+    first = residents.elect_lane({"social": 0.5}, {}, NOW)
+    assert first["lane"] == "connection"
+    # A stronger rival inside the dwell does not steal it.
+    held = residents.elect_lane({"social": 0.4, "restless": 0.9}, first, NOW + 100.0)
+    assert held["lane"] == "connection" and held["why"] == "held"
+    # After the dwell, with the margin, it does.
+    stolen = residents.elect_lane({"social": 0.4, "restless": 0.9}, first, NOW + 400.0)
+    assert stolen["lane"] == "stimulation" and stolen["why"] == "stolen"
+
+
+BAND_CASES = [(0.75, None, "high"), (0.68, "high", "high"), (0.68, "low", "moderate"),
+              (0.1, None, "low"), (0.64, "high", "moderate")]
+
+
+@pytest.mark.parametrize("level,was,expected", BAND_CASES)
+def test_the_high_band_has_hysteresis(level, was, expected):
+    """`IV:1644`: on at 0.7, off at 0.65."""
+    assert residents.band(level, was) == expected
+
+
+# --------------------------------------------------------------------------
+# 7. the loop: presence gating, the dedupe, and one whole tick
+# --------------------------------------------------------------------------
+
+
+def make_loop(store, gateway, **kw):
+    cfg = MindConfig(enabled=True, prompts_root="prompts", **kw)
+    loop = MindLoop(store=store, gateway=gateway, config=cfg, clock=lambda: NOW)
+    loop._prompt = "the appraiser prompt"
+    return loop
+
+
+async def test_the_appraise_job_makes_no_model_call_when_nobody_is_present(store):
+    """`IV:2583-2590`: "the alone branch only persists ... no model calls"."""
+    room(store, people=0, unknowns=0)
+    gateway = StubGateway([verdict()])
+    got = await make_loop(store, gateway).tick_appraise()
+    assert got["skipped"] == "absent" and gateway.requests == []
+
+
+async def test_the_brief_key_dedupe_skips_the_second_identical_tick(store):
+    """`IV:2709-2713`, D11: equal key, no model call."""
+    room(store)
+    seed_mood(store)
+    gateway = StubGateway([verdict(), verdict()])
+    loop = make_loop(store, gateway)
+    first = await loop.tick_appraise()
+    assert "skipped" not in first and len(gateway.requests) == 1
+    second = await loop.tick_appraise()
+    assert second["skipped"] == "brief-key unchanged" and len(gateway.requests) == 1
+    assert loop.counters.deduped == 1
+
+
+async def test_a_changed_brief_appraises_again(store):
+    room(store)
+    seed_mood(store)
+    gateway = StubGateway([verdict(), verdict()])
+    loop = make_loop(store, gateway)
+    residents.mine_utterances(store, NOW)  # first sight: the cursor, no items
+    await loop.tick_appraise()
+    add_turn(store, "the plant is gone")
+    residents.mine_utterances(store, NOW)
+    await loop.tick_appraise()
+    assert len(gateway.requests) == 2 and loop.counters.appraised == 2
+
+
+async def test_a_held_loop_does_not_appraise(store):
+    """Part D's valve, reported by Part C and set by Part D."""
+    room(store)
+    loop = make_loop(store, StubGateway([verdict()]))
+    loop.hold(True, "speaking")
+    got = await loop.tick_appraise()
+    assert got == {"skipped": "held"} and loop.counters.held == 1
+    assert loop.health()["hold"]["held"] is True
+
+
+async def test_one_whole_tick_writes_an_appraiser_row_and_a_route_row(store):
+    room(store)
+    seed_mood(store)
+    # Rule 144's cold start seeds `last_feel_at = now`, so a fresh route would
+    # turn this feel into a hold on the 45 s refractory (rule 136). This test
+    # is about the tick's two rows, so the route is seeded already warm.
+    write_state(store, route_engine.STATE, route_engine.cold_start(), writer="test")
+    loop = make_loop(store, StubGateway([verdict(suggest="feel", drive="curiosity")]))
+    got = await loop.tick_appraise()
+    assert got["tier"] == "feel"
+    assert store.query("ledger", where={"source": "appraiser"})[0]["json"]["event"] == "appraisal"
+    assert store.query("ledger", where={"source": "route"})[0]["json"]["tier"] == "feel"
+    health = loop.health()
+    assert health["last_appraisal"]["tier"] == "feel"
+    assert health["counters"]["appraised"] == 1
+
+
+async def test_an_unreachable_appraiser_still_writes_a_status_row(store):
+    """`IV:2714-2736`, again, through the job."""
+    room(store)
+    loop = make_loop(store, StubGateway(error=RuntimeError("tier a is down")))
+    got = await loop.tick_appraise()
+    assert got == {"tier": "hold", "why": "appraiser unreachable"}
+    row = store.query("ledger", where={"source": "appraiser"}, order="id desc", limit=1)[0]
+    assert row["json"]["appraisal"]["impulse"] == "(appraiser unreachable — holding)"
+    assert loop.health()["last_appraisal"]["tier"] == "hold"
+
+
+async def test_the_route_job_decays_pressure_with_no_bid(store):
+    """1.1's alone branch: "decays pressure, sleeps"."""
+    state = route_engine.cold_start(NOW)
+    state["pressure"] = {"social": 8.0}
+    state["last_tick_at"] = NOW
+    write_state(store, route_engine.STATE, state, writer="test")
+    loop = MindLoop(store=store, gateway=None, config=MindConfig(enabled=True),
+                    clock=lambda: NOW + route_engine.PRESSURE_HALFLIFE_S)
+    got = await loop.tick_route()
+    assert got["why"] == "no bid"
+    assert round(got["pressure"]["social"], 3) == 4.0
+
+
+async def test_the_residents_job_mines_and_elects(store):
+    add_turn(store, "seed")
+    residents.mine_utterances(store, NOW)
+    add_turn(store, "I'll get to that")
+    write_state(store, residents.DRIVES_STATE, {"levels": {"social": 0.8}}, writer="test")
+    loop = make_loop(store, StubGateway([{"intent": "", "fulfilling": []}]))
+    got = await loop.tick_residents()
+    assert got["mined"] == 1 and got["lane"] == "connection"
+    assert got["push"] == "spool empty"
+
+
+def test_health_reports_the_loop_state_and_the_hold_placeholder(store):
+    loop = make_loop(store, StubGateway())
+    health = loop.health()
+    assert health["enabled"] is True
+    assert health["appraiser"] == {"tier": "a", "priority": 1, "timeout_s": 10.0,
+                                   "max_tokens": 90}
+    assert health["proposals"] == {"pending": {}, "made": 0, "delivered": 0,
+                                   "consumed": 0, "declined": 0}
+    assert health["hold"] == {"held": False, "since": None, "reason": ""}
+    assert set(health) >= {"last_appraisal", "last_tick", "need_lane", "counters"}
+
+
+def test_the_job_table_is_the_rules_cadences():
+    """1.1's `TICK_INTERVAL_S`, 1.2's rhythm cap, and the mind-affect preamble."""
+    from brain.mind_loop.loop import JOB_SPECS
+
+    by_name = {s.name: s for s in JOB_SPECS}
+    assert by_name["mind_appraise"].every_s == 10  # `IV:83`
+    assert by_name["mind_route"].every_s == 10  # 1.1, the alone branch
+    assert by_name["mind_residents"].every_s == 10  # 1.2, "every spin"
+    assert by_name["mind_rhythm"].every_s == 60  # `IV:2501-2507`
+    assert by_name["mind_mood"].every_s == 900  # jobs.yaml:35
+    assert by_name["mind_soma"].every_s == 600  # jobs.yaml:41
+    assert by_name["mind_drives"].every_s == 600
+    assert by_name["mind_taste"].cron == "*/15 6-22 * * *"  # jobs.yaml:53
+    # The armed jobs have no schedule of their own (task 12 Part D's shape).
+    assert by_name["mind_propose"].scheduled is False
+    assert by_name["mind_deliver"].scheduled is False
+    # Quiet where the rules say the job ticks often (contract rule 2).
+    quiet = {s.name for s in JOB_SPECS if s.quiet}
+    assert quiet == {"mind_rhythm", "mind_route", "mind_appraise", "mind_residents",
+                     "mind_propose", "mind_deliver"}
+    # Every one of them has a handler.
+    loop = MindLoop(store=None, gateway=None, config=MindConfig(enabled=True))
+    assert set(loop.handlers()) == set(by_name)
+    # The appraiser's wall cap must exceed its own deadline.
+    assert by_name["mind_appraise"].wall_cap_s > ap.TIMEOUT_S
+
+
+async def test_the_jobs_register_on_a_real_scheduler(store):
+    """`Scheduler.add_job`, the integration probes' own path (task 12 Part D)."""
+    import datetime as _dt
+    from zoneinfo import ZoneInfo
+
+    from brain.scheduler import FakeTime, JobLedger, Scheduler, load_jobs
+
+    time = FakeTime(_dt.datetime(2026, 9, 7, 9, 0, tzinfo=ZoneInfo("America/Vancouver")))
+    scheduler = Scheduler(
+        jobs=load_jobs(), handlers={}, ledger=JobLedger(store), time=time
+    )
+    loop = make_loop(store, StubGateway())
+    registered = loop.attach(scheduler)
+    assert len(registered) == 10
+    names = {j["name"] for j in scheduler.health()["jobs"]}
+    assert {"mind_appraise", "mind_deliver"} <= names
+    # A job with no schedule is not in the due table until something arms it.
+    assert scheduler.next_fire("mind_deliver") is None
+    loop._arm("mind_deliver", 0.0)
+    assert scheduler.next_fire("mind_deliver") is not None

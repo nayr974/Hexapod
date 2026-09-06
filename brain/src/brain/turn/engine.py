@@ -968,7 +968,7 @@ class RunEngine:
         exactly what the live flip probe recorded
         (`bench/11/addendum/flip/probe-hold.txt`).
         """
-        run.tool_specs = self._tool_specs()
+        run.tool_specs = self._tool_specs(run)
         run.tools_offered = len(run.tool_specs or ())
         if not run.tool_specs:
             # No tools offered: the request carries no `tools` field (the
@@ -1968,7 +1968,7 @@ class RunEngine:
 
     # ----------------------------------------------------------------- tools
 
-    def _tool_specs(self) -> list[dict[str, Any]] | None:
+    def _tool_specs(self, run: Run | None = None) -> list[dict[str, Any]] | None:
         """The turn's OpenAI function definitions, or `None` for no tools.
 
         `None` is the whole of "this request carries no `tools` field":
@@ -1976,11 +1976,21 @@ class RunEngine:
         registry (`registry.py:51-52`) and `gateway._body` omits a falsy
         `tools`. A registry that raises here costs the turn its tools and
         nothing else -- a broken integration must not be able to stop a reply.
+
+        Task 14 Part C, and the only engine change that part needed: a turn
+        that sets `Turn.read_only` (the inner-voice proposer, and nothing else)
+        is rendered the registry's read-only subset instead of all of it
+        (`REWRITE-PLAN.md` 6.4: "The read-only tool family is a flag on the
+        registry, not a separate registry"). `run` defaults to None so the
+        prefix warm and `tests/test_prefix_warm.py` -- which compare this
+        renderer against `Brain.warm_tool_specs` -- keep calling it with no
+        argument and keep getting the full list.
         """
         if self.tools is None:
             return None
+        read_only = bool(getattr(getattr(run, "turn", None), "read_only", False))
         try:
-            return self.tools.specs()
+            return self.tools.specs(read_only=read_only) if read_only else self.tools.specs()
         except Exception:  # noqa: BLE001 - a broken registry is not a lost turn
             log.exception("the tool registry could not render its specs; this turn has no tools")
             return None

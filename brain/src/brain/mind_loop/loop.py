@@ -1,0 +1,733 @@
+"""The loop: the scheduler jobs, and the object that holds them together.
+
+`REWRITE-PLAN.md` 6.4: "The inner-voice daemon becomes a scheduler job at 10 s
+with a brief-key dedupe ... The 3,000-line orchestrator splits into brief,
+appraise, route, effects, deliver." This module is the split's seam -- ten job
+handlers over the five modules beside it -- and nothing else.
+
+**The job table**, with the cadence each rule gives and who owns it:
+
+| job | cadence | quiet | the rule |
+|---|---|---|---|
+| `mind_mood` | 900 s | no | mind-affect preamble, `jobs.yaml:35` |
+| `mind_soma` | 600 s | no | mind-affect preamble, `jobs.yaml:41` |
+| `mind_drives` | 600 s | no | rule 97 + `IV:1731-1792` (the need lane's input) |
+| `mind_taste` | `*/15 6-22 * * *` | no | mind-affect preamble, `jobs.yaml:53` |
+| `mind_rhythm` | 60 s | yes | 1.2, "Rhythm comparator, <=1/min" |
+| `mind_route` | 10 s | yes | 1.1, the alone branch "decays pressure" |
+| `mind_appraise` | 10 s | yes | 1.1, `TICK_INTERVAL_S` 10 s |
+| `mind_residents` | 10 s | yes | 1.2, "every spin" x4 |
+| `mind_propose` | armed | yes | 5.3, armed by an `act` verdict |
+| `mind_deliver` | armed | yes | 5.5, armed by the idle push |
+
+`quiet` is `JobSpec.quiet` (task 12 Part D): the `jobs` row is kept, the
+`ledger` history is not. The four 10-60 s jobs would otherwise write about
+26,000 scheduler rows a day into a table the contract never prunes (rule 2),
+carrying nothing the `jobs` row does not already say. What the *mind* records
+per tick is a different thing and is written regardless: `source = "appraiser"`
+per appraisal, `source = "route"` per decision.
+
+**The two armed jobs.** `mind_propose` and `mind_deliver` have no schedule of
+their own; `Scheduler.schedule_in` arms them for now, which is how task 12 Part
+D made a variable interval expressible. They exist as jobs rather than as
+inline work because both are a whole turn through the `RunEngine` -- up to
+`WAKE_TIMEOUT_S` (180 s) -- and a 10 s job that awaited one would hold its own
+slot for three minutes, one-instance, and stop appraising.
+
+**One lock.** Every handler mutates the mind's `state` rows, the scheduler runs
+each job as its own task, and `Store` writes are single statements with no
+transaction across an await -- so a read-modify-write of `mind.route` in the
+appraise job could interleave with the route job's decay. `self._lock` is held
+across each handler's store phases and released across every model call and
+every awaited turn, so the 10 s jobs are never blocked behind a 10 s model call.
+
+**The knob.** `BRAIN_MIND_LOOP` gates the whole of this -- the six engine ticks
+as well as the five inner-voice jobs -- because a half-built tree that
+registers a job with a missing handler records an error row every ten seconds.
+Its code default is in `MindConfig.enabled`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+from mind.common import DEFAULT_TZ, as_float, iso, read_state, write_state
+
+from mind import mood as mood_engine
+from mind import rhythm as rhythm_engine
+from mind import route as route_engine
+from mind import soma as soma_engine
+from mind import taste as taste_engine
+
+from ..scheduler.jobs import JobSpec
+from . import brief as brief_mod
+from . import deliver, residents, route_effects
+from .appraise import AppraiserConfig, appraise, load_prompt, unreachable
+
+log = logging.getLogger("brain.mind_loop")
+
+WRITER = "brain.mind_loop"
+
+MOOD_JOB = "mind_mood"
+SOMA_JOB = "mind_soma"
+DRIVES_JOB = "mind_drives"
+TASTE_JOB = "mind_taste"
+RHYTHM_JOB = "mind_rhythm"
+ROUTE_JOB = "mind_route"
+APPRAISE_JOB = "mind_appraise"
+RESIDENTS_JOB = "mind_residents"
+PROPOSE_JOB = "mind_propose"
+DELIVER_JOB = "mind_deliver"
+
+#: `IV:83`: `TICK_INTERVAL_S`, 10 s, "the tick floor was a model-speed bound".
+TICK_S = 10
+#: mind-affect preamble: `mood.py tick` every 15 min, `soma.py tick` every
+#: 10 min, `taste_verdicts.py run` every 15 min 06:00-23:00.
+MOOD_S = 900
+SOMA_S = 600
+DRIVES_S = 600
+TASTE_CRON = "*/15 6-22 * * *"
+#: `IV:2501-2507`: the rhythm comparator, at most once a minute.
+RHYTHM_S = 60
+
+PENDING_STATE = "mind.pending_wake"
+LOOP_STATE = "mind.loop"
+
+
+@dataclass
+class MindConfig:
+    """`BRAIN_MIND_*`. Every field has a working default."""
+
+    #: `BRAIN_MIND_LOOP`. Off, nothing below is registered and the brain is
+    #: byte-for-byte the pre-slice one. It was built at `False` and flipped to
+    #: `True` as the last edit of task 14 Part C, once the ten jobs, the live
+    #: appraiser contract check and 143 rules tests were green -- the brief's
+    #: own procedure, because a partially built tree that registers a job with
+    #: a missing handler writes an error row every ten seconds.
+    enabled: bool = True
+    session_id: str = "reachy"
+    proposer_session: str = deliver.PROPOSER_SESSION
+    tz: str = DEFAULT_TZ
+    prompts_root: str = "prompts"
+    appraiser: AppraiserConfig = field(default_factory=AppraiserConfig)
+    #: `IV:69`, `INNER_VOICE_CURIOSITY_CREATE`: code default off.
+    curiosity_create: bool = False
+    #: The intent extractor's tier. `mind-faculties.md` section 2 maps the
+    #: "LAN Qwen path" (predict, canon, the IV faculties) onto Tier B.
+    intent_tier: str = "b"
+    intent_enabled: bool = True
+    #: `taste.tick`'s classifier is a model call the rules put on Tier B at
+    #: priority 1. It is not one of Part C's five components, and a dry run
+    #: "never advances the cursor", so it is off until the slice that wires
+    #: Tier B's consumers.
+    taste_verdicts: bool = False
+
+    @classmethod
+    def from_env(cls, env: dict[str, str] | None = None) -> MindConfig:
+        import os
+
+        get = (env if env is not None else dict(os.environ)).get
+
+        def flag(name: str, default: bool) -> bool:
+            raw = get(name)
+            if raw is None or raw == "":
+                return default
+            return raw.strip().lower() in ("1", "true", "yes", "on")
+
+        return cls(
+            enabled=flag("BRAIN_MIND_LOOP", cls.enabled),
+            session_id=get("BRAIN_SESSION_ID", "reachy") or "reachy",
+            proposer_session=get("BRAIN_MIND_PROPOSER_SESSION", deliver.PROPOSER_SESSION)
+            or deliver.PROPOSER_SESSION,
+            prompts_root=get("BRAIN_PROMPTS_ROOT", "prompts") or "prompts",
+            appraiser=AppraiserConfig(
+                tier=get("BRAIN_MIND_APPRAISER_TIER", "a") or "a",
+                priority=int(get("BRAIN_MIND_APPRAISER_PRIORITY", "1") or 1),
+                timeout_s=float(get("BRAIN_MIND_APPRAISER_TIMEOUT_S", "10") or 10.0),
+                prompts_root=get("BRAIN_PROMPTS_ROOT", "prompts") or "prompts",
+            ),
+            curiosity_create=flag("BRAIN_MIND_CURIOSITY_CREATE", cls.curiosity_create),
+            intent_tier=get("BRAIN_MIND_INTENT_TIER", "b") or "b",
+            intent_enabled=flag("BRAIN_MIND_INTENT", cls.intent_enabled),
+            taste_verdicts=flag("BRAIN_MIND_TASTE_VERDICTS", cls.taste_verdicts),
+        )
+
+
+@dataclass
+class Counters:
+    """What `/health.mind` reports. Process-lifetime, not persisted."""
+
+    ticks: int = 0
+    absent: int = 0
+    held: int = 0
+    deduped: int = 0
+    appraised: int = 0
+    contract_failures: int = 0
+    unreachable: int = 0
+    acts: int = 0
+    proposals_made: int = 0
+    proposals_delivered: int = 0
+    proposals_consumed: int = 0
+    proposals_declined: int = 0
+
+    def as_dict(self) -> dict[str, int]:
+        return dict(self.__dict__)
+
+
+class MindLoop:
+    """The inner voice as ten scheduler jobs over one store and one engine."""
+
+    def __init__(
+        self,
+        *,
+        store: Any,
+        gateway: Any,
+        engine: Any = None,
+        config: MindConfig | None = None,
+        clock: Any = None,
+    ) -> None:
+        self.store = store
+        self.gateway = gateway
+        self.engine = engine
+        self.config = config or MindConfig()
+        self.clock = clock or time.time
+        self.counters = Counters()
+        self._lock = asyncio.Lock()
+        self._prompt: str | None = None
+        self._scheduler: Any = None
+        #: Part D's hold. The scheduler holds the ambient consumers from the
+        #: first streamed token of a spoken reply to the last audio chunk
+        #: (`REWRITE-PLAN.md` 6.1); this is where that state lives and the
+        #: appraise job is what reads it. Nothing sets it in Part C.
+        self.hold_state: dict[str, Any] = {"held": False, "since": None, "reason": ""}
+        self.last_error: str | None = None
+
+    # ------------------------------------------------------------- helpers
+
+    def now(self) -> float:
+        return float(self.clock())
+
+    @property
+    def prompt(self) -> str:
+        if self._prompt is None:
+            self._prompt = load_prompt(self.config.appraiser.prompts_root)
+        return self._prompt
+
+    def hold(self, held: bool, reason: str = "") -> None:
+        """Part D's valve. Held, the appraise job records a tick and returns."""
+        self.hold_state = {
+            "held": bool(held),
+            "since": iso(self.now()) if held else None,
+            "reason": reason,
+        }
+
+    def _arm(self, job: str, delay_s: float = 0.0) -> None:
+        if self._scheduler is not None:
+            try:
+                self._scheduler.schedule_in(job, delay_s)
+            except Exception:  # noqa: BLE001 - an unarmed job is not a lost tick
+                log.warning("mind: could not arm %s", job, exc_info=True)
+
+    # -------------------------------------------------------- engine ticks
+
+    async def tick_mood(self) -> dict[str, Any]:
+        async with self._lock:
+            return await asyncio.to_thread(
+                mood_engine.tick, self.store, self.now(), tz=self.config.tz
+            )
+
+    async def tick_soma(self) -> dict[str, Any]:
+        async with self._lock:
+            return await asyncio.to_thread(
+                soma_engine.tick, self.store, self.now(), tz=self.config.tz
+            )
+
+    async def tick_drives(self) -> dict[str, Any]:
+        async with self._lock:
+            return await asyncio.to_thread(
+                residents.drives_tick, self.store, self.now(), tz=self.config.tz
+            )
+
+    async def tick_taste(self) -> dict[str, Any]:
+        """The verdict miner. `classify=None` is the dry run (see `MindConfig`)."""
+        async with self._lock:
+            return await asyncio.to_thread(taste_engine.tick, self.store, self.now())
+
+    async def tick_rhythm(self) -> dict[str, Any]:
+        async with self._lock:
+            return await asyncio.to_thread(
+                rhythm_engine.tick, self.store, self.now(), tz=self.config.tz
+            )
+
+    async def tick_route(self) -> dict[str, Any]:
+        """The decay half. `route.tick` with no bid: "what a tick with nothing
+        to say should do", and what keeps the pressure ledger honest across the
+        ticks that never reached the appraiser (`IV:2583-2590`)."""
+        async with self._lock:
+            return await asyncio.to_thread(route_engine.tick, self.store, self.now())
+
+    # ---------------------------------------------------------- residents
+
+    async def tick_residents(self) -> dict[str, Any]:
+        now = self.now()
+        async with self._lock:
+            mined = await asyncio.to_thread(residents.mine_utterances, self.store, now)
+            await asyncio.to_thread(route_effects.capture_told_silent, self.store, now)
+            lane = await asyncio.to_thread(residents.need_lane, self.store, now)
+        intents: dict[str, Any] = {"called": 0}
+        if self.config.intent_enabled and self.gateway is not None:
+            intents = await residents.extract_intents(
+                self.store, self.gateway, now, tier=self.config.intent_tier, tz=self.config.tz
+            )
+        async with self._lock:
+            spooled = await asyncio.to_thread(deliver.read_spool, self.store, now)
+            due, why = await asyncio.to_thread(
+                _push_due, self.store, now, spooled, self.config.session_id
+            )
+            if due:
+                await asyncio.to_thread(residents.record_push, self.store, now, spooled)
+        if due:
+            self._arm(DELIVER_JOB)
+        return {
+            "mined": mined.get("mined", 0),
+            "lane": lane.get("lane"),
+            "intents": intents,
+            "push": why,
+        }
+
+    # ----------------------------------------------------------- appraise
+
+    async def tick_appraise(self) -> dict[str, Any]:
+        """One spin of `IV`'s main loop, present-branch only.
+
+        Presence, then the brief, then the brief-key dedupe, then one model
+        call, then route and effects, then -- on an `act` -- arming the
+        proposer.
+        """
+        now = self.now()
+        self.counters.ticks += 1
+        if self.hold_state.get("held"):
+            # Part D: "ambient consumers yield while the robot is speaking".
+            self.counters.held += 1
+            return {"skipped": "held"}
+
+        async with self._lock:
+            presence = await asyncio.to_thread(residents.present_now, self.store, now)
+            if not presence.present:
+                # `IV:2583-2590`: the alone branch decays and never calls the
+                # model. The route job does the decay; this only records why.
+                self.counters.absent += 1
+                await asyncio.to_thread(
+                    _write_loop_state, self.store, now, "absent", presence.why
+                )
+                return {"skipped": "absent", "why": presence.why}
+            text, meta = await asyncio.to_thread(
+                brief_mod.build, self.store, now, tz=self.config.tz
+            )
+            key = brief_mod.brief_key(text)
+            previous = read_state(self.store, LOOP_STATE) or {}
+            kinds = tuple(_kinds_of(self.store))
+            if key == previous.get("brief_key"):
+                # `IV:2709-2713`: no model call. "This hash mostly gates
+                # EMPTY-ish/static ticks -- that is its real job."
+                self.counters.deduped += 1
+                await asyncio.to_thread(_write_loop_state, self.store, now, "deduped", "", key)
+                return {"skipped": "brief-key unchanged"}
+
+        appraisal, telemetry = await appraise(
+            self.gateway, text, prompt=self.prompt, config=self.config.appraiser, kinds=kinds
+        )
+
+        async with self._lock:
+            if appraisal is None:
+                # `IV:2714-2736`: a job that cannot appraise still writes a row.
+                if telemetry.get("error") == "contract":
+                    self.counters.contract_failures += 1
+                else:
+                    self.counters.unreachable += 1
+                synthetic = unreachable()
+                await asyncio.to_thread(
+                    route_effects.record_appraisal,
+                    self.store,
+                    now=now,
+                    brief_key=key,
+                    appraisal=synthetic,
+                    telemetry=telemetry,
+                    present=True,
+                    tier="hold",
+                    why="appraiser unreachable",
+                )
+                await asyncio.to_thread(
+                    _write_loop_state, self.store, now, "unreachable", "", key
+                )
+                return {"tier": "hold", "why": "appraiser unreachable"}
+
+            self.counters.appraised += 1
+            ctx = await asyncio.to_thread(
+                route_effects.context_for,
+                self.store,
+                appraisal,
+                meta,
+                now,
+                kinds=kinds,
+                session_id=self.config.session_id,
+                tz=self.config.tz,
+            )
+            decision = await asyncio.to_thread(route_effects.resolve, self.store, appraisal, ctx)
+            effects = await asyncio.to_thread(
+                route_effects.apply,
+                self.store,
+                appraisal,
+                decision,
+                ctx,
+                curiosity_create=self.config.curiosity_create,
+            )
+            tier = str(decision.get("tier"))
+            await asyncio.to_thread(
+                route_effects.record_appraisal,
+                self.store,
+                now=now,
+                brief_key=key,
+                appraisal=appraisal,
+                telemetry=telemetry,
+                present=True,
+                tier=tier,
+                why=str(decision.get("why") or ""),
+            )
+            await asyncio.to_thread(
+                _write_loop_state, self.store, now, tier, str(decision.get("why") or ""), key
+            )
+            if tier == "act":
+                self.counters.acts += 1
+                heard = residents.heard_window(self.store, now, limit=1)
+                observation, hint = deliver.observation_for(
+                    appraisal.drive,
+                    appraisal.impulse,
+                    heard=heard[0] if heard else None,
+                    curiosity=ctx.curiosity if appraisal.drive == "curiosity" else None,
+                )
+                write_state(
+                    self.store,
+                    PENDING_STATE,
+                    {
+                        "ts": now,
+                        "observation": observation,
+                        "hint": hint,
+                        "drive": appraisal.drive,
+                        "salience": appraisal.salience,
+                        "is_ritual": False,
+                    },
+                    writer=WRITER,
+                )
+        if tier == "act":
+            self._arm(PROPOSE_JOB)
+        return {"tier": tier, "why": decision.get("why"), "effects": effects,
+                "latency_ms": telemetry.get("latency_ms")}
+
+    # ------------------------------------------------------ propose, deliver
+
+    async def run_propose(self) -> dict[str, Any]:
+        """5.3: the proposer turn, and what its output spools.
+
+        The turn is submitted at priority 40 on `reachy-iv`, so it can never
+        meet a voice turn (5.2, D4). A `BUSY` admission is the engine-busy rule
+        (`IV:2404-2408`): "a wake that collides with an active run on its
+        session is dropped ... the next tick is the retry".
+        """
+        if self.engine is None:
+            return {"skipped": "no engine"}
+        now = self.now()
+        async with self._lock:
+            pending = read_state(self.store, PENDING_STATE) or {}
+            if not pending.get("observation"):
+                return {"skipped": "nothing pending"}
+            write_state(self.store, PENDING_STATE, {}, writer=WRITER)
+            turn = deliver.proposer_turn(
+                self.store,
+                now=now,
+                observation=str(pending["observation"]),
+                session_id=self.config.proposer_session,
+                grounding_session=self.config.session_id,
+            )
+        run_id, admission = await self.engine.submit(turn)
+        if run_id is None:
+            log.info("proposer: %s", getattr(admission, "value", admission))
+            return {"admission": getattr(admission, "value", str(admission))}
+        outcome = await deliver.await_terminal(
+            self.store, run_id, timeout_s=deliver.WAKE_TIMEOUT_S
+        )
+        reasoning, effects, proposal, tag = deliver.parse_output(outcome.text)
+        async with self._lock:
+            applied = await asyncio.to_thread(
+                apply_self_effects, self.store, effects, now, str(pending.get("hint") or "")
+            )
+            record = None
+            if proposal:
+                shape, retagged = deliver.resolve_shape(
+                    tag, str(pending.get("hint") or ""), is_ritual=bool(pending.get("is_ritual"))
+                )
+                record = await asyncio.to_thread(
+                    deliver.spool,
+                    self.store,
+                    now=self.now(),
+                    shape=shape,
+                    proposal_text=proposal,
+                    observation=str(pending["observation"]),
+                    run_id=run_id,
+                    retagged=retagged,
+                )
+                self.counters.proposals_made += 1
+        return {
+            "run_id": run_id,
+            "state": outcome.state,
+            "ms": outcome.ms,
+            "reasoning_chars": len(reasoning),
+            "self_effects": applied,
+            "proposal": (record or {}).get("id"),
+            "shape": (record or {}).get("shape"),
+        }
+
+    async def run_deliver(self) -> dict[str, Any]:
+        """5.4/5.5: pick a proposal, deliver it, and consume it on a committed
+        terminal only (`ivp:466-468`: "an abort/preempt between this prep and
+        the actual render re-offers it next turn")."""
+        if self.engine is None:
+            return {"skipped": "no engine"}
+        now = self.now()
+        async with self._lock:
+            picked = await asyncio.to_thread(
+                deliver.pick,
+                self.store,
+                now,
+                session_id=self.config.session_id,
+                reflective_open=residents.reflective_open(
+                    self.store, self.config.session_id, now
+                ),
+            )
+            if picked is None:
+                return {"skipped": "nothing to deliver"}
+            turn = deliver.deliver_turn(picked, session_id=self.config.session_id)
+        run_id, admission = await self.engine.submit(turn)
+        if run_id is None:
+            # `engine.py:737-748`: BUSY-dropped, and the proposal is untouched.
+            return {"admission": getattr(admission, "value", str(admission)),
+                    "proposal": picked["id"]}
+        self.counters.proposals_delivered += 1
+        outcome = await deliver.await_terminal(
+            self.store, run_id, timeout_s=deliver.DELIVER_TIMEOUT_S
+        )
+        async with self._lock:
+            if outcome.state not in deliver.COMMITTED:
+                # ABORTED (preempt, stall) or ERROR: not a committed terminal.
+                return {"proposal": picked["id"], "state": outcome.state, "kept": True}
+            spoke = outcome.state == "FINAL"
+            what = await asyncio.to_thread(
+                deliver.respool_or_consume, self.store, picked["row"], spoke=spoke
+            )
+            if what == "consumed":
+                self.counters.proposals_consumed += 1
+            elif what.startswith("respooled") or what == "declined-out":
+                self.counters.proposals_declined += 1
+        return {
+            "proposal": picked["id"],
+            "row": picked["row"],
+            "shape": picked["shape"],
+            "state": outcome.state,
+            "outcome": what,
+            "ms": outcome.ms,
+        }
+
+    # -------------------------------------------------------------- health
+
+    def health(self) -> dict[str, Any]:
+        now = self.now()
+        appraisal = read_state(self.store, "mind.appraisal") or {}
+        loop_row = read_state(self.store, LOOP_STATE) or {}
+        spool = deliver.read_spool(self.store, now)
+        need = read_state(self.store, residents.NEED_STATE) or {}
+        return {
+            "enabled": self.config.enabled,
+            "appraiser": {
+                "tier": self.config.appraiser.tier,
+                "priority": self.config.appraiser.priority,
+                "timeout_s": self.config.appraiser.timeout_s,
+                "max_tokens": self.config.appraiser.max_tokens,
+            },
+            "last_appraisal": {
+                "at": appraisal.get("at"),
+                "age_s": (
+                    round(now - as_float(appraisal.get("ts")), 1) if appraisal.get("ts") else None
+                ),
+                "tier": appraisal.get("tier"),
+                "why": appraisal.get("why"),
+                "salience": (appraisal.get("appraisal") or {}).get("salience"),
+                "drive": (appraisal.get("appraisal") or {}).get("drive"),
+                "latency_ms": (appraisal.get("telemetry") or {}).get("latency_ms"),
+            },
+            "last_tick": {"at": loop_row.get("at"), "state": loop_row.get("state")},
+            "proposals": {
+                "pending": {row: rec.get("id") for row, rec in spool.items()},
+                "made": self.counters.proposals_made,
+                "delivered": self.counters.proposals_delivered,
+                "consumed": self.counters.proposals_consumed,
+                "declined": self.counters.proposals_declined,
+            },
+            "need_lane": {"lane": need.get("lane"), "bands": need.get("bands")},
+            # Part D fills this; Part C only reports it.
+            "hold": dict(self.hold_state),
+            "counters": self.counters.as_dict(),
+            "last_error": self.last_error,
+        }
+
+    # -------------------------------------------------------------- wiring
+
+    def handlers(self) -> dict[str, Any]:
+        return {
+            MOOD_JOB: self.tick_mood,
+            SOMA_JOB: self.tick_soma,
+            DRIVES_JOB: self.tick_drives,
+            TASTE_JOB: self.tick_taste,
+            RHYTHM_JOB: self.tick_rhythm,
+            ROUTE_JOB: self.tick_route,
+            APPRAISE_JOB: self.tick_appraise,
+            RESIDENTS_JOB: self.tick_residents,
+            PROPOSE_JOB: self.run_propose,
+            DELIVER_JOB: self.run_deliver,
+        }
+
+    def attach(self, scheduler: Any) -> list[str]:
+        """Register the ten jobs. The integration probes' own shape (Part D).
+
+        Registered at runtime rather than declared in `jobs.yaml` for the same
+        reason the probes are: which of them exist depends on what this process
+        was built with, and a job in the file whose handler is missing records
+        an error row on every fire.
+        """
+        self._scheduler = scheduler
+        handlers = self.handlers()
+        registered: list[str] = []
+        for spec in JOB_SPECS:
+            try:
+                scheduler.add_job(spec, handlers[spec.name])
+            except Exception:  # noqa: BLE001 - one bad job is not a dead brain
+                log.warning("mind: job %s could not be registered", spec.name, exc_info=True)
+                continue
+            registered.append(spec.name)
+        log.info("mind: %d job(s) registered: %s", len(registered), ", ".join(registered))
+        return registered
+
+
+#: The ten specs. `wall_cap_s` per job, as `jobs.py` requires.
+JOB_SPECS: tuple[JobSpec, ...] = (
+    JobSpec(name=MOOD_JOB, every_s=MOOD_S, handler=MOOD_JOB, misfire="skip", wall_cap_s=60),
+    JobSpec(name=SOMA_JOB, every_s=SOMA_S, handler=SOMA_JOB, misfire="skip", wall_cap_s=60),
+    JobSpec(name=DRIVES_JOB, every_s=DRIVES_S, handler=DRIVES_JOB, misfire="skip", wall_cap_s=60),
+    JobSpec(name=TASTE_JOB, cron=TASTE_CRON, handler=TASTE_JOB, misfire="skip", wall_cap_s=120),
+    JobSpec(
+        name=RHYTHM_JOB, every_s=RHYTHM_S, handler=RHYTHM_JOB, misfire="skip",
+        wall_cap_s=30, quiet=True,
+    ),
+    JobSpec(
+        name=ROUTE_JOB, every_s=TICK_S, handler=ROUTE_JOB, misfire="skip",
+        wall_cap_s=5, quiet=True,
+    ),
+    JobSpec(
+        name=APPRAISE_JOB, every_s=TICK_S, handler=APPRAISE_JOB, misfire="skip",
+        # The appraiser's own deadline is 10 s; the cap is the brief, the call
+        # and the effects, and it must exceed the deadline or a slow but
+        # answering Tier A would be cancelled as a timeout.
+        wall_cap_s=25, quiet=True,
+    ),
+    JobSpec(
+        name=RESIDENTS_JOB, every_s=TICK_S, handler=RESIDENTS_JOB, misfire="skip",
+        # Three intent-extraction calls at 10 s each is the worst case.
+        wall_cap_s=45, quiet=True,
+    ),
+    JobSpec(
+        name=PROPOSE_JOB, handler=PROPOSE_JOB, misfire="skip",
+        wall_cap_s=deliver.WAKE_TIMEOUT_S + 20, quiet=True,
+    ),
+    JobSpec(
+        name=DELIVER_JOB, handler=DELIVER_JOB, misfire="skip",
+        wall_cap_s=deliver.DELIVER_TIMEOUT_S + 20, quiet=True,
+    ),
+)
+
+
+# ------------------------------------------------------------------ helpers
+
+
+def _push_due(store: Any, now: float, spooled: dict, session_id: str) -> tuple[bool, str]:
+    return residents.idle_push_due(store, now, rows=spooled, session_id=session_id)
+
+
+def _kinds_of(store: Any) -> list[str]:
+    """This tick's KINDS candidate set (`IV:1899-1903`)."""
+    state = read_state(store, taste_engine.STATE)
+    return taste_engine.concept_candidates(state, brief_mod.KINDS_MAX) if state else []
+
+
+def _write_loop_state(
+    store: Any, now: float, state: str, why: str = "", brief_key: str | None = None
+) -> None:
+    row = read_state(store, LOOP_STATE) or {}
+    row.update({"ts": now, "at": iso(now), "state": state, "why": why})
+    if brief_key is not None:
+        row["brief_key"] = brief_key
+    write_state(store, LOOP_STATE, row, writer=WRITER)
+
+
+def apply_self_effects(
+    store: Any, effects: list[dict[str, Any]], now: float, hint: str
+) -> dict[str, int]:
+    """4.3's drain, applied once at parse time (the spool is gone).
+
+    `IV:1281-1294`'s source guard is carried: a NOTE on a `share-thought`
+    carrier is a `reflection`, not an `inner_voice` moment -- "an unspoken
+    reflection could cluster into a durable preference".
+    """
+    counts = {"GOAL": 0, "NOTE": 0, "REFLECT": 0, "REMEMBER": 0, "dropped": 0}
+    note_source = "reflection" if hint == "share-thought" else "inner_voice"
+    for effect in effects:
+        kind = str(effect.get("kind"))
+        text = str(effect.get("text") or "")
+        if kind == "NOTE":
+            route_effects.mark_moment(store, text[:500], now=now, source=note_source)
+        elif kind in ("REFLECT", "REMEMBER"):
+            route_effects.mark_moment(
+                store, text[:1000], now=now, source=kind.lower(), significance="normal"
+            )
+        elif kind == "GOAL":
+            # `goals.py` is task 15's faculty; the intent is recorded, not lost.
+            route_effects.mark_moment(
+                store, f"goal {effect.get('id')} done", now=now,
+                source="goal", significance="normal",
+            )
+        else:
+            counts["dropped"] += 1
+            continue
+        counts[kind] = counts.get(kind, 0) + 1
+    return counts
+
+
+__all__ = [
+    "APPRAISE_JOB",
+    "DELIVER_JOB",
+    "DRIVES_JOB",
+    "JOB_SPECS",
+    "MOOD_JOB",
+    "PROPOSE_JOB",
+    "RESIDENTS_JOB",
+    "RHYTHM_JOB",
+    "ROUTE_JOB",
+    "SOMA_JOB",
+    "TASTE_JOB",
+    "Counters",
+    "MindConfig",
+    "MindLoop",
+    "apply_self_effects",
+]

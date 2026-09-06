@@ -1,0 +1,17 @@
+copied /home/ryan/.local/share/hexapod/hexapod.db -> /tmp/tmpus46qj87/copy.db (9428992 bytes), live file untouched
+schema_version 7 session 2026-09-06
+presence: Presence(present=False, why='room row 6647s old', people=0, unknowns=0)
+
+--- brief (322 chars) ---
+NOW: no one present — empty room [local_time 15:34]
+RECENT: nothing notable
+— STANDING CONTEXT (standing, not this tick's news — weigh the live read above against it) —
+HOOKS: an open question I've been chewing on — Who was the ~2pm delivery at the door for, and do I have standing permission to look at th
+TIME: Sun 15:34
+---
+meta: {"present": false, "people": [], "unknowns": 0, "quiet_hours": false, "addressed_by": [], "curiosity": {"id": "curiosity.who-was-the-2pm-delivery-at-the-door-fo-859fb789", "question": "Who was the ~2pm delivery at the door for, and do I have standing permission to look at the door when a delivery is overheard?", "resolve_via": null, "salience": 0.0, "about": "delivery"}, "mood": {"readiness": 0.0,
+brief_key len: 287
+spool: {}
+health.mind keys: ['appraiser', 'counters', 'enabled', 'hold', 'last_appraisal', 'last_error', 'last_tick', 'need_lane', 'proposals']
+kinds: []
+curiosities: 5

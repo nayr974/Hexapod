@@ -101,3 +101,56 @@ The five files sum to 13,109 tokens in the prompt form; assembled with their
 `## NAME.md` headers and counted in the messages form the stable prefix is
 **13,137** tokens, padded at startup to **14,400** (9 x 1,600). Task 11 Part F: the aligner now pads to the block the engine reports (1,568 on gx10-1), so this total moves; see `docs/results/11-brain-slice-2.md`, Part F, "Block-size alignment".
 `bench/08/context-align.txt`.
+
+## `appraiser.md` (task 14 Part C, 2026-09-06)
+
+**Not a bootstrap file.** `brain/context/bootstrap.py:ORDER` names the eight
+files that make the stable prefix (`AGENTS, SOUL, TOOLS, IDENTITY, USER,
+HEARTBEAT, BOOTSTRAP, MEMORY`) and the loader takes only those, so adding this
+file to `prompts/` does not touch the prefix, the alignment or the token counts
+above. It is read once at start by `brain.mind_loop.appraise.load_prompt` and
+sent as the appraiser call's `system` message.
+
+**It is two RRRobot files concatenated.** `inner_voice_model.py:170-179` loads
+`inner_voice_prompt.txt` and appends `inner_voice_prompt_v3.txt` after two
+newlines at every start, so the "prompt" that runs on that box is the join, not
+either file. `docs/rules/mind-inner-voice.md` D1 gives the rewrite two options
+-- "ship them as one file, or keep the concatenation rule" -- and this is the
+first: the join is done once, here, and the two source hashes are below so it
+can be checked.
+
+Copied 2026-09-06 on `gx10-1` with:
+
+```
+python3 - <<'EOF'
+import subprocess, pathlib
+show = lambda p: subprocess.run(
+    ["git", "-C", "/home/ryan/Repos/RRRobot", "show", f"fae7481:{p}"],
+    capture_output=True, check=True).stdout
+a = show("workspace-engines/scripts/inner_voice_prompt.txt")
+b = show("workspace-engines/scripts/inner_voice_prompt_v3.txt")
+pathlib.Path("prompts/appraiser.md").write_bytes(a + b"\n\n" + b)
+EOF
+```
+
+| file | source path (at `fae7481`) | lines | bytes | sha256 |
+|---|---|---|---|---|
+| (source) | `workspace-engines/scripts/inner_voice_prompt.txt` | 115 | 15,052 | `b4fab35d8371ad0d1f4bc14785e9c86bf9cef889dd3b17d8df630b7088f430ff` |
+| (source) | `workspace-engines/scripts/inner_voice_prompt_v3.txt` | 13 | 3,441 | `4efde92791d6510f77f3b3c6ba75d843ac9562bf9cb367578af9df59ef266f2f` |
+| `appraiser.md` | the two, joined by `\n\n` | 130 | 18,495 | `c1dbd9c5391948f03c325f99152bbc8c9dd3d118cda9e14a043b482cdc864b45` |
+
+**4,745 tokens** on `tier-a`, taken the same way as the table above
+(`bench/14/partC/05-prompt-tokens.txt`). It is sent uncached-then-cached: the
+system message is byte-identical on every appraisal, so Tier A's prefix cache
+holds it after the first call (measured `cached_tokens` 4,704 of a 4,820-token
+prompt, `bench/14/partC/02-schema-shape.txt`).
+
+**It is verbatim, and it is stale in one known way.** `mind-inner-voice.md`,
+"Found but unlisted": the prompt's section roster (`prompt.txt:6`) omits
+eleven sections `build_brief` emits. It is carried unchanged anyway --
+`docs/rules/mind-affect.md`'s rule is that constants carry verbatim including
+the ones with no recorded reason, and a prompt whose eval scores are the bar to
+beat (README:5, the 2026-06-05 merge prompt) is not edited in the same slice
+that first measures it. Regenerating the roster from
+`brain.mind_loop.brief.SECTIONS` is recorded in `docs/results/14-mind-slice-1.md`
+Part C as a difference, not done.

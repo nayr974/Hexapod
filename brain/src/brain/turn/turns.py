@@ -35,6 +35,15 @@ class Turn:
     supersedes_run_id: str | None = None
     trigger: str = "voice"
     via: str | None = "voice"
+    #: Task 14 Part C. The inner-voice proposer runs on the Tier A model with a
+    #: read-only tool family (`REWRITE-PLAN.md` 6.4, D3d): "the read-only tool
+    #: family is a flag on the registry, not a separate registry". This is the
+    #: turn-side half of that -- `RunEngine._tool_specs` renders
+    #: `ToolRegistry.specs(read_only=True)` for a turn that sets it, so the
+    #: proposer is offered only the tools whose `Tool.read_only` is true and
+    #: cannot be handed an actuator. Every other turn leaves it False and the
+    #: rendered list is byte-identical to the pre-slice one.
+    read_only: bool = False
     #: Set by the engine when the turn lands in the depth-1 queue slot; the
     #: 30 s age cap is measured from here (`engine.py:741`, `1521`).
     enqueued_at: float = 0.0

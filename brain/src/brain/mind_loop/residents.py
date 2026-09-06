@@ -1,0 +1,577 @@
+"""The loop residents of `mind-inner-voice.md` section 1.2 that this part owns:
+utterance mining, intent extraction, the need lane, and the idle proposal push.
+
+Section 1.2 lists ten things the RRRobot daemon ran every spin regardless of
+presence, and D2 says "each 1.2 row needs a home". Four are here. The other six
+are placed and recorded rather than built:
+
+* *drain proposer self-effects* -> `loop.apply_self_effects`. The spool is
+  gone: 4.3's port note makes the proposer's writes tool calls, so there is
+  nothing to drain, and the grammar lines it still emits are applied
+  in-process at parse time.
+* *rest transition beats* -> task 15. `route_effects.rest_beat` is the effect
+  and exists; its producer is the rest gate's flip, and `moments` is task 15's
+  faculty.
+* *curiosity decay commit* -> task 15 (`curiosity.py decay`, every 300 s).
+* *the five reflective schedulers* -> task 15 (1.3, "one job each").
+* *the writeback drain* -> task 15: it "is a query over the store's runs once
+  `source_proposal_run` is a column".
+* *person-state read* -> perception, which "owns the frame read" (6.3).
+
+**Utterance mining** (`RU:32-34`, `94-150`) is a forward-only cursor over the
+store's `turns`, which is exactly what it was over reachyd's `sessions.db`.
+The two rules that matter are carried whole: the first sight of the cursor
+starts at `MAX(id)` so history is never replayed, and system-shaped lines are
+dropped before anything sees them.
+
+**Presence fails open to "present" until Phase 4.** `IV:103-122` returns false
+on any failure -- "Blind → False (unknown biases to quiet)" -- because on that
+box a missing `room_now.json` meant a dead camera. Here it means perception has
+not been built (`REWRITE-PLAN.md` 6.3), and a loop that can never appraise is a
+loop that cannot be measured, so a MISSING row reads as present and a row that
+exists is judged by the rule. Task 14's brief asks for exactly this
+("presence from the store's room row, failing open to 'present' until Phase
+4") and it is the one inversion in this module.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+from dataclasses import dataclass
+from typing import Any
+
+from mind.common import (
+    DEFAULT_TZ,
+    as_float,
+    as_int,
+    epoch,
+    local_date,
+    read_state,
+    truncate,
+    write_state,
+)
+
+from mind import drives as drive_engine
+from mind import route as route_engine
+
+from ..gateway import JsonRequest
+
+log = logging.getLogger("brain.mind_loop.residents")
+
+WRITER = "brain.mind_loop"
+
+#: `RU:96-97`: "a 3h-old 'thirsty' must not suddenly surface".
+RETAIN_S = 3600.0
+RETAIN_ROWS = 200
+#: `RU:145-150`: the HEARD window and its item cap.
+HEARD_WINDOW_S = 1200.0
+HEARD_MAX = 4
+#: `RU:32-34`: the tail read per spin.
+MINE_LIMIT = 50
+
+#: `RU:42-62`: system-shaped lines and whole-line ASR annotations, dropped.
+_SYSTEM_PREFIXES = ("[", "##", "HEARTBEAT", "STAY_SILENT")
+_ANNOTATION = re.compile(r"^\s*[\[(][^\])]*[\])]\s*$")
+
+#: `IV:151-163`: at most three `extract_intent` calls per spin (anti-wedge),
+#: 80 tokens each, and backchannels are skipped.
+INTENT_PER_SPIN = 3
+INTENT_MAX_TOKENS = 80
+INTENT_TIMEOUT_S = 10.0
+INTENT_MIN_CHARS = 12
+_BACKCHANNEL = re.compile(
+    r"^\s*(?:ok(?:ay)?|yeah|yep|yes|no|nope|sure|thanks|thank you|hi|hey|hello|"
+    r"mm+|uh+|huh|right|cool|nice|got it|good|morning|night)\W*$",
+    re.IGNORECASE,
+)
+
+#: `IV:78-82`: the idle push.
+IDLE_DELIVER_AFTER_S = 25.0
+IDLE_DELIVER_COOLDOWN_S = 30.0
+REFLECTIVE_OPEN_SILENCE_S = 120.0
+#: `IV:1359-1369`, observed live 2026-07-02: one push per spool signature per
+#: 300 s -- "24 wasted deliver turns/hr on ONE stuck ask".
+IDLE_STORM_GUARD_S = 300.0
+
+UTTERANCE_STATE = "mind.utterances"
+NEED_STATE = "mind.need_lane"
+DRIVES_STATE = "mind.drives"
+PUSH_STATE = "mind.deliver_push"
+
+#: `IV:103-122`: the presence gate's freshness window.
+ROOM_FRESH_S = 360.0
+
+
+# ------------------------------------------------------------- presence
+
+
+@dataclass(frozen=True)
+class Presence:
+    present: bool
+    why: str
+    people: int = 0
+    unknowns: int = 0
+
+
+def present_now(store: Any, now: float) -> Presence:
+    """`IV:103-122`, with the missing-row branch inverted (module docstring)."""
+    row = None
+    try:
+        got = store.get("state", "room_now")
+        payload = (got or {}).get("json")
+        row = payload if isinstance(payload, dict) else None
+    except Exception:  # noqa: BLE001 - a read that fails is not an empty room
+        log.warning("presence: state.room_now could not be read", exc_info=True)
+        return Presence(True, "room row unreadable (fail open until Phase 4)")
+    if row is None:
+        return Presence(True, "no room row (fail open until Phase 4)")
+    ts = epoch(row.get("ts"))
+    if ts is None:
+        return Presence(False, "room row has no ts")
+    age = now - ts
+    if age > ROOM_FRESH_S:
+        return Presence(False, f"room row {age:.0f}s old")
+    if row.get("camera_ok") is False:
+        return Presence(False, "camera dark")
+    people = as_int(row.get("people"))
+    unknowns = as_int(row.get("unknowns"))
+    if people <= 0 and unknowns <= 0:
+        return Presence(False, "empty room", people, unknowns)
+    return Presence(True, "present", people, unknowns)
+
+
+# ------------------------------------------------------- utterance mining
+
+
+def _minable(text: str) -> str | None:
+    """`RU:42-62`: drop the system-shaped lines and the ASR annotations."""
+    cleaned = str(text or "").strip()
+    if not cleaned or cleaned.startswith(_SYSTEM_PREFIXES):
+        return None
+    if _ANNOTATION.match(cleaned):
+        return None
+    return cleaned
+
+
+def mine_utterances(store: Any, now: float, *, limit: int = MINE_LIMIT) -> dict[str, Any]:
+    """Tail `turns` above the cursor; first sight starts at `MAX(id)`.
+
+    `RU:94-142`. The cursor only ever moves forward, so a restart replays
+    nothing and a store that has been running for a month does not flood the
+    brief on the first tick.
+    """
+    state = read_state(store, UTTERANCE_STATE) or {}
+    cursor = as_int(state.get("cursor"), -1)
+    items = list(state.get("items") or [])
+    fresh_cursor = cursor
+    try:
+        if cursor < 0:
+            rows = store.query("turns", where={"role": "user"}, order="id desc", limit=1)
+            fresh_cursor = as_int(rows[0]["id"]) if rows else 0
+            new: list[dict[str, Any]] = []
+        else:
+            rows = store.query(
+                "turns",
+                where={"role": "user", "id": {">": cursor}},
+                order="id asc",
+                limit=limit,
+            )
+            new = []
+            for row in rows:
+                fresh_cursor = as_int(row.get("id"), fresh_cursor)
+                if row.get("source") not in ("voice", "web"):
+                    continue
+                text = _minable(row.get("text") or "")
+                if text is None:
+                    continue
+                new.append(
+                    {
+                        "id": as_int(row.get("id")),
+                        "ts": epoch(row.get("ts")) or now,
+                        "speaker": row.get("speaker"),
+                        "text": truncate(text, 400),
+                        "intent": None,
+                        "seen": False,
+                    }
+                )
+    except Exception:  # noqa: BLE001 - mining must never kill a tick
+        log.warning("mining: turns could not be read", exc_info=True)
+        return state
+    items.extend(new)
+    items = [i for i in items if now - as_float(i.get("ts")) <= RETAIN_S][-RETAIN_ROWS:]
+    payload = {"cursor": fresh_cursor, "items": items, "ts": now, "mined": len(new)}
+    write_state(store, UTTERANCE_STATE, payload, writer=WRITER)
+    return payload
+
+
+def heard_window(store: Any, now: float, *, limit: int = HEARD_MAX) -> list[dict[str, Any]]:
+    """`RU:145-150`: the last four utterances inside the 1200 s HEARD window."""
+    state = read_state(store, UTTERANCE_STATE) or {}
+    items = [
+        i
+        for i in (state.get("items") or [])
+        if now - as_float(i.get("ts")) <= HEARD_WINDOW_S
+    ]
+    return items[-limit:]
+
+
+def last_utterance_ts(store: Any) -> float | None:
+    state = read_state(store, UTTERANCE_STATE) or {}
+    items = state.get("items") or []
+    return as_float(items[-1].get("ts")) if items else None
+
+
+# ------------------------------------------------------ intent extraction
+
+INTENT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["intent", "fulfilling"],
+    "properties": {
+        "intent": {
+            "type": "string",
+            "description": (
+                "What the speaker said they would DO, in under ten words, or an "
+                "empty string when the utterance states no intention."
+            ),
+        },
+        "fulfilling": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {"type": "string"},
+            "description": "Things whose appearance would show the intent was acted on.",
+        },
+    },
+}
+
+INTENT_SYSTEM = (
+    "You extract stated intentions. Given one thing a person said out loud, "
+    "answer with the action they said they would take, in under ten words, and "
+    "up to four concrete things whose appearance in the room would show they "
+    "did it. If the utterance states no intention -- a question, a greeting, an "
+    "observation, an instruction to you -- answer with an empty intent and an "
+    "empty list. Never invent an intention that was not stated."
+)
+
+
+def extractable(text: str) -> bool:
+    """`IV:2475-2493`: skip backchannels; they cannot carry an intention."""
+    cleaned = (text or "").strip()
+    return len(cleaned) >= INTENT_MIN_CHARS and not _BACKCHANNEL.match(cleaned)
+
+
+async def extract_intents(
+    store: Any,
+    gateway: Any,
+    now: float,
+    *,
+    tier: str = "b",
+    per_spin: int = INTENT_PER_SPIN,
+    tz: str = DEFAULT_TZ,
+) -> dict[str, Any]:
+    """At most three unseen utterances per spin, one model call each.
+
+    Each accepted intent goes into the route's live ledger (rule 145, TTL
+    1200 s, cap 12) and, when the utterance carries a deferred-time cue, into
+    the durable side ledger too (rule 147, cap 30, review #16: a deferred
+    commitment "would die there unseen").
+    """
+    state = read_state(store, UTTERANCE_STATE) or {}
+    items = list(state.get("items") or [])
+    todo = [i for i in items if not i.get("seen")][:per_spin]
+    summary = {"considered": len(todo), "called": 0, "intents": 0, "durable": 0}
+    if not todo:
+        return summary
+    route_state = route_engine.load(store, now)
+    durable = read_state(store, route_engine.DURABLE_STATE) or {}
+    for item in todo:
+        item["seen"] = True
+        text = str(item.get("text") or "")
+        if not extractable(text):
+            continue
+        try:
+            summary["called"] += 1
+            reply = await gateway.complete_json(
+                JsonRequest(
+                    tier=tier,
+                    priority=1,
+                    deadline_s=INTENT_TIMEOUT_S,
+                    messages=[
+                        {"role": "system", "content": INTENT_SYSTEM},
+                        {"role": "user", "content": text},
+                    ],
+                    schema=INTENT_SCHEMA,
+                    schema_name="intent",
+                    max_tokens=INTENT_MAX_TOKENS,
+                    temperature=0.0,
+                    tags={"consumer": "mind.intent"},
+                )
+            )
+        except Exception as exc:  # noqa: BLE001 - a dead tier is not a lost tick
+            log.info("intent: extraction failed (%s: %s)", type(exc).__name__, exc)
+            break
+        intent = truncate(reply.get("intent"), route_engine.INTENT_TEXT_CHARS).strip()
+        if not intent:
+            continue
+        fulfilling = [str(f) for f in (reply.get("fulfilling") or [])][:4]
+        speaker = str(item.get("speaker") or "someone")
+        route_engine.add_intent(
+            route_state,
+            now=as_float(item.get("ts"), now),
+            speaker=speaker,
+            text=text,
+            intent=intent,
+            fulfilling=fulfilling,
+        )
+        item["intent"] = intent
+        summary["intents"] += 1
+        cue = route_engine.has_deferred_cue(text)
+        if cue:
+            route_engine.add_durable(
+                durable,
+                now=now,
+                date=local_date(now, tz),
+                speaker=speaker,
+                text=text,
+                intent=intent,
+                when_hint=cue,
+            )
+            summary["durable"] += 1
+    write_state(store, route_engine.STATE, route_state, writer=WRITER)
+    if summary["durable"]:
+        write_state(store, route_engine.DURABLE_STATE, durable, writer=WRITER)
+    state["items"] = items
+    write_state(store, UTTERANCE_STATE, state, writer=WRITER)
+    return summary
+
+
+# ------------------------------------------------------------ the need lane
+
+
+def band(level: float, was: str | None) -> str:
+    """The high band's hysteresis: on at 0.7, off at 0.65 (`IV:1644`)."""
+    if level >= drive_engine.BAND_HIGH_ON:
+        return "high"
+    if was == "high" and level >= drive_engine.BAND_HIGH_OFF:
+        return "high"
+    if level >= drive_engine.LANE_ELECT_FLOOR:
+        return "moderate"
+    return "low"
+
+
+def elect_lane(
+    levels: dict[str, float],
+    previous: dict[str, Any],
+    now: float,
+) -> dict[str, Any]:
+    """`IV:1731-1792`: floor, hold, steal margin, dwell, and the act cooldown.
+
+    The discounted level elects the lane; the route receives the RAW levels
+    (`IV:2793`), which is why both are on the row.
+    """
+    acted_at = dict(previous.get("acted_at") or {})
+    lane_levels: dict[str, float] = {}
+    discounted: dict[str, float] = {}
+    for drive, lane in drive_engine.LANE_OF_DRIVE.items():
+        raw = as_float(levels.get(drive))
+        lane_levels[lane] = raw
+        since = now - as_float(acted_at.get(lane), float("-inf"))
+        cool = min(1.0, max(0.0, since / drive_engine.DRIVE_ACT_COOLDOWN_S))
+        discounted[lane] = raw * (cool if acted_at.get(lane) is not None else 1.0)
+
+    held = previous.get("lane")
+    held_since = as_float(previous.get("lane_since"), 0.0)
+    best = max(discounted, key=lambda k: discounted[k]) if discounted else None
+    lane = held
+    why = "held"
+    if held is None or discounted.get(held, 0.0) < drive_engine.LANE_HOLD_UNTIL:
+        lane, why = (best, "elected") if (
+            best is not None and discounted[best] >= drive_engine.LANE_ELECT_FLOOR
+        ) else (None, "below floor")
+        held_since = now
+    elif best is not None and best != held:
+        dwelt = now - held_since >= drive_engine.LANE_DWELL_S
+        margin = discounted[best] - discounted.get(held, 0.0)
+        if dwelt and margin >= drive_engine.LANE_STEAL_MARGIN:
+            lane, why, held_since = best, "stolen", now
+    bands = {
+        name: band(value, (previous.get("bands") or {}).get(name))
+        for name, value in lane_levels.items()
+    }
+    return {
+        "ts": now,
+        "lane": lane,
+        "why": why,
+        "lane_since": held_since,
+        "levels": lane_levels,
+        "discounted": discounted,
+        "bands": bands,
+        "acted_at": acted_at,
+        "routed": bool(lane) and bands.get(lane or "", "low") == "high",
+    }
+
+
+def need_lane(store: Any, now: float) -> dict[str, Any]:
+    """Re-elect from the drives row and write `mind.need_lane`."""
+    levels = dict((read_state(store, DRIVES_STATE) or {}).get("levels") or {})
+    previous = read_state(store, NEED_STATE) or {}
+    row = elect_lane(levels, previous, now)
+    write_state(store, NEED_STATE, row, writer=WRITER)
+    return row
+
+
+def mark_lane_acted(store: Any, lane: str | None, now: float) -> None:
+    """`IV:2887-2889`: `need_acted_at[lane] = now` on an act."""
+    if not lane:
+        return
+    row = read_state(store, NEED_STATE) or {}
+    acted = dict(row.get("acted_at") or {})
+    acted[lane] = now
+    row["acted_at"] = acted
+    write_state(store, NEED_STATE, row, writer=WRITER)
+
+
+def drives_tick(store: Any, now: float, *, tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """The drives engine's job: levels now, chronic over seven days.
+
+    `drives.tick` writes nothing (rule 97: the engine owns no state), so the
+    job's durable output is this row -- the need lane's input, re-elected every
+    ten seconds by `need_lane` above without re-walking twelve hours of
+    presence samples and a week of mood history.
+    """
+    levels = drive_engine.tick(store, now, tz=tz)
+    chronic = drive_engine.chronic(drive_engine.read_history(store, now), now)
+    row = {"ts": now, "levels": levels, "chronic": chronic}
+    write_state(store, DRIVES_STATE, row, writer=WRITER)
+    return row
+
+
+# ------------------------------------------------------------ curiosities
+
+
+def read_curiosities(store: Any, limit: int = 40) -> list[dict[str, Any]]:
+    """The `curiosity.<slug>` rows `brain.tools.memory.note_curiosity` writes."""
+    try:
+        rows = store.query(
+            "state", where={"key": {"like": "curiosity.%"}}, order="updated_at desc", limit=limit
+        )
+    except Exception:  # noqa: BLE001
+        log.warning("curiosities could not be read", exc_info=True)
+        return []
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        payload = row.get("json")
+        if isinstance(payload, str):
+            try:
+                payload = json.loads(payload)
+            except ValueError:
+                continue
+        if isinstance(payload, dict):
+            out.append({"id": row.get("key"), **payload})
+    return out
+
+
+# -------------------------------------------------------- the idle push
+
+
+def last_turn_at(store: Any, session_id: str, now: float) -> float | None:
+    """When either party last said anything on the voice session."""
+    try:
+        rows = store.query(
+            "turns", where={"session_id": session_id}, order="id desc", limit=1
+        )
+    except Exception:  # noqa: BLE001
+        return None
+    if not rows:
+        return None
+    return epoch(rows[0].get("ts"))
+
+
+def reflective_open(store: Any, session_id: str, now: float) -> bool:
+    """`ivp:372-383`, the ONE predicate (it is implemented twice in RRRobot).
+
+    "A voice turn that BREAKS a long silence is exactly the natural opening; a
+    mid-thread turn is not." Engagement is perception's (6.3) and absent, and
+    a stale engagement read is open (`ivp:50-53`), so its clause is true here.
+    """
+    last = last_turn_at(store, session_id, now)
+    return last is None or (now - last) >= REFLECTIVE_OPEN_SILENCE_S
+
+
+def idle_push_due(
+    store: Any,
+    now: float,
+    *,
+    rows: dict[str, dict[str, Any]],
+    session_id: str,
+) -> tuple[bool, str]:
+    """`IV:1323-1369`: the per-row gate, the cooldown and the storm guard."""
+    if not rows:
+        return False, "spool empty"
+    push = read_state(store, PUSH_STATE) or {}
+    last_push = as_float(push.get("last_at"), float("-inf"))
+    signature = ",".join(sorted(str(p.get("id")) for p in rows.values()))
+    if "ritual" in rows:
+        return True, "ritual pushes at once"
+    if now - last_push < IDLE_DELIVER_COOLDOWN_S:
+        return False, "push cooldown"
+    if (
+        signature == push.get("signature")
+        and now - as_float(push.get("signature_at"), float("-inf")) < IDLE_STORM_GUARD_S
+    ):
+        return False, "storm guard: same spool signature"
+    last_turn = last_turn_at(store, session_id, now)
+    if "moment" in rows:
+        if last_turn is None or now - last_turn >= IDLE_DELIVER_AFTER_S:
+            return True, "lull"
+        return False, "mid-conversation"
+    if "reflective" in rows:
+        if reflective_open(store, session_id, now):
+            return True, "reflective open"
+        return False, "reflective not open"
+    return False, "no row gated open"
+
+
+def record_push(store: Any, now: float, rows: dict[str, dict[str, Any]]) -> None:
+    signature = ",".join(sorted(str(p.get("id")) for p in rows.values()))
+    previous = read_state(store, PUSH_STATE) or {}
+    write_state(
+        store,
+        PUSH_STATE,
+        {
+            "last_at": now,
+            "signature": signature,
+            "signature_at": (
+                as_float(previous.get("signature_at"), now)
+                if previous.get("signature") == signature
+                else now
+            ),
+        },
+        writer=WRITER,
+    )
+
+
+__all__ = [
+    "DRIVES_STATE",
+    "NEED_STATE",
+    "PUSH_STATE",
+    "UTTERANCE_STATE",
+    "Presence",
+    "band",
+    "drives_tick",
+    "elect_lane",
+    "extract_intents",
+    "extractable",
+    "heard_window",
+    "idle_push_due",
+    "last_turn_at",
+    "mark_lane_acted",
+    "mine_utterances",
+    "need_lane",
+    "present_now",
+    "read_curiosities",
+    "record_push",
+    "reflective_open",
+]

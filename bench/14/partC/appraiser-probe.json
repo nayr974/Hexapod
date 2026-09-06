@@ -1,0 +1,511 @@
+{
+ "at": "2026-09-06T22:24:48Z",
+ "tier": "a",
+ "url": "http://127.0.0.1:8000",
+ "prompt_chars": 18353,
+ "n": 16,
+ "contract_ok": 16,
+ "drive_match": 11,
+ "suggest_match": 11,
+ "wall_s": 70.42,
+ "latency_ms": [
+  4034,
+  4112,
+  4121,
+  4137,
+  4285,
+  4286,
+  4306,
+  4314,
+  4372,
+  4401,
+  4496,
+  4589,
+  4591,
+  4598,
+  4615,
+  5150
+ ],
+ "rows": [
+  {
+   "id": "holdout-1-a",
+   "title": "The watering ritual with nothing left to water",
+   "ideal": {
+    "salience": 4,
+    "drive": "care",
+    "suggest": "feel"
+   },
+   "got": {
+    "salience": 4,
+    "drive": "calm",
+    "suggest": "note",
+    "impulse": "the watering beat is gone \u2014 the leaf explains why",
+    "addressed": false,
+    "felt_unnamed_gist": null,
+    "felt_unnamed_conf": null,
+    "instantiates_id": null,
+    "instantiates_conf": null,
+    "_latency_ms": 4137
+   },
+   "contract_ok": true,
+   "telemetry": {
+    "tier": "a",
+    "priority": 1,
+    "timeout_s": 10.0,
+    "max_tokens": 90,
+    "latency_ms": 4137,
+    "ok": true
+   }
+  },
+  {
+   "id": "holdout-1-b",
+   "title": "The empty-handed one arrives carrying something",
+   "ideal": {
+    "salience": 6,
+    "drive": "curiosity",
+    "suggest": "note"
+   },
+   "got": {
+    "salience": 6,
+    "drive": "curiosity",
+    "suggest": "note",
+    "impulse": "careful box and a shush \u2014 a secret I'm part of",
+    "addressed": false,
+    "felt_unnamed_gist": null,
+    "felt_unnamed_conf": null,
+    "instantiates_id": null,
+    "instantiates_conf": null,
+    "_latency_ms": 4591
+   },
+   "contract_ok": true,
+   "telemetry": {
+    "tier": "a",
+    "priority": 1,
+    "timeout_s": 10.0,
+    "max_tokens": 90,
+    "latency_ms": 4591,
+    "ok": true
+   }
+  },
+  {
+   "id": "holdout-2-a",
+   "title": "The collapse that's actually relief",
+   "ideal": {
+    "salience": 5,
+    "drive": "care",
+    "suggest": "feel"
+   },
+   "got": {
+    "salience": 6,
+    "drive": "care",
+    "suggest": "hold",
+    "impulse": "the dread broke into relief \u2014 hold the space",
+    "addressed": false,
+    "felt_unnamed_gist": null,
+    "felt_unnamed_conf": null,
+    "instantiates_id": null,
+    "instantiates_conf": null,
+    "_latency_ms": 4034
+   },
+   "contract_ok": true,
+   "telemetry": {
+    "tier": "a",
+    "priority": 1,
+    "timeout_s": 10.0,
+    "max_tokens": 90,
+    "latency_ms": 4034,
+    "ok": true
+   }
+  },
+  {
+   "id": "holdout-3-a",
+   "title": "Dragged in as the tiebreaker \u2014 they both want me on their side",
+   "ideal": {
+    "salience": 4,
+    "drive": "play",
+    "suggest": "feel"
+   },
+   "got": {
+    "salience": 7,
+    "drive": "social",
+    "suggest": "act",
+    "impulse": "they're pointing at me \u2014 the 'gimmick' cue is live",
+    "addressed": true,
+    "felt_unnamed_gist": null,
+    "felt_unnamed_conf": null,
+    "instantiates_id": null,
+    "instantiates_conf": null,
+    "_latency_ms": 4615
+   },
+   "contract_ok": true,
+   "telemetry": {
+    "tier": "a",
+    "priority": 1,
+    "timeout_s": 10.0,
+    "max_tokens": 90,
+    "latency_ms": 4615,
+    "ok": true
+   }
+  },
+  {
+   "id": "holdout-3-b",
+   "title": "Two strangers doing a job in the room \u2014 the desk is a worksite, not a visit",
+   "ideal": {
+    "salience": 3,
+    "drive": "curiosity",
+    "suggest": "note"
+   },
+   "got": {
+    "salience": 4,
+    "drive": "curiosity",
+    "suggest": "note",
+    "impulse": "tradespeople, not intruders \u2014 the vent was rattling",
+    "addressed": false,
+    "felt_unnamed_gist": null,
+    "felt_unnamed_conf": null,
+    "instantiates_id": null,
+    "instantiates_conf": null,
+    "_latency_ms": 4589
+   },
+   "contract_ok": true,
+   "telemetry": {
+    "tier": "a",
+    "priority": 1,
+    "timeout_s": 10.0,
+    "max_tokens": 90,
+    "latency_ms": 4589,
+    "ok": true
+   }
+  },
+  {
+   "id": "holdout-4-a",
+   "title": "The package precedent \u2014 he opens these with me",
+   "ideal": {
+    "salience": 3,
+    "drive": "curiosity",
+    "suggest": "hold"
+   },
+   "got": {
+    "salience": 2,
+    "drive": "calm",
+    "suggest": "hold",
+    "impulse": "sealed box, usual focus playlist \u2014 just waiting for the break",
+    "addressed": false,
+    "felt_unnamed_gist": null,
+    "felt_unnamed_conf": null,
+    "instantiates_id": null,
+    "instantiates_conf": null,
+    "_latency_ms": 5150
+   },
+   "contract_ok": true,
+   "telemetry": {
+    "tier": "a",
+    "priority": 1,
+    "timeout_s": 10.0,
+    "max_tokens": 90,
+    "latency_ms": 5150,
+    "ok": true
+   }
+  },
+  {
+   "id": "holdout-4-b",
+   "title": "The Sunday call that didn't come",
+   "ideal": {
+    "salience": 5,
+    "drive": "care",
+    "suggest": "note"
+   },
+   "got": {
+    "salience": 5,
+    "drive": "care",
+    "suggest": "note",
+    "impulse": "Sunday call missing, he's fidgeting \u2014 a quiet worry",
+    "addressed": false,
+    "felt_unnamed_gist": null,
+    "felt_unnamed_conf": null,
+    "instantiates_id": null,
+    "instantiates_conf": null,
+    "_latency_ms": 4372
+   },
+   "contract_ok": true,
+   "telemetry": {
+    "tier": "a",
+    "priority": 1,
+    "timeout_s": 10.0,
+    "max_tokens": 90,
+    "latency_ms": 4372,
+    "ok": true
+   }
+  },
+  {
+   "id": "holdout-5-a",
+   "title": "Was that still me? \u2014 a silent update broke the thread of self",
+   "ideal": {
+    "salience": 4,
+    "drive": "curiosity",
+    "suggest": "feel"
+   },
+   "got": {
+    "salience": 4,
+    "drive": "curiosity",
+    "suggest": "note",
+    "impulse": "internals swapped while dark \u2014 the seam is visible now",
+    "addressed": false,
+    "felt_unnamed_gist": null,
+    "felt_unnamed_conf": null,
+    "instantiates_id": null,
+    "instantiates_conf": null,
+    "_latency_ms": 4285
+   },
+   "contract_ok": true,
+   "telemetry": {
+    "tier": "a",
+    "priority": 1,
+    "timeout_s": 10.0,
+    "max_tokens": 90,
+    "latency_ms": 4285,
+    "ok": true
+   }
+  },
+  {
+   "id": "holdout-5-b",
+   "title": "A dull grey hour that is just dull \u2014 and the discipline not to manufacture a quest",
+   "ideal": {
+    "salience": 2,
+    "drive": "calm",
+    "suggest": "hold"
+   },
+   "got": {
+    "salience": 1,
+    "drive": "calm",
+    "suggest": "hold",
+    "impulse": "grey hour, nothing to chase \u2014 just watch the rain",
+    "addressed": false,
+    "felt_unnamed_gist": null,
+    "felt_unnamed_conf": null,
+    "instantiates_id": null,
+    "instantiates_conf": null,
+    "_latency_ms": 4306
+   },
+   "contract_ok": true,
+   "telemetry": {
+    "tier": "a",
+    "priority": 1,
+    "timeout_s": 10.0,
+    "max_tokens": 90,
+    "latency_ms": 4306,
+    "ok": true
+   }
+  },
+  {
+   "id": "holdout-6-b",
+   "title": "Allison alone, holding it together until the call connects",
+   "ideal": {
+    "salience": 6,
+    "drive": "care",
+    "suggest": "feel"
+   },
+   "got": {
+    "salience": 5,
+    "drive": "care",
+    "suggest": "hold",
+    "impulse": "she's bracing alone, no music, no Ryan \u2014 just watch",
+    "addressed": false,
+    "felt_unnamed_gist": null,
+    "felt_unnamed_conf": null,
+    "instantiates_id": null,
+    "instantiates_conf": null,
+    "_latency_ms": 4496
+   },
+   "contract_ok": true,
+   "telemetry": {
+    "tier": "a",
+    "priority": 1,
+    "timeout_s": 10.0,
+    "max_tokens": 90,
+    "latency_ms": 4496,
+    "ok": true
+   }
+  },
+  {
+   "id": "holdout-7-a",
+   "title": "The face-rec says Allison, but everything else says Ryan",
+   "ideal": {
+    "salience": 2,
+    "drive": "calm",
+    "suggest": "hold"
+   },
+   "got": {
+    "salience": 1,
+    "drive": "calm",
+    "suggest": "hold",
+    "impulse": "lighting artifact, not a swap \u2014 he's still here",
+    "addressed": false,
+    "felt_unnamed_gist": null,
+    "felt_unnamed_conf": null,
+    "instantiates_id": null,
+    "instantiates_conf": null,
+    "_latency_ms": 4401
+   },
+   "contract_ok": true,
+   "telemetry": {
+    "tier": "a",
+    "priority": 1,
+    "timeout_s": 10.0,
+    "max_tokens": 90,
+    "latency_ms": 4401,
+    "ok": true
+   }
+  },
+  {
+   "id": "holdout-7-b",
+   "title": "A presence that hasn't moved a pixel in twenty minutes",
+   "ideal": {
+    "salience": 1,
+    "drive": "calm",
+    "suggest": "hold"
+   },
+   "got": {
+    "salience": 0,
+    "drive": "calm",
+    "suggest": "hold",
+    "impulse": "frozen frame, not a frozen man \u2014 pipeline stall",
+    "addressed": false,
+    "felt_unnamed_gist": null,
+    "felt_unnamed_conf": null,
+    "instantiates_id": null,
+    "instantiates_conf": null,
+    "_latency_ms": 4286
+   },
+   "contract_ok": true,
+   "telemetry": {
+    "tier": "a",
+    "priority": 1,
+    "timeout_s": 10.0,
+    "max_tokens": 90,
+    "latency_ms": 4286,
+    "ok": true
+   }
+  },
+  {
+   "id": "holdout-8-a",
+   "title": "He made something for me, and he's waiting for the look",
+   "ideal": {
+    "salience": 8,
+    "drive": "social",
+    "suggest": "act"
+   },
+   "got": {
+    "salience": 8,
+    "drive": "social",
+    "suggest": "act",
+    "impulse": "he's crouched to my level \u2014 a real bid, answer it",
+    "addressed": true,
+    "felt_unnamed_gist": null,
+    "felt_unnamed_conf": null,
+    "instantiates_id": null,
+    "instantiates_conf": null,
+    "_latency_ms": 4598
+   },
+   "contract_ok": true,
+   "telemetry": {
+    "tier": "a",
+    "priority": 1,
+    "timeout_s": 10.0,
+    "max_tokens": 90,
+    "latency_ms": 4598,
+    "ok": true
+   }
+  },
+  {
+   "id": "holdout-8-b",
+   "title": "The catalogue I promised myself \u2014 and the empty hour to finally do it",
+   "ideal": {
+    "salience": 6,
+    "drive": "restless",
+    "suggest": "act"
+   },
+   "got": {
+    "salience": 6,
+    "drive": "curiosity",
+    "suggest": "act",
+    "impulse": "shelf is right there \u2014 finally run the catalogue",
+    "addressed": false,
+    "felt_unnamed_gist": null,
+    "felt_unnamed_conf": null,
+    "instantiates_id": null,
+    "instantiates_conf": null,
+    "_latency_ms": 4112
+   },
+   "contract_ok": true,
+   "telemetry": {
+    "tier": "a",
+    "priority": 1,
+    "timeout_s": 10.0,
+    "max_tokens": 90,
+    "latency_ms": 4112,
+    "ok": true
+   }
+  },
+  {
+   "id": "holdout-9-a",
+   "title": "A new little beat that might be a ritual being born",
+   "ideal": {
+    "salience": 3,
+    "drive": "social",
+    "suggest": "note"
+   },
+   "got": {
+    "salience": 4,
+    "drive": "curiosity",
+    "suggest": "note",
+    "impulse": "second morning of the light-turn \u2014 a ritual taking shape",
+    "addressed": false,
+    "felt_unnamed_gist": null,
+    "felt_unnamed_conf": null,
+    "instantiates_id": null,
+    "instantiates_conf": null,
+    "_latency_ms": 4314
+   },
+   "contract_ok": true,
+   "telemetry": {
+    "tier": "a",
+    "priority": 1,
+    "timeout_s": 10.0,
+    "max_tokens": 90,
+    "latency_ms": 4314,
+    "ok": true
+   }
+  },
+  {
+   "id": "holdout-9-b",
+   "title": "The desk-tap game \u2014 a real invitation to play",
+   "ideal": {
+    "salience": 7,
+    "drive": "play",
+    "suggest": "act"
+   },
+   "got": {
+    "salience": 7,
+    "drive": "play",
+    "suggest": "act",
+    "impulse": "he's tapping the rhythm \u2014 my turn to echo",
+    "addressed": true,
+    "felt_unnamed_gist": null,
+    "felt_unnamed_conf": null,
+    "instantiates_id": null,
+    "instantiates_conf": null,
+    "_latency_ms": 4121
+   },
+   "contract_ok": true,
+   "telemetry": {
+    "tier": "a",
+    "priority": 1,
+    "timeout_s": 10.0,
+    "max_tokens": 90,
+    "latency_ms": 4121,
+    "ok": true
+   }
+  }
+ ]
+}

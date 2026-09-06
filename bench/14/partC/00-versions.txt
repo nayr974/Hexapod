@@ -1,0 +1,15 @@
+uname: Linux 6.17.0-1032-nvidia aarch64
+uv: uv 0.12.9 (aarch64-unknown-linux-gnu)
+Python 3.12.14
+tier-a: tier-a unsloth/Qwen3.8-27B-NVFP4 max_len 65536
+tier-b: tier-b Qwen/Qwen3.5-4B max_len 16384
+  File "<string>", line 1
+    import json,sys;d=json.load(sys.stdin);print(d[\"status\"], \"schema\", d[\"schema_version\"], \"mind\" in d and d.get(\"mind\"))
+                                                    ^
+SyntaxError: unexpected character after line continuation character
+brain /health: 
+status ok schema 7 mind key present: True
+version 0.0.0
+MainPID=1261260
+ExecMainStartTimestamp=Sun 2026-09-06 22:35:27 UTC
+ActiveState=active

@@ -1,0 +1,21 @@
+2026-09-06T22:20:54Z
+holdout-1-a    ok=False sal=None drive=None suggest=None 10012 ms
+holdout-1-b    ok=False sal=None drive=None suggest=None 8581 ms
+holdout-2-a    ok=True  sal=6 drive=care suggest=hold 8505 ms
+{
+ "at": "2026-09-06T22:21:21Z",
+ "tier": "a",
+ "url": "http://127.0.0.1:8000",
+ "prompt_chars": 18353,
+ "n": 3,
+ "contract_ok": 1,
+ "drive_match": 1,
+ "suggest_match": 0,
+ "wall_s": 27.1,
+ "latency_ms": [
+  8505,
+  8581,
+  10012
+ ]
+}
+2026-09-06T22:21:22Z
