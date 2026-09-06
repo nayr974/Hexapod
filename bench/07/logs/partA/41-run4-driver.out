@@ -1,0 +1,225 @@
+$ date -Ins
+--- 2026-09-06T02:50:27,733810214+00:00 ---
+2026-09-06T02:50:27,734849192+00:00
+[exit 0]
+
+$ bash -c systemctl\ --user\ is-enabled\ tier-a-vllm\ tier-b-vllm\ tts-qwen3-vc\;\ true
+--- 2026-09-06T02:50:27,739412782+00:00 ---
+enabled
+enabled
+enabled
+[exit 0]
+
+$ bash -c systemctl\ --user\ show\ tier-a-vllm\ tier-b-vllm\ tts-qwen3-vc\ -p\ Id\ -p\ MainPID\ -p\ ActiveState
+--- 2026-09-06T02:50:27,751019084+00:00 ---
+MainPID=828526
+Id=tier-a-vllm.service
+ActiveState=active
+
+MainPID=825360
+Id=tier-b-vllm.service
+ActiveState=active
+
+MainPID=827207
+Id=tts-qwen3-vc.service
+ActiveState=active
+[exit 0]
+
+$ systemctl --user stop tts-qwen3-vc
+--- 2026-09-06T02:50:27,762899227+00:00 ---
+[exit 0]
+
+STOP tts-qwen3-vc took 6 s
+MemFree:         8187884 kB
+MemAvailable:   34252428 kB
+
+$ systemctl --user stop tier-b-vllm
+--- 2026-09-06T02:50:33,110081876+00:00 ---
+[exit 0]
+
+STOP tier-b-vllm took 3 s
+MemFree:        31941852 kB
+MemAvailable:   58042912 kB
+
+$ systemctl --user stop tier-a-vllm
+--- 2026-09-06T02:50:36,453387508+00:00 ---
+[exit 0]
+
+STOP tier-a-vllm took 3 s
+MemFree:        96531260 kB
+MemAvailable:   122632704 kB
+
+$ bash -c systemctl\ --user\ is-active\ tier-a-vllm\ tier-b-vllm\ tts-qwen3-vc\;\ true
+--- 2026-09-06T02:50:39,733826069+00:00 ---
+inactive
+inactive
+inactive
+[exit 0]
+
+$ bash -c ss\ -ltnp\ \|\ grep\ -E\ \':8000\|:8004\|:8013\'\ \|\|\ echo\ \'ports\ free\'
+--- 2026-09-06T02:50:39,744422115+00:00 ---
+ports free
+[exit 0]
+
+$ bash -c sg\ docker\ -c\ \'/usr/bin/docker\ ps\ --format\ \"\{\{.Names\}\}\ \{\{.Image\}\}\"\'\ \|\ grep\ -q\ qwen3-tts-vc\ \&\&\ echo\ \'CONTAINER\ STILL\ UP\'\ \|\|\ echo\ \'no\ qwen3-tts-vc\ container\'
+--- 2026-09-06T02:50:39,768124721+00:00 ---
+no qwen3-tts-vc container
+[exit 0]
+
+$ free -h
+--- 2026-09-06T02:50:39,787499194+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       4.7Gi        92Gi        76Mi        25Gi       116Gi
+Swap:           15Gi       2.6Gi        13Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemTotal\|MemFree\|MemAvailable\|Cached:\|SwapFree\'\ /proc/meminfo
+--- 2026-09-06T02:50:39,794294626+00:00 ---
+MemTotal:       127535016 kB
+MemFree:        96521292 kB
+MemAvailable:   122622636 kB
+Cached:         25697032 kB
+SwapCached:        62348 kB
+SwapFree:       14022012 kB
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,used_memory --format=csv
+--- 2026-09-06T02:50:39,801495339+00:00 ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+[exit 0]
+
+memsample.sh pid 881655 -> /home/ryan/Repos/Hexapod/bench/07/logs/partA/41-memfree-run4.tsv
+$ date -Ins
+--- 2026-09-06T02:50:39,828471534+00:00 ---
+2026-09-06T02:50:39,829948991+00:00
+[exit 0]
+
+t0 epoch = 1788663039
+$ bash -c $'systemctl --user start tier-a-vllm tier-b-vllm tts-qwen3-vc >>/home/ryan/Repos/Hexapod/bench/07/logs/partA/41-systemctl-start.txt 2>&1 &\n             echo "one start command issued for all three units"'
+--- 2026-09-06T02:50:39,835516471+00:00 ---
+one start command issued for all three units
+[exit 0]
+
+$ bash /home/ryan/Repos/Hexapod/bench/07/logs/partA/wait_health.sh 8000 1788663039 tier-a 480
+--- 2026-09-06T02:50:39,840965086+00:00 ---
+tier-a: /health 200 on :8000 at 2026-09-06T02:53:51+00:00, t+192 s from t0
+[exit 0]
+
+$ bash /home/ryan/Repos/Hexapod/bench/07/logs/partA/wait_health.sh 8004 1788663039 tier-b 300
+--- 2026-09-06T02:53:51,127540026+00:00 ---
+tier-b: /health 200 on :8004 at 2026-09-06T02:55:36+00:00, t+297 s from t0
+[exit 0]
+
+$ bash /home/ryan/Repos/Hexapod/bench/07/logs/partA/wait_health.sh 8013 1788663039 tts 240
+--- 2026-09-06T02:55:36,888766245+00:00 ---
+tts: /health 200 on :8013 at 2026-09-06T02:56:14+00:00, t+335 s from t0
+[exit 0]
+
+PER-ENGINE, from the single start command:
+  tier-a  /health 200 at t+192 s
+  tier-b  /health 200 at t+297 s
+  tts     /health 200 at t+335 s
+TOTAL: 335 s
+$ bash -c ls\ -la\ /home/ryan/.local/state/hexapod/log
+--- 2026-09-06T02:56:19,184092999+00:00 ---
+total 268
+drwxrwxr-x 2 ryan ryan   4096 Sep  6 02:50 .
+drwxrwxr-x 3 ryan ryan   4096 Sep  6 02:46 ..
+-rw-rw-r-- 1 ryan ryan  21226 Sep  6 02:53 tier-a-vllm.log
+-rw-rw-r-- 1 ryan ryan 119071 Sep  6 02:49 tier-a-vllm.pre-move.log
+-rw-rw-r-- 1 ryan ryan  19059 Sep  6 02:55 tier-b-vllm.log
+-rw-rw-r-- 1 ryan ryan  91408 Sep  6 02:49 tier-b-vllm.pre-move.log
+-rw-rw-r-- 1 ryan ryan   2395 Sep  6 02:56 tts-qwen3-vc.log
+[exit 0]
+
+$ bash -c for\ f\ in\ tier-a-vllm\ tier-b-vllm\ tts-qwen3-vc\;\ do\ echo\ \"---\ \$f.log:\ \$\(wc\ -l\ \<\ /home/ryan/.local/state/hexapod/log/\$f.log\)\ lines\,\ \$\(stat\ -c\ %s\ /home/ryan/.local/state/hexapod/log/\$f.log\)\ bytes\,\ mtime\ \$\(stat\ -c\ %y\ /home/ryan/.local/state/hexapod/log/\$f.log\)\ ---\"\;\ tail\ -3\ /home/ryan/.local/state/hexapod/log/\$f.log\;\ done
+--- 2026-09-06T02:56:19,210963127+00:00 ---
+--- tier-a-vllm.log: 112 lines, 21226 bytes, mtime 2026-09-06 02:53:51.118576414 +0000 ---
+(APIServer pid=881698) INFO:     Application startup complete.
+(APIServer pid=881698) INFO:     127.0.0.1:44590 - "GET /health HTTP/1.1" 200 OK
+(APIServer pid=881698) INFO:     127.0.0.1:44604 - "GET /health HTTP/1.1" 200 OK
+--- tier-b-vllm.log: 105 lines, 19059 bytes, mtime 2026-09-06 02:55:37.425711761 +0000 ---
+(APIServer pid=884817) INFO:     Application startup complete.
+(APIServer pid=884817) INFO:     127.0.0.1:42920 - "GET /health HTTP/1.1" 200 OK
+(APIServer pid=884817) INFO:     127.0.0.1:42932 - "GET /health HTTP/1.1" 200 OK
+--- tts-qwen3-vc.log: 36 lines, 2395 bytes, mtime 2026-09-06 02:56:14.170365117 +0000 ---
+Capturing CUDA graph for talker decode...
+Talker CUDA graph captured!
+INFO:     172.17.0.1:33514 - "GET /health HTTP/1.1" 200 OK
+[exit 0]
+
+$ bash -c cd\ /home/ryan/Repos/Hexapod\ \&\&\ git\ status\ --short\ bench/\ \;\ echo\ \'\[end\ of\ git\ status\ bench/\ output\]\'
+--- 2026-09-06T02:56:19,228963067+00:00 ---
+?? bench/07/
+[end of git status bench/ output]
+[exit 0]
+
+$ bash -c cd\ /home/ryan/Repos/Hexapod\ \&\&\ git\ status\ --short\ bench/01\ bench/02\ bench/03\ bench/04\ bench/05\ bench/06\;\ echo\ \'\[end\ of\ git\ status\ bench/01-06\ output\]\'
+--- 2026-09-06T02:56:19,251736651+00:00 ---
+[end of git status bench/01-06 output]
+[exit 0]
+
+$ bash -c systemctl\ --user\ show\ tier-a-vllm\ tier-b-vllm\ tts-qwen3-vc\ -p\ Id\ -p\ MainPID\ -p\ ActiveState\ -p\ NRestarts\ -p\ UnitFileState\ -p\ ExecMainStartTimestamp
+--- 2026-09-06T02:56:19,264964114+00:00 ---
+MainPID=881698
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 02:50:39 UTC
+Id=tier-a-vllm.service
+ActiveState=active
+UnitFileState=enabled
+
+MainPID=884817
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 02:53:50 UTC
+Id=tier-b-vllm.service
+ActiveState=active
+UnitFileState=enabled
+
+MainPID=886773
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 02:55:38 UTC
+Id=tts-qwen3-vc.service
+ActiveState=active
+UnitFileState=enabled
+[exit 0]
+
+$ bash -c for\ p\ in\ 8000\ 8004\ 8013\;\ do\ printf\ \'%s\ \'\ \$p\;\ curl\ -s\ -o\ /dev/null\ -w\ \'%\{http_code\}\\n\'\ -m\ 5\ http://127.0.0.1:\$p/health\;\ done
+--- 2026-09-06T02:56:19,279814959+00:00 ---
+8000 200
+8004 200
+8013 200
+[exit 0]
+
+$ free -h
+--- 2026-09-06T02:56:19,305295811+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       102Gi        11Gi       270Mi       8.4Gi        19Gi
+Swap:           15Gi       2.6Gi        13Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemTotal\|MemFree\|MemAvailable\|Cached:\|SwapTotal\|SwapFree\'\ /proc/meminfo
+--- 2026-09-06T02:56:19,314157583+00:00 ---
+MemTotal:       127535016 kB
+MemFree:        12558388 kB
+MemAvailable:   20154780 kB
+Cached:          7953044 kB
+SwapCached:        57236 kB
+SwapTotal:      16777212 kB
+SwapFree:       14019552 kB
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,used_memory --format=csv
+--- 2026-09-06T02:56:19,321009845+00:00 ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+882001, 58377 MiB
+885152, 22288 MiB
+886822, 5593 MiB
+[exit 0]
+
+$ date -Ins
+--- 2026-09-06T02:56:19,349061991+00:00 ---
+2026-09-06T02:56:19,350308109+00:00
+[exit 0]
+

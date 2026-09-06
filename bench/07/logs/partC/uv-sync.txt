@@ -1,0 +1,32 @@
+=== uv --version ===
+uv 0.12.9 (aarch64-unknown-linux-gnu)
+
+=== uv sync (root workspace) ===
+2026-09-06T01:44:10+00:00
+Using CPython 3.12.14
+Creating virtual environment at: .venv
+Resolved 12 packages in 236ms
+   Building body @ file:///home/ryan/Repos/Hexapod/body
+   Building brain @ file:///home/ryan/Repos/Hexapod/brain
+   Building perception @ file:///home/ryan/Repos/Hexapod/perception
+   Building mind @ file:///home/ryan/Repos/Hexapod/mind
+Downloading ruff (9.5MiB)
+ Downloaded ruff
+      Built perception @ file:///home/ryan/Repos/Hexapod/perception
+      Built brain @ file:///home/ryan/Repos/Hexapod/brain
+      Built body @ file:///home/ryan/Repos/Hexapod/body
+      Built mind @ file:///home/ryan/Repos/Hexapod/mind
+Prepared 8 packages in 464ms
+Installed 10 packages in 4ms
+ + body==0.0.0 (from file:///home/ryan/Repos/Hexapod/body)
+ + brain==0.0.0 (from file:///home/ryan/Repos/Hexapod/brain)
+ + iniconfig==2.3.0
+ + mind==0.0.0 (from file:///home/ryan/Repos/Hexapod/mind)
+ + packaging==26.3
+ + perception==0.0.0 (from file:///home/ryan/Repos/Hexapod/perception)
+ + pluggy==1.6.0
+ + pygments==2.21.0
+ + pytest==9.1.1
+ + ruff==0.16.6
+wall 0.73 s
+2026-09-06T01:44:11+00:00

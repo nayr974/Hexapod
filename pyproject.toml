@@ -1,0 +1,81 @@
+# Root of the Hexapod uv workspace.
+#
+# REWRITE-PLAN.md section 4: "One pyproject.toml per package, uv for
+# environments". The four Python packages of section 4 (brain, mind,
+# perception, body) are workspace members, so a single `uv sync` here builds
+# one .venv that has all four installed editable plus the dev tools.
+#
+# console/ and base/ are NOT members: section 4 makes console/ an SPA and
+# base/ a PlatformIO project + a colcon workspace + simulator assets. See
+# their READMEs.
+#
+# This root is a virtual root (tool.uv.package = false): it is not built or
+# published, it only owns the workspace, the dev dependencies and the pytest
+# and ruff configuration.
+
+[project]
+name = "hexapod"
+version = "0.0.0"
+description = "RRRobot on the GX10: the section 4 workspace root."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "body",
+    "brain",
+    "mind",
+    "perception",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["brain", "mind", "perception", "body"]
+
+[tool.uv.sources]
+brain = { workspace = true }
+mind = { workspace = true }
+perception = { workspace = true }
+body = { workspace = true }
+
+[dependency-groups]
+# pytest is the test runner (task 07 Part C.1). ruff is here only because the
+# Makefile's `lint` target needs it (task 07 Part C.3); nothing imports it.
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.14",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# -p no:cacheprovider: no .pytest_cache in the tree. -q: the recorded output
+# stays readable. --import-mode=importlib with rootdir-relative test files
+# keeps tests/ free of __init__.py.
+addopts = "-q -p no:cacheprovider --import-mode=importlib"
+python_files = ["test_*.py"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+# bench/  is the measurement record: other tasks' scripts, frozen as they ran.
+# deploy/tts-qwen3-vc/run_server.py is a VENDORED third-party launcher, carried
+#   verbatim from mARTin-B78/dgx-spark-faster-qwen3-tts and pinned by sha256 in
+#   deploy/models.md and deploy/models.lock. Linting it would invite editing it,
+#   and editing it breaks the hash the TTS unit's provenance rests on.
+# deploy/drop-pagecache.py is the same case: task 07 Part A copied it from
+#   bench/05/engines/fish_omni/drop_pagecache.py and the copy is asserted
+#   byte-identical (sha256 5e05262578c12dfab352a1473f84e87d45b1418497f0d805e4f49
+#   f7d04989095) in deploy/tts-qwen3-vc.service's header, in
+#   bench/07/logs/partA/unit-diffs/tts-qwen3-vc.edit2-cuda-context-oom.diff and
+#   in docs/results/07-phase2-box-kickoff.md. Reformatting it would break that
+#   identity, so it is excluded rather than fixed. Added in the task 07 review;
+#   the file arrived after Part C ran `make lint`, which is why Part C's
+#   recorded "All checks passed" predates it.
+extend-exclude = [
+    "bench",
+    ".venv",
+    "deploy/tts-qwen3-vc/run_server.py",
+    "deploy/drop-pagecache.py",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

@@ -1,0 +1,134 @@
+# Task 07 Part A, step 2: install the units, daemon-reload, probe the user manager
+$ date -Ins
+--- 2026-09-06T01:41:43,476695353+00:00 ---
+2026-09-06T01:41:43,477685531+00:00
+[exit 0]
+
+$ mkdir -p /home/ryan/.config/systemd/user
+--- 2026-09-06T01:41:43,481968960+00:00 ---
+[exit 0]
+
+$ bash -c ls\ -la\ /home/ryan/.config/systemd/user/\ 2\>\&1
+--- 2026-09-06T01:41:43,487017222+00:00 ---
+total 12
+drwxr-xr-x 3 ryan ryan 4096 Sep  5 08:26 .
+drwxr-xr-x 3 ryan ryan 4096 Sep  3 23:53 ..
+drwxr-xr-x 2 ryan ryan 4096 Sep  5 08:26 timers.target.wants
+[exit 0]
+
+$ cp -v /home/ryan/Repos/Hexapod/deploy/tier-a-vllm.service /home/ryan/Repos/Hexapod/deploy/tier-b-vllm.service /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc.service /home/ryan/.config/systemd/user/
+--- 2026-09-06T01:41:43,495220337+00:00 ---
+'/home/ryan/Repos/Hexapod/deploy/tier-a-vllm.service' -> '/home/ryan/.config/systemd/user/tier-a-vllm.service'
+'/home/ryan/Repos/Hexapod/deploy/tier-b-vllm.service' -> '/home/ryan/.config/systemd/user/tier-b-vllm.service'
+'/home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc.service' -> '/home/ryan/.config/systemd/user/tts-qwen3-vc.service'
+[exit 0]
+
+$ bash -c ls\ -la\ /home/ryan/.config/systemd/user/
+--- 2026-09-06T01:41:43,501523577+00:00 ---
+total 56
+drwxr-xr-x 3 ryan ryan  4096 Sep  6 01:41 .
+drwxr-xr-x 3 ryan ryan  4096 Sep  3 23:53 ..
+-rw-rw-r-- 1 ryan ryan 14355 Sep  6 01:41 tier-a-vllm.service
+-rw-rw-r-- 1 ryan ryan  6805 Sep  6 01:41 tier-b-vllm.service
+drwxr-xr-x 2 ryan ryan  4096 Sep  5 08:26 timers.target.wants
+-rw-rw-r-- 1 ryan ryan 19766 Sep  6 01:41 tts-qwen3-vc.service
+[exit 0]
+
+$ bash -c ls\ /home/ryan/Repos/Hexapod/deploy/\*.service\ \|\ wc\ -l\;\ echo\ \'\(no\ STT\ unit\ exists\ in\ deploy/\ --\ see\ docs/tasks/07\ Part\ A\ step\ 2\)\'
+--- 2026-09-06T01:41:43,507492672+00:00 ---
+3
+(no STT unit exists in deploy/ -- see docs/tasks/07 Part A step 2)
+[exit 0]
+
+$ systemctl --user daemon-reload
+--- 2026-09-06T01:41:43,514354473+00:00 ---
+[exit 0]
+
+$ systemctl --user list-unit-files tier-\* tts-\*
+--- 2026-09-06T01:41:43,694263726+00:00 ---
+UNIT FILE            STATE    PRESET
+tier-a-vllm.service  disabled enabled
+tier-b-vllm.service  disabled enabled
+tts-qwen3-vc.service disabled enabled
+
+3 unit files listed.
+[exit 0]
+
+$ systemctl --user show-environment
+--- 2026-09-06T01:41:43,703851643+00:00 ---
+HOME=/home/ryan
+LANG=en_US.utf8
+LOGNAME=ryan
+PATH=/home/ryan/.local/bin:/usr/local/cuda/bin:/opt/bin/:/home/ryan/.local/bin:/usr/local/cuda/bin:/opt/bin/:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/snap/bin:/home/ryan/.lmstudio/bin:/home/ryan/.lmstudio/bin
+SHELL=/bin/bash
+USER=ryan
+XDG_RUNTIME_DIR=/run/user/1000
+GTK_MODULES=gail:atk-bridge
+QT_ACCESSIBILITY=1
+XDG_DATA_DIRS=/usr/share/ubuntu:/usr/share/gnome:/usr/local/share/:/usr/share/:/var/lib/snapd/desktop
+CLAUDE_CODE_LOCAL_BINARY=/home/ryan/.local/bin/claude
+DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+DEBUGINFOD_URLS=$'https://debuginfod.ubuntu.com '
+DESKTOP_SESSION=ubuntu
+DISPLAY=:1
+GDMSESSION=ubuntu
+GNOME_DESKTOP_SESSION_ID=this-is-deprecated
+GNOME_SETUP_DISPLAY=:2
+GNOME_SHELL_SESSION_MODE=ubuntu
+GPG_AGENT_INFO=/run/user/1000/gnupg/S.gpg-agent:0:1
+GSM_SKIP_SSH_AGENT_WORKAROUND=true
+PWD=/home/ryan
+QT_IM_MODULE=ibus
+SESSION_MANAGER=local/gx10-1:@/tmp/.ICE-unix/42245,unix/gx10-1:/tmp/.ICE-unix/42245
+SHLVL=0
+SSH_AUTH_SOCK=/run/user/1000/keyring/ssh
+USERNAME=ryan
+WAYLAND_DISPLAY=wayland-0
+WINDOWPATH=2
+XAUTHORITY=/run/user/1000/.mutter-Xwaylandauth.F0OAV3
+XDG_CONFIG_DIRS=/etc/xdg/xdg-ubuntu:/etc/xdg
+XDG_CURRENT_DESKTOP=ubuntu:GNOME
+XDG_MENU_PREFIX=gnome-
+XDG_SESSION_CLASS=user
+XDG_SESSION_DESKTOP=ubuntu
+XDG_SESSION_TYPE=wayland
+XMODIFIERS=@im=ibus
+_=/usr/bin/gnome-session
+[exit 0]
+
+$ bash -c systemd-run\ --user\ --pipe\ --wait\ --quiet\ id\ 2\>\&1
+--- 2026-09-06T01:41:53,508202749+00:00 ---
+uid=1000(ryan) gid=1000(ryan) groups=1000(ryan),4(adm),27(sudo),29(audio),30(dip),44(video),46(plugdev),100(users),122(lpadmin),993(render)
+[exit 0]
+
+$ bash -c systemd-run\ --user\ --pipe\ --wait\ --quiet\ /usr/bin/docker\ ps\ 2\>\&1
+--- 2026-09-06T01:41:53,535581088+00:00 ---
+permission denied while trying to connect to the docker API at unix:///var/run/docker.sock
+[exit 1]
+
+$ bash -c systemd-run\ --user\ --pipe\ --wait\ --quiet\ /usr/bin/sg\ docker\ -c\ \'/usr/bin/docker\ ps\'\ 2\>\&1
+--- 2026-09-06T01:41:53,557814620+00:00 ---
+CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
+[exit 0]
+
+$ bash -c systemd-run\ --user\ --pipe\ --wait\ --quiet\ /bin/sh\ -c\ \'echo\ PATH=\$PATH\;\ echo\ HOME=\$HOME\'\ 2\>\&1
+--- 2026-09-06T01:41:53,601508596+00:00 ---
+PATH=/home/ryan/.local/bin:/usr/local/cuda/bin:/opt/bin/:/home/ryan/.local/bin:/usr/local/cuda/bin:/opt/bin/:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/snap/bin:/home/ryan/.lmstudio/bin:/home/ryan/.lmstudio/bin
+HOME=/home/ryan
+[exit 0]
+
+$ bash -c systemctl\ --user\ show\ user@1000.service\ -p\ Environment\ 2\>\&1\ \|\ head\ -3
+--- 2026-09-06T01:41:53,635221070+00:00 ---
+Environment=
+[exit 0]
+
+$ bash -c systemctl\ --user\ status\ 2\>\&1\ \|\ head\ -6
+--- 2026-09-06T01:41:53,645348395+00:00 ---
+● gx10-1
+    State: degraded
+    Units: 396 loaded (incl. loaded aliases)
+     Jobs: 0 queued
+   Failed: 2 units
+    Since: Fri 2026-09-04 05:31:06 UTC; 1 day 20h ago
+[exit 0]
+

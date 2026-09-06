@@ -1,0 +1,133 @@
+# Task 07 Part A, step 0: box state BEFORE anything was touched
+$ date -Ins
+--- 2026-09-06T01:41:14,247034211+00:00 ---
+2026-09-06T01:41:14,248303013+00:00
+[exit 0]
+
+$ uname -r
+--- 2026-09-06T01:41:14,253456012+00:00 ---
+6.17.0-1032-nvidia
+[exit 0]
+
+$ uptime
+--- 2026-09-06T01:41:14,260320836+00:00 ---
+ 01:41:14 up 1 day, 20:10,  4 users,  load average: 0.09, 0.33, 0.25
+[exit 0]
+
+$ free -h
+--- 2026-09-06T01:41:14,267405613+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        18Gi       242Mi        28Gi        44Gi
+Swap:           15Gi        12Gi       3.5Gi
+[exit 0]
+
+$ bash -c grep -E 'MemTotal|MemFree|MemAvailable|Cached|SwapFree|SwapTotal' /proc/meminfo
+--- 2026-09-06T01:41:14,274411590+00:00 ---
+MemTotal:       127535016 kB
+MemFree:        19474180 kB
+MemAvailable:   47069912 kB
+Cached:         28258304 kB
+SwapCached:        41064 kB
+SwapTotal:      16777212 kB
+SwapFree:        3629508 kB
+[exit 0]
+
+$ nvidia-smi
+--- 2026-09-06T01:41:14,281327759+00:00 ---
+Sun Sep  6 01:41:14 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   39C    P0              9W /  N/A  | Not Supported          |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A           40974      G   /usr/lib/xorg/Xorg                      163MiB |
+|    0   N/A  N/A           41064      G   /usr/bin/gnome-shell                     18MiB |
+|    0   N/A  N/A           42621    C+G   ...c/gnome-remote-desktop-daemon        449MiB |
+|    0   N/A  N/A         1177096      C   VLLM::EngineCore                      19678MiB |
+|    0   N/A  N/A         4087293      C   VLLM::EngineCore                      51741MiB |
++-----------------------------------------------------------------------------------------+
+[exit 0]
+
+$ bash -c ss -ltnp | grep -E '8000|8004|8013' || echo '(no listener on 8000/8004/8013)'
+--- 2026-09-06T01:41:14,325940696+00:00 ---
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*    users:(("vllm",pid=1176880,fd=43))           
+LISTEN 0      2048                                  127.0.0.1:8000       0.0.0.0:*    users:(("vllm",pid=4086353,fd=43))           
+[exit 0]
+
+$ bash -c curl -s -o /dev/null -w 'health 8000 = %{http_code}\n' -m 5 http://127.0.0.1:8000/health
+--- 2026-09-06T01:41:14,351782937+00:00 ---
+health 8000 = 200
+[exit 0]
+
+$ bash -c curl -s -o /dev/null -w 'health 8004 = %{http_code}\n' -m 5 http://127.0.0.1:8004/health
+--- 2026-09-06T01:41:14,361553829+00:00 ---
+health 8004 = 200
+[exit 0]
+
+$ bash -c curl -s -o /dev/null -w 'health 8013 = %{http_code}\n' -m 5 http://127.0.0.1:8013/health
+--- 2026-09-06T01:41:14,373540612+00:00 ---
+health 8013 = 000
+[exit 7]
+
+$ bash -c tr\ \'\\0\'\ \'\ \'\ \<\ /proc/4086353/cmdline\;\ echo
+--- 2026-09-06T01:41:26,016078200+00:00 ---
+/home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-name tier-a --revision 57926baca9a82b4d6906b43f2750d55315f5b10f --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.45 --reasoning-parser qwen3 --max-model-len 65536 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --limit-mm-per-prompt {"image":4} 
+[exit 0]
+
+$ bash -c tr\ \'\\0\'\ \'\ \'\ \<\ /proc/1176880/cmdline\;\ echo
+--- 2026-09-06T01:41:26,022557312+00:00 ---
+/home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 8004 --served-model-name tier-b --revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a --tensor-parallel-size 1 --enable-prompt-tokens-details --gpu-memory-utilization 0.20 --reasoning-parser qwen3 --max-model-len 16384 --max-num-seqs 8 --enable-prefix-caching --scheduling-policy priority --limit-mm-per-prompt {"image":4} --enable-auto-tool-choice --tool-call-parser qwen3_coder 
+[exit 0]
+
+$ bash -c ps\ -o\ pid\,ppid\,lstart\,etime\,rss\,cmd\ -p\ 4086353\,1176880\ --no-headers\ \|\ cut\ -c1-200
+--- 2026-09-06T01:41:26,029486905+00:00 ---
+1176880    3720 Fri Sep  4 22:00:35 2026  1-03:40:49 67672 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 8004 --served-model-name tier-b
+4086353    3720 Sat Sep  5 17:48:44 2026    07:52:41 147780 /home/ryan/venvs/vllm/bin/python /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 --host 127.0.0.1 --port 8000 --served-model-
+[exit 0]
+
+$ id
+--- 2026-09-06T01:41:26,046077246+00:00 ---
+uid=1000(ryan) gid=1000(ryan) groups=1000(ryan),4(adm),27(sudo),29(audio),30(dip),44(video),46(plugdev),100(users),122(lpadmin),993(render)
+[exit 0]
+
+$ bash -c grep\ -E\ \'\^docker\'\ /etc/group
+--- 2026-09-06T01:41:26,051634838+00:00 ---
+docker:x:988:ryan
+[exit 0]
+
+$ bash -c docker\ ps\ 2\>\&1\ \|\ head\ -5
+--- 2026-09-06T01:41:26,057617389+00:00 ---
+permission denied while trying to connect to the docker API at unix:///var/run/docker.sock
+[exit 0]
+
+$ bash -c sg\ docker\ -c\ \'docker\ ps\'\ 2\>\&1\ \|\ head\ -5
+--- 2026-09-06T01:41:26,072242640+00:00 ---
+CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
+[exit 0]
+
+$ nmcli -t -f DEVICE\,TYPE\,STATE\,CONNECTION device status
+--- 2026-09-06T01:41:26,091475320+00:00 ---
+wlP9s9:wifi:connected:Trogdor6G
+docker0:bridge:connected (externally):docker0
+lo:loopback:connected (externally):lo
+p2p-dev-wlP9s9:wifi-p2p:disconnected:
+enP7s7:ethernet:unavailable:
+[exit 0]
+
+$ bash -c hostname\ -I
+--- 2026-09-06T01:41:26,114158149+00:00 ---
+10.0.0.44 172.17.0.1 2001:569:be27:5e00:25f0:aec0:dd10:f331 2001:569:be27:5e00:e110:2a5:e0c2:5f87 2001:569:be27:5e00:31f8:2ce0:99a1:8d10 
+[exit 0]
+

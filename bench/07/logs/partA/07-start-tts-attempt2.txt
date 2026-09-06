@@ -1,0 +1,171 @@
+# Task 07 Part A, step 2: tts-qwen3-vc.service attempt 2, with the sg docker wrapper.
+$ date -Ins
+--- 2026-09-06T01:52:04,747180017+00:00 ---
+2026-09-06T01:52:04,748109235+00:00
+[exit 0]
+
+$ free -h
+--- 2026-09-06T01:52:04,752481704+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        88Gi       4.4Gi       222Mi        29Gi        33Gi
+Swap:           15Gi       7.5Gi       8.5Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemFree\|MemAvailable\|Cached:\'\ /proc/meminfo
+--- 2026-09-06T01:52:04,759166993+00:00 ---
+MemFree:         4616980 kB
+MemAvailable:   34767792 kB
+Cached:         30702420 kB
+SwapCached:       574744 kB
+[exit 0]
+
+t0 epoch = 1788659524
+$ systemctl --user start tts-qwen3-vc
+--- 2026-09-06T01:52:04,768803245+00:00 ---
+[exit 0]
+
+$ bash -c systemctl\ --user\ show\ tts-qwen3-vc\ -p\ MainPID\,ActiveState\,SubState\,Result
+--- 2026-09-06T01:52:04,836393219+00:00 ---
+MainPID=805208
+Result=success
+ActiveState=active
+SubState=running
+[exit 0]
+
+$ bash bench/07/logs/partA/wait_health.sh 8013 1788659524 tts 300
+--- 2026-09-06T01:52:04,848181634+00:00 ---
+tts: /health 200 on :8013 at 2026-09-06T01:52:41+00:00, t+37 s from t0
+[exit 0]
+
+$ bash -c journalctl\ --user\ -u\ tts-qwen3-vc\ -n\ 60\ --no-pager
+--- 2026-09-06T01:52:41,131021861+00:00 ---
+Sep 06 01:49:03 gx10-1 sh[802801]: image faster-qwen3-tts-dgx-spark:local-u026 is missing or is not sha256:55acc9be...4a44eb; rebuild it with the git clone + docker build --build-arg FASTER_QWEN3_TTS_REF=0.2.6 recorded in the header of this unit; refusing to start
+Sep 06 01:49:03 gx10-1 systemd[3720]: tts-qwen3-vc.service: Control process exited, code=exited, status=1/FAILURE
+Sep 06 01:49:03 gx10-1 systemd[3720]: tts-qwen3-vc.service: Failed with result 'exit-code'.
+Sep 06 01:49:03 gx10-1 systemd[3720]: Failed to start tts-qwen3-vc.service - TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013 (Hexapod).
+Sep 06 01:49:18 gx10-1 systemd[3720]: tts-qwen3-vc.service: Scheduled restart job, restart counter is at 1.
+Sep 06 01:49:18 gx10-1 systemd[3720]: Starting tts-qwen3-vc.service - TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013 (Hexapod)...
+Sep 06 01:49:18 gx10-1 docker[803052]: permission denied while trying to connect to the docker API at unix:///var/run/docker.sock
+Sep 06 01:49:18 gx10-1 sh[803062]: image faster-qwen3-tts-dgx-spark:local-u026 is missing or is not sha256:55acc9be...4a44eb; rebuild it with the git clone + docker build --build-arg FASTER_QWEN3_TTS_REF=0.2.6 recorded in the header of this unit; refusing to start
+Sep 06 01:49:18 gx10-1 systemd[3720]: tts-qwen3-vc.service: Control process exited, code=exited, status=1/FAILURE
+Sep 06 01:49:18 gx10-1 systemd[3720]: tts-qwen3-vc.service: Failed with result 'exit-code'.
+Sep 06 01:49:18 gx10-1 systemd[3720]: Failed to start tts-qwen3-vc.service - TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013 (Hexapod).
+Sep 06 01:49:33 gx10-1 systemd[3720]: tts-qwen3-vc.service: Scheduled restart job, restart counter is at 2.
+Sep 06 01:49:33 gx10-1 systemd[3720]: Starting tts-qwen3-vc.service - TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013 (Hexapod)...
+Sep 06 01:49:33 gx10-1 docker[803200]: permission denied while trying to connect to the docker API at unix:///var/run/docker.sock
+Sep 06 01:49:33 gx10-1 sh[803210]: image faster-qwen3-tts-dgx-spark:local-u026 is missing or is not sha256:55acc9be...4a44eb; rebuild it with the git clone + docker build --build-arg FASTER_QWEN3_TTS_REF=0.2.6 recorded in the header of this unit; refusing to start
+Sep 06 01:49:33 gx10-1 systemd[3720]: tts-qwen3-vc.service: Control process exited, code=exited, status=1/FAILURE
+Sep 06 01:49:33 gx10-1 systemd[3720]: tts-qwen3-vc.service: Failed with result 'exit-code'.
+Sep 06 01:49:33 gx10-1 systemd[3720]: Failed to start tts-qwen3-vc.service - TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013 (Hexapod).
+Sep 06 01:49:40 gx10-1 systemd[3720]: Stopped tts-qwen3-vc.service - TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013 (Hexapod).
+Sep 06 01:52:04 gx10-1 systemd[3720]: Starting tts-qwen3-vc.service - TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013 (Hexapod)...
+Sep 06 01:52:04 gx10-1 sg[805174]: user 'ryan' (login 'ryan' on ???) switched to group 'docker'
+Sep 06 01:52:04 gx10-1 sg[805176]: Error response from daemon: No such container: qwen3-tts-vc
+Sep 06 01:52:04 gx10-1 sg[805174]: user 'ryan' (login 'ryan' on ???) returned to group 'ryan'
+Sep 06 01:52:04 gx10-1 sg[805187]: user 'ryan' (login 'ryan' on ???) switched to group 'docker'
+Sep 06 01:52:04 gx10-1 sg[805187]: user 'ryan' (login 'ryan' on ???) returned to group 'ryan'
+Sep 06 01:52:04 gx10-1 systemd[3720]: Started tts-qwen3-vc.service - TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013 (Hexapod).
+Sep 06 01:52:04 gx10-1 sg[805208]: user 'ryan' (login 'ryan' on ???) switched to group 'docker'
+Sep 06 01:52:07 gx10-1 sg[805216]: INFO:openai_server:Loaded 1 voice(s) from /config/voices.json
+Sep 06 01:52:07 gx10-1 sg[805216]: INFO:openai_server:Loading model /hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3 on cuda …
+Sep 06 01:52:07 gx10-1 sg[805216]: INFO:faster_qwen3_tts.model:Loading Qwen3-TTS model: /hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3
+Sep 06 01:52:10 gx10-1 sg[805216]: `torch_dtype` is deprecated! Use `dtype` instead!
+Sep 06 01:52:10 gx10-1 sg[805216]: INFO:qwen_tts.core.models.configuration_qwen3_tts:talker_config is None. Initializing talker model with default values
+Sep 06 01:52:10 gx10-1 sg[805216]: INFO:qwen_tts.core.models.configuration_qwen3_tts:speaker_encoder_config is None. Initializing talker model with default values
+Sep 06 01:52:10 gx10-1 sg[805216]: INFO:qwen_tts.core.models.configuration_qwen3_tts:code_predictor_config is None. Initializing code_predictor model with default values
+Sep 06 01:52:10 gx10-1 sg[805216]: INFO:qwen_tts.core.models.configuration_qwen3_tts:code_predictor_config is None. Initializing code_predictor model with default values
+Sep 06 01:52:31 gx10-1 sg[805216]: INFO:qwen_tts.core.tokenizer_12hz.configuration_qwen3_tts_tokenizer_v2:encoder_config is None. Initializing encoder with default values
+Sep 06 01:52:31 gx10-1 sg[805216]: INFO:qwen_tts.core.tokenizer_12hz.configuration_qwen3_tts_tokenizer_v2:decoder_config is None. Initializing decoder with default values
+Sep 06 01:52:32 gx10-1 sg[805216]: INFO:faster_qwen3_tts.model:Building CUDA graphs...
+Sep 06 01:52:32 gx10-1 sg[805216]: INFO:faster_qwen3_tts.model:CUDA graphs initialized (will capture on first run)
+Sep 06 01:52:32 gx10-1 sg[805216]: WARNING:faster_qwen3_tts.model:Could not infer sample rate from base model; defaulting to 24000 Hz.
+Sep 06 01:52:32 gx10-1 sg[805216]: INFO:openai_server:Model ready. Sample rate: 24000 Hz
+Sep 06 01:52:32 gx10-1 sg[805216]: INFO:openai_server:Server listening on http://0.0.0.0:8000
+Sep 06 01:52:32 gx10-1 sg[805216]: INFO:     Started server process [1]
+Sep 06 01:52:32 gx10-1 sg[805216]: INFO:     Waiting for application startup.
+Sep 06 01:52:32 gx10-1 sg[805216]: INFO:__main__:Warming up CUDA graphs (first request will be fast)...
+Sep 06 01:52:35 gx10-1 sg[805216]: INFO:faster_qwen3_tts.model:Warming up CUDA graphs...
+Sep 06 01:52:36 gx10-1 sg[805216]: INFO:faster_qwen3_tts.model:CUDA graphs captured and ready
+Sep 06 01:52:40 gx10-1 sg[805216]: INFO:__main__:CUDA warmup complete — server ready.
+Sep 06 01:52:40 gx10-1 sg[805216]: INFO:     Application startup complete.
+Sep 06 01:52:40 gx10-1 sg[805216]: INFO:__main__:Background precomputing embedding for 'ref_voice'...
+Sep 06 01:52:40 gx10-1 sg[805216]: INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+Sep 06 01:52:40 gx10-1 sg[805216]: INFO:openai_server:Precomputing and saving speaker embedding for voice 'ref_voice'...
+Sep 06 01:52:40 gx10-1 sg[805216]: INFO:openai_server:Saved speaker embedding to /config/speakers/ref_voice.pt
+Sep 06 01:52:41 gx10-1 sg[805216]: Warming up predictor (3 runs)...
+Sep 06 01:52:41 gx10-1 sg[805216]: Capturing CUDA graph for predictor...
+Sep 06 01:52:41 gx10-1 sg[805216]: CUDA graph captured!
+Sep 06 01:52:41 gx10-1 sg[805216]: Warming up talker graph (3 runs)...
+Sep 06 01:52:41 gx10-1 sg[805216]: Capturing CUDA graph for talker decode...
+Sep 06 01:52:41 gx10-1 sg[805216]: Talker CUDA graph captured!
+Sep 06 01:52:41 gx10-1 sg[805216]: INFO:     172.17.0.1:56786 - "GET /health HTTP/1.1" 200 OK
+[exit 0]
+
+$ bash -c ls\ -la\ deploy/tts-qwen3-vc/speakers/
+--- 2026-09-06T01:52:52,121140139+00:00 ---
+total 48
+drwxrwxr-x 2 ryan ryan  4096 Sep  6 01:52 .
+drwxrwxr-x 3 ryan ryan  4096 Sep  6 00:55 ..
+-rw-rw-r-- 1 ryan ryan     0 Sep  5 23:13 .gitkeep
+-rw-r--r-- 1 root root 37045 Sep  6 01:52 ref_voice.pt
+[exit 0]
+
+$ bash -c sha256sum\ deploy/tts-qwen3-vc/speakers/ref_voice.pt\ 2\>/dev/null\ \|\|\ true
+--- 2026-09-06T01:52:52,128113316+00:00 ---
+00fa8b552d54822b99216e6424cb42601891e02758de2e7d122b59cb0058be63  deploy/tts-qwen3-vc/speakers/ref_voice.pt
+[exit 0]
+
+$ bash -c git\ status\ --short\ deploy/\ \|\ head
+--- 2026-09-06T01:52:52,135921565+00:00 ---
+ M deploy/models.md
+ M deploy/tts-qwen3-vc.service
+?? deploy/check-models.sh
+?? deploy/gen-models-lock.py
+?? deploy/models.lock
+?? deploy/tts-qwen3-vc/speakers/ref_voice.pt
+[exit 0]
+
+$ bash -c sg\ docker\ -c\ \'docker\ ps\ --format\ \"\{\{.Names\}\}\ \{\{.Status\}\}\ \{\{.Image\}\}\ \{\{.Ports\}\}\"\'
+--- 2026-09-06T01:52:52,144224104+00:00 ---
+qwen3-tts-vc Up 47 seconds faster-qwen3-tts-dgx-spark:local-u026 127.0.0.1:8013->8000/tcp
+[exit 0]
+
+$ bash -c ss\ -ltnp\ \|\ grep\ -E\ \':8000\|:8004\|:8013\'
+--- 2026-09-06T01:52:52,164252225+00:00 ---
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*    users:(("vllm",pid=801140,fd=43))           
+LISTEN 0      2048                                  127.0.0.1:8000       0.0.0.0:*    users:(("vllm",pid=797339,fd=43))           
+LISTEN 0      4096                                  127.0.0.1:8013       0.0.0.0:*                                                
+[exit 0]
+
+$ bash -c for\ p\ in\ 8000\ 8004\ 8013\;\ do\ printf\ \'%s\ \'\ \$p\;\ curl\ -s\ -o\ /dev/null\ -w\ \'%\{http_code\}\\n\'\ -m\ 5\ http://127.0.0.1:\$p/health\;\ done
+--- 2026-09-06T01:52:52,198354237+00:00 ---
+8000 200
+8004 200
+8013 200
+[exit 0]
+
+$ free -h
+--- 2026-09-06T01:52:52,225481248+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        96Gi       3.1Gi       271Mi        23Gi        25Gi
+Swap:           15Gi       7.6Gi       8.4Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemFree\|MemAvailable\|Cached:\|SwapFree\'\ /proc/meminfo
+--- 2026-09-06T01:52:52,231676263+00:00 ---
+MemFree:         3218540 kB
+MemAvailable:   26631524 kB
+Cached:         24021588 kB
+SwapCached:       574772 kB
+SwapFree:        8797984 kB
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,used_memory --format=csv
+--- 2026-09-06T01:52:52,239338257+00:00 ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+797848, 56873 MiB
+801369, 22128 MiB
+805281, 5607 MiB
+[exit 0]
+

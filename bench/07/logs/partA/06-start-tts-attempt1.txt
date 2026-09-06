@@ -1,0 +1,71 @@
+# Task 07 Part A, step 2: first start of tts-qwen3-vc.service (attempt 1).
+# Tier A (:8000) and Tier B (:8004) both healthy.
+# Predicted by the unit's own header and confirmed in 02-install-and-env.txt:
+# the user manager's group set does NOT include docker.
+$ date -Ins
+--- 2026-09-06T01:49:03,552963421+00:00 ---
+2026-09-06T01:49:03,554100366+00:00
+[exit 0]
+
+$ free -h
+--- 2026-09-06T01:49:03,558467764+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        91Gi       3.5Gi       222Mi        27Gi        30Gi
+Swap:           15Gi       4.5Gi        11Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemFree\|MemAvailable\|Cached:\'\ /proc/meminfo
+--- 2026-09-06T01:49:03,565707501+00:00 ---
+MemFree:         3641280 kB
+MemAvailable:   31542792 kB
+Cached:         28431556 kB
+SwapCached:       572536 kB
+[exit 0]
+
+$ systemctl --user start tts-qwen3-vc
+--- 2026-09-06T01:49:03,571945173+00:00 ---
+Job for tts-qwen3-vc.service failed because the control process exited with error code.
+See "systemctl --user status tts-qwen3-vc.service" and "journalctl --user -xeu tts-qwen3-vc.service" for details.
+[exit 1]
+
+$ bash -c systemctl\ --user\ show\ tts-qwen3-vc\ -p\ MainPID\,ActiveState\,SubState\,Result\,ExecMainStatus
+--- 2026-09-06T01:49:03,633293315+00:00 ---
+MainPID=0
+Result=exit-code
+ExecMainStatus=0
+ActiveState=activating
+SubState=auto-restart
+[exit 0]
+
+$ bash -c journalctl\ --user\ -u\ tts-qwen3-vc\ -n\ 100\ --no-pager
+--- 2026-09-06T01:49:03,645289010+00:00 ---
+Sep 06 01:49:03 gx10-1 systemd[3720]: Starting tts-qwen3-vc.service - TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013 (Hexapod)...
+Sep 06 01:49:03 gx10-1 docker[802790]: permission denied while trying to connect to the docker API at unix:///var/run/docker.sock
+Sep 06 01:49:03 gx10-1 sh[802801]: image faster-qwen3-tts-dgx-spark:local-u026 is missing or is not sha256:55acc9be...4a44eb; rebuild it with the git clone + docker build --build-arg FASTER_QWEN3_TTS_REF=0.2.6 recorded in the header of this unit; refusing to start
+Sep 06 01:49:03 gx10-1 systemd[3720]: tts-qwen3-vc.service: Control process exited, code=exited, status=1/FAILURE
+Sep 06 01:49:03 gx10-1 systemd[3720]: tts-qwen3-vc.service: Failed with result 'exit-code'.
+Sep 06 01:49:03 gx10-1 systemd[3720]: Failed to start tts-qwen3-vc.service - TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013 (Hexapod).
+[exit 0]
+
+$ systemctl --user stop tts-qwen3-vc
+--- 2026-09-06T01:49:40,043884533+00:00 ---
+[exit 0]
+
+$ bash -c systemctl\ --user\ show\ tts-qwen3-vc\ -p\ ActiveState\,SubState\,NRestarts
+--- 2026-09-06T01:49:40,052769712+00:00 ---
+NRestarts=0
+ActiveState=inactive
+SubState=dead
+[exit 0]
+
+$ bash -c which\ sg\;\ ls\ -la\ /usr/bin/sg
+--- 2026-09-06T01:49:40,064384863+00:00 ---
+/usr/bin/sg
+lrwxrwxrwx 1 root root 6 May 30  2024 /usr/bin/sg -> newgrp
+[exit 0]
+
+$ bash -c sg\ docker\ -c\ \'/usr/bin/docker\ image\ inspect\ -f\ \"\{\{.Id\}\}\"\ faster-qwen3-tts-dgx-spark:local-u026\'
+--- 2026-09-06T01:49:40,072821914+00:00 ---
+sha256:55acc9bebf7e09b2e60f5893ae324a6937686408e3cdc397dda8ff22a47a44eb
+[exit 0]
+

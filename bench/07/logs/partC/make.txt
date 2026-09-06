@@ -1,0 +1,40 @@
+### task 07 Part C: make targets, on gx10-1
+2026-09-06T01:51:48+00:00
+
+$ make help
+Hexapod make targets:
+  help               this list
+  test               uv run pytest (the tests/ tree)
+  lint               uv run ruff check .
+  models-check       deploy/check-models.sh -- every model file present, right size
+  models-check-full  ... and re-hash all 35.4 GiB (~25 s)
+  units-install      copy deploy/*.service to ~/.config/systemd/user and daemon-reload
+exit=0
+
+$ make test
+/home/ryan/.local/bin/uv run pytest
+....                                                                     [100%]
+4 passed in 0.00s
+exit=0
+
+$ make lint
+/home/ryan/.local/bin/uv run ruff check .
+All checks passed!
+exit=0
+
+$ make models-check
+deploy/check-models.sh
+check-models: 49/49 files OK (size only), 35.40 GiB, 0.06 s, lock=/home/ryan/Repos/Hexapod/deploy/models.lock
+exit=0
+
+$ make models-check-full
+deploy/check-models.sh --full
+check-models: 49/49 files OK (size + sha256), 35.40 GiB, 25.12 s, lock=/home/ryan/Repos/Hexapod/deploy/models.lock
+exit=0
+
+$ make -n units-install    # DRY RUN. NOT run: task 07 Part A is installing the units by hand right now.
+mkdir -p /home/ryan/.config/systemd/user
+cp -v deploy/*.service /home/ryan/.config/systemd/user/
+systemctl --user daemon-reload
+echo "Units copied to /home/ryan/.config/systemd/user. Nothing was enabled or started."
+exit=0

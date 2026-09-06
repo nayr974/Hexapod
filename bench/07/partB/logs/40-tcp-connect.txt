@@ -1,0 +1,4 @@
+10.0.0.43:8765 (rrrobot debug API) CLOSED/UNREACHABLE  ConnectionRefusedError: [Errno 111] Connection refused
+10.0.0.43:8000 (reachy-mini-daemon) OPEN  n=5 min=1.90 median=6.28 max=8.58 ms
+10.0.0.43:7860 (gradio (expected refused)) CLOSED/UNREACHABLE  ConnectionRefusedError: [Errno 111] Connection refused
+10.0.0.43:22 (sshd (connect only)) OPEN  n=5 min=3.81 median=7.59 max=8.34 ms

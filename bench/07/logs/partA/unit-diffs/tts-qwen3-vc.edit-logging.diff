@@ -1,0 +1,209 @@
+Task 07, follow-up pass to Part A: the logging edit to deploy/tts-qwen3-vc.service.
+One of three identical edits (tier-a, tier-b, tts-qwen3-vc), applied in
+deploy/ and installed to ~/.config/systemd/user/ with `make units-install`.
+
+THIS UNIT IS THE ODD ONE OUT. It never logged into bench/ -- it was
+StandardOutput=journal / StandardError=journal, with a comment saying that
+bench/06 is task 06's measurement record and the container's output goes to
+the journal. It is moved anyway so all three units log the same way in the
+same place, and so the container's stdout is not subject to the journal's
+rotation and rate limiting.
+THE COST, stated plainly: `journalctl --user -u tts-qwen3-vc` no longer
+carries the container's output (systemd's own lines about the unit are
+still there). Read ~/.local/state/hexapod/log/tts-qwen3-vc.log instead.
+With --rm there is still no container left to `docker logs`.
+
+OLD DESTINATION: the journal.
+NEW DESTINATION: /home/ryan/.local/state/hexapod/log/tts-qwen3-vc.log
+
+This unit also has five other ExecStartPre lines, whose comments are
+numbered 1..5. The mkdir goes in FIRST, so they are renumbered 2..6 and the
+two places in the header that referred to them by ordinal ("the first
+ExecStartPre" = the image pin, "the second ExecStartPre" = the Tier B
+barrier) are corrected. The page-cache drop is still LAST, which is the
+property Part A's edit 2 depends on.
+
+WHY, IN ONE LINE: a deployed unit must not append to a measurement record.
+
+WHAT CHANGED, three directives and their comments, nothing else:
+  1. StandardOutput= / StandardError= -> append:%h/.local/state/hexapod/log/<unit>.log
+  2. a new FIRST ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
+  3. the comments that named the old destination
+
+NOT CHANGED by this edit: no memory fraction, no engine flag, no mount, no
+timeout, no image pin, no sampling key, no Restart=/Kill*/OOMScoreAdjust, no
+[Unit] ordering or dependency. `systemd-analyze --user verify` on all three
+installed units: exit 0, no output.
+
+TWO THINGS MEASURED BEFORE THE EDIT WAS WRITTEN (transcripts in
+bench/07/logs/partA/40-enable-and-logging.md):
+
+  a. %h EXPANDS IN A UNIT FILE, and does not in a transient one. A probe unit
+     file with StandardOutput=append:%h/... started and wrote its line to
+     /home/ryan/.local/state/...; the same property passed to
+     `systemd-run --user -p` was rejected --
+       Failed to start transient service unit: Path %h/.local/... is not absolute
+     After `make units-install`, `systemctl --user show tier-a-vllm -p
+     ExecStartPre` reads `/bin/mkdir -p /home/ryan/.local/state/hexapod/log`,
+     i.e. the manager did the expansion.
+
+  b. THE mkdir CANNOT BOOTSTRAP ITS OWN DIRECTORY, so the directory was created
+     out of band (`mkdir -p ~/.local/state/hexapod/log`, 02:46:24Z) and the
+     mkdir line is documentation plus repair, not a guard. systemd opens the
+     stdout file BEFORE running the first ExecStartPre; with the directory
+     missing the probe unit died on its own mkdir line:
+       (mkdir)[879882]: Failed to set up standard output: No such file or directory
+       hexprobe-file.service: Control process exited, code=exited, status=209/STDOUT
+     With the directory present the same unit exited 0 and the file was written.
+     This is stated in the unit's own comment block so the next reader does not
+     have to rediscover it.
+
+`append:` never truncates and nothing rotates these files.
+
+ONE ADDITION MADE AFTER THE RUN: the unit's dated TESTED block gained its run-4
+cold-start line and a sentence saying the unit was enabled and its logging
+moved (comments only, no directive). `make units-install` was run again so
+deploy/ and ~/.config/systemd/user/ stayed byte-identical; the running units
+were not restarted for it. That is why the diff below touches the header block
+as well as the logging directives.
+
+DIFF against the deploy/ copy as it stood at 2026-09-06T02:47Z (i.e. after
+Part A's two TTS edits and the review pass's comment corrections, which are
+what `git diff` also shows; this edit is on top of those):
+
+[Hygiene, the same convention the other two diffs in this directory use: the
+pre-edit copy of the unit was staged in a session scratch directory outside the
+repo; its absolute path is written as $SCRATCH below. The diff body is
+unaltered.]
+
+--- $SCRATCH/before/tts-qwen3-vc.service	2026-09-06 02:46:51.574256743 +0000
++++ deploy/tts-qwen3-vc.service	2026-09-06 03:01:29.951506915 +0000
+@@ -22,6 +22,11 @@
+ #   cold chain run 1   345 s from t0, tts NRestarts=1 (one OOM)
+ #   cold chain run 2   369 s from t0, tts NRestarts=2 (two OOMs)
+ #   cold chain run 3   310 s from t0, tts NRestarts=0 (with the fadvise drop)
++#   cold chain run 4   335 s from t0, tts NRestarts=0 (after the logging move;
++#                      41-cold-start-run4.txt, 40-enable-and-logging.md)
++# A THIRD CHANGE, 2026-09-06 after Part A, and it is not an engine fix: this
++# unit was ENABLED at 02:45:26Z and its stdout/stderr moved off the journal to
++# ~/.local/state/hexapod/log/tts-qwen3-vc.log -- see WHERE THIS UNIT LOGS below.
+ # Its own engine time is 34-36 s in every run, cold, exactly as task 06
+ # measured -- the spread above is entirely crash-and-retry.
+ # It was NOT taken down by `systemctl --user restart tier-a-vllm` under a live
+@@ -131,8 +136,8 @@
+ #   size / platform  8 325 377 311 B = 7.75 GiB, arm64
+ #   built            2026-09-05T22:09:03Z -> 22:11:06Z, 131 s, rc 0
+ # A tag is mutable and this one is local, so the tag ALONE is not a pin. The
+-# first ExecStartPre refuses to start unless the tag still resolves to that
+-# id. (`docker run` by id would also work; the tag is kept in ExecStart so the
++# image-pin ExecStartPre (number 3 in the chain below) refuses to start unless
++# the tag still resolves to that id. (`docker run` by id would also work; the tag is kept in ExecStart so the
+ # line stays readable.)
+ # ================================================================
+ #
+@@ -172,7 +177,7 @@
+ #
+ # After= alone is NOT sufficient -- systemd considers a Type=simple service
+ # started the moment it forks, and Tier B then needs another ~100-180 s. The
+-# second ExecStartPre below is the real barrier, and it is deliberately the
++# fourth ExecStartPre below is the real barrier, and it is deliberately the
+ # same mechanism (a curl poll of /health) that tier-b-vllm.service uses to wait
+ # for tier-a; the only differences are the port (8004, Tier B) and the message.
+ # Waiting on Tier B implies waiting on Tier A, because Tier B's own barrier
+@@ -205,17 +210,56 @@
+ 
+ WorkingDirectory=/home/ryan
+ 
+-# 1. Clear a stale container of the same name. `-` so a missing container is
++# ================== WHERE THIS UNIT LOGS =======================
++# CHANGED 2026-09-06, task 07, after Part A. This unit is the one that was
++# NOT logging into bench/: it used
++#   StandardOutput=journal
++#   StandardError=journal
++# and the comment beside it said, correctly, that bench/06 is task 06's
++# measurement record. It moves anyway, so all three units log the same way in
++# the same place -- ~/.local/state/hexapod/log/ -- and so the container's
++# stdout survives the journal's rotation and rate limits. THE TRADE: the
++# container's output is no longer in `journalctl --user -u tts-qwen3-vc`
++# (systemd's own lines about the unit still are); read
++# ~/.local/state/hexapod/log/tts-qwen3-vc.log instead, and with --rm there is
++# still no container left to `docker logs`. Reason and evidence:
++# bench/07/logs/partA/40-enable-and-logging.md and
++# docs/results/07-phase2-box-kickoff.md Part A, "Enabled units and logging
++# moved".
++#
++# %h EXPANDS TO /home/ryan IN A UNIT FILE. Verified on this box rather than
++# assumed (40-enable-and-logging.md, the two probes): a unit file expands it,
++# and `systemd-run --user -p StandardOutput=append:%h/...` does NOT -- that
++# path is rejected as "not absolute", so do not test this with systemd-run.
++#
++# THE DIRECTORY MUST ALREADY EXIST. systemd opens the stdout file BEFORE it
++# runs the first ExecStartPre, so the mkdir below CANNOT create its own log
++# directory. With the directory missing, the very first Exec line dies:
++#   (mkdir)[879882]: Failed to set up standard output: No such file or directory
++#   Control process exited, code=exited, status=209/STDOUT
++# (measured, same record). The mkdir is kept because it re-creates the
++# directory for every Exec line after the first and states the dependency in
++# the unit itself -- it is not a guard. If ~/.local/state/hexapod/log is ever
++# deleted, run `mkdir -p ~/.local/state/hexapod/log` once before starting.
++#
++# `append:` NEVER TRUNCATES: this file grows for the life of the box and
++# nothing here rotates it. bench/01/logs/vllm-systemd.log reached 119 KB over
++# task 07's five starts, so it is slow, but it is unbounded.
++# ================================================================
++# 1. The log directory, first in the chain.
++ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
++
++# 2. Clear a stale container of the same name. `-` so a missing container is
+ #    not a failure. (ExecStart uses --rm, so this should be a no-op except
+ #    after a hard kill of the manager.)
+ ExecStartPre=-/usr/bin/sg docker -c "/usr/bin/docker rm -f qwen3-tts-vc"
+ 
+-# 2. THE IMAGE PIN. The tag is local and mutable; this refuses to start unless
++# 3. THE IMAGE PIN. The tag is local and mutable; this refuses to start unless
+ #    it still resolves to the id task 06 measured. No shell variables are used
+ #    here on purpose: systemd applies its own $VAR expansion to Exec lines.
+ ExecStartPre=/usr/bin/sg docker -c '/usr/bin/docker image inspect -f "{{.Id}}" faster-qwen3-tts-dgx-spark:local-u026 2>/dev/null | grep -qx "sha256:55acc9bebf7e09b2e60f5893ae324a6937686408e3cdc397dda8ff22a47a44eb" || { echo "image faster-qwen3-tts-dgx-spark:local-u026 is missing or is not sha256:55acc9be...4a44eb; rebuild it with the git clone + docker build --build-arg FASTER_QWEN3_TTS_REF=0.2.6 recorded in the header of this unit; refusing to start" >&2; exit 1; }'
+ 
+-# 3. The start-order barrier, the same mechanism tier-b-vllm.service uses to
++# 4. The start-order barrier, the same mechanism tier-b-vllm.service uses to
+ #    wait for tier-a, pointed at Tier B on :8004. Tier B's cold start was
+ #    measured at 181 s (100 s warm) after its own wait on Tier A, so the wait
+ #    here can be long; 600 s is the same budget tier-b uses. The loop is
+@@ -223,10 +267,10 @@
+ #    which is also how tier-b's barrier is written.
+ ExecStartPre=/bin/sh -c 'for i in $(seq 1 600); do curl -sf -m 2 http://127.0.0.1:8004/health >/dev/null && exit 0; sleep 1; done; echo "tier-b on :8004 did not become healthy in 600 s; refusing to start the TTS engine (see the start-order comment in this unit)" >&2; exit 1'
+ 
+-# 4. The server writes the cached speaker embedding here on first boot.
++# 5. The server writes the cached speaker embedding here on first boot.
+ ExecStartPre=/bin/mkdir -p /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc/speakers
+ 
+-# 5. THE PAGE-CACHE DROP, AND WHY IT IS HERE AND NOT ANYWHERE ELSE.
++# 6. THE PAGE-CACHE DROP, AND WHY IT IS HERE AND NOT ANYWHERE ELSE.
+ #    ADDED IN TASK 07 PART A after this container died of a CUDA-context OOM on
+ #    THREE separate cold starts of the chain -- once in run 1 and twice in a row
+ #    in run 2 -- always at the same place, creating its primary context:
+@@ -359,13 +403,16 @@
+ # broken than one that cannot think.
+ OOMScoreAdjust=0
+ 
+-# Deliberately NOT logging into bench/06: that tree is task 06's measurement
+-# record. Container stdout/stderr goes to the journal --
+-#   journalctl --user -u tts-qwen3-vc -f
+-# and note that with --rm there is no container left to `docker logs` after it
+-# exits.
+-StandardOutput=journal
+-StandardError=journal
++# Still deliberately NOT logging into bench/06 -- that tree is task 06's
++# measurement record -- and, since 2026-09-06, not into the journal either:
++# the container's stdout/stderr goes to the file below, beside the two vLLM
++# units' logs. See WHERE THIS UNIT LOGS, above ExecStartPre 1.
++#   tail -f ~/.local/state/hexapod/log/tts-qwen3-vc.log
++# systemd's own lines about the unit are still in
++# `journalctl --user -u tts-qwen3-vc -f`, and with --rm there is still no
++# container left to `docker logs` after it exits.
++StandardOutput=append:%h/.local/state/hexapod/log/tts-qwen3-vc.log
++StandardError=append:%h/.local/state/hexapod/log/tts-qwen3-vc.log
+ 
+ [Install]
+ WantedBy=default.target

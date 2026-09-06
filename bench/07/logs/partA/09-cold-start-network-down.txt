@@ -1,0 +1,396 @@
+# Task 07 Part A, step 3b: COLD START OF THE CHAIN WITH THE NETWORK DOWN.
+#
+# All three units are stopped (08-stop-reverse.txt), the ports are free and the
+# GPU holds nothing but the desktop. One `systemctl --user start` is given all
+# three unit names; the ordering is left entirely to After= and to the units'
+# own /health ExecStartPre barriers.
+#
+# Interfaces on this box (00-box-before.txt): wlP9s9 (wifi, connected,
+# 10.0.0.44, the only live link) and enP7s7 (ethernet, state `unavailable` --
+# no carrier, nothing plugged in). There is no sudo on this box; every nmcli
+# call below is unprivileged and its verbatim result is recorded either way.
+$ date -Ins
+--- 2026-09-06T01:54:53,508371447+00:00 ---
+2026-09-06T01:54:53,509343496+00:00
+[exit 0]
+
+$ free -h
+--- 2026-09-06T01:54:53,514307503+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       4.7Gi        95Gi        78Mi        22Gi       116Gi
+Swap:           15Gi       2.5Gi        13Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemFree\|MemAvailable\|Cached:\|SwapFree\'\ /proc/meminfo
+--- 2026-09-06T01:54:53,520312614+00:00 ---
+MemFree:        99650756 kB
+MemAvailable:   122643104 kB
+Cached:         23372992 kB
+SwapCached:        29780 kB
+SwapFree:       14176552 kB
+[exit 0]
+
+$ bash -c ss\ -ltnp\ \|\ grep\ -E\ \':8000\|:8004\|:8013\'\ \|\|\ echo\ \'ports\ 8000\,\ 8004\,\ 8013\ free\'
+--- 2026-09-06T01:54:53,527443839+00:00 ---
+ports 8000, 8004, 8013 free
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,used_memory --format=csv
+--- 2026-09-06T01:54:53,551668814+00:00 ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+[exit 0]
+
+===== TAKING THE NETWORK DOWN =====
+$ nmcli -t -f DEVICE\,TYPE\,STATE\,CONNECTION device status
+--- 2026-09-06T01:54:53,577949952+00:00 ---
+wlP9s9:wifi:connected:Trogdor6G
+docker0:bridge:connected (externally):docker0
+lo:loopback:connected (externally):lo
+p2p-dev-wlP9s9:wifi-p2p:disconnected:
+enP7s7:ethernet:unavailable:
+[exit 0]
+
+$ nmcli radio
+--- 2026-09-06T01:54:53,600785821+00:00 ---
+WIFI-HW  WIFI     WWAN-HW  WWAN    
+enabled  enabled  missing  enabled 
+[exit 0]
+
+$ nmcli device disconnect enP7s7
+--- 2026-09-06T01:54:53,617291298+00:00 ---
+Error: Device 'enP7s7' (/org/freedesktop/NetworkManager/Devices/4) disconnecting failed: This device is not active
+Error: not all devices disconnected.
+[exit 6]
+
+$ nmcli device disconnect wlP9s9
+--- 2026-09-06T01:54:53,639783998+00:00 ---
+Error: Timeout 10 sec expired.
+[exit 3]
+
+$ nmcli radio wifi off
+--- 2026-09-06T01:55:04,114551826+00:00 ---
+Error: failed to set Wi-Fi radio: Not authorized to perform this operation
+[exit 1]
+
+$ nmcli -t -f DEVICE\,TYPE\,STATE\,CONNECTION device status
+--- 2026-09-06T01:55:04,138548690+00:00 ---
+wlP9s9:wifi:connected:Trogdor6G
+docker0:bridge:connected (externally):docker0
+lo:loopback:connected (externally):lo
+p2p-dev-wlP9s9:wifi-p2p:disconnected:
+enP7s7:ethernet:unavailable:
+[exit 0]
+
+$ nmcli radio
+--- 2026-09-06T01:55:04,155222328+00:00 ---
+WIFI-HW  WIFI     WWAN-HW  WWAN    
+enabled  enabled  missing  enabled 
+[exit 0]
+
+$ bash -c ip\ -4\ addr\ show\ \|\ grep\ -E\ \'\^\[0-9\]+:\|inet\ \'
+--- 2026-09-06T01:55:04,173244335+00:00 ---
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    inet 127.0.0.1/8 scope host lo
+8: wlP9s9: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    inet 10.0.0.44/24 brd 10.0.0.255 scope global dynamic noprefixroute wlP9s9
+9: docker0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc noqueue state DOWN group default 
+    inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0
+[exit 0]
+
+$ bash -c hostname\ -I\;\ echo\ \'\(end\ of\ addresses\)\'
+--- 2026-09-06T01:55:04,182916508+00:00 ---
+10.0.0.44 172.17.0.1 2001:569:be27:5e00:25f0:aec0:dd10:f331 2001:569:be27:5e00:e110:2a5:e0c2:5f87 2001:569:be27:5e00:31f8:2ce0:99a1:8d10 
+(end of addresses)
+[exit 0]
+
+$ bash -c ping\ -c\ 2\ -W\ 2\ 1.1.1.1\ 2\>\&1\ \|\ tail\ -3
+--- 2026-09-06T01:55:04,190512198+00:00 ---
+--- 1.1.1.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time 1002ms
+rtt min/avg/max/mdev = 12.209/14.509/16.809/2.300 ms
+[exit 0]
+
+$ bash -c getent\ hosts\ huggingface.co\ \|\|\ echo\ \'\(no\ DNS\ answer\ --\ resolution\ is\ down\)\'
+--- 2026-09-06T01:55:05,215073360+00:00 ---
+2600:9000:26cc:b600:17:b174:6d00:93a1 huggingface.co
+2600:9000:26cc:e200:17:b174:6d00:93a1 huggingface.co
+2600:9000:26cc:7a00:17:b174:6d00:93a1 huggingface.co
+2600:9000:26cc:e400:17:b174:6d00:93a1 huggingface.co
+2600:9000:26cc:9400:17:b174:6d00:93a1 huggingface.co
+2600:9000:26cc:3c00:17:b174:6d00:93a1 huggingface.co
+2600:9000:26cc:ce00:17:b174:6d00:93a1 huggingface.co
+2600:9000:26cc:8a00:17:b174:6d00:93a1 huggingface.co
+[exit 0]
+
+===== THE COLD START =====
+$ date -Ins
+--- 2026-09-06T01:55:05,237257916+00:00 ---
+2026-09-06T01:55:05,238737934+00:00
+[exit 0]
+
+t0 epoch = 1788659705  (the single start command below)
+$ bash -c $'systemctl --user start tier-a-vllm tier-b-vllm tts-qwen3-vc >>/home/ryan/Repos/Hexapod/bench/07/logs/partA/09-systemctl-start.txt 2>&1 &\n             echo "one start command issued for all three units, backgrounded as pid $!"'
+--- 2026-09-06T01:55:05,243669780+00:00 ---
+one start command issued for all three units, backgrounded as pid 807579
+[exit 0]
+
+$ bash /home/ryan/Repos/Hexapod/bench/07/logs/partA/wait_health.sh 8000 1788659705 tier-a 480
+--- 2026-09-06T01:55:05,249782636+00:00 ---
+tier-a: /health 200 on :8000 at 2026-09-06T01:58:05+00:00, t+180 s from t0
+[exit 0]
+
+$ bash /home/ryan/Repos/Hexapod/bench/07/logs/partA/wait_health.sh 8004 1788659705 tier-b 300
+--- 2026-09-06T01:58:05,456878142+00:00 ---
+tier-b: /health 200 on :8004 at 2026-09-06T01:59:50+00:00, t+285 s from t0
+[exit 0]
+
+$ bash /home/ryan/Repos/Hexapod/bench/07/logs/partA/wait_health.sh 8013 1788659705 tts 200
+--- 2026-09-06T01:59:50,188212159+00:00 ---
+tts: /health 200 on :8013 at 2026-09-06T02:00:50+00:00, t+345 s from t0
+[exit 0]
+
+TOTAL from the single start command to the last /health 200: 345 s
+$ date -Ins
+--- 2026-09-06T02:00:50,668947746+00:00 ---
+2026-09-06T02:00:50,670367572+00:00
+[exit 0]
+
+===== RESTORING THE NETWORK =====
+--- 2026-09-06T02:00:50,673912744+00:00 ---
+$ nmcli radio wifi on
+--- 2026-09-06T02:00:50,676499275+00:00 ---
+Error: failed to set Wi-Fi radio: Not authorized to perform this operation
+[exit 1]
+
+$ nmcli device connect wlP9s9
+--- 2026-09-06T02:00:50,701980076+00:00 ---
+Error: Device activation failed: Timeout was reached
+[exit 4]
+
+$ nmcli -t -f DEVICE\,TYPE\,STATE\,CONNECTION device status
+--- 2026-09-06T02:01:15,733426337+00:00 ---
+wlP9s9:wifi:connected:Trogdor6G
+docker0:bridge:connected (externally):docker0
+lo:loopback:connected (externally):lo
+p2p-dev-wlP9s9:wifi-p2p:disconnected:
+enP7s7:ethernet:unavailable:
+veth2524472:ethernet:unmanaged:
+[exit 0]
+
+$ bash -c hostname\ -I
+--- 2026-09-06T02:01:15,751687144+00:00 ---
+10.0.0.44 172.17.0.1 2001:569:be27:5e00:25f0:aec0:dd10:f331 2001:569:be27:5e00:e110:2a5:e0c2:5f87 2001:569:be27:5e00:31f8:2ce0:99a1:8d10 
+[exit 0]
+
+$ bash -c ping\ -c\ 3\ -W\ 2\ 1.1.1.1\ 2\>\&1\ \|\ tail\ -3
+--- 2026-09-06T02:01:15,759437490+00:00 ---
+--- 1.1.1.1 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2004ms
+rtt min/avg/max/mdev = 11.467/22.141/27.728/7.550 ms
+[exit 0]
+
+$ bash -c getent\ hosts\ huggingface.co\ \|\|\ echo\ \'\(no\ DNS\ answer\)\'
+--- 2026-09-06T02:01:17,784440485+00:00 ---
+2600:9000:26cc:3e00:17:b174:6d00:93a1 huggingface.co
+2600:9000:26cc:4400:17:b174:6d00:93a1 huggingface.co
+2600:9000:26cc:ce00:17:b174:6d00:93a1 huggingface.co
+2600:9000:26cc:6c00:17:b174:6d00:93a1 huggingface.co
+2600:9000:26cc:b400:17:b174:6d00:93a1 huggingface.co
+2600:9000:26cc:e800:17:b174:6d00:93a1 huggingface.co
+2600:9000:26cc:5c00:17:b174:6d00:93a1 huggingface.co
+2600:9000:26cc:da00:17:b174:6d00:93a1 huggingface.co
+[exit 0]
+
+===== STATE WITH ALL THREE UP =====
+$ bash -c systemctl\ --user\ is-active\ tier-a-vllm\ tier-b-vllm\ tts-qwen3-vc\;\ true
+--- 2026-09-06T02:01:17,807472242+00:00 ---
+active
+active
+active
+[exit 0]
+
+$ bash -c systemctl\ --user\ show\ tier-a-vllm\ tier-b-vllm\ tts-qwen3-vc\ -p\ Names\ -p\ MainPID\ -p\ ActiveState\ -p\ SubState\ -p\ NRestarts\ -p\ ExecMainStartTimestamp
+--- 2026-09-06T02:01:17,819100657+00:00 ---
+MainPID=807585
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 01:55:05 UTC
+Names=tier-a-vllm.service
+ActiveState=active
+SubState=running
+
+MainPID=810003
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 01:58:05 UTC
+Names=tier-b-vllm.service
+ActiveState=active
+SubState=running
+
+MainPID=812133
+NRestarts=1
+ExecMainStartTimestamp=Sun 2026-09-06 02:00:11 UTC
+Names=tts-qwen3-vc.service
+ActiveState=active
+SubState=running
+[exit 0]
+
+$ bash -c ss\ -ltnp\ \|\ grep\ -E\ \':8000\|:8004\|:8013\'
+--- 2026-09-06T02:01:17,835397014+00:00 ---
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*    users:(("vllm",pid=810003,fd=43))           
+LISTEN 0      2048                                  127.0.0.1:8000       0.0.0.0:*    users:(("vllm",pid=807585,fd=43))           
+LISTEN 0      4096                                  127.0.0.1:8013       0.0.0.0:*                                                
+[exit 0]
+
+$ bash -c for\ p\ in\ 8000\ 8004\ 8013\;\ do\ printf\ \'%s\ \'\ \$p\;\ curl\ -s\ -o\ /dev/null\ -w\ \'%\{http_code\}\\n\'\ -m\ 5\ http://127.0.0.1:\$p/health\;\ done
+--- 2026-09-06T02:01:17,861899992+00:00 ---
+8000 200
+8004 200
+8013 200
+[exit 0]
+
+$ free -h
+--- 2026-09-06T02:01:17,887739192+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        98Gi       1.9Gi       265Mi        22Gi        23Gi
+Swap:           15Gi       6.1Gi       9.9Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemTotal\|MemFree\|MemAvailable\|Cached:\|SwapTotal\|SwapFree\'\ /proc/meminfo
+--- 2026-09-06T02:01:17,895644258+00:00 ---
+MemTotal:       127535016 kB
+MemFree:         2032404 kB
+MemAvailable:   24188120 kB
+Cached:         23380028 kB
+SwapCached:       380084 kB
+SwapTotal:      16777212 kB
+SwapFree:       10407360 kB
+[exit 0]
+
+$ nvidia-smi
+--- 2026-09-06T02:01:17,902566475+00:00 ---
+Sun Sep  6 02:01:17 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   42C    P0             10W /  N/A  | Not Supported          |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A           40974      G   /usr/lib/xorg/Xorg                      163MiB |
+|    0   N/A  N/A           41064      G   /usr/bin/gnome-shell                     18MiB |
+|    0   N/A  N/A           42621    C+G   ...c/gnome-remote-desktop-daemon        449MiB |
+|    0   N/A  N/A          807846      C   VLLM::EngineCore                      58057MiB |
+|    0   N/A  N/A          810291      C   VLLM::EngineCore                      21536MiB |
+|    0   N/A  N/A          812178      C   python3                                5615MiB |
++-----------------------------------------------------------------------------------------+
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,used_memory --format=csv
+--- 2026-09-06T02:01:17,949851032+00:00 ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+807846, 58057 MiB
+810291, 21536 MiB
+812178, 5615 MiB
+[exit 0]
+
+$ bash -c sg\ docker\ -c\ \'docker\ ps\ --format\ \"\{\{.Names\}\}\ \{\{.Status\}\}\ \{\{.Image\}\}\ \{\{.Ports\}\}\"\'
+--- 2026-09-06T02:01:17,974788247+00:00 ---
+qwen3-tts-vc Up About a minute faster-qwen3-tts-dgx-spark:local-u026 127.0.0.1:8013->8000/tcp
+[exit 0]
+
+$ bash -c journalctl\ --user\ -u\ tier-a-vllm\ -u\ tier-b-vllm\ -u\ tts-qwen3-vc\ --since\ \'-15\ min\'\ --no-pager\ \|\ tail\ -60
+--- 2026-09-06T02:01:18,001218297+00:00 ---
+Sep 06 01:59:55 gx10-1 sg[811644]:     return func(*args, **kwargs)
+Sep 06 01:59:55 gx10-1 sg[811644]:            ^^^^^^^^^^^^^^^^^^^^^
+Sep 06 01:59:55 gx10-1 sg[811644]:   File "/opt/venv/lib/python3.12/site-packages/transformers/modeling_utils.py", line 5048, in from_pretrained
+Sep 06 01:59:55 gx10-1 sg[811644]:     ) = cls._load_pretrained_model(
+Sep 06 01:59:55 gx10-1 sg[811644]:         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Sep 06 01:59:55 gx10-1 sg[811644]:   File "/opt/venv/lib/python3.12/site-packages/transformers/modeling_utils.py", line 5432, in _load_pretrained_model
+Sep 06 01:59:55 gx10-1 sg[811644]:     caching_allocator_warmup(model, expanded_device_map, hf_quantizer)
+Sep 06 01:59:55 gx10-1 sg[811644]:   File "/opt/venv/lib/python3.12/site-packages/transformers/modeling_utils.py", line 6090, in caching_allocator_warmup
+Sep 06 01:59:55 gx10-1 sg[811644]:     device_memory = torch_accelerator_module.mem_get_info(index)[0]
+Sep 06 01:59:55 gx10-1 sg[811644]:                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Sep 06 01:59:55 gx10-1 sg[811644]:   File "/opt/venv/lib/python3.12/site-packages/torch/cuda/memory.py", line 863, in mem_get_info
+Sep 06 01:59:55 gx10-1 sg[811644]:     return torch.cuda.cudart().cudaMemGetInfo(device)
+Sep 06 01:59:55 gx10-1 sg[811644]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Sep 06 01:59:55 gx10-1 sg[811644]: torch.AcceleratorError: CUDA error: out of memory
+Sep 06 01:59:55 gx10-1 sg[811644]: Search for `cudaErrorMemoryAllocation' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+Sep 06 01:59:55 gx10-1 sg[811644]: The CUDA driver logged these messages, which may provide useful details:
+Sep 06 01:59:55 gx10-1 sg[811644]: Returning 2 (CUDA_ERROR_OUT_OF_MEMORY) from cuDevicePrimaryCtxRetain
+Sep 06 01:59:56 gx10-1 sg[811638]: user 'ryan' (login 'ryan' on ???) returned to group 'ryan'
+Sep 06 01:59:56 gx10-1 systemd[3720]: tts-qwen3-vc.service: Main process exited, code=exited, status=1/FAILURE
+Sep 06 01:59:56 gx10-1 systemd[3720]: tts-qwen3-vc.service: Failed with result 'exit-code'.
+Sep 06 02:00:11 gx10-1 systemd[3720]: tts-qwen3-vc.service: Scheduled restart job, restart counter is at 1.
+Sep 06 02:00:11 gx10-1 systemd[3720]: Starting tts-qwen3-vc.service - TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013 (Hexapod)...
+Sep 06 02:00:11 gx10-1 sg[812097]: user 'ryan' (login 'ryan' on ???) switched to group 'docker'
+Sep 06 02:00:11 gx10-1 sg[812099]: Error response from daemon: No such container: qwen3-tts-vc
+Sep 06 02:00:11 gx10-1 sg[812097]: user 'ryan' (login 'ryan' on ???) returned to group 'ryan'
+Sep 06 02:00:11 gx10-1 sg[812110]: user 'ryan' (login 'ryan' on ???) switched to group 'docker'
+Sep 06 02:00:11 gx10-1 sg[812110]: user 'ryan' (login 'ryan' on ???) returned to group 'ryan'
+Sep 06 02:00:11 gx10-1 systemd[3720]: Started tts-qwen3-vc.service - TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013 (Hexapod).
+Sep 06 02:00:11 gx10-1 sg[812133]: user 'ryan' (login 'ryan' on ???) switched to group 'docker'
+Sep 06 02:00:12 gx10-1 sg[812136]: INFO:openai_server:Loaded 1 voice(s) from /config/voices.json
+Sep 06 02:00:12 gx10-1 sg[812136]: INFO:openai_server:Loading model /hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3 on cuda …
+Sep 06 02:00:12 gx10-1 sg[812136]: INFO:faster_qwen3_tts.model:Loading Qwen3-TTS model: /hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3
+Sep 06 02:00:14 gx10-1 sg[812136]: `torch_dtype` is deprecated! Use `dtype` instead!
+Sep 06 02:00:14 gx10-1 sg[812136]: INFO:qwen_tts.core.models.configuration_qwen3_tts:talker_config is None. Initializing talker model with default values
+Sep 06 02:00:14 gx10-1 sg[812136]: INFO:qwen_tts.core.models.configuration_qwen3_tts:speaker_encoder_config is None. Initializing talker model with default values
+Sep 06 02:00:14 gx10-1 sg[812136]: INFO:qwen_tts.core.models.configuration_qwen3_tts:code_predictor_config is None. Initializing code_predictor model with default values
+Sep 06 02:00:14 gx10-1 sg[812136]: INFO:qwen_tts.core.models.configuration_qwen3_tts:code_predictor_config is None. Initializing code_predictor model with default values
+Sep 06 02:00:39 gx10-1 sg[812136]: INFO:qwen_tts.core.tokenizer_12hz.configuration_qwen3_tts_tokenizer_v2:encoder_config is None. Initializing encoder with default values
+Sep 06 02:00:39 gx10-1 sg[812136]: INFO:qwen_tts.core.tokenizer_12hz.configuration_qwen3_tts_tokenizer_v2:decoder_config is None. Initializing decoder with default values
+Sep 06 02:00:40 gx10-1 sg[812136]: INFO:faster_qwen3_tts.model:Building CUDA graphs...
+Sep 06 02:00:40 gx10-1 sg[812136]: INFO:faster_qwen3_tts.model:CUDA graphs initialized (will capture on first run)
+Sep 06 02:00:40 gx10-1 sg[812136]: WARNING:faster_qwen3_tts.model:Could not infer sample rate from base model; defaulting to 24000 Hz.
+Sep 06 02:00:40 gx10-1 sg[812136]: INFO:openai_server:Model ready. Sample rate: 24000 Hz
+Sep 06 02:00:40 gx10-1 sg[812136]: INFO:openai_server:Server listening on http://0.0.0.0:8000
+Sep 06 02:00:40 gx10-1 sg[812136]: INFO:     Started server process [1]
+Sep 06 02:00:40 gx10-1 sg[812136]: INFO:     Waiting for application startup.
+Sep 06 02:00:40 gx10-1 sg[812136]: INFO:__main__:Warming up CUDA graphs (first request will be fast)...
+Sep 06 02:00:43 gx10-1 sg[812136]: INFO:faster_qwen3_tts.model:Warming up CUDA graphs...
+Sep 06 02:00:44 gx10-1 sg[812136]: INFO:faster_qwen3_tts.model:CUDA graphs captured and ready
+Sep 06 02:00:50 gx10-1 sg[812136]: INFO:__main__:CUDA warmup complete — server ready.
+Sep 06 02:00:50 gx10-1 sg[812136]: INFO:     Application startup complete.
+Sep 06 02:00:50 gx10-1 sg[812136]: INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+Sep 06 02:00:50 gx10-1 sg[812136]: Warming up predictor (3 runs)...
+Sep 06 02:00:50 gx10-1 sg[812136]: Capturing CUDA graph for predictor...
+Sep 06 02:00:50 gx10-1 sg[812136]: CUDA graph captured!
+Sep 06 02:00:50 gx10-1 sg[812136]: Warming up talker graph (3 runs)...
+Sep 06 02:00:50 gx10-1 sg[812136]: Capturing CUDA graph for talker decode...
+Sep 06 02:00:50 gx10-1 sg[812136]: Talker CUDA graph captured!
+Sep 06 02:00:50 gx10-1 sg[812136]: INFO:     172.17.0.1:57362 - "GET /health HTTP/1.1" 200 OK
+Sep 06 02:01:17 gx10-1 sg[812136]: INFO:     172.17.0.1:46096 - "GET /health HTTP/1.1" 200 OK
+[exit 0]
+
+$ bash -c grep\ -nE\ \'Available\ KV\ cache\ memory\|GPU\ KV\ cache\ size\|init\ engine\'\ /home/ryan/Repos/Hexapod/bench/01/logs/vllm-systemd.log\ \|\ tail\ -4
+--- 2026-09-06T02:01:18,030475438+00:00 ---
+67:(EngineCore pid=797848) INFO 09-06 01:46:10 [core.py:347] init engine (profile, create kv cache, warmup model) took 54.48 s (compilation: 8.46 s)
+184:(EngineCore pid=807846) INFO 09-06 01:57:47 [gpu_worker.py:578] Available KV cache memory: 34.12 GiB
+186:(EngineCore pid=807846) INFO 09-06 01:57:47 [kv_cache_utils.py:1869] GPU KV cache size: 972,117 tokens, Maximum concurrency for 65,536 tokens per request: 14.83x
+202:(EngineCore pid=807846) INFO 09-06 01:57:51 [core.py:347] init engine (profile, create kv cache, warmup model) took 18.17 s (compilation: 8.38 s)
+[exit 0]
+
+$ bash -c grep\ -nE\ \'Available\ KV\ cache\ memory\|GPU\ KV\ cache\ size\|init\ engine\'\ /home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log\ \|\ tail\ -4
+--- 2026-09-06T02:01:18,038615688+00:00 ---
+61:(EngineCore pid=801369) INFO 09-06 01:48:24 [core.py:347] init engine (profile, create kv cache, warmup model) took 11.79 s (compilation: 4.64 s)
+173:(EngineCore pid=810291) INFO 09-06 01:59:33 [gpu_worker.py:578] Available KV cache memory: 11.94 GiB
+175:(EngineCore pid=810291) INFO 09-06 01:59:33 [kv_cache_utils.py:1869] GPU KV cache size: 319,056 tokens, Maximum concurrency for 16,384 tokens per request: 19.47x
+190:(EngineCore pid=810291) INFO 09-06 01:59:36 [core.py:347] init engine (profile, create kv cache, warmup model) took 11.31 s (compilation: 4.72 s)
+[exit 0]
+
+$ date -Ins
+--- 2026-09-06T02:01:18,045987474+00:00 ---
+2026-09-06T02:01:18,047125827+00:00
+[exit 0]
+

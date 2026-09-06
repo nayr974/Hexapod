@@ -1,0 +1,123 @@
+$ date -Ins
+--- 2026-09-06T02:11:23,306683697+00:00 ---
+2026-09-06T02:11:23,307625522+00:00
+[exit 0]
+
+$ systemctl --user stop tts-qwen3-vc
+--- 2026-09-06T02:11:23,312138136+00:00 ---
+[exit 0]
+
+$ systemctl --user stop tier-b-vllm
+--- 2026-09-06T02:11:25,182038372+00:00 ---
+[exit 0]
+
+$ systemctl --user stop tier-a-vllm
+--- 2026-09-06T02:11:26,741984486+00:00 ---
+[exit 0]
+
+$ bash -c systemctl\ --user\ is-active\ tier-a-vllm\ tier-b-vllm\ tts-qwen3-vc\;\ true
+--- 2026-09-06T02:11:28,363036758+00:00 ---
+inactive
+inactive
+inactive
+[exit 0]
+
+$ bash -c ss\ -ltnp\ \|\ grep\ -E\ \':8000\|:8004\|:8013\'\ \|\|\ echo\ \'ports\ free\'
+--- 2026-09-06T02:11:28,380453532+00:00 ---
+ports free
+[exit 0]
+
+$ free -h
+--- 2026-09-06T02:11:28,406115533+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       4.6Gi        98Gi        78Mi        19Gi       117Gi
+Swap:           15Gi       2.6Gi        13Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemFree\|MemAvailable\|Cached:\|SwapFree\'\ /proc/meminfo
+--- 2026-09-06T02:11:28,412572933+00:00 ---
+MemFree:        103562340 kB
+MemAvailable:   122690300 kB
+Cached:         19579108 kB
+SwapCached:        95208 kB
+SwapFree:       14030948 kB
+[exit 0]
+
+memsample.sh pid 822308 -> /home/ryan/Repos/Hexapod/bench/07/logs/partA/11-memfree-run3.tsv
+$ date -Ins
+--- 2026-09-06T02:11:28,421434113+00:00 ---
+2026-09-06T02:11:28,422464994+00:00
+[exit 0]
+
+t0 epoch = 1788660688
+$ bash -c $'systemctl --user start tier-a-vllm tier-b-vllm tts-qwen3-vc >>/home/ryan/Repos/Hexapod/bench/07/logs/partA/11-systemctl-start.txt 2>&1 &\n             echo "one start command issued for all three units"'
+--- 2026-09-06T02:11:28,428782346+00:00 ---
+one start command issued for all three units
+[exit 0]
+
+$ bash /home/ryan/Repos/Hexapod/bench/07/logs/partA/wait_health.sh 8000 1788660688 tier-a 480
+--- 2026-09-06T02:11:28,435453666+00:00 ---
+tier-a: /health 200 on :8000 at 2026-09-06T02:14:26+00:00, t+178 s from t0
+[exit 0]
+
+$ bash /home/ryan/Repos/Hexapod/bench/07/logs/partA/wait_health.sh 8004 1788660688 tier-b 300
+--- 2026-09-06T02:14:26,624993947+00:00 ---
+tier-b: /health 200 on :8004 at 2026-09-06T02:16:02+00:00, t+274 s from t0
+[exit 0]
+
+$ bash /home/ryan/Repos/Hexapod/bench/07/logs/partA/wait_health.sh 8013 1788660688 tts 240
+--- 2026-09-06T02:16:02,298672814+00:00 ---
+tts: /health 200 on :8013 at 2026-09-06T02:16:38+00:00, t+310 s from t0
+[exit 0]
+
+PER-ENGINE, from the single start command:
+  tier-a  /health 200 at t+178 s
+  tier-b  /health 200 at t+274 s
+  tts     /health 200 at t+310 s
+TOTAL: 310 s
+$ bash -c systemctl\ --user\ show\ tts-qwen3-vc\ -p\ NRestarts\ -p\ MainPID\ -p\ ActiveState
+--- 2026-09-06T02:16:43,579694731+00:00 ---
+MainPID=827207
+NRestarts=0
+ActiveState=active
+[exit 0]
+
+$ bash -c for\ p\ in\ 8000\ 8004\ 8013\;\ do\ printf\ \'%s\ \'\ \$p\;\ curl\ -s\ -o\ /dev/null\ -w\ \'%\{http_code\}\\n\'\ -m\ 5\ http://127.0.0.1:\$p/health\;\ done
+--- 2026-09-06T02:16:43,590892778+00:00 ---
+8000 200
+8004 200
+8013 200
+[exit 0]
+
+$ free -h
+--- 2026-09-06T02:16:43,612793414+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       100Gi        14Gi       270Mi       7.8Gi        20Gi
+Swap:           15Gi       2.6Gi        13Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemTotal\|MemFree\|MemAvailable\|Cached:\|SwapTotal\|SwapFree\'\ /proc/meminfo
+--- 2026-09-06T02:16:43,619769454+00:00 ---
+MemTotal:       127535016 kB
+MemFree:        14984396 kB
+MemAvailable:   21910080 kB
+Cached:          7573756 kB
+SwapCached:        94128 kB
+SwapTotal:      16777212 kB
+SwapFree:       14030828 kB
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,used_memory --format=csv
+--- 2026-09-06T02:16:43,626393719+00:00 ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+822654, 57993 MiB
+825695, 20912 MiB
+827254, 5605 MiB
+[exit 0]
+
+$ date -Ins
+--- 2026-09-06T02:16:43,651250647+00:00 ---
+2026-09-06T02:16:43,652214904+00:00
+[exit 0]
+

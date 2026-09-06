@@ -1,0 +1,73 @@
+### free -h before
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        67Gi       8.1Gi       162Mi        47Gi        54Gi
+Swap:           15Gi       2.4Gi        13Gi
+
+### date
+2026-09-06T01:46:28+00:00
+
+$ uv run deploy/gen-models-lock.py --write-back -v
+note: cross-check: 6 sha256-shaped strings in the prose, every recorded manifest hash found among them
+  new                1,570 B     0.00 s   0.00 GB/s  tier-a/.gitattributes
+  new                6,751 B     0.00 s   0.00 GB/s  tier-a/README.md
+  new                9,993 B     0.00 s   0.01 GB/s  tier-a/chat_template.jinja
+  new               22,564 B     0.00 s   0.02 GB/s  tier-a/config.json
+  new                  214 B     0.00 s   0.00 GB/s  tier-a/generation_config.json
+  new       22,568,192,096 B    10.12 s   2.23 GB/s  tier-a/model.safetensors
+  new              164,371 B     0.00 s   0.05 GB/s  tier-a/model.safetensors.index.json
+  new          849,400,392 B     0.53 s   1.61 GB/s  tier-a/model_mtp.safetensors
+  new                  390 B     0.00 s   0.00 GB/s  tier-a/preprocessor_config.json
+  new           19,989,325 B     0.01 s   1.50 GB/s  tier-a/tokenizer.json
+  new                1,047 B     0.00 s   0.00 GB/s  tier-a/tokenizer_config.json
+  new                  385 B     0.00 s   0.00 GB/s  tier-a/video_preprocessor_config.json
+  new            6,722,759 B     0.01 s   1.31 GB/s  tier-a/vocab.json
+  new                1,570 B     0.00 s   0.00 GB/s  tier-b/.gitattributes
+  new               11,544 B     0.00 s   0.01 GB/s  tier-b/LICENSE
+  new               77,661 B     0.00 s   0.05 GB/s  tier-b/README.md
+  new                7,756 B     0.00 s   0.01 GB/s  tier-b/chat_template.jinja
+  new                3,161 B     0.00 s   0.00 GB/s  tier-b/config.json
+  new            3,353,259 B     0.00 s   1.03 GB/s  tier-b/merges.txt
+  new        5,329,398,688 B     3.56 s   1.50 GB/s  tier-b/model.safetensors-00001-of-00002.safetensors
+  new        3,990,429,408 B     2.69 s   1.48 GB/s  tier-b/model.safetensors-00002-of-00002.safetensors
+  new               76,196 B     0.00 s   0.03 GB/s  tier-b/model.safetensors.index.json
+  new                  390 B     0.00 s   0.00 GB/s  tier-b/preprocessor_config.json
+  new           12,807,982 B     0.01 s   1.23 GB/s  tier-b/tokenizer.json
+  new               16,710 B     0.00 s   0.01 GB/s  tier-b/tokenizer_config.json
+  new                  385 B     0.00 s   0.00 GB/s  tier-b/video_preprocessor_config.json
+  new            6,722,759 B     0.01 s   1.21 GB/s  tier-b/vocab.json
+  new                1,519 B     0.00 s   0.00 GB/s  tts-base/.gitattributes
+  new               57,817 B     0.00 s   0.06 GB/s  tts-base/README.md
+  new                4,494 B     0.00 s   0.01 GB/s  tts-base/config.json
+  new                  245 B     0.00 s   0.00 GB/s  tts-base/generation_config.json
+  new            1,671,839 B     0.00 s   1.12 GB/s  tts-base/merges.txt
+  verified   3,857,413,744 B     1.90 s   2.03 GB/s  tts-base/model.safetensors
+  new                  127 B     0.00 s   0.00 GB/s  tts-base/preprocessor_config.json
+  new                2,336 B     0.00 s   0.00 GB/s  tts-base/speech_tokenizer/config.json
+  new                   76 B     0.00 s   0.00 GB/s  tts-base/speech_tokenizer/configuration.json
+  new          682,293,092 B     0.38 s   1.77 GB/s  tts-base/speech_tokenizer/model.safetensors
+  new                  234 B     0.00 s   0.00 GB/s  tts-base/speech_tokenizer/preprocessor_config.json
+  new                7,344 B     0.00 s   0.01 GB/s  tts-base/tokenizer_config.json
+  new            2,776,833 B     0.00 s   1.19 GB/s  tts-base/vocab.json
+  new                1,519 B     0.00 s   0.00 GB/s  tts-tokenizer/.gitattributes
+  new                3,482 B     0.00 s   0.00 GB/s  tts-tokenizer/README.md
+  new                2,336 B     0.00 s   0.00 GB/s  tts-tokenizer/config.json
+  new                   76 B     0.00 s   0.00 GB/s  tts-tokenizer/configuration.json
+  verified     682,293,092 B     0.52 s   1.32 GB/s  tts-tokenizer/model.safetensors
+  new                  234 B     0.00 s   0.00 GB/s  tts-tokenizer/preprocessor_config.json
+  verified           7,263 B     0.00 s   0.00 GB/s  tts-config/run_server.py
+  verified         464,684 B     0.00 s   0.28 GB/s  tts-config/voice.wav
+  new                  349 B     0.00 s   0.00 GB/s  tts-config/voices.json
+wrote /home/ryan/Repos/Hexapod/deploy/models.lock (49 files)
+  cross-check: 6 sha256-shaped strings in the prose, every recorded manifest hash found among them
+  hashed 49 files, 38,014,422,061 B (35.40 GiB) in 19.80 s wall = 1.92 GB/s
+  models.md: filled the tier-a 'Files + sha256' cell
+  models.md: filled the tier-b 'Files + sha256' cell
+TOTAL wall 19.87 s  user 15.40  sys 2.79
+exit=0
+
+### free -h after
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        66Gi       4.8Gi       162Mi        51Gi        55Gi
+Swap:           15Gi       2.4Gi        13Gi
+
+2026-09-06T01:46:48+00:00

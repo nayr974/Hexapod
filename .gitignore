@@ -4,3 +4,12 @@
 .venv/
 __pycache__/
 *.pyc
+
+# task 07 Part C: the uv workspace and its test/lint caches.
+# uv.lock is NOT ignored -- it is the pin that makes `uv sync` reproducible,
+# so it is committed. See pyproject.toml's [tool.uv.workspace].
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/

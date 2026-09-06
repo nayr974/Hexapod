@@ -1,0 +1,18 @@
+2026-09-06T02:01:44+00:00
+--- ip -br addr ---
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+enP7s7           DOWN           
+wlP9s9           UP             10.0.0.44/24 2001:569:be27:5e00:25f0:aec0:dd10:f331/64 2001:569:be27:5e00:e110:2a5:e0c2:5f87/64 2001:569:be27:5e00:31f8:2ce0:99a1:8d10/64 fe80::f982:df93:c384:8b2b/64 
+docker0          UP             172.17.0.1/16 fe80::9c27:d9ff:fe65:e889/64 
+veth2524472@if2  UP             fe80::501b:caff:fe21:a256/64 
+--- ip route ---
+default via 10.0.0.1 dev wlP9s9 proto dhcp src 10.0.0.44 metric 600 
+10.0.0.0/24 dev wlP9s9 proto kernel scope link src 10.0.0.44 metric 600 
+172.17.0.0/16 dev docker0 proto kernel scope link src 172.17.0.1 
+--- nmcli device status ---
+wlP9s9:wifi:connected:Trogdor6G
+docker0:bridge:connected (externally):docker0
+lo:loopback:connected (externally):lo
+p2p-dev-wlP9s9:wifi-p2p:disconnected:
+enP7s7:ethernet:unavailable:
+veth2524472:ethernet:unmanaged:

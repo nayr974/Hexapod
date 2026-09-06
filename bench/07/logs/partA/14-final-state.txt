@@ -1,0 +1,190 @@
+# Task 07 Part A, step 5: the root-owned speaker embedding, and the final state.
+#
+# THE WART, confirmed. deploy/tts-qwen3-vc.service's own header predicted it:
+# the container runs as root, /config is a rw bind mount of a repo directory,
+# and the server writes the computed speaker embedding there on first boot.
+# It did, at 2026-09-06T01:52:40Z:
+#   INFO:openai_server:Saved speaker embedding to /config/speakers/ref_voice.pt
+# leaving deploy/tts-qwen3-vc/speakers/ref_voice.pt owned by root:root, 37,045 B
+# -- the same size task 06 recorded. Ownership is handed back the way task 06
+# did it, with a throwaway alpine:3 container, because this session has no sudo.
+$ bash -c ls\ -la\ deploy/tts-qwen3-vc/speakers/
+--- 2026-09-06T02:22:40,615352555+00:00 ---
+total 48
+drwxrwxr-x 2 ryan ryan  4096 Sep  6 01:52 .
+drwxrwxr-x 3 ryan ryan  4096 Sep  6 00:55 ..
+-rw-rw-r-- 1 ryan ryan     0 Sep  5 23:13 .gitkeep
+-rw-r--r-- 1 root root 37045 Sep  6 01:52 ref_voice.pt
+[exit 0]
+
+$ bash -c sg\ docker\ -c\ \'docker\ run\ --rm\ -v\ /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc/speakers:/w\ alpine:3\ chown\ -R\ 1000:1000\ /w\'
+--- 2026-09-06T02:22:40,624083622+00:00 ---
+[exit 0]
+
+$ bash -c ls\ -la\ deploy/tts-qwen3-vc/speakers/
+--- 2026-09-06T02:22:40,882121534+00:00 ---
+total 48
+drwxrwxr-x 2 ryan ryan  4096 Sep  6 01:52 .
+drwxrwxr-x 3 ryan ryan  4096 Sep  6 00:55 ..
+-rw-rw-r-- 1 ryan ryan     0 Sep  5 23:13 .gitkeep
+-rw-r--r-- 1 ryan ryan 37045 Sep  6 01:52 ref_voice.pt
+[exit 0]
+
+$ bash -c sha256sum\ deploy/tts-qwen3-vc/speakers/ref_voice.pt
+--- 2026-09-06T02:22:40,888746759+00:00 ---
+00fa8b552d54822b99216e6424cb42601891e02758de2e7d122b59cb0058be63  deploy/tts-qwen3-vc/speakers/ref_voice.pt
+[exit 0]
+
+===== THE STATE PART A LEAVES THE BOX IN =====
+$ date -Ins
+--- 2026-09-06T02:22:50,458964910+00:00 ---
+2026-09-06T02:22:50,459959423+00:00
+[exit 0]
+
+$ loginctl show-user ryan
+--- 2026-09-06T02:22:50,465187414+00:00 ---
+UID=1000
+GID=1000
+Name=ryan
+Timestamp=Fri 2026-09-04 05:31:05 UTC
+TimestampMonotonic=18808033
+RuntimePath=/run/user/1000
+Service=user@1000.service
+Slice=user-1000.slice
+Display=6
+State=active
+Sessions=384 336 6
+IdleHint=no
+IdleSinceHint=0
+IdleSinceHintMonotonic=0
+Linger=yes
+[exit 0]
+
+$ bash -c systemctl\ --user\ show\ tier-a-vllm\ tier-b-vllm\ tts-qwen3-vc\ -p\ Names\ -p\ MainPID\ -p\ ActiveState\ -p\ SubState\ -p\ NRestarts\ -p\ ExecMainStartTimestamp
+--- 2026-09-06T02:22:50,496141789+00:00 ---
+MainPID=828526
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 02:17:41 UTC
+Names=tier-a-vllm.service
+ActiveState=active
+SubState=running
+
+MainPID=825360
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 02:14:26 UTC
+Names=tier-b-vllm.service
+ActiveState=active
+SubState=running
+
+MainPID=827207
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 02:16:02 UTC
+Names=tts-qwen3-vc.service
+ActiveState=active
+SubState=running
+[exit 0]
+
+$ bash -c systemctl\ --user\ list-unit-files\ \'tier-\*\'\ \'tts-\*\'
+--- 2026-09-06T02:22:50,508884637+00:00 ---
+UNIT FILE            STATE    PRESET
+tier-a-vllm.service  disabled enabled
+tier-b-vllm.service  disabled enabled
+tts-qwen3-vc.service disabled enabled
+
+3 unit files listed.
+[exit 0]
+
+$ bash -c ss\ -ltnp\ \|\ grep\ -E\ \':8000\|:8004\|:8013\'
+--- 2026-09-06T02:22:50,519727323+00:00 ---
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*    users:(("vllm",pid=825360,fd=43))           
+LISTEN 0      2048                                  127.0.0.1:8000       0.0.0.0:*    users:(("vllm",pid=828526,fd=43))           
+LISTEN 0      4096                                  127.0.0.1:8013       0.0.0.0:*                                                
+[exit 0]
+
+$ bash -c for\ p\ in\ 8000\ 8004\ 8013\;\ do\ printf\ \'%s\ \'\ \$p\;\ curl\ -s\ -o\ /dev/null\ -w\ \'%\{http_code\}\\n\'\ -m\ 5\ http://127.0.0.1:\$p/health\;\ done
+--- 2026-09-06T02:22:50,546436461+00:00 ---
+8000 200
+8004 200
+8013 200
+[exit 0]
+
+$ bash -c sg\ docker\ -c\ \'docker\ ps\ --format\ \"\{\{.Names\}\}\ \{\{.Status\}\}\ \{\{.Image\}\}\ \{\{.Ports\}\}\"\'
+--- 2026-09-06T02:22:50,571841917+00:00 ---
+qwen3-tts-vc Up 6 minutes faster-qwen3-tts-dgx-spark:local-u026 127.0.0.1:8013->8000/tcp
+[exit 0]
+
+$ free -h
+--- 2026-09-06T02:22:50,589134067+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       101Gi       1.0Gi       278Mi        20Gi        20Gi
+Swap:           15Gi       3.1Gi        12Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemTotal\|MemFree\|MemAvailable\|Cached:\|SwapTotal\|SwapFree\'\ /proc/meminfo
+--- 2026-09-06T02:22:50,595129611+00:00 ---
+MemTotal:       127535016 kB
+MemFree:         1059136 kB
+MemAvailable:   21032064 kB
+Cached:         21253116 kB
+SwapCached:        97804 kB
+SwapTotal:      16777212 kB
+SwapFree:       13491232 kB
+[exit 0]
+
+$ nvidia-smi
+--- 2026-09-06T02:22:50,603037381+00:00 ---
+Sun Sep  6 02:22:50 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   41C    P0              9W /  N/A  | Not Supported          |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A           40974      G   /usr/lib/xorg/Xorg                      163MiB |
+|    0   N/A  N/A           41064      G   /usr/bin/gnome-shell                     18MiB |
+|    0   N/A  N/A           42621    C+G   ...c/gnome-remote-desktop-daemon        449MiB |
+|    0   N/A  N/A          825695      C   VLLM::EngineCore                      20912MiB |
+|    0   N/A  N/A          827254      C   python3                                5605MiB |
+|    0   N/A  N/A          828857      C   VLLM::EngineCore                      58579MiB |
++-----------------------------------------------------------------------------------------+
+[exit 0]
+
+$ bash -c nmcli\ -t\ -f\ DEVICE\,TYPE\,STATE\,CONNECTION\ device\ status\;\ nmcli\ radio\;\ hostname\ -I
+--- 2026-09-06T02:22:50,646920365+00:00 ---
+wlP9s9:wifi:connected:Trogdor6G
+docker0:bridge:connected (externally):docker0
+lo:loopback:connected (externally):lo
+p2p-dev-wlP9s9:wifi-p2p:disconnected:
+enP7s7:ethernet:unavailable:
+vethf076587:ethernet:unmanaged:
+WIFI-HW  WIFI     WWAN-HW  WWAN    
+enabled  enabled  missing  enabled 
+10.0.0.44 172.17.0.1 2001:569:be27:5e00:25f0:aec0:dd10:f331 2001:569:be27:5e00:e110:2a5:e0c2:5f87 2001:569:be27:5e00:31f8:2ce0:99a1:8d10 
+[exit 0]
+
+$ bash -c git\ status\ --short\ deploy/\ bench/07/\ docs/
+--- 2026-09-06T02:22:50,687178032+00:00 ---
+ M deploy/models.md
+ M deploy/tier-a-vllm.service
+ M deploy/tier-b-vllm.service
+ M deploy/tts-qwen3-vc.service
+?? bench/07/
+?? deploy/check-models.sh
+?? deploy/drop-pagecache.py
+?? deploy/gen-models-lock.py
+?? deploy/models.lock
+?? deploy/tts-qwen3-vc/speakers/ref_voice.pt
+?? docs/results/07-phase2-box-kickoff.md
+[exit 0]
+

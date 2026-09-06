@@ -1,0 +1,37 @@
+### task 07 Part C: uv sync + uv run pytest, on gx10-1
+2026-09-06T01:52:14+00:00
+
+$ uv run pytest
+....                                                                     [100%]
+4 passed in 0.00s
+exit=0
+
+$ uv run pytest -v
+============================= test session starts ==============================
+platform linux -- Python 3.12.14, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/ryan/Repos/Hexapod
+configfile: pyproject.toml
+testpaths: tests
+collected 4 items
+
+tests/test_import_smoke.py ....                                          [100%]
+
+============================== 4 passed in 0.00s ===============================
+exit=0
+
+$ uv run pytest --collect-only -q
+tests/test_import_smoke.py: 4
+
+exit=0
+
+$ uv run pytest --help | grep -A2 replay-root
+  --replay-root=DIR     Root of the recorded RRRobot corpora used by
+                        tests/replay/. Default: /home/ryan/corpora/rrrobot. Not
+                        in git (task 07, Ryan's parts).
+
+
+### versions
+uv 0.12.9 (aarch64-unknown-linux-gnu)
+Python 3.12.14
+pytest 9.1.1
+ruff 0.16.6

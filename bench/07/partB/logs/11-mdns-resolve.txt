@@ -1,0 +1,11 @@
+--- avahi-resolve -n reachy-mini.local ---
+reachy-mini.local	10.0.0.43
+--- avahi-resolve -n reachy.local ---
+Failed to resolve host name 'reachy.local': Timeout reached
+--- avahi-resolve -a 10.0.0.43 ---
+10.0.0.43	reachy-mini.local
+--- getent hosts reachy-mini.local ---
+10.0.0.43       reachy-mini.local
+exit=0
+--- getent hosts reachy.local ---
+exit=2

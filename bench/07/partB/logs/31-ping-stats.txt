@@ -1,0 +1,3 @@
+enP7s7: SKIPPED (interface not up)
+wlP9s9: replies=60 loss=0%
+  p50=7.375 ms  p95=13.740 ms  max=110.000 ms min=3.420 ms mean=9.452 ms

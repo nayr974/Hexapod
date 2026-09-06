@@ -1,0 +1,139 @@
+Task 07, follow-up pass to Part A: the logging edit to deploy/tier-b-vllm.service.
+One of three identical edits (tier-a, tier-b, tts-qwen3-vc), applied in
+deploy/ and installed to ~/.config/systemd/user/ with `make units-install`.
+
+OLD DESTINATION: /home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log
+                 -- task 02's measurement record.
+NEW DESTINATION: /home/ryan/.local/state/hexapod/log/tier-b-vllm.log
+
+WHY, IN ONE LINE: a deployed unit must not append to a measurement record.
+
+WHAT CHANGED, three directives and their comments, nothing else:
+  1. StandardOutput= / StandardError= -> append:%h/.local/state/hexapod/log/<unit>.log
+  2. a new FIRST ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
+  3. the comments that named the old destination
+
+NOT CHANGED by this edit: no memory fraction, no engine flag, no mount, no
+timeout, no image pin, no sampling key, no Restart=/Kill*/OOMScoreAdjust, no
+[Unit] ordering or dependency. `systemd-analyze --user verify` on all three
+installed units: exit 0, no output.
+
+TWO THINGS MEASURED BEFORE THE EDIT WAS WRITTEN (transcripts in
+bench/07/logs/partA/40-enable-and-logging.md):
+
+  a. %h EXPANDS IN A UNIT FILE, and does not in a transient one. A probe unit
+     file with StandardOutput=append:%h/... started and wrote its line to
+     /home/ryan/.local/state/...; the same property passed to
+     `systemd-run --user -p` was rejected --
+       Failed to start transient service unit: Path %h/.local/... is not absolute
+     After `make units-install`, `systemctl --user show tier-a-vllm -p
+     ExecStartPre` reads `/bin/mkdir -p /home/ryan/.local/state/hexapod/log`,
+     i.e. the manager did the expansion.
+
+  b. THE mkdir CANNOT BOOTSTRAP ITS OWN DIRECTORY, so the directory was created
+     out of band (`mkdir -p ~/.local/state/hexapod/log`, 02:46:24Z) and the
+     mkdir line is documentation plus repair, not a guard. systemd opens the
+     stdout file BEFORE running the first ExecStartPre; with the directory
+     missing the probe unit died on its own mkdir line:
+       (mkdir)[879882]: Failed to set up standard output: No such file or directory
+       hexprobe-file.service: Control process exited, code=exited, status=209/STDOUT
+     With the directory present the same unit exited 0 and the file was written.
+     This is stated in the unit's own comment block so the next reader does not
+     have to rediscover it.
+
+`append:` never truncates and nothing rotates these files.
+
+ONE ADDITION MADE AFTER THE RUN: the unit's dated TESTED block gained its run-4
+cold-start line and a sentence saying the unit was enabled and its logging
+moved (comments only, no directive). `make units-install` was run again so
+deploy/ and ~/.config/systemd/user/ stayed byte-identical; the running units
+were not restarted for it. That is why the diff below touches the header block
+as well as the logging directives.
+
+DIFF against the deploy/ copy as it stood at 2026-09-06T02:47Z (i.e. after
+Part A's two TTS edits and the review pass's comment corrections, which are
+what `git diff` also shows; this edit is on top of those):
+
+[Hygiene, the same convention the other two diffs in this directory use: the
+pre-edit copy of the unit was staged in a session scratch directory outside the
+repo; its absolute path is written as $SCRATCH below. The diff body is
+unaltered.]
+
+--- $SCRATCH/before/tier-b-vllm.service	2026-09-06 02:46:51.574221111 +0000
++++ deploy/tier-b-vllm.service	2026-09-06 03:01:29.951257132 +0000
+@@ -6,7 +6,11 @@
+ # log bench/07/logs/partA/11-cold-start-run3-with-fadvise.txt
+ #
+ # Installed as a USER unit under linger and started by systemctl for the first
+-# time in task 07 Part A. NOTHING IN THIS UNIT HAD TO CHANGE. In particular the
++# time in task 07 Part A. NOTHING IN THIS UNIT HAD TO CHANGE TO START. (It was
++# later ENABLED at 02:45:26Z and its log destination moved out of bench/02 --
++# see WHERE THIS UNIT LOGS below and
++# bench/07/logs/partA/40-enable-and-logging.md; neither is a bring-up fix.)
++# In particular the
+ # ExecStartPre barrier below works exactly as written under systemd: `$(seq 1
+ # 600)` survives systemd's own expansion intact (verified with
+ # `systemctl --user show tier-b-vllm -p ExecStartPre`), and in all three cold
+@@ -16,6 +20,7 @@
+ #   cold chain run 1                 285 s from t0 (105 s of its own)
+ #   cold chain run 2                 293 s from t0 (105 s of its own)
+ #   cold chain run 3                 274 s from t0 ( 96 s of its own)
++#   cold chain run 4                 297 s from t0 (105 s of its own)
+ # KV pool over those runs: 11.33-12.72 GiB, 303,104-340,183 tokens,
+ # 18.50-20.76x, against the 11.31-11.90 GiB / 302,672-318,194 task 02 measured.
+ #
+@@ -119,6 +124,41 @@
+ # VLLM_USE_DEEP_GEMM is deliberately NOT set: task 01 proved it unnecessary for
+ # qwen3_5_text on GB10 with vLLM 0.28.0.
+ 
++# ================== WHERE THIS UNIT LOGS =======================
++# CHANGED 2026-09-06, task 07, after Part A. stdout/stderr moved OUT of the
++# bench tree and into the XDG state directory. It used to be
++#   StandardOutput=append:/home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log
++#   StandardError=append:/home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log
++# -- task 02's measurement record. It worked and nothing failed, but a running
++# service was appending to a frozen result: that is what put five tracked files
++# under bench/02-bench/05 into `git status` as modified (append-only, 4,211
++# inserted lines). ~/.local/state is outside the repo, so nothing this service
++# writes can dirty the record. Reason and evidence:
++# bench/07/logs/partA/40-enable-and-logging.md and
++# docs/results/07-phase2-box-kickoff.md Part A, "Enabled units and logging
++# moved".
++#
++# %h EXPANDS TO /home/ryan IN A UNIT FILE. Verified on this box rather than
++# assumed (40-enable-and-logging.md, the two probes): a unit file expands it,
++# and `systemd-run --user -p StandardOutput=append:%h/...` does NOT -- that
++# path is rejected as "not absolute", so do not test this with systemd-run.
++#
++# THE DIRECTORY MUST ALREADY EXIST. systemd opens the stdout file BEFORE it
++# runs the first ExecStartPre, so the mkdir below CANNOT create its own log
++# directory. With the directory missing, the very first Exec line dies:
++#   (mkdir)[879882]: Failed to set up standard output: No such file or directory
++#   Control process exited, code=exited, status=209/STDOUT
++# (measured, same record). The mkdir is kept because it re-creates the
++# directory for every Exec line after the first and states the dependency in
++# the unit itself -- it is not a guard. If ~/.local/state/hexapod/log is ever
++# deleted, run `mkdir -p ~/.local/state/hexapod/log` once before starting.
++#
++# `append:` NEVER TRUNCATES: this file grows for the life of the box and
++# nothing here rotates it. bench/01/logs/vllm-systemd.log reached 119 KB over
++# task 07's five starts, so it is slow, but it is unbounded.
++# ================================================================
++ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
++
+ # The start-order barrier. See the block at the top of this file. Tier A's cold
+ # start was measured at 228-231 s in task 02 Part A and Part B; 600 s leaves
+ # room for a cold torch.compile cache. If Tier A is not up, this unit refuses to
+@@ -162,8 +202,10 @@
+ # at 99 GiB used / 21 GiB available. Review this before enabling.
+ OOMScoreAdjust=-100
+ 
+-StandardOutput=append:/home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log
+-StandardError=append:/home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log
++# See WHERE THIS UNIT LOGS, above the mkdir ExecStartPre. The directory must
++# exist before the unit starts; `tail -f ~/.local/state/hexapod/log/tier-b-vllm.log`.
++StandardOutput=append:%h/.local/state/hexapod/log/tier-b-vllm.log
++StandardError=append:%h/.local/state/hexapod/log/tier-b-vllm.log
+ 
+ [Install]
+ WantedBy=default.target

@@ -1,0 +1,142 @@
+Task 07 Part A, edit 1 of 1 to deploy/tts-qwen3-vc.service.
+Diff against the committed draft (git 79df08d).
+
+FAILURE IT FIXES, verbatim from
+`journalctl --user -u tts-qwen3-vc -n 100` at 2026-09-06T01:49:03Z
+(bench/07/logs/partA/06-start-tts-attempt1.txt):
+
+  Sep 06 01:49:03 gx10-1 systemd[3720]: Starting tts-qwen3-vc.service - TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013 (Hexapod)...
+  Sep 06 01:49:03 gx10-1 docker[802790]: permission denied while trying to connect to the docker API at unix:///var/run/docker.sock
+  Sep 06 01:49:03 gx10-1 sh[802801]: image faster-qwen3-tts-dgx-spark:local-u026 is missing or is not sha256:55acc9be...4a44eb; rebuild it with the git clone + docker build --build-arg FASTER_QWEN3_TTS_REF=0.2.6 recorded in the header of this unit; refusing to start
+  Sep 06 01:49:03 gx10-1 systemd[3720]: tts-qwen3-vc.service: Control process exited, code=exited, status=1/FAILURE
+  Sep 06 01:49:03 gx10-1 systemd[3720]: tts-qwen3-vc.service: Failed with result 'exit-code'.
+  Sep 06 01:49:03 gx10-1 systemd[3720]: Failed to start tts-qwen3-vc.service - TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013 (Hexapod).
+
+Cause: user@1000.service has been running since 2026-09-04 05:31:06, which
+predates `usermod -aG docker ryan` (task 02 Part G), so the manager's group set
+has no docker (988). Proved before the start, not after:
+  systemd-run --user --pipe --wait --quiet id            -> no docker group
+  systemd-run --user --pipe --wait --quiet /usr/bin/docker ps
+                                                          -> permission denied
+  systemd-run --user --pipe --wait --quiet /usr/bin/sg docker -c "/usr/bin/docker ps"
+                                                          -> works
+(bench/07/logs/partA/02-install-and-env.txt). The image itself is present and
+matches the pin under sg: sha256:55acc9be...4a44eb.
+
+Fix: wrap all four docker Exec lines in `sg docker -c "..."`, which is what the
+unit's own header proposed and what bench/06/engines/qwen3_tts_fq2/serve.sh
+does for every docker call. NOT SupplementaryGroups= (system-unit directive,
+needs root). No engine flag, no memory fraction and no mount was touched.
+
+diff --git a/deploy/tts-qwen3-vc.service b/deploy/tts-qwen3-vc.service
+index c6fa8d0..345a2e3 100644
+--- a/deploy/tts-qwen3-vc.service
++++ b/deploy/tts-qwen3-vc.service
+@@ -28,24 +28,42 @@
+ # As a SYSTEM unit it additionally needs User=/Group= uncommented below and
+ # root to install it, which this session does not have.
+ #
+-# ================ ASSUMPTION: THE DOCKER GROUP ==================
++# ============ THE DOCKER GROUP: MEASURED, TASK 07 ===============
+ # Every docker command in task 06 was run as `sg docker -c "docker ..."`,
+ # because the interactive login session's supplementary groups predate the
+ # group change. /etc/group DOES list ryan in `docker` (gid 988) and
+ # `id` in that session does NOT, which is exactly the "added after login"
+-# case. Under systemd the wrapper is not needed IF the user manager's group
+-# set includes docker -- which it will after a fresh login (or a reboot), and
+-# will not before it.
++# case. The open question was whether the USER MANAGER has the group.
+ #
+-# VERIFY BEFORE THE FIRST START, from the same manager that will run this:
+-#   systemctl --user daemon-reload
+-#   docker ps           # in a NEW login shell; if this needs `sg docker`,
+-#                       # the user manager does not have the group either
+-# If it turns out the manager lacks the group, the smallest fix is to wrap the
+-# two docker Exec lines the way the bench script does:
+-#   ExecStart=/usr/bin/sg docker -c "/usr/bin/docker run --rm --name ... "
+-# and NOT to add a SupplementaryGroups= (that is a system-unit directive and
+-# needs root). This was not tested either way.
++# ANSWERED 2026-09-06, task 07 Part A, from the manager that runs this unit
++# (bench/07/logs/partA/02-install-and-env.txt):
++#   -run --user --pipe --wait --quiet id
++#   uid=1000(ryan) gid=1000(ryan) groups=1000(ryan),4(adm),27(sudo),29(audio),
++#   30(dip),44(video),46(plugdev),100(users),122(lpadmin),993(render)
++#   -run --user --pipe --wait --quiet /usr/bin/docker ps
++#   permission denied while trying to connect to the docker API at
++#   unix:///var/run/docker.sock
++#   -run --user --pipe --wait --quiet /usr/bin/sg docker -c "/usr/bin/docker ps"
++#   CONTAINER ID   IMAGE ...                                          (works)
++# NO docker (988) in the manager's group set: user.service has been
++# running since 2026-09-04 05:31:06, which predates the group change, and a
++# `systemctl --user daemon-reload` does NOT re-read it. The first start of
++# this unit failed on it (bench/07/logs/partA/06-start-tts-attempt1.txt):
++#   docker[802790]: permission denied while trying to connect to the docker
++#     API at unix:///var/run/docker.sock
++#   sh[802801]: image faster-qwen3-tts-dgx-spark:local-u026 is missing or is
++#     not sha256:55acc9be...4a44eb; ... refusing to start
++# -- note the image-pin guard reports a MISSING IMAGE for what is really a
++# permission error, because `docker image inspect` fails either way.
++#
++# THE FIX, applied in task 07 and carried by every docker Exec line below:
++# `sg docker -c "..."`, exactly as the bench scripts do, and NOT
++# SupplementaryGroups= (a system-unit directive that needs root). It costs one
++# extra process per Exec line and nothing else.
++# THIS IS ONLY NEEDED UNTIL THE USER MANAGER IS RESTARTED WITH THE GROUP (a
++# reboot, or `loginctl terminate-user ryan` from a session that is not ryan's).
++# After that `docker ps` works bare from `systemd-run --user` and the wrapper
++# can be removed -- re-run the three probes above before removing it.
+ # ================================================================
+ #
+ # ============ THE IMAGE IS LOCAL AND NOT PULLABLE ===============
+@@ -167,12 +185,12 @@ WorkingDirectory=/home/ryan
+ # 1. Clear a stale container of the same name. `-` so a missing container is
+ #    not a failure. (ExecStart uses --rm, so this should be a no-op except
+ #    after a hard kill of the manager.)
+-ExecStartPre=-/usr/bin/docker rm -f qwen3-tts-vc
++ExecStartPre=-/usr/bin/sg docker -c "/usr/bin/docker rm -f qwen3-tts-vc"
+ 
+ # 2. THE IMAGE PIN. The tag is local and mutable; this refuses to start unless
+ #    it still resolves to the id task 06 measured. No shell variables are used
+ #    here on purpose: systemd applies its own $VAR expansion to Exec lines.
+-ExecStartPre=/bin/sh -c '/usr/bin/docker image inspect -f "{{.Id}}" faster-qwen3-tts-dgx-spark:local-u026 2>/dev/null | grep -qx "sha256:55acc9bebf7e09b2e60f5893ae324a6937686408e3cdc397dda8ff22a47a44eb" || { echo "image faster-qwen3-tts-dgx-spark:local-u026 is missing or is not sha256:55acc9be...4a44eb; rebuild it with the git clone + docker build --build-arg FASTER_QWEN3_TTS_REF=0.2.6 recorded in the header of this unit; refusing to start" >&2; exit 1; }'
++ExecStartPre=/usr/bin/sg docker -c '/usr/bin/docker image inspect -f "{{.Id}}" faster-qwen3-tts-dgx-spark:local-u026 2>/dev/null | grep -qx "sha256:55acc9bebf7e09b2e60f5893ae324a6937686408e3cdc397dda8ff22a47a44eb" || { echo "image faster-qwen3-tts-dgx-spark:local-u026 is missing or is not sha256:55acc9be...4a44eb; rebuild it with the git clone + docker build --build-arg FASTER_QWEN3_TTS_REF=0.2.6 recorded in the header of this unit; refusing to start" >&2; exit 1; }'
+ 
+ # 3. The start-order barrier, the same mechanism tier-b-vllm.service uses to
+ #    wait for tier-a, pointed at Tier B on :8004. Tier B's cold start was
+@@ -189,7 +207,10 @@ ExecStartPre=/bin/mkdir -p /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc/speakers
+ # Transcribed from bench/06/engines/qwen3_tts_fq2/serve.sh `start`, which is
+ # what actually ran on 2026-09-05, with four deliberate differences and no
+ # others:
+-#   a. no `sg docker` wrapper           -- see the docker-group note above
++#   a. `sg docker -c "..."` is kept, the same wrapper the bench script puts
++#      round every docker call, because the user manager has no docker group
++#      -- see THE DOCKER GROUP block above. The draft dropped it; task 07
++#      Part A put it back after the first start failed on it
+ #   b. no `-d`; foreground, so systemd supervises the container's own process
+ #      and `docker stop` in ExecStop is what ends it
+ #   c. --rm, and the name is `qwen3-tts-vc` rather than the bench's
+@@ -225,7 +246,7 @@ ExecStartPre=/bin/mkdir -p /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc/speakers
+ # `chunk_size: 4` (= 320 ms at the 12.5 Hz codec) and the pinned `seed: 1234`
+ # live in deploy/tts-qwen3-vc/voices.json; see the block after ExecStop.
+ # ================================================================
+-ExecStart=/usr/bin/docker run --rm --name qwen3-tts-vc \
++ExecStart=/usr/bin/sg docker -c "/usr/bin/docker run --rm --name qwen3-tts-vc \
+     --device nvidia.com/gpu=all \
+     -p 127.0.0.1:8013:8000 \
+     -e HOME=/tmp \
+@@ -239,13 +260,13 @@ ExecStart=/usr/bin/docker run --rm --name qwen3-tts-vc \
+       --model /hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3 \
+       --voices /config/voices.json \
+       --port 8000 \
+-      --max-seq-len 4096
++      --max-seq-len 4096"
+ 
+ # `docker stop` sends SIGTERM to PID 1 in the container and SIGKILLs after the
+ # grace period; 30 s is what bench/06/engines/qwen3_tts_fq2/serve.sh used, and
+ # the container stopped and released 8.97 GiB in that window on 2026-09-05.
+ # `-` so stopping an already-gone container is not a failure.
+-ExecStop=-/usr/bin/docker stop -t 30 qwen3-tts-vc
++ExecStop=-/usr/bin/sg docker -c "/usr/bin/docker stop -t 30 qwen3-tts-vc"
+ 
+ Restart=on-failure
+ RestartSec=15s

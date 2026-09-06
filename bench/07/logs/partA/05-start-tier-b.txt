@@ -1,0 +1,71 @@
+# Task 07 Part A, step 2: first start of tier-b-vllm.service (attempt 1). Tier A already healthy on :8000.
+$ date -Ins
+--- 2026-09-06T01:46:52,788646846+00:00 ---
+2026-09-06T01:46:52,790153568+00:00
+[exit 0]
+
+t0 epoch = 1788659212
+$ systemctl --user start tier-b-vllm
+--- 2026-09-06T01:46:52,796965384+00:00 ---
+[exit 0]
+
+$ bash -c systemctl\ --user\ show\ tier-b-vllm\ -p\ MainPID\,ActiveState\,SubState\,ExecMainStartTimestamp
+--- 2026-09-06T01:46:52,836042282+00:00 ---
+MainPID=801140
+ExecMainStartTimestamp=Sun 2026-09-06 01:46:52 UTC
+ActiveState=active
+SubState=running
+[exit 0]
+
+$ bash bench/07/logs/partA/wait_health.sh 8004 1788659212 tier-b 600
+--- 2026-09-06T01:46:52,847221304+00:00 ---
+tier-b: /health 200 on :8004 at 2026-09-06T01:48:44+00:00, t+112 s from t0
+[exit 0]
+
+$ bash -c systemctl\ --user\ show\ tier-b-vllm\ -p\ MainPID\,ActiveState\,SubState\,NRestarts
+--- 2026-09-06T01:48:51,296336682+00:00 ---
+MainPID=801140
+NRestarts=0
+ActiveState=active
+SubState=running
+[exit 0]
+
+$ bash -c ss\ -ltnp\ \|\ grep\ :8004
+--- 2026-09-06T01:48:51,309929051+00:00 ---
+LISTEN 0      2048                                  127.0.0.1:8004       0.0.0.0:*    users:(("vllm",pid=801140,fd=43))           
+[exit 0]
+
+$ bash -c grep\ -nE\ \'Available\ KV\ cache\ memory\|GPU\ KV\ cache\ size\|Free\ memory\ on\ device\|init\ engine\|Model\ loading\ took\'\ bench/02/logs/vllm-b-systemd.log\ \|\ tail\ -10
+--- 2026-09-06T01:48:51,343623158+00:00 ---
+34:(EngineCore pid=801369) INFO 09-06 01:48:12 [gpu_model_runner.py:5515] Model loading took 8.61 GiB memory and 60.443526 seconds
+44:(EngineCore pid=801369) INFO 09-06 01:48:21 [gpu_worker.py:578] Available KV cache memory: 12.52 GiB
+46:(EngineCore pid=801369) INFO 09-06 01:48:21 [kv_cache_utils.py:1869] GPU KV cache size: 334,578 tokens, Maximum concurrency for 16,384 tokens per request: 20.42x
+58:(EngineCore pid=801369) INFO 09-06 01:48:23 [gpu_worker.py:804] Free memory on device (52.79/121.63 GiB) on startup. Desired GPU memory utilization is (0.2, 24.33 GiB). Actual usage is 9.99 GiB for consumed memory (weights + non-torch), 1.81 GiB for peak activation, and 0.12 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=13155238605` (12.25 GiB) to fit into requested memory, or `--kv-cache-memory=43716146688` (40.71 GiB) to fully utilize gpu memory. Current kv cache memory in use is 12.52 GiB.
+61:(EngineCore pid=801369) INFO 09-06 01:48:24 [core.py:347] init engine (profile, create kv cache, warmup model) took 11.79 s (compilation: 4.64 s)
+[exit 0]
+
+$ bash -c grep\ -inE\ \'error\|traceback\|out\ of\ memory\|cuda\ error\'\ bench/02/logs/vllm-b-systemd.log\ \|\ tail\ -10\ \|\|\ echo\ \'\(none\)\'
+--- 2026-09-06T01:48:51,352297009+00:00 ---
+[exit 0]
+
+$ bash -c journalctl\ --user\ -u\ tier-b-vllm\ -n\ 20\ --no-pager
+--- 2026-09-06T01:48:51,359333866+00:00 ---
+Sep 06 01:46:52 gx10-1 systemd[3720]: Starting tier-b-vllm.service - Tier B LLM: Qwen3.5-4B BF16 on vLLM (Hexapod)...
+Sep 06 01:46:52 gx10-1 systemd[3720]: Started tier-b-vllm.service - Tier B LLM: Qwen3.5-4B BF16 on vLLM (Hexapod).
+[exit 0]
+
+$ free -h
+--- 2026-09-06T01:48:51,377035904+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        92Gi       3.1Gi       224Mi        27Gi        29Gi
+Swap:           15Gi       3.8Gi        12Gi
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,used_memory --format=csv
+--- 2026-09-06T01:48:51,385476299+00:00 ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+797848, 56873 MiB
+801369, 22128 MiB
+[exit 0]
+

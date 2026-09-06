@@ -1,0 +1,2 @@
+10.0.0.43
+# Reachy LAN address, from Ryan via the planning session, 2026-09-06; powered on.

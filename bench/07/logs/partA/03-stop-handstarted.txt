@@ -1,0 +1,93 @@
+# Task 07 Part A, step 2 (cont.): stop the hand-started Tier A and Tier B.
+#
+# Task 07 hygiene pass: in the `pgrep -af 'vllm serve'` output below, PID 797063
+# is the interactive shell that ran this recorder, not a vLLM server -- it
+# matched only because the pattern appears inside its own command line. Two
+# absolute paths belonging to that shell's session harness have been replaced in
+# that one line by $CLAUDE_SHELL_SNAPSHOT and $SCRATCH/cwd. Nothing measured was
+# altered.
+#
+# These two servers were started BY HAND with bench/01/vllm/serve.sh, not by a
+# unit:
+#   Tier A  PID 4086353  :8000  --gpu-memory-utilization 0.45  no speculator
+#           started Sat Sep  5 17:48:44 2026 (task 05 lowered it 0.50 -> 0.45)
+#   Tier B  PID 1176880  :8004  --gpu-memory-utilization 0.20
+#           started Fri Sep  4 22:00:35 2026
+# Both /health 200 immediately before this step (00-box-before.txt).
+# The units need :8000 and :8004, so Part A necessarily replaces them. This is
+# the one authorised change to the tiers in task 07 Part A.
+#
+# NOTE, recorded and NOT fixed: the hand-started Tier A ran at 0.45; the unit
+# carries 0.50 (task 04's value). The brief forbids changing memory fractions,
+# so the unit is installed as drafted and the box comes back at 0.50.
+$ date -Ins
+--- 2026-09-06T01:42:24,517183439+00:00 ---
+2026-09-06T01:42:24,518137456+00:00
+[exit 0]
+
+$ free -h
+--- 2026-09-06T01:42:24,521916997+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        76Gi        18Gi       242Mi        28Gi        44Gi
+Swap:           15Gi        12Gi       3.5Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemFree\|MemAvailable\|Cached:\'\ /proc/meminfo
+--- 2026-09-06T01:42:24,527668732+00:00 ---
+MemFree:        19472204 kB
+MemAvailable:   47085016 kB
+Cached:         28274216 kB
+SwapCached:        41092 kB
+[exit 0]
+
+$ kill 4086353
+--- 2026-09-06T01:42:24,534672389+00:00 ---
+[exit 0]
+
+$ kill 1176880
+--- 2026-09-06T01:42:24,540264013+00:00 ---
+[exit 0]
+
+$ bash -c for\ i\ in\ \$\(seq\ 1\ 60\)\;\ do\ if\ \!\ kill\ -0\ 4086353\ 2\>/dev/null\ \&\&\ \!\ kill\ -0\ 1176880\ 2\>/dev/null\;\ then\ echo\ \"both\ PIDs\ gone\ after\ \$\{i\}s\"\;\ exit\ 0\;\ fi\;\ sleep\ 1\;\ done\;\ echo\ \'STILL\ ALIVE\ after\ 60\ s\'\;\ exit\ 1
+--- 2026-09-06T01:42:29,548613445+00:00 ---
+both PIDs gone after 5s
+[exit 0]
+
+$ bash -c ss\ -ltnp\ \|\ grep\ -E\ \':8000\|:8004\'\ \|\|\ echo\ \'ports\ 8000\ and\ 8004\ are\ free\'
+--- 2026-09-06T01:42:33,563001884+00:00 ---
+ports 8000 and 8004 are free
+[exit 0]
+
+$ bash -c pgrep\ -af\ \'vllm\ serve\'\ \|\|\ echo\ \'\(no\ vllm\ serve\ processes\)\'
+--- 2026-09-06T01:42:33,591617409+00:00 ---
+797063 /bin/bash -c source $CLAUDE_SHELL_SNAPSHOT 2>/dev/null || true && shopt -u extglob 2>/dev/null || true && { \builtin unalias -- 'unsetenv'; \builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'cd /home/ryan/Repos/Hexapod L=bench/07/logs/partA/03-stop-handstarted.txt R="bash bench/07/logs/partA/rec.sh $L" cat > $L <<'"'"'EOF'"'"' # Task 07 Part A, step 2 (cont.): stop the hand-started Tier A and Tier B. # # These two servers were started BY HAND with bench/01/vllm/serve.sh, not by a # unit: #   Tier A  PID 4086353  :8000  --gpu-memory-utilization 0.45  no speculator #           started Sat Sep  5 17:48:44 2026 (task 05 lowered it 0.50 -> 0.45) #   Tier B  PID 1176880  :8004  --gpu-memory-utilization 0.20 #           started Fri Sep  4 22:00:35 2026 # Both /health 200 immediately before this step (00-box-before.txt). # The units need :8000 and :8004, so Part A necessarily replaces them. This is # the one authorised change to the tiers in task 07 Part A. # # NOTE, recorded and NOT fixed: the hand-started Tier A ran at 0.45; the unit # carries 0.50 (task 04'"'"'s value). The brief forbids changing memory fractions, # so the unit is installed as drafted and the box comes back at 0.50. EOF $R date -Ins $R free -h $R bash -c "grep -E '"'"'MemFree|MemAvailable|Cached:'"'"' /proc/meminfo" $R kill 4086353 $R kill 1176880 sleep 5 $R bash -c "for i in \$(seq 1 60); do if ! kill -0 4086353 2>/dev/null && ! kill -0 1176880 2>/dev/null; then echo \"both PIDs gone after \${i}s\"; exit 0; fi; sleep 1; done; echo '"'"'STILL ALIVE after 60 s'"'"'; exit 1" $R bash -c "ss -ltnp | grep -E '"'"':8000|:8004'"'"' || echo '"'"'ports 8000 and 8004 are free'"'"'" $R bash -c "pgrep -af '"'"'vllm serve'"'"' || echo '"'"'(no vllm serve processes)'"'"'" $R date -Ins $R free -h $R bash -c "grep -E '"'"'MemFree|MemAvailable|Cached:'"'"' /proc/meminfo" $R nvidia-smi --query-compute-apps=pid,used_memory --format=csv true' && pwd -P >| $SCRATCH/cwd
+797229 bash bench/07/logs/partA/rec.sh bench/07/logs/partA/03-stop-handstarted.txt bash -c pgrep -af 'vllm serve' || echo '(no vllm serve processes)'
+797233 bash -c pgrep -af 'vllm serve' || echo '(no vllm serve processes)'
+[exit 0]
+
+$ date -Ins
+--- 2026-09-06T01:42:33,609138007+00:00 ---
+2026-09-06T01:42:33,610449017+00:00
+[exit 0]
+
+$ free -h
+--- 2026-09-06T01:42:33,614671886+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       5.4Gi        89Gi        81Mi        27Gi       116Gi
+Swap:           15Gi       2.4Gi        13Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemFree\|MemAvailable\|Cached:\'\ /proc/meminfo
+--- 2026-09-06T01:42:33,619578340+00:00 ---
+MemFree:        94242268 kB
+MemAvailable:   121877100 kB
+Cached:         28130584 kB
+SwapCached:        18684 kB
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,used_memory --format=csv
+--- 2026-09-06T01:42:33,626682061+00:00 ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+[exit 0]
+

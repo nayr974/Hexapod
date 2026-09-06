@@ -1,0 +1,56 @@
+# Task 07 Part A, step 1: linger
+$ date -Ins
+--- 2026-09-06T01:41:34,411348004+00:00 ---
+2026-09-06T01:41:34,412380230+00:00
+[exit 0]
+
+$ loginctl show-user ryan
+--- 2026-09-06T01:41:34,416046154+00:00 ---
+UID=1000
+GID=1000
+Name=ryan
+Timestamp=Fri 2026-09-04 05:31:05 UTC
+TimestampMonotonic=18808033
+RuntimePath=/run/user/1000
+Service=user@1000.service
+Slice=user-1000.slice
+Display=6
+State=active
+Sessions=381 336 6
+IdleHint=no
+IdleSinceHint=0
+IdleSinceHintMonotonic=0
+Linger=no
+[exit 0]
+
+$ loginctl enable-linger ryan
+--- 2026-09-06T01:41:34,424190533+00:00 ---
+[exit 0]
+
+$ loginctl show-user ryan
+--- 2026-09-06T01:41:34,435191955+00:00 ---
+UID=1000
+GID=1000
+Name=ryan
+Timestamp=Fri 2026-09-04 05:31:05 UTC
+TimestampMonotonic=18808033
+RuntimePath=/run/user/1000
+Service=user@1000.service
+Slice=user-1000.slice
+Display=6
+State=active
+Sessions=381 336 6
+IdleHint=no
+IdleSinceHint=0
+IdleSinceHintMonotonic=0
+Linger=yes
+[exit 0]
+
+$ bash -c ls\ -la\ /var/lib/systemd/linger/\ 2\>\&1
+--- 2026-09-06T01:41:34,443963534+00:00 ---
+total 8
+drwxr-xr-x  2 root root 4096 Sep  6 01:41 .
+drwxr-xr-x 12 root root 4096 Sep 29  2025 ..
+-rw-r--r--  1 root root    0 Sep  6 01:41 ryan
+[exit 0]
+

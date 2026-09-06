@@ -1,12 +1,46 @@
 # Tier B LLM (Qwen3.5-4B, BF16) on vLLM, for gx10-1.
 #
-# ======================= DRAFT - UNTESTED =======================
-# This unit has NEVER been started. It was written from the launch command that
-# task 02 Part B verified by hand (bench/02/vllm-b/ladder.md, "The final
-# configuration"), but systemctl was never run against it: the GX10 session has
-# no sudo, and enabling it as a user unit would have taken port 8004 away from
-# the running server that Part D needs. Treat every directive below as a
-# proposal to review, not as something known to work.
+# ==================== TESTED 2026-09-06 ========================
+# TESTED 2026-09-06 -- cold start 274 s from the chain's single start command
+# (96 s of its own, after the Tier A barrier below cleared at 178 s),
+# log bench/07/logs/partA/11-cold-start-run3-with-fadvise.txt
+#
+# Installed as a USER unit under linger and started by systemctl for the first
+# time in task 07 Part A. NOTHING IN THIS UNIT HAD TO CHANGE TO START. (It was
+# later ENABLED at 02:45:26Z and its log destination moved out of bench/02 --
+# see WHERE THIS UNIT LOGS below and
+# bench/07/logs/partA/40-enable-and-logging.md; neither is a bring-up fix.)
+# In particular the
+# ExecStartPre barrier below works exactly as written under systemd: `$(seq 1
+# 600)` survives systemd's own expansion intact (verified with
+# `systemctl --user show tier-b-vllm -p ExecStartPre`), and in all three cold
+# chain runs it held this engine off until Tier A answered /health, then let it
+# through within one poll.
+#   first start, Tier A already up   112 s  (bench/07/logs/partA/05-start-tier-b.txt)
+#   cold chain run 1                 285 s from t0 (105 s of its own)
+#   cold chain run 2                 293 s from t0 (105 s of its own)
+#   cold chain run 3                 274 s from t0 ( 96 s of its own)
+#   cold chain run 4                 297 s from t0 (105 s of its own)
+# KV pool over those runs: 11.33-12.72 GiB, 303,104-340,183 tokens,
+# 18.50-20.76x, against the 11.31-11.90 GiB / 302,672-318,194 task 02 measured.
+#
+# THE STALE POOL IS REAL AND IS BENIGN HERE. Task 07 Part A restarted Tier A
+# with this engine live (bench/07/logs/partA/13-restart-tier-a.txt): this unit
+# was not touched (same MainPID, NRestarts=0, not one journal line during the
+# 191 s Tier A was away), answered /health 200 on all 68 samples across the
+# window, served a completion immediately after -- and KEPT THE POOL IT SIZED
+# AGAINST THE OLD TIER A, 11.33 GiB / 303,104 tokens, because vLLM profiles
+# once at start and this process never re-profiled. That is what task 02
+# predicted. It is safe at these fractions and it is still the reason to prefer
+# stopping both and starting them in order.
+#
+# THE COLD START WAS NOT MEASURED WITH THE NETWORK DOWN: every unprivileged
+# nmcli call to take the interfaces down was refused by polkit, so all three
+# cold-chain runs above ran with the network up. Same caveat as the other two
+# units carry. See docs/results/07-phase2-box-kickoff.md Part A and
+# bench/07/logs/partA/09-cold-start-network-down.txt for the verbatim refusals.
+# Added in the task 07 review pass, which found this header was the only one of
+# the three missing the caveat.
 # ================================================================
 #
 # Intended as a USER unit:
@@ -90,6 +124,41 @@ Environment=PATH=/home/ryan/venvs/vllm/bin:/usr/local/cuda/bin:/usr/local/bin:/u
 # VLLM_USE_DEEP_GEMM is deliberately NOT set: task 01 proved it unnecessary for
 # qwen3_5_text on GB10 with vLLM 0.28.0.
 
+# ================== WHERE THIS UNIT LOGS =======================
+# CHANGED 2026-09-06, task 07, after Part A. stdout/stderr moved OUT of the
+# bench tree and into the XDG state directory. It used to be
+#   StandardOutput=append:/home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log
+#   StandardError=append:/home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log
+# -- task 02's measurement record. It worked and nothing failed, but a running
+# service was appending to a frozen result: that is what put five tracked files
+# under bench/02-bench/05 into `git status` as modified (append-only, 4,211
+# inserted lines). ~/.local/state is outside the repo, so nothing this service
+# writes can dirty the record. Reason and evidence:
+# bench/07/logs/partA/40-enable-and-logging.md and
+# docs/results/07-phase2-box-kickoff.md Part A, "Enabled units and logging
+# moved".
+#
+# %h EXPANDS TO /home/ryan IN A UNIT FILE. Verified on this box rather than
+# assumed (40-enable-and-logging.md, the two probes): a unit file expands it,
+# and `systemd-run --user -p StandardOutput=append:%h/...` does NOT -- that
+# path is rejected as "not absolute", so do not test this with systemd-run.
+#
+# THE DIRECTORY MUST ALREADY EXIST. systemd opens the stdout file BEFORE it
+# runs the first ExecStartPre, so the mkdir below CANNOT create its own log
+# directory. With the directory missing, the very first Exec line dies:
+#   (mkdir)[879882]: Failed to set up standard output: No such file or directory
+#   Control process exited, code=exited, status=209/STDOUT
+# (measured, same record). The mkdir is kept because it re-creates the
+# directory for every Exec line after the first and states the dependency in
+# the unit itself -- it is not a guard. If ~/.local/state/hexapod/log is ever
+# deleted, run `mkdir -p ~/.local/state/hexapod/log` once before starting.
+#
+# `append:` NEVER TRUNCATES: this file grows for the life of the box and
+# nothing here rotates it. bench/01/logs/vllm-systemd.log reached 119 KB over
+# task 07's five starts, so it is slow, but it is unbounded.
+# ================================================================
+ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
+
 # The start-order barrier. See the block at the top of this file. Tier A's cold
 # start was measured at 228-231 s in task 02 Part A and Part B; 600 s leaves
 # room for a cold torch.compile cache. If Tier A is not up, this unit refuses to
@@ -133,8 +202,10 @@ KillSignal=SIGTERM
 # at 99 GiB used / 21 GiB available. Review this before enabling.
 OOMScoreAdjust=-100
 
-StandardOutput=append:/home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log
-StandardError=append:/home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log
+# See WHERE THIS UNIT LOGS, above the mkdir ExecStartPre. The directory must
+# exist before the unit starts; `tail -f ~/.local/state/hexapod/log/tier-b-vllm.log`.
+StandardOutput=append:%h/.local/state/hexapod/log/tier-b-vllm.log
+StandardError=append:%h/.local/state/hexapod/log/tier-b-vllm.log
 
 [Install]
 WantedBy=default.target

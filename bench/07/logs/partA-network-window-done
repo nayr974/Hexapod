@@ -1,0 +1,15 @@
+Task 07 Part A, step 3: the network manipulation window is CLOSED.
+Closed 2026-09-06T02:01:27Z by the Part A agent (window 01:54:53Z - 02:01:27Z).
+
+THE NETWORK WAS NEVER ACTUALLY TAKEN DOWN. All three unprivileged nmcli calls
+were refused; verbatim in bench/07/logs/partA/09-cold-start-network-down.txt:
+  nmcli device disconnect enP7s7 -> "This device is not active" (no carrier)
+  nmcli device disconnect wlP9s9 -> "Error: Timeout 10 sec expired."   (polkit)
+  nmcli radio wifi off           -> "Not authorized to perform this operation"
+`ping 1.1.1.1` answered 0% loss and DNS resolved throughout the window, so
+Part B's link was never interrupted even during it.
+
+State now, unchanged from before Part A: wlP9s9 connected to Trogdor6G at
+10.0.0.44, wifi radio on, enP7s7 still 'unavailable' (no carrier; it was never
+connected and was not connected by this task).
+Part B may use the network freely.

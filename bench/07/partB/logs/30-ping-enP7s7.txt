@@ -1,0 +1,2 @@
+interface enP7s7 operstate=down
+SKIPPED: enP7s7 is 'down', not up — no ping run.

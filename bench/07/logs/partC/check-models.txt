@@ -1,0 +1,117 @@
+# Note, task 07 hygiene pass: the throwaway lock copies used for the miss-path
+# tests below lived in a session scratch directory outside the repo. Its absolute
+# path has been replaced throughout this file by the literal $SCRATCH. Nothing
+# else was altered; no real lock file or model file was ever touched.
+
+=== 1. default (size only) ===
+$ deploy/check-models.sh
+check-models: 49/49 files OK (size only), 35.40 GiB, 0.06 s, lock=/home/ryan/Repos/Hexapod/deploy/models.lock
+wall 0.06 s
+exit=0
+exit=0
+
+=== 2. --full (size + sha256 over all 35.40 GiB) ===
+$ deploy/check-models.sh --full
+check-models: 49/49 files OK (size + sha256), 35.40 GiB, 23.49 s, lock=/home/ryan/Repos/Hexapod/deploy/models.lock
+wall 23.49 s
+exit=0
+exit=0
+
+=== 3. forced miss: a temp copy of the lock with paths/hashes altered ===
+(the real lock and the real files are untouched; only $SCRATCH copies change)
+
+tampered: $SCRATCH/miss-path.lock
+
+$ deploy/check-models.sh --lock $SCRATCH/miss-path.lock          # size mode
+check-models: FAIL: tier-a/model.safetensors: missing
+check-models: FAIL:   path: /home/ryan/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-NVFP4/snapshots/57926baca9a82b4d6906b43f2750d55315f5b10f/model.safetensors.MOVED.MOVED
+check-models: FAIL: tier-b/model.safetensors-00002-of-00002.safetensors: wrong size: expected 3990429409 B, found 3990429408 B
+check-models: FAIL:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3.5-4B/snapshots/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/model.safetensors-00002-of-00002.safetensors
+check-models: FAIL: tts-base/model.safetensors: missing
+check-models: FAIL:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3/model.safetensors.MOVED
+check-models: FAIL: tts-base/speech_tokenizer/model.safetensors: missing
+check-models: FAIL:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3/speech_tokenizer/model.safetensors.MOVED
+check-models: WARN: tts-tokenizer/model.safetensors: missing
+check-models: WARN:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-Tokenizer-12Hz/snapshots/7dd38ad4e9bad454aae9cd937d0cd577604fe229/model.safetensors.MOVED.MOVED
+check-models: 44/49 files OK (size only), 9.52 GiB, 0.05 s, lock=$SCRATCH/miss-path.lock
+check-models: 1 optional file(s) missing -- not a failure
+check-models: FAIL: 4 required file(s) bad. The units in deploy/ will
+check-models: FAIL: not load what was measured. Do not start them.
+exit=1
+
+$ deploy/check-models.sh --full --lock $SCRATCH/miss-path.lock   # hash mode
+check-models: FAIL: tier-a/model.safetensors: missing
+check-models: FAIL:   path: /home/ryan/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-NVFP4/snapshots/57926baca9a82b4d6906b43f2750d55315f5b10f/model.safetensors.MOVED.MOVED
+check-models: FAIL: tier-b/model.safetensors-00002-of-00002.safetensors: wrong size: expected 3990429409 B, found 3990429408 B
+check-models: FAIL:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3.5-4B/snapshots/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/model.safetensors-00002-of-00002.safetensors
+check-models: FAIL: tts-base/model.safetensors: missing
+check-models: FAIL:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3/model.safetensors.MOVED
+check-models: FAIL: tts-base/speech_tokenizer/model.safetensors: missing
+check-models: FAIL:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3/speech_tokenizer/model.safetensors.MOVED
+check-models: WARN: tts-tokenizer/model.safetensors: missing
+check-models: WARN:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-Tokenizer-12Hz/snapshots/7dd38ad4e9bad454aae9cd937d0cd577604fe229/model.safetensors.MOVED.MOVED
+check-models: 44/49 files OK (size + sha256), 9.52 GiB, 3.00 s, lock=$SCRATCH/miss-path.lock
+check-models: 1 optional file(s) missing -- not a failure
+check-models: FAIL: 4 required file(s) bad. The units in deploy/ will
+check-models: FAIL: not load what was measured. Do not start them.
+exit=1
+
+=== 4. optional miss ALONE must still exit 0 ===
+$ deploy/check-models.sh --lock $SCRATCH/opt-only.lock
+check-models: WARN: tts-tokenizer/.gitattributes: missing
+check-models: WARN:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-Tokenizer-12Hz/snapshots/7dd38ad4e9bad454aae9cd937d0cd577604fe229/.gitattributes.MOVED
+check-models: WARN: tts-tokenizer/README.md: missing
+check-models: WARN:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-Tokenizer-12Hz/snapshots/7dd38ad4e9bad454aae9cd937d0cd577604fe229/README.md.MOVED
+check-models: WARN: tts-tokenizer/config.json: missing
+check-models: WARN:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-Tokenizer-12Hz/snapshots/7dd38ad4e9bad454aae9cd937d0cd577604fe229/config.json.MOVED
+check-models: WARN: tts-tokenizer/configuration.json: missing
+check-models: WARN:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-Tokenizer-12Hz/snapshots/7dd38ad4e9bad454aae9cd937d0cd577604fe229/configuration.json.MOVED
+check-models: WARN: tts-tokenizer/model.safetensors: missing
+check-models: WARN:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-Tokenizer-12Hz/snapshots/7dd38ad4e9bad454aae9cd937d0cd577604fe229/model.safetensors.MOVED
+check-models: WARN: tts-tokenizer/preprocessor_config.json: missing
+check-models: WARN:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-Tokenizer-12Hz/snapshots/7dd38ad4e9bad454aae9cd937d0cd577604fe229/preprocessor_config.json.MOVED
+check-models: 43/49 files OK (size only), 34.77 GiB, 0.05 s, lock=$SCRATCH/opt-only.lock
+check-models: 6 optional file(s) missing -- not a failure
+exit=0
+
+=== 5. no lock at all ===
+$ deploy/check-models.sh --lock /nonexistent/models.lock
+check-models: FAIL: lock file not readable: /nonexistent/models.lock
+check-models: generate it with deploy/gen-models-lock.py
+exit=2
+
+=== 3b. forced miss, one clean case of each (re-done: the first attempt
+        applied both a sed and a python pass, so two paths got .MOVED
+        twice and the wrong-sha256 case never fired) ===
+  tier-a/model.safetensors                      -> path .MOVED   (req, missing)
+  tier-b/model.safetensors-00002-of-00002       -> size +1 B     (req, wrong size)
+  tts-base/model.safetensors                    -> sha256 all-0  (req, wrong hash)
+  tts-tokenizer/model.safetensors               -> path .MOVED   (OPT, missing)
+
+$ deploy/check-models.sh --lock $SCRATCH/miss.lock          # size mode
+check-models: FAIL: tier-a/model.safetensors: missing
+check-models: FAIL:   path: /home/ryan/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-NVFP4/snapshots/57926baca9a82b4d6906b43f2750d55315f5b10f/model.safetensors.MOVED
+check-models: FAIL: tier-b/model.safetensors-00002-of-00002.safetensors: wrong size: expected 3990429409 B, found 3990429408 B
+check-models: FAIL:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3.5-4B/snapshots/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/model.safetensors-00002-of-00002.safetensors
+check-models: WARN: tts-tokenizer/model.safetensors: missing
+check-models: WARN:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-Tokenizer-12Hz/snapshots/7dd38ad4e9bad454aae9cd937d0cd577604fe229/model.safetensors.MOVED
+check-models: 46/49 files OK (size only), 13.75 GiB, 0.05 s, lock=$SCRATCH/miss.lock
+check-models: 1 optional file(s) missing -- not a failure
+check-models: FAIL: 2 required file(s) bad. The units in deploy/ will
+check-models: FAIL: not load what was measured. Do not start them.
+exit=1
+
+$ deploy/check-models.sh --full --lock $SCRATCH/miss.lock   # hash mode
+check-models: FAIL: tier-a/model.safetensors: missing
+check-models: FAIL:   path: /home/ryan/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-NVFP4/snapshots/57926baca9a82b4d6906b43f2750d55315f5b10f/model.safetensors.MOVED
+check-models: FAIL: tier-b/model.safetensors-00002-of-00002.safetensors: wrong size: expected 3990429409 B, found 3990429408 B
+check-models: FAIL:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3.5-4B/snapshots/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/model.safetensors-00002-of-00002.safetensors
+check-models: FAIL: tts-base/model.safetensors: sha256 mismatch: expected 0000000000000000000000000000000000000000000000000000000000000000, found 38fc7fc51c5e776e840414b6fd443962e9411b9654888fd7913e4da643cb857c
+check-models: FAIL:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3/model.safetensors
+check-models: WARN: tts-tokenizer/model.safetensors: missing
+check-models: WARN:   path: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-Tokenizer-12Hz/snapshots/7dd38ad4e9bad454aae9cd937d0cd577604fe229/model.safetensors.MOVED
+check-models: 45/49 files OK (size + sha256), 13.75 GiB, 5.09 s, lock=$SCRATCH/miss.lock
+check-models: 1 optional file(s) missing -- not a failure
+check-models: FAIL: 3 required file(s) bad. The units in deploy/ will
+check-models: FAIL: not load what was measured. Do not start them.
+exit=1

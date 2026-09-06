@@ -1,0 +1,95 @@
+# Task 07 Part A, step 3a: stop all three in reverse order (tts, tier-b, tier-a).
+$ date -Ins
+--- 2026-09-06T01:53:36,170376793+00:00 ---
+2026-09-06T01:53:36,171844043+00:00
+[exit 0]
+
+$ free -h
+--- 2026-09-06T01:53:36,176320321+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        96Gi       3.5Gi       271Mi        23Gi        25Gi
+Swap:           15Gi       7.6Gi       8.4Gi
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,used_memory --format=csv
+--- 2026-09-06T01:53:36,183447178+00:00 ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+797848, 56873 MiB
+801369, 22128 MiB
+805281, 5607 MiB
+[exit 0]
+
+$ systemctl --user stop tts-qwen3-vc
+--- 2026-09-06T01:53:36,214400689+00:00 ---
+[exit 0]
+
+stop tts wall = 1 s
+$ bash -c grep\ -E\ \'MemFree\|Cached:\'\ /proc/meminfo
+--- 2026-09-06T01:53:37,956913612+00:00 ---
+MemFree:        11763140 kB
+Cached:         23493544 kB
+SwapCached:       585228 kB
+[exit 0]
+
+$ systemctl --user stop tier-b-vllm
+--- 2026-09-06T01:53:37,964932118+00:00 ---
+[exit 0]
+
+stop tier-b wall = 3 s
+$ bash -c grep\ -E\ \'MemFree\|Cached:\'\ /proc/meminfo
+--- 2026-09-06T01:53:40,369316459+00:00 ---
+MemFree:        39176760 kB
+Cached:         23457244 kB
+SwapCached:        41272 kB
+[exit 0]
+
+$ systemctl --user stop tier-a-vllm
+--- 2026-09-06T01:53:40,376190132+00:00 ---
+[exit 0]
+
+stop tier-a wall = 6 s
+$ date -Ins
+--- 2026-09-06T01:53:46,737338855+00:00 ---
+2026-09-06T01:53:46,738314728+00:00
+[exit 0]
+
+$ bash -c systemctl\ --user\ is-active\ tier-a-vllm\ tier-b-vllm\ tts-qwen3-vc\;\ true
+--- 2026-09-06T01:53:46,742882542+00:00 ---
+inactive
+inactive
+inactive
+[exit 0]
+
+$ bash -c ss\ -ltnp\ \|\ grep\ -E\ \':8000\|:8004\|:8013\'\ \|\|\ echo\ \'ports\ 8000\,\ 8004\ and\ 8013\ are\ all\ free\'
+--- 2026-09-06T01:53:46,755895007+00:00 ---
+ports 8000, 8004 and 8013 are all free
+[exit 0]
+
+$ bash -c sg\ docker\ -c\ \'docker\ ps\ -a\ --format\ \"\{\{.Names\}\}\ \{\{.Status\}\}\"\'\ \|\ grep\ qwen3\ \|\|\ echo\ \'\(no\ qwen3\ container\;\ --rm\ removed\ it\)\'
+--- 2026-09-06T01:53:46,786155429+00:00 ---
+(no qwen3 container; --rm removed it)
+[exit 0]
+
+$ free -h
+--- 2026-09-06T01:53:46,806428719+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       4.7Gi        94Gi        78Mi        22Gi       116Gi
+Swap:           15Gi       2.5Gi        13Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemFree\|MemAvailable\|Cached:\|SwapFree\'\ /proc/meminfo
+--- 2026-09-06T01:53:46,812954999+00:00 ---
+MemFree:        99574104 kB
+MemAvailable:   122559536 kB
+Cached:         23375232 kB
+SwapCached:        30032 kB
+SwapFree:       14176216 kB
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,used_memory --format=csv
+--- 2026-09-06T01:53:46,819855536+00:00 ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+[exit 0]
+

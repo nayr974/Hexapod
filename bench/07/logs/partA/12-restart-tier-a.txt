@@ -1,0 +1,246 @@
+# Task 07 Part A, step 4: RESTART TIER A UNDER A LIVE TIER B AND TTS.
+#
+# The questions, from the brief and from task 02's prediction:
+#   1. do Tier B and the TTS engine keep answering /health throughout?
+#   2. does either log an error?
+#   3. does Tier B's KV pool change? It cannot: vLLM sizes the pool once, at
+#      profile time, and Tier B is not being restarted -- so it holds a pool
+#      sized against the OLD Tier A. Task 02 called this the stale-pool risk.
+#   4. does Requires= take the TTS engine down with Tier A? It should not:
+#      tts-qwen3-vc.service has Requires=tier-b-vllm.service, and
+#      tier-b-vllm.service ships its Requires=tier-a-vllm.service COMMENTED OUT.
+#   5. how long does Tier A take to come back, and what pool does it get now
+#      that Tier B (~22 GiB) and the TTS container (~5.6 GiB) are resident at
+#      its profile time?
+$ date -Ins
+--- 2026-09-06T02:17:39,606770052+00:00 ---
+2026-09-06T02:17:39,607614614+00:00
+[exit 0]
+
+===== BEFORE =====
+$ bash -c systemctl\ --user\ show\ tier-a-vllm\ tier-b-vllm\ tts-qwen3-vc\ -p\ Names\ -p\ MainPID\ -p\ ActiveState\ -p\ SubState\ -p\ NRestarts
+--- 2026-09-06T02:17:39,611489770+00:00 ---
+MainPID=822344
+NRestarts=0
+Names=tier-a-vllm.service
+ActiveState=active
+SubState=running
+
+MainPID=825360
+NRestarts=0
+Names=tier-b-vllm.service
+ActiveState=active
+SubState=running
+
+MainPID=827207
+NRestarts=0
+Names=tts-qwen3-vc.service
+ActiveState=active
+SubState=running
+[exit 0]
+
+$ bash -c for\ p\ in\ 8000\ 8004\ 8013\;\ do\ printf\ \'%s\ \'\ \$p\;\ curl\ -s\ -o\ /dev/null\ -w\ \'%\{http_code\}\\n\'\ -m\ 5\ http://127.0.0.1:\$p/health\;\ done
+--- 2026-09-06T02:17:39,625988653+00:00 ---
+8000 200
+8004 200
+8013 200
+[exit 0]
+
+$ bash -c grep\ -nE\ \'Available\ KV\ cache\ memory\|GPU\ KV\ cache\ size\|Maximum\ concurrency\'\ /home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log\ \|\ tail\ -4
+--- 2026-09-06T02:17:39,647262120+00:00 ---
+302:(EngineCore pid=817604) INFO 09-06 02:07:23 [gpu_worker.py:578] Available KV cache memory: 12.72 GiB
+304:(EngineCore pid=817604) INFO 09-06 02:07:23 [kv_cache_utils.py:1869] GPU KV cache size: 340,183 tokens, Maximum concurrency for 16,384 tokens per request: 20.76x
+432:(EngineCore pid=825695) INFO 09-06 02:15:45 [gpu_worker.py:578] Available KV cache memory: 11.33 GiB
+434:(EngineCore pid=825695) INFO 09-06 02:15:45 [kv_cache_utils.py:1869] GPU KV cache size: 303,104 tokens, Maximum concurrency for 16,384 tokens per request: 18.50x
+[exit 0]
+
+$ bash -c grep\ -nE\ \'Available\ KV\ cache\ memory\|GPU\ KV\ cache\ size\|Maximum\ concurrency\'\ /home/ryan/Repos/Hexapod/bench/01/logs/vllm-systemd.log\ \|\ tail\ -4
+--- 2026-09-06T02:17:39,653197904+00:00 ---
+323:(EngineCore pid=814222) INFO 09-06 02:05:39 [gpu_worker.py:578] Available KV cache memory: 34.2 GiB
+325:(EngineCore pid=814222) INFO 09-06 02:05:39 [kv_cache_utils.py:1869] GPU KV cache size: 974,848 tokens, Maximum concurrency for 65,536 tokens per request: 14.88x
+458:(EngineCore pid=822654) INFO 09-06 02:14:08 [gpu_worker.py:578] Available KV cache memory: 34.07 GiB
+460:(EngineCore pid=822654) INFO 09-06 02:14:08 [kv_cache_utils.py:1869] GPU KV cache size: 970,752 tokens, Maximum concurrency for 65,536 tokens per request: 14.81x
+[exit 0]
+
+$ bash -c wc\ -l\ /home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log
+--- 2026-09-06T02:17:39,660122888+00:00 ---
+495 /home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log
+[exit 0]
+
+$ free -h
+--- 2026-09-06T02:17:39,667299618+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       100Gi        14Gi       270Mi       7.8Gi        20Gi
+Swap:           15Gi       2.6Gi        13Gi
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,used_memory --format=csv
+--- 2026-09-06T02:17:39,673433945+00:00 ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+822654, 57993 MiB
+825695, 20912 MiB
+827254, 5605 MiB
+[exit 0]
+
+===== THE RESTART =====
+$ date -Ins
+--- 2026-09-06T02:17:39,701378237+00:00 ---
+2026-09-06T02:17:39,702334046+00:00
+[exit 0]
+
+t0 epoch = 1788661059
+--- Tier B (:8004) and TTS (:8013) /health during the restart, 2 s cadence ---
+iso                         :8000  :8004  :8013
+2026-09-06T02:17:39+00:00     200    200    200
+tier-a /health 200 again at t+0 s from the restart command
+restart command returned at 2026-09-06T02:17:41+00:00, t+2 s
+===== AFTER =====
+$ bash -c systemctl\ --user\ show\ tier-a-vllm\ tier-b-vllm\ tts-qwen3-vc\ -p\ Names\ -p\ MainPID\ -p\ ActiveState\ -p\ SubState\ -p\ NRestarts\ -p\ ExecMainStartTimestamp
+--- 2026-09-06T02:17:41,635941804+00:00 ---
+MainPID=828526
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 02:17:41 UTC
+Names=tier-a-vllm.service
+ActiveState=active
+SubState=running
+
+MainPID=825360
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 02:14:26 UTC
+Names=tier-b-vllm.service
+ActiveState=active
+SubState=running
+
+MainPID=827207
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 02:16:02 UTC
+Names=tts-qwen3-vc.service
+ActiveState=active
+SubState=running
+[exit 0]
+
+$ bash -c for\ p\ in\ 8000\ 8004\ 8013\;\ do\ printf\ \'%s\ \'\ \$p\;\ curl\ -s\ -o\ /dev/null\ -w\ \'%\{http_code\}\\n\'\ -m\ 5\ http://127.0.0.1:\$p/health\;\ done
+--- 2026-09-06T02:17:41,647872315+00:00 ---
+8000 000
+8004 200
+8013 200
+[exit 0]
+
+--- Tier B's server log: anything appended since the restart began? ---
+$ bash -c tail\ -n\ +496\ /home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log\ \|\ head\ -40\;\ echo\ \'\(end\)\'
+--- 2026-09-06T02:17:41,668054885+00:00 ---
+(APIServer pid=825360) INFO:     127.0.0.1:52648 - "GET /health HTTP/1.1" 200 OK
+(APIServer pid=825360) INFO:     127.0.0.1:39408 - "GET /health HTTP/1.1" 200 OK
+(end)
+[exit 0]
+
+$ bash -c grep\ -nE\ \'Available\ KV\ cache\ memory\|GPU\ KV\ cache\ size\|Maximum\ concurrency\'\ /home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log\ \|\ tail\ -4
+--- 2026-09-06T02:17:41,675908447+00:00 ---
+302:(EngineCore pid=817604) INFO 09-06 02:07:23 [gpu_worker.py:578] Available KV cache memory: 12.72 GiB
+304:(EngineCore pid=817604) INFO 09-06 02:07:23 [kv_cache_utils.py:1869] GPU KV cache size: 340,183 tokens, Maximum concurrency for 16,384 tokens per request: 20.76x
+432:(EngineCore pid=825695) INFO 09-06 02:15:45 [gpu_worker.py:578] Available KV cache memory: 11.33 GiB
+434:(EngineCore pid=825695) INFO 09-06 02:15:45 [kv_cache_utils.py:1869] GPU KV cache size: 303,104 tokens, Maximum concurrency for 16,384 tokens per request: 18.50x
+[exit 0]
+
+$ bash -c grep\ -nE\ \'Available\ KV\ cache\ memory\|GPU\ KV\ cache\ size\|Maximum\ concurrency\'\ /home/ryan/Repos/Hexapod/bench/01/logs/vllm-systemd.log\ \|\ tail\ -4
+--- 2026-09-06T02:17:41,685287243+00:00 ---
+323:(EngineCore pid=814222) INFO 09-06 02:05:39 [gpu_worker.py:578] Available KV cache memory: 34.2 GiB
+325:(EngineCore pid=814222) INFO 09-06 02:05:39 [kv_cache_utils.py:1869] GPU KV cache size: 974,848 tokens, Maximum concurrency for 65,536 tokens per request: 14.88x
+458:(EngineCore pid=822654) INFO 09-06 02:14:08 [gpu_worker.py:578] Available KV cache memory: 34.07 GiB
+460:(EngineCore pid=822654) INFO 09-06 02:14:08 [kv_cache_utils.py:1869] GPU KV cache size: 970,752 tokens, Maximum concurrency for 65,536 tokens per request: 14.81x
+[exit 0]
+
+$ bash -c journalctl\ --user\ -u\ tier-b-vllm\ -u\ tts-qwen3-vc\ --since\ \'-12\ min\'\ --no-pager\ \|\ grep\ -viE\ \'switched\ to\ group\|returned\ to\ group\'\ \|\ tail\ -30
+--- 2026-09-06T02:17:41,693553893+00:00 ---
+Sep 06 02:16:06 gx10-1 sg[827212]: INFO:qwen_tts.core.models.configuration_qwen3_tts:talker_config is None. Initializing talker model with default values
+Sep 06 02:16:06 gx10-1 sg[827212]: INFO:qwen_tts.core.models.configuration_qwen3_tts:speaker_encoder_config is None. Initializing talker model with default values
+Sep 06 02:16:06 gx10-1 sg[827212]: INFO:qwen_tts.core.models.configuration_qwen3_tts:code_predictor_config is None. Initializing code_predictor model with default values
+Sep 06 02:16:06 gx10-1 sg[827212]: INFO:qwen_tts.core.models.configuration_qwen3_tts:code_predictor_config is None. Initializing code_predictor model with default values
+Sep 06 02:16:29 gx10-1 sg[827212]: INFO:qwen_tts.core.tokenizer_12hz.configuration_qwen3_tts_tokenizer_v2:encoder_config is None. Initializing encoder with default values
+Sep 06 02:16:29 gx10-1 sg[827212]: INFO:qwen_tts.core.tokenizer_12hz.configuration_qwen3_tts_tokenizer_v2:decoder_config is None. Initializing decoder with default values
+Sep 06 02:16:30 gx10-1 sg[827212]: INFO:faster_qwen3_tts.model:Building CUDA graphs...
+Sep 06 02:16:30 gx10-1 sg[827212]: INFO:faster_qwen3_tts.model:CUDA graphs initialized (will capture on first run)
+Sep 06 02:16:30 gx10-1 sg[827212]: WARNING:faster_qwen3_tts.model:Could not infer sample rate from base model; defaulting to 24000 Hz.
+Sep 06 02:16:30 gx10-1 sg[827212]: INFO:openai_server:Model ready. Sample rate: 24000 Hz
+Sep 06 02:16:30 gx10-1 sg[827212]: INFO:openai_server:Server listening on http://0.0.0.0:8000
+Sep 06 02:16:30 gx10-1 sg[827212]: INFO:     Started server process [1]
+Sep 06 02:16:30 gx10-1 sg[827212]: INFO:     Waiting for application startup.
+Sep 06 02:16:30 gx10-1 sg[827212]: INFO:__main__:Warming up CUDA graphs (first request will be fast)...
+Sep 06 02:16:32 gx10-1 sg[827212]: INFO:faster_qwen3_tts.model:Warming up CUDA graphs...
+Sep 06 02:16:34 gx10-1 sg[827212]: INFO:faster_qwen3_tts.model:CUDA graphs captured and ready
+Sep 06 02:16:38 gx10-1 sg[827212]: INFO:__main__:CUDA warmup complete — server ready.
+Sep 06 02:16:38 gx10-1 sg[827212]: INFO:     Application startup complete.
+Sep 06 02:16:38 gx10-1 sg[827212]: INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+Sep 06 02:16:38 gx10-1 sg[827212]: Warming up predictor (3 runs)...
+Sep 06 02:16:38 gx10-1 sg[827212]: Capturing CUDA graph for predictor...
+Sep 06 02:16:38 gx10-1 sg[827212]: CUDA graph captured!
+Sep 06 02:16:38 gx10-1 sg[827212]: Warming up talker graph (3 runs)...
+Sep 06 02:16:38 gx10-1 sg[827212]: Capturing CUDA graph for talker decode...
+Sep 06 02:16:38 gx10-1 sg[827212]: Talker CUDA graph captured!
+Sep 06 02:16:38 gx10-1 sg[827212]: INFO:     172.17.0.1:36900 - "GET /health HTTP/1.1" 200 OK
+Sep 06 02:16:43 gx10-1 sg[827212]: INFO:     172.17.0.1:33016 - "GET /health HTTP/1.1" 200 OK
+Sep 06 02:17:39 gx10-1 sg[827212]: INFO:     172.17.0.1:33812 - "GET /health HTTP/1.1" 200 OK
+Sep 06 02:17:39 gx10-1 sg[827212]: INFO:     172.17.0.1:33824 - "GET /health HTTP/1.1" 200 OK
+Sep 06 02:17:41 gx10-1 sg[827212]: INFO:     172.17.0.1:49490 - "GET /health HTTP/1.1" 200 OK
+[exit 0]
+
+$ bash -c grep\ -icE\ \'error\|traceback\|out\ of\ memory\|cuda\ error\'\ /home/ryan/Repos/Hexapod/bench/02/logs/vllm-b-systemd.log\;\ echo\ \'\(count\ of\ error-ish\ lines\ in\ the\ whole\ Tier\ B\ log\)\'
+--- 2026-09-06T02:17:41,709865706+00:00 ---
+0
+(count of error-ish lines in the whole Tier B log)
+[exit 0]
+
+$ bash -c for\ p\ in\ 8004\ 8013\;\ do\ printf\ \'completion/tts\ probe\ on\ :%s\ -\>\ \'\ \$p\;\ done\;\ echo
+--- 2026-09-06T02:17:41,718033845+00:00 ---
+completion/tts probe on :8004 -> completion/tts probe on :8013 -> 
+[exit 0]
+
+$ bash -c curl\ -s\ -m\ 30\ http://127.0.0.1:8004/v1/chat/completions\ -H\ \'Content-Type:\ application/json\'\ -d\ \'\{\"model\":\"tier-b\"\,\"messages\":\[\{\"role\":\"user\"\,\"content\":\"Say\ hi\"\}\]\,\"max_tokens\":8\,\"temperature\":0.0\}\'\ \|\ head\ -c\ 400\;\ echo
+--- 2026-09-06T02:17:41,723941180+00:00 ---
+{"id":"chatcmpl-b721e2cd5b46233e","object":"chat.completion","created":1788661061,"model":"tier-b","choices":[{"index":0,"message":{"role":"assistant","content":null,"refusal":null,"annotations":null,"audio":null,"function_call":null,"reasoning":"Thinking Process:\n\n1.  **"},"logprobs":null,"finish_reason":"length","stop_reason":null,"token_ids":null,"routed_experts":null}],"service_tier":null,"s
+[exit 0]
+
+$ free -h
+--- 2026-09-06T02:17:42,264179020+00:00 ---
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        38Gi        76Gi       190Mi       7.9Gi        83Gi
+Swap:           15Gi       2.6Gi        13Gi
+[exit 0]
+
+$ bash -c grep\ -E\ \'MemTotal\|MemFree\|MemAvailable\|Cached:\|SwapFree\'\ /proc/meminfo
+--- 2026-09-06T02:17:42,272216566+00:00 ---
+MemTotal:       127535016 kB
+MemFree:        80169168 kB
+MemAvailable:   87279048 kB
+Cached:          7674208 kB
+SwapCached:        94568 kB
+SwapFree:       14031768 kB
+[exit 0]
+
+$ nvidia-smi --query-compute-apps=pid\,used_memory --format=csv
+--- 2026-09-06T02:17:42,278983919+00:00 ---
+pid, used_gpu_memory [MiB]
+42621, 449 MiB
+825695, 20912 MiB
+827254, 5605 MiB
+[exit 0]
+
+$ date -Ins
+--- 2026-09-06T02:17:42,305289984+00:00 ---
+2026-09-06T02:17:42,306275794+00:00
+[exit 0]
+
+
+# ==================================================================
+# ANNOTATION, added after the fact: THE POLLING IN THIS FILE IS WRONG
+# AND ITS "AFTER" SECTION IS MEANINGLESS. The 2 s watch loop took its
+# first sample in the same second the restart command was issued, before
+# systemd had stopped the old Tier A, saw :8000 = 200 and broke at t+0.
+# Everything under "===== AFTER =====" therefore ran ~2 s into a restart
+# that takes ~3 minutes, which is why :8000 reads 000 there.
+# The restart itself was real and went ahead; it is measured properly in
+# 13-restart-tier-a.txt, which picks it up from the same restart command
+# (t0 = 2026-09-06T02:17:39Z) and polls until Tier A answers again.
+# No second restart was performed.
+# ==================================================================

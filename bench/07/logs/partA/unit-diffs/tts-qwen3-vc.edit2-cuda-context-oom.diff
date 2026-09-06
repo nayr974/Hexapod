@@ -1,0 +1,124 @@
+Task 07 Part A, edit 2 of 2 to deploy/tts-qwen3-vc.service.
+Diff against the unit AS LEFT BY EDIT 1 (edit 1 = the sg docker wrapper,
+tts-qwen3-vc.edit1-docker-group.diff). Both edits together are what
+`git diff deploy/tts-qwen3-vc.service` shows.
+
+FAILURE IT FIXES, verbatim from `journalctl --user -u tts-qwen3-vc`, third of
+three identical occurrences (2026-09-06T01:59:55Z in cold-start run 1,
+02:07:46Z and 02:08:05Z in run 2). Full traceback, run 1:
+
+  Sep 06 01:59:55 gx10-1 sg[811644]: Traceback (most recent call last):
+  Sep 06 01:59:55 gx10-1 sg[811644]:   File "/config/run_server.py", line 212, in <module>
+  Sep 06 01:59:55 gx10-1 sg[811644]:     openai_server.main()
+  Sep 06 01:59:55 gx10-1 sg[811644]:   File "/app/examples/openai_server.py", line 608, in main
+  Sep 06 01:59:55 gx10-1 sg[811644]:     tts_model = FasterQwen3TTS.from_pretrained(
+  Sep 06 01:59:55 gx10-1 sg[811644]:   File "/app/examples/../faster_qwen3_tts/model.py", line 129, in from_pretrained
+  Sep 06 01:59:55 gx10-1 sg[811644]:     base_model = Qwen3TTSModel.from_pretrained(
+  Sep 06 01:59:55 gx10-1 sg[811644]:   File "/opt/venv/lib/python3.12/site-packages/qwen_tts/inference/qwen3_tts_model.py", line 112, in from_pretrained
+  Sep 06 01:59:55 gx10-1 sg[811644]:     model = AutoModel.from_pretrained(pretrained_model_name_or_path, **kwargs)
+  Sep 06 01:59:55 gx10-1 sg[811644]:   File "/opt/venv/lib/python3.12/site-packages/transformers/models/auto/auto_factory.py", line 604, in from_pretrained
+  Sep 06 01:59:55 gx10-1 sg[811644]:     return model_class.from_pretrained(
+  Sep 06 01:59:55 gx10-1 sg[811644]:   File "/opt/venv/lib/python3.12/site-packages/qwen_tts/core/models/modeling_qwen3_tts.py", line 1876, in from_pretrained
+  Sep 06 01:59:55 gx10-1 sg[811644]:     model = super().from_pretrained(
+  Sep 06 01:59:55 gx10-1 sg[811644]:   File "/opt/venv/lib/python3.12/site-packages/transformers/modeling_utils.py", line 277, in _wrapper
+  Sep 06 01:59:55 gx10-1 sg[811644]:     return func(*args, **kwargs)
+  Sep 06 01:59:55 gx10-1 sg[811644]:   File "/opt/venv/lib/python3.12/site-packages/transformers/modeling_utils.py", line 5048, in from_pretrained
+  Sep 06 01:59:55 gx10-1 sg[811644]:     ) = cls._load_pretrained_model(
+  Sep 06 01:59:55 gx10-1 sg[811644]:   File "/opt/venv/lib/python3.12/site-packages/transformers/modeling_utils.py", line 5432, in _load_pretrained_model
+  Sep 06 01:59:55 gx10-1 sg[811644]:     caching_allocator_warmup(model, expanded_device_map, hf_quantizer)
+  Sep 06 01:59:55 gx10-1 sg[811644]:   File "/opt/venv/lib/python3.12/site-packages/transformers/modeling_utils.py", line 6090, in caching_allocator_warmup
+  Sep 06 01:59:55 gx10-1 sg[811644]:     device_memory = torch_accelerator_module.mem_get_info(index)[0]
+  Sep 06 01:59:55 gx10-1 sg[811644]:   File "/opt/venv/lib/python3.12/site-packages/torch/cuda/memory.py", line 863, in mem_get_info
+  Sep 06 01:59:55 gx10-1 sg[811644]:     return torch.cuda.cudart().cudaMemGetInfo(device)
+  Sep 06 01:59:55 gx10-1 sg[811644]: torch.AcceleratorError: CUDA error: out of memory
+  Sep 06 01:59:55 gx10-1 sg[811644]: Search for `cudaErrorMemoryAllocation' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+  Sep 06 01:59:55 gx10-1 sg[811644]: The CUDA driver logged these messages, which may provide useful details:
+  Sep 06 01:59:55 gx10-1 sg[811644]: Returning 2 (CUDA_ERROR_OUT_OF_MEMORY) from cuDevicePrimaryCtxRetain
+  Sep 06 01:59:56 gx10-1 systemd[3720]: tts-qwen3-vc.service: Main process exited, code=exited, status=1/FAILURE
+  Sep 06 01:59:56 gx10-1 systemd[3720]: tts-qwen3-vc.service: Failed with result 'exit-code'.
+  Sep 06 02:00:11 gx10-1 systemd[3720]: tts-qwen3-vc.service: Scheduled restart job, restart counter is at 1.
+
+MemFree AT THE FAILURE, sampled at 1 Hz by bench/05/engines/fish_omni/memsample.sh
+beside run 2 (bench/07/logs/partA/10-memfree-run2.tsv), the number the brief asks
+for:
+
+  attempt   started    died/ready   MemFree at the fork   MemAvailable   result
+  1         02:07:41   02:07:46     1.06 - 1.37 GiB       26.5-26.6 GiB  OOM
+  2         02:08:02   02:08:05     1.31 - 1.51 GiB       26.6-26.8 GiB  OOM
+  3         02:08:21   02:08:56     2.57 GiB              27.00 GiB      ready, 35 s
+
+MemAvailable did not move across any of it. This is task 04 Finding 6 and
+bench/05 §6 for the third time on this box: CUDA's free figure on GB10 follows
+MemFree, and ~26 GiB of reclaimable page cache -- Tier A's and Tier B's
+checkpoints, just read -- is not available to a new CUDA context.
+
+WHY THIS FIX AND NOT ANOTHER. Restart=on-failure does recover it: run 1 needed
+one retry and run 2 needed two, and both chains reached healthy. But each retry
+costs 15 s plus a full model load, the number of retries is decided by whatever
+the kernel happens to evict, and nothing guarantees convergence. The smallest
+change that makes it deterministic is one `-`-prefixed ExecStartPre that runs
+posix_fadvise(POSIX_FADV_DONTNEED) over the checkpoint files, placed LAST in the
+ExecStartPre chain so it runs in the seconds before the container starts rather
+than before the ~100 s Tier B barrier that would refill the cache.
+
+NOT changed by this edit: no engine flag, no memory fraction, no mount, no
+timeout, no sampling key, no image pin. deploy/drop-pagecache.py is a new file,
+byte-identical (sha256 5e05262578c12dfab352a1473f84e87d45b1418497f0d805e4f49f7d04989095)
+to bench/05/engines/fish_omni/drop_pagecache.py, which is the script that
+established the mechanism in task 05; it is copied into deploy/ rather than
+referenced in bench/, because bench/ is a measurement record and a deployed unit
+must not depend on it.
+
+[Task 07 hygiene pass: the pre-edit copy of the unit was staged in a session
+scratch directory outside the repo; its absolute path is written as $SCRATCH
+below. The diff body is unaltered.]
+
+--- $SCRATCH/rebuild/deploy/tts-qwen3-vc.service	2026-09-06 02:10:31.841873018 +0000
++++ deploy/tts-qwen3-vc.service	2026-09-06 02:10:15.291759214 +0000
+@@ -203,6 +203,46 @@
+ # 4. The server writes the cached speaker embedding here on first boot.
+ ExecStartPre=/bin/mkdir -p /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc/speakers
+ 
++# 5. THE PAGE-CACHE DROP, AND WHY IT IS HERE AND NOT ANYWHERE ELSE.
++#    ADDED IN TASK 07 PART A after this container died of a CUDA-context OOM on
++#    THREE separate cold starts of the chain -- once in run 1 and twice in a row
++#    in run 2 -- always at the same place, creating its primary context:
++#      File ".../transformers/modeling_utils.py", line 6090, in caching_allocator_warmup
++#        device_memory = torch_accelerator_module.mem_get_info(index)[0]
++#      File ".../torch/cuda/memory.py", line 863, in mem_get_info
++#        return torch.cuda.cudart().cudaMemGetInfo(device)
++#      torch.AcceleratorError: CUDA error: out of memory
++#      Returning 2 (CUDA_ERROR_OUT_OF_MEMORY) from cuDevicePrimaryCtxRetain
++#    Sampled at 1 Hz beside run 2 (bench/07/logs/partA/10-memfree-run2.tsv):
++#      attempt  MemFree at the fork   MemAvailable   result
++#      1        1.06-1.37 GiB         26.5-26.6 GiB  OOM
++#      2        1.31-1.51 GiB         26.6-26.8 GiB  OOM
++#      3        2.57 GiB              27.00 GiB      started, ready in 35 s
++#    MemAvailable never moved. This is task 04 Finding 6 and bench/05 §6 for the
++#    third time: ON GB10 CUDA'S FREE FIGURE FOLLOWS MemFree, AND RECLAIMABLE
++#    PAGE CACHE IS NOT AVAILABLE TO A NEW CONTEXT. Tier A and Tier B have just
++#    finished reading ~31 GB of checkpoints, all of it sitting in Cached.
++#    Restart=on-failure does eventually get there -- it did, in both runs -- but
++#    only by retrying until the kernel has evicted enough on its own, at 15 s
++#    plus a full model load per attempt, and it is not guaranteed to converge.
++#    posix_fadvise(POSIX_FADV_DONTNEED) on the checkpoint files turns that
++#    cache into MemFree in about a second, needs no root (`echo 3 >
++#    /proc/sys/vm/drop_caches` does), drops only clean pages of those files and
++#    deletes nothing. `-` because a failed drop must not stop the engine: this
++#    is a precondition improver, not a guard.
++#    deploy/drop-pagecache.py is byte-identical to the script that established
++#    the mechanism in task 05, sha256
++#    5e05262578c12dfab352a1473f84e87d45b1418497f0d805e4f49f7d04989095
++#    (= bench/05/engines/fish_omni/drop_pagecache.py). /usr/bin/python3 is the
++#    system interpreter deliberately: the script imports `os` and nothing else,
++#    installs nothing, and this way the unit does not depend on a venv that
++#    belongs to the vLLM engines.
++#    IT IS THE LAST ExecStartPre ON PURPOSE. The drop is only worth anything in
++#    the seconds before the container creates its context, so it must come after
++#    the Tier B barrier, not before it -- Tier B profiles for ~100 s after the
++#    barrier is armed and would refill the cache.
++ExecStartPre=-/usr/bin/python3 /home/ryan/Repos/Hexapod/deploy/drop-pagecache.py
++
+ # ===================== THE RUN LINE =============================
+ # Transcribed from bench/06/engines/qwen3_tts_fq2/serve.sh `start`, which is
+ # what actually ran on 2026-09-05, with four deliberate differences and no
