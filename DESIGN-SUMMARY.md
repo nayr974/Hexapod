@@ -323,7 +323,12 @@ Direction stated by Ryan on 2026-09-06, after weighing a bare board and
 after tasks 02 to 12 measured the single-box GPU contention: he wants both
 boxes on the robot, and may reconsider the hexapod base design to carry
 them. Not a decision for today; option 2 below is the intent, and the base
-sections 3 and 4 are open again where mass and runtime bind.
+sections 3 and 4 are open again where mass and runtime bind. Two boxes
+change what shares a GPU, not whether things share one: whatever is
+co-resident on each box still time-slices, and the scheduling rules the
+single box produced (the tier split by deadline, ambient consumers
+yielding while speaking, decode held for the first clause) stay in force
+on each box. Ryan's words: scheduling will still be a concern.
 
 Options, in the order they are being considered:
 
