@@ -1,1 +1,5 @@
-root: time_connect=0.006676 time_total=0.021723 code=200 size=4112 type=text/html; charset=utf-8
+GET http://10.0.0.43:8000/ — ad-hoc, re-run 2026-09-06 with the rrrobot app launched.
+date: 2026-09-06T03:19:59+00:00
+cmd: curl -s -m 5 -o /dev/null -w '%{time_connect} %{time_total} %{http_code} %{size_download}' http://10.0.0.43:8000/
+0.008589 0.022663 200 4112
+curl exit 0

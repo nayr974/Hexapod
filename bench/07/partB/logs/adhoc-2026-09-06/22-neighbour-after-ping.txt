@@ -1,0 +1,8 @@
+=== post-ping ip neigh for 10.0.0.43 2026-09-06T02:03:49+00:00 ===
+10.0.0.43 dev wlP9s9 lladdr 88:a2:9e:8d:20:f2 STALE 
+=== full 10.0.0.0/24 ===
+10.0.0.21 dev wlP9s9 lladdr cc:5e:f8:aa:6b:bd STALE 
+10.0.0.1 dev wlP9s9 lladdr 94:18:65:d5:1b:8c REACHABLE 
+10.0.0.18 dev wlP9s9 lladdr 38:7a:0e:a8:ce:29 REACHABLE 
+10.0.0.43 dev wlP9s9 lladdr 88:a2:9e:8d:20:f2 STALE 
+10.0.0.20 dev wlP9s9 lladdr 80:5b:65:87:23:a4 STALE 

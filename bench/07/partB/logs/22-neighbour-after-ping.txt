@@ -1,8 +1,24 @@
-=== post-ping ip neigh for 10.0.0.43 2026-09-06T02:03:49+00:00 ===
-10.0.0.43 dev wlP9s9 lladdr 88:a2:9e:8d:20:f2 STALE 
-=== full 10.0.0.0/24 ===
+ip neigh after the pings — ad-hoc, re-run 2026-09-06 with the rrrobot app launched.
+date: 2026-09-06T03:19:59+00:00
+--- ip neigh ---
+10.0.0.31 dev wlP9s9 lladdr f0:2f:74:32:b2:77 STALE 
 10.0.0.21 dev wlP9s9 lladdr cc:5e:f8:aa:6b:bd STALE 
 10.0.0.1 dev wlP9s9 lladdr 94:18:65:d5:1b:8c REACHABLE 
 10.0.0.18 dev wlP9s9 lladdr 38:7a:0e:a8:ce:29 REACHABLE 
 10.0.0.43 dev wlP9s9 lladdr 88:a2:9e:8d:20:f2 STALE 
+10.0.0.26 dev wlP9s9 lladdr 34:5a:60:05:fa:1a STALE 
+172.17.0.2 dev docker0 lladdr b6:3c:73:a2:1f:57 STALE 
 10.0.0.20 dev wlP9s9 lladdr 80:5b:65:87:23:a4 STALE 
+fe80::af6d:d72:3656:12ea dev wlP9s9 lladdr 38:7a:0e:a8:ce:29 STALE 
+2001:569:be27:5e00:98e2:d8c2:4fe5:cfdf dev wlP9s9 FAILED 
+2001:569:be27:5e00:e545:4042:a209:21b dev wlP9s9 lladdr 38:7a:0e:a8:ce:29 DELAY 
+fe80::c2d7:aaff:fe98:e9d1 dev wlP9s9 lladdr c0:d7:aa:98:e9:d1 router REACHABLE 
+--- arp -an ---
+? (10.0.0.31) at f0:2f:74:32:b2:77 [ether] on wlP9s9
+? (10.0.0.21) at cc:5e:f8:aa:6b:bd [ether] on wlP9s9
+? (10.0.0.1) at 94:18:65:d5:1b:8c [ether] on wlP9s9
+? (10.0.0.18) at 38:7a:0e:a8:ce:29 [ether] on wlP9s9
+? (10.0.0.43) at 88:a2:9e:8d:20:f2 [ether] on wlP9s9
+? (10.0.0.26) at 34:5a:60:05:fa:1a [ether] on wlP9s9
+? (172.17.0.2) at b6:3c:73:a2:1f:57 [ether] on docker0
+? (10.0.0.20) at 80:5b:65:87:23:a4 [ether] on wlP9s9

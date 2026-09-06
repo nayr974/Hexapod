@@ -1,0 +1,10 @@
+HTTP round-trip over the Wi-Fi path (wlP9s9 10.0.0.44 -> 10.0.0.43).
+30 sequential GETs of the daemon's static dashboard page. This is a
+REQUEST-LATENCY figure, not a bandwidth figure — 4 KB is far too small
+to saturate anything. It is here because no large body exists to fetch.
+url: http://10.0.0.43:8000/
+
+n=30  body=4112 bytes each
+time_connect  p50=7.98  p95=11.61  max=13.24 ms
+time_total    p50=21.81  p95=28.12  max=30.00 ms
+total bytes=123360

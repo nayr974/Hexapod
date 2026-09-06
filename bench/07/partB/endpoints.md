@@ -205,11 +205,62 @@ it.
    `GET /api/apps/current-app-status` returned `null`. None of the §2 routes
    could be exercised, safe ones included.
 
+   **Re-checked 2026-09-06 03:16 UTC with the app started (see §8): still
+   refused.** The app was launched, ran ~2 minutes and exited with code 1
+   before the debug API binds, so 8765 never opened.
+
 5. Revised port table as observed:
 
-   | Port | State on 2026-09-06 | Note |
-   |---|---|---|
-   | 22 | open | sshd. Not logged into. |
-   | 8000 | open, answers on the LAN | Pollen daemon 1.10.0, REST + `/ws/sdk` |
-   | 7860 | refused | expected — Gradio mode not in use |
-   | 8765 | refused | rrrobot app not running |
+   | Port | State, first run 02:0x UTC | State, re-run 03:16 UTC (app started) | Note |
+   |---|---|---|---|
+   | 22 | open | open, connect 3.70/5.71/6.82 ms | sshd. Not logged into, either run. |
+   | 8000 | open, answers on the LAN | open, connect 3.54/7.29/7.94 ms | Pollen daemon 1.10.0, REST + `/ws/sdk` |
+   | 7860 | refused | refused | expected — Gradio mode not in use |
+   | 8765 | refused | **still refused** (`ECONNREFUSED`, TCP RST) | app exits before `main.py:1019-1026` binds it |
+
+---
+
+## 8. Re-run 2026-09-06 03:12-03:21 UTC, rrrobot app started
+
+Ryan started the app. The daemon confirmed it (`current-app-status` →
+`state:"running"` at 03:12:56 UTC), then it **exited with code 1** and the
+status went to `state:"error"`. **No route in §2 has ever been verified against
+a live app.** §2 remains source-derived, and the read-only/acting split remains
+the `_dispatch` / `_clear_emotions` test, unchanged.
+
+Status of every route this inventory lists, as measured:
+
+| Port | Route | Class | Verified live? |
+|---|---|---|---|
+| 8765 | `GET /` | read-only | **no** — refused, both runs |
+| 8765 | `GET /emotion/status` | read-only | **no** — refused, both runs |
+| 8765 | `GET /movement/status` | read-only | **no** — refused, both runs |
+| 8765 | `GET /commanded_pose.json` | read-only | **no** — refused, both runs |
+| 8765 | `GET /camera/latest.jpg` | read-only | **no** — refused, both runs |
+| 8765 | `GET /audio/events?n=` | read-only | **no** — refused, both runs |
+| 8765 | `/emotion/<name>`, `/emotion/clear`, `/look/<dir>`, `/stop` | **acting** | never called, by rule |
+| 8000 | `GET /api/apps/current-app-status` | read-only | **yes** — 200, 967 B, `state:"error"` |
+| 8000 | `GET /api/volume/current` | read-only | **yes** — 200, 61 B |
+| 8000 | `GET /api/camera/specs` | read-only | **yes** — 200, 843 B |
+| 8000 | `GET /` | read-only | **yes** — 200, 4112 B |
+| 8000 | `POST /api/apps/start-app/<app>`, `stop-current-app`, `/api/volume/set` | **acting** | never called, by rule |
+| 8000 | `ws://…/ws/sdk` | **treat as acting** | never connected to, by rule |
+| 7860 | `GET /` | read-only | refused, both runs (Gradio not in use) |
+
+Why 8765 stays shut, from the daemon's own `error` field:
+
+```
+RuntimeError: Audio subprocess error before ready: TimeoutError: timed out
+during opening handshake        (rrrobot/audio_bridge.py:353, :390)
+```
+
+That handshake is `CORTEX_WS_URL = ws://10.0.0.26:18800/v1/realtime`
+(`robot/src/rrrobot/config.py:28`). `10.0.0.26` drops ICMP 3/3 and times out on
+TCP connect to `:18800` and `:18801` (`logs/54-cortex-reachability.txt`). The
+debug API is started at `robot/src/rrrobot/main.py:1019-1026`, which is
+downstream of `await self.audio.start()` at `:964`, so the process dies before
+the bind. **Port 8765 has a hard startup dependency on the cortex host.**
+
+Consequence for anyone using this inventory: the §2 routes are what the source
+says the app exposes. Whether it answers them is still unknown, and will stay
+unknown until cortex is reachable or `CORTEX_WS_URL` is overridden at launch.

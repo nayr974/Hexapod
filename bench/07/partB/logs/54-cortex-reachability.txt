@@ -1,0 +1,14 @@
+Why the rrrobot app exits: is the cortex host reachable from the LAN?
+TCP connect only. No bytes sent, no WebSocket upgrade, no HTTP request.
+cortex URLs from /home/ryan/Repos/RRRobot/robot/src/rrrobot/config.py:28 and :655
+date: 2026-09-06T03:20:12 UTC
+
+--- ping 10.0.0.26 (Mac mini, cortex host) ---
+PING 10.0.0.26 (10.0.0.26) from 10.0.0.44 wlP9s9: 56(84) bytes of data.
+
+--- 10.0.0.26 ping statistics ---
+3 packets transmitted, 0 received, 100% packet loss, time 2032ms
+
+--- TCP connect ---
+10.0.0.26:18800 (cortex /v1/realtime (CORTEX_WS_URL)) TimeoutError: timed out  after 5005 ms
+10.0.0.26:18801 (cortex /v1/ambient (AMBIENT_WS_URL)) TimeoutError: timed out  after 5005 ms

@@ -1,42 +1,42 @@
 All GETs. Every route below is read-only per bench/07/partB/endpoints.md.
-date: 2026-09-06T02:02:58+00:00
+date: 2026-09-06T03:16:25+00:00
 == 8765-root
    url:    http://10.0.0.43:8765/
-   result: time_connect time_total http_code size_download = 0.000000 0.010077 000 0 (curl exit 7)
+   result: time_connect time_total http_code size_download = 0.000000 0.004880 000 0 (curl exit 7)
    body:   (empty)
 == 8765-movement-status
    url:    http://10.0.0.43:8765/movement/status
-   result: time_connect time_total http_code size_download = 0.000000 0.004243 000 0 (curl exit 7)
+   result: time_connect time_total http_code size_download = 0.000000 0.003472 000 0 (curl exit 7)
    body:   (empty)
 == 8765-emotion-status
    url:    http://10.0.0.43:8765/emotion/status
-   result: time_connect time_total http_code size_download = 0.000000 0.005040 000 0 (curl exit 7)
+   result: time_connect time_total http_code size_download = 0.000000 0.001985 000 0 (curl exit 7)
    body:   (empty)
 == 8765-commanded-pose
    url:    http://10.0.0.43:8765/commanded_pose.json
-   result: time_connect time_total http_code size_download = 0.000000 0.003297 000 0 (curl exit 7)
+   result: time_connect time_total http_code size_download = 0.000000 0.004549 000 0 (curl exit 7)
    body:   (empty)
 == 8765-audio-events
    url:    http://10.0.0.43:8765/audio/events?n=5
-   result: time_connect time_total http_code size_download = 0.000000 0.003718 000 0 (curl exit 7)
+   result: time_connect time_total http_code size_download = 0.000000 0.005185 000 0 (curl exit 7)
    body:   (empty)
 == 8765-camera-frame
    url:    http://10.0.0.43:8765/camera/latest.jpg
-   result: time_connect time_total http_code size_download = 0.000000 0.003468 000 0 (curl exit 7)
+   result: time_connect time_total http_code size_download = 0.000000 0.005131 000 0 (curl exit 7)
    body:   (empty)
 == 8000-app-status
    url:    http://10.0.0.43:8000/api/apps/current-app-status
-   result: time_connect time_total http_code size_download = 0.003450 0.017715 200 4 (curl exit 0)
-   body:   bench/07/partB/logs/5x-body-8000-app-status.head4k (4 bytes total, first 4 KB saved)
+   result: time_connect time_total http_code size_download = 0.002446 0.017260 200 967 (curl exit 0)
+   body:   bench/07/partB/logs/5x-body-8000-app-status.head4k (967 bytes total, first 4 KB saved)
 == 8000-volume-current
    url:    http://10.0.0.43:8000/api/volume/current
-   result: time_connect time_total http_code size_download = 0.006078 0.054926 200 61 (curl exit 0)
+   result: time_connect time_total http_code size_download = 0.003604 0.058318 200 61 (curl exit 0)
    body:   bench/07/partB/logs/5x-body-8000-volume-current.head4k (61 bytes total, first 4 KB saved)
 == 8000-camera-specs
    url:    http://10.0.0.43:8000/api/camera/specs
-   result: time_connect time_total http_code size_download = 0.006387 0.028593 200 843 (curl exit 0)
+   result: time_connect time_total http_code size_download = 0.006022 0.020662 200 843 (curl exit 0)
    body:   bench/07/partB/logs/5x-body-8000-camera-specs.head4k (843 bytes total, first 4 KB saved)
 == 7860-gradio-root
    url:    http://10.0.0.43:7860/
-   result: time_connect time_total http_code size_download = 0.000000 0.004533 000 0 (curl exit 7)
+   result: time_connect time_total http_code size_download = 0.000000 0.003725 000 0 (curl exit 7)
    body:   (empty)

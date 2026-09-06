@@ -1,0 +1,17 @@
+Ad-hoc watch: does the rrrobot app stay up? Read-only GETs only.
+cmd: curl -s http://10.0.0.43:8000/api/apps/current-app-status  +  curl http://10.0.0.43:8765/
+start 2026-09-06T03:17:48 UTC
+
+03:17:48  8765: code=000 curl_exit=7  app_state=error
+    app_error: Process exited with code 1 |   File "/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/audio_bridge.py", line 353, in _attempt |     await self._w...
+03:17:58  8765: code=000 curl_exit=7  app_state=error
+03:18:09  8765: code=000 curl_exit=7  app_state=error
+03:18:19  8765: code=000 curl_exit=7  app_state=error
+03:18:29  8765: code=000 curl_exit=7  app_state=error
+03:18:39  8765: code=000 curl_exit=7  app_state=error
+03:18:49  8765: code=000 curl_exit=7  app_state=error
+03:18:59  8765: code=000 curl_exit=7  app_state=error
+03:19:09  8765: code=000 curl_exit=7  app_state=error
+03:19:19  8765: code=000 curl_exit=7  app_state=error
+
+end 2026-09-06T03:19:29 UTC

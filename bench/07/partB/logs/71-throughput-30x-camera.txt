@@ -1,0 +1,11 @@
+Throughput fallback: 30 sequential GETs of the camera frame over Wi-Fi (wlP9s9).
+url: http://10.0.0.43:8765/camera/latest.jpg   n=30   read-only GET, no If-None-Match, full body every time
+Each fetch is sha256'd so a changing frame proves a real transfer, not a cache hit.
+date: 2026-09-06T03:20:50 UTC
+
+  #   http  bytes      time_total  MB/s    sha256[:16]
+fetch 0: FAILED  curl_w='000 0 0.000000 0.007971' curl_exit=7 stderr=''
+
+fetches=0 — NO THROUGHPUT NUMBER.
+Port 8765 is refused: the rrrobot app was launched but exited before the debug
+API bound (see 53-app-status-watch.txt and 54-cortex-reachability.txt).

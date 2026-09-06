@@ -779,6 +779,254 @@ contain, and a verbatim re-run would *overwrite* `60-websocket.txt` and
 WebSocket, predates the mDNS discovery and does not name `/ws/sdk`. Copy those
 five files aside, or fold the ad-hoc commands into `probe.sh`, before re-running.
 
+### Addendum 2026-09-06: rrrobot app running
+
+Written by the Part B re-run agent at **03:12–03:21 UTC**, after Ryan started
+the rrrobot app on the Reachy. Everything below is a fresh measurement; nothing
+above this heading was edited.
+
+**The short version, and it is not the one that was expected.** Ryan did start
+the app, and Pollen's daemon confirmed it — `current-app-status` went from
+`null` to `{"name":"rrrobot", "state":"running"}`, first observed at ~03:13 UTC
+(the 03:12:56 stamp in the log is the interface check in the same window).
+Roughly two minutes later the app **exited with code 1** and the status went to
+`"state":"error"`. It never reached the line that binds port 8765, so **8765
+was refused for this run too**, and for the same practical result as before:
+none of the app's endpoints answered, and there is still **no throughput
+number**. The difference from the first run is that this time the failure is
+diagnosed, with the traceback in hand, and the fix is not on the Reachy.
+
+#### What changed procedurally
+
+The five files the reproduction caveat above names were copied aside **before**
+`probe.sh` ran, to `bench/07/partB/logs/adhoc-2026-09-06/`, with
+`SHA256SUMS.txt` beside them (verified with `sha256sum -c` after the copy):
+
+| File | sha256 |
+|---|---|
+| `22-neighbour-after-ping.txt` | `6496f66380a601c21a417f5261d6818d703601fb66e9583d2029d09fe722a58b` |
+| `51-daemon-root.txt` | `8c1cdd259c60e1e8b6be29a12435459ca0bb8e642f17cae1e6c00044d11b587f` |
+| `52-http-roundtrip.txt` | `53dca120ddbb33c6fd5fc51074961ed3018531f4178bc09fbba297440ff7cf0c` |
+| `60-websocket.txt` | `5a0d493399a6c98f1b500e38df2ffb79c34016d3767e4e35c0202defdb716484` |
+| `70-transfer.txt` | `6cc22a8b2501ec578d9064c3361ad102872b1b60aaf7e06d0e336e4fdf7781f2` |
+
+`probe.sh` was read in full first and **is** read-only by construction — GETs
+only, on the six `:8765` and three `:8000` routes the inventory marks read-only,
+plus ICMP and bare TCP connects. No acting route is named anywhere in it and
+nothing needed fixing. It was run unchanged.
+
+After the run, three deliberate restorations and additions:
+
+- `60-websocket.txt` was **restored** from the preserved copy (same sha256,
+  `5a0d4933…`). `probe.sh` had overwritten it with its generic text, which is
+  the regression the caveat above predicted: that text predates the mDNS
+  discovery and does not name `/ws/sdk`. The curated version is the record.
+- `22-neighbour-after-ping.txt`, `51-daemon-root.txt` and `52-http-roundtrip.txt`
+  were **re-run by hand** — `probe.sh` still does not contain them — and now
+  hold this run's numbers. The 2026-09-06 originals are the preserved copies.
+- Three new ad-hoc logs: `53-app-status-watch.txt` (the app's state over 100 s),
+  `54-cortex-reachability.txt` (why it exits), and
+  `71-throughput-30x-camera.txt` (the 30-fetch throughput attempt).
+
+`probe.sh` writes a full `5x-body-*.raw` beside each truncated body; the three
+it produced were byte-identical to their `.head4k` copies and were removed, per
+the convention `README.md` already states. **No JPEG is in the record** — the
+camera frame never transferred, so there is nothing to keep or to commit.
+
+#### Why port 8765 never opened
+
+The daemon's own `error` field carries the traceback, and it is unambiguous
+(`logs/5x-body-8000-app-status.head4k`, 967 B, and `logs/53-app-status-watch.txt`):
+
+```
+Process exited with code 1
+  File ".../site-packages/rrrobot/audio_bridge.py", line 353, in _attempt
+    await self._wait_ready()
+  File ".../site-packages/rrrobot/audio_bridge.py", line 390, in _wait_ready
+    raise RuntimeError(f"Audio subprocess error before ready: {evt.error}")
+RuntimeError: Audio subprocess error before ready: TimeoutError: timed out
+during opening handshake
+```
+
+"Opening handshake" is a WebSocket handshake, and the socket it means is the
+cortex realtime link — `CORTEX_WS_URL = ws://10.0.0.26:18800/v1/realtime`
+(`robot/src/rrrobot/config.py:28`). **That host is not answering.**
+`logs/54-cortex-reachability.txt`: ICMP to `10.0.0.26` is 3/3 lost, and TCP
+connect to `:18800` and `:18801` both hit the 5 s timeout — *timeout, not
+refused*, which is exactly the shape the traceback reports. The address does
+have a live ARP entry (`34:5a:60:05:fa:1a`, `logs/22-neighbour-after-ping.txt`),
+so something is or recently was at that address; nothing is serving cortex on
+it. That is the Mac mini the plan is replacing.
+
+The startup order in the source explains the rest.
+`await self.audio.start()` is `robot/src/rrrobot/main.py:964`;
+`logger.info("Ready! Speak to me...")` is `:1014`; the debug API is constructed
+and started at **`:1019-1026`**, unconditionally, on host `0.0.0.0`
+(`debug_api.py:123-132`, default `host="0.0.0.0"`; `main.py:1021` passes no
+host). So the bind is downstream of the audio bridge. **The app dies at :964
+and never reaches :1019.** Port 8765 cannot open while cortex is unreachable —
+this is a hard startup dependency, not a race, and no amount of restarting the
+app on the Reachy will change it.
+
+This is a finding the plan should keep: `REWRITE-PLAN.md` treats the brain as
+replaceable, and here the *existing* app will not even expose its camera or its
+movement state without the old brain host alive. The new body layer should not
+inherit that ordering.
+
+State over 100 s at 10 s intervals (`logs/53-app-status-watch.txt`,
+03:17:48–03:19:29 UTC): `app_state=error` and `8765 curl_exit=7` on all ten
+samples. It does not restart-loop; it exited once and stayed exited.
+
+#### The endpoint table, with the real numbers
+
+`probe.sh` run 03:15:11–03:16:25 UTC. `time_connect / time_total / code /
+bytes`, from `logs/50-http-probes.txt`; bodies truncated to 4 KB in
+`logs/5x-body-*.head4k`.
+
+| Request | Port | Result 2026-09-06 03:16 UTC |
+|---|---|---|
+| `GET /` | 8765 | **curl exit 7, connection refused** — 0.0000 / 0.0049 s |
+| `GET /emotion/status` | 8765 | **refused** — 0.0000 / 0.0020 s |
+| `GET /movement/status` | 8765 | **refused** — 0.0000 / 0.0035 s |
+| `GET /commanded_pose.json` | 8765 | **refused** — 0.0000 / 0.0045 s |
+| `GET /camera/latest.jpg` | 8765 | **refused** — 0.0000 / 0.0051 s (no body, no sha256, no size) |
+| `GET /audio/events?n=5` | 8765 | **refused** — 0.0000 / 0.0052 s |
+| `GET /api/apps/current-app-status` | 8000 | 0.0024 / 0.0173 s / **200** / **967 B** — `state:"error"`, with the traceback above. Was 4 B (`null`) on the first run. |
+| `GET /api/volume/current` | 8000 | 0.0036 / 0.0583 s / 200 / 61 B — `{"volume":55,"platform":"Linux","device":"Reachy Mini Audio"}`, unchanged |
+| `GET /api/camera/specs` | 8000 | 0.0060 / 0.0207 s / 200 / 843 B — unchanged |
+| `GET /` | 8000 | 0.0086 / 0.0227 s / 200 / 4112 B (`logs/51-daemon-root.txt`) |
+| `GET /` | 7860 | curl exit 7, refused — expected, Gradio mode not in use |
+
+`size_download` is 0 and `time_connect` is 0 for every 8765 row because the
+connection was refused before any byte moved; the `time_total` figures are the
+cost of a refused connect over Wi-Fi, not a response time. **The refusal is a
+TCP RST, not a timeout** — `ConnectionRefusedError: [Errno 111]` in
+`logs/40-tcp-connect.txt`, i.e. the host is up and nothing is listening, which
+is what a dead app looks like.
+
+TCP connect, five per open port (`logs/40-tcp-connect.txt`):
+
+| Target | Result | min / median / max |
+|---|---|---|
+| `10.0.0.43:8000` daemon | open | 3.54 / **7.29** / 7.94 ms |
+| `10.0.0.43:22` sshd | open (connect only, no login) | 3.70 / 5.71 / 6.82 ms |
+| `10.0.0.43:8765` rrrobot debug API | **connection refused** | — |
+| `10.0.0.43:7860` Gradio | connection refused (expected) | — |
+
+**The verification owed by the first run is still owed.** The read-only routes
+on 8765 have now been *attempted* twice and answered zero times. The inventory
+in `endpoints.md` remains source-derived and unverified against a live app.
+
+#### Throughput: still no number, and now for a fourth reason
+
+`logs/71-throughput-30x-camera.txt`. The method the brief asked for was written
+and run: 30 sequential GETs of `http://10.0.0.43:8765/camera/latest.jpg` over
+Wi-Fi (`wlP9s9`), recording per-request `size_download` and `time_total`,
+computing MB/s p50/p95 and the effective frame rate, and **sha256-ing every
+body so that an unchanging frame would expose a cached response rather than a
+real transfer**. It got one line:
+
+```
+fetch 0: FAILED  curl_w='000 0 0.000000 0.007971' curl_exit=7 stderr=''
+fetches=0 — NO THROUGHPUT NUMBER.
+```
+
+`probe.sh`'s own transfer step failed the same way (`logs/70-transfer.txt`:
+`fetch 0: FAILED ('0 0.002316 000' exit=7)`, `fetches=0 bytes=0`). The script is
+kept as written so it produces the full table the moment 8765 answers.
+
+So the reasons the head-link throughput number does not exist now number four:
+`iperf3` on neither end; the camera fallback blocked on a refused port; the
+daemon serving nothing larger than 4112 B; and now the app that owns the camera
+route being unable to start without a host the plan intends to retire. **The
+plan's fallback head-link throughput figure remains unmeasured.**
+
+The stand-in, same method as the first run so the two compare directly — 30
+sequential GETs of the daemon's 4112 B root page over Wi-Fi
+(`logs/52-http-roundtrip.txt`, 03:21 UTC). This is **request latency, not
+bandwidth**, and 4 KB over a 17 ms round trip is not a bandwidth measurement no
+matter how it is divided:
+
+| | `time_connect` p50 / p95 / max | `time_total` p50 / p95 / max |
+|---|---|---|
+| First run, app idle | 7.98 / 11.61 / 13.24 ms | 21.81 / 28.12 / 30.00 ms |
+| This run, app exited | **4.68 / 6.47 / 6.67 ms** | **17.42 / 20.27 / 23.32 ms** |
+
+Both runs found the Pi unloaded, so the improvement is Wi-Fi variation between
+two three-minute windows, not an effect of the app. It is the same size of
+swing the ping numbers show below, and nothing should be concluded from it
+beyond "the link is not stable to better than a few milliseconds".
+
+#### Ping, 60 packets at 1 Hz, beside the first run
+
+`logs/30-ping-wlP9s9.txt` (03:15:23–03:16:22 UTC), parsed in
+`logs/31-ping-stats.txt`.
+
+| Run | Interface | Replies | Loss | p50 | p95 | max | min | mean |
+|---|---|---|---|---|---|---|---|---|
+| First, app idle (02:0x UTC) | `wlP9s9` | 60/60 | 0 % | 7.375 ms | 13.740 ms | **110.000 ms** | 3.420 ms | 9.452 ms |
+| This, app launched-then-exited (03:15 UTC) | `wlP9s9` | 60/60 | **0 %** | **5.900 ms** | **9.764 ms** | **16.000 ms** | 2.370 ms | 6.293 ms |
+| Either run | `enP7s7` (Ethernet) | — | — | — | — | — | — | — |
+
+Zero loss both times, and this run is uniformly faster: p50 down 1.5 ms, p95
+down 4.0 ms. The number that matters is the max — **16.0 ms this run against
+110.0 ms the first**. One 60-packet run cannot settle which is typical; what
+the pair establishes is that the 110 ms outlier is *not* a permanent property
+of this link, and equally that the link can produce one. `REWRITE-PLAN.md` §3.2
+budgets 100–150 ms for the gaze loop; a link whose worst ICMP sample varies
+between 16 and 110 ms across two idle runs minutes apart is a link that will
+occasionally spend that whole budget. The honest reading is that Wi-Fi is
+*usually* comfortable and *unreliably* so, which is an argument for the wired
+head link, not against it. Both these runs carried no video; neither is a
+loaded measurement.
+
+Caveat on labelling: the app had already exited when this ping started (the
+watch shows `error` at 03:15:20, the ping began 03:15:23), so this row is
+**not** "ping with the app running" — it is a second idle-Reachy sample. The
+comparison the brief wanted, idle versus app-under-load, still does not exist.
+
+**The Ethernet row is still empty, and still for the same physical reason.**
+`enP7s7` reported `operstate=down` and `nmcli` `unavailable` throughout
+(`logs/00-context.txt`, 03:15:11 UTC) — the GX10's Ethernet is unplugged.
+`probe.sh` skipped it and said so rather than emitting a misleading failure
+(`logs/30-ping-enP7s7.txt`). No Ethernet-vs-Wi-Fi comparison exists yet.
+
+#### `ws://10.0.0.43:8000/ws/sdk` was not touched
+
+Not connected to, not upgraded, not named in any request. The reasoning in
+`logs/60-websocket.txt` stands unchanged and that file was restored verbatim
+after `probe.sh` overwrote it. Nothing this run learned bears on it either way.
+The decision the first run asked for is still open.
+
+#### Also unchanged, re-confirmed this run
+
+mDNS still resolves `reachy-mini.local` → `10.0.0.43` forward and reverse; the
+`_reachy-mini._tcp` TXT record is byte-identical, still `version=1.10.0`,
+`ws_path=/ws/sdk`, `caps=camera,mic,speaker,motion,apps`. The Pi-OUI scan still
+returns `(none)` — `88:a2:9e:8d:20:f2` is not a Raspberry Pi prefix. Ports 22
+and 8000 open, 7860 refused.
+
+#### What Ryan needs to do, revised
+
+1. **Bring cortex up on `10.0.0.26`, or point the app somewhere else.** This
+   replaces item 1 of the previous list — starting the app is no longer the
+   blocker, because starting it does not keep it alive. Either the Mac mini
+   serves `ws://10.0.0.26:18800/v1/realtime` again, or the app is launched with
+   `CORTEX_WS_URL` overridden. Until then port 8765 cannot open, and with it the
+   camera frame, the throughput number and the six read-only routes stay
+   unverified.
+2. **Plug the GX10's Ethernet in.** Unchanged and still outstanding.
+3. **Decide on `ws://10.0.0.43:8000/ws/sdk`.** Unchanged and still outstanding.
+4. **`apt install iperf3` on both ends** is now the *only* route to a head-link
+   throughput number that does not depend on the old brain host being alive. It
+   is worth doing on that basis alone.
+
+Reproduction is unchanged from the caveat above, with one addition: copy the
+five ad-hoc files aside first (`logs/adhoc-2026-09-06/` holds the 2026-09-06
+set with hashes), and be aware that `53-app-status-watch.txt`,
+`54-cortex-reachability.txt` and `71-throughput-30x-camera.txt` are also ad-hoc
+and not written by `probe.sh`.
+
 ## Part C: the skeleton
 
 The repository now has the `REWRITE-PLAN.md` section 4 layout at its top

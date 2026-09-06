@@ -1,0 +1,52 @@
+WebSocket: one target exists, and it was deliberately NOT connected to.
+
+1. The rrrobot app on the Pi exposes no WebSocket server. Every WebSocket in
+   robot/ is an OUTBOUND client —
+     REACHYD_URL    ws://localhost:18792/robot        robot/src/rrrobot/config.py:102
+     CORTEX_WS_URL  ws://10.0.0.26:18800/v1/realtime  robot/src/rrrobot/config.py:28
+     AMBIENT_WS_URL ws://10.0.0.26:18801/v1/ambient   robot/src/rrrobot/config.py:655
+   and the only server socket the app creates besides HTTP :8765 / :7860 is a
+   Unix socket for the Coral sidecar (robot/src/rrrobot/coral/sidecar.py:426-428),
+   not reachable over the network. Port 8765 is a stdlib BaseHTTPRequestHandler
+   with do_GET only (robot/src/rrrobot/debug_api.py:410) — an Upgrade request
+   there is answered as a plain GET, so no 101 is obtainable.
+
+2. mDNS discovery found a WebSocket that the source survey could not: the
+   Pollen daemon advertises one in its _reachy-mini._tcp TXT record
+   (bench/07/partB/logs/10-avahi-browse.txt:254-258), verbatim:
+
+     hostname = [reachy-mini.local]
+     address  = [10.0.0.43]
+     port     = [8000]
+     txt      = ["unit_id=aa499ecc8712f9f2" "api=rest+ws"
+                 "caps=camera,mic,speaker,motion,apps"
+                 "manufacturer=Pollen Robotics" "model=Reachy Mini Wireless"
+                 "address=10.0.0.43" "ws_path=/ws/sdk"
+                 "robot_name=reachy_mini" "version=1.10.0"]
+
+   So the target would be  ws://10.0.0.43:8000/ws/sdk .
+
+3. Why it was not probed. That socket is the SDK CONTROL plane — the same TXT
+   record advertises caps including `motion`. Its server is
+   reachy_mini.daemon.app.main, whose source is NOT in the RRRobot repo (it is
+   invoked through runpy at robot/tools/camera_override/daemon_main.py:1052)
+   and is not installed on the GX10 (`import reachy_mini` -> ModuleNotFoundError,
+   checked 2026-09-06). There is therefore no way, from anything readable here,
+   to establish what the daemon does when an SDK client attaches — in
+   particular whether it enables motor torque on connect, as SDK session
+   objects commonly do. An upgrade handshake sends no SDK message, so it is
+   very probably inert; "very probably" is not the standard this task was given.
+   The instruction was that nothing may make the robot act, and a control
+   socket with a motion capability and unverifiable connect-side behaviour is
+   exactly the case that rule exists for. Not connected.
+
+   What would make it safe to measure, for whoever picks this up: read the
+   daemon's WS handler in the installed reachy_mini package on the Pi (or the
+   upstream SDK at the advertised version 1.10.0) and confirm the connect path
+   takes no action, or have Ryan watching the robot while the handshake runs.
+
+4. What stands in for the number in the meantime: the TCP connect time to the
+   same port and process is measured in 40-tcp-connect.txt (10.0.0.43:8000,
+   median 6.28 ms over 5 connects), and a full HTTP request/response to the
+   same daemon in 52-http-roundtrip.txt (time_total p50 21.81 ms). A 101 would
+   sit between the two.

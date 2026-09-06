@@ -1,23 +1,88 @@
-+ veth2524472 IPv6 gx10-1 SSH                                    SSH Remote Terminal  local
-+ wlP9s9 IPv6 Reachy___s Mac mini                           SSH Remote Terminal  local
-+ wlP9s9 IPv4 gx10-2 SSH                                    SSH Remote Terminal  local
-+ wlP9s9 IPv4 Reachy___s Mac mini                           SSH Remote Terminal  local
-+ wlP9s9 IPv4 nearby-presence-nsd-613979f7-0a16-4354-83af-f4a23e0079ee _nearbypresence._tcp local
-+ wlP9s9 IPv4 Brother HL-L2460DW                            Web Site             local
-+ wlP9s9 IPv4 Hue Bridge - 8D3A6E                           _hue._tcp            local
-= veth2524472 IPv6 gx10-1 SSH                                    SSH Remote Terminal  local
-   hostname = [gx10-1.local]
-   address = [fe80::501b:caff:fe21:a256]
-   port = [22]
-   txt = []
-= wlP9s9 IPv4 Hue Bridge - 8D3A6E                           _hue._tcp            local
-   hostname = [ecb5fa8d3a6e.local]
-   address = [10.0.0.19]
-   port = [443]
-   txt = ["modelid=BSB002" "bridgeid=ecb5fafffe8d3a6e"]
++ veth97dc532 IPv6 gx10-1 SSH                                    SSH Remote Terminal  local
 + wlP9s9 IPv6 gx10-1 SSH                                    SSH Remote Terminal  local
 + wlP9s9 IPv4 gx10-1 SSH                                    SSH Remote Terminal  local
 +     lo IPv4 gx10-1 SSH                                    SSH Remote Terminal  local
++ wlP9s9 IPv6 Reachy___s Mac mini                           VNC Remote Access    local
++ wlP9s9 IPv4 Reachy___s Mac mini                           VNC Remote Access    local
++ wlP9s9 IPv6 Reachy___s Mac mini                           SFTP File Transfer   local
++ wlP9s9 IPv4 Reachy___s Mac mini                           SFTP File Transfer   local
++ wlP9s9 IPv4 3.28.0.417-LAPTOP-L8Q4ULKI.8698b03f-1ce8-488a-9d3f-407d731901f1 _nvstream_dbd._tcp   local
++ wlP9s9 IPv4 Brother HL-L2460DW                            _ipp-tls._tcp        local
++ wlP9s9 IPv4 Brother HL-L2460DW                            Secure Internet Printer local
++ wlP9s9 IPv4 Brother HL-L2460DW                            Internet Printer     local
++ wlP9s9 IPv4 Brother HL-L2460DW                            UNIX Printer         local
++ wlP9s9 IPv4 Brother HL-L2460DW                            PDL Printer          local
++ wlP9s9 IPv4 Aqara-FP2-A3A4                                _Aqara-FP2._tcp      local
++ wlP9s9 IPv4 Presence-Sensor-FP2-A3A4                      _hap._tcp            local
+= wlP9s9 IPv6 Reachy___s Mac mini                           VNC Remote Access    local
+   hostname = [Reachys-Mac-mini.local]
+   address = [10.0.0.6]
+   port = [5900]
+   txt = []
++ wlP9s9 IPv4 home-assistant-voice-091855                   _esphomelib._tcp     local
++ wlP9s9 IPv4 SHIELD                                        _nv_shield_remote._tcp local
+= wlP9s9 IPv4 Reachy___s Mac mini                           VNC Remote Access    local
+   hostname = [Reachys-Mac-mini.local]
+   address = [10.0.0.6]
+   port = [5900]
+   txt = []
++ wlP9s9 IPv4 SHIELD                                        _androidtvremote2._tcp local
++ wlP9s9 IPv4 adb-1795025111831                             _adb._tcp            local
+= wlP9s9 IPv6 Reachy___s Mac mini                           SFTP File Transfer   local
+   hostname = [Reachys-Mac-mini.local]
+   address = [10.0.0.6]
+   port = [22]
+   txt = []
++ wlP9s9 IPv4 vPjDYNizikRjyviCtKJnk341fnRgW2WEhVlL2-WkAzU   _sendspin-server._tcp local
++ wlP9s9 IPv4 miniDSP SHD                                   _Volumio._tcp        local
+= wlP9s9 IPv4 Reachy___s Mac mini                           SFTP File Transfer   local
+   hostname = [Reachys-Mac-mini.local]
+   address = [10.0.0.6]
+   port = [22]
+   txt = []
++ wlP9s9 IPv4 miniDSP SHD                                   _qobuz-connect._tcp  local
++ wlP9s9 IPv4 MINIDSP                                       Device Info          local
++ wlP9s9 IPv4 RECALBOX                                      Device Info          local
++ wlP9s9 IPv4 MINIDSP                                       Microsoft Windows Network local
++ wlP9s9 IPv4 RECALBOX                                      Microsoft Windows Network local
++ wlP9s9 IPv4 esphome-builder-elte1cem                      _esphomebuilder._tcp local
++ wlP9s9 IPv4 reachy_mini                                   _reachy-mini._tcp    local
++ wlP9s9 IPv4 C2F535C6B5F3@Bedroom                          AirTunes Remote Audio local
++ wlP9s9 IPv4 CBA94A320D7F@Minidsp-shd                      AirTunes Remote Audio local
++ wlP9s9 IPv4 ea56cafc8dd64478813228a6e0986cc7              _mass._tcp           local
++ wlP9s9 IPv4 iTunes_Ctrl_EA56CAFC8DD64478                  iTunes Remote Control local
++ wlP9s9 IPv4 32e913a5-9ec1-e128-045d-561eba76fb8d          _googlezone._tcp     local
++ wlP9s9 IPv4 9bb2028f-67e0-9efe-57fc-36d54bb21b77          _googlezone._tcp     local
++ wlP9s9 IPv4 SHIELD-Android-TV-9bb2028f67e09efe57fc36d54bb21b77 _googlecast._tcp     local
++ wlP9s9 IPv4 WiiM-Ultra-32e913a59ec1e128045d561eba76fb8d   _googlecast._tcp     local
++ wlP9s9 IPv4 Brother HL-L2460DW                            Web Site             local
++ wlP9s9 IPv4 Hue Bridge - 8D3A6E                           _hue._tcp            local
+= wlP9s9 IPv4 32e913a5-9ec1-e128-045d-561eba76fb8d          _googlezone._tcp     local
+   hostname = [32e913a5-9ec1-e128-045d-561eba76fb8d.local]
+   address = [10.0.0.16]
+   port = [10001]
+   txt = ["id=91AB4279817D679E09D8DE2E36A34869"]
+= wlP9s9 IPv4 9bb2028f-67e0-9efe-57fc-36d54bb21b77          _googlezone._tcp     local
+   hostname = [9bb2028f-67e0-9efe-57fc-36d54bb21b77.local]
+   address = [10.0.0.33]
+   port = [10001]
+   txt = ["CGS" "id=A89B57EBCF1B42A5E7CA5AF0E786B1FA"]
+= wlP9s9 IPv4 SHIELD-Android-TV-9bb2028f67e09efe57fc36d54bb21b77 _googlecast._tcp     local
+   hostname = [9bb2028f-67e0-9efe-57fc-36d54bb21b77.local]
+   address = [10.0.0.33]
+   port = [8009]
+   txt = ["rs=" "ct=9CB093" "nf=1" "bs=FA8F1B1FB03F" "st=0" "ca=463365" "fn=SHIELD" "ic=/setup/icon.png" "md=SHIELD Android TV" "ve=05" "rm=" "cd=A89B57EBCF1B42A5E7CA5AF0E786B1FA" "id=9bb2028f67e09efe57fc36d54bb21b77"]
+= wlP9s9 IPv4 WiiM-Ultra-32e913a59ec1e128045d561eba76fb8d   _googlecast._tcp     local
+   hostname = [32e913a5-9ec1-e128-045d-561eba76fb8d.local]
+   address = [10.0.0.16]
+   port = [8009]
+   txt = ["rs=" "nf=1" "bs=FA8FCA7EC1C9" "st=3" "ca=198660" "fn=Office" "ic=/setup/icon.png" "md=WiiM Ultra" "ve=05" "rm=AA75C5874D81A38B" "cd=91AB4279817D679E09D8DE2E36A34869" "id=32e913a59ec1e128045d561eba76fb8d"]
++ wlP9s9 IPv4 reachy-mini [88:a2:9e:8d:20:f2]               Workstation          local
+= veth97dc532 IPv6 gx10-1 SSH                                    SSH Remote Terminal  local
+   hostname = [gx10-1.local]
+   address = [fe80::f046:43ff:fee8:a669]
+   port = [22]
+   txt = []
 = wlP9s9 IPv6 gx10-1 SSH                                    SSH Remote Terminal  local
    hostname = [gx10-1.local]
    address = [2001:569:be27:5e00:25f0:aec0:dd10:f331]
@@ -33,77 +98,6 @@
    address = [127.0.0.1]
    port = [22]
    txt = []
-+ wlP9s9 IPv4 SHIELD-Android-TV-9bb2028f67e09efe57fc36d54bb21b77 _googlecast._tcp     local
-+ wlP9s9 IPv4 WiiM-Ultra-32e913a59ec1e128045d561eba76fb8d   _googlecast._tcp     local
-= wlP9s9 IPv4 SHIELD-Android-TV-9bb2028f67e09efe57fc36d54bb21b77 _googlecast._tcp     local
-   hostname = [9bb2028f-67e0-9efe-57fc-36d54bb21b77.local]
-   address = [10.0.0.33]
-   port = [8009]
-   txt = ["rs=" "ct=9CB093" "nf=1" "bs=FA8F1B1FB03F" "st=0" "ca=463365" "fn=SHIELD" "ic=/setup/icon.png" "md=SHIELD Android TV" "ve=05" "rm=" "cd=A89B57EBCF1B42A5E7CA5AF0E786B1FA" "id=9bb2028f67e09efe57fc36d54bb21b77"]
-= wlP9s9 IPv4 WiiM-Ultra-32e913a59ec1e128045d561eba76fb8d   _googlecast._tcp     local
-   hostname = [32e913a5-9ec1-e128-045d-561eba76fb8d.local]
-   address = [10.0.0.16]
-   port = [8009]
-   txt = ["rs=" "nf=1" "bs=FA8FCA7EC1C9" "st=3" "ca=198660" "fn=Office" "ic=/setup/icon.png" "md=WiiM Ultra" "ve=05" "rm=AA75C5874D81A38B" "cd=91AB4279817D679E09D8DE2E36A34869" "id=32e913a59ec1e128045d561eba76fb8d"]
-+ wlP9s9 IPv4 32e913a5-9ec1-e128-045d-561eba76fb8d          _googlezone._tcp     local
-+ wlP9s9 IPv4 9bb2028f-67e0-9efe-57fc-36d54bb21b77          _googlezone._tcp     local
-= wlP9s9 IPv4 32e913a5-9ec1-e128-045d-561eba76fb8d          _googlezone._tcp     local
-   hostname = [32e913a5-9ec1-e128-045d-561eba76fb8d.local]
-   address = [10.0.0.16]
-   port = [10001]
-   txt = ["id=91AB4279817D679E09D8DE2E36A34869"]
-= wlP9s9 IPv4 9bb2028f-67e0-9efe-57fc-36d54bb21b77          _googlezone._tcp     local
-   hostname = [9bb2028f-67e0-9efe-57fc-36d54bb21b77.local]
-   address = [10.0.0.33]
-   port = [10001]
-   txt = ["CGS" "id=A89B57EBCF1B42A5E7CA5AF0E786B1FA"]
-+ wlP9s9 IPv4 ea56cafc8dd64478813228a6e0986cc7              _mass._tcp           local
-+ wlP9s9 IPv4 Bedroom                                       AirPlay Remote Video local
-+ wlP9s9 IPv4 C2F535C6B5F3@Bedroom                          AirTunes Remote Audio local
-+ wlP9s9 IPv4 CBA94A320D7F@Minidsp-shd                      AirTunes Remote Audio local
-+ wlP9s9 IPv4 Office                                        _linkplay._tcp       local
-+ wlP9s9 IPv4 Bedroom                                       _linkplay._tcp       local
-= wlP9s9 IPv4 Office                                        _linkplay._tcp       local
-   hostname = [Office.local]
-   address = [10.0.0.16]
-   port = [59152]
-   txt = ["bootid=c7473656-1dd1-11b2-908b-d86ceea89f02" "upnp=1.0.0" "security=https 3.0" "MAC=54:78:C9:7D:F2:BA" "uuid=uuid:FF98F7F4-6369-FA6C-4E47-1637FF98F7F4"]
-= wlP9s9 IPv4 Bedroom                                       _linkplay._tcp       local
-   hostname = [Bedroom.local]
-   address = [10.0.0.22]
-   port = [59152]
-   txt = ["bootid=1b1bb188-1dd2-11b2-81be-c54b2e2804f6" "upnp=1.0.0" "security=https 3.0" "MAC=C0:F5:35:C6:B5:F3" "uuid=uuid:FF970016-CC6B-F4C1-A20C-EDE0FF970016"]
-= wlP9s9 IPv4 gx10-2 SSH                                    SSH Remote Terminal  local
-   hostname = [gx10-2.local]
-   address = [10.0.0.45]
-   port = [22]
-   txt = []
-+ wlP9s9 IPv4 reachy_mini                                   _reachy-mini._tcp    local
-+ wlP9s9 IPv4 esphome-builder-elte1cem                      _esphomebuilder._tcp local
-+ wlP9s9 IPv4 miniDSP SHD                                   _Volumio._tcp        local
-= wlP9s9 IPv4 nearby-presence-nsd-613979f7-0a16-4354-83af-f4a23e0079ee _nearbypresence._tcp local
-   hostname = [Android_S12FX0F6.local]
-   address = [10.0.0.30]
-   port = [46377]
-   txt = ["bp=IAId1Kz1VKUW1SPOGU5O2olT2PB2u5qOnCWJy4OlYR9BqiU7lPggJmKOBDA4NreA78a76EM61VMM2obtpVcOCB2DLsikkHFE"]
-+ wlP9s9 IPv4 9B81DDCB88921CE3-000000000001B669             _matter._tcp         local
-+ wlP9s9 IPv4 homeassistant [c65f66889b0144b09d89ec44c256a91c] Workstation          local
-= wlP9s9 IPv4 9B81DDCB88921CE3-000000000001B669             _matter._tcp         local
-   hostname = [E45F01B589F2.local]
-   address = [fe80::1d66:4f2e:dec:b098]
-   port = [53867]
-   txt = ["T=2"]
-= wlP9s9 IPv4 Reachy___s Mac mini                           SSH Remote Terminal  local
-   hostname = [Reachys-Mac-mini.local]
-   address = [10.0.0.6]
-   port = [22]
-   txt = []
-= wlP9s9 IPv6 Reachy___s Mac mini                           SSH Remote Terminal  local
-   hostname = [Reachys-Mac-mini.local]
-   address = [10.0.0.6]
-   port = [22]
-   txt = []
-+ wlP9s9 IPv4 iTunes_Ctrl_EA56CAFC8DD64478                  iTunes Remote Control local
 = wlP9s9 IPv4 ea56cafc8dd64478813228a6e0986cc7              _mass._tcp           local
    hostname = [mass.local]
    address = [10.0.0.39]
@@ -114,161 +108,77 @@
    address = [10.0.0.39]
    port = [39831]
    txt = ["OSsi=0x1F5" "DbId=63B5E5C0C201542E" "Ver=63B5E5C0C201542E" "txtvers=1"]
-= wlP9s9 IPv4 Brother HL-L2460DW                            Web Site             local
-   hostname = [BRWCC5EF8AA6BBD.local]
-   address = [10.0.0.21]
-   port = [80]
-   txt = []
-+ wlP9s9 IPv4 Brother HL-L2460DW                            PDL Printer          local
-+ wlP9s9 IPv4 Brother HL-L2460DW                            UNIX Printer         local
-+ wlP9s9 IPv4 Brother HL-L2460DW                            Internet Printer     local
-+ wlP9s9 IPv4 Brother HL-L2460DW                            Secure Internet Printer local
-+ wlP9s9 IPv4 A98-79070ee05bd41075bf1f4a28993d5c81          _tidalconnect._tcp   local
-+ wlP9s9 IPv4 FF98F7F46369FA6C4E471637                      _spotify-connect._tcp local
-= wlP9s9 IPv4 esphome-builder-elte1cem                      _esphomebuilder._tcp local
-   hostname = [esphome-builder-elte1cem.local]
-   address = [10.0.0.39]
-   port = [6052]
-   txt = ["ha_addon=1" "friendly_name=5c53de3b-esphome" "esphome_version=2026.8.2" "server_version=1.13.1"]
-= wlP9s9 IPv4 A98-79070ee05bd41075bf1f4a28993d5c81          _tidalconnect._tcp   local
-   hostname = [Office.local]
-   address = [10.0.0.16]
-   port = [2019]
-   txt = ["ve=1" "fn=Office" "id=79070ee05bd41075bf1f4a28993d5c81" "ca=0" "mn=A98"]
-= wlP9s9 IPv4 FF98F7F46369FA6C4E471637                      _spotify-connect._tcp local
-   hostname = [Office.local]
-   address = [10.0.0.16]
-   port = [5356]
-   txt = ["VERSION=1.0" "CPath=/zc" "Stack=SP"]
-+ wlP9s9 IPv4 9B81DDCB88921CE3-0000000000000004             _matter._tcp         local
-= wlP9s9 IPv4 CBA94A320D7F@Minidsp-shd                      AirTunes Remote Audio local
-   hostname = [minidsp-shd.local]
-   address = [10.0.0.35]
-   port = [5000]
-   txt = ["pw=false" "txtvers=1" "ch=2" "cn=0,1" "ek=1" "et=0,1" "sv=false" "da=true" "sr=44100" "ss=16" "vn=65537" "tp=TCP,UDP" "vs=105.1" "am=ShairportSync" "fv=76400.10" "sf=0x4"]
-= wlP9s9 IPv4 9B81DDCB88921CE3-0000000000000004             _matter._tcp         local
-   hostname = [5C628B7FD4C5.local]
-   address = [10.0.0.12]
-   port = [5540]
-   txt = ["T=1"]
-+ wlP9s9 IPv4 EF416FF11AAA2273-510D79AF4B96B29A             _matter._tcp         local
-+ wlP9s9 IPv4 9AB092720E67886E-7F569D0DD63FDE32             _matter._tcp         local
-= wlP9s9 IPv4 EF416FF11AAA2273-510D79AF4B96B29A             _matter._tcp         local
-   hostname = [5C628B7FD4C5.local]
-   address = [10.0.0.12]
-   port = [5540]
-   txt = ["T=1"]
-+ wlP9s9 IPv4 reachy-mini [88:a2:9e:8d:20:f2]               Workstation          local
-= wlP9s9 IPv4 9AB092720E67886E-7F569D0DD63FDE32             _matter._tcp         local
-   hostname = [5C628B7FD4C5.local]
-   address = [10.0.0.12]
-   port = [5540]
-   txt = ["T=1"]
-= wlP9s9 IPv4 reachy-mini [88:a2:9e:8d:20:f2]               Workstation          local
-   hostname = [reachy-mini.local]
-   address = [10.0.0.43]
-   port = [9]
-   txt = []
-+ wlP9s9 IPv4 adb-1795025111831                             _adb._tcp            local
-+ wlP9s9 IPv4 SHIELD                                        _androidtvremote2._tcp local
-+ wlP9s9 IPv4 SHIELD                                        _nv_shield_remote._tcp local
-= wlP9s9 IPv4 adb-1795025111831                             _adb._tcp            local
-   hostname = [Android-3.local]
-   address = [10.0.0.33]
-   port = [5555]
-   txt = []
-= wlP9s9 IPv4 SHIELD                                        _androidtvremote2._tcp local
-   hostname = [Android-3.local]
-   address = [10.0.0.33]
-   port = [6466]
-   txt = ["bt=4C:BB:47:E0:A4:1B"]
-+ wlP9s9 IPv4 vPjDYNizikRjyviCtKJnk341fnRgW2WEhVlL2-WkAzU   _sendspin-server._tcp local
-= wlP9s9 IPv4 SHIELD                                        _nv_shield_remote._tcp local
-   hostname = [Android-3.local]
-   address = [10.0.0.33]
-   port = [8987]
-   txt = ["SERVER=816cabd42ffe87c9" "SERVER_CAPABILITY=81623"]
 = wlP9s9 IPv4 vPjDYNizikRjyviCtKJnk341fnRgW2WEhVlL2-WkAzU   _sendspin-server._tcp local
    hostname = [vPjDYNizikRjyviCtKJnk341fnRgW2WEhVlL2-WkAzU.local]
    address = [10.0.0.39]
    port = [8927]
    txt = ["path=/sendspin" "name=Music Assistant (d5369777-music-assistant-beta)"]
-= wlP9s9 IPv4 homeassistant [c65f66889b0144b09d89ec44c256a91c] Workstation          local
-   hostname = [homeassistant.local]
++ wlP9s9 IPv4 iTunes_Ctrl_66C05EAF3986429C                  iTunes Remote Control local
++ wlP9s9 IPv4 iTunes_Ctrl_0BD087077BDE4C67                  iTunes Remote Control local
++ wlP9s9 IPv4 gx10-2 SSH                                    SSH Remote Terminal  local
+= wlP9s9 IPv4 gx10-2 SSH                                    SSH Remote Terminal  local
+   hostname = [gx10-2.local]
+   address = [10.0.0.45]
+   port = [22]
+   txt = []
+= wlP9s9 IPv4 esphome-builder-elte1cem                      _esphomebuilder._tcp local
+   hostname = [esphome-builder-elte1cem.local]
    address = [10.0.0.39]
-   port = [0]
-   txt = []
-+ wlP9s9 IPv4 RECALBOX                                      Microsoft Windows Network local
-+ wlP9s9 IPv4 RECALBOX                                      Device Info          local
-+ wlP9s9 IPv4 MINIDSP                                       Microsoft Windows Network local
-+ wlP9s9 IPv4 miniDSP SHD                                   _qobuz-connect._tcp  local
-+ wlP9s9 IPv4 MINIDSP                                       Device Info          local
-= wlP9s9 IPv4 miniDSP SHD                                   _Volumio._tcp        local
-   hostname = [minidsp-shd.local]
-   address = [10.0.0.35]
-   port = [3000]
-   txt = ["UUID=1d49ffcd-0284-46e9-bb7b-52d558be6944" "volumioName=miniDSP SHD"]
-= wlP9s9 IPv4 RECALBOX                                      Microsoft Windows Network local
-   hostname = [RECALBOX.local]
-   address = [10.0.0.17]
-   port = [445]
-   txt = []
-+ wlP9s9 IPv4 home-assistant-voice-091855                   _esphomelib._tcp     local
-= wlP9s9 IPv4 RECALBOX                                      Device Info          local
-   hostname = [RECALBOX.local]
-   address = [10.0.0.17]
-   port = [0]
-   txt = ["model=MacSamba"]
-= wlP9s9 IPv4 MINIDSP                                       Microsoft Windows Network local
-   hostname = [minidsp-shd.local]
-   address = [10.0.0.35]
-   port = [445]
-   txt = []
-= wlP9s9 IPv4 miniDSP SHD                                   _qobuz-connect._tcp  local
-   hostname = [minidsp-shd.local]
-   address = [10.0.0.35]
-   port = [8001]
-   txt = ["type=STREAMER" "sdk_version=1.1.0-b898" "device_uuid=c577175c-2024-5c39-8a45-490f836cd688" "path=/"]
-= wlP9s9 IPv4 MINIDSP                                       Device Info          local
-   hostname = [minidsp-shd.local]
-   address = [10.0.0.35]
-   port = [0]
-   txt = ["model=AirPort"]
+   port = [6052]
+   txt = ["ha_addon=1" "friendly_name=5c53de3b-esphome" "esphome_version=2026.8.2" "server_version=1.13.1"]
++ wlP9s9 IPv4 homeassistant [c65f66889b0144b09d89ec44c256a91c] Workstation          local
++ wlP9s9 IPv4 9B81DDCB88921CE3-000000000001B669             _matter._tcp         local
+= wlP9s9 IPv4 9B81DDCB88921CE3-000000000001B669             _matter._tcp         local
+   hostname = [E45F01B589F2.local]
+   address = [fe80::1d66:4f2e:dec:b098]
+   port = [53867]
+   txt = ["T=2"]
 = wlP9s9 IPv4 home-assistant-voice-091855                   _esphomelib._tcp     local
    hostname = [home-assistant-voice-091855.local]
    address = [10.0.0.9]
    port = [6053]
    txt = ["friendly_name=Home Assistant Voice 091855" "version=2025.6.2" "mac=20f83b091855" "platform=ESP32" "board=esp32-s3-devkitc-1" "network=wifi" "api_encryption=Noise_NNpsk0_25519_ChaChaPoly_SHA256"]
-+ wlP9s9 IPv4 FF970016CC6BF4C1A20CEDE0                      _spotify-connect._tcp local
-+ wlP9s9 IPv4 A97-f99c018f312894690bd70e90a9253c6d          _tidalconnect._tcp   local
-= wlP9s9 IPv4 Bedroom                                       AirPlay Remote Video local
-   hostname = [Bedroom.local]
-   address = [10.0.0.22]
-   port = [7000]
-   txt = ["pk=c69025132d55748dc1a20b0f9e8f820f3b553340fe6d5f4c7f3d0706197219b1" "gcgl=0" "gid=02c21fbe-9a06-4ccf-addd-70d1e8d8b009" "pi=C2:F5:35:C6:B5:F3" "srcvers=366.0" "protovers=1.1" "serialNumber=FF970016CC6BF4C1A20CEDE0" "manufacturer=Linkplay Technology Inc." "model=WiiM Mini Receiver" "flags=0x4" "fv=p20.4.6.819436" "rsf=0x0" "features=0x445F8A00,0x1C340" "deviceid=C2:F5:35:C6:B5:F3" "acl=0"]
-= wlP9s9 IPv4 C2F535C6B5F3@Bedroom                          AirTunes Remote Audio local
-   hostname = [Bedroom.local]
-   address = [10.0.0.22]
-   port = [7000]
-   txt = ["pk=c69025132d55748dc1a20b0f9e8f820f3b553340fe6d5f4c7f3d0706197219b1" "vs=366.0" "vn=65537" "tp=UDP" "sf=0x4" "am=WiiM Mini Receiver" "md=0,1,2" "fv=p20.4.6.819436" "ft=0x445F8A00,0x1C340" "et=0,4" "da=true" "cn=0,1"]
-= wlP9s9 IPv4 reachy_mini                                   _reachy-mini._tcp    local
-   hostname = [reachy-mini.local]
-   address = [10.0.0.43]
-   port = [8000]
-   txt = ["unit_id=aa499ecc8712f9f2" "api=rest+ws" "caps=camera,mic,speaker,motion,apps" "manufacturer=Pollen Robotics" "model=Reachy Mini Wireless" "address=10.0.0.43" "ws_path=/ws/sdk" "robot_name=reachy_mini" "version=1.10.0"]
-= wlP9s9 IPv4 FF970016CC6BF4C1A20CEDE0                      _spotify-connect._tcp local
-   hostname = [Bedroom.local]
-   address = [10.0.0.22]
-   port = [5356]
-   txt = ["VERSION=1.0" "CPath=/zc" "Stack=SP"]
-= wlP9s9 IPv4 A97-f99c018f312894690bd70e90a9253c6d          _tidalconnect._tcp   local
-   hostname = [Bedroom.local]
-   address = [10.0.0.22]
-   port = [2019]
-   txt = ["ve=1" "fn=Bedroom" "id=f99c018f312894690bd70e90a9253c6d" "ca=0" "mn=A97"]
-+ wlP9s9 IPv4 Presence-Sensor-FP2-A3A4                      _hap._tcp            local
+= wlP9s9 IPv4 RECALBOX                                      Microsoft Windows Network local
+   hostname = [RECALBOX.local]
+   address = [10.0.0.17]
+   port = [445]
+   txt = []
+= wlP9s9 IPv4 RECALBOX                                      Device Info          local
+   hostname = [RECALBOX.local]
+   address = [10.0.0.17]
+   port = [0]
+   txt = ["model=MacSamba"]
+= wlP9s9 IPv4 CBA94A320D7F@Minidsp-shd                      AirTunes Remote Audio local
+   hostname = [minidsp-shd.local]
+   address = [10.0.0.35]
+   port = [5000]
+   txt = ["pw=false" "txtvers=1" "ch=2" "cn=0,1" "ek=1" "et=0,1" "sv=false" "da=true" "sr=44100" "ss=16" "vn=65537" "tp=TCP,UDP" "vs=105.1" "am=ShairportSync" "fv=76400.10" "sf=0x4"]
+= wlP9s9 IPv4 MINIDSP                                       Microsoft Windows Network local
+   hostname = [minidsp-shd.local]
+   address = [10.0.0.35]
+   port = [445]
+   txt = []
+= wlP9s9 IPv4 MINIDSP                                       Device Info          local
+   hostname = [minidsp-shd.local]
+   address = [10.0.0.35]
+   port = [0]
+   txt = ["model=AirPort"]
+= wlP9s9 IPv4 miniDSP SHD                                   _qobuz-connect._tcp  local
+   hostname = [minidsp-shd.local]
+   address = [10.0.0.35]
+   port = [8001]
+   txt = ["type=STREAMER" "sdk_version=1.1.0-b898" "device_uuid=c577175c-2024-5c39-8a45-490f836cd688" "path=/"]
+= wlP9s9 IPv4 miniDSP SHD                                   _Volumio._tcp        local
+   hostname = [minidsp-shd.local]
+   address = [10.0.0.35]
+   port = [3000]
+   txt = ["UUID=1d49ffcd-0284-46e9-bb7b-52d558be6944" "volumioName=miniDSP SHD"]
 + wlP9s9 IPv4 Presence-Sensor-FP2-A3A4                      _aqara-setup._tcp    local
-+ wlP9s9 IPv4 Aqara-FP2-A3A4                                _Aqara-FP2._tcp      local
+= wlP9s9 IPv4 Aqara-FP2-A3A4                                _Aqara-FP2._tcp      local
+   hostname = [Presence-Sensor-FP2-A3A4.local]
+   address = [10.0.0.5]
+   port = [443]
+   txt = ["serialNumber=54EF4452A3A4" "setupid=008" "mnid=Id3A" "mac=54:EF:44:52:A3:A4"]
 = wlP9s9 IPv4 Presence-Sensor-FP2-A3A4                      _hap._tcp            local
    hostname = [Presence-Sensor-FP2-A3A4.local]
    address = [10.0.0.5]
@@ -279,12 +189,104 @@
    address = [10.0.0.5]
    port = [26969]
    txt = ["ver=3" "cv=1" "pv=true" "id=lumi1.54ef4452a3a4" "ui=1557079140"]
-= wlP9s9 IPv4 Aqara-FP2-A3A4                                _Aqara-FP2._tcp      local
-   hostname = [Presence-Sensor-FP2-A3A4.local]
-   address = [10.0.0.5]
++ wlP9s9 IPv4 9B81DDCB88921CE3-0000000000000004             _matter._tcp         local
++ wlP9s9 IPv4 EF416FF11AAA2273-510D79AF4B96B29A             _matter._tcp         local
++ wlP9s9 IPv4 9AB092720E67886E-7F569D0DD63FDE32             _matter._tcp         local
+= wlP9s9 IPv4 9B81DDCB88921CE3-0000000000000004             _matter._tcp         local
+   hostname = [5C628B7FD4C5.local]
+   address = [10.0.0.12]
+   port = [5540]
+   txt = ["T=1"]
+= wlP9s9 IPv4 reachy_mini                                   _reachy-mini._tcp    local
+   hostname = [reachy-mini.local]
+   address = [2001:569:be27:5e00:b549:73bd:e7ce:1334]
+   port = [8000]
+   txt = ["unit_id=aa499ecc8712f9f2" "api=rest+ws" "caps=camera,mic,speaker,motion,apps" "manufacturer=Pollen Robotics" "model=Reachy Mini Wireless" "address=10.0.0.43" "ws_path=/ws/sdk" "robot_name=reachy_mini" "version=1.10.0"]
+= wlP9s9 IPv4 reachy-mini [88:a2:9e:8d:20:f2]               Workstation          local
+   hostname = [reachy-mini.local]
+   address = [10.0.0.43]
+   port = [9]
+   txt = []
+= wlP9s9 IPv4 EF416FF11AAA2273-510D79AF4B96B29A             _matter._tcp         local
+   hostname = [5C628B7FD4C5.local]
+   address = [10.0.0.12]
+   port = [5540]
+   txt = ["T=1"]
+= wlP9s9 IPv4 9AB092720E67886E-7F569D0DD63FDE32             _matter._tcp         local
+   hostname = [5C628B7FD4C5.local]
+   address = [10.0.0.12]
+   port = [5540]
+   txt = ["T=1"]
+= wlP9s9 IPv4 adb-1795025111831                             _adb._tcp            local
+   hostname = [Android-3.local]
+   address = [10.0.0.33]
+   port = [5555]
+   txt = []
+= wlP9s9 IPv4 SHIELD                                        _androidtvremote2._tcp local
+   hostname = [Android-3.local]
+   address = [10.0.0.33]
+   port = [6466]
+   txt = ["bt=4C:BB:47:E0:A4:1B"]
+= wlP9s9 IPv4 SHIELD                                        _nv_shield_remote._tcp local
+   hostname = [Android-3.local]
+   address = [10.0.0.33]
+   port = [8987]
+   txt = ["SERVER=816cabd42ffe87c9" "SERVER_CAPABILITY=81623"]
+= wlP9s9 IPv4 iTunes_Ctrl_66C05EAF3986429C                  iTunes Remote Control local
+   hostname = [RYAN-SERVER.local]
+   address = [10.0.0.31]
+   port = [64896]
+   txt = ["OSsi=0x1F5" "DbId=63B5E5C0C201542E" "Ver=131077" "txtvers=1"]
+= wlP9s9 IPv4 iTunes_Ctrl_0BD087077BDE4C67                  iTunes Remote Control local
+   hostname = [RYAN-SERVER.local]
+   address = [10.0.0.31]
+   port = [65183]
+   txt = ["OSsi=0x1F5" "DbId=63B5E5C0C201542E" "Ver=131077" "txtvers=1"]
+= wlP9s9 IPv4 Hue Bridge - 8D3A6E                           _hue._tcp            local
+   hostname = [ecb5fa8d3a6e.local]
+   address = [10.0.0.19]
    port = [443]
-   txt = ["serialNumber=54EF4452A3A4" "setupid=008" "mnid=Id3A" "mac=54:EF:44:52:A3:A4"]
-+ wlP9s9 IPv4 Brother HL-L2460DW                            _ipp-tls._tcp        local
+   txt = ["modelid=BSB002" "bridgeid=ecb5fafffe8d3a6e"]
+= wlP9s9 IPv4 C2F535C6B5F3@Bedroom                          AirTunes Remote Audio local
+   hostname = [Bedroom.local]
+   address = [10.0.0.22]
+   port = [7000]
+   txt = ["pk=c69025132d55748dc1a20b0f9e8f820f3b553340fe6d5f4c7f3d0706197219b1" "vs=366.0" "vn=65537" "tp=UDP" "sf=0x4" "am=WiiM Mini Receiver" "md=0,1,2" "fv=p20.4.6.819436" "ft=0x445F8A00,0x1C340" "et=0,4" "da=true" "cn=0,1"]
+= wlP9s9 IPv4 3.28.0.417-LAPTOP-L8Q4ULKI.8698b03f-1ce8-488a-9d3f-407d731901f1 _nvstream_dbd._tcp   local
+   hostname = [LAPTOP-L8Q4ULKI.local]
+   address = [10.0.0.29]
+   port = [47989]
+   txt = []
++ wlP9s9 IPv4 Bedroom                                       AirPlay Remote Video local
++ wlP9s9 IPv4 Bedroom                                       _linkplay._tcp       local
++ wlP9s9 IPv4 Office                                        _linkplay._tcp       local
+= wlP9s9 IPv4 Bedroom                                       _linkplay._tcp       local
+   hostname = [Bedroom.local]
+   address = [10.0.0.22]
+   port = [59152]
+   txt = ["bootid=1b1bb188-1dd2-11b2-81be-c54b2e2804f6" "upnp=1.0.0" "security=https 3.0" "MAC=C0:F5:35:C6:B5:F3" "uuid=uuid:FF970016-CC6B-F4C1-A20C-EDE0FF970016"]
+= wlP9s9 IPv4 Office                                        _linkplay._tcp       local
+   hostname = [Office.local]
+   address = [10.0.0.16]
+   port = [59152]
+   txt = ["bootid=c7473656-1dd1-11b2-908b-d86ceea89f02" "upnp=1.0.0" "security=https 3.0" "MAC=54:78:C9:7D:F2:BA" "uuid=uuid:FF98F7F4-6369-FA6C-4E47-1637FF98F7F4"]
+= wlP9s9 IPv4 homeassistant [c65f66889b0144b09d89ec44c256a91c] Workstation          local
+   hostname = [homeassistant.local]
+   address = [10.0.0.39]
+   port = [0]
+   txt = []
++ wlP9s9 IPv4 Reachy___s Mac mini                           SSH Remote Terminal  local
+= wlP9s9 IPv4 Reachy___s Mac mini                           SSH Remote Terminal  local
+   hostname = [Reachys-Mac-mini.local]
+   address = [10.0.0.6]
+   port = [22]
+   txt = []
++ wlP9s9 IPv6 Reachy___s Mac mini                           SSH Remote Terminal  local
+= wlP9s9 IPv6 Reachy___s Mac mini                           SSH Remote Terminal  local
+   hostname = [Reachys-Mac-mini.local]
+   address = [10.0.0.6]
+   port = [22]
+   txt = []
 = wlP9s9 IPv4 Brother HL-L2460DW                            PDL Printer          local
    hostname = [BRWCC5EF8AA6BBD.local]
    address = [10.0.0.21]
@@ -305,33 +307,43 @@
    address = [10.0.0.21]
    port = [443]
    txt = ["mopria-certified=2.1" "print_wfds=T" "UUID=e3248000-80ce-11db-8000-94ddf8121bc2" "TLS=1.3" "PaperMax=legal-A4" "kind=document,envelope,label,postcard" "URF=W8,CP1,IS4-1,MT1-3-4-5-8,OB10,PQ3-4-5,RS300-600-1200,V1.5,DM1" "TBCP=F" "Transparent=T" "Binary=T" "PaperCustom=T" "Scan=F" "Fax=F" "Duplex=T" "Copies=T" "Color=F" "usb_CMD=PJL,PCL,PCLXL,URF" "usb_MDL=HL-L2460DW" "usb_MFG=Brother" "priority=25" "adminurl=https://BRWCC5EF8AA6BBD.local./net/net/airprint.html" "product=(Brother HL-L2460DW)" "ty=Brother HL-L2460DW" "note=" "rp=ipp/print" "pdl=application/octet-stream,image/urf,image/pwg-raster" "qtotal=1" "txtvers=1"]
-+ wlP9s9 IPv6 Reachy___s Mac mini                           SFTP File Transfer   local
-+ wlP9s9 IPv6 Reachy___s Mac mini                           VNC Remote Access    local
-+ wlP9s9 IPv4 Reachy___s Mac mini                           SFTP File Transfer   local
-+ wlP9s9 IPv4 Reachy___s Mac mini                           VNC Remote Access    local
-= wlP9s9 IPv6 Reachy___s Mac mini                           SFTP File Transfer   local
-   hostname = [Reachys-Mac-mini.local]
-   address = [10.0.0.6]
-   port = [22]
-   txt = []
-= wlP9s9 IPv6 Reachy___s Mac mini                           VNC Remote Access    local
-   hostname = [Reachys-Mac-mini.local]
-   address = [10.0.0.6]
-   port = [5900]
-   txt = []
-= wlP9s9 IPv4 Reachy___s Mac mini                           SFTP File Transfer   local
-   hostname = [Reachys-Mac-mini.local]
-   address = [10.0.0.6]
-   port = [22]
-   txt = []
-= wlP9s9 IPv4 Reachy___s Mac mini                           VNC Remote Access    local
-   hostname = [Reachys-Mac-mini.local]
-   address = [10.0.0.6]
-   port = [5900]
-   txt = []
 = wlP9s9 IPv4 Brother HL-L2460DW                            _ipp-tls._tcp        local
    hostname = [BRWCC5EF8AA6BBD.local]
    address = [10.0.0.21]
    port = [631]
    txt = ["mopria-certified=2.1" "print_wfds=T" "UUID=e3248000-80ce-11db-8000-94ddf8121bc2" "TLS=1.3" "PaperMax=legal-A4" "kind=document,envelope,label,postcard" "URF=W8,CP1,IS4-1,MT1-3-4-5-8,OB10,PQ3-4-5,RS300-600-1200,V1.5,DM1" "TBCP=F" "Transparent=T" "Binary=T" "PaperCustom=T" "Scan=F" "Fax=F" "Duplex=T" "Copies=T" "Color=F" "usb_CMD=PJL,PCL,PCLXL,URF" "usb_MDL=HL-L2460DW" "usb_MFG=Brother" "priority=25" "adminurl=https://BRWCC5EF8AA6BBD.local./net/net/airprint.html" "product=(Brother HL-L2460DW)" "ty=Brother HL-L2460DW" "note=" "rp=ipp/print" "pdl=application/octet-stream,image/urf,image/pwg-raster" "qtotal=1" "txtvers=1"]
+= wlP9s9 IPv4 Brother HL-L2460DW                            Web Site             local
+   hostname = [BRWCC5EF8AA6BBD.local]
+   address = [10.0.0.21]
+   port = [80]
+   txt = []
++ wlP9s9 IPv4 FF970016CC6BF4C1A20CEDE0                      _spotify-connect._tcp local
++ wlP9s9 IPv4 A97-f99c018f312894690bd70e90a9253c6d          _tidalconnect._tcp   local
+= wlP9s9 IPv4 Bedroom                                       AirPlay Remote Video local
+   hostname = [Bedroom.local]
+   address = [10.0.0.22]
+   port = [7000]
+   txt = ["pk=c69025132d55748dc1a20b0f9e8f820f3b553340fe6d5f4c7f3d0706197219b1" "gcgl=0" "gid=02c21fbe-9a06-4ccf-addd-70d1e8d8b009" "pi=C2:F5:35:C6:B5:F3" "srcvers=366.0" "protovers=1.1" "serialNumber=FF970016CC6BF4C1A20CEDE0" "manufacturer=Linkplay Technology Inc." "model=WiiM Mini Receiver" "flags=0x4" "fv=p20.4.6.819436" "rsf=0x0" "features=0x445F8A00,0x1C340" "deviceid=C2:F5:35:C6:B5:F3" "acl=0"]
+= wlP9s9 IPv4 FF970016CC6BF4C1A20CEDE0                      _spotify-connect._tcp local
+   hostname = [Bedroom.local]
+   address = [10.0.0.22]
+   port = [5356]
+   txt = ["VERSION=1.0" "CPath=/zc" "Stack=SP"]
+= wlP9s9 IPv4 A97-f99c018f312894690bd70e90a9253c6d          _tidalconnect._tcp   local
+   hostname = [Bedroom.local]
+   address = [10.0.0.22]
+   port = [2019]
+   txt = ["ve=1" "fn=Bedroom" "id=f99c018f312894690bd70e90a9253c6d" "ca=0" "mn=A97"]
++ wlP9s9 IPv4 A98-79070ee05bd41075bf1f4a28993d5c81          _tidalconnect._tcp   local
++ wlP9s9 IPv4 FF98F7F46369FA6C4E471637                      _spotify-connect._tcp local
+= wlP9s9 IPv4 A98-79070ee05bd41075bf1f4a28993d5c81          _tidalconnect._tcp   local
+   hostname = [Office.local]
+   address = [10.0.0.16]
+   port = [2019]
+   txt = ["ve=1" "fn=Office" "id=79070ee05bd41075bf1f4a28993d5c81" "ca=0" "mn=A98"]
+= wlP9s9 IPv4 FF98F7F46369FA6C4E471637                      _spotify-connect._tcp local
+   hostname = [Office.local]
+   address = [10.0.0.16]
+   port = [5356]
+   txt = ["VERSION=1.0" "CPath=/zc" "Stack=SP"]
 avahi-browse exit=0

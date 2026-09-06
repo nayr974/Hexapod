@@ -1,40 +1,9 @@
-Transfer test: NOT POSSIBLE on 2026-09-06. Three independent reasons, in the
-order they were hit.
+Fallback head-link transfer test.
+iperf3 is NOT installed on the GX10 (`which iperf3` empty) and the Pi
+advertises none, so the only body big enough is the camera frame, fetched
+repeatedly. NO If-None-Match is sent, so every fetch is a full body.
+url: http://10.0.0.43:8765/camera/latest.jpg   target: 10485760 bytes
 
-1. iperf3 is not installed on the GX10 (`which iperf3` -> empty, checked
-   2026-09-06), and the Pi advertises no iperf3 service in mDNS
-   (10-avahi-browse.txt has no _iperf3._tcp and no port-5201 record). So the
-   direct measurement is unavailable at both ends.
+fetch 0: FAILED ('0 0.002316 000' exit=7 )
 
-2. The endpoint that would have carried it is down. The plan was ~50 fetches of
-   the rrrobot debug API's camera frame (~200 KB each at quality 65,
-   robot/src/rrrobot/debug_api.py:265-268) to move 10 MB. Port 8765 refuses
-   the connection (40-tcp-connect.txt) because the rrrobot app is not running:
-   the daemon's own GET /api/apps/current-app-status answers `null`
-   (5x-body-8000-app-status.head4k). Starting it needs
-   POST /api/apps/start-app/rrrobot, an acting endpoint, which this task must
-   not call. The attempt is recorded below verbatim rather than hidden.
-
-     url: http://10.0.0.43:8765/camera/latest.jpg   target: 10485760 bytes
-     fetch 0: FAILED ('0 0.005245 000' exit=7)      # curl exit 7 = refused
-     fetches=0 bytes=0 (0.00 MiB) wall=0.01 s
-
-3. The daemon on :8000, which IS up, serves nothing big. Its root is a 4112-byte
-   static page ("Reachy Mini Dashboard - Deprecated", 51-daemon-root.txt) whose
-   only images are hosted on huggingface.co, not on the Pi. /api/camera/specs
-   is 843 bytes, /api/volume/current is 61 bytes. There is no static-asset route
-   on the Pi with a body large enough to be a bandwidth test, and finding one by
-   guessing paths on a daemon whose route table is unreadable risks hitting an
-   acting endpoint by accident.
-
-What was measured instead, and what it is worth: 52-http-roundtrip.txt, 30
-sequential GETs of that 4 KB page — time_connect p50 7.98 ms, time_total p50
-21.81 ms. That is a request-latency figure for the Wi-Fi path, not a throughput
-figure. The plan's fallback head-link bandwidth number remains unmeasured.
-
-To get it, one of: (a) Ryan starts the rrrobot app on the Pi, after which the
-camera-frame method works and is worth re-running with the caveat that it also
-prices the CM4's JPEG encoder (debug_api.py:141-144 records 0.4-1.1 s per fetch
-on CM4 + Wi-Fi when the software encoder is serving); (b) iperf3 installed on
-both ends; (c) the USB Ethernet adapter arrives and the head link is measured
-where the plan actually intends to measure it (REWRITE-PLAN.md section 3.2).
+fetches=0 bytes=0 (0.00 MiB) wall=0.01 s
