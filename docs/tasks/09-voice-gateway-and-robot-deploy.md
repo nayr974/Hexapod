@@ -65,8 +65,8 @@ reimplementing it:
    values of keys matching `KEY`, `TOKEN`, `SECRET`, `PASSWORD`.
 3. **`make robot-deploy`**: build the wheel from `~/Repos/RRRobot/robot`
    at a recorded commit with `uv build` or the script's own method, then
-   call `deploy_to_robot_mac.sh` with `-RobotHost 10.0.0.43`, the SSH key
-   Ryan places on the GX10, and `-SkipEnv`; then write the merged `.env`
+   call `deploy_to_robot_mac.sh` with `-RobotHost 10.0.0.43`, the GX10's
+   `~/.ssh/id_ed25519` as the key, and `-SkipEnv`; then write the merged `.env`
    yourself: the pulled file, with overrides from `body/env/overrides.env`
    (tracked, no secrets; this task's content is `REACHYD_URL` and
    `CORTEX_WS_URL` pointing at the GX10's brain and gateway ports) applied
@@ -81,10 +81,8 @@ reimplementing it:
    steps from `C:\Repos\RRRobot\robot` and that the pulled `.env` must be
    copied into that tree's `.env` first, since the `.bat` syncs from there.
 
-Ryan's step for this part: an SSH key on the GX10 that `pollen@10.0.0.43`
-accepts. The worker's permission settings do not allow generating keys or
-editing SSH config; if the key is not there, Part A stops at dry-run and
-records it.
+SSH access for this part is in place (see Ryan's parts). If it fails,
+Part A stops at dry-run and records the error verbatim.
 
 ## Part B: the STT unit and the brain unit
 
@@ -163,9 +161,10 @@ speech into the gateway instead of the Pi.
 
 ## Ryan's parts
 
-- The SSH private key that `pollen@10.0.0.43` accepts, placed on the GX10
-  at `~/.ssh/reachy_robot` with `chmod 600`, or the GX10's own public key
-  added to the robot's `authorized_keys`. The worker cannot do either.
+- SSH access: done 2026-09-06. The GX10's existing `~/.ssh/id_ed25519`
+  public key was appended to `pollen@10.0.0.43`'s `authorized_keys` from
+  the planning box, which the robot already trusted. Use it with
+  `RRROBOT_SSH_KEY=$HOME/.ssh/id_ed25519`. The worker generates no keys.
 - Be at the robot for Part D's deploy and speak the ten turns.
 - The persona files from task 08's ask, when convenient.
 
