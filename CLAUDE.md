@@ -49,6 +49,10 @@ channel between them. Neither session guesses what the other measured.
 - Secrets go in `.env` files that are gitignored. Never commit a token, an
   API key, or a private URL. Check `git status` before every push.
 - Do not delete data, models, or caches you did not create in the task.
+- Stop processes by PID, never by pattern. `pkill -f` on this box has
+  twice killed something else: the calling shell (task 02) and the installed
+  brain unit under a dev copy (task 10). Read the PID from the unit or the
+  log line and `kill` that.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 
