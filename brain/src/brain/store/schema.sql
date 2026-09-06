@@ -227,3 +227,37 @@ CREATE TRIGGER IF NOT EXISTS turns_fts_update AFTER UPDATE ON turns BEGIN
     INSERT INTO turns_fts (turns_fts, rowid, text) VALUES ('delete', old.id, old.text);
     INSERT INTO turns_fts (rowid, text) VALUES (new.id, new.text);
 END;
+
+-- The other half of recall's FTS5 leg: the `ledger` text. Task 11 Part C.
+-- `docs/rules/brain-core.md` section 8 gives recall two legs over the corpus,
+-- and the task 11 brief names both `turns` and `ledger` as its text. Like
+-- `turns_fts` this is external content, so the json is stored once, in
+-- `ledger`; unlike it, it carries a second column.
+--
+-- `source` is UNINDEXED and is here so a MATCH can be *filtered* by it without
+-- a join -- `query` never joins (contract, API). Recall reads the sources a
+-- person could have caused (`perception`, `integration`, `scheduler`) and
+-- leaves `model_gateway` and `gateway` out: those are this process talking to
+-- itself, tens of rows per turn, and recalling them would put the robot's own
+-- accounting in front of the model as if it were a memory.
+CREATE VIRTUAL TABLE IF NOT EXISTS ledger_fts USING fts5 (
+    json,
+    source UNINDEXED,
+    content='ledger',
+    content_rowid='id'
+);
+
+CREATE TRIGGER IF NOT EXISTS ledger_fts_insert AFTER INSERT ON ledger BEGIN
+    INSERT INTO ledger_fts (rowid, json, source) VALUES (new.id, new.json, new.source);
+END;
+
+CREATE TRIGGER IF NOT EXISTS ledger_fts_delete AFTER DELETE ON ledger BEGIN
+    INSERT INTO ledger_fts (ledger_fts, rowid, json, source)
+        VALUES ('delete', old.id, old.json, old.source);
+END;
+
+CREATE TRIGGER IF NOT EXISTS ledger_fts_update AFTER UPDATE ON ledger BEGIN
+    INSERT INTO ledger_fts (ledger_fts, rowid, json, source)
+        VALUES ('delete', old.id, old.json, old.source);
+    INSERT INTO ledger_fts (rowid, json, source) VALUES (new.id, new.json, new.source);
+END;

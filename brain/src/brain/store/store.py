@@ -56,7 +56,12 @@ EMBEDDING_DIM = 384
 
 _VECTOR_COLUMN = {"embeddings": "embedding"}
 #: Selectable only when the query carries a MATCH; SQLite errors on them if not.
-_MATCH_COLUMNS = {"embeddings": ("distance",), "turns_fts": ("rank",)}
+_MATCH_COLUMNS = {
+    "embeddings": ("distance",),
+    "turns_fts": ("rank",),
+    # Task 11 Part C, migration 0004: recall's second FTS5 leg.
+    "ledger_fts": ("rank",),
+}
 #: vec0's k-nearest constraint reads like a column but is not one.
 _PSEUDO_COLUMNS = {"embeddings": ("k",)}
 

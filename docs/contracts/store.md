@@ -63,6 +63,65 @@ table, and a `schema_version` row in `state`. Migrations are numbered SQL
 files applied at start; the brain refuses to start on a version it does not
 know.
 
+**Numbering: the next migration is `0005` or higher.** `migrate.py` skips
+every migration whose version is at or below `MAX(version)` in
+`schema_migrations`, and task 11 Part C took **`0004_recall.sql`** while
+leaving `0003` unused. The live store at `~/.local/share/hexapod/hexapod.db`
+was migrated 2 → 4 on 2026-09-06 at 12:59:22.424Z, so a `0003_*.sql` written
+from now on would run on every fresh database and **never** on that one.
+`docs/results/11-brain-slice-2.md`, Part F "Measurement" and Acceptance 4;
+`bench/11/partC/STORE-NOTE.md` §4; the same warning is in
+`0004_recall.sql`'s header.
+
+### `state` rows the gates read and write (task 11 Part B)
+
+Bare `engine.py`, `floor.py` and `rest.py` line references in this
+subsection are **RRRobot's** files, carried from `docs/rules/brain-core.md`
+sections 3, 6 and 7, not this repo's.
+
+`state` is keyed by a dotted name and carries a `json` payload and the
+`writer` that last set it. The three gates of `docs/rules/brain-core.md`
+section 3 need two of those rows. They are frozen here so perception (Phase
+4) and the gates can be built against each other; today a test fixture
+writes them and `brain.turn.gates` is the only reader.
+
+**`state.room_now`** — the room model snapshot. Writer `perception.room`
+(today: any fixture; the gates never check the writer name). Replaces
+RRRobot's `state/room_now.json` for the *gate's* purposes only; the roster
+the `Room model` block renders comes from `entities`.
+
+| key | type | required | meaning |
+|---|---|---|---|
+| `ts` | string | yes | UTC ISO 8601 with milliseconds: when perception **observed** the room. Freshness is measured from this, never from the row's `updated_at`, so a re-write of an unchanged snapshot cannot make a dead camera look live. |
+| `camera_ok` | boolean | yes | the camera produced a frame for this snapshot. `false` is camera-dark. |
+| `people` | integer | yes | committed, identified tracks in the room. |
+| `unknowns` | integer | yes | committed tracks not yet identified. Occupancy is `people + unknowns`. |
+| `last_present_ts` | string | no | UTC ISO 8601: the last observation whose occupancy was non-zero. Feeds the presence gate's grace window (`engine.py:469-473`: committed-tracks-only occupancy publishes an empty room during track churn). Absent ⇒ the gate uses only what it has seen itself. |
+| `gaze` | object | no | `identity -> UTC ISO 8601` of that person's last gaze at the robot. The floor gate's 4 s gaze window reads it (`floor.py:48`, `present_set.json.gaze[ident].last_at_robot_ts`). |
+| `names` | array of string | no | labels for the identified tracks, for logging and the blocks. |
+
+**Staleness and the fail-open rule.** The gates fail OPEN on every blind or
+degraded state (`engine.py:66-74`, "going mute on a camera or daemon hiccup
+is a worse failure than answering an empty room"). Concretely: a missing
+row, a payload that is not an object, a missing or unparseable `ts`,
+`camera_ok`, `people` or `unknowns`, or `now - ts` greater than the
+freshness window admits the turn. The presence gate's window is
+`gates.presence.fresh_s` (default 60 s, `VOICE_PRESENCE_FRESH_S`); the floor
+gate reads occupancy from the same row under its own, longer window
+(default 90 s, `engine.py:530-548`) and falls back to `n_present = 1`, which
+is the solo bypass, when the row is missing or older than that.
+
+**`state.rest`** — the rest scalar's survival across a brain restart
+(`rest.py:17-18`, `257-282`, ported from `state/rest.json`). Writer
+`brain.turn.gates`, which is its **sole** writer; nothing else may set it.
+
+| key | type | required | meaning |
+|---|---|---|---|
+| `w` | number | yes | wakefulness in `[0, 1]`. |
+| `resting` | boolean | yes | the hysteresis-gated flag, so a restart mid-doze does not flap it. |
+| `ts` | string | yes | UTC ISO 8601 of the write; the decay from then to boot is applied on load. |
+| `depth` | number | no | the derived rest depth, written for the console; recomputed from `w` on load. |
+
 ## Rules
 
 1. The 04:00 reset is a boundary, not a delete (`REWRITE-PLAN.md` 6.1): it

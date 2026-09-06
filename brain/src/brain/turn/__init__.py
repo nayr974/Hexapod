@@ -11,7 +11,11 @@ Layout:
 
 * `states.py`   `RunState`, `TERMINAL`, `Admission`, the priority table
 * `turns.py`    `Turn` (a submitted utterance) and `Run` (one live run)
-* `gate.py`     the `Gate` protocol and this slice's admit-everything stub
+* `gate.py`     the `Gate` protocol and slice 1's admit-everything stub
+* `gates.py`    task 11 Part B: the three real gates in order (voice
+                presence, rest name-gate, floor), the rest scalar and its
+                hysteresis, the floor tracker, and the `STAY_SILENT`
+                head-hold classifier behind structural silence
 * `clock.py`    `Clock`, the loop's clock, and the manual one the tests drive
 * `pacing.py`   task 10 Part D: the `decode_pacing` knobs, `SpeechProgress`
                 (the unspoken text buffer) and the burst's sentence cut
@@ -30,6 +34,20 @@ from .engine import (
     RunEngine,
 )
 from .gate import AdmitEveryTurn, DropEveryTurn, Gate, GateDecision
+from .gates import (
+    FLOOR_CLASSIFY_DEADLINE_S,
+    FLOOR_MARGIN_HI,
+    HEAD_HOLD_MAX_CHARS,
+    HYST_BAND,
+    MODE_ENFORCE,
+    MODE_OFF,
+    MODE_SHADOW,
+    SILENT_SENTINEL,
+    GateConfig,
+    GateStack,
+    RestScalar,
+    SilenceHold,
+)
 from .pacing import (
     PROGRESS,
     PacingConfig,
@@ -51,6 +69,13 @@ from .turns import Run, Turn, new_run_id
 __all__ = [
     "COALESCE_MAX_CHARS",
     "DEFAULT_PRIORITY",
+    "FLOOR_CLASSIFY_DEADLINE_S",
+    "FLOOR_MARGIN_HI",
+    "HEAD_HOLD_MAX_CHARS",
+    "HYST_BAND",
+    "MODE_ENFORCE",
+    "MODE_OFF",
+    "MODE_SHADOW",
     "PRIORITY",
     "PROGRESS",
     "QUEUE_AGE_CAP_S",
@@ -62,13 +87,18 @@ __all__ = [
     "Clock",
     "DropEveryTurn",
     "Gate",
+    "GateConfig",
     "GateDecision",
+    "GateStack",
     "LoopClock",
     "ManualClock",
     "PacingConfig",
+    "RestScalar",
     "Run",
     "RunEngine",
     "RunState",
+    "SILENT_SENTINEL",
+    "SilenceHold",
     "SpeechProgress",
     "SpeechProgressRegistry",
     "TimerHandle",

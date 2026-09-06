@@ -13,6 +13,15 @@
 
 from __future__ import annotations
 
+from .embed import (
+    EMBED_DIM,
+    MODEL_REPO,
+    MODEL_REVISION,
+    BgeSmallEmbedder,
+    Embedder,
+    HashEmbedder,
+    default_embedder,
+)
 from .errors import (
     BadJson,
     DeadlineExceeded,
@@ -47,17 +56,23 @@ from .types import (
 )
 
 __all__ = [
+    "EMBED_DIM",
     "LEDGER_SOURCE",
     "MAX_IMAGES",
+    "MODEL_REPO",
+    "MODEL_REVISION",
     "BadJson",
+    "BgeSmallEmbedder",
     "Completion",
     "CompletionRequest",
     "DeadlineExceeded",
     "Delta",
+    "Embedder",
     "EngineError",
     "GatewayConfig",
     "GatewayError",
     "ImageLimitExceeded",
+    "HashEmbedder",
     "InMemoryLedger",
     "JsonRequest",
     "LedgerRow",
@@ -72,5 +87,6 @@ __all__ = [
     "TurnRequest",
     "Usage",
     "UsageDelta",
+    "default_embedder",
     "store_ledger_sink",
 ]

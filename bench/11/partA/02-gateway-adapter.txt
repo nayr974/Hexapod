@@ -1,0 +1,87 @@
+Task 11 Part A, arm 2: the gateway's own TTS adapter, alone
+
+gx10-1 (DGX OS, Ubuntu 24.04 arm64, NVIDIA GB10), 2026-09-06, 12:19:32-12:20:21 UTC.
+kernel 6.17.0-1032-nvidia, driver 580.173.02.
+TTS: container `qwen3-tts-vc`, image `faster-qwen3-tts-dgx-spark:local-u026`,
+started 2026-09-06T09:10:23Z, 127.0.0.1:8013 -> 8000/tcp,
+/health {"status":"ok","model_loaded":true}. Voice `ref_voice` from
+deploy/tts-qwen3-vc/voices.json: chunk_size 8, seed 1234,
+speaker_embeddings /config/speakers/ref_voice.pt (a PRECOMPUTED file).
+Tier A: vLLM 0.28.0 on :8000, served model `tier-a`
+(unsloth/Qwen3.8-27B-NVFP4), IDLE.
+1 Hz sampler alongside: bench/02/gpu_sample.sh -> bench/11/partA/gpu.csv
+(started 11:54:04Z, pid 363760, stopped 12:27:00Z).
+
+Clauses: the 9 first clauses task 10's `paced_first_clause` arm spoke,
+derived by bench/11/partA/clauses.py from that arm's own store snapshot and
+its own run ids, through the gateway's own strip + cutter. The list is
+bench/11/partA/clauses.json. Each clause is sent twice where the arm allows
+it: once with the `instruct` the driven path would have sent, once with none.
+
+WHAT THIS IS. `bench/11/partA/arm12.py --arm 2`: the real
+`brain.gateway_voice.tts.Qwen3TtsEngine` imported into a script and driven the
+way the session drives it -- one process-wide `httpx.AsyncClient`, the lazy
+open through `health()`, then `stream(text, instruct)` consumed with
+`async for`. Timed from the `stream()` call to the first yielded chunk.
+
+THE THREE THINGS THIS ARM WAS BUILT TO SEE
+
+1. CONNECTION SETUP PER REQUEST. The client's connection pool
+   (`client._transport._pool.connections`) is read before and after every
+   request and the new entries counted.
+
+     new pool connections per request : [0]   (pool size stayed at 1)
+     TCP connect cost, measured in arm 1 : p50 0.15 ms, max 0.58 ms
+
+   So: one connection, reused for all 18 requests, and even a fresh one costs
+   0.15 ms on loopback. RULED OUT.
+
+2. THE LAZY OPEN. `_http()` imports httpx and builds the client on first use;
+   `_open_tts()` then does `GET /health`. Task 10's C.2 control measured this
+   at 1973 ms for the first request of a socket. Measured here, cold, in a
+   fresh process:
+
+     import httpx + AsyncClient() + GET /health : 15.8 ms
+
+   The 1973 ms in task 10 was the whole first request of the *first* socket on
+   a brain that had never spoken -- it is a one-off process warm cost, not a
+   per-request or per-socket one, and in the driven path it is paid at
+   `attach_driven` (which calls `_open_tts` before the first clause exists),
+   not between the cut and the audio.
+
+3. READ BUFFERING. `aiter_bytes()` is called with no `chunk_size`, so httpx's
+   ByteChunker passes each decoded read straight through; the adapter's own
+   odd-byte carry only ever holds back one byte. First yielded chunk:
+
+     30720 B every time = 640.0 ms of audio = 8 codec frames
+
+   -- one whole server chunk, delivered at the same wall time arm 1 sees its
+   first 8186-byte segment (572.3 ms vs 567.2 ms p50). RULED OUT.
+
+RESULT: adapter call -> first chunk received
+  all         n=18  p50=   572.3 ms  min=   555.4  max=   592.6
+  instruct    n= 9  p50=   571.9 ms  min=   555.4  max=   592.6
+  no instruct n= 9  p50=   572.8 ms  min=   555.7  max=   584.4
+
+PER REQUEST
+mode   first_chunk_ms  chars  clause
+instr     577.7     34  "No, I'm not your mother or father,"
+instr     555.4     66  "I'm not going to do that, I'm a robot and I don't have a"
+instr     592.6     60  'Hmm, that sentence sounds like it was pulled out of cont'
+instr     585.1     10  'Hmm, okay.'
+instr     556.1     46  "The presence line says no one's actually here,"
+instr     587.1     42  "Yeah, that's the thing that makes it real."
+instr     563.2      2  'I…'
+instr     571.9     46  "I'm not sure what that sentence is getting at,"
+instr     561.4     18  'Hey, you’re there.'
+plain     584.4     34  "No, I'm not your mother or father,"
+plain     579.4     66  "I'm not going to do that, I'm a robot and I don't have a"
+plain     581.8     60  'Hmm, that sentence sounds like it was pulled out of cont'
+plain     560.9     10  'Hmm, okay.'
+plain     572.8     46  "The presence line says no one's actually here,"
+plain     560.4     42  "Yeah, that's the thing that makes it real."
+plain     556.6      2  'I…'
+plain     555.7     46  "I'm not sure what that sentence is getting at,"
+plain     581.8     18  'Hey, you’re there.'
+
+JSON: bench/11/partA/arm2.json

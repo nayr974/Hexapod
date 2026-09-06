@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import dataclasses
 import secrets
+from typing import Any
 
 from .states import RunState, priority_of
 
@@ -81,10 +82,26 @@ class Run:
     #: paid is queryable per burst and not only as the sum on the `runs` row
     #: (task 10 Part D addendum). Ledger only, same row.
     burst_prompt_tokens: list[int] = dataclasses.field(default_factory=list)
+    #: Task 11 Part F, `first_clause_hold` only. The opening clause as the
+    #: post-hoc cut found it (`pacing.cut_at_first_clause`), the tokens
+    #: request 1 decoded, how long decode was held for the first audio chunk
+    #: and why the hold ended (`audio_sent` | `cap` | `no_session`). All four
+    #: are ledger-only, on the same `decode_pacing` row.
+    first_clause_chars: int = 0
+    first_clause_tokens: int | None = None
+    hold_s: float = 0.0
+    hold_reason: str = ""
     #: The store row's `turn_seq` for this run's user turn, echoed as
     #: `user_message.seq` (contract 4.2).
     user_seq: int | None = None
     gate: str = ""
+    #: Task 11 integration: the rendered recall block this turn's prompt
+    #: carried, and the `brain.context.recall.RecallResult` that produced it
+    #: (`None` when recall did not run). Built ONCE, after the ack and before
+    #: the first request, so every burst of a paced reply is the same prefix
+    #: and the 0.4 s budget is spent once per turn rather than once per burst.
+    recall_block: str = ""
+    recall: Any = None
 
     @property
     def priority(self) -> int:

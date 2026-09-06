@@ -1,0 +1,53 @@
+# Task 11 Part C: recall latency
+
+date (UTC)        : 2026-09-06T12:04:29+00:00
+host              : gx10-1 (aarch64)
+kernel            : 6.17.0-1032-nvidia
+python            : 3.12.14
+sqlite3 library   : 3.53.1
+sqlite-vec        : 0.1.9
+onnxruntime       : 1.29.0 (CPUExecutionProvider, 2 intra-op threads)
+embedder          : BAAI/bge-small-en-v1.5 @ 5c38ec7c405ec4b44b94cc5a9bb96e735b38267a
+                    onnx/model.onnx 133,093,490 B, fp32, 384-d, CLS pooled + L2
+embedder load     : 187 ms (once, at brain start)
+repo commit       : 742bae1
+command           : uv run python bench/11/partC/recall_timing.py
+recall shape      : vector top-3 (cosine, min_score 0.35) + turns_fts top-2 + ledger_fts top-2, merged
+trials            : 50 per arm, cycling 10 spoken-shaped queries
+
+## Arm 1: the store as it is
+
+  source            : /home/ryan/.local/share/hexapod/hexapod.db (0.53 MB), copied with sqlite3's online backup API through a read-only
+                      connection; the brain unit kept running and was not signalled.
+  rows              : 154 turns, 281 ledger, 148 embeddings written into the copy
+  backfill          : 1.8 s for 148 real bge embeddings (11.9 ms/row, embed + store)
+  schema version    : 4 (the copy is migrated to 0004; the live file is untouched)
+
+  hits per call     : min 4, median 4, max 5; 0 of 50 hit the 0.4 s deadline
+
+  latency
+  leg                     p50 ms    p95 ms     max ms
+  embed (bge-small)        5.81      6.20       7.85
+  store legs               0.71      1.07       1.24
+  recall, end to end       6.52      7.27       8.94
+  budget 400 ms: p95 uses 1.8 %, 392.7 ms spare
+
+## Arm 2: 50,000 synthetic rows
+
+  rows              : 50,000 turns + 50,000 embeddings (384 float32) + 500 ledger + both FTS5 indexes
+  embeddings        : the first 2,000 are REAL bge-small vectors over the generated text;
+                      the remaining 48,000 are RANDOM unit vectors (see the module docstring).
+  ingest            : 23.6 s through Store.append
+  database size     : 102.5 MB on /dev/nvme0n1p2 on ext4
+
+  hits per call     : min 7, median 7, max 7; 0 of 50 hit the 0.4 s deadline
+
+  latency
+  leg                     p50 ms    p95 ms     max ms
+  embed (bge-small)        6.40      7.96       8.50
+  store legs              46.20     52.94      53.53
+  recall, end to end      52.94     59.60      60.02
+  budget 400 ms: p95 uses 14.9 %, 340.4 ms spare
+
+Both arms are recorded, not asserted: docs/contracts/store.md keeps the
+50,000-row number in the results file and out of the test suite.

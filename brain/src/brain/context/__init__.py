@@ -2,10 +2,18 @@
 
 Task 08 Part D. The public names:
 
-* `ContextAssembler` -- bootstrap files, the empty prelude and recall slots,
-  the `Now` block, the user message, and `messages` for the gateway.
-* `PrefixAligner` / `AlignedPrefix` -- the startup padding to a 1,600-token
-  block boundary, counted by an injected `TokenCounter`.
+* `ContextAssembler` -- bootstrap files and the daily prelude in the stable
+  prefix; the `Now`, `Room model` and `Self` blocks, the recall slot and the
+  user message in the tail; `messages` for the gateway.
+* `LiveBlockSource` / `render_room` / `render_self` -- the two live blocks,
+  rendered from the store's `state` and `entities` rows (task 11 Part D.1).
+* `render_prelude` / `prelude_for_store` / `rebuild_prelude_and_rewarm` --
+  the daily prelude in the stable prefix, and the 04:00 rebuild the scheduler
+  calls (task 11 Part D.2).
+* `RenderedViews` -- `SELF.md` and `ROOM.md`, written by the store's view hook
+  from the same rows and never read back (task 11 Part D.3).
+* `PrefixAligner` / `AlignedPrefix` -- the startup padding to the engine's own
+  block boundary (`resolve_block_size`), counted by an injected `TokenCounter`.
 * `tier_a_counter` -- that counter, backed by Tier A's `/tokenize`.
 * `TurnUsage` -- the gateway's `usage` on its way to the store's `runs` row.
 * `apply_system_context` -- the body's per-turn directive merged into the
@@ -18,27 +26,43 @@ from __future__ import annotations
 
 from .align import (
     BLOCK_TOKENS,
+    DEFAULT_BLOCK_TOKENS,
+    DEFAULT_TIER_A_LOG,
     AlignedPrefix,
     AlignmentError,
+    BlockSize,
     PrefixAligner,
     align_filler,
+    block_size_from_log,
+    block_size_from_metrics,
+    resolve_block_size,
 )
 from .assembly import (
     SYSTEM_CONTEXT_DELIM,
     SYSTEM_CONTEXT_HEADER,
     AssembledContext,
     ContextAssembler,
+    LiveBlockSource,
     TurnUsage,
     apply_system_context,
 )
 from .blocks import (
     DEFAULT_TZ,
+    ROOM_BUDGET_TOKENS,
+    ROOM_FRESH_S,
+    SELF_BUDGET_TOKENS,
+    SELF_LINES,
+    SOMA_FRESH_S,
     TAIL_BUDGET_TOKENS,
     TailBlock,
     TokenCounter,
+    ago,
     approx_tokens,
+    as_epoch,
     fit_tail,
     render_now,
+    render_room,
+    render_self,
     render_tail,
 )
 from .bootstrap import ORDER, BootstrapFile, load_bootstrap, render_bootstrap
@@ -52,13 +76,35 @@ from .emotion_tags import (
     parse_tags,
     strip_tags,
 )
+from .prelude import (
+    PRELUDE_FILE_TOKENS,
+    PRELUDE_HEADER,
+    PRELUDE_TOTAL_TOKENS,
+    Prelude,
+    PreludeRewarm,
+    memory_files,
+    prelude_for_store,
+    rebuild_prelude_and_rewarm,
+    render_prelude,
+)
 from .tokenizer import tier_a_counter
+from .views import RenderedViews, default_views_dir, render_room_view, render_self_view
 
 __all__ = [
     "BLOCK_TOKENS",
+    "DEFAULT_BLOCK_TOKENS",
+    "DEFAULT_TIER_A_LOG",
     "DEFAULT_TZ",
     "EPISODE_TAGS",
     "ORDER",
+    "PRELUDE_FILE_TOKENS",
+    "PRELUDE_HEADER",
+    "PRELUDE_TOTAL_TOKENS",
+    "ROOM_BUDGET_TOKENS",
+    "ROOM_FRESH_S",
+    "SELF_BUDGET_TOKENS",
+    "SELF_LINES",
+    "SOMA_FRESH_S",
     "SYSTEM_CONTEXT_DELIM",
     "SYSTEM_CONTEXT_HEADER",
     "TAG_INSTRUCTIONS",
@@ -66,24 +112,43 @@ __all__ = [
     "ActionTag",
     "AlignedPrefix",
     "AlignmentError",
+    "BlockSize",
     "AssembledContext",
     "BootstrapFile",
     "ContextAssembler",
     "EmotionSpan",
+    "LiveBlockSource",
     "PrefixAligner",
+    "resolve_block_size",
+    "Prelude",
+    "PreludeRewarm",
+    "RenderedViews",
     "TailBlock",
     "TokenCounter",
     "TurnUsage",
+    "ago",
     "align_filler",
+    "block_size_from_log",
+    "block_size_from_metrics",
     "apply_system_context",
     "approx_tokens",
+    "as_epoch",
+    "default_views_dir",
     "fit_tail",
     "instruct_for",
     "load_bootstrap",
+    "memory_files",
     "parse_reply",
     "parse_tags",
+    "prelude_for_store",
+    "rebuild_prelude_and_rewarm",
     "render_bootstrap",
     "render_now",
+    "render_prelude",
+    "render_room",
+    "render_room_view",
+    "render_self",
+    "render_self_view",
     "render_tail",
     "strip_tags",
     "tier_a_counter",

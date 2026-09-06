@@ -1,0 +1,53 @@
+start 2026-09-06T12:18:44Z
+ARM 1: harness direct (http.client, new connection per request)
+  instr    572 ms  first=  8186 B ( 170.5 ms audio)  conn=0.58 ms  "No, I'm not your mother or father,"
+  instr    560 ms  first=  8186 B ( 170.5 ms audio)  conn=0.15 ms  "I'm not going to do that, I'm a robot an"
+  instr    554 ms  first=  8186 B ( 170.5 ms audio)  conn=0.24 ms  'Hmm, that sentence sounds like it was pu'
+  instr    575 ms  first=  8186 B ( 170.5 ms audio)  conn=0.14 ms  'Hmm, okay.'
+  instr    552 ms  first=  8186 B ( 170.5 ms audio)  conn=0.16 ms  "The presence line says no one's actually"
+  instr    578 ms  first=  8186 B ( 170.5 ms audio)  conn=0.15 ms  "Yeah, that's the thing that makes it rea"
+  instr    580 ms  first=  8186 B ( 170.5 ms audio)  conn=0.13 ms  'I…'
+  instr    560 ms  first=  8186 B ( 170.5 ms audio)  conn=0.23 ms  "I'm not sure what that sentence is getti"
+  instr    558 ms  first=  8186 B ( 170.5 ms audio)  conn=0.18 ms  'Hey, you’re there.'
+  plain    560 ms  first=  8186 B ( 170.5 ms audio)  conn=0.23 ms  "No, I'm not your mother or father,"
+  plain    553 ms  first=  8186 B ( 170.5 ms audio)  conn=0.11 ms  "I'm not going to do that, I'm a robot an"
+  plain    576 ms  first=  8186 B ( 170.5 ms audio)  conn=0.12 ms  'Hmm, that sentence sounds like it was pu'
+  plain    576 ms  first=  8186 B ( 170.5 ms audio)  conn=0.13 ms  'Hmm, okay.'
+  plain    580 ms  first=  8186 B ( 170.5 ms audio)  conn=0.13 ms  "The presence line says no one's actually"
+  plain    576 ms  first=  8186 B ( 170.5 ms audio)  conn=0.13 ms  "Yeah, that's the thing that makes it rea"
+  plain    583 ms  first=  8186 B ( 170.5 ms audio)  conn=0.14 ms  'I…'
+  plain    563 ms  first=  8186 B ( 170.5 ms audio)  conn=0.11 ms  "I'm not sure what that sentence is getti"
+  plain    552 ms  first=  8186 B ( 170.5 ms audio)  conn=0.15 ms  'Hey, you’re there.'
+--- ARM 1 harness direct ---
+  time to first chunk, all          n=18  p50=  567.2 ms  min=  551.7  max=  583.0
+  time to first chunk, instruct     n= 6  p50=  560.2 ms  min=  554.4  max=  579.9
+  time to first chunk, no instruct  n=12  p50=  573.2 ms  min=  551.7  max=  583.0
+  first chunk sizes seen: [8186]
+  TCP connect, p50 0.15 ms  max 0.58 ms
+  response headers, p50 2.5 ms
+ARM 2: the gateway's Qwen3TtsEngine
+  lazy open (import httpx + client + GET /health): 15.8 ms
+  instr    578 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  "No, I'm not your mother or father,"
+  instr    555 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  "I'm not going to do that, I'm a robot an"
+  instr    593 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  'Hmm, that sentence sounds like it was pu'
+  instr    585 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  'Hmm, okay.'
+  instr    556 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  "The presence line says no one's actually"
+  instr    587 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  "Yeah, that's the thing that makes it rea"
+  instr    563 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  'I…'
+  instr    572 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  "I'm not sure what that sentence is getti"
+  instr    561 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  'Hey, you’re there.'
+  plain    584 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  "No, I'm not your mother or father,"
+  plain    579 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  "I'm not going to do that, I'm a robot an"
+  plain    582 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  'Hmm, that sentence sounds like it was pu'
+  plain    561 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  'Hmm, okay.'
+  plain    573 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  "The presence line says no one's actually"
+  plain    560 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  "Yeah, that's the thing that makes it rea"
+  plain    557 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  'I…'
+  plain    556 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  "I'm not sure what that sentence is getti"
+  plain    582 ms  first= 30720 B ( 640.0 ms audio)  new_conn=0  pool=1  'Hey, you’re there.'
+--- ARM 2 gateway adapter ---
+  time to first chunk, all          n=18  p50=  572.3 ms  min=  555.4  max=  592.6
+  time to first chunk, instruct     n= 9  p50=  571.9 ms  min=  555.4  max=  592.6
+  time to first chunk, no instruct  n= 9  p50=  572.8 ms  min=  555.7  max=  584.4
+  first chunk sizes seen: [30720]
+  new pool connections per request: [0]

@@ -41,10 +41,23 @@ owes them, in the order the rules state them:
   the text so far, held until the Pi's unspoken text buffer has drained.
   `paced_first_clause` is the same with a short opening burst cut at the
   first clause boundary and burst 2 held until the first audio frame has
-  been sent.
+  been sent. `first_clause_hold` (task 11 Part F) is not a loop at all: one
+  short burst cut at the first clause, decode held until the first audio
+  chunk is sent (cap `BRAIN_FIRST_CLAUSE_HOLD_MAX_S`), then exactly one
+  continuation to the end.
   Bursts are invisible to every rule above: one ack, the same deltas in the
   same order with the same `seq`, one terminal frame, one run id, one set of
   `runs` rows. `pacing.py` has the mechanism and the knobs.
+
+Task 11 wires two more things through this module, both injected and both
+off by default (`brain/src/brain/app.py` turns them on):
+
+* **the gates** -- `gate=GateStack(...)` and `silence=SilenceHold`, Part B;
+* **recall** -- `recall=recall_for_turn` builds the turn's recall block after
+  the ack and before the first request, and `embed=embed_turn` writes one
+  `embeddings` row after each `turns` row (store contract rule 6), on a
+  background task. What recall cost lands on the `ledger` as one `recall` row
+  per turn (`_record_recall`).
 
 The three ack shapes of contract ambiguity 2 are all here and all tested:
 an admitted turn is acked when it is promoted and drives; a queued turn the
@@ -59,6 +72,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
+import inspect
 import json
 import logging
 from collections.abc import Callable, Iterable
@@ -67,6 +81,7 @@ from typing import Any
 from ..body import frames
 from ..context.assembly import apply_system_context
 from ..context.emotion_tags import parse_reply
+from ..context.recall import DEADLINE_S as RECALL_DEADLINE_S
 from ..gateway import (
     GatewayError,
     ReasoningDelta,
@@ -77,7 +92,15 @@ from ..gateway import (
 )
 from .clock import Clock, LoopClock
 from .gate import AdmitEveryTurn, Gate, GateDecision
-from .pacing import PacingConfig, SpeechProgress, cut_at_first_clause, cut_at_sentence_end
+from .pacing import (
+    HOLD_RELEASE_AUDIO,
+    HOLD_RELEASE_CAP,
+    HOLD_RELEASE_NO_SESSION,
+    PacingConfig,
+    SpeechProgress,
+    cut_at_first_clause,
+    cut_at_sentence_end,
+)
 from .states import Admission, RunState
 from .turns import Run, Turn, new_run_id
 
@@ -148,6 +171,10 @@ class RunEngine:
         writer: str = WRITER,
         pacing: PacingConfig | None = None,
         speech_progress: Callable[[str], SpeechProgress | None] | None = None,
+        silence: Callable[[], Any] | None = None,
+        recall: Callable[..., Any] | None = None,
+        recall_deadline_s: float = RECALL_DEADLINE_S,
+        embed: Callable[..., Any] | None = None,
     ) -> None:
         self.store = store
         self.gateway = gateway
@@ -170,11 +197,38 @@ class RunEngine:
         #: for a session, means no speaker is attached and `paced` degrades to
         #: continuous (`pacing.py`, "Degrading to continuous").
         self.speech_progress = speech_progress
+        #: Task 11 Part B.4, the head-hold classifier, one per live run
+        #: (`gates.SilenceHold`). `None` -- the default -- is the slice-1
+        #: behaviour: every delta is emitted as it arrives and `SILENT` is
+        #: still the zero-delta terminal, only now nothing can produce it but
+        #: an empty reply.
+        self.silence = silence
+        #: Task 11 Part C, wired here by `brain.app`. `recall` is the awaited
+        #: hook that produces this turn's recall block --
+        #: `brain.context.recall.recall_for_turn(store, text, deadline_s=...,
+        #: gateway=...)` -- and `embed` is the write side,
+        #: `embed_turn(store, gateway, turn_id, text)`, called after each
+        #: `turns` row (store contract rule 6). Both default to `None`, which
+        #: is the slice-1 path byte for byte: no recall block, no vectors.
+        #: They are injected rather than imported so a test can drive the real
+        #: functions over a real store without the engine reaching for a
+        #: gateway that may not have an embedder.
+        self.recall = recall
+        self.recall_deadline_s = recall_deadline_s
+        self.embed = embed
+        self._holds: dict[str, Any] = {}
         self._sessions: dict[str, _Session] = {}
         self._admit = asyncio.Lock()
         self._watchdogs: dict[str, Any] = {}
         self._background: set[asyncio.Task[None]] = set()
         self._closed = False
+        # Task 11 Part B.3: the floor gate's classifier runs only when the
+        # robot is not mid-reply ("mid-reply = margin only (#29)"), which is
+        # the engine's own state, so a gate that wants it is handed a reader.
+        bind = getattr(self.gate, "bind", None)
+        if callable(bind):
+            with contextlib.suppress(Exception):
+                bind(robot_busy=self._session_busy)
 
     # ------------------------------------------------------------- lifecycle
 
@@ -237,6 +291,21 @@ class RunEngine:
         for _ in range(8):
             await asyncio.sleep(0)
 
+    async def settle(self, *, rounds: int = 8, timeout_s: float = 5.0) -> None:
+        """`drain`, and then wait for the fire-and-forget work to finish.
+
+        The embeds (`_embed_row`) run on a worker thread through the gateway,
+        so a loop yield is not enough to see their `embeddings` rows -- a test
+        that asserts on them waits here instead. Nothing in the running brain
+        calls this; shutdown cancels the same tasks in `aclose`.
+        """
+        for _ in range(rounds):
+            await self.drain()
+            pending = [t for t in list(self._background) if not t.done()]
+            if not pending:
+                return
+            await asyncio.wait(pending, timeout=timeout_s)
+
     # ---------------------------------------------------------------- submit
 
     async def submit(self, turn: Turn) -> tuple[str | None, Admission]:
@@ -245,13 +314,23 @@ class RunEngine:
         The gate runs first and fails open (`engine.py:480-482`, "every gate
         fails OPEN (respond) on any exception"). A dropped turn is acked
         immediately with a null run id and nothing else happens to it.
+
+        A decision may also carry `frames` -- the `rest` frames task 11's rest
+        gate earns on a stir drop or an early wake. They are body state, not
+        run frames, so they carry no run id and they follow the ack, which is
+        RRRobot's own order (`engine.py:756-759`, the stir broadcast is after
+        the drop).
         """
-        decision = self._gate_decision(turn)
+        decision = await self._gate_decision(turn)
         if not decision.admit:
-            # Contract 4.1 and invariant 1: the null-run ack is the only frame.
+            # Contract 4.1 and invariant 1: the null-run ack is the only frame
+            # of the *run*; the turn had none.
             self._emit_raw(
                 turn.session_id, frames.user_message_ack(turn.client_msg_id, None)
             )
+        for frame in decision.frames:
+            self._emit_raw(turn.session_id, frame)
+        if not decision.admit:
             return None, Admission.DROPPED
 
         async with self._admit:
@@ -288,9 +367,19 @@ class RunEngine:
             session.queued_run_id = new_run_id()
             return session.queued_run_id, Admission.QUEUED
 
-    def _gate_decision(self, turn: Turn) -> GateDecision:
+    async def _gate_decision(self, turn: Turn) -> GateDecision:
+        """`Gate.decide`, sync or async, under the fail-open rule.
+
+        The three real gates need one await (the floor gate's Tier B
+        classifier, `engine.py:697-705`), and the slice-1 stubs do not, so
+        `decide` may return a `GateDecision` or a coroutine for one and this
+        is the single place that difference lives.
+        """
         try:
-            return self.gate.decide(turn)
+            decision = self.gate.decide(turn)
+            if inspect.isawaitable(decision):
+                decision = await decision
+            return decision
         except Exception:
             log.exception("gate raised; failing open and admitting the turn")
             return GateDecision.admitted("fail-open")
@@ -503,7 +592,7 @@ class RunEngine:
         """
         try:
             self._append_run_row(run, RunState.PENDING)
-            run.user_seq = self._persist_user_turn(run)
+            run.user_seq, user_turn_id = self._persist_user_turn(run)
             # The ack is pre-delta and synchronous (`engine.py:1028-1030`).
             self._emit(session, run, frames.user_message_ack(run.turn.client_msg_id, run.run_id))
             if run.turn.text:
@@ -521,6 +610,15 @@ class RunEngine:
                         client_msg_id=run.turn.client_msg_id,
                     ),
                 )
+            # Store contract rule 6: the vector is written AFTER its source
+            # row, and it is fire-and-forget -- an embed that fails costs a
+            # vector, never the turn (`bench/11/partC/ASSEMBLY-NOTE.md`).
+            self._embed_row(run, user_turn_id, run.turn.text)
+            # Recall: after the ack (so the ack is never delayed by it) and
+            # before the first request (so a paced reply's every burst carries
+            # the same block). p95 is 7 ms on this store, 60 ms at 50,000 rows,
+            # against a 0.4 s budget (`bench/11/partC/recall-timing.txt`).
+            await self._prepare_recall(run, exclude=(("turns", user_turn_id),))
             state, reason = await self._stream(session, run)
             await self._finalize(session, run, state, reason)
         except asyncio.CancelledError:
@@ -545,6 +643,10 @@ class RunEngine:
           ends at the first *clause* boundary and burst 2 waits for the
           speaker to report the first audio frame sent
           (`_await_first_audio`). From burst 2 on the two are identical.
+        * `first_clause_hold` -- two requests and no loop
+          (`_stream_first_clause_hold`): one short burst cut at the first
+          clause, decode held on the first audio chunk under a cap, then one
+          continuation to the end.
 
         The **frames are the same either way**. `docs/rules/brain-core.md`
         section 1 is a per-run contract -- one ack, N deltas, one terminal --
@@ -560,7 +662,11 @@ class RunEngine:
         deployed topology the socket that speaks the reply attaches after the
         run has begun (`gateway_voice/driven.py`).
         """
-        if self.pacing.paced and self._progress_for(run.session_id) is not None:
+        if (self.pacing.paced or self.pacing.hold) and self._progress_for(
+            run.session_id
+        ) is not None:
+            if self.pacing.hold:
+                return await self._stream_first_clause_hold(session, run)
             return await self._stream_paced(session, run)
         return await self._stream_continuous(session, run)
 
@@ -592,7 +698,7 @@ class RunEngine:
         finally:
             self._disarm_watchdog(run)
             session.stream = None
-        return self._terminal_for(run)
+        return self._terminal_for(session, run)
 
     async def _stream_paced(self, session: _Session, run: Run) -> tuple[RunState, str]:
         """The reply in bursts, each a continuation of the text so far.
@@ -719,7 +825,186 @@ class RunEngine:
         finally:
             self._disarm_watchdog(run)
             session.stream = None
-        return self._terminal_for(run)
+        return self._terminal_for(session, run)
+
+    async def _stream_first_clause_hold(
+        self, session: _Session, run: Run
+    ) -> tuple[RunState, str]:
+        """`first_clause_hold`: one clause, a hold on first audio, one finish.
+
+        Task 11 Part F, the third shape. **Exactly two requests**, and the
+        second one is the whole rest of the reply:
+
+            request 1   max_tokens = `burst_tokens` (40, about a sentence),
+                        cut post-hoc at the first CLAUSE boundary
+                        (`cut_at_first_clause`, which is
+                        `ClauseCutter._first_boundary` -- a sentence end
+                        anywhere, a clause mark after eight words).
+            the hold    decode stops until the voice gateway marks the first
+                        audio chunk sent (`note_first_audio_sent`), capped at
+                        `hold_max_s`. `_await_first_clause_hold`.
+            request 2   `continue_final_message` on everything emitted so far,
+                        max_tokens = whatever is left of the reply cap. No
+                        pacing after it: no buffer loop, no second hold.
+
+        **Why not stop strings for request 1.** vLLM 0.28.0 does accept them,
+        and `min_tokens` with them (both are on this box's `/openapi.json`),
+        but neither can say what the *speaker* means by "the first clause":
+        `min_tokens` masks EOS and `stop_token_ids` and not stop strings, so a
+        comma two tokens in would end the request anyway, the eight-word floor
+        cannot be expressed at all, and a matched stop string is dropped from
+        the output unless `include_stop_str_in_output` is added -- which would
+        hand the TTS a clause with no punctuation to cut on. The post-hoc cut
+        uses the speaker's own rule, from the speaker's own module. Recorded
+        in `docs/results/11-brain-slice-2.md`, Part F.
+
+        **The whole burst is emitted, only the split is post-hoc.** As in
+        `paced_first_clause`, every delta of request 1 reaches the Pi as it
+        arrives; the cut decides where the *clause* ended, which is what the
+        ledger records and what the speaker will speak first. The hold is on
+        decode, never on emission.
+
+        The deadlock protections are task 10's, unchanged: the hold re-resolves
+        the session's hook and gives up the moment it is not the one the wait
+        started on (`no_session`), it asks the speaker to flush text its cutter
+        is holding when a poll interval passes with nothing moving, and the cap
+        ends it whatever happens (`cap`). A session with no `SpeechProgress`
+        at all never reaches this method -- `_stream` sends it down the
+        continuous path, as it does for `paced`.
+        """
+        base = self._messages_for(run)
+        budget = max(1, self.max_tokens)
+        take = max(1, min(self.pacing.burst_tokens, budget))
+        self._arm_watchdog(session, run)
+        try:
+            text, produced = await self._one_request(session, run, base, "", take)
+            if text is None:
+                return RunState.ERROR, str(run.error)
+            head, _tail = cut_at_first_clause(text)
+            run.first_clause_chars = len(head or text)
+            run.first_clause_tokens = produced
+            budget -= produced
+            done = not text or produced < take
+            if done or budget <= 0 or run.finalized or self._closed:
+                return self._terminal_for(session, run)
+
+            progress = self._progress_for(run.session_id)
+            if progress is None:
+                run.hold_reason = HOLD_RELEASE_NO_SESSION
+            else:
+                await self._await_first_clause_hold(session, run, progress)
+            if run.finalized or self._closed:
+                return self._terminal_for(session, run)
+
+            # One continuation, to the end of the reply cap. `text` is what
+            # was emitted, whole -- the clause AND its remainder -- so the
+            # model resumes exactly where the Pi's transcript stops.
+            await self._one_request(session, run, base, text, max(1, budget))
+            if run.error:
+                return RunState.ERROR, str(run.error)
+        finally:
+            self._disarm_watchdog(run)
+            session.stream = None
+        return self._terminal_for(session, run)
+
+    async def _one_request(
+        self, session: _Session, run: Run, base: list[dict[str, Any]],
+        text_so_far: str, max_tokens: int,
+    ) -> tuple[str | None, int]:
+        """One request of the hold path: its text, and the tokens it produced.
+
+        `(None, 0)` when the tier failed, with `run.error` already set -- the
+        model-gateway contract's "no error is ever raised as a bare exception
+        to the turn engine's emit path".
+        """
+        request = self._burst_request(run, base, text_so_far, max_tokens)
+        run.bursts += 1
+        before = run.completion_tokens or 0
+        before_prompt = run.prompt_tokens or 0
+        stream = self.gateway.stream_turn(request)
+        session.stream = stream
+        parts: list[str] = []
+        try:
+            async for delta in stream:
+                self._arm_watchdog(session, run)
+                emitted = self._consume(session, run, delta, add_usage=True)
+                if emitted:
+                    parts.append(emitted)
+        except GatewayError as exc:
+            run.error = f"{type(exc).__name__}: {exc}"
+            return None, 0
+        finally:
+            session.stream = None
+        # A request boundary is a provider event, exactly as a burst boundary
+        # is: the 120 s inactivity watchdog must not fire across the hold.
+        self._arm_watchdog(session, run)
+        run.burst_prompt_tokens.append((run.prompt_tokens or 0) - before_prompt)
+        text = "".join(parts)
+        produced = (run.completion_tokens or 0) - before
+        if produced <= 0:
+            # No usage from this tier: charge an estimate so the budget still
+            # moves (Qwen3 English prose runs a little over three chars a token).
+            produced = max(1, len(text) // 3)
+        return text, produced
+
+    async def _await_first_clause_hold(
+        self, session: _Session, run: Run, progress: SpeechProgress
+    ) -> str:
+        """Hold decode until the first audio chunk is sent, or the cap.
+
+        Three ways out, and every one of them is recorded on the ledger row as
+        `hold_release`:
+
+        * `audio_sent` -- what the mode is for. The voice session calls
+          `note_first_audio_sent` where it marks `first_audio`
+          (`gateway_voice/session.py:_begin_audio`), which is the `audio.start`
+          that precedes the first PCM frame.
+        * `cap` -- `hold_max_s` elapsed. The continuation runs anyway. This is
+          the arm of the safety net that catches a TTS backend that refused the
+          clause, a speaker that hung up between the delta and the frame, and
+          anything else nobody thought of.
+        * `no_session` -- the session's hook stopped being the one this wait
+          started on: the speaker's socket closed, or another socket took the
+          session over. Waiting longer would hold the reply against speech
+          nobody is going to produce.
+
+        And, as in `_await_buffer`, a poll interval in which the unspoken
+        buffer did not move at all asks the speaker to cut and speak the tail
+        its `ClauseCutter` is sitting on (task 10 Part D's addendum,
+        `bench/10/runs/d-paced/BLOCK.md`). That matters more here than
+        anywhere: the burst is cut at a *clause*, so its text may carry no
+        sentence mark at all, and the cutter would hold it until 200
+        characters -- which, with no more text coming until the hold releases,
+        is a hold on a frame the cutter is refusing to produce.
+        """
+        started = self.clock.now()
+        cap = max(0.0, self.pacing.hold_max_s)
+        reason = HOLD_RELEASE_CAP
+        last: int | None = None
+        try:
+            while not run.finalized and not self._closed:
+                if self._progress_for(run.session_id) is not progress:
+                    reason = HOLD_RELEASE_NO_SESSION
+                    break
+                if progress.first_audio_sent:
+                    reason = HOLD_RELEASE_AUDIO
+                    break
+                left = cap - (self.clock.now() - started)
+                if left <= 0:
+                    reason = HOLD_RELEASE_CAP
+                    break
+                unspoken = progress.unspoken_chars()
+                if last is not None and unspoken >= last:
+                    progress.request_flush()
+                last = unspoken
+                self._arm_watchdog(session, run)
+                await self._sleep(min(PACING_POLL_S, left))
+        finally:
+            held = self.clock.now() - started
+            run.pacing_wait_s += held
+            run.hold_s = held
+            run.hold_reason = reason
+        return reason
 
     def _consume(
         self, session: _Session, run: Run, delta: Any, *, add_usage: bool = False
@@ -736,9 +1021,19 @@ class RunEngine:
                 run.ttft_ms = int((self.clock.now() - run.started_at) * 1000)
                 run.state = RunState.STREAMING
                 self._append_run_row(run, RunState.STREAMING)
-            run.text += delta.text
-            self._emit_delta(session, run, delta.text)
-            return delta.text
+            # Task 11 Part B.4: the head-hold decides what leaves now. It
+            # returns the delta unchanged once classification is over, which is
+            # after the first non-sentinel character of every ordinary reply,
+            # so the streamed text and its order are untouched. `run.text` is
+            # the RELEASED text, which is what makes the SILENT persistence
+            # rule ("assistant row text ``""``", `engine.py:1439-1443`) fall
+            # out of the same code path rather than needing a second one.
+            text = self._hold_for(run).feed(delta.text) if self.silence else delta.text
+            if not text:
+                return ""
+            run.text += text
+            self._emit_delta(session, run, text)
+            return text
         if isinstance(delta, ToolCallDelta):
             # No tool loop in this slice; the frame is still the contract's
             # (4.4) so the body sees what the model asked for.
@@ -759,14 +1054,59 @@ class RunEngine:
             pass
         return ""
 
-    def _terminal_for(self, run: Run) -> tuple[RunState, str]:
+    def _hold_for(self, run: Run) -> Any:
+        """This run's head-hold, made on first use (task 11 Part B.4)."""
+        hold = self._holds.get(run.run_id)
+        if hold is None:
+            hold = self.silence() if self.silence is not None else None
+            self._holds[run.run_id] = hold
+        return hold
+
+    def _flush_hold(self, session: _Session, run: Run) -> bool:
+        """End the head-hold classification. Returns "the run declined".
+
+        The two rules of rules section 4 that live here: `engine.py:1240-1245`
+        (M1), a still-classifying head that is not a sentinel is flushed "else
+        withheld prose / a body-action tag is lost from wire AND log"; and
+        `engine.py:1292-1301`, a head that contains the sentinel is the
+        whole-turn decline and is emitted nowhere. Idempotent, because both
+        `_terminal_for` and `_finalize` call it -- the second is for the abort
+        and error paths, which never reach the first.
+        """
+        hold = self._holds.get(run.run_id)
+        if hold is None:
+            return False
+        released, declined = hold.flush()
+        if released:
+            run.text += released
+            self._emit_delta(session, run, released)
+        return declined
+
+    def _terminal_for(self, session: _Session, run: Run) -> tuple[RunState, str]:
+        declined = self._flush_hold(session, run)
+        if declined:
+            # Rules 4, "Whole-turn SILENT test": the head never became speech.
+            # `engine.py:1444-1456`: a SILENT on a direct turn is a misfire,
+            # "(2026-06-10: Ryan caught direct questions being swallowed; the
+            # quiet-wake rules had leaked)". The alert transport changes with
+            # the port, so this is a warning on the operator's log.
+            if run.turn.trigger in ("voice", "web"):
+                log.warning(
+                    "silent-misfire: run %s declined a direct %s turn with %s",
+                    run.run_id,
+                    run.turn.trigger,
+                    "the silence sentinel",
+                )
+            return RunState.SILENT, "structural-silence"
         if run.seq == 0:
             # Invariant 4: "A `silent` run has zero deltas." Defined on the
             # delta count, not on the text, so the invariant holds by
             # construction: a run that emitted anything can never end SILENT.
             # `engine.py:1292-1301` tests the same thing ("`seq == 0` and
-            # still classifying"); the structural-silence classifier that
-            # supplies the rest of that test is a later slice.
+            # still classifying"). The two definitions agree because the hold
+            # is the only thing that can keep a non-empty reply at seq 0, and
+            # it does that only for the sentinel: an empty reply is SILENT
+            # with no reason, a declined one is SILENT with `structural-silence`.
             return RunState.SILENT, ""
         return RunState.FINAL, ""
 
@@ -933,12 +1273,136 @@ class RunEngine:
         directive = run.turn.system_context or ""
         if self.assembler is not None:
             built = self.assembler.build(
-                run.turn.text, speaker=run.turn.speaker, system_context=directive
+                run.turn.text,
+                recall=run.recall_block,
+                speaker=run.turn.speaker,
+                system_context=directive,
             )
             return list(built.messages)
         return list(
             apply_system_context([{"role": "user", "content": run.turn.text}], directive)
         )
+
+    # ---------------------------------------------------------------- recall
+
+    async def _prepare_recall(
+        self, run: Run, *, exclude: tuple[tuple[str, int], ...] = ()
+    ) -> None:
+        """This turn's recall block, once, under the voice deadline.
+
+        `bench/11/partC/ASSEMBLY-NOTE.md`: `result = await recall_for_turn(
+        store, user_text, deadline_s=0.4, gateway=gateway)`, then
+        `assembler.build(..., recall=result.block)`. The block is a string or
+        it is empty -- an empty store, a query under 24 characters, a dead
+        embedder, a blown deadline all render `""` and `render_tail` drops the
+        slot -- and it never raises, so there is no `try` around the call
+        itself. The guard here is for a *hook* that misbehaves, not for
+        `recall_for_turn`, which the module promises cannot.
+
+        `exclude` is this turn's own `turns` row, which was written a few lines
+        earlier so the ack could carry its `seq`: without it the first thing
+        every recall finds is the sentence the speaker has just said, quoted
+        back at them inside a block that says it came from memory.
+
+        "Recall is garnish" (`docs/rules/brain-core.md` section 11): a turn
+        with no recall is a turn, so nothing in this method can stop one.
+        """
+        if self.recall is None or not run.turn.text:
+            return
+        try:
+            run.recall = await self.recall(
+                self.store,
+                run.turn.text,
+                deadline_s=self.recall_deadline_s,
+                gateway=self.gateway,
+                exclude=exclude,
+            )
+            run.recall_block = getattr(run.recall, "block", "") or ""
+        except Exception:  # noqa: BLE001 - garnish; a broken hook is not a lost turn
+            log.exception("recall failed for run %s; the turn goes out without it", run.run_id)
+            run.recall = None
+            run.recall_block = ""
+
+    def _embed_row(self, run: Run, turn_id: int, text: str) -> None:
+        """One `embeddings` row for a `turns` row, after it (rule 6).
+
+        Fire-and-forget, and deliberately so: the vector is worth ~6 ms of CPU
+        on a worker thread and the turn must not wait for it. A crash between
+        the `turns` row and this loses a vector, not a memory -- the turn is
+        durable and a re-embed job can find rows with no `embeddings` row
+        (`bench/11/partC/ASSEMBLY-NOTE.md`). Failures are logged and nothing
+        else; `RunEngine.aclose` cancels a still-running embed on shutdown for
+        the same reason.
+        """
+        if self.embed is None or not (text or "").strip():
+            return
+
+        async def _run() -> None:
+            try:
+                await self.embed(self.store, self.gateway, turn_id, text)
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001 - a vector is never worth a turn
+                log.warning(
+                    "embed failed for turns row %s (run %s); the turn is unaffected",
+                    turn_id,
+                    run.run_id,
+                    exc_info=True,
+                )
+
+        self._spawn(_run(), f"embed:{turn_id}")
+
+    def _record_recall(self, run: Run) -> None:
+        """What recall cost this turn: one `ledger` row, `source='gateway'`.
+
+        WHERE THIS GOES, and why not on the `runs` row -- the same reasoning as
+        `_record_stripped_cues` and `_record_pacing`. `docs/contracts/store.md`
+        gives `runs` a fixed column list and no `json` column, and recall's
+        interesting numbers are two (`embed_ms` and `query_ms` scale
+        differently: the embed is a constant, the store legs grow with the
+        corpus, `bench/11/partC/recall-timing.txt`). So it is one row per turn
+        that ran recall, whatever it found:
+
+            {"event": "recall", "run_id": ..., "session_id": ...,
+             "hits": 3, "legs": ["vec", "turns_fts", "ledger_fts"],
+             "reason": "", "truncated": false, "chars": 412,
+             "embed_ms": 5.9, "query_ms": 1.1, "total_ms": 7.0,
+             "deadline_s": 0.4}
+
+        `reason` carries `short` / `empty` / `deadline` / `leg-error` when
+        there is nothing in the block, so "how often does recall find nothing,
+        and why" is one query and not an inference from a missing row. A turn
+        that never ran recall (the hook is unwired, or the text was empty)
+        writes no row, which is what makes `event='recall'` the query for
+        "recall was live on this turn".
+        """
+        result = run.recall
+        if result is None:
+            return
+        try:
+            self.store.append(
+                "ledger",
+                {
+                    "source": "gateway",
+                    "json": {
+                        "event": "recall",
+                        "run_id": run.run_id,
+                        "session_id": run.session_id,
+                        "hits": len(getattr(result, "hits", ()) or ()),
+                        "legs": list(getattr(result, "legs", ()) or ()),
+                        "reason": getattr(result, "reason", "") or "",
+                        "truncated": bool(getattr(result, "truncated", False)),
+                        "chars": len(run.recall_block),
+                        "embed_ms": getattr(result, "embed_ms", None),
+                        "query_ms": getattr(result, "query_ms", None),
+                        "total_ms": round(float(getattr(result, "total_ms", 0.0)), 3),
+                        "deadline_s": self.recall_deadline_s,
+                    },
+                },
+                writer=self.writer,
+            )
+        except Exception:
+            log.exception("the recall ledger row was not stored")
 
     # -------------------------------------------------------------- finalize
 
@@ -953,6 +1417,14 @@ class RunEngine:
         """
         if run.finalized:
             return
+        # Before the finalized latch, so the emit chokepoint will still take
+        # it: the abort and error paths never reach `_terminal_for`, and a
+        # head still under classification there is rules 4's M1 case. On an
+        # abort the generation guard drops the frame anyway ("abort is
+        # authoritative") and the text survives on `run.text` for the log,
+        # which is exactly what M1 asks for.
+        self._flush_hold(session, run)
+        self._holds.pop(run.run_id, None)
         run.finalized = True
         run.state = state
         run.reason = reason
@@ -961,16 +1433,46 @@ class RunEngine:
         if state is not RunState.ABORTED or reason != "superseded-merge":
             # `engine.py:1471-1477`: a superseded-merge abort writes no
             # assistant row -- "its half-reply stub is noise".
-            self._persist_assistant_turn(run)
+            assistant_turn_id = self._persist_assistant_turn(run)
             self._record_stripped_cues(run)
+            # Rule 6 again, on the reply this time: what the robot said is as
+            # recallable as what it was told.
+            self._embed_row(run, assistant_turn_id, run.text)
         self._record_pacing(run)
+        self._record_recall(run)
         self._append_run_row(run, state)
         if session.active is run:
             session.active = None
             session.stream = None
             session.task = None
+        # Rules 5, "Finalize order": ... health -> floor engagement (FINAL
+        # only) -> rest wake/settle -> terminal frame. A gate that keeps that
+        # state says so with `on_terminal` and hands back the frames it earned;
+        # the stub gates have no such method and this is a no-op for them.
+        for frame in self._gate_terminal(run, state):
+            self._emit_raw(session.session_id, frame)
         self._emit(session, run, frames.run_state(run.run_id, state.wire, reason), terminal=True)
         await self._promote(session)
+
+    def _gate_terminal(self, run: Run, state: RunState) -> Iterable[dict[str, Any]]:
+        hook = getattr(self.gate, "on_terminal", None)
+        if not callable(hook):
+            return ()
+        try:
+            return hook(run, state) or ()
+        except Exception:
+            log.exception("gate terminal hook raised; the run is unaffected")
+            return ()
+
+    def _session_busy(self, session_id: str) -> bool:
+        """Is this session mid-reply? The floor gate's `robot_busy` (#29).
+
+        `engine.py:702`: `sess.active is not None and sess.active.state not in
+        TERMINAL`. `finalized` is this engine's spelling of the same thing and
+        is set before the terminal state is, so it is the tighter test.
+        """
+        session = self._sessions.get(session_id)
+        return session is not None and session.active is not None and not session.active.finalized
 
     async def _promote(self, session: _Session) -> None:
         """Start the queued turn, or drop it if the age cap passed.
@@ -1074,10 +1576,15 @@ class RunEngine:
         session.turn_seq += 1
         return session.turn_seq
 
-    def _persist_user_turn(self, run: Run) -> int:
-        """The user row, before the ack (`engine.py:1002`)."""
+    def _persist_user_turn(self, run: Run) -> tuple[int, int]:
+        """The user row, before the ack (`engine.py:1002`).
+
+        Returns `(turn_seq, row id)`. The row id is the store's own, and it is
+        what an `embeddings` row's `source_id` must be (store contract rule 6);
+        `turn_seq` is the per-session counter the body protocol echoes.
+        """
         seq = self._next_turn_seq(run.session_id)
-        self.store.append(
+        row_id = self.store.append(
             "turns",
             {
                 "session_id": run.session_id,
@@ -1091,10 +1598,10 @@ class RunEngine:
             },
             writer=self.writer,
         )
-        return seq
+        return seq, row_id
 
-    def _persist_assistant_turn(self, run: Run) -> None:
-        self.store.append(
+    def _persist_assistant_turn(self, run: Run) -> int:
+        return self.store.append(
             "turns",
             {
                 "session_id": run.session_id,
@@ -1163,6 +1670,23 @@ class RunEngine:
              "buffer_s": 6.0, "chars_per_s": 15.0, "wait_s": 4.31,
              "prompt_tokens": ..., "cached_tokens": ..., "completion_tokens": ...}
 
+        `first_clause_hold` (task 11 Part F) adds six fields to that row and
+        changes none of them, so a query written against task 10's rows still
+        reads task 11's::
+
+            "requests": 2,                    # what `bursts` counts here
+            "first_clause_chars": 47,         # the post-hoc cut's clause
+            "first_clause_tokens": 40,        # request 1's decoded tokens
+            "hold_s": 0.62,                   # decode held for first audio
+            "hold_release": "audio_sent",     # audio_sent | cap | no_session
+            "hold_max_s": 4.0,
+            "continuation_prompt_tokens": 16087
+
+        `first_clause_tokens` is request 1's whole decode, not the clause's
+        share of it: the clause is cut out of that burst after the fact and
+        the tier prices the burst, not the cut. `first_clause_chars` is the
+        clause itself.
+
         and the SUMS also land on the `runs` row through its existing token
         columns, so `select ... from runs` still prices the turn and
         `select json from ledger where source='gateway'` says how many
@@ -1171,12 +1695,26 @@ class RunEngine:
         """
         if run.bursts <= 0:
             return
+        extra: dict[str, Any] = {}
+        if self.pacing.hold:
+            extra = {
+                "requests": run.bursts,
+                "first_clause_chars": run.first_clause_chars,
+                "first_clause_tokens": run.first_clause_tokens,
+                "hold_s": round(run.hold_s, 3),
+                "hold_release": run.hold_reason,
+                "hold_max_s": self.pacing.hold_max_s,
+                "continuation_prompt_tokens": (
+                    run.burst_prompt_tokens[1] if len(run.burst_prompt_tokens) > 1 else None
+                ),
+            }
         try:
             self.store.append(
                 "ledger",
                 {
                     "source": "gateway",
                     "json": {
+                        **extra,
                         "event": "decode_pacing",
                         "run_id": run.run_id,
                         "session_id": run.session_id,

@@ -1,0 +1,401 @@
+"""The runner: one asyncio task, the rules of `docs/rules/brain-core.md` s10.
+
+The port of `/home/ryan/Repos/RRRobot/brain/reachyd/scheduler/scheduler.py`
+with APScheduler taken out (`cron.py` is the trigger, the loop below is the
+scheduler) and the subprocess path taken out (this slice's two jobs are
+in-process handlers). What is kept, rule by rule:
+
+| rule | rules doc | here |
+|---|---|---|
+| per-job misfire policy, `skip` or `coalesce` | s10 line 197 | `JobSpec.misfire`, `_due` |
+| misfire grace 3600 s coalesce / 60 s skip | s10 line 198 | `jobs.GRACE_S`, `_due` |
+| one instance per job | s10 line 199 | `Scheduler._running` |
+| after-guards, else recorded `skipped` | s10 line 200 | `after_satisfied`, `run_job` |
+| `AFTER_LOOKBACK_S` 26 h | s10 line 201 | `jobs.AFTER_LOOKBACK_S` |
+| boot catch-up, coalesce cron jobs, once | s10 line 202 | `should_catch_up` |
+| killed-mid-run guard | s10 line 203 | `should_catch_up`, `JobRow` |
+| orphan `running` rows to `error` at boot | s10 line 204 | `JobLedger.mark_orphans` |
+| catch-up off the startup path | s10 line 205 | `start()` spawns it |
+| previous-fire window 8 days | s10 line 206 | `cron.PREVIOUS_FIRE_WINDOW_DAYS` |
+| wall-clock cap, then cancel | s10 line 207 | `_run_capped` |
+| timeout exit code 124, state `error` | s10 line 208 | `ledger.TIMEOUT_EXIT_CODE` |
+| sub-minute `every_s` jobs must be `skip` | s10 line 209 | `jobs._spec` |
+| last 1,000 chars of detail per run | s10 line 212 | `ledger.DETAIL_CHARS` |
+
+Everything time-shaped goes through the injected `Timebase`, so
+`tests/rules/test_scheduler.py` crosses a 26-hour lookback and a wall-clock
+cap without sleeping.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import datetime as _dt
+import inspect
+import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from .cron import PREVIOUS_FIRE_WINDOW_DAYS, CronSpec
+from .jobs import AFTER_LOOKBACK_S, JobsFile, JobSpec
+from .ledger import ERROR, MISFIRE, RUNNING, SKIPPED, SUCCESS, TIMEOUT_EXIT_CODE, JobLedger
+from .timebase import RealTime, Timebase
+
+log = logging.getLogger("brain.scheduler")
+
+#: A handler takes nothing and may be sync or async, as `scheduler.py:220-224`
+#: allows ("res = handler(); if asyncio.iscoroutine(res): await res").
+Handler = Callable[[], Awaitable[Any] | Any]
+
+
+@dataclass(frozen=True)
+class RunResult:
+    """What one attempt to run a job did. The return of `run_job`."""
+
+    name: str
+    status: str
+    detail: str = ""
+    ms: float = 0.0
+    triggered: tuple[RunResult, ...] = ()
+
+    @property
+    def ok(self) -> bool:
+        return self.status == SUCCESS
+
+
+class Scheduler:
+    """Two jobs, one loop, one row per job on the store's `jobs` table."""
+
+    def __init__(
+        self,
+        *,
+        jobs: JobsFile,
+        handlers: dict[str, Handler],
+        ledger: JobLedger,
+        time: Timebase | None = None,
+        lookback_s: float = AFTER_LOOKBACK_S,
+    ) -> None:
+        self.jobs = jobs
+        self.handlers = dict(handlers)
+        self.ledger = ledger
+        self.tz = ZoneInfo(jobs.timezone)
+        self.time: Timebase = time or RealTime(self.tz)
+        self.lookback_s = lookback_s
+        self.crons: dict[str, CronSpec] = {
+            j.name: CronSpec.parse(j.cron) for j in jobs.jobs if j.cron
+        }
+        self._running: set[str] = set()
+        self._next: dict[str, _dt.datetime] = {}
+        self._tasks: set[asyncio.Task[Any]] = set()
+        self._loop_task: asyncio.Task[Any] | None = None
+        self._catch_up_task: asyncio.Task[Any] | None = None
+        self._stopping = False
+
+    # ------------------------------------------------------------ lookup
+
+    def spec(self, name: str) -> JobSpec:
+        try:
+            return self.jobs.by_name[name]
+        except KeyError:
+            raise KeyError(f"no job named {name!r} in {self.jobs.path}") from None
+
+    def next_fire(self, name: str) -> _dt.datetime | None:
+        return self._next.get(name)
+
+    @property
+    def running(self) -> frozenset[str]:
+        return frozenset(self._running)
+
+    # ------------------------------------------------------- the decisions
+
+    def after_satisfied(self, spec: JobSpec, now: _dt.datetime) -> tuple[bool, str]:
+        """`scheduler.py:147-154`: every dep succeeded inside the lookback."""
+        for dep in spec.after:
+            last = self.ledger.last_success_at(dep)
+            if last is None:
+                return False, f"after {dep}: never succeeded"
+            age = (now - last).total_seconds()
+            if age > self.lookback_s:
+                return False, f"after {dep}: last success {age / 3600:.1f} h ago"
+        return True, ""
+
+    def previous_fire(self, spec: JobSpec, now: _dt.datetime) -> _dt.datetime | None:
+        cron = self.crons.get(spec.name)
+        if cron is None:
+            return None
+        return cron.previous_at_or_before(now, window_days=PREVIOUS_FIRE_WINDOW_DAYS)
+
+    def should_catch_up(self, spec: JobSpec, now: _dt.datetime) -> tuple[bool, str]:
+        """`scheduler.py:173-182`, on the one-row ledger (`ledger.py` header).
+
+        Coalesce cron jobs only; run once if the last scheduled fire was
+        missed; never if the last run started and did not succeed, because
+        that is the job that was killed mid-run.
+        """
+        if spec.misfire != "coalesce":
+            return False, "misfire: skip"
+        previous = self.previous_fire(spec, now)
+        if previous is None:
+            return False, "no fire in the search window"
+        row = self.ledger.row(spec.name)
+        if row is None or (row.last_start is None and row.last_status is None):
+            return True, f"never run; missed {previous:%Y-%m-%d %H:%M}"
+        success = row.last_success_at
+        if success is not None and success >= previous:
+            return False, f"already ran for {previous:%Y-%m-%d %H:%M}"
+        if row.last_start is not None and (success is None or row.last_start > success):
+            return False, f"killed mid-run ({row.last_status}); not re-running"
+        return True, f"missed {previous:%Y-%m-%d %H:%M}"
+
+    # ------------------------------------------------------------- running
+
+    async def run_job(self, job: str | JobSpec, *, reason: str = "fire") -> RunResult:
+        """One attempt: one-instance, after-guard, handler under its cap, row.
+
+        Returns the terminal state, as `scheduler.py:210-243` does. It never
+        raises for a job that failed: the failure is the row.
+        """
+        spec = self.spec(job) if isinstance(job, str) else job
+        now = self.time.now()
+
+        if spec.name in self._running:
+            # s10 line 199: `max_instances=1`, "prevents pile-up".
+            detail = "already running"
+            log.info("job %s skipped: %s", spec.name, detail)
+            self.ledger.record(spec.name, SKIPPED, now, detail=detail)
+            return RunResult(spec.name, SKIPPED, detail)
+
+        ok, why = self.after_satisfied(spec, now)
+        if not ok:
+            log.info("job %s skipped: %s", spec.name, why)
+            self.ledger.record(spec.name, SKIPPED, now, detail=why)
+            return RunResult(spec.name, SKIPPED, why)
+
+        handler = self.handlers.get(spec.handler or spec.name)
+        self._running.add(spec.name)
+        self.ledger.start(spec.name, now)
+        started = self.time.monotonic()
+        try:
+            if handler is None:
+                status, detail, code = ERROR, f"no handler {spec.handler!r}", None
+                log.error("job %s: %s", spec.name, detail)
+            else:
+                status, detail, code = await self._run_capped(spec, handler)
+        except asyncio.CancelledError:
+            # A cancel from outside (the scheduler is stopping) is still a run
+            # that ended: the row must not be left `running`, or the next boot
+            # reads it as killed mid-run and refuses its catch-up.
+            self.ledger.end(
+                spec.name,
+                ERROR,
+                self.time.now(),
+                detail="cancelled: scheduler stopping",
+            )
+            self._running.discard(spec.name)
+            raise
+        finally:
+            self._running.discard(spec.name)
+
+        ms = (self.time.monotonic() - started) * 1000.0
+        self.ledger.end(
+            spec.name,
+            status,
+            self.time.now(),
+            detail=detail,
+            exit_code=code,
+            ms=ms,
+        )
+        log.info("job %s %s in %.0f ms (%s)%s",
+                 spec.name, status, ms, reason, f": {detail}" if detail else "")
+
+        triggered: list[RunResult] = []
+        if status == SUCCESS:
+            for name in spec.triggers:
+                triggered.append(await self.run_job(name, reason=f"triggered by {spec.name}"))
+        return RunResult(spec.name, status, detail, ms, tuple(triggered))
+
+    async def _run_capped(
+        self, spec: JobSpec, handler: Handler
+    ) -> tuple[str, str, int | None]:
+        """Run the handler, cancelling it at `wall_cap_s` (s10 line 207).
+
+        Returns ``(status, detail, exit_code)``; the exit code is 124 and only
+        124, for the cap (s10 line 208), because nothing here is a process.
+        """
+        result = handler()
+        if not inspect.isawaitable(result):
+            return SUCCESS, "", None
+
+        work = asyncio.ensure_future(result)
+        cap = asyncio.ensure_future(self.time.sleep(spec.wall_cap_s))
+        try:
+            done, _ = await asyncio.wait({work, cap}, return_when=asyncio.FIRST_COMPLETED)
+        except asyncio.CancelledError:
+            for task in (work, cap):
+                task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await work
+            raise
+        if work in done:
+            cap.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await cap
+            error = work.exception()
+            if error is None:
+                return SUCCESS, "", None
+            log.warning("job %s failed: %s", spec.name, error)
+            return ERROR, f"{type(error).__name__}: {error}", None
+
+        work.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await work
+        detail = f"timed out after {spec.wall_cap_s:g}s"
+        log.warning("job %s %s; cancelled", spec.name, detail)
+        return ERROR, detail, TIMEOUT_EXIT_CODE
+
+    # --------------------------------------------------------------- boot
+
+    async def catch_up_on_boot(self, now: _dt.datetime | None = None) -> list[str]:
+        """Reconcile the orphans, then run every missed coalesce fire once."""
+        at = now or self.time.now()
+        self.ledger.mark_orphans([j.name for j in self.jobs.jobs], at)
+        ran: list[str] = []
+        for spec in self.jobs.jobs:
+            do, why = self.should_catch_up(spec, at)
+            if not do:
+                log.debug("job %s: no catch-up (%s)", spec.name, why)
+                continue
+            log.info("boot catch-up: %s (%s)", spec.name, why)
+            await self.run_job(spec, reason="boot catch-up")
+            ran.append(spec.name)
+        return ran
+
+    # ---------------------------------------------------------- the loop
+
+    def arm(self, now: _dt.datetime | None = None) -> None:
+        """Register every job's row and compute its first fire."""
+        at = now or self.time.now()
+        for spec in self.jobs.jobs:
+            self.ledger.register(spec)
+            if spec.cron:
+                self._next[spec.name] = self.crons[spec.name].next_after(at)
+            elif spec.every_s:
+                self._next[spec.name] = at + _dt.timedelta(seconds=spec.every_s)
+
+    async def start(self, *, catch_up: bool = True) -> None:
+        """Arm the jobs, start the loop, and put the catch-up behind it.
+
+        s10 line 205: the catch-up is a background task, never on the startup
+        path -- `main.py:47-49`, "it can take minutes per missed model job --
+        must not block the socket".
+        """
+        self._stopping = False
+        self.arm()
+        self._loop_task = asyncio.create_task(self._loop(), name="scheduler")
+        if catch_up:
+            self._catch_up_task = asyncio.create_task(
+                self._catch_up_quietly(), name="scheduler-catch-up"
+            )
+        log.info(
+            "scheduler started: %d job(s), tz=%s, next %s",
+            len(self.jobs.jobs),
+            self.jobs.timezone,
+            {k: v.isoformat(timespec="minutes") for k, v in self._next.items()},
+        )
+
+    async def _catch_up_quietly(self) -> list[str]:
+        try:
+            return await self.catch_up_on_boot()
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # pragma: no cover - a boot must not die here
+            log.warning("boot catch-up failed: %s", exc)
+            return []
+
+    async def _loop(self) -> None:
+        try:
+            while not self._stopping:
+                now = self.time.now()
+                if not self._next:
+                    await self.time.sleep(3600.0)
+                    continue
+                due_at, name = min((when, key) for key, when in self._next.items())
+                if due_at > now:
+                    await self.time.sleep((due_at - now).total_seconds())
+                    continue
+                spec = self.spec(name)
+                self._next[name] = (
+                    self.crons[name].next_after(now)
+                    if spec.cron
+                    else now + _dt.timedelta(seconds=spec.every_s or 60)
+                )
+                self._dispatch(spec, due_at)
+        except asyncio.CancelledError:
+            raise
+
+    def _dispatch(self, spec: JobSpec, scheduled_for: _dt.datetime) -> None:
+        """Fire one job, unless it is late past its grace (s10 line 198)."""
+        now = self.time.now()
+        late = (now - scheduled_for).total_seconds()
+        if late > spec.grace_s:
+            detail = (
+                f"misfire: {late:.0f}s late for {scheduled_for:%Y-%m-%d %H:%M}, "
+                f"grace {spec.grace_s:g}s ({spec.misfire})"
+            )
+            log.warning("job %s %s", spec.name, detail)
+            self.ledger.record(spec.name, MISFIRE, now, detail=detail)
+            return
+        task = asyncio.create_task(self._fire(spec), name=f"job:{spec.name}")
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _fire(self, spec: JobSpec) -> None:
+        with contextlib.suppress(Exception):
+            await self.run_job(spec)
+
+    async def stop(self) -> None:
+        """Stop the loop and every job in flight. Rows end terminal."""
+        self._stopping = True
+        for task in (self._loop_task, self._catch_up_task):
+            if task is not None and not task.done():
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await task
+        for task in list(self._tasks):
+            if not task.done():
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await task
+        self._loop_task = None
+        self._catch_up_task = None
+        log.info("scheduler stopped")
+
+    # ------------------------------------------------------------- health
+
+    def health(self) -> dict[str, Any]:
+        return {
+            "timezone": self.jobs.timezone,
+            "running": self._loop_task is not None and not self._loop_task.done(),
+            "in_flight": sorted(self._running),
+            "jobs": [
+                {
+                    "name": spec.name,
+                    "schedule": spec.cron or (f"every {spec.every_s}s" if spec.every_s else None),
+                    "misfire": spec.misfire,
+                    "after": list(spec.after),
+                    "triggers": list(spec.triggers),
+                    "wall_cap_s": spec.wall_cap_s,
+                    "next_fire": (
+                        self._next[spec.name].isoformat() if spec.name in self._next else None
+                    ),
+                    "last_status": getattr(self.ledger.row(spec.name), "last_status", None),
+                }
+                for spec in self.jobs.jobs
+            ],
+        }
+
+
+__all__ = ["Handler", "RunResult", "Scheduler", "RUNNING", "SUCCESS", "ERROR", "SKIPPED", "MISFIRE"]

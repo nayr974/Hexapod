@@ -3,13 +3,24 @@
 Order, `docs/rules/brain-core.md` section 8 and task 08 Part D.2:
 
     static bootstrap files (AGENTS, SOUL, TOOLS, IDENTITY, USER)
+    + the daily prelude  (stable for the whole session; task 11 Part D)
     [ + the block-alignment filler: still stable, still cached ]
     [ + the `system_context` section, when the turn carries one ]
     ---- system message ends; everything below is volatile ----
-    daily prelude slot   (first turn of a session; empty this slice)
-    live blocks          (`Now` only this slice)
-    recall slot          (empty this slice)
+    live blocks          `Now` -> `Room model (live)` -> `Self (live)`
+    recall slot          (Part C fills it)
     the user message     (last)
+
+Task 11 Part D moved the prelude up. It used to be the first slot of the
+tail, where RRRobot had it (`engine.py:328`, "prepend the daily prelude to the
+FIRST turn only"). REWRITE-PLAN 6.1 as corrected by task 08: it is about 700
+tokens and stable for the whole session, so it "sits in the stable prefix
+immediately after the bootstrap files, and the prefix is re-padded to the
+1,600-token boundary at each 04:00 boundary when the prelude changes". (The
+boundary is the engine's own, resolved at startup -- 1,568 on this box, not
+6.1's 1,600; `align.resolve_block_size`.) It goes
+before the filler, never after: the filler is what puts the last block
+boundary at the end of the prefix, and anything below it is uncached.
 
 The split into two messages is the shape task 03 measured and the shape the
 aligner counts: one system message that is byte-identical on every turn, one
@@ -33,17 +44,23 @@ import logging
 import pathlib
 import time
 from collections.abc import Callable, Mapping
+from typing import Any
 
 from . import bootstrap as _bootstrap
 from .align import BLOCK_TOKENS, AlignedPrefix, PrefixAligner
 from .blocks import (
     DEFAULT_TZ,
+    ROOM_BUDGET_TOKENS,
+    SELF_BUDGET_TOKENS,
+    SELF_LINES,
     TAIL_BUDGET_TOKENS,
     TailBlock,
     TokenCounter,
     approx_tokens,
     fit_tail,
     render_now,
+    render_room,
+    render_self,
     render_tail,
 )
 
@@ -116,6 +133,61 @@ class TurnUsage:
                    as_int(usage.get("completion_tokens")))
 
 
+class LiveBlockSource:
+    """The `state` and `entities` rows the two live blocks are rendered from.
+
+    `docs/contracts/store.md`: `state.room_now` (frozen by task 11 Part B) and
+    the `entities` table are the room; the `self.*` rows and `state.rest` are
+    the self. This class is the only thing in the context package that touches
+    the store, and it is read-only.
+
+    It reads on every turn rather than caching: the store is a local SQLite
+    file on NVMe, two keyed `get`s and one small `query` are microseconds, and
+    a cached room model is exactly the ghost roster the 06-10 outage put in
+    front of the model (`docs/rules/brain-core.md` section 8). A store error is
+    swallowed -- the blocks degrade to blind and empty, which is honest, and
+    no turn is lost to a read.
+    """
+
+    def __init__(self, store: Any, *, entity_limit: int = 12,
+                 count_tokens: TokenCounter = approx_tokens,
+                 room_budget: int | None = ROOM_BUDGET_TOKENS,
+                 self_budget: int | None = SELF_BUDGET_TOKENS,
+                 soma_enabled: bool = True,
+                 logger: logging.Logger | None = None) -> None:
+        self.store = store
+        self.entity_limit = entity_limit
+        self.count_tokens = count_tokens
+        self.room_budget = room_budget
+        self.self_budget = self_budget
+        self.soma_enabled = soma_enabled
+        self.log = logger or _LOG
+
+    def _state(self, key: str) -> Any:
+        try:
+            row = self.store.get("state", key)
+        except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
+            self.log.debug("live blocks: state %r unreadable", key, exc_info=True)
+            return None
+        return None if row is None else row.get("json")
+
+    def room(self, now: float) -> str:
+        try:
+            entities = self.store.query("entities", order="last_seen desc",
+                                        limit=self.entity_limit)
+        except Exception:  # noqa: BLE001
+            self.log.debug("live blocks: entities unreadable", exc_info=True)
+            entities = []
+        return render_room(self._state("room_now"), entities, now=now,
+                           budget=self.room_budget, count_tokens=self.count_tokens)
+
+    def self_block(self, now: float) -> str:
+        rows = {key: self._state(key) for key, _ in SELF_LINES}
+        return render_self(rows, now=now, budget=self.self_budget,
+                           count_tokens=self.count_tokens,
+                           soma_enabled=self.soma_enabled)
+
+
 @dataclasses.dataclass(frozen=True)
 class AssembledContext:
     """One turn's prompt, ready for `ModelGateway.stream_turn`."""
@@ -139,6 +211,8 @@ class ContextAssembler:
                  tail_budget: int = TAIL_BUDGET_TOKENS,
                  count_tokens: TokenCounter = approx_tokens,
                  clock: Callable[[], float] = time.time,
+                 live: LiveBlockSource | None = None,
+                 prelude: str = "",
                  logger: logging.Logger | None = None) -> None:
         self.prompts_root = pathlib.Path(prompts_root)
         self.tz = tz
@@ -147,38 +221,138 @@ class ContextAssembler:
         self.tail_budget = tail_budget
         self.count_tokens = count_tokens
         self.clock = clock
+        #: Reads the `state` and `entities` rows the live blocks render from.
+        #: None means the two blocks are empty, which is what a test that only
+        #: cares about the prefix wants and what the brain does before
+        #: perception exists.
+        self.live = live
         self.log = logger or _LOG
         self.files = _bootstrap.load_bootstrap(self.prompts_root, session_type)
-        self.base_prefix = _bootstrap.render_bootstrap(self.files)
+        self.bootstrap_prefix = _bootstrap.render_bootstrap(self.files)
+        self._prelude = prelude.strip()
         self.aligned: AlignedPrefix | None = None
+        #: The bootstrap files' own block boundary. Everything at or below it
+        #: survives the 04:00 prelude rebuild; see `align`.
+        self.bootstrap_aligned: AlignedPrefix | None = None
+
+    # -- the stable prefix -------------------------------------------------
+    @property
+    def prelude(self) -> str:
+        """The daily prelude, stable for the session. `brain/context/prelude.py`."""
+        return self._prelude
+
+    @property
+    def base_prefix(self) -> str:
+        """Bootstrap files, then the prelude. What `align()` pads."""
+        if not self._prelude:
+            return self.bootstrap_prefix
+        return self.bootstrap_prefix + "\n\n" + self._prelude
+
+    def set_prelude(self, text: str) -> bool:
+        """Replace the prelude; return whether it changed.
+
+        The alignment is dropped when it does: a prefix whose text moved is a
+        prefix whose padding no longer lands on a block boundary, and serving
+        the stale `AlignedPrefix` would report a boundary the tokenizer would
+        not agree with. The caller re-aligns (`rebuild_prelude_and_rewarm`).
+        """
+        text = (text or "").strip()
+        if text == self._prelude:
+            return False
+        self._prelude = text
+        self.aligned = None
+        self.bootstrap_aligned = None
+        return True
 
     # -- startup -----------------------------------------------------------
     def align(self, count_tokens: TokenCounter | None = None) -> AlignedPrefix:
-        """Pad the stable prefix to a whole block, once, and log the counts.
+        """Pad the stable prefix to a whole block, and give the prelude its own.
 
         `count_tokens` defaults to the assembler's own counter; the process
         passes `tokenizer.tier_a_counter(...)` so the padding is measured by
         the engine that will cache it.
+
+        Two boundaries, not one. The bootstrap files are padded to a block
+        boundary *first*, and only then does the prelude go on and get padded
+        to the next one::
+
+            [ AGENTS .. USER | filler ][ daily prelude | filler ]
+            |<------- n whole blocks -->||<--- one block --->|
+
+        This is what makes the 04:00 rebuild cost what REWRITE-PLAN 6.1 says it
+        costs -- "the cache re-warms once a day". A prefix cache is a *prefix*
+        cache: every block from the first changed token onward is invalid. With
+        one boundary at the end, tomorrow's prelude would land in the middle of
+        the last bootstrap block and take that block and every filler block
+        after it with it. With the bootstrap sealed on its own boundary, the
+        prelude and its filler are the only thing that moves, and the re-warm
+        is exactly one block -- about 1.6 s of prefill at task 03's
+        1 ms per uncached token, once a day, at 04:00, with nobody in the room.
+
+        The prelude is capped well under a block (`PRELUDE_TOTAL_TOKENS`, 700),
+        so "one block" is the honest number and not an average.
         """
-        aligner = PrefixAligner(count_tokens or self.count_tokens,
-                                block=self.block, logger=self.log)
-        self.aligned = aligner.align(self.base_prefix)
-        self.log.info("context: %d bootstrap files, prefix %d -> %d tokens (+%d padding)",
-                      len(self.files), self.aligned.tokens_before,
-                      self.aligned.tokens_after, self.aligned.padding_tokens)
+        counter = count_tokens or self.count_tokens
+        aligner = PrefixAligner(counter, block=self.block, logger=self.log)
+        head = aligner.align(self.bootstrap_prefix)
+        self.bootstrap_aligned = head
+        if not self._prelude:
+            self.aligned = head
+        else:
+            full = aligner.align(head.text + "\n\n" + self._prelude)
+            self.aligned = AlignedPrefix(
+                text=full.text,
+                tokens_before=counter(self.base_prefix),
+                tokens_after=full.tokens_after,
+                filler_words=head.filler_words + full.filler_words,
+                calls=head.calls + full.calls,
+                note=(f"bootstrap {head.tokens_before} -> {head.tokens_after}; "
+                      f"with the prelude -> {full.tokens_after}"),
+            )
+        self.log.info(
+            "context: %d bootstrap files, prefix %d -> %d tokens (+%d padding); "
+            "bootstrap sealed at %d, the prelude owns the %d token(s) above it",
+            len(self.files), self.aligned.tokens_before, self.aligned.tokens_after,
+            self.aligned.padding_tokens, head.tokens_after,
+            self.aligned.tokens_after - head.tokens_after)
         return self.aligned
 
     @property
     def prefix(self) -> str:
         """The stable system message: aligned if `align()` has run, else the
-        bare bootstrap text (a test or a tier-less start)."""
+        bare bootstrap text plus the prelude (a test or a tier-less start)."""
         return self.aligned.text if self.aligned else self.base_prefix
 
+    @property
+    def prelude_blocks(self) -> int:
+        """How many cache blocks a prelude change invalidates. One, by design."""
+        if self.aligned is None or self.bootstrap_aligned is None:
+            return 0
+        return (self.aligned.tokens_after - self.bootstrap_aligned.tokens_after) // self.block
+
     # -- per turn ----------------------------------------------------------
-    def build(self, user_text: str, *, prelude: str = "", recall: str = "",
-              speaker: str | None = None, now: float | None = None,
+    def build(self, user_text: str, *, recall: str = "", room: str | None = None,
+              self_block: str | None = None, speaker: str | None = None,
+              now: float | None = None,
               system_context: str = "") -> AssembledContext:
         """One turn's `messages`, with the tail cut to the budget.
+
+        The tail is the live blocks in the rules' order, then recall, then the
+        user's words. `docs/rules/brain-core.md` section 8: "Live block order
+        `## Now` -> `## Room model (live)` (or the blind block) -> `## Self
+        (live)`", carried verbatim, with the clock first for its recorded
+        reason -- "Authoritative wall clock first, so it anchors everything
+        below it (and the resident stops guessing the time from room
+        lighting)"; then "dynamic prefix order: prelude -> live -> recall".
+
+        `room` and `self_block` default to the `live` source's rendering of the
+        store's rows; passing them explicitly is the test seam and the way a
+        caller with rows already in hand avoids a second read.
+
+        `recall` is Part C's rendered block, handed in rather than fetched:
+        recall is an awaited call under a 0.4 s deadline and "recall is
+        garnish" (section 11) -- an empty string is the failure mode, and
+        `build` stays synchronous.
 
         `system_context` is the body's per-turn directive (contract 3.1). It
         is a tail slot -- budgeted, and trimmed with the rest -- but it is
@@ -192,9 +366,14 @@ class ContextAssembler:
         """
         stamp = self.clock() if now is None else now
         user = f"{speaker}: {user_text}" if speaker else user_text
+        if room is None:
+            room = self.live.room(stamp) if self.live is not None else ""
+        if self_block is None:
+            self_block = self.live.self_block(stamp) if self.live is not None else ""
         slots = [
-            TailBlock("prelude", prelude),
             TailBlock("now", render_now(stamp, self.tz), protected=True),
+            TailBlock("room", room or ""),
+            TailBlock("self", self_block or ""),
             TailBlock("recall", recall),
             TailBlock("user", user, protected=True),
             TailBlock("system_context", (system_context or "").strip(), protected=True),

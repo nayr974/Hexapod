@@ -1,0 +1,70 @@
+Task 11 Part F: where the attention block size comes from, on gx10-1.
+Recorded 2026-09-06T12:51:43Z. Tier A: vLLM 0.28.0, unsloth/Qwen3.8-27B-NVFP4
+revision 57926baca9a82b4d6906b43f2750d55315f5b10f, unit tier-a-vllm (user),
+ExecMainStartTimestamp Sun 2026-09-06 05:51:50 UTC, ActiveState=active, idle.
+Nothing heavier than /metrics, /version, /openapi.json and /tokenize was sent.
+
+1. DOES vLLM EXPOSE IT OVER HTTP?  YES.
+
+   $ curl -s http://127.0.0.1:8000/metrics | grep -o 'vllm:cache_config_info{[^}]*}'
+   vllm:cache_config_info{_block_size_resolved="True",block_size="1568",
+   cache_dtype="fp8",enable_prefix_caching="True",engine="0",
+   gpu_memory_utilization="0.5",is_attention_free="False",
+   kv_cache_dtype_skip_layers="[]",kv_cache_max_concurrency="13.666666666666666",
+   kv_cache_memory_bytes="None",kv_cache_size_tokens="895658",
+   kv_offloading_backend="native",kv_offloading_size="None",
+   kv_sharing_fast_prefill="False",mamba_block_size="16",mamba_cache_dtype="auto",
+   mamba_cache_mode="align",mamba_page_size_padded="None",
+   mamba_ssm_cache_dtype="float32",num_cpu_blocks="None",num_gpu_blocks="656",
+   num_gpu_blocks_override="None",prefix_caching_hash_algo="sha256",
+   prefix_match_unit="None",replayssm_buffer_len="16",skip_page_size_padded="None",
+   sliding_window="None",use_replayssm="False",user_specified_block_size="False",
+   user_specified_mamba_block_size="False"} 1.0
+   (line wrapped here; it is one line in the response.)
+
+   `block_size="1568"` and `_block_size_resolved="True"`. This is preferred
+   over the log: it is what the RUNNING engine resolved. Note the three other
+   labels ending in `block_size=`, which is why the regex is anchored on the
+   label boundary (`[{,]block_size="(\d+)"`).
+
+   $ curl -s http://127.0.0.1:8000/v1/models
+   {"object":"list","data":[{"id":"tier-a","object":"model",...,
+    "max_model_len":65536,"permission":[...]}]}
+   -- /v1/models does NOT carry it. Only /metrics does.
+
+   $ curl -s http://127.0.0.1:8000/version
+   {"version":"0.28.0"}
+
+2. THE UNIT LOG (the fallback when the engine is down at brain start).
+
+   $ grep -n "Setting attention block size" ~/.local/state/hexapod/log/tier-a-vllm.log
+   39:(EngineCore pid=882001) INFO 09-06 02:53:19 [interface.py:911] Setting attention block size to 1568 tokens to ensure that attention page size is >= mamba page size.
+   1084:(EngineCore pid=4086) INFO 09-06 05:54:21 [interface.py:911] Setting attention block size to 1568 tokens to ensure that attention page size is >= mamba page size.
+
+   Two occurrences, one per start of the engine since the log moved to the
+   state directory (`append:`, never rotated -- deploy/tier-a-vllm.service,
+   "WHERE THIS UNIT LOGS"). The LAST one is the running engine's.
+
+3. CAN REQUEST 1 OF `first_clause_hold` BE A STOP-STRING REQUEST?
+
+   $ curl -s http://127.0.0.1:8000/openapi.json > openapi.json
+   $ python -c "import json; s=json.load(open('openapi.json'))['components']['schemas']['ChatCompletionRequest']; \
+       print({k: k in s['properties'] for k in ('stop','min_tokens','include_stop_str_in_output','stop_token_ids')}); \
+       print('additionalProperties:', s.get('additionalProperties'))"
+   {'stop': True, 'min_tokens': True, 'include_stop_str_in_output': True, 'stop_token_ids': True}
+   additionalProperties: True
+
+   So the fields EXIST and the gateway could pass them through. They were not
+   used; the reason is in docs/results/11-brain-slice-2.md, Part F,
+   "First-clause hold (implementation)".
+
+4. THE BRAIN THAT IS RUNNING RIGHT NOW STILL PADS TO 1,600.
+
+   $ curl -s http://127.0.0.1:18792/health
+   {"status":"ok","prefix_warm":{"ran":true,"ok":true,"max_tokens":8,
+    "prompt_tokens":14438,"cached_tokens":14112,"completion_tokens":2,"ms":331},
+    ...,"prefix_tokens":14400,...}
+
+   prefix 14,400; cached 14,112 = 9 x 1,568. 288 tokens of the STABLE prefix
+   are re-prefilled on every turn. That is the miss this change removes. (This
+   process predates the change; it was not restarted -- Part F does that.)

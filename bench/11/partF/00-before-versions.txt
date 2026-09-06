@@ -1,0 +1,90 @@
+# Task 11 Part F: the box before anything was touched
+$ date -u -> 2026-09-06T12:58:40Z
+
+$ git rev-parse HEAD
+742bae195abf6b3b4962cf8b7e795273ace8a7f9
+
+$ git status --short | wc -l
+64
+
+$ git status --short (first 80)
+ M brain/pyproject.toml
+ M brain/src/brain/app.py
+ M brain/src/brain/context/__init__.py
+ M brain/src/brain/context/align.py
+ M brain/src/brain/context/assembly.py
+ M brain/src/brain/context/blocks.py
+ M brain/src/brain/gateway/__init__.py
+ M brain/src/brain/gateway/gateway.py
+ M brain/src/brain/store/schema.sql
+ M brain/src/brain/store/store.py
+ M brain/src/brain/turn/__init__.py
+ M brain/src/brain/turn/engine.py
+ M brain/src/brain/turn/gate.py
+ M brain/src/brain/turn/pacing.py
+ M brain/src/brain/turn/turns.py
+ M deploy/brain.env.example
+ M deploy/models.lock
+ M deploy/models.md
+ M docs/contracts/model-gateway.md
+ M docs/contracts/store.md
+ M docs/rules/brain-core.md
+ M prompts/PROVENANCE.md
+ M tests/contract/test_store.py
+ M tests/rules/test_context.py
+ M tests/rules/test_decode_pacing.py
+ M uv.lock
+?? bench/08/live/20260906T120242Z/
+?? bench/08/live/20260906T120256Z/
+?? bench/08/live/20260906T120302Z/
+?? bench/08/live/20260906T120425Z/
+?? bench/08/live/20260906T120434Z/
+?? bench/08/live/20260906T120447Z/
+?? bench/08/live/20260906T120516Z/
+?? bench/08/live/20260906T120626Z/
+?? bench/08/live/20260906T120745Z/
+?? bench/08/live/20260906T120758Z/
+?? bench/08/live/20260906T120830Z/
+?? bench/08/live/20260906T120843Z/
+?? bench/08/live/20260906T120936Z/
+?? bench/08/live/20260906T121002Z/
+?? bench/08/live/20260906T121038Z/
+?? bench/08/live/20260906T121112Z/
+?? bench/08/live/20260906T121514Z/
+?? bench/08/live/20260906T121609Z/
+?? bench/08/live/20260906T122947Z/
+?? bench/08/live/20260906T123043Z/
+?? bench/08/live/20260906T124437Z/
+?? bench/08/live/20260906T124500Z/
+?? bench/08/live/20260906T124509Z/
+?? bench/08/live/20260906T125449Z/
+?? bench/11/
+?? brain/src/brain/context/prelude.py
+?? brain/src/brain/context/recall.py
+?? brain/src/brain/context/views.py
+?? brain/src/brain/gateway/embed.py
+?? brain/src/brain/scheduler/
+?? brain/src/brain/store/migrations/0004_recall.sql
+?? brain/src/brain/turn/gates.py
+?? docs/results/11-brain-slice-2.md
+?? tests/contract/test_model_gateway_embed.py
+?? tests/rules/test_gates.py
+?? tests/rules/test_recall.py
+?? tests/rules/test_scheduler.py
+?? tests/rules/test_turn_integration.py
+
+$ uname -r; nvidia-smi --query-gpu=driver_version --format=csv,noheader; nvcc/cuda
+6.17.0-1032-nvidia
+580.173.02
+Sun Sep  6 12:58:40 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+
+$ uv --version; uv run python -V
+uv 0.12.9 (aarch64-unknown-linux-gnu)
+Python 3.12.14
+
+$ tier A version/model
+{"version":"0.28.0"}
+{"object":"list","data":[{"id":"tier-a","object":"model","created":1788699520,"owned_by":"vllm","root":"unsloth/Qwen3.8-27B-NVFP4","parent":null,"max_model_len":65536,"permission":[{"id":"modelperm-86d8990e89ea66f5","object":"model_permission","created":1788699520,"allow_create_engine":false,"allow_sampling":true,"allow_logprobs":true,"allow_search_indices":false,"allow_view":true,"allow_fine_tuning":false,"organization":"*","group":null,"is_blocking":false}]}]}

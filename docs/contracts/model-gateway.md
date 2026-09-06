@@ -26,16 +26,21 @@ go to `a`, sub-second verdicts to `b`.
 
 ## Methods
 
-All three are `async`. All take the same header arguments.
+Three engine methods and one that calls no engine. All are `async`. The three
+engine methods take the same header arguments; `embed` is different in kind and
+is specified in its own section.
 
 ```python
 class ModelGateway:
     async def stream_turn(self, req: TurnRequest) -> AsyncIterator[Delta]
     async def complete(self, req: CompletionRequest) -> Completion
     async def complete_json(self, req: JsonRequest) -> dict
+    async def embed(self, texts: Sequence[str], *, query: bool = False,
+                    deadline_s: float | None = None, priority: int = 1,
+                    tags: Mapping[str, str] | None = None) -> list[list[float]]
 ```
 
-### Header arguments, common to all three
+### Header arguments, common to the three engine methods
 
 | field | type | required | meaning |
 |---|---|---|---|
@@ -78,6 +83,57 @@ and the parsed object returned. If the engine returns text that does not
 parse, the gateway raises `BadJson` with the raw text attached; it does not
 retry. Retry policy belongs to the caller.
 
+### `embed`
+
+**An in-process embedder, not an engine call** (task 11 Part C). Recall needs a
+384-float vector for the turn's text and for every row it stores, on the voice
+path, inside a 0.4 s budget it shares with two SQLite reads. The model is
+`BAAI/bge-small-en-v1.5`: 12 layers, 384 wide, 133 MB of fp32 ONNX, ~6 ms per
+spoken-length query on two CPU threads. Sending that to a tier would cost an
+HTTP round trip, a queue slot on an engine whose whole job is the spoken turn,
+and a third resident model. So it runs in the brain's own process.
+
+It is on the gateway anyway, and that is the point of this section: **every
+model call in the brain goes through the gateway and writes one `ledger` row**,
+and an embedder that bypassed both would be the first exception. It does not
+weaken "one model per tier, on this box, or nothing": the embedder is not a
+tier, it answers no `TierUnavailable`, and it cannot be reached with
+`tier="a"`.
+
+| field | type | required | meaning |
+|---|---|---|---|
+| `texts` | sequence of string | yes | one vector comes back per text, in the same order. An empty sequence returns `[]` and calls nothing. |
+| `query` | bool | no, default `False` | apply the model's retrieval instruction prefix. True for the *question*, False for text being stored. The asymmetry is bge's, not the gateway's. |
+| `deadline_s` | float or `None` | no, default `None` | as elsewhere, wall clock from call to result. Enforced the only way a thread allows: the caller stops waiting and `DeadlineExceeded` is raised; the worker finishes its batch and its result is dropped. |
+| `priority` | `0`, `1`, `2` | no, default `1` | ledger only. Nothing is queued and nothing is forwarded — there is no engine to forward to. |
+| `tags` | dict of string to string | no | as elsewhere: ledger labels, never sent anywhere. |
+
+Guarantees:
+
+1. **Width.** Every returned vector is exactly 384 floats — the width
+   `brain/store/schema.sql`'s `embeddings` table declares. A pluggable embedder
+   that returns another width raises `EngineError`; the store never sees it.
+2. **Unit length.** Vectors are L2-normalised, so sqlite-vec's cosine distance
+   is `1 - cosine similarity` and a caller can compare it to a similarity
+   threshold directly.
+3. **Determinism.** The same text gives the same bytes, call after call and
+   process after process. Recall's ranking, and any test of it, depends on this.
+4. **Off the event loop.** The work is CPU-bound and runs on a worker thread,
+   so the body's websocket keeps being served while it runs.
+
+The embedder is pluggable: `ModelGateway(embedder=...)` takes anything with
+`dim` and `encode(texts, *, query=False)`. That is what makes the deadline, the
+ledger row and recall's ranking testable without the weights, and it is how a
+box with no snapshot degrades — `brain.gateway.embed.default_embedder()` falls
+back to a deterministic non-semantic embedder and logs a warning, so recall
+returns a weak block rather than raising on the voice path.
+
+Errors: `DeadlineExceeded` when `deadline_s` passes, `EngineError` for a
+wrong-width embedder. Never `TierUnavailable` — there is no tier. A missing
+model file raises `FileNotFoundError` from the embedder, which recall catches
+and turns into an empty block (`docs/rules/brain-core.md` section 11, "Recall is
+garnish").
+
 ## Images
 
 `messages` may carry image parts in the OpenAI `image_url` form with a data
@@ -90,6 +146,14 @@ Every call writes one `ledger` row (`REWRITE-PLAN.md` 5.5) with: tier,
 priority, prefix_id, deadline, TTFT, total time, prompt and cached and
 completion tokens, finish reason, error class if any, and the tags. This is
 the data the yield rule and the prefix budget are checked against.
+
+`embed` writes the same row with the same columns. Its `tier` is the literal
+string **`"embed"`** — a value neither engine tier can take, so
+`select ... from ledger where json ->> 'tier' = 'embed'` is the whole embed
+history and every other query is unaffected. `prefix_id`, `cached_tokens` and
+`ttft_ms` are null (there is no prefix, no cache and no first token);
+`prompt_tokens` is the WordPiece count fed to the model and `completion_tokens`
+is the number of vectors returned.
 
 ## Errors
 
@@ -132,3 +196,20 @@ empty), `health_path` (`/health`), `connect_timeout_s`. Nothing else.
   the connection is closed.
 - Closing the iterator mid-stream closes the HTTP stream.
 - A refused connection raises `TierUnavailable` within `connect_timeout_s`.
+
+`embed` is `tests/contract/test_model_gateway_embed.py`, a separate file
+because it needs no stub server:
+
+- 384 floats per text, in the caller's order, unit length, and the width equals
+  the store's `EMBEDDING_DIM`.
+- The same text twice gives identical vectors.
+- One ledger row per call with `tier == "embed"`, `completion_tokens` equal to
+  the number of texts, and a row written for a failed call too.
+- A `deadline_s` of 0.02 against a slow embedder raises `DeadlineExceeded` and
+  records it.
+- An embedder returning the wrong width is refused before the store sees it.
+- Against the pinned `BAAI/bge-small-en-v1.5` snapshot, when it is on the box:
+  384-d, unit, deterministic, the query prefix changes the vector, and one
+  obviously-related pair scores above an obviously-unrelated one. These skip
+  themselves when the snapshot is absent, the way the `live` tests skip when a
+  tier is down.

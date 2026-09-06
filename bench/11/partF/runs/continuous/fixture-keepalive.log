@@ -1,0 +1,9 @@
+fixture_keepalive: every 120s into /home/ryan/.local/share/hexapod/hexapod.db
+--- 2026-09-06T13:07:21Z
+wrote 18 row(s) as writer 'bench.11.partD.fixture'
+--- 2026-09-06T13:09:21Z
+wrote 18 row(s) as writer 'bench.11.partD.fixture'
+--- 2026-09-06T13:11:21Z
+wrote 18 row(s) as writer 'bench.11.partD.fixture'
+--- 2026-09-06T13:13:21Z
+wrote 18 row(s) as writer 'bench.11.partD.fixture'

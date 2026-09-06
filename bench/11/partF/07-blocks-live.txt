@@ -1,0 +1,87 @@
+# Task 11 Part F step 3 (cont.): the blocks are live in the prompt
+$ date -u -> 2026-09-06T13:04:20Z
+
+# There is no context-debug route on the brain (body/server.py serves /health and
+# /robot and nothing else), so the proof is the same turn, twice, either side of the
+# fixture write, plus the store's own rendered views.
+
+| | before the fixture (13:03:33Z) | after the fixture (13:04:01Z) |
+|---|---|---|
+| run | r0753bf88445e | r85e176380e83 |
+| prompt_tokens | 15852 | 16062 |
+| cached_tokens | 15680 | 15680 |
+| uncached | 172 | 382 (+210) |
+| runs.gate | presence:no-perception rest:awake floor:solo | presence:present rest:awake floor:shadow:margin:ambient |
+| reply | 'Good morning!' | '[EMOTION:happy] Hey Ryan, you're up early.' |
+
+# +210 real tokens against the fixture's own word-budget estimate of 204 for the two
+# blocks (room 87 + self 117). The presence gate moved from no-perception to present
+# and the floor gate from solo to the margin path, because the room now holds two
+# people: both gates are reading the fixture rows. Recall was already live on the
+# first turn (2 hits).
+
+$ cat ~/.local/share/hexapod/views/ROOM.md
+<!-- Rendered by the brain from the store. Never read back: edits here are overwritten on the next matching write. The source of truth is hexapod.db. -->
+
+# Room
+
+Rendered 2026-09-06T13:04:03.934+00:00.
+
+- observed: 2026-09-06T13:03:40.999Z (23 s ago)
+- camera_ok: True
+- people: 1, unknowns: 1
+- fresh for the prompt: yes (window 360 s)
+
+## Entities
+
+- `person:ryan` Ryan (person) pose=(1.4, 0.2, 1.1, yaw=3.05, frame=map) seen=2026-09-06T13:03:49.999Z (14 s ago) confidence=0.94 source=fused
+- `person:unknown-2` someone (person) pose=(2.6, -1.5, 1.0, yaw=1.2, frame=map) seen=2026-09-06T13:03:11.999Z (52 s ago) confidence=0.51 source=head
+- `object:couch` the couch (object) pose=(2.2, 1.8, 0.4, yaw=0.0, frame=map) seen=2026-09-06T13:02:17.999Z (2 min ago) confidence=0.88 source=head
+- `place:kitchen-door` the kitchen doorway (place) pose=(-0.6, 3.1, 1.0, yaw=1.57, frame=map) seen=2026-09-06T12:58:52.999Z (5 min ago) confidence=0.97 source=fused
+
+## As the prompt sees it
+
+```
+## Room model (live)
+Seen 23 s ago. 2 people (1 known, 1 unidentified).
+- Ryan (person), 1.4 m ahead, seen 14 s ago
+- someone (person), 3.0 m to the right, seen 52 s ago, unsure (0.51)
+- the couch (object), 2.8 m to the left, seen 2 min ago
+- the kitchen doorway (place), 3.2 m to the left, seen 5 min ago
+```
+
+$ cat ~/.local/share/hexapod/views/SELF.md
+<!-- Rendered by the brain from the store. Never read back: edits here are overwritten on the next matching write. The source of truth is hexapod.db. -->
+
+# Self
+
+Rendered 2026-09-06T13:04:03.934+00:00.
+
+- **mood** (`state.self.mood`): `'Settled and a little curious; the afternoon has been quiet.'`
+- **Stance** (`state.self.stance`): `'listening, not filling the silence'`
+- **Needs** (`state.self.needs`): `'nothing urgent; the left front knee servo is running warm'`
+- **Body** (`state.self.soma`): `{'ts': '2026-09-06T12:59:52.999Z', 'text': 'nominal; knee servo 47 C, battery 78 %'}`
+- **Rest** (`state.rest`): `{'w': 1.0, 'resting': False, 'depth': 0.0, 'ts': '2026-09-06T13:04:03.934Z', 'reason': 'spoke'}`
+- **Overheard** (`state.self.overheard`): `['something about the kitchen light again', 'a delivery at the door around two']`
+- **taste** (`state.self.taste`): `'Still turning over the Reich record from last night.'`
+- **concept** (`state.self.concept`): `'Thinking about how a room sounds different when it is empty.'`
+- **Lately** (`state.self.lately`): `'three days of short conversations, mostly about the house'`
+- **Realign** (`state.self.realign`): `{'ts': '2026-09-04T13:03:52.999Z', 'text': 'answer shorter; the long replies are landing as lectures'}`
+- **Wondering** (`state.self.goal`): `'whether the kitchen light thing was ever actually resolved'`
+- **Holding an intent** (`state.self.intent`): `'ask about the delivery when there is a gap'`
+- **With you** (`state.self.with_you`): `'Ryan, about 20 minutes'`
+
+## As the prompt sees it
+
+```
+## Self (live)
+Settled and a little curious; the afternoon has been quiet.
+Stance: listening, not filling the silence
+Needs: nothing urgent; the left front knee servo is running warm
+Body: nominal; knee servo 47 C, battery 78 %
+Rest: awake (wakefulness 1.00)
+Overheard: "something about the kitchen light again" / "a delivery at the door around two"
+Still turning over the Reich record from last night.
+Thinking about how a room sounds different when it is empty.
+Lately: three days of short conversations, mostly about the house
+```

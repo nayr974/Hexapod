@@ -1,0 +1,62 @@
+# The brain's scheduled job registry (task 11 Part E).
+#
+# The shape is RRRobot's brain/reachyd/scheduler/jobs.yaml:16-26 -- a timezone
+# and a list of jobs, each with a name, a trigger, a misfire policy and its
+# guards. The jobs are not: that file's 26 entries are the engine scripts of a
+# system this slice does not have. Two jobs live here, and every other one
+# arrives with the subsystem that needs it.
+#
+# misfire: coalesce = one catch-up run if the fire was missed (the brain was
+# down); skip = no catch-up (high-frequency jobs -- no thundering herd).
+#   -- jobs.yaml:12-13, verbatim.
+# after: [deps] = run only if every dep succeeded inside the 26 h lookback.
+# triggers: [jobs] = run these when this one succeeds (a Hexapod addition; see
+#   scheduler/jobs.py).
+# wall_cap_s = cancel the run at this many seconds and record it (s10 line 207,
+#   port note: "re-derive per job on GX10 timings").
+#
+# The timezone is the box's own, and it is what makes `0 4 * * *` mean 04:00 in
+# the room rather than 04:00 UTC (brain/store/boundary.py). The brain's config
+# may override it; nothing in this slice does.
+
+timezone: America/Vancouver
+
+jobs:
+  # The 04:00 reset (docs/rules/brain-core.md section 9, D9). Internal: it
+  # closes the day on the store -- a boundary, not a delete -- and hands off to
+  # the prefix re-warm, which is the "prelude re-arms" half of the reset
+  # (engine.py:1576-1587, minus the provider respawn this brain does not do).
+  #
+  # RRRobot declares this job `misfire: skip` (jobs.yaml:197-202). It is the one
+  # policy this file changes, and the rules doc is why: D9 records that "the job
+  # is `misfire: skip`, so a brain that is down at 04:00 gets no reset that day
+  # and the previous day's history keeps scoping in", and the section 9 port
+  # note says to re-derive it. Coalesce is the re-derivation: a boot after a
+  # missed 04:00 runs the boundary once, immediately.
+  - name: boundary_0400
+    cron: "0 4 * * *"
+    kind: internal
+    handler: boundary_0400
+    misfire: coalesce
+    triggers: [prefix_rewarm]
+    # The handler is two store writes on a local SQLite file. 60 s is three
+    # orders of magnitude of headroom; a boundary that has not returned in a
+    # minute is wedged, and the slot is worth more than the run.
+    wall_cap_s: 60
+
+  # The daily prelude and the stable prefix, rebuilt and re-warmed on the new
+  # day (task 11 Part D). Triggered by the boundary and never scheduled: it has
+  # to run after the boundary row exists, because the prelude is seeded from
+  # `state.day_boundary` (bench/11/partD/SCHEDULER-NOTE.md, "Ordering").
+  # The after-guard says the same thing a second time, so a hand-run re-warm
+  # with no boundary behind it is recorded `skipped` instead of rendering
+  # yesterday.
+  - name: prefix_rewarm
+    kind: internal
+    handler: prefix_rewarm
+    misfire: skip
+    after: [boundary_0400]
+    # One Tier A /tokenize plus one 8-token generation. Part D: "a wall-clock
+    # cap of 120 s is generous (the warm turn's own deadline is
+    # brain.app.WARM_DEADLINE_S, 120 s)".
+    wall_cap_s: 120

@@ -1068,3 +1068,247 @@ async def test_the_ledger_row_carries_the_mode_and_the_prompt_tokens_per_burst(s
     assert sum(row["prompt_tokens_per_burst"]) == (
         store.query("runs", where={"run_id": run_id}, order="id asc")[-1]["prompt_tokens"]
     )
+
+
+# --------------------------------------------------------------------------
+# 9. `first_clause_hold`: one clause, a hold on first audio, one continuation
+#    (task 11 Part F)
+# --------------------------------------------------------------------------
+
+
+def hold(**kwargs) -> PacingConfig:
+    return PacingConfig(mode="first_clause_hold", **kwargs)
+
+
+class VanishingLookup:
+    """A `speech_progress` hook whose session goes away after `alive` calls.
+
+    The engine resolves the hook twice before it waits -- once to choose the
+    path in `_stream`, once on entering the hold -- so `alive=1` is the
+    speaker's socket closing in between: exactly the case the brief asks the
+    hold to release on immediately rather than sit out its cap.
+    """
+
+    def __init__(self, progress: SpeechProgress, alive: int = 1) -> None:
+        self.progress, self.alive, self.calls = progress, alive, 0
+
+    def __call__(self, session_id: str) -> SpeechProgress | None:
+        self.calls += 1
+        return self.progress if self.calls <= self.alive else None
+
+
+#: One opening burst with a clause boundary in it, and its cut. The comma
+#: after "of that" is the ninth word, so it clears `FIRST_CUT_MIN_WORDS`.
+OPENING = "Sure, I can absolutely take care of all of that, and here is the rest of it. "
+OPENING_CLAUSE = "Sure, I can absolutely take care of all of that, "
+
+
+@asyncio_test
+async def test_the_hold_mode_is_two_requests_and_the_clause_is_the_cut(store, clock):
+    """The whole mode in one turn: one short burst cut at the first clause,
+    decode held until the first audio chunk is sent, then exactly ONE
+    continuation to the end of the reply cap, with no pacing after it."""
+    rest = "It should not take long at all."
+    gateway = BurstGateway([(OPENING, 8), (rest, 6)], prompt=1000)
+    progress = SpeechProgress()
+    engine, sink = make_engine(
+        store, gateway, clock, progress=progress,
+        pacing=hold(burst_tokens=8, hold_max_s=4.0), max_tokens=40,
+    )
+    run_id, _ = await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+
+    assert gateway.opened == 1, "decode is held after the first burst"
+    assert gateway.requests[0].max_tokens == 8, "burst 1 is one short burst"
+    assert gateway.requests[0].stop is None, "the cut is post-hoc, not a stop string"
+    clock.advance(3.0)
+    await settle(engine)
+    assert gateway.opened == 1, "and it is held until the audio, not on a timer"
+
+    progress.note_first_audio_sent()
+    clock.advance(0.25)
+    await settle(engine)
+
+    assert gateway.opened == 2, "exactly one continuation, once the clause is audible"
+    assert gateway.requests[1].max_tokens == 32, "the rest of the 40-token reply cap"
+    assert gateway.prefixes() == [None, OPENING], "it continues everything emitted"
+    assert [r.continue_final_message for r in gateway.requests] == [False, True]
+    assert sink.reply() == OPENING + rest, "the Pi sees the same text, byte for byte"
+    assert sink.types().count("user_message_ack") == 1
+    assert sink.types().count("run_state") == 1
+    assert [f["state"] for f in sink.of("run_state")] == ["final"]
+
+    row = _pacing_rows(store)[-1]
+    assert row["mode"] == "first_clause_hold"
+    assert (row["requests"], row["bursts"]) == (2, 2)
+    assert row["first_clause_chars"] == len(OPENING_CLAUSE)
+    assert cut_at_first_clause(OPENING)[0] == OPENING_CLAUSE, "the cut is the cutter's"
+    assert row["first_clause_tokens"] == 8, "request 1's decode, which the tier priced"
+    assert row["hold_release"] == "audio_sent"
+    assert row["hold_s"] == pytest.approx(3.25)
+    assert row["hold_max_s"] == 4.0
+    assert row["continuation_prompt_tokens"] == 1001
+    assert row["prompt_tokens_per_burst"] == [1000, 1001]
+    # Task 10's fields are all still on the row, so its queries still read.
+    for key in ("run_id", "session_id", "bursts", "burst_tokens", "buffer_s",
+                "chars_per_s", "wait_s", "prompt_tokens", "cached_tokens",
+                "completion_tokens"):
+        assert key in row
+    final = store.query("runs", where={"run_id": run_id}, order="id asc")[-1]
+    assert final["completion_tokens"] == 14, "summed over the two requests"
+
+
+@asyncio_test
+async def test_the_hold_releases_on_the_cap_when_no_audio_is_ever_sent(store, clock):
+    """The safety net. A speaker that never reports a frame -- a TTS backend
+    that refused the clause, a socket that went quiet -- must cost the turn
+    `hold_max_s` and not the turn."""
+    gateway = BurstGateway([(OPENING, 8), ("Done.", 2)])
+    progress = SpeechProgress()
+    engine, sink = make_engine(
+        store, gateway, clock, progress=progress,
+        pacing=hold(burst_tokens=8, hold_max_s=1.0), max_tokens=40,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+
+    for _ in range(2):
+        clock.advance(0.25)
+        await settle(engine)
+    assert gateway.opened == 1, "half the cap is not the cap"
+
+    for _ in range(2):
+        clock.advance(0.25)
+        await settle(engine)
+    assert gateway.opened == 2, "the continuation runs anyway"
+
+    row = _pacing_rows(store)[-1]
+    assert row["hold_release"] == "cap"
+    assert row["hold_s"] == pytest.approx(1.0)
+    assert row["requests"] == 2
+    assert progress.first_audio_sent is False
+    assert sink.reply() == OPENING + "Done."
+    assert [f["state"] for f in sink.of("run_state")] == ["final"]
+
+
+@asyncio_test
+async def test_the_hold_releases_at_once_when_the_session_is_gone(store, clock):
+    """"the hold must release ... immediately when no SpeechProgress exists
+    for the session". No poll, no cap, no wait at all."""
+    gateway = BurstGateway([(OPENING, 8), ("Done.", 2)])
+    lookup = VanishingLookup(SpeechProgress(), alive=1)
+    sink = Sink()
+    engine = RunEngine(
+        store=store, gateway=gateway, broadcast=sink, clock=clock,
+        speech_progress=lookup, pacing=hold(burst_tokens=8, hold_max_s=60.0),
+        max_tokens=40,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+
+    assert gateway.opened == 2, "the continuation went out without a wait"
+    assert sink.reply() == OPENING + "Done."
+    row = _pacing_rows(store)[-1]
+    assert row["hold_release"] == "no_session"
+    assert row["hold_s"] == 0.0, "the clock never moved"
+    assert row["wait_s"] == 0.0
+
+
+@asyncio_test
+async def test_a_session_with_no_speaker_takes_the_continuous_path(store, clock):
+    """No hook at all is no speaker to be audible for, so the mode is `off`
+    for that turn -- the same degradation `paced` takes (`pacing.py`,
+    "Degrading to continuous"). One request, the whole reply cap, no ledger
+    row: a 4-second hold in front of nobody would be the bug."""
+    gateway = BurstGateway([(OPENING + "Done.", 12)])
+    engine, sink = make_engine(
+        store, gateway, clock, progress=None,
+        pacing=hold(burst_tokens=8, hold_max_s=4.0), max_tokens=40,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+
+    assert gateway.opened == 1
+    assert gateway.requests[0].max_tokens == 40, "the whole reply cap, in one request"
+    assert gateway.requests[0].continue_final_message is False
+    assert sink.reply() == OPENING + "Done."
+    assert _pacing_rows(store) == [], "an unpaced run writes no decode_pacing row"
+
+
+@asyncio_test
+async def test_a_reply_that_ends_inside_the_first_burst_never_holds(store, clock):
+    """A reply shorter than a burst finishes on request 1: no hold, no
+    continuation, one terminal."""
+    gateway = BurstGateway([("Sure thing.", 3)])
+    engine, sink = make_engine(
+        store, gateway, clock, progress=SpeechProgress(),
+        pacing=hold(burst_tokens=8, hold_max_s=4.0), max_tokens=40,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+    clock.advance(10.0)
+    await settle(engine)
+
+    assert gateway.opened == 1
+    assert sink.reply() == "Sure thing."
+    assert [f["state"] for f in sink.of("run_state")] == ["final"]
+    row = _pacing_rows(store)[-1]
+    assert (row["requests"], row["hold_release"], row["hold_s"]) == (1, "", 0.0)
+    # No clause boundary was reached, so the whole burst is what was cut.
+    assert row["first_clause_chars"] == len("Sure thing.")
+
+
+@asyncio_test
+async def test_the_hold_asks_the_speaker_to_flush_the_clause_it_is_holding(store, clock):
+    """The task 10 deadlock protection, which matters more here than anywhere.
+
+    The burst is cut at a *clause*, so its text may carry no sentence mark at
+    all, and `ClauseCutter` holds text with no mark in it until
+    `FIRST_CUT_MAX_CHARS` = 70 characters. With no more text coming until the
+    hold releases, and no release until audio goes out, the cutter would be
+    waiting for the engine and the engine for the cutter. A poll interval with
+    the buffer not moving asks the speaker to cut what it has.
+    """
+    opening = "the robot keeps moving through "                 # 31 chars, no marks
+    gateway = BurstGateway([(opening, 8), ("the field and stops.", 6)])
+    engine, sink, speaker = speaking_engine(
+        store, gateway, clock,
+        pacing=hold(burst_tokens=8, hold_max_s=4.0), max_tokens=40,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+    assert speaker.progress.first_audio_sent is False, "the cutter is holding it all"
+    assert gateway.opened == 1
+
+    for _ in range(3):
+        clock.advance(0.25)
+        await settle(engine)
+
+    assert speaker.flushes == 1, "the engine asked, once"
+    assert speaker.progress.first_audio_sent is True
+    assert gateway.opened == 2, "and the flush, not the cap, released the hold"
+    row = _pacing_rows(store)[-1]
+    assert row["hold_release"] == "audio_sent"
+    assert row["hold_s"] < 4.0
+    assert sink.reply() == opening + "the field and stops."
+    assert speaker.cutter.buffer == "", "nothing is still held at the end"
+
+
+def test_the_hold_mode_and_its_cap_are_read_from_the_environment():
+    assert PacingConfig.from_env({}).mode == "off", "off is still the default"
+    assert PacingConfig.from_env({}).hold is False
+    assert PacingConfig.from_env({}).hold_max_s == 4.0
+    cfg = PacingConfig.from_env(
+        {"BRAIN_DECODE_PACING": " First_Clause_Hold ", "BRAIN_FIRST_CLAUSE_HOLD_MAX_S": "2.5"}
+    )
+    assert (cfg.mode, cfg.hold, cfg.paced, cfg.first_clause) == (
+        "first_clause_hold", True, False, False)
+    assert cfg.hold_max_s == 2.5
+    # The mode is not a paced one, and the paced ones are not the hold.
+    for other in ("paced", "paced_first_clause"):
+        assert PacingConfig.from_env({"BRAIN_DECODE_PACING": other}).hold is False
+    # A typo is `off`: it must not turn an experiment on in front of a person.
+    assert PacingConfig.from_env({"BRAIN_DECODE_PACING": "hold"}).mode == "off"
+    assert PacingConfig.from_env({"BRAIN_DECODE_PACING": "first-clause-hold"}).mode == "off"
+    assert PacingConfig.from_env({"BRAIN_FIRST_CLAUSE_HOLD_MAX_S": "soon"}).hold_max_s == 4.0
+    assert PacingConfig.from_env({"BRAIN_FIRST_CLAUSE_HOLD_MAX_S": "-1"}).hold_max_s == 0.0

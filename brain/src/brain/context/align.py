@@ -6,6 +6,33 @@ short as the rules allow." Task 03 measured the lever: 13,630 -> 14,400
 tokens of prefix moved `cached_tokens` p50 from 11,200 to 12,800
 (`docs/results/03-layout-and-prefix-levers.md`, Part B).
 
+**The 1,600 in that sentence is not this engine's block.** Tasks 10 and 11
+measured every `cached_tokens` Tier A reports to be a multiple of **1,568**
+(`docs/results/11-brain-slice-2.md`, D.2 "the engine's cache block is 1,568,
+not 1,600"), and the engine says so itself at startup:
+
+    INFO 09-06 05:54:21 [interface.py:911] Setting attention block size to
+    1568 tokens to ensure that attention page size is >= mamba page size.
+
+A prefix padded to 1,600 therefore does *not* end on an engine block, and
+task 11 Part D's "a prelude change costs exactly one block" proof did not move
+`cached_tokens` by exactly one block. So the target is no longer a constant:
+`resolve_block_size` asks the engine, in this order --
+
+1. `BRAIN_PREFIX_BLOCK`, if it is set (an operator override, and the only way
+   to pin the value when the engine cannot be asked);
+2. Tier A's own `/metrics`, which publishes the resolved value as the
+   `block_size` label of `vllm:cache_config_info` (vLLM 0.28.0). This is the
+   authority: it is what the running engine resolved, not what some earlier
+   start of it logged;
+3. the unit log (`BRAIN_TIER_A_LOG`), last "Setting attention block size to N
+   tokens" line in it, for a box where the engine is down at brain start;
+4. `DEFAULT_BLOCK_TOKENS` = 1,568, the measured value on gx10-1, with a
+   WARNING -- because a guessed block boundary is a silently uncached prefix.
+
+The source is logged at startup and reported on `/health` (`prefix_block`), so
+"which of the four was it" is never a guess.
+
 The count comes from Tier A's own tokenizer, once at startup, exactly as
 `bench/03/loadgen.py:align_prefix` counted it: POST {root}/tokenize -- on the
 root app, not under /v1 -- with the **messages** form, `add_generation_prompt`
@@ -21,11 +48,35 @@ from __future__ import annotations
 import dataclasses
 import logging
 import math
+import os
+import pathlib
+import re
 
 from .blocks import WORDS_PER_TOKEN, TokenCounter
 
-BLOCK_TOKENS = 1600
+#: What gx10-1's Tier A resolved on 2026-09-06, measured three ways: the
+#: engine's own startup line, the `block_size` label on `/metrics`, and every
+#: `cached_tokens` in `bench/08/live/20260906T121112Z/prelude-cache.txt` being
+#: a multiple of it. The fallback, never the first choice.
+DEFAULT_BLOCK_TOKENS = 1568
+#: The module-level default for `PrefixAligner` and `ContextAssembler`, so a
+#: test or a tier-less start still pads to something the engine would use.
+#: The process resolves it per box (`resolve_block_size`).
+BLOCK_TOKENS = DEFAULT_BLOCK_TOKENS
 MAX_ALIGN_ITERS = 10
+
+#: `BRAIN_TIER_A_LOG`'s default: where `deploy/tier-a-vllm.service` sends the
+#: engine's stdout ("WHERE THIS UNIT LOGS").
+DEFAULT_TIER_A_LOG = "~/.local/state/hexapod/log/tier-a-vllm.log"
+
+#: The engine's startup line, verbatim on this box:
+#: "Setting attention block size to 1568 tokens to ensure that attention page
+#: size is >= mamba page size."
+LOG_BLOCK_RE = re.compile(r"Setting attention block size to (\d+) tokens")
+#: `vllm:cache_config_info{...,block_size="1568",...}` on `/metrics`. The
+#: label boundary matters: the same line carries `mamba_block_size="16"`,
+#: `user_specified_block_size="False"` and `_block_size_resolved="True"`.
+METRICS_BLOCK_RE = re.compile(r'[{,]block_size="(\d+)"')
 
 _LOG = logging.getLogger(__name__)
 
@@ -50,6 +101,136 @@ def align_filler(words: int) -> str:
     if words <= 0:
         return ""
     return ALIGN_HEAD + " ".join(ALIGN_WORDS[i % len(ALIGN_WORDS)] for i in range(words)) + "\n"
+
+
+# --------------------------------------------------------------------------
+# what block to align to
+# --------------------------------------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True)
+class BlockSize:
+    """The resolved attention block, and which of the four sources said so."""
+
+    #: Tokens per cache block. What `PrefixAligner` pads to.
+    tokens: int
+    #: `env` | `metrics` | `log` | `default`.
+    source: str
+    #: Where exactly, in words: the URL, the file and the line, or why not.
+    detail: str
+
+    @property
+    def measured(self) -> bool:
+        """Did the engine say this, or is it the compiled-in fallback?"""
+        return self.source != "default"
+
+    def as_dict(self) -> dict[str, object]:
+        return {"tokens": self.tokens, "source": self.source, "detail": self.detail}
+
+
+def _positive_int(value: object) -> int | None:
+    try:
+        n = int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return n if n > 0 else None
+
+
+def block_size_from_metrics(base_url: str, *, timeout: float = 2.0) -> tuple[int, str] | None:
+    """Tier A's resolved block size from `GET {root}/metrics`.
+
+    vLLM 0.28.0 publishes it as a *label* on the `vllm:cache_config_info`
+    gauge, beside the KV pool size and the prefix-caching flag::
+
+        vllm:cache_config_info{_block_size_resolved="True",block_size="1568",
+        cache_dtype="fp8",enable_prefix_caching="True",...} 1.0
+
+    This is the authority when the engine is up: it is what the process
+    serving this brain's turns actually resolved, where the unit log is
+    whatever the last start of it wrote.
+    """
+    import httpx
+
+    url = base_url.rstrip("/").removesuffix("/v1") + "/metrics"
+    try:
+        with httpx.Client(timeout=timeout) as client:
+            response = client.get(url)
+        response.raise_for_status()
+        body = response.text
+    except Exception as exc:  # noqa: BLE001 - an engine that is down is not an error here
+        _LOG.debug("prefix block: %s did not answer (%s)", url, exc)
+        return None
+    for line in body.splitlines():
+        if not line.startswith("vllm:cache_config_info"):
+            continue
+        found = METRICS_BLOCK_RE.search(line)
+        if found:
+            return int(found.group(1)), f"{url}, vllm:cache_config_info block_size label"
+    return None
+
+
+def block_size_from_log(path: str | pathlib.Path) -> tuple[int, str] | None:
+    """The **last** "Setting attention block size to N tokens" in the unit log.
+
+    Last, not first: the file is `append:` and never rotated
+    (`deploy/tier-a-vllm.service`), so it holds one such line per start of the
+    engine since the box was built, and only the newest describes what is
+    running now.
+    """
+    file = pathlib.Path(os.path.expanduser(str(path)))
+    try:
+        text = file.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        _LOG.debug("prefix block: %s could not be read (%s)", file, exc)
+        return None
+    found = None
+    for line in text.splitlines():
+        match = LOG_BLOCK_RE.search(line)
+        if match:
+            found = (int(match.group(1)), line.strip())
+    if found is None:
+        return None
+    return found[0], f"{file}, last matching line: {found[1]}"
+
+
+def resolve_block_size(
+    *,
+    override: object = None,
+    metrics_url: str | None = None,
+    log_path: str | pathlib.Path | None = DEFAULT_TIER_A_LOG,
+    timeout: float = 2.0,
+    logger: logging.Logger | None = None,
+) -> BlockSize:
+    """The attention block this box's Tier A caches in, and where it came from.
+
+    Never raises and never blocks longer than `timeout`: a brain that cannot
+    reach its engine still starts, on the measured default, with a WARNING
+    that says the padding is a guess.
+    """
+    log = logger or _LOG
+    forced = _positive_int(override)
+    if forced is not None:
+        found = BlockSize(forced, "env", "BRAIN_PREFIX_BLOCK")
+    else:
+        pair = block_size_from_metrics(metrics_url, timeout=timeout) if metrics_url else None
+        source = "metrics"
+        if pair is None and log_path:
+            pair = block_size_from_log(log_path)
+            source = "log"
+        if pair is None:
+            detail = (
+                f"neither {metrics_url or 'no tier A url'}/metrics nor "
+                f"{log_path or 'no log path'} named a block size"
+            )
+            log.warning(
+                "prefix block: falling back to the measured default of %d tokens (%s); "
+                "set BRAIN_PREFIX_BLOCK if this box's engine uses another",
+                DEFAULT_BLOCK_TOKENS, detail,
+            )
+            return BlockSize(DEFAULT_BLOCK_TOKENS, "default", detail)
+        found = BlockSize(pair[0], source, pair[1])
+    log.info("prefix block: %d tokens (source %s: %s)", found.tokens, found.source, found.detail)
+    return found
 
 
 @dataclasses.dataclass(frozen=True)
@@ -96,8 +277,20 @@ class PrefixAligner:
         # One filler word is one token, so this converges in a couple of
         # calls; the ratio is re-measured each time anyway, and an overshoot
         # simply moves the target to the next multiple.
+        #
+        # The first estimate subtracts what `ALIGN_HEAD` itself costs. Without
+        # that, a prefix needing `k` tokens of padding gets `k` filler *words*
+        # plus a ~30-token header, lands `k + 30` tokens above `c0`, misses the
+        # multiple from above and is pushed to the *next* one -- a whole wasted
+        # block. That is invisible when the prefix is aligned once
+        # at startup and it pays for itself in cache either way, but task 11
+        # Part D aligns twice (the bootstrap files, then the prelude on its own
+        # boundary) and the wasted block would land between them, so the daily
+        # prelude rebuild would re-warm two blocks instead of one.
         per_word = 1.0 / WORDS_PER_TOKEN
-        words = max(1, int(round(((-c0) % n) * WORDS_PER_TOKEN)))
+        overhead = max(0, self.count_tokens(prefix + ALIGN_HEAD) - c0)
+        need = (-(c0 + overhead)) % n or n
+        words = max(1, int(round(need * WORDS_PER_TOKEN)))
         text, count, used = prefix, c0, 0
         while used < self.max_iters:
             used += 1

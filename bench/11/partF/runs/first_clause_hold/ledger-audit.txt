@@ -1,0 +1,321 @@
+# Part F arm 2: first_clause_hold: the ledger over the run window, from the snapshot
+# bench/11/partF/runs/first_clause_hold/store-snapshot.sqlite, ledger id > 440, runs id > 282 (the baselines in box-before.txt)
+
+$ select id, ts, source, json_extract(json,'$.event') from ledger where id > 440 order by id;
+    (441, '2026-09-06T13:18:37.704Z', 'model_gateway', None)
+    (442, '2026-09-06T13:18:37.706Z', 'gateway', None)
+    (443, '2026-09-06T13:18:37.727Z', 'model_gateway', None)
+    (444, '2026-09-06T13:18:37.732Z', 'model_gateway', None)
+    (445, '2026-09-06T13:18:39.867Z', 'model_gateway', None)
+    (446, '2026-09-06T13:18:39.868Z', 'gateway', 'decode_pacing')
+    (447, '2026-09-06T13:18:39.868Z', 'gateway', 'recall')
+    (448, '2026-09-06T13:18:39.870Z', 'gateway', 'turn_marks')
+    (449, '2026-09-06T13:18:39.888Z', 'model_gateway', None)
+    (450, '2026-09-06T13:18:44.210Z', 'gateway', 'turn_marks')
+    (451, '2026-09-06T13:18:59.252Z', 'model_gateway', None)
+    (452, '2026-09-06T13:18:59.254Z', 'gateway', None)
+    (453, '2026-09-06T13:18:59.273Z', 'model_gateway', None)
+    (454, '2026-09-06T13:18:59.274Z', 'model_gateway', None)
+    (455, '2026-09-06T13:19:03.726Z', 'model_gateway', None)
+    (456, '2026-09-06T13:19:10.032Z', 'model_gateway', None)
+    (457, '2026-09-06T13:19:10.034Z', 'gateway', 'decode_pacing')
+    (458, '2026-09-06T13:19:10.034Z', 'gateway', 'recall')
+    (459, '2026-09-06T13:19:10.037Z', 'gateway', 'turn_marks')
+    (460, '2026-09-06T13:19:10.070Z', 'model_gateway', None)
+    (461, '2026-09-06T13:19:21.090Z', 'gateway', 'turn_marks')
+    (462, '2026-09-06T13:19:33.797Z', 'model_gateway', None)
+    (463, '2026-09-06T13:19:33.800Z', 'gateway', None)
+    (464, '2026-09-06T13:19:33.819Z', 'model_gateway', None)
+    (465, '2026-09-06T13:19:33.820Z', 'model_gateway', None)
+    (466, '2026-09-06T13:19:38.671Z', 'model_gateway', None)
+    (467, '2026-09-06T13:19:45.785Z', 'model_gateway', None)
+    (468, '2026-09-06T13:19:45.786Z', 'gateway', 'decode_pacing')
+    (469, '2026-09-06T13:19:45.786Z', 'gateway', 'recall')
+    (470, '2026-09-06T13:19:45.789Z', 'gateway', 'turn_marks')
+    (471, '2026-09-06T13:19:45.789Z', 'gateway', 'turn_marks')
+    (472, '2026-09-06T13:19:45.809Z', 'model_gateway', None)
+    (473, '2026-09-06T13:19:55.959Z', 'gateway', None)
+    (474, '2026-09-06T13:19:55.965Z', 'model_gateway', None)
+    (475, '2026-09-06T13:19:57.059Z', 'gateway', None)
+    (476, '2026-09-06T13:19:59.501Z', 'model_gateway', None)
+    (477, '2026-09-06T13:19:59.501Z', 'gateway', 'decode_pacing')
+    (478, '2026-09-06T13:19:59.502Z', 'gateway', 'recall')
+    (479, '2026-09-06T13:19:59.504Z', 'gateway', 'turn_marks')
+    (480, '2026-09-06T13:19:59.529Z', 'model_gateway', None)
+    (481, '2026-09-06T13:19:59.538Z', 'model_gateway', None)
+    (482, '2026-09-06T13:20:01.817Z', 'model_gateway', None)
+    (483, '2026-09-06T13:20:01.817Z', 'gateway', 'stripped_cues')
+    (484, '2026-09-06T13:20:01.818Z', 'gateway', 'decode_pacing')
+    (485, '2026-09-06T13:20:01.818Z', 'gateway', 'recall')
+    (486, '2026-09-06T13:20:01.820Z', 'gateway', 'turn_marks')
+    (487, '2026-09-06T13:20:01.833Z', 'model_gateway', None)
+    (488, '2026-09-06T13:20:04.071Z', 'gateway', 'turn_marks')
+    (489, '2026-09-06T13:20:08.393Z', 'gateway', 'turn_marks')
+    (490, '2026-09-06T13:20:16.722Z', 'gateway', None)
+    (491, '2026-09-06T13:20:16.731Z', 'model_gateway', None)
+    (492, '2026-09-06T13:20:16.734Z', 'model_gateway', None)
+    (493, '2026-09-06T13:20:21.101Z', 'model_gateway', None)
+    (494, '2026-09-06T13:20:29.398Z', 'model_gateway', None)
+    (495, '2026-09-06T13:20:29.399Z', 'gateway', 'decode_pacing')
+    (496, '2026-09-06T13:20:29.399Z', 'gateway', 'recall')
+    (497, '2026-09-06T13:20:29.401Z', 'gateway', 'turn_marks')
+    (498, '2026-09-06T13:20:29.428Z', 'model_gateway', None)
+    (499, '2026-09-06T13:20:44.025Z', 'gateway', 'turn_marks')
+    (500, '2026-09-06T13:20:56.557Z', 'model_gateway', None)
+    (501, '2026-09-06T13:20:56.559Z', 'gateway', None)
+    (502, '2026-09-06T13:20:56.576Z', 'model_gateway', None)
+    (503, '2026-09-06T13:20:56.577Z', 'model_gateway', None)
+    (504, '2026-09-06T13:21:01.946Z', 'model_gateway', None)
+    (505, '2026-09-06T13:21:06.547Z', 'model_gateway', None)
+    (506, '2026-09-06T13:21:06.548Z', 'gateway', 'decode_pacing')
+    (507, '2026-09-06T13:21:06.548Z', 'gateway', 'recall')
+    (508, '2026-09-06T13:21:06.551Z', 'gateway', 'turn_marks')
+    (509, '2026-09-06T13:21:06.582Z', 'model_gateway', None)
+    (510, '2026-09-06T13:21:18.336Z', 'gateway', 'turn_marks')
+    (511, '2026-09-06T13:21:30.137Z', 'model_gateway', None)
+    (512, '2026-09-06T13:21:30.138Z', 'gateway', None)
+    (513, '2026-09-06T13:21:30.157Z', 'model_gateway', None)
+    (514, '2026-09-06T13:21:30.157Z', 'model_gateway', None)
+    (515, '2026-09-06T13:21:35.065Z', 'model_gateway', None)
+    (516, '2026-09-06T13:21:47.970Z', 'model_gateway', None)
+    (517, '2026-09-06T13:21:47.971Z', 'gateway', 'decode_pacing')
+    (518, '2026-09-06T13:21:47.971Z', 'gateway', 'recall')
+    (519, '2026-09-06T13:21:47.974Z', 'gateway', 'turn_marks')
+    (520, '2026-09-06T13:21:48.013Z', 'model_gateway', None)
+    (521, '2026-09-06T13:22:03.454Z', 'gateway', 'turn_marks')
+    (522, '2026-09-06T13:22:14.078Z', 'gateway', None)
+    (523, '2026-09-06T13:22:14.085Z', 'model_gateway', None)
+    (524, '2026-09-06T13:22:14.085Z', 'model_gateway', None)
+    (525, '2026-09-06T13:22:15.746Z', 'model_gateway', None)
+    (526, '2026-09-06T13:22:15.747Z', 'gateway', 'decode_pacing')
+    (527, '2026-09-06T13:22:15.747Z', 'gateway', 'recall')
+    (528, '2026-09-06T13:22:15.750Z', 'gateway', 'turn_marks')
+    (529, '2026-09-06T13:22:15.766Z', 'model_gateway', None)
+    (530, '2026-09-06T13:22:16.732Z', 'gateway', None)
+    (531, '2026-09-06T13:22:16.750Z', 'model_gateway', None)
+    (532, '2026-09-06T13:22:16.751Z', 'model_gateway', None)
+    (533, '2026-09-06T13:22:18.242Z', 'gateway', 'turn_marks')
+    (534, '2026-09-06T13:22:21.758Z', 'model_gateway', None)
+    (535, '2026-09-06T13:22:21.759Z', 'gateway', 'decode_pacing')
+    (536, '2026-09-06T13:22:21.759Z', 'gateway', 'recall')
+    (537, '2026-09-06T13:22:21.779Z', 'gateway', 'turn_marks')
+    (538, '2026-09-06T13:22:31.948Z', 'model_gateway', None)
+    (539, '2026-09-06T13:22:31.950Z', 'gateway', None)
+    (540, '2026-09-06T13:22:31.979Z', 'model_gateway', None)
+    (541, '2026-09-06T13:22:31.981Z', 'model_gateway', None)
+    (542, '2026-09-06T13:22:37.111Z', 'model_gateway', None)
+    (543, '2026-09-06T13:22:47.780Z', 'model_gateway', None)
+    (544, '2026-09-06T13:22:47.781Z', 'gateway', 'decode_pacing')
+    (545, '2026-09-06T13:22:47.781Z', 'gateway', 'recall')
+    (546, '2026-09-06T13:22:47.783Z', 'gateway', 'turn_marks')
+    (547, '2026-09-06T13:22:47.849Z', 'model_gateway', None)
+    (548, '2026-09-06T13:23:02.319Z', 'gateway', 'turn_marks')
+    (549, '2026-09-06T13:23:16.759Z', 'model_gateway', None)
+    (550, '2026-09-06T13:23:16.761Z', 'gateway', None)
+    (551, '2026-09-06T13:23:16.783Z', 'model_gateway', None)
+    (552, '2026-09-06T13:23:16.789Z', 'model_gateway', None)
+    (553, '2026-09-06T13:23:21.516Z', 'model_gateway', None)
+    (554, '2026-09-06T13:24:10.998Z', 'model_gateway', None)
+    (555, '2026-09-06T13:24:10.999Z', 'gateway', 'decode_pacing')
+    (556, '2026-09-06T13:24:11.000Z', 'gateway', 'recall')
+    (557, '2026-09-06T13:24:11.002Z', 'gateway', 'turn_marks')
+    (558, '2026-09-06T13:24:11.109Z', 'model_gateway', None)
+    (559, '2026-09-06T13:25:20.048Z', 'gateway', 'turn_marks')
+
+$ model_gateway rows in the window -- one per Tier A request, i.e. one per
+  BURST on a paced run (tags.burst), with the prefill that request paid:
+    (441) 2026-09-06T13:18:37.704+00:00 tier=b consumer=(none) run=None burst=None ttft_ms=831.249 total_ms=831.299 prompt=294 cached=0 completion=15 finish=stop
+    (443) 2026-09-06T13:18:37.727+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=19.718 prompt=19 cached=None completion=1 finish=stop
+    (444) 2026-09-06T13:18:37.732+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=22.595 prompt=19 cached=None completion=1 finish=stop
+    (445) 2026-09-06T13:18:39.867+00:00 tier=a consumer=turn run=r1fbbe00d101a burst=1 ttft_ms=341.179 total_ms=2136.393 prompt=16175 cached=15680 completion=18 finish=stop
+    (449) 2026-09-06T13:18:39.887+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=17.65 prompt=18 cached=None completion=1 finish=stop
+    (451) 2026-09-06T13:18:59.252+00:00 tier=b consumer=(none) run=None burst=None ttft_ms=821.405 total_ms=821.433 prompt=286 cached=0 completion=15 finish=stop
+    (453) 2026-09-06T13:18:59.273+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=17.045 prompt=20 cached=None completion=1 finish=stop
+    (454) 2026-09-06T13:18:59.274+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=18.943 prompt=20 cached=None completion=1 finish=stop
+    (455) 2026-09-06T13:19:03.726+00:00 tier=a consumer=turn run=r43b1cc52a53b burst=1 ttft_ms=343.949 total_ms=4448.145 prompt=16165 cached=15680 completion=40 finish=length
+    (456) 2026-09-06T13:19:10.032+00:00 tier=a consumer=turn run=r43b1cc52a53b burst=2 ttft_ms=779.474 total_ms=5551.846 prompt=16205 cached=15680 completion=28 finish=stop
+    (460) 2026-09-06T13:19:10.070+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=34.005 prompt=74 cached=None completion=1 finish=stop
+    (462) 2026-09-06T13:19:33.797+00:00 tier=b consumer=(none) run=None burst=None ttft_ms=836.755 total_ms=836.795 prompt=285 cached=0 completion=15 finish=stop
+    (464) 2026-09-06T13:19:33.819+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=18.512 prompt=14 cached=None completion=1 finish=stop
+    (465) 2026-09-06T13:19:33.820+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=19.826 prompt=14 cached=None completion=1 finish=stop
+    (466) 2026-09-06T13:19:38.671+00:00 tier=a consumer=turn run=r6ebd8a565c12 burst=1 ttft_ms=324.226 total_ms=4846.23 prompt=16112 cached=15680 completion=40 finish=tool_calls
+    (467) 2026-09-06T13:19:45.785+00:00 tier=a consumer=turn run=r6ebd8a565c12 burst=2 ttft_ms=None total_ms=6610.122 prompt=16127 cached=15680 completion=37 finish=tool_calls
+    (472) 2026-09-06T13:19:45.809+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=20.282 prompt=18 cached=None completion=1 finish=stop
+    (474) 2026-09-06T13:19:55.965+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=4.854 prompt=8 cached=None completion=1 finish=stop
+    (476) 2026-09-06T13:19:59.500+00:00 tier=a consumer=turn run=r276294825990 burst=1 ttft_ms=260.382 total_ms=3540.633 prompt=15970 cached=15680 completion=31 finish=stop
+    (480) 2026-09-06T13:19:59.529+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=25.194 prompt=6 cached=None completion=1 finish=stop
+    (481) 2026-09-06T13:19:59.538+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=12.84 prompt=6 cached=None completion=1 finish=stop
+    (482) 2026-09-06T13:20:01.816+00:00 tier=a consumer=turn run=r1a3d65c9ecaf burst=1 ttft_ms=594.392 total_ms=2311.558 prompt=15969 cached=15680 completion=9 finish=stop
+    (487) 2026-09-06T13:20:01.833+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=13.426 prompt=7 cached=None completion=1 finish=stop
+    (491) 2026-09-06T13:20:16.731+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=8.969 prompt=17 cached=None completion=1 finish=stop
+    (492) 2026-09-06T13:20:16.734+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=11.233 prompt=17 cached=None completion=1 finish=stop
+    (493) 2026-09-06T13:20:21.101+00:00 tier=a consumer=turn run=rdc5da65d2879 burst=1 ttft_ms=317.131 total_ms=4368.265 prompt=16124 cached=15680 completion=40 finish=length
+    (494) 2026-09-06T13:20:29.398+00:00 tier=a consumer=turn run=rdc5da65d2879 burst=2 ttft_ms=710.781 total_ms=7542.968 prompt=16164 cached=15680 completion=33 finish=stop
+    (498) 2026-09-06T13:20:29.428+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=27.41 prompt=74 cached=None completion=1 finish=stop
+    (500) 2026-09-06T13:20:56.556+00:00 tier=b consumer=(none) run=None burst=None ttft_ms=836.216 total_ms=836.26 prompt=277 cached=0 completion=15 finish=stop
+    (502) 2026-09-06T13:20:56.575+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=15.423 prompt=15 cached=None completion=1 finish=stop
+    (503) 2026-09-06T13:20:56.577+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=17.082 prompt=15 cached=None completion=1 finish=stop
+    (504) 2026-09-06T13:21:01.946+00:00 tier=a consumer=turn run=rba25ab2f6ae8 burst=1 ttft_ms=295.175 total_ms=5358.592 prompt=16043 cached=15680 completion=40 finish=length
+    (505) 2026-09-06T13:21:06.547+00:00 tier=a consumer=turn run=rba25ab2f6ae8 burst=2 ttft_ms=651.028 total_ms=4600.547 prompt=16083 cached=15680 completion=23 finish=stop
+    (509) 2026-09-06T13:21:06.581+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=31.258 prompt=67 cached=None completion=1 finish=stop
+    (511) 2026-09-06T13:21:30.136+00:00 tier=b consumer=(none) run=None burst=None ttft_ms=818.597 total_ms=818.628 prompt=283 cached=0 completion=15 finish=stop
+    (513) 2026-09-06T13:21:30.156+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=17.337 prompt=8 cached=None completion=1 finish=stop
+    (514) 2026-09-06T13:21:30.157+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=18.708 prompt=8 cached=None completion=1 finish=stop
+    (515) 2026-09-06T13:21:35.065+00:00 tier=a consumer=turn run=rd0c8b30739e0 burst=1 ttft_ms=288.478 total_ms=4904.73 prompt=16029 cached=15680 completion=40 finish=length
+    (516) 2026-09-06T13:21:47.970+00:00 tier=a consumer=turn run=rd0c8b30739e0 burst=2 ttft_ms=646.233 total_ms=12652.457 prompt=16069 cached=15680 completion=67 finish=stop
+    (520) 2026-09-06T13:21:48.013+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=39.769 prompt=117 cached=None completion=1 finish=stop
+    (523) 2026-09-06T13:22:14.085+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=6.222 prompt=17 cached=None completion=1 finish=stop
+    (524) 2026-09-06T13:22:14.085+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=6.839 prompt=17 cached=None completion=1 finish=stop
+    (525) 2026-09-06T13:22:15.746+00:00 tier=a consumer=turn run=r7003c34ea8fd burst=1 ttft_ms=325.871 total_ms=1659.145 prompt=16127 cached=15680 completion=14 finish=stop
+    (529) 2026-09-06T13:22:15.766+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=16.99 prompt=14 cached=None completion=1 finish=stop
+    (531) 2026-09-06T13:22:16.750+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=17.127 prompt=12 cached=None completion=1 finish=stop
+    (532) 2026-09-06T13:22:16.751+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=18.556 prompt=12 cached=None completion=1 finish=stop
+    (534) 2026-09-06T13:22:21.758+00:00 tier=a consumer=turn run=r2a699af82956 burst=1 ttft_ms=None total_ms=5004.109 prompt=16144 cached=15680 completion=40 finish=tool_calls
+    (538) 2026-09-06T13:22:31.948+00:00 tier=b consumer=(none) run=None burst=None ttft_ms=834.016 total_ms=834.052 prompt=255 cached=0 completion=15 finish=stop
+    (540) 2026-09-06T13:22:31.979+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=28.306 prompt=28 cached=None completion=1 finish=stop
+    (541) 2026-09-06T13:22:31.981+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=30.388 prompt=28 cached=None completion=1 finish=stop
+    (542) 2026-09-06T13:22:37.111+00:00 tier=a consumer=turn run=r245fb7a37433 burst=1 ttft_ms=293.685 total_ms=5126.86 prompt=16059 cached=15680 completion=40 finish=length
+    (543) 2026-09-06T13:22:47.780+00:00 tier=a consumer=turn run=r245fb7a37433 burst=2 ttft_ms=658.628 total_ms=10669.071 prompt=16099 cached=15680 completion=58 finish=stop
+    (547) 2026-09-06T13:22:47.849+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=66.48 prompt=97 cached=None completion=1 finish=stop
+    (549) 2026-09-06T13:23:16.758+00:00 tier=b consumer=(none) run=None burst=None ttft_ms=830.078 total_ms=830.115 prompt=265 cached=0 completion=15 finish=stop
+    (551) 2026-09-06T13:23:16.783+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=20.779 prompt=19 cached=None completion=1 finish=stop
+    (552) 2026-09-06T13:23:16.789+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=26.748 prompt=19 cached=None completion=1 finish=stop
+    (553) 2026-09-06T13:23:21.516+00:00 tier=a consumer=turn run=r9cb77591942f burst=1 ttft_ms=351.826 total_ms=4722.033 prompt=16159 cached=15680 completion=40 finish=length
+    (554) 2026-09-06T13:24:10.998+00:00 tier=a consumer=turn run=r9cb77591942f burst=2 ttft_ms=792.673 total_ms=48979.865 prompt=16199 cached=15680 completion=291 finish=stop
+    (558) 2026-09-06T13:24:11.109+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=107.762 prompt=341 cached=None completion=1 finish=stop
+
+$ model_gateway consumers in the window (tags.consumer) -- anything that is
+  not 'turn' is traffic this arm did not cause:
+    {'(none)': 7, 'recall': 10, 'recall.write': 23, 'turn': 19}
+
+$ the paced-engagement check (bench/10/README.md):
+  select json_extract(json,'$.run_id'), json_extract(json,'$.mode'), json_extract(json,'$.bursts')
+    from ledger where source='gateway' and json_extract(json,'$.event')='decode_pacing' order by id desc limit 10;
+    2026-09-06T13:24:10.999Z {'requests': 2, 'first_clause_chars': 82, 'first_clause_tokens': 40, 'hold_s': 0.502, 'hold_release': 'audio_sent', 'hold_max_s': 4.0, 'continuation_prompt_tokens': 16199, 'event': 'decode_pacing', 'run_id': 'r9cb77591942f', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 2, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [16159, 16199], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 0.502, 'prompt_tokens': 32358, 'cached_tokens': 31360, 'completion_tokens': 331}
+    2026-09-06T13:22:47.781Z {'requests': 2, 'first_clause_chars': 59, 'first_clause_tokens': 40, 'hold_s': 0.0, 'hold_release': 'audio_sent', 'hold_max_s': 4.0, 'continuation_prompt_tokens': 16099, 'event': 'decode_pacing', 'run_id': 'r245fb7a37433', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 2, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [16059, 16099], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 0.0, 'prompt_tokens': 32158, 'cached_tokens': 31360, 'completion_tokens': 98}
+    2026-09-06T13:22:21.759Z {'requests': 1, 'first_clause_chars': 0, 'first_clause_tokens': 40, 'hold_s': 0.0, 'hold_release': '', 'hold_max_s': 4.0, 'continuation_prompt_tokens': None, 'event': 'decode_pacing', 'run_id': 'r2a699af82956', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 1, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [16144], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 0.0, 'prompt_tokens': 16144, 'cached_tokens': 15680, 'completion_tokens': 40}
+    2026-09-06T13:22:15.747Z {'requests': 1, 'first_clause_chars': 38, 'first_clause_tokens': 14, 'hold_s': 0.0, 'hold_release': '', 'hold_max_s': 4.0, 'continuation_prompt_tokens': None, 'event': 'decode_pacing', 'run_id': 'r7003c34ea8fd', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 1, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [16127], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 0.0, 'prompt_tokens': 16127, 'cached_tokens': 15680, 'completion_tokens': 14}
+    2026-09-06T13:21:47.971Z {'requests': 2, 'first_clause_chars': 58, 'first_clause_tokens': 40, 'hold_s': 0.252, 'hold_release': 'audio_sent', 'hold_max_s': 4.0, 'continuation_prompt_tokens': 16069, 'event': 'decode_pacing', 'run_id': 'rd0c8b30739e0', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 2, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [16029, 16069], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 0.252, 'prompt_tokens': 32098, 'cached_tokens': 31360, 'completion_tokens': 107}
+    2026-09-06T13:21:06.548Z {'requests': 2, 'first_clause_chars': 32, 'first_clause_tokens': 40, 'hold_s': 0.0, 'hold_release': 'audio_sent', 'hold_max_s': 4.0, 'continuation_prompt_tokens': 16083, 'event': 'decode_pacing', 'run_id': 'rba25ab2f6ae8', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 2, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [16043, 16083], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 0.0, 'prompt_tokens': 32126, 'cached_tokens': 31360, 'completion_tokens': 63}
+    2026-09-06T13:20:29.399Z {'requests': 2, 'first_clause_chars': 62, 'first_clause_tokens': 40, 'hold_s': 0.753, 'hold_release': 'audio_sent', 'hold_max_s': 4.0, 'continuation_prompt_tokens': 16164, 'event': 'decode_pacing', 'run_id': 'rdc5da65d2879', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 2, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [16124, 16164], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 0.753, 'prompt_tokens': 32288, 'cached_tokens': 31360, 'completion_tokens': 73}
+    2026-09-06T13:20:01.818Z {'requests': 1, 'first_clause_chars': 16, 'first_clause_tokens': 9, 'hold_s': 0.0, 'hold_release': '', 'hold_max_s': 4.0, 'continuation_prompt_tokens': None, 'event': 'decode_pacing', 'run_id': 'r1a3d65c9ecaf', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 1, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [15969], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 0.0, 'prompt_tokens': 15969, 'cached_tokens': 15680, 'completion_tokens': 9}
+    2026-09-06T13:19:59.501Z {'requests': 1, 'first_clause_chars': 29, 'first_clause_tokens': 31, 'hold_s': 0.0, 'hold_release': '', 'hold_max_s': 4.0, 'continuation_prompt_tokens': None, 'event': 'decode_pacing', 'run_id': 'r276294825990', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 1, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [15970], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 0.0, 'prompt_tokens': 15970, 'cached_tokens': 15680, 'completion_tokens': 31}
+    2026-09-06T13:19:45.786Z {'requests': 2, 'first_clause_chars': 63, 'first_clause_tokens': 40, 'hold_s': 0.504, 'hold_release': 'audio_sent', 'hold_max_s': 4.0, 'continuation_prompt_tokens': 16127, 'event': 'decode_pacing', 'run_id': 'r6ebd8a565c12', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 2, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [16112, 16127], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 0.504, 'prompt_tokens': 32239, 'cached_tokens': 31360, 'completion_tokens': 77}
+
+$ turn_marks rows in the window:
+    2026-09-06T13:18:36.505Z  run=r1fbbe00d101a  drive=True driven=False reason=audio_end chars=35 pcm_s=0.0
+    2026-09-06T13:18:38.142Z  run=r1fbbe00d101a  drive=False driven=True reason=audio_end chars=0 pcm_s=5.0
+    2026-09-06T13:18:58.037Z  run=r43b1cc52a53b  drive=True driven=False reason=audio_end chars=73 pcm_s=0.0
+    2026-09-06T13:19:00.278Z  run=r43b1cc52a53b  drive=False driven=True reason=audio_end chars=0 pcm_s=17.04
+    2026-09-06T13:19:34.206Z  run=r6ebd8a565c12  drive=False driven=True reason=audio_end chars=0 pcm_s=4.04
+    2026-09-06T13:19:32.566Z  run=r6ebd8a565c12  drive=True driven=False reason=audio_end chars=53 pcm_s=0.0
+    2026-09-06T13:19:56.651Z  run=None  drive=True driven=False reason=audio_end chars=14 pcm_s=0.0
+    2026-09-06T13:20:00.311Z  run=r1a3d65c9ecaf  drive=True driven=False reason=audio_end chars=0 pcm_s=0.0
+    2026-09-06T13:20:00.371Z  run=r1a3d65c9ecaf  drive=False driven=True reason=audio_end chars=0 pcm_s=2.32
+    2026-09-06T13:19:56.903Z  run=r276294825990  drive=False driven=True reason=audio_end chars=0 pcm_s=6.92
+    2026-09-06T13:20:16.356Z  run=rdc5da65d2879  drive=True driven=False reason=audio_end chars=64 pcm_s=0.0
+    2026-09-06T13:20:17.752Z  run=rdc5da65d2879  drive=False driven=True reason=audio_end chars=0 pcm_s=23.24
+    2026-09-06T13:20:55.327Z  run=rba25ab2f6ae8  drive=True driven=False reason=audio_end chars=47 pcm_s=0.0
+    2026-09-06T13:20:56.961Z  run=rba25ab2f6ae8  drive=False driven=True reason=audio_end chars=0 pcm_s=18.12
+    2026-09-06T13:21:28.925Z  run=rd0c8b30739e0  drive=True driven=False reason=audio_end chars=26 pcm_s=0.0
+    2026-09-06T13:21:30.503Z  run=rd0c8b30739e0  drive=False driven=True reason=audio_end chars=0 pcm_s=26.84
+    2026-09-06T13:22:13.685Z  run=r7003c34ea8fd  drive=True driven=False reason=audio_end chars=25 pcm_s=0.0
+    2026-09-06T13:22:15.186Z  run=r7003c34ea8fd  drive=False driven=True reason=audio_end chars=0 pcm_s=2.04
+    2026-09-06T13:22:16.326Z  run=r2a699af82956  drive=True driven=False reason=audio_end chars=36 pcm_s=0.0
+    2026-09-06T13:22:30.739Z  run=r245fb7a37433  drive=True driven=False reason=audio_end chars=84 pcm_s=0.0
+    2026-09-06T13:22:32.329Z  run=r245fb7a37433  drive=False driven=True reason=audio_end chars=0 pcm_s=24.08
+    2026-09-06T13:23:15.530Z  run=r9cb77591942f  drive=True driven=False reason=audio_end chars=67 pcm_s=0.0
+    2026-09-06T13:23:17.203Z  run=r9cb77591942f  drive=False driven=True reason=audio_end chars=0 pcm_s=107.84
+
+$ every turn in the window (10 runs were fed by the harness); anything marked NOT is a turn this run did not cause -- read the user text against inputs.tsv to tell an endpointer split from a human who spoke:
+    2026-09-06T13:18:37.707Z r1fbbe00d101a user      harness                    'Mother dear father, do you hear me?'
+    2026-09-06T13:18:39.867Z r1fbbe00d101a assistant                            "I hear you — I'm right here. [EMOTION:affectionate]"
+    2026-09-06T13:18:59.255Z r43b1cc52a53b user      harness                    'Why should I rust and be stupid and sit in an action because I am a girl?'
+    2026-09-06T13:19:10.033Z r43b1cc52a53b assistant                            "[EMOTION:confused] I can't tell if this is something you're actually asking me, or a line you're quo"
+    2026-09-06T13:19:33.800Z r6ebd8a565c12 user      harness                    'He is supposed to sign all the checks of the concern.'
+    2026-09-06T13:19:45.786Z r6ebd8a565c12 assistant                            "I hear you — let me just check what we've been talking about.  "
+    2026-09-06T13:19:55.959Z r276294825990 user      *** NOT ONE OF THE TEN *** 'Thinking of all this. I'
+    2026-09-06T13:19:59.501Z r276294825990 assistant                            "[EMOTION:curious] Hey, Ryan. Morning's young, but you're up and so am I. What's on your mind?"
+    2026-09-06T13:19:59.504Z r1a3d65c9ecaf user      harness                    'Went to sleep.'
+    2026-09-06T13:20:01.817Z r1a3d65c9ecaf assistant                            'SAY: STAY_SILENT'
+    2026-09-06T13:20:16.722Z rdc5da65d2879 user      harness                    'The proof was in three long slips. I had left them all together.'
+    2026-09-06T13:20:29.398Z rdc5da65d2879 assistant                            '[EMOTION:curious] [LOOK:ryan] Hmm — "three long slips" again, but I still don\'t know what they *are*'
+    2026-09-06T13:20:56.559Z rba25ab2f6ae8 user      harness                    "Yes, but that's just the beauty of her passion."
+    2026-09-06T13:21:06.547Z rba25ab2f6ae8 assistant                            'I hear you — yeah, there it is, that quality where the passion *is* the point, not a means to someth'
+    2026-09-06T13:21:30.139Z rd0c8b30739e0 user      harness                    'The letter ran as follows.'
+    2026-09-06T13:21:47.971Z rd0c8b30739e0 assistant                            "That's a fragment, not a sentence you'd finish out loud — the recall is showing me a clipped line fr"
+    2026-09-06T13:22:14.078Z r7003c34ea8fd user      harness                    'Seeing that I am so fine.'
+    2026-09-06T13:22:15.747Z r7003c34ea8fd assistant                            "[EMOTION:affectionate] I'm right here."
+    2026-09-06T13:22:16.732Z r2a699af82956 user      *** NOT ONE OF THE TEN *** 'I may as well go and visit the king.'
+    2026-09-06T13:22:21.758Z r2a699af82956 assistant                            ''
+    2026-09-06T13:22:31.950Z r245fb7a37433 user      harness                    'They asked him to come to see them in Chelsea and they spoke very tenderly of Hilda.'
+    2026-09-06T13:22:47.781Z r245fb7a37433 assistant                            "That's a gentle line — someone reaching across a distance, asking him to come sit with them, and the"
+    2026-09-06T13:23:16.762Z r9cb77591942f user      harness                    'In the silence, their dark fire kindled the dusk into a tawny glow.'
+    2026-09-06T13:24:10.999Z r9cb77591942f assistant                            'The user is sending a poetic line that seems to be from a novel or literary work. Let me think about'
+
+$ terminal runs rows for the fed runs (state, ttft_ms, total_ms, prompt, cached, completion, error):
+    r1fbbe00d101a ('FINAL', 365, 2160, 16175, 15680, 18, None)
+    r43b1cc52a53b ('FINAL', 367, 10778, 32370, 31360, 68, None)
+    r6ebd8a565c12 ('FINAL', 348, 11985, 32239, 31360, 77, None)
+    r1a3d65c9ecaf ('FINAL', 595, 2313, 15969, 15680, 9, None)
+    rdc5da65d2879 ('FINAL', 328, 12676, 32288, 31360, 73, None)
+    rba25ab2f6ae8 ('FINAL', 323, 9988, 32126, 31360, 63, None)
+    rd0c8b30739e0 ('FINAL', 310, 17832, 32098, 31360, 107, None)
+    r7003c34ea8fd ('FINAL', 334, 1668, 16127, 15680, 14, None)
+    r245fb7a37433 ('FINAL', 327, 15831, 32158, 31360, 98, None)
+    r9cb77591942f ('FINAL', 384, 54237, 32358, 31360, 331, None)
+
+$ any run in the window with no terminal row (a run that did not finish):
+    NONE -- every run in the window reached a terminal
+
+$ the paced arms' per-burst prefill, and the burst-1 / first-audio order:
+    r6ebd8a565c12  mode=first_clause_hold  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[16112, 16127]  wait_s=0.504  completion_tokens=77
+        prefill growth per burst: [15]  (burst 1 emitted ~15 tokens of reply)
+        turn_marks 2026-09-06T13:19:34.206Z anchor=attach: first_clause=1339.377 ms, first_audio=4722.319 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T13:19:33.824+00:00 ended 2026-09-06T13:19:38.671+00:00 completion=40 finish=tool_calls  started 5.104 s BEFORE first_audio
+        burst 2: started 2026-09-06T13:19:39.174+00:00 ended 2026-09-06T13:19:45.785+00:00 completion=37 finish=tool_calls  started 0.247 s AFTER first_audio
+        first_audio wall = 2026-09-06T13:19:38.928+00:00
+    r276294825990  mode=first_clause_hold  bursts=1  first_burst_tokens=24  prompt_tokens_per_burst=[15970]  wait_s=0.0  completion_tokens=31
+        turn_marks 2026-09-06T13:19:56.903Z anchor=attach: first_clause=354.528 ms, first_audio=3945.794 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T13:19:55.959+00:00 ended 2026-09-06T13:19:59.500+00:00 completion=31 finish=stop  started 4.889 s BEFORE first_audio
+        first_audio wall = 2026-09-06T13:20:00.848+00:00
+    r1a3d65c9ecaf  mode=first_clause_hold  bursts=1  first_burst_tokens=24  prompt_tokens_per_burst=[15969]  wait_s=0.0  completion_tokens=9
+        turn_marks 2026-09-06T13:20:00.371Z anchor=attach: first_clause=1448.621 ms, first_audio=2236.748 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T13:19:59.504+00:00 ended 2026-09-06T13:20:01.816+00:00 completion=9 finish=stop  started 3.103 s BEFORE first_audio
+        first_audio wall = 2026-09-06T13:20:02.607+00:00
+    rdc5da65d2879  mode=first_clause_hold  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[16124, 16164]  wait_s=0.753  completion_tokens=73
+        prefill growth per burst: [40]  (burst 1 emitted ~40 tokens of reply)
+        turn_marks 2026-09-06T13:20:17.752Z anchor=attach: first_clause=2008.055 ms, first_audio=3916.475 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T13:20:16.732+00:00 ended 2026-09-06T13:20:21.101+00:00 completion=40 finish=length  started 4.936 s BEFORE first_audio
+        burst 2: started 2026-09-06T13:20:21.855+00:00 ended 2026-09-06T13:20:29.398+00:00 completion=33 finish=stop  started 0.187 s AFTER first_audio
+        first_audio wall = 2026-09-06T13:20:21.668+00:00
+    rba25ab2f6ae8  mode=first_clause_hold  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[16043, 16083]  wait_s=0.0  completion_tokens=63
+        prefill growth per burst: [40]  (burst 1 emitted ~40 tokens of reply)
+        turn_marks 2026-09-06T13:20:56.961Z anchor=attach: first_clause=811.891 ms, first_audio=4538.235 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T13:20:56.587+00:00 ended 2026-09-06T13:21:01.946+00:00 completion=40 finish=length  started 4.912 s BEFORE first_audio
+        burst 2: started 2026-09-06T13:21:01.946+00:00 ended 2026-09-06T13:21:06.547+00:00 completion=23 finish=stop  started 0.447 s AFTER first_audio
+        first_audio wall = 2026-09-06T13:21:01.499+00:00
+    rd0c8b30739e0  mode=first_clause_hold  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[16029, 16069]  wait_s=0.252  completion_tokens=107
+        prefill growth per burst: [40]  (burst 1 emitted ~40 tokens of reply)
+        turn_marks 2026-09-06T13:21:30.503Z anchor=attach: first_clause=1242.357 ms, first_audio=4731.1 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T13:21:30.160+00:00 ended 2026-09-06T13:21:35.065+00:00 completion=40 finish=length  started 5.074 s BEFORE first_audio
+        burst 2: started 2026-09-06T13:21:35.317+00:00 ended 2026-09-06T13:21:47.970+00:00 completion=67 finish=stop  started 0.083 s AFTER first_audio
+        first_audio wall = 2026-09-06T13:21:35.234+00:00
+    r7003c34ea8fd  mode=first_clause_hold  bursts=1  first_burst_tokens=24  prompt_tokens_per_burst=[16127]  wait_s=0.0  completion_tokens=14
+        turn_marks 2026-09-06T13:22:15.186Z anchor=attach: first_clause=452.177 ms, first_audio=1243.123 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T13:22:14.086+00:00 ended 2026-09-06T13:22:15.746+00:00 completion=14 finish=stop  started 2.342 s BEFORE first_audio
+        first_audio wall = 2026-09-06T13:22:16.429+00:00
+    r2a699af82956  mode=first_clause_hold  bursts=1  first_burst_tokens=24  prompt_tokens_per_burst=[16144]  wait_s=0.0  completion_tokens=40
+        burst 1: started 2026-09-06T13:22:16.753+00:00 ended 2026-09-06T13:22:21.758+00:00 completion=40 finish=tool_calls
+    r245fb7a37433  mode=first_clause_hold  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[16059, 16099]  wait_s=0.0  completion_tokens=98
+        prefill growth per burst: [40]  (burst 1 emitted ~40 tokens of reply)
+        turn_marks 2026-09-06T13:22:32.329Z anchor=attach: first_clause=1036.085 ms, first_audio=4751.177 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T13:22:31.984+00:00 ended 2026-09-06T13:22:37.111+00:00 completion=40 finish=length  started 5.096 s BEFORE first_audio
+        burst 2: started 2026-09-06T13:22:37.110+00:00 ended 2026-09-06T13:22:47.780+00:00 completion=58 finish=stop  started 0.031 s AFTER first_audio
+        first_audio wall = 2026-09-06T13:22:37.080+00:00
+    r9cb77591942f  mode=first_clause_hold  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[16159, 16199]  wait_s=0.502  completion_tokens=331
+        prefill growth per burst: [40]  (burst 1 emitted ~40 tokens of reply)
+        turn_marks 2026-09-06T13:23:17.203Z anchor=attach: first_clause=1426.639 ms, first_audio=4686.023 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T13:23:16.793+00:00 ended 2026-09-06T13:23:21.516+00:00 completion=40 finish=length  started 5.095 s BEFORE first_audio
+        burst 2: started 2026-09-06T13:23:22.018+00:00 ended 2026-09-06T13:24:10.998+00:00 completion=291 finish=stop  started 0.129 s AFTER first_audio
+        first_audio wall = 2026-09-06T13:23:21.889+00:00

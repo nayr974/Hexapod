@@ -1,0 +1,10 @@
+# one_turn.py step 2: the throwaway turn, the 0-uncached-prefix check (blocks EMPTY, before the fixture)
+$ date -u -> 2026-09-06T13:03:33Z
+connect ws://127.0.0.1:18792/robot?session=partf-probe&token=<masked>
+text: 'Say hello in one short sentence.'
+   0.049s  user_message_ack run=r0753bf88445e
+   0.529s  run_state state=final reason=''
+reply (13 chars): 'Good morning!'
+runs row: state=FINAL prompt_tokens=15852 cached_tokens=15680 uncached=172 completion=4 ttft_ms=230 total_ms=516
+runs.gate: 'presence:no-perception rest:awake floor:solo'
+ledger recall: {"chars": 267, "deadline_s": 0.4, "embed_ms": 15.375, "event": "recall", "hits": 2, "legs": ["vec", "turns_fts", "ledger_fts"], "query_ms": 0.988, "reason": "", "run_id": "r0753bf88445e", "session_id": "partf-probe", "total_ms": 16.363, "truncated": false}

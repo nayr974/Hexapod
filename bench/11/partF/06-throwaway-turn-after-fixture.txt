@@ -1,0 +1,10 @@
+# one_turn.py step 3: the same turn again, blocks POPULATED (after the fixture)
+$ date -u -> 2026-09-06T13:04:01Z
+connect ws://127.0.0.1:18792/robot?session=partf-probe&token=<masked>
+text: 'Say hello in one short sentence.'
+   1.014s  user_message_ack run=r85e176380e83
+   2.638s  run_state state=final reason=''
+reply (42 chars): "[EMOTION:happy] Hey Ryan, you're up early."
+runs row: state=FINAL prompt_tokens=16062 cached_tokens=15680 uncached=382 completion=15 ttft_ms=302 total_ms=1622
+runs.gate: 'presence:present rest:awake floor:shadow:margin:ambient'
+ledger recall: {"chars": 264, "deadline_s": 0.4, "embed_ms": 20.984, "event": "recall", "hits": 2, "legs": ["vec", "turns_fts", "ledger_fts"], "query_ms": 2.973, "reason": "", "run_id": "r85e176380e83", "session_id": "partf-probe", "total_ms": 23.957, "truncated": false}

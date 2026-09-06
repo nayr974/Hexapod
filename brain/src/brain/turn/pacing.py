@@ -27,6 +27,29 @@ no state machine:
      burst 2 on it is `paced` exactly. The mode exists because the opening
      clause is the whole of the robot's first-audio latency: everything after
      it can be decoded while the Pi is already talking.
+   * `first_clause_hold` -- task 11 Part F, the planning peer's mode, and the
+     only one that is not a burst loop. **Exactly two requests.** Request 1 is
+     one short burst (`BRAIN_PACING_BURST_TOKENS`, 40) cut post-hoc at the
+     first clause boundary; decode is then HELD until the voice gateway marks
+     the first audio chunk sent, with a safety cap
+     (`BRAIN_FIRST_CLAUSE_HOLD_MAX_S`, 4 s); then request 2 runs to the end of
+     the reply cap in one go, with no pacing after it. It is `paced_first_clause`
+     with the buffer loop deleted: the same first-audio win, none of the
+     per-burst re-prefill that task 10's addendum priced ("the cache holds, but
+     in blocks").
+
+     **Why the cut is post-hoc and not a stop string.** vLLM 0.28.0 accepts
+     both `stop` and the `min_tokens` extra (verified against this box's
+     `/openapi.json`, task 11 Part F), but neither can express the boundary
+     the *speaker* uses: `ClauseCutter._first_boundary` takes a clause mark
+     only after `FIRST_CUT_MIN_WORDS` = 8 words and only when whitespace
+     follows it, and `min_tokens` masks EOS and `stop_token_ids` -- not stop
+     strings -- so a `,` two tokens in would still end request 1. A stop
+     string is also removed from the output unless `include_stop_str_in_output`
+     is set, which would hand the TTS a clause with its punctuation missing.
+     So request 1 is a plain 40-token burst and `cut_at_first_clause` decides
+     where the clause ended, which is the same rule, in the same module, as
+     the speaker's own first cut.
 2. **`SpeechProgress`** -- the "unspoken text buffer" as a number the run
    engine can read. Task D's threshold is "6 s of speech at the measured
    15 chars/s", and the only honest way to know how much speech is still
@@ -57,10 +80,12 @@ it removes the deadlock by removing the pacing.
 **Degrading to continuous.** A brain with no voice socket attached -- a
 text-only `/robot` turn, the conformance client, the prefix warm -- has no
 `SpeechProgress` for its session, so there is nothing to pace against.
-`paced` in that case *is* `off`: the engine takes the continuous path. That
-is deliberate. Pacing exists to stop the reply outrunning the speaker; with
-no speaker there is nothing to outrun, and a turn that waited on a buffer
-that never drains would simply hang.
+`paced` in that case *is* `off`: the engine takes the continuous path, and so
+does `first_clause_hold` -- a hold on an audio frame nobody is going to send
+would be a 4-second pause in front of nothing. That is deliberate. Pacing
+exists to stop the reply outrunning the speaker; with no speaker there is
+nothing to outrun, and a turn that waited on a buffer that never drains would
+simply hang.
 
 **What the voice gateway calls** (task 10 Part C.2 / D; the hook ships here so
 the wiring stays small):
@@ -108,6 +133,11 @@ __all__ = [
     "DEFAULT_BURST_TOKENS",
     "DEFAULT_CHARS_PER_S",
     "DEFAULT_FIRST_BURST_TOKENS",
+    "DEFAULT_HOLD_MAX_S",
+    "HOLD_RELEASE_AUDIO",
+    "HOLD_RELEASE_CAP",
+    "HOLD_RELEASE_NO_SESSION",
+    "MODE_FIRST_CLAUSE_HOLD",
     "MODE_OFF",
     "MODE_PACED",
     "MODE_PACED_FIRST_CLAUSE",
@@ -126,8 +156,19 @@ MODE_PACED = "paced"
 #: burst 2 waits for the first audio frame to have been sent, rather than for
 #: the unspoken buffer. Everything after burst 2 is `paced` exactly.
 MODE_PACED_FIRST_CLAUSE = "paced_first_clause"
+#: Task 11 Part F: one clause, a hold on first audio, one continuation. Two
+#: requests and no buffer loop. `engine._stream_first_clause_hold`.
+MODE_FIRST_CLAUSE_HOLD = "first_clause_hold"
 #: The two modes that take the burst loop, in the order they were added.
+#: `first_clause_hold` is NOT one of them: it has its own path.
 PACED_MODES = (MODE_PACED, MODE_PACED_FIRST_CLAUSE)
+#: Every value `BRAIN_DECODE_PACING` accepts. Anything else reads as `off`.
+MODES = (MODE_OFF, *PACED_MODES, MODE_FIRST_CLAUSE_HOLD)
+
+#: Why the `first_clause_hold` hold ended, on the ledger row.
+HOLD_RELEASE_AUDIO = "audio_sent"
+HOLD_RELEASE_CAP = "cap"
+HOLD_RELEASE_NO_SESSION = "no_session"
 
 #: "about one sentence" (task 10 Part D). Qwen3 averages a little over two
 #: characters a token in English prose, so 40 tokens is ~90 characters, which
@@ -143,6 +184,12 @@ DEFAULT_CHARS_PER_S = 15.0
 #: carried -- and it is extended once, up to `burst_tokens` in total, when the
 #: model has not reached a boundary yet.
 DEFAULT_FIRST_BURST_TOKENS = 24
+#: `first_clause_hold`: the longest decode is held waiting for the first audio
+#: chunk. The hold exists to keep the opening clause's TTS off the engine, and
+#: task 10 measured the driven first chunk at 2.1 s (Part A), so 4 s is "the
+#: speaker had every chance and something is wrong". A cap that is reached is
+#: recorded (`hold_release: cap`), never silent.
+DEFAULT_HOLD_MAX_S = 4.0
 
 
 def _flag_int(value: str | None, default: int) -> int:
@@ -169,6 +216,8 @@ class PacingConfig:
     chars_per_s: float = DEFAULT_CHARS_PER_S
     #: `paced_first_clause` only: the opening burst's ceiling.
     first_burst_tokens: int = DEFAULT_FIRST_BURST_TOKENS
+    #: `first_clause_hold` only: the safety cap on the hold.
+    hold_max_s: float = DEFAULT_HOLD_MAX_S
 
     @property
     def paced(self) -> bool:
@@ -180,11 +229,16 @@ class PacingConfig:
         """`paced_first_clause`: a short opening burst, then first audio."""
         return self.mode == MODE_PACED_FIRST_CLAUSE
 
+    @property
+    def hold(self) -> bool:
+        """`first_clause_hold`: one clause, a hold, one continuation."""
+        return self.mode == MODE_FIRST_CLAUSE_HOLD
+
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> PacingConfig:
         get = (os.environ if env is None else env).get
         mode = (get("BRAIN_DECODE_PACING") or MODE_OFF).strip().lower()
-        if mode not in (MODE_OFF, *PACED_MODES):
+        if mode not in MODES:
             # An unknown value is `off`: a typo in the env file must not turn
             # an experiment on in front of a person.
             mode = MODE_OFF
@@ -198,6 +252,9 @@ class PacingConfig:
             first_burst_tokens=max(
                 1,
                 _flag_int(get("BRAIN_PACING_FIRST_BURST_TOKENS"), DEFAULT_FIRST_BURST_TOKENS),
+            ),
+            hold_max_s=max(
+                0.0, _flag_float(get("BRAIN_FIRST_CLAUSE_HOLD_MAX_S"), DEFAULT_HOLD_MAX_S)
             ),
         )
 
@@ -239,9 +296,10 @@ class SpeechProgress:
     def note_first_audio_sent(self) -> None:
         """The turn's first PCM frame has gone down the socket.
 
-        `paced_first_clause` holds burst 2 on exactly this and nothing else:
-        the point of the mode is that the opening clause is *audible* before
-        the rest of the reply is asked for. The voice session marks it where
+        `paced_first_clause` holds burst 2 on exactly this and nothing else,
+        and `first_clause_hold` holds its single continuation on it: the point
+        of both modes is that the opening clause is *audible* before the rest
+        of the reply is asked for. The voice session marks it where
         it marks `first_audio` (`gateway_voice/session.py:_begin_audio`), which
         is the `audio.start` that precedes the first frame.
         """

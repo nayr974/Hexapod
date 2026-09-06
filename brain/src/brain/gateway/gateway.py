@@ -27,6 +27,7 @@ from typing import Any
 
 import httpx
 
+from .embed import EMBED_DIM, Embedder, default_embedder
 from .errors import (
     BadJson,
     DeadlineExceeded,
@@ -177,6 +178,49 @@ class _ToolCalls:
         return out
 
 
+class _EmbedCall:
+    """Timing and accounting for one `embed` call; one ledger row, like the rest.
+
+    The three engine methods share `_Call`, which reads its header fields off a
+    request dataclass. `embed` has no request object and no tier, so it carries
+    its own: `tier` is the literal "embed", `prompt_tokens` is the WordPiece
+    count the embedder fed the model, and `completion_tokens` is the number of
+    vectors returned -- the only two counts the call has.
+    """
+
+    __slots__ = ("priority", "deadline_s", "tags", "n", "t0", "tokens", "finish")
+
+    def __init__(
+        self, priority: int, deadline_s: float | None, tags: dict[str, str], n: int
+    ) -> None:
+        self.priority = priority
+        self.deadline_s = deadline_s
+        self.tags = tags
+        self.n = n
+        self.t0 = time.monotonic()
+        self.tokens: int | None = None
+        self.finish: str | None = None
+
+    def row(self, error: BaseException | None) -> LedgerRow:
+        return LedgerRow(
+            ts=_now_iso(),
+            method="embed",
+            tier="embed",
+            priority=self.priority,
+            prefix_id=None,
+            deadline_s=self.deadline_s,
+            ttft_ms=None,
+            total_ms=round((time.monotonic() - self.t0) * 1000, 3),
+            prompt_tokens=self.tokens,
+            cached_tokens=None,
+            completion_tokens=self.n,
+            finish_reason=self.finish,
+            error=None if error is None else type(error).__name__,
+            error_message=None if error is None else str(error)[:BODY_SNIPPET],
+            tags=dict(self.tags),
+        )
+
+
 class ModelGateway:
     """One client, two tiers. See the module docstring for the contract."""
 
@@ -186,11 +230,13 @@ class ModelGateway:
         *,
         ledger: LedgerSink | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
+        embedder: Embedder | None = None,
     ) -> None:
         self.config = config or GatewayConfig.default()
         self.ledger: LedgerSink = ledger if ledger is not None else InMemoryLedger()
         self._transport = transport
         self._clients: dict[str, httpx.AsyncClient] = {}
+        self._embedder = embedder
 
     # ---- lifecycle -----------------------------------------------------
 
@@ -345,6 +391,76 @@ class ModelGateway:
         if not isinstance(parsed, dict):
             raise BadJson(f"tier {req.tier}: reply is JSON but not an object", raw=raw)
         return parsed
+
+    # ---- the embed path (in process, not an engine call) ----------------
+
+    @property
+    def embedder(self) -> Embedder:
+        """The in-process embedder. Built on first use; see `embed`."""
+        if self._embedder is None:
+            self._embedder = default_embedder()
+        return self._embedder
+
+    async def embed(
+        self,
+        texts: Sequence[str],
+        *,
+        query: bool = False,
+        deadline_s: float | None = None,
+        priority: int = 1,
+        tags: Mapping[str, str] | None = None,
+    ) -> list[list[float]]:
+        """One 384-float unit vector per text, in order. No engine is called.
+
+        `docs/contracts/model-gateway.md`, "The embed path": bge-small is 133 MB
+        of ONNX on the CPU provider and a query costs about 3 ms, so it runs in
+        this process rather than on a tier whose whole job is the spoken turn.
+        It is here, behind the same object, because everything that reaches a
+        model in this brain goes through the gateway and writes one `ledger`
+        row -- the row's `tier` is the literal `"embed"`, a value no engine tier
+        can take.
+
+        The work is CPU-bound and blocking, so it runs on a worker thread: the
+        turn engine calls this from the event loop and the loop keeps serving
+        the body's websocket while it runs. `deadline_s` is enforced the only
+        way a thread allows -- the *caller* stops waiting and `DeadlineExceeded`
+        is raised; the thread finishes its batch and its result is dropped.
+        Recall's answer to that is the contract's: "proceed without".
+        """
+        items = list(texts)
+        embedder = self.embedder
+        call = _EmbedCall(priority, deadline_s, dict(tags or {}), len(items))
+        error: BaseException | None = None
+        try:
+            if not items:
+                return []
+            vectors = await asyncio.wait_for(
+                asyncio.to_thread(embedder.encode, items, query=query), deadline_s
+            )
+            call.tokens = getattr(embedder, "count_tokens", lambda: None)()
+            for vector in vectors:
+                if len(vector) != EMBED_DIM:
+                    raise EngineError(
+                        f"embedder returned {len(vector)} floats, not {EMBED_DIM}",
+                        tier="embed",
+                        status_code=0,
+                        body="",
+                    )
+            call.finish = "stop"
+            return vectors
+        except TimeoutError as exc:
+            error = DeadlineExceeded(
+                f"embed: deadline of {deadline_s} s passed", tier="embed", deadline_s=deadline_s
+            )
+            raise error from exc
+        except GatewayError as exc:
+            error = exc
+            raise
+        except BaseException as exc:
+            error = exc
+            raise
+        finally:
+            write_row(self.ledger, call.row(error))
 
     # ---- the one non-streaming round trip -------------------------------
 

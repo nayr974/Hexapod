@@ -1,0 +1,97 @@
+Task 11 Part A, arm 3: the full driven path, stub run engine, Tier A idle
+
+gx10-1 (DGX OS, Ubuntu 24.04 arm64, NVIDIA GB10), 2026-09-06, 12:21:00-12:22:03 UTC.
+kernel 6.17.0-1032-nvidia, driver 580.173.02.
+TTS: container `qwen3-tts-vc`, image `faster-qwen3-tts-dgx-spark:local-u026`,
+started 2026-09-06T09:10:23Z, 127.0.0.1:8013 -> 8000/tcp,
+/health {"status":"ok","model_loaded":true}. Voice `ref_voice` from
+deploy/tts-qwen3-vc/voices.json: chunk_size 8, seed 1234,
+speaker_embeddings /config/speakers/ref_voice.pt (a PRECOMPUTED file).
+Tier A: vLLM 0.28.0 on :8000, served model `tier-a`
+(unsloth/Qwen3.8-27B-NVFP4), IDLE (no request in flight; the only GPU work in this window is the TTS container's own).
+1 Hz sampler alongside: bench/02/gpu_sample.sh -> bench/11/partA/gpu.csv
+(started 11:54:04Z, pid 363760, stopped 12:27:00Z).
+
+Clauses: the 9 first clauses task 10's `paced_first_clause` arm spoke,
+derived by bench/11/partA/clauses.py from that arm's own store snapshot and
+its own run ids, through the gateway's own strip + cutter. The list is
+bench/11/partA/clauses.json. This arm sends each clause ONCE, carrying the
+`instruct` the reply's own `[EMOTION:x]` tag armed (six of the nine have one,
+three have none) -- because here the gateway derives it, as it does in
+service. Arms 1 and 2 send both forms of every clause; the with/without
+comparison lives there.
+
+WHAT THIS IS. `bench/11/partA/arm34.py --arm 3`. The wiring is the C.2
+contract fixtures' own (`tests/contract/test_voice_protocol_v1.py`): a real
+`FastAPI` app with the real `mount_voice`, a real WebSocket through Starlette's
+`TestClient`, a `Hub`, and the Pi's two halves played by the harness -- a
+`POST /test/chat-send` that runs `engine.submit` on the server's loop exactly
+as `brain/body/server.py`'s dispatcher does, and a socket that sends one
+`{"type":"tts","driven":true}` and then reads and times every frame.
+
+Two substitutions, both named in the brief:
+
+  * the TTS double is replaced by the REAL `Qwen3TtsEngine` against
+    127.0.0.1:8013, one instance for the whole arm (so the connection pool is
+    warm from the second clause on, as it is in service);
+  * the run engine is a STUB (`OneClauseEngine`) that acks and emits ONE
+    delta -- the shortest prefix of the arm's own reply that makes the
+    gateway's cutter cut -- and then stops. No terminal, no second clause, so
+    the only thing between the cut and the first PCM frame is the gateway.
+
+`brain.service` was NOT restarted, NOT reconfigured and NOT contacted; nothing
+here binds a port (the ASGI app is driven in-process) so 18800/18792 are
+untouched. Part F owns the restart.
+
+FINE-GRAINED TIMESTAMPS. Installed as wrappers at run time, not as edits to
+brain/: `VoiceSession._speak_clause` (the cut, where `first_clause` is
+stamped), `._enqueue` (the queue), `._speak` (the worker), `._begin_audio`
+(where `first_audio` is stamped), `._send_frames`, and `Qwen3TtsEngine.stream`
+(the adapter call and its first yielded chunk). The client's own receipt of the
+first binary frame is timed from the socket.
+
+Between clauses the harness waits 8.0 s: the client stops reading at the first
+PCM frame, so the abandoned clause is still being synthesised inside the
+container and a shorter settle contends with the next request (seen: with a
+0.3-4.0 s settle, one clause read 2.2-2.6 s while every other read ~0.57 s;
+at 8.0 s the spread closes to 552-585 ms). That artefact is the harness's, not
+the gateway's.
+
+COMMAND
+  export PATH=$HOME/.local/bin:$PATH
+  uv run python -u bench/11/partA/arm34.py --arm 3 --reps 1
+
+RESULT: the clause cut -> the first chunk sent to the Pi
+  all         n= 9  p50=   563.0 ms  min=   552.4  max=   585.3
+  instruct    n= 6  p50=   562.5 ms  min=   552.4  max=   585.3
+  no instruct n= 3  p50=   577.4 ms  min=   558.9  max=   581.2
+
+EVERY HOP, p50 over the nine clauses
+  chat.send -> the clause cut (_speak_clause)  p50      0.8 ms   min      0.4   max      1.2
+  the cut -> queued (_enqueue returns)         p50      0.0 ms   min      0.0   max      0.0
+  queued -> the worker picked it up (_speak)   p50      0.0 ms   min      0.0   max      0.0
+  worker -> Qwen3TtsEngine.stream() called     p50      0.0 ms   min      0.0   max      0.0
+  stream() -> first PCM chunk from :8013       p50    563.0 ms   min    552.3   max    585.3
+  first chunk -> _begin_audio (first_audio)    p50      0.0 ms   min      0.0   max      0.0
+  THE CUT -> first_audio  (the mark pair)      p50    563.0 ms   min    552.4   max    585.3
+  THE CUT -> the client's first PCM frame      p50    564.0 ms   min    553.0   max    585.7
+
+READ THAT COLUMN. Everything the gateway itself does between the cut and the
+audio -- shape the text, size the pause, put the item on the queue, wake the
+worker, spawn the clause task, call the adapter, and turn the first chunk into
+`audio.start` -- adds up to 0.1 ms at the p50 and 1.0 ms including the
+WebSocket write of the first frame. The other 563.0 ms is the container.
+
+PER CLAUSE
+mode   cut->audio    adapter    chars  clause
+plain       577.4      577.4       34  "No, I'm not your mother or father,"
+instr       560.4      560.3       66  "I'm not going to do that, I'm a robot and I don't ha"
+instr       563.0      563.0       60  'Hmm, that sentence sounds like it was pulled out of '
+plain       581.2      581.2       10  'Hmm, okay.'
+plain       558.9      558.9       46  "The presence line says no one's actually here,"
+instr       585.3      585.3       42  "Yeah, that's the thing that makes it real."
+instr       570.4      570.4        2  'I…'
+instr       561.9      561.9       46  "I'm not sure what that sentence is getting at,"
+instr       552.4      552.3       18  'Hey, you’re there.'
+
+JSON: bench/11/partA/arm3.json

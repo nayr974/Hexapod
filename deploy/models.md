@@ -58,6 +58,7 @@ starting it beside a still-loading Tier A.
 | 4b | *(same unit — the runtime, not a model)* NeMo-Speech.cpp 0.1.0 install tree | tag `v0.1.0` = `4f9676226f667d14608487df744f375db87127f8` | 18 regular files locked under label `stt-runtime`: `bin/nemo-speech` **`82a7178c2370995b57e9ced2cf8456d4ad6e48f68934839d844c1d4b95a11bbc`** (1,544,248 B); `lib/libnemo_speech_asr.so` **`41631b200b276079603e9b29e83edfe09832e5957a5220b7bf70af9f5d2bcfed`**; `lib/libnemo_speech_asr_c.so.1` **`7b33ebf0c8feb5679ba727b22f980bb7afb0b703f55736c6b06cb9f1eed802f6`** (the C ABI task 04 bound); `lib/libggml-cuda.so.0.12.0` **`748470b6102bf869f2c174e9448d54f90d1ddd8caff35dbfd16c4a5c83dfbbf7`** (76,971,360 B, 92 % of the tree); `lib/libggml.so.0.12.0` **`b778f1b5fbfaf058952bde320122cd1b1cd9f2684b7338bc16428418138739fa`**; `lib/libggml-base.so.0.12.0` **`d516ea892cf6789f20bb93e3ac786ea64dbde8adcf0f077b5ab5b61f3ae2a708`**; `lib/libggml-cpu.so.0.12.0` **`b583dcd413982b27c96f45637389a524f8fb0cc84af81b54b716a1f70736fb9c`**; `lib/libllama.so.0.0.0` **`82625ba39c005f946f29fe264cf60c65f2e367e981789f2a9df937de32599a75`**; `lib/libcudart.so.13` **`edad5240df2253b1ea17b66cce62c9fe76110c86a921a78e9996e4f17cd56afc`**; `lib/libcublas.so.13` **`4573eddb260690362ac6db6ac9694e706a0b5805aab1ac13929907787151ff50`** (NVIDIA's cuBLAS *shim*, not cuBLAS — `BUILD.md` §1.2); `lib/libnemo_speech_tts.so.1` **`9f208a786b12236c5d7183461f566f5d8bca6ecbcbc929b26a11fa11aa20d51b`**; `lib/libnemo_speech_nmt.so` **`986f85e0c50e5c781d1ee48c0615e9ff2a42e9cae4a433145bbafcd188780ec5`**; `lib/libnemo_speech_nmt_c.so.1` **`c90d39569d73cd6479fef64e0527825d1efa20b5a51bffe52afbfe11454b89ab`**; `lib/libstdc++.so.6` **`d5106b70d2682294dee634486749ee06cf24ac830190996dcab95a246ebc152b`**; `lib/libgcc_s.so.1` **`42e40b1edf78999d41d763cb169c70b563e8b5dbc665e072380f96832ad4a407`**; `lib/libgomp.so.1` **`77ecc1d6ec640f5c148cc18cdc2dd399346dff100e6f0b3bb7673176e60e7771`**; `lib/libatomic.so.1` **`7107aedf71161e1f80e26d1868a3172ede38fbb468208e594cc09e1ee276e4cd`**; `share/nemo-speech/model-index.json` **`97c5528753dfc54aaf42a6ed71ffa3a3761c7525c9f93498802ec8d448662d91`** (7,197 B, the pinned repo/revision/sha index `pull` reads) — all computed in **task 09** | **87 MB** on disk, 68 files in the tree | **Apache-2.0** (`share/licenses/nemo-speech/LICENSE`); third-party notices cover ggml (MIT), llama.cpp (MIT), sentencepiece, **cpp-httplib (MIT)** — which is the HTTP/WebSocket server this unit runs — miniaudio, the CUDA runtime redistributable and the GCC runtime | *see row 4* | *n/a* | *n/a* | `bench/04/engines/nemo_speech/BUILD.md` §1; hashes computed 2026-09-06 in task 09 |
 | 4c | *(same unit — NOT loaded; locked `opt`)* `nvidia/parakeet-tdt-0.6b-v3` | `541d1f99c6b0c3cd0b11a95167540bb8edefd82b` | `parakeet-tdt-0.6b-v3.q8_0.gguf`, 713,975,456 B — sha256 **`e3880d0aaaaf2c308ea2c35016b2b895c423eb3fda924c1b463d1c19b7f4d32e`** — recorded in **task 04** §2 | **713,975,456 B = 681 MiB** on disk | **CC-BY-4.0** | *see row 4* | *n/a* | *n/a* | `bench/04/engines/nemo_speech/BUILD.md` §2, §5.2 |
 | 5 | **Voice-gateway VAD** — `deploy/brain.service`, the Silero v5 speech detector the gateway runs on the up-path | *(no HF repo — extracted from PyPI `silero_vad` **5.1.2**)* | wheel `silero_vad-5.1.2-py3-none-any.whl`, sha256 **`93b41953d7774b165407fda6b533c119c5803864e367d5034dc626c82cfdf661`** | `silero_vad.onnx`, 2,327,524 B — sha256 **`2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f`** — computed in **task 09** (`docs/results/09-voice-gateway-and-robot-deploy.md` Part C), re-verified when this row was added | **2,327,524 B = 2.22 MiB** on disk, `/home/ryan/build/silero-vad/` | **MIT** (silero-vad, `snakers4/silero-vad`) | **CPU `onnxruntime` 1.29.0**, the aarch64 PyPI wheel in the brain's own venv (`brain/pyproject.toml`), 1 intra-op thread. **No torch**: the `silero-vad` package hard-depends on `torch>=1.12` and `torchaudio>=0.12`, so only the model file was taken out of its wheel — see the note below | *n/a* (in-process, inside `brain.service`) | Host only; one ONNX session, `input:[1,576]` / `state:[2,1,128]` / `sr` int64. No device memory | `docs/results/09-voice-gateway-and-robot-deploy.md` Part C, "Dependencies added"; `docs/rules/voice-gateway.md` §3; `brain/src/brain/gateway_voice/vad.py` |
+| 6 | **Recall embedder** — `deploy/brain.service`, the sentence embedder the brain's recall path runs in process | `BAAI/bge-small-en-v1.5` | `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a` | the repo's own **`onnx/model.onnx`**, 133,093,490 B — sha256 **`828e1496d7fabb79cfa4dcd84fa38625c0d3d21da474a00f08db0f559940cf35`** (equal to the LFS oid the Hub reports for this revision, so the download is verified against the Hub's own record); `tokenizer.json`, 711,396 B — **`d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66`**; `config.json`, 743 B — **`094f8e891b932f2000c92cfc663bac4c62069f5d8af5b5278c4306aef3084750`**; `tokenizer_config.json`, 366 B — **`9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3`**; `special_tokens_map.json`, 125 B — **`b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3`**; `1_Pooling/config.json`, 190 B — **`d1caf60c96f5fba2157c0c26b76d80818fad6cf0b8eb5e73ec372ff9818eba5c`** — all six computed in **task 11 Part C** (`bench/11/partC/MODELS-NOTE.md`) | **133,806,692 B = 128 MiB** on disk, `~/.cache/huggingface/hub/models--BAAI--bge-small-en-v1.5` — six files, no torch weights and no `vocab.txt` | **MIT** (the repo's `license: mit` card tag) | **CPU `onnxruntime` 1.29.0**, the aarch64 PyPI wheel already in the brain's own venv, 2 intra-op / 1 inter-op thread, plus `tokenizers` 0.23.2 for the WordPiece. **No torch, no sentence-transformers, no optimum, no ONNX export**: the repo ships its own `onnx/model.onnx`. Loaded **in the brain process** by `brain.gateway.embed.BgeSmallEmbedder` and reached through `ModelGateway.embed`, whose `ledger` rows carry `tier` = the literal `embed` | *n/a* (in-process, inside `brain.service`; no unit, no port) | Host only, **no device memory**. Loads in **171–187 ms** once at brain start; **~5.8 ms p50 / 6.2 ms p95** per spoken-length query. CLS pooling then L2 normalise, 384 floats, which is exactly what the store's `embeddings` table declares (`FLOAT[384] distance_metric=cosine`) | `docs/results/11-brain-slice-2.md` Part C; `bench/11/partC/MODELS-NOTE.md`; `bench/11/partC/recall-timing.txt` |
 
 ### Note on row 3b
 
@@ -175,6 +176,45 @@ VAD speech-end path, is the one that fires on every normal turn (task 09 Part
 C's smoke: reason `silence:0.35`, three runs of three). A silent downgrade
 from "0.35 s to `final`" to "2.0 s fallback" is exactly what a lock is for, so
 a miss is an error here, not a warning.
+
+### Note on row 6
+
+**Nothing serves this model.** It is not a unit, it has no port and it takes
+no GPU memory: `brain.gateway.embed.BgeSmallEmbedder` builds one
+`onnxruntime` session on the CPU provider inside `brain.service` and
+`ModelGateway.embed` calls it on a worker thread, so the body's websocket
+keeps being served for the ~6 ms it takes. Every call still writes one
+`ledger` row, with `tier` = the literal `embed` — a value no engine tier can
+take — so the embed path is priced in the same table as the two LLM tiers
+(`docs/contracts/model-gateway.md`, "The embed path").
+
+**133 MB, not the ~30 MB the task 11 brief expected.** 30 MB is bge-small's
+*int8 quantised* ONNX, which BAAI's own repo does not carry — only community
+mirrors do (`Xenova/bge-small-en-v1.5`). Task 11 Part C took the fp32 file
+from the model's own repo instead: it is the model the card and the MTEB
+numbers describe, it needs no second publisher to trust, and it costs ~6 ms,
+which is 1.5 % of recall's 0.4 s budget with 340 ms of headroom at 50,000
+rows (`bench/11/partC/recall-timing.txt`). `BgeSmallEmbedder` takes a
+`model_dir=` if the quantised build is ever wanted.
+
+**Only six files were downloaded**, which is why the snapshot is 128 MiB and
+not the ~380 MiB a full clone would be: `pytorch_model.bin`,
+`model.safetensors`, `vocab.txt`, `README.md`, `modules.json`,
+`sentence_bert_config.json` and `config_sentence_transformers.json` are *not*
+here. Nothing in the brain loads torch weights and `tokenizer.json` is
+self-contained. `bench/11/partC/fetch_bge_small.py` fetches exactly those six
+into the standard HF cache layout with stdlib `urllib` (no
+`huggingface_hub` call), and re-running it is a no-op when they are present.
+
+**Why `req` when a miss degrades rather than crashes** — the same reasoning as
+row 5. `brain.service` runs no `check-models.sh` barrier, so this row cannot
+stop a boot. With the snapshot missing the brain logs a WARNING and falls back
+to `brain.gateway.embed.HashEmbedder`, a deterministic vector from the text's
+own bytes that is **not a semantic model**; recall's two FTS5 legs still work
+and the turn still goes out ("recall is garnish",
+`docs/rules/brain-core.md` section 11). `/health` reports it —
+`recall.available: false`, `recall.model: "hash"` — because a silent downgrade
+from retrieval to word-hashing is exactly what a lock is for.
 
 ## The TTS reference voice
 
@@ -317,6 +357,22 @@ other unit has because every other engine runs out of a venv or a container.
       "recorded_sha256": {
         "model.safetensors": "38fc7fc51c5e776e840414b6fd443962e9411b9654888fd7913e4da643cb857c",
         "speech_tokenizer/model.safetensors": "836b7b357f5ea43e889936a3709af68dfe3751881acefe4ecf0dbd30ba571258"
+      }
+    },
+    {
+      "label": "embed-bge-small",
+      "unit": "deploy/brain.service",
+      "repo": "BAAI/bge-small-en-v1.5",
+      "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+      "required": true,
+      "note": "row 6; the recall embedder, loaded IN the brain process by brain.gateway.embed.BgeSmallEmbedder on onnxruntime's CPU provider. No unit, no port, no GPU memory, and no HF_HOME on any ExecStart line: the path is resolved from the default cache root by brain/src/brain/gateway/embed.py's snapshot_dir(), which is the same layout HF uses and the same one every other model here sits in. Only six files were downloaded (no torch weights, no vocab.txt), so the snapshot IS the file list. A miss degrades to HashEmbedder with a warning rather than crashing, and is reported on /health; it is locked `req` for the same reason row 5 is.",
+      "recorded_sha256": {
+        "1_Pooling/config.json": "d1caf60c96f5fba2157c0c26b76d80818fad6cf0b8eb5e73ec372ff9818eba5c",
+        "config.json": "094f8e891b932f2000c92cfc663bac4c62069f5d8af5b5278c4306aef3084750",
+        "onnx/model.onnx": "828e1496d7fabb79cfa4dcd84fa38625c0d3d21da474a00f08db0f559940cf35",
+        "special_tokens_map.json": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3",
+        "tokenizer.json": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+        "tokenizer_config.json": "9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3"
       }
     },
     {

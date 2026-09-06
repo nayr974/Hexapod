@@ -1,0 +1,70 @@
+Task 11 Part A, arm 1: the task 05/06 harness against the container directly
+
+gx10-1 (DGX OS, Ubuntu 24.04 arm64, NVIDIA GB10), 2026-09-06, 12:18:44-12:19:32 UTC.
+kernel 6.17.0-1032-nvidia, driver 580.173.02.
+TTS: container `qwen3-tts-vc`, image `faster-qwen3-tts-dgx-spark:local-u026`,
+started 2026-09-06T09:10:23Z, 127.0.0.1:8013 -> 8000/tcp,
+/health {"status":"ok","model_loaded":true}. Voice `ref_voice` from
+deploy/tts-qwen3-vc/voices.json: chunk_size 8, seed 1234,
+speaker_embeddings /config/speakers/ref_voice.pt (a PRECOMPUTED file).
+Tier A: vLLM 0.28.0 on :8000, served model `tier-a`
+(unsloth/Qwen3.8-27B-NVFP4), IDLE (no request in flight; the only GPU work in this window is the TTS container's own).
+1 Hz sampler alongside: bench/02/gpu_sample.sh -> bench/11/partA/gpu.csv
+(started 11:54:04Z, pid 363760, stopped 12:27:00Z).
+
+Clauses: the 9 first clauses task 10's `paced_first_clause` arm spoke,
+derived by bench/11/partA/clauses.py from that arm's own store snapshot and
+its own run ids, through the gateway's own strip + cutter. The list is
+bench/11/partA/clauses.json. Each clause is sent twice where the arm allows
+it: once with the `instruct` the driven path would have sent, once with none.
+
+WHAT THIS IS. `bench/11/partA/arm12.py --arm 1`, which makes the request the
+task 05/06 harness adapter makes (`bench/06/adapters/qwen3_tts_fq2.py`):
+stdlib `http.client`, a NEW HTTPConnection per request (`_conn()`),
+`response_format: "pcm"`, `read1(65536)`, and `instruct` when we send it. The
+response is read to completion before the next request, with a 0.25 s gap.
+
+Timed: TCP connect, response headers, and the first body read.
+
+COMMAND
+  export PATH=$HOME/.local/bin:$PATH
+  uv run python -u bench/11/partA/arm12.py --arm both --reps 1
+
+RESULT: time to first chunk
+  all         n=18  p50=   567.2 ms  min=   551.7  max=   583.0
+  instruct    n= 6  p50=   560.2 ms  min=   554.4  max=   579.9
+  no instruct n=12  p50=   573.2 ms  min=   551.7  max=   583.0
+
+  TCP connect        p50 0.15 ms   max 0.58 ms
+  response headers   p50 2.5 ms
+  first read1()      8186 B every time = 170.5 ms of 24 kHz PCM16
+
+NOTE ON THE FIRST-CHUNK SIZE. `read1()` returns what one TCP read gives, which
+is 8186 B here -- a segment, not the server's chunk. Arm 2 reads the same
+stream through httpx, which reassembles the whole HTTP chunk: 30720 B = 640.0
+ms of audio = 8 codec frames at 12.5 Hz. That is C.1's `chunk_size: 8`, read
+off the wire again, and both arms see their first byte at the same moment, so
+the reassembly costs nothing.
+
+PER REQUEST
+mode   first_chunk_ms  chars  clause
+plain     571.7     34  "No, I'm not your mother or father,"
+instr     560.2     66  "I'm not going to do that, I'm a robot and I don't have a"
+instr     554.4     60  'Hmm, that sentence sounds like it was pulled out of cont'
+plain     574.7     10  'Hmm, okay.'
+plain     551.7     46  "The presence line says no one's actually here,"
+instr     577.9     42  "Yeah, that's the thing that makes it real."
+instr     579.9      2  'I…'
+instr     560.2     46  "I'm not sure what that sentence is getting at,"
+instr     557.8     18  'Hey, you’re there.'
+plain     560.2     34  "No, I'm not your mother or father,"
+plain     552.7     66  "I'm not going to do that, I'm a robot and I don't have a"
+plain     575.9     60  'Hmm, that sentence sounds like it was pulled out of cont'
+plain     576.3     10  'Hmm, okay.'
+plain     580.2     46  "The presence line says no one's actually here,"
+plain     576.2     42  "Yeah, that's the thing that makes it real."
+plain     583.0      2  'I…'
+plain     562.7     46  "I'm not sure what that sentence is getting at,"
+plain     551.9     18  'Hey, you’re there.'
+
+JSON: bench/11/partA/arm1.json

@@ -1,0 +1,1559 @@
+"""The three gates, in order, plus structural silence.
+
+`docs/rules/brain-core.md` sections 3, 4, 6 and 7, and task 11 Part B. The
+order and the reason for it are `engine.py:776-800` in RRRobot, quoted in
+the rules table:
+
+    presence -> rest -> floor -> early `rest.wake`
+
+* the **presence gate** runs first, so "an empty-room drop (TV) never stirs"
+  the sleeper (`engine.py:494`);
+* the **floor gate** runs last of the three "and BEFORE the early rest.wake
+  below: an un-addressed group line must neither wake the doze nor become a
+  turn (plan #6)" (`engine.py:760-761`);
+* every gate **fails OPEN** on any exception, because "going mute on a
+  camera or daemon hiccup is a worse failure than answering an empty room"
+  (`engine.py:71`). Every `except` in this module is that rule, not laziness.
+
+All three run for `trigger == "voice"` only (`engine.py:777`). The early
+rest wake is for `voice` and `web`.
+
+What a decision produces
+------------------------
+
+`GateStack.decide` returns a `GateDecision`:
+
+* `admit` -- the engine's answer. A dropped turn is `RunHandle(run_id=None,
+  admission=DROPPED)`: "no run, nothing persisted" (`engine.py:239`), which
+  on this body's wire is a `user_message_ack` with `run_id: null` and no
+  terminal (`docs/contracts/body-protocol-v1.md` 4.1, invariant 11).
+* `which` -- the trace that lands in `runs.gate`, "which of the three gates
+  decided, and how" (`docs/contracts/store.md`). For an admitted turn it is
+  the space-joined verdict of every gate that ran, e.g.
+  `presence:present rest:awake floor:solo`, so one column answers all three.
+* `frames` -- the `rest` frames the decision earned. `engine.py:756-759`
+  pushes the stir "after a stir drop" ("the body eases up, eyes ember") and
+  `engine.py:765-768` pushes the early wake "before any speech".
+
+**Where a DROP is recorded.** A dropped turn has no `runs` row to carry
+`gate`, and that is a verbatim rule, not an oversight (`engine.py:239`, and
+the contract's invariant 11 makes the null-run ack the only frame). So the
+drop is recorded in `ledger` instead, `source='gateway'`, with the full
+per-gate trace; `runs.gate` carries the trace only for the turns that
+became runs. `select json from ledger where source='gateway'` answers "how
+often did the floor gate drop a turn, and on whose margin".
+
+Modes
+-----
+
+Each gate has an `off | shadow | enforce` knob, all three defaulting to
+**shadow** -- "log the decision, admit the turn" (task 11 Part B.1, and Part
+F runs the robot with "the gates in shadow mode"). `off` skips the gate's
+signal reads entirely (`floor.py:15-16`, "clean bypass"). A shadow ruling is
+recorded as `presence:shadow:empty-room` and the turn is admitted, so the
+`ledger` rows measure what enforcement would have done before it is turned
+on. A shadow gate emits no frames: a stir the turn did not actually take is
+not a body event.
+
+Structural silence
+------------------
+
+`SilenceHold` is the head-hold classifier of rules section 4, as REWRITE-PLAN
+6.1 states it: "`STAY_SILENT` head-hold classify, 512-char fail-open". The
+deltas are held while the lead-stripped text is still a prefix of the
+sentinel and released the moment it is not, or at the cap. Extraction D8
+records that RRRobot ALSO holds plain untagged prose indefinitely until a
+line-start `SAY:`; that half is deliberately not carried -- its port note
+says "re-derive: this exists to catch the resident's wake habit bleeding
+into direct turns; with emotion tags parsed in the brain (plan 6.1) the tag
+test changes", the `SAY:` grammar is dropped with the wake design, and
+holding prose costs first-token latency this brain does not have to spend.
+The `HEARTBEAT_OK` alias is dropped too (rules section 4, "drop the alias").
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import dataclasses
+import datetime as dt
+import logging
+import math
+import os
+import re
+import time
+from collections import deque
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
+
+from ..body import frames
+from ..gateway import GatewayError, JsonRequest
+from .clock import Clock, LoopClock
+from .gate import GateDecision
+from .states import RunState
+from .turns import Run, Turn
+
+log = logging.getLogger(__name__)
+
+Frame = dict[str, Any]
+
+# ---------------------------------------------------------------- the modes
+
+MODE_OFF = "off"
+MODE_SHADOW = "shadow"
+MODE_ENFORCE = "enforce"
+MODES = (MODE_OFF, MODE_SHADOW, MODE_ENFORCE)
+
+# ------------------------------------------------------------ the constants
+#
+# Every value here is a row of `docs/rules/brain-core.md`. The port note is
+# quoted where it is anything but "verbatim", because a re-derived value is a
+# measurement this box has not taken yet and the comment is where that shows.
+
+#: Rules 3, `VOICE_PRESENCE_FRESH_S`, `engine.py:75`: "heartbeat older =>
+#: daemon down => respond". Port note: "re-derive against the new perception
+#: heartbeat rate" -- perception does not exist yet, so the value stands.
+VOICE_PRESENCE_FRESH_S = 60.0
+#: Rules 3, `VOICE_PRESENCE_GRACE_S`, `engine.py:76`, `469-479`: occupancy is
+#: "committed-tracks-only on a 20s write throttle -- during track churn it can
+#: publish an EMPTY room with people on camera ... (07-04: 10 drops, silent to
+#: a room of guests all evening)". Rule verbatim, value re-derive.
+VOICE_PRESENCE_GRACE_S = 60.0
+
+#: Rules 3, "Wake names": `REST_NAMES`, word-boundary, case-insensitive. Task
+#: 11 Part B.2 seeds the knob with RRRobot's two spoken names.
+DEFAULT_WAKE_NAMES: tuple[str, ...] = ("Reggie", "Reachy")
+#: Rules 3, "Name aliases": "canonical union ASR fixup aliases, exact match,
+#: refreshed from the STT service" (`rest.py:129-139`). The source is
+#: `cortex/config/stt_substitutions.json:1-51` in RRRobot: every rule whose
+#: `to` is a canonical name, which `brain/reachyd/main.py:141-169` pulls into
+#: the tracker. Seeded here because there is no STT substitution service on
+#: this box yet; the port note says the source moves to the new STT table.
+#: `Sydney -> Sidney` is in that file and is NOT here: its `to` is a person,
+#: not the robot. Commit `cc0bd41` 2026-07-07 on why these are exact strings
+#: and not a fuzzy match: "edit-distance scores 'reach'/'preachy' above the
+#: real mishearings, so it would false-wake and miss".
+SEEDED_WAKE_ALIASES: tuple[str, ...] = (
+    "Richie",
+    "Ritchie",
+    "Reachie",
+    "Rachine",
+    "Ricci",
+    "Richia",
+)
+
+#: Rules 6. `rest.py:36-43`. Discrepancy D5 records that these are knob
+#: defaults with no derivation on record, and that only the hysteresis band
+#: and the frame step are fixed code constants.
+REST_TAU_MIN = 60.0
+REST_TAU_FLOOR_S = 60.0
+REST_NIGHT_MULT = 2.0
+REST_DROWSY_AT = 0.35
+REST_REST_AT = 0.15
+REST_STIR = 0.15
+#: `rest.py:42`, verbatim rule: "resting exits at rest_rest_at + band (stir
+#: jitter can't flap it)". Entering is `W < rest_at`; leaving is
+#: `W >= rest_at + _HYST_BAND`.
+HYST_BAND = 0.06
+#: `rest.py:43`: broadcast on a depth change of at least this.
+FRAME_DEPTH_STEP = 0.05
+#: `rest.py:238-240`: "the KEEPALIVE the robot's 5-min staleness fade counts
+#: on". Emitted by the caller's watch tick, not by a gate decision.
+FRAME_KEEPALIVE_S = 60.0
+#: Rules 6 and "Quiet hours default", `rest.py:72-85`: wrap-aware, 23 to 08.
+QUIET_START = 23
+QUIET_END = 8
+
+#: Rules 7, `floor.py:38`: "baseline bar (quiet room); the one bar knob worth
+#: exposing".
+FLOOR_THETA0 = 0.35
+#: `floor.py:40-48`, the micro-params. Floor spec line 244: "code constants in
+#: `floor.py` (micro-params aren't knobs -- doctrine)". Every one is marked
+#: re-derive in the rules table except the gaze window, which is "fixed;
+#: supersedes the spec's dur+delta formula".
+FLOOR_TAU_E_S = 25.0
+FLOOR_W_E = 0.6
+FLOOR_W_GAZE = 0.6
+FLOOR_W_SPEAKERS = 0.25
+FLOOR_W_PRESENT = 0.15
+FLOOR_THETA_MAX = 0.9
+#: `floor.py:46`: "deterministic RESPOND margin (A - theta) when no classifier
+#: verdict".
+FLOOR_MARGIN_HI = 0.10
+FLOOR_OBSERVE_WINDOW_S = 45.0
+FLOOR_OBSERVE_PRUNE = 4
+FLOOR_GAZE_WINDOW_S = 4.0
+#: Rules 3, "`n_present` source": "`room_now.people + unknown_count`; missing
+#: or stale > 90 s => 1", which is the solo bypass, which is respond.
+FLOOR_N_PRESENT_FRESH_S = 90.0
+#: Rules 7, "Overheard ring": deque maxlen 40.
+OVERHEARD_RING = 40
+
+#: Rules 3, "Classifier deadline": `engine.py:650`, "1.0s fail-open->margin".
+#: Port note: "re-derive against Tier B latency on the GX10" -- task 02
+#: measured that endpoint and the value stands until it is re-measured here.
+FLOOR_CLASSIFY_DEADLINE_S = 1.0
+#: `engine.py:644-657`: temperature 0, max_tokens 24, thinking off, priority 1.
+FLOOR_CLASSIFY_MAX_TOKENS = 24
+FLOOR_CLASSIFY_PRIORITY = 1
+FLOOR_CLASSIFY_TIER = "b"
+
+#: Rules 4, `HEAD_HOLD_MAX_CHARS`, `engine.py:45`: "safety bound on the
+#: silence-classification head-hold". Verbatim; the plan states 512.
+HEAD_HOLD_MAX_CHARS = 512
+#: Rules 4, "Sentinel": `STAY_SILENT`, and only that -- "drop the alias
+#: (plan 6.1 drops it)".
+SILENT_SENTINEL = "STAY_SILENT"
+SENTINELS: tuple[str, ...] = (SILENT_SENTINEL,)
+
+#: `docs/contracts/store.md`: the `state` rows the gates read and write.
+ROOM_STATE_KEY = "room_now"
+REST_STATE_KEY = "rest"
+#: The `writer` on every row this module writes, and the `ledger` source the
+#: contract allows for the brain's own side of the process.
+WRITER = "brain.turn.gates"
+LEDGER_SOURCE = "gateway"
+
+
+# ----------------------------------------------------------- the classifier
+#
+# Rules 3, "Classifier call shape": the prompt is carried **verbatim**.
+# Source: RRRobot `brain/reachyd/turn/engine.py:219-235` (commit `fae7481`),
+# constant `_FLOOR_CLASSIFY_SYS`, introduced by commit `18288ef` 2026-07-09.
+# The comment on the follow-up clause, kept here because it is the only
+# recorded derivation of any floor constant:
+#
+#   "the follow-up clause below was probe-tuned 2026-07-09 (offline judgment
+#   probe vs live qwen: bare 'hmm okay, but why though?' 8s after Reachy
+#   answered that person scored SILENT -- the one real miss in 14 hard
+#   scenarios; this sentence flipped it to RESPOND with zero cross-talk
+#   regression, 13/14). Engagement decays past the margin at ~5-10s, so the
+#   classifier IS the arbiter for exactly these -- the sentence encodes the
+#   'follow-ups keep working' promise."
+#
+# The name in the prompt is the robot's, and it stays "Reachy" because that is
+# the string the 13/14 probe was run against; changing it is a re-derivation,
+# not a port. The wake-name knob is a separate thing and does not rewrite it.
+FLOOR_CLASSIFY_SYS = (
+    "You decide whether a robot named Reachy should speak, based on one overheard utterance and "
+    "the situation. Reachy is one participant in a room, not an assistant that must answer "
+    "everything. Reply with exactly one word: RESPOND — the utterance is addressed to Reachy or "
+    "invites it into the exchange; ACKNOWLEDGE — Reachy is referenced or relevant but a reply "
+    "isn't warranted; SILENT — other people talking among themselves. Bias toward SILENT when "
+    "several people are talking to each other and Reachy was not named or looked at. A short "
+    "follow-up or reaction from the person Reachy spoke to moments ago is part of their exchange "
+    "with Reachy — RESPOND. Do not explain."
+)
+
+#: The one port difference in the call, recorded here and in the results file.
+#: RRRobot POSTs `/chat/completions` directly and reads the first word of the
+#: reply (`engine.py:672-679`); this brain has one model gateway and its
+#: `complete_json` (contract "complete_json ... the caller's JSON schema"), so
+#: the one-word contract becomes a one-key schema over the same three words.
+#: The prompt, temperature, max_tokens, thinking flag and priority are
+#: unchanged, and the fold is the same: "ACKNOWLEDGE folds to AMBIENT (the cue
+#: was cut for v1)".
+FLOOR_CLASSIFY_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {"verdict": {"type": "string", "enum": ["RESPOND", "ACKNOWLEDGE", "SILENT"]}},
+    "required": ["verdict"],
+    "additionalProperties": False,
+}
+FLOOR_CLASSIFY_SCHEMA_NAME = "floor_verdict"
+
+VERDICT_RESPOND = "respond"
+VERDICT_AMBIENT = "ambient"
+
+
+# ------------------------------------------------------------------- knobs
+
+
+def _mode(value: str | None, default: str) -> str:
+    got = (value or "").strip().lower()
+    # An unknown value is the default, never a stricter mode: a typo in the env
+    # file must not make the robot go quiet in front of a person.
+    return got if got in MODES else default
+
+
+def _float(value: str | None, default: float) -> float:
+    try:
+        return float(str(value).strip())
+    except (TypeError, ValueError):
+        return default
+
+
+def _int(value: str | None, default: int) -> int:
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return default
+
+
+def _names(value: str | None, default: tuple[str, ...]) -> tuple[str, ...]:
+    parts = tuple(n.strip() for n in (value or "").split(",") if n.strip())
+    return parts or default
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class GateConfig:
+    """Every knob the three gates read, with the rules doc's defaults.
+
+    Read once at construction. The RRRobot originals were read per turn "so
+    reachyd.env stays live" (`engine.py:450-457`); the port note says the env
+    read "becomes a typed knob", and on this box that is the `knobs` table
+    plus a restart, so a per-turn `os.environ` read would buy nothing.
+    """
+
+    presence_mode: str = MODE_SHADOW
+    presence_fresh_s: float = VOICE_PRESENCE_FRESH_S
+    presence_grace_s: float = VOICE_PRESENCE_GRACE_S
+
+    rest_mode: str = MODE_SHADOW
+    wake_names: tuple[str, ...] = DEFAULT_WAKE_NAMES
+    wake_aliases: tuple[str, ...] = SEEDED_WAKE_ALIASES
+    rest_tau_min: float = REST_TAU_MIN
+    rest_night_mult: float = REST_NIGHT_MULT
+    rest_drowsy_at: float = REST_DROWSY_AT
+    rest_rest_at: float = REST_REST_AT
+    rest_stir: float = REST_STIR
+    quiet_start: int = QUIET_START
+    quiet_end: int = QUIET_END
+
+    floor_mode: str = MODE_SHADOW
+    floor_theta0: float = FLOOR_THETA0
+    floor_classifier: bool = True
+    floor_deadline_s: float = FLOOR_CLASSIFY_DEADLINE_S
+    floor_tier: str = FLOOR_CLASSIFY_TIER
+    floor_max_tokens: int = FLOOR_CLASSIFY_MAX_TOKENS
+    floor_n_present_fresh_s: float = FLOOR_N_PRESENT_FRESH_S
+
+    head_hold_max_chars: int = HEAD_HOLD_MAX_CHARS
+
+    @property
+    def all_names(self) -> tuple[str, ...]:
+        """Canonical names union the fixup aliases, deduped, order kept.
+
+        `rest.py:141-143` (`wake_names`): the name-gate and the floor gate's
+        name bypass match the same list (`engine.py:576-579`).
+        """
+        seen: dict[str, None] = {}
+        for name in (*self.wake_names, *self.wake_aliases):
+            seen.setdefault(name.strip().lower(), None)
+        return tuple(k for k in seen if k)
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> GateConfig:
+        get = (os.environ if env is None else env).get
+        return cls(
+            presence_mode=_mode(get("BRAIN_GATE_PRESENCE"), MODE_SHADOW),
+            presence_fresh_s=_float(get("BRAIN_GATE_PRESENCE_FRESH_S"), VOICE_PRESENCE_FRESH_S),
+            presence_grace_s=_float(get("BRAIN_GATE_PRESENCE_GRACE_S"), VOICE_PRESENCE_GRACE_S),
+            rest_mode=_mode(get("BRAIN_GATE_REST"), MODE_SHADOW),
+            wake_names=_names(get("BRAIN_WAKE_NAMES"), DEFAULT_WAKE_NAMES),
+            wake_aliases=_names(get("BRAIN_WAKE_ALIASES"), SEEDED_WAKE_ALIASES),
+            rest_tau_min=_float(get("BRAIN_REST_TAU_MIN"), REST_TAU_MIN),
+            rest_night_mult=_float(get("BRAIN_REST_NIGHT_MULT"), REST_NIGHT_MULT),
+            rest_drowsy_at=_float(get("BRAIN_REST_DROWSY_AT"), REST_DROWSY_AT),
+            rest_rest_at=_float(get("BRAIN_REST_REST_AT"), REST_REST_AT),
+            rest_stir=_float(get("BRAIN_REST_STIR"), REST_STIR),
+            quiet_start=_int(get("BRAIN_QUIET_START"), QUIET_START),
+            quiet_end=_int(get("BRAIN_QUIET_END"), QUIET_END),
+            floor_mode=_mode(get("BRAIN_GATE_FLOOR"), MODE_SHADOW),
+            floor_theta0=_float(get("BRAIN_FLOOR_THETA0"), FLOOR_THETA0),
+            floor_classifier=(get("BRAIN_FLOOR_CLASSIFIER") or "1").strip().lower()
+            not in ("0", "false", "no", "off"),
+            floor_deadline_s=_float(
+                get("BRAIN_FLOOR_CLASSIFY_DEADLINE_S"), FLOOR_CLASSIFY_DEADLINE_S
+            ),
+            floor_tier=(get("BRAIN_FLOOR_CLASSIFY_TIER") or FLOOR_CLASSIFY_TIER).strip().lower(),
+            floor_max_tokens=_int(
+                get("BRAIN_FLOOR_CLASSIFY_MAX_TOKENS"), FLOOR_CLASSIFY_MAX_TOKENS
+            ),
+            floor_n_present_fresh_s=_float(
+                get("BRAIN_FLOOR_N_PRESENT_FRESH_S"), FLOOR_N_PRESENT_FRESH_S
+            ),
+            head_hold_max_chars=_int(get("BRAIN_HEAD_HOLD_MAX_CHARS"), HEAD_HOLD_MAX_CHARS),
+        )
+
+
+# ------------------------------------------------------- reading the room
+
+
+def _epoch(value: Any) -> float | None:
+    """Seconds since the epoch from the contract's `ts`, or None.
+
+    `docs/contracts/store.md` writes UTC ISO 8601 with milliseconds; RRRobot's
+    room file carried a float, and `engine.py:88-92` already tolerated
+    milliseconds. Both are accepted here so a perception process that writes
+    either shape is readable, and anything else is "no-perception" -- which
+    fails open.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        seconds = float(value)
+        return seconds / 1000.0 if seconds > 1e12 else seconds  # tolerate ms
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        with contextlib.suppress(ValueError):
+            return float(text)
+        with contextlib.suppress(ValueError):
+            return dt.datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+    return None
+
+
+def _count(value: Any) -> int:
+    """Occupancy from either shape of the field.
+
+    RRRobot's `room_now.people` is the roster LIST (`engine.py:98`,
+    `len(people)`); the store contract's `state.room_now.people` is the count.
+    A writer of either is read correctly, and anything else is zero.
+    """
+    if isinstance(value, bool):
+        return 0
+    if isinstance(value, int):
+        return max(0, value)
+    if isinstance(value, (list, tuple)):
+        return len(value)
+    with contextlib.suppress(TypeError, ValueError):
+        return max(0, int(value))
+    return 0
+
+
+def _unknowns(room: Mapping[str, Any]) -> int:
+    """`unknowns` (the store contract) or `unknown_count` (RRRobot's name)."""
+    if "unknowns" in room:
+        return _count(room.get("unknowns"))
+    return _count(room.get("unknown_count"))
+
+
+def read_room(store: Any) -> dict[str, Any] | None:
+    """`state.room_now`, or None on anything the gates must fail open over."""
+    if store is None:
+        return None
+    try:
+        row = store.get("state", ROOM_STATE_KEY)
+    except Exception:
+        log.debug("state.room_now read failed (fail-open)", exc_info=True)
+        return None
+    if not row:
+        return None
+    payload = row.get("json")
+    return payload if isinstance(payload, dict) else None
+
+
+def presence_decision(
+    room: Mapping[str, Any] | None, now: float, *, fresh_s: float
+) -> tuple[bool, str]:
+    """(respond, reason) for a live voice turn. Pure -- no IO.
+
+    Carried from `voice_presence_decision`, RRRobot `engine.py:91-121`:
+    "Respond on EVERYTHING except the one state the bug produces: a fresh,
+    camera-reachable snapshot that shows nobody at all."
+    """
+    if not isinstance(room, Mapping):
+        return True, "no-perception"  # dev box / perception absent => never deafen
+    ts = _epoch(room.get("ts"))
+    if ts is None:
+        return True, "no-perception"
+    if (now - ts) > fresh_s:
+        return True, "daemon-stale"  # heartbeat frozen => blind => respond
+    if not room.get("camera_ok", True):
+        return True, "camera-dark"  # feed unreachable => blind => respond
+    if _count(room.get("people")) > 0 or _unknowns(room) > 0:
+        return True, "present"
+    return False, "nobody-visible"
+
+
+def n_present_from(room: Mapping[str, Any] | None, now: float, *, fresh_s: float) -> int:
+    """Rules 3, "`n_present` source": people + unknowns, or 1 if blind.
+
+    1 is the solo bypass, and `engine.py:532-533` says why that is the right
+    fallback: "fail-open means SOLO means respond -- the floor gate must never
+    mute a one-on-one chat over a dead perception file".
+    """
+    if not isinstance(room, Mapping):
+        return 1
+    ts = _epoch(room.get("ts"))
+    if ts is None or (now - ts) > fresh_s:
+        return 1
+    return _count(room.get("people")) + _unknowns(room)
+
+
+def gaze_on_robot(room: Mapping[str, Any] | None, speaker: str | None, now: float) -> bool:
+    """Was the robot looked at within the 4 s window (`floor.py:48`)?
+
+    `engine.py:581-601`: a BOUND speaker (a real name, not a raw `speaker_N`
+    tag) is asked about specifically -- "is the person actually TALKING looking
+    at me"; an unbound or unknown speaker falls back to the aggregate, "anyone
+    looking counts -- degrade, never penalize the unresolved (plan #4)".
+    Missing data is False: "missing data must never punish".
+    """
+    if not isinstance(room, Mapping):
+        return False
+    gaze = room.get("gaze")
+    if not isinstance(gaze, Mapping) or not gaze:
+        return False
+    cutoff = now - FLOOR_GAZE_WINDOW_S
+
+    def fresh(value: Any) -> bool:
+        # Either the bare timestamp or RRRobot's `{"last_at_robot_ts": ...}`.
+        if isinstance(value, Mapping):
+            value = value.get("last_at_robot_ts")
+        seen = _epoch(value)
+        return seen is not None and seen >= cutoff
+
+    if speaker and not speaker.lower().startswith("speaker_"):
+        return fresh(gaze.get(speaker.lower(), gaze.get(speaker)))
+    return any(fresh(v) for v in gaze.values())
+
+
+# --------------------------------------------------------------- the names
+
+
+def name_pattern(names: Sequence[str]) -> re.Pattern[str] | None:
+    """One word-boundary alternation over the wake names and their aliases.
+
+    `rest.py:99` and `floor.py:72-73`, verbatim: word-boundary and
+    case-insensitive, so "'preachy' and 'reachyness' must NOT hit".
+    """
+    parts = [re.escape(n.strip()) for n in names if n and n.strip()]
+    if not parts:
+        return None
+    return re.compile(r"\b(?:" + "|".join(parts) + r")\b", re.IGNORECASE)
+
+
+def name_in(text: str, names: Sequence[str]) -> bool:
+    pattern = name_pattern(names)
+    return bool(pattern and pattern.search(text or ""))
+
+
+# ------------------------------------------------------------------ rest
+
+
+def is_quiet(hour: int, start: int, end: int) -> bool:
+    """Wrap-aware quiet hours (`rest.py:72-85`).
+
+    The comment there is the reason this is not the naive expression: "NB the
+    naive `h >= qs or h < qe` is TRUE 24/7 for a same-day window".
+    """
+    start %= 24
+    end %= 24
+    if start == end:
+        return False
+    if start < end:
+        return start <= hour < end
+    return hour >= start or hour < end
+
+
+class RestScalar:
+    """Wakefulness `W` in [0, 1], its hysteresis, and the frames it earns.
+
+    Rules 6, `rest.py`. "ONE boolean, `resting` ... flips only the genuinely
+    binary things: the name-gate, eyes fully off" -- everything else reads
+    `depth`. `W *= exp(-dt/tau)` per tick, snaps to 1.0 on interaction.
+
+    Time comes from the injected `Clock` (monotonic, and a `ManualClock` in the
+    tests); the hour of day for quiet hours comes from `localtime`, which is
+    separate because a monotonic clock has no wall time in it.
+    """
+
+    def __init__(
+        self,
+        config: GateConfig,
+        clock: Clock,
+        *,
+        localtime: Callable[[], time.struct_time] | None = None,
+        wall_clock: Callable[[], float] | None = None,
+    ) -> None:
+        self.config = config
+        self.clock = clock
+        self.localtime = localtime or time.localtime
+        #: Wall seconds, for the one thing measured across a restart: the
+        #: elapsed time in `load`. Everything else here is monotonic.
+        self.wall_clock: Callable[[], float] = wall_clock or time.time
+        self.w = 1.0
+        self.resting = False
+        #: None until the first tick. A `LoopClock` has no time before the
+        #: loop is running and this object is built at startup, so the first
+        #: tick is the one that establishes the base rather than decaying
+        #: against a zero.
+        self.last_tick: float | None = None
+        self.since = 0.0
+        self.last_reset_reason = "boot"
+        #: Pending ("wake"|"stir"|"surface"|"settle", reason) for the next frame.
+        self._event: tuple[str, str] | None = None
+        #: (quantized depth, resting) as last broadcast, for the change gate.
+        self._sent: tuple[float, bool] | None = None
+        self._sent_at = 0.0
+        #: `self_block.py:228-252`: the 90 s groggy window after a wake-from-rest.
+        self.woke_from_rest_at = 0.0
+
+    # -- dynamics ---------------------------------------------------------
+
+    @property
+    def enabled(self) -> bool:
+        """`rest.py:147-150`: "knob off => held awake (flipping off wakes it)"."""
+        return self.config.rest_mode != MODE_OFF
+
+    @property
+    def depth(self) -> float:
+        """`rest.py:207-214`: clamp((drowsy - W) / (drowsy - rest_at), 0, 1)."""
+        if not self.enabled:
+            return 0.0
+        span = max(1e-6, self.config.rest_drowsy_at - self.config.rest_rest_at)
+        return max(0.0, min(1.0, (self.config.rest_drowsy_at - self.w) / span))
+
+    def tau_s(self) -> float:
+        """`rest.py:151-153`: tau in seconds, floored at 60 s, halved at night."""
+        tau = max(REST_TAU_FLOOR_S, self.config.rest_tau_min * 60.0)
+        if is_quiet(self.localtime().tm_hour, self.config.quiet_start, self.config.quiet_end):
+            tau /= max(1.0, self.config.rest_night_mult)
+        return tau
+
+    def tick(self, now: float | None = None) -> None:
+        now = self.clock.now() if now is None else now
+        # clock guard: never relax backwards, and never against a base that
+        # was never set.
+        dt = 0.0 if self.last_tick is None else max(0.0, now - self.last_tick)
+        self.last_tick = now
+        if not self.enabled:
+            self.w = 1.0
+            self._recompute(now)
+            return
+        self.w = max(0.0, min(1.0, self.w * math.exp(-dt / self.tau_s())))
+        self._recompute(now)
+
+    def wake(self, reason: str, now: float | None = None) -> None:
+        """`rest.py:157-170`. Full reset; an event only if there was a doze."""
+        now = self.clock.now() if now is None else now
+        if self.resting or self.depth > 0.0:
+            self._event = ("wake", reason)
+            self.woke_from_rest_at = now
+        self.w = 1.0
+        self.last_tick = now
+        self.last_reset_reason = reason
+        self._recompute(now)
+
+    def stir(self, reason: str, now: float | None = None) -> None:
+        """`rest.py:172-180`: "lighten the sleep, don't wake"."""
+        now = self.clock.now() if now is None else now
+        self.w = max(0.0, min(1.0, self.w + self.config.rest_stir))
+        self.last_tick = now
+        self._event = ("stir", reason)
+        self._recompute(now)
+
+    def surface(self, reason: str) -> None:
+        """`rest.py:182-189`: a deliberative wake half-rouses. W untouched."""
+        if self.resting:
+            self._event = ("surface", reason)
+
+    def settle(self, reason: str) -> None:
+        """`rest.py:191-195`: the deliberation ended without speech."""
+        if self.resting:
+            self._event = ("settle", reason)
+
+    def _recompute(self, now: float) -> None:
+        """`rest.py:197-205`: the hysteresis band, and only here."""
+        was = self.resting
+        rest_at = self.config.rest_rest_at
+        if self.resting:
+            self.resting = self.w < rest_at + HYST_BAND
+        else:
+            self.resting = self.w < rest_at
+        if self.resting != was:
+            self.since = now
+
+    # -- the frame --------------------------------------------------------
+
+    def take_frame(self, now: float | None = None) -> Frame | None:
+        """`rest.py:235-255`: emit on an event, a `resting` flip, or a depth
+        step; else the 60 s keepalive while the body is down; else None.
+        Consumes the pending event.
+        """
+        now = self.clock.now() if now is None else now
+        depth = round(self.depth, 2)
+        event = self._event
+        self._event = None
+        if event is None and self._sent is not None:
+            sent_depth, sent_resting = self._sent
+            unchanged = (
+                sent_resting == self.resting and abs(sent_depth - depth) < FRAME_DEPTH_STEP
+            )
+            if unchanged:
+                down = depth > 0.0 or self.resting
+                if not down or (now - self._sent_at) < FRAME_KEEPALIVE_S:
+                    return None
+        self._sent = (depth, self.resting)
+        self._sent_at = now
+        return frames.rest(
+            depth, self.resting, event[0] if event else None, event[1] if event else ""
+        )
+
+    # -- persistence (`docs/contracts/store.md`, `state.rest`) -------------
+
+    def snapshot(self) -> dict[str, Any]:
+        #: `docs/contracts/store.md`: "All timestamps are UTC ISO 8601 with
+        #: milliseconds". Spelled here rather than imported from the store so
+        #: the gates keep no import edge onto it.
+        now = dt.datetime.now(dt.UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        return {
+            "w": round(self.w, 4),
+            "resting": self.resting,
+            "depth": round(self.depth, 4),
+            "ts": now,
+            "reason": self.last_reset_reason,
+        }
+
+    def save(self, store: Any, *, writer: str = WRITER) -> None:
+        """Sole writer of `state.rest` (`rest.py:17-18`). Never raises."""
+        if store is None:
+            return
+        try:
+            store.set("state", REST_STATE_KEY, {"json": self.snapshot()}, writer=writer)
+        except Exception:
+            log.debug("state.rest write failed", exc_info=True)
+
+    def load(self, store: Any) -> None:
+        """Restore W and `resting` across a restart, decayed to now.
+
+        `rest.py:257-282`, "survive a reachyd restart mid-doze". The stored
+        `ts` is wall time and `clock.now()` is monotonic, so the elapsed time
+        is measured in wall time and then applied to the scalar; a clock that
+        went backwards is treated as no elapsed time at all.
+        """
+        if store is None:
+            return
+        try:
+            row = store.get("state", REST_STATE_KEY)
+            payload = (row or {}).get("json")
+            if not isinstance(payload, Mapping):
+                return
+            self.w = max(0.0, min(1.0, float(payload.get("w", 1.0))))
+            self.resting = bool(payload.get("resting", False))
+            saved = _epoch(payload.get("ts"))
+            if saved is not None and self.enabled:
+                elapsed = max(0.0, self.wall_clock() - saved)
+                self.w = max(0.0, min(1.0, self.w * math.exp(-elapsed / self.tau_s())))
+            with contextlib.suppress(RuntimeError):
+                self.last_tick = self.clock.now()
+            self._recompute(self.last_tick or 0.0)
+        except Exception:
+            log.debug("state.rest read failed; starting awake", exc_info=True)
+
+
+def rest_gate_decision(text: str, resting: bool, names: Sequence[str]) -> tuple[str, str]:
+    """(action, reason) for a live voice turn. Pure -- no IO.
+
+    `rest.py:59-69`, carried: "action in {pass, wake, stir}: pass = not resting
+    (gate inert); wake = its name was spoken (respond); stir = overheard speech
+    while resting (no reply turn, lighten sleep)".
+    """
+    if not resting:
+        return "pass", "not-resting"
+    if name_in(text, names):
+        return "wake", "name-heard"
+    return "stir", "resting-no-name"
+
+
+# ------------------------------------------------------------------ floor
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class FloorScore:
+    """One utterance's deterministic read (`floor.py:60-68`)."""
+
+    a: float
+    theta: float
+    margin: float
+    name_hit: bool
+    solo: bool
+
+
+def floor_score(
+    *,
+    name_hit: bool,
+    n_present: int,
+    n_speakers: int,
+    engagement: float,
+    gaze: bool,
+    theta0: float,
+) -> FloorScore:
+    """`floor.py:80-95`, carried verbatim in shape and constants.
+
+    "The name is an absolute bypass (a pull that clears the damper IS the
+    address); solo is flagged for the caller's fast-path ... Otherwise: A =
+    engagement + gaze evidence, theta = baseline + a soft-saturating rise with
+    room busyness (tanh -- NO hard cap, NO ratchet)."
+    """
+    if name_hit:
+        return FloorScore(a=1.0, theta=0.0, margin=1.0, name_hit=True, solo=False)
+    solo = n_present <= 1
+    a = FLOOR_W_E * engagement + FLOOR_W_GAZE * (1.0 if gaze else 0.0)
+    load = FLOOR_W_SPEAKERS * max(0, n_speakers - 1) + FLOOR_W_PRESENT * max(0, n_present - 1)
+    theta = theta0 + (FLOOR_THETA_MAX - theta0) * math.tanh(load)
+    return FloorScore(a=a, theta=theta, margin=a - theta, name_hit=False, solo=solo)
+
+
+class FloorTracker:
+    """The heard-voices window, the engagement decay, and the overheard ring.
+
+    `floor.py:98-171`. In-memory only, and that is a rule: "wrong-for-seconds
+    beats stale-forever (plan #12)".
+    """
+
+    def __init__(self) -> None:
+        self._heard: dict[str, float] = {}
+        self.engaged_with: str | None = None
+        self.engaged_at: float = 0.0
+        #: Rules 7, "Overheard ring": maxlen 40. The mirror to a JSONL file is
+        #: dropped; this slice keeps the ring and nothing reads it yet.
+        self.overheard: deque[dict[str, Any]] = deque(maxlen=OVERHEARD_RING)
+
+    def observe(self, speaker: str, now: float) -> None:
+        """`floor.py:139-147`: every heard voice, "including the cross-talk
+        we're about to DROP -- because the busyness signal must see speech that
+        never persists (observe-not-log, plan #1)".
+        """
+        self._heard[speaker] = now
+        cutoff = now - FLOOR_OBSERVE_PRUNE * FLOOR_OBSERVE_WINDOW_S
+        for key in [k for k, ts in self._heard.items() if ts < cutoff]:
+            del self._heard[key]
+
+    def n_speakers(self, now: float) -> int:
+        """Distinct voices heard inside the 45 s window (`floor.py:149-152`)."""
+        return sum(1 for ts in self._heard.values() if now - ts <= FLOOR_OBSERVE_WINDOW_S)
+
+    def engaged(self, ident: str | None, now: float) -> None:
+        """Mark a SPOKEN exchange. Called on FINAL only (`engine.py:1483-1490`):
+        "a SILENT decline or an abort is not an exchange"."""
+        if ident:
+            self.engaged_with = ident
+            self.engaged_at = now
+
+    def engagement(self, ident: str | None, now: float) -> float:
+        """`floor.py:163-170`: exp(-dt/25) iff `ident` is the engaged addressee.
+
+        "A different speaker gets no credit (they need the name or gaze); this
+        is conversation-mode/follow-up behavior as a decay, not a timed mode."
+        """
+        if not ident or ident != self.engaged_with or not self.engaged_at:
+            return 0.0
+        return math.exp(-max(0.0, now - self.engaged_at) / FLOOR_TAU_E_S)
+
+    def overhear(self, text: str, speaker: str | None, now: float) -> None:
+        self.overheard.append({"ts": now, "speaker": speaker, "text": (text or "")[:200]})
+
+
+def _classifier_user_message(
+    text: str,
+    *,
+    names: Sequence[str],
+    n_present: int,
+    n_speakers: int,
+    gaze: bool,
+    engaged_with: str | None,
+    engaged_ago_s: float | None,
+    tail: Sequence[str] = (),
+    overheard: Sequence[str] = (),
+) -> str:
+    """The classifier's user turn, carried from `engine.py:655-671`.
+
+    Same six parts in the same order: the utterance (200 chars), who is
+    present and how many voices, whether anyone is looking, when the robot
+    last spoke and to whom, the recent exchange, and the recent nearby talk.
+    """
+    who = ", ".join(names) if names else str(n_present)
+    if engaged_with and engaged_ago_s is not None:
+        spoke = f"Reachy last spoke {int(engaged_ago_s)}s ago to {engaged_with}."
+    else:
+        spoke = "Reachy has not spoken to anyone recently."
+    exchange = "Recent exchange:\n" + "\n".join(tail) if tail else ""
+    nearby = (
+        "Recent nearby talk (not addressed to Reachy): "
+        + " · ".join(f'"{t}"' for t in overheard)
+        if overheard
+        else ""
+    )
+    parts = (
+        f'Utterance: "{(text or "").strip()[:200]}"',
+        f"People present: {who}   Distinct voices in this exchange: {n_speakers}",
+        f"Someone looking at Reachy: {'yes' if gaze else 'no'}",
+        spoke,
+        exchange,
+        nearby,
+    )
+    return "\n".join(p for p in parts if p)
+
+
+def parse_verdict(payload: Any) -> str | None:
+    """RESPOND -> respond; ACKNOWLEDGE and SILENT -> ambient; anything else None.
+
+    `engine.py:673-679`: "ACKNOWLEDGE folds to ambient -- the cue was cut for
+    v1", and an unparseable reply takes the margin path. The `.split()[0]` and
+    the punctuation strip are carried because a schema-constrained reply is not
+    a guarantee, only a strong hint.
+    """
+    if isinstance(payload, Mapping):
+        payload = payload.get("verdict")
+    word = (str(payload or "").split() or [""])[0].upper().strip(".,!:\"'")
+    if word == "RESPOND":
+        return VERDICT_RESPOND
+    if word in ("ACKNOWLEDGE", "SILENT"):
+        return VERDICT_AMBIENT
+    return None
+
+
+# -------------------------------------------------------- structural silence
+
+#: Strip leading `[EMOTION:...]` / `[LOOK:...]` action tags before classifying
+#: (`engine.py:126`, `_LEADING_TAGS_RE`). The `SAY:` half of RRRobot's
+#: `_strip_lead` is dropped with the wake grammar (rules 4, "Leading `SAY:`
+#: stripped on direct turns", port note "drop if the new wake grammar has no
+#: `SAY:`").
+LEADING_TAGS_RE = re.compile(r"^(?:\[[^\]]*\]\s*)+")
+_SENTINEL_ALT = "|".join(re.escape(s) for s in SENTINELS)
+#: `engine.py:170`, `_CONTAINS_SENTINEL_RE`, verbatim and for the reason given
+#: there: "positional checks were whack-a-mole (each new wrapping leaked the
+#: token to the speaker; 2026-06-29)". The underscore token never occurs in
+#: genuine speech, so contains-anywhere cannot false-fire.
+CONTAINS_SENTINEL_RE = re.compile(r"(?i)\b(?:" + _SENTINEL_ALT + r")\b")
+
+
+def strip_lead(text: str) -> str:
+    return LEADING_TAGS_RE.sub("", text.lstrip()).strip()
+
+
+def contains_sentinel(text: str) -> bool:
+    return bool(CONTAINS_SENTINEL_RE.search(text))
+
+
+def classify_head(head: str) -> str:
+    """maybe | no | yes, carried from `_heartbeat_class` (`engine.py:358-370`).
+
+    `maybe` while the lead-stripped head is still completing the sentinel,
+    `yes` when it IS the sentinel, `no` the moment it diverges into prose.
+    """
+    t = strip_lead(head.strip())
+    if not t:
+        return "maybe"  # empty-after-strip: could still become a sentinel
+    if t in SENTINELS:
+        return "yes"
+    if any(s.startswith(t) for s in SENTINELS):
+        return "maybe"
+    return "no"  # diverged => real prose
+
+
+class SilenceHold:
+    """The head-hold classifier: hold, then release as speech or as silence.
+
+    Rules 4. One per run. `feed` returns the text the engine may emit now --
+    `""` while the head is still a possible sentinel -- and `flush` ends the
+    classification, returning `(text, declined)`. Once released, the hold is
+    inert and every later delta passes straight through, which is what makes
+    "a run that emitted anything can never end SILENT" (the engine's invariant
+    4 note) hold by construction.
+    """
+
+    __slots__ = ("_declined", "_flushed", "classifying", "held", "max_chars")
+
+    def __init__(self, max_chars: int = HEAD_HOLD_MAX_CHARS) -> None:
+        self.max_chars = max_chars
+        self.held = ""
+        self.classifying = True
+        self._declined = False
+        self._flushed = False
+
+    @property
+    def declined(self) -> bool:
+        """True once `flush` has read a sentinel out of the held head."""
+        return self._declined
+
+    def feed(self, text: str) -> str:
+        if not text:
+            return ""
+        if not self.classifying:
+            return text
+        self.held += text
+        verdict = classify_head(self.held)
+        over_cap = len(self.held) > self.max_chars
+        if verdict != "no" and not over_cap:
+            return ""  # still a possible sentinel => hold
+        # Prose, or the 512-char fail-open. Release everything and stop.
+        released, self.held = self.held, ""
+        self.classifying = False
+        return released
+
+    def flush(self) -> tuple[str, bool]:
+        """End the classification. Returns (text to emit, declined).
+
+        `engine.py:1292-1301` is the whole-turn SILENT test: still classifying
+        and the held text "contains a sentinel token anywhere". Otherwise
+        `engine.py:1240-1245` (M1) applies -- flush the hold, "else withheld
+        prose / a body-action tag is lost from wire AND log". Idempotent, so
+        both the terminal path and the abort path may call it.
+        """
+        if self._flushed:
+            return "", self._declined
+        self._flushed = True
+        held, self.held = self.held, ""
+        if self.classifying and contains_sentinel(held):
+            self.classifying = False
+            self._declined = True
+            return "", True
+        self.classifying = False
+        return held, False
+
+
+# ------------------------------------------------------------- the stack
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Ruling:
+    """One gate's verdict, before its mode knob is applied.
+
+    `on_drop` is the side effect the ruling earns only when it actually
+    STANDS -- the rest gate's stir, the floor gate's overheard append. In
+    shadow the turn is admitted and becomes a real exchange, so stirring the
+    sleeper or filing the line as overheard would be a lie about what
+    happened. Signal reads (the floor's observe-not-log) are not in here:
+    they run whatever the mode, because the busyness window must see the
+    speech either way.
+    """
+
+    drop: bool
+    verdict: str
+    reason: str = ""
+    frames: tuple[Frame, ...] = ()
+    detail: dict[str, Any] = dataclasses.field(default_factory=dict)
+    on_drop: Callable[[], None] | None = None
+
+
+class GateStack:
+    """The three gates in order, behind the engine's `Gate` protocol.
+
+    `decide` is a coroutine, because the floor gate's Tier B classifier is one
+    (`engine.py:697-705`, "eager-when-idle"); `RunEngine._gate_decision`
+    awaits whatever `decide` returns, so the synchronous `AdmitEveryTurn` stub
+    still satisfies the same protocol.
+    """
+
+    def __init__(
+        self,
+        *,
+        config: GateConfig | None = None,
+        store: Any = None,
+        gateway: Any = None,
+        clock: Clock | None = None,
+        wall_clock: Callable[[], float] | None = None,
+        writer: str = WRITER,
+        localtime: Callable[[], time.struct_time] | None = None,
+    ) -> None:
+        self.config = config or GateConfig()
+        self.store = store
+        self.gateway = gateway
+        self.clock: Clock = clock or LoopClock()
+        #: TWO clocks, deliberately. `clock` is the engine's monotonic one and
+        #: is what the rest scalar decays on and the floor's windows measure
+        #: in -- both are durations, and a monotonic base is what makes them
+        #: testable with `ManualClock`. `wall_clock` is UTC seconds and is the
+        #: only thing that may be compared with a `state.room_now.ts`, which
+        #: another process wrote in wall time (`docs/contracts/store.md`).
+        #: Comparing the two bases is the bug this pair exists to prevent.
+        self.wall_clock: Callable[[], float] = wall_clock or time.time
+        self.writer = writer
+        self.rest = RestScalar(
+            self.config, self.clock, localtime=localtime, wall_clock=self.wall_clock
+        )
+        self.floor = FloorTracker()
+        #: Last time a fresh snapshot showed anyone, for the presence grace
+        #: (`engine.py:469-479`).
+        self._presence_last_seen = 0.0
+        #: Set by `RunEngine` through `bind`: is this session mid-reply?
+        #: `engine.py:700-705`: "mid-reply = margin only (#29)".
+        self.robot_busy: Callable[[str], bool] | None = None
+        self.rest.load(self.store)
+
+    def bind(self, *, robot_busy: Callable[[str], bool] | None = None) -> None:
+        """Wire the engine's own state in. Called once, by `RunEngine`."""
+        if robot_busy is not None:
+            self.robot_busy = robot_busy
+
+    # -- the decision -----------------------------------------------------
+
+    async def decide(self, turn: Turn) -> GateDecision:
+        t0 = self.clock.now()
+        trace: list[str] = []
+        frames_out: list[Frame] = []
+        try:
+            decision = await self._decide(turn, trace, frames_out)
+        except Exception:
+            # Rules 3, "Gate failure mode": every gate fails OPEN on any
+            # exception. This is the backstop; each gate has its own too.
+            log.exception("gate stack raised; failing open and admitting the turn")
+            decision = GateDecision.admitted("gates:fail-open")
+        decision = dataclasses.replace(decision, frames=tuple(frames_out))
+        self._record(turn, decision, trace, (self.clock.now() - t0) * 1000.0)
+        return decision
+
+    async def _decide(
+        self, turn: Turn, trace: list[str], frames_out: list[Frame]
+    ) -> GateDecision:
+        now = self.clock.now()
+        wall = self.wall_clock()
+        self.rest.tick(now)
+        if turn.trigger != "voice":
+            # `engine.py:777`: the three gates are voice-only. `web` still
+            # takes the early wake below.
+            trace.append("gates:not-voice")
+            return self._early_wake(turn, trace, frames_out)
+
+        room = read_room(self.store)
+
+        ruling = self._presence(turn, room, wall)
+        stands = self._apply(ruling, self.config.presence_mode, trace)
+        if stands is not None:
+            frames_out.extend(ruling.frames)
+            return stands
+
+        wake_on_name = False
+        ruling = self._rest(turn, now)
+        if ruling.verdict.endswith(":wake:name"):
+            wake_on_name = True
+        stands = self._apply(ruling, self.config.rest_mode, trace)
+        if stands is not None:
+            frames_out.extend(ruling.frames)
+            # `engine.py:756-759`: "push the stir (body eases up, eyes ember)".
+            frame = self.rest.take_frame(now)
+            if frame is not None:
+                frames_out.append(frame)
+            self.rest.save(self.store, writer=self.writer)
+            return stands
+
+        ruling = await self._floor(turn, room, now, wall)
+        stands = self._apply(ruling, self.config.floor_mode, trace)
+        if stands is not None:
+            frames_out.extend(ruling.frames)
+            frame = self.rest.take_frame(now)
+            if frame is not None:
+                frames_out.append(frame)
+            self.rest.save(self.store, writer=self.writer)
+            return stands
+
+        return self._early_wake(turn, trace, frames_out, name=wake_on_name)
+
+    def _early_wake(
+        self,
+        turn: Turn,
+        trace: list[str],
+        frames_out: list[Frame],
+        *,
+        name: bool = False,
+    ) -> GateDecision:
+        """Rules 6, "Reset tiers", EARLY: an admitted voice/web turn wakes
+        fully and "the awake frame precedes any speech" (`engine.py:765-768`).
+        """
+        if turn.trigger in ("voice", "web") and self.config.rest_mode != MODE_OFF:
+            self.rest.wake("name" if name else turn.trigger)
+            frame = self.rest.take_frame()
+            if frame is not None:
+                frames_out.append(frame)
+            self.rest.save(self.store, writer=self.writer)
+        return GateDecision.admitted(" ".join(trace) or "gates:off")
+
+    @staticmethod
+    def _apply(ruling: Ruling, mode: str, trace: list[str]) -> GateDecision | None:
+        """Turn one gate's ruling into an outcome under its mode knob.
+
+        Returns a `GateDecision` when the stack must stop here (an enforced
+        drop), or None to fall through to the next gate. A shadow drop is
+        recorded with a `shadow:` marker and admits.
+        """
+        if mode == MODE_OFF:
+            return None  # the gate did not run; nothing to record
+        if not ruling.drop:
+            trace.append(ruling.verdict)
+            return None
+        if mode == MODE_SHADOW:
+            gate, _, rest = ruling.verdict.partition(":")
+            trace.append(f"{gate}:shadow:{rest}" if rest else f"{gate}:shadow")
+            log.info(
+                "%s: would-drop (shadow) -- %s", ruling.verdict, ruling.reason or "no reason"
+            )
+            return None
+        trace.append(ruling.verdict)
+        log.info("%s: DROP -- %s", ruling.verdict, ruling.reason or "no reason")
+        if ruling.on_drop is not None:
+            with contextlib.suppress(Exception):
+                ruling.on_drop()
+        return GateDecision.dropped(ruling.verdict, ruling.reason)
+
+    # -- gate 1: voice presence -------------------------------------------
+
+    def _presence(self, turn: Turn, room: Mapping[str, Any] | None, now: float) -> Ruling:
+        if self.config.presence_mode == MODE_OFF:
+            return Ruling(False, "presence:off")
+        try:
+            respond, reason = presence_decision(
+                room, now, fresh_s=self.config.presence_fresh_s
+            )
+            if respond and reason == "present":
+                self._presence_last_seen = now
+            elif not respond and (now - self._presence_last_seen) < self.config.presence_grace_s:
+                # `engine.py:469-479`: one stale sample "must never deafen a
+                # live conversation".
+                respond, reason = True, "recent-presence-grace"
+        except Exception:
+            log.debug("presence gate errored (fail-open)", exc_info=True)
+            return Ruling(False, "presence:fail-open")
+        if respond:
+            return Ruling(False, f"presence:{reason}")
+        return Ruling(
+            True,
+            "presence:empty-room",
+            f"camera ok, nobody visible, no presence within {self.config.presence_grace_s:.0f}s",
+            detail={"reason": reason},
+        )
+
+    # -- gate 2: rest name-gate -------------------------------------------
+
+    def _rest(self, turn: Turn, now: float) -> Ruling:
+        if self.config.rest_mode == MODE_OFF:
+            return Ruling(False, "rest:off")
+        try:
+            if not self.rest.resting:
+                return Ruling(False, "rest:awake")
+            action, reason = rest_gate_decision(turn.text, True, self.config.all_names)
+            if action == "wake":
+                # The W bump itself happens AFTER the floor gate, in
+                # `_early_wake`: "an un-addressed group line must neither wake
+                # the doze nor become a turn" (`engine.py:760-761`).
+                return Ruling(False, "rest:wake:name", reason)
+            return Ruling(
+                True,
+                "rest:stir",
+                f"resting, no wake name (W={self.rest.w:.2f})",
+                detail={"w": round(self.rest.w, 3), "depth": round(self.rest.depth, 3)},
+                on_drop=lambda: self.rest.stir("speech", now),
+            )
+        except Exception:
+            log.debug("rest gate errored (fail-open)", exc_info=True)
+            return Ruling(False, "rest:fail-open")
+
+    # -- gate 3: floor ----------------------------------------------------
+
+    async def _floor(
+        self, turn: Turn, room: Mapping[str, Any] | None, now: float, wall: float
+    ) -> Ruling:
+        if self.config.floor_mode == MODE_OFF:
+            return Ruling(False, "floor:off")
+        if turn.supersedes_run_id:
+            # Rules 3, "Continuations never re-gated" (`engine.py:674-680`):
+            # "the floor was granted when fragment 1 passed". No observe here
+            # either -- RRRobot returns before the try.
+            return Ruling(False, "floor:continuation")
+        try:
+            speaker = (turn.speaker or "?").strip() or "?"
+            # Observe-not-log: every gated voice, including the drops.
+            self.floor.observe(speaker, now)
+            n_present = n_present_from(room, wall, fresh_s=self.config.floor_n_present_fresh_s)
+            n_speakers = self.floor.n_speakers(now)
+            engagement = self.floor.engagement(speaker, now)
+            gaze = gaze_on_robot(room, speaker, wall)
+            score = floor_score(
+                name_hit=name_in(turn.text, self.config.all_names),
+                n_present=n_present,
+                n_speakers=n_speakers,
+                engagement=engagement,
+                gaze=gaze,
+                theta0=self.config.floor_theta0,
+            )
+            detail = {
+                "speaker": speaker,
+                "n_present": n_present,
+                "n_speakers": n_speakers,
+                "E": round(engagement, 3),
+                "gaze": gaze,
+                "A": round(score.a, 3),
+                "theta": round(score.theta, 3),
+                "margin": round(score.margin, 3),
+            }
+            if score.name_hit:
+                return Ruling(False, "floor:name", detail=detail)
+            if score.solo:
+                return Ruling(False, "floor:solo", detail=detail)
+
+            busy = self._busy(turn.session_id)
+            verdict = None
+            if not busy:
+                verdict = await self._classify(
+                    turn,
+                    room=room,
+                    n_present=n_present,
+                    n_speakers=n_speakers,
+                    gaze=gaze,
+                    now=now,
+                )
+                if verdict is not None and (verdict == VERDICT_RESPOND) != (
+                    score.margin >= FLOOR_MARGIN_HI
+                ):
+                    # `engine.py:706-709`: the live-watch signal.
+                    log.info(
+                        "floor: classifier overrode the margin (verdict=%s margin=%.2f spk=%s)",
+                        verdict,
+                        score.margin,
+                        speaker,
+                    )
+            detail["classifier"] = verdict or ("mid-reply" if busy else "none")
+
+            # Rules 3, "Verdict precedence" and discrepancy D3: the classifier
+            # is the arbiter, not a tie-breaker. The margin decides only when
+            # the verdict is None -- unavailable, late, unparseable, or the
+            # robot is mid-reply.
+            if verdict == VERDICT_RESPOND:
+                return Ruling(False, "floor:classifier:respond", detail=detail)
+            if verdict is None and score.margin >= FLOOR_MARGIN_HI:
+                return Ruling(False, "floor:margin:respond", detail=detail)
+
+            which = "floor:classifier:ambient" if verdict else "floor:margin:ambient"
+
+            def ambient() -> None:
+                # Rules 3, "AMBIENT drop side effects" (C4): the overheard
+                # ring, and a stir when the body is already down -- "room talk
+                # keeps the doze light, never wakes".
+                self.floor.overhear(turn.text, turn.speaker, now)
+                if self.rest.depth > 0.0:
+                    self.rest.stir("overheard", now)
+
+            return Ruling(
+                True,
+                which,
+                f"A={score.a:.2f} theta={score.theta:.2f} margin={score.margin:.2f}",
+                detail=detail,
+                on_drop=ambient,
+            )
+        except Exception:
+            log.debug("floor gate errored (fail-open)", exc_info=True)
+            return Ruling(False, "floor:fail-open")
+
+    def _busy(self, session_id: str) -> bool:
+        if self.robot_busy is None:
+            return False
+        try:
+            return bool(self.robot_busy(session_id))
+        except Exception:
+            log.debug("robot_busy lookup failed; treating as idle", exc_info=True)
+            return False
+
+    async def _classify(
+        self,
+        turn: Turn,
+        *,
+        room: Mapping[str, Any] | None,
+        n_present: int,
+        n_speakers: int,
+        gaze: bool,
+        now: float,
+    ) -> str | None:
+        """The Tier B one-shot, under the 1.0 s deadline. Never raises.
+
+        `engine.py:658-660`: "1.0s fail-open->margin". The deadline is on the
+        whole call, not on the socket, so a gateway that hangs before its own
+        timeout still costs the turn one second and no more.
+        """
+        if not self.config.floor_classifier or self.gateway is None:
+            return None
+        text = (turn.text or "").strip()
+        if not text:
+            return None
+        try:
+            message = _classifier_user_message(
+                text,
+                names=self._room_names(room, n_present),
+                n_present=n_present,
+                n_speakers=n_speakers,
+                gaze=gaze,
+                engaged_with=self.floor.engaged_with,
+                engaged_ago_s=(now - self.floor.engaged_at) if self.floor.engaged_at else None,
+                tail=self._exchange_tail(turn.session_id),
+                overheard=[str(e.get("text") or "")[:60] for e in list(self.floor.overheard)[-3:]],
+            )
+            request = JsonRequest(
+                tier=self.config.floor_tier,
+                priority=FLOOR_CLASSIFY_PRIORITY,
+                deadline_s=self.config.floor_deadline_s,
+                thinking=False,  # "the cortex trap: thinking strands the answer"
+                messages=[
+                    {"role": "system", "content": FLOOR_CLASSIFY_SYS},
+                    {"role": "user", "content": message},
+                ],
+                schema=FLOOR_CLASSIFY_SCHEMA,
+                schema_name=FLOOR_CLASSIFY_SCHEMA_NAME,
+                max_tokens=self.config.floor_max_tokens,
+                temperature=0.0,
+                tags={"kind": "floor-classify"},
+            )
+            payload = await asyncio.wait_for(
+                self.gateway.complete_json(request), self.config.floor_deadline_s
+            )
+            return parse_verdict(payload)
+        except TimeoutError:
+            log.info("floor classifier missed the %.1fs deadline", self.config.floor_deadline_s)
+            return None
+        except GatewayError as exc:
+            log.info("floor classifier unavailable (%s)", exc)
+            return None
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.debug("floor classifier failed soft", exc_info=True)
+            return None
+
+    @staticmethod
+    def _room_names(room: Mapping[str, Any] | None, n_present: int) -> list[str]:
+        """`engine.py:655-663`: names when the room model carries them cheaply."""
+        if isinstance(room, Mapping):
+            names = room.get("names")
+            if isinstance(names, (list, tuple)):
+                return [str(n) for n in names if n][:6]
+            people = room.get("people")
+            if isinstance(people, (list, tuple)):
+                out = []
+                for p in people[:6]:
+                    if isinstance(p, Mapping):
+                        out.append(str(p.get("name") or p.get("identity") or "?"))
+                    else:
+                        out.append(str(p))
+                return out
+        return []
+
+    def _exchange_tail(self, session_id: str) -> list[str]:
+        """The last few turns, speaker-tagged and clipped (`engine.py:664-671`).
+
+        Context garnish: a store hiccup costs the classifier one section, not
+        the turn.
+        """
+        if self.store is None:
+            return []
+        try:
+            rows = self.store.query(
+                "turns", where={"session_id": session_id}, order="id desc", limit=4
+            )
+        except Exception:
+            log.debug("classifier tail read failed", exc_info=True)
+            return []
+        out: list[str] = []
+        for row in reversed(rows[:3]):
+            text = (row.get("text") or "").strip()
+            if not text:
+                continue
+            who = "Reachy" if row.get("role") == "assistant" else (row.get("speaker") or "someone")
+            out.append(f"  {who}: {text[:80]}")
+        return out
+
+    # -- the terminal hook ------------------------------------------------
+
+    def on_terminal(self, run: Run, state: RunState) -> tuple[Frame, ...]:
+        """Rules 5, "Finalize order": floor engagement (FINAL only), then the
+        rest wake or settle, then the terminal frame. Never raises.
+
+        Rules 6: "LATE (FINAL: `wake('spoke')`)" and `engine.py:1493-1495`,
+        "SILENT declines never wake it" -- a non-FINAL terminal `settle`s the
+        half-roused body instead, W untouched.
+        """
+        out: list[Frame] = []
+        try:
+            now = self.clock.now()
+            if state is RunState.FINAL:
+                self.floor.engaged(run.turn.speaker, now)
+                if self.config.rest_mode != MODE_OFF:
+                    self.rest.wake("spoke", now)
+            elif self.config.rest_mode != MODE_OFF:
+                self.rest.settle(state.wire)
+            if self.config.rest_mode != MODE_OFF:
+                frame = self.rest.take_frame(now)
+                if frame is not None:
+                    out.append(frame)
+                self.rest.save(self.store, writer=self.writer)
+        except Exception:
+            log.debug("gate terminal hook failed", exc_info=True)
+        return tuple(out)
+
+    # -- the record -------------------------------------------------------
+
+    def _record(
+        self, turn: Turn, decision: GateDecision, trace: list[str], ms: float
+    ) -> None:
+        """One `ledger` row per gated turn (`source='gateway'`).
+
+        A dropped turn has no `runs` row to carry `gate` -- "no run, nothing
+        persisted" (`engine.py:239`) -- so this is where a drop is recorded.
+        An admitted turn is recorded here too, so one query answers "what did
+        the gates see" without joining `runs`.
+        """
+        if self.store is None or turn.trigger != "voice":
+            return
+        try:
+            self.store.append(
+                "ledger",
+                {
+                    "source": LEDGER_SOURCE,
+                    "json": {
+                        "kind": "gate",
+                        "session_id": turn.session_id,
+                        "speaker": turn.speaker,
+                        "trigger": turn.trigger,
+                        "admit": decision.admit,
+                        "gate": decision.which,
+                        "reason": decision.reason,
+                        "trace": trace,
+                        "modes": {
+                            "presence": self.config.presence_mode,
+                            "rest": self.config.rest_mode,
+                            "floor": self.config.floor_mode,
+                        },
+                        "rest": {"w": round(self.rest.w, 3), "resting": self.rest.resting},
+                        "ms": round(ms, 1),
+                    },
+                },
+                writer=self.writer,
+            )
+        except Exception:
+            log.debug("gate ledger write failed", exc_info=True)
+
+
+__all__ = [
+    "CONTAINS_SENTINEL_RE",
+    "FLOOR_CLASSIFY_DEADLINE_S",
+    "FLOOR_CLASSIFY_SCHEMA",
+    "FLOOR_CLASSIFY_SYS",
+    "FLOOR_MARGIN_HI",
+    "HEAD_HOLD_MAX_CHARS",
+    "HYST_BAND",
+    "MODES",
+    "MODE_ENFORCE",
+    "MODE_OFF",
+    "MODE_SHADOW",
+    "SILENT_SENTINEL",
+    "FloorScore",
+    "FloorTracker",
+    "GateConfig",
+    "GateStack",
+    "RestScalar",
+    "Ruling",
+    "SilenceHold",
+    "classify_head",
+    "contains_sentinel",
+    "floor_score",
+    "gaze_on_robot",
+    "is_quiet",
+    "n_present_from",
+    "name_in",
+    "parse_verdict",
+    "presence_decision",
+    "read_room",
+    "rest_gate_decision",
+    "strip_lead",
+]

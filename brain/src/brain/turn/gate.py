@@ -19,7 +19,7 @@ here is therefore allowed to raise: `RunEngine` catches and admits.
 from __future__ import annotations
 
 import dataclasses
-from typing import Protocol
+from typing import Any, Protocol
 
 from .turns import Turn
 
@@ -31,11 +31,19 @@ class GateDecision:
     `which` lands in the `runs.gate` column, "which of the three gates decided,
     and how" (`docs/contracts/store.md`). `admit=True` carries the name of the
     gate stack that passed it.
+
+    `frames` are the body frames the decision itself earned, independent of
+    any run: task 11 Part B's rest gate pushes a `rest` frame on a stir drop
+    ("the body eases up, eyes ember", `engine.py:756-759`) and on the early
+    wake, "so the awake frame precedes any speech" (`engine.py:765-768`).
+    The engine emits them through `_emit_raw`, after the ack; the stub gates
+    here return none, so the gate-dropped shape is still a single frame.
     """
 
     admit: bool
     which: str = "admit-all"
     reason: str = ""
+    frames: tuple[dict[str, Any], ...] = ()
 
     @classmethod
     def admitted(cls, which: str = "admit-all") -> GateDecision:

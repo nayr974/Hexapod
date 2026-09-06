@@ -1,0 +1,19 @@
+resolved block   1568 tokens, source metrics
+                 http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label
+memory root      /home/ryan/.local/share/hexapod/memory (exists: False)
+
+block 1568
+  bootstrap        13137 -> 14112 tokens (+975 padding, 9 blocks, 941 filler words)
+  + prelude        13256 -> 15680 tokens (+2424 padding, 10 blocks)
+  prelude tokens   104 from 0 memory file(s)
+  prelude owns     1 block (1568 tokens)
+  /tokenize calls  8
+  on a 1568-token engine, the last cached boundary would be 15680 (0 tokens of the prefix uncached on every turn)
+
+block 1600
+  bootstrap        13137 -> 14400 tokens (+1263 padding, 9 blocks, 1229 filler words)
+  + prelude        13256 -> 16000 tokens (+2744 padding, 10 blocks)
+  prelude tokens   104 from 0 memory file(s)
+  prelude owns     1 block (1600 tokens)
+  /tokenize calls  8
+  on a 1568-token engine, the last cached boundary would be 15680 (320 tokens of the prefix uncached on every turn)

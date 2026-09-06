@@ -17,23 +17,34 @@ What starting the brain does, in order:
    later slice and a brain with no socket still serves the robot.
 4. Reconcile the boot: non-terminal runs in the store become `error`
    (`docs/rules/brain-core.md` section 1, ops-6).
-5. Build the gateway, with the store's `ledger` table as its sink.
-6. Align the stable prefix against Tier A's `/tokenize`, once, logging the
-   count before and after (task 08 Part D.3). A tier that is down is logged
-   and the unaligned prefix is used; the brain still answers.
-7. Mount the voice gateway's `/v1/realtime` on the same app (task 09 Part C;
+5. Build the gateway, with the store's `ledger` table as its sink, and load
+   the recall embedder into this process (task 11 Part C; ~170 ms once, so no
+   turn pays it). A box with no bge-small snapshot degrades to the hash
+   embedder with a warning, and `/health` says which one it got.
+6. Render the daily prelude into the stable prefix after the bootstrap files
+   (task 11 Part D.2), then align that prefix against Tier A's `/tokenize`,
+   once, logging the count before and after (task 08 Part D.3). A tier that is
+   down is logged and the unaligned prefix is used; the brain still answers.
+   The `SELF.md` / `ROOM.md` view hook is registered here too, and both files
+   are rendered once (task 11 Part D.3).
+7. Build the run engine with the three gates in order behind it
+   (task 11 Part B, every mode `shadow` by default: the gate decides, the
+   `ledger` records the ruling, the turn runs anyway), the structural-silence
+   hold, and recall -- the block on the way in, the `embeddings` row after
+   each `turns` row.
+8. Mount the voice gateway's `/v1/realtime` on the same app (task 09 Part C;
    `REWRITE-PLAN.md` 6.2, "the gateway is a module inside the brain
    process"). No engine is contacted here: the STT socket is opened per
    client and the TTS client on the first clause, so a brain with neither
    engine up still serves `/robot`.
-8. Serve `/robot`, `/v1/realtime` and `/health` with uvicorn, on one
+9. Serve `/robot`, `/v1/realtime` and `/health` with uvicorn, on one
    listener of one app per (host, port): the brain's port (18792) and the
    voice port (18800, the Pi's `CORTEX_WS_URL` default), each on every
    address `BRAIN_HOST` names (it takes a comma-separated list, so the
    deployed brain answers the robot on the LAN and its own unit's health
    barriers on 127.0.0.1 without binding 0.0.0.0).
 
-9. Warm the prefix: one synthetic turn on the aligned prefix, spawned on the
+10. Warm the prefix: one synthetic turn on the aligned prefix, spawned on the
    ASGI lifespan's startup so it runs with the listener already up. `/health`
    answers 200 with `status: "warming"` until it finishes and `"ok"` after
    (task 10 Part A.3; `BRAIN_PREFIX_WARM=0` skips it). Task 09 finding 11:
@@ -59,7 +70,10 @@ import time
 from typing import Any
 
 from . import __version__
+from .context.align import DEFAULT_TIER_A_LOG
+from .context.recall import DEADLINE_S as _RECALL_DEADLINE_S
 from .gateway_voice import VoiceConfig
+from .turn.gates import GateConfig
 from .turn.pacing import PROGRESS, PacingConfig
 
 log = logging.getLogger("brain.app")
@@ -80,6 +94,11 @@ DEFAULT_TIER_B_URL = "http://127.0.0.1:8004"
 #: every turn after it), and that turn was a person's.
 WARM_TEXT = "Say ok."
 
+#: Task 11 Part C: the voice recall budget, `docs/rules/brain-core.md`
+#: section 11 ("Recall voice deadline"). Carried from the module that owns it
+#: so the default cannot drift from the rule.
+RECALL_DEADLINE_S = _RECALL_DEADLINE_S
+
 #: The warm turn's own deadline. Generous: on a cold prefix task 09 measured
 #: 6.6 s for the first turn, and a warm-up that gave up before the prefix was
 #: cached would have cost the start time without buying the cache.
@@ -90,6 +109,22 @@ def _flag(value: str | None, default: bool) -> bool:
     if value is None:
         return default
     return value.strip().lower() not in ("0", "false", "off", "no", "")
+
+
+def _int_or_none(value: str | None) -> int | None:
+    """A positive int knob, or `None` when it is unset, empty or junk.
+
+    Junk is `None` and not a crash on purpose: a typo in the env file must
+    leave the brain asking the engine, not refusing to start.
+    """
+    if value is None or not value.strip():
+        return None
+    try:
+        parsed = int(value.strip())
+    except ValueError:
+        log.warning("ignoring a non-integer knob value %r", value)
+        return None
+    return parsed if parsed > 0 else None
 
 
 def load_env_file(path: pathlib.Path) -> dict[str, str]:
@@ -132,10 +167,27 @@ class Config:
     session_id: str = "reachy"
     token: str | None = None
     align: bool = True
+    #: The attention block the stable prefix is padded to. `None` -- the
+    #: default -- asks the engine (`context.align.resolve_block_size`):
+    #: Tier A's `/metrics`, then `tier_a_log`, then the measured 1,568.
+    #: `BRAIN_PREFIX_BLOCK` pins it and wins over both.
+    prefix_block: int | None = None
+    #: Where the Tier A unit logs, for the block-size fallback when the engine
+    #: is down at brain start. `BRAIN_TIER_A_LOG`; `~` is expanded.
+    tier_a_log: str = DEFAULT_TIER_A_LOG
     #: Task 10 Part A.3: one synthetic turn on the aligned prefix before
     #: `/health` reports ready. `BRAIN_PREFIX_WARM=0` turns it off.
     prefix_warm: bool = True
     prefix_warm_max_tokens: int = 8
+    #: Task 11 Part D.3: where `SELF.md` and `ROOM.md` are rendered.
+    #: `BRAIN_VIEWS_DIR`; the default is `views/` beside the store file, in
+    #: the state directory and never in the repo. Empty turns them off.
+    views_dir: str | None = None
+    views: bool = True
+    #: Task 11 Part D.2: `memory/<date>.md`, the daily prelude's source.
+    #: `BRAIN_MEMORY_DIR`; the default is `memory/` beside the store file.
+    memory_dir: str | None = None
+    prelude: bool = True
     debug_frames: bool = False
     max_tokens: int = 512
     log_level: str = "INFO"
@@ -145,6 +197,21 @@ class Config:
     pacing: Any = None
     #: Task 09 Part C: the voice gateway's own keys, all `BRAIN_VOICE_*`.
     voice: Any = None
+    #: Task 11 Part B: the three gates and their constants, all `BRAIN_GATE_*`
+    #: / `BRAIN_REST_*` / `BRAIN_FLOOR_*` / `BRAIN_WAKE_*`
+    #: (`brain.turn.gates.GateConfig.from_env`). Every mode defaults to
+    #: `shadow`: the gate decides, the ledger records it, the turn runs.
+    gates: Any = None
+    #: `BRAIN_GATE_SILENCE`: hold the reply's head while it is still a prefix
+    #: of `STAY_SILENT` (task 11 Part B.4). On; 0 restores the slice-1 path
+    #: where every delta is emitted as it arrives.
+    silence: bool = True
+    #: Task 11 Part C: recall on the interactive turn, and the embed after
+    #: each `turns` row. `BRAIN_RECALL=0` turns both off and the tail loses
+    #: its recall slot; `BRAIN_RECALL_DEADLINE_S` is the voice budget
+    #: (`docs/rules/brain-core.md` section 11, default 0.4 s).
+    recall: bool = True
+    recall_deadline_s: float = RECALL_DEADLINE_S
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> Config:
@@ -165,13 +232,23 @@ class Config:
             session_id=get("BRAIN_SESSION_ID", "reachy"),
             token=get("BRAIN_TOKEN") or None,
             align=_flag(get("BRAIN_ALIGN_PREFIX"), True),
+            prefix_block=_int_or_none(get("BRAIN_PREFIX_BLOCK")),
+            tier_a_log=get("BRAIN_TIER_A_LOG", DEFAULT_TIER_A_LOG),
             prefix_warm=_flag(get("BRAIN_PREFIX_WARM"), True),
             prefix_warm_max_tokens=int(get("BRAIN_PREFIX_WARM_MAX_TOKENS", "8")),
+            views_dir=get("BRAIN_VIEWS_DIR") or None,
+            views=_flag(get("BRAIN_VIEWS"), True),
+            memory_dir=get("BRAIN_MEMORY_DIR") or None,
+            prelude=_flag(get("BRAIN_PRELUDE"), True),
             debug_frames=_flag(get("BRAIN_DEBUG_FRAMES"), False),
             max_tokens=int(get("BRAIN_MAX_TOKENS", "512")),
             log_level=get("BRAIN_LOG_LEVEL", "INFO"),
             pacing=PacingConfig.from_env(env),
             voice=VoiceConfig.from_env(env),
+            gates=GateConfig.from_env(env),
+            silence=_flag(get("BRAIN_GATE_SILENCE"), True),
+            recall=_flag(get("BRAIN_RECALL"), True),
+            recall_deadline_s=float(get("BRAIN_RECALL_DEADLINE_S", str(RECALL_DEADLINE_S))),
         )
 
 
@@ -185,11 +262,28 @@ class Brain:
         self.gateway: Any = None
         self.assembler: Any = None
         self.engine: Any = None
+        #: Task 11 Part B: the three gates, built in `start()` and handed to
+        #: the engine. `/health` reports their modes.
+        self.gates: Any = None
+        #: Task 11 Part C: the in-process recall embedder and what it is.
+        self.embedder: Any = None
+        self.embedder_info: dict[str, Any] = {}
         self.hub: Any = None
         self.app: Any = None
         self.stt: Any = None
         self.tts: Any = None
         self.aligned: Any = None
+        #: The attention block the prefix was padded to, and which of the
+        #: four sources named it (`context.align.resolve_block_size`).
+        #: Reported on `/health` as `prefix_block`.
+        self.block_size: Any = None
+        #: Task 11 Part D: the rendered-view writer (`SELF.md`, `ROOM.md`) and
+        #: the last 04:00 prelude rebuild, both surfaced on `/health`.
+        self.views: Any = None
+        self.prelude: Any = None
+        self.rewarm: Any = None
+        #: Task 11 Part E: built and started on the lifespan, not in `start()`.
+        self.scheduler: Any = None
         #: Task 10 Part A.3: `/health` reports `warming` until the synthetic
         #: turn on the aligned prefix has finished (or failed).
         self.ready = not config.prefix_warm
@@ -199,10 +293,17 @@ class Brain:
 
     async def start(self) -> Any:
         from .body import ConvergeState, Hub, build_app
-        from .context import ContextAssembler, tier_a_counter
+        from .context import (
+            ContextAssembler,
+            LiveBlockSource,
+            resolve_block_size,
+            tier_a_counter,
+        )
+        from .context.recall import embed_turn, recall_for_turn
         from .gateway import GatewayConfig, ModelGateway, TierConfig, store_ledger_sink
         from .store import Store, StoreServer
-        from .turn import RunEngine
+        from .turn import LoopClock, RunEngine
+        from .turn.gates import GateStack, SilenceHold
 
         cfg = self.config
         self.store = Store.open(pathlib.Path(cfg.store_path).expanduser())
@@ -222,19 +323,83 @@ class Brain:
                 b=TierConfig(base_url=cfg.tier_b_url, served_model_name=cfg.tier_b_model),
             ),
             ledger=store_ledger_sink(self.store),
+            # Task 11 Part C: the recall embedder, in this process and behind
+            # the same ledger. Built (and loaded) here so no turn pays the
+            # 187 ms, and so `/health` can say which one this box got.
+            embedder=self._build_embedder(),
         )
 
-        self.assembler = ContextAssembler(pathlib.Path(cfg.prompts_root).expanduser())
+        # Task 11 Part F: what block to pad to. Asked of the engine rather
+        # than compiled in -- Tier A resolves 1,568, not REWRITE-PLAN 6.1's
+        # 1,600, and a prefix padded to the wrong multiple ends mid-block and
+        # is re-prefilled from there on every turn (results 11, D.2).
+        self.block_size = resolve_block_size(
+            override=cfg.prefix_block,
+            metrics_url=cfg.tier_a_url,
+            log_path=cfg.tier_a_log,
+            logger=log,
+        )
+        self.assembler = ContextAssembler(
+            pathlib.Path(cfg.prompts_root).expanduser(),
+            block=self.block_size.tokens,
+            # Task 11 Part D.1: the `Room model` and `Self` blocks read the
+            # store's `state` and `entities` rows on every turn. Read, never
+            # cached: a cached room model is the ghost roster the 06-10 camera
+            # outage put in front of the model (rules section 8).
+            live=LiveBlockSource(self.store),
+        )
+        # Task 11 Part D.2: the prelude joins the stable prefix *before* it is
+        # aligned, so the padding lands after it and the whole thing caches.
+        self._render_prelude()
         self._align(tier_a_counter)
+        self._start_views()
 
         self.hub = Hub()
         pacing: PacingConfig = cfg.pacing or PacingConfig()
+        # Task 11 Part B, the two lines that part named: the three gates in
+        # order behind the engine's `Gate` protocol, and the structural-silence
+        # classifier. Every mode defaults to `shadow` -- the gate decides, the
+        # `ledger` records the ruling, the turn runs anyway -- so wiring this
+        # cannot make the robot go quiet in front of a person, and Part F can
+        # read what the gates would have done.
+        #
+        # ONE clock for both. The rest scalar's decay and the floor gate's
+        # windows are durations on the engine's monotonic clock; the gates take
+        # a second, wall clock of their own for `state.room_now.ts`, which
+        # another process wrote in wall time.
+        clock = LoopClock()
+        self.gates = GateStack(
+            config=cfg.gates or GateConfig(),
+            store=self.store,
+            gateway=self.gateway,
+            clock=clock,
+        )
+        gate_cfg = self.gates.config
+        log.info(
+            "gates: presence=%s rest=%s floor=%s (wake names: %s), silence hold %s",
+            gate_cfg.presence_mode,
+            gate_cfg.rest_mode,
+            gate_cfg.floor_mode,
+            ", ".join(gate_cfg.wake_names),
+            "on" if cfg.silence else "off",
+        )
         self.engine = RunEngine(
             store=self.store,
             gateway=self.gateway,
             assembler=self.assembler,
             broadcast=self.hub.broadcast,
             max_tokens=cfg.max_tokens,
+            clock=clock,
+            gate=self.gates,
+            silence=(
+                (lambda: SilenceHold(gate_cfg.head_hold_max_chars)) if cfg.silence else None
+            ),
+            # Task 11 Part C: the recall block on the interactive turn, and the
+            # `embeddings` row after each `turns` row (store contract rule 6).
+            # Both are `None` when `BRAIN_RECALL=0`, which is the slice-1 path.
+            recall=recall_for_turn if cfg.recall else None,
+            recall_deadline_s=cfg.recall_deadline_s,
+            embed=embed_turn if cfg.recall else None,
             # Task 10 Part D. `PROGRESS` is the process-wide registry the
             # voice session attaches its unspoken-buffer hook to; a session
             # with nothing attached reads as None and the paced mode degrades
@@ -327,10 +492,20 @@ class Brain:
         answers 200 with `status: warming` throughout, which is what makes the
         state observable to anything waiting on readiness instead of on a
         socket.
+
+        The scheduler (task 11 Part E) starts here for the same reason: its
+        boot catch-up may run the 04:00 boundary and a prefix re-warm, and
+        neither belongs on the startup path (`docs/rules/brain-core.md` s10,
+        "Catch-up off the startup path").
         """
+        from .scheduler import build_brain_scheduler
+
         if self.config.prefix_warm:
             self._warm_task = asyncio.create_task(self.warm_prefix(), name="prefix-warm")
+        self.scheduler = build_brain_scheduler(self)
+        await self.scheduler.start()
         yield
+        await self.scheduler.stop()
         if self._warm_task is not None and not self._warm_task.done():
             self._warm_task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
@@ -416,6 +591,68 @@ class Brain:
         log.info("store socket: %s", server.path)
         return server
 
+    # ------------------------------------------------- task 11 Part C
+    def _build_embedder(self) -> Any:
+        """The recall embedder: the real one if its snapshot is here, else a hash.
+
+        `bench/11/partC/MODELS-NOTE.md` and `deploy/models.md` row 6:
+        `BAAI/bge-small-en-v1.5`, the repo's own fp32 `onnx/model.onnx`, on
+        onnxruntime's CPU provider in this process. It is loaded here, at
+        start, because the load is 171-187 ms and a turn must not pay it.
+
+        A box with no snapshot degrades to `HashEmbedder` -- a deterministic
+        vector from the text's bytes, which is NOT a semantic model. That is
+        deliberate ("recall is garnish", section 11): the turn still goes out
+        and the lexical legs still work. It is logged as a WARNING and it is a
+        flag on `/health`, because a silent downgrade from retrieval to
+        word-hashing is exactly the kind of thing that goes unnoticed for a
+        month.
+        """
+        from .gateway.embed import MODEL_REPO, MODEL_REVISION, BgeSmallEmbedder, HashEmbedder
+
+        info: dict[str, Any] = {
+            "enabled": self.config.recall,
+            "deadline_s": self.config.recall_deadline_s,
+            "model": MODEL_REPO,
+            "revision": MODEL_REVISION,
+            "available": False,
+            "load_ms": None,
+        }
+        real = BgeSmallEmbedder()
+        info["snapshot"] = str(real.model_dir)
+        if real.available():
+            try:
+                load_s = real.load()
+            except Exception as exc:  # noqa: BLE001 - never worth a failed start
+                log.warning(
+                    "embedder: %s is on disk but did not load (%s); recall degrades to "
+                    "the hash embedder and will be weak",
+                    MODEL_REPO,
+                    exc,
+                )
+            else:
+                info["available"] = True
+                info["load_ms"] = int(load_s * 1000)
+                self.embedder_info = info
+                self.embedder = real
+                log.info(
+                    "embedder: %s @ %s in process on CPU, loaded in %d ms",
+                    MODEL_REPO, MODEL_REVISION[:8], info["load_ms"],
+                )
+                return real
+        else:
+            log.warning(
+                "embedder: no %s snapshot at %s; recall falls back to HashEmbedder "
+                "and will be WEAK (fetch it with "
+                "`uv run python bench/11/partC/fetch_bge_small.py`)",
+                MODEL_REPO,
+                real.model_dir,
+            )
+        info["model"] = "hash"
+        self.embedder_info = info
+        self.embedder = HashEmbedder()
+        return self.embedder
+
     def _align(self, tier_a_counter: Any) -> None:
         """Task 08 Part D.3: pad once at startup and log before and after."""
         before = self.assembler.count_tokens(self.assembler.base_prefix)
@@ -433,13 +670,91 @@ class Brain:
                 exc,
             )
             return
+        block = self.assembler.block
         log.info(
-            "context: prefix aligned %d -> %d tokens (+%d padding, %d block(s))",
+            "context: prefix aligned %d -> %d tokens (+%d padding, %d block(s) of %d, "
+            "block size from %s)",
             self.aligned.tokens_before,
             self.aligned.tokens_after,
             self.aligned.padding_tokens,
-            self.aligned.tokens_after // 1600,
+            self.aligned.tokens_after // block,
+            block,
+            self.block_size.source if self.block_size else "default",
         )
+
+    # ------------------------------------------------- task 11 Part D
+    def _render_prelude(self) -> None:
+        """The daily prelude into the stable prefix, after the bootstrap files.
+
+        REWRITE-PLAN 6.1 as corrected by task 08: the prelude is about 700
+        tokens and stable for the whole session, so it does not live in the
+        500-token tail. It "sits in the stable prefix immediately after the
+        bootstrap files", which means it must be rendered *before* `_align`
+        pads: the padding is what puts the last cache block boundary at the end
+        of the prefix, and a prelude added after it would be uncached on every
+        turn of the day.
+        """
+        if not self.config.prelude:
+            log.info("context: the daily prelude is disabled (BRAIN_PRELUDE=0)")
+            return
+        from .context.prelude import prelude_for_store
+
+        try:
+            self.prelude = prelude_for_store(
+                self.store, self.config.memory_dir,
+                count_tokens=self.assembler.count_tokens)
+            self.assembler.set_prelude(self.prelude.text)
+        except Exception as exc:  # noqa: BLE001 - never worth a failed start
+            log.warning("context: the daily prelude could not be rendered (%s)", exc)
+            return
+        log.info(
+            "context: daily prelude for %s, %d tokens from %d memory file(s)%s",
+            self.prelude.service_day, self.prelude.tokens, len(self.prelude.sources),
+            (" (" + ", ".join(p.name for p in self.prelude.files) + ")")
+            if self.prelude.sources else "",
+        )
+
+    def _start_views(self) -> None:
+        """`SELF.md` and `ROOM.md`, written by the store's view hook.
+
+        Task 11 Part D.3 and contract rule 4. They are an export: nothing in
+        `brain/` reads them, and `tests/rules/test_context.py` asserts it. The
+        first render happens here so the files exist before any write does.
+        """
+        if not self.config.views:
+            log.info("views: disabled (BRAIN_VIEWS=0)")
+            return
+        from .context.views import RenderedViews
+
+        try:
+            self.views = RenderedViews.for_store(self.store, self.config.views_dir)
+            self.views.register()
+            self.views.render_all()
+        except Exception as exc:  # noqa: BLE001 - a rendered view is never worth a start
+            log.warning("views: could not be started (%s)", exc)
+            self.views = None
+
+    async def rewarm_prefix(self) -> Any:
+        """The 04:00 job's callable: rebuild the prelude, re-pad, re-warm.
+
+        Task 11 Part D.2 and `docs/rules/brain-core.md` section 9. The
+        scheduler (Part E) calls this, or `brain.context.prelude.
+        rebuild_prelude_and_rewarm(brain)` directly -- they are the same thing,
+        and the signature is frozen in `bench/11/partD/SCHEDULER-NOTE.md`.
+
+        It must run *after* `Store.day_boundary`, which is what the section 9
+        order says ("store boundary -> fresh in-memory Session (prelude
+        re-arms)") and what makes the new prelude name the new day. It never
+        raises; the result object carries the failure.
+        """
+        from .context.prelude import rebuild_prelude_and_rewarm
+
+        self.rewarm = await rebuild_prelude_and_rewarm(
+            self, memory_root=self.config.memory_dir)
+        if self.views is not None:
+            with contextlib.suppress(Exception):
+                self.views.render_all()
+        return self.rewarm
 
     def health(self) -> dict[str, Any]:
         """200 either way; `status` is `warming` until the warm turn is done.
@@ -457,7 +772,33 @@ class Brain:
             "store": str(self.store.path) if self.store else None,
             "schema_version": self.store.schema_version if self.store else None,
             "prefix_tokens": self.aligned.tokens_after if self.aligned else None,
+            # Task 11 Part F: the block the prefix was padded to, and which of
+            # `env` | `metrics` | `log` | `default` said so. `default` means
+            # the engine could not be asked and the boundary is a guess.
+            "prefix_block": self.block_size.as_dict() if self.block_size else None,
             "store_socket": str(self.store_server.path) if self.store_server else None,
+            # Task 11 Part D: what the stable prefix carries beyond the
+            # bootstrap files, and when it was last rebuilt.
+            "prelude": {
+                "service_day": str(self.prelude.service_day) if self.prelude else None,
+                "tokens": self.prelude.tokens if self.prelude else None,
+                "files": [p.name for p in self.prelude.files] if self.prelude else [],
+            },
+            "rewarm": self.rewarm.as_dict() if self.rewarm else None,
+            # Task 11 Part B: which gates are live, and in which mode. A
+            # `shadow` gate records its ruling and admits the turn anyway.
+            "gates": {
+                "presence": self.gates.config.presence_mode if self.gates else None,
+                "rest": self.gates.config.rest_mode if self.gates else None,
+                "floor": self.gates.config.floor_mode if self.gates else None,
+                "wake_names": list(self.gates.config.wake_names) if self.gates else [],
+                "silence_hold": bool(self.config.silence),
+            },
+            # Task 11 Part C: recall, and WHICH embedder this box got.
+            # `available: false` with `model: "hash"` means the snapshot is
+            # missing and recall's vector leg is word-hashing, not retrieval.
+            "recall": dict(self.embedder_info),
+            "views_dir": str(self.views.directory) if self.views else None,
             "voice": {
                 "path": self.config.voice.path if self.config.voice else None,
                 "enabled": bool(self.config.voice and self.config.voice.enabled),

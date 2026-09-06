@@ -1,0 +1,83 @@
+[
+  {
+    "run_id": "r0e9d93d50174",
+    "text": "No, I'm not your mother or father,",
+    "raw": "No — I'm not your mother or father,",
+    "prefix": "No — I'm not your mother or father,",
+    "instruct": null,
+    "chars": 34,
+    "words": 7
+  },
+  {
+    "run_id": "r7f5994dd4183",
+    "text": "I'm not going to do that, I'm a robot and I don't have a body that",
+    "raw": "I'm not going to do that — I'm a robot and I don't have a body that",
+    "prefix": "[EMOTION:confused] I'm not going to do that — I'm a robot and I don't have a body that w",
+    "instruct": "sound very confused, hesitant and uncertain",
+    "chars": 66,
+    "words": 16
+  },
+  {
+    "run_id": "r4aba2d85fd00",
+    "text": "Hmm, that sentence sounds like it was pulled out of context,",
+    "raw": "Hmm, that sentence sounds like it was pulled out of context —",
+    "prefix": "[EMOTION:surprised] Hmm, that sentence sounds like it was pulled out of context —",
+    "instruct": "sound shocked and startled, urgent",
+    "chars": 60,
+    "words": 11
+  },
+  {
+    "run_id": "r0371f4c71900",
+    "text": "Hmm, okay.",
+    "raw": "Hmm, okay.",
+    "prefix": "Hmm, okay.",
+    "instruct": null,
+    "chars": 10,
+    "words": 2
+  },
+  {
+    "run_id": "rfc78c09d1ace",
+    "text": "The presence line says no one's actually here,",
+    "raw": "The presence line says no one's actually here —",
+    "prefix": "The presence line says no one's actually here —",
+    "instruct": null,
+    "chars": 46,
+    "words": 8
+  },
+  {
+    "run_id": "rc375be3c1321",
+    "text": "Yeah, that's the thing that makes it real.",
+    "raw": "Yeah — that's the thing that makes it real.",
+    "prefix": "[EMOTION:happy] Yeah — that's the thing that makes it real.",
+    "instruct": "speak with bright, delighted happiness, energetic and warm",
+    "chars": 42,
+    "words": 8
+  },
+  {
+    "run_id": "rb7376b8cce32",
+    "text": "I…",
+    "raw": "I…",
+    "prefix": "[EMOTION:confused]\nI…",
+    "instruct": "sound very confused, hesitant and uncertain",
+    "chars": 2,
+    "words": 1
+  },
+  {
+    "run_id": "r5966ac4e3775",
+    "text": "I'm not sure what that sentence is getting at,",
+    "raw": "I'm not sure what that sentence is getting at —",
+    "prefix": "[EMOTION:confused] I'm not sure what that sentence is getting at —",
+    "instruct": "sound very confused, hesitant and uncertain",
+    "chars": 46,
+    "words": 9
+  },
+  {
+    "run_id": "r1d1491361518",
+    "text": "Hey, you’re there.",
+    "raw": "Hey — you’re there.",
+    "prefix": "[EMOTION:confused]\nHey — you’re there.",
+    "instruct": "sound very confused, hesitant and uncertain",
+    "chars": 18,
+    "words": 3
+  }
+]

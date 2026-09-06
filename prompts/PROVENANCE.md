@@ -75,5 +75,5 @@ sent in; it adds the chat template's role markers.
 
 The five files sum to 13,109 tokens in the prompt form; assembled with their
 `## NAME.md` headers and counted in the messages form the stable prefix is
-**13,137** tokens, padded at startup to **14,400** (9 x 1,600).
+**13,137** tokens, padded at startup to **14,400** (9 x 1,600). Task 11 Part F: the aligner now pads to the block the engine reports (1,568 on gx10-1), so this total moves; see `docs/results/11-brain-slice-2.md`, Part F, "Block-size alignment".
 `bench/08/context-align.txt`.

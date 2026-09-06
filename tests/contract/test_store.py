@@ -60,8 +60,16 @@ CONTRACT_TABLES = (
 
 ISO_MS = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$"
 
-#: The newest migration this build carries: `migrations/0002_speaker_epoch_text.sql`.
-SCHEMA_VERSION = 2
+#: The migrations this build carries, read off the directory rather than typed
+#: out. Task 11 adds files to `migrations/` from three agents at once and the
+#: brief assigns their numbers, so the numbers are not contiguous and the newest
+#: one moves; what the contract actually promises is that the schema version is
+#: the newest file's number and that every file was applied exactly once. Both
+#: are checked below, and `0001` and `0002` are still asserted by name.
+MIGRATION_FILES = sorted(path.name for path in MIGRATIONS_DIR.glob("*.sql"))
+MIGRATION_VERSIONS = [int(name[:4]) for name in MIGRATION_FILES]
+MIGRATION_NAMES = [name[5:-4] for name in MIGRATION_FILES]
+SCHEMA_VERSION = MIGRATION_VERSIONS[-1]
 
 
 @pytest.fixture
@@ -681,13 +689,13 @@ def test_conformance_the_50000_row_recall_timing_is_recorded_not_asserted() -> N
 
 def test_migrations_are_numbered_and_recorded_in_schema_migrations(store: Store) -> None:
     applied = store.query("schema_migrations", order="version")
-    assert [row["version"] for row in applied] == [1, 2]
-    assert [row["name"] for row in applied] == ["initial", "speaker_epoch_text"]
+    assert [row["version"] for row in applied] == MIGRATION_VERSIONS
+    assert [row["name"] for row in applied] == MIGRATION_NAMES
     assert all(re.match(ISO_MS, row["applied_at"]) for row in applied)
     names = sorted(path.name for path in MIGRATIONS_DIR.glob("*.sql"))
-    assert names == ["0001_initial.sql", "0002_speaker_epoch_text.sql"]
+    assert names[:2] == ["0001_initial.sql", "0002_speaker_epoch_text.sql"]
     assert all(re.match(r"^\d{4}_.+\.sql$", name) for name in names)
-    assert len(names) == SCHEMA_VERSION
+    assert store.schema_version == SCHEMA_VERSION == MIGRATION_VERSIONS[-1]
 
 
 def test_migrations_are_not_reapplied_on_a_second_open(tmp_path: Path) -> None:
@@ -699,7 +707,7 @@ def test_migrations_are_not_reapplied_on_a_second_open(tmp_path: Path) -> None:
     with Store.open(path) as second:
         rows = second.query("schema_migrations", order="version")
         assert [row["applied_at"] for row in rows] == applied_at
-        assert len(rows) == SCHEMA_VERSION
+        assert len(rows) == len(MIGRATION_VERSIONS)
         assert second.query("turns")[0]["text"] == "survive"
 
 
@@ -783,9 +791,9 @@ def _v1_database(tmp_path: Path) -> Path:
 def test_migration_0002_a_fresh_database_declares_speaker_epoch_text(tmp_path: Path) -> None:
     path = tmp_path / "hexapod.db"
     with Store.open(path) as store:
-        assert store.schema_version == SCHEMA_VERSION == 2
+        assert store.schema_version == SCHEMA_VERSION
         applied = store.query("schema_migrations", order="version")
-        assert [row["version"] for row in applied] == [1, 2]
+        assert [row["version"] for row in applied] == MIGRATION_VERSIONS
     # 0002 runs on a fresh database too -- `schema.sql` already has TEXT, and
     # the rebuild is written to be a no-op there (see the migration's header).
     assert _column_type(path, "turns", "speaker_epoch") == "TEXT"
@@ -795,7 +803,7 @@ def test_migration_0002_a_fresh_database_declares_speaker_epoch_text(tmp_path: P
 def test_migration_0002_converts_a_version_1_database_and_keeps_its_rows(tmp_path: Path) -> None:
     path = _v1_database(tmp_path)
     with Store.open(path) as store:
-        assert store.schema_version == 2
+        assert store.schema_version == SCHEMA_VERSION
         rows = store.query("turns", order="id")
         # The integers come back as the strings the protocol says they are.
         assert [row["speaker_epoch"] for row in rows] == ["3", "7", None]
