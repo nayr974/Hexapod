@@ -63,10 +63,11 @@ table, and a `schema_version` row in `state`. Migrations are numbered SQL
 files applied at start; the brain refuses to start on a version it does not
 know.
 
-**Numbering: the next migration is `0006` or higher.** `migrate.py` skips
+**Numbering: the next migration is `0007` or higher.** `migrate.py` skips
 every migration whose version is at or below `MAX(version)` in
 `schema_migrations`, and task 11 Part C took **`0004_recall.sql`** while
-leaving `0003` unused; task 12 took **`0005_ledger_sources.sql`**. The live
+leaving `0003` unused; task 12 took **`0005_ledger_sources.sql`** and task 13
+Part A took **`0006_ledger_console.sql`**. The live
 store at `~/.local/share/hexapod/hexapod.db` was migrated 2 → 4 on 2026-09-06
 at 12:59:22.424Z, so a `0003_*.sql` written from now on would run on every
 fresh database and **never** on that one.

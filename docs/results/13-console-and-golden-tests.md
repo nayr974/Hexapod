@@ -3,21 +3,23 @@
 Brief: `docs/tasks/13-console-and-golden-tests.md`.
 Raw output, scripts and logs: `bench/13/`.
 
-## Final state (the closing live pass, 2026-09-06T19:30Z)
+## Final state (after E.14's fix pass, 2026-09-06T20:05Z)
 
 | | |
 |---|---|
-| HEAD | `2a08a7c` "Task 13 Part E: session history in the stable prefix, reseeded per block" (Parts A, B, C, the five rulings and Part E all committed; working tree clean apart from this pass's `bench/13/live/`, `bench/13/preempt/` and `bench/13/history/00-*`, `02-*`) |
-| `brain.service` | **MainPID 1029455, started 2026-09-06T18:57:11Z**, `NRestarts=0`, active/running. One restart this pass, the task's only one; no tier, TTS or STT unit was touched (`tier-a-vllm`, `tier-b-vllm`, `tts-qwen3-vc`, `stt-nemo-speech` all still on their pre-pass start) |
-| store | `~/.local/share/hexapod/hexapod.db`, **schema version 6**, no migration this start (0006 landed at Part B's restart) |
+| HEAD | `34f5a8b` "Task 13: fixes after the closing pass (D-E1..E5), rerun of the history turns" — Parts A, B, C, the five rulings, Part E and E.14's five fixes all committed, working tree clean. The Part E commit E.13 names as `2a08a7c` was re-created by a rebase as **`723afa2`** (E.14's opening note); no file under `brain/` moved with it |
+| `brain.service` | **MainPID 1078906, started 2026-09-06T19:55:29Z**, `NRestarts=0`, active/running. E.14's one restart, and the last of the task's; no tier, TTS or STT unit was restarted in this task at all (`tier-a-vllm`, `tier-b-vllm`, `tts-qwen3-vc`, `stt-nemo-speech` all still on their pre-task starts) |
+| store | `~/.local/share/hexapod/hexapod.db`, **schema version 6**, no migration at this start (0006 landed at Part B's restart) |
 | knobs | `BRAIN_DECODE_PACING=first_clause_hold` (request 1 40 tokens, abort on, hold 4.0 s max, release `event`), gates `presence/rest/floor = shadow`, silence hold on, `BRAIN_HISTORY*` all unset so the Part E defaults are live: history on, `max_blocks` 8, reseal floor 30 s |
-| prefix | base **15,680** tokens (13,981 + 1,699 padding, 10 blocks of 1,568, block size read from the engine's metrics, 7 tool specs counted). **With history**: `reachy` sealed at **26,656** (7 region blocks) by 19:14:54Z, `history-probe` at 18,816 (2 blocks) |
+| prefix | base **15,680** tokens (13,981 + 1,699 padding, 10 blocks of 1,568, block size read from the engine's metrics, 7 tool specs counted). **With history**: `reachy` sealed at **26,656** (7 of its 8 region blocks, 298 turns) at 19:55:30Z; `history-probe` at **21,952** (4 blocks) after the twenty-turn rerun's reseal at 20:01:06Z |
 | console | `http://10.0.0.42:18792/console/` (also `http://127.0.0.1:18792/console/`); the bearer token is `CONSOLE_TOKEN` in `~/.config/hexapod/brain.env`, mode 600, never printed in this file or in `bench/13/` |
-| tests | 1,369 passed / 1 xfail at HEAD, `ruff check .` clean — `bench/13/00-lint-test-full.txt`, 18:54:48Z. No test was run in this pass (`make test` is out of scope and the tree is unchanged) |
+| tests | **1,385 passed / 1 xfail** at HEAD, `ruff check .` clean, after E.14's sixteen new tests (Acceptance item 5, re-run). The last full run written to a file is `bench/13/00-lint-test-full.txt`, 18:54:48Z, **1,369 passed / 1 xfail**; the 1,385 count is recorded in `34f5a8b`'s commit message and in Acceptance item 5, not in a `bench/13/` file |
 
-Everything below Part C's fixes was measured against that process. The one
-restart, the ten- and twenty-turn history measurements, the preempt and bind
-checks and the console evidence are Part E's E.13 and Part D.
+Each part names the process it was measured on. Parts A, B and C ran against
+earlier processes of this service day; the closing live pass (E.13, and Part D
+with it) ran against MainPID 1029455 from 18:57:11Z; E.14's fixes, the reruns
+of the ten- and twenty-turn measurements and D.7 ran against the process in the
+table above.
 
 ## Part A: the console API
 
@@ -627,7 +629,7 @@ allows; `volume` was exercised once through the knob it writes (below).
 ### The token
 
 `sessionStorage`, this tab only. There is no `localStorage`, no cookie, no
-disk, and nothing in the URL. The gate is an in-page panel with a
+disk, and nothing in the document's URL. The gate is an in-page panel with a
 `type=password` input rather than `window.prompt()`, so the page still renders
 behind it; the input is cleared the moment it is read. A `401` from any call
 drops the token and puts the gate back, and a `lock` button in the header does
@@ -676,7 +678,7 @@ $ sha256sum console/index.html
 |---|---|
 | `console/index.html` | **50,655** |
 | gzip -9 | **15,067** |
-| on the wire from `/console/` | **50,655** — see below |
+| on the wire from `/console/` | **50,583** at the 18:43:53Z timing run — 72 bytes before the committed bundle above; see below |
 
 **The bundle is served uncompressed.** Starlette's `StaticFiles` has no
 compression and the brain installs no `GZipMiddleware`, so a browser that
@@ -1101,7 +1103,7 @@ a non-zero carry:
 | `golden/test_reset.py` | 2 | 2 | 0 | 0 | 0 | `test_store_session.py` |
 | `cortex/tests/test_turn_detector.py` | 8 | 6 | 0 | 2 | 0 | `test_turn_end.py` |
 | `cortex/tests/test_substitutions.py` | 11 | 0 | 0 | 6 | 5 | `test_substitutions.py` |
-| 29 other files | 209 | 0 | 0 | 0 | 209 | — |
+| 29 other files | 199 | 0 | 0 | 0 | 199 | — |
 
 The 252 dropped fall into four groups, each with its reason on every row of
 `dispositions.tsv`:
@@ -1988,7 +1990,7 @@ read-only) is carried, and what is not:
 
 | RRRobot | here | why |
 |---|---|---|
-| one line per turn, oldest dropped first, no model call | carried | rules section 11, "deterministic squeeze only (clip + drop-oldest)" |
+| one line per turn, oldest dropped first, no model call | carried | rules section 11, "one line per older turn, oldest dropped first ... deterministic, no model call" |
 | `_who`: bound label / speaker / `user`, and `reachy` for the reply | carried (`history.py:364`); `BRAIN_HISTORY_ROBOT_LABEL` because this repo's persona files are placeholders | rules section 8, "Speaker labels" |
 | no timestamps on replay lines | carried | RRRobot's replay lines carried none, and a clock in the stable prefix is a per-turn token cost for nothing |
 | `[stayed silent]`, never the draft (`compaction.py:43-52`) | carried (`history.py:179`, `:364`) | "replaying that draft lets the resident misread its own unspoken prose as something it said — the confabulation seed". RRRobot persisted the whole draft and filtered it on four read paths; this brain persists `""` (`engine._terminal_for`), so an empty assistant row *is* the silence |
@@ -2250,7 +2252,8 @@ measurement. Specifically, none of the following has been observed on this box:
 
 E.11 and E.12 said "not run" and listed seven things nobody had seen on this
 box. This section is the pass that ran them. Everything here is against
-`brain.service` **MainPID 1029455**, the build at HEAD `2a08a7c`, which is the
+`brain.service` **MainPID 1029455**, the build at HEAD `2a08a7c` (re-created by
+a later rebase as `723afa2`; E.14), which is the
 first process to carry the history region, the five Part C fixes and Part B's
 console at once.
 
@@ -3229,9 +3232,12 @@ plan lists, plus the "Not yet" tab) rendered with content over both
 (`bench/13/spa/25-lan-views.txt`, `26-loopback-views.txt`), screenshots
 `bench/13/spa/screenshots/0-token-gate.png` … `6-notyet.png`, and a seventh
 taken at the end of this pass with the history and preempt runs in it,
-`7-live-after-history.png`. The token is never in the DOM, the URL, the title,
-a cookie or `localStorage` — asserted in-page on every shot
-(`bench/13/live/19-shots-report-after-history.json`). What is still open: Ryan
+`7-live-after-history.png`. The token is never in the DOM, the document's URL,
+the title, a cookie or `localStorage` — asserted in-page on every shot
+(`bench/13/live/19-shots-report-after-history.json`); the one URL carrier is
+the contract's own `GET /api/events?token=`, which `EventSource` forces and
+`brain.app.install_token_masking` scrubs from every log line (Part B, "The
+token"). What is still open: Ryan
 opening it from the Windows box, the load time from there, and his answer to
 "what is missing that you would use daily".
 

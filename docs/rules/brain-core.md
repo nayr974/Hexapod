@@ -231,6 +231,52 @@ All in `brain/reachyd/turn/floor.py` (commit `127b87b`, 2026-07-09). Floor spec 
 | Recall block caps | 420 chars/snippet, 1,600 total, guard + header + footer | `recall.py:14-17`, `85-108` | anti-injection: "collapse newlines" | verbatim rule; re-derive caps in tokens |
 | Tier-2 warm cache | voice/web only, deduped against Tier-1 keys, refresh ≥ 25 s after a committed turn | `engine.py:1080-1094`, `1176-1183` | comments | re-derive or drop; plan 6.1 names one in-process recall call |
 
+### The session-history region (task 13 Part E, 2026-09-06)
+
+The rule the region is built to, so that it lives somewhere other than a
+results file. Full derivation and the measurements:
+`docs/results/13-console-and-golden-tests.md` Part E (E.2 placement, E.4
+reseed, E.5 ceiling, E.7 session scope), code in
+`brain/src/brain/context/history.py`, tests in `tests/rules/test_history.py`.
+
+**Placement.** The conversation so far is a third stable region of the system
+prompt, above the daily prelude and below nothing volatile: `[bootstrap]`
+(9 blocks) → `[prelude]` (1 block) → `[## Conversation so far + filler]`
+(*k* blocks) → the tail. Each boundary protects everything below it, so the
+prelude's boundary does not move when history grows and the bootstrap's does
+not move when the prelude is rebuilt at 04:00. The tail budget is unchanged at
+`TAIL_BUDGET_TOKENS` = 500: history is prefix, not tail.
+
+**Append-only, reseeded by the block.** The region is padded to a whole number
+of engine blocks (1,568 tokens on gx10-1, read from the engine's metrics) and
+an appended turn *spends the padding* rather than moving the seal, so
+`cached_tokens` steps up by exactly one block and never by a part of one. When
+the filler falls to `RESEAL_HEADROOM_TOKENS` = 96 the region is re-sealed one
+block higher: the turn in hand is served with the seal it already had, the
+reseal runs off the event loop with `BRAIN_HISTORY_RESEAL_MIN_S` (30 s) as the
+floor between two, writes a `ledger` row, and re-warms **the session it
+sealed**. A failed reseal keeps the seal it has; it is never a failed brain.
+
+**Ceiling, and no summarisation.** `BRAIN_HISTORY_MAX_BLOCKS`, default 8. A
+reseal that would pass it drops the *oldest whole block* of turns and re-seals
+at the ceiling — the only event in the design that rewrites bytes already
+cached, paid for once by the re-warm. Nothing is summarised and no model is
+called: this is section 11's "one line per older turn, oldest dropped first
+... deterministic, no model call", with RRRobot's recomputed condensed head
+dropped, because re-condensing a head
+as the tail moves rewrites the region's first bytes on every turn, which is the
+opposite of append-only. Every turn stays in `turns` whatever the region drops.
+
+**Session scope, and the day boundary.** One region per `turns.session_id`,
+scoped to `state.day_boundary.boundary_seq`, so a probe session's transcript is
+never in the robot's prompt and the 04:00 boundary empties the region without
+deleting a turn (section 9, "Boundary, not delete"). Recall is scoped the same
+way and across every leg — vector, `turns_fts` and `ledger_fts` — which is the
+"Recall scope: this session only" row of "Found but unlisted" below, finally
+enforced in code (task 13 E.14, defect D-E4); a `ledger` hit that carries no `session_id` at all
+(a perception observation, a scheduler job) is kept, because it is something
+that happened in the room rather than something a session said.
+
 ## 9. The 04:00 reset as a boundary
 
 | Rule or constant | Value | Source | Reason (quoted, dated) | Port note |
