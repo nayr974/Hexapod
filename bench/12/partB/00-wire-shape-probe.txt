@@ -1,0 +1,33 @@
+
+### 1. tools offered, tool_choice=auto, weather question
+request keys: ['chat_template_kwargs', 'max_tokens', 'messages', 'model', 'priority', 'stream', 'stream_options', 'tool_choice', 'tools']
+tool_choice: auto
+HTTP 200
+7 chunks in 2.48s
+finish_reason: tool_calls
+content: ''
+tool_calls fragments: 4
+    [{"id": "chatcmpl-tool-9fc8bafa7d59bbca", "type": "function", "index": 0, "function": {"name": "get_weather"}}]
+    [{"index": 0, "function": {"arguments": "{\"place\": \""}}]
+    [{"index": 0, "function": {"arguments": "Toronto"}}]
+    [{"index": 0, "function": {"arguments": "\"}"}}]
+usage: {"prompt_tokens": 295, "total_tokens": 321, "completion_tokens": 26, "prompt_tokens_details": {"cached_tokens": 0, "created_cache_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 0}}
+
+### 2. NO tools field at all, the flip probe's prompt
+request keys: ['chat_template_kwargs', 'max_tokens', 'messages', 'model', 'priority', 'stream', 'stream_options']
+HTTP 200
+27 chunks in 2.40s
+finish_reason: stop
+content: 'The sun is shining brightly now.\nClouds are drifting gently across the sky.\nThe breeze feels pleasantly cool.'
+tool_calls fragments: 0
+usage: {"prompt_tokens": 28, "total_tokens": 53, "completion_tokens": 25, "prompt_tokens_details": {"cached_tokens": 0, "created_cache_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 0}}
+
+### 3. tools offered, tool_choice=auto, no tool needed
+request keys: ['chat_template_kwargs', 'max_tokens', 'messages', 'model', 'priority', 'stream', 'stream_options', 'tool_choice', 'tools']
+tool_choice: auto
+HTTP 200
+9 chunks in 0.81s
+finish_reason: stop
+content: 'Hello, how are you?'
+tool_calls fragments: 0
+usage: {"prompt_tokens": 292, "total_tokens": 299, "completion_tokens": 7, "prompt_tokens_details": {"cached_tokens": 0, "created_cache_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 0}}

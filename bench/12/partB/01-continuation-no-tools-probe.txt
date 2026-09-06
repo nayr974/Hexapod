@@ -1,0 +1,16 @@
+
+### 4. CONTINUATION, no tools field, the flip probe's exact shape
+request keys: ['add_generation_prompt', 'chat_template_kwargs', 'continue_final_message', 'max_tokens', 'messages', 'model', 'priority', 'stream', 'stream_options']
+HTTP 200
+1.53s  finish_reason: stop
+content: '\n\nThe sky looks mostly clear today. Expect sunny skies with mild temperatures.'
+tool_calls fragments: 0
+usage: {"prompt_tokens": 37, "total_tokens": 53, "completion_tokens": 16, "prompt_tokens_details": {"cached_tokens": 0, "created_cache_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 0}}
+
+### 5. same continuation, but the head does not deflect
+request keys: ['add_generation_prompt', 'chat_template_kwargs', 'continue_final_message', 'max_tokens', 'messages', 'model', 'priority', 'stream', 'stream_options']
+HTTP 200
+1.48s  finish_reason: stop
+content: '\nSunshine is bright and warm.\nThe breeze feels gentle.'
+tool_calls fragments: 0
+usage: {"prompt_tokens": 34, "total_tokens": 49, "completion_tokens": 15, "prompt_tokens_details": {"cached_tokens": 0, "created_cache_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 0}}

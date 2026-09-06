@@ -1,0 +1,18 @@
+# task 12 Part B, final gate. 2026-09-06.
+$ date -u -> 2026-09-06T15:20:41Z
+$ pgrep -a pytest      # empty (rc 1), so nothing else was running
+$ make lint
+All checks passed!
+
+$ make test
+765 passed, 2 warnings in 25.30s
+
+727 passed before this part (bench/11/addendum/flip/17-make-test.txt): +38.
++35 in tests/rules/test_tool_loop.py, +3 in tests/contract/test_model_gateway.py
+(the live tool-call fragment shape, and tools=None / tools=[] both omitting
+the field).
+
+The suite was run twice, sequentially and alone, with the same result: once
+after the loop and its tests landed and once after the last edit (the turn's
+offered-tool count moved onto the run so a family withdrawn mid-turn cannot
+change what the turn's ledger row says it was offered).

@@ -73,6 +73,39 @@ from now on would run on every fresh database and **never** on that one.
 `bench/11/partC/STORE-NOTE.md` §4; the same warning is in
 `0004_recall.sql`'s header.
 
+### `tool_calls`: what the six columns hold (task 12 Part B)
+
+The table's shape needed no change: `brain/store/schema.sql` has declared
+`run_id, name, arguments, result, ms, error` since migration `0001`, and the
+live store at `~/.local/share/hexapod/hexapod.db` (schema 4, migrations 1, 2,
+4) carries it column for column. **No migration was needed and `0005` is still
+free.** What follows is what the engine's tool loop puts in the six columns,
+frozen so the console and the mind read the same thing.
+
+| column | value |
+|---|---|
+| `run_id` | the run that made the call. There is **no `session_id` column**: RRRobot's row had one (`session.py:28-32`) and it is reachable through `runs` on the same `run_id`. |
+| `name` | the tool the model asked for, **as it asked for it** -- including a name the registry does not have, so a hallucinated or withdrawn tool leaves a row rather than nothing. |
+| `arguments` | a json column: the **parsed** arguments object, not the 80-character `k=v` preview RRRobot stored (`engine.py:1211`). The preview still exists and is the `tool_call` frame's `args` (`docs/contracts/body-protocol-v1.md` 4.4). Arguments that would not parse are stored as the raw string the model sent, with the reason in `error`. |
+| `result` | a json column: whatever the executor returned. **A failed call still has a result**, `{"error": <the same text as the `error` column>}` -- that body is what the model is handed as the `tool` message, and the rule behind it is RRRobot's `registry.py:7-8`, "Executors NEVER raise into the stream". |
+| `ms` | wall clock from the executor being entered to its result or its timeout, as an integer. `0` for a call that never reached an executor (an unknown tool, unparseable arguments). |
+| `error` | `NULL` on success. Otherwise the message: `unknown tool: <name>`, `<ExcType>: <message>`, `<name> timed out after <n> s`, or `arguments are not JSON (...)`. A timeout is distinguishable by its text; the flag itself is on the ledger row, not here. |
+
+The row is written **after** the call, because the result, the duration and
+the error are three of its six columns. What RRRobot bought by writing it
+before ("a wake claiming it acted with zero rows here is provably
+confabulating", `engine.py:1214-1218`) is served by the `tool_call` frame,
+which still goes to the body before execution. The consequence is stated
+rather than hidden: a brain killed *during* a tool leaves no row for that
+call.
+
+One `ledger` row per turn that was offered tools, `source='gateway'`,
+`event: "tool_loop"`, carries the per-turn totals: `tools_offered`,
+`iterations`, `calls`, `ms`, `cap_hit`, `final_no_tools`, `max_iterations`.
+`iterations` is the number of times tools ran and the turn re-opened, capped
+at `REWRITE-PLAN.md` 6.1's eight; `final_no_tools` says the cap's last request
+was issued with no `tools` field at all.
+
 ### `runs.gate`: the trace, and the admission marker (task 11 addendum)
 
 `gate` is TEXT and its shape is a **space-joined list of `name:verdict`

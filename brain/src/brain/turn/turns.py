@@ -99,6 +99,34 @@ class Run:
     #: the abort path is not expected to reach. Ledger only, same row.
     abort_used: bool = False
     request1_max_tokens: int | None = None
+    #: Task 12 Part B, the tool loop. `tool_specs` is the turn's OpenAI
+    #: function definitions, rendered ONCE from the registry at the start of
+    #: the turn and `None` for a turn that offered no tools (a family that is
+    #: withdrawn mid-turn does not change what this turn was offered, which is
+    #: why a withdrawn tool has to be answerable -- `docs/rules/tools.md` T9).
+    #: `pending_tool_calls` is the calls the request now streaming has asked
+    #: for, drained by the loop at the end of each request; `tool_messages` is
+    #: the assistant-with-`tool_calls` and `tool` messages appended so far, in
+    #: order, and rides every later request of the turn.
+    tool_specs: Any = None
+    pending_tool_calls: list[Any] = dataclasses.field(default_factory=list)
+    tool_messages: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+    #: Counters for the per-turn `tool_loop` ledger row. `tool_iterations` is
+    #: how many times tools were executed and the turn re-opened (cap eight),
+    #: `tool_calls_made` the number of individual calls across them,
+    #: `tool_ms` their summed wall clock, `tool_cap_hit` whether the cap ended
+    #: the loop and `tool_final_no_tools` whether the turn's last request was
+    #: the cap's tools-free finish.
+    tool_iterations: int = 0
+    tool_calls_made: int = 0
+    #: How many function definitions this turn was offered. Captured when they
+    #: are rendered, not read back at the end: a family withdrawn mid-turn
+    #: changes the registry and must not change what this turn's row says it
+    #: offered.
+    tools_offered: int = 0
+    tool_ms: int = 0
+    tool_cap_hit: bool = False
+    tool_final_no_tools: bool = False
     #: The store row's `turn_seq` for this run's user turn, echoed as
     #: `user_message.seq` (contract 4.2).
     user_seq: int | None = None

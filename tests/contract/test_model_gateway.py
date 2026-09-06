@@ -473,6 +473,49 @@ async def test_stream_turn_assembles_one_tool_call(stubs: Stubs) -> None:
     assert stubs.a.state.last["body"]["tools"][0]["function"]["name"] == "get_weather"
 
 
+#: The fragments Tier A actually sent on 2026-09-06, copied from
+#: `bench/12/partB/00-wire-shape-probe.txt` (`uv run python` against
+#: http://127.0.0.1:8000/v1/chat/completions, `tools` + `tool_choice: auto`).
+#: They differ from `tool_call_script` above in two ways that matter to the
+#: assembler: the opening fragment carries NO `arguments` key at all, and the
+#: later ones carry neither `id` nor `type`.
+LIVE_TOOL_CALL_FRAGMENTS = [
+    {"id": "chatcmpl-tool-9fc8bafa7d59bbca", "type": "function", "index": 0,
+     "function": {"name": "get_weather"}},
+    {"index": 0, "function": {"arguments": '{"place": "'}},
+    {"index": 0, "function": {"arguments": "Toronto"}},
+    {"index": 0, "function": {"arguments": '"}'}},
+]
+
+
+@pytest.mark.asyncio
+async def test_stream_turn_assembles_the_live_fragment_shape(stubs: Stubs) -> None:
+    """Task 12 Part B's wire-shape check, pinned as a regression."""
+    stubs.a.state.script = [
+        *(chunk(tool_calls=[fragment]) for fragment in LIVE_TOOL_CALL_FRAGMENTS),
+        finish_chunk("tool_calls"),
+        usage_chunk(prompt=295, cached=0, completion=26),
+    ]
+    async with make_gateway(stubs) as gw:
+        deltas = await drain(gw, turn(tools=[{"type": "function",
+                                              "function": {"name": "get_weather"}}]))
+    (call,) = [d for d in deltas if isinstance(d, ToolCallDelta)]
+    assert call.id == "chatcmpl-tool-9fc8bafa7d59bbca"
+    assert call.name == "get_weather"
+    assert json.loads(call.arguments_json) == {"place": "Toronto"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tools", [None, []], ids=["none", "empty"])
+async def test_no_tools_means_no_tools_field(stubs: Stubs, tools: Any) -> None:
+    """`registry.py:51-52` and task 12 Part B: an empty registry renders
+    `None`, and a falsy `tools` is omitted from the body entirely -- so
+    "no tools" is never spelled as `tools: []` on this wire."""
+    async with make_gateway(stubs) as gw:
+        await drain(gw, turn(tools=tools))
+    assert "tools" not in stubs.a.state.last["body"]
+
+
 @pytest.mark.asyncio
 async def test_stream_turn_yields_one_final_usage_with_cached_tokens(stubs: Stubs) -> None:
     async with make_gateway(stubs) as gw:

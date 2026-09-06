@@ -73,6 +73,8 @@ from . import __version__
 from .context.align import DEFAULT_TIER_A_LOG
 from .context.recall import DEADLINE_S as _RECALL_DEADLINE_S
 from .gateway_voice import VoiceConfig
+from .tools import DEFAULT_TOOL_TIMEOUT_S, ToolRegistry
+from .turn.engine import MAX_TOOL_ITERATIONS
 from .turn.gates import GateConfig
 from .turn.pacing import PROGRESS, PacingConfig
 
@@ -212,6 +214,13 @@ class Config:
     #: (`docs/rules/brain-core.md` section 11, default 0.4 s).
     recall: bool = True
     recall_deadline_s: float = RECALL_DEADLINE_S
+    #: Task 12 Part B: the tool loop's two knobs. `BRAIN_TOOL_MAX_ITERATIONS`
+    #: is REWRITE-PLAN 6.1's "eight iterations max"; 0 turns the loop off
+    #: entirely, so no request carries a `tools` field and a full registry
+    #: behaves like an empty one. `BRAIN_TOOL_TIMEOUT_S` is the budget a
+    #: `Tool` gets when it names none.
+    tool_max_iterations: int = MAX_TOOL_ITERATIONS
+    tool_timeout_s: float = DEFAULT_TOOL_TIMEOUT_S
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> Config:
@@ -249,6 +258,12 @@ class Config:
             silence=_flag(get("BRAIN_GATE_SILENCE"), True),
             recall=_flag(get("BRAIN_RECALL"), True),
             recall_deadline_s=float(get("BRAIN_RECALL_DEADLINE_S", str(RECALL_DEADLINE_S))),
+            tool_max_iterations=max(
+                0, int(get("BRAIN_TOOL_MAX_ITERATIONS", str(MAX_TOOL_ITERATIONS)))
+            ),
+            tool_timeout_s=max(
+                0.1, float(get("BRAIN_TOOL_TIMEOUT_S", str(DEFAULT_TOOL_TIMEOUT_S)))
+            ),
         )
 
 
@@ -429,6 +444,17 @@ class Brain:
             ", ".join(gate_cfg.wake_names),
             "on" if cfg.silence else "off",
         )
+        # Task 12 Part B. The registry is empty at start and the families are
+        # registered onto it by the integration probes as they come up
+        # (`REWRITE-PLAN.md:494-496`); an empty registry renders no specs, so
+        # the request carries no `tools` field and the loop never runs.
+        self.tools = ToolRegistry()
+        log.info(
+            "tools: registry empty at start, loop cap %d iteration(s), default timeout %.3g s "
+            "(families arrive with their integrations)",
+            cfg.tool_max_iterations,
+            cfg.tool_timeout_s,
+        )
         self.engine = RunEngine(
             store=self.store,
             gateway=self.gateway,
@@ -452,6 +478,8 @@ class Brain:
             # to continuous for that turn (`turn/pacing.py`).
             pacing=pacing,
             speech_progress=PROGRESS.get,
+            tools=self.tools,
+            max_tool_iterations=cfg.tool_max_iterations,
         )
         self.pacing = pacing
         log_decode_pacing(pacing)

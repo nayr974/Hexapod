@@ -1,0 +1,14 @@
+request keys: ['chat_template_kwargs', 'max_tokens', 'messages', 'model', 'priority', 'stream', 'stream_options'] -- note: no 'tools', no 'tool_choice'
+HTTP 200
+5.10s  finish_reason: tool_calls
+content: 'Let me check that.\n\n'
+tool_calls fragments: 16
+    [{"id": "chatcmpl-tool-9e1a0749776a95e6", "type": "function", "index": 0, "function": {"name": "computer_use"}}]
+    [{"index": 0, "function": {"arguments": "{\"action\": \""}}]
+    [{"index": 0, "function": {"arguments": "left"}}]
+    [{"index": 0, "function": {"arguments": "_click"}}]
+    [{"index": 0, "function": {"arguments": "\", \"coordinate\": \""}}]
+    [{"index": 0, "function": {"arguments": "["}}]
+    [{"index": 0, "function": {"arguments": "7"}}]
+    [{"index": 0, "function": {"arguments": "0"}}]
+usage: {"prompt_tokens": 89, "total_tokens": 144, "completion_tokens": 55, "prompt_tokens_details": {"cached_tokens": 0, "created_cache_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 0}}

@@ -1,0 +1,752 @@
+"""The tool registry and the engine-driven tool loop, table-driven.
+
+Task 12 Part B: "Tests: table-driven over the loop rules with a stub gateway
+that scripts tool calls, including the eight-iteration cap, a timing-out tool,
+and a tool that raises."
+
+The rules each test holds are `docs/rules/tools.md` sections 1 and 2 and the
+discrepancies T2 (the cap has no final tools-free turn in RRRobot), T3 (there
+is no per-tool timeout at all), T4 (the `tool_calls` row has no result,
+duration or error) and T9 (there is no withdraw path), plus
+`REWRITE-PLAN.md:431-432` and `docs/contracts/store.md`'s `tool_calls` and
+`ledger` shapes.
+
+Everything here is offline: the gateway is a script of contract delta types,
+the store is a real SQLite file in `tmp_path` so the rows are asserted against
+the real schema, the broadcast sink is a list, and the clock is
+`brain.turn.ManualClock`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+
+import pytest
+from brain.gateway import TextDelta, TierUnavailable, ToolCallDelta, UsageDelta
+from brain.store import Store
+from brain.tools import (
+    Tool,
+    ToolContext,
+    ToolRegistry,
+    parse_arguments,
+)
+from brain.turn import MAX_TOOL_ITERATIONS, ManualClock, RunEngine, Turn
+from brain.turn.pacing import MODE_FIRST_CLAUSE_HOLD, PacingConfig, SpeechProgress
+
+pytestmark = pytest.mark.asyncio
+
+
+# --------------------------------------------------------------------------
+# doubles
+# --------------------------------------------------------------------------
+
+
+class ScriptedGateway:
+    """A `ModelGateway` stand-in that scripts one delta list per request.
+
+    `script` is a list of *passes*: pass k is the deltas the k-th
+    `stream_turn` call yields, in order. A pass shorter than the number of
+    requests made repeats the last one, which is what the cap test needs (the
+    model asking for a tool over and over). Every request object is kept, so
+    the tests can assert on what carried `tools` and what did not.
+    """
+
+    def __init__(self, script, error: Exception | None = None) -> None:
+        self.script = [list(p) for p in script]
+        self.error = error
+        self.requests: list[object] = []
+
+    def stream_turn(self, req):
+        self.requests.append(req)
+        index = min(len(self.requests) - 1, len(self.script) - 1)
+        return self._run(self.script[index] if self.script else [])
+
+    async def _run(self, deltas):
+        if self.error is not None:
+            raise self.error
+        for delta in deltas:
+            yield delta
+        yield UsageDelta(prompt_tokens=10, cached_tokens=0, completion_tokens=5)
+
+    async def aclose(self) -> None:
+        pass
+
+
+class Sink:
+    def __init__(self) -> None:
+        self.frames: list[tuple[str, dict]] = []
+
+    def __call__(self, session_id: str, frame: dict) -> None:
+        self.frames.append((session_id, dict(frame)))
+
+    def types(self) -> list[str]:
+        return [f["type"] for _, f in self.frames]
+
+    def of(self, kind: str) -> list[dict]:
+        return [f for _, f in self.frames if f["type"] == kind]
+
+
+def text(*parts: str):
+    return [TextDelta(text=p) for p in parts]
+
+
+def call(name: str, args: str = "{}", ident: str = "") -> ToolCallDelta:
+    return ToolCallDelta(id=ident, name=name, arguments_json=args)
+
+
+#: `tests/rules/test_decode_pacing.py`'s opening burst, verbatim: the comma
+#: after "of that" is the ninth word, so it clears `FIRST_CUT_MIN_WORDS` and
+#: `first_clause_hold` aborts request 1 there.
+OPENING = "Sure, I can absolutely take care of all of that, and here is the rest of it. "
+
+
+@pytest.fixture
+def store(tmp_path):
+    with Store.open(tmp_path / "hexapod.db") as store:
+        yield store
+
+
+@pytest.fixture
+def clock():
+    return ManualClock(1_000.0)
+
+
+def tool(name: str, executor, *, family: str = "demo", timeout_s: float = 5.0,
+         read_only: bool = False) -> Tool:
+    return Tool(
+        name=name,
+        description=f"the {name} tool",
+        parameters={"type": "object", "properties": {}, "additionalProperties": False},
+        executor=executor,
+        timeout_s=timeout_s,
+        family=family,
+        read_only=read_only,
+    )
+
+
+def make_engine(store, gateway, clock, registry=None, **kwargs):
+    sink = Sink()
+    engine = RunEngine(
+        store=store, gateway=gateway, broadcast=sink, clock=clock, tools=registry, **kwargs
+    )
+    return engine, sink
+
+
+async def run_turn(engine, text_in: str = "do the thing") -> str:
+    """Submit one turn and wait for its drive task to finish.
+
+    `settle` and not `drain`: a tool with a real timeout in it (0.05 s) needs
+    wall clock, and the drive task is one of the tasks `_spawn` tracks.
+    """
+    run_id, _ = await engine.submit(Turn(text=text_in))
+    await engine.settle()
+    return run_id
+
+
+def rows(store, table):
+    return store.query(table, order="id asc")
+
+
+def tool_loop_rows(store):
+    return [
+        json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]
+        for r in rows(store, "ledger")
+        if r["source"] == "gateway"
+        and (json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]).get("event")
+        == "tool_loop"
+    ]
+
+
+# --------------------------------------------------------------------------
+# 1. the registry, on its own
+# --------------------------------------------------------------------------
+
+
+async def test_specs_render_the_openai_function_definition():
+    """`registry.py:56-58`: `{"type": "function", "function": {...}}`."""
+
+    async def ok(args, ctx):
+        return "ok"
+
+    registry = ToolRegistry([tool("look", ok)])
+    assert registry.specs() == [
+        {
+            "type": "function",
+            "function": {
+                "name": "look",
+                "description": "the look tool",
+                "parameters": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": False,
+                },
+            },
+        }
+    ]
+
+
+async def test_an_empty_registry_renders_none_not_an_empty_list():
+    """`registry.py:51-52`: "None if empty so a provider that takes tools=None
+    for 'no tools' is happy". The gateway omits a falsy `tools` field."""
+    assert ToolRegistry().specs() is None
+
+
+async def test_read_only_narrows_the_surface():
+    """`REWRITE-PLAN.md:471-472`, the inner-voice proposer's family."""
+
+    async def ok(args, ctx):
+        return "ok"
+
+    registry = ToolRegistry(
+        [tool("look", ok, read_only=True), tool("move", ok, read_only=False)]
+    )
+    assert [s["function"]["name"] for s in registry.specs()] == ["look", "move"]
+    assert [s["function"]["name"] for s in registry.specs(read_only=True)] == ["look"]
+
+
+async def test_a_family_registers_and_withdraws():
+    """`REWRITE-PLAN.md:494-496`: registered only while reachable."""
+
+    async def ok(args, ctx):
+        return "ok"
+
+    registry = ToolRegistry()
+    registry.register_family("roon", [tool("roon_status", ok, family="roon")])
+    assert registry.families() == ("roon",) and "roon_status" in registry
+    registry.withdraw_family("roon")
+    assert registry.families() == () and registry.specs() is None
+    # Withdrawing a family that is not there is not an error: the probe calls
+    # this on every failure, including the first.
+    registry.withdraw_family("roon")
+
+
+async def test_two_families_cannot_own_the_same_name():
+    """RRRobot's registration is last-write-wins (`registry.py:36-37`) and one
+    family silently shadows another. That is a wiring bug, so it raises."""
+
+    async def ok(args, ctx):
+        return "ok"
+
+    registry = ToolRegistry([tool("look", ok, family="camera")])
+    with pytest.raises(ValueError, match="already registered by family 'camera'"):
+        registry.register_family("web", [tool("look", ok, family="web")])
+
+
+@pytest.mark.parametrize(
+    ("arguments_json", "expected", "bad"),
+    [
+        ("", {}, False),
+        ("   ", {}, False),
+        ('{"place": "Toronto"}', {"place": "Toronto"}, False),
+        ("not json", "not json", True),
+        ("[1, 2]", [1, 2], True),
+    ],
+)
+async def test_arguments_are_parsed_and_never_raise(arguments_json, expected, bad):
+    parsed, error = parse_arguments(arguments_json)
+    assert parsed == expected
+    assert (error is not None) is bad
+
+
+@pytest.mark.parametrize(
+    ("name", "executor", "arguments", "error_contains", "timed_out"),
+    [
+        ("missing", None, "{}", "unknown tool: missing", False),
+        ("boom", "raise", "{}", "RuntimeError: kaboom", False),
+        ("slow", "hang", "{}", "timed out after 0.05 s", True),
+        ("look", "ok", "not json", "arguments are not JSON", False),
+    ],
+    ids=["unknown", "raises", "times-out", "bad-arguments"],
+)
+async def test_every_failure_is_a_result_never_an_exception(
+    name, executor, arguments, error_contains, timed_out
+):
+    """`registry.py:7-8`, the initial commit: "Executors NEVER raise into the
+    stream: an error becomes a `{"error": ...}` result body the model can
+    recover from". T3 adds the timeout, which RRRobot does not have at all."""
+
+    async def raiser(args, ctx):
+        raise RuntimeError("kaboom")
+
+    async def hang(args, ctx):
+        await asyncio.Event().wait()
+
+    async def ok(args, ctx):
+        return "fine"
+
+    registry = ToolRegistry(
+        [
+            tool("boom", raiser),
+            tool("slow", hang, timeout_s=0.05),
+            tool("look", ok),
+        ]
+    )
+    result = await registry.execute(name, arguments, ToolContext())
+    assert result.error is not None and error_contains in result.error
+    assert result.timed_out is timed_out
+    assert result.result == {"error": result.error}
+    # The model always gets a body it can read.
+    assert json.loads(result.content())["error"] == result.error
+
+
+async def test_the_executor_is_handed_the_arguments_and_the_context():
+    seen = {}
+
+    async def echo(args, ctx: ToolContext):
+        seen["args"] = dict(args)
+        seen["ctx"] = ctx
+        return {"said": args["text"]}
+
+    registry = ToolRegistry([tool("echo", echo, timeout_s=3.0)])
+    context = ToolContext(store="S", gateway="G", session_id="reachy", run_id="r1")
+    result = await registry.execute("echo", '{"text": "hi"}', context)
+    assert seen["args"] == {"text": "hi"}
+    assert seen["ctx"].store == "S" and seen["ctx"].gateway == "G"
+    assert seen["ctx"].session_id == "reachy" and seen["ctx"].run_id == "r1"
+    # The tool's own budget arrives with the call, so a tool that calls a
+    # model can hand it on as a deadline instead of inventing one.
+    assert seen["ctx"].tool_name == "echo" and seen["ctx"].timeout_s == 3.0
+    assert result.ok and result.result == {"said": "hi"}
+    assert result.content() == '{"said": "hi"}'
+
+
+async def test_a_string_result_passes_through_unquoted():
+    """`engine.py:1715-1718`: a string result is the tool message body."""
+
+    async def prose(args, ctx):
+        return "the kitchen light is on"
+
+    registry = ToolRegistry([tool("say", prose)])
+    result = await registry.execute("say", "{}")
+    assert result.content() == "the kitchen light is on"
+
+
+async def test_a_cancellation_that_is_not_the_timeout_is_re_raised():
+    """An aborted run is not a tool result."""
+    started = asyncio.Event()
+
+    async def hang(args, ctx):
+        started.set()
+        await asyncio.Event().wait()
+
+    registry = ToolRegistry([tool("hang", hang, timeout_s=30.0)])
+    task = asyncio.ensure_future(registry.execute("hang", "{}"))
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+# --------------------------------------------------------------------------
+# 2. the loop in the engine
+# --------------------------------------------------------------------------
+
+
+def echo_registry(calls: list | None = None, **kwargs) -> ToolRegistry:
+    """One `look` tool that records what it was called with."""
+    seen = calls if calls is not None else []
+
+    async def look(args, ctx):
+        seen.append(dict(args))
+        return {"saw": "a kitchen", "n": len(seen)}
+
+    return ToolRegistry([tool("look", look, **kwargs)])
+
+
+async def test_no_tools_means_no_tools_field_on_the_request(store, clock):
+    """The flip probe's question, answered on this side of the wire.
+
+    `bench/11/addendum/flip/probe-hold.txt` recorded Tier A finishing with
+    `finish_reason: "tool_calls"` on a request that offered none. It is not
+    the brain sending an empty `tools`: an empty registry renders `None` and
+    `gateway._body` omits the field. Both halves are asserted here.
+    """
+    gateway = ScriptedGateway([text("hello")])
+    for registry in (None, ToolRegistry()):
+        engine, _ = make_engine(store, gateway, clock, registry)
+        await run_turn(engine)
+    assert [r.tools for r in gateway.requests] == [None, None]
+
+    from brain.gateway.gateway import _body
+    from brain.gateway.types import TierConfig
+
+    body = _body(TierConfig(base_url="http://x", served_model_name="tier-a"),
+                 gateway.requests[0], stream=True)
+    assert "tools" not in body
+
+
+async def test_one_call_runs_and_the_turn_continues(store, clock):
+    """The loop step (`engine.py:1220-1231`): execute, append the assistant
+    tool-call message and the tool result message, re-open the stream."""
+    seen: list[dict] = []
+    gateway = ScriptedGateway(
+        [
+            [*text("Let me look."), call("look", '{"where": "kitchen"}', "c1")],
+            text("I see a kitchen."),
+        ]
+    )
+    engine, sink = make_engine(store, gateway, clock, echo_registry(seen))
+    run_id = await run_turn(engine)
+    assert seen == [{"where": "kitchen"}]
+    assert len(gateway.requests) == 2
+    # Request 2 carries the transcript: the assistant message with the call,
+    # then the tool result. `cortex_resident.py:168-172`, one assistant
+    # message with the pre-tool text AND the calls.
+    messages = list(gateway.requests[1].messages)
+    assert messages[-2] == {
+        "role": "assistant",
+        "content": "Let me look.",
+        "tool_calls": [
+            {
+                "id": "c1",
+                "type": "function",
+                "function": {"name": "look", "arguments": '{"where": "kitchen"}'},
+            }
+        ],
+    }
+    assert messages[-1]["role"] == "tool" and messages[-1]["tool_call_id"] == "c1"
+    assert json.loads(messages[-1]["content"]) == {"saw": "a kitchen", "n": 1}
+    # Both requests were offered the tool; the terminal is one FINAL frame.
+    assert all(r.tools for r in gateway.requests)
+    assert [f["state"] for f in sink.of("run_state")] == ["final"]
+    assert sink.of("run_state")[0]["run_id"] == run_id
+
+
+async def test_two_calls_in_one_iteration_are_one_assistant_message(store, clock):
+    """`cortex_resident.py:168-169`: ALL of this iteration's tool_calls, with
+    unique ids. Parallel calls in one iteration are the normal case."""
+    order: list[str] = []
+
+    async def a(args, ctx):
+        order.append("a")
+        return "A"
+
+    async def b(args, ctx):
+        order.append("b")
+        return "B"
+
+    registry = ToolRegistry([tool("a", a), tool("b", b)])
+    gateway = ScriptedGateway(
+        [[*text("checking"), call("a", "{}"), call("b", "{}")], text("done")]
+    )
+    engine, sink = make_engine(store, gateway, clock, registry)
+    await run_turn(engine)
+    assert order == ["a", "b"]
+    messages = list(gateway.requests[1].messages)
+    assistant = messages[-3]
+    assert [c["function"]["name"] for c in assistant["tool_calls"]] == ["a", "b"]
+    # Empty ids collide (`cortex_resident.py:170`), so the fallback is unique
+    # within the iteration AND across the turn's iterations.
+    ids = [c["id"] for c in assistant["tool_calls"]]
+    assert ids == ["call_1_0", "call_1_1"]
+    assert [m["tool_call_id"] for m in messages[-2:]] == ids
+    assert [f["name"] for f in sink.of("tool_call")] == ["a", "b"]
+
+
+async def test_the_eight_iteration_cap_ends_in_a_turn_without_tools(store, clock):
+    """`REWRITE-PLAN.md:431-432` and T2, the rule RRRobot never implemented.
+
+    Both of its loops fall out of the `for` and finalize with whatever was
+    spoken (`engine.py:1232-1235`, `cortex_resident.py:188`). Here the cap
+    issues one more request with NO `tools` field, so the model has to answer.
+    """
+    seen: list[dict] = []
+    # Every pass asks for the tool again; the last scripted pass repeats.
+    gateway = ScriptedGateway([[*text("."), call("look", "{}")]])
+    engine, sink = make_engine(store, gateway, clock, echo_registry(seen))
+    await run_turn(engine)
+    assert len(seen) == MAX_TOOL_ITERATIONS == 8
+    # Eight requests with tools, then exactly one without.
+    assert len(gateway.requests) == 9
+    assert [bool(r.tools) for r in gateway.requests] == [True] * 8 + [False]
+    row = tool_loop_rows(store)[0]
+    assert row["iterations"] == 8 and row["calls"] == 8
+    assert row["cap_hit"] is True and row["final_no_tools"] is True
+    assert row["max_iterations"] == 8
+    assert [f["state"] for f in sink.of("run_state")] == ["final"]
+
+
+async def test_the_cap_is_a_knob(store, clock):
+    seen: list[dict] = []
+    gateway = ScriptedGateway([[*text("."), call("look", "{}")]])
+    engine, _ = make_engine(
+        store, gateway, clock, echo_registry(seen), max_tool_iterations=2
+    )
+    await run_turn(engine)
+    assert len(seen) == 2
+    assert [bool(r.tools) for r in gateway.requests] == [True, True, False]
+
+
+@pytest.mark.parametrize(
+    ("kind", "expect_error"),
+    [("timeout", "timed out after 0.05 s"), ("raises", "RuntimeError: kaboom")],
+)
+async def test_a_failing_tool_is_a_result_string_not_an_exception(
+    store, clock, kind, expect_error
+):
+    """Plan 432, "Tool errors are results, never exceptions", and T3's timeout.
+
+    The turn reaches FINAL, the model is handed the error as the tool message,
+    and the `tool_calls` row carries it in the `error` column.
+    """
+
+    async def slow(args, ctx):
+        await asyncio.sleep(3600)
+
+    async def raiser(args, ctx):
+        raise RuntimeError("kaboom")
+
+    registry = ToolRegistry(
+        [tool("t", slow if kind == "timeout" else raiser, timeout_s=0.05)]
+    )
+    gateway = ScriptedGateway([[call("t", "{}", "c1")], text("never mind then")])
+    engine, sink = make_engine(store, gateway, clock, registry)
+    await run_turn(engine)
+    assert [f["state"] for f in sink.of("run_state")] == ["final"]
+    tool_message = list(gateway.requests[1].messages)[-1]
+    assert expect_error in json.loads(tool_message["content"])["error"]
+    (row,) = rows(store, "tool_calls")
+    assert row["name"] == "t" and expect_error in row["error"]
+    assert row["result"] == {"error": row["error"]}
+
+
+async def test_a_family_withdrawn_mid_turn_answers_instead_of_raising(store, clock):
+    """T9. RRRobot has no withdraw path at all; here the model may hold a
+    definition for a tool that has just gone, and the answer is a result."""
+    registry = ToolRegistry()
+
+    async def status(args, ctx):
+        raise AssertionError("the withdrawn executor must never run")
+
+    registry.register_family("roon", [tool("roon_status", status, family="roon")])
+    gateway = ScriptedGateway([[call("roon_status", "{}", "c1")], text("music is off")])
+    engine, sink = make_engine(store, gateway, clock, registry)
+
+    # The probe fails while the first request is in flight: the turn's specs
+    # were rendered before this call and still name the tool.
+    original = gateway.stream_turn
+
+    def withdraw_then_stream(req):
+        if len(gateway.requests) == 0:
+            registry.withdraw_family("roon")
+        return original(req)
+
+    gateway.stream_turn = withdraw_then_stream
+    await run_turn(engine)
+    assert [f["state"] for f in sink.of("run_state")] == ["final"]
+    assert gateway.requests[0].tools and [
+        s["function"]["name"] for s in gateway.requests[0].tools
+    ] == ["roon_status"]
+    # ... and request 2 STILL offers it, because the specs are rendered once
+    # per turn and not once per request: the surface the model was given must
+    # not change under it mid-turn. Which is exactly why a withdrawn tool has
+    # to be answerable rather than raise -- the model can ask again.
+    assert gateway.requests[1].tools == gateway.requests[0].tools
+    tool_message = list(gateway.requests[1].messages)[-1]
+    assert json.loads(tool_message["content"]) == {"error": "unknown tool: roon_status"}
+    (row,) = rows(store, "tool_calls")
+    assert row["error"] == "unknown tool: roon_status"
+
+
+async def test_the_tool_calls_rows_carry_the_contract_columns(store, clock):
+    """`docs/contracts/store.md`: `run_id, name, arguments, result, ms, error`.
+
+    T4: RRRobot's row is `run_id, session_id, name, args, created_at` with
+    `args` the 80-character console preview -- no result, no duration, no
+    error. All three are new, and they are what the slice's timings come from.
+    """
+    gateway = ScriptedGateway(
+        [[call("look", '{"where": "kitchen"}', "c1")], text("a kitchen")]
+    )
+    engine, _ = make_engine(store, gateway, clock, echo_registry())
+    run_id = await run_turn(engine)
+    (row,) = rows(store, "tool_calls")
+    assert row["run_id"] == run_id
+    assert row["name"] == "look"
+    # The store owns the json encoding in both directions, so these come back
+    # as Python values and NOT as the console's `k=v` preview.
+    assert row["arguments"] == {"where": "kitchen"}
+    assert row["result"] == {"saw": "a kitchen", "n": 1}
+    assert isinstance(row["ms"], int) and row["ms"] >= 0
+    assert row["error"] is None
+    assert row["writer"] == "brain.turn"
+
+
+async def test_one_tool_loop_ledger_row_per_turn_that_was_offered_tools(store, clock):
+    gateway = ScriptedGateway([[call("look", "{}")], text("done")])
+    engine, _ = make_engine(store, gateway, clock, echo_registry())
+    run_id = await run_turn(engine)
+    (row,) = tool_loop_rows(store)
+    assert row == {
+        "event": "tool_loop",
+        "run_id": run_id,
+        "session_id": "reachy",
+        "tools_offered": 1,
+        "iterations": 1,
+        "calls": 1,
+        "ms": row["ms"],
+        "cap_hit": False,
+        "final_no_tools": False,
+        "max_iterations": 8,
+    }
+
+
+async def test_a_turn_that_used_no_tool_still_writes_the_row(store, clock):
+    """So "the registry was live and the model used nothing" is queryable."""
+    gateway = ScriptedGateway([text("no tool needed")])
+    engine, _ = make_engine(store, gateway, clock, echo_registry())
+    await run_turn(engine)
+    (row,) = tool_loop_rows(store)
+    assert row["iterations"] == 0 and row["calls"] == 0 and row["tools_offered"] == 1
+    assert rows(store, "tool_calls") == []
+
+
+async def test_a_turn_with_no_registry_writes_no_row(store, clock):
+    gateway = ScriptedGateway([text("hello")])
+    engine, _ = make_engine(store, gateway, clock, None)
+    await run_turn(engine)
+    assert tool_loop_rows(store) == []
+
+
+async def test_the_tool_call_frame_precedes_the_post_tool_deltas(store, clock):
+    """Contract 4.4, and `engine.py:1207-1209`: "broadcast first so the chip
+    shows during execution". `args` is the one-line preview, not the payload."""
+    order: list[str] = []
+
+    async def look(args, ctx):
+        order.append("executed")
+        return "ok"
+
+    registry = ToolRegistry([tool("look", look)])
+    gateway = ScriptedGateway(
+        [[*text("Let me look."), call("look", '{"where": "kitchen"}')], text(" A kitchen.")]
+    )
+    engine, sink = make_engine(store, gateway, clock, registry)
+    run_id = await run_turn(engine)
+    kinds = [t for t in sink.types() if t in ("assistant_delta", "tool_call", "run_state")]
+    assert kinds == ["assistant_delta", "tool_call", "assistant_delta", "run_state"]
+    assert sink.of("tool_call") == [
+        {
+            "type": "tool_call",
+            "run_id": run_id,
+            "name": "look",
+            "args": "where='kitchen'",
+        }
+    ]
+    assert order == ["executed"]
+
+
+async def test_a_provider_error_is_not_a_tool_result(store, clock):
+    """`docs/rules/tools.md` section 2: a dead engine is a run failure."""
+    gateway = ScriptedGateway([], error=TierUnavailable("tier a is down", tier="a"))
+    engine, sink = make_engine(store, gateway, clock, echo_registry())
+    await run_turn(engine)
+    assert [f["state"] for f in sink.of("run_state")] == ["error"]
+    assert rows(store, "tool_calls") == []
+
+
+async def test_the_specs_are_rendered_once_per_turn(store, clock):
+    """A family that registers and withdraws at runtime cannot be cached at
+    build (`cortex_resident.py:111`), and re-rendering per REQUEST would let
+    the offered surface change under the model mid-turn."""
+    registry = echo_registry()
+    gateway = ScriptedGateway([[call("look", "{}")], text("done")])
+    engine, _ = make_engine(store, gateway, clock, registry)
+    calls = {"n": 0}
+    real = registry.specs
+
+    def counting(**kwargs):
+        calls["n"] += 1
+        return real(**kwargs)
+
+    registry.specs = counting
+    await run_turn(engine)
+    assert calls["n"] == 1
+    assert gateway.requests[0].tools == gateway.requests[1].tools
+
+
+async def test_a_broken_registry_costs_the_turn_its_tools_and_nothing_else(store, clock):
+    class Broken(ToolRegistry):
+        def specs(self, **kwargs):
+            raise RuntimeError("the integration exploded")
+
+    gateway = ScriptedGateway([text("hello anyway")])
+    engine, sink = make_engine(store, gateway, clock, Broken())
+    await run_turn(engine)
+    assert [f["state"] for f in sink.of("run_state")] == ["final"]
+    assert gateway.requests[0].tools is None
+
+
+# --------------------------------------------------------------------------
+# 3. the hold mode, which is what the robot runs today
+# --------------------------------------------------------------------------
+
+
+async def test_a_tool_call_in_the_hold_mode_continuation_resumes_with_no_new_hold(
+    store, clock
+):
+    """Task 11's addendum flipped `BRAIN_DECODE_PACING` to `first_clause_hold`.
+
+    The rule this slice takes, and the reason: a tool call ends the current
+    request normally, the tool runs, and the continuation after tools resumes
+    on the CONTINUOUS path. The turn's first audible clause is already out by
+    then, so a second four-second hold would land in the middle of a sentence,
+    and the messages now end in a `tool` message, which is not something
+    `continue_final_message` can resume.
+    """
+    progress = SpeechProgress()
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0)
+    gateway = ScriptedGateway(
+        [
+            # request 1: aborted at the first clause boundary. The comma
+            # after "of that" is the ninth word, so it clears the speaker's
+            # eight-word floor (`pacing.FIRST_CUT_MIN_WORDS`) -- the same
+            # opening `tests/rules/test_decode_pacing.py` uses.
+            text(OPENING),
+            # request 2, the continuation: it asks for the tool.
+            [*text("one moment."), call("look", "{}", "c1")],
+            # request 3: after the tool, and NOT a continuation.
+            text(" The kitchen light is on."),
+        ]
+    )
+    engine, sink = make_engine(
+        store,
+        gateway,
+        clock,
+        echo_registry(),
+        pacing=pacing,
+        speech_progress=lambda sid: progress,
+    )
+    await run_turn(engine)
+    assert [f["state"] for f in sink.of("run_state")] == ["final"]
+    assert len(gateway.requests) == 3
+    # Requests 1 and 2 are the hold mode's pair; request 2 continues request
+    # 1's text in place.
+    assert gateway.requests[0].continue_final_message is False
+    assert gateway.requests[1].continue_final_message is True
+    # Request 3 is a fresh request carrying the tool transcript, with no
+    # `continue_final_message` and no second hold.
+    assert gateway.requests[2].continue_final_message is False
+    assert gateway.requests[2].max_tokens == engine.max_tokens
+    messages = list(gateway.requests[2].messages)
+    assert messages[-2]["role"] == "assistant" and messages[-2]["tool_calls"]
+    # The assistant message carries only THIS pass's text, so the clause the
+    # speaker already said is not in it twice.
+    assert messages[-1]["role"] == "tool"
+    assert all(r.tools for r in gateway.requests)
+    (loop_row,) = tool_loop_rows(store)
+    assert loop_row["iterations"] == 1 and loop_row["calls"] == 1
+
+
+async def test_the_hold_mode_without_tools_is_unchanged(store, clock):
+    """Two requests and no more, exactly as task 11's addendum left it."""
+    progress = SpeechProgress()
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0)
+    gateway = ScriptedGateway([text(OPENING), text("it is on.")])
+    engine, _ = make_engine(
+        store, gateway, clock, None, pacing=pacing, speech_progress=lambda sid: progress
+    )
+    await run_turn(engine)
+    assert len(gateway.requests) == 2
+    assert [r.tools for r in gateway.requests] == [None, None]

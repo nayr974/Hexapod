@@ -1,0 +1,21 @@
+Task 11 Part D.2: what a daily prelude change costs the prefix cache.
+Written by tests/rules/test_context.py::test_live_a_prelude_change_uncaches_one_block_on_tier_a
+at 2026-09-06T15:16:36+00:00 on gx10-1.
+
+tier A                     http://127.0.0.1:8000, model tier-a
+block                      1568 tokens
+bootstrap boundary         14112
+prefix, prelude A          15680 (1 block(s) of prelude)
+prefix, prelude B          15680
+
+warm turn, prelude A       prompt 15720, cached 15680, uncached 40
+first turn, prelude B      prompt 15721, cached 14112, uncached 1609
+second turn, prelude B     prompt 15721, cached 15680, uncached 41
+
+cached_tokens lost to the change   1568  (the alignment block is 1568)
+
+Note: the engine's cache block and the alignment block are not the
+same number. Task 03 aligns to 1,600; every cached_tokens Tier A
+reports here is a multiple of 1,568 (task 10 saw the same), so the
+block a prelude change actually costs is 1,568 and the last 32 tokens
+of each aligned block ride in the block above it.

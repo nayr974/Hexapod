@@ -1,0 +1,359 @@
+"""The tool registry: one name to one schema to one executor.
+
+`docs/rules/tools.md` section 1 is the extraction this is built from, and
+task 12 Part B is the brief. RRRobot's `brain/reachyd/tools/registry.py` is
+68 lines and four of its rules are carried here verbatim in behaviour:
+
+* **Executors never raise into the stream.** "an error becomes a
+  `{"error": ...}` result body the model can recover from"
+  (`registry.py:7-8`, initial commit 2026-06-09). Every exception an executor
+  raises -- including a timeout and including `CancelledError` when it is the
+  timeout's own -- becomes a result the model reads. `ToolResult.error` is set
+  so the store row and the console can tell it from a success.
+* **An unknown tool is a result, not an error**: `{"error": "unknown tool:
+  <name>"}` (`registry.py:62-63`). This is also what makes a family withdrawn
+  *mid-turn* safe (`docs/rules/tools.md` T9): the turn's function definitions
+  were rendered before the withdrawal, so the model can and will call a tool
+  that is no longer here, and the answer is a result string.
+* **`specs` renders OpenAI function definitions** -- `{"type": "function",
+  "function": {name, description, parameters}}` (`registry.py:56-58`).
+* **An empty registry renders `None`, not `[]`** (`registry.py:51-52`, "None
+  if empty so a provider that takes `tools=None` for 'no tools' is happy").
+  `brain.gateway.gateway._body` omits the `tools` field for a falsy value, so
+  `None` here is the whole of "the request carries no `tools`".
+
+Four things are new in this slice and are not RRRobot's:
+
+* **`timeout_s` per tool, enforced here** (`docs/rules/tools.md` T3). RRRobot
+  has no per-tool timeout anywhere: the loop never wraps `execute`, five
+  executors carry five different internal timeouts, and `deep_think` and
+  `web_search` carry none at all, so a hung executor could only be ended by
+  the 120 s run watchdog. The wait is `asyncio.wait_for` and it lives on this
+  side of the boundary, not in the turn engine, so that everything which
+  reaches an executor -- the loop, an integration probe, a test -- is bounded
+  by the same code.
+* **`family` as one string**, and `register_family` / `withdraw_family` as the
+  whole mutation API. `REWRITE-PLAN.md:494-496`: an integration's family is
+  "registered only while reachable". RRRobot's registry only ever adds
+  (T9), and commit `0171643` (2026-06-21) is the recorded cost of that -- a
+  clean-failing `briefing` tool spent "~a dozen tool calls" of the model's
+  turn before it gave up.
+* **`read_only`**, which RRRobot spells as membership of an `mcp_ro` family
+  set that drops with MCP. `REWRITE-PLAN.md:471-472`: "The inner-voice
+  proposer is the Tier A model with a read-only tool family, declared in the
+  registry."
+* **A context object.** RRRobot's executors are `Callable[[dict],
+  Awaitable[Any]]` and reach the store, the config and the router through
+  closures made at `build_registry` time. Here an executor takes the parsed
+  arguments *and* a `ToolContext`, so the store, the gateway, and the session
+  and run the call belongs to arrive with the call and a tool can write a row
+  that says which turn asked for it.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import dataclasses
+import json
+import logging
+import time
+from collections.abc import Awaitable, Callable, Iterable, Mapping
+from typing import Any
+
+log = logging.getLogger(__name__)
+
+#: The timeout a `Tool` gets when it names none. Designed here, not carried:
+#: `docs/rules/tools.md` section 2 records that RRRobot has no default at all
+#: and its executors' own timeouts run 4 s (camera), 10 s (web fetch), 14 s and
+#: 20 s (qmd), 25 s (the shell wrappers). 10 s is the middle of that and is a
+#: knob (`BRAIN_TOOL_TIMEOUT_S`); it is a ceiling on a spoken turn, not a
+#: budget any tool is expected to spend.
+DEFAULT_TOOL_TIMEOUT_S = 10.0
+
+#: The family a tool gets when it names none.
+DEFAULT_FAMILY = "core"
+
+#: What the model is told about a name the registry does not have. Verbatim
+#: from `registry.py:62-63`.
+UNKNOWN_TOOL = "unknown tool: {name}"
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class ToolContext:
+    """What an executor is handed besides its arguments.
+
+    Small on purpose: the store and the gateway are the two capabilities a
+    brain tool has, and the session and run ids are what let a tool's own
+    writes say which turn asked for them. `timeout_s` is the tool's own
+    budget, passed in so an executor that makes a model call can hand it on as
+    a `deadline_s` rather than inventing a second number.
+    """
+
+    store: Any = None
+    gateway: Any = None
+    session_id: str = ""
+    run_id: str = ""
+    tool_name: str = ""
+    timeout_s: float = DEFAULT_TOOL_TIMEOUT_S
+
+
+#: `registry.py:20`, with the context added: every executor is async, and it
+#: takes the parsed arguments object and the call's context.
+Executor = Callable[[Mapping[str, Any], ToolContext], Awaitable[Any]]
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Tool:
+    """One tool: a name, a schema, an executor, a budget and a family."""
+
+    name: str
+    description: str
+    parameters: Mapping[str, Any]
+    executor: Executor
+    timeout_s: float = DEFAULT_TOOL_TIMEOUT_S
+    family: str = DEFAULT_FAMILY
+    #: Safe for the read-only surface (`REWRITE-PLAN.md:471-472`). A tool that
+    #: writes anything -- the store, the body, an integration's device -- is
+    #: not read-only, and the flag is False by default so a new tool is never
+    #: read-only by omission.
+    read_only: bool = False
+
+    def spec(self) -> dict[str, Any]:
+        """The OpenAI function definition (`registry.py:56-58`)."""
+        return {
+            "type": "function",
+            "function": {
+                "name": self.name,
+                "description": self.description,
+                "parameters": dict(self.parameters),
+            },
+        }
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class ToolResult:
+    """One executed call, as the loop stores it and as the model reads it.
+
+    `result` is whatever the executor returned (or the `{"error": ...}` body
+    that replaced it), `error` is `None` on success and the message otherwise,
+    and `ms` is the wall clock the call spent -- the three columns
+    `docs/contracts/store.md` gives `tool_calls` beyond the name and the
+    arguments.
+    """
+
+    name: str
+    arguments: Any
+    result: Any
+    ms: int
+    error: str | None = None
+    #: True when `error` is the tool's own `timeout_s` and not the executor's
+    #: own failure. Ledger and console only; the model sees the message.
+    timed_out: bool = False
+
+    @property
+    def ok(self) -> bool:
+        return self.error is None
+
+    def content(self) -> str:
+        """The `tool` message body (`engine.py:1715-1718`, `cortex_resident.py:51-53`).
+
+        A string result passes through unquoted -- a tool that returns prose
+        should not hand the model a JSON string literal to unwrap -- and
+        anything else is `json.dumps`ed. A result that will not serialise is
+        `repr`ed rather than raising: this is the last place an exception could
+        still reach the emit path.
+        """
+        if isinstance(self.result, str):
+            return self.result
+        try:
+            return json.dumps(self.result)
+        except (TypeError, ValueError):
+            return json.dumps({"error": f"result of {self.name} is not JSON: {self.result!r}"})
+
+
+def error_result(name: str, message: str, *, ms: int = 0, timed_out: bool = False,
+                 arguments: Any = None) -> ToolResult:
+    """The one shape an error takes: a result body, never an exception."""
+    return ToolResult(
+        name=name,
+        arguments=arguments,
+        result={"error": message},
+        ms=ms,
+        error=message,
+        timed_out=timed_out,
+    )
+
+
+def parse_arguments(arguments_json: str) -> tuple[Any, str | None]:
+    """The model's `arguments` string to an object. Never raises.
+
+    Returns `(arguments, error)`. An empty string is `{}` -- a no-argument
+    tool's call often arrives with nothing at all -- and anything that is not
+    JSON is an error the model is told about, because the model is the only
+    thing that can fix it.
+    """
+    raw = (arguments_json or "").strip()
+    if not raw:
+        return {}, None
+    try:
+        parsed = json.loads(raw)
+    except ValueError as exc:
+        return raw, f"arguments are not JSON ({exc})"
+    if not isinstance(parsed, Mapping):
+        return parsed, f"arguments are JSON but not an object: {type(parsed).__name__}"
+    return parsed, None
+
+
+class ToolRegistry:
+    """Name to tool, grouped by family, mutated at runtime by integrations.
+
+    Not thread-safe and not meant to be: everything here runs on the brain's
+    event loop, and every mutation is a plain dict swap that cannot be
+    observed half-done by a coroutine that does not await.
+    """
+
+    def __init__(self, tools: Iterable[Tool] = ()) -> None:
+        self._tools: dict[str, Tool] = {}
+        self._families: dict[str, tuple[str, ...]] = {}
+        by_family: dict[str, list[Tool]] = {}
+        for tool in tools:
+            by_family.setdefault(tool.family, []).append(tool)
+        for family, members in by_family.items():
+            self.register_family(family, members)
+
+    # ---------------------------------------------------------- registration
+
+    def register_family(self, family: str, tools: Iterable[Tool]) -> None:
+        """Register (or replace) a whole family. The integration's call.
+
+        Replacing is wholesale: a family that comes back with fewer tools than
+        it had leaves none of the old ones behind. A name already owned by a
+        *different* family raises -- that is a wiring bug at start, not a
+        runtime condition, and the alternative (RRRobot's last-write-wins,
+        `registry.py:36-37`) hides one family shadowing another's tool.
+        """
+        members = list(tools)
+        for tool in members:
+            if tool.family != family:
+                raise ValueError(
+                    f"tool {tool.name!r} declares family {tool.family!r} "
+                    f"but is being registered under {family!r}"
+                )
+            owner = self._tools.get(tool.name)
+            if owner is not None and owner.family != family:
+                raise ValueError(
+                    f"tool {tool.name!r} is already registered by family {owner.family!r}"
+                )
+        self.withdraw_family(family)
+        for tool in members:
+            self._tools[tool.name] = tool
+        self._families[family] = tuple(tool.name for tool in members)
+        log.info(
+            "tools: family %s registered with %d tool(s): %s",
+            family,
+            len(members),
+            ", ".join(tool.name for tool in members) or "-",
+        )
+
+    def withdraw_family(self, family: str) -> None:
+        """Remove a family. Safe at any moment, including mid-turn.
+
+        `REWRITE-PLAN.md:494-496`, the integration shape: a family is
+        "registered only while reachable". The turn's function definitions
+        were rendered before this call, so the model may still ask for a tool
+        that has just gone -- `execute` answers that with `unknown tool`,
+        which is a fact the model can narrate ("music control unavailable")
+        rather than an exception in the emit path.
+        """
+        names = self._families.pop(family, ())
+        if not names:
+            return
+        for name in names:
+            if self._tools.get(name) is not None and self._tools[name].family == family:
+                del self._tools[name]
+        log.info("tools: family %s withdrawn (%s)", family, ", ".join(names))
+
+    # ------------------------------------------------------------- rendering
+
+    def specs(self, *, read_only: bool = False) -> list[dict[str, Any]] | None:
+        """The turn's function definitions, or `None` when there are none.
+
+        `None` and not `[]` (`registry.py:51-52`): the gateway omits the
+        `tools` field entirely for a falsy value, and "the request carries no
+        `tools`" is a different thing from "the request offers zero tools".
+
+        `read_only=True` is the inner-voice proposer's surface.
+        """
+        tools = [t for t in self._tools.values() if t.read_only or not read_only]
+        if not tools:
+            return None
+        return [tool.spec() for tool in sorted(tools, key=lambda t: t.name)]
+
+    # ------------------------------------------------------------- execution
+
+    async def execute(
+        self, name: str, arguments_json: str, context: ToolContext | None = None
+    ) -> ToolResult:
+        """Run one call under the tool's own timeout. **Never raises.**
+
+        Four ways this returns an error result and no other way to fail:
+        the name is not here (a withdrawn family, or a hallucinated tool --
+        both are real, see `bench/12/partB/02-finish-reason-tool-calls-probe.txt`),
+        the arguments are not a JSON object, the executor raised, or the
+        executor outlived `timeout_s`.
+
+        The one exception that is re-raised is a `CancelledError` that is not
+        this timeout's: the run being aborted or the process shutting down is
+        not a tool result, and swallowing it would leave the drive task
+        running after `abort` cancelled it.
+        """
+        tool = self._tools.get(name)
+        if tool is None:
+            return error_result(name, UNKNOWN_TOOL.format(name=name))
+        arguments, bad = parse_arguments(arguments_json)
+        if bad is not None:
+            return error_result(name, bad, arguments=arguments)
+        ctx = dataclasses.replace(
+            context or ToolContext(), tool_name=name, timeout_s=tool.timeout_s
+        )
+        started = time.monotonic()
+
+        def elapsed() -> int:
+            return int((time.monotonic() - started) * 1000)
+
+        try:
+            result = await asyncio.wait_for(tool.executor(arguments, ctx), tool.timeout_s)
+        except TimeoutError:
+            # `asyncio.TimeoutError` is `TimeoutError` on 3.11+. The executor's
+            # task has been cancelled by `wait_for` already.
+            message = f"{name} timed out after {tool.timeout_s:g} s"
+            log.warning("tool %s timed out after %.3g s", name, tool.timeout_s)
+            return error_result(name, message, ms=elapsed(), timed_out=True, arguments=arguments)
+        except asyncio.CancelledError:
+            # Not ours: the run was aborted or the loop is closing.
+            raise
+        except Exception as exc:  # noqa: BLE001 - registry.py:64-67, the whole point
+            message = f"{type(exc).__name__}: {exc}"
+            log.warning("tool %s raised", name, exc_info=True)
+            return error_result(name, message, ms=elapsed(), arguments=arguments)
+        return ToolResult(name=name, arguments=arguments, result=result, ms=elapsed())
+
+    # --------------------------------------------------------------- reading
+
+    def get(self, name: str) -> Tool | None:
+        return self._tools.get(name)
+
+    def names(self) -> tuple[str, ...]:
+        return tuple(sorted(self._tools))
+
+    def families(self) -> tuple[str, ...]:
+        return tuple(sorted(self._families))
+
+    def __contains__(self, name: object) -> bool:
+        return name in self._tools
+
+    def __len__(self) -> int:
+        return len(self._tools)
+
+    def __iter__(self):
+        return iter(sorted(self._tools.values(), key=lambda t: t.name))

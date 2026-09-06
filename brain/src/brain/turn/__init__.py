@@ -20,7 +20,10 @@ Layout:
 * `pacing.py`   task 10 Part D: the `decode_pacing` knobs, `SpeechProgress`
                 (the unspoken text buffer) and the burst's sentence cut
 * `engine.py`   `RunEngine`: submit, abort, the single emit chokepoint,
-                the depth-1 queue, the age cap, the watchdog, the store writes
+                the depth-1 queue, the age cap, the watchdog, the store
+                writes, and (task 12 Part B) the engine-driven tool loop
+                around all three streaming shapes. The registry itself is
+                `brain.tools`.
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ from __future__ import annotations
 from .clock import Clock, LoopClock, ManualClock, TimerHandle
 from .engine import (
     COALESCE_MAX_CHARS,
+    MAX_TOOL_ITERATIONS,
     QUEUE_AGE_CAP_S,
     STALL_TIMEOUT_S,
     WRITER,
@@ -72,6 +76,7 @@ __all__ = [
     "FLOOR_CLASSIFY_DEADLINE_S",
     "FLOOR_MARGIN_HI",
     "HEAD_HOLD_MAX_CHARS",
+    "MAX_TOOL_ITERATIONS",
     "HYST_BAND",
     "MODE_ENFORCE",
     "MODE_OFF",

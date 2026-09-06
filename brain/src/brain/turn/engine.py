@@ -49,6 +49,15 @@ owes them, in the order the rules state them:
   same order with the same `seq`, one terminal frame, one run id, one set of
   `runs` rows. `pacing.py` has the mechanism and the knobs.
 
+Task 12 Part B adds **the tool loop**, `_stream` and `_tool_loop`, around all
+three of those shapes. `REWRITE-PLAN.md:431-432`: "Tool loop is always
+engine-driven (OpenAI-style function calling). Eight iterations max. Tool
+errors are results, never exceptions." The registry is injected
+(`tools=ToolRegistry(...)`) and defaults to `None`, which is byte for byte
+the path above: no `tools` field on any request and no loop. See `_stream`
+for the shape, the cap's final tools-free turn, and what a tool call does to
+`first_clause_hold`.
+
 Task 11 wires two more things through this module, both injected and both
 off by default (`brain/src/brain/app.py` turns them on):
 
@@ -90,6 +99,7 @@ from ..gateway import (
     TurnRequest,
     UsageDelta,
 )
+from ..tools import ToolContext, error_result
 from .clock import Clock, LoopClock
 from .gate import AdmitEveryTurn, Gate, GateDecision, mark_queued
 from .pacing import (
@@ -118,6 +128,14 @@ COALESCE_JOIN = " / "
 STALL_TIMEOUT_S = 120.0
 #: A spoken turn is not a nightly job; this is the interactive budget.
 DEFAULT_MAX_TOKENS = 512
+
+#: `REWRITE-PLAN.md:431-432`: "Tool loop is always engine-driven (OpenAI-style
+#: function calling). Eight iterations max. Tool errors are results, never
+#: exceptions." RRRobot carries the same number as two independent literals
+#: (`engine.py:43` and `cortex_resident.py:25`), neither derived and neither
+#: followed by the plan's final tools-free turn -- `docs/rules/tools.md` T2.
+#: One constant, one loop, and the cap ends in that final turn here.
+MAX_TOOL_ITERATIONS = 8
 
 #: Task 10 Part D: the longest the paced path sleeps in one go while the
 #: unspoken buffer drains. The wait is re-computed from `SpeechProgress` after
@@ -180,6 +198,8 @@ class RunEngine:
         recall: Callable[..., Any] | None = None,
         recall_deadline_s: float = RECALL_DEADLINE_S,
         embed: Callable[..., Any] | None = None,
+        tools: Any = None,
+        max_tool_iterations: int = MAX_TOOL_ITERATIONS,
     ) -> None:
         self.store = store
         self.gateway = gateway
@@ -221,6 +241,14 @@ class RunEngine:
         self.recall = recall
         self.recall_deadline_s = recall_deadline_s
         self.embed = embed
+        #: Task 12 Part B: `brain.tools.ToolRegistry`, or `None` for a brain
+        #: with no tools at all. `None` and an EMPTY registry are the same
+        #: thing on the wire -- `specs()` renders `None`, the request carries
+        #: no `tools` field -- and the difference is only that an empty
+        #: registry can gain a family while the brain runs, which is what the
+        #: integration probes do (`REWRITE-PLAN.md:494-496`).
+        self.tools = tools
+        self.max_tool_iterations = max(0, int(max_tool_iterations))
         self._holds: dict[str, Any] = {}
         self._sessions: dict[str, _Session] = {}
         self._admit = asyncio.Lock()
@@ -642,7 +670,125 @@ class RunEngine:
             await self._finalize(session, run, RunState.ERROR, "drive-crash")
 
     async def _stream(self, session: _Session, run: Run) -> tuple[RunState, str]:
-        """Consume the gateway stream; return the terminal this run earned.
+        """The tool loop around the reply. Returns the terminal this run earned.
+
+        Task 12 Part B, and `REWRITE-PLAN.md:431-432` in full: "Tool loop is
+        always engine-driven (OpenAI-style function calling). Eight iterations
+        max. Tool errors are results, never exceptions."
+
+        **The shape.** The turn's function definitions are rendered ONCE, from
+        the registry, before the first request (`_tool_specs`); RRRobot
+        re-computed them per stream in one loop and cached them at build in the
+        other, and neither is right for a family that comes and goes with an
+        integration's probe (`docs/rules/tools.md` section 2, last row but
+        one). Then, per pass:
+
+        1. one request (`_stream_once`, which is the whole of the pre-tool
+           engine: continuous, paced, or the first-clause hold);
+        2. the gateway yields its `tool_call` deltas complete, at the end of
+           the stream, and `_consume` has emitted the contract's `tool_call`
+           frame for each and queued it on the run;
+        3. if there are none, the turn is over and this pass's terminal is the
+           run's;
+        4. otherwise every call is executed under its own `timeout_s`, one
+           assistant message carrying this pass's text AND all of its
+           `tool_calls` is appended, then one `tool` message per result, and
+           the loop goes round.
+
+        **The cap, and what RRRobot never did.** `max_tool_iterations` (8)
+        bounds step 4. When it is reached the loop does NOT simply stop with
+        whatever was spoken -- which is what both of RRRobot's loops do
+        (`docs/rules/tools.md` T2, `engine.py:1232-1235`,
+        `cortex_resident.py:188`) -- it issues one more request with **no
+        `tools` field at all**, so the model has to answer with what it has.
+        `final_no_tools` on the ledger row says that happened.
+
+        **Errors.** A tool that raises, times out, is unknown, or was
+        withdrawn mid-turn comes back as a result string and the loop
+        continues; a *provider* error ends the turn, because a dead engine is
+        a run failure and not something the model can narrate
+        (`docs/rules/tools.md` section 2, "Provider errors are not results").
+
+        **Interaction with the paced and hold modes**, which is this slice's
+        own decision and is recorded in `docs/results/12-brain-slice-3.md`:
+        *a tool call ends the current request normally, the tool runs, and the
+        continuation after tools resumes on the CONTINUOUS path.* So in
+        `first_clause_hold` -- the live mode -- request 1 still ends at the
+        first clause and decode is still held for the first audio chunk; if
+        the continuation then asks for a tool, the tool runs and the reply
+        after it streams in one request with no second hold. The hold exists
+        to put the first audible clause in front of the reply, and the first
+        clause of this turn has already been spoken by then; a second hold
+        would be a four-second pause in the middle of a sentence. `run.bursts`
+        keeps counting across the whole turn, so the `decode_pacing` ledger row
+        of a turn that used tools shows the post-tool requests too.
+
+        A `tool_call` that arrives on an ABORTED request 1 is lost rather than
+        executed, and that is a property of the abort, not a choice here: the
+        gateway assembles tool-call fragments and yields them when the stream
+        ends, and `_one_request` closes the stream at the clause boundary
+        before that. It costs nothing in practice -- the tool call follows the
+        model's spoken placeholder, so it lands on the continuation, which is
+        exactly what the live flip probe recorded
+        (`bench/11/addendum/flip/probe-hold.txt`).
+        """
+        run.tool_specs = self._tool_specs()
+        run.tools_offered = len(run.tool_specs or ())
+        if not run.tool_specs:
+            # No tools offered: the request carries no `tools` field (the
+            # gateway omits a falsy one) and there is no loop to run. This is
+            # the byte-identical pre-slice path.
+            return await self._stream_once(session, run)
+        try:
+            return await self._tool_loop(session, run)
+        finally:
+            self._record_tool_loop(run)
+
+    async def _tool_loop(self, session: _Session, run: Run) -> tuple[RunState, str]:
+        """`_stream_once` until the model stops asking for tools, or the cap."""
+        specs = run.tool_specs
+        while True:
+            with_tools = run.tool_iterations < self.max_tool_iterations
+            run.tool_specs = specs if with_tools else None
+            mark = len(run.text)
+            state, reason = await self._stream_once(session, run)
+            calls, run.pending_tool_calls = run.pending_tool_calls, []
+            if not with_tools:
+                # The cap's final turn: it was offered nothing, so whatever it
+                # said is the reply, and any tool call it invented anyway (Tier
+                # A does invent them, see `_consume`) is dropped.
+                run.tool_final_no_tools = True
+                return state, reason
+            if state is RunState.ERROR or run.finalized or self._closed or not calls:
+                return state, reason
+            if reason == "structural-silence":
+                # The head was the whole-turn decline (rules 4). A turn the
+                # model chose not to speak does not then spend tool calls, and
+                # a later iteration's deltas would break "a `silent` run has
+                # zero deltas" (invariant 4). The calls are dropped, with their
+                # `tool_call` frames already broadcast.
+                return state, reason
+            run.tool_iterations += 1
+            run.tool_calls_made += len(calls)
+            run.tool_messages.append(self._assistant_tool_message(run, calls, run.text[mark:]))
+            for index, call in enumerate(calls):
+                result = await self._execute_tool(run, call)
+                run.tool_ms += result.ms
+                run.tool_messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": _tool_call_id(call, run.tool_iterations, index),
+                        "content": result.content(),
+                    }
+                )
+                self._record_tool_call(run, call, result)
+            if run.tool_iterations >= self.max_tool_iterations:
+                run.tool_cap_hit = True
+            # A tool that took seconds is not the provider stalling.
+            self._arm_watchdog(session, run)
+
+    async def _stream_once(self, session: _Session, run: Run) -> tuple[RunState, str]:
+        """One request-shaped pass of the reply: the pre-tool engine, unchanged.
 
         Two shapes behind one knob (task 10 Part D, `turn.decode_pacing`):
 
@@ -673,7 +819,14 @@ class RunEngine:
         gate waits on is re-resolved at every boundary, because on the
         deployed topology the socket that speaks the reply attaches after the
         run has begun (`gateway_voice/driven.py`).
+
+        Once a tool has run in this turn, every later pass is CONTINUOUS: the
+        turn's first audible clause is already out, and the messages now end in
+        a `tool` message, which is not something `continue_final_message` can
+        resume. See `_stream`, "Interaction with the paced and hold modes".
         """
+        if run.tool_iterations:
+            return await self._stream_continuous(session, run)
         if (self.pacing.paced or self.pacing.hold) and self._progress_for(
             run.session_id
         ) is not None:
@@ -1112,10 +1265,37 @@ class RunEngine:
             self._emit_delta(session, run, text)
             return text
         if isinstance(delta, ToolCallDelta):
-            # No tool loop in this slice; the frame is still the contract's
-            # (4.4) so the body sees what the model asked for.
+            # The frame goes to the body BEFORE execution, so the console's
+            # chip shows while the tool runs (`engine.py:1207-1209`, contract
+            # 4.4; `args` is the one-line preview, never the payload).
             preview = _args_preview(delta.arguments_json)
             self._emit(session, run, frames.tool_call(run.run_id, delta.name, preview))
+            # "A tool call means this is a WORKING turn ... flush it as speech
+            # NOW" (`engine.py:1198-1206`, 2026-06-14): the held head is the
+            # spoken placeholder in front of the tool, and holding it until the
+            # tool returns is the dead air the placeholder exists to prevent.
+            self._flush_hold(session, run)
+            if run.tool_specs:
+                run.pending_tool_calls.append(delta)
+            else:
+                # Tier A asks for tools it was not offered. `--enable-auto-tool-
+                # choice --tool-call-parser qwen3_coder` (deploy/tier-a-vllm.
+                # service:277-278) runs the parser whether or not the request
+                # carried a `tools` field, so invented markup is stripped out of
+                # `content` and arrives here instead -- reproduced in
+                # `bench/12/partB/02-finish-reason-tool-calls-probe.txt`, and it
+                # is what the flip probe's `finish_reason: "tool_calls"` with an
+                # empty reply was (`bench/11/addendum/flip/probe-hold.txt`). The
+                # cause is the prompt: `prompts/TOOLS.md` and `prompts/AGENTS.md`
+                # are RRRobot copies that tell the model it has tools this brain
+                # does not have yet. Nothing to execute, so it is logged and the
+                # frame stands.
+                log.warning(
+                    "run %s: the model called %r but this request offered no tools "
+                    "(an empty registry, or the tool loop's final tools-free turn)",
+                    run.run_id,
+                    delta.name,
+                )
         elif isinstance(delta, UsageDelta):
             if add_usage:
                 run.prompt_tokens = _add(run.prompt_tokens, delta.prompt_tokens)
@@ -1317,6 +1497,7 @@ class RunEngine:
             priority=self.priority,
             deadline_s=self.deadline_s,
             messages=messages,
+            tools=run.tool_specs,
             max_tokens=max_tokens,
             continue_final_message=bool(text_so_far),
             tags={
@@ -1341,12 +1522,21 @@ class RunEngine:
             priority=self.priority,
             deadline_s=self.deadline_s,
             messages=self._messages_for(run),
+            tools=run.tool_specs,
             max_tokens=self.max_tokens,
             tags={"consumer": "turn", "run_id": run.run_id, "session": run.session_id},
         )
 
     def _messages_for(self, run: Run) -> list[dict[str, Any]]:
-        """The turn's messages, the prefix the paced path reuses every burst."""
+        """The turn's messages, the prefix the paced path reuses every burst.
+
+        The tool loop's messages ride on the end, in the order they were made:
+        one assistant message per iteration carrying that iteration's text and
+        all of its `tool_calls`, then one `tool` message per result. They are
+        appended here rather than by the loop so that every shape of request --
+        continuous, a burst, the post-tool continuation -- carries the same
+        transcript without any of them knowing about tools.
+        """
         directive = run.turn.system_context or ""
         if self.assembler is not None:
             built = self.assembler.build(
@@ -1355,10 +1545,148 @@ class RunEngine:
                 speaker=run.turn.speaker,
                 system_context=directive,
             )
-            return list(built.messages)
-        return list(
-            apply_system_context([{"role": "user", "content": run.turn.text}], directive)
+            messages = list(built.messages)
+        else:
+            messages = list(
+                apply_system_context([{"role": "user", "content": run.turn.text}], directive)
+            )
+        return messages + [dict(m) for m in run.tool_messages]
+
+    # ----------------------------------------------------------------- tools
+
+    def _tool_specs(self) -> list[dict[str, Any]] | None:
+        """The turn's OpenAI function definitions, or `None` for no tools.
+
+        `None` is the whole of "this request carries no `tools` field":
+        `ToolRegistry.specs` renders `None` rather than `[]` for an empty
+        registry (`registry.py:51-52`) and `gateway._body` omits a falsy
+        `tools`. A registry that raises here costs the turn its tools and
+        nothing else -- a broken integration must not be able to stop a reply.
+        """
+        if self.tools is None:
+            return None
+        try:
+            return self.tools.specs()
+        except Exception:  # noqa: BLE001 - a broken registry is not a lost turn
+            log.exception("the tool registry could not render its specs; this turn has no tools")
+            return None
+
+    def _assistant_tool_message(
+        self, run: Run, calls: list[Any], text: str
+    ) -> dict[str, Any]:
+        """One assistant message per iteration: its text AND all of its calls.
+
+        `cortex_resident.py:168-172`, carried: "ONE assistant message carrying
+        the pre-tool text (preserved, or the model re-says it and the user
+        hears it twice) + ALL of this iteration's tool_calls with UNIQUE ids
+        (empty ids collide)". `text` is what this iteration emitted, which the
+        speaker has already said; leaving it out is how the robot says its
+        placeholder twice.
+        """
+        return {
+            "role": "assistant",
+            "content": text,
+            "tool_calls": [
+                {
+                    "id": _tool_call_id(call, run.tool_iterations, index),
+                    "type": "function",
+                    "function": {"name": call.name, "arguments": call.arguments_json or "{}"},
+                }
+                for index, call in enumerate(calls)
+            ],
+        }
+
+    async def _execute_tool(self, run: Run, call: Any) -> Any:
+        """One call, under its own timeout. Never raises into the emit path.
+
+        `ToolRegistry.execute` already promises this (`registry.py:64-67`,
+        "Executors NEVER raise into the stream"), and the guard here is for a
+        registry that is not that one -- a stub, a later family that overrides
+        `execute`. `CancelledError` still passes: an aborted run is not a tool
+        result.
+        """
+        context = ToolContext(
+            store=self.store,
+            gateway=self.gateway,
+            session_id=run.session_id,
+            run_id=run.run_id,
         )
+        try:
+            return await self.tools.execute(call.name, call.arguments_json, context)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - tool errors are results (plan 432)
+            log.exception("tool %s failed outside the registry's own guard", call.name)
+            return error_result(call.name, f"{type(exc).__name__}: {exc}")
+
+    def _record_tool_call(self, run: Run, call: Any, result: Any) -> None:
+        """One `tool_calls` row per call: arguments, result, ms, error.
+
+        `docs/contracts/store.md`'s columns exactly, and three of them are new
+        against RRRobot, which stored `run_id, session_id, name, args,
+        created_at` with `args` the 80-character console preview and no result,
+        duration or error at all (`docs/rules/tools.md` T4). The row is written
+        AFTER the call, because the result and the milliseconds are two of the
+        six columns; what RRRobot got from writing it first -- the audit trail
+        that says the robot really did act -- is the `tool_call` frame, which
+        still goes to the body before execution.
+
+        Best-effort: a store that refuses the row must not cost the turn its
+        tool result, which the model is already holding.
+        """
+        try:
+            self.store.append(
+                "tool_calls",
+                {
+                    "run_id": run.run_id,
+                    "name": result.name,
+                    "arguments": result.arguments,
+                    "result": result.result,
+                    "ms": result.ms,
+                    "error": result.error,
+                },
+                writer=self.writer,
+            )
+        except Exception:
+            log.exception("the tool_calls row for %s was not stored", call.name)
+
+    def _record_tool_loop(self, run: Run) -> None:
+        """What the tool loop did this turn: one `ledger` row, `source='gateway'`.
+
+        WHERE THIS GOES, and why not on the `runs` row -- the same reasoning as
+        `_record_pacing` and `_record_recall`: `docs/contracts/store.md` gives
+        `runs` a fixed column list and no `json` column, and the per-call
+        detail is already its own table. One row per turn that was OFFERED
+        tools, so "the registry was live and the model used nothing" is as
+        queryable as "it used four":
+
+            {"event": "tool_loop", "run_id": ..., "session_id": ...,
+             "tools_offered": 6, "iterations": 2, "calls": 3, "ms": 812,
+             "cap_hit": false, "final_no_tools": false,
+             "max_iterations": 8}
+        """
+        try:
+            self.store.append(
+                "ledger",
+                {
+                    "source": "gateway",
+                    "json": {
+                        "event": "tool_loop",
+                        "run_id": run.run_id,
+                        "session_id": run.session_id,
+                        "tools_offered": run.tools_offered,
+                        "iterations": run.tool_iterations,
+                        "calls": run.tool_calls_made,
+                        "ms": run.tool_ms,
+                        "cap_hit": bool(run.tool_cap_hit),
+                        "final_no_tools": bool(run.tool_final_no_tools),
+                        "max_iterations": self.max_tool_iterations,
+                    },
+                },
+                writer=self.writer,
+            )
+        except Exception:
+            log.exception("the tool_loop ledger row was not stored")
 
     # ---------------------------------------------------------------- recall
 
@@ -1884,6 +2212,16 @@ def _add(total: int | None, delta: int | None) -> int | None:
     if delta is None:
         return total
     return delta if total is None else total + delta
+
+
+def _tool_call_id(call: Any, iteration: int, index: int) -> str:
+    """`tool.id or f"call_{i}"` (`cortex_resident.py:170`), made unique per turn.
+
+    The comment there is "empty ids collide", and it is right for one
+    iteration; across a turn's iterations `call_0` would collide with the
+    previous round's `call_0` as well, so the iteration is in the fallback.
+    """
+    return call.id or f"call_{iteration}_{index}"
 
 
 def _args_preview(arguments_json: str, limit: int = 80) -> str:

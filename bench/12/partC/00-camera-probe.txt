@@ -1,0 +1,34 @@
+# Pi debug API camera probe, 2026-09-06T14:57:48Z
+$ curl -sI --max-time 3 http://10.0.0.43:8765/camera/latest.jpg
+HTTP/1.0 501 Unsupported method ('HEAD')
+Server: BaseHTTP/0.6 Python/3.12.12
+Date: Sun, 06 Sep 2026 14:57:48 GMT
+Connection: close
+Content-Type: text/html;charset=utf-8
+(exit 0)
+$ curl -sI --max-time 3 http://10.0.0.43:8765/camera
+HTTP/1.0 501 Unsupported method ('HEAD')
+Server: BaseHTTP/0.6 Python/3.12.12
+Date: Sun, 06 Sep 2026 14:57:48 GMT
+Connection: close
+Content-Type: text/html;charset=utf-8
+(exit 0)
+$ curl -sI --max-time 3 http://10.0.0.43:8765/health
+HTTP/1.0 501 Unsupported method ('HEAD')
+Server: BaseHTTP/0.6 Python/3.12.12
+Date: Sun, 06 Sep 2026 14:57:48 GMT
+Connection: close
+Content-Type: text/html;charset=utf-8
+(exit 0)
+$ curl -sI --max-time 3 http://10.0.0.43:8765/
+HTTP/1.0 501 Unsupported method ('HEAD')
+Server: BaseHTTP/0.6 Python/3.12.12
+Date: Sun, 06 Sep 2026 14:57:48 GMT
+Connection: close
+Content-Type: text/html;charset=utf-8
+(exit 0)
+$ curl -s -o /dev/null -w '%{http_code} %{size_download}B %{time_total}s\n' --max-time 5 http://10.0.0.43:8765/camera/latest.jpg
+200 217206B 0.029847s
+$ GET again with content-type, 14:57:55Z
+200 image/jpeg 198637B 0.035343s
+00-camera-probe.jpg: JPEG image data, Exif standard: [TIFF image data, big-endian, direntries=8, height=0, model=Broadcom, xresolution=120, yresolution=128, resolutionunit=2, width=0], baseline, precision 8, 1920x1080, components 3
