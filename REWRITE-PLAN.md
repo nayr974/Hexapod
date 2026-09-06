@@ -749,6 +749,60 @@ Drop: the MLX and LM Studio backends, `mood_sim`, `maintenance_scrub`,
 `vl_ab_eval`, `funnel`, all `.bak-*` files, the `attention` faculty
 references, `INNER_VOICE_README.md`.
 
+Extraction against RRRobot fae7481 on 2026-09-06 (`docs/rules/mind-affect.md`,
+`mind-inner-voice.md`, `mind-faculties.md`: 689 rules, 35 discrepancies with
+this section) corrects the list above in these ways, and the rules documents
+are the source of truth where they differ from it.
+
+- The like/dislike association ledger is legacy since June: the tick still
+  writes it, nothing forms taste from it, and the migrator refuses it. Taste
+  ports with its four live sources; the ledger is dropped; the
+  dislike-capture episode write stays.
+- Soma's transition machine carries verbatim, but all five vital readers
+  are Mac-bound (a macOS sysctl, a probe of the old gateway on another
+  host, a disk floor sized to the Mac, the Mac daemon's room files). Every
+  reader is re-derived for the GX10 and the "mind" vital becomes a
+  self-probe of the brain's own engines.
+- The rhythm null that predict's Brier gate scores against is partly a
+  constant in the default branch; the port defines the null explicitly.
+- Every core mood tunable arrived in one June snapshot with no rationale
+  in the repository, and the spec it cites is absent. They carry verbatim
+  without reasons; the rules table is where one changes.
+- The 10 s inner-voice job covers only the appraiser while someone is
+  present. The daemon loop runs ten other things every tick regardless
+  (utterance mining, intent extraction, the rhythm comparator, rest beats,
+  curiosity decay, the need lane, five reflective schedulers, two drains,
+  the idle proposal push); `mind-inner-voice.md` section 1.2 assigns each
+  an owner in the split, and the brief-key dedupe is a normalisation list,
+  not a hash of the brief.
+- The proposer runs on its own session so it never meets a voice turn,
+  persists and reseeds its reasoning so thoughts chain across wakes, gets
+  an engine-injected grammar frame and a grounding block of what the
+  actuator just said. Delivery reconciles with a live turn by consuming a
+  proposal only on a committed terminal; reflective proposals survive two
+  silent declines and moment proposals die at 45 s. The read-only tool
+  family is a flag on the registry, not a separate registry.
+- Several documented behaviours never ran: the feel effect's deltas, the
+  notes file, one wake kind, one hard gate. There is no robot-speaking
+  check anywhere, so the 6.1 yield rule is new, not carried.
+- The nightly window is a dependency chain, not a pool: becoming runs only
+  if two jobs succeeded within 26 h, its target day is computed at run
+  time so a late catch-up summarises the wrong day, and its eleven
+  children share one tree kill. The rewrite passes the target date from
+  the scheduler into `nightly(store, digest)` and every faculty uses it
+  (today people.py decays a visitor's familiarity on the day they
+  visited), defines what a failed dependency means, and gives each
+  faculty its own timeout in the pool.
+- Tier and priority are new design: the nightly scripts hard-code a
+  hosted model and no priority exists. The five reflective faculties are
+  default-off knobs whose live state lives outside the repository; belief
+  graduation is measured inert. The "skipped, unreachable" ledger and the
+  "no news today" output are new behaviour.
+- Two bugs the plan did not list: the daily digest filters music rows on a
+  field the scrobbler never writes, so its music row is always empty; and
+  rituals count an unspoken proposal as an honoured day. Both are fixed in
+  the port, not carried.
+
 ### 6.5 Console (from `brain/reachyd/web2` and four other surfaces)
 
 Keep as the spec: the `web2` SPA's feature list. Overview, live transcript
