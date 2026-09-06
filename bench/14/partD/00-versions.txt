@@ -1,0 +1,49 @@
+# bench/14/partD/00-versions.txt -- task 14 Part D measurement (D.9)
+$ date -u -> 2026-09-06T23:08:59Z
+$ git log -1 --format='%H %s' -> be0bf1451aff508b6a5a22054f9c546c91eccd05 Task 14 Part D code: the yield hold and preempt on the wire
+$ git status --porcelain -> 2 line(s) (before this pass's script edit)
+$ uname -srm -> Linux 6.17.0-1032-nvidia aarch64
+$ lsb_release -ds -> Ubuntu 24.04.4 LTS
+$ nvidia-smi --query-gpu=name,driver_version --format=csv,noheader -> NVIDIA GB10, 580.173.02
+$ nvcc --version | tail -2 ->
+Cuda compilation tools, release 13.0, V13.0.88
+Build cuda_13.0.r13.0/compiler.36424714_0
+$ ~/.local/bin/uv --version -> uv 0.12.9 (aarch64-unknown-linux-gnu)
+$ python3 --version (system, never used to run anything) -> Python 3.12.3
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp -p ActiveState
+MainPID=1261260
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Sun 2026-09-06 22:35:27 UTC
+$ the four engine units (never restarted in this pass):
+  tier-a-vllm: 2306 active Sun 2026-09-06 05:51:50 UTC 
+  tier-b-vllm: 42210 active Sun 2026-09-06 05:54:53 UTC 
+  tts-qwen3-vc: 202095 active Sun 2026-09-06 09:10:23 UTC 
+  stt-nemo-speech: 43533 active Sun 2026-09-06 05:57:07 UTC 
+
+$ curl -s localhost:18081/v1/models (tier-a) ->
+
+$ curl -s localhost:18082/v1/models (tier-b) ->
+
+
+$ anchor greps of the two knob names only, never a value:
+0
+0
+  (counts only; BRAIN_MIND_LOOP present=no, BRAIN_MIND_YIELD present=no)
+$ stat -c '%a %U %s' brain.env -> 600 ryan 5540
+$ wc -l brain.env -> 104 lines
+
+$ pgrep -a pytest -> (empty)
+  empty
+
+$ curl -s 127.0.0.1:8000/v1/models (tier-a) ->
+{"object":"list","data":[{"id":"tier-a","object":"model","created":1788736159,"owned_by":"vllm","root":"unsloth/Qwen3.8-27B-NVFP4","parent":null,"max_model_len":65536,"permission":[{"id":"modelperm-89cf4b39d6097aa3","object":"model_permission","created":1788736159,"allow_create_engine":false,"allow_sampling":true,"allow_logprobs":true,"allow_search_indices":false,"allow_view":true,"allow_fine_tuni
+$ curl -s 127.0.0.1:8001/v1/models (tier-b) ->
+
+$ curl -s 127.0.0.1:8004/v1/models (tier-b) ->
+{"object":"list","data":[{"id":"tier-b","object":"model","created":1788736164,"owned_by":"vllm","root":"Qwen/Qwen3.5-4B","parent":null,"max_model_len":16384,"permission":[{"id":"modelperm-832a8e08cee61254","object":"model_permission","created":1788736164,"allow_create_engine":false,"allow_sampling":true,"allow_logprobs":true,"allow_search_indices":false,"allow_view":true,"allow_fine_tuning":false,
+
+$ uv run python -c 'import brain.app'  (pre-restart guard, before arm 1) -> OK at 2026-09-06T23:09:32Z
+guard-ok 2026-09-06T23:18:18Z
+guard-ok 2026-09-06T23:26:08Z

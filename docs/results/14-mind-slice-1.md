@@ -1521,6 +1521,466 @@ nothing is killed by pattern.
   frames. The one that matters most in service — `audio.end` — is the one the
   arms will exercise ten times each.
 
+### D.9 Measurement
+
+D.7's procedure, run verbatim on 2026-09-06 **23:08–23:36 UTC** by the measuring
+pass. Three arms of ten harness turns, then preempt on the wire. Raw:
+`bench/14/partD/00-versions.txt`, `bench/14/partD/runs/<arm>/`,
+`bench/14/partD/preempt/`, `bench/14/partD/99-final-state.txt`,
+`bench/14/partD/SUMMARY.md`.
+
+**The answer in one paragraph.** The yield rule does what 6.1 says: with
+`BRAIN_MIND_YIELD=1` **not one appraiser call ran while PCM was going out**
+(0 of 8, against 12 of 15 with the rule off), the scheduler refused **66**
+ambient fires — 33 `mind_appraise` and 33 `mind_residents:intents` — and the
+valve took and released the hold **11 times with 0 expiries**. The cost side is
+the surprise: the yield arm is not merely level with the control, it is
+**faster** than it — first audio p50 **6.412 s** against the control's
+**8.023 s** and the no-yield arm's **9.753 s** — while underruns do **not**
+separate the three arms at all (0.79, 0.87 and 0.62 per 100 chunks). Preempt
+passed on the wire on the first attempt: delivery run `r615745a42ef8` at
+priority 15 ended `ABORTED` with `reason: "preempt"`, the voice turn
+`rf6a7eef9c08c` took the freed slot, the proposal `p1a07912c939` survived with
+its id, and 18 s later `r5a0a2b955112` delivered it and consumed it **once**.
+Two defects fell out of the arms that are nothing to do with the yield rule and
+are recorded below: the **history summariser on `reachy` has never once
+completed** (34 Tier A calls across the three arms, 34 `DeadlineExceeded` at
+30 s), and `/health.mind.last_appraisal.tier` carries the appraisal's `suggest`
+value instead of the tier.
+
+#### D.9.1 Where, when, and on what
+
+| | |
+|---|---|
+| box | `gx10-1`, 2026-09-06 **23:08–23:36 UTC** |
+| HEAD | `be0bf14` "Task 14 Part D code: the yield hold and preempt on the wire", tree clean at the start except this pass's own `bench/14/partD/` edits (D.9.7) |
+| kernel / OS | `Linux 6.17.0-1032-nvidia aarch64`, Ubuntu 24.04.4 LTS |
+| GPU / driver / CUDA | NVIDIA GB10, `580.173.02`, CUDA 13.0 V13.0.88 |
+| uv / python | `uv 0.12.9`, Python 3.12.14 — never the system python |
+| Tier A | `tier-a` = `unsloth/Qwen3.8-27B-NVFP4`, `max_model_len` 65,536, unit `tier-a-vllm` **MainPID 2306 since 05:51:50Z, not restarted** |
+| Tier B / TTS / STT | `tier-b-vllm` 42210 (`Qwen/Qwen3.5-4B`), `tts-qwen3-vc` 202095, `stt-nemo-speech` 43533 — **none restarted, none touched** |
+| the Pi | `10.0.0.43`, registered on session `reachy`; it spoke every reply of all three arms out loud and was cut off mid-sentence once by the preempt check |
+| versions file | `bench/14/partD/00-versions.txt` |
+
+Preconditions, all checked before the first arm: `pgrep -a pytest` **empty**,
+`brain` **MainPID 1261260, NRestarts=0, ActiveEnterTimestamp 22:35:27Z** (Part
+C's build — it predates the hold code, so the first arm's restart is the first
+time the valve ever ran in service), `git status --porcelain` empty, and
+`uv run python -c "import brain.app"` **OK**. The import guard was re-run and
+recorded **before every one of the three restarts**.
+
+**Arm order: off, on, yield** — exactly D.7's order, and for D.7's two reasons
+(the control before the box has been asked to do anything unusual, and the
+yield arm last so the state the brain is left in is Part F's).
+
+#### D.9.2 The three restarts
+
+`brain.service` only, three restarts, one per arm, by
+`set_mind_knobs_and_restart.sh`'s two anchor `sed`s. Both knobs were **absent**
+from the env file before this pass (code defaults), so the first arm appended
+them: 104 lines before, **106 lines** ever since, mode `600`, owner `ryan`,
+nothing else in it read, written or printed.
+
+| # | arm | knobs | issued (UTC) | MainPID | `schema_version` | `/health` ok after | `/health.mind.hold` at the start |
+|---|---|---|---|---|---|---|---|
+| 1 | `appraiser-off` | `LOOP=0 YIELD=1` | 23:09:38Z | 1306708 | 7 | 2 s | `null` — with the loop off `mind` reports `enabled: false` and no hold block at all |
+| 2 | `appraiser-on` | `LOOP=1 YIELD=0` | 23:18:19Z | 1333990 | 7 | 2 s | the full 16-key block, `enabled: false`, `active: false`, all counters 0 |
+| 3 | `appraiser-yield` | `LOOP=1 YIELD=1` | 23:26:08Z | 1361515 | 7 | 4 s | the same block with **`enabled: true`** |
+
+`NRestarts=0` throughout (systemd counts only unclean restarts) and no other
+unit was restarted by anything in this pass. Restart 2 is the moment
+`SpeechHold` first existed in a running brain; restart 3 the moment it was
+first armed.
+
+**The history block at each restart**, from `02-health-before.json` /
+`03-health-after.json` — it matters because it is where D.9.6's defect lives:
+
+| arm | before | after |
+|---|---|---|
+| `appraiser-off` | blocks 9 / ceiling 8, 14,478 tok, `summary_failures` 0 | blocks 9, 15,168 tok, **`summary_failures` 12**, `summary_in_flight` true |
+| `appraiser-on` | blocks 9, 15,168 tok, `summary_failures` 0 | blocks 11, 15,737 tok, **11**, true |
+| `appraiser-yield` | blocks 11, 15,953 tok, `summary_failures` 0 | blocks 11, 16,603 tok, **11**, true |
+
+`layout: per_turn`, `max_blocks: 8`, `summaries: 0` and `summarised: 0` in every
+row: the counter resets at each restart and the region is **above** its ceiling
+in every arm because the summary that would collapse it never lands.
+
+#### D.9.3 What each arm did
+
+Each arm: knobs and restart, box snapshot, one `state.room_now` row (`people: 1,
+unknowns: 0`, the floor gate's solo bypass) refreshed every 30 s by
+`presence_keepalive.sh`, `/health.mind` before, the two 1 Hz samplers, ten turns
+of `bench/10/mic_feed.py` on `bench/10/inputs.tsv` with `--drive-speak 0`,
+`/health.mind` after, every background process stopped **by the pid in
+`samplers.txt`**, then `pi_summary.py --ssh`, `arm_summary.py`, `pacing_rows.py`
+and `yield_rows.py`. `mic_feed` exited **0** on all three and `pi_summary`
+exited **0** on all three. All thirty turns reached `FINAL`; the gate trace was
+`presence:present rest:awake floor:solo` on every one, so the Tier B floor
+classifier was never called and the arms sit against task 13 addendum check 1's
+baseline, as `presence_row.py`'s header intends.
+
+**Three things ran during the arms that are part of the measurement and were
+not suppressed**, per the brief:
+
+1. **The Tier A appraisals themselves** (priority 1) in the two loop arms —
+   counted in D.9.5.
+2. **The mind's Tier B intent extractor** (`consumer = mind.intent`) — **26
+   calls in `appraiser-on`, 10 in `appraiser-yield`, 0 in the control**. This
+   retires D.8's "the `mind_residents` intent hold is untested live": the
+   mining cursor has moved and the call is now made in production.
+3. **The history summariser** (D.9.6), identically in all three arms.
+
+**No delivery run fired in any of the three arms** (`runs` rows with
+`admission_priority = 15`: none), and **no run in any arm was `ABORTED`**, so
+nothing preempted anything until the wire check in D.9.8. `proposals_made` was
+0 in every arm — the appraiser's verdicts were `hold`, `note` and `feel`, never
+an act, so the proposer never spooled anything.
+
+**One harness shape worth naming, because it is in all three arms and it is not
+the mind's doing.** Some utterances produce **two** runs: the STT's partial
+commits an early turn, then the final transcript submits a second, which the
+engine admits with `admission:queued` behind the first. Thirteen runs for ten
+utterances in the control, thirteen in `appraiser-on`, eleven in
+`appraiser-yield`. `pi_summary.py` marks the extra ones "in chain: no". They are
+counted in the Pi-side underrun and chunk totals (they are real audio the robot
+played) and excluded from the per-turn chain percentiles (they have no
+end-of-speech anchor).
+
+#### D.9.4 The three-arm table
+
+p50 / p90 nearest rank. First audio, first clause and the token columns are
+`arm_summary.py`'s (`arm-summary.md`); the underrun and chunk totals are
+`pi_summary.py`'s joined Pi rows; the rest is `arm-extras.md` and
+`yield-rows.md`.
+
+| | **`appraiser-off`** (control) | **`appraiser-on`** (loop, no yield) | **`appraiser-yield`** (loop + yield) |
+|---|---|---|---|
+| knobs | `LOOP=0 YIELD=1` | `LOOP=1 YIELD=0` | `LOOP=1 YIELD=1` |
+| turns / reached FINAL | 10 / 10 | 10 / 10 | 10 / 10 |
+| **eos → first audio p50** | **8.023 s** | **9.753 s** | **6.412 s** |
+| eos → first audio p90 | 11.942 s | 13.563 s | 10.964 s |
+| eos → first audio min / max | 3.993 / 11.942 s | 5.120 / 13.563 s | 4.118 / 10.964 s |
+| **first clause → first audio p50** | **3.701 s** | **4.739 s** | **3.704 s** |
+| first clause → first audio p90 (clean turns) | 3.718 s | 7.805 s | 5.006 s |
+| eos → first TTS request p50 | 3.521 s | 4.623 s | 3.167 s |
+| send → first delta (TTFT) p50 | 3.095 s | 2.809 s | 2.207 s |
+| eos → final p50 | 0.397 s | 0.408 s | 0.407 s |
+| **underruns, total** | **33** | **33** | **42** |
+| chunks the Pi played, total | 3,794 | 5,314 | 5,296 |
+| **underruns per 100 chunks** | **0.87** | **0.62** | **0.79** |
+| `behind_ms` total / as % of reply wall (p50) | 154,530 / 76.6 % | 214,735 / 77.0 % | 216,365 / 79.0 % |
+| **Tier A tok/s while TTS runs** (per model call, `yield-rows.md`) | 5.7 (n=28) | 5.3 (n=39) | **6.2** (n=21) |
+| Tier A tok/s **not** under TTS (per call) | — (n=7, none with a decode span) | 8.7 (n=14) | 9.7 (n=18) |
+| Tier A tok/s while TTS runs (per turn, `arm-summary.md`) | 2.67 | 1.93 | 3.30 |
+| **appraisals: ticks** | — (loop stopped) | 43 | 11 |
+| **appraised (ran)** | 0 | **13** | **8** |
+| deduped / absent / unreachable | — | 28 / 0 / 2 | 3 / 0 / 0 |
+| `counters.held` (handler) | — | 0 | 0 |
+| **`hold.held_count` (scheduler fires refused)** | — | **0** | **66** |
+| `hold.held_by` | — | `{}` | `{"mind_appraise": 33, "mind_residents:intents": 33}` |
+| `hold.holds` / `releases` / `expiries` | — | 0 / 0 / 0 | **11 / 11 / 0** |
+| `hold.total_hold_s` / `last_release` | — | 0.0 / — | **313.2 s** / `audio.end` |
+| `source='appraiser'` ledger rows | 0 | 15 | 8 |
+| **Tier A appraiser calls under TTS** | **0 of 0** | **12 of 15** | **0 of 8** |
+| appraiser call wall ms p50 / max | — | 8,471 / 10,002 | 6,408 / 7,655 |
+| appraiser calls that timed out (10 s) | — | **2** | 0 |
+| Tier B `mind.intent` calls / of those under TTS | 0 / 0 | 26 / 12 | 10 / **2** |
+| delivery runs (priority 15) | none | none | none |
+| ABORTED runs | none | none | none |
+| **GPU power p50 / p90 / max** | 35.83 / 47.04 / 79.99 W | 36.50 / 44.94 / 80.10 W | 36.54 / 46.56 / 78.16 W |
+| GPU util p50 / p90 | 96 / 96 % | 96 / 96 % | 96 / 96 % |
+| **`/metrics` running / waiting max** | 2 / 1 | 3 / 0 | 3 / 0 |
+| **`tier-a` journal ERROR / Traceback lines** | **0** | **0** | **0** |
+| prompt / cached tokens per turn (p50) | 31,729 / 31,360 | 33,445 / 32,928 | 33,742 / 32,928 |
+| recall total ms p50 / over deadline | 31.3 / none | 30.4 / none | 33.7 / none |
+
+Two numbers in that table need their arithmetic said out loud.
+
+**"Tier A decode while TTS runs" is reported twice because the two available
+definitions disagree by design.** `yield_rows.py` computes it *per model call*
+as `completion_tokens / ((total_ms - ttft_ms) / 1000)` and calls a call "under
+TTS" when its decode span overlaps a `turn_marks` `first_audio..last_audio`
+window; `arm_summary.py` computes it *per turn* over the reply's own audio.
+Both are in the table. The per-call figure is the one that answers 6.1 (it can
+see the appraiser's calls at all), and on it the yield arm is the fastest of the
+three under TTS and the fastest of the three off it.
+
+**The appraiser's own tok/s cannot be computed, and this is a property of the
+call and not a gap in the measurement.** `mind_appraise` uses the gateway's
+non-streaming `complete_json`, whose ledger row has `ttft_ms == total_ms` to
+within tens of microseconds, so the decode-rate denominator is ~0 and
+`yield-rows.md` prints `-` in every appraiser cell. The number that exists is
+the call's **wall time**, which is in the table and in `arm-extras.md`
+(`bench/14/partD/arm_extras.py`, D.9.7). It is a large number: with the rule
+off, an appraiser call took **8.47 s at p50 and hit its own 10 s timeout twice**
+while a reply was being spoken.
+
+#### D.9.5 Appraisals ran and appraisals held, and why the tick counts differ
+
+`appraiser-on` ticked **43** times in 7½ minutes and `appraiser-yield` **11**
+times in the same span, which looks wrong until the valve is read: a held
+ambient fire is refused at `Scheduler.run_job` (`scheduler.py:309`) **before the
+handler runs**, so it never becomes a tick. The two counters therefore measure
+different halves of the same total, and the sum is the one to compare:
+`appraiser-on` 43 fires that all ran; `appraiser-yield` 11 that ran plus 33 that
+the scheduler refused = 44. The cadence is the same; the rule moved 33 of them
+out of the way of speech.
+
+`counters.held` — the handler-side counter — is **0 in both loop arms**, and
+that is correct rather than a bug: the scheduler stops the fire first, so the
+handler's own check never gets a chance to. `held_by` is the only record of a
+refused fire, exactly as D.4 said it would be, because every ambient job is
+`quiet` and writes no ledger row.
+
+The two sources agree on what ran. `appraiser-on`: 13 `appraised` + 2
+`unreachable` = 15, and there are **15** `source='appraiser'` ledger rows and 15
+`consumer='appraiser'` gateway rows. `appraiser-yield`: 8 `appraised` + 0
+`unreachable` = 8, and **8** of each. `absent` was **0** in both arms, so the
+presence row held for the whole of both — the keepalive did its job and no arm
+crossed a freshness boundary.
+
+The gap between appraisals, from the ledger rows: `appraiser-on` p50 **30.3 s**
+(max 51.4), `appraiser-yield` p50 **49.8 s** (max 109.8), against a job cadence
+of 10 s. The first is the dedupe; the second is the dedupe **plus** the hold,
+and 109.8 s is one 58 s reply with a hold either side of it.
+
+**And the row the rule is actually about**: `yield-rows.md`'s "Tier A, the
+appraiser under TTS" is **11 calls in `appraiser-on`** (12 by `arm_extras.py`'s
+wall-span overlap, which counts a call that started before audio and ended
+during it) and **0 calls, empty, in `appraiser-yield`**. D.7 predicted that row
+would be empty in the yield arm. It is.
+
+The intent extractor is the imperfect case and is recorded as such: **2 of its
+10 Tier B calls in `appraiser-yield` overlapped audio**. Both are straddles — a
+call that was already in flight when the first token of a reply took the hold.
+The valve is checked at the fire and before the call, never mid-call, so an
+in-flight ambient call is not aborted by the hold. That is the design (D.1: "a
+hold that is never cleared is worse than a hold that is never taken" — nothing
+in it cancels work already started), and it is now measured: the leak is two
+Tier B calls of ~5 s each per arm, and zero Tier A calls.
+
+#### D.9.6 Two defects the arms surfaced, neither of them the yield rule's
+
+**D-D1. The history summariser on `reachy` has never completed.** In every arm,
+a Tier A `complete_json` at **priority 1** with `consumer = history_summary` was
+issued roughly every 30 s and **every single one died `DeadlineExceeded` at its
+30 s deadline**: 12 calls in `appraiser-off`, 11 in `appraiser-on`, 11 in
+`appraiser-yield`, **34 of 34 failed**, and all 34 overlapped audio going out.
+`/health.history` corroborates it from the other side: `summaries: 0`,
+`summarised: 0`, `summary_failures` climbing to 11–12 within each seven-minute
+arm, `summary_in_flight: true` at the end of all three, and `blocks` sitting at
+**9 then 11 against a `max_blocks` of 8** because the collapse that would bring
+it under the ceiling never happens. Consequences, in order of how much they
+matter here: (a) the robot's transcript region is permanently over its ceiling
+and grew from 14,478 to 16,603 tokens across the three arms, which is why the
+arms' cached prompt grew 31,360 → 32,928 between arm 1 and arm 3; (b) there is a
+**permanent second ambient Tier A consumer** on this box, identical in all three
+arms, which is a confound the yield comparison carries equally and cannot
+remove — `history_summary` is not in `AMBIENT_JOBS` and the hold does not touch
+it; (c) 34 requests × 30 s of a queue slot were spent for nothing.
+**Not diagnosed here** — this pass may not change code, and the brief's arms are
+the measurement. It wants its own investigation: the obvious hypotheses are that
+a priority-1 request is starved indefinitely by the turn traffic at priority
+100, or that the summary prompt at 16 k tokens simply does not finish in 30 s.
+Evidence: `bench/14/partD/runs/*/arm-extras.md` (the `history_summary` table)
+and the `03-health-after.json` history blocks.
+
+**D-D2. `/health.mind.last_appraisal.tier` reports the appraisal's `suggest`,
+not the tier.** The live value at the end of this pass is
+`{"tier": "hold", "drive": "curiosity", "salience": 2, ...}`, and `hold` is not
+a tier — it is one of the three `suggest` verdicts (`hold`, `note`, `feel`) the
+appraiser returns. The `state` row it is read from,
+`mind.appraisal`, carries a top-level `"tier": "hold"` beside
+`"appraisal": {"suggest": "hold", ...}`, so the wrong value is written at the
+source and `loop.py:616` faithfully surfaces it. The `ledger` rows are
+**correct** (`tier: a` on all 23 rows across the two loop arms), so nothing that
+reads the ledger is affected; it is the health key alone. Cosmetic, one line,
+**not fixed here** — this pass changes no code.
+
+#### D.9.7 The scripts, and the two changes made to them
+
+D.7's procedure was run as written. Two changes were made under
+`bench/14/partD/`, both recorded here and neither touching the brain:
+
+1. **`run_arm.sh` line 48**, `OUT="$REPO/bench/14/partD/$ARM"` →
+   `OUT="$REPO/bench/14/partD/runs/$ARM"`, so the three arms sit under
+   `runs/` and `preempt/` is its sibling. Nothing else in the script moved; every
+   downstream script takes the directory as an argument.
+2. **`bench/14/partD/arm_extras.py` is new**, written by this pass. `run_arm.sh`'s
+   four tables give first audio at p50/**p95**, underruns per turn and the
+   per-call decode split; the brief's table also asks for **p90**, **underruns
+   per 100 chunks**, **GPU power p50**, **`/metrics` running/waiting max** and a
+   **`tier-a` log ERROR check**, and none of those had a printer. It reads only
+   files the arm already wrote plus a read-only `journalctl`; it starts nothing,
+   restarts nothing and never opens the live store. It also prints the
+   per-consumer wall-time tables that the appraiser's non-streaming call makes
+   necessary (D.9.4).
+
+`yield_rows.py`, `presence_row.py`, `presence_keepalive.sh`,
+`set_mind_knobs_and_restart.sh` and `preempt_on_wire.py` ran unmodified and none
+of them failed. Two small facts about `yield_rows.py` found in use and **left
+alone** because they are readings rather than faults: its appraiser tok/s cells
+are empty by construction (D.9.4), and its `--counters-only` output is all
+`null` on the control arm because a brain with the loop off serves no `mind`
+counters at all.
+
+Every background process this pass started was stopped by the pid recorded for
+it: the three arms' `samplers.txt` (gpu, metrics, presence keepalive) and
+`bench/14/partD/preempt/presence.pid.txt` (pid 1388309). **No `pkill`, no
+pattern, at any point.**
+
+#### D.9.8 Preempt, on the wire
+
+Run once, with `appraiser-yield`'s knobs still in place, at **23:34:29Z**, with
+the presence keepalive restarted for it (pid 1388309, stopped by pid at
+23:35:41Z). `bench/14/partD/preempt/00-preempt-on-wire.txt` and `01-runs.txt`.
+
+`preempt_on_wire.py` spooled one `ritual-beat` proposal, `p1a07912c939`, through
+`deliver.spool`, and the loop's own idle push picked it up **within a second** —
+no waiting, no retry, first attempt.
+
+```
+2234  23:34:29.669Z  r615745a42ef8  PENDING    15  gates:not-voice
+2235  23:34:30.578Z  r615745a42ef8  STREAMING  15  gates:not-voice   ttft 909 ms
+2236  23:34:31.952Z  r615745a42ef8  ABORTED    15  gates:not-voice   total 2282 ms
+2237  23:34:31.953Z  rf6a7eef9c08c  PENDING   100  presence:present rest:awake floor:solo
+2238  23:34:33.450Z  rf6a7eef9c08c  STREAMING 100  ...               ttft 1497 ms
+2239  23:34:41.923Z  rf6a7eef9c08c  FINAL     100  ...               total 9969 ms
+2240  23:34:49.672Z  r5a0a2b955112  PENDING    15  gates:not-voice
+2241  23:34:51.911Z  r5a0a2b955112  STREAMING  15  gates:not-voice   ttft 2239 ms
+2242  23:35:04.220Z  r5a0a2b955112  FINAL      15  gates:not-voice   total 14545 ms
+```
+
+The frames the `/robot` socket saw, in the millisecond the voice turn landed —
+the abort and the new run's ack are the same instant:
+
+```
+t= 0.051  run_state         run=r615745a42ef8  state=aborted  reason='preempt'
+t= 0.051  user_message_ack  run=rf6a7eef9c08c
+t= 9.989  run_state         run=rf6a7eef9c08c  state=final    reason=''
+```
+
+The script's four checks, verbatim:
+
+| # | check | result |
+|---|---|---|
+| 1 | a delivery run at priority 15 was in flight | **PASS** (`r615745a42ef8`) |
+| 2 | it ended `ABORTED` with `reason: "preempt"` | **PASS** |
+| 3 | the voice turn got a run of its own at priority 100 | **PASS** (`rf6a7eef9c08c`) |
+| 4 | the proposal is unconsumed, same id | **PASS** (`p1a07912c939`) |
+
+and then the half the unit tests could only assert: **17.7 s later
+`r5a0a2b955112` re-delivered the same proposal and the spool row disappeared** —
+"the spool row is gone: `p1a07912c939` was delivered and consumed. PASS".
+`/health.mind` after: `proposals_delivered: 2, proposals_consumed: 1`. Delivered
+twice, consumed once, which is precisely 5.4's "not lost, not duplicated".
+
+**The robot spoke both halves**, as the brief expected: the Pi began the
+proposal, was cut off mid-sentence, answered the voice turn, and eighteen
+seconds later said the proposal again from the top. Nothing else reached it.
+
+One thing worth recording that no test could have shown: **a delivery run's own
+first token takes the speech hold.** During the re-delivery `/health.mind.hold`
+read `active: true, reason: "first token of r5a0a2b955112"`, and it released on
+`audio.end` when the Pi finished. The valve does not distinguish a spoken
+proposal from a spoken reply, and it should not.
+
+**The carried golden test now passes on the wire**, which is what Part D's
+question asked for. `test_real_user_turn_preempts_lower_priority_run` was green
+in D.6 against the fake engine; run ids `r615745a42ef8` and `rf6a7eef9c08c` are
+the same rule in the running brain against the real one.
+
+#### D.9.9 The sentence task 06's prediction asks for
+
+**The prediction is that `appraiser-yield` matches the control. On first audio
+it does better than match — it beats it — and on underruns the prediction does
+not reproduce at all, because underruns on this box are not made of Tier A
+contention.**
+
+On first audio, `appraiser-yield` is **6.412 s** at p50 and **10.964 s** at p90,
+against the control's **8.023 s / 11.942 s** and `appraiser-on`'s **9.753 s /
+13.563 s**. The rule's arm is 1.61 s faster than the control at p50 and 3.34 s
+faster than the arm without it; the ordering is yield < off < on at both
+percentiles and on every one of eos → first TTS request, send → first delta and
+first clause → first audio. On that measure the rule is doing what 6.1 says it
+does, and rather more.
+
+On underruns it is not. Per 100 chunks the three arms are **0.87 (off), 0.62
+(on) and 0.79 (yield)** — a quarter of an underrun per hundred chunks apart,
+with the *no-yield* arm nominally the best, which is not a ranking any story
+about Tier A contention produces. Task 06's underruns came from the TTS engine's
+`rtf_gen` exceeding 1 under load (113 engine-charged events, 52.9 s of gap), and
+that is still where these come from: `behind_ms` is 77–79 % of the Pi's reply
+wall in **all three** arms, including the control with no appraiser at all. The
+appraiser is not what makes this robot stutter.
+
+**The honest reading, with its caveats stated.** The first-audio ordering is
+consistent across p50, p90 and three other spans, and it points the right way,
+but it is **one run of ten turns per arm** and three things were not held
+constant: the replies differ in length between arms (3,794 / 5,314 / 5,296
+chunks), the cached prefix grew monotonically across the arms (31,360 → 32,928)
+because D-D1's summariser never collapses the region, and D-D1 itself put an
+identical uncontrolled Tier A load under all three. The direction of the two
+biases is worth noting: the yield arm ran **last**, with the **largest** prefix
+and the **most** history, and still had the fastest first audio, so the
+confounds work against the result rather than for it. What this pass will claim
+is the ordering and the mechanism behind it — 12 appraiser calls under TTS
+became 0, and an 8.5 s priority-1 Tier A call stopped landing in the middle of
+the reply — not the exact 1.6 s.
+
+#### D.9.10 The state the brain is left in
+
+`bench/14/partD/99-final-state.txt`, 23:35:53Z.
+
+* **`BRAIN_MIND_LOOP=1`, `BRAIN_MIND_YIELD=1`** — Part F's "the yield rule in
+  the winning state", and here it is winning outright rather than by default:
+  yield is better than `appraiser-on` on first audio *and* no worse than it on
+  underruns in any way that separates the arms, so D.7's "set it off" condition
+  (worse than `on` on first audio **and** underruns) does not arise.
+* env file: **106 lines**, mode `600`, owner `ryan`; the two anchor greps are in
+  the final-state file, and no other line was touched.
+* `brain` **MainPID 1361515 since 23:26:08Z** (arm 3's restart), `NRestarts=0`,
+  `/health` **ok**, `schema_version` **7**. The four engine units are on their
+  pre-task starts and none was restarted.
+* `/health.mind.hold` at the end: `enabled: true, active: false, holds 14,
+  releases 14, expiries 0, total_hold_s 360.9, last_release "audio.end"`.
+  **Fourteen holds, fourteen releases, no leak, `HOLD_MAX_S` never fired.**
+* **The presence fixture was cleared** (`presence_row.py --clear`, 23:35:41Z) and
+  the keepalive stopped by pid. Ryan is absent and the row said he was not, so it
+  is not left behind for an hour of Part F to act on; `mind.loop.why` now reads
+  `"room row has no ts"` and the loop is idle. Part F writes its own.
+* `pgrep -a pytest` empty, `uv run python -c "import brain.app"` **OK**.
+
+#### D.9.11 What D.8 said was unverified, and what it is now
+
+| D.8 said | now |
+|---|---|
+| the three arms have not been run | **run**, D.9.4 |
+| `preempt_on_wire.py` has not been run | **run and passed**, first attempt, D.9.8 |
+| the hold has never been set on the running brain | **set 14 times, released 14, 0 expiries** |
+| `presence_row.py` has not been written to the live store | **written**, 4 arms' worth, `absent: 0` throughout, then cleared |
+| the SPA's added line is not rendered | still unverified — no browser was opened; `/api/health` serves the `mind` key |
+| the `mind_residents` intent hold is untested live | **retired**: 26 Tier B `mind.intent` calls in `appraiser-on`, 10 in `appraiser-yield`, 33 fires held |
+| `HOLD_MAX_S` has never expired outside its own test | still true, and now for a good reason: `expiries: 0` over 14 real holds |
+
+#### D.9.12 Not verified by this pass
+
+* **One run per arm.** No arm was repeated, so there is no drift bound of the
+  kind Part E's two baselines give, and the first-audio ordering rests on ten
+  turns a side.
+* **D-D1 is recorded, not diagnosed.** Why a priority-1 30 s Tier A call never
+  completes on this box is open, and it was an uncontrolled load under all three
+  arms.
+* **`make test` was not run** (the brief forbids it) and **no code was changed**,
+  so D-D1 and D-D2 are results, not fixes.
+* **No console/SPA rendering was checked** — the hold's three surfaces were read
+  as JSON only.
+* **The scene gist and enrichment** still do not exist, so `AMBIENT_JOBS` was
+  exercised on its two real members only.
+* **Nothing was measured with `--people 2`**, so the floor classifier's Tier B
+  call is absent from all three arms by design; the arms speak to the solo-bypass
+  topology and no other.
+
 ## Part E: the history ceiling
 
 **The question, verbatim.** "The task 13 addendum found first-token time grows

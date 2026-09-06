@@ -1,0 +1,7 @@
+presence_keepalive: every 30s into /home/ryan/.local/share/hexapod/hexapod.db (pid 1388309)
+--- 2026-09-06T23:34:10Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-06T23:34:08.294Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-06T23:34:08.294Z"}
+--- 2026-09-06T23:34:40Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-06T23:34:38.385Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-06T23:34:38.385Z"}
+--- 2026-09-06T23:35:10Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-06T23:35:08.543Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-06T23:35:08.543Z"}

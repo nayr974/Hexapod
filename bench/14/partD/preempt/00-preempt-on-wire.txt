@@ -1,0 +1,36 @@
+# bench/14/partD/preempt_on_wire.py -- 6.1's preempt, on the wire
+$ date -u -> 2026-09-06T23:34:29Z
+connect ws://127.0.0.1:18792/robot?session=reachy&token=<masked>
+runs.id watermark before anything: 2233
+
+spooled: row=ritual id=p1a07912c939 shape=ritual-beat expires_at=1788738569.4339604
+waiting for the loop's idle push to submit a delivery run (priority 15) on session reachy ...
+delivery run in flight: r615745a42ef8
+cutting in 2s into the reply with a voice turn (priority 100) ...
+
+  t= 0.009 mute               run=None state=None reason=None
+  t= 0.051 beeps              run=None state=None reason=None
+  t= 0.051 rest               run=None state=None reason=''
+  t= 0.051 run_state          run=r615745a42ef8 state=aborted reason='preempt'
+  t= 0.051 user_message_ack   run=rf6a7eef9c08c state=None reason=None
+  t= 0.051 user_message       run=rf6a7eef9c08c state=None reason=None
+  t= 9.989 run_state          run=rf6a7eef9c08c state=final reason=''
+  (18 assistant_delta frame(s), text elided)
+
+$ sqlite3 (mode=ro) select id, ts, run_id, state, admission_priority, gate, ttft_ms, total_ms from runs where session_id='reachy' and id > 2233
+    (2234, '2026-09-06T23:34:29.669Z', 'r615745a42ef8', 'PENDING', 15, 'gates:not-voice', None, None)
+    (2235, '2026-09-06T23:34:30.578Z', 'r615745a42ef8', 'STREAMING', 15, 'gates:not-voice', 909, None)
+    (2236, '2026-09-06T23:34:31.952Z', 'r615745a42ef8', 'ABORTED', 15, 'gates:not-voice', 909, 2282)
+    (2237, '2026-09-06T23:34:31.953Z', 'rf6a7eef9c08c', 'PENDING', 100, 'presence:present rest:awake floor:solo', None, None)
+    (2238, '2026-09-06T23:34:33.450Z', 'rf6a7eef9c08c', 'STREAMING', 100, 'presence:present rest:awake floor:solo', 1497, None)
+    (2239, '2026-09-06T23:34:41.923Z', 'rf6a7eef9c08c', 'FINAL', 100, 'presence:present rest:awake floor:solo', 1497, 9969)
+
+## The four checks
+1. a delivery run at priority 15 was in flight: PASS (r615745a42ef8)
+2. it ended ABORTED with reason 'preempt':               PASS (state=ABORTED, reason='preempt')
+3. the voice turn got a run of its own (priority 100):   PASS (rf6a7eef9c08c)
+4. the proposal is UNCONSUMED, same id:                  PASS (spool="p1a07912c939")
+
+watching 180s for the loop to re-deliver p1a07912c939 (the 'not lost' half of the rule) ...
+  re-delivery run r5a0a2b955112 (PENDING)
+  the spool row is gone: p1a07912c939 was delivered and consumed. PASS

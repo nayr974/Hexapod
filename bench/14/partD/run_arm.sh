@@ -45,7 +45,7 @@ case "$ARM" in
 esac
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-OUT="$REPO/bench/14/partD/$ARM"
+OUT="$REPO/bench/14/partD/runs/$ARM"
 UV="${UV:-$HOME/.local/bin/uv}"
 STORE="$HOME/.local/share/hexapod/hexapod.db"
 # 10 turns x up to ~120 s each, plus the restart and the warm.

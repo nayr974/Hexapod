@@ -1,0 +1,19 @@
+# bench/14/partD/preempt/01-runs.txt -- the runs rows around the preempt and the re-delivery
+$ date -u -> 2026-09-06T23:35:22Z
+$ sqlite3 'file:~/.local/share/hexapod/hexapod.db?mode=ro' "select id,ts,run_id,session_id,state,admission_priority,gate,ttft_ms,total_ms from runs where id>2233 order by id"
+    (2234, '2026-09-06T23:34:29.669Z', 'r615745a42ef8', 'reachy', 'PENDING', 15, 'gates:not-voice', None, None)
+    (2235, '2026-09-06T23:34:30.578Z', 'r615745a42ef8', 'reachy', 'STREAMING', 15, 'gates:not-voice', 909, None)
+    (2236, '2026-09-06T23:34:31.952Z', 'r615745a42ef8', 'reachy', 'ABORTED', 15, 'gates:not-voice', 909, 2282)
+    (2237, '2026-09-06T23:34:31.953Z', 'rf6a7eef9c08c', 'reachy', 'PENDING', 100, 'presence:present rest:awake floor:solo', None, None)
+    (2238, '2026-09-06T23:34:33.450Z', 'rf6a7eef9c08c', 'reachy', 'STREAMING', 100, 'presence:present rest:awake floor:solo', 1497, None)
+    (2239, '2026-09-06T23:34:41.923Z', 'rf6a7eef9c08c', 'reachy', 'FINAL', 100, 'presence:present rest:awake floor:solo', 1497, 9969)
+    (2240, '2026-09-06T23:34:49.672Z', 'r5a0a2b955112', 'reachy', 'PENDING', 15, 'gates:not-voice', None, None)
+    (2241, '2026-09-06T23:34:51.911Z', 'r5a0a2b955112', 'reachy', 'STREAMING', 15, 'gates:not-voice', 2239, None)
+    (2242, '2026-09-06T23:35:04.220Z', 'r5a0a2b955112', 'reachy', 'FINAL', 15, 'gates:not-voice', 2239, 14545)
+
+$ /health.mind after the preempt check:
+status: ok schema_version: 7
+counters: {"absent": 0, "acts": 0, "appraised": 9, "contract_failures": 0, "deduped": 8, "held": 0, "proposals_consumed": 1, "proposals_declined": 0, "proposals_delivered": 2, "proposals_made": 0, "ticks": 17, "unreachable": 0}
+hold: {"active": true, "enabled": true, "expiries": 0, "held": true, "held_by": {"mind_appraise": 38, "mind_residents:intents": 38}, "held_count": 76, "held_s": 29.196, "holds": 14, "last_hold_s": 18.294, "last_release": "audio.end", "max_s": 300.0, "reason": "first token of r5a0a2b955112", "releases": 13, "since": "2026-09-06T23:34:53.147Z", "since_ts": 1788737693.1479394, "total_hold_s": 331.697}
+proposals: {"consumed": 1, "declined": 0, "delivered": 2, "made": 0, "pending": {}}
+last_tick: {"at": "2026-09-06T23:34:29.661Z", "state": "deduped"}

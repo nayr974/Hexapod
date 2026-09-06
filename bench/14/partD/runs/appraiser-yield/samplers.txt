@@ -1,0 +1,4 @@
+# appraiser-yield samplers, started 2026-09-06T23:26:13Z, each stopped by the PID here
+gpu_sample.sh            pid 1361681
+metrics_sample.sh        pid 1361682
+presence_keepalive.sh    pid 1361647
