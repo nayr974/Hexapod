@@ -517,9 +517,11 @@ def test_live_the_tools_field_is_templated_before_the_stable_prefix(live_out_dir
     therefore checked against the deployed model.
 
     It also records what the two alignment seals become once the tools text is
-    counted: `align()` does not count it, so the last whole block of a
-    tools-bearing prompt is 1,436 tokens short of the end of the stable
-    region. Measured, not asserted to be zero -- see the results file.
+    counted. This test aligns with a tools-free counter deliberately -- it is
+    about the template, not about the brain's wiring -- and the seal it
+    computes is therefore the OLD one, 1,436 tokens short of the end of a
+    tools-bearing prompt. The test below aligns the way `Brain.start` now
+    does, and is where decision 1's numbers come from.
     """
     if not _tier_a_up():
         pytest.skip(f"Tier A is not answering at {TIER_A_BASE}/health")
@@ -570,6 +572,86 @@ def test_live_the_tools_field_is_templated_before_the_stable_prefix(live_out_dir
         "turns do not send, and align()'s two seals are both short by the",
         "length of the tools text. bench/12/partE/ has the same numbers for",
         "the real seven-tool registry.",
+        "",
+    ]) + "\n")
+
+
+@pytest.mark.live
+def test_live_aligning_with_the_tools_text_seals_the_prompt_the_turn_sends(live_out_dir):
+    """**Task 12, closing addition 1, against the deployed model.**
+
+    The planning session's decision: *"Realign with the tools text in place:
+    build the registry before align() so the seals include the rendered specs,
+    and re-warm; the prize is the full prefix cached and TTFT back near
+    150 ms."*
+
+    The test above establishes the template fact -- the tool definitions are a
+    new HEAD of the system message, not a suffix. This one is the consequence:
+    `tier_a_counter(..., tools=specs)` counts that whole message, so both of
+    `align()`'s seals -- the bootstrap's own boundary and the prelude's above
+    it -- land on whole blocks of the prompt the engine actually receives.
+
+    It also asserts the thing that would silently undo the change: the same
+    prefix counted WITHOUT tools must now be off a boundary. If both counts
+    were multiples, the alignment would be indifferent to the tools text and
+    there would be nothing here to get right.
+
+    `/tokenize` only. No completion is issued and nothing is warmed; the live
+    warm is `bench/12/realign/align_with_tools.py` and the restart is the
+    orchestrator's.
+    """
+    if not _tier_a_up():
+        pytest.skip(f"Tier A is not answering at {TIER_A_BASE}/health")
+    from brain.tools import ToolRegistry, register_core_families
+
+    registry = ToolRegistry()
+    families = register_core_families(registry, store=object(), gateway=object(),
+                                      config=None)
+    specs = registry.specs()
+    assert specs, "the four core families render some tools"
+
+    armed = tier_a_counter(TIER_A_BASE, TIER_A_MODEL, tools=specs)
+    bare = tier_a_counter(TIER_A_BASE, TIER_A_MODEL)
+    asm = ContextAssembler(PROMPTS, count_tokens=armed)
+    aligned = asm.align(armed)
+    head = asm.bootstrap_aligned
+
+    assert head.tokens_after % BLOCK_TOKENS == 0, "the bootstrap seal, with tools"
+    assert aligned.tokens_after % BLOCK_TOKENS == 0, "the whole prefix, with tools"
+    # ... and the tools text is what moved it: the same text counted without
+    # them is no longer on a boundary, which is the old seal's whole problem
+    # seen from the other side.
+    tools_tokens = armed(asm.bootstrap_prefix) - bare(asm.bootstrap_prefix)
+    assert tools_tokens > 0
+    assert bare(asm.prefix) % BLOCK_TOKENS != 0, (
+        "a prefix aligned with the tools counted is NOT aligned without them; "
+        "if this ever passes, the tools text is a whole number of blocks by "
+        "coincidence and this test proves nothing")
+
+    live_out_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
+    (live_out_dir / "align-with-tools.txt").write_text("\n".join([
+        "Task 12, closing addition 1: the seals with the tools text counted.",
+        "Written by tests/rules/test_context.py::"
+        "test_live_aligning_with_the_tools_text_seals_the_prompt_the_turn_sends",
+        f"at {stamp} on gx10-1.",
+        "",
+        f"tier A                 {TIER_A_BASE}/tokenize, model {TIER_A_MODEL}",
+        f"block                  {BLOCK_TOKENS} tokens",
+        f"registry               {len(families)} families {families}, "
+        f"{len(specs)} tools",
+        f"tools text             {tools_tokens} tokens, prepended",
+        f"bootstrap raw          {armed(asm.bootstrap_prefix)}",
+        f"bootstrap SEALED       {head.tokens_after} "
+        f"(= {head.tokens_after // BLOCK_TOKENS} x {BLOCK_TOKENS})",
+        f"+prelude SEALED        {aligned.tokens_after} "
+        f"(= {aligned.tokens_after // BLOCK_TOKENS} x {BLOCK_TOKENS})",
+        f"the same prefix, no tools: {bare(asm.prefix)} "
+        f"({bare(asm.prefix) % BLOCK_TOKENS} over a block)",
+        "",
+        "This assembler has no daily prelude (no store), so the +prelude seal",
+        "here is the bootstrap seal. bench/12/realign/00-aligned-totals.txt is",
+        "the same measurement with the running brain's prelude in place.",
         "",
     ]) + "\n")
 

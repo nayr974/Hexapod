@@ -1,0 +1,4 @@
+# arm A (poll): /metrics at 1 Hz, 527 samples
+# columns: ['iso_timestamp', 'running', 'waiting']
+  running: max 1.0 last 0.0
+  waiting: max 0.0 last 0.0

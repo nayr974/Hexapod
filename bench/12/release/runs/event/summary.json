@@ -1,0 +1,92 @@
+{
+  "schema": "bench10-mic-summary/1",
+  "label": "ttft-event",
+  "started_iso": "2026-09-06T17:18:44.461Z",
+  "ended_iso": "2026-09-06T17:27:16.965Z",
+  "argv": [
+    "bench/10/mic_feed.py",
+    "--drive-speak",
+    "0",
+    "--inputs",
+    "bench/10/inputs.tsv",
+    "--out",
+    "bench/12/release/runs/event",
+    "--label",
+    "ttft-event",
+    "--turn-timeout",
+    "420",
+    "--driven-grace",
+    "240"
+  ],
+  "host": "gx10-1",
+  "python": "3.12.14",
+  "url": "ws://127.0.0.1:18800/v1/realtime?session=reachy&drive=1&speak=0",
+  "session": "reachy",
+  "drive": true,
+  "drive_speak": false,
+  "chunk_ms": 80,
+  "tail_silence_s": 1.0,
+  "lead_silence_s": 1.0,
+  "gap_mode": "fixed",
+  "gap_s": 8.0,
+  "inputs": [
+    {
+      "id": "5639-40744-0009",
+      "duration_s": 2.375
+    },
+    {
+      "id": "4970-29095-0034",
+      "duration_s": 5.81
+    },
+    {
+      "id": "6829-68769-0028",
+      "duration_s": 3.29
+    },
+    {
+      "id": "8455-210777-0029",
+      "duration_s": 3.085
+    },
+    {
+      "id": "1580-141083-0008",
+      "duration_s": 4.305
+    },
+    {
+      "id": "121-127105-0032",
+      "duration_s": 3.17
+    },
+    {
+      "id": "8455-210777-0054",
+      "duration_s": 2.52
+    },
+    {
+      "id": "7021-85628-0005",
+      "duration_s": 5.015
+    },
+    {
+      "id": "4446-2273-0001",
+      "duration_s": 4.66
+    },
+    {
+      "id": "1089-134686-0037",
+      "duration_s": 5.21
+    }
+  ],
+  "utterances": 10,
+  "run_ids": [
+    "r11d4d1abf93b",
+    "rf5c022e31725",
+    "ra957d71d63fe",
+    "rb268b1cac4e1",
+    "r8a00d12ee95a",
+    "r4d7ea955bb0a",
+    "rb28fcd4aeac3",
+    "r0160dfef5504",
+    "r3d81e5c6f863",
+    "r969a5458a067"
+  ],
+  "max_pacing_late_s": 0.0,
+  "store": "/home/ryan/.local/share/hexapod/hexapod.db",
+  "snapshot": "bench/12/release/runs/event/store-snapshot.sqlite",
+  "chain_rows": 19,
+  "note": "drive=1 makes the gateway speak this socket too; the reply is synthesised twice while the Pi is attached as a driven speaker. See mic_feed.py's docstring."
+}

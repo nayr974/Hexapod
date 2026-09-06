@@ -1,0 +1,12 @@
+# one_turn.py deep_think check (a): a normal call, defaults 180 s / 1200 tokens
+$ date -u -> 2026-09-06T16:50:53Z
+connect ws://127.0.0.1:18792/robot?session=deepthink-probe&token=<masked>
+text: 'Think hard about whether we should move the router into the hallway, and tell me the main trade-off.'
+   0.050s  user_message_ack run=r399987437868
+  78.461s  run_state state=final reason=''
+reply (888 chars): "Let me think that through properly.\n\n[EMOTION:thinking] The short version: the main trade-off is **better central coverage versus worse conditions where it'll actually sit**.\n\nA hallway's the more central spot — the signal spreads more evenly to the rooms on either side. But a hallway is also where "
+runs row: state=FINAL prompt_tokens=16102 cached_tokens=14112 uncached=1990 completion=190 ttft_ms=1011 total_ms=78447
+runs.gate: 'presence:daemon-stale rest:awake floor:solo'
+ledger deep_think: {"answer_chars": 460, "capped": false, "error": null, "event": "deep_think", "fallback_used": false, "run_id": "r399987437868", "session_id": "deepthink-probe", "thinking_budget": 1200, "thinking_chars": 2095, "thinking_tokens": 447, "wall_ms": 50221, "wall_s": 180.0}
+ledger tool_loop: {"calls": 1, "cap_hit": false, "event": "tool_loop", "final_no_tools": false, "iterations": 1, "max_iterations": 8, "ms": 50221, "run_id": "r399987437868", "session_id": "deepthink-probe", "tools_offered": 7, "truncated": 0}
+ledger recall: {"chars": 399, "deadline_s": 0.4, "embed_ms": 10.889, "event": "recall", "hits": 3, "legs": ["vec", "turns_fts", "ledger_fts"], "query_ms": 1.527, "reason": "", "run_id": "r399987437868", "session_id": "deepthink-probe", "total_ms": 12.416, "truncated": false}

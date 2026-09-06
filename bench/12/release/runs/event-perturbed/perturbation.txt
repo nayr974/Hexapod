@@ -1,0 +1,18 @@
+# arm B (event), first run 17:09:26-17:15:16Z: the concurrent Tier A load from another
+# session's live tests, and which turns it overlaps.
+# External: tests/rules/test_context.py live tests, six runs, three chat completions each
+#   (18 total), outputs under bench/08/live/20260906T17*.  Tier B saw none.
+# external run stamps: ['17:08:42', '17:09:13', '17:09:37', '17:09:55', '17:10:15', '17:14:08']
+
+| # | run | first request | last request | external requests inside | perturbed |
+|---|---|---|---|---|---|
+| 1 | `r79bf44177c11` | 17:09:31.481 | 17:09:35.524 | 17:09:37 | **yes** |
+| 2 | `ref763fc3f99f` | 17:09:52.534 | 17:10:06.235 | 17:09:55 | **yes** |
+| 3 | `r7904d66766ff` | 17:10:30.580 | 17:10:52.974 | - | no |
+| 4 | `rdce8244c911e` | 17:11:30.886 | 17:11:31.581 | - | no |
+| 5 | `r0e8f1413950f` | 17:11:47.091 | 17:12:04.460 | - | no |
+| 6 | `r40b16da5ecbf` | 17:12:35.351 | 17:12:40.757 | - | no |
+| 7 | `r21febb2e1c9c` | 17:12:55.706 | 17:13:07.726 | - | no |
+| 8 | `rd102e3f43612` | 17:13:29.983 | 17:13:34.669 | - | no |
+| 9 | `rc8ba839645cc` | 17:13:54.936 | 17:14:06.033 | 17:14:08 | **yes** |
+| 10 | `rf2ad937b4c99` | 17:14:32.920 | 17:14:55.214 | - | no |

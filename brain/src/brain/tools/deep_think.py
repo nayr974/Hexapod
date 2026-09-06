@@ -357,6 +357,12 @@ def build(config: ToolsConfig) -> list[Tool]:
             timeout_s=config.deep_think_wall_s + FALLBACK_DEADLINE_S + 5.0,
             family=FAMILY,
             read_only=False,
+            # Task 12, closing addition 3: the announce rule reads this, and
+            # `deep_think` is the slowest tool there is. The number is the
+            # thinking budget at the decode rate Part C measured five times
+            # (10.5-10.8 tok/s), which is the call's own design point: 1,200
+            # tokens of reasoning is ~112 s.
+            expected_s=config.deep_think_thinking_budget / 10.7,
             placeholder=PLACEHOLDER,
         )
     ]

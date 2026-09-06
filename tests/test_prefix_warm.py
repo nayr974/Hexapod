@@ -14,6 +14,15 @@ restart. The warm now carries `ToolRegistry.specs()`, the same list the engine
 sends, and the tests below assert that identity against the engine's own
 renderer rather than against a copy of it.
 
+Task 12's closing addition 1 finishes the job on the other side: the
+ALIGNMENT now counts the tools text too, so the boundary the padding lands on
+is the boundary of the prompt the engine sends. Measured on this box
+(`bench/12/realign/00-aligned-totals.txt`): the bootstrap seal moves 12,544 ->
+14,112 and the whole prefix 14,112 -> 15,680, and the 1,436 tokens of tool
+definitions that were re-prefilled on every turn are inside the seal. The
+tests below cover the counter's `tools` field, the seal, and what happens when
+an integration family moves the registry at runtime.
+
 The gateway is stubbed here; the cost of the real warm turn against live
 Tier A is a measurement, recorded in
 `docs/results/10-turn-latency-and-hardening.md` A3 and `bench/10/partA/`, and
@@ -22,13 +31,17 @@ the Part E numbers in `docs/results/12-brain-slice-3.md` and `bench/12/partE/`.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import pathlib
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from brain.app import WARM_TEXT, Brain, Config
 from brain.context import ContextAssembler
+from brain.context.align import BlockSize
+from brain.context.tokenizer import tier_a_counter
 from brain.gateway import EngineError, UsageDelta
 from brain.tools import ToolRegistry
 from brain.tools.registry import Tool
@@ -220,3 +233,321 @@ async def test_the_knob_off_means_ready_from_the_first_health_probe():
     brain = brain_with(gateway, prefix_warm=False)
     assert brain.ready is True and brain.health()["status"] == "ok"
     assert gateway.requests == []
+
+
+# --------------------------------------------------------------------------
+# Task 12, closing addition 1: the alignment counts the tools text
+#
+#     "Realign with the tools text in place: build the registry before align()
+#     so the seals include the rendered specs, and re-warm; the prize is the
+#     full prefix cached and TTFT back near 150 ms."
+#
+# The `/tokenize` half is offline here (an `httpx.MockTransport` records the
+# body); the live counts are `bench/12/realign/00-aligned-totals.txt`.
+# --------------------------------------------------------------------------
+
+
+class FakeCounter:
+    """`tier_a_counter`'s stand-in: words, plus one token per tool.
+
+    The count is deliberately a function of the `tools` list as well as the
+    text, because that is the property the whole change rests on -- this
+    model's template renders the tool definitions INSIDE the system message,
+    so a count taken without them is a count of a different prompt. It records
+    every spec list it was built with, so a test can say which alignment saw
+    which registry.
+    """
+
+    def __init__(self) -> None:
+        self.built: list = []
+
+    def __call__(self, specs=None):
+        self.built.append(specs)
+        extra = len(specs or ())
+        return lambda text: len(text.split()) + extra
+
+
+def test_the_counter_sends_the_tools_field_and_omits_it_when_there_is_none(monkeypatch):
+    """`/tokenize` takes `tools` -- `TokenizeChatRequest` on this box's
+    `/openapi.json` carries it as `list[ChatCompletionToolsParam] | None`,
+    "A list of tools the model may call" -- and the counter forwards the
+    registry's rendered specs verbatim.
+
+    A falsy value omits the field entirely, which is `gateway._body`'s own
+    rule and is what a brain with an empty registry sends.
+    """
+    bodies: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        bodies.append(body)
+        words = len(str(body["messages"][0]["content"]).split())
+        return httpx.Response(200, json={"count": words + len(body.get("tools") or [])})
+
+    transport = httpx.MockTransport(handler)
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        httpx, "Client",
+        lambda *a, **kw: real_client(*a, **{**kw, "transport": transport}),
+    )
+    specs = registry_out_of_order().specs()
+
+    assert tier_a_counter("http://tier-a", "tier-a", tools=specs)("one two three") == 6
+    assert bodies[-1]["tools"] == specs
+    assert json.dumps(bodies[-1]["tools"]) == json.dumps(specs), "byte-identical"
+    # the rest of the body is task 03's form, unchanged
+    assert bodies[-1]["messages"] == [{"role": "system", "content": "one two three"}]
+    assert bodies[-1]["add_generation_prompt"] is False
+    assert bodies[-1]["add_special_tokens"] is False
+    assert bodies[-1]["chat_template_kwargs"] == {"enable_thinking": False}
+
+    for empty in (None, []):
+        assert tier_a_counter("http://tier-a", "tier-a", tools=empty)("one two three") == 3
+        assert "tools" not in bodies[-1]
+
+
+def aligned_brain(**cfg) -> tuple[Brain, FakeCounter]:
+    """A brain with a registry, a tiny block, and a counter that sees tools."""
+    counter = FakeCounter()
+    brain = brain_with(WarmGateway(), **cfg)
+    brain.tools = registry_out_of_order()
+    brain.block_size = BlockSize(8, "env", "a tiny block, so the test can count")
+    brain.assembler = ContextAssembler(REPO / "prompts", block=8,
+                                       count_tokens=lambda t: len(t.split()))
+    brain.prefix_token_counter = counter  # type: ignore[method-assign]
+    return brain, counter
+
+
+def test_the_alignment_seals_the_prompt_the_turn_sends():
+    """The seal is computed over the tools-bearing prompt, and the brain
+    records WHICH specs it was computed with.
+
+    `bench/12/realign/00-aligned-totals.txt` is the same assertion against the
+    live tokenizer: bootstrap 12,544 -> 14,112 and the full prefix
+    14,112 -> 15,680, both still whole multiples of the 1,568-token block.
+    """
+    brain, counter = aligned_brain()
+    brain._align()
+
+    assert brain.aligned is not None
+    assert brain.aligned.tokens_after % 8 == 0, "a whole block, WITH the tools"
+    assert counter.built == [brain.warm_tool_specs()], "counted once, with the specs"
+    assert brain.aligned_tool_specs == brain.warm_tool_specs()
+    assert brain.health()["prefix_tokens"] == brain.aligned.tokens_after
+    assert brain.health()["prefix_tools"] == 3
+
+
+def test_an_empty_registry_seals_the_no_tools_prompt():
+    """Which is the prompt its turns send: `specs()` renders `None`, the
+    counter omits the field, and the seal is the one this brain had before
+    any of this."""
+    brain, counter = aligned_brain()
+    brain.tools = ToolRegistry()
+    brain._align()
+    assert counter.built == [None]
+    assert brain.aligned_tool_specs is None
+    assert brain.health()["prefix_tools"] == 0
+
+
+def test_the_alignment_is_skipped_when_the_knob_is_off():
+    brain, counter = aligned_brain(align=False)
+    brain._align()
+    assert brain.aligned is None and counter.built == []
+
+
+def test_a_tier_that_is_down_at_align_time_leaves_the_brain_serving():
+    """Unchanged by the closing additions, and the reason `_align` swallows:
+    a brain that will not start is worse than an unaligned prefix."""
+    brain, _ = aligned_brain()
+
+    def down(specs=None):
+        raise httpx.ConnectError("no route to tier a")
+
+    brain.prefix_token_counter = down  # type: ignore[method-assign]
+    brain._align()
+    assert brain.aligned is None
+    assert brain.health()["prefix_tokens"] is None
+    assert brain.health()["prefix_tools"] == 0
+
+
+# --------------------------------------------------------------------------
+# ... and what happens when an integration moves the registry at runtime
+# --------------------------------------------------------------------------
+
+
+def realignable(**cfg) -> Brain:
+    """An aligned brain, subscribed to its own registry, as `start()` leaves it."""
+    brain, _ = aligned_brain(**cfg)
+    brain._align()
+    brain.tools.subscribe(brain._on_tools_changed)
+    return brain
+
+
+@pytest.mark.asyncio
+async def test_a_family_that_lands_at_runtime_realigns_and_rewarms():
+    """**The rule.** The template puts the tool definitions BEFORE the
+    bootstrap files, so an integration family arriving on its first successful
+    probe (`REWRITE-PLAN.md:494-496`) does not change the tail -- it moves the
+    whole stable prefix and invalidates every cache block of it. Any registry
+    change that moves the rendered specs therefore re-pads and re-warms,
+    exactly as the 04:00 prelude rebuild does."""
+    brain = realignable()
+    sealed = brain.aligned.tokens_after
+    warmed = len(brain.gateway.requests)
+
+    brain.tools.register_family("music", [tool("roon_play", family="music")])
+    assert brain._realign_task is not None
+    result = await brain._realign_task
+
+    assert result["ran"] is True and result["ok"] is True
+    assert result["tools"] == 4
+    assert brain.aligned.tokens_after % 8 == 0, "still a whole block"
+    assert result["prefix_tokens_before"] == sealed
+    assert brain.aligned_tool_specs == brain.warm_tool_specs()
+    assert [s["function"]["name"] for s in brain.aligned_tool_specs] == [
+        "camera", "roon_play", "web_fetch", "web_search"]
+    # ... and one warm turn on the new prefix, carrying the new specs
+    assert len(brain.gateway.requests) == warmed + 1
+    assert brain.gateway.requests[-1].tools == brain.aligned_tool_specs
+    assert brain.health()["realign"]["ok"] is True
+    assert brain.health()["prefix_tools"] == 4
+
+
+@pytest.mark.asyncio
+async def test_a_family_re_registered_with_the_same_tools_is_not_a_change():
+    """The guard that keeps this from firing six times a minute: a REACHABLE
+    integration is re-probed at the 10 s floor and `register_family` replaces
+    it wholesale every time. The prefix only moves when the rendered JSON
+    does, so the comparison is on the specs and not on the event."""
+    brain = realignable()
+    brain.tools.register_family("music", [tool("roon_play", family="music")])
+    await brain._realign_task
+    before = dict(brain.realign)
+    sealed = brain.aligned.tokens_after
+
+    for _ in range(5):
+        brain.tools.register_family("music", [tool("roon_play", family="music")])
+    assert brain._realign_task.done()
+    assert brain.realign == before, "no second realign was scheduled"
+    assert brain.aligned.tokens_after == sealed
+
+
+@pytest.mark.asyncio
+async def test_a_withdrawal_moves_the_prefix_too():
+    """A family that goes is the same shift in the other direction: the
+    integration went unreachable and its tools left the head of the prompt."""
+    brain = realignable()
+    brain.tools.register_family("music", [tool("roon_play", family="music")])
+    await brain._realign_task
+    with_music = brain.aligned.tokens_after
+
+    brain._realign_after = 0.0
+    brain.tools.withdraw_family("music")
+    result = await brain._realign_task
+    assert result["ran"] is True
+    assert brain.aligned_tool_specs is not None
+    assert "roon_play" not in [s["function"]["name"] for s in brain.aligned_tool_specs]
+    assert brain.aligned.tokens_after <= with_music
+
+
+@pytest.mark.asyncio
+async def test_the_throttle_is_the_floor_between_two_realigns():
+    """`BRAIN_TOOL_REALIGN_MIN_S`, 300 s by default. A flapping integration
+    costs one realign and one warm turn per window, not one per probe -- and
+    the delayed realign re-reads the registry when it runs, so a burst
+    collapses into one."""
+    assert Config.from_env({}).tool_realign_min_s == 300.0
+    brain = realignable()
+    slept: list[float] = []
+
+    async def record(delay):
+        slept.append(delay)
+
+    original = asyncio.sleep
+    asyncio.sleep = record  # type: ignore[assignment]
+    try:
+        brain.tools.register_family("music", [tool("roon_play", family="music")])
+        await brain._realign_task
+        assert slept == [], "the first one is not throttled"
+        # the second lands inside the window
+        brain.tools.register_family("lights", [tool("ha_light", family="lights")])
+        await brain._realign_task
+    finally:
+        asyncio.sleep = original  # type: ignore[assignment]
+    assert len(slept) == 1 and 0 < slept[0] <= 300.0
+    assert brain.realign["throttled_s"] == pytest.approx(slept[0], abs=1e-3)
+    # and it re-read the registry after the wait: both families are in the seal
+    assert [s["function"]["name"] for s in brain.aligned_tool_specs] == [
+        "camera", "ha_light", "roon_play", "web_fetch", "web_search"]
+
+
+@pytest.mark.asyncio
+async def test_the_knob_off_keeps_the_startup_seal():
+    """`BRAIN_TOOL_REALIGN=0`: the brain keeps the seal it started with and
+    accepts the drift, which costs one prefill of the moved region per turn.
+    Nothing is scheduled, so nothing can go wrong in front of a person."""
+    assert Config.from_env({"BRAIN_TOOL_REALIGN": "0"}).tool_realign is False
+    brain = realignable(tool_realign=False)
+    sealed = brain.aligned.tokens_after
+    warmed = len(brain.gateway.requests)
+
+    brain.tools.register_family("music", [tool("roon_play", family="music")])
+    assert brain._realign_task is None
+    assert brain.aligned.tokens_after == sealed
+    assert len(brain.gateway.requests) == warmed
+
+
+@pytest.mark.asyncio
+async def test_a_realign_that_fails_keeps_the_prefix_the_brain_had():
+    """Tier A went down between the probe and the realign. The old seal is
+    still a real boundary of a real prompt; a half-applied one would not be."""
+    brain = realignable()
+    sealed = brain.aligned.tokens_after
+    specs_before = brain.aligned_tool_specs
+
+    def down(specs=None):
+        raise httpx.ConnectError("no route to tier a")
+
+    brain.prefix_token_counter = down  # type: ignore[method-assign]
+    brain.tools.register_family("music", [tool("roon_play", family="music")])
+    result = await brain._realign_task
+
+    assert result["ok"] is False and "ConnectError" in result["error"]
+    assert brain.aligned.tokens_after == sealed
+    assert brain.aligned_tool_specs == specs_before
+    assert brain.health()["realign"]["ok"] is False
+
+
+@pytest.mark.asyncio
+async def test_the_startup_registrations_do_not_each_schedule_a_realign():
+    """`start()` subscribes AFTER `_align`, so the four core families are
+    inside the seal that was just computed rather than four reasons to
+    recompute it. Asserted here as the property: a brain that has not aligned
+    schedules nothing, whatever the registry does."""
+    brain = brain_with(WarmGateway())
+    brain.tools = ToolRegistry()
+    brain.assembler = ContextAssembler(REPO / "prompts")
+    brain.tools.subscribe(brain._on_tools_changed)
+    brain.tools.register_family("camera", [tool("camera", family="camera")])
+    assert brain.aligned is None
+    assert brain._realign_task is None
+
+
+def test_a_watcher_that_raises_does_not_break_the_registry():
+    """`register_family` is called from an integration probe's own task, and a
+    mutation that failed because an observer did would leave the probe holding
+    an exception it cannot act on."""
+    registry = ToolRegistry()
+    seen: list[str] = []
+
+    def angry(family):
+        seen.append(family)
+        raise RuntimeError("no")
+
+    unsubscribe = registry.subscribe(angry)
+    registry.register_family("music", [tool("roon_play", family="music")])
+    assert "roon_play" in registry
+    assert seen == ["music"]
+    unsubscribe()
+    registry.withdraw_family("music")
+    assert seen == ["music"], "unsubscribed"

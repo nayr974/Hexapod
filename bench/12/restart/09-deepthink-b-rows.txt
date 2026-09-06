@@ -1,0 +1,46 @@
+# deep_think check (b): Part E turn 6 shape under first_clause_hold, session reachy
+# run r5f75dd59c257
+  run_id = r5f75dd59c257
+  session_id = reachy
+  state = PENDING
+  error = None
+  gate = presence:daemon-stale rest:awake floor:solo
+  prompt_tokens = None
+  cached_tokens = None
+  completion_tokens = None
+  ttft_ms = None
+  total_ms = None
+  reply = None
+
+1113 2026-09-06T16:52:57.521Z tier=a burst=None phase=None prompt=None cached=None completion=None ttft_ms=1077.4 total_ms=2374.9 finish=None error=GeneratorExit
+1114 2026-09-06T16:53:09.554Z tier=a burst=None phase=None prompt=15943 cached=15680 completion=91 ttft_ms=0 total_ms=11028.1 finish=tool_calls error=None
+1116 2026-09-06T16:54:03.601Z gateway {"event": "deep_think", "run_id": "r5f75dd59c257", "session_id": "reachy", "thinking_tokens": 476, "thinking_chars": 2366, "answer_chars": 388, "wall_ms": 54046, "capped": false, "fallback_used": false, "wall_s": 180.0, "thinking_budget": 1200, "error": null}
+1117 2026-09-06T16:54:20.446Z tier=a burst=None phase=None prompt=16146 cached=14112 completion=98 ttft_ms=1216.5 total_ms=16843.4 finish=stop error=None
+1118 2026-09-06T16:54:20.446Z gateway {"event": "tool_loop", "run_id": "r5f75dd59c257", "session_id": "reachy", "tools_offered": 7, "iterations": 1, "calls": 1, "ms": 54046, "cap_hit": false, "final_no_tools": false, "truncated": 0, "max_iterations": 8}
+1119 2026-09-06T16:54:20.446Z gateway {"requests": 2, "first_clause_chars": 54, "first_clause_tokens": 18, "abort_used": true, "request1_max_tokens": 512, "hold_s": 1.004, "hold_release": "audio_sent", "hold_release_mode": "poll", "hold_max_s": 4.0, "continuation_prompt_tokens": 15943, "event": "decode_pacing", "run_id": "r5f75dd59c257", "session_id": "reachy", "mode": "first_clause_hold", "bursts": 2, "burst_tokens": 40, "first_burst_tokens": 24, "prompt_tokens_per_burst": [0, 15943], "buffer_s": 6.0, "chars_per_s": 15.0, "wait_s": 1.004, "prompt_tokens": 16146, "cached_tokens": 14112, "completion_tokens": 98}
+1120 2026-09-06T16:54:20.447Z gateway {"event": "recall", "run_id": "r5f75dd59c257", "session_id": "reachy", "hits": 3, "legs": ["vec", "turns_fts", "ledger_fts"], "reason": "", "truncated": false, "chars": 528, "embed_ms": 21.25, "query_ms": 2.512, "total_ms": 23.762, "deadline_s": 0.4}
+1121 2026-09-06T16:54:20.448Z gateway {"event": "turn_marks", "run_id": "r5f75dd59c257", "session_id": "reachy", "socket_id": "119d6a5f", "client_msg_id": "7f129f640b95e53815858f24945019c0", "reason": "audio_end", "drive": true, "driven": false, "anchor": "speech_end", "anchor_ts": "2026-09-06T16:52:54.726Z", "transcript_chars": 99, "transcript_words": 19, "pcm_bytes": 0, "pcm_seconds": 0.0, "sample_rate": 24000, "marks_ms": {"speech_end": 0.0, "first_partial": -4319.724, "commit": 351.972, "final": 393.235, "submit": 393.516, "first_delta": 2096.115}, "chain": {"eos_to_first_partial_ms": -4319.724, "eos_to_commit_ms": 351.972, "eos_to_final_ms": 393.235, "final_to_send_ms": 0.281, "send_to_first_delta_ms": 1702.599, "attach_to_first_clause_ms": null, "attach_to_first_audio_ms": null, "first_delta_to_first_clause_ms": null, "eos_to_first_clause_ms": null, "first_clause_to_first_audio_ms": null, "eos_to_first_audio_ms": null, "audio_ms": null}}
+1123 2026-09-06T16:54:38.270Z gateway {"event": "turn_marks", "run_id": "r5f75dd59c257", "session_id": "reachy", "socket_id": "e609d56b", "client_msg_id": null, "reason": "audio_end", "drive": false, "driven": true, "anchor": "attach", "anchor_ts": "2026-09-06T16:52:56.889Z", "transcript_chars": 0, "transcript_words": 0, "pcm_bytes": 1562880, "pcm_seconds": 32.56, "sample_rate": 24000, "marks_ms": {"attach": 0.0, "first_delta": 0.079, "first_clause": 526.282, "first_audio": 1423.481, "last_audio": 101380.755}, "chain": {"eos_to_first_partial_ms": null, "eos_to_commit_ms": null, "eos_to_final_ms": null, "final_to_send_ms": null, "send_to_first_delta_ms": null, "attach_to_first_clause_ms": 526.282, "attach_to_first_audio_ms": 1423.481, "first_delta_to_first_clause_ms": 526.203, "eos_to_first_clause_ms": 526.282, "first_clause_to_first_audio_ms": 897.199, "eos_to_first_audio_ms": 1423.481, "audio_ms": 99957.274}}
+
+# the runs row, re-read at a later time
+# 2026-09-06T16:55:01Z
+  id = 487
+  ts = 2026-09-06T16:52:55.121Z
+  writer = brain.turn
+  run_id = r5f75dd59c257
+  session_id = reachy
+  state = PENDING
+  admission_priority = 100
+  gate = presence:daemon-stale rest:awake floor:solo
+  ttft_ms = None
+  total_ms = None
+  prompt_tokens = None
+  cached_tokens = None
+  completion_tokens = None
+  error = None
+user : Think hard about whether we should move the router into the hallway and tell me the main trade off.
+assistant : [EMOTION:thinking] Let me think about that properly.
+
+[EMOTION:focused] Here's the thing: the main trade-off is **coverage vs. proximity**. A central hallway spreads the signal more evenly to the rest of the house, but it also moves the router farther from where your devices actually live, so local speed and latency can dip.
+
+If the hallway is genuinely more central and your current spot is tucked away, it's worth it. If the router's already near where you mostly use it, don't move it.

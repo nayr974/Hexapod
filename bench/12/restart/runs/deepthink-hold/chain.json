@@ -1,0 +1,42 @@
+[
+  {
+    "ts": "2026-09-06T16:54:20.448Z",
+    "eos_ts": "2026-09-06T16:52:54.726Z",
+    "anchor": "speech_end",
+    "session_id": "reachy",
+    "run_id": "r5f75dd59c257",
+    "reason": "audio_end",
+    "drive": 1,
+    "driven": 0,
+    "socket_id": "119d6a5f",
+    "chars": 99,
+    "to_final": 393.235,
+    "to_send": 0.281,
+    "to_ttft": 1702.599,
+    "to_tts_req": null,
+    "to_audio": null,
+    "audio_ms": null,
+    "pcm_s": 0.0,
+    "role": "drive"
+  },
+  {
+    "ts": "2026-09-06T16:54:38.270Z",
+    "eos_ts": "2026-09-06T16:52:56.889Z",
+    "anchor": "attach",
+    "session_id": "reachy",
+    "run_id": "r5f75dd59c257",
+    "reason": "audio_end",
+    "drive": 0,
+    "driven": 1,
+    "socket_id": "e609d56b",
+    "chars": 0,
+    "to_final": null,
+    "to_send": null,
+    "to_ttft": null,
+    "to_tts_req": 526.282,
+    "to_audio": 1423.481,
+    "audio_ms": 99957.274,
+    "pcm_s": 32.56,
+    "role": "driven"
+  }
+]

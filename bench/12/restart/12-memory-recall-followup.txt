@@ -1,0 +1,16 @@
+# one_turn.py memory check: does recall find the source='memory' row on a following turn
+$ date -u -> 2026-09-06T16:56:37Z
+connect ws://127.0.0.1:18792/robot?session=restart-probe&token=<masked>
+text: 'Where did I say the spare key is kept?'
+   0.051s  user_message_ack run=rf60927aa6563
+   2.961s  run_state state=final reason=''
+reply (85 chars): 'In the blue tin on the kitchen shelf — you mentioned it earlier today, so I saved it.'
+runs row: state=FINAL prompt_tokens=15958 cached_tokens=14112 uncached=1846 completion=21 ttft_ms=1053 total_ms=2941
+runs.gate: 'presence:daemon-stale rest:awake floor:solo'
+ledger tool_loop: {"calls": 0, "cap_hit": false, "event": "tool_loop", "final_no_tools": false, "iterations": 0, "max_iterations": 8, "ms": 0, "run_id": "rf60927aa6563", "session_id": "restart-probe", "tools_offered": 7, "truncated": 0}
+ledger recall: {"chars": 593, "deadline_s": 0.4, "embed_ms": 8.123, "event": "recall", "hits": 5, "legs": ["vec", "turns_fts", "ledger_fts"], "query_ms": 1.657, "reason": "", "run_id": "rf60927aa6563", "session_id": "restart-probe", "total_ms": 9.78, "truncated": false}
+
+# recall.LEDGER_SOURCES = ('perception', 'integration', 'scheduler', 'memory')
+# the ledger_fts leg, hand-run read-only with the same MATCH and source filter
+# match: "Where" OR "did" OR "say" OR "the" OR "spare" OR "key" OR "kept"
+  1128 memory {"event": "remember_fact", "family": "memory", "run_id": "r28ae40cdb346", "session_id": "reachy", "key": "fact.ryan.state.the-spare-key-is-in-the-blue-tin-on-the-840347ff", "who": "ryan", "fact": "The

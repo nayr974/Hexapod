@@ -1,0 +1,1 @@
+gpu_sample.sh: 2400s at 1s intervals -> bench/12/release/runs/poll/gpu.csv

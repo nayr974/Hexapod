@@ -53,6 +53,7 @@ Four things are new in this slice and are not RRRobot's:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import dataclasses
 import json
 import logging
@@ -76,6 +77,25 @@ DEFAULT_FAMILY = "core"
 #: What the model is told about a name the registry does not have. Verbatim
 #: from `registry.py:62-63`.
 UNKNOWN_TOOL = "unknown tool: {name}"
+
+#: **One second**: the threshold above which a tool is announced before it
+#: runs (task 12, closing addition 3, and the rule it implements).
+#: `docs/rules/tools.md` line 79 carries it from
+#: `workspace-engines/AGENTS.md:162` -- "**Before any tool call that may take
+#: more than ~1s** (web search/fetch, exec, multiple reads, skill or camera
+#: calls), always emit one short line of visible text first" -- and
+#: `prompts/TOOLS.md` ("Voice placeholders before tool calls") repeats it to
+#: the model with the same number and the same four tools. So the number is
+#: not chosen here; it is the rule's, and `Tool.expected_s` is measured
+#: against it.
+SLOW_TOOL_S = 1.0
+
+#: What a slow tool says when it declares no line of its own. The rules give
+#: three examples -- "Let me take a look", "Give me a sec", "One moment,
+#: checking" -- and every core tool names the one that fits it; this is the
+#: backstop for a tool that did not, an integration family's above all, and it
+#: is the most neutral of the three.
+DEFAULT_PLACEHOLDER = "One moment."
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -120,8 +140,17 @@ class Tool:
     executor: Executor
     timeout_s: float = DEFAULT_TOOL_TIMEOUT_S
     family: str = DEFAULT_FAMILY
+    #: **How long this tool is expected to take**, in seconds, at the
+    #: measurement that sized it -- not its timeout, which is a ceiling.
+    #: `SLOW_TOOL_S` (1.0) is the line the rules draw: a tool above it is
+    #: announced before it runs, a tool below it is not
+    #: (`docs/rules/tools.md` line 79, `prompts/TOOLS.md`). 0.0 -- the default
+    #: -- is "instant", which is what the three memory writes are: one local
+    #: SQLite insert each.
+    expected_s: float = 0.0
     #: The spoken line to fall back to when this tool is about to run and the
-    #: turn has said NOTHING yet (task 12, the `deep_think` 6.1 additions).
+    #: turn has said NOTHING yet (task 12, the `deep_think` 6.1 additions,
+    #: generalised to every slow tool by the closing additions).
     #:
     #: The placeholder is the model's own line and stays so: `prompts/TOOLS.md`
     #: ("Voice placeholders before tool calls") asks for one short varied line
@@ -130,13 +159,40 @@ class Tool:
     #: emitted a delta never uses this. It is the dead-air backstop for the
     #: turn that opens straight into a slow tool with no lead at all -- which
     #: is what turn 6 of task 12 Part E did. Empty for every tool that returns
-    #: fast enough not to need one.
+    #: fast enough not to need one; a slow tool that leaves it empty gets
+    #: `DEFAULT_PLACEHOLDER` rather than silence (`spoken_placeholder`).
     placeholder: str = ""
     #: Safe for the read-only surface (`REWRITE-PLAN.md:471-472`). A tool that
     #: writes anything -- the store, the body, an integration's device -- is
     #: not read-only, and the flag is False by default so a new tool is never
     #: read-only by omission.
     read_only: bool = False
+
+    @property
+    def announced(self) -> bool:
+        """Does the robot say something before this tool runs?
+
+        The rule, verbatim (`docs/rules/tools.md` line 79): "Before any tool
+        call that may take more than ~1s ... always emit one short line of
+        visible text first". So the registry decides by `expected_s`, not by
+        whether someone remembered to write a `placeholder` -- and a tool that
+        declares a line is announced whatever it claims to cost, because
+        declaring one is a statement that it is slow.
+        """
+        return self.expected_s > SLOW_TOOL_S or bool(self.placeholder.strip())
+
+    @property
+    def spoken_placeholder(self) -> str:
+        """The line the engine speaks for this tool, or `""` for a fast one.
+
+        The model's own lead still wins: the engine speaks this only when the
+        turn has emitted nothing at all by the time the tool runs
+        (`RunEngine._speak_placeholder`). This is the backstop, and the fixed
+        text is the backstop's backstop.
+        """
+        if not self.announced:
+            return ""
+        return self.placeholder.strip() or DEFAULT_PLACEHOLDER
 
     def spec(self) -> dict[str, Any]:
         """The OpenAI function definition (`registry.py:56-58`)."""
@@ -235,11 +291,45 @@ class ToolRegistry:
     def __init__(self, tools: Iterable[Tool] = ()) -> None:
         self._tools: dict[str, Tool] = {}
         self._families: dict[str, tuple[str, ...]] = {}
+        #: Called with the family name after every mutation that changed what
+        #: is registered (task 12, closing addition 1). The brain subscribes
+        #: `Brain._on_tools_changed`, because the chat template renders the
+        #: tool definitions at the HEAD of the system message: a family that
+        #: arrives or leaves moves the whole aligned prefix, not its tail.
+        self._watchers: list[Callable[[str], None]] = []
         by_family: dict[str, list[Tool]] = {}
         for tool in tools:
             by_family.setdefault(tool.family, []).append(tool)
         for family, members in by_family.items():
             self.register_family(family, members)
+
+    # ------------------------------------------------------------ watchers
+
+    def subscribe(self, watcher: Callable[[str], None]) -> Callable[[], None]:
+        """Call `watcher(family)` after every change. Returns an unsubscribe.
+
+        Subscribed AFTER the core families are registered and the prefix is
+        aligned, so the startup registrations -- which the alignment counts
+        itself -- do not each schedule a realign of the seal they are already
+        inside.
+        """
+        self._watchers.append(watcher)
+
+        def unsubscribe() -> None:
+            with contextlib.suppress(ValueError):
+                self._watchers.remove(watcher)
+
+        return unsubscribe
+
+    def _notify(self, family: str) -> None:
+        """Never raises. A watcher is an observer of the registry, and a
+        mutation that failed because an observer did would leave an
+        integration probe holding an exception it cannot act on."""
+        for watcher in list(self._watchers):
+            try:
+                watcher(family)
+            except Exception:  # noqa: BLE001 - see the docstring
+                log.exception("tools: a registry watcher raised for family %s", family)
 
     # ---------------------------------------------------------- registration
 
@@ -264,7 +354,13 @@ class ToolRegistry:
                 raise ValueError(
                     f"tool {tool.name!r} is already registered by family {owner.family!r}"
                 )
-        self.withdraw_family(family)
+        # `_withdraw`, not `withdraw_family`: the watchers must not see the
+        # half-applied registry between the old family leaving and the new one
+        # arriving. A replacement is ONE change, and on the common case -- a
+        # healthy integration re-probing at its 10 s floor with the same tools
+        # -- it is no change at all, which is what keeps `Brain._on_tools_
+        # changed` from re-aligning the prefix six times a minute.
+        self._withdraw(family)
         for tool in members:
             self._tools[tool.name] = tool
         self._families[family] = tuple(tool.name for tool in members)
@@ -274,6 +370,7 @@ class ToolRegistry:
             len(members),
             ", ".join(tool.name for tool in members) or "-",
         )
+        self._notify(family)
 
     def withdraw_family(self, family: str) -> None:
         """Remove a family. Safe at any moment, including mid-turn.
@@ -285,13 +382,19 @@ class ToolRegistry:
         which is a fact the model can narrate ("music control unavailable")
         rather than an exception in the emit path.
         """
+        if self._withdraw(family):
+            self._notify(family)
+
+    def _withdraw(self, family: str) -> tuple[str, ...]:
+        """The removal itself, without the watchers. Returns what it removed."""
         names = self._families.pop(family, ())
         if not names:
-            return
+            return ()
         for name in names:
             if self._tools.get(name) is not None and self._tools[name].family == family:
                 del self._tools[name]
         log.info("tools: family %s withdrawn (%s)", family, ", ".join(names))
+        return names
 
     # ------------------------------------------------------------- rendering
 

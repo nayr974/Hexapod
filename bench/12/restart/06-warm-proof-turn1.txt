@@ -1,0 +1,32 @@
+# one_turn.py 
+$ date -u -> 2026-09-06T16:49:38Z
+connect ws://127.0.0.1:18792/robot?session=restart-probe&token=<masked>
+text: 'Good afternoon. In one sentence, what is the room like right now?'
+   0.050s  user_message_ack run=ra2f3ef8aaf5d
+  15.795s  run_state state=final reason=''
+reply (178 chars): '[EMOTION:curious] Let me take a quick look.\n\n[EMOTION:happy] A quiet, sunlit study — the record shelf, guitar and shuttle mounted above it, with daylight soft through the blinds.'
+runs row: state=FINAL prompt_tokens=16156 cached_tokens=15680 uncached=476 completion=32 ttft_ms=263 total_ms=15781
+runs.gate: 'presence:daemon-stale rest:awake floor:solo'
+ledger tool_loop: {"calls": 1, "cap_hit": false, "event": "tool_loop", "final_no_tools": false, "iterations": 1, "max_iterations": 8, "ms": 7684, "run_id": "ra2f3ef8aaf5d", "session_id": "restart-probe", "tools_offered": 7, "truncated": 0}
+ledger recall: {"chars": 531, "deadline_s": 0.4, "embed_ms": 19.031, "event": "recall", "hits": 3, "legs": ["vec", "turns_fts", "ledger_fts"], "query_ms": 2.579, "reason": "", "run_id": "ra2f3ef8aaf5d", "session_id": "restart-probe", "total_ms": 21.61, "truncated": false}
+
+# per-request model_gateway rows for run ra2f3ef8aaf5d (read-only sqlite)
+Traceback (most recent call last):
+  File "<stdin>", line 7, in <module>
+AttributeError: 'str' object has no attribute 'get'
+
+# per-request model_gateway rows for run ra2f3ef8aaf5d (read-only sqlite)
+2026-09-06T16:49:43.212Z model_gateway "{\"ts\": \"2026-09-06T16:49:43.212+00:00\", \"method\": \"stream_turn\", \"tier\": \"a\", \"priority\": 0, \"prefix_id\": null, \"deadline_s\": null, \"ttft_ms\": 240.647, \"total_ms\": 4774.057, \"p
+2026-09-06T16:49:54.196Z model_gateway "{\"ts\": \"2026-09-06T16:49:54.196+00:00\", \"method\": \"stream_turn\", \"tier\": \"a\", \"priority\": 0, \"prefix_id\": null, \"deadline_s\": null, \"ttft_ms\": 373.811, \"total_ms\": 3296.917, \"p
+2026-09-06T16:49:54.196Z gateway tool_loop
+2026-09-06T16:49:54.197Z gateway recall
+
+ledger count/max id: (1099, 1099)
+runs count: 483
+sources: [('gateway', 517), ('integration', 7), ('model_gateway', 569), ('scheduler', 6)]
+
+# per-request model_gateway rows for run ra2f3ef8aaf5d (read-only sqlite)
+1094 2026-09-06T16:49:43.212Z tier=a burst=None phase=None prompt=15941 cached=15680 uncached=261 completion=49 ttft_ms=240.6 total_ms=4774.1 finish=tool_calls tools=None
+1096 2026-09-06T16:49:54.196Z tier=a burst=None phase=None prompt=16156 cached=15680 uncached=476 completion=32 ttft_ms=373.8 total_ms=3296.9 finish=stop tools=None
+1097 2026-09-06T16:49:54.196Z gateway tool_loop {'iterations': 1, 'calls': 1}
+1098 2026-09-06T16:49:54.197Z gateway recall {}

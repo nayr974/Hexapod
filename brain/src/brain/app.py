@@ -21,30 +21,36 @@ What starting the brain does, in order:
    the recall embedder into this process (task 11 Part C; ~170 ms once, so no
    turn pays it). A box with no bge-small snapshot degrades to the hash
    embedder with a warning, and `/health` says which one it got.
-6. Render the daily prelude into the stable prefix after the bootstrap files
-   (task 11 Part D.2), then align that prefix against Tier A's `/tokenize`,
-   once, logging the count before and after (task 08 Part D.3). A tier that is
+6. Build the tool registry and register the four core families, **before the
+   alignment** (task 12, the closing additions). The chat template renders the
+   tool definitions at the head of the system message, so the tools text is
+   part of the prefix the alignment has to seal; a registry built after
+   `_align` sealed a prompt nobody sends.
+7. Render the daily prelude into the stable prefix after the bootstrap files
+   (task 11 Part D.2), then align that prefix against Tier A's `/tokenize`
+   **with the registry's `tools` on the count**, once, logging the count
+   before and after (task 08 Part D.3). A tier that is
    down is logged and the unaligned prefix is used; the brain still answers.
    The `SELF.md` / `ROOM.md` view hook is registered here too, and both files
    are rendered once (task 11 Part D.3).
-7. Build the run engine with the three gates in order behind it
+8. Build the run engine with the three gates in order behind it
    (task 11 Part B, every mode `shadow` by default: the gate decides, the
    `ledger` records the ruling, the turn runs anyway), the structural-silence
    hold, and recall -- the block on the way in, the `embeddings` row after
    each `turns` row.
-8. Mount the voice gateway's `/v1/realtime` on the same app (task 09 Part C;
+9. Mount the voice gateway's `/v1/realtime` on the same app (task 09 Part C;
    `REWRITE-PLAN.md` 6.2, "the gateway is a module inside the brain
    process"). No engine is contacted here: the STT socket is opened per
    client and the TTS client on the first clause, so a brain with neither
    engine up still serves `/robot`.
-9. Serve `/robot`, `/v1/realtime` and `/health` with uvicorn, on one
+10. Serve `/robot`, `/v1/realtime` and `/health` with uvicorn, on one
    listener of one app per (host, port): the brain's port (18792) and the
    voice port (18800, the Pi's `CORTEX_WS_URL` default), each on every
    address `BRAIN_HOST` names (it takes a comma-separated list, so the
    deployed brain answers the robot on the LAN and its own unit's health
    barriers on 127.0.0.1 without binding 0.0.0.0).
 
-10. Warm the prefix: one synthetic turn on the aligned prefix **carrying the
+11. Warm the prefix: one synthetic turn on the aligned prefix **carrying the
    registry's `tools`**, spawned on the ASGI lifespan's startup so it runs with
    the listener already up. `/health` answers 200 with `status: "warming"`
    until it finishes and `"ok"` after (task 10 Part A.3;
@@ -54,7 +60,10 @@ What starting the brain does, in order:
    this model's chat template renders the tool definitions *before* the system
    content, so a warm without them warms a prompt that shares its first three
    tokens with the turn's and nothing after
-   (`bench/12/partE/warmfix-00-tokenize-divergence.txt`).
+   (`bench/12/partE/warmfix-00-tokenize-divergence.txt`). Since the closing
+   additions the alignment counts that text too, so the whole tools-bearing
+   system message ends on a block boundary: 15,680 tokens on this box against
+   14,112 before (`bench/12/realign/00-aligned-totals.txt`).
 
 Shutdown reverses it: uvicorn stops, every live run is aborted, the gateway's
 pools close, the socket server stops, the store closes.
@@ -91,6 +100,14 @@ from .turn.gates import GateConfig
 from .turn.pacing import PROGRESS, PacingConfig
 
 log = logging.getLogger("brain.app")
+
+#: `BRAIN_TOOL_REALIGN_MIN_S`: the floor between two runtime realigns of the
+#: stable prefix (task 12, closing addition 1). Five minutes. An integration
+#: probe fires at a 10 s floor when it is healthy, and a realign is up to ten
+#: `/tokenize` POSTs plus one warm turn on Tier A; a family that flaps must
+#: cost that once per window, not once per probe. The startup alignment and
+#: the 04:00 rebuild are not throttled by it -- they happen once.
+TOOL_REALIGN_MIN_S = 300.0
 
 #: `docs/contracts/body-protocol-v1.md` section 1: the Pi's `REACHYD_URL`
 #: default is `ws://localhost:18792/robot`, so the contract's port is 18792.
@@ -233,6 +250,15 @@ class Config:
     #: `Tool` gets when it names none.
     tool_max_iterations: int = MAX_TOOL_ITERATIONS
     tool_timeout_s: float = DEFAULT_TOOL_TIMEOUT_S
+    #: Task 12, closing addition 1. The chat template renders the tool
+    #: definitions at the head of the system message, so the aligned prefix is
+    #: only correct while the registry is: an integration family that lands on
+    #: its probe moves every block of it. `BRAIN_TOOL_REALIGN=0` keeps the
+    #: startup seal and accepts the drift; `BRAIN_TOOL_REALIGN_MIN_S` is the
+    #: floor between two realigns, so a flapping integration costs one realign
+    #: and one warm turn per window and not one per probe.
+    tool_realign: bool = True
+    tool_realign_min_s: float = TOOL_REALIGN_MIN_S
     #: Task 12 Part C: the four core families' own knobs
     #: (`brain.tools.config.ToolsConfig.from_env`, every `BRAIN_TOOL_*` name it
     #: declares). `None` when that module is not importable, which is the only
@@ -307,6 +333,10 @@ class Config:
             ),
             tool_timeout_s=max(
                 0.1, float(get("BRAIN_TOOL_TIMEOUT_S", str(DEFAULT_TOOL_TIMEOUT_S)))
+            ),
+            tool_realign=_flag(get("BRAIN_TOOL_REALIGN"), True),
+            tool_realign_min_s=max(
+                0.0, float(get("BRAIN_TOOL_REALIGN_MIN_S", str(TOOL_REALIGN_MIN_S)))
             ),
             tools=tools,
             integrations=_flag(get("BRAIN_INTEGRATIONS"), True),
@@ -411,6 +441,17 @@ class Brain:
         #: they come and go with their probes.
         self.tools: Any = None
         self.tool_families: list[str] = []
+        #: Task 12, closing addition 1: the rendered `tools` the current
+        #: alignment was sealed with. `None` means "no tools were counted",
+        #: which is what an empty registry sends. `_on_tools_changed` compares
+        #: against it, so a probe that re-registers the same family with the
+        #: same tools moves nothing and costs nothing.
+        self.aligned_tool_specs: list[dict[str, Any]] | None = None
+        #: The last `realign_and_rewarm` result, on `/health` as `realign`.
+        self.realign: dict[str, Any] | None = None
+        self._realign_task: Any = None
+        #: Monotonic: the earliest a runtime realign may run. The throttle.
+        self._realign_after: float = 0.0
         #: Task 12 Part D: the integration supervisor. Built in `start()`,
         #: attached to the scheduler on the lifespan.
         self.integrations: Any = None
@@ -427,7 +468,6 @@ class Brain:
             ContextAssembler,
             LiveBlockSource,
             resolve_block_size,
-            tier_a_counter,
         )
         from .context.recall import embed_turn, recall_for_turn
         from .gateway import GatewayConfig, ModelGateway, TierConfig, store_ledger_sink
@@ -459,6 +499,45 @@ class Brain:
             embedder=self._build_embedder(),
         )
 
+        # Task 12 Part B, moved AHEAD of the alignment by the closing
+        # additions. The registry is built and the four core families are
+        # registered here, before `_align`, because the chat template renders
+        # the tool definitions at the HEAD of the system message: the tools
+        # text is 1,436 tokens of stable prefix on this box, and an alignment
+        # that does not count it seals a boundary 1,436 tokens past a block
+        # (`docs/results/12-brain-slice-3.md`, "Prefix warm with tools").
+        # Integration families still come and go with their probes
+        # (`REWRITE-PLAN.md:494-496`), which is what `_on_tools_changed`
+        # below is for; an empty registry renders no specs, so the request
+        # carries no `tools` field and the loop never runs.
+        self.tools = ToolRegistry()
+        log.info(
+            "tools: registry built, loop cap %d iteration(s), default timeout %.3g s",
+            cfg.tool_max_iterations,
+            cfg.tool_timeout_s,
+        )
+        # Task 12 Part C: the four families that do not sit behind a probe --
+        # camera, deep_think, memory, web. Guarded, because a brain whose tools
+        # package predates Part C must still start: an empty registry renders no
+        # specs, the request carries no `tools` field, and the loop never runs.
+        try:
+            from .tools import register_core_families
+        except ImportError as exc:  # pragma: no cover - the pre-Part-C tree
+            log.warning("tools: no core families (%s)", exc)
+            self.tool_families = []
+        else:
+            self.tool_families = register_core_families(
+                self.tools, store=self.store, gateway=self.gateway, config=cfg
+            )
+            log.info(
+                "tools: %d core famil%s registered (%s), %d tool(s): %s",
+                len(self.tool_families),
+                "y" if len(self.tool_families) == 1 else "ies",
+                ", ".join(self.tool_families) or "-",
+                len(self.tools),
+                ", ".join(self.tools.names()) or "-",
+            )
+
         # Task 11 Part F: what block to pad to. Asked of the engine rather
         # than compiled in -- Tier A resolves 1,568, not REWRITE-PLAN 6.1's
         # 1,600, and a prefix padded to the wrong multiple ends mid-block and
@@ -481,7 +560,15 @@ class Brain:
         # Task 11 Part D.2: the prelude joins the stable prefix *before* it is
         # aligned, so the padding lands after it and the whole thing caches.
         self._render_prelude()
-        self._align(tier_a_counter)
+        self._align()
+        # AFTER the alignment, never before: the four core families above are
+        # inside the seal `_align` just computed, and subscribing first would
+        # have each of them schedule a realign of a prefix they are already
+        # counted in. From here on a family that arrives or leaves -- which
+        # means an integration probe (`REWRITE-PLAN.md:494-496`) -- moves the
+        # prefix, and `_on_tools_changed` is what follows it.
+        with contextlib.suppress(Exception):
+            self.tools.subscribe(self._on_tools_changed)
         self._start_views()
 
         self.hub = Hub()
@@ -513,37 +600,6 @@ class Brain:
             ", ".join(gate_cfg.wake_names),
             "on" if cfg.silence else "off",
         )
-        # Task 12 Part B. The registry is empty at start and the families are
-        # registered onto it by the integration probes as they come up
-        # (`REWRITE-PLAN.md:494-496`); an empty registry renders no specs, so
-        # the request carries no `tools` field and the loop never runs.
-        self.tools = ToolRegistry()
-        log.info(
-            "tools: registry built, loop cap %d iteration(s), default timeout %.3g s",
-            cfg.tool_max_iterations,
-            cfg.tool_timeout_s,
-        )
-        # Task 12 Part C: the four families that do not sit behind a probe --
-        # camera, deep_think, memory, web. Guarded, because a brain whose tools
-        # package predates Part C must still start: an empty registry renders no
-        # specs, the request carries no `tools` field, and the loop never runs.
-        try:
-            from .tools import register_core_families
-        except ImportError as exc:  # pragma: no cover - the pre-Part-C tree
-            log.warning("tools: no core families (%s)", exc)
-            self.tool_families = []
-        else:
-            self.tool_families = register_core_families(
-                self.tools, store=self.store, gateway=self.gateway, config=cfg
-            )
-            log.info(
-                "tools: %d core famil%s registered (%s), %d tool(s): %s",
-                len(self.tool_families),
-                "y" if len(self.tool_families) == 1 else "ies",
-                ", ".join(self.tool_families) or "-",
-                len(self.tools),
-                ", ".join(self.tools.names()) or "-",
-            )
         # Task 12 Part D: the three integrations. Built here and probed on the
         # scheduler, never here: `build_integrations` reads a credentials file
         # and constructs objects, and contacts nothing
@@ -904,16 +960,84 @@ class Brain:
         )
         return supervisor
 
-    def _align(self, tier_a_counter: Any) -> None:
-        """Task 08 Part D.3: pad once at startup and log before and after."""
+    # ------------------------------------------- task 12, closing additions
+    def prefix_token_counter(self, specs: list[dict[str, Any]] | None = None) -> Any:
+        """Tier A's `/tokenize` as a `TokenCounter`, **with this brain's tools**.
+
+        The one place the counter is built, so the startup alignment, the
+        04:00 rebuild (`context.prelude._realign` prefers this method when the
+        object has it) and the runtime realign all count the same prompt.
+
+        `specs` defaults to `warm_tool_specs()`, which is
+        `RunEngine._tool_specs` verbatim -- so the text the aligner pads is the
+        text the turn sends, tool definitions and all. That is the whole of
+        decision 1: the template puts the tools first, so a boundary computed
+        without them is a boundary 1,436 tokens into the prompt
+        (`bench/12/realign/00-aligned-totals.txt`).
+        """
+        from .context import tier_a_counter
+
+        return tier_a_counter(
+            self.config.tier_a_url,
+            self.config.tier_a_model,
+            tools=self.warm_tool_specs() if specs is None else specs,
+        )
+
+    def _align_now(self, specs: list[dict[str, Any]] | None) -> Any:
+        """One alignment against Tier A, with `specs` on the count. Blocking.
+
+        Called on the startup path (where blocking is correct) and from a
+        worker thread by `realign_and_rewarm` (where it must not be on the
+        event loop: `tokenizer.tier_a_counter` uses a synchronous client and
+        one alignment is up to ten POSTs).
+        """
+        aligned = self.assembler.align(self.prefix_token_counter(specs))
+        self.aligned = aligned
+        # What the seal was computed with. `_on_tools_changed` compares
+        # against it, so a family that re-registers the same tools -- which is
+        # what a healthy integration probe does every ten seconds -- moves
+        # nothing and costs nothing.
+        self.aligned_tool_specs = specs
+        return aligned
+
+    def _log_alignment(self, note: str = "prefix aligned") -> None:
+        if self.aligned is None:
+            return
+        block = self.assembler.block
+        log.info(
+            "context: %s %d -> %d tokens (+%d padding, %d block(s) of %d, "
+            "block size from %s, %d tool(s) counted)",
+            note,
+            self.aligned.tokens_before,
+            self.aligned.tokens_after,
+            self.aligned.padding_tokens,
+            self.aligned.tokens_after // block,
+            block,
+            self.block_size.source if self.block_size else "default",
+            len(self.aligned_tool_specs or ()),
+        )
+
+    def _align(self) -> None:
+        """Task 08 Part D.3: pad once at startup and log before and after.
+
+        The count carries the registry's `tools` since task 12's closing
+        additions -- which is why `start()` builds the registry above this
+        line and not below it. The counter comes from `prefix_token_counter`,
+        the one place it is built, rather than from an argument: the runtime
+        realign and the 04:00 rebuild must use the same one or the three seal
+        different prompts.
+        """
         before = self.assembler.count_tokens(self.assembler.base_prefix)
         if not self.config.align:
             log.info("context: prefix alignment disabled; %d tokens (approx)", before)
             return
-        log.info("context: aligning the stable prefix (%d tokens by word budget)", before)
+        specs = self.warm_tool_specs()
+        log.info(
+            "context: aligning the stable prefix (%d tokens by word budget, "
+            "%d tool(s) on the count)", before, len(specs or ()),
+        )
         try:
-            counter = tier_a_counter(self.config.tier_a_url, self.config.tier_a_model)
-            self.aligned = self.assembler.align(counter)
+            self._align_now(specs)
         except Exception as exc:  # noqa: BLE001 - a tier that is down must not stop the brain
             log.warning(
                 "context: Tier A /tokenize is unreachable (%s); serving the "
@@ -921,17 +1045,129 @@ class Brain:
                 exc,
             )
             return
-        block = self.assembler.block
+        self._log_alignment()
+
+    def _on_tools_changed(self, family: str = "") -> None:
+        """A family came or went, so the prefix moved. Schedule a realign.
+
+        **The rule decision 1 asks for.** The template puts every tool
+        definition *before* the bootstrap files, so a registry change is not a
+        change to the tail: it shifts the whole stable prefix and invalidates
+        every cache block of it. An integration family that lands on its first
+        successful probe therefore leaves the brain aligned to a prompt it no
+        longer sends -- 1,436 tokens of core tools were the measured cost of
+        exactly that mistake, and an integration's family is smaller but
+        lands in the same place.
+
+        So: **any registry change that moves the rendered specs triggers a
+        realign and a re-warm, throttled.** Three guards, in this order:
+
+        * `BRAIN_TOOL_REALIGN=0` turns it off, and the brain keeps the startup
+          seal -- which is what a box that never has an integration wants and
+          costs nothing there, because nothing changes.
+        * a change that renders the same specs is not a change. A reachable
+          integration is re-probed at the 10 s floor and `register_family`
+          replaces it wholesale every time; comparing the rendered JSON is
+          what keeps that from re-aligning six times a minute.
+        * `BRAIN_TOOL_REALIGN_MIN_S` (default 300 s) is the floor between two
+          realigns. A flapping integration therefore costs at most one
+          realign and one warm turn every five minutes, and the realign that
+          the throttle delays re-reads the registry when it runs, so a burst
+          of probes collapses into one.
+
+        Never raises: this is called from inside `ToolRegistry.register_family`,
+        on an integration probe's own task, and a registry mutation must not
+        fail because the brain could not schedule a warm.
+        """
+        if self._stopped or not self.config.tool_realign:
+            return
+        if self.assembler is None or self.aligned is None:
+            # Nothing sealed yet: `start()` has not aligned, or Tier A was
+            # down when it tried. The startup alignment renders the specs
+            # itself, so a family registered before it is already counted.
+            return
+        try:
+            if self.warm_tool_specs() == self.aligned_tool_specs:
+                return
+        except Exception:  # noqa: BLE001 - a broken registry is not a failed probe
+            log.exception("tools: the registry could not render its specs for the realign")
+            return
+        if self._realign_task is not None and not self._realign_task.done():
+            # One is already pending. It re-reads the registry when it runs,
+            # so this change is in it.
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            log.warning(
+                "tools: family %r changed the prefix off the event loop; "
+                "the seal is stale until the next re-warm", family or "?",
+            )
+            return
         log.info(
-            "context: prefix aligned %d -> %d tokens (+%d padding, %d block(s) of %d, "
-            "block size from %s)",
-            self.aligned.tokens_before,
-            self.aligned.tokens_after,
-            self.aligned.padding_tokens,
-            self.aligned.tokens_after // block,
-            block,
-            self.block_size.source if self.block_size else "default",
+            "tools: family %r changed the rendered specs; the prefix moved, "
+            "scheduling a realign and a re-warm", family or "?",
         )
+        self._realign_task = loop.create_task(
+            self.realign_and_rewarm(), name="tools-realign")
+
+    async def realign_and_rewarm(self) -> dict[str, Any]:
+        """Re-pad the prefix to the block with today's tools, then re-warm.
+
+        The runtime half of decision 1, and deliberately the same two steps
+        the 04:00 job runs in `context.prelude.rebuild_prelude_and_rewarm`:
+        pad against Tier A's own count, then spend one synthetic turn on the
+        result. What is different is only what moved -- the tools text rather
+        than the prelude -- and that this one is throttled, because a probe
+        can fire far more often than 04:00 does.
+
+        Never raises: the result dict carries the failure, and a brain that
+        could not realign keeps the prefix it had, which costs cache and not
+        the turn.
+        """
+        result: dict[str, Any] = {"ran": False, "ok": False}
+        try:
+            delay = self._realign_after - time.monotonic()
+            if delay > 0:
+                result["throttled_s"] = round(delay, 3)
+                await asyncio.sleep(delay)
+            specs = self.warm_tool_specs()
+            if specs == self.aligned_tool_specs:
+                result["reason"] = "the specs are what the prefix was sealed with"
+                return result
+            if not self.config.align or self.assembler is None:
+                result["reason"] = "alignment is disabled"
+                return result
+            result["ran"] = True
+            result["tools"] = len(specs or ())
+            before = self.aligned.tokens_after if self.aligned else None
+            t0 = time.monotonic()
+            # Off the loop: one alignment is up to ten synchronous POSTs and
+            # this runs while the brain is serving turns.
+            await asyncio.to_thread(self._align_now, specs)
+            result["prefix_tokens"] = self.aligned.tokens_after if self.aligned else None
+            result["prefix_tokens_before"] = before
+            result["align_ms"] = int((time.monotonic() - t0) * 1000)
+            self._log_alignment("prefix REaligned")
+            if self.config.prefix_warm:
+                result["warm"] = await self.warm_prefix()
+            result["ok"] = True
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - a failed realign is not a failed brain
+            result["error"] = f"{type(exc).__name__}: {exc}"
+            log.warning("tools: the realign failed (%s); keeping the previous prefix", exc)
+        finally:
+            if result["ran"]:
+                # Only when work was actually done. A wake-up that found the
+                # specs already sealed -- the registry moved and moved back
+                # inside one window -- cost nothing and must not delay the
+                # next real change by a full window. A realign that FAILED
+                # does count: a tier that is down should not be hammered.
+                self._realign_after = time.monotonic() + max(
+                    0.0, self.config.tool_realign_min_s)
+            self.realign = result
+        return result
 
     # ------------------------------------------------- task 11 Part D
     def _render_prelude(self) -> None:
@@ -1031,6 +1267,13 @@ class Brain:
             "store": str(self.store.path) if self.store else None,
             "schema_version": self.store.schema_version if self.store else None,
             "prefix_tokens": self.aligned.tokens_after if self.aligned else None,
+            # Task 12, closing addition 1: how many tool definitions the
+            # alignment above counted. `prefix_tokens` is the whole templated
+            # system message including them, so a reader can tell the 15,680
+            # of a sealed tools-bearing prefix from the 14,112 of a prefix
+            # sealed without them.
+            "prefix_tools": len(self.aligned_tool_specs or ()),
+            "realign": self.realign,
             # Task 11 Part F: the block the prefix was padded to, and which of
             # `env` | `metrics` | `log` | `default` said so. `default` means
             # the engine could not be asked and the boundary is a guess.
@@ -1106,6 +1349,12 @@ class Brain:
         if self._stopped:
             return
         self._stopped = True
+        if self._realign_task is not None and not self._realign_task.done():
+            # It may be asleep on the throttle, and it would otherwise outlive
+            # the gateway it is about to warm through.
+            self._realign_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await self._realign_task
         if self.integrations is not None:
             with contextlib.suppress(Exception):
                 await self.integrations.aclose()

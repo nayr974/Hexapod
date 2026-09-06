@@ -1838,10 +1838,25 @@ class RunEngine:
 
         What it covers is the turn that opens straight into a slow tool having
         said nothing, which is task 12 Part E's turn 6 -- `deep_think` called
-        with no lead, then up to three minutes of silence. The line comes off
-        the `Tool` (`Tool.placeholder`), so only a tool that declares itself
-        slow has one, and it is appended to `run.text` before the assistant
-        message is built, so the model is shown the words the robot said.
+        with no lead, then up to three minutes of silence.
+
+        **Which tools get one is the registry's answer, not this method's**
+        (task 12, closing addition 3): `Tool.announced` is
+        `expected_s > SLOW_TOOL_S` -- one second, the number
+        `docs/rules/tools.md` line 79 and `prompts/TOOLS.md` both carry -- and
+        `Tool.spoken_placeholder` is the tool's own line or the neutral
+        backstop. Today that is `camera`, `deep_think`, `web_fetch` and
+        `web_search`, and not the three memory writes, which is the rules'
+        own list on both sides. An integration family that declares itself
+        slow is announced by the same rule with no change here.
+
+        The line is appended to `run.text` before the assistant message is
+        built, so the model is shown the words the robot said and does not say
+        them again -- and it goes out through `_emit_delta`, the path every
+        other reply delta takes, so the voice session speaks it, marks
+        `first_audio` on it, and `first_clause_hold`'s wait on
+        `note_first_audio_sent` is released by it exactly as it would be by
+        the model's own opening clause.
 
         Only the first declaring tool of the iteration speaks: "one line covers
         the whole turn" is the rule's own wording.
@@ -1857,7 +1872,7 @@ class RunEngine:
             except Exception:  # noqa: BLE001 - a broken registry is not a lost turn
                 log.exception("the registry could not resolve %s for its placeholder", call.name)
                 return
-            line = str(getattr(tool, "placeholder", "") or "").strip()
+            line = _placeholder_for(tool)
             if line:
                 if run.ttft_ms is None:
                     # It is the turn's first audible text, so it is the turn's
@@ -2471,6 +2486,24 @@ def _add(total: int | None, delta: int | None) -> int | None:
     if delta is None:
         return total
     return delta if total is None else total + delta
+
+
+def _placeholder_for(tool: Any) -> str:
+    """The line the robot says before `tool` runs, or `""`.
+
+    `Tool.spoken_placeholder` is the whole rule (task 12, closing addition 3):
+    a tool is announced when its `expected_s` is over `SLOW_TOOL_S` or it
+    declares a line, and the line is its own or the neutral backstop. Read
+    through `getattr` because the registry is a protocol here, not a class:
+    a stub `Tool`-alike from an older tree, or a test double, has neither
+    attribute and gets silence, which is what it had before this rule existed.
+    """
+    if tool is None:
+        return ""
+    spoken = getattr(tool, "spoken_placeholder", None)
+    if isinstance(spoken, str):
+        return spoken.strip()
+    return str(getattr(tool, "placeholder", "") or "").strip()
 
 
 def _tool_call_id(call: Any, iteration: int, index: int) -> str:

@@ -2476,6 +2476,14 @@ Not verified: the cold first turn after a restart with the fix in place (no
 unit may be restarted in this pass), and anything about `align()` counting the
 tools text — measured, not changed.
 
+**`align()` counting the tools text was done later the same day**, on the
+planning session's decision 1: see "Closing additions (6.1: realign, camera
+policy, slow-tool placeholders)" below. The two seals are now 14,112 and
+15,680 (`bench/12/realign/00-aligned-totals.txt`), and the runtime question
+this paragraph raises — "an integration family registering or withdrawing at
+runtime moves the whole prefix, which no re-align at startup can follow" — is
+answered there by a registry watcher that realigns and re-warms, throttled.
+
 
 ## deep_think (6.1 additions)
 
@@ -2760,6 +2768,785 @@ brief limits this section to the files above.
    only when the model gives no lead, and Part E's turn 6 is the only recorded
    instance.
 
+## Closing additions (6.1: realign, camera policy, slow-tool placeholders)
+
+**Done 2026-09-06, 16:55–17:20 UTC.** Code: `brain/src/brain/app.py`,
+`brain/src/brain/context/{tokenizer,prelude}.py`,
+`brain/src/brain/tools/{registry,config,camera,web,deep_think,memory,__init__}.py`,
+`brain/src/brain/turn/engine.py`, `prompts/TOOLS.md`, `deploy/brain.env.example`.
+Tests: `tests/test_prefix_warm.py`, `tests/rules/test_context.py`,
+`tests/rules/test_tool_loop.py`, `tests/rules/test_tools_{camera,web,deep_think,families}.py`.
+Raw material: `bench/12/realign/`, `bench/12/camera/`,
+`bench/08/live/20260906T170842Z/align-with-tools.txt`.
+
+**Nothing was restarted, nothing went through the brain, and no socket was
+opened to it.** Tier B saw nothing at all. Another session's live measurement
+pass was running on the brain throughout and was not touched.
+
+**One disclosure about Tier A, recorded because it may have perturbed that
+pass.** This section's own work sent Tier A nothing but `/tokenize` POSTs and
+one read-only `GET /openapi.json`. But the mandated test list includes
+`tests/rules/test_context.py`, and that file's pre-existing
+`test_live_a_prelude_change_uncaches_one_block_on_tier_a` sends **three short
+chat completions** of its own on every run (a warm turn plus two turns, ~14.1k
+prompt each, a handful of completion tokens) — the same fact the "Prefix warm
+with tools" gate recorded above. That file was run six times here, so Tier A
+served **18 such completions** between 17:08 and 17:15 UTC, alongside the
+`/tokenize` calls. Their output is in
+`bench/08/live/20260906T17{0842,0913,0937,0955,1015,1408}Z/prelude-cache.txt`.
+Nothing else this section ran touches either engine's decode. If the live
+pass's TTFT samples show contention in that window, that is where it came
+from.
+
+**The planning session's three decisions, verbatim, which this section
+implements:**
+
+> (1) Realign with the tools text in place: build the registry before align()
+> so the seals include the rendered specs, and re-warm; the prize is the full
+> prefix cached and TTFT back near 150 ms. (2) Camera policy: the camera tool
+> runs on Tier B by default, which is a vision model and is the tier the plan
+> gives the scene gist (REWRITE-PLAN 6.4); Tier A vision only when the tool is
+> called with a detail flag the prompt reserves for explicit requests. The tool
+> description says the camera is for when the user asks about what is visible
+> or the room block is older than the freshness window, never to decorate an
+> answer; measure Tier B's look time once. (3) Slow tools are announced: any
+> tool whose expected time exceeds one second (camera, deep_think, web) gets
+> the spoken placeholder from the rules before it runs, the same mechanism
+> deep_think now has, so the first audio is the placeholder and the tool's time
+> is not silence. Record all three as 6.1 additions.
+
+---
+
+### 1. Realign with the tools text in place
+
+#### What was wrong, in one line
+
+"Prefix warm with tools (Part E fix)" measured it and deliberately did not fix
+it: the chat template renders the tool definitions at the **head** of the
+system message, so `align()`'s two seals were computed over a prompt with the
+tools text missing, and the last whole cache block of the prompt the engine
+actually receives fell **1,436 tokens short of the end of the stable region**.
+Every turn re-prefilled those tokens. That is Part E's whole table, where ten
+consecutive turns report `cached 14112` against a 15.9k–16.5k prompt.
+
+#### The change, in four pieces
+
+| piece | file:line | what |
+|---|---|---|
+| the counter takes `tools` | `brain/src/brain/context/tokenizer.py:38` | `tier_a_counter(..., tools=specs)` puts the rendered specs on the `/tokenize` body. `TokenizeChatRequest` on this box's `/openapi.json` carries `tools` as `list[ChatCompletionToolsParam] \| None`, "A list of tools the model may call" — checked before the change, not assumed. A falsy value omits the field, which is `gateway._body`'s own rule and is the no-tools prompt. |
+| the registry is built **before** the alignment | `brain/src/brain/app.py:514` | The whole `ToolRegistry()` + `register_core_families` block moved above `resolve_block_size` / `ContextAssembler` / `_render_prelude` / `_align`. It only ever needed `self.store`, `self.gateway` and `cfg`, all of which exist by then. |
+| one counter, used by all three alignments | `brain/src/brain/app.py:965` (`prefix_token_counter`), `:987` (`_align_now`), `:1021` (`_align`) | The startup alignment, the runtime realign and the 04:00 rebuild build the counter in one place, with `warm_tool_specs()` — which is `RunEngine._tool_specs` verbatim — so the text the aligner pads is the text the turn sends. `context/prelude.py:456` prefers this method when the object has it, and falls back to the bare counter for a scheduler test's stand-in. |
+| the seal records what it was sealed with | `brain/src/brain/app.py:990`, `:1269` | `Brain.aligned_tool_specs`, and `/health.prefix_tools`. This is what makes "did the registry move?" a comparison rather than a guess. |
+
+The warm needed no change: it already rendered `specs()` at warm time from the
+same registry object, and now warms a prefix that is sealed for it.
+
+#### The new aligned totals, measured
+
+    $ uv run python bench/12/realign/align_with_tools.py \
+        | tee bench/12/realign/00-aligned-totals.txt
+
+Tier A's own `/tokenize`, model `tier-a` (`unsloth/Qwen3.8-27B-NVFP4`), block
+1,568 from `vllm:cache_config_info`'s `block_size` label on `/metrics`, the
+four core families (7 tools, 5,557 bytes of rendered JSON), the same prelude
+renderer the brain uses. **The script never opens the store** — it renders the
+prelude straight from the memory root, which is what `prelude_for_store` does
+once it has the day and the session id — so it could run while the brain held
+the database.
+
+| alignment | bootstrap raw | bootstrap **sealed** | +prelude raw | +prelude **sealed** | prelude blocks |
+|---|---|---|---|---|---|
+| no tools (before) | 12,281 | **12,544** (8 × 1,568) | 12,400 | **14,112** (9 × 1,568) | 1 |
+| with tools (now) | 13,854 | **14,112** (9 × 1,568) | 13,973 | **15,680** (10 × 1,568) | 1 |
+
+* **the tools text is 1,573 tokens**, prepended (was 1,436 before this
+  section's own description rewrites — see item 2; the number is a property of
+  the descriptions and moves with them, which is the third reason the seal has
+  to be recomputed rather than pinned).
+* **`/health.prefix_tokens` becomes 15,680**, and `prefix_tools` says 7.
+* **Expected `cached_tokens` on the next restart's first turn: 15,680** —
+  a whole extra block against Part E's `cached 14112`, and the 1,568 tokens
+  that used to be re-prefilled every turn are inside the seal. At task 03's
+  ~1 ms per uncached token that is ~1.5 s of prefill per turn.
+* The `no tools` row reproduces the running brain's live numbers exactly
+  (12,544 / 14,112), which is what says this reconstruction of the prefix is
+  the prefix.
+
+The same thing asserted against the deployed model rather than printed:
+`tests/rules/test_context.py::test_live_aligning_with_the_tools_text_seals_the_prompt_the_turn_sends`,
+which aligns with the registry's specs, asserts **both** seals are whole
+blocks, and asserts that the same prefix counted *without* tools is **not** on
+a boundary — because if both were multiples the alignment would be indifferent
+to the tools text and the test would prove nothing. Its output is
+`bench/08/live/20260906T170842Z/align-with-tools.txt`.
+
+#### The runtime-change rule
+
+The brief's own framing: "If the registry changes at runtime (an integration
+registers a family), the prefix moves: decide the rule." It does not move a
+suffix — the template puts every tool definition *before* the bootstrap files,
+so a family arriving on its first successful probe invalidates **every** cache
+block of the stable prefix. The rule implemented, with a test each:
+
+> **Any registry change that moves the rendered specs re-pads the prefix
+> against Tier A's `/tokenize` and re-warms it — the same two steps the 04:00
+> prelude rebuild runs — throttled to one per `BRAIN_TOOL_REALIGN_MIN_S`
+> (default 300 s), and off entirely under `BRAIN_TOOL_REALIGN=0`.**
+
+`ToolRegistry.subscribe` (`tools/registry.py:308`) notifies after every
+mutation; `Brain._on_tools_changed` (`app.py:1050`) is the subscriber and
+`Brain.realign_and_rewarm` (`app.py:1114`) is the work. Five things make it
+safe rather than merely correct:
+
+1. **Subscribed after `_align`, never before** (`app.py:572`). The four core
+   families are inside the seal that was just computed; subscribing first
+   would have each of them schedule a realign of a prefix they are already
+   counted in.
+2. **A change that renders the same specs is not a change.** A *reachable*
+   integration is re-probed at the 10 s floor and `register_family` replaces it
+   wholesale every time; the comparison is on the rendered JSON against
+   `aligned_tool_specs`, so the healthy case costs nothing. This also required
+   fixing `register_family` to use a private `_withdraw` (`registry.py:388`)
+   rather than `withdraw_family` — the old code fired the watchers on the
+   *half-applied* registry between the old family leaving and the new one
+   arriving, which made every re-probe look like a change. The test caught it.
+3. **The throttle bounds a flapping integration** to one realign and one warm
+   turn per window, not one per probe — and the realign that the throttle
+   delays **re-reads the registry when it runs**, so a burst of probes
+   collapses into one (asserted: two families registered inside one window end
+   up in one seal).
+4. **The alignment runs on a worker thread** (`asyncio.to_thread`): one
+   alignment is up to ten synchronous `/tokenize` POSTs and this happens while
+   the brain is serving turns.
+5. **It never raises and never half-applies.** A realign that fails leaves the
+   brain on the seal it had — a real boundary of a real prompt — and the
+   failure rides `/health.realign`. A watcher that raises does not fail the
+   registry mutation it is observing, because that mutation is an integration
+   probe's own task.
+
+---
+
+### 2. Camera policy: Tier B by default, Tier A on `detail`
+
+#### The routing table
+
+| call | tier | knob | why |
+|---|---|---|---|
+| `camera {}` | **B** | `BRAIN_CAMERA_TIER=b` | the decision; `REWRITE-PLAN.md:637` (6.4) "Scene gist and enrichment on Tier B, as today" |
+| `camera {"question": "..."}` | **B** | same | a question is not a detail request |
+| `camera {"detail": true}` | **A** | `BRAIN_CAMERA_DETAIL_TIER=a` | "Tier A vision only when the tool is called with a detail flag the prompt reserves for explicit requests" |
+| `{"detail": "true"}`, `{"detail": 1}`, `{"detail": false}`, `{"detail": null}`, absent | **B** | — | only a literal `true` routes: the model writes `"detail": "false"` often enough that a truthy test would send half the ordinary looks to the tier this policy exists to keep them off |
+
+`brain/src/brain/tools/camera.py:278-279` is the whole of it; the result body
+carries `"tier"` and the `frame` string ends `look <n> ms on tier <b|a>`, so
+the ledger and the model both see which one looked.
+
+#### Tier B takes an image part, and the request shape is identical
+
+Checked in the code rather than assumed, as the brief asks:
+
+* **Tier B is a vision model on this box.** `deploy/tier-b-vllm.service:168`
+  serves `Qwen/Qwen3.5-4B` (rev `851bf6e8`) with
+  `--limit-mm-per-prompt '{"image":4}'` — the same four image parts per request
+  Tier A takes.
+* **`gateway._body` does not branch on `tier` at any point**
+  (`brain/src/brain/gateway/gateway.py:531`): it builds `model`, `messages`,
+  `priority`, `chat_template_kwargs` and the optional fields off the request
+  object and posts them to that tier's client. `_check_images` applies one
+  `MAX_IMAGES` (4) to both tiers. So `CompletionRequest(tier="b", ...)` with an
+  `image_url` part **is** the Tier A call with one field changed — asserted in
+  `test_the_request_shape_is_the_same_on_either_tier`, which sends the same
+  question both ways and compares the messages.
+
+#### The description, rewritten to the decision
+
+`camera.py:95` (`DESCRIPTION`). Two conditions and one prohibition, in the
+decision's own words: (1) the person asks about what is visible, (2) the Room
+model block says it is blind or stale **and** the answer depends on who or what
+is here — never to decorate an answer, confirm what the Room model already
+says, or because a reply would sound better with a detail in it.
+
+**The freshness window is named, not alluded to: `ROOM_FRESH_S`, 360 s,
+`brain/src/brain/context/blocks.py:53`**, carried from
+`docs/rules/brain-core.md` section 8 ("Room model freshness",
+`ROOM_NOW_FRESH_S` 360 s, "blind → whole body withheld"). The description says
+"360 seconds" because the model can *see* that window has passed: past it its
+own `Room model (live)` block is replaced by "Blind: the room model is stale
+(…, the freshness window is 360 s). The roster is withheld." So it is a
+condition the model can check on the turn, not a number it has to remember.
+
+Part E is why the prohibition is in the text at all: the camera was called
+unprompted on 4 of 10 turns, and "is the kitchen light on?" routed to it —
+a room-model-and-lights question, not a look. `prompts/TOOLS.md`'s "Camera"
+section and its routing line now carry the same two conditions and the same
+ban, and the tool table lists `detail`.
+
+#### Tier B's look time: NOT measured, and the command that measures it
+
+`bench/12/camera/look_time.py`. **It was not run** — it sends two chat
+completions and the live pass owns both tiers. To run it after the pass:
+
+    $ pgrep -a pytest                     # and confirm the live pass is done
+    $ uv run python bench/12/camera/look_time.py \
+        | tee bench/12/camera/00-look-time.txt
+
+    # optional second pass with a real question, and a warm-cache pair:
+    $ uv run python bench/12/camera/look_time.py --question "is the desk lamp on?" \
+        | tee bench/12/camera/01-look-time-question.txt
+    $ uv run python bench/12/camera/look_time.py --repeat 3 \
+        | tee bench/12/camera/02-look-time-repeat.txt
+
+It fetches **one** frame with a read-only GET of `BRAIN_CAMERA_URL` (GET only —
+that `BaseHTTP` server answers HEAD with 501), downscales it once, and sends
+that same JPEG to Tier B and then Tier A with the same `DESCRIBE_SYSTEM`, the
+same question, the same `max_tokens` and the same deadline, printing `look_ms`,
+`prompt_tokens`, `cached_tokens`, `completion_tokens` and **both descriptions in
+full**. The last part is not decoration: a 4B model that is three times faster
+and cannot tell a mug from a thermos is not the tier for this, and the ratio
+alone would not say so. It opens no store, starts nothing, and never speaks to
+the brain.
+
+`BRAIN_CAMERA_DEADLINE_S` stays at Part C's Tier A number (25 s, sized on a
+measured 9.4 s describe call, 6.7–14.2 s over five looks) until that runs.
+
+---
+
+### 3. Slow tools are announced
+
+#### The rule, and where its number comes from
+
+`docs/rules/tools.md` line 79 carries it from
+`workspace-engines/AGENTS.md:162`: *"**Before any tool call that may take more
+than ~1s** (web search/fetch, exec, multiple reads, skill or camera calls),
+always emit one short line of visible text first"*, and `prompts/TOOLS.md`
+("Voice placeholders before tool calls") repeats it to the model with the same
+threshold and the same four tools. So the threshold is not chosen here:
+
+    SLOW_TOOL_S = 1.0                    brain/src/brain/tools/registry.py:91
+    DEFAULT_PLACEHOLDER = "One moment."  brain/src/brain/tools/registry.py:98
+
+`Tool.expected_s` (`registry.py:150`) is how long the tool is expected to take
+— its measurement, not its timeout, which is a ceiling. `Tool.announced`
+(`:172`) is `expected_s > SLOW_TOOL_S or bool(placeholder)`; a tool that
+declares a line is announced whatever it claims to cost, because declaring one
+*is* a statement that it is slow. `Tool.spoken_placeholder` (`:185`) is that
+line or the neutral backstop.
+
+**The model's own lead still wins, exactly as before.** `prompts/TOOLS.md`
+makes the placeholder the model's line — "one short line of visible text",
+varied, "only before the FIRST tool call of a turn" — and `_consume` flushes the
+held head as speech the moment a `tool_call` delta arrives.
+`RunEngine._speak_placeholder` (`turn/engine.py:1828`) is unchanged in that
+respect: it returns immediately if `run.seq` is non-zero. What changed is which
+tools have a backstop and where the text comes from — `_placeholder_for`
+(`engine.py:2491`) reads `spoken_placeholder` through `getattr`, so a `Tool`
+from an older tree gets silence rather than an AttributeError.
+
+#### Which tools get one
+
+| tool | `expected_s` | announced | line | where the number comes from |
+|---|---|---|---|---|
+| `deep_think` | **112.1** | yes | "Let me think about that properly." | `thinking_budget / 10.7` — the 1,200-token budget at the decode rate Part C measured five times. `deep_think.py:365` |
+| `camera` | **6.7** | yes | "Let me take a look." | Part C's five live looks, 6.7–14.2 s (`bench/12/partC/01-camera-live.txt`), at the low end. `camera.py:112` |
+| `web_search` | **2.0** | yes | "One moment, checking." | not measured on this box — nothing here has reached DuckDuckGo from a test — so it is the honest shape of the call: one round trip over the internet. `web.py:102` |
+| `web_fetch` | **2.0** | yes | "Give me a sec." | as above. One HTTP GET of an arbitrary page. |
+| `remember_fact` | 0.0 | **no** | — | one local SQLite insert. `prompts/TOOLS.md`: "Skip it for the instant ones" |
+| `mark_moment` | 0.0 | **no** | — | as above |
+| `note_curiosity` | 0.0 | **no** | — | as above |
+
+The four lines are the rules' own three examples plus `deep_think`'s, one each,
+so the robot does not say the same words for a search and a fetch. A slow tool
+that declares no line at all — an integration family's, when one arrives — gets
+`DEFAULT_PLACEHOLDER` rather than silence, and is announced by the same rule
+with no code change.
+
+#### The hold interaction, and what it actually is
+
+The brief asks that the placeholder "release the hold as first audio would".
+Tracing `note_first_audio_sent`'s path, the honest answer is more specific than
+that, and both halves are tested:
+
+* **The placeholder IS an ordinary reply delta.** `_speak_placeholder` emits it
+  through `_emit_delta`, so the frame is
+  `{"type": "assistant_delta", "run_id": …, "seq": 0, "text": …}` — and nothing
+  downstream knows what a placeholder is: the voice session speaks whatever
+  arrives as an `assistant_delta` for the run (`gateway_voice/session.py:940`,
+  `_on_delta`) and marks `first_audio` where it marks it for any other text
+  (`_begin_audio`, the `audio.start` that precedes the first PCM frame). The
+  reply that follows continues the same `seq`, so the session cannot tell the
+  two apart and does not have to. `run.ttft_ms` is set from it, because the
+  turn's time to first token is the time to the first thing the person hears.
+* **On the turn that needs the backstop, the hold never begins.** Two engine
+  rules meet: request 1 of a turn that opens straight into a tool emits no
+  text, so `_stream_first_clause_hold` returns before its wait (`done`); and
+  "Once a tool has run in this turn, every later pass is CONTINUOUS"
+  (`_stream`) — the messages now end in a `tool` message, which
+  `continue_final_message` cannot resume. So `hold_release` is empty on the
+  `decode_pacing` row, because there was no hold. The test runs with
+  `hold_max_s=600` on a `ManualClock` that never advances, so a turn that *did*
+  reach a wait would hang rather than pass quietly.
+* **The two mechanisms cannot double up.** A hold only runs when request 1
+  produced text — which means the model gave its own lead, which is what the
+  prompt asks for — and `_speak_placeholder` is a no-op the moment `run.seq` is
+  non-zero. A turn either hears the model's own line (and holds on it) or hears
+  the backstop (and does not hold at all); never both, and never neither.
+
+So the claim that stands is the one the decision cares about: **the first audio
+of the turn is the placeholder, and the tool's seconds are not silence.**
+
+---
+
+### 4. Knobs
+
+`deploy/brain.env.example`, four new names, each with its reason in the file:
+
+| knob | default | what |
+|---|---|---|
+| `BRAIN_TOOL_REALIGN` | `1` | follow the prefix when the registry moves; `0` keeps the startup seal and accepts the drift |
+| `BRAIN_TOOL_REALIGN_MIN_S` | `300.0` | the floor between two runtime realigns |
+| `BRAIN_CAMERA_TIER` | `b` | which tier looks |
+| `BRAIN_CAMERA_DETAIL_TIER` | `a` | where `detail: true` goes |
+
+`tests/rules/test_tools_families.py::test_every_knob_appears_in_the_env_example`
+asserts all four are written down.
+
+### 5. Tests
+
+Offline except the two `live` tests in `test_context.py`, which only tokenize.
+
+| file | tests | was | what is new |
+|---|---|---|---|
+| `tests/test_prefix_warm.py` | **22** | 9 | the counter's `tools` field on the `/tokenize` body and its absence when unasked (against an `httpx.MockTransport`, byte-identical JSON); the seal is computed with the specs and records them; an empty registry seals the no-tools prompt; a tier that is down at align time still serves; a family that lands at runtime realigns **and** re-warms with the new specs; a family re-registered with the same tools is not a change; a withdrawal moves it too; the throttle, including that the delayed realign re-reads the registry; `BRAIN_TOOL_REALIGN=0`; a realign that fails keeps the prefix; the startup registrations schedule nothing; a watcher that raises does not break the registry |
+| `tests/rules/test_context.py` | **49** | 48 | one `live` test: align with the registry's specs, both seals whole blocks, and the same prefix **not** on a boundary without them. Writes `align-with-tools.txt` into the run's `bench/08/live/<stamp>/` |
+| `tests/rules/test_tools_camera.py` | **31** | 24 | the default look is Tier B; only a literal `detail: true` routes to Tier A (six near-misses that must not); both tiers are knobs and a bad value is the default with a warning; the request shape is identical on either tier; `detail` is an optional boolean in the schema and survives into the function definition; the description carries the two conditions, the 360 s window and the ban; the camera is announced |
+| `tests/rules/test_tool_loop.py` | **52** | 45 | `expected_s > SLOW_TOOL_S` is what earns a placeholder, and a slow tool with no line gets the default; exactly 1.0 s is not "more than about a second"; the four announced core tools are camera / deep_think / web_fetch / web_search and the three memory writes are not, asserted against the real registry; an older tree's `Tool` gets silence; the placeholder is an ordinary `assistant_delta` at seq 0 and sets `ttft_ms`; the turn that needs it never reaches the hold; when the hold does run the model already spoke, so the backstop stays quiet |
+| `tests/rules/test_tools_web.py` | **53** | 52 | both web tools are announced, with different lines |
+| `tests/rules/test_tools_deep_think.py` | **33** | 32 | `expected_s` is the thinking budget at the measured decode rate, and it is the slowest tool the brain has |
+| `tests/rules/test_tools_families.py` | **23** | 23 | the four new knob names added to the `brain.env.example` list |
+
+```
+$ pgrep -a pytest            # empty, checked before each run
+$ uv run pytest tests/test_prefix_warm.py tests/rules/test_context.py \
+    tests/rules/test_tools_camera.py tests/rules/test_tools_web.py \
+    tests/rules/test_tools_deep_think.py tests/rules/test_tool_loop.py \
+    tests/rules/test_tools_families.py
+263 passed in 11.85 s          (233 before this section)
+$ make lint          # uv run ruff check .  ->  All checks passed!
+```
+
+One safety run beyond that list, because `registry.py` and `engine.py` are
+also what these exercise — `register_family`'s notify refactor and
+`_speak_placeholder`'s new source of text:
+
+```
+$ uv run pytest tests/rules/test_integrations.py tests/rules/test_run_engine.py \
+    tests/rules/test_tools_memory.py tests/rules/test_decode_pacing.py \
+    tests/test_import_smoke.py
+223 passed in 1.79 s
+```
+
+`make test` was not run: the brief limits this section to the files above, and
+another session's live pass was measuring the brain throughout.
+
+### 6. Files changed
+
+| file | change |
+|---|---|
+| `brain/src/brain/context/tokenizer.py` | `tier_a_counter(..., tools=...)`: the specs on the `/tokenize` body, rendered once, omitted when falsy |
+| `brain/src/brain/app.py` | the registry block moved above `_align` (`:514`); `prefix_token_counter` (`:965`), `_align_now` (`:987`), `_log_alignment` (`:1004`), `_align` rewritten (`:1021`); `_on_tools_changed` (`:1050`) and `realign_and_rewarm` (`:1114`); the subscription after `_align` (`:572`); `aligned_tool_specs`, `realign`, `_realign_task`, `_realign_after`; `TOOL_REALIGN_MIN_S` (`:110`) and the two `Config` knobs; `/health` gains `prefix_tools` and `realign` |
+| `brain/src/brain/context/prelude.py` | `_realign` prefers `app_state.prefix_token_counter()` (`:456`), so the 04:00 rebuild seals the same prompt the startup alignment did |
+| `brain/src/brain/tools/registry.py` | `SLOW_TOOL_S`, `DEFAULT_PLACEHOLDER`, `Tool.expected_s`, `Tool.announced`, `Tool.spoken_placeholder`; `subscribe` / `_notify` / `_withdraw`, with `register_family` notifying **once** for a replacement instead of twice around a half-applied registry |
+| `brain/src/brain/tools/config.py` | `camera_tier` / `camera_detail_tier` and their `BRAIN_CAMERA_TIER` / `BRAIN_CAMERA_DETAIL_TIER` reads, through a `_tier` validator that refuses anything but `a`/`b` at the knob rather than at the call |
+| `brain/src/brain/tools/camera.py` | the tier routing (`:278-279`), `detail` in the schema, the rewritten description, `EXPECTED_S` / `PLACEHOLDER`, `"tier"` on the result and in the `frame` string and the ledger tags; the module docstring records the policy and its three preconditions |
+| `brain/src/brain/tools/web.py` | `FETCH_EXPECTED_S` / `SEARCH_EXPECTED_S` and the two lines, on both tools |
+| `brain/src/brain/tools/deep_think.py` | `expected_s` from the thinking budget and the measured decode rate |
+| `brain/src/brain/tools/memory.py` | comment only: why `expected_s` stays 0.0 on all three |
+| `brain/src/brain/tools/__init__.py` | exports `SLOW_TOOL_S` and `DEFAULT_PLACEHOLDER`; the camera line in the layout |
+| `brain/src/brain/turn/engine.py` | `_speak_placeholder` reads the registry's announce rule through `_placeholder_for` (`:2491`) instead of `Tool.placeholder` directly; the docstring records the emit path and the hold |
+| `prompts/TOOLS.md` | the camera section rewritten to the two conditions, the ban and the 360 s window; `detail` in the tool table; the routing line; a note that the robot has a backstop line and the model should not repeat it |
+| `deploy/brain.env.example` | the four new knobs; the camera block now says Tier B and points at the unrun look-time measurement |
+| `bench/12/realign/align_with_tools.py`, `00-aligned-totals.txt` | the alignment measurement and its output |
+| `bench/12/camera/look_time.py` | the Tier B vs Tier A look time. **Written, not run** |
+
+### 7. What is NOT verified
+
+1. **No restart, so the prize is not observed.** The 15,680-token seal, the
+   first turn at `cached 15680`, and "TTFT back near 150 ms" are what the next
+   restart of `brain.service` should show; the running process holds the old
+   code and the old 14,112 seal. **For the next restart**, in order: (a)
+   `/health` reports `prefix_tokens: 15680`, `prefix_tools: 7`,
+   `prefix_warm.tools: 7`; (b) the first interactive turn reports
+   `cached_tokens 15680` and a TTFT near the 152 ms the warm-shaped request
+   measured in Part E's R1; (c) `realign` is `null` until an integration
+   family lands.
+2. **Tier B has never seen an image on this box.** The request shape is
+   asserted from the code and from `deploy/tier-b-vllm.service`'s
+   `--limit-mm-per-prompt '{"image":4}'`; that Tier B answers one is
+   `bench/12/camera/look_time.py`'s job. If it does not, `BRAIN_CAMERA_TIER=a`
+   restores Part C's behaviour with no code change.
+3. **The runtime realign has never fired on this box**, because no integration
+   has ever been reachable from it (Part D). It is covered by seven offline
+   tests against a fake counter and a real registry; what is untested is a real
+   `/tokenize` round trip on a running brain while turns are in flight.
+4. **`web_search` / `web_fetch`'s `expected_s` is not a measurement.** It is
+   the shape of the call — one round trip over the internet — and the only
+   thing it decides is whether the tool is over the one-second line, which is
+   not in doubt. Recorded as an estimate rather than dressed as a number.
+5. **`docs/rules/tools.md` and `docs/rules/brain-core.md` were not edited**, as
+   in the deep_think section: they are the RRRobot extraction at `fae7481`,
+   dated to that commit. The announce rule implements line 79 of the former
+   rather than restating it, and the 6.1 additions are recorded here.
+6. **The 1,573-token tools text moves with the descriptions.** This section's
+   own camera rewrite moved it from 1,436, and the seal absorbed it (both land
+   at 14,112 / 15,680). A description change large enough to cross a block
+   boundary would move the seal, which is now recomputed at startup rather than
+   pinned — but nothing re-checks it *between* startups except the registry
+   watcher, which does not fire for an edit to a description in the source.
+
+
+## Live pass (restart, migration, deep_think, release arms)
+
+_2026-09-06 16:48–17:30 UTC on `gx10-1`, against the deployed robot at
+`10.0.0.43`. This is the pass the three sections above each left open: the
+restart that applies migration 0005 and loads the tools-bearing prefix warm,
+the three `deep_think` checks the 6.1 section listed under "For the next
+restart", and `bench/12/ttft/ANALYSIS.md` **Phase 2** — the release knob,
+two arms, ten turns each. Raw material: **`bench/12/restart/`** and
+**`bench/12/release/`**, `SUMMARY.md` first in each._
+
+**Three restarts of `brain.service`, no other unit touched.** Ryan was absent,
+so no turn was spoken by a person; the ten inputs of each arm are the same
+`bench/10/inputs.tsv` WAVs task 10, Part F and the addendum used, fed through
+the real microphone socket with `--drive-speak 0`.
+
+| restart | at | `MainPID` | knobs | code |
+|---|---|---|---|---|
+| A | **16:49:15Z** | 790536 | `BRAIN_DECODE_PACING=first_clause_hold`, `BRAIN_FIRST_CLAUSE_RELEASE=poll` | HEAD **386821a**, working tree clean |
+| B | **17:08:42Z** | 861290 | the same, `BRAIN_FIRST_CLAUSE_RELEASE=event` | 386821a **+ another session's uncommitted work** — see below |
+| — | none | — | the forced-cap check needed no restart; see check (c) | |
+
+`NRestarts=0` on both; `tier-a-vllm` (`MainPID=2306`, since 05:51:50Z),
+`tier-b-vllm`, `stt-nemo-speech` and `tts-qwen3-vc` were not touched and did
+not restart. `~/.config/hexapod/brain.env` was read and written only on the
+`^BRAIN_DECODE_PACING`, `^BRAIN_FIRST_CLAUSE_RELEASE` and
+`^BRAIN_DEEP_THINK_WALL_S` anchors, by `bench/11/partF/set_knob_and_restart.sh`
+and the companion `bench/12/release/set_release_knob.sh` written for the second
+key; the file stayed `600 ryan`, 98 lines, and no other line was read.
+
+### 1. Migration 0005 was already in the live store, so the restart applied none
+
+Part E's deviation 5 said the fixture keepalive migrated the live store
+mid-pass. It did: `state.schema_version` is stamped **5** at **16:08:33Z**.
+So the "record the row count before and after" this file asked the orchestrator
+for is a null result, and here it is (`bench/12/restart/02-store-before.txt`,
+read-only `file:…?mode=ro`):
+
+| | before, 16:48:51Z | after the restart, 16:49:20Z |
+|---|---|---|
+| `state.schema_version` | **5** | **5** |
+| `schema_migrations` | `[1, 2, 4, 5]` | `[1, 2, 4, 5]` |
+| `ledger` rows / max id | **1086** / 1086 | 1090 / 1090 |
+| `runs` / `turns` | 480 / 326 | — |
+| `ledger.source` CHECK | already the ten values | unchanged |
+| rows with `source='memory'` | **0** | 0 |
+
+`brain.log` carries no migration line, only `store: … (schema version 5)`, and
+the four new rows are the warm's `model_gateway` row and the three
+integrations' first transitions. **The migration's own cost on this store was
+therefore never measured live** — it was paid at 16:02:33Z by a script, not by
+`brain.service`, and nobody timed it.
+
+**What this pass did settle is the half the migration section could not see
+from inside itself: `BRAIN_MEMORY_LEDGER_SOURCE` is not pinned to `gateway` in
+the live env file.** Section 4 below has the row that proves it, and the env
+file was never read to find out.
+
+### 2. The warm carries the tools now, and it is worth 7.1 s on turn 1
+
+Start-up, 16:49:17Z, and `/health` after it:
+
+```
+context: prefix warm 1006 ms (prompt 15755, cached 14112, 2 completion token(s),
+                             7 tool spec(s) on the request)
+prefix_warm {ran: true, ok: true, tools: 7, prompt_tokens: 15755,
+             cached_tokens: 14112, ms: 1006}
+tools {count: 7, families: [camera, deep_think, memory, web], max_iterations: 8}
+decode_pacing {mode: first_clause_hold, hold_max_s: 4.0, abort: true,
+               request1_max_tokens: 40, release: "poll"}
+schema_version 5   prefix_tokens 14112   integrations: three, reachable false
+```
+
+The proof is the **first turn after the restart** (`restart-probe`, 16:49:38Z,
+`bench/12/restart/06-warm-proof-turn1.txt`), against Part E finding 2's first
+turn:
+
+| request 1 of the first turn after a restart | Part E, before the fix | here |
+|---|---|---|
+| `prompt` | 15,946 | 15,941 |
+| **`cached`** | **0** | **15,680** |
+| **TTFT** | **7,366 ms** | **240.6 ms** |
+
+**30.6× off the first turn's time to first token**, and `cached` is a block
+better than the 14,112 the fix's own section predicted: the warm's prompt is
+now the prefix the turn sends, so the turn hits ten whole 1,568-token blocks —
+the tenth being the one the warm's own request populated.
+
+### 3. deep_think, live: the three checks section 7 item 6 listed
+
+**(a) a normal call** — `bench/12/restart/07-deepthink-a-normal.txt`, session
+`deepthink-probe`, 16:50:53Z. Turn `FINAL` in 78.4 s; the `deep_think` ledger
+row reads `thinking_tokens 447`, `thinking_chars 2095`, `answer_chars 460`,
+`wall_ms 50221`, **`capped: false`**, **`fallback_used: false`**,
+`wall_s 180.0`, `thinking_budget 1200`; `tool_loop` `iterations 1, calls 1,
+cap_hit false`. The model wrote its own lead, so the backstop placeholder did
+not fire (`run.seq` was not 0) — as designed.
+
+A longer one landed inside arm A of the release measurement by the model's own
+choice (`bench/12/release/runs/poll/tool-rows.md`, run `r94c6ef32f4e7`,
+158.2 s): **`thinking_tokens 1199` against `thinking_budget 1200`,
+`capped: false`**. That is vLLM's `thinking_token_budget` ending a thought on
+the live brain at the shipped default, which until now had only been measured
+on the wire at a budget of 32.
+
+**(b) Part E turn 6's exact shape, under `first_clause_hold`, on `reachy`** —
+`bench/12/restart/09-deepthink-b-rows.txt`, the `parte-deepthink` input through
+`mic_feed`, one turn, run `r5f75dd59c257`, 16:52:55Z.
+
+| | Part E turn 6 (`r47c30d30532b`) | this pass |
+|---|---|---|
+| `request1_max_tokens` | **40** | **512** — the whole reply budget, because the turn offers tools and the abort is on |
+| request 1 | ran to the ceiling, `finish_reason: tool_calls`, `arguments` cut mid-JSON | aborted at the first clause: `abort_used true`, `first_clause_chars 54`, `hold_s 1.004`, `hold_release audio_sent` |
+| the tool call | `arguments are not JSON` | complete, on request 2: `prompt 15943, cached 15680, completion 91, finish tool_calls` |
+| Tier A | **HTTP 400** on the continuation | **no 400 in the whole window** |
+| the run | `ERROR`, no audio | **`FINAL`**, 85.3 s, `prompt 16146 cached 14112 completion 98`, spoken |
+| `deep_think` | never ran | `thinking_tokens 476`, `wall_ms 54046`, `capped false`, `fallback_used false` |
+
+The reply opens *"Let me think about that properly."* — the **model's** line
+(`prompts/TOOLS.md:109` asks for exactly that phrase), textually identical to
+`deep_think`'s backstop placeholder, which did not fire.
+
+**The memory turn of section 4 is the cleaner instance of the same fix**: it
+opened straight into a tool call with no text at all (`first_clause_chars 0`,
+`abort_used false`), took `request1_max_tokens 512`, spent 90 completion tokens
+writing the call and ended `FINAL`. That is Part E turn 6's shape with nothing
+to abort on, and it is the case the 40-token ceiling used to kill.
+
+**(c) the wall cap, forced** — `bench/12/restart/13-deepthink-c-forced-cap.txt`.
+
+```
+wall_s 20.0  thinking_budget 1200  max_tokens 1600  tool timeout_s 55.0
+(1) stream_turn tier=a deadline_s=20.0 ttft_ms=158.5 total_ms=20003.9
+    error=DeadlineExceeded "tier a: deadline of 20.0 s passed (TimeoutError)"
+    tags={'tool': 'deep_think'}
+(2) complete   tier=a deadline_s=30.0 ttft_ms=7175.8 total_ms=7175.9
+    prompt=315 cached=0 completion=76 finish=stop
+    tags={'tool': 'deep_think', 'phase': 'fallback'}
+result  {"ok": true, "capped": true, "partial": true, "answer": "…"}
+```
+
+The wall fired at 20.004 s, the salvage request is there with **`phase:
+fallback`** and the 315-token tail of the reasoning as its prompt, and the
+answer came back marked `capped` and `partial`.
+
+**This one is not a turn through the running brain, and the reason is
+recorded.** `BRAIN_DEEP_THINK_WALL_S` is read once by `ToolsConfig.from_env()`
+when the registry is built, so only a restart can give the running process a
+20 s wall — and by the time this check was due the working tree carried another
+session's uncommitted edits under `brain/src/brain/`, which that restart would
+have loaded. The tool was therefore driven in-process against the real Tier A
+through a real `ModelGateway` (`bench/12/restart/deepthink_cap_probe.py`, the
+`live_tools.py deep_think` shape with the whole gateway ledger printed);
+`git diff` on `tools/deep_think.py` at that moment was one added `expected_s=`
+kwarg, with the cap and salvage path byte-identical to `386821a`. **Not covered
+by this form:** the store `ledger` row and the engine-level path.
+`BRAIN_DEEP_THINK_WALL_S` was consequently never written to the live env file,
+so there was nothing to reset.
+
+### 4. `source='memory'` in the live store, and recall finds it
+
+`bench/12/restart/{10-memory-turn.txt,11-memory-rows.txt}` — the `parte-memory`
+input through `mic_feed` on `reachy`, run `r28ae40cdb346`, 16:55:52Z. **No
+rephrase was needed**, unlike Part E turn 4: `remember_fact` fired on the first
+attempt, and the row is the first in the live store to wear the new label.
+
+```
+ledger id 1128  source='memory'
+{"event": "remember_fact", "family": "memory", "run_id": "r28ae40cdb346",
+ "session_id": "reachy",
+ "key": "fact.ryan.state.the-spare-key-is-in-the-blue-tin-on-the-840347ff",
+ "fact": "The spare key is in the blue tin on the kitchen shelf.",
+ "kind": "state", "provenance": "stated", "pin": true}
+```
+
+**And recall finds it on a following turn** (`12-memory-recall-followup.txt`).
+"Where did I say the spare key is kept?" answered *"In the blue tin on the
+kitchen shelf — you mentioned it earlier today, so I saved it"* with
+`tool_loop: iterations 0, calls 0` and `recall hits 5`: the fact came out of
+the recall block, not out of a second tool call. Hand-running recall's own
+`ledger_fts` leg read-only over the live store, with the same MATCH and the
+same `source` filter, returns **that row and only that row**:
+
+```
+recall.LEDGER_SOURCES = ('perception', 'integration', 'scheduler', 'memory')
+match: "Where" OR "did" OR "say" OR "the" OR "spare" OR "key" OR "kept"
+  1128  memory  {"event": "remember_fact", … "fact": "The spare key is in the blue tin …"}
+```
+
+Under the pre-0005 label that leg would have filtered it out, which is exactly
+what `recall.py`'s new comment claims and what `memory.py`'s docstring had been
+claiming falsely since Part C. The follow-up ran on the probe session
+`restart-probe` rather than `reachy` — `_ledger_fts_leg` passes no
+`session_id`, so it is the same check, and it keeps a text turn off the robot's
+socket.
+
+### 5. The release knob: two arms, and the decision
+
+Full write-up **`bench/12/release/SUMMARY.md`**; the arms are
+`bench/12/release/runs/{poll,event}/`.
+
+**The knob took, on both arms, checked before any number was read** — the three
+checks `ANALYSIS.md` demanded, all three green:
+
+| | arm A | arm B |
+|---|---|---|
+| start-up line | `… hold 4.0 s max, release poll` | `… release event` |
+| `/health` `decode_pacing.release` | `"poll"` | `"event"` |
+| every `decode_pacing` ledger row's `hold_release_mode` | `poll`, **13 of 13** | `event`, **12 of 12** |
+
+**The primary numbers** (`bench/12/release/decision.txt`), over aborted turns —
+a `decode_pacing` row whose `hold_release` is `audio_sent`:
+
+| | arm A `poll` | arm B `event` | ANALYSIS.md predicted |
+|---|---|---|---|
+| burst 2 started X s **after** `first_audio`, p50 | **0.207** | **0.001** | < 0.02 |
+| the same, p90 / max | 0.213 / 0.213 | 0.002 / 0.003 | |
+| `hold_s` p50 | **1.004** | **0.795** | ≈ 0.79 |
+| `hold_s` min–max | 1.003–1.507 (10 turns) | 0.788–0.811 (8 turns) | |
+| longest text gap at the Pi, p50 | 1.578 | 1.488 | ≈ 1.47 |
+| underruns per 100 chunks, 10 joined turns | 0.351 (22 / 6,265) | 0.224 (27 / 12,070) | falls toward 0.173 |
+
+**The two arms agree on the same underlying wait, and that is the cleanest
+evidence the knob does only what it says it does.** `poll`'s `hold_s` is
+1.003–1.006 s on eight of its ten aborted turns — four ticks of
+`PACING_POLL_S = 0.25` — and `event`'s is 0.788–0.811, which is what those four
+ticks were rounding up. The saving is the quantisation and nothing else:
+**0.209 s p50**, against the 0.213 s `ANALYSIS.md` predicted from the
+addendum's own recorded files, and it lands on the drought as predicted
+(1.578 → 1.488 s).
+
+**Side by side with task 11's `first_clause_hold` arm** (`p50 / p90`, nearest
+rank, clean turns; 11's column is `docs/results/11-addendum.md`'s):
+
+| metric | arm A `poll` (n=7) | arm B `event` (n=8) | 11's `first_clause_hold` (n=10) |
+|---|---|---|---|
+| clean turns of ten | 7 | 8 | 10 |
+| eos > final | 0.390 / 0.397 | 0.393 / 0.394 | 0.392 / 0.413 |
+| TTFT (send > first delta) | 2.673 / 29.051 | 1.204 / 5.381 | 1.199 / 2.588 |
+| eos > first TTS request | 3.763 / 29.503 | 2.471 / 5.846 | 2.883 / 4.528 |
+| **eos > first audio sent** | **4.670 / 32.325** | **3.378 / 6.441** | 3.795 / 6.794 |
+| first clause > first audio | 0.911 / 2.822 | 0.907 / 2.470 | 0.906 / 2.266 |
+| total (eos > audio.end) | 16.84 / 226.69 | 15.97 / 104.49 | 21.54 / 31.23 |
+| `hold_s` | 1.004 / 1.006 | 0.795 / 0.802 | 1.003–1.006 on 7 of 9 |
+| prompt tokens per turn | 16051 / 16998 | 16174 / 17917 | 16161 |
+| cached tokens per turn | 15680 | 15680 | 15680 |
+| uncached per request | 185.5 / 2886.0 | 247.0 / 2237.0 | 481 / 523 |
+| recall, end to end (ms) | 26.273 / 32.332 | 23.364 / 31.293 | 30.792 / 33.285 |
+| underruns, 10 joined turns | 22 | 27 | 18 |
+| turns that reached a terminal state | 10 FINAL | 10 FINAL | 10 FINAL |
+
+The p90s of both arms are a single turn each: arm A's is the 226 s turn on
+which the model chose `deep_think` (158.2 s), arm B's the 104 s turn on which
+it chose a tool twice. **Neither arm is like-for-like with task 11's**, for the
+reason Part E already gave — every request here carries seven tool definitions
+and the model may spend a minute inside one — and the three tool turns are
+outside every primary number above, because none of them is an aborted turn
+with a hold to measure.
+
+**Decision: keep `event`.** Both conditions the brief set are met — burst 2
+starts 0.001 s after the mark against a 0.02 s bar, and `hold_s` falls to
+0.795 against a predicted 0.79 — and first audio did not regress (it is 1.29 s
+*faster*, which is turn composition, not the knob). The live knobs at the end
+of this pass are therefore
+
+```
+BRAIN_DECODE_PACING=first_clause_hold
+BRAIN_FIRST_CLAUSE_RELEASE=event
+```
+
+read back by anchor grep at 17:30:24Z (`bench/12/release/10-final-health.txt`),
+with `BRAIN_DEEP_THINK_WALL_S` absent, the file `600 ryan` and 98 lines.
+
+**The secondary check is suggestive and not clean.** Underruns fall from 0.351
+to 0.224 per 100 chunks, toward `continuous`'s 0.173, which is the direction
+§1(b) of `ANALYSIS.md` predicted. But arm B's replies were nearly twice as long
+(12,070 chunks against 6,265) and ran on a different build (below), so this is
+*consistent with* the drought explanation rather than a test of it. The
+falsifying result — no change at all — did not occur.
+
+### 6. What went wrong in this pass, and what is therefore not verified
+
+1. **Arm B ran on a different build from arm A, and nobody meant it to.** The
+   unit's `WorkingDirectory` is the repository and `ExecStart` is `uv run
+   brain`, so a restart loads the working tree. At 16:49:15Z the tree was clean
+   at `386821a`; by 17:08:42Z another session had put its closing-additions work
+   in it, and restart B loaded it. Its own start-up line says so —
+   `prefix aligned 13981 -> 15680 tokens (…, 7 tool(s) counted)` against arm A's
+   `12114 -> 14112`, with `prefix_tools` and `realign` added to `/health`.
+   `hold_s` and burst 2's offset from `first_audio` are measured inside the
+   engine's own wait and cannot be moved by the prompt's shape, so the
+   **primary** numbers stand; `eos → first audio`, request 2's TTFT (0.563 →
+   0.690 s, explained by 226–268 uncached tokens per request against 168–196)
+   and the underrun rate are **cross-build** and are reported as such.
+2. **Arm B was measured twice.** Its first run (17:09:26–17:15:16Z) overlapped
+   18 chat completions another session's live tests sent straight to Tier A;
+   three of its ten turns had one land inside their own request window and
+   `/metrics` read `running=2` four times. It is kept as
+   `runs/event-perturbed/` with `perturbation.txt` naming the turns, and the
+   arm was re-fed at 17:18:44–17:27:16Z with the box quiet (`running` max 1,
+   `waiting` max 0, no new `bench/08/live/` output). The two runs agree:
+   `hold_s` p50 0.794 vs 0.795, burst 2 p50 0.001 s in both.
+3. **The forced-cap check is in-process, not a turn** — check (c) above says
+   why and what it therefore does not cover.
+4. **The live migration's timing was never measured**, because the store had
+   already been migrated by a script at 16:08:33Z (section 1).
+5. **Ryan was absent**, so no turn was spoken by a person into the robot; the
+   only things that reached it are `mic_feed`'s turns on the brain's own
+   WebSocket, the camera tool's read-only frame GET on the turns where the
+   model chose it, and two read-only `journalctl` pulls over ssh.
+6. **`make test` was not run by this pass** and no code was changed by it. The
+   gate for the build arm A measured is `bench/12/gate/01-lint-test-full.txt`
+   (**1041 passed** at `386821a`).
+7. **The running brain does not end on the committed tree.** It is
+   `MainPID=861290`, started 17:08:42Z, on `386821a` *plus* another session's
+   uncommitted work, with the decided knobs
+   (`/health`: `decode_pacing {mode: first_clause_hold, …, release: "event"}`,
+   `schema_version 5`, `prefix_warm {tools: 7, …}`, three integrations
+   unreachable). Putting it back on committed code is a commit away, not a
+   restart away, and was not this pass's to make.
+8. **Still unexercised live**, unchanged from Part E: the eight-iteration cap
+   and its `final_no_tools` request (`cap_hit: false` on all 20 turns of both
+   arms and on every probe), `web_fetch`, the `deep_think` placeholder backstop
+   (the model gave its own lead every time), and every integration tool.
+
+
+### Tier B look time, measured once (worker, 2026-09-06T17:37:46Z)
+
+`uv run python bench/12/camera/look_time.py` → `bench/12/camera/00-look-time.txt`
+(one Pi frame, 640 px, same question and `max_tokens` 220 to both tiers, run
+after the live pass with the tiers otherwise idle; `make test` had finished):
+
+| tier | look ms | prompt | completion |
+|---|---|---|---|
+| B (`Qwen/Qwen3.5-4B`, default) | 3,321 | 306 | 66 |
+| A (`unsloth/Qwen3.8-27B-NVFP4`, `detail: true`) | 8,418 | 306 | 90 |
+
+Tier B's description names what is in the room (two bookshelves of CDs and
+DVDs, a guitar on the wall, a skateboard mounted high, a TV upper right, an
+office chair and the corner of a desk in the foreground). Tier A adds a hand
+pointing at the right edge, the daylight and the blinds. The policy holds:
+Tier B answers "what is visible" 2.5× faster and Tier A is reserved for the
+detail flag. One look each; not a distribution.
+
 ## Acceptance
 
 Four items, from `docs/tasks/12-brain-slice-3-tools-and-integrations.md`. Each
@@ -2805,6 +3592,14 @@ working tree as it stands now. Re-running `make test` against a tree another
 agent is editing would have measured that agent's work in progress, so it was
 deliberately not done. Part E, "Deviations", items 5 and 6.
 
+**2026-09-06, the live pass.** The tree moved again and was then gated:
+`bench/12/gate/01-lint-test-full.txt` records **1041 passed** with `ruff` clean
+at HEAD **386821a**, which is the commit this file's last four sections were
+written against and the code the live pass's arm A ran (restart 16:49:15Z,
+`MainPID=790536`, working tree clean at that moment). This pass changed no code
+and ran no tests of its own; by 17:08Z the tree carried a further session's
+uncommitted work, which restart B loaded — see "Live pass", section 6, item 1.
+
 ### 3. Part E's table, with at least the camera and memory tools exercised live — **met**
 
 The table is above ("The ten turns"), ten of ten turns with the tool calls,
@@ -2846,6 +3641,22 @@ is issued with `max_tokens=40`, a turn that opens with a tool call has no
 clause boundary to abort on, so the `deep_think` arguments were cut mid-JSON
 and Tier A rejected the continuation with HTTP 400. Full trace in Part E,
 "Turn 6". Not fixed here — no code was changed by this pass.
+
+**2026-09-06, the live pass: `deep_think` is now exercised live, and turn 6's
+failure is fixed on the robot.** Three checks, all in "Live pass" section 3 and
+`bench/12/restart/`: (a) a normal call, `thinking_tokens 447`, `wall_ms 50221`,
+`capped false`, `fallback_used false`, and a second one the model chose inside
+the release arms at `thinking_tokens 1199` against a 1,200-token budget;
+(b) Part E turn 6's own input, under `first_clause_hold` on `reachy`, ending
+**`FINAL`** with a complete tool call and no HTTP 400, because request 1 is now
+issued at 512 tokens rather than 40 when the turn offers tools; (c) the wall
+cap forced to 20 s, which fires at 20.004 s and produces the salvage request
+with `phase: fallback` and an answer marked `capped` and `partial` — driven
+in-process rather than through the brain, for the reason recorded there. The
+memory family was also exercised again live and its ledger row now carries
+`source='memory'` under migration 0005, with recall finding it on a following
+turn. Still never called live: `web_fetch`, the eight-iteration cap, and every
+integration tool.
 
 ### 4. Home Assistant either live with one read recorded, or stubbed with the reason — **met, stubbed, credentials absent**
 

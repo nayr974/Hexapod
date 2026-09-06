@@ -1,0 +1,7 @@
+# arm A (poll): the tier-a-vllm.log window, 16:57:58 - 17:06:24Z
+$ wc -l -> 6868 (baseline 6263, so 605 new lines)
+$ tail -n +6264 | grep -cE 'ERROR|Traceback|Exception|CRITICAL' -> 0
+$ tail -n +6264 | grep -cE 'abort|cancel|disconnect' -> 0
+$ tail -n +6264 | grep -c 'POST /v1/chat/completions' -> 27
+$ tail -n +6264 | grep -c ' 400 Bad Request' -> 0
+$ tail -n +6264 | grep -oE 'Prefix cache hit rate: GPU: [0-9.]+%' | tail -3 -> 

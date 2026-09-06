@@ -40,6 +40,30 @@ DEFAULT_CAMERA_URL = "http://10.0.0.43:8765/camera/latest.jpg"
 #: `DESIGN-SUMMARY.md:467`: "Camera frames on demand, downscaled to 640 px".
 DEFAULT_CAMERA_MAX_PX = 640
 
+#: **Which tier looks.** Task 12, closing addition 2, the planning session's
+#: decision verbatim:
+#:
+#:     "Camera policy: the camera tool runs on Tier B by default, which is a
+#:     vision model and is the tier the plan gives the scene gist
+#:     (REWRITE-PLAN 6.4); Tier A vision only when the tool is called with a
+#:     detail flag the prompt reserves for explicit requests."
+#:
+#: `REWRITE-PLAN.md:637`: "Scene gist and enrichment on Tier B, as today".
+#: Tier B is `Qwen/Qwen3.5-4B` served with `--limit-mm-per-prompt
+#: '{"image":4}'` (`deploy/tier-b-vllm.service:180`), so it takes the same
+#: four image parts per request Tier A does, and `gateway._body` builds the
+#: identical request for either tier -- it does not branch on `tier` at all,
+#: so an image part is an image part on both. `BRAIN_CAMERA_TIER` and
+#: `BRAIN_CAMERA_DETAIL_TIER`; both accept "a" or "b".
+#:
+#: The reason it is the default and not merely available: a camera call on
+#: Tier A is decode time taken from the turn that is waiting for it, on the
+#: engine holding the 15,680-token interactive prefix. Part C measured the
+#: describe call at 6.7-14.2 s live on Tier A. Tier B's own look time is
+#: measured once by `bench/12/camera/look_time.py`.
+DEFAULT_CAMERA_TIER = "b"
+DEFAULT_CAMERA_DETAIL_TIER = "a"
+
 #: `camera.py:24-25`, carried: 4 s on the fetch, 4 MB on the frame.
 DEFAULT_CAMERA_FETCH_TIMEOUT_S = 4.0
 DEFAULT_CAMERA_MAX_BYTES = 4_000_000
@@ -158,6 +182,25 @@ DEFAULT_MEMORY_LEDGER_SOURCE = "memory"
 CORE_FAMILIES = ("camera", "deep_think", "memory", "web")
 
 
+def _tier(raw: str | None, default: str) -> str:
+    """"a" or "b", and anything else is the default with a warning.
+
+    A typo here would send the camera at a tier the gateway has no config for
+    and every call would come back "could not look: KeyError"; the two names
+    are the whole of `GatewayConfig.for_tier`.
+    """
+    value = (raw or "").strip().lower()
+    if value in ("a", "b"):
+        return value
+    if value:
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "tools: %r is not a tier ('a' or 'b'); using %r", raw, default
+        )
+    return default
+
+
 def _flag(raw: str | None, default: bool) -> bool:
     if raw is None or raw == "":
         return default
@@ -195,6 +238,11 @@ class ToolsConfig:
 
     # -- camera ------------------------------------------------------------
     camera_url: str = DEFAULT_CAMERA_URL
+    #: The tier the describe call goes to. `b` by default (the decision and
+    #: `REWRITE-PLAN.md:637`); `camera_detail_tier` is where a call that asks
+    #: for `detail` goes instead.
+    camera_tier: str = DEFAULT_CAMERA_TIER
+    camera_detail_tier: str = DEFAULT_CAMERA_DETAIL_TIER
     camera_fetch_timeout_s: float = DEFAULT_CAMERA_FETCH_TIMEOUT_S
     camera_deadline_s: float = DEFAULT_CAMERA_DEADLINE_S
     camera_max_px: int = DEFAULT_CAMERA_MAX_PX
@@ -241,6 +289,10 @@ class ToolsConfig:
         return cls(
             families=families,
             camera_url=get("BRAIN_CAMERA_URL") or DEFAULT_CAMERA_URL,
+            camera_tier=_tier(get("BRAIN_CAMERA_TIER"), DEFAULT_CAMERA_TIER),
+            camera_detail_tier=_tier(
+                get("BRAIN_CAMERA_DETAIL_TIER"), DEFAULT_CAMERA_DETAIL_TIER
+            ),
             camera_fetch_timeout_s=_float(
                 get("BRAIN_CAMERA_TIMEOUT_S"), DEFAULT_CAMERA_FETCH_TIMEOUT_S, low=0.1
             ),

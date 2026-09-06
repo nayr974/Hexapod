@@ -1,0 +1,16 @@
+# memory check: parte-memory under first_clause_hold on session reachy, run r28ae40cdb346
+runs rows: [('PENDING', None, None, None, None, None, None), ('STREAMING', 11076, None, 15879, 14112, 90, None), ('FINAL', 11076, 14073, 16041, 14112, 30, None)]
+user : Remember that the spare key is in the blue tin on the kitchen shelf.
+assistant : [EMOTION:happy] Got it — spare key in the blue tin on the kitchen shelf. Pinned so it stays front of mind.
+
+1127 2026-09-06T16:55:52.330Z model_gateway prompt=15879 cached=14112 completion=90 ttft=0 finish=tool_calls error=None
+1128 2026-09-06T16:55:52.333Z source=memory {"event": "remember_fact", "family": "memory", "run_id": "r28ae40cdb346", "session_id": "reachy", "key": "fact.ryan.state.the-spare-key-is-in-the-blue-tin-on-the-840347ff", "who": "ryan", "fact": "The spare key is in the blue tin on the kitchen shelf.", "kind": "state", "provenance": "stated", "pin": true, "valid_until": null}
+1129 2026-09-06T16:55:56.500Z model_gateway prompt=16041 cached=14112 completion=30 ttft=1170.5 finish=stop error=None
+1130 2026-09-06T16:55:56.501Z source=gateway {"event": "tool_loop", "run_id": "r28ae40cdb346", "session_id": "reachy", "tools_offered": 7, "iterations": 1, "calls": 1, "ms": 2, "cap_hit": false, "final_no_tools": false, "truncated": 0, "max_iterations": 8}
+1131 2026-09-06T16:55:56.502Z source=gateway {"requests": 1, "first_clause_chars": 0, "first_clause_tokens": 90, "abort_used": false, "request1_max_tokens": 512, "hold_s": 0.0, "hold_release": "", "hold_release_mode": "poll", "hold_max_s": 4.0, "continuation_prompt_tokens": null, "event": "decode_pacing", "run_id": "r28ae40cdb346", "session_id": "reachy", "mode": "first_clause_hold", "bursts": 1, "burst_tokens": 40, "first_burst_tokens": 24, "prompt_tokens_per_burst": [15879], "buffer_s": 6.0, "chars_per_s": 15.0, "wait_s": 0.0, "prompt_tokens": 16041, "cached_tokens": 14112, "completion_tokens": 30}
+1132 2026-09-06T16:55:56.502Z source=gateway {"event": "recall", "run_id": "r28ae40cdb346", "session_id": "reachy", "hits": 2, "legs": ["vec", "turns_fts", "ledger_fts"], "reason": "", "truncated": false, "chars": 364, "embed_ms": 17.381, "query_ms": 2.746, "total_ms": 20.127, "deadline_s": 0.4}
+1133 2026-09-06T16:55:56.505Z gateway turn_marks
+1135 2026-09-06T16:56:02.480Z gateway turn_marks
+
+# every ledger row whose source is memory (migration 0005)
+1128 2026-09-06T16:55:52.333Z memory {"event": "remember_fact", "family": "memory", "run_id": "r28ae40cdb346", "session_id": "reachy", "key": "fact.ryan.state.the-spare-key-is-in-the-blue-tin-on-the-840347ff", "who": "ryan", "fact": "The spare key is in the blue tin on the kitchen shelf.", "kind": "state", "provenance": "stated", "pin": true, "valid_until": null}

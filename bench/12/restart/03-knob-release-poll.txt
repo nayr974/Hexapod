@@ -1,0 +1,8 @@
+# BRAIN_FIRST_CLAUSE_RELEASE -> poll
+$ date -u -> 2026-09-06T16:49:11Z
+$ before:
+(key absent = the code default)
+$ after:
+98:BRAIN_FIRST_CLAUSE_RELEASE=poll
+$ stat -c '%a %U' $ENVF -> 600 ryan
+$ wc -l $ENVF -> 98 lines

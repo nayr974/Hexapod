@@ -1,0 +1,2 @@
+order	id	path	duration_s	reference	sha256	invites
+6	parte-deepthink	/home/ryan/Repos/Hexapod/bench/12/partE/prompts/parte-deepthink.wav	5.680	Think hard about whether we should move the router into the hallway, and tell me the main trade-off.	0793e1a9212350bf796e9495d94bed521e2b0e15df5da1369ebe8c41a25d0e5f	deep_think

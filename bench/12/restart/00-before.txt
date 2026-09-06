@@ -1,0 +1,34 @@
+# Before the live pass -- task 12 close-out
+$ date -u -> 2026-09-06T16:48:30Z
+$ git rev-parse HEAD -> 386821a9bce29fc4aa737f98395debe3050fec63
+$ git status --porcelain | wc -l -> 1
+
+$ git status --porcelain
+?? bench/12/restart/
+
+$ systemctl --user is-active brain stt-nemo-speech tier-a-vllm tier-b-vllm tts-qwen3-vc
+active
+active
+active
+active
+active
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp -p ActiveState
+MainPID=748437
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Sun 2026-09-06 15:55:48 UTC
+
+-- tier-a-vllm: 2306 Sun 2026-09-06 05:51:50 UTC 
+-- tier-b-vllm: 42210 Sun 2026-09-06 05:54:53 UTC 
+-- stt-nemo-speech: 43533 Sun 2026-09-06 05:57:07 UTC 
+-- tts-qwen3-vc: 202095 Sun 2026-09-06 09:10:23 UTC 
+
+$ uname -r; nvidia-smi; uv --version
+6.17.0-1032-nvidia
+580.173.02
+uv 0.12.9 (aarch64-unknown-linux-gnu)
+
+$ grep -n on the three allowed anchors of ~/.config/hexapod/brain.env
+97:BRAIN_DECODE_PACING=first_clause_hold
+$ stat -c '%a %U' -> 600 ryan

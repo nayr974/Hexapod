@@ -1,0 +1,28 @@
+# 2026-09-06T17:09:05+00:00
+registry: 4 families ['camera', 'deep_think', 'memory', 'web'], 7 tools ['camera', 'deep_think', 'mark_moment', 'note_curiosity', 'remember_fact', 'web_fetch', 'web_search']
+specs: 7 tools, 5557 bytes of JSON
+block: 1568 tokens (source metrics: http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label)
+prelude: 104 tokens (word budget), 0 memory file(s)
+
+[no tools (today)]
+  bootstrap raw       12281  (1305 over 7 block(s))
+  bootstrap SEALED    12544  (8 whole block(s), +263 filler)
+  +prelude raw        12400
+  +prelude SEALED     14112  (9 whole block(s), +1712 filler total)
+  prelude owns       1 block(s)
+  token counts       9
+
+[with tools]
+  bootstrap raw       13854  (1310 over 8 block(s))
+  bootstrap SEALED    14112  (9 whole block(s), +258 filler)
+  +prelude raw        13973
+  +prelude SEALED     15680  (10 whole block(s), +1707 filler total)
+  prelude owns       1 block(s)
+  token counts       9
+
+| alignment | bootstrap raw | bootstrap sealed | +prelude raw | +prelude sealed | prelude blocks |
+|---|---|---|---|---|---|
+| no tools (today) | 12281 | 12544 | 12400 | 14112 | 1 |
+| with tools | 13854 | 14112 | 13973 | 15680 | 1 |
+
+expected cached_tokens on the next restart's first turn: 15680 (was 14112); the stable region that was re-prefilled every turn is now inside the seal.

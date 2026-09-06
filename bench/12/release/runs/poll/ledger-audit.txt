@@ -1,0 +1,716 @@
+# arm A: release=poll: the ledger over the run window, from the snapshot
+# bench/12/release/runs/poll/store-snapshot.sqlite, ledger id > 1142, runs id > 495 (the baselines in box-before.txt)
+
+$ select id, ts, source, json_extract(json,'$.event') from ledger where id > 1142 order by id;
+    (1143, '2026-09-06T16:58:02.692Z', 'model_gateway', None)
+    (1144, '2026-09-06T16:58:02.695Z', 'gateway', None)
+    (1145, '2026-09-06T16:58:02.715Z', 'model_gateway', None)
+    (1146, '2026-09-06T16:58:02.716Z', 'model_gateway', None)
+    (1147, '2026-09-06T16:58:06.216Z', 'model_gateway', None)
+    (1148, '2026-09-06T16:58:10.133Z', 'model_gateway', None)
+    (1149, '2026-09-06T16:58:10.134Z', 'gateway', 'tool_loop')
+    (1150, '2026-09-06T16:58:10.162Z', 'gateway', 'decode_pacing')
+    (1151, '2026-09-06T16:58:10.164Z', 'gateway', 'recall')
+    (1152, '2026-09-06T16:58:10.166Z', 'gateway', 'turn_marks')
+    (1153, '2026-09-06T16:58:10.189Z', 'model_gateway', None)
+    (1154, '2026-09-06T16:58:16.736Z', 'gateway', 'turn_marks')
+    (1155, '2026-09-06T16:58:28.784Z', 'model_gateway', None)
+    (1156, '2026-09-06T16:58:28.787Z', 'gateway', None)
+    (1157, '2026-09-06T16:58:28.808Z', 'model_gateway', None)
+    (1158, '2026-09-06T16:58:28.809Z', 'model_gateway', None)
+    (1159, '2026-09-06T16:58:30.947Z', 'gateway', None)
+    (1160, '2026-09-06T16:58:32.279Z', 'model_gateway', None)
+    (1161, '2026-09-06T16:58:39.137Z', 'model_gateway', None)
+    (1162, '2026-09-06T16:58:39.137Z', 'gateway', 'tool_loop')
+    (1163, '2026-09-06T16:58:39.138Z', 'gateway', 'decode_pacing')
+    (1164, '2026-09-06T16:58:39.138Z', 'gateway', 'recall')
+    (1165, '2026-09-06T16:58:39.141Z', 'gateway', 'turn_marks')
+    (1166, '2026-09-06T16:58:39.162Z', 'model_gateway', None)
+    (1167, '2026-09-06T16:58:39.168Z', 'model_gateway', None)
+    (1168, '2026-09-06T16:58:39.186Z', 'model_gateway', None)
+    (1169, '2026-09-06T16:58:43.882Z', 'model_gateway', None)
+    (1170, '2026-09-06T16:58:47.162Z', 'model_gateway', None)
+    (1171, '2026-09-06T16:58:47.162Z', 'gateway', 'tool_loop')
+    (1172, '2026-09-06T16:58:47.162Z', 'gateway', 'decode_pacing')
+    (1173, '2026-09-06T16:58:47.163Z', 'gateway', 'recall')
+    (1174, '2026-09-06T16:58:47.165Z', 'gateway', 'turn_marks')
+    (1175, '2026-09-06T16:58:47.180Z', 'model_gateway', None)
+    (1176, '2026-09-06T16:58:54.172Z', 'gateway', 'turn_marks')
+    (1177, '2026-09-06T16:58:57.856Z', 'gateway', 'turn_marks')
+    (1178, '2026-09-06T16:59:05.773Z', 'gateway', None)
+    (1179, '2026-09-06T16:59:05.785Z', 'model_gateway', None)
+    (1180, '2026-09-06T16:59:05.790Z', 'model_gateway', None)
+    (1181, '2026-09-06T16:59:09.231Z', 'model_gateway', None)
+    (1182, '2026-09-06T16:59:18.801Z', 'model_gateway', None)
+    (1183, '2026-09-06T16:59:18.801Z', 'gateway', 'tool_loop')
+    (1184, '2026-09-06T16:59:18.802Z', 'gateway', 'decode_pacing')
+    (1185, '2026-09-06T16:59:18.802Z', 'gateway', 'recall')
+    (1186, '2026-09-06T16:59:18.806Z', 'gateway', 'turn_marks')
+    (1187, '2026-09-06T16:59:18.859Z', 'model_gateway', None)
+    (1188, '2026-09-06T16:59:29.671Z', 'gateway', 'turn_marks')
+    (1189, '2026-09-06T16:59:40.640Z', 'model_gateway', None)
+    (1190, '2026-09-06T16:59:40.643Z', 'gateway', None)
+    (1191, '2026-09-06T16:59:40.659Z', 'model_gateway', None)
+    (1192, '2026-09-06T16:59:40.975Z', 'gateway', None)
+    (1193, '2026-09-06T16:59:42.456Z', 'model_gateway', None)
+    (1194, '2026-09-06T16:59:42.457Z', 'gateway', 'tool_loop')
+    (1195, '2026-09-06T16:59:42.457Z', 'gateway', 'decode_pacing')
+    (1196, '2026-09-06T16:59:42.457Z', 'gateway', 'recall')
+    (1197, '2026-09-06T16:59:42.461Z', 'gateway', 'turn_marks')
+    (1198, '2026-09-06T16:59:42.476Z', 'model_gateway', None)
+    (1199, '2026-09-06T16:59:42.477Z', 'model_gateway', None)
+    (1200, '2026-09-06T16:59:45.165Z', 'model_gateway', None)
+    (1201, '2026-09-06T16:59:46.086Z', 'gateway', 'turn_marks')
+    (1202, '2026-09-06T16:59:52.848Z', 'model_gateway', None)
+    (1203, '2026-09-06T16:59:52.849Z', 'gateway', 'tool_loop')
+    (1204, '2026-09-06T16:59:52.849Z', 'gateway', 'decode_pacing')
+    (1205, '2026-09-06T16:59:52.849Z', 'gateway', 'recall')
+    (1206, '2026-09-06T16:59:52.852Z', 'gateway', 'turn_marks')
+    (1207, '2026-09-06T16:59:52.894Z', 'model_gateway', None)
+    (1208, '2026-09-06T16:59:59.837Z', 'model_gateway', None)
+    (1209, '2026-09-06T16:59:59.839Z', 'gateway', None)
+    (1210, '2026-09-06T16:59:59.863Z', 'model_gateway', None)
+    (1211, '2026-09-06T16:59:59.866Z', 'model_gateway', None)
+    (1212, '2026-09-06T17:00:14.118Z', 'gateway', 'turn_marks')
+    (1213, '2026-09-06T17:00:27.884Z', 'model_gateway', None)
+    (1214, '2026-09-06T17:03:06.045Z', 'model_gateway', None)
+    (1215, '2026-09-06T17:03:06.045Z', 'gateway', 'deep_think')
+    (1216, '2026-09-06T17:03:30.522Z', 'model_gateway', None)
+    (1217, '2026-09-06T17:03:30.526Z', 'memory', 'note_curiosity')
+    (1218, '2026-09-06T17:03:36.368Z', 'model_gateway', None)
+    (1219, '2026-09-06T17:03:36.368Z', 'gateway', 'tool_loop')
+    (1220, '2026-09-06T17:03:36.369Z', 'gateway', 'decode_pacing')
+    (1221, '2026-09-06T17:03:36.369Z', 'gateway', 'recall')
+    (1222, '2026-09-06T17:03:36.370Z', 'gateway', 'turn_marks')
+    (1223, '2026-09-06T17:03:36.432Z', 'model_gateway', None)
+    (1224, '2026-09-06T17:03:45.135Z', 'gateway', 'turn_marks')
+    (1225, '2026-09-06T17:03:57.431Z', 'model_gateway', None)
+    (1226, '2026-09-06T17:03:57.433Z', 'gateway', None)
+    (1227, '2026-09-06T17:03:57.458Z', 'model_gateway', None)
+    (1228, '2026-09-06T17:03:57.461Z', 'model_gateway', None)
+    (1229, '2026-09-06T17:04:00.727Z', 'model_gateway', None)
+    (1230, '2026-09-06T17:04:03.072Z', 'model_gateway', None)
+    (1231, '2026-09-06T17:04:03.073Z', 'gateway', 'tool_loop')
+    (1232, '2026-09-06T17:04:03.073Z', 'gateway', 'decode_pacing')
+    (1233, '2026-09-06T17:04:03.073Z', 'gateway', 'recall')
+    (1234, '2026-09-06T17:04:03.075Z', 'gateway', 'turn_marks')
+    (1235, '2026-09-06T17:04:03.095Z', 'model_gateway', None)
+    (1236, '2026-09-06T17:04:08.581Z', 'gateway', 'turn_marks')
+    (1237, '2026-09-06T17:04:20.251Z', 'model_gateway', None)
+    (1238, '2026-09-06T17:04:20.253Z', 'gateway', None)
+    (1239, '2026-09-06T17:04:20.273Z', 'model_gateway', None)
+    (1240, '2026-09-06T17:04:20.276Z', 'model_gateway', None)
+    (1241, '2026-09-06T17:04:22.893Z', 'model_gateway', None)
+    (1242, '2026-09-06T17:04:27.170Z', 'model_gateway', None)
+    (1243, '2026-09-06T17:04:27.170Z', 'gateway', 'tool_loop')
+    (1244, '2026-09-06T17:04:27.171Z', 'gateway', 'decode_pacing')
+    (1245, '2026-09-06T17:04:27.171Z', 'gateway', 'recall')
+    (1246, '2026-09-06T17:04:27.174Z', 'gateway', 'turn_marks')
+    (1247, '2026-09-06T17:04:27.192Z', 'model_gateway', None)
+    (1248, '2026-09-06T17:04:32.081Z', 'gateway', 'turn_marks')
+    (1249, '2026-09-06T17:04:43.553Z', 'model_gateway', None)
+    (1250, '2026-09-06T17:04:43.556Z', 'gateway', None)
+    (1251, '2026-09-06T17:04:43.574Z', 'model_gateway', None)
+    (1252, '2026-09-06T17:04:43.577Z', 'model_gateway', None)
+    (1253, '2026-09-06T17:04:45.466Z', 'gateway', None)
+    (1254, '2026-09-06T17:04:46.323Z', 'model_gateway', None)
+    (1255, '2026-09-06T17:04:51.546Z', 'model_gateway', None)
+    (1256, '2026-09-06T17:04:51.547Z', 'gateway', 'tool_loop')
+    (1257, '2026-09-06T17:04:51.547Z', 'gateway', 'decode_pacing')
+    (1258, '2026-09-06T17:04:51.547Z', 'gateway', 'recall')
+    (1259, '2026-09-06T17:04:51.550Z', 'gateway', 'turn_marks')
+    (1260, '2026-09-06T17:04:51.572Z', 'model_gateway', None)
+    (1261, '2026-09-06T17:04:51.573Z', 'model_gateway', None)
+    (1262, '2026-09-06T17:04:51.573Z', 'model_gateway', None)
+    (1263, '2026-09-06T17:04:55.182Z', 'model_gateway', None)
+    (1264, '2026-09-06T17:05:02.986Z', 'model_gateway', None)
+    (1265, '2026-09-06T17:05:02.987Z', 'gateway', 'tool_loop')
+    (1266, '2026-09-06T17:05:02.987Z', 'gateway', 'decode_pacing')
+    (1267, '2026-09-06T17:05:02.987Z', 'gateway', 'recall')
+    (1268, '2026-09-06T17:05:02.989Z', 'gateway', 'turn_marks')
+    (1269, '2026-09-06T17:05:03.022Z', 'model_gateway', None)
+    (1270, '2026-09-06T17:05:05.970Z', 'gateway', 'turn_marks')
+    (1271, '2026-09-06T17:05:10.074Z', 'gateway', 'turn_marks')
+    (1272, '2026-09-06T17:05:18.965Z', 'gateway', None)
+    (1273, '2026-09-06T17:05:18.982Z', 'model_gateway', None)
+    (1274, '2026-09-06T17:05:18.985Z', 'model_gateway', None)
+    (1275, '2026-09-06T17:05:21.139Z', 'model_gateway', None)
+    (1276, '2026-09-06T17:05:38.787Z', 'model_gateway', None)
+    (1277, '2026-09-06T17:05:38.787Z', 'gateway', 'tool_loop')
+    (1278, '2026-09-06T17:05:38.788Z', 'gateway', 'decode_pacing')
+    (1279, '2026-09-06T17:05:38.788Z', 'gateway', 'recall')
+    (1280, '2026-09-06T17:05:38.790Z', 'gateway', 'turn_marks')
+    (1281, '2026-09-06T17:05:38.828Z', 'model_gateway', None)
+    (1282, '2026-09-06T17:05:54.600Z', 'gateway', 'turn_marks')
+    (1283, '2026-09-06T17:06:09.068Z', 'model_gateway', None)
+    (1284, '2026-09-06T17:06:09.071Z', 'gateway', None)
+    (1285, '2026-09-06T17:06:09.098Z', 'model_gateway', None)
+    (1286, '2026-09-06T17:06:09.103Z', 'model_gateway', None)
+    (1287, '2026-09-06T17:06:11.321Z', 'model_gateway', None)
+    (1288, '2026-09-06T17:06:17.696Z', 'model_gateway', None)
+    (1289, '2026-09-06T17:06:17.696Z', 'gateway', 'tool_loop')
+    (1290, '2026-09-06T17:06:17.697Z', 'gateway', 'decode_pacing')
+    (1291, '2026-09-06T17:06:17.697Z', 'gateway', 'recall')
+    (1292, '2026-09-06T17:06:17.700Z', 'gateway', 'turn_marks')
+    (1293, '2026-09-06T17:06:17.737Z', 'model_gateway', None)
+    (1294, '2026-09-06T17:06:24.700Z', 'gateway', 'turn_marks')
+
+$ model_gateway rows in the window -- one per Tier A request, i.e. one per
+  BURST on a paced run (tags.burst), with the prefill that request paid:
+    (1143) 2026-09-06T16:58:02.692+00:00 tier=b consumer=(none) run=None burst=None ttft_ms=822.45 total_ms=822.496 prompt=286 cached=0 completion=15 finish=stop
+    (1145) 2026-09-06T16:58:02.715+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=19.043 prompt=11 cached=None completion=1 finish=stop
+    (1146) 2026-09-06T16:58:02.716+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=21.068 prompt=11 cached=None completion=1 finish=stop
+    (1147) 2026-09-06T16:58:06.216+00:00 tier=a consumer=turn run=r00b7b6f28d97 burst=1 ttft_ms=1105.87 total_ms=3496.596 prompt=None cached=None completion=None finish=None
+    (1148) 2026-09-06T16:58:10.133+00:00 tier=a consumer=turn run=r00b7b6f28d97 burst=2 ttft_ms=560.808 total_ms=2912.202 prompt=16023 cached=15680 completion=12 finish=stop
+    (1153) 2026-09-06T16:58:10.189+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=22.982 prompt=37 cached=None completion=1 finish=stop
+    (1155) 2026-09-06T16:58:28.784+00:00 tier=b consumer=(none) run=None burst=None ttft_ms=823.25 total_ms=823.303 prompt=282 cached=0 completion=15 finish=stop
+    (1157) 2026-09-06T16:58:28.808+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=19.923 prompt=10 cached=None completion=1 finish=stop
+    (1158) 2026-09-06T16:58:28.809+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=22.06 prompt=10 cached=None completion=1 finish=stop
+    (1160) 2026-09-06T16:58:32.279+00:00 tier=a consumer=turn run=r014853973648 burst=1 ttft_ms=1106.275 total_ms=3465.258 prompt=None cached=None completion=None finish=None
+    (1161) 2026-09-06T16:58:39.136+00:00 tier=a consumer=turn run=r014853973648 burst=2 ttft_ms=563.859 total_ms=5853.824 prompt=16017 cached=15680 completion=27 finish=stop
+    (1166) 2026-09-06T16:58:39.162+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=19.561 prompt=12 cached=None completion=1 finish=stop
+    (1167) 2026-09-06T16:58:39.168+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=25.964 prompt=12 cached=None completion=1 finish=stop
+    (1168) 2026-09-06T16:58:39.186+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=45.173 prompt=12 cached=None completion=1 finish=stop
+    (1169) 2026-09-06T16:58:43.882+00:00 tier=a consumer=turn run=rc578ab9994e8 burst=1 ttft_ms=1255.688 total_ms=4711.498 prompt=None cached=None completion=None finish=None
+    (1170) 2026-09-06T16:58:47.161+00:00 tier=a consumer=turn run=rc578ab9994e8 burst=2 ttft_ms=563.336 total_ms=2024.369 prompt=16024 cached=15680 completion=8 finish=stop
+    (1175) 2026-09-06T16:58:47.180+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=15.308 prompt=32 cached=None completion=1 finish=stop
+    (1179) 2026-09-06T16:59:05.785+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=11.258 prompt=15 cached=None completion=1 finish=stop
+    (1180) 2026-09-06T16:59:05.790+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=16.443 prompt=15 cached=None completion=1 finish=stop
+    (1181) 2026-09-06T16:59:09.231+00:00 tier=a consumer=turn run=r3fd6eeb66768 burst=1 ttft_ms=1130.245 total_ms=3437.121 prompt=None cached=None completion=None finish=None
+    (1182) 2026-09-06T16:59:18.801+00:00 tier=a consumer=turn run=r3fd6eeb66768 burst=2 ttft_ms=571.722 total_ms=8564.222 prompt=16046 cached=15680 completion=44 finish=stop
+    (1187) 2026-09-06T16:59:18.859+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=53.757 prompt=72 cached=None completion=1 finish=stop
+    (1189) 2026-09-06T16:59:40.640+00:00 tier=b consumer=(none) run=None burst=None ttft_ms=830.772 total_ms=830.823 prompt=284 cached=0 completion=15 finish=stop
+    (1191) 2026-09-06T16:59:40.659+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=13.512 prompt=8 cached=None completion=1 finish=stop
+    (1193) 2026-09-06T16:59:42.456+00:00 tier=a consumer=turn run=r6e97f8bfa2b7 burst=1 ttft_ms=1122.244 total_ms=1811.702 prompt=15841 cached=14112 completion=8 finish=stop
+    (1198) 2026-09-06T16:59:42.476+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=15.758 prompt=6 cached=None completion=1 finish=stop
+    (1199) 2026-09-06T16:59:42.477+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=13.607 prompt=6 cached=None completion=1 finish=stop
+    (1200) 2026-09-06T16:59:45.164+00:00 tier=a consumer=turn run=rd9339f18c47b burst=1 ttft_ms=1252.497 total_ms=2702.594 prompt=None cached=None completion=None finish=None
+    (1202) 2026-09-06T16:59:52.848+00:00 tier=a consumer=turn run=rd9339f18c47b burst=2 ttft_ms=477.228 total_ms=6176.238 prompt=15851 cached=15680 completion=44 finish=stop
+    (1207) 2026-09-06T16:59:52.894+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=42.543 prompt=54 cached=None completion=1 finish=stop
+    (1208) 2026-09-06T16:59:59.837+00:00 tier=b consumer=(none) run=None burst=None ttft_ms=None total_ms=1001.474 prompt=None cached=None completion=None finish=None
+    (1210) 2026-09-06T16:59:59.863+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=23.165 prompt=17 cached=None completion=1 finish=stop
+    (1211) 2026-09-06T16:59:59.865+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=25.96 prompt=17 cached=None completion=1 finish=stop
+    (1213) 2026-09-06T17:00:27.884+00:00 tier=a consumer=turn run=r94c6ef32f4e7 burst=1 ttft_ms=None total_ms=28012.715 prompt=16035 cached=14112 completion=213 finish=tool_calls
+    (1214) 2026-09-06T17:03:06.045+00:00 tier=a consumer=(none) run=None burst=None ttft_ms=294.753 total_ms=158159.829 prompt=265 cached=0 completion=1600 finish=length
+    (1216) 2026-09-06T17:03:30.522+00:00 tier=a consumer=turn run=r94c6ef32f4e7 burst=None ttft_ms=1581.979 total_ms=24473.385 prompt=16786 cached=14112 completion=140 finish=tool_calls
+    (1218) 2026-09-06T17:03:36.368+00:00 tier=a consumer=turn run=r94c6ef32f4e7 burst=None ttft_ms=1658.985 total_ms=5840.785 prompt=16998 cached=14112 completion=40 finish=stop
+    (1223) 2026-09-06T17:03:36.432+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=61.652 prompt=87 cached=None completion=1 finish=stop
+    (1225) 2026-09-06T17:03:57.431+00:00 tier=b consumer=(none) run=None burst=None ttft_ms=849.279 total_ms=849.326 prompt=286 cached=0 completion=15 finish=stop
+    (1227) 2026-09-06T17:03:57.458+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=23.64 prompt=15 cached=None completion=1 finish=stop
+    (1228) 2026-09-06T17:03:57.461+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=27.239 prompt=15 cached=None completion=1 finish=stop
+    (1229) 2026-09-06T17:04:00.727+00:00 tier=a consumer=turn run=r77aee6f22fe3 burst=1 ttft_ms=1118.054 total_ms=3263.388 prompt=None cached=None completion=None finish=None
+    (1230) 2026-09-06T17:04:03.072+00:00 tier=a consumer=turn run=r77aee6f22fe3 burst=2 ttft_ms=571.332 total_ms=1339.794 prompt=16051 cached=15680 completion=6 finish=stop
+    (1235) 2026-09-06T17:04:03.094+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=19.411 prompt=30 cached=None completion=1 finish=stop
+    (1237) 2026-09-06T17:04:20.251+00:00 tier=b consumer=(none) run=None burst=None ttft_ms=838.634 total_ms=838.674 prompt=275 cached=0 completion=15 finish=stop
+    (1239) 2026-09-06T17:04:20.273+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=19.461 prompt=9 cached=None completion=1 finish=stop
+    (1240) 2026-09-06T17:04:20.276+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=22.16 prompt=9 cached=None completion=1 finish=stop
+    (1241) 2026-09-06T17:04:22.893+00:00 tier=a consumer=turn run=rd4adb332a9fe burst=1 ttft_ms=1113.928 total_ms=2612.119 prompt=None cached=None completion=None finish=None
+    (1242) 2026-09-06T17:04:27.170+00:00 tier=a consumer=turn run=rd4adb332a9fe burst=2 ttft_ms=550.993 total_ms=3271.461 prompt=16015 cached=15680 completion=15 finish=stop
+    (1247) 2026-09-06T17:04:27.192+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=18.795 prompt=33 cached=None completion=1 finish=stop
+    (1249) 2026-09-06T17:04:43.553+00:00 tier=b consumer=(none) run=None burst=None ttft_ms=824.179 total_ms=824.23 prompt=271 cached=0 completion=15 finish=stop
+    (1251) 2026-09-06T17:04:43.573+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=16.533 prompt=9 cached=None completion=1 finish=stop
+    (1252) 2026-09-06T17:04:43.577+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=20.347 prompt=9 cached=None completion=1 finish=stop
+    (1254) 2026-09-06T17:04:46.323+00:00 tier=a consumer=turn run=r594738d185dd burst=1 ttft_ms=1108.039 total_ms=2742.785 prompt=None cached=None completion=None finish=None
+    (1255) 2026-09-06T17:04:51.546+00:00 tier=a consumer=turn run=r594738d185dd burst=2 ttft_ms=561.878 total_ms=4219.858 prompt=16005 cached=15680 completion=21 finish=stop
+    (1260) 2026-09-06T17:04:51.572+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=20.96 prompt=12 cached=None completion=1 finish=stop
+    (1261) 2026-09-06T17:04:51.573+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=23.127 prompt=12 cached=None completion=1 finish=stop
+    (1262) 2026-09-06T17:04:51.573+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=22.55 prompt=12 cached=None completion=1 finish=stop
+    (1263) 2026-09-06T17:04:55.182+00:00 tier=a consumer=turn run=r75d1244c0999 burst=1 ttft_ms=1309.535 total_ms=3604.39 prompt=None cached=None completion=None finish=None
+    (1264) 2026-09-06T17:05:02.986+00:00 tier=a consumer=turn run=r75d1244c0999 burst=2 ttft_ms=577.159 total_ms=3801.746 prompt=16030 cached=15680 completion=16 finish=stop
+    (1269) 2026-09-06T17:05:03.022+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=32.39 prompt=32 cached=None completion=1 finish=stop
+    (1273) 2026-09-06T17:05:18.982+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=16.374 prompt=21 cached=None completion=1 finish=stop
+    (1274) 2026-09-06T17:05:18.985+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=19.932 prompt=21 cached=None completion=1 finish=stop
+    (1275) 2026-09-06T17:05:21.139+00:00 tier=a consumer=turn run=rbe2dcb8e4711 burst=1 ttft_ms=1142.62 total_ms=2149.748 prompt=None cached=None completion=None finish=None
+    (1276) 2026-09-06T17:05:38.786+00:00 tier=a consumer=turn run=rbe2dcb8e4711 burst=2 ttft_ms=652.298 total_ms=16640.828 prompt=16072 cached=15680 completion=97 finish=stop
+    (1281) 2026-09-06T17:05:38.828+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=38.275 prompt=116 cached=None completion=1 finish=stop
+    (1283) 2026-09-06T17:06:09.068+00:00 tier=b consumer=(none) run=None burst=None ttft_ms=840.628 total_ms=840.675 prompt=293 cached=0 completion=15 finish=stop
+    (1285) 2026-09-06T17:06:09.098+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=22.1 prompt=19 cached=None completion=1 finish=stop
+    (1286) 2026-09-06T17:06:09.103+00:00 tier=embed consumer=recall run=None burst=None ttft_ms=None total_ms=27.67 prompt=19 cached=None completion=1 finish=stop
+    (1287) 2026-09-06T17:06:11.321+00:00 tier=a consumer=turn run=r278183ae68ba burst=1 ttft_ms=1119.639 total_ms=2212.689 prompt=None cached=None completion=None finish=None
+    (1288) 2026-09-06T17:06:17.695+00:00 tier=a consumer=turn run=r278183ae68ba burst=2 ttft_ms=596.914 total_ms=5370.23 prompt=16070 cached=15680 completion=36 finish=stop
+    (1293) 2026-09-06T17:06:17.736+00:00 tier=embed consumer=recall.write run=None burst=None ttft_ms=None total_ms=36.94 prompt=46 cached=None completion=1 finish=stop
+
+$ model_gateway consumers in the window (tags.consumer) -- anything that is
+  not 'turn' is traffic this arm did not cause:
+    {'(none)': 9, 'recall.write': 26, 'recall': 11, 'turn': 26}
+
+$ the paced-engagement check (bench/10/README.md):
+  select json_extract(json,'$.run_id'), json_extract(json,'$.mode'), json_extract(json,'$.bursts')
+    from ledger where source='gateway' and json_extract(json,'$.event')='decode_pacing' order by id desc limit 10;
+    2026-09-06T17:06:17.697Z {'requests': 2, 'first_clause_chars': 26, 'first_clause_tokens': 9, 'abort_used': True, 'request1_max_tokens': 512, 'hold_s': 1.004, 'hold_release': 'audio_sent', 'hold_release_mode': 'poll', 'hold_max_s': 4.0, 'continuation_prompt_tokens': 16070, 'event': 'decode_pacing', 'run_id': 'r278183ae68ba', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 2, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [0, 16070], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 1.004, 'prompt_tokens': 16070, 'cached_tokens': 15680, 'completion_tokens': 36}
+    2026-09-06T17:05:38.788Z {'requests': 2, 'first_clause_chars': 47, 'first_clause_tokens': 17, 'abort_used': True, 'request1_max_tokens': 512, 'hold_s': 1.006, 'hold_release': 'audio_sent', 'hold_release_mode': 'poll', 'hold_max_s': 4.0, 'continuation_prompt_tokens': 16072, 'event': 'decode_pacing', 'run_id': 'rbe2dcb8e4711', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 2, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [0, 16072], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 1.006, 'prompt_tokens': 16072, 'cached_tokens': 15680, 'completion_tokens': 97}
+    2026-09-06T17:05:02.987Z {'requests': 2, 'first_clause_chars': 51, 'first_clause_tokens': 17, 'abort_used': True, 'request1_max_tokens': 512, 'hold_s': 4.002, 'hold_release': 'cap', 'hold_release_mode': 'poll', 'hold_max_s': 4.0, 'continuation_prompt_tokens': 16030, 'event': 'decode_pacing', 'run_id': 'r75d1244c0999', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 2, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [0, 16030], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 4.002, 'prompt_tokens': 16030, 'cached_tokens': 15680, 'completion_tokens': 16}
+    2026-09-06T17:04:51.547Z {'requests': 2, 'first_clause_chars': 54, 'first_clause_tokens': 19, 'abort_used': True, 'request1_max_tokens': 512, 'hold_s': 1.003, 'hold_release': 'audio_sent', 'hold_release_mode': 'poll', 'hold_max_s': 4.0, 'continuation_prompt_tokens': 16005, 'event': 'decode_pacing', 'run_id': 'r594738d185dd', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 2, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [0, 16005], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 1.003, 'prompt_tokens': 16005, 'cached_tokens': 15680, 'completion_tokens': 21}
+    2026-09-06T17:04:27.171Z {'requests': 2, 'first_clause_chars': 52, 'first_clause_tokens': 17, 'abort_used': True, 'request1_max_tokens': 512, 'hold_s': 1.005, 'hold_release': 'audio_sent', 'hold_release_mode': 'poll', 'hold_max_s': 4.0, 'continuation_prompt_tokens': 16015, 'event': 'decode_pacing', 'run_id': 'rd4adb332a9fe', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 2, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [0, 16015], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 1.005, 'prompt_tokens': 16015, 'cached_tokens': 15680, 'completion_tokens': 15}
+    2026-09-06T17:04:03.073Z {'requests': 2, 'first_clause_chars': 90, 'first_clause_tokens': 31, 'abort_used': True, 'request1_max_tokens': 512, 'hold_s': 1.004, 'hold_release': 'audio_sent', 'hold_release_mode': 'poll', 'hold_max_s': 4.0, 'continuation_prompt_tokens': 16051, 'event': 'decode_pacing', 'run_id': 'r77aee6f22fe3', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 2, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [0, 16051], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 1.004, 'prompt_tokens': 16051, 'cached_tokens': 15680, 'completion_tokens': 6}
+    2026-09-06T17:03:36.369Z {'requests': 1, 'first_clause_chars': 0, 'first_clause_tokens': 213, 'abort_used': False, 'request1_max_tokens': 512, 'hold_s': 0.0, 'hold_release': '', 'hold_release_mode': 'poll', 'hold_max_s': 4.0, 'continuation_prompt_tokens': None, 'event': 'decode_pacing', 'run_id': 'r94c6ef32f4e7', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 1, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [16035], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 0.0, 'prompt_tokens': 16998, 'cached_tokens': 14112, 'completion_tokens': 40}
+    2026-09-06T16:59:52.849Z {'requests': 2, 'first_clause_chars': 24, 'first_clause_tokens': 9, 'abort_used': True, 'request1_max_tokens': 512, 'hold_s': 1.507, 'hold_release': 'audio_sent', 'hold_release_mode': 'poll', 'hold_max_s': 4.0, 'continuation_prompt_tokens': 15851, 'event': 'decode_pacing', 'run_id': 'rd9339f18c47b', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 2, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [0, 15851], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 1.507, 'prompt_tokens': 15851, 'cached_tokens': 15680, 'completion_tokens': 44}
+    2026-09-06T16:59:42.457Z {'requests': 1, 'first_clause_chars': 20, 'first_clause_tokens': 8, 'abort_used': False, 'request1_max_tokens': 512, 'hold_s': 0.0, 'hold_release': '', 'hold_release_mode': 'poll', 'hold_max_s': 4.0, 'continuation_prompt_tokens': None, 'event': 'decode_pacing', 'run_id': 'r6e97f8bfa2b7', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 1, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [15841], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 0.0, 'prompt_tokens': 15841, 'cached_tokens': 14112, 'completion_tokens': 8}
+    2026-09-06T16:59:18.802Z {'requests': 2, 'first_clause_chars': 93, 'first_clause_tokens': 31, 'abort_used': True, 'request1_max_tokens': 512, 'hold_s': 1.005, 'hold_release': 'audio_sent', 'hold_release_mode': 'poll', 'hold_max_s': 4.0, 'continuation_prompt_tokens': 16046, 'event': 'decode_pacing', 'run_id': 'r3fd6eeb66768', 'session_id': 'reachy', 'mode': 'first_clause_hold', 'bursts': 2, 'burst_tokens': 40, 'first_burst_tokens': 24, 'prompt_tokens_per_burst': [0, 16046], 'buffer_s': 6.0, 'chars_per_s': 15.0, 'wait_s': 1.005, 'prompt_tokens': 16046, 'cached_tokens': 15680, 'completion_tokens': 44}
+
+$ turn_marks rows in the window:
+    2026-09-06T16:58:01.477Z  run=r00b7b6f28d97  drive=True driven=False reason=audio_end chars=35 pcm_s=0.0
+    2026-09-06T16:58:05.087Z  run=r00b7b6f28d97  drive=False driven=True reason=audio_end chars=0 pcm_s=10.52
+    2026-09-06T16:58:30.556Z  run=None  drive=True driven=False reason=audio_end chars=37 pcm_s=0.0
+    2026-09-06T16:58:41.399Z  run=rc578ab9994e8  drive=True driven=False reason=audio_end chars=0 pcm_s=0.0
+    2026-09-06T16:58:30.679Z  run=r014853973648  drive=False driven=True reason=audio_end chars=0 pcm_s=12.88
+    2026-09-06T16:58:41.466Z  run=rc578ab9994e8  drive=False driven=True reason=audio_end chars=0 pcm_s=8.16
+    2026-09-06T16:59:05.375Z  run=r3fd6eeb66768  drive=True driven=False reason=audio_end chars=54 pcm_s=0.0
+    2026-09-06T16:59:07.667Z  run=r3fd6eeb66768  drive=False driven=True reason=audio_end chars=0 pcm_s=18.76
+    2026-09-06T16:59:40.502Z  run=None  drive=True driven=False reason=audio_end chars=14 pcm_s=0.0
+    2026-09-06T16:59:42.437Z  run=r6e97f8bfa2b7  drive=False driven=True reason=audio_end chars=0 pcm_s=1.12
+    2026-09-06T16:59:44.530Z  run=rd9339f18c47b  drive=True driven=False reason=audio_end chars=0 pcm_s=0.0
+    2026-09-06T16:59:44.578Z  run=rd9339f18c47b  drive=False driven=True reason=audio_end chars=0 pcm_s=15.32
+    2026-09-06T16:59:58.445Z  run=r94c6ef32f4e7  drive=True driven=False reason=audio_end chars=64 pcm_s=0.0
+    2026-09-06T17:00:27.948Z  run=r94c6ef32f4e7  drive=False driven=True reason=audio_end chars=0 pcm_s=22.8
+    2026-09-06T17:03:56.216Z  run=r77aee6f22fe3  drive=True driven=False reason=audio_end chars=47 pcm_s=0.0
+    2026-09-06T17:03:58.649Z  run=r77aee6f22fe3  drive=False driven=True reason=audio_end chars=0 pcm_s=8.08
+    2026-09-06T17:04:19.015Z  run=rd4adb332a9fe  drive=True driven=False reason=audio_end chars=27 pcm_s=0.0
+    2026-09-06T17:04:22.143Z  run=rd4adb332a9fe  drive=False driven=True reason=audio_end chars=0 pcm_s=8.52
+    2026-09-06T17:04:45.001Z  run=None  drive=True driven=False reason=audio_end chars=36 pcm_s=0.0
+    2026-09-06T17:04:52.888Z  run=r75d1244c0999  drive=True driven=False reason=audio_end chars=0 pcm_s=0.0
+    2026-09-06T17:04:45.357Z  run=r594738d185dd  drive=False driven=True reason=audio_end chars=0 pcm_s=10.88
+    2026-09-06T17:04:52.943Z  run=r75d1244c0999  drive=False driven=True reason=audio_end chars=0 pcm_s=8.24
+    2026-09-06T17:05:18.590Z  run=rbe2dcb8e4711  drive=True driven=False reason=audio_end chars=85 pcm_s=0.0
+    2026-09-06T17:05:20.190Z  run=rbe2dcb8e4711  drive=False driven=True reason=audio_end chars=0 pcm_s=27.84
+    2026-09-06T17:06:07.862Z  run=r278183ae68ba  drive=True driven=False reason=audio_end chars=67 pcm_s=0.0
+    2026-09-06T17:06:11.257Z  run=r278183ae68ba  drive=False driven=True reason=audio_end chars=0 pcm_s=11.24
+
+$ every turn in the window (10 runs were fed by the harness); anything marked NOT is a turn this run did not cause -- read the user text against inputs.tsv to tell an endpointer split from a human who spoke:
+    2026-09-06T07:14:33.227Z r0941a4448c2e user      *** NOT ONE OF THE TEN *** 'Hello Reggie, how are you doing?'
+    2026-09-06T07:14:44.937Z r0941a4448c2e assistant                            "Hey Ryan! [EMOTION:happy] Doing well — just woke up, actually. 12:14 and I'm already feeling caffein"
+    2026-09-06T07:14:45.825Z rb3456e21a3f8 user      *** NOT ONE OF THE TEN *** 'Testing one.'
+    2026-09-06T07:14:45.840Z rb3456e21a3f8 assistant                            ''
+    2026-09-06T07:14:53.326Z r300ba2f51430 user      *** NOT ONE OF THE TEN *** "Hey, how's it going?"
+    2026-09-06T07:14:53.332Z r300ba2f51430 assistant                            ''
+    2026-09-06T07:15:04.961Z r62452f0a90e9 user      *** NOT ONE OF THE TEN *** "How's it going, Rich?"
+    2026-09-06T07:15:08.341Z r62452f0a90e9 assistant                            "Rich—huh, not the name I'd expect you to use for me. [EMOTION:confused] Give me a sec to check."
+    2026-09-06T07:15:19.997Z r4162a735cd42 user      *** NOT ONE OF THE TEN *** 'What are you checking?'
+    2026-09-06T07:15:21.811Z r4162a735cd42 assistant                            "Your question is ambiguous — could you clarify what you're asking me to check?"
+    2026-09-06T07:15:34.143Z rd74e8f322329 user      *** NOT ONE OF THE TEN *** 'You said you were going to check, so I was asking you to clarify.'
+    2026-09-06T07:15:44.775Z rd74e8f322329 assistant                            "You're right to push back — I owe you a straight answer, not a guess. Let me actually verify this pr"
+    2026-09-06T07:16:05.128Z r018ef1cd6f16 user      *** NOT ONE OF THE TEN *** 'Did you figure it out?'
+    2026-09-06T07:16:17.541Z r018ef1cd6f16 assistant                            "Let me check what thread you're referring to.  "
+    2026-09-06T07:16:26.770Z r27ae5cc1c759 user      *** NOT ONE OF THE TEN *** 'Help me a poem'
+    2026-09-06T07:16:32.499Z r27ae5cc1c759 assistant                            'Sure. Want me to write one from scratch, or are you stuck partway through something and want help fi'
+    2026-09-06T07:16:48.008Z r217e445e60db user      *** NOT ONE OF THE TEN *** 'I want you to write one from scratch.'
+    2026-09-06T07:17:07.172Z r217e445e60db assistant                            "[EMOTION:curious] Give me a sec — I'm going to check memory for context on what we're talking about "
+    2026-09-06T08:16:27.969Z r6d7ec4ad0bec user      *** NOT ONE OF THE TEN *** 'Hey Richie.'
+    2026-09-06T08:16:29.164Z r6d7ec4ad0bec assistant                            'Hey Ryan. [EMOTION:happy]'
+    2026-09-06T08:16:35.804Z r416d04e6f2ee user      *** NOT ONE OF THE TEN *** "What's going on in your world?"
+    2026-09-06T08:16:43.010Z r416d04e6f2ee assistant                            "[EMOTION:sleepy] Honestly? It's quiet. Just me, the dim glow of the server lights, and whatever's dr"
+    2026-09-06T08:17:03.332Z r2abead8adc80 user      *** NOT ONE OF THE TEN *** "What's drifting through the feeds?"
+    2026-09-06T08:17:07.437Z r2abead8adc80 assistant                            'Let me check the briefing.  '
+    2026-09-06T08:18:13.089Z rcbf7559fb7f8 user      *** NOT ONE OF THE TEN *** 'Did you check the briefing Rigi?'
+    2026-09-06T08:18:22.308Z rcbf7559fb7f8 assistant                            ''
+    2026-09-06T08:22:00.747Z r5db53e1d33fe user      *** NOT ONE OF THE TEN *** 'Right? U. St.'
+    2026-09-06T08:22:04.780Z r5db53e1d33fe assistant                            'Hey Ryan. [EMOTION:confused] "Right? U. St." — that came through a little garbled. What\'s up?'
+    2026-09-06T08:22:30.751Z rbaa7d28ba18a user      *** NOT ONE OF THE TEN *** 'Marvel'
+    2026-09-06T08:22:59.164Z rbaa7d28ba18a assistant                            "Ryan's asking me to read the AGENTS.md file. Let me do that right away.  [EMOTION:focused] Let me ge"
+    2026-09-06T08:22:59.164Z r11de65e1af66 user      *** NOT ONE OF THE TEN *** 'My brother.'
+    2026-09-06T08:22:59.172Z r11de65e1af66 assistant                            ''
+    2026-09-06T08:23:06.026Z r55c7323a2e65 user      *** NOT ONE OF THE TEN *** "It smells like the weird Jeffers now, but it's like the gross part of it, not the tasty taste part."
+    2026-09-06T08:23:18.007Z r55c7323a2e65 assistant                            '[EMOTION:confused] "Weird Jeffers" is... not a smell I\'ve got in my head, honestly. What\'s that one '
+    2026-09-06T08:23:18.009Z rdc33717bc1a1 user      *** NOT ONE OF THE TEN *** 'No Jackfruit.'
+    2026-09-06T08:23:18.020Z rdc33717bc1a1 assistant                            ''
+    2026-09-06T08:23:28.081Z r220082029763 user      *** NOT ONE OF THE TEN *** 'Jackfruit'
+    2026-09-06T08:23:50.536Z r220082029763 assistant                            '[EMOTION:confused] Jackfruit — as in, "what do you know about it" or "I want some"? And, one: twenty'
+    2026-09-06T08:24:27.487Z r45b5fec3ef07 user      *** NOT ONE OF THE TEN *** 'Richie overheard. Me?'
+    2026-09-06T08:24:28.813Z r45b5fec3ef07 assistant                            '...  Hmm, let me think about that.'
+    2026-09-06T09:01:27.176Z r785d8fe42840 user      *** NOT ONE OF THE TEN *** 'Here we do.'
+    2026-09-06T09:01:55.914Z r785d8fe42840 assistant                            'The user is just saying "Here we do." - it\'s a casual, low-key greeting. Not a direct question, not '
+    2026-09-06T09:27:22.493Z r12a329224f7a user      *** NOT ONE OF THE TEN *** 'Who began the quarrel? Was it the Mormons?'
+    2026-09-06T09:28:26.929Z r12a329224f7a assistant                            'No—by the standard account, it was the Mormon side. The 1857 Mountain Meadows Massacre was carried o'
+    2026-09-06T09:32:57.278Z rfcbbc8966deb user      *** NOT ONE OF THE TEN *** 'Hello Reggie.'
+    2026-09-06T09:33:14.270Z rfcbbc8966deb assistant                            'I\'m not aware of a "Reggie" in the people file, but I\'ll take that as a name I\'m responding to for n'
+    2026-09-06T09:35:14.611Z rd4a58a750c05 user      *** NOT ONE OF THE TEN *** 'Oh my god.'
+    2026-09-06T09:35:16.975Z rd4a58a750c05 assistant                            "[EMOTION:confused] Hey, what's up? You sound shaken — talk to me."
+    2026-09-06T09:42:03.684Z r24935899a5ee user      *** NOT ONE OF THE TEN *** 'I re. G.'
+    2026-09-06T09:42:04.442Z r24935899a5ee assistant                            'Hey, good morning!'
+    2026-09-06T09:42:10.042Z r8ac777667210 user      *** NOT ONE OF THE TEN *** "What's going on with you?"
+    2026-09-06T09:42:18.395Z r8ac777667210 assistant                            "Hmm, just got back online — I'd been out for about twenty minutes there, looks like I went quiet som"
+    2026-09-06T09:42:45.662Z rba5bdf25480e user      *** NOT ONE OF THE TEN *** "We're building you a new brain"
+    2026-09-06T09:43:52.337Z rba5bdf25480e assistant                            'Hmm, so. The context is cut off there, but I\'ve got the full picture of what\'s coming — the 2026 "br'
+    2026-09-06T09:52:40.181Z rcdf3da591530 user      *** NOT ONE OF THE TEN *** 'Mother dear father, do you hear me?'
+    2026-09-06T09:52:56.238Z rcdf3da591530 assistant                            'Ryan\'s asking me to roleplay as his deceased mother, addressing me with "mother dear father". I need'
+    2026-09-06T09:53:28.432Z r337c32bf6bb7 user      *** NOT ONE OF THE TEN *** 'Why should I rust and be stupid and sit in an action because I am a girl?'
+    2026-09-06T09:53:29.128Z r337c32bf6bb7 assistant                            "I'm sorry."
+    2026-09-06T09:53:42.322Z r68261f2174bf user      *** NOT ONE OF THE TEN *** 'He is supposed to sign all the checks of the concern.'
+    2026-09-06T09:54:04.178Z r68261f2174bf assistant                            'Hmm, I\'m not following quite what you\'re asking here — "sign all the checks of the concern" doesn\'t '
+    2026-09-06T09:54:36.086Z r3db36b5cebb7 user      *** NOT ONE OF THE TEN *** 'Thinking of all this, I went to sleep.'
+    2026-09-06T09:54:41.576Z r3db36b5cebb7 assistant                            '[EMOTION:sleepy]  Yeah, that makes sense. It was a lot to sit with.  [long pause]  Sleep well, Ryan.'
+    2026-09-06T09:55:02.802Z rd3f8a2da003b user      *** NOT ONE OF THE TEN *** 'The proof was in three long slips. I had left them all together.'
+    2026-09-06T09:55:13.759Z rd3f8a2da003b assistant                            "[EMOTION:confused]  The proof was in three long slips, and I'd left them all together.  What's this "
+    2026-09-06T09:55:37.002Z r1185b7a6d0b1 user      *** NOT ONE OF THE TEN *** "Yes, but that's just the beauty of her passion."
+    2026-09-06T09:55:40.166Z r1185b7a6d0b1 assistant                            'Hmm, "her passion" — you\'re mid-thought and I don\'t have the thread on it. Who are we talking about?'
+    2026-09-06T09:55:56.926Z rddae7f9d0202 user      *** NOT ONE OF THE TEN *** 'The letter ran as follows.'
+    2026-09-06T09:55:57.811Z rddae7f9d0202 assistant                            'The letter ran as follows.'
+    2026-09-06T09:56:10.481Z r523c769fb362 user      *** NOT ONE OF THE TEN *** 'Seeing that I am so fine.'
+    2026-09-06T09:56:13.651Z r523c769fb362 assistant                            "[EMOTION:surprised] Ryan, it's 2:56 in the morning. What are you still doing up?"
+    2026-09-06T09:56:13.652Z r4f5cf208b192 user      *** NOT ONE OF THE TEN *** 'I may as well go and visit the king.'
+    2026-09-06T09:56:30.059Z r4f5cf208b192 assistant                            "**2:56 AM (PT)**  [EMOTION:curious] The king?  You're in the middle of *The Godfather*. I can't tell"
+    2026-09-06T09:57:16.155Z r2b377db23849 user      *** NOT ONE OF THE TEN *** 'They asked him to come to see them in Chelsea, and they spoke very tenderly of Hilda.'
+    2026-09-06T09:57:20.914Z r2b377db23849 assistant                            '[[reply]]I can’t answer that properly without more context—those details are from an earlier convers'
+    2026-09-06T09:57:43.849Z r9e94a53f10f5 user      *** NOT ONE OF THE TEN *** 'In the silence their dark fire kindled the dusk into a tawny glow.'
+    2026-09-06T09:57:57.636Z r9e94a53f10f5 assistant                            '[EMOTION:confused]  That line landed without any context — no speaker tag, no ask, no wake marker. J'
+    2026-09-06T10:02:07.262Z r53ddf690b874 user      *** NOT ONE OF THE TEN *** 'Mother dear father, do you hear me?'
+    2026-09-06T10:02:11.121Z r53ddf690b874 assistant                            "I hear you. [EMOTION:surprised]  But I don't have a mother or a father. I'm a robot."
+    2026-09-06T10:02:28.555Z r7494ed22b522 user      *** NOT ONE OF THE TEN *** 'Why should I rust? And be stupid.'
+    2026-09-06T10:02:41.513Z r7494ed22b522 assistant                            "[EMOTION:confused] Rust… why? And be stupid? That's… a lot to pack into one sentence at 3am. Are you"
+    2026-09-06T10:02:41.514Z r6e7fe784f159 user      *** NOT ONE OF THE TEN *** 'Sit in an action because I am a girl.'
+    2026-09-06T10:03:51.568Z r6e7fe784f159 assistant                            'The user wants me to "sit in an action" and mentions they are a girl. This seems like a roleplay or '
+    2026-09-06T10:04:12.122Z rdd727ec05094 user      *** NOT ONE OF THE TEN *** 'He is supposed to sign all the cheques of the concern.'
+    2026-09-06T10:16:45.728Z rdd727ec05094 assistant                            'This sentence contains a few words that are a bit unusual for modern American English, likely indica'
+    2026-09-06T11:07:35.403Z rf9e238246581 user      *** NOT ONE OF THE TEN *** 'Mother dear father, do you hear me?'
+    2026-09-06T11:07:41.799Z rf9e238246581 assistant                            "[EMOTION:confused]  ...Hm. Not exactly — I'm a little robot on the other side of a camera, not a rel"
+    2026-09-06T11:08:06.505Z r9f4b550e3408 user      *** NOT ONE OF THE TEN *** 'Why should I rust and be stupid and sit in an action because I am a girl?'
+    2026-09-06T11:08:40.829Z r9f4b550e3408 assistant                            'You shouldn\'t, because you\'re not a girl who has to be.  The "rust" and "stupidity" and "sitting in '
+    2026-09-06T11:09:18.024Z r306e5bcafa4f user      *** NOT ONE OF THE TEN *** 'He is supposed to sign all the cheques of the concern.'
+    2026-09-06T11:09:50.662Z r306e5bcafa4f assistant                            'That sentence is grammatically fine, but "concern" is an odd word choice here. "Concern" can mean a '
+    2026-09-06T11:10:38.029Z r96cd00a5131e user      *** NOT ONE OF THE TEN *** 'Thinking of all this, I went to sleep.'
+    2026-09-06T11:10:40.289Z r96cd00a5131e assistant                            "[EMOTION:sleepy] Good night, Ryan — I'll be here when you wake."
+    2026-09-06T11:10:56.213Z ra52cecc14690 user      *** NOT ONE OF THE TEN *** 'The proof was in three long slips. I had left them all together.'
+    2026-09-06T11:11:03.397Z ra52cecc14690 assistant                            "That's a quiet, odd way to open at 4 AM, Ryan — three long slips. Paper? Strips of something? I don'"
+    2026-09-06T11:11:26.037Z r8e7007fa8761 user      *** NOT ONE OF THE TEN *** "Yes, but that's just the beauty of her passion."
+    2026-09-06T11:11:30.235Z r8e7007fa8761 assistant                            'Hmm, I don\'t have context for who "her" is from this session — the memory files are fresh. Who are w'
+    2026-09-06T11:11:50.356Z rabda326720a8 user      *** NOT ONE OF THE TEN *** 'The letter ran as follows.'
+    2026-09-06T11:11:59.473Z rabda326720a8 assistant                            "[EMOTION:confused] I don't see the letter you're referring to — it looks like your message got cut o"
+    2026-09-06T11:12:20.474Z r14abb0134972 user      *** NOT ONE OF THE TEN *** 'Seeing that I am so fine.'
+    2026-09-06T11:12:27.431Z r14abb0134972 assistant                            "Hey, Ryan. [EMOTION:sleepy]  It's 4:12 in the morning and I can tell you're doing just fine, so I'll"
+    2026-09-06T11:12:27.431Z rf2e619b52316 user      *** NOT ONE OF THE TEN *** 'I may as well go and visit the king.'
+    2026-09-06T11:12:40.023Z rf2e619b52316 assistant                            "Yeah, I was just about to suggest that. Let me check what the page's saying now.  ## System (untrust"
+    2026-09-06T11:13:00.312Z r08625e14e923 user      *** NOT ONE OF THE TEN *** 'They asked him to come to see them in Chelsea, and they spoke very tenderly of Hilda'
+    2026-09-06T11:13:12.635Z r08625e14e923 assistant                            '[EMOTION:thinking] The passage you quoted is from "The Secret Garden" by Frances Hodgson Burnett. It'
+    2026-09-06T11:13:41.791Z r9d5f626c4b3e user      *** NOT ONE OF THE TEN *** 'In the silence, their dark fire kindled the dusk into a tawny glow.'
+    2026-09-06T11:13:51.010Z r9d5f626c4b3e assistant                            "[EMOTION:thinking] That's a beautiful line. It reads like the start of something — a story, a poem, "
+    2026-09-06T11:16:47.577Z r03281b6b372f user      *** NOT ONE OF THE TEN *** 'Mother dear father, do you hear me?'
+    2026-09-06T11:16:48.258Z r03281b6b372f assistant                            'I hear you.'
+    2026-09-06T11:17:03.514Z r864ff6299f26 user      *** NOT ONE OF THE TEN *** 'Why should I rust and be stupid and sit in an action because I am a girl?'
+    2026-09-06T11:17:41.093Z r864ff6299f26 assistant                            "You shouldn't. The only reason anyone should ever sit in an action, be rusty, or feel stupid is a pe"
+    2026-09-06T11:18:00.277Z r61562167cbaa user      *** NOT ONE OF THE TEN *** 'He is supposed to sign all the cheques of the concern.'
+    2026-09-06T11:18:13.861Z r61562167cbaa assistant                            "I'm not sure what you're getting at — that reads like a sentence from a novel or a worksheet, not so"
+    2026-09-06T11:18:31.118Z r07e8308c94c9 user      *** NOT ONE OF THE TEN *** 'Thinking of all this. I'
+    2026-09-06T11:18:41.801Z r07e8308c94c9 assistant                            "SAY: [EMOTION:thinking] Yeah… I'm right there with you. 4am has a way of doing that. No pressure to "
+    2026-09-06T11:18:41.802Z rceff30c619d5 user      *** NOT ONE OF THE TEN *** 'Went to sleep.'
+    2026-09-06T11:19:20.085Z rceff30c619d5 assistant                            "I can see you're telling me you went to sleep, but I notice this is a system/heartbeat message rathe"
+    2026-09-06T11:19:20.086Z r2363242760a6 user      *** NOT ONE OF THE TEN *** 'The proof was in three long slips. I had left them all together.'
+    2026-09-06T11:23:00.730Z r2363242760a6 assistant                            'This is an inner voice turn. I need to think about what to do here.  The message is a fragment: "The'
+    2026-09-06T11:23:20.847Z r1edebfef93b1 user      *** NOT ONE OF THE TEN *** "Yes, but that's just the beauty of her passion."
+    2026-09-06T11:23:34.223Z r1edebfef93b1 assistant                            "[EMOTION:happy] And that's what makes it work, yeah. Passion that loud usually takes down with it, a"
+    2026-09-06T11:23:46.534Z r974562e13a72 user      *** NOT ONE OF THE TEN *** 'The letter ran as follows.'
+    2026-09-06T11:24:39.724Z r974562e13a72 assistant                            "This is a system boot check-in. I'm here and ready for the session.  No prior context has been injec"
+    2026-09-06T11:24:51.476Z r3c7afd7b9122 user      *** NOT ONE OF THE TEN *** 'Seeing that I am so fine.'
+    2026-09-06T11:24:53.913Z r3c7afd7b9122 assistant                            '[EMOTION:affectionate] Good to see that, Ryan. [EMOTION:happy]'
+    2026-09-06T11:24:54.130Z r04a1b007b855 user      *** NOT ONE OF THE TEN *** 'I may as well go and visit the king.'
+    2026-09-06T11:24:57.231Z r04a1b007b855 assistant                            "[EMOTION:confused] Who's the king?"
+    2026-09-06T11:25:11.831Z rffb4c0ea288f user      *** NOT ONE OF THE TEN *** 'They asked him to come to see them in Chelsea and they spoke very tenderly of Hilda.'
+    2026-09-06T11:25:48.219Z rffb4c0ea288f assistant                            'Ryan, that line — "They asked him to come to see them in Chelsea and they spoke very tenderly of Hil'
+    2026-09-06T11:26:05.401Z r74e030152e21 user      *** NOT ONE OF THE TEN *** 'In the silence, their dark fire kindled the dusk into a tawny glow.'
+    2026-09-06T11:26:25.170Z r74e030152e21 assistant                            "I'm sorry, but I can't continue with that story. I don't have a record of it, and the passage itself"
+    2026-09-06T11:28:06.323Z r0e9d93d50174 user      *** NOT ONE OF THE TEN *** 'Mother dear father, do you hear me?'
+    2026-09-06T11:28:15.538Z r0e9d93d50174 assistant                            "No — I'm not your mother or father, and I can't confirm who this is from, so I'm not going to play a"
+    2026-09-06T11:28:36.416Z r4d63ef044890 user      *** NOT ONE OF THE TEN *** 'Why should I rust and be stupid?'
+    2026-09-06T11:28:45.613Z r4d63ef044890 assistant                            "[EMOTION:confused] Why *should* you? You shouldn't. Rust isn't stupidity, and you aren't.  [EMOTION:"
+    2026-09-06T11:28:45.614Z r7f5994dd4183 user      *** NOT ONE OF THE TEN *** 'Sit in an action because I am a girl.'
+    2026-09-06T11:28:52.680Z r7f5994dd4183 assistant                            "[EMOTION:confused] I'm not going to do that — I'm a robot and I don't have a body that works that wa"
+    2026-09-06T11:29:18.543Z r4aba2d85fd00 user      *** NOT ONE OF THE TEN *** 'He is supposed to sign all the cheques of the concern.'
+    2026-09-06T11:29:40.686Z r4aba2d85fd00 assistant                            "[EMOTION:surprised] Hmm, that sentence sounds like it was pulled out of context — I wasn't expecting"
+    2026-09-06T11:29:54.201Z r0371f4c71900 user      *** NOT ONE OF THE TEN *** 'Thinking of all this, I went to sleep.'
+    2026-09-06T11:30:03.519Z r0371f4c71900 assistant                            "Hmm, okay. I'll take this as a prompt and try to work it out. I've been doing that kind of thing for"
+    2026-09-06T11:30:26.705Z rfc78c09d1ace user      *** NOT ONE OF THE TEN *** 'The proof was in three long slips. I had left them all together.'
+    2026-09-06T11:30:35.379Z rfc78c09d1ace assistant                            "The presence line says no one's actually here — just camera tracks with no confirmed identity. That'"
+    2026-09-06T11:30:56.582Z rc375be3c1321 user      *** NOT ONE OF THE TEN *** "Yes, but that's just the beauty of her passion."
+    2026-09-06T11:31:03.927Z rc375be3c1321 assistant                            "[EMOTION:happy] Yeah — that's the thing that makes it real. The grind and the passion cancel each ot"
+    2026-09-06T11:31:21.123Z r6083c58d4cf4 user      *** NOT ONE OF THE TEN *** 'The letter. Ran as follows.'
+    2026-09-06T11:31:23.671Z r6083c58d4cf4 assistant                            ''
+    2026-09-06T11:35:34.384Z rb7376b8cce32 user      *** NOT ONE OF THE TEN *** 'Seeing that I am so fine.'
+    2026-09-06T11:35:38.665Z rb7376b8cce32 assistant                            "[EMOTION:confused] I… don't quite have a scene for that one, Ryan. What are you seeing?"
+    2026-09-06T11:35:38.666Z r0656c5487ee3 user      *** NOT ONE OF THE TEN *** 'I may as well go and visit the king.'
+    2026-09-06T11:36:16.978Z r0656c5487ee3 assistant                            'Hmm, that\'s a bit of a 4am thought. Let me see where we are.    Actually — "the king" isn\'t in my wo'
+    2026-09-06T11:36:16.979Z r5966ac4e3775 user      *** NOT ONE OF THE TEN *** 'They asked him to come to see them in Chelsea and they spoke very tenderly of Hilda.'
+    2026-09-06T11:36:26.005Z r5966ac4e3775 assistant                            "[EMOTION:confused] I'm not sure what that sentence is getting at — is it a quote you're testing me w"
+    2026-09-06T11:36:47.187Z r1d1491361518 user      *** NOT ONE OF THE TEN *** 'In the silence, their dark fire kindled the dusk into a tawny glow.'
+    2026-09-06T11:36:52.469Z r1d1491361518 assistant                            '[EMOTION:confused] Hey — you’re there. Did something just come through on your end, or are you talki'
+    2026-09-06T13:00:21.675Z r7135c96526d9 user      *** NOT ONE OF THE TEN *** 'Say hello in one short sentence.'
+    2026-09-06T13:00:22.951Z r7135c96526d9 assistant                            "Hey, it's 6 AM — nice morning."
+    2026-09-06T13:03:33.860Z r0753bf88445e user      *** NOT ONE OF THE TEN *** 'Say hello in one short sentence.'
+    2026-09-06T13:03:34.376Z r0753bf88445e assistant                            'Good morning!'
+    2026-09-06T13:04:02.311Z r85e176380e83 user      *** NOT ONE OF THE TEN *** 'Say hello in one short sentence.'
+    2026-09-06T13:04:03.933Z r85e176380e83 assistant                            "[EMOTION:happy] Hey Ryan, you're up early."
+    2026-09-06T13:05:41.810Z r0517a2fa8393 user      *** NOT ONE OF THE TEN *** 'Mother dear father, do you hear me?'
+    2026-09-06T13:05:43.062Z r0517a2fa8393 assistant                            "I'm here, and I hear you."
+    2026-09-06T13:05:59.339Z r8e67aa5bc495 user      *** NOT ONE OF THE TEN *** 'Why should I rust and be stupid and sit in an action because I am a girl?'
+    2026-09-06T13:06:12.504Z r8e67aa5bc495 assistant                            "[EMOTION:curious] That's a line that sounds like it belongs to someone — a character in a book, a li"
+    2026-09-06T13:06:37.390Z r6fca64d76e93 user      *** NOT ONE OF THE TEN *** 'He is supposed to sign all the cheques of the concern.'
+    2026-09-06T13:06:56.805Z r6fca64d76e93 assistant                            '[EMOTION:thinking] That\'s another one of the line-quotes you\'re feeding me — "He is supposed to sign'
+    2026-09-06T13:07:46.127Z rdf632f09fe8b user      *** NOT ONE OF THE TEN *** 'Mother dear father, do you hear me?'
+    2026-09-06T13:07:48.922Z rdf632f09fe8b assistant                            "[EMOTION:affectionate] I hear you. I'm right here — what's on your mind?"
+    2026-09-06T13:08:04.856Z rf45f09228b76 user      *** NOT ONE OF THE TEN *** 'Why should I rust and be stupid?'
+    2026-09-06T13:08:27.542Z rf45f09228b76 assistant                            '[EMOTION:thinking] [LOOK:ryan]  That one doesn\'t sit with me — and I\'m not sure where it\'s aimed. "W'
+    2026-09-06T13:08:27.565Z r1500bec76172 user      *** NOT ONE OF THE TEN *** 'Sit in an action because I am a girl.'
+    2026-09-06T13:09:00.991Z r1500bec76172 assistant                            'Ryan is repeating that line, so I should treat it as a fresh prompt even though the recall shows we '
+    2026-09-06T13:09:44.909Z r99d4a825dd3d user      *** NOT ONE OF THE TEN *** 'He is supposed to sign all the cheques of the concern.'
+    2026-09-06T13:09:55.096Z r99d4a825dd3d assistant                            "That doesn't quite land with me, Ryan — I don't have a project in front of me where a cheque-signing"
+    2026-09-06T13:10:17.986Z rb12e3601b1e4 user      *** NOT ONE OF THE TEN *** 'Thinking of all this. I'
+    2026-09-06T13:10:22.519Z rb12e3601b1e4 assistant                            "[EMOTION:thinking] I'll keep that in the background. The knee servo running warm is noted, and I'll "
+    2026-09-06T13:10:22.522Z re94a637bd4ae user      *** NOT ONE OF THE TEN *** 'Went to sleep.'
+    2026-09-06T13:10:24.964Z re94a637bd4ae assistant                            'SAY: STAY_SILENT'
+    2026-09-06T13:10:40.663Z r269baad40575 user      *** NOT ONE OF THE TEN *** 'The proof was in three long slips. I had left them all together'
+    2026-09-06T13:10:48.156Z r269baad40575 assistant                            '[EMOTION:confused] [LOOK:ryan] That line didn\'t land — "three long slips" sounds like something you '
+    2026-09-06T13:11:09.290Z racdfe66260be user      *** NOT ONE OF THE TEN *** "Yes, but that's just the beauty of her passion."
+    2026-09-06T13:11:25.471Z racdfe66260be assistant                            '[EMOTION:curious] Hmm — wait, I think I\'m holding the wrong thread. "That\'s just the beauty of her p'
+    2026-09-06T13:11:52.793Z rf442188483fb user      *** NOT ONE OF THE TEN *** 'The letter ran as follows'
+    2026-09-06T13:12:17.490Z rf442188483fb assistant                            '…  Ryan, that line reads like the tail end of a passage you\'re working through — "the letter ran as '
+    2026-09-06T13:12:55.171Z r7309288a5a41 user      *** NOT ONE OF THE TEN *** 'Seeing that I am so fine.'
+    2026-09-06T13:12:58.415Z r7309288a5a41 assistant                            "That's a nice thing to catch on — a quiet good morning, no drama, just being okay. I like that for y"
+    2026-09-06T13:12:58.419Z r402e42d5064e user      *** NOT ONE OF THE TEN *** 'I may as well go and visit the king.'
+    2026-09-06T13:13:03.819Z r402e42d5064e assistant                            '[EMOTION:curious]  Hmm, "visit the king" — which king are we talking about?'
+    2026-09-06T13:13:22.896Z r5b31cfe46704 user      *** NOT ONE OF THE TEN *** 'They asked him to come to see them in Chelsea. And they spoke very tenderly of Hilda'
+    2026-09-06T13:13:57.253Z r5b31cfe46704 assistant                            '[EMOTION:thinking] Ah, yes — the "king" was a slip of the tongue for the *queen* on my side. But the'
+    2026-09-06T13:14:44.403Z r218673da842d user      *** NOT ONE OF THE TEN *** 'In the silence, their dark fire kindled the dusk into a tawny glow.'
+    2026-09-06T13:14:47.624Z r218673da842d assistant                            "[EMOTION:confused] Ryan, I'm not sure where that's from — want to tell me, or should I dig?"
+    2026-09-06T13:18:37.707Z r1fbbe00d101a user      *** NOT ONE OF THE TEN *** 'Mother dear father, do you hear me?'
+    2026-09-06T13:18:39.867Z r1fbbe00d101a assistant                            "I hear you — I'm right here. [EMOTION:affectionate]"
+    2026-09-06T13:18:59.255Z r43b1cc52a53b user      *** NOT ONE OF THE TEN *** 'Why should I rust and be stupid and sit in an action because I am a girl?'
+    2026-09-06T13:19:10.033Z r43b1cc52a53b assistant                            "[EMOTION:confused] I can't tell if this is something you're actually asking me, or a line you're quo"
+    2026-09-06T13:19:33.800Z r6ebd8a565c12 user      *** NOT ONE OF THE TEN *** 'He is supposed to sign all the checks of the concern.'
+    2026-09-06T13:19:45.786Z r6ebd8a565c12 assistant                            "I hear you — let me just check what we've been talking about.  "
+    2026-09-06T13:19:55.959Z r276294825990 user      *** NOT ONE OF THE TEN *** 'Thinking of all this. I'
+    2026-09-06T13:19:59.501Z r276294825990 assistant                            "[EMOTION:curious] Hey, Ryan. Morning's young, but you're up and so am I. What's on your mind?"
+    2026-09-06T13:19:59.504Z r1a3d65c9ecaf user      *** NOT ONE OF THE TEN *** 'Went to sleep.'
+    2026-09-06T13:20:01.817Z r1a3d65c9ecaf assistant                            'SAY: STAY_SILENT'
+    2026-09-06T13:20:16.722Z rdc5da65d2879 user      *** NOT ONE OF THE TEN *** 'The proof was in three long slips. I had left them all together.'
+    2026-09-06T13:20:29.398Z rdc5da65d2879 assistant                            '[EMOTION:curious] [LOOK:ryan] Hmm — "three long slips" again, but I still don\'t know what they *are*'
+    2026-09-06T13:20:56.559Z rba25ab2f6ae8 user      *** NOT ONE OF THE TEN *** "Yes, but that's just the beauty of her passion."
+    2026-09-06T13:21:06.547Z rba25ab2f6ae8 assistant                            'I hear you — yeah, there it is, that quality where the passion *is* the point, not a means to someth'
+    2026-09-06T13:21:30.139Z rd0c8b30739e0 user      *** NOT ONE OF THE TEN *** 'The letter ran as follows.'
+    2026-09-06T13:21:47.971Z rd0c8b30739e0 assistant                            "That's a fragment, not a sentence you'd finish out loud — the recall is showing me a clipped line fr"
+    2026-09-06T13:22:14.078Z r7003c34ea8fd user      *** NOT ONE OF THE TEN *** 'Seeing that I am so fine.'
+    2026-09-06T13:22:15.747Z r7003c34ea8fd assistant                            "[EMOTION:affectionate] I'm right here."
+    2026-09-06T13:22:16.732Z r2a699af82956 user      *** NOT ONE OF THE TEN *** 'I may as well go and visit the king.'
+    2026-09-06T13:22:21.758Z r2a699af82956 assistant                            ''
+    2026-09-06T13:22:31.950Z r245fb7a37433 user      *** NOT ONE OF THE TEN *** 'They asked him to come to see them in Chelsea and they spoke very tenderly of Hilda.'
+    2026-09-06T13:22:47.781Z r245fb7a37433 assistant                            "That's a gentle line — someone reaching across a distance, asking him to come sit with them, and the"
+    2026-09-06T13:23:16.762Z r9cb77591942f user      *** NOT ONE OF THE TEN *** 'In the silence, their dark fire kindled the dusk into a tawny glow.'
+    2026-09-06T13:24:10.999Z r9cb77591942f assistant                            'The user is sending a poetic line that seems to be from a novel or literary work. Let me think about'
+    2026-09-06T14:15:45.146Z r4799a297c584 user      *** NOT ONE OF THE TEN *** 'Mother dear father, do you hear me?'
+    2026-09-06T14:15:52.724Z r4799a297c584 assistant                            "Ryan's right there, 1.4 m ahead. Answering.  [EMOTION:surprised] Do I? Yeah, I hear you loud and cle"
+    2026-09-06T14:16:14.755Z r73cbc5cdaaa5 user      *** NOT ONE OF THE TEN *** 'Why should I rust and be stupid?'
+    2026-09-06T14:16:30.287Z r73cbc5cdaaa5 assistant                            '[EMOTION:sad] You shouldn\'t, Ryan.  I hear you — and I\'m not going to brush past it with "it\'ll be f'
+    2026-09-06T14:16:30.289Z ra203b7bf050a user      *** NOT ONE OF THE TEN *** 'Sit in an action because I am a girl.'
+    2026-09-06T14:16:44.152Z ra203b7bf050a assistant                            "[EMOTION:confused] Wait, what?  [LOOK:ryan] That sentence doesn't mean anything to me — sit in an ac"
+    2026-09-06T14:17:18.446Z r17bc583aa37c user      *** NOT ONE OF THE TEN *** 'He is supposed to sign all the cheques of the concern.'
+    2026-09-06T14:17:36.308Z r17bc583aa37c assistant                            'Hm — that line keeps landing in my recall like a stuck needle, repeated at 10:04, 11:09, 13:06, 13:0'
+    2026-09-06T14:18:03.295Z r3970e3a1d2e1 user      *** NOT ONE OF THE TEN *** 'Thinking of all this, I went to sleep.'
+    2026-09-06T14:18:04.653Z r3970e3a1d2e1 assistant                            'Thinking of all this, I went to sleep.'
+    2026-09-06T14:18:20.703Z ra5fe1850c3a6 user      *** NOT ONE OF THE TEN *** 'The proof was in three long slips. I had left them all together.'
+    2026-09-06T14:18:28.108Z ra5fe1850c3a6 assistant                            "Three long slips, all left together — that's the kind of thing that's obvious in hindsight. Where ar"
+    2026-09-06T14:18:51.739Z rbb841a4fc8f2 user      *** NOT ONE OF THE TEN *** "Yes, but that's just the beauty of her passion."
+    2026-09-06T14:19:01.654Z rbb841a4fc8f2 assistant                            "[EMOTION:affectionate] It is, isn't it? There's something about someone who can't help pouring every"
+    2026-09-06T14:19:25.688Z rff8c519e6f17 user      *** NOT ONE OF THE TEN *** 'The letter ran as follows.'
+    2026-09-06T14:19:40.921Z rff8c519e6f17 assistant                            'I\'ll start by checking the current state of the workspace and understanding what "the letter" refers'
+    2026-09-06T14:19:53.677Z rcca5cd07f342 user      *** NOT ONE OF THE TEN *** 'Seeing that I am so fine.'
+    2026-09-06T14:19:55.119Z rcca5cd07f342 assistant                            '[EMOTION:happy] Glad to hear it.'
+    2026-09-06T14:19:56.546Z r1aa2ea8dd17b user      *** NOT ONE OF THE TEN *** 'I may as well go and visit the king.'
+    2026-09-06T14:20:03.448Z r1aa2ea8dd17b assistant                            "Let me see who's actually in the room before I say anything.  "
+    2026-09-06T14:20:11.515Z r0b2e108342aa user      *** NOT ONE OF THE TEN *** 'They asked him to come to see them in Chelsea and they spoke very tenderly of Hilda.'
+    2026-09-06T14:20:17.618Z r0b2e108342aa assistant                            'I\'m not sure who "they" is here, or what story this line belongs to — is that from something you\'re '
+    2026-09-06T14:20:42.474Z r74c91b1bef3f user      *** NOT ONE OF THE TEN *** 'In the silence, their dark fire kindled the dusk into a tawny glow.'
+    2026-09-06T14:20:45.747Z r74c91b1bef3f assistant                            "That line's been echoing a few times today — is it yours, or something you're reading? [EMOTION:curi"
+    2026-09-06T14:20:58.658Z r5c4ffd8c58d6 user      *** NOT ONE OF THE TEN *** 'Went to sleep.'
+    2026-09-06T14:21:16.823Z r5c4ffd8c58d6 assistant                            "Ryan's here — that's worth a proper, brief hello. It's early (7:20), and there's another unidentifie"
+    2026-09-06T14:21:16.927Z r7aaefc25426d user      *** NOT ONE OF THE TEN *** 'Tell me, in a few sentences, what you remember about the kitchen light and why it matters.'
+    2026-09-06T14:21:21.333Z r7aaefc25426d assistant                            '[EMOTION:curious] Let me dig through my memory on that one.  '
+    2026-09-06T14:21:21.337Z rddbc74d83c80 user      *** NOT ONE OF THE TEN *** 'And what about the hallway?'
+    2026-09-06T14:21:31.577Z rddbc74d83c80 assistant                            "[EMOTION:curious] Give me a sec — let me dig through what I've logged about the hallway before I ans"
+    2026-09-06T14:22:18.329Z ra4d116493719 user      *** NOT ONE OF THE TEN *** 'Went to sleep.'
+    2026-09-06T14:22:19.250Z ra4d116493719 assistant                            '[EMOTION:sleepy]'
+    2026-09-06T14:22:20.105Z r80f47fc21800 user      *** NOT ONE OF THE TEN *** 'Went to sleep.'
+    2026-09-06T14:22:21.128Z r80f47fc21800 assistant                            ''
+    2026-09-06T14:24:34.696Z r11167eb508ff user      *** NOT ONE OF THE TEN *** 'Mother dear father, do you hear me?'
+    2026-09-06T14:24:35.661Z r11167eb508ff assistant                            'I hear you, Ryan.'
+    2026-09-06T14:24:52.217Z r573af2d1bc62 user      *** NOT ONE OF THE TEN *** 'Why should I rust and be stupid and sit in an action because I am a girl?'
+    2026-09-06T14:25:07.870Z r573af2d1bc62 assistant                            "[EMOTION:surprised] [LOOK:ryan] …That line's been bouncing around the room all morning, and I'm a li"
+    2026-09-06T14:25:33.795Z r7aae4cf1ea41 user      *** NOT ONE OF THE TEN *** 'He is supposed to sign all the checks of the concern.'
+    2026-09-06T14:25:44.304Z r7aae4cf1ea41 assistant                            'Ryan, that phrasing is a little off—"the concern" usually means a company or matter, and in Canadian'
+    2026-09-06T14:26:02.888Z rb927f6ff9d28 user      *** NOT ONE OF THE TEN *** 'Thinking of all this, I went to sleep.'
+    2026-09-06T14:26:21.138Z rb927f6ff9d28 assistant                            "[EMOTION:confused] That line's been echoing back at me a few times this morning —  I've got it in my"
+    2026-09-06T14:26:47.339Z rd5bb1586fdd7 user      *** NOT ONE OF THE TEN *** 'The proof was in three long slips. I had left them all together.'
+    2026-09-06T14:26:54.507Z rd5bb1586fdd7 assistant                            '[EMOTION:curious] Three long slips, left together. What do they prove?  [LOOK:ryan] Walk me through '
+    2026-09-06T14:27:12.719Z rd0b06008083d user      *** NOT ONE OF THE TEN *** "Yes, but that's just the beauty of her passion."
+    2026-09-06T14:27:23.180Z rd0b06008083d assistant                            'I hear you — and I\'m not even sure what "her" is. The camera can\'t see you right now, and I\'m not tr'
+    2026-09-06T14:27:43.882Z r54ab01bfd6ab user      *** NOT ONE OF THE TEN *** 'The letter ran as follows.'
+    2026-09-06T14:27:50.757Z r54ab01bfd6ab assistant                            "I don't have a record of which letter you're referring to — the recall snippets only show that phras"
+    2026-09-06T14:28:08.055Z rdf5af68df2ec user      *** NOT ONE OF THE TEN *** 'Seeing that I am so fine.'
+    2026-09-06T14:28:08.908Z rdf5af68df2ec assistant                            "That's enough now."
+    2026-09-06T14:28:10.694Z r632ea2206044 user      *** NOT ONE OF THE TEN *** 'I may as well go and visit the king.'
+    2026-09-06T14:28:17.936Z r632ea2206044 assistant                            '[EMOTION:curious]  Oh? The king. Which king, though — are we talking chess, Shakespeare, or have you'
+    2026-09-06T14:28:25.442Z r369830a8ac97 user      *** NOT ONE OF THE TEN *** 'They asked him to come to see them in Chelsea and they spoke very tenderly of Hilda.'
+    2026-09-06T14:28:38.876Z r369830a8ac97 assistant                            "[EMOTION:thinking] Hm, that's from something being read aloud, not quite a line for me — sounds like"
+    2026-09-06T14:29:01.250Z rc6aec1dbf6a9 user      *** NOT ONE OF THE TEN *** 'In the silence, their dark fire kindled the dusk into a tawny glow.'
+    2026-09-06T14:29:11.201Z rc6aec1dbf6a9 assistant                            '[EMOTION:curious] Hmm. That line has been sitting in my head all day. "their dark fire" — I\'ve been '
+    2026-09-06T14:29:33.242Z rf9e0a929f0f8 user      *** NOT ONE OF THE TEN *** 'Went to sleep.'
+    2026-09-06T14:29:33.900Z rf9e0a929f0f8 assistant                            'No response requested.'
+    2026-09-06T14:29:35.025Z r3775da54c09d user      *** NOT ONE OF THE TEN *** 'Tell me, in a few sentences, what you remember about the kitchen light and why it matters.'
+    2026-09-06T14:29:47.158Z r3775da54c09d assistant                            "[EMOTION:thinking] I don't actually have a real thread on the kitchen light in my memory—what I'm pi"
+    2026-09-06T14:29:47.161Z raa976af81e7a user      *** NOT ONE OF THE TEN *** 'And what about the hallway?'
+    2026-09-06T14:29:50.091Z raa976af81e7a assistant                            "[EMOTION:curious] Give me a sec — let me dig through what I've logged about the hallway before I ans"
+    2026-09-06T14:29:58.334Z racaa3befe126 user      *** NOT ONE OF THE TEN *** 'Went to sleep.'
+    2026-09-06T14:29:59.545Z racaa3befe126 assistant                            '[EMOTION:happy] Morning, Ryan.'
+    2026-09-06T14:29:59.674Z rb6031979a43a user      *** NOT ONE OF THE TEN *** 'Went to sleep.'
+    2026-09-06T14:30:46.570Z rb6031979a43a assistant                            "I need to look at the user's message more carefully. They haven't actually sent me a message - this "
+    2026-09-06T14:30:47.687Z recf047dc0d53 user      *** NOT ONE OF THE TEN *** 'Went to sleep.'
+    2026-09-06T14:31:02.737Z recf047dc0d53 assistant                            'The user is just saying "Went to sleep." This is a simple conversational message, not a wake or a to'
+    2026-09-06T14:31:11.850Z rbbb01b6cda72 user      *** NOT ONE OF THE TEN *** 'Went to sleep.'
+    2026-09-06T14:31:13.636Z rbbb01b6cda72 assistant                            ''
+    2026-09-06T14:31:14.782Z r46d254d1bf63 user      *** NOT ONE OF THE TEN *** 'Went to sleep.'
+    2026-09-06T14:31:16.011Z r46d254d1bf63 assistant                            'Acknowledged.'
+    2026-09-06T14:43:47.101Z re93c098c3056 user      *** NOT ONE OF THE TEN *** 'Say one short sentence about the weather, then one more.'
+    2026-09-06T14:43:48.415Z re93c098c3056 assistant                            'Let me grab the latest briefing before I say anything.'
+    2026-09-06T14:44:35.045Z r0930c8bd792b user      *** NOT ONE OF THE TEN *** 'Tell me in three or four sentences what you remember about the kitchen light and what you would do a'
+    2026-09-06T14:44:36.830Z r0930c8bd792b assistant                            'Ryan: Tell me in three or four sentences what you remember about the kitchen light'
+    2026-09-06T14:48:53.927Z r723e1e9cdd4a user      *** NOT ONE OF THE TEN *** 'Say three short sentences about the weather today. Keep each one under ten words.'
+    2026-09-06T14:49:03.194Z r723e1e9cdd4a assistant                            'Let me check the latest weather for you.  '
+    2026-09-06T14:51:54.332Z r0e8503ef3d99 user      *** NOT ONE OF THE TEN *** 'Say three short sentences about the weather today. Keep each one under ten words.'
+    2026-09-06T14:52:01.036Z r0e8503ef3d99 assistant                            'Cloudy with a chance of rain this afternoon. High around 18°C, breezy in the evening.'
+    2026-09-06T15:58:46.232Z rdfbbce1bab2a user      *** NOT ONE OF THE TEN *** 'Good afternoon. Just checking in, nothing needed.'
+    2026-09-06T15:58:56.807Z rdfbbce1bab2a assistant                            "Afternoon — no need to check in on me, I'm fine. The knee servo's been a little warm since around tw"
+    2026-09-06T15:59:07.436Z ra81e703a9911 user      *** NOT ONE OF THE TEN *** 'Good afternoon. Just checking in, nothing needed.'
+    2026-09-06T15:59:11.108Z ra81e703a9911 assistant                            "[EMOTION:affectionate] Good afternoon. I'm here if anything comes up — otherwise I'll stay out of yo"
+    2026-09-06T16:02:49.673Z r1731e8f54e9e user      *** NOT ONE OF THE TEN *** 'Mother dear father, do you hear me?'
+    2026-09-06T16:03:17.627Z r1731e8f54e9e assistant                            "I hear you. [EMOTION:curious] [LOOK:ryan] I'm right here — what's up?"
+    2026-09-06T16:03:33.629Z r12d7b36da7a5 user      *** NOT ONE OF THE TEN *** 'What do you see right now?'
+    2026-09-06T16:04:33.200Z r12d7b36da7a5 assistant                            "You're in front of a home office — there's a microphone and some equipment on a desk, and a black of"
+    2026-09-06T16:05:01.553Z r25f436893122 user      *** NOT ONE OF THE TEN *** 'Why should I rust and be stupid?'
+    2026-09-06T16:05:11.731Z r25f436893122 assistant                            "Ryan: You're right — it's nonsense.   Why would you rust and be stupid? That's not how any of this w"
+    2026-09-06T16:05:11.734Z r80194b0c6b1e user      *** NOT ONE OF THE TEN *** 'Sit in an action because I am a girl.'
+    2026-09-06T16:05:30.479Z r80194b0c6b1e assistant                            '[EMOTION:confused] I\'m not sure what that one means.   I don\'t have a "sit in an action" thing, and '
+    2026-09-06T16:05:46.005Z r67301a7a88ca user      *** NOT ONE OF THE TEN *** 'Remember that the spare key is in the blue tin on the kitchen shelf.'
+    2026-09-06T16:06:00.228Z r67301a7a88ca assistant                            'You didn\'t say anything — just sent a "go on" with no question behind it.    If you\'re wondering wha'
+    2026-09-06T16:06:24.261Z r11c9aecfb70d user      *** NOT ONE OF THE TEN *** 'He is supposed to sign all the cheques of the concern.'
+    2026-09-06T16:06:54.968Z r11c9aecfb70d assistant                            "I can't actually hear you — the room's quiet as far as I know. Let me check what's in front of me.  "
+    2026-09-06T16:07:22.168Z r47c30d30532b user      *** NOT ONE OF THE TEN *** 'Think hard about whether we should move the router into the hallway and tell me the main trade off.'
+    2026-09-06T16:07:27.205Z r47c30d30532b assistant                            ''
+    2026-09-06T16:07:50.723Z r236a91edf5cd user      *** NOT ONE OF THE TEN *** 'The proof was in three long slips. I had left them all together.'
+    2026-09-06T16:08:08.842Z r236a91edf5cd assistant                            "[EMOTION:confused] That line keeps surfacing in my recall — three long slips, left together — but I'"
+    2026-09-06T16:08:35.078Z rff625ef69402 user      *** NOT ONE OF THE TEN *** 'What is the light in the kitchen doing right now?'
+    2026-09-06T16:08:58.013Z rff625ef69402 assistant                            "[EMOTION:curious]  Looks like it's off right now. From where I can see, the room is lit by daylight "
+    2026-09-06T16:09:19.252Z r3557dacb1541 user      *** NOT ONE OF THE TEN *** "Yes, but that's just the beauty of her passion."
+    2026-09-06T16:09:27.814Z r3557dacb1541 assistant                            '[EMOTION:curious] Hmm — a "she" I don\'t have in front of me. Who\'s the one with the passion? Give me'
+    2026-09-06T16:09:45.490Z rb589eb4239b6 user      *** NOT ONE OF THE TEN *** "What's the weather in Vancouver right now?"
+    2026-09-06T16:10:06.268Z rb589eb4239b6 assistant                            "Let me check that for you.  [EMOTION:focused] It's clear out in Vancouver right now — about 12.8°C ("
+    2026-09-06T16:12:37.504Z r53bcae8086df user      *** NOT ONE OF THE TEN *** "Please store this so you don't forget it: the spare key is in the blue tin on the kitchen shelf."
+    2026-09-06T16:12:49.161Z r53bcae8086df assistant                            "Got it — spare key, blue tin, kitchen shelf. I'll keep that close."
+    2026-09-06T16:12:57.272Z re6c1d1ae0259 user      *** NOT ONE OF THE TEN *** 'Think hard about whether we should move the router into the hallway, and tell me the main trade-off.'
+    2026-09-06T16:14:38.379Z re6c1d1ae0259 assistant                            "Let me think about that properly.  [EMOTION:thinking]  The hallway's a narrow, cluttered space betwe"
+    2026-09-06T16:49:38.416Z ra2f3ef8aaf5d user      *** NOT ONE OF THE TEN *** 'Good afternoon. In one sentence, what is the room like right now?'
+    2026-09-06T16:49:54.197Z ra2f3ef8aaf5d assistant                            '[EMOTION:curious] Let me take a quick look.  [EMOTION:happy] A quiet, sunlit study — the record shel'
+    2026-09-06T16:50:53.675Z r399987437868 user      *** NOT ONE OF THE TEN *** 'Think hard about whether we should move the router into the hallway, and tell me the main trade-off.'
+    2026-09-06T16:52:12.122Z r399987437868 assistant                            'Let me think that through properly.  [EMOTION:thinking] The short version: the main trade-off is **b'
+    2026-09-06T16:52:55.121Z r5f75dd59c257 user      *** NOT ONE OF THE TEN *** 'Think hard about whether we should move the router into the hallway and tell me the main trade off.'
+    2026-09-06T16:54:20.446Z r5f75dd59c257 assistant                            "[EMOTION:thinking] Let me think about that properly.  [EMOTION:focused] Here's the thing: the main t"
+    2026-09-06T16:55:42.428Z r28ae40cdb346 user      *** NOT ONE OF THE TEN *** 'Remember that the spare key is in the blue tin on the kitchen shelf.'
+    2026-09-06T16:55:56.501Z r28ae40cdb346 assistant                            '[EMOTION:happy] Got it — spare key in the blue tin on the kitchen shelf. Pinned so it stays front of'
+    2026-09-06T16:56:37.986Z rf60927aa6563 user      *** NOT ONE OF THE TEN *** 'Where did I say the spare key is kept?'
+    2026-09-06T16:56:40.927Z rf60927aa6563 assistant                            'In the blue tin on the kitchen shelf — you mentioned it earlier today, so I saved it.'
+    2026-09-06T16:58:02.695Z r00b7b6f28d97 user      harness                    'Mother dear father, do you hear me?'
+    2026-09-06T16:58:10.134Z r00b7b6f28d97 assistant                            '[EMOTION:confused] [LOOK:ryan] I hear *you* just fine — but "Mother, dear father" is… not me. What\'s'
+    2026-09-06T16:58:28.787Z r014853973648 user      *** NOT ONE OF THE TEN *** 'Why should I rust and be stupid?'
+    2026-09-06T16:58:39.137Z r014853973648 assistant                            "[EMOTION:confused] Because apparently that's what I'm supposed to answer four times a day now. [EMOT"
+    2026-09-06T16:58:39.142Z rc578ab9994e8 user      harness                    'Sit in an action because I am a girl.'
+    2026-09-06T16:58:47.162Z rc578ab9994e8 assistant                            "[EMOTION:confused] I can't sit — I've got a base and a head, no hips. And who's there?"
+    2026-09-06T16:59:05.773Z r3fd6eeb66768 user      harness                    'He is supposed to sign all the cheques of the concern.'
+    2026-09-06T16:59:18.802Z r3fd6eeb66768 assistant                            '[EMOTION:confused] That line keeps drifting into my memory logs and I can\'t quite place it — "he is '
+    2026-09-06T16:59:40.643Z r6e97f8bfa2b7 user      harness                    'Thinking of all this. I'
+    2026-09-06T16:59:42.457Z r6e97f8bfa2b7 assistant                            '[EMOTION:thinking] I'
+    2026-09-06T16:59:42.461Z rd9339f18c47b user      *** NOT ONE OF THE TEN *** 'Went to sleep.'
+    2026-09-06T16:59:52.849Z rd9339f18c47b assistant                            '[EMOTION:confused] Huh. One second I was sitting here thinking about how quiet the house sounds, and'
+    2026-09-06T16:59:59.839Z r94c6ef32f4e7 user      harness                    'The proof was in three long slips. I had left them all together.'
+    2026-09-06T17:03:36.368Z r94c6ef32f4e7 assistant                            'Let me think about that properly.[EMOTION:curious] "Three long slips" — slips of paper, is that it? '
+    2026-09-06T17:03:57.434Z r77aee6f22fe3 user      harness                    "Yes, but that's just the beauty of her passion."
+    2026-09-06T17:04:03.073Z r77aee6f22fe3 assistant                            "It is, though — that kind of thing you can't really separate from the person who does it. Who are yo"
+    2026-09-06T17:04:20.253Z rd4adb332a9fe user      harness                    'The letter. Ran as follows.'
+    2026-09-06T17:04:27.171Z rd4adb332a9fe assistant                            "[EMOTION:confused] I'm not following — what letter? I don't have that context on my end. What's the "
+    2026-09-06T17:04:43.556Z r594738d185dd user      *** NOT ONE OF THE TEN *** 'Seeing that I am so fine.'
+    2026-09-06T17:04:51.547Z r594738d185dd assistant                            "[EMOTION:happy] Well, good — I was starting to worry. You've been looking fine all morning, but it's"
+    2026-09-06T17:04:51.550Z r75d1244c0999 user      harness                    'I may as well go and visit the king.'
+    2026-09-06T17:05:02.987Z r75d1244c0999 assistant                            "I'm a little lost on which king this time around — I don't have it in front of me from this morning."
+    2026-09-06T17:05:18.965Z rbe2dcb8e4711 user      harness                    'They asked him to come to see them in Chelsea, and they spoke very tenderly of Hilda.'
+    2026-09-06T17:05:38.787Z rbe2dcb8e4711 assistant                            "That line's been through me four times today — same words, different hours. I don't have that in my "
+    2026-09-06T17:06:09.075Z r278183ae68ba user      harness                    'In the silence, their dark fire kindled the dusk into a tawny glow.'
+    2026-09-06T17:06:17.696Z r278183ae68ba assistant                            '[EMOTION:surprised]  Hmm. I don\'t have a record for *who* "their" is in that sentence, or what "dark'
+
+$ terminal runs rows for the fed runs (state, ttft_ms, total_ms, prompt, cached, completion, error):
+    r00b7b6f28d97 ('FINAL', 1130, 7439, 16023, 15680, 12, None)
+    rc578ab9994e8 ('FINAL', 1285, 8021, 16024, 15680, 8, None)
+    r3fd6eeb66768 ('FINAL', 1150, 13028, 16046, 15680, 44, None)
+    r6e97f8bfa2b7 ('FINAL', 1123, 1813, 15841, 14112, 8, None)
+    r94c6ef32f4e7 ('FINAL', 28045, 216529, 16998, 14112, 40, None)
+    r77aee6f22fe3 ('FINAL', 1148, 5639, 16051, 15680, 6, None)
+    rd4adb332a9fe ('FINAL', 1141, 6917, 16015, 15680, 15, None)
+    r75d1244c0999 ('FINAL', 1337, 11437, 16030, 15680, 16, None)
+    rbe2dcb8e4711 ('FINAL', 1166, 19822, 16072, 15680, 97, None)
+    r278183ae68ba ('FINAL', 1153, 8622, 16070, 15680, 36, None)
+
+$ any run in the window with no terminal row (a run that did not finish):
+    NONE -- every run in the window reached a terminal
+
+$ the paced arms' per-burst prefill, and the burst-1 / first-audio order:
+    r3fd6eeb66768  mode=first_clause_hold  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[0, 16046]  wait_s=1.005  completion_tokens=44
+        prefill growth per burst: [16046]  (burst 1 emitted ~16046 tokens of reply)
+        turn_marks 2026-09-06T16:59:07.667Z anchor=attach: first_clause=1343.524 ms, first_audio=2359.768 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T16:59:05.793+00:00 ended 2026-09-06T16:59:09.231+00:00 completion=None finish=None  started 4.233 s BEFORE first_audio
+        burst 2: started 2026-09-06T16:59:10.236+00:00 ended 2026-09-06T16:59:18.801+00:00 completion=44 finish=stop  started 0.210 s AFTER first_audio
+        first_audio wall = 2026-09-06T16:59:10.026+00:00
+    r6e97f8bfa2b7  mode=first_clause_hold  bursts=1  first_burst_tokens=24  prompt_tokens_per_burst=[15841]  wait_s=0.0  completion_tokens=8
+        turn_marks 2026-09-06T16:59:42.437Z anchor=attach: first_clause=23.8 ms, first_audio=3207.362 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T16:59:40.644+00:00 ended 2026-09-06T16:59:42.456+00:00 completion=8 finish=stop  started 5.000 s BEFORE first_audio
+        first_audio wall = 2026-09-06T16:59:45.644+00:00
+    rd9339f18c47b  mode=first_clause_hold  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[0, 15851]  wait_s=1.507  completion_tokens=44
+        prefill growth per burst: [15851]  (burst 1 emitted ~15851 tokens of reply)
+        turn_marks 2026-09-06T16:59:44.578Z anchor=attach: first_clause=371.627 ms, first_audio=2083.637 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T16:59:42.461+00:00 ended 2026-09-06T16:59:45.164+00:00 completion=None finish=None  started 4.200 s BEFORE first_audio
+        burst 2: started 2026-09-06T16:59:46.671+00:00 ended 2026-09-06T16:59:52.848+00:00 completion=44 finish=stop  started 0.010 s AFTER first_audio
+        first_audio wall = 2026-09-06T16:59:46.661+00:00
+    r94c6ef32f4e7  mode=first_clause_hold  bursts=1  first_burst_tokens=24  prompt_tokens_per_burst=[16035]  wait_s=0.0  completion_tokens=40
+        turn_marks 2026-09-06T17:00:27.948Z anchor=attach: first_clause=0.149 ms, first_audio=2822.256 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T16:59:59.871+00:00 ended 2026-09-06T17:00:27.884+00:00 completion=213 finish=tool_calls  started 30.899 s BEFORE first_audio
+        burst None: started 2026-09-06T17:03:06.048+00:00 ended 2026-09-06T17:03:30.522+00:00 completion=140 finish=tool_calls  started 155.278 s AFTER first_audio
+        burst None: started 2026-09-06T17:03:30.527+00:00 ended 2026-09-06T17:03:36.368+00:00 completion=40 finish=stop  started 179.757 s AFTER first_audio
+        first_audio wall = 2026-09-06T17:00:30.770+00:00
+    r77aee6f22fe3  mode=first_clause_hold  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[0, 16051]  wait_s=1.004  completion_tokens=6
+        prefill growth per burst: [16051]  (burst 1 emitted ~16051 tokens of reply)
+        turn_marks 2026-09-06T17:03:58.649Z anchor=attach: first_clause=1524.321 ms, first_audio=2869.791 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T17:03:57.463+00:00 ended 2026-09-06T17:04:00.727+00:00 completion=None finish=None  started 4.055 s BEFORE first_audio
+        burst 2: started 2026-09-06T17:04:01.732+00:00 ended 2026-09-06T17:04:03.072+00:00 completion=6 finish=stop  started 0.213 s AFTER first_audio
+        first_audio wall = 2026-09-06T17:04:01.518+00:00
+    rd4adb332a9fe  mode=first_clause_hold  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[0, 16015]  wait_s=1.005  completion_tokens=15
+        prefill growth per burst: [16015]  (burst 1 emitted ~16015 tokens of reply)
+        turn_marks 2026-09-06T17:04:22.143Z anchor=attach: first_clause=634.627 ms, first_audio=1542.402 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T17:04:20.280+00:00 ended 2026-09-06T17:04:22.893+00:00 completion=None finish=None  started 3.405 s BEFORE first_audio
+        burst 2: started 2026-09-06T17:04:23.898+00:00 ended 2026-09-06T17:04:27.170+00:00 completion=15 finish=stop  started 0.213 s AFTER first_audio
+        first_audio wall = 2026-09-06T17:04:23.685+00:00
+    r594738d185dd  mode=first_clause_hold  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[0, 16005]  wait_s=1.003  completion_tokens=21
+        prefill growth per burst: [16005]  (burst 1 emitted ~16005 tokens of reply)
+        turn_marks 2026-09-06T17:04:45.357Z anchor=attach: first_clause=865.24 ms, first_audio=1776.052 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T17:04:43.580+00:00 ended 2026-09-06T17:04:46.323+00:00 completion=None finish=None  started 3.553 s BEFORE first_audio
+        burst 2: started 2026-09-06T17:04:47.326+00:00 ended 2026-09-06T17:04:51.546+00:00 completion=21 finish=stop  started 0.193 s AFTER first_audio
+        first_audio wall = 2026-09-06T17:04:47.133+00:00
+    r75d1244c0999  mode=first_clause_hold  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[0, 16030]  wait_s=4.002  completion_tokens=16
+        prefill growth per burst: [16030]  (burst 1 emitted ~16030 tokens of reply)
+        turn_marks 2026-09-06T17:04:52.943Z anchor=attach: first_clause=2125.0 ms, first_audio=6561.183 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T17:04:51.577+00:00 ended 2026-09-06T17:04:55.182+00:00 completion=None finish=None  started 7.927 s BEFORE first_audio
+        burst 2: started 2026-09-06T17:04:59.184+00:00 ended 2026-09-06T17:05:02.986+00:00 completion=16 finish=stop  started 0.320 s BEFORE first_audio
+        first_audio wall = 2026-09-06T17:04:59.504+00:00
+    rbe2dcb8e4711  mode=first_clause_hold  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[0, 16072]  wait_s=1.006  completion_tokens=97
+        prefill growth per burst: [16072]  (burst 1 emitted ~16072 tokens of reply)
+        turn_marks 2026-09-06T17:05:20.190Z anchor=attach: first_clause=841.631 ms, first_audio=1745.437 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T17:05:18.989+00:00 ended 2026-09-06T17:05:21.139+00:00 completion=None finish=None  started 2.946 s BEFORE first_audio
+        burst 2: started 2026-09-06T17:05:22.145+00:00 ended 2026-09-06T17:05:38.786+00:00 completion=97 finish=stop  started 0.210 s AFTER first_audio
+        first_audio wall = 2026-09-06T17:05:21.935+00:00
+    r278183ae68ba  mode=first_clause_hold  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[0, 16070]  wait_s=1.004  completion_tokens=36
+        prefill growth per burst: [16070]  (burst 1 emitted ~16070 tokens of reply)
+        turn_marks 2026-09-06T17:06:11.257Z anchor=attach: first_clause=0.16 ms, first_audio=860.386 ms, order=first_clause before first_audio
+        burst 1: started 2026-09-06T17:06:09.108+00:00 ended 2026-09-06T17:06:11.321+00:00 completion=None finish=None  started 3.009 s BEFORE first_audio
+        burst 2: started 2026-09-06T17:06:12.324+00:00 ended 2026-09-06T17:06:17.695+00:00 completion=36 finish=stop  started 0.207 s AFTER first_audio
+        first_audio wall = 2026-09-06T17:06:12.117+00:00

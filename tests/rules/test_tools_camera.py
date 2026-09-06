@@ -122,12 +122,12 @@ async def test_one_frame_is_fetched_downscaled_and_described():
     assert "1920x1080 -> 640x360" in result["frame"]
 
 
-async def test_the_frame_reaches_tier_a_as_one_image_part_at_priority_zero():
+async def test_the_frame_reaches_the_tier_as_one_image_part_at_priority_zero():
     gateway = ScriptedGateway()
     tool, cfg = build(transport_for(httpx.Response(200, content=jpeg())))
     await run(tool, {}, gateway)
     req = gateway.requests[0]
-    assert req.tier == "a"
+    assert req.tier == "b"
     assert req.priority == 0
     assert req.thinking is False
     assert req.deadline_s == cfg.camera_deadline_s
@@ -145,6 +145,126 @@ async def test_the_question_argument_becomes_the_prompt_and_the_default_fills_in
     assert gateway.requests[0].messages[1]["content"][0]["text"] == "is the lamp on?"
     await run(tool, {}, gateway)
     assert gateway.requests[1].messages[1]["content"][0]["text"] == camera_tool.DEFAULT_QUESTION
+
+
+# --------------------------------------------------------------------------
+# the tier policy (task 12, closing addition 2)
+# --------------------------------------------------------------------------
+
+
+async def test_the_default_look_goes_to_tier_b():
+    """The decision, verbatim: "the camera tool runs on Tier B by default,
+    which is a vision model and is the tier the plan gives the scene gist
+    (REWRITE-PLAN 6.4)" -- `REWRITE-PLAN.md:637`, "Scene gist and enrichment
+    on Tier B, as today"."""
+    assert ToolsConfig.from_env({}).camera_tier == "b"
+    gateway = ScriptedGateway()
+    tool, _ = build(transport_for(httpx.Response(200, content=jpeg())))
+    result = await run(tool, {}, gateway)
+    assert gateway.requests[0].tier == "b"
+    assert result["tier"] == "b"
+    assert "on tier b" in result["frame"]
+
+
+async def test_detail_true_is_the_only_thing_that_routes_to_tier_a():
+    """"Tier A vision only when the tool is called with a detail flag the
+    prompt reserves for explicit requests."
+
+    A literal `true` and nothing else: the model writes `"detail": "false"`
+    and `"detail": 0` often enough that a truthy test would route half the
+    ordinary looks to the tier this policy exists to keep them off.
+    """
+    gateway = ScriptedGateway()
+    tool, _ = build(transport_for(httpx.Response(200, content=jpeg())))
+    assert (await run(tool, {"detail": True}, gateway))["tier"] == "a"
+    for not_detail in ({}, {"detail": False}, {"detail": "true"}, {"detail": 1},
+                       {"detail": None}, {"detail": "false"}):
+        assert (await run(tool, not_detail, gateway))["tier"] == "b", not_detail
+    assert [r.tier for r in gateway.requests] == ["a", "b", "b", "b", "b", "b", "b"]
+
+
+async def test_both_tiers_are_knobs_and_a_bad_value_is_the_default():
+    """`BRAIN_CAMERA_TIER` / `BRAIN_CAMERA_DETAIL_TIER`. A typo would send
+    every look at a tier `GatewayConfig.for_tier` has no config for, so it is
+    refused at the knob rather than at the call."""
+    assert ToolsConfig.from_env({"BRAIN_CAMERA_TIER": "a"}).camera_tier == "a"
+    assert ToolsConfig.from_env({"BRAIN_CAMERA_TIER": " B "}).camera_tier == "b"
+    assert ToolsConfig.from_env({"BRAIN_CAMERA_TIER": "tier-b"}).camera_tier == "b"
+    assert ToolsConfig.from_env({"BRAIN_CAMERA_DETAIL_TIER": "b"}).camera_detail_tier == "b"
+    gateway = ScriptedGateway()
+    tool, _ = build(transport_for(httpx.Response(200, content=jpeg())),
+                    camera_tier="a", camera_detail_tier="b")
+    assert (await run(tool, {}, gateway))["tier"] == "a"
+    assert (await run(tool, {"detail": True}, gateway))["tier"] == "b"
+
+
+async def test_the_request_shape_is_the_same_on_either_tier():
+    """`gateway._body` does not branch on `tier` at all, so the only thing
+    `detail` changes is where the identical request is posted. Asserted here
+    against the messages the tool builds, because that is what the tool
+    controls."""
+    gateway = ScriptedGateway()
+    tool, cfg = build(transport_for(httpx.Response(200, content=jpeg())))
+    await run(tool, {"question": "what is on the desk?"}, gateway)
+    await run(tool, {"question": "what is on the desk?", "detail": True}, gateway)
+    b, a = gateway.requests
+    assert (b.tier, a.tier) == ("b", "a")
+    assert b.messages == a.messages
+    assert count_images(b.messages) == count_images(a.messages) == 1
+    for req in (b, a):
+        assert req.priority == 0
+        assert req.thinking is False
+        assert req.deadline_s == cfg.camera_deadline_s
+        assert req.max_tokens == cfg.camera_max_tokens
+    assert a.tags["detail"] == "1" and b.tags["detail"] == "0"
+
+
+async def test_detail_is_an_optional_boolean_in_the_schema():
+    tool, _ = build(transport_for(httpx.Response(200, content=jpeg())))
+    detail = tool.parameters["properties"]["detail"]
+    assert detail["type"] == "boolean"
+    assert "detail" not in tool.parameters["required"]
+    assert tool.parameters["additionalProperties"] is False
+    # and the schema still renders into an OpenAI function definition whole
+    assert tool.spec()["function"]["parameters"]["properties"]["detail"] == detail
+
+
+async def test_the_description_carries_the_decisions_two_conditions_and_its_ban():
+    """The decision: "The tool description says the camera is for when the
+    user asks about what is visible or the room block is older than the
+    freshness window, never to decorate an answer."
+
+    The freshness window is `blocks.ROOM_FRESH_S`, 360 s, and the description
+    names the number rather than gesturing at it -- the model can see the
+    window has passed, because past it its own `Room model (live)` block says
+    so in those words.
+    """
+    from brain.context.blocks import ROOM_FRESH_S
+
+    tool, _ = build(transport_for(httpx.Response(200, content=jpeg())))
+    text = tool.description.lower()
+    assert "asks about what is visible" in text
+    assert "room model" in text and "stale" in text
+    assert str(int(ROOM_FRESH_S)) in tool.description, "name the freshness window"
+    assert "decorate an answer" in text
+    assert "detail=true" in text
+
+
+async def test_the_camera_is_announced_before_it_runs():
+    """Closing addition 3: `expected_s` over `SLOW_TOOL_S`, so the engine
+    speaks a line if the model gave none. Part C measured the describe call at
+    6.7-14.2 s live."""
+    from brain.tools import SLOW_TOOL_S
+
+    tool, _ = build(transport_for(httpx.Response(200, content=jpeg())))
+    assert tool.expected_s > SLOW_TOOL_S
+    assert tool.announced is True
+    assert tool.spoken_placeholder == "Let me take a look."
+
+
+# --------------------------------------------------------------------------
+# the fetch
+# --------------------------------------------------------------------------
 
 
 async def test_the_bearer_is_sent_when_there_is_one_and_the_method_is_get():

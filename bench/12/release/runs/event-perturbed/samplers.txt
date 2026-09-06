@@ -1,0 +1,4 @@
+# arm B samplers, started 2026-09-06T17:09Z, each stopped by the PID recorded here
+fixture_keepalive.sh  pid 861594
+gpu_sample.sh         pid 861595
+metrics_sample.sh     pid 861596

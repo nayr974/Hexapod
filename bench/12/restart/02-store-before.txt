@@ -1,0 +1,27 @@
+# read-only sqlite on the live store, before the restart
+$ date -u -> 2026-09-06T16:48:51Z
+$ sqlite3 "file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro"
+state columns: ['id', 'key', 'ts', 'updated_at', 'writer', 'json']
+state schema_version row: (1, 'schema_version', '2026-09-06T04:53:18.668Z', '2026-09-06T16:08:33.825Z', 'brain.store.migrate', '5')
+user_version: 0
+schema_migrations: [1, 2, 4, 5]
+ledger count/min/max id: (1086, 1, 1086)
+runs count: 480
+turns count: 326
+ledger source counts: [('model_gateway', 562), ('gateway', 514), ('scheduler', 6), ('integration', 4)]
+ledger source CHECK: source TEXT NOT NULL CHECK (source IN (
+               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration',
+               'memory', 'mood', 'soma', 'appraiser', 'becoming'))
+
+# what the restart at 16:49:15Z added to the ledger (ids 1087-1093), read-only
+  1087 2026-09-06T16:49:17.566Z model_gateway {"ts": "2026-09-06T16:49:17.566+00:00", "method": "stream_turn", "tier": "a", "priority": 0, "prefix_id": null, "deadline_s": 120.0, "ttft_ms": 919.27
+  1088 2026-09-06T16:49:18.564Z integration {"integration": "home_assistant", "reachable": false, "was": null, "detail": "HA_URL, HA_TOKEN missing from /home/ryan/.config/hexapod/integrations.en
+  1089 2026-09-06T16:49:19.062Z integration {"integration": "roon", "reachable": false, "was": null, "detail": "ROON_CORE missing from /home/ryan/.config/hexapod/integrations.env", "last_error":
+  1090 2026-09-06T16:49:19.564Z integration {"integration": "briefing", "reachable": false, "was": null, "detail": "no sources configured", "last_error": null, "family": null, "probes": 1, "at":
+  1091 2026-09-06T16:49:38.415Z gateway {"kind": "gate", "session_id": "restart-probe", "speaker": null, "trigger": "voice", "admit": true, "gate": "presence:daemon-stale rest:awake floor:so
+  1092 2026-09-06T16:49:38.425Z model_gateway {"ts": "2026-09-06T16:49:38.425+00:00", "method": "embed", "tier": "embed", "priority": 1, "prefix_id": null, "deadline_s": null, "ttft_ms": null, "to
+  1093 2026-09-06T16:49:38.435Z model_gateway {"ts": "2026-09-06T16:49:38.435+00:00", "method": "embed", "tier": "embed", "priority": 0, "prefix_id": null, "deadline_s": 0.4, "ttft_ms": null, "tot
+
+# schema after the restart
+state.schema_version: ('5',)
+schema_migrations: [1, 2, 4, 5]

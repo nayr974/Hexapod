@@ -29,7 +29,9 @@ Layout:
                  `build_registry` (`tools/__init__.py:16-25`) without the
                  router. Returns the family names it registered.
 * `camera.py`    one frame on demand, downscaled to 640 px, described by
-                 Tier A; the tool returns the description.
+                 **Tier B** -- the vision model the plan gives the scene gist
+                 (`REWRITE-PLAN.md:637`) -- or by Tier A when the call asks
+                 for `detail`. The tool returns the description.
 * `deep_think.py` one Tier A call with thinking on, priority 0, a deadline
                  from a knob, behind the model's own spoken placeholder.
 * `memory.py`    `remember_fact`, `mark_moment`, `note_curiosity`: the
@@ -48,7 +50,9 @@ from .config import CORE_FAMILIES, ToolsConfig
 from .families import build_core_families, register_core_families
 from .registry import (
     DEFAULT_FAMILY,
+    DEFAULT_PLACEHOLDER,
     DEFAULT_TOOL_TIMEOUT_S,
+    SLOW_TOOL_S,
     UNKNOWN_TOOL,
     Executor,
     Tool,
@@ -62,7 +66,9 @@ from .registry import (
 __all__ = [
     "CORE_FAMILIES",
     "DEFAULT_FAMILY",
+    "DEFAULT_PLACEHOLDER",
     "DEFAULT_TOOL_TIMEOUT_S",
+    "SLOW_TOOL_S",
     "UNKNOWN_TOOL",
     "Executor",
     "Tool",

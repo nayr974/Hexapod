@@ -1,0 +1,19 @@
+================================================================================================
+poll
+run             deltas gap>0.5 gap>1.0  max gap  hold_s ttft2 s predicted  err ms under chunks  slow joined
+r00b7b6f28d97       24       1       1     1.57   1.004   0.561     1.565      +4     1    526    16    yes
+r014853973648       39       1       1     2.42       -   0.564         -       -     1    644    20     no
+rc578ab9994e8       22       1       1     1.81   1.255   0.563     1.818      -3     2    408    81    yes
+r3fd6eeb66768       60       1       1     1.58   1.005   0.572     1.577      +1     0    938    38    yes
+rd9339f18c47b       43       2       2     2.00   1.507   0.477     1.984     +15     4    766    24     no
+r94c6ef32f4e7       72       2       2   160.53   0.000   1.582     1.582 +158949     6   1140    36    yes
+r77aee6f22fe3       27       1       1     1.57   1.004   0.571     1.575      -3     1    404    13    yes
+rd4adb332a9fe       23       1       1     1.55   1.005   0.551     1.556      -2     1    426    13    yes
+r594738d185dd       28       1       1     1.57   1.003   0.562     1.565      +1     2    544    17     no
+r75d1244c0999       28       1       1     4.58   4.002   0.577     4.579      +2     3    412    82    yes
+rbe2dcb8e4711      107       1       1     1.66   1.006   0.652     1.658      -2     5   1393   167    yes
+r278183ae68ba       38       1       1     1.61   1.004   0.597     1.601      +6     3    562    17    yes
+
+  drought == hold_s + ttft2 on 11 aborted request(s): |error| max 158949 ms, median +1 ms
+  the 10 JOINED turns: 9 repl(y|ies), underruns 22 over 6209 chunks = 0.354 per 100; slow 463 = 7.46 %
+  the split halves: 3 repl(y|ies), underruns 7 over 1954 chunks = 0.358 per 100; slow 61 = 3.12 %

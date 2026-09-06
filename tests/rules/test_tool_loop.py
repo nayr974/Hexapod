@@ -26,10 +26,13 @@ import pytest
 from brain.gateway import TextDelta, TierUnavailable, ToolCallDelta, UsageDelta
 from brain.store import Store
 from brain.tools import (
+    DEFAULT_PLACEHOLDER,
+    SLOW_TOOL_S,
     Tool,
     ToolContext,
     ToolRegistry,
     parse_arguments,
+    register_core_families,
 )
 from brain.turn import MAX_TOOL_ITERATIONS, ManualClock, RunEngine, Turn
 from brain.turn.pacing import MODE_FIRST_CLAUSE_HOLD, PacingConfig, SpeechProgress
@@ -146,6 +149,18 @@ async def run_turn(engine, text_in: str = "do the thing") -> str:
 
 def rows(store, table):
     return store.query(table, order="id asc")
+
+
+def pacing_rows(store) -> list[dict]:
+    """`engine._record_pacing`'s rows, oldest first
+    (`tests/rules/test_decode_pacing.py:_pacing_rows`, same query)."""
+    return [
+        json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]
+        for r in rows(store, "ledger")
+        if r["source"] == "gateway"
+        and (json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]).get("event")
+        == "decode_pacing"
+    ]
 
 
 def tool_loop_rows(store):
@@ -761,10 +776,19 @@ async def test_the_hold_mode_without_tools_is_unchanged(store, clock):
 # --------------------------------------------------------------------------
 
 
-def slow_tool(rounds, *, name: str = "ponder", placeholder: str = "", **kwargs):
-    """A tool that waits on each event in `rounds`, ticking `ctx.progress`."""
+def slow_tool(rounds, *, name: str = "ponder", placeholder: str = "",
+              expected_s: float = 0.0, on_call=None, **kwargs):
+    """A tool that waits on each event in `rounds`, ticking `ctx.progress`.
+
+    `expected_s` is the announce rule's input (task 12, closing addition 3):
+    over `SLOW_TOOL_S` the engine speaks a line for it. `on_call` is a hook
+    run when the executor starts, which is how the hold test stands in for the
+    voice session marking the placeholder's first audio.
+    """
 
     async def ponder(args, ctx):
+        if on_call is not None:
+            on_call()
         for gate in rounds:
             await gate.wait()
             ctx.progress()
@@ -779,6 +803,7 @@ def slow_tool(rounds, *, name: str = "ponder", placeholder: str = "", **kwargs):
                 executor=ponder,
                 timeout_s=kwargs.get("timeout_s", 5.0),
                 family="demo",
+                expected_s=expected_s,
                 placeholder=placeholder,
             )
         ]
@@ -873,14 +898,191 @@ async def test_the_models_own_lead_keeps_the_backstop_quiet(store, clock):
     assert [d["text"] for d in sink.of("assistant_delta")] == ["One moment.", " Steel."]
 
 
-async def test_a_tool_with_no_placeholder_speaks_nothing(store, clock):
-    """Only a tool that declares itself slow has one; `camera` and the memory
-    writes do not, and an engine that invented a line for them would be
-    narrating every call."""
+async def test_a_fast_tool_speaks_nothing(store, clock):
+    """The three memory writes are one local SQLite insert each and are not
+    announced -- `prompts/TOOLS.md` says so in the same words ("Skip it for
+    the instant ones") -- and an engine that invented a line for them would be
+    narrating its own bookkeeping."""
     gateway = ScriptedGateway([[call("look", "{}", "c1")], text("The light is on.")])
     engine, sink = make_engine(store, gateway, clock, echo_registry())
+    assert echo_registry().get("look").announced is False
     await run_turn(engine)
     assert [d["text"] for d in sink.of("assistant_delta")] == ["The light is on."]
+
+
+async def test_expected_s_over_one_second_is_what_earns_a_placeholder(store, clock):
+    """**Task 12, closing addition 3, the whole rule.** The decision: "any
+    tool whose expected time exceeds one second (camera, deep_think, web) gets
+    the spoken placeholder from the rules before it runs".
+
+    So the registry decides by `expected_s`, not by whether someone remembered
+    to write a line: a slow tool that declares none gets `DEFAULT_PLACEHOLDER`
+    rather than silence, and a tool under the threshold gets nothing whatever
+    it declares. `SLOW_TOOL_S` is 1.0 because that is the number
+    `docs/rules/tools.md` line 79 carries from
+    `workspace-engines/AGENTS.md:162` -- "Before any tool call that may take
+    more than ~1s ... always emit one short line of visible text first".
+    """
+    registry = slow_tool([], expected_s=2.0)
+    assert SLOW_TOOL_S == 1.0
+    assert registry.get("ponder").spoken_placeholder == DEFAULT_PLACEHOLDER
+    gateway = ScriptedGateway([[call("ponder", "{}", "c1")], text("Steel.")])
+    engine, sink = make_engine(store, gateway, clock, registry)
+    await run_turn(engine)
+    assert [d["text"] for d in sink.of("assistant_delta")] == [
+        DEFAULT_PLACEHOLDER, "Steel."]
+
+
+async def test_a_tool_under_the_threshold_is_never_announced(store, clock):
+    """Exactly one second is not "more than about a second"."""
+    registry = slow_tool([], expected_s=SLOW_TOOL_S)
+    assert registry.get("ponder").announced is False
+    assert registry.get("ponder").spoken_placeholder == ""
+    gateway = ScriptedGateway([[call("ponder", "{}", "c1")], text("Steel.")])
+    engine, sink = make_engine(store, gateway, clock, registry)
+    await run_turn(engine)
+    assert [d["text"] for d in sink.of("assistant_delta")] == ["Steel."]
+
+
+async def test_the_four_slow_core_tools_are_the_announced_ones(store, clock):
+    """The decision names them -- camera, deep_think, web -- and
+    `prompts/TOOLS.md` names the same four to the model. This asserts the two
+    lists against the real registry rather than against a copy of either.
+    """
+    registry = ToolRegistry()
+    register_core_families(registry, store=object(), gateway=object(), config=None)
+    announced = sorted(t.name for t in registry if t.announced)
+    assert announced == ["camera", "deep_think", "web_fetch", "web_search"]
+    quiet = sorted(t.name for t in registry if not t.announced)
+    assert quiet == ["mark_moment", "note_curiosity", "remember_fact"]
+    # every announced tool says something, and no two of the four say the
+    # same thing back to back on different tools
+    lines = [registry.get(name).spoken_placeholder for name in announced]
+    assert all(lines) and len(set(lines)) == len(lines)
+
+
+async def test_a_registry_whose_tools_predate_the_rule_gets_silence(store, clock):
+    """`_placeholder_for` reads through `getattr`: the registry is a protocol
+    here, not a class, and an older tree's `Tool` has neither
+    `spoken_placeholder` nor `expected_s`."""
+
+    class Ancient:
+        name = "look"
+
+    class Registry(ToolRegistry):
+        def get(self, name):
+            return Ancient()
+
+    registry = Registry([tool("look", lambda a, c: None)])
+    gateway = ScriptedGateway([[call("look", "{}", "c1")], text("done")])
+    engine, sink = make_engine(store, gateway, clock, registry)
+    await run_turn(engine)
+    assert [d["text"] for d in sink.of("assistant_delta")] == ["done"]
+
+
+async def test_the_placeholder_goes_out_as_an_ordinary_reply_delta(store, clock):
+    """**The hold interaction, first half** (task 12, closing addition 3).
+
+    `first_clause_hold` waits on `SpeechProgress.first_audio_sent`, which the
+    voice session sets where it marks `first_audio` -- the `audio.start` that
+    precedes the first PCM frame (`gateway_voice/session.py:_begin_audio`).
+    Nothing in that path knows what a placeholder is: the session speaks
+    whatever arrives as an `assistant_delta` for the run
+    (`session.py:940-942`, `_on_delta`). So the requirement is that the
+    placeholder IS one, and this asserts the frame rather than trusting the
+    method it came out of.
+
+    Which is also why `run.ttft_ms` is set from it: the turn's time to first
+    token is the time to the first thing the person hears.
+    """
+    registry = slow_tool([], expected_s=90.0, placeholder="Let me look into it.")
+    gateway = ScriptedGateway([[call("ponder", "{}", "c1")], text("Steel.")])
+    engine, sink = make_engine(store, gateway, clock, registry)
+    run_id = await run_turn(engine)
+
+    first = sink.of("assistant_delta")[0]
+    assert first == {"type": "assistant_delta", "run_id": run_id, "seq": 0,
+                     "text": "Let me look into it."}
+    # ... and the reply that follows it continues the same sequence, so the
+    # session cannot tell the two apart and does not have to.
+    assert [d["seq"] for d in sink.of("assistant_delta")] == [0, 1]
+    row = [r for r in rows(store, "runs") if r["run_id"] == run_id][-1]
+    assert row["ttft_ms"] is not None, "the placeholder is the turn's first token"
+
+
+async def test_a_turn_that_opens_on_a_slow_tool_never_reaches_the_hold(store, clock):
+    """**The hold interaction, second half**: on this shape the mode's wait
+    never begins, and the placeholder is the whole of the turn's first audio.
+
+    Two engine rules meet here and the result is worth stating, because "the
+    placeholder releases the hold" would be the wrong picture of it:
+
+    * request 1 of a turn that opens straight into a tool emits no text, so
+      `produced < take` and `_stream_first_clause_hold` returns before its
+      wait (`done`), and
+    * "Once a tool has run in this turn, every later pass is CONTINUOUS"
+      (`_stream`) -- the turn's first audible clause is already out and the
+      messages now end in a `tool` message, which `continue_final_message`
+      cannot resume.
+
+    So the hold and the placeholder are never both pending: the placeholder is
+    spoken, the tool runs behind it, and the reply after it is one continuous
+    request. `hold_release` is empty on the row because there was no hold,
+    which is the honest record of it. The cap here is 600 s and the clock
+    never advances, so a turn that DID reach a wait would hang rather than
+    pass.
+    """
+    progress = SpeechProgress()
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=600.0)
+    registry = slow_tool([], expected_s=90.0,
+                         placeholder="Let me think about that properly.")
+    gateway = ScriptedGateway(
+        [[call("ponder", "{}", "c1")], text(OPENING), text(" So: steel.")]
+    )
+    engine, sink = make_engine(
+        store, gateway, clock, registry, pacing=pacing,
+        speech_progress=lambda sid: progress,
+    )
+    await run_turn(engine)
+
+    assert [d["text"] for d in sink.of("assistant_delta")][0] == (
+        "Let me think about that properly."), "the first audio of the turn"
+    assert [f["state"] for f in sink.of("run_state")] == ["final"]
+    row = pacing_rows(store)[-1]
+    assert row["hold_release"] == "", "no hold ran; there was nothing to hold"
+    assert row["hold_s"] == 0.0
+
+
+async def test_when_the_hold_does_run_the_model_already_spoke_so_the_backstop_stays_quiet(
+    store, clock
+):
+    """The other order, and the reason the two mechanisms cannot double up.
+
+    A hold only runs when request 1 produced text -- which means the model
+    gave its own lead, which is what `prompts/TOOLS.md` asks for -- and
+    `_speak_placeholder` is a no-op the moment `run.seq` is non-zero. So a
+    turn either hears the model's own line (and holds on it) or hears the
+    backstop (and does not hold at all); never both, and never neither.
+    """
+    progress = SpeechProgress()
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0)
+    registry = slow_tool([], expected_s=90.0, placeholder="BACKSTOP")
+    gateway = ScriptedGateway(
+        [
+            [*text(OPENING)],                              # request 1: the lead
+            [*text(" One sec."), call("ponder", "{}", "c1")],  # the continuation
+            text(" Steel."),
+        ]
+    )
+    engine, sink = make_engine(
+        store, gateway, clock, registry, pacing=pacing,
+        speech_progress=lambda sid: progress,
+    )
+    await run_turn(engine)
+    spoken = [d["text"] for d in sink.of("assistant_delta")]
+    assert "BACKSTOP" not in spoken
+    assert spoken[0] == OPENING
+    assert pacing_rows(store)[-1]["hold_release"] == "cap"
 
 
 async def test_the_hold_does_not_cap_request_1_that_carries_a_tool_call(store, clock):

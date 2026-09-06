@@ -1,0 +1,4 @@
+# arm B rerun samplers, started 2026-09-06T17:18Z, each stopped by the PID recorded here
+fixture_keepalive.sh  pid 885149
+gpu_sample.sh         pid 885150
+metrics_sample.sh     pid 885151

@@ -1,0 +1,14 @@
+$ /home/ryan/Repos/Hexapod/.venv/bin/python3 /home/ryan/Repos/Hexapod/bench/10/turn_chain.py bench/12/restart/runs/deepthink-hold/store-snapshot.sqlite --runs bench/12/restart/runs/deepthink-hold/run_ids.txt
+           end of speech      anchor             run     role      reason   chars   eos>final   final>send   send>delta   eos>tts req   eos>audio     audio    pcm s
+------------------------  ----------  --------------  -------  ----------  ------  ----------  -----------  -----------  ------------  ----------  --------  -------
+2026-09-06T16:52:54.726Z  speech_end   r5f75dd59c257    drive   audio_end      99       0.393        0.000        1.703             -           -         -     0.00
+2026-09-06T16:52:56.889Z      attach   r5f75dd59c257   driven   audio_end       0           -            -            -         0.526       1.423    99.957    32.56
+
+2 turn(s). Times in seconds; '-' is a mark the turn never reached.
+anchor(s): attach, speech_end
+
+span                           n       p50       p95       min       max
+eos -> final                   1     0.393     0.393     0.393     0.393
+eos -> first TTS request       1     0.526     0.526     0.526     0.526
+eos -> first audio sent        1     1.423     1.423     1.423     1.423
+first audio -> last audio      1    99.957    99.957    99.957    99.957

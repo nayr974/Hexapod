@@ -1,4 +1,4 @@
-"""camera: one frame on demand, downscaled, described by Tier A.
+"""camera: one frame on demand, downscaled, described by Tier B.
 
 Task 12 Part C.1 and `docs/rules/tools.md` section 3 (port note:
 **re-derive**). RRRobot's `camera.py` is a 4 s HTTP GET of the Reachy's debug
@@ -11,7 +11,7 @@ port note:
    `DESIGN-SUMMARY.md:467`: "Camera frames on demand, downscaled to 640 px, as
    the perception doctrine already specifies". RRRobot does no downscale.
 2. **The tool returns the model's description**, not the base64. The image
-   part is one Tier A call *inside* the executor, so the frame never rides the
+   part is one model call *inside* the executor, so the frame never rides the
    conversation and never enters the prefix. A picture that stays in the
    transcript is a picture re-sent on every later request of the turn.
 3. **The transport is a knob** (`BRAIN_CAMERA_URL`). Today it is the Pi debug
@@ -36,6 +36,41 @@ the scheduler. `DESIGN-SUMMARY.md` 8.
 **Read-only, and the only thing sent to the robot is a GET.** `read_only=True`
 matches RRRobot's `mcp_ro` membership (`camera.py:63`, "read-only: visible to
 the read-only IV proposer proc").
+
+**Which tier looks: Tier B, unless the call asks for detail.** Task 12's
+closing addition 2, the planning session's decision verbatim:
+
+    "Camera policy: the camera tool runs on Tier B by default, which is a
+    vision model and is the tier the plan gives the scene gist (REWRITE-PLAN
+    6.4); Tier A vision only when the tool is called with a detail flag the
+    prompt reserves for explicit requests."
+
+`REWRITE-PLAN.md:637`, in 6.4: "Scene gist and enrichment on Tier B, as
+today". Three things make it work as written:
+
+* Tier B is a vision model. `deploy/tier-b-vllm.service` serves
+  `Qwen/Qwen3.5-4B` with `--limit-mm-per-prompt '{"image":4}'`, the same four
+  image parts per request Tier A takes.
+* **The request shape is identical.** `gateway._body` does not branch on
+  `tier` at any point -- it builds `model`, `messages`, `priority`,
+  `chat_template_kwargs` and the optional fields from the request object and
+  posts them to that tier's client -- and `_check_images` applies one
+  `MAX_IMAGES` to both. So `CompletionRequest(tier="b", ...)` with an
+  `image_url` part is the Tier A call with one field changed.
+* **The cost of getting it wrong is on the interactive turn.** A describe call
+  on Tier A time-slices with the decode of the very turn that is waiting for
+  it, on the engine holding the 15,680-token interactive prefix. Part C
+  measured that call at 6.7-14.2 s live.
+
+`detail: true` routes to `camera_detail_tier` (Tier A). The description
+reserves it for "read this" and "look closely at this", which is what the
+decision means by "explicit requests"; every other call, including every
+unprompted one, is Tier B's.
+
+**Tier B's own look time is not measured yet.** `bench/12/camera/look_time.py`
+times one frame through each tier with the same question and records the
+tokens and both descriptions; it is the orchestrator's to run after the live
+pass, and until it has, `camera_deadline_s` is still Part C's Tier A number.
 """
 
 from __future__ import annotations
@@ -70,16 +105,52 @@ DESCRIBE_SYSTEM = (
 #: What the model is asked when the caller asks nothing in particular.
 DEFAULT_QUESTION = "What is in front of you right now?"
 
+#: How long a look takes, for the announce rule (`Tool.expected_s`,
+#: `SLOW_TOOL_S`). Part C's five live looks ran 6.7-14.2 s on Tier A
+#: (`bench/12/partC/01-camera-live.txt`); 6.7 is the low end of that and the
+#: only thing it decides is that the camera is over the one-second line.
+EXPECTED_S = 6.7
+
+#: The dead-air backstop, spoken by the engine only when the turn has said
+#: nothing at all. `prompts/TOOLS.md` gives this exact line for the camera --
+#: 'It takes a moment, so say a short line first ("let me take a look")' --
+#: so the backstop and the model's own habit say the same thing.
+PLACEHOLDER = "Let me take a look."
+
 #: The model-facing description. RRRobot's (`camera.py:59-60`) promised "a
 #: base64 JPEG so you can see what is in front of Reachy right now", which is
 #: no longer true of the result, and a description that lies to the model is
 #: the same bug `docs/rules/tools.md` T8 records against `web_search`.
+#:
+#: **Rewritten by task 12's closing addition 2**, to the decision's own two
+#: conditions and its one prohibition:
+#:
+#:     "The tool description says the camera is for when the user asks about
+#:     what is visible or the room block is older than the freshness window,
+#:     never to decorate an answer."
+#:
+#: The freshness window is named, not alluded to: `ROOM_FRESH_S` in
+#: `brain/context/blocks.py:53`, 360 s, carried from
+#: `docs/rules/brain-core.md` section 8 ("Room model freshness",
+#: `ROOM_NOW_FRESH_S` 360 s). The model can *see* that window has passed --
+#: past it the `Room model (live)` block in its own tail is replaced by
+#: "Blind: the room model is stale (..., the freshness window is 360 s). The
+#: roster is withheld." -- so this is a condition it can check, not a number
+#: it has to keep. Part E is the reason the prohibition is in the text: the
+#: camera was called unprompted on 4 of 10 turns, including for "is the
+#: kitchen light on?", which is a room-model question and not a look.
 DESCRIPTION = (
     "Look through the robot's eyes: take one frame from the camera now and "
-    "return a description of what is in front of you. Use it whenever what is "
-    "actually in the room would change your reply -- someone says 'look at "
-    "this', asks how something looks, or you are about to guess at the "
-    "surroundings. It takes a moment, so say one short line first."
+    "return a description of what is in it. Two reasons to call it, and no "
+    "others: (1) the person asks about what is visible -- 'look at this', "
+    "'what am I holding', 'how does this look' -- or (2) your Room model "
+    "block says it is blind or stale (the freshness window is 360 seconds) "
+    "and the answer depends on who or what is actually here. Do NOT call it "
+    "to decorate an answer, to confirm something the Room model already "
+    "says, or because a reply would sound better with a detail in it. It "
+    "takes a few seconds and the person waits through them. Set detail=true "
+    "only when asked to look closely at something small or to read text in "
+    "the scene."
 )
 
 PARAMETERS: Mapping[str, Any] = {
@@ -91,7 +162,15 @@ PARAMETERS: Mapping[str, Any] = {
                 "Optional: what to look for, e.g. 'is the desk lamp on?'. "
                 "Omit for a general description of the scene."
             ),
-        }
+        },
+        "detail": {
+            "type": "boolean",
+            "description": (
+                "Look closely, with the larger model. Only when the person "
+                "has asked you to read something in the scene or to examine "
+                "something small; it is slower. Default false."
+            ),
+        },
     },
     "required": [],
     "additionalProperties": False,
@@ -192,6 +271,12 @@ def build(
 
     async def camera(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
         question = str(arguments.get("question") or "").strip()
+        # `detail` is the one argument that changes where the frame goes. Only
+        # a literal `true` counts: the model writes `"detail": "false"` often
+        # enough that treating any truthy value as detail would route half the
+        # ordinary looks to Tier A, which is the thing this policy is for.
+        detail = arguments.get("detail") is True
+        tier = config.camera_detail_tier if detail else config.camera_tier
         if ctx.gateway is None:
             return {"ok": False, "error": "camera unavailable (no model gateway)"}
         t0 = time.monotonic()
@@ -218,7 +303,7 @@ def build(
         try:
             completion = await ctx.gateway.complete(
                 CompletionRequest(
-                    tier="a",
+                    tier=tier,
                     # The turn that called this is already waiting on it, and
                     # the placeholder has been spoken: this is interactive.
                     priority=0,
@@ -226,7 +311,8 @@ def build(
                     messages=describe_messages(jpeg, question),
                     max_tokens=config.camera_max_tokens,
                     thinking=False,
-                    tags={"tool": "camera"},
+                    tags={"tool": "camera", "tier": tier,
+                          "detail": "1" if detail else "0"},
                 )
             )
         except asyncio.CancelledError:
@@ -242,9 +328,11 @@ def build(
         return {
             "ok": True,
             "description": description,
+            "tier": tier,
             "frame": (
                 f"{src_w}x{src_h} -> {out_w}x{out_h}, {len(frame)} -> {len(jpeg)} bytes, "
-                f"fetch {fetch_ms} ms, downscale {downscale_ms} ms, look {describe_ms} ms"
+                f"fetch {fetch_ms} ms, downscale {downscale_ms} ms, "
+                f"look {describe_ms} ms on tier {tier}"
             ),
         }
 
@@ -259,5 +347,13 @@ def build(
             timeout_s=config.camera_fetch_timeout_s + config.camera_deadline_s + 3.0,
             family=FAMILY,
             read_only=True,
+            # Task 12, closing addition 3: well over `SLOW_TOOL_S`, so the
+            # engine announces it. The number is Part C's own live
+            # measurement of the describe call on Tier A -- 6.7-14.2 s over
+            # five looks (`bench/12/partC/01-camera-live.txt`) -- taken at its
+            # low end, because Tier B's look time is not measured yet and the
+            # only thing this number decides is "is it over a second".
+            expected_s=EXPECTED_S,
+            placeholder=PLACEHOLDER,
         )
     ]

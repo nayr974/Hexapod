@@ -1,0 +1,2 @@
+order	id	path	duration_s	reference	sha256	invites
+4	parte-memory	/home/ryan/Repos/Hexapod/bench/12/partE/prompts/parte-memory.wav	4.160	Remember that the spare key is in the blue tin on the kitchen shelf.	19bb5ae61aea81bbf824fbbbef24c5f62fb879715547957cd67f32cc077e35f8	memory

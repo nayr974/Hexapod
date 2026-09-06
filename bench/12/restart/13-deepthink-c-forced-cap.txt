@@ -1,0 +1,19 @@
+# deep_think, wall cap forced -- 2026-09-06T17:29:40+00:00, gx10-1
+tool               deep_think, timeout_s=55.0
+wall_s             20.0
+thinking_budget    1200
+max_tokens         1600
+question           Why is a robot's own unspoken draft dangerous to quote back later?
+tool call          27180.1 ms
+
+# every model_gateway row this call produced, in order
+  (1) ts=2026-09-06T17:30:00.408+00:00 method=stream_turn tier=a priority=0 deadline_s=20.0 ttft_ms=158.499 total_ms=20003.866 error=DeadlineExceeded error_message=tier a: deadline of 20.0 s passed (TimeoutError) tags={'tool': 'deep_think'}
+  (2) ts=2026-09-06T17:30:07.584+00:00 method=complete tier=a priority=0 deadline_s=30.0 ttft_ms=7175.799 total_ms=7175.876 prompt_tokens=315 cached_tokens=0 completion_tokens=76 finish_reason=stop tags={'tool': 'deep_think', 'phase': 'fallback'}
+
+# the tool result
+{
+  "ok": true,
+  "answer": "A robot\u2019s unspoken draft is dangerous to quote because it represents a provisional, unverified state of reasoning that may contain errors, biases, or hallucinations not present in the final output. Treating these internal intermediates as authoritative can lock in inaccuracies, mislead users into false confidence, and create accountability issues by blurring the line between speculative computation and committed fact.",
+  "capped": true,
+  "partial": true
+}

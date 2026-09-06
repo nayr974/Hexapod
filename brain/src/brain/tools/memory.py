@@ -446,6 +446,14 @@ def build(config: ToolsConfig) -> list[Tool]:
     # 5 s each: a keyed `set` plus an `append` is two single-statement commits
     # on local NVMe. The budget is a backstop against a locked database, not a
     # working allowance.
+    #
+    # **And `expected_s` stays at its 0.0 default, so none of the three is
+    # announced** (task 12, closing addition 3). `prompts/TOOLS.md` says so in
+    # the same words -- "Skip it for the instant ones (`remember_fact`,
+    # `mark_moment`, `note_curiosity`)" -- and it is the whole reason the
+    # announce rule is a threshold on a measured cost rather than "every tool
+    # gets a line": a robot that says "one moment" before filing a fact the
+    # person just told it is narrating its own bookkeeping.
     return [
         Tool(
             name="remember_fact",

@@ -520,3 +520,18 @@ async def test_the_placeholder_is_declared_on_the_tool():
     tool, _ = build()
     assert tool.placeholder == deep_think_tool.PLACEHOLDER
     assert "think" in tool.placeholder.lower()
+
+
+async def test_deep_think_is_the_slowest_announced_tool_and_says_so():
+    """Task 12, closing addition 3, generalised from this tool: `expected_s`
+    is what the announce rule reads, and `deep_think`'s is its own design
+    point -- the 1,200-token thinking budget at the 10.5-10.8 tok/s Part C
+    measured five times, which is about two minutes."""
+    from brain.tools import SLOW_TOOL_S
+
+    tool, cfg = build()
+    assert tool.announced is True
+    assert tool.expected_s > SLOW_TOOL_S
+    assert tool.expected_s == pytest.approx(cfg.deep_think_thinking_budget / 10.7)
+    assert tool.expected_s > 100.0, "the slowest tool the brain has"
+    assert tool.spoken_placeholder == deep_think_tool.PLACEHOLDER

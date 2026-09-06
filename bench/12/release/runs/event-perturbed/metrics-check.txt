@@ -1,0 +1,11 @@
+# arm B (event): /metrics at 1 Hz, 359 samples
+  running: max 2.0 last 0.0
+  waiting: max 0.0 last 0.0
+# poll: 541 gpu samples; columns ['gpu_power_w', 'gpu_temp_c', 'gpu_util_pct', 'throttle_reasons']
+   gpu_power_w: p50 34.69 max 75.41
+   gpu_temp_c: p50 57.00 max 70.00
+   gpu_util_pct: p50 96.00 max 96.00
+# event: 368 gpu samples; columns ['gpu_power_w', 'gpu_temp_c', 'gpu_util_pct', 'throttle_reasons']
+   gpu_power_w: p50 34.55 max 69.30
+   gpu_temp_c: p50 55.00 max 61.00
+   gpu_util_pct: p50 96.00 max 96.00

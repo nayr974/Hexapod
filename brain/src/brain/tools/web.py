@@ -90,6 +90,20 @@ _TAG = re.compile(r"(?s)<[^>]+>")
 _BLANK_LINES = re.compile(r"\n{3,}")
 _SPACES = re.compile(r"[ \t\r\f\v]+")
 
+#: Task 12, closing addition 3: the announce rule's `expected_s`, and the
+#: line each tool falls back to when the turn gave no lead of its own. Neither
+#: web tool has a measured wall time on this box -- nothing on the LAN has
+#: reached DuckDuckGo from a test -- so these are the honest shape of the call
+#: rather than a measurement: one round trip over the internet, which is over
+#: `SLOW_TOOL_S` by any reading and is what `prompts/TOOLS.md` already says
+#: ("**ALWAYS emit one short line** ... `web_search`, `web_fetch`"). The two
+#: lines are the rules' own examples, one each, so the robot does not say the
+#: same words for a search and a fetch.
+FETCH_EXPECTED_S = 2.0
+SEARCH_EXPECTED_S = 2.0
+FETCH_PLACEHOLDER = "Give me a sec."
+SEARCH_PLACEHOLDER = "One moment, checking."
+
 FETCH_DESCRIPTION = (
     "Fetch a web page and return its text. Give a full http(s) URL. Large "
     "pages are truncated and non-text URLs are refused. Say one short line "
@@ -304,6 +318,12 @@ def build(
             timeout_s=config.web_fetch_timeout_s + 2.0,
             family=FAMILY,
             read_only=True,
+            # Task 12, closing addition 3. `prompts/TOOLS.md` names
+            # `web_fetch` in the list of calls "likely to take more than about
+            # a second", and one HTTP GET of an arbitrary page under a 10 s
+            # timeout is exactly that: over the line, well under the camera.
+            expected_s=FETCH_EXPECTED_S,
+            placeholder=FETCH_PLACEHOLDER,
         ),
         Tool(
             name="web_search",
@@ -313,5 +333,9 @@ def build(
             timeout_s=config.web_search_timeout_s + 4.0,
             family=FAMILY,
             read_only=True,
+            # As above. ddgs is a round trip to DuckDuckGo on a thread under
+            # an 8 s timeout.
+            expected_s=SEARCH_EXPECTED_S,
+            placeholder=SEARCH_PLACEHOLDER,
         ),
     ]

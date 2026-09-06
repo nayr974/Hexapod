@@ -1,0 +1,28 @@
+# 2026-09-06T17:37:46Z  uv run python bench/12/camera/look_time.py
+# camera look time, tier B vs tier A, 2026-09-06T17:37:46+00:00
+# pillow 12.3.0, httpx 0.28.1
+# camera_tier=b camera_detail_tier=a max_px=640 quality=85 max_tokens=220 deadline_s=25.0
+
+url                http://10.0.0.43:8765/camera/latest.jpg
+question           What is in front of you right now?
+
+fetched            109255 bytes in 45.5 ms
+downscaled         1920x1080 -> 640x360, 109255 -> 30906 bytes in 27.1 ms
+data url           41231 chars
+
+round 1 tier b: 3321 ms, prompt 306 (cached 0), completion 66
+round 1 tier a: 8418 ms, prompt 306 (cached 0), completion 90
+
+| tier | looks | look ms (min/median/max) | prompt | completion |
+|---|---|---|---|---|
+| b | 1 | 3321 / 3321 / 3321 | 306 | 66 |
+| a | 1 | 8418 / 8418 / 8418 | 306 | 90 |
+
+--- tier b description ---
+A dimly lit room contains two tall black bookshelves packed with CDs and DVDs. A guitar rests on the wall between the shelves, a skateboard is mounted high on the wall, and a TV sits in the upper right corner. In the foreground, a dark office chair and the corner of a wooden desk are visible.
+
+--- tier a description ---
+A person's hand is visible on the right side of the frame, reaching out with a pointing finger. The room features dark wood bookshelves filled with rows of VHS tapes and books, with an acoustic guitar mounted on the left wall. Above the shelving, a green skateboard, a black speaker, and a television sit on the beige wall, all illuminated by bright, hazy daylight coming through a window with blinds on the left.
+
+tier B is 2.53x tier A on look time (3321 ms against 8418 ms).
+Read the two descriptions before believing the ratio: the policy is Tier B only while Tier B can name what is in the room.

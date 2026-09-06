@@ -1,0 +1,8 @@
+# BRAIN_FIRST_CLAUSE_RELEASE -> event
+$ date -u -> 2026-09-06T17:08:42Z
+$ before:
+98:BRAIN_FIRST_CLAUSE_RELEASE=poll
+$ after:
+98:BRAIN_FIRST_CLAUSE_RELEASE=event
+$ stat -c '%a %U' $ENVF -> 600 ryan
+$ wc -l $ENVF -> 98 lines

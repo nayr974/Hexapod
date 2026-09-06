@@ -73,6 +73,27 @@ async def test_the_stale_web_search_description_is_gone():
     assert "until a provider is configured" not in description
 
 
+async def test_both_web_tools_are_announced_before_they_run():
+    """Task 12, closing addition 3: "any tool whose expected time exceeds one
+    second (camera, deep_think, web) gets the spoken placeholder from the
+    rules before it runs".
+
+    `prompts/TOOLS.md` names `web_search` and `web_fetch` in exactly that
+    list, and the two lines are its own two examples -- one each, so the robot
+    does not say the same words for a search and for a fetch.
+    """
+    from brain.tools import SLOW_TOOL_S
+
+    tools = built(ok(b""))
+    for tool in tools.values():
+        assert tool.expected_s > SLOW_TOOL_S, tool.name
+        assert tool.announced is True, tool.name
+    assert tools["web_fetch"].spoken_placeholder == "Give me a sec."
+    assert tools["web_search"].spoken_placeholder == "One moment, checking."
+    assert (tools["web_fetch"].spoken_placeholder
+            != tools["web_search"].spoken_placeholder)
+
+
 async def test_both_tools_show_up_on_the_read_only_surface():
     registry = ToolRegistry()
     registry.register_family("web", list(built(ok(b"")).values()))

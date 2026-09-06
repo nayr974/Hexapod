@@ -447,9 +447,18 @@ def _realign(app_state: Any, assembler: Any, log: logging.Logger) -> Any:
         return None
     counter = None
     if config is not None:
-        from .tokenizer import tier_a_counter
         try:
-            counter = tier_a_counter(config.tier_a_url, config.tier_a_model)
+            # Task 12, closing addition 1: the brain builds its own counter,
+            # with the registry's `tools` on the count, so the 04:00 rebuild
+            # seals the same prompt the startup alignment did. An object that
+            # is not a `Brain` (a scheduler test's stand-in) falls back to the
+            # bare counter, which is what this always was.
+            build = getattr(app_state, "prefix_token_counter", None)
+            if callable(build):
+                counter = build()
+            else:
+                from .tokenizer import tier_a_counter
+                counter = tier_a_counter(config.tier_a_url, config.tier_a_model)
         except Exception as exc:  # noqa: BLE001
             log.warning("prelude: Tier A /tokenize is unreachable (%s); "
                         "aligning by word budget", exc)

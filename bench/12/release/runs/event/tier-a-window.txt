@@ -1,0 +1,6 @@
+# arm B rerun (event): the tier-a-vllm.log window, 17:18:44 - 17:27:16Z
+$ wc -l -> 8417 (baseline 7832, so 585 new lines)
+$ tail -n +7833 | grep -cE 'ERROR|Traceback|Exception|CRITICAL' -> 0
+$ tail -n +7833 | grep -cE 'abort|cancel|disconnect' -> 0
+$ tail -n +7833 | grep -c 'POST /v1/chat/completions' -> 28
+$ tail -n +7833 | grep -c ' 400 Bad Request' -> 0

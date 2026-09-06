@@ -262,5 +262,10 @@ def test_every_knob_appears_in_the_env_example():
         "BRAIN_WEB_MAX_TEXT",
         "BRAIN_WEB_MAX_RESULTS",
         "BRAIN_MEMORY_LEDGER_SOURCE",
+        # task 12, the closing additions
+        "BRAIN_CAMERA_TIER",
+        "BRAIN_CAMERA_DETAIL_TIER",
+        "BRAIN_TOOL_REALIGN",
+        "BRAIN_TOOL_REALIGN_MIN_S",
     ):
         assert name in text, f"{name} is not in deploy/brain.env.example"
