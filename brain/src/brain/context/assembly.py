@@ -5,6 +5,7 @@ Order, `docs/rules/brain-core.md` section 8 and task 08 Part D.2:
     static bootstrap files (AGENTS, SOUL, TOOLS, IDENTITY, USER)
     + the daily prelude  (stable for the whole session; task 11 Part D)
     [ + the block-alignment filler: still stable, still cached ]
+    + this session's history (append-only, sealed on a block; task 13 Part E)
     [ + the `system_context` section, when the turn carries one ]
     ---- system message ends; everything below is volatile ----
     live blocks          `Now` -> `Room model (live)` -> `Self (live)`
@@ -35,6 +36,13 @@ is not first, and task 09 Part D.5 lost two live turns to exactly that
 the aligned prefix text leaves every cached block below it byte-identical, so
 the prefix cache survives; what the section costs is charged to the 500-token
 tail budget, where a per-turn directive belongs.
+
+Task 13 Part E adds the one thing that was still missing from the prompt: the
+session's own conversation. It goes between the prelude's block boundary and
+the tail, append-only and padded to a whole block of its own, so the cached
+prefix grows in 1,568-token steps as the transcript does and the tail stays
+where it is. `brain/context/history.py` holds the rule, the arithmetic and
+what was and was not carried from RRRobot's compaction.
 """
 
 from __future__ import annotations
@@ -62,6 +70,14 @@ from .blocks import (
     render_room,
     render_self,
     render_tail,
+)
+from .history import (
+    DEFAULT_MAX_BLOCKS,
+    DEFAULT_ROBOT_LABEL,
+    HISTORY_TURN_CHARS,
+    HistoryReseed,
+    HistorySource,
+    SessionHistory,
 )
 
 _LOG = logging.getLogger(__name__)
@@ -197,6 +213,12 @@ class AssembledContext:
     tail_tokens: int
     slots: tuple[TailBlock, ...]
     truncated: tuple[str, ...]
+    #: Task 13 Part E: what the session history contributed to the prefix. All
+    #: zero when the turn carried no session id, which is every caller before
+    #: this task and the tests that only care about the tail.
+    history_tokens: int = 0
+    history_turns: int = 0
+    history_blocks: int = 0
 
     @property
     def slot_names(self) -> tuple[str, ...]:
@@ -213,6 +235,11 @@ class ContextAssembler:
                  clock: Callable[[], float] = time.time,
                  live: LiveBlockSource | None = None,
                  prelude: str = "",
+                 history: HistorySource | None = None,
+                 history_max_blocks: int = DEFAULT_MAX_BLOCKS,
+                 history_robot_label: str = DEFAULT_ROBOT_LABEL,
+                 history_turn_chars: int = HISTORY_TURN_CHARS,
+                 on_history_reseed: Callable[[SessionHistory], None] | None = None,
                  logger: logging.Logger | None = None) -> None:
         self.prompts_root = pathlib.Path(prompts_root)
         self.tz = tz
@@ -226,6 +253,23 @@ class ContextAssembler:
         #: cares about the prefix wants and what the brain does before
         #: perception exists.
         self.live = live
+        #: Task 13 Part E. `None` means the prompt carries no conversation
+        #: history, which is exactly what every caller got before this task
+        #: and what a prefix-only test wants. The regions are per session id:
+        #: one assembler serves the robot's session and any probe session at
+        #: once, and their transcripts are not each other's.
+        self.history = history
+        self.history_max_blocks = max(1, int(history_max_blocks))
+        self.history_robot_label = history_robot_label
+        self.history_turn_chars = max(1, int(history_turn_chars))
+        #: Called from `build()` when a region has spent its padding. The
+        #: handler re-seals and re-warms off the turn path
+        #: (`brain.app.Brain._on_history_reseed`); it is a callback rather than
+        #: work done here because a `/tokenize` alignment is up to ten
+        #: synchronous POSTs and this runs on the event loop.
+        self.on_history_reseed = on_history_reseed
+        self.histories: dict[str, SessionHistory] = {}
+        self.reseeds: list[HistoryReseed] = []
         self.log = logger or _LOG
         self.files = _bootstrap.load_bootstrap(self.prompts_root, session_type)
         self.bootstrap_prefix = _bootstrap.render_bootstrap(self.files)
@@ -330,10 +374,85 @@ class ContextAssembler:
             return 0
         return (self.aligned.tokens_after - self.bootstrap_aligned.tokens_after) // self.block
 
+    # -- the session's history (task 13 Part E) -----------------------------
+    def session_history(self, session_id: str) -> SessionHistory:
+        """The region for one session, created on first sight."""
+        region = self.histories.get(session_id)
+        if region is None:
+            region = SessionHistory(
+                session_id, block=self.block, max_blocks=self.history_max_blocks,
+                robot_label=self.history_robot_label, turn_chars=self.history_turn_chars)
+            self.histories[session_id] = region
+        return region
+
+    def refresh_history(self, session_id: str) -> SessionHistory | None:
+        """Read the session's new `turns` rows into its region.
+
+        `None` when no `HistorySource` was given, which is the no-history
+        prompt every caller sent before task 13.
+        """
+        if self.history is None or not session_id:
+            return None
+        region = self.session_history(session_id)
+        self.history.refresh(region)
+        return region
+
+    def seal_history(self, session_id: str,
+                     count_tokens: TokenCounter | None = None) -> HistoryReseed | None:
+        """Re-pad one session's region to the next whole block. Blocking.
+
+        The `/tokenize` half of a reseed. `count_tokens` defaults to the
+        assembler's own counter; the process passes
+        `Brain.prefix_token_counter()`, so the region is sealed by the same
+        engine, with the same tools on the count, that sealed the bootstrap
+        files and the prelude below it.
+
+        Requires an alignment: the region sits on top of the aligned prefix and
+        its boundary is measured from that prefix's own. Before `align()` has
+        run there is nothing to sit on and this is a no-op.
+        """
+        region = self.histories.get(session_id)
+        if region is None or self.aligned is None or not region.entries:
+            return None
+        counter = count_tokens or self.count_tokens
+        aligner = PrefixAligner(counter, block=self.block, logger=self.log)
+        reseed = region.seal(self.aligned.text, self.aligned.tokens_after, aligner)
+        if reseed is not None:
+            self.reseeds.append(reseed)
+            self.log.info(
+                "history: session %s re-sealed (%s) -- %d turn(s), %d block(s) -> %d, "
+                "prefix %d -> %d tokens, %d filler words%s",
+                reseed.session_id, reseed.reason, reseed.turns, reseed.blocks_before,
+                reseed.blocks_after, reseed.prefix_tokens_before,
+                reseed.prefix_tokens_after, reseed.filler_words,
+                f", {reseed.dropped} oldest turn(s) dropped" if reseed.dropped else "",
+            )
+        return reseed
+
+    def history_health(self, session_id: str | None = None) -> dict[str, Any]:
+        """`/health.history`: the named session's region, and every other one."""
+        sessions = sorted(self.histories)
+        primary = session_id if session_id in self.histories else (
+            sessions[0] if sessions else None)
+        body: dict[str, Any] = {
+            "enabled": self.history is not None,
+            "max_blocks": self.history_max_blocks,
+            "sessions": len(self.histories),
+            "reseeds": sum(r.reseeds for r in self.histories.values()),
+        }
+        if primary is not None:
+            body.update(self.histories[primary].health())
+        else:
+            body.update({"session": session_id, "turns": 0, "tokens": 0, "blocks": 0,
+                         "sealed_at": None, "reseeds": 0})
+        if len(sessions) > 1:
+            body["others"] = [self.histories[s].health() for s in sessions if s != primary]
+        return body
+
     # -- per turn ----------------------------------------------------------
     def build(self, user_text: str, *, recall: str = "", room: str | None = None,
               self_block: str | None = None, speaker: str | None = None,
-              now: float | None = None,
+              now: float | None = None, session_id: str | None = None,
               system_context: str = "") -> AssembledContext:
         """One turn's `messages`, with the tail cut to the budget.
 
@@ -353,6 +472,16 @@ class ContextAssembler:
         recall is an awaited call under a 0.4 s deadline and "recall is
         garnish" (section 11) -- an empty string is the failure mode, and
         `build` stays synchronous.
+
+        `session_id` is task 13 Part E's one addition to this signature, and
+        the only thing the engine has to hand over: given it, the assembler
+        reads that session's own `turns` rows itself (`history.HistorySource`)
+        and puts them in the stable prefix, between the prelude's block
+        boundary and the tail. Omitted -- the prefix warm, a test, every caller
+        before this task -- the prompt carries no history at all and the prefix
+        is byte-for-byte what task 12 sealed. The current turn's user row is
+        held back until its run is terminal, so it appears once, in the tail,
+        and joins the history on the turn after.
 
         `system_context` is the body's per-turn directive (contract 3.1). It
         is a tail slot -- budgeted, and trimmed with the rest -- but it is
@@ -382,12 +511,42 @@ class ContextAssembler:
             slots, budget=self.tail_budget, count_tokens=self.count_tokens)
         directive = next(b.text for b in fitted if b.name == "system_context")
         prefix = self.prefix
+        region = self.refresh_history(session_id or "")
+        history_text = region.region_text() if region is not None else ""
+        prefix_tokens = (self.aligned.tokens_after if self.aligned
+                         else self.count_tokens(prefix))
+        if history_text:
+            prefix += history_text
+            prefix_tokens += (region.sealed_blocks * self.block if region.sealed_blocks
+                              else self.count_tokens(history_text))
         messages = apply_system_context([{"role": "system", "content": prefix}], directive)
         messages.append({"role": "user",
                          "content": render_tail([b for b in fitted
                                                  if b.name != "system_context"])})
-        prefix_tokens = (self.aligned.tokens_after if self.aligned
-                         else self.count_tokens(prefix))
-        return AssembledContext(messages=messages, prefix_tokens=prefix_tokens,
-                                tail_tokens=tail_tokens, slots=tuple(fitted),
-                                truncated=tuple(truncated))
+        if region is not None and region.needs_reseal:
+            self._signal_reseed(region)
+        return AssembledContext(
+            messages=messages, prefix_tokens=prefix_tokens, tail_tokens=tail_tokens,
+            slots=tuple(fitted), truncated=tuple(truncated),
+            history_tokens=region.tokens if region is not None else 0,
+            history_turns=region.turns if region is not None else 0,
+            history_blocks=region.blocks if region is not None else 0)
+
+    def _signal_reseed(self, region: SessionHistory) -> None:
+        """Tell the process the region has outgrown its seal, and serve anyway.
+
+        The turn in hand keeps the region it was built with: a reseal changes
+        the padding under the prefix, and doing that between a paced turn's
+        bursts -- or between a tool call and its result -- would make
+        `continue_final_message` resume a prompt the engine never saw. The
+        handler runs after this turn, throttled, and the next turn gets the new
+        seal. Never raises: a brain that could not schedule a re-warm is a
+        brain with a slightly off-boundary prefix, not a lost turn.
+        """
+        if self.on_history_reseed is None:
+            return
+        try:
+            self.on_history_reseed(region)
+        except Exception:  # noqa: BLE001 - a re-warm is never worth the turn
+            self.log.exception("history: the reseed hook failed for session %s",
+                               region.session_id)

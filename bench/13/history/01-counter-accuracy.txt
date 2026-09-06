@@ -1,0 +1,117 @@
+# bench/13/history/count_check.py -- task 13 Part E
+$ date -u -> 2026-09-06T18:47:56Z
+tier A: http://127.0.0.1:8000/tokenize, model tier-a, messages form, no tools
+
+header + intro: approx 39, /tokenize 41
+
+| n | words | approx Δ | /tokenize Δ | error | cum approx | cum real | cum error |
+|---|---|---|---|---|---|---|---|
+| 1 | 45 | 60 | 58 | +2 | 99 | 99 | +0 |
+| 2 | 66 | 88 | 85 | +3 | 187 | 184 | +3 |
+| 3 | 23 | 30 | 35 | -5 | 217 | 219 | -2 |
+| 4 | 58 | 78 | 73 | +5 | 295 | 292 | +3 |
+| 5 | 64 | 85 | 79 | +6 | 380 | 371 | +9 |
+| 6 | 20 | 27 | 28 | -1 | 407 | 399 | +8 |
+| 7 | 19 | 25 | 27 | -2 | 432 | 426 | +6 |
+| 8 | 68 | 91 | 80 | +11 | 523 | 506 | +17 |
+| 9 | 69 | 92 | 88 | +4 | 615 | 594 | +21 |
+| 10 | 33 | 44 | 42 | +2 | 659 | 636 | +23 |
+
+ten turns: approx 659 tokens, /tokenize 636 tokens, error +23 (+3.6 %)
+worst single-turn error: 11 tokens
+scale (/tokenize over approx): 0.9651 -- this is the number `SessionHistory.seal` re-bases `scale` to at every reseal
+
+What the error costs: the region's padding is spent in words, so an over- or under-estimate of this size shifts the reseal by a fraction of a turn. The seal itself is exact -- it is computed by this same /tokenize -- so the error never accumulates across reseals.
+
+[
+  {
+    "n": 1,
+    "words": 45,
+    "approx_delta": 60,
+    "real_delta": 58,
+    "error": 2,
+    "approx": 99,
+    "real": 99
+  },
+  {
+    "n": 2,
+    "words": 66,
+    "approx_delta": 88,
+    "real_delta": 85,
+    "error": 3,
+    "approx": 187,
+    "real": 184
+  },
+  {
+    "n": 3,
+    "words": 23,
+    "approx_delta": 30,
+    "real_delta": 35,
+    "error": -5,
+    "approx": 217,
+    "real": 219
+  },
+  {
+    "n": 4,
+    "words": 58,
+    "approx_delta": 78,
+    "real_delta": 73,
+    "error": 5,
+    "approx": 295,
+    "real": 292
+  },
+  {
+    "n": 5,
+    "words": 64,
+    "approx_delta": 85,
+    "real_delta": 79,
+    "error": 6,
+    "approx": 380,
+    "real": 371
+  },
+  {
+    "n": 6,
+    "words": 20,
+    "approx_delta": 27,
+    "real_delta": 28,
+    "error": -1,
+    "approx": 407,
+    "real": 399
+  },
+  {
+    "n": 7,
+    "words": 19,
+    "approx_delta": 25,
+    "real_delta": 27,
+    "error": -2,
+    "approx": 432,
+    "real": 426
+  },
+  {
+    "n": 8,
+    "words": 68,
+    "approx_delta": 91,
+    "real_delta": 80,
+    "error": 11,
+    "approx": 523,
+    "real": 506
+  },
+  {
+    "n": 9,
+    "words": 69,
+    "approx_delta": 92,
+    "real_delta": 88,
+    "error": 4,
+    "approx": 615,
+    "real": 594
+  },
+  {
+    "n": 10,
+    "words": 33,
+    "approx_delta": 44,
+    "real_delta": 42,
+    "error": 2,
+    "approx": 659,
+    "real": 636
+  }
+]

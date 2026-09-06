@@ -85,6 +85,8 @@ from typing import Any
 
 from . import __version__
 from .context.align import DEFAULT_TIER_A_LOG
+from .context.history import DEFAULT_MAX_BLOCKS as HISTORY_MAX_BLOCKS
+from .context.history import DEFAULT_ROBOT_LABEL as HISTORY_ROBOT_LABEL
 from .context.recall import DEADLINE_S as _RECALL_DEADLINE_S
 from .gateway_voice import VoiceConfig
 from .integrations import (
@@ -108,6 +110,16 @@ log = logging.getLogger("brain.app")
 #: cost that once per window, not once per probe. The startup alignment and
 #: the 04:00 rebuild are not throttled by it -- they happen once.
 TOOL_REALIGN_MIN_S = 300.0
+
+#: `BRAIN_HISTORY_RESEAL_MIN_S`: the floor between two history reseals of one
+#: session's region (task 13 Part E). The same lever the tools realign has, and
+#: for the same reason -- a reseal is up to ten `/tokenize` POSTs plus one warm
+#: turn -- but a tenth of the window, because this one is driven by the
+#: conversation rather than by a probe, and a person talking to the robot for
+#: five minutes must not be made to wait a window for the seal to catch up. A
+#: region that outgrows its padding inside the window keeps serving the old
+#: seal, which costs a prefix that ends off a block boundary and nothing else.
+HISTORY_RESEAL_MIN_S = 30.0
 
 #: `docs/contracts/body-protocol-v1.md` section 1: the Pi's `REACHYD_URL`
 #: default is `ws://localhost:18792/robot`, so the contract's port is 18792.
@@ -283,6 +295,22 @@ class Config:
     #: start: "Integrations must not block startup."
     integration_first_probe_s: float = FIRST_PROBE_S
     integration_probe_timeout_s: float = PROBE_TIMEOUT_S
+    #: Task 13 Part E: the session's own conversation in the stable prefix
+    #: (`brain.context.history`). `BRAIN_HISTORY=0` sends the prompt this brain
+    #: sent before the slice -- no conversation history at all -- which is the
+    #: only way back to the task 12 prefix byte for byte.
+    history: bool = True
+    #: `BRAIN_HISTORY_MAX_BLOCKS`: the ceiling on the region, in whole engine
+    #: blocks. When a reseal would pass it the oldest whole block of turns is
+    #: dropped instead; summarisation is not in scope
+    #: (`brain/context/history.py`, "What is NOT carried from RRRobot").
+    history_max_blocks: int = HISTORY_MAX_BLOCKS
+    #: `BRAIN_HISTORY_RESEAL_MIN_S`: the throttle above.
+    history_reseal_min_s: float = HISTORY_RESEAL_MIN_S
+    #: `BRAIN_HISTORY_ROBOT_LABEL`: what the robot's own replayed lines are
+    #: labelled with (`compaction.py:_who` returned "reachy"). A knob because
+    #: this repo's persona files are placeholders and the name is not in them.
+    history_robot_label: str = HISTORY_ROBOT_LABEL
     #: Task 13 Part A: the console API and its SPA
     #: (`docs/contracts/console-api.md`). `CONSOLE_TOKEN` is the contract's own
     #: name -- not `BRAIN_*`, because "There is one token name; the three the
@@ -369,6 +397,14 @@ class Config:
             integration_probe_timeout_s=max(
                 0.1, float(get("BRAIN_INTEGRATION_PROBE_TIMEOUT_S", str(PROBE_TIMEOUT_S)))
             ),
+            history=_flag(get("BRAIN_HISTORY"), True),
+            history_max_blocks=max(
+                1, int(get("BRAIN_HISTORY_MAX_BLOCKS", str(HISTORY_MAX_BLOCKS)))
+            ),
+            history_reseal_min_s=max(
+                0.0, float(get("BRAIN_HISTORY_RESEAL_MIN_S", str(HISTORY_RESEAL_MIN_S)))
+            ),
+            history_robot_label=get("BRAIN_HISTORY_ROBOT_LABEL", HISTORY_ROBOT_LABEL),
             console=_flag(get("BRAIN_CONSOLE"), True),
             console_token=get("CONSOLE_TOKEN") or None,
             console_dir=get("CONSOLE_DIR") or None,
@@ -472,6 +508,13 @@ class Brain:
         self._realign_task: Any = None
         #: Monotonic: the earliest a runtime realign may run. The throttle.
         self._realign_after: float = 0.0
+        #: Task 13 Part E: the last history reseal's result, on `/health` as
+        #: `history.last_reseed`, and its own throttle and pending task. Keyed
+        #: by nothing: one reseal at a time across every session, because they
+        #: share one prefix and one engine to warm it on.
+        self.history_reseed: dict[str, Any] | None = None
+        self._history_task: Any = None
+        self._history_after: float = 0.0
         #: Task 12 Part D: the integration supervisor. Built in `start()`,
         #: attached to the scheduler on the lifespan.
         self.integrations: Any = None
@@ -494,6 +537,7 @@ class Brain:
         from .console import frame_tap as console_frame_tap
         from .context import (
             ContextAssembler,
+            HistorySource,
             LiveBlockSource,
             resolve_block_size,
         )
@@ -584,6 +628,14 @@ class Brain:
             # cached: a cached room model is the ghost roster the 06-10 camera
             # outage put in front of the model (rules section 8).
             live=LiveBlockSource(self.store),
+            # Task 13 Part E: the session's own turns, read from the same
+            # store, scoped to the day boundary, appended to the stable prefix
+            # once each run is terminal. `BRAIN_HISTORY=0` hands it `None` and
+            # the prompt is the one task 12 sealed.
+            history=HistorySource(self.store, logger=log) if cfg.history else None,
+            history_max_blocks=cfg.history_max_blocks,
+            history_robot_label=cfg.history_robot_label,
+            on_history_reseed=self._on_history_reseed,
         )
         # Task 11 Part D.2: the prelude joins the stable prefix *before* it is
         # aligned, so the padding lands after it and the whole thing caches.
@@ -881,7 +933,15 @@ class Brain:
         try:
             specs = self.warm_tool_specs()
             result["tools"] = len(specs) if specs else 0
-            built = self.assembler.build(WARM_TEXT)
+            # Task 13 Part E: the warm turn carries the robot session's
+            # history too, or it would warm a prefix one region short of the
+            # one every real turn sends -- exactly the mistake task 12 Part E
+            # found with the `tools` field (`cached 0`, TTFT 7,366 ms). This is
+            # also what makes a reseal's re-warm pay for the block the reseal
+            # just added, rather than leaving the next person's turn to.
+            built = self.assembler.build(WARM_TEXT, session_id=self.config.session_id)
+            result["history_turns"] = built.history_turns
+            result["history_blocks"] = built.history_blocks
             req = TurnRequest(
                 tier="a",
                 priority=0,
@@ -1244,6 +1304,109 @@ class Brain:
             self.realign = result
         return result
 
+    # ------------------------------------------------- task 13 Part E
+    def _on_history_reseed(self, region: Any) -> None:
+        """A session's history outgrew its padding. Schedule a reseal.
+
+        Deliberately the same shape as `_on_tools_changed`, and for the same
+        reasons: the work is a blocking `/tokenize` alignment plus one warm
+        turn, it is called from the turn path (inside `ContextAssembler.build`,
+        on the event loop), and it must never raise there. Three guards, in
+        this order:
+
+        * `BRAIN_HISTORY=0`, a stopped brain or an unaligned prefix: nothing to
+          re-seal onto, and the region keeps growing past its boundary, which
+          costs a prefix that ends mid-block and no correctness;
+        * one pending reseal at a time -- it re-reads the region when it runs,
+          so a turn that arrives while it is throttled is inside it;
+        * `BRAIN_HISTORY_RESEAL_MIN_S` is the floor between two.
+
+        The turn that signalled this is served with the seal it already had.
+        Re-padding underneath a paced turn's bursts would hand
+        `continue_final_message` a prompt the engine never saw
+        (`RunEngine._stream_paced`), and re-padding between a tool call and its
+        result would do the same to the tool loop.
+        """
+        if self._stopped or not self.config.history or self.assembler is None:
+            return
+        if self.aligned is None or not self.config.align:
+            return
+        if self._history_task is not None and not self._history_task.done():
+            return
+        session = getattr(region, "session_id", "") or self.config.session_id
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            log.debug("history: session %s outgrew its seal off the event loop; "
+                      "the region keeps its padding until the next turn", session)
+            return
+        self._history_task = loop.create_task(
+            self.reseal_history(session), name="history-reseal")
+
+    async def reseal_history(self, session_id: str) -> dict[str, Any]:
+        """Re-pad one session's history region, then re-warm. Never raises.
+
+        The runtime half of task 13 Part E, and the third caller of the two
+        steps `rebuild_prelude_and_rewarm` and `realign_and_rewarm` already
+        share: pad against Tier A's own count, then spend one synthetic turn on
+        the result. What is different is only what moved -- the transcript
+        rather than the prelude or the tools -- and that the warm turn now
+        carries the region, so the block the reseal added is cached before the
+        next person speaks.
+
+        One `ledger` row per reseal, `source='gateway'`. That is the source
+        `RunEngine._record_stripped_cues` already uses for "this side of the
+        process", and the store contract's `ledger.source` list has no
+        `context` value to add without a migration this task does not need.
+        """
+        result: dict[str, Any] = {"ran": False, "ok": False, "session": session_id}
+        try:
+            delay = self._history_after - time.monotonic()
+            if delay > 0:
+                result["throttled_s"] = round(delay, 3)
+                await asyncio.sleep(delay)
+            region = self.assembler.histories.get(session_id) if self.assembler else None
+            if region is None or not region.needs_reseal:
+                result["reason"] = "the region is already sealed"
+                return result
+            result["ran"] = True
+            t0 = time.monotonic()
+            counter = self.prefix_token_counter()
+            # Off the loop, like every other alignment: up to ten synchronous
+            # POSTs while the brain is serving turns.
+            reseed = await asyncio.to_thread(
+                self.assembler.seal_history, session_id, counter)
+            result["align_ms"] = int((time.monotonic() - t0) * 1000)
+            if reseed is None:
+                result["reason"] = "there was nothing to seal"
+                return result
+            result["reseed"] = reseed.as_dict()
+            self._record_history_reseed(reseed)
+            if self.config.prefix_warm:
+                result["warm"] = await self.warm_prefix()
+            result["ok"] = True
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - a failed reseal is not a failed brain
+            result["error"] = f"{type(exc).__name__}: {exc}"
+            log.warning("history: the reseal failed (%s); keeping the previous seal", exc)
+        finally:
+            if result["ran"]:
+                self._history_after = time.monotonic() + max(
+                    0.0, self.config.history_reseal_min_s)
+            self.history_reseed = result
+        return result
+
+    def _record_history_reseed(self, reseed: Any) -> None:
+        """One `ledger` row per reseal. A failure to record is not a failure."""
+        if self.store is None:
+            return
+        try:
+            self.store.append("ledger", {"source": "gateway", "json": reseed.as_dict()},
+                              writer="brain.context.history")
+        except Exception:  # noqa: BLE001
+            log.debug("history: the reseed ledger row could not be written", exc_info=True)
+
     # ------------------------------------------------- task 11 Part D
     def _render_prelude(self) -> None:
         """The daily prelude into the stable prefix, after the bootstrap files.
@@ -1362,6 +1525,18 @@ class Brain:
                 "files": [p.name for p in self.prelude.files] if self.prelude else [],
             },
             "rewarm": self.rewarm.as_dict() if self.rewarm else None,
+            # Task 13 Part E: the session's replayed conversation in the stable
+            # prefix. `session`, `turns`, `tokens`, `blocks`, `sealed_at` and
+            # `reseeds` are the brief's six; `enabled: false` is
+            # `BRAIN_HISTORY=0` and means the prompt carries no history at all.
+            "history": (
+                self.assembler.history_health(self.config.session_id)
+                if self.assembler is not None
+                else {"enabled": False, "session": self.config.session_id,
+                      "turns": 0, "tokens": 0, "blocks": 0,
+                      "sealed_at": None, "reseeds": 0}
+            ),
+            "history_reseed": self.history_reseed,
             # Task 11 Part B: which gates are live, and in which mode. A
             # `shadow` gate records its ruling and admits the turn anyway.
             "gates": {
@@ -1438,6 +1613,9 @@ class Brain:
             # It may be asleep on the throttle, and it would otherwise outlive
             # the gateway it is about to warm through.
             self._realign_task.cancel()
+        if self._history_task is not None and not self._history_task.done():
+            # Same: a history reseal asleep on its own throttle.
+            self._history_task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await self._realign_task
         if self.integrations is not None:

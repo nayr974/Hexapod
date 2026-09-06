@@ -400,6 +400,43 @@ def test_both_boundaries_align_to_the_resolved_block_not_a_constant():
         assert stub_tokens(asm.prefix) == aligned.tokens_after
 
 
+def test_a_third_boundary_carries_the_history_and_the_first_two_do_not_move():
+    """Task 13 Part E. The history region seals on top of the prelude's own
+    boundary, so the bootstrap files and the prelude keep the block boundaries
+    task 11 Part D gave them and only the region above them grows."""
+    from brain.context import HistorySource, SessionHistory
+
+    class Rows:
+        def get(self, table, key):
+            return None
+
+        def query(self, table, where=None, order=None, limit=None):
+            return [
+                {"id": 1, "session_id": "s", "role": "user", "text": "a question",
+                 "run_id": "r1", "speaker": None},
+                {"id": 2, "session_id": "s", "role": "assistant", "text": "an answer",
+                 "run_id": "r1", "speaker": None},
+            ] if (where or {}).get("id", {}).get(">", 0) == 0 else []
+
+    asm = ContextAssembler(PROMPTS, count_tokens=stub_tokens,
+                           prelude="## Daily prelude\n\n" + " ".join(["memo"] * 200),
+                           history=HistorySource(Rows()))
+    aligned = asm.align(stub_tokens)
+    bootstrap = asm.bootstrap_aligned.tokens_after
+    prelude = aligned.tokens_after
+
+    asm.build("hello", session_id="s")
+    asm.seal_history("s", stub_tokens)
+    ctx = asm.build("hello", session_id="s")
+
+    assert asm.bootstrap_aligned.tokens_after == bootstrap, "block 1..9 did not move"
+    assert asm.aligned.tokens_after == prelude, "the prelude's block did not move"
+    assert ctx.prefix_tokens == prelude + BLOCK_TOKENS
+    assert stub_tokens(ctx.messages[0]["content"]) % BLOCK_TOKENS == 0
+    assert ctx.tail_tokens <= TAIL_BUDGET_TOKENS
+    assert isinstance(asm.histories["s"], SessionHistory)
+
+
 def test_the_app_config_reads_the_two_knobs():
     assert Config.from_env({}).prefix_block is None, "unset means: ask the engine"
     assert Config.from_env({}).tier_a_log == DEFAULT_TIER_A_LOG

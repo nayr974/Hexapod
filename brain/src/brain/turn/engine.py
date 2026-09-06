@@ -1814,6 +1814,7 @@ class RunEngine:
                 run.turn.text,
                 recall=run.recall_block,
                 speaker=run.turn.speaker,
+                session_id=run.session_id,
                 system_context=directive,
             )
             messages = list(built.messages)

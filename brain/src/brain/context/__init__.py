@@ -12,6 +12,9 @@ Task 08 Part D. The public names:
   calls (task 11 Part D.2).
 * `RenderedViews` -- `SELF.md` and `ROOM.md`, written by the store's view hook
   from the same rows and never read back (task 11 Part D.3).
+* `SessionHistory` / `HistorySource` / `HistoryReseed` -- the session's own
+  conversation in the stable prefix, append-only, re-sealed a block at a time
+  (task 13 Part E).
 * `PrefixAligner` / `AlignedPrefix` -- the startup padding to the engine's own
   block boundary (`resolve_block_size`), counted by an injected `TokenCounter`.
 * `tier_a_counter` -- that counter, backed by Tier A's `/tokenize`.
@@ -76,6 +79,19 @@ from .emotion_tags import (
     parse_tags,
     strip_tags,
 )
+from .history import (
+    DEFAULT_MAX_BLOCKS,
+    DEFAULT_ROBOT_LABEL,
+    HISTORY_HEADER,
+    HISTORY_INTRO,
+    HISTORY_TURN_CHARS,
+    RESEAL_HEADROOM_TOKENS,
+    SILENT_MARKER,
+    HistoryReseed,
+    HistorySource,
+    HistoryTurn,
+    SessionHistory,
+)
 from .prelude import (
     PRELUDE_FILE_TOKENS,
     PRELUDE_HEADER,
@@ -93,17 +109,24 @@ from .views import RenderedViews, default_views_dir, render_room_view, render_se
 __all__ = [
     "BLOCK_TOKENS",
     "DEFAULT_BLOCK_TOKENS",
+    "DEFAULT_MAX_BLOCKS",
+    "DEFAULT_ROBOT_LABEL",
     "DEFAULT_TIER_A_LOG",
     "DEFAULT_TZ",
     "EPISODE_TAGS",
+    "HISTORY_HEADER",
+    "HISTORY_INTRO",
+    "HISTORY_TURN_CHARS",
     "ORDER",
     "PRELUDE_FILE_TOKENS",
     "PRELUDE_HEADER",
     "PRELUDE_TOTAL_TOKENS",
+    "RESEAL_HEADROOM_TOKENS",
     "ROOM_BUDGET_TOKENS",
     "ROOM_FRESH_S",
     "SELF_BUDGET_TOKENS",
     "SELF_LINES",
+    "SILENT_MARKER",
     "SOMA_FRESH_S",
     "SYSTEM_CONTEXT_DELIM",
     "SYSTEM_CONTEXT_HEADER",
@@ -117,8 +140,12 @@ __all__ = [
     "BootstrapFile",
     "ContextAssembler",
     "EmotionSpan",
+    "HistoryReseed",
+    "HistorySource",
+    "HistoryTurn",
     "LiveBlockSource",
     "PrefixAligner",
+    "SessionHistory",
     "resolve_block_size",
     "Prelude",
     "PreludeRewarm",

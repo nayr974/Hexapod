@@ -1568,7 +1568,7 @@ at all." Part C found it first — `tests/golden/test_compaction.py:12-18`:
 `RunEngine._messages_for` builds a turn's messages from
 `assembler.build(user_text, recall=...)` plus the tool loop's own messages —
 there is no conversation history in the request at all." Confirmed by reading
-it: `brain/src/brain/turn/engine.py:1801-1824`, one `system` message from the
+it: `brain/src/brain/turn/engine.py`, `_messages_for`, one `system` message from the
 assembler, one `user` message, then `run.tool_messages`. Nothing else. A robot
 that cannot answer "what did I just ask you" does not pass a Phase 2 gate.
 
@@ -1576,7 +1576,7 @@ that cannot answer "what did I just ask you" does not pass a Phase 2 gate.
 
 | file | what |
 |---|---|
-| `brain/src/brain/context/history.py` (new, 628 lines) | the region: `SessionHistory` (`:267`), `HistorySource` (`:551`), `HistoryTurn` (`:231`), `HistoryReseed` (`:246`), and the rule in the module docstring |
+| `brain/src/brain/context/history.py` (new, 613 lines) | the region: `SessionHistory` (`:266`), `HistorySource` (`:550`), `HistoryTurn` (`:230`), `HistoryReseed` (`:245`), and the rule in the module docstring |
 | `brain/src/brain/context/assembly.py` | `ContextAssembler` gains `history=`, `history_max_blocks=`, `history_robot_label=`, `history_turn_chars=`, `on_history_reseed=` (`:231`); `session_history` (`:378`), `refresh_history` (`:388`), `seal_history` (`:400`), `history_health` (`:432`), `_signal_reseed` (`:535`); `build(..., session_id=)` (`:453`); `AssembledContext` gains `history_tokens` / `history_turns` / `history_blocks` (`:208`) |
 | `brain/src/brain/context/align.py` | one additive parameter: `PrefixAligner.align(prefix, *, minimum=0)` (`:271`). Default 0 is the behaviour every earlier caller had, asserted in `tests/rules/test_history.py` |
 | `brain/src/brain/app.py` | `HISTORY_RESEAL_MIN_S` (`:122`); four `Config` fields (`:302-313`) and their `from_env` reads (`:400-407`); the assembler is built with a `HistorySource` (`:635-638`); `_on_history_reseed` (`:1308`), `reseal_history` (`:1346`), `_record_history_reseed` (`:1400`); the warm turn carries the session (`:942`); `/health.history` and `/health.history_reseed` (`:1532`) |
@@ -1691,11 +1691,11 @@ The region is padded to a whole number of blocks the way the prelude is, and
 the padding is then **spent down** rather than recomputed: an appended turn
 takes its words out of the filler, so the region's size does not move, the
 prefix keeps ending on a boundary on every turn, and every byte below the
-growth point is untouched (`SessionHistory.filler_words`, `history.py:403`;
+growth point is untouched (`SessionHistory.filler_words`, `history.py:402`;
 `test_appending_spends_the_padding_and_does_not_move_the_seal`).
 
 When the filler falls to `RESEAL_HEADROOM_TOKENS` = 96 tokens' worth of words
-(`history.py:202`, `needs_reseal` at `:417`) the region is **re-sealed one
+(`history.py:201`, `needs_reseal` at `:416`) the region is **re-sealed one
 block higher**:
 
 * `ContextAssembler.build` calls the `on_history_reseed` hook and **serves the
@@ -1729,7 +1729,7 @@ costs a stable prefix that ends mid-block, and the error rides
 
 `BRAIN_HISTORY_MAX_BLOCKS`, default **8** (12,544 tokens ≈ eighty exchanges).
 When a reseal would pass it, `SessionHistory.drop_to_ceiling`
-(`history.py:460`) drops the **oldest whole block** of turns — leading entries
+(`history.py:459`) drops the **oldest whole block** of turns — leading entries
 until the transcript fits in `(max_blocks - 1)` blocks — and the region is
 re-sealed at the ceiling and re-warmed. That is the only event in the design
 that changes bytes already cached, so the whole region is re-prefilled once;
@@ -1750,13 +1750,13 @@ read-only) is carried, and what is not:
 | RRRobot | here | why |
 |---|---|---|
 | one line per turn, oldest dropped first, no model call | carried | rules section 11, "deterministic squeeze only (clip + drop-oldest)" |
-| `_who`: bound label / speaker / `user`, and `reachy` for the reply | carried (`history.py:365`); `BRAIN_HISTORY_ROBOT_LABEL` because this repo's persona files are placeholders | rules section 8, "Speaker labels" |
+| `_who`: bound label / speaker / `user`, and `reachy` for the reply | carried (`history.py:364`); `BRAIN_HISTORY_ROBOT_LABEL` because this repo's persona files are placeholders | rules section 8, "Speaker labels" |
 | no timestamps on replay lines | carried | RRRobot's replay lines carried none, and a clock in the stable prefix is a per-turn token cost for nothing |
-| `[stayed silent]`, never the draft (`compaction.py:43-52`) | carried (`history.py:180`, `:365`) | "replaying that draft lets the resident misread its own unspoken prose as something it said — the confabulation seed". RRRobot persisted the whole draft and filtered it on four read paths; this brain persists `""` (`engine._terminal_for`), so an empty assistant row *is* the silence |
-| `TAIL_TURN_CHARS` 1,200 (`compaction.py:20`, port note "re-derive") | carried as `HISTORY_TURN_CHARS` (`history.py:176`) | the bound on one enormous turn, and the bound on how fast the region can grow |
+| `[stayed silent]`, never the draft (`compaction.py:43-52`) | carried (`history.py:179`, `:364`) | "replaying that draft lets the resident misread its own unspoken prose as something it said — the confabulation seed". RRRobot persisted the whole draft and filtered it on four read paths; this brain persists `""` (`engine._terminal_for`), so an empty assistant row *is* the silence |
+| `TAIL_TURN_CHARS` 1,200 (`compaction.py:20`, port note "re-derive") | carried as `HISTORY_TURN_CHARS` (`history.py:175`) | the bound on one enormous turn, and the bound on how fast the region can grow |
 | `_HEAD_MARK` + `_digest_lines`: a **condensed head**, recomputed every turn | **dropped** | a head that is re-condensed as the tail moves rewrites the *first* bytes of the region on every turn, invalidating every history block below it. It is the exact opposite of append-only. The decision that supersedes it is REWRITE-PLAN 6.1's own re-derivation: "append-only with periodic reseed … The cadence is designed here, not carried" |
 | `compact_history` tail 12 turns / 6,000 chars; `compact_transcript` 14 / 4,000 | **dropped** | rules doc discrepancy D1 already records that those numbers are not a reseed trigger anywhere. The trigger here is the block boundary REWRITE-PLAN 6.1 names |
-| verbatim multi-line tail turns | **re-derived**: one whitespace-collapsed line per turn (`history.py:213`) | the text is replayed inside a *system* message, so recall's anti-injection rule ("collapse newlines") applies with more force; and a one-line-per-turn region is one whose size can be kept in words instead of re-counted |
+| verbatim multi-line tail turns | **re-derived**: one whitespace-collapsed line per turn (`history.py:212`) | the text is replayed inside a *system* message, so recall's anti-injection rule ("collapse newlines") applies with more force; and a one-line-per-turn region is one whose size can be kept in words instead of re-counted |
 
 ### E.6 The counter, and what it costs in accuracy
 
@@ -1808,7 +1808,7 @@ The region is per `turns.session_id` and scoped to
 the highest turn id at the moment of the boundary, not a timestamp … so history
 queries scope with `id > boundary_seq`", which is rules section 9's "Boundary,
 not delete" carried without a second mechanism. `HistorySource.refresh`
-(`history.py:588`) reads the boundary on every turn and empties the region when
+(`history.py:587`) reads the boundary on every turn and empties the region when
 it moves; the new day's first exchange seals a fresh one, and every turn stays
 in `turns` (`test_the_0400_boundary_empties_the_region_without_deleting_a_turn`).
 
@@ -1823,7 +1823,7 @@ robot's prompt and vice versa.
 `ContextAssembler.build` had no session id and `RunEngine._messages_for`
 passed none. `engine.py` is owned by another change in this task, so the code
 here is written to work with a keyword the engine will pass, and the edit it
-needs is **one line**, at `brain/src/brain/turn/engine.py:1813-1818`:
+needs is **one line**, at `brain/src/brain/turn/engine.py`, `_messages_for` (line 1813 at the time of writing; the file is being edited in parallel, so match on the call, not the number):
 
 ```python
              built = self.assembler.build(

@@ -268,9 +268,21 @@ class PrefixAligner:
         self.max_iters = max_iters
         self.log = logger or _LOG
 
-    def align(self, prefix: str) -> AlignedPrefix:
+    def align(self, prefix: str, *, minimum: int = 0) -> AlignedPrefix:
+        """Pad `prefix` to a multiple of `block`, of at least `minimum` tokens.
+
+        `minimum` is task 13 Part E's addition and defaults to the behaviour
+        every earlier caller has: the next multiple at or above the prefix's
+        own count. The history region needs more than that. It re-seals when
+        its padding is nearly spent -- which is to say when its text is a few
+        dozen tokens short of a block boundary -- so "the next multiple" would
+        hand it a seal with no slack that re-sealed again on the following
+        turn. `SessionHistory.seal` passes the boundary one whole block above
+        the region's current capacity, and gets a block of padding to spend.
+        """
         n, c0 = self.block, self.count_tokens(prefix)
-        if c0 % n == 0:
+        floor_tokens = n * math.ceil(max(0, minimum) / n)
+        if c0 % n == 0 and c0 >= floor_tokens:
             note = f"already a multiple of {n}; no filler added"
             self.log.info("prefix alignment: %d tokens, %s", c0, note)
             return AlignedPrefix(prefix, c0, c0, 0, 1, note)
@@ -289,24 +301,25 @@ class PrefixAligner:
         # prelude rebuild would re-warm two blocks instead of one.
         per_word = 1.0 / WORDS_PER_TOKEN
         overhead = max(0, self.count_tokens(prefix + ALIGN_HEAD) - c0)
-        need = (-(c0 + overhead)) % n or n
+        first = max(n * math.ceil((c0 + overhead + 1) / n), floor_tokens)
+        need = max(1, first - (c0 + overhead))
         words = max(1, int(round(need * WORDS_PER_TOKEN)))
         text, count, used = prefix, c0, 0
         while used < self.max_iters:
             used += 1
             text = prefix + align_filler(words)
             count = self.count_tokens(text)
-            if count % n == 0:
+            if count % n == 0 and count >= floor_tokens:
                 break
             if count > c0:
                 per_word = max(0.25, (count - c0) / float(words))
-            target = max(n * (c0 // n + 1), n * math.ceil(count / n))
+            target = max(n * (c0 // n + 1), n * math.ceil(count / n), floor_tokens)
             step = int(round((target - count) / per_word))
             words = max(1, words + (step if step else (1 if target > count else -1)))
-        if count % n != 0:
+        if count % n != 0 or count < floor_tokens:
             raise AlignmentError(
                 f"{self.max_iters} token counts did not reach a multiple of {n} "
-                f"(started at {c0}, last count {count})")
+                f"at or above {floor_tokens} (started at {c0}, last count {count})")
         note = f"{c0} -> {count} tokens, {words} filler words, {used + 1} token counts"
         self.log.info("prefix alignment: %s", note)
         return AlignedPrefix(text, c0, count, words, used + 1, note)
