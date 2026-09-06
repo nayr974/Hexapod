@@ -512,7 +512,12 @@ measured decode pacing: not adopted. First clause to first audio is a
 constant 3.6 s while Tier A decodes and 0.56 s when it does not, two thirds
 of the delay; holding decode for the first clause brought first audio to
 3.7 s, and the 2.1 s the TTS engine still took for that first driven clause
-is the next thing to find.
+was the container needing eight codec frames under decode. Tasks 11 and 12
+closed the loop: decode is held from the first clause until the engine's
+first chunk is out, released on the event, and the prefix is aligned to
+the engine's real block with the tool specs inside it. On the harness
+inputs first audio is 3.4 s p50 and Tier A's first token 0.24 s with the
+full prefix cached.
 
 Task 03 (`docs/results/03-layout-and-prefix-levers.md`) found the layout and
 the prompt shape that meet both budgets. Floor classifier alone on the

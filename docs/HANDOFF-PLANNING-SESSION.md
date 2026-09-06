@@ -155,6 +155,17 @@ in short form.
   tool registry and loop, camera, deep_think, memory and web tools, and the
   integration shape with Home Assistant first if Ryan supplies its URL and
   token.
+- Task 12 is done (commit 6093ff3, 2026-09-06): brain slice 3. Tool
+  registry and loop, camera (Tier B by default, 3.3 s), deep_think with its
+  own cap and budget, memory and web tools, integrations probing with
+  backoff (all unreachable, no credentials). Tool specs are in the stable
+  prefix and the prefix is fully cached again (TTFT 241 ms). The
+  first-clause hold with event release gives first audio 3.4 s p50 on the
+  harness inputs. 1,071 tests. Open: the model calls the camera unprompted
+  (policy in the tool description, untested against the model).
+- Task 13 is `docs/tasks/13-console-and-golden-tests.md`: the console API
+  and minimal SPA, the golden tests ported, and the Phase 2 gate stated.
+  The worker posts the console URL for Ryan.
 - Ryan's standing authorisation (2026-09-06): the planning session commits
   and pushes at will in this repo (CLAUDE.md, planning rules). Ryan wants
   technical decisions reported with their reasoning, not put to him;
