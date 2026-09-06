@@ -1,0 +1,91 @@
+# task 15 Part D step 0: drop 10.0.0.42 from BRAIN_HOST, restart brain, deploy robot on 10.0.0.44  2026-09-06T23:56:06Z
+$ ip -br addr (enP7s7 has no address; LAN via wlP9s9 10.0.0.44)
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+enP7s7           UP             
+wlP9s9           UP             10.0.0.44/24 2001:569:be27:5e00:7e73:1b:6768:b2d1/64 2001:569:be27:5e00:31f8:2ce0:99a1:8d10/64 fe80::f982:df93:c384:8b2b/64 
+docker0          UP             172.17.0.1/16 fe80::2087:a9ff:fe72:7438/64 
+
+$ grep -n '^BRAIN_HOST=' brain.env (before)
+38:BRAIN_HOST=127.0.0.1,10.0.0.44,10.0.0.42
+$ after:
+38:BRAIN_HOST=127.0.0.1,10.0.0.44
+600 ryan
+
+$ uv run python -c 'import brain.app'
+import ok
+$ systemctl --user restart brain.service  23:56:07Z
+health after 4x2s: ok  23:56:13Z
+MainPID=1429060
+NRestarts=0
+ActiveEnterTimestamp=Sun 2026-09-06 23:56:07 UTC
+12726:2026-09-06 23:56:08,086 INFO    brain.app: brain: serving /robot and /v1/realtime on ws://127.0.0.1:18792, ws://10.0.0.44:18792, ws://127.0.0.1:18800, ws://10.0.0.44:18800
+
+$ overrides before:
+37:# Pi's own REACHYD_URL default is ws://localhost:18792/robot.
+38:REACHYD_URL=ws://10.0.0.42:18792/robot
+50:CORTEX_WS_URL=ws://10.0.0.42:18800/v1/realtime
+$ overrides after:
+37:# Pi's own REACHYD_URL default is ws://localhost:18792/robot.
+38:REACHYD_URL=ws://10.0.0.44:18792/robot
+50:CORTEX_WS_URL=ws://10.0.0.44:18800/v1/realtime
+
+$ make robot-pull-env && make robot-deploy  23:56:13Z
+    . VOLUME_GATE_ABSENT_PEAK
+    . VOLUME_GATE_FACE_DECAY_S
+    . VOLUME_GATE_PRESENT_PEAK
+==> Pull complete. `make robot-deploy` will now run.
+==> Merging body/env/overrides.env over the pulled .env
+    replaced in place: REACHYD_URL (line 14)
+    already correct: REACHYD_TOKEN (line 16)
+    replaced in place: CORTEX_WS_URL (line 221)
+    already correct: AMBIENT_AUDIO_ENABLED (line 229)
+    already correct: TTS_DRIVEN_BY_GATEWAY (line 235)
+
+==> Masked diff: the robot's live .env -> what would be written
+  ~ CORTEX_WS_URL: 'ws://10.0.0.42:18800/v1/realtime' -> 'ws://10.0.0.44:18800/v1/realtime'
+  ~ REACHYD_URL: 'ws://10.0.0.42:18792/robot' -> 'ws://10.0.0.44:18792/robot'
+
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'ls -d /venvs/apps_venv/lib/python3.* 2>/dev/null | head -n1'
+ERROR: Write this .env to pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env and restart the daemon?
+  stdin is not a terminal and --yes was not given; refusing.
+make: *** [Makefile:63: robot-deploy] Error 1
+deploy finished 23:56:32Z
+
+$ make robot-deploy ROBOT_FLAGS=--yes  23:56:51Z
+==> Restarting reachy-mini-daemon (moved here from the script's own line 377 so it happens after the env write)
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'sudo -n systemctl restart reachy-mini-daemon'
+==> Starting rrrobot (the daemon restart took it down)
+  poll  GET http://10.0.0.43:8000/api/daemon/status  (every 1 s, up to 60 s)
+        daemon API answered after 14 polls (13.3 s)
+  $     POST http://10.0.0.43:8000/api/apps/start-app/rrrobot
+        HTTP 200  {"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"starting","error":null}
+  poll  GET http://10.0.0.43:8000/api/apps/current-app-status  (every 1 s, up to 90 s)
+           0.0 s  state=running
+        app 'rrrobot' is running after 0.0 s (1 poll)
+
+Done. rrrobot is running on the new wheel and the merged .env.
+Verify from the brain side that both sockets came back:
+  ss -tn | grep -E '18792|18800'
+deploy finished 23:57:28Z
+
+$ brain log: robot + voice sockets after deploy
+12219:INFO:     10.0.0.43:60574 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+12221:2026-09-06 23:34:33,510 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+12239:INFO:     10.0.0.43:45824 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+12241:2026-09-06 23:34:53,209 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+12819:INFO:     10.0.0.43:53678 - "WebSocket /robot" [accepted]
+12821:2026-09-06 23:57:35,009 INFO    brain.body.server: robot robot-1eaf8327 connected to session reachy
+
+$ Pi journal (masked): connect lines
+
+$ ss on 18792/18800 from the Pi
+Recv-Q Send-Q Local Address:Port  Peer Address:Port Process
+0      0          10.0.0.44:18792    10.0.0.43:53678       
+
+$ re-check 23:58:34Z
+12819:INFO:     10.0.0.43:53678 - "WebSocket /robot" [accepted]
+12828:INFO:     10.0.0.43:52288 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+12830:2026-09-06 23:57:57,330 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+0      0          10.0.0.44:18800    10.0.0.43:52288       
+0      0          10.0.0.44:18792    10.0.0.43:53678       
+$ Pi journal tail (masked)
