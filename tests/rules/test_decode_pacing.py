@@ -1468,3 +1468,100 @@ def test_the_abort_and_its_fallback_are_read_from_the_environment():
     assert junk.hold_request1_tokens == 16
     clamped = PacingConfig.from_env({"BRAIN_FIRST_CLAUSE_REQUEST1_TOKENS": "0"})
     assert clamped.hold_request1_tokens == 1, "a request for nothing is a request for one"
+
+
+# --------------------------------------------------------------------------
+# the mode is observable on a RUNNING brain (task 11 addendum, the flip)
+# --------------------------------------------------------------------------
+#
+# The flip to `first_clause_hold` was made by setting the env key and
+# restarting, and nothing about the started process said which mode it was in:
+# the start-up line was logged only for the two burst-loop modes, `/health` did
+# not carry the knob at all, and the `decode_pacing` ledger row is written per
+# paced turn -- which a text-only probe session never produces, because with no
+# `SpeechProgress` attached it takes the continuous path
+# (`engine.py:677`, and `test_a_session_with_no_speaker_takes_the_continuous_path`
+# above). So a brain in the hold mode was indistinguishable from a brain with
+# pacing off. These two tests are that gap closed.
+
+
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        ({}, "turn: decode_pacing=off"),
+        ({"BRAIN_DECODE_PACING": "typo"}, "turn: decode_pacing=off"),
+        (
+            {"BRAIN_DECODE_PACING": "paced"},
+            "turn: decode_pacing=paced (burst 40 tokens, buffer 6.0 s at 15 chars/s)",
+        ),
+        (
+            {"BRAIN_DECODE_PACING": "paced_first_clause"},
+            "turn: decode_pacing=paced_first_clause "
+            "(burst 40 tokens, buffer 6.0 s at 15 chars/s)",
+        ),
+        (
+            {"BRAIN_DECODE_PACING": "first_clause_hold"},
+            "turn: decode_pacing=first_clause_hold "
+            "(request 1 40 tokens, abort on, hold 4.0 s max)",
+        ),
+        (
+            {
+                "BRAIN_DECODE_PACING": "first_clause_hold",
+                "BRAIN_FIRST_CLAUSE_ABORT": "0",
+                "BRAIN_FIRST_CLAUSE_HOLD_MAX_S": "2.5",
+            },
+            "turn: decode_pacing=first_clause_hold "
+            "(request 1 16 tokens, abort off, hold 2.5 s max)",
+        ),
+    ],
+)
+def test_every_mode_names_itself_in_one_start_up_line(caplog, env, expected):
+    """`off` included: an absent line is not evidence of a mode."""
+    from brain.app import log_decode_pacing
+
+    with caplog.at_level("INFO", logger="brain.app"):
+        log_decode_pacing(PacingConfig.from_env(env))
+    lines = [r.getMessage() for r in caplog.records if r.name == "brain.app"]
+    assert lines == [expected]
+
+
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        ({}, {"mode": "off", "hold_max_s": 4.0, "abort": True, "request1_max_tokens": 40}),
+        (
+            {"BRAIN_DECODE_PACING": "first_clause_hold"},
+            {
+                "mode": "first_clause_hold",
+                "hold_max_s": 4.0,
+                "abort": True,
+                "request1_max_tokens": 40,
+            },
+        ),
+        (
+            {
+                "BRAIN_DECODE_PACING": "first_clause_hold",
+                "BRAIN_FIRST_CLAUSE_ABORT": "0",
+                "BRAIN_FIRST_CLAUSE_HOLD_MAX_S": "2.5",
+                "BRAIN_FIRST_CLAUSE_REQUEST1_TOKENS": "12",
+            },
+            {
+                "mode": "first_clause_hold",
+                "hold_max_s": 2.5,
+                "abort": False,
+                "request1_max_tokens": 12,
+            },
+        ),
+    ],
+)
+def test_health_reports_the_decode_path_the_process_is_on(env, expected):
+    """`/health` answers "which decode path is this brain on" with no turn."""
+    import pathlib
+
+    from brain.app import Brain, Config
+
+    repo = pathlib.Path(__file__).resolve().parents[2]
+    brain = Brain(
+        Config(prompts_root=str(repo / "prompts"), pacing=PacingConfig.from_env(env))
+    )
+    assert brain.health()["decode_pacing"] == expected

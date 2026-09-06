@@ -1,0 +1,35 @@
+# Positive evidence that PID 657886 (restarted 14:42:35Z) decodes in
+# `first_clause_hold`. 2026-09-06T14:48:53Z.
+#
+# The first two flip probes (flip/probe.txt) wrote NO decode_pacing row, and
+# that is by design, not a failure: `turn/engine.py:677` takes the paced/hold
+# path only when the run's session has a `SpeechProgress` attached, and one is
+# attached per SESSION by the voice gateway's run observer
+# (`gateway_voice/session.py:282-294`). A text-only `/robot` session has none,
+# so `_stream` sends it to `_stream_continuous`, `run.bursts` stays 0 and
+# `_record_pacing` (engine.py:1787) returns before writing anything.
+#
+# So the missing piece is a voice socket on the probe session -- opened here
+# with `?speak=0&drive=0`, which submits nothing and speaks nothing (see
+# flip/voice_hold.py). The Pi is on session `reachy` and is not involved.
+# With nobody speaking, `note_first_audio_sent` never fires and the hold ends
+# on its 4 s cap: `hold_release: "cap"`, `hold_s: 4.001`.
+# flip probe WITH a silent voice socket on the same session (voice_hold.py pid 659616)
+$ uv run python bench/11/partF/one_turn.py --session addendum-probe --text "Say three short sentences about the weather today. Keep each one under ten words." --label flip-probe-hold
+# one_turn.py flip-probe-hold
+$ date -u -> 2026-09-06T14:48:53Z
+connect ws://127.0.0.1:18792/robot?session=addendum-probe&token=<masked>
+text: 'Say three short sentences about the weather today. Keep each one under ten words.'
+   0.049s  user_message_ack run=r723e1e9cdd4a
+   9.299s  run_state state=final reason=''
+reply (42 chars): 'Let me check the latest weather for you.\n\n'
+runs row: state=FINAL prompt_tokens=16062 cached_tokens=15680 uncached=382 completion=42 ttft_ms=299 total_ms=9286
+runs.gate: 'presence:daemon-stale rest:awake floor:solo'
+ledger decode_pacing: {"abort_used": true, "buffer_s": 6.0, "burst_tokens": 40, "bursts": 2, "cached_tokens": 15680, "chars_per_s": 15.0, "completion_tokens": 42, "continuation_prompt_tokens": 16062, "event": "decode_pacing", "first_burst_tokens": 24, "first_clause_chars": 42, "first_clause_tokens": 14, "hold_max_s": 4.0, "hold_release": "cap", "hold_s": 4.001, "mode": "first_clause_hold", "prompt_tokens": 16062, "prompt_tokens_per_burst": [0, 16062], "request1_max_tokens": 40, "requests": 2, "run_id": "r723e1e9cdd4a", "session_id": "addendum-probe", "wait_s": 4.001}
+ledger recall: {"chars": 546, "deadline_s": 0.4, "embed_ms": 18.666, "event": "recall", "hits": 2, "legs": ["vec", "turns_fts", "ledger_fts"], "query_ms": 2.32, "reason": "", "run_id": "r723e1e9cdd4a", "session_id": "addendum-probe", "total_ms": 20.986, "truncated": false}
+
+$ the two model_gateway rows for this run, and the two gateway rows after them
+row 888 2026-09-06T14:48:55.052Z model_gateway "{\"ts\": \"2026-09-06T14:48:55.052+00:00\", \"method\": \"stream_turn\", \"tier\": \"a\", \"priority\": 0, \"prefix_id\": null, \"deadline_s\": null, \"ttft_ms\": 259.255, \"total_ms\": 1103.699, \"prompt_tokens\": null, \"cached_tokens\": null, \"completion_tokens\": null, \"finish_reason\": null, \"error\": \"GeneratorExit\", \"error_message\": \"\", \"tags\": {\"consumer\": \"turn\", \"run_id\": \"r723e1e9cdd4a\", \"session\": \"addendum-probe\", \"burst\": \"1\"}}"
+row 889 2026-09-06T14:49:03.193Z model_gateway "{\"ts\": \"2026-09-06T14:49:03.193+00:00\", \"method\": \"stream_turn\", \"tier\": \"a\", \"priority\": 0, \"prefix_id\": null, \"deadline_s\": null, \"ttft_ms\": null, \"total_ms\": 4139.901, \"prompt_tokens\": 16062, \"cached_tokens\": 15680, \"completion_tokens\": 42, \"finish_reason\": \"tool_calls\", \"error\": null, \"error_message\": null, \"tags\": {\"consumer\": \"turn\", \"run_id\": \"r723e1e9cdd4a\", \"session\": \"addendum-probe\", \"burst\": \"2\"}}"
+row 890 2026-09-06T14:49:03.194Z gateway event=decode_pacing run_id=r723e1e9cdd4a
+row 891 2026-09-06T14:49:03.194Z gateway event=recall run_id=r723e1e9cdd4a

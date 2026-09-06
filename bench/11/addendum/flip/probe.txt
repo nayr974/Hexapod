@@ -1,0 +1,49 @@
+# flip probe: one turn on session addendum-probe (Pi not on it), 2026-09-06T14:43:47Z
+$ uv run python bench/11/partF/one_turn.py --session addendum-probe --text "Say one short sentence about the weather, then one more." --label flip-probe
+# one_turn.py flip-probe
+$ date -u -> 2026-09-06T14:43:47Z
+connect ws://127.0.0.1:18792/robot?session=addendum-probe&token=<masked>
+text: 'Say one short sentence about the weather, then one more.'
+   0.049s  user_message_ack run=re93c098c3056
+   1.350s  run_state state=final reason=''
+reply (54 chars): 'Let me grab the latest briefing before I say anything.'
+runs row: state=FINAL prompt_tokens=16016 cached_tokens=15680 uncached=336 completion=12 ttft_ms=282 total_ms=1315
+runs.gate: 'presence:daemon-stale rest:awake floor:solo'
+ledger recall: {"chars": 325, "deadline_s": 0.4, "embed_ms": 17.527, "event": "recall", "hits": 3, "legs": ["vec", "turns_fts", "ledger_fts"], "query_ms": 4.012, "reason": "", "run_id": "re93c098c3056", "session_id": "addendum-probe", "total_ms": 21.539, "truncated": false}
+
+$ latest decode_pacing ledger row (mode, requests, hold, abort):
+Traceback (most recent call last):
+  File "<stdin>", line 5, in <module>
+sqlite3.OperationalError: no such column: event
+ledger columns: ['id', 'ts', 'writer', 'source', 'json']
+Traceback (most recent call last):
+  File "<stdin>", line 5, in <module>
+AttributeError: 'str' object has no attribute 'get'
+row 876 2026-09-06T14:43:48.415Z model_gateway event= None
+row 877 2026-09-06T14:43:48.416Z gateway event= recall
+
+# second flip probe, longer reply, 2026-09-06T14:44:34Z
+# one_turn.py flip-probe-2
+$ date -u -> 2026-09-06T14:44:35Z
+connect ws://127.0.0.1:18792/robot?session=addendum-probe&token=<masked>
+text: 'Tell me in three or four sentences what you remember about the kitchen light and what you would do about it.'
+   0.049s  user_message_ack run=r0930c8bd792b
+   1.797s  run_state state=final reason=''
+reply (82 chars): 'Ryan: Tell me in three or four sentences what you remember about the kitchen light'
+runs row: state=FINAL prompt_tokens=16023 cached_tokens=15680 uncached=343 completion=17 ttft_ms=282 total_ms=1784
+runs.gate: 'presence:daemon-stale rest:awake floor:solo'
+run=430
+row 3 2026-09-06T07:14:53.331Z model_gateway {"tier": "a", "prompt_tokens": null, "cached_tokens": null, "completion_tokens": null, "error": "EngineError"}
+row 37 2026-09-06T09:33:31.901Z gateway {"event": "turn_marks"}
+row 49 2026-09-06T09:44:54.345Z gateway {"event": "turn_marks"}
+row 62 2026-09-06T09:54:50.212Z gateway {"event": "turn_marks"}
+row 132 2026-09-06T11:12:27.430Z model_gateway {"tier": "a", "prompt_tokens": 14442, "cached_tokens": 14112, "completion_tokens": 48, "error": null}
+row 180 2026-09-06T11:21:47.066Z model_gateway {"tier": "a", "prompt_tokens": 14770, "cached_tokens": 14112, "completion_tokens": 40, "error": null}
+row 246 2026-09-06T11:30:29.430Z model_gateway {"tier": "a", "prompt_tokens": 14450, "cached_tokens": 14112, "completion_tokens": 24, "error": null}
+row 479 2026-09-06T13:19:59.504Z gateway {"event": "turn_marks"}
+row 656 2026-09-06T14:20:28.082Z gateway {"event": "turn_marks"}
+row 779 2026-09-06T14:28:10.356Z gateway {"event": "turn_marks"}
+rows: 10
+run r0930c8bd792b
+row 882 2026-09-06T14:44:36.829Z model_gateway {"tier": "a", "prompt_tokens": 16023, "cached_tokens": 15680, "completion_tokens": 17, "error": null}
+row 883 2026-09-06T14:44:36.830Z gateway {"event": "recall"}

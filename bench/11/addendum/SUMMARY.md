@@ -122,6 +122,30 @@ chunks). Neither half is met. The knob was set back and the brain restarted a
 third time at **14:33:11Z** (`MainPID=655573`), so the running process, which
 *is* the addendum code, matches the recorded setting.
 
+**OVERRIDDEN by the planning session, 2026-09-06 — the knob is ON.** Its
+reason, verbatim: *"Ryan's decision 16 priority is time to first audio, the
+hold takes 2.0 s off it, and the underrun rise (0.263 vs 0.173 per 100 chunks)
+is small and has a named cause."* `BRAIN_DECODE_PACING=first_clause_hold` (env
+line 97), brain restarted at **14:42:35Z** (`MainPID=657886`, `flip/`), and
+again at **14:51:20Z** (`MainPID=660428`) for the one code change the flip
+needed: the mode was not observable on a running brain — the start-up line was
+logged only for the two burst-loop modes and `/health` did not carry it, while
+the `decode_pacing` ledger row is written per *paced turn* and a text-only
+probe session takes the continuous path (`engine.py:677`, no `SpeechProgress`).
+`app.py` now logs `turn: decode_pacing=…` in every mode and `/health` reports
+`decode_pacing {mode, hold_max_s, abort, request1_max_tokens}` —
+`{"mode": "first_clause_hold", "hold_max_s": 4.0, "abort": true,
+"request1_max_tokens": 40}` (`flip/health-2.json`). Positive evidence that the
+process really decodes in the mode: `flip/probe-hold.txt` and
+`flip/probe-2.txt`, one probe turn each on session `addendum-probe` with a
+silent voice socket held open by `flip/voice_hold.py` (`?speak=0&drive=0`, so
+it submits nothing and speaks nothing; the Pi is on `reachy`) — two
+`model_gateway` rows per turn, `burst 1` ending `error: "GeneratorExit"`, and a
+`decode_pacing` row with `mode: first_clause_hold`, `requests: 2`,
+`abort_used: true`, `hold_s: 4.001`, `hold_release: "cap"` (`cap`, not
+`audio_sent`, because nothing on that session speaks). `make lint` clean,
+`make test` **727 passed** (`flip/16-make-lint.txt`, `flip/17-make-test.txt`).
+
 **But the fix worked, and that is the finding.** Part F's verdict was "the mode
 did not hold decode; it just split every reply into two full-prefix requests…
 the lever is the size of request 1, not the wait." Sizing request 1 at the

@@ -1,0 +1,21 @@
+# item 3 restart: app.py logs the mode in every mode, /health carries decode_pacing
+$ date -u -> 2026-09-06T14:51:20Z
+$ grep -n '^BRAIN_DECODE_PACING' ~/.config/hexapod/brain.env
+97:BRAIN_DECODE_PACING=first_clause_hold
+brain.log had 3287 lines before the restart; MainPID was 657886
+$ systemctl --user restart brain
+restart returned at 2026-09-06T14:51:20Z
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveState -p ActiveEnterTimestamp
+MainPID=660428
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Sun 2026-09-06 14:51:20 UTC
+
+$ health polled at 1 Hz until prefix_warm.ok: ok True on the first poll (2026-09-06T14:51:24Z)
+
+$ the new start-up line (grep decode_pacing over this start), and its neighbours:
+33:2026-09-06 14:51:21,217 INFO    brain.app: gates: presence=shadow rest=shadow floor=shadow (wake names: Reggie, Reachy), silence hold on
+34:2026-09-06 14:51:21,217 INFO    brain.app: turn: decode_pacing=first_clause_hold (request 1 40 tokens, abort on, hold 4.0 s max)
+43:2026-09-06 14:51:21,231 INFO    brain.app: brain: serving /robot and /v1/realtime on ws://127.0.0.1:18792, ws://10.0.0.44:18792, ws://10.0.0.42:18792, ws://127.0.0.1:18800, ws://10.0.0.44:18800, ws://10.0.0.42:18800
+52:2026-09-06 14:51:22,071 INFO    brain.app: context: prefix warm 826 ms (prompt 15890, cached 15680, 8 completion token(s))

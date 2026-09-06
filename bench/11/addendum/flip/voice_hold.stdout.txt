@@ -1,0 +1,8 @@
+# voice_hold.py session=addendum-probe speak=0 drive=0
+$ date -u -> 2026-09-06T14:48:35Z
+connect ws://127.0.0.1:18800/v1/realtime?session=addendum-probe&speak=0&drive=0&token=<masked>
+open: SpeechProgress is attached for this session
+# voice_hold.py session=addendum-probe speak=0 drive=0
+$ date -u -> 2026-09-06T14:51:41Z
+connect ws://127.0.0.1:18800/v1/realtime?session=addendum-probe&speak=0&drive=0&token=<masked>
+open: SpeechProgress is attached for this session

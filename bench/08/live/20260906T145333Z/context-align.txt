@@ -1,0 +1,24 @@
+Task 08 Part D: the stable prefix, aligned by Tier A's own tokenizer.
+Written by tests/rules/test_context.py::test_live_prefix_alignment_against_tier_a_tokenize
+at 2026-09-06T14:53:39+00:00 on gx10-1.
+
+tier A            http://127.0.0.1:8000/tokenize, model tier-a
+count form        messages, add_generation_prompt=false, add_special_tokens=false,
+                  chat_template_kwargs={enable_thinking: false}
+                  (bench/03/loadgen.py:align_prefix, same form)
+prompts/          AGENTS.md, SOUL.md, TOOLS.md, IDENTITY.md, USER.md
+block             1568 tokens
+
+prefix tokens before   13137
+prefix tokens after    14112  (= 9 x 1568)
+padding added          975 tokens, 941 filler words
+/tokenize calls        4
+example tail           40 tokens (Now + a 7-word user turn), budget 500
+
+task 03 r4/r5/r6 (docs/results/03-layout-and-prefix-levers.md, Part B):
+  13,630 -> 14,400 tokens, 736 filler words, 4 /tokenize calls, messages form.
+That run padded to 1,600; this one pads to 1568, which is what the
+engine reports (task 11 Part F, `align.resolve_block_size`), so the boundary
+is NOT task 03's. From 13,137 tokens, i.e. 493 tokens below task 03's synthetic prefix:
+the real prompts/ bootstrap files are a different text.
+

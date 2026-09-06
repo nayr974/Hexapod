@@ -252,6 +252,47 @@ class Config:
         )
 
 
+def log_decode_pacing(pacing: PacingConfig) -> None:
+    """One start-up line naming the decode path, in EVERY mode.
+
+    Task 11's addendum flipped `BRAIN_DECODE_PACING` to `first_clause_hold`,
+    and the running process then had no way to say so: this used to log only
+    when `pacing.paced` -- the two burst-loop modes -- so the hold, and `off`,
+    started silently. The only other trace of the mode is the `decode_pacing`
+    ledger row, and that row is written per *paced turn*: a session with no
+    voice socket has no `SpeechProgress`, takes the continuous path
+    (`turn/engine.py:677`) and writes none, so a text probe against a brain in
+    the hold mode looks exactly like a brain with pacing off
+    (`bench/11/addendum/flip/probe.txt`). The mode a process is in must be
+    readable from its own start-up, so `off` gets a line too -- an absent line
+    is not evidence of anything, and this is the line a `grep` looks for.
+
+    The knobs on the line are the ones that mode actually uses: the burst loop
+    is sized by `burst_tokens` and released by the buffer, and the hold is
+    sized by `request1_max_tokens` (the ceiling request 1 is issued with, which
+    is `burst_tokens` with the abort on and `hold_request1_tokens` with it off)
+    and bounded by `hold_max_s`.
+    """
+    if pacing.paced:  # `paced` or `paced_first_clause`
+        log.info(
+            "turn: decode_pacing=%s (burst %d tokens, buffer %.1f s at %.0f chars/s)",
+            pacing.mode,
+            pacing.burst_tokens,
+            pacing.buffer_s,
+            pacing.chars_per_s,
+        )
+    elif pacing.hold:
+        log.info(
+            "turn: decode_pacing=%s (request 1 %d tokens, abort %s, hold %.1f s max)",
+            pacing.mode,
+            pacing.request1_max_tokens,
+            "on" if pacing.hold_abort else "off",
+            pacing.hold_max_s,
+        )
+    else:
+        log.info("turn: decode_pacing=%s", pacing.mode)
+
+
 class Brain:
     """The process: everything built, wired and torn down in one place."""
 
@@ -265,6 +306,11 @@ class Brain:
         #: Task 11 Part B: the three gates, built in `start()` and handed to
         #: the engine. `/health` reports their modes.
         self.gates: Any = None
+        #: Task 10 Part D / task 11 Part F: the decode pacing the engine was
+        #: built with. `start()` sets it; `/health` reports it as
+        #: `decode_pacing`, which is the only way to see the mode a running
+        #: brain is in without a paced turn to read off the ledger.
+        self.pacing: Any = None
         #: Task 11 Part C: the in-process recall embedder and what it is.
         self.embedder: Any = None
         self.embedder_info: dict[str, Any] = {}
@@ -407,14 +453,8 @@ class Brain:
             pacing=pacing,
             speech_progress=PROGRESS.get,
         )
-        if pacing.paced:  # `paced` or `paced_first_clause`
-            log.info(
-                "turn: decode_pacing=%s (burst %d tokens, buffer %.1f s at %.0f chars/s)",
-                pacing.mode,
-                pacing.burst_tokens,
-                pacing.buffer_s,
-                pacing.chars_per_s,
-            )
+        self.pacing = pacing
+        log_decode_pacing(pacing)
         self.hub.on_robot_overflow = self.engine.on_robot_overflow
         closed = self.engine.reconcile_boot()
         log.info("boot reconcile: %d non-terminal run(s) closed as error", len(closed))
@@ -764,6 +804,9 @@ class Brain:
         waiter on this box are a bare `curl -sf .../health`: a 503 here would
         turn a warm-up into a start failure. Readiness is a field.
         """
+        # Before `start()` there is no engine, so report the config the process
+        # was built with; `Config()` with no env at all is the `off` default.
+        pacing: PacingConfig = self.pacing or self.config.pacing or PacingConfig()
         return {
             "status": "ok" if self.ready else "warming",
             "prefix_warm": self.warm,
@@ -793,6 +836,20 @@ class Brain:
                 "floor": self.gates.config.floor_mode if self.gates else None,
                 "wake_names": list(self.gates.config.wake_names) if self.gates else [],
                 "silence_hold": bool(self.config.silence),
+            },
+            # Task 10 Part D / task 11 Part F, added by the addendum's flip:
+            # the decode path this process is on. `mode` is `BRAIN_DECODE_PACING`
+            # as the process read it -- an unknown value reads as `off`
+            # (`turn/pacing.py:299`), so this is the mode in force and not the
+            # string in the env file. The other three are `first_clause_hold`'s
+            # knobs: `request1_max_tokens` is the ceiling request 1 is issued
+            # with (`burst_tokens` with the abort on, `hold_request1_tokens`
+            # with it off), which is why it is reported rather than both.
+            "decode_pacing": {
+                "mode": pacing.mode,
+                "hold_max_s": pacing.hold_max_s,
+                "abort": pacing.hold_abort,
+                "request1_max_tokens": pacing.request1_max_tokens,
             },
             # Task 11 Part C: recall, and WHICH embedder this box got.
             # `available: false` with `model: "hash"` means the snapshot is

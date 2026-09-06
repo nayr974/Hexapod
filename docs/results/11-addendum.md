@@ -774,6 +774,108 @@ still there, just earlier in the reply. The mode now buys real latency and
 still pays for it in gaps. If it is to be retried again, the lever is the
 **cost of request 2**, not the size of request 1 or the wait.
 
+**Planning override, 2026-09-06.** The planning session overrode the rule above
+and the knob is **on**. Its reason, verbatim: *"Ryan's decision 16 priority is
+time to first audio, the hold takes 2.0 s off it, and the underrun rise (0.263
+vs 0.173 per 100 chunks) is small and has a named cause."* The named cause is
+the one this section already records — the continuation's 16,000-token
+re-prefill — and nothing in the measurement changed; what changed is which of
+the two numbers the decision is taken on.
+
+`BRAIN_DECODE_PACING=off` → `first_clause_hold` on line 97 of
+`~/.config/hexapod/brain.env` (`grep -n '^BRAIN_DECODE_PACING'`; the file is
+600 and nothing else in it is printed anywhere), and the brain restarted a
+**fourth** time at **14:42:35Z**, `MainPID=657886`, `NRestarts=0`
+(`bench/11/addendum/flip/restart.txt`, `set_knob_and_restart.sh`). The Pi
+reconnected on both sockets within 2 s and the prefix warmed in 292 ms.
+
+**That restart proved nothing about the mode, and that is why item 3 exists.**
+Two probe turns on session `addendum-probe` (`flip/probe.txt`) each produced a
+**single** `model_gateway` row and **no** `decode_pacing` ledger row, and the
+start-up log had no `turn: decode_pacing=` line at all. Both are by design and
+neither is a fault:
+
+* The ledger row is written by `_record_pacing`
+  (`brain/src/brain/turn/engine.py:1735`), called from `_finalize`
+  (`engine.py:1518`) on **every** run and returning at once when
+  `run.bursts <= 0` (`engine.py:1787`). `run.bursts` is incremented only on the
+  paced (`engine.py:780`) and hold (`engine.py:983`) paths, so a continuous
+  turn writes nothing — `bursts is null` is the query for "not paced".
+* Whether a turn takes the hold path at all is decided once, at
+  `engine.py:677`: `(pacing.paced or pacing.hold) and self._progress_for(...)
+  is not None`. `SpeechProgress` is attached **per session** by the voice
+  gateway's run observer (`gateway_voice/session.py:282-294` →
+  `driven.RunObservers.acquire` → `driven.py:117`), so a text-only `/robot`
+  session — the conformance client, the prefix warm, a probe — has none and
+  goes to `_stream_continuous`. A `/robot` text session **cannot** take the
+  hold path, by design (`turn/pacing.py:103-111`: "a hold on an audio frame
+  nobody is going to send would be a 4-second pause in front of nothing").
+* And the start-up line was logged only `if pacing.paced` (`app.py:410`),
+  which is the two burst-loop modes and not the hold.
+
+So a brain in the hold mode was indistinguishable, from outside, from a brain
+with pacing off.
+
+**Positive evidence that PID 657886 was in the mode**
+(`bench/11/addendum/flip/probe-hold.txt`, 14:48:53Z). The missing piece is a
+voice socket on the probe session, so `bench/11/addendum/flip/voice_hold.py`
+opens one with `?speak=0&drive=0` — `session.py:_speaks` is then False, so the
+socket submits no turn, synthesises nothing and sends no binary frame (the STT
+session is never opened). The Pi is on `reachy` and is not involved. One turn
+on `addendum-probe` through `bench/11/partF/one_turn.py` then gave **two**
+`model_gateway` rows for run `r723e1e9cdd4a` — `burst 1` with
+`error: "GeneratorExit"` (ttft 259 ms, 1.104 s, no usage) and `burst 2` with
+prompt 16,062 / cached 15,680 / completion 42 — and the `decode_pacing` row:
+`mode: first_clause_hold`, `requests: 2`, `abort_used: true`,
+`request1_max_tokens: 40`, `first_clause_chars: 42`, `hold_s: 4.001`,
+`hold_release: "cap"`, `prompt_tokens_per_burst: [0, 16062]`. The release is
+`cap` and not `audio_sent` because nothing on that session speaks: with
+`speak=0` there is no `note_first_audio_sent`, so the hold runs its 4 s safety
+cap out. (`no_session` would mean the hook *vanished* mid-hold, which is a
+different thing and did not happen.)
+
+**What item 3 changed, and why.** Two small changes in
+`brain/src/brain/app.py`, both so the mode is readable from the process rather
+than inferred from turns that may not exist:
+
+1. `log_decode_pacing()` (new module-level function, called from `start()`)
+   logs the mode in **every** mode — `off` included, because an absent line is
+   not evidence — with the knobs that mode uses. In the hold:
+   `turn: decode_pacing=first_clause_hold (request 1 40 tokens, abort on, hold
+   4.0 s max)`.
+2. `/health` gained `decode_pacing: {mode, hold_max_s, abort,
+   request1_max_tokens}`, read from the `PacingConfig` the engine was built
+   with (`self.pacing`, set in `start()`). `mode` is the mode **in force**: an
+   unknown env value reads as `off` (`turn/pacing.py:299`), so this is not an
+   echo of the file.
+
+Tests: `tests/rules/test_decode_pacing.py` gained
+`test_every_mode_names_itself_in_one_start_up_line` (6 cases: `off`, a typo,
+both paced modes, the hold, and the hold with the abort off at a 2.5 s cap) and
+`test_health_reports_the_decode_path_the_process_is_on` (3 cases). Because code
+changed, the brain was restarted once more — **14:51:20Z**, `MainPID=660428`,
+`NRestarts=0`, `/health` `ok` with `prefix_warm.ok` on the first 1 Hz poll at
+14:51:24Z, the Pi reconnected on both sockets — and it is running
+`first_clause_hold` (`flip/restart-2.txt`, `flip/health-2.json`):
+
+```
+2026-09-06 14:51:21,217 INFO brain.app: turn: decode_pacing=first_clause_hold (request 1 40 tokens, abort on, hold 4.0 s max)
+$ curl -sf http://127.0.0.1:18792/health | jq -c .decode_pacing
+{"mode": "first_clause_hold", "hold_max_s": 4.0, "abort": true, "request1_max_tokens": 40}
+```
+
+The post-restart probe (`flip/probe-2.txt`, run `r0e8503ef3d99`, 14:51:54Z) got
+a real two-sentence reply — *"Cloudy with a chance of rain this afternoon. High
+around 18 °C, breezy in the evening."* — so the abort fired at the first
+sentence end past the eight-word floor: `first_clause_chars: 45` is exactly
+`"Cloudy with a chance of rain this afternoon. "`, `abort_used: true`,
+`requests: 2`, `hold_s: 4.001`, `hold_release: "cap"`, and again two
+`model_gateway` rows with `GeneratorExit` on `burst 1`.
+
+`make lint` **All checks passed** and `make test` **727 passed**
+(`flip/16-make-lint.txt`, `flip/17-make-test.txt`), each run once, alone, with
+`pgrep -a pytest` empty first.
+
 ### Deviations from the procedure, and failures
 
 * **Spoken turns skipped.** Ryan is not at the robot; the ten spoken turns and

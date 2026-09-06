@@ -1,0 +1,34 @@
+# The probe after the item-3 restart: the mode is now visible three ways --
+# the start-up line (restart-2.txt), `/health` (health-2.json), and this run's
+# ledger rows. 2026-09-06T14:51:54Z, MainPID 660428.
+#
+# As in probe-hold.txt the probe session carries a silent voice socket
+# (`?speak=0&drive=0`, flip/voice_hold.py, pid 660561, killed by PID after
+# this turn), because without a `SpeechProgress` the run takes the continuous
+# path and the hold is never exercised. Nothing is spoken and the Pi, on
+# session `reachy`, is not involved.
+#
+# This reply is a real one -- "Cloudy with a chance of rain this afternoon.
+# High around 18C, breezy in the evening." -- so the abort fired at the first
+# sentence end past the eight-word floor: first_clause_chars 45 is exactly
+# "Cloudy with a chance of rain this afternoon. ".
+# post-restart probe (MainPID 660428), silent voice socket held by voice_hold.py pid 660561
+$ uv run python bench/11/partF/one_turn.py --session addendum-probe --text "Say three short sentences about the weather today. Keep each one under ten words." --label flip-probe-after-restart
+# one_turn.py flip-probe-after-restart
+$ date -u -> 2026-09-06T14:51:54Z
+connect ws://127.0.0.1:18792/robot?session=addendum-probe&token=<masked>
+text: 'Say three short sentences about the weather today. Keep each one under ten words.'
+   0.050s  user_message_ack run=r0e8503ef3d99
+   6.741s  run_state state=final reason=''
+reply (85 chars): 'Cloudy with a chance of rain this afternoon. High around 18°C, breezy in the evening.'
+runs row: state=FINAL prompt_tokens=16044 cached_tokens=15680 uncached=364 completion=13 ttft_ms=294 total_ms=6703
+runs.gate: 'presence:daemon-stale rest:awake floor:solo'
+ledger decode_pacing: {"abort_used": true, "buffer_s": 6.0, "burst_tokens": 40, "bursts": 2, "cached_tokens": 15680, "chars_per_s": 15.0, "completion_tokens": 13, "continuation_prompt_tokens": 16044, "event": "decode_pacing", "first_burst_tokens": 24, "first_clause_chars": 45, "first_clause_tokens": 16, "hold_max_s": 4.0, "hold_release": "cap", "hold_s": 4.001, "mode": "first_clause_hold", "prompt_tokens": 16044, "prompt_tokens_per_burst": [0, 16044], "request1_max_tokens": 40, "requests": 2, "run_id": "r0e8503ef3d99", "session_id": "addendum-probe", "wait_s": 4.001}
+ledger recall: {"chars": 411, "deadline_s": 0.4, "embed_ms": 18.186, "event": "recall", "hits": 3, "legs": ["vec", "turns_fts", "ledger_fts"], "query_ms": 9.372, "reason": "", "run_id": "r0e8503ef3d99", "session_id": "addendum-probe", "total_ms": 27.558, "truncated": false}
+
+$ the run's two model_gateway rows (request 1 ends as a client close, request 2 carries the usage):
+row 897 2026-09-06T14:51:55.575Z model_gateway {"cached_tokens": null, "completion_tokens": null, "error": "GeneratorExit", "finish_reason": null, "method": "stream_turn", "prompt_tokens": null, "tags": {"burst": "1", "consumer": "turn", "run_id": "r0e8503ef3d99", "session": "addendum-probe"}, "tier": "a", "total_ms": 1213.63, "ttft_ms": 266.107}
+row 898 2026-09-06T14:52:01.035Z model_gateway {"cached_tokens": 15680, "completion_tokens": 13, "error": null, "finish_reason": "stop", "method": "stream_turn", "prompt_tokens": 16044, "tags": {"burst": "2", "consumer": "turn", "run_id": "r0e8503ef3d99", "session": "addendum-probe"}, "tier": "a", "total_ms": 1458.688, "ttft_ms": 286.485}
+
+$ curl -sf http://127.0.0.1:18792/health | jq -c .decode_pacing
+{"mode": "first_clause_hold", "hold_max_s": 4.0, "abort": true, "request1_max_tokens": 40}
