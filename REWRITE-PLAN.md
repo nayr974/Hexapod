@@ -315,6 +315,13 @@ Keep as rules, re-implement:
   depth-1 queue with coalesce, age cap 30 s, stall watchdog 120 s.
 - Admission priorities: voice and web 100, inner-voice proposal 40, presence
   30, proactive and ritual 20, proposal delivery 15.
+- Ambient consumers yield while the robot is speaking. Task 06 measured
+  that on one GB10 the interactive decode plus the appraiser and gist hold
+  the GPU at 96 % during a reply, and the TTS engine then cannot keep up
+  with its own output; with the ambient streams paused it keeps up. The
+  scheduler holds the appraiser, gist and enrichment from the first
+  streamed token until the last audio chunk is out, then resumes them. The
+  floor classifier is exempt, since it runs on Tier B at 2 % duty.
 - The three gates in order: voice-presence gate (drop when the room is fresh,
   camera ok, and empty), rest name-gate (`wake` on name, `stir` otherwise),
   floor gate (name or solo bypass, else deterministic `floor_score` with the
@@ -364,6 +371,13 @@ Re-derive differently:
   voice deadline; no node, no qmd daemon, no CLI fallback.
 - Emotion and look tags are parsed once, in the brain, from the assistant
   stream, and sent to the body as typed frames. Today the Pi parses them.
+  Task 06 measured two consequences for the voice path. The tag vocabulary
+  Tier A emits (`[EMOTION:curious]` and its eleven siblings) must be the one
+  the TTS instruction table maps, or the tag survives the strip and carries
+  no direction; the brain owns that single table. And a reply that is only a
+  tag (1 turn in 30 under the robot-shaped load) leaves nothing to speak; the
+  turn engine treats it as a silent turn with a typed frame to the body, not
+  as an empty synthesis request.
 - Integrations are one module each (`roon`, `home_assistant`, `briefing`)
   behind a common shape: a reachability probe with backoff, a tool family
   that is registered only while reachable, and a status row the console and
@@ -410,7 +424,7 @@ is chosen. The current engines are the baseline to beat.
 | Role | Baseline (today) | Candidates to measure | Notes |
 |---|---|---|---|
 | STT | parakeet.cpp, nemotron streaming 0.6B cache-aware, TDT 0.6B rescore | the same on an arm64 ggml-cuda build; NVIDIA's newer streaming and Canary-class models via NeMo or ONNX; Whisper-class large-turbo via CTranslate2 CUDA for the offline rescore | Streaming with a learned end-of-utterance hint matters more than raw WER; keep the cache-aware streaming family unless something beats it on both. **Task 04 (`docs/results/04-stt-bakeoff.md`): every candidate built without sudo. NVIDIA's NeMo-Speech.cpp, a prebuilt arm64 CUDA 13 binary, beats the baseline on both criteria (final 13 ms after end of speech, 3.3 % WER on short clean speech, 22 % on far-field assistant requests against the baseline's 32 %) and is the recommended runtime; the baseline runtime cannot read NVIDIA's GGUF of the English streaming checkpoint, so its row was a model gap. Runtime and model are separate decisions and the model is not chosen. The only learned end-of-utterance signal on the box is the 120M model through parakeet.cpp: fires after end of speech, never before, no timestamp, no GGUF for the recommended runtime yet. Timer endpointers fired inside utterances and one doubled WER; they are not a turn-end vote. A streaming STT session costs the interactive turn 0.03 to 0.07 s of TTFT.** |
-| TTS | Fish s2-pro on vLLM-Omni, Sohee clone, inline tags | the same on an arm64 vLLM-Omni build; the best open streaming TTS with voice cloning at the time of the test (candidates change monthly; pick by first-audio latency under 250 ms and clone fidelity) | Kokoro is the floor, not a goal: it is what runs if nothing better builds on arm64 in week one. **Task 05 (`docs/results/05-tts-bakeoff.md`): five engines built without sudo. Ryan ranked the listening set Fish first, Qwen3-TTS second, Kokoro third, CosyVoice 3 fourth. Fish on vLLM-Omni's default recipe is compute-bound at about half real time on GB10 (95 % GPU, bf16 transformer, float32 codec, eager second stage) and cannot keep up with its own output; the vendor's fp16-codec recipe is untested and its SGLang path rejects sm_121 by allowlist. Qwen3-TTS meets 250 ms first audio but drifts voice between renders on vLLM-Omni; the same weights on faster-qwen3-tts render byte-identically per seed. Synthesis costs Tier A's TTFT nothing and its decode 30 to 40 %. Only one vLLM-Omni TTS engine fits beside the two tiers. End of prompt to first audio is 2.7 to 3.3 s and the language model's first sentence is most of it.** |
+| TTS (decided, decision 17: Qwen3-TTS on faster-qwen3-tts) | Fish s2-pro on vLLM-Omni, Sohee clone, inline tags | the same on an arm64 vLLM-Omni build; the best open streaming TTS with voice cloning at the time of the test (candidates change monthly; pick by first-audio latency under 250 ms and clone fidelity) | Kokoro is the floor, not a goal: it is what runs if nothing better builds on arm64 in week one. **Task 05 (`docs/results/05-tts-bakeoff.md`): five engines built without sudo. Ryan ranked the listening set Fish first, Qwen3-TTS second, Kokoro third, CosyVoice 3 fourth. Fish on vLLM-Omni's default recipe is compute-bound at about half real time on GB10 (95 % GPU, bf16 transformer, float32 codec, eager second stage) and cannot keep up with its own output; the vendor's fp16-codec recipe is untested and its SGLang path rejects sm_121 by allowlist. Qwen3-TTS meets 250 ms first audio but drifts voice between renders on vLLM-Omni; the same weights on faster-qwen3-tts render byte-identically per seed. Synthesis costs Tier A's TTFT nothing and its decode 30 to 40 %. Only one vLLM-Omni TTS engine fits beside the two tiers. End of prompt to first audio is 2.7 to 3.3 s and the language model's first sentence is most of it.** |
 | LLM Tier A | Qwen3.6-27B INT8 with MTP | Qwen3.8-27B NVFP4 with MTP (task 01: loads on vLLM 0.28.0 on GB10, every flag passes; 13.6 tok/s decode and 3.2 s warm TTFT on the 16k robot prompt, see `docs/results/01-gx10-baseline-and-tier-a.md`); DeepSeek V4 Flash 3-bit single box or FP8 across the docked pair | Chosen by TTFT under real prefix load, not by benchmark score. See `DESIGN-SUMMARY.md` 6.3 and 8. |
 | LLM Tier B | none (Tier A does everything) | a small VLM; the slot is a placeholder until Ryan calls a bake-off (task 02 used Qwen3.5-4B BF16 to measure the mechanism, not as a choice) | Must handle the appraiser, gist, floor classifier and enrichment at priority 1 without moving Tier A TTFT. Task 02: it clears the floor deadline; it moves Tier A TTFT by +1.6 s while busy, so its duty cycle is the constraint. |
 | VAD | Silero v5 ONNX CPU | the same; a learned turn detector (Smart Turn v3 was never deployed) as the EOU vote | VAD is a vote, not the decision. |
@@ -752,6 +766,25 @@ Recorded so they are not re-litigated. Each can be reopened with a reason.
     window may restart with one. This is a stance, not a tuning: it holds
     for whatever model sits in the slot, and nothing is tuned further until
     the model question is reopened.
+17. TTS is Qwen3-TTS 1.7B on the faster-qwen3-tts runtime, built locally
+    from the DGX Spark packaging repo with per-request instruction and a
+    4-frame first chunk, cloning Ryan's reference voice with a per-voice
+    seed. Decided by Ryan on 2026-09-05 from the task 06 listening folder
+    ("this sounds great, I think that's the winner"), after task 05 ranked
+    Fish s2-pro first on voice and task 06 showed Fish cannot speak live
+    on a GB10 in any shipped vLLM-Omni recipe. Measured: first audio
+    0.35 s paced, real time with margin, byte-identical renders per seed,
+    6 GiB resident. Fish returns to consideration only if a serving path
+    reaches real time on this box. Caveat measured in the same task: inside
+    the live turn under the ambient load the engine falls behind real time
+    at every chunk size (first audio 5.7 to 6.4 s, 9 of 10 turns underrun),
+    because Tier A's decode plus the ambient consumers already hold the GPU
+    at 96 % in every second of a decode window; with no ambient load it
+    keeps up. Chunk 8 is the least bad and is what `deploy/` carries. The
+    fix is the rule in 6.1 that ambient consumers yield during a spoken
+    reply, measured next; the same weights on vLLM-Omni were twice as fast
+    per second of audio but not deterministic, and the pair would give
+    speech its own GPU.
 9. The voice gateway is a brain module, not a process.
 10. Perception writes through the brain's store socket, owns gaze, and
     ingests both the head stream and the body depth camera.

@@ -56,7 +56,7 @@ the clip it clones from.
 | file | what | sha256 | source |
 |---|---|---|---|
 | `deploy/tts-qwen3-vc/voice.wav` | 24 kHz mono 16-bit PCM, 9.68 s, 464,684 B | `3833d22d5f5ca8f6ad76bb467a94ebe42ece341973a0eba47a1f5a3b964c04ab` | byte-identical copy of `bench/05/ref/voice.wav`; hash matches `bench/05/ref/PROVENANCE.md`, verified on copy |
-| `deploy/tts-qwen3-vc/voices.json` | the whole clone configuration: `chunk_size: 4`, `seed: 1234`, sampling keys deliberately absent | — | `bench/06/engines/qwen3_tts_fq2/config/voices.json` plus the `seed` key; `ref_text` is byte-identical to `bench/05/ref/voice.txt` (142 B) |
+| `deploy/tts-qwen3-vc/voices.json` | the whole clone configuration: `chunk_size: 8` (set by the planning session from the task 06 chunk addendum, see the note below), `seed: 1234`, sampling keys deliberately absent | — | `bench/06/engines/qwen3_tts_fq2/config/voices.json` plus the `seed` key; `ref_text` is byte-identical to `bench/05/ref/voice.txt` (142 B) |
 | `deploy/tts-qwen3-vc/run_server.py` | the packaging repo's own launcher, verbatim; **not baked into the image**, the image expects it on `/config` | `16a6c710481ab1bd4daefe2f194fcaee0ee839b72ea6740fed98e87f2c497610` | identical to the copies task 05 and task 06 ran, verified on copy |
 | `deploy/tts-qwen3-vc/speakers/` | where the server caches the computed speaker embedding (37,045 B in task 06) | written at runtime | `bench/06/engines/qwen3_tts_fq2/BUILD.md` §4 |
 
@@ -69,9 +69,17 @@ the RRRobot repository (`cortex/engines/fish-s2/ref/`, commit 60f97ac) on
 - **Tier A runs with NO speculator.** REWRITE-PLAN.md decision 16; the numbers
   are in `deploy/tier-a-vllm.service`'s header and
   `docs/results/03-layout-and-prefix-levers.md` Part C.
-- **TTS `chunk_size: 4`** (= 320 ms at the 12.5 Hz codec, against the patched
-  default of 12 = 960 ms). This is the change that took first audio from
-  0.792 s to **0.348 s** p50.
+- **TTS `chunk_size: 8`** (= 640 ms at the 12.5 Hz codec). Task 06 Part B
+  measured 4 (320 ms) as the standalone first-audio winner, 0.792 s to
+  **0.348 s** p50, and the Part C addendum measured 4, 8 and 12 inside the
+  turn under the ambient load: none keeps up, but 8 is the only one whose
+  per-chunk cadence beats real time (0.558 s per 640 ms), with the smallest
+  engine-charged underrun (34.1 s against 52.9 and 42.5 over ten turns) and
+  the smallest Tier A decode cost, for +0.48 s of first audio. The planning
+  session set 8 here on that measurement (`docs/results/06-tts-two-experiments.md`,
+  Part C addendum). The contention itself is a shared-GPU problem that the
+  brain rule in `REWRITE-PLAN.md` 6.1 (ambient consumers yield while
+  speaking) addresses; revisit this value once that rule is measured.
 - **TTS sampling defaults are unset on purpose**, so the patched server's own
   defaults apply: temperature **0.8**, top_k **50**, top_p **0.9**.
   `repetition_penalty` is **not a key this server reads at all**.

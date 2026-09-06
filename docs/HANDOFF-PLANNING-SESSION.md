@@ -62,11 +62,20 @@ in short form.
   fits beside the tiers. End of prompt to first audio 2.7 to 3.3 s, mostly
   the LLM's first sentence. Written into REWRITE-PLAN 3, 6.1, 6.2, 9 and
   DESIGN-SUMMARY 8, 9, sources. Tier A is at 0.45 now.
-- The engine bake-offs are complete. Two things remain before Phase 2:
-  Ryan's TTS decision, for which `docs/tasks/06-tts-two-experiments.md`
-  is drafted (Fish fp16-codec recipe; faster-qwen3-tts built with instruct
-  and a short chunk; about two hours) and only runs if Ryan says so; and
-  the head link, which waits on hardware.
+- Task 06 ran (2026-09-05): Fish on the vendor fp16-codec recipe is still
+  at RTF 2.09, so Fish cannot speak live on a GB10; faster-qwen3-tts
+  rebuilt with instruct and chunk 4 gives 0.35 s first audio, deterministic
+  per seed, emotion partly rendered. Ryan listened and chose it: REWRITE-PLAN
+  decision 17, with a measured caveat: in the live turn under the ambient
+  load the engine falls behind at every chunk size because the GPU is
+  already at 96 % from Tier A's decode plus the ambient consumers; idle it
+  keeps up. `deploy/tts-qwen3-vc.service`, `deploy/tts-qwen3-vc/` (chunk 8,
+  the least bad under load) and `deploy/models.md` are drafted, untested.
+  New brain rule in REWRITE-PLAN 6.1: ambient consumers yield while the
+  robot speaks; measuring it is the natural first Phase 2 check.
+- The engine bake-offs are complete. Before Phase 2 only the head link
+  remains, and it waits on hardware. Phase 2 is building the brain against
+  the numbers in `docs/results/01` to `06`.
 
 ## The worker
 

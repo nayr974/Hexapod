@@ -460,6 +460,10 @@ still matters:
   robot works. Task 05 measured that the first sentence, not the engine, is
   most of the 2.7 to 3.3 s from end of prompt to first audio, so the reply
   opens with a short clause and the cut is on the first clause boundary.
+- **Ambient cognition pauses while the robot speaks.** Task 06 measured
+  that on one GB10 the reply's decode plus the appraiser and gist saturate
+  the GPU, and the TTS engine falls behind real time; with them paused it
+  keeps up. This is the software counterpart of sitting down to talk.
 - **Camera frames on demand**, downscaled to 640 px, as the perception
   doctrine already specifies.
 
@@ -606,8 +610,10 @@ has been present is the single largest runtime lever.
    and is the recommended STT runtime. Task 05: Fish s2-pro runs on GB10
    through vLLM-Omni and Ryan ranked its voice first, but the default
    recipe is compute-bound at half real time and cannot speak live; one
-   untested vendor recipe remains. Qwen3-TTS is the fallback with the same
-   cloned voice, Kokoro the floor.
+   vendor recipe (task 06) changed nothing. Decided 2026-09-05: the voice
+   is Qwen3-TTS 1.7B on the faster-qwen3-tts runtime with the same cloned
+   reference, deterministic per seed, 0.35 s to first audio
+   (`REWRITE-PLAN.md` decision 17). Kokoro stays the floor.
 2. **Bench the walking power figure.** Build one leg, load it, measure.
 3. **Confirm femur torque margin** on a single-leg rig at 12 to 13 kg all-up
    before ordering all 18 servos.
