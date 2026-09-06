@@ -1,0 +1,18 @@
+# Part B: the bundle, final
+measured_utc=2026-09-06T18:48:40Z
+bytes = 50655
+gzip9_bytes = 15067
+sha256 = 737fdfee5406ee1404cab0eee8713f9f582f3360cd8bf2858faf7ef0edcc853f
+served content-length:
+content-length: 50655
+etag: "672da63ce4a35681fcf434f54b2eaf51"
+
+# tests
+$ uv run pytest tests/contract/test_console_spa.py tests/contract/test_console_api.py
+87 passed, 2 warnings in 3.32s
+$ uv run pytest tests/contract/test_console_spa.py
+17 passed, 2 warnings in 0.20s
+
+# make lint
+/home/ryan/.local/bin/uv run ruff check .
+All checks passed!

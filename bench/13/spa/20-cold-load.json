@@ -1,0 +1,74 @@
+=== cold load, 127.0.0.1, view=overview ===
+{
+ "view": "#/overview",
+ "document": {
+  "name": "/console/",
+  "ms": 19,
+  "transfer_bytes": 0,
+  "decoded_bytes": 50583,
+  "encoded_bytes": 50583
+ },
+ "dom_content_loaded_ms": 19,
+ "load_event_ms": 19,
+ "resources": [
+  {
+   "name": "http://127.0.0.1:18792/api/runs",
+   "kind": "fetch",
+   "ms": 16,
+   "transfer_bytes": 4393
+  },
+  {
+   "name": "http://127.0.0.1:18792/api/health",
+   "kind": "fetch",
+   "ms": 59,
+   "transfer_bytes": 7808
+  },
+  {
+   "name": "http://127.0.0.1:18792/api/state/knobs/robot.volume",
+   "kind": "fetch",
+   "ms": 42,
+   "transfer_bytes": 660
+  }
+ ],
+ "gate_up": false,
+ "chars": 1907,
+ "requests_total": 4,
+ "wall_to_measure_s": 1.53
+}
+=== cold load, 10.0.0.42 (the LAN address), view=overview ===
+{
+ "view": "#/overview",
+ "document": {
+  "name": "/console/",
+  "ms": 17,
+  "transfer_bytes": 0,
+  "decoded_bytes": 50583,
+  "encoded_bytes": 50583
+ },
+ "dom_content_loaded_ms": 17,
+ "load_event_ms": 17,
+ "resources": [
+  {
+   "name": "http://10.0.0.42:18792/api/runs",
+   "kind": "fetch",
+   "ms": 9,
+   "transfer_bytes": 4393
+  },
+  {
+   "name": "http://10.0.0.42:18792/api/health",
+   "kind": "fetch",
+   "ms": 59,
+   "transfer_bytes": 7809
+  },
+  {
+   "name": "http://10.0.0.42:18792/api/state/knobs/robot.volume",
+   "kind": "fetch",
+   "ms": 42,
+   "transfer_bytes": 660
+  }
+ ],
+ "gate_up": false,
+ "chars": 1907,
+ "requests_total": 4,
+ "wall_to_measure_s": 1.53
+}

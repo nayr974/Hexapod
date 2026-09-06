@@ -1,0 +1,29 @@
+# Part B pre-restart record
+date_utc=2026-09-06T18:37:12Z
+--- systemctl show brain.service (before) ---
+MainPID=861290
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 17:08:42 UTC
+Id=brain.service
+ActiveState=active
+SubState=running
+ActiveEnterTimestamp=Sun 2026-09-06 17:08:42 UTC
+--- store (read-only) ---
+size_bytes = 3690496
+schema_version = 5
+ledger_rows = 1582
+ledger_fts_rows = 1582
+knobs_rows = 0
+migrations = [(1, 'initial'), (2, 'speaker_epoch_text'), (4, 'recall'), (5, 'ledger_sources')]
+ledger_check = (source IN (
+               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration',
+               'memory', 'mood', 'soma', 'appraiser', 'becoming')),
+    json   TEXT NOT NULL
+)
+--- /health console block (before) ---
+console = null
+status = ok
+schema_version = 5
+--- /console/ and /api/health before (expect 404 / 404) ---
+console_before=404
+api_health_before=404

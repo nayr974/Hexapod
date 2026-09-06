@@ -1,0 +1,42 @@
+# Part B restart record
+restart_issued_utc=2026-09-06T18:37:20.134Z
+systemctl_restart_returned_after_s=0.268
+health_200_after_s=1.291  (health_200_utc=2026-09-06T18:37:21.430Z)
+--- migration lines ---
+--- console + prefix warm lines ---
+2026-09-06 18:37:20,653 INFO    brain.app: store: /home/ryan/.local/share/hexapod/hexapod.db (schema version 6)
+2026-09-06 18:37:21,217 INFO    brain.console: console: 15 knob(s) declared, 15 seeded now (gate.presence, gate.rest, gate.floor, gate.floor_theta0, turn.max_tokens, turn.tool_max_iterations, turn.recall_deadline_s, turn.decode_pacing, robot.volume, robot.mute, robot.beeps, tts.voice, tts.speed, tts.volume, tts.instruct)
+2026-09-06 18:37:21,217 INFO    brain.console: console: serving /console/ from /home/ryan/Repos/Hexapod/console
+2026-09-06 18:37:21,217 INFO    brain.console: console: API mounted on /api (token set, 1000-event ring)
+2026-09-06 18:37:21,628 INFO    brain.app: context: prefix warm 402 ms (prompt 15888, cached 15680, 3 completion token(s), 7 tool spec(s) on the request)
+--- systemctl show brain.service (after) ---
+MainPID=973944
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 18:37:20 UTC
+Id=brain.service
+ActiveState=active
+SubState=running
+ActiveEnterTimestamp=Sun 2026-09-06 18:37:20 UTC
+--- store (read-only, after) ---
+size_bytes = 3690496
+schema_version = 6
+ledger_rows = 1586
+ledger_fts_rows = 1586
+knobs_rows = 15
+migrations = [(1, 'initial', '2026-09-06T04:53:18.668Z'), (2, 'speaker_epoch_text', '2026-09-06T04:53:18.668Z'), (4, 'recall', '2026-09-06T12:59:22.424Z'), (5, 'ledger_sources', '2026-09-06T16:02:33.329Z'), (6, 'ledger_console', '2026-09-06T18:37:20.634Z')]
+ledger_check = (source IN (
+               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration',
+               'memory', 'mood', 'soma', 'appraiser', 'becoming', 'console')),
+    json   TEXT NOT NULL
+)
+integrity = ok
+--- /health console block (after) ---
+status = ok
+schema_version = 6
+console = {"mounted": true, "token": true, "enabled": true, "events": {"ring": 1000, "buffered": 25, "first_id": 1, "last_id": 25, "subscribers": 0, "counts": {"job": 22, "integration": 3}}}
+prefix_warm = {"ran": true, "ok": true, "max_tokens": 8, "tools": 7, "prompt_tokens": 15888, "cached_tokens": 15680, "completion_tokens": 3, "ms": 402}
+session_id = 2026-09-06
+--- unauthenticated probes ---
+console_after=200
+api_health_noauth=401
+console_lan=200

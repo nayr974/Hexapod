@@ -1,0 +1,47 @@
+# stream open: HTTP 200 text/event-stream; charset=utf-8
+{"t": 0.004, "id": null, "event": "hello", "data": {"ring": 1000, "first_id": 1, "last_id": 50, "last_event_id": null, "replayed_from": null, "gap": false, "heartbeat_s": 15.0}}
+# driving one turn on session 'console-probe' (the Pi is not on it: nothing is spoken)
+{"t": 1.547, "id": "51", "event": "frame", "data": {"ts": "2026-09-06T18:44:28.439Z", "data": {"session": "console-probe", "type": "rest", "depth": 0.0, "resting": false, "event": "wake", "reason": "voice"}}}
+{"t": 1.549, "id": "52", "event": "turn", "data": {"ts": "2026-09-06T18:44:28.439Z", "data": {"id": 411, "ts": "2026-09-06T18:44:28.439Z", "writer": "brain.turn", "session_id": "console-probe", "turn_seq": 1, "role": "user", "text": "Say the word ok and nothing else.", "speaker": null, "speaker_epoch": null, "source": "voice", "run_id": "r13dd4bfd4a68"}}}
+{"t": 1.549, "id": "53", "event": "frame", "data": {"ts": "2026-09-06T18:44:28.439Z", "data": {"session": "console-probe", "type": "user_message_ack", "client_msg_id": "partf-1788720268", "run_id": "r13dd4bfd4a68"}}}
+{"t": 1.549, "id": "54", "event": "frame", "data": {"ts": "2026-09-06T18:44:28.439Z", "data": {"session": "console-probe", "type": "user_message", "run_id": "r13dd4bfd4a68", "text": "Say the word ok and nothing else.", "speaker": null, "label": null, "seq": 1, "via": "voice", "trigger": "voice", "client_msg_id": "partf-1788720268"}}}
+{"t": 1.864, "id": "55", "event": "assistant_delta", "data": {"ts": "2026-09-06T18:44:28.756Z", "data": {"session": "console-probe", "type": "assistant_delta", "run_id": "r13dd4bfd4a68", "seq": 0, "text": "ok"}}}
+{"t": 1.96, "id": "56", "event": "turn", "data": {"ts": "2026-09-06T18:44:28.851Z", "data": {"id": 412, "ts": "2026-09-06T18:44:28.850Z", "writer": "brain.turn", "session_id": "console-probe", "turn_seq": 2, "role": "assistant", "text": "ok", "speaker": null, "speaker_epoch": null, "source": null, "run_id": "r13dd4bfd4a68"}}}
+{"t": 1.96, "id": "57", "event": "run_state", "data": {"ts": "2026-09-06T18:44:28.851Z", "data": {"session": "console-probe", "type": "run_state", "run_id": "r13dd4bfd4a68", "state": "final", "reason": ""}}}
+# one_turn.py task13-partB-console-smoke
+$ date -u -> 2026-09-06T18:44:28Z
+connect ws://127.0.0.1:18792/robot?session=console-probe&token=<masked>
+text: 'Say the word ok and nothing else.'
+   0.051s  user_message_ack run=r13dd4bfd4a68
+   0.424s  run_state state=final reason=''
+reply (2 chars): 'ok'
+runs row: state=FINAL prompt_tokens=16081 cached_tokens=15680 uncached=401 completion=2 ttft_ms=316 total_ms=411
+runs.gate: 'presence:daemon-stale rest:awake floor:solo'
+ledger tool_loop: {"calls": 0, "cap_hit": false, "event": "tool_loop", "final_no_tools": false, "iterations": 0, "max_iterations": 8, "ms": 0, "run_id": "r13dd4bfd4a68", "session_id": "console-probe", "tools_offered": 7, "truncated": 0}
+ledger recall: {"chars": 669, "deadline_s": 0.4, "embed_ms": 14.825, "event": "recall", "hits": 5, "legs": ["vec", "turns_fts", "ledger_fts"], "query_ms": 2.44, "reason": "", "run_id": "r13dd4bfd4a68", "session_id": "console-probe", "total_ms": 17.265, "truncated": false}
+
+# SUMMARY {
+ "base": "http://127.0.0.1:18792",
+ "session": "console-probe",
+ "events_total": 8,
+ "by_name": {
+  "hello": 1,
+  "frame": 3,
+  "turn": 2,
+  "assistant_delta": 1,
+  "run_state": 1
+ },
+ "hello": {
+  "ring": 1000,
+  "first_id": 1,
+  "last_id": 50,
+  "last_event_id": null,
+  "replayed_from": null,
+  "gap": false,
+  "heartbeat_s": 15.0
+ },
+ "first_id": "51",
+ "last_id": "57",
+ "first_real_event_after_s": 1.547,
+ "turn_rc": 0
+}

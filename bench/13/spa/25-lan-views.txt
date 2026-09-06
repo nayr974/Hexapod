@@ -1,0 +1,7 @@
+view        gate_up  chars  png_bytes  nav_on  token_in_dom  token_in_url
+overview    False    1877   176001     overview False         False
+live        False    9066   213464     live    False         False
+ledgers     False    37767  204875     ledgers False         False
+knobs       False    1884   163406     knobs   False         False
+health      False    14306  118837     health  False         False
+notyet      False    1453   142431     notyet  False         False

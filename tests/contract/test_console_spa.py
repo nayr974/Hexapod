@@ -1,0 +1,329 @@
+"""Contract tests for the console SPA: `console/index.html` (task 13 Part B).
+
+Part A's `tests/contract/test_console_api.py` owns the API. This file owns the
+bundle: that it is served by the brain at `/console/`, that it stays small,
+that it reaches nothing outside this box, and that it never puts the token
+anywhere a token must not be.
+
+The last of those is the reason this file exists at all. The brief's rule is
+"the SPA never writes the token to the DOM or URL", and a screenshot cannot
+prove a negative -- the token's value is not something a test may hold. So the
+proof is over the source: the token has exactly three sinks in the bundle
+(`sessionStorage`, the `Authorization: Bearer` header, and the `?token=`
+carrier on `GET /api/events` that the contract defines because `EventSource`
+cannot set a header), and every other sink -- `localStorage`, `document.cookie`,
+`location`, `history`, an element's `value`/`textContent`/`innerHTML` -- is
+asserted absent.
+
+Nothing here starts a brain, forks `systemctl` or touches the live store.
+"""
+
+from __future__ import annotations
+
+import gzip
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+from brain.console import mount_console
+from brain.store import Store
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+BUNDLE = REPO_ROOT / "console" / "index.html"
+CONTRACT = REPO_ROOT / "docs" / "contracts" / "console-api.md"
+TOKEN = "console-token-for-the-tests"
+
+#: The bound. The bundle measured 50,165 B / 14,862 B gzipped when it was
+#: written; the cap is generous enough that a Phase 7 view can be added and
+#: tight enough that a build step or a vendored library cannot arrive
+#: unnoticed. A bundle over this is not a failure of taste, it is a change of
+#: toolchain, and the brief's decision was "no build step, no node".
+MAX_BYTES = 128 * 1024
+MAX_GZIP_BYTES = 32 * 1024
+
+#: `docs/contracts/console-api.md`'s route list, with every path parameter
+#: normalised to `{}`. Transcribed, for the reason `test_console_api.py` gives:
+#: a test that reads the value it checks asserts nothing.
+CONTRACT_PATHS = {
+    "/api/state/{}",
+    "/api/state/{}/{}",
+    "/api/runs",
+    "/api/turns",
+    "/api/jobs",
+    "/api/ledger",
+    "/api/health",
+    "/api/knobs",
+    "/api/knobs/{}",
+    "/api/robot/{}",
+    "/api/voice/clone",
+    "/api/voice/settings",
+    "/api/stt/substitutions",
+    "/api/speakers/{}/relabel",
+    "/api/session/reset",
+    "/api/perception/frame",
+    "/api/perception/room",
+    "/api/perception/gallery",
+    "/api/perception/enroll",
+    "/api/events",
+}
+
+#: The five views `REWRITE-PLAN.md` 6.5 lists, in its order, plus the Phase 7
+#: placeholder the brief asks for.
+VIEW_IDS = ("overview", "live", "ledgers", "knobs", "health", "notyet")
+
+
+def _matches_a_contract_route(path: str) -> bool:
+    """Is `path` one of the contract's routes, with its parameters filled in?
+
+    `/api/robot/unmute` is `POST /api/robot/{action}`; `/api/state/knobs/x` is
+    `GET /api/state/{table}/{key}`. So a concrete path matches a contract path
+    when they have the same number of segments and every segment either is
+    equal or the contract's is a parameter.
+    """
+    want = re.sub(r"\{[^}]*\}", "{}", path).split("?")[0].split("/")
+    for route in CONTRACT_PATHS:
+        have = route.split("/")
+        if len(have) != len(want):
+            continue
+        if all(h == w or h == "{}" for h, w in zip(have, want, strict=True)):
+            return True
+    return False
+
+
+@pytest.fixture(scope="module")
+def source() -> str:
+    return BUNDLE.read_text(encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def script(source: str) -> str:
+    """The one inline script block. There is exactly one, by design."""
+    blocks = re.findall(r"<script>(.*?)</script>", source, re.S)
+    assert len(blocks) == 1, f"expected one inline script block, found {len(blocks)}"
+    return blocks[0]
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> Any:
+    """The brain's app with the console mounted over the real `console/` dir."""
+    app = FastAPI()
+    with Store.open(tmp_path / "hexapod.db") as store:
+        store.day_boundary(writer="test", session_id="reachy")
+        mount_console(
+            app,
+            store=store,
+            token=TOKEN,
+            session_id="reachy",
+            static_dir=REPO_ROOT / "console",
+        )
+        with TestClient(app) as opened:
+            yield opened
+
+
+# ------------------------------------------------------------- it is served
+
+
+def test_the_bundle_is_served_by_the_brain_at_console(client: Any) -> None:
+    """"one static bundle served by the brain at `/console/`" (the brief)."""
+    response = client.get("/console/")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "<title>Hexapod console</title>" in response.text
+    assert "console: not built yet" not in response.text  # Part A's placeholder
+
+
+def test_the_bundle_is_served_unauthenticated_and_the_api_under_it_is_not(
+    client: Any,
+) -> None:
+    """Contract rule 6: the bundle carries no data; every `/api/*` call does."""
+    assert client.get("/console/").status_code == 200  # no Authorization header
+    assert client.get("/api/health").status_code == 401
+
+
+def test_the_bundle_is_one_file_with_no_build_step() -> None:
+    """The toolchain decision: no bundler, no node, no lockfile, one file."""
+    served = sorted(p.name for p in (REPO_ROOT / "console").iterdir() if p.is_file())
+    assert served == ["README.md", "index.html"]
+    for absent in ("package.json", "package-lock.json", "node_modules", "dist", "src"):
+        assert not (REPO_ROOT / "console" / absent).exists()
+
+
+# ------------------------------------------------------------------- the size
+
+
+def test_the_bundle_stays_small(source: str) -> None:
+    raw = BUNDLE.read_bytes()
+    packed = gzip.compress(raw, 9)
+    assert len(raw) <= MAX_BYTES, f"{len(raw)} B is over the {MAX_BYTES} B cap"
+    assert len(packed) <= MAX_GZIP_BYTES, f"{len(packed)} B gzipped is over the cap"
+
+
+# ------------------------------------------------- nothing outside this box
+
+
+def test_the_bundle_references_nothing_outside_this_box(source: str) -> None:
+    """No CDN, no font host, no analytics: the LAN has no internet guarantee.
+
+    The only absolute URLs in the file are inside comments and prose (the
+    documentation of what a `/health` probe URL looks like); the assertion is
+    over the places a browser would actually fetch from.
+    """
+    for attr in re.findall(r'(?:src|href)\s*=\s*"([^"]*)"', source):
+        assert not attr.startswith(("http:", "https:", "//")), f"external reference: {attr}"
+    assert "@import" not in source
+    for url in re.findall(r"url\(([^)]*)\)", source):
+        assert url.strip().strip("\"'").startswith("data:"), f"external css url: {url}"
+    # No <script src>, no <link rel=stylesheet>: everything is inline.
+    assert not re.search(r"<script[^>]+src=", source)
+    assert not re.search(r'<link[^>]+rel="?stylesheet', source)
+
+
+def test_the_content_security_policy_is_self_only(source: str) -> None:
+    match = re.search(
+        r'<meta http-equiv="Content-Security-Policy" content="([^"]+)"', source
+    )
+    assert match, "the bundle declares no CSP"
+    policy = {
+        part.split()[0]: part.split()[1:]
+        for part in (p.strip() for p in match.group(1).split(";"))
+        if part
+    }
+    assert policy["default-src"] == ["'self'"]
+    assert policy["connect-src"] == ["'self'"]
+    assert policy["base-uri"] == ["'none'"]
+    assert policy["frame-ancestors"] == ["'none'"]
+    # The inline style and script blocks are the app; nothing else is allowed.
+    assert set(policy["script-src"]) == {"'self'", "'unsafe-inline'"}
+    assert set(policy["style-src"]) == {"'self'", "'unsafe-inline'"}
+    for sources in policy.values():
+        for src in sources:
+            assert not src.startswith(("http:", "https:", "*")), f"CSP host source: {src}"
+
+
+# ------------------------------------------------------------ the token rules
+
+
+def test_the_token_is_held_in_sessionstorage_and_nowhere_else(script: str) -> None:
+    """This tab only: not `localStorage`, not a cookie, not the URL, not disk."""
+    assert "sessionStorage" in script
+    for name in ("localStorage", "document.cookie", "indexedDB"):
+        for line in script.splitlines():
+            if name in line:
+                assert line.strip().startswith("//"), f"{name} is used: {line.strip()}"
+
+
+def test_the_token_is_never_written_to_the_dom(script: str) -> None:
+    """No sink in the bundle renders `tok()` into an element or an attribute.
+
+    `tok()` is the one reader of the stored token. Every use of it is either
+    the `Authorization` header or the `?token=` carrier on the SSE URL; there
+    is no `textContent =`, `innerHTML =`, `.value =` or `el(...)` child that
+    takes it. Asserted by looking at every line that mentions the token and
+    checking what it does with it.
+    """
+    sinks = re.compile(
+        r"(innerHTML|outerHTML|textContent|innerText|insertAdjacentHTML|"
+        r"document\.write|\.value\s*=|\.title\s*=|\.setAttribute)"
+    )
+    for line in script.splitlines():
+        if "tok()" not in line:
+            continue
+        assert not sinks.search(line), f"the token reaches a DOM sink: {line.strip()}"
+        assert "alert(" not in line and "console.log" not in line
+
+
+def test_the_token_never_reaches_the_address_bar(script: str) -> None:
+    """No `location`, `history` or `href` assignment carries the token.
+
+    The document's own URL is `/console/#/<view>` and nothing else: the hash is
+    the router's, the query string is never written, and the one `location`
+    write in the file is `location.replace("#/overview")`.
+    """
+    for line in script.splitlines():
+        stripped = line.strip()
+        if re.search(r"(location|history\.(push|replace)State|\.href\s*=)", stripped):
+            assert "tok()" not in stripped, f"the token reaches the URL: {stripped}"
+    writes = re.findall(r"location\.(?:replace|assign|href\s*=)[^\n]*", script)
+    assert writes == ['location.replace("#/overview");'], writes
+
+
+def test_the_only_url_carrier_is_the_sse_stream_the_contract_defines(
+    script: str, source: str
+) -> None:
+    """`EventSource` cannot set a header, so the contract gives it `?token=`.
+
+    `docs/contracts/console-api.md`: "The SSE connection accepts the token as
+    `?token=` as well as `Authorization: Bearer`, because `EventSource` cannot
+    set a request header." That is a subresource request, never the document's
+    address, and `brain.app.install_token_masking` scrubs it from every log
+    line. It is the single place in the bundle where the token is in a URL, and
+    the bundle says so in a comment.
+    """
+    carriers = [
+        line.strip() for line in script.splitlines() if re.search(r"token:\s*tok\(\)", line)
+    ]
+    assert len(carriers) == 1, carriers
+    assert '"/api/events"' in carriers[0]
+    assert "install_token_masking" in source  # the comment that explains it
+    contract = CONTRACT.read_text(encoding="utf-8")
+    assert "`?token=`" in contract and "EventSource" in contract
+
+
+def test_the_token_input_is_cleared_and_is_a_password_field(source: str, script: str) -> None:
+    assert 'id="gate-token" type="password"' in source
+    assert 'autocomplete="off"' in source
+    assert 'i.value = "";' in script  # cleared the moment it is read
+
+
+def test_a_401_clears_the_token_and_shows_the_gate_again(script: str) -> None:
+    """The brief: "401 clears it"."""
+    assert re.search(r"r\.status\s*===\s*401.*dropTok\(\).*showGate\(", script, re.S)
+    assert "removeItem(TOKEN_KEY)" in script
+
+
+# --------------------------------------------------------------- the views
+
+
+def test_the_five_views_are_the_ones_the_plan_lists_in_its_order(script: str) -> None:
+    """`REWRITE-PLAN.md` 6.5's order, plus the Phase 7 "not yet" view."""
+    ids = re.findall(r'VIEWS\.push\(\{\s*id:\s*"([a-z]+)"', script)
+    assert tuple(ids) == VIEW_IDS
+
+
+def test_every_api_path_the_spa_calls_is_a_route_in_the_contract(script: str) -> None:
+    """The SPA invents no route: every literal it fetches is in the contract."""
+    literals = set(re.findall(r'["\'](/api/[A-Za-z0-9_./\-]*)["\']', script))
+    assert literals, "no /api/ literals found -- the extraction is wrong"
+    for literal in literals:
+        path = literal + "{}" if literal.endswith("/") else literal
+        assert _matches_a_contract_route(path), f"{literal} is not a contract route"
+
+
+def test_the_phase_7_views_say_not_yet_and_name_their_routes(script: str) -> None:
+    """"the routes exist and the views show "not yet"" (the brief)."""
+    notyet = script.split('id: "notyet"', 1)[1]
+    for subject in ("Galleries", "Enrollment", "Voice clone", "STT substitutions", "Robot control"):
+        assert subject in notyet, subject
+    named = set(re.findall(r'"(?:GET|POST|PUT) (/api/[^"?]*)', notyet))
+    assert named, "the Phase 7 view names no routes"
+    for path in named:
+        assert _matches_a_contract_route(path), f"{path} is not a contract route"
+    for expected in ("/api/perception/frame", "/api/perception/enroll", "/api/voice/clone",
+                     "/api/stt/substitutions", "/api/session/reset"):
+        assert expected in notyet, expected
+
+
+def test_a_live_robot_action_is_confirmed_before_it_is_sent(script: str) -> None:
+    """start/stop/restart of a unit is a real systemd action: it asks first."""
+    unit_button = script.split("function unitBtn", 1)[1].split("\nfunction ", 1)[0]
+    assert "confirm(" in unit_button
+    assert "/api/robot/" in unit_button
+
+
+def test_the_bundle_documents_the_two_part_a_differences_it_shows(script: str) -> None:
+    """The volume note, so a person is not looking at a bug that is not one."""
+    assert "declares no volume frame" in script
+    assert "no STT substitution service" in script

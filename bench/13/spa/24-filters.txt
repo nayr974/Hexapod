@@ -1,0 +1,193 @@
+# Part B live smoke: the Runs and Jobs filters the Ledgers view uses
+measured_utc=2026-09-06T18:45:04Z
+
+## runs, unfiltered
+{"method": "GET", "path": "/api/runs?limit=5", "status": 200, "bytes": 1684, "total_s": 0.0034, "ttfb_s": 0.0034, "connect_s": 0.0011}
+5
+## runs filtered by the probe session
+{"method": "GET", "path": "/api/runs?session=console-probe&limit=20", "status": 200, "bytes": 1005, "total_s": 0.0023, "ttfb_s": 0.0022, "connect_s": 0.0007}
+3
+{"method": "GET", "path": "/api/runs?session=console-probe&limit=20", "status": 200, "bytes": 1005, "total_s": 0.0022, "ttfb_s": 0.0022, "connect_s": 0.0007}
+{
+ "id": 609,
+ "ts": "2026-09-06T18:44:28.851Z",
+ "writer": "brain.turn",
+ "run_id": "r13dd4bfd4a68",
+ "session_id": "console-probe",
+ "state": "FINAL",
+ "admission_priority": 100,
+ "gate": "presence:daemon-stale rest:awake floor:solo",
+ "ttft_ms": 316,
+ "total_ms": 411,
+ "prompt_tokens": 16081,
+ "cached_tokens": 15680,
+ "completion_tokens": 2,
+ "error": null
+}
+## runs filtered by run_id (the probe turn)
+{"method": "GET", "path": "/api/runs?run_id=r13dd4bfd4a68", "status": 200, "bytes": 1006, "total_s": 0.0022, "ttfb_s": 0.0022, "connect_s": 0.0006}
+3
+## runs filtered by since (today 18:44Z)
+{"method": "GET", "path": "/api/runs?since=2026-09-06T18:44:00Z&limit=50", "status": 200, "bytes": 1005, "total_s": 0.0022, "ttfb_s": 0.0022, "connect_s": 0.0006}
+3
+## runs, a session that does not exist
+{"method": "GET", "path": "/api/runs?session=nope&limit=5", "status": 200, "bytes": 31, "total_s": 0.0022, "ttfb_s": 0.0022, "connect_s": 0.0007}
+0
+## runs, a bad limit -> 422
+{"method": "GET", "path": "/api/runs?limit=99999", "status": 422, "bytes": 81, "total_s": 0.002, "ttfb_s": 0.002, "connect_s": 0.0007, "reason": "Unprocessable Entity"}
+"limit must be 1..1000"
+
+## jobs, with the scheduler's live after-guard state
+{"method": "GET", "path": "/api/jobs", "status": 200, "bytes": 3869, "total_s": 0.0023, "ttfb_s": 0.0022, "connect_s": 0.0007}
+[
+ {
+  "id": 1,
+  "key": "boundary_0400",
+  "ts": "2026-09-06T12:59:22.914Z",
+  "updated_at": "2026-09-06T18:37:21.225Z",
+  "writer": "brain.scheduler",
+  "schedule": "0 4 * * *",
+  "misfire_policy": "coalesce",
+  "after_guards": [],
+  "last_start": "2026-09-06T12:59:22.924Z",
+  "last_end": "2026-09-06T12:59:22.924Z",
+  "last_status": "success",
+  "running_pid": null,
+  "wall_cap_s": 60.0,
+  "after": [],
+  "next_fire": "2026-09-07T04:00:00-07:00",
+  "triggers": [
+   "prefix_rewarm"
+  ],
+  "quiet": false,
+  "running": false
+ },
+ {
+  "id": 6,
+  "key": "briefing_fetch",
+  "ts": "2026-09-06T15:55:49.128Z",
+  "updated_at": "2026-09-06T18:37:21.225Z",
+  "writer": "brain.scheduler",
+  "schedule": "17 */3 * * *",
+  "misfire_policy": "skip",
+  "after_guards": [],
+  "last_start": "2026-09-06T16:17:00.001Z",
+  "last_end": "2026-09-06T16:17:00.025Z",
+  "last_status": "success",
+  "running_pid": null,
+  "wall_cap_s": 120.0,
+  "after": [],
+  "next_fire": "2026-09-06T12:17:00-07:00",
+  "triggers": [],
+  "quiet": false,
+  "running": false
+ },
+ {
+  "id": 5,
+  "key": "integration_briefing",
+  "ts": "2026-09-06T15:55:49.127Z",
+  "updated_at": "2026-09-06T18:42:34.236Z",
+  "writer": "brain.scheduler",
+  "schedule": null,
+  "misfire_policy": "skip",
+  "after_guards": [],
+  "last_start": "2026-09-06T18:42:34.236Z",
+  "last_end": "2026-09-06T18:42:34.236Z",
+  "last_status": "success",
+  "running_pid": null,
+  "wall_cap_s": 20.0,
+  "after": [],
+  "next_fire": "2026-09-06T11:47:54.236427-07:00",
+  "triggers": [],
+  "quiet": true,
+  "running": false
+ },
+ {
+  "id": 3,
+  "key": "integration_home_assistant",
+  "ts": "2026-09-06T15:55:49.127Z",
+  "updated_at": "2026-09-06T18:42:33.235Z",
+  "writer": "brain.scheduler",
+  "schedule": null,
+  "misfire_policy": "skip",
+  "after_guards": [],
+  "last_start": "2026-09-06T18:42:33.235Z",
+  "last_end": "2026-09-06T18:42:33.235Z",
+  "last_status": "success",
+  "running_pid": null,
+  "wall_cap_s": 20.0,
+  "after": [],
+  "next_fire": "2026-09-06T11:47:53.235592-07:00",
+  "triggers": [],
+  "quiet": true,
+  "running": false
+ },
+ {
+  "id": 4,
+  "key": "integration_roon",
+  "ts": "2026-09-06T15:55:49.127Z",
+  "updated_at": "2026-09-06T18:42:33.735Z",
+  "writer": "brain.scheduler",
+  "schedule": null,
+  "misfire_policy": "skip",
+  "after_guards": [],
+  "last_start": "2026-09-06T18:42:33.735Z",
+  "last_end": "2026-09-06T18:42:33.735Z",
+  "last_status": "success",
+  "running_pid": null,
+  "wall_cap_s": 20.0,
+  "after": [],
+  "next_fire": "2026-09-06T11:47:53.735455-07:00",
+  "triggers": [],
+  "quiet": true,
+  "running": false
+ },
+ {
+  "id": 2,
+  "key": "prefix_rewarm",
+  "ts": "2026-09-06T12:59:22.915Z",
+  "updated_at": "2026-09-06T18:37:21.225Z",
+  "writer": "brain.scheduler",
+  "schedule": null,
+  "misfire_policy": "skip",
+  "after_guards": [
+   "boundary_0400"
+  ],
+  "last_start": "2026-09-06T12:59:22.924Z",
+  "last_end": "2026-09-06T12:59:25.011Z",
+  "last_status": "success",
+  "running_pid": null,
+  "wall_cap_s": 120.0,
+  "after": [
+   "boundary_0400"
+  ],
+  "next_fire": null,
+  "triggers": [],
+  "quiet": false,
+  "running": false
+ }
+]
+
+## turns filtered by the probe session
+{"method": "GET", "path": "/api/turns?session=console-probe&limit=5", "status": 200, "bytes": 486, "total_s": 0.0022, "ttfb_s": 0.0022, "connect_s": 0.0007}
+2
+## the gateway gate trace the Live view reads
+{"method": "GET", "path": "/api/ledger?source=gateway&limit=3", "status": 200, "bytes": 1066, "total_s": 0.0027, "ttfb_s": 0.0026, "connect_s": 0.0007}
+{
+ "event": "recall",
+ "run_id": "r13dd4bfd4a68",
+ "session_id": "console-probe",
+ "hits": 5,
+ "legs": [
+  "vec",
+  "turns_fts",
+  "ledger_fts"
+ ],
+ "reason": "",
+ "truncated": false,
+ "chars": 669,
+ "embed_ms": 14.825,
+ "query_ms": 2.44,
+ "total_ms": 17.265,
+ "deadline_s": 0.4
+}

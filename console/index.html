@@ -1,0 +1,934 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hexapod console</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Self-only. There is no CDN on this LAN and the bundle has no external
+     reference of any kind: no script src, no stylesheet link, no font, no
+     image. 'unsafe-inline' is needed because the whole app IS the inline
+     style and script blocks of this one file. connect-src 'self' is what the
+     fetches and the EventSource use. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --bg:#101317; --panel:#171b21; --panel2:#1d222a; --line:#2b323d;
+  --fg:#e6e9ee; --dim:#98a2b3; --dim2:#6b7686;
+  --accent:#6fb3ff; --ok:#4ec9a0; --warn:#e0b341; --bad:#ef6f6f; --idle:#5a6470;
+  --mono:ui-monospace,"DejaVu Sans Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f4f6f9; --panel:#ffffff; --panel2:#f0f3f7; --line:#d8dfe8;
+    --fg:#151a21; --dim:#5a6672; --dim2:#8894a2;
+    --accent:#0b62c4; --ok:#177d5c; --warn:#8a6300; --bad:#b32424; --idle:#9aa4b0;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent)}
+header{position:sticky;top:0;z-index:5;background:var(--panel);
+  border-bottom:1px solid var(--line);padding:.5rem .9rem;
+  display:flex;gap:.9rem;align-items:center;flex-wrap:wrap}
+header h1{font-size:15px;margin:0;font-weight:650;letter-spacing:.02em}
+nav{display:flex;gap:.25rem;flex-wrap:wrap}
+nav a{display:block;padding:.28rem .6rem;border-radius:6px;text-decoration:none;
+  color:var(--dim);font-weight:550}
+nav a:hover{background:var(--panel2);color:var(--fg)}
+nav a.on{background:var(--accent);color:#fff}
+@media (prefers-color-scheme: light){nav a.on{color:#fff}}
+.spacer{flex:1}
+.chip{font:11px/1.6 var(--mono);color:var(--dim);border:1px solid var(--line);
+  border-radius:999px;padding:.05rem .55rem;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;
+  background:var(--idle);margin-right:.4rem;vertical-align:1px}
+.dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)} .dot.warn{background:var(--warn)}
+main{padding:.9rem;display:flex;flex-direction:column;gap:.9rem;max-width:1600px}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:9px;
+  padding:.7rem .85rem;min-width:0}
+section.card > h2{margin:0 0 .55rem;font-size:12px;text-transform:uppercase;
+  letter-spacing:.09em;color:var(--dim)}
+.grid{display:grid;gap:.9rem;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.tiles{display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.tile{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:.45rem .6rem}
+.tile .k{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.tile .v{font:15px/1.35 var(--mono);word-break:break-word}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{text-align:left;padding:.3rem .5rem;border-bottom:1px solid var(--line);
+  vertical-align:top;white-space:nowrap}
+th{color:var(--dim);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+tbody tr:hover{background:var(--panel2)}
+td.wrap,th.wrap{white-space:normal}
+.scroll{overflow:auto;max-height:60vh}
+.scroll.full{max-height:none}
+.scrollx{overflow-x:auto}
+code,.mono{font-family:var(--mono)}
+pre{margin:0;font:11.5px/1.45 var(--mono);white-space:pre-wrap;word-break:break-word;
+  background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:.5rem;
+  max-height:26rem;overflow:auto}
+.b{display:inline-block;border-radius:5px;padding:0 .4rem;font:11px/1.7 var(--mono);
+  border:1px solid var(--line);color:var(--dim)}
+.b.ok{color:var(--ok);border-color:var(--ok)} .b.bad{color:var(--bad);border-color:var(--bad)}
+.b.warn{color:var(--warn);border-color:var(--warn)} .b.acc{color:var(--accent);border-color:var(--accent)}
+button,select,input{font:inherit;color:var(--fg);background:var(--panel2);
+  border:1px solid var(--line);border-radius:6px;padding:.24rem .5rem}
+button{cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:not-allowed;border-color:var(--line)}
+button.p{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger:hover{border-color:var(--bad);color:var(--bad)}
+input[type=number]{width:8rem} input[type=text],input[type=password]{width:14rem}
+.row{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
+.filters{display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap;margin-bottom:.55rem}
+.filters label{display:flex;flex-direction:column;gap:.15rem;font-size:11px;color:var(--dim)}
+.dim{color:var(--dim)} .dim2{color:var(--dim2)}
+.bad{color:var(--bad)} .ok{color:var(--ok)} .warn{color:var(--warn)}
+.note{font-size:12px;color:var(--dim)}
+.err{border:1px solid var(--bad);color:var(--bad);border-radius:6px;padding:.4rem .6rem;
+  font-size:12.5px;margin-bottom:.5rem}
+.gate{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);
+  border-radius:6px;padding:.35rem .55rem;margin-bottom:.35rem;font-size:12px}
+.gate.drop{border-left-color:var(--bad)}
+.turn{border-bottom:1px solid var(--line);padding:.4rem .1rem}
+.turn .who{font:11px/1.6 var(--mono);color:var(--dim);letter-spacing:.04em}
+.turn.user .who{color:var(--accent)} .turn.assistant .who{color:var(--ok)}
+.turn .txt{white-space:pre-wrap;word-break:break-word}
+.turn.live .txt::after{content:"\258c";color:var(--accent)}
+.gate-wrap{display:flex;flex-direction:column}
+#gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;
+  justify-content:center;z-index:20;padding:1rem}
+#gate .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  padding:1.4rem 1.6rem;max-width:34rem}
+#gate h2{margin:.1rem 0 .5rem;font-size:17px}
+.hidden{display:none !important}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:.15rem .8rem;font-size:12.5px}
+.kv dt{color:var(--dim)} .kv dd{margin:0;font-family:var(--mono);word-break:break-word}
+.notyet li{margin-bottom:.5rem}
+.notyet code{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 .3rem}
+</style>
+</head>
+<body>
+
+<!-- The token gate. It is a panel and not window.prompt() so the page still
+     renders (and so a headless screenshot run that has already put the token
+     in sessionStorage never sees it). The value goes to sessionStorage and to
+     the Authorization header, and is never written into the DOM, into
+     location, into history, or into any element's value after submit. -->
+<div id="gate">
+  <div class="box">
+    <h2>Hexapod console</h2>
+    <p class="note">This console is authenticated. Paste <code>CONSOLE_TOKEN</code>
+      from <code>~/.config/hexapod/brain.env</code> on the GX10. It is held in this
+      tab's <code>sessionStorage</code> only: it is not stored on disk, not put in
+      the URL, and it is gone when the tab closes.</p>
+    <form id="gate-form" class="row" autocomplete="off">
+      <input id="gate-token" type="password" placeholder="CONSOLE_TOKEN" autocomplete="off"
+             spellcheck="false" autofocus>
+      <button class="p" type="submit">Unlock</button>
+    </form>
+    <p id="gate-err" class="err hidden"></p>
+  </div>
+</div>
+
+<header class="hidden" id="chrome">
+  <h1>Hexapod console</h1>
+  <nav id="nav"></nav>
+  <span class="spacer"></span>
+  <span class="chip" id="c-session">session -</span>
+  <span class="chip" id="c-stream"><span class="dot" id="d-stream"></span>stream</span>
+  <span class="chip" id="c-brain"><span class="dot" id="d-brain"></span>brain</span>
+  <button id="lock" title="Forget the token in this tab">lock</button>
+</header>
+
+<main id="view" class="hidden"></main>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- the token
+// sessionStorage, this tab only. Never localStorage (survives the tab),
+// never a cookie (sent by the browser on its own), never the URL.
+const TOKEN_KEY = "hexapod.console.token";
+const tok = () => { try { return sessionStorage.getItem(TOKEN_KEY) || ""; } catch (e) { return ""; } };
+const setTok = v => { try { sessionStorage.setItem(TOKEN_KEY, v); } catch (e) {} };
+const dropTok = () => { try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) {} };
+
+// ------------------------------------------------------------------- helpers
+const $ = s => document.querySelector(s);
+const el = (tag, attrs, ...kids) => {
+  const n = document.createElement(tag);
+  for (const k in (attrs || {})) {
+    if (k === "class") n.className = attrs[k];
+    else if (k === "html") n.innerHTML = attrs[k];         // only ever from esc()
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), attrs[k]);
+    else if (attrs[k] !== null && attrs[k] !== undefined) n.setAttribute(k, attrs[k]);
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    n.appendChild(typeof kid === "object" ? kid : document.createTextNode(String(kid)));
+  }
+  return n;
+};
+const txt = v => document.createTextNode(v === null || v === undefined ? "" : String(v));
+const j = v => JSON.stringify(v, null, 1);
+const num = v => (v === null || v === undefined || v === "") ? "-" : v;
+const ms = v => (v === null || v === undefined) ? "-" : (Math.round(v) + " ms");
+const clock = t => {
+  if (!t) return "-";
+  const d = new Date(t);
+  return isNaN(d) ? String(t) : d.toISOString().replace("T", " ").replace("Z", "").slice(0, 23);
+};
+const ago = t => {
+  const d = new Date(t); if (isNaN(d)) return "";
+  const s = (Date.now() - d.getTime()) / 1000;
+  if (s < 90) return Math.round(s) + "s ago";
+  if (s < 5400) return Math.round(s / 60) + "m ago";
+  if (s < 172800) return Math.round(s / 3600) + "h ago";
+  return Math.round(s / 86400) + "d ago";
+};
+const table = (cols, rows, cell, cls) => {
+  const t = el("table", null,
+    el("thead", null, el("tr", null, cols.map(c => el("th", { class: "wrap" }, c)))),
+    el("tbody", null, rows.length
+      ? rows.map((r, i) => el("tr", null, cols.map(c => cell(r, c, i))))
+      : [el("tr", null, el("td", { colspan: cols.length, class: "dim" }, "no rows"))]));
+  return el("div", { class: "scroll " + (cls || "") }, t);
+};
+const tile = (k, v, cls) => el("div", { class: "tile" },
+  el("div", { class: "k" }, k), el("div", { class: "v " + (cls || "") }, v === undefined ? "-" : v));
+const card = (title, ...kids) => el("section", { class: "card" }, el("h2", null, title), ...kids);
+const badge = (text, cls) => el("span", { class: "b " + (cls || "") }, text);
+
+// ---------------------------------------------------------------------- API
+class Unauthorized extends Error {}
+async function api(path, opts) {
+  opts = opts || {};
+  const headers = Object.assign({}, opts.headers || {}, { "Authorization": "Bearer " + tok() });
+  const r = await fetch(path, Object.assign({}, opts, { headers, cache: "no-store" }));
+  let body = null;
+  try { body = await r.json(); } catch (e) { body = null; }
+  if (r.status === 401) { dropTok(); showGate("The token was refused (401). Paste it again."); throw new Unauthorized("401"); }
+  if (!r.ok) {
+    const e = (body && body.error) || {};
+    const err = new Error(e.message || (r.status + " " + r.statusText));
+    err.status = r.status; err.detail = e.detail; err.code = e.code || r.status;
+    throw err;
+  }
+  return body;
+}
+const qs = o => {
+  const p = new URLSearchParams();
+  for (const k in o) if (o[k] !== "" && o[k] !== null && o[k] !== undefined) p.set(k, o[k]);
+  const s = p.toString();
+  return s ? "?" + s : "";
+};
+
+// ------------------------------------------------------------------- the gate
+function showGate(msg) {
+  stream.stop();
+  $("#gate").classList.remove("hidden");
+  $("#chrome").classList.add("hidden");
+  $("#view").classList.add("hidden");
+  const e = $("#gate-err");
+  if (msg) { e.textContent = msg; e.classList.remove("hidden"); } else { e.classList.add("hidden"); }
+  const i = $("#gate-token"); i.value = ""; i.focus();
+}
+function hideGate() {
+  $("#gate").classList.add("hidden");
+  $("#chrome").classList.remove("hidden");
+  $("#view").classList.remove("hidden");
+}
+$("#gate-form").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const i = $("#gate-token");
+  const v = i.value.trim();
+  i.value = "";                        // never leave it in the DOM
+  if (!v) return;
+  setTok(v);
+  hideGate();
+  boot();
+});
+$("#lock").addEventListener("click", () => { dropTok(); showGate("Locked. The token is gone from this tab."); });
+
+// ------------------------------------------------------------- the SSE stream
+// EventSource cannot set a request header, so the contract gives the stream a
+// `?token=` carrier (docs/contracts/console-api.md, "Event stream"), and
+// brain.app.install_token_masking scrubs `token=<value>` from every log line.
+// That query string is the ONE place the token travels in a URL, it is a
+// subresource request and never the document's own address, and nothing here
+// puts it in location, history or the DOM.
+const stream = {
+  es: null, last: 0, hello: null, state: "off", handlers: {},
+  on(name, fn) { (this.handlers[name] = this.handlers[name] || []).push(fn); },
+  emit(name, ev) { for (const fn of (this.handlers[name] || [])) { try { fn(ev); } catch (e) { console.error(e); } } },
+  start() {
+    if (this.es || !tok()) return;
+    const url = "/api/events" + qs({ token: tok(), last_event_id: this.last || "" });
+    const es = new EventSource(url);
+    this.es = es;
+    this.setState("opening");
+    es.addEventListener("open", () => this.setState("open"));
+    es.addEventListener("error", () => { this.setState(es.readyState === 2 ? "closed" : "retrying"); });
+    for (const name of ["hello", "heartbeat", "run_state", "assistant_delta", "turn", "job",
+                        "knob", "health", "integration", "mood", "perception", "frame"]) {
+      es.addEventListener(name, m => {
+        if (m.lastEventId) this.last = Math.max(this.last, parseInt(m.lastEventId, 10) || 0);
+        let data = null;
+        try { data = JSON.parse(m.data); } catch (e) { return; }
+        if (name === "hello") { this.hello = data; this.setState("open"); }
+        if (name === "heartbeat") { this.beat = Date.now(); }
+        this.emit(name, { name, id: m.lastEventId, ts: data.ts, data: data.data === undefined ? data : data.data });
+        this.emit("*", { name, id: m.lastEventId, ts: data.ts, data: data.data === undefined ? data : data.data });
+      });
+    }
+  },
+  stop() { if (this.es) { this.es.close(); this.es = null; } this.setState("off"); },
+  setState(s) {
+    this.state = s;
+    const d = $("#d-stream"), c = $("#c-stream");
+    if (!d) return;
+    d.className = "dot " + (s === "open" ? "ok" : (s === "off" || s === "closed") ? "bad" : "warn");
+    c.lastChild.textContent = "stream " + s + (this.last ? " #" + this.last : "");
+  }
+};
+
+// ----------------------------------------------------------------- the router
+const VIEWS = [];
+function route() {
+  const want = (location.hash || "#/overview").replace(/^#\/?/, "").split("?")[0] || "overview";
+  const v = VIEWS.find(x => x.id === want) || VIEWS[0];
+  for (const a of document.querySelectorAll("#nav a")) a.classList.toggle("on", a.dataset.id === v.id);
+  const root = $("#view");
+  root.textContent = "";
+  if (current && current.stop) { try { current.stop(); } catch (e) {} }
+  current = null;
+  try { current = v.render(root) || null; } catch (e) { root.appendChild(el("div", { class: "err" }, String(e))); }
+}
+let current = null;
+
+function fail(root, e) {
+  if (e instanceof Unauthorized) return;
+  root.appendChild(el("div", { class: "err" },
+    "" + (e.status || "") + " " + (e.message || e) + (e.detail ? " — " + j(e.detail) : "")));
+}
+
+// ============================================================ 1. OVERVIEW
+VIEWS.push({ id: "overview", label: "Overview", render(root) {
+  const top = card("Brain"), units = card("Units"), integ = card("Integrations");
+  const sess = card("Session"), run = card("Last run"), robot = card("Robot");
+  root.appendChild(el("div", { class: "grid" }, top, sess));
+  root.appendChild(units);
+  root.appendChild(el("div", { class: "grid" }, run, integ, robot));
+  let timer = null;
+  const load = async () => {
+    let h, runs;
+    try {
+      [h, runs] = await Promise.all([api("/api/health"), api("/api/runs" + qs({ limit: 12 }))]);
+    } catch (e) { fail(root, e); return; }
+    dot("#d-brain", h.status === "ok" ? "ok" : h.status === "warming" ? "warn" : "bad");
+    $("#c-brain").lastChild.textContent = "brain " + h.status;
+    $("#c-session").textContent = "session " + ((h.brain && h.brain.session_id) || "-");
+
+    fill(top, el("div", { class: "tiles" },
+      tile("status", h.status, h.status === "ok" ? "ok" : "warn"),
+      tile("uptime", h.uptime_s ? Math.round(h.uptime_s) + " s" : "-"),
+      tile("brain", (h.versions || {}).brain),
+      tile("python", (h.versions || {}).python),
+      tile("schema", (h.versions || {}).schema),
+      tile("console api", (h.versions || {}).console_api),
+      tile("prefix tokens", (h.prefix || {}).tokens),
+      tile("prefix warm", (h.prefix || {}).warm ? ((h.prefix.warm.ok ? "ok " : "failed ") + ms(h.prefix.warm.ms)) : "-",
+           (h.prefix || {}).warm && h.prefix.warm.ok ? "ok" : "warn"),
+      tile("tools", (h.tools || {}).count),
+      tile("ring", (h.events || {}).buffered + "/" + (h.events || {}).ring),
+      tile("db", (h.store || {}).bytes ? (h.store.bytes / 1048576).toFixed(2) + " MiB" : "-"),
+      tile("gates", (h.gates || {}).presence + "/" + (h.gates || {}).rest + "/" + (h.gates || {}).floor)));
+
+    const us = h.units || [];
+    fill(units, table(["unit", "state", "sub", "pid", "restarts", "since", "health", "ms", "action"], us,
+      (u, c) => {
+        if (c === "unit") return el("td", null, el("strong", null, u.name), el("div", { class: "dim2 mono" }, u.unit));
+        if (c === "state") return el("td", null, badge(u.state || "?", u.state === "active" ? "ok" : u.state === "failed" ? "bad" : "warn"));
+        if (c === "sub") return el("td", { class: "dim" }, u.sub_state || "-");
+        if (c === "pid") return el("td", { class: "mono" }, num(u.main_pid));
+        if (c === "restarts") return el("td", { class: "mono" }, num(u.restarts));
+        if (c === "since") return el("td", { class: "dim" }, u.since ? ago(u.since) : "-");
+        if (c === "health") return el("td", null, u.health
+          ? badge(u.health.ok ? "200" : (u.health.status || u.health.error || "down"), u.health.ok ? "ok" : "bad")
+          : el("span", { class: "dim2" }, "in-process"));
+        if (c === "ms") return el("td", { class: "mono dim" }, u.health ? ms(u.health.ms) : "-");
+        return el("td", null, el("div", { class: "row" },
+          unitBtn("start", u), unitBtn("stop", u), unitBtn("restart", u)));
+      }));
+
+    const ints = (h.integrations || {}).integrations || [];
+    const creds = (h.integrations || {}).credentials || {};
+    fill(integ,
+      table(["name", "reachable", "registered", "detail", "probes"], ints, (r, c) => {
+        if (c === "name") return el("td", null, el("strong", null, r.name));
+        if (c === "reachable") return el("td", null, badge(r.reachable === null ? "unprobed" : String(r.reachable),
+          r.reachable ? "ok" : r.last_error ? "bad" : ""));
+        if (c === "registered") return el("td", null, r.registered ? badge("yes", "ok") : el("span", { class: "dim2" }, "no"));
+        if (c === "detail") return el("td", { class: "wrap dim" }, r.detail || "-");
+        return el("td", { class: "mono dim" }, r.probes + "/" + r.failures);
+      }),
+      el("p", { class: "note" }, "credentials ", el("code", null, creds.path || "-"), " ",
+        creds.exists ? badge("present", "ok") : badge("absent", "warn"), " ",
+        Object.keys(creds.keys || {}).map(k => badge(k + " " + (creds.keys[k] ? "y" : "n"), creds.keys[k] ? "ok" : ""))));
+
+    const p = h.prefix || {}, pr = p.prelude || {};
+    fill(sess, el("dl", { class: "kv" },
+      dt("session"), dd((h.brain || {}).session_id),
+      dt("service day"), dd(pr.service_day),
+      dt("store"), dd((h.store || {}).path || (h.brain || {}).store),
+      dt("prelude"), dd((pr.tokens || 0) + " tokens, " + ((pr.files || []).length) + " file(s)"),
+      dt("decode pacing"), dd((h.decode_pacing || {}).mode),
+      dt("recall"), dd((h.recall || {}).available ? (h.recall.model + " @ " + h.recall.deadline_s + "s") : "off"),
+      dt("voice"), dd((h.voice || {}).enabled ? (h.voice.path + " :" + h.voice.port) : "off"),
+      dt("perception"), dd((h.perception || {}).available ? "up" : "Phase 4"),
+      dt("wake names"), dd(((h.gates || {}).wake_names || []).join(", "))));
+
+    const rows = runs.runs || [];
+    const last = rows[0];
+    fill(run, last
+      ? el("div", null,
+          el("div", { class: "tiles" },
+            tile("state", last.state, last.state === "FINAL" ? "ok" : last.state === "ERROR" ? "bad" : "warn"),
+            tile("gate", last.gate || "-"),
+            tile("ttft", ms(last.ttft_ms)),
+            tile("total", ms(last.total_ms)),
+            tile("prompt", num(last.prompt_tokens)),
+            tile("cached", num(last.cached_tokens)),
+            tile("completion", num(last.completion_tokens))),
+          el("p", { class: "note mono" }, last.run_id + " · " + clock(last.ts) + " · " + ago(last.ts)),
+          last.error ? el("pre", null, last.error) : null,
+          table(["ts", "run", "state", "ttft", "total"], rows.slice(0, 8), (r, c) =>
+            c === "ts" ? el("td", { class: "dim mono" }, clock(r.ts).slice(11, 19)) :
+            c === "run" ? el("td", { class: "mono" }, (r.run_id || "").slice(0, 12)) :
+            c === "state" ? el("td", null, badge(r.state, r.state === "FINAL" ? "ok" : r.state === "ERROR" ? "bad" : "")) :
+            c === "ttft" ? el("td", { class: "mono" }, ms(r.ttft_ms)) :
+            el("td", { class: "mono" }, ms(r.total_ms))))
+      : el("p", { class: "dim" }, "no runs yet"));
+
+    fill(robot, robotPanel(h));
+  };
+  load();
+  timer = setInterval(load, 5000);
+  return { stop() { clearInterval(timer); } };
+}});
+
+function dt(s) { return el("dt", null, s); }
+function dd(s) { return el("dd", null, s === undefined || s === null ? "-" : String(s)); }
+function fill(cardEl, ...kids) {
+  while (cardEl.childNodes.length > 1) cardEl.removeChild(cardEl.lastChild);
+  for (const k of kids) if (k) cardEl.appendChild(k);
+}
+function dot(sel, cls) { const d = $(sel); if (d) d.className = "dot " + cls; }
+
+function unitBtn(action, u) {
+  // A live systemd action. Confirmed twice on purpose: this stops an engine.
+  const self = u.unit === "brain.service" && action !== "start";
+  return el("button", {
+    class: action === "stop" ? "danger" : "", disabled: self ? "" : null,
+    title: self ? "brain.service serves this console; the API refuses 409" : action + " " + u.unit,
+    onclick: async ev => {
+      if (!confirm(action + " " + u.unit + " ?")) return;
+      const b = ev.target; b.disabled = true;
+      try {
+        const r = await api("/api/robot/" + action, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ unit: u.name })
+        });
+        alert(action + " " + u.unit + ": rc=" + r.rc + " in " + r.ms + " ms\n" + ((r.state || {}).state || ""));
+      } catch (e) { alert(action + " " + u.unit + " failed: " + e.message + "\n" + j(e.detail || {})); }
+      b.disabled = false;
+    }
+  }, action);
+}
+
+function robotPanel(h) {
+  // Robot control, Phase-2 scope: volume, mute, unmute. `start`/`stop` are on
+  // the unit rows above. Everything else is Phase 7 (see "Not yet").
+  const vol = el("input", { type: "number", min: 0, max: 100, step: 1, value: 50 });
+  const out = el("p", { class: "note" }, "");
+  const send = async (path, body) => {
+    try {
+      const r = await api(path, { method: "POST", headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify(body || {}) });
+      out.textContent = (r.note || (r.action + " ok")) + " · clients " + (r.clients === undefined ? "-" : r.clients);
+      out.className = "note";
+    } catch (e) { out.textContent = e.status + " " + e.message + " " + j(e.detail || {}); out.className = "note bad"; }
+  };
+  api("/api/state/knobs/robot.volume").then(r => { vol.value = r.row.value; }).catch(() => {});
+  return el("div", null,
+    el("div", { class: "row" },
+      el("span", { class: "dim" }, "volume"), vol,
+      el("button", { onclick: () => send("/api/robot/volume", { level: Number(vol.value) }) }, "set"),
+      el("button", { onclick: () => send("/api/robot/mute") }, "mute"),
+      el("button", { onclick: () => send("/api/robot/unmute") }, "unmute")),
+    el("p", { class: "note" }, "volume is stored as ", el("code", null, "knobs.robot.volume"),
+      " and ", el("code", null, "state.volume"), "; body protocol v1 declares no volume frame, ",
+      "so nothing is sent to the robot (task 13 Part A, difference 1). ",
+      el("code", null, "mute"), "/", el("code", null, "unmute"), " do send a frame."),
+    out);
+}
+
+// ================================================== 2. LIVE (transcript + runs)
+VIEWS.push({ id: "live", label: "Live", render(root) {
+  const info = card("Stream"), tr = card("Transcript"), rs = card("Runs"), gt = card("Gate trace"), ev = card("Events");
+  root.appendChild(info);
+  root.appendChild(el("div", { class: "grid" }, tr, el("div", { class: "gate-wrap", style: "gap:.9rem;display:flex" }, rs, gt)));
+  root.appendChild(ev);
+
+  const turnsBox = el("div", { class: "scroll" });
+  const runsBox = el("div");
+  const gateBox = el("div", { class: "scroll" });
+  const evBox = el("div", { class: "scroll" });
+  fill(tr, turnsBox); fill(rs, runsBox); fill(gt, gateBox); fill(ev, evBox);
+
+  const runs = new Map();     // run_id -> {run_id, state, ttft_ms, total_ms, gate, ts}
+  const live = new Map();     // run_id -> the streaming assistant node
+  const seen = new Set();
+
+  const showInfo = () => {
+    const h = stream.hello || {};
+    fill(info, el("div", { class: "tiles" },
+      tile("state", stream.state, stream.state === "open" ? "ok" : "warn"),
+      tile("last id", stream.last || "-"),
+      tile("ring", h.ring),
+      tile("window", h.first_id === undefined ? "-" : h.first_id + ".." + h.last_id),
+      tile("replayed from", h.replayed_from === undefined ? "-" : h.replayed_from),
+      tile("gap", h.gap === undefined ? "-" : String(h.gap), h.gap ? "warn" : "ok"),
+      tile("heartbeat", h.heartbeat_s ? h.heartbeat_s + " s" : "-")),
+      el("p", { class: "note" }, "GET /api/events — hello, then the Last-Event-ID replay, then live. ",
+        "Timings and the gate trace are not frames: they are read from ",
+        el("code", null, "/api/runs"), " and ", el("code", null, "/api/ledger?source=gateway"), "."));
+  };
+
+  const addTurn = (row, cls) => {
+    const key = "t" + row.id;
+    if (row.id && seen.has(key)) return;
+    if (row.id) seen.add(key);
+    const node = el("div", { class: "turn " + (cls || row.role || "") },
+      el("div", { class: "who" }, (row.role || cls || "?") + " · " + clock(row.ts).slice(11, 19) +
+        (row.speaker ? " · " + row.speaker : "") + (row.run_id ? " · " + String(row.run_id).slice(0, 10) : "")),
+      el("div", { class: "txt" }, row.text || ""));
+    turnsBox.appendChild(node);
+    turnsBox.scrollTop = turnsBox.scrollHeight;
+    return node;
+  };
+
+  const renderRuns = () => {
+    const rows = [...runs.values()].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 20);
+    runsBox.textContent = "";
+    runsBox.appendChild(table(["run", "state", "gate", "ttft", "total", "tokens"], rows, (r, c) =>
+      c === "run" ? el("td", { class: "mono" }, String(r.run_id || "").slice(0, 12)) :
+      c === "state" ? el("td", null, badge(r.state || "?", r.state === "FINAL" ? "ok" : r.state === "ERROR" ? "bad" : r.state === "STREAMING" ? "acc" : "")) :
+      c === "gate" ? el("td", { class: "wrap dim", style: "max-width:20rem" }, r.gate || "-") :
+      c === "ttft" ? el("td", { class: "mono" }, ms(r.ttft_ms)) :
+      c === "total" ? el("td", { class: "mono" }, ms(r.total_ms)) :
+      el("td", { class: "mono dim" }, r.prompt_tokens === undefined ? "-" :
+        (r.prompt_tokens + "/" + num(r.cached_tokens) + "/" + num(r.completion_tokens)))));
+  };
+
+  const renderGate = rows => {
+    gateBox.textContent = "";
+    if (!rows.length) { gateBox.appendChild(el("p", { class: "dim" }, "no gate rows yet")); return; }
+    for (const row of rows) {
+      const g = row.json || row;
+      gateBox.appendChild(el("div", { class: "gate " + (g.admit ? "" : "drop") },
+        el("div", null, badge(g.admit ? "admit" : "drop", g.admit ? "ok" : "bad"), " ",
+          el("span", { class: "mono" }, g.gate || "-"), " ",
+          el("span", { class: "dim" }, g.reason || ""), " ",
+          el("span", { class: "dim2 mono" }, ms(g.ms))),
+        el("div", { class: "dim2 mono", style: "font-size:11px" },
+          clock(row.ts).slice(11, 19) + " · " + (g.trace || []).join(" → ")),
+        el("div", { class: "dim2 mono", style: "font-size:11px" },
+          "modes " + j(g.modes || {}) + " rest " + j(g.rest || {}))));
+    }
+  };
+
+  const pullGate = async () => {
+    try {
+      const r = await api("/api/ledger" + qs({ source: "gateway", limit: 40 }));
+      renderGate((r.ledger || []).filter(x => (x.json || {}).kind === "gate").slice(0, 12));
+    } catch (e) { if (!(e instanceof Unauthorized)) gateBox.textContent = e.message; }
+  };
+  const pullRun = async run_id => {
+    try {
+      const r = await api("/api/runs" + qs({ run_id, limit: 10 }));
+      for (const row of (r.runs || [])) {
+        const cur = runs.get(row.run_id) || { run_id: row.run_id };
+        runs.set(row.run_id, Object.assign(cur, row, { at: cur.at || Date.parse(row.ts) || Date.now() }));
+      }
+      renderRuns();
+    } catch (e) { /* the run row lands a moment after the frame */ }
+  };
+
+  const logEvent = e => {
+    const line = el("div", { class: "turn" },
+      el("div", { class: "who" }, "#" + (e.id || "-") + " " + e.name + " · " + clock(e.ts).slice(11, 23)),
+      el("div", { class: "txt mono dim", style: "font-size:11.5px" }, j(e.data).slice(0, 600)));
+    evBox.insertBefore(line, evBox.firstChild);
+    while (evBox.childNodes.length > 60) evBox.removeChild(evBox.lastChild);
+  };
+
+  const handlers = {
+    hello: () => showInfo(),
+    heartbeat: () => showInfo(),
+    turn: e => { addTurn(e.data); },
+    run_state: e => {
+      const d = e.data || {};
+      const id = d.run_id || d.run || "?";
+      const cur = runs.get(id) || { run_id: id, at: Date.now() };
+      cur.state = d.state || d.run_state || cur.state;
+      runs.set(id, cur); renderRuns(); showInfo();
+      if (["FINAL", "SILENT", "ABORTED", "ERROR"].includes(cur.state)) {
+        const node = live.get(id); if (node) { node.classList.remove("live"); live.delete(id); }
+        setTimeout(() => { pullRun(id); pullGate(); }, 400);
+      }
+    },
+    assistant_delta: e => {
+      const d = e.data || {};
+      const id = d.run_id || "live";
+      let node = live.get(id);
+      if (!node) {
+        node = addTurn({ ts: e.ts, role: "assistant", run_id: id, text: "" }, "assistant");
+        node.classList.add("live"); live.set(id, node);
+      }
+      node.lastChild.textContent += (d.text || d.delta || "");
+      turnsBox.scrollTop = turnsBox.scrollHeight;
+    },
+    frame: e => {
+      const d = e.data || {};
+      if (d.type === "user_message" && d.text) addTurn({ ts: e.ts, role: "user", text: d.text, speaker: d.speaker, run_id: d.run_id });
+      logEvent(e);
+    },
+    knob: e => logEvent(e), job: e => logEvent(e), mood: e => logEvent(e),
+    integration: e => logEvent(e), health: e => logEvent(e), perception: e => logEvent(e)
+  };
+  for (const name in handlers) stream.on(name, handlers[name]);
+  const bound = handlers;
+
+  showInfo(); renderRuns(); pullGate();
+  api("/api/turns" + qs({ limit: 30 })).then(r => {
+    for (const row of (r.turns || []).slice().reverse()) addTurn(row);
+  }).catch(e => fail(root, e));
+  api("/api/runs" + qs({ limit: 15 })).then(r => {
+    for (const row of (r.runs || [])) if (!runs.has(row.run_id))
+      runs.set(row.run_id, Object.assign({}, row, { at: Date.parse(row.ts) || 0 }));
+    renderRuns();
+  }).catch(() => {});
+  stream.start();
+  const beat = setInterval(showInfo, 4000);
+  return { stop() {
+    clearInterval(beat);
+    for (const name in bound) {
+      stream.handlers[name] = (stream.handlers[name] || []).filter(f => f !== bound[name]);
+    }
+  }};
+}});
+
+// ================================================== 3. LEDGERS (runs / jobs)
+VIEWS.push({ id: "ledgers", label: "Ledgers", render(root) {
+  const runsCard = card("Runs"), jobsCard = card("Jobs"), ledCard = card("Ledger");
+  root.appendChild(runsCard); root.appendChild(jobsCard); root.appendChild(ledCard);
+
+  // ---- runs
+  const f = {
+    session: el("input", { type: "text", placeholder: "session id" }),
+    run_id: el("input", { type: "text", placeholder: "run id" }),
+    since: el("input", { type: "text", placeholder: "2026-09-06T00:00:00Z" }),
+    limit: el("input", { type: "number", min: 1, max: 1000, value: 100 })
+  };
+  const runsBody = el("div");
+  const loadRuns = async () => {
+    try {
+      const r = await api("/api/runs" + qs({ session: f.session.value.trim(), run_id: f.run_id.value.trim(),
+                                             since: f.since.value.trim(), limit: f.limit.value }));
+      runsBody.textContent = "";
+      runsBody.appendChild(el("p", { class: "note" }, r.count + " row(s), limit " + r.limit));
+      runsBody.appendChild(table(["ts", "run_id", "session", "state", "gate", "ttft", "total", "prompt", "cached", "completion", "error"],
+        r.runs || [], (x, c) =>
+          c === "ts" ? el("td", { class: "mono dim" }, clock(x.ts)) :
+          c === "run_id" ? el("td", { class: "mono" }, x.run_id) :
+          c === "session" ? el("td", { class: "dim" }, x.session_id) :
+          c === "state" ? el("td", null, badge(x.state, x.state === "FINAL" ? "ok" : x.state === "ERROR" ? "bad" : "")) :
+          c === "gate" ? el("td", { class: "dim" }, x.gate || "-") :
+          c === "ttft" ? el("td", { class: "mono" }, ms(x.ttft_ms)) :
+          c === "total" ? el("td", { class: "mono" }, ms(x.total_ms)) :
+          c === "error" ? el("td", { class: "wrap bad" }, x.error || "") :
+          el("td", { class: "mono dim" }, num(x[c === "prompt" ? "prompt_tokens" : c === "cached" ? "cached_tokens" : "completion_tokens"]))));
+    } catch (e) { runsBody.textContent = ""; fail(runsBody, e); }
+  };
+  fill(runsCard, el("div", { class: "filters" },
+    lab("session", f.session), lab("run id", f.run_id), lab("since (ISO)", f.since), lab("limit", f.limit),
+    el("button", { class: "p", onclick: loadRuns }, "apply"),
+    el("button", { onclick: () => { f.session.value = f.run_id.value = f.since.value = ""; f.limit.value = 100; loadRuns(); } }, "clear")),
+    runsBody);
+  loadRuns();
+
+  // ---- jobs
+  const jf = el("input", { type: "text", placeholder: "name contains" });
+  const jonly = el("select", null, el("option", { value: "" }, "all"),
+    el("option", { value: "armed" }, "armed"), el("option", { value: "quiet" }, "quiet"),
+    el("option", { value: "failed" }, "failed"), el("option", { value: "running" }, "running"));
+  const jobsBody = el("div");
+  const loadJobs = async () => {
+    try {
+      const r = await api("/api/jobs");
+      const want = jf.value.trim().toLowerCase(), only = jonly.value;
+      const rows = (r.jobs || []).filter(x => {
+        if (want && !String(x.key || "").toLowerCase().includes(want)) return false;
+        if (only === "armed") return !!x.next_fire;
+        if (only === "quiet") return !!x.quiet;
+        if (only === "running") return !!x.running;
+        if (only === "failed") return x.last_status && x.last_status !== "ok";
+        return true;
+      });
+      jobsBody.textContent = "";
+      jobsBody.appendChild(el("p", { class: "note" }, rows.length + " of " + (r.jobs || []).length + " job(s)" +
+        (r.scheduler ? " · scheduler " + (r.scheduler.running ? "running" : "idle") : "")));
+      jobsBody.appendChild(table(["job", "schedule", "after-guard", "next fire", "triggers", "misfire", "last run", "status", "quiet"],
+        rows, (x, c) => {
+          if (c === "job") return el("td", null, el("strong", null, x.key), x.running ? badge(" running", "acc") : null);
+          if (c === "schedule") return el("td", { class: "mono dim" }, x.schedule || "-");
+          if (c === "after-guard") {
+            const guards = x.after || x.after_guards;
+            if (!guards) return el("td", { class: "dim2" }, "none");
+            const list = Array.isArray(guards) ? guards : [guards];
+            return el("td", { class: "wrap" }, list.map(g => badge(
+              typeof g === "string" ? g : (g.name || j(g)) + (g.satisfied === undefined ? "" : g.satisfied ? " ✓" : " ✗"),
+              (typeof g === "object" && g.satisfied === false) ? "warn" : "ok")));
+          }
+          if (c === "next fire") return el("td", { class: "mono dim" }, x.next_fire ? clock(x.next_fire) : "-");
+          if (c === "triggers") return el("td", { class: "wrap dim" }, Array.isArray(x.triggers) ? x.triggers.join(", ") : num(x.triggers));
+          if (c === "misfire") return el("td", { class: "dim" }, x.misfire_policy || "-");
+          if (c === "last run") return el("td", { class: "mono dim" }, x.last_end ? clock(x.last_end) : x.last_start ? clock(x.last_start) : "-");
+          if (c === "status") return el("td", null, x.last_status
+            ? badge(x.last_status, x.last_status === "ok" ? "ok" : "bad") : el("span", { class: "dim2" }, "never run"));
+          return el("td", null, x.quiet ? badge("quiet") : "");
+        }));
+    } catch (e) { jobsBody.textContent = ""; fail(jobsBody, e); }
+  };
+  fill(jobsCard, el("div", { class: "filters" }, lab("name", jf), lab("show", jonly),
+    el("button", { class: "p", onclick: loadJobs }, "apply")), jobsBody);
+  loadJobs();
+
+  // ---- ledger
+  const lf = {
+    source: el("select", null, [el("option", { value: "" }, "every source")].concat(
+      ["console", "gateway", "model_gateway", "integration", "scheduler", "memory",
+       "perception", "mood", "soma", "appraiser", "becoming"].map(s => el("option", { value: s }, s)))),
+    since: el("input", { type: "text", placeholder: "2026-09-06T00:00:00Z" }),
+    limit: el("input", { type: "number", min: 1, max: 1000, value: 50 })
+  };
+  const ledBody = el("div");
+  const loadLedger = async () => {
+    try {
+      const r = await api("/api/ledger" + qs({ source: lf.source.value, since: lf.since.value.trim(), limit: lf.limit.value }));
+      ledBody.textContent = "";
+      ledBody.appendChild(el("p", { class: "note" }, r.count + " row(s)"));
+      ledBody.appendChild(table(["ts", "source", "writer", "json"], r.ledger || [], (x, c) =>
+        c === "ts" ? el("td", { class: "mono dim" }, clock(x.ts)) :
+        c === "source" ? el("td", null, badge(x.source, x.source === "console" ? "acc" : "")) :
+        c === "writer" ? el("td", { class: "dim mono" }, x.writer) :
+        el("td", { class: "wrap mono", style: "font-size:11.5px" }, j(x.json).slice(0, 900))));
+    } catch (e) { ledBody.textContent = ""; fail(ledBody, e); }
+  };
+  fill(ledCard, el("div", { class: "filters" }, lab("source", lf.source), lab("since (ISO)", lf.since),
+    lab("limit", lf.limit), el("button", { class: "p", onclick: loadLedger }, "apply")), ledBody);
+  loadLedger();
+  return null;
+}});
+function lab(text, node) { return el("label", null, text, node); }
+
+// ============================================================== 4. KNOBS
+VIEWS.push({ id: "knobs", label: "Knobs", render(root) {
+  const c = card("Knobs");
+  root.appendChild(c);
+  const body = el("div");
+  const load = async () => {
+    let r;
+    try { r = await api("/api/knobs"); } catch (e) { fail(root, e); return; }
+    body.textContent = "";
+    body.appendChild(el("p", { class: "note" },
+      r.count + " declared knob(s). ", el("code", null, "PUT /api/knobs/{name}"),
+      " validates against the row's own ", el("code", null, "type"), ", ",
+      el("code", null, "min"), ", ", el("code", null, "max"), ", ", el("code", null, "choices"),
+      " and answers 422 with the bounds. A ", badge("restart", "warn"),
+      " knob answers 202: the value is stored and takes effect on the next brain restart. ",
+      "A ", badge("live", "ok"), " knob answers 200 and reaches the running object in the same request."));
+    body.appendChild(table(["knob", "type", "bounds", "value", "new value", "", "result"], r.knobs || [],
+      (k, col, i) => {
+        const st = editors[k.key] || (editors[k.key] = {});
+        if (col === "knob") return el("td", null, el("strong", { class: "mono" }, k.key),
+          el("div", { class: "dim2", style: "white-space:normal;max-width:26rem" }, k.description || ""));
+        if (col === "type") return el("td", null, badge(k.type || "?"), " ",
+          k.restart_required ? badge("restart", "warn") : (k.live ? badge("live", "ok") : badge("stored")));
+        if (col === "bounds") return el("td", { class: "mono dim" },
+          k.choices ? k.choices.join(" | ") : (k.min === null && k.max === null ? "-" : num(k.min) + " .. " + num(k.max)));
+        if (col === "value") return el("td", { class: "mono" }, String(k.value));
+        if (col === "new value") { st.input = editorFor(k); return el("td", null, st.input); }
+        if (col === "") return el("td", null, el("button", { class: "p", onclick: async ev => {
+          const b = ev.target; b.disabled = true;
+          st.out.textContent = "…"; st.out.className = "mono dim";
+          try {
+            const v = readEditor(k, st.input);
+            const res = await fetch("/api/knobs/" + encodeURIComponent(k.key), {
+              method: "PUT",
+              headers: { "Authorization": "Bearer " + tok(), "Content-Type": "application/json" },
+              body: JSON.stringify({ value: v })
+            });
+            const out = await res.json().catch(() => ({}));
+            if (res.status === 401) { dropTok(); showGate("The token was refused (401)."); return; }
+            if (res.status === 200 || res.status === 202) {
+              st.out.textContent = res.status + " " + (out.note || "ok");
+              st.out.className = "mono " + (res.status === 202 ? "warn" : "ok");
+              setTimeout(load, 500);
+            } else {
+              const e = out.error || {};
+              st.out.textContent = res.status + " " + (e.message || "") + " " + j(e.detail || {});
+              st.out.className = "mono bad";
+            }
+          } catch (e) { st.out.textContent = String(e.message || e); st.out.className = "mono bad"; }
+          b.disabled = false;
+        } }, "write"));
+        st.out = st.out || el("div", { class: "mono dim" }, "");
+        return el("td", { class: "wrap", style: "max-width:30rem" }, st.out);
+      }, "full"));
+  };
+  const editors = {};
+  fill(c, body);
+  load();
+  return null;
+}});
+function editorFor(k) {
+  if (k.type === "enum" && k.choices) {
+    const s = el("select", null, k.choices.map(ch => el("option", { value: ch, selected: String(k.value) === String(ch) ? "" : null }, ch)));
+    return s;
+  }
+  if (k.type === "bool") {
+    return el("select", null,
+      el("option", { value: "true", selected: (k.value === 1 || k.value === true) ? "" : null }, "true"),
+      el("option", { value: "false", selected: (k.value === 1 || k.value === true) ? null : "" }, "false"));
+  }
+  if (k.type === "int" || k.type === "float") {
+    const a = { type: "number", value: k.value };
+    if (k.min !== null && k.min !== undefined) a.min = k.min;
+    if (k.max !== null && k.max !== undefined) a.max = k.max;
+    a.step = k.type === "int" ? 1 : "any";
+    return el("input", a);
+  }
+  return el("input", { type: "text", value: k.value === null || k.value === undefined ? "" : String(k.value) });
+}
+function readEditor(k, node) {
+  const raw = node.value;
+  if (k.type === "int") return parseInt(raw, 10);
+  if (k.type === "float") return parseFloat(raw);
+  if (k.type === "bool") return raw === "true";
+  return raw;
+}
+
+// ============================================================== 5. HEALTH
+VIEWS.push({ id: "health", label: "Health", render(root) {
+  const top = card("Health"), engines = card("Engines"), rest = card("Brain"), raw = card("Raw");
+  root.appendChild(top); root.appendChild(engines);
+  root.appendChild(el("div", { class: "grid" }, rest)); root.appendChild(raw);
+  let timer = null;
+  const load = async force => {
+    let h;
+    try { h = await api("/api/health" + (force ? "?force=1" : "")); } catch (e) { fail(root, e); return; }
+    fill(top,
+      el("div", { class: "row", style: "margin-bottom:.5rem" },
+        badge(h.status, h.status === "ok" ? "ok" : "warn"),
+        el("span", { class: "dim mono" }, h.ts),
+        el("button", { onclick: () => load(true) }, "force refresh"),
+        el("span", { class: "note" }, "the unit probes are cached 3 s; ?force=1 bypasses it")),
+      el("div", { class: "tiles" },
+        tile("uptime", Math.round(h.uptime_s) + " s"),
+        tile("brain", (h.versions || {}).brain), tile("python", (h.versions || {}).python),
+        tile("schema", (h.versions || {}).schema), tile("console api", (h.versions || {}).console_api),
+        tile("store", (h.store || {}).bytes ? (h.store.bytes / 1048576).toFixed(2) + " MiB" : "-"),
+        tile("events buffered", (h.events || {}).buffered),
+        tile("subscribers", (h.events || {}).subscribers)));
+
+    fill(engines, el("div", { class: "grid" }, (h.units || []).map(u =>
+      el("section", { class: "card", style: "background:var(--panel2)" },
+        el("h2", null, u.name + " — " + u.unit),
+        el("div", { class: "row", style: "margin-bottom:.4rem" },
+          badge(u.state || "?", u.state === "active" ? "ok" : u.state === "failed" ? "bad" : "warn"),
+          badge(u.sub_state || "-"), badge("pid " + num(u.main_pid)),
+          badge("restarts " + num(u.restarts)), badge(u.enabled || "-"),
+          u.since ? el("span", { class: "dim" }, ago(u.since)) : null),
+        u.health
+          ? el("div", null,
+              el("p", { class: "note mono" }, u.health.url + " → " +
+                (u.health.ok ? u.health.status + " in " + ms(u.health.ms) : (u.health.error || u.health.status))),
+              el("pre", null, u.health.body === null || u.health.body === undefined
+                ? "(no body — vLLM's /health answers 200 empty)" : j(u.health.body)))
+          : el("p", { class: "note" }, "no loopback probe: this is the process serving the console; its health body is the Brain panel below")))));
+
+    fill(rest,
+      el("div", { class: "grid" },
+        sub("gates", h.gates), sub("decode pacing", h.decode_pacing), sub("recall", h.recall),
+        sub("voice", h.voice), sub("tools", h.tools), sub("prefix", h.prefix),
+        sub("store", h.store), sub("perception", h.perception), sub("events", h.events),
+        sub("integrations", h.integrations)));
+    fill(raw, el("pre", { style: "max-height:34rem" }, j(h)));
+  };
+  const sub = (name, obj) => el("div", null, el("h2", null, name), el("pre", null, obj === null || obj === undefined ? "null" : j(obj)));
+  load(false);
+  timer = setInterval(() => load(false), 5000);
+  return { stop() { clearInterval(timer); } };
+}});
+
+// ============================================================== 6. NOT YET
+VIEWS.push({ id: "notyet", label: "Not yet", render(root) {
+  const items = [
+    ["Galleries and perception frames", ["GET /api/perception/frame?source=head|body", "GET /api/perception/room", "GET /api/perception/gallery?person="],
+     "503 with {available:false, phase:4} until the perception stack exists (REWRITE-PLAN Phase 4)."],
+    ["Enrollment", ["POST /api/perception/enroll"], "Same 503 shape. Phase 7 view."],
+    ["Voice clone management", ["POST /api/voice/clone", "PUT /api/voice/settings", "PUT /api/knobs/tts.voice"],
+     "The route writes deploy/tts-qwen3-vc/<id>.wav and voices.json and returns; nothing is enabled until tts.voice is set, and tts-qwen3-vc.service must be restarted (~35 s). Not driven from here in Phase 2."],
+    ["STT substitutions", ["PUT /api/stt/substitutions"],
+     "Stores state.stt_substitutions and does not apply: this brain has no STT substitution service (task 13 Part A, difference 4)."],
+    ["Robot control beyond start / stop / volume / mute", ["POST /api/robot/restart", "POST /api/robot/deploy", "POST /api/speakers/{id}/relabel", "POST /api/session/reset"],
+     "deploy answers 501 (it is an SSH build against the Pi: make robot-deploy). relabel and session/reset exist and send body frames; they are Phase 7 views here."],
+    ["Mood and soma history, state views per engine", ["GET /api/state/{table}", "GET /api/state/{table}/{key}"],
+     "The generic state reader is live and the Ledgers view uses it; the 6.5 history views are Phase 7."]
+  ];
+  root.appendChild(card("Phase 7 — not built here",
+    el("p", { class: "note" }, "REWRITE-PLAN 6.5 lists these; task 13's brief puts them in Phase 7. ",
+      "The routes exist now and are listed so the next session can point a view at them."),
+    el("ul", { class: "notyet" }, items.map(([name, routes, why]) =>
+      el("li", null, el("strong", null, name), " — ", el("span", { class: "dim" }, why),
+        el("div", null, routes.map(r => [el("code", null, r), " "])))))));
+  return null;
+}});
+
+// ------------------------------------------------------------------ start-up
+for (const v of VIEWS) {
+  const a = el("a", { href: "#/" + v.id }, v.label);
+  a.dataset.id = v.id;
+  $("#nav").appendChild(a);
+}
+window.addEventListener("hashchange", () => {
+  // Self-heal: a token that arrived while the gate was up (a second tab, or
+  // the documented screenshot path, which seeds sessionStorage from inside the
+  // page and then changes the hash) boots the app instead of being ignored.
+  if (tok() && !$("#gate").classList.contains("hidden")) { hideGate(); boot(); return; }
+  route();
+});
+
+function boot() {
+  if (!location.hash) location.replace("#/overview");
+  stream.start();
+  route();
+}
+if (tok()) { hideGate(); boot(); } else { showGate(); }
+</script>
+</body>
+</html>

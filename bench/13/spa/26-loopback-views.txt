@@ -1,0 +1,7 @@
+view        gate_up  chars  png_bytes  in_dom in_url in_localstorage in_cookie in_sessionstorage
+overview    False    1876   177963     False  False  False           False     True
+live        False    9066   213464     False  False  False           False     True
+ledgers     False    37767  204875     False  False  False           False     True
+knobs       False    1884   163406     False  False  False           False     True
+health      False    14307  119647     False  False  False           False     True
+notyet      False    1453   142431     False  False  False           False     True

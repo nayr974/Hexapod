@@ -1,0 +1,76 @@
+# Server-side timings from the box (curl for the unauthenticated bundle; bench/13/spa/probe.py for the token-carrying API calls)
+measured_utc=2026-09-06T18:43:53Z
+
+## the bundle, 5 runs each
+index host=127.0.0.1 code=200 size=50583 connect=0.000141 ttfb=0.001705 total=0.002488
+index host=127.0.0.1 code=200 size=50583 connect=0.000119 ttfb=0.000947 total=0.001318
+index host=127.0.0.1 code=200 size=50583 connect=0.000078 ttfb=0.000757 total=0.000854
+index host=127.0.0.1 code=200 size=50583 connect=0.000072 ttfb=0.000695 total=0.001079
+index host=127.0.0.1 code=200 size=50583 connect=0.000078 ttfb=0.000755 total=0.000854
+index host=10.0.0.42 code=200 size=50583 connect=0.000091 ttfb=0.000594 total=0.000683
+index host=10.0.0.42 code=200 size=50583 connect=0.000088 ttfb=0.000895 total=0.000999
+index host=10.0.0.42 code=200 size=50583 connect=0.000084 ttfb=0.000948 total=0.001243
+index host=10.0.0.42 code=200 size=50583 connect=0.000083 ttfb=0.001028 total=0.001581
+index host=10.0.0.42 code=200 size=50583 connect=0.000080 ttfb=0.000801 total=0.001107
+
+## the same bundle with gzip offered (Starlette StaticFiles does not compress)
+index gzip-offered code=200 size=50583 encoding=text/html; charset=utf-8 total=0.001570
+content-type: text/html; charset=utf-8
+content-length: 50583
+last-modified: Sun, 06 Sep 2026 18:42:19 GMT
+etag: "15dbc59ccd724e77b2cacdeb7567ab33"
+
+## the three API calls the Overview makes, 5 runs each, loopback
+{"method": "TIME", "path": "/api/health", "status": 200, "bytes": 7508, "total_s": 0.0444, "ttfb_s": 0.0443, "connect_s": 0.0007}
+{"method": "TIME", "path": "/api/health", "status": 200, "bytes": 7508, "total_s": 0.0005, "ttfb_s": 0.0005, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/health", "status": 200, "bytes": 7509, "total_s": 0.0003, "ttfb_s": 0.0003, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/health", "status": 200, "bytes": 7509, "total_s": 0.0003, "ttfb_s": 0.0003, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/health", "status": 200, "bytes": 7509, "total_s": 0.0003, "ttfb_s": 0.0003, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/runs", "status": 200, "bytes": 33618, "total_s": 0.0025, "ttfb_s": 0.0024, "connect_s": 0.0006}
+{"method": "TIME", "path": "/api/runs", "status": 200, "bytes": 33618, "total_s": 0.0006, "ttfb_s": 0.0006, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/runs", "status": 200, "bytes": 33618, "total_s": 0.0006, "ttfb_s": 0.0006, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/runs", "status": 200, "bytes": 33618, "total_s": 0.0005, "ttfb_s": 0.0005, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/runs", "status": 200, "bytes": 33618, "total_s": 0.0005, "ttfb_s": 0.0005, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/state/knobs/robot.volume", "status": 200, "bytes": 360, "total_s": 0.002, "ttfb_s": 0.002, "connect_s": 0.0007}
+{"method": "TIME", "path": "/api/state/knobs/robot.volume", "status": 200, "bytes": 360, "total_s": 0.0003, "ttfb_s": 0.0003, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/state/knobs/robot.volume", "status": 200, "bytes": 360, "total_s": 0.0002, "ttfb_s": 0.0002, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/state/knobs/robot.volume", "status": 200, "bytes": 360, "total_s": 0.0002, "ttfb_s": 0.0002, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/state/knobs/robot.volume", "status": 200, "bytes": 360, "total_s": 0.0002, "ttfb_s": 0.0002, "connect_s": 0.0}
+
+## the same three over the LAN address
+{"method": "TIME", "path": "/api/health", "status": 200, "bytes": 7509, "total_s": 0.0021, "ttfb_s": 0.0021, "connect_s": 0.0007}
+{"method": "TIME", "path": "/api/health", "status": 200, "bytes": 7509, "total_s": 0.0004, "ttfb_s": 0.0004, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/health", "status": 200, "bytes": 7509, "total_s": 0.0003, "ttfb_s": 0.0003, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/health", "status": 200, "bytes": 7509, "total_s": 0.0003, "ttfb_s": 0.0003, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/health", "status": 200, "bytes": 7509, "total_s": 0.0003, "ttfb_s": 0.0002, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/runs", "status": 200, "bytes": 33618, "total_s": 0.0028, "ttfb_s": 0.0027, "connect_s": 0.0007}
+{"method": "TIME", "path": "/api/runs", "status": 200, "bytes": 33618, "total_s": 0.0007, "ttfb_s": 0.0007, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/runs", "status": 200, "bytes": 33618, "total_s": 0.0006, "ttfb_s": 0.0006, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/runs", "status": 200, "bytes": 33618, "total_s": 0.0006, "ttfb_s": 0.0005, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/runs", "status": 200, "bytes": 33618, "total_s": 0.0005, "ttfb_s": 0.0005, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/state/knobs/robot.volume", "status": 200, "bytes": 360, "total_s": 0.002, "ttfb_s": 0.002, "connect_s": 0.0007}
+{"method": "TIME", "path": "/api/state/knobs/robot.volume", "status": 200, "bytes": 360, "total_s": 0.0003, "ttfb_s": 0.0003, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/state/knobs/robot.volume", "status": 200, "bytes": 360, "total_s": 0.0002, "ttfb_s": 0.0002, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/state/knobs/robot.volume", "status": 200, "bytes": 360, "total_s": 0.0002, "ttfb_s": 0.0002, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/state/knobs/robot.volume", "status": 200, "bytes": 360, "total_s": 0.0002, "ttfb_s": 0.0002, "connect_s": 0.0}
+
+## the other views' calls, loopback, 3 runs each
+{"method": "TIME", "path": "/api/turns?limit=30", "status": 200, "bytes": 12048, "total_s": 0.0024, "ttfb_s": 0.0024, "connect_s": 0.0007}
+{"method": "TIME", "path": "/api/turns?limit=30", "status": 200, "bytes": 12048, "total_s": 0.0008, "ttfb_s": 0.0008, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/turns?limit=30", "status": 200, "bytes": 12048, "total_s": 0.0007, "ttfb_s": 0.0007, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/ledger?source=gateway&limit=40", "status": 200, "bytes": 23941, "total_s": 0.0032, "ttfb_s": 0.0032, "connect_s": 0.0006}
+{"method": "TIME", "path": "/api/ledger?source=gateway&limit=40", "status": 200, "bytes": 23941, "total_s": 0.0014, "ttfb_s": 0.0014, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/ledger?source=gateway&limit=40", "status": 200, "bytes": 23941, "total_s": 0.0013, "ttfb_s": 0.0013, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/jobs", "status": 200, "bytes": 3869, "total_s": 0.0026, "ttfb_s": 0.0025, "connect_s": 0.0006}
+{"method": "TIME", "path": "/api/jobs", "status": 200, "bytes": 3869, "total_s": 0.0017, "ttfb_s": 0.0017, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/jobs", "status": 200, "bytes": 3869, "total_s": 0.001, "ttfb_s": 0.001, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/knobs", "status": 200, "bytes": 4688, "total_s": 0.0023, "ttfb_s": 0.0023, "connect_s": 0.0006}
+{"method": "TIME", "path": "/api/knobs", "status": 200, "bytes": 4688, "total_s": 0.0007, "ttfb_s": 0.0007, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/knobs", "status": 200, "bytes": 4688, "total_s": 0.0007, "ttfb_s": 0.0007, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/runs?limit=100", "status": 200, "bytes": 33618, "total_s": 0.0048, "ttfb_s": 0.0047, "connect_s": 0.0007}
+{"method": "TIME", "path": "/api/runs?limit=100", "status": 200, "bytes": 33618, "total_s": 0.0008, "ttfb_s": 0.0007, "connect_s": 0.0}
+{"method": "TIME", "path": "/api/runs?limit=100", "status": 200, "bytes": 33618, "total_s": 0.0006, "ttfb_s": 0.0006, "connect_s": 0.0}
+
+## bundle size
+bytes = 50583
+gzip9_bytes = 15041

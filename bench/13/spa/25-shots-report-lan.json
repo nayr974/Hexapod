@@ -1,0 +1,159 @@
+{
+ "base": "http://10.0.0.42:18792",
+ "views": [
+  {
+   "view": "overview",
+   "file": "/tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/lan-shots/1-overview.png",
+   "png_bytes": 176001,
+   "wall_s": 3.07,
+   "chars": 1877,
+   "gate": false,
+   "hash": "#/overview",
+   "search": "",
+   "nav_on": "overview",
+   "token": {
+    "in_dom": false,
+    "in_url": false,
+    "in_title": false,
+    "in_localstorage": false,
+    "in_cookie": false,
+    "in_sessionstorage": true
+   }
+  },
+  {
+   "view": "live",
+   "file": "/tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/lan-shots/2-live.png",
+   "png_bytes": 213464,
+   "wall_s": 3.04,
+   "chars": 9066,
+   "gate": false,
+   "hash": "#/live",
+   "search": "",
+   "nav_on": "live",
+   "token": {
+    "in_dom": false,
+    "in_url": false,
+    "in_title": false,
+    "in_localstorage": false,
+    "in_cookie": false,
+    "in_sessionstorage": true
+   }
+  },
+  {
+   "view": "ledgers",
+   "file": "/tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/lan-shots/3-ledgers.png",
+   "png_bytes": 204875,
+   "wall_s": 3.03,
+   "chars": 37767,
+   "gate": false,
+   "hash": "#/ledgers",
+   "search": "",
+   "nav_on": "ledgers",
+   "token": {
+    "in_dom": false,
+    "in_url": false,
+    "in_title": false,
+    "in_localstorage": false,
+    "in_cookie": false,
+    "in_sessionstorage": true
+   }
+  },
+  {
+   "view": "knobs",
+   "file": "/tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/lan-shots/4-knobs.png",
+   "png_bytes": 163406,
+   "wall_s": 3.03,
+   "chars": 1884,
+   "gate": false,
+   "hash": "#/knobs",
+   "search": "",
+   "nav_on": "knobs",
+   "token": {
+    "in_dom": false,
+    "in_url": false,
+    "in_title": false,
+    "in_localstorage": false,
+    "in_cookie": false,
+    "in_sessionstorage": true
+   }
+  },
+  {
+   "view": "health",
+   "file": "/tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/lan-shots/5-health.png",
+   "png_bytes": 118837,
+   "wall_s": 3.04,
+   "chars": 14306,
+   "gate": false,
+   "hash": "#/health",
+   "search": "",
+   "nav_on": "health",
+   "token": {
+    "in_dom": false,
+    "in_url": false,
+    "in_title": false,
+    "in_localstorage": false,
+    "in_cookie": false,
+    "in_sessionstorage": true
+   }
+  },
+  {
+   "view": "notyet",
+   "file": "/tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/lan-shots/6-notyet.png",
+   "png_bytes": 142431,
+   "wall_s": 3.03,
+   "chars": 1453,
+   "gate": false,
+   "hash": "#/notyet",
+   "search": "",
+   "nav_on": "notyet",
+   "token": {
+    "in_dom": false,
+    "in_url": false,
+    "in_title": false,
+    "in_localstorage": false,
+    "in_cookie": false,
+    "in_sessionstorage": true
+   }
+  }
+ ],
+ "geckodriver_pid": 983962,
+ "gate_shown_without_a_token": true,
+ "cold_load": {
+  "requests": 7,
+  "resources": [
+   {
+    "name": "http://10.0.0.42:18792/api/runs",
+    "ms": 15,
+    "bytes": 4346
+   },
+   {
+    "name": "http://10.0.0.42:18792/api/health",
+    "ms": 64,
+    "bytes": 7933
+   },
+   {
+    "name": "http://10.0.0.42:18792/api/runs",
+    "ms": 14,
+    "bytes": 4346
+   },
+   {
+    "name": "http://10.0.0.42:18792/api/health",
+    "ms": 64,
+    "bytes": 7933
+   },
+   {
+    "name": "http://10.0.0.42:18792/api/state/knobs/robot.volume",
+    "ms": 43,
+    "bytes": 660
+   },
+   {
+    "name": "http://10.0.0.42:18792/api/state/knobs/robot.volume",
+    "ms": 42,
+    "bytes": 660
+   }
+  ],
+  "dom_content_loaded_ms": 15,
+  "load_ms": 15
+ },
+ "gate_after_lock": true
+}

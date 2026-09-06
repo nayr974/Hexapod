@@ -1,0 +1,127 @@
+# Part B live smoke: knob round-trip, the filters, the ledger row
+measured_utc=2026-09-06T18:44:52Z
+
+## the knobs before
+{"method": "GET", "path": "/api/state/knobs/gate.floor", "status": 200, "bytes": 349, "total_s": 0.0022, "ttfb_s": 0.0022, "connect_s": 0.0007}
+"shadow"
+{"method": "GET", "path": "/api/state/knobs/tts.speed", "status": 200, "bytes": 357, "total_s": 0.0021, "ttfb_s": 0.0021, "connect_s": 0.0007}
+1.0
+
+## round-trip 1: a LIVE knob, the current value written back (gate.floor='shadow') -> 200 + the applied note
+{"method": "PUT", "path": "/api/knobs/gate.floor", "status": 200, "bytes": 316, "total_s": 0.0032, "ttfb_s": 0.0032, "connect_s": 0.0006}
+{
+ "name": "gate.floor",
+ "value": "shadow",
+ "previous": "shadow",
+ "type": "enum",
+ "min": null,
+ "max": null,
+ "choices": [
+  "off",
+  "shadow",
+  "enforce"
+ ],
+ "restart_required": false,
+ "applied": "gates.floor_mode = 'shadow'; the next turn's decision reads it",
+ "error": null,
+ "note": "gates.floor_mode = 'shadow'; the next turn's decision reads it"
+}
+
+## round-trip 2: a RESTART_REQUIRED knob, the current value written back (tts.speed=1.0) -> 202 + the note
+{"method": "PUT", "path": "/api/knobs/tts.speed", "status": 202, "bytes": 262, "total_s": 0.0025, "ttfb_s": 0.0025, "connect_s": 0.0007}
+{
+ "name": "tts.speed",
+ "value": 1.0,
+ "previous": 1.0,
+ "type": "float",
+ "min": 0.5,
+ "max": 2.0,
+ "choices": null,
+ "restart_required": true,
+ "applied": null,
+ "error": null,
+ "note": "stored; tts.speed is read from the environment at start, so this takes effect on the next brain restart"
+}
+
+## the bounds: out of range is 422 and carries min/max (nothing is written)
+{"method": "PUT", "path": "/api/knobs/gate.floor_theta0", "status": 422, "bytes": 180, "total_s": 0.0022, "ttfb_s": 0.0022, "connect_s": 0.0006, "reason": "Unprocessable Entity"}
+{
+ "error": {
+  "code": 422,
+  "message": "knobs.gate.floor_theta0: 9.5 is above max 1.0",
+  "detail": {
+   "name": "gate.floor_theta0",
+   "value": 9.5,
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "choices": null
+  }
+ }
+}
+{"method": "PUT", "path": "/api/knobs/gate.floor", "status": 422, "bytes": 223, "total_s": 0.0022, "ttfb_s": 0.0022, "connect_s": 0.0006, "reason": "Unprocessable Entity"}
+{
+ "error": {
+  "code": 422,
+  "message": "knobs.gate.floor: 'maybe' is not one of ['off', 'shadow', 'enforce']",
+  "detail": {
+   "name": "gate.floor",
+   "value": "maybe",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "choices": [
+    "off",
+    "shadow",
+    "enforce"
+   ]
+  }
+ }
+}
+{"method": "PUT", "path": "/api/knobs/nope.nope", "status": 404, "bytes": 390, "total_s": 0.0021, "ttfb_s": 0.0021, "connect_s": 0.0006, "reason": "Not Found"}
+"there is no knob 'nope.nope'; the console declares its knobs at start"
+
+## the knobs after (unchanged)
+{"method": "GET", "path": "/api/state/knobs/gate.floor", "status": 200, "bytes": 344, "total_s": 0.0021, "ttfb_s": 0.0021, "connect_s": 0.0007}
+"shadow"
+{"method": "GET", "path": "/api/state/knobs/tts.speed", "status": 200, "bytes": 352, "total_s": 0.002, "ttfb_s": 0.002, "connect_s": 0.0007}
+1.0
+
+## the ledger rows the two writes made (source=console)
+{"method": "GET", "path": "/api/ledger?source=console&limit=5", "status": 200, "bytes": 639, "total_s": 0.0022, "ttfb_s": 0.0022, "connect_s": 0.0007}
+[
+ {
+  "id": 1595,
+  "ts": "2026-09-06T18:44:52.995Z",
+  "writer": "brain.console",
+  "source": "console",
+  "json": {
+   "event": "knob_write",
+   "remote": "127.0.0.1",
+   "path": "/api/knobs/tts.speed",
+   "name": "tts.speed",
+   "value": 1.0,
+   "previous": 1.0,
+   "applied": null,
+   "restart_required": true,
+   "error": null
+  }
+ },
+ {
+  "id": 1594,
+  "ts": "2026-09-06T18:44:52.955Z",
+  "writer": "brain.console",
+  "source": "console",
+  "json": {
+   "event": "knob_write",
+   "remote": "127.0.0.1",
+   "path": "/api/knobs/gate.floor",
+   "name": "gate.floor",
+   "value": "shadow",
+   "previous": "shadow",
+   "applied": "gates.floor_mode = 'shadow'; the next turn's decision reads it",
+   "restart_required": false,
+   "error": null
+  }
+ }
+]
