@@ -38,7 +38,7 @@ from brain.tools import ToolRegistry, ToolsConfig, register_core_families
 REPO = pathlib.Path(__file__).resolve().parents[3]
 TIER_A, MODEL = "http://127.0.0.1:8000", "tier-a"
 STORE = pathlib.Path("~/.local/share/hexapod/hexapod.db").expanduser()
-PROMPTS = pathlib.Path("/home/ryan/Repos/Hexapod/prompts")
+PROMPTS = REPO / "prompts"
 
 
 def boundary_row() -> dict:

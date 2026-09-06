@@ -178,7 +178,7 @@ async def main(argv: list[str]) -> int:
     if len(tiers) == 2 and all(runs[t] for t in tiers):
         b = statistics.median(r["look_ms"] for r in runs["b"])
         a = statistics.median(r["look_ms"] for r in runs["a"])
-        print(f"tier B is {a / b:.2f}x tier A on look time "
+        print(f"tier B is {a / b:.2f}x FASTER than tier A on look time "
               f"({b:.0f} ms against {a:.0f} ms).")
         print("Read the two descriptions before believing the ratio: the policy "
               "is Tier B only while Tier B can name what is in the room.")

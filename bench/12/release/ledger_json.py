@@ -2,7 +2,7 @@
 on this store, so a row needs decoding twice. Read-only, never writes."""
 import json, sqlite3
 
-STORE = "/home/ryan/.local/share/hexapod/hexapod.db"
+STORE = str(__import__("pathlib").Path("~/.local/share/hexapod/hexapod.db").expanduser())
 
 def rows(where="1", args=(), store=STORE):
     c = sqlite3.connect(f"file:{store}?mode=ro", uri=True)
