@@ -97,11 +97,8 @@ use mDNS discovery and record what answered. With the Reachy powered on:
 
 - The Reachy's LAN address, and confirmation it is powered on.
 - `loginctl enable-linger` if it prompts.
-- The RRRobot runtime data for the replay corpora: `sessions.db`, the JSONL
-  ledgers, a day of `state/` snapshots, recorded microphone audio with
-  transcripts. They live in the workstation's data directory outside the
-  RRRobot repo. They are Phase 2's test oracle and are wanted on the GX10
-  under `~/corpora/rrrobot/`, not in git.
+- Nothing else. The replay corpus once listed here was dropped (REWRITE-PLAN
+  decision 18).
 
 ## Out of scope
 

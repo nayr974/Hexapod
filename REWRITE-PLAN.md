@@ -201,7 +201,8 @@ range, those degrade; nothing in the turn path notices.
 ## 4. Repository layout
 
 New repo (recommended) rather than a branch; the old one stays as the
-reference and the source of the replay corpora.
+reference for rules and contracts. It is not a behavioural oracle
+(decision 18).
 
 ```
 hexapod/
@@ -241,6 +242,25 @@ existing Pi app talks to the new brain on day one. Frames in:
 `session_reset`, `wake`. The invariants stay: exactly one terminal
 `run_state` per run, incremental deltas, abort is authoritative.
 
+Extraction against RRRobot commit fae7481 on 2026-09-05
+(`docs/contracts/body-protocol-v1.md` and its schema) corrected this
+section in three ways that the new brain must honour or the existing Pi
+misbehaves. First, only the four terminal states ever reach the wire
+(`final`, `silent`, `aborted`, `error`); `PENDING` and `STREAMING` are
+engine-internal, and the 120 s stall watchdog produces `aborted` with reason
+`stall-timeout`, not `error`. Second, "one ack per send" is not what the
+code does: a queued turn is acked only when promoted, a turn dropped by the
+30 s age cap gets an `aborted` run_state for a run id the Pi never saw and no
+ack, a coalesced send is never acked at all, and a gate-dropped turn gets an
+ack with a null run id and no run_state. Third, the socket carries a shared
+session: on connect the brain pushes `mood`, `mute`, `beeps` and `rest` as
+absolute state before anything else, and the Pi receives every broadcast
+frame for the session including runs it did not start, with delivery of
+`run_state` guaranteed by evicting older frames and aborting on overflow.
+Two web-only frames, `inner_voice` and `iv_proposal`, exist in the family
+and never reach the robot socket. The contract document is the source of
+truth for v1; this section is the summary.
+
 Version 2, for the thin body app, moves decisions to the brain. Body to
 brain: `pose` (measured head pose, timestamp), `touch`, `imu_event` (bump,
 tilt), `playback` (what has been heard so far, for echo and barge-in
@@ -263,6 +283,25 @@ VAD, no endpointing, no hallucination filtering, no wake matching. It
 forwards microphone audio, plays what it is sent, and reports playback
 position. Diarization, if it lands, adds `speaker` and `speaker_epoch` to
 `final` and `turn_end` exactly as the current protocol already defines.
+
+Extraction against RRRobot commit fae7481 on 2026-09-05
+(`docs/contracts/voice-protocol-v1.md` and its schema) corrected this
+section. As deployed, the Pi opens one socket for STT and a separate socket
+per TTS run, mutes its microphone only for a 1.5 s window at TTS start and
+keeps it hot for the rest of playback behind the firmware AEC, never sends
+`commit`, and reports no playback position; `turn_seq` is a
+server-internal guard, not a wire field; `partial.text` is cumulative;
+`final.text` may be empty; an `error` message exists with four codes and is
+fatal to the Pi's STT socket. Barge-in works today and is fed by Cortex:
+the gateway's partials during playback drive the Pi's own six-gate
+barge-in, while the gateway's `barge_in` message is ignored by the Pi and
+the gateway performs no echo check of its own. Consequence for the phases:
+in Phase 2 the gateway carries v1 exactly as the Pi speaks it, two sockets,
+and the barge-in decision stays on the Pi, fed by the gateway's partials. Barge-in and echo accounting in the gateway
+become real only with body protocol v2 in Phase 5, which mandates one
+duplex socket, continuous microphone audio during playback, and the
+`playback` frame. A single-socket client must discriminate on the `error`
+code so a TTS backend error does not drop the STT session.
 
 ### 5.3 Base protocol (brain to Teensy)
 
@@ -311,11 +350,18 @@ separate surfaces with three token names.
 
 ### 6.1 Brain core (from `brain/reachyd`)
 
-Keep as rules, re-implement:
+Keep as rules, re-implement. Every constant below is extracted with its
+source line, dated reason and port note in `docs/rules/brain-core.md`
+(174 rules, 14 discrepancies with this section, resolved inline below):
 
 - The run state machine: `PENDING, STREAMING, FINAL, SILENT, ABORTED, ERROR`,
   one terminal frame per run, generation guard at the single emit chokepoint,
-  depth-1 queue with coalesce, age cap 30 s, stall watchdog 120 s.
+  depth-1 queue with coalesce, age cap 30 s, stall watchdog 120 s. Extraction
+  (`docs/rules/brain-core.md`, D6): today's watchdog is one fixed 120 s sleep
+  from launch, never reset by provider activity, ending the run `ABORTED`
+  with reason `stall-timeout`; it kills any tool-heavy turn over two minutes.
+  The rewrite makes it an inactivity timer, 120 s since the last provider
+  event, terminal `ABORTED`, so long turns that are still producing survive.
 - Admission priorities: voice and web 100, inner-voice proposal 40, presence
   30, proactive and ritual 20, proposal delivery 15.
 - Ambient consumers yield while the robot is speaking. Task 06 measured
@@ -327,8 +373,12 @@ Keep as rules, re-implement:
   floor classifier is exempt, since it runs on Tier B at 2 % duty.
 - The three gates in order: voice-presence gate (drop when the room is fresh,
   camera ok, and empty), rest name-gate (`wake` on name, `stir` otherwise),
-  floor gate (name or solo bypass, else deterministic `floor_score` with the
-  Tier B classifier as tie-breaker under a 1 s deadline).
+  floor gate (name or solo bypass, else the Tier B classifier's verdict under
+  a 1 s deadline, with the deterministic `floor_score` margin deciding only
+  when the classifier is unavailable, late, unparseable, or the robot is
+  mid-reply). Extraction D3: this is the code's precedence, the classifier is
+  the arbiter and the margin the fallback, and it is carried as such; the
+  earlier wording had it inverted.
 - Structural silence: `STAY_SILENT` head-hold classify, 512-char fail-open.
 - Persist, ack, stream, finalize ordering. The store is the log.
 - Rest as a continuous scalar with hysteresis, not an enum. Floor engagement
@@ -350,7 +400,9 @@ Keep as rules, re-implement:
   and 1.0 s TTFT. The budget for the brain is therefore: stable prefix
   padded to a block boundary, volatile tail at or under 500 tokens, and the
   tail's contents (room, self, recall, clock, user text) sized to that.
-- The 04:00 reset as a boundary, not a delete.
+- The 04:00 reset as a boundary, not a delete. Extraction D9: today's job
+  has `misfire: skip`, so a brain that is down at 04:00 never resets that
+  day. The rewrite runs the missed boundary at boot catch-up.
 - The scheduler rules: misfire policy per job, after-guards, boot catch-up
   that skips jobs killed mid-run, one instance per job, wall-clock caps.
 
@@ -369,7 +421,13 @@ Re-derive differently:
 - `deep_think` becomes a Tier A call with thinking enabled and a larger
   budget, behind the same spoken placeholder.
 - History compaction is append-only with periodic reseed so the cached prefix
-  extends past the system prompt. Reseed at 12 turns or 6k chars, as today.
+  extends past the system prompt. Extraction D1: "reseed at 12 turns or 6k
+  chars, as today" has no referent; those numbers shape a per-turn history
+  window on one provider path, and the only real reseed is the resident's
+  respawn priming (14 turns, 4,000 chars). The cadence is designed here, not
+  carried: reseed when the appended history crosses one 1,600-token
+  attention block (task 01's cache granularity), so the cached prefix grows
+  in whole blocks and the volatile tail stays under its 500-token budget.
 - Recall is one in-process call against sqlite-vec plus FTS5 with a 0.4 s
   voice deadline; no node, no qmd daemon, no CLI fallback.
 - Emotion and look tags are parsed once, in the brain, from the assistant
@@ -411,11 +469,41 @@ cascade (moved here from the Pi: four tiers, ten constants, today untested),
 thinking-sound cadence, the diarizer's 2 s frame and speaker-epoch scheme,
 `MALLOC_ARENA_MAX=2` for any torch CPU sidecar.
 
+Every constant above is extracted with its source line, dated reason and
+port note in `docs/rules/voice-gateway.md` (131 rules, 14 discrepancies
+with this list). Four of those discrepancies change what "keep as rules"
+means here. The hallucination filter cascade is inert today, not untested:
+its RMS gates are compiled out because they dropped real speech on the
+quieter Cortex microphone path, and its logprob and density gates are
+vacuously false because Cortex sends no per-word data; all ten constants
+were tuned on a different STT engine in May and June 2026, so they are
+re-derived against the task 04 engine, not carried. The barge-in rule as
+written describes no unit of code: the gateway fires on Silero onset with
+no echo check and the Pi ignores it; what runs today is the Pi's own
+six-gate transcript-driven barge-in (trust words 3, VAD speech run 0.4 s,
+text-substring echo check within a 5 s window, 2.5 s cooldown, wake-name
+gate in company), and those six gates are what the gateway reuses as votes
+when Phase 5 gives it the microphone during playback. The "2.0 s max
+silence" is two mechanisms on one constant, and the path the plan calls
+"VAD speech end" depends on `VAD_MIN_SILENCE_S`, code default 0.60 and
+live 0.35, with a 0.45 s minimum-turn guard; both belong in the list, and
+task 04's finding that timer endpointers fire inside utterances bears on
+them. The thinking-sound delay of 1.0 s was sized for a 0.7 s median reply
+and this box measures 1.0 s TTFT, so it is re-sized from the measured
+distribution. The 24 kHz down-path has no recorded reason and is two
+resample stages today; the rewrite picks the TTS engine's native rate and
+resamples once, on the Pi.
+
 Re-derive: the gateway is a module inside the brain process, because it
 shares no CUDA state and the LAN hop it existed to bridge is gone. It talks
 to STT and TTS over unix sockets, forwards `priority` on every LLM call, and
 owns barge-in and echo logic outright, using the body's `playback` frames
-instead of Pi-side estimates. Filler sounds stay pre-rendered on the Pi but
+instead of Pi-side estimates. Moving the decision to the gateway is a
+Phase 5 capability: the current Pi keeps its microphone hot during
+playback, so the gateway already hears the interruption and produces the
+partials the Pi decides on, but it reports no playback position and
+ignores the gateway's `barge_in` message, so until body protocol v2 lands
+the decision and the echo check stay on the Pi (5.2, extraction note). Filler sounds stay pre-rendered on the Pi but
 are triggered by `sfx` frames from the gateway, so the cadence rules live in
 one place. Voice-clone management moves to the console API.
 
@@ -647,9 +735,8 @@ Line counts are targets, not estimates of effort.
 secret files. Write the six contracts in section 5 as documents and schemas.
 Extract the rules: every constant and gate listed in section 6 into
 `docs/rules/*.md` with its source line and the dated reason from the
-comments. Build the replay corpora from `sessions.db`, the JSONL ledgers, a
-day of `state/` snapshots, and recorded microphone audio with the matching
-transcripts. Port the 114 model-free golden tests and the motion tests.
+comments. Port the model-free golden tests and the motion tests. (The replay corpora
+this paragraph once asked for were dropped by decision 18.)
 Order the USB Ethernet adapter and the depth camera.
 
 **Phase 1, GX10 bring-up and the bake-offs.** The 28 V power test. Engines
@@ -667,24 +754,24 @@ v1, voice gateway with the endpointing rules and the hallucination filter,
 integrations with reachability probes, the console API and the transcript,
 runs, jobs and knobs views. Run it against the **existing** Pi app with
 `REACHYD_URL` and `CORTEX_WS_URL` pointed at the GX10. Gate: golden tests
-pass; a replayed day of `chat.send` frames produces the same run states and
-silence decisions as the recorded run ledger; the recorded audio corpus
-produces the same turn boundaries; TTFT at the desk is at or under today's
-1.5 s; Roon and Home Assistant tools work when the GX10 is on the home LAN
+pass; the rules tests in `docs/rules/` pass; the contract tests pass on
+both sides against the existing Pi app; TTFT at the desk is at or under
+today's 1.5 s; Roon and Home Assistant tools work when the GX10 is on the home LAN
 and vanish cleanly when it is not. Target 7k lines.
 
 **Phase 3, mind.** The engine library with mood, soma, drives, taste, route,
 brief, appraise, becoming, briefing and the rest, on the store, on the
-scheduler. Gate: a replayed week of ledgers reproduces mood trajectories and
-route decisions within tolerance; the nightly window completes on Tier A at
-priority 2 without moving interactive TTFT. Target 8k lines.
+scheduler. Gate: the engines' rules tests pass and a week of the nightly window
+runs clean; the nightly window completes on Tier A at priority 2 without
+moving interactive TTFT. Mood and route behaviour is judged by Ryan from the
+console's history views, not against the old ledgers. Target 8k lines.
 
 **Phase 4, head perception with gaze.** Ingest from the Reachy stream,
 faces, tracker, persons, room model, objects from the head camera, gaze,
 render, wakes. Spatial in the map frame from the start, with a fixed
 identity TF while the base does not exist yet. The console gains its
-perception views. Gate: recorded frame sequences reproduce today's presence
-events and wake timings; gaze round-trip measured against the Pi's local
+perception views. Gate: presence and wake behave to the rules in `docs/rules/` on
+recorded frame sequences from the new stack; gaze round-trip measured against the Pi's local
 loop; p50 tick latency under today's 97 ms on CoreML. Target 6k lines.
 
 **Phase 5, thin body app.** The rewritten Pi package against body protocol
@@ -719,10 +806,10 @@ waits for hardware and can run its firmware and sim tracks at any time.
   persistence decay, hallucination filter, silence classifier, admission,
   the six turn-end paths.
 - **Golden tests.** The existing model-free suites, ported.
-- **Replay harness.** Feed recorded `chat.send` frames, microphone audio,
-  presence events, ledgers and frames through the new code and compare
-  decisions, not text. This is what makes "same behaviour" checkable
-  without a model in the loop.
+- **Replay harness, scoped down.** Recordings made by the new stack (its
+  own `turns`, `ledger` and frame captures) are replayed through later
+  versions of the new code to catch regressions. Nothing is replayed from
+  the old robot; see decision 18.
 - **Contract tests.** Both sides of each protocol in section 5 against the
   schema, including the old Pi app against the new brain.
 - **Integration tests.** Each integration against a recorded fixture of its
@@ -743,13 +830,14 @@ waits for hardware and can run its firmware and sim tracks at any time.
 | NeMo will not build on arm64 for the diarizer | Cleared in task 04: `nemo_toolkit[asr]` 3.0.0 installs from wheels into a venv and runs on the GPU. The streaming Sortformer diarizer is also pinned in NeMo-Speech.cpp's model index, so there is a no-Python route too. Unmeasured. |
 | Two vLLM processes contend for memory or thermal headroom | Measured in tasks 01 to 03. All on Tier A: the floor classifier needs a 3 s deadline. Full split: the floor classifier passes 1 s, but a busy Tier B costs the interactive turn 1.6 s of TTFT because the two contexts time-slice. Resolved layout (task 03 r6): only the floor classifier on Tier B, appraiser and gist on Tier A, aligned prefix, 500-token tail: floor p95 0.38 s and interactive TTFT p50 2.2 s with the MTP drafter, 1.0 s without it. Memory and heat were never the problem; GPU time is. |
 | Home LAN flaps while the robot roams | Integrations are probe-gated with backoff; nothing in the turn path awaits them. Tested as a path, not hoped. |
-| The rewrite drifts in behaviour | The replay harness is the gate on every phase; if a decision differs, the rule doc or the code is wrong and one of them is fixed before moving on. |
+| The rewrite drifts in behaviour | The rules tests are the gate: every extracted rule in `docs/rules/` has a table-driven test, and a behaviour Ryan dislikes is fixed by changing the rule doc and the test together. Drift from the old robot is not a defect; the old robot was not the target. |
 
 ## 10. Decisions taken in this plan
 
 Recorded so they are not re-litigated. Each can be reopened with a reason.
 
-1. New repository, contracts first, old repo as reference and corpus.
+1. New repository, contracts first, old repo as reference for rules and
+    contracts.
 2. Two bodies, one brain. The Reachy is the conversational body; the
    hexapod carries the sensors and the legs, wired directly to the GX10.
 3. The Pi is a thin endpoint. No VAD, no endpointing, no filtering, no tag
@@ -800,6 +888,13 @@ Recorded so they are not re-litigated. Each can be reopened with a reason.
     reply, measured next; the same weights on vLLM-Omni were twice as fast
     per second of audio but not deterministic, and the pair would give
     speech its own GPU.
+18. No replay of the old robot. Decided by Ryan on 2026-09-05: copying the
+    old brain's databases and ledgers to the GX10 is not a reasonable ask,
+    and the old robot was not a model of behaviour to reproduce. The old
+    stack supplies rules and contracts, extracted with source lines into
+    `docs/rules/` and `docs/contracts/`; the tests are the golden, rules
+    and contract suites plus the measured latency budgets; behaviour is
+    judged by Ryan on the running robot.
 9. The voice gateway is a brain module, not a process.
 10. Perception writes through the brain's store socket, owns gaze, and
     ingests both the head stream and the body depth camera.

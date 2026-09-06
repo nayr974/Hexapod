@@ -58,6 +58,12 @@ channel between them. Neither session guesses what the other measured.
 - Briefs are self-contained: paths, versions, expected values with their
   source, and what "done" means.
 - Review results by reading the files, then write the next brief.
+- Commit and push at will. Ryan said on 2026-09-06 that his global no-commit
+  rule is for professional work projects and this is a hobby project. Scope:
+  review edits, briefs, contracts, rules and plan changes to `main`, one
+  commit per change with a message that says what and why; never force-push;
+  never rewrite files under `bench/NN/` or the worker's results, and touch
+  `deploy/` only when a brief or a review says so.
 
 ## Repo layout (grows with the plan)
 

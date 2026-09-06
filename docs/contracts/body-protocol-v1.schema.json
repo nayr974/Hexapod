@@ -1,0 +1,344 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hexapod.local/contracts/body-protocol-v1.schema.json",
+  "title": "Body protocol v1: the /robot WebSocket between the brain and the Reachy CM4",
+  "description": "Extracted from RRRobot commit fae7481 (2026-07-10). One JSON object per WebSocket text message, discriminated on the `type` field. `required` lists match what the parsers actually require: the brain reads every inbound field with .get() and only `type` is needed for dispatch (app.py:385-433); the Pi reads every outbound field with .get() (brain_bridge.py:247-335). `additionalProperties` is true everywhere because both parsers ignore unknown fields. The emitter definitions (`x-emitter-required`) record which fields the brain always sets, for conformance tests of a brain reimplementation. See body-protocol-v1.md for sources.",
+  "oneOf": [
+    { "$ref": "#/$defs/inbound" },
+    { "$ref": "#/$defs/outbound" }
+  ],
+  "$defs": {
+    "run_id": {
+      "type": "string",
+      "description": "'r' followed by 12 lowercase hex characters (engine.py:330-331).",
+      "pattern": "^r[0-9a-f]{12}$"
+    },
+    "run_state_value": {
+      "type": "string",
+      "description": "RunState enum values (engine.py:221-227). Only the four TERMINAL members (engine.py:230) are ever broadcast; pending and streaming are engine-internal.",
+      "enum": ["pending", "streaming", "final", "silent", "aborted", "error"]
+    },
+    "terminal_run_state_value": {
+      "type": "string",
+      "description": "The subset of run_state_value that appears on the wire (engine.py:230, 1506, 1530).",
+      "enum": ["final", "silent", "aborted", "error"]
+    },
+    "mood_tag": {
+      "type": "string",
+      "description": "EPISODE_TAGS (prosody.py:24-27).",
+      "enum": ["excited", "happy", "surprised", "curious", "affectionate", "sad", "sleepy", "thinking", "focused", "confused", "angry"]
+    },
+    "rest_event": {
+      "description": "Pending rest events (rest.py:164, 179, 189, 195) or null for a pure state push (rest.py:233).",
+      "oneOf": [
+        { "type": "string", "enum": ["wake", "stir", "surface", "settle"] },
+        { "type": "null" }
+      ]
+    },
+    "turn_trigger": {
+      "type": "string",
+      "description": "PRIORITY keys (engine.py:48).",
+      "enum": ["voice", "web", "inner_voice", "presence", "proactive", "ritual", "iv_proposal", "iv_proposal_deliver"]
+    },
+    "wake_kind": {
+      "type": "string",
+      "description": "WakeReq.kind comment (app.py:38, turn/wake.py:30). Not validated by the code; see ambiguity 9.",
+      "enum": ["presence", "inner_voice", "proactive", "ritual"]
+    },
+
+    "inbound": {
+      "description": "Frames the body sends to the brain (app.py:388-433).",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "type": "string", "enum": ["chat.send", "chat.abort", "chat.overheard", "chat.bind"] }
+      },
+      "oneOf": [
+        { "$ref": "#/$defs/chat.send" },
+        { "$ref": "#/$defs/chat.abort" },
+        { "$ref": "#/$defs/chat.overheard" },
+        { "$ref": "#/$defs/chat.bind" }
+      ]
+    },
+
+    "chat.send": {
+      "description": "Pi to brain. A committed utterance to turn into a reply. Brain parser app.py:388-396; Pi emitter brain_bridge.py:144-158.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "chat.send" },
+        "text": { "type": "string", "description": "Default '' on the brain (app.py:390)." },
+        "speaker": { "type": ["string", "null"], "description": "Diarizer tag such as speaker_3 (app.py:390)." },
+        "speaker_epoch": { "type": ["string", "null"], "description": "Diarizer instance id (app.py:391, engine.py:247)." },
+        "client_msg_id": { "type": ["string", "null"], "description": "Echoed in user_message_ack. The Pi always sends a 32-hex uuid (brain_bridge.py:145)." },
+        "system_context": { "type": ["string", "null"], "description": "Model-visible directive, never persisted (app.py:395, engine.py:250)." },
+        "supersedes_run_id": { "type": ["string", "null"], "description": "Same-speaker merge: revise that run's user row in place (app.py:396, engine.py:1009-1027)." }
+      },
+      "x-pi-always-sends": ["type", "text", "speaker", "speaker_epoch", "client_msg_id"]
+    },
+
+    "chat.abort": {
+      "description": "Pi to brain. Cancel an in-flight run. Brain parser app.py:419-425; Pi emitter brain_bridge.py:169-177.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "chat.abort" },
+        "run_id": { "type": ["string", "null"], "description": "Missing or null falls back to the session's active run (app.py:420, app.py:1607-1609)." },
+        "reason": { "type": ["string", "null"], "description": "Default 'user' on the brain (app.py:425). 'superseded-merge' suppresses the half-reply assistant row (engine.py:1475)." }
+      },
+      "x-pi-always-sends": ["type", "run_id"]
+    },
+
+    "chat.overheard": {
+      "description": "Pi to brain. Ambient cross-talk from a different speaker while a reply is in flight. No ack, no run. Brain parser app.py:426-433; Pi emitter brain_bridge.py:178-187.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "chat.overheard" },
+        "text": { "type": "string", "description": "Default ''; empty or whitespace is discarded (engine.py:1412-1413)." },
+        "speaker": { "type": ["string", "null"] },
+        "speaker_epoch": { "type": ["string", "null"], "description": "Accepted but unused (engine.py:1404-1405)." }
+      },
+      "x-pi-always-sends": ["type", "text", "speaker", "speaker_epoch"]
+    },
+
+    "chat.bind": {
+      "description": "Pi to brain. Vote that a diarizer speaker tag is a named person. Ignored unless both speaker and label are non-empty (app.py:412-413). Brain parser app.py:409-418; Pi emitter brain_bridge.py:188-196.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "speaker", "label"],
+      "properties": {
+        "type": { "const": "chat.bind" },
+        "speaker": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "confidence": { "type": ["number", "string", "null"], "description": "Coerced with float(); default 1.0, and any unparseable value also becomes 1.0 (app.py:414-417)." },
+        "session_id": { "type": ["string", "null"], "description": "Overrides the socket's session for this vote (app.py:418-419)." }
+      },
+      "x-pi-always-sends": ["type", "speaker", "label", "confidence"]
+    },
+
+    "outbound": {
+      "description": "Frames the brain sends to the body over /robot. All go through hub.broadcast (hub.py:98-127). inner_voice and iv_proposal are web-only (hub.broadcast_web, hub.py:85-96) and are listed here only so a brain conformance test can assert they never appear on the robot socket.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["user_message_ack", "user_message", "assistant_delta", "tool_call", "run_state", "mood", "mute", "beeps", "rest", "speaker_relabel", "session_reset", "wake"]
+        }
+      },
+      "oneOf": [
+        { "$ref": "#/$defs/user_message_ack" },
+        { "$ref": "#/$defs/user_message" },
+        { "$ref": "#/$defs/assistant_delta" },
+        { "$ref": "#/$defs/tool_call" },
+        { "$ref": "#/$defs/run_state" },
+        { "$ref": "#/$defs/mood" },
+        { "$ref": "#/$defs/mute" },
+        { "$ref": "#/$defs/beeps" },
+        { "$ref": "#/$defs/rest" },
+        { "$ref": "#/$defs/speaker_relabel" },
+        { "$ref": "#/$defs/session_reset" },
+        { "$ref": "#/$defs/wake" }
+      ]
+    },
+
+    "user_message_ack": {
+      "description": "Brain to Pi. Sent after the user turn is persisted and before any delta (engine.py:1029-1030), or immediately with run_id null when a gate dropped the turn (app.py:404-407). Pi parser brain_bridge.py:249-253.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "user_message_ack" },
+        "client_msg_id": { "type": ["string", "null"], "description": "Echo of chat.send.client_msg_id; null if the sender gave none." },
+        "run_id": { "oneOf": [ { "$ref": "#/$defs/run_id" }, { "type": "null" } ], "description": "null means the turn was dropped and no run exists." }
+      },
+      "x-emitter-required": ["type", "client_msg_id", "run_id"]
+    },
+
+    "user_message": {
+      "description": "Brain to Pi (and web). The persisted user turn's content, sent after the ack when text is non-empty (engine.py:1031-1040). The Pi ignores it (brain_bridge.py:335).",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "user_message" },
+        "run_id": { "$ref": "#/$defs/run_id" },
+        "text": { "type": "string", "minLength": 1 },
+        "speaker": { "type": ["string", "null"] },
+        "label": { "type": ["string", "null"], "description": "Bound name for the speaker, else the raw speaker, else null (engine.py:981, session.py:305-308)." },
+        "seq": { "type": ["integer", "null"], "description": "Store sequence of the user row; a supersede-merge re-sends the same seq with longer text (engine.py:1009-1028)." },
+        "via": { "type": ["string", "null"], "description": "'voice', 'web', or null for autonomous turns." },
+        "trigger": { "$ref": "#/$defs/turn_trigger" },
+        "client_msg_id": { "type": ["string", "null"] }
+      },
+      "x-emitter-required": ["type", "run_id", "text", "speaker", "label", "seq", "via", "trigger", "client_msg_id"]
+    },
+
+    "assistant_delta": {
+      "description": "Brain to Pi. One incremental text fragment (engine.py:1283-1290). seq starts at 0 per run and increments by one. Pi parser brain_bridge.py:254-260.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "assistant_delta" },
+        "run_id": { "$ref": "#/$defs/run_id" },
+        "seq": { "type": "integer", "minimum": 0 },
+        "text": { "type": "string", "description": "The increment only, never cumulative (tests/golden/test_ws.py:58). May contain inline body tags such as [EMOTION:happy]." }
+      },
+      "x-emitter-required": ["type", "run_id", "seq", "text"]
+    },
+
+    "tool_call": {
+      "description": "Brain to Pi. A provider tool call as it is observed (engine.py:1209-1213). Pi parser brain_bridge.py:266-275 reads name only.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "tool_call" },
+        "run_id": { "$ref": "#/$defs/run_id" },
+        "name": { "type": "string", "description": "'' if the provider gave no tool object." },
+        "args": { "type": "string", "description": "One-line k=v preview cut at 80 chars plus an ellipsis; '' when no input. A string, not an object (engine.py:1697-1706)." }
+      },
+      "x-emitter-required": ["type", "run_id", "name", "args"]
+    },
+
+    "run_state": {
+      "description": "Brain to Pi. The single terminal frame of a run (engine.py:1505-1506), or the terminal of a queued turn dropped by the 30 s age cap (engine.py:1521-1531). Delivery to the robot is guaranteed even on queue overflow (hub.py:107,115-118). Pi parser brain_bridge.py:51,261-265.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "run_state" },
+        "run_id": { "$ref": "#/$defs/run_id" },
+        "state": { "$ref": "#/$defs/terminal_run_state_value" },
+        "reason": {
+          "type": "string",
+          "description": "'' when none. Observed: 'user' (chat.abort default), any Pi-supplied chat.abort.reason such as 'superseded-merge', 'preempt', 'reset', 'daily-reset', 'stall-timeout', 'robot-overflow', 'queue-age-cap', 'drive-crash', or the provider error text when state is 'error' (app.py:425; engine.py:785,834,846,1389,1503-1504,1531,1567,1583). Not a closed set."
+        }
+      },
+      "x-emitter-required": ["type", "run_id", "state", "reason"]
+    },
+
+    "mood": {
+      "description": "Brain to Pi. Ambient mood for idle posture (prosody.py:58-81). Sent on connect when fresh (app.py:354-358) and on mood.json change, polled every 30 s (main.py:77-99). Pi parser brain_bridge.py:276-291 reads dominant and intensity.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "mood" },
+        "dominant": { "oneOf": [ { "$ref": "#/$defs/mood_tag" }, { "type": "null" } ], "description": "null clears any held ambient pose." },
+        "intensity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "valence": { "type": "number" },
+        "arousal": { "type": "number" }
+      },
+      "x-emitter-required": ["type", "dominant", "intensity", "valence", "arousal"]
+    },
+
+    "mute": {
+      "description": "Brain to Pi. Desired mic-mute state; sent on every connect (app.py:362) and on POST /web/robot/mute (app.py:1303). Pi reads bool(f.get('muted')), so a missing field means unmuted (brain_bridge.py:299).",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "mute" },
+        "muted": { "type": "boolean" }
+      },
+      "x-emitter-required": ["type", "muted"]
+    },
+
+    "beeps": {
+      "description": "Brain to Pi. Whether non-speech sound effects are allowed; sent on every connect (app.py:368) and when the robot_beeps_enabled knob flips (app.py:1237). Pi reads bool(f.get('enabled', True)), so a missing field means enabled (brain_bridge.py:313).",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "beeps" },
+        "enabled": { "type": "boolean" }
+      },
+      "x-emitter-required": ["type", "enabled"]
+    },
+
+    "rest": {
+      "description": "Brain to Pi. Rest and wakefulness state (rest.py:226-256). Sent on every connect with event null (app.py:370-373), then change-gated (event pending, resting flip, or depth moved 0.05 or more) with a ~60 s keepalive while depth > 0 or resting. Pi parser brain_bridge.py:317-334; a malformed frame reads as awake.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "rest" },
+        "depth": { "type": "number", "minimum": 0, "maximum": 1, "description": "0 awake, 1 fully at rest, 2 decimals." },
+        "resting": { "type": "boolean" },
+        "event": { "$ref": "#/$defs/rest_event" },
+        "reason": { "type": "string", "description": "Free text naming the cause; '' when event is null (rest.py:233,255). Not a closed set; see ambiguity 8." }
+      },
+      "x-emitter-required": ["type", "depth", "resting", "event", "reason"]
+    },
+
+    "speaker_relabel": {
+      "description": "Brain to Pi (and web). A speaker binding landed (engine.py:1556-1557). The Pi ignores it (brain_bridge.py:335).",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "speaker_relabel" },
+        "speaker": { "type": "string" },
+        "label": { "type": "string" },
+        "seq_floor": { "type": "integer", "description": "First store seq this binding applies to (session.py:277-278)." }
+      },
+      "x-emitter-required": ["type", "speaker", "label", "seq_floor"]
+    },
+
+    "session_reset": {
+      "description": "Brain to Pi (and web). Sent on POST /web/reset after the day's turns are deleted (engine.py:1571). Not sent by the 04:00 daily reset (engine.py:1576-1588). The Pi ignores it.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "session_reset" }
+      },
+      "x-emitter-required": ["type"]
+    },
+
+    "wake": {
+      "description": "Brain to Pi (and web). An autonomous impulse reached the brain via POST /v1/wake; sent before the turn runs (app.py:486-487). The Pi ignores it.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "wake" },
+        "kind": { "$ref": "#/$defs/wake_kind" },
+        "source": { "type": "string", "description": "Free text, default ''." }
+      },
+      "x-emitter-required": ["type", "kind", "source"]
+    },
+
+    "inner_voice": {
+      "description": "WEB-ONLY. Not in the planned list. Sent with hub.broadcast_web (engine.py:1320-1321, 1359-1360) and therefore never on /robot (hub.py:85-96). Listed so a brain conformance test can assert its absence on the robot socket.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "inner_voice" },
+        "run_id": { "$ref": "#/$defs/run_id" },
+        "text": { "type": "string" }
+      }
+    },
+
+    "iv_proposal": {
+      "description": "WEB-ONLY. Not in the planned list. Sent with hub.broadcast_web (engine.py:1322-1325) and therefore never on /robot (hub.py:85-96).",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "iv_proposal" },
+        "run_id": { "$ref": "#/$defs/run_id" },
+        "proposal": { "type": "string" },
+        "self_effects": { "type": "integer" },
+        "proposal_id": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

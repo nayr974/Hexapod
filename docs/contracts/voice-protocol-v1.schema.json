@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hexapod.local/contracts/voice-protocol-v1.schema.json",
+  "title": "Cortex /v1/realtime voice protocol v1: JSON control frames",
+  "description": "One definition per JSON text frame on the /v1/realtime WebSocket, discriminated on the `type` string. Extracted from RRRobot commit fae7481; see voice-protocol-v1.md for sources, semantics, and the binary PCM frames, which are not described here. Enforcement note: no parser on either side validates any field other than `type` (every access is dict.get with a default), so `required` lists the fields the emitter always writes rather than what a receiver rejects, and `additionalProperties` is true throughout because every receiver ignores unknown fields and the relay forwards `tts` objects to the engine whole.",
+  "oneOf": [
+    { "$ref": "#/$defs/commit" },
+    { "$ref": "#/$defs/tts" },
+    { "$ref": "#/$defs/tts_cancel" },
+    { "$ref": "#/$defs/configure" },
+    { "$ref": "#/$defs/cancel" },
+    { "$ref": "#/$defs/partial" },
+    { "$ref": "#/$defs/final" },
+    { "$ref": "#/$defs/turn_end" },
+    { "$ref": "#/$defs/audio.start" },
+    { "$ref": "#/$defs/audio.end" },
+    { "$ref": "#/$defs/audio.cancelled" },
+    { "$ref": "#/$defs/barge_in" },
+    { "$ref": "#/$defs/error" }
+  ],
+  "$defs": {
+    "clientToServer": {
+      "description": "Frames the client may send. Parsed at cortex/app/realtime.py:498-519. Any other `type` is ignored.",
+      "oneOf": [
+        { "$ref": "#/$defs/commit" },
+        { "$ref": "#/$defs/tts" },
+        { "$ref": "#/$defs/tts_cancel" },
+        { "$ref": "#/$defs/configure" },
+        { "$ref": "#/$defs/cancel" }
+      ]
+    },
+    "serverToClient": {
+      "description": "Frames the server emits or relays to the client. Parsed on the Pi at robot/src/rrrobot/voice/cortex_client.py:233-278 (STT socket) and :516-558 (TTS socket).",
+      "oneOf": [
+        { "$ref": "#/$defs/partial" },
+        { "$ref": "#/$defs/final" },
+        { "$ref": "#/$defs/turn_end" },
+        { "$ref": "#/$defs/audio.start" },
+        { "$ref": "#/$defs/audio.end" },
+        { "$ref": "#/$defs/audio.cancelled" },
+        { "$ref": "#/$defs/barge_in" },
+        { "$ref": "#/$defs/error" }
+      ]
+    },
+
+    "commit": {
+      "type": "object",
+      "description": "Client asks the gateway to end the current turn now. Server: cortex/app/realtime.py:506-507. The Pi never sends it (cortex_client.py:155-157).",
+      "properties": {
+        "type": { "const": "commit" }
+      },
+      "required": ["type"],
+      "additionalProperties": true
+    },
+
+    "tts": {
+      "type": "object",
+      "description": "Client submits one clause for synthesis. Server rewrites `text` dashes and forwards the whole object to the TTS engine (realtime.py:508-511, tts_text.py:17-24). Engine reads text, flush, instructions (streaming_tts.py:315-318). Client emitter: cortex_client.py:444-461.",
+      "properties": {
+        "type": { "const": "tts" },
+        "text": {
+          "type": "string",
+          "description": "Clause text. Server default \"\" if absent. Em-dash, en-dash and horizontal bar with surrounding spaces become \", \" before forwarding."
+        },
+        "flush": {
+          "type": "boolean",
+          "default": false,
+          "description": "Engine default false. When false the engine holds back a trailing partial word until the next tts or a flush (streaming_tts.py:272-278). The Pi always sends true."
+        },
+        "instructions": {
+          "type": "string",
+          "description": "Optional per-clause style. \"emotion:<tag>:<register>\" with tag in {excited,happy,surprised,curious,affectionate,sad,sleepy,thinking,focused,confused,angry} and register in {dramatic,subtle} maps to a Fish inline tag; any other non-empty string becomes \"[<string>]\" prepended to the text (streaming_tts.py:151-174). Omitted or empty means no tag. The Pi omits it when empty."
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": true
+    },
+
+    "tts_cancel": {
+      "type": "object",
+      "description": "Client stops in-flight synthesis and playback. Server sets its drop flag and forwards verbatim if a TTS engine is open (realtime.py:512-516); engine drains its queue and cancels the current clause (streaming_tts.py:319-327). No acknowledgement unless a started clause is interrupted, which yields audio.cancelled.",
+      "properties": {
+        "type": { "const": "tts_cancel" }
+      },
+      "required": ["type"],
+      "additionalProperties": true
+    },
+
+    "configure": {
+      "type": "object",
+      "description": "NOT in the planned message list. Passed verbatim to the STT engine (realtime.py:517-518). No engine in the repo handles it. Never sent by the Pi.",
+      "properties": {
+        "type": { "const": "configure" }
+      },
+      "required": ["type"],
+      "additionalProperties": true
+    },
+
+    "cancel": {
+      "type": "object",
+      "description": "NOT in the planned message list. Passed verbatim to the STT engine (realtime.py:517-518). No engine in the repo handles it. Never sent by the Pi.",
+      "properties": {
+        "type": { "const": "cancel" }
+      },
+      "required": ["type"],
+      "additionalProperties": true
+    },
+
+    "partial": {
+      "type": "object",
+      "description": "Growing transcript of the open turn. `text` is cumulative (the whole turn so far, not a delta) with the STT substitution table applied (realtime.py:532-537; parakeet_cpp_stt.py:186). Other engine fields, if any, are relayed unchanged.",
+      "properties": {
+        "type": { "const": "partial" },
+        "text": { "type": "string" }
+      },
+      "required": ["type", "text"],
+      "additionalProperties": true
+    },
+
+    "final": {
+      "type": "object",
+      "description": "Committed transcript for the turn that just ended. Exactly one per turn, always followed by turn_end (realtime.py:364-383). `text` may be \"\" (see doc section 8 item 3). The four speaker fields are present together only when the diarizer produced a result, and are absent otherwise.",
+      "properties": {
+        "type": { "const": "final" },
+        "text": {
+          "type": "string",
+          "description": "Engine final after substitutions, or the last partial if the engine missed the 3.0 s commit watchdog or its socket was gone."
+        },
+        "speaker": {
+          "type": ["string", "null"],
+          "description": "Dominant speaker id for the turn, e.g. \"speaker_0\".. \"speaker_3\" (4-speaker model). null when the diarizer ranked no speaker (realtime.py:376, sortformer_diar.py:147).",
+          "pattern": "^speaker_[0-9]+$"
+        },
+        "speakers": {
+          "type": "array",
+          "description": "All speakers active in the turn, dominant first (sortformer_diar.py:149).",
+          "items": {
+            "type": "object",
+            "properties": {
+              "spk": { "type": "string", "pattern": "^speaker_[0-9]+$" },
+              "talk_s": { "type": "number", "minimum": 0 }
+            },
+            "required": ["spk", "talk_s"],
+            "additionalProperties": true
+          }
+        },
+        "turn": {
+          "type": "array",
+          "description": "[t0, t1] seconds on the diarizer's per-connection clock, rounded to 3 decimals (sortformer_diar.py:146). Only t1 - t0 is meaningful to the client (transcript.py:46-47).",
+          "prefixItems": [
+            { "type": "number" },
+            { "type": "number" }
+          ],
+          "minItems": 2,
+          "maxItems": 2,
+          "items": false
+        },
+        "speaker_epoch": {
+          "type": "string",
+          "description": "Identifies the diarizer connection that produced the speaker ids; minted with secrets.token_hex(4) per diarizer connect (realtime.py:96, 299). Ids renumber from speaker_0 when it changes.",
+          "pattern": "^[0-9a-f]{8}$"
+        }
+      },
+      "required": ["type", "text"],
+      "dependentRequired": {
+        "speaker": ["speaker_epoch"],
+        "speakers": ["speaker_epoch"],
+        "turn": ["speaker_epoch"],
+        "speaker_epoch": ["speaker", "speakers", "turn"]
+      },
+      "additionalProperties": true
+    },
+
+    "turn_end": {
+      "type": "object",
+      "description": "Marks the end of the turn whose final immediately preceded it (realtime.py:374, 380-383). Carries the same speaker and speaker_epoch as that final when the diarizer produced a result. The Pi ignores it (cortex_client.py:261-263).",
+      "properties": {
+        "type": { "const": "turn_end" },
+        "speaker": {
+          "type": ["string", "null"],
+          "pattern": "^speaker_[0-9]+$"
+        },
+        "speaker_epoch": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}$"
+        }
+      },
+      "required": ["type"],
+      "dependentRequired": {
+        "speaker": ["speaker_epoch"],
+        "speaker_epoch": ["speaker"]
+      },
+      "additionalProperties": true
+    },
+
+    "audio.start": {
+      "type": "object",
+      "description": "TTS engine announces PCM for one clause; relayed verbatim (streaming_tts.py:214-215; realtime.py:454-456, 462). Binary frames follow until audio.end or audio.cancelled. The client rebuilds its resampler from sample_rate and assumes its own speaker rate if the field is absent (cortex_client.py:531-534).",
+      "properties": {
+        "type": { "const": "audio.start" },
+        "sample_rate": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Hz of the following PCM. Engine sends TTS_SAMPLE_RATE, default 24000."
+        },
+        "format": {
+          "const": "pcm16",
+          "description": "Always \"pcm16\": signed 16-bit little-endian mono."
+        }
+      },
+      "required": ["type", "sample_rate", "format"],
+      "additionalProperties": true
+    },
+
+    "audio.end": {
+      "type": "object",
+      "description": "Clause finished, including any trailing pause frames; also sent after a mid-clause backend failure so the utterance terminates (streaming_tts.py:245, 256-260).",
+      "properties": {
+        "type": { "const": "audio.end" }
+      },
+      "required": ["type"],
+      "additionalProperties": true
+    },
+
+    "audio.cancelled": {
+      "type": "object",
+      "description": "Clause interrupted by tts_cancel (client or server barge-in) after its audio.start (streaming_tts.py:246-249). Not sent for clauses that were still queued.",
+      "properties": {
+        "type": { "const": "audio.cancelled" }
+      },
+      "required": ["type"],
+      "additionalProperties": true
+    },
+
+    "barge_in": {
+      "type": "object",
+      "description": "Server detected a Silero speech onset on the up-path while its TTS engine was speaking on the same session; it has already cancelled the engine and is discarding in-flight PCM (realtime.py:387-397, 491-492). Client should stop playback and flush its speaker buffer. The current Pi ignores it (cortex_client.py:261-263, 530-547).",
+      "properties": {
+        "type": { "const": "barge_in" }
+      },
+      "required": ["type"],
+      "additionalProperties": true
+    },
+
+    "error": {
+      "type": "object",
+      "description": "NOT in the planned message list. Emitted by the relay or relayed from an engine. Codes in code: engine_unavailable (relay, then close 4502; realtime.py:605-607), tts_unavailable (relay; realtime.py:411-412), tts_backend (TTS engine; streaming_tts.py:211-212, 257-258; `status` present only for a non-200 backend reply), stream_begin_failed (STT engine; parakeet_cpp_stt.py:150-151). The Pi treats any error on its STT socket as fatal and reconnects (cortex_client.py:264-268).",
+      "properties": {
+        "type": { "const": "error" },
+        "error": {
+          "type": "string",
+          "description": "Short machine code. Known values are listed in the description; the field is not constrained to them because engine errors are relayed verbatim.",
+          "examples": ["engine_unavailable", "tts_unavailable", "tts_backend", "stream_begin_failed"]
+        },
+        "message": { "type": "string" },
+        "status": {
+          "type": "integer",
+          "description": "HTTP status from the TTS backend; only on tts_backend errors raised by a non-200 reply (streaming_tts.py:211-212)."
+        }
+      },
+      "required": ["type", "error", "message"],
+      "additionalProperties": true
+    }
+  }
+}
