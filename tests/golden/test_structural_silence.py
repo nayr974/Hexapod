@@ -6,6 +6,14 @@ Ported from RRRobot `brain/tests/golden/test_wake_parse.py` at commit
 Disposition of the source file: 21 tests -- 9 carried, 3 carried-failing,
 2 re-derived, 7 dropped. Full mapping in `bench/13/golden/dispositions.tsv`.
 
+Part C fixes, 2026-09-06: of this file's three carried-failing tests, two now
+pass and one is deliberately kept. The `SAY:` strip folds case, so the
+head-hold and the stripper are one behaviour (ruling 4). The trailing-sentinel
+wake decline stays `xfail(strict=True)` and its rule is now recorded in
+`docs/rules/brain-core.md` section 4 for the wake split to carry (ruling 5).
+See `docs/results/13-console-and-golden-tests.md`, "Part C fixes (rulings
+1-5)".
+
 The eight dropped tests are all of `_parse_wake_output`, the structured-wake
 reasoning/speech split. `docs/rules/brain-core.md` section 4, "Structured
 wakes hold everything", port note: "**re-derive**: plan 6.1 re-derives the
@@ -169,21 +177,6 @@ def test_strip_say_prefix_keeps_tags():
     assert cues and cues[0].upper().startswith("SAY")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "CARRIED-FAILING. RRRobot's `_LEADING_SAY_RE = re.compile(r'(?i)^say[ \\t]*:[ \\t]*')` "
-        "(`brain/reachyd/turn/engine.py:118`) is case-INSENSITIVE, so a lowercase `say:` is "
-        "stripped before TTS ("
-        "`brain/tests/golden/test_wake_parse.py:104`, `_strip_say_prefix('say:  Hi') == 'Hi'`). "
-        "`brain/context/emotion_tags.py:181`, `SAY_PREFIX_RE = "
-        "re.compile(r'^[ \\t\\r\\n]*(SAY[ \\t]*:)[ \\t]*')`, has no IGNORECASE, so "
-        "`say:` reaches the speaker verbatim. `brain/turn/gates.py:936-942` records the "
-        "asymmetry deliberately -- the classifier folds case, the stripper does not, because "
-        "'a false positive eats a word' -- but the rules doc does not, and task 11 Part F is "
-        "the recorded case of the cue being spoken aloud."
-    ),
-)
 def test_strip_say_prefix_is_case_insensitive():
     """CARRIED from `test_wake_parse.py::test_strip_say_prefix_keeps_tags`, second line."""
     assert strip_say_prefix("say:  Hi") == "Hi"
@@ -281,7 +274,13 @@ def test_head_hold_fail_open_cap():
         "This brain has no wake split (`grep -rn _parse_wake_output brain/src` is empty) and "
         "the head-hold cannot cover it: `classify_head` reads the leading prose and releases "
         "on the first delta (`brain/turn/gates.py:998-1021`), so the whole chain plus the "
-        "token is spoken and persisted. The rule has no successor."
+        "token is spoken and persisted. The rule has no successor YET, and the xfail is the "
+        "disposition rather than an oversight: task 13 Part C ruling 5 -- 'Inert until a wake "
+        "trigger exists; record it as a rule the wake split must bring with it, xfail stays.' "
+        "THE RULE IS `docs/rules/brain-core.md` section 4, 'Hexapod decisions on this section', "
+        "second entry: a sentinel token anywhere in a wake's output is a decline and wins over "
+        "the fail-open rescue. Whatever re-derives the inner voice (plan 6.1, Phase 3/4) "
+        "carries it, and this assertion is what will say so on the day it does."
     ),
 )
 def test_a_trailing_sentinel_wake_decline_is_not_spoken():

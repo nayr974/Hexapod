@@ -33,8 +33,11 @@ from brain.turn import (
     DropEveryTurn,
     GateDecision,
     ManualClock,
+    PacingConfig,
     RunEngine,
     RunState,
+    SpeechProgress,
+    SpeechProgressRegistry,
     Turn,
     mark_queued,
 )
@@ -525,6 +528,196 @@ async def test_a_stale_queued_turn_is_dropped_when_a_newer_one_arrives(store, cl
     assert dropped == [
         {"type": "run_state", "run_id": stale, "state": "aborted", "reason": "queue-age-cap"}
     ]
+
+
+# --------------------------------------------------------------------------
+# 4b. preempt (task 13 Part C ruling 1)
+# --------------------------------------------------------------------------
+#
+# `docs/rules/brain-core.md` section 1, "Preempt", **verbatim**: "higher
+# priority than active aborts it (`reason=preempt`) and re-admits; bounded to
+# 8 re-admit attempts, then BUSY". The golden carry is
+# `tests/golden/test_run_state_machine.py::test_real_user_turn_preempts_lower_priority_run`
+# (RRRobot `brain/tests/golden/test_engine.py:407-421`); these are the edges
+# that test does not reach.
+
+
+def proactive(text_: str = "a proactive thought to share") -> Turn:
+    """A musing: priority 20 (`states.PRIORITY`), the thing a question cuts off."""
+    return Turn(text=text_, trigger="proactive", via=None)
+
+
+async def test_a_voice_turn_preempts_a_running_musing_and_starts_at_once(store, clock):
+    """The rule's own case. The musing ends `aborted`/`preempt` through the one
+    abort path -- one terminal frame, one `runs` row -- and the question does
+    NOT take the queue slot: it is running before `submit` returns."""
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, sink = make_engine(store, gateway, clock)
+    musing, first = await engine.submit(proactive())
+    await settle(engine)
+    assert first is Admission.RUN_NOW and engine.active_run_id("reachy") == musing
+
+    question, admission = await engine.submit(Turn(text="hey reachy a real question"))
+    assert admission is Admission.PREEMPT
+    assert engine.active_run_id("reachy") == question, "running, not queued"
+    assert engine.queued_run_id("reachy") is None, "the queue slot was never used"
+
+    terminals = [f for f in sink.terminals() if f["run_id"] == musing]
+    assert terminals == [
+        {"type": "run_state", "run_id": musing, "state": "aborted", "reason": "preempt"}
+    ], "exactly one terminal, and the reason the contract enumerates (4.5, invariant 8)"
+    await settle(engine)
+    assert sink.of("user_message_ack")[-1]["run_id"] == question
+
+
+async def test_a_preempted_run_is_persisted_ABORTED(store, clock):
+    """The ledger half: the `runs` row the golden test asserts on, and the
+    admission priority that says why it lost the slot."""
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, _ = make_engine(store, gateway, clock)
+    musing, _ = await engine.submit(proactive())
+    await settle(engine)
+    question, _ = await engine.submit(Turn(text="hey reachy a real question"))
+    await settle(engine)
+
+    rows = store.query("runs", where={"run_id": musing}, order="id asc")
+    assert [r["state"] for r in rows] == ["PENDING", "ABORTED"]
+    assert rows[-1]["admission_priority"] == 20
+    live = store.query("runs", where={"run_id": question}, order="id asc")
+    assert live[0]["admission_priority"] == 100
+
+
+async def test_equal_priority_still_queues_and_coalesces(store, clock):
+    """`engine.py:740-748`: preempt is STRICTLY greater. Two voice turns are
+    both 100, so the second waits in the depth-1 slot exactly as before -- the
+    rule cuts off a musing, never the user's own last sentence."""
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, sink = make_engine(store, gateway, clock)
+    first, _ = await engine.submit(Turn(text="one", client_msg_id="m1"))
+    await settle(engine)
+    queued, admission = await engine.submit(Turn(text="two", client_msg_id="m2"))
+    assert admission is Admission.QUEUED
+    assert engine.active_run_id("reachy") == first, "not preempted"
+    again, admission2 = await engine.submit(Turn(text="three", client_msg_id="m3"))
+    assert (again, admission2) == (queued, Admission.COALESCED)
+    assert sink.terminals() == [], "nothing was aborted"
+
+
+async def test_a_lower_priority_turn_never_preempts_a_voice_run(store, clock):
+    """The other direction, and the one that would be a regression: a musing
+    arriving during a real answer is BUSY, dropped, never queued
+    (`engine.py:748`)."""
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, sink = make_engine(store, gateway, clock)
+    voice, _ = await engine.submit(Turn(text="a real question"))
+    await settle(engine)
+    assert await engine.submit(proactive("tick")) == (None, Admission.BUSY)
+    assert engine.active_run_id("reachy") == voice
+    assert sink.terminals() == [], "the running answer was not touched"
+
+
+async def test_a_terminal_active_run_is_free_and_is_not_preempted(store, clock):
+    """"A terminal active is treated as free" (`engine.py:731-733`). A run that
+    has finalized but whose slot has not been cleared is not a preempt victim:
+    `abort` would refuse it (`run.finalized` -> False) on all eight attempts and
+    the turn would come back BUSY. It takes the slot instead, as RUN_NOW."""
+    gateway = ScriptedGateway(text("done"))
+    engine, sink = make_engine(store, gateway, clock)
+    await engine.submit(proactive())
+    await settle(engine)
+    session = engine._sessions["reachy"]
+    stale = session.active or Run(
+        run_id="rdeadbeefdead",
+        session_id="reachy",
+        turn=proactive(),
+        generation=session.generation,
+        started_at=clock.now(),
+    )
+    stale.finalized = True
+    session.active = stale  # the window `_finalize` closes with no await in it
+
+    run_id, admission = await engine.submit(Turn(text="hey reachy a real question"))
+    assert admission is Admission.RUN_NOW, "not PREEMPT, and not BUSY"
+    assert engine.active_run_id("reachy") == run_id
+    assert [f["reason"] for f in sink.terminals()] == [""], "no second terminal for the stale run"
+
+
+async def test_the_readmit_bound_gives_up_with_BUSY(store, clock):
+    """The bound itself (`engine.py:777`, `791`). A session whose slot is
+    re-filled by a lower-priority run after every abort is the pathological
+    case the 8 exists for: `submit` gives up and answers BUSY rather than
+    spinning, and it says so on the operator's log."""
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, _ = make_engine(store, gateway, clock)
+    session = engine._session("reachy")
+
+    aborts = 0
+    real_abort = engine.abort
+
+    async def refilling_abort(*args, **kwargs):
+        nonlocal aborts
+        aborts += 1
+        ok = await real_abort(*args, **kwargs)
+        # another musing wins the freed slot before the re-admit takes the lock
+        session.active = Run(
+            run_id=f"rrefill{aborts:06d}",
+            session_id="reachy",
+            turn=proactive(),
+            generation=session.generation,
+            started_at=clock.now(),
+        )
+        return ok
+
+    await engine.submit(proactive())
+    await settle(engine)
+    engine.abort = refilling_abort  # type: ignore[method-assign]
+    run_id, admission = await engine.submit(Turn(text="hey reachy a real question"))
+
+    assert (run_id, admission) == (None, Admission.BUSY)
+    assert aborts == 8, "bounded to 8 re-admit attempts, then BUSY"
+
+
+async def test_a_run_held_for_first_audio_can_be_preempted(store, clock):
+    """`first_clause_hold` (task 11 Part F) parks decode between request 1 and
+    its continuation, waiting on audio that a musing nobody asked for may never
+    get. The hold is inside the drive task, so the abort cancels it: the run
+    ends `aborted`/`preempt`, request 2 is never opened, and the hold's ledger
+    row records that it was released -- a held run is preemptable, not stuck."""
+    progress = SpeechProgress()
+    registry = SpeechProgressRegistry()
+    registry.attach("reachy", progress)
+    gateway = ScriptedGateway(text("Sure, I can absolutely take care of all of that, and more."))
+    engine, sink = make_engine(
+        store,
+        gateway,
+        clock,
+        speech_progress=registry.get,
+        pacing=PacingConfig(mode="first_clause_hold", burst_tokens=40, hold_max_s=4.0),
+        max_tokens=40,
+    )
+    musing, _ = await engine.submit(proactive())
+    await settle(engine)
+    assert sink.terminals() == [], "still held: no terminal, and no continuation"
+    assert len(gateway.requests) == 1
+    assert progress.first_audio_sent is False
+
+    question, admission = await engine.submit(Turn(text="hey reachy a real question"))
+    await settle(engine)
+
+    assert admission is Admission.PREEMPT
+    held = [f for f in sink.terminals() if f["run_id"] == musing]
+    assert held == [
+        {"type": "run_state", "run_id": musing, "state": "aborted", "reason": "preempt"}
+    ]
+    assert engine.active_run_id("reachy") == question
+    pacing_rows = [
+        row["json"]
+        for row in store.query("ledger", where={"source": "gateway"}, order="id asc")
+        if row["json"].get("event") == "decode_pacing"
+    ]
+    assert [r["run_id"] for r in pacing_rows] == [musing], "one row, for the held run"
+    assert pacing_rows[0]["requests"] == 1, "request 2 was never opened"
+    assert pacing_rows[0]["hold_release"], "the hold recorded why it ended"
 
 
 # --------------------------------------------------------------------------

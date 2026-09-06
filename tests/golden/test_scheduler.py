@@ -6,6 +6,12 @@ Ported from RRRobot `brain/tests/golden/test_scheduler.py` at commit
 Disposition of the source file: 15 tests -- 10 carried, 1 carried-failing,
 3 re-derived, 1 dropped. Full mapping in `bench/13/golden/dispositions.tsv`.
 
+Part C fixes, 2026-09-06: the one carried-failing test in this file now
+PASSES -- a sync handler that raises is caught in `_run_capped` and becomes
+the row, exactly as an async one does (ruling 3). The assertion is untouched
+and the disposition line above is the port's record. See
+`docs/results/13-console-and-golden-tests.md`, "Part C fixes (rulings 1-5)".
+
 Two things moved, and both are named in the plan rather than invented here.
 
 *The registry.* `REWRITE-PLAN.md` 6.4 puts the engine scripts in the mind
@@ -280,21 +286,6 @@ async def test_run_job_failure_records_error(store):
     assert sched.ledger.row("boom").last_status == ERROR
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "CARRIED-FAILING (found by the port). `Scheduler.run_job`'s own docstring, "
-        "`brain/scheduler/scheduler.py:239-240`, carries RRRobot `scheduler.py:210-243` "
-        "verbatim: 'It never raises for a job that failed: the failure is the row.' "
-        "`_run_capped` (`brain/scheduler/scheduler.py:310`) calls `result = handler()` "
-        "OUTSIDE any try, so a SYNCHRONOUS handler that raises propagates out of `run_job`. "
-        "`Handler` is declared to allow exactly that -- `brain/scheduler/scheduler.py:62-64`, "
-        "'may be sync or async' -- and `ledger.start` has already written "
-        "`last_status='running'`, which `should_catch_up` then reads as killed-mid-run and "
-        "refuses the job's catch-up forever (the ops-6 failure mode of "
-        "`docs/rules/brain-core.md` section 10). An async handler is unaffected."
-    ),
-)
 async def test_run_job_failure_of_a_sync_handler_records_error(store):
     """CARRIED from `test_scheduler.py::test_run_job_shell_failure_records_error`,
     with the handler synchronous -- the second shape `Handler` allows."""

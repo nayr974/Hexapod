@@ -176,9 +176,27 @@ BARE_CUE_WORDS: tuple[str, ...] = (
 #: `prompts/AGENTS.md`, "How a wake turn works": a wake turn answers with
 #: `SAY: <the words to speak>` and "only what follows `SAY:` reaches the
 #: speaker"; the old Pi consumed the prefix. The smoke saw a literal `SAY: `
-#: reach TTS. Anchored at the head, and uppercase, so an ordinary "I'll say:
-#: this" mid-sentence is untouched.
-SAY_PREFIX_RE = re.compile(r"^[ \t\r\n]*(SAY[ \t]*:)[ \t]*")
+#: reach TTS. Anchored at the head, so an ordinary "I'll say: this"
+#: mid-sentence is untouched.
+#:
+#: CASE-INSENSITIVE since 2026-09-06 (task 13 Part C ruling 4), which is a
+#: deliberate change and is recorded as one in `docs/rules/brain-core.md`
+#: section 4. It was uppercase-only, and the head-hold classifier that decides
+#: whether the same cue is HELD folds case (`turn/gates.py:936-948`), so the
+#: two disagreed: a lowercase `say:` was held as a possible decline and then
+#: spoken verbatim. RRRobot had one behaviour --
+#: `_LEADING_SAY_RE = re.compile(r"(?i)^say[ \t]*:[ \t]*")`,
+#: `brain/reachyd/turn/engine.py:119` -- and this restores it. The old
+#: argument for the asymmetry was that "a false positive eats a word"; the
+#: anchor is what bounds that, and a reply that opens with the literal
+#: characters "say:" is the cue, not a sentence.
+#:
+#: It is the only head-anchored cue this file strips. The other case rule in
+#: the file is `_STRIP_RE`'s: the bare-cue branch already folds case
+#: (`(?i:...)`), and the `[LOOK:...]`/`[STOP]` ACTION grammar stays
+#: case-sensitive as carried -- those are executed, not spoken, and are
+#: unchanged by this.
+SAY_PREFIX_RE = re.compile(r"^[ \t\r\n]*(SAY[ \t]*:)[ \t]*", re.IGNORECASE)
 
 #: `ACTION_TAG_RE` with the bare cues appended, in one pass, so a cue and a
 #: tag in the same chunk are removed in the order they appear.

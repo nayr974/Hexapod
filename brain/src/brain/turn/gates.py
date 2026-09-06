@@ -934,10 +934,13 @@ LEADING_TAGS_RE = re.compile(r"^(?:\[[^\]]*\]\s*)+")
 #: horizontal space, a colon -- and a test asserts the two agree on the bytes
 #: Part F caught, because two spellings of "the persona's cue" drifting apart
 #: is how the head hold and the speaker came to disagree in the first place.
-#: It is matched case-insensitively HERE and not there: the speaker's stripper
-#: decides what is spoken, where a false positive eats a word, and this
-#: classifier only decides what is held, where a false negative is the token
-#: read aloud. `contains_sentinel`, the decision one method later, has been
+#: It is matched case-insensitively, and since 2026-09-06 (task 13 Part C
+#: ruling 4) so is `emotion_tags.SAY_PREFIX_RE`: one cue, one behaviour. The
+#: asymmetry this comment used to record -- the classifier folding case and
+#: the stripper not, "because a false positive eats a word" -- meant a
+#: lowercase `say:` was held here as a possible decline and then spoken
+#: verbatim by the stripper. `docs/rules/brain-core.md` section 4 records the
+#: change. `contains_sentinel`, the decision one method later, has been
 #: case-insensitive since it was carried.
 #: `_LEAD_PIECE_RE` is one leading piece -- an action tag, the cue, or the
 #: quoting/emphasis the model wraps a bare token in (``` `SAY: STAY_SILENT` ```

@@ -439,6 +439,86 @@ async def test_a_job_under_its_cap_is_not_cancelled(store):
 
 
 # --------------------------------------------------------------------------
+# a handler that raises, sync or async (task 13 Part C ruling 3)
+# --------------------------------------------------------------------------
+#
+# `run_job`'s contract is RRRobot's `scheduler.py:210-243`, carried into the
+# docstring: "It never raises for a job that failed: the failure is the row."
+# `Handler` allows a sync callable as well as a coroutine function
+# (`scheduler.py:62-64`), and `_run_capped` called the sync one outside the
+# try -- so the raise escaped `run_job`, `ledger.start`'s `running` row was
+# never closed, and `should_catch_up` read that forever as killed mid-run.
+# The golden carry is
+# `tests/golden/test_scheduler.py::test_run_job_failure_of_a_sync_handler_records_error`.
+
+
+def _boom_spec(name: str) -> JobSpec:
+    """A coalescing job on the 04:00 boundary, so `should_catch_up` applies."""
+    return JobSpec(
+        name=name,
+        kind="internal",
+        handler=name,
+        cron="0 4 * * *",
+        misfire="coalesce",
+    )
+
+
+@pytest.mark.parametrize("shape", ["sync", "async"])
+async def test_a_handler_that_raises_is_the_row_whichever_shape_it_is(store, shape):
+    """Both shapes of `Handler`, one behaviour: `run_job` returns `error` with
+    the exception on it and does not raise."""
+
+    def sync_boom() -> None:
+        raise RuntimeError("boom")
+
+    async def async_boom() -> None:
+        raise RuntimeError("boom")
+
+    time = FakeTime(at("2026-09-07 09:12"))
+    spec = _boom_spec(f"boom_{shape}")
+    handler = sync_boom if shape == "sync" else async_boom
+    sched = scheduler_from_specs(store, time, [spec], {spec.name: handler})
+
+    result = await sched.run_job(spec)
+
+    assert result.status == "error"
+    assert result.detail == "RuntimeError: boom"
+    assert row(store, spec.name)["last_status"] == "error"
+    assert row(store, spec.name)["running_pid"] is None
+    assert events(store, spec.name)[-1] == "error"
+    assert sched.running == frozenset(), "the one-instance latch was released"
+
+
+async def test_a_sync_handler_that_raises_does_not_wedge_the_catch_up(store):
+    """The ops-6 failure mode (`docs/rules/brain-core.md` section 10). The row
+    left `running` is what `should_catch_up` calls killed mid-run and refuses
+    from then on; a failure that closes its row is retried at the next missed
+    fire, exactly as an async failure is."""
+    time = FakeTime(at("2026-09-07 09:12"))
+    spec = _boom_spec("boom_sync_catchup")
+
+    def boom() -> None:
+        raise RuntimeError("boom")
+
+    sched = scheduler_from_specs(store, time, [spec], {spec.name: boom})
+    await sched.run_job(spec)
+
+    assert row(store, spec.name)["last_status"] == "error", "not left `running`"
+    do, why = sched.should_catch_up(spec, time.now())
+    assert not do and "killed mid-run (error)" in why, (
+        "the failure is read as a failure, not as an orphan of an unknown status"
+    )
+
+    # and the next day's fire is missed cleanly on top of it: the ledger is
+    # readable, which is the whole point of closing the row.
+    tomorrow = at("2026-09-08 09:12")
+    sched.ledger.start(spec.name, at("2026-09-08 04:00"))
+    sched.ledger.end(spec.name, "success", at("2026-09-08 04:00"))
+    do2, why2 = sched.should_catch_up(spec, tomorrow)
+    assert not do2 and "already ran" in why2
+
+
+# --------------------------------------------------------------------------
 # the `jobs` table (Part E: every start/end/skip/misfire recorded)
 # --------------------------------------------------------------------------
 

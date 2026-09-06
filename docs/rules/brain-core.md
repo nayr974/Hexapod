@@ -27,7 +27,7 @@ re-measure or re-decide the value on the GX10), **drop** (do not carry).
 | `QUEUE_COALESCE_MAX_CHARS` | 800 | `engine.py:42` | see above | re-derive |
 | `QUEUE_AGE_CAP_S` | 30.0 s | `engine.py:41`; applied at `741` (coalesce eligibility) and `1521` (promotion) | design doc line 756 (2026-06-08): "The age cap prevents a turn the user has long since talked past from firing late"; source cited as "spec §4.2" | verbatim |
 | Age-cap drop is a terminal frame | dropped queued turn gets `start_run` + `end_run(ABORTED)` + `run_state aborted, reason queue-age-cap` | `engine.py:1525-1532` | design doc line 756: "broadcast the terminal so any web client tracking it cleans up" | verbatim |
-| Preempt | higher priority than active aborts it (`reason=preempt`) and re-admits; bounded to 8 re-admit attempts, then BUSY | `engine.py:738-739`, `777-791` | comment `engine.py:777`: "bounded re-admit after each preempt" | verbatim |
+| Preempt | higher priority than active aborts it (`reason=preempt`) and re-admits; bounded to 8 re-admit attempts, then BUSY | `engine.py:738-739`, `777-791` | comment `engine.py:777`: "bounded re-admit after each preempt" | verbatim; **ported 2026-09-06** (task 13 Part C ruling 1) — `brain/src/brain/turn/engine.py` `submit` decides under the admission lock and aborts outside it, `PREEMPT_REASON = "preempt"`, `PREEMPT_READMIT_ATTEMPTS = 8`. It was missing from slice 1 and slice 2: a voice turn arriving during a proactive musing was QUEUED behind it. Tests: `tests/golden/test_run_state_machine.py::test_real_user_turn_preempts_lower_priority_run` (the RRRobot carry) and `tests/rules/test_run_engine.py` section 4b |
 | BUSY | a priority < 100 turn colliding with any active run is dropped | `engine.py:748` | design doc line 754: "presence/inner-voice/proactive are best-effort glances; a 180–600 s subprocess pile-up is worse (spec §4.2)" | verbatim |
 | `RUN_STALL_DECAY_S` | 120.0 s | `engine.py:44`, `837-847` | `engine.py:44`: "force-ERROR a run with no provider event in this window"; design doc line 980-985: "server-side analogue of _REPLY_PHASE_DECAY_S (audio_coordinator.py:177)" | re-derive: see discrepancy D6, the code is a wall-clock cap from launch, not an inactivity timer |
 | Watchdog action | after the sleep, if not terminal, `abort(reason="stall-timeout")` (so the terminal is ABORTED, not ERROR) | `engine.py:844-846` | none | re-derive: comment says ERROR, code aborts |
@@ -97,6 +97,59 @@ Order and wiring: `engine.py:751-775` (`submit`). Voice-only: all three gates ru
 | Structured wakes hold everything | `WAKE_TRIGGERS` runs append all text to `run.full`; split at end on last `SAY:` | `engine.py:56-57`, `1251-1253`, `350-387` | `engine.py:52-55` | re-derive: plan 6.1 re-derives the inner voice; keep the "reasoning never reaches TTS" rule |
 | Fail-open speak set | `voice, web, presence, iv_proposal_deliver` speak a no-marker output; sentinel-anywhere still declines | `engine.py:1344-1346`, `371-372` | `engine.py:1339-1343`: "Review 2026-06-30, finding #3" | re-derive with the new wake design |
 | Silent turns replay as a marker | history/reseed shows `[stayed silent]`, never the draft | `brain/reachyd/turn/compaction.py:43-52` | "replaying that draft lets the resident misread its own unspoken prose as something it said — the confabulation seed" | verbatim |
+
+### Hexapod decisions on this section (task 13 Part C, 2026-09-06)
+
+Two things this brain settled that the table above does not say, both from the
+golden-test port (`docs/results/13-console-and-golden-tests.md`, Part C).
+
+**The `SAY:` cue is matched case-insensitively, everywhere. Deliberate change,
+2026-09-06.** The planning session's ruling, verbatim:
+
+> Document in brain-core section 4 as a deliberate change: `SAY:` is matched
+> case-insensitively for the head-hold and the tag strip both; make
+> `emotion_tags` fold case too so there is one behaviour.
+
+RRRobot had one behaviour and it was case-insensitive
+(`_LEADING_SAY_RE = re.compile(r"(?i)^say[ \t]*:[ \t]*")`,
+`brain/reachyd/turn/engine.py:119`). This brain had two: the head-hold
+classifier folded case (`brain/src/brain/turn/gates.py:936-948`) and the
+speaker's stripper did not (`brain/src/brain/context/emotion_tags.py:181`,
+`SAY_PREFIX_RE`), on the reasoning that "a false positive eats a word". The
+gap is the task 11 Part F failure in a second form: a lowercase `say:` was
+held as a possible decline and then spoken to the TTS verbatim.
+`SAY_PREFIX_RE` now carries `re.IGNORECASE`; the strip stays **anchored at the
+head**, which is what keeps "I'll say: nothing" intact, and it is the only
+head-anchored cue the file strips (the bare-cue branch of `_STRIP_RE` already
+folded case; the `[LOOK:…]`/`[STOP]` *action* grammar stays case-sensitive as
+carried, because those are executed, not spoken). Tests:
+`tests/golden/test_structural_silence.py::test_strip_say_prefix_is_case_insensitive`
+(the RRRobot carry) and `tests/rules/test_emotion_tags.py`
+(`..._whatever_its_case`, `..._and_the_head_hold_agree_on_case`).
+
+**The rule the wake split must bring with it: a trailing sentinel anywhere in
+the output suppresses the whole turn.** RRRobot's `_parse_wake_output`
+(`brain/reachyd/turn/engine.py:350-406`) returned `spoken == ""` whenever
+`_contains_sentinel(full)` — "the sentinel TOKEN anywhere in the output is an
+explicit DECLINE and wins over the fail-open rescue … so a presence/greeting
+wake never vocalizes the thought chain + token" (2026-06-18, Ryan's catch;
+2026-06-29, the prose-wrapped shape). This brain has no wake split, and the
+head-hold cannot cover it: `classify_head`
+(`brain/src/brain/turn/gates.py:998-1021`) reads the leading prose, answers
+`"no"`, and the hold releases on the first delta, so free reasoning followed by
+`STAY_SILENT` is spoken and persisted whole. The planning session's ruling,
+verbatim:
+
+> Inert until a wake trigger exists; record it as a rule the wake split must
+> bring with it, xfail stays.
+
+**So: whatever re-derives the inner voice (plan 6.1, Phase 3/4) carries this
+rule with it — a sentinel token anywhere in a wake's output is a decline, and
+it wins over the fail-open rescue.** It costs nothing today because no wake
+trigger fires in Phase 2, and it is live the moment one does. The failing
+assertion is kept executable rather than deleted:
+`tests/golden/test_structural_silence.py::test_a_trailing_sentinel_wake_decline_is_not_spoken`,
+`xfail(strict=True)`, whose reason string points here.
 
 ## 5. Persist, ack, stream, finalize
 

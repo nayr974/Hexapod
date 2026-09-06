@@ -112,6 +112,35 @@ def test_the_say_prefix_is_not_stripped_mid_sentence() -> None:
         assert parse_reply(text, head=True) == (text, [], [])
 
 
+def test_the_say_prefix_is_stripped_whatever_its_case() -> None:
+    """Task 13 Part C ruling 4, 2026-09-06, and a deliberate change:
+    `SAY_PREFIX_RE` folds case, so the stripper and the head-hold classifier
+    that holds the same cue (`brain/turn/gates.py:936-948`) are one behaviour.
+    RRRobot had one behaviour too --
+    `_LEADING_SAY_RE = re.compile(r"(?i)^say[ \t]*:[ \t]*")`,
+    `brain/reachyd/turn/engine.py:119` -- and this restores it. Before the
+    change a lowercase `say:` was HELD as a possible decline and then SPOKEN
+    verbatim, which is the task 11 Part F failure with a different cue.
+    """
+    for text in ("say:  Hi", "Say: Hi", "sAy : Hi", "SAY: Hi"):
+        speech, _, cues = parse_reply(text, head=True)
+        assert speech == "Hi", text
+        assert cues and cues[0].upper().startswith("SAY"), text
+
+
+def test_the_say_prefix_and_the_head_hold_agree_on_case() -> None:
+    """The pair that must not drift apart again: the classifier decides what is
+    held, the stripper decides what is spoken, and a cue one folds and the
+    other does not is a token read aloud. `docs/rules/brain-core.md` section 4
+    records the rule; this is the executable half of it."""
+    from brain.turn.gates import classify_head
+
+    for text in ("SAY: STAY_SILENT", "say: stay_silent", "Say: STAY_SILENT"):
+        assert classify_head(text) == "yes", text
+    assert parse_reply("say: Hey Ryan!", head=True)[0] == "Hey Ryan!"
+    assert classify_head("say: Hey Ryan!") == "no", "and neither one eats real speech"
+
+
 def test_the_say_prefix_needs_head_to_be_asked_for() -> None:
     """`head` is the REPLY's head, not the chunk's: a delta in the middle of a
     stream must not have its text eaten because it happens to start a line."""

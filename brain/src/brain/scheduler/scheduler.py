@@ -305,8 +305,23 @@ class Scheduler:
 
         Returns ``(status, detail, exit_code)``; the exit code is 124 and only
         124, for the cap (s10 line 208), because nothing here is a process.
+
+        A SYNCHRONOUS handler is caught here, and in the same shape as an
+        async one (task 13 Part C ruling 3). `Handler` allows both (`:62-64`)
+        and `run_job`'s contract is RRRobot's -- "It never raises for a job
+        that failed: the failure is the row" (`scheduler.py:210-243`) -- but
+        a sync handler raises during the CALL, before there is a future to
+        collect the exception from, so without this it escaped `run_job`, the
+        row was left `running` by `ledger.start`, and `should_catch_up` read
+        that as killed-mid-run and refused the job's catch-up from then on.
+        `Exception`, not `BaseException`: an outside cancel is `run_job`'s to
+        handle and is still the caller's to see.
         """
-        result = handler()
+        try:
+            result = handler()
+        except Exception as error:  # noqa: BLE001 -- the failure is the row
+            log.warning("job %s failed: %s", spec.name, error)
+            return ERROR, f"{type(error).__name__}: {error}", None
         if not inspect.isawaitable(result):
             return SUCCESS, "", None
 

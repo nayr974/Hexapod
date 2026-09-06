@@ -124,6 +124,24 @@ QUEUE_AGE_CAP_S = 30.0
 #: capped -- is verbatim.
 COALESCE_MAX_CHARS = 800
 COALESCE_JOIN = " / "
+#: `docs/rules/brain-core.md` section 1, "Preempt", verbatim: a turn whose
+#: priority is higher than the active run's aborts it and re-admits, "bounded
+#: to 8 re-admit attempts, then BUSY" (`engine.py:777`, the comment "bounded
+#: re-admit after each preempt"). The bound exists because a preempt frees the
+#: slot without claiming it: a third turn can win the re-admit race, and this
+#: is what stops that from spinning.
+PREEMPT_READMIT_ATTEMPTS = 8
+#: The `run_state` reason a preempted run's terminal frame carries. It is the
+#: string the frozen contract already enumerates -- `body-protocol-v1.md`
+#: section 3.1 ("a lower-priority autonomous run is aborted with reason
+#: `\"preempt\"` first"), 4.5's observed-values list and invariant 8 -- and the
+#: one `docs/rules/brain-core.md:30` carries as verbatim.
+PREEMPT_REASON = "preempt"
+#: The priority at or above which a turn is a real user turn and is queued
+#: rather than dropped on a collision (`engine.py:743-748`; the table is
+#: `states.PRIORITY`, where `voice` and `web` are the only 100s).
+USER_PRIORITY = 100
+
 #: REWRITE-PLAN 6.1 as corrected: 120 s **since the last provider event**.
 STALL_TIMEOUT_S = 120.0
 #: A spoken turn is not a nightly job; this is the interactive budget.
@@ -411,6 +429,18 @@ class RunEngine:
         run frames, so they carry no run id and they follow the ack, which is
         RRRobot's own order (`engine.py:756-759`, the stir broadcast is after
         the drop).
+
+        **Preempt** (`docs/rules/brain-core.md` section 1, verbatim; task 13
+        Part C ruling 1). A turn that out-ranks the active run does not queue
+        behind it: the active run is aborted with reason `preempt` through the
+        one abort path -- terminal `aborted`, one terminal frame, one `runs`
+        row, the Pi's late-delta filter dropping whatever was in flight -- and
+        the new turn is then re-admitted into the freed slot and reported as
+        `PREEMPT`. Equal or lower priority is the queue-and-coalesce path
+        below, unchanged. The abort happens OUTSIDE the admission lock, which
+        is both RRRobot's shape (`engine.py:777-791`, decide under the lock,
+        abort, re-admit) and a requirement here: `_finalize` ends in
+        `_promote`, which takes the same non-reentrant lock.
         """
         decision = await self._gate_decision(turn)
         if not decision.admit:
@@ -424,45 +454,87 @@ class RunEngine:
         if not decision.admit:
             return None, Admission.DROPPED
 
-        async with self._admit:
-            session = self._session(turn.session_id)
-            if session.active is None:
-                run = self._start_run(session, turn, decision)
-                session.task = self._spawn(self._drive(session, run), f"drive:{run.run_id}")
-                return run.run_id, Admission.RUN_NOW
+        preempted = False
+        for _ in range(PREEMPT_READMIT_ATTEMPTS):
+            async with self._admit:
+                session = self._session(turn.session_id)
+                active = session.active
+                if active is not None and active.finalized:
+                    # `engine.py:731-733`: "a terminal active is treated as
+                    # free". `_finalize` clears the slot itself with no await
+                    # between the latch and the clear, so this is belt and
+                    # braces -- and it is also what keeps the preempt branch
+                    # from picking a finalized run as its victim, which
+                    # `abort` would refuse (returning False) on every one of
+                    # the eight attempts.
+                    active = session.active = None
+                if active is None:
+                    run = self._start_run(session, turn, decision)
+                    session.task = self._spawn(self._drive(session, run), f"drive:{run.run_id}")
+                    # `engine.py:788-789`: RUN_NOW, unless a preempt got us
+                    # here -- the caller is told the run it displaced.
+                    return run.run_id, (Admission.PREEMPT if preempted else Admission.RUN_NOW)
 
-            if turn.priority < 100:
-                # `engine.py:748`: a low-priority turn colliding with an active
-                # run is dropped, never queued. `chat.send` is 100, so the body
-                # never sees this.
-                return None, Admission.BUSY
+                if turn.priority <= active.priority:
+                    return self._queue_locked(session, turn, decision)
 
-            if session.queued is None:
-                turn.enqueued_at = self.clock.now()
-                session.queued = turn
-                session.queued_decision = decision
-                session.queued_run_id = new_run_id()
-                return session.queued_run_id, Admission.QUEUED
+                # `engine.py:738-739`: PREEMPT returns the victim and does NOT
+                # claim the slot.
+                victim = active.run_id
 
-            age = self.clock.now() - session.queued.enqueued_at
-            if age <= self.queue_age_cap_s:
-                session.queued = self._coalesce(session.queued, turn)
-                # The incoming turn's ids win a coalesce (`_coalesce`), so its
-                # gate trace does too: the promoted run is answering the text
-                # that arrived last, under the room the gates saw last.
-                session.queued_decision = decision
-                return session.queued_run_id, Admission.COALESCED
+            preempted = True
+            # `promote=False` (`engine.py:783`): the queued turn must not take
+            # the slot in front of the turn that just preempted for it.
+            await self.abort(turn.session_id, victim, reason=PREEMPT_REASON, promote=False)
 
-            # The slot holds a turn the user has long since talked past. It is
-            # dropped by the age cap here rather than at promotion, so the new
-            # turn is not made to wait behind it; the terminal frame is the
-            # same one promotion would have sent (`engine.py:1521-1531`).
-            self._drop_by_age_cap(session)
+        # `engine.py:791`: lost too many preempt races.
+        log.warning(
+            "submit: %d preempt attempts on session %s did not free the slot",
+            PREEMPT_READMIT_ATTEMPTS,
+            turn.session_id,
+        )
+        return None, Admission.BUSY
+
+    def _queue_locked(
+        self, session: _Session, turn: Turn, decision: GateDecision
+    ) -> tuple[str | None, Admission]:
+        """The depth-1 queue, for a turn that did not out-rank the active run.
+
+        MUST be called under `self._admit` (as `_promote_locked` must), which
+        is what makes the slot's read-modify-write atomic.
+        """
+        if turn.priority < USER_PRIORITY:
+            # `engine.py:748`: a low-priority turn colliding with an active
+            # run is dropped, never queued. `chat.send` is 100, so the body
+            # never sees this.
+            return None, Admission.BUSY
+
+        if session.queued is None:
             turn.enqueued_at = self.clock.now()
             session.queued = turn
             session.queued_decision = decision
             session.queued_run_id = new_run_id()
             return session.queued_run_id, Admission.QUEUED
+
+        age = self.clock.now() - session.queued.enqueued_at
+        if age <= self.queue_age_cap_s:
+            session.queued = self._coalesce(session.queued, turn)
+            # The incoming turn's ids win a coalesce (`_coalesce`), so its
+            # gate trace does too: the promoted run is answering the text
+            # that arrived last, under the room the gates saw last.
+            session.queued_decision = decision
+            return session.queued_run_id, Admission.COALESCED
+
+        # The slot holds a turn the user has long since talked past. It is
+        # dropped by the age cap here rather than at promotion, so the new
+        # turn is not made to wait behind it; the terminal frame is the
+        # same one promotion would have sent (`engine.py:1521-1531`).
+        self._drop_by_age_cap(session)
+        turn.enqueued_at = self.clock.now()
+        session.queued = turn
+        session.queued_decision = decision
+        session.queued_run_id = new_run_id()
+        return session.queued_run_id, Admission.QUEUED
 
     async def _gate_decision(self, turn: Turn) -> GateDecision:
         """`Gate.decide`, sync or async, under the fail-open rule.
@@ -556,7 +628,12 @@ class RunEngine:
     # ----------------------------------------------------------------- abort
 
     async def abort(
-        self, session_id: str, run_id: str | None = None, reason: str = "user"
+        self,
+        session_id: str,
+        run_id: str | None = None,
+        reason: str = "user",
+        *,
+        promote: bool = True,
     ) -> bool:
         """`chat.abort`. Authoritative, idempotent, and the only reply is the
         terminal `run_state` of the run it ended.
@@ -566,6 +643,11 @@ class RunEngine:
         turn. A run id that is not this session's active, non-terminal run
         does nothing and sends nothing (contract 3.2, ambiguity 3: an abort
         naming a *queued* run is a silent no-op and that turn still runs).
+
+        `promote=False` is the preempt caller's (`engine.py:783`): `submit`
+        is about to re-admit the preempting turn into the slot this abort
+        frees, and a queued turn promoted here would take it first. Every
+        other caller wants the default.
 
         Steps 2 and 3 are swapped against the RRRobot order, and the reason is
         a language fact, not a change of rule: `stream.aclose()` on an async
@@ -595,7 +677,7 @@ class RunEngine:
         if stream is not None:
             with contextlib.suppress(Exception):
                 await stream.aclose()
-        await self._finalize(session, run, RunState.ABORTED, reason)
+        await self._finalize(session, run, RunState.ABORTED, reason, promote=promote)
         return True
 
     def on_robot_overflow(self, session_id: str, run_id: str | None = None) -> None:
@@ -645,13 +727,29 @@ class RunEngine:
         *,
         confidence: float = 1.0,
         bound_by: str = "robot",
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any] | None:
         """`chat.bind`: persist the vote, then broadcast `speaker_relabel`.
 
         Contract 3.4 and 4.10 (`engine.py:1534-1558`). `seq_floor` is "first
         store seq this binding applies to", so it is the next turn sequence
         this session will write.
+
+        A junk vote is a no-op and returns `None` (task 13 Part C ruling 2).
+        RRRobot's `accept_binding_vote` opens with the same guard --
+        `engine.py:1543`, `if not (session_id and speaker and label): return`
+        -- and it is the engine's, not the schema's: contract 3.4 forbids an
+        empty `label`, but the engine is the authority and an empty one here
+        would ERASE a standing binding and broadcast the erasure. Debug, not
+        warning: a diarizer that votes for nothing is noise, not an incident.
         """
+        if not (session_id and speaker and label):
+            log.debug(
+                "chat.bind ignored: session_id=%r speaker=%r label=%r",
+                session_id,
+                speaker,
+                label,
+            )
+            return None
         self.store.set(
             "speaker_bindings",
             speaker,
@@ -2079,13 +2177,23 @@ class RunEngine:
     # -------------------------------------------------------------- finalize
 
     async def _finalize(
-        self, session: _Session, run: Run, state: RunState, reason: str
+        self,
+        session: _Session,
+        run: Run,
+        state: RunState,
+        reason: str,
+        *,
+        promote: bool = True,
     ) -> None:
         """The single terminal chokepoint. Idempotent; exactly one frame.
 
         `engine.py:1430-1508` order: set the terminal state, persist the
         assistant row, close the `runs` row, free the slot, emit the terminal
         frame, promote the queued turn.
+
+        `promote=False` is the preempt path only (`abort`): the slot is being
+        freed *for* a turn `submit` is holding, so the queue must not be drained
+        into it here.
         """
         if run.finalized:
             return
@@ -2124,7 +2232,8 @@ class RunEngine:
         for frame in self._gate_terminal(run, state):
             self._emit_raw(session.session_id, frame)
         self._emit(session, run, frames.run_state(run.run_id, state.wire, reason), terminal=True)
-        await self._promote(session)
+        if promote:
+            await self._promote(session)
 
     def _gate_terminal(self, run: Run, state: RunState) -> Iterable[dict[str, Any]]:
         hook = getattr(self.gate, "on_terminal", None)

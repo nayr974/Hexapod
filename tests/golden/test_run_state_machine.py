@@ -9,6 +9,12 @@ Disposition of the source file: 29 tests -- 13 carried, 2 carried-failing,
 3 re-derived, 11 dropped. Every test below carries its own disposition line; the full mapping
 is `bench/13/golden/dispositions.tsv`.
 
+Part C fixes, 2026-09-06: the two carried-failing tests in this file now
+PASS. Preempt is implemented (ruling 1) and `bind_speaker` guards a junk vote
+(ruling 2); neither assertion was touched, and the disposition line above is
+left as the record of what the port found. The changes and their rules are
+`docs/results/13-console-and-golden-tests.md`, "Part C fixes (rulings 1-5)".
+
 The port is fixture-and-API only. RRRobot drove a `TurnEngine` with a
 `ScriptedProvider` yielding `TurnEvent`s into a `ClientHub`; this drives
 `brain.turn.RunEngine` with the scripted gateway, real `Store` and list sink
@@ -170,19 +176,6 @@ async def test_incremental_deltas_and_final(store, clock):
     assert log[1]["text"] == "[EMOTION:happy] Hello Ryan"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "CARRIED-FAILING. RRRobot `engine.py:1535-1559` (`accept_binding_vote`) guards the "
-        "vote -- `if not speaker or not label: return` -- so a junk vote is ignored and the "
-        "standing binding survives ("
-        "`brain/tests/golden/test_engine.py:114-117`). "
-        "`brain/turn/engine.py:640-664` (`bind_speaker`) has no such guard: it writes "
-        "`speaker_bindings[speaker] = {\"name\": label}` unconditionally, so "
-        "`bind_speaker(session, \"speaker_0\", \"\")` OVERWRITES the bound name with the "
-        "empty string and broadcasts a `speaker_relabel` for it."
-    ),
-)
 async def test_accept_binding_vote_persists_and_junk_votes_are_ignored(store, clock):
     """CARRIED from `test_engine.py::test_accept_binding_vote_persists_and_renders`.
 
@@ -452,18 +445,6 @@ async def test_abort_is_authoritative_no_post_abort_deltas(store, clock):
     assert engine._sessions["reachy"].active is None  # slot freed
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "CARRIED-FAILING. `docs/rules/brain-core.md` section 1, 'Preempt', port note "
-        "'verbatim': a higher-priority turn aborts the active run (reason=preempt) and "
-        "re-admits. `brain/turn/engine.py:402-465` (`submit`) has no preempt branch and "
-        "`Admission.PREEMPT` (`brain/turn/states.py:59`) is never returned by any code "
-        "path, so a voice turn arriving during a proactive run is QUEUED behind it "
-        "instead. RRRobot: `brain/reachyd/turn/engine.py:738-739`, `777-791`; "
-        "`brain/tests/golden/test_engine.py:407-421`."
-    ),
-)
 async def test_real_user_turn_preempts_lower_priority_run(store, clock):
     """CARRIED from `test_engine.py::test_real_user_turn_preempts_lower_priority_run`."""
     engine, _sink, gateway = make_engine(
