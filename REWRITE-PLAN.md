@@ -429,7 +429,22 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
 Re-derive differently:
 
 - Tool loop is always engine-driven (OpenAI-style function calling). Eight
-  iterations max. Tool errors are results, never exceptions.
+  iterations max. Tool errors are results, never exceptions. Task 12 added
+  four rules from the live tools. The rendered tool specs are part of the
+  stable prefix: the chat template puts them at the head of the system
+  message, so the registry is built before the prefix is aligned, and no
+  `tools` field is sent when the registry is empty, since the engine's
+  tool parser will otherwise invent a call. Slow tools are announced:
+  anything expected to take over a second (camera, deep_think, web) gets
+  the spoken placeholder before it runs, so the tool's time is never
+  silence. The camera runs on Tier B, the vision tier the plan gives the
+  scene gist, and only on request or a stale room block; Tier A vision is
+  reserved for an explicit detail request, since a Tier A look cost 7 to
+  14 s and the model called it unprompted on four of ten turns. deep_think
+  has its own wall cap (180 s) and thinking budget (1,200 tokens) as knobs,
+  uses the engine's native thinking budget, and on the cap asks once
+  without thinking for an answer from what it has; the inactivity watchdog
+  counts reasoning deltas and ticks while a tool runs.
 - The first spoken sentence is short. Task 05 measured end of prompt to
   first audio at 2.7 to 3.3 s, of which the engine was 0.4 to 1.1 s and the
   rest was Tier A producing the first complete sentence at 7 to 10 tok/s.
