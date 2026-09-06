@@ -34,6 +34,7 @@ from __future__ import annotations
 import datetime as _dt
 import logging
 import os
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -94,9 +95,15 @@ def _parse(value: Any) -> _dt.datetime | None:
 class JobLedger:
     """Reads and writes one job's row, and appends the run history."""
 
-    def __init__(self, store: Any, *, history: bool = True) -> None:
+    def __init__(self, store: Any, *, history: bool = True,
+                 quiet: Iterable[str] = ()) -> None:
         self.store = store
         self.history = history
+        #: Task 12 Part D: jobs whose runs keep their `jobs` row and write no
+        #: `ledger` history. `JobSpec.quiet` says which; the integration
+        #: probes are the reason (a 10 s probe times three integrations, on a
+        #: table the contract never prunes).
+        self.quiet: set[str] = set(quiet)
 
     # ------------------------------------------------------------- reading
 
@@ -216,7 +223,7 @@ class JobLedger:
         exit_code: int | None,
         ms: float | None = None,
     ) -> None:
-        if not self.history:
+        if not self.history or name in self.quiet:
             return
         payload = {
             "job": name,

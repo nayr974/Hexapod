@@ -174,6 +174,37 @@ is the solo bypass, when the row is missing or older than that.
 | `ts` | string | yes | UTC ISO 8601 of the write; the decay from then to boot is applied on load. |
 | `depth` | number | no | the derived rest depth, written for the console; recomputed from `w` on load. |
 
+### `state.integration.<name>` rows (task 12 Part D)
+
+One row per integration, keyed `integration.` plus the module's name --
+`integration.home_assistant`, `integration.roon`, `integration.briefing`.
+Writer `brain.integrations`, which is its **sole** writer. `REWRITE-PLAN.md`
+6.1: "a status row the console and the self block can read."
+
+| key | type | required | meaning |
+|---|---|---|---|
+| `name` | string | yes | the integration's own name; the key without the prefix. |
+| `reachable` | boolean | yes | what the last probe found. The tool family is registered while this is true and withdrawn when it goes false. |
+| `since` | string | yes | UTC ISO 8601 with milliseconds: when `reachable` last **changed**, not when it was last probed. |
+| `last_error` | string or null | yes | why the last probe failed, or `null`. Never contains a token, a URL query or URL userinfo: `brain.integrations.base.sanitize_error` strips all three and caps the text at 200 characters, on the way *into* the row. `null` with `reachable: false` is an absence rather than a failure — the briefing with no sources configured. |
+| `detail` | string | yes | one line for the console: what answered, or what is missing. Sanitised the same way. |
+| `line` | string | yes | the sentence the Self block prints while this is unreachable ("Music control is unavailable: the Roon core is not answering."). It lives on the row so the block and the rendered `SELF.md` need no knowledge of what an integration is; the wording belongs to the integration's own module. |
+| `family` | string or null | yes | the tool family this integration owns, or `null` when it owns none this slice (`briefing`, and any integration with no credentials). |
+
+**The row is written only when it changes.** A reachable integration is probed
+every 10 s (the backoff floor), and a write per probe would fire the rendered
+view hook six times a minute per integration and would make `since` mean "the
+last probe". So `updated_at` is the last time any field changed and `since` is
+the last time `reachable` did. Liveness of the *probe* is the `jobs` row of
+`integration_<name>`, not this row.
+
+`ledger` carries one row per **transition**, `source = "integration"` (the
+value the schema already allows), with `integration`, `reachable`, `was`,
+`detail`, `last_error`, `family`, `probes` and `at`. Per transition and not per
+probe, because rule 2 below never prunes it. The `integration_*` probe jobs are
+declared `quiet` (`JobSpec.quiet`) for the same reason: they keep their `jobs`
+row and write no scheduler history.
+
 ## Rules
 
 1. The 04:00 reset is a boundary, not a delete (`REWRITE-PLAN.md` 6.1): it

@@ -68,6 +68,15 @@ class JobSpec:
     triggers: tuple[str, ...] = ()
     wall_cap_s: float = JOB_TIMEOUT_S
     cmd: str | None = None
+    #: Task 12 Part D. A quiet job keeps its `jobs` row -- what it is, when it
+    #: last ran, how it ended -- and writes **no** `ledger` history. It exists
+    #: for the integration probes: a reachable integration is probed every 10 s
+    #: (`brain/integrations/base.py`, the brief's backoff floor), and `ledger`
+    #: is never pruned (`docs/contracts/store.md` rule 2), so four rows a probe
+    #: would be a hundred thousand rows a day carrying no information. What
+    #: does reach the ledger from an integration is one row per *transition*,
+    #: written by `IntegrationRunner`.
+    quiet: bool = False
 
     @property
     def grace_s(self) -> float:
@@ -90,6 +99,25 @@ class JobsFile:
 
     def __post_init__(self) -> None:
         self.by_name.update({j.name: j for j in self.jobs})
+
+    def add(self, spec: JobSpec) -> None:
+        """Append a job that was not in the file. Task 12 Part D.
+
+        `jobs.yaml` is the registry of jobs that exist before anything is
+        configured; the integration probes exist only once
+        `brain.integrations.build_integrations` has read the credentials and
+        decided which integrations there are, and their interval is a backoff,
+        not a cron line. So they are added here at attach time rather than
+        declared in the file.
+
+        The dataclass is frozen because a loaded registry is a fact about a
+        file; `object.__setattr__` is the deliberate exception, and it is the
+        only mutation this class has.
+        """
+        if spec.name in self.by_name:
+            raise JobsError(f"job {spec.name!r} is already registered")
+        object.__setattr__(self, "jobs", (*self.jobs, spec))
+        self.by_name[spec.name] = spec
 
 
 def _spec(raw: dict[str, Any]) -> JobSpec:
@@ -124,6 +152,7 @@ def _spec(raw: dict[str, Any]) -> JobSpec:
         triggers=tuple(raw.get("triggers") or ()),
         wall_cap_s=float(raw.get("wall_cap_s", JOB_TIMEOUT_S)),
         cmd=raw.get("cmd"),
+        quiet=bool(raw.get("quiet", False)),
     )
 
 

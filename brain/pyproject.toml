@@ -4,9 +4,20 @@ version = "0.0.0"
 description = "Turn engine, context, tools, scheduler, store, voice gateway, integrations, nav bridge, console API."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    # ddgs: `web_search`, DuckDuckGo, NO KEY. `docs/rules/tools.md` section 7
+    # settles task 12 Part C.4's question -- RRRobot's `web.py` reads no key
+    # from anywhere and `brain/pyproject.toml:14` there says so in a comment.
+    # What the tool needs is outbound egress, not a secret, so it is a plain
+    # dependency and not an integration behind a probe.
+    "ddgs>=9.0",
     "fastapi>=0.141.1",
     "httpx>=0.28.1",
     "onnxruntime>=1.23",
+    # Pillow: the camera tool's 640 px downscale (DESIGN-SUMMARY.md:467,
+    # "Camera frames on demand, downscaled to 640 px"). Decoding the Pi's
+    # 1920x1080 JPEG and re-encoding it is the whole use; nothing else in the
+    # brain imports PIL.
+    "pillow>=11.0",
     "pydantic>=2.13.5",
     "pyyaml>=6.0.3",
     "sqlite-vec>=0.1.9",

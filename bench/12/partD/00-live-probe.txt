@@ -1,0 +1,44 @@
+# task 12 Part D live probe, 2026-09-06T15:38:39Z
+
+## the credentials file (stat only, never read into this output)
+  /home/ryan/.config/hexapod/integrations.env: FileNotFoundError (No such file or directory)
+  /home/ryan/.config/hexapod/brain.env: mode 600, 5285 bytes
+  /home/ryan/.config/hexapod/robot-secrets.env: mode 600, 236 bytes
+
+## config
+  BRAIN_INTEGRATIONS           = True
+  BRAIN_INTEGRATIONS_ENV       = ~/.config/hexapod/integrations.env
+  backoff                      = 10 .. 600 s
+  first probe after start      = 2 s
+  probe timeout                = 5 s
+
+## one probe each
+  home_assistant: reachable=False last_error='credentials absent' detail='HA_URL, HA_TOKEN missing from /home/ryan/.config/hexapod/integrations.env' next probe in 10 s (0.3 ms)
+  roon: reachable=False last_error='core address absent' detail='ROON_CORE missing from /home/ryan/.config/hexapod/integrations.env' next probe in 10 s (0.1 ms)
+  briefing: reachable=False last_error=None detail='no sources configured' next probe in 10 s (0.2 ms)
+
+## the state rows
+  state.integration.briefing  writer=brain.integrations
+    {"detail": "no sources configured", "family": null, "last_error": null, "line": "The news briefing is unavailable.", "name": "briefing", "reachable": false, "since": "2026-09-06T15:38:39.879Z"}
+  state.integration.home_assistant  writer=brain.integrations
+    {"detail": "HA_URL, HA_TOKEN missing from /home/ryan/.config/hexapod/integrations.env", "family": null, "last_error": "credentials absent", "line": "Home control is unavailable: no lights, switches or sensors.", "name": "home_assistant", "reachable": false, "since": "2026-09-06T15:38:39.879Z"}
+  state.integration.roon  writer=brain.integrations
+    {"detail": "ROON_CORE missing from /home/ryan/.config/hexapod/integrations.env", "family": null, "last_error": "core address absent", "line": "Music control is unavailable: the Roon core is not answering.", "name": "roon", "reachable": false, "since": "2026-09-06T15:38:39.879Z"}
+
+## the ledger rows (one per transition)
+  {"at": "2026-09-06T15:38:39.879Z", "detail": "HA_URL, HA_TOKEN missing from /home/ryan/.config/hexapod/integrations.env", "family": null, "integration": "home_assistant", "last_error": "credentials absent", "probes": 1, "reachable": false, "was": null}
+  {"at": "2026-09-06T15:38:39.879Z", "detail": "ROON_CORE missing from /home/ryan/.config/hexapod/integrations.env", "family": null, "integration": "roon", "last_error": "core address absent", "probes": 1, "reachable": false, "was": null}
+  {"at": "2026-09-06T15:38:39.879Z", "detail": "no sources configured", "family": null, "integration": "briefing", "last_error": null, "probes": 1, "reachable": false, "was": null}
+
+## the tool registry after the probes
+  families: ()
+  tools:    ()
+  specs:    None
+
+## the Self block those rows render to
+  ## Self (live)
+  Home control is unavailable: no lights, switches or sensors.
+  Music control is unavailable: the Roon core is not answering.
+  The news briefing is unavailable.
+
+# done 2026-09-06T15:38:39Z

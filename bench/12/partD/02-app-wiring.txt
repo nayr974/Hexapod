@@ -1,0 +1,126 @@
+# task 12 Part D app wiring, 2026-09-06T15:41:02Z
+INFO brain.app store: /tmp/hexapod-partD-app-uvxmhb0s/hexapod.db (schema version 4)
+INFO brain.gateway.embed embedder: BAAI/bge-small-en-v1.5 @ 5c38ec7c loaded in 0.512 s (2 threads, CPU provider)
+INFO brain.app embedder: BAAI/bge-small-en-v1.5 @ 5c38ec7c in process on CPU, loaded in 512 ms
+INFO httpx HTTP Request: GET http://127.0.0.1:8000/metrics "HTTP/1.1 200 OK"
+INFO brain.app prefix block: 1568 tokens (source metrics: http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label)
+INFO brain.app context: daily prelude for 2026-09-06, 104 tokens from 0 memory file(s)
+INFO brain.app context: prefix alignment disabled; 11141 tokens (approx)
+INFO brain.context.views views: SELF.md and ROOM.md render to /tmp/hexapod-partD-app-uvxmhb0s/views
+INFO brain.app gates: presence=shadow rest=shadow floor=shadow (wake names: Reggie, Reachy), silence hold on
+INFO brain.app tools: registry built, loop cap 8 iteration(s), default timeout 10 s
+INFO brain.tools.registry tools: family camera registered with 1 tool(s): camera
+INFO brain.tools.registry tools: family deep_think registered with 1 tool(s): deep_think
+INFO brain.tools.registry tools: family memory registered with 3 tool(s): remember_fact, mark_moment, note_curiosity
+INFO brain.tools.registry tools: family web registered with 2 tool(s): web_fetch, web_search
+INFO brain.tools.families tools: 4 core families registered (camera, deep_think, memory, web), 7 tool(s)
+INFO brain.app tools: 4 core families registered (camera, deep_think, memory, web), 7 tool(s): camera, deep_think, mark_moment, note_curiosity, remember_fact, web_fetch, web_search
+INFO brain.integrations integrations: credentials absent (/home/ryan/.config/hexapod/integrations.env does not exist) (no file): HA_URL=absent HA_TOKEN=absent ROON_CORE=absent BRIEFING_SOURCES=absent
+INFO brain.integrations.briefing integrations: briefing with 0 source(s)
+INFO brain.app integrations: 3 built (home_assistant, roon, briefing); probes arm on the scheduler
+INFO brain.app turn: decode_pacing=off
+INFO brain.app boot reconcile: 0 non-terminal run(s) closed as error
+INFO brain.app voice: gateway disabled (BRAIN_VOICE_ENABLED=0)
+
+## /health tools
+{
+  "count": 7,
+  "families": [
+    "camera",
+    "deep_think",
+    "memory",
+    "web"
+  ],
+  "core_families": [
+    "camera",
+    "deep_think",
+    "memory",
+    "web"
+  ],
+  "names": [
+    "camera",
+    "deep_think",
+    "mark_moment",
+    "note_curiosity",
+    "remember_fact",
+    "web_fetch",
+    "web_search"
+  ],
+  "max_iterations": 8
+}
+
+## /health integrations (before the first probe)
+{
+  "credentials": {
+    "path": "/home/ryan/.config/hexapod/integrations.env",
+    "exists": false,
+    "mode": null,
+    "keys": {
+      "HA_URL": false,
+      "HA_TOKEN": false,
+      "ROON_CORE": false,
+      "BRIEFING_SOURCES": false
+    }
+  },
+  "integrations": [
+    {
+      "name": "home_assistant",
+      "reachable": null,
+      "detail": "",
+      "since": null,
+      "last_error": null,
+      "family": null,
+      "registered": false,
+      "probes": 0,
+      "failures": 0,
+      "next_probe_s": 10.0
+    },
+    {
+      "name": "roon",
+      "reachable": null,
+      "detail": "",
+      "since": null,
+      "last_error": null,
+      "family": null,
+      "registered": false,
+      "probes": 0,
+      "failures": 0,
+      "next_probe_s": 10.0
+    },
+    {
+      "name": "briefing",
+      "reachable": null,
+      "detail": "",
+      "since": null,
+      "last_error": null,
+      "family": null,
+      "registered": false,
+      "probes": 0,
+      "failures": 0,
+      "next_probe_s": 10.0
+    }
+  ]
+}
+INFO brain.scheduler job integration_home_assistant added at runtime (armed for +2.0s)
+INFO brain.scheduler job integration_roon added at runtime (armed for +2.5s)
+INFO brain.scheduler job integration_briefing added at runtime (armed for +3.0s)
+INFO brain.scheduler job briefing_fetch added at runtime (17 */3 * * *)
+INFO brain.integrations integrations: 3 probe job(s) armed on the scheduler (integration_home_assistant, integration_roon, integration_briefing, briefing_fetch); first probe in 2.0 s, backoff 10-600 s
+INFO brain.scheduler scheduler started: 6 job(s), tz=America/Vancouver, next {'integration_home_assistant': '2026-09-06T08:41-07:00', 'integration_roon': '2026-09-06T08:41-07:00', 'integration_briefing': '2026-09-06T08:41-07:00', 'briefing_fetch': '2026-09-06T09:17-07:00', 'boundary_0400': '2026-09-07T04:00-07:00'}
+INFO brain.scheduler boot catch-up: boundary_0400 (never run; missed 2026-09-06 04:00)
+INFO brain.scheduler 04:00 boundary: {'at': '2026-09-06T15:41:02.824Z', 'service_day': '2026-09-06', 'session_id': '2026-09-06', 'previous_session_id': 'reachy', 'boundary_seq': 0}
+INFO brain.scheduler job boundary_0400 success in 0 ms (boot catch-up)
+
+## scheduler jobs
+  boundary_0400: schedule=0 4 * * * misfire=coalesce quiet=False cap=60.0s next=2026-09-07T04:00:00-07:00
+  prefix_rewarm: schedule=None misfire=skip quiet=False cap=120.0s next=None
+  integration_home_assistant: schedule=None misfire=skip quiet=True cap=20.0s next=2026-09-06T08:41:04.823631-07:00
+  integration_roon: schedule=None misfire=skip quiet=True cap=20.0s next=2026-09-06T08:41:05.323917-07:00
+  integration_briefing: schedule=None misfire=skip quiet=True cap=20.0s next=2026-09-06T08:41:05.823974-07:00
+  briefing_fetch: schedule=17 */3 * * * misfire=skip quiet=False cap=120.0s next=2026-09-06T09:17:00-07:00
+INFO brain.context.prelude prelude: alignment disabled; the prefix is not re-padded
+INFO brain.context.prelude prelude: changed for 2026-09-06 -- prelude 104 -> 104 tokens, prefix 11141 -> 11141 (+0 -> +0 padding)
+INFO brain.scheduler scheduler stopped
+INFO brain.app brain stopped
+
+# done 2026-09-06T15:41:02Z

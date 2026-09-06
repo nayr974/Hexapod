@@ -1,0 +1,14 @@
+# camera: one live frame from the Pi, described by Tier A, 2026-09-06T15:39:01+00:00
+# ddgs 9.16.0, pillow 12.3.0, httpx 0.28.1
+
+url                http://10.0.0.43:8765/camera/latest.jpg
+fetched            242401 bytes in 54.0 ms
+downscaled         1920x1080 -> 640x360, 242401 -> 57639 bytes in 27.6 ms
+data url           76875 chars
+tool               camera, timeout_s=19.0, read_only=True
+tool call          9483.0 ms end to end (fetch + downscale + Tier A)
+ledger             ts=2026-09-06T15:39:10.743+00:00 method=complete tier=a priority=0 deadline_s=12.0 ttft_ms=9408.198 total_ms=9408.249 prompt_tokens=306 cached_tokens=0 completion_tokens=101 finish_reason=stop tags={'tool': 'camera'}
+
+ok                 True
+frame              1920x1080 -> 640x360, 242401 -> 57639 bytes, fetch 41 ms, downscale 32 ms, look 9408 ms
+description        A black office chair sits in the foreground to the left, with the top of a can resting on the edge of a wooden desk in front of it. Behind the desk, two large black bookcases are packed with rows of vinyl records, flanking a central cabinet holding a turntable. A beige carpet covers the floor, where a tangle of black cables lies near the right bookcase, and three framed pictures hang on the white wall to the far right, all lit by bright overhead light.

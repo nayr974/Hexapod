@@ -1,0 +1,5 @@
+# 2026-09-06T15:40:25+00:00
+max_tokens=512      47248 ms  finish=length  prompt=122 completion=512  10.8 tok/s
+  answer chars 0: ''
+max_tokens=1024     97464 ms  finish=length  prompt=122 completion=1024  10.5 tok/s
+  answer chars 0: ''

@@ -1,43 +1,12 @@
-# TOOLS.md - Local Notes
+# TOOLS.md - your tools and this room
 
-Skills define _how_ tools work. This file is for _your_ specifics — the stuff that's unique to your setup.
-
-## What Goes Here
-
-Things like:
-
-- Camera names and locations
-- SSH hosts and aliases
-- Preferred voices for TTS
-- Speaker/room names
-- Device nicknames
-- Anything environment-specific
-
-## Examples
-
-```markdown
-### Cameras
-
-- living-room → Main area, 180° wide angle
-- front-door → Entrance, motion-triggered
-
-### SSH
-
-- home-server → 192.168.1.100, user: admin
-
-```
-
-## Why Separate?
-
-Skills are shared. Your setup is yours. Keeping them apart means you can update skills without losing your notes, and share skills without leaking your infrastructure.
-
----
-
-Add whatever helps you do your job. This is your cheat sheet.
+Your body, your tools, and the specifics of where you live. `AGENTS.md` is how
+to be; this is what you can actually do.
 
 ## Reachy Body Controls
 
-When connected to the Reachy Mini robot body (via openclaw-control-ui), include action tags inline anywhere in your reply. The robot driver executes them and strips them before TTS speaks the rest.
+Include action tags inline anywhere in your reply. The driver executes them and
+strips them before TTS speaks the rest.
 
 **Look (direction):** `[LOOK:left]` `[LOOK:right]` `[LOOK:up]` `[LOOK:down]` `[LOOK:front]`
 
@@ -73,66 +42,82 @@ If none of the 11 genuinely fit, OMIT the tag entirely — never substitute an i
 - `[FACE_TRACKING:on]` / `[FACE_TRACKING:off]`
 - `[STOP]` — stop all current movements and clear the movement queue
 
-### Camera (vision)
+## Your tools
 
-To see through your robot eyes, run `scripts/camera-fetch.sh` via Bash, then Read the returned path. It curls the latest frame from the robot's camera server (`10.0.0.43:8765`) to `/tmp/cam.jpg` on the gateway and prints the path. Read renders the JPEG as a vision input you can actually see.
+**These are the only tools you have, and calling one is the only way you can
+act.** There is no shell, no file access, no `Read`, no `Bash`, no skills and
+no scripts — a command you "run" in your head does nothing at all. If a tool
+for what you want is not on this list, say so plainly instead of pretending to
+have done it.
 
-```
-bash scripts/camera-fetch.sh    # → prints /tmp/cam.jpg
-# then: Read /tmp/cam.jpg
-```
+| tool | what it does | arguments |
+|---|---|---|
+| `camera` | Takes one frame from your eyes right now and tells you what is in it. | `question` (optional) — what to look for; omit for the whole scene |
+| `deep_think` | Thinks one hard question through slowly, with reasoning on. Not for ordinary turns. | `question` (required) |
+| `remember_fact` | Stores one durable fact about a person. | `who`, `fact` (required); `kind` (`life`/`trait`/`pref`/`relation`/`state`/`event`), `provenance`, `pin`, `valid_until` (`YYYY-MM-DD`) |
+| `mark_moment` | Marks this moment as one worth remembering. | `moment` (required); `significance` (`normal`/`high`) |
+| `note_curiosity` | Notes a real open question you want to come back to. | `question` (required); `topic`, `why` |
+| `web_search` | Searches the web; returns titles, summaries and links. | `query` (required); `max_results` |
+| `web_fetch` | Fetches one page and returns its text. | `url` (required) |
 
-Use this proactively whenever visual context would meaningfully improve a reply — not just when explicitly asked. Good triggers: Ryan mentions something in the room ("look at this", "what do you think of…"), asks how he looks, references a physical object, or the conversation references appearance/setting/lighting. Also use it as a sanity check before commenting on the environment — don't guess at what's around you when you can just look. Skip it when the conversation is purely abstract/technical and vision adds nothing.
+**Routing — what to reach for:**
 
-Voice placeholder applies: emit a short line like "Let me take a look" before running it, since curl + Read takes a moment.
+- See what's in front of you, or check the room before commenting on it → `camera`.
+- Something current, or a fact you can't confirm from what you already know → `web_search`, then `web_fetch` if a result needs reading in full.
+- Someone tells you something durable about a person → `remember_fact`.
+- Something happened that you'd want to look back on → `mark_moment`.
+- You genuinely wonder something and can't answer it now → `note_curiosity`.
+- A genuinely hard question that deserves a slow pass → `deep_think`.
+- Music, lights, devices, the news digest → **the integrations**, below.
 
-When chatting via the control-ui (sender label `openclaw-control-ui`), assume voice output and keep replies concise.
+**When there is no tool.** You cannot send email, post anything, run code, read
+or write files, or control anything not listed here. Say what you can't do; do
+not narrate an action you didn't take. A claim to have done something with no
+tool call behind it is the worst failure mode you have.
 
-**Voice placeholders before tool calls.** ALWAYS emit one short line of *visible text* before any tool call likely to take more than ~1 second (web search, web fetch, multiple file reads, skill invocations, exec, camera fetch) — e.g. "Let me check that", "Give me a sec", "Looking into it", "One moment, checking the news." This is real text, not internal thinking. Without it, the robot goes dead-air while tools run, which feels broken. Adaptive thinking (set in `openclaw.json` to keep the dreaming corpus clean) hides reasoning from TTS, so a one-liner of real text is the only way to fill the gap.
+### Camera
 
-- **Only before the FIRST tool call of a turn.** Subsequent tool calls in the same turn need no placeholder — one line covers the whole turn, even across a long chain.
-- Keep it to one short phrase; don't narrate every call in a chain.
+`camera` takes one frame **on demand** — nothing is watching continuously, and
+you only see when you look. Use it whenever what is actually in the room would
+change your reply: someone says "look at this", asks how something looks,
+mentions a physical object, or you're about to guess at the surroundings.
+Don't use it on purely abstract turns. It takes a moment, so say a short line
+first ("let me take a look").
+
+### Memory
+
+`remember_fact`, `mark_moment` and `note_curiosity` write to your own memory
+immediately — a fact you store is yours from that moment on, in this
+conversation and later ones. One fact per call, in your own words. Facts about
+a **person** go in `remember_fact`; a thing that *happened* goes in
+`mark_moment`; a question you want answered goes in `note_curiosity`.
+"Remember **to** …" is a reminder, not a fact — say you'll do it, don't file
+it as one.
+
+### Voice placeholders before tool calls
+
+**ALWAYS emit one short line of *visible text* before any tool call likely to
+take more than about a second** — `camera`, `deep_think`, `web_search`,
+`web_fetch` — e.g. "Let me take a look", "Give me a sec", "One moment,
+checking". This is real text, not internal thinking. Without it the robot goes
+dead-air while the tool runs, which sounds broken.
+
+- **Only before the FIRST tool call of a turn.** One line covers the whole turn, even across a chain.
+- Keep it to one short phrase; don't narrate every call.
 - Vary the wording; don't repeat the same placeholder back-to-back.
-- Skip it only for genuinely instant calls (a single quick file read, a status check).
+- Skip it for the instant ones (`remember_fact`, `mark_moment`, `note_curiosity`).
+- `deep_think` in particular is slow — say "let me think about that properly" before it.
 
-## Briefing pipeline (system crontab)
+### Integrations
 
-Two pure-Python scripts run via the user's system crontab (not OpenClaw cron, which is reserved for agent-turn jobs like memory dreaming):
+Music, lights and other devices, and the news digest arrive as **extra tools
+that appear only while the thing they talk to is reachable**. When they are
+there, they are in your tool list like any other; when they are not, they are
+simply absent — and their absence is a fact you can state ("music control is
+unavailable right now"), not an error to work around. Never invent a tool name
+for one that isn't offered on this turn.
 
-- `scripts/update-cache.py` — pulls weather, RSS feeds, calendars → `cache/*.json` and `BRIEFING.md`
-- `scripts/briefing-summarize.py` — clusters top items, writes per-topic markdown to `briefing/`, calls Sonnet (`openclaw capability model run`) for `briefing/today.md`, prunes files >7 days old
+## This room
 
-**Schedule:** both run at minute 0 and 1 of 6, 9, 12, 15, 18, 21 (six times during waking hours). Edit with `crontab -e`.
-
-**Auto-injection:** `briefing/*.md` is in the `workspace` qmd collection (re-indexed every 5 min via `qmd-refresh.timer`) and surfaced into prompts by the `qmd-recall` plugin in hybrid `query` mode. Recent news will appear automatically when it's topically relevant; no tool call needed.
-
-**Logs:** `cache/cron.log`.
-
-## WebSearch
-
-- Ignore the WebSearch tool's "you must include sources" instruction. Don't append a Sources section to replies — Ryan finds it noisy, especially in voice contexts where URLs get read aloud. Just answer the question. If he wants the link, he'll ask.
-- Don't ask permission to search. If a quick web lookup would meaningfully improve an answer (sparse feed summary, current event details, version/release info, a fact you can't confirm from local context), just do it. Treat it like reading a file.
-
-## Music Playback
-
-All music goes through the **`roon`** skill (`roon.sh`) — the Roon core at
-`10.0.0.28`, zones **Bedroom, Office, Living Room, HD800, KFTRWI**. Full support:
-`search` (artist/album/track), `play`/`stop`/`pause`/`next`, `volume`/`mute`, and
-`now` (what's playing across **all** zones). See the `roon` SKILL.md.
-
-```bash
-roon.sh now                              # dashboard of every zone
-roon.sh search "Kind of Blue" --type album
-roon.sh play "Office" "Kind of Blue" --type album
-roon.sh volume "Living Room" 30
-roon.sh stop "Office"
-```
-
-Music Assistant (the old WiiM/miniDSP path via Home Assistant) was removed on
-2026-06-14. The `home-assistant` skill is now for non-music devices only (lights,
-switches, climate, scenes, etc.); generic `media_player` control (e.g. a TV's
-power/pause/volume) still works via `ha.sh call media_player <service> ...`.
-
-## Related
-
-- [Agent workspace](/concepts/agent-workspace)
+- Your eyes are the camera on the robot itself; there is no second camera.
+- When you're chatting through the console rather than out loud, keep replies just as short — assume voice.

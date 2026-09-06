@@ -73,6 +73,13 @@ from . import __version__
 from .context.align import DEFAULT_TIER_A_LOG
 from .context.recall import DEADLINE_S as _RECALL_DEADLINE_S
 from .gateway_voice import VoiceConfig
+from .integrations import (
+    DEFAULT_INTEGRATIONS_ENV,
+    FIRST_PROBE_S,
+    MAX_INTERVAL_S,
+    MIN_INTERVAL_S,
+    PROBE_TIMEOUT_S,
+)
 from .tools import DEFAULT_TOOL_TIMEOUT_S, ToolRegistry
 from .turn.engine import MAX_TOOL_ITERATIONS
 from .turn.gates import GateConfig
@@ -221,12 +228,44 @@ class Config:
     #: `Tool` gets when it names none.
     tool_max_iterations: int = MAX_TOOL_ITERATIONS
     tool_timeout_s: float = DEFAULT_TOOL_TIMEOUT_S
+    #: Task 12 Part C: the four core families' own knobs
+    #: (`brain.tools.config.ToolsConfig.from_env`, every `BRAIN_TOOL_*` name it
+    #: declares). `None` when that module is not importable, which is the only
+    #: state in which this brain starts with no core families.
+    tools: Any = None
+    #: Task 12 Part D: the three integrations.
+    #: `BRAIN_INTEGRATIONS=0` builds none of them -- no probe job, no status
+    #: row, no family -- which is the pre-slice brain.
+    integrations: bool = True
+    #: `BRAIN_INTEGRATIONS_ENV`: the 600-mode file holding `HA_URL`,
+    #: `HA_TOKEN`, `ROON_CORE` and `BRIEFING_SOURCES`. Never printed; only the
+    #: key names and the words set/absent ever reach a log line.
+    integrations_env: str = DEFAULT_INTEGRATIONS_ENV
+    #: The probe backoff, `BRAIN_INTEGRATION_MIN_INTERVAL_S` /
+    #: `_MAX_INTERVAL_S`. The defaults are the brief's: "exponential backoff
+    #: between 10 s and 10 min ... reset to 10 s on success". A *reachable*
+    #: integration is therefore re-probed at the floor; raising the floor is
+    #: the knob for a house that does not want a request every ten seconds.
+    integration_min_interval_s: float = MIN_INTERVAL_S
+    integration_max_interval_s: float = MAX_INTERVAL_S
+    #: How long after the scheduler starts the first probe runs. Not inline at
+    #: start: "Integrations must not block startup."
+    integration_first_probe_s: float = FIRST_PROBE_S
+    integration_probe_timeout_s: float = PROBE_TIMEOUT_S
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> Config:
         env = dict(env if env is not None else os.environ)
         get = env.get
         from .store import DEFAULT_SOCKET_PATH
+
+        try:  # task 12 Part C; a brain whose tools package is older still starts
+            from .tools import ToolsConfig
+
+            tools: Any = ToolsConfig.from_env(env)
+        except ImportError:  # pragma: no cover - the pre-Part-C tree
+            log.warning("tools: brain.tools.config is not importable; no core families")
+            tools = None
 
         return cls(
             host=get("BRAIN_HOST", DEFAULT_HOST),
@@ -263,6 +302,21 @@ class Config:
             ),
             tool_timeout_s=max(
                 0.1, float(get("BRAIN_TOOL_TIMEOUT_S", str(DEFAULT_TOOL_TIMEOUT_S)))
+            ),
+            tools=tools,
+            integrations=_flag(get("BRAIN_INTEGRATIONS"), True),
+            integrations_env=get("BRAIN_INTEGRATIONS_ENV", DEFAULT_INTEGRATIONS_ENV),
+            integration_min_interval_s=max(
+                1.0, float(get("BRAIN_INTEGRATION_MIN_INTERVAL_S", str(MIN_INTERVAL_S)))
+            ),
+            integration_max_interval_s=max(
+                1.0, float(get("BRAIN_INTEGRATION_MAX_INTERVAL_S", str(MAX_INTERVAL_S)))
+            ),
+            integration_first_probe_s=max(
+                0.0, float(get("BRAIN_INTEGRATION_FIRST_PROBE_S", str(FIRST_PROBE_S)))
+            ),
+            integration_probe_timeout_s=max(
+                0.1, float(get("BRAIN_INTEGRATION_PROBE_TIMEOUT_S", str(PROBE_TIMEOUT_S)))
             ),
         )
 
@@ -345,6 +399,14 @@ class Brain:
         self.rewarm: Any = None
         #: Task 11 Part E: built and started on the lifespan, not in `start()`.
         self.scheduler: Any = None
+        #: Task 12 Part B/C: the tool registry, and the core families that were
+        #: registered onto it at start. The integration families are not here:
+        #: they come and go with their probes.
+        self.tools: Any = None
+        self.tool_families: list[str] = []
+        #: Task 12 Part D: the integration supervisor. Built in `start()`,
+        #: attached to the scheduler on the lifespan.
+        self.integrations: Any = None
         #: Task 10 Part A.3: `/health` reports `warming` until the synthetic
         #: turn on the aligned prefix has finished (or failed).
         self.ready = not config.prefix_warm
@@ -450,11 +512,38 @@ class Brain:
         # the request carries no `tools` field and the loop never runs.
         self.tools = ToolRegistry()
         log.info(
-            "tools: registry empty at start, loop cap %d iteration(s), default timeout %.3g s "
-            "(families arrive with their integrations)",
+            "tools: registry built, loop cap %d iteration(s), default timeout %.3g s",
             cfg.tool_max_iterations,
             cfg.tool_timeout_s,
         )
+        # Task 12 Part C: the four families that do not sit behind a probe --
+        # camera, deep_think, memory, web. Guarded, because a brain whose tools
+        # package predates Part C must still start: an empty registry renders no
+        # specs, the request carries no `tools` field, and the loop never runs.
+        try:
+            from .tools import register_core_families
+        except ImportError as exc:  # pragma: no cover - the pre-Part-C tree
+            log.warning("tools: no core families (%s)", exc)
+            self.tool_families = []
+        else:
+            self.tool_families = register_core_families(
+                self.tools, store=self.store, gateway=self.gateway, config=cfg
+            )
+            log.info(
+                "tools: %d core famil%s registered (%s), %d tool(s): %s",
+                len(self.tool_families),
+                "y" if len(self.tool_families) == 1 else "ies",
+                ", ".join(self.tool_families) or "-",
+                len(self.tools),
+                ", ".join(self.tools.names()) or "-",
+            )
+        # Task 12 Part D: the three integrations. Built here and probed on the
+        # scheduler, never here: `build_integrations` reads a credentials file
+        # and constructs objects, and contacts nothing
+        # (`brain/integrations/supervisor.py`). The families they own are
+        # registered by the first successful probe and withdrawn by the first
+        # failure, which is `REWRITE-PLAN.md:494-496`.
+        self.integrations = self._build_integrations()
         self.engine = RunEngine(
             store=self.store,
             gateway=self.gateway,
@@ -571,6 +660,12 @@ class Brain:
         if self.config.prefix_warm:
             self._warm_task = asyncio.create_task(self.warm_prefix(), name="prefix-warm")
         self.scheduler = build_brain_scheduler(self)
+        # Task 12 Part D: one probe job per integration, plus `briefing_fetch`,
+        # registered before the loop starts. `attach` arms them and probes
+        # nothing; the first probe lands a couple of seconds into the loop.
+        if self.integrations is not None:
+            with contextlib.suppress(Exception):
+                self.integrations.attach(self.scheduler)
         await self.scheduler.start()
         yield
         await self.scheduler.stop()
@@ -720,6 +815,39 @@ class Brain:
         self.embedder_info = info
         self.embedder = HashEmbedder()
         return self.embedder
+
+    # ------------------------------------------------- task 12 Part D
+    def _build_integrations(self) -> Any:
+        """The three integrations, built and not probed.
+
+        Nothing here opens a socket. `home_assistant` reads `HA_URL` and
+        `HA_TOKEN` out of `~/.config/hexapod/integrations.env` (600, never
+        printed) and, without them, is an integration whose probe is the
+        constant `credentials absent`; `roon` does the same for `ROON_CORE`;
+        `briefing` has an empty source list this slice and reports "no sources
+        configured", which is an absence and not an error.
+
+        A failure here is not worth a failed start: the brain answers the robot
+        without the house.
+        """
+        if not self.config.integrations:
+            log.info("integrations: disabled (BRAIN_INTEGRATIONS=0)")
+            return None
+        from .integrations import build_integrations
+
+        try:
+            supervisor = build_integrations(
+                registry=self.tools, store=self.store, config=self.config
+            )
+        except Exception as exc:  # noqa: BLE001 - never worth a failed start
+            log.warning("integrations: could not be built (%s)", exc, exc_info=True)
+            return None
+        log.info(
+            "integrations: %d built (%s); probes arm on the scheduler",
+            len(supervisor),
+            ", ".join(supervisor.names),
+        )
+        return supervisor
 
     def _align(self, tier_a_counter: Any) -> None:
         """Task 08 Part D.3: pad once at startup and log before and after."""
@@ -883,6 +1011,20 @@ class Brain:
             # `available: false` with `model: "hash"` means the snapshot is
             # missing and recall's vector leg is word-hashing, not retrieval.
             "recall": dict(self.embedder_info),
+            # Task 12 Part B/C/D: what the model can actually call right now.
+            # `families` is what is registered *at this moment*, so an
+            # integration that has just gone unreachable is visible here as its
+            # family disappearing, and `integrations` says why.
+            "tools": {
+                "count": len(self.tools) if self.tools is not None else 0,
+                "families": list(self.tools.families()) if self.tools is not None else [],
+                "core_families": list(self.tool_families),
+                "names": list(self.tools.names()) if self.tools is not None else [],
+                "max_iterations": self.config.tool_max_iterations,
+            },
+            "integrations": (
+                self.integrations.health() if self.integrations is not None else None
+            ),
             "views_dir": str(self.views.directory) if self.views else None,
             "voice": {
                 "path": self.config.voice.path if self.config.voice else None,
@@ -898,6 +1040,9 @@ class Brain:
         if self._stopped:
             return
         self._stopped = True
+        if self.integrations is not None:
+            with contextlib.suppress(Exception):
+                await self.integrations.aclose()
         if self.engine is not None:
             with contextlib.suppress(Exception):
                 await self.engine.aclose()

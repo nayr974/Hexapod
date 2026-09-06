@@ -1,0 +1,17 @@
+taken 2026-09-06T15:34:17+00:00
+resolved block   1568 tokens, source metrics
+
+per file (bytes, sha256[:16], tokens in the *prompt* form,
+          prompts/PROVENANCE.md's form)
+  SOUL.md           9313 B  5fc6029959ea3d09    2042
+  IDENTITY.md       4525 B  bde20ef6c1272579     981
+  USER.md           4561 B  847480bd8011fa92     991
+  AGENTS.md        26033 B  82f9aca3bacdc88a    6729
+  TOOLS.md          8854 B  f708edaf49c84f9b    2366
+  (sum)                                        13109
+
+block 1568
+  bootstrap        13137 -> 14112 tokens (+975 padding, 9 blocks, 941 filler words)
+  + prelude        13256 -> 15680 tokens (+2424 padding, 10 blocks)
+  prelude tokens   104 from 0 memory file(s)
+  /tokenize calls  8

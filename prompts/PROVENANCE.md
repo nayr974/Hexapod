@@ -25,6 +25,30 @@ They are copies, not a port: the tool names, the `SAY:` grammar and the
 re-derived with the tool registry and the voice path in later slices; what
 they cost in prefix tokens is real now, and that is what task 08 needs.
 
+### No longer verbatim (task 12 Part C, 2026-09-06)
+
+**Both files have diverged from `fae7481` and the sha256s above are the
+copies', not the files'.** Task 12 Part B found the cost of the copies: Tier A
+runs `--enable-auto-tool-choice --tool-call-parser qwen3_coder` on *every*
+request, and these two files advertise WebSearch, Bash, `Read`, skills and a
+row of engine CLIs that this brain does not have -- so a turn ended
+`finish_reason: "tool_calls"` with an invented `computer_use` call and no
+spoken reply (`bench/12/partB/02-finish-reason-tool-calls-probe.txt`). Part C
+rewrote `TOOLS.md` against the registry it registers and brought `AGENTS.md`'s
+**tool passages only** into line with it: every passage that named a tool, a
+CLI, a skill or a file-write path. The persona, the `SAY:` grammar, the eleven
+`[EMOTION:*]` values and the behavioural prose are untouched.
+
+| file | bytes | sha256 | tokens (prompt form) |
+|---|---|---|---|
+| `AGENTS.md` | 23,015 | `ade08194ba7534a5d74beb237ce1f34375db8717f62503ea6d05fa21f1b3529c` | 5,743 |
+| `TOOLS.md` | 8,194 | `9e985d17b17d69a3c1b4cb89cc77a31fb7896248bd023171273937cc05659715` | 2,202 |
+
+The five files now sum to 11,959 tokens in the prompt form (was 13,109), and
+the stable prefix falls from nine 1,568-token blocks to eight. Measured with
+the same `/tokenize` as the table above: `bench/12/partC/04-prefix-before.txt`
+and `05-prefix-after.txt`, and `docs/results/12-brain-slice-3.md` Part C.
+
 ## Placeholders (Ryan's files replace them)
 
 `SOUL.md`, `IDENTITY.md` and `USER.md` carry the robot's persona. They live in

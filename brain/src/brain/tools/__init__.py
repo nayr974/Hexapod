@@ -21,6 +21,21 @@ Layout:
                  OpenAI function definitions, the per-tool timeout, the
                  families integrations register and withdraw at runtime, and
                  the rule that an executor's failure is a result string.
+* `config.py`    `ToolsConfig`: every `BRAIN_*` knob the four families read,
+                 with the defaults and the reason each one has the value it
+                 has (task 12 Part C).
+* `families.py`  `register_core_families(registry, store=, gateway=,
+                 config=)`: the one wiring point, RRRobot's
+                 `build_registry` (`tools/__init__.py:16-25`) without the
+                 router. Returns the family names it registered.
+* `camera.py`    one frame on demand, downscaled to 640 px, described by
+                 Tier A; the tool returns the description.
+* `deep_think.py` one Tier A call with thinking on, priority 0, a deadline
+                 from a knob, behind the model's own spoken placeholder.
+* `memory.py`    `remember_fact`, `mark_moment`, `note_curiosity`: the
+                 model's three writes into the store.
+* `web.py`       `web_search` (ddgs, no key) and `web_fetch`, both
+                 read-only.
 
 The loop that consumes these lives in `brain.turn.engine` -- the plan makes it
 engine-driven (`REWRITE-PLAN.md:431-432`) and there is exactly one of it, which
@@ -29,6 +44,8 @@ is the first discrepancy `docs/rules/tools.md` records against RRRobot (T1).
 
 from __future__ import annotations
 
+from .config import CORE_FAMILIES, ToolsConfig
+from .families import build_core_families, register_core_families
 from .registry import (
     DEFAULT_FAMILY,
     DEFAULT_TOOL_TIMEOUT_S,
@@ -43,6 +60,7 @@ from .registry import (
 )
 
 __all__ = [
+    "CORE_FAMILIES",
     "DEFAULT_FAMILY",
     "DEFAULT_TOOL_TIMEOUT_S",
     "UNKNOWN_TOOL",
@@ -51,6 +69,9 @@ __all__ = [
     "ToolContext",
     "ToolRegistry",
     "ToolResult",
+    "ToolsConfig",
+    "build_core_families",
     "error_result",
     "parse_arguments",
+    "register_core_families",
 ]

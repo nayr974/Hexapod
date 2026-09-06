@@ -58,6 +58,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from .blocks import (
+    INTEGRATION_PREFIX,
     ROOM_FRESH_S,
     SELF_LINES,
     ago,
@@ -154,12 +155,23 @@ def render_room_view(room: Mapping[str, Any] | None,
 
 
 def render_self_view(state: Mapping[str, Any], *, now: float) -> str:
-    """`SELF.md`: every `self.*` row and `state.rest`, in the rules' order."""
+    """`SELF.md`: every `self.*` row, `state.rest`, and every integration.
+
+    Task 12 Part D: the `integration.*` rows are listed whole -- `reachable`,
+    `since`, `last_error`, `detail` -- and not only the one sentence the prompt
+    block prints. The block is budgeted and speaks to the model; this file is
+    for the person debugging why the lights did not come on, and the
+    `last_error` is the thing they came for.
+    """
     stamp = _dt.datetime.fromtimestamp(now, _dt.UTC).isoformat(timespec="milliseconds")
     out = [BANNER, "", "# Self", "", f"Rendered {stamp}.", ""]
-    for key, label in SELF_LINES:
+    keys = [k for k, _ in SELF_LINES]
+    keys += sorted(k for k in state
+                   if k.startswith(INTEGRATION_PREFIX) and k not in set(keys))
+    labels = dict(SELF_LINES)
+    for key in keys:
         value = state.get(key)
-        name = label or key.split(".")[-1]
+        name = labels.get(key) or key.split(".")[-1]
         out.append(f"- **{name}** (`state.{key}`): "
                    + ("_unset_" if value is None else f"`{value!r}`"))
     out += ["", "## As the prompt sees it", "",
@@ -238,13 +250,33 @@ class RenderedViews:
                       render_room_view(self._state("room_now"),
                                        self._entities(), now=stamp))
         _atomic_write(self.self_path,
-                      render_self_view({k: self._state(k) for k, _ in SELF_LINES},
-                                       now=stamp))
+                      render_self_view(self._self_rows(), now=stamp))
         self.renders += 1
         self._last = stamp
         return {SELF_FILENAME: self.self_path, ROOM_FILENAME: self.room_path}
 
     # -- reads -------------------------------------------------------------
+    def _self_rows(self) -> dict[str, Any]:
+        """The `state` rows `SELF.md` is made of.
+
+        The keys `SELF_LINES` names, plus **every** `integration.*` row the
+        store holds (task 12 Part D). The second query is what makes the file
+        right for an integration that was added after `blocks.SELF_LINES` was
+        last edited: the prompt block renders the ones it knows, the export
+        renders the ones that exist.
+        """
+        rows = {key: self._state(key) for key, _ in SELF_LINES}
+        try:
+            found = self.store.query("state", where={"key": {"like": INTEGRATION_PREFIX + "%"}})
+        except Exception:  # noqa: BLE001 - a view is never worth a failed read
+            self.log.debug("views: integration rows unreadable", exc_info=True)
+            found = []
+        for row in found:
+            key = row.get("key")
+            if key:
+                rows[key] = row.get("json")
+        return rows
+
     def _state(self, key: str) -> Any:
         row = self.store.get("state", key)
         return None if row is None else row.get("json")

@@ -1,0 +1,17 @@
+# web: one live search and one live fetch, 2026-09-06T15:42:52+00:00
+# ddgs 9.16.0, pillow 12.3.0, httpx 0.28.1
+
+search timeout_s   8.0 (inner ddgs), 12.0 (tool)
+web_search         889.6 ms, query='Reachy Mini robot Pollen Robotics'
+ok                 True  count=3
+- Reachy Mini - Open source expressive companion robot | Pollen Robotics: 1 day ago - Reachy Mini is an expressive, open-source companion robot for human interaction, creative coding, and AI experimentation. Built by Pollen Robotics, powered by Hugging Face. [https://pollen-robotics.com/reachy-mini/]
+- Pollen Robotics - Robots for AI builders: Pollen Robotics, now part of Hugging Face, builds expressive, interactive robots for AI builders and makers - dynamic, social and playful. Meet Reachy Mini and Microduck. [https://pollen-robotics.com/]
+- GitHub - pollen-robotics/reachy_mini: Reachy Mini's SDK · GitHub: Reachy Mini's SDK. Contribute to pollen-robotics/reachy_mini development by creating an account on GitHub. [https://github.com/pollen-robotics/reachy_mini]
+
+fetch timeout_s    10.0, caps 2000000 bytes / 4000 chars
+web_fetch          84.0 ms, url=https://example.com/
+ok                 True  status=200  content_type=text/html  truncated=False
+text               142 chars
+Example Domain Example Domain
+This domain is for use in documentation examples without needing permission. Avoid use in operations.
+Learn more

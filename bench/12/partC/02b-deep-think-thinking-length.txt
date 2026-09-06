@@ -1,0 +1,16 @@
+# 2026-09-06T15:43:39+00:00
+# question: Why is a robot's own unspoken draft dangerous to quote back later?
+finish_reason      stop
+message keys       ['annotations', 'audio', 'content', 'function_call', 'reasoning', 'refusal', 'role']
+wall               156648 ms
+usage              prompt=94 completion=1683 (10.7 tok/s)
+reasoning_content  0 chars
+content            307 chars
+
+--- content ---
+
+
+Because an unspoken draft is provisional and private; quoting it later gives it a status it never had. A robot’s tentative reasoning can be turned into an apparent commitment, expose hidden assumptions or errors, and be used out of context to hold the robot to something it never actually said or decided.
+
+--- reasoning_content (first 800) ---
+

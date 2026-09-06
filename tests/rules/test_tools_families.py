@@ -1,0 +1,257 @@
+"""`register_core_families` and `ToolsConfig`: the wiring point and its knobs.
+
+Task 12 Part C. `register_core_families(registry, *, store, gateway, config)`
+is the contract Part D calls from `brain/src/brain/app.py`; what is asserted
+here is that signature, what it returns, what it does when a capability is
+missing, and that every knob in `deploy/brain.env.example`'s "THE TOOLS"
+section is read.
+"""
+
+from __future__ import annotations
+
+import pathlib
+
+import pytest
+from brain.tools import (
+    CORE_FAMILIES,
+    ToolRegistry,
+    ToolsConfig,
+    build_core_families,
+    register_core_families,
+)
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+
+
+class FakeAppConfig:
+    """Stands in for `brain.app.Config`: two attributes are read off it."""
+
+    def __init__(self, token: str = "", tools=None) -> None:
+        self.token = token
+        self.tools = tools
+
+
+# --------------------------------------------------------------------------
+# the wiring point
+# --------------------------------------------------------------------------
+
+
+def test_all_four_families_register_and_the_names_come_back():
+    registry = ToolRegistry()
+    names = register_core_families(
+        registry, store=object(), gateway=object(), config=FakeAppConfig()
+    )
+    assert names == ["camera", "deep_think", "memory", "web"]
+    assert list(CORE_FAMILIES) == names
+    assert registry.families() == ("camera", "deep_think", "memory", "web")
+    assert registry.names() == (
+        "camera",
+        "deep_think",
+        "mark_moment",
+        "note_curiosity",
+        "remember_fact",
+        "web_fetch",
+        "web_search",
+    )
+
+
+def test_every_tool_renders_a_well_formed_function_definition():
+    registry = ToolRegistry()
+    register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
+    specs = registry.specs()
+    assert len(specs) == 7
+    for spec in specs:
+        assert spec["type"] == "function"
+        function = spec["function"]
+        assert set(function) == {"name", "description", "parameters"}
+        assert function["description"].strip()
+        assert function["parameters"]["type"] == "object"
+        assert function["parameters"]["additionalProperties"] is False
+
+
+def test_the_read_only_surface_is_camera_and_web():
+    """`REWRITE-PLAN.md:471-472`, the inner-voice proposer's family."""
+    registry = ToolRegistry()
+    register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
+    names = [s["function"]["name"] for s in registry.specs(read_only=True)]
+    assert names == ["camera", "web_fetch", "web_search"]
+
+
+@pytest.mark.parametrize(
+    ("store", "gateway", "expected"),
+    [
+        (object(), object(), ["camera", "deep_think", "memory", "web"]),
+        (None, object(), ["camera", "deep_think", "web"]),
+        (object(), None, ["memory", "web"]),
+        (None, None, ["web"]),
+    ],
+)
+def test_a_family_that_cannot_work_is_not_registered(store, gateway, expected):
+    """`REWRITE-PLAN.md:494-498`: absent, rather than clean-failing per call."""
+    registry = ToolRegistry()
+    names = register_core_families(
+        registry, store=store, gateway=gateway, config=FakeAppConfig()
+    )
+    assert names == expected
+
+
+def test_brain_tool_families_selects_a_subset():
+    config = FakeAppConfig(tools=ToolsConfig.from_env({"BRAIN_TOOL_FAMILIES": "memory,web"}))
+    registry = ToolRegistry()
+    names = register_core_families(
+        registry, store=object(), gateway=object(), config=config
+    )
+    assert names == ["memory", "web"]
+    assert "camera" not in registry
+
+
+def test_an_unknown_family_name_is_ignored_with_a_warning(caplog):
+    config = FakeAppConfig(tools=ToolsConfig.from_env({"BRAIN_TOOL_FAMILIES": "web,roon"}))
+    registry = ToolRegistry()
+    with caplog.at_level("WARNING"):
+        names = register_core_families(
+            registry, store=object(), gateway=object(), config=config
+        )
+    assert names == ["web"]
+    assert "roon" in caplog.text
+
+
+def test_registering_twice_is_idempotent():
+    """A family is replaced wholesale, so a re-register leaves no duplicates."""
+    registry = ToolRegistry()
+    register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
+    register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
+    assert len(registry) == 7
+
+
+def test_build_core_families_answers_without_a_registry():
+    built = build_core_families(ToolsConfig.from_env({}))
+    assert sorted(built) == ["camera", "deep_think", "memory", "web"]
+    assert [t.name for t in built["memory"]] == [
+        "remember_fact",
+        "mark_moment",
+        "note_curiosity",
+    ]
+
+
+def test_the_families_do_not_close_over_the_store_or_the_gateway():
+    """They arrive per call on the `ToolContext`, so a re-opened store is seen.
+
+    The proof is that a family built with `store=None` for the *decision* still
+    works when a store is handed to the executor -- which is what the memory
+    tests do throughout.
+    """
+    registry = ToolRegistry()
+    register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
+    tool = registry.get("remember_fact")
+    assert tool is not None
+    assert "store" not in tool.executor.__code__.co_freevars
+
+
+# --------------------------------------------------------------------------
+# the knobs
+# --------------------------------------------------------------------------
+
+
+def test_the_defaults_are_the_documented_ones():
+    cfg = ToolsConfig.from_env({})
+    assert cfg.camera_url == "http://10.0.0.43:8765/camera/latest.jpg"
+    assert cfg.camera_max_px == 640
+    assert cfg.camera_fetch_timeout_s == 4.0
+    assert cfg.camera_max_bytes == 4_000_000
+    # Measured, not guessed: bench/12/partC/01-camera-live.txt.
+    assert cfg.camera_deadline_s == 25.0
+    assert cfg.camera_max_tokens == 220
+    # The largest that fit under the engine's 120 s inactivity watchdog at
+    # the measured 10.7 tok/s: bench/12/partC/02a and 02b.
+    assert cfg.deep_think_deadline_s == 90.0
+    assert cfg.deep_think_max_tokens == 960
+    assert cfg.web_fetch_timeout_s == 10.0
+    assert cfg.web_max_results == 5
+    assert cfg.memory_ledger_source == "gateway"
+    assert cfg.families == CORE_FAMILIES
+
+
+def test_every_knob_is_read_from_the_environment():
+    env = {
+        "BRAIN_TOOL_FAMILIES": "camera, web",
+        "BRAIN_CAMERA_URL": "http://10.0.0.9:9000/frame.jpg",
+        "BRAIN_CAMERA_TIMEOUT_S": "2.5",
+        "BRAIN_CAMERA_DEADLINE_S": "9",
+        "BRAIN_CAMERA_MAX_PX": "512",
+        "BRAIN_CAMERA_MAX_BYTES": "8000000",
+        "BRAIN_CAMERA_MAX_TOKENS": "300",
+        "BRAIN_CAMERA_JPEG_QUALITY": "70",
+        "BRAIN_DEEP_THINK_DEADLINE_S": "60",
+        "BRAIN_DEEP_THINK_MAX_TOKENS": "4096",
+        "BRAIN_WEB_FETCH_TIMEOUT_S": "6",
+        "BRAIN_WEB_SEARCH_TIMEOUT_S": "4",
+        "BRAIN_WEB_MAX_BYTES": "500000",
+        "BRAIN_WEB_MAX_TEXT": "1500",
+        "BRAIN_WEB_MAX_RESULTS": "8",
+        "BRAIN_MEMORY_LEDGER_SOURCE": "memory",
+        "BRAIN_TOKEN": "shhh",
+    }
+    cfg = ToolsConfig.from_env(env)
+    assert cfg.families == ("camera", "web")
+    assert cfg.camera_url == "http://10.0.0.9:9000/frame.jpg"
+    assert (cfg.camera_fetch_timeout_s, cfg.camera_deadline_s) == (2.5, 9.0)
+    assert (cfg.camera_max_px, cfg.camera_max_bytes) == (512, 8_000_000)
+    assert (cfg.camera_max_tokens, cfg.camera_jpeg_quality) == (300, 70)
+    assert (cfg.deep_think_deadline_s, cfg.deep_think_max_tokens) == (60.0, 4096)
+    assert (cfg.web_fetch_timeout_s, cfg.web_search_timeout_s) == (6.0, 4.0)
+    assert (cfg.web_max_bytes, cfg.web_max_text, cfg.web_max_results) == (500_000, 1500, 8)
+    assert cfg.memory_ledger_source == "memory"
+    assert cfg.token == "shhh"
+
+
+@pytest.mark.parametrize(
+    ("env", "field", "expected"),
+    [
+        ({"BRAIN_CAMERA_TIMEOUT_S": "not a number"}, "camera_fetch_timeout_s", 4.0),
+        ({"BRAIN_CAMERA_MAX_PX": ""}, "camera_max_px", 640),
+        ({"BRAIN_WEB_MAX_RESULTS": "500"}, "web_max_results", 20),
+        ({"BRAIN_CAMERA_JPEG_QUALITY": "500"}, "camera_jpeg_quality", 95),
+        ({"BRAIN_CAMERA_MAX_PX": "-4"}, "camera_max_px", 32),
+        ({"BRAIN_CAMERA_URL": ""}, "camera_url", "http://10.0.0.43:8765/camera/latest.jpg"),
+    ],
+)
+def test_a_nonsense_value_falls_back_rather_than_crashing_the_process(env, field, expected):
+    assert getattr(ToolsConfig.from_env(env), field) == expected
+
+
+def test_resolve_prefers_the_app_configs_tools_and_takes_its_token():
+    tools = ToolsConfig.from_env({"BRAIN_CAMERA_MAX_PX": "480"})
+    resolved = ToolsConfig.resolve(FakeAppConfig(token="from-the-app", tools=tools))
+    assert resolved.camera_max_px == 480
+    assert resolved.token == "from-the-app"
+
+
+def test_resolve_falls_back_to_the_environment_when_the_app_has_no_tools_field():
+    resolved = ToolsConfig.resolve(FakeAppConfig(token="t"), env={"BRAIN_CAMERA_MAX_PX": "480"})
+    assert resolved.camera_max_px == 480
+    assert resolved.token == "t"
+
+
+def test_every_knob_appears_in_the_env_example():
+    """The knobs are only a contract if they are written down."""
+    text = (REPO / "deploy" / "brain.env.example").read_text()
+    for name in (
+        "BRAIN_TOOL_FAMILIES",
+        "BRAIN_CAMERA_URL",
+        "BRAIN_CAMERA_TIMEOUT_S",
+        "BRAIN_CAMERA_DEADLINE_S",
+        "BRAIN_CAMERA_MAX_PX",
+        "BRAIN_CAMERA_MAX_BYTES",
+        "BRAIN_CAMERA_MAX_TOKENS",
+        "BRAIN_CAMERA_JPEG_QUALITY",
+        "BRAIN_DEEP_THINK_DEADLINE_S",
+        "BRAIN_DEEP_THINK_MAX_TOKENS",
+        "BRAIN_WEB_FETCH_TIMEOUT_S",
+        "BRAIN_WEB_SEARCH_TIMEOUT_S",
+        "BRAIN_WEB_MAX_BYTES",
+        "BRAIN_WEB_MAX_TEXT",
+        "BRAIN_WEB_MAX_RESULTS",
+        "BRAIN_MEMORY_LEDGER_SOURCE",
+    ):
+        assert name in text, f"{name} is not in deploy/brain.env.example"

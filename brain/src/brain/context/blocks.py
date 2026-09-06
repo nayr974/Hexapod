@@ -308,6 +308,27 @@ def _pose_phrase(e: Mapping[str, Any]) -> str:
 # -- `## Self (live)` --------------------------------------------------------
 SELF_HEADER = "## Self (live)"
 
+#: Task 12 Part D. One line per **unreachable** integration, from the
+#: `state.integration.<name>` rows the probes write
+#: (`brain/integrations/base.py`). They are appended *after* the thirteen
+#: below, not woven into them: `docs/rules/brain-core.md` section 8 fixes that
+#: order and this is a new kind of line, so it takes the lowest priority and
+#: `_cap_lines` drops it first.
+#:
+#: The three names are named here because the Self block is a fixed list of
+#: `state` keys and `LiveBlockSource` reads exactly the keys `SELF_LINES`
+#: names. The *wording* is not here -- each row carries its own sentence in
+#: `line`, written by the integration that owns it ("Music control is
+#: unavailable ..."), so the block never has to know what Roon is.
+#: `render_self` also renders any other `integration.*` key it is handed, so a
+#: source that supplies more rows than this tuple names still gets its line.
+INTEGRATION_PREFIX = "integration."
+INTEGRATION_LINES: tuple[tuple[str, str], ...] = (
+    ("integration.home_assistant", ""),
+    ("integration.roon", ""),
+    ("integration.briefing", ""),
+)
+
 #: `docs/rules/brain-core.md` section 8, "Self line order", verbatim:
 #: "mood line, Stance, Needs, Body (soma, fresh <= 1500 s, knob-gated), Rest,
 #: Overheard, taste line, concept line, Lately, Realign (<= 10 days), goal /
@@ -318,6 +339,7 @@ SELF_HEADER = "## Self (live)"
 #: frozen in `docs/contracts/store.md` (task 11 Part B) with `brain.turn.gates`
 #: as its sole writer. The Self block reads it rather than keeping a second
 #: copy, so what the robot says about being tired is what the gate decided.
+#: `INTEGRATION_LINES` is appended, and is the only addition to the order.
 SELF_LINES: tuple[tuple[str, str], ...] = (
     ("self.mood", ""),
     ("self.stance", "Stance"),
@@ -332,6 +354,7 @@ SELF_LINES: tuple[tuple[str, str], ...] = (
     ("self.goal", "Wondering"),
     ("self.intent", "Holding an intent"),
     ("self.with_you", "With you"),
+    *INTEGRATION_LINES,
 )
 
 
@@ -340,6 +363,10 @@ def render_self(state: Mapping[str, Any], *, now: float,
                 count_tokens: TokenCounter = approx_tokens,
                 soma_enabled: bool = True) -> str:
     """The thirteen conditional lines, in the rules' order, inside a budget.
+
+    Plus, after them, one line per unreachable integration (task 12 Part D):
+    ``state.integration.<name>`` rows whose `reachable` is false, each printing
+    the sentence its own module wrote.
 
     ``state`` maps `state` keys (`self.mood`, `rest`, ...) to the decoded
     `json` of the row. A key that is missing, empty, or whose freshness rule
@@ -371,6 +398,12 @@ def render_self(state: Mapping[str, Any], *, now: float,
         if not text:
             continue
         lines.append(f"{label}: {text}" if label else text)
+    named = {key for key, _ in SELF_LINES}
+    for key in sorted(state):
+        if key.startswith(INTEGRATION_PREFIX) and key not in named:
+            text = _self_line_text(key, state[key])
+            if text:
+                lines.append(text)
     return _cap_lines(lines, SELF_HEADER, budget, count_tokens)
 
 
@@ -400,6 +433,17 @@ def _self_line_text(key: str, value: Any) -> str:
         if isinstance(w, (int, float)) and not isinstance(w, bool):
             return f"{band} (wakefulness {float(w):.2f})" if band else f"wakefulness {float(w):.2f}"
         return band or _text(value)
+    if key.startswith(INTEGRATION_PREFIX):
+        # Task 12 Part D. A reachable integration says nothing: the model has
+        # its tools and does not need to be told they work. An unreachable one
+        # says the sentence its own module wrote, which is what turns
+        # `REWRITE-PLAN.md:497-498` into text -- "The model sees 'music control
+        # unavailable' as a FACT, not an error." A row that has never been
+        # probed (`reachable` absent) also says nothing: the brain does not
+        # claim the music is down before it has looked.
+        if not isinstance(value, Mapping) or value.get("reachable") is not False:
+            return ""
+        return _text(value.get("line")) or f"{_text(value.get('name')) or key} is unavailable"
     if key == "self.overheard" and isinstance(value, Sequence) and not isinstance(value, str):
         parts = [f'"{t}"' for t in (_text(v) for v in value) if t]
         return " / ".join(parts)

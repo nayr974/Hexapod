@@ -1,0 +1,9 @@
+# make lint + make test, once alone, after Parts C and D  2026-09-06T15:54:46Z
+# tree: d3e9ddb + 46 uncommitted paths
+/home/ryan/.local/bin/uv run ruff check .
+All checks passed!
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+992 passed, 2 warnings in 26.22s
+# finished 2026-09-06T15:55:13Z

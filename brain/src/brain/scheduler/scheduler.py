@@ -25,6 +25,19 @@ in-process handlers). What is kept, rule by rule:
 Everything time-shaped goes through the injected `Timebase`, so
 `tests/rules/test_scheduler.py` crosses a 26-hour lookback and a wall-clock
 cap without sleeping.
+
+Task 12 Part D adds three things, all additive and none of them RRRobot's:
+
+* `add_job(spec, handler, delay_s=)` -- a job registered after start, because
+  which integrations exist depends on a credentials file read at start and
+  their interval is a backoff, not a cron line.
+* `schedule_in(name, delay_s)` -- arm one job for a moment of the caller's
+  choosing, and wake the loop so a sleep already in flight does not outlast
+  it. A job with neither `cron` nor `every_s` leaves the due table when it
+  fires and comes back only through this, which is how a variable interval is
+  expressed on a scheduler whose loop is otherwise fixed-interval.
+* `JobSpec.quiet` -- the `jobs` row, no `ledger` history. The integration
+  probes run every 10 s when the thing is up, and `ledger` is never pruned.
 """
 
 from __future__ import annotations
@@ -93,6 +106,14 @@ class Scheduler:
         self._loop_task: asyncio.Task[Any] | None = None
         self._catch_up_task: asyncio.Task[Any] | None = None
         self._stopping = False
+        #: Task 12 Part D. `schedule_in` sets it, the loop's sleep waits on it:
+        #: a job re-armed for sooner than the loop's current sleep must be able
+        #: to wake it, or an integration probe that re-arms itself for 10 s
+        #: from now sleeps until the next 04:00 instead.
+        self._wake = asyncio.Event()
+        for spec in jobs.jobs:
+            if spec.quiet:
+                self.ledger.quiet.add(spec.name)
 
     # ------------------------------------------------------------ lookup
 
@@ -108,6 +129,66 @@ class Scheduler:
     @property
     def running(self) -> frozenset[str]:
         return frozenset(self._running)
+
+    # ------------------------------------------------- jobs added at runtime
+
+    def add_job(
+        self,
+        spec: JobSpec,
+        handler: Handler | None = None,
+        *,
+        delay_s: float | None = None,
+        now: _dt.datetime | None = None,
+    ) -> JobSpec:
+        """Register a job that was not in `jobs.yaml`. Task 12 Part D.
+
+        The integration probes are why this exists: which integrations there
+        are depends on what `~/.config/hexapod/integrations.env` carries, and
+        their interval is a backoff rather than a cron line, so they cannot be
+        declared in a file that is read before any of that is known
+        (`brain/integrations/supervisor.py`).
+
+        A job with neither `cron` nor `every_s` fires only when something arms
+        it -- `delay_s` here, `schedule_in` afterwards -- which is what makes a
+        variable interval expressible at all.
+        """
+        at = now or self.time.now()
+        self.jobs.add(spec)
+        if handler is not None:
+            self.handlers[spec.handler or spec.name] = handler
+        if spec.quiet:
+            self.ledger.quiet.add(spec.name)
+        if spec.cron:
+            self.crons[spec.name] = CronSpec.parse(spec.cron)
+        self.ledger.register(spec)
+        if spec.cron:
+            self._next[spec.name] = self.crons[spec.name].next_after(at)
+        elif spec.every_s:
+            self._next[spec.name] = at + _dt.timedelta(seconds=spec.every_s)
+        elif delay_s is not None:
+            self.schedule_in(spec.name, delay_s, now=at)
+        log.info(
+            "job %s added at runtime (%s)",
+            spec.name,
+            spec.cron
+            or (f"every {spec.every_s}s" if spec.every_s else f"armed for +{delay_s}s"),
+        )
+        return spec
+
+    def schedule_in(
+        self, name: str, delay_s: float, *, now: _dt.datetime | None = None
+    ) -> _dt.datetime:
+        """Arm one job for ``delay_s`` from now, and wake the loop.
+
+        The wake matters: the loop sleeps until the nearest due time it knew
+        about when it went to sleep, and a probe that re-arms itself from
+        inside its own run is arming a job the sleeping loop has already
+        forgotten.
+        """
+        at = (now or self.time.now()) + _dt.timedelta(seconds=max(0.0, float(delay_s)))
+        self._next[name] = at
+        self._wake.set()
+        return at
 
     # ------------------------------------------------------- the decisions
 
@@ -320,21 +401,48 @@ class Scheduler:
             while not self._stopping:
                 now = self.time.now()
                 if not self._next:
-                    await self.time.sleep(3600.0)
+                    await self._sleep(3600.0)
                     continue
                 due_at, name = min((when, key) for key, when in self._next.items())
                 if due_at > now:
-                    await self.time.sleep((due_at - now).total_seconds())
+                    await self._sleep((due_at - now).total_seconds())
                     continue
                 spec = self.spec(name)
-                self._next[name] = (
-                    self.crons[name].next_after(now)
-                    if spec.cron
-                    else now + _dt.timedelta(seconds=spec.every_s or 60)
-                )
+                if spec.cron:
+                    self._next[name] = self.crons[name].next_after(now)
+                elif spec.every_s:
+                    self._next[name] = now + _dt.timedelta(seconds=spec.every_s)
+                else:
+                    # Task 12 Part D: a job with no schedule of its own was
+                    # armed by `schedule_in` and re-arms itself from inside its
+                    # own run. It leaves the table until it does, so a probe
+                    # that stops re-arming stops rather than spinning.
+                    self._next.pop(name, None)
                 self._dispatch(spec, due_at)
         except asyncio.CancelledError:
             raise
+
+    async def _sleep(self, seconds: float) -> None:
+        """Sleep on the timebase, or until `schedule_in` says something is due.
+
+        Two awaitables and `FIRST_COMPLETED`, not one sleep: everything
+        time-shaped goes through the injected `Timebase` (so a test drives it
+        with `FakeTime`), and a `Timebase.sleep` in flight cannot be shortened.
+        The event is the second door. Both are cancelled on the way out, so a
+        `FakeTime` waiter never outlives the iteration that made it.
+        """
+        self._wake.clear()
+        if seconds <= 0:
+            return
+        sleeper = asyncio.ensure_future(self.time.sleep(seconds))
+        waker = asyncio.ensure_future(self._wake.wait())
+        try:
+            await asyncio.wait({sleeper, waker}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for task in (sleeper, waker):
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await task
 
     def _dispatch(self, spec: JobSpec, scheduled_for: _dt.datetime) -> None:
         """Fire one job, unless it is late past its grace (s10 line 198)."""
@@ -388,6 +496,7 @@ class Scheduler:
                     "after": list(spec.after),
                     "triggers": list(spec.triggers),
                     "wall_cap_s": spec.wall_cap_s,
+                    "quiet": spec.quiet,
                     "next_fire": (
                         self._next[spec.name].isoformat() if spec.name in self._next else None
                     ),

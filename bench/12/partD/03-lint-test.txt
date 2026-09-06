@@ -1,0 +1,20 @@
+# task 12 Part D: lint and the tests of this part, 2026-09-06T15:41:28Z
+
+$ uv run ruff check .
+All checks passed!
+
+$ uv run pytest tests/rules/test_integrations.py tests/rules/test_scheduler.py -q -rN --tb=no -p no:randomly
+tests/rules/test_scheduler.py .......................................    [100%]
+
+============================= 110 passed in 0.94s ==============================
+
+$ uv run pytest tests/rules/test_context.py   # blocks.py and views.py are edited by this part
+...                                                                      [100%]
+
+============================== 47 passed in 7.91s ==============================
+
+# done 2026-09-06T15:41:38Z
+
+$ uv run pytest tests/test_import_smoke.py tests/test_log_masking.py tests/test_prefix_warm.py   # app.py is edited by this part
+
+============================== 24 passed in 0.25s ==============================

@@ -19,6 +19,13 @@
 # the room rather than 04:00 UTC (brain/store/boundary.py). The brain's config
 # may override it; nothing in this slice does.
 
+# Not every job is here. Task 12 Part D's integration probes are registered at
+# runtime through `Scheduler.add_job`, because which integrations exist depends
+# on what `~/.config/hexapod/integrations.env` carries and their interval is an
+# exponential backoff rather than a cron line. `briefing_fetch` is added the
+# same way, next to the integration it consults. `GET /api/jobs` and
+# `Scheduler.health()` show all of them; only these two are declared in a file.
+
 timezone: America/Vancouver
 
 jobs:

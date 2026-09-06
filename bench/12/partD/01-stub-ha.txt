@@ -1,0 +1,46 @@
+# task 12 Part D, home_assistant against a stub server, 2026-09-06T15:39:16Z
+
+## probe 1 (the server is up)
+  reachable=True detail='https://ha.lan: API running.' next probe in 10 s
+  registry families: ('home_assistant',)
+  registry tools:    ('ha_call_service', 'ha_get_state', 'ha_list_areas', 'ha_list_entities')
+  read-only:         ('ha_get_state', 'ha_list_areas', 'ha_list_entities')
+
+## the four tools, through the registry (the loop's own path)
+  ha_list_areas({}) -> {"areas": [{"area_id": "kitchen", "entities": 4, "name": "Kitchen"}], "count": 1, "ok": true}  [0 ms]
+  ha_list_entities({"domain": "light"}) -> {"count": 1, "entities": [{"entity_id": "light.kitchen", "name": "Kitchen", "state": "off"}], "ok": true}  [0 ms]
+  ha_get_state({"entity_id": "sensor.kitchen_temperature"}) -> {"attributes": "{\"friendly_name\": \"Kitchen temperature\", \"unit_of_measurement\": \"\\u00b0C\"}", "entity_id": "sensor.kitchen_temperature", "last_changed": "2026-09-06T14:30:00+00:00", "name": "Kitchen temperature", "ok": true, "state": "21.4", "unit": "\u00b0C"}  [0 ms]
+  ha_call_service({"brightness_pct": 40, "domain": "light", "entity_id": "light.kitchen", "service": "turn_on"}) -> {"called": "light.turn_on", "changed": [{"entity_id": "light.kitchen", "state": "on"}], "entity_id": "light.kitchen", "ok": true}  [0 ms]
+
+## what the strict schema refuses, before anything is sent
+  ha_call_service({"domain": "lock", "entity_id": "lock.front", "service": "turn_on"}) -> {"error": "lock accepts lock, unlock, not 'turn_on'", "ok": false}  [0 ms]
+  ha_call_service({"domain": "light", "entity_id": "switch.kettle", "service": "turn_on"}) -> {"error": "entity_id 'switch.kettle' is not in the domain 'light'", "ok": false}  [0 ms]
+  ha_get_state({"entity_id": "../../api/config"}) -> {"error": "entity_id must look like 'light.kitchen', not '../../api/config'", "ok": false}  [0 ms]
+  ha_list_entities({"domain": "shell_command"}) -> {"error": "domain must be one of light, switch, fan, cover, lock, climate, media_player, scene, script, input_boolean, sensor, binary_sensor, person, device_tracker", "ok": false}  [0 ms]
+  HTTP requests made by those four calls: 0
+
+## probe 2 (the server goes away)
+  reachable=False last_error='HTTP 502' next probe in 10 s
+  registry families: ()
+  registry specs:    None
+  a call the model had already decided on -> {'error': 'unknown tool: ha_call_service'}
+
+## the Self block
+  ## Self (live)
+  Home control is unavailable: no lights, switches or sensors.
+
+## probe 3 (it comes back)
+  reachable=True registry tools: ('ha_call_service', 'ha_get_state', 'ha_list_areas', 'ha_list_entities')
+
+## every HTTP request this run made
+  GET /api/
+  POST /api/template
+  GET /api/states
+  GET /api/states/sensor.kitchen_temperature
+  POST /api/services/light/turn_on
+  GET /api/
+  GET /api/
+
+## the token appears in the store rows: False
+
+# done 2026-09-06T15:39:16Z

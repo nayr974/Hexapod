@@ -1,0 +1,12 @@
+# deep_think: one live Tier A call with thinking on, 2026-09-06T15:49:31+00:00
+# ddgs 9.16.0, pillow 12.3.0, httpx 0.28.1
+
+tool               deep_think, timeout_s=93.0
+deadline_s         90.0
+max_tokens         960
+question           Why is a robot's own unspoken draft dangerous to quote back later?
+tool call          88388.0 ms
+ledger             ts=2026-09-06T15:50:59.726+00:00 method=complete tier=a priority=0 deadline_s=90.0 ttft_ms=88387.935 total_ms=88387.971 prompt_tokens=94 cached_tokens=0 completion_tokens=960 finish_reason=length tags={'tool': 'deep_think'}
+
+ok                 False
+answer             empty reasoning
