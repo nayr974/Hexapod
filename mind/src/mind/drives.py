@@ -1,0 +1,295 @@
+"""Drives: three levels, no state of its own.
+
+`docs/rules/mind-affect.md` section 3 (rules 97-106). The section's first line
+is the design: "Owns no state. Pure reads of ..." -- so this module has
+`tick(store, now)` only in the sense that it computes and returns; the levels
+are snapshotted into `mind.mood`'s row "for display only" (`mood.py:853-861`)
+and handed to the route as raw levels ("The route receives the raw levels, not
+the discounted ones", `inner_voice.py:2793`).
+
+Rule 97's docstring is the shape and its history: "There is NO 'rest' drive
+(removed 2026-06-14, Ryan: 'restless drives action; I don't want a rest drive
+that suppresses it')"; "`restless` was named `stimulation` until 2026-06-14".
+
+Discrepancy 3 is honoured rather than papered over: `restless_level` reads
+`last_engaged_at`, which is **mood state, not a ledger**, so "drives as pure
+functions of the ledgers" is not quite true and the port must either give
+`last_engaged_at` a mood-independent writer or accept that this one drive is a
+function of mood. Here it is a *parameter*: `levels()` takes `last_engaged_at`
+and `tick()` reads it from `state.mind.mood`, so the dependency is visible in
+the signature instead of hidden in a file read.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from .common import (
+    DEFAULT_TZ,
+    StoreLike,
+    as_float,
+    epoch,
+    quiet_hours,
+    ramp,
+    read_state,
+)
+
+WRITER = "mind.drives"
+
+#: Rule 97, `drives.py:150-154`: the three, none suppressing.
+DRIVES = ("social", "restless", "competence")
+
+#: Rule 98, `drives.py:35`: commit `a81f083` 2026-06-12, "Ryan: 15-min/4-h
+#: cycles too slow"; spec 03 line 88: "was 240".
+SOCIAL_FULL_MIN = 120.0
+#: Rule 99, `drives.py:36-37`: "busy != neglecting ... ~4h absorbed silence ->
+#: ~0.5" (commit `f0d578d` 2026-06-23, "Connection respects deep-focus").
+SOCIAL_ABSENT_RATE = 0.5
+SOCIAL_DEEPFOCUS_RATE = 0.25
+SOCIAL_PRESENT_RATE = 1.0
+#: Rule 100, `drives.py:93-114`: the walk's window, its lead-in and its cap.
+SOCIAL_LOOKBACK_S = 12 * 3600.0
+SOCIAL_LEAD_S = 660.0
+SOCIAL_INTERVAL_CAP_MIN = 30.0
+#: Rule 102, `drives.py:40-41`: "mirror mood.py's ramp" -- the same two numbers
+#: as `mood.BORED_AFTER_MIN` / `mood.BORED_FULL_MIN`, shared as rule 102's port
+#: note requires.
+RESTLESS_AFTER_MIN = 75.0
+RESTLESS_FULL_MIN = 210.0
+#: Rule 103, `drives.py:39`: "3->1.5 (Ryan: 3d under-eager)" (2026-06-23), and
+#: "a MISSING growth ledger must not fake a mid need".
+COMPETENCE_FULL_DAYS = 1.5
+COMPETENCE_PURSUITS = 5
+#: Rule 105, `drives.py:157-179`: "a daemon that's off overnight doesn't
+#: over/under-count".
+CHRONIC_DAYS = 7
+CHRONIC_WEIGHT_CAP_S = 3600.0
+CHRONIC_LAST_WEIGHT_S = 900.0
+
+#: Section 3 tail (`inner_voice.py:1644, 1694-1700, 1731-1792`): the lane
+#: election the orchestrator runs on top of these levels. Task 14 Part C owns
+#: the election itself (it writes `need_lane`, `need_bands`, `need_routed`);
+#: the constants live here because the levels do.
+LANE_OF_DRIVE = {"social": "connection", "restless": "stimulation", "competence": "growth"}
+LANE_ELECT_FLOOR = 0.30
+LANE_HOLD_UNTIL = 0.25
+LANE_STEAL_MARGIN = 0.15
+LANE_DWELL_S = 300.0
+DRIVE_ACT_COOLDOWN_S = 1800.0
+BAND_HIGH_ON, BAND_HIGH_OFF = 0.7, 0.65
+
+
+@dataclass(frozen=True)
+class PresenceSample:
+    """One row of what `presence_samples.jsonl` held (rule 100's reader).
+
+    Re-derived as a `ledger` row with `source = "perception"`; the three fields
+    are the ones `drives.py:99-113` reads. `deep_focus` missing "reads as full
+    rate" -- rule 100, and the reason is that an old row cannot be assumed to
+    have been absorbed silence.
+    """
+
+    ts: float
+    present: bool | None
+    deep_focus: bool | None = None
+    camera_ok: bool | None = None
+
+
+def social_rate(sample: PresenceSample) -> float:
+    """Rule 99: the per-minute weight of the interval *after* this sample."""
+    if not sample.present:
+        return SOCIAL_ABSENT_RATE
+    if sample.deep_focus:
+        return SOCIAL_DEEPFOCUS_RATE
+    return SOCIAL_PRESENT_RATE
+
+
+def social_level(
+    samples: Sequence[PresenceSample],
+    now: float,
+    *,
+    last_exchange_ts: float = 0.0,
+    tz: str = DEFAULT_TZ,
+) -> float:
+    """Rule 100, `drives.py:93-114`: connection debt since the last exchange.
+
+    The walk starts at `max(last_exchange_ts, now - 12h)` and reads samples
+    from `start - 660 s` so the state *entering* the window is known. Each
+    interval is capped at thirty minutes -- a gap in the samples is not
+    evidence of anything -- weighted by the **previous** sample's state, and
+    counted only when that previous sample was outside quiet hours.
+    """
+    start = max(last_exchange_ts, now - SOCIAL_LOOKBACK_S)
+    ordered = sorted(samples, key=lambda s: s.ts)
+    acc = 0.0
+    prev: PresenceSample | None = None
+    for sample in ordered:
+        if sample.ts < start - SOCIAL_LEAD_S:
+            prev = sample
+            continue
+        if prev is not None:
+            span = max(0.0, min(sample.ts, now) - max(prev.ts, start))
+            minutes = min(span / 60.0, SOCIAL_INTERVAL_CAP_MIN)
+            if minutes > 0 and not quiet_hours(prev.ts, tz=tz):
+                acc += minutes * social_rate(prev)
+        prev = sample
+    if prev is not None and prev.ts < now:
+        span = max(0.0, now - max(prev.ts, start))
+        minutes = min(span / 60.0, SOCIAL_INTERVAL_CAP_MIN)
+        if minutes > 0 and not quiet_hours(prev.ts, tz=tz):
+            acc += minutes * social_rate(prev)
+    return min(1.0, acc / SOCIAL_FULL_MIN)
+
+
+def restless_level(last_engaged_at: float | None, now: float, *, tz: str = DEFAULT_TZ) -> float:
+    """Rule 102: the same ramp mood uses, zero at night and with no anchor."""
+    if last_engaged_at is None or quiet_hours(now, tz=tz):
+        return 0.0
+    return ramp((now - last_engaged_at) / 60.0, RESTLESS_AFTER_MIN, RESTLESS_FULL_MIN)
+
+
+def competence_level(timestamps: Iterable[float | None], now: float) -> float:
+    """Rule 103: days since the newest growth timestamp, over 1.5 days.
+
+    "a MISSING growth ledger must not fake a mid need": with no timestamp at
+    all the level is 0, not 0.5 (spec 03 line 94's recorded fix).
+    """
+    stamps = [t for t in timestamps if t is not None]
+    if not stamps:
+        return 0.0
+    days = max(0.0, (now - max(stamps)) / 86400.0)
+    return min(1.0, days / COMPETENCE_FULL_DAYS)
+
+
+def levels(
+    now: float,
+    *,
+    samples: Sequence[PresenceSample] = (),
+    last_exchange_ts: float = 0.0,
+    last_engaged_at: float | None = None,
+    growth_timestamps: Iterable[float | None] = (),
+    tz: str = DEFAULT_TZ,
+) -> dict[str, float]:
+    """The three levels, as pure functions of what was passed in."""
+    return {
+        "social": social_level(samples, now, last_exchange_ts=last_exchange_ts, tz=tz),
+        "restless": restless_level(last_engaged_at, now, tz=tz),
+        "competence": competence_level(growth_timestamps, now),
+    }
+
+
+def chronic(
+    rows: Sequence[Mapping[str, Any]], now: float, *, days: int = CHRONIC_DAYS
+) -> dict[str, float]:
+    """Rule 105: the time-weighted mean of each level over the history rows.
+
+    Weight is the interval to the next row capped at an hour, and the last row
+    is worth fifteen minutes: "a daemon that's off overnight doesn't
+    over/under-count". The rows are `ledger` rows with `source = "mood"` and
+    `event = "mood_history"` (rule 71 re-derived).
+    """
+    window = now - days * 86400.0
+    points: list[tuple[float, Mapping[str, Any]]] = []
+    for row in rows:
+        ts = epoch(row.get("ts"))
+        if ts is None or ts < window:
+            continue
+        points.append((ts, row.get("drives") or {}))
+    points.sort(key=lambda p: p[0])
+    if not points:
+        return dict.fromkeys(DRIVES, 0.0)
+    totals = dict.fromkeys(DRIVES, 0.0)
+    weight_total = 0.0
+    for index, (ts, drives) in enumerate(points):
+        if index + 1 < len(points):
+            weight = min(points[index + 1][0] - ts, CHRONIC_WEIGHT_CAP_S)
+        else:
+            weight = CHRONIC_LAST_WEIGHT_S
+        weight = max(0.0, weight)
+        weight_total += weight
+        for name in DRIVES:
+            totals[name] += weight * as_float(drives.get(name))
+    if weight_total <= 0:
+        return dict.fromkeys(DRIVES, 0.0)
+    return {name: totals[name] / weight_total for name in DRIVES}
+
+
+# ------------------------------------------------------------------ readers
+
+
+def read_presence_samples(
+    store: StoreLike, now: float, *, limit: int = 2000
+) -> list[PresenceSample]:
+    """`presence_samples.jsonl` re-derived: `ledger` rows, `source = "perception"`.
+
+    Absent until Phase 4, which is why an empty list is a valid answer and not
+    an error: with no samples the social walk accumulates nothing and the
+    social level is 0.
+    """
+    try:
+        rows = store.query("ledger", where={"source": "perception"}, order="id desc", limit=limit)
+    except Exception:  # noqa: BLE001
+        return []
+    out: list[PresenceSample] = []
+    for row in rows:
+        payload = row.get("json")
+        if not isinstance(payload, dict):
+            continue
+        ts = epoch(payload.get("ts")) or epoch(row.get("ts"))
+        if ts is None or ts > now:
+            continue
+        if "present" not in payload:
+            continue
+        out.append(
+            PresenceSample(
+                ts=ts,
+                present=bool(payload.get("present")),
+                deep_focus=payload.get("deep_focus"),
+                camera_ok=payload.get("camera_ok"),
+            )
+        )
+    out.sort(key=lambda s: s.ts)
+    return out
+
+
+def read_last_exchange_ts(store: StoreLike) -> float:
+    """Rule 101 re-derived: the newest `turns` row, in place of the JSONL tail."""
+    try:
+        rows = store.query("turns", order="id desc", limit=1)
+    except Exception:  # noqa: BLE001
+        return 0.0
+    if not rows:
+        return 0.0
+    return epoch(rows[0].get("ts")) or 0.0
+
+
+def read_history(store: StoreLike, now: float, *, days: int = CHRONIC_DAYS, limit: int = 5000):
+    """The mood history rows `chronic` reads (rule 71 as `ledger` rows)."""
+    del now, days
+    try:
+        rows = store.query("ledger", where={"source": "mood"}, order="id desc", limit=limit)
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for row in rows:
+        payload = row.get("json")
+        if isinstance(payload, dict) and payload.get("event") == "mood_history":
+            out.append(payload)
+    return out
+
+
+def tick(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> dict[str, float]:
+    """Compute the three levels from the store. Writes nothing: rule 97's engine
+    owns no state, and the snapshot into `mind.mood` is the mood tick's write.
+    """
+    mood_state = read_state(store, "mind.mood") or {}
+    return levels(
+        now,
+        samples=read_presence_samples(store, now),
+        last_exchange_ts=read_last_exchange_ts(store),
+        last_engaged_at=epoch(mood_state.get("last_engaged_at")),
+        growth_timestamps=(),  # curiosities and goals are task 15's faculties
+        tz=tz,
+    )

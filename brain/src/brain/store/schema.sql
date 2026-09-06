@@ -104,14 +104,21 @@ CREATE INDEX IF NOT EXISTS tool_calls_run ON tool_calls (run_id);
 -- this table, because SQLite cannot ALTER a CHECK; 0005's header says what
 -- that costs and why the five were taken together. `console` was added by
 -- migration 0006 for `docs/contracts/console-api.md`'s rule 4, "Every write is
--- a `ledger` row with `source: console`" (task 13 Part A).
+-- a `ledger` row with `source: console`" (task 13 Part A). Migration 0007
+-- (task 14 Part A) added the last four, the mind's own writers: `taste` (the
+-- verdict miner's shadow log), `rhythm` (the occurrence ledger of ripe
+-- deviations), `intent` (the *spoken* intent ledger's binds -- never soma's
+-- robot on/off intent, which is a `soma` row) and `route` (the inner-voice
+-- route's per-tick decision). `docs/rules/mind-affect.md` rules 122-125,
+-- 157-158, 145-147 and 126-143 are what each replaces.
 CREATE TABLE IF NOT EXISTS ledger (
     id     INTEGER PRIMARY KEY,
     ts     TEXT NOT NULL,
     writer TEXT NOT NULL,
     source TEXT NOT NULL CHECK (source IN (
                'model_gateway', 'scheduler', 'perception', 'gateway', 'integration',
-               'memory', 'mood', 'soma', 'appraiser', 'becoming', 'console')),
+               'memory', 'mood', 'soma', 'appraiser', 'becoming', 'console',
+               'taste', 'rhythm', 'intent', 'route')),
     json   TEXT NOT NULL
 );
 

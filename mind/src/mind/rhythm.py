@@ -1,0 +1,586 @@
+"""Rhythm: what a day here usually looks like, and the null that scores it.
+
+`docs/rules/mind-affect.md` section 6 (rules 149-164). Two halves:
+
+* the **baseline**: day cells folded by EWMA into coarse `wkdy|wknd:hour`
+  buckets with class means, shrunk toward the class by a pseudo-count (rules
+  149-153). The fine `dow:half-hour` path is dropped, as rule 151's and rule
+  154's port notes say.
+* the **null**: the fixed-probability forecaster that task 15's `predict`
+  scores its Brier against (rule 162). `REWRITE-PLAN.md` 6.4 as corrected:
+  "The rhythm null that predict's Brier gate scores against is partly a
+  constant in the default branch; the port defines the null explicitly."
+
+Discrepancy 6 is that defect, in full: in the default coarse branch
+`_expected_coarse` never returns `heard_per_hr`, so the null's `exchange`
+probability is the constant 0.25, and in the fine branch heard is not folded
+unless a knob is on, making it 0.05. **The port fixes it by folding `heard` in
+the coarse path** (`fold_day` writes `heard_per_hr` into every coarse cell and
+class mean) and by writing the fallback down: with no folded value the null
+uses `HEARD_PER_HR_NULL = 0.5`, which yields exactly the 0.25 the old code
+produced by accident. The number is unchanged; it is now a stated default
+rather than a missing field, so a Brier comparison against it means something.
+
+State: `mind.rhythm_baseline` and `mind.rhythm_now`. The occurrence ledger is
+`ledger`, `source = "rhythm"` -- one of the three values migration 0007 adds.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from .common import (
+    DEFAULT_TZ,
+    StoreLike,
+    append_ledger,
+    as_float,
+    as_int,
+    clamp,
+    local_date,
+    local_dt,
+    nightly_stub,
+    read_state,
+    write_state,
+)
+
+WRITER = "mind.rhythm"
+BASELINE_STATE = "mind.rhythm_baseline"
+NOW_STATE = "mind.rhythm_now"
+LEDGER_SOURCE = "rhythm"
+STATE_VERSION = 1
+
+#: Rule 149, `rhythm.py:144-193`: "a window with no observation rows is
+#: EXCLUDED -- the robot being off is not evidence Ryan was absent (the
+#: 2026-06-11 lesson)".
+BACKFILL_STEP_S = 600.0
+BACKFILL_MAX_S = 7200.0
+SAMPLE_BUCKET_S = 1800.0
+#: Rule 150, `rhythm.py:53`: "EWMA fold per run (a=0.3) so habits drift
+#: gracefully"; "a=0.3 limits single-day damage".
+ALPHA = 0.3
+#: Rule 153, `rhythm.py:77-78`: "shrink-to-fallback ... pseudo-count k~2";
+#: "F2: never the cross-class hour average".
+SHRINK_K = 2.0
+#: Rule 155, `rhythm.py:57-58`: the confidence floor and the four kinds' edges.
+COARSE_MIN_N = 2
+FINE_MIN_N = 3
+PRESENCE_UNEXPECTED_BELOW = 0.15
+ABSENCE_UNEXPECTED_ABOVE = 0.85
+MUSIC_ABSENT_AT = 0.6
+MUSIC_UNUSUAL_BELOW = 0.1
+#: Rule 156, `rhythm.py:59`: "Opus review BUG 2: a stale/dark camera means
+#: presence is UNKNOWN ... never False".
+OBSERVE_FRESH_S = 60.0
+MUSIC_RECENT_S = 2700.0
+HEARD_WINDOW_S = 1800.0
+HEARD_UTTERANCES = 60
+#: Rule 157, `rhythm.py:56`: "persistence is about observed reality persisting,
+#: not which comparison cell".
+DEV_PERSIST_S = 600.0
+#: Rule 158: the occurrence ledger's dedupe window.
+OCCURRENCE_DEDUPE = 400
+#: Rule 159, `rhythm.py:62-66`: minting, off by default (`rhythm_mint`).
+#: "M1: coarse cells recur ~weekly-class not once-a-week, so a repeat is
+#: reachable" (2026-06-17).
+MINT_MIN_DATES = 2
+MINT_MIN_SPAN_DAYS = 2
+MINT_BUDGET_PER_DAY = 2
+MINT_SALIENCE = 0.5
+#: Rule 160: the nightly catch-up bound.
+CATCHUP_DAYS = 3
+#: Rule 161, `rhythm.py:575-592`: "~140 days of 10-min heartbeats". Port note:
+#: "re-derive as store retention" -- and store contract rule 2 says the brain
+#: never prunes `ledger`, so the number is recorded and the rotation is not
+#: implemented. See the results file.
+ROTATE_KEEP_LINES = 20000
+#: Rule 164, `predict.py:12-13`: the consume gate. `predict_consume` is
+#: "AUTHORITATIVE (Ryan 2026-06-13 'no need for a shadow gate')".
+SKILL_MIN_N = 100
+
+#: Rule 162, `predict.py:40, 198-219`: the null's floors and its fallbacks.
+P_FLOOR, P_CEIL = 0.05, 0.95
+MUSIC_P_NULL = 0.2
+PRESENCE_P_NULL = 0.5
+#: See the module docstring: the value that makes `exchange` 0.25, written
+#: down instead of arrived at by an omission (discrepancy 6).
+HEARD_PER_HR_NULL = 0.5
+
+
+# -------------------------------------------------------------------- cells
+
+
+def cell_key(now: float, *, tz: str = DEFAULT_TZ) -> str:
+    """Rule 151's coarse cell: `wkdy|wknd:hour`."""
+    when = local_dt(now, tz)
+    return f"{'wknd' if when.weekday() >= 5 else 'wkdy'}:{when.hour}"
+
+
+def cell_class(key: str) -> str:
+    return key.split(":", 1)[0]
+
+
+@dataclass
+class DayCell:
+    """One hour of one day, as rule 149 counts it."""
+
+    observations: int = 0
+    present: int = 0
+    music: bool = False
+    heard: int = 0
+
+    @property
+    def presence_p(self) -> float | None:
+        if self.observations <= 0:
+            return None
+        return self.present / self.observations
+
+
+@dataclass
+class Sample:
+    ts: float
+    present: bool | None
+    camera_ok: bool | None = None
+
+
+def day_cells(
+    samples: Sequence[Sample],
+    *,
+    music_at: Sequence[float] = (),
+    heard_at: Sequence[float] = (),
+    tz: str = DEFAULT_TZ,
+) -> dict[str, DayCell]:
+    """Rule 149: presence, music and heard per coarse cell, with the backfill.
+
+    A sample counts only if `camera_ok` is not False. Transitions backfill in
+    ten-minute steps up to two hours, and only where no sample bucket exists --
+    a re-derived cell may not overwrite an observed one.
+    """
+    cells: dict[str, DayCell] = {}
+    buckets: set[tuple[str, int]] = set()
+    # "a sample counts only if `camera_ok` is not False" -- and a sample that
+    # does not count is not a transition either: what a dark camera reported is
+    # not an observation of presence in the first place.
+    ordered = [s for s in sorted(samples, key=lambda s: s.ts) if s.camera_ok is not False]
+    for sample in ordered:
+        key = cell_key(sample.ts, tz=tz)
+        cell = cells.setdefault(key, DayCell())
+        cell.observations += 1
+        if sample.present:
+            cell.present += 1
+        buckets.add((key, int(sample.ts // SAMPLE_BUCKET_S)))
+
+    for index in range(1, len(ordered)):
+        prev, cur = ordered[index - 1], ordered[index]
+        if prev.present == cur.present:
+            continue
+        step = BACKFILL_STEP_S
+        while step <= BACKFILL_MAX_S and cur.ts + step <= ordered[-1].ts + BACKFILL_MAX_S:
+            at = cur.ts + step
+            key = cell_key(at, tz=tz)
+            bucket = (key, int(at // SAMPLE_BUCKET_S))
+            if bucket not in buckets:
+                cell = cells.setdefault(key, DayCell())
+                cell.observations += 1
+                if cur.present:
+                    cell.present += 1
+                buckets.add(bucket)
+            step += BACKFILL_STEP_S
+
+    for at in music_at:
+        cells.setdefault(cell_key(at, tz=tz), DayCell()).music = True
+    for at in heard_at:
+        cells.setdefault(cell_key(at, tz=tz), DayCell()).heard += 1
+    return cells
+
+
+# --------------------------------------------------------------------- fold
+
+
+def empty_baseline() -> dict[str, Any]:
+    return {
+        "v": STATE_VERSION,
+        "updated": None,
+        "days_folded": [],
+        "cells_coarse": {},
+        "class_means": {},
+    }
+
+
+def fold_day(
+    baseline: dict[str, Any], date: str, cells: Mapping[str, DayCell], *, now: float | None = None
+) -> dict[str, Any]:
+    """Rule 150: the EWMA fold, `a = 1` on the first day, per bucket per day.
+
+    Rule 151: "so n counts DAYS, not sub-cells" -- one value per bucket per
+    day, folded once. Rule 152: `days_folded` is complete and never trimmed
+    ("Opus review BUG 1: trimming ... re-folded them forever").
+    """
+    if date in (baseline.get("days_folded") or []):
+        return baseline
+    coarse = dict(baseline.get("cells_coarse") or {})
+    classes = dict(baseline.get("class_means") or {})
+
+    for key, cell in cells.items():
+        row = dict(coarse.get(key) or {})
+        presence_p = cell.presence_p
+        if presence_p is not None:
+            n = as_int(row.get("n"))
+            alpha = 1.0 if n == 0 else ALPHA
+            row["presence_p"] = (1 - alpha) * as_float(row.get("presence_p")) + alpha * presence_p
+            row["n"] = n + 1
+        if cell.music or cell.observations > 0:
+            music_n = as_int(row.get("music_n"))
+            alpha = 1.0 if music_n == 0 else ALPHA
+            row["music_p"] = (1 - alpha) * as_float(row.get("music_p")) + alpha * (
+                1.0 if cell.music else 0.0
+            )
+            row["music_n"] = music_n + 1
+        # Discrepancy 6's fix: heard is folded in the coarse path, so the null
+        # has a real `heard_per_hr` instead of a missing field.
+        heard_n = as_int(row.get("heard_n"))
+        alpha = 1.0 if heard_n == 0 else ALPHA
+        row["heard_per_hr"] = (1 - alpha) * as_float(row.get("heard_per_hr")) + alpha * float(
+            cell.heard
+        )
+        row["heard_n"] = heard_n + 1
+        coarse[key] = row
+
+        cls = cell_class(key)
+        crow = dict(classes.get(cls) or {})
+        if presence_p is not None:
+            n = as_int(crow.get("n"))
+            alpha = 1.0 if n == 0 else ALPHA
+            crow["presence_p"] = (1 - alpha) * as_float(crow.get("presence_p")) + alpha * presence_p
+            crow["n"] = n + 1
+        music_n = as_int(crow.get("music_n"))
+        alpha = 1.0 if music_n == 0 else ALPHA
+        crow["music_p"] = (1 - alpha) * as_float(crow.get("music_p")) + alpha * (
+            1.0 if cell.music else 0.0
+        )
+        crow["music_n"] = music_n + 1
+        heard_n = as_int(crow.get("heard_n"))
+        alpha = 1.0 if heard_n == 0 else ALPHA
+        crow["heard_per_hr"] = (1 - alpha) * as_float(crow.get("heard_per_hr")) + alpha * float(
+            cell.heard
+        )
+        crow["heard_n"] = heard_n + 1
+        classes[cls] = crow
+
+    baseline["cells_coarse"] = coarse
+    baseline["class_means"] = classes
+    baseline["days_folded"] = sorted({*(baseline.get("days_folded") or []), date})
+    baseline["updated"] = now
+    baseline["v"] = STATE_VERSION
+    return baseline
+
+
+# --------------------------------------------------------------- expectation
+
+
+def expected_for(
+    baseline: Mapping[str, Any], key: str, *, k: float = SHRINK_K
+) -> dict[str, Any] | None:
+    """Rule 153: `p_hat = (n*p_cell + k*p_class) / (n + k)`, shrunk to the class.
+
+    Cell absent falls back to the class mean; class absent falls back to the
+    cell; both absent is `None`, and never the cross-class hour average (F2).
+    """
+    cell = (baseline.get("cells_coarse") or {}).get(key)
+    cls = cell_class(key)
+    class_row = (baseline.get("class_means") or {}).get(cls)
+    if cell is None and class_row is None:
+        return None
+    if cell is None:
+        return {
+            "presence_p": as_float(class_row.get("presence_p")),
+            "music_p": as_float(class_row.get("music_p")),
+            "heard_per_hr": as_float(class_row.get("heard_per_hr")),
+            "n": as_int(class_row.get("n")),
+            "music_n": as_int(class_row.get("music_n")),
+            "class": cls,
+            "source": "class-hour",
+        }
+    n = as_int(cell.get("n"))
+    music_n = as_int(cell.get("music_n"))
+    if class_row is None:
+        return {
+            "presence_p": as_float(cell.get("presence_p")),
+            "music_p": as_float(cell.get("music_p")),
+            "heard_per_hr": as_float(cell.get("heard_per_hr")),
+            "n": n,
+            "music_n": music_n,
+            "class": cls,
+            "source": "class-hour",
+        }
+
+    def shrink(field_name: str, count: int) -> float:
+        return (
+            count * as_float(cell.get(field_name)) + k * as_float(class_row.get(field_name))
+        ) / (count + k)
+
+    return {
+        "presence_p": shrink("presence_p", n),
+        "music_p": shrink("music_p", music_n),
+        "heard_per_hr": shrink("heard_per_hr", as_int(cell.get("heard_n"))),
+        "n": n,
+        "music_n": music_n,
+        "class": cls,
+        "source": "class-hour",
+    }
+
+
+# ------------------------------------------------------------------ observe
+
+
+@dataclass(frozen=True)
+class Observed:
+    """Rule 156: `present` is tri-state, and a dark camera is None, never False."""
+
+    present: bool | None
+    music_recent: bool
+    heard_30m: int
+
+
+def observe(
+    room: Mapping[str, Any] | None,
+    now: float,
+    *,
+    identities_present: int = 0,
+    uncertain: bool = False,
+    last_music_at: float | None = None,
+    utterance_ts: Sequence[float] = (),
+) -> Observed:
+    """Rule 156, with rule 163 collapsed into it.
+
+    Rule 163 records that `predict` read presence differently from `rhythm` --
+    False rather than None when the camera was live and nobody was there, and
+    False again when the camera was not live. Its port note is "re-derive to
+    one `observe`", so there is one, and it is rhythm's: unknown when the
+    camera is not live or an identity is uncertain.
+    """
+    from .common import epoch as _epoch
+
+    present: bool | None = None
+    if isinstance(room, Mapping):
+        observed_ts = _epoch(room.get("ts"))
+        live = (
+            room.get("camera_ok") is True
+            and observed_ts is not None
+            and now - observed_ts <= OBSERVE_FRESH_S
+        )
+        if live and not uncertain:
+            present = identities_present > 0
+    music_recent = last_music_at is not None and now - last_music_at <= MUSIC_RECENT_S
+    heard = sum(1 for ts in list(utterance_ts)[-HEARD_UTTERANCES:] if now - ts <= HEARD_WINDOW_S)
+    return Observed(present=present, music_recent=music_recent, heard_30m=heard)
+
+
+# ------------------------------------------------------------------ compare
+
+
+@dataclass(frozen=True)
+class Deviation:
+    kind: str
+    text: str
+
+
+def compare(
+    expected: Mapping[str, Any] | None, observed: Observed, *, min_n: int = COARSE_MIN_N
+) -> list[Deviation]:
+    """Rule 155: the four kinds, each behind its own confidence test.
+
+    `present is None` yields nothing at all: an unknown present is not a
+    deviation, it is an absence of evidence.
+    """
+    if expected is None or observed.present is None:
+        return []
+    out: list[Deviation] = []
+    presence_conf = as_int(expected.get("n")) >= min_n and expected.get("presence_p") is not None
+    music_conf = as_int(expected.get("music_n")) >= min_n
+    ep = as_float(expected.get("presence_p"))
+    em = as_float(expected.get("music_p"))
+    if presence_conf:
+        if observed.present and ep < PRESENCE_UNEXPECTED_BELOW:
+            out.append(Deviation("presence_unexpected", "here, and usually not at this hour"))
+        if not observed.present and ep > ABSENCE_UNEXPECTED_ABOVE:
+            out.append(Deviation("absence_unexpected", "usually here by now"))
+    if music_conf and observed.present:
+        if not observed.music_recent and em >= MUSIC_ABSENT_AT:
+            out.append(Deviation("music_absent", "quiet, where there's usually music"))
+        if observed.music_recent and em <= MUSIC_UNUSUAL_BELOW:
+            out.append(Deviation("music_unusual", "music, which is unusual now"))
+    return out
+
+
+def ripen(
+    raw: Sequence[Mapping[str, Any]], deviations: Sequence[Deviation], now: float
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Rule 157: `first_seen` is carried **by kind**, across cells, and ripens at 600 s."""
+    seen = {str(entry.get("kind")): as_float(entry.get("first_seen"), now) for entry in raw}
+    out: list[dict[str, Any]] = []
+    ripe: list[dict[str, Any]] = []
+    for dev in deviations:
+        first = seen.get(dev.kind, now)
+        entry = {"kind": dev.kind, "text": dev.text, "first_seen": first}
+        out.append(entry)
+        if now - first >= DEV_PERSIST_S:
+            ripe.append(entry)
+    return out, ripe
+
+
+def occurrence_is_new(rows: Sequence[Mapping[str, Any]], kind: str, cell: str, date: str) -> bool:
+    """Rule 158: one row per (kind, cell, date), deduped against the last 400."""
+    for row in list(rows)[-OCCURRENCE_DEDUPE:]:
+        if row.get("kind") == kind and row.get("cell") == cell and row.get("date") == date:
+            return False
+    return True
+
+
+def mintable(rows: Sequence[Mapping[str, Any]], kind: str, cell: str) -> bool:
+    """Rule 159: two distinct dates spanning at least two days, for one (kind, cell)."""
+    dates = sorted(
+        {str(r.get("date")) for r in rows if r.get("kind") == kind and r.get("cell") == cell}
+    )
+    if len(dates) < MINT_MIN_DATES:
+        return False
+    from datetime import date as _date
+
+    try:
+        span = (_date.fromisoformat(dates[-1]) - _date.fromisoformat(dates[0])).days
+    except ValueError:
+        return False
+    return span >= MINT_MIN_SPAN_DAYS - 1
+
+
+# --------------------------------------------------------------------- null
+
+
+def null_probabilities(
+    expected: Mapping[str, Any] | None, observed: Observed, *, music_on: bool | None = None
+) -> dict[str, float]:
+    """Rule 162, and the port's explicit definition of it.
+
+    Every probability is clamped to `[P_FLOOR, P_CEIL]`. The three inputs fall
+    back to stated constants when the baseline has no cell: `music_p` 0.2,
+    `presence_p` 0.5, `heard_per_hr` 0.5. That last one is the fix for
+    discrepancy 6 -- with it, `exchange = min(0.9, hh/2)` is 0.25 by *decision*
+    rather than because the coarse expectation forgot to return the field.
+    """
+    exp = expected or {}
+    mp = (
+        as_float(exp.get("music_p"), MUSIC_P_NULL)
+        if exp.get("music_p") is not None
+        else MUSIC_P_NULL
+    )
+    pp = (
+        as_float(exp.get("presence_p"), PRESENCE_P_NULL)
+        if exp.get("presence_p") is not None
+        else PRESENCE_P_NULL
+    )
+    hh = (
+        as_float(exp.get("heard_per_hr"), HEARD_PER_HR_NULL)
+        if exp.get("heard_per_hr") is not None
+        else HEARD_PER_HR_NULL
+    )
+    playing = observed.music_recent if music_on is None else music_on
+    present = bool(observed.present)
+    out = {
+        "music_start": 0.05 if playing else mp,
+        "leaves_room": max(0.05, 1.0 - pp) * (1.0 if present else 0.1),
+        "arrives": 0.05 if present else pp,
+        "exchange": min(0.9, hh / 2.0),
+        "desk_activity": 0.85 if present else 0.05,
+        "quiet": 0.1 if present else 0.4,
+        "drinks": 0.35 if present else 0.05,  # "E5a"
+    }
+    return {k: clamp(v, P_FLOOR, P_CEIL) for k, v in out.items()}
+
+
+def consumes(n_scored: int, llm_brier: float, null_brier: float, *, knob: bool = False) -> bool:
+    """Rule 164: the knob is authoritative and the skill test is the floor."""
+    return bool(knob) and n_scored >= SKILL_MIN_N and llm_brier < null_brier
+
+
+# --------------------------------------------------------------------- tick
+
+
+@dataclass
+class RhythmInputs:
+    room: Mapping[str, Any] | None = None
+    identities_present: int = 0
+    uncertain: bool = False
+    last_music_at: float | None = None
+    utterance_ts: Sequence[float] = field(default_factory=tuple)
+
+
+def tick(
+    store: StoreLike, now: float, *, inputs: RhythmInputs | None = None, tz: str = DEFAULT_TZ
+) -> dict[str, Any]:
+    """The comparator (`update_now`), at most once a minute in the loop.
+
+    `inner_voice.py:2502-2505` throttles it to 60 s; the throttle belongs to
+    the loop (Part C) and not here, so this is safe to call from a job.
+    """
+    inputs = inputs or RhythmInputs(room=read_state(store, "room_now"))
+    baseline = read_state(store, BASELINE_STATE) or empty_baseline()
+    previous = read_state(store, NOW_STATE) or {}
+    key = cell_key(now, tz=tz)
+    expected = expected_for(baseline, key)
+    observed = observe(
+        inputs.room,
+        now,
+        identities_present=inputs.identities_present,
+        uncertain=inputs.uncertain,
+        last_music_at=inputs.last_music_at,
+        utterance_ts=inputs.utterance_ts,
+    )
+    raw, ripe = ripen(previous.get("deviations_raw") or [], compare(expected, observed), now)
+    row = {
+        "ts": now,
+        "cell": key,
+        "expected": expected,
+        "observed": {
+            "present": observed.present,
+            "music_recent": observed.music_recent,
+            "heard_30m": observed.heard_30m,
+        },
+        "deviations_raw": raw,
+        "deviations": ripe,
+        "confidence": (expected or {}).get("source") or "none",
+        "v": STATE_VERSION,
+    }
+    write_state(store, NOW_STATE, row, writer=WRITER)
+
+    date = local_date(now, tz)
+    history = read_occurrences(store)
+    for entry in ripe:
+        if occurrence_is_new(history, entry["kind"], key, date):
+            append_ledger(
+                store,
+                LEDGER_SOURCE,
+                {"event": "deviation", "ts": now, "date": date, "kind": entry["kind"], "cell": key},
+                writer=WRITER,
+            )
+            history.append({"kind": entry["kind"], "cell": key, "date": date})
+    return row
+
+
+def read_occurrences(store: StoreLike, limit: int = OCCURRENCE_DEDUPE) -> list[dict[str, Any]]:
+    """Rule 158's dedupe window, as `ledger` rows."""
+    try:
+        rows = store.query("ledger", where={"source": LEDGER_SOURCE}, order="id desc", limit=limit)
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for row in reversed(rows):
+        payload = row.get("json")
+        if isinstance(payload, dict) and payload.get("event") == "deviation":
+            out.append(payload)
+    return out
+
+
+def nightly(store: StoreLike, digest: Any) -> None:
+    """Task 15: rule 160's fold (catch-up capped at 3 days) and rule 159's mint."""
+    raise nightly_stub("rhythm", "the 04:45 fold (rule 160) and the curiosity mint (rule 159)")

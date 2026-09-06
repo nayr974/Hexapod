@@ -1,0 +1,632 @@
+"""Taste: one store of likes and dislikes, resolved through a confidence gate.
+
+`docs/rules/mind-affect.md` section 4 (rules 107-125). `REWRITE-PLAN.md` 6.4
+keeps "taste as one store with confidence-gated resolve"; the extraction's
+discrepancy 7 trims it: six sources are declared but only four have a live
+writer, so `SRC_CONF` ships with four keys and `tick`/`seed` are gone.
+
+The gate is the point of the module. Rule 112: a positive charge needs
+confidence 0.35 to be felt, a negative needs 0.55 -- "negatives need more
+confidence to suppress -- Decision 3" (2026-06-22) -- and rule 113's resolve
+takes the strongest *gated* charge, so "a high-charge but low-conf furniture
+row can't SHADOW a real interest of the same name".
+
+State: one `state` row, `mind.taste` (the `taste.json` shape, including the two
+precomputed self-block lines), and `mind.taste_verdicts` (the miner's cursor).
+The verdict miner's shadow log is `ledger`, `source = "taste"` -- one of the
+three values migration 0007 adds.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from .common import (
+    StoreLike,
+    append_ledger,
+    as_float,
+    as_int,
+    clamp,
+    half_life_scale,
+    nightly_stub,
+    read_state,
+    slug,
+    truncate,
+    write_state,
+)
+
+log = logging.getLogger("mind.taste")
+
+WRITER = "mind.taste"
+STATE = "mind.taste"
+CURSOR_STATE = "mind.taste_verdicts"
+LEDGER_SOURCE = "taste"
+STATE_VERSION = 1
+
+#: Rule 107, `taste.py:34`, spec line 99. Four keys, not six: `tick` and `seed`
+#: have no live writer (discrepancy 7, and "Not found": a writer for taste
+#: sources `seed` and `tick`).
+SRC_CONF = {"verdict": 0.6, "opinion": 0.7, "episode": 0.3, "distill": 0.4}
+#: Rule 108: all four earned sources ratchet. The set-once floors went with
+#: `tick` and `seed`. "furniture can never ratchet past tau_pos no matter how
+#: many times it's seen (M1)".
+EARNED = frozenset(SRC_CONF)
+#: Rule 109, `taste.py:37`: "a voiced verdict / opinion moves the feeling
+#: decisively; a tick barely nudges it". The unknown-source step is kept
+#: because it is what an unrecognised source gets.
+CHARGE_STEP = {"verdict": 0.5, "opinion": 0.5, "episode": 0.34, "distill": 0.5}
+CHARGE_STEP_UNKNOWN = 0.04
+#: Rule 110, `taste.py:38`: "use-it-or-lose-it + EMA", and the eight-slot
+#: receipt buffer ("a resurfaced id mustn't fill the 8-slot receipt buffer").
+CHARGE_HL_D = 21.0
+EVIDENCE_MAX = 8
+#: Rule 112, `taste.py:41-42`.
+TAU_POS, TAU_NEG = 0.35, 0.55
+#: Rule 114, `taste.py:148-173`: a word of at least four characters matches
+#: whole. "NB no exact-key early-return".
+MATCH_WORD_MIN = 4
+#: Rule 116, `taste.py:60-61`: "2->0.30 (<tau_pos), 3->0.45 (>=tau_pos, first
+#: to clear, D3)".
+K_CONCEPT = 0.15
+CONCEPT_RECEIPTS_MAX = 12
+CONCEPT_PREFIX = "concept::"
+#: Rule 117, `taste.py:62`: "data before effect".
+CONCEPT_RECOG_FLOOR = 0.25
+CONCEPT_CANDIDATES_K = 3
+#: Rule 118, `taste.py:63-66`: "the self stops asserting a feeling it no longer
+#: lives" (commit `a3811e1` 2026-06-22).
+CONCEPT_HL_D = 21.0
+CONCEPT_PRUNE_FLOOR = 0.05
+CONCEPT_PRUNE_DAYS = 60.0
+#: Rule 120, `taste.py:43, 73-77`: the self-block lines and their budgets.
+#: "TRUNCATE before guarding ... so a 0-budget neg slice can't ship a dangling
+#: 'uneasy in: '".
+LINE_MIN_ABS_CHARGE = 0.1
+TASTE_BLOCK_MAX = 5
+CONCEPT_BLOCK_MAX = 4
+#: Rule 122, `taste_verdicts.py:44-52`: the miner's batch and its floor.
+VERDICT_BATCH = 50
+VERDICT_MIN_CHARS = 4
+#: Rule 123: the constrained target resolver's candidate list.
+VERDICT_CANDIDATES = 40
+#: Rule 124, `taste_verdicts.py:42`: the magnitude a voiced verdict carries.
+VERDICT_MAG = 0.7
+
+#: Rule 122: the tags stripped before a spoken line is classified.
+_TAG_RE = re.compile(r"\[(?:EMOTION|LOOK)[^\]]*\]", re.IGNORECASE)
+_CONTROL_RE = re.compile(r"\bSTAY_SILENT\b|\bSAY:")
+
+
+# ------------------------------------------------------------------- rows
+
+
+def empty_state() -> dict[str, Any]:
+    return {
+        "version": STATE_VERSION,
+        "updated_at": None,
+        "line": "",
+        "concept_line": "",
+        "targets": {},
+    }
+
+
+def _row_conf(row: Mapping[str, Any]) -> float:
+    return as_float(row.get("conf"))
+
+
+def _row_charge(row: Mapping[str, Any]) -> float:
+    return as_float(row.get("charge"))
+
+
+def gated(row: Mapping[str, Any]) -> float:
+    """Rule 112's `_gated`: the charge a consumer is allowed to feel."""
+    charge, conf = _row_charge(row), _row_conf(row)
+    if charge >= 0 and conf >= TAU_POS:
+        return charge
+    if charge < 0 and conf >= TAU_NEG:
+        return charge
+    return 0.0
+
+
+def note(
+    state: dict[str, Any],
+    key: str,
+    kind: str,
+    imp: float,
+    source: str,
+    *,
+    now: float,
+    turn_id: str | int | None = None,
+    keywords: Iterable[str] = (),
+    label: str | None = None,
+) -> dict[str, Any]:
+    """Rule 110, `taste.py:95-130`: decay, then step the EMA toward the impression.
+
+    Charge decays toward zero over `CHARGE_HL_D` since `last` **before** the
+    step -- use-it-or-lose-it -- so a feeling that has not been reinforced in
+    three weeks is half of what it was when the next signal arrives. `conf`
+    ratchets for the earned sources (rule 108) and `src` keeps the
+    highest-confidence class that has ever written the row.
+    """
+    key = slug(key)
+    if not key:
+        return state
+    targets = dict(state.get("targets") or {})
+    row = dict(targets.get(key) or {})
+    last = as_float(row.get("last"), now)
+    charge = _row_charge(row) * half_life_scale(CHARGE_HL_D * 86400.0, max(0.0, now - last))
+
+    step = CHARGE_STEP.get(source, CHARGE_STEP_UNKNOWN)
+    row["charge"] = clamp(charge + step * (clamp(imp, -1.0, 1.0) - charge), -1.0, 1.0)
+
+    rate = SRC_CONF.get(source, 0.0)
+    conf = _row_conf(row)
+    if source in EARNED:
+        conf = min(1.0, conf + rate * (1.0 - conf))
+    row["conf"] = conf
+
+    row["n"] = as_int(row.get("n")) + 1
+    row["last"] = now
+    row["kind"] = kind or row.get("kind") or "topic"
+    row["label"] = label or row.get("label") or key
+    words = {slug(word) for word in (*(row.get("keywords") or ()), *keywords)}
+    row["keywords"] = sorted(w for w in words if w)
+
+    best = row.get("src")
+    if best is None or SRC_CONF.get(source, 0.0) >= SRC_CONF.get(str(best), 0.0):
+        row["src"] = source
+    if source == "opinion" and turn_id is not None:
+        row["opinion_ref"] = turn_id
+    if source in {"verdict", "opinion"} and turn_id is not None:
+        evidence = [t for t in (row.get("evidence") or []) if t != turn_id]
+        evidence.append(turn_id)
+        row["evidence"] = evidence[-EVIDENCE_MAX:]
+
+    targets[key] = row
+    state["targets"] = targets
+    state["updated_at"] = now
+    refresh_lines(state)  # rule 120: "both precomputed on every save"
+    return state
+
+
+def matches(key: str, row_key: str, row: Mapping[str, Any]) -> bool:
+    """Rule 114, `taste.py:148-173`: containment either way, or a whole long word.
+
+    Candidates are the row's key plus its normalised keywords. There is
+    deliberately no exact-key early return, so a keyword can match where the
+    key does not.
+    """
+    target = slug(key)
+    if not target:
+        return False
+    candidates = [slug(row_key), *(slug(word) for word in (row.get("keywords") or ()))]
+    for candidate in candidates:
+        if not candidate:
+            continue
+        if candidate in target or target in candidate:
+            return True
+        for word in candidate.split():
+            if len(word) >= MATCH_WORD_MIN and re.search(rf"\b{re.escape(word)}\b", target):
+                return True
+        for word in target.split():
+            if len(word) >= MATCH_WORD_MIN and re.search(rf"\b{re.escape(word)}\b", candidate):
+                return True
+    return False
+
+
+def resolve_state(
+    state: Mapping[str, Any], key: str, *, exclude_kinds: Sequence[str] = ()
+) -> float:
+    """Rule 113: the strongest-magnitude gated charge over all matches.
+
+    Concepts are never matched here -- they are their own channel (rule 119) --
+    and any failure is 0.0, so a caller never has to guard the call.
+    """
+    try:
+        best = 0.0
+        for row_key, row in (state.get("targets") or {}).items():
+            if str(row_key).startswith(CONCEPT_PREFIX):
+                continue
+            if row.get("kind") in exclude_kinds:
+                continue
+            if not matches(key, str(row_key), row):
+                continue
+            charge = gated(row)
+            if abs(charge) > abs(best):
+                best = charge
+        return best
+    except Exception:  # noqa: BLE001 - "0.0 on any error"
+        return 0.0
+
+
+def lookup(state: Mapping[str, Any], key: str) -> tuple[str, dict[str, Any]] | None:
+    """Rule 115: gated matches preferred, else all; the largest |charge| wins."""
+    found: list[tuple[str, dict[str, Any]]] = [
+        (str(row_key), dict(row))
+        for row_key, row in (state.get("targets") or {}).items()
+        if not str(row_key).startswith(CONCEPT_PREFIX) and matches(key, str(row_key), row)
+    ]
+    if not found:
+        return None
+    gated_rows = [(k, r) for k, r in found if gated(r) != 0.0]
+    pool = gated_rows or found
+    return max(pool, key=lambda item: abs(_row_charge(item[1])))
+
+
+# ---------------------------------------------------------------- concepts
+
+
+def note_concept(
+    state: dict[str, Any],
+    concept_id: str,
+    *,
+    now_date: str,
+    felt: float,
+    moment_id: str | int | None,
+    label: str = "",
+    concept_class: str = "situation",
+    gloss: str = "",
+    cues: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Rule 116, `taste.py:215-251`: a concept is confidence in *nights*, not hits.
+
+    `conf = min(1, K_CONCEPT * distinct nights)` is why "2->0.30 (<tau_pos),
+    3->0.45 (>=tau_pos, first to clear, D3)": a kind of moment has to recur on
+    three separate nights before the self will assert it. Charge is the mean
+    felt of the last twelve receipts, and receipts dedupe by moment id.
+    """
+    key = CONCEPT_PREFIX + slug(concept_id)
+    targets = dict(state.get("targets") or {})
+    row = dict(targets.get(key) or {})
+    receipts = [r for r in (row.get("receipts") or []) if r.get("moment_id") != moment_id]
+    receipts.append(
+        {"date": now_date, "felt": clamp(as_float(felt), -1.0, 1.0), "moment_id": moment_id}
+    )
+    receipts = receipts[-CONCEPT_RECEIPTS_MAX:]
+    nights = sorted({*(row.get("nights") or []), now_date})
+    row.update(
+        kind="concept",
+        **{"class": concept_class or row.get("class") or "situation"},
+        label=label or row.get("label") or slug(concept_id),
+        gloss=truncate(gloss or row.get("gloss") or "", 120),
+        cues=sorted({*(row.get("cues") or ()), *cues}),
+        receipts=receipts,
+        nights=nights,
+        conf=min(1.0, K_CONCEPT * len(nights)),
+        charge=sum(as_float(r.get("felt")) for r in receipts) / len(receipts),
+        src="distill",
+        last_receipt=now_date,
+        last_decay=row.get("last_decay") or now_date,
+    )
+    targets[key] = row
+    state["targets"] = targets
+    refresh_lines(state)
+    return state
+
+
+def resolve_concept(state: Mapping[str, Any], concept_id: str) -> float:
+    """Rule 119: the gated charge of exactly that concept row."""
+    row = (state.get("targets") or {}).get(CONCEPT_PREFIX + slug(concept_id))
+    return gated(row) if isinstance(row, Mapping) else 0.0
+
+
+def concept_candidates(state: Mapping[str, Any], k: int = CONCEPT_CANDIDATES_K) -> list[str]:
+    """Rule 117: the concepts the appraiser may name, top k by confidence."""
+    rows = [
+        (str(key), row)
+        for key, row in (state.get("targets") or {}).items()
+        if str(key).startswith(CONCEPT_PREFIX) and _row_conf(row) >= CONCEPT_RECOG_FLOOR
+    ]
+    rows.sort(key=lambda item: -_row_conf(item[1]))
+    return [key.removeprefix(CONCEPT_PREFIX) for key, _ in rows[:k]]
+
+
+def top_standing(state: Mapping[str, Any]) -> str | None:
+    """Rule 119: the strongest positive gated `class: standing` label.
+
+    "a negative standing disposition never directs a 'go do' wake".
+    """
+    best: tuple[float, str] | None = None
+    for key, row in (state.get("targets") or {}).items():
+        if not str(key).startswith(CONCEPT_PREFIX) or row.get("class") != "standing":
+            continue
+        charge = gated(row)
+        if charge > 0 and (best is None or charge > best[0]):
+            best = (charge, str(row.get("label") or key.removeprefix(CONCEPT_PREFIX)))
+    return None if best is None else best[1]
+
+
+def gated_themes(state: Mapping[str, Any]) -> list[str]:
+    """Rule 119: the gated `class: theme` rows."""
+    return [
+        str(row.get("label") or str(key).removeprefix(CONCEPT_PREFIX))
+        for key, row in (state.get("targets") or {}).items()
+        if str(key).startswith(CONCEPT_PREFIX) and row.get("class") == "theme" and gated(row) != 0.0
+    ]
+
+
+def decay_and_prune_concepts(
+    state: dict[str, Any], today: str, *, day_index: Callable[[str], float]
+) -> dict[str, Any]:
+    """Rule 118: nightly concept decay, then the prune. Confidence is untouched.
+
+    `day_index` turns a `YYYY-MM-DD` into days, so the caller owns the calendar
+    and this stays a pure function. Task 15 calls it from the becoming digest;
+    it is here because rule 118 is a taste rule.
+    """
+    targets = dict(state.get("targets") or {})
+    for key in list(targets):
+        if not key.startswith(CONCEPT_PREFIX):
+            continue
+        row = dict(targets[key])
+        last_decay = str(row.get("last_decay") or today)
+        elapsed = max(0.0, day_index(today) - day_index(last_decay))
+        row["charge"] = as_float(row.get("charge")) * half_life_scale(CONCEPT_HL_D, elapsed)
+        row["last_decay"] = today
+        since_receipt = max(
+            0.0, day_index(today) - day_index(str(row.get("last_receipt") or today))
+        )
+        if (
+            abs(as_float(row["charge"])) < CONCEPT_PRUNE_FLOOR
+            and since_receipt >= CONCEPT_PRUNE_DAYS
+        ):
+            targets.pop(key)
+            continue
+        targets[key] = row
+    state["targets"] = targets
+    refresh_lines(state)
+    return state
+
+
+# ------------------------------------------------------------------- lines
+
+
+def refresh_lines(state: dict[str, Any]) -> dict[str, Any]:
+    """Rule 120: both self-block lines, recomputed on every save."""
+    state["line"] = taste_line(state)
+    state["concept_line"] = concept_line(state)
+    return state
+
+
+def taste_line(state: Mapping[str, Any]) -> str:
+    """Rule 120: likes first up to `TASTE_BLOCK_MAX`, dislikes fill the rest."""
+    rows = [
+        (str(key), row)
+        for key, row in (state.get("targets") or {}).items()
+        if not str(key).startswith(CONCEPT_PREFIX) and abs(gated(row)) >= LINE_MIN_ABS_CHARGE
+    ]
+    rows.sort(key=lambda item: -abs(gated(item[1])))
+    likes = [_label(k, r) for k, r in rows if gated(r) > 0][:TASTE_BLOCK_MAX]
+    budget = TASTE_BLOCK_MAX - len(likes)
+    dislikes = [_label(k, r) for k, r in rows if gated(r) < 0][:budget] if budget > 0 else []
+    parts = []
+    if likes:
+        parts.append("you're drawn to " + ", ".join(likes))
+    if dislikes:
+        parts.append("you're cool on " + ", ".join(dislikes))
+    return "Taste: " + " · ".join(parts) if parts else ""
+
+
+def concept_line(state: Mapping[str, Any]) -> str:
+    """Rule 120: the concept line, truncated before it is guarded."""
+    rows = [
+        (str(key), row)
+        for key, row in (state.get("targets") or {}).items()
+        if str(key).startswith(CONCEPT_PREFIX) and gated(row) != 0.0
+    ]
+    rows.sort(key=lambda item: -abs(gated(item[1])))
+    drawn = [_label(k, r) for k, r in rows if gated(r) > 0][:CONCEPT_BLOCK_MAX]
+    budget = CONCEPT_BLOCK_MAX - len(drawn)
+    uneasy = [_label(k, r) for k, r in rows if gated(r) < 0][:budget] if budget > 0 else []
+    parts = []
+    if drawn:
+        parts.append("drawn to: " + ", ".join(drawn))
+    if uneasy:
+        parts.append("uneasy in: " + ", ".join(uneasy))
+    if not parts:
+        return ""
+    return "Kinds of moments you've come to feel — " + "; ".join(parts)
+
+
+def _label(key: str, row: Mapping[str, Any]) -> str:
+    return str(row.get("label") or key.removeprefix(CONCEPT_PREFIX))
+
+
+# ---------------------------------------------------------- verdict miner
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """Rule 124's classify output: a constrained target and a polarity."""
+
+    target: str | None
+    polarity: int
+    sincere: bool
+    kind: str = "topic"
+
+
+def spoken_text(turn: Mapping[str, Any]) -> str | None:
+    """Rule 122: what the miner is allowed to read.
+
+    "reads VOICED speech ONLY ... the `text` column holds the private
+    inner-voice monologue" (M2), so `meta.spoken` wins whenever the key is
+    present **even when empty**, and a `was_silent` turn is skipped entirely.
+    """
+    meta = turn.get("meta")
+    meta = meta if isinstance(meta, Mapping) else {}
+    if meta.get("was_silent"):
+        return None
+    text = meta["spoken"] if "spoken" in meta else turn.get("text")
+    cleaned = _CONTROL_RE.sub(" ", _TAG_RE.sub(" ", str(text or ""))).strip()
+    if len(cleaned) < VERDICT_MIN_CHARS:
+        return None
+    return cleaned
+
+
+def verdict_candidates(
+    objects: Sequence[str], state: Mapping[str, Any], limit: int = VERDICT_CANDIDATES
+) -> list[str]:
+    """Rule 123: the room's objects plus every non-person taste label, deduped."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for label in objects:
+        key = slug(label)
+        if key and key not in seen:
+            seen.add(key)
+            out.append(key)
+    for key, row in (state.get("targets") or {}).items():
+        if str(key).startswith(CONCEPT_PREFIX) or row.get("kind") == "person":
+            continue
+        norm = slug(key)
+        if norm and norm not in seen:
+            seen.add(norm)
+            out.append(norm)
+    return out[:limit]
+
+
+def accept_verdict(verdict: Verdict, *, candidates: Sequence[str], primed: Sequence[str]) -> bool:
+    """Rule 124: every reason a classified verdict is dropped.
+
+    Null target, zero polarity, insincere, a target the self already said out
+    loud this tick (S2's self-prime guard, "no echo loop"), a target outside
+    the candidate set, or the `person` kind, which the miner "NEVER mints".
+    """
+    if not verdict.target or verdict.polarity not in (1, -1) or not verdict.sincere:
+        return False
+    target = slug(verdict.target)
+    if verdict.kind == "person":
+        return False
+    if target in {slug(p) for p in primed}:
+        return False
+    return target in {slug(c) for c in candidates}
+
+
+# ------------------------------------------------------------------- store
+
+
+def load(store: StoreLike) -> dict[str, Any]:
+    return read_state(store, STATE) or empty_state()
+
+
+def save(store: StoreLike, state: Mapping[str, Any]) -> None:
+    write_state(store, STATE, state, writer=WRITER)
+
+
+def resolve(store: StoreLike, key: str, *, exclude_kinds: Sequence[str] = ()) -> float:
+    """The reader mood and the route call: rule 53's `interest_charge`.
+
+    Rule 53's port note is "carry as one function; drop the kinds argument" --
+    the *kinds* the old signature took were ignored (`reachy_common.py:418-426`);
+    `exclude_kinds` here is rule 113's own argument, which is not the same thing.
+    """
+    return resolve_state(load(store), key, exclude_kinds=exclude_kinds)
+
+
+def note_store(
+    store: StoreLike, key: str, kind: str, imp: float, source: str, *, now: float, **kwargs: Any
+) -> dict[str, Any]:
+    """`taste.note` against the store row: load, note, save."""
+    state = load(store)
+    note(state, key, kind, imp, source, now=now, **kwargs)
+    save(store, state)
+    return state
+
+
+def read_cursor(store: StoreLike) -> int:
+    row = read_state(store, CURSOR_STATE) or {}
+    return as_int(row.get("cursor"))
+
+
+def write_cursor(store: StoreLike, cursor: int, now: float) -> None:
+    write_state(store, CURSOR_STATE, {"cursor": cursor, "updated_at": now}, writer=WRITER)
+
+
+def tick(
+    store: StoreLike,
+    now: float,
+    *,
+    classify: Callable[[str, Sequence[str]], Verdict] | None = None,
+    objects: Sequence[str] = (),
+    primed: Sequence[str] = (),
+    limit: int = VERDICT_BATCH,
+) -> dict[str, Any]:
+    """The verdict miner's scan. Cadence: every 15 min, 06:00-23:00 (`jobs.yaml:53`).
+
+    Rule 125 is the loop's discipline: "a failed classify stops the scan
+    without advancing the cursor" -- "classify failed (LAN down) -- DON'T
+    advance past it" -- and a dry run (no classifier) never advances it either,
+    which is why this is safe to call before task 14 Part C wires the model.
+    """
+    state = load(store)
+    cursor = read_cursor(store)
+    summary = {"scanned": 0, "minted": 0, "dropped": 0, "cursor": cursor, "classified": False}
+    if classify is None:
+        return summary  # dry run: the model call is Part C's
+
+    try:
+        rows = store.query(
+            "turns", where={"role": "assistant", "id": {">": cursor}}, order="id asc", limit=limit
+        )
+    except Exception:  # noqa: BLE001
+        log.warning("taste: turns could not be read", exc_info=True)
+        return summary
+
+    candidates = verdict_candidates(objects, state)
+    for row in rows:
+        turn_id = row.get("id")
+        text = spoken_text(row)
+        if text is None:
+            cursor = as_int(turn_id, cursor)
+            summary["scanned"] += 1
+            continue
+        try:
+            verdict = classify(text, candidates)
+        except Exception:  # noqa: BLE001 - rule 125: stop, do not advance
+            log.warning("taste: classify failed; the cursor stays at %s", cursor)
+            break
+        summary["classified"] = True
+        summary["scanned"] += 1
+        minted = accept_verdict(verdict, candidates=candidates, primed=primed)
+        if minted:
+            note(
+                state,
+                str(verdict.target),
+                verdict.kind or "topic",
+                verdict.polarity * VERDICT_MAG,
+                "verdict",
+                now=now,
+                turn_id=turn_id,
+            )
+            summary["minted"] += 1
+        else:
+            summary["dropped"] += 1
+        append_ledger(
+            store,
+            LEDGER_SOURCE,
+            {
+                "event": "verdict_shadow",
+                "id": turn_id,
+                "spoken": truncate(text, 160),
+                "target": verdict.target,
+                "polarity": verdict.polarity,
+                "sincere": verdict.sincere,
+                "minted": minted,
+                "ts": now,
+            },
+            writer=WRITER,
+        )
+        cursor = as_int(turn_id, cursor)
+
+    save(store, state)
+    write_cursor(store, cursor, now)
+    summary["cursor"] = cursor
+    return summary
+
+
+def nightly(store: StoreLike, digest: Any) -> None:
+    """Task 15: `decay_and_prune_concepts(today)` then `moments.reconcile_refs`."""
+    raise nightly_stub("taste", "rule 118's concept decay and prune, from the becoming digest")

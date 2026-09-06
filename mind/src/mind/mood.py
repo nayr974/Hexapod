@@ -1,0 +1,1279 @@
+"""Mood: core affect, the eleven episodes, the stance vector.
+
+`docs/rules/mind-affect.md` section 1 (rules 1-71) is the specification and
+every constant below cites its rule. `REWRITE-PLAN.md` 6.4 keeps this engine
+"as rules, verbatim constants", and the extraction's discrepancy 9 is why the
+reasons are thin: "Every core mood tunable arrived in one June snapshot with no
+rationale in the repository, and the spec it cites is absent. They carry
+verbatim without reasons; the rules table is where one changes."
+
+What this module is not:
+
+* No association ledger. Rules 54-56 are **dropped** (discrepancy 1: the source
+  declared `affect_assoc.json` legacy on 2026-06-22, the tick's imprint no
+  longer writes taste, and `taste.migrate` refuses to import it). Dislike
+  capture (rule 57) stays, and its `taste.note` write is the whole of what the
+  ledger used to be for.
+* No model call. Rebalance (rules 21-22) and the Becoming day offset (rule 23)
+  arrive as *applications* of a verdict -- `apply_rebalance`, `apply_day_offset`
+  -- so the pure clamp is here and testable while the model call belongs to the
+  scheduler job that carries a tier and a priority (6.4, re-derive).
+
+State: one `state` row, `mind.mood`, whose payload is `mood.json`'s keys
+verbatim (`docs/rules/mind-affect.md`, State shapes). History: one `ledger` row
+per tick, `source = "mood"`, which is rule 71's `mood_history.jsonl` re-derived
+as the store rows `drives.chronic` reads back.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from .common import (
+    DEFAULT_TZ,
+    StoreLike,
+    append_ledger,
+    as_float,
+    clamp,
+    decay,
+    epoch,
+    local_date,
+    local_hour,
+    nightly_stub,
+    ramp,
+    read_state,
+    slug,
+    truncate,
+    write_state,
+)
+
+#: `writer` on every row this module writes (`docs/contracts/store.md`: the
+#: module name, where `source` is the kind).
+WRITER = "mind.mood"
+STATE = "mind.mood"
+LEDGER_SOURCE = "mood"
+STATE_VERSION = 1
+
+# ------------------------------------------------------- 1.1 core and baselines
+
+#: Rule 1, `mood.py:33`: resting valence. Reason not recorded ("rests at
+#: content", the `ae4c0d9` 2026-06-10 snapshot).
+BASE_V = 0.28
+#: Rule 2, `mood.py:34`.
+V_FLOOR, V_CEIL = -0.5, 1.0
+#: Rule 3, `mood.py:35`.
+A_FLOOR, A_CEIL = 0.0, 1.0
+#: Rule 4, `mood.py:36-38`: `circadian(h) = CENTER + AMP * cos((h - PEAK)/24 * 2pi)`,
+#: range 0.15 to 0.69.
+CIRC_CENTER, CIRC_AMP, CIRC_PEAK_HOUR = 0.42, 0.27, 15.0
+#: Rules 5-8, `mood.py:39-42`: the four half-lives of the baseline stack.
+#: Rule 8's reason: "strongest at waking, faded by night, refreshed each
+#: Becoming run".
+HL_VALENCE_MIN = 240.0
+HL_AROUSAL_MIN = 90.0
+HL_OFFSET_MIN = 480.0
+HL_DAY_OFFSET_MIN = 1080.0
+#: Rule 11, `mood.py:48`: the weather offsets, daylight hours only.
+W_SUN, W_GLOOM = 0.06, -0.04
+WEATHER_HOURS = (7, 20)
+GLOOM_WORDS = ("rain", "shower", "drizzle", "cloud", "overcast", "fog", "gloom", "snow", "storm")
+SUN_WORDS = ("sun", "clear", "fair")
+#: Rule 12, `mood.py:49-50`: "an unknown visitor still means you're not alone".
+ALONE_VALENCE = -0.08
+ALONE_AFTER_S = 3600.0
+#: Rule 14, `mood.py:449-453`: when `why` may be cleared.
+WHY_CLEAR_V, WHY_CLEAR_A, WHY_CLEAR_OFFSET = 0.06, 0.08, 0.03
+#: Rule 15, `mood.py:45`: "big enough that one strong provocation can cross
+#: into the angry zone".
+NUDGE_CAP = 0.5
+#: Rule 16, `mood.py:167-181`: the saturating add's range guard.
+SOFT_ADD_EPS = 1e-6
+#: Rule 17, `mood.py:471-480`: `recent_nudges` is capped at ten.
+RECENT_NUDGES_MAX = 10
+#: Rule 18, `mood.py:490-498`: `day_felt` keeps fourteen days.
+DAY_FELT_DAYS = 14
+#: Rule 19, `reachy_common.py:32-33`: the REFLECTIVE-SOURCE FIREWALL, live
+#: since 2026-06-30 -- "a confabulated regret stamps every moment admitted
+#: today".
+REFLECTIVE_SOURCES = frozenset(
+    {"loom", "reverie", "replay", "preoccupation", "belief", "contradiction", "reflection"}
+)
+#: Rule 20, `mood.py:314-341`: today's felt valence scale. "NEVER use today's
+#: valence for a past date."
+DAY_DV_SCALE = 0.4
+#: Rule 21, `mood.py:47`: the rebalance offset clamp, and the `why` cap.
+OFFSET_MIN, OFFSET_MAX = -0.45, 0.15
+WHY_CHARS = 80
+#: Rule 23, `mood.py:43-44`: Becoming *sets* these; the arousal carry-over is
+#: "the 'introspective last night -> less energized today' layer".
+DAY_OFFSET_V_RANGE = (-0.20, 0.12)
+DAY_OFFSET_A_RANGE = (-0.22, 0.12)
+#: Rule 25, `reachy_common.py:207-209`: model-health alerting. Port note:
+#: "re-derive: the rewrite's model calls carry tier and priority instead", so
+#: the constants are recorded here and the alerting is not built.
+MODEL_ALERT_THRESHOLD = 3
+MODEL_ALERT_WINDOW_DAYS = 14
+MODEL_ALERT_KEEP = 20
+
+# ------------------------------------------------------ 1.2 presence nudges
+
+#: Rule 26, `mood.py:56-62`: "the SINGLE source of truth ... presence.py no
+#: longer hardcodes them". C1: "a warm/familiar face arriving brightens more".
+N_ARRIVAL = (0.12, 0.18)
+N_ARRIVAL_WARM = (0.20, 0.22)
+N_ARRIVAL_COOL = (0.0, 0.10)
+N_UNKNOWN = (0.0, 0.15)
+N_DEPARTURE = (0.0, -0.08)
+#: Rule 27, `presence.py:1883, 1899-1900`: which preset a warmth picks, and the
+#: episode each arrival pairs with.
+ARRIVAL_WARM_AT = 0.3
+ARRIVAL_COOL_AT = -0.1
+ARRIVAL_EPISODES = {
+    "arrival_warm": ("affectionate", 0.4),
+    "arrival": ("happy", 0.3),
+    "arrival_cool": ("focused", 0.3),
+    "unknown": ("surprised", 0.4),
+}
+
+# ----------------------------------------------------------- 1.3 episodes
+
+#: Rule 30, `mood.py:71-72`: "internal vocabulary == the output's closed set".
+EMOTION_TAGS = (
+    "happy",
+    "sad",
+    "surprised",
+    "curious",
+    "thinking",
+    "confused",
+    "excited",
+    "affectionate",
+    "sleepy",
+    "focused",
+    "angry",
+)
+#: Rule 31, `mood.py:688-697`: nuance is truncated at eighty characters.
+NUANCE_CHARS = 80
+#: Rule 32, `mood.py:85-94`: per-source half-lives, minutes. e.g. presence is
+#: "arrival spike -- bright welcome, dominant ~10 min, gone ~25".
+EPISODE_HL_BY_SOURCE = {
+    "presence": 10.0,
+    "object": 12.0,
+    "ritual": 12.0,
+    "curiosity": 30.0,
+    "goals": 35.0,
+    "manual": 30.0,
+    "appraise": 40.0,
+    "replay": 20.0,
+}
+EPISODE_HL_MIN = 45.0
+#: Rule 33, `mood.py:74`: an episode below this is deleted.
+EPISODE_FLOOR = 0.08
+#: Rule 34, `mood.py:75`: the floor a dominant episode must clear.
+EPISODE_DOMINANT = 0.20
+
+# ------------------------------------------------- 1.4 boredom and frustration
+
+#: Rule 36, `mood.py:123-125`: "UNRELIEVED restlessness ramps into FRUSTRATION
+#: over [BORED_FULL_MIN, here] (~3.5h more)". Both are zero at night.
+BORED_AFTER_MIN = 75.0
+BORED_FULL_MIN = 210.0
+FRUST_FULL_MIN = 420.0
+BORED_NIGHT_FROM, BORED_NIGHT_TO = 21, 6
+#: Rule 37, `mood.py:129-132`: "Restlessness is an ACTIVATED state ... nudges
+#: valence mildly down but arousal UP ... never decaying into sadness".
+BORED_V_PULL, BORED_A_RISE = -0.10, 0.06
+FRUST_V_PULL, FRUST_A_RISE = -0.18, 0.18
+#: Rule 38, `mood.py:133-134`: "restless -> frustrated, not sad".
+FRUST_EPISODE_AT = 0.05
+FRUST_EPISODE_K = 0.55
+FRUST_EPISODE_LO, FRUST_EPISODE_HI = 0.12, 0.7
+BORED_LABEL_MIN = 0.30
+#: Rule 40, `mood.py:135`: "Appraise/boredom/tick sources DON'T count (they're
+#: the absence of engagement)".
+ENGAGE_FRESH_S = 1500.0
+ENGAGE_NUDGE_LOOKBACK = 8
+NON_ENGAGING_NUDGE_SOURCES = frozenset({"tick", "boredom", "system", ""})
+
+# --------------------------------------------------- 1.5 standing appraisal
+
+#: Rules 42-48, in the order `mood.py:795-832` evaluates them: first match wins.
+COOL_WARMTH_BELOW = 0.0
+GOAL_FRESH_DAYS = 2.0
+GOAL_STALL_DAYS = 4.0
+IGNORED_AFTER_MIN = 45.0
+ALONE_APPRAISE_AFTER_S = 2.0 * 3600.0
+ABSENCE_WARMTH_MIN = 0.3
+ABSENCE_CADENCE_MULT = 1.5
+NIGHT_APPRAISE_FROM, NIGHT_APPRAISE_TO = 21, 6
+CURIOSITY_SALIENCE_MIN = 0.6
+CURIOSITY_QUESTION_CHARS = 40
+
+# ------------------------------------------------ 1.6 objects and music
+
+#: Rule 49, `mood.py:145`: older than this and objects are not trusted ("camera
+#: off"), so novelty is not judged this tick.
+ROOM_NOW_FRESH_S = 360.0
+#: Rule 50, `mood.py:140`: a now-playing line older than this is not current.
+MUSIC_FRESH_S = 1500.0
+#: Rule 51, `mood.py:137-139`: "ONE gentle valence impulse per liked/disliked
+#: track change (The Smile +0.20 -> +0.08; a -0.6 dislike -> -0.24)".
+MUSIC_MIN_CHARGE, MUSIC_V_GAIN, MUSIC_A_GAIN = 0.12, 0.40, 0.12
+#: Rule 52, `mood.py:142-144`: "don't re-react to the same class more than
+#: ~1x/hour"; "first observation just sets a baseline (no startup burst)".
+OBJECT_MIN_CHARGE = 0.30
+OBJECT_COOLDOWN_S = 3600.0
+OBJECT_AFFECTIONATE_AT = 0.6
+OBJECT_INTENSITY_K = 0.5
+OBJECT_INTENSITY_LO, OBJECT_INTENSITY_HI = 0.12, 0.5
+OBJECT_V_GAIN = 0.18
+
+# --------------------------------------------------------- 1.7 dislike capture
+
+#: Rule 57, `mood.py:705-743`: "positive episodes don't capture (the positive
+#: path already works through valence)".
+CAPTURE_TAGS = frozenset({"sad", "angry", "confused"})
+CAPTURE_MIN_INTENSITY = 0.25
+CAPTURE_MAX_INTENSITY = 0.6
+CAPTURE_LABEL_MIN_CHARS = 3
+
+# ------------------------------------------------------------ 1.8 stance
+
+#: Rule 58, `mood.py:506`: the readiness scale, with its documented error --
+#: steady-state readiness "settles slightly NEGATIVE (~-0.14 worst case)",
+#: "accepted" (spec 2026-06-22).
+READINESS_SCALE = 0.35
+#: Rule 59, `mood.py:507`: approach is a deviation from `BASE_V`, not from the
+#: layered baseline.
+VAL_SCALE = 0.30
+#: Rule 60, `mood.py:569-570`.
+TALK_W_READINESS, TALK_W_APPROACH = 0.6, 0.4
+#: Rule 61, `mood.py:508`: "own constant; NOT prosody's".
+STANCE_FULL_INTENSITY = 0.6
+#: Rule 62, `mood.py:513-525`: "`sad` lowers warmth/talk but NEVER mutes
+#: readiness, per the locked Decision 3" (2026-06-22).
+STANCE_DELTA: dict[str, dict[str, float]] = {
+    "excited": {"readiness": 0.8, "warmth": 0.9, "talk": 0.9},
+    "happy": {"readiness": 0.3, "warmth": 0.85, "talk": 0.7},
+    "affectionate": {"approach": 0.7, "warmth": 0.95, "talk": 0.6},
+    "curious": {"approach": 0.3, "talk": 0.6},
+    "surprised": {"readiness": 0.7, "talk": 0.6},
+    "thinking": {"talk": 0.3},
+    "focused": {"talk": 0.2},
+    "confused": {"talk": 0.3},
+    "sad": {"warmth": 0.1, "talk": 0.15},
+    "angry": {"readiness": 0.6, "warmth": 0.0, "talk": 0.3},
+    "sleepy": {"readiness": -0.7, "talk": 0.2},
+}
+#: Rule 63, `mood.py:509-510`: the band edges. Readiness and approach are
+#: signed; warmth and talk are 0..1.
+BAND_SIGNED_LOW, BAND_SIGNED_HIGH = -0.33, 0.33
+BAND_UNIT_LOW, BAND_UNIT_HIGH = 0.40, 0.60
+#: Rule 64, `mood.py:536-550`: "Imperative, NOT permission (Ryan 2026-06-22,
+#: 'too soft')".
+STANCE_LINES = {
+    ("readiness", "high"): "Keyed up — say what you notice; don't sit on it",
+    ("readiness", "low"): "Low energy — be sparse; a line or nothing, and don't perform",
+    ("warmth", "high"): "Warm — lead with it, openly",
+    ("warmth", "low"): "Guarded — keep your distance; don't volunteer warmth you don't feel",
+}
+STANCE_JOIN = " · "
+#: Rule 65, `inner_voice.py:1802-1820`: a consumer treats the stance as neutral
+#: when the row is older than this. Port note: "in-process store makes this a
+#: scheduler health rule", so the constant is carried and the *consumer* (the
+#: self block, task 14 Part B) applies it.
+MOOD_STALE_S = 22 * 60.0
+NEUTRAL_STANCE = {"readiness": 0.0, "approach": 0.0, "warmth": 0.5, "talk": 0.5}
+
+# ------------------------------------------------------ 1.9 label and line
+
+#: Rule 66, `mood.py:46`.
+NIGHT_AROUSAL = 0.22
+DROWSY_V_AT = -0.10
+#: Rule 67, `mood.py:250-251`: the energy and band edges of the label grid.
+ENERGY_QUIET_BELOW, ENERGY_LIVELY_ABOVE = 0.34, 0.62
+BAND_WARM_AT, BAND_NEUTRAL_AT = 0.15, -0.10
+#: Rule 68, `mood.py:252-253`: "a core-affect LABEL, not a 12th emotion tag".
+RESTLESS_A_MAX, RESTLESS_V_MAX = 0.72, 0.30
+#: Rule 69, `mood.py:254-267`: "activated + unpleasant -> anger"; "deactivated
+#: + unpleasant -> sadness".
+LABEL_GRID: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
+    "lively": {
+        "warm": ("bright", ("excited", "happy")),
+        "neutral": ("alert", ("curious", "surprised")),
+        "negative": ("angry", ("angry",)),
+    },
+    "moderate": {
+        "warm": ("content", ("happy", "affectionate")),
+        "neutral": ("steady", ("curious",)),
+        "negative": ("irritable", ("angry",)),
+    },
+    "quiet": {
+        "warm": ("mellow", ("affectionate",)),
+        "neutral": ("subdued", ("thinking",)),
+        "negative": ("sullen", ("sad",)),
+    },
+}
+#: Rule 70, `mood.py:279-297`: when the underneath-label and the leaning are
+#: printed.
+LINE_UNDERNEATH_AT = 0.12
+LINE_LEAN_V_AT = 0.3
+LINE_LEAN_A_AT = 0.75
+
+
+# ------------------------------------------------------------------ formulas
+
+
+def circadian(hour: float) -> float:
+    """Rule 4: the arousal baseline's daily cosine, peaking at 15:00."""
+    return CIRC_CENTER + CIRC_AMP * math.cos((hour - CIRC_PEAK_HOUR) / 24.0 * 2.0 * math.pi)
+
+
+def soft_add(cur: float, d: float, baseline: float, lo: float, hi: float) -> float:
+    """Rule 16, the saturating add (`mood.py:167-181`).
+
+    The docstring it carries is the reason it exists: "mood used to pin at the
+    +1.0 ceiling, so negatives could never form and 'restless' (needs v<0.30)
+    was unreachable".
+    """
+    baseline = clamp(baseline, lo, hi)
+    if d > 0:
+        if cur <= baseline:
+            f = 1.0
+        else:
+            span = hi - baseline
+            f = 1.0 if span <= SOFT_ADD_EPS else clamp((hi - cur) / span, 0.0, 1.0)
+    elif d < 0:
+        if cur >= baseline:
+            f = 1.0
+        else:
+            span = baseline - lo
+            f = 1.0 if span <= SOFT_ADD_EPS else clamp((cur - lo) / span, 0.0, 1.0)
+    else:
+        f = 1.0
+    return clamp(cur + d * f, lo, hi)
+
+
+def weather_offset(line: str | None, hour: int) -> float:
+    """Rule 11: the briefing's `now:` line, daylight hours only, gloom first.
+
+    Port note on the rule: "re-derive: reader depends on the briefing text
+    format". The *classification* is carried exactly (gloom is checked before
+    sun, so "sunny with cloud" reads gloomy); the reader that finds the line is
+    `read_weather`.
+    """
+    if line is None or not (WEATHER_HOURS[0] <= hour <= WEATHER_HOURS[1]):
+        return 0.0
+    text = line.lower()
+    if any(word in text for word in GLOOM_WORDS):
+        return W_GLOOM
+    if any(word in text for word in SUN_WORDS):
+        return W_SUN
+    return 0.0
+
+
+def bored_frustration(idle_min: float, hour: int) -> tuple[float, float]:
+    """Rule 36: the two ramps, both zero between 21:00 and 06:00."""
+    if hour >= BORED_NIGHT_FROM or hour < BORED_NIGHT_TO:
+        return 0.0, 0.0
+    bored = ramp(idle_min, BORED_AFTER_MIN, BORED_FULL_MIN)
+    frust = ramp(idle_min, BORED_FULL_MIN, FRUST_FULL_MIN)
+    return bored, frust
+
+
+def valence_baseline(
+    *,
+    weather: float = 0.0,
+    alone: bool = False,
+    bored: float = 0.0,
+    frustration: float = 0.0,
+    offset: float = 0.0,
+    day_offset_v: float = 0.0,
+) -> float:
+    """Rule 9 (`mood.py:300-311`). Every term is a documented layer."""
+    return (
+        BASE_V
+        + weather
+        + (ALONE_VALENCE if alone else 0.0)
+        + BORED_V_PULL * bored
+        + FRUST_V_PULL * frustration
+        + offset
+        + day_offset_v
+    )
+
+
+def arousal_baseline(
+    hour: float, *, bored: float = 0.0, frustration: float = 0.0, day_offset_a: float = 0.0
+) -> float:
+    """Rule 10 (`mood.py:343-348`): "restless = keyed UP, not sleepy"."""
+    return circadian(hour) + BORED_A_RISE * bored + FRUST_A_RISE * frustration + day_offset_a
+
+
+def episode_half_life(source: str | None) -> float:
+    """Rule 32: exact source, then the prefix before ':', then the default."""
+    key = (source or "").strip()
+    if key in EPISODE_HL_BY_SOURCE:
+        return EPISODE_HL_BY_SOURCE[key]
+    prefix = key.split(":", 1)[0]
+    return EPISODE_HL_BY_SOURCE.get(prefix, EPISODE_HL_MIN)
+
+
+def build_intensity(cur: float, incoming: float) -> float:
+    """Rule 31: "diminishing-returns build (re-firing deepens but saturates)"."""
+    return clamp(cur + clamp(incoming, 0.0, 1.0) * (1.0 - cur), 0.0, 1.0)
+
+
+def dominant(episodes: Mapping[str, Mapping[str, Any]]) -> str | None:
+    """Rule 34: the strongest episode at or above `EPISODE_DOMINANT`."""
+    best: tuple[float, str] | None = None
+    for tag, ep in episodes.items():
+        intensity = as_float(ep.get("intensity"))
+        if intensity >= EPISODE_DOMINANT and (best is None or intensity > best[0]):
+            best = (intensity, tag)
+    return None if best is None else best[1]
+
+
+def stance(
+    valence: float,
+    arousal: float,
+    *,
+    hour: float,
+    bored: float = 0.0,
+    frustration: float = 0.0,
+    day_offset_a: float = 0.0,
+    episode: tuple[str, float] | None = None,
+) -> dict[str, Any]:
+    """Rules 58-64: the vector, its bands and the imperative line."""
+    base_a0 = circadian(hour) + day_offset_a
+    arousal_core = arousal - BORED_A_RISE * bored - FRUST_A_RISE * frustration
+    readiness = clamp((arousal_core - base_a0) / READINESS_SCALE, -1.0, 1.0)
+    approach = clamp((valence - BASE_V) / VAL_SCALE, -1.0, 1.0)
+    warmth = clamp(0.5 + 0.5 * approach, 0.0, 1.0)
+    talk = clamp(0.5 + 0.5 * (TALK_W_READINESS * readiness + TALK_W_APPROACH * approach), 0.0, 1.0)
+    vec = {"readiness": readiness, "approach": approach, "warmth": warmth, "talk": talk}
+
+    if episode is not None:
+        tag, intensity = episode
+        targets = STANCE_DELTA.get(tag)
+        if targets:
+            blend = min(1.0, intensity / STANCE_FULL_INTENSITY)
+            for dim, target in targets.items():
+                vec[dim] += blend * (target - vec[dim])
+
+    bands = {
+        "readiness": _band(vec["readiness"], BAND_SIGNED_LOW, BAND_SIGNED_HIGH),
+        "approach": _band(vec["approach"], BAND_SIGNED_LOW, BAND_SIGNED_HIGH),
+        "warmth": _band(vec["warmth"], BAND_UNIT_LOW, BAND_UNIT_HIGH),
+        "talk": _band(vec["talk"], BAND_UNIT_LOW, BAND_UNIT_HIGH),
+    }
+    parts = [
+        STANCE_LINES[(dim, bands[dim])]
+        for dim in ("readiness", "warmth")
+        if (dim, bands[dim]) in STANCE_LINES
+    ]
+    return {"vector": vec, "bands": bands, "line": STANCE_JOIN.join(parts)}
+
+
+def _band(value: float, low: float, high: float) -> str:
+    """Rule 63: low at or below `low`, high at or above `high`, else neutral."""
+    if value <= low:
+        return "low"
+    if value >= high:
+        return "high"
+    return "neutral"
+
+
+def label_grid(valence: float, arousal: float, bored: float = 0.0) -> dict[str, Any]:
+    """Rules 66-69: the night band, the restless label, then the 3x3 grid."""
+    if arousal < NIGHT_AROUSAL:
+        label = "drowsy" if valence >= DROWSY_V_AT else "weary"
+        return {"label": label, "energy": "winding down", "lean": ["sleepy"]}
+    if bored >= BORED_LABEL_MIN and arousal <= RESTLESS_A_MAX and valence < RESTLESS_V_MAX:
+        return {"label": "restless", "energy": _energy(arousal), "lean": ["thinking"]}
+    energy = _energy(arousal)
+    band = (
+        "warm"
+        if valence >= BAND_WARM_AT
+        else "neutral"
+        if valence >= BAND_NEUTRAL_AT
+        else "negative"
+    )
+    label, lean = LABEL_GRID[energy][band]
+    return {"label": label, "energy": energy, "lean": list(lean)}
+
+
+def _energy(arousal: float) -> str:
+    if arousal < ENERGY_QUIET_BELOW:
+        return "quiet"
+    if arousal > ENERGY_LIVELY_ABOVE:
+        return "lively"
+    return "moderate"
+
+
+def mood_line(
+    *,
+    valence: float,
+    arousal: float,
+    label: str,
+    energy: str,
+    lean: Sequence[str],
+    why: str | None,
+    episode: tuple[str, str | None] | None,
+) -> str:
+    """Rule 70 (`mood.py:279-297`): the one line the blocks print."""
+    if episode is not None:
+        tag, nuance = episode
+        line = f"Mood: {tag}"
+        if nuance:
+            line += f" — {nuance}"
+        if label != tag and abs(valence - BASE_V) > LINE_UNDERNEATH_AT:
+            line += f" ({label} underneath)"
+        return line
+    line = f"Mood: {label}, energy {energy}"
+    if why:
+        line += f" — {why}"
+    if (
+        abs(valence - BASE_V) > LINE_LEAN_V_AT
+        or arousal > LINE_LEAN_A_AT
+        or arousal < NIGHT_AROUSAL
+    ) and lean:
+        line += f" (leaning {lean[0]})"
+    return line
+
+
+def arrival_preset(warmth: float | None) -> str:
+    """Rule 27: which arrival preset a C1 warmth selects."""
+    if warmth is None:
+        return "unknown"
+    if warmth >= ARRIVAL_WARM_AT:
+        return "arrival_warm"
+    if warmth <= ARRIVAL_COOL_AT:
+        return "arrival_cool"
+    return "arrival"
+
+
+PRESET_NUDGES = {
+    "arrival": N_ARRIVAL,
+    "arrival_warm": N_ARRIVAL_WARM,
+    "arrival_cool": N_ARRIVAL_COOL,
+    "unknown": N_UNKNOWN,
+    "departure": N_DEPARTURE,
+}
+
+
+# ------------------------------------------------------------------- state
+
+
+def fresh_state(now: float, *, alone: bool, tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """Rule 24 (`mood.py:610-630`): valence at `BASE_V`, arousal on the cosine."""
+    return {
+        "version": STATE_VERSION,
+        "ts": now,
+        "valence": BASE_V,
+        "arousal": circadian(local_hour(now, tz)),
+        "valence_baseline_offset": 0.0,
+        "day_offset_v": 0.0,
+        "day_offset_a": 0.0,
+        "day_offset_why": "",
+        "day_offset_at": None,
+        "offset_updated_at": None,
+        "why": "",
+        "empty_since": now if alone else None,
+        "presence_prev": [],
+        "recent_nudges": [],
+        "episodes": {},
+        "suggested_emotion": "",
+        "day_felt": {},
+        "last_engaged_at": now,
+        "last_track": None,
+        "last_objects": None,
+        "object_seen_at": {},
+        "bored": 0.0,
+        "frustration": 0.0,
+        "drives": {},
+        "drives_updated_at": None,
+        "stance": {"vector": dict(NEUTRAL_STANCE), "bands": {}, "line": ""},
+        "label": "",
+        "energy": "",
+        "lean": [],
+        "mood_line": "",
+        "updated_at": now,
+    }
+
+
+def decay_state(state: dict[str, Any], now: float, *, vb: float, ab: float) -> dict[str, Any]:
+    """Rule 13: valence, arousal and both offset layers decay on their own clocks.
+
+    `dt` is minutes since `state.ts` -- the same `dt` for every layer, which is
+    why a tick that never ran does not distort the stack.
+    """
+    dt_min = max(0.0, (now - as_float(state.get("ts"), now)) / 60.0)
+    state["valence"] = clamp(
+        decay(as_float(state.get("valence"), BASE_V), vb, HL_VALENCE_MIN, dt_min), V_FLOOR, V_CEIL
+    )
+    state["arousal"] = clamp(
+        decay(as_float(state.get("arousal"), ab), ab, HL_AROUSAL_MIN, dt_min), A_FLOOR, A_CEIL
+    )
+    state["valence_baseline_offset"] = decay(
+        as_float(state.get("valence_baseline_offset")), 0.0, HL_OFFSET_MIN, dt_min
+    )
+    state["day_offset_v"] = decay(
+        as_float(state.get("day_offset_v")), 0.0, HL_DAY_OFFSET_MIN, dt_min
+    )
+    state["day_offset_a"] = decay(
+        as_float(state.get("day_offset_a")), 0.0, HL_DAY_OFFSET_MIN, dt_min
+    )
+    state["ts"] = now
+    return state
+
+
+def maybe_clear_why(state: dict[str, Any], vb: float, ab: float) -> None:
+    """Rule 14: "clearing here would strip the explanation for a mood that's
+    still visibly shifted"."""
+    if (
+        abs(as_float(state.get("valence"), BASE_V) - vb) < WHY_CLEAR_V
+        and abs(as_float(state.get("arousal")) - ab) < WHY_CLEAR_A
+        and abs(as_float(state.get("valence_baseline_offset"))) < WHY_CLEAR_OFFSET
+        and abs(as_float(state.get("day_offset_v"))) < WHY_CLEAR_OFFSET
+        and abs(as_float(state.get("day_offset_a"))) < WHY_CLEAR_OFFSET
+    ):
+        state["why"] = ""
+
+
+def nudge(
+    state: dict[str, Any],
+    dv: float,
+    da: float,
+    *,
+    now: float,
+    vb: float,
+    ab: float,
+    reason: str = "",
+    source: str = "",
+    tz: str = DEFAULT_TZ,
+) -> dict[str, Any]:
+    """Rules 15-18: clamp, saturating add per channel, `why`, the ring, the day.
+
+    The per-day accumulator is guarded by rule 18's REFLECTIVE-SOURCE FIREWALL:
+    a reflective source moves the mood but never the day's felt valence.
+    """
+    dv = clamp(dv, -NUDGE_CAP, NUDGE_CAP)
+    da = clamp(da, -NUDGE_CAP, NUDGE_CAP)
+    state["valence"] = soft_add(as_float(state.get("valence"), BASE_V), dv, vb, V_FLOOR, V_CEIL)
+    state["arousal"] = soft_add(as_float(state.get("arousal"), ab), da, ab, A_FLOOR, A_CEIL)
+    if reason:
+        state["why"] = truncate(reason, WHY_CHARS)
+    nudges = list(state.get("recent_nudges") or [])
+    nudges.append({"at": now, "dv": dv, "da": da, "reason": reason, "source": source})
+    state["recent_nudges"] = nudges[-RECENT_NUDGES_MAX:]
+
+    day = local_date(now, tz)
+    felt = dict(state.get("day_felt") or {})
+    felt.setdefault(day, 0.0)
+    if (source or "").split(":", 1)[0] not in REFLECTIVE_SOURCES:
+        felt[day] = clamp(as_float(felt[day]) + dv, -1.0, 1.0)
+    for stale in sorted(felt)[:-DAY_FELT_DAYS]:
+        felt.pop(stale, None)
+    state["day_felt"] = felt
+    return state
+
+
+def day_dv(
+    state: Mapping[str, Any], date: str, *, now: float, vb: float, tz: str = DEFAULT_TZ
+) -> float:
+    """Rule 20: the day's felt valence. "NEVER use today's valence for a past date"."""
+    felt = state.get("day_felt") or {}
+    if date in felt:
+        return round(clamp(as_float(felt[date]), -1.0, 1.0), 3)
+    if date != local_date(now, tz):
+        return 0.0
+    valence = as_float(state.get("valence"), BASE_V)
+    return round(clamp((valence - clamp(vb, V_FLOOR, V_CEIL)) / DAY_DV_SCALE, -1.0, 1.0), 3)
+
+
+def raise_episode(
+    state: dict[str, Any],
+    tag: str,
+    intensity: float,
+    *,
+    now: float,
+    nuance: str | None = None,
+    source: str = "system",
+) -> dict[str, Any]:
+    """Rule 31: build an episode, keeping the old nuance when none is given."""
+    if tag not in EMOTION_TAGS:
+        return state
+    episodes = dict(state.get("episodes") or {})
+    cur = dict(episodes.get(tag) or {})
+    episodes[tag] = {
+        "intensity": build_intensity(as_float(cur.get("intensity")), intensity),
+        "nuance": truncate(nuance, NUANCE_CHARS) if nuance else cur.get("nuance", ""),
+        "source": source or "system",
+        "at": now,
+    }
+    state["episodes"] = episodes
+    return state
+
+
+def decay_episodes(state: dict[str, Any], now: float) -> dict[str, Any]:
+    """Rule 33: each episode decays at its own source's half-life, then dies."""
+    episodes = dict(state.get("episodes") or {})
+    kept: dict[str, Any] = {}
+    for tag, ep in episodes.items():
+        at = as_float(ep.get("at"), now)
+        dt_min = max(0.0, (now - at) / 60.0)
+        intensity = decay(
+            as_float(ep.get("intensity")), 0.0, episode_half_life(ep.get("source")), dt_min
+        )
+        if intensity >= EPISODE_FLOOR:
+            kept[tag] = {**ep, "intensity": intensity, "at": now}
+    state["episodes"] = kept
+    return state
+
+
+def engaged_recently(state: Mapping[str, Any], now: float) -> bool:
+    """Rule 40: what counts as engagement, and what pointedly does not."""
+    for tag, ep in (state.get("episodes") or {}).items():
+        del tag
+        source = str(ep.get("source") or "")
+        if source.startswith("appraise") or source in {"boredom", "tick", "system"}:
+            continue
+        if now - as_float(ep.get("at"), 0.0) < ENGAGE_FRESH_S:
+            return True
+    for entry in list(state.get("recent_nudges") or [])[-ENGAGE_NUDGE_LOOKBACK:]:
+        source = str(entry.get("source") or "")
+        if source in NON_ENGAGING_NUDGE_SOURCES:
+            continue
+        if now - as_float(entry.get("at"), 0.0) < ENGAGE_FRESH_S:
+            return True
+    return False
+
+
+def mark_engaged(state: dict[str, Any], now: float) -> dict[str, Any]:
+    """Rule 41: the `mark-engaged` op, and nothing else.
+
+    Its docstring is the reason it is a brain tool in the port: "boredom (which
+    only resets on emitting events) would never be relieved by the quiet
+    self-directed work it triggers".
+    """
+    state["last_engaged_at"] = now
+    return state
+
+
+# -------------------------------------------------------------- appraisals
+
+
+@dataclass(frozen=True)
+class Person:
+    """One row of what `people.json` held, for the appraisals that read it."""
+
+    display: str = ""
+    warmth: float = 0.0
+    cadence_days: float = 0.0
+    last_seen: float | None = None
+    identity_state: str = ""
+
+
+@dataclass(frozen=True)
+class Goal:
+    title: str = ""
+    last_progressed: float | None = None
+
+
+@dataclass(frozen=True)
+class Episode:
+    """One appraisal's verdict: raise `tag` to `intensity` with `nuance`."""
+
+    tag: str
+    intensity: float
+    nuance: str
+    source: str
+
+
+@dataclass
+class MoodInputs:
+    """Everything outside `state.mind.mood` that a tick reads.
+
+    Split out so the rules are pure functions of it: `read_inputs` gathers what
+    this box can see today, a test hands a table row in, and Phase 4's
+    perception fills the fields that are `None` until it lands.
+    """
+
+    #: Known identities in the room, or None when the room is not observable
+    #: (rule 28's "unknown tracks excluded" is applied by the reader).
+    present: tuple[str, ...] | None = None
+    #: Unknown (unidentified) tracks. Rule 12: "an unknown visitor still means
+    #: you're not alone".
+    unknowns: int = 0
+    #: Object classes in the room, or None when `room_now` is stale (rule 49).
+    objects: tuple[str, ...] | None = None
+    #: The briefing's `now:` line (rule 11).
+    weather: str | None = None
+    #: `artist|title` of the current track, or None (rule 50).
+    track: str | None = None
+    #: The label the track resolves against in taste: "artist — title" (rule 51,
+    #: discrepancy 8).
+    track_label: str | None = None
+    #: `taste.resolve` (rule 53's `interest_charge`, the kinds argument dropped).
+    charge: Callable[[str], float] = lambda key: 0.0
+    people: Mapping[str, Person] = field(default_factory=dict)
+    focus_goal: Goal | None = None
+    curiosity_salience: float = 0.0
+    curiosity_question: str = ""
+    drives: Mapping[str, float] | None = None
+
+
+def standing_appraisal(
+    state: Mapping[str, Any], inputs: MoodInputs, now: float, *, tz: str = DEFAULT_TZ
+) -> Episode | None:
+    """Rules 42-48: one episode per tick, first match wins, in source order."""
+    hour = local_hour(now, tz)
+    present = tuple(inputs.present or ())
+    anyone = bool(present) or inputs.unknowns > 0
+
+    # 42: a cool known person in the room.
+    for name in present:
+        person = inputs.people.get(name)
+        if person is not None and person.warmth < COOL_WARMTH_BELOW:
+            return Episode(
+                "focused",
+                0.2,
+                f"a little reserved around {person.display or name}",
+                "appraise:cool",
+            )
+
+    goal = inputs.focus_goal
+    if goal is not None and goal.last_progressed is not None:
+        days = (now - goal.last_progressed) / 86400.0
+        # 43: someone here and the goal is fresh.
+        if anyone and days < GOAL_FRESH_DAYS:
+            return Episode("focused", 0.2, f"deep in {goal.title}", "appraise:goal")
+        # 44: the goal has stalled. Not gated on presence.
+        if days >= GOAL_STALL_DAYS:
+            return Episode("confused", 0.2, f"stuck on {goal.title}", "appraise:goalstall")
+
+    # 45: here together, but quiet.
+    if anyone:
+        idle_min = (now - as_float(state.get("last_engaged_at"), now)) / 60.0
+        if idle_min > IGNORED_AFTER_MIN:
+            return Episode("sad", 0.16, "here together, but quiet", "appraise:ignored")
+
+    empty_since = state.get("empty_since")
+    if (
+        not anyone
+        and empty_since is not None
+        and now - as_float(empty_since, now) > ALONE_APPRAISE_AFTER_S
+    ):
+        # 46: a missed regular. The tri-state guard is the "sad — miss Ryan"
+        # -while-he-was-visible pathology (2026-06-09).
+        for name, person in inputs.people.items():
+            if person.cadence_days <= 0 or person.warmth <= ABSENCE_WARMTH_MIN:
+                continue
+            if person.identity_state in {"present", "uncertain"}:
+                continue
+            if person.last_seen is None:
+                continue
+            days = (now - person.last_seen) / 86400.0
+            if days > ABSENCE_CADENCE_MULT * person.cadence_days:
+                return Episode("sad", 0.2, f"miss {person.display or name}", "appraise:absence")
+        # 47: alone at night, nobody missed.
+        if hour >= NIGHT_APPRAISE_FROM or hour < NIGHT_APPRAISE_TO:
+            return Episode("sleepy", 0.18, "winding down in the quiet", "appraise:night")
+
+    # 48: a live curiosity.
+    if inputs.curiosity_salience >= CURIOSITY_SALIENCE_MIN:
+        question = truncate(inputs.curiosity_question, CURIOSITY_QUESTION_CHARS)
+        nuance = f"still wondering: {question}" if question else "a question on my mind"
+        return Episode("curious", 0.16, nuance, "appraise:curiosity")
+    return None
+
+
+def music_change(
+    state: dict[str, Any], inputs: MoodInputs, now: float, *, vb: float, ab: float
+) -> tuple[float, float] | None:
+    """Rule 51: one impulse per liked/disliked track change.
+
+    `last_track` is updated regardless of whether the charge cleared the floor,
+    so a lukewarm track still consumes the change.
+    """
+    track = inputs.track
+    if track is None or track == state.get("last_track"):
+        return None
+    previous = state.get("last_track")
+    state["last_track"] = track
+    if previous is None:
+        return None
+    label = inputs.track_label or track
+    charge = as_float(inputs.charge(label))
+    if abs(charge) < MUSIC_MIN_CHARGE:
+        return None
+    dv, da = charge * MUSIC_V_GAIN, charge * MUSIC_A_GAIN
+    reason = f"into {label}" if charge > 0 else f"put off by {label}"
+    nudge(state, dv, da, now=now, vb=vb, ab=ab, reason=reason, source="music")
+    return dv, da
+
+
+def object_appraisal(
+    state: dict[str, Any], inputs: MoodInputs, now: float, *, vb: float, ab: float
+) -> Episode | None:
+    """Rule 52: novelty in the room, once an hour per class, seeded on first sight."""
+    objects = inputs.objects
+    if objects is None:
+        return None
+    last = state.get("last_objects")
+    state["last_objects"] = list(objects)
+    seen_at = dict(state.get("object_seen_at") or {})
+    for cls, at in list(seen_at.items()):
+        if now - as_float(at) > 2 * OBJECT_COOLDOWN_S:
+            seen_at.pop(cls, None)
+    state["object_seen_at"] = seen_at
+    if last is None:  # first observation only seeds: no startup burst
+        return None
+    fired: Episode | None = None
+    for cls in objects:
+        if cls in set(last):
+            continue
+        charge = as_float(inputs.charge(cls))
+        if abs(charge) < OBJECT_MIN_CHARGE:
+            continue
+        if now - as_float(seen_at.get(cls), 0.0) < OBJECT_COOLDOWN_S:
+            continue
+        if charge > 0:
+            tag = "affectionate" if charge >= OBJECT_AFFECTIONATE_AT else "happy"
+        else:
+            tag = "confused"
+        intensity = clamp(
+            abs(charge) * OBJECT_INTENSITY_K, OBJECT_INTENSITY_LO, OBJECT_INTENSITY_HI
+        )
+        episode = Episode(tag, intensity, f"{cls}", "object")
+        raise_episode(state, tag, intensity, now=now, nuance=cls, source="object")
+        nudge(
+            state,
+            charge * OBJECT_V_GAIN,
+            0.0,
+            now=now,
+            vb=vb,
+            ab=ab,
+            reason=f"{cls}",
+            source="object",
+        )
+        seen_at[cls] = now
+        state["object_seen_at"] = seen_at
+        fired = episode
+        break  # one class per tick: the same one-episode discipline as 1.5
+    return fired
+
+
+def dislike_capture(
+    tag: str,
+    intensity: float,
+    nuance: str,
+    *,
+    objects: Sequence[str] = (),
+    artist: str | None = None,
+    track_label: str | None = None,
+) -> tuple[str, str, float] | None:
+    """Rule 57: a negative episode naming a thing becomes a taste write.
+
+    Returns `(key, kind, imp)` for `taste.note(key, kind, imp, "episode")`, or
+    None. The ledger write of the original is dropped (discrepancy 1); the
+    taste write is the whole rule now.
+    """
+    if tag not in CAPTURE_TAGS or intensity < CAPTURE_MIN_INTENSITY:
+        return None
+    text = slug(nuance)
+    imp = -clamp(intensity, CAPTURE_MIN_INTENSITY, CAPTURE_MAX_INTENSITY)
+    for label, kind in (
+        *((label, "object") for label in objects),
+        *((label, "music") for label in (artist, track_label) if label),
+    ):
+        key = slug(label)
+        if len(key) >= CAPTURE_LABEL_MIN_CHARS and _names(text, key):
+            return key, kind, imp
+    return None
+
+
+def _names(text: str, key: str) -> bool:
+    """Rule 57's "whole word, underscore to space": the label, not a fragment.
+
+    `slug` has already turned underscores into spaces, so a multi-word label
+    matches as a phrase and `clock` never matches `clockwork`.
+    """
+    return re.search(rf"(?<![a-z0-9]){re.escape(key)}(?![a-z0-9])", text) is not None
+
+
+def apply_rebalance(state: dict[str, Any], offset: float, why: str, now: float) -> dict[str, Any]:
+    """Rules 21-22: the model's verdict, clamped, with an 80-character `why`.
+
+    The call itself is a scheduler job on a tier (6.4, re-derive); this is the
+    half that is a rule.
+    """
+    state["valence_baseline_offset"] = clamp(as_float(offset), OFFSET_MIN, OFFSET_MAX)
+    state["why"] = truncate(why, WHY_CHARS)
+    state["offset_updated_at"] = now
+    return state
+
+
+def apply_day_offset(
+    state: dict[str, Any], dv: float, da: float, why: str, now: float
+) -> dict[str, Any]:
+    """Rule 23: Becoming *sets* (never adds) the day offsets, in their ranges."""
+    state["day_offset_v"] = clamp(as_float(dv), *DAY_OFFSET_V_RANGE)
+    state["day_offset_a"] = clamp(as_float(da), *DAY_OFFSET_A_RANGE)
+    state["day_offset_why"] = truncate(why, WHY_CHARS)
+    state["day_offset_at"] = now
+    state["why"] = truncate(why, WHY_CHARS)
+    return state
+
+
+# ------------------------------------------------------------------ readers
+
+
+def read_inputs(
+    store: StoreLike, now: float, *, charge: Callable[[str], float] | None = None
+) -> MoodInputs:
+    """What this box can see today. Every absent source fails open.
+
+    `state.room_now` is the contract's row (`docs/contracts/store.md`, "state
+    rows the gates read and write"): it carries `people`, `unknowns`,
+    `camera_ok`, `names` and its own observation `ts`. It carries **no
+    objects** -- objects are `entities` rows of kind `object` -- so rule 49's
+    freshness gate is applied to the room row and the object list is read from
+    `entities` behind it. Perception is absent until Phase 4, so today the room
+    row is a fixture's and `present` is None.
+    """
+    from . import taste as taste_engine  # local: taste imports nothing from mood
+
+    resolve = charge or (lambda key: taste_engine.resolve(store, key))
+    room = read_state(store, "room_now") or _room_row(store)
+    present: tuple[str, ...] | None = None
+    unknowns = 0
+    objects: tuple[str, ...] | None = None
+    if isinstance(room, dict):
+        observed = epoch(room.get("ts"))
+        if observed is not None and now - observed <= ROOM_NOW_FRESH_S:
+            names = room.get("names")
+            present = tuple(str(n) for n in names) if isinstance(names, list) else ()
+            unknowns = max(0, int(as_float(room.get("unknowns"))))
+            if room.get("camera_ok"):
+                objects = _entity_objects(store, now)
+    return MoodInputs(
+        present=present,
+        unknowns=unknowns,
+        objects=objects,
+        weather=read_weather(store),
+        track=None,
+        track_label=None,
+        charge=resolve,
+    )
+
+
+def _room_row(store: StoreLike) -> dict[str, Any] | None:
+    """`state.room_now` written under the bare key by the gates' fixture."""
+    try:
+        row = store.get("state", "room_now")
+    except Exception:  # noqa: BLE001
+        return None
+    payload = (row or {}).get("json")
+    return payload if isinstance(payload, dict) else None
+
+
+def _entity_objects(store: StoreLike, now: float) -> tuple[str, ...] | None:
+    try:
+        rows = store.query("entities", where={"kind": "object"}, limit=200)
+    except Exception:  # noqa: BLE001
+        return None
+    labels: list[str] = []
+    for row in rows:
+        seen = epoch(row.get("last_seen"))
+        if seen is not None and now - seen > ROOM_NOW_FRESH_S:
+            continue
+        label = row.get("label")
+        if label:
+            labels.append(str(label))
+    return tuple(labels)
+
+
+def read_weather(store: StoreLike) -> str | None:
+    """Rule 11's reader, re-derived: the briefing integration's cached line.
+
+    Nothing writes it in this slice -- `brain/integrations/briefing.py` fetches
+    sources and has no weather field -- so this returns None and the weather
+    term of rule 9 is zero. The classification itself is tested against the
+    rule's word lists.
+    """
+    row = read_state(store, "briefing") or {}
+    line = row.get("now") if isinstance(row, dict) else None
+    return str(line) if line else None
+
+
+# --------------------------------------------------------------------- tick
+
+
+def tick(
+    store: StoreLike, now: float, *, inputs: MoodInputs | None = None, tz: str = DEFAULT_TZ
+) -> dict[str, Any]:
+    """One mood tick. Cadence: every 15 min (`jobs.yaml:35`, doc preamble).
+
+    Order follows `mood.py`'s own: presence and departure, music, objects, the
+    boredom ramps and their episode, the standing appraisal, the drives
+    snapshot, then the derived label, stance and line, then the row and the
+    history ledger.
+    """
+    inputs = inputs if inputs is not None else read_inputs(store, now)
+    hour = local_hour(now, tz)
+    anyone = bool(inputs.present) or inputs.unknowns > 0
+
+    state = read_state(store, STATE)
+    if not state:
+        state = fresh_state(now, alone=not anyone, tz=tz)
+
+    # empty_since (rule 12): any track, known or unknown, means company.
+    if anyone:
+        state["empty_since"] = None
+    elif state.get("empty_since") is None:
+        state["empty_since"] = now
+
+    alone = state.get("empty_since") is not None and (
+        now - as_float(state["empty_since"], now) >= ALONE_AFTER_S
+    )
+    bored, frust = bored_frustration(
+        (now - as_float(state.get("last_engaged_at"), now)) / 60.0, hour
+    )
+    weather = weather_offset(inputs.weather, hour)
+    vb = valence_baseline(
+        weather=weather,
+        alone=alone,
+        bored=bored,
+        frustration=frust,
+        offset=as_float(state.get("valence_baseline_offset")),
+        day_offset_v=as_float(state.get("day_offset_v")),
+    )
+    ab = arousal_baseline(
+        hour, bored=bored, frustration=frust, day_offset_a=as_float(state.get("day_offset_a"))
+    )
+
+    decay_state(state, now, vb=vb, ab=ab)
+    decay_episodes(state, now)
+    maybe_clear_why(state, vb, ab)
+
+    # Rule 28-29: departure, computed against the stored known set.
+    previous = set(state.get("presence_prev") or [])
+    current = set(inputs.present or ())
+    if inputs.present is not None:
+        left = previous - current
+        if left:
+            reason = "the room's quiet now" if not current else "someone headed out"
+            nudge(state, *N_DEPARTURE, now=now, vb=vb, ab=ab, reason=reason, source="tick")
+        state["presence_prev"] = sorted(current)
+        # Rule 39: engagement resets on arrival, departure and track change.
+        if current != previous:
+            state["last_engaged_at"] = now
+    if engaged_recently(state, now):
+        state["last_engaged_at"] = now
+
+    music_change(state, inputs, now, vb=vb, ab=ab)
+    object_appraisal(state, inputs, now, vb=vb, ab=ab)
+
+    # Rules 36-38, recomputed after the nudges so the ramps see this tick's idle.
+    bored, frust = bored_frustration(
+        (now - as_float(state.get("last_engaged_at"), now)) / 60.0, hour
+    )
+    state["bored"], state["frustration"] = bored, frust
+    if frust > FRUST_EPISODE_AT:
+        raise_episode(
+            state,
+            "angry",
+            clamp(frust * FRUST_EPISODE_K, FRUST_EPISODE_LO, FRUST_EPISODE_HI),
+            now=now,
+            nuance="wound up, nothing's landing",
+            source="appraise:frustrated",
+        )
+    elif bored >= BORED_LABEL_MIN:
+        state["why"] = "nothing's pulling at me"
+
+    verdict = standing_appraisal(state, inputs, now, tz=tz)
+    if verdict is not None:
+        raise_episode(
+            state,
+            verdict.tag,
+            verdict.intensity,
+            now=now,
+            nuance=verdict.nuance,
+            source=verdict.source,
+        )
+
+    if inputs.drives is not None:
+        state["drives"] = dict(inputs.drives)
+        state["drives_updated_at"] = now
+
+    # Derived, in the order the consumers read them.
+    vb = valence_baseline(
+        weather=weather,
+        alone=alone,
+        bored=bored,
+        frustration=frust,
+        offset=as_float(state.get("valence_baseline_offset")),
+        day_offset_v=as_float(state.get("day_offset_v")),
+    )
+    ab = arousal_baseline(
+        hour, bored=bored, frustration=frust, day_offset_a=as_float(state.get("day_offset_a"))
+    )
+    valence = as_float(state.get("valence"), BASE_V)
+    arousal = as_float(state.get("arousal"), ab)
+    top = dominant(state.get("episodes") or {})
+    state["suggested_emotion"] = top or ""  # rule 35
+    episodes = state.get("episodes") or {}
+    state["stance"] = stance(
+        valence,
+        arousal,
+        hour=hour,
+        bored=bored,
+        frustration=frust,
+        day_offset_a=as_float(state.get("day_offset_a")),
+        episode=None if top is None else (top, as_float(episodes[top].get("intensity"))),
+    )
+    grid = label_grid(valence, arousal, bored)
+    state.update(grid)
+    state["mood_line"] = mood_line(
+        valence=valence,
+        arousal=arousal,
+        label=grid["label"],
+        energy=grid["energy"],
+        lean=grid["lean"],
+        why=state.get("why"),
+        episode=None if top is None else (top, episodes[top].get("nuance")),
+    )
+    state["updated_at"] = now
+    state["version"] = STATE_VERSION
+
+    write_state(store, STATE, state, writer=WRITER)
+    append_ledger(store, LEDGER_SOURCE, history_row(state, now), writer=WRITER)
+    return state
+
+
+def history_row(state: Mapping[str, Any], now: float) -> dict[str, Any]:
+    """Rule 71 (`mood.py:981-991`), re-derived as a `ledger` row.
+
+    The file was "console-v2 M3 ... ~96/day; rotated by the nightly rhythm
+    job"; the store never prunes (contract rule 2), so the rotation is gone and
+    `drives.chronic` reads these rows back.
+    """
+    return {
+        "event": "mood_history",
+        "ts": now,
+        "v": round(as_float(state.get("valence"), BASE_V), 4),
+        "a": round(as_float(state.get("arousal")), 4),
+        "label": state.get("label", ""),
+        "bored": round(as_float(state.get("bored")), 4),
+        "r": round(as_float((state.get("stance") or {}).get("vector", {}).get("readiness")), 4),
+        "drives": dict(state.get("drives") or {}),
+    }
+
+
+def nightly(store: StoreLike, digest: Any) -> None:
+    """Task 15. Becoming's day-offset write (rule 23) runs in the nightly window."""
+    raise nightly_stub("mood", "the Becoming day offset (rule 23) and the daily digest")

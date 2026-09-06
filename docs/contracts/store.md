@@ -53,7 +53,7 @@ planned client.
 | `speaker_bindings` | keyed | speaker id | `name`, `face_id`, `confidence`, `bound_by` | `chat.bind` state |
 | `jobs` | keyed | job name | `schedule`, `misfire_policy`, `after_guards` (json), `last_start`, `last_end`, `last_status`, `running_pid`, `wall_cap_s` | scheduler state |
 | `state` | keyed | dotted name | `json`, `writer` | `state/*.json` |
-| `ledger` | append | | `source` (`model_gateway`, `scheduler`, `perception`, `gateway`, `integration`, `memory`, `mood`, `soma`, `appraiser`, `becoming`, `console` -- the five before `console` from migration `0005`, `console` from `0006`, see below), `json` | every JSONL ledger |
+| `ledger` | append | | `source` (`model_gateway`, `scheduler`, `perception`, `gateway`, `integration`, `memory`, `mood`, `soma`, `appraiser`, `becoming`, `console`, `taste`, `rhythm`, `intent`, `route` -- the five before `console` from migration `0005`, `console` from `0006`, the last four from `0007`, see below), `json` | every JSONL ledger |
 | `embeddings` | append (sqlite-vec virtual table) | | `text`, `source_table`, `source_id`, `embedding` (bge-small, 384 floats) | qmd |
 | `knobs` | keyed | knob name | `type` (`int`, `float`, `bool`, `str`, `enum`), `value`, `min`, `max`, `choices` (json), `description`, `restart_required` | `reachyd.env` tunables and the three prefs files |
 | `entities` | keyed | entity id | `kind` (`person`, `object`, `place`), `label`, `pose` (map-frame `x`, `y`, `z`, `yaw`, `frame`), `last_seen`, `confidence`, `source` (`head`, `body`, `fused`) | `ROOM.md` entries, `room_now.json` |
@@ -63,11 +63,12 @@ table, and a `schema_version` row in `state`. Migrations are numbered SQL
 files applied at start; the brain refuses to start on a version it does not
 know.
 
-**Numbering: the next migration is `0007` or higher.** `migrate.py` skips
+**Numbering: the next migration is `0008` or higher.** `migrate.py` skips
 every migration whose version is at or below `MAX(version)` in
 `schema_migrations`, and task 11 Part C took **`0004_recall.sql`** while
-leaving `0003` unused; task 12 took **`0005_ledger_sources.sql`** and task 13
-Part A took **`0006_ledger_console.sql`**. The live
+leaving `0003` unused; task 12 took **`0005_ledger_sources.sql`**, task 13
+Part A took **`0006_ledger_console.sql`** and task 14 Part A took
+**`0007_ledger_mind_sources.sql`**, so the next migration is `0008`. The live
 store at `~/.local/share/hexapod/hexapod.db` was migrated 2 → 4 on 2026-09-06
 at 12:59:22.424Z, so a `0003_*.sql` written from now on would run on every
 fresh database and **never** on that one.
@@ -75,7 +76,7 @@ fresh database and **never** on that one.
 `bench/11/partC/STORE-NOTE.md` §4; the same warning is in
 `0004_recall.sql`'s header.
 
-### `ledger.source`: the ten values, and what a new one costs (migration 0005)
+### `ledger.source`: the fifteen values, and what a new one costs (migrations 0005-0007)
 
 `source` names the writer's **kind**; `writer` names the module. The column is
 CHECK-constrained, so an unknown value is an `IntegrityError` at the insert and
@@ -109,12 +110,28 @@ rebuild for the same reason: `docs/contracts/console-api.md` rule 4 is "Every
 write is a `ledger` row with `source: console`", and labelling those writes
 `gateway` would have been a lie the store cannot undo.
 
+Migration `0007` (task 14 Part A) added the last four, by the same rebuild
+again. They are the mind's own writers, one per JSONL ledger the affect
+engines replace (`docs/rules/mind-affect.md`):
+
+| value | who writes it |
+|---|---|
+| `taste` | the verdict miner's shadow log, one row per classified assistant turn (rules 122-125, `taste_verdict_shadow.jsonl`) |
+| `rhythm` | the occurrence ledger, one row per ripe deviation per (kind, cell, date) (rules 157-158, `rhythm_deviations.jsonl`) |
+| `intent` | the **spoken** intent ledger's binds (rules 145-147). Not soma's robot on/off intent, which is a `soma` row: the two share a word and nothing else |
+| `route` | the inner-voice route's per-tick decision -- tier, why, pressure, dampers, gains, gates (rules 126-143). Declared by 0007 and written by task 14 Part C; `scheduler` is the job's own accounting and `appraiser` is the model's output, and the route is neither |
+
+None of the four is in `recall.py`'s `LEDGER_SOURCES`, on the same argument as
+`console`: they are this process reasoning about itself.
+
 Reading them back: `brain/context/recall.py`'s `LEDGER_SOURCES` is the list
 recall's FTS5 leg will put in front of the model -- `perception`,
 `integration`, `scheduler`, `memory`. `model_gateway` and `gateway` are this
 process talking to itself; `console` is a person changing a setting, which is
-configuration and not a memory; the four mind sources are 6.4's call to make
-when it writes its first row.
+configuration and not a memory; `0005`'s four mind sources are 6.4's call to
+make when it writes its first row, and `0007`'s four (`taste`, `rhythm`,
+`intent`, `route`) are excluded for `console`'s reason -- they are the mind
+reasoning about itself, not something a person did.
 
 ### `tool_calls`: what the six columns hold (task 12 Part B)
 

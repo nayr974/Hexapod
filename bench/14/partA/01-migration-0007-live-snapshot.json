@@ -1,0 +1,166 @@
+{
+  "source": "/home/ryan/.local/share/hexapod/hexapod.db",
+  "snapshot_bytes": 9203712,
+  "terms": [
+    "sessionid",
+    "false",
+    "event",
+    "runid",
+    "reachy",
+    "reason"
+  ],
+  "elapsed_s": 0.026,
+  "unchanged": {
+    "count": true,
+    "max_id": true,
+    "min_id": true,
+    "sources": true,
+    "digest": true,
+    "fts": true,
+    "fts_hits": true,
+    "fts_hits_recall": true,
+    "turns": true,
+    "indexes": true,
+    "triggers": true,
+    "integrity": true
+  },
+  "check_before": [
+    "model_gateway",
+    "scheduler",
+    "perception",
+    "gateway",
+    "integration",
+    "memory",
+    "mood",
+    "soma",
+    "appraiser",
+    "becoming",
+    "console",
+    "taste",
+    "rhythm",
+    "intent",
+    "route"
+  ],
+  "check_after": [
+    "model_gateway",
+    "scheduler",
+    "perception",
+    "gateway",
+    "integration",
+    "memory",
+    "mood",
+    "soma",
+    "appraiser",
+    "becoming",
+    "console",
+    "taste",
+    "rhythm",
+    "intent",
+    "route"
+  ],
+  "ledger_rows": 5429,
+  "id_range": [
+    1,
+    5429
+  ],
+  "sources": [
+    [
+      "console",
+      2
+    ],
+    [
+      "gateway",
+      2626
+    ],
+    [
+      "integration",
+      38
+    ],
+    [
+      "memory",
+      11
+    ],
+    [
+      "model_gateway",
+      2744
+    ],
+    [
+      "scheduler",
+      8
+    ]
+  ],
+  "fts_rows": 5429,
+  "fts_hits": {
+    "sessionid": 0,
+    "false": 2444,
+    "event": 2038,
+    "runid": 0,
+    "reachy": 2006,
+    "reason": 4600
+  },
+  "fts_hits_recall_sources": {
+    "sessionid": 0,
+    "false": 40,
+    "event": 11,
+    "runid": 0,
+    "reachy": 7,
+    "reason": 2
+  },
+  "turns_rows": 1352,
+  "triggers": [
+    "ledger_fts_delete",
+    "ledger_fts_insert",
+    "ledger_fts_update",
+    "turns_fts_delete",
+    "turns_fts_insert",
+    "turns_fts_update"
+  ],
+  "indexes": [
+    "ledger_source_ts"
+  ],
+  "integrity": "ok",
+  "probe": {
+    "accepted": {
+      "taste": true,
+      "rhythm": true,
+      "intent": true,
+      "route": true
+    },
+    "fts_finds": {
+      "taste": 1,
+      "rhythm": 1,
+      "intent": 1,
+      "route": 1
+    },
+    "bogus_refused": true,
+    "integrity_after_insert": "ok",
+    "fts_rows_after_insert": 5433
+  },
+  "scale": {
+    "rows": 86864,
+    "file_mb": 99.5,
+    "elapsed_s": 0.4831,
+    "fts_hits_before": {
+      "sessionid": 0,
+      "false": 39104,
+      "event": 32608,
+      "runid": 0,
+      "reachy": 32096,
+      "reason": 73600
+    },
+    "fts_hits_after": {
+      "sessionid": 0,
+      "false": 39104,
+      "event": 32608,
+      "runid": 0,
+      "reachy": 32096,
+      "reason": 73600
+    },
+    "integrity": "ok"
+  },
+  "fresh": {
+    "elapsed_s": 0.0013,
+    "integrity": "ok"
+  }
+}
+VERDICT: PASS
