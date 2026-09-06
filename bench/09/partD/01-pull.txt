@@ -1,0 +1,96 @@
+# Task 09 Part D step 2: make robot-pull-env, run for real.
+# host: gx10-1   date: 2026-09-06T06:15:45Z
+# Read-only on the robot. Every KEY|TOKEN|SECRET|PASSWORD value is masked.
+
+$ make robot-pull-env
+python3 body/deploy/robot_env.py  
+==> Resolving the .env path on the robot
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'ls -d /venvs/apps_venv/lib/python3.* 2>/dev/null | head -n1'
+    /venvs/apps_venv/lib/python3.12/.env
+==> Pulling /venvs/apps_venv/lib/python3.12/.env -> body/env/robot.env
+  $ scp -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env /home/ryan/Repos/Hexapod/body/env/robot.env
+    history: body/env/history/20260906T061546Z-pull.env
+==> Diff against the previous pull (20260906T044110Z-pull.env)
+  (no key-level change between 20260906T044110Z-pull.env and this pull)
+==> Key-set comparison with RRRobot's .env.sample
+  sample: /home/ryan/Repos/RRRobot/robot/.env.sample  (72 keys documented)
+  robot:  39 keys set
+  set on the robot but NOT documented in .env.sample (18):
+    ! AMBIENT_AUDIO_ENABLED
+    ! AMBIENT_WS_URL
+    ! ASD_BINDER_ENABLED
+    ! ASD_BINDER_SHADOW
+    ! CHIRP_VOLUME_SCALE
+    ! COMMIT_GATE_MODE
+    ! IDLE_REFRESH_ENABLED
+    ! LISTENING_HOLD_ENABLED
+    ! MOTION_REACT_ENABLED
+    ! REFRESH_PERIOD_S
+    ! REFRESH_SLEW_DEG_PER_S
+    ! REFRESH_WEIGHT
+    ! REST_ENABLED
+    ! REST_PITCH_TARGET
+    ! REST_TAU_MIN
+    ! THINKING_VOLUME_SCALE
+    ! TOUCH_SHADOW
+    ! TTS_INSTRUCTIONS_ENABLED
+  documented in .env.sample but NOT set on the robot (51):
+    . CORAL_IOU
+    . CORAL_MODEL
+    . CORAL_NICE
+    . CORAL_SCORE
+    . CORAL_SOCKET
+    . CORAL_VENV_PYTHON
+    . ENABLE_LOCAL_VISION
+    . F3_EARLY_COMMIT_ENABLE
+    . F3_STABILITY_PARTIALS
+    . FACE_WIDE_POLL_HZ
+    . HALL_FILTER_2WORD_MIN_AVG_RMS
+    . HALL_FILTER_2WORD_MIN_PEAK_RMS
+    . HALL_FILTER_3WORD_MIN_DENSITY
+    . HALL_FILTER_MAX_MIN_LOGPROB
+    . HALL_FILTER_MAX_WORDS
+    . HALL_FILTER_MIN_AVG_RMS
+    . HALL_FILTER_MIN_PEAK_RMS
+    . HF_HOME
+    . LOCAL_VISION_MODEL
+    . REACHY_CAMERA_MODE
+    . REACHY_ENABLE_HW_JPEG
+    . REACHY_ENABLE_LORES
+    . REACHY_MINI_CUSTOM_PROFILE
+    . RRROBOT_AUDIO_RT_PRIORITY
+    . RRROBOT_DEBUG_API_PORT
+    . RRROBOT_DIAG_MIC
+    . RRROBOT_DIAG_STALLS
+    . RRROBOT_DIAG_TRANSCRIPT
+    . RRROBOT_DIAG_TTS
+    . RRROBOT_ECHO_FRESHNESS_S
+    . RRROBOT_MIN_BARGE_IN_SPEECH_RUN_S
+    . RYAN_MIC_GAIN
+    . SEMANTIC_ENDPOINTER_THRESHOLD
+    . TRANSCRIBE_FACE_DECAY_S
+    . USE_CORTEX_STT
+    . USE_CORTEX_TTS
+    . VAD_CONFIDENCE_AVG_LOGPROB_THRESHOLD
+    . VAD_CONFIDENCE_WINDOW
+    . VAD_MIN_SILENCE_MS
+    . VAD_MIN_SILENCE_MS_CLEAN
+    . VAD_MIN_SILENCE_MS_COMPLETE
+    . VAD_MIN_SILENCE_MS_INCOMPLETE
+    . VAD_MIN_SILENCE_MS_VERY_COMPLETE
+    . VAD_MIN_SPEECH_MS
+    . VAD_PREFIX_PADDING_MS
+    . VAD_THRESHOLD
+    . VISION_ACQUIRE_THROTTLE_HZ
+    . VISION_DEVICE
+    . VOLUME_GATE_ABSENT_PEAK
+    . VOLUME_GATE_FACE_DECAY_S
+    . VOLUME_GATE_PRESENT_PEAK
+==> Pull complete. `make robot-deploy` will now run.
+
+# Byte-level check that the pull is unchanged (masked_diff.py, not diff(1)):
+$ python3 body/deploy/masked_diff.py body/env/history/20260906T044110Z-pull.env body/env/history/20260906T061546Z-pull.env
+  (empty: the two pulls are byte-identical once masked; exit 0)
+$ cmp body/env/history/20260906T044110Z-pull.env body/env/history/20260906T061546Z-pull.env
+  identical (cmp exit 0) -- the robot side is unchanged since 04:41:10Z, as expected:
+  nothing has written the robot's .env between the two pulls.

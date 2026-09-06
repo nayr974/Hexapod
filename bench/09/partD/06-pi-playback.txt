@@ -1,0 +1,51 @@
+PI SUMMARIES (UTC end time)
+07:14:56.280 ('r0941a4448c2e', '16.44', '0', '136', '0', '0', '114', '3', '1097', '1946')
+07:14:56.285 ('rb3456e21a3f8', '10.43', '0', '58', '0', '0', '0', '0', '0', '0')
+07:15:01.729 ('r300ba2f51430', '8.39', '0', '58', '0', '0', '272', '38', '64', '1644')
+07:15:15.682 ('r62452f0a90e9', '10.46', '0', '99', '0', '0', '336', '9', '539', '4179')
+07:15:28.418 ('r4162a735cd42', '8.16', '0', '93', '0', '128', '298', '9', '557', '3844')
+07:15:49.985 ('rd74e8f322329', '15.59', '0', '131', '0', '192', '404', '12', '1138', '7966')
+07:16:17.956 ('r018ef1cd6f16', '12.56', '0', '54', '2', '0', '146', '4', '1122', '3516')
+07:16:44.769 ('r27ae5cc1c759', '17.74', '0', '230', '1', '256', '630', '34', '2068', '10114')
+07:17:33.279 ('r217e445e60db', '44.42', '85', '544', '4', '0', '1618', '271', '3545', '30189')
+
+PER SEQ
+r0941a4448c2e begin 07:14:39.833 streamend 07:14:44.946 wall_start 07:14:39.840 end 07:14:56.280 textframes 8 first_text 07:14:40.019 first_buf 07:14:40.262 (36ms) underruns 0 behind 1946 maxgap 1097 slow 3 chunks 114 spoken 136
+      text 07:14:40.019 cortex tts send_text frame (9 chars): 'Hey Ryan!'
+      text 07:14:41.624 cortex tts send_text frame (37 chars): ' Doing well — just woke up, ac'… [instruct: 'emotion:happy:dramatic']
+      text 07:14:43.696 cortex tts send_text frame (42 chars): "12:14 and I'm already feeling "… [instruct: 'emotion:happy:subtle']
+      text 07:14:44.752 cortex tts send_text frame (19 chars): ' How are you doing?'
+      text 07:14:45.870 cortex tts send_text frame (34 chars): 'Hmm, something hiccuped on my '…
+      text 07:14:45.871 cortex tts send_text frame (24 chars): ' Mind saying that again?'
+      text 07:14:53.358 cortex tts send_text frame (34 chars): 'Hmm, something hiccuped on my '…
+      text 07:14:53.359 cortex tts send_text frame (24 chars): ' Mind saying that again?'
+rb3456e21a3f8 begin 07:14:45.853 streamend 07:14:45.854 wall_start 07:14:45.855 end 07:14:56.285 textframes 4 first_text 07:14:45.870 first_buf 07:14:56.300 (3000ms) underruns 0 behind 0 maxgap 0 slow 0 chunks 0 spoken 58
+      text 07:14:45.870 cortex tts send_text frame (34 chars): 'Hmm, something hiccuped on my '…
+      text 07:14:45.871 cortex tts send_text frame (24 chars): ' Mind saying that again?'
+      text 07:14:53.358 cortex tts send_text frame (34 chars): 'Hmm, something hiccuped on my '…
+      text 07:14:53.359 cortex tts send_text frame (24 chars): ' Mind saying that again?'
+r300ba2f51430 begin 07:14:53.336 streamend 07:14:53.337 wall_start 07:14:53.339 end 07:15:01.729 textframes 2 first_text 07:14:53.358 first_buf 07:14:56.300 (3000ms) underruns 0 behind 1644 maxgap 64 slow 38 chunks 272 spoken 58
+      text 07:14:53.358 cortex tts send_text frame (34 chars): 'Hmm, something hiccuped on my '…
+      text 07:14:53.359 cortex tts send_text frame (24 chars): ' Mind saying that again?'
+r62452f0a90e9 begin 07:15:05.217 streamend 07:15:08.347 wall_start 07:15:05.222 end 07:15:15.682 textframes 2 first_text 07:15:06.769 first_buf 07:15:09.335 (256ms) underruns 0 behind 4179 maxgap 539 slow 9 chunks 336 spoken 99
+      text 07:15:06.769 cortex tts send_text frame (52 chars): "Rich—huh, not the name I'd exp"…
+      text 07:15:08.248 cortex tts send_text frame (24 chars): ' Give me a sec to check.' [instruct: 'emotion:confused:dramatic']
+r4162a735cd42 begin 07:15:20.251 streamend 07:15:21.816 wall_start 07:15:20.258 end 07:15:28.418 textframes 2 first_text 07:15:21.508 first_buf 07:15:22.871 (256ms) underruns 0 behind 3844 maxgap 557 slow 9 chunks 298 spoken 93
+      text 07:15:21.508 cortex tts send_text frame (28 chars): 'Your question is ambiguous —'
+      text 07:15:21.709 cortex tts send_text frame (50 chars): " could you clarify what you're"…
+rd74e8f322329 begin 07:15:34.396 streamend 07:15:44.784 wall_start 07:15:34.395 end 07:15:49.985 textframes 2 first_text 07:15:36.018 first_buf 07:15:39.918 (320ms) underruns 0 behind 7966 maxgap 1138 slow 12 chunks 404 spoken 131
+      text 07:15:36.018 cortex tts send_text frame (69 chars): "You're right to push back — I "…
+      text 07:15:36.765 cortex tts send_text frame (38 chars): ' Let me actually verify this p'…
+r018ef1cd6f16 begin 07:16:05.377 streamend 07:16:17.553 wall_start 07:16:05.396 end 07:16:17.956 textframes 1 first_text 07:16:06.252 first_buf 07:16:09.996 (512ms) underruns 2 behind 3516 maxgap 1122 slow 4 chunks 146 spoken 54
+      text 07:16:06.252 cortex tts send_text frame (45 chars): "Let me check what thread you'r"…
+r27ae5cc1c759 begin 07:16:27.023 streamend 07:16:32.507 wall_start 07:16:27.029 end 07:16:44.769 textframes 3 first_text 07:16:27.129 first_buf 07:16:31.053 (320ms) underruns 1 behind 10114 maxgap 2068 slow 34 chunks 630 spoken 230
+      text 07:16:27.129 cortex tts send_text frame (5 chars): 'Sure.'
+      text 07:16:29.493 cortex tts send_text frame (106 chars): ' Want me to write one from scr'…
+      text 07:16:32.406 cortex tts send_text frame (76 chars): " And if it's from scratch, wha"…
+r217e445e60db begin 07:16:48.852 streamend 07:17:07.180 wall_start 07:16:48.859 end 07:17:33.279 textframes 6 first_text 07:16:50.540 first_buf 07:16:54.121 (640ms) underruns 4 behind 30189 maxgap 3545 slow 271 chunks 1618 spoken 544
+      text 07:16:50.540 cortex tts send_text frame (16 chars): ' Give me a sec —' [instruct: 'emotion:curious:dramatic']
+      text 07:16:51.724 cortex tts send_text frame (106 chars): " I'm going to check memory for"… [instruct: 'emotion:curious:dramatic
+      text 07:16:58.253 cortex tts send_text frame (135 chars): " Hmm, I'm not finding a strong"… [instruct: 'emotion:curious:dramatic
+      text 07:16:59.108 cortex tts send_text frame (23 chars): 'Can you point me at it?' [instruct: 'emotion:curious:subtle']
+      text 07:17:04.301 cortex tts send_text frame (108 chars): ' What kind of thing are we wri'…
+      text 07:17:06.989 cortex tts send_text frame (48 chars): ' A word or two on the topic an'…

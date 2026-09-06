@@ -1,0 +1,154 @@
+# Task 09 Part D step 1: interfaces on gx10-1, and the address the robot will use.
+# host: gx10-1   date: 2026-09-06T06:13:54Z
+# No secret appears in this file.
+
+$ ip -br link
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+enP7s7           UP             30:c5:99:3f:6a:d5 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+wlP9s9           UP             50:bb:b5:a1:eb:e4 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+docker0          UP             22:87:a9:72:74:38 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+vethf1ec821@if2  UP             0e:f6:f2:b5:94:d4 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+
+$ ip -br addr
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+enP7s7           UP             10.0.0.42/24 2001:569:be27:5e00:69ff:4c37:a9ff:64a8/64 2001:569:be27:5e00:aa78:347d:60ad:39d7/64 fe80::828c:65d4:93c6:ad3a/64 
+wlP9s9           UP             10.0.0.44/24 2001:569:be27:5e00:7e73:1b:6768:b2d1/64 2001:569:be27:5e00:31f8:2ce0:99a1:8d10/64 fe80::f982:df93:c384:8b2b/64 
+docker0          UP             172.17.0.1/16 fe80::2087:a9ff:fe72:7438/64 
+vethf1ec821@if2  UP             fe80::cf6:f2ff:feb5:94d4/64 
+
+$ nmcli device status
+DEVICE          TYPE      STATE                   CONNECTION         
+enP7s7          ethernet  connected               Wired connection 3 
+wlP9s9          wifi      connected               Trogdor6G          
+docker0         bridge    connected (externally)  docker0            
+lo              loopback  connected (externally)  lo                 
+p2p-dev-wlP9s9  wifi-p2p  disconnected            --                 
+vethf1ec821     ethernet  unmanaged               --                 
+
+$ for i in enP7s7 wlP9s9; do cat /sys/class/net/$i/{carrier,operstate}; done
+enP7s7 carrier=1 operstate=up
+wlP9s9 carrier=1 operstate=up
+
+# NOTE: 'ip -br addr show enP7s7 wlP9s9' is rejected by iproute2 on this box
+#   (Error: either "dev" is duplicate, or "wlP9s9" is a garbage) -- 'show' takes one
+#   device, so 'ip -br addr' whole was used instead.
+
+## The decision: the robot dials 10.0.0.42 (enP7s7, wired)
+
+enP7s7 has carrier and an address, exactly as Part D step 1 expected: 10.0.0.42/24,
+NetworkManager 'Wired connection 3', operstate up. wlP9s9 (10.0.0.44, Trogdor6G) is
+up too, so BOTH links are live and BRAIN_HOST now names both.
+
+$ cp -a ~/.config/hexapod/brain.env <scratch>/brain.env.bak-partD   # backup, mode 600
+$ sed -i .../ ~/.config/hexapod/brain.env       # BRAIN_HOST only; no value printed
+BRAIN_HOST=127.0.0.1,10.0.0.44,10.0.0.42        (was 127.0.0.1,10.0.0.44)
+
+$ systemctl --user restart brain                # issued 2026-09-06T06:14:10Z
+all six /health 200 after 2 s (06:14:11Z)  NRestarts=0  ActiveState=active
+
+brain.app: brain: serving /robot and /v1/realtime on ws://127.0.0.1:18792,
+           ws://10.0.0.44:18792, ws://10.0.0.42:18792, ws://127.0.0.1:18800,
+           ws://10.0.0.44:18800, ws://10.0.0.42:18800
+
+$ ss -ltn | grep -E "18792|18800"
+LISTEN 0      2048                                  10.0.0.44:18792      0.0.0.0:*          
+LISTEN 0      2048                                  10.0.0.44:18800      0.0.0.0:*          
+LISTEN 0      2048                                  127.0.0.1:18792      0.0.0.0:*          
+LISTEN 0      2048                                  127.0.0.1:18800      0.0.0.0:*          
+LISTEN 0      2048                                  10.0.0.42:18800      0.0.0.0:*          
+LISTEN 0      2048                                  10.0.0.42:18792      0.0.0.0:*          
+
+### From the robot, read-only (ssh pollen@10.0.0.43), 2026-09-06T06:14:23Z
+
+$ ping -c 5 10.0.0.42
+5 packets transmitted, 5 received, 0% packet loss
+rtt min/avg/max/mdev = 2.353/3.286/4.354/0.805 ms
+$ curl -s -m 3 http://10.0.0.42:18792/health   -> http=200 t=0.0155
+$ curl -s -m 3 http://10.0.0.42:18800/health   -> http=200 t=0.0204
+  {"status":"ok","version":"0.0.0","session_id":"reachy",...,
+   "voice":{"path":"/v1/realtime","enabled":true,"drive_turns":false,
+            "port":18800,"stt_url":"ws://127.0.0.1:18801/v1/realtime"}}
+
+$ ping -c 5 10.0.0.44        # for comparison, the Wi-Fi address staged in overrides
+rtt min/avg/max/mdev = 48.598/88.470/129.377/27.983 ms
+$ curl http://10.0.0.44:18792/health -> 200,  :18800/health -> 200
+
+$ ip -br addr    (on the robot)
+eth0             DOWN
+wlan0            UP             10.0.0.43/24 ...
+$ ip route get 10.0.0.42
+10.0.0.42 dev wlan0 src 10.0.0.43
+
+WHY 10.0.0.42 AND NOT 10.0.0.44. Both answer, so this is not a reachability
+choice, it is a latency one. The robot is on Wi-Fi either way (its eth0 is DOWN),
+but with 10.0.0.44 BOTH ends are wireless and the round trip is 88 ms mean with
+28 ms of jitter and a 129 ms worst case; with 10.0.0.42 the GX10 end is wired and
+it is 3.3 ms mean, 0.8 ms jitter, 4.4 ms worst case -- 27x the mean and 35x the
+jitter removed from every audio frame in both directions. The up-path is 16 kHz
+PCM streamed frame by frame and the down-path is 24 kHz PCM, so that jitter is
+paid continuously, not once per turn; task 06's chain budget (about 0.7 s TTFT +
+first sentence + 0.35 s engine) has no room to spend 0.1 s on the wire. The HTTP
+numbers do not show it (both ~15 ms) because one small GET fits in one burst.
+
+The brain keeps listening on 10.0.0.44 as well, so this is reversible by editing
+body/env/overrides.env back and re-running the deploy -- no brain change needed.
+
+### body/env/overrides.env repointed (no secret in this file; it is tracked)
+$ git diff -- body/env/overrides.env
+diff --git a/body/env/overrides.env b/body/env/overrides.env
+index 93a272b..f94a05b 100644
+--- a/body/env/overrides.env
++++ b/body/env/overrides.env
+@@ -4,26 +4,41 @@
+ # robot (body/env/robot.env) by `make robot-deploy`. Every other key on the
+ # robot -- including every token -- is carried through untouched.
+ #
+-# Both values point at the GX10 (gx10-1, 10.0.0.44 on wlP9s9), which is what
+-# this task moves the robot from: the reference deploy pointed both at a Mac
+-# mini (docs/contracts/voice-protocol-v1.md, "How the Pi finds the gateway").
++# Both values point at the GX10 (gx10-1, 10.0.0.42 on enP7s7 -- the WIRED
++# link), which is what this task moves the robot from: the reference deploy
++# pointed both at a Mac mini (docs/contracts/voice-protocol-v1.md, "How the Pi
++# finds the gateway").
++#
++# 10.0.0.42, not 10.0.0.44, since task 09 Part D step 1. Part A staged both
++# lines on 10.0.0.44 (wlP9s9) because that was the only address this box had
++# when they were written; enP7s7 came up with carrier and 10.0.0.42/24 before
++# the Part D deploy, and the brain binds BOTH (BRAIN_HOST=127.0.0.1,10.0.0.44,
++# 10.0.0.42), so both answer /health from the robot. The choice between them is
++# latency, not reachability: measured from the robot (bench/09/partD/
++# 00-interfaces.txt, 2026-09-06T06:14Z), 10.0.0.44 is 88.5 ms mean / 28.0 ms
++# mdev / 129 ms max round trip -- both ends wireless -- and 10.0.0.42 is
++# 3.29 ms / 0.81 ms / 4.35 ms. The robot's own eth0 is DOWN so its end stays
++# wireless either way; wiring the GX10 end alone removes 27x the mean and 35x
++# the jitter from every audio frame, and both paths stream PCM continuously
++# (16 kHz up, 24 kHz down) so the jitter is paid per frame, not per turn.
++# Reversible without touching the brain: put 10.0.0.44 back here and redeploy.
+ 
+ # The brain's /robot WebSocket. Port from brain/src/brain/app.py:48
+ # (DEFAULT_PORT = 18792), which task 08 note 6 fixed from the contract: the
+ # Pi's own REACHYD_URL default is ws://localhost:18792/robot.
+-REACHYD_URL=ws://10.0.0.44:18792/robot
++REACHYD_URL=ws://10.0.0.42:18792/robot
+ 
+ # The voice gateway's /v1/realtime. Port 18800 is the contract's
+ # (docs/contracts/voice-protocol-v1.md section 1, "Port | PORT, default
+ # 18800", from cortex/app/config.py:22).
+ #
+-# PROVISIONAL. Task 09 Part C builds the gateway as a module inside the brain
+-# process (REWRITE-PLAN.md 6.2), and had not landed when Part A was written,
+-# so it may end up sharing the brain's 18792 rather than binding 18800 of its
+-# own. Part D must reconcile this line against the port Part C records before
+-# the real deploy; `make robot-deploy` prints this file's values in its diff
+-# so the mismatch is visible at the confirmation prompt.
+-CORTEX_WS_URL=ws://10.0.0.44:18800/v1/realtime
++# RECONCILED (task 09 Part C, and confirmed at the Part D deploy). Part A left
++# this line PROVISIONAL because the gateway had not landed and might have
++# shared the brain's 18792. It did not: the gateway is a module inside the
++# brain process that binds 18800 as a SECOND listener onto the same app, so
++# 18800 is right. /health on either port reports
++# "voice":{"path":"/v1/realtime","port":18800}.
++CORTEX_WS_URL=ws://10.0.0.42:18800/v1/realtime
+ 
+ # The ambient audio sidecar. `false`, not a repointed URL.
+ #

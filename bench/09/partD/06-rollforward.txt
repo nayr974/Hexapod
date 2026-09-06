@@ -1,0 +1,273 @@
+# Task 09 Part D: rolling forward out of 05-rollback.txt, and the full re-verify.
+# host: gx10-1   date: 2026-09-06T07:32:50Z - 07:35:53Z
+#
+# This is the second half of the rollback test. 05-rollback.txt put the robot
+# back on its original .env and watched it die; this file puts it back on the
+# GX10 and proves both sockets came back. Masking rule as in 05-rollback.txt:
+# every quoted Pi journal / brain.log line went through
+#   sed -E 's/(\?|&)token=[A-Za-z0-9_.:@+~-]+/\1token=<masked>/g'.
+# `--yes` / `YES=1` under Ryan's standing rule of 2026-09-06:
+#   "the app can restart as needed, there are no users to consider".
+
+################################################################
+# HEADLINE: back in 61 seconds.
+#
+#   07:32:50Z  `make robot-deploy YES=1` starts
+#   07:33:30Z  brain.log: robot robot-b166bae8 connected to session reachy
+#   07:33:51Z  brain.log: voice: socket open + STT session 12 open
+#   -> ROLL-FORWARD START -> BOTH SOCKETS RECONNECTED: 61 s.
+#
+# `ss -tn` shows 10.0.0.43 on 18792 and 18800; app `running` with a null
+# error at +10, +30, +60, +90 and +150 s and still running when this file
+# was written. The robot's .env is byte-identical to what the 06:16Z deploy
+# wrote (sha256 24c185aa...), so Part D is back exactly where it stood.
+################################################################
+
+## 6a. What was deployed: a FRESHLY BUILT wheel, 0.2.559
+
+`make robot-deploy` cannot reinstall a stored wheel -- it drives
+`deploy_to_robot_mac.sh`, which bumps the patch version and builds. So the
+roll-forward is not "reinstall 0.2.557"; it is a new build of the same source:
+
+  RRRobot commit  eeebaf7a264073e481499570624b155f3f9b9a63  (DIRTY WORKING TREE
+                  -- the tree's only diff is pyproject.toml's version line, the
+                  script's own bump, now 0.2.556 -> 0.2.559 across four runs)
+  version         0.2.559   (bumped from 0.2.557, which 05-rollback.txt had
+                             just re-installed over 0.2.558)
+  filename        rrrobot-0.2.559-py3-none-any.whl
+  sha256          e54d3015cdb0a6b3fe7042cf9721c9c2592e83c634a4a9f9888be37bbbc1525a
+  bytes           3241557    (identical size to 0.2.557 and 0.2.558)
+  installed       uninstalled rrrobot-0.2.557, installed rrrobot-0.2.559
+  entry point     reachy_mini_apps: ['rrrobot']
+
+0.2.557, 0.2.558 and 0.2.559 are the same source at the same commit. The only
+functional change between the state at 07:25Z (before the rollback) and the
+state at 07:35Z (after this) is the version string: 0.2.558 -> 0.2.559.
+
+WHEEL STORE, AFTER (KEEP_WHEELS=2, pruned by mtime):
+  body/env/wheels/rrrobot-0.2.558-py3-none-any.whl   65d07572fc9bd6da268ea8a...
+  body/env/wheels/rrrobot-0.2.559-py3-none-any.whl   e54d3015cdb0a6b3fe7042c...
+  pruned: rrrobot-0.2.557-py3-none-any.whl
+The store STILL holds no genuinely earlier code -- both entries are commit
+eeebaf7 -- so 05-rollback.txt's note stands unchanged for the next rollback.
+
+## 6b. The three overrides, applied again, and nothing else
+
+==> Merging body/env/overrides.env over the pulled .env
+    replaced in place: REACHYD_URL (line 14)
+    replaced in place: CORTEX_WS_URL (line 221)
+    replaced in place: AMBIENT_AUDIO_ENABLED (line 229)
+
+==> Masked diff: the robot's live .env -> what would be written
+  ~ AMBIENT_AUDIO_ENABLED: 'true' -> 'false'
+  ~ CORTEX_WS_URL: 'ws://10.0.0.26:18800/v1/realtime' -> 'ws://10.0.0.42:18800/v1/realtime'
+  ~ REACHYD_URL: 'ws://10.0.0.6:18792/robot' -> 'ws://10.0.0.42:18792/robot'
+
+Three in-place replacements, no key appended, 232 lines in and 232 out. The
+diff is the exact inverse of 05-rollback.txt 5a, which is the proof that the
+rollback and the deploy are each other's undo on the .env side.
+CORTEX_AUTH_TOKEN was carried through untouched and is never rendered.
+
+  history: body/env/history/20260906T073302Z-deploy.env
+  (the store is now two pulls and two deploys; the rollback added nothing)
+
+## 6c. The run
+
+$ make robot-deploy YES=1                       # started 2026-09-06T07:32:50Z
+python3 body/deploy/robot_deploy.py  --yes 
+==> Preflight
+    RRRobot     /home/ryan/Repos/RRRobot/robot
+    commit      eeebaf7a264073e481499570624b155f3f9b9a63  (DIRTY WORKING TREE)
+    pulled env  body/env/robot.env (39 keys)
+    target      pollen@10.0.0.43:/venvs/apps_venv
+    ssh key     /home/ryan/.ssh/id_ed25519
+==> Running RRRobot's deploy_to_robot_mac.sh (it builds the wheel and bumps the patch version in RRRobot's pyproject.toml)
+==> Lint gate: syntax + undefined-name check on src/rrrobot
+==> Lint gate: pyflakes unavailable — syntax-only
+==> Cleaning stale build artifacts
+==> Bumping patch version in pyproject.toml
+    New version: 0.2.559
+==> Building wheel from /home/ryan/Repos/RRRobot/robot
+  Created wheel for rrrobot: filename=rrrobot-0.2.559-py3-none-any.whl size=3241557 sha256=e54d3015cdb0a6b3fe7042cf9721c9c2592e83c634a4a9f9888be37bbbc1525a
+==> Uploading to pollen@10.0.0.43:/tmp/rrrobot-0.2.559-py3-none-any.whl
+==> Installing into /venvs/apps_venv (flags: --force-reinstall --no-deps)
+    Found existing installation: rrrobot 0.2.557
+    Uninstalling rrrobot-0.2.557:
+      Successfully uninstalled rrrobot-0.2.557
+Successfully installed rrrobot-0.2.559
+==> Verifying entry point
+reachy_mini_apps: ['rrrobot']
+==> No local EOU model at /home/ryan/.cache/livekit-eou, skipping
+==> Patching motor PID (antenna=100,0,20 stewart=300,0,0 body=200,0,0)
+[no-op] /venvs/mini_daemon/.../hardware_config.yaml: all motor PIDs already at target
+[no-op] /venvs/apps_venv/.../hardware_config.yaml: all motor PIDs already at target
+==> Granting CAP_SYS_NICE to /venvs/apps_venv python
+    applied: .../cpython-3.12.12-linux-aarch64-gnu/bin/python3.12 cap_sys_nice=eip
+==> Deploying camera-resolution override (mode: R2304x1296at30fps)
+    unchanged x3; no changes; daemon left running
+==> Deploying Coral Edge-TPU runtime + coral-venv
+    already installed / already provisioned; Edge TPUs visible: 1; coral runtime OK
+==> Skipping .env sync (-SkipEnv)
+==> Skipping daemon restart (-SkipDaemonRestart)
+==> Stocking the rollback wheel store
+    stored body/env/wheels/rrrobot-0.2.559-py3-none-any.whl  sha256 e54d3015cdb0a6b3fe7042cf9721c9c2592e83c634a4a9f9888be37bbbc1525a
+    pruned rrrobot-0.2.557-py3-none-any.whl
+==> Merging body/env/overrides.env over the pulled .env         [see 6b]
+Write this .env to pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env and restart the daemon? [--yes]
+    history: body/env/history/20260906T073302Z-deploy.env
+==> Writing /venvs/apps_venv/lib/python3.12/.env
+==> Restarting reachy-mini-daemon (moved here from the script's own line 377 so it happens after the env write)
+
+MAKE_EXIT=0     started 2026-09-06T07:32:50Z, finished 07:33:09Z (19 s)
+
+Every side effect is a no-op or an identical re-application, exactly as
+02-deploy.txt predicted for a second run against an unchanged robot. The one
+difference from 02-deploy.txt's run is the motor PID patch: there it patched
+the daemon venv's antennas [200,0,0] -> [100,0,20]; here both venvs were
+already at target.
+
+## 6d. start-app, and the app's behaviour on the RESTORED .env
+
+`robot_deploy.py` has no start-app step (only `robot_rollback.py` gained one,
+05-rollback.txt 5c), so the POST was issued by hand -- the same call
+04-start-app.txt records, behind the same wait-for-the-daemon wrapper
+05-rollback.txt 5c explains the need for.
+
+  2026-09-06T07:33:23Z daemon API answered after 2 tries
+  2026-09-06T07:33:23Z $ curl -s -m 15 -X POST http://10.0.0.43:8000/api/apps/start-app/rrrobot -w ' HTTP %{http_code}'
+  {"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"starting","error":null} HTTP 200
+
+  ### current-app-status at +10s   (07:33:33Z)  state "running", error null
+  --- ss -tn (GX10) ---
+  ESTAB 0 0 10.0.0.42:18792  10.0.0.43:36422
+
+  ### current-app-status at +30s   (07:33:53Z)  state "running", error null
+  --- ss -tn (GX10) ---
+  ESTAB 0 0 10.0.0.42:18800  10.0.0.43:46936
+  ESTAB 0 0 10.0.0.42:18792  10.0.0.43:36422
+
+  ### current-app-status at +60s   (07:34:23Z)  state "running", error null   [both rows]
+  ### current-app-status at +90s   (07:34:53Z)  state "running", error null   [both rows]
+  ### current-app-status at +150s  (07:35:53Z)  state "running", error null   [both rows]
+
+  Full JSON, unchanged at all five samples:
+  {"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"running","error":null}
+
+The +10 s sample catching only 18792 is the real startup order, not a flake:
+the body socket opens in the main process at ~7 s and the voice socket in the
+audio subprocess at ~28 s (6f). The mirror image of 05-rollback.txt, where the
+app was "running" at +10 s and +60 s and dead by +150 s.
+
+## 6e. The brain's own log: connected, voice open, STT open
+
+~/.local/state/hexapod/log/brain.log, tokens masked by this file (03-verify.txt
+FINDING 1: the running brain still does not mask them itself -- the
+`install_token_masking` fix is on disk and takes effect at the next restart,
+and the brain was not restarted here either):
+
+  2026-09-06 07:26:59,151 INFO    brain.body.server: robot robot-952a2aa1 disconnected from session reachy
+  2026-09-06 07:26:59,193 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+      ^ the rollback, 05-rollback.txt 5g. Nothing between this and the next line.
+  INFO:     10.0.0.43:36422 - "WebSocket /robot" [accepted]
+  INFO:     connection open
+  2026-09-06 07:33:30,283 INFO    brain.body.server: robot robot-b166bae8 connected to session reachy
+  INFO:     10.0.0.43:46936 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+  INFO:     connection open
+  2026-09-06 07:33:51,901 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+  2026-09-06 07:33:51,902 INFO    brain.gateway_voice.stt: voice: STT session 12 open on ws://127.0.0.1:18801/v1/realtime
+
+All four required lines are present:
+  * `robot robot-b166bae8 connected to session reachy`  -- a NEW robot id; the
+    id is per-connection, and 04-start-app.txt's `robot-952a2aa1` is the one
+    that disconnected at 07:26:59Z.
+  * `voice: socket open on session reachy (drive=False, vad=True)`
+  * `voice: STT session 12 open on ws://127.0.0.1:18801/v1/realtime`
+  * the `/v1/realtime` handshake was ACCEPTED (not 403), so the token the Pi
+    carried through both the rollback and the deploy still matches the
+    gateway's.
+The source ports 36422 and 46936 are the same two `ss -tn` reports in 6d.
+
+## 6f. The Pi's own journal for the same 30 seconds (masked, BST = UTC+1)
+
+$ ssh pollen@10.0.0.43 "journalctl -u reachy-mini-daemon.service -o short-iso --since '08:33:20' --until '08:34:10' --no-pager"   # read-only
+
+  08:33:23 | uvicorn.access - 10.0.0.42:37860 - "POST /api/apps/start-app/rrrobot HTTP/1.1" 200
+  08:33:23 | Starting app rrrobot
+  08:33:23 | App rrrobot is running
+  08:33:29.356 [INFO] __main__: Initializing brain bridge (reachyd @ ws://10.0.0.42:18792/robot)...
+  08:33:30.293 [INFO] rrrobot.brain_bridge: BrainTransport connected to ws://10.0.0.42:18792/robot
+  08:33:30.293 [INFO] __main__: Brain (reachyd) connected
+  08:33:39.934 [INFO] rrrobot.audio_bridge: Audio subprocess started (pid=36101)
+  08:33:51.874 [INFO] rrrobot.audio_subprocess [audio]: STT via cortex -> ws://10.0.0.42:18800/v1/realtime
+  08:33:51.893 [INFO] rrrobot.voice.cortex_client [audio]: cortex STT WS connected (ws://10.0.0.42:18800/v1/realtime?token=<masked>, sr=16000)
+  08:33:51.893 [INFO] rrrobot.audio_subprocess [audio]: TTS via cortex -> ws://10.0.0.42:18800/v1/realtime
+  08:33:51.897 [INFO] rrrobot.audio_subprocess [audio]: Audio subprocess ready (total init 7327 ms)
+  08:33:51.901 [INFO] rrrobot.audio_bridge: Audio subprocess ready
+
+The line that timed out four times in 05-rollback.txt -- `STT via cortex ->`
+-- resolved on the FIRST attempt in 19 ms this time. One spawn, no retry, no
+`rrrobot.ipc` warning anywhere in the window.
+
+STILL POINTING AT THE OLD HOST, AND DELIBERATELY SO:
+  08:33:39.913 [INFO] rrrobot.wide_face_client: WideFaceClient started (url=http://10.0.0.6:18791/faces.json, 4.0 Hz)
+The wide-face service URL is a robot key the overrides do not touch (like
+AMBIENT_WS_URL), so it survives every deploy pointing at 10.0.0.6. 10.0.0.6
+answers on 18791 (05-rollback.txt 5f), so this is not an error state -- but it
+is a second thing on the robot still wired to the pre-Hexapod host, and it is
+noted here because 05-rollback.txt is what made it visible.
+
+## 6g. Final state on the robot, verified read-only
+
+$ ssh pollen@10.0.0.43 ...
+  Name: rrrobot
+  Version: 0.2.559
+  14:REACHYD_URL=ws://10.0.0.42:18792/robot
+  221:CORTEX_WS_URL=ws://10.0.0.42:18800/v1/realtime
+  229:AMBIENT_AUDIO_ENABLED=false
+  230:AMBIENT_WS_URL=ws://10.0.0.26:18801/v1/ambient        <- never overridden
+  -rw------- 1 pollen pollen 12773 Sep  6 08:33 /venvs/apps_venv/lib/python3.12/.env   (232 lines)
+  sha256 24c185aa8df674bfe3cd328623a4abd473eae480e4a018b66fcc04847fc03e54
+  reachy-mini-daemon: ActiveState=active  NRestarts=0
+                      ActiveEnterTimestamp=Sun 2026-09-06 08:33:09 BST (= 07:33:09Z)
+
+  body/env/merged.env                          sha256 24c185aa8df674bf...
+  body/env/history/20260906T073302Z-deploy.env sha256 24c185aa8df674bf...
+  -> all three byte-identical, and identical to what the 06:16:41Z deploy
+     wrote (02-deploy.txt 3f). The .env round-tripped exactly.
+
+  (`merged.env` had held the OLD env between 07:27Z and 07:33Z -- see
+   05-rollback.txt 5h -- and this deploy rewrote it. It is correct again.)
+
+## 6h. Timings, both directions
+
+  ROLLBACK
+  07:26:49Z  make robot-rollback YES=1 starts
+  07:26:59Z  robot disconnected from the brain                        +10 s
+  07:29:11Z  app exited code 1 on the old CORTEX_WS_URL               +2 min 22 s
+  07:29:26Z  current-app-status reports "error"                       +2 min 37 s
+
+  ROLL-FORWARD
+  07:32:50Z  make robot-deploy YES=1 starts
+  07:33:09Z  make exits 0 (build + install + env + daemon restart)    +19 s
+  07:33:23Z  start-app POST -> HTTP 200 "starting"                    +33 s
+  07:33:30Z  body socket reconnected (brain + Pi both log it)         +40 s
+  07:33:51Z  voice socket open, STT session 12 open                   +61 s
+  07:35:53Z  last sample: running, both ss -tn rows, error null       +3 min 3 s
+
+  TOTAL OUTAGE, robot disconnected -> both sockets back:
+  07:26:59Z -> 07:33:51Z = 6 min 52 s, of which ~3 min 40 s was this session
+  deliberately watching the failed state before rolling forward. The
+  mechanical cost of the round trip is the 16 s rollback + 19 s deploy + two
+  ~40 s daemon-and-app restarts.
+
+## WHAT THIS LEAVES BEHIND
+
+  * The robot is on 0.2.559 instead of 0.2.558. Same commit, same source.
+  * RRRobot's pyproject.toml is dirty at 0.2.559 (was 0.2.558). Its own bump,
+    in the RRRobot checkout, not this repo. Nothing committed anywhere.
+  * body/env/wheels/ holds 0.2.558 + 0.2.559; 0.2.557 was pruned.
+  * body/env/history/ gained 20260906T073302Z-deploy.env (now 4 entries).
+  * body/deploy/robot_rollback.py gained the start-app step (05-rollback.txt 5c)
+    and body/deploy/README.md gained a "Restarts" paragraph.
+  * The robot's .env, and therefore its behaviour, is byte-identical to the
+    state Part D's 06:16Z deploy established. Nothing else changed.

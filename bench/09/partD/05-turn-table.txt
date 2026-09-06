@@ -1,0 +1,37 @@
+n|rid|EOS->final|final->chat.send|TTFT(s)|TTFT->1st clause|1st clause->1st TTS req|EOS->1st TTS req|1st TTS req->1st audio played(<=)|EOS->1st audio played(<=)|EOS->last audio sent|tail lasttok->lastaudio
+1|r0941a4448c2e|0.397|0.019|6.594|0.198|0.036|7.244|0.207|7.451|23.469|11.342
+2|rb3456e21a3f8|0.395|0.013|—|—|0.043|0.496|—|—|0.862|0.439
+3|r300ba2f51430|0.405|0.014|—|—|0.028|0.480|—|—|5.805|5.379
+4|r62452f0a90e9|0.395|0.009|0.244|1.564|0.008|2.220|2.558|4.778|8.950|5.165
+5|r4162a735cd42|0.392|0.009|0.248|1.262|0.010|1.922|1.353|3.275|7.005|4.789
+6|rd74e8f322329|0.397|0.009|0.242|1.633|0.007|2.288|3.893|6.181|14.256|3.217
+7|r018ef1cd6f16|0.393|0.020|0.241|0.882|0.014|1.551|3.730|5.281|12.845|0.019
+8|r27ae5cc1c759|0.398|0.016|0.246|0.112|0.008|0.781|3.916|4.697|15.456|9.312
+9|r217e445e60db|0.392|0.011|0.245|2.287|0.006|2.941|3.575|6.516|42.654|23.086
+
+EOS->first TTS request  n=9 p50=1.922 p95=5.523 min=0.480 max=7.244
+  (7 non-error turns)   n=7 p50=2.220 p95=5.953
+  (6 warm-cache turns)  n=6 p50=2.071 p95=2.778
+EOS->first audio PLAYED n=7 p50=5.281 p95=7.170 min=3.275 max=7.451  (upper bounds, 500 ms sampler)
+
+clause synthesis wall (POST->POST, last->socket close), ms/char, TierA state
+1 r0941a4448c2e ['5.13s', '4.89s', '6.20s'] decode_end 07:14:44.938
+2 rb3456e21a3f8 ['0.37s'] decode_end 07:14:45.840
+3 r300ba2f51430 ['2.73s', '2.60s'] decode_end 07:14:53.332
+4 r62452f0a90e9 ['5.12s', '1.61s'] decode_end 07:15:08.342
+5 r4162a735cd42 ['2.68s', '2.41s'] decode_end 07:15:21.812
+6 rd74e8f322329 ['9.76s', '2.21s'] decode_end 07:15:44.776
+7 r018ef1cd6f16 ['11.29s'] decode_end 07:16:17.541
+8 r27ae5cc1c759 ['3.98s', '6.08s', '4.62s'] decode_end 07:16:32.500
+9 r217e445e60db ['6.61s', '11.60s', '7.42s', '1.43s', '5.36s', '7.30s'] decode_end 07:17:07.173
+
+behind vs delivery window
+1 r0941a4448c2e window 16.23s behind 1.95s = 12%  underruns=0 maxgap=1097ms slow=3/114 spoken=136
+2 rb3456e21a3f8 window 0.37s behind 0.00s = 0%  underruns=0 maxgap=0ms slow=0/0 spoken=58
+3 r300ba2f51430 window 5.33s behind 1.64s = 31%  underruns=0 maxgap=64ms slow=38/272 spoken=58
+4 r62452f0a90e9 window 6.73s behind 4.18s = 62%  underruns=0 maxgap=539ms slow=9/336 spoken=99
+5 r4162a735cd42 window 5.08s behind 3.84s = 76%  underruns=0 maxgap=557ms slow=9/298 spoken=93
+6 rd74e8f322329 window 11.97s behind 7.97s = 67%  underruns=0 maxgap=1138ms slow=12/404 spoken=131
+7 r018ef1cd6f16 window 11.29s behind 3.52s = 31%  underruns=2 maxgap=1122ms slow=4/146 spoken=54
+8 r27ae5cc1c759 window 14.68s behind 10.11s = 69%  underruns=1 maxgap=2068ms slow=34/630 spoken=230
+9 r217e445e60db window 39.71s behind 30.19s = 76%  underruns=4 maxgap=3545ms slow=271/1618 spoken=544

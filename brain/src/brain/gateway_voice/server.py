@@ -7,6 +7,14 @@ Pi's `CORTEX_WS_URL` names the brain's port with this path.
 
 Contract 1, in order, is the whole of the handshake:
 
+* the token is read **header first**: `Authorization: Bearer <token>`, else
+  the `?token=<token>` query parameter (contract 1, "Auth carrier"). The Pi
+  sends both on every connection (`cortex_client.py:67-74`), so the query form
+  stays supported and no robot-side change is needed to use the header -- but
+  the query form is what uvicorn writes into the log, so
+  `brain.app.install_token_masking` masks it there
+  (`bench/09/partD/03-verify.txt`, FINDING 1). Both carriers are compared with
+  `hmac.compare_digest`.
 * the token is checked **before** `accept()` and a bad one is
   `close(code=4401)`. Ambiguity 2 records that a client most likely sees an
   HTTP 403 handshake failure instead of that code; the behaviour is carried

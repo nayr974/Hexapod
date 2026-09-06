@@ -16,7 +16,8 @@ dist/
 
 # task 09 Part A: the robot's live .env and its history. Pulled from the Pi,
 # full of the robot's own tokens, never committed. body/env/overrides.env IS
-# tracked -- it holds two URLs and no secret. wheels/ is the rollback store:
+# tracked -- it holds three overrides (two URLs and one flag) and no secret.
+# wheels/ is the rollback store:
 # the last two wheels actually deployed to the robot.
 body/env/robot.env
 body/env/merged.env

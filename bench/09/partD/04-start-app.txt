@@ -1,0 +1,26 @@
+# start-app, authorised by Ryan via the planning session (2026-09-06): the same call the Reachy Mini Control app makes after an update
+# 2026-09-06T07:13:36+00:00
+$ curl -s -m 10 -X POST http://10.0.0.43:8000/api/apps/start-app/rrrobot -w ' HTTP %{http_code}'
+{"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"starting","error":null} HTTP 200
+$ GET current-app-status (after 5 s)
+{"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"running","error":null}
+
+# 2026-09-06T07:14:11+00:00 connections from the robot
+ESTAB 0      0                                     10.0.0.42:18800            10.0.0.43:38564       
+ESTAB 0      0                                     10.0.0.42:18792            10.0.0.43:50278       
+# brain.log tail (token lines masked)
+2026-09-06 06:22:35,191 INFO    brain.body.server: robot robot-3ed7682f connected to session reachy
+2026-09-06 06:22:36,694 INFO    brain.body.server: robot robot-3ed7682f disconnected from session reachy
+INFO:     10.0.0.42:55094 - "WebSocket /v1/realtime" 403
+INFO:     connection rejected (403 Forbidden)
+INFO:     10.0.0.42:55108 - "WebSocket /v1/realtime?token=<masked>" 403
+INFO:     connection rejected (403 Forbidden)
+2026-09-06 06:22:36,773 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+2026-09-06 06:22:36,776 INFO    brain.gateway_voice.stt: voice: STT session 1 open on ws://127.0.0.1:18801/v1/realtime
+2026-09-06 06:22:38,698 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-06 07:13:42,781 INFO    brain.body.server: robot robot-952a2aa1 connected to session reachy
+2026-09-06 07:14:04,661 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+2026-09-06 07:14:04,662 INFO    brain.gateway_voice.stt: voice: STT session 2 open on ws://127.0.0.1:18801/v1/realtime
+# app status
+{"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"running","error":null}
+

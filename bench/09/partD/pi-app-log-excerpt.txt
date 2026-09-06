@@ -1,0 +1,823 @@
+# Pi (reachy-mini @ 10.0.0.43) app log excerpt — voice/cortex TTS playback
+# Source: journalctl -u reachy-mini-daemon.service -o short-iso  (NO on-disk app log file exists)
+# Journal timestamps are Europe/London = BST = UTC+1.  Subtract 1h for UTC.
+# Window requested: 07:14Z-08:30Z  ==  08:14-09:30 BST.  Data ends ~08:22 BST (07:22Z, = 'now').
+# Line format below: <journal ISO ts> | <app asctime HH:MM:SS.mmm, also BST> [LEVEL] <logger>: <message>
+#
+2026-09-06T08:14:04+01:00 | 08:14:04.583 [INFO] rrrobot.audio.io [audio]: SpeakerStream started: device='reachymini_audio_sink' rate=16000 blocksize=512 max_buf=48000 prefill=1280 samples output_latency=64ms
+2026-09-06T08:14:04+01:00 | 08:14:04.584 [INFO] rrrobot.audio_subprocess [audio]: init: SpeakerStream started (mic deferred)    27 ms (cumulative  7287 ms)
+2026-09-06T08:14:04+01:00 | 08:14:04.632 [INFO] rrrobot.audio_subprocess [audio]: STT via cortex -> ws://10.0.0.42:18800/v1/realtime
+2026-09-06T08:14:04+01:00 | 08:14:04.648 [INFO] rrrobot.voice.cortex_client [audio]: cortex STT WS connected (ws://10.0.0.42:18800/v1/realtime?token=<masked>, sr=16000)
+2026-09-06T08:14:04+01:00 | 08:14:04.649 [INFO] rrrobot.audio_subprocess [audio]: TTS via cortex -> ws://10.0.0.42:18800/v1/realtime
+2026-09-06T08:14:04+01:00 | 08:14:04.649 [INFO] rrrobot.audio_subprocess [audio]: init: cortex STT + WS-TTS started    27 ms (cumulative  7352 ms)
+2026-09-06T08:14:04+01:00 | 08:14:04.655 [INFO] rrrobot.audio_subprocess [audio]: Audio subprocess ready (total init 7358 ms)
+2026-09-06T08:14:04+01:00 | 08:14:04.658 [INFO] rrrobot.audio_bridge: Audio subprocess ready
+2026-09-06T08:14:04+01:00 | 08:14:04.658 [INFO] rrrobot.speech_router: speech-router stream_mode=per-delta
+2026-09-06T08:14:04+01:00 | 08:14:04.723 [INFO] rrrobot.debug_api: Debug API listening on http://0.0.0.0:8765
+2026-09-06T08:14:05+01:00 | 08:14:05.157 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~382 ms queued (6112 samples) | thinking=no streaming=0
+2026-09-06T08:14:09+01:00 | 08:14:09.657 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=154 (last5=154), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 74, 1, 0, 0] max=127ms, input_overflow_total=0 (last5=0), adc_latency_max=128ms
+2026-09-06T08:14:11+01:00 | 08:14:11.547 [WARNING] __main__: main-loop stall: woke 716ms late (expected 100ms tick)
+2026-09-06T08:14:11+01:00 | 08:14:11.729 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=0.77s)
+2026-09-06T08:14:14+01:00 | 08:14:14.659 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=310 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=0 (last5=0), adc_latency_max=64ms
+2026-09-06T08:14:19+01:00 | 08:14:19.661 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=468 (last5=158), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 79, 0, 0, 0] max=64ms, input_overflow_total=0 (last5=0), adc_latency_max=64ms
+2026-09-06T08:14:24+01:00 | 08:14:24.662 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=624 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=0 (last5=0), adc_latency_max=64ms
+2026-09-06T08:14:29+01:00 | 08:14:29.664 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=780 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=0 (last5=0), adc_latency_max=64ms
+2026-09-06T08:14:33+01:00 | 08:14:33.222 [INFO] rrrobot.audio_subprocess [audio]: commit-gate: mode=shadow action=gray score=-1.5 [voiced_weak-2.0,dur_short-1.5,snr_strong+2.0,words_many+1.5,grew+1.5,self_noise-2.5,face+1.0,long_idle-1.5] text='Hello Reggie, how are you doing?'
+2026-09-06T08:14:33+01:00 | 08:14:33.222 [INFO] rrrobot.audio_subprocess [audio]: clobber-gate: emit=True clobber=False tts_speech=False allow=True reason=ok text='Hello Reggie, how are you doing?'
+2026-09-06T08:14:33+01:00 | 08:14:33.223 [INFO] rrrobot.audio_subprocess [audio]: scribe-final: words=6 duration=0.77s (7.8 w/s) text='Hello Reggie, how are you doing?'
+2026-09-06T08:14:33+01:00 | 08:14:33.223 [INFO] rrrobot.audio_subprocess [audio]: scribe-utterance: words=6 speech_run_ms=767 avg_rms=56 peak_rms=763 partial_count=6 partial_growth_words=5 density=n/a timed_words=0 min_logprob=n/a avg_logprob=n/a tts_active=False gap_s=-1.0 text='Hello Reggie, how are you doing?'
+2026-09-06T08:14:33+01:00 | 08:14:33.250 [INFO] rrrobot.audio_coordinator: filler chirp: dispatched to subprocess
+2026-09-06T08:14:33+01:00 | 08:14:33.252 [INFO] rrrobot.audio_subprocess [audio]: filler-chirp: played (2560 samples) — 0 queued ahead (~0 ms delay before it is audible)
+2026-09-06T08:14:33+01:00 | 08:14:33.482 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:14:33+01:00 | 08:14:33.489 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.37s)
+2026-09-06T08:14:33+01:00 | 08:14:33.490 [INFO] rrrobot.audio_coordinator: thinking: re-armed after speech onset ended (reply still pending)
+2026-09-06T08:14:34+01:00 | 08:14:34.494 [INFO] rrrobot.audio_subprocess [audio]: thinking-loop: starting (intro cue + ambient)
+2026-09-06T08:14:34+01:00 | 08:14:34.664 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=936 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=65ms, input_overflow_total=0 (last5=0), adc_latency_max=64ms
+2026-09-06T08:14:34+01:00 | 08:14:34.747 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3024 ms queued (48384 samples) | thinking=yes streaming=0
+2026-09-06T08:14:35+01:00 | 08:14:35.249 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3352 ms queued (53632 samples) | thinking=yes streaming=0
+2026-09-06T08:14:35+01:00 | 08:14:35.750 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3260 ms queued (52160 samples) | thinking=yes streaming=0
+2026-09-06T08:14:36+01:00 | 08:14:36.251 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3168 ms queued (50688 samples) | thinking=yes streaming=0
+2026-09-06T08:14:36+01:00 | 08:14:36.753 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3140 ms queued (50240 samples) | thinking=yes streaming=0
+2026-09-06T08:14:37+01:00 | 08:14:37.254 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3048 ms queued (48768 samples) | thinking=yes streaming=0
+2026-09-06T08:14:37+01:00 | 08:14:37.756 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3376 ms queued (54016 samples) | thinking=yes streaming=0
+2026-09-06T08:14:38+01:00 | 08:14:38.257 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3284 ms queued (52544 samples) | thinking=yes streaming=0
+2026-09-06T08:14:38+01:00 | 08:14:38.759 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3192 ms queued (51072 samples) | thinking=yes streaming=0
+2026-09-06T08:14:39+01:00 | 08:14:39.260 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3100 ms queued (49600 samples) | thinking=yes streaming=0
+2026-09-06T08:14:39+01:00 | 08:14:39.666 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=1092 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=0 (last5=0), adc_latency_max=64ms
+2026-09-06T08:14:39+01:00 | 08:14:39.761 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3072 ms queued (49152 samples) | thinking=yes streaming=0
+2026-09-06T08:14:39+01:00 | 08:14:39.829 [INFO] rrrobot.run_tracker: chat event: state=delta runId=r0941a4448c2e text='Hey'
+2026-09-06T08:14:39+01:00 | 08:14:39.833 [INFO] rrrobot.audio_coordinator: dispatch: stream begin (seq=r0941a4448c2e-stream, runId=r0941a4448c2e)
+2026-09-06T08:14:39+01:00 | 08:14:39.833 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:39+01:00 | 08:14:39.836 [INFO] rrrobot.audio_subprocess [audio]: thinking-loop: stopping — flushing 53824 samples (~3364 ms) of buffered ambient
+2026-09-06T08:14:39+01:00 | 08:14:39.837 [INFO] rrrobot.audio.io [audio]: SpeakerStream cleared 53824 pending samples
+2026-09-06T08:14:39+01:00 | 08:14:39.931 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:40+01:00 | 08:14:40.017 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:40+01:00 | 08:14:40.019 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (9 chars): 'Hey Ryan!'
+2026-09-06T08:14:40+01:00 | 08:14:40.262 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~36 ms queued (576 samples) | thinking=no streaming=1
+2026-09-06T08:14:40+01:00 | 08:14:40.653 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:40+01:00 | 08:14:40.759 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:40+01:00 | 08:14:40.869 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:40+01:00 | 08:14:40.979 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:41+01:00 | 08:14:41.084 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:41+01:00 | 08:14:41.192 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:41+01:00 | 08:14:41.299 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:41+01:00 | 08:14:41.405 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:41+01:00 | 08:14:41.510 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:41+01:00 | 08:14:41.622 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:41+01:00 | 08:14:41.624 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (37 chars): ' Doing well — just woke up, ac'… [instruct: 'emotion:happy:dramatic']
+2026-09-06T08:14:41+01:00 | 08:14:41.831 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:41+01:00 | 08:14:41.935 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:42+01:00 | 08:14:42.041 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:42+01:00 | 08:14:42.154 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:42+01:00 | 08:14:42.256 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:42+01:00 | 08:14:42.361 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:42+01:00 | 08:14:42.505 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:42+01:00 | 08:14:42.682 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:42+01:00 | 08:14:42.893 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:43+01:00 | 08:14:43.105 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:43+01:00 | 08:14:43.304 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:43+01:00 | 08:14:43.493 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:43+01:00 | 08:14:43.694 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:43+01:00 | 08:14:43.696 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (42 chars): "12:14 and I'm already feeling "… [instruct: 'emotion:happy:subtle']
+2026-09-06T08:14:43+01:00 | 08:14:43.769 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~576 ms queued (9216 samples) | thinking=no streaming=1
+2026-09-06T08:14:43+01:00 | 08:14:43.902 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:44+01:00 | 08:14:44.117 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:44+01:00 | 08:14:44.270 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~64 ms queued (1024 samples) | thinking=no streaming=1
+2026-09-06T08:14:44+01:00 | 08:14:44.324 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:44+01:00 | 08:14:44.527 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:44+01:00 | 08:14:44.667 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=1248 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=0 (last5=0), adc_latency_max=64ms
+2026-09-06T08:14:44+01:00 | 08:14:44.742 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r0941a4448c2e-stream, 1 new segments)
+2026-09-06T08:14:44+01:00 | 08:14:44.752 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (19 chars): ' How are you doing?'
+2026-09-06T08:14:44+01:00 | 08:14:44.807 [INFO] rrrobot.audio_coordinator: Executed body action: EMOTION(happy)
+2026-09-06T08:14:44+01:00 | 08:14:44.945 [INFO] rrrobot.audio_subprocess [audio]: barge-in suppressed (source=partial, reason=short_partial_await_final, speech_run=644ms, text='Test', tts='Hey  Ryan !  Doing  well  —  just  woke …')
+2026-09-06T08:14:44+01:00 | 08:14:44.945 [INFO] rrrobot.run_tracker: chat event: state=final runId=r0941a4448c2e text="Hey Ryan! [EMOTION:happy] Doing well — just woke up, actually. 12:14 and I'm already feeling caffeinated. How are you do…"
+2026-09-06T08:14:44+01:00 | 08:14:44.946 [INFO] rrrobot.audio_coordinator: dispatch: stream end (seq=r0941a4448c2e-stream, runId=r0941a4448c2e)
+2026-09-06T08:14:45+01:00 | 08:14:45.246 [INFO] rrrobot.audio_subprocess [audio]: barge-in suppressed (source=partial, reason=short_partial_await_final, speech_run=945ms, text='Testing', tts='Hey  Ryan !  Doing  well  —  just  woke …')
+2026-09-06T08:14:45+01:00 | 08:14:45.273 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~488 ms queued (7808 samples) | thinking=no streaming=0
+2026-09-06T08:14:45+01:00 | 08:14:45.694 [INFO] rrrobot.audio_subprocess [audio]: barge-in suppressed (source=partial, reason=short_partial_await_final, speech_run=1393ms, text='Testing one', tts='Hey  Ryan !  Doing  well  —  just  woke …')
+2026-09-06T08:14:45+01:00 | 08:14:45.774 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~680 ms queued (10880 samples) | thinking=no streaming=0
+2026-09-06T08:14:45+01:00 | 08:14:45.819 [INFO] rrrobot.audio_subprocess [audio]: clobber-gate: emit=True clobber=True tts_speech=True allow=True reason=ok text='Testing one.'
+2026-09-06T08:14:45+01:00 | 08:14:45.819 [INFO] rrrobot.audio.io [audio]: SpeakerStream cleared 9856 pending samples
+2026-09-06T08:14:45+01:00 | 08:14:45.820 [INFO] rrrobot.audio_subprocess [audio]: scribe-final: words=2 duration=2.37s (0.8 w/s) text='Testing one.'
+2026-09-06T08:14:45+01:00 | 08:14:45.820 [INFO] rrrobot.audio_subprocess [audio]: scribe-utterance: words=2 speech_run_ms=2365 avg_rms=2628 peak_rms=14777 partial_count=3 partial_growth_words=1 density=n/a timed_words=0 min_logprob=n/a avg_logprob=n/a tts_active=True gap_s=12.6 text='Testing one.'
+2026-09-06T08:14:45+01:00 | 08:14:45.841 [INFO] rrrobot.audio.io [audio]: SpeakerStream cleared 2240 pending samples
+2026-09-06T08:14:45+01:00 | 08:14:45.852 [INFO] rrrobot.run_tracker: chat event: state=error runId=rb3456e21a3f8 text=''
+2026-09-06T08:14:45+01:00 | 08:14:45.853 [INFO] rrrobot.audio_coordinator: dispatch: stream begin (seq=rb3456e21a3f8-stream, runId=rb3456e21a3f8)
+2026-09-06T08:14:45+01:00 | 08:14:45.854 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rb3456e21a3f8-stream, 1 new segments)
+2026-09-06T08:14:45+01:00 | 08:14:45.854 [INFO] rrrobot.audio_coordinator: dispatch: stream end (seq=rb3456e21a3f8-stream, runId=rb3456e21a3f8)
+2026-09-06T08:14:45+01:00 | 08:14:45.870 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (34 chars): 'Hmm, something hiccuped on my '…
+2026-09-06T08:14:45+01:00 | 08:14:45.871 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (24 chars): ' Mind saying that again?'
+2026-09-06T08:14:46+01:00 | 08:14:46.094 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:14:46+01:00 | 08:14:46.098 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.79s)
+2026-09-06T08:14:49+01:00 | 08:14:49.668 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=1404 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 76, 1, 0, 0] max=127ms, input_overflow_total=0 (last5=0), adc_latency_max=128ms
+2026-09-06T08:14:53+01:00 | 08:14:53.315 [INFO] rrrobot.audio_subprocess [audio]: commit-gate: mode=shadow action=commit score=+8.0 [voiced_strong+2.0,dur_long+1.0,snr_strong+2.0,words_many+1.5,grew+1.5,self_noise-2.5,face+1.0,in_convo+1.5] text="Hey, how's it going?"
+2026-09-06T08:14:53+01:00 | 08:14:53.316 [INFO] rrrobot.audio_subprocess [audio]: clobber-gate: emit=True clobber=False tts_speech=False allow=True reason=ok text="Hey, how's it going?"
+2026-09-06T08:14:53+01:00 | 08:14:53.316 [INFO] rrrobot.audio_subprocess [audio]: scribe-final: words=4 duration=1.79s (2.2 w/s) text="Hey, how's it going?"
+2026-09-06T08:14:53+01:00 | 08:14:53.316 [INFO] rrrobot.audio_subprocess [audio]: scribe-utterance: words=4 speech_run_ms=1792 avg_rms=2036 peak_rms=11523 partial_count=4 partial_growth_words=3 density=n/a timed_words=0 min_logprob=n/a avg_logprob=n/a tts_active=False gap_s=7.5 text="Hey, how's it going?"
+2026-09-06T08:14:53+01:00 | 08:14:53.335 [INFO] rrrobot.run_tracker: chat event: state=error runId=r300ba2f51430 text=''
+2026-09-06T08:14:53+01:00 | 08:14:53.336 [INFO] rrrobot.audio_coordinator: dispatch: stream begin (seq=r300ba2f51430-stream, runId=r300ba2f51430)
+2026-09-06T08:14:53+01:00 | 08:14:53.336 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r300ba2f51430-stream, 1 new segments)
+2026-09-06T08:14:53+01:00 | 08:14:53.337 [INFO] rrrobot.audio_coordinator: dispatch: stream end (seq=r300ba2f51430-stream, runId=r300ba2f51430)
+2026-09-06T08:14:53+01:00 | 08:14:53.358 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (34 chars): 'Hmm, something hiccuped on my '…
+2026-09-06T08:14:53+01:00 | 08:14:53.359 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (24 chars): ' Mind saying that again?'
+2026-09-06T08:14:53+01:00 | 08:14:53.646 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:14:53+01:00 | 08:14:53.657 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.67s)
+2026-09-06T08:14:54+01:00 | 08:14:54.279 [INFO] rrrobot.audio.io [audio]: MicStream input_overflow (status=input overflow)
+2026-09-06T08:14:54+01:00 | 08:14:54.280 [INFO] rrrobot.audio.io [audio]: MicStream input_overflow (status=input overflow)
+2026-09-06T08:14:54+01:00 | 08:14:54.407 [INFO] rrrobot.audio.io [audio]: MicStream input_overflow (status=input overflow)
+2026-09-06T08:14:54+01:00 | 08:14:54.408 [INFO] rrrobot.audio.io [audio]: MicStream input_overflow (status=input overflow)
+2026-09-06T08:14:54+01:00 | 08:14:54.670 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=1557 (last5=153), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[77, 73, 3, 0, 0] max=128ms, input_overflow_total=4 (last5=4), adc_latency_max=128ms
+2026-09-06T08:14:56+01:00 | 08:14:56.280 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=r0941a4448c2e-stream: wall=16.44s first_text_at=0ms spoken=136 chars underrun_chunks=0 buffered_at_end=0 ws_arrival[chunks=114 slow=3 max_gap=1097ms behind=1946ms]
+2026-09-06T08:14:56+01:00 | 08:14:56.281 [INFO] rrrobot.audio_coordinator: Spoke proactive brain message: Hey  Ryan !  Doing  well  —  just  woke  up ,  actually . 1 2 : 1 4  and  I 'm  …
+2026-09-06T08:14:56+01:00 | 08:14:56.285 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=rb3456e21a3f8-stream: wall=10.43s first_text_at=0ms spoken=58 chars underrun_chunks=0 buffered_at_end=0 ws_arrival[chunks=0 slow=0 max_gap=0ms behind=0ms]
+2026-09-06T08:14:56+01:00 | 08:14:56.299 [INFO] rrrobot.audio_coordinator: Spoke proactive brain message: Hmm, something hiccuped on my end. Mind saying that again?
+2026-09-06T08:14:56+01:00 | 08:14:56.300 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3000 ms queued (48000 samples) | thinking=no streaming=0
+2026-09-06T08:14:56+01:00 | 08:14:56.802 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3008 ms queued (48128 samples) | thinking=no streaming=0
+2026-09-06T08:14:57+01:00 | 08:14:57.303 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3016 ms queued (48256 samples) | thinking=no streaming=0
+2026-09-06T08:14:57+01:00 | 08:14:57.806 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3008 ms queued (48128 samples) | thinking=no streaming=0
+2026-09-06T08:14:58+01:00 | 08:14:58.307 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3016 ms queued (48256 samples) | thinking=no streaming=0
+2026-09-06T08:14:58+01:00 | 08:14:58.808 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2944 ms queued (47104 samples) | thinking=no streaming=0
+2026-09-06T08:14:59+01:00 | 08:14:59.310 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2432 ms queued (38912 samples) | thinking=no streaming=0
+2026-09-06T08:14:59+01:00 | 08:14:59.671 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=1713 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:14:59+01:00 | 08:14:59.811 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1920 ms queued (30720 samples) | thinking=no streaming=0
+2026-09-06T08:15:00+01:00 | 08:15:00.312 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1408 ms queued (22528 samples) | thinking=no streaming=0
+2026-09-06T08:15:00+01:00 | 08:15:00.813 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~960 ms queued (15360 samples) | thinking=no streaming=0
+2026-09-06T08:15:01+01:00 | 08:15:01.314 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~448 ms queued (7168 samples) | thinking=no streaming=0
+2026-09-06T08:15:01+01:00 | 08:15:01.729 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=r300ba2f51430-stream: wall=8.39s first_text_at=0ms spoken=58 chars underrun_chunks=0 buffered_at_end=0 ws_arrival[chunks=272 slow=38 max_gap=64ms behind=1644ms]
+2026-09-06T08:15:01+01:00 | 08:15:01.730 [INFO] rrrobot.audio_coordinator: Spoke proactive brain message: Hmm, something hiccuped on my end. Mind saying that again?
+2026-09-06T08:15:04+01:00 | 08:15:04.673 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=1869 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:15:04+01:00 | 08:15:04.725 [INFO] rrrobot.audio_bridge: audio-bridge: event latency over last window: n=44 p50=2607us p99=591737us
+2026-09-06T08:15:04+01:00 | 08:15:04.957 [INFO] rrrobot.audio_subprocess [audio]: commit-gate: mode=shadow action=commit score=+7.0 [voiced_mid+1.0,dur_long+1.0,snr_strong+2.0,words_many+1.5,grew+1.5,self_noise-2.5,face+1.0,in_convo+1.5] text="How's it going, Rich?"
+2026-09-06T08:15:04+01:00 | 08:15:04.958 [INFO] rrrobot.audio_subprocess [audio]: clobber-gate: emit=True clobber=False tts_speech=False allow=True reason=ok text="How's it going, Rich?"
+2026-09-06T08:15:04+01:00 | 08:15:04.958 [INFO] rrrobot.audio_subprocess [audio]: scribe-final: words=4 duration=1.67s (2.4 w/s) text="How's it going, Rich?"
+2026-09-06T08:15:04+01:00 | 08:15:04.958 [INFO] rrrobot.audio_subprocess [audio]: scribe-utterance: words=4 speech_run_ms=1667 avg_rms=2165 peak_rms=16043 partial_count=5 partial_growth_words=3 density=n/a timed_words=0 min_logprob=n/a avg_logprob=n/a tts_active=False gap_s=11.6 text="How's it going, Rich?"
+2026-09-06T08:15:04+01:00 | 08:15:04.971 [INFO] rrrobot.audio_coordinator: filler chirp: dispatched to subprocess
+2026-09-06T08:15:04+01:00 | 08:15:04.982 [INFO] rrrobot.audio_subprocess [audio]: filler-chirp: played (2880 samples) — 0 queued ahead (~0 ms delay before it is audible)
+2026-09-06T08:15:05+01:00 | 08:15:05.215 [INFO] rrrobot.run_tracker: chat event: state=delta runId=r62452f0a90e9 text='Rich'
+2026-09-06T08:15:05+01:00 | 08:15:05.217 [INFO] rrrobot.audio_coordinator: dispatch: stream begin (seq=r62452f0a90e9-stream, runId=r62452f0a90e9)
+2026-09-06T08:15:05+01:00 | 08:15:05.217 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:05+01:00 | 08:15:05.291 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:15:05+01:00 | 08:15:05.293 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.79s)
+2026-09-06T08:15:05+01:00 | 08:15:05.310 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:05+01:00 | 08:15:05.429 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:05+01:00 | 08:15:05.516 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:05+01:00 | 08:15:05.614 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:05+01:00 | 08:15:05.706 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:05+01:00 | 08:15:05.807 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:05+01:00 | 08:15:05.895 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:05+01:00 | 08:15:05.993 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:06+01:00 | 08:15:06.089 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:06+01:00 | 08:15:06.179 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:06+01:00 | 08:15:06.276 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:06+01:00 | 08:15:06.370 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:06+01:00 | 08:15:06.465 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:06+01:00 | 08:15:06.551 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:06+01:00 | 08:15:06.653 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:06+01:00 | 08:15:06.759 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:06+01:00 | 08:15:06.769 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (52 chars): "Rich—huh, not the name I'd exp"…
+2026-09-06T08:15:07+01:00 | 08:15:07.482 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:07+01:00 | 08:15:07.596 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:07+01:00 | 08:15:07.702 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:07+01:00 | 08:15:07.811 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:07+01:00 | 08:15:07.927 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:08+01:00 | 08:15:08.032 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:08+01:00 | 08:15:08.127 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:08+01:00 | 08:15:08.244 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r62452f0a90e9-stream, 1 new segments)
+2026-09-06T08:15:08+01:00 | 08:15:08.248 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (24 chars): ' Give me a sec to check.' [instruct: 'emotion:confused:dramatic']
+2026-09-06T08:15:08+01:00 | 08:15:08.347 [INFO] rrrobot.run_tracker: chat event: state=final runId=r62452f0a90e9 text="Rich—huh, not the name I'd expect you to use for me. [EMOTION:confused] Give me a sec to check."
+2026-09-06T08:15:08+01:00 | 08:15:08.347 [INFO] rrrobot.audio_coordinator: dispatch: stream end (seq=r62452f0a90e9-stream, runId=r62452f0a90e9)
+2026-09-06T08:15:09+01:00 | 08:15:09.335 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~256 ms queued (4096 samples) | thinking=no streaming=0
+2026-09-06T08:15:09+01:00 | 08:15:09.674 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=2025 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=65ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:15:09+01:00 | 08:15:09.840 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~448 ms queued (7168 samples) | thinking=no streaming=0
+2026-09-06T08:15:10+01:00 | 08:15:10.341 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~576 ms queued (9216 samples) | thinking=no streaming=0
+2026-09-06T08:15:10+01:00 | 08:15:10.842 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~704 ms queued (11264 samples) | thinking=no streaming=0
+2026-09-06T08:15:11+01:00 | 08:15:11.343 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~832 ms queued (13312 samples) | thinking=no streaming=0
+2026-09-06T08:15:11+01:00 | 08:15:11.844 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~960 ms queued (15360 samples) | thinking=no streaming=0
+2026-09-06T08:15:12+01:00 | 08:15:12.345 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1208 ms queued (19328 samples) | thinking=no streaming=0
+2026-09-06T08:15:12+01:00 | 08:15:12.462 [INFO] rrrobot.audio_coordinator: Executed body action: EMOTION(confused)
+2026-09-06T08:15:12+01:00 | 08:15:12.846 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1400 ms queued (22400 samples) | thinking=no streaming=0
+2026-09-06T08:15:13+01:00 | 08:15:13.347 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1528 ms queued (24448 samples) | thinking=no streaming=0
+2026-09-06T08:15:13+01:00 | 08:15:13.848 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1856 ms queued (29696 samples) | thinking=no streaming=0
+2026-09-06T08:15:14+01:00 | 08:15:14.350 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1344 ms queued (21504 samples) | thinking=no streaming=0
+2026-09-06T08:15:14+01:00 | 08:15:14.675 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=2181 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=65ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:15:14+01:00 | 08:15:14.851 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~832 ms queued (13312 samples) | thinking=no streaming=0
+2026-09-06T08:15:15+01:00 | 08:15:15.352 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~320 ms queued (5120 samples) | thinking=no streaming=0
+2026-09-06T08:15:15+01:00 | 08:15:15.682 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=r62452f0a90e9-stream: wall=10.46s first_text_at=0ms spoken=99 chars underrun_chunks=0 buffered_at_end=0 ws_arrival[chunks=336 slow=9 max_gap=539ms behind=4179ms]
+2026-09-06T08:15:15+01:00 | 08:15:15.684 [INFO] rrrobot.audio_coordinator: Spoke proactive brain message: Rich — h uh ,  not  the  name  I 'd  expect  you  to  use  for  me .  Give  me  …
+2026-09-06T08:15:19+01:00 | 08:15:19.676 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=2337 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 76, 1, 0, 0] max=127ms, input_overflow_total=4 (last5=0), adc_latency_max=158ms
+2026-09-06T08:15:19+01:00 | 08:15:19.993 [INFO] rrrobot.audio_subprocess [audio]: commit-gate: mode=shadow action=commit score=+8.0 [voiced_strong+2.0,dur_long+1.0,snr_strong+2.0,words_many+1.5,grew+1.5,self_noise-2.5,face+1.0,in_convo+1.5] text='What are you checking?'
+2026-09-06T08:15:19+01:00 | 08:15:19.993 [INFO] rrrobot.audio_subprocess [audio]: clobber-gate: emit=True clobber=False tts_speech=False allow=True reason=ok text='What are you checking?'
+2026-09-06T08:15:19+01:00 | 08:15:19.993 [INFO] rrrobot.audio_subprocess [audio]: scribe-final: words=4 duration=1.79s (2.2 w/s) text='What are you checking?'
+2026-09-06T08:15:19+01:00 | 08:15:19.993 [INFO] rrrobot.audio_subprocess [audio]: scribe-utterance: words=4 speech_run_ms=1789 avg_rms=1664 peak_rms=10814 partial_count=2 partial_growth_words=2 density=n/a timed_words=0 min_logprob=n/a avg_logprob=n/a tts_active=False gap_s=15.0 text='What are you checking?'
+2026-09-06T08:15:20+01:00 | 08:15:20.009 [INFO] rrrobot.audio_coordinator: filler chirp: dispatched to subprocess
+2026-09-06T08:15:20+01:00 | 08:15:20.014 [INFO] rrrobot.audio_subprocess [audio]: filler-chirp: played (2880 samples) — 0 queued ahead (~0 ms delay before it is audible)
+2026-09-06T08:15:20+01:00 | 08:15:20.251 [INFO] rrrobot.run_tracker: chat event: state=delta runId=r4162a735cd42 text='Your'
+2026-09-06T08:15:20+01:00 | 08:15:20.251 [INFO] rrrobot.audio_coordinator: dispatch: stream begin (seq=r4162a735cd42-stream, runId=r4162a735cd42)
+2026-09-06T08:15:20+01:00 | 08:15:20.252 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r4162a735cd42-stream, 1 new segments)
+2026-09-06T08:15:20+01:00 | 08:15:20.349 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r4162a735cd42-stream, 1 new segments)
+2026-09-06T08:15:20+01:00 | 08:15:20.397 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:15:20+01:00 | 08:15:20.399 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.60s)
+2026-09-06T08:15:20+01:00 | 08:15:20.466 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r4162a735cd42-stream, 1 new segments)
+2026-09-06T08:15:20+01:00 | 08:15:20.557 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r4162a735cd42-stream, 1 new segments)
+2026-09-06T08:15:20+01:00 | 08:15:20.662 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r4162a735cd42-stream, 1 new segments)
+2026-09-06T08:15:20+01:00 | 08:15:20.745 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r4162a735cd42-stream, 1 new segments)
+2026-09-06T08:15:20+01:00 | 08:15:20.844 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r4162a735cd42-stream, 1 new segments)
+2026-09-06T08:15:20+01:00 | 08:15:20.944 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r4162a735cd42-stream, 1 new segments)
+2026-09-06T08:15:21+01:00 | 08:15:21.027 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r4162a735cd42-stream, 1 new segments)
+2026-09-06T08:15:21+01:00 | 08:15:21.127 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r4162a735cd42-stream, 1 new segments)
+2026-09-06T08:15:21+01:00 | 08:15:21.219 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r4162a735cd42-stream, 1 new segments)
+2026-09-06T08:15:21+01:00 | 08:15:21.308 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r4162a735cd42-stream, 1 new segments)
+2026-09-06T08:15:21+01:00 | 08:15:21.403 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r4162a735cd42-stream, 1 new segments)
+2026-09-06T08:15:21+01:00 | 08:15:21.502 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r4162a735cd42-stream, 1 new segments)
+2026-09-06T08:15:21+01:00 | 08:15:21.508 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (28 chars): 'Your question is ambiguous —'
+2026-09-06T08:15:21+01:00 | 08:15:21.599 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r4162a735cd42-stream, 1 new segments)
+2026-09-06T08:15:21+01:00 | 08:15:21.708 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r4162a735cd42-stream, 1 new segments)
+2026-09-06T08:15:21+01:00 | 08:15:21.709 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (50 chars): " could you clarify what you're"…
+2026-09-06T08:15:21+01:00 | 08:15:21.816 [INFO] rrrobot.run_tracker: chat event: state=final runId=r4162a735cd42 text="Your question is ambiguous — could you clarify what you're asking me to check?"
+2026-09-06T08:15:21+01:00 | 08:15:21.816 [INFO] rrrobot.audio_coordinator: dispatch: stream end (seq=r4162a735cd42-stream, runId=r4162a735cd42)
+2026-09-06T08:15:22+01:00 | 08:15:22.871 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~256 ms queued (4096 samples) | thinking=no streaming=0
+2026-09-06T08:15:23+01:00 | 08:15:23.373 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~384 ms queued (6144 samples) | thinking=no streaming=0
+2026-09-06T08:15:23+01:00 | 08:15:23.875 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~512 ms queued (8192 samples) | thinking=no streaming=0
+2026-09-06T08:15:24+01:00 | 08:15:24.377 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~880 ms queued (14080 samples) | thinking=no streaming=0
+2026-09-06T08:15:24+01:00 | 08:15:24.677 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=2493 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=65ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:15:24+01:00 | 08:15:24.878 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1072 ms queued (17152 samples) | thinking=no streaming=0
+2026-09-06T08:15:25+01:00 | 08:15:25.379 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1200 ms queued (19200 samples) | thinking=no streaming=0
+2026-09-06T08:15:25+01:00 | 08:15:25.880 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1328 ms queued (21248 samples) | thinking=no streaming=0
+2026-09-06T08:15:26+01:00 | 08:15:26.382 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1456 ms queued (23296 samples) | thinking=no streaming=0
+2026-09-06T08:15:26+01:00 | 08:15:26.883 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1544 ms queued (24704 samples) | thinking=no streaming=0
+2026-09-06T08:15:27+01:00 | 08:15:27.384 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1032 ms queued (16512 samples) | thinking=no streaming=0
+2026-09-06T08:15:27+01:00 | 08:15:27.886 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~584 ms queued (9344 samples) | thinking=no streaming=0
+2026-09-06T08:15:28+01:00 | 08:15:28.387 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~72 ms queued (1152 samples) | thinking=no streaming=0
+2026-09-06T08:15:28+01:00 | 08:15:28.418 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=r4162a735cd42-stream: wall=8.16s first_text_at=0ms spoken=93 chars underrun_chunks=0 buffered_at_end=128 ws_arrival[chunks=298 slow=9 max_gap=557ms behind=3844ms]
+2026-09-06T08:15:28+01:00 | 08:15:28.419 [INFO] rrrobot.audio_coordinator: Spoke proactive brain message: Your  question  is  ambiguous  —  could  you  clarify  what  you 're  asking  me…
+2026-09-06T08:15:29+01:00 | 08:15:29.678 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=2651 (last5=158), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 79, 0, 0, 0] max=66ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:15:34+01:00 | 08:15:34.139 [INFO] rrrobot.audio_subprocess [audio]: commit-gate: mode=shadow action=commit score=+8.0 [voiced_strong+2.0,dur_long+1.0,snr_strong+2.0,words_many+1.5,grew+1.5,self_noise-2.5,face+1.0,in_convo+1.5] text='You said you were going to check, so I was asking you to cla…'
+2026-09-06T08:15:34+01:00 | 08:15:34.140 [INFO] rrrobot.audio_subprocess [audio]: clobber-gate: emit=True clobber=False tts_speech=False allow=True reason=ok text='You said you were going to check, so I w…'
+2026-09-06T08:15:34+01:00 | 08:15:34.140 [INFO] rrrobot.audio_subprocess [audio]: scribe-final: words=14 duration=1.60s (8.7 w/s) text='You said you were going to check, so I was asking you to cla…'
+2026-09-06T08:15:34+01:00 | 08:15:34.140 [INFO] rrrobot.audio_subprocess [audio]: scribe-utterance: words=14 speech_run_ms=1602 avg_rms=1591 peak_rms=11686 partial_count=14 partial_growth_words=13 density=n/a timed_words=0 min_logprob=n/a avg_logprob=n/a tts_active=False gap_s=14.1 text='You said you were going to check, so I was asking you to cla…'
+2026-09-06T08:15:34+01:00 | 08:15:34.151 [INFO] rrrobot.audio_coordinator: filler chirp: dispatched to subprocess
+2026-09-06T08:15:34+01:00 | 08:15:34.158 [INFO] rrrobot.audio_subprocess [audio]: filler-chirp: played (2880 samples) — 0 queued ahead (~0 ms delay before it is audible)
+2026-09-06T08:15:34+01:00 | 08:15:34.394 [INFO] rrrobot.run_tracker: chat event: state=delta runId=rd74e8f322329 text='You'
+2026-09-06T08:15:34+01:00 | 08:15:34.396 [INFO] rrrobot.audio_coordinator: dispatch: stream begin (seq=rd74e8f322329-stream, runId=rd74e8f322329)
+2026-09-06T08:15:34+01:00 | 08:15:34.396 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:34+01:00 | 08:15:34.409 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:15:34+01:00 | 08:15:34.411 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=4.54s)
+2026-09-06T08:15:34+01:00 | 08:15:34.494 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:34+01:00 | 08:15:34.611 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:34+01:00 | 08:15:34.680 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=2807 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:15:34+01:00 | 08:15:34.701 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:34+01:00 | 08:15:34.802 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:34+01:00 | 08:15:34.886 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:34+01:00 | 08:15:34.984 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:35+01:00 | 08:15:35.087 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:35+01:00 | 08:15:35.170 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:35+01:00 | 08:15:35.264 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:35+01:00 | 08:15:35.363 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:35+01:00 | 08:15:35.452 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:35+01:00 | 08:15:35.545 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:35+01:00 | 08:15:35.642 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:35+01:00 | 08:15:35.738 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:35+01:00 | 08:15:35.829 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:35+01:00 | 08:15:35.936 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:36+01:00 | 08:15:36.017 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:36+01:00 | 08:15:36.018 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (69 chars): "You're right to push back — I "…
+2026-09-06T08:15:36+01:00 | 08:15:36.124 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:36+01:00 | 08:15:36.231 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:36+01:00 | 08:15:36.335 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:36+01:00 | 08:15:36.445 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:36+01:00 | 08:15:36.552 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:36+01:00 | 08:15:36.672 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:36+01:00 | 08:15:36.764 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=rd74e8f322329-stream, 1 new segments)
+2026-09-06T08:15:36+01:00 | 08:15:36.765 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (38 chars): ' Let me actually verify this p'…
+2026-09-06T08:15:39+01:00 | 08:15:39.681 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=2963 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 76, 1, 0, 0] max=127ms, input_overflow_total=4 (last5=0), adc_latency_max=158ms
+2026-09-06T08:15:39+01:00 | 08:15:39.918 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~320 ms queued (5120 samples) | thinking=no streaming=1
+2026-09-06T08:15:40+01:00 | 08:15:40.920 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~448 ms queued (7168 samples) | thinking=no streaming=1
+2026-09-06T08:15:41+01:00 | 08:15:41.921 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~576 ms queued (9216 samples) | thinking=no streaming=1
+2026-09-06T08:15:42+01:00 | 08:15:42.422 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~64 ms queued (1024 samples) | thinking=no streaming=1
+2026-09-06T08:15:43+01:00 | 08:15:43.426 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~192 ms queued (3072 samples) | thinking=no streaming=1
+2026-09-06T08:15:44+01:00 | 08:15:44.427 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~128 ms queued (2048 samples) | thinking=no streaming=1
+2026-09-06T08:15:44+01:00 | 08:15:44.682 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=3119 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:15:44+01:00 | 08:15:44.784 [INFO] rrrobot.run_tracker: chat event: state=final runId=rd74e8f322329 text="You're right to push back — I owe you a straight answer, not a guess. Let me actually verify this properly.\n\n"
+2026-09-06T08:15:44+01:00 | 08:15:44.784 [INFO] rrrobot.audio_coordinator: dispatch: stream end (seq=rd74e8f322329-stream, runId=rd74e8f322329)
+2026-09-06T08:15:44+01:00 | 08:15:44.786 [INFO] rrrobot.audio_subprocess [audio]: tool-chirp: playing standalone
+2026-09-06T08:15:44+01:00 | 08:15:44.933 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~828 ms queued (13248 samples) | thinking=no streaming=0
+2026-09-06T08:15:45+01:00 | 08:15:45.433 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~956 ms queued (15296 samples) | thinking=no streaming=0
+2026-09-06T08:15:45+01:00 | 08:15:45.935 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1268 ms queued (20288 samples) | thinking=no streaming=0
+2026-09-06T08:15:46+01:00 | 08:15:46.437 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1396 ms queued (22336 samples) | thinking=no streaming=0
+2026-09-06T08:15:46+01:00 | 08:15:46.938 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1524 ms queued (24384 samples) | thinking=no streaming=0
+2026-09-06T08:15:47+01:00 | 08:15:47.439 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1652 ms queued (26432 samples) | thinking=no streaming=0
+2026-09-06T08:15:47+01:00 | 08:15:47.940 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1780 ms queued (28480 samples) | thinking=no streaming=0
+2026-09-06T08:15:48+01:00 | 08:15:48.442 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1548 ms queued (24768 samples) | thinking=no streaming=0
+2026-09-06T08:15:48+01:00 | 08:15:48.944 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1100 ms queued (17600 samples) | thinking=no streaming=0
+2026-09-06T08:15:49+01:00 | 08:15:49.444 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~588 ms queued (9408 samples) | thinking=no streaming=0
+2026-09-06T08:15:49+01:00 | 08:15:49.683 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=3275 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:15:49+01:00 | 08:15:49.946 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~76 ms queued (1216 samples) | thinking=no streaming=0
+2026-09-06T08:15:49+01:00 | 08:15:49.985 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=rd74e8f322329-stream: wall=15.59s first_text_at=0ms spoken=131 chars underrun_chunks=0 buffered_at_end=192 ws_arrival[chunks=404 slow=12 max_gap=1138ms behind=7966ms]
+2026-09-06T08:15:49+01:00 | 08:15:49.987 [INFO] rrrobot.audio_coordinator: Spoke proactive brain message: You 're  right  to  push  back  —  I  owe  you  a  straight  answer ,  not  a  g…
+2026-09-06T08:15:54+01:00 | 08:15:54.684 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=3431 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:15:59+01:00 | 08:15:59.685 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=3587 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:16:04+01:00 | 08:16:04.686 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=3745 (last5=158), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 79, 0, 0, 0] max=64ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:16:04+01:00 | 08:16:04.728 [INFO] rrrobot.audio_bridge: audio-bridge: event latency over last window: n=49 p50=2057us p99=40556us
+2026-09-06T08:16:05+01:00 | 08:16:05.117 [INFO] rrrobot.audio_subprocess [audio]: commit-gate: mode=shadow action=commit score=+8.0 [voiced_strong+2.0,dur_long+1.0,snr_strong+2.0,words_many+1.5,grew+1.5,self_noise-2.5,face+1.0,in_convo+1.5] text='Did you figure it out?'
+2026-09-06T08:16:05+01:00 | 08:16:05.118 [INFO] rrrobot.audio_subprocess [audio]: clobber-gate: emit=True clobber=False tts_speech=False allow=True reason=ok text='Did you figure it out?'
+2026-09-06T08:16:05+01:00 | 08:16:05.118 [INFO] rrrobot.audio_subprocess [audio]: scribe-final: words=5 duration=4.54s (1.1 w/s) text='Did you figure it out?'
+2026-09-06T08:16:05+01:00 | 08:16:05.118 [INFO] rrrobot.audio_subprocess [audio]: scribe-utterance: words=5 speech_run_ms=4540 avg_rms=2198 peak_rms=18450 partial_count=4 partial_growth_words=4 density=n/a timed_words=0 min_logprob=n/a avg_logprob=n/a tts_active=False gap_s=31.0 text='Did you figure it out?'
+2026-09-06T08:16:05+01:00 | 08:16:05.136 [INFO] rrrobot.audio_coordinator: filler chirp: dispatched to subprocess
+2026-09-06T08:16:05+01:00 | 08:16:05.138 [INFO] rrrobot.audio_subprocess [audio]: filler-chirp: played (2240 samples) — 0 queued ahead (~0 ms delay before it is audible)
+2026-09-06T08:16:05+01:00 | 08:16:05.376 [INFO] rrrobot.run_tracker: chat event: state=delta runId=r018ef1cd6f16 text='Let'
+2026-09-06T08:16:05+01:00 | 08:16:05.377 [INFO] rrrobot.audio_coordinator: dispatch: stream begin (seq=r018ef1cd6f16-stream, runId=r018ef1cd6f16)
+2026-09-06T08:16:05+01:00 | 08:16:05.386 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r018ef1cd6f16-stream, 1 new segments)
+2026-09-06T08:16:05+01:00 | 08:16:05.476 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r018ef1cd6f16-stream, 1 new segments)
+2026-09-06T08:16:05+01:00 | 08:16:05.513 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:16:05+01:00 | 08:16:05.519 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.73s)
+2026-09-06T08:16:05+01:00 | 08:16:05.585 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r018ef1cd6f16-stream, 1 new segments)
+2026-09-06T08:16:05+01:00 | 08:16:05.683 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r018ef1cd6f16-stream, 1 new segments)
+2026-09-06T08:16:05+01:00 | 08:16:05.782 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r018ef1cd6f16-stream, 1 new segments)
+2026-09-06T08:16:05+01:00 | 08:16:05.876 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r018ef1cd6f16-stream, 1 new segments)
+2026-09-06T08:16:05+01:00 | 08:16:05.967 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r018ef1cd6f16-stream, 1 new segments)
+2026-09-06T08:16:06+01:00 | 08:16:06.057 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r018ef1cd6f16-stream, 1 new segments)
+2026-09-06T08:16:06+01:00 | 08:16:06.172 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r018ef1cd6f16-stream, 1 new segments)
+2026-09-06T08:16:06+01:00 | 08:16:06.251 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r018ef1cd6f16-stream, 1 new segments)
+2026-09-06T08:16:06+01:00 | 08:16:06.252 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (45 chars): "Let me check what thread you'r"…
+2026-09-06T08:16:09+01:00 | 08:16:09.687 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=3901 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:16:09+01:00 | 08:16:09.996 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~512 ms queued (8192 samples) | thinking=no streaming=1
+2026-09-06T08:16:11+01:00 | 08:16:10.999 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~576 ms queued (9216 samples) | thinking=no streaming=1
+2026-09-06T08:16:11+01:00 | 08:16:11.500 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~64 ms queued (1024 samples) | thinking=no streaming=1
+2026-09-06T08:16:12+01:00 | 08:16:12.503 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~192 ms queued (3072 samples) | thinking=no streaming=1
+2026-09-06T08:16:13+01:00 | 08:16:13.505 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~744 ms queued (11904 samples) | thinking=no streaming=1
+2026-09-06T08:16:14+01:00 | 08:16:14.006 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~232 ms queued (3712 samples) | thinking=no streaming=1
+2026-09-06T08:16:14+01:00 | 08:16:14.688 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=4057 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:16:17+01:00 | 08:16:17.553 [INFO] rrrobot.run_tracker: chat event: state=final runId=r018ef1cd6f16 text="Let me check what thread you're referring to.\n\n"
+2026-09-06T08:16:17+01:00 | 08:16:17.553 [INFO] rrrobot.audio_coordinator: dispatch: stream end (seq=r018ef1cd6f16-stream, runId=r018ef1cd6f16)
+2026-09-06T08:16:17+01:00 | 08:16:17.560 [INFO] rrrobot.audio_subprocess [audio]: tool-chirp: playing standalone
+2026-09-06T08:16:17+01:00 | 08:16:17.956 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=r018ef1cd6f16-stream: wall=12.56s first_text_at=0ms spoken=54 chars underrun_chunks=2 buffered_at_end=0 ws_arrival[chunks=146 slow=4 max_gap=1122ms behind=3516ms]
+2026-09-06T08:16:17+01:00 | 08:16:17.957 [INFO] rrrobot.audio_coordinator: Spoke proactive brain message: Let  me  check  what  thread  you 're  referring  to .
+2026-09-06T08:16:19+01:00 | 08:16:19.690 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=4213 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:16:24+01:00 | 08:16:24.691 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=4369 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:16:26+01:00 | 08:16:26.766 [INFO] rrrobot.audio_subprocess [audio]: commit-gate: mode=shadow action=commit score=+8.0 [voiced_strong+2.0,dur_long+1.0,snr_strong+2.0,words_many+1.5,grew+1.5,self_noise-2.5,face+1.0,in_convo+1.5] text='Help me a poem'
+2026-09-06T08:16:26+01:00 | 08:16:26.767 [INFO] rrrobot.audio_subprocess [audio]: clobber-gate: emit=True clobber=False tts_speech=False allow=True reason=ok text='Help me a poem'
+2026-09-06T08:16:26+01:00 | 08:16:26.767 [INFO] rrrobot.audio_subprocess [audio]: scribe-final: words=4 duration=1.73s (2.3 w/s) text='Help me a poem'
+2026-09-06T08:16:26+01:00 | 08:16:26.767 [INFO] rrrobot.audio_subprocess [audio]: scribe-utterance: words=4 speech_run_ms=1727 avg_rms=1472 peak_rms=11364 partial_count=2 partial_growth_words=2 density=n/a timed_words=0 min_logprob=n/a avg_logprob=n/a tts_active=False gap_s=21.6 text='Help me a poem'
+2026-09-06T08:16:26+01:00 | 08:16:26.779 [INFO] rrrobot.audio_coordinator: filler chirp: dispatched to subprocess
+2026-09-06T08:16:26+01:00 | 08:16:26.787 [INFO] rrrobot.audio_subprocess [audio]: filler-chirp: played (2240 samples) — 0 queued ahead (~0 ms delay before it is audible)
+2026-09-06T08:16:27+01:00 | 08:16:27.022 [INFO] rrrobot.run_tracker: chat event: state=delta runId=r27ae5cc1c759 text='Sure'
+2026-09-06T08:16:27+01:00 | 08:16:27.023 [INFO] rrrobot.audio_coordinator: dispatch: stream begin (seq=r27ae5cc1c759-stream, runId=r27ae5cc1c759)
+2026-09-06T08:16:27+01:00 | 08:16:27.023 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:27+01:00 | 08:16:27.127 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:27+01:00 | 08:16:27.129 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (5 chars): 'Sure.'
+2026-09-06T08:16:27+01:00 | 08:16:27.249 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:27+01:00 | 08:16:27.272 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:16:27+01:00 | 08:16:27.274 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.92s)
+2026-09-06T08:16:27+01:00 | 08:16:27.347 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:27+01:00 | 08:16:27.455 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:27+01:00 | 08:16:27.567 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:27+01:00 | 08:16:27.669 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:27+01:00 | 08:16:27.784 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:27+01:00 | 08:16:27.886 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:28+01:00 | 08:16:27.998 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:28+01:00 | 08:16:28.102 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:28+01:00 | 08:16:28.206 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:28+01:00 | 08:16:28.308 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:28+01:00 | 08:16:28.421 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:28+01:00 | 08:16:28.528 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:28+01:00 | 08:16:28.631 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:28+01:00 | 08:16:28.742 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:28+01:00 | 08:16:28.847 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:28+01:00 | 08:16:28.952 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:29+01:00 | 08:16:29.070 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:29+01:00 | 08:16:29.170 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:29+01:00 | 08:16:29.279 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:29+01:00 | 08:16:29.388 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:29+01:00 | 08:16:29.490 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:29+01:00 | 08:16:29.493 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (106 chars): ' Want me to write one from scr'…
+2026-09-06T08:16:29+01:00 | 08:16:29.669 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:29+01:00 | 08:16:29.692 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=4525 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:16:29+01:00 | 08:16:29.870 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:30+01:00 | 08:16:30.078 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:30+01:00 | 08:16:30.286 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:30+01:00 | 08:16:30.498 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:30+01:00 | 08:16:30.705 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:30+01:00 | 08:16:30.904 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:31+01:00 | 08:16:31.053 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~320 ms queued (5120 samples) | thinking=no streaming=1
+2026-09-06T08:16:31+01:00 | 08:16:31.130 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:31+01:00 | 08:16:31.223 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:31+01:00 | 08:16:31.328 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:31+01:00 | 08:16:31.440 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:31+01:00 | 08:16:31.544 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:31+01:00 | 08:16:31.554 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~168 ms queued (2688 samples) | thinking=no streaming=1
+2026-09-06T08:16:31+01:00 | 08:16:31.649 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:31+01:00 | 08:16:31.761 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:31+01:00 | 08:16:31.869 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:31+01:00 | 08:16:31.971 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:32+01:00 | 08:16:32.090 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:32+01:00 | 08:16:32.187 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:32+01:00 | 08:16:32.293 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:32+01:00 | 08:16:32.404 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r27ae5cc1c759-stream, 1 new segments)
+2026-09-06T08:16:32+01:00 | 08:16:32.406 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (76 chars): " And if it's from scratch, wha"…
+2026-09-06T08:16:32+01:00 | 08:16:32.506 [INFO] rrrobot.run_tracker: chat event: state=final runId=r27ae5cc1c759 text='Sure. Want me to write one from scratch, or are you stuck partway through something and want help finishing it? And if i…'
+2026-09-06T08:16:32+01:00 | 08:16:32.507 [INFO] rrrobot.audio_coordinator: dispatch: stream end (seq=r27ae5cc1c759-stream, runId=r27ae5cc1c759)
+2026-09-06T08:16:33+01:00 | 08:16:33.557 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~256 ms queued (4096 samples) | thinking=no streaming=0
+2026-09-06T08:16:34+01:00 | 08:16:34.060 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~448 ms queued (7168 samples) | thinking=no streaming=0
+2026-09-06T08:16:34+01:00 | 08:16:34.561 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~576 ms queued (9216 samples) | thinking=no streaming=0
+2026-09-06T08:16:34+01:00 | 08:16:34.692 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=4681 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=4 (last5=0), adc_latency_max=94ms
+2026-09-06T08:16:35+01:00 | 08:16:35.062 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~704 ms queued (11264 samples) | thinking=no streaming=0
+2026-09-06T08:16:35+01:00 | 08:16:35.562 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~832 ms queued (13312 samples) | thinking=no streaming=0
+2026-09-06T08:16:36+01:00 | 08:16:36.064 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~960 ms queued (15360 samples) | thinking=no streaming=0
+2026-09-06T08:16:36+01:00 | 08:16:36.566 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1728 ms queued (27648 samples) | thinking=no streaming=0
+2026-09-06T08:16:37+01:00 | 08:16:37.068 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1920 ms queued (30720 samples) | thinking=no streaming=0
+2026-09-06T08:16:37+01:00 | 08:16:37.569 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1928 ms queued (30848 samples) | thinking=no streaming=0
+2026-09-06T08:16:38+01:00 | 08:16:38.070 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2056 ms queued (32896 samples) | thinking=no streaming=0
+2026-09-06T08:16:38+01:00 | 08:16:38.571 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2184 ms queued (34944 samples) | thinking=no streaming=0
+2026-09-06T08:16:39+01:00 | 08:16:39.072 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2312 ms queued (36992 samples) | thinking=no streaming=0
+2026-09-06T08:16:39+01:00 | 08:16:39.573 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2440 ms queued (39040 samples) | thinking=no streaming=0
+2026-09-06T08:16:39+01:00 | 08:16:39.694 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=4839 (last5=158), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[80, 77, 1, 0, 0] max=127ms, input_overflow_total=4 (last5=0), adc_latency_max=158ms
+2026-09-06T08:16:40+01:00 | 08:16:40.079 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2632 ms queued (42112 samples) | thinking=no streaming=0
+2026-09-06T08:16:40+01:00 | 08:16:40.581 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2760 ms queued (44160 samples) | thinking=no streaming=0
+2026-09-06T08:16:41+01:00 | 08:16:41.082 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2888 ms queued (46208 samples) | thinking=no streaming=0
+2026-09-06T08:16:41+01:00 | 08:16:41.584 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3016 ms queued (48256 samples) | thinking=no streaming=0
+2026-09-06T08:16:42+01:00 | 08:16:42.086 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2704 ms queued (43264 samples) | thinking=no streaming=0
+2026-09-06T08:16:42+01:00 | 08:16:42.501 [INFO] rrrobot.audio.io [audio]: MicStream input_overflow (status=input overflow)
+2026-09-06T08:16:42+01:00 | 08:16:42.502 [INFO] rrrobot.audio.io [audio]: MicStream input_overflow (status=input overflow)
+2026-09-06T08:16:42+01:00 | 08:16:42.586 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2192 ms queued (35072 samples) | thinking=no streaming=0
+2026-09-06T08:16:42+01:00 | 08:16:42.629 [INFO] rrrobot.audio.io [audio]: MicStream input_overflow (status=input overflow)
+2026-09-06T08:16:42+01:00 | 08:16:42.630 [INFO] rrrobot.audio.io [audio]: MicStream input_overflow (status=input overflow)
+2026-09-06T08:16:42+01:00 | 08:16:42.757 [INFO] rrrobot.audio.io [audio]: MicStream input_overflow (status=input overflow)
+2026-09-06T08:16:42+01:00 | 08:16:42.758 [INFO] rrrobot.audio.io [audio]: MicStream input_overflow (status=input overflow)
+2026-09-06T08:16:43+01:00 | 08:16:43.088 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1744 ms queued (27904 samples) | thinking=no streaming=0
+2026-09-06T08:16:43+01:00 | 08:16:43.592 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1232 ms queued (19712 samples) | thinking=no streaming=0
+2026-09-06T08:16:44+01:00 | 08:16:44.093 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~720 ms queued (11520 samples) | thinking=no streaming=0
+2026-09-06T08:16:44+01:00 | 08:16:44.595 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~208 ms queued (3328 samples) | thinking=no streaming=0
+2026-09-06T08:16:44+01:00 | 08:16:44.695 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=4989 (last5=150), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[76, 70, 4, 0, 0] max=128ms, input_overflow_total=10 (last5=6), adc_latency_max=158ms
+2026-09-06T08:16:44+01:00 | 08:16:44.769 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=r27ae5cc1c759-stream: wall=17.74s first_text_at=0ms spoken=230 chars underrun_chunks=1 buffered_at_end=256 ws_arrival[chunks=630 slow=34 max_gap=2068ms behind=10114ms]
+2026-09-06T08:16:44+01:00 | 08:16:44.771 [INFO] rrrobot.audio_coordinator: Spoke proactive brain message: Sure .  Want  me  to  write  one  from  scratch ,  or  are  you  stuck  part way…
+2026-09-06T08:16:48+01:00 | 08:16:48.003 [INFO] rrrobot.audio_subprocess [audio]: commit-gate: mode=shadow action=commit score=+8.0 [voiced_strong+2.0,dur_long+1.0,snr_strong+2.0,words_many+1.5,grew+1.5,self_noise-2.5,face+1.0,in_convo+1.5] text='I want you to write one from scratch.'
+2026-09-06T08:16:48+01:00 | 08:16:48.004 [INFO] rrrobot.audio_subprocess [audio]: clobber-gate: emit=True clobber=False tts_speech=False allow=True reason=ok text='I want you to write one from scratch.'
+2026-09-06T08:16:48+01:00 | 08:16:48.004 [INFO] rrrobot.audio_subprocess [audio]: scribe-final: words=8 duration=1.92s (4.2 w/s) text='I want you to write one from scratch.'
+2026-09-06T08:16:48+01:00 | 08:16:48.004 [INFO] rrrobot.audio_subprocess [audio]: scribe-utterance: words=8 speech_run_ms=1918 avg_rms=2097 peak_rms=15912 partial_count=9 partial_growth_words=7 density=n/a timed_words=0 min_logprob=n/a avg_logprob=n/a tts_active=False gap_s=21.2 text='I want you to write one from scratch.'
+2026-09-06T08:16:48+01:00 | 08:16:48.022 [INFO] rrrobot.audio_coordinator: filler chirp: dispatched to subprocess
+2026-09-06T08:16:48+01:00 | 08:16:48.025 [INFO] rrrobot.audio_subprocess [audio]: filler-chirp: played (1760 samples) — 0 queued ahead (~0 ms delay before it is audible)
+2026-09-06T08:16:48+01:00 | 08:16:48.108 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~46 ms queued (736 samples) | thinking=no streaming=0
+2026-09-06T08:16:48+01:00 | 08:16:48.259 [INFO] rrrobot.run_tracker: chat event: state=delta runId=r217e445e60db text='['
+2026-09-06T08:16:48+01:00 | 08:16:48.330 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:16:48+01:00 | 08:16:48.334 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.50s)
+2026-09-06T08:16:48+01:00 | 08:16:48.335 [INFO] rrrobot.audio_coordinator: thinking: re-armed after speech onset ended (reply still pending)
+2026-09-06T08:16:48+01:00 | 08:16:48.852 [INFO] rrrobot.audio_coordinator: dispatch: stream begin (seq=r217e445e60db-stream, runId=r217e445e60db)
+2026-09-06T08:16:48+01:00 | 08:16:48.853 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:48+01:00 | 08:16:48.859 [INFO] rrrobot.audio_coordinator: Executed body action: EMOTION(curious)
+2026-09-06T08:16:48+01:00 | 08:16:48.940 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:49+01:00 | 08:16:49.038 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:49+01:00 | 08:16:49.135 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:49+01:00 | 08:16:49.235 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:49+01:00 | 08:16:49.319 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:49+01:00 | 08:16:49.413 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:49+01:00 | 08:16:49.512 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:49+01:00 | 08:16:49.600 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:49+01:00 | 08:16:49.696 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=5145 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:16:49+01:00 | 08:16:49.710 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:49+01:00 | 08:16:49.796 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:49+01:00 | 08:16:49.886 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:49+01:00 | 08:16:49.984 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:50+01:00 | 08:16:50.067 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:50+01:00 | 08:16:50.175 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:50+01:00 | 08:16:50.256 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:50+01:00 | 08:16:50.353 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:50+01:00 | 08:16:50.453 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:50+01:00 | 08:16:50.538 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:50+01:00 | 08:16:50.540 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (16 chars): ' Give me a sec —' [instruct: 'emotion:curious:dramatic']
+2026-09-06T08:16:50+01:00 | 08:16:50.652 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:50+01:00 | 08:16:50.755 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:50+01:00 | 08:16:50.857 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:50+01:00 | 08:16:50.962 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:51+01:00 | 08:16:51.074 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:51+01:00 | 08:16:51.175 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:51+01:00 | 08:16:51.287 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:51+01:00 | 08:16:51.398 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:51+01:00 | 08:16:51.498 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:51+01:00 | 08:16:51.615 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:51+01:00 | 08:16:51.716 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:51+01:00 | 08:16:51.724 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (106 chars): " I'm going to check memory for"… [instruct: 'emotion:curious:dramatic']
+2026-09-06T08:16:52+01:00 | 08:16:52.570 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:52+01:00 | 08:16:52.676 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:52+01:00 | 08:16:52.782 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:52+01:00 | 08:16:52.888 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:53+01:00 | 08:16:53.058 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:53+01:00 | 08:16:53.261 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:53+01:00 | 08:16:53.475 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:53+01:00 | 08:16:53.681 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:53+01:00 | 08:16:53.885 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:54+01:00 | 08:16:54.094 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:54+01:00 | 08:16:54.121 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~640 ms queued (10240 samples) | thinking=no streaming=1
+2026-09-06T08:16:54+01:00 | 08:16:54.303 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:54+01:00 | 08:16:54.509 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:54+01:00 | 08:16:54.623 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~128 ms queued (2048 samples) | thinking=no streaming=1
+2026-09-06T08:16:54+01:00 | 08:16:54.696 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=5301 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:16:54+01:00 | 08:16:54.721 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:54+01:00 | 08:16:54.927 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:55+01:00 | 08:16:55.128 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:55+01:00 | 08:16:55.342 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:55+01:00 | 08:16:55.547 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:55+01:00 | 08:16:55.628 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~256 ms queued (4096 samples) | thinking=no streaming=1
+2026-09-06T08:16:55+01:00 | 08:16:55.754 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:55+01:00 | 08:16:55.959 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:56+01:00 | 08:16:56.174 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:56+01:00 | 08:16:56.383 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:56+01:00 | 08:16:56.583 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:56+01:00 | 08:16:56.630 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~384 ms queued (6144 samples) | thinking=no streaming=1
+2026-09-06T08:16:56+01:00 | 08:16:56.784 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:56+01:00 | 08:16:56.983 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:57+01:00 | 08:16:57.185 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:57+01:00 | 08:16:57.287 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:57+01:00 | 08:16:57.395 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:57+01:00 | 08:16:57.503 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:57+01:00 | 08:16:57.603 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:57+01:00 | 08:16:57.715 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:57+01:00 | 08:16:57.823 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:57+01:00 | 08:16:57.924 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:58+01:00 | 08:16:58.040 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:58+01:00 | 08:16:58.143 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:58+01:00 | 08:16:58.250 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:58+01:00 | 08:16:58.253 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (135 chars): " Hmm, I'm not finding a strong"… [instruct: 'emotion:curious:dramatic']
+2026-09-06T08:16:58+01:00 | 08:16:58.464 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:58+01:00 | 08:16:58.568 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:58+01:00 | 08:16:58.695 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:58+01:00 | 08:16:58.786 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:58+01:00 | 08:16:58.888 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:59+01:00 | 08:16:58.999 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:59+01:00 | 08:16:59.104 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:59+01:00 | 08:16:59.108 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (23 chars): 'Can you point me at it?' [instruct: 'emotion:curious:subtle']
+2026-09-06T08:16:59+01:00 | 08:16:59.210 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:59+01:00 | 08:16:59.318 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:59+01:00 | 08:16:59.427 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:59+01:00 | 08:16:59.542 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:59+01:00 | 08:16:59.697 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=5457 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 76, 1, 0, 0] max=127ms, input_overflow_total=10 (last5=0), adc_latency_max=157ms
+2026-09-06T08:16:59+01:00 | 08:16:59.744 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:16:59+01:00 | 08:16:59.952 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:00+01:00 | 08:17:00.157 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:00+01:00 | 08:17:00.383 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:00+01:00 | 08:17:00.561 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:00+01:00 | 08:17:00.776 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:00+01:00 | 08:17:00.990 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:01+01:00 | 08:17:01.142 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~192 ms queued (3072 samples) | thinking=no streaming=1
+2026-09-06T08:17:01+01:00 | 08:17:01.198 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:01+01:00 | 08:17:01.407 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:01+01:00 | 08:17:01.618 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:01+01:00 | 08:17:01.822 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:02+01:00 | 08:17:02.023 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:02+01:00 | 08:17:02.145 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~320 ms queued (5120 samples) | thinking=no streaming=1
+2026-09-06T08:17:02+01:00 | 08:17:02.225 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:02+01:00 | 08:17:02.441 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:02+01:00 | 08:17:02.653 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:02+01:00 | 08:17:02.874 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:03+01:00 | 08:17:03.061 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:03+01:00 | 08:17:03.149 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~448 ms queued (7168 samples) | thinking=no streaming=1
+2026-09-06T08:17:03+01:00 | 08:17:03.281 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:03+01:00 | 08:17:03.484 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:03+01:00 | 08:17:03.686 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:03+01:00 | 08:17:03.891 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:04+01:00 | 08:17:04.105 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:04+01:00 | 08:17:04.151 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~576 ms queued (9216 samples) | thinking=no streaming=1
+2026-09-06T08:17:04+01:00 | 08:17:04.299 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:04+01:00 | 08:17:04.301 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (108 chars): ' What kind of thing are we wri'…
+2026-09-06T08:17:04+01:00 | 08:17:04.508 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:04+01:00 | 08:17:04.654 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~128 ms queued (2048 samples) | thinking=no streaming=1
+2026-09-06T08:17:04+01:00 | 08:17:04.699 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=5613 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 76, 1, 0, 0] max=127ms, input_overflow_total=10 (last5=0), adc_latency_max=157ms
+2026-09-06T08:17:04+01:00 | 08:17:04.718 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:04+01:00 | 08:17:04.729 [INFO] rrrobot.audio_bridge: audio-bridge: event latency over last window: n=35 p50=1575us p99=38541us
+2026-09-06T08:17:04+01:00 | 08:17:04.925 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:05+01:00 | 08:17:05.120 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:05+01:00 | 08:17:05.155 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~576 ms queued (9216 samples) | thinking=no streaming=1
+2026-09-06T08:17:05+01:00 | 08:17:05.329 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:05+01:00 | 08:17:05.542 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:05+01:00 | 08:17:05.656 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~64 ms queued (1024 samples) | thinking=no streaming=1
+2026-09-06T08:17:05+01:00 | 08:17:05.744 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:05+01:00 | 08:17:05.954 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:06+01:00 | 08:17:06.156 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:06+01:00 | 08:17:06.157 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~556 ms queued (8896 samples) | thinking=no streaming=1
+2026-09-06T08:17:06+01:00 | 08:17:06.357 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:06+01:00 | 08:17:06.567 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:06+01:00 | 08:17:06.658 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~44 ms queued (704 samples) | thinking=no streaming=1
+2026-09-06T08:17:06+01:00 | 08:17:06.786 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:06+01:00 | 08:17:06.987 [INFO] rrrobot.audio_coordinator: dispatch: stream extend (seq=r217e445e60db-stream, 1 new segments)
+2026-09-06T08:17:06+01:00 | 08:17:06.989 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts send_text frame (48 chars): ' A word or two on the topic an'…
+2026-09-06T08:17:07+01:00 | 08:17:07.159 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~512 ms queued (8192 samples) | thinking=no streaming=1
+2026-09-06T08:17:07+01:00 | 08:17:07.178 [INFO] rrrobot.run_tracker: chat event: state=final runId=r217e445e60db text="[EMOTION:curious] Give me a sec — I'm going to check memory for context on what we're talking about writing, because I d…"
+2026-09-06T08:17:07+01:00 | 08:17:07.180 [INFO] rrrobot.audio_coordinator: dispatch: stream end (seq=r217e445e60db-stream, runId=r217e445e60db)
+2026-09-06T08:17:07+01:00 | 08:17:07.660 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~64 ms queued (1024 samples) | thinking=no streaming=0
+2026-09-06T08:17:08+01:00 | 08:17:08.131 [INFO] rrrobot.audio_coordinator: Executed body action: EMOTION(curious)
+2026-09-06T08:17:08+01:00 | 08:17:08.162 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~832 ms queued (13312 samples) | thinking=no streaming=0
+2026-09-06T08:17:08+01:00 | 08:17:08.663 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~960 ms queued (15360 samples) | thinking=no streaming=0
+2026-09-06T08:17:09+01:00 | 08:17:09.164 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~888 ms queued (14208 samples) | thinking=no streaming=0
+2026-09-06T08:17:09+01:00 | 08:17:09.665 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1016 ms queued (16256 samples) | thinking=no streaming=0
+2026-09-06T08:17:09+01:00 | 08:17:09.700 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=5769 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 76, 1, 0, 0] max=127ms, input_overflow_total=10 (last5=0), adc_latency_max=157ms
+2026-09-06T08:17:10+01:00 | 08:17:10.166 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1144 ms queued (18304 samples) | thinking=no streaming=0
+2026-09-06T08:17:10+01:00 | 08:17:10.669 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1336 ms queued (21376 samples) | thinking=no streaming=0
+2026-09-06T08:17:11+01:00 | 08:17:11.170 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1464 ms queued (23424 samples) | thinking=no streaming=0
+2026-09-06T08:17:11+01:00 | 08:17:11.671 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1592 ms queued (25472 samples) | thinking=no streaming=0
+2026-09-06T08:17:12+01:00 | 08:17:12.172 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1720 ms queued (27520 samples) | thinking=no streaming=0
+2026-09-06T08:17:12+01:00 | 08:17:12.673 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2488 ms queued (39808 samples) | thinking=no streaming=0
+2026-09-06T08:17:13+01:00 | 08:17:13.174 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2616 ms queued (41856 samples) | thinking=no streaming=0
+2026-09-06T08:17:13+01:00 | 08:17:13.675 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2808 ms queued (44928 samples) | thinking=no streaming=0
+2026-09-06T08:17:14+01:00 | 08:17:14.177 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2936 ms queued (46976 samples) | thinking=no streaming=0
+2026-09-06T08:17:14+01:00 | 08:17:14.678 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3004 ms queued (48064 samples) | thinking=no streaming=0
+2026-09-06T08:17:14+01:00 | 08:17:14.702 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=5927 (last5=158), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 79, 0, 0, 0] max=65ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:17:15+01:00 | 08:17:15.179 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3012 ms queued (48192 samples) | thinking=no streaming=0
+2026-09-06T08:17:15+01:00 | 08:17:15.679 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3000 ms queued (48000 samples) | thinking=no streaming=0
+2026-09-06T08:17:16+01:00 | 08:17:16.189 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3008 ms queued (48128 samples) | thinking=no streaming=0
+2026-09-06T08:17:16+01:00 | 08:17:16.690 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3000 ms queued (48000 samples) | thinking=no streaming=0
+2026-09-06T08:17:17+01:00 | 08:17:17.197 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3008 ms queued (48128 samples) | thinking=no streaming=0
+2026-09-06T08:17:17+01:00 | 08:17:17.699 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3016 ms queued (48256 samples) | thinking=no streaming=0
+2026-09-06T08:17:18+01:00 | 08:17:18.201 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3004 ms queued (48064 samples) | thinking=no streaming=0
+2026-09-06T08:17:18+01:00 | 08:17:18.704 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3012 ms queued (48192 samples) | thinking=no streaming=0
+2026-09-06T08:17:19+01:00 | 08:17:19.205 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3000 ms queued (48000 samples) | thinking=no streaming=0
+2026-09-06T08:17:19+01:00 | 08:17:19.707 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=6083 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:17:19+01:00 | 08:17:19.714 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3008 ms queued (48128 samples) | thinking=no streaming=0
+2026-09-06T08:17:20+01:00 | 08:17:20.215 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3016 ms queued (48256 samples) | thinking=no streaming=0
+2026-09-06T08:17:20+01:00 | 08:17:20.716 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3008 ms queued (48128 samples) | thinking=no streaming=0
+2026-09-06T08:17:21+01:00 | 08:17:21.217 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3016 ms queued (48256 samples) | thinking=no streaming=0
+2026-09-06T08:17:21+01:00 | 08:17:21.718 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3004 ms queued (48064 samples) | thinking=no streaming=0
+2026-09-06T08:17:22+01:00 | 08:17:22.219 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3012 ms queued (48192 samples) | thinking=no streaming=0
+2026-09-06T08:17:22+01:00 | 08:17:22.720 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3000 ms queued (48000 samples) | thinking=no streaming=0
+2026-09-06T08:17:23+01:00 | 08:17:23.222 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3008 ms queued (48128 samples) | thinking=no streaming=0
+2026-09-06T08:17:23+01:00 | 08:17:23.724 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3000 ms queued (48000 samples) | thinking=no streaming=0
+2026-09-06T08:17:24+01:00 | 08:17:24.225 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3008 ms queued (48128 samples) | thinking=no streaming=0
+2026-09-06T08:17:24+01:00 | 08:17:24.708 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=6239 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:17:24+01:00 | 08:17:24.728 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3016 ms queued (48256 samples) | thinking=no streaming=0
+2026-09-06T08:17:25+01:00 | 08:17:25.229 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3004 ms queued (48064 samples) | thinking=no streaming=0
+2026-09-06T08:17:25+01:00 | 08:17:25.730 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3012 ms queued (48192 samples) | thinking=no streaming=0
+2026-09-06T08:17:26+01:00 | 08:17:26.231 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3000 ms queued (48000 samples) | thinking=no streaming=0
+2026-09-06T08:17:26+01:00 | 08:17:26.733 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3012 ms queued (48192 samples) | thinking=no streaming=0
+2026-09-06T08:17:27+01:00 | 08:17:27.235 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3000 ms queued (48000 samples) | thinking=no streaming=0
+2026-09-06T08:17:27+01:00 | 08:17:27.736 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3008 ms queued (48128 samples) | thinking=no streaming=0
+2026-09-06T08:17:28+01:00 | 08:17:28.238 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3016 ms queued (48256 samples) | thinking=no streaming=0
+2026-09-06T08:17:28+01:00 | 08:17:28.739 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3004 ms queued (48064 samples) | thinking=no streaming=0
+2026-09-06T08:17:29+01:00 | 08:17:29.241 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3012 ms queued (48192 samples) | thinking=no streaming=0
+2026-09-06T08:17:29+01:00 | 08:17:29.709 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=6395 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=65ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:17:29+01:00 | 08:17:29.742 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3004 ms queued (48064 samples) | thinking=no streaming=0
+2026-09-06T08:17:30+01:00 | 08:17:30.243 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~3012 ms queued (48192 samples) | thinking=no streaming=0
+2026-09-06T08:17:30+01:00 | 08:17:30.744 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2520 ms queued (40320 samples) | thinking=no streaming=0
+2026-09-06T08:17:31+01:00 | 08:17:31.245 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~2008 ms queued (32128 samples) | thinking=no streaming=0
+2026-09-06T08:17:31+01:00 | 08:17:31.746 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~1496 ms queued (23936 samples) | thinking=no streaming=0
+2026-09-06T08:17:32+01:00 | 08:17:32.247 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~984 ms queued (15744 samples) | thinking=no streaming=0
+2026-09-06T08:17:32+01:00 | 08:17:32.748 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~536 ms queued (8576 samples) | thinking=no streaming=0
+2026-09-06T08:17:33+01:00 | 08:17:33.249 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~24 ms queued (384 samples) | thinking=no streaming=0
+2026-09-06T08:17:33+01:00 | 08:17:33.279 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=r217e445e60db-stream: wall=44.42s first_text_at=85ms spoken=544 chars underrun_chunks=4 buffered_at_end=0 ws_arrival[chunks=1618 slow=271 max_gap=3545ms behind=30189ms]
+2026-09-06T08:17:33+01:00 | 08:17:33.281 [INFO] rrrobot.audio_coordinator: Spoke proactive brain message: Give  me  a  sec  —  I 'm  going  to  check  memory  for  context  on  what  we …
+2026-09-06T08:17:34+01:00 | 08:17:34.711 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=6551 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 76, 1, 0, 0] max=127ms, input_overflow_total=10 (last5=0), adc_latency_max=157ms
+2026-09-06T08:17:39+01:00 | 08:17:39.713 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=6707 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:17:44+01:00 | 08:17:44.715 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=6865 (last5=158), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 79, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:17:49+01:00 | 08:17:49.716 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=7021 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 76, 1, 0, 0] max=127ms, input_overflow_total=10 (last5=0), adc_latency_max=157ms
+2026-09-06T08:17:54+01:00 | 08:17:54.717 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=7177 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:17:59+01:00 | 08:17:59.719 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=7333 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:18:00+01:00 | 08:18:00.592 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.73s)
+2026-09-06T08:18:04+01:00 | 08:18:04.720 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=7489 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:18:04+01:00 | 08:18:04.730 [INFO] rrrobot.audio_bridge: audio-bridge: event latency over last window: n=18 p50=1735us p99=5902us
+2026-09-06T08:18:06+01:00 | 08:18:06.026 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:18:06+01:00 | 08:18:06.027 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.37s)
+2026-09-06T08:18:08+01:00 | 08:18:08.903 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=0.83s)
+2026-09-06T08:18:09+01:00 | 08:18:09.721 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=7645 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:18:12+01:00 | 08:18:12.359 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:18:12+01:00 | 08:18:12.360 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.73s)
+2026-09-06T08:18:14+01:00 | 08:18:14.722 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=7801 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:18:19+01:00 | 08:18:19.723 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=7959 (last5=158), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 79, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:18:23+01:00 | 08:18:23.880 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.15s)
+2026-09-06T08:18:23+01:00 | 08:18:23.883 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~110 ms queued (1760 samples) | thinking=no streaming=0
+2026-09-06T08:18:24+01:00 | 08:18:24.723 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=8115 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:18:26+01:00 | 08:18:26.634 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.60s)
+2026-09-06T08:18:29+01:00 | 08:18:29.725 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=8271 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:18:30+01:00 | 08:18:30.477 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=0.71s)
+2026-09-06T08:18:33+01:00 | 08:18:33.229 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=0.90s)
+2026-09-06T08:18:34+01:00 | 08:18:34.726 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=8427 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:18:38+01:00 | 08:18:38.603 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=0.83s)
+2026-09-06T08:18:39+01:00 | 08:18:39.727 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=8583 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:18:42+01:00 | 08:18:42.507 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=0.76s)
+2026-09-06T08:18:44+01:00 | 08:18:44.728 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=8739 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:18:49+01:00 | 08:18:49.729 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=8895 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:18:54+01:00 | 08:18:54.731 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=9053 (last5=158), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 79, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:18:59+01:00 | 08:18:59.731 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=9209 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:19:00+01:00 | 08:19:00.618 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.05s)
+2026-09-06T08:19:03+01:00 | 08:19:03.367 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.02s)
+2026-09-06T08:19:04+01:00 | 08:19:04.732 [INFO] rrrobot.audio_bridge: audio-bridge: event latency over last window: n=21 p50=1793us p99=9748us
+2026-09-06T08:19:04+01:00 | 08:19:04.732 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=9365 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:19:09+01:00 | 08:19:09.733 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=9521 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:19:11+01:00 | 08:19:11.943 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=0.76s)
+2026-09-06T08:19:12+01:00 | 08:19:12.009 [INFO] rrrobot.audio_subprocess [audio]: speaker-buffer: ~36 ms queued (576 samples) | thinking=no streaming=0
+2026-09-06T08:19:14+01:00 | 08:19:14.736 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=9677 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:19:15+01:00 | 08:19:15.593 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=0.71s)
+2026-09-06T08:19:18+01:00 | 08:19:18.856 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.40s)
+2026-09-06T08:19:19+01:00 | 08:19:19.737 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=9833 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:19:24+01:00 | 08:19:24.738 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=9989 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:19:29+01:00 | 08:19:29.739 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=10147 (last5=158), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 79, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:19:33+01:00 | 08:19:33.068 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:19:33+01:00 | 08:19:33.072 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.92s)
+2026-09-06T08:19:34+01:00 | 08:19:34.740 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=10303 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 76, 1, 0, 0] max=127ms, input_overflow_total=10 (last5=0), adc_latency_max=157ms
+2026-09-06T08:19:35+01:00 | 08:19:35.371 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=0.83s)
+2026-09-06T08:19:39+01:00 | 08:19:39.740 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=10459 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:19:41+01:00 | 08:19:41.000 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:19:41+01:00 | 08:19:41.005 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.56s)
+2026-09-06T08:19:43+01:00 | 08:19:43.753 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:19:43+01:00 | 08:19:43.756 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.67s)
+2026-09-06T08:19:44+01:00 | 08:19:44.741 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=10615 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=65ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:19:45+01:00 | 08:19:45.927 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.08s)
+2026-09-06T08:19:49+01:00 | 08:19:49.445 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:19:49+01:00 | 08:19:49.446 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.30s)
+2026-09-06T08:19:49+01:00 | 08:19:49.742 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=10771 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 76, 1, 0, 0] max=127ms, input_overflow_total=10 (last5=0), adc_latency_max=157ms
+2026-09-06T08:19:52+01:00 | 08:19:52.010 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.41s)
+2026-09-06T08:19:54+01:00 | 08:19:54.743 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=10927 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:19:55+01:00 | 08:19:55.974 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:19:55+01:00 | 08:19:55.977 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.75s)
+2026-09-06T08:19:58+01:00 | 08:19:58.277 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:19:58+01:00 | 08:19:58.279 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.22s)
+2026-09-06T08:19:59+01:00 | 08:19:59.743 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=11083 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:20:01+01:00 | 08:20:01.995 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=0.83s)
+2026-09-06T08:20:04+01:00 | 08:20:04.733 [INFO] rrrobot.audio_bridge: audio-bridge: event latency over last window: n=26 p50=2529us p99=5561us
+2026-09-06T08:20:04+01:00 | 08:20:04.747 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=11241 (last5=158), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 79, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:20:07+01:00 | 08:20:07.945 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:20:07+01:00 | 08:20:07.946 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.18s)
+2026-09-06T08:20:09+01:00 | 08:20:09.748 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=11397 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:20:10+01:00 | 08:20:10.950 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:20:10+01:00 | 08:20:10.952 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.92s)
+2026-09-06T08:20:12+01:00 | 08:20:12.805 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:20:12+01:00 | 08:20:12.806 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.73s)
+2026-09-06T08:20:14+01:00 | 08:20:14.749 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=11553 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:20:17+01:00 | 08:20:17.416 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:20:17+01:00 | 08:20:17.418 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=3.01s)
+2026-09-06T08:20:19+01:00 | 08:20:19.751 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=11709 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:20:20+01:00 | 08:20:20.426 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:20:20+01:00 | 08:20:20.428 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.80s)
+2026-09-06T08:20:23+01:00 | 08:20:23.496 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:20:23+01:00 | 08:20:23.499 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.24s)
+2026-09-06T08:20:24+01:00 | 08:20:24.752 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=11865 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=65ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:20:27+01:00 | 08:20:27.782 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:20:27+01:00 | 08:20:27.792 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.11s)
+2026-09-06T08:20:29+01:00 | 08:20:29.753 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=12021 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:20:30+01:00 | 08:20:30.727 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:20:30+01:00 | 08:20:30.729 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.86s)
+2026-09-06T08:20:34+01:00 | 08:20:34.436 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:20:34+01:00 | 08:20:34.438 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.05s)
+2026-09-06T08:20:34+01:00 | 08:20:34.757 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=12179 (last5=158), dropped_total=0 (last5=0), asyncio_q=1, callback_gaps[<40,<80,<160,<320,>=320]ms=[80, 77, 1, 0, 0] max=127ms, input_overflow_total=10 (last5=0), adc_latency_max=157ms
+2026-09-06T08:20:38+01:00 | 08:20:38.473 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:20:38+01:00 | 08:20:38.476 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.92s)
+2026-09-06T08:20:39+01:00 | 08:20:39.758 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=12335 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:20:40+01:00 | 08:20:40.712 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:20:40+01:00 | 08:20:40.721 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.73s)
+2026-09-06T08:20:44+01:00 | 08:20:44.420 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:20:44+01:00 | 08:20:44.422 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.04s)
+2026-09-06T08:20:44+01:00 | 08:20:44.759 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=12491 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:20:47+01:00 | 08:20:47.816 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:20:47+01:00 | 08:20:47.821 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.73s)
+2026-09-06T08:20:49+01:00 | 08:20:49.761 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=12647 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:20:51+01:00 | 08:20:51.269 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:20:51+01:00 | 08:20:51.274 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.24s)
+2026-09-06T08:20:54+01:00 | 08:20:54.762 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=12803 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=65ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:20:55+01:00 | 08:20:55.047 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:20:55+01:00 | 08:20:55.055 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.86s)
+2026-09-06T08:20:58+01:00 | 08:20:58.372 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:20:58+01:00 | 08:20:58.376 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.05s)
+2026-09-06T08:20:59+01:00 | 08:20:59.764 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=12959 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:21:02+01:00 | 08:21:02.150 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:02+01:00 | 08:21:02.152 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.98s)
+2026-09-06T08:21:04+01:00 | 08:21:04.734 [INFO] rrrobot.audio_bridge: audio-bridge: event latency over last window: n=35 p50=2086us p99=9481us
+2026-09-06T08:21:04+01:00 | 08:21:04.766 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=13115 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:21:05+01:00 | 08:21:05.668 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:05+01:00 | 08:21:05.670 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.24s)
+2026-09-06T08:21:09+01:00 | 08:21:09.508 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:09+01:00 | 08:21:09.510 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.75s)
+2026-09-06T08:21:09+01:00 | 08:21:09.770 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=13273 (last5=158), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 79, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:21:12+01:00 | 08:21:12.452 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:12+01:00 | 08:21:12.454 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.85s)
+2026-09-06T08:21:14+01:00 | 08:21:14.771 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=13429 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:21:15+01:00 | 08:21:15.396 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:15+01:00 | 08:21:15.397 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.79s)
+2026-09-06T08:21:19+01:00 | 08:21:19.621 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:19+01:00 | 08:21:19.623 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.36s)
+2026-09-06T08:21:19+01:00 | 08:21:19.773 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=13585 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:21:23+01:00 | 08:21:23.332 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:23+01:00 | 08:21:23.334 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.68s)
+2026-09-06T08:21:24+01:00 | 08:21:24.774 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=13741 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:21:26+01:00 | 08:21:26.217 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:26+01:00 | 08:21:26.221 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.60s)
+2026-09-06T08:21:29+01:00 | 08:21:29.775 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=13897 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:21:30+01:00 | 08:21:30.632 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:30+01:00 | 08:21:30.634 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.50s)
+2026-09-06T08:21:34+01:00 | 08:21:34.409 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:34+01:00 | 08:21:34.412 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.31s)
+2026-09-06T08:21:34+01:00 | 08:21:34.776 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=14053 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:21:37+01:00 | 08:21:37.671 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:37+01:00 | 08:21:37.673 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.18s)
+2026-09-06T08:21:39+01:00 | 08:21:39.782 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=14211 (last5=158), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[79, 79, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:21:40+01:00 | 08:21:40.487 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:40+01:00 | 08:21:40.489 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.73s)
+2026-09-06T08:21:44+01:00 | 08:21:44.784 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=14367 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:21:45+01:00 | 08:21:45.286 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:45+01:00 | 08:21:45.288 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.63s)
+2026-09-06T08:21:48+01:00 | 08:21:48.616 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:48+01:00 | 08:21:48.618 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.05s)
+2026-09-06T08:21:49+01:00 | 08:21:49.785 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=14523 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:21:52+01:00 | 08:21:52.134 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:52+01:00 | 08:21:52.137 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.80s)
+2026-09-06T08:21:54+01:00 | 08:21:54.787 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=14679 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms
+2026-09-06T08:21:55+01:00 | 08:21:55.785 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:55+01:00 | 08:21:55.788 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.86s)
+2026-09-06T08:21:58+01:00 | 08:21:58.598 [INFO] rrrobot.audio_subprocess [audio]: vad-stop: silence_threshold=700 ms (baseline=700)
+2026-09-06T08:21:58+01:00 | 08:21:58.600 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.11s)
+2026-09-06T08:21:59+01:00 | 08:21:59.789 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=14835 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=10 (last5=0), adc_latency_max=93ms

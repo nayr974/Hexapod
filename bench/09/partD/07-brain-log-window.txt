@@ -1,0 +1,110 @@
+2026-09-06 07:13:42,781 INFO    brain.body.server: robot robot-952a2aa1 connected to session reachy
+INFO:     10.0.0.43:38564 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+INFO:     connection open
+2026-09-06 07:14:04,661 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+2026-09-06 07:14:04,662 INFO    brain.gateway_voice.stt: voice: STT session 2 open on ws://127.0.0.1:18801/v1/realtime
+2026-09-06 07:14:33,163 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 28.448 s (end of speech 28.096 s, 1.79 s voiced)
+2026-09-06 07:14:33,208 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'Hello Reggie, how are you doing?'
+2026-09-06 07:14:33,272 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+INFO:     10.0.0.43:60794 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+INFO:     connection open
+2026-09-06 07:14:39,885 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+2026-09-06 07:14:39,890 INFO    brain.gateway_voice.stt: voice: STT session 3 open on ws://127.0.0.1:18801/v1/realtime
+2026-09-06 07:14:40,030 INFO    httpx: HTTP Request: GET http://127.0.0.1:8013/health "HTTP/1.1 200 OK"
+2026-09-06 07:14:40,055 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:14:45,189 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:14:45,769 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 41.056 s (end of speech 40.704 s, 1.34 s voiced)
+2026-09-06 07:14:45,812 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'Testing one.'
+2026-09-06 07:14:45,839 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 400 Bad Request"
+INFO:     10.0.0.43:55004 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+INFO:     connection open
+2026-09-06 07:14:45,898 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+2026-09-06 07:14:45,901 INFO    brain.gateway_voice.stt: voice: STT session 4 open on ws://127.0.0.1:18801/v1/realtime
+2026-09-06 07:14:45,910 INFO    httpx: HTTP Request: GET http://127.0.0.1:8013/health "HTTP/1.1 200 OK"
+2026-09-06 07:14:45,913 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:14:46,279 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-06 07:14:50,082 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:14:53,258 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 48.544 s (end of speech 48.192 s, 1.12 s voiced)
+2026-09-06 07:14:53,311 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): "Hey, how's it going?"
+2026-09-06 07:14:53,331 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 400 Bad Request"
+INFO:     10.0.0.43:34336 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+INFO:     connection open
+2026-09-06 07:14:53,380 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+2026-09-06 07:14:53,381 INFO    brain.gateway_voice.stt: voice: STT session 5 open on ws://127.0.0.1:18801/v1/realtime
+2026-09-06 07:14:53,383 INFO    httpx: HTTP Request: GET http://127.0.0.1:8013/health "HTTP/1.1 200 OK"
+2026-09-06 07:14:53,386 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:14:56,112 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:14:56,280 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-06 07:14:58,711 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-06 07:15:04,909 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 60.064 s (end of speech 59.712 s, 1.15 s voiced)
+2026-09-06 07:15:04,952 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): "How's it going, Rich?"
+2026-09-06 07:15:04,984 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+INFO:     10.0.0.43:42514 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+INFO:     connection open
+2026-09-06 07:15:05,269 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+2026-09-06 07:15:05,279 INFO    brain.gateway_voice.stt: voice: STT session 6 open on ws://127.0.0.1:18801/v1/realtime
+2026-09-06 07:15:06,774 INFO    httpx: HTTP Request: GET http://127.0.0.1:8013/health "HTTP/1.1 200 OK"
+2026-09-06 07:15:06,777 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:15:11,893 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:15:13,507 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-06 07:15:19,948 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 75.104 s (end of speech 74.752 s, 1.09 s voiced)
+2026-09-06 07:15:19,988 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'What are you checking?'
+2026-09-06 07:15:20,019 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+INFO:     10.0.0.43:41572 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+INFO:     connection open
+2026-09-06 07:15:20,302 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+2026-09-06 07:15:20,306 INFO    brain.gateway_voice.stt: voice: STT session 7 open on ws://127.0.0.1:18801/v1/realtime
+2026-09-06 07:15:21,513 INFO    httpx: HTTP Request: GET http://127.0.0.1:8013/health "HTTP/1.1 200 OK"
+2026-09-06 07:15:21,518 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:15:24,195 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:15:26,601 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-06 07:15:34,089 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 89.216 s (end of speech 88.864 s, 4.10 s voiced)
+2026-09-06 07:15:34,134 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'You said you were going to check, so I was asking you to clarify.'
+2026-09-06 07:15:34,166 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+INFO:     10.0.0.43:59974 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+INFO:     connection open
+2026-09-06 07:15:34,443 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+2026-09-06 07:15:34,447 INFO    brain.gateway_voice.stt: voice: STT session 8 open on ws://127.0.0.1:18801/v1/realtime
+2026-09-06 07:15:36,021 INFO    httpx: HTTP Request: GET http://127.0.0.1:8013/health "HTTP/1.1 200 OK"
+2026-09-06 07:15:36,025 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:15:45,787 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:15:47,993 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-06 07:16:05,067 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 120.224 s (end of speech 119.872 s, 1.22 s voiced)
+2026-09-06 07:16:05,108 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'Did you figure it out?'
+2026-09-06 07:16:05,153 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+INFO:     10.0.0.43:58518 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+INFO:     connection open
+2026-09-06 07:16:05,444 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+2026-09-06 07:16:05,446 INFO    brain.gateway_voice.stt: voice: STT session 9 open on ws://127.0.0.1:18801/v1/realtime
+2026-09-06 07:16:06,260 INFO    httpx: HTTP Request: GET http://127.0.0.1:8013/health "HTTP/1.1 200 OK"
+2026-09-06 07:16:06,266 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:16:17,560 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-06 07:16:26,708 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 141.856 s (end of speech 141.504 s, 1.28 s voiced)
+2026-09-06 07:16:26,754 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'Help me a poem'
+2026-09-06 07:16:26,792 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+INFO:     10.0.0.43:46260 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+INFO:     connection open
+2026-09-06 07:16:27,069 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+2026-09-06 07:16:27,080 INFO    brain.gateway_voice.stt: voice: STT session 10 open on ws://127.0.0.1:18801/v1/realtime
+2026-09-06 07:16:27,133 INFO    httpx: HTTP Request: GET http://127.0.0.1:8013/health "HTTP/1.1 200 OK"
+2026-09-06 07:16:27,137 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:16:31,120 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:16:37,196 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:16:41,812 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-06 07:16:47,957 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 162.912 s (end of speech 162.560 s, 1.92 s voiced)
+2026-09-06 07:16:47,997 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'I want you to write one from scratch.'
+2026-09-06 07:16:48,032 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+INFO:     10.0.0.43:38762 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+INFO:     connection open
+2026-09-06 07:16:48,898 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+2026-09-06 07:16:48,900 INFO    brain.gateway_voice.stt: voice: STT session 11 open on ws://127.0.0.1:18801/v1/realtime
+2026-09-06 07:16:50,543 INFO    httpx: HTTP Request: GET http://127.0.0.1:8013/health "HTTP/1.1 200 OK"
+2026-09-06 07:16:50,546 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:16:57,156 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:17:08,751 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:17:16,169 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:17:17,597 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:17:22,957 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 07:17:30,259 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-06 07:26:59,151 INFO    brain.body.server: robot robot-952a2aa1 disconnected from session reachy
+2026-09-06 07:26:59,193 INFO    brain.gateway_voice.server: voice: socket closed on session reachy

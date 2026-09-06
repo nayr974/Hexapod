@@ -1,0 +1,239 @@
+# Task 09 Part D step 3: make robot-deploy, run for real.
+# host: gx10-1   date: 2026-09-06T06:16:10Z
+# Masking rule holds throughout: no KEY|TOKEN|SECRET|PASSWORD value appears.
+
+################ 3a. The dry run, to show the merged diff first ################
+
+$ make robot-deploy DRY=1
+python3 body/deploy/robot_deploy.py --dry-run  
+==> Preflight
+    RRRobot     /home/ryan/Repos/RRRobot/robot
+    commit      eeebaf7a264073e481499570624b155f3f9b9a63
+    pulled env  body/env/robot.env (39 keys)
+    target      pollen@10.0.0.43:/venvs/apps_venv
+    ssh key     /home/ryan/.ssh/id_ed25519
+==> Running RRRobot's deploy_to_robot_mac.sh (it builds the wheel and bumps the patch version in RRRobot's pyproject.toml)
+  DRY-RUN $ /home/ryan/Repos/RRRobot/robot/deploy_to_robot_mac.sh -RobotHost 10.0.0.43 -RobotUser pollen -AppsVenv /venvs/apps_venv -SshKey /home/ryan/.ssh/id_ed25519 -SkipEnv -SkipDaemonRestart -AntennaPid 100,0,20 -StewartPid 300,0,0 -BodyPid 200,0,0 -CameraMode R2304x1296at30fps
+==> Stocking the rollback wheel store
+    DRY-RUN: would copy the newest /home/ryan/Repos/RRRobot/robot/dist/rrrobot-*.whl into body/env/wheels and prune to 2
+==> Merging body/env/overrides.env over the pulled .env
+    replaced in place: REACHYD_URL (line 14)
+    replaced in place: CORTEX_WS_URL (line 221)
+    replaced in place: AMBIENT_AUDIO_ENABLED (line 229)
+
+==> Masked diff: the robot's live .env -> what would be written
+  ~ AMBIENT_AUDIO_ENABLED: 'true' -> 'false'
+  ~ CORTEX_WS_URL: 'ws://10.0.0.26:18800/v1/realtime' -> 'ws://10.0.0.42:18800/v1/realtime'
+  ~ REACHYD_URL: 'ws://10.0.0.6:18792/robot' -> 'ws://10.0.0.42:18792/robot'
+
+  read-only $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'ls -d /venvs/apps_venv/lib/python3.* 2>/dev/null | head -n1'
+==> Dry run: writing the merged file locally for inspection only
+    body/env/merged.env
+  DRY-RUN $ scp -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes /home/ryan/Repos/Hexapod/body/env/merged.env pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env
+  DRY-RUN $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'chmod 600 '"'"'/venvs/apps_venv/lib/python3.12/.env'"'"''
+  DRY-RUN $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'sudo -n systemctl restart reachy-mini-daemon'
+
+==> Dry run complete. Nothing was built, uploaded, installed or restarted.
+
+################ 3b. Ryan's confirmation ################
+
+Ryan is at the robot and has agreed to the deploy, including the Pi app
+restart; his consent was relayed to this session by the planning session at
+2026-09-06T06:16:26Z. robot_deploy.py's own prompt (_common.confirm) is therefore
+answered with --yes / YES=1, which prints the prompt text and returns True
+instead of reading stdin. The masked merged diff above is what he agreed to.
+
+################ 3c. app status BEFORE the deploy ################
+
+$ curl -s http://10.0.0.43:8000/api/apps/current-app-status     # 2026-09-06T06:15:39Z
+{
+    "info": {
+        "name": "rrrobot",
+        "source_kind": "installed",
+        "description": "",
+        "url": null,
+        "extra": {}
+    },
+    "state": "error",
+    "error": "Process exited with code 1\n  File \"/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/audio_bridge.py\", line 353, in _attempt\n    await self._wait_ready()\n  File \"/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/audio_bridge.py\", line 390, in _wait_ready\n    raise RuntimeError(f\"Audio subprocess error before ready: {evt.error}\")\nRuntimeError: Audio subprocess error before ready: TimeoutError: timed out during opening handshake\nException ignored in: <function MediaManager.__del__ at 0x7f97b7be20>\nTraceback (most recent call last):\n  File \"/venvs/apps_venv/lib/python3.12/site-packages/reachy_mini/media/media_manager.py\", line 194, in __del__\n  File \"/venvs/apps_venv/lib/python3.12/site-packages/reachy_mini/media/media_manager.py\", line 182, in close\nAttributeError: '_CalibCamera' object has no attribute 'close'"
+}
+
+  state = error. The app is DOWN before this deploy, and the error is the one
+  the deploy exists to fix: audio_bridge._wait_ready() -> "Audio subprocess
+  error before ready: TimeoutError: timed out during opening handshake" --
+  the Pi dialling CORTEX_WS_URL=ws://10.0.0.26:18800/v1/realtime, the Mac
+  mini, which is not there. (The trailing _CalibCamera AttributeError is a
+  reachy_mini __del__ teardown bug, not this.)
+
+################ 3d. the real deploy ################
+
+$ make robot-deploy YES=1
+python3 body/deploy/robot_deploy.py  --yes 
+==> Preflight
+    RRRobot     /home/ryan/Repos/RRRobot/robot
+    commit      eeebaf7a264073e481499570624b155f3f9b9a63
+    pulled env  body/env/robot.env (39 keys)
+    target      pollen@10.0.0.43:/venvs/apps_venv
+    ssh key     /home/ryan/.ssh/id_ed25519
+==> Running RRRobot's deploy_to_robot_mac.sh (it builds the wheel and bumps the patch version in RRRobot's pyproject.toml)
+  $ /home/ryan/Repos/RRRobot/robot/deploy_to_robot_mac.sh -RobotHost 10.0.0.43 -RobotUser pollen -AppsVenv /venvs/apps_venv -SshKey /home/ryan/.ssh/id_ed25519 -SkipEnv -SkipDaemonRestart -AntennaPid 100,0,20 -StewartPid 300,0,0 -BodyPid 200,0,0 -CameraMode R2304x1296at30fps
+==> Using Python: /usr/bin/python3
+==> Target robot: pollen@10.0.0.43  (key: /home/ryan/.ssh/id_ed25519)
+==> Lint gate: syntax + undefined-name check on src/rrrobot
+==> Lint gate: pyflakes unavailable — syntax-only (run '/usr/bin/python3 -m pip install pyflakes' for the full gate)
+==> Cleaning stale build artifacts
+==> Bumping patch version in pyproject.toml
+    New version: 0.2.557
+==> Building wheel from /home/ryan/Repos/RRRobot/robot
+Processing /home/ryan/Repos/RRRobot/robot
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: rrrobot
+  Building wheel for rrrobot (pyproject.toml): started
+  Building wheel for rrrobot (pyproject.toml): finished with status 'done'
+  Created wheel for rrrobot: filename=rrrobot-0.2.557-py3-none-any.whl size=3241557 sha256=a094748cbcc44f358e35b35f203339d9dbfbf185ee2a1cc68ce41d2e04ab0b62
+  Stored in directory: /tmp/pip-ephem-wheel-cache-alaf_dqe/wheels/44/55/45/0ea545cb9a29dbdbaab5c6d14bd65d12b5eca9831aa6547457
+Successfully built rrrobot
+    Built rrrobot-0.2.557-py3-none-any.whl
+==> Uploading to pollen@10.0.0.43:/tmp/rrrobot-0.2.557-py3-none-any.whl
+==> Installing into /venvs/apps_venv (flags: --force-reinstall --no-deps)
+Looking in indexes: https://pypi.org/simple, https://www.piwheels.org/simple
+Processing /tmp/rrrobot-0.2.557-py3-none-any.whl
+Installing collected packages: rrrobot
+  Attempting uninstall: rrrobot
+    Found existing installation: rrrobot 0.2.556
+    Uninstalling rrrobot-0.2.556:
+      Successfully uninstalled rrrobot-0.2.556
+Successfully installed rrrobot-0.2.557
+==> Verifying entry point
+reachy_mini_apps: ['rrrobot']
+==> No local EOU model at /home/ryan/.cache/livekit-eou, skipping
+    Download with: huggingface-cli download livekit/turn-detector --local-dir /home/ryan/.cache/livekit-eou
+==> Uploading motor PID patcher
+==> Patching motor PID (antenna=100,0,20 stewart=300,0,0 body=200,0,0)
+-- /venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml
+  right_antenna: PID [200, 0, 0] -> [100, 0, 20]
+  left_antenna: PID [200, 0, 0] -> [100, 0, 20]
+  patched: /venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml
+-- /venvs/apps_venv/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml
+[no-op] /venvs/apps_venv/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml: all motor PIDs already at target
+    The daemon caches PID values at startup — it is restarted at the
+    end of this deploy (unless -SkipDaemonRestart) to apply them.
+==> Granting CAP_SYS_NICE to /venvs/apps_venv python (soft-realtime tick thread)
+    applied: /home/pollen/.local/share/uv/python/cpython-3.12.12-linux-aarch64-gnu/bin/python3.12 cap_sys_nice=eip
+==> Deploying camera-resolution override (mode: R2304x1296at30fps)
+    unchanged: /opt/reachy_overrides/daemon_main.py
+    unchanged: /opt/reachy_overrides/daemon_launcher.sh
+    unchanged: /etc/systemd/system/reachy-mini-daemon.service.d/override.conf
+    no changes; daemon left running
+==> Deploying Coral Edge-TPU runtime + coral-venv
+    libedgetpu1-std 16.0tf2.19.1-1.trixie already installed
+    coral-venv already provisioned (/home/pollen/coral-venv)
+    coral-venv python already has cap_sys_nice
+    Edge TPUs visible: [{'type': 'usb', 'path': '/sys/bus/usb/devices/1-1.2.2'}]
+    coral runtime OK
+==> Skipping .env sync (-SkipEnv)
+==> Skipping daemon restart (-SkipDaemonRestart)
+
+Done. (Re)launch RRRobot from the Reachy Mini Control app to pick up the new code.
+==> Stocking the rollback wheel store
+    stored body/env/wheels/rrrobot-0.2.557-py3-none-any.whl  sha256 a094748cbcc44f358e35b35f203339d9dbfbf185ee2a1cc68ce41d2e04ab0b62
+==> Merging body/env/overrides.env over the pulled .env
+    replaced in place: REACHYD_URL (line 14)
+    replaced in place: CORTEX_WS_URL (line 221)
+    replaced in place: AMBIENT_AUDIO_ENABLED (line 229)
+
+==> Masked diff: the robot's live .env -> what would be written
+  ~ AMBIENT_AUDIO_ENABLED: 'true' -> 'false'
+  ~ CORTEX_WS_URL: 'ws://10.0.0.26:18800/v1/realtime' -> 'ws://10.0.0.42:18800/v1/realtime'
+  ~ REACHYD_URL: 'ws://10.0.0.6:18792/robot' -> 'ws://10.0.0.42:18792/robot'
+
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'ls -d /venvs/apps_venv/lib/python3.* 2>/dev/null | head -n1'
+Write this .env to pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env and restart the daemon? [--yes]
+    history: body/env/history/20260906T061641Z-deploy.env
+==> Writing /venvs/apps_venv/lib/python3.12/.env
+  $ scp -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes /home/ryan/Repos/Hexapod/body/env/merged.env pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'chmod 600 '"'"'/venvs/apps_venv/lib/python3.12/.env'"'"''
+==> Restarting reachy-mini-daemon (moved here from the script's own line 377 so it happens after the env write)
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'sudo -n systemctl restart reachy-mini-daemon'
+
+Done. (Re)launch RRRobot from the Reachy Mini Control app to pick up
+the new code -- pip swapped the files on disk, but a running process
+keeps the old code in memory (RRRobot README, deploy section).
+
+MAKE_EXIT=0    started 2026-09-06T06:16:26Z, finished 2026-09-06T06:16:48Z (22 s)
+
+################ 3e. what the deploy produced ################
+
+The wheel (built by deploy_to_robot_mac.sh itself with 'pip wheel --no-deps',
+not by 'uv build' -- so the recorded artifact and the installed artifact cannot
+drift), and installed with --force-reinstall --no-deps:
+
+  RRRobot commit  eeebaf7a264073e481499570624b155f3f9b9a63  (clean at preflight)
+  version         0.2.557   (bumped from 0.2.556 by the script's own patch bump)
+  filename        rrrobot-0.2.557-py3-none-any.whl
+  sha256          a094748cbcc44f358e35b35f203339d9dbfbf185ee2a1cc68ce41d2e04ab0b62
+  bytes           3241557
+  rollback store  body/env/wheels/rrrobot-0.2.557-py3-none-any.whl
+                  (0.2.556 kept alongside it; KEEP_WHEELS=2, nothing pruned)
+
+  NOTE: the version bump dirties RRRobot's own pyproject.toml (0.2.556 ->
+  0.2.557). That is the script's documented behaviour, it is in the RRRobot
+  checkout and not in this repo, and nothing was committed anywhere.
+
+The script's steps, in the order it ran them:
+   1. lint gate  -- syntax-only: pyflakes is unavailable to /usr/bin/python3
+                    (PEP 668), exactly as Part A.5 predicted it would be
+   2. clean dist, bump patch version 0.2.556 -> 0.2.557
+   3. build the wheel, scp to /tmp on the robot
+   4. pip install --force-reinstall --no-deps into /venvs/apps_venv
+      (uninstalled 0.2.556, installed 0.2.557)
+   5. verify entry point -> reachy_mini_apps: ['rrrobot']
+   6. EOU model: SKIPPED -- no local ~/.cache/livekit-eou on the GX10, so
+      nothing was uploaded and the robot's existing model is untouched
+   7. motor PID patch: right_antenna and left_antenna [200,0,0] -> [100,0,20]
+      in the DAEMON venv's hardware_config.yaml; the apps venv copy was
+      already at target (no-op)
+   8. CAP_SYS_NICE granted to the apps-venv python
+   9. camera-resolution override: all three files unchanged
+  10. Coral runtime: libedgetpu + coral-venv already provisioned, 1 Edge TPU
+      visible, runtime OK
+  11. -SkipEnv and -SkipDaemonRestart honoured (this tool does both itself)
+
+Then robot_deploy.py's own steps:
+  12. stocked the rollback wheel store
+  13. merged body/env/overrides.env over the pull -- THREE replacements, all
+      in place, no key appended, 232 lines before and after
+  14. printed the masked diff (above) and took --yes for the confirmation
+  15. history: body/env/history/20260906T061641Z-deploy.env
+  16. scp merged.env -> /venvs/apps_venv/lib/python3.12/.env, chmod 600
+  17. ssh 'sudo -n systemctl restart reachy-mini-daemon'  (exit 0)
+
+The three overrides, and nothing else, changed on the robot:
+  ~ REACHYD_URL           ws://10.0.0.6:18792/robot      -> ws://10.0.0.42:18792/robot
+  ~ CORTEX_WS_URL         ws://10.0.0.26:18800/v1/realtime -> ws://10.0.0.42:18800/v1/realtime
+  ~ AMBIENT_AUDIO_ENABLED true                            -> false
+  (CORTEX_AUTH_TOKEN sits on the line under CORTEX_WS_URL and was carried
+   through untouched; it is never rendered here.)
+
+################ 3f. the write verified on the robot ################
+
+$ ssh pollen@10.0.0.43 ... (read-only)
+Name: rrrobot
+Version: 0.2.557
+
+$ grep -nE "^(REACHYD_URL|CORTEX_WS_URL|AMBIENT_AUDIO_ENABLED|AMBIENT_WS_URL)=" \
+      /venvs/apps_venv/lib/python3.12/.env
+14:REACHYD_URL=ws://10.0.0.42:18792/robot
+221:CORTEX_WS_URL=ws://10.0.0.42:18800/v1/realtime
+229:AMBIENT_AUDIO_ENABLED=false
+230:AMBIENT_WS_URL=ws://10.0.0.26:18801/v1/ambient   <- deliberately NOT overridden
+
+-rw------- 1 pollen pollen 12773 Sep  6 07:16 .env      232 lines
+sha256 24c185aa8df674bfe3cd328623a4abd473eae480e4a018b66fcc04847fc03e54
+body/env/merged.env sha256 24c185aa8df674bfe3cd328623a4abd473eae480e4a018b66fcc04847fc03e54
+  -> byte-identical: what was merged here is what the Pi will read.

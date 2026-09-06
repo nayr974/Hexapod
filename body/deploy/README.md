@@ -111,6 +111,40 @@ and this tool end by telling you to relaunch RRRobot from the Reachy Mini
 Control app — pip swaps the files on disk, but a running process keeps the old
 code in memory.
 
+## Restarts
+
+Ryan's standing rule, **2026-09-06**:
+
+> the app can restart as needed, there are no users to consider
+
+So no target here needs coordinating before it takes the robot's app down, and
+`YES=1` is the normal way to run them. Nothing in this directory asks anyone's
+permission beyond `_common.confirm`, which `--yes` answers.
+
+What the restart actually costs, measured over a real rollback and
+roll-forward on 2026-09-06 (`bench/09/partD/05-rollback.txt`,
+`06-rollforward.txt`): the robot drops off the brain ~10 s after the target
+starts, and it is back on both sockets ~60 s after the next deploy starts.
+
+Three things follow from that, and they are the whole reason this section
+exists:
+
+1. **`systemctl restart reachy-mini-daemon` takes the app down and starts
+   none.** No auto-start app is configured (`/api/apps/startup-app` is null),
+   so after the restart the robot is running no app at all until something
+   starts one. The launch button in the Reachy Mini Control app is
+   `POST http://<robot>:8000/api/apps/start-app/rrrobot`.
+2. **`robot-rollback` issues that POST itself**; `--skip-start-app` suppresses
+   it and leaves the robot with no app. `robot-deploy` does **not** — it still
+   ends by telling you to relaunch, so a deploy needs the POST (or the app) by
+   hand.
+3. **The POST races the daemon.** `systemctl restart` returns when systemd has
+   the unit, not when the daemon's HTTP server is listening; measured, the API
+   was ~12 s behind it, and the rollback's own POST came back `HTTP 000` on its
+   first real run. Always check `curl -s http://<robot>:8000/api/apps/current-app-status`
+   afterwards and re-POST if it is `null`. Fixing this properly — wait for
+   `/api/daemon/status` before posting — is an open follow-up.
+
 ## Rollback
 
 `body/env/wheels/` keeps the last two wheels actually deployed;

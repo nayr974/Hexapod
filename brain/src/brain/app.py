@@ -46,6 +46,7 @@ import dataclasses
 import logging
 import os
 import pathlib
+import re
 import sys
 from typing import Any
 
@@ -479,6 +480,12 @@ async def serve(config: Config) -> None:
         voice_hosts = _hosts(voice.host) if voice and voice.host else hosts
         pairs += [(host, second) for host in voice_hosts]
     sockets = [_bind(uvicorn, uconfig, host, port) for host, port in pairs]
+    # Every `uvicorn.Config` above re-ran uvicorn's `dictConfig`, so
+    # `uvicorn.error` -- which is the logger that prints the WebSocket request
+    # line, query string and all -- has new handlers. Re-install the mask over
+    # them before a single handshake is served (`bench/09/partD/03-verify.txt`,
+    # FINDING 1).
+    install_token_masking()
     log.info(
         "brain: serving /robot%s on %s",
         " and " + voice.path if voice and voice.enabled else "",
@@ -515,6 +522,110 @@ def _bind(uvicorn: Any, uconfig: Any, host: str, port: int) -> Any:
     return other.bind_socket()
 
 
+#: The voice token as it rides in a query string: `token=<value>` up to the
+#: first delimiter. The character class is the one in the `sed` recorded in
+#: `bench/09/partD/03-verify.txt`, so the live log and the historical one are
+#: scrubbed by the same rule.
+_TOKEN_IN_TEXT = re.compile(r"(\btoken=)[^\s&\"'<>]+", re.IGNORECASE)
+#: The other carrier of the same secret: voice contract 1, "Auth carrier".
+_BEARER_IN_TEXT = re.compile(r"(\bBearer\s+)[^\s\"'<>]+", re.IGNORECASE)
+#: `"...?token=%s"`, `"Bearer %s"`: the value is in the args, with no
+#: `token=` of its own, and the placeholder sits where the value would be --
+#: so such a record is formatted first and masked after.
+_SECRET_BEFORE_PLACEHOLDER = re.compile(r"(\btoken=|\bBearer\s+)\s*%", re.IGNORECASE)
+
+MASKED = "<masked>"
+
+#: Every logger seen to carry a token. `uvicorn.error` is not a typo and is
+#: the one that matters: uvicorn logs the WebSocket request line through the
+#: *error* logger, not the access logger (`uvicorn/protocols/websockets/
+#: websockets_impl.py:281`), which is why `access_log=False` in `serve()`
+#: never suppressed it.
+MASKED_LOGGERS = ("uvicorn.access", "uvicorn.error", "uvicorn", "websockets")
+
+
+def mask_secrets(text: str) -> str:
+    """`token=<value>` -> `token=<masked>`; the same for `Bearer <value>`."""
+    text = _TOKEN_IN_TEXT.sub(r"\1" + MASKED, text)
+    return _BEARER_IN_TEXT.sub(r"\1" + MASKED, text)
+
+
+class TokenMaskingFilter(logging.Filter):
+    """Mask the voice token wherever a log record carries it.
+
+    `bench/09/partD/03-verify.txt` FINDING 1: every WebSocket handshake wrote
+    the robot's `CORTEX_AUTH_TOKEN` into `~/.local/state/hexapod/log/brain.log`
+    in clear text, because uvicorn prints the request line verbatim and the
+    voice contract's second auth carrier is `?token=<token>`
+    (`docs/contracts/voice-protocol-v1.md` section 1). The gateway prefers the
+    `Authorization: Bearer` header, but the Pi sends both carriers always, so
+    the query form cannot be dropped and the log has to be filtered instead.
+
+    Both halves of a record are masked, because either can carry the value:
+    the message when it is preformatted, and the args when the message is a
+    `%s` template -- which is exactly how uvicorn logs the path. Masking is
+    done on the record itself, so it holds for every handler and for anything
+    that reads `record.msg` later.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        # A `token=%s` template hides the value in an arg that carries no
+        # `token=` of its own, and masking the template would eat the
+        # placeholder itself. Such a record is formatted first -- into the
+        # same text a handler would have produced -- and masked below as an
+        # ordinary message with no args left.
+        if (
+            record.args
+            and isinstance(record.msg, str)
+            and _SECRET_BEFORE_PLACEHOLDER.search(record.msg)
+        ):
+            with contextlib.suppress(Exception):
+                record.msg = record.getMessage()
+                record.args = ()
+        if isinstance(record.msg, str):
+            record.msg = mask_secrets(record.msg)
+        args = record.args
+        if isinstance(args, tuple):
+            record.args = tuple(
+                mask_secrets(arg) if isinstance(arg, str) else arg for arg in args
+            )
+        elif isinstance(args, dict):
+            record.args = {
+                key: mask_secrets(value) if isinstance(value, str) else value
+                for key, value in args.items()
+            }
+        return True
+
+
+def install_token_masking(names: tuple[str, ...] = MASKED_LOGGERS) -> TokenMaskingFilter:
+    """Attach one `TokenMaskingFilter` to the loggers that can leak, and root.
+
+    A filter on a *logger* only sees records logged through that logger:
+    records that arrive by propagation are filtered by the ancestors'
+    *handlers*, never by the ancestor loggers. Each name therefore gets the
+    filter on both sides -- on the logger, and on whatever handlers it owns --
+    and so does the root, whose `basicConfig` handler is what a propagated
+    record reaches.
+
+    Call it again after building a `uvicorn.Config`: its constructor applies
+    uvicorn's own `dictConfig`, which gives `uvicorn.error` a fresh handler
+    and sets `propagate = False` (`uvicorn/config.py:297, 82-140`). Filters on
+    a logger survive `dictConfig` -- it replaces handlers, not filters -- but
+    the new handlers have none, and the root no longer sees those records at
+    all. Idempotent, and it returns the one filter instance in use.
+    """
+    loggers = [logging.getLogger(name) for name in names] + [logging.getLogger()]
+    targets: list[Any] = list(loggers)
+    for logger in loggers:
+        targets += logger.handlers
+    existing = [flt for t in targets for flt in t.filters if isinstance(flt, TokenMaskingFilter)]
+    masker = existing[0] if existing else TokenMaskingFilter()
+    for target in targets:
+        if not any(isinstance(flt, TokenMaskingFilter) for flt in target.filters):
+            target.addFilter(masker)
+    return masker
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = config_from(args)
@@ -522,6 +633,7 @@ def main(argv: list[str] | None = None) -> int:
         level=getattr(logging, config.log_level.upper(), logging.INFO),
         format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
     )
+    install_token_masking()
     try:
         asyncio.run(serve(config))
     except KeyboardInterrupt:

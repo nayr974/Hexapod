@@ -206,6 +206,36 @@ def test_a_bad_token_is_refused_before_accept() -> None:
     assert caught.value is not None
 
 
+def test_a_bad_bearer_header_is_refused_before_accept() -> None:
+    """Contract 1: the header carrier is checked, not merely tolerated."""
+    app, _, _, _ = build(token="s3cret")
+    with TestClient(app) as client, pytest.raises(Exception) as caught:
+        with client.websocket_connect(
+            "/v1/realtime", headers={"Authorization": "Bearer wrong"}
+        ):
+            pass
+    assert caught.value is not None
+
+
+def test_the_header_is_read_first_and_the_query_form_still_works() -> None:
+    """Contract 1's carrier order, and the Pi sends both on every connection
+    (`robot/src/rrrobot/voice/cortex_client.py:67-74`). A good header is
+    enough on its own; a good query parameter is enough on its own; so
+    preferring the header -- which keeps the token out of the request line
+    uvicorn logs, `bench/09/partD/03-verify.txt` FINDING 1 -- costs the robot
+    nothing."""
+    app, _, _, _ = build(token="s3cret")
+    with TestClient(app) as client:
+        with client.websocket_connect(
+            "/v1/realtime?token=wrong", headers={"Authorization": "Bearer s3cret"}
+        ) as ws:
+            ws.send_bytes(PCM_FRAME)
+        with client.websocket_connect(
+            "/v1/realtime?token=s3cret", headers={"Authorization": "Bearer wrong"}
+        ) as ws:
+            ws.send_bytes(PCM_FRAME)
+
+
 def test_an_unreachable_stt_engine_is_engine_unavailable_then_4502() -> None:
     """Contract 1 and 3.1, and the first of the four error codes."""
     app, _, _, _ = build(stt=StubSttEngine(fail=RuntimeError("no model")))

@@ -384,6 +384,14 @@ needs two real deploys to have a previous wheel and a previous `.env`, and both
 halves restart the robot's app. The brief's "Test it once" is therefore *not*
 satisfied by Part A. **Point 3 for Ryan.**
 
+> **CLOSED, and it did not need Ryan present.** The real rollback ran at
+> 07:26:49Z and the roll-forward at 07:32:50Z on 2026-09-06 — **after** Part
+> D's nine spoken turns, not before them — under Ryan's standing rule of
+> 2026-09-06 (*"the app can restart as needed, there are no users to
+> consider"*). The whole record is **A.6 point 5** below, from
+> `bench/09/partD/05-rollback.txt` and `06-rollforward.txt`. The brief's
+> "Test it once" is satisfied.
+
 ### A.5 What the deploy will do to this box's Python
 
 The `.sh` resolves its build interpreter at 125-131: `$PYTHON`, else
@@ -438,9 +446,97 @@ this is luck, not the mechanism.
    a socket the GX10 does not serve. Expect reconnect noise in the Pi's log
    during Part D. Say the word and it becomes a third override, or an explicit
    `AMBIENT_AUDIO_ENABLED=false`.
-5. **The real deploy and the real rollback are Part D**, both with Ryan
-   present, because both restart the robot's app and neither is undoable from
-   the GX10 alone if the app fails to come back.
+5. **CLOSED. The real deploy and the real rollback both ran in Part D.** The
+   deploy is `bench/09/partD/02-deploy.txt` (06:16Z). The rollback was tested
+   in both directions on **2026-09-06**, `bench/09/partD/05-rollback.txt` and
+   `06-rollforward.txt`; this point's worry — "neither is undoable from the
+   GX10 alone if the app fails to come back" — was the thing under test, and
+   the answer is that it *is* undoable from the GX10 alone, in about a minute,
+   as long as the app is started again explicitly.
+
+   **The standing rule that replaced "with Ryan present".** Ryan, 2026-09-06:
+
+   > the app can restart as needed, there are no users to consider
+
+   So no target needs coordinating before it takes the robot's app down, and
+   `YES=1` is the normal way to run them. The same rule is now in
+   `body/deploy/README.md` under "Restarts".
+
+   **What the rollback restored.** `make robot-rollback YES=1`, 07:26:49Z,
+   16 s, exit 0. Both halves: the wheel `rrrobot-0.2.557-py3-none-any.whl`
+   (over the 0.2.558 that was installed) and the .env
+   `body/env/history/20260906T061546Z-pull.env` — the robot's own pre-Hexapod
+   file. Its masked diff, printed before anything was written, is the exact
+   inverse of the deploy's three overrides:
+
+   ```
+   ~ AMBIENT_AUDIO_ENABLED: 'false' -> 'true'
+   ~ CORTEX_WS_URL: 'ws://10.0.0.42:18800/v1/realtime' -> 'ws://10.0.0.26:18800/v1/realtime'
+   ~ REACHYD_URL:   'ws://10.0.0.42:18792/robot'       -> 'ws://10.0.0.6:18792/robot'
+   ```
+
+   The wheel half is a version string, not a code rollback: `body/env/wheels/`
+   held 0.2.557 and 0.2.558, both built from RRRobot commit `eeebaf7`, and
+   0.2.556 (also `eeebaf7`) had been pruned by the accidental second deploy.
+   **The store holds no genuinely earlier code**, and if one is ever needed
+   the honest move is `ARGS=--env-only` plus a note saying the wheel could not
+   be rolled back. Recorded rather than papered over.
+
+   **"It connects wherever that .env points" — what that meant in practice.**
+   Sharper than expected, because the two rolled-back URLs point at two
+   *different* hosts and they behaved differently:
+
+   - `REACHYD_URL=ws://10.0.0.6:18792/robot` — **10.0.0.6 is up and serving
+     `/robot`.** The Pi opened the body socket to it and logged
+     `BrainTransport connected` / `Brain (reachyd) connected` 7 s after
+     launch. The rollback did not merely disconnect the robot; for ~90 s it
+     handed the robot's body to a *different brain on this LAN*, with no
+     credential asked for on either end (Part D FINDING 2: `/robot` has no
+     token). A stale `.env` silently re-homes the robot.
+   - `CORTEX_WS_URL=ws://10.0.0.26:18800/v1/realtime` — the Mac mini, not on
+     the LAN (`ping` 0/2). `websockets`' 10 s `open_timeout` fired,
+     `rrrobot.ipc` retried the audio subprocess 4 times, and the app exited 1
+     with, verbatim: `RuntimeError: Audio subprocess error before ready:
+     TimeoutError: timed out during opening handshake` — the same failure the
+     app was in *before* Part D's deploy (§3c of `02-deploy.txt`).
+
+   `current-app-status` read `running` (error `null`) at +10 s and +60 s from
+   the start-app POST and `error` at +150 s. **Its `error` field is a stderr
+   *tail*, so it carried the teardown noise (leaked semaphores, the
+   `_CalibCamera.__del__` bug) and not the cause** — do not diagnose from it;
+   the Pi's journal is the source of truth. Throughout, `ss -tn` on the GX10
+   showed **no** connection from 10.0.0.43 on 18792 or 18800, and the brain
+   logged `robot robot-952a2aa1 disconnected from session reachy` at
+   07:26:59Z with nothing after it.
+
+   **Rolling forward.** `make robot-deploy YES=1`, 07:32:50Z, 19 s, exit 0.
+   It cannot reinstall a stored wheel — it drives `deploy_to_robot_mac.sh`,
+   which bumps and builds — so it installed a **freshly built 0.2.559**
+   (`e54d3015cdb0a6b3fe7042cf9721c9c2592e83c634a4a9f9888be37bbbc1525a`, same
+   commit `eeebaf7`), re-applied the same three overrides in place, and wrote
+   an .env byte-identical to the 06:16Z one (`sha256 24c185aa…`). After the
+   start-app POST the brain logged `robot robot-b166bae8 connected to session
+   reachy` (07:33:30Z), `voice: socket open on session reachy (drive=False,
+   vad=True)` and `voice: STT session 12 open on
+   ws://127.0.0.1:18801/v1/realtime` (both 07:33:51Z), and `ss -tn` showed
+   10.0.0.43 on **both** 18792 and 18800 at +30, +60, +90 and +150 s with the
+   app `running` and its error `null`.
+
+   **Timings.** Rollback start → the app's own exit on the old `.env`:
+   **2 min 22 s** (→ `error` in the daemon at 2 min 37 s). Roll-forward start
+   → both sockets reconnected: **61 s**. Total disconnection 6 min 52 s, most
+   of it this session deliberately watching the failed state.
+
+   **Code change.** `robot_rollback.py` already had `--yes`; it had no
+   start-app step and ended with the app down, because the daemon restart
+   takes the app with it and no auto-start app is configured. It now POSTs
+   `/api/apps/start-app/rrrobot` after the restart (`--skip-start-app` opts
+   out). That step found a bug on its first real run: it fires ~1 s after
+   `systemctl restart` returns and the daemon's HTTP server needs ~12 s, so it
+   returned `HTTP 000`. Left unfixed and recorded — **`make robot-rollback`
+   cannot yet be trusted to leave the app running; check
+   `current-app-status` afterwards and re-POST if it is `null`.**
+   `robot_deploy.py` still has no start-app step at all.
 6. **`known_hosts` gained one line** for `10.0.0.43`, fingerprint
    `SHA256:AJbYmXN/ArsJUzM3Qkowvaxx8x/Acqb7/YeGrsveyJM` (A.0). Confirm it is
    the robot's if you want the trust-on-first-use closed properly.
@@ -901,7 +997,7 @@ port   /health
 18792  200      brain    pid 1042345  since 04:53:18Z
 ```
 
-All five `NRestarts=0`, all five listening on 127.0.0.1 only, `Linger=yes`.
+All five `NRestarts=0`, all five listening on 127.0.0.1 only at that capture (the brain has listened on 127.0.0.1, 10.0.0.44 and 10.0.0.42 since 06:14Z — see Part C), `Linger=yes`.
 
 ```
                total        used        free      shared  buff/cache   available
@@ -984,6 +1080,12 @@ serves the gateway; it needed no unit change.
 
 `wc -l`, and the same files with blank lines, comments and docstrings removed,
 the convention Parts A, B and task 08 used.
+
+> **This table is a snapshot at 05:20Z.** `session.py` and `server.py` were
+> edited again by the cue pass and the token-masking pass, so the total is
+> **2,722** at commit time, not 2,700. The Acceptance section's "Module line
+> counts" carries the re-counted `wc -l` for every file and is the one to
+> read; this one is left as Part C measured it.
 
 | file | `wc -l` | code only | what |
 |---|---:|---:|---|
@@ -1360,6 +1462,11 @@ can reach both listeners. Two corrections to what was expected:
 * **The GX10 is 10.0.0.44, not 10.0.0.42.** From the robot, 10.0.0.42:18800
   returns `000` (nothing there) while 10.0.0.44 answers. `overrides.env` has
   always said 10.0.0.44 and `ip -brief addr` on `wlP9s9` agrees.
+  **[SUPERSEDED at 06:13:54Z.** The wired `enP7s7` came up with carrier and
+  `10.0.0.42/24` before Part D's deploy, `BRAIN_HOST` gained it, and Part D
+  deployed on **10.0.0.42** because it is 27× closer from the robot —
+  3.286 ms against 88.470 ms. `bench/09/partD/00-interfaces.txt`, Part D
+  finding 5. Both addresses answer; `.42` is the one in service.**]**
 * **A plain GET to a WebSocket route is 404, not 403/426.** Starlette matches
   `/v1/realtime` and `/robot` for the `websocket` scope only, so an HTTP
   request never reaches the handler and therefore never reaches the token
@@ -1471,6 +1578,70 @@ Thirteen tests, `tests/rules/test_emotion_tags.py`, all passing:
    `[EMOTION:x]` strip has always had, and the smoke saw neither; the real
    fix for both is prompt-side (1).
 
+### Token masking (pre-restart fix)
+
+One change made on **2026-09-06**, after Part D's verify and before the brain
+is restarted for the spoken turns. `make test` 286 -> **303 passed**,
+`make lint` clean, nothing committed.
+
+It closes `bench/09/partD/03-verify.txt` FINDING 1: the voice token was
+written in clear text into `~/.local/state/hexapod/log/brain.log`, once per
+handshake, because uvicorn prints the request line verbatim and the voice
+contract's second auth carrier is `?token=<token>`
+(`docs/contracts/voice-protocol-v1.md` section 1, "Auth carrier").
+
+**The filter.** `brain/src/brain/app.py` gains `mask_secrets`,
+`TokenMaskingFilter` and `install_token_masking()`. The filter rewrites
+`token=<value>` to `token=<masked>` and `Bearer <value>` to `Bearer <masked>`
+in **both** halves of every record it sees -- `record.msg` and `record.args`
+-- because uvicorn's line is a `%s` template and the path (with its query
+string) arrives as an *arg*, not in the message. A template that ends in
+`token=%s` is formatted once and masked after, so the mask cannot eat the
+placeholder. `main()` installs it after `basicConfig`, and `serve()` installs
+it again after the sockets are bound: `uvicorn.Config.__init__` runs uvicorn's
+own `dictConfig` (`uvicorn/config.py:297`), which hands `uvicorn.error` fresh
+handlers and `propagate = False`. Filters on a *logger* survive `dictConfig`;
+handlers do not, and a filter on the root *logger* never sees a propagated
+record at all, so the mask goes on the loggers **and** on their handlers.
+
+**Why `uvicorn.error` and not only `uvicorn.access`.** The WebSocket request
+line is logged through the *error* logger
+(`uvicorn/protocols/websockets/websockets_impl.py:281`), which is why
+`serve()`'s `access_log=False` never suppressed it. Both names are masked, and
+so are `uvicorn` and `websockets`.
+
+**Header-first auth.** No behaviour change was needed: `_authorized` in
+`brain/src/brain/gateway_voice/server.py` already read `Authorization: Bearer`
+first and fell back to `?token=`, both under `hmac.compare_digest`. The module
+docstring now says so in the contract's own words, and records that the query
+form stays supported because the Pi sends **both** carriers on every
+connection (`robot/src/rrrobot/voice/cortex_client.py:67-74`) -- nothing on
+the robot has to change, and nothing on the robot breaks.
+
+**Tests** (+17). `tests/test_log_masking.py` (15): the finding's own line
+formatted through a handler on `uvicorn.access` and `uvicorn.error`, the 403
+line with `session` and `drive` around the token, a preformatted message, the
+`token=%s` template, the `Bearer` carrier, a record with no token left
+untouched, a seven-row `mask_secrets` table, and idempotent installation.
+`tests/contract/test_voice_protocol_v1.py` (2):
+`test_a_bad_bearer_header_is_refused_before_accept` and
+`test_the_header_is_read_first_and_the_query_form_still_works`.
+
+**When it takes effect, and the old log.** The code is on disk only. The
+running `brain.service` keeps its current code in memory and was deliberately
+not restarted (Ryan was about to speak to the robot), so the mask starts at
+the **next brain restart**. The historical `brain.log` is outside the repo,
+has an open fd, and was not touched here; it can be scrubbed when the brain is
+not writing to it with
+
+```
+sed -i 's/token=[^ &"]*/token=<masked>/g' ~/.local/state/hexapod/log/brain.log
+```
+
+Nothing has leaked into git: the file is under `~/.local/state` and every log
+line quoted in `bench/` and in this document was masked by hand.
+
+
 ## Review pass A-C (pre-commit)
 
 Reviewer, gx10-1, 2026-09-06 05:20-05:40 UTC. Parts A-C only; Part D and
@@ -1493,7 +1664,7 @@ snapshot at the time given, not a frozen state.
 | B.0 table | `deploy/stt-nemo-speech.service` **456 lines** | `wc -l` **459** |
 | C, module table | `bench/09/partC/smoke.txt` **322 lines** | `wc -l` **369** (the file was appended to after the table was written) |
 | A.0 / A.6 point 6 | "the only change is **one** `known_hosts` line" | `ssh-keygen -F 10.0.0.43` finds **three** entries, lines 4-6: ED25519 `SHA256:AJbYmXN/ArsJUzM3Qkowvaxx8x/Acqb7/YeGrsveyJM` (the recorded one), RSA `SHA256:vtbi1Oh4k4qB1U6fKXRfSUyBj5NiolFXDl0DXWwtEPc`, ECDSA `SHA256:w0gmLL1QeY7jV9p+vG8p+e25X/qYOSp3aaPkyzMnwC4`. `known_hosts` went 3 lines -> 6. Still trust-on-first-use, still no key generated, still no `~/.ssh/config`; there are simply three host keys, not one. **Ryan should confirm all three, not just the ED25519 one.** |
-| A table / A.3 | `body/env/overrides.env` **26 lines**, "the two URLs this task changes", "two changed lines" | **42 lines and three overrides.** `AMBIENT_AUDIO_ENABLED=false` was added after Part A was written, which is A.6 point 4 answered "yes". The dry run with all three is `bench/09/partA/09-dryrun-three-overrides.txt` (three in-place replacements: `REACHYD_URL` line 14, `CORTEX_WS_URL` line 221, `AMBIENT_AUDIO_ENABLED` line 229). A.6 point 4's "say the word and it becomes a third override" is therefore **closed**, not open. |
+| A table / A.3 | `body/env/overrides.env` **26 lines**, "the two URLs this task changes", "two changed lines" | **42 lines and three overrides** at this pass, **57 at commit time** (Part D added the 10.0.0.42-not-.44 rationale). `AMBIENT_AUDIO_ENABLED=false` was added after Part A was written, which is A.6 point 4 answered "yes". The dry run with all three is `bench/09/partA/09-dryrun-three-overrides.txt` (three in-place replacements: `REACHYD_URL` line 14, `CORTEX_WS_URL` line 221, `AMBIENT_AUDIO_ENABLED` line 229). A.6 point 4's "say the word and it becomes a third override" is therefore **closed**, not open. |
 | C, decision 2 / "Three things Part D must do", item 1 | "`BRAIN_HOST` is still `127.0.0.1`, and Part D must change it" | **already done**, differently and better: `BRAIN_HOST=127.0.0.1,10.0.0.44` (a list, not `0.0.0.0`), brain restarted 05:26:13Z, four listeners. See `bench/09/partC/lan-reachability.txt`. B.8's "all five listening on 127.0.0.1 only" is stale for the brain in the same way. |
 | C, smoke table | "end of speech to `final` **0.351 s**" | correct, but it is **anchor B** (Silero's own `speech_end`). `smoke.txt:65-67` gives both: **+0.373 s** on the client's energy anchor, **+0.351 s** on anchor B, which is the anchor the gateway acted on. Worth carrying both when Part D quotes a turn table. |
 
@@ -1605,13 +1776,632 @@ turn-end path 1, which is the path that fired on every smoke turn.
    whose tiers are up. That is the design (`tests/conftest.py`'s `live_out_dir`,
    `bench/08/README.md`), but it means the commit's contents grow by two files
    per verification run. Count before committing.
-5. **Boot has still never been tested** (B.9 item 1), and Part A.4's real
-   rollback test is still deferred to Part D (A.6 point 5).
+5. **Boot has still never been tested** (B.9 item 1). *(Part A.4's real
+   rollback test was still deferred when this pass ran; it was run for real
+   at 07:26–07:35Z, after Part D's turns — the record is **A.6 point 5**,
+   `bench/09/partD/05-rollback.txt` and `06-rollforward.txt`.)*
 
 ## Part D: the robot talks
 
-_(pending)_
+Written by the Part D agent, gx10-1, 2026-09-06. Raw output, the store
+snapshot, the robot's own journal and the parsers are in `bench/09/partD/`;
+the long form, with every quoted log line, is
+**`bench/09/partD/SUMMARY.md`**, which opens with an index of that directory.
+Read the index before the files: **`05-` and `06-` are each used twice**,
+because the rollback (`05-rollback.txt`, `06-rollforward.txt`, the deploy
+tooling's, written up in A.6 point 5) and the measurement
+(`05-turn-table.txt`, `06-pi-playback.txt`, this part's) were numbered
+independently. Nothing was overwritten.
+
+**This part restarted nothing, committed nothing, and did not run
+`make robot-rollback`.** The brain that spoke these turns is the one started at
+06:14:10Z; the token-masking fix above is still on disk only, so the live
+`brain.log` still carries the token in clear and every line quoted here and in
+`bench/09/partD/` was masked by hand.
+
+**The rollback did run afterwards, and not by this part.** At 07:26–07:35Z the
+deploy tooling's own agent ran `robot_rollback.py --yes` and then
+`robot_deploy.py --yes` on the same robot. Recorded here only because it moves
+the robot out of the state these turns were measured in; the record belongs to
+whoever ran it. What this part can verify independently, from the brain's own
+log, is that the robot came back:
+
+```
+2026-09-06 07:33:30,283 INFO brain.body.server: robot robot-b166bae8 connected to session reachy
+2026-09-06 07:33:51,901 INFO brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+2026-09-06 07:33:51,902 INFO brain.gateway_voice.stt: voice: STT session 12 open on ws://127.0.0.1:18801/v1/realtime
+```
+
+with `body/env/wheels/` now holding **0.2.559** (0.2.557 pruned), a fourth
+history entry `20260906T073302Z-deploy.env`, and `body/deploy/robot_rollback.py`
+grown a `--skip-start-app` flag and a `start_app_cmd` — because a rollback that
+only restarts the daemon leaves the robot with no app at all, which is
+`03-verify.txt` 4a's finding turned into code. **The record of that run is
+Part A.6 point 5**, from `bench/09/partD/05-rollback.txt` and
+`06-rollforward.txt`; nothing about it is left for anyone else to write.
+
+**The measurements below are of version 0.2.558 with the 06:16:41Z `.env`,
+which is what was on the robot from 07:13:36Z to 07:26Z.** The version string
+is 0.2.558 and not the 0.2.557 D.1 records because a second, unintended
+`make robot-deploy` at 06:23Z rebuilt and reinstalled the same source under
+the script's own patch bump; it changed nothing else (`03-verify.txt` §4f —
+the merged `.env` sha256, the daemon's start time and `NRestarts` are all
+unmoved) and its only lasting effect was pruning the 0.2.556 wheel out of the
+rollback store.
+
+> Ryan, after the nine exchanges: **"a very solid hello world"**. Two
+> complaints, both of which this part measures: **more delay in the response
+> than he would like**, and **some skipping while the robot speaks**.
+
+### D.1 The deploy record
+
+Masked throughout: no `KEY|TOKEN|SECRET|PASSWORD` value appears here or in
+`bench/09/partD/`.
+
+| | |
+|---|---|
+| interfaces (`00-interfaces.txt`, 06:13:54Z) | `enP7s7` **10.0.0.42** wired, `wlP9s9` **10.0.0.44** Wi-Fi, both up. `BRAIN_HOST` became `127.0.0.1,10.0.0.44,10.0.0.42`; brain restarted 06:14:10Z; six `/health` 200 in 2 s; `NRestarts=0` |
+| the address chosen, and why | from the robot, `ping 10.0.0.42` **2.353 / 3.286 / 4.354 ms**; `ping 10.0.0.44` **48.598 / 88.470 / 129.377 ms**. The robot's `eth0` is DOWN, so both go out over its `wlan0` — the difference is the GX10's own link. `.42` |
+| pull (`01-pull.txt`, 06:15:45Z) | `make robot-pull-env` → `/venvs/apps_venv/lib/python3.12/.env` → `body/env/robot.env` + `body/env/history/20260906T061546Z-pull.env`. **No key-level change** against the 04:41:10Z pull (`cmp` exit 0). 39 keys set; 18 set-but-undocumented, 51 documented-but-unset against `.env.sample`'s 72 |
+| deploy (`02-deploy.txt`, 06:16:10Z, `make robot-deploy YES=1`) | RRRobot commit **`eeebaf7a264073e481499570624b155f3f9b9a63`**, version bumped 0.2.556 → **0.2.557**, wheel `rrrobot-0.2.557-py3-none-any.whl`, 3,241,557 B, sha256 `a094748cbcc44f358e35b35f203339d9dbfbf185ee2a1cc68ce41d2e04ab0b62`, stocked to `body/env/wheels/` |
+| the merged `.env` | three replacements, all in place, no key appended: `REACHYD_URL` → `ws://10.0.0.42:18792/robot` (line 14), `CORTEX_WS_URL` → `ws://10.0.0.42:18800/v1/realtime` (line 221), `AMBIENT_AUDIO_ENABLED` `true` → `false` (line 229). Diff rendered by `masked_diff.py`; `CORTEX_AUTH_TOKEN` sits on the line under `CORTEX_WS_URL` and is untouched and unprinted |
+| verified on the robot | the written file's sha256 `24c185aa8df674bfe3cd328623a4abd473eae480e4a018b66fcc04847fc03e54` **equals** `body/env/merged.env`'s |
+| daemon | `sudo -n systemctl restart reachy-mini-daemon`, exit 0, 06:16:48Z, `NRestarts=0`, control loop ~49.7 Hz, `nb_error 0` |
+| app relaunch (`04-start-app.txt`, 07:13:36Z) | `POST /api/apps/start-app/rrrobot` → HTTP 200, `state: starting` → `running`. Authorised by Ryan through the planning session; it is the same call the Reachy Mini Control app makes after an update |
+
+**Rollback: not run by this part**, and held out of the measurement window,
+since running it there would have restarted the app in the middle of the turns.
+It **was** run for real at 07:26Z — after these turns, by the deploy tooling's
+agent — and **it is recorded in full in Part A.6 point 5**, from
+`bench/09/partD/05-rollback.txt` (the rollback) and `06-rollforward.txt` (the
+roll-forward). Nothing about it is outstanding; Ryan's standing rule of
+2026-09-06, *"the app can restart as needed, there are no users to consider"*,
+is what authorised it.
+
+### D.2 The connect verification
+
+From `04-start-app.txt` and `07-brain-log-window.txt`, at 07:14:
+
+```
+ESTAB 0 0   10.0.0.42:18800   10.0.0.43:38564      # the voice socket
+ESTAB 0 0   10.0.0.42:18792   10.0.0.43:50278      # the body socket
+
+2026-09-06 07:13:42,781 INFO brain.body.server: robot robot-952a2aa1 connected to session reachy
+2026-09-06 07:14:04,661 INFO brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+2026-09-06 07:14:04,662 INFO brain.gateway_voice.stt: voice: STT session 2 open on ws://127.0.0.1:18801/v1/realtime
+```
+
+and from the robot's own side:
+
+```
+08:14:04.632 [INFO] rrrobot.audio_subprocess [audio]: STT via cortex -> ws://10.0.0.42:18800/v1/realtime
+08:14:04.648 [INFO] rrrobot.voice.cortex_client [audio]: cortex STT WS connected (…?token=<masked>, sr=16000)
+08:14:04.649 [INFO] rrrobot.audio_subprocess [audio]: TTS via cortex -> ws://10.0.0.42:18800/v1/realtime
+08:14:04.655 [INFO] rrrobot.audio_subprocess [audio]: Audio subprocess ready (total init 7358 ms)
+```
+
+(BST; subtract one hour.) `/robot` connected, the converge push went out —
+the earlier `probe42.py` run recorded the two frames it carries,
+`{"type":"mute","muted":false}` and `{"type":"beeps","enabled":true}` — and the
+STT socket opened. All three of step 2's checks pass.
+
+**The gateway does not drive the turn, and that is correct.**
+`drive=False`, so `_emit_final` returns before `submit_turn`: the gateway sends
+`final` to the Pi, the Pi sends `chat.send` on `/robot`, the Pi cuts the
+returning deltas with its own `clause_chunking`, and the Pi sends them back as
+`tts` frames on a **second `/v1/realtime` socket it opens per reply**. Part C
+chose this ("drive mode would submit it a second time") and it held. One
+consequence to record: the gateway's own first-clause cutter — 6.1's "cut on
+the first clause boundary, not the first sentence", `FIRST_CUT_MAX_CHARS = 70`
+— is **inert on this path**; the Pi's sentence-only cut is what runs.
+
+### D.3 The turns
+
+**Nine, not ten.** Nine `voice: turn ended` lines, nine `runs` rows, nine Pi
+`ws-speak summary` lines, all joining on `run_id`. Two of the nine were
+refused by Tier A (D.5). Full table, both directions, in
+`bench/09/partD/SUMMARY.md` and `05-turn-table.txt`.
+
+`first audio *sent*` is **not recorded anywhere**: `VoiceSession.marks`
+collects eight monotonic marks per turn including `first_audio` and
+`last_audio`, and **nothing ever reads the dict**. The last gateway-side event
+that exists is the `POST /v1/audio/speech` line; "first audio played" comes
+from the robot's own 500 ms speaker-buffer sampler and is an upper bound with
+500 ms of slack. Follow-up 1.
+
+| # | run | transcript | TTFT | prompt / cached | tok | EOS→`final` | `final`→chat.send | TTFT→1st clause | EOS→1st TTS req | **EOS→1st audio played** | tail |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | `r0941a4448c2e` | Hello Reggie, how are you doing? | **6594 ms** | 14444 / **0** | 38 | 0.397 | 0.019 | 0.198 | 7.244 | **≤7.451** | 11.342 |
+| 2 | `rb3456e21a3f8` | Testing one. | *400* | — | — | 0.395 | 0.013 | — | 0.496 | *never heard* | 0.439 |
+| 3 | `r300ba2f51430` | Hey, how's it going? | *400* | — | — | 0.405 | 0.014 | — | 0.480 | *(overlapped t1)* | 5.379 |
+| 4 | `r62452f0a90e9` | How's it going, Rich? | 244 ms | 14443 / 14112 | 32 | 0.395 | 0.009 | 1.564 | 2.220 | **≤4.778** | 5.165 |
+| 5 | `r4162a735cd42` | What are you checking? | 248 ms | 14441 / 14112 | 17 | 0.392 | 0.009 | 1.262 | 1.922 | **≤3.275** | 4.789 |
+| 6 | `rd74e8f322329` | You said you were going to check, so I was asking you to clarify. | 242 ms | 14452 / 14112 | 71 | 0.397 | 0.009 | 1.633 | 2.288 | **≤6.181** | 3.217 |
+| 7 | `r018ef1cd6f16` | Did you figure it out? | 241 ms | 14442 / 14112 | 99 | 0.393 | 0.020 | 0.882 | 1.551 | **≤5.281** | 0.019 |
+| 8 | `r27ae5cc1c759` | Help me a poem | 246 ms | 14440 / 14112 | 45 | 0.398 | 0.016 | 0.112 | 0.781 | **≤4.697** | 9.312 |
+| 9 | `r217e445e60db` | I want you to write one from scratch. | 245 ms | 14445 / 14112 | 127 | 0.392 | 0.011 | 2.287 | 2.941 | **≤6.516** | 23.086 |
+
+Seconds unless marked. `tail` is last token → last audio sent.
+Every turn ended on **path 1**, reason `silence:0.35`; no turn ended early or
+late by any other of the six paths, no commit watchdog fired, no `max_silence`
+timeout, no barge-in was emitted by the gateway (`BRAIN_VOICE_BARGE_IN` is off;
+the Pi ran its own clobber gate instead — D.5).
+
+| | n | p50 | p95 |
+|---|---:|---:|---:|
+| EOS → first TTS request, all nine | 9 | 1.922 s | 5.523 s |
+| EOS → first TTS request, six warm-cache turns | 6 | 2.071 s | 2.778 s |
+| **EOS → first audio played on the robot** | 7 | **5.281 s** | **7.170 s** |
+| EOS → first audio played, six warm-cache turns | 6 | 5.030 s | 6.432 s |
+
+Against the brief's chain (task 06 Part C: ~0.7 s TTFT + first sentence +
+~0.35 s engine), at the warm-cache p50:
+
+| stage | reference | here |
+|---|---:|---:|
+| end of speech → `final` (0.350 s of it is `VAD_MIN_SILENCE_S`) | — | 0.395 s |
+| `final` → chat.send (the whole Pi round trip) | — | 0.011 s |
+| chat.send → TTFT | 0.700 s | **0.245 s** |
+| TTFT → first clause complete | "first sentence" | 1.413 s |
+| first clause → TTS request | — | 0.008 s |
+| TTS request → first audio audible | 0.350 s | **≤3.653 s** |
+| total | ~2.9 s | **5.030 s** |
+
+Turn 1 is the cold-prefix outlier and nothing else: `cached 0`, TTFT 6594 ms,
+against `cached 14112` and 241–248 ms on every turn after it. vLLM's own
+`Prefix cache hit rate` climbs 0.0 % → 83.4 % across the window. The brain had
+been restarted at 06:14:10Z and the first spoken turn paid for the whole 14.4k
+prefix.
+
+### D.4 Skipping
+
+The Pi computes the same curve `bench/05/tts_feed.py` computed and logs it once
+per utterance, keyed on the brain's `run_id`
+(`audio_subprocess.py:766-772`): `behind` is the accumulated excess of chunk
+arrival gap over the audio each chunk carried, `underrun_chunks` is the
+PortAudio callback that found the buffer short.
+
+| # | run | delivery window | `behind` | % | `slow`/`chunks` | `max_gap` | **underruns** |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 1 | `r0941a4448c2e` | 16.23 s | 1.95 s | 12 % | 3 / 114 | 1097 ms | 0 |
+| 2 | `rb3456e21a3f8` | 0.37 s | 0.00 s | 0 % | 0 / 0 | 0 ms | 0 |
+| 3 | `r300ba2f51430` | 5.33 s | 1.64 s | 31 % | 38 / 272 | 64 ms | 0 |
+| 4 | `r62452f0a90e9` | 6.73 s | 4.18 s | 62 % | 9 / 336 | 539 ms | 0 |
+| 5 | `r4162a735cd42` | 5.08 s | 3.84 s | 76 % | 9 / 298 | 557 ms | 0 |
+| 6 | `rd74e8f322329` | 11.97 s | 7.97 s | 67 % | 12 / 404 | 1138 ms | 0 |
+| 7 | `r018ef1cd6f16` | 11.29 s | 3.52 s | 31 % | 4 / 146 | 1122 ms | **2** |
+| 8 | `r27ae5cc1c759` | 14.68 s | 10.11 s | 69 % | 34 / 630 | 2068 ms | **1** |
+| 9 | `r217e445e60db` | 39.71 s | 30.19 s | **76 %** | 271 / 1618 | **3545 ms** | **4** |
+
+**(a) The TTS container below real time — this is the cause.** The gateway's
+clause queue is strictly sequential, so the wall gap between consecutive
+`POST /v1/audio/speech` lines is the time to synthesise and stream one clause.
+Per character, split on whether Tier A was decoding the same reply:
+
+| Tier A | clauses | ms/char |
+|---|---|---:|
+| decoding | t6 c1 (69 ch, 9.76 s), t9 c2 (106, 11.60), t4 c1 (52, 5.12) | **98–141, p50 109** |
+| idle | t9 c3 (135, 7.42), t9 c5 (108, 5.36), t8 c2 (106, 6.08), t8 c3 (76, 4.62), t6 c2 (38, 2.21), t5 c2 (50, 2.41) | **48–61, p50 56** |
+
+**1.95×.** The robot's own speech rate is 13–17 chars/s, i.e. 59–77 ms/char is
+real time, so the container ran at **RTF ≈ 1.4–2.4 while Tier A decoded and
+RTF ≈ 0.6–0.9 once it stopped**. That is task 06 Part C's 1.62 loaded / 0.93
+idle to within the noise, on the same `chunk_size: 4` image, reproduced with a
+real robot. The starkest single pair is turn 9: clause 2 (106 chars) took
+11.60 s with Tier A decoding; clause 3, **27 % more text** at 135 chars, took
+7.42 s after it stopped.
+
+**(b) Network — ruled out.** Ping 3.286 ms p50 over the wired `.42`; **zero**
+`cortex tts audio_q full; dropping chunk` (a slow reader's signature); no
+gateway send failure; `max_gap` of 0.5–3.5 s is not what a 3 ms LAN does while
+dropping nothing; Pi IPC `p50 = 1575–2607 µs` throughout.
+
+**(c) Pi playback — a symptom.** Verbatim:
+
+```
+08:17:33.279 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=r217e445e60db-stream: wall=44.42s first_text_at=85ms spoken=544 chars underrun_chunks=4 buffered_at_end=0 ws_arrival[chunks=1618 slow=271 max_gap=3545ms behind=30189ms]
+```
+
+and the buffer riding the floor while the GPU is shared, then pinned at its
+3000 ms high-water mark (`write()` blocking on backpressure) the moment Tier A
+stops:
+
+```
+08:16:54.121 speaker-buffer: ~640 ms queued (10240 samples) | thinking=no streaming=1
+08:17:06.658 speaker-buffer: ~44 ms queued (704 samples)    | thinking=no streaming=1
+08:17:07.180 dispatch: stream end (seq=r217e445e60db-stream, runId=r217e445e60db)
+08:17:15.679 speaker-buffer: ~3000 ms queued (48000 samples)| thinking=no streaming=0
+```
+
+No `SpeakerStream cleared`, no `predecessor wait timed out`, no `cortex tts
+error`, no `MicStream input_overflow`. Caveat: PortAudio's own
+`output_underflow` is DEBUG-only and a *fully* empty buffer is deliberately
+neither counted nor logged (`audio/io.py:447-452`), so seven is a floor.
+
+**No ambient load was running.** `pgrep -af loadgen` empty; no `gpu_sample.sh`,
+no 1 Hz sampler, no bench process at all in `ps`. The `ledger` holds exactly
+nine `model_gateway` rows in the window and every one is
+`"tags": {"consumer": "turn", …}` — no ambient, no scene, no floor. Tier A's
+`loggers.py:310` lines read `Running: 0` or `1`, `Waiting: 0` on every 10 s
+sample from 07:14:52 to 07:17:22. **Tier B served nothing** — its log's last
+line is 06:37:10. The newest `bench/08/live/` directory is `20260906T063654Z`,
+forty minutes before the first turn.
+
+**What the GPU was doing instead.** All four engines resident at once —
+Tier A 55,849 MiB, Tier B 20,356 MiB, the TTS container 5,949 MiB, NeMo-Speech
+1,106 MiB — and for most of every reply **Tier A was decoding the same reply
+the TTS container was synthesising**. Tier A's decode splits on it too:
+**10.2 and 10.9 tok/s** on the two turns where synthesis barely overlapped
+against **6.7–8.2 tok/s** on the five where it did, the same sign and size as
+task 06 Part C's −18.2 % and around task 08 Part E's 9.43 tok/s p50.
+
+### D.5 Two turns Tier A refused, and one reply nobody heard
+
+Turns 2 and 3 returned **HTTP 400 in 14 ms and 6 ms**:
+
+```
+EngineError: tier a: HTTP 400: {"error":{"message":"System message must be at the beginning.",
+"type":"BadRequestError","param":null,"code":400}}
+```
+
+A defect in the brain, not in Tier A and not on the Pi.
+`brain/src/brain/turn/engine.py:562-564` **appends** `system_context` as a
+trailing `system` message, and Qwen3's chat template rejects a system message
+that is not first (`vllm/renderers/hf.py:797` →
+`chat_template_utils.py:479`, `<template>` line 110).
+`docs/contracts/body-protocol-v1.md:136` specifies the field and
+`body/server.py:233` reads it, so the contract and the model disagree and the
+model wins.
+
+Why those two: turn 2 is the barge-in. Ryan spoke over the robot mid-reply and
+the Pi logged `clobber-gate: emit=True clobber=True tts_speech=True allow=True
+reason=ok text='Testing one.'`, so
+`AudioCoordinator._compose_system_context` attached a reconciliation directive
+("The user spoke again while you were replying …"). The brain answered with a
+run *error* rather than an exception, so the Pi's `_superseded` buffer was not
+cleared and turn 3 carried the same directive into the same failure. Turn 4 was
+clean and everything after it worked.
+
+The Pi spoke its own fallback both times — `'Hmm, something hiccuped on my
+end.'` / `' Mind saying that again?'` — and **the first of the two was never
+heard**: `chunks=0`, and the gateway's socket for that run closed 366 ms after
+the request, before any PCM came back.
+
+### D.6 What the robot could not tell us
+
+* **`/audio/events` on `:8765` is dead for this.** It tails the *ambient
+  forwarder's* heartbeat JSONL — "RETIRED in v2" in its own docstring
+  (`debug_api.py:315-331`) — whose newest row is **2026-07-15T15:00:25Z**,
+  seven weeks old; and this deploy set `AMBIENT_AUDIO_ENABLED=false` anyway.
+  Zero rows in the window. `/emotion/status` and `/movement/status` answer but
+  are instantaneous snapshots with no timestamps and no history.
+* **The Pi app has no log file.** `main.py:70-82` calls `logging.basicConfig`
+  with no `filename`; everything goes to stderr and into **journald under
+  `reachy-mini-daemon.service`**, double-wrapped and re-levelled to WARNING by
+  the launcher, stamped `%H:%M:%S` with no date, in local time (BST). If that
+  unit restarts or the journal rotates, the record is gone. Clock skew GX10 ↔
+  robot measured at **< 50 ms**.
+* **No per-chunk receive timestamp and no correlation id** on audio frames, so
+  a Pi-side chunk cannot be matched to a specific gateway send; only the
+  per-utterance aggregate exists.
+
+### D.7 The two findings, one sentence each
+
+**Delay.** End of speech to first audio out of the robot's speaker is a p50 of
+**5.03 s** over the six warm-cache turns (5.28 s / 7.17 s p50 / p95 over all
+seven turns that produced audio), and none of the three stages the GX10 owns is
+at fault — the 0.35 s VAD hold plus commit is 0.395 s, the Pi round trip is
+0.011 s and Tier A's TTFT is **0.245 s against task 06's 0.700 s reference** —
+the overrun is **1.41 s waiting for the Pi's sentence-only cutter to complete a
+first clause out of a 6.7–10.9 tok/s decode, plus ≤3.65 s of TTS engine
+first-audio latency against the 0.35 s the chain reference budgets**, with one
+6.59 s outlier on turn 1 that is the cold prefix cache (`cached 0` against
+`cached 14112` on every turn after it).
+
+**Skipping.** The robot's speaker ran dry **7 times across 3 of the 9 turns**,
+all three the longest replies, because audio arrived behind the playback clock
+by **12–76 % of every delivery window** (`behind` 30.19 s of a 39.71 s window
+on turn 9, `max_gap` 3545 ms), and the deficit is the TTS container — not the
+network and not the Pi: it needs **109 ms per character while Tier A decodes
+the same reply and 56 ms per character once it stops** (1.95×, against a
+59–77 ms/char real-time rate, i.e. RTF ≈ 1.4–2.4 versus 0.6–0.9), reproducing
+task 06 Part C's shared-GPU finding (RTF 1.62 loaded, 0.93 idle, 9 of 10 turns
+underrunning) on the live robot **with no ambient load running at all**.
 
 ## Acceptance
 
-_(pending)_
+### The brief's five bullets
+
+| # | criterion | verdict | evidence |
+|---|---|---|---|
+| 1 | **Part A**: both `make` targets work in dry-run; a real pull with its masked diff; a real deploy if the key existed, **with rollback tested once** | **PASS**, with the last clause recorded elsewhere | Dry runs: `bench/09/partA/03-dryrun-*`, `09-dryrun-three-overrides.txt`. Real pull ×2 (04:41:10Z, 06:15:45Z), masked diff in `partD/01-pull.txt`, byte-identical (`cmp` 0). Real deploy 06:16:10Z, wheel 0.2.557, sha256 `a094748c…04ab0b62`, robot `.env` sha256 matched `merged.env`. **The rollback was run once, at 07:26Z, after these turns and not by this part** — it reinstalled the stored wheel, restored `20260906T061546Z-pull.env`, restarted the daemon and started the app again; the re-deploy at 07:33Z put the robot back on 0.2.559 with the three overrides, and the brain logged the reconnect at 07:33:30Z. **That transcript is written up in Part A.6 point 5**, from `bench/09/partD/05-rollback.txt` and `06-rollforward.txt` |
+| 2 | **Part B**: both units installed, enabled, cold start recorded | **PASS** | `stt-nemo-speech.service` **2 s** to `/health` 200 (twice), enabled; `brain.service` **1 s**, enabled 04:53:29Z, `NRestarts=0` on both, prefix aligned 13137 → 14400 by systemd with no flag |
+| 3 | **Part C**: contract and rules tests pass; `make test` and `make lint` clean | **PASS** | `make test` **303 passed** after the token-masking pass (273 → 286 → 303), `make lint` **All checks passed!**. 35 contract + 48 rules + 13 emotion-tag + 17 masking tests |
+| 4 | **Part D**: ten spoken turns recorded with the table | **PARTIAL** | **Nine spoken turns, not the brief's ten** — that is the whole reason this bullet is not a PASS. Ryan spoke nine exchanges 07:14:32–07:17:33Z and the session ended there; nine `voice: turn ended` lines, nine `runs` rows and nine Pi `ws-speak summary` lines all agree, joined on `run_id` (D.3). All nine are in the table, both directions, with the robot's own playback record beside them, and the p50/p95 are taken over the seven that produced audio rather than the ten the brief assumed. **Two of the nine were refused by Tier A** with an HTTP 400 the brain caused (D.5, finding 10) — so seven turns carry a full chain measurement. Follow-up 6 says what a tenth would take: fix the trailing `system_context` (follow-up 2) and re-run the two refusals |
+| 5 | the results file names every module with its line count | **PASS** | the table below, plus Part A's and Part C's own |
+
+### Module line counts
+
+**`brain/src/brain/gateway_voice/`** — `wc -l`, and the same files with blank
+lines, comments and docstrings removed:
+
+| file | `wc -l` | code only |
+|---|---:|---:|
+| `turn_end.py` | 533 | 320 |
+| `session.py` | 530 | 374 |
+| `tts.py` | 401 | 244 |
+| `stt.py` | 342 | 207 |
+| `vad.py` | 276 | 175 |
+| `protocol.py` | 214 | 96 |
+| `server.py` | 183 | 127 |
+| `config.py` | 140 | 85 |
+| `__init__.py` | 103 | 68 |
+| **total** | **2,722** | **1,696** |
+
+Re-counted with `wc -l` at commit time. (`session.py` and `server.py` are 530
+and 183 today against Part C's recorded 516 and 175: the token-masking pass and
+the cue-strip pass both landed in them, taking the total from Part C's 2,700 to
+**2,722**. Nothing was edited in Part D.) **The "code only" column is Part C's
+own measurement carried forward and was NOT re-derived for the files edited
+after it** — that convention (blank lines, comments and docstrings removed) is
+not reproducible from the file alone, so `wc -l` is the authoritative column
+here and the second one is a Part C snapshot.
+
+Supporting, `wc -l` at commit time, with Part C's figure in brackets where it
+has moved:
+
+| file | `wc -l` |
+|---|---:|
+| `brain/src/brain/app.py` | **645** (Part C recorded 508 (+109); the token-masking pass added the rest) |
+| `brain/src/brain/context/emotion_tags.py` | **350** (Part C's table said 258; the file as committed is 350) |
+| `brain/src/brain/context/__init__.py` | +14 |
+| `tests/contract/test_voice_protocol_v1.py` | **789** (Part C's 759 + the two masking tests) |
+| `tests/rules/test_turn_end.py` | 473 |
+| `tests/rules/test_emotion_tags.py` | **239** (the cue pass, 13 tests) |
+| `tests/test_log_masking.py` | **159** (the token-masking pass, 15 tests) |
+
+**`body/deploy/`**, from Part A:
+
+| file | lines |
+|---|---:|
+| `_common.py` | 312 |
+| `robot_deploy.py` | 337 |
+| `robot_rollback.py` | **184** (Part A's 155 + the start-app step, A.6 point 5) |
+| `robot_env.py` | 135 |
+| `masked_diff.py` | 52 |
+| `README.md` | **200** (Part A's 166 + the "Restarts" section) |
+| `body/env/overrides.env` | **57** (3 overrides; Part A's table said 26 and the review pass 42 — the file gained the 10.0.0.42-not-.44 rationale in Part D) |
+| **code total** | **1,020** |
+
+Part D added no production code. It added
+`bench/09/partD/parse_brain_log.py` (≈130), `parse_pi_log.py` (≈45) and
+`turn_table.py` (≈75), all analysis-only.
+
+### Ryan's parts
+
+| | status |
+|---|---|
+| SSH access to `pollen@10.0.0.43` | **done** 2026-09-06. First use failed on `Host key verification failed` (10.0.0.43 absent from `known_hosts`, no `~/.ssh/config`), fixed by `StrictHostKeyChecking=accept-new` in the deploy tooling. No key was generated |
+| present for the deploy, and the ten turns spoken (brief's Part D.3) | **done**. Deploy 06:16Z with his consent relayed through the planning session; app relaunch authorised and made 07:13:36Z; **nine** exchanges spoken 07:14:32–07:17:33Z |
+| the persona files (task 08's ask) | **still outstanding**. The prompts under `prompts/` are the placeholders, which is why follow-up 1 of the cue pass is still open |
+| the second restart (rollback test) | **answered and done**. Ryan's standing rule of 2026-09-06 — *"the app can restart as needed, there are no users to consider"* — replaced the ask; the rollback ran 07:26:49Z and the roll-forward 07:32:50Z (A.6 point 5, `bench/09/partD/05-rollback.txt`, `06-rollforward.txt`) |
+
+### Findings for other briefs
+
+1. **NeMo-Speech.cpp has a server mode.** Task 04 recorded that it had none.
+   `deploy/stt-nemo-speech.service` runs `nemo-speech serve` on
+   `127.0.0.1:18801` and reached `/health` 200 in **2 s**, twice, with no edit
+   to the unit. Task 04's conclusion should be corrected where it is quoted.
+2. **The gateway's `partial` frames are incremental in this runtime**, not
+   cumulative as the contract writes them; the accumulator lives in
+   `stt.py`. Recorded in Part C's "Differences from the brief and the
+   contract"; anything reading the contract for a future consumer needs the
+   accumulator too.
+3. **The voice token was written in clear text to `brain.log`**, once per
+   handshake, because uvicorn logs the WebSocket request line through the
+   *error* logger with the path (query string included) as a `%s` **arg**.
+   Fixed on disk (`mask_secrets`, `TokenMaskingFilter`, `install_token_masking`
+   in `app.py`, filters on both the loggers and their handlers because
+   `uvicorn.Config.__init__` runs its own `dictConfig`), **not yet in the
+   running process** — it starts at the next brain restart, and the historical
+   log still holds the token. Any brief that ships a token over a query string
+   inherits this.
+4. **`/robot` is open on the LAN.** `BRAIN_TOKEN` is empty and an unset token
+   means "accept every connection", so a bare `websockets.connect` to
+   `ws://10.0.0.42:18792/robot` gets the live body socket and its converge
+   frames. Left open deliberately: the robot's `REACHYD_TOKEN` is also empty,
+   so both sides must be set in one step. `/v1/realtime` **is** authenticated
+   (no token and a wrong token are both HTTP 403 — `close(4401)` before
+   `accept()`, which contract ambiguity 2 predicted).
+5. **10.0.0.42 versus 10.0.0.44 is a 27× latency difference from the robot.**
+   Wired `enP7s7` **3.286 ms** p50, Wi-Fi `wlP9s9` **88.470 ms** p50, both
+   measured from `pollen@10.0.0.43` with `ping -c 5`. Every brief that names
+   a GX10 address should name **10.0.0.42**; `overrides.env` had staged `.44`
+   and Part D changed it.
+6. **The Pi app does not restart with the daemon.** `deploy_to_robot_mac.sh`
+   ends by restarting `reachy-mini-daemon`, which tears the app down and does
+   **not** bring it back (`/api/apps/startup-app` → `{"startup_app": null}`).
+   The app must be relaunched from the Reachy Mini Control app, or with
+   `POST /api/apps/start-app/rrrobot` — a state change, so it needs Ryan.
+   Any brief that deploys must budget for this step.
+7. **`[thinking]` and a leading `SAY:` reach the speaker.** Closed on the brain
+   side by the cue pass (a closed, enumerated set of bare cues; `SAY:` only at
+   the reply's head; every *other* bracketed word is a deliberate free-form
+   voice cue and is left alone), recorded as `ledger` rows with
+   `source='gateway'`, `{"event": "stripped_cues", …}`. **Zero such rows in
+   Part D's nine turns**, so the placeholder prompts did not emit one this
+   time; the real fix is prompt-side and needs Ryan's persona files.
+8. **The delay is the TTS engine's in-turn first-audio latency, not the brain**
+   (D.7, sentence 1). Tier A's TTFT on a warm prefix is 0.245 s — 3× better
+   than the chain reference and better than task 08's 0.558 s.
+9. **The skipping is the TTS container below real time while Tier A shares the
+   GPU** (D.7, sentence 2): 109 ms/char loaded against 56 ms/char idle, RTF
+   ≈ 1.4–2.4 against 0.6–0.9. Decision 17's `chunk_size: 4` is still the
+   configuration in service, and task 06 Part C's warning about it is now an
+   observation on the robot.
+10. **A trailing `system` message is fatal on Tier A.** `system_context` from
+    `chat.send`, which `docs/contracts/body-protocol-v1.md:136` mandates, is
+    appended by `engine.py:562-564` and Qwen3's chat template rejects it —
+    HTTP 400, "System message must be at the beginning" (D.5). It costs a whole
+    turn every time the user barges in, and it cost two here.
+11. **A cold prefix costs 6.6 s on the first turn after a brain restart.**
+    `cached 0` on turn 1 against `cached 14112` on every turn after it. Any
+    brief that restarts the brain in front of a user should warm the prefix
+    first.
+12. **The gateway records nothing per turn beyond three log lines.**
+    `VoiceSession.marks` is written and never read; there is no per-turn record
+    in the store, and the brief's own "first audio sent, last audio sent" could
+    not be answered from the GX10 at all. Every timing above that involves
+    audio came from the *robot's* journal.
+13. **The Pi opens a second `/v1/realtime` socket per reply**, and the gateway
+    opens a full NeMo STT session for each one and never uses it — nine wasted
+    sessions in three minutes.
+14. **The robot's `/audio/events` debug endpoint is not an audio-event
+    endpoint.** It tails the ambient forwarder's heartbeat file, retired in v2,
+    stale since 2026-07-15. `bench/07/partB/endpoints.md` describes it
+    correctly; anything planning to use it for playback telemetry cannot.
+15. **A stale `.env` silently re-homes the robot to another brain, and one was
+    listening.** The rollback restored `REACHYD_URL=ws://10.0.0.6:18792/robot`,
+    and **10.0.0.6 is up and serving `/robot`**: the Pi opened the body socket
+    to it 7 s after launch and logged `BrainTransport connected` /
+    `Brain (reachyd) connected`, so for ~90 s the robot's body belonged to a
+    *different* brain on this LAN — accepted **with no credential asked for on
+    either end**, because `/robot` has no token (finding 4). The `.env` is the
+    only thing deciding which brain owns this robot and there is no identity
+    check on either side. `bench/09/partD/05-rollback.txt` §5f.
+16. **The robot is still wired to 10.0.0.6 for wide-face detection.**
+    `FACE_WIDE_SERVICE_URL=http://10.0.0.6:18791/faces.json` with
+    `FACE_WIDE_SERVICE_TOKEN` set and `ENABLE_FACE_TRACKING=true`; the
+    overrides deliberately do not touch it (like `AMBIENT_WS_URL`), so it
+    survives every deploy, and after the roll-forward the Pi logged
+    `WideFaceClient started (url=http://10.0.0.6:18791/faces.json, 4.0 Hz)`.
+    10.0.0.6 answers, so this is not an error state — it is a second live
+    dependency on the pre-Hexapod host that the rewrite has not yet taken
+    over, and it polls at 4 Hz. `bench/09/partD/06-rollforward.txt` §6f.
+17. **`make robot-rollback` cannot yet be trusted to leave the app running.**
+    Its new start-app POST fires ~1 s after `systemctl restart` returns, and
+    the daemon's HTTP server needs ~12 s, so it returned **HTTP 000** on its
+    first real run. Recorded, not fixed. Follow-up 7.
+
+### Follow-ups
+
+1. **Emit `VoiceSession.marks`.** One `ledger` row per turn, `source='gateway'`,
+   with the eight marks it already collects plus the PCM byte count — that
+   alone would have made this whole part a SQL query instead of a journal
+   archaeology exercise. It needs no schema change (`ledger` is `source` +
+   `json`, the same door the cue record went through).
+2. **Fix the trailing system message** (finding 10): merge `system_context`
+   into the leading system message, or send it as a `user` turn. Add a test
+   that submits a `chat.send` carrying `system_context` against live Tier A —
+   the existing tests use a stub and never saw this.
+3. **CLOSED. The rollback has a real transcript** (07:26–07:35Z) and it exposed
+   a defect the dry run could not: a rollback that only restarts the daemon
+   leaves the robot with **no app running**, because the daemon starts none of
+   its own. `robot_rollback.py` gained `start_app_cmd` and `--skip-start-app`
+   for it. The write-up is **A.6 point 5**; Part A.4's "deferred to Part D" and
+   the review pass's "still open" item both point there now. What the run left
+   open is follow-up 7 below (the start-app POST races the daemon).
+4. **Set `BRAIN_TOKEN` and the robot's `REACHYD_TOKEN` to the same value in one
+   step** (finding 4), and **restart the brain** to activate the token mask
+   (finding 3) — one restart can carry both, and the scrub command for the
+   historical log is in the token-masking section above.
+5. **Decide what to do about the shared GPU during a reply.** The 6.1 rule that
+   ambient consumers yield during a spoken reply does not help here: there were
+   no ambient consumers, and the thing competing with the TTS container was
+   Tier A decoding the same sentence. The levers are the TTS chunk size
+   (task 06 Part C: "small chunks buy first audio and spend robustness, and
+   this box has no headroom to spend"), a reply-length budget, or scheduling
+   the two engines against each other.
+6. **The tenth turn.** Nine were spoken. If ten matter, the two Tier A refusals
+   should be re-run after follow-up 2 and the count re-taken.
+7. **Make `robot_rollback.py`'s start-app POST wait for the daemon**
+   (finding 17). It fires ~1 s after `systemctl restart reachy-mini-daemon`
+   returns; the daemon's HTTP API was measured ~12 s behind that, so the POST
+   came back `HTTP 000` and the app stayed down until a second POST was issued
+   by hand at +41 s. Fix: poll `/api/daemon/status` (or
+   `/api/apps/current-app-status`) until it answers, with a bounded deadline,
+   before posting. Until then, `make robot-rollback` must be followed by
+   `curl -s http://<robot>:8000/api/apps/current-app-status` and a re-POST if
+   it is `null` — which is what `body/deploy/README.md` "Restarts" now says.
+   The same race will bite `robot_deploy.py` the day a start-app step is added
+   there; it has none today, which is why `04-start-app.txt`'s POST is a
+   hand-issued step in the record rather than part of the tool.
+   `bench/09/partD/05-rollback.txt` §5c and its follow-up 1.
+8. **Emit a per-turn gateway record so the next Part D is a SQL query**
+   (findings 12 and 13, follow-up 1) — and while that is being written, drop
+   the unused NeMo STT session the gateway opens for every Pi TTS socket.
+
+## Pre-commit gate
+
+Run on `gx10-1`, 2026-09-06, on the tree exactly as it is being committed.
+Nothing was restarted, no engine flag was touched, and no measurement above
+was changed by it — this section only records that the gate was run.
+
+**Tests and lint.**
+
+```
+$ make test
+303 passed, 2 warnings in 16.07s
+$ make lint
+All checks passed!
+```
+
+303 is the number the token-masking pass left (273 → 286 → 303) and it is
+reproduced here unchanged.
+
+**Units.** `systemd-analyze --user verify` is silent (rc 0) on both
+`deploy/brain.service` and `deploy/stt-nemo-speech.service`. All five units
+are `active`/`running` with `NRestarts=0` and **none was restarted for this
+pass**:
+
+```
+brain.service            active running   since 2026-09-06 06:14:10 UTC
+stt-nemo-speech.service  active running   since 2026-09-06 05:57:07 UTC
+tier-a-vllm.service      active running   since 2026-09-06 05:51:50 UTC
+tier-b-vllm.service      active running   since 2026-09-06 05:54:53 UTC
+tts-qwen3-vc.service     active running   since 2026-09-06 05:56:31 UTC
+```
+
+**What is on disk but not yet in the running process.** The brain's
+`ActiveEnterTimestamp` is **06:14:10Z**, which is *before* both later passes,
+so the running `brain.service` still carries the code Part D measured:
+
+* **the token mask** (`mask_secrets`, `TokenMaskingFilter`,
+  `install_token_masking` in `brain/src/brain/app.py`) is on disk and takes
+  effect at the **next brain restart**; until then `~/.local/state/hexapod/log/`
+  `brain.log` keeps writing the voice token in clear, and the historical file
+  still holds it. The scrub command is in "Token masking (pre-restart fix)".
+* **the rollback's start-app step** (`start_app_cmd`, `--skip-start-app` in
+  `body/deploy/robot_rollback.py`) is on disk and already ran once for real —
+  it is a script, not a service, so it has no restart to wait for.
+
+Follow-up 4 still stands: one brain restart activates the mask, and the same
+restart is where `BRAIN_TOKEN` should be set.
+
+**Secrets.** The commit candidate set — `git ls-files` plus
+`git ls-files --others --exclude-standard`, **2,691 files** — was re-swept for
+**every value** in `body/env/robot.env` (39 keys) and
+`~/.config/hexapod/brain.env` (22 keys). No value was printed at any point;
+only counts were taken.
+
+| | |
+|---|---|
+| `CORTEX_AUTH_TOKEN` (43 chars) | **0 hits** |
+| `FACE_WIDE_SERVICE_TOKEN` (48 chars) | **0 hits** |
+| `BRAIN_VOICE_TOKEN` (43 chars, `~/.config/hexapod/brain.env`) | **0 hits** |
+| `REACHYD_TOKEN`, `BRAIN_TOKEN` | empty on both sides; nothing to leak |
+| `token=<20+ chars>` | 0 real hits (2 false positives: `words_per_token=WORDS_PER_TOKEN` in `bench/05/tts_feed.py` and `bench/06/tts_feed.py`, neither modified by this commit) |
+| `Bearer <20+ chars>`, `hf_*`, `ghp_*`/`github_pat_*`, `sk-*`, `AKIA…`, PEM private-key headers | **0 hits** |
+| agent-id UUIDs, `/tmp/claude…`, scratchpad paths | **0 hits** in this task's files. The 48 UUID-shaped strings elsewhere are GPU and machine UUIDs in `bench/01`–`bench/03`, untouched by this commit; the one "scratchpad" string in this file is the review pass's own record of the path it scrubbed, written as a redacted shape |
+| `subagent` / "Claude session" chatter | none in this task's files. The `subagent` hits are RRRobot's own session-type vocabulary (`bootstrap.py`, `docs/rules/brain-core.md`) and this file's record of that finding |
+
+The non-secret values that *do* appear are the ones the record is made of: the
+two robot URLs, the wide-face URL (finding 16), the EOU model path, the store
+and prompts paths, and the tier URLs. All are in the masked-diff tables and the
+bench transcripts by design; the masking rule covers `KEY|TOKEN|SECRET|PASSWORD`
+and every such key rendered as `<masked:N chars>`.
+
+`git check-ignore -v` confirms all six, unchanged: `body/env/robot.env`
+(`.gitignore:21`), `body/env/merged.env` (22), `body/env/history/` (23),
+`body/env/wheels/` (24), `deploy/brain.env` (31),
+`deploy/tts-qwen3-vc/speakers/*.pt` (34).

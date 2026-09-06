@@ -1,0 +1,406 @@
+# Task 09 Part D step 4: verification from the GX10's own logs and sockets.
+# host: gx10-1   date: 2026-09-06T06:23:16Z
+# Log: ~/.local/state/hexapod/log/brain.log (deploy/brain.service StandardOutput).
+#
+# MASKING. Every ?token= in a quoted log line below is rewritten to
+#   ?token=<masked>  by  sed -E 's/\?token=[A-Za-z0-9_.:@+~-]+/?token=<masked>/g'
+# See FINDING 1 at the bottom: the raw log file does NOT mask it.
+
+################################################################
+# THE HEADLINE: the Pi has NOT connected. The app is not running,
+# and this session is not permitted to start it. Everything else
+# the deploy had to get right is verified correct below.
+################################################################
+
+## 4a. The robot's app state after the deploy
+
+$ curl -s http://10.0.0.43:8000/api/apps/current-app-status
+null                       # 06:16:58Z, and at every 5-6 s poll to 06:22:17Z
+
+Before the deploy it was:
+  {"info":{"name":"rrrobot","source_kind":"installed",...},"state":"error",
+   "error":"... RuntimeError: Audio subprocess error before ready:
+            TimeoutError: timed out during opening handshake ..."}
+
+So the app went from **error** to **absent**, not from error to running.
+It was NOT running before this deploy either: it had died on exactly the
+handshake this deploy repoints (CORTEX_WS_URL at the Mac mini, 10.0.0.26).
+
+Why absent: the deploy's last step is
+  ssh pollen@10.0.0.43 'sudo -n systemctl restart reachy-mini-daemon'
+which tears down the daemon and with it whatever app it was holding, and the
+daemon does not bring one back on its own:
+
+$ curl -s http://10.0.0.43:8000/api/apps/startup-app
+{"startup_app":null}        <- no auto-start app is configured
+$ curl -s http://10.0.0.43:8000/api/daemon/robot-app-lock-status
+{"state":"free","holder_name":null}   <- free: nothing is holding the robot
+$ ssh pollen@10.0.0.43 systemctl is-active reachy-mini-daemon
+active     ActiveEnterTimestamp=Sun 2026-09-06 07:16:48 BST  NRestarts=0
+  (07:16:48 BST = 06:16:48 UTC: the deploy's own restart, and it is healthy --
+   /api/daemon/status reports state "running", backend ready, control loop
+   ~49.7 Hz, nb_error 0.)
+
+This is the documented end of the procedure, not a fault. Both
+deploy_to_robot_mac.sh and body/deploy/robot_deploy.py finish by printing:
+
+  Done. (Re)launch RRRobot from the Reachy Mini Control app to pick up
+  the new code -- pip swapped the files on disk, but a running process
+  keeps the old code in memory (RRRobot README, deploy section).
+
+and body/deploy/README.md says the same in as many words: "Restarting the
+daemon is not the same as restarting the app." The app relaunch is the one
+step of Part D that is Ryan's, at the robot.
+
+The daemon does expose POST /api/apps/start-app/rrrobot, and it was tried:
+this session's permission classifier REFUSED the call (it is a state change
+on the robot), and per the working agreement it was not worked around. The
+relaunch is therefore left to Ryan from the Reachy Mini Control app.
+
+## 4b. Diagnosis: it is not the token, not the URL, not the host
+
+Step 4's three candidates are each ruled out on evidence, so that when the
+app is relaunched there is nothing left to fix:
+
+TOKEN. The gateway's token is the robot's own CORTEX_AUTH_TOKEN, copied into
+  ~/.config/hexapod/brain.env as BRAIN_VOICE_TOKEN in Part C. The pull at
+  06:15:46Z is byte-identical to the 04:41:10Z pull (cmp exit 0), so the
+  robot's token did not change under it, and the deploy carried it through
+  untouched (it is not one of the three overridden keys). A REAL-token
+  handshake against the new listener opens; no token and a wrong token are
+  both HTTP 403. Proven in 4c.
+URL. Read back off the robot after the write (4d of 02-deploy.txt):
+  REACHYD_URL=ws://10.0.0.42:18792/robot, CORTEX_WS_URL=ws://10.0.0.42:18800
+  /v1/realtime, and the robot's .env sha256 equals body/env/merged.env's.
+HOST. 10.0.0.42 answers /health on both ports FROM THE ROBOT (step 1), and
+  the brain has a listening socket on it (4e).
+
+There was therefore no config to fix, and nothing further was changed after
+the deploy. body/deploy has no env-only push either way: robot_deploy.py's
+only non-robot mode is --build-only (build a wheel, do not contact the Pi);
+the env half can be pushed alone ONLY by robot_rollback.py --env-only, which
+restores the SECOND-NEWEST history entry and is a rollback, not a re-push.
+Re-running `make robot-deploy` is the supported way to rewrite the .env,
+and it would also rebuild and reinstall the wheel.
+## 4c. The new listeners serve /robot and /v1/realtime -- proven from the GX10
+
+The Pi cannot prove this while its app is down, so it was proven from this
+box against the address the Pi will dial. GX10-side only: the robot was not
+contacted and was not made to act. The token came from the environment out
+of ~/.config/hexapod/brain.env and is never printed.
+
+$ uv run --with websockets python bench/09/partD/probe42.py    # 2026-09-06T06:22:35Z
+[06:22:35] connect ws://10.0.0.42:18792/robot  (no token: BRAIN_TOKEN is empty)
+[06:22:35]   open. converge frames pushed by the brain at connect:
+[06:22:35]     1. {"type": "mute", "muted": false}
+[06:22:35]     2. {"type": "beeps", "enabled": true}
+[06:22:36]   2 converge frame(s) received, then the socket went quiet.
+
+[06:22:36] ws://10.0.0.42:18800/v1/realtime                       [no token]   -> HTTP 403
+[06:22:36] ws://10.0.0.42:18800/v1/realtime?token=not-the-token    [BAD token]  -> HTTP 403
+[06:22:36] ws://10.0.0.42:18800/v1/realtime?token=<masked>         [REAL token] -> OPEN
+[06:22:38]   (no unsolicited frame; the gateway waits for audio)
+
+TWO converge frames, not four, and that is correct. ConvergeState.frames()
+(brain/src/brain/body/server.py:85-105) always sends mute and beeps with
+defaults, and sends mood and rest only when the store's state table has a
+row for them -- contract 2.1's rule. This store has neither yet (the mood
+row is also dropped when older than 35 minutes), so the connect push is
+mute + beeps. When perception and the rest loop write state, rest and mood
+join it with no code change.
+
+What the brain logged for that probe (token masked by this file, NOT by the
+log -- see FINDING 1):
+
+  INFO:     10.0.0.42:56834 - "WebSocket /robot" [accepted]
+  INFO:     connection open
+  2026-09-06 06:22:35,191 INFO    brain.body.server: robot robot-3ed7682f connected to session reachy
+  2026-09-06 06:22:36,694 INFO    brain.body.server: robot robot-3ed7682f disconnected from session reachy
+  INFO:     10.0.0.42:55094 - "WebSocket /v1/realtime" 403
+  INFO:     connection rejected (403 Forbidden)
+  INFO:     10.0.0.42:55108 - "WebSocket /v1/realtime?token=<masked>" 403
+  INFO:     connection rejected (403 Forbidden)
+  INFO:     10.0.0.42:55110 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+  INFO:     connection open
+  2026-09-06 06:22:36,773 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+  2026-09-06 06:22:36,776 INFO    brain.gateway_voice.stt: voice: STT session 1 open on ws://127.0.0.1:18801/v1/realtime
+  2026-09-06 06:22:38,698 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+
+
+
+## 4d. Sockets: ss -tn
+
+$ ss -ltn | grep -E '18792|18800'      # 2026-09-06T06:25:28Z
+  LISTEN 0      2048                                  10.0.0.44:18792      0.0.0.0:*          
+  LISTEN 0      2048                                  10.0.0.44:18800      0.0.0.0:*          
+  LISTEN 0      2048                                  127.0.0.1:18792      0.0.0.0:*          
+  LISTEN 0      2048                                  127.0.0.1:18800      0.0.0.0:*          
+  LISTEN 0      2048                                  10.0.0.42:18800      0.0.0.0:*          
+  LISTEN 0      2048                                  10.0.0.42:18792      0.0.0.0:*          
+
+  Six listeners: 127.0.0.1, 10.0.0.44 and 10.0.0.42, on 18792 and 18800.
+
+$ ss -tn | grep -E '18792|18800'
+  (no rows)
+
+  NO ESTABLISHED CONNECTION FROM 10.0.0.43. This is the missing half of the
+  verification and it is missing for one reason: the Pi app is not running
+  (4a). The probe's own connections in 4c were opened and closed inside
+  three seconds and are long gone from this table.
+
+  For contrast, the same command during the probe would have shown two rows
+  from 10.0.0.42:56834 and :55110 -- the brain's own loopback-ish LAN
+  address, since a GX10-to-GX10 connection over 10.0.0.42 has 10.0.0.42 on
+  both ends.
+
+## 4e. The app status JSON, in full
+
+$ curl -s http://10.0.0.43:8000/api/apps/current-app-status     # before, 06:15:39Z
+  {
+      "info": {
+          "name": "rrrobot",
+          "source_kind": "installed",
+          "description": "",
+          "url": null,
+          "extra": {}
+      },
+      "state": "error",
+      "error": "Process exited with code 1\n  File \"/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/audio_bridge.py\", line 353, in _attempt\n    await self._wait_ready()\n  File \"/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/audio_bridge.py\", line 390, in _wait_ready\n    raise RuntimeError(f\"Audio subprocess error before ready: {evt.error}\")\nRuntimeError: Audio subprocess error before ready: TimeoutError: timed out during opening handshake\nException ignored in: <function MediaManager.__del__ at 0x7f97b7be20>\nTraceback (most recent call last):\n  File \"/venvs/apps_venv/lib/python3.12/site-packages/reachy_mini/media/media_manager.py\", line 194, in __del__\n  File \"/venvs/apps_venv/lib/python3.12/site-packages/reachy_mini/media/media_manager.py\", line 182, in close\nAttributeError: '_CalibCamera' object has no attribute 'close'"
+  }
+
+$ curl -s http://10.0.0.43:8000/api/apps/current-app-status     # after, 2026-09-06T06:25:28Z
+  null
+
+$ curl -s http://10.0.0.43:8000/api/daemon/status | head -c 400
+  {"type":"daemon_status","robot_name":"reachy_mini","state":"running","wireless_version":true,"desktop_app_daemon":false,"simulation_enabled":false,"mockup_sim_enabled":false,"no_media":true,"media_released":false,"camera_specs_name":"","backend_status":{"ready":true,"motor_control_mode":"disabled","last_alive":1788675928.698683,"control_loop_stats":{"mean_control_loop_frequency":49.644350268743736
+
+  The daemon is up and healthy; there is simply no app in it.
+
+## 4f. INCIDENT: a second, unintended `make robot-deploy` at 06:23Z
+
+Recorded here because a thing that happened to the robot has to be on the
+record whether or not it was intended (CLAUDE.md: "Failures are recorded the
+same way as successes").
+
+WHAT HAPPENED. The line above was written into this file by a shell `echo`
+inside DOUBLE quotes, and it contained `make robot-deploy` in BACKTICKS. Bash
+does command substitution inside double quotes, so the backticks were not
+quoting -- they RAN the target. A second full deploy therefore started at
+2026-09-06T06:23Z, unasked.
+
+WHERE IT STOPPED. At the confirmation. `_common.confirm` refuses when stdin
+is not a terminal and --yes was not given, and the block's stdin was not a
+terminal:
+
+    ERROR: Write this .env to pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env
+      and restart the daemon?
+      stdin is not a terminal and --yes was not given; refusing.
+    make: *** [Makefile:63: robot-deploy] Error 1
+
+That refusal is `robot_deploy.py`'s own safety and it held: it fires BEFORE
+the merged file is written locally, before the scp, before the chmod and
+before the daemon restart.
+
+WHAT IT DID CHANGE, VERIFIED AFTERWARDS:
+  * RRRobot's pyproject.toml version 0.2.557 -> 0.2.558 (the script's own
+    patch bump; RRRobot's tree is now dirty in that one line, uncommitted).
+  * A wheel was rebuilt from the same commit eeebaf7a2640... and reinstalled
+    on the robot: `pip show rrrobot` is now **0.2.558**, sha256
+    65d07572fc9bd6da268ea8a0404b7d6e08a0802a5ea7fba7a1d55f9e196818cc.
+    The only difference from 0.2.557 is the version string -- same source,
+    same commit, and 0.2.557 was itself only a version bump over 0.2.556.
+  * The rollback wheel store pruned to the last two, so
+    rrrobot-0.2.556-py3-none-any.whl (the pre-Part-D wheel) was DELETED and
+    the store now holds 0.2.557 and 0.2.558. Rollback would land on 0.2.557,
+    which is the same code as 0.2.556; nothing recoverable was lost, and
+    `body/env/history/` (the .env side) is untouched and complete.
+  * The idempotent side effects ran again and were all no-ops or
+    re-applications of the same fixed configuration: motor PID (the daemon
+    venv's antennas were already patched by the first deploy, so this pass
+    reported no-op), CAP_SYS_NICE, the camera override (unchanged), Coral.
+
+WHAT IT DID NOT CHANGE, VERIFIED AFTERWARDS:
+  * The robot's .env. sha256 is still
+    24c185aa8df674bfe3cd328623a4abd473eae480e4a018b66fcc04847fc03e54,
+    identical to body/env/merged.env and to what the 06:16Z deploy wrote,
+    mtime still 07:16 BST. No new `-deploy.env` was added to the history.
+  * The daemon. `ActiveEnterTimestamp` is still Sun 2026-09-06 07:16:48 BST
+    (the FIRST deploy's restart) and NRestarts=0, so it was not restarted a
+    second time.
+  * The app. It was already absent, so nothing was interrupted, and no
+    reachy-mini app was started or stopped by this.
+
+NET EFFECT ON THE ROBOT: the installed version string reads 0.2.558 instead
+of 0.2.557. Everything Part D set out to change is exactly as the 06:16:26Z
+deploy left it. No rollback was run (Phase 1 forbids it) and none is needed.
+
+The accidental run's full stdout is kept verbatim below rather than deleted.
+
+--- BEGIN the unintended run's stdout (2026-09-06T06:23Z) ---
+python3 body/deploy/robot_deploy.py
+==> Preflight
+    RRRobot     /home/ryan/Repos/RRRobot/robot
+    commit      eeebaf7a264073e481499570624b155f3f9b9a63  (DIRTY WORKING TREE)
+    pulled env  body/env/robot.env (39 keys)
+    target      pollen@10.0.0.43:/venvs/apps_venv
+    ssh key     /home/ryan/.ssh/id_ed25519
+==> Running RRRobot's deploy_to_robot_mac.sh (it builds the wheel and bumps the patch version in RRRobot's pyproject.toml)
+  $ /home/ryan/Repos/RRRobot/robot/deploy_to_robot_mac.sh -RobotHost 10.0.0.43 -RobotUser pollen -AppsVenv /venvs/apps_venv -SshKey /home/ryan/.ssh/id_ed25519 -SkipEnv -SkipDaemonRestart -AntennaPid 100,0,20 -StewartPid 300,0,0 -BodyPid 200,0,0 -CameraMode R2304x1296at30fps
+==> Using Python: /usr/bin/python3
+==> Target robot: pollen@10.0.0.43  (key: /home/ryan/.ssh/id_ed25519)
+==> Lint gate: syntax + undefined-name check on src/rrrobot
+==> Lint gate: pyflakes unavailable — syntax-only (run '/usr/bin/python3 -m pip install pyflakes' for the full gate)
+==> Cleaning stale build artifacts
+==> Bumping patch version in pyproject.toml
+    New version: 0.2.558
+==> Building wheel from /home/ryan/Repos/RRRobot/robot
+Processing /home/ryan/Repos/RRRobot/robot
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: rrrobot
+  Building wheel for rrrobot (pyproject.toml): started
+  Building wheel for rrrobot (pyproject.toml): finished with status 'done'
+  Created wheel for rrrobot: filename=rrrobot-0.2.558-py3-none-any.whl size=3241557 sha256=65d07572fc9bd6da268ea8a0404b7d6e08a0802a5ea7fba7a1d55f9e196818cc
+  Stored in directory: /tmp/pip-ephem-wheel-cache-n202i_7m/wheels/44/55/45/0ea545cb9a29dbdbaab5c6d14bd65d12b5eca9831aa6547457
+Successfully built rrrobot
+    Built rrrobot-0.2.558-py3-none-any.whl
+==> Uploading to pollen@10.0.0.43:/tmp/rrrobot-0.2.558-py3-none-any.whl
+==> Installing into /venvs/apps_venv (flags: --force-reinstall --no-deps)
+Looking in indexes: https://pypi.org/simple, https://www.piwheels.org/simple
+Processing /tmp/rrrobot-0.2.558-py3-none-any.whl
+Installing collected packages: rrrobot
+  Attempting uninstall: rrrobot
+    Found existing installation: rrrobot 0.2.557
+    Uninstalling rrrobot-0.2.557:
+      Successfully uninstalled rrrobot-0.2.557
+Successfully installed rrrobot-0.2.558
+==> Verifying entry point
+reachy_mini_apps: ['rrrobot']
+==> No local EOU model at /home/ryan/.cache/livekit-eou, skipping
+    Download with: huggingface-cli download livekit/turn-detector --local-dir /home/ryan/.cache/livekit-eou
+==> Uploading motor PID patcher
+==> Patching motor PID (antenna=100,0,20 stewart=300,0,0 body=200,0,0)
+-- /venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml
+[no-op] /venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml: all motor PIDs already at target
+-- /venvs/apps_venv/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml
+[no-op] /venvs/apps_venv/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml: all motor PIDs already at target
+    The daemon caches PID values at startup — it is restarted at the
+    end of this deploy (unless -SkipDaemonRestart) to apply them.
+==> Granting CAP_SYS_NICE to /venvs/apps_venv python (soft-realtime tick thread)
+    applied: /home/pollen/.local/share/uv/python/cpython-3.12.12-linux-aarch64-gnu/bin/python3.12 cap_sys_nice=eip
+==> Deploying camera-resolution override (mode: R2304x1296at30fps)
+    unchanged: /opt/reachy_overrides/daemon_main.py
+    unchanged: /opt/reachy_overrides/daemon_launcher.sh
+    unchanged: /etc/systemd/system/reachy-mini-daemon.service.d/override.conf
+    no changes; daemon left running
+==> Deploying Coral Edge-TPU runtime + coral-venv
+    libedgetpu1-std 16.0tf2.19.1-1.trixie already installed
+    coral-venv already provisioned (/home/pollen/coral-venv)
+    coral-venv python already has cap_sys_nice
+    Edge TPUs visible: [{'type': 'usb', 'path': '/sys/bus/usb/devices/1-1.2.2'}]
+    coral runtime OK
+==> Skipping .env sync (-SkipEnv)
+==> Skipping daemon restart (-SkipDaemonRestart)
+
+Done. (Re)launch RRRobot from the Reachy Mini Control app to pick up the new code.
+==> Stocking the rollback wheel store
+    stored body/env/wheels/rrrobot-0.2.558-py3-none-any.whl  sha256 65d07572fc9bd6da268ea8a0404b7d6e08a0802a5ea7fba7a1d55f9e196818cc
+    pruned rrrobot-0.2.556-py3-none-any.whl
+==> Merging body/env/overrides.env over the pulled .env
+    replaced in place: REACHYD_URL (line 14)
+    replaced in place: CORTEX_WS_URL (line 221)
+    replaced in place: AMBIENT_AUDIO_ENABLED (line 229)
+
+==> Masked diff: the robot's live .env -> what would be written
+  ~ AMBIENT_AUDIO_ENABLED: 'true' -> 'false'
+  ~ CORTEX_WS_URL: 'ws://10.0.0.26:18800/v1/realtime' -> 'ws://10.0.0.42:18800/v1/realtime'
+  ~ REACHYD_URL: 'ws://10.0.0.6:18792/robot' -> 'ws://10.0.0.42:18792/robot'
+
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'ls -d /venvs/apps_venv/lib/python3.* 2>/dev/null | head -n1'
+--- END the unintended run's stdout (it stopped at the refusal above) ---
+
+## FINDINGS
+
+FINDING 1 (secrets). **`~/.local/state/hexapod/log/brain.log` records the
+voice token in clear text.** uvicorn's access logger writes the request line
+verbatim, and the Pi's (and every probe's) token travels in the query string
+because the voice contract's second auth form is `?token=`:
+
+    INFO:     <ip>:<port> - "WebSocket /v1/realtime?token=<THE REAL TOKEN>" [accepted]
+
+This is pre-existing -- it has been happening since Part C's first handshake
+at 05:15Z, and it is the brain's log, not the deploy tooling's, so
+`body/deploy`'s masking rule never covered it. Two consequences:
+
+  * ANY QUOTE FROM THIS LOG MUST BE MASKED BY HAND before it lands in
+    `bench/` or `docs/results/`. Every log line in this file was passed
+    through `sed -E 's/\?token=[A-Za-z0-9_.:@+~-]+/?token=<masked>/g'`
+    first. `tail`-ing the log into a results file unfiltered would publish
+    the robot's CORTEX_AUTH_TOKEN.
+  * The file itself is `-rw-rw-r--` under `~/.local/state`, outside the
+    repository and not committed, so nothing has leaked into git. It is a
+    hygiene problem and a foot-gun, not a breach.
+
+  The fix is not made here (Phase 1 is deploy and verify): it belongs with
+  the gateway, either by preferring the `Authorization: Bearer` form the
+  contract lists first, or by installing a uvicorn access-log filter that
+  redacts the query string. Recorded for the follow-up list.
+
+  FIXED ON DISK 2026-09-06, TAKES EFFECT AT THE NEXT BRAIN RESTART. The
+  running brain.service was NOT restarted (Ryan was about to speak to the
+  robot) and keeps its current code in memory, so this log kept its old
+  behaviour for the rest of the session. The fix is
+  `brain.app.install_token_masking`: a logging filter that rewrites
+  `token=<value>` -> `token=<masked>` (and `Bearer <value>`) in every record's
+  message and args, installed on `uvicorn.error` -- the logger that actually
+  prints the WebSocket line, which is why `access_log=False` never covered it
+  -- as well as `uvicorn.access`, `uvicorn`, `websockets` and the root
+  handlers. `make test` 286 -> 303, `make lint` clean; see
+  `docs/results/09-voice-gateway-and-robot-deploy.md`, "Token masking
+  (pre-restart fix)".
+
+  This file did not rewrite the historical log: it is outside the repo and had
+  an open fd being written to at the time. Ryan can scrub it when the brain is
+  not writing to it with
+
+    sed -i 's/token=[^ &"]*/token=<masked>/g' ~/.local/state/hexapod/log/brain.log
+
+FINDING 2 (unchanged from Part C, restated because Part D widened it).
+**`/robot` still has no token, and it is now open on a THIRD address.**
+`BRAIN_TOKEN` is empty, so `brain/body/server.py` accepts every connection;
+the probe in 4c opened `ws://10.0.0.42:18792/robot` with no credential at all
+and was handed the live body socket and its converge frames. Part C's
+follow-up 2 says the pair has to be set in one step -- a value in
+`~/.config/hexapod/brain.env` and the same value as `REACHYD_TOKEN` in the
+robot's `.env` -- because the robot's own `REACHYD_TOKEN` is empty and
+setting only one side locks the Pi out. That step was NOT taken here: Part D
+Phase 1's remit is the deploy and its verification, and doing it now would
+have needed a second `.env` write to the robot. It is a home LAN. Still open.
+
+FINDING 3 (housekeeping). RRRobot's working tree is dirty: `robot/pyproject.toml`
+version 0.2.556 -> 0.2.558 across the two runs of the deploy script. That is
+the script's own documented patch bump (inventory #1), it is in the RRRobot
+checkout and not in this repo, and nothing was committed in either repo.
+
+FINDING 4 (rollback store). `body/env/wheels/` now holds 0.2.557 and 0.2.558;
+0.2.556 was pruned by the second run (KEEP_WHEELS=2). All three are the same
+source at commit eeebaf7a2640..., differing only in the version string, so
+`make robot-rollback --wheel-only` still restores the same code. The `.env`
+side of the store is complete and untouched: two pulls and one deploy entry.
+
+## WHAT IS LEFT FOR PART D PHASE 2
+
+1. Ryan launches RRRobot from the Reachy Mini Control app (or
+   `POST http://10.0.0.43:8000/api/apps/start-app/rrrobot`, which needs a
+   permission this session does not have).
+2. Then re-run this file's checks: `current-app-status` should read
+   `running` with a null error; `ss -tn` should show two ESTABLISHED rows
+   from 10.0.0.43 to :18792 and :18800; and the brain log should carry
+   `robot <id> connected to session reachy`, the converge push, and
+   `voice: socket open on session reachy` + `voice: STT session N open on
+   ws://127.0.0.1:18801/v1/realtime`.
+3. Only then, the ten spoken turns.
