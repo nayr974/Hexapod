@@ -60,35 +60,55 @@ DEFAULT_CAMERA_MAX_TOKENS = 220
 #: lossless enough"; the 640 px frame lands around 40-60 KB at it.
 DEFAULT_CAMERA_JPEG_QUALITY = 85
 
-#: `deep_think` has NO timeout in RRRobot (`docs/rules/tools.md` section 4,
-#: T3) and the brief asks for one: "deadline from a knob
-#: (BRAIN_DEEP_THINK_DEADLINE_S)".
+#: `deep_think`'s three numbers, all re-derived by the 6.1 additions of
+#: 2026-09-06. The planning session's decision, verbatim:
 #:
-#: **Both of these are bounded by something outside this module: the run
-#: engine's 120 s inactivity watchdog** (`brain/turn/engine.py:128`,
-#: `STALL_TIMEOUT_S`, `REWRITE-PLAN.md` 6.1 as corrected). The watchdog is
-#: armed before the tool runs and re-armed only after
-#: (`engine.py:787-788`), so a tool that takes longer than 120 s aborts the
-#: run it belongs to. 90 s leaves room for the request that preceded the call.
+#:     "deep_think: the 120 s watchdog is the inactivity timer from 6.1, so
+#:     reasoning deltas must count as provider events; verify that and test
+#:     it. deep_think then gets its own wall cap as a knob, default 180 s, a
+#:     thinking budget knob default 1,200 tokens, and the spoken placeholder
+#:     from the rules before the call starts; when the cap is hit the model is
+#:     asked once, without thinking, to answer from what it has."
 #:
-#: And Tier A decodes at **10.5-10.8 tok/s** with thinking on
-#: (`bench/12/partC/02a-deep-think-calibration.txt`, two runs; task 10 and 11
-#: measured 6-11 tok/s for ordinary decode on this box), so 90 s is about 960
-#: tokens. That is the budget below -- and it is **smaller than one Qwen3
-#: thinking pass needs**: a small question took 1,683 completion tokens and
-#: 157 s to close `</think>` and produce a 307-character answer
-#: (`bench/12/partC/02b-deep-think-thinking-length.txt`). With
-#: `--reasoning-parser qwen3` on Tier A the reasoning goes to a separate
-#: field and `content` stays EMPTY until the model closes the tag, so a
-#: budget that runs out mid-reasoning is an empty answer by construction.
+#: **What changed under them.** Part C sized these against the run engine's
+#: 120 s watchdog, on the reading that it caps every tool. It does not: the
+#: watchdog is armed by the streaming paths and DISARMED in their `finally`,
+#: so before this change a tool ran with no watchdog at all and was bounded
+#: only by its own `Tool.timeout_s`. It is armed across tool execution now
+#: (`engine.py` `_tool_loop`), and a tool ticks it through `ctx.progress`, so
+#: the bound on `deep_think` is this wall cap and not 120 s. Both readings are
+#: recorded in `docs/results/12-brain-slice-3.md`, "deep_think (6.1 additions)".
 #:
-#: The consequence, recorded rather than hidden: **on this box `deep_think`
-#: as the brief specifies it does not fit inside a turn.** These defaults are
-#: the largest that fit under the watchdog; raising them past ~110 s buys
-#: nothing until the watchdog is addressed. See
-#: `docs/results/12-brain-slice-3.md` Part C.3 for the four ways out.
-DEFAULT_DEEP_THINK_DEADLINE_S = 90.0
-DEFAULT_DEEP_THINK_MAX_TOKENS = 960
+#: **The wall cap, 180 s.** The tool's own clock over the whole thinking
+#: stream. At the 10.5-10.8 tok/s Part C measured five times it buys about
+#: 1,900 tokens, which is more than `deep_think_max_tokens` below, so on a
+#: healthy box the budget ends the call and the cap never fires; the cap is
+#: for the box under load. `BRAIN_DEEP_THINK_DEADLINE_S` is still read as the
+#: source of this value, because that is the name a deployed `brain.env` has
+#: and "how long may deep_think take" is what it meant.
+DEFAULT_DEEP_THINK_WALL_S = 180.0
+
+#: **The thinking budget, 1,200 tokens.** vLLM's own `thinking_token_budget`,
+#: not a `max_tokens` standing in for one: verified on the wire against Tier A
+#: 2026-09-06 16:27:40Z -- `thinking_token_budget: 32` produced
+#: `reasoning_tokens: 31`, `</think>` closed for the model, `finish_reason:
+#: "stop"` and a 221-character answer
+#: (`bench/12/deep-think-6.1/00-reasoning-stream-probe.txt`). That is the whole
+#: of Part C's third finding undone: a budget that runs out mid-reasoning is
+#: no longer an empty answer, because the budget CLOSES the reasoning instead
+#: of truncating the reply. 1,200 is a little under the 1,683 thinking tokens
+#: one small question needed to close `</think>` on its own
+#: (`bench/12/partC/02b-deep-think-thinking-length.txt`), so a long thinker is
+#: cut and still answers, and a short one is never touched.
+DEFAULT_DEEP_THINK_THINKING_BUDGET = 1_200
+
+#: **The reply ceiling, 1,600 tokens**, up from 960. It has to cover the
+#: thinking budget AND the answer, because on vLLM they share `max_tokens`:
+#: 1,200 + 400 for the answer. 1,600 tokens at 10.7 tok/s is ~150 s, inside
+#: the 180 s wall cap. Part C's 960 was the largest that fitted under a 120 s
+#: bound that turned out not to exist, and it was smaller than one Qwen3
+#: thinking pass, which is why the tool returned `empty reasoning`.
+DEFAULT_DEEP_THINK_MAX_TOKENS = 1_600
 
 #: `web.py:21`, carried.
 DEFAULT_WEB_FETCH_TIMEOUT_S = 10.0
@@ -183,7 +203,13 @@ class ToolsConfig:
     camera_jpeg_quality: int = DEFAULT_CAMERA_JPEG_QUALITY
 
     # -- deep_think --------------------------------------------------------
-    deep_think_deadline_s: float = DEFAULT_DEEP_THINK_DEADLINE_S
+    #: The wall clock the thinking stream may spend, `BRAIN_DEEP_THINK_WALL_S`
+    #: (or the older `BRAIN_DEEP_THINK_DEADLINE_S`, which meant the same
+    #: thing). It is the tool's own cap and the request's `deadline_s`.
+    deep_think_wall_s: float = DEFAULT_DEEP_THINK_WALL_S
+    #: `thinking_token_budget` on the request: vLLM closes `</think>` here.
+    deep_think_thinking_budget: int = DEFAULT_DEEP_THINK_THINKING_BUDGET
+    #: `max_tokens`: the thinking budget and the answer share it.
     deep_think_max_tokens: int = DEFAULT_DEEP_THINK_MAX_TOKENS
 
     # -- web ---------------------------------------------------------------
@@ -232,8 +258,15 @@ class ToolsConfig:
                 95,
                 _int(get("BRAIN_CAMERA_JPEG_QUALITY"), DEFAULT_CAMERA_JPEG_QUALITY, low=10),
             ),
-            deep_think_deadline_s=_float(
-                get("BRAIN_DEEP_THINK_DEADLINE_S"), DEFAULT_DEEP_THINK_DEADLINE_S, low=0.1
+            deep_think_wall_s=_float(
+                get("BRAIN_DEEP_THINK_WALL_S") or get("BRAIN_DEEP_THINK_DEADLINE_S"),
+                DEFAULT_DEEP_THINK_WALL_S,
+                low=1.0,
+            ),
+            deep_think_thinking_budget=_int(
+                get("BRAIN_DEEP_THINK_THINKING_BUDGET"),
+                DEFAULT_DEEP_THINK_THINKING_BUDGET,
+                low=32,
             ),
             deep_think_max_tokens=_int(
                 get("BRAIN_DEEP_THINK_MAX_TOKENS"), DEFAULT_DEEP_THINK_MAX_TOKENS, low=64

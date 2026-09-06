@@ -35,6 +35,7 @@ from brain.turn import (
     cut_at_first_clause,
     cut_at_sentence_end,
 )
+from brain.turn.engine import PACING_POLL_S
 
 #: Not a module-level mark: this file has synchronous unit tests over
 #: `pacing.py` beside the engine's async ones, and `asyncio_mode = "strict"`
@@ -1502,7 +1503,15 @@ def test_the_abort_and_its_fallback_are_read_from_the_environment():
         (
             {"BRAIN_DECODE_PACING": "first_clause_hold"},
             "turn: decode_pacing=first_clause_hold "
-            "(request 1 40 tokens, abort on, hold 4.0 s max)",
+            "(request 1 40 tokens, abort on, hold 4.0 s max, release poll)",
+        ),
+        (
+            {
+                "BRAIN_DECODE_PACING": "first_clause_hold",
+                "BRAIN_FIRST_CLAUSE_RELEASE": "event",
+            },
+            "turn: decode_pacing=first_clause_hold "
+            "(request 1 40 tokens, abort on, hold 4.0 s max, release event)",
         ),
         (
             {
@@ -1511,7 +1520,7 @@ def test_the_abort_and_its_fallback_are_read_from_the_environment():
                 "BRAIN_FIRST_CLAUSE_HOLD_MAX_S": "2.5",
             },
             "turn: decode_pacing=first_clause_hold "
-            "(request 1 16 tokens, abort off, hold 2.5 s max)",
+            "(request 1 16 tokens, abort off, hold 2.5 s max, release poll)",
         ),
     ],
 )
@@ -1528,7 +1537,16 @@ def test_every_mode_names_itself_in_one_start_up_line(caplog, env, expected):
 @pytest.mark.parametrize(
     ("env", "expected"),
     [
-        ({}, {"mode": "off", "hold_max_s": 4.0, "abort": True, "request1_max_tokens": 40}),
+        (
+            {},
+            {
+                "mode": "off",
+                "hold_max_s": 4.0,
+                "abort": True,
+                "request1_max_tokens": 40,
+                "release": "poll",
+            },
+        ),
         (
             {"BRAIN_DECODE_PACING": "first_clause_hold"},
             {
@@ -1536,6 +1554,7 @@ def test_every_mode_names_itself_in_one_start_up_line(caplog, env, expected):
                 "hold_max_s": 4.0,
                 "abort": True,
                 "request1_max_tokens": 40,
+                "release": "poll",
             },
         ),
         (
@@ -1550,6 +1569,20 @@ def test_every_mode_names_itself_in_one_start_up_line(caplog, env, expected):
                 "hold_max_s": 2.5,
                 "abort": False,
                 "request1_max_tokens": 12,
+                "release": "poll",
+            },
+        ),
+        (
+            {
+                "BRAIN_DECODE_PACING": "first_clause_hold",
+                "BRAIN_FIRST_CLAUSE_RELEASE": "event",
+            },
+            {
+                "mode": "first_clause_hold",
+                "hold_max_s": 4.0,
+                "abort": True,
+                "request1_max_tokens": 40,
+                "release": "event",
             },
         ),
     ],
@@ -1565,3 +1598,256 @@ def test_health_reports_the_decode_path_the_process_is_on(env, expected):
         Config(prompts_root=str(repo / "prompts"), pacing=PacingConfig.from_env(env))
     )
     assert brain.health()["decode_pacing"] == expected
+
+
+# --------------------------------------------------------------------------
+# 12. `BRAIN_FIRST_CLAUSE_RELEASE`: the hold wakes on the mark, not on the poll
+#     (task 12, the peer's bounded item; `bench/12/ttft/ANALYSIS.md`)
+# --------------------------------------------------------------------------
+#
+# What the addendum's arm measured, and why this knob exists. Request 2's own
+# TTFT is 627-776 ms (p50 681), not the 1.199 s the arm table's `TTFT` column
+# shows -- that column is the turn's `send -> first delta`, and 812-840 ms of
+# it is the tier B floor classifier that runs BEFORE Tier A is asked anything
+# (`bench/11/addendum/runs/*/ledger-audit.txt`, the `tier=b` rows). Of the 681
+# ms, ~96 ms is fixed and ~237 ms is the ~480-token uncached tail at the rate
+# 21 quiet requests fit (0.49 ms/token); the remaining ~348 ms is the TTS
+# holding the same GPU, which the same files price directly -- the two
+# CONTINUOUS-arm requests that happened to be issued while the previous
+# reply's audio was still being synthesised cost 762 and 800 ms against
+# 302-349 ms for the other ten.
+#
+# The reply's single longest gap in text arriving at the Pi is exactly
+# `hold_s` + request 2's TTFT, on all nine aborted requests, to within 6 ms
+# (1.27-3.54 s, p50 1.68). `0.046-0.246 s` of that (p50 0.213) is this poll:
+# the ledger audit puts request 2's start that far after the `first_audio`
+# mark on every one of them. `event` is that interval, and only that
+# interval.
+
+
+def _progress_waiters(progress: SpeechProgress) -> int:
+    """How many first-audio waiters the speaker is holding. A leak check."""
+    return len(progress._audio_waiters)  # noqa: SLF001 - the leak is the point
+
+
+def test_the_hold_release_mode_is_read_from_the_environment():
+    """`poll` is the default, and a typo is `poll` rather than an experiment."""
+    base = PacingConfig.from_env({})
+    assert base.hold_release == "poll", "the measured behaviour is the default"
+    assert base.hold_release_event is False
+    on = PacingConfig.from_env(
+        {"BRAIN_DECODE_PACING": "first_clause_hold", "BRAIN_FIRST_CLAUSE_RELEASE": " Event "}
+    )
+    assert (on.hold_release, on.hold_release_event) == ("event", True)
+    for junk in ("first_audio", "first_frames:8", "1", "", "poll "):
+        cfg = PacingConfig.from_env(
+            {"BRAIN_DECODE_PACING": "first_clause_hold", "BRAIN_FIRST_CLAUSE_RELEASE": junk}
+        )
+        assert cfg.hold_release == "poll", junk
+    # A knob for a mode that is OFF must not read as on anywhere: only
+    # `first_clause_hold` has a hold to release.
+    for mode in ("off", "paced", "paced_first_clause"):
+        cfg = PacingConfig.from_env(
+            {"BRAIN_DECODE_PACING": mode, "BRAIN_FIRST_CLAUSE_RELEASE": "event"}
+        )
+        assert cfg.hold_release == "event", "the knob is read"
+        assert cfg.hold_release_event is False, f"but {mode} has no hold to release"
+
+
+@asyncio_test
+async def test_the_polling_hold_waits_out_the_interval_after_the_audio_mark(store, clock):
+    """The shipped path, stated so the knob's effect is a difference and not a
+    claim: with `poll`, marking the audio does NOT release the hold -- the wait
+    is still asleep and only the next 0.25 s poll reads the flag.
+
+    This is the 0.046-0.246 s (p50 0.213) the addendum measured between the
+    `first_audio` mark and request 2's start on all nine aborted requests.
+    """
+    gateway = BurstGateway([(OPENING, 40), ("Done.", 6)], prompt=1000)
+    progress = SpeechProgress()
+    engine, _sink = make_engine(
+        store, gateway, clock, progress=progress,
+        pacing=hold(burst_tokens=40, hold_max_s=4.0), max_tokens=40,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+    assert gateway.opened == 1
+
+    progress.note_first_audio_sent()
+    await settle(engine)
+    assert gateway.opened == 1, "the wait is asleep; the mark alone does not reach it"
+    assert _progress_waiters(progress) == 0, "and `poll` registers no waiter at all"
+
+    clock.advance(PACING_POLL_S)
+    await settle(engine)
+    assert gateway.opened == 2, "the next poll is what releases it"
+    assert _pacing_rows(store)[-1]["hold_release_mode"] == "poll"
+
+
+@asyncio_test
+async def test_the_event_release_submits_the_continuation_on_the_audio_mark(store, clock):
+    """`BRAIN_FIRST_CLAUSE_RELEASE=event`: the same wait, woken by the mark.
+
+    The clock does not move between the mark and the continuation, which is
+    the whole knob -- the interval the addendum measured is gone and nothing
+    else about the mode changed: the same abort, the same one continuation,
+    the same `hold_release: audio_sent`.
+    """
+    rest = "It should not take long at all."
+    gateway = BurstGateway([(OPENING, 40), (rest, 6)], prompt=1000)
+    progress = SpeechProgress()
+    engine, sink = make_engine(
+        store, gateway, clock, progress=progress,
+        pacing=hold(burst_tokens=40, hold_max_s=4.0, hold_release="event"), max_tokens=40,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+    assert gateway.opened == 1, "request 1 still ends at the clause"
+    assert gateway.sent[0] == OPENING_ABORTED
+    assert _progress_waiters(progress) == 1, "one waiter for the whole wait, not one per poll"
+
+    at = clock.now()
+    progress.note_first_audio_sent()
+    await settle(engine)
+
+    assert clock.now() == at, "the clock never moved: the mark is what released it"
+    assert gateway.opened == 2, "the continuation is submitted on the mark"
+    assert gateway.prefixes() == [None, OPENING_ABORTED]
+    assert sink.reply() == OPENING_ABORTED + rest
+    row = _pacing_rows(store)[-1]
+    assert (row["requests"], row["abort_used"]) == (2, True)
+    assert row["hold_release"] == "audio_sent", "WHY it ended is unchanged"
+    assert row["hold_release_mode"] == "event", "HOW it noticed is the new field"
+    assert row["hold_s"] == 0.0, "no poll interval was spent waiting"
+    assert _progress_waiters(progress) == 0, "and the waiter is not left on the speaker"
+
+
+@asyncio_test
+async def test_the_event_release_still_ends_on_the_cap(store, clock):
+    """The safety net is not a poll-mode feature. A speaker that never reports
+    audio still gets its continuation at `hold_max_s`, and the row still says
+    `cap` -- `event` adds a way to wake early, it does not remove the others.
+    """
+    gateway = BurstGateway([(OPENING, 40), ("Done.", 6)], prompt=1000)
+    progress = SpeechProgress()
+    engine, _sink = make_engine(
+        store, gateway, clock, progress=progress,
+        pacing=hold(burst_tokens=40, hold_max_s=1.0, hold_release="event"), max_tokens=40,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+    assert gateway.opened == 1
+
+    for _ in range(5):
+        clock.advance(PACING_POLL_S)
+        await settle(engine)
+
+    assert gateway.opened == 2, "the cap released it with no audio at all"
+    row = _pacing_rows(store)[-1]
+    assert row["hold_release"] == "cap"
+    assert row["hold_release_mode"] == "event"
+    assert _progress_waiters(progress) == 0, "the wait discards its waiter on every exit"
+
+
+@asyncio_test
+async def test_the_event_release_still_gives_up_when_the_session_goes(store, clock):
+    """`no_session` is untouched too: the hook the wait started on stopped
+    being the session's, so waiting longer is waiting on speech nobody will
+    produce. The waiter goes with it.
+    """
+    gateway = BurstGateway([(OPENING, 40), ("Done.", 6)], prompt=1000)
+    progress = SpeechProgress()
+    sink = Sink()
+    engine = RunEngine(
+        store=store, gateway=gateway, broadcast=sink, clock=clock,
+        speech_progress=VanishingLookup(progress, alive=1),
+        pacing=hold(burst_tokens=40, hold_max_s=4.0, hold_release="event"),
+        max_tokens=40,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+
+    assert gateway.opened == 2, "the socket went; the continuation ran at once"
+    row = _pacing_rows(store)[-1]
+    assert row["hold_release"] == "no_session"
+    assert row["hold_release_mode"] == "event"
+    assert _progress_waiters(progress) == 0
+
+
+@asyncio_test
+async def test_an_audio_mark_that_beats_the_wait_releases_it_anyway(store, clock):
+    """The race the latch is for: the first audio is marked BEFORE the hold
+    starts waiting on it -- a very short clause whose frames are out before
+    the abort has been processed. `add_first_audio_waiter` answers "already
+    sent", the loop's own check releases on its first pass, and no waiter is
+    left behind for the next turn to trip over.
+    """
+    gateway = BurstGateway([(OPENING, 40), ("Done.", 6)], prompt=1000)
+    progress = SpeechProgress()
+    progress.note_first_audio_sent()
+    engine, _sink = make_engine(
+        store, gateway, clock, progress=progress,
+        pacing=hold(burst_tokens=40, hold_max_s=4.0, hold_release="event"), max_tokens=40,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+
+    assert gateway.opened == 2, "the audio was already out; nothing was waited for"
+    row = _pacing_rows(store)[-1]
+    assert (row["hold_release"], row["hold_s"]) == ("audio_sent", 0.0)
+    assert _progress_waiters(progress) == 0
+
+
+def test_the_speaker_fires_its_first_audio_waiters_once_and_drops_them():
+    """`SpeechProgress`, on its own. The callback runs on whichever task marks
+    the audio -- the one that is about to send the first PCM frame -- so it is
+    called exactly once, never again on a second mark, and a raising waiter
+    does not cost the audio its frame.
+    """
+    progress = SpeechProgress()
+    calls: list[str] = []
+    assert progress.add_first_audio_waiter(lambda: calls.append("a")) is False
+    assert progress.add_first_audio_waiter(lambda: calls.append("b")) is False
+
+    def boom() -> None:
+        calls.append("boom")
+        raise RuntimeError("a broken waiter")
+
+    assert progress.add_first_audio_waiter(boom) is False
+    progress.note_first_audio_sent()
+    assert calls == ["a", "b", "boom"], "every waiter ran, the raising one included"
+    assert progress.first_audio_sent is True
+
+    progress.note_first_audio_sent()
+    assert calls == ["a", "b", "boom"], "a second mark fires nothing: they were dropped"
+
+    # After the mark, registering is answered rather than queued.
+    assert progress.add_first_audio_waiter(lambda: calls.append("late")) is True
+    assert calls == ["a", "b", "boom"], "and the late waiter was not called either"
+
+    # `reset` is a new turn: the flag goes and any waiter goes with it.
+    progress.reset()
+    assert progress.first_audio_sent is False
+    kept: list[str] = []
+    assert progress.add_first_audio_waiter(lambda: kept.append("next")) is False
+    progress.reset()
+    progress.note_first_audio_sent()
+    assert kept == [], "reset dropped it, so the next turn's mark found nothing"
+
+
+def test_a_discarded_waiter_is_never_called_and_discarding_twice_is_fine():
+    """The wait's `finally` runs on every exit, including the ones that never
+    slept, so `discard` has to tolerate a waiter that already fired.
+    """
+    progress = SpeechProgress()
+    calls: list[str] = []
+
+    def wake() -> None:
+        calls.append("x")
+
+    progress.add_first_audio_waiter(wake)
+    progress.discard_first_audio_waiter(wake)
+    progress.discard_first_audio_waiter(wake)
+    progress.note_first_audio_sent()
+    assert calls == [], "a discarded waiter is not woken"
+

@@ -95,6 +95,14 @@ class ToolContext:
     run_id: str = ""
     tool_name: str = ""
     timeout_s: float = DEFAULT_TOOL_TIMEOUT_S
+    #: "I am still working" (task 12, the `deep_think` 6.1 additions). The run
+    #: engine passes a callable that re-arms the run's 120 s **inactivity**
+    #: watchdog; a tool that makes its own streaming model call ticks it on
+    #: every delta, so the outer run sees the inner call's reasoning tokens as
+    #: the provider events they are. `None` off the engine (a probe, a test,
+    #: a direct call), so every caller of it is `if ctx.progress: ...` or the
+    #: `_tick` helper a tool keeps.
+    progress: Any = None
 
 
 #: `registry.py:20`, with the context added: every executor is async, and it
@@ -112,6 +120,18 @@ class Tool:
     executor: Executor
     timeout_s: float = DEFAULT_TOOL_TIMEOUT_S
     family: str = DEFAULT_FAMILY
+    #: The spoken line to fall back to when this tool is about to run and the
+    #: turn has said NOTHING yet (task 12, the `deep_think` 6.1 additions).
+    #:
+    #: The placeholder is the model's own line and stays so: `prompts/TOOLS.md`
+    #: ("Voice placeholders before tool calls") asks for one short varied line
+    #: of visible text before any slow call, the engine flushes the held head
+    #: as speech the moment a `tool_call` delta arrives, and a run that already
+    #: emitted a delta never uses this. It is the dead-air backstop for the
+    #: turn that opens straight into a slow tool with no lead at all -- which
+    #: is what turn 6 of task 12 Part E did. Empty for every tool that returns
+    #: fast enough not to need one.
+    placeholder: str = ""
     #: Safe for the read-only surface (`REWRITE-PLAN.md:471-472`). A tool that
     #: writes anything -- the store, the body, an integration's device -- is
     #: not read-only, and the flag is False by default so a new tool is never

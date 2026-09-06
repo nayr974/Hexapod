@@ -1,0 +1,8 @@
+# make lint + make test, once alone, after deep_think/warm/TTFT/migration  2026-09-06T16:46:23Z
+# tree: c7428ff + 34 uncommitted paths
+/home/ryan/.local/bin/uv run ruff check .
+All checks passed!
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1041 passed, 2 warnings in 27.20s
+# finished 2026-09-06T16:46:50Z

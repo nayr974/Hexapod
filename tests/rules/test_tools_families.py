@@ -162,10 +162,14 @@ def test_the_defaults_are_the_documented_ones():
     # Measured, not guessed: bench/12/partC/01-camera-live.txt.
     assert cfg.camera_deadline_s == 25.0
     assert cfg.camera_max_tokens == 220
-    # The largest that fit under the engine's 120 s inactivity watchdog at
-    # the measured 10.7 tok/s: bench/12/partC/02a and 02b.
-    assert cfg.deep_think_deadline_s == 90.0
-    assert cfg.deep_think_max_tokens == 960
+    # Re-derived by the 6.1 additions of 2026-09-06: the wall cap replaces
+    # Part C's deadline (the 120 s watchdog it was sized against did not in
+    # fact cap a tool), and the thinking budget is vLLM's own
+    # `thinking_token_budget`, measured live in
+    # bench/12/deep-think-6.1/00-reasoning-stream-probe.txt.
+    assert cfg.deep_think_wall_s == 180.0
+    assert cfg.deep_think_thinking_budget == 1_200
+    assert cfg.deep_think_max_tokens == 1_600
     assert cfg.web_fetch_timeout_s == 10.0
     assert cfg.web_max_results == 5
     # `memory` since migration 0005 widened the CHECK on `ledger.source`
@@ -184,7 +188,8 @@ def test_every_knob_is_read_from_the_environment():
         "BRAIN_CAMERA_MAX_BYTES": "8000000",
         "BRAIN_CAMERA_MAX_TOKENS": "300",
         "BRAIN_CAMERA_JPEG_QUALITY": "70",
-        "BRAIN_DEEP_THINK_DEADLINE_S": "60",
+        "BRAIN_DEEP_THINK_WALL_S": "60",
+        "BRAIN_DEEP_THINK_THINKING_BUDGET": "700",
         "BRAIN_DEEP_THINK_MAX_TOKENS": "4096",
         "BRAIN_WEB_FETCH_TIMEOUT_S": "6",
         "BRAIN_WEB_SEARCH_TIMEOUT_S": "4",
@@ -200,7 +205,8 @@ def test_every_knob_is_read_from_the_environment():
     assert (cfg.camera_fetch_timeout_s, cfg.camera_deadline_s) == (2.5, 9.0)
     assert (cfg.camera_max_px, cfg.camera_max_bytes) == (512, 8_000_000)
     assert (cfg.camera_max_tokens, cfg.camera_jpeg_quality) == (300, 70)
-    assert (cfg.deep_think_deadline_s, cfg.deep_think_max_tokens) == (60.0, 4096)
+    assert (cfg.deep_think_wall_s, cfg.deep_think_max_tokens) == (60.0, 4096)
+    assert cfg.deep_think_thinking_budget == 700
     assert (cfg.web_fetch_timeout_s, cfg.web_search_timeout_s) == (6.0, 4.0)
     assert (cfg.web_max_bytes, cfg.web_max_text, cfg.web_max_results) == (500_000, 1500, 8)
     assert cfg.memory_ledger_source == "gateway"
@@ -247,7 +253,8 @@ def test_every_knob_appears_in_the_env_example():
         "BRAIN_CAMERA_MAX_BYTES",
         "BRAIN_CAMERA_MAX_TOKENS",
         "BRAIN_CAMERA_JPEG_QUALITY",
-        "BRAIN_DEEP_THINK_DEADLINE_S",
+        "BRAIN_DEEP_THINK_WALL_S",
+        "BRAIN_DEEP_THINK_THINKING_BUDGET",
         "BRAIN_DEEP_THINK_MAX_TOKENS",
         "BRAIN_WEB_FETCH_TIMEOUT_S",
         "BRAIN_WEB_SEARCH_TIMEOUT_S",

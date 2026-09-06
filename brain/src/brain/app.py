@@ -44,12 +44,17 @@ What starting the brain does, in order:
    deployed brain answers the robot on the LAN and its own unit's health
    barriers on 127.0.0.1 without binding 0.0.0.0).
 
-10. Warm the prefix: one synthetic turn on the aligned prefix, spawned on the
-   ASGI lifespan's startup so it runs with the listener already up. `/health`
-   answers 200 with `status: "warming"` until it finishes and `"ok"` after
-   (task 10 Part A.3; `BRAIN_PREFIX_WARM=0` skips it). Task 09 finding 11:
-   the first turn after a restart paid 6.6 s for a cold prefix, and it was a
-   person's.
+10. Warm the prefix: one synthetic turn on the aligned prefix **carrying the
+   registry's `tools`**, spawned on the ASGI lifespan's startup so it runs with
+   the listener already up. `/health` answers 200 with `status: "warming"`
+   until it finishes and `"ok"` after (task 10 Part A.3;
+   `BRAIN_PREFIX_WARM=0` skips it). Task 09 finding 11: the first turn after a
+   restart paid 6.6 s for a cold prefix, and it was a person's. Task 12 Part E
+   finding 2 is the same bill paid twice, because the warm sent no `tools`:
+   this model's chat template renders the tool definitions *before* the system
+   content, so a warm without them warms a prompt that shares its first three
+   tokens with the turn's and nothing after
+   (`bench/12/partE/warmfix-00-tokenize-divergence.txt`).
 
 Shutdown reverses it: uvicorn stops, every live run is aborted, the gateway's
 pools close, the socket server stops, the store closes.
@@ -352,11 +357,13 @@ def log_decode_pacing(pacing: PacingConfig) -> None:
         )
     elif pacing.hold:
         log.info(
-            "turn: decode_pacing=%s (request 1 %d tokens, abort %s, hold %.1f s max)",
+            "turn: decode_pacing=%s "
+            "(request 1 %d tokens, abort %s, hold %.1f s max, release %s)",
             pacing.mode,
             pacing.request1_max_tokens,
             "on" if pacing.hold_abort else "off",
             pacing.hold_max_s,
+            pacing.hold_release,
         )
     else:
         log.info("turn: decode_pacing=%s", pacing.mode)
@@ -675,17 +682,60 @@ class Brain:
                 await self._warm_task
         await self.stop()
 
+    def warm_tool_specs(self) -> list[dict[str, Any]] | None:
+        """The `tools` field the warm sends: the registry's, or `None`.
+
+        Task 12 Part E finding 2. `RunEngine._tool_specs` is
+        `self.tools.specs()` behind the same guard, and `ToolRegistry.specs`
+        takes no arguments and sorts by name, so the two render the same list
+        in the same order from the same registry object -- which is what makes
+        the warmed prompt the turn's prompt and not a near neighbour of it.
+        `tests/test_prefix_warm.py` asserts that identity against the engine's
+        own renderer rather than trusting this comment.
+
+        `None` (never `[]`) for an empty or broken registry, exactly as the
+        engine does: `ToolRegistry.specs` renders `None` when there is nothing
+        to offer and `gateway._body` then omits the field, so a brain whose
+        families have not landed yet warms the no-tools prompt -- which is the
+        prompt its turns send.
+        """
+        if self.tools is None:
+            return None
+        try:
+            return self.tools.specs()
+        except Exception:  # noqa: BLE001 - a broken registry is not a failed start
+            log.exception("tools: the registry could not render its specs; "
+                          "the prefix warm carries no tools")
+            return None
+
     async def warm_prefix(self) -> dict[str, Any]:
         """One synthetic turn on the aligned prefix, then `/health` is ready.
 
         Task 10 Part A.3, from task 09 finding 11: the first turn after a
         brain restart paid 6.6 s for a cold prefix, and it was a spoken one.
         This turn is the same shape as a real one -- the assembler's own
-        `messages`, so the aligned prefix is the text Tier A caches -- with a
-        tiny `max_tokens`, priority 0 and thinking off. It goes straight to
-        the gateway: no run, no session, no `turns` row, no frame to the
-        robot. The gateway's ledger row (tagged `consumer=warm`) is the only
-        trace, and that is the record.
+        `messages` and the registry's own `tools`, so the prompt Tier A caches
+        is the prompt the next turn sends -- with a tiny `max_tokens`,
+        priority 0 and thinking off. It goes straight to the gateway: no run,
+        no session, no `turns` row, no frame to the robot. The gateway's
+        ledger row (tagged `consumer=warm`) is the only trace, and that is the
+        record.
+
+        **The `tools` field is not decoration.** Task 12 Part E finding 2: the
+        warm was issued without one, and this model's chat template
+        (`unsloth/Qwen3.8-27B-NVFP4`) opens the system message with the tool
+        definitions and puts the merged system content *after* them. The two
+        prompts therefore diverge at token index 3 and the tools-bearing turn
+        reused nothing: `prompt 15946, cached 0, TTFT 7366 ms` on the first
+        turn after a restart against `cached 14112, TTFT 1032 ms` on the
+        second. Measured again in `bench/12/partE/`.
+
+        The four fields that change the prompt Tier A templates are
+        `messages`, `tools`, `thinking` (`chat_template_kwargs.enable_thinking`)
+        and `continue_final_message`; `priority`, `deadline_s`, `max_tokens`
+        and `tags` do not. This request matches a turn's on all four:
+        `thinking=False` is what `RunEngine._request_for` leaves at the
+        `TurnRequest` default, and neither sets `continue_final_message`.
 
         A tier that is down must not leave the brain unready forever: the
         failure is logged, `ready` is set anyway, and the next real turn pays
@@ -698,6 +748,8 @@ class Brain:
             "ran": True, "ok": False, "max_tokens": self.config.prefix_warm_max_tokens
         }
         try:
+            specs = self.warm_tool_specs()
+            result["tools"] = len(specs) if specs else 0
             built = self.assembler.build(WARM_TEXT)
             req = TurnRequest(
                 tier="a",
@@ -705,6 +757,7 @@ class Brain:
                 deadline_s=WARM_DEADLINE_S,
                 thinking=False,
                 messages=built.messages,
+                tools=specs,
                 max_tokens=self.config.prefix_warm_max_tokens,
                 tags={"consumer": "warm"},
             )
@@ -725,11 +778,13 @@ class Brain:
             self.ready = True
         if result["ok"]:
             log.info(
-                "context: prefix warm %d ms (prompt %s, cached %s, %s completion token(s))",
+                "context: prefix warm %d ms (prompt %s, cached %s, %s completion "
+                "token(s), %s tool spec(s) on the request)",
                 result["ms"],
                 result.get("prompt_tokens"),
                 result.get("cached_tokens"),
                 result.get("completion_tokens"),
+                result.get("tools"),
             )
         return result
 
@@ -942,6 +997,11 @@ class Brain:
         order says ("store boundary -> fresh in-memory Session (prelude
         re-arms)") and what makes the new prelude name the new day. It never
         raises; the result object carries the failure.
+
+        The re-warm is `warm_prefix` itself (`prelude._rewarm` calls this
+        object's bound method), so the 04:00 turn carries the registry's
+        `tools` for the same reason the startup one does (task 12 Part E
+        finding 2) and there is one warm to reason about, not two.
         """
         from .context.prelude import rebuild_prelude_and_rewarm
 
@@ -1006,6 +1066,12 @@ class Brain:
                 "hold_max_s": pacing.hold_max_s,
                 "abort": pacing.hold_abort,
                 "request1_max_tokens": pacing.request1_max_tokens,
+                # `BRAIN_FIRST_CLAUSE_RELEASE`, task 12: how the hold notices
+                # the first audio, `poll` (the 0.25 s wait task 11's addendum
+                # measured) or `event` (on the mark). Reported for the same
+                # reason the rest of this block is -- a flipped knob must be
+                # readable from the running process, not inferred from a turn.
+                "release": pacing.hold_release,
             },
             # Task 11 Part C: recall, and WHICH embedder this box got.
             # `available: false` with `model: "hash"` means the snapshot is

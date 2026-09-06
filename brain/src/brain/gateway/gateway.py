@@ -542,6 +542,11 @@ def _body(cfg: TierConfig, req: Any, *, stream: bool) -> dict[str, Any]:
     }
     if req.max_tokens is not None:
         body["max_tokens"] = req.max_tokens
+    if getattr(req, "thinking_budget", None):
+        # vLLM's own thinking cap. It only means anything with thinking on,
+        # so it rides `enable_thinking` and is omitted otherwise: with
+        # thinking off there is no reasoning to bound. See `_Header`.
+        body["thinking_token_budget"] = int(req.thinking_budget)
     if req.temperature is not None:
         body["temperature"] = req.temperature
     if req.stop:
@@ -574,7 +579,23 @@ def _sse_json(line: str) -> dict[str, Any] | None:
 
 
 def _deltas(chunk: Mapping[str, Any], call: _Call, tools: _ToolCalls) -> list[Delta]:
-    """One SSE chunk to zero or more deltas. Emitted, never buffered."""
+    """One SSE chunk to zero or more deltas. Emitted, never buffered.
+
+    **The thinking field is `reasoning` on this box, not `reasoning_content`**
+    -- measured on the wire, 2026-09-06 16:27:32Z, one streaming request to
+    Tier A with `chat_template_kwargs: {"enable_thinking": true}`
+    (`bench/12/deep-think-6.1/00-reasoning-stream-probe.txt`): 80 chunks, all
+    of them `choices[0].delta.reasoning`, zero `reasoning_content`. Both names
+    are read because vLLM has used both and the non-streaming reply calls it
+    `reasoning` too (task 12 Part C.3).
+
+    A reasoning chunk is a `ReasoningDelta`, which is a **provider event** like
+    any other: the run engine re-arms its 120 s inactivity watchdog on every
+    delta this yields, so a model that thinks for three minutes and says
+    nothing is not a stalled provider. On this box the cadence is one chunk per
+    token, 92 ms apart (p50; 86.6-96.5 ms over 80 chunks) -- 11.0 chunks/s,
+    which is the same 10.5-10.8 tok/s decode Part C measured.
+    """
     out: list[Delta] = []
     for choice in chunk.get("choices") or ():
         delta = choice.get("delta") or {}

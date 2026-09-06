@@ -37,7 +37,7 @@ from brain.tools import deep_think as deep_think_tool
 from brain.tools import web as web_tool
 
 # The real environment, so a knob can be overridden on the command line
-# (`BRAIN_DEEP_THINK_DEADLINE_S=300 ... live_tools.py deep_think`).
+# (`BRAIN_DEEP_THINK_WALL_S=300 ... live_tools.py deep_think`).
 CONFIG = ToolsConfig.from_env()
 
 
@@ -106,7 +106,8 @@ async def deep_think() -> None:
     # the same question at 3,072 tokens: it needed 1,683 to close `</think>`.
     question = "Why is a robot's own unspoken draft dangerous to quote back later?"
     print(f"tool               {tool.name}, timeout_s={tool.timeout_s}")
-    print(f"deadline_s         {CONFIG.deep_think_deadline_s}")
+    print(f"wall_s             {CONFIG.deep_think_wall_s}")
+    print(f"thinking_budget    {CONFIG.deep_think_thinking_budget}")
     print(f"max_tokens         {CONFIG.deep_think_max_tokens}")
     print(f"question           {question}")
     try:

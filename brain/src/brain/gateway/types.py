@@ -117,6 +117,18 @@ class _Header:
     deadline_s: float | None
     prefix_id: str | None = None
     thinking: bool = False
+    #: Task 12, the `deep_think` 6.1 additions. vLLM 0.28.0 on this box takes
+    #: `thinking_token_budget` on a chat request: the reasoning is cut at that
+    #: many tokens, `</think>` is closed for the model, and the answer follows
+    #: in `content` -- so a thinking call can be bounded WITHOUT the budget
+    #: running out mid-reasoning and returning nothing. Verified live against
+    #: Tier A, 2026-09-06 16:27Z: `thinking_token_budget: 32` gave
+    #: `reasoning_tokens: 31`, `finish_reason: "stop"` and a 221-character
+    #: answer (`bench/12/deep-think-6.1/00-reasoning-stream-probe.txt`).
+    #: Omitted from the body when None, so every other caller's shape is
+    #: unchanged. Additive to the contract; recorded in
+    #: `docs/results/12-brain-slice-3.md`, "deep_think (6.1 additions)".
+    thinking_budget: int | None = None
     tags: Mapping[str, str] = field(default_factory=dict)
 
 

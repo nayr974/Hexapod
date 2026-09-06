@@ -19,7 +19,13 @@ import asyncio
 import dataclasses
 
 import pytest
-from brain.gateway import TextDelta, TierUnavailable, ToolCallDelta, UsageDelta
+from brain.gateway import (
+    ReasoningDelta,
+    TextDelta,
+    TierUnavailable,
+    ToolCallDelta,
+    UsageDelta,
+)
 from brain.store import Store
 from brain.turn import (
     QUEUED_MARKER,
@@ -654,6 +660,78 @@ async def test_watchdog_is_reset_by_every_provider_event(store, clock):
         {"type": "run_state", "run_id": run_id, "state": "final", "reason": ""}
     ]
     assert [d["text"] for d in sink.of("assistant_delta")] == ["tick ", "tock"]
+
+
+async def test_reasoning_deltas_are_provider_events_and_keep_a_thinking_run_alive(
+    store, clock
+):
+    """The 6.1 addition of 2026-09-06, and the first half of `deep_think`'s fix.
+
+    A model with thinking on emits nothing but reasoning until `</think>`
+    closes -- on this box one chunk per token, ~92 ms apart
+    (`bench/12/deep-think-6.1/00-reasoning-stream-probe.txt`, 80 chunks, all of
+    them `choices[0].delta.reasoning`). The watchdog is an inactivity timer
+    over *provider events*, and a reasoning chunk is one: a run that thinks for
+    six minutes and says nothing is not a stalled provider.
+
+    It also must not reach the robot: "reasoning never goes to TTS"
+    (`docs/rules/brain-core.md`, Web-only frames), so the deltas below produce
+    no `assistant_delta` at all.
+    """
+    gates = [asyncio.Event() for _ in range(3)]
+
+    class Thinker(ScriptedGateway):
+        async def _run(self):
+            self.started.set()
+            for gate in gates:
+                await gate.wait()
+                yield ReasoningDelta(text="weighing it up ")
+            yield TextDelta(text="Steel.")
+
+    engine, sink = make_engine(store, Thinker(), clock)
+    run_id, _ = await engine.submit(Turn(text="think about this properly"))
+    await settle(engine)
+
+    for gate in gates:
+        clock.advance(119.0)  # 119 s of pure thinking, three times over
+        await settle(engine)
+        assert sink.terminals() == [], "reasoning is a provider event"
+        gate.set()
+        await settle(engine)
+
+    await settle(engine)
+    assert sink.terminals() == [
+        {"type": "run_state", "run_id": run_id, "state": "final", "reason": ""}
+    ]
+    assert [d["text"] for d in sink.of("assistant_delta")] == ["Steel."], (
+        "the thinking never reached the robot socket"
+    )
+    assert [r["text"] for r in store.query("turns") if r["role"] == "assistant"] == ["Steel."]
+
+
+async def test_a_run_that_stops_thinking_still_trips_the_watchdog(store, clock):
+    """The other half: making reasoning count must not make silence free."""
+
+    class StopsThinking(ScriptedGateway):
+        async def _run(self):
+            self.started.set()
+            yield ReasoningDelta(text="hmm ")
+            await asyncio.Event().wait()
+
+    engine, sink = make_engine(store, StopsThinking(), clock)
+    run_id, _ = await engine.submit(Turn(text="hello"))
+    await settle(engine)
+
+    clock.advance(119.0)
+    await settle(engine)
+    assert sink.terminals() == []
+
+    clock.advance(2.0)
+    await settle(engine)
+    assert sink.terminals() == [
+        {"type": "run_state", "run_id": run_id, "state": "aborted", "reason": "stall-timeout"}
+    ]
+    assert sink.of("assistant_delta") == []
 
 
 async def test_robot_overflow_aborts_the_run(store, clock):

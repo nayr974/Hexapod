@@ -588,6 +588,9 @@ async def test_one_tool_loop_ledger_row_per_turn_that_was_offered_tools(store, c
         "ms": row["ms"],
         "cap_hit": False,
         "final_no_tools": False,
+        # The 6.1 additions of 2026-09-06: how many of the turn's calls arrived
+        # with `arguments` that would not parse (task 12 Part E, turn 6).
+        "truncated": 0,
         "max_iterations": 8,
     }
 
@@ -750,3 +753,240 @@ async def test_the_hold_mode_without_tools_is_unchanged(store, clock):
     await run_turn(engine)
     assert len(gateway.requests) == 2
     assert [r.tools for r in gateway.requests] == [None, None]
+
+
+# --------------------------------------------------------------------------
+# 7. the 6.1 additions of 2026-09-06: the watchdog across a tool, the spoken
+#    backstop, and task 12 Part E's turn 6
+# --------------------------------------------------------------------------
+
+
+def slow_tool(rounds, *, name: str = "ponder", placeholder: str = "", **kwargs):
+    """A tool that waits on each event in `rounds`, ticking `ctx.progress`."""
+
+    async def ponder(args, ctx):
+        for gate in rounds:
+            await gate.wait()
+            ctx.progress()
+        return {"thought": "steel"}
+
+    return ToolRegistry(
+        [
+            Tool(
+                name=name,
+                description=f"the {name} tool",
+                parameters={"type": "object", "properties": {}, "additionalProperties": False},
+                executor=ponder,
+                timeout_s=kwargs.get("timeout_s", 5.0),
+                family="demo",
+                placeholder=placeholder,
+            )
+        ]
+    )
+
+
+async def test_a_running_tool_keeps_the_run_watched_and_its_ticks_re_arm_it(store, clock):
+    """The 6.1 additions, engine half.
+
+    Before this the streaming path's `finally` disarmed the watchdog and the
+    tool loop re-armed it only after the whole iteration's calls had returned,
+    so a run was UNWATCHED for the entire time a tool ran -- which is also why
+    task 12 Part C's reading ("the 120 s watchdog caps every tool") was wrong.
+    The watchdog is armed across execution now, and `ctx.progress` is how a
+    tool that is still producing says so: `deep_think` calls it on every delta
+    of its own streamed Tier A call, thinking deltas included.
+    """
+    rounds = [asyncio.Event() for _ in range(3)]
+    gateway = ScriptedGateway([[call("ponder", "{}", "c1")], text("Steel, then.")])
+    engine, sink = make_engine(store, gateway, clock, slow_tool(rounds))
+    run_id, _ = await engine.submit(Turn(text="think about the bridge"))
+    await engine.drain()
+
+    for gate in rounds:
+        clock.advance(119.0)  # 357 s of tool, in three ticks
+        await engine.drain()
+        assert sink.of("run_state") == [], "a ticking tool is not a stalled provider"
+        gate.set()
+        await engine.drain()
+
+    await engine.settle()
+    assert sink.of("run_state") == [
+        {"type": "run_state", "run_id": run_id, "state": "final", "reason": ""}
+    ]
+    assert [d["text"] for d in sink.of("assistant_delta")] == ["Steel, then."]
+
+
+async def test_a_tool_that_reports_nothing_for_the_watchdogs_window_aborts_the_run(
+    store, clock
+):
+    """The bound is real, and it is the one 6.1 names: 120 s of no event."""
+    gate = asyncio.Event()
+
+    async def stuck(args, ctx):
+        await gate.wait()
+        return "far too late"
+
+    registry = ToolRegistry([tool("stuck", stuck, timeout_s=30.0)])
+    gateway = ScriptedGateway([[call("stuck", "{}", "c1")], text("never")])
+    engine, sink = make_engine(store, gateway, clock, registry)
+    run_id, _ = await engine.submit(Turn(text="do it"))
+    await engine.drain()
+
+    clock.advance(119.0)
+    await engine.drain()
+    assert sink.of("run_state") == []
+
+    clock.advance(2.0)
+    await engine.drain()
+    assert sink.of("run_state") == [
+        {"type": "run_state", "run_id": run_id, "state": "aborted", "reason": "stall-timeout"}
+    ]
+    gate.set()
+    await engine.settle()
+
+
+async def test_a_slow_tool_speaks_its_placeholder_when_the_turn_said_nothing(store, clock):
+    """`prompts/TOOLS.md` asks the MODEL for the placeholder; this is the
+    dead-air backstop for the turn that did not give one -- task 12 Part E's
+    turn 6, which called `deep_think` with nothing said and then went quiet."""
+    registry = slow_tool([], placeholder="Let me think about that properly.")
+    gateway = ScriptedGateway([[call("ponder", "{}", "c1")], text("Steel, on balance.")])
+    engine, sink = make_engine(store, gateway, clock, registry)
+    await run_turn(engine)
+    assert [d["text"] for d in sink.of("assistant_delta")] == [
+        "Let me think about that properly.",
+        "Steel, on balance.",
+    ]
+    # The model is shown the words the robot said, so it does not say them again.
+    assistant = list(gateway.requests[1].messages)[-2]
+    assert assistant["content"] == "Let me think about that properly."
+
+
+async def test_the_models_own_lead_keeps_the_backstop_quiet(store, clock):
+    """"Only before the FIRST tool call of a turn", and only if there was none."""
+    registry = slow_tool([], placeholder="Let me think about that properly.")
+    gateway = ScriptedGateway(
+        [[*text("One moment."), call("ponder", "{}", "c1")], text(" Steel.")]
+    )
+    engine, sink = make_engine(store, gateway, clock, registry)
+    await run_turn(engine)
+    assert [d["text"] for d in sink.of("assistant_delta")] == ["One moment.", " Steel."]
+
+
+async def test_a_tool_with_no_placeholder_speaks_nothing(store, clock):
+    """Only a tool that declares itself slow has one; `camera` and the memory
+    writes do not, and an engine that invented a line for them would be
+    narrating every call."""
+    gateway = ScriptedGateway([[call("look", "{}", "c1")], text("The light is on.")])
+    engine, sink = make_engine(store, gateway, clock, echo_registry())
+    await run_turn(engine)
+    assert [d["text"] for d in sink.of("assistant_delta")] == ["The light is on."]
+
+
+async def test_the_hold_does_not_cap_request_1_that_carries_a_tool_call(store, clock):
+    """**Task 12 Part E, turn 6, run `r47c30d30532b`.**
+
+    `first_clause_hold` issued request 1 with `max_tokens=40`; a turn that
+    opens with a tool call emits no text, so `cut_at_first_clause` never fires
+    and the abort never fires, and request 1 ran to the ceiling and cut the
+    `arguments` mid-JSON. With the abort on, the abort is what bounds text, so
+    request 1 now carries the whole reply budget and a tool call runs to its
+    natural end.
+    """
+    progress = SpeechProgress()
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0)
+    assert pacing.request1_max_tokens == 40, "the ceiling that cut turn 6"
+    gateway = ScriptedGateway(
+        [
+            [call("look", '{"what": "the kitchen light"}', "c1")],
+            text("The light is on."),
+        ]
+    )
+    engine, sink = make_engine(
+        store, gateway, clock, echo_registry(), pacing=pacing,
+        speech_progress=lambda sid: progress,
+    )
+    await run_turn(engine)
+    assert gateway.requests[0].max_tokens == engine.max_tokens
+    assert [f["state"] for f in sink.of("run_state")] == ["final"]
+    (loop_row,) = tool_loop_rows(store)
+    assert (loop_row["calls"], loop_row["truncated"]) == (1, 0)
+
+
+async def test_with_the_abort_off_the_ceiling_still_stands(store, clock):
+    """`BRAIN_FIRST_CLAUSE_ABORT=0` is the fallback shape, where the ceiling is
+    the only bound on request 1 there is -- so it stands even with tools, and
+    a call it truncates is caught by the loop instead."""
+    progress = SpeechProgress()
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0, hold_abort=False)
+    gateway = ScriptedGateway([text(OPENING), text("done")])
+    engine, _ = make_engine(
+        store, gateway, clock, echo_registry(), pacing=pacing,
+        speech_progress=lambda sid: progress,
+    )
+    await run_turn(engine)
+    assert gateway.requests[0].max_tokens == pacing.hold_request1_tokens == 16
+
+
+async def test_a_turn_with_no_tools_keeps_task_tens_request_1_ceiling(store, clock):
+    """The narrowing: nothing on a tools-free turn can be truncated into a 400,
+    and the ceiling is also task 10 Part D's own deadlock protection
+    (`tests/rules/test_decode_pacing.py`, the cutter flush)."""
+    progress = SpeechProgress()
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0)
+    gateway = ScriptedGateway([text(OPENING), text("done")])
+    engine, _ = make_engine(
+        store, gateway, clock, None, pacing=pacing, speech_progress=lambda sid: progress
+    )
+    await run_turn(engine)
+    assert gateway.requests[0].max_tokens == pacing.burst_tokens == 40
+
+
+async def test_a_truncated_tool_call_is_a_result_not_a_message_that_400s(store, clock):
+    """The rest of turn 6, from the live shape: `tool_call` fragments cut at
+    the ceiling (`finish_reason: length`), so `arguments` is unterminated JSON.
+
+    Tier A rejected the continuation carrying that assistant message with
+    `HTTP 400: Unterminated string starting at: line 1 column 14 (char 13)`
+    and the run ended ERROR with no reply. Two things now: the malformed
+    `arguments` never reach the wire, and the model is told the call was cut
+    off rather than that its arguments were wrong.
+    """
+    seen: list[dict] = []
+    gateway = ScriptedGateway(
+        [
+            # exactly the shape of the row: `{"what": "the kit` and no more.
+            [call("look", '{"what": "the kit', "c1")],
+            text("Sorry -- say that again?"),
+        ]
+    )
+    engine, sink = make_engine(store, gateway, clock, echo_registry(seen))
+    await run_turn(engine)
+
+    assert [f["state"] for f in sink.of("run_state")] == ["final"], "the turn survives"
+    assert seen == [], "the executor never ran on a call that was cut off"
+    messages = list(gateway.requests[1].messages)
+    assistant, tool_message = messages[-2], messages[-1]
+    arguments = assistant["tool_calls"][0]["function"]["arguments"]
+    assert json.loads(arguments) == {}, "what goes back on the wire always parses"
+    assert tool_message["role"] == "tool"
+    assert "cut off" in tool_message["content"]
+    row = rows(store, "tool_calls")[0]
+    assert row["error"] and "cut off" in row["error"]
+    (loop_row,) = tool_loop_rows(store)
+    assert loop_row["truncated"] == 1
+
+
+async def test_a_call_with_arguments_that_parse_is_untouched(store, clock):
+    """The guard is on malformed JSON only: a real call goes through whole."""
+    seen: list[dict] = []
+    gateway = ScriptedGateway(
+        [[call("look", '{"what": "the kitchen"}', "c1")], text("On.")]
+    )
+    engine, _ = make_engine(store, gateway, clock, echo_registry(seen))
+    await run_turn(engine)
+    assert seen == [{"what": "the kitchen"}]
+    assistant = list(gateway.requests[1].messages)[-2]
+    assert assistant["tool_calls"][0]["function"]["arguments"] == '{"what": "the kitchen"}'
+    (loop_row,) = tool_loop_rows(store)
+    assert loop_row["truncated"] == 0

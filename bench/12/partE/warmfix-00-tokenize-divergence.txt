@@ -1,0 +1,23 @@
+# task 12 Part E finding 2: what the prefix warm warms, and what the turn sends
+#
+# The brain unit was not restarted and nothing went through /robot. Tier A
+# answered /tokenize only (no generation); the generation numbers are in
+# warmfix-01-live-warm-with-tools.txt.
+$ date -u
+2026-09-06T16:37:45Z
+$ uv run python bench/12/partE/warmfix-warm-with-tools.py --tokenize
+block            1568 tokens (metrics: http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label)
+prelude          104 tokens, 0 file(s), day 2026-09-06, session '2026-09-06'
+bootstrap        11987 -> 12544 (8 blocks)
++ prelude        12114 -> 14112 (9 blocks)   <- /health prefix_tokens
+tools            7 spec(s): ['camera', 'deep_think', 'mark_moment', 'note_curiosity', 'remember_fact', 'web_fetch', 'web_search']
+
+warm body, no tools   14143 tokens
+warm body, tools      15579 tokens  (+1436)
+first differing token index  3  -> the tools-bearing prompt can reuse 0 token(s) (0 block(s)) of the no-tools warm
+tools-bearing prompt starts  '<|im_start|>systemĊ#ĠToolsĊĊYouĠhaveĠaccessĠtoĠtheĠfollowingĠfunctions:ĊĊ<tools>Ċ{"type":Ġ"function'
+
+system message alone, no tools   bootstrap 12544 (0 over 8 block(s)), +prelude 14112 (0 over 9)
+system message alone, tools      bootstrap 13980 (1436 over 8 block(s)), +prelude 15548 (1436 over 9)
+tools text costs                 1436 tokens, prepended
+stable region uncached per turn  1436 token(s) (what a tools-aware align would recover)

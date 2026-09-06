@@ -2277,6 +2277,489 @@ TTS-free head start. That is the same contention as the +353 ms, applied to
 decode instead of prefill, and no pacing knob reaches it — it is an
 engine-placement question about Tier A and the TTS sharing one GB10.
 
+## Prefix warm with tools (Part E fix)
+
+Part E finding 2, in full: *"The prefix warm warms the wrong prefix. First turn
+after restart: prompt 15946, cached 0, TTFT 7366 ms. Same turn again: cached
+14112, TTFT 1032 ms. The warm is issued with no `tools` field, so the
+tools-bearing prompt starts cold."* This section fixes it and measures it. No
+unit was restarted and nothing went through the brain (`brain.service` stayed
+up and idle for the whole pass). Tier A saw three chat completions for the
+measurement below, plus `/tokenize` calls, plus whatever the mandated test
+command sends: `tests/rules/test_context.py`'s pre-existing
+`test_live_a_prelude_change_uncaches_one_block_on_tier_a` sends three short
+turns of its own on every run, and the gate was run four times.
+
+### Why a missing `tools` field costs the whole prefix, not the tail
+
+`unsloth/Qwen3.8-27B-NVFP4`'s chat template
+(`chat_template.jinja` in the pinned snapshot,
+rev `57926baca9a82b4d6906b43f2750d55315f5b10f`) renders the tool definitions at
+the **head** of the system message and the merged system content **after**
+them:
+
+```jinja
+{%- if tools and tools is iterable and tools is not mapping %}
+    {{- '<|im_start|>system\n' }}
+    ...
+    {{- "# Tools\n\nYou have access to the following functions:\n\n<tools>" }}
+    {%- for tool in tools %}{{- "\n" }}{{- tool | tojson }}{%- endfor %}
+    {{- "\n</tools>" }}
+    {{- '\n\nIf you choose to call a function ONLY reply in the following format ...' }}
+    {%- if merged_system %}
+        {{- '\n\n' + merged_system }}
+    {%- endif %}
+    {{- '<|im_end|>\n' }}
+{%- else %}
+    {%- if merged_system %}
+        {{- '<|im_start|>system\n' + ... + merged_system + '<|im_end|>\n' }}
+```
+
+So this is not "the same prompt plus a tools section at the end". The two
+prompts share `<|im_start|>`, `system`, `\n` and **nothing else**: measured
+against Tier A's own `/tokenize`, the warm's token stream and the turn's first
+differ at **index 3** (`bench/12/partE/warmfix-00-tokenize-divergence.txt`). A prefix
+cache is a prefix cache, so the no-tools warm bought the tools-bearing turn
+**0 blocks**. That is exactly the `cached 0` in the finding, and it is why the
+number was 0 rather than "one block short".
+
+```
+warm body, no tools   14143 tokens
+warm body, tools      15579 tokens  (+1436)
+first differing token index  3  -> the tools-bearing prompt can reuse 0 token(s) (0 block(s))
+tools-bearing prompt starts  '<|im_start|>systemĊ#ĠToolsĊĊYouĠhaveĠaccessĠtoĠtheĠfollowingĠfunctions:ĊĊ<tools>Ċ{"type":Ġ"function'
+```
+
+### The warm's request against a turn's, field by field
+
+`Brain.warm_prefix`'s `TurnRequest` beside `RunEngine._request_for`'s, with the
+engine on `brain/app.py`'s own wiring (`tier`, `priority` and `deadline_s` are
+left at the `RunEngine` defaults there). Only four fields reach the prompt
+Tier A templates; the rest are gateway or scheduler accounting
+(`gateway._body`: "`prefix_id` and `tags` are gateway accounting and are never
+sent").
+
+| field | warm, before | warm, now | interactive turn | in the templated prompt? |
+|---|---|---|---|---|
+| `messages` | `assembler.build(WARM_TEXT)` | unchanged | `assembler.build(text, recall=…, speaker=…, system_context=…)` + the tool loop's messages | **yes** — same system message (the aligned prefix); the tail differs by design and lands after the last block boundary |
+| `tools` | *absent* | `self.tools.specs()` | `run.tool_specs` = `self.tools.specs()` | **yes — this was the bug**, and the template puts it first |
+| `thinking` | `False` | `False` | `False` (the `TurnRequest` default; the engine never sets it) | **yes** — `chat_template_kwargs.enable_thinking` |
+| `continue_final_message` | `False` | `False` | `False` on the first request (`True` only on paced burst k≥2) | **yes** when set — equal here |
+| `temperature` / `stop` | `None` | `None` | `None` | yes if set — both unset |
+| `tier` | `"a"` | `"a"` | `"a"` | no |
+| `priority` | `0` | `0` | `0` | no — vLLM scheduling only |
+| `deadline_s` | `120.0` | `120.0` | `None` | no — the httpx timeout |
+| `max_tokens` | `8` (`BRAIN_PREFIX_WARM_MAX_TOKENS`) | `8` | `BRAIN_MAX_TOKENS` | no |
+| `tags` | `{consumer: warm}` | unchanged | `{consumer: turn, run_id, session}` | no — never sent |
+
+**`tools` was the only field of the four that differed.** The diff is now
+none: `Brain.warm_tool_specs()` calls `ToolRegistry.specs()` with no arguments,
+which is `RunEngine._tool_specs` verbatim, and `specs()` sorts by name — so the
+two render the same JSON in the same order from the same registry object.
+`tests/test_prefix_warm.py` asserts that against the engine's own renderer
+(`RunEngine._tool_specs` on a stand-in carrying the brain's registry), not
+against a copy of the list, so the day the engine's rendering changes the warm
+fails a test rather than silently warming a near neighbour.
+
+An empty registry keeps the engine's rule: `specs()` renders `None`, never
+`[]`, `gateway._body` omits a falsy `tools`, and the warm sends no `tools`
+field — which is the prompt that brain's turns send. A registry that raises
+costs the warm its tools and nothing else.
+
+### Live: warm → request
+
+Three requests straight at Tier A (`bench/12/partE/warmfix-01-live-warm-with-tools.txt`;
+the script is `bench/12/partE/warmfix-warm-with-tools.py`, which rebuilds the running
+brain's prefix the way `app.start()` does and never touches the brain):
+
+| | tools | prompt | cached | TTFT | total |
+|---|---|---|---|---|---|
+| R1 warm, no tools (today's warm) | no | 14,150 | 14,112 | 152 ms | 237 ms |
+| R2 warm, tools (the fix) | yes | 15,586 | 14,112 | 786 ms | 970 ms |
+| R3 a *different* tools-bearing turn, after R2 | yes | 15,588 | **14,112** | 778 ms | 1,819 ms |
+
+R3 is the claim: after a tools-bearing warm, the next tools-bearing request
+reports `cached_tokens` = **14,112**, the full aligned prefix, against the
+finding's `cached 0, TTFT 7366 ms` on the first turn after a restart.
+
+The same divergence, measured a second time by the test suite against a
+one-tool registry rather than the real seven, is in
+`bench/08/live/20260906T163658Z/tools-prefix-order.txt`: prefix 12,544 without
+the prelude, `first differing index 3 -> 0 whole block(s) shared`, and a system
+message that goes from 12,544 tokens to 12,783 (239 over 8 blocks) for the one
+tool.
+
+**What this pass could not reproduce live is the "before".** The engine had
+been serving tools-bearing turns earlier in the day, so the tools prefix was
+already resident and R2 shows 14,112 rather than the 0 a cold engine would
+show; R1's 14,112 is the brain's own startup warm, whose no-tools prompt was
+resident for the same reason. The mechanism — that R1 buys R2 nothing — is
+settled by the token divergence at index 3, not by these two numbers. The cold
+numbers stand as Part E recorded them, and the next restart of `brain.service`
+will show the fix on turn 1 (expected: `prefix_warm.tools = 7` on `/health`,
+and a first turn at `cached 14112` instead of `cached 0`).
+
+### The tools text is 1,436 tokens, and the alignment does not know about it
+
+Because the template puts the tool JSON **before** the bootstrap files, every
+boundary `context/align.py` computes is shifted by the length of that text.
+Measured on the running prefix (same file):
+
+```
+system message alone, no tools   bootstrap 12544 (0 over 8 blocks), +prelude 14112 (0 over 9)
+system message alone, tools      bootstrap 13980 (1436 over 8 blocks), +prelude 15548 (1436 over 9)
+tools text costs                 1436 tokens, prepended
+stable region uncached per turn  1436 token(s)
+```
+
+So on a tools-bearing turn the stable region is 15,548 tokens, the last whole
+block ends at 14,112, and **1,436 tokens of stable, unchanging prefix are
+re-prefilled on every turn** — visible in the table above as R2/R3's 780 ms
+TTFT against R1's 152 ms, and in Part E's own turn table, where every one of
+the ten turns reports `cached 14112` against a 15.9k–16.5k prompt. It also
+means the "bootstrap sealed on its own block boundary" property
+(`ContextAssembler.align`, task 11 Part D) does not hold in the prompt the
+engine actually sees: the seal is at 13,980, which is 1,436 tokens past a
+boundary.
+
+**Not changed here, deliberately.** The fix in this section is the warm; making
+`align()` count the tools text is a different change with a different blast
+radius — it needs the tool registry built before `_align` (today `start()`
+builds it after), it changes `/health.prefix_tokens`, and it is only stable
+while the registry is: an integration family registering or withdrawing at
+runtime moves the whole prefix, which no re-align at startup can follow. The
+measurement above is what a brief for it would need. The prize is one more
+cached block per turn (15,680 instead of 14,112, ~1.4 s of prefill at task 03's
+~1 ms/uncached token).
+
+Two related facts, recorded rather than fixed:
+
+* The warm renders `specs()` at the moment it runs, on the ASGI lifespan's
+  startup. The four core families are registered synchronously in `start()`, so
+  they are always there; an **integration** family lands on its first probe a
+  couple of seconds into the scheduler loop, and if one ever becomes reachable
+  the prompt changes under the warm until the next 04:00 re-warm. No
+  integration has ever been reachable from this box.
+* The tools text length is a property of the registry's descriptions and
+  schemas, so it moves whenever a tool's description does. 1,436 is today's
+  seven core tools, measured 2026-09-06T16:29Z.
+
+### The gate
+
+    $ pgrep -a pytest                                    # empty before the run
+    $ uv run pytest tests/test_prefix_warm.py tests/rules/test_context.py \
+          tests/rules/test_scheduler.py tests/test_import_smoke.py -q
+    100 tests, 0 failures (9 + 48 + 39 + 4 collected)
+    $ make lint
+    All checks passed!
+
+`make test` was not run: this pass shares the tree with another session's
+in-flight work on `turn/engine.py`, `gateway/`, `tools/` and their tests --
+mid-edit, that tree did not import at 16:33Z -- so a full run here would grade
+someone else's work in progress. The four files above are the ones this change
+can break, and two of the `live` tests inside them talk to Tier A (the
+pre-existing prelude-cache test sends three turns of its own; the new one only
+tokenizes).
+
+### Files changed
+
+| file | change |
+|---|---|
+| `brain/src/brain/app.py` | `Brain.warm_tool_specs()`, new: the registry's `specs()` behind the engine's own guard. `Brain.warm_prefix` sends it as `tools` and records the count in the warm result (so `/health.prefix_warm.tools` says what the warm carried); the startup docstring and the log line say so. `rewarm_prefix`'s docstring records that the 04:00 warm is this same call. |
+| `brain/src/brain/scheduler/handlers.py` | comment only: the module docstring records that both re-warm forms end in `Brain.warm_prefix`, so the 04:00 job inherits the `tools` field. No behaviour change — `resolve_rewarm` already binds `Brain.rewarm_prefix`. |
+| `tests/test_prefix_warm.py` | four tests added: the warm carries the registry's specs byte-identically and in `RunEngine._tool_specs`' order; an empty registry sends no `tools` field (and neither does a brain with no registry); a registry that raises costs the warm its tools and nothing else; the 04:00 `rebuild_prelude_and_rewarm` path carries the same list. |
+| `tests/rules/test_context.py` | one `live` test added: asserts against Tier A's `/tokenize` that this model's template renders `tools` *before* the system content, and writes the shifted totals to this run's `bench/08/live/<stamp>/tools-prefix-order.txt`. Like every `live` test here it runs when Tier A answers and skips when it does not; it ran in the gate above and reported `first differing index 3 -> 0 whole block(s) shared` for a one-tool registry. |
+| `bench/12/partE/warmfix-warm-with-tools.py` | the script for both halves: `--tokenize` (the divergence and the shifted totals) and `--live` (one warm-shaped completion, with or without `tools`). |
+| `bench/12/partE/warmfix-00-tokenize-divergence.txt`,  `warmfix-01-live-warm-with-tools.txt` | its output. |
+
+Not verified: the cold first turn after a restart with the fix in place (no
+unit may be restarted in this pass), and anything about `align()` counting the
+tools text — measured, not changed.
+
+
+## deep_think (6.1 additions)
+
+**Done 2026-09-06, 16:26–16:44 UTC.** Code: `brain/src/brain/tools/{deep_think,config,registry}.py`,
+`brain/src/brain/turn/{engine,turns}.py`, `brain/src/brain/gateway/{gateway,types}.py`,
+`deploy/brain.env.example`. Tests: `tests/rules/test_tools_deep_think.py`
+(rewritten), `tests/rules/test_run_engine.py`, `tests/rules/test_tool_loop.py`,
+`tests/rules/test_tools_families.py`. Raw material: `bench/12/deep-think-6.1/`.
+
+Nothing was restarted, no turn was sent to the brain, and no socket was opened
+to the robot or to `/v1/realtime`. Two direct requests went to Tier A, plus one
+read-only `GET /openapi.json`; all three are below with their times. Part E's
+measurement was running on the live brain throughout and was not touched.
+
+**The planning session's decision, verbatim, which this section implements:**
+
+> deep_think: the 120 s watchdog is the inactivity timer from 6.1, so reasoning
+> deltas must count as provider events; verify that and test it. deep_think
+> then gets its own wall cap as a knob, default 180 s, a thinking budget knob
+> default 1,200 tokens, and the spoken placeholder from the rules before the
+> call starts; when the cap is hit the model is asked once, without thinking,
+> to answer from what it has. Record both as 6.1 additions in the results file.
+
+### 1. The wire: what a thinking stream actually looks like
+
+```
+$ date -u +%FT%TZ                                       # 2026-09-06T16:26:50Z
+$ curl -s -m 15 http://127.0.0.1:8000/openapi.json       # read-only, no completion
+$ bench/12/deep-think-6.1/probe_reasoning_stream.sh \
+    | tee bench/12/deep-think-6.1/00-reasoning-stream-probe.txt
+```
+
+Two streaming requests, `model: tier-a` (`unsloth/Qwen3.8-27B-NVFP4`,
+`max_model_len` 65,536), 16:27:32.714Z and 16:27:40.135Z, 72 prompt tokens
+each, one short question. **Three findings.**
+
+**(a) The field is `reasoning`, not `reasoning_content`.** All 80 thinking
+chunks of request 1 arrived as `choices[0].delta.reasoning`; `reasoning_content`
+was never present. The gateway reads either
+(`gateway.py:602`, `delta.get("reasoning_content") or delta.get("reasoning")`),
+so this was already right — but the brief's premise ("reasoning deltas arrive
+as `reasoning_content` chunks") is **not** what this build sends, and a change
+that had keyed on that name alone would have been dead code.
+
+**(b) The cadence is one chunk per token, ~92 ms apart.** Over the 80 chunks:
+min 86.6 ms, p50 93.1 ms, max 96.5 ms, mean 91.8 ms — **11.0 chunks/s**, which
+is Part C's 10.5–10.8 tok/s decode. `usage.completion_tokens_details.reasoning_tokens`
+was 80 for 80 chunks and 31 for 31 on the second request, so **a reasoning
+chunk is exactly one token on this build**, which is what lets the tool count
+thinking tokens by counting deltas. First chunk at t=0.123 s.
+
+**(c) `thinking_token_budget` is a real field and this build honours it.**
+`/openapi.json`'s `ChatCompletionRequest` carries `thinking_token_budget`
+(integer), `reasoning_effort` (`none|minimal|low|medium|high|xhigh|max`) and
+`include_reasoning`. Request 2 sent `thinking_token_budget: 32` with
+`max_tokens: 260`:
+
+```
+reasoning chunks 31   (reasoning_tokens 31)   span 0.126..2.877s
+content   chunks 49   first at t=3.062s       221 chars
+finish_reason  stop   completion_tokens 82
+```
+
+So the reasoning stopped at the budget, **`</think>` was closed for the model**,
+and a real answer followed. That undoes Part C's third finding: with
+`--reasoning-parser qwen3`, a `max_tokens` that runs out mid-reasoning is an
+empty answer *by construction*, but a `thinking_token_budget` that runs out is
+a closed thought **and** an answer. The budget is therefore native, not a
+`max_tokens` standing in for one, and that is what shipped.
+
+### 2. The watchdog: what was true before, and it was not what Part C said
+
+**Part C.3's reading was wrong, and this is the correction.** It said "the run
+engine's 120 s inactivity watchdog caps every tool … the watchdog is armed
+before the tool loop executes a call and re-armed only *after* the whole
+iteration's calls have returned, so a tool that takes longer than 120 s aborts
+its own turn". Reading the code:
+
+| | before | after |
+|---|---|---|
+| reasoning delta → gateway | `ReasoningDelta` yielded, `gateway.py:602-605` | unchanged |
+| gateway delta → watchdog, in the run's own stream | **already re-armed**, on every delta before `_consume`: `engine.py:951` (continuous), `1036` (paced), `1241` (`_one_request`) | unchanged, now **tested** |
+| reasoning delta → robot / TTS | dropped in `_consume` (`ReasoningDelta` branch) | unchanged |
+| watchdog **while a tool executes** | **not armed at all.** Every streaming path disarms in its own `finally` (`engine.py:959`, `1086`, `1193`), so the run was unwatched from the end of the request that asked for the tool to `engine.py:883`, which re-arms only after the whole iteration's calls returned. A tool was bounded by `Tool.timeout_s` and nothing else | armed across execution, `engine.py:845`; ticked by the tool through `ToolContext.progress` → `engine.py:1811 _tool_progress` → `_arm_watchdog` |
+
+So **reasoning deltas already counted as provider events** for the run's own
+stream — the first half of the decision was true before this change, and had no
+test; it has two now. The second half, the one that mattered for `deep_think`,
+was the opposite of what Part C recorded: the tool was not capped at 120 s, it
+was *unwatched*. Both are recorded here rather than quietly corrected, because
+Part C's shipped defaults (90 s / 960 tokens) were sized against a constraint
+that did not exist.
+
+The engine now holds the honest version of 6.1's rule — **a run is watched from
+admission to its terminal frame, and 120 s without a provider event ends it** —
+and a tool that is still producing says so:
+
+* `ToolContext.progress` (`tools/registry.py`), `None` off the engine.
+* `engine._execute_tool` passes `lambda: self._tool_progress(session, run)`.
+* `_tool_progress` re-arms the watchdog and **emits nothing**: "reasoning never
+  goes to TTS" (`docs/rules/brain-core.md`, Web-only frames) is not weakened by
+  it being what keeps the run alive.
+* `tools/deep_think.py` calls it on every delta of its own streamed Tier A
+  call — one tick per ~92 ms on this box.
+
+### 3. deep_think, as it now runs
+
+`brain/src/brain/tools/deep_think.py`. It **streams** (`stream_turn`, not
+`complete`), which is what makes the other three things possible: the ticks
+above, a wall cap on the tool's own clock, and — the one that matters — the
+reasoning being *in hand* when the cap fires.
+
+| knob | env | default | why |
+|---|---|---|---|
+| wall cap | `BRAIN_DEEP_THINK_WALL_S` | **180.0** s | the decision. Also the request's `deadline_s`. ~1,900 tokens at the measured rate, more than the ceiling below, so on a healthy box the budget ends the call and the cap never fires |
+| thinking budget | `BRAIN_DEEP_THINK_THINKING_BUDGET` | **1,200** tokens | the decision, sent as vLLM's `thinking_token_budget`. Under the 1,683 tokens one small question needed to close `</think>` unaided (`bench/12/partC/02b`), so a long thinker is cut and still answers |
+| reply ceiling | `BRAIN_DEEP_THINK_MAX_TOKENS` | **1,600** (was 960) | thinking and answer share `max_tokens` on vLLM: 1,200 + 400. ~150 s at 10.7 tok/s, inside the wall |
+| — | `BRAIN_DEEP_THINK_DEADLINE_S` | (retired) | still **read** as a source for the wall cap, because that is the name a deployed `brain.env` has and "how long may deep_think take" is what it meant |
+
+**The cap → fallback design.** When the wall fires (or the gateway's own
+`DeadlineExceeded` arrives, which is the same wall from the other side), the
+stream is closed and the tool makes **exactly one** more request, thinking
+**off**: `FALLBACK_SYSTEM` ("you ran out of time … answer from it now … do not
+reason any further"), the question, and the **tail** of the reasoning
+(`FALLBACK_CONTEXT_CHARS` = 4,000 — a conclusion is at the end of a thought,
+and the cap fires precisely when there is more of it than fits), at
+`FALLBACK_DEADLINE_S` = 30 s and `FALLBACK_MAX_TOKENS` = 320. The same path
+runs when the stream ends with reasoning and no answer — which is exactly what
+Part C's runs 2 and 4 were, and they returned `empty reasoning`. Now they
+return an answer marked `partial`.
+
+Result shapes: `{"ok": true, "answer": …}`, plus `"capped": true` when the wall
+fired and `"partial": true` when the salvage request produced the answer. The
+model is told, because a capped answer is one it should hedge rather than relay
+as finished. `{"ok": false, "error": "empty reasoning"}` survives verbatim as
+the last resort — no answer **and** no reasoning to salvage one from.
+
+**Ledger.** One `ledger` row per call, `source='gateway'`, `event: "deep_think"`,
+with `run_id`, `session_id`, `thinking_tokens` (the reasoning-delta count,
+which is the token count on this build — finding (b)), `thinking_chars`,
+`answer_chars`, `wall_ms`, `capped`, `fallback_used`, `wall_s`,
+`thinking_budget`, `error`. Best-effort: a store that refuses the row does not
+cost the turn its answer.
+
+**Timeout ordering** (the brief's item 3). `Tool.timeout_s` = wall + 30 + 5 =
+**215 s** at the defaults, so the registry's `asyncio.wait_for` is a backstop
+and can never be what ends a healthy call — otherwise a capped call would
+vanish into `deep_think timed out after 215 s` instead of returning its
+salvaged answer. Asserted over four wall values.
+
+### 4. The spoken placeholder: the rules want the model's line, not a fixed one
+
+`prompts/TOOLS.md` ("Voice placeholders before tool calls") and
+`docs/rules/tools.md` section 2 both make it the **model's** line — "one short
+line of visible text", varied, "only before the FIRST tool call of a turn" —
+and the engine already honours it: `_consume` flushes the held head as speech
+the moment a `tool_call` delta arrives. So the smallest correct thing was **not**
+to make the placeholder a fixed phrase.
+
+What ships is a **dead-air backstop** for the turn that gave no lead at all,
+which is Part E's turn 6: `Tool.placeholder` (empty for every tool that returns
+fast enough not to need one; `deep_think` declares "Let me think about that
+properly."), spoken by `engine._speak_placeholder` (`engine.py:1828`) **only**
+when `run.seq == 0` — the run has emitted nothing. It is emitted before
+`_assistant_tool_message` is built, so the model is shown the words the robot
+said and does not say them again.
+
+### 5. Part E's turn 6, fixed (run `r47c30d30532b`)
+
+Two independent faults, both in this section's scope, both fixed here.
+
+**(a) Request 1's ceiling must not cut a tool call.** `first_clause_hold`
+issued request 1 at `max_tokens=40`; a turn that opens with a tool call emits
+no text, so `cut_at_first_clause` never fires and the abort never fires, and
+request 1 ran to the ceiling and cut `arguments` mid-JSON. `engine._request1_tokens`
+(`engine.py:1275`) now returns the whole reply budget **when the abort is on
+and the turn offers tools**: the abort is what bounds text in that mode, and a
+request that could be writing a tool call must not be cut.
+
+*Two narrowings, and each is load-bearing.* A turn with **no** tools keeps task
+10's ceiling exactly — nothing there can be truncated into a 400, and the
+ceiling is also task 10 Part D's measured deadlock protection (lifting it
+unconditionally broke
+`test_decode_pacing.py::test_the_hold_asks_the_speaker_to_flush_the_clause_it_is_holding`,
+which is how the narrowing was found). With the abort **off**
+(`BRAIN_FIRST_CLAUSE_ABORT=0`) the ceiling is the only bound there is, so it
+stands there too.
+
+*The alternative was not taken.* Detecting the tool-call fragment mid-stream
+and re-issuing is impossible with this gateway — `_ToolCalls` assembles
+fragments and yields them only when the stream ends, so the engine cannot see a
+call starting while it streams — and detecting it afterwards costs a second
+full prefill of a ~16,000-token prompt on every tool call that lands on
+request 1.
+
+**(b) A truncated call is a tool result, never a malformed message.** The loop
+checks each call's `arguments` with the registry's own parser
+(`_bad_arguments`, `engine.py:2479`) **before** executing it. A call that will
+not parse is not executed at all; it becomes an error result whose message is
+`TRUNCATED_CALL` (`engine.py:144`) — *"the look call was cut off before its
+arguments were complete (…), so nothing ran — ask for it again"* — which is
+deliberately **not** the registry's "arguments are not JSON": the model did not
+write bad arguments, it was cut off mid-write, and "say it again" is the only
+recovery. And `_assistant_tool_message` sanitises what goes back on the wire
+(`_safe_arguments`, `engine.py:2490`: anything that will not parse becomes
+`{}`), so the assistant message and its `tool` reply stay a well-formed pair
+and Tier A cannot 400 the continuation. `run.tool_truncated` counts them and
+rides the per-turn `tool_loop` ledger row as `truncated`.
+
+Turn 6's shape — `tool_call` fragments, `finish_reason: length` at 40 tokens,
+`{"what": "the kit` — is now a test that ends `FINAL` with a reply, not
+`ERROR` with none.
+
+### 6. Tests
+
+Everything offline; the gateway is a script of contract delta types, the store
+is a real SQLite file, the clock is `ManualClock`.
+
+| file | tests | what is new |
+|---|---|---|
+| `tests/rules/test_tools_deep_think.py` | **32** (rewritten, was 12) | the streamed request and its `thinking_budget`; `thinking_token_budget` on the wire body and its absence when unasked; one `ctx.progress` tick per delta, thinking included; a call that *only* thinks still ticks; a raising hook costs nothing; the wall cap closes the stream and salvages; the salvage carries the **tail** of the reasoning; reasoning-with-no-answer salvages without a cap; a `DeadlineExceeded` is the same cap from the other side; an answer that beat the cap is flagged, not redone; every failure is a result body; the ledger row's four fields; the timeout ordering over four wall values |
+| `tests/rules/test_run_engine.py` | **38** (+2) | `test_reasoning_deltas_are_provider_events_and_keep_a_thinking_run_alive` — 357 s of nothing but `ReasoningDelta`, in three 119 s steps, no terminal, and **no `assistant_delta`**; `test_a_run_that_stops_thinking_still_trips_the_watchdog` — true silence after reasoning still aborts at 120 s with `stall-timeout` |
+| `tests/rules/test_tool_loop.py` | **45** (+9) | a running tool's ticks keep the run alive across 357 s; a tool that reports nothing for 120 s aborts the run with `stall-timeout` (**this could not happen before** — the watchdog was not armed); the placeholder speaks only when the turn said nothing, stays quiet behind the model's own lead, and never appears for a tool that declares none; request 1 is uncapped with tools + abort, capped with the abort off, capped with no tools; a truncated call is an error result with `{}` on the wire and `truncated: 1` on the ledger row, and its executor never runs; a call whose arguments parse is untouched |
+| `tests/rules/test_tools_families.py` | 23 | the three knob assertions and the `brain.env.example` name list, moved to the new names |
+
+```
+$ pgrep -a pytest            # empty, checked before each run
+$ uv run pytest tests/rules/test_tools_deep_think.py tests/rules/test_run_engine.py \
+    tests/rules/test_tool_loop.py tests/rules/test_tools_families.py \
+    tests/rules/test_decode_pacing.py tests/rules/test_turn_integration.py \
+    tests/rules/test_tools_camera.py tests/rules/test_tools_memory.py \
+    tests/rules/test_tools_web.py tests/contract/test_model_gateway.py \
+    tests/contract/test_body_protocol_v1.py -q
+437 passed in 16.5 s
+$ make lint          # uv run ruff check .  ->  All checks passed!
+```
+
+`make test` was not run: another session was measuring the live brain and the
+brief limits this section to the files above.
+
+### 7. Differences from the brief, and what is NOT verified
+
+1. **`reasoning_content` is not the field name on this build.** It is
+   `reasoning`. The gateway already read both, so nothing broke; recorded
+   because the brief's premise named the other one.
+2. **Part C.3's watchdog reading is corrected here, not merely extended.** The
+   watchdog did not cap tools; it was not armed during them at all. Section 2
+   has the before/after with line numbers.
+3. **Three files outside the brief's list were touched, each minimally.**
+   `tools/registry.py` (`ToolContext.progress` and `Tool.placeholder` — the
+   hook the brief asks for has to live on the context object, which is there);
+   `turn/turns.py` (`Run.tool_truncated`, one counter for the ledger row);
+   `tests/rules/test_tools_families.py` (it asserts the deep_think knob names
+   and would have failed). `bench/12/partC/live_tools.py` had two lines updated
+   to the new knob names so the live probe still runs — the only edit made to
+   anything under `bench/`.
+4. **A third `deep_think` number is a module constant, not an env knob.** The
+   fallback request's 30 s / 320 tokens / 4,000 characters are
+   `FALLBACK_DEADLINE_S`, `FALLBACK_MAX_TOKENS` and `FALLBACK_CONTEXT_CHARS` in
+   `deep_think.py`, not `BRAIN_*`. The brief names two knobs and item 3 needs a
+   fallback budget for the timeout ordering; a constant keeps the knob count at
+   the two that were asked for.
+5. **`docs/rules/brain-core.md` was not edited.** It is the RRRobot extraction
+   at `fae7481`, dated to that commit, and carries no dated addition notes;
+   D6's "an inactivity-reset stall watchdog — not in the code" is a true
+   statement about RRRobot and stays. The 6.1 additions are recorded here only,
+   as the brief's fallback says.
+6. **Nothing here has been run against the live engine end to end.** The two
+   Tier A probes measured the wire; every behaviour above is covered by tests
+   against a scripted gateway. What is **not** verified is a real `deep_think`
+   turn through the running brain with the new defaults: the process holds the
+   old code and must not be restarted while Part E measures. **For the next
+   restart**, in order: (a) `bench/12/partC/live_tools.py deep_think` and check
+   the `ledger` row's `thinking_tokens` lands near 1,200 with `capped: false`;
+   (b) a turn that opens straight into `deep_think` under `first_clause_hold`,
+   which is Part E turn 6's exact shape, and check request 1's
+   `completion_tokens` is no longer 40 and the run ends `FINAL`; (c) a turn
+   whose `deep_think` exceeds 180 s (force it with
+   `BRAIN_DEEP_THINK_WALL_S=20`) and check the salvage request appears in
+   `model_gateway` with `phase=fallback` and the answer comes back `partial`.
+7. **The placeholder backstop is untested live**, for the same reason: it fires
+   only when the model gives no lead, and Part E's turn 6 is the only recorded
+   instance.
+
 ## Acceptance
 
 Four items, from `docs/tasks/12-brain-slice-3-tools-and-integrations.md`. Each

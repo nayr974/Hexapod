@@ -1,0 +1,58 @@
+
+===== 1: enable_thinking, no budget  2026-09-06T16:27:32.714Z =====
+{
+ "model": "tier-a",
+ "messages": [
+  {
+   "role": "user",
+   "content": "Answer briefly: is a wooden bridge or a steel bridge better for a small stream, and why?"
+  }
+ ],
+ "max_tokens": 80,
+ "stream": true,
+ "stream_options": {
+  "include_usage": true
+ },
+ "chat_template_kwargs": {
+  "enable_thinking": true
+ }
+}
+first chunk per field (s since request, first 60 chars):
+  reasoning          t= 0.123s  'We'
+chunk counts: {'reasoning_content': 0, 'reasoning': 80, 'content': 0}
+chars: {'reasoning_content': 0, 'reasoning': 373, 'content': 0}
+thinking chunks: 80  span 0.123..7.373s
+inter-chunk gap: min 86.6 ms  p50 93.1 ms  max 96.5 ms  mean 91.8 ms
+cadence: 11.03 thinking chunks/s
+finish_reason: length
+usage: {'prompt_tokens': 72, 'total_tokens': 152, 'completion_tokens': 80, 'prompt_tokens_details': {'cached_tokens': 0, 'created_cache_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 80}}
+
+===== 2: enable_thinking + thinking_token_budget=32  2026-09-06T16:27:40.135Z =====
+{
+ "model": "tier-a",
+ "messages": [
+  {
+   "role": "user",
+   "content": "Answer briefly: is a wooden bridge or a steel bridge better for a small stream, and why?"
+  }
+ ],
+ "max_tokens": 260,
+ "stream": true,
+ "stream_options": {
+  "include_usage": true
+ },
+ "chat_template_kwargs": {
+  "enable_thinking": true
+ },
+ "thinking_token_budget": 32
+}
+first chunk per field (s since request, first 60 chars):
+  reasoning          t= 0.126s  'We'
+  content            t= 3.062s  'For'
+chunk counts: {'reasoning_content': 0, 'reasoning': 31, 'content': 49}
+chars: {'reasoning_content': 0, 'reasoning': 135, 'content': 221}
+thinking chunks: 31  span 0.126..2.877s
+inter-chunk gap: min 86.1 ms  p50 93.6 ms  max 96.8 ms  mean 91.7 ms
+cadence: 11.27 thinking chunks/s
+finish_reason: stop
+usage: {'prompt_tokens': 72, 'total_tokens': 154, 'completion_tokens': 82, 'prompt_tokens_details': {'cached_tokens': 0, 'created_cache_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 31}}

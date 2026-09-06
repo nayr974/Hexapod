@@ -127,6 +127,12 @@ class Run:
     tool_ms: int = 0
     tool_cap_hit: bool = False
     tool_final_no_tools: bool = False
+    #: How many of this turn's calls arrived with `arguments` that would not
+    #: parse and were therefore never executed (task 12 Part E turn 6, the
+    #: `first_clause_hold` ceiling cutting a call mid-JSON). On the per-turn
+    #: `tool_loop` ledger row, so "the model asked and the wire cut it" is a
+    #: thing a query can find.
+    tool_truncated: int = 0
     #: The store row's `turn_seq` for this run's user turn, echoed as
     #: `user_message.seq` (contract 4.2).
     user_seq: int | None = None

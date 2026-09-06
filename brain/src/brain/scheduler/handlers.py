@@ -14,6 +14,12 @@ The re-warm callable is Part D's (`bench/11/partD/SCHEDULER-NOTE.md`):
 `resolve_rewarm` binds whichever of those exists, and binds it *at call time*,
 so the scheduler starts on a brain whose prelude module has not landed yet and
 the first 04:00 still finds it.
+
+Both forms end in `Brain.warm_prefix`, so the 04:00 re-warm carries the tool
+registry's `specs()` on its request the way the startup warm does (task 12
+Part E finding 2: a warm with no `tools` field warms a prompt the turns do not
+send). Nothing about that is this module's business, and that is the point --
+there is one warm.
 """
 
 from __future__ import annotations

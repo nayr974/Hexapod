@@ -158,6 +158,7 @@ __all__ = [
     "DEFAULT_FIRST_BURST_TOKENS",
     "DEFAULT_HOLD_ABORT",
     "DEFAULT_HOLD_MAX_S",
+    "DEFAULT_HOLD_RELEASE",
     "DEFAULT_HOLD_REQUEST1_TOKENS",
     "HOLD_RELEASE_AUDIO",
     "HOLD_RELEASE_CAP",
@@ -167,6 +168,9 @@ __all__ = [
     "MODE_PACED",
     "MODE_PACED_FIRST_CLAUSE",
     "PROGRESS",
+    "RELEASE_EVENT",
+    "RELEASE_MODES",
+    "RELEASE_POLL",
     "PacingConfig",
     "SpeechProgress",
     "SpeechProgressRegistry",
@@ -195,6 +199,27 @@ HOLD_RELEASE_AUDIO = "audio_sent"
 HOLD_RELEASE_CAP = "cap"
 HOLD_RELEASE_NO_SESSION = "no_session"
 
+#: HOW the `first_clause_hold` hold notices the first audio, which is a
+#: different question from WHY it ended (`HOLD_RELEASE_*` above).
+#:
+#: `poll` is the shipped behaviour and the one task 11's addendum measured:
+#: the wait sleeps `PACING_POLL_S` (0.25 s) at a time and reads
+#: `first_audio_sent` on each pass, so the continuation is submitted up to one
+#: poll interval after the audio actually went out. That interval is not a
+#: guess -- `bench/11/addendum/runs/first_clause_hold/ledger-audit.txt` puts
+#: request 2's start **0.046-0.246 s after** the `first_audio` mark (p50
+#: 0.213) on all NINE of the arm's aborted requests, which is the whole of it.
+#:
+#: `event` keeps the same poll (the cap, the `no_session` check and the
+#: speaker's flush nudge all still need it) and additionally wakes the sleep
+#: the moment `note_first_audio_sent` fires, so the continuation is submitted
+#: on the mark instead of after it. Nothing else about the mode changes: the
+#: hold still ends on audio, still ends at the cap, and no work is moved
+#: EARLIER into the window where the TTS is synthesising the opening clause.
+RELEASE_POLL = "poll"
+RELEASE_EVENT = "event"
+RELEASE_MODES = (RELEASE_POLL, RELEASE_EVENT)
+
 #: "about one sentence" (task 10 Part D). Qwen3 averages a little over two
 #: characters a token in English prose, so 40 tokens is ~90 characters, which
 #: is one sentence of the reply template plus its trailing space.
@@ -221,6 +246,10 @@ DEFAULT_HOLD_MAX_S = 4.0
 #: speaker's floor is `FIRST_CUT_MIN_WORDS` = 8 words -- about 11 tokens of
 #: Qwen3 English prose -- so 16 is "the floor, plus the mark, plus a little".
 DEFAULT_HOLD_REQUEST1_TOKENS = 16
+#: `first_clause_hold`: how the hold notices the first audio. `poll` is what
+#: the addendum measured and stays the default -- this is an experiment behind
+#: a knob, and the measurement that would justify flipping it has not been run.
+DEFAULT_HOLD_RELEASE = RELEASE_POLL
 #: Is the abort used at all? `True` is the mode as specified: request 1 ends
 #: AT the first clause. `False` is the Part F shape at a smaller ceiling.
 DEFAULT_HOLD_ABORT = True
@@ -238,6 +267,17 @@ def _flag_bool(value: str | None, default: bool) -> bool:
     if value is None:
         return default
     return str(value).strip().lower() not in ("0", "false", "off", "no", "")
+
+
+def _flag_choice(value: str | None, allowed: tuple[str, ...], default: str) -> str:
+    """One of `allowed`, case- and space-insensitively, or the default.
+
+    The same rule `BRAIN_DECODE_PACING` follows: an unknown value is the
+    default, because a typo in the env file must not turn an experiment on in
+    front of a person.
+    """
+    picked = (value or "").strip().lower()
+    return picked if picked in allowed else default
 
 
 def _flag_float(value: str | None, default: float) -> float:
@@ -266,6 +306,9 @@ class PacingConfig:
     #: `max_tokens`. With the abort on, request 1's ceiling is `burst_tokens`
     #: and the boundary -- not the ceiling -- is what ends it.
     hold_request1_tokens: int = DEFAULT_HOLD_REQUEST1_TOKENS
+    #: `first_clause_hold` only: `poll` (the 0.25 s wait, as measured) or
+    #: `event` (wake on `note_first_audio_sent`). See `RELEASE_MODES`.
+    hold_release: str = DEFAULT_HOLD_RELEASE
 
     @property
     def paced(self) -> bool:
@@ -281,6 +324,16 @@ class PacingConfig:
     def hold(self) -> bool:
         """`first_clause_hold`: one clause, a hold, one continuation."""
         return self.mode == MODE_FIRST_CLAUSE_HOLD
+
+    @property
+    def hold_release_event(self) -> bool:
+        """Does the hold wake on the audio mark rather than on the next poll?
+
+        Only `first_clause_hold` has a hold, so this is False in every other
+        mode whatever the env file says: a knob for a mode that is off must
+        not read as on anywhere.
+        """
+        return self.hold and self.hold_release == RELEASE_EVENT
 
     @property
     def request1_max_tokens(self) -> int:
@@ -321,6 +374,9 @@ class PacingConfig:
                     get("BRAIN_FIRST_CLAUSE_REQUEST1_TOKENS"), DEFAULT_HOLD_REQUEST1_TOKENS
                 ),
             ),
+            hold_release=_flag_choice(
+                get("BRAIN_FIRST_CLAUSE_RELEASE"), RELEASE_MODES, DEFAULT_HOLD_RELEASE
+            ),
         )
 
 
@@ -334,7 +390,15 @@ class SpeechProgress:
     reset together by `reset()`.
     """
 
-    __slots__ = ("_emitted", "_first_audio", "_flush", "_lock", "_spoken", "chars_per_s")
+    __slots__ = (
+        "_audio_waiters",
+        "_emitted",
+        "_first_audio",
+        "_flush",
+        "_lock",
+        "_spoken",
+        "chars_per_s",
+    )
 
     def __init__(self, chars_per_s: float = DEFAULT_CHARS_PER_S) -> None:
         self.chars_per_s = float(chars_per_s)
@@ -342,6 +406,7 @@ class SpeechProgress:
         self._spoken = 0
         self._first_audio = False
         self._flush: Callable[[], bool] | None = None
+        self._audio_waiters: list[Callable[[], None]] = []
         self._lock = threading.Lock()
 
     # -- the voice session's side ----------------------------------------
@@ -369,7 +434,44 @@ class SpeechProgress:
         is the `audio.start` that precedes the first frame.
         """
         with self._lock:
+            already = self._first_audio
             self._first_audio = True
+            waiters, self._audio_waiters = self._audio_waiters, []
+        if already:
+            return
+        for wake in waiters:
+            try:
+                wake()
+            except Exception:  # noqa: BLE001 - a waiter must not stop the audio
+                log.exception("a first-audio waiter raised; the audio is unaffected")
+
+    def add_first_audio_waiter(self, wake: Callable[[], None]) -> bool:
+        """Register a one-shot wake-up for the first audio mark.
+
+        Returns True when the audio has ALREADY gone, in which case nothing is
+        registered and `wake` is not called -- the caller has its answer from
+        the return value and a callback would be a second one.
+
+        `RELEASE_EVENT` is the only caller. The callback is invoked from
+        whichever task calls `note_first_audio_sent`, exactly as the flush hook
+        is invoked from the engine's wait, so it must not block: the engine
+        hands in a `call_soon_threadsafe` that resolves a future and nothing
+        else. Waiters are cleared when they fire and by `reset`, so a waiter
+        never outlives its turn.
+        """
+        with self._lock:
+            if self._first_audio:
+                return True
+            self._audio_waiters.append(wake)
+            return False
+
+    def discard_first_audio_waiter(self, wake: Callable[[], None]) -> None:
+        """Drop a waiter that is no longer wanted. Idempotent."""
+        with self._lock:
+            try:
+                self._audio_waiters.remove(wake)
+            except ValueError:
+                pass
 
     @property
     def first_audio_sent(self) -> bool:
@@ -422,6 +524,10 @@ class SpeechProgress:
             self._emitted = 0
             self._spoken = 0
             self._first_audio = False
+            # A waiter belongs to the turn it was registered in. The wait it
+            # belongs to has its own `finally` that discards it, so this is the
+            # backstop for a turn that ended some other way.
+            self._audio_waiters.clear()
 
     # -- the engine's side -----------------------------------------------
 

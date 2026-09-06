@@ -1,0 +1,35 @@
+# task 12 Part E finding 2: three requests straight at Tier A, never the brain
+#
+# The brain unit (brain.service) was left running and idle throughout; nothing
+# was restarted and no frame went through /robot. Each line is one streamed
+# chat completion at http://127.0.0.1:8000/v1/chat/completions with the body
+# `Brain.warm_prefix` sends (priority 0, enable_thinking false, the
+# assembler's own messages), `--tools` adding the registry's specs().
+#
+#   uv run python bench/12/partE/warmfix-warm-with-tools.py --live [--tools] --label ...
+#
+# tier A: unsloth/Qwen3.8-27B-NVFP4 rev 57926baca9a82b4d6906b43f2750d55315f5b10f,
+# served as `tier-a`, block size 1568 (vllm:cache_config_info on /metrics).
+# The brain's own startup warm (no tools) is on /health at the same moment:
+#   prefix_warm {prompt 14319, cached 12544, completion 8, ms 1607}
+#   prefix_tokens 14112, prefix_block {1568, metrics}
+
+2026-09-06T16:30:31Z  R1 warm, no tools      tools=no  prompt 14150  cached 14112  completion 2  TTFT 152 ms  total 237 ms  text 'ok'
+2026-09-06T16:30:35Z  R2 warm, tools         tools=yes prompt 15586  cached 14112  completion 3  TTFT 786 ms  total 970 ms  text 'Ok.'
+2026-09-06T16:30:49Z  R3 turn, tools         tools=yes prompt 15588  cached 14112  completion 12  TTFT 778 ms  total 1819 ms  text '9:30 in the morning, Sunday morning.'
+
+# R1 is today's warm: the no-tools prompt, already cached to its last block
+# boundary (14112 = 9 x 1568) by the brain's own startup warm.
+# R2 is the fixed warm: the same body with `tools`. 1436 tokens longer, and
+#   its cached count is the SAME 14112 -- not because it inherited anything
+#   from R1 (the two token streams diverge at index 3, see
+#   warmfix-00-tokenize-divergence.txt) but because the tools-bearing prefix was
+#   already resident from the Part E turns earlier in the day. A cold
+#   tools-bearing prompt is what Part E finding 2 recorded on the first turn
+#   after a restart: prompt 15946, cached 0, TTFT 7366 ms.
+# R3 is a DIFFERENT tools-bearing request (a real turn's text, 16 max_tokens)
+#   sent after R2: cached 14112 = the whole aligned prefix, TTFT 778 ms.
+#   That is the fix's claim -- a tools-bearing warm leaves the next
+#   tools-bearing turn on the full prefix -- and 14112 is the ceiling, because
+#   the template's 1436 tokens of tool text push the stable region to 15548
+#   and 15548 // 1568 = 9 blocks.

@@ -99,7 +99,7 @@ from ..gateway import (
     TurnRequest,
     UsageDelta,
 )
-from ..tools import ToolContext, error_result
+from ..tools import ToolContext, error_result, parse_arguments
 from .clock import Clock, LoopClock
 from .gate import AdmitEveryTurn, Gate, GateDecision, mark_queued
 from .pacing import (
@@ -137,6 +137,15 @@ DEFAULT_MAX_TOKENS = 512
 #: One constant, one loop, and the cap ends in that final turn here.
 MAX_TOOL_ITERATIONS = 8
 
+#: What the model is told when its own tool call arrived truncated (task 12
+#: Part E turn 6, run `r47c30d30532b`). It is deliberately not the registry's
+#: `arguments are not JSON (...)`: the model did not write bad arguments, it
+#: was cut off mid-write, and "say it again" is the only recovery.
+TRUNCATED_CALL = (
+    "the {name} call was cut off before its arguments were complete "
+    "({detail}), so nothing ran -- ask for it again"
+)
+
 #: Task 10 Part D: the longest the paced path sleeps in one go while the
 #: unspoken buffer drains. The wait is re-computed from `SpeechProgress` after
 #: every nap, so this is only how coarse the re-check is, and it is also the
@@ -147,6 +156,55 @@ PACING_POLL_S = 0.25
 WRITER = "brain.turn"
 
 Broadcast = Callable[[str, dict[str, Any]], None]
+
+
+class _AudioWaiter:
+    """`first_clause_hold` + `RELEASE_EVENT`: the hold's first-audio wake-up.
+
+    Registered with the speaker ONCE for the whole wait and armed per sleep,
+    so the speaker's list does not grow a callback per poll and the engine
+    keeps one object to discard in the wait's `finally`.
+
+    `wake` is what `SpeechProgress` calls, from whichever task marked the
+    audio. It does the least a callback can do -- hand the loop a
+    `call_soon_threadsafe` -- because `note_first_audio_sent` is on the path
+    that sends the first PCM frame and nothing on that path may block. The
+    loop is captured at construction rather than looked up in `wake`, since
+    `wake` may not run on it.
+    """
+
+    __slots__ = ("_fire", "_fired", "_loop")
+
+    def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
+        self._loop = loop
+        self._fire: Callable[[], None] | None = None
+        self._fired = False
+
+    def arm(self, fire: Callable[[], None] | None) -> None:
+        """Point the wake-up at this sleep's `fire`, or at nothing.
+
+        A wake that arrived while nothing was armed -- the mark landing in the
+        window between the loop's `first_audio_sent` check and its next sleep
+        -- is LATCHED and spent here. The speaker calls its waiters once and
+        drops them, so without the latch that turn would silently fall back to
+        polling, which is the bug this knob exists to remove.
+        """
+        self._fire = fire
+        if fire is not None and self._fired:
+            self._dispatch(fire)
+
+    def wake(self) -> None:
+        self._fired = True
+        fire = self._fire
+        if fire is not None:
+            self._dispatch(fire)
+
+    def _dispatch(self, fire: Callable[[], None]) -> None:
+        try:
+            self._loop.call_soon_threadsafe(fire)
+        except RuntimeError:
+            # The loop is closed: the turn is over and the sleep with it.
+            pass
 
 
 def _noop_broadcast(session_id: str, frame: dict[str, Any]) -> None:
@@ -770,9 +828,46 @@ class RunEngine:
                 return state, reason
             run.tool_iterations += 1
             run.tool_calls_made += len(calls)
+            # The dead-air backstop, BEFORE the assistant message is built, so
+            # a line the robot says is a line the model is shown it said.
+            self._speak_placeholder(session, run, calls)
             run.tool_messages.append(self._assistant_tool_message(run, calls, run.text[mark:]))
+            # The run stays WATCHED across its tools (the 6.1 additions of
+            # 2026-09-06). The watchdog is an inactivity timer, and until this
+            # line every streaming path disarmed it in its own `finally`, so a
+            # tool ran with no watchdog at all: a run was unwatched from the
+            # end of the request that asked for the tool to the start of the
+            # one that read its result, and only `Tool.timeout_s` bounded it.
+            # `_execute_tool` hands the tool a `progress` hook that re-arms
+            # this, so a tool that is streaming its own model call ticks on
+            # every delta (`tools/deep_think.py`) and a tool that has genuinely
+            # stopped does not.
+            self._arm_watchdog(session, run)
             for index, call in enumerate(calls):
-                result = await self._execute_tool(run, call)
+                truncated = _bad_arguments(call.arguments_json)
+                if truncated is None:
+                    result = await self._execute_tool(session, run, call)
+                else:
+                    # Task 12 Part E, turn 6 (`r47c30d30532b`): a tool call cut
+                    # off by a token ceiling arrives with unterminated JSON.
+                    # The registry would report the parse error as this tool's
+                    # result, which is right, but the model must ALSO be able
+                    # to tell "your call was cut off, make it again" from "your
+                    # arguments were wrong" -- and, above all, the malformed
+                    # `arguments` must never reach the next request, which is
+                    # what `_assistant_tool_message` now sanitises.
+                    run.tool_truncated += 1
+                    log.warning(
+                        "run %s: the %s call arrived truncated (%s); it was not executed",
+                        run.run_id,
+                        call.name,
+                        truncated,
+                    )
+                    result = error_result(
+                        call.name,
+                        TRUNCATED_CALL.format(name=call.name, detail=truncated),
+                        arguments=call.arguments_json,
+                    )
                 run.tool_ms += result.ms
                 run.tool_messages.append(
                     {
@@ -1058,7 +1153,7 @@ class RunEngine:
         """
         base = self._messages_for(run)
         budget = max(1, self.max_tokens)
-        take = max(1, min(self.pacing.request1_max_tokens, budget))
+        take = self._request1_tokens(run, budget)
         run.request1_max_tokens = take
         self._arm_watchdog(session, run)
         try:
@@ -1177,6 +1272,50 @@ class RunEngine:
             produced = max(1, len(text) // 3)
         return text, produced, aborted
 
+    def _request1_tokens(self, run: Run, budget: int) -> int:
+        """Request 1's `max_tokens` in `first_clause_hold`. **The abort's fix.**
+
+        Task 12 Part E, turn 6, run `r47c30d30532b`: request 1 was issued with
+        `max_tokens=40`, a turn that opens with a tool call emits no text, so
+        `cut_at_first_clause` never fires and the abort never fires; request 1
+        ran to the ceiling and cut the call's `arguments` mid-JSON, and the
+        continuation carrying that assistant message came back HTTP 400. Three
+        of the four turns whose tool call landed on request 1 hit exactly 40
+        completion tokens; two survived on where their JSON happened to end.
+
+        **The ceiling bounds TEXT. With the abort on, the abort bounds text,
+        and a request that could be writing a tool call instead must not be
+        cut** -- so on a turn that offers tools, with the abort on, request 1
+        carries the whole reply budget. `pacing.request1_max_tokens` is
+        `burst_tokens` (40) in that mode: a backstop for a reply that contains
+        no clause boundary at all, and a backstop that fires on every tool call
+        is worse than the case it guards. A reply is still cut at its first
+        clause, by the abort, on the delta that completes it; a tool call now
+        runs to its natural end (`finish_reason: "tool_calls"`) and arrives
+        whole.
+
+        **The two narrowings, and why each one is there.**
+
+        * A turn with NO tools keeps task 10's ceiling exactly, because nothing
+          on such a turn can be truncated into a 400 and the ceiling is also
+          the deadlock protection that task 10 Part D measured
+          (`tests/rules/test_decode_pacing.py`, the cutter flush).
+        * With the abort OFF (`BRAIN_FIRST_CLAUSE_ABORT=0`) the ceiling is the
+          only bound on request 1 there is, so it stands there too, and a call
+          truncated by it is caught by the loop instead (`TRUNCATED_CALL`)
+          rather than 400ing the turn.
+
+        The alternative -- detect the tool-call fragment mid-stream and re-issue
+        request 1 without the cap -- was NOT taken: the gateway assembles
+        tool-call fragments and yields them only when the stream ends
+        (`gateway.py` `_ToolCalls`), so the engine cannot see a call starting
+        while it streams, and detecting it afterwards costs a second full
+        prefill of a ~16,000-token prompt.
+        """
+        if self.pacing.hold_abort and run.tool_specs:
+            return max(1, budget)
+        return max(1, min(self.pacing.request1_max_tokens, budget))
+
     async def _await_first_clause_hold(
         self, session: _Session, run: Run, progress: SpeechProgress
     ) -> str:
@@ -1211,6 +1350,7 @@ class RunEngine:
         cap = max(0.0, self.pacing.hold_max_s)
         reason = HOLD_RELEASE_CAP
         last: int | None = None
+        audio = self._audio_waiter(progress)
         try:
             while not run.finalized and not self._closed:
                 if self._progress_for(run.session_id) is not progress:
@@ -1228,8 +1368,10 @@ class RunEngine:
                     progress.request_flush()
                 last = unspoken
                 self._arm_watchdog(session, run)
-                await self._sleep(min(PACING_POLL_S, left))
+                await self._sleep(min(PACING_POLL_S, left), wake=audio)
         finally:
+            if audio is not None:
+                progress.discard_first_audio_waiter(audio.wake)
             held = self.clock.now() - started
             run.pacing_wait_s += held
             run.hold_s = held
@@ -1471,19 +1613,50 @@ class RunEngine:
         finally:
             run.pacing_wait_s += self.clock.now() - started
 
-    async def _sleep(self, delay: float) -> None:
-        """`asyncio.sleep` on the injectable clock, so a test can drive it."""
+    async def _sleep(self, delay: float, *, wake: _AudioWaiter | None = None) -> None:
+        """`asyncio.sleep` on the injectable clock, so a test can drive it.
+
+        `wake` is `first_clause_hold`'s `RELEASE_EVENT` knob and nothing else:
+        the sleep also ends the moment the speaker marks the first audio, so
+        the continuation is submitted ON that mark instead of up to
+        `PACING_POLL_S` after it. Task 11's addendum measured that interval on
+        the robot -- request 2 started 0.046-0.246 s (p50 0.213) after the
+        `first_audio` mark on all nine of the arm's aborted requests
+        (`bench/11/addendum/runs/first_clause_hold/ledger-audit.txt`) -- and
+        `bench/12/ttft/ANALYSIS.md` is why it is worth a knob.
+        """
         waiter: asyncio.Future[None] = asyncio.get_running_loop().create_future()
 
         def fire() -> None:
             if not waiter.done():
                 waiter.set_result(None)
 
+        if wake is not None:
+            wake.arm(fire)
         timer = self.clock.call_later(delay, fire)
         try:
             await waiter
         finally:
             timer.cancel()
+            if wake is not None:
+                wake.arm(None)
+
+    def _audio_waiter(self, progress: SpeechProgress) -> _AudioWaiter | None:
+        """The hold's first-audio wake-up, registered once for the whole wait.
+
+        `None` in the shipped `poll` mode, which is the byte-identical path:
+        no waiter is registered, nothing is handed to the speaker, and the wait
+        is exactly what the addendum measured.
+        """
+        if not self.pacing.hold_release_event:
+            return None
+        waiter = _AudioWaiter(asyncio.get_running_loop())
+        if progress.add_first_audio_waiter(waiter.wake):
+            # The audio beat the registration. The loop's own
+            # `first_audio_sent` check on the next pass is what releases the
+            # hold; there is nothing to wake.
+            return None
+        return waiter
 
     def _burst_request(
         self, run: Run, base: list[dict[str, Any]], text_so_far: str, max_tokens: int
@@ -1582,6 +1755,15 @@ class RunEngine:
         (empty ids collide)". `text` is what this iteration emitted, which the
         speaker has already said; leaving it out is how the robot says its
         placeholder twice.
+
+        **The arguments are sanitised, and that is task 12 Part E's turn 6.**
+        A tool call truncated by a token ceiling carries unterminated JSON, and
+        putting it back on the wire is an HTTP 400 from Tier A that kills the
+        run (`Unterminated string starting at: line 1 column 14`, run
+        `r47c30d30532b`). `_safe_arguments` replaces anything that is not a
+        JSON object with `{}` so the assistant message and its `tool` reply
+        stay a well-formed pair; what happened is told to the model by the tool
+        result, which says the call was cut off and asks for it again.
         """
         return {
             "role": "assistant",
@@ -1590,13 +1772,16 @@ class RunEngine:
                 {
                     "id": _tool_call_id(call, run.tool_iterations, index),
                     "type": "function",
-                    "function": {"name": call.name, "arguments": call.arguments_json or "{}"},
+                    "function": {
+                        "name": call.name,
+                        "arguments": _safe_arguments(call.arguments_json),
+                    },
                 }
                 for index, call in enumerate(calls)
             ],
         }
 
-    async def _execute_tool(self, run: Run, call: Any) -> Any:
+    async def _execute_tool(self, session: _Session, run: Run, call: Any) -> Any:
         """One call, under its own timeout. Never raises into the emit path.
 
         `ToolRegistry.execute` already promises this (`registry.py:64-67`,
@@ -1604,12 +1789,16 @@ class RunEngine:
         registry that is not that one -- a stub, a later family that overrides
         `execute`. `CancelledError` still passes: an aborted run is not a tool
         result.
+
+        `progress` is the run's own inactivity watchdog, handed to the tool:
+        see `_tool_progress`.
         """
         context = ToolContext(
             store=self.store,
             gateway=self.gateway,
             session_id=run.session_id,
             run_id=run.run_id,
+            progress=lambda: self._tool_progress(session, run),
         )
         try:
             return await self.tools.execute(call.name, call.arguments_json, context)
@@ -1618,6 +1807,68 @@ class RunEngine:
         except Exception as exc:  # noqa: BLE001 - tool errors are results (plan 432)
             log.exception("tool %s failed outside the registry's own guard", call.name)
             return error_result(call.name, f"{type(exc).__name__}: {exc}")
+
+    def _tool_progress(self, session: _Session, run: Run) -> None:
+        """`ToolContext.progress`: a running tool saying "still working".
+
+        It re-arms the run's 120 s inactivity watchdog and does nothing else.
+        In particular it emits NOTHING: a tool's own model call streams
+        reasoning, and "reasoning never reaches the robot socket or TTS"
+        (`docs/rules/brain-core.md`, "Web-only frames") is not weakened by that
+        being what keeps the run alive.
+
+        `REWRITE-PLAN.md` 6.1 as corrected reads "120 s since the last provider
+        event", and a token the brain asked for on this run's behalf is a
+        provider event whichever request it arrived on.
+        """
+        if run.finalized or self._closed:
+            return
+        self._arm_watchdog(session, run)
+
+    def _speak_placeholder(self, session: _Session, run: Run, calls: list[Any]) -> None:
+        """The dead-air backstop in front of a slow tool. Usually a no-op.
+
+        `prompts/TOOLS.md` ("Voice placeholders before tool calls") makes the
+        placeholder the MODEL's line -- "one short line of visible text",
+        varied, "only before the FIRST tool call of a turn" -- and the engine
+        already honours it: `_consume` flushes the held head as speech the
+        moment a `tool_call` delta arrives. So the rule is not a fixed phrase,
+        and this method does not make it one: a run that has emitted any delta
+        at all is left alone.
+
+        What it covers is the turn that opens straight into a slow tool having
+        said nothing, which is task 12 Part E's turn 6 -- `deep_think` called
+        with no lead, then up to three minutes of silence. The line comes off
+        the `Tool` (`Tool.placeholder`), so only a tool that declares itself
+        slow has one, and it is appended to `run.text` before the assistant
+        message is built, so the model is shown the words the robot said.
+
+        Only the first declaring tool of the iteration speaks: "one line covers
+        the whole turn" is the rule's own wording.
+        """
+        if run.seq or run.finalized or self.tools is None:
+            return
+        get = getattr(self.tools, "get", None)
+        if get is None:
+            return
+        for call in calls:
+            try:
+                tool = get(call.name)
+            except Exception:  # noqa: BLE001 - a broken registry is not a lost turn
+                log.exception("the registry could not resolve %s for its placeholder", call.name)
+                return
+            line = str(getattr(tool, "placeholder", "") or "").strip()
+            if line:
+                if run.ttft_ms is None:
+                    # It is the turn's first audible text, so it is the turn's
+                    # time to first token -- the same bookkeeping `_consume`
+                    # does, for the same reason.
+                    run.ttft_ms = int((self.clock.now() - run.started_at) * 1000)
+                    run.state = RunState.STREAMING
+                    self._append_run_row(run, RunState.STREAMING)
+                run.text += line
+                self._emit_delta(session, run, line)
+                return
 
     def _record_tool_call(self, run: Run, call: Any, result: Any) -> None:
         """One `tool_calls` row per call: arguments, result, ms, error.
@@ -1662,7 +1913,7 @@ class RunEngine:
 
             {"event": "tool_loop", "run_id": ..., "session_id": ...,
              "tools_offered": 6, "iterations": 2, "calls": 3, "ms": 812,
-             "cap_hit": false, "final_no_tools": false,
+             "cap_hit": false, "final_no_tools": false, "truncated": 0,
              "max_iterations": 8}
         """
         try:
@@ -1680,6 +1931,7 @@ class RunEngine:
                         "ms": run.tool_ms,
                         "cap_hit": bool(run.tool_cap_hit),
                         "final_no_tools": bool(run.tool_final_no_tools),
+                        "truncated": run.tool_truncated,
                         "max_iterations": self.max_tool_iterations,
                     },
                 },
@@ -2077,8 +2329,9 @@ class RunEngine:
              "buffer_s": 6.0, "chars_per_s": 15.0, "wait_s": 4.31,
              "prompt_tokens": ..., "cached_tokens": ..., "completion_tokens": ...}
 
-        `first_clause_hold` (task 11 Part F, extended by this task's addendum)
-        adds eight fields to that row and changes none of them, so a query
+        `first_clause_hold` (task 11 Part F, extended by this task's addendum
+        and by task 12's `bench/12/ttft/ANALYSIS.md`) adds nine fields to that
+        row and changes none of them, so a query
         written against task 10's rows still reads task 11's::
 
             "requests": 2,                    # what `bursts` counts here
@@ -2088,6 +2341,7 @@ class RunEngine:
             "request1_max_tokens": 40,        # the ceiling it was issued with
             "hold_s": 2.41,                   # decode held for first audio
             "hold_release": "audio_sent",     # audio_sent | cap | no_session
+            "hold_release_mode": "poll",      # poll | event: how it noticed
             "hold_max_s": 4.0,
             "continuation_prompt_tokens": 16087
 
@@ -2124,6 +2378,11 @@ class RunEngine:
                 "request1_max_tokens": run.request1_max_tokens,
                 "hold_s": round(run.hold_s, 3),
                 "hold_release": run.hold_reason,
+                # WHY the hold ended (`hold_release`) and HOW it noticed
+                # (`hold_release_mode`) are different questions; a measurement
+                # that compares the two release modes needs the second one on
+                # the row to tell its arms apart.
+                "hold_release_mode": self.pacing.hold_release,
                 "hold_max_s": self.pacing.hold_max_s,
                 "continuation_prompt_tokens": (
                     run.burst_prompt_tokens[1] if len(run.burst_prompt_tokens) > 1 else None
@@ -2222,6 +2481,28 @@ def _tool_call_id(call: Any, iteration: int, index: int) -> str:
     previous round's `call_0` as well, so the iteration is in the fallback.
     """
     return call.id or f"call_{iteration}_{index}"
+
+
+def _bad_arguments(arguments_json: str) -> str | None:
+    """The parse error when a call's `arguments` are not a JSON object, else None.
+
+    `brain.tools.parse_arguments` is the one parser -- the registry's `execute`
+    calls it too -- so the loop and the registry can never disagree about what
+    is malformed.
+    """
+    _arguments, bad = parse_arguments(arguments_json)
+    return bad
+
+
+def _safe_arguments(arguments_json: str) -> str:
+    """Arguments that a provider will accept back: the original, or `{}`.
+
+    An assistant message whose `tool_calls[].function.arguments` will not parse
+    is rejected by vLLM with HTTP 400 and takes the whole run with it, so a
+    truncated call is carried as an empty object and the `tool` message beside
+    it says what happened. `_assistant_tool_message`.
+    """
+    return arguments_json if _bad_arguments(arguments_json) is None else "{}"
 
 
 def _args_preview(arguments_json: str, limit: int = 80) -> str:

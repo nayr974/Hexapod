@@ -15,6 +15,7 @@ from __future__ import annotations
 import contextlib
 import datetime
 import http.server
+import json
 import logging
 import pathlib
 import random
@@ -478,6 +479,97 @@ def test_live_prefix_alignment_against_tier_a_tokenize(live_out_dir):
         f"{abs(13630 - aligned.tokens_before):,} tokens "
         f"{'below' if aligned.tokens_before < 13630 else 'above'} task 03's synthetic prefix:",
         "the real prompts/ bootstrap files are a different text.",
+        "",
+    ]) + "\n")
+
+
+def _tokenize(messages, tools=None) -> dict:
+    """Tier A's `/tokenize`, the messages form the aligner counts in, with the
+    request's `tools` when it has any. `return_token_strs` off: the ids are
+    what the prefix cache blocks over."""
+    body = {
+        "model": TIER_A_MODEL,
+        "messages": messages,
+        "add_generation_prompt": False,
+        "add_special_tokens": False,
+        "chat_template_kwargs": {"enable_thinking": False},
+    }
+    if tools:
+        body["tools"] = list(tools)
+    request = urllib.request.Request(
+        TIER_A_BASE + "/tokenize", method="POST",
+        data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=120) as response:
+        return json.loads(response.read())
+
+
+@pytest.mark.live
+def test_live_the_tools_field_is_templated_before_the_stable_prefix(live_out_dir):
+    """Task 12 Part E finding 2: `tools` is not a suffix, it is a new head.
+
+    This model's chat template opens the system message with the function
+    definitions and puts the merged system content after them, so a request
+    that carries `tools` and one that does not share three tokens and nothing
+    else -- which is why the tools-less prefix warm bought the interactive
+    turn `cached 0`. The rule this asserts is not "the warm must send tools"
+    (`tests/test_prefix_warm.py` owns that); it is the fact about the template
+    that makes it matter, which is a property of the deployed model and is
+    therefore checked against the deployed model.
+
+    It also records what the two alignment seals become once the tools text is
+    counted: `align()` does not count it, so the last whole block of a
+    tools-bearing prompt is 1,436 tokens short of the end of the stable
+    region. Measured, not asserted to be zero -- see the results file.
+    """
+    if not _tier_a_up():
+        pytest.skip(f"Tier A is not answering at {TIER_A_BASE}/health")
+    tools = [
+        {"type": "function",
+         "function": {"name": "camera", "description": "Look through the robot's camera.",
+                      "parameters": {"type": "object", "properties": {}}}},
+    ]
+    asm = ContextAssembler(PROMPTS, count_tokens=tier_a_counter(TIER_A_BASE, TIER_A_MODEL))
+    aligned = asm.align()
+    messages = list(asm.build("what time is it").messages)
+
+    bare, armed = _tokenize(messages), _tokenize(messages, tools)
+    n = min(len(bare["tokens"]), len(armed["tokens"]))
+    first = next((i for i in range(n) if bare["tokens"][i] != armed["tokens"][i]), n)
+    assert first < BLOCK_TOKENS, (
+        "the tools text is templated after the system content, not before it: "
+        f"the two prompts agree for {first} tokens. The prefix warm's missing "
+        "`tools` field would then cost the tail, not the whole prefix, and "
+        "this box's finding 2 no longer describes this model.")
+    assert armed["count"] > bare["count"]
+
+    system_only = [{"role": "system", "content": asm.prefix}]
+    with_tools = _tokenize(system_only, tools)["count"]
+    without = _tokenize(system_only)["count"]
+    assert without % BLOCK_TOKENS == 0, "align() pads the system content itself"
+
+    live_out_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
+    (live_out_dir / "tools-prefix-order.txt").write_text("\n".join([
+        "Task 12 Part E finding 2: where the chat template puts `tools`.",
+        "Written by tests/rules/test_context.py::"
+        "test_live_the_tools_field_is_templated_before_the_stable_prefix",
+        f"at {stamp} on gx10-1.",
+        "",
+        f"tier A                 {TIER_A_BASE}/tokenize, model {TIER_A_MODEL}",
+        f"block                  {BLOCK_TOKENS} tokens",
+        f"prefix, no tools       {aligned.tokens_after} "
+        f"(= {aligned.tokens_after // BLOCK_TOKENS} x {BLOCK_TOKENS})",
+        f"turn body, no tools    {bare['count']} tokens",
+        f"turn body, 1 tool      {armed['count']} tokens",
+        f"first differing index  {first} -> {first // BLOCK_TOKENS} whole block(s) shared",
+        f"system message alone   {without} without tools, {with_tools} with one "
+        f"({with_tools % BLOCK_TOKENS} over {with_tools // BLOCK_TOKENS} block(s))",
+        "",
+        "The tools text is PREPENDED to the system content by this model's",
+        "template, so a prefix warm with no `tools` field warms a prompt the",
+        "turns do not send, and align()'s two seals are both short by the",
+        "length of the tools text. bench/12/partE/ has the same numbers for",
+        "the real seven-tool registry.",
         "",
     ]) + "\n")
 
