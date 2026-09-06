@@ -3,6 +3,25 @@
 Brief: `docs/tasks/12-brain-slice-3-tools-and-integrations.md`.
 Box: `gx10-1`. Raw material under `bench/12/`.
 
+**The final state this file describes, at HEAD `fa7d4c2`.** The brain that is
+running is `MainPID=861290`, started **2026-09-06 17:08:42 UTC**,
+`NRestarts=0`, on `386821a` plus the closing-additions work that this task then
+committed as `fa7d4c2` ("Live pass", section 6 item 7 — it was a commit away,
+not a restart away). Live knobs, read back by anchor grep at 17:30:24Z:
+`BRAIN_DECODE_PACING=first_clause_hold` and `BRAIN_FIRST_CLAUSE_RELEASE=event`
+(decided in "Live pass", section 5), with the camera on **Tier B** by default
+and `detail: true` routed to Tier A. `/health` at 17:30:24Z
+(`bench/12/release/10-final-health.{txt,json}`): `schema_version` **5**,
+`prefix_tokens` **15,680** — ten whole 1,568-token blocks, with the 1,573-token
+tools text inside the seal — `prefix_tools` **7**, `prefix_warm {ran: true,
+tools: 7}`, `tools {count 7, families [camera, deep_think, memory, web],
+max_iterations 8}`, `realign` null, `decode_pacing {mode: first_clause_hold,
+hold_max_s 4.0, abort true, request1_max_tokens 40, release "event"}`, and
+**all three integrations unreachable** — `~/.config/hexapod/integrations.env`
+does not exist, so every probe has failed and the backoff sits at its 600 s
+ceiling. The gate at `fa7d4c2` is `bench/12/gate/02-lint-test-closing.txt`:
+`ruff` clean and **1071 passed**, 17:37:46Z.
+
 ## Part A
 
 **Done 2026-09-06, 14:30–15:05 UTC.** Output: `docs/rules/tools.md`.
@@ -405,7 +424,7 @@ this part (`bench/11/addendum/flip/17-make-test.txt`): +38.
 | # | The brief or the contract says | What was built, and why |
 |---|---|---|
 | B1 | Part B.2: "execute with the tool's timeout via `asyncio.wait_for`" in the loop | The `wait_for` is one call deeper, in `ToolRegistry.execute`, so a Part D probe and a direct call are bounded by the same code as the loop. The loop's behaviour is unchanged and is tested through the engine. |
-| B2 | Part B.2: "check `schema.sql` for whether the table exists in the shape the contract states and add migration `0005` if not" | It does, and the live database has it. **No `0005` was written**; the number is still free. Verified read-only against `~/.local/share/hexapod/hexapod.db` while the brain held it open. |
+| B2 | Part B.2: "check `schema.sql` for whether the table exists in the shape the contract states and add migration `0005` if not" | It does, and the live database has it. **No `0005` was written by Part B**; the number was still free then. Verified read-only against `~/.local/share/hexapod/hexapod.db` while the brain held it open. (Superseded the same day: `0005_ledger_sources.sql` took the number for `ledger.source`, not for this table — see "Migration 0005".) |
 | B3 | `docs/contracts/store.md` gave the six columns but not their contents | Clarified rather than changed: a failed call still has a `result` body, `arguments` is the parsed object and not the console preview, there is no `session_id` column, and the row is written after the call (with the `tool_call` frame keeping the pre-execution audit trail). New subsection in the contract. |
 | B4 | `docs/rules/tools.md` section 1: registration is last-write-wins | Not carried. `register_family` raises when a name is already owned by another family. Silent shadowing between five families about to be registered is worth a startup exception. |
 | B5 | The brief lists `Tool(..., timeout_s, family, read_only)` | Built as listed, plus `spec()` on the tool and `ToolResult` / `ToolContext` / `parse_arguments` / `error_result` as the executor contract's other half. |
@@ -1020,7 +1039,7 @@ target) is clean over the whole tree.
 | C10 | Part A section 7: `ddgs` behaviour on no results | ddgs **9.x raises** where the carried code expects an empty list. The carried rule ("no results found" is `ok: true`) is preserved by mapping the exception. |
 | C11 | The brief: "respx if present" for the HTTP stubs | `respx` is not in the venv and was not added. `httpx.MockTransport` does everything these tests need and is one fewer dependency. |
 | C12 | The brief: the prompt fix is "prompts/TOOLS.md and AGENTS.md (tool passages only)" | Also `prompts/PROVENANCE.md`, one new subsection: it asserted both files were verbatim copies of `fae7481` with sha256s that are now wrong. Leaving that standing would be a false record. |
-| C13 | Part B: "`0005` is still free for Part C or Part D" | **Part C wrote no migration**, so 0005 is still free. C1 is the only thing that would have wanted one. |
+| C13 | Part B: "`0005` is still free for Part C or Part D" | **Part C wrote no migration**, so 0005 was still free when Part C ended. C1 is the only thing that would have wanted one — and it is what took the number a few hours later, in "Migration 0005". The next migration is `0006` (`docs/contracts/store.md`). |
 
 ### 9. Not verified
 
@@ -1684,15 +1703,23 @@ plus `test_the_source_is_what_recall_filters_on`.
    `ledger` row count before and after.
 2. **The env file may still pin the old value, which would defeat the point.**
    The default in code is now `memory`, but `BRAIN_MEMORY_LEDGER_SOURCE` is
-   read from the environment first and `deploy/brain.env.example:474` still
-   says `BRAIN_MEMORY_LEDGER_SOURCE=gateway` (with the now-stale comment "Set
-   this to `memory` ONLY after a migration widens the CHECK" — it has). If
-   `~/.config/hexapod/brain.env` carries that line, the tools keep writing
-   `gateway` and rows go on being mislabelled. `deploy/` was outside this
-   agent's scope and was **not** edited: the example line and the live env line
-   both need to become `memory` (or be removed) at the same restart that
-   applies the migration. **This is unverified from here** — the env file is
-   0600 and was not read.
+   read from the environment first and `deploy/brain.env.example` still said
+   `BRAIN_MEMORY_LEDGER_SOURCE=gateway` when this section was written (with the
+   now-stale comment "Set this to `memory` ONLY after a migration widens the
+   CHECK" — it has). If `~/.config/hexapod/brain.env` carries that line, the
+   tools keep writing `gateway` and rows go on being mislabelled. `deploy/` was
+   outside this agent's scope and was **not** edited by it: the example line and
+   the live env line both need to become `memory` (or be removed) at the same
+   restart that applies the migration. **This is unverified from here** — the
+   env file is 0600 and was not read.
+
+**Both were answered later the same day.** The live store had already been
+migrated to schema 5 at 16:08:33Z by Part E's own fixture keepalive, so the
+restart applied none and the before/after row count is a null result — "Live
+pass", section 1. `deploy/brain.env.example` now carries
+`BRAIN_MEMORY_LEDGER_SOURCE=memory` (line 556), and the live env file is not
+pinning `gateway`: the proof is the `source='memory'` row the running brain
+wrote at 16:55:52Z, "Live pass", section 4.
 
 ## Part E: on the robot
 
@@ -1731,8 +1758,9 @@ $ systemctl --user is-active brain stt-nemo-speech tier-a-vllm tier-b-vllm tts-q
 Engine uptimes, unchanged throughout: `tier-a-vllm` since 05:51:50Z
 (`MainPID=2306`), `tier-b-vllm` 05:54:53Z, `stt-nemo-speech` 05:57:07Z,
 `tts-qwen3-vc` 09:10:23Z. **The brain was not restarted by this pass**: it is
-the slice-3 process started at **15:55:49Z**, `MainPID=748437`, `NRestarts=0`,
-recorded in `00-restart-slice3.txt` and `01-health-slice3.json`.
+the slice-3 process started at **15:55:48Z** (`ActiveEnterTimestamp`),
+`MainPID=748437`, `NRestarts=0`, recorded in `00-restart-slice3.txt` and
+`01-health-slice3.json`.
 `set_knob_and_restart.sh` is reproduced here for the layout and was not run;
 `BRAIN_DECODE_PACING` was read with `grep -n '^BRAIN_DECODE_PACING'` only and
 is **`first_clause_hold`** on line 97, the live setting, unchanged before and
@@ -1947,10 +1975,11 @@ tool_loop: iterations 2, calls 2, ms 42024, cap_hit false
 ```
 
 So `deep_think` works, inside its **90 s** deadline and **960**-token budget
-(`tools/config.py:90-91`), and nowhere near the 120 s stall watchdog
-(`engine.py:128`). What does not work is `deep_think` (or any long-argument
-tool) called from a turn under `first_clause_hold` that has nothing to say
-first. **This is a bug and it is not fixed here** — fixing it mid-measurement
+(`tools/config.py` at 223029d, the build this pass measured; the "deep_think
+(6.1 additions)" section below raises them to a 180 s wall and a 1,200-token
+budget), and nowhere near the 120 s stall watchdog (`engine.py:128`). What
+does not work is `deep_think` (or any long-argument tool) called from a turn
+under `first_clause_hold` that has nothing to say first. **This is a bug and it is not fixed here** — fixing it mid-measurement
 would have invalidated the arm, and no code was changed by this pass. The
 smallest fix is that request 1's ceiling must not apply once the stream has
 started emitting a `tool_call` delta.
@@ -2010,7 +2039,7 @@ two.
 
 | metric | five carried inputs (1,3,5,7,9) | five tool-inviting (2,4,6,8,10) | the six that called a tool | the four that called nothing | 11's `off` | 11's `first_clause_hold` |
 |---|---|---|---|---|---|---|
-| clean turns | 4 of 5 | 5 of 5 | 5 of 6 | 3 of 4 | 9 | 10 |
+| clean turns | 4 of 5 | 5 of 5 | 6 of 6 | 3 of 4 | 9 | 10 |
 | eos > final | 0.366 / 0.397 | 0.365 / 0.393 | 0.392 / 0.397 | 0.366 / 0.393 | 0.393 / 0.393 | 0.392 / 0.413 |
 | TTFT (send > first delta) | 2.654 / 26.022 | 1.978 / 16.209 | 5.842 / 26.022 | 2.654 / 2.723 | 1.199 / 1.761 | 1.199 / 2.588 |
 | eos > first TTS request | 4.236 / 26.708 | 4.063 / 18.066 | 16.485 / 26.708 | 4.236 / 4.421 | 2.472 / 3.358 | 2.883 / 4.528 |
@@ -2023,8 +2052,10 @@ two.
 | recall, end to end (ms) | 20.826 / 24.854 | 25.132 / 32.577 | — | — | 22.721 / 29.724 | 30.792 / 33.285 |
 | underruns | **not captured** | **not captured** | — | — | 11 / 10 turns | 18 / 10 |
 
-Over all ten turns: eos > first audio **5.081 / 29.853 s**, first clause >
-first audio 0.916 / 3.721 s, total 33.61 / 77.18 s.
+Over the whole arm, on the same basis as the columns above — nearest rank over
+the arm's clean turns, `runs/tools/arm-summary.md`: eos > first audio
+**5.081 / 29.853 s**, first clause > first audio 0.916 / 3.721 s, total
+33.61 / 77.18 s.
 
 Three things have to be said before any of that is read across to task 11.
 
@@ -2898,7 +2929,7 @@ mutation; `Brain._on_tools_changed` (`app.py:1050`) is the subscriber and
 `Brain.realign_and_rewarm` (`app.py:1114`) is the work. Five things make it
 safe rather than merely correct:
 
-1. **Subscribed after `_align`, never before** (`app.py:572`). The four core
+1. **Subscribed after `_align`, never before** (`app.py:571`). The four core
    families are inside the seal that was just computed; subscribing first
    would have each of them schedule a realign of a prefix they are already
    counted in.
@@ -2960,7 +2991,7 @@ Checked in the code rather than assumed, as the brief asks:
 
 #### The description, rewritten to the decision
 
-`camera.py:95` (`DESCRIPTION`). Two conditions and one prohibition, in the
+`camera.py:142` (`DESCRIPTION`). Two conditions and one prohibition, in the
 decision's own words: (1) the person asks about what is visible, (2) the Room
 model block says it is blind or stale **and** the answer depends on who or what
 is here — never to decorate an answer, confirm what the Room model already
@@ -2981,10 +3012,16 @@ a room-model-and-lights question, not a look. `prompts/TOOLS.md`'s "Camera"
 section and its routing line now carry the same two conditions and the same
 ban, and the tool table lists `detail`.
 
-#### Tier B's look time: NOT measured, and the command that measures it
+#### Tier B's look time: not measured here, and the command that measured it
 
-`bench/12/camera/look_time.py`. **It was not run** — it sends two chat
-completions and the live pass owns both tiers. To run it after the pass:
+**It has since been run**, at 17:37:46Z, once the live pass was over and
+`make test` had finished: `bench/12/camera/00-look-time.txt`, Tier B **3,321
+ms** against Tier A's **8,418 ms** on the same frame and question. The
+write-up is "Tier B look time, measured once" at the end of the "Live pass"
+section below. What follows is what this section left behind for it.
+
+`bench/12/camera/look_time.py`. **It was not run from here** — it sends two
+chat completions and the live pass owned both tiers. To run it after the pass:
 
     $ pgrep -a pytest                     # and confirm the live pass is done
     $ uv run python bench/12/camera/look_time.py \
@@ -3153,7 +3190,7 @@ another session's live pass was measuring the brain throughout.
 | file | change |
 |---|---|
 | `brain/src/brain/context/tokenizer.py` | `tier_a_counter(..., tools=...)`: the specs on the `/tokenize` body, rendered once, omitted when falsy |
-| `brain/src/brain/app.py` | the registry block moved above `_align` (`:514`); `prefix_token_counter` (`:965`), `_align_now` (`:987`), `_log_alignment` (`:1004`), `_align` rewritten (`:1021`); `_on_tools_changed` (`:1050`) and `realign_and_rewarm` (`:1114`); the subscription after `_align` (`:572`); `aligned_tool_specs`, `realign`, `_realign_task`, `_realign_after`; `TOOL_REALIGN_MIN_S` (`:110`) and the two `Config` knobs; `/health` gains `prefix_tools` and `realign` |
+| `brain/src/brain/app.py` | the registry block moved above `_align` (`:514`); `prefix_token_counter` (`:965`), `_align_now` (`:987`), `_log_alignment` (`:1004`), `_align` rewritten (`:1021`); `_on_tools_changed` (`:1050`) and `realign_and_rewarm` (`:1114`); the subscription after `_align` (`:571`); `aligned_tool_specs`, `realign`, `_realign_task`, `_realign_after`; `TOOL_REALIGN_MIN_S` (`:110`) and the two `Config` knobs; `/health` gains `prefix_tools` and `realign` |
 | `brain/src/brain/context/prelude.py` | `_realign` prefers `app_state.prefix_token_counter()` (`:456`), so the 04:00 rebuild seals the same prompt the startup alignment did |
 | `brain/src/brain/tools/registry.py` | `SLOW_TOOL_S`, `DEFAULT_PLACEHOLDER`, `Tool.expected_s`, `Tool.announced`, `Tool.spoken_placeholder`; `subscribe` / `_notify` / `_withdraw`, with `register_family` notifying **once** for a replacement instead of twice around a half-applied registry |
 | `brain/src/brain/tools/config.py` | `camera_tier` / `camera_detail_tier` and their `BRAIN_CAMERA_TIER` / `BRAIN_CAMERA_DETAIL_TIER` reads, through a `_tier` validator that refuses anything but `a`/`b` at the knob rather than at the call |
@@ -3166,24 +3203,38 @@ another session's live pass was measuring the brain throughout.
 | `prompts/TOOLS.md` | the camera section rewritten to the two conditions, the ban and the 360 s window; `detail` in the tool table; the routing line; a note that the robot has a backstop line and the model should not repeat it |
 | `deploy/brain.env.example` | the four new knobs; the camera block now says Tier B and points at the unrun look-time measurement |
 | `bench/12/realign/align_with_tools.py`, `00-aligned-totals.txt` | the alignment measurement and its output |
-| `bench/12/camera/look_time.py` | the Tier B vs Tier A look time. **Written, not run** |
+| `bench/12/camera/look_time.py` | the Tier B vs Tier A look time. Written here, **run at 17:37:46Z** once the live pass was over: `bench/12/camera/00-look-time.txt` |
 
 ### 7. What is NOT verified
 
-1. **No restart, so the prize is not observed.** The 15,680-token seal, the
-   first turn at `cached 15680`, and "TTFT back near 150 ms" are what the next
-   restart of `brain.service` should show; the running process holds the old
-   code and the old 14,112 seal. **For the next restart**, in order: (a)
-   `/health` reports `prefix_tokens: 15680`, `prefix_tools: 7`,
-   `prefix_warm.tools: 7`; (b) the first interactive turn reports
-   `cached_tokens 15680` and a TTFT near the 152 ms the warm-shaped request
-   measured in Part E's R1; (c) `realign` is `null` until an integration
-   family lands.
-2. **Tier B has never seen an image on this box.** The request shape is
-   asserted from the code and from `deploy/tier-b-vllm.service`'s
-   `--limit-mm-per-prompt '{"image":4}'`; that Tier B answers one is
-   `bench/12/camera/look_time.py`'s job. If it does not, `BRAIN_CAMERA_TIER=a`
-   restores Part C's behaviour with no code change.
+1. **No restart from this section, so the prize was not observed here.** The
+   15,680-token seal, the first turn at `cached 15680`, and "TTFT back near
+   150 ms" are what the next restart of `brain.service` should show; the
+   running process held the old code and the old 14,112 seal. **For the next
+   restart**, in order: (a) `/health` reports `prefix_tokens: 15680`,
+   `prefix_tools: 7`, `prefix_warm.tools: 7`; (b) the first interactive turn
+   reports `cached_tokens 15680` and a TTFT near the 152 ms the warm-shaped
+   request measured in Part E's R1; (c) `realign` is `null` until an
+   integration family lands.
+
+   **(a) and (c) were observed the same day, (b) was not.** Restart B of the
+   live pass (17:08:42Z) loaded this section's uncommitted work by accident —
+   "Live pass", section 6 item 1 — and its start-up line reads `prefix aligned
+   13981 -> 15680 tokens (…, 7 tool(s) counted)`; `/health` at 17:30:24Z
+   reports `prefix_tokens 15680`, `prefix_tools 7`, `prefix_warm {tools: 7}`
+   and `realign` null (`bench/12/release/10-final-health.json`). No first-turn
+   TTFT was captured against that restart, because the release arm's turns
+   were what followed it, so (b) is still open.
+2. **Tier B had never seen an image on this box when this section was
+   written.** The request shape is asserted from the code and from
+   `deploy/tier-b-vllm.service`'s `--limit-mm-per-prompt '{"image":4}'`; that
+   Tier B answers one was `bench/12/camera/look_time.py`'s job. It does:
+   **one** look, at 17:37:46Z, 3,321 ms, and the description names what is in
+   the room ("Tier B look time, measured once", below). One look is not a
+   distribution, and no look has yet gone through the tool on a real turn — the
+   camera turns on record are all Part E's, which ran on Tier A. If Tier B
+   turns out not to be good enough, `BRAIN_CAMERA_TIER=a` restores Part C's
+   behaviour with no code change.
 3. **The runtime realign has never fired on this box**, because no integration
    has ever been reachable from it (Part D). It is covered by seven offline
    tests against a fake counter and a real registry; what is untested is a real
@@ -3322,7 +3373,7 @@ on the wire at a budget of 32.
 | `deep_think` | never ran | `thinking_tokens 476`, `wall_ms 54046`, `capped false`, `fallback_used false` |
 
 The reply opens *"Let me think about that properly."* — the **model's** line
-(`prompts/TOOLS.md:109` asks for exactly that phrase), textually identical to
+(`prompts/TOOLS.md:129` asks for exactly that phrase), textually identical to
 `deep_think`'s backstop placeholder, which did not fire.
 
 **The memory turn of section 4 is the cleaner instance of the same fix**: it
@@ -3565,7 +3616,7 @@ iterations, tool errors are results) traced to their source lines. Part A's own
 "The tally" and "What could not be traced" sections above record the counts and
 the two things the extraction could not source.
 
-### 2. Registry, loop, four families and three integrations with their tests; `make test` and `make lint` clean — **met for the measured build, and the tree has since moved**
+### 2. Registry, loop, four families and three integrations with their tests; `make test` and `make lint` clean — **met, and gated again at HEAD**
 
 Code: `brain/src/brain/tools/registry.py` (Part B.1), the loop in
 `brain/src/brain/turn/engine.py` `_stream` / `_tool_loop` (Part B.2), the four
@@ -3580,7 +3631,7 @@ families in `brain/src/brain/tools/{camera,deep_think,memory,web}.py` wired by
 Gate: `bench/12/gate/00-lint-test-CD.txt`, 15:54:46–15:55:13Z —
 `uv run ruff check .` **All checks passed**, `pytest` **992 passed, 2 warnings
 in 26.22s**. That is the build Part E measured (`MainPID=748437`, started
-15:55:49Z, 36 s after the gate finished).
+15:55:48Z, 35 s after the gate finished).
 
 **Qualification, and it is the honest half of this verdict.** Part E ran no
 tests, because it changed no code. Between 16:00:44Z and 16:13:47Z a
@@ -3599,6 +3650,15 @@ written against and the code the live pass's arm A ran (restart 16:49:15Z,
 `MainPID=790536`, working tree clean at that moment). This pass changed no code
 and ran no tests of its own; by 17:08Z the tree carried a further session's
 uncommitted work, which restart B loaded — see "Live pass", section 6, item 1.
+
+**The closing gate, and it is the one that certifies the committed tree.**
+That further session's work is the "Closing additions" section, and it was
+gated after the live pass finished: `bench/12/gate/02-lint-test-closing.txt`,
+finished **2026-09-06T17:37:46Z** — `uv run ruff check .` **All checks passed**
+and `pytest` **1071 passed, 2 warnings in 27.61s** — over the tree that is now
+HEAD **`fa7d4c2`**. So this acceptance item is met at HEAD, not only for a
+build that has since moved: 992 at 223029d + Parts C/D, 1041 at 386821a,
+**1071 at fa7d4c2**.
 
 ### 3. Part E's table, with at least the camera and memory tools exercised live — **met**
 
@@ -3694,9 +3754,11 @@ through the camera instead.
 
 ### Overall
 
-Three of four acceptance items are met outright; item 2 is met for the build
-that was measured, with the tree it was measured on since edited by another
-session and re-verification deliberately not attempted. Part E's own deviations
+All four acceptance items are met. Item 2 was written while the tree was
+being edited by a second session and could only be claimed for the build that
+had been measured; the closing gate at 17:37:46Z
+(`bench/12/gate/02-lint-test-closing.txt`, **1071 passed**, `ruff` clean) then
+certified the tree that is now HEAD `fa7d4c2`. Part E's own deviations
 — no Pi journal and therefore no underruns, Ryan absent so no spoken turns,
 five synthesised inputs, probes on a non-robot session, and the store migrated
 4 -> 5 mid-pass — are listed in full in Part E, "Deviations, and what is NOT
