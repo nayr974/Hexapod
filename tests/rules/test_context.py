@@ -774,55 +774,74 @@ def test_room_block_says_empty_and_stays_inside_its_budget():
 
 
 # -- the `Self (live)` block -----------------------------------------------
-def self_rows(now: float = ROOM_NOW) -> dict:
-    """One row per line kind, in the rules' order."""
+#: Task 14 Part B moved the composition to `brain/context/self_block.py` and
+#: `tests/rules/test_self_block.py` owns it line by line. What stays here is
+#: what the *tail* cares about: the order is the rules' order, the block is
+#: budgeted, and it is cut by whole lines from the end of that order.
+#:
+#: `SELF_NOW` is ROOM_NOW + 40,000 s = 13:26 in `America/Vancouver`, outside
+#: rule 106's 23..08 quiet window, because `mind-inner-voice.md` section 6's
+#: line 13 ("Holding an intent") is emitted "not quiet".
+SELF_NOW = ROOM_NOW + 40_000
+
+
+def self_rows(now: float = SELF_NOW) -> dict:
+    """One row per line kind, in the rules' order. These are the `self.*`
+    placeholder rows task 11 shipped and nothing writes yet -- the block reads
+    task 14 Part A's `mind.*` rows first and falls back to these, so this
+    fixture is also the "no mind rows in the store" case."""
     return {
         "self.mood": "Settled, a little curious.",
         "self.stance": "listening",
         "self.needs": "nothing urgent",
         "self.soma": {"ts": _iso(now, 60), "text": "nominal"},
-        "rest": {"w": 0.82, "resting": False, "ts": _iso(now, 30)},
+        "rest": {"w": 0.32, "resting": False, "depth": 0.6, "ts": _iso(now, 30)},
         "self.overheard": ["the kitchen light again", "a delivery at two"],
         "self.taste": "Still on the Reich record.",
         "self.concept": "How a room sounds when it is empty.",
         "self.lately": "three days of short conversations",
         "self.realign": {"ts": _iso(now, 2 * 86_400), "text": "answer shorter"},
-        "self.goal": "whether the light thing was resolved",
+        "self.goal": "You've been wondering whether the light thing was resolved.",
         "self.intent": "ask about the delivery",
         "self.with_you": "Ryan, 20 minutes",
     }
 
 
 def test_self_block_lines_are_the_rules_order():
-    block = render_self(self_rows(), now=ROOM_NOW, budget=None)
+    """`mind-inner-voice.md` section 6, rows 1-14, and section 8's one-line
+    form of the same order: "mood line, Stance, Needs, Body ..., Rest,
+    Overheard, taste line, concept line, Lately, Realign, goal / question,
+    Holding an intent, With you"."""
+    block = render_self(self_rows(), now=SELF_NOW, budget=None)
     lines = block.splitlines()
     assert lines[0] == "## Self (live)"
-    # `self_block.py:174-375`: mood, Stance, Needs, Body, Rest, Overheard,
-    # taste, concept, Lately, Realign, goal/question, intent, With you.
     assert lines[1] == "Settled, a little curious."          # the bare mood line
-    assert [line.split(":")[0] for line in lines[2:6]] == \
-        ["Stance", "Needs", "Body", "Rest"]
-    assert lines[6].startswith('Overheard: "the kitchen light again" / "a delivery')
+    assert [line.split(":")[0] for line in lines[2:5]] == ["Stance", "Needs", "Body"]
+    assert lines[5] == "Rest: heavy-lidded."                 # section 6 line 5's bands
+    assert lines[6].startswith('Overheard nearby (not addressed to you): '
+                               '"the kitchen light again" · "a delivery')
     assert lines[7] == "Still on the Reich record."          # the bare taste line
     assert lines[8] == "How a room sounds when it is empty."  # the bare concept line
-    assert [line.split(":")[0] for line in lines[9:]] == \
-        ["Lately", "Realign", "Wondering", "Holding an intent", "With you"]
-    # rest is a scalar with hysteresis, not an enum: the line carries both
-    assert lines[5] == "Rest: awake (wakefulness 0.82)"
+    assert lines[9] == "Lately: three days of short conversations"
+    assert lines[10] == "Realign: answer shorter"
+    # section 6 line 11 is the goal line bare -- it carries no label of its own
+    assert lines[11] == "You've been wondering whether the light thing was resolved."
+    assert [line.split(":")[0] for line in lines[12:]] == \
+        ["Holding an intent", "With you"]
 
 
 def test_self_block_is_budgeted_and_drops_from_the_end_of_the_order():
     """D13: "the plan's 500-token tail budget will not hold the current Self
     block". The port note is "budgeted, not carried whole", so the lines the
     rules ranked last are the lines that go."""
-    whole = render_self(self_rows(), now=ROOM_NOW, budget=None, count_tokens=stub_tokens)
-    cut = render_self(self_rows(), now=ROOM_NOW, budget=60, count_tokens=stub_tokens)
+    whole = render_self(self_rows(), now=SELF_NOW, budget=None, count_tokens=stub_tokens)
+    cut = render_self(self_rows(), now=SELF_NOW, budget=60, count_tokens=stub_tokens)
     assert stub_tokens(whole) > 60 >= stub_tokens(cut)
     assert cut.splitlines() == whole.splitlines()[:len(cut.splitlines())]
     assert "With you" not in cut and "Settled, a little curious." in cut
     # nothing is cut mid-word: every kept line is a whole line of the original
     assert all(line in whole.splitlines() for line in cut.splitlines())
-    assert stub_tokens(render_self(self_rows(), now=ROOM_NOW,
+    assert stub_tokens(render_self(self_rows(), now=SELF_NOW,
                                    count_tokens=stub_tokens)) <= SELF_BUDGET_TOKENS
 
 
@@ -831,21 +850,21 @@ def test_self_block_withholds_a_stale_soma_and_an_old_realign():
     "never speak a stale `degraded` through a dead soma-tick -- the 06-23
     scar" (1,500 s), and realign notes "<= 10 days"."""
     rows = self_rows()
-    rows["self.soma"] = {"ts": _iso(ROOM_NOW, SOMA_FRESH_S + 60), "text": "degraded"}
-    rows["self.realign"] = {"ts": _iso(ROOM_NOW, 11 * 86_400), "text": "answer shorter"}
-    block = render_self(rows, now=ROOM_NOW, budget=None)
+    rows["self.soma"] = {"ts": _iso(SELF_NOW, SOMA_FRESH_S + 60), "text": "degraded"}
+    rows["self.realign"] = {"ts": _iso(SELF_NOW, 11 * 86_400), "text": "answer shorter"}
+    block = render_self(rows, now=SELF_NOW, budget=None)
     assert "degraded" not in block and "Body:" not in block
     assert "Realign" not in block
     # the knob, and the same rows inside their windows
-    assert "Body:" not in render_self(self_rows(), now=ROOM_NOW, budget=None,
+    assert "Body:" not in render_self(self_rows(), now=SELF_NOW, budget=None,
                                       soma_enabled=False)
-    assert "Body: nominal" in render_self(self_rows(), now=ROOM_NOW, budget=None)
+    assert "Body: nominal" in render_self(self_rows(), now=SELF_NOW, budget=None)
 
 
 def test_a_missing_state_row_is_an_absent_line_not_a_placeholder():
-    block = render_self({"self.mood": "Quiet."}, now=ROOM_NOW, budget=None)
+    block = render_self({"self.mood": "Quiet."}, now=SELF_NOW, budget=None)
     assert block == "## Self (live)\nQuiet."
-    assert render_self({}, now=ROOM_NOW) == ""
+    assert render_self({}, now=SELF_NOW) == ""
 
 
 # -- the live blocks in the tail -------------------------------------------

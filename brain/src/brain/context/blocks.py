@@ -329,29 +329,43 @@ INTEGRATION_LINES: tuple[tuple[str, str], ...] = (
     ("integration.briefing", ""),
 )
 
-#: `docs/rules/brain-core.md` section 8, "Self line order", verbatim:
+#: **The `state` keys the Self block reads**, in the order
+#: `docs/rules/mind-inner-voice.md` section 6 gives its lines, each with a
+#: display name for `SELF.md`. This tuple is the read set and nothing else:
+#: `LiveBlockSource.self_block` and `views.RenderedViews._self_rows` fetch
+#: exactly these keys, and `brain/context/self_block.py` -- which owns the
+#: composition, task 14 Part B -- decides which of them become lines.
+#:
+#: Section 8 of `docs/rules/brain-core.md` gives the same order in one line:
 #: "mood line, Stance, Needs, Body (soma, fresh <= 1500 s, knob-gated), Rest,
 #: Overheard, taste line, concept line, Lately, Realign (<= 10 days), goal /
-#: question, Holding an intent, With you". Each entry is (state key, label);
-#: an empty label is a bare line (the mood, taste and concept lines are prose,
-#: not fields). Order is priority order: `_cap_lines` drops from the end.
-#: One key is not under `self.`: `state.rest` is the rest gate's own row,
-#: frozen in `docs/contracts/store.md` (task 11 Part B) with `brain.turn.gates`
-#: as its sole writer. The Self block reads it rather than keeping a second
-#: copy, so what the robot says about being tired is what the gate decided.
-#: `INTEGRATION_LINES` is appended, and is the only addition to the order.
+#: question, Holding an intent, With you". Order is priority order:
+#: `_cap_lines` drops from the end.
+#:
+#: A line can have two keys: the `mind.*` row Part A's engines write, and the
+#: `self.*` placeholder task 11 shipped, which is still read so the block
+#: degrades to exactly today's content on a store with no mind rows in it.
+#: Two keys are neither: `state.rest` is the rest gate's own row, frozen in
+#: `docs/contracts/store.md` with `brain.turn.gates` as its sole writer, and
+#: `INTEGRATION_LINES` is task 12 Part D's, appended last.
 SELF_LINES: tuple[tuple[str, str], ...] = (
+    ("mind.mood", "Mood and stance"),     # §6 lines 1-2, `mind.mood`
     ("self.mood", ""),
     ("self.stance", "Stance"),
+    ("mind.need_lane", "Need lane"),      # §6 line 3, the lane election (Part C)
+    ("mind.route", "Route"),
     ("self.needs", "Needs"),
+    ("mind.soma", "Body"),                # §6 line 4, `mind.soma`
     ("self.soma", "Body"),
-    ("rest", "Rest"),
+    ("rest", "Rest"),                     # §6 line 5, `state.rest`
     ("self.overheard", "Overheard"),
+    ("mind.taste", "Taste"),              # §6 lines 7-8, `mind.taste`
     ("self.taste", ""),
     ("self.concept", ""),
     ("self.lately", "Lately"),
     ("self.realign", "Realign"),
-    ("self.goal", "Wondering"),
+    ("self.goal", "Goal"),
+    ("mind.route_intents_durable", "Holding an intent"),  # §6 line 13
     ("self.intent", "Holding an intent"),
     ("self.with_you", "With you"),
     *INTEGRATION_LINES,
@@ -361,93 +375,35 @@ SELF_LINES: tuple[tuple[str, str], ...] = (
 def render_self(state: Mapping[str, Any], *, now: float,
                 budget: int | None = SELF_BUDGET_TOKENS,
                 count_tokens: TokenCounter = approx_tokens,
-                soma_enabled: bool = True) -> str:
-    """The thirteen conditional lines, in the rules' order, inside a budget.
+                soma_enabled: bool = True, tz: str = DEFAULT_TZ) -> str:
+    """The conditional lines of `mind-inner-voice.md` section 6, in its order,
+    inside a budget, plus task 12 Part D's integration lines after them.
 
-    Plus, after them, one line per unreachable integration (task 12 Part D):
-    ``state.integration.<name>`` rows whose `reachable` is false, each printing
-    the sentence its own module wrote.
+    The composition is `brain/context/self_block.py` (task 14 Part B), which is
+    where section 6's per-line conditions, sources and wording live; this
+    function is the sizing half and nothing else. It stays here because the
+    budget is a property of the *tail*, not of the self: the block is capped at
+    ``budget`` tokens by dropping whole lines from the end of section 6's
+    order, which is a priority order (D13, "budgeted, not carried whole"), and
+    a block cut mid-word by the tail budget reads as damage rather than as
+    brevity.
 
-    ``state`` maps `state` keys (`self.mood`, `rest`, ...) to the decoded
-    `json` of the row. A key that is missing, empty, or whose freshness rule
-    fails contributes nothing -- an absent line is the rule, not a placeholder.
+    ``state`` maps `state` keys (`mind.mood`, `rest`, ...) to the decoded
+    `json` of the row -- exactly the keys ``SELF_LINES`` names, plus any other
+    `integration.*` row the caller has. A key that is missing, empty, or whose
+    freshness rule fails contributes nothing: an absent line is the rule, not a
+    placeholder, and a store with no `mind.*` rows in it yet renders exactly
+    what task 11 and task 12 rendered from the same `self.*` rows.
 
-    Two lines carry their own rule rather than only their text:
-
-    * ``Body`` is written only when `self.soma` was updated within
-      ``SOMA_FRESH_S`` and the knob is on ("never speak a stale `degraded`
-      through a dead soma-tick");
-    * ``Realign`` is written only when the note is <= ``REALIGN_MAX_DAYS`` old.
+    The import is inside the function on purpose: `self_block` imports this
+    module's primitives (`_text`, `as_epoch`, `_cap_lines`'s constants), so a
+    module-level import here would be a cycle. It costs one `sys.modules` dict
+    hit per turn.
     """
-    lines: list[str] = []
-    for key, label in SELF_LINES:
-        value = state.get(key)
-        if value is None:
-            continue
-        if key == "self.soma":
-            if not soma_enabled:
-                continue
-            seen = as_epoch(_field(value, "ts", "updated_at", "last_seen"))
-            if seen is None or now - seen > SOMA_FRESH_S:
-                continue
-        if key == "self.realign":
-            seen = as_epoch(_field(value, "ts", "at", "updated_at"))
-            if seen is None or (now - seen) > REALIGN_MAX_DAYS * 86_400:
-                continue
-        text = _self_line_text(key, value)
-        if not text:
-            continue
-        lines.append(f"{label}: {text}" if label else text)
-    named = {key for key, _ in SELF_LINES}
-    for key in sorted(state):
-        if key.startswith(INTEGRATION_PREFIX) and key not in named:
-            text = _self_line_text(key, state[key])
-            if text:
-                lines.append(text)
+    from .self_block import compose
+
+    lines = compose(state, now=now, soma_enabled=soma_enabled, tz=tz)
     return _cap_lines(lines, SELF_HEADER, budget, count_tokens)
-
-
-def _field(value: Any, *names: str) -> Any:
-    if isinstance(value, Mapping):
-        for name in names:
-            if value.get(name) is not None:
-                return value[name]
-    return None
-
-
-def _self_line_text(key: str, value: Any) -> str:
-    """The one line a state row is worth.
-
-    `self.rest` is the only one with a shape of its own: rest is "a continuous
-    scalar with hysteresis, not an enum" (REWRITE-PLAN 6.1), so the line
-    carries both the band the gate is in and the number it came from.
-    """
-    if key == "rest" and isinstance(value, Mapping):
-        # `state.rest`: `w` wakefulness in [0, 1], `resting` the hysteresis-gated
-        # flag, `depth` the derived depth. Rest is "a continuous scalar with
-        # hysteresis, not an enum" (REWRITE-PLAN 6.1), so the line carries the
-        # flag the gate acts on *and* the number it came from.
-        w = value.get("w")
-        resting = value.get("resting")
-        band = "resting" if resting else ("awake" if resting is not None else "")
-        if isinstance(w, (int, float)) and not isinstance(w, bool):
-            return f"{band} (wakefulness {float(w):.2f})" if band else f"wakefulness {float(w):.2f}"
-        return band or _text(value)
-    if key.startswith(INTEGRATION_PREFIX):
-        # Task 12 Part D. A reachable integration says nothing: the model has
-        # its tools and does not need to be told they work. An unreachable one
-        # says the sentence its own module wrote, which is what turns
-        # `REWRITE-PLAN.md:497-498` into text -- "The model sees 'music control
-        # unavailable' as a FACT, not an error." A row that has never been
-        # probed (`reachable` absent) also says nothing: the brain does not
-        # claim the music is down before it has looked.
-        if not isinstance(value, Mapping) or value.get("reachable") is not False:
-            return ""
-        return _text(value.get("line")) or f"{_text(value.get('name')) or key} is unavailable"
-    if key == "self.overheard" and isinstance(value, Sequence) and not isinstance(value, str):
-        parts = [f'"{t}"' for t in (_text(v) for v in value) if t]
-        return " / ".join(parts)
-    return _text(value)
 
 
 @dataclasses.dataclass

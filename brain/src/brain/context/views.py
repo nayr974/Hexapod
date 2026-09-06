@@ -155,7 +155,14 @@ def render_room_view(room: Mapping[str, Any] | None,
 
 
 def render_self_view(state: Mapping[str, Any], *, now: float) -> str:
-    """`SELF.md`: every `self.*` row, `state.rest`, and every integration.
+    """`SELF.md`: every row the Self block reads, and every integration.
+
+    That is the keys `SELF_LINES` names -- the `mind.*` rows task 14 Part A's
+    engines write, the `self.*` placeholders they have not replaced yet, and
+    `state.rest` -- each printed whole, followed by the block as the prompt
+    sees it. A row that is `_unset_` here and a line that is missing from the
+    block below it are the same fact seen twice, which is the file's whole use:
+    it says *which* row is empty, and the block cannot.
 
     Task 12 Part D: the `integration.*` rows are listed whole -- `reachable`,
     `since`, `last_error`, `detail` -- and not only the one sentence the prompt

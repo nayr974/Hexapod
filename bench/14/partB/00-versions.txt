@@ -1,0 +1,8 @@
+# Task 14 Part B: versions and box state at the measurement
+date_utc=2026-09-06T22:17:17Z
+host=gx10-1
+kernel=6.17.0-1032-nvidia
+tier_a_version={"version":"0.28.0"}
+tier_a_model=tier-a unsloth/Qwen3.8-27B-NVFP4
+python=Python 3.12.14
+uv=uv 0.12.9 (aarch64-unknown-linux-gnu)

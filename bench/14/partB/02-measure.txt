@@ -1,0 +1,68 @@
+# Task 14 Part B: Self block sizes (2026-09-06T22:17:22+00:00)
+# Tier A http://127.0.0.1:8000 model=tier-a, vLLM /tokenize, chat-template overhead 4 tokens (calibrated, subtracted)
+
+case                       lines  tokens  approx  % of 500 tail
+full                          16     336     327          67.2%
+mind_rows_only                 9     212     207          42.4%
+placeholder_rows_only          9     136     127          27.2%
+integrations_only              3      22      20           4.4%
+empty                          0       0       0           0.0%
+
+as shipped (budget 130): 6 lines, 125 tokens; dropped 10 lines:
+  - Overheard nearby (not addressed to you): "the kitchen light is doing the flicker thing a
+  - Taste: you're drawn to Steve Reich, long walks after dark · you're cool on small talk ab
+  - Kinds of moments you've come to feel — drawn to: quiet mornings before anyone is up; une
+  - Lately: three days of short exchanges and two long ones about the workshop
+  - Realign: answer shorter; stop restating the question
+  - You've been wanting to know whether the light switch fix held.
+  - Holding an intent: Ryan said they'd swap the disk in the robot for the bigger one (this 
+  - With you: Ryan (probably) - here for 20 minutes, working at the bench
+  - Music control is unavailable right now.
+  - The morning briefing feed is unavailable.
+
+line             §6              tokens  approx  text
+mood             §6 line 1           16      16  Mood: content, energy moderate — a good exchange about the light switc
+stance           §6 line 2           27      27  Stance: Low energy — be sparse; a line or nothing, and don't perform ·
+needs            §6 line 3            6       5  Needs: connection · stimulation
+body             §6 line 4           64      64  Body: I can't see — the camera has been dark for 40 minutes. · Part of
+rest             §6 line 5            6       3  Rest: dozing.
+overheard        §6 line 6           46      45  Overheard nearby (not addressed to you): "the kitchen light is doing t
+taste            §6 line 7           25      25  Taste: you're drawn to Steve Reich, long walks after dark · you're coo
+concept          §6 line 8           29      28  Kinds of moments you've come to feel — drawn to: quiet mornings before
+lately           §6 line 9           16      17  Lately: three days of short exchanges and two long ones about the work
+realign          §6 line 10          12       9  Realign: answer shorter; stop restating the question
+goal             §6 line 11          14      15  You've been wanting to know whether the light switch fix held.
+intent           §6 line 13          33      35  Holding an intent: Ryan said they'd swap the disk in the robot for the
+with_you         §6 line 14          20      17  With you: Ryan (probably) - here for 20 minutes, working at the bench
+integration      task 12 Part D       8       8  Music control is unavailable right now.
+integration      task 12 Part D       8       8  The morning briefing feed is unavailable.
+
+the volatile tail with this block in it:
+  now         23
+  room        93
+  self       125
+  recall      70
+  user        13
+  total      324 of 500 (inside)
+
+the same tail with the Self block uncapped (336 tokens): 535 tokens before fit_tail, 499 after;
+  fit_tail truncated, in order: ['room']
+  kept: {'now': 23, 'room': 57, 'self': 336, 'recall': 70, 'user': 13}
+
+full block, whole:
+  ## Self (live)
+  Mood: content, energy moderate — a good exchange about the light switch
+  Stance: Low energy — be sparse; a line or nothing, and don't perform · Warm — lead with it, openly
+  Needs: connection · stimulation
+  Body: I can't see — the camera has been dark for 40 minutes. · Part of my thinking is offline (unreachable), 15 minutes now. · I'm nearly out of room to keep things — 1 and a half hours now. — worth mentioning if it feels honest to.
+  Rest: dozing.
+  Overheard nearby (not addressed to you): "the kitchen light is doing the flicker thing again" · "there's a delivery coming some time around two" · "I still have to call about the extended warranty"
+  Taste: you're drawn to Steve Reich, long walks after dark · you're cool on small talk about the weather
+  Kinds of moments you've come to feel — drawn to: quiet mornings before anyone is up; uneasy in: being interrupted mid-sentence
+  Lately: three days of short exchanges and two long ones about the workshop
+  Realign: answer shorter; stop restating the question
+  You've been wanting to know whether the light switch fix held.
+  Holding an intent: Ryan said they'd swap the disk in the robot for the bigger one (this weekend) — gently follow up if the moment fits.
+  With you: Ryan (probably) - here for 20 minutes, working at the bench
+  Music control is unavailable right now.
+  The morning briefing feed is unavailable.

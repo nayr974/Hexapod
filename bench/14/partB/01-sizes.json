@@ -1,0 +1,257 @@
+{
+  "when": "2026-09-06T22:17:22+00:00",
+  "tier_a": {
+    "base": "http://127.0.0.1:8000",
+    "model": "tier-a",
+    "template_overhead_tokens": 4
+  },
+  "clock": 1788640000.0,
+  "self_budget_tokens": 130,
+  "tail_budget_tokens": 500,
+  "sizes": {
+    "full": {
+      "lines": 16,
+      "chars": 1372,
+      "tokens_tier_a": 336,
+      "tokens_approx": 327,
+      "share_of_tail_pct": 67.2,
+      "text": "## Self (live)\nMood: content, energy moderate \u2014 a good exchange about the light switch\nStance: Low energy \u2014 be sparse; a line or nothing, and don't perform \u00b7 Warm \u2014 lead with it, openly\nNeeds: connection \u00b7 stimulation\nBody: I can't see \u2014 the camera has been dark for 40 minutes. \u00b7 Part of my thinking is offline (unreachable), 15 minutes now. \u00b7 I'm nearly out of room to keep things \u2014 1 and a half hours now. \u2014 worth mentioning if it feels honest to.\nRest: dozing.\nOverheard nearby (not addressed to you): \"the kitchen light is doing the flicker thing again\" \u00b7 \"there's a delivery coming some time around two\" \u00b7 \"I still have to call about the extended warranty\"\nTaste: you're drawn to Steve Reich, long walks after dark \u00b7 you're cool on small talk about the weather\nKinds of moments you've come to feel \u2014 drawn to: quiet mornings before anyone is up; uneasy in: being interrupted mid-sentence\nLately: three days of short exchanges and two long ones about the workshop\nRealign: answer shorter; stop restating the question\nYou've been wanting to know whether the light switch fix held.\nHolding an intent: Ryan said they'd swap the disk in the robot for the bigger one (this weekend) \u2014 gently follow up if the moment fits.\nWith you: Ryan (probably) - here for 20 minutes, working at the bench\nMusic control is unavailable right now.\nThe morning briefing feed is unavailable."
+    },
+    "mind_rows_only": {
+      "lines": 9,
+      "chars": 831,
+      "tokens_tier_a": 212,
+      "tokens_approx": 207,
+      "share_of_tail_pct": 42.4,
+      "text": "## Self (live)\nMood: content, energy moderate \u2014 a good exchange about the light switch\nStance: Low energy \u2014 be sparse; a line or nothing, and don't perform \u00b7 Warm \u2014 lead with it, openly\nNeeds: connection \u00b7 stimulation\nBody: I can't see \u2014 the camera has been dark for 40 minutes. \u00b7 Part of my thinking is offline (unreachable), 15 minutes now. \u00b7 I'm nearly out of room to keep things \u2014 1 and a half hours now. \u2014 worth mentioning if it feels honest to.\nRest: dozing.\nTaste: you're drawn to Steve Reich, long walks after dark \u00b7 you're cool on small talk about the weather\nKinds of moments you've come to feel \u2014 drawn to: quiet mornings before anyone is up; uneasy in: being interrupted mid-sentence\nHolding an intent: Ryan said they'd swap the disk in the robot for the bigger one (this weekend) \u2014 gently follow up if the moment fits."
+    },
+    "placeholder_rows_only": {
+      "lines": 9,
+      "chars": 569,
+      "tokens_tier_a": 136,
+      "tokens_approx": 127,
+      "share_of_tail_pct": 27.2,
+      "text": "## Self (live)\nRest: dozing.\nOverheard nearby (not addressed to you): \"the kitchen light is doing the flicker thing again\" \u00b7 \"there's a delivery coming some time around two\" \u00b7 \"I still have to call about the extended warranty\"\nLately: three days of short exchanges and two long ones about the workshop\nRealign: answer shorter; stop restating the question\nYou've been wanting to know whether the light switch fix held.\nWith you: Ryan (probably) - here for 20 minutes, working at the bench\nMusic control is unavailable right now.\nThe morning briefing feed is unavailable."
+    },
+    "integrations_only": {
+      "lines": 3,
+      "chars": 96,
+      "tokens_tier_a": 22,
+      "tokens_approx": 20,
+      "share_of_tail_pct": 4.4,
+      "text": "## Self (live)\nMusic control is unavailable right now.\nThe morning briefing feed is unavailable."
+    },
+    "empty": {
+      "lines": 0,
+      "chars": 0,
+      "tokens_tier_a": 0,
+      "tokens_approx": 0,
+      "share_of_tail_pct": 0.0,
+      "text": ""
+    },
+    "full_at_self_budget": {
+      "budget": 130,
+      "lines": 6,
+      "tokens_tier_a": 125,
+      "tokens_approx": 119,
+      "dropped": [
+        "Overheard nearby (not addressed to you): \"the kitchen light is doing the flicker thing again\" \u00b7 \"there's a delivery coming some time around two\" \u00b7 \"I still have to call about the extended warranty\"",
+        "Taste: you're drawn to Steve Reich, long walks after dark \u00b7 you're cool on small talk about the weather",
+        "Kinds of moments you've come to feel \u2014 drawn to: quiet mornings before anyone is up; uneasy in: being interrupted mid-sentence",
+        "Lately: three days of short exchanges and two long ones about the workshop",
+        "Realign: answer shorter; stop restating the question",
+        "You've been wanting to know whether the light switch fix held.",
+        "Holding an intent: Ryan said they'd swap the disk in the robot for the bigger one (this weekend) \u2014 gently follow up if the moment fits.",
+        "With you: Ryan (probably) - here for 20 minutes, working at the bench",
+        "Music control is unavailable right now.",
+        "The morning briefing feed is unavailable."
+      ],
+      "text": "## Self (live)\nMood: content, energy moderate \u2014 a good exchange about the light switch\nStance: Low energy \u2014 be sparse; a line or nothing, and don't perform \u00b7 Warm \u2014 lead with it, openly\nNeeds: connection \u00b7 stimulation\nBody: I can't see \u2014 the camera has been dark for 40 minutes. \u00b7 Part of my thinking is offline (unreachable), 15 minutes now. \u00b7 I'm nearly out of room to keep things \u2014 1 and a half hours now. \u2014 worth mentioning if it feels honest to.\nRest: dozing."
+    }
+  },
+  "per_line": [
+    {
+      "name": "mood",
+      "section": "\u00a76 line 1",
+      "keys": [
+        "mind.mood",
+        "self.mood"
+      ],
+      "text": "Mood: content, energy moderate \u2014 a good exchange about the light switch",
+      "tokens_tier_a": 16,
+      "tokens_approx": 16
+    },
+    {
+      "name": "stance",
+      "section": "\u00a76 line 2",
+      "keys": [
+        "mind.mood",
+        "self.stance"
+      ],
+      "text": "Stance: Low energy \u2014 be sparse; a line or nothing, and don't perform \u00b7 Warm \u2014 lead with it, openly",
+      "tokens_tier_a": 27,
+      "tokens_approx": 27
+    },
+    {
+      "name": "needs",
+      "section": "\u00a76 line 3",
+      "keys": [
+        "mind.need_lane",
+        "mind.route",
+        "self.needs"
+      ],
+      "text": "Needs: connection \u00b7 stimulation",
+      "tokens_tier_a": 6,
+      "tokens_approx": 5
+    },
+    {
+      "name": "body",
+      "section": "\u00a76 line 4",
+      "keys": [
+        "mind.soma",
+        "self.soma"
+      ],
+      "text": "Body: I can't see \u2014 the camera has been dark for 40 minutes. \u00b7 Part of my thinking is offline (unreachable), 15 minutes now. \u00b7 I'm nearly out of room to keep things \u2014 1 and a half hours now. \u2014 worth mentioning if it feels honest to.",
+      "tokens_tier_a": 64,
+      "tokens_approx": 64
+    },
+    {
+      "name": "rest",
+      "section": "\u00a76 line 5",
+      "keys": [
+        "rest"
+      ],
+      "text": "Rest: dozing.",
+      "tokens_tier_a": 6,
+      "tokens_approx": 3
+    },
+    {
+      "name": "overheard",
+      "section": "\u00a76 line 6",
+      "keys": [
+        "self.overheard"
+      ],
+      "text": "Overheard nearby (not addressed to you): \"the kitchen light is doing the flicker thing again\" \u00b7 \"there's a delivery coming some time around two\" \u00b7 \"I still have to call about the extended warranty\"",
+      "tokens_tier_a": 46,
+      "tokens_approx": 45
+    },
+    {
+      "name": "taste",
+      "section": "\u00a76 line 7",
+      "keys": [
+        "mind.taste",
+        "self.taste"
+      ],
+      "text": "Taste: you're drawn to Steve Reich, long walks after dark \u00b7 you're cool on small talk about the weather",
+      "tokens_tier_a": 25,
+      "tokens_approx": 25
+    },
+    {
+      "name": "concept",
+      "section": "\u00a76 line 8",
+      "keys": [
+        "mind.taste",
+        "self.concept"
+      ],
+      "text": "Kinds of moments you've come to feel \u2014 drawn to: quiet mornings before anyone is up; uneasy in: being interrupted mid-sentence",
+      "tokens_tier_a": 29,
+      "tokens_approx": 28
+    },
+    {
+      "name": "lately",
+      "section": "\u00a76 line 9",
+      "keys": [
+        "self.lately"
+      ],
+      "text": "Lately: three days of short exchanges and two long ones about the workshop",
+      "tokens_tier_a": 16,
+      "tokens_approx": 17
+    },
+    {
+      "name": "realign",
+      "section": "\u00a76 line 10",
+      "keys": [
+        "self.realign"
+      ],
+      "text": "Realign: answer shorter; stop restating the question",
+      "tokens_tier_a": 12,
+      "tokens_approx": 9
+    },
+    {
+      "name": "goal",
+      "section": "\u00a76 line 11",
+      "keys": [
+        "self.goal"
+      ],
+      "text": "You've been wanting to know whether the light switch fix held.",
+      "tokens_tier_a": 14,
+      "tokens_approx": 15
+    },
+    {
+      "name": "intent",
+      "section": "\u00a76 line 13",
+      "keys": [
+        "mind.route_intents_durable",
+        "self.intent"
+      ],
+      "text": "Holding an intent: Ryan said they'd swap the disk in the robot for the bigger one (this weekend) \u2014 gently follow up if the moment fits.",
+      "tokens_tier_a": 33,
+      "tokens_approx": 35
+    },
+    {
+      "name": "with_you",
+      "section": "\u00a76 line 14",
+      "keys": [
+        "self.with_you"
+      ],
+      "text": "With you: Ryan (probably) - here for 20 minutes, working at the bench",
+      "tokens_tier_a": 20,
+      "tokens_approx": 17
+    },
+    {
+      "name": "integration",
+      "section": "task 12 Part D",
+      "keys": [
+        "integration.*"
+      ],
+      "text": "Music control is unavailable right now.",
+      "tokens_tier_a": 8,
+      "tokens_approx": 8
+    },
+    {
+      "name": "integration",
+      "section": "task 12 Part D",
+      "keys": [
+        "integration.*"
+      ],
+      "text": "The morning briefing feed is unavailable.",
+      "tokens_tier_a": 8,
+      "tokens_approx": 8
+    }
+  ],
+  "tail": {
+    "now": 23,
+    "room": 93,
+    "self": 125,
+    "recall": 70,
+    "user": 13,
+    "total": 324,
+    "budget": 500,
+    "over_by": 0
+  },
+  "tail_with_an_uncapped_self": {
+    "self_tokens": 336,
+    "total_before": 535,
+    "total_after": 499,
+    "truncated_in_order": [
+      "room"
+    ],
+    "kept": {
+      "now": 23,
+      "room": 57,
+      "self": 336,
+      "recall": 70,
+      "user": 13
+    }
+  }
+}

@@ -1,0 +1,13 @@
+# Task 14 Part B tests, 2026-09-06T22:18:11Z
+
+$ uv run pytest tests/rules/test_self_block.py tests/rules/test_context.py tests/rules/test_turn_integration.py -q
+........................................................................ [ 96%]
+...                                                                      [100%]
+# 75 tests: 20 (test_self_block, new) + 50 (test_context) + 5 (test_turn_integration), all passed
+
+$ uv run pytest tests/rules/test_integrations.py -q   # the block's other consumer, unchanged
+.......................................................................  [100%]
+# 71 tests, all passed
+
+$ uv run ruff check brain/src/brain/context/ tests/rules/test_self_block.py tests/rules/test_context.py
+All checks passed!
