@@ -22,12 +22,15 @@ import pytest
 from brain.gateway import TextDelta, TierUnavailable, ToolCallDelta, UsageDelta
 from brain.store import Store
 from brain.turn import (
+    QUEUED_MARKER,
     Admission,
     DropEveryTurn,
+    GateDecision,
     ManualClock,
     RunEngine,
     RunState,
     Turn,
+    mark_queued,
 )
 from brain.turn.engine import _Session
 from brain.turn.turns import Run
@@ -399,6 +402,96 @@ async def test_queue_is_depth_one_and_promotes_after_the_terminal(store, clock):
     assert engine.active_run_id("reachy") == queued
     assert engine.queued_run_id("reachy") is None
     assert [f["run_id"] for f in sink.of("user_message_ack")] == [first, queued]
+
+
+class TracingGate:
+    """A gate that answers with a trace, as `GateStack` does.
+
+    `GateStack._early_wake` returns `" ".join(trace)`: a space-joined list of
+    `name:verdict` tokens, one per gate that ran. Each turn gets its own, so
+    the test can tell the promoted run's trace from the running one's.
+    """
+
+    TRACES = (
+        "presence:present rest:awake floor:shadow:margin:ambient",
+        "presence:daemon-stale rest:awake floor:solo",
+    )
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def decide(self, turn: Turn) -> GateDecision:
+        trace = self.TRACES[min(self.calls, len(self.TRACES) - 1)]
+        self.calls += 1
+        return GateDecision.admitted(trace)
+
+
+async def test_a_promoted_turn_keeps_its_gate_trace_and_says_it_queued(store, clock):
+    """Task 11 addendum, item 3. Part F: "A queued turn loses its gate trace
+    from `runs.gate`" -- `submit` ran the gates and wrote their `ledger` row,
+    then `_promote_locked` started the promoted run with
+    `GateDecision.admitted("queued")` and overwrote the column. Three of arm
+    1's ten turns and one of arm 2's read a bare `queued`, and Part B's "each
+    gate records its decision on the `runs` row" was true of every turn except
+    one that arrived while a reply was running.
+
+    Both facts now fit, because the trace is a space-joined token list and the
+    queue state is one more token on the end of it (`docs/contracts/store.md`,
+    "`runs.gate`: the trace, and the admission marker"). No column, no
+    migration, and `gate LIKE 'presence:%'` still matches.
+    """
+    gate = TracingGate()
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, _ = make_engine(store, gateway, clock, gate=gate)
+    first, _ = await engine.submit(Turn(text="one", client_msg_id="m1"))
+    await settle(engine)
+    queued, admission = await engine.submit(Turn(text="two", client_msg_id="m2"))
+    assert admission is Admission.QUEUED
+    await engine.abort("reachy", first)
+    await settle(engine)
+    assert engine.active_run_id("reachy") == queued, "the promoted run is running"
+
+    def gates_on(run_id: str) -> set[str]:
+        return {r["gate"] for r in store.query("runs", where={"run_id": run_id})}
+
+    assert gates_on(first) == {TracingGate.TRACES[0]}, "the running turn is unchanged"
+    promoted = gates_on(queued)
+    assert promoted == {f"{TracingGate.TRACES[1]} {QUEUED_MARKER}"}
+    trace = promoted.pop()
+    assert trace.startswith("presence:"), "the gates' own decision, first and whole"
+    assert QUEUED_MARKER in trace.split(), "and the queue state, as its own token"
+    assert "queued" not in trace.split(), "never the bare marker that overwrote it"
+
+
+async def test_a_coalesced_turn_carries_the_last_gate_decision(store, clock):
+    """`_coalesce` gives the incoming turn's ids to the queued slot, so its
+    gate trace goes with them: the promoted run answers the text that arrived
+    last, under the room the gates saw last."""
+    gate = TracingGate()
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine, _ = make_engine(store, gateway, clock, gate=gate)
+    await engine.submit(Turn(text="one", client_msg_id="m1"))
+    await settle(engine)
+    queued, _ = await engine.submit(Turn(text="two", client_msg_id="m2"))
+    await engine.submit(Turn(text="three", client_msg_id="m3"))
+    await engine.abort("reachy", reason="user")
+    await settle(engine)
+
+    rows = store.query("runs", where={"run_id": queued}, order="id asc")
+    assert rows[0]["gate"] == f"{TracingGate.TRACES[1]} {QUEUED_MARKER}"
+    assert gate.calls == 3, "every turn was gated, queued or not"
+
+
+async def test_the_promoted_run_still_says_queued_with_no_decision_to_carry(store, clock):
+    """The fallback in `mark_queued`: a slot with no decision (a caller that
+    filled it directly, or a process that queued the turn before the field
+    existed) still records that the turn waited."""
+    assert mark_queued(None).which == QUEUED_MARKER
+    marked = mark_queued(GateDecision.admitted("gates:off"))
+    assert marked.which == f"gates:off {QUEUED_MARKER}"
+    assert marked.admit is True and marked.frames == (), (
+        "the frames were emitted at submit; a promotion must not re-push a stir"
+    )
 
 
 async def test_a_low_priority_turn_colliding_with_a_run_is_busy(store, clock):

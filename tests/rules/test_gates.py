@@ -23,6 +23,7 @@ import math
 import time
 
 import pytest
+from brain.context.emotion_tags import parse_reply
 from brain.gateway import TierUnavailable
 from brain.store import Store
 from brain.turn import Admission, ManualClock, RunEngine, RunState, Turn
@@ -53,6 +54,7 @@ from brain.turn.gates import (
     RestScalar,
     SilenceHold,
     classify_head,
+    contains_sentinel,
     floor_score,
     gaze_on_robot,
     is_quiet,
@@ -61,6 +63,7 @@ from brain.turn.gates import (
     parse_verdict,
     presence_decision,
     rest_gate_decision,
+    strip_lead,
 )
 
 pytestmark = pytest.mark.asyncio
@@ -1059,6 +1062,20 @@ class HeadCase:
     verdict: str
 
 
+#: The live case, byte for byte. Task 11 Part F, both arms: the input "Went to
+#: sleep." produced this reply, the run ended FINAL rather than SILENT, and the
+#: Pi's `turn_marks` row for `re94a637bd4ae` carries `first_audio` and 2.32 s
+#: of PCM -- **the robot said it out loud**. Read off the arms' own store
+#: snapshots rather than retyped:
+#:
+#:     $ sqlite3 bench/11/partF/runs/*/store-snapshot.sqlite \
+#:         "select hex(text) from turns where run_id='re94a637bd4ae'"
+#:     5341593A20535441595F53494C454E54
+#:
+#: which is 16 bytes, `SAY: STAY_SILENT`, with no tag, no newline and no
+#: trailing space. `r1a3d65c9ecaf` in arm 2 is byte-identical.
+LIVE_SILENCE = bytes.fromhex("5341593a20535441595f53494c454e54").decode()
+
 #: Rules 4, "Head-hold classify": deltas are held "while lead-stripped text is
 #: a prefix of a sentinel"; `_heartbeat_class` (`engine.py:358-370`).
 HEAD_CASES = [
@@ -1070,6 +1087,32 @@ HEAD_CASES = [
     HeadCase("prose", "Hello there", "no"),
     HeadCase("prose that starts with S", "Sure, one moment", "no"),
     HeadCase("the dropped legacy alias is prose now", "HEARTBEAT_OK", "no"),
+    # Task 11 addendum. `prompts/AGENTS.md:175` defines the decline as
+    # `SAY: STAY_SILENT`, and Part F caught the robot saying those bytes aloud
+    # (2.32 s of PCM on `re94a637bd4ae`) because the classifier stripped tags
+    # and not the cue. Every form the model has actually been seen to write:
+    HeadCase("the live case, byte for byte", LIVE_SILENCE, "yes"),
+    HeadCase("the cue and a tag, in either order", "SAY: [EMOTION:sad] STAY_SILENT", "yes"),
+    HeadCase("a tag and then the cue", "[EMOTION:sad] SAY: STAY_SILENT", "yes"),
+    HeadCase("the cue, quoted as the model quotes it", "`SAY: STAY_SILENT`", "yes"),
+    HeadCase("the sentinel with a full stop on it", "STAY_SILENT.", "yes"),
+    HeadCase("lower case, because contains_sentinel is", "say: stay_silent", "yes"),
+    HeadCase("trailing space and newline", " SAY: STAY_SILENT\n", "yes"),
+    # ... and the partial heads on the way to it, which must not be called
+    # prose one delta before the colon that makes them a cue. This is the
+    # exact failure: the first delta was `SAY`, `classify_head` said "no", and
+    # the hold released the whole reply to the speaker.
+    HeadCase("the cue, one character in", "S", "maybe"),
+    HeadCase("the cue, two characters in", "SA", "maybe"),
+    HeadCase("the cue, before its colon", "SAY", "maybe"),
+    HeadCase("the cue and nothing after it yet", "SAY: ", "maybe"),
+    HeadCase("the cue and a partial sentinel", "SAY: STAY_SI", "maybe"),
+    HeadCase("a tag that has not closed yet", "[EMOTI", "maybe"),
+    # ... and the prose that must NOT be swallowed by any of that.
+    HeadCase("a reply that opens with Say,", "Say, that is a good question", "no"),
+    HeadCase("a reply that opens with a name", "Sam is at the door", "no"),
+    HeadCase("the cue in front of real words", "SAY: Hey Ryan!", "no"),
+    HeadCase("stay, as an ordinary word", "Stay right there", "no"),
 ]
 
 
@@ -1079,9 +1122,11 @@ async def test_head_classification_table(case):
 
 
 async def test_the_hold_releases_prose_at_the_first_divergence():
-    """The prefix test is case-SENSITIVE, exactly as `_heartbeat_class` is
-    (`engine.py:365-367`), so "Sure" diverges on its first character and only
-    a literal `STA...` is ever held."""
+    """`STOp` is not on its way to the sentinel or to the cue, so it is prose
+    the moment the second character lands, and it is released whole and in
+    order. (The prefix test folds case since the task 11 addendum -- see
+    `test_the_classifier_is_no_stricter_than_the_test_it_feeds` -- but folding
+    case does not make `STOP` a prefix of `STAY_SILENT`.)"""
     hold = SilenceHold()
     assert hold.feed("ST") == "", "still a maybe"
     assert hold.feed("Op right there") == "STOp right there", "released whole, in order"
@@ -1140,6 +1185,121 @@ async def test_the_hold_flush_is_idempotent():
     hold.feed("STAY")  # still a maybe when the run ends
     assert hold.flush() == ("STAY", False)
     assert hold.flush() == ("", False)
+
+
+async def test_the_live_say_cue_never_reaches_the_speaker(store, clock, wall):
+    """Task 11 addendum, item 2, from the live case.
+
+    Part F: "Went to sleep." -> `SAY: STAY_SILENT`, streamed as ordinary
+    deltas, and the robot spoke them. The bytes are `LIVE_SILENCE` above and
+    the split here is the one that broke it -- the first delta is the cue,
+    which `classify_head` used to call prose on sight.
+    """
+    sink = Sink()
+    engine = RunEngine(
+        store=store,
+        gateway=_ScriptedGateway(["SAY", ":", " STAY", "_SILENT"]),
+        broadcast=sink,
+        clock=clock,
+        silence=SilenceHold,
+    )
+    await engine.submit(Turn(text="Went to sleep.", client_msg_id="m1"))
+    await engine.drain()
+
+    assert sink.of("assistant_delta") == [], "zero deltas: nothing reached the cutter"
+    terminal = sink.of("run_state")[0]
+    assert (terminal["state"], terminal["reason"]) == ("silent", "structural-silence")
+    assistant = [r for r in store.query("turns") if r["role"] == "assistant"]
+    assert assistant[0]["text"] == "", "and the draft is not persisted as speech"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        LIVE_SILENCE,                       # the live bytes, in one delta
+        "STAY_SILENT",                      # the bare form
+        "[EMOTION:thinking] STAY_SILENT",   # the bracketed form
+        "`SAY: STAY_SILENT`",               # quoted, as `rfc78c09d1ace` writes it
+        "SAY: STAY_SILENT.",                # with a full stop the model added
+    ],
+    ids=["live", "bare", "tagged", "quoted", "stopped"],
+)
+async def test_every_form_of_the_decline_holds_the_head(store, clock, wall, reply):
+    """One turn per form, streamed four characters at a time -- the deltas are
+    smaller than the cue, which is the case that failed."""
+    sink = Sink()
+    engine = RunEngine(
+        store=store,
+        gateway=_ScriptedGateway([reply[i : i + 4] for i in range(0, len(reply), 4)]),
+        broadcast=sink,
+        clock=clock,
+        silence=SilenceHold,
+    )
+    await engine.submit(Turn(text="Went to sleep.", client_msg_id="m1"))
+    await engine.drain()
+
+    assert sink.of("assistant_delta") == [], f"{reply!r} reached the speaker"
+    assert sink.of("run_state")[0]["state"] == "silent"
+
+
+async def test_a_reply_that_opens_with_say_comma_is_not_swallowed(store, clock, wall):
+    """The negative. `Say,` is not the cue, and a reply that opens with it is
+    ordinary speech: the whole of it streams, in order, and the run ends FINAL.
+    The hold costs it the one delta it takes to diverge -- "Say" is on its way
+    to `SAY:` until the comma says it is not -- and nothing else."""
+    sink = Sink()
+    engine = RunEngine(
+        store=store,
+        gateway=_ScriptedGateway(["Say", ", that", " is a good question"]),
+        broadcast=sink,
+        clock=clock,
+        silence=SilenceHold,
+    )
+    await engine.submit(Turn(text="what do you think", client_msg_id="m1"))
+    await engine.drain()
+
+    assert "".join(d["text"] for d in sink.of("assistant_delta")) == (
+        "Say, that is a good question"
+    )
+    assert sink.of("run_state")[0]["state"] == "final"
+    assistant = [r for r in store.query("turns") if r["role"] == "assistant"]
+    assert assistant[0]["text"] == "Say, that is a good question"
+
+
+async def test_the_classifier_is_no_stricter_than_the_test_it_feeds():
+    """`classify_head` decides what is HELD; `contains_sentinel` decides,
+    one method later in `flush`, whether the held text was a decline. The
+    second has been case-insensitive since it was carried (`engine.py:170`,
+    "positional checks were whack-a-mole"), so the first must be too -- a
+    classifier stricter than the test it feeds is a classifier that speaks the
+    token aloud."""
+    for form in (LIVE_SILENCE, LIVE_SILENCE.lower(), LIVE_SILENCE.title()):
+        assert classify_head(form) == "yes", form
+        assert contains_sentinel(form) is True, form
+    assert strip_lead(LIVE_SILENCE) == SILENT_SENTINEL
+
+
+async def test_the_cue_is_the_one_the_speaker_strips():
+    """The two spellings of "the persona's cue" must not drift: the head hold
+    reads `SAY:` off the front of the reply and `emotion_tags.parse_reply`
+    strips exactly that prefix for the speaker, recording it as a stripped cue
+    (which is how Part F could see that the cue stripper knew about the bytes
+    the classifier had already let past)."""
+    speech, _tags, cues = parse_reply(LIVE_SILENCE, head=True)
+    assert cues == ["SAY:"], "the speaker's stripper sees the cue"
+    assert speech == SILENT_SENTINEL
+    assert strip_lead(LIVE_SILENCE) == speech, "and the classifier strips the same thing"
+
+
+async def test_the_fail_open_still_bounds_the_new_maybes():
+    """The cue and the unclosed tag are new ways to be a `maybe`, so the
+    512-char cap has to bound them too, or a model emitting `SAY:` and then
+    thinking out loud would buffer the whole turn."""
+    hold = SilenceHold()
+    assert hold.feed("SAY: ") == "", "held: it could still be the decline"
+    filler = "a" * (HEAD_HOLD_MAX_CHARS - 5)
+    assert hold.feed(filler) == "SAY: " + filler, "over the cap it flushes as speech"
+    assert hold.classifying is False
 
 
 async def test_a_sentinel_reply_is_a_silent_terminal_with_zero_deltas(store, clock, wall):

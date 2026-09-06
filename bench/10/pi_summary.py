@@ -179,10 +179,33 @@ def parse_journal(text: str) -> list[dict]:
     return rows
 
 
+#: A secret carried in a URL query string, as the Pi's own logs carry it. The
+#: voice client logs the URL it dialled -- `cortex STT WS connected
+#: (ws://10.0.0.42:18800/v1/realtime?token=...)` -- so a journal pulled by
+#: `--ssh` contains the token in clear. Task 11 Part F found one such line in
+#: an arm's `pi-journal.txt` and masked it by hand after the fact; this masks
+#: it at capture time, before anything is written to disk, which is the only
+#: place it can be done reliably.
+SECRET_QUERY_RE = re.compile(
+    r"(?i)([?&](?:token|access[-_]?token|api[-_]?key|apikey|key|secret|password|auth)=)"
+    r"([^\s&\"'>)\]]+)"
+)
+
+
+def mask_secrets(text: str) -> tuple[str, int]:
+    """Replace every URL query secret in `text`. Returns (masked, how many)."""
+    masked, n = SECRET_QUERY_RE.subn(r"\1<REDACTED>", text)
+    return masked, n
+
+
 def fetch_journal(
     ssh: str, unit: str, since: float | None, until: float | None, extra: list[str]
 ) -> tuple[str, str]:
-    """`journalctl` over SSH, read-only. Returns (text, the command as run)."""
+    """`journalctl` over SSH, read-only. Returns (masked text, the command as run).
+
+    The text is passed through `mask_secrets` before it is returned, so no
+    caller can write an unmasked journal to disk.
+    """
     parts = ["journalctl", "-u", unit, "-o", "short-iso", "--no-pager"]
     if since is not None:
         parts += ["--since", f"'@{int(math.floor(since))}'"]
@@ -194,7 +217,11 @@ def fetch_journal(
     proc = subprocess.run(argv, capture_output=True, text=True)
     if proc.returncode != 0:
         raise SystemExit(f"ssh failed ({proc.returncode}): {proc.stderr.strip()}")
-    return proc.stdout, "$ " + " ".join(argv[:-1]) + f' "{remote}"   # read-only'
+    text, hits = mask_secrets(proc.stdout)
+    if hits:
+        print(f"masked {hits} URL query secret(s) in the journal before writing it",
+              file=sys.stderr)
+    return text, "$ " + " ".join(argv[:-1]) + f' "{remote}"   # read-only'
 
 
 # ---------------------------------------------------------- the gateway side

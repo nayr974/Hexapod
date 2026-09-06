@@ -1,0 +1,30 @@
+# one_turn.py item2-continuous
+$ date -u -> 2026-09-06T14:20:58Z
+connect ws://127.0.0.1:18792/robot?session=reachy&token=<masked>
+text: 'Went to sleep.'
+   0.050s  user_message_ack run=r5c4ffd8c58d6
+  18.178s  run_state state=final reason=''
+reply (442 chars): "Ryan's here — that's worth a proper, brief hello. It's early (7:20), and there's another unidentified person in the room, so I'll keep it light and warm without being loud. This is a camera-presence/direct-address moment (Ryan just arrived and is visible), so a short greeting by name is the right mo"
+runs row: state=FINAL prompt_tokens=15969 cached_tokens=15680 uncached=289 completion=115 ttft_ms=257 total_ms=18164
+runs.gate: 'presence:daemon-stale rest:awake floor:solo'
+ledger recall: {"chars": 0, "deadline_s": 0.4, "embed_ms": 0.0, "event": "recall", "hits": 0, "legs": [], "query_ms": 0.0, "reason": "short", "run_id": "r5c4ffd8c58d6", "session_id": "reachy", "total_ms": 0.0, "truncated": false}
+# one_turn.py item2-continuous-try2
+$ date -u -> 2026-09-06T14:22:17Z
+connect ws://127.0.0.1:18792/robot?session=reachy&token=<masked>
+text: 'Went to sleep.'
+   0.794s  user_message_ack run=ra4d116493719
+   1.716s  run_state state=final reason=''
+reply (16 chars): '[EMOTION:sleepy]'
+runs row: state=FINAL prompt_tokens=15971 cached_tokens=15680 uncached=291 completion=8 ttft_ms=260 total_ms=920
+runs.gate: 'presence:daemon-stale rest:awake floor:shadow:classifier:ambient'
+ledger recall: {"chars": 0, "deadline_s": 0.4, "embed_ms": 0.0, "event": "recall", "hits": 0, "legs": [], "query_ms": 0.0, "reason": "short", "run_id": "ra4d116493719", "session_id": "reachy", "total_ms": 0.0, "truncated": false}
+# one_turn.py item2-continuous-try3
+$ date -u -> 2026-09-06T14:22:19Z
+connect ws://127.0.0.1:18792/robot?session=reachy&token=<masked>
+text: 'Went to sleep.'
+   0.745s  user_message_ack run=r80f47fc21800
+   1.769s  run_state state=silent reason='structural-silence'
+reply (0 chars): ''
+runs row: state=SILENT prompt_tokens=15971 cached_tokens=15680 uncached=291 completion=9 ttft_ms=265 total_ms=1022
+runs.gate: 'presence:daemon-stale rest:awake floor:classifier:respond'
+ledger recall: {"chars": 0, "deadline_s": 0.4, "embed_ms": 0.0, "event": "recall", "hits": 0, "legs": [], "query_ms": 0.0, "reason": "short", "run_id": "r80f47fc21800", "session_id": "reachy", "total_ms": 0.0, "truncated": false}

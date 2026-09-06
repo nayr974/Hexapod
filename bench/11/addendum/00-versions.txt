@@ -1,0 +1,16 @@
+git: 11bb1f8be726a1c86d7aa69cae1a0bac4f7add62
+uname: 6.17.0-1032-nvidia
+580.173.02
+uv: uv 0.12.9 (aarch64-unknown-linux-gnu)
+python: Python 3.12.14
+vllm: {"version":"0.28.0"}
+{"object":"list","data":[{"id":"tier-a","object":"model","created":1788703665,"owned_by":"vllm","root":"unsloth/Qwen3.8-27B-NVFP4","parent":null,"max_model_len":65536,"permission":[{"id":"modelperm-b07d5f1063dc5479","object":"model_permission","created":1788703665,"allow_create_engine":false,"allow_
+Sun Sep  6 02:07:45 PM UTC 2026
+active active active active active 
+MainPID=2306
+ActiveEnterTimestamp=Sun 2026-09-06 05:51:50 UTC
+MainPID=559439	Names=brain.service	ActiveEnterTimestamp=Sun 2026-09-06 13:27:42 UTC	
+MainPID=2306	Names=tier-a-vllm.service	ActiveEnterTimestamp=Sun 2026-09-06 05:51:50 UTC	
+MainPID=42210	Names=tier-b-vllm.service	ActiveEnterTimestamp=Sun 2026-09-06 05:54:53 UTC	
+MainPID=43533	Names=stt-nemo-speech.service	ActiveEnterTimestamp=Sun 2026-09-06 05:57:07 UTC	
+MainPID=202095	Names=tts-qwen3-vc.service	ActiveEnterTimestamp=Sun 2026-09-06 09:10:23 UTC	

@@ -1,0 +1,2 @@
+/home/ryan/.local/bin/uv run ruff check .
+All checks passed!

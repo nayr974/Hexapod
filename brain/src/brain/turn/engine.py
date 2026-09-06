@@ -91,7 +91,7 @@ from ..gateway import (
     UsageDelta,
 )
 from .clock import Clock, LoopClock
-from .gate import AdmitEveryTurn, Gate, GateDecision
+from .gate import AdmitEveryTurn, Gate, GateDecision, mark_queued
 from .pacing import (
     HOLD_RELEASE_AUDIO,
     HOLD_RELEASE_CAP,
@@ -144,6 +144,11 @@ class _Session:
     active: Run | None = None
     queued: Turn | None = None
     queued_run_id: str | None = None
+    #: The gate stack's decision for the turn in the queue slot, carried from
+    #: `submit` to `_promote_locked` so the promoted run's `runs.gate` is the
+    #: trace the gates actually wrote (task 11 addendum). `None` is an empty
+    #: slot, or a turn that was queued before this field existed.
+    queued_decision: GateDecision | None = None
     task: asyncio.Task[None] | None = None
     stream: Any = None
     turn_seq: int = 0
@@ -349,12 +354,17 @@ class RunEngine:
             if session.queued is None:
                 turn.enqueued_at = self.clock.now()
                 session.queued = turn
+                session.queued_decision = decision
                 session.queued_run_id = new_run_id()
                 return session.queued_run_id, Admission.QUEUED
 
             age = self.clock.now() - session.queued.enqueued_at
             if age <= self.queue_age_cap_s:
                 session.queued = self._coalesce(session.queued, turn)
+                # The incoming turn's ids win a coalesce (`_coalesce`), so its
+                # gate trace does too: the promoted run is answering the text
+                # that arrived last, under the room the gates saw last.
+                session.queued_decision = decision
                 return session.queued_run_id, Admission.COALESCED
 
             # The slot holds a turn the user has long since talked past. It is
@@ -364,6 +374,7 @@ class RunEngine:
             self._drop_by_age_cap(session)
             turn.enqueued_at = self.clock.now()
             session.queued = turn
+            session.queued_decision = decision
             session.queued_run_id = new_run_id()
             return session.queued_run_id, Admission.QUEUED
 
@@ -424,6 +435,7 @@ class RunEngine:
         turn, run_id = session.queued, session.queued_run_id
         session.queued = None
         session.queued_run_id = None
+        session.queued_decision = None
         if turn is None or run_id is None:
             return
         for state in (RunState.PENDING, RunState.ABORTED):
@@ -644,9 +656,9 @@ class RunEngine:
           speaker to report the first audio frame sent
           (`_await_first_audio`). From burst 2 on the two are identical.
         * `first_clause_hold` -- two requests and no loop
-          (`_stream_first_clause_hold`): one short burst cut at the first
-          clause, decode held on the first audio chunk under a cap, then one
-          continuation to the end.
+          (`_stream_first_clause_hold`): request 1 ends AT the first clause
+          (the stream is aborted there), decode is held on the first audio
+          chunk under a cap, then one continuation to the end.
 
         The **frames are the same either way**. `docs/rules/brain-core.md`
         section 1 is a per-run contract -- one ack, N deltas, one terminal --
@@ -832,20 +844,34 @@ class RunEngine:
     ) -> tuple[RunState, str]:
         """`first_clause_hold`: one clause, a hold on first audio, one finish.
 
-        Task 11 Part F, the third shape. **Exactly two requests**, and the
-        second one is the whole rest of the reply:
+        Task 11 Part F and this task's addendum, the third shape. **Exactly two
+        requests**, and the second one is the whole rest of the reply:
 
-            request 1   max_tokens = `burst_tokens` (40, about a sentence),
-                        cut post-hoc at the first CLAUSE boundary
-                        (`cut_at_first_clause`, which is
-                        `ClauseCutter._first_boundary` -- a sentence end
-                        anywhere, a clause mark after eight words).
+            request 1   ends AT the first clause. `max_tokens` is
+                        `burst_tokens` (40) as a ceiling, and the engine
+                        aborts the stream on the delta that completes the
+                        first CLAUSE boundary -- `cut_at_first_clause` applied
+                        incrementally, which is `ClauseCutter._first_boundary`
+                        (a sentence end anywhere, a clause mark after eight
+                        words). Closing the iterator closes the HTTP response,
+                        and a disconnected client is how vLLM is told to stop
+                        generating.
             the hold    decode stops until the voice gateway marks the first
                         audio chunk sent (`note_first_audio_sent`), capped at
                         `hold_max_s`. `_await_first_clause_hold`.
             request 2   `continue_final_message` on everything emitted so far,
                         max_tokens = whatever is left of the reply cap. No
                         pacing after it: no buffer loop, no second hold.
+
+        **Why the abort, and not the 40-token burst Part F measured.** That
+        version cut the clause out of a whole 40-token burst afterwards, and
+        40 tokens at 6-7 tok/s is about 6 s while the TTS needs about 3.3 s
+        from the clause to the first frame: the audio had always gone out
+        before the hold began, so `hold_s` was 0.000-0.753 s and the mode
+        "did not hold decode; it just split every reply into two full-prefix
+        requests" (`docs/results/11-brain-slice-2.md`, Part F Measurement).
+        The lever is the size of request 1, and the abort is what sizes it to
+        the thing the speaker is about to say.
 
         **Why not stop strings for request 1.** vLLM 0.28.0 does accept them,
         and `min_tokens` with them (both are on this box's `/openapi.json`),
@@ -854,15 +880,20 @@ class RunEngine:
         comma two tokens in would end the request anyway, the eight-word floor
         cannot be expressed at all, and a matched stop string is dropped from
         the output unless `include_stop_str_in_output` is added -- which would
-        hand the TTS a clause with no punctuation to cut on. The post-hoc cut
-        uses the speaker's own rule, from the speaker's own module. Recorded
-        in `docs/results/11-brain-slice-2.md`, Part F.
+        hand the TTS a clause with no punctuation to cut on. The boundary test
+        here is the speaker's own rule, from the speaker's own module.
 
-        **The whole burst is emitted, only the split is post-hoc.** As in
+        **The fallback**, `BRAIN_FIRST_CLAUSE_ABORT=0`: no abort, request 1 at
+        `hold_request1_tokens` (16) and the post-hoc cut, which is Part F's
+        shape at a size that does not outlast the TTS. `abort_used` on the
+        ledger row says which path the turn took.
+
+        **Everything decoded is emitted, in both paths.** As in
         `paced_first_clause`, every delta of request 1 reaches the Pi as it
         arrives; the cut decides where the *clause* ended, which is what the
         ledger records and what the speaker will speak first. The hold is on
-        decode, never on emission.
+        decode, never on emission -- and after an abort the two are the same
+        text, because the request stopped at the boundary.
 
         The deadlock protections are task 10's, unchanged: the hold re-resolves
         the session's hook and gives up the moment it is not the one the wait
@@ -874,17 +905,24 @@ class RunEngine:
         """
         base = self._messages_for(run)
         budget = max(1, self.max_tokens)
-        take = max(1, min(self.pacing.burst_tokens, budget))
+        take = max(1, min(self.pacing.request1_max_tokens, budget))
+        run.request1_max_tokens = take
         self._arm_watchdog(session, run)
         try:
-            text, produced = await self._one_request(session, run, base, "", take)
+            text, produced, aborted = await self._one_request(
+                session, run, base, "", take, stop_at_first_clause=self.pacing.hold_abort
+            )
             if text is None:
                 return RunState.ERROR, str(run.error)
             head, _tail = cut_at_first_clause(text)
             run.first_clause_chars = len(head or text)
             run.first_clause_tokens = produced
+            run.abort_used = aborted
             budget -= produced
-            done = not text or produced < take
+            # An aborted request 1 is never "the model stopped": the engine was
+            # cut off mid-reply, and its usage block never arrived, so
+            # `produced` is an estimate and cannot be compared to the ceiling.
+            done = not aborted and (not text or produced < take)
             if done or budget <= 0 or run.finalized or self._closed:
                 return self._terminal_for(session, run)
 
@@ -897,8 +935,9 @@ class RunEngine:
                 return self._terminal_for(session, run)
 
             # One continuation, to the end of the reply cap. `text` is what
-            # was emitted, whole -- the clause AND its remainder -- so the
-            # model resumes exactly where the Pi's transcript stops.
+            # was emitted, whole -- the clause AND anything the abort did not
+            # beat out of the engine -- so the model resumes exactly where the
+            # Pi's transcript stops.
             await self._one_request(session, run, base, text, max(1, budget))
             if run.error:
                 return RunState.ERROR, str(run.error)
@@ -909,13 +948,36 @@ class RunEngine:
 
     async def _one_request(
         self, session: _Session, run: Run, base: list[dict[str, Any]],
-        text_so_far: str, max_tokens: int,
-    ) -> tuple[str | None, int]:
-        """One request of the hold path: its text, and the tokens it produced.
+        text_so_far: str, max_tokens: int, *, stop_at_first_clause: bool = False,
+    ) -> tuple[str | None, int, bool]:
+        """One request of the hold path: its text, its tokens, and whether the
+        engine was cut off at the first clause.
 
-        `(None, 0)` when the tier failed, with `run.error` already set -- the
-        model-gateway contract's "no error is ever raised as a bare exception
-        to the turn engine's emit path".
+        `(None, 0, False)` when the tier failed, with `run.error` already set --
+        the model-gateway contract's "no error is ever raised as a bare
+        exception to the turn engine's emit path".
+
+        **The abort.** With `stop_at_first_clause`, every delta is fed to
+        `cut_at_first_clause` as it arrives and the first one that completes a
+        clause boundary ends the request: the loop breaks and the iterator is
+        closed. `stream_turn`'s own words -- "close the iterator (`aclose`, or
+        leave the `async for`) and the HTTP stream is aborted" -- and a closed
+        HTTP stream is a disconnected client, which is what makes vLLM stop
+        generating rather than decode the rest of the ceiling into a socket
+        nobody is reading. `abort()` closes the same generator the same way;
+        this is that mechanism used deliberately rather than on a user's
+        `chat.abort`.
+
+        **What the abort costs, recorded rather than hidden.** The usage block
+        is the LAST chunk of a stream (`stream_options.include_usage`), so a
+        request that is cut short never delivers one: this request's
+        `prompt_tokens` and `cached_tokens` do not reach the run's sums, and
+        `produced` falls back to the character estimate below. The gateway's
+        own `ledger` row for the call is written with `error: "GeneratorExit"`,
+        exactly as it is for a `chat.abort`, because that is what a client
+        close looks like from inside `stream_turn`. Both are the price of
+        request 1 ending where the clause does, and the ledger's `abort_used`
+        is what lets a query tell this shape from a failure.
         """
         request = self._burst_request(run, base, text_so_far, max_tokens)
         run.bursts += 1
@@ -924,15 +986,29 @@ class RunEngine:
         stream = self.gateway.stream_turn(request)
         session.stream = stream
         parts: list[str] = []
+        text = ""
+        aborted = False
         try:
             async for delta in stream:
                 self._arm_watchdog(session, run)
                 emitted = self._consume(session, run, delta, add_usage=True)
                 if emitted:
                     parts.append(emitted)
+                    if stop_at_first_clause:
+                        text += emitted
+                        if cut_at_first_clause(text)[0]:
+                            aborted = True
+                            break
+            if aborted:
+                # Out of the `async for`, so nothing is suspended inside the
+                # generator and `aclose` cannot raise the "already running"
+                # RuntimeError `abort` documents. It is still suppressed: a
+                # close that fails must not cost the turn its continuation.
+                with contextlib.suppress(Exception):
+                    await stream.aclose()
         except GatewayError as exc:
             run.error = f"{type(exc).__name__}: {exc}"
-            return None, 0
+            return None, 0, False
         finally:
             session.stream = None
         # A request boundary is a provider event, exactly as a burst boundary
@@ -942,10 +1018,11 @@ class RunEngine:
         text = "".join(parts)
         produced = (run.completion_tokens or 0) - before
         if produced <= 0:
-            # No usage from this tier: charge an estimate so the budget still
-            # moves (Qwen3 English prose runs a little over three chars a token).
+            # No usage from this tier, or an abort that beat the usage chunk:
+            # charge an estimate so the budget still moves (Qwen3 English prose
+            # runs a little over three chars a token).
             produced = max(1, len(text) // 3)
-        return text, produced
+        return text, produced, aborted
 
     async def _await_first_clause_hold(
         self, session: _Session, run: Run, progress: SpeechProgress
@@ -1493,9 +1570,11 @@ class RunEngine:
             self._drop_by_age_cap(session)
             return
         turn, run_id = session.queued, session.queued_run_id
+        decision = session.queued_decision
         session.queued = None
         session.queued_run_id = None
-        run = self._start_run(session, turn, GateDecision.admitted("queued"))
+        session.queued_decision = None
+        run = self._start_run(session, turn, mark_queued(decision))
         if run_id:
             # The id was minted when the turn was queued (`engine.py:745-747`);
             # keep it, so a body that saw it in a queue-age-cap frame and a
@@ -1670,22 +1749,34 @@ class RunEngine:
              "buffer_s": 6.0, "chars_per_s": 15.0, "wait_s": 4.31,
              "prompt_tokens": ..., "cached_tokens": ..., "completion_tokens": ...}
 
-        `first_clause_hold` (task 11 Part F) adds six fields to that row and
-        changes none of them, so a query written against task 10's rows still
-        reads task 11's::
+        `first_clause_hold` (task 11 Part F, extended by this task's addendum)
+        adds eight fields to that row and changes none of them, so a query
+        written against task 10's rows still reads task 11's::
 
             "requests": 2,                    # what `bursts` counts here
-            "first_clause_chars": 47,         # the post-hoc cut's clause
-            "first_clause_tokens": 40,        # request 1's decoded tokens
-            "hold_s": 0.62,                   # decode held for first audio
+            "first_clause_chars": 47,         # the clause, as the cutter cuts
+            "first_clause_tokens": 11,        # request 1's decoded tokens
+            "abort_used": true,               # request 1 ended AT the clause
+            "request1_max_tokens": 40,        # the ceiling it was issued with
+            "hold_s": 2.41,                   # decode held for first audio
             "hold_release": "audio_sent",     # audio_sent | cap | no_session
             "hold_max_s": 4.0,
             "continuation_prompt_tokens": 16087
 
-        `first_clause_tokens` is request 1's whole decode, not the clause's
-        share of it: the clause is cut out of that burst after the fact and
-        the tier prices the burst, not the cut. `first_clause_chars` is the
-        clause itself.
+        `first_clause_chars` is the clause itself. `first_clause_tokens` is
+        request 1's whole decode -- which, with the abort on, IS about the
+        clause, and is an ESTIMATE (`len(text) // 3`) rather than the tier's
+        own count, because a request cut off at the boundary never delivers
+        the usage chunk that carries it. `request1_max_tokens` is the ceiling
+        request 1 was issued with, so the two together say whether the clause
+        or the ceiling ended it; `abort_used` says which mechanism did.
+
+        The same missing usage chunk is why an aborted turn's `prompt_tokens`
+        and `cached_tokens` price request 2 only, and why
+        `prompt_tokens_per_burst` opens with a 0. That is a real change to what
+        this row means under `abort_used: true` and it is stated here rather
+        than left to be discovered from a re-prefill that looks half the size
+        it was.
 
         and the SUMS also land on the `runs` row through its existing token
         columns, so `select ... from runs` still prices the turn and
@@ -1701,6 +1792,8 @@ class RunEngine:
                 "requests": run.bursts,
                 "first_clause_chars": run.first_clause_chars,
                 "first_clause_tokens": run.first_clause_tokens,
+                "abort_used": bool(run.abort_used),
+                "request1_max_tokens": run.request1_max_tokens,
                 "hold_s": round(run.hold_s, 3),
                 "hold_release": run.hold_reason,
                 "hold_max_s": self.pacing.hold_max_s,

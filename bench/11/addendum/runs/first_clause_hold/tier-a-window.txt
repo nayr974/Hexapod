@@ -1,0 +1,32 @@
+# Tier A's own log over arm 2 (the abort arm), 2026-09-06T14:32:25Z
+# baseline: 3895 /home/ryan/.local/state/hexapod/log/tier-a-vllm.log
+$ wc -l -> 4387
+
+$ tail -n +3896 tier-a-vllm.log | grep -cE "ERROR|Traceback|Exception|CRITICAL"
+0
+$ ... | grep -ciE "abort|cancel|disconnect"
+0
+$ ... | wc -l   (lines the arm added)
+492
+
+$ the lines the arm added, deduplicated by shape:
+      4 (APIServer pid=2306) INFO 09-06 HH:MM:SS [loggers.py:310] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 0.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 95.2%
+      2 (APIServer pid=2306) INFO:     127.0.0.1:48340 - "GET /metrics HTTP/1.1" 200 OK
+      2 (APIServer pid=2306) INFO:     127.0.0.1:48284 - "GET /metrics HTTP/1.1" 200 OK
+      2 (APIServer pid=2306) INFO:     127.0.0.1:48276 - "GET /metrics HTTP/1.1" 200 OK
+      2 (APIServer pid=2306) INFO:     127.0.0.1:42382 - "GET /metrics HTTP/1.1" 200 OK
+      2 (APIServer pid=2306) INFO:     127.0.0.1:35954 - "GET /metrics HTTP/1.1" 200 OK
+      2 (APIServer pid=2306) INFO:     127.0.0.1:35894 - "GET /metrics HTTP/1.1" 200 OK
+      2 (APIServer pid=2306) INFO 09-06 HH:MM:SS [loggers.py:310] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 6.7 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 2.1%, Prefix cache hit rate: 95.3%
+      2 (APIServer pid=2306) INFO 09-06 HH:MM:SS [loggers.py:310] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 5.0 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 2.1%, Prefix cache hit rate: 95.3%
+      2 (APIServer pid=2306) INFO 09-06 HH:MM:SS [loggers.py:310] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 0.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 95.1%
+      1 (APIServer pid=2306) INFO:     127.0.0.1:60686 - "GET /metrics HTTP/1.1" 200 OK
+      1 (APIServer pid=2306) INFO:     127.0.0.1:60678 - "GET /metrics HTTP/1.1" 200 OK
+      1 (APIServer pid=2306) INFO:     127.0.0.1:60662 - "GET /metrics HTTP/1.1" 200 OK
+      1 (APIServer pid=2306) INFO:     127.0.0.1:60648 - "GET /metrics HTTP/1.1" 200 OK
+      1 (APIServer pid=2306) INFO:     127.0.0.1:60632 - "GET /metrics HTTP/1.1" 200 OK
+      1 (APIServer pid=2306) INFO:     127.0.0.1:60618 - "GET /metrics HTTP/1.1" 200 OK
+      1 (APIServer pid=2306) INFO:     127.0.0.1:60608 - "GET /metrics HTTP/1.1" 200 OK
+      1 (APIServer pid=2306) INFO:     127.0.0.1:60604 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+      1 (APIServer pid=2306) INFO:     127.0.0.1:60588 - "GET /metrics HTTP/1.1" 200 OK
+      1 (APIServer pid=2306) INFO:     127.0.0.1:60584 - "GET /metrics HTTP/1.1" 200 OK

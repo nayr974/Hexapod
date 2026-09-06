@@ -54,6 +54,36 @@ class GateDecision:
         return cls(False, which, reason)
 
 
+#: The `runs.gate` marker for a turn that waited in the queue slot before it
+#: ran. Task 11 Part F found the bug this fixes: `_promote_locked` used to
+#: start the promoted run with `GateDecision.admitted("queued")`, which
+#: OVERWROTE the gates' own trace on `runs.gate` -- three of arm 1's ten turns
+#: and one of arm 2's read a bare `queued`, and Part B's "each gate records
+#: its decision on the `runs` row" was true of every turn except one that
+#: arrived while a reply was running. The trace is a space-joined list of
+#: `name:verdict` tokens (`gates.GateStack._early_wake`), not JSON, so the
+#: queue state is one more token on the end of it and needs no migration:
+#: `presence:present rest:awake floor:solo admission:queued`. `gate LIKE
+#: '%admission:queued%'` is the query for "this turn waited", and every
+#: existing `gate LIKE 'presence:%'` query keeps working.
+QUEUED_MARKER = "admission:queued"
+
+
+def mark_queued(decision: GateDecision | None) -> GateDecision:
+    """The gates' decision for a queued turn, marked as having waited.
+
+    `None` -- a slot filled before this field existed, or a caller with no
+    decision to hand on -- keeps the old bare marker rather than inventing a
+    trace, so the column always says at least that the turn was queued.
+    """
+    if decision is None:
+        return GateDecision.admitted(QUEUED_MARKER)
+    which = f"{decision.which} {QUEUED_MARKER}".strip() if decision.which else QUEUED_MARKER
+    # `frames` are not carried: they were emitted when the turn was admitted,
+    # at `submit`, and a promoted run must not re-push a stir.
+    return GateDecision(True, which, decision.reason)
+
+
 class Gate(Protocol):
     """One decision per submitted turn."""
 

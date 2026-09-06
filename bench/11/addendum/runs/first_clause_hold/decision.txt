@@ -1,0 +1,7 @@
+continuous: first audio p50 5.823 / p90 7.067 s over 9 clean turns; underruns 11 over 10 joined turns, 6354 chunks, 0.173 per 100 chunks
+first_clause_hold: first audio p50 3.795 / p90 6.794 s over 10 clean turns; underruns 18 over 10 joined turns, 6842 chunks, 0.263 per 100 chunks
+
+first-clause-hold first audio p50 < 3 s: False (3.795)
+underruns <= continuous:                 False (18 vs 11; by rate 0.263 vs 0.173 per 100 chunks)
+
+DECISION: set BRAIN_DECODE_PACING=off and restart once more

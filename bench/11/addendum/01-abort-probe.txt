@@ -1,0 +1,31 @@
+# abort_probe.py  2026-09-06T14:06:50Z
+# engine: http://127.0.0.1:8000   log: /home/ryan/.local/state/hexapod/log/tier-a-vllm.log (460041 bytes)
+# {"version":"0.28.0"}
+
+===== probe 1 =====
+before:            running=0 waiting=0
+request 1:         max_tokens=60 aborted=True ttft=0.121s stopped_at=1.041s
+  decoded (37 chars): 'Hey Ryan, I see it’s still glowing. I'
+  the clause (36 chars): 'Hey Ryan, I see it’s still glowing. '
+  usage block seen before the abort: False
+after the abort:   running=0 waiting=0 (+1.557s)
+request 2:         ttft=0.127s total=1.324s chars=49
+  usage: prompt=65 cached=0 completion=14
+  continued: '’ll dim it for you now so you can enjoy the calm.'
+  the whole reply: 'Hey Ryan, I see it’s still glowing. I’ll dim it for you now so you can enjoy the calm.'
+after the whole:   running=0 waiting=0
+
+===== tier-a-vllm.log, everything written during this probe =====
+new lines: 7
+  | (APIServer pid=2306) INFO:     127.0.0.1:42376 - "GET /version HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:42376 - "GET /metrics HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:42386 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:42376 - "GET /metrics HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:42376 - "GET /metrics HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:42396 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:42376 - "GET /metrics HTTP/1.1" 200 OK
+
+lines matching \b(ERROR|Traceback|Exception|CRITICAL|AssertionError)\b: 0
+lines mentioning 'abort': 0
+
+verdict: CLEAN

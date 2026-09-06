@@ -66,9 +66,19 @@ records that RRRobot ALSO holds plain untagged prose indefinitely until a
 line-start `SAY:`; that half is deliberately not carried -- its port note
 says "re-derive: this exists to catch the resident's wake habit bleeding
 into direct turns; with emotion tags parsed in the brain (plan 6.1) the tag
-test changes", the `SAY:` grammar is dropped with the wake design, and
-holding prose costs first-token latency this brain does not have to spend.
-The `HEARTBEAT_OK` alias is dropped too (rules section 4, "drop the alias").
+test changes", and holding prose costs first-token latency this brain does
+not have to spend. The `HEARTBEAT_OK` alias is dropped too (rules section 4,
+"drop the alias").
+
+**The `SAY:` cue is recognised, though** (task 11 addendum, and a correction
+to what this file said before it). Dropping the `SAY:` *grammar* -- prose is
+not held waiting for a `SAY:` line -- is not the same as pretending the model
+never writes one: `prompts/AGENTS.md` line 175 defines `SAY: STAY_SILENT` as
+the way to decline, and task 11 Part F caught the robot saying those bytes
+out loud, because the classifier stripped bracketed tags and not the cue. So
+`strip_lead` peels the cue as well as the tags, and `classify_head` folds
+case and trailing punctuation; the sentinel is recognised bare, cued,
+tagged, quoted, and part-way through arriving.
 """
 
 from __future__ import annotations
@@ -909,11 +919,42 @@ def parse_verdict(payload: Any) -> str | None:
 # -------------------------------------------------------- structural silence
 
 #: Strip leading `[EMOTION:...]` / `[LOOK:...]` action tags before classifying
-#: (`engine.py:126`, `_LEADING_TAGS_RE`). The `SAY:` half of RRRobot's
-#: `_strip_lead` is dropped with the wake grammar (rules 4, "Leading `SAY:`
-#: stripped on direct turns", port note "drop if the new wake grammar has no
-#: `SAY:`").
+#: (`engine.py:126`, `_LEADING_TAGS_RE`).
 LEADING_TAGS_RE = re.compile(r"^(?:\[[^\]]*\]\s*)+")
+#: **And the persona's own `SAY:` cue** (task 11 addendum). The port note said
+#: to "drop if the new wake grammar has no `SAY:`" -- but `prompts/AGENTS.md`
+#: line 175 still spells the decline `SAY: STAY_SILENT`, and Part F measured
+#: what that costs: "Went to sleep." produced exactly those bytes in both arms,
+#: `classify_head` read the cue as prose, the head-hold released on the first
+#: delta, and **the robot said "SAY: STAY_SILENT" out loud** -- 2.32 s of PCM
+#: on `re94a637bd4ae`'s `turn_marks` row. The cue is the model's grammar
+#: whatever the port note hoped, so the classifier reads it.
+#:
+#: The cue is spelled as `emotion_tags.SAY_PREFIX_RE` spells it -- `SAY`, any
+#: horizontal space, a colon -- and a test asserts the two agree on the bytes
+#: Part F caught, because two spellings of "the persona's cue" drifting apart
+#: is how the head hold and the speaker came to disagree in the first place.
+#: It is matched case-insensitively HERE and not there: the speaker's stripper
+#: decides what is spoken, where a false positive eats a word, and this
+#: classifier only decides what is held, where a false negative is the token
+#: read aloud. `contains_sentinel`, the decision one method later, has been
+#: case-insensitive since it was carried.
+#: `_LEAD_PIECE_RE` is one leading piece -- an action tag, the cue, or the
+#: quoting/emphasis the model wraps a bare token in (``` `SAY: STAY_SILENT` ```
+#: is in the same store snapshot) -- and `strip_lead` peels them in a loop, in
+#: whatever order they arrive, because the model writes both
+#: `[EMOTION:x] SAY: ...` and `SAY: [EMOTION:x] ...`.
+_LEAD_PIECE_RE = re.compile(
+    r"(?:\[[^\]]*\]|SAY[ \t]*:|[`\"'*_‘’“”]+)\s*", re.IGNORECASE
+)
+#: A head that has not finished arriving is not yet prose. `S`, `SA`, `SAY`,
+#: `SAY:` are all still on their way to the cue, and `[EMOTI` is still on its
+#: way to a tag; the 512-char fail-open is what bounds the wait.
+_LEAD_PARTIALS = ("SAY:",)
+#: Trailing punctuation the sentinel is allowed to carry: the model writes
+#: `STAY_SILENT.` and ``STAY_SILENT` `` as readily as the bare token, and a
+#: sentinel with a full stop on it is still a decline.
+_SENTINEL_TRAILING = " \t\r\n.,!?;:`\"'*_)]}’”"
 _SENTINEL_ALT = "|".join(re.escape(s) for s in SENTINELS)
 #: `engine.py:170`, `_CONTAINS_SENTINEL_RE`, verbatim and for the reason given
 #: there: "positional checks were whack-a-mole (each new wrapping leaked the
@@ -923,25 +964,58 @@ CONTAINS_SENTINEL_RE = re.compile(r"(?i)\b(?:" + _SENTINEL_ALT + r")\b")
 
 
 def strip_lead(text: str) -> str:
-    return LEADING_TAGS_RE.sub("", text.lstrip()).strip()
+    """The head with the leading tags, `SAY:` cues and quoting peeled off.
+
+    Loops rather than matching once, so `[EMOTION:thinking] SAY: STAY_SILENT`
+    and `SAY: [EMOTION:thinking] STAY_SILENT` strip to the same token. What is
+    left keeps its own case and inner spacing; only the classifier folds case.
+    """
+    out = text.lstrip()
+    while True:
+        match = _LEAD_PIECE_RE.match(out)
+        if match is None or match.end() == 0:
+            return out.strip()
+        out = out[match.end() :]
 
 
 def contains_sentinel(text: str) -> bool:
     return bool(CONTAINS_SENTINEL_RE.search(text))
 
 
+def _still_arriving(text: str) -> bool:
+    """Is this head an unfinished lead -- a tag or a cue mid-delta?
+
+    `classify_head` must not call `SAY` prose two characters before the colon
+    that would have made it a cue, nor `[EMOTION` prose before its `]`. Both
+    are `maybe` until the piece completes or the fail-open cap ends it.
+    """
+    if text.startswith("[") and "]" not in text:
+        return True
+    upper = text.upper()
+    return any(piece.startswith(upper) for piece in _LEAD_PARTIALS)
+
+
 def classify_head(head: str) -> str:
     """maybe | no | yes, carried from `_heartbeat_class` (`engine.py:358-370`).
 
-    `maybe` while the lead-stripped head is still completing the sentinel,
-    `yes` when it IS the sentinel, `no` the moment it diverges into prose.
+    `maybe` while the lead-stripped head is still completing the sentinel (or
+    the lead itself), `yes` when it IS the sentinel, `no` the moment it
+    diverges into prose.
+
+    Case is folded and trailing punctuation ignored, because
+    `contains_sentinel` -- the same decision one method later, in `flush` -- has
+    been case-insensitive since it was carried, and a classifier stricter than
+    the test it feeds is a classifier that speaks the token aloud.
     """
     t = strip_lead(head.strip())
     if not t:
         return "maybe"  # empty-after-strip: could still become a sentinel
-    if t in SENTINELS:
+    if _still_arriving(t):
+        return "maybe"
+    token = t.rstrip(_SENTINEL_TRAILING).upper()
+    if token in SENTINELS:
         return "yes"
-    if any(s.startswith(t) for s in SENTINELS):
+    if any(s.startswith(token) for s in SENTINELS):
         return "maybe"
     return "no"  # diverged => real prose
 

@@ -1,0 +1,10 @@
+# one_turn.py item3-first-first_clause_hold
+$ date -u -> 2026-09-06T14:29:34Z
+connect ws://127.0.0.1:18792/robot?session=addendum-probe&token=<masked>
+text: 'Tell me, in a few sentences, what you remember about the kitchen light and why it matters.'
+   1.023s  user_message_ack run=r3775da54c09d
+  13.157s  run_state state=final reason=''
+reply (345 chars): '[EMOTION:thinking] I don\'t actually have a real thread on the kitchen light in my memory—what I\'m picking up is just overheard fragments ("something about the kitchen light again") and yesterday\'s "three long slips" line, which I still haven\'t pinned down. Let me check my notes to be sure I\'m not fo'
+runs row: state=FINAL prompt_tokens=16152 cached_tokens=15680 uncached=472 completion=111 ttft_ms=752 total_ms=12136
+runs.gate: 'presence:daemon-stale rest:awake floor:shadow:margin:ambient'
+ledger recall: {"chars": 559, "deadline_s": 0.4, "embed_ms": 31.217, "event": "recall", "hits": 2, "legs": ["vec", "turns_fts", "ledger_fts"], "query_ms": 4.819, "reason": "", "run_id": "r3775da54c09d", "session_id": "addendum-probe", "total_ms": 36.036, "truncated": false}

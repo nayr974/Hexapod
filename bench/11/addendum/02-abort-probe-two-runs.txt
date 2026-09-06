@@ -1,0 +1,50 @@
+# abort_probe.py  2026-09-06T14:07:06Z
+# engine: http://127.0.0.1:8000   log: /home/ryan/.local/state/hexapod/log/tier-a-vllm.log (461102 bytes)
+# {"version":"0.28.0"}
+
+===== probe 1 =====
+before:            running=0 waiting=0
+request 1:         max_tokens=120 aborted=True ttft=0.126s stopped_at=0.494s
+  decoded (16 chars): 'Hello, Ryan. The'
+  the clause (13 chars): 'Hello, Ryan. '
+  usage block seen before the abort: False
+after the abort:   running=0 waiting=0 (+1.010s)
+request 2:         ttft=0.122s total=2.146s chars=90
+  usage: prompt=59 cached=0 completion=23
+  continued: ' kitchen light is still on, so feel free to head in. I hope you are having a good evening.'
+  the whole reply: 'Hello, Ryan. The kitchen light is still on, so feel free to head in. I hope you are having a good evening.'
+after the whole:   running=0 waiting=0
+
+===== probe 2 =====
+before:            running=0 waiting=0
+request 1:         max_tokens=120 aborted=True ttft=0.189s stopped_at=0.738s
+  decoded (27 chars): 'Well hello there, Ryan. Yes'
+  the clause (24 chars): 'Well hello there, Ryan. '
+  usage block seen before the abort: False
+after the abort:   running=0 waiting=0 (+1.255s)
+request 2:         ttft=0.144s total=2.258s chars=93
+  usage: prompt=61 cached=0 completion=24
+  continued: ", the kitchen light is still on, so you're all set. Just step right in whenever you're ready."
+  the whole reply: "Well hello there, Ryan. Yes, the kitchen light is still on, so you're all set. Just step right in whenever you're ready."
+after the whole:   running=0 waiting=0
+
+===== tier-a-vllm.log, everything written during this probe =====
+new lines: 13
+  | (APIServer pid=2306) INFO:     127.0.0.1:58206 - "GET /version HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:58206 - "GET /metrics HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:58220 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:58206 - "GET /metrics HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:58206 - "GET /metrics HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:58232 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:58206 - "GET /metrics HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:58206 - "GET /metrics HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:58240 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:58206 - "GET /metrics HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:58206 - "GET /metrics HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:58246 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+  | (APIServer pid=2306) INFO:     127.0.0.1:58206 - "GET /metrics HTTP/1.1" 200 OK
+
+lines matching \b(ERROR|Traceback|Exception|CRITICAL|AssertionError)\b: 0
+lines mentioning 'abort': 0
+
+verdict: CLEAN

@@ -1,0 +1,81 @@
+# BRAIN_DECODE_PACING -> first_clause_hold, and the restart that loads it
+$ date -u -> 2026-09-06T14:24:02Z
+
+$ before:
+BRAIN_DECODE_PACING=off
+$ after:
+BRAIN_DECODE_PACING=first_clause_hold
+$ stat -c '%a %U' $ENVF -> 600 ryan
+$ wc -l $ENVF -> 97 lines (unchanged unless the key was appended)
+
+brain.log had 2827 lines before the restart
+$ systemctl --user restart brain
+restart issued at 2026-09-06T14:24:02Z
+health after 1s: {"status":"warming","prefix_warm":null,"version":"0.0.0","session_id":"2026-09-06","store":"/home/ryan/.local/share/hexapod/hexapod.db","schema_version":4,"prefix_tokens":15680,"prefix_block":{"tokens":1568,"source":"metrics","detail":"http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label"},"store_socket":null,"prelude":{"service_day":"2026-09-06","tokens":104,"files":[]},"rewarm":null,"gates":{"presence":"shadow","rest":"shadow","floor":"shadow","wake_names":["Reggie","Reachy"],"silence_hold":true},"recall":{"enabled":true,"deadline_s":0.4,"model":"BAAI/bge-small-en-v1.5","revision":"5c38ec7c405ec4b44b94cc5a9bb96e735b38267a","available":true,"load_ms":176,"snapshot":"/home/ryan/.cache/huggingface/hub/models--BAAI--bge-small-en-v1.5/snapshots/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"},"views_dir":"/home/ryan/.local/share/hexapod/views","voice":{"path":"/v1/realtime","enabled":true,"drive_turns":false,"port":18800,"stt_url":"ws://127.0.0.1:18801/v1/realtime"}}
+prefix warm: (unparseable)
+robot sockets ESTAB: 2 after 2s
+ESTAB 0      0                                     10.0.0.42:18792            10.0.0.43:35146       
+ESTAB 0      0                                     10.0.0.42:18800            10.0.0.43:34628       
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp -p ActiveState
+MainPID=628933
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Sun 2026-09-06 14:24:02 UTC
+
+$ tail -n +2828 brain.log  -- this start's own lines:
+INFO:     Shutting down
+2026-09-06 14:24:02,096 INFO    brain.body.server: robot robot-c75d2cca disconnected from session reachy
+2026-09-06 14:24:02,097 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+INFO:     Waiting for application shutdown.
+2026-09-06 14:24:02,198 INFO    brain.scheduler: scheduler stopped
+2026-09-06 14:24:02,202 INFO    brain.app: brain stopped
+INFO:     Application shutdown complete.
+INFO:     Finished server process [606937]
+2026-09-06 14:24:02,518 INFO    brain.app: store: /home/ryan/.local/share/hexapod/hexapod.db (schema version 4)
+2026-09-06 14:24:02,518 WARNING brain.app: store socket directory /run/hexapod does not exist; the socket is not started (perception is a later slice)
+2026-09-06 14:24:02,712 INFO    brain.gateway.embed: embedder: BAAI/bge-small-en-v1.5 @ 5c38ec7c loaded in 0.177 s (2 threads, CPU provider)
+2026-09-06 14:24:02,712 INFO    brain.app: embedder: BAAI/bge-small-en-v1.5 @ 5c38ec7c in process on CPU, loaded in 176 ms
+2026-09-06 14:24:02,730 INFO    httpx: HTTP Request: GET http://127.0.0.1:8000/metrics "HTTP/1.1 200 OK"
+2026-09-06 14:24:02,731 INFO    brain.app: prefix block: 1568 tokens (source metrics: http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label)
+2026-09-06 14:24:02,731 INFO    brain.app: context: daily prelude for 2026-09-06, 104 tokens from 0 memory file(s)
+2026-09-06 14:24:02,732 INFO    brain.app: context: aligning the stable prefix (11448 tokens by word budget)
+2026-09-06 14:24:02,752 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 14:24:02,772 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 14:24:02,795 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 14:24:02,817 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 14:24:02,836 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 14:24:02,837 INFO    brain.context.assembly: prefix alignment: 13137 -> 14112 tokens, 941 filler words, 4 token counts
+2026-09-06 14:24:02,856 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 14:24:02,875 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 14:24:02,897 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 14:24:02,919 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 14:24:02,942 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 14:24:02,943 INFO    brain.context.assembly: prefix alignment: 14239 -> 15680 tokens, 1407 filler words, 4 token counts
+2026-09-06 14:24:02,960 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 14:24:02,961 INFO    brain.context.assembly: context: 5 bootstrap files, prefix 13264 -> 15680 tokens (+2416 padding); bootstrap sealed at 14112, the prelude owns the 1568 token(s) above it
+2026-09-06 14:24:02,961 INFO    brain.app: context: prefix aligned 13264 -> 15680 tokens (+2416 padding, 10 block(s) of 1568, block size from metrics)
+2026-09-06 14:24:02,961 INFO    brain.context.views: views: SELF.md and ROOM.md render to /home/ryan/.local/share/hexapod/views
+2026-09-06 14:24:02,961 INFO    brain.app: gates: presence=shadow rest=shadow floor=shadow (wake names: Reggie, Reachy), silence hold on
+2026-09-06 14:24:02,966 INFO    brain.app: boot reconcile: 0 non-terminal run(s) closed as error
+2026-09-06 14:24:02,974 INFO    brain.app: voice: serving /v1/realtime (drive_turns=False, stt=ws://127.0.0.1:18801/v1/realtime, token=<masked>
+INFO:     Uvicorn running on http://127.0.0.1:18792 (Press CTRL+C to quit)
+INFO:     Uvicorn running on http://10.0.0.44:18792 (Press CTRL+C to quit)
+INFO:     Uvicorn running on http://10.0.0.42:18792 (Press CTRL+C to quit)
+INFO:     Uvicorn running on http://127.0.0.1:18800 (Press CTRL+C to quit)
+INFO:     Uvicorn running on http://10.0.0.44:18800 (Press CTRL+C to quit)
+INFO:     Uvicorn running on http://10.0.0.42:18800 (Press CTRL+C to quit)
+2026-09-06 14:24:02,975 INFO    brain.app: brain: serving /robot and /v1/realtime on ws://127.0.0.1:18792, ws://10.0.0.44:18792, ws://10.0.0.42:18792, ws://127.0.0.1:18800, ws://10.0.0.44:18800, ws://10.0.0.42:18800
+INFO:     Started server process [628945]
+INFO:     Waiting for application startup.
+2026-09-06 14:24:02,990 INFO    brain.scheduler: scheduler started: 2 job(s), tz=America/Vancouver, next {'boundary_0400': '2026-09-07T04:00-07:00'}
+INFO:     Application startup complete.
+2026-09-06 14:24:03,018 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+INFO:     10.0.0.43:35146 - "WebSocket /robot" [accepted]
+INFO:     connection open
+2026-09-06 14:24:03,111 INFO    brain.body.server: robot robot-f5da1449 connected to session reachy
+2026-09-06 14:24:03,852 INFO    brain.app: context: prefix warm 862 ms (prompt 15967, cached 15680, 8 completion token(s))
+INFO:     10.0.0.43:34628 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+INFO:     connection open
+2026-09-06 14:24:04,133 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-06 14:24:04,143 INFO    brain.gateway_voice.stt: voice: STT session 1 open on ws://127.0.0.1:18801/v1/realtime

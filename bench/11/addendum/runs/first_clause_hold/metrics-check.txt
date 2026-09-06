@@ -1,0 +1,17 @@
+# Tier A /metrics at 1 Hz over arm 2: 421 samples, 14:24:20Z - 14:31:31Z
+- rows with num_requests_running > 0 : 146
+- rows with num_requests_waiting > 0 : 0
+- max running 1, max waiting 0
+
+| # | run | terminal (UTC) | running/waiting at +1s | +2s | +3s | first sample at 0/0 after the turn |
+|---|---|---|---|---|---|---|
+| 1 | `r11167eb508ff` | 14:24:35 | 0/0 | 0/0 | 0/0 | +1s |
+| 2 | `r573af2d1bc62` | 14:25:07 | 0/0 | 0/0 | 0/0 | +1s |
+| 3 | `r7aae4cf1ea41` | 14:25:44 | 0/0 | 0/0 | 0/0 | +0s |
+| 4 | `rb927f6ff9d28` | 14:26:21 | 0/0 | 0/0 | 0/0 | +0s |
+| 5 | `rd5bb1586fdd7` | 14:26:54 | 0/0 | 0/0 | 0/0 | +0s |
+| 6 | `rd0b06008083d` | 14:27:23 | 0/0 | 0/0 | 0/0 | +0s |
+| 7 | `r54ab01bfd6ab` | 14:27:50 | 0/0 | 0/0 | - | +0s |
+| 8 | `rdf5af68df2ec` | 14:28:08 | 0/0 | 0/0 | 1/0 | +0s |
+| 9 | `r369830a8ac97` | 14:28:38 | 0/0 | 0/0 | 0/0 | +1s |
+| 10 | `rc6aec1dbf6a9` | 14:29:11 | 0/0 | 0/0 | 0/0 | +0s |

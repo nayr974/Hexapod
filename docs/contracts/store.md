@@ -48,7 +48,7 @@ planned client.
 | table | kind | key | payload columns | replaces |
 |---|---|---|---|---|
 | `turns` | append | | `session_id`, `turn_seq`, `role` (`user`, `assistant`, `system`), `text`, `speaker`, `speaker_epoch`, `source` (`voice`, `web`, `overheard`), `run_id` | `sessions.db` messages |
-| `runs` | append | | `run_id`, `session_id`, `state` (the 6.1 machine: `PENDING`, `STREAMING`, `FINAL`, `SILENT`, `ABORTED`, `ERROR`), `admission_priority`, `gate` (which of the three gates decided, and how), `ttft_ms`, `total_ms`, `prompt_tokens`, `cached_tokens`, `completion_tokens`, `error` | run ledger JSONL |
+| `runs` | append | | `run_id`, `session_id`, `state` (the 6.1 machine: `PENDING`, `STREAMING`, `FINAL`, `SILENT`, `ABORTED`, `ERROR`), `admission_priority`, `gate` (which of the three gates decided, and how; see below), `ttft_ms`, `total_ms`, `prompt_tokens`, `cached_tokens`, `completion_tokens`, `error` | run ledger JSONL |
 | `tool_calls` | append | | `run_id`, `name`, `arguments` (json), `result` (json), `ms`, `error` | tool ledger |
 | `speaker_bindings` | keyed | speaker id | `name`, `face_id`, `confidence`, `bound_by` | `chat.bind` state |
 | `jobs` | keyed | job name | `schedule`, `misfire_policy`, `after_guards` (json), `last_start`, `last_end`, `last_status`, `running_pid`, `wall_cap_s` | scheduler state |
@@ -72,6 +72,25 @@ from now on would run on every fresh database and **never** on that one.
 `docs/results/11-brain-slice-2.md`, Part F "Measurement" and Acceptance 4;
 `bench/11/partC/STORE-NOTE.md` §4; the same warning is in
 `0004_recall.sql`'s header.
+
+### `runs.gate`: the trace, and the admission marker (task 11 addendum)
+
+`gate` is TEXT and its shape is a **space-joined list of `name:verdict`
+tokens**, not JSON -- `presence:present rest:awake floor:shadow:margin:ambient`
+-- written by `brain.turn.gates.GateStack` (`" ".join(trace)`), with
+`gates:off`, `gates:not-voice` and `gates:fail-open` as the single-token
+forms. A reader should split on whitespace and then on the first colon; it
+must not assume a fixed number of tokens.
+
+**One token on the end is not a gate**: `admission:queued`, appended by
+`brain.turn.gate.mark_queued` when a turn that waited in the single-flight
+queue slot is promoted to a run. Task 11 Part F found the promoted run
+overwriting the whole column with a bare `queued` (three of one arm's ten
+turns), which lost the gates' trace for exactly the turns that arrived while
+the robot was already talking; the marker keeps both. `gate LIKE
+'%admission:queued%'` is the query for "this turn waited its turn", and
+`gate = 'queue-age-cap'` is still the queued turn that was dropped without
+ever running (`engine._drop_by_age_cap`).
 
 ### `state` rows the gates read and write (task 11 Part B)
 

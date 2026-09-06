@@ -12,7 +12,7 @@ no state machine:
 
 1. **`PacingConfig`** -- the knobs, read from the environment.
    `turn.decode_pacing` is `BRAIN_DECODE_PACING` and it defaults to `off`, so
-   nothing here runs unless it is asked for. **Three values:**
+   nothing here runs unless it is asked for. **Four values:**
 
    * `off` -- one streaming request at `BRAIN_MAX_TOKENS`. The path since
      task 08, byte for byte.
@@ -28,28 +28,51 @@ no state machine:
      clause is the whole of the robot's first-audio latency: everything after
      it can be decoded while the Pi is already talking.
    * `first_clause_hold` -- task 11 Part F, the planning peer's mode, and the
-     only one that is not a burst loop. **Exactly two requests.** Request 1 is
-     one short burst (`BRAIN_PACING_BURST_TOKENS`, 40) cut post-hoc at the
-     first clause boundary; decode is then HELD until the voice gateway marks
-     the first audio chunk sent, with a safety cap
+     only one that is not a burst loop. **Exactly two requests.** Request 1
+     **ends at the first clause itself**: it is issued with
+     `BRAIN_PACING_BURST_TOKENS` as a *ceiling* and the engine ABORTS it --
+     closes the stream, which disconnects the HTTP response, which is how vLLM
+     is told to stop generating -- on the delta that completes the first
+     clause boundary. Decode is then HELD until the voice gateway marks the
+     first audio chunk sent, with a safety cap
      (`BRAIN_FIRST_CLAUSE_HOLD_MAX_S`, 4 s); then request 2 runs to the end of
      the reply cap in one go, with no pacing after it. It is `paced_first_clause`
      with the buffer loop deleted: the same first-audio win, none of the
      per-burst re-prefill that task 10's addendum priced ("the cache holds, but
      in blocks").
 
-     **Why the cut is post-hoc and not a stop string.** vLLM 0.28.0 accepts
-     both `stop` and the `min_tokens` extra (verified against this box's
-     `/openapi.json`, task 11 Part F), but neither can express the boundary
-     the *speaker* uses: `ClauseCutter._first_boundary` takes a clause mark
-     only after `FIRST_CUT_MIN_WORDS` = 8 words and only when whitespace
+     **Why request 1 is aborted and not merely cut afterwards.** Part F
+     measured the first version of this mode, which decoded the whole 40-token
+     burst and cut the clause out of it post hoc: at the 6-7 tok/s this box
+     decodes at, 40 tokens is about 6 s, while the TTS needs about 3.3 s from
+     the clause to the first audio frame, so the first audio had *already*
+     gone out before the hold began and `hold_s` was 0.000-0.753 s. "The mode
+     did not hold decode; it just split every reply into two full-prefix
+     requests. If the idea is to be retried, the lever is the size of request
+     1, not the wait." (`docs/results/11-brain-slice-2.md`, Part F
+     Measurement.) The abort makes request 1 the clause and nothing more.
+
+     **Why the boundary is found here and not with a stop string.** vLLM 0.28.0
+     accepts both `stop` and the `min_tokens` extra (verified against this
+     box's `/openapi.json`, task 11 Part F), but neither can express the
+     boundary the *speaker* uses: `ClauseCutter._first_boundary` takes a clause
+     mark only after `FIRST_CUT_MIN_WORDS` = 8 words and only when whitespace
      follows it, and `min_tokens` masks EOS and `stop_token_ids` -- not stop
      strings -- so a `,` two tokens in would still end request 1. A stop
      string is also removed from the output unless `include_stop_str_in_output`
      is set, which would hand the TTS a clause with its punctuation missing.
-     So request 1 is a plain 40-token burst and `cut_at_first_clause` decides
-     where the clause ended, which is the same rule, in the same module, as
-     the speaker's own first cut.
+     So `cut_at_first_clause` is applied incrementally to the deltas as they
+     arrive -- the same rule, in the same module, as the speaker's own first
+     cut -- and the first boundary ends the request.
+
+     **The fallback**, `BRAIN_FIRST_CLAUSE_ABORT=0`: request 1 is issued at
+     `BRAIN_FIRST_CLAUSE_REQUEST1_TOKENS` (16, about half a clause more than
+     the eight-word floor needs) and cut post hoc, exactly as the Part F
+     version did, with no abort. It exists because an abort that the engine
+     did not take cleanly -- a request left running, an error in the engine
+     log, a continuation that stalls -- must have a knob that turns it off
+     without turning the mode off. The ledger's `abort_used` says which path
+     a turn actually took.
 2. **`SpeechProgress`** -- the "unspoken text buffer" as a number the run
    engine can read. Task D's threshold is "6 s of speech at the measured
    15 chars/s", and the only honest way to know how much speech is still
@@ -133,7 +156,9 @@ __all__ = [
     "DEFAULT_BURST_TOKENS",
     "DEFAULT_CHARS_PER_S",
     "DEFAULT_FIRST_BURST_TOKENS",
+    "DEFAULT_HOLD_ABORT",
     "DEFAULT_HOLD_MAX_S",
+    "DEFAULT_HOLD_REQUEST1_TOKENS",
     "HOLD_RELEASE_AUDIO",
     "HOLD_RELEASE_CAP",
     "HOLD_RELEASE_NO_SESSION",
@@ -190,6 +215,15 @@ DEFAULT_FIRST_BURST_TOKENS = 24
 #: speaker had every chance and something is wrong". A cap that is reached is
 #: recorded (`hold_release: cap`), never silent.
 DEFAULT_HOLD_MAX_S = 4.0
+#: `first_clause_hold` with the abort turned OFF (`BRAIN_FIRST_CLAUSE_ABORT=0`):
+#: request 1's `max_tokens`. The whole point of the fallback is that request 1
+#: must end near the clause without the engine being asked to stop, and the
+#: speaker's floor is `FIRST_CUT_MIN_WORDS` = 8 words -- about 11 tokens of
+#: Qwen3 English prose -- so 16 is "the floor, plus the mark, plus a little".
+DEFAULT_HOLD_REQUEST1_TOKENS = 16
+#: Is the abort used at all? `True` is the mode as specified: request 1 ends
+#: AT the first clause. `False` is the Part F shape at a smaller ceiling.
+DEFAULT_HOLD_ABORT = True
 
 
 def _flag_int(value: str | None, default: int) -> int:
@@ -197,6 +231,13 @@ def _flag_int(value: str | None, default: int) -> int:
         return int(str(value).strip())
     except (TypeError, ValueError):
         return default
+
+
+def _flag_bool(value: str | None, default: bool) -> bool:
+    """`app.py:111`'s spelling: unset is the default, anything falsy is off."""
+    if value is None:
+        return default
+    return str(value).strip().lower() not in ("0", "false", "off", "no", "")
 
 
 def _flag_float(value: str | None, default: float) -> float:
@@ -218,6 +259,13 @@ class PacingConfig:
     first_burst_tokens: int = DEFAULT_FIRST_BURST_TOKENS
     #: `first_clause_hold` only: the safety cap on the hold.
     hold_max_s: float = DEFAULT_HOLD_MAX_S
+    #: `first_clause_hold` only: end request 1 by aborting the stream at the
+    #: first clause boundary. Off is the post-hoc cut at a small ceiling.
+    hold_abort: bool = DEFAULT_HOLD_ABORT
+    #: `first_clause_hold` only, and only with `hold_abort` off: request 1's
+    #: `max_tokens`. With the abort on, request 1's ceiling is `burst_tokens`
+    #: and the boundary -- not the ceiling -- is what ends it.
+    hold_request1_tokens: int = DEFAULT_HOLD_REQUEST1_TOKENS
 
     @property
     def paced(self) -> bool:
@@ -233,6 +281,16 @@ class PacingConfig:
     def hold(self) -> bool:
         """`first_clause_hold`: one clause, a hold, one continuation."""
         return self.mode == MODE_FIRST_CLAUSE_HOLD
+
+    @property
+    def request1_max_tokens(self) -> int:
+        """`first_clause_hold`: the `max_tokens` request 1 is issued with.
+
+        With the abort on it is a ceiling the request is not expected to
+        reach -- the clause boundary ends it first -- and with the abort off it
+        is the whole of request 1, because nothing else will stop it.
+        """
+        return self.burst_tokens if self.hold_abort else self.hold_request1_tokens
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> PacingConfig:
@@ -255,6 +313,13 @@ class PacingConfig:
             ),
             hold_max_s=max(
                 0.0, _flag_float(get("BRAIN_FIRST_CLAUSE_HOLD_MAX_S"), DEFAULT_HOLD_MAX_S)
+            ),
+            hold_abort=_flag_bool(get("BRAIN_FIRST_CLAUSE_ABORT"), DEFAULT_HOLD_ABORT),
+            hold_request1_tokens=max(
+                1,
+                _flag_int(
+                    get("BRAIN_FIRST_CLAUSE_REQUEST1_TOKENS"), DEFAULT_HOLD_REQUEST1_TOKENS
+                ),
             ),
         )
 

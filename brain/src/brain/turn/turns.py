@@ -91,6 +91,14 @@ class Run:
     first_clause_tokens: int | None = None
     hold_s: float = 0.0
     hold_reason: str = ""
+    #: Task 11 addendum, `first_clause_hold` only. Did request 1 end because
+    #: the engine was cut off at the clause boundary (the mode as specified),
+    #: or because it ran out of `max_tokens` / stopped on its own (the
+    #: `BRAIN_FIRST_CLAUSE_ABORT=0` fallback, and any reply shorter than a
+    #: clause)? And what `max_tokens` was request 1 issued with -- a ceiling
+    #: the abort path is not expected to reach. Ledger only, same row.
+    abort_used: bool = False
+    request1_max_tokens: int | None = None
     #: The store row's `turn_seq` for this run's user turn, echoed as
     #: `user_message.seq` (contract 4.2).
     user_seq: int | None = None

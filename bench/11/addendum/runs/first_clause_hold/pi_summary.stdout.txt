@@ -1,0 +1,2 @@
+masked 1 URL query secret(s) in the journal before writing it
+wrote bench/11/addendum/runs/first_clause_hold/measure.md  (20 chain rows, 13 Pi summaries)

@@ -1,0 +1,49 @@
+# Addendum arm 2 (first_clause_hold): box before
+$ date -u -> 2026-09-06T14:24:30Z
+
+$ systemctl --user is-active brain stt-nemo-speech tier-a-vllm tier-b-vllm tts-qwen3-vc
+active
+active
+active
+active
+active
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       102Gi       900Mi       367Mi        19Gi        18Gi
+Swap:           15Gi       536Ki        15Gi
+
+$ ss -tn | grep -E "18792|18800"
+ESTAB 0      0                                     10.0.0.42:18792            10.0.0.43:35146       
+ESTAB 0      0                                     10.0.0.42:18800            10.0.0.43:34628       
+
+$ pgrep -af "loadgen|gpu_sample|stream_feed|mic_feed|tts_feed|fixture_keepalive"  (ambient load)
+629090 bash bench/11/partF/fixture_keepalive.sh /home/ryan/Repos/Hexapod/bench/11/addendum/runs/first_clause_hold/fixture-keepalive.log 120
+629091 bash bench/05/gpu_sample.sh 2400 /home/ryan/Repos/Hexapod/bench/11/addendum/runs/first_clause_hold/gpu.csv
+
+$ nvidia-smi --query-compute-apps=pid,used_memory,name --format=csv
+pid, used_gpu_memory [MiB], process_name
+4086, 55853 MiB, VLLM::EngineCore
+23407, 449 MiB, /usr/libexec/gnome-remote-desktop-daemon
+42406, 20356 MiB, VLLM::EngineCore
+43533, 1114 MiB, /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech
+202151, 5949 MiB, python3
+
+$ grep "^BRAIN_DECODE_PACING=" ~/.config/hexapod/brain.env   (the only key this script reads)
+BRAIN_DECODE_PACING=first_clause_hold
+
+$ curl -s localhost:18792/health
+{"status":"ok","prefix_warm":{"ran":true,"ok":true,"max_tokens":8,"prompt_tokens":15967,"cached_tokens":15680,"completion_tokens":8,"ms":862},"version":"0.0.0","session_id":"2026-09-06","store":"/home/ryan/.local/share/hexapod/hexapod.db","schema_version":4,"prefix_tokens":15680,"prefix_block":{"tokens":1568,"source":"metrics","detail":"http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label"},"store_socket":null,"prelude":{"service_day":"2026-09-06","tokens":104,"files":[]},"rewarm":null,"gates":{"presence":"shadow","rest":"shadow","floor":"shadow","wake_names":["Reggie","Reachy"],"silence_hold":true},"recall":{"enabled":true,"deadline_s":0.4,"model":"BAAI/bge-small-en-v1.5","revision":"5c38ec7c405ec4b44b94cc5a9bb96e735b38267a","available":true,"load_ms":176,"snapshot":"/home/ryan/.cache/huggingface/hub/models--BAAI--bge-small-en-v1.5/snapshots/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"},"views_dir":"/home/ryan/.local/share/hexapod/views","voice":{"path":"/v1/realtime","enabled":true,"drive_turns":false,"port":18800,"stt_url":"ws://127.0.0.1:18801/v1/realtime"}}
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp
+MainPID=628933
+NRestarts=0
+ActiveEnterTimestamp=Sun 2026-09-06 14:24:02 UTC
+
+tier-a-vllm: MainPID=2306 ActiveEnterTimestamp=Sun 2026-09-06 05:51:50 UTC 
+tier-b-vllm: MainPID=42210 ActiveEnterTimestamp=Sun 2026-09-06 05:54:53 UTC 
+stt-nemo-speech: MainPID=43533 ActiveEnterTimestamp=Sun 2026-09-06 05:57:07 UTC 
+tts-qwen3-vc: MainPID=202095 ActiveEnterTimestamp=Sun 2026-09-06 09:10:23 UTC 
+
+ledger max id: 696
+runs   max id: 368

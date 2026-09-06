@@ -33,7 +33,7 @@ from .engine import (
     WRITER,
     RunEngine,
 )
-from .gate import AdmitEveryTurn, DropEveryTurn, Gate, GateDecision
+from .gate import QUEUED_MARKER, AdmitEveryTurn, DropEveryTurn, Gate, GateDecision, mark_queued
 from .gates import (
     FLOOR_CLASSIFY_DEADLINE_S,
     FLOOR_MARGIN_HI,
@@ -78,6 +78,7 @@ __all__ = [
     "MODE_SHADOW",
     "PRIORITY",
     "PROGRESS",
+    "QUEUED_MARKER",
     "QUEUE_AGE_CAP_S",
     "STALL_TIMEOUT_S",
     "TERMINAL",
@@ -105,6 +106,7 @@ __all__ = [
     "Turn",
     "cut_at_first_clause",
     "cut_at_sentence_end",
+    "mark_queued",
     "new_run_id",
     "priority_of",
 ]

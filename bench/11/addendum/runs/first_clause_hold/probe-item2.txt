@@ -1,0 +1,66 @@
+# one_turn.py item2-first_clause_hold
+$ date -u -> 2026-09-06T14:29:32Z
+connect ws://127.0.0.1:18792/robot?session=reachy&token=<masked>
+text: 'Went to sleep.'
+   0.795s  user_message_ack run=rf9e0a929f0f8
+   1.454s  run_state state=final reason=''
+reply (22 chars): 'No response requested.'
+runs row: state=FINAL prompt_tokens=15971 cached_tokens=15680 uncached=291 completion=5 ttft_ms=265 total_ms=658
+runs.gate: 'presence:daemon-stale rest:awake floor:shadow:classifier:ambient'
+ledger decode_pacing: {"abort_used": false, "buffer_s": 6.0, "burst_tokens": 40, "bursts": 1, "cached_tokens": 15680, "chars_per_s": 15.0, "completion_tokens": 5, "continuation_prompt_tokens": null, "event": "decode_pacing", "first_burst_tokens": 24, "first_clause_chars": 22, "first_clause_tokens": 5, "hold_max_s": 4.0, "hold_release": "", "hold_s": 0.0, "mode": "first_clause_hold", "prompt_tokens": 15971, "prompt_tokens_per_burst": [15971], "request1_max_tokens": 40, "requests": 1, "run_id": "rf9e0a929f0f8", "session_id": "reachy", "wait_s": 0.0}
+ledger recall: {"chars": 0, "deadline_s": 0.4, "embed_ms": 0.0, "event": "recall", "hits": 0, "legs": [], "query_ms": 0.0, "reason": "short", "run_id": "rf9e0a929f0f8", "session_id": "reachy", "total_ms": 0.0, "truncated": false}
+# one_turn.py item2-first_clause_hold-try2
+$ date -u -> 2026-09-06T14:29:58Z
+connect ws://127.0.0.1:18792/robot?session=reachy&token=<masked>
+text: 'Went to sleep.'
+   0.050s  user_message_ack run=racaa3befe126
+   1.230s  run_state state=final reason=''
+reply (30 chars): '[EMOTION:happy] Morning, Ryan.'
+runs row: state=FINAL prompt_tokens=15969 cached_tokens=15680 uncached=289 completion=11 ttft_ms=252 total_ms=1211
+runs.gate: 'presence:daemon-stale rest:awake floor:solo'
+ledger decode_pacing: {"abort_used": false, "buffer_s": 6.0, "burst_tokens": 40, "bursts": 1, "cached_tokens": 15680, "chars_per_s": 15.0, "completion_tokens": 11, "continuation_prompt_tokens": null, "event": "decode_pacing", "first_burst_tokens": 24, "first_clause_chars": 30, "first_clause_tokens": 11, "hold_max_s": 4.0, "hold_release": "", "hold_s": 0.0, "mode": "first_clause_hold", "prompt_tokens": 15969, "prompt_tokens_per_burst": [15969], "request1_max_tokens": 40, "requests": 1, "run_id": "racaa3befe126", "session_id": "reachy", "wait_s": 0.0}
+ledger recall: {"chars": 0, "deadline_s": 0.4, "embed_ms": 0.0, "event": "recall", "hits": 0, "legs": [], "query_ms": 0.0, "reason": "short", "run_id": "racaa3befe126", "session_id": "reachy", "total_ms": 0.0, "truncated": false}
+# one_turn.py item2-first_clause_hold-try3
+$ date -u -> 2026-09-06T14:29:59Z
+connect ws://127.0.0.1:18792/robot?session=reachy&token=<masked>
+text: 'Went to sleep.'
+   0.052s  user_message_ack run=rb6031979a43a
+  46.912s  run_state state=final reason=''
+reply (1039 chars): "I need to look at the user's message more carefully. They haven't actually sent me a message - this appears to be a system update with the current state. Let me check if there's anything I need to respond to.\n\nLooking at the context:\n- It's Sunday morning, 7:29 AM PDT\n- Ryan is present (1.4m ahead)\n"
+runs row: state=FINAL prompt_tokens=15982 cached_tokens=15680 uncached=302 completion=247 ttft_ms=522 total_ms=46895
+runs.gate: 'presence:daemon-stale rest:awake floor:solo'
+ledger decode_pacing: {"abort_used": true, "buffer_s": 6.0, "burst_tokens": 40, "bursts": 2, "cached_tokens": 15680, "chars_per_s": 15.0, "completion_tokens": 247, "continuation_prompt_tokens": 15982, "event": "decode_pacing", "first_burst_tokens": 24, "first_clause_chars": 53, "first_clause_tokens": 19, "hold_max_s": 4.0, "hold_release": "audio_sent", "hold_s": 1.005, "mode": "first_clause_hold", "prompt_tokens": 15982, "prompt_tokens_per_burst": [0, 15982], "request1_max_tokens": 40, "requests": 2, "run_id": "rb6031979a43a", "session_id": "reachy", "wait_s": 1.005}
+ledger recall: {"chars": 0, "deadline_s": 0.4, "embed_ms": 0.0, "event": "recall", "hits": 0, "legs": [], "query_ms": 0.0, "reason": "short", "run_id": "rb6031979a43a", "session_id": "reachy", "total_ms": 0.0, "truncated": false}
+# one_turn.py item2-first_clause_hold-try4
+$ date -u -> 2026-09-06T14:30:46Z
+connect ws://127.0.0.1:18792/robot?session=reachy&token=<masked>
+text: 'Went to sleep.'
+   1.020s  user_message_ack run=recf047dc0d53
+  16.071s  run_state state=final reason=''
+reply (286 chars): 'The user is just saying "Went to sleep." This is a simple conversational message, not a wake or a tool call. Let me respond naturally and briefly.\n\nLet me check the mood - settled and a little curious, listening stance. This is a normal conversation moment. I\'ll keep it short and warm.'
+runs row: state=FINAL prompt_tokens=15992 cached_tokens=15680 uncached=312 completion=46 ttft_ms=562 total_ms=15050
+runs.gate: 'presence:present rest:awake floor:shadow:margin:ambient'
+ledger decode_pacing: {"abort_used": true, "buffer_s": 6.0, "burst_tokens": 40, "bursts": 2, "cached_tokens": 15680, "chars_per_s": 15.0, "completion_tokens": 46, "continuation_prompt_tokens": 15992, "event": "decode_pacing", "first_burst_tokens": 24, "first_clause_chars": 82, "first_clause_tokens": 28, "hold_max_s": 4.0, "hold_release": "cap", "hold_s": 4.0, "mode": "first_clause_hold", "prompt_tokens": 15992, "prompt_tokens_per_burst": [0, 15992], "request1_max_tokens": 40, "requests": 2, "run_id": "recf047dc0d53", "session_id": "reachy", "wait_s": 4.0}
+ledger recall: {"chars": 0, "deadline_s": 0.4, "embed_ms": 0.0, "event": "recall", "hits": 0, "legs": [], "query_ms": 0.0, "reason": "short", "run_id": "recf047dc0d53", "session_id": "reachy", "total_ms": 0.0, "truncated": false}
+# one_turn.py item2-first_clause_hold-try5
+$ date -u -> 2026-09-06T14:31:10Z
+connect ws://127.0.0.1:18792/robot?session=reachy&token=<masked>
+text: 'Went to sleep.'
+   1.021s  user_message_ack run=rbbb01b6cda72
+   2.809s  run_state state=silent reason=''
+reply (0 chars): ''
+runs row: state=SILENT prompt_tokens=15971 cached_tokens=15680 uncached=291 completion=8 ttft_ms=None total_ms=1786
+runs.gate: 'presence:daemon-stale rest:awake floor:shadow:margin:ambient'
+ledger decode_pacing: {"abort_used": false, "buffer_s": 6.0, "burst_tokens": 40, "bursts": 1, "cached_tokens": 15680, "chars_per_s": 15.0, "completion_tokens": 8, "continuation_prompt_tokens": null, "event": "decode_pacing", "first_burst_tokens": 24, "first_clause_chars": 0, "first_clause_tokens": 8, "hold_max_s": 4.0, "hold_release": "", "hold_s": 0.0, "mode": "first_clause_hold", "prompt_tokens": 15971, "prompt_tokens_per_burst": [15971], "request1_max_tokens": 40, "requests": 1, "run_id": "rbbb01b6cda72", "session_id": "reachy", "wait_s": 0.0}
+ledger recall: {"chars": 0, "deadline_s": 0.4, "embed_ms": 0.0, "event": "recall", "hits": 0, "legs": [], "query_ms": 0.0, "reason": "short", "run_id": "rbbb01b6cda72", "session_id": "reachy", "total_ms": 0.0, "truncated": false}
+# one_turn.py item2-first_clause_hold-try6
+$ date -u -> 2026-09-06T14:31:13Z
+connect ws://127.0.0.1:18792/robot?session=reachy&token=<masked>
+text: 'Went to sleep.'
+   1.022s  user_message_ack run=r46d254d1bf63
+   2.251s  run_state state=final reason=''
+reply (13 chars): 'Acknowledged.'
+runs row: state=FINAL prompt_tokens=15971 cached_tokens=15680 uncached=291 completion=4 ttft_ms=604 total_ms=1228
+runs.gate: 'presence:daemon-stale rest:awake floor:shadow:margin:ambient'
+ledger decode_pacing: {"abort_used": false, "buffer_s": 6.0, "burst_tokens": 40, "bursts": 1, "cached_tokens": 15680, "chars_per_s": 15.0, "completion_tokens": 4, "continuation_prompt_tokens": null, "event": "decode_pacing", "first_burst_tokens": 24, "first_clause_chars": 13, "first_clause_tokens": 4, "hold_max_s": 4.0, "hold_release": "", "hold_s": 0.0, "mode": "first_clause_hold", "prompt_tokens": 15971, "prompt_tokens_per_burst": [15971], "request1_max_tokens": 40, "requests": 1, "run_id": "r46d254d1bf63", "session_id": "reachy", "wait_s": 0.0}
+ledger recall: {"chars": 0, "deadline_s": 0.4, "embed_ms": 0.0, "event": "recall", "hits": 0, "legs": [], "query_ms": 0.0, "reason": "short", "run_id": "r46d254d1bf63", "session_id": "reachy", "total_ms": 0.0, "truncated": false}

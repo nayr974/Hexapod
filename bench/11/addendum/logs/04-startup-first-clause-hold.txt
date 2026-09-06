@@ -1,0 +1,24 @@
+# Arm 2 (first_clause_hold) startup lines: block size, alignment, gates, recall, prefix warm
+$ date -u -> 2026-09-06T14:24:12Z
+# source: ~/.local/state/hexapod/log/brain.log, this start only (tail -n +2828).
+# Full tail: logs/03-restart-first-clause-hold.txt
+
+2026-09-06 14:24:02,518 INFO    brain.app: store: /home/ryan/.local/share/hexapod/hexapod.db (schema version 4)
+2026-09-06 14:24:02,712 INFO    brain.gateway.embed: embedder: BAAI/bge-small-en-v1.5 @ 5c38ec7c loaded in 0.177 s (2 threads, CPU provider)
+2026-09-06 14:24:02,712 INFO    brain.app: embedder: BAAI/bge-small-en-v1.5 @ 5c38ec7c in process on CPU, loaded in 176 ms
+2026-09-06 14:24:02,731 INFO    brain.app: prefix block: 1568 tokens (source metrics: http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label)
+2026-09-06 14:24:02,837 INFO    brain.context.assembly: prefix alignment: 13137 -> 14112 tokens, 941 filler words, 4 token counts
+2026-09-06 14:24:02,943 INFO    brain.context.assembly: prefix alignment: 14239 -> 15680 tokens, 1407 filler words, 4 token counts
+2026-09-06 14:24:02,961 INFO    brain.context.assembly: context: 5 bootstrap files, prefix 13264 -> 15680 tokens (+2416 padding); bootstrap sealed at 14112, the prelude owns the 1568 token(s) above it
+2026-09-06 14:24:02,961 INFO    brain.app: context: prefix aligned 13264 -> 15680 tokens (+2416 padding, 10 block(s) of 1568, block size from metrics)
+2026-09-06 14:24:02,961 INFO    brain.app: gates: presence=shadow rest=shadow floor=shadow (wake names: Reggie, Reachy), silence hold on
+2026-09-06 14:24:02,966 INFO    brain.app: boot reconcile: 0 non-terminal run(s) closed as error
+2026-09-06 14:24:02,990 INFO    brain.scheduler: scheduler started: 2 job(s), tz=America/Vancouver, next {'boundary_0400': '2026-09-07T04:00-07:00'}
+2026-09-06 14:24:03,852 INFO    brain.app: context: prefix warm 862 ms (prompt 15967, cached 15680, 8 completion token(s))
+
+$ curl -s localhost:18792/health   (after the warm)
+{"status":"ok","prefix_warm":{"ran":true,"ok":true,"max_tokens":8,"prompt_tokens":15967,"cached_tokens":15680,"completion_tokens":8,"ms":862},"version":"0.0.0","session_id":"2026-09-06","store":"/home/ryan/.local/share/hexapod/hexapod.db","schema_version":4,"prefix_tokens":15680,"prefix_block":{"tokens":1568,"source":"metrics","detail":"http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label"},"store_socket":null,"prelude":{"service_day":"2026-09-06","tokens":104,"files":[]},"rewarm":null,"gates":{"presence":"shadow","rest":"shadow","floor":"shadow","wake_names":["Reggie","Reachy"],"silence_hold":true},"recall":{"enabled":true,"deadline_s":0.4,"model":"BAAI/bge-small-en-v1.5","revision":"5c38ec7c405ec4b44b94cc5a9bb96e735b38267a","available":true,"load_ms":176,"snapshot":"/home/ryan/.cache/huggingface/hub/models--BAAI--bge-small-en-v1.5/snapshots/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"},"views_dir":"/home/ryan/.local/share/hexapod/views","voice":{"path":"/v1/realtime","enabled":true,"drive_turns":false,"port":18800,"stt_url":"ws://127.0.0.1:18801/v1/realtime"}}
+
+$ systemctl --user show brain -p MainPID -p ActiveEnterTimestamp
+MainPID=628933
+ActiveEnterTimestamp=Sun 2026-09-06 14:24:02 UTC

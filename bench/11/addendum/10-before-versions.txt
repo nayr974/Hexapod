@@ -1,0 +1,39 @@
+# Task 11 addendum measurement: versions and tree, before anything
+$ date -u -> 2026-09-06T14:14:07Z
+
+$ git rev-parse HEAD
+11bb1f8be726a1c86d7aa69cae1a0bac4f7add62
+$ git status --short | wc -l
+14
+$ git status --short
+ M brain/src/brain/turn/__init__.py
+ M brain/src/brain/turn/engine.py
+ M brain/src/brain/turn/gate.py
+ M brain/src/brain/turn/gates.py
+ M brain/src/brain/turn/pacing.py
+ M brain/src/brain/turn/turns.py
+ M deploy/brain.env.example
+ M docs/contracts/store.md
+ M tests/rules/test_decode_pacing.py
+ M tests/rules/test_gates.py
+ M tests/rules/test_run_engine.py
+?? bench/08/live/20260906T141048Z/
+?? bench/11/addendum/
+?? docs/results/11-addendum.md
+
+$ uname -r
+6.17.0-1032-nvidia
+$ nvidia-smi --query-gpu=driver_version --format=csv,noheader
+580.173.02
+$ nvidia-smi | head -3
+Sun Sep  6 14:14:07 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
+$ uv --version
+uv 0.12.9 (aarch64-unknown-linux-gnu)
+$ uv run python -V
+Python 3.12.14
+$ curl -s :8000/version
+{"version":"0.28.0"}
+$ curl -s :8000/v1/models
+{"object":"list","data":[{"id":"tier-a","object":"model","created":1788704047,"owned_by":"vllm","root":"unsloth/Qwen3.8-27B-NVFP4","parent":null,"max_model_len":65536,"permission":[{"id":"modelperm-be31620c9daefc1b","object":"model_permission","created":1788704047,"allow_create_engine":false,"allow_sampling":true,"allow_logprobs":true,"allow_search_indices":false,"allow_view":true,"allow_fine_tuning":false,"organization":"*","group":null,"is_blocking":false}]}]}
