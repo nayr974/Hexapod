@@ -1,0 +1,8 @@
+# make lint + make test, once alone, task 13 final tree  2026-09-06T20:18:51Z
+# tree: d7620dc clean
+/home/ryan/.local/bin/uv run ruff check .
+All checks passed!
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1385 passed, 1 xfailed, 2 warnings in 32.67s
+# finished 2026-09-06T20:19:24Z
