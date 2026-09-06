@@ -33,6 +33,13 @@ What starting the brain does, in order:
    deployed brain answers the robot on the LAN and its own unit's health
    barriers on 127.0.0.1 without binding 0.0.0.0).
 
+9. Warm the prefix: one synthetic turn on the aligned prefix, spawned on the
+   ASGI lifespan's startup so it runs with the listener already up. `/health`
+   answers 200 with `status: "warming"` until it finishes and `"ok"` after
+   (task 10 Part A.3; `BRAIN_PREFIX_WARM=0` skips it). Task 09 finding 11:
+   the first turn after a restart paid 6.6 s for a cold prefix, and it was a
+   person's.
+
 Shutdown reverses it: uvicorn stops, every live run is aborted, the gateway's
 pools close, the socket server stops, the store closes.
 """
@@ -48,10 +55,12 @@ import os
 import pathlib
 import re
 import sys
+import time
 from typing import Any
 
 from . import __version__
 from .gateway_voice import VoiceConfig
+from .turn.pacing import PROGRESS, PacingConfig
 
 log = logging.getLogger("brain.app")
 
@@ -63,6 +72,18 @@ DEFAULT_STORE_PATH = "~/.local/share/hexapod/hexapod.db"
 DEFAULT_PROMPTS_ROOT = "prompts"
 DEFAULT_TIER_A_URL = "http://127.0.0.1:8000"
 DEFAULT_TIER_B_URL = "http://127.0.0.1:8004"
+
+#: Task 10 Part A.3, the warm turn's user text. Short, harmless, and never
+#: persisted: it goes straight to the gateway, so it reaches no session, no
+#: `turns` row and no robot. Task 09 finding 11: a cold prefix cost 6.6 s on
+#: the first turn after a brain restart (`cached 0` against `cached 14112` on
+#: every turn after it), and that turn was a person's.
+WARM_TEXT = "Say ok."
+
+#: The warm turn's own deadline. Generous: on a cold prefix task 09 measured
+#: 6.6 s for the first turn, and a warm-up that gave up before the prefix was
+#: cached would have cost the start time without buying the cache.
+WARM_DEADLINE_S = 120.0
 
 
 def _flag(value: str | None, default: bool) -> bool:
@@ -111,9 +132,17 @@ class Config:
     session_id: str = "reachy"
     token: str | None = None
     align: bool = True
+    #: Task 10 Part A.3: one synthetic turn on the aligned prefix before
+    #: `/health` reports ready. `BRAIN_PREFIX_WARM=0` turns it off.
+    prefix_warm: bool = True
+    prefix_warm_max_tokens: int = 8
     debug_frames: bool = False
     max_tokens: int = 512
     log_level: str = "INFO"
+    #: Task 10 Part D: `turn.decode_pacing` and its three sizes, all
+    #: `BRAIN_PACING_*` except the mode itself (`BRAIN_DECODE_PACING`).
+    #: Default `off`, which is the continuous path.
+    pacing: Any = None
     #: Task 09 Part C: the voice gateway's own keys, all `BRAIN_VOICE_*`.
     voice: Any = None
 
@@ -136,9 +165,12 @@ class Config:
             session_id=get("BRAIN_SESSION_ID", "reachy"),
             token=get("BRAIN_TOKEN") or None,
             align=_flag(get("BRAIN_ALIGN_PREFIX"), True),
+            prefix_warm=_flag(get("BRAIN_PREFIX_WARM"), True),
+            prefix_warm_max_tokens=int(get("BRAIN_PREFIX_WARM_MAX_TOKENS", "8")),
             debug_frames=_flag(get("BRAIN_DEBUG_FRAMES"), False),
             max_tokens=int(get("BRAIN_MAX_TOKENS", "512")),
             log_level=get("BRAIN_LOG_LEVEL", "INFO"),
+            pacing=PacingConfig.from_env(env),
             voice=VoiceConfig.from_env(env),
         )
 
@@ -158,6 +190,11 @@ class Brain:
         self.stt: Any = None
         self.tts: Any = None
         self.aligned: Any = None
+        #: Task 10 Part A.3: `/health` reports `warming` until the synthetic
+        #: turn on the aligned prefix has finished (or failed).
+        self.ready = not config.prefix_warm
+        self.warm: dict[str, Any] | None = None
+        self._warm_task: Any = None
         self._stopped = False
 
     async def start(self) -> Any:
@@ -191,13 +228,27 @@ class Brain:
         self._align(tier_a_counter)
 
         self.hub = Hub()
+        pacing: PacingConfig = cfg.pacing or PacingConfig()
         self.engine = RunEngine(
             store=self.store,
             gateway=self.gateway,
             assembler=self.assembler,
             broadcast=self.hub.broadcast,
             max_tokens=cfg.max_tokens,
+            # Task 10 Part D. `PROGRESS` is the process-wide registry the
+            # voice session attaches its unspoken-buffer hook to; a session
+            # with nothing attached reads as None and the paced mode degrades
+            # to continuous for that turn (`turn/pacing.py`).
+            pacing=pacing,
+            speech_progress=PROGRESS.get,
         )
+        if pacing.paced:
+            log.info(
+                "turn: decode_pacing=paced (burst %d tokens, buffer %.1f s at %.0f chars/s)",
+                pacing.burst_tokens,
+                pacing.buffer_s,
+                pacing.chars_per_s,
+            )
         self.hub.on_robot_overflow = self.engine.on_robot_overflow
         closed = self.engine.reconcile_boot()
         log.info("boot reconcile: %d non-terminal run(s) closed as error", len(closed))
@@ -262,16 +313,86 @@ class Brain:
 
     @contextlib.asynccontextmanager
     async def _lifespan(self, app: Any):
-        """Teardown runs inside uvicorn's shutdown, not after `serve()`.
+        """Startup warms the prefix; teardown runs inside uvicorn's shutdown.
 
         uvicorn's `capture_signals` re-raises the signal it caught once
         `serve()` returns, so a `finally` after `serve()` is not reached on a
         SIGTERM -- which is exactly how `systemctl stop` ends this process.
         Hanging the teardown on the ASGI lifespan puts it inside "Waiting for
         application shutdown", where it is reached every time.
+
+        The warm turn (task 10 Part A.3) is spawned here rather than awaited
+        in `start()`, so the listener is already up while it runs: `/health`
+        answers 200 with `status: warming` throughout, which is what makes the
+        state observable to anything waiting on readiness instead of on a
+        socket.
         """
+        if self.config.prefix_warm:
+            self._warm_task = asyncio.create_task(self.warm_prefix(), name="prefix-warm")
         yield
+        if self._warm_task is not None and not self._warm_task.done():
+            self._warm_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await self._warm_task
         await self.stop()
+
+    async def warm_prefix(self) -> dict[str, Any]:
+        """One synthetic turn on the aligned prefix, then `/health` is ready.
+
+        Task 10 Part A.3, from task 09 finding 11: the first turn after a
+        brain restart paid 6.6 s for a cold prefix, and it was a spoken one.
+        This turn is the same shape as a real one -- the assembler's own
+        `messages`, so the aligned prefix is the text Tier A caches -- with a
+        tiny `max_tokens`, priority 0 and thinking off. It goes straight to
+        the gateway: no run, no session, no `turns` row, no frame to the
+        robot. The gateway's ledger row (tagged `consumer=warm`) is the only
+        trace, and that is the record.
+
+        A tier that is down must not leave the brain unready forever: the
+        failure is logged, `ready` is set anyway, and the next real turn pays
+        what task 09 measured.
+        """
+        from .gateway import TurnRequest, UsageDelta
+
+        t0 = time.monotonic()
+        result: dict[str, Any] = {
+            "ran": True, "ok": False, "max_tokens": self.config.prefix_warm_max_tokens
+        }
+        try:
+            built = self.assembler.build(WARM_TEXT)
+            req = TurnRequest(
+                tier="a",
+                priority=0,
+                deadline_s=WARM_DEADLINE_S,
+                thinking=False,
+                messages=built.messages,
+                max_tokens=self.config.prefix_warm_max_tokens,
+                tags={"consumer": "warm"},
+            )
+            async for delta in self.gateway.stream_turn(req):
+                if isinstance(delta, UsageDelta):
+                    result["prompt_tokens"] = delta.prompt_tokens
+                    result["cached_tokens"] = delta.cached_tokens
+                    result["completion_tokens"] = delta.completion_tokens
+            result["ok"] = True
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - a tier that is down must not block readiness
+            result["error"] = f"{type(exc).__name__}: {exc}"
+            log.warning("context: prefix warm failed (%s); serving anyway", exc)
+        finally:
+            result["ms"] = int((time.monotonic() - t0) * 1000)
+            self.warm = result
+            self.ready = True
+        if result["ok"]:
+            log.info(
+                "context: prefix warm %d ms (prompt %s, cached %s, %s completion token(s))",
+                result["ms"],
+                result.get("prompt_tokens"),
+                result.get("cached_tokens"),
+                result.get("completion_tokens"),
+            )
+        return result
 
     async def _start_store_socket(self, store_server_cls: Any) -> Any:
         path = self.config.store_socket
@@ -320,8 +441,16 @@ class Brain:
         )
 
     def health(self) -> dict[str, Any]:
+        """200 either way; `status` is `warming` until the warm turn is done.
+
+        Task 10 Part A.3. The HTTP status never changes, because both
+        `ExecStartPre` barriers in `deploy/brain.service` and every other
+        waiter on this box are a bare `curl -sf .../health`: a 503 here would
+        turn a warm-up into a start failure. Readiness is a field.
+        """
         return {
-            "status": "ok",
+            "status": "ok" if self.ready else "warming",
+            "prefix_warm": self.warm,
             "version": __version__,
             "session_id": self.store.current_session_id() if self.store else None,
             "store": str(self.store.path) if self.store else None,
@@ -451,9 +580,12 @@ async def serve(config: Config) -> None:
     robot reaches this box on the LAN address and everything else on it --
     both `ExecStartPre` health barriers in `deploy/brain.service`,
     `deploy/check-models.sh`, and Part E's tooling -- uses `127.0.0.1`, so
-    the deployed value is `127.0.0.1,10.0.0.44`: two explicit addresses
-    rather than `0.0.0.0`, which would also have published the brain on
-    `docker0` (172.17.0.1) and on every interface added later.
+    the deployed value is `127.0.0.1,10.0.0.44,10.0.0.42`: three explicit
+    addresses rather than `0.0.0.0`, which would also have published the brain
+    on `docker0` (172.17.0.1) and on every interface added later. Both LAN
+    addresses stay bound so that pointing the robot at either one is a
+    `body/env/overrides.env` change and not a brain change; task 09 Part D
+    added 10.0.0.42 and task 10 Part B counted the six resulting listeners.
     """
     import uvicorn
 

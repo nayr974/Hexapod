@@ -1,0 +1,35 @@
+# Arm 1 (C.3, continuous) -- box AFTER
+$ date -u -> 2026-09-06T09:58:36Z
+
+$ systemctl --user is-active brain stt-nemo-speech tier-a-vllm tier-b-vllm tts-qwen3-vc
+active
+active
+active
+active
+active
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       100Gi        10Gi       367Mi        11Gi        20Gi
+Swap:           15Gi       132Ki        15Gi
+
+$ ss -tn | grep -E "18792|18800"
+ESTAB      0      0                                     10.0.0.42:18792            10.0.0.43:48592       
+ESTAB      0      0                                     10.0.0.42:18800            10.0.0.43:51876       
+
+$ pgrep -af "loadgen|gpu_sample|stream_feed|tts_feed"  (ambient load check)
+(none)
+
+$ nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv   (during the run, 09:55:12Z)
+pid, process_name, used_gpu_memory [MiB]
+4086, VLLM::EngineCore, 55853 MiB          # Tier A
+23407, /usr/libexec/gnome-remote-desktop-daemon, 449 MiB
+42406, VLLM::EngineCore, 20356 MiB         # Tier B
+43533, .../nemo-speech, 1114 MiB           # STT
+202151, python3, 5949 MiB                  # tts-qwen3-vc
+  -- the four engines and the desktop; no bench, no loadgen, no sampler.
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp
+MainPID=216503
+NRestarts=0
+ActiveEnterTimestamp=Sun 2026-09-06 09:47:59 UTC

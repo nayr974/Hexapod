@@ -1,0 +1,34 @@
+# Arm 1 (C.3, continuous) -- box BEFORE
+$ date -u -> 2026-09-06T09:52:24Z
+
+$ systemctl --user is-active brain stt-nemo-speech tier-a-vllm tier-b-vllm tts-qwen3-vc
+active
+active
+active
+active
+active
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       100Gi        11Gi       367Mi        11Gi        20Gi
+Swap:           15Gi       132Ki        15Gi
+
+$ ss -tn | grep -E "18792|18800"
+ESTAB 0      0                                     10.0.0.42:18792            10.0.0.43:48592       
+ESTAB 0      0                                     10.0.0.42:18800            10.0.0.43:51876       
+
+$ pgrep -af "loadgen|gpu_sample|stream_feed|mic_feed|tts_feed|bench"  (ambient load check)
+(none -- no ambient load, nothing else on the tiers)
+
+$ grep -c "^BRAIN_DECODE_PACING" ~/.config/hexapod/brain.env   (0 = key absent = default off)
+0
+
+$ curl -s localhost:18792/health
+{"status":"ok","prefix_warm":{"ran":true,"ok":true,"max_tokens":8,"prompt_tokens":14438,"cached_tokens":14112,"completion_tokens":2,"ms":340},"version":"0.0.0","session_id":"reachy","store":"/home/ryan/.local/share/hexapod/hexapod.db","schema_version":2,"prefix_tokens":14400,"store_socket":null,"voice":{"path":"/v1/realtime","enabled":true,"drive_turns":false,"port":18800,"stt_url":"ws://127.0.0.1:18801/v1/realtime"}}
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp
+MainPID=216503
+NRestarts=0
+ActiveEnterTimestamp=Sun 2026-09-06 09:47:59 UTC
+ledger max id before: 50
+runs   max id before: 76

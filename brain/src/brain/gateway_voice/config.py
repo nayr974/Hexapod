@@ -54,6 +54,13 @@ class VoiceConfig:
     #: this key, turns it on -- which is what the Part C smoke uses and what
     #: body protocol v2 will make the only mode.
     drive_turns: bool = False
+    #: Contract v1.1, task 10 Part C.2: accept a `tts` request with
+    #: `driven: true` and speak the run the *Pi* submitted over `/robot`. On by
+    #: default -- the Pi asks for it or it does not happen, and its own
+    #: `TTS_DRIVEN_BY_GATEWAY` flag is the switch that matters. Off here
+    #: refuses the attachment with `tts_unavailable` and restores the v1 flow
+    #: for a robot whose flag was left on.
+    driven_speech: bool = True
     #: Rules 4: `BARGE_IN_ENABLED` True, carried. It can only fire on a socket
     #: that both hears the user and is speaking, which the Pi's two-socket
     #: topology never produces (contract 2.3, ambiguity 11).
@@ -91,6 +98,8 @@ class VoiceConfig:
     tts_sample_rate: int = tts.TTS_SAMPLE_RATE
     tts_first_cut_chars: int = tts.FIRST_CUT_MAX_CHARS
     tts_later_cut_chars: int = tts.LATER_CUT_MAX_CHARS
+    #: Task 10 Part C.2: the first cut's word floor (`tts.FIRST_CUT_MIN_WORDS`).
+    tts_first_min_words: int = tts.FIRST_CUT_MIN_WORDS
 
     @classmethod
     def from_env(cls, env: dict[str, str]) -> VoiceConfig:
@@ -102,6 +111,7 @@ class VoiceConfig:
             host=get("BRAIN_VOICE_HOST") or None,
             token=get("BRAIN_VOICE_TOKEN") or get("BRAIN_TOKEN") or None,
             drive_turns=_flag(get("BRAIN_VOICE_DRIVE_TURNS"), False),
+            driven_speech=_flag(get("BRAIN_VOICE_DRIVEN_SPEECH"), True),
             barge_in=_flag(get("BRAIN_VOICE_BARGE_IN"), True),
             debug_frames=_flag(get("BRAIN_VOICE_DEBUG_FRAMES"), False),
             stt_url=get("BRAIN_VOICE_STT_URL", stt.DEFAULT_STT_URL),
@@ -136,5 +146,8 @@ class VoiceConfig:
             ),
             tts_later_cut_chars=int(
                 get("BRAIN_VOICE_TTS_LATER_CUT_CHARS", tts.LATER_CUT_MAX_CHARS)
+            ),
+            tts_first_min_words=int(
+                get("BRAIN_VOICE_TTS_FIRST_MIN_WORDS", tts.FIRST_CUT_MIN_WORDS)
             ),
         )

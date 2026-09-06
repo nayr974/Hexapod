@@ -18,12 +18,15 @@ import urllib.request
 import pytest
 from brain.context import (
     BLOCK_TOKENS,
+    SYSTEM_CONTEXT_DELIM,
+    SYSTEM_CONTEXT_HEADER,
     TAIL_BUDGET_TOKENS,
     ContextAssembler,
     PrefixAligner,
     TailBlock,
     TurnUsage,
     align_filler,
+    apply_system_context,
     fit_tail,
     load_bootstrap,
     render_now,
@@ -83,7 +86,7 @@ def test_assembly_order_slots_and_user_last():
     assert positions == sorted(positions)
 
     # the empty slots are present, in order, and the user message is last
-    assert ctx.slot_names == ("prelude", "now", "recall", "user")
+    assert ctx.slot_names == ("prelude", "now", "recall", "user", "system_context")
     by_name = {s.name: s for s in ctx.slots}
     assert by_name["prelude"].text == "" and by_name["recall"].text == ""
     assert by_name["now"].text.startswith("## Now")
@@ -139,6 +142,94 @@ def test_tail_truncates_the_oldest_content_first():
     assert by_name["user"].text == "hello there"    # the user's own words are intact
     assert by_name["recall"].text.endswith("\u2026")   # next oldest, trimmed to fit
     assert by_name["now"].text == "## Now\nSunday"      # the clock is the last thing to go
+
+
+# -- the per-turn directive (task 10 Part A.1) -----------------------------
+#: The Pi's own wording, `audio_coordinator.py:_render_directive` in
+#: ~/Repos/RRRobot: the reconciliation directive it attaches on a barge-in,
+#: which is the `system_context` that cost task 09 two live turns (Part D.5).
+BARGE_IN_DIRECTIVE = (
+    "[The user spoke again while you were replying, so your reply was cut off. "
+    "They heard only: \u00abTesting one.\u00bb \u2014 the rest was not heard. "
+    "Earlier in this exchange they said: \u00abwhat did we decide about the kitchen "
+    "light\u00bb. Respond to their latest message, using the earlier ones as context.]"
+)
+NOW = 1_788_600_000.0
+
+
+def test_system_context_is_one_system_message_ending_in_the_delimited_section():
+    """Task 10 Part A.1, from task 09 finding 10: Qwen3's chat template
+    refuses a `system` message that is not first, so the directive joins the
+    leading one -- after the aligned prefix, so no cached block moves."""
+    asm = assembler()
+    asm.align()
+    plain = asm.build("hello", now=NOW)
+    ctx = asm.build("hello", now=NOW, system_context=BARGE_IN_DIRECTIVE)
+
+    assert [m["role"] for m in ctx.messages] == ["system", "user"]
+    system, user = ctx.messages
+    assert system["content"].endswith(SYSTEM_CONTEXT_DELIM + BARGE_IN_DIRECTIVE)
+    assert system["content"].count(SYSTEM_CONTEXT_HEADER) == 1
+
+    # the cached prefix is byte-identical: the section is appended after it
+    assert system["content"].startswith(asm.prefix)
+    assert system["content"][:len(asm.prefix)] == plain.messages[0]["content"]
+
+    # the user message is untouched and never carries the directive
+    assert user["content"] == plain.messages[1]["content"]
+    assert BARGE_IN_DIRECTIVE not in user["content"]
+
+    # charged to the tail budget, not to the prefix
+    assert ctx.prefix_tokens == plain.prefix_tokens
+    assert ctx.tail_tokens == plain.tail_tokens + stub_tokens(BARGE_IN_DIRECTIVE)
+    assert ctx.tail_tokens <= TAIL_BUDGET_TOKENS
+    assert not ctx.truncated
+
+
+def test_an_empty_system_context_changes_nothing():
+    asm = assembler()
+    asm.align()
+    plain = asm.build("hello", now=NOW)
+    for empty in ("", "   \n ", None):
+        ctx = asm.build("hello", now=NOW, system_context=empty or "")
+        assert ctx.messages == plain.messages
+        assert ctx.tail_tokens == plain.tail_tokens
+        assert SYSTEM_CONTEXT_HEADER not in ctx.messages[0]["content"]
+
+
+def test_an_oversized_system_context_is_cut_to_the_tail_budget():
+    """It is a tail slot, so it obeys the 500-token budget like the rest --
+    and it is the first protected slot to give ground: the user's own words
+    outrank a directive about them, and the clock goes last of all."""
+    asm = assembler()
+    asm.align()
+    ctx = asm.build("hello", now=NOW, system_context="[" + " ".join(["directive"] * 900) + "]")
+    assert ctx.tail_tokens <= TAIL_BUDGET_TOKENS
+    assert ctx.truncated == ["system_context"] or "system_context" in ctx.truncated
+    by_name = {s.name: s for s in ctx.slots}
+    assert by_name["user"].text == "hello"                  # the turn survives
+    assert by_name["now"].text.startswith("## Now")         # so does the clock
+    assert by_name["system_context"].text.endswith("\u2026")
+    system = ctx.messages[0]["content"]
+    assert system.startswith(asm.prefix)
+    assert stub_tokens(system) - stub_tokens(asm.prefix) <= TAIL_BUDGET_TOKENS
+
+
+def test_apply_system_context_never_adds_a_second_system_turn():
+    """The assembler-less path (`RunEngine._request_for` with no assembler):
+    there is no system message to merge into, so one is made -- still first,
+    still the only one."""
+    merged = apply_system_context([{"role": "user", "content": "hello"}], "[Body: standing]")
+    assert [m["role"] for m in merged] == ["system", "user"]
+    assert merged[0]["content"] == SYSTEM_CONTEXT_HEADER + "\n[Body: standing]"
+    assert merged[1] == {"role": "user", "content": "hello"}
+
+    messages = [{"role": "system", "content": "prefix"}, {"role": "user", "content": "hi"}]
+    merged = apply_system_context(messages, "  [Body: standing]  ")
+    assert [m["role"] for m in merged] == ["system", "user"]
+    assert merged[0]["content"] == "prefix" + SYSTEM_CONTEXT_DELIM + "[Body: standing]"
+    assert messages[0]["content"] == "prefix", "the caller's messages are not mutated"
+    assert apply_system_context(messages, "") is messages
 
 
 def _filler_words(n: int) -> list[str]:

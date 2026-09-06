@@ -12,9 +12,10 @@ module. What it does, in the contract's own order:
    Here the turn frames follow the socket's session properly; the ambient
    pushes have no producer yet in this slice, so the note stands unchanged.
 2. **Auth.** With no token configured every connection is accepted. With one,
-   the client must present `?token=` or `Authorization: Bearer`; otherwise
-   the server accepts the socket and then closes it with code `4401`, sending
-   no frame (`app.py:197-201,342-345`).
+   the client must present `Authorization: Bearer` (the Pi's only carrier) or
+   `?token=`; otherwise the server accepts the socket and then closes it with
+   code `4401`, sending no frame (`app.py:197-201,342-345`). The comparison is
+   `hmac.compare_digest`, as on the voice socket.
 3. **The converge push**, queued before the pump starts so it precedes
    everything: `mood` (only if enabled and `state.mood` is younger than 35
    minutes), `mute`, `beeps`, `rest` -- in that order, from the `state`
@@ -35,6 +36,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hmac
 import logging
 import time
 from collections.abc import Awaitable, Callable
@@ -203,13 +205,47 @@ def build_app(
 
 
 def _authorized(websocket: WebSocket, token: str | None) -> bool:
-    """Contract 1: `?token=` or `Authorization: Bearer`; no token means open."""
+    """Contract 1: `Authorization: Bearer` or `?token=`; no token means open.
+
+    Both carriers the contract names are accepted, header first: the header is
+    the one the Pi actually sends, and the only one it sends
+    (`brain_bridge.py:107-114`, "token via Authorization header, NOT the URL
+    query string"), so the common case is decided on the first branch. The
+    query form stays for the browser-style client the contract allows and for
+    a hand probe; it is also the only form that can reach a log, which is what
+    `install_token_masking` covers.
+
+    An empty or unset `token` means every connection is accepted -- contract
+    section 1 in as many words, and the deployed state until task 10 Part B.
+    That semantic is unchanged here; only the comparison and the carrier order
+    are (task 10 Part B.3, `bench/10/partB/00-token-carriers.md` section 7):
+
+    * `hmac.compare_digest`, not `==`, matching the voice path
+      (`gateway_voice/server.py:184-197`). Constant time over the value.
+    * header first, query second, also matching the voice path.
+    * the `Bearer ` scheme is now required on the header rather than stripped
+      with `removeprefix`, which was a no-op on a bare token and so accepted
+      `Authorization: <token>` -- a shape the contract does not name.
+
+    The refusal shape is deliberately NOT changed: `/robot` accepts the socket
+    and then closes it 4401 (the caller above), where the voice path refuses
+    before `accept()` and so answers HTTP 403. The cost is real -- a Pi with
+    the wrong token sees a successful handshake, so its backoff resets and it
+    reconnects once a second forever (`00-token-carriers.md` section 4b) --
+    but the shape is the contract's, pinned by
+    `tests/contract/test_body_protocol_v1.py`, and changing it is a contract
+    decision, not a hygiene fix.
+    """
     if not token:
         return True
-    if websocket.query_params.get("token") == token:
-        return True
     header = websocket.headers.get("authorization") or ""
-    return header.removeprefix("Bearer ").strip() == token
+    if header.startswith("Bearer ") and _equal(header[7:].strip(), token):
+        return True
+    return _equal(websocket.query_params.get("token") or "", token)
+
+
+def _equal(a: str, b: str) -> bool:
+    return hmac.compare_digest(a, b)
 
 
 async def dispatch(engine: Any, session_id: str, frame: Any) -> None:

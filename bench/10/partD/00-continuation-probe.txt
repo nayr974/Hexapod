@@ -1,0 +1,351 @@
+# Task 10 Part D: the burst-continuation probe against live Tier A
+{
+  "base_url": "http://127.0.0.1:8000",
+  "model": "tier-a",
+  "nvidia_driver": "580.173.02",
+  "served_model_root": "unsloth/Qwen3.8-27B-NVFP4",
+  "uname": "Linux 6.17.0-1032-nvidia",
+  "when": "2026-09-06T08:35:22+00:00"
+}
+burst_tokens = 40; system prompt = 7671 chars
+
+--- burst 0: request body (messages abbreviated) ---
+{
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "max_tokens": 40,
+  "messages": [
+    {
+      "content": "Rule 1. You are Reachy, a small robot in Ryan's workshop. Yo... [7671 chars]",
+      "role": "system"
+    },
+    {
+      "content": "Tell me, in about two hundred words and in plain sentences, ... [178 chars]",
+      "role": "user"
+    }
+  ],
+  "model": "tier-a",
+  "priority": 100,
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "temperature": 0.0
+}
+--- burst 0: 40 text deltas, joined ---
+'A hexapod robot is a machine with six legs. It looks like a large insect. These robots are built for stability. They move across rough terrain. They do not use wheels. Wheels get'
+--- burst 0: usage ---
+{
+  "cached_tokens": 1568,
+  "completion_tokens": 40,
+  "prompt_tokens": 1974,
+  "total_s": 3.816,
+  "ttft_s": 0.227
+}
+
+--- burst 1: request body (messages abbreviated) ---
+{
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "max_tokens": 40,
+  "messages": [
+    {
+      "content": "Rule 1. You are Reachy, a small robot in Ryan's workshop. Yo... [7671 chars]",
+      "role": "system"
+    },
+    {
+      "content": "Tell me, in about two hundred words and in plain sentences, ... [178 chars]",
+      "role": "user"
+    }
+  ],
+  "model": "tier-a",
+  "priority": 100,
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "temperature": 0.0
+}
+--- burst 1: 40 text deltas, joined ---
+'A hexapod robot is a machine with six legs. It looks like a large insect. These robots are built for stability. They move across rough terrain. They do not use wheels. Wheels get'
+--- burst 1: usage ---
+{
+  "cached_tokens": 1568,
+  "completion_tokens": 40,
+  "prompt_tokens": 1974,
+  "total_s": 3.815,
+  "ttft_s": 0.219
+}
+
+--- burst 1: sentence cut (pacing.cut_at_sentence_end) ---
+{
+  "whole_sentences_so_far": "A hexapod robot is a machine with six legs. It looks like a large insect. These robots are built for stability. They move across rough terrain. They do not use wheels. ",
+  "carried": "Wheels get"
+}
+prefix + carry == the join of every burst so far: True
+
+--- burst 2: request body (messages abbreviated) ---
+{
+  "add_generation_prompt": false,
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "continue_final_message": true,
+  "max_tokens": 40,
+  "messages": [
+    {
+      "content": "Rule 1. You are Reachy, a small robot in Ryan's workshop. Yo... [7671 chars]",
+      "role": "system"
+    },
+    {
+      "content": "Tell me, in about two hundred words and in plain sentences, ... [178 chars]",
+      "role": "user"
+    },
+    {
+      "content": "A hexapod robot is a machine with six legs. It looks like a ... [178 chars]",
+      "role": "assistant"
+    }
+  ],
+  "model": "tier-a",
+  "priority": 100,
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "temperature": 0.0
+}
+--- burst 2: 40 text deltas, joined ---
+' stuck in mud. Legs can step over rocks. The gait is the walking pattern. A common gait is the tripod gait. Three legs touch the ground at once. The other three lift'
+--- burst 2: usage ---
+{
+  "cached_tokens": 1568,
+  "completion_tokens": 40,
+  "prompt_tokens": 2014,
+  "total_s": 3.826,
+  "ttft_s": 0.226
+}
+
+--- burst 2: sentence cut (pacing.cut_at_sentence_end) ---
+{
+  "whole_sentences_so_far": "A hexapod robot is a machine with six legs. It looks like a large insect. These robots are built for stability. They move across rough terrain. They do not use wheels. Wheels get stuck in mud. Legs can step over rocks. The gait is the walking pattern. A common gait is the tripod gait. Three legs touch the ground at once. ",
+  "carried": "The other three lift"
+}
+prefix + carry == the join of every burst so far: True
+
+--- burst 3: request body (messages abbreviated) ---
+{
+  "add_generation_prompt": false,
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "continue_final_message": true,
+  "max_tokens": 40,
+  "messages": [
+    {
+      "content": "Rule 1. You are Reachy, a small robot in Ryan's workshop. Yo... [7671 chars]",
+      "role": "system"
+    },
+    {
+      "content": "Tell me, in about two hundred words and in plain sentences, ... [178 chars]",
+      "role": "user"
+    },
+    {
+      "content": "A hexapod robot is a machine with six legs. It looks like a ... [343 chars]",
+      "role": "assistant"
+    }
+  ],
+  "model": "tier-a",
+  "priority": 100,
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "temperature": 0.0
+}
+--- burst 3: 40 text deltas, joined ---
+' and move. When one set moves, the other stays planted. This keeps the robot balanced. It never tips over. The center of mass stays low. The robot moves smoothly. It does not bounce'
+--- burst 3: usage ---
+{
+  "cached_tokens": 1568,
+  "completion_tokens": 40,
+  "prompt_tokens": 2054,
+  "total_s": 3.831,
+  "ttft_s": 0.243
+}
+
+--- burst 3: sentence cut (pacing.cut_at_sentence_end) ---
+{
+  "whole_sentences_so_far": "A hexapod robot is a machine with six legs. It looks like a large insect. These robots are built for stability. They move across rough terrain. They do not use wheels. Wheels get stuck in mud. Legs can step over rocks. The gait is the walking pattern. A common gait is the tripod gait. Three legs touch the ground at once. The other three lift and move. When one set moves, the other stays planted. This keeps the robot balanced. It never tips over. The center of mass stays low. The robot moves smoothly. ",
+  "carried": "It does not bounce"
+}
+prefix + carry == the join of every burst so far: True
+
+--- burst 4: request body (messages abbreviated) ---
+{
+  "add_generation_prompt": false,
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "continue_final_message": true,
+  "max_tokens": 40,
+  "messages": [
+    {
+      "content": "Rule 1. You are Reachy, a small robot in Ryan's workshop. Yo... [7671 chars]",
+      "role": "system"
+    },
+    {
+      "content": "Tell me, in about two hundred words and in plain sentences, ... [178 chars]",
+      "role": "user"
+    },
+    {
+      "content": "A hexapod robot is a machine with six legs. It looks like a ... [524 chars]",
+      "role": "assistant"
+    }
+  ],
+  "model": "tier-a",
+  "priority": 100,
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "temperature": 0.0
+}
+--- burst 4: 40 text deltas, joined ---
+'. Each leg has joints. The joints bend and extend. Sensors help the robot feel the ground. It adjusts its steps automatically.\n\nWhy six legs? Four legs are common. But four legs are'
+--- burst 4: usage ---
+{
+  "cached_tokens": 1568,
+  "completion_tokens": 40,
+  "prompt_tokens": 2094,
+  "total_s": 3.882,
+  "ttft_s": 0.292
+}
+
+--- burst 4: sentence cut (pacing.cut_at_sentence_end) ---
+{
+  "whole_sentences_so_far": "A hexapod robot is a machine with six legs. It looks like a large insect. These robots are built for stability. They move across rough terrain. They do not use wheels. Wheels get stuck in mud. Legs can step over rocks. The gait is the walking pattern. A common gait is the tripod gait. Three legs touch the ground at once. The other three lift and move. When one set moves, the other stays planted. This keeps the robot balanced. It never tips over. The center of mass stays low. The robot moves smoothly. It does not bounce. Each leg has joints. The joints bend and extend. Sensors help the robot feel the ground. It adjusts its steps automatically.\n\nWhy six legs? Four legs are common. ",
+  "carried": "But four legs are"
+}
+prefix + carry == the join of every burst so far: True
+
+--- burst 5: request body (messages abbreviated) ---
+{
+  "add_generation_prompt": false,
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "continue_final_message": true,
+  "max_tokens": 40,
+  "messages": [
+    {
+      "content": "Rule 1. You are Reachy, a small robot in Ryan's workshop. Yo... [7671 chars]",
+      "role": "system"
+    },
+    {
+      "content": "Tell me, in about two hundred words and in plain sentences, ... [178 chars]",
+      "role": "user"
+    },
+    {
+      "content": "A hexapod robot is a machine with six legs. It looks like a ... [705 chars]",
+      "role": "assistant"
+    }
+  ],
+  "model": "tier-a",
+  "priority": 100,
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "temperature": 0.0
+}
+--- burst 5: 40 text deltas, joined ---
+' less stable. A four-legged robot can tip if it turns sharply. Two legs are very unstable. Humans balance with complex brain control. Robots struggle with this. Six legs offer a big advantage. With'
+--- burst 5: usage ---
+{
+  "cached_tokens": 1568,
+  "completion_tokens": 40,
+  "prompt_tokens": 2134,
+  "total_s": 3.872,
+  "ttft_s": 0.281
+}
+
+--- burst 5: sentence cut (pacing.cut_at_sentence_end) ---
+{
+  "whole_sentences_so_far": "A hexapod robot is a machine with six legs. It looks like a large insect. These robots are built for stability. They move across rough terrain. They do not use wheels. Wheels get stuck in mud. Legs can step over rocks. The gait is the walking pattern. A common gait is the tripod gait. Three legs touch the ground at once. The other three lift and move. When one set moves, the other stays planted. This keeps the robot balanced. It never tips over. The center of mass stays low. The robot moves smoothly. It does not bounce. Each leg has joints. The joints bend and extend. Sensors help the robot feel the ground. It adjusts its steps automatically.\n\nWhy six legs? Four legs are common. But four legs are less stable. A four-legged robot can tip if it turns sharply. Two legs are very unstable. Humans balance with complex brain control. Robots struggle with this. Six legs offer a big advantage. ",
+  "carried": "With"
+}
+prefix + carry == the join of every burst so far: True
+
+--- burst 6: request body (messages abbreviated) ---
+{
+  "add_generation_prompt": false,
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "continue_final_message": true,
+  "max_tokens": 40,
+  "messages": [
+    {
+      "content": "Rule 1. You are Reachy, a small robot in Ryan's workshop. Yo... [7671 chars]",
+      "role": "system"
+    },
+    {
+      "content": "Tell me, in about two hundred words and in plain sentences, ... [178 chars]",
+      "role": "user"
+    },
+    {
+      "content": "A hexapod robot is a machine with six legs. It looks like a ... [902 chars]",
+      "role": "assistant"
+    }
+  ],
+  "model": "tier-a",
+  "priority": 100,
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "temperature": 0.0
+}
+--- burst 6: 40 text deltas, joined ---
+' six legs, the robot always has three points of contact. Three points define a stable plane. The robot cannot fall over easily. It can climb slopes. It can cross gaps. It is robust.'
+--- burst 6: usage ---
+{
+  "cached_tokens": 1568,
+  "completion_tokens": 40,
+  "prompt_tokens": 2174,
+  "total_s": 3.889,
+  "ttft_s": 0.288
+}
+
+--- burst 6: sentence cut (pacing.cut_at_sentence_end) ---
+{
+  "whole_sentences_so_far": "A hexapod robot is a machine with six legs. It looks like a large insect. These robots are built for stability. They move across rough terrain. They do not use wheels. Wheels get stuck in mud. Legs can step over rocks. The gait is the walking pattern. A common gait is the tripod gait. Three legs touch the ground at once. The other three lift and move. When one set moves, the other stays planted. This keeps the robot balanced. It never tips over. The center of mass stays low. The robot moves smoothly. It does not bounce. Each leg has joints. The joints bend and extend. Sensors help the robot feel the ground. It adjusts its steps automatically.\n\nWhy six legs? Four legs are common. But four legs are less stable. A four-legged robot can tip if it turns sharply. Two legs are very unstable. Humans balance with complex brain control. Robots struggle with this. Six legs offer a big advantage. With six legs, the robot always has three points of contact. Three points define a stable plane. The robot cannot fall over easily. It can climb slopes. It can cross gaps. ",
+  "carried": "It is robust."
+}
+prefix + carry == the join of every burst so far: True
+
+
+--- the join of every burst's deltas, which is what the Pi would have heard ---
+'A hexapod robot is a machine with six legs. It looks like a large insect. These robots are built for stability. They move across rough terrain. They do not use wheels. Wheels get stuck in mud. Legs can step over rocks. The gait is the walking pattern. A common gait is the tripod gait. Three legs touch the ground at once. The other three lift and move. When one set moves, the other stays planted. This keeps the robot balanced. It never tips over. The center of mass stays low. The robot moves smoothly. It does not bounce. Each leg has joints. The joints bend and extend. Sensors help the robot feel the ground. It adjusts its steps automatically.\n\nWhy six legs? Four legs are common. But four legs are less stable. A four-legged robot can tip if it turns sharply. Two legs are very unstable. Humans balance with complex brain control. Robots struggle with this. Six legs offer a big advantage. With six legs, the robot always has three points of contact. Three points define a stable plane. The robot cannot fall over easily. It can climb slopes. It can cross gaps. It is robust.'
+
+--- per burst ---
+burst  prompt  cached  uncached  completion  carried
+    1    1974    1568       406          40       10
+    2    2014    1568       446          40       20
+    3    2054    1568       486          40       18
+    4    2094    1568       526          40       17
+    5    2134    1568       566          40        4
+    6    2174    1568       606          40       13
+
+--- verdict ---
+{
+  "bursts": 6,
+  "cached_tokens_burst2_ge_prompt_tokens_burst1": false,
+  "cached_tokens_never_falls": true,
+  "continuation_works": true,
+  "note": "cached_tokens is quantised: this engine reuses the prefix in whole blocks, so a burst re-prefills whatever sits past the last block boundary. See the table above for the real cost.",
+  "uncached_tokens_first_burst": 406,
+  "uncached_tokens_last_burst": 606
+}

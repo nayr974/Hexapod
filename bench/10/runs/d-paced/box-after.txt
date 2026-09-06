@@ -1,0 +1,38 @@
+# Arm 2 (Part D, paced) -- box AFTER
+$ date -u -> 2026-09-06T10:17:36Z
+
+$ systemctl --user is-active brain stt-nemo-speech tier-a-vllm tier-b-vllm tts-qwen3-vc
+active
+active
+active
+active
+active
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       101Gi        10Gi       367Mi        11Gi        20Gi
+Swap:           15Gi       132Ki        15Gi
+
+$ ss -tn | grep -E "18792|18800"
+ESTAB 0      0                                     10.0.0.42:18792            10.0.0.43:46236       
+ESTAB 0      0                                     10.0.0.42:18800            10.0.0.43:39174       
+
+$ pgrep -af "loadgen|gpu_sample|stream_feed|mic_feed|tts_feed"
+256092 /bin/bash -c <agent harness wrapper redacted for the commit: a shell snapshot source line and a cwd temp file> && eval 'cd /home/ryan/Repos/Hexapod; until [ -f bench/10/runs/d-paced/summary.json ]; do sleep 5; done; echo "arm 2 finished $(date -u +%H:%M:%SZ)"; cat bench/10/runs/d-paced/mic_feed.stdout.txt' < /dev/null
+    (the only pgrep match: this session's own wait loop on the harness output, not a load generator -- the point of the check)
+
+$ grep -n "^BRAIN_DECODE_PACING" ~/.config/hexapod/brain.env   (left in the winning position)
+97:BRAIN_DECODE_PACING=off
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp
+MainPID=260027
+NRestarts=0
+ActiveEnterTimestamp=Sun 2026-09-06 10:16:45 UTC
+
+$ nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv
+pid, process_name, used_gpu_memory [MiB]
+4086, VLLM::EngineCore, 55853 MiB
+23407, /usr/libexec/gnome-remote-desktop-daemon, 449 MiB
+42406, VLLM::EngineCore, 20356 MiB
+43533, /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech, 1114 MiB
+202151, python3, 5949 MiB

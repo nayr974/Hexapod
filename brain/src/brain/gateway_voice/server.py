@@ -23,8 +23,14 @@ Contract 1, in order, is the whole of the handshake:
   `AUTH_TOKEN` was unset; `brain/body/server.py` treats an unset token as
   open, and this route follows the brain rather than Cortex so a loopback
   development brain is reachable. Recorded as a difference.
-* after `accept()`, the STT session is opened; failure is
-  `{"type":"error","error":"engine_unavailable",...}` then close `4502`.
+* after `accept()` **the STT session is not opened** -- task 10 Part A.2
+  moved it to the first binary frame, because the Pi's per-reply TTS socket
+  (contract 2.3) is byte-identical to the microphone socket at the handshake
+  and was opening a NeMo-Speech session per reply that nothing read.
+  `VoiceSession.start`'s docstring carries the reasoning and the latency
+  argument. The contract's answer is unchanged and arrives one frame later:
+  `{"type":"error","error":"engine_unavailable",...}` then close `4502`, sent
+  by the session and closed here off `session.close_code`.
 """
 
 from __future__ import annotations
@@ -37,6 +43,8 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from . import protocol
 from .config import VoiceConfig
+from .driven import RunObservers
+from .marks import store_marks_sink
 from .session import VoiceSession
 from .vad import VadVote, load_vad
 
@@ -80,14 +88,31 @@ def mount_voice(
     tts_engine: Any,
     engine: Any = None,
     hub: Any = None,
+    ledger: Any = None,
     default_session_id: str = "reachy",
     vad_factory: Any = None,
     clock: Any = None,
 ) -> None:
-    """Add `config.path` to `app`. Idempotent per app by route path."""
+    """Add `config.path` to `app`. Idempotent per app by route path.
+
+    `ledger` is task 10 Part A.2's sink: one callable taking the `turn_marks`
+    row. Left unset it is taken from the run engine's store -- the run engine
+    is already the store's only other user on this path (`brain/turn/engine.py`
+    writes its own `ledger` rows through it), so the gateway needs no second
+    wiring and `brain/app.py` is unchanged. Pass it explicitly in a test.
+    """
     if any(getattr(route, "path", None) == config.path for route in app.routes):
         return
     build_vad = vad_factory or make_vad_factory(config)
+    #: Contract v1.1: one run watcher per session, shared by every socket on
+    #: it. No hub means nothing to watch, and `driven_speech` off means the
+    #: attachment is refused -- both leave `observers` None and the v1 flow
+    #: untouched (`driven.py` has the why).
+    observers = RunObservers(hub) if (hub is not None and config.driven_speech) else None
+    app.state.voice_observers = observers
+    if ledger is None:
+        store = getattr(engine, "store", None)
+        ledger = store_marks_sink(store) if store is not None else None
     app.state.voice_config = config
     app.state.voice_sessions = set()
 
@@ -99,7 +124,12 @@ def mount_voice(
         await websocket.accept()
         params = websocket.query_params
         session_id = params.get("session") or default_session_id
-        drive = _drive_flag(params.get("drive"), config.drive_turns)
+        drive = _query_flag(params.get("drive"), config.drive_turns)
+        # Task 10: `?speak=0` submits the turn without speaking it, so a
+        # measurement harness driving turns does not become a second speaker
+        # beside the Pi's driven socket. Default `1`: the flag off is the
+        # behaviour that shipped.
+        speak = _query_flag(params.get("speak"), True)
         session = VoiceSession(
             send_json=websocket.send_json,
             send_bytes=websocket.send_bytes,
@@ -108,25 +138,27 @@ def mount_voice(
             tts_engine=tts_engine,
             engine=engine,
             hub=hub,
+            ledger=ledger,
+            observers=observers,
             session_id=session_id,
             drive=drive,
+            speak=speak,
             clock=clock,
             vad=build_vad(),
         )
         app.state.voice_sessions.add(session)
         log.info(
-            "voice: socket open on session %s (drive=%s, vad=%s)",
+            "voice: socket open on session %s (drive=%s, speak=%s, driven_ok=%s, vad=%s)",
             session_id,
             drive,
+            speak,
+            observers is not None,
             session.endpointer.vad is not None,
         )
         try:
             await session.start()
-        except Exception as exc:  # noqa: BLE001 - contract 1 and 3.1
-            log.warning("voice: STT engine not reachable: %s", exc)
-            await session.send_error(
-                protocol.ERROR_ENGINE_UNAVAILABLE, "STT engine not reachable"
-            )
+        except Exception as exc:  # noqa: BLE001 - nothing here dials an engine
+            log.warning("voice: session start failed: %s", exc)
             app.state.voice_sessions.discard(session)
             await session.aclose()
             await websocket.close(code=protocol.ENGINE_UNAVAILABLE_CLOSE_CODE)
@@ -139,6 +171,11 @@ def mount_voice(
                     break
                 if message.get("bytes") is not None:
                     await session.on_binary(message["bytes"])
+                    if session.close_code is not None:
+                        # Contract 3.1, one frame later: the lazy STT open
+                        # failed, the error frame is already out.
+                        await websocket.close(code=session.close_code)
+                        break
                     continue
                 text = message.get("text")
                 if text is None:
@@ -177,7 +214,9 @@ def _equal(a: str, b: str) -> bool:
     return hmac.compare_digest(a, b)
 
 
-def _drive_flag(value: str | None, default: bool) -> bool:
+def _query_flag(value: str | None, default: bool) -> bool:
+    """`?drive=` and `?speak=`: absent is the default, and only the four
+    spellings of false (plus an empty value) are false."""
     if value is None:
         return default
     return value.strip().lower() not in ("0", "false", "off", "no", "")

@@ -430,6 +430,12 @@ def _body(cfg: TierConfig, req: Any, *, stream: bool) -> dict[str, Any]:
         body["temperature"] = req.temperature
     if req.stop:
         body["stop"] = list(req.stop)
+    if getattr(req, "continue_final_message", False):
+        # Task 10 Part D: the last message is an assistant turn to be
+        # continued, not answered. vLLM refuses the pair unless the generation
+        # prompt is off, so the two travel together.
+        body["continue_final_message"] = True
+        body["add_generation_prompt"] = False
     if getattr(req, "tools", None):
         body["tools"] = list(req.tools)
     if stream:

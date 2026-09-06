@@ -13,6 +13,8 @@ Layout:
 * `turns.py`    `Turn` (a submitted utterance) and `Run` (one live run)
 * `gate.py`     the `Gate` protocol and this slice's admit-everything stub
 * `clock.py`    `Clock`, the loop's clock, and the manual one the tests drive
+* `pacing.py`   task 10 Part D: the `decode_pacing` knobs, `SpeechProgress`
+                (the unspoken text buffer) and the burst's sentence cut
 * `engine.py`   `RunEngine`: submit, abort, the single emit chokepoint,
                 the depth-1 queue, the age cap, the watchdog, the store writes
 """
@@ -28,6 +30,13 @@ from .engine import (
     RunEngine,
 )
 from .gate import AdmitEveryTurn, DropEveryTurn, Gate, GateDecision
+from .pacing import (
+    PROGRESS,
+    PacingConfig,
+    SpeechProgress,
+    SpeechProgressRegistry,
+    cut_at_sentence_end,
+)
 from .states import (
     DEFAULT_PRIORITY,
     PRIORITY,
@@ -42,6 +51,7 @@ __all__ = [
     "COALESCE_MAX_CHARS",
     "DEFAULT_PRIORITY",
     "PRIORITY",
+    "PROGRESS",
     "QUEUE_AGE_CAP_S",
     "STALL_TIMEOUT_S",
     "TERMINAL",
@@ -54,11 +64,15 @@ __all__ = [
     "GateDecision",
     "LoopClock",
     "ManualClock",
+    "PacingConfig",
     "Run",
     "RunEngine",
     "RunState",
+    "SpeechProgress",
+    "SpeechProgressRegistry",
     "TimerHandle",
     "Turn",
+    "cut_at_sentence_end",
     "new_run_id",
     "priority_of",
 ]

@@ -1,0 +1,204 @@
+# Task 10 Part D: the burst-continuation probe against live Tier A
+{
+  "base_url": "http://127.0.0.1:8000",
+  "model": "tier-a",
+  "nvidia_driver": "580.173.02",
+  "served_model_root": "unsloth/Qwen3.8-27B-NVFP4",
+  "uname": "Linux 6.17.0-1032-nvidia",
+  "when": "2026-09-06T08:50:18+00:00"
+}
+burst_tokens = 40; system prompt = 15372 chars
+
+--- burst 0: request body (messages abbreviated) ---
+{
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "max_tokens": 40,
+  "messages": [
+    {
+      "content": "Rule 1. You are Reachy, a small robot in Ryan's workshop. Yo... [15372 chars]",
+      "role": "system"
+    },
+    {
+      "content": "Tell me, in about two hundred words and in plain sentences, ... [178 chars]",
+      "role": "user"
+    }
+  ],
+  "model": "tier-a",
+  "priority": 100,
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "temperature": 0.0
+}
+--- burst 0: 40 text deltas, joined ---
+'A hexapod robot is a machine with six legs. It moves like an insect. The body sits above the ground. Six legs support the weight. Each leg has joints. These joints allow bending'
+--- burst 0: usage ---
+{
+  "cached_tokens": 1568,
+  "completion_tokens": 40,
+  "prompt_tokens": 3915,
+  "total_s": 4.613,
+  "ttft_s": 1.015
+}
+
+--- burst 1: request body (messages abbreviated) ---
+{
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "max_tokens": 40,
+  "messages": [
+    {
+      "content": "Rule 1. You are Reachy, a small robot in Ryan's workshop. Yo... [15372 chars]",
+      "role": "system"
+    },
+    {
+      "content": "Tell me, in about two hundred words and in plain sentences, ... [178 chars]",
+      "role": "user"
+    }
+  ],
+  "model": "tier-a",
+  "priority": 100,
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "temperature": 0.0
+}
+--- burst 1: 40 text deltas, joined ---
+'A hexapod robot is a machine with six legs. It moves like an insect. The body sits above the ground. Six legs support the weight. Each leg has joints. These joints allow bending'
+--- burst 1: usage ---
+{
+  "cached_tokens": 3136,
+  "completion_tokens": 40,
+  "prompt_tokens": 3915,
+  "total_s": 3.97,
+  "ttft_s": 0.359
+}
+
+--- burst 1: sentence cut (pacing.cut_at_sentence_end) ---
+{
+  "whole_sentences_so_far": "A hexapod robot is a machine with six legs. It moves like an insect. The body sits above the ground. Six legs support the weight. Each leg has joints. ",
+  "carried": "These joints allow bending"
+}
+prefix + carry == the join of every burst so far: True
+
+--- burst 2: request body (messages abbreviated) ---
+{
+  "add_generation_prompt": false,
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "continue_final_message": true,
+  "max_tokens": 40,
+  "messages": [
+    {
+      "content": "Rule 1. You are Reachy, a small robot in Ryan's workshop. Yo... [15372 chars]",
+      "role": "system"
+    },
+    {
+      "content": "Tell me, in about two hundred words and in plain sentences, ... [178 chars]",
+      "role": "user"
+    },
+    {
+      "content": "A hexapod robot is a machine with six legs. It moves like an... [177 chars]",
+      "role": "assistant"
+    }
+  ],
+  "model": "tier-a",
+  "priority": 100,
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "temperature": 0.0
+}
+--- burst 2: 40 text deltas, joined ---
+' and reaching. The robot uses these legs to walk.\n\nThe gait is how it moves. A common gait is the tripod gait. Three legs are on the ground. The other three'
+--- burst 2: usage ---
+{
+  "cached_tokens": 3136,
+  "completion_tokens": 40,
+  "prompt_tokens": 3955,
+  "total_s": 3.977,
+  "ttft_s": 0.376
+}
+
+--- burst 2: sentence cut (pacing.cut_at_sentence_end) ---
+{
+  "whole_sentences_so_far": "A hexapod robot is a machine with six legs. It moves like an insect. The body sits above the ground. Six legs support the weight. Each leg has joints. These joints allow bending and reaching. The robot uses these legs to walk.\n\nThe gait is how it moves. A common gait is the tripod gait. Three legs are on the ground. ",
+  "carried": "The other three"
+}
+prefix + carry == the join of every burst so far: True
+
+--- burst 3: request body (messages abbreviated) ---
+{
+  "add_generation_prompt": false,
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "continue_final_message": true,
+  "max_tokens": 40,
+  "messages": [
+    {
+      "content": "Rule 1. You are Reachy, a small robot in Ryan's workshop. Yo... [15372 chars]",
+      "role": "system"
+    },
+    {
+      "content": "Tell me, in about two hundred words and in plain sentences, ... [178 chars]",
+      "role": "user"
+    },
+    {
+      "content": "A hexapod robot is a machine with six legs. It moves like an... [333 chars]",
+      "role": "assistant"
+    }
+  ],
+  "model": "tier-a",
+  "priority": 100,
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "temperature": 0.0
+}
+--- burst 3: 40 text deltas, joined ---
+' are in the air. The robot lifts one set of legs. It moves them forward. Then it puts them down. The other set lifts and moves. This happens in a cycle. The robot always'
+--- burst 3: usage ---
+{
+  "cached_tokens": 3136,
+  "completion_tokens": 40,
+  "prompt_tokens": 3995,
+  "total_s": 3.988,
+  "ttft_s": 0.384
+}
+
+--- burst 3: sentence cut (pacing.cut_at_sentence_end) ---
+{
+  "whole_sentences_so_far": "A hexapod robot is a machine with six legs. It moves like an insect. The body sits above the ground. Six legs support the weight. Each leg has joints. These joints allow bending and reaching. The robot uses these legs to walk.\n\nThe gait is how it moves. A common gait is the tripod gait. Three legs are on the ground. The other three are in the air. The robot lifts one set of legs. It moves them forward. Then it puts them down. The other set lifts and moves. This happens in a cycle. ",
+  "carried": "The robot always"
+}
+prefix + carry == the join of every burst so far: True
+
+
+--- the join of every burst's deltas, which is what the Pi would have heard ---
+'A hexapod robot is a machine with six legs. It moves like an insect. The body sits above the ground. Six legs support the weight. Each leg has joints. These joints allow bending and reaching. The robot uses these legs to walk.\n\nThe gait is how it moves. A common gait is the tripod gait. Three legs are on the ground. The other three are in the air. The robot lifts one set of legs. It moves them forward. Then it puts them down. The other set lifts and moves. This happens in a cycle. The robot always'
+
+--- per burst ---
+burst  prompt  cached  uncached  completion  carried
+    1    3915    3136       779          40       26
+    2    3955    3136       819          40       15
+    3    3995    3136       859          40       16
+
+--- verdict ---
+{
+  "bursts": 3,
+  "cached_tokens_burst2_ge_prompt_tokens_burst1": false,
+  "cached_tokens_never_falls": true,
+  "continuation_works": true,
+  "note": "cached_tokens is quantised: this engine reuses the prefix in whole blocks, so a burst re-prefills whatever sits past the last block boundary. See the table above for the real cost.",
+  "uncached_tokens_first_burst": 779,
+  "uncached_tokens_last_burst": 859
+}

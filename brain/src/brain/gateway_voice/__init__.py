@@ -21,6 +21,10 @@ Layout, and where each half of the specification lands:
                  interface
 * `tts.py`       the task 06 container's streaming PCM, the clause cutter and
                  the text shaping
+* `marks.py`     task 10 Part A.2: the per-turn `ledger` row the session's
+                 marks become, and the store sink that writes it
+* `driven.py`    contract v1.1: the per-session run watcher a driven socket
+                 attaches to, so the gateway can speak a run the Pi submitted
 * `session.py`   one socket: the two roles, the accounting, and the wiring of
                  a `final` into the run engine
 * `server.py`    the route, mounted on the app that serves `/robot`
@@ -34,6 +38,14 @@ here: `REWRITE-PLAN.md` 6.1 gives it to the brain, and it lives at
 from __future__ import annotations
 
 from .config import VoiceConfig
+from .driven import RunObserver, RunObservers
+from .marks import (
+    LEDGER_SOURCE,
+    MARK_NAMES,
+    TURN_MARKS_EVENT,
+    build_turn_marks_row,
+    store_marks_sink,
+)
 from .protocol import (
     ENGINE_UNAVAILABLE_CLOSE_CODE,
     ERROR_CODES,
@@ -47,7 +59,14 @@ from .protocol import (
 from .server import make_vad_factory, mount_voice
 from .session import VoiceSession
 from .stt import NemoSpeechWsEngine, SttEngine, SttEvent, SttStream, StubSttEngine
-from .tts import ClauseCutter, Qwen3TtsEngine, StubTtsEngine, TtsEngine, TtsError
+from .tts import (
+    FIRST_CUT_MIN_WORDS,
+    ClauseCutter,
+    Qwen3TtsEngine,
+    StubTtsEngine,
+    TtsEngine,
+    TtsError,
+)
 from .turn_end import (
     COMMIT_TIMEOUT_S,
     EOU_GRACE_S,
@@ -64,11 +83,15 @@ from .vad import ScriptedVad, SileroVad, VadEvent, VadVote, load_vad
 
 __all__ = [
     "COMMIT_TIMEOUT_S",
+    "FIRST_CUT_MIN_WORDS",
     "ENGINE_UNAVAILABLE_CLOSE_CODE",
     "EOU_GRACE_S",
     "ERROR_CODES",
+    "LEDGER_SOURCE",
+    "MARK_NAMES",
     "STT_SAMPLE_RATE",
     "TTS_SAMPLE_RATE",
+    "TURN_MARKS_EVENT",
     "TURN_MAX_PARTIAL_STALL_S",
     "TURN_MAX_SILENCE_S",
     "TURN_MAX_SPEECH_S",
@@ -81,6 +104,8 @@ __all__ = [
     "NoHallucinationFilter",
     "NoLearnedEou",
     "Qwen3TtsEngine",
+    "RunObserver",
+    "RunObservers",
     "ScriptedVad",
     "SileroVad",
     "SttEngine",
@@ -95,9 +120,11 @@ __all__ = [
     "VadVote",
     "VoiceConfig",
     "VoiceSession",
+    "build_turn_marks_row",
     "load_vad",
     "validate_in",
     "validate_out",
     "make_vad_factory",
+    "store_marks_sink",
     "mount_voice",
 ]

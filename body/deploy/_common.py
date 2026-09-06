@@ -35,6 +35,14 @@ HISTORY_DIR = ENV_DIR / "history"          # <UTC>-pull.env / <UTC>-deploy.env
 WHEELS_DIR = ENV_DIR / "wheels"            # last two deployed wheels
 MERGED_ENV = ENV_DIR / "merged.env"        # last merge, gitignored
 
+#: Where an `@secret:NAME` reference in overrides.env is resolved from
+#: (task 10 Part B.1). Outside the repository, 0600, never printed. Override
+#: with $HEXAPOD_SECRETS_FILE; the tests use that rather than $HOME.
+SECRETS_FILE = Path(os.environ.get(
+    "HEXAPOD_SECRETS_FILE",
+    str(Path.home() / ".config" / "hexapod" / "robot-secrets.env"),
+))
+
 #: RRRobot's Pi package. Override with $RRROBOT_ROOT.
 _DEFAULT_RRROBOT = Path.home() / "Repos" / "RRRobot" / "robot"
 RRROBOT_ROOT = Path(os.environ.get("RRROBOT_ROOT", str(_DEFAULT_RRROBOT)))
@@ -59,6 +67,9 @@ SECRET_RE = re.compile(r"KEY|TOKEN|SECRET|PASSWORD")
 #: name, which is exactly how .env.sample documents an unset optional key
 #: (`#CORTEX_AUTH_TOKEN=`) and never how it writes prose (`# Copy to ...`).
 KEY_RE = re.compile(r"^(?P<hash>#?)(?P<key>[A-Za-z_][A-Za-z0-9_]*)\s*=(?P<value>.*)$")
+#: A whole-value reference into SECRETS_FILE, and only that shape: anchored at
+#: both ends, so a value that merely starts with `@` is data, not a reference.
+SECRET_REF_RE = re.compile(r"^@secret:(?P<name>[A-Za-z_][A-Za-z0-9_]*)$")
 
 
 def utc_stamp() -> str:
@@ -84,6 +95,48 @@ def mask(key: str, value: str) -> str:
     if is_secret(key):
         return f"<masked:{len(value)} chars>" if value else "<masked:empty>"
     return value
+
+
+#: A `?token=...` / `&api_key=...` query parameter, and a `KEY=value` or
+#: `"key": "value"` assignment whose NAME matches the secret rule. Task 10
+#: Part A.4 needs these: the daemon's `current-app-status.error` field is a
+#: raw stderr tail and the Pi logs its cortex URL with the token in the query
+#: string (`bench/09/partD/05-rollback.txt` masking header), so any of it that
+#: a deploy tool prints has to be masked on the way out.
+_SECRETISH = r"[A-Za-z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)[A-Za-z0-9_]*"
+#: The `(?!<masked:)` guard on every value group keeps the three passes from
+#: masking each other's output ("<masked:10" is not a secret).
+_NOT_ALREADY = r"(?!<masked:)"
+_QUERY_SECRET_RE = re.compile(
+    rf"(?i)([?&]{_SECRETISH}=){_NOT_ALREADY}([^&\s\"'<>,;)]+)")
+_ASSIGN_SECRET_RE = re.compile(
+    rf"(?i)\b({_SECRETISH})(\s*[=:]\s*\"?){_NOT_ALREADY}([^\s,;\"'<>}}\])]+)")
+_BEARER_RE = re.compile(rf"(?i)\b(Bearer\s+){_NOT_ALREADY}([A-Za-z0-9._~+/=-]{{4,}})")
+
+
+def mask_text(text: str) -> str:
+    """Mask every secret-looking value inside a free-text blob.
+
+    `mask()` masks one value whose key you already know. This is for the other
+    case: a JSON body, a log tail, an exception string -- text the tools did
+    not compose and must still be able to print. It masks by NAME, exactly
+    like `mask()`: `?token=abc` -> `?token=<masked:3 chars>`. Over-masking a
+    path costs nothing; the rule stays literal for the reason the module
+    docstring gives.
+    """
+    if not text:
+        return text
+
+    def _q(m: re.Match[str]) -> str:
+        return f"{m.group(1)}<masked:{len(m.group(2))} chars>"
+
+    def _a(m: re.Match[str]) -> str:
+        return f"{m.group(1)}{m.group(2)}<masked:{len(m.group(3))} chars>"
+
+    text = _QUERY_SECRET_RE.sub(_q, text)
+    text = _ASSIGN_SECRET_RE.sub(_a, text)
+    text = _BEARER_RE.sub(_q, text)
+    return text
 
 
 def split_value(raw: str) -> tuple[str, str]:
@@ -116,6 +169,89 @@ def parse_env(text: str) -> dict[str, str]:
         if m and not m.group("hash"):
             out[m.group("key")] = split_value(m.group("value"))[0]
     return out
+
+
+def check_no_literal_secrets(overrides: dict[str, str], *,
+                             source: str = "overrides.env") -> None:
+    """Enforce overrides.env's own first line: "it never holds a secret".
+
+    Every key that `mask()` would hide -- KEY|TOKEN|SECRET|PASSWORD -- must be
+    either empty or an `@secret:NAME` reference. A literal value there would be
+    a secret in a tracked file, which is the one thing this directory promises
+    not to do; the promise was prose until task 10 Part B.1 made it a check.
+    """
+    bad = sorted(
+        key for key, value in overrides.items()
+        if is_secret(key) and value and not SECRET_REF_RE.match(value)
+    )
+    if bad:
+        die(f"{source} holds a literal value for a secret-looking key: "
+            f"{', '.join(bad)}.\n"
+            f"  {source} is TRACKED. Put the value in {SECRETS_FILE} (0600)\n"
+            f"  and write `KEY=@secret:KEY` here instead.")
+
+
+def read_secrets(path: Path | None = None) -> dict[str, str]:
+    """Parse the local secrets file, refusing it if anyone else can read it.
+
+    Not a soft failure anywhere: a missing file, or a group/other-readable one,
+    stops the deploy. Silently merging an empty token is the exact failure
+    task 10 Part B exists to close.
+    """
+    path = SECRETS_FILE if path is None else path
+    if not path.is_file():
+        die(f"no secrets file at {path}.\n"
+            f"  body/env/overrides.env references it with `@secret:NAME`.\n"
+            f"  Create it (mode 600) with one `NAME=value` line per reference.")
+    mode = path.stat().st_mode & 0o777
+    if mode & 0o077:
+        die(f"{path} is mode {mode:04o}; it must not be readable by group or "
+            f"other. Run: chmod 600 {path}")
+    return parse_env(path.read_text(encoding="utf-8"))
+
+
+def resolve_secret_refs(overrides: dict[str, str], *,
+                        path: Path | None = None,
+                        source: str = "overrides.env") -> dict[str, str]:
+    """`@secret:NAME` -> the value of NAME in the local secrets file.
+
+    Applied to the overrides dict BEFORE `merge_overrides` sees it, so the
+    merge stays value-in / value-out and its behaviour is unchanged. The
+    resolved value is never printed: every key that can carry a reference
+    matches SECRET_RE, so `mask()` and `diff_env()` already hide it -- and
+    `tests/deploy/test_secret_refs.py` asserts that rather than trusting the
+    regex.
+
+    A reference that names a key the secrets file does not define, or defines
+    empty, is a hard `die()`.
+    """
+    refs = {key: m.group("name")
+            for key, value in overrides.items()
+            if (m := SECRET_REF_RE.match(value))}
+    if not refs:
+        return dict(overrides)
+    secrets = read_secrets(path)
+    where = SECRETS_FILE if path is None else path
+    resolved = dict(overrides)
+    for key, name in sorted(refs.items()):
+        if name not in secrets:
+            die(f"{source} references @secret:{name} for {key}, but {where}\n"
+                f"  defines no {name}. (It sets: "
+                f"{', '.join(sorted(secrets)) or 'nothing'}.)")
+        if not secrets[name]:
+            die(f"{where} defines {name} as empty, and {source} references it "
+                f"for {key}.\n  An empty secret would be deployed as no "
+                f"credential at all; refusing.")
+        resolved[key] = secrets[name]
+    return resolved
+
+
+def load_overrides(text: str, *, path: Path | None = None,
+                   source: str = "overrides.env") -> dict[str, str]:
+    """Parse overrides.env, enforce the no-literal-secrets guard, resolve refs."""
+    overrides = parse_env(text)
+    check_no_literal_secrets(overrides, source=source)
+    return resolve_secret_refs(overrides, path=path, source=source)
 
 
 def documented_keys(text: str) -> set[str]:

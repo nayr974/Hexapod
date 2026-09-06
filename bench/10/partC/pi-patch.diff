@@ -1,0 +1,182 @@
+diff --git a/robot/.env.sample b/robot/.env.sample
+index 277d73d..9b49b26 100644
+--- a/robot/.env.sample
++++ b/robot/.env.sample
+@@ -15,6 +15,9 @@
+ CORTEX_WS_URL=ws://10.0.0.26:18800/v1/realtime
+ # Shared bearer token (empty = no auth header).
+ #CORTEX_AUTH_TOKEN=
++# Play-only TTS: the gateway cuts + synthesizes the whole reply and the robot only plays it
++# (voice-protocol v1.1 section 10). Needs a gateway with driven speech enabled. Default off.
++#TTS_DRIVEN_BY_GATEWAY=false
+ # Cortex is mandatory; these default on and remain only as bring-up kill-flags.
+ #USE_CORTEX_STT=true
+ #USE_CORTEX_TTS=true
+diff --git a/robot/src/rrrobot/audio_subprocess.py b/robot/src/rrrobot/audio_subprocess.py
+index 4dbb0dc..6cd60e8 100644
+--- a/robot/src/rrrobot/audio_subprocess.py
++++ b/robot/src/rrrobot/audio_subprocess.py
+@@ -626,6 +626,11 @@ class _StreamingSpeakSession:
+             self._session = self._claim_prewarmed_fn(self)
+         if self._session is None:
+             self._session = self._ws_client.open_session(is_active=self.is_active)
++        if self._session.driven:
++            # Play-only: send_text/flush_sentence are no-ops, so nothing else would ever open the
++            # socket — and the one {tts,driven:true} has to reach the gateway near the head of the
++            # reply. (The gateway hands a late attach the text it missed, but not for free.)
++            await self._session._ensure_open()
+         self._audio_task = asyncio.create_task(
+             self._drain_audio_loop(self._session),
+             name=f"tts-ws-drain-{self.sequence_id[:8]}",
+@@ -1538,6 +1543,7 @@ class _AudioSubprocess:
+             base_ws_url=config.CORTEX_WS_URL,
+             token=config.CORTEX_AUTH_TOKEN,
+             sample_rate=SAMPLE_RATE,
++            driven=config.TTS_DRIVEN_BY_GATEWAY,
+         )
+         await asyncio.gather(self._scribe.start(), self._tts_ws.start())
+         logger.info("TTS via cortex -> %s", config.CORTEX_WS_URL)
+diff --git a/robot/src/rrrobot/config.py b/robot/src/rrrobot/config.py
+index 7e0a024..4ec1637 100644
+--- a/robot/src/rrrobot/config.py
++++ b/robot/src/rrrobot/config.py
+@@ -35,6 +35,13 @@ class Config:
+     # `emotion:<tag>:<register>` key; cortex's TTS adapter maps it to a Fish s2-pro inline [tag]
+     # prepended to the clause text (cortex/engines/streaming_tts.py). Default ON. Rollout/rollback gate.
+     TTS_INSTRUCTIONS_ENABLED: bool = field(default_factory=lambda: os.getenv("TTS_INSTRUCTIONS_ENABLED", "true").lower() == "true")
++    # Play-only TTS (voice-protocol v1.1 §10). ON: the robot sends ONE {"type":"tts","driven":true}
++    # per reply and no text; the gateway cuts the reply at the first clause, synthesizes it and
++    # streams one audio.start / PCM / audio.end for the whole thing. OFF (default): today's v1
++    # behaviour — the robot chunks the reply itself and sends one {tts,text} per clause. The flag is
++    # the rollback: false restores v1 byte for byte. Requires a gateway with BRAIN_VOICE_DRIVEN_SPEECH
++    # on; an older one answers {"error":"tts_unavailable"} and the reply is silent.
++    TTS_DRIVEN_BY_GATEWAY: bool = field(default_factory=lambda: os.getenv("TTS_DRIVEN_BY_GATEWAY", "false").lower() == "true")
+     # Local VAD (Silero ONNX, shipped via fastrtc[vad]). Mirrors the OpenAI
+     # Realtime server-VAD knobs so tuning intuition carries over.
+     VAD_THRESHOLD: float = field(default_factory=lambda: float(os.getenv("VAD_THRESHOLD", "0.4")))
+diff --git a/robot/src/rrrobot/voice/cortex_client.py b/robot/src/rrrobot/voice/cortex_client.py
+index db07e77..432ea7c 100644
+--- a/robot/src/rrrobot/voice/cortex_client.py
++++ b/robot/src/rrrobot/voice/cortex_client.py
+@@ -61,6 +61,10 @@ logger = logging.getLogger(__name__)
+ # would block until the server idle-closes (~20s). After end is signalled, this many seconds with NO
+ # new audio forces the stream to finish.
+ _END_IDLE_GRACE_S = 3.0
++# Driven mode (voice-protocol v1.1 §10): ONE audio.end for the whole reply, so after send_end()
++# the backstop has to outlast a gap in RECEPTION (a TTS-engine stall mid-reply), not just a dropped
++# end frame. 3 s is the v1 per-clause figure and is too tight for a whole-reply stream.
++_END_IDLE_GRACE_DRIVEN_S = 10.0
+ _SENTENCE_ENDERS = ".!?"
+ 
+ 
+@@ -293,7 +297,7 @@ class CortexTtsSession:
+     """
+ 
+     def __init__(self, base_ws_url: str, token: str, target_sample_rate: int,
+-                 is_active: Callable[[], bool]) -> None:
++                 is_active: Callable[[], bool], driven: bool = False) -> None:
+         self._url, self._headers = _realtime_url(base_ws_url, token)
+         self._target_sr = target_sample_rate
+         self._is_active = is_active
+@@ -312,6 +316,10 @@ class CortexTtsSession:
+         self._ends_seen = 0        # audio.end markers received (cortex emits one per clause)
+         self._last_audio_t = 0.0   # monotonic time of the last audio frame/end (end-of-stream watchdog)
+         self._end_watchdog: Optional[asyncio.Task] = None
++        # Play-only mode (TTS_DRIVEN_BY_GATEWAY, voice-protocol v1.1 §10): the gateway cuts and
++        # synthesizes the whole reply; this client sends ONE {tts,driven:true} and no text at all.
++        self._driven = bool(driven)
++        self._driven_sent = False
+ 
+     # --- properties carried over from the former TTSWebSocketSession -------
+     @property
+@@ -322,12 +330,18 @@ class CortexTtsSession:
+     def chars_sent(self) -> int:
+         return self._session_chars_sent
+ 
++    @property
++    def driven(self) -> bool:
++        return self._driven
++
+     @property
+     def is_open(self) -> bool:
+         return self._ws is not None and not self._closed
+ 
+     # --- text in (clause-chunked, identical policy to the EL WS client) ----
+     async def send_text(self, text: str, instructions: str = "") -> None:
++        if self._driven:
++            return  # the gateway takes the text from the run; nothing goes up this socket
+         if self._closed or not text:
+             return
+         await self._ensure_open()
+@@ -373,6 +387,8 @@ class CortexTtsSession:
+             self._pending_text = self._pending_text[cut + 1:]
+ 
+     async def flush_sentence(self) -> None:
++        if self._driven:
++            return
+         if self._closed or not self._pending_text:
+             return
+         if not ends_on_sentence_terminator(self._pending_text):
+@@ -390,7 +406,7 @@ class CortexTtsSession:
+         await self._ensure_open()
+         if self._ws is None:
+             return
+-        if self._pending_text:
++        if self._pending_text and not self._driven:
+             await self._send_frame(self._pending_text)
+             self._session_chars_sent += len(self._pending_text)
+             self._pending_text = ""
+@@ -414,13 +430,14 @@ class CortexTtsSession:
+         """Force the stream to finish if no audio arrives for `_END_IDLE_GRACE_S` after end was
+         signalled — the backstop for a dropped/coalesced audio.end that would otherwise wedge
+         `audio_chunks()` until the server idle-closes."""
++        grace = _END_IDLE_GRACE_DRIVEN_S if self._driven else _END_IDLE_GRACE_S
+         try:
+             while not self._closed:
+-                await asyncio.sleep(_END_IDLE_GRACE_S / 2)
++                await asyncio.sleep(grace / 2)
+                 if self._ends_seen >= self._frames_sent:
+                     return  # balanced — the reader finishes (or already did)
+                 idle = time.monotonic() - self._last_audio_t
+-                if idle >= _END_IDLE_GRACE_S:
++                if idle >= grace:
+                     logger.warning(
+                         "cortex tts: forcing end after %.1fs idle (%d/%d clause-ends in) — "
+                         "dropped audio.end?", idle, self._ends_seen, self._frames_sent)
+@@ -512,6 +529,15 @@ class CortexTtsSession:
+                 self._audio_q.put_nowait(None)
+                 return
+             self._reader_task = asyncio.create_task(self._read_loop(), name="cortex-tts-reader")
++            if self._driven and not self._driven_sent:
++                # Exactly one request for the WHOLE reply, and it must be counted: send_end() with
++                # _frames_sent == 0 fires the end sentinel before any audio arrives. One
++                # {tts,driven} + one audio.end balances _ends_seen >= _frames_sent at the right
++                # moment, with the accounting below untouched (v1.1 §10.3).
++                self._driven_sent = True
++                logger.info("cortex tts: driven request (gateway drives the whole reply)")
++                await self._ws.send(json.dumps({"type": "tts", "driven": True}))
++                self._frames_sent += 1
+ 
+     async def _read_loop(self) -> None:
+         assert self._ws is not None
+@@ -577,10 +603,12 @@ class CortexWebSocketTTSClient:
+     """Factory for CortexTtsSession. (Public API carried over from the former
+     ElevenLabsWebSocketTTSClient, REMOVED 2026-06 with the voice-id stack.)"""
+ 
+-    def __init__(self, base_ws_url: str, token: str, sample_rate: int = 16000) -> None:
++    def __init__(self, base_ws_url: str, token: str, sample_rate: int = 16000,
++                 driven: bool = False) -> None:
+         self._base_ws_url = base_ws_url
+         self._token = token
+         self.sample_rate = sample_rate
++        self._driven = bool(driven)
+ 
+     async def start(self) -> None:
+         return None
+@@ -589,4 +617,5 @@ class CortexWebSocketTTSClient:
+         return None
+ 
+     def open_session(self, is_active: Callable[[], bool] = lambda: True) -> CortexTtsSession:
+-        return CortexTtsSession(self._base_ws_url, self._token, self.sample_rate, is_active)
++        return CortexTtsSession(self._base_ws_url, self._token, self.sample_rate, is_active,
++                                driven=self._driven)

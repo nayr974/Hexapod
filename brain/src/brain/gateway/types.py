@@ -133,6 +133,14 @@ class TurnRequest(_Header):
     # when None, so the contract's shape is unchanged for callers that ignore
     # it. Recorded as a difference in docs/results/08-brain-slice-1.md.
     temperature: float | None = None
+    #: Task 10 Part D. When the last message is an `assistant` turn, ask the
+    #: engine to CONTINUE it rather than open a new one: vLLM's chat API takes
+    #: `continue_final_message: true` with `add_generation_prompt: false`, and
+    #: the continuation shares the whole prefix, so the paced decode's second
+    #: and later bursts are a prefix-cache hit. Omitted from the body when
+    #: False, so the contract's shape is unchanged for every other caller.
+    #: Verified live against Tier A in `bench/10/partD/00-continuation-probe.txt`.
+    continue_final_message: bool = False
 
 
 @dataclass(kw_only=True, slots=True)

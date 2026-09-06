@@ -1,0 +1,195 @@
+"""One `ledger` row per turn: the marks the voice session already collects.
+
+Task 10 Part A.2, and the instrument Parts C.3 and D measure with.
+
+`bench/09/partD/SUMMARY.md`: "`VoiceSession.marks` collects `first_partial /
+commit / final / submit / first_delta / first_clause / first_audio /
+last_audio` on `time.monotonic()` and **nothing ever reads the dict**", so
+task 09's chain table had to be reconstructed by hand from the GX10 journal
+and the robot's journal, and "first audio *sent* is recorded nowhere". This
+module is the read: the eight marks, plus the VAD's own end-of-speech anchor
+when there is one, become one row per turn.
+
+WHERE THE ROW GOES, and why not a new table. `docs/contracts/store.md` gives
+`ledger` the two columns `source` and `json` and names `gateway` as one of the
+five sources -- the same argument `brain/turn/engine.py:_record_stripped_cues`
+makes for its row. So:
+
+    select json from ledger where source='gateway'
+      and json_extract(json,'$.event')='turn_marks'
+
+is the whole query surface, no migration, and `bench/10/turn_chain.py` reads
+it with nothing but stdlib `sqlite3`.
+
+THE TIMEBASE. The marks are `time.monotonic()`, which means nothing outside
+the process that took them, so the row stores each mark as **milliseconds
+relative to the turn's anchor** and the anchor itself as one UTC wall-clock
+timestamp. The anchor is the turn's end of speech, in this order:
+
+1. `speech_end` -- the VAD's own `speech_end` event minus the silence it had
+   to hear first (`turn_end.py:355-372` logs exactly this quantity). This is
+   the true end of speech and it exists only when VAD is running.
+2. `commit` -- the endpointer's decision to finalise, which is end of speech
+   **plus** the VAD hold (0.35 s in service, `min_silence_s`). Task 09
+   subtracted that hold by hand to get its EOS column; a row anchored here
+   says so in `anchor`, and every chain number is that much short.
+3. the earliest mark present, for a socket that never carried a turn (the
+   Pi's per-reply TTS socket: `first_audio` and `last_audio` and nothing else).
+
+Every duration in `chain` is milliseconds and is null when either end is
+missing -- an aborted turn writes the row it has rather than no row at all.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import logging
+from collections.abc import Callable, Mapping
+from typing import Any
+
+log = logging.getLogger(__name__)
+
+__all__ = [
+    "LEDGER_SOURCE",
+    "MARK_NAMES",
+    "TURN_MARKS_EVENT",
+    "WRITER",
+    "build_turn_marks_row",
+    "store_marks_sink",
+]
+
+#: The `ledger` table's `source` for these rows (`docs/contracts/store.md`).
+LEDGER_SOURCE = "gateway"
+#: The `json.event` discriminator inside that source.
+TURN_MARKS_EVENT = "turn_marks"
+#: The store's `writer` column: the module, as the contract's API asks.
+WRITER = "brain.gateway_voice"
+
+#: The marks, in the order the turn produces them. `speech_end` is the VAD
+#: anchor of the docstring; the other eight are `VoiceSession.marks` verbatim.
+#: `attach` is contract v1.1's: the moment a driven socket took the reply.
+MARK_NAMES = (
+    "speech_end",
+    "first_partial",
+    "commit",
+    "final",
+    "submit",
+    "attach",
+    "first_delta",
+    "first_clause",
+    "first_audio",
+    "last_audio",
+)
+
+#: The anchor's preference order (see the docstring).
+_ANCHOR_ORDER = (
+    "speech_end",
+    "commit",
+    "final",
+    "submit",
+    "attach",
+    "first_clause",
+    "first_audio",
+)
+
+#: `(name, start, end)` for every span the chain reports. `eos` is the anchor.
+_CHAIN = (
+    ("eos_to_first_partial_ms", "eos", "first_partial"),
+    ("eos_to_commit_ms", "eos", "commit"),
+    ("eos_to_final_ms", "eos", "final"),
+    ("final_to_send_ms", "final", "submit"),
+    ("send_to_first_delta_ms", "submit", "first_delta"),
+    # Contract v1.1: the driven socket's own anchor -- when the Pi handed the
+    # reply to the gateway, and how long it then waited for sound.
+    ("attach_to_first_clause_ms", "attach", "first_clause"),
+    ("attach_to_first_audio_ms", "attach", "first_audio"),
+    ("first_delta_to_first_clause_ms", "first_delta", "first_clause"),
+    ("eos_to_first_clause_ms", "eos", "first_clause"),
+    ("first_clause_to_first_audio_ms", "first_clause", "first_audio"),
+    ("eos_to_first_audio_ms", "eos", "first_audio"),
+    ("audio_ms", "first_audio", "last_audio"),
+)
+
+
+def _ms(start: float | None, end: float | None) -> float | None:
+    if start is None or end is None:
+        return None
+    return round((end - start) * 1000.0, 3)
+
+
+def _iso(epoch_s: float) -> str:
+    """The store's timestamp format: UTC ISO 8601 with milliseconds."""
+    stamp = _dt.datetime.fromtimestamp(epoch_s, _dt.UTC)
+    return stamp.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def build_turn_marks_row(
+    marks: Mapping[str, float],
+    *,
+    session_id: str,
+    socket_id: str,
+    run_id: str | None = None,
+    client_msg_id: str | None = None,
+    reason: str = "audio_end",
+    drive: bool = False,
+    driven: bool = False,
+    transcript: str = "",
+    pcm_bytes: int = 0,
+    sample_rate: int = 24000,
+    now_monotonic: float,
+    now_wall: float,
+) -> dict[str, Any]:
+    """The `json` payload of one `turn_marks` row. Pure, so the test is cheap.
+
+    `now_monotonic` and `now_wall` are the same instant on the two clocks; they
+    are what turns a monotonic mark into the wall-clock `anchor_ts` that joins
+    this row to the robot's journal.
+    """
+    present = {name: float(marks[name]) for name in MARK_NAMES if name in marks}
+    anchor_name = next((name for name in _ANCHOR_ORDER if name in present), None)
+    if anchor_name is None and present:
+        anchor_name = min(present, key=lambda name: present[name])
+    anchor = present.get(anchor_name) if anchor_name else None
+    at: dict[str, float | None] = dict(present)
+    if anchor is not None:
+        at["eos"] = anchor
+    row: dict[str, Any] = {
+        "event": TURN_MARKS_EVENT,
+        "run_id": run_id,
+        "session_id": session_id,
+        "socket_id": socket_id,
+        "client_msg_id": client_msg_id,
+        "reason": reason,
+        "drive": bool(drive),
+        "driven": bool(driven),
+        "anchor": anchor_name,
+        "anchor_ts": _iso(now_wall - (now_monotonic - anchor)) if anchor is not None else None,
+        "transcript_chars": len(transcript or ""),
+        "transcript_words": len((transcript or "").split()),
+        "pcm_bytes": int(pcm_bytes),
+        "pcm_seconds": round(pcm_bytes / (2.0 * sample_rate), 3) if sample_rate else None,
+        "sample_rate": int(sample_rate),
+        "marks_ms": {
+            name: _ms(anchor, value) for name, value in present.items() if anchor is not None
+        },
+        "chain": {name: _ms(at.get(a), at.get(b)) for name, a, b in _CHAIN},
+    }
+    return row
+
+
+def store_marks_sink(store: Any, *, writer: str = WRITER) -> Callable[[Mapping[str, Any]], None]:
+    """Adapt a store to the one call this module makes, without importing it.
+
+    `store` needs the contract's ``append(table, value, *, writer) -> int``.
+    The store owns the `ledger.json` encoding in both directions
+    (`brain/store/store.py`, `_JSON_COLUMNS`), so the payload is handed over as
+    a dict and never pre-serialised -- that is what keeps `json_extract`
+    working in `bench/10/turn_chain.py`.
+    """
+
+    def write(row: Mapping[str, Any]) -> None:
+        store.append(
+            "ledger", {"source": LEDGER_SOURCE, "json": dict(row)}, writer=writer
+        )
+
+    return write

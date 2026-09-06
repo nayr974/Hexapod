@@ -1,0 +1,70 @@
+# Task 10 Part B, phase 2, step 5 -- no token value survives in any log.
+# gx10-1, 2026-09-06T09:17:17Z, after the restart, after the robot reconnected,
+# after four /robot probes and two /v1/realtime handshakes.
+#
+# The grep is BY VALUE. All three values are read from the env files
+# in-process and never printed; this output therefore contains no secret and
+# can be pasted anywhere as it stands.
+
+=== 1. Every file under ~/.local/state/hexapod/log/ ===
+$ python3 - <<'PY'   # PHASE2.md step 5, verbatim
+scanned 7 files under /home/ryan/.local/state/hexapod/log
+    brain.log                  (69944 bytes)
+    stt-nemo-speech.log         (1009 bytes)
+    tier-a-vllm.log           (261909 bytes)
+    tier-a-vllm.pre-move.log  (119071 bytes)
+    tier-b-vllm.log           (111568 bytes)
+    tier-b-vllm.pre-move.log   (91408 bytes)
+    tts-qwen3-vc.log           (20801 bytes)
+  BRAIN_TOKEN (len 43): CLEAN
+  BRAIN_VOICE_TOKEN (len 43): CLEAN
+  REACHYD_TOKEN (len 43): CLEAN
+VERDICT: clean
+
+  All seven files, not just brain.log: the engine logs would be a NEW finding
+  if a token reached them, and none did.
+
+=== 2. The systemd journal ===
+$ journalctl --user -u brain --no-pager | python3 -c '...'
+journal bytes scanned: 8379
+journal: clean
+
+=== 3. The masking filter is live, not merely the scrub ===
+  Step 1's scrub cleaned history; this section shows nothing new is being
+  written in clear. Whole-file counts on brain.log at 09:16:35Z:
+
+    grep -cE '[?&]token=[A-Za-z0-9_.:@+~-]+'  ->  0     unmasked, any carrier
+    grep -c  'token=<masked>'                 -> 49
+
+  Four of those masked lines were written by the RESTARTED process, after
+  the scrub, and three of them are `?token=` request lines:
+
+    09:12:13,254 brain.app: voice: serving /v1/realtime (..., token=<masked>
+    09:12:14  10.0.0.43:44390 - "WebSocket /v1/realtime?token=<masked>" [accepted]   the Pi
+    09:16:30  10.0.0.42:55348 - "WebSocket /v1/realtime?token=<masked>" [accepted]   probe, voice token
+    09:16:30  10.0.0.42:55354 - "WebSocket /v1/realtime?token=<masked>" 403          probe, /robot token
+
+  The last one is the deliberate handshake asked for: a NEW `?token=` request
+  line, written after the restart, reading `token=<masked>`. It is also the
+  refusal path, which uvicorn logs just the same -- so the filter covers the
+  403 as well as the 101, and it covers the 18800 listener's access logger,
+  which is where phase 1's FINDING 1 doubted it would survive uvicorn's
+  dictConfig. It survives.
+
+  Phase 1, on the 06:14:10Z process:   36 clear text,  0 masked.
+  Phase 2, on the 09:12:12Z process:    0 clear text, 49 masked.
+
+=== 4. The record files themselves ===
+  Same by-value check over everything this task wrote:
+    bench/10/partB/00-token-carriers.md: CLEAN
+    bench/10/partB/01-deploy-token.txt: CLEAN
+    bench/10/partB/02-brain-restart.txt: CLEAN
+    bench/10/partB/03-robot-reconnect.txt: CLEAN
+    bench/10/partB/04-bare-connect.txt: CLEAN
+    bench/10/partB/05-voice-socket.txt: CLEAN
+    bench/10/partB/PHASE2.md: CLEAN
+    bench/10/partB/bare_connect_probe.py: CLEAN
+    docs/results/10-turn-latency-and-hardening.md: CLEAN
+  VERDICT: clean
+
+=== VERDICT: clean ===

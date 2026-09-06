@@ -1,0 +1,25 @@
+# gateway live smoke, 2026-09-06T08:17:44+0000
+# tests/contract/test_model_gateway.py::test_live_smoke
+# one 20-token streamed completion per tier, priority 0, thinking off.
+
+tier a (tier-a at http://127.0.0.1:8000)
+  ttft_s              0.119
+  total_s             0.856
+  ledger ttft_ms      119.432
+  ledger total_ms     856.324
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, I can see your text.'
+
+tier b (tier-b at http://127.0.0.1:8004)
+  ttft_s              0.143
+  total_s             0.539
+  ledger ttft_ms      142.528
+  ledger total_ms     539.313
+  usage.prompt_tokens 38
+  usage.cached_tokens 0
+  usage.completion_tokens 9
+  finish_reason       stop
+  reply               'Hello, and I see a user.'

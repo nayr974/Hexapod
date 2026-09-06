@@ -35,6 +35,13 @@ owes them, in the order the rules state them:
   (`hub.py:114-122`, `engine.py:1385-1389`).
 * **Boot reconcile.** "non-terminal runs in the store become `error` at
   startup" (`session.py:439-446`, ops-6).
+* **Decode paced to speech**, task 10 Part D, behind `turn.decode_pacing`
+  and **off** by default. `paced` asks Tier A for the reply in
+  sentence-sized bursts instead of one request, each burst a continuation of
+  the text so far, held until the Pi's unspoken text buffer has drained.
+  Bursts are invisible to every rule above: one ack, the same deltas in the
+  same order with the same `seq`, one terminal frame, one run id, one set of
+  `runs` rows. `pacing.py` has the mechanism and the knobs.
 
 The three ack shapes of contract ambiguity 2 are all here and all tested:
 an admitted turn is acked when it is promoted and drives; a queued turn the
@@ -55,6 +62,7 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from ..body import frames
+from ..context.assembly import apply_system_context
 from ..context.emotion_tags import parse_reply
 from ..gateway import (
     GatewayError,
@@ -66,6 +74,7 @@ from ..gateway import (
 )
 from .clock import Clock, LoopClock
 from .gate import AdmitEveryTurn, Gate, GateDecision
+from .pacing import PacingConfig, SpeechProgress, cut_at_sentence_end
 from .states import Admission, RunState
 from .turns import Run, Turn, new_run_id
 
@@ -83,6 +92,12 @@ COALESCE_JOIN = " / "
 STALL_TIMEOUT_S = 120.0
 #: A spoken turn is not a nightly job; this is the interactive budget.
 DEFAULT_MAX_TOKENS = 512
+
+#: Task 10 Part D: the longest the paced path sleeps in one go while the
+#: unspoken buffer drains. The wait is re-computed from `SpeechProgress` after
+#: every nap, so this is only how coarse the re-check is, and it is also the
+#: interval at which the stall watchdog is re-armed across a wait.
+PACING_POLL_S = 0.25
 
 #: `docs/contracts/store.md`: the `writer` on every row this module writes.
 WRITER = "brain.turn"
@@ -128,6 +143,8 @@ class RunEngine:
         queue_age_cap_s: float = QUEUE_AGE_CAP_S,
         coalesce_max_chars: int = COALESCE_MAX_CHARS,
         writer: str = WRITER,
+        pacing: PacingConfig | None = None,
+        speech_progress: Callable[[str], SpeechProgress | None] | None = None,
     ) -> None:
         self.store = store
         self.gateway = gateway
@@ -143,6 +160,13 @@ class RunEngine:
         self.queue_age_cap_s = queue_age_cap_s
         self.coalesce_max_chars = coalesce_max_chars
         self.writer = writer
+        #: Task 10 Part D, `turn.decode_pacing`. Default `off`, and `off` is
+        #: the continuous path this module has always taken, unchanged.
+        self.pacing = pacing or PacingConfig()
+        #: `session_id -> SpeechProgress | None`. `None` here, or `None` back
+        #: for a session, means no speaker is attached and `paced` degrades to
+        #: continuous (`pacing.py`, "Degrading to continuous").
+        self.speech_progress = speech_progress
         self._sessions: dict[str, _Session] = {}
         self._admit = asyncio.Lock()
         self._watchdogs: dict[str, Any] = {}
@@ -505,7 +529,46 @@ class RunEngine:
             await self._finalize(session, run, RunState.ERROR, "drive-crash")
 
     async def _stream(self, session: _Session, run: Run) -> tuple[RunState, str]:
-        """Consume the gateway stream; return the terminal this run earned."""
+        """Consume the gateway stream; return the terminal this run earned.
+
+        Two shapes behind one knob (task 10 Part D, `turn.decode_pacing`):
+
+        * `off`, the default and everything before this task -- one streaming
+          request with `max_tokens` at the reply cap, consumed to the end.
+        * `paced` -- the same reply in sentence-sized bursts, each one a
+          streaming request that continues the previous text, issued when the
+          unspoken buffer has drained under the threshold.
+
+        The **frames are the same either way**. `docs/rules/brain-core.md`
+        section 1 is a per-run contract -- one ack, N deltas, one terminal --
+        and a burst is not a run: bursts are invisible to `_emit`, to the run
+        id, to the delta sequence and to the store's `runs` rows. The Pi sees
+        the same text, later.
+
+        A session with no `SpeechProgress` attached has no speaker to pace
+        against, so `paced` degrades to the continuous path there (a text-only
+        `/robot` turn, the conformance client, the prefix warm). That is the
+        one decision taken once, at the run's start; **which** hook the burst
+        gate waits on is re-resolved at every boundary, because on the
+        deployed topology the socket that speaks the reply attaches after the
+        run has begun (`gateway_voice/driven.py`).
+        """
+        if self.pacing.paced and self._progress_for(run.session_id) is not None:
+            return await self._stream_paced(session, run)
+        return await self._stream_continuous(session, run)
+
+    def _progress_for(self, session_id: str) -> SpeechProgress | None:
+        """The voice session's unspoken-buffer hook, or None (`pacing.py`)."""
+        if self.speech_progress is None:
+            return None
+        try:
+            return self.speech_progress(session_id)
+        except Exception:
+            log.exception("speech progress lookup failed; pacing off for this run")
+            return None
+
+    async def _stream_continuous(self, session: _Session, run: Run) -> tuple[RunState, str]:
+        """One request, `max_tokens` at the reply cap. The path since task 08."""
         request = self._request_for(run)
         stream = self.gateway.stream_turn(request)
         session.stream = stream
@@ -513,28 +576,7 @@ class RunEngine:
         try:
             async for delta in stream:
                 self._arm_watchdog(session, run)  # inactivity timer, 6.1 as corrected
-                if isinstance(delta, TextDelta):
-                    if not delta.text:
-                        continue
-                    if run.ttft_ms is None:
-                        run.ttft_ms = int((self.clock.now() - run.started_at) * 1000)
-                        run.state = RunState.STREAMING
-                        self._append_run_row(run, RunState.STREAMING)
-                    run.text += delta.text
-                    self._emit_delta(session, run, delta.text)
-                elif isinstance(delta, ToolCallDelta):
-                    # No tool loop in this slice; the frame is still the
-                    # contract's (4.4) so the body sees what the model asked for.
-                    preview = _args_preview(delta.arguments_json)
-                    self._emit(session, run, frames.tool_call(run.run_id, delta.name, preview))
-                elif isinstance(delta, UsageDelta):
-                    run.prompt_tokens = delta.prompt_tokens
-                    run.cached_tokens = delta.cached_tokens
-                    run.completion_tokens = delta.completion_tokens
-                elif isinstance(delta, ReasoningDelta):
-                    # Reasoning never reaches the robot socket or TTS
-                    # (`docs/rules/brain-core.md`, "Web-only frames").
-                    continue
+                self._consume(session, run, delta)
         except GatewayError as exc:
             # "No error is ever raised as a bare exception to the turn
             # engine's emit path" (model-gateway contract, Errors).
@@ -543,6 +585,130 @@ class RunEngine:
         finally:
             self._disarm_watchdog(run)
             session.stream = None
+        return self._terminal_for(run)
+
+    async def _stream_paced(self, session: _Session, run: Run) -> tuple[RunState, str]:
+        """The reply in bursts, each a continuation of the text so far.
+
+        The continuation mechanism is vLLM's `continue_final_message` (with
+        `add_generation_prompt: false`): the text so far rides as the last
+        `assistant` message and the engine resumes it in place, so burst k+1
+        is the same prompt as burst k plus the tokens burst k produced -- a
+        prefix-cache hit, which is what makes this affordable at all.
+        Verified live in `bench/10/partD/00-continuation-probe.txt`.
+
+        `prefix` grows only in whole sentences and `carry` holds the partial
+        sentence after the last boundary, so `prefix + carry` is always
+        exactly the text emitted so far: nothing is lost and nothing is sent
+        twice. The cut is `pacing.cut_at_sentence_end`, which is the TTS
+        adapter's own boundary rule.
+
+        Stopping: the model finished (a burst that produced fewer tokens than
+        it was allowed, which is `finish_reason: stop` seen from the token
+        count -- the gateway's delta types carry no finish reason and this
+        does not need one), a burst produced nothing, or the reply cap is
+        spent. The three token counts on the run are the SUM over the bursts.
+
+        The speaker is looked up **at every boundary**, not once: the Pi opens
+        one socket per reply (contract 2.3) and the run it should pace is
+        already streaming when that socket attaches, so a hook resolved once
+        at the start would be the wrong object -- or no object at all -- for
+        the whole turn. A boundary that resolves to nothing is simply not
+        gated, which is also how the reply keeps flowing if the speaker hangs
+        up mid-run instead of waiting out a buffer nobody will drain.
+        """
+        base = self._messages_for(run)
+        prefix = ""
+        carry = ""
+        budget = max(1, self.max_tokens)
+        self._arm_watchdog(session, run)
+        try:
+            while not run.finalized and not self._closed and budget > 0:
+                if run.bursts:
+                    # The gate: hold the next burst while the Pi still has
+                    # more than `buffer_s` of speech it has not played.
+                    progress = self._progress_for(run.session_id)
+                    if progress is not None:
+                        await self._await_buffer(session, run, progress)
+                    if run.finalized or self._closed:
+                        break
+                take = max(1, min(self.pacing.burst_tokens, budget))
+                request = self._burst_request(run, base, prefix + carry, take)
+                run.bursts += 1
+                before = run.completion_tokens or 0
+                stream = self.gateway.stream_turn(request)
+                session.stream = stream
+                parts: list[str] = []
+                try:
+                    async for delta in stream:
+                        self._arm_watchdog(session, run)
+                        text = self._consume(session, run, delta, add_usage=True)
+                        if text:
+                            parts.append(text)
+                except GatewayError as exc:
+                    run.error = f"{type(exc).__name__}: {exc}"
+                    return RunState.ERROR, str(exc)
+                finally:
+                    session.stream = None
+                # A burst boundary is a provider event: the 120 s inactivity
+                # watchdog must not fire between bursts of a healthy reply.
+                self._arm_watchdog(session, run)
+                text = "".join(parts)
+                head, carry = cut_at_sentence_end(carry + text)
+                prefix += head
+                produced = (run.completion_tokens or 0) - before
+                if produced <= 0:
+                    # No usage from this tier: charge the budget an estimate so
+                    # the loop always terminates (Qwen3 English prose runs a
+                    # little over three characters a token).
+                    produced = max(1, len(text) // 3)
+                budget -= produced
+                if not text or produced < take:
+                    break
+        finally:
+            self._disarm_watchdog(run)
+            session.stream = None
+        return self._terminal_for(run)
+
+    def _consume(
+        self, session: _Session, run: Run, delta: Any, *, add_usage: bool = False
+    ) -> str:
+        """One gateway delta onto the run. Returns the text it carried, if any.
+
+        `add_usage` is the only difference between the two paths: continuous
+        takes the one usage block as the run's counts, paced SUMS the bursts'.
+        """
+        if isinstance(delta, TextDelta):
+            if not delta.text:
+                return ""
+            if run.ttft_ms is None:
+                run.ttft_ms = int((self.clock.now() - run.started_at) * 1000)
+                run.state = RunState.STREAMING
+                self._append_run_row(run, RunState.STREAMING)
+            run.text += delta.text
+            self._emit_delta(session, run, delta.text)
+            return delta.text
+        if isinstance(delta, ToolCallDelta):
+            # No tool loop in this slice; the frame is still the contract's
+            # (4.4) so the body sees what the model asked for.
+            preview = _args_preview(delta.arguments_json)
+            self._emit(session, run, frames.tool_call(run.run_id, delta.name, preview))
+        elif isinstance(delta, UsageDelta):
+            if add_usage:
+                run.prompt_tokens = _add(run.prompt_tokens, delta.prompt_tokens)
+                run.cached_tokens = _add(run.cached_tokens, delta.cached_tokens)
+                run.completion_tokens = _add(run.completion_tokens, delta.completion_tokens)
+            else:
+                run.prompt_tokens = delta.prompt_tokens
+                run.cached_tokens = delta.cached_tokens
+                run.completion_tokens = delta.completion_tokens
+        elif isinstance(delta, ReasoningDelta):
+            # Reasoning never reaches the robot socket or TTS
+            # (`docs/rules/brain-core.md`, "Web-only frames").
+            pass
+        return ""
+
+    def _terminal_for(self, run: Run) -> tuple[RunState, str]:
         if run.seq == 0:
             # Invariant 4: "A `silent` run has zero deltas." Defined on the
             # delta count, not on the text, so the invariant holds by
@@ -553,22 +719,99 @@ class RunEngine:
             return RunState.SILENT, ""
         return RunState.FINAL, ""
 
-    def _request_for(self, run: Run) -> TurnRequest:
-        if self.assembler is not None:
-            built = self.assembler.build(run.turn.text, speaker=run.turn.speaker)
-            messages = list(built.messages)
-        else:
-            messages = [{"role": "user", "content": run.turn.text}]
-        if run.turn.system_context:
-            # Contract 3.1: model-visible per-turn directive, never persisted.
-            messages = [*messages, {"role": "system", "content": run.turn.system_context}]
+    async def _await_buffer(
+        self, session: _Session, run: Run, progress: SpeechProgress
+    ) -> None:
+        """Hold until the unspoken text buffer is under the threshold.
+
+        The buffer is `SpeechProgress`: reply characters emitted minus reply
+        characters whose audio has been sent to the Pi, at `chars_per_s`. The
+        watchdog is re-armed on every nap, because waiting on the speaker is
+        not the provider stalling.
+
+        The wait ends the moment the session's hook stops being the one it
+        started on -- the speaker's socket closed, or another socket took the
+        session over. A wait that outlived its speaker would hold the reply
+        against speech that is never going to be produced; the next boundary
+        resolves whatever is there now.
+        """
+        started = self.clock.now()
+        try:
+            while not run.finalized and not self._closed:
+                if self._progress_for(run.session_id) is not progress:
+                    return
+                left = progress.unspoken_seconds(self.pacing.chars_per_s) - self.pacing.buffer_s
+                if left <= 0:
+                    return
+                self._arm_watchdog(session, run)
+                await self._sleep(max(PACING_POLL_S, min(left, self.pacing.buffer_s)))
+        finally:
+            run.pacing_wait_s += self.clock.now() - started
+
+    async def _sleep(self, delay: float) -> None:
+        """`asyncio.sleep` on the injectable clock, so a test can drive it."""
+        waiter: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+
+        def fire() -> None:
+            if not waiter.done():
+                waiter.set_result(None)
+
+        timer = self.clock.call_later(delay, fire)
+        try:
+            await waiter
+        finally:
+            timer.cancel()
+
+    def _burst_request(
+        self, run: Run, base: list[dict[str, Any]], text_so_far: str, max_tokens: int
+    ) -> TurnRequest:
+        """Burst k: the same prefix, plus the reply so far to be continued."""
+        messages = list(base)
+        if text_so_far:
+            messages.append({"role": "assistant", "content": text_so_far})
         return TurnRequest(
             tier=self.tier,
             priority=self.priority,
             deadline_s=self.deadline_s,
             messages=messages,
+            max_tokens=max_tokens,
+            continue_final_message=bool(text_so_far),
+            tags={
+                "consumer": "turn",
+                "run_id": run.run_id,
+                "session": run.session_id,
+                "burst": str(run.bursts + 1),
+            },
+        )
+
+    def _request_for(self, run: Run) -> TurnRequest:
+        # Contract 3.1: a model-visible per-turn directive, never persisted.
+        # It joins the *leading* system message as a delimited final section
+        # and is never a second `system` turn: Qwen3's template answers HTTP
+        # 400 "System message must be at the beginning", which cost two live
+        # turns in task 09 Part D.5. The assembler does the merge itself, so
+        # the section is charged to the tail budget and lands after the
+        # aligned prefix, where it cannot disturb a cached block (task 10
+        # Part A.1).
+        return TurnRequest(
+            tier=self.tier,
+            priority=self.priority,
+            deadline_s=self.deadline_s,
+            messages=self._messages_for(run),
             max_tokens=self.max_tokens,
             tags={"consumer": "turn", "run_id": run.run_id, "session": run.session_id},
+        )
+
+    def _messages_for(self, run: Run) -> list[dict[str, Any]]:
+        """The turn's messages, the prefix the paced path reuses every burst."""
+        directive = run.turn.system_context or ""
+        if self.assembler is not None:
+            built = self.assembler.build(
+                run.turn.text, speaker=run.turn.speaker, system_context=directive
+            )
+            return list(built.messages)
+        return list(
+            apply_system_context([{"role": "user", "content": run.turn.text}], directive)
         )
 
     # -------------------------------------------------------------- finalize
@@ -594,6 +837,7 @@ class RunEngine:
             # assistant row -- "its half-reply stub is noise".
             self._persist_assistant_turn(run)
             self._record_stripped_cues(run)
+        self._record_pacing(run)
         self._append_run_row(run, state)
         if session.active is run:
             session.active = None
@@ -776,6 +1020,56 @@ class RunEngine:
             writer=self.writer,
         )
 
+    def _record_pacing(self, run: Run) -> None:
+        """The burst count, and the knobs it ran under, for a paced run.
+
+        WHERE THIS GOES, and why not on the `runs` row -- the same reasoning as
+        `_record_stripped_cues`. `docs/contracts/store.md` gives `runs` a fixed
+        column list (`run_id`, `session_id`, `state`, `admission_priority`,
+        `gate`, `ttft_ms`, `total_ms`, the three token counts, `error`) and no
+        `json` column, and task 10 Part D is an experiment that may be turned
+        off again; a schema migration for a knob under test is the wrong
+        trade. So the burst count goes to `ledger`, `source='gateway'`, one row
+        per paced run:
+
+            {"event": "decode_pacing", "run_id": ..., "session_id": ...,
+             "mode": "paced", "bursts": 7, "burst_tokens": 40,
+             "buffer_s": 6.0, "chars_per_s": 15.0, "wait_s": 4.31,
+             "prompt_tokens": ..., "cached_tokens": ..., "completion_tokens": ...}
+
+        and the SUMS also land on the `runs` row through its existing token
+        columns, so `select ... from runs` still prices the turn and
+        `select json from ledger where source='gateway'` says how many
+        requests it took. A continuous run writes no row at all, which is what
+        makes `bursts is null` the query for "this turn was not paced".
+        """
+        if run.bursts <= 0:
+            return
+        try:
+            self.store.append(
+                "ledger",
+                {
+                    "source": "gateway",
+                    "json": {
+                        "event": "decode_pacing",
+                        "run_id": run.run_id,
+                        "session_id": run.session_id,
+                        "mode": self.pacing.mode,
+                        "bursts": run.bursts,
+                        "burst_tokens": self.pacing.burst_tokens,
+                        "buffer_s": self.pacing.buffer_s,
+                        "chars_per_s": self.pacing.chars_per_s,
+                        "wait_s": round(run.pacing_wait_s, 3),
+                        "prompt_tokens": run.prompt_tokens,
+                        "cached_tokens": run.cached_tokens,
+                        "completion_tokens": run.completion_tokens,
+                    },
+                },
+                writer=self.writer,
+            )
+        except Exception:
+            log.exception("the decode_pacing ledger row was not stored")
+
     def _append_run_row(self, run: Run, state: RunState) -> None:
         """One `runs` row per state transition (`schema.sql`, `runs`).
 
@@ -821,6 +1115,13 @@ class RunEngine:
         self._background.add(task)
         task.add_done_callback(self._background.discard)
         return task
+
+
+def _add(total: int | None, delta: int | None) -> int | None:
+    """Sum a burst's usage onto the run's. `None` plus a number is the number."""
+    if delta is None:
+        return total
+    return delta if total is None else total + delta
 
 
 def _args_preview(arguments_json: str, limit: int = 80) -> str:

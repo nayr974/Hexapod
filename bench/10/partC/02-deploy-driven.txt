@@ -1,0 +1,868 @@
+# Task 10 Part C.2 -- the driven deploy and the one-turn verification.
+# Run by the GX10 deploy agent on gx10-1, 2026-09-06. Every command below was run.
+# Plan: bench/10/partC/DEPLOY-PLAN.md.  Spec: bench/10/partC/PI-PATCH-SPEC.md.
+
+================================================================
+0. PRECONDITIONS
+================================================================
+
+$ date -u +%Y-%m-%dT%H:%M:%SZ
+2026-09-06T09:21:22Z
+
+$ curl -s localhost:18792/health   (voice block; brain restarted 09:12Z with the driven code)
+{
+  "status": "ok",
+  "session_id": "reachy",
+  "schema_version": 2,
+  "voice": {
+    "path": "/v1/realtime",
+    "enabled": true,
+    "drive_turns": false,
+    "port": 18800,
+    "stt_url": "ws://127.0.0.1:18801/v1/realtime"
+  }
+}
+
+# /health's voice block carries no driven field (path, enabled, drive_turns, port,
+# stt_url only).  The gateway's driven half reports itself in the brain log instead,
+# once per opened voice socket:
+$ grep -n 'driven_ok' ~/.local/state/hexapod/log/brain.log | tail -3
+679:2026-09-06 09:01:28,055 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, driven_ok=True, vad=True)
+727:2026-09-06 09:12:14,681 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, driven_ok=True, vad=True)
+748:2026-09-06 09:16:30,306 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, driven_ok=True, vad=True)
+
+# BRAIN_VOICE_DRIVEN_SPEECH is not set in ~/.config/hexapod/brain.env, so it is its
+# default (true).  Keys in that file, values withheld:
+$ awk -F= '/^[A-Z]/{print $1}' ~/.config/hexapod/brain.env
+BRAIN_PORT
+BRAIN_HOST
+BRAIN_TOKEN
+BRAIN_STORE_PATH
+BRAIN_STORE_SOCKET
+BRAIN_PROMPTS_ROOT
+BRAIN_ALIGN_PREFIX
+BRAIN_TIER_A_URL
+BRAIN_TIER_B_URL
+BRAIN_TIER_A_MODEL
+BRAIN_TIER_B_MODEL
+BRAIN_MAX_TOKENS
+BRAIN_SESSION_ID
+BRAIN_DEBUG_FRAMES
+BRAIN_LOG_LEVEL
+BRAIN_VOICE_ENABLED
+BRAIN_VOICE_PORT
+BRAIN_VOICE_TOKEN
+BRAIN_VOICE_STT_URL
+BRAIN_VOICE_TTS_URL
+BRAIN_VOICE_VAD_MODEL
+BRAIN_VOICE_DRIVE_TURNS
+
+$ ss -tn | grep -E '18792|18800'      # the robot's two sockets, before
+ESTAB 0      0                                     10.0.0.42:18800            10.0.0.43:44390       
+ESTAB 0      0                                     10.0.0.42:18792            10.0.0.43:58308       
+
+================================================================
+1. THE BRANCH -- the tool builds from the working tree at the current checkout
+================================================================
+
+--- BEFORE ---
+$ git -C ~/Repos/RRRobot status --short
+ M robot/pyproject.toml
+$ git -C ~/Repos/RRRobot rev-parse --abbrev-ref HEAD
+hexapod/tts-driven
+$ git -C ~/Repos/RRRobot log --oneline -1
+487a4db voice: play-only TTS behind TTS_DRIVEN_BY_GATEWAY (contract v1.1 §10)
+$ git -C ~/Repos/RRRobot rev-parse HEAD
+487a4db095fc59bbed1740e41c67e4a2e27c3bf1
+
+# Already on hexapod/tts-driven: the C.2 patch agent left the clone on the branch
+# it committed.  The plan's checkout is therefore a no-op, and it is run anyway so
+# the record shows the tree the wheel is built from was chosen and not inherited.
+
+$ git -C ~/Repos/RRRobot checkout hexapod/tts-driven
+Already on 'hexapod/tts-driven'
+M	robot/pyproject.toml
+
+--- AFTER ---
+$ git -C ~/Repos/RRRobot status --short
+ M robot/pyproject.toml
+$ git -C ~/Repos/RRRobot rev-parse --abbrev-ref HEAD
+hexapod/tts-driven
+$ git -C ~/Repos/RRRobot log --oneline -1
+487a4db voice: play-only TTS behind TTS_DRIVEN_BY_GATEWAY (contract v1.1 §10)
+$ git -C ~/Repos/RRRobot rev-parse HEAD
+487a4db095fc59bbed1740e41c67e4a2e27c3bf1
+
+# The one dirty path is the expected version bump the deploy script makes on every
+# build (pi-patch.txt records it as pre-existing, left as found):
+$ git -C ~/Repos/RRRobot diff -- robot/pyproject.toml
+diff --git a/robot/pyproject.toml b/robot/pyproject.toml
+index 73f725d..01e9fb4 100644
+--- a/robot/pyproject.toml
++++ b/robot/pyproject.toml
+@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
+ 
+ [project]
+ name = "rrrobot"
+-version = "0.2.556"
++version = "0.2.561"
+ description = "RRRobot - Give your AI agent a physical robot body with Reachy Mini. reachyd is the brain; a cortex gateway (Fish s2-pro TTS + Parakeet/Scribe STT) with local Silero VAD handles voice I/O."
+ readme = "README.md"
+ license = {text = "Apache-2.0"}
+
+$ git -C ~/Repos/RRRobot branch -v
+* hexapod/tts-driven 487a4db voice: play-only TTS behind TTS_DRIVEN_BY_GATEWAY (contract v1.1 §10)
+  main               eeebaf7 Update hardware descriptions in README.md
+
+================================================================
+2. THE OVERRIDE -- one new key in body/env/overrides.env
+================================================================
+
+# Appended with the comment block the file's style asks for, naming the branch
+# and commit that reads it and the contract section that defines the frames.
+$ diff -u <overrides.env before> body/env/overrides.env
+--- body/env/overrides.env (before)
++++ body/env/overrides.env (after)
+@@ -85,3 +85,28 @@
+ # right on the robot and matches BRAIN_VOICE_TOKEN; carrying it through
+ # untouched keeps one secret in this path instead of two.
+ REACHYD_TOKEN=@secret:REACHYD_TOKEN
++
++# Play-only TTS. Task 10 Part C.2, the robot half.
++#
++# With this true the gateway cuts, synthesises and streams the WHOLE reply and
++# the robot only plays it: the Pi sends one {"type":"tts","driven":true} frame
++# and no text at all, and gets back exactly one audio.start, the PCM of the
++# whole reply, and one audio.end. See docs/contracts/voice-protocol-v1.md
++# section 10 ("v1.1 additions") for the normative frames, and
++# bench/10/partC/PI-PATCH-SPEC.md for why the pair is per REPLY and not per
++# clause (the Pi ends the run when _ends_seen >= _frames_sent, and a driven
++# reply is 1 >= 1).
++#
++# The robot code that reads this key is RRRobot branch hexapod/tts-driven,
++# commit 487a4db, base main @ eeebaf7 -- Ryan's clone, branched and committed,
++# never pushed. The wheel that carries it is rrrobot-0.2.562.
++#
++# It is a flag, not a secret, so it sits here as a literal like
++# AMBIENT_AUDIO_ENABLED above. `false` -- or the key absent, which is what the
++# robot shipped with until this deploy -- is v1 byte for byte: send_text and
++# flush_sentence stop returning early, the Pi chunks per clause again, and the
++# gateway answers per clause as it always did. That is what makes the rollback
++# a flag flip and an app restart, with the 0.2.562 wheel left in place; see
++# DEPLOY-PLAN.md section 5. Edit this line back to false before the next deploy
++# or the next merge puts true straight back.
++TTS_DRIVEN_BY_GATEWAY=true
+
+$ grep -c '^[A-Z]' body/env/overrides.env       # keys this repo overrides: 4 + 1
+5
+$ grep '^[A-Z]' body/env/overrides.env | sed 's/=.*@secret:.*/=@secret:<name>/'
+REACHYD_URL=ws://10.0.0.42:18792/robot
+CORTEX_WS_URL=ws://10.0.0.42:18800/v1/realtime
+AMBIENT_AUDIO_ENABLED=false
+REACHYD_TOKEN=@secret:REACHYD_TOKEN  (a reference, not a value)
+TTS_DRIVEN_BY_GATEWAY=true
+
+================================================================
+3. PULL THE ROBOT'S LIVE .env -- always first, never deploy from a stale pull
+================================================================
+
+$ date -u +%Y-%m-%dT%H:%M:%SZ
+2026-09-06T09:22:07Z
+$ make robot-pull-env
+python3 body/deploy/robot_env.py  
+==> Resolving the .env path on the robot
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'ls -d /venvs/apps_venv/lib/python3.* 2>/dev/null | head -n1'
+    /venvs/apps_venv/lib/python3.12/.env
+==> Pulling /venvs/apps_venv/lib/python3.12/.env -> body/env/robot.env
+  $ scp -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env /home/ryan/Repos/Hexapod/body/env/robot.env
+    history: body/env/history/20260906T092208Z-pull.env
+==> Diff against the previous pull (20260906T083344Z-deploy.env)
+  (no key-level change between 20260906T083344Z-deploy.env and this pull)
+==> Key-set comparison with RRRobot's .env.sample
+  sample: /home/ryan/Repos/RRRobot/robot/.env.sample  (73 keys documented)
+  robot:  39 keys set
+  set on the robot but NOT documented in .env.sample (18):
+    ! AMBIENT_AUDIO_ENABLED
+    ! AMBIENT_WS_URL
+    ! ASD_BINDER_ENABLED
+    ! ASD_BINDER_SHADOW
+    ! CHIRP_VOLUME_SCALE
+    ! COMMIT_GATE_MODE
+    ! IDLE_REFRESH_ENABLED
+    ! LISTENING_HOLD_ENABLED
+    ! MOTION_REACT_ENABLED
+    ! REFRESH_PERIOD_S
+    ! REFRESH_SLEW_DEG_PER_S
+    ! REFRESH_WEIGHT
+    ! REST_ENABLED
+    ! REST_PITCH_TARGET
+    ! REST_TAU_MIN
+    ! THINKING_VOLUME_SCALE
+    ! TOUCH_SHADOW
+    ! TTS_INSTRUCTIONS_ENABLED
+  documented in .env.sample but NOT set on the robot (52):
+    . CORAL_IOU
+    . CORAL_MODEL
+    . CORAL_NICE
+    . CORAL_SCORE
+    . CORAL_SOCKET
+    . CORAL_VENV_PYTHON
+    . ENABLE_LOCAL_VISION
+    . F3_EARLY_COMMIT_ENABLE
+    . F3_STABILITY_PARTIALS
+    . FACE_WIDE_POLL_HZ
+    . HALL_FILTER_2WORD_MIN_AVG_RMS
+    . HALL_FILTER_2WORD_MIN_PEAK_RMS
+    . HALL_FILTER_3WORD_MIN_DENSITY
+    . HALL_FILTER_MAX_MIN_LOGPROB
+    . HALL_FILTER_MAX_WORDS
+    . HALL_FILTER_MIN_AVG_RMS
+    . HALL_FILTER_MIN_PEAK_RMS
+    . HF_HOME
+    . LOCAL_VISION_MODEL
+    . REACHY_CAMERA_MODE
+    . REACHY_ENABLE_HW_JPEG
+    . REACHY_ENABLE_LORES
+    . REACHY_MINI_CUSTOM_PROFILE
+    . RRROBOT_AUDIO_RT_PRIORITY
+    . RRROBOT_DEBUG_API_PORT
+    . RRROBOT_DIAG_MIC
+    . RRROBOT_DIAG_STALLS
+    . RRROBOT_DIAG_TRANSCRIPT
+    . RRROBOT_DIAG_TTS
+    . RRROBOT_ECHO_FRESHNESS_S
+    . RRROBOT_MIN_BARGE_IN_SPEECH_RUN_S
+    . RYAN_MIC_GAIN
+    . SEMANTIC_ENDPOINTER_THRESHOLD
+    . TRANSCRIBE_FACE_DECAY_S
+    . TTS_DRIVEN_BY_GATEWAY
+    . USE_CORTEX_STT
+    . USE_CORTEX_TTS
+    . VAD_CONFIDENCE_AVG_LOGPROB_THRESHOLD
+    . VAD_CONFIDENCE_WINDOW
+    . VAD_MIN_SILENCE_MS
+    . VAD_MIN_SILENCE_MS_CLEAN
+    . VAD_MIN_SILENCE_MS_COMPLETE
+    . VAD_MIN_SILENCE_MS_INCOMPLETE
+    . VAD_MIN_SILENCE_MS_VERY_COMPLETE
+    . VAD_MIN_SPEECH_MS
+    . VAD_PREFIX_PADDING_MS
+    . VAD_THRESHOLD
+    . VISION_ACQUIRE_THROTTLE_HZ
+    . VISION_DEVICE
+    . VOLUME_GATE_ABSENT_PEAK
+    . VOLUME_GATE_FACE_DECAY_S
+    . VOLUME_GATE_PRESENT_PEAK
+==> Pull complete. `make robot-deploy` will now run.
+
+# The pull is unchanged from the last deploy, and TTS_DRIVEN_BY_GATEWAY appears in
+# the 'documented but NOT set on the robot' list -- it is documented in the branch's
+# .env.sample (edit 1 of the patch) and is genuinely a NEW key on the robot, so the
+# masked diff below must show it as an addition and not as a change.
+
+================================================================
+4. DRY RUN -- prints every command, runs none (bar read-only lookups)
+================================================================
+
+$ date -u +%Y-%m-%dT%H:%M:%SZ
+2026-09-06T09:22:17Z
+$ make robot-deploy DRY=1
+python3 body/deploy/robot_deploy.py --dry-run  
+==> Preflight
+    RRRobot     /home/ryan/Repos/RRRobot/robot
+    commit      487a4db095fc59bbed1740e41c67e4a2e27c3bf1  (DIRTY WORKING TREE)
+    pulled env  body/env/robot.env (39 keys)
+    target      pollen@10.0.0.43:/venvs/apps_venv
+    ssh key     /home/ryan/.ssh/id_ed25519
+    overrides   body/env/overrides.env (5 keys)
+    secrets     /home/ryan/.config/hexapod/robot-secrets.env -> REACHYD_TOKEN (values never printed)
+==> Running RRRobot's deploy_to_robot_mac.sh (it builds the wheel and bumps the patch version in RRRobot's pyproject.toml)
+  DRY-RUN $ /home/ryan/Repos/RRRobot/robot/deploy_to_robot_mac.sh -RobotHost 10.0.0.43 -RobotUser pollen -AppsVenv /venvs/apps_venv -SshKey /home/ryan/.ssh/id_ed25519 -SkipEnv -SkipDaemonRestart -AntennaPid 100,0,20 -StewartPid 300,0,0 -BodyPid 200,0,0 -CameraMode R2304x1296at30fps
+==> Stocking the rollback wheel store
+    DRY-RUN: would copy rrrobot-0.2.561-py3-none-any.whl -> body/env/wheels/rrrobot-0.2.561-py3-none-any.whl
+==> Merging body/env/overrides.env over the pulled .env
+    already correct: REACHYD_URL (line 14)
+    already correct: REACHYD_TOKEN (line 16)
+    already correct: CORTEX_WS_URL (line 221)
+    already correct: AMBIENT_AUDIO_ENABLED (line 229)
+    appended: TTS_DRIVEN_BY_GATEWAY
+
+==> Masked diff: the robot's live .env -> what would be written
+  + TTS_DRIVEN_BY_GATEWAY = true
+
+  read-only $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'ls -d /venvs/apps_venv/lib/python3.* 2>/dev/null | head -n1'
+==> Dry run: writing the merged file locally for inspection only
+    body/env/merged.env
+  DRY-RUN $ scp -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes /home/ryan/Repos/Hexapod/body/env/merged.env pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env
+  DRY-RUN $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'chmod 600 '"'"'/venvs/apps_venv/lib/python3.12/.env'"'"''
+  DRY-RUN $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'sudo -n systemctl restart reachy-mini-daemon'
+==> Starting rrrobot (the daemon restart took it down)
+  DRY-RUN poll GET http://10.0.0.43:8000/api/daemon/status every 1 s until it answers, deadline 60 s
+  DRY-RUN POST http://10.0.0.43:8000/api/apps/start-app/rrrobot
+  DRY-RUN poll GET http://10.0.0.43:8000/api/apps/current-app-status every 1 s until state=running, deadline 90 s
+
+==> Dry run complete. Nothing was built, uploaded, installed, restarted or started.
+
+# Exactly one line moved and it is an addition, as the plan requires. Four keys
+# 'already correct' (the task 09/10 deploys put them there); the fifth appended.
+# Preflight prints commit 487a4db (DIRTY WORKING TREE) -- the expected pyproject
+# version bump, not an unexpected edit.
+
+================================================================
+5. THE REAL DEPLOY
+================================================================
+
+$ date -u +%Y-%m-%dT%H:%M:%SZ
+2026-09-06T09:22:31Z
+$ make robot-deploy YES=1
+python3 body/deploy/robot_deploy.py  --yes 
+==> Preflight
+    RRRobot     /home/ryan/Repos/RRRobot/robot
+    commit      487a4db095fc59bbed1740e41c67e4a2e27c3bf1  (DIRTY WORKING TREE)
+    pulled env  body/env/robot.env (39 keys)
+    target      pollen@10.0.0.43:/venvs/apps_venv
+    ssh key     /home/ryan/.ssh/id_ed25519
+    overrides   body/env/overrides.env (5 keys)
+    secrets     /home/ryan/.config/hexapod/robot-secrets.env -> REACHYD_TOKEN (values never printed)
+==> Running RRRobot's deploy_to_robot_mac.sh (it builds the wheel and bumps the patch version in RRRobot's pyproject.toml)
+  $ /home/ryan/Repos/RRRobot/robot/deploy_to_robot_mac.sh -RobotHost 10.0.0.43 -RobotUser pollen -AppsVenv /venvs/apps_venv -SshKey /home/ryan/.ssh/id_ed25519 -SkipEnv -SkipDaemonRestart -AntennaPid 100,0,20 -StewartPid 300,0,0 -BodyPid 200,0,0 -CameraMode R2304x1296at30fps
+==> Using Python: /usr/bin/python3
+==> Target robot: pollen@10.0.0.43  (key: /home/ryan/.ssh/id_ed25519)
+==> Lint gate: syntax + undefined-name check on src/rrrobot
+==> Lint gate: pyflakes unavailable — syntax-only (run '/usr/bin/python3 -m pip install pyflakes' for the full gate)
+==> Cleaning stale build artifacts
+==> Bumping patch version in pyproject.toml
+    New version: 0.2.562
+==> Building wheel from /home/ryan/Repos/RRRobot/robot
+Processing /home/ryan/Repos/RRRobot/robot
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: rrrobot
+  Building wheel for rrrobot (pyproject.toml): started
+  Building wheel for rrrobot (pyproject.toml): finished with status 'done'
+  Created wheel for rrrobot: filename=rrrobot-0.2.562-py3-none-any.whl size=3242527 sha256=2e4c407ffde0c02c491ee91b1459926d5733ac2f236cc171f07ab4344b68e47e
+  Stored in directory: /tmp/pip-ephem-wheel-cache-gj7sopxl/wheels/44/55/45/0ea545cb9a29dbdbaab5c6d14bd65d12b5eca9831aa6547457
+Successfully built rrrobot
+    Built rrrobot-0.2.562-py3-none-any.whl
+==> Uploading to pollen@10.0.0.43:/tmp/rrrobot-0.2.562-py3-none-any.whl
+==> Installing into /venvs/apps_venv (flags: --force-reinstall --no-deps)
+Looking in indexes: https://pypi.org/simple, https://www.piwheels.org/simple
+Processing /tmp/rrrobot-0.2.562-py3-none-any.whl
+Installing collected packages: rrrobot
+  Attempting uninstall: rrrobot
+    Found existing installation: rrrobot 0.2.561
+    Uninstalling rrrobot-0.2.561:
+      Successfully uninstalled rrrobot-0.2.561
+Successfully installed rrrobot-0.2.562
+==> Verifying entry point
+reachy_mini_apps: ['rrrobot']
+==> No local EOU model at /home/ryan/.cache/livekit-eou, skipping
+    Download with: huggingface-cli download livekit/turn-detector --local-dir /home/ryan/.cache/livekit-eou
+==> Uploading motor PID patcher
+==> Patching motor PID (antenna=100,0,20 stewart=300,0,0 body=200,0,0)
+-- /venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml
+[no-op] /venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml: all motor PIDs already at target
+-- /venvs/apps_venv/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml
+[no-op] /venvs/apps_venv/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml: all motor PIDs already at target
+    The daemon caches PID values at startup — it is restarted at the
+    end of this deploy (unless -SkipDaemonRestart) to apply them.
+==> Granting CAP_SYS_NICE to /venvs/apps_venv python (soft-realtime tick thread)
+    applied: /home/pollen/.local/share/uv/python/cpython-3.12.12-linux-aarch64-gnu/bin/python3.12 cap_sys_nice=eip
+==> Deploying camera-resolution override (mode: R2304x1296at30fps)
+    unchanged: /opt/reachy_overrides/daemon_main.py
+    unchanged: /opt/reachy_overrides/daemon_launcher.sh
+    unchanged: /etc/systemd/system/reachy-mini-daemon.service.d/override.conf
+    no changes; daemon left running
+==> Deploying Coral Edge-TPU runtime + coral-venv
+    libedgetpu1-std 16.0tf2.19.1-1.trixie already installed
+    coral-venv already provisioned (/home/pollen/coral-venv)
+    coral-venv python already has cap_sys_nice
+    Edge TPUs visible: [{'type': 'usb', 'path': '/sys/bus/usb/devices/1-1.2.2'}]
+    coral runtime OK
+==> Skipping .env sync (-SkipEnv)
+==> Skipping daemon restart (-SkipDaemonRestart)
+
+Done. (Re)launch RRRobot from the Reachy Mini Control app to pick up the new code.
+==> Stocking the rollback wheel store
+    stored body/env/wheels/rrrobot-0.2.562-py3-none-any.whl  sha256 2e4c407ffde0c02c491ee91b1459926d5733ac2f236cc171f07ab4344b68e47e
+    pruned rrrobot-0.2.560-py3-none-any.whl
+==> Merging body/env/overrides.env over the pulled .env
+    already correct: REACHYD_URL (line 14)
+    already correct: REACHYD_TOKEN (line 16)
+    already correct: CORTEX_WS_URL (line 221)
+    already correct: AMBIENT_AUDIO_ENABLED (line 229)
+    appended: TTS_DRIVEN_BY_GATEWAY
+
+==> Masked diff: the robot's live .env -> what would be written
+  + TTS_DRIVEN_BY_GATEWAY = true
+
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'ls -d /venvs/apps_venv/lib/python3.* 2>/dev/null | head -n1'
+Write this .env to pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env and restart the daemon? [--yes]
+    history: body/env/history/20260906T092248Z-deploy.env
+==> Writing /venvs/apps_venv/lib/python3.12/.env
+  $ scp -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes /home/ryan/Repos/Hexapod/body/env/merged.env pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'chmod 600 '"'"'/venvs/apps_venv/lib/python3.12/.env'"'"''
+==> Restarting reachy-mini-daemon (moved here from the script's own line 377 so it happens after the env write)
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'sudo -n systemctl restart reachy-mini-daemon'
+==> Starting rrrobot (the daemon restart took it down)
+  poll  GET http://10.0.0.43:8000/api/daemon/status  (every 1 s, up to 60 s)
+        daemon API answered after 14 polls (13.4 s)
+  $     POST http://10.0.0.43:8000/api/apps/start-app/rrrobot
+        HTTP 200  {"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"starting","error":null}
+  poll  GET http://10.0.0.43:8000/api/apps/current-app-status  (every 1 s, up to 90 s)
+           0.0 s  state=running
+        app 'rrrobot' is running after 0.0 s (1 poll)
+
+Done. rrrobot is running on the new wheel and the merged .env.
+Verify from the brain side that both sockets came back:
+  ss -tn | grep -E '18792|18800'
+
+# EXIT 0 in 38 s wall.  Wheel rrrobot-0.2.562.
+#   sha256 2e4c407ffde0c02c491ee91b1459926d5733ac2f236cc171f07ab4344b68e47e
+#   preflight commit 487a4db095fc59bbed1740e41c67e4a2e27c3bf1 (DIRTY WORKING TREE, expected)
+#   overrides: 4 already correct + 1 appended; the masked diff is one added line.
+#   REACHYD_TOKEN never printed -- 'values never printed' in the preflight, and it
+#   does not appear in the diff because it did not change.
+#   daemon wait 14 polls / 13.4 s, POST start-app HTTP 200, app running.
+#   wheel store now holds 0.2.561 (the rollback target) and 0.2.562; 0.2.560 pruned.
+
+================================================================
+6. THE ROBOT COMES BACK
+================================================================
+
+$ ss -tn | grep -E '18792|18800'   (polled every 3 s from the end of the deploy)
+  09:23:19Z  1 socket   (body only)
+  09:23:38Z  2 sockets  (body + voice)  -- BOTH BACK
+
+brain.log, the reconnect (the token is masked by brain.app.install_token_masking):
+2026-09-06 09:27:22,515 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+INFO:     10.0.0.43:35702 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+INFO:     connection open
+2026-09-06 09:27:22,804 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, driven_ok=True, vad=True)
+2026-09-06 09:27:22,828 INFO    httpx: HTTP Request: GET http://127.0.0.1:8013/health "HTTP/1.1 200 OK"
+2026-09-06 09:27:22,829 INFO    brain.gateway_voice.session: voice: socket 4fa332a9 attached as driven speech
+2026-09-06 09:27:23,927 INFO    httpx: HTTP Request: GET http://127.0.0.1:8013/health "HTTP/1.1 200 OK"
+2026-09-06 09:27:23,928 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+
+# 09:22:49 disconnect -> 09:23:16 body back (27 s) -> 09:23:38 voice back (49 s),
+# inside the 35-45 s / 56-66 s band body/deploy/README.md records.
+# driven_ok=True on the reconnected socket: the gateway will accept a driven attach.
+
+The robot is on the new wheel and has the flag (read-only over ssh; the .env's
+values are not printed, only the one key this deploy added):
+$ ssh pollen@10.0.0.43 "/venvs/apps_venv/bin/python -c 'import importlib.metadata as m; print(m.version(\"rrrobot\"))'"
+    0.2.562
+$ ssh pollen@10.0.0.43 "grep -n '^TTS_DRIVEN_BY_GATEWAY' /venvs/apps_venv/lib/python3.12/.env; ls -l ..."
+    235:TTS_DRIVEN_BY_GATEWAY=true
+    -rw------- 1 pollen pollen 12913 Sep  6 10:22 /venvs/apps_venv/lib/python3.12/.env
+
+================================================================
+7. ONE REAL SPOKEN-SHAPED TURN, FROM THE GX10, WITHOUT RYAN
+================================================================
+
+Client: bench/10/partC/drive_one_turn.py (written for this check; its docstring has
+the why).  It opens a MICROPHONE socket with ?drive=1 and streams one LibriSpeech
+utterance at real time.  It never asks for speech: the reply is spoken by the
+ROBOT's per-reply TTS socket, which the Pi opens on the first assistant_delta it
+sees over /robot and which -- under the flag -- carries {"type":"tts","driven":true}
+and no text.
+
+Utterance: ~/corpora/librispeech/wav/4077-13751-0019.wav
+  LibriSpeech test-clean, 2.920 s, 16 kHz mono PCM16, 80 ms chunks at real time,
+  then 1.0 s of silence.  Reference transcript: WHO BEGAN THE QUARREL WAS IT THE
+  MORMONS -- a question, chosen so the reply is long enough to expose the failure
+  mode the spec names (a reply truncated after its opening phrase).
+
+$ .venv/bin/python bench/10/partC/drive_one_turn.py ~/corpora/librispeech/wav/4077-13751-0019.wav
+wav          /home/ryan/corpora/librispeech/wav/4077-13751-0019.wav
+pcm          93440 bytes = 2.920 s at 16000 Hz
+url          ws://127.0.0.1:18800/v1/realtime?session=reachy&drive=1
+auth         Authorization: Bearer <masked:43 chars>  (never in the URL)
+chunks       80 ms (2560 bytes) at real time, then 1.0 s of silence
+
+        0.0 ms  socket open
+        0.0 ms  speech start (first chunk sent)
+     1007.7 ms  partial   'Who'
+     1168.5 ms  partial   'Who began'
+     1288.5 ms  partial   'Who began the'
+     1448.7 ms  partial   'Who began the quar'
+     1767.1 ms  partial   'Who began the quarrel'
+     2246.8 ms  partial   'Who began the quarrel? Was'
+     2407.0 ms  partial   'Who began the quarrel? Was it'
+     2566.8 ms  partial   'Who began the quarrel? Was it the Morm'
+     2726.6 ms  partial   'Who began the quarrel? Was it the Mormons'
+     2961.0 ms  speech end (last speech chunk sent)
+     3055.0 ms  FINAL     'Who began the quarrel? Was it the Mormons?'
+     3055.0 ms  turn_end
+     3920.7 ms  silence end (12 chunks)
+     4922.4 ms  closing (grace 1.0 s after turn_end)
+
+binary frames received on THIS socket: 0 (0 bytes)
+  -- 0 is the intended result: this socket submitted the turn and left before
+     the cutter handed it a clause, so the robot's driven socket is the only
+     speaker and the only load on the TTS engine.
+
+wall clock at socket open: 2026-09-06T09:27:19Z
+speech end at wall clock:  2026-09-06T09:27:22.391Z
+
+# NOTE, and it is the one caveat on this run.  A ?drive=1 socket is BOTH halves of
+# contract 4.2: its final becomes the chat.send AND it speaks the reply itself.
+# Left open it would have synthesised the same reply a second time, concurrently
+# with the robot, on the one TTS container -- which C2 (gateway side) already
+# measured as the contended resource.  So the client closes 1.0 s after turn_end.
+# That grace was chosen to land after the run is submitted (~0 ms) and before the
+# first clause is cut; on this turn the cut came at 1794 ms from end of speech,
+# i.e. 1429 ms after turn_end, so the close at 1867 ms after turn_end MISSED it by
+# 438 ms: brain.log shows two POSTs to :8013 three milliseconds apart, one from each
+# socket, and the drive socket's was cancelled 432 ms later when it closed.  One
+# clause of overlap on one request.  The drive socket received ZERO PCM frames and
+# its ledger row has no audio marks at all, so nothing it did reached a speaker;
+# the cost is 0.4 s of doubled load on the TTS engine at the worst possible moment
+# (the reply's first clause).  Use --close-after 0.2 next time.
+
+================================================================
+8. VERIFICATION (plan 4a) -- THE BRAIN: the socket attached as driven
+================================================================
+
+$ sed -n '763,$p' ~/.local/state/hexapod/log/brain.log
+INFO:     127.0.0.1:42100 - "WebSocket /v1/realtime?session=reachy&drive=1" [accepted]
+INFO:     connection open
+2026-09-06 09:27:19,455 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=True, driven_ok=True, vad=True)
+2026-09-06 09:27:19,457 INFO    brain.gateway_voice.stt: voice: STT session 3 open on ws://127.0.0.1:18801/v1/realtime
+2026-09-06 09:27:22,479 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 3.008 s (end of speech 2.656 s, 2.44 s voiced)
+2026-09-06 09:27:22,493 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'Who began the quarrel? Was it the Mormons?'
+2026-09-06 09:27:22,515 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+INFO:     10.0.0.43:35702 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+INFO:     connection open
+2026-09-06 09:27:22,804 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, driven_ok=True, vad=True)
+2026-09-06 09:27:22,828 INFO    httpx: HTTP Request: GET http://127.0.0.1:8013/health "HTTP/1.1 200 OK"
+2026-09-06 09:27:22,829 INFO    brain.gateway_voice.session: voice: socket 4fa332a9 attached as driven speech
+2026-09-06 09:27:23,927 INFO    httpx: HTTP Request: GET http://127.0.0.1:8013/health "HTTP/1.1 200 OK"
+2026-09-06 09:27:23,928 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 09:27:23,931 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 09:27:24,363 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-06 09:27:32,679 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 09:27:57,302 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 09:28:17,843 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-09-06 09:28:23,994 INFO    httpx: HTTP Request: POST http://127.0.0.1:8013/v1/audio/speech "HTTP/1.1 200 OK"
+  ... 15 more POSTs to /v1/audio/speech, the last at 09:29:34,315 ...
+2026-09-06 09:33:36,250 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+
+want:  voice: socket <id> attached as driven speech      -- ONCE per reply
+got:   voice: socket 4fa332a9 attached as driven speech  at 09:27:22,829   x1
+
+$ grep -c 'attached as driven speech' ~/.local/state/hexapod/log/brain.log   # whole file
+2
+$ grep -cE 'tts_unavailable|no run watcher' ~/.local/state/hexapod/log/brain.log
+0
+
+# Neither failure line appears: the gateway's driven half is on and the Pi's one
+# request was accepted.  Every socket line in this window carries token=<masked>.
+#
+# The clause POSTs are the shape of the mode.  19 POSTs to :8013 between 09:27:22
+# and 09:30:10 -- ONE of them the drive socket's cancelled duplicate, EIGHTEEN the
+# driven socket's clauses -- and all eighteen went out INSIDE ONE utterance.  In v1
+# eighteen clauses would have been eighteen tts frames from the Pi and eighteen
+# audio.start/audio.end pairs; here the Pi sent one frame and got one pair.
+
+================================================================
+9. VERIFICATION (plan 4b) -- THE PI JOURNAL (read-only ssh)
+================================================================
+
+$ ssh pollen@10.0.0.43 "journalctl -u reachy-mini-daemon.service -o short-iso \
+      --since '2026-09-06 10:26:00' --until '2026-09-06 10:35:00' --no-pager" \
+  | grep -E 'cortex tts|ws-speak summary|forcing end'
+  (Pi clock is +01:00; 10:26-10:35 local is 09:26-09:35 UTC, the same window.)
+
+  10:27:22.774 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+  10:30:10.891 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=r12a329224f7a-stream: wall=168.13s first_text_at=16ms spoken=2202 chars underrun_chunks=10 buffered_at_end=0 ws_arrival[chunks=6440 slow=1493 max_gap=12273ms behind=128880ms]
+
+The four rows the plan's table asks for:
+
+  line                                       want          got
+  -----------------------------------------  ------------  ----------------------
+  cortex tts: driven request                 exactly 1     1   (10:27:22.774)
+  cortex tts send_text frame (N chars)       NONE AT ALL   0
+  ws-speak summary seq=...                   1 per repl.   1   (10:30:10.891)
+  cortex tts: forcing end after %.1fs idle   NONE          0
+
+# 'send_text frame' = 0 is the line that proves the flag reached the PROCESS and not
+# only the file: a single one would mean the .env was written but the app had not
+# re-read it.
+
+================================================================
+10. VERIFICATION (plan 4b, the pair) -- ONE audio.start / ONE audio.end
+================================================================
+
+The Pi does not log the pair individually, so this is read three ways and they
+agree.  All three would fail loudly if the pair count were wrong, because a second
+audio.end satisfies the Pi's _ends_seen >= _frames_sent (1 >= 1), the reader breaks
+and the reply is cut at its opening phrase (PI-PATCH-SPEC.md section 1).
+
+  1. THE REPLY WAS SPOKEN WHOLE.  The stored assistant turn is 1836 characters;
+     the gateway streamed 6 182 400 bytes = 128.80 s of 24 kHz PCM16 for it, which
+     is 14.3 chars/s -- the ~15 chars/s speech rate brain/turn/pacing.py is written
+     against.  A reply truncated at its first clause would have been a second or
+     two of audio, not 128.8 s.  The ledger row's reason is audio_end, not a
+     watchdog or a cancel.
+  2. ONE CONTINUOUS RUN ON THE WIRE.  The Pi's single ws-speak summary reports
+     ws_arrival[chunks=6440]; 6440 x 20 ms = 128.80 s, exactly the PCM the gateway
+     sent, in one seq (r12a329224f7a-stream) with buffered_at_end=0.
+  3. THE GATEWAY'S OWN MARKS.  One first_audio and one last_audio on the driven
+     row.  session.py sets _driven_done in _end_audio and _speak_clause returns
+     early once it is set, so a second audio.start would have left seventeen of the
+     eighteen clauses unspoken.
+
+================================================================
+11. THE turn_marks LEDGER ROWS (Part A.2)
+================================================================
+
+Read against a READ-ONLY COPY of the live store, so nothing here touches the
+database the brain is writing:
+
+$ python3 -c 'sqlite3 ... .backup' ~/.local/share/hexapod/hexapod.db -> $SCR/hexapod-copy.db
+$ python3 bench/10/turn_chain.py $SCR/hexapod-copy.db --since 2026-09-06T09:27
+
+             end of speech      anchor             run     role      reason   chars   eos>final   final>send   send>delta   eos>tts req   eos>audio     audio    pcm s
+  ------------------------  ----------  --------------  -------  ----------  ------  ----------  -----------  -----------  ------------  ----------  --------  -------
+  2026-09-06T09:27:22.128Z  speech_end   r12a329224f7a    drive      closed      42       0.365        0.000        0.253         1.795           -         -     0.00
+  2026-09-06T09:27:22.828Z      attach   r12a329224f7a   driven   audio_end       0           -            -            -         1.094       4.652   135.589   128.80
+  
+  2 turn(s). Times in seconds; '-' is a mark the turn never reached.
+  anchor(s): attach, speech_end
+  
+  span                           n       p50       p95       min       max
+  eos -> final                   1     0.365     0.365     0.365     0.365
+  eos -> first TTS request       2     1.795     1.795     1.094     1.795
+  eos -> first audio sent        1     4.652     4.652     4.652     4.652
+  first audio -> last audio      1   135.589   135.589   135.589   135.589
+
+Two rows, one run (r12a329224f7a), which is the mode working:
+
+  * role=drive, reason=closed   -- the GX10 mic socket.  It has the transcript half
+    of the chain (42 chars, eos>final 0.365 s) and NO audio marks: it submitted the
+    turn and left.  Its eos>tts req of 1.795 s is the duplicate clause described in
+    section 7's note.
+  * role=driven, reason=audio_end -- the ROBOT's socket.  driven: true and anchor
+    'attach' (a driven socket carries no transcript, so the attach is its anchor:
+    the moment the Pi handed it the reply).  128.80 s of PCM, 135.589 s of audio
+    wall.
+
+The driven row in full:
+  {
+    "anchor": "attach",
+    "anchor_ts": "2026-09-06T09:27:22.828Z",
+    "chain": {
+      "attach_to_first_audio_ms": 4652.376,
+      "attach_to_first_clause_ms": 1093.742,
+      "audio_ms": 135589.351,
+      "eos_to_commit_ms": null,
+      "eos_to_final_ms": null,
+      "eos_to_first_audio_ms": 4652.376,
+      "eos_to_first_clause_ms": 1093.742,
+      "eos_to_first_partial_ms": null,
+      "final_to_send_ms": null,
+      "first_clause_to_first_audio_ms": 3558.634,
+      "first_delta_to_first_clause_ms": 1093.643,
+      "send_to_first_delta_ms": null
+    },
+    "client_msg_id": null,
+    "drive": false,
+    "driven": true,
+    "event": "turn_marks",
+    "marks_ms": {
+      "attach": 0.0,
+      "first_audio": 4652.376,
+      "first_clause": 1093.742,
+      "first_delta": 0.099,
+      "last_audio": 140241.727
+    },
+    "pcm_bytes": 6182400,
+    "pcm_seconds": 128.8,
+    "reason": "audio_end",
+    "run_id": "r12a329224f7a",
+    "sample_rate": 24000,
+    "session_id": "reachy",
+    "socket_id": "4fa332a9",
+    "transcript_chars": 0,
+    "transcript_words": 0
+  }
+
+================================================================
+12. THE TIMINGS, anchored to END OF SPEECH
+================================================================
+
+End of speech is the gateway's own VAD speech_end, which is what turn_chain.py
+anchors the drive row on:
+  09:27:22,479  voice: VAD speech_end at audio 3.008 s (end of speech 2.656 s, 2.44 s voiced)
+  anchor_ts     2026-09-06T09:27:22.128Z
+
+The two rows are anchored differently on purpose (a driven socket has no
+transcript, so its anchor is the attach), and the attach is 700.0 ms after end of
+speech -- 09:27:22.828Z minus 09:27:22.128Z -- so the driven row's marks are put on
+the end-of-speech clock by adding 700 ms:
+
+  mark                                   from eos      source
+  -------------------------------------  ------------  ---------------------------
+  END OF SPEECH  (VAD speech_end)              0.0 ms  drive row anchor
+  endpointer commit                          352.0 ms  drive row marks.commit
+  final / turn_end                           365.2 ms  drive row marks.final
+  turn submitted (chat.send)                 365.4 ms  drive row marks.submit
+  first assistant_delta                      618.7 ms  drive row marks.first_delta
+  Pi opens its TTS socket, driven request     646   ms  Pi journal 10:27:22.774
+  DRIVEN ATTACH  (gateway accepts it)        700.0 ms  driven row anchor_ts
+  FIRST CLAUSE to the TTS engine            1793.7 ms  driven row attach+1093.742
+  FIRST AUDIO SENT to the robot             5352.4 ms  driven row attach+4652.376
+  AUDIO.END (last PCM sent)               140941.7 ms  driven row attach+140241.727
+  robot finished playing                  168763   ms  Pi ws-speak summary 09:30:10.891Z
+
+  first clause -> first audio               3558.6 ms  driven row chain
+  first audio -> last audio               135589.4 ms  driven row chain (audio_ms)
+  PCM sent                                  128.80  s  6 182 400 B at 24 kHz pcm16
+  reply                                       1836  chars
+
+What is worth saying about them, and what is not:
+
+* This is ONE turn.  It is a shape check, not a distribution; the ten-turn
+  comparison against task 09's 2.07 s / 5.03 s is C3's, and C3 must run it with
+  the drive socket closed early (or a harness that does not double-synthesise).
+* first clause -> first audio is 3558.6 ms.  C2 (gateway side) measured 3551 and
+  3555 ms on the smoke and 3556/3560/3560 on the run before it, against 561 ms
+  direct to an idle container.  A fourth reading of the same constant: the wait
+  after the cut is TTS decode contention with Tier A, not synthesis of the clause.
+* 135.6 s of streaming for 128.8 s of audio means the gateway was feeding the
+  robot at 0.95x real time across the whole reply.  The robot's speaker paid for
+  it: underrun_chunks=10, and the reply took 168.8 s of wall to speak 128.8 s of
+  audio.  That is the same loaded-RTF problem task 09 Part D recorded and Part D
+  of this task exists to attack; the driven mode neither caused nor fixed it.
+
+================================================================
+13. THE THREE BEHAVIOURS THAT MUST NOT HAVE MOVED (plan section 4c)
+================================================================
+
+One turn cannot exercise all three.  What this turn does and does not say:
+
+* SELF-BARGE-IN AT THE TAIL OF A LONG REPLY -- the ECHO_FRESHNESS_S risk the spec
+  left unfixed -- DID NOT HAPPEN, on a 168 s reply, which is far past the 5.0 s
+  freshness window measured from the last text delta (the run's terminal was at
+  09:28:26.9, and the robot went on speaking until 09:30:10.9 -- 104 s of audio
+  after the last delta).  grep for barge/interrupt/clobber/cancel/echo across the
+  whole 10:26-10:32 journal window returns NOTHING.  One negative on one reply is
+  not a clearance, but it is the first real measurement of the risk and it is the
+  worst case the mode can produce.
+* MID-REPLY BARGE-IN and the clobber beep: NOT EXERCISED.  Nothing barged in.
+* FILLER / THINKING CADENCE: NOT EXERCISED.  The first delta was 618.7 ms after end
+  of speech, inside the coordinator's 1 s timer, so the thinking loop had no reason
+  to fire.  The journal's 'thinking=no streaming=1' on every speaker-buffer line
+  through the reply is the expected state, not a test of the cadence.
+
+================================================================
+14. THE IDLE BACKSTOP, WHICH EARNED ITS +4 LINES ON THE FIRST REAL TURN
+================================================================
+
+The Pi reports ws_arrival[chunks=6440 slow=1493 max_gap=12273ms behind=128880ms]:
+a 12.27 s gap in RECEPTION inside one utterance.  No 'forcing end after %.1fs idle'
+fired, because the patch selects _END_IDLE_GRACE_DRIVEN_S = 10.0 s when driven.
+
+The gap itself is placed before send_end() -- the speaker-buffer log has a matching
+12.0 s hole (10:27:33.078 -> 10:27:45.111) and the run's terminal was not until
+09:28:26.9 -- so the 10 s grace was not what saved this particular gap; the
+watchdog is only armed by send_end().  But the reception gaps AFTER send_end were
+not small either: the clause POSTs to :8013 in that stretch are up to 8.3 s apart
+(09:29:16.760 -> 09:29:25.017, and 09:28:54.785 -> 09:29:02.370 at 7.6 s), and the
+watchdog is refreshed by received frames, not by POSTs.  Under v1's 3 s grace this
+reply would have been cut; under 10 s it was not.  The spec called this a journal
+watch and the patch pre-empted it -- on the evidence of turn one, correctly.
+
+================================================================
+15. STATE LEFT
+================================================================
+
+$ date -u +%Y-%m-%dT%H:%M:%SZ
+2026-09-06T09:35:21Z
+$ ss -tn | grep -E '18792|18800'
+ESTAB 0      0                                     10.0.0.42:18800            10.0.0.43:40416       
+ESTAB 0      0                                     10.0.0.42:18792            10.0.0.43:39658       
+$ curl -s http://10.0.0.43:8000/api/apps/current-app-status
+{"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"running","error":null}
+$ curl -s localhost:18792/health   (status + voice)
+ok {"path": "/v1/realtime", "enabled": true, "drive_turns": false, "port": 18800, "stt_url": "ws://127.0.0.1:18801/v1/realtime"}
+$ ls body/env/wheels/
+rrrobot-0.2.561-py3-none-any.whl
+rrrobot-0.2.562-py3-none-any.whl
+
+The robot is LEFT RUNNING ON THE DRIVEN BUILD: rrrobot-0.2.562 with
+TTS_DRIVEN_BY_GATEWAY=true, both sockets up, app state running.  Nothing was rolled
+back, because the check passed: the reply was spoken whole, one driven request, one
+pair, no send_text frames, no forcing warning.
+
+~/Repos/RRRobot is left on hexapod/tts-driven at 487a4db, with robot/pyproject.toml
+dirty at version 0.2.562 (the deploy script's own bump, as before).  Nothing was
+committed and nothing was pushed.  The next deploy from this tree is another
+hexapod/tts-driven build; 'git checkout main' returns it to a main build.
+
+Rollback if it is wanted later, cheapest first (DEPLOY-PLAN.md section 5):
+  flag only, wheel stays:  make robot-rollback ARGS=--env-only.  It restores the
+                           second-newest file in body/env/history/, and the tool
+                           globs *.env (robot_rollback.py:121-122), so that is
+                           20260906T092208Z-pull.env -- the robot's own live file
+                           as pulled minutes before this deploy, which does NOT
+                           have the key (verified: grep -c = 0).  The target
+                           restarts the daemon and starts the app itself.  Then
+                           set the line in body/env/overrides.env back to false,
+                           or the next merge puts true straight back.
+                           Editing the key to false in place on the Pi's .env and
+                           restarting the app does the same thing without the
+                           tooling; the plan's section 5 has that form.
+  everything:              make robot-rollback DRY=1 / YES=1 -> rrrobot-0.2.561
+                           (the current main build) plus that same .env.
+
+================================================================
+16. TWO UNPLANNED HUMAN TURNS, AFTER THE CHECK -- corroboration
+================================================================
+
+Between 09:32 and 09:36Z somebody spoke to the robot in the room (not this agent;
+no script of mine was running).  Both turns took the deployed driven path and both
+behaved.  They are recorded because they are the only turns on this build that came
+from a real voice at a real microphone rather than a WAV pushed down a socket.
+
+brain.log:
+  2026-09-06 09:32:57,202 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 558.944 s (end of speech 558.592 s, 0.83 s voiced)
+  2026-09-06 09:32:57,243 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'Hello Reggie.'
+  2026-09-06 09:32:57,302 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+  2026-09-06 09:32:57,588 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, driven_ok=True, vad=True)
+  2026-09-06 09:32:57,594 INFO    httpx: HTTP Request: GET http://127.0.0.1:8013/health "HTTP/1.1 200 OK"
+  2026-09-06 09:32:57,595 INFO    brain.gateway_voice.session: voice: socket 382d03ea attached as driven speech
+  2026-09-06 09:33:36,250 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+  2026-09-06 09:35:14,591 INFO    brain.gateway_voice.session: voice: turn ended (partial_stall): 'Oh my god.'
+  2026-09-06 09:35:14,634 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+  2026-09-06 09:35:15,498 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, driven_ok=True, vad=True)
+  2026-09-06 09:35:15,504 INFO    httpx: HTTP Request: GET http://127.0.0.1:8013/health "HTTP/1.1 200 OK"
+  2026-09-06 09:35:15,505 INFO    brain.gateway_voice.session: voice: socket 097161ce attached as driven speech
+  2026-09-06 09:35:20,830 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+
+Pi journal, 10:32-10:38 local:
+  10:32:57.559 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+  10:33:39.593 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=rfcbbc8966deb-stream: wall=42.05s first_text_at=16ms spoken=525 chars underrun_chunks=3 buffered_at_end=0 ws_arrival[chunks=1512 slow=258 max_gap=3555ms behind=28178ms]
+  10:35:15.463 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+  10:35:22.631 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=rd4a58a750c05-stream: wall=7.18s first_text_at=100ms spoken=59 chars underrun_chunks=1 buffered_at_end=0 ws_arrival[chunks=244 slow=7 max_gap=542ms behind=2904ms]
+
+  counts over the window:  driven request 2 | send_text frame 0 | forcing end 0
+
+Two replies, two driven attaches, two requests, two summaries, zero send_text
+frames, zero forcing warnings.  'Hello Reggie.' got 525 spoken chars in one
+utterance (1512 chunks x 20 ms = 30.24 s of audio, 42.05 s of wall, 3 underruns,
+max_gap 3.56 s); 'Oh my god.' got 59 chars (244 chunks = 4.88 s, 7.18 s of wall,
+1 underrun, max_gap 0.54 s).  Neither was truncated.
+
+The two clobber-gate lines in that window are the gate ALLOWING the human's speech
+while the robot was not speaking (clobber=False tts_speech=False allow=True
+reason=ok), not barge-ins.  Still no barge-in has been exercised on this build.
+
+Note the second reply's max_gap of 3555 ms: over v1's 3 s idle grace again, on a
+30 s reply this time.  Two of the three replies spoken on this build have shown a
+reception gap that v1's backstop would not have survived.

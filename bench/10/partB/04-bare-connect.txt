@@ -1,0 +1,109 @@
+# Task 10 Part B, phase 2, step 3 -- a bare connect to /robot is refused, and
+# the refusal has the CONTRACT SHAPE: 101, then a close frame carrying 4401.
+# gx10-1 + the robot, 2026-09-06T09:15:16-09:15:35Z.
+# Script: bench/10/partB/bare_connect_probe.py (stdlib only, unchanged since
+# phase 1). It prints no token value and takes none on a command line: with
+# --token-from it reads REACHYD_TOKEN out of an .env file ON THE HOST IT RUNS
+# ON and reports only the length. Exit 0 == the observed shape matched --expect
+# (default `refused`, or `accepted` when --token-from is given).
+
+=== (a) NEGATIVE, from the ROBOT host (the third host), 09:15:16Z ===
+$ ssh -o BatchMode=yes -i ~/.ssh/id_ed25519 pollen@10.0.0.43 \
+      python3 - < bench/10/partB/bare_connect_probe.py
+target: ws://10.0.0.42:18792/robot
+credential: none (bare connect)
+status: HTTP/1.1 101 Switching Protocols
+close:  code 4401
+VERDICT: refused post-accept with 4401 -- contract shape, as required
+exit=0
+
+=== (b) POSITIVE control, same host, one flag apart, 09:15:23Z ===
+#   The token is read from the robot's own live .env INSIDE the remote
+#   python, so it never reaches a command line or a shell history on either
+#   box. The path is resolved separately and is not a secret:
+$ ROBOT_ENV=$(ssh ... 'ls -d /venvs/apps_venv/lib/python3.*/.env | head -n1')
+  ROBOT_ENV=/venvs/apps_venv/lib/python3.12/.env
+$ ssh -o BatchMode=yes -i ~/.ssh/id_ed25519 pollen@10.0.0.43 \
+      "python3 - --token-from '$ROBOT_ENV'" < bench/10/partB/bare_connect_probe.py
+target: ws://10.0.0.42:18792/robot
+credential: Authorization: Bearer <masked:43 chars>
+status: HTTP/1.1 101 Switching Protocols
+no close frame; first bytes: 811d7b2274797065
+VERDICT: accepted (101, no close frame)
+exit=0
+
+  `811d7b2274797065` decodes as 0x81 (FIN|text), length 0x1d = 29 bytes, then
+  `{"type` -- the first converge frame the brain queues before the pump
+  starts (body/server.py:169-175). The accepted socket got real traffic; the
+  refused one got a close frame. Same host, same script, same minute: the
+  ONLY difference is the credential.
+
+=== (c) NEGATIVE, from gx10-1 itself, 09:15:35Z ===
+$ python3 bench/10/partB/bare_connect_probe.py
+target: ws://10.0.0.42:18792/robot
+credential: none (bare connect)
+status: HTTP/1.1 101 Switching Protocols
+close:  code 4401
+VERDICT: refused post-accept with 4401 -- contract shape, as required
+exit=0
+
+=== (d) POSITIVE, from gx10-1, for symmetry with (b), 09:15:35Z ===
+#   Token read in-process from ~/.config/hexapod/robot-secrets.env (0600),
+#   the same secrets file `make robot-deploy` resolves `@secret:` against.
+$ python3 bench/10/partB/bare_connect_probe.py \
+      --token-from ~/.config/hexapod/robot-secrets.env
+target: ws://10.0.0.42:18792/robot
+credential: Authorization: Bearer <masked:43 chars>
+status: HTTP/1.1 101 Switching Protocols
+no close frame; first bytes: 811d7b2274797065
+VERDICT: accepted (101, no close frame)
+exit=0
+
+  (d) also proves the pair by construction: the value in gx10-1's
+  robot-secrets.env authenticates against the value in gx10-1's brain.env,
+  and (b) proves the copy on the robot is the same one.
+
+=== 4 of 4 verdicts ===
+  (a) robot host, no credential   -> refused, 101 + close 4401   PASS
+  (b) robot host, Bearer header   -> accepted, 101 + data frame  PASS
+  (c) gx10-1,     no credential   -> refused, 101 + close 4401   PASS
+  (d) gx10-1,     Bearer header   -> accepted, 101 + data frame  PASS
+
+  THE SHAPE IS THE CONTRACT'S. `/robot` refuses **post-accept with 4401**,
+  not with an HTTP 403. A 403 would have meant someone moved /robot to the
+  voice path's pre-accept refusal -- a contract change, not a pass
+  (docs/contracts/body-protocol-v1.md section 1, pinned by
+  tests/contract/test_body_protocol_v1.py::
+  test_an_unauthorized_socket_is_closed_with_4401_and_no_frame).
+
+  THE COST OF THAT SHAPE, recorded rather than fixed: because the handshake
+  succeeds, a client whose token is wrong sees `_open()` RETURN, resets its
+  backoff to 1 s, and reconnects once a second forever
+  (00-token-carriers.md 4b; brain_bridge.py:233-250 has no auth special
+  case). A pre-accept 403 would back off 1-2-4-8-16-30 instead. The contract
+  and its two tests keep 4401; this is the argument to revisit it in a v2,
+  not a licence to change it here. 03-robot-reconnect.txt section 5 shows
+  the trap is NOT firing today: 0 reconnects in 60 s.
+
+=== A refused connect is near-silent in the log, as documented ===
+  Only uvicorn's request line appears; `hub.register` runs after the auth
+  check, so there is no `robot ... connected` line for (a) or (c):
+    INFO:     10.0.0.43:59938 - "WebSocket /robot" [accepted]     <- (a), refused
+    INFO:     10.0.0.43:35744 - "WebSocket /robot" [accepted]     <- (b)
+    2026-09-06 09:15:23,582 ... robot robot-c3c23d1f connected to session reachy
+    2026-09-06 09:15:23,591 ... robot robot-c3c23d1f disconnected from session reachy
+    INFO:     10.0.0.42:46186 - "WebSocket /robot" [accepted]     <- (c), refused
+    INFO:     10.0.0.42:46190 - "WebSocket /robot" [accepted]     <- (d)
+    2026-09-06 09:15:35,060 ... robot robot-d8741ec0 connected to session reachy
+    2026-09-06 09:15:35,060 ... robot robot-d8741ec0 disconnected from session reachy
+  Two accepts logged per probe pair, two `connected` lines -- the two that
+  presented a credential. Count refusals at the client, not in the log.
+  uvicorn's word "[accepted]" refers to the TCP/WS handshake, not to auth.
+
+=== The live robot socket was not disturbed ===
+$ ss -tn | grep -E '18792|18800'          # after all four probes
+ESTAB 0 0    10.0.0.42:18800    10.0.0.43:44390
+ESTAB 0 0    10.0.0.42:18792    10.0.0.43:58308
+  Same peer ports as before the probes: the two accepted probe sockets
+  registered and unregistered on session `reachy` in under 10 ms each and
+  did not displace robot-311c77d0.

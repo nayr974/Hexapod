@@ -1,0 +1,249 @@
+# NOTE (task 10 commit hygiene, 2026-09-06): the agent harness's own scratch
+# directory path -- a per-session temporary path with no bearing on the
+# measurement -- was replaced by $TMP in the command echoes below. The .wav
+# files it names were throwaway renders; only their md5s are the evidence.
+# Task 10 Part C.1 -- THE SERVED CHUNK SIZE, BEFORE THE RESTART.
+#
+# Task 09 finding 9 says "Decision 17's `chunk_size: 4` is still the
+# configuration in service". The brief asks why: either the running container
+# predates the voices.json edit, or the server reads a different file. This
+# file answers it by reading the served state, not by inference.
+#
+# How the served value is read: the server has NO endpoint that reports a
+# voice's chunk_size (/v1/models, /v1/audio/voices, /v1/audio/models all
+# return names; /openapi.json is the request schema). So it is measured off
+# the wire -- chunk_probe.py beside this file, HTTP chunked-transfer frame
+# sizes on a raw socket. See its docstring for why one HTTP frame is exactly
+# one TTS chunk on the pcm path at speed 1.0.
+
+$ date -Ins
+--- 2026-09-06T09:08:22,524239045+00:00 ---
+2026-09-06T09:08:22,525188230+00:00
+[exit 0]
+
+$ bash -c stat\ -c\ \"%n\ \ mtime=%y\ \ size=%s\"\ /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc/voices.json
+--- 2026-09-06T09:08:22,530388954+00:00 ---
+/home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc/voices.json  mtime=2026-09-06 00:55:33.175539667 +0000  size=349
+[exit 0]
+
+$ md5sum /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc/voices.json
+--- 2026-09-06T09:08:22,537160720+00:00 ---
+6ca7f96718133b0136452e5dd66be1e7  /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc/voices.json
+[exit 0]
+
+$ cat /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc/voices.json
+--- 2026-09-06T09:08:22,542973253+00:00 ---
+{
+  "ref_voice": {
+    "ref_audio": "/voices/voice.wav",
+    "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+    "language": "English",
+    "chunk_size": 8,
+    "seed": 1234,
+    "speaker_embeddings": "/config/speakers/ref_voice.pt"
+  }
+}
+[exit 0]
+
+$ bash -c git\ log\ -1\ --format=\"%H\ %ad\ %s\"\ --date=iso-strict\ --\ deploy/tts-qwen3-vc/voices.json
+--- 2026-09-06T09:08:22,548747706+00:00 ---
+[exit 0]
+
+$ systemctl --user show tts-qwen3-vc -p MainPID -p ActiveState -p SubState -p NRestarts -p ActiveEnterTimestamp -p ExecMainStartTimestamp
+--- 2026-09-06T09:08:22,580561316+00:00 ---
+MainPID=42980
+NRestarts=0
+ExecMainStartTimestamp=Sun 2026-09-06 05:56:31 UTC
+ActiveState=active
+SubState=running
+ActiveEnterTimestamp=Sun 2026-09-06 05:56:31 UTC
+[exit 0]
+
+$ bash -c git\ -C\ /home/ryan/Repos/Hexapod\ log\ -1\ --format=\"%H\ %ad\ %s\"\ --date=iso-strict\ --\ deploy/tts-qwen3-vc/voices.json\;\ echo\ \"---\ the\ chunk\ 4\ -\>\ 8\ hunk:\"\;\ git\ -C\ /home/ryan/Repos/Hexapod\ show\ 3db9b5d\ --\ deploy/tts-qwen3-vc/voices.json\ \|\ tail\ -8
+--- 2026-09-06T09:08:28,141146719+00:00 ---
+3db9b5d33a96ed6d1c35bb5e0728cbeb02bbcedd 2026-09-05T17:54:51-07:00 Task 06 review: decision 17, the yield rule, chunk 8 in deploy
+--- the chunk 4 -> 8 hunk:
+     "ref_audio": "/voices/voice.wav",
+     "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+     "language": "English",
+-    "chunk_size": 4,
++    "chunk_size": 8,
+     "seed": 1234,
+     "speaker_embeddings": "/config/speakers/ref_voice.pt"
+   }
+[exit 0]
+
+$ bash -c sg\ docker\ -c\ \"docker\ inspect\ -f\ \\\"Name=\{\{.Name\}\}\ \ Image=\{\{.Config.Image\}\}\ \ ImageId=\{\{.Image\}\}\ \ StartedAt=\{\{.State.StartedAt\}\}\ \ Running=\{\{.State.Running\}\}\ \ Pid=\{\{.State.Pid\}\}\\\"\ qwen3-tts-vc\"
+--- 2026-09-06T09:08:38,531145637+00:00 ---
+Name=/qwen3-tts-vc  Image=faster-qwen3-tts-dgx-spark:local-u026  ImageId=sha256:55acc9bebf7e09b2e60f5893ae324a6937686408e3cdc397dda8ff22a47a44eb  StartedAt=2026-09-06T05:56:31.058722651Z  Running=true  Pid=43059
+[exit 0]
+
+$ bash -c sg\ docker\ -c\ \"docker\ inspect\ -f\ \\\"\{\{range\ .Mounts\}\}\{\{.Type\}\}\ \{\{.Source\}\}\ -\>\ \{\{.Destination\}\}\ rw=\{\{.RW\}\}\{\{println\}\}\{\{end\}\}\\\"\ qwen3-tts-vc\"
+--- 2026-09-06T09:08:38,551074246+00:00 ---
+bind /home/ryan/.cache/huggingface -> /hf rw=false
+bind /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc -> /voices rw=false
+bind /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc -> /config rw=true
+
+[exit 0]
+
+$ bash -c sg\ docker\ -c\ \"docker\ inspect\ -f\ \\\"\{\{json\ .Config.Cmd\}\}\\\"\ qwen3-tts-vc\"
+--- 2026-09-06T09:08:38,569752501+00:00 ---
+["python3","/config/run_server.py","--model","/hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3","--voices","/config/voices.json","--port","8000","--max-seq-len","4096"]
+[exit 0]
+
+$ bash -c echo\ \"container\ StartedAt\ vs\ voices.json\ mtime:\"\;\ s=\$\(sg\ docker\ -c\ \"docker\ inspect\ -f\ \{\{.State.StartedAt\}\}\ qwen3-tts-vc\"\)\;\ m=\$\(date\ -u\ -d\ @\$\(stat\ -c\ %Y\ /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc/voices.json\)\ -Ins\)\;\ echo\ \"\ \ container\ started\ :\ \$s\"\;\ echo\ \"\ \ voices.json\ mtime\ :\ \$m\"\;\ a=\$\(date\ -d\ \"\$s\"\ +%s\)\;\ b=\$\(stat\ -c\ %Y\ /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc/voices.json\)\;\ echo\ \"\ \ container\ started\ \$\(\(a-b\)\)\ s\ AFTER\ the\ file\ was\ last\ written\"
+--- 2026-09-06T09:08:38,586416691+00:00 ---
+container StartedAt vs voices.json mtime:
+  container started : 2026-09-06T05:56:31.058722651Z
+  voices.json mtime : 2026-09-06T00:55:33,000000000+00:00
+  container started 18058 s AFTER the file was last written
+[exit 0]
+
+$ bash -c sg\ docker\ -c\ \"docker\ exec\ qwen3-tts-vc\ md5sum\ /config/voices.json\ /voices/voices.json\"
+--- 2026-09-06T09:08:38,607957574+00:00 ---
+6ca7f96718133b0136452e5dd66be1e7  /config/voices.json
+6ca7f96718133b0136452e5dd66be1e7  /voices/voices.json
+[exit 0]
+
+$ bash -c sg\ docker\ -c\ \"docker\ exec\ qwen3-tts-vc\ cat\ /config/voices.json\"
+--- 2026-09-06T09:08:38,667008791+00:00 ---
+{
+  "ref_voice": {
+    "ref_audio": "/voices/voice.wav",
+    "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+    "language": "English",
+    "chunk_size": 8,
+    "seed": 1234,
+    "speaker_embeddings": "/config/speakers/ref_voice.pt"
+  }
+}
+[exit 0]
+
+$ bash -c curl\ -s\ -m\ 5\ http://127.0.0.1:8013/health\;\ echo
+--- 2026-09-06T09:08:47,526061860+00:00 ---
+{"status":"ok","model_loaded":true}
+[exit 0]
+
+$ bash -c curl\ -s\ -m\ 5\ http://127.0.0.1:8013/openapi.json\ \|\ python3\ -c\ \"import\ json\,sys\;\ d=json.load\(sys.stdin\)\;\ print\(\\\"paths:\\\"\,\ sorted\(d\[\\\"paths\\\"\]\)\)\;\ print\(\\\"SpeechRequest.properties:\\\"\,\ sorted\(d\[\\\"components\\\"\]\[\\\"schemas\\\"\]\[\\\"SpeechRequest\\\"\]\[\\\"properties\\\"\]\)\)\"
+--- 2026-09-06T09:08:47,538031327+00:00 ---
+paths: ['/health', '/seed-sample/{voice_name}/{seed}', '/seed-samples/{voice_name}', '/speakers', '/v1/audio/models', '/v1/audio/speech', '/v1/audio/voices', '/v1/models', '/voice-seed', '/{path}']
+SpeechRequest.properties: ['input', 'instruct', 'model', 'response_format', 'speed', 'voice']
+[exit 0]
+
+$ bash -c echo\ \"GET\ /v1/models:\"\;\ curl\ -s\ -m\ 5\ http://127.0.0.1:8013/v1/models\;\ echo\;\ echo\ \"GET\ /v1/audio/voices:\"\;\ curl\ -s\ -m\ 5\ http://127.0.0.1:8013/v1/audio/voices\;\ echo\;\ echo\ \"GET\ /speakers:\"\;\ curl\ -s\ -m\ 5\ http://127.0.0.1:8013/speakers\;\ echo\;\ echo\ \"-\>\ NONE\ of\ these\ report\ chunk_size\ or\ seed.\ There\ is\ no\ served-config\ endpoint.\"
+--- 2026-09-06T09:08:47,576781455+00:00 ---
+GET /v1/models:
+{"object":"list","data":[{"id":"ref_voice","object":"model","created":1686935002,"owned_by":"qwen"}]}
+GET /v1/audio/voices:
+{"object":"list","data":[{"id":"ref_voice","object":"model","created":1686935002,"owned_by":"qwen"}]}
+GET /speakers:
+["ref_voice"]
+-> NONE of these report chunk_size or seed. There is no served-config endpoint.
+[exit 0]
+
+$ /usr/bin/python3 chunk_probe.py The\ quick\ brown\ fox\ jumps\ over\ the\ lazy\ dog\ while\ the\ robot\ listens.
+--- 2026-09-06T09:08:52,088239100+00:00 ---
+--- response head ---
+HTTP/1.1 200 OK
+date: Sun, 06 Sep 2026 09:08:51 GMT
+server: uvicorn
+content-type: audio/pcm
+connection: close
+transfer-encoding: chunked
+--- request ---
+{"model": "qwen3-tts", "input": "The quick brown fox jumps over the lazy dog while the robot listens.", "voice": "ref_voice", "response_format": "pcm", "speed": 1.0}
+
+#         bytes   ms audio   t_recv s   frames
+1         30720      640.0      0.573   8.00
+2         30720      640.0      1.092   8.00
+3         30720      640.0      1.611   8.00
+4         30720      640.0      2.135   8.00
+5         30720      640.0      2.584   8.00
+6         30720      640.0      3.030   8.00
+
+FIRST CHUNK: 30720 bytes = 640.0 ms of 24 kHz PCM16 = 8.00 codec frames
+SERVED chunk_size = 8
+time to first chunk: 0.573 s
+[exit 0]
+
+$ bash -c echo\ \"The\ seed\ is\ per-voice\ and\ there\ is\ no\ seed\ field\ on\ SpeechRequest\,\ so\ the\ only\"\;\ echo\ \"way\ to\ see\ it\ from\ outside\ is\ determinism:\ at\ a\ pinned\ seed\ two\ renders\ of\ the\"\;\ echo\ \"same\ line\ are\ byte-identical\ \(bench/06/runs/drift/qwen3_tts_fq2/README.md\ 2\).\"\;\ for\ i\ in\ 1\ 2\ 3\;\ do\ curl\ -s\ -m\ 120\ -X\ POST\ http://127.0.0.1:8013/v1/audio/speech\ -H\ \"Content-Type:\ application/json\"\ -d\ \"\{\\\"model\\\":\\\"qwen3-tts\\\"\,\\\"input\\\":\\\"Seed\ check\,\ one\ two\ three.\\\"\,\\\"voice\\\":\\\"ref_voice\\\"\,\\\"response_format\\\":\\\"wav\\\"\}\"\ -o\ $TMP/seed-before-\$i.wav\;\ printf\ \"render\ %d\ \ \"\ \$i\;\ md5sum\ $TMP/seed-before-\$i.wav\ \|\ sed\ \"s#/tmp.\*/##\"\;\ done
+--- 2026-09-06T09:09:09,704946492+00:00 ---
+The seed is per-voice and there is no seed field on SpeechRequest, so the only
+way to see it from outside is determinism: at a pinned seed two renders of the
+same line are byte-identical (bench/06/runs/drift/qwen3_tts_fq2/README.md 2).
+render 1  ecf9ea04853e687edfc2485b8e81c41f  seed-before-1.wav
+render 2  ecf9ea04853e687edfc2485b8e81c41f  seed-before-2.wav
+render 3  ecf9ea04853e687edfc2485b8e81c41f  seed-before-3.wav
+[exit 0]
+
+$ bash -c echo\ \"The\ hot-reload\ claim\ in\ deploy/tts-qwen3-vc.service\ and\ bench/06/.../BUILD.md\,\ CHECKED\ in\ the\ served\ binary:\"\;\ sg\ docker\ -c\ \"docker\ exec\ qwen3-tts-vc\ sed\ -n\ 258\,272p\ /app/examples/openai_server.py\"\;\ echo\;\ echo\ \"-\>\ resolve_voice\(\)\ runs\ on\ EVERY\ /v1/audio/speech\,\ and\ re-reads\ voices.json\"\;\ echo\ \"\ \ \ whenever\ its\ mtime\ advances.\ The\ claim\ holds.\ chunk_size\ is\ then\ read\ per\"\;\ echo\ \"\ \ \ request\ at\ line\ 382:\ chunk_size=voice_cfg.get\(\\\"chunk_size\\\"\,\ 12\).\"
+--- 2026-09-06T09:09:28,951728346+00:00 ---
+The hot-reload claim in deploy/tts-qwen3-vc.service and bench/06/.../BUILD.md, CHECKED in the served binary:
+def resolve_voice(voice_name: str) -> dict:
+    """Return voice config dict or fall back to default, else raise 400."""
+    global voices, last_voices_mtime
+    voice_name = voice_name.strip()
+    
+    # Hot-reload voices.json if it was modified
+    if voices_file_path and os.path.exists(voices_file_path):
+        try:
+            current_mtime = os.path.getmtime(voices_file_path)
+            if current_mtime > last_voices_mtime:
+                with open(voices_file_path, "r", encoding="utf-8") as f:
+                    voices = json.load(f)
+                last_voices_mtime = current_mtime
+                logger.info("Hot-reloaded %d voices from %s", len(voices), voices_file_path)
+        except Exception as e:
+
+-> resolve_voice() runs on EVERY /v1/audio/speech, and re-reads voices.json
+   whenever its mtime advances. The claim holds. chunk_size is then read per
+   request at line 382: chunk_size=voice_cfg.get("chunk_size", 12).
+[exit 0]
+
+$ bash -c echo\ \"the\ unit\ log:\ the\ voice\ load\ at\ this\ container\ boot\,\ and\ NO\ hot-reload\ since\"\;\ grep\ -n\ \"Loaded\ 1\ voice\\\|Hot-reloaded\"\ /home/ryan/.local/state/hexapod/log/tts-qwen3-vc.log\;\ echo\ \"\(no\ Hot-reloaded\ line:\ the\ file\ was\ already\ chunk\ 8\ when\ the\ server\ read\ it\ at\ boot\)\"
+--- 2026-09-06T09:09:29,003830342+00:00 ---
+the unit log: the voice load at this container boot, and NO hot-reload since
+6:INFO:openai_server:Loaded 1 voice(s) from /config/voices.json
+93:INFO:openai_server:Loaded 1 voice(s) from /config/voices.json
+(no Hot-reloaded line: the file was already chunk 8 when the server read it at boot)
+[exit 0]
+
+$ bash -c grep\ -E\ \"MemFree\|MemAvailable\|Cached:\"\ /proc/meminfo\ \|\ head\ -4\;\ echo\;\ free\ -h
+--- 2026-09-06T09:09:29,011829388+00:00 ---
+MemFree:        16197904 kB
+MemAvailable:   21736804 kB
+Cached:          5982204 kB
+SwapCached:           60 kB
+
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       100Gi        15Gi       367Mi       6.8Gi        20Gi
+Swap:           15Gi       132Ki        15Gi
+[exit 0]
+
+# ==================== WHAT THE BEFORE STATE SAYS =====================
+# THE SERVED chunk_size WAS ALREADY 8 BEFORE THIS TASK TOUCHED ANYTHING.
+# 30 720 B first HTTP frame = 640.0 ms = 8.00 codec frames, on a container
+# that had been up 3 h 12 m and that task 09 Part D measured against.
+#
+# So neither of the brief's two hypotheses is what happened:
+#   - the container does NOT predate the edit. voices.json was written
+#     2026-09-06T00:55:33Z (commit 3db9b5d, chunk_size 4 -> 8); the container
+#     started 2026-09-06T05:56:31Z, 18 058 s = 5 h 01 m LATER, and read the
+#     already-edited file at boot ("Loaded 1 voice(s)", log line 93).
+#   - the server does NOT read a different file. --voices is
+#     /config/voices.json; /config and /voices are both bind mounts of
+#     deploy/tts-qwen3-vc; host md5 == /config md5 == /voices md5 ==
+#     6ca7f96718133b0136452e5dd66be1e7.
+#
+# Task 09 finding 9 ("Decision 17's chunk_size: 4 is still the configuration
+# in service") was an INFERENCE, not a read. What task 09 actually measured
+# was RTF -- 109 ms/char with Tier A decoding against 56 ms/char idle -- and
+# it matched task 06 Part C's 1.62 loaded / 0.93 idle, which task 06 took at
+# chunk_size 4. But chunk_size is a first-audio setting, not a throughput
+# setting: it sets how much audio is decoded before the first byte leaves,
+# and it does not change how fast the engine decodes once it is running. The
+# RTF match is what you expect at any chunk size; it is not evidence of one.
+# Task 09's underruns and skipped long replies are the loaded RTF, and chunk
+# 8 was never going to fix them. Nothing was misconfigured and nothing was
+# stale.
+# =====================================================================

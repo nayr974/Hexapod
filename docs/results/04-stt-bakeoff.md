@@ -2082,6 +2082,15 @@ part of the plan asked.
    instrument than `bench/04/gpu_sample.sh`. (Under the Part D load the same
    sampler does separate the arms: 21.9 → 23.5 W and 22.0 → 23.1 W mean.)
 
+8. **Correction (task 10 A.5): NeMo-Speech.cpp *does* have a server mode.**
+   This task built its adapters against the C ABI and
+   `bench/04/engines/nemo_speech/BUILD.md` §6 listed "No `serve` / websocket
+   path" among the things it did not do; that has since been read as absence.
+   The same binary ships `serve`, an HTTP API and `/v1/realtime` over
+   WebSocket, and it is what the voice gateway runs on now — measured, deployed
+   and specified in `docs/results/09-voice-gateway-and-robot-deploy.md` B.1 and
+   `bench/09/partB/STT-GATEWAY-HANDOFF.md`.
+
 ### Follow-ups for the next brief
 
 1. **Separate quantisation from lookahead** for `nemotron-speech-streaming-en-0.6b`:

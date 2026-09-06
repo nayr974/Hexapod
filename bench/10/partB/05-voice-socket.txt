@@ -1,0 +1,78 @@
+# Task 10 Part B, phase 2, step 4 -- the voice socket still opens, on its OWN
+# token, and BRAIN_TOKEN is NOT accepted there. gx10-1, 2026-09-06T09:16:30Z.
+# No token value appears in this file.
+#
+# The trap being proved absent: gateway_voice/config.py:103 resolves
+#   token = BRAIN_VOICE_TOKEN or BRAIN_TOKEN or None
+# so if BRAIN_VOICE_TOKEN had been cleared while BRAIN_TOKEN was being set,
+# the new /robot token would have SILENTLY become the voice token and the
+# Pi's CORTEX_AUTH_TOKEN would have stopped matching. Two distinct verdicts
+# below settle it in both directions.
+
+=== 1. The robot's own voice socket, after the restart ===
+$ ss -tn | grep 18800                              # 09:14:31Z
+ESTAB 0 0    10.0.0.42:18800    10.0.0.43:44390
+
+$ grep -E 'voice: ' ~/.local/state/hexapod/log/brain.log | tail
+2026-09-06 09:11:24,434 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-06 09:12:13,254 INFO    brain.app: voice: serving /v1/realtime (drive_turns=False, stt=ws://127.0.0.1:18801/v1/realtime, token=<masked>
+INFO:     10.0.0.43:44390 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+2026-09-06 09:12:14,681 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, driven_ok=True, vad=True)
+2026-09-06 09:12:14,700 INFO    brain.gateway_voice.stt: voice: STT session 1 open on ws://127.0.0.1:18801/v1/realtime
+
+  The Pi's cortex client came back at 09:12:14.681Z, 0.7 s after /health 200
+  and 11 s BEFORE the body socket -- it has its own reconnect, unaffected by
+  the /robot backoff. Peer port 44390, matching the ESTAB above. The STT
+  session opened behind it, so the path is live end to end, not just
+  handshaken. VERDICT: the voice socket survived the token restart.
+
+=== 2. Direct handshakes from gx10-1, one per token, 09:16:30Z ===
+#   Raw stdlib HTTP upgrade to ws://10.0.0.42:18800/v1/realtime. Both values
+#   are read from ~/.config/hexapod/brain.env IN-PROCESS; neither is printed
+#   and neither reaches a command line. The QUERY carrier is used on purpose:
+#   it is the only carrier that reaches a log, so these two handshakes double
+#   as the live test of install_token_masking (section 3).
+#
+#   for token in (BRAIN_VOICE_TOKEN, BRAIN_TOKEN):
+#       GET /v1/realtime?token=<t> HTTP/1.1 + Upgrade/Connection/Key/Version
+
+--- BRAIN_VOICE_TOKEN, the voice path's own secret: credential ?token=<masked:43 chars> (query carrier)
+    status: HTTP/1.1 101 Switching Protocols
+    VERDICT: open   (expected HTTP 101)   PASS
+--- BRAIN_TOKEN, the /robot secret, on the voice path: credential ?token=<masked:43 chars> (query carrier)
+    status: HTTP/1.1 403 Forbidden
+    VERDICT: refused 403   (expected HTTP 403)   PASS
+RESULT: both verdicts as expected -- the two tokens are DISTINCT and each is checked on its own path
+exit=0
+
+  Read the two together. If the fallback had fired -- BRAIN_VOICE_TOKEN empty,
+  BRAIN_TOKEN standing in -- the FIRST line would be 403 and the second 101,
+  the exact inversion of what was measured. It is not a length coincidence
+  either: both are 43 chars, and only one of them opens the socket.
+
+  Note the shapes, which differ from /robot by design and by contract:
+    /v1/realtime  checks BEFORE accept()  -> HTTP 403, no socket
+    /robot        checks AFTER  accept()  -> HTTP 101, then close 4401
+  (gateway_voice/server.py:121-124 vs body/server.py:161-166; the asymmetry
+  is 00-token-carriers.md section 3 and it is deliberate.)
+
+=== 3. The masking filter is live on NEW lines, both outcomes ===
+  The three /v1/realtime access lines the restarted process has written are
+  the only `?token=` lines in the file, and all three are masked:
+    line 725  INFO: 10.0.0.43:44390 - "WebSocket /v1/realtime?token=<masked>" [accepted]   (the Pi, 09:12:14)
+    line 746  INFO: 10.0.0.42:55348 - "WebSocket /v1/realtime?token=<masked>" [accepted]   (probe, voice token, 09:16:30)
+    line 750  INFO: 10.0.0.42:55354 - "WebSocket /v1/realtime?token=<masked>" 403          (probe, /robot token, 09:16:30)
+  and the brain's own startup line, line 712:
+    2026-09-06 09:12:13,254 INFO brain.app: voice: serving /v1/realtime (..., token=<masked>
+
+  The 403 line matters as much as the 101 one: a REFUSED handshake still gets
+  its request line logged by uvicorn, so an attacker's guess -- or, here, a
+  real secret sent to the wrong path -- would land in the log unmasked if the
+  filter only covered the success path. It does not.
+
+  Whole-file counts at 09:16:35Z:
+    grep -cE '[?&]token=[A-Za-z0-9_.:@+~-]+'  ->  0    (unmasked, any carrier)
+    grep -c  'token=<masked>'                 -> 49
+  Phase 1 FINDING 1 measured 36 clear-text and 0 masked on the 06:14:10Z
+  process. install_token_masking survives uvicorn's dictConfig on BOTH
+  listeners (18792 and 18800): line 750 is the 18800 access logger.

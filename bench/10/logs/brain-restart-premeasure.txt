@@ -1,0 +1,4 @@
+# deliberate brain restart to load the pre-measurement fixes (speak=0, session-level pacing hook)
+# systemctl --user restart brain at 2026-09-06T09:47:59Z; MainPID=216503 NRestarts=0
+# /health 200 at +1 s; prefix aligned 13137 -> 14400; prefix warm 340 ms (prompt 14438, cached 14112)
+# robot reconnected: 09:48:00.233Z robot-1ad16eae; voice socket open 09:48:01.270Z (drive=False, speak=True, driven_ok=True); 2 sockets ESTAB at +50 s

@@ -1,0 +1,22 @@
+# Task 10 Part C.2 — the Pi patch, as committed in Ryan's RRRobot clone.
+# NOT pushed. The branch lives only in ~/Repos/RRRobot.
+
+repo            ~/Repos/RRRobot          (Ryan's; never pushed)
+base branch     main                     (not "master"; the brief's name for it)
+base commit     eeebaf7a264073e481499570624b155f3f9b9a63  "Update hardware descriptions in README.md"
+branch          hexapod/tts-driven       (the brief and PI-PATCH-SPEC.md say
+                                          "hexapod/play-only"; the task 10 C.2
+                                          instruction as amended named
+                                          hexapod/tts-driven, which is what exists)
+commit          487a4db095fc59bbed1740e41c67e4a2e27c3bf1
+date            2026-09-06T09:09:04+00:00
+diff            4 files changed, 51 insertions(+), 6 deletions(-)
+flag            TTS_DRIVEN_BY_GATEWAY, default false (= today's v1 behaviour)
+contract        Hexapod docs/contracts/voice-protocol-v1.md section 10 (v1.1)
+spec            Hexapod bench/10/partC/PI-PATCH-SPEC.md
+diff artifact   bench/10/partC/pi-patch.diff
+
+# The working tree also carries an UNCOMMITTED, pre-existing version bump in
+# robot/pyproject.toml (0.2.556 -> 0.2.561) left by the task 09/10 deploys —
+# the deploy tool bumps it on every build. It was left exactly as found: not
+# stashed, not committed, not reverted.

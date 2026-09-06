@@ -144,6 +144,18 @@ def tts(text: str, flush: bool = True, instructions: str | None = None) -> Frame
     return frame
 
 
+def tts_driven() -> Frame:
+    """Contract v1.1: the whole request. No `text`, no `flush`.
+
+    The Pi sends exactly one of these per reply and then plays what comes
+    back, which is why the gateway answers a driven socket with **one**
+    `audio.start` ... `audio.end` pair for the whole reply rather than one per
+    clause: the client counts one `audio.end` per `tts` it sent
+    (`cortex_client.py:535-542`).
+    """
+    return {"type": "tts", "driven": True}
+
+
 def tts_cancel() -> Frame:
     """Contract 4.3."""
     return {"type": "tts_cancel"}

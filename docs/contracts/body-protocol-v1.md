@@ -136,6 +136,18 @@ turn into a reply (`audio_coordinator.py:1707-1710`).
 | `system_context` | string | no | `null` | model-visible per-turn directive; never persisted | `app.py:395`, `engine.py:250`, `brain_bridge.py:155-156` |
 | `supersedes_run_id` | string | no | `null` | same-speaker merge: revise that run's user row in place | `app.py:396`, `engine.py:1000-1027`, `brain_bridge.py:157-158` |
 
+`system_context` is **carried**; how it reaches the model is the brain's
+business (task 10 Part A.1: merged into the leading system message as a
+delimited final section, `--- system_context ---`, never a second `system`
+turn -- Qwen3's chat template answers HTTP 400 "System message must be at the
+beginning", which cost two live turns in task 09 Part D.5). The Hexapod brain
+merges it in `brain/src/brain/context/assembly.py` (`ContextAssembler.build`,
+`apply_system_context`) and charges it to the 500-token tail budget; the field
+on the wire is unchanged, so the Pi needs no edit.
+`docs/results/10-turn-latency-and-hardening.md` A1 and
+`bench/10/partA/01-system-context-live.txt` carry the live proof against Tier
+A.
+
 Brain behaviour: `engine.submit` with `trigger="voice"`, `via="voice"`
 (`app.py:389-396`). Voice turns pass three gates first: voice-presence, rest
 name-gate, floor gate (`engine.py:751-763`). A gate that drops the turn returns

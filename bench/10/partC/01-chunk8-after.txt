@@ -1,0 +1,329 @@
+# NOTE (task 10 commit hygiene, 2026-09-06): the agent harness's own scratch
+# directory path -- a per-session temporary path with no bearing on the
+# measurement -- was replaced by $TMP in the command echoes below. The .wav
+# files it names were throwaway renders; only their md5s are the evidence.
+# Task 10 Part C.1 -- THE SERVED CHUNK SIZE, AFTER `systemctl --user restart
+# tts-qwen3-vc`. Read the same way as 01-chunk8-before.txt (chunk_probe.py on
+# a raw socket); the before file has the method, the provenance and the
+# finding that the served value was ALREADY 8. This file is the restart that
+# the brief asks for, so that chunk 8 is on the record from a COLD load of
+# voices.json and not only from the hot-reload path.
+#
+# Ryan's standing rule allows a ~40 s TTS outage; the robot was connected and
+# idle and no smoke test was running. Nothing but this unit was touched:
+# nothing on the box has RequiredBy=tts-qwen3-vc.service (brain.service and
+# stt-nemo-speech.service are After= only), and both stayed up.
+
+$ (restart driver)
+--- 2026-09-06T09:10:21,553800506+00:00 ---
+MemFree/MemAvailable/Cached BEFORE the restart:
+MemFree:        16153144 kB
+MemAvailable:   21700964 kB
+Cached:          5989320 kB
+
+log lines before: 266
+t0 (systemctl --user restart tts-qwen3-vc) 2026-09-06T09:10:21,557713965+00:00
+systemctl returned rc=0 at 2026-09-06T09:10:23,635530029+00:00, 2.077867455 s
+/health 200 at 2026-09-06T09:10:57,096996796+00:00
+
+TIME systemctl restart -> ExecStart forked : 2.078 s
+TIME systemctl restart -> /health 200      : 35.539 s
+TIME ExecStart forked  -> /health 200      : 33.461 s
+
+MemFree/MemAvailable/Cached AFTER /health 200:
+MemFree:        12187100 kB
+MemAvailable:   22336928 kB
+Cached:         10583680 kB
+[exit 0]
+
+$ bash -c echo\ \"the\ new\ lines\ in\ ~/.local/state/hexapod/log/tts-qwen3-vc.log\ \(the\ page-cache\"\;\ echo\ \"drop\ line\ is\ the\ -ExecStartPre\,\ deploy/drop-pagecache.py\):\"\;\ sed\ -n\ \"267\,306p\"\ /home/ryan/.local/state/hexapod/log/tts-qwen3-vc.log
+--- 2026-09-06T09:11:24,155610827+00:00 ---
+the new lines in ~/.local/state/hexapod/log/tts-qwen3-vc.log (the page-cache
+drop line is the -ExecStartPre, deploy/drop-pagecache.py):
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [1]
+qwen3-tts-vc
+Error response from daemon: No such container: qwen3-tts-vc
+fadvise DONTNEED on 25 files, 66.3 GiB of file
+MemFree  23.8 -> 23.8 GiB
+Cached   5.6 -> 5.6 GiB
+INFO:openai_server:Loaded 1 voice(s) from /config/voices.json
+INFO:openai_server:Loading model /hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3 on cuda …
+INFO:faster_qwen3_tts.model:Loading Qwen3-TTS model: /hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3
+`torch_dtype` is deprecated! Use `dtype` instead!
+INFO:qwen_tts.core.models.configuration_qwen3_tts:talker_config is None. Initializing talker model with default values
+INFO:qwen_tts.core.models.configuration_qwen3_tts:speaker_encoder_config is None. Initializing talker model with default values
+INFO:qwen_tts.core.models.configuration_qwen3_tts:code_predictor_config is None. Initializing code_predictor model with default values
+INFO:qwen_tts.core.models.configuration_qwen3_tts:code_predictor_config is None. Initializing code_predictor model with default values
+INFO:qwen_tts.core.tokenizer_12hz.configuration_qwen3_tts_tokenizer_v2:encoder_config is None. Initializing encoder with default values
+INFO:qwen_tts.core.tokenizer_12hz.configuration_qwen3_tts_tokenizer_v2:decoder_config is None. Initializing decoder with default values
+INFO:faster_qwen3_tts.model:Building CUDA graphs...
+INFO:faster_qwen3_tts.model:CUDA graphs initialized (will capture on first run)
+WARNING:faster_qwen3_tts.model:Could not infer sample rate from base model; defaulting to 24000 Hz.
+INFO:openai_server:Model ready. Sample rate: 24000 Hz
+INFO:openai_server:Server listening on http://0.0.0.0:8000
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+INFO:__main__:Warming up CUDA graphs (first request will be fast)...
+INFO:faster_qwen3_tts.model:Warming up CUDA graphs...
+INFO:faster_qwen3_tts.model:CUDA graphs captured and ready
+INFO:__main__:CUDA warmup complete — server ready.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+
+Warming up predictor (3 runs)...
+Capturing CUDA graph for predictor...
+CUDA graph captured!
+Warming up talker graph (3 runs)...
+Capturing CUDA graph for talker decode...
+Talker CUDA graph captured!
+INFO:     172.17.0.1:34798 - "GET /health HTTP/1.1" 200 OK
+[exit 0]
+
+$ systemctl --user show tts-qwen3-vc -p MainPID -p ActiveState -p SubState -p NRestarts -p ActiveEnterTimestamp
+--- 2026-09-06T09:11:24,161751328+00:00 ---
+MainPID=202095
+NRestarts=0
+ActiveState=active
+SubState=running
+ActiveEnterTimestamp=Sun 2026-09-06 09:10:23 UTC
+[exit 0]
+
+$ bash -c sg\ docker\ -c\ \"docker\ inspect\ -f\ \\\"Name=\{\{.Name\}\}\ \ ImageId=\{\{.Image\}\}\ \ StartedAt=\{\{.State.StartedAt\}\}\ \ Running=\{\{.State.Running\}\}\\\"\ qwen3-tts-vc\"\;\ sg\ docker\ -c\ \"docker\ inspect\ -f\ \\\"\{\{range\ .Mounts\}\}\{\{.Type\}\}\ \{\{.Source\}\}\ -\>\ \{\{.Destination\}\}\ rw=\{\{.RW\}\}\{\{println\}\}\{\{end\}\}\\\"\ qwen3-tts-vc\"
+--- 2026-09-06T09:11:24,170547480+00:00 ---
+Name=/qwen3-tts-vc  ImageId=sha256:55acc9bebf7e09b2e60f5893ae324a6937686408e3cdc397dda8ff22a47a44eb  StartedAt=2026-09-06T09:10:23.664578005Z  Running=true
+bind /home/ryan/.cache/huggingface -> /hf rw=false
+bind /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc -> /voices rw=false
+bind /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc -> /config rw=true
+
+[exit 0]
+
+$ bash -c md5sum\ /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc/voices.json\;\ sg\ docker\ -c\ \"docker\ exec\ qwen3-tts-vc\ md5sum\ /config/voices.json\ /voices/voices.json\"\;\ sg\ docker\ -c\ \"docker\ exec\ qwen3-tts-vc\ cat\ /config/voices.json\"
+--- 2026-09-06T09:11:24,202553939+00:00 ---
+6ca7f96718133b0136452e5dd66be1e7  /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc/voices.json
+6ca7f96718133b0136452e5dd66be1e7  /config/voices.json
+6ca7f96718133b0136452e5dd66be1e7  /voices/voices.json
+{
+  "ref_voice": {
+    "ref_audio": "/voices/voice.wav",
+    "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+    "language": "English",
+    "chunk_size": 8,
+    "seed": 1234,
+    "speaker_embeddings": "/config/speakers/ref_voice.pt"
+  }
+}
+[exit 0]
+
+$ bash -c curl\ -s\ -m\ 5\ http://127.0.0.1:8013/health\;\ echo\;\ curl\ -s\ -m\ 5\ http://127.0.0.1:8013/v1/models\;\ echo
+--- 2026-09-06T09:11:24,305302650+00:00 ---
+{"status":"ok","model_loaded":true}
+{"object":"list","data":[{"id":"ref_voice","object":"model","created":1686935002,"owned_by":"qwen"}]}
+[exit 0]
+
+$ /usr/bin/python3 chunk_probe.py The\ quick\ brown\ fox\ jumps\ over\ the\ lazy\ dog\ while\ the\ robot\ listens.
+--- 2026-09-06T09:11:34,700605381+00:00 ---
+--- response head ---
+HTTP/1.1 200 OK
+date: Sun, 06 Sep 2026 09:11:34 GMT
+server: uvicorn
+content-type: audio/pcm
+connection: close
+transfer-encoding: chunked
+--- request ---
+{"model": "qwen3-tts", "input": "The quick brown fox jumps over the lazy dog while the robot listens.", "voice": "ref_voice", "response_format": "pcm", "speed": 1.0}
+
+#         bytes   ms audio   t_recv s   frames
+1         30720      640.0      0.543   8.00
+2         30720      640.0      1.037   8.00
+3         30720      640.0      1.535   8.00
+4         30720      640.0      2.038   8.00
+5         30720      640.0      2.531   8.00
+6         30720      640.0      2.962   8.00
+
+FIRST CHUNK: 30720 bytes = 640.0 ms of 24 kHz PCM16 = 8.00 codec frames
+SERVED chunk_size = 8
+time to first chunk: 0.543 s
+[exit 0]
+
+$ bash -c echo\ \"seed\ 1234\ still\ in\ effect\ after\ the\ restart\ --\ three\ renders\ of\ the\ same\ line:\"\;\ S=$TMP\;\ for\ i\ in\ 1\ 2\ 3\;\ do\ curl\ -s\ -m\ 120\ -X\ POST\ http://127.0.0.1:8013/v1/audio/speech\ -H\ \"Content-Type:\ application/json\"\ -d\ \"\{\\\"model\\\":\\\"qwen3-tts\\\"\,\\\"input\\\":\\\"Seed\ check\,\ one\ two\ three.\\\"\,\\\"voice\\\":\\\"ref_voice\\\"\,\\\"response_format\\\":\\\"wav\\\"\}\"\ -o\ \$S/seed-after-\$i.wav\;\ printf\ \"render\ %d\ \ \"\ \$i\;\ md5sum\ \$S/seed-after-\$i.wav\ \|\ sed\ \"s#/tmp.\*/##\"\;\ done\;\ echo\;\ echo\ \"and\ the\ three\ from\ BEFORE\ the\ restart\,\ same\ line\,\ same\ seed:\"\;\ for\ i\ in\ 1\ 2\ 3\;\ do\ printf\ \"render\ %d\ \ \"\ \$i\;\ md5sum\ \$S/seed-before-\$i.wav\ \|\ sed\ \"s#/tmp.\*/##\"\;\ done\;\ echo\;\ echo\ \"-\>\ seed\ stability\ ACROSS\ A\ RESTART\,\ the\ case\ bench/06/runs/drift/qwen3_tts_fq2/README.md\ 6\"\;\ echo\ \"\ \ \ left\ untested\ and\ deploy/tts-qwen3-vc.service\ flags\ as\ the\ one\ this\ unit\ will\ hit.\"
+--- 2026-09-06T09:11:37,685925788+00:00 ---
+seed 1234 still in effect after the restart -- three renders of the same line:
+render 1  ecf9ea04853e687edfc2485b8e81c41f  seed-after-1.wav
+render 2  ecf9ea04853e687edfc2485b8e81c41f  seed-after-2.wav
+render 3  ecf9ea04853e687edfc2485b8e81c41f  seed-after-3.wav
+
+and the three from BEFORE the restart, same line, same seed:
+render 1  ecf9ea04853e687edfc2485b8e81c41f  seed-before-1.wav
+render 2  ecf9ea04853e687edfc2485b8e81c41f  seed-before-2.wav
+render 3  ecf9ea04853e687edfc2485b8e81c41f  seed-before-3.wav
+
+-> seed stability ACROSS A RESTART, the case bench/06/runs/drift/qwen3_tts_fq2/README.md 6
+   left untested and deploy/tts-qwen3-vc.service flags as the one this unit will hit.
+[exit 0]
+
+$ bash -c echo\ \"the\ rest\ of\ the\ chain\,\ untouched:\"\;\ systemctl\ --user\ show\ tier-a-vllm\ tier-b-vllm\ stt-nemo-speech\ brain\ -p\ Names\ -p\ MainPID\ -p\ ActiveState\ -p\ SubState\ -p\ NRestarts\ -p\ ActiveEnterTimestamp\;\ echo\ \"\(none\ of\ them\ has\ RequiredBy=tts-qwen3-vc.service\;\ brain\ and\ stt\ are\ After=\ only\)\"\;\ systemctl\ --user\ show\ tts-qwen3-vc\ -p\ RequiredBy\ -p\ BoundBy
+--- 2026-09-06T09:11:54,636773852+00:00 ---
+the rest of the chain, untouched:
+MainPID=2306
+NRestarts=0
+Names=tier-a-vllm.service
+ActiveState=active
+SubState=running
+ActiveEnterTimestamp=Sun 2026-09-06 05:51:50 UTC
+
+MainPID=42210
+NRestarts=0
+Names=tier-b-vllm.service
+ActiveState=active
+SubState=running
+ActiveEnterTimestamp=Sun 2026-09-06 05:54:53 UTC
+
+MainPID=43533
+NRestarts=0
+Names=stt-nemo-speech.service
+ActiveState=active
+SubState=running
+ActiveEnterTimestamp=Sun 2026-09-06 05:57:07 UTC
+
+MainPID=0
+NRestarts=4
+Names=brain.service
+ActiveState=failed
+SubState=failed
+ActiveEnterTimestamp=Sun 2026-09-06 09:00:21 UTC
+(none of them has RequiredBy=tts-qwen3-vc.service; brain and stt are After= only)
+RequiredBy=
+BoundBy=
+[exit 0]
+
+$ bash -c for\ p\ in\ 8000\ 8004\ 8013\ 18800\ 18801\;\ do\ printf\ \"%s\ \"\ \$p\;\ curl\ -s\ -o\ /dev/null\ -w\ \"%\{http_code\}\\n\"\ -m\ 5\ http://127.0.0.1:\$p/health\;\ done
+--- 2026-09-06T09:11:54,653294042+00:00 ---
+8000 200
+8004 200
+8013 200
+18800 000
+18801 200
+[exit 0]
+
+$ bash -c echo\ \"brain\ /health\,\ the\ voice\ block\ \(brain.service\ reaches\ :8013\ through\ its\ own\ barrier\):\"\;\ curl\ -s\ -m\ 5\ http://127.0.0.1:18800/health\ \|\ python3\ -m\ json.tool
+--- 2026-09-06T09:11:54,685164533+00:00 ---
+brain /health, the voice block (brain.service reaches :8013 through its own barrier):
+Expecting value: line 1 column 1 (char 0)
+[exit 1]
+
+$ bash -c echo\ \"NOTE\ on\ the\ brain\ row\ above:\ brain.service\ showed\ ActiveState=failed\ in\ that\"\;\ echo\ \"sample.\ It\ was\ NOT\ this\ restart.\ journalctl\ shows\ brain\ being\ STOPPED\ at\"\;\ echo\ \"09:11:24\ \(status\ 143\ =\ SIGTERM\,\ i.e.\ a\ deliberate\ systemctl\ stop\)\ and\ started\"\;\ echo\ \"again\ at\ 09:12:12\ --\ a\ PARALLEL\ task\ 10\ session\ deploying\ Part\ B\ \(the\ token\)\"\;\ echo\ \"and\ Part\ C.2\ \(driven\ mode\)\;\ the\ new\ brain\ log\ line\ carries\ token=\<masked\>\ and\"\;\ echo\ \"driven_ok=True.\ The\ TTS\ restart\ ran\ 09:10:21\ -\>\ 09:10:23\ and\ finished\"\;\ echo\ \"warming\ at\ 09:10:57\,\ and\ nothing\ on\ this\ box\ has\ RequiredBy=tts-qwen3-vc.\"\;\ echo\;\ journalctl\ --user\ -u\ brain\ --since\ \"09:10\"\ --no-pager\ \|\ sed\ -n\ \"1\,12p\"
+--- 2026-09-06T09:12:29,636134716+00:00 ---
+NOTE on the brain row above: brain.service showed ActiveState=failed in that
+sample. It was NOT this restart. journalctl shows brain being STOPPED at
+09:11:24 (status 143 = SIGTERM, i.e. a deliberate systemctl stop) and started
+again at 09:12:12 -- a PARALLEL task 10 session deploying Part B (the token)
+and Part C.2 (driven mode); the new brain log line carries token=<masked> and
+driven_ok=True. The TTS restart ran 09:10:21 -> 09:10:23 and finished
+warming at 09:10:57, and nothing on this box has RequiredBy=tts-qwen3-vc.
+
+Sep 06 09:11:24 gx10-1 systemd[2143]: Stopping brain.service - Hexapod brain: body protocol v1 on /robot, the store and the model gateway...
+Sep 06 09:11:24 gx10-1 systemd[2143]: brain.service: Main process exited, code=exited, status=143/n/a
+Sep 06 09:11:24 gx10-1 systemd[2143]: brain.service: Failed with result 'exit-code'.
+Sep 06 09:11:24 gx10-1 systemd[2143]: Stopped brain.service - Hexapod brain: body protocol v1 on /robot, the store and the model gateway.
+Sep 06 09:11:24 gx10-1 systemd[2143]: brain.service: Consumed 15.395s CPU time, 92.2M memory peak, 0B memory swap peak.
+Sep 06 09:12:12 gx10-1 systemd[2143]: Starting brain.service - Hexapod brain: body protocol v1 on /robot, the store and the model gateway...
+Sep 06 09:12:12 gx10-1 systemd[2143]: Started brain.service - Hexapod brain: body protocol v1 on /robot, the store and the model gateway.
+[exit 0]
+
+$ bash -c echo\ \"re-read\ after\ the\ parallel\ session\ brought\ the\ brain\ back:\"\;\ systemctl\ --user\ show\ brain\ -p\ MainPID\ -p\ ActiveState\ -p\ SubState\ -p\ ActiveEnterTimestamp\;\ for\ p\ in\ 8000\ 8004\ 8013\ 18800\ 18801\;\ do\ printf\ \"%s\ \"\ \$p\;\ curl\ -s\ -o\ /dev/null\ -w\ \"%\{http_code\}\\n\"\ -m\ 5\ http://127.0.0.1:\$p/health\;\ done
+--- 2026-09-06T09:12:29,646244037+00:00 ---
+re-read after the parallel session brought the brain back:
+MainPID=203776
+ActiveState=active
+SubState=running
+ActiveEnterTimestamp=Sun 2026-09-06 09:12:12 UTC
+8000 200
+8004 200
+8013 200
+18800 200
+18801 200
+[exit 0]
+
+$ bash -c echo\ \"brain\ /health\ --\ the\ voice\ block\;\ the\ brain\ reaches\ :8013\ through\ its\ own\ barrier:\"\;\ curl\ -s\ -m\ 5\ http://127.0.0.1:18800/health\ \|\ python3\ -m\ json.tool
+--- 2026-09-06T09:12:29,683017700+00:00 ---
+brain /health -- the voice block; the brain reaches :8013 through its own barrier:
+{
+    "status": "ok",
+    "prefix_warm": {
+        "ran": true,
+        "ok": true,
+        "max_tokens": 8,
+        "prompt_tokens": 14438,
+        "cached_tokens": 14112,
+        "completion_tokens": 2,
+        "ms": 326
+    },
+    "version": "0.0.0",
+    "session_id": "reachy",
+    "store": "/home/ryan/.local/share/hexapod/hexapod.db",
+    "schema_version": 2,
+    "prefix_tokens": 14400,
+    "store_socket": null,
+    "voice": {
+        "path": "/v1/realtime",
+        "enabled": true,
+        "drive_turns": false,
+        "port": 18800,
+        "stt_url": "ws://127.0.0.1:18801/v1/realtime"
+    }
+}
+[exit 0]
+
+# ==================== AFTER: WHAT THE RESTART SETTLED ================
+# served chunk_size            8   (30 720 B first HTTP frame = 640.0 ms
+#                                  = 8.00 codec frames at 80 ms/frame)
+#                                  identical to the BEFORE reading; the value
+#                                  did not change, because it was never 4.
+# time to first chunk          0.543 s after (0.573 s before), one short
+#                              sentence, engine idle, Tier A idle
+# seed 1234                    in effect, and STABLE ACROSS THE RESTART:
+#                              six renders of "Seed check, one two three." --
+#                              three before, three after -- all md5
+#                              ecf9ea04853e687edfc2485b8e81c41f
+# md5 voices.json              6ca7f96718133b0136452e5dd66be1e7 on the host,
+#                              on /config and on /voices, before and after
+# image                        sha256:55acc9be...4a44eb, the pinned id
+# mounts                       unchanged; /config and /voices are both
+#                              deploy/tts-qwen3-vc, --voices /config/voices.json
+#
+# RESTART TIMING
+#   systemctl --user restart -> ExecStart forked    2.078 s
+#     (the ExecStartPre chain: mkdir, docker rm -f, the image pin, the Tier B
+#      :8004 barrier -- which returned on its first poll, Tier B being up --
+#      the speakers mkdir, and the page-cache drop)
+#   systemctl --user restart -> :8013 /health 200  35.539 s
+#   ExecStart forked         -> :8013 /health 200  33.461 s
+#   NRestarts=0, no CUDA-context OOM, no retry.
+# 35.5 s is the same engine time task 06 measured cold (34 s) and task 07
+# measured in every chain run (34-36 s), and it is inside Ryan's ~40 s rule.
+#
+#   MemFree     15.41 -> 11.62 GiB   (16 153 144 -> 12 187 100 kB)
+#   Cached       5.71 -> 10.09 GiB
+#   MemAvailable 20.70 -> 21.30 GiB  (flat, as always on this box)
+# The page-cache drop line, from the unit's own log:
+#   fadvise DONTNEED on 25 files, 66.3 GiB of file
+#   MemFree  23.8 -> 23.8 GiB
+#   Cached   5.6 -> 5.6 GiB
+# It moved nothing, and that is the expected result here: the drop exists for
+# the COLD chain, where Tier A and Tier B have just read ~31 GB of checkpoints
+# into Cached. Here they had been up for 3 h, their checkpoint pages were long
+# gone from the cache, and the old container had already returned ~8.4 GiB
+# (23.8 GiB free at the drop against 15.4 GiB before the stop). Nothing to
+# reclaim, so nothing was reclaimed; the container got its context first try.
+#
+# The rest of the chain: tier-a, tier-b and stt untouched (same MainPIDs,
+# NRestarts=0, /health 200 throughout). brain.service was stopped and
+# restarted at 09:11:24 / 09:12:12 BY A PARALLEL TASK 10 SESSION (Part B's
+# token and Part C.2's driven mode), not by this restart -- see the journal
+# excerpt above; nothing on this box has RequiredBy=tts-qwen3-vc.service.
+# Afterwards brain /health is 200 with voice.enabled true and the robot's
+# socket reconnected from 10.0.0.43.
+# =====================================================================

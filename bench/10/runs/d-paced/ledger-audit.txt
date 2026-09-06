@@ -1,0 +1,56 @@
+# Arm 2 (Part D, BRAIN_DECODE_PACING=paced): the ledger over the run window, from the snapshot
+# bench/10/runs/d-paced/store-snapshot.sqlite, ledger id > 84, runs id > 109 (the baselines in box-before.txt)
+
+$ select id, ts, source, json_extract(json,'$.event') from ledger where id > 84 order by id;
+    (85, '2026-09-06T10:02:11.120Z', 'model_gateway', None)
+    (86, '2026-09-06T10:02:11.121Z', 'gateway', 'decode_pacing')
+    (87, '2026-09-06T10:02:11.121Z', 'gateway', 'turn_marks')
+    (88, '2026-09-06T10:02:17.459Z', 'gateway', 'turn_marks')
+    (89, '2026-09-06T10:02:33.996Z', 'model_gateway', None)
+    (90, '2026-09-06T10:02:41.512Z', 'model_gateway', None)
+    (91, '2026-09-06T10:02:41.513Z', 'gateway', 'decode_pacing')
+    (92, '2026-09-06T10:02:41.514Z', 'gateway', 'turn_marks')
+    (93, '2026-09-06T10:02:48.721Z', 'model_gateway', None)
+    (94, '2026-09-06T10:03:06.973Z', 'model_gateway', None)
+    (95, '2026-09-06T10:03:33.484Z', 'model_gateway', None)
+    (96, '2026-09-06T10:03:51.568Z', 'model_gateway', None)
+    (97, '2026-09-06T10:03:51.569Z', 'gateway', 'decode_pacing')
+    (98, '2026-09-06T10:03:51.570Z', 'gateway', 'turn_marks')
+    (99, '2026-09-06T10:04:00.313Z', 'gateway', 'turn_marks')
+    (100, '2026-09-06T10:04:03.321Z', 'gateway', 'turn_marks')
+    (101, '2026-09-06T10:04:16.976Z', 'model_gateway', None)
+    (102, '2026-09-06T10:04:29.945Z', 'model_gateway', None)
+    (103, '2026-09-06T10:04:46.939Z', 'model_gateway', None)
+    (104, '2026-09-06T10:05:01.526Z', 'model_gateway', None)
+    (105, '2026-09-06T10:05:12.664Z', 'model_gateway', None)
+    (106, '2026-09-06T10:13:37.414Z', 'gateway', 'turn_marks')
+
+$ model_gateway consumers in the window (tags.consumer):
+    {'turn': 12}
+
+$ the paced-engagement check (bench/10/README.md):
+  select json_extract(json,'$.run_id'), json_extract(json,'$.mode'), json_extract(json,'$.bursts')
+    from ledger where source='gateway' and json_extract(json,'$.event')='decode_pacing' order by id desc limit 10;
+    run=r6e7fe784f159 mode=paced bursts=4
+    run=r7494ed22b522 mode=paced bursts=2
+    run=r53ddf690b874 mode=paced bursts=1
+
+$ turn_marks rows in the window:
+    2026-09-06T10:02:06.869Z  run=r53ddf690b874  drive=True driven=False reason=audio_end chars=35 pcm_s=0.0
+    2026-09-06T10:02:07.583Z  run=r53ddf690b874  drive=False driven=True reason=audio_end chars=0 pcm_s=8.2
+    2026-09-06T10:02:31.149Z  run=None  drive=True driven=False reason=audio_end chars=37 pcm_s=0.0   *** run id not one of the ten ***
+    2026-09-06T10:02:41.877Z  run=r6e7fe784f159  drive=True driven=False reason=audio_end chars=0 pcm_s=0.0
+    2026-09-06T10:02:41.947Z  run=r6e7fe784f159  drive=False driven=True reason=audio_end chars=0 pcm_s=39.8
+    2026-09-06T10:02:29.501Z  run=r6e7fe784f159  drive=False driven=True reason=audio_end chars=0 pcm_s=53.16
+    2026-09-06T10:11:23.734Z  run=None  drive=True driven=False reason=closed chars=38 pcm_s=0.0   *** run id not one of the ten ***
+
+$ every run in the window (3 were fed by the harness); anything marked NOT is a turn this run did not cause:
+    r53ddf690b874  2026-09-06T10:02:07.262Z .. 2026-09-06T10:02:11.121Z   harness
+    r7494ed22b522  2026-09-06T10:02:28.555Z .. 2026-09-06T10:02:41.513Z   harness
+    r6e7fe784f159  2026-09-06T10:02:41.514Z .. 2026-09-06T10:03:51.569Z   harness
+    rdd727ec05094  2026-09-06T10:04:12.122Z .. 2026-09-06T10:04:12.381Z   *** NOT ONE OF THE TEN ***
+
+$ terminal runs rows for the ten:
+    r53ddf690b874 ('FINAL', 262, 3858, 14444, 14112, 30, None)
+    r7494ed22b522 ('FINAL', 255, 12957, 28928, 28224, 46, None)
+    r6e7fe784f159 ('FINAL', 363, 70054, 58020, 56448, 132, None)

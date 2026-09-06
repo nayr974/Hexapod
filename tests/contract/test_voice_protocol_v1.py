@@ -24,11 +24,13 @@ from __future__ import annotations
 import asyncio
 import json
 import pathlib
+import time
 
 import jsonschema
 import pytest
 from brain.body import Hub, frames
 from brain.gateway_voice import (
+    FIRST_CUT_MIN_WORDS,
     StubSttEngine,
     StubTtsEngine,
     TtsError,
@@ -107,6 +109,7 @@ def build(
     token: str | None = None,
     engine=None,
     hub=None,
+    ledger=None,
     **config_kwargs,
 ):
     """The app, its config and the doubles, wired the way `app.py` wires them."""
@@ -121,6 +124,7 @@ def build(
         tts_engine=tts,
         engine=engine,
         hub=hub,
+        ledger=ledger,
         vad_factory=lambda: None,  # the audio model is not part of this contract
     )
     return app, config, stt, tts
@@ -162,6 +166,18 @@ def read_until(ws, kind: str, *, limit: int = 400) -> tuple[list, dict]:
 
 def types(messages) -> list[str]:
     return [m["type"] if isinstance(m, dict) else "binary" for m in messages]
+
+
+def wait_for_stream(stt: StubSttEngine, index: int = 0, timeout: float = 2.0):
+    """The STT session is opened by the first binary frame (task 10 Part A.2),
+    on the server's loop, so a test that reaches for the stream right after
+    `send_bytes` waits for it rather than racing it."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if len(stt.streams) > index:
+            return stt.streams[index]
+        time.sleep(0.005)
+    raise AssertionError(f"no STT stream {index} after {timeout} s")
 
 
 # --------------------------------------------------------------------------
@@ -237,9 +253,16 @@ def test_the_header_is_read_first_and_the_query_form_still_works() -> None:
 
 
 def test_an_unreachable_stt_engine_is_engine_unavailable_then_4502() -> None:
-    """Contract 1 and 3.1, and the first of the four error codes."""
+    """Contract 1 and 3.1, and the first of the four error codes.
+
+    Task 10 Part A.2 moved the open from `accept()` to the first binary frame,
+    so the answer is one frame later and otherwise identical -- the same error
+    object, the same close code. Nothing is sent to a socket that never claims
+    to be a microphone.
+    """
     app, _, _, _ = build(stt=StubSttEngine(fail=RuntimeError("no model")))
     with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_bytes(PCM_FRAME)
         frame = check(ws.receive_json())
         assert frame == {
             "type": "error",
@@ -252,15 +275,46 @@ def test_an_unreachable_stt_engine_is_engine_unavailable_then_4502() -> None:
 
 
 def test_one_stt_session_is_opened_per_socket() -> None:
-    """Part C.2: "one session per socket"."""
+    """Part C.2: "one session per socket" -- one, and only for a microphone."""
     app, _, stt, _ = build()
     with TestClient(app) as client:
-        with client.websocket_connect("/v1/realtime"):
-            pass
-        with client.websocket_connect("/v1/realtime"):
-            pass
+        with client.websocket_connect("/v1/realtime") as ws:
+            ws.send_bytes(PCM_FRAME)
+            ws.send_bytes(PCM_FRAME)  # the second frame opens nothing new
+        with client.websocket_connect("/v1/realtime") as ws:
+            ws.send_bytes(PCM_FRAME)
     assert len(stt.streams) == 2
     assert all(stream.closed for stream in stt.streams)
+
+
+def test_a_tts_only_socket_opens_no_stt_session() -> None:
+    """Task 10 Part A.2: the Pi opens a socket per TTS reply (contract 2.3)
+    and never sends it a binary frame. That socket must not cost a
+    NeMo-Speech session -- task 09 deployed one per reply that nothing read.
+    """
+    app, _, stt, tts = build()
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_json({"type": "tts", "text": "Playing.", "flush": True})
+        read_until(ws, "audio.end")
+        ws.send_json({"type": "tts_cancel"})
+    assert stt.streams == []
+    assert [text for text, _ in tts.requests] == ["Playing."]
+
+
+def test_a_microphone_socket_opens_its_stt_session_on_the_first_frame() -> None:
+    """The other half of Part A.2: the role is declared by the first payload
+    (contract 1 has no session hello to declare it at the handshake), so one
+    binary frame is what opens the recognizer -- and it is opened once."""
+    app, _, stt, _ = build()
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        assert stt.streams == []
+        ws.send_bytes(PCM_FRAME)
+        stream = wait_for_stream(stt)
+        stream.script = [SttEvent("partial", "hello")]
+        ws.send_bytes(PCM_FRAME)
+        assert check(ws.receive_json()) == {"type": "partial", "text": "hello"}
+    assert len(stt.streams) == 1
+    assert stt.streams[0].closed
 
 
 # --------------------------------------------------------------------------
@@ -272,7 +326,7 @@ def test_partials_are_forwarded_as_they_arrive_and_are_cumulative() -> None:
     app, _, stt, _ = build()
     with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
         ws.send_bytes(PCM_FRAME)  # opens the stream on the server side
-        stream = stt.streams[0]
+        stream = wait_for_stream(stt)
         for text in ("can you", "can you turn the", "can you turn the lights off"):
             stream.script = [SttEvent("partial", text)]
             ws.send_bytes(PCM_FRAME)
@@ -288,7 +342,7 @@ def test_an_odd_length_frame_loses_its_trailing_byte_and_an_empty_one_is_ignored
         ws.send_bytes(b"")
         ws.send_bytes(PCM_FRAME + b"\x01")
         ws.send_bytes(b"\x01")
-        stream = stt.streams[0]
+        stream = wait_for_stream(stt)
         stream.script = [SttEvent("partial", "x")]
         ws.send_bytes(PCM_FRAME)
         check(ws.receive_json())
@@ -300,7 +354,7 @@ def test_a_commit_yields_exactly_one_final_then_turn_end() -> None:
     app, _, stt, _ = build()
     with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
         ws.send_bytes(PCM_FRAME)
-        stream = stt.streams[0]
+        stream = wait_for_stream(stt)
         stream.script = [SttEvent("partial", "hello there")]
         ws.send_bytes(PCM_FRAME)
         check(ws.receive_json())
@@ -321,7 +375,7 @@ def test_final_carries_no_diarization_fields() -> None:
     app, _, stt, _ = build()
     with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
         ws.send_bytes(PCM_FRAME)
-        stt.streams[0].final_text = "anything"
+        wait_for_stream(stt).final_text = "anything"
         ws.send_json({"type": "commit"})
         messages = drain(ws, 2)
     for frame in messages:
@@ -337,7 +391,7 @@ def test_an_empty_final_is_legal() -> None:
     app, _, stt, _ = build()
     with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
         ws.send_bytes(PCM_FRAME)
-        stt.streams[0].final_text = ""
+        wait_for_stream(stt).final_text = ""
         ws.send_json({"type": "commit"})
         messages = drain(ws, 2)
     assert messages[0] == {"type": "final", "text": ""}
@@ -348,7 +402,7 @@ def test_a_stalled_engine_closes_the_turn_from_the_latest_partial() -> None:
     app, _, stt, _ = build(commit_timeout_s=0.2)
     with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
         ws.send_bytes(PCM_FRAME)
-        stream = stt.streams[0]
+        stream = wait_for_stream(stt)
         stream.script = [SttEvent("partial", "the watchdog text")]
         ws.send_bytes(PCM_FRAME)
         check(ws.receive_json())
@@ -364,7 +418,7 @@ def test_an_stt_failure_is_stream_begin_failed() -> None:
     app, _, stt, _ = build()
     with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
         ws.send_bytes(PCM_FRAME)
-        stt.streams[0].raise_on_push = RuntimeError("the stream died")
+        wait_for_stream(stt).raise_on_push = RuntimeError("the stream died")
         ws.send_bytes(PCM_FRAME)
         frame = check(ws.receive_json())
     assert frame["type"] == "error"
@@ -383,7 +437,7 @@ def test_unknown_and_unparseable_client_frames_are_ignored() -> None:
         ws.send_json({"type": "who_knows"})
         ws.send_json({"no_type": True})
         ws.send_bytes(PCM_FRAME)
-        stt.streams[0].final_text = "still alive"
+        wait_for_stream(stt).final_text = "still alive"
         ws.send_json({"type": "commit"})
         messages = drain(ws, 2)
     assert types(messages) == ["final", "turn_end"]
@@ -438,7 +492,7 @@ def test_a_clause_that_synthesises_to_nothing_emits_nothing() -> None:
         ws.send_json({"type": "tts", "text": "\U0001f680\U0001f916", "flush": True})
         ws.send_json({"type": "tts", "text": "   ", "flush": True})
         ws.send_bytes(PCM_FRAME)
-        stt.streams[0].final_text = "marker"
+        wait_for_stream(stt).final_text = "marker"
         ws.send_json({"type": "commit"})
         messages = drain(ws, 2)
     assert types(messages) == ["final", "turn_end"]  # nothing audio-shaped came first
@@ -510,7 +564,7 @@ def test_an_unreachable_tts_engine_is_tts_unavailable_and_then_silent() -> None:
         }
         ws.send_json({"type": "tts", "text": "And again.", "flush": True})
         ws.send_bytes(PCM_FRAME)
-        stt.streams[0].final_text = "marker"
+        wait_for_stream(stt).final_text = "marker"
         ws.send_json({"type": "commit"})
         messages = drain(ws, 2)
     assert types(messages) == ["final", "turn_end"]  # no second error
@@ -538,7 +592,7 @@ def test_tts_cancel_before_any_audio_start_says_nothing() -> None:
         ws.send_json({"type": "tts_cancel"})
         _, frame = read_until(ws, "audio.cancelled")
         ws.send_bytes(PCM_FRAME)
-        stt.streams[0].final_text = "marker"
+        wait_for_stream(stt).final_text = "marker"
         ws.send_json({"type": "commit"})
         messages = drain(ws, 2)
     assert types(messages) == ["final", "turn_end"]
@@ -557,21 +611,22 @@ def test_the_pi_topology_one_stt_socket_and_a_separate_tts_socket() -> None:
     with TestClient(app) as client:
         with client.websocket_connect("/v1/realtime") as mic:
             mic.send_bytes(PCM_FRAME)
-            stt.streams[0].script = [SttEvent("partial", "play some music")]
+            wait_for_stream(stt).script = [SttEvent("partial", "play some music")]
             mic.send_bytes(PCM_FRAME)
             assert check(mic.receive_json())["text"] == "play some music"
 
-            # A second socket carries one TTS run and nothing else.
+            # A second socket carries one TTS run and nothing else -- and,
+            # since task 10 Part A.2, no recognizer of its own.
             with client.websocket_connect("/v1/realtime") as speaker:
                 speaker.send_json({"type": "tts", "text": "Playing.", "flush": True})
                 messages, _ = read_until(speaker, "audio.end")
             assert types(messages)[0] == "audio.start"
 
             # The microphone socket is untouched by the TTS run.
-            stt.streams[0].final_text = "play some music"
+            wait_for_stream(stt).final_text = "play some music"
             mic.send_json({"type": "commit"})
             assert types(drain(mic, 2)) == ["final", "turn_end"]
-    assert len(stt.streams) == 2
+    assert len(stt.streams) == 1
     assert [text for text, _ in tts.requests] == ["Playing."]
 
 
@@ -587,7 +642,7 @@ def test_a_final_becomes_a_chat_send_and_the_reply_is_spoken() -> None:
     with TestClient(app) as client:
         with client.websocket_connect("/v1/realtime?session=reachy") as ws:
             ws.send_bytes(PCM_FRAME)
-            stt.streams[0].final_text = "Can you turn the lights off?"
+            wait_for_stream(stt).final_text = "Can you turn the lights off?"
             ws.send_json({"type": "commit"})
             messages, _ = read_until(ws, "final")
             read_until(ws, "audio.end")
@@ -598,8 +653,9 @@ def test_a_final_becomes_a_chat_send_and_the_reply_is_spoken() -> None:
     # Part C.1: no diarizer, so both speaker fields are null on the way in.
     assert turn.speaker is None and turn.speaker_epoch is None
     assert turn.client_msg_id
-    # 6.1: the first cut is a clause boundary, not a sentence boundary.
-    assert tts.requests[0][0] == "Sure,"
+    # 6.1 plus task 10 Part C.2: the first cut is a clause boundary once eight
+    # words are in, and a sentence end before that -- "Sure," alone is one word.
+    assert tts.requests[0][0] == "Sure, I can do that."
 
 
 def test_a_non_lexical_final_is_not_a_turn() -> None:
@@ -609,7 +665,7 @@ def test_a_non_lexical_final_is_not_a_turn() -> None:
     app, _, stt, _ = build(drive=True, engine=engine, hub=hub)
     with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
         ws.send_bytes(PCM_FRAME)
-        stt.streams[0].final_text = "..."
+        wait_for_stream(stt).final_text = "..."
         ws.send_json({"type": "commit"})
         messages = drain(ws, 2)
     assert types(messages) == ["final", "turn_end"]
@@ -624,13 +680,15 @@ def test_emotion_tags_are_stripped_and_become_instruct() -> None:
     app, _, stt, tts = build(drive=True, engine=engine, hub=hub)
     with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
         ws.send_bytes(PCM_FRAME)
-        stt.streams[0].final_text = "Turn on the lights"
+        wait_for_stream(stt).final_text = "Turn on the lights"
         ws.send_json({"type": "commit"})
         read_until(ws, "final")
         read_until(ws, "audio.end")
-        read_until(ws, "audio.end")
     spoken = [text for text, _ in tts.requests]
     assert all("[EMOTION" not in text for text in spoken)
+    # One clause: with task 10's eight-word floor the whole short reply is the
+    # first cut, so the tag's instruct rides it.
+    assert spoken == ["Sure, I can do that."]
     # First sentence after the tag: the dramatic register of the one table.
     assert tts.requests[0][1] == "speak with bright, delighted happiness, energetic and warm"
 
@@ -646,13 +704,13 @@ def test_the_drive_path_is_off_unless_asked() -> None:
     with TestClient(app) as client:
         with client.websocket_connect("/v1/realtime") as ws:
             ws.send_bytes(PCM_FRAME)
-            stt.streams[0].final_text = "Hello"
+            wait_for_stream(stt).final_text = "Hello"
             ws.send_json({"type": "commit"})
             drain(ws, 2)
         assert engine.turns == []
         with client.websocket_connect("/v1/realtime?drive=1") as ws:
             ws.send_bytes(PCM_FRAME)
-            stt.streams[1].final_text = "Hello"
+            wait_for_stream(stt, 1).final_text = "Hello"
             ws.send_json({"type": "commit"})
             read_until(ws, "final")
             read_until(ws, "audio.end")
@@ -667,7 +725,7 @@ def test_the_terminal_run_state_ends_the_tts_stream() -> None:
     app, _, stt, tts = build(drive=True, engine=engine, hub=hub)
     with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
         ws.send_bytes(PCM_FRAME)
-        stt.streams[0].final_text = "hello"
+        wait_for_stream(stt).final_text = "hello"
         ws.send_json({"type": "commit"})
         read_until(ws, "final")
         read_until(ws, "audio.end")
@@ -754,7 +812,463 @@ async def test_an_engine_error_event_fails_the_commit() -> None:
 
 
 # --------------------------------------------------------------------------
-# 7. the schema itself
+# 7. driven speech: the gateway speaks a run the Pi submitted (contract v1.1)
+# --------------------------------------------------------------------------
+#
+# Task 10 Part C.2 as Ryan amended it: "the robot does not orchestrate TTS
+# chunking; the GX10 does". The Pi still submits the turn over `/robot` -- here
+# that is `POST /test/chat-send`, which runs `engine.submit` on the server's
+# own loop exactly as the body dispatcher does -- and then opens a socket and
+# sends one `{"type":"tts","driven":true}`.
+#
+# The invariant every one of these guards: **one `audio.start` and one
+# `audio.end` per reply**, because the Pi counts one `audio.end` per `tts` it
+# sent (`cortex_client.py:535-542`) and a driven Pi sends exactly one.
+
+
+class SteppedRunEngine(ScriptedRunEngine):
+    """A run that stops mid-reply until the test lets it finish.
+
+    `ScriptedRunEngine` broadcasts a whole run inside `submit`, so with it
+    "first audio before the run ended" would be an artefact of the stub. This
+    one broadcasts the ack and `head`, and nothing else until `finish()`.
+    """
+
+    def __init__(self, hub: Hub, head, tail) -> None:
+        super().__init__(hub, parts=head)
+        self.tail = list(tail)
+        self.finished = False
+        self.session_id = "reachy"
+
+    async def submit(self, turn):
+        self.turns.append(turn)
+        self.session_id = turn.session_id
+        self.hub.broadcast(
+            self.session_id, frames.user_message_ack(turn.client_msg_id, self.run_id)
+        )
+        for seq, part in enumerate(self.parts):
+            self.hub.broadcast(self.session_id, frames.assistant_delta(self.run_id, seq, part))
+        return self.run_id, None
+
+    async def finish(self) -> None:
+        for seq, part in enumerate(self.tail, start=len(self.parts)):
+            self.hub.broadcast(self.session_id, frames.assistant_delta(self.run_id, seq, part))
+        self.hub.broadcast(self.session_id, frames.run_state(self.run_id, "final", ""))
+        self.finished = True
+
+
+def add_submit_route(app, engine, session_id: str = "reachy") -> None:
+    """The Pi's `/robot` `chat.send`, as a route the test client can call."""
+    from brain.turn import Turn
+
+    @app.post("/test/chat-send")
+    async def _chat_send(text: str = "hello") -> dict:  # noqa: ANN202
+        await engine.submit(
+            Turn(text=text, session_id=session_id, trigger="voice", via="robot")
+        )
+        return {"ok": True}
+
+    if hasattr(engine, "finish"):
+
+        @app.post("/test/finish")
+        async def _finish() -> dict:  # noqa: ANN202
+            await engine.finish()
+            return {"ok": True}
+
+
+def wait_for_driven(app, timeout: float = 2.0):
+    """The attach happens on the server's loop; do not race it."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        for session in list(app.state.voice_sessions):
+            if session.driven:
+                return session
+        time.sleep(0.005)
+    raise AssertionError("no socket attached as driven")
+
+
+def build_driven(parts, **kwargs):
+    """App + hub + a scripted run, with the Pi's submit route mounted."""
+    hub = Hub()
+    engine = ScriptedRunEngine(hub, parts=parts)
+    app, config, stt, tts = build(engine=engine, hub=hub, **kwargs)
+    add_submit_route(app, engine)
+    return app, config, stt, tts, engine
+
+
+DRIVEN = {"type": "tts", "driven": True}
+
+
+def test_a_driven_socket_speaks_a_run_it_did_not_submit() -> None:
+    """The whole of contract 10.2 in one turn: attach, then play to audio.end."""
+    parts = ["Sure thing, ", "I can take care of that for you. ", "Anything else?"]
+    app, _, _, tts, engine = build_driven(parts)
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_json(check(DRIVEN, direction="in"))
+        wait_for_driven(app)
+        client.post("/test/chat-send?text=can+you+help")
+        messages, _ = read_until(ws, "audio.end")
+    kinds = types(messages)
+    # Contract 10.3: exactly one pair, whatever the reply was cut into.
+    assert kinds[0] == "audio.start"
+    assert kinds.count("audio.start") == 1
+    assert kinds.count("audio.end") == 1
+    assert "binary" in kinds
+    # The gateway did the cutting, and the Pi asked for nothing but the attach.
+    assert len(tts.requests) >= 2
+    assert engine.turns[0].text == "can you help"
+
+
+def test_the_driven_first_cut_honours_the_eight_word_minimum() -> None:
+    """Part C.2: "comma, semicolon, colon, dash, or a sentence end; minimum
+    eight words". The first comma is at one word and is not a cut."""
+    parts = ["Sure, ", "I can absolutely take care of all of that, ", "right now. "]
+    app, _, _, tts, _ = build_driven(parts)
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_json(DRIVEN)
+        wait_for_driven(app)
+        client.post("/test/chat-send?text=help")
+        read_until(ws, "audio.end")
+    first = tts.requests[0][0]
+    assert first.startswith("Sure, I can absolutely")
+    assert first.endswith(",")
+    assert len(first.split()) >= FIRST_CUT_MIN_WORDS
+
+
+def test_a_short_driven_reply_cuts_at_the_sentence_end() -> None:
+    """The floor never delays a reply that ends before it: eight words never
+    arrive, so the period is the cut."""
+    parts = ["Sure, ", "I can do that. ", "Anything else?"]
+    app, _, _, tts, _ = build_driven(parts)
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_json(DRIVEN)
+        wait_for_driven(app)
+        client.post("/test/chat-send?text=help")
+        read_until(ws, "audio.end")
+    spoken = [text for text, _ in tts.requests]
+    assert spoken[0] == "Sure, I can do that."
+    # After the first cut the policy is sentence marks only.
+    assert spoken[1] == "Anything else?"
+
+
+def test_first_audio_is_sent_before_the_run_is_over() -> None:
+    """The point of the mode: the first clause is spoken while the rest is
+    still being decoded, and the second joins the *same* utterance."""
+    hub = Hub()
+    engine = SteppedRunEngine(
+        hub,
+        head=["The first sentence is right here. "],
+        tail=["And the second one follows. "],
+    )
+    app, _, _, tts = build(engine=engine, hub=hub)
+    add_submit_route(app, engine)
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_json(DRIVEN)
+        wait_for_driven(app)
+        client.post("/test/chat-send?text=help")
+        first, _ = read_until(ws, "audio.start")
+        assert engine.finished is False  # audio is out and the run is not over
+        client.post("/test/finish")
+        rest, _ = read_until(ws, "audio.end")
+    assert types(first).count("audio.start") == 1
+    # Contract 10.3: the second clause joins the open utterance; no second pair.
+    assert types(rest).count("audio.start") == 0
+    assert [text for text, _ in tts.requests] == [
+        "The first sentence is right here.",
+        "And the second one follows.",
+    ]
+
+
+def test_tts_cancel_mid_driven_stream_is_audio_cancelled_and_no_audio_end() -> None:
+    """Contract 10.4 / the Pi's clobber: one terminal, and it is not both."""
+    parts = ["A long opening sentence that runs on. "] * 6
+    app, _, _, _, _ = build_driven(parts, tts=StubTtsEngine(delay_s=0.01))
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_json(DRIVEN)
+        wait_for_driven(app)
+        client.post("/test/chat-send?text=help")
+        read_until(ws, "audio.start")
+        ws.send_json({"type": "tts_cancel"})
+        messages, _ = read_until(ws, "audio.cancelled")
+    assert "audio.end" not in types(messages)
+
+
+def test_a_driven_socket_attaches_mid_run_and_speaks_the_unspoken_text() -> None:
+    """Contract 10.1: "the session's current or next run ... the text that has
+    not been spoken yet". The observer is up from the first socket on the
+    session, so a socket that attaches after the reply began loses nothing."""
+    parts = ["Right away, here is the answer you asked for. ", "That is all of it."]
+    app, _, _, tts, _ = build_driven(parts)
+    with TestClient(app) as client:
+        # A socket on the session, so the run watcher is running; it speaks
+        # nothing itself (it is neither driving nor driven).
+        with client.websocket_connect("/v1/realtime?session=reachy") as idle:
+            assert idle is not None
+            client.post("/test/chat-send?text=help")
+            with client.websocket_connect("/v1/realtime?session=reachy") as ws:
+                ws.send_json(DRIVEN)
+                messages, _ = read_until(ws, "audio.end")
+    assert types(messages)[0] == "audio.start"
+    assert types(messages).count("audio.end") == 1
+    spoken = " ".join(text for text, _ in tts.requests)
+    assert spoken.startswith("Right away, here is the answer")
+    assert "That is all of it." in spoken
+
+
+def test_a_driven_reply_with_nothing_to_say_still_ends() -> None:
+    """Contract 10.4: the Pi is owed exactly one `audio.end` for its one `tts`
+    request, so a reply that synthesises to nothing sends a bare one rather
+    than leaving the client to time out on its 3 s idle backstop."""
+    app, _, _, tts, _ = build_driven(["   ", "\U0001f680"])
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_json(DRIVEN)
+        wait_for_driven(app)
+        client.post("/test/chat-send?text=help")
+        messages, _ = read_until(ws, "audio.end")
+    assert types(messages) == ["audio.end"]  # no audio.start, no PCM
+    assert tts.requests == []
+
+
+def test_a_v1_tts_with_text_still_works_and_is_still_one_pair_per_clause() -> None:
+    """Contract 10.5: absent `driven` is v1, byte for byte."""
+    app, _, _, tts, _ = build_driven(["unused"])
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_json({"type": "tts", "text": "Playing.", "flush": True})
+        first, _ = read_until(ws, "audio.end")
+        ws.send_json({"type": "tts", "text": "Done.", "flush": True})
+        second, _ = read_until(ws, "audio.end")
+    assert types(first)[0] == "audio.start" and types(first)[-1] == "audio.end"
+    assert types(second)[0] == "audio.start" and types(second)[-1] == "audio.end"
+    assert [text for text, _ in tts.requests] == ["Playing.", "Done."]
+
+
+def test_a_driven_request_with_no_run_watcher_is_tts_unavailable() -> None:
+    """Contract 10.4's last row: no new error code, and it is sticky."""
+    app, _, _, tts = build()  # no hub, so no observer
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_json(DRIVEN)
+        frame = check(ws.receive_json())
+        ws.send_json({"type": "tts", "text": "Anything.", "flush": True})
+        ws.send_json({"type": "commit"})
+        drain(ws, 2)
+    assert frame["error"] == "tts_unavailable"
+    assert tts.requests == []  # ambiguity 8: sticky and silent afterwards
+
+
+def test_driven_speech_off_refuses_the_attachment() -> None:
+    """The gateway's own switch, so a robot left with the flag on is told."""
+    app, config, _, tts, _ = build_driven(["unused"], driven_speech=False)
+    assert config.driven_speech is False
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_json(DRIVEN)
+        frame = check(ws.receive_json())
+    assert frame["error"] == "tts_unavailable"
+    assert tts.requests == []
+
+
+def test_the_driven_turn_writes_its_own_ledger_row() -> None:
+    """Part A.2's row, with v1.1's `driven` flag and `attach` anchor on it."""
+    rows: list = []
+    hub = Hub()
+    engine = ScriptedRunEngine(hub, parts=["Here is a whole sentence for you. "])
+    app, _, _, _ = build(engine=engine, hub=hub, ledger=rows.append)
+    add_submit_route(app, engine)
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_json(DRIVEN)
+        wait_for_driven(app)
+        client.post("/test/chat-send?text=help")
+        read_until(ws, "audio.end")
+    row = next(r for r in rows if r["driven"])
+    assert row["drive"] is False
+    assert row["anchor"] == "attach"
+    assert row["chain"]["attach_to_first_audio_ms"] is not None
+    assert row["pcm_bytes"] > 0
+
+
+def test_the_speech_progress_hook_counts_what_was_emitted_and_spoken() -> None:
+    """Part D's `SpeechProgress`: the driven socket is the session's speaker,
+    so it is the thing that fills the unspoken-text buffer."""
+    from brain.turn.pacing import PROGRESS
+
+    PROGRESS.clear()
+    parts = ["One whole sentence here. ", "And a second one after it. "]
+    app, _, _, _, _ = build_driven(parts)
+    try:
+        with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+            ws.send_json(DRIVEN)
+            wait_for_driven(app)
+            progress = PROGRESS.get("reachy")
+            assert progress is not None
+            client.post("/test/chat-send?text=help")
+            read_until(ws, "audio.end")
+            assert progress.emitted_chars == len("".join(parts))
+            # Every clause's audio went out, so nothing is owed but the
+            # whitespace the cutter strips between clauses (one char each).
+            assert progress.unspoken_chars() <= len(parts)
+            assert progress.unspoken_seconds() < 1.0
+    finally:
+        PROGRESS.clear()
+
+
+# --------------------------------------------------------------------------
+# 7b. `?speak=0`: submit the turn, leave the speech to the driven socket
+# --------------------------------------------------------------------------
+#
+# Task 10, Parts C.3 / D. `drive=1` arrived as one flag for two things -- this
+# socket's `final` becomes the turn, AND this socket speaks the reply -- so a
+# measurement harness driving turns with the Pi attached as a driven speaker
+# made the gateway synthesise every reply twice on the one `tts-qwen3-vc`
+# engine, and every number taken that way was a pessimistic bound rather than
+# the deployed path. `speak=0` keeps the submit and drops the speech.
+
+
+def _wait_for_drive_row(rows, timeout: float = 3.0) -> dict:
+    """The driving socket's own `turn_marks` row, once the turn has written it."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        for row in list(rows):
+            if row["drive"] and row.get("run_id"):
+                return row
+        time.sleep(0.005)
+    raise AssertionError("the drive socket wrote no turn_marks row for the turn")
+
+
+def _drive_beside_a_driven_speaker(query: str, parts) -> dict:
+    """One turn on the deployed topology with the harness socket on it too.
+
+    A `?drive=1` microphone socket submits the turn and the Pi's per-reply
+    driven socket speaks it, both on session `reachy` -- exactly what
+    `bench/10/mic_feed.py` puts in front of the robot.
+    """
+    from brain.turn.pacing import PROGRESS
+
+    PROGRESS.clear()
+    rows: list = []
+    hub = Hub()
+    engine = ScriptedRunEngine(hub, parts=parts)
+    app, _, stt, tts = build(engine=engine, hub=hub, ledger=rows.append)
+    out: dict = {}
+    try:
+        with TestClient(app) as client:
+            with client.websocket_connect("/v1/realtime" + query) as mic:
+                with client.websocket_connect("/v1/realtime") as pi:
+                    pi.send_json(check(DRIVEN, direction="in"))
+                    wait_for_driven(app)
+                    mic.send_bytes(PCM_FRAME)
+                    wait_for_stream(stt).final_text = "can you help"
+                    mic.send_json({"type": "commit"})
+                    out["mic_frames"], _ = read_until(mic, "turn_end")
+                    out["pi_frames"], _ = read_until(pi, "audio.end")
+                    out["mic_row"] = _wait_for_drive_row(rows)
+                    progress = PROGRESS.get("reachy")
+                    out["emitted"] = progress.emitted_chars
+                    out["spoken"] = progress.spoken_chars
+    finally:
+        PROGRESS.clear()
+    out["driven_row"] = next(row for row in rows if row["driven"])
+    out["synthesised"] = [text for text, _ in tts.requests]
+    return out
+
+
+PARTS = ["Sure, ", "I can take care of that for you. ", "Anything else?"]
+
+
+def test_a_speak_zero_drive_socket_submits_the_turn_and_speaks_none_of_it() -> None:
+    """The whole of the flag: the transcript half of the turn is unchanged and
+    not one byte of PCM leaves on this socket."""
+    out = _drive_beside_a_driven_speaker("?drive=1&speak=0", PARTS)
+    # The contract's transcript frames are untouched.
+    assert types(out["mic_frames"])[-2:] == ["final", "turn_end"]
+    assert "audio.start" not in types(out["mic_frames"])
+    assert "binary" not in types(out["mic_frames"])
+
+    # The record still has the whole submit chain, and stops where the speech
+    # would have been (Part A.2's row).
+    marks = out["mic_row"]["marks_ms"]
+    assert {"commit", "final", "submit", "first_delta"} <= set(marks)
+    assert "first_clause" not in marks and "first_audio" not in marks
+    assert out["mic_row"]["pcm_bytes"] == 0
+
+    # The Pi spoke the reply, once.
+    assert types(out["pi_frames"])[0] == "audio.start"
+    assert out["driven_row"]["pcm_bytes"] > 0
+    assert len(out["synthesised"]) == len(set(out["synthesised"])), (
+        "every clause was synthesised exactly once"
+    )
+    assert "".join(out["synthesised"]).startswith("Sure, I can take care of that")
+
+    # Part D: the unspoken buffer is the *speaker's*, so it counts the reply
+    # once -- the socket that spoke it fed it.
+    assert out["emitted"] == len("".join(PARTS))
+    assert out["spoken"] > 0
+
+
+def test_a_drive_socket_still_speaks_the_reply_by_default() -> None:
+    """`speak` defaults to 1, so the flag off is the behaviour that shipped:
+    the driving socket speaks the reply as well, and with the Pi attached the
+    engine is asked for every clause twice. That is what `speak=0` is for."""
+    out = _drive_beside_a_driven_speaker("?drive=1", PARTS)
+    marks = out["mic_row"]["marks_ms"]
+    assert {"first_clause", "first_audio", "last_audio"} <= set(marks)
+    assert out["mic_row"]["pcm_bytes"] > 0
+    assert len(out["synthesised"]) == 2 * len(set(out["synthesised"]))
+    # Still one accounting of one reply: the driven socket's attach took the
+    # buffer over from the driving socket, so nothing is counted twice.
+    assert out["emitted"] == len("".join(PARTS))
+
+
+def test_the_session_hook_outlives_the_socket_that_speaks_with_it() -> None:
+    """Part D's hook is the session's, not the socket's.
+
+    The Pi opens a socket per reply (contract 2.3), so a hook attached by the
+    speaking socket is attached after the run it should pace has started and
+    is detached again before the next turn -- which is why `paced` never
+    engaged in service. It is attached instead when a socket that will lead to
+    speech opens, held while any voice socket on the session is open, reset at
+    every turn, and gone when the last one closes (which is how a brain with
+    no robot on it still degrades to continuous decode).
+    """
+    from brain.turn.pacing import PROGRESS
+
+    PROGRESS.clear()
+    app, _, _, _, _ = build_driven(PARTS)
+    try:
+        with TestClient(app) as client:
+            with client.websocket_connect("/v1/realtime?session=reachy") as mic:
+                assert mic is not None
+                # The microphone socket alone: no reply, no driven socket, and
+                # the hook is already up for the run engine to find.
+                hook = PROGRESS.get("reachy")
+                assert hook is not None
+                assert hook.unspoken_chars() == 0
+
+                with client.websocket_connect("/v1/realtime?session=reachy") as pi:
+                    pi.send_json(DRIVEN)
+                    wait_for_driven(app)
+                    client.post("/test/chat-send?text=help")
+                    read_until(pi, "audio.end")
+                    assert hook.emitted_chars == len("".join(PARTS))
+                # Turn 1's speaker has hung up. The session's hook has not.
+                assert PROGRESS.get("reachy") is hook
+
+                with client.websocket_connect("/v1/realtime?session=reachy") as pi2:
+                    pi2.send_json(DRIVEN)
+                    wait_for_driven(app)
+                    client.post("/test/chat-send?text=again")
+                    read_until(pi2, "audio.end")
+                    # One turn, one buffer: turn 2 counts turn 2's reply.
+                    assert hook.emitted_chars == len("".join(PARTS))
+                assert PROGRESS.get("reachy") is hook
+            # The last voice socket closed: nothing is attached, so the next
+            # turn on this session decodes continuously.
+            assert PROGRESS.get("reachy") is None
+    finally:
+        PROGRESS.clear()
+
+
+
+# --------------------------------------------------------------------------
+# 8. the schema itself
 # --------------------------------------------------------------------------
 
 
@@ -777,7 +1291,13 @@ def test_every_builder_produces_a_valid_frame() -> None:
         p.error(p.ERROR_STREAM_BEGIN_FAILED, "stream"),
     ):
         check(frame)
-    inbound = (p.commit(), p.tts("hi"), p.tts("hi", False, "emotion:sad:subtle"), p.tts_cancel())
+    inbound = (
+        p.commit(),
+        p.tts("hi"),
+        p.tts("hi", False, "emotion:sad:subtle"),
+        p.tts_driven(),
+        p.tts_cancel(),
+    )
     for frame in inbound:
         check(frame, direction="in")
     assert set(p.ERROR_CODES) == {

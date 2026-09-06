@@ -1,0 +1,81 @@
+# Task 10 Part C.2 — static checks on RRRobot branch hexapod/tts-driven (487a4db).
+# 2026-09-06, gx10-1. Nothing was deployed; the app was never started.
+
+## 1. Byte compile
+
+$ cd ~/Repos/RRRobot && python3 -m py_compile \
+      robot/src/rrrobot/voice/cortex_client.py \
+      robot/src/rrrobot/config.py \
+      robot/src/rrrobot/audio_subprocess.py
+py_compile OK   (Python 3.12.3)
+
+## 2. ruff
+
+RRRobot pins no ruff version (robot/pyproject.toml:102 is a bare "ruff") and
+there is no lint make target, so "clean" is not defined against a current
+ruff: it reports 125 pre-existing findings on these three files, almost all
+UP045 (Optional[X] -> X | None) against target-version = py311. The check that
+means something is branch vs main on the same ruff and the same files.
+
+$ cd ~/Repos/RRRobot/robot && uvx ruff@latest check --statistics \
+      src/rrrobot/voice/cortex_client.py src/rrrobot/config.py src/rrrobot/audio_subprocess.py
+
+--- hexapod/tts-driven ---
+67	UP045	[*] non-pep604-annotation-optional
+34	UP037	[*] quoted-annotation
+ 6	I001 	[*] unsorted-imports
+ 5	W293 	[*] blank-line-with-whitespace
+ 4	UP041	[*] timeout-error-alias
+ 3	UP035	[-] deprecated-import
+ 2	UP006	[*] non-pep585-annotation
+ 2	F401 	[*] unused-import
+ 1	UP007	[*] non-pep604-annotation-union
+ 1	F841 	[ ] unused-variable
+Found 125 errors.
+[*] 123 fixable with the `--fix` option (1 hidden fix can be enabled with the `--unsafe-fixes` option).
+
+--- main (same files, via git stash of the patch) ---
+67	UP045	[*] non-pep604-annotation-optional
+34	UP037	[*] quoted-annotation
+ 6	I001 	[*] unsorted-imports
+ 5	W293 	[*] blank-line-with-whitespace
+ 4	UP041	[*] timeout-error-alias
+ 3	UP035	[-] deprecated-import
+ 2	UP006	[*] non-pep585-annotation
+ 2	F401 	[*] unused-import
+ 1	UP007	[*] non-pep604-annotation-union
+ 1	F841 	[ ] unused-variable
+Found 125 errors.
+[*] 123 fixable with the `--fix` option (1 hidden fix can be enabled with the `--unsafe-fixes` option).
+
+=> identical, finding for finding. The patch adds 0 lint findings.
+
+## 3. The test suite was not run, and why
+
+robot/pyproject.toml's runtime dependencies include reachy_mini>=1.7.0,
+fastrtc[vad], opencv-python-headless and gradio; `uv sync` of that workspace is
+a large network-bound install of a robot SDK this box has no robot for, and the
+brief's instruction was static checks only. Instead the driven session was
+exercised directly in a throwaway venv — uv venv, python 3.11, numpy +
+websockets + python-dotenv, never the system python — against a STUB websocket.
+No robot, no gateway, no app, no network, no event loop beyond asyncio.run.
+
+What it asserts (bench/10/partC/check-driven-session.py):
+
+  driven=False  the wire is unchanged: per-clause {tts,text,flush} frames,
+                _frames_sent == the number of frames, chars counted.
+  driven=True   the wire is exactly one {"type":"tts","driven":true} and
+                nothing else; _frames_sent == 1 (so send_end() does NOT fire
+                the end sentinel early); _session_chars_sent == 0;
+                send_end() still sets _end_signaled and arms the watchdog.
+  idempotence   a second _ensure_open (a reconnect) does not send a second
+                driven request — _frames_sent stays 1, or the counters break.
+  threading     CortexWebSocketTTSClient(driven=True).open_session().driven
+                is True, and the default is False.
+
+$ .../venv/bin/python check-driven-session.py
+driven=False: frames_sent=2 chars_sent=50 wire=[{'type': 'tts', 'text': 'Hello there, this is a sentence. And another one.', 'flush': True}, {'type': 'tts', 'text': ' ', 'flush': True}]
+driven=True: frames_sent=1 chars_sent=0 wire=[{'type': 'tts', 'driven': True}]
+second _ensure_open: frames_sent still 1
+factory threads driven: OK
+ALL CHECKS PASS

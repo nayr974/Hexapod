@@ -1,0 +1,94 @@
+# Arm 1 (C.3, continuous, BRAIN_DECODE_PACING absent = off): the ledger over the run window, from the snapshot
+# bench/10/runs/c3-continuous/store-snapshot.sqlite, ledger id > 50, runs id > 76 (the baselines in box-before.txt)
+
+$ select id, ts, source, json_extract(json,'$.event') from ledger where id > 50 order by id;
+    (51, '2026-09-06T09:52:56.238Z', 'model_gateway', None)
+    (52, '2026-09-06T09:52:56.239Z', 'gateway', 'turn_marks')
+    (53, '2026-09-06T09:53:14.358Z', 'gateway', 'turn_marks')
+    (54, '2026-09-06T09:53:29.127Z', 'model_gateway', None)
+    (55, '2026-09-06T09:53:29.129Z', 'gateway', 'turn_marks')
+    (56, '2026-09-06T09:53:30.553Z', 'gateway', 'turn_marks')
+    (57, '2026-09-06T09:54:04.177Z', 'model_gateway', None)
+    (58, '2026-09-06T09:54:04.179Z', 'gateway', 'turn_marks')
+    (59, '2026-09-06T09:54:24.823Z', 'gateway', 'turn_marks')
+    (60, '2026-09-06T09:54:41.576Z', 'model_gateway', None)
+    (61, '2026-09-06T09:54:41.577Z', 'gateway', 'turn_marks')
+    (62, '2026-09-06T09:54:50.212Z', 'gateway', 'turn_marks')
+    (63, '2026-09-06T09:55:13.759Z', 'model_gateway', None)
+    (64, '2026-09-06T09:55:13.760Z', 'gateway', 'turn_marks')
+    (65, '2026-09-06T09:55:25.322Z', 'gateway', 'turn_marks')
+    (66, '2026-09-06T09:55:40.165Z', 'model_gateway', None)
+    (67, '2026-09-06T09:55:40.167Z', 'gateway', 'turn_marks')
+    (68, '2026-09-06T09:55:46.076Z', 'gateway', 'turn_marks')
+    (69, '2026-09-06T09:55:57.811Z', 'model_gateway', None)
+    (70, '2026-09-06T09:55:57.812Z', 'gateway', 'turn_marks')
+    (71, '2026-09-06T09:55:59.946Z', 'gateway', 'turn_marks')
+    (72, '2026-09-06T09:56:13.651Z', 'model_gateway', None)
+    (73, '2026-09-06T09:56:13.652Z', 'gateway', 'turn_marks')
+    (74, '2026-09-06T09:56:30.059Z', 'model_gateway', None)
+    (75, '2026-09-06T09:56:30.060Z', 'gateway', 'turn_marks')
+    (76, '2026-09-06T09:57:03.144Z', 'gateway', 'turn_marks')
+    (77, '2026-09-06T09:57:11.388Z', 'gateway', 'turn_marks')
+    (78, '2026-09-06T09:57:20.913Z', 'model_gateway', None)
+    (79, '2026-09-06T09:57:20.914Z', 'gateway', 'turn_marks')
+    (80, '2026-09-06T09:57:30.248Z', 'gateway', 'turn_marks')
+    (81, '2026-09-06T09:57:57.635Z', 'model_gateway', None)
+    (82, '2026-09-06T09:57:57.637Z', 'gateway', 'turn_marks')
+    (83, '2026-09-06T09:58:15.192Z', 'gateway', 'turn_marks')
+
+$ model_gateway consumers in the window (tags.consumer):
+    {'turn': 11}
+
+$ the paced-engagement check (bench/10/README.md):
+  select json_extract(json,'$.run_id'), json_extract(json,'$.mode'), json_extract(json,'$.bursts')
+    from ledger where source='gateway' and json_extract(json,'$.event')='decode_pacing' order by id desc limit 10;
+    NO ROWS
+
+$ turn_marks rows in the window:
+    2026-09-06T09:52:39.787Z  run=rcdf3da591530  drive=True driven=False reason=audio_end chars=35 pcm_s=0.0
+    2026-09-06T09:52:40.520Z  run=rcdf3da591530  drive=False driven=True reason=audio_end chars=0 pcm_s=28.36
+    2026-09-06T09:53:28.039Z  run=r337c32bf6bb7  drive=True driven=False reason=audio_end chars=73 pcm_s=0.0
+    2026-09-06T09:53:28.758Z  run=r337c32bf6bb7  drive=False driven=True reason=audio_end chars=0 pcm_s=1.64
+    2026-09-06T09:53:41.928Z  run=r68261f2174bf  drive=True driven=False reason=audio_end chars=53 pcm_s=0.0
+    2026-09-06T09:53:42.650Z  run=r68261f2174bf  drive=False driven=True reason=audio_end chars=0 pcm_s=34.56
+    2026-09-06T09:54:35.692Z  run=r3db36b5cebb7  drive=True driven=False reason=audio_end chars=38 pcm_s=0.0
+    2026-09-06T09:54:37.034Z  run=r3db36b5cebb7  drive=False driven=True reason=audio_end chars=0 pcm_s=11.2
+    2026-09-06T09:55:02.437Z  run=rd3f8a2da003b  drive=True driven=False reason=audio_end chars=64 pcm_s=0.0
+    2026-09-06T09:55:03.753Z  run=rd3f8a2da003b  drive=False driven=True reason=audio_end chars=0 pcm_s=18.32
+    2026-09-06T09:55:36.608Z  run=r1185b7a6d0b1  drive=True driven=False reason=audio_end chars=47 pcm_s=0.0
+    2026-09-06T09:55:37.325Z  run=r1185b7a6d0b1  drive=False driven=True reason=audio_end chars=0 pcm_s=7.2
+    2026-09-06T09:55:56.527Z  run=rddae7f9d0202  drive=True driven=False reason=audio_end chars=26 pcm_s=0.0
+    2026-09-06T09:55:57.260Z  run=rddae7f9d0202  drive=False driven=True reason=audio_end chars=0 pcm_s=2.52
+    2026-09-06T09:56:12.727Z  run=None  drive=True driven=False reason=audio_end chars=36 pcm_s=0.0   *** run id not one of the ten ***
+    2026-09-06T09:56:14.022Z  run=r4f5cf208b192  drive=True driven=False reason=audio_end chars=0 pcm_s=0.0
+    2026-09-06T09:56:14.097Z  run=r4f5cf208b192  drive=False driven=True reason=audio_end chars=0 pcm_s=26.72
+    2026-09-06T09:56:11.526Z  run=r4f5cf208b192  drive=False driven=True reason=audio_end chars=0 pcm_s=32.0
+    2026-09-06T09:57:15.782Z  run=r2b377db23849  drive=True driven=False reason=audio_end chars=85 pcm_s=0.0
+    2026-09-06T09:57:16.681Z  run=r2b377db23849  drive=False driven=True reason=audio_end chars=0 pcm_s=12.16
+    2026-09-06T09:57:43.453Z  run=r9e94a53f10f5  drive=True driven=False reason=audio_end chars=66 pcm_s=0.0
+    2026-09-06T09:57:44.800Z  run=r9e94a53f10f5  drive=False driven=True reason=audio_end chars=0 pcm_s=26.48
+
+$ every run in the window (10 were fed by the harness); anything marked NOT is a turn this run did not cause:
+    rcdf3da591530  2026-09-06T09:52:40.181Z .. 2026-09-06T09:52:56.239Z   harness
+    r337c32bf6bb7  2026-09-06T09:53:28.432Z .. 2026-09-06T09:53:29.128Z   harness
+    r68261f2174bf  2026-09-06T09:53:42.322Z .. 2026-09-06T09:54:04.179Z   harness
+    r3db36b5cebb7  2026-09-06T09:54:36.086Z .. 2026-09-06T09:54:41.577Z   harness
+    rd3f8a2da003b  2026-09-06T09:55:02.802Z .. 2026-09-06T09:55:13.759Z   harness
+    r1185b7a6d0b1  2026-09-06T09:55:37.002Z .. 2026-09-06T09:55:40.166Z   harness
+    rddae7f9d0202  2026-09-06T09:55:56.925Z .. 2026-09-06T09:55:57.811Z   harness
+    r523c769fb362  2026-09-06T09:56:10.481Z .. 2026-09-06T09:56:13.652Z   *** NOT ONE OF THE TEN ***
+    r4f5cf208b192  2026-09-06T09:56:13.652Z .. 2026-09-06T09:56:30.059Z   harness
+    r2b377db23849  2026-09-06T09:57:16.155Z .. 2026-09-06T09:57:20.914Z   harness
+    r9e94a53f10f5  2026-09-06T09:57:43.849Z .. 2026-09-06T09:57:57.636Z   harness
+
+$ terminal runs rows for the ten:
+    rcdf3da591530 ('FINAL', 264, 16057, 14444, 14112, 102, None)
+    r337c32bf6bb7 ('FINAL', 259, 696, 14453, 14112, 5, None)
+    r68261f2174bf ('FINAL', 258, 21856, 14447, 14112, 135, None)
+    r3db36b5cebb7 ('FINAL', 268, 5490, 14445, 14112, 43, None)
+    rd3f8a2da003b ('FINAL', 263, 10957, 14450, 14112, 74, None)
+    r1185b7a6d0b1 ('FINAL', 267, 3163, 14447, 14112, 29, None)
+    rddae7f9d0202 ('FINAL', 259, 885, 14441, 14112, 7, None)
+    r4f5cf208b192 ('FINAL', 369, 16407, 14445, 14112, 97, None)
+    r2b377db23849 ('FINAL', 258, 4758, 14456, 14112, 39, None)
+    r9e94a53f10f5 ('FINAL', 264, 13786, 14452, 14112, 92, None)

@@ -1,8 +1,30 @@
 """One `/v1/realtime` socket: the whole protocol, on one object.
 
-`docs/contracts/voice-protocol-v1.md` sections 2 to 7. The session holds one
-STT stream, one lazily opened TTS path, the endpointer, and -- when it is
-driving turns -- one hub subscription for the run engine's deltas.
+`docs/contracts/voice-protocol-v1.md` sections 2 to 7, plus the v1.1 addition
+task 10 Part C.2 makes. The session holds one STT stream, one lazily opened
+TTS path, the endpointer, and -- when it is driving turns -- one hub
+subscription for the run engine's deltas.
+
+**`drive` and `driven`, one letter apart and not the same thing.**
+`drive` (contract 4.2's `?drive=1`) means *the gateway submits the turn*: this
+socket's `final` becomes a `chat.send` and this socket speaks the reply.
+`driven` (contract v1.1, a `tts` request with `driven: true` and no text)
+means *the gateway speaks a run somebody else submitted*: the Pi submitted it
+over `/robot`, and this socket is the reply's speech output. A driven socket
+carries no microphone, sends no `final`, and never submits anything.
+`driven.py` has the attachment; the rest of the difference is here, and it is
+one rule: **a driven reply is one utterance on the wire.**
+
+**`?speak=0` splits the two halves of `drive`.** Submitting the turn and
+speaking the reply arrived as one flag, and with the Pi attached as a driven
+speaker that means the reply is synthesised twice on the same engine -- once
+down the driving socket and once down the Pi's. `speak=0` (default `1`, so
+nothing changes unless it is asked for) keeps the submit and drops the
+speech: the socket still forwards `partial`, `final` and `error`, its
+`turn_marks` row still carries end of speech, `final`, `submit` and
+`first_delta`, and it sends no `audio.*` frame and no PCM at all. It is what
+`bench/10/mic_feed.py --drive-speak 0` measures the deployed single-speaker
+path with.
 
 **The two sockets.** Contract 2.3: the server treats one WebSocket as one
 session, and the Pi does not use it that way -- "it opens one long-lived
@@ -39,6 +61,8 @@ from ..context.emotion_tags import EmotionSpan, parse_tags
 from ..turn.clock import Clock
 from . import protocol
 from .config import VoiceConfig
+from .driven import RunObserver
+from .marks import build_turn_marks_row
 from .stt import SttEngine, SttEvent, SttStream
 from .tts import (
     ClauseCutter,
@@ -95,8 +119,11 @@ class VoiceSession:
         tts_engine: TtsEngine,
         engine: Any = None,
         hub: Any = None,
+        ledger: Any = None,
+        observers: Any = None,
         session_id: str = "reachy",
         drive: bool | None = None,
+        speak: bool | None = None,
         clock: Clock | None = None,
         vad: VadVote | None = None,
         eou: EouVote | None = None,
@@ -109,8 +136,22 @@ class VoiceSession:
         self.tts_engine = tts_engine
         self.engine = engine
         self.hub = hub
+        #: `driven.RunObservers`, or None when this build cannot speak a run
+        #: it did not submit (no hub, or `BRAIN_VOICE_DRIVEN` off).
+        self.observers = observers
+        #: Part A.2's sink: one callable taking the `turn_marks` row. `None`
+        #: keeps the marks in memory and writes nothing, which is what every
+        #: unit test that does not care about the record gets.
+        self.ledger = ledger
         self.session_id = session_id
+        #: This socket, in the record. The Pi opens one socket per TTS reply
+        #: (contract 2.3), so the row needs it to tell those apart.
+        self.socket_id = secrets.token_hex(4)
         self.drive = config.drive_turns if drive is None else bool(drive)
+        #: `?speak=0` (task 10): submit the turn, but leave the speech to the
+        #: driven socket. Default `1`; only a driving socket can turn it off,
+        #: because it is the only kind that would have spoken.
+        self.speak = True if speak is None else bool(speak)
 
         self.stt: SttStream | None = None
         self.endpointer = TurnEndpointer(
@@ -138,6 +179,33 @@ class VoiceSession:
         self._current: asyncio.Task[None] | None = None
         self._tts_failed = False  #: contract ambiguity 8: sticky after one error
         self._cancel_epoch = 0
+        #: How the turn ended, when something other than the queue draining
+        #: decided it. The queue worker and the cancelling caller both reach
+        #: `_finish_turn` after a cancel, in scheduler order, and the row must
+        #: say `tts_cancel` whichever of them gets there first.
+        self._end_reason: str | None = None
+
+        # -- driven-mode state (contract v1.1)
+        #: True once a `tts` request with `driven: true` has been accepted.
+        self.driven = False
+        self._observer: RunObserver | None = None
+        #: One `audio.start` is out and its `audio.end` is not: the whole
+        #: reply, when driven; one clause otherwise.
+        self._utterance_open = False
+        #: A driven socket speaks exactly one reply. Once its utterance has
+        #: terminated it detaches and ignores every later run, because the Pi
+        #: opens a fresh socket per reply (contract 2.3).
+        self._driven_done = False
+        #: Part D's `SpeechProgress` (`brain/turn/pacing.py`). The object
+        #: belongs to the *session* and is held by `driven.RunObserver`, so it
+        #: outlives the per-reply sockets that feed it; only a build with no
+        #: run watcher at all falls back to one this socket owns. `None` when
+        #: no socket on the session will speak, which is how a text-only turn
+        #: degrades to continuous decode.
+        self._progress: Any = None
+        #: True only for that fallback: this socket attached the hook itself
+        #: and is therefore the one that detaches it.
+        self._owns_progress = False
 
         # -- drive-mode state
         self._hub_client: Any = None
@@ -147,6 +215,7 @@ class VoiceSession:
         self._cutter = ClauseCutter(
             first_max_chars=config.tts_first_cut_chars,
             later_max_chars=config.tts_later_cut_chars,
+            first_min_words=config.tts_first_min_words,
         )
         self._span = EmotionSpan()
         #: True until the first non-blank delta of the run has been seen. The
@@ -156,35 +225,83 @@ class VoiceSession:
         self._tasks: set[asyncio.Task[Any]] = set()
         self.closed = False
         #: Task 09 Part C.7 wants these on the record, so they are counted
-        #: here rather than reconstructed from a log.
+        #: here rather than reconstructed from a log. Part A.2 reads them:
+        #: one `ledger` row per turn, then the dict starts the next turn empty.
         self.marks: dict[str, float] = {}
+        #: The row's own per-turn state, reset with `marks`.
+        self._pcm_bytes = 0  #: bytes of PCM actually handed to `send_bytes`
+        self._turn_text = ""  #: the transcript this turn submitted
+        self._turn_run_id: str | None = None  #: kept because `_run_id` is cleared
+        self._run_done = False  #: the run's terminal frame has been handled
+        #: Contract 3.1 moved: the STT session is opened by the first binary
+        #: frame, so its failure has to reach the socket from `on_binary`.
+        #: The server loop reads this and closes with it.
+        self.close_code: int | None = None
+        self._stt_failed = False
 
     # ------------------------------------------------------------ lifecycle
 
     async def start(self) -> None:
-        """Open the STT session. Raising is `engine_unavailable` + close 4502.
+        """Register with the hub. The STT session is opened by the first frame.
 
-        Contract 3.1: the engine is opened at connect, before any audio, and
-        its failure ends the socket. A TTS-only socket pays for a stream it
-        will not use, which is what the deployed relay did too
-        (`realtime.py:599-608`); a stream is a few hundred microseconds on
-        this runtime, the recognizer behind it is shared and loaded once.
+        **Task 10 Part A.2, the deviation from contract 3.1.** Cortex opened
+        the recognizer at connect (`realtime.py:599-608`) and this module
+        copied it, so the Pi's per-reply TTS socket -- which never sends one
+        binary frame (contract 2.3) -- opened a NeMo-Speech session, sent it a
+        `session.update`, and closed it again, once per reply. The recognizer
+        is a real socket to `stt-nemo-speech.service` and a real server-side
+        session; nothing here ever used it.
+
+        There is **no role signal to pre-open on**. Contract 1: "There is no
+        session hello, no version negotiation, no session configuration
+        message... The first thing either side sends is payload", and the Pi
+        builds both sockets' URLs with the same `_realtime_url()`
+        (`robot/src/rrrobot/voice/cortex_client.py:67-74`), so the two are
+        byte-identical at the handshake. The role is only knowable from the
+        first payload, which is what this defers to.
+
+        **What it costs the microphone: nothing measurable.** The Pi streams
+        32 ms PortAudio blocks continuously from the moment the socket is up,
+        and sends 20 ms of zeros as a keepalive when it has nothing else
+        (contract 2.1), so the open happens on a frame of *silence* within
+        ~32 ms of connect -- seconds to minutes before anyone speaks. The
+        first partial is measured from speech, and the open has long since
+        finished by then. The one case it could bite is a socket that connects
+        mid-word, where the open (a loopback `websockets.connect` plus one
+        `session.update`) delays the first frames' `push`; nothing is dropped,
+        because the frame that triggered the open is pushed after it.
+
+        The failure moves with it: an unreachable engine is still
+        `engine_unavailable` + close 4502, now on the first audio frame rather
+        than at accept, and a socket that only ever carries `tts` never learns
+        the recognizer is down -- it does not need it.
         """
-        self.stt = await self.stt_engine.open()
-        # Part B: the engine's deltas arrive asynchronously on its own socket,
-        # so partials reach the client the moment they land rather than on the
-        # next up-path frame. The reader awaits this, so ordering is the
-        # engine socket's own.
-        self.stt.on_event = self._on_stt_event
         if self.drive and self.hub is not None:
             self._hub_client = self.hub.register(self.session_id, "voice")
             self._pump = self._spawn(self._pump_brain(), "voice:pump")
+        if self.observers is not None:
+            # Contract v1.1: the run watcher is per *session* and starts with
+            # the first socket of that session -- in service, the Pi's
+            # long-lived microphone -- so a driven socket that opens on the
+            # reply's first delta still gets the words before it.
+            self._observer = self.observers.acquire(self.session_id)
+        if self._observer is not None or self._speaks:
+            # Part D: the session's unspoken-buffer hook goes up with the
+            # first socket that could lead to speech -- this one, if it
+            # speaks, or the driven socket a run watcher promises -- and comes
+            # down with the last of them. A run that starts between two
+            # per-reply sockets is what `paced` has to be able to pace.
+            self._session_progress()
 
     async def aclose(self) -> None:
         if self.closed:
             return
         self.closed = True
         self.endpointer.close()
+        # Part A.2: the Pi's per-reply TTS socket ends its reply by closing
+        # (`bench/09/partD/SUMMARY.md` used exactly that line as "last audio
+        # sent"), so a close is the end of that socket's one record.
+        self._finish_turn("closed")
         await self._cancel_tts(notify=False)
         if self._worker is not None:
             self._queue.put_nowait(None)
@@ -192,6 +309,23 @@ class VoiceSession:
                 await asyncio.wait_for(self._worker, timeout=2.0)
         if self._pump is not None:
             self._pump.cancel()
+        if self._observer is not None and self._observer.speaker is self:
+            # The unspoken text was this speaker's to say and it is going with
+            # the socket; leaving the debt behind would hold the next paced
+            # burst against speech nobody is going to produce.
+            if self._progress is not None:
+                self._progress.reset()
+            self._observer.release(self)
+        if self._progress is not None and self._owns_progress:
+            from ..turn.pacing import PROGRESS
+
+            PROGRESS.detach(self.session_id, self._progress)
+        self._progress = None
+        if self._observer is not None:
+            self._observer.detach(self)
+            if self.observers is not None:
+                await self.observers.release(self._observer)
+            self._observer = None
         if self._hub_client is not None and self.hub is not None:
             self.hub.unregister(self._hub_client)
         for task in list(self._tasks):
@@ -199,6 +333,57 @@ class VoiceSession:
         if self.stt is not None:
             await self.stt.aclose()
             self.stt = None
+
+    @property
+    def _speaks(self) -> bool:
+        """Does this socket synthesise the reply itself?
+
+        The two ways it can: it is the driven speaker (contract v1.1), or it
+        drives turns and `?speak=0` was not asked for. A `drive=1&speak=0`
+        socket submits the turn and speaks none of it.
+        """
+        return self.driven or (self.drive and self.speak)
+
+    def _session_progress(self) -> Any:
+        """Part D's speech accounting for this session (`brain/turn/pacing.py`).
+
+        Imported inside the call for the same reason `Turn` is: `brain.turn`
+        pulls in the run engine, which is this gateway's peer and not its
+        dependency.
+
+        The hook is the *session's*, held by `driven.RunObserver` for as long
+        as any voice socket on the session is open, because the Pi opens one
+        socket per reply (contract 2.3): a hook that lived on the speaking
+        socket was attached after the run it should have paced had started and
+        was gone again before the next turn, and `paced` never engaged. With
+        no run watcher at all (no hub, or `BRAIN_VOICE_DRIVEN_SPEECH=0`) there are
+        no per-reply sockets either, so this socket owns one and detaches it.
+        """
+        if self._progress is None:
+            if self._observer is not None:
+                self._progress = self._observer.progress
+            else:
+                from ..turn.pacing import PROGRESS, SpeechProgress
+
+                self._progress = PROGRESS.attach(self.session_id, SpeechProgress())
+                self._owns_progress = True
+        return self._progress
+
+    def _progress_if_speaker(self) -> Any:
+        """The hook this socket feeds, or None when another socket speaks it.
+
+        `note_emitted` and `note_spoken` are one accounting of one reply, so
+        exactly one socket may feed them: the session's current speaker, or --
+        when nothing has claimed it -- whichever socket is doing the speaking.
+        A driven attach claims it, which is how the Pi takes it from a `drive=1`
+        socket that was speaking too.
+        """
+        if self._progress is None or not self._speaks:
+            return None
+        speaker = self._observer.speaker if self._observer is not None else None
+        if speaker is not None and speaker is not self:
+            return None
+        return self._progress
 
     def _spawn(self, coro, name: str) -> asyncio.Task[Any]:
         task = asyncio.get_running_loop().create_task(coro, name=name)
@@ -221,15 +406,51 @@ class VoiceSession:
 
     # --------------------------------------------------------- the up-path
 
+    async def _ensure_stt(self) -> bool:
+        """Open the recognizer on the first binary frame. One try per socket.
+
+        `start()`'s docstring has the why. A failure sends the contract's
+        `engine_unavailable` and asks the server loop for close 4502, exactly
+        as the connect-time open did, and is not retried on the next frame:
+        the socket is over.
+        """
+        if self.stt is not None:
+            return True
+        if self._stt_failed:
+            return False
+        try:
+            stream = await self.stt_engine.open()
+        except Exception as exc:  # noqa: BLE001 - contract 3.1, one answer
+            self._stt_failed = True
+            log.warning("voice: STT engine not reachable: %s", exc)
+            await self.send_error(
+                protocol.ERROR_ENGINE_UNAVAILABLE, "STT engine not reachable"
+            )
+            self.close_code = protocol.ENGINE_UNAVAILABLE_CLOSE_CODE
+            return False
+        self.stt = stream
+        # Part B: the engine's deltas arrive asynchronously on its own socket,
+        # so partials reach the client the moment they land rather than on the
+        # next up-path frame. The reader awaits this, so ordering is the
+        # engine socket's own.
+        self.stt.on_event = self._on_stt_event
+        return True
+
     async def on_binary(self, data: bytes) -> None:
         """Contract 2.1: PCM16LE 16 kHz mono; odd trailing byte dropped, empty
-        frame ignored; then the three consumers in the contract's order."""
+        frame ignored; then the three consumers in the contract's order.
+
+        This is also where the socket declares itself a microphone: the first
+        frame that survives the two guards opens the STT session (Part A.2).
+        """
         if self.closed or not data:
             return
         if len(data) % 2:
             data = data[:-1]
             if not data:
                 return
+        if not await self._ensure_stt():
+            return
         if self.stt is not None:
             try:
                 for event in await self.stt.push(data):
@@ -241,11 +462,18 @@ class VoiceSession:
                 )
                 return
         events = self.endpointer.feed_audio(data)
-        if self.config.barge_in and self._speaking:
-            for event in events:
-                if event.kind == "speech_start":
-                    await self._barge_in()
-                    break
+        for event in events:
+            if event.kind == "speech_end":
+                # The end-of-speech anchor of `marks.py`: this frame's arrival
+                # less the silence the VAD had to hear before it would call the
+                # speech over (`turn_end.py:355-372` logs the same quantity on
+                # the audio clock). Without VAD there is no such anchor and the
+                # row falls back to `commit`, which is EOS plus the hold.
+                self.marks["speech_end"] = time.monotonic() - float(
+                    getattr(event, "silence_s", 0.0) or 0.0
+                )
+            elif event.kind == "speech_start" and self.config.barge_in and self._speaking:
+                await self._barge_in()
 
     async def _on_stt_event(self, event: SttEvent) -> None:
         if event.kind == "partial":
@@ -269,14 +497,21 @@ class VoiceSession:
             await self.on_tts(frame)
         elif kind == "tts_cancel":
             await self._cancel_tts(notify=True)
+            self._finish_turn("tts_cancel")
         # `configure` and `cancel` (contract 4.4) are accepted and dropped:
         # the relay forwarded them to the STT engine and no engine in the repo
         # handled them; this runtime has no such control channel at all.
 
     async def on_tts(self, frame: dict[str, Any]) -> None:
-        """Contract 4.2, plus the word-boundary hold of rules 7."""
+        """Contract 4.2, plus the word-boundary hold of rules 7.
+
+        Contract v1.1: `driven: true` is not a clause, it is an attachment.
+        """
         if self._tts_failed:
             return  # ambiguity 8: sticky and silent after the first error
+        if frame.get("driven"):
+            await self.attach_driven()
+            return
         text = str(frame.get("text") or "")
         flush = bool(frame.get("flush", False))
         instruct = frame.get("instructions") or None
@@ -297,6 +532,69 @@ class VoiceSession:
                 return
             self._worker = self._spawn(self._run_queue(), "voice:tts")
         self._queue.put_nowait(_TtsItem(shaped, instruct, pause))
+
+    # ------------------------------------------------------ driven speech
+
+    async def attach_driven(self) -> None:
+        """Contract v1.1: this socket becomes the run's speech output.
+
+        One request per socket. A second one is ignored rather than
+        re-attached: the Pi sends exactly one, and a repeat would replay the
+        unspoken text it is already speaking.
+
+        The failure is the contract's, not a new code: a brain with no run
+        watcher cannot speak a run it did not submit, which is the same thing
+        to the client as a TTS path that will never produce audio, so it is
+        `tts_unavailable` and it is sticky (ambiguity 8).
+        """
+        if self.driven or self._driven_done:
+            return
+        if self._observer is None:
+            self._tts_failed = True
+            log.warning("voice: a driven `tts` arrived but this brain has no run watcher")
+            await self.send_error(
+                protocol.ERROR_TTS_UNAVAILABLE, "driven speech is not enabled on this brain"
+            )
+            return
+        if not await self._open_tts():
+            return
+        self.driven = True
+        progress = self._session_progress()
+        if self._observer is not None:
+            # Part D: last speaker wins. This socket is the reply's audio, so
+            # it is the one whose emitted-minus-spoken the decode paces on.
+            self._observer.claim(self)
+        if progress is not None:
+            progress.reset()
+        self.marks.setdefault("attach", time.monotonic())
+        self._cutter = ClauseCutter(
+            first_max_chars=self.config.tts_first_cut_chars,
+            later_max_chars=self.config.tts_later_cut_chars,
+            first_min_words=self.config.tts_first_min_words,
+        )
+        self._span = EmotionSpan()
+        self._at_head = True
+        self._run_done = False
+        if self._worker is None:
+            self._worker = self._spawn(self._run_queue(), "voice:tts")
+        log.info("voice: socket %s attached as driven speech", self.socket_id)
+        # The observer hands over the run's unspoken text, and its terminal
+        # when the run already finished, before this returns.
+        await self._observer.attach(self)
+
+    async def on_run_text(self, text: str) -> None:
+        """`driven.SpeechSink`: more of the reply. Same path as drive mode."""
+        if self._driven_done:
+            return
+        self._turn_run_id = self._observer.run_id if self._observer else None
+        self.marks.setdefault("first_delta", time.monotonic())
+        await self._on_delta(text)
+
+    async def on_run_end(self, state: str) -> None:
+        """`driven.SpeechSink`: the run's one terminal frame."""
+        if self._driven_done:
+            return
+        await self._on_terminal(state)
 
     async def _open_tts(self) -> bool:
         """The lazy first use. One failure is sticky (contract ambiguity 8)."""
@@ -324,6 +622,7 @@ class VoiceSession:
             with contextlib.suppress(asyncio.CancelledError):
                 await self._current
             self._current = None
+            await self._maybe_finish_turn("audio_end")
 
     async def _speak(self, item: _TtsItem) -> None:
         started = False
@@ -335,10 +634,7 @@ class VoiceSession:
                     return
                 if not started:
                     started = True
-                    self._speaking = True
-                    self._drop = False
-                    self.marks.setdefault("first_audio", time.monotonic())
-                    await self.send(protocol.audio_start(self.tts_engine.sample_rate))
+                    await self._begin_audio()
                 await self._send_frames(pcm)
             if item.pause_ms and started and self._cancel_epoch == epoch:
                 await self._send_frames(self._silence(item.pause_ms))
@@ -356,11 +652,70 @@ class VoiceSession:
                 return
         finally:
             self.marks["last_audio"] = time.monotonic()
-        if started and self._cancel_epoch == epoch:
+        # Part D (`brain/turn/pacing.py`): this is the one place that knows
+        # how much of the reply has actually been handed to the speaker, and
+        # the clause's frames have now gone to `send_bytes`.
+        progress = self._progress_if_speaker()
+        if progress is not None:
+            progress.note_spoken(item.text)
+        if started and self._cancel_epoch == epoch and not self.driven:
             # Rules 7: a TTS error must still emit `audio.end`, "without an
             # audio.end the relay's `speaking` flag stays stuck True".
-            self._speaking = False
-            await self.send(protocol.audio_end())
+            await self._end_audio()
+        elif self.driven and self._tts_failed and self._utterance_open:
+            # A driven reply is one utterance, so a backend failure inside it
+            # ends the whole reply: the Pi ends its audio stream on the `error`
+            # frame anyway (`cortex_client.py:545-547`), and it is owed the one
+            # `audio.end` its single `tts` request bought.
+            await self._end_audio()
+
+    async def _begin_audio(self) -> None:
+        """`audio.start`: once per clause on v1, once per **reply** when driven.
+
+        The decision and its reason, from the Pi's own accounting
+        (`robot/src/rrrobot/voice/cortex_client.py:311-314, 387-411, 535-542`):
+        the client ends the run when `_ends_seen >= _frames_sent` and
+        `send_end()` has been called, counting one `audio.end` per `tts`
+        request it sent. A driven socket sends exactly **one** `tts` request,
+        so one `audio.start`/`audio.end` pair for the whole reply balances its
+        counters exactly -- and a pair per clause would end the reply after the
+        first clause, which is the truncation this mode exists to avoid. It
+        also means the client builds its resampler once
+        (`cortex_client.py:531-534`), so the reply is phase-continuous instead
+        of reset at every clause boundary.
+        """
+        if self._utterance_open:
+            return
+        self._utterance_open = True
+        self._speaking = True
+        self._drop = False
+        self.marks.setdefault("first_audio", time.monotonic())
+        await self.send(protocol.audio_start(self.tts_engine.sample_rate))
+
+    async def _end_audio(self, *, force: bool = False) -> None:
+        """The `audio.end` that closes the open `audio.start`.
+
+        `force` is contract v1.1's *owed* end: a driven reply that produced no
+        audio at all -- an empty reply, or one that was all emoji -- still
+        terminates, because the Pi counts one `audio.end` per `tts` request it
+        sent and its single driven request bought exactly one. A bare
+        `audio.end` is enough: the client's reader counts it without a
+        preceding `audio.start` (`cortex_client.py:535-542`). Without it the
+        Pi waits out its 3 s idle backstop before it will speak again.
+        """
+        if self._driven_done and not self._utterance_open:
+            # Already terminated -- `audio.cancelled` went out and the Pi's one
+            # end is spent. The queue worker and `_cancel_tts` both wake on the
+            # same cancelled clause task, in scheduler order, so this guard is
+            # what keeps a forced end from following a cancel.
+            return
+        if not self._utterance_open and not force:
+            return
+        self._utterance_open = False
+        self._speaking = False
+        if self.driven:
+            self._driven_done = True
+        await self.send(protocol.audio_end())
 
     async def _send_frames(self, pcm: bytes) -> None:
         """Contract 2.2: 20 ms frames; the last one may be shorter."""
@@ -370,15 +725,19 @@ class VoiceSession:
         for start in range(0, len(pcm), size):
             if self._drop or self.closed:
                 return
+            frame = pcm[start : start + size]
             try:
-                await self._send_bytes(pcm[start : start + size])
+                await self._send_bytes(frame)
             except Exception:  # noqa: BLE001
                 return
+            # Part A.2: what actually left for the Pi, trailing pause frames
+            # included -- the row's `pcm_bytes` and its seconds at 24 kHz.
+            self._pcm_bytes += len(frame)
 
     def _silence(self, ms: int) -> bytes:
         return b"\x00\x00" * int(self.tts_engine.sample_rate * ms / 1000)
 
-    async def _cancel_tts(self, *, notify: bool) -> None:
+    async def _cancel_tts(self, *, notify: bool, reason: str = "tts_cancel") -> None:
         """Contract 4.3: drop in-flight PCM, drain the queue, cancel the clause.
 
         `audio.cancelled` goes out only if the interrupted clause had already
@@ -387,11 +746,19 @@ class VoiceSession:
         self._cancel_epoch += 1
         self._drop = True
         self._hold = ""
+        self._end_reason = reason
         while not self._queue.empty():
             with contextlib.suppress(asyncio.QueueEmpty):
                 self._queue.get_nowait()
         was_speaking = self._speaking
         self._speaking = False
+        self._utterance_open = False
+        if self.driven:
+            # The reply this socket was speaking is over: `audio.cancelled` is
+            # its terminal, and the Pi opens a new socket for the next reply.
+            self._driven_done = True
+            if self._observer is not None:
+                self._observer.detach(self)
         current = self._current
         if current is not None and not current.done():
             current.cancel()
@@ -404,7 +771,8 @@ class VoiceSession:
         """Contract 5.7 / rules 4: Silero onset while this session is speaking."""
         log.info("voice: barge-in on speech onset during playback")
         await self.send(protocol.barge_in())
-        await self._cancel_tts(notify=True)
+        await self._cancel_tts(notify=True, reason="barge_in")
+        self._finish_turn("barge_in")
 
     # -------------------------------------------------------- the turn end
 
@@ -436,9 +804,15 @@ class VoiceSession:
 
     async def _emit_final(self, text: str, reason: str, rejected: bool) -> None:
         log.info("voice: turn ended (%s): %r", reason, text)
+        self._turn_text = text
         await self.send(protocol.final(text))
         await self.send(protocol.turn_end())
         if not self.drive or rejected or not has_speech(text):
+            # Nothing further happens on this socket for this turn: on the
+            # deployed topology (contract 2.3) the reply comes back over
+            # `/robot` and is spoken on another socket, so the transcript half
+            # of the chain is the whole row.
+            self._finish_turn("final" if not rejected else "rejected")
             return
         await self.submit_turn(text)
 
@@ -452,9 +826,16 @@ class VoiceSession:
         self._cutter = ClauseCutter(
             first_max_chars=self.config.tts_first_cut_chars,
             later_max_chars=self.config.tts_later_cut_chars,
+            first_min_words=self.config.tts_first_min_words,
         )
         self._span = EmotionSpan()
         self._at_head = True
+        self._turn_text = text
+        self._turn_run_id = None
+        self._run_done = False
+        progress = self._progress_if_speaker()
+        if progress is not None:
+            progress.reset()
         self.marks["submit"] = time.monotonic()
         await self.engine.submit(
             Turn(
@@ -487,6 +868,7 @@ class VoiceSession:
         if kind == "user_message_ack":
             if frame.get("client_msg_id") == self._client_msg_id:
                 self._run_id = frame.get("run_id")
+                self._turn_run_id = self._run_id
             return
         if frame.get("run_id") != self._run_id or self._run_id is None:
             return
@@ -507,11 +889,22 @@ class VoiceSession:
         always had, and the real fix for both is prompt-side.
         """
         speech, tags = parse_tags(text, head=self._at_head)
+        progress = self._progress_if_speaker()
+        if progress is not None:
+            # Part D: the buffer is the speakable text, so the tag and cue
+            # strip happens first -- `[EMOTION:curious]` is never spoken.
+            progress.note_emitted(speech)
         if text.strip():
             self._at_head = False
         for tag in tags:
             if tag.is_emotion:
                 self._span.arm(tag.param)
+        if not self._speaks:
+            # `?speak=0`: this socket submitted the turn and has already
+            # forwarded the transcript half of it. The reply is the driven
+            # socket's to speak, so nothing is cut and no `audio.*` is owed --
+            # the row simply ends with `first_delta` and no `first_clause`.
+            return
         for clause in self._cutter.feed(speech):
             await self._speak_clause(clause)
 
@@ -520,11 +913,77 @@ class VoiceSession:
         for clause in self._cutter.flush():
             await self._speak_clause(clause)
         self._run_id = None
+        self._run_done = True
         if state in ("aborted", "error"):
-            await self._cancel_tts(notify=True)
+            await self._cancel_tts(notify=True, reason=state)
+            self._finish_turn(state)
+            return
+        # The reply is complete; the row waits for the queue to drain, or is
+        # written here when there was nothing to speak.
+        await self._maybe_finish_turn("audio_end")
 
     async def _speak_clause(self, clause: str) -> None:
+        if self._tts_failed or self._driven_done:
+            return
         instruct = self._span.instruct()
         self._span.advance(clause)
         self.marks.setdefault("first_clause", time.monotonic())
         await self._enqueue(clause, instruct)
+
+    # -------------------------------------------------------- the record
+
+    async def _maybe_finish_turn(self, reason: str) -> None:
+        """End the utterance and write the row once the audio has ended.
+
+        Both ends of the drive path call this and either may be last: the run's
+        terminal frame arrives while the queue still has clauses in it, or the
+        queue drains while the run is still streaming. The row is written when
+        the run is done AND nothing is queued AND no clause is in flight. A
+        socket that is not driving turns (the Pi's per-reply TTS socket) never
+        sets `_run_done`, and its row is written by `aclose`.
+        """
+        if not self._run_done or self._current is not None or not self._queue.empty():
+            return
+        if self.driven:
+            # Contract v1.1: the reply's one `audio.end`, after the run's
+            # terminal and after the last clause's PCM -- and owed even when
+            # there was no PCM at all.
+            await self._end_audio(force=True)
+            if self._observer is not None:
+                self._observer.detach(self)
+        self._finish_turn(reason)
+
+    def _finish_turn(self, reason: str) -> None:
+        """One `ledger` row, `source='gateway'`, event `turn_marks`, then reset.
+
+        Never raises: the record is a record, and a store that is missing or
+        wedged must not take the voice path down with it. An empty `marks`
+        means nothing happened on this socket, and nothing is written.
+        """
+        reason, self._end_reason = self._end_reason or reason, None
+        marks, self.marks = self.marks, {}
+        pcm_bytes, self._pcm_bytes = self._pcm_bytes, 0
+        text, self._turn_text = self._turn_text, ""
+        run_id, self._turn_run_id = self._turn_run_id, None
+        self._run_done = False
+        if not marks or self.ledger is None:
+            return
+        try:
+            row = build_turn_marks_row(
+                marks,
+                session_id=self.session_id,
+                socket_id=self.socket_id,
+                run_id=run_id,
+                client_msg_id=self._client_msg_id,
+                reason=reason,
+                drive=self.drive,
+                driven=self.driven,
+                transcript=text,
+                pcm_bytes=pcm_bytes,
+                sample_rate=int(getattr(self.tts_engine, "sample_rate", 24000) or 24000),
+                now_monotonic=time.monotonic(),
+                now_wall=time.time(),
+            )
+            self.ledger(row)
+        except Exception:  # noqa: BLE001 - the ledger never breaks a turn
+            log.exception("voice: writing the turn_marks row failed")

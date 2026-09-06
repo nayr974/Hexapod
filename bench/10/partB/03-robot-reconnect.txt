@@ -1,0 +1,91 @@
+# Task 10 Part B, phase 2, step 2 -- the robot reconnects to a brain that is
+# now CHECKING the token. gx10-1, 2026-09-06T09:11-09:14Z.
+# No token value appears in this file; the Pi never logs the header it sends.
+
+=== 1. The timeline, both clocks ===
+  09:11:24.396Z  `systemctl --user stop brain` issued (this agent)
+  09:11:24.433Z  brain: robot robot-db749529 disconnected from session reachy
+  09:11:24.440Z  Pi:    BrainTransport reader ended: received 1012 (service
+                        restart); then sent 1012 (service restart)
+  09:11:25.450Z  Pi:    reconnect failed (Errno 111); retrying in 1s
+  09:11:27.460Z  Pi:    ... retrying in 2s
+  09:11:31.470Z  Pi:    ... retrying in 4s
+  09:11:39.480Z  Pi:    ... retrying in 8s
+  09:11:55.488Z  Pi:    ... retrying in 16s        <- the last failed attempt
+  09:12:12.899Z  `systemctl --user start brain` issued
+  09:12:13.953Z  /health 200 (t+1 s)
+  09:12:14.681Z  brain: voice: socket open on session reachy   (the Pi's cortex
+                        client, on BRAIN_VOICE_TOKEN -- step 4)
+  09:12:25.503Z  brain: robot robot-311c77d0 connected to session reachy
+  09:12:25.509Z  Pi:    BrainTransport reconnected to ws://10.0.0.42:18792/robot
+
+  Body socket back **11.6 s after /health 200**, 61.1 s after the stop. The
+  gap is the Pi's own backoff, exactly as PHASE2.md predicted: the 09:11:55
+  attempt failed and scheduled the next at +32 s, which landed at 09:12:25 --
+  after the brain was already up at 09:12:13. Nothing on the robot was
+  restarted; `_RECONNECT_MAX_S = 30` (brain_bridge.py:52-53) caps the step.
+
+  THE POINT OF THIS STEP: that 09:12:25 connect is the first `/robot` accept
+  in the project's history that had to present a credential. The brain now
+  holds BRAIN_TOKEN (len 43) and `_authorized()` (body/server.py:205-212)
+  runs before `hub.register`; a socket with no token gets closed 4401 (step
+  3 proves that, from two hosts, at the same minute). The Pi's header --
+  `Authorization: Bearer`, its only carrier (brain_bridge.py:107-114) --
+  was accepted.
+
+=== 2. Both sockets, from the brain side ===
+$ ss -tn | grep -E '18792|18800'          # 09:14:31Z
+ESTAB 0 0    10.0.0.42:18800    10.0.0.43:44390
+ESTAB 0 0    10.0.0.42:18792    10.0.0.43:58308
+  Two ESTAB to the robot at 10.0.0.43: the body socket on 18792 and the voice
+  socket on 18800. Same two peer ports as the log lines below.
+
+=== 3. The brain's own lines (masked; nothing on /robot to mask) ===
+$ tail -n 200 ~/.local/state/hexapod/log/brain.log | grep -E 'robot .* connected|voice: '
+2026-09-06 09:11:24,433 INFO    brain.body.server: robot robot-db749529 disconnected from session reachy
+2026-09-06 09:11:24,434 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-06 09:12:14,681 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, driven_ok=True, vad=True)
+INFO:     10.0.0.43:58308 - "WebSocket /robot" [accepted]
+2026-09-06 09:12:25,503 INFO    brain.body.server: robot robot-311c77d0 connected to session reachy
+
+  The `/robot` access line carries no query string: the Pi sends the header
+  and uvicorn logs the request line, not headers (phase 1 FINDING 2, still
+  true with the token enforced). The voice access line of the same process
+  DOES carry a query token and it is masked -- see 05-voice-socket.txt.
+
+=== 4. From the Pi's journal, read-only ===
+$ ssh -o BatchMode=yes -i ~/.ssh/id_ed25519 pollen@10.0.0.43 \
+    "journalctl -u reachy-mini-daemon.service -o short-iso --since '-12 min' \
+     --no-pager | grep -iE 'braintransport|brain bridge|18792' | tail -20"
+2026-09-06T10:11:24+01:00 ... rrrobot.brain_bridge: BrainTransport reader ended: received 1012 (service restart); then sent 1012 (service restart)
+2026-09-06T10:11:25+01:00 ... rrrobot.brain_bridge: BrainTransport reconnect failed ([Errno 111] Connect call failed ('10.0.0.42', 18792)); retrying in 1s
+2026-09-06T10:11:27+01:00 ... rrrobot.brain_bridge: BrainTransport reconnect failed ([Errno 111] Connect call failed ('10.0.0.42', 18792)); retrying in 2s
+2026-09-06T10:11:31+01:00 ... rrrobot.brain_bridge: BrainTransport reconnect failed ([Errno 111] Connect call failed ('10.0.0.42', 18792)); retrying in 4s
+2026-09-06T10:11:39+01:00 ... rrrobot.brain_bridge: BrainTransport reconnect failed ([Errno 111] Connect call failed ('10.0.0.42', 18792)); retrying in 8s
+2026-09-06T10:11:55+01:00 ... rrrobot.brain_bridge: BrainTransport reconnect failed ([Errno 111] Connect call failed ('10.0.0.42', 18792)); retrying in 16s
+2026-09-06T10:12:25+01:00 ... rrrobot.brain_bridge: BrainTransport reconnected to ws://10.0.0.42:18792/robot
+
+  Pi clock is BST (+01:00): 10:12:25+01:00 == 09:12:25Z, the same instant as
+  the brain's `robot robot-311c77d0 connected`, to 6 ms. The daemon logged a
+  clean 1012 close from the brain at stop, then a textbook 1-2-4-8-16 backoff
+  and one `reconnected`. The header is not logged and nothing here was
+  searched for a value.
+
+=== 5. NO 1 Hz CHURN. A 60 s window, counted at the brain ===
+  The failure this step exists to exclude: a token mismatch makes the brain
+  accept the socket and close it 4401, so the Pi's `_open()` SUCCEEDS, its
+  backoff resets to 1 s, and it reconnects once a second forever
+  (00-token-carriers.md 4b). One connect per second would be unmissable here.
+
+  09:13:28Z  robot accepts 16   connected 16   disconnected 15
+  09:14:28Z  robot accepts 16   connected 16   disconnected 15
+             ------------------------------------------------
+             delta over 60 s:   0 accepts, 0 connects, 0 disconnects
+
+  An independent sample at 09:14:20Z read the same three counts. The single
+  socket opened at 09:12:25.503Z was still the live one at 09:14:31Z
+  (`ss -tn` above, peer port 58308 unchanged) -- 126 s with no reconnect at
+  all, against a predicted ~126 reconnects under mismatch.
+
+  VERDICT: the two halves match. The robot reconnects WITH the token, once,
+  and stays connected. No 1 Hz trap.

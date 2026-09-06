@@ -25,10 +25,20 @@ The two things this tool does that the script does not:
      behaviour is preserved end to end. Use --skip-daemon-restart to drop it
      entirely.
 
+  3. The app is started again at the end. Task 09 Part D found that the
+     deploy leaves the robot with NO app running: `systemctl restart
+     reachy-mini-daemon` takes the app down and the daemon starts none of
+     its own (`/api/apps/startup-app` is null), so 04-start-app.txt's POST
+     had to be issued by hand after every deploy. Task 10 Part A.4 moves it
+     into the tool, behind the wait that stops it racing the daemon's HTTP
+     server (~12 s behind the restart; see `daemon_api`). --skip-start-app
+     leaves the robot with no app, as before.
+
 Order of operations: refuse without a pull -> record the RRRobot commit ->
 run the script (build, upload, install, all the side effects) -> stock the
 rollback wheel store -> merge the env -> show the masked diff -> confirm ->
-scp + chmod 600 -> restart the daemon.
+scp + chmod 600 -> restart the daemon -> wait for the daemon, start the app,
+wait for it to be running.
 """
 
 from __future__ import annotations
@@ -43,6 +53,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import daemon_api  # noqa: E402
 from _common import (  # noqa: E402
     DEPLOY_SCRIPT,
     ENV_DIR,
@@ -52,6 +63,8 @@ from _common import (  # noqa: E402
     REPO_ROOT,
     ROBOT_ENV,
     RRROBOT_ROOT,
+    SECRET_REF_RE,
+    SECRETS_FILE,
     WHEELS_DIR,
     Runner,
     add_common_args,
@@ -60,6 +73,7 @@ from _common import (  # noqa: E402
     die,
     diff_env,
     git_commit,
+    load_overrides,
     merge_overrides,
     note,
     parse_env,
@@ -187,7 +201,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="uv build the wheel into body/env/wheels and stop; "
                              "the robot is not contacted")
     parser.add_argument("--skip-daemon-restart", action="store_true",
-                        help="do not restart reachy-mini-daemon after the env write")
+                        help="do not restart reachy-mini-daemon after the env write "
+                             "(this also skips the start-app step: nothing took the "
+                             "app down, so nothing needs starting)")
+    daemon_api.add_start_app_args(parser)
     parser.add_argument("--python",
                         help="interpreter the script builds the wheel with; exported as "
                              "$PYTHON, which deploy_to_robot_mac.sh:125-126 honours. "
@@ -237,6 +254,15 @@ def main(argv: list[str] | None = None) -> int:
             f"  that did not come off the robot (task 09 Part A.2).")
     if not OVERRIDES.is_file():
         die(f"no overrides at {OVERRIDES}.")
+    # Resolved HERE, in preflight, and not at merge time: a missing secrets
+    # file or a dangling `@secret:` reference must stop the deploy before the
+    # script builds and installs a wheel, not after (task 10 Part B.1). The
+    # returned values are never printed -- every key that can carry a
+    # reference matches the masking rule.
+    overrides_text = OVERRIDES.read_text(encoding="utf-8")
+    overrides = load_overrides(overrides_text)
+    resolved = sorted(k for k, v in parse_env(overrides_text).items()
+                      if SECRET_REF_RE.match(v))
     if not DEPLOY_SCRIPT.is_file():
         die(f"RRRobot's deploy script is not at {DEPLOY_SCRIPT} "
             f"(set $RRROBOT_ROOT).")
@@ -251,6 +277,11 @@ def main(argv: list[str] | None = None) -> int:
           f"({len(parse_env(ROBOT_ENV.read_text(encoding='utf-8')))} keys)")
     print(f"    target      {args.robot_user}@{args.robot_host}:{args.apps_venv}")
     print(f"    ssh key     {args.ssh_key}")
+    print(f"    overrides   {OVERRIDES.relative_to(REPO_ROOT)} "
+          f"({len(overrides)} keys)")
+    if resolved:
+        print(f"    secrets     {SECRETS_FILE} -> {', '.join(resolved)} "
+              f"(values never printed)")
 
     # --- the script does the build, the upload, the install, the side effects
     note("Running RRRobot's deploy_to_robot_mac.sh (it builds the wheel and "
@@ -266,7 +297,6 @@ def main(argv: list[str] | None = None) -> int:
     # --- the merged .env ----------------------------------------------------
     note("Merging body/env/overrides.env over the pulled .env")
     base_text = ROBOT_ENV.read_text(encoding="utf-8")
-    overrides = parse_env(OVERRIDES.read_text(encoding="utf-8"))
     merged_text, notes = merge_overrides(base_text, overrides)
     for line in notes:
         print(f"    {line}")
@@ -290,8 +320,12 @@ def main(argv: list[str] | None = None) -> int:
         runner.run(ssh_cmd(f"chmod 600 '{remote_env}'"))
         if not args.skip_daemon_restart:
             runner.run(ssh_cmd("sudo -n systemctl restart reachy-mini-daemon"))
+            if not args.skip_start_app:
+                daemon_api.start_app_after_restart(
+                    daemon_api.config_from_args(args), dry_run=True)
         print()
-        note("Dry run complete. Nothing was built, uploaded, installed or restarted.")
+        note("Dry run complete. Nothing was built, uploaded, installed, restarted "
+             "or started.")
         return 0
 
     if not confirm(f"Write this .env to {args.robot_user}@{args.robot_host}:{remote_env} "
@@ -311,8 +345,11 @@ def main(argv: list[str] | None = None) -> int:
     runner.run(scp_cmd(str(MERGED_ENV), remote_env))
     runner.run(ssh_cmd(f"chmod 600 '{remote_env}'"))
 
+    started = False
     if args.skip_daemon_restart:
-        note("Skipping the daemon restart (--skip-daemon-restart)")
+        note("Skipping the daemon restart (--skip-daemon-restart), and with it the "
+             "start-app step: nothing took the app down, so it is still running the "
+             "OLD code in memory. Relaunch it yourself to pick up the new wheel.")
     else:
         note("Restarting reachy-mini-daemon (moved here from the script's own "
              "line 377 so it happens after the env write)")
@@ -322,11 +359,24 @@ def main(argv: list[str] | None = None) -> int:
             print("    Daemon restart failed (non-fatal). Restart it by hand:")
             print(f"      ssh {args.robot_user}@{args.robot_host} "
                   f"'sudo systemctl restart reachy-mini-daemon'")
+        if args.skip_start_app:
+            note("Skipping the start-app POST (--skip-start-app). The daemon restart "
+                 "took the app down and starts none of its own, so the robot is "
+                 "running NO app until something starts one.")
+        else:
+            daemon_api.start_app_after_restart(daemon_api.config_from_args(args))
+            started = True
 
     print()
-    print("Done. (Re)launch RRRobot from the Reachy Mini Control app to pick up")
-    print("the new code -- pip swapped the files on disk, but a running process")
-    print("keeps the old code in memory (RRRobot README, deploy section).")
+    if started:
+        print(f"Done. {daemon_api.APP_NAME} is running on the new wheel and the "
+              f"merged .env.")
+        print("Verify from the brain side that both sockets came back:")
+        print("  ss -tn | grep -E '18792|18800'")
+    else:
+        print("Done. (Re)launch RRRobot from the Reachy Mini Control app to pick up")
+        print("the new code -- pip swapped the files on disk, but a running process")
+        print("keeps the old code in memory (RRRobot README, deploy section).")
     return 0
 
 

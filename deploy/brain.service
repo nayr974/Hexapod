@@ -226,6 +226,14 @@ ExecStart=/home/ryan/.local/bin/uv run brain
 KillSignal=SIGTERM
 TimeoutStopSec=30
 
+# A CLEAN STOP IS EXIT 143, NOT A FAILURE (task 10 Part B phase 2). uvicorn
+# does not re-raise SIGTERM after its handler, so it exits 128+15=143 and
+# systemd leaves the unit ActiveState=failed on an explicit `systemctl --user
+# stop brain` -- a red line in `systemctl status` for a stop that ran the full
+# lifespan shutdown. Restart=on-failure does not re-trigger after an explicit
+# stop, so nothing else followed from it, but the misreport is worth removing.
+SuccessExitStatus=143
+
 # The engines take minutes; this process takes under a second once the barriers
 # clear. systemd charges the WHOLE ExecStartPre chain to this clock and there
 # are now TWO 600 s barriers on it, so 600 + 600 + 60 (startup; **1 s**

@@ -8,6 +8,8 @@ Task 08 Part D. The public names:
   block boundary, counted by an injected `TokenCounter`.
 * `tier_a_counter` -- that counter, backed by Tier A's `/tokenize`.
 * `TurnUsage` -- the gateway's `usage` on its way to the store's `runs` row.
+* `apply_system_context` -- the body's per-turn directive merged into the
+  leading system message as a delimited final section (task 10 Part A.1).
 * `emotion_tags` -- the one emotion-tag table the brain owns (plan 6.1), the
   action-tag strip, and the `EmotionSpan` register stepping. Task 09 Part C.
 """
@@ -21,7 +23,14 @@ from .align import (
     PrefixAligner,
     align_filler,
 )
-from .assembly import AssembledContext, ContextAssembler, TurnUsage
+from .assembly import (
+    SYSTEM_CONTEXT_DELIM,
+    SYSTEM_CONTEXT_HEADER,
+    AssembledContext,
+    ContextAssembler,
+    TurnUsage,
+    apply_system_context,
+)
 from .blocks import (
     DEFAULT_TZ,
     TAIL_BUDGET_TOKENS,
@@ -50,6 +59,8 @@ __all__ = [
     "DEFAULT_TZ",
     "EPISODE_TAGS",
     "ORDER",
+    "SYSTEM_CONTEXT_DELIM",
+    "SYSTEM_CONTEXT_HEADER",
     "TAG_INSTRUCTIONS",
     "TAIL_BUDGET_TOKENS",
     "ActionTag",
@@ -64,6 +75,7 @@ __all__ = [
     "TokenCounter",
     "TurnUsage",
     "align_filler",
+    "apply_system_context",
     "approx_tokens",
     "fit_tail",
     "instruct_for",

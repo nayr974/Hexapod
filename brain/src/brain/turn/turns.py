@@ -68,6 +68,15 @@ class Run:
     cached_tokens: int | None = None
     completion_tokens: int | None = None
     error: str | None = None
+    #: Task 10 Part D: how many streaming requests this reply took. 0 is the
+    #: continuous path (one request, `max_tokens` at the reply cap); 1 or more
+    #: is the paced path, and the three token counts above are then the SUM
+    #: over the bursts. The count itself has no `runs` column and goes to the
+    #: `ledger` (`engine._record_pacing`).
+    bursts: int = 0
+    #: Seconds this run spent waiting for the unspoken buffer to drain,
+    #: summed over the burst boundaries. Ledger only, same row.
+    pacing_wait_s: float = 0.0
     #: The store row's `turn_seq` for this run's user turn, echoed as
     #: `user_message.seq` (contract 4.2).
     user_seq: int | None = None

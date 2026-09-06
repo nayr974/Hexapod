@@ -1,0 +1,169 @@
+# Task 10 Part B, phase 2, step 1 -- scrub the historical log, then restart
+# the brain so BRAIN_TOKEN is loaded and install_token_masking is installed.
+# gx10-1, 2026-09-06T09:10-09:12Z. No token value appears in this file.
+
+=== 0. Preconditions (PHASE2.md step 0), 2026-09-06T09:09Z ===
+
+--- 0a. Both halves of the pair, lengths only ---
+BRAIN_TOKEN len=43  BRAIN_VOICE_TOKEN len=43  REACHYD_TOKEN len=43
+body pair matches: True
+voice token is a different secret: True
+  600 /home/ryan/.config/hexapod/brain.env
+  600 /home/ryan/.config/hexapod/robot-secrets.env
+
+--- 0b. The robot is on the new .env (read-only ssh, length only) ---
+$ ssh -o BatchMode=yes -i ~/.ssh/id_ed25519 pollen@10.0.0.43 \
+    "awk -F= '/^REACHYD_TOKEN=/{print \"robot REACHYD_TOKEN len=\" length(\$2)}' \
+     \$(ls -d /venvs/apps_venv/lib/python3.*/.env | head -n1)"
+robot REACHYD_TOKEN len=43
+
+--- 0c. make lint && make test, ONCE, alone  (09:10:14Z -> 09:10:31Z) ---
+$ make lint && make test
+/home/ryan/.local/bin/uv run ruff check .
+All checks passed!
+/home/ryan/.local/bin/uv run pytest
+........................................................................ [ 17%]
+........................................................................ [ 35%]
+........................................................................ [ 52%]
+........................................................................ [ 70%]
+........................................................................ [ 88%]
+.................................................                        [100%]
+409 passed, 2 warnings in 16.86s
+EXIT=0
+
+  Phase 1's hang in tests/test_turn_marks.py is gone: the whole suite runs
+  under one `uv run pytest` in 16.86 s, 409 passed, 10 more than phase 1's
+  399+... (phase 1 had to --ignore that file). Run once and alone, as the
+  task requires; a second concurrent suite deadlocks on this box.
+
+--- 0d. The engine chain's readiness barriers (brain.service ExecStartPre) ---
+  09:10:38Z   8000: OK   8004: OK   8013: NOT HEALTHY   18801: OK
+  8013 is the TTS unit, restarted at 09:10:23Z by the C1 agent (not this
+  agent's work). The brain's ExecStartPre blocks on :8013/health for up to
+  600 s, so the stop/start below WAITED for it rather than racing it:
+  09:11:02Z   8000: OK   8004: OK   8013: OK          18801: OK
+  Only then was the brain stopped.
+
+=== 1. The process that was running before this step ===
+MainPID=196676  ExecMainStartTimestamp=Sun 2026-09-06 09:00:21 UTC  NRestarts=4
+  That 09:00:21Z start is a systemd auto-restart following another agent's
+  pattern kill, already recorded. It loaded whatever was on disk at 09:00:21Z;
+  it is NOT a deliberate token restart. The restart below is the first
+  deliberate one with BRAIN_TOKEN set.
+Log before the scrub: 693 lines, 66168 bytes;
+  `grep -c 'token='` -> 51, `grep -c 'token=<masked>'` -> 9.
+
+=== 2. Stop, and the process is gone ===
+T_STOP_ISSUED   = 2026-09-06T09:11:24.396Z
+T_STOP_RETURNED = 2026-09-06T09:11:24.577Z   (181 ms)
+MainPID=0  ActiveState=failed  SubState=failed
+PID 196676 gone (kill -0 fails)
+ss -tln | grep -E '18792|18800'  -> (no listeners on 18792/18800)
+curl http://127.0.0.1:18792/health -> (connection refused, as expected)
+
+  NOTE, minor and cosmetic, worth one line in the unit some day:
+  `systemctl --user stop brain` leaves the unit in ActiveState=failed,
+  because uvicorn exits 143 (128+SIGTERM) and deploy/brain.service has no
+  `SuccessExitStatus=143`. Result=exit-code, ExecMainStatus=143. It is a
+  clean stop misreported, not a crash: the next `start` came up with
+  NRestarts=0. Restart=on-failure does not re-trigger after an explicit
+  stop, so nothing else follows from it.
+
+=== 3. The scrub, with the brain stopped (task 09's command) ===
+T_SCRUB = 2026-09-06T09:11:44.299Z
+inode before: 14026949   -rw-rw-r-- 66581 bytes
+$ python3 - "$LOG"   # re.sub(r"([?&])token=[A-Za-z0-9_.:@+~-]+", r"\1token=<masked>")
+/home/ryan/.local/state/hexapod/log/brain.log: 700 lines, 36 query tokens masked
+inode after:  14026949   -rw-rw-r-- 65506 bytes
+
+  Same inode (truncate + rewrite, not sed -i's rename), so nothing was
+  orphaned; no .bak was written, so no copy of the clear text survives.
+  After: `grep -c 'token=<masked>'` -> 45, and 0 unmasked `[?&]token=` left.
+
+  SCRUB COUNT NOTE: 36 query-carrier tokens were masked by shape, but a
+  by-value scan before the scrub found only 30 occurrences of the current
+  BRAIN_VOICE_TOKEN. The other 6 carried some other value on the same
+  carrier (an earlier token, or another client's) -- they are masked by
+  shape all the same. Both counts are recorded rather than reconciled;
+  the by-value grep is what step 5 gates on.
+
+  By value, with the brain stopped, immediately after the scrub:
+    POST-SCRUB scan: 7 files under ~/.local/state/hexapod/log
+      BRAIN_TOKEN: CLEAN
+      BRAIN_VOICE_TOKEN: CLEAN
+      REACHYD_TOKEN: CLEAN
+  (pre-scrub the same scan read: BRAIN_VOICE_TOKEN FOUND {'brain.log': 30})
+
+=== 4. Start, and /health ===
+T_START_ISSUED   = 2026-09-06T09:12:12.899Z
+T_START_RETURNED = 2026-09-06T09:12:12.935Z   (36 ms; Type=simple)
+$ bash bench/09/partB/wait_health.sh 18792 $T0 "brain (task 10 Part B phase 2)" 300
+brain (task 10 Part B phase 2): /health 200 on :18792 at 2026-09-06T09:12:13+00:00, t+1 s from t0
+T_HEALTH_200 = 2026-09-06T09:12:13.953Z
+MainPID=203776  NRestarts=0  ActiveState=active  SubState=running
+ExecMainStartTimestamp=Sun 2026-09-06 09:12:12 UTC
+
+  1 s from `systemctl --user start` to /health 200, the same figure task 09
+  Part B measured for a cold start (deploy/brain.service header). The four
+  engine barriers were already satisfied, so this is the brain's own start.
+
+--- 4a. /health body, verbatim ---
+{
+    "status": "ok",
+    "prefix_warm": {
+        "ran": true,
+        "ok": true,
+        "max_tokens": 8,
+        "prompt_tokens": 14438,
+        "cached_tokens": 14112,
+        "completion_tokens": 2,
+        "ms": 326
+    },
+    "version": "0.0.0",
+    "session_id": "reachy",
+    "store": "/home/ryan/.local/share/hexapod/hexapod.db",
+    "schema_version": 2,
+    "prefix_tokens": 14400,
+    "store_socket": null,
+    "voice": {
+        "path": "/v1/realtime",
+        "enabled": true,
+        "drive_turns": false,
+        "port": 18800,
+        "stt_url": "ws://127.0.0.1:18801/v1/realtime"
+    }
+}
+
+  PREFIX WARM: ran=true ok=true **326 ms**, prompt 14438 tokens of which
+  14112 cached, 2 completion tokens. Part A.3's warm, running under systemd
+  with the token set.
+
+--- 4b. All six listeners (ss -tln) ---
+LISTEN 0 2048   10.0.0.44:18792   0.0.0.0:*
+LISTEN 0 2048   10.0.0.44:18800   0.0.0.0:*
+LISTEN 0 2048   127.0.0.1:18792   0.0.0.0:*
+LISTEN 0 2048   127.0.0.1:18800   0.0.0.0:*
+LISTEN 0 2048   10.0.0.42:18800   0.0.0.0:*
+LISTEN 0 2048   10.0.0.42:18792   0.0.0.0:*
+  Three addresses x two ports: loopback, enP7s7 (10.0.0.42, the robot's
+  route) and 10.0.0.44.
+
+--- 4c. The new process's own start lines (brain.log) ---
+2026-09-06 09:12:13,134 INFO    brain.app: store: /home/ryan/.local/share/hexapod/hexapod.db (schema version 2)
+2026-09-06 09:12:13,134 WARNING brain.app: store socket directory /run/hexapod does not exist; the socket is not started (perception is a later slice)
+2026-09-06 09:12:13,135 INFO    brain.app: context: aligning the stable prefix (11344 tokens by word budget)
+2026-09-06 09:12:13,174 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"   (x4)
+2026-09-06 09:12:13,245 INFO    brain.app: context: prefix aligned 13137 -> 14400 tokens (+1263 padding, 9 block(s))
+2026-09-06 09:12:13,246 INFO    brain.app: boot reconcile: 0 non-terminal run(s) closed as error
+2026-09-06 09:12:13,254 INFO    brain.app: voice: serving /v1/realtime (drive_turns=False, stt=ws://127.0.0.1:18801/v1/realtime, token=<masked>
+INFO:     Uvicorn running on http://127.0.0.1:18792 ... (six lines)
+2026-09-06 09:12:13,255 INFO    brain.app: brain: serving /robot and /v1/realtime on ws://127.0.0.1:18792, ws://10.0.0.44:18792, ws://10.0.0.42:18792, ws://127.0.0.1:18800, ws://10.0.0.44:18800, ws://10.0.0.42:18800
+INFO:     Started server process [203786]
+INFO:     Application startup complete.
+2026-09-06 09:12:13,587 INFO    brain.app: context: prefix warm 326 ms (prompt 14438, cached 14112, 2 completion token(s))
+
+  MASKING IS LIVE FROM THE FIRST LINE: `voice: serving ... token=<masked>`
+  is the brain's own startup line, and the first uvicorn access line of the
+  new process (09:12:14, step 5's evidence) reads
+  `"WebSocket /v1/realtime?token=<masked>"`. Phase 1's FINDING 1 -- 36
+  clear-text query tokens from the 06:14:10Z process -- does not recur.

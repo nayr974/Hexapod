@@ -28,13 +28,16 @@ import jsonschema
 import pytest
 from brain.body import Hub, build_app, frames
 from brain.body.server import ConvergeState
+from brain.context import SYSTEM_CONTEXT_DELIM, ContextAssembler
 from brain.gateway import TextDelta, UsageDelta
 from brain.store import Store
 from brain.turn import DropEveryTurn, ManualClock, RunEngine
+from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
 
+REPO = pathlib.Path(__file__).resolve().parents[2]
 SCHEMA_PATH = (
-    pathlib.Path(__file__).resolve().parents[2]
+    REPO
     / "docs"
     / "contracts"
     / "body-protocol-v1.schema.json"
@@ -101,7 +104,7 @@ class Harness:
 
 
 def build(tmp_path, *, parts=("Hello ", "there."), hang=False, gate=None, token=None,
-          state=None) -> Harness:
+          state=None, assembler=None) -> Harness:
     store = Store.open(tmp_path / "hexapod.db")
     for key, value in (state or {}).items():
         store.set("state", key, {"json": value}, writer="test")
@@ -110,6 +113,7 @@ def build(tmp_path, *, parts=("Hello ", "there."), hang=False, gate=None, token=
     engine = RunEngine(
         store=store,
         gateway=gateway,
+        assembler=assembler,
         broadcast=hub.broadcast,
         gate=gate,
         clock=ManualClock(1_000.0),
@@ -247,13 +251,26 @@ def test_a_named_session_is_honoured(tmp_path):
         }
 
 
+def refused_close_code(client, url: str, headers: dict | None = None) -> int:
+    """Connect, expect the contract's refusal, and return the close code.
+
+    Contract 1 refuses **after** the accept: the handshake succeeds and the
+    socket is then closed with 4401, no frame sent. So the failure lands on the
+    first receive, not on the `with` line -- which is exactly what distinguishes
+    it from the voice socket's pre-accept refusal, delivered as an HTTP 403 that
+    would raise while connecting (`bench/10/partB/00-token-carriers.md` 3, 6a).
+    """
+    with pytest.raises(WebSocketDisconnect) as excinfo:
+        with client.websocket_connect(url, headers=headers or {}) as ws:
+            ws.receive_json()
+    return excinfo.value.code
+
+
 def test_an_unauthorized_socket_is_closed_with_4401_and_no_frame(tmp_path):
     """Contract 1: accept, close 4401, send nothing (`app.py:342-345`)."""
     harness = build(tmp_path, token="s3cret")
     with harness.client() as client:
-        with pytest.raises(Exception):  # noqa: B017 - starlette raises on the close
-            with client.websocket_connect("/robot") as ws:
-                ws.receive_json()
+        assert refused_close_code(client, "/robot") == 4401
         with client.websocket_connect("/robot?token=s3cret") as ws:
             assert drain_converge(ws)
 
@@ -265,6 +282,66 @@ def test_the_pi_may_authorize_with_a_bearer_header(tmp_path):
         with client.websocket_connect(
             "/robot", headers={"Authorization": "Bearer s3cret"}
         ) as ws:
+            assert drain_converge(ws)
+
+
+def test_the_header_carrier_is_case_insensitive(tmp_path):
+    """The Pi sends `Authorization`; HTTP header names are not case-sensitive."""
+    harness = build(tmp_path, token="s3cret")
+    with harness.client() as client:
+        with client.websocket_connect(
+            "/robot", headers={"authorization": "Bearer s3cret"}
+        ) as ws:
+            assert drain_converge(ws)
+
+
+@pytest.mark.parametrize("url,headers", [
+    ("/robot", {"Authorization": "Bearer wrong"}),
+    ("/robot?token=wrong", None),
+    ("/robot?token=wrong", {"Authorization": "Bearer wrong"}),
+    ("/robot?token=s3cretx", None),          # a prefix-plus is not the token
+    ("/robot?token=s3cre", None),            # nor is a prefix
+])
+def test_a_wrong_credential_is_refused_on_either_carrier(tmp_path, url, headers):
+    harness = build(tmp_path, token="s3cret")
+    with harness.client() as client:
+        assert refused_close_code(client, url, headers) == 4401
+
+
+def test_an_authorization_header_without_the_bearer_scheme_is_refused(tmp_path):
+    """Task 10 Part B.3.
+
+    Before this task `_authorized` stripped the scheme with
+    `removeprefix("Bearer ")`, which is a no-op on a header that has none -- so
+    a bare `Authorization: s3cret` was accepted. The contract names one shape,
+    `Authorization: Bearer <t>` (section 1), and that is now the only header
+    shape that authorises. The Pi is unaffected: it always writes the scheme
+    (`brain_bridge.py:107-114`).
+    """
+    harness = build(tmp_path, token="s3cret")
+    with harness.client() as client:
+        assert refused_close_code(
+            client, "/robot", {"Authorization": "s3cret"}) == 4401
+        assert refused_close_code(
+            client, "/robot", {"Authorization": "Basic s3cret"}) == 4401
+        assert refused_close_code(
+            client, "/robot", {"Authorization": "bearer s3cret"}) == 4401
+
+
+@pytest.mark.parametrize("token", [None, ""])
+def test_no_token_configured_accepts_every_connection(tmp_path, token):
+    """Contract 1: "with no token configured every connection is accepted".
+
+    Recorded here as a semantic, not just as the default: `app.py:137` reads
+    `BRAIN_TOKEN` as `get("BRAIN_TOKEN") or None`, so an unset key and an empty
+    one are the same open state. Task 10 Part B changes which value is
+    deployed, and deliberately leaves this behaviour alone.
+    """
+    harness = build(tmp_path, token=token)
+    with harness.client() as client:
+        with client.websocket_connect("/robot") as ws:
+            assert drain_converge(ws)
+        with client.websocket_connect("/robot?token=anything") as ws:
             assert drain_converge(ws)
 
 
@@ -325,6 +402,49 @@ def test_chat_send_produces_ack_message_deltas_and_one_terminal(tmp_path):
     assert first["text"] + second["text"] == "Hello there."
     assert terminal == {"type": "run_state", "run_id": run_id, "state": "final", "reason": ""}
     assert all(f.get("run_id", run_id) == run_id for f in got)
+
+
+def test_system_context_rides_the_leading_system_message(tmp_path):
+    """Contract 3.1 plus task 10 Part A.1: the field is carried on the wire,
+    and the brain merges it into the *first* system message as a delimited
+    final section. Never a second `system` turn -- Qwen3's template answers
+    HTTP 400 "System message must be at the beginning", which killed two live
+    turns in task 09 Part D.5. The frames the Pi sees are unchanged and the
+    directive is still never persisted."""
+    directive = (
+        "[The user spoke again while you were replying, so your reply was cut off. "
+        "They heard only: \u00abTesting one.\u00bb \u2014 the rest was not heard.]"
+    )
+    asm = ContextAssembler(REPO / "prompts")
+    harness = build(tmp_path, assembler=asm)
+    with harness.client() as client, client.websocket_connect("/robot") as ws:
+        drain_converge(ws)
+        ws.send_json(
+            {
+                "type": "chat.send",
+                "text": "sorry, what did you say about the light",
+                "client_msg_id": "c0ffee",
+                "system_context": directive,
+            }
+        )
+        got = read_until_terminal(ws)
+
+    assert [f["type"] for f in got] == [
+        "user_message_ack", "user_message", "assistant_delta", "assistant_delta", "run_state",
+    ]
+    assert got[-1]["state"] == "final"
+
+    messages = harness.gateway.requests[0].messages
+    roles = [m["role"] for m in messages]
+    assert roles == ["system", "user"], "exactly one system message, and it is first"
+    system, user = messages
+    assert system["content"].endswith(SYSTEM_CONTEXT_DELIM + directive)
+    assert system["content"].startswith(asm.prefix), "the cached prefix is untouched"
+    assert directive not in user["content"]
+    assert user["content"].endswith("sorry, what did you say about the light")
+
+    # "never persisted" (contract 3.1): not in the turn row, not in the reply.
+    assert all(directive not in (row["text"] or "") for row in harness.store.query("turns"))
 
 
 def test_a_silent_run_emits_no_deltas(tmp_path):

@@ -1,0 +1,418 @@
+Task 10 Part C.2 dev smoke: gateway-driven speech, real TTS container and
+live Tier A.
+
+gx10-1 (DGX OS, Ubuntu 24.04 arm64, NVIDIA GB10), 2026-09-06, 09:0x UTC.
+kernel 6.17.0-1032-nvidia, driver 580.173.02, vLLM 0.28.0 (Tier A on :8000,
+served model `tier-a`, unsloth/Qwen3.8-27B-NVFP4), tts-qwen3-vc on :8013
+(`{"status":"ok","model_loaded":true}`), brain 0.0.0 from this working tree
+at the state Part C.2 ships.
+
+WHAT THIS IS. A dev brain on 127.0.0.1:8095 with its own store
+(`bench/10/partC/dev.sqlite`), the voice route collapsed onto the same port
+(`BRAIN_VOICE_PORT=8095`) so it cannot touch `brain.service`'s 18800/18792,
+and `bench/10/partC/driven_smoke.py` playing both halves of the Pi:
+
+  socket 1  /robot          one `chat.send`  (the Pi's body socket)
+  socket 2  /v1/realtime    one `{"type":"tts","driven":true}` and nothing
+                            else, then read and time every frame
+
+`brain.service` was NOT restarted and NOT reconfigured. The commands:
+
+  BRAIN_PORT=8095 BRAIN_HOST=127.0.0.1 \
+  BRAIN_STORE_PATH=bench/10/partC/dev.sqlite BRAIN_PROMPTS_ROOT=prompts \
+  BRAIN_STORE_SOCKET= BRAIN_VOICE_ENABLED=1 BRAIN_VOICE_PORT=8095 \
+  BRAIN_VOICE_HOST=127.0.0.1 BRAIN_VOICE_TOKEN= BRAIN_TOKEN= \
+  BRAIN_VOICE_TTS_URL=http://127.0.0.1:8013 BRAIN_VOICE_DRIVEN_SPEECH=1 \
+  BRAIN_DECODE_PACING=off uv run brain
+
+  uv run python bench/10/partC/driven_smoke.py --port 8095 --prompt '...'
+  uv run python bench/10/partC/driven_smoke.py --port 8095 --prompt '...' \
+      --cancel-after 0.5          # turn 3, the Pi's barge-in clobber
+
+/health at start: prefix_warm ran, ~14.4k prompt tokens, ~0.35 s.
+
+THE HEADLINE. On every turn:
+
+  * exactly ONE `audio.start` and ONE `audio.end` for the whole reply -- or,
+    on the barge-in turn, ONE `audio.cancelled` and NO `audio.end`. This is
+    voice contract v1.1 section 10.3, and it is what keeps the Pi's
+    `_ends_seen >= _frames_sent` accounting balanced against its single
+    driven `tts` request, with that accounting UNCHANGED.
+  * the audio outlives the run. Turn 2's `run_state final` landed at 19.7 s
+    and `audio.end` at 41.8 s: 22 s of speech the Pi never had to
+    orchestrate, and the reply was 38.1 s long.
+  * `tts_cancel` 0.5 s into playback is answered with `audio.cancelled` and
+    nothing after it, and the `turn_marks` row says `reason: tts_cancel` --
+    on turn 3 the run had NOT yet terminated, and on the earlier run of this
+    same smoke (before the fix) it had, which is the race the row's
+    `_end_reason` now settles.
+
+From the `turn_marks` ledger rows, ms from `attach` (the driven request
+landing -- the row's anchor, since a driven socket carries no transcript):
+
+  turn  reply chars  first_delta  first_clause  first_audio  last_audio  reason
+     1           47      608 ms       1446 ms      2202 ms     3714 ms  audio_end
+     2          549      631 ms       2140 ms      5691 ms    42140 ms  audio_end
+     3          463      628 ms       2126 ms      5681 ms     6226 ms  tts_cancel
+
+From the socket, ms from the end of `chat.send` (the client's own clock):
+
+  turn   ack  first delta  audio.start SENT  run terminal   audio.end
+     1     2 ms    249 ms          1843 ms       1197 ms     3354 ms
+     2     3 ms    250 ms          5310 ms      19712 ms    41759 ms
+     3     2 ms    247 ms          5300 ms      17617 ms   cancelled
+
+The two clocks differ by the smoke's 0.4 s settle between the attach and the
+submit, which is deliberate: the Pi attaches when the reply starts, so its
+anchor is earlier than the submit by however long that takes it.
+
+WHAT THE NUMBERS SAY. Turn 1 is the mode working as designed: a short reply
+("I'll check the latest briefing for the weather.") reached its first cut at
+1.45 s and first audio at 2.20 s, 756 ms later. Turns 2 and 3 are the same
+gateway against a busier GPU: the cut came at ~2.1 s and the audio 3.55 s
+after it.
+
+That 3.55 s is not synthesis and it is not the gateway. Turns 2 and 3 differ
+by 4 ms on `first_clause_to_first_audio_ms` (3551 and 3555) for clauses of
+different length, and an earlier run of the same smoke produced 3556, 3560 and
+3560 for three more. A constant that does not scale with the text is a fixed
+first chunk whose per-frame cost is being multiplied by contention -- see
+CONTROL below, where the same container answers the same text in 561 ms with
+nothing else on the GPU.
+
+THE HONEST LIMIT ON THE CUT. The gateway cannot cut earlier than the reply
+gives it a place to cut. Turn 1's whole first sentence carries no clause mark,
+so the first cut WAS its sentence end (and at 47 characters the 70-character
+forced cut would not have fired either). Turn 3's reply opens "Mine's the kind
+that starts slow - a cup of something hot, ..." : the dash falls at seven
+words, below the floor, and the cut lands on the comma at twelve.
+`REWRITE-PLAN.md` 6.1 already says the reply template must open with a short
+clause; these turns are the measurement that says it must.
+
+The floor is not free either: without it the cutter would hand the engine
+"Sure," on its own, which synthesises in ~150 ms and then leaves the speaker
+dry until the next clause has been decoded. The floor is the trade the brief
+asks for, recorded here as measured.
+
+--------------------------------------------------------------------------
+RAW
+--------------------------------------------------------------------------
+
+=== turn 1 ===
+prompt        : In two short sentences, what should I know about the weather today?
+run_id        : rccbc90cc2dde  state=final
+reply         : "I'll check the latest briefing for the weather."
+
+ms from end of submit (chat.send written to the socket)
+  ack                      2
+  first_delta            249
+  audio.start SENT      1843
+  first PCM frame       1883
+  last PCM frame        3354
+  run terminal          1197
+  audio.end             3354
+
+audio.start count=1  audio.end count=1  sample_rate=24000
+pcm_bytes=128640 = 2.68 s of speech at 24000 Hz
+
+turn_marks rows (newest first):
+{
+  "anchor": "attach",
+  "anchor_ts": "2026-09-06T09:00:33.991Z",
+  "chain": {
+    "attach_to_first_audio_ms": 2201.861,
+    "attach_to_first_clause_ms": 1445.859,
+    "audio_ms": 1511.981,
+    "eos_to_commit_ms": null,
+    "eos_to_final_ms": null,
+    "eos_to_first_audio_ms": 2201.861,
+    "eos_to_first_clause_ms": 1445.859,
+    "eos_to_first_partial_ms": null,
+    "final_to_send_ms": null,
+    "first_clause_to_first_audio_ms": 756.001,
+    "first_delta_to_first_clause_ms": 837.95,
+    "send_to_first_delta_ms": null
+  },
+  "client_msg_id": null,
+  "drive": false,
+  "driven": true,
+  "event": "turn_marks",
+  "marks_ms": {
+    "attach": 0.0,
+    "first_audio": 2201.861,
+    "first_clause": 1445.859,
+    "first_delta": 607.909,
+    "last_audio": 3713.841
+  },
+  "pcm_bytes": 128640,
+  "pcm_seconds": 2.68,
+  "reason": "audio_end",
+  "run_id": "rccbc90cc2dde",
+  "sample_rate": 24000,
+  "session_id": "reachy",
+  "socket_id": "0f02c375",
+  "transcript_chars": 0,
+  "transcript_words": 0
+}
+
+=== turn 2 ===
+prompt        : Tell me a three sentence story about a robot who lost a bolt.
+run_id        : r1cc4cb9d3441  state=final
+reply         : "[EMOTION:curious] A little desk-sized robot was happily sorting paperclips when a single bolt worked its loose way out of his hip and clattered to the floor.\n\nHe bent down to fetch it, but with that one joint gone, his whole body just... folded in half, cheek resting on his chassis, one arm dangling.\n\nHe lay there in the dark for hours, thinking, until dawn crept under the door and a small hand pried him back together—only to find the bolt had been missing all along, and he'd been carrying its ghost with him the whole time."
+
+ms from end of submit (chat.send written to the socket)
+  ack                      3
+  first_delta            250
+  audio.start SENT      5310
+  first PCM frame       5351
+  last PCM frame       41759
+  run terminal         19712
+  audio.end            41759
+
+audio.start count=1  audio.end count=1  sample_rate=24000
+pcm_bytes=1827840 = 38.08 s of speech at 24000 Hz
+
+turn_marks rows (newest first):
+{
+  "anchor": "attach",
+  "anchor_ts": "2026-09-06T09:00:37.813Z",
+  "chain": {
+    "attach_to_first_audio_ms": 5690.934,
+    "attach_to_first_clause_ms": 2140.112,
+    "audio_ms": 36449.525,
+    "eos_to_commit_ms": null,
+    "eos_to_final_ms": null,
+    "eos_to_first_audio_ms": 5690.934,
+    "eos_to_first_clause_ms": 2140.112,
+    "eos_to_first_partial_ms": null,
+    "final_to_send_ms": null,
+    "first_clause_to_first_audio_ms": 3550.821,
+    "first_delta_to_first_clause_ms": 1509.18,
+    "send_to_first_delta_ms": null
+  },
+  "client_msg_id": null,
+  "drive": false,
+  "driven": true,
+  "event": "turn_marks",
+  "marks_ms": {
+    "attach": 0.0,
+    "first_audio": 5690.934,
+    "first_clause": 2140.112,
+    "first_delta": 630.932,
+    "last_audio": 42140.459
+  },
+  "pcm_bytes": 1827840,
+  "pcm_seconds": 38.08,
+  "reason": "audio_end",
+  "run_id": "r1cc4cb9d3441",
+  "sample_rate": 24000,
+  "session_id": "reachy",
+  "socket_id": "34e2a482",
+  "transcript_chars": 0,
+  "transcript_words": 0
+}
+{
+  "anchor": "attach",
+  "anchor_ts": "2026-09-06T09:00:33.991Z",
+  "chain": {
+    "attach_to_first_audio_ms": 2201.861,
+    "attach_to_first_clause_ms": 1445.859,
+    "audio_ms": 1511.981,
+    "eos_to_commit_ms": null,
+    "eos_to_final_ms": null,
+    "eos_to_first_audio_ms": 2201.861,
+    "eos_to_first_clause_ms": 1445.859,
+    "eos_to_first_partial_ms": null,
+    "final_to_send_ms": null,
+    "first_clause_to_first_audio_ms": 756.001,
+    "first_delta_to_first_clause_ms": 837.95,
+    "send_to_first_delta_ms": null
+  },
+  "client_msg_id": null,
+  "drive": false,
+  "driven": true,
+  "event": "turn_marks",
+  "marks_ms": {
+    "attach": 0.0,
+    "first_audio": 2201.861,
+    "first_clause": 1445.859,
+    "first_delta": 607.909,
+    "last_audio": 3713.841
+  },
+  "pcm_bytes": 128640,
+  "pcm_seconds": 2.68,
+  "reason": "audio_end",
+  "run_id": "rccbc90cc2dde",
+  "sample_rate": 24000,
+  "session_id": "reachy",
+  "socket_id": "0f02c375",
+  "transcript_chars": 0,
+  "transcript_words": 0
+}
+
+=== turn 3 (barge-in) ===
+prompt        : Describe your favourite kind of afternoon, in four sentences.
+run_id        : r6c2d1b4f2dc9  state=final
+reply         : "SAY: [EMOTION:content] Mine's the kind that starts slow — a cup of something hot, the light coming in low across the desk, no one needing anything from me. Then a real thing pulls me in, the sort where I lose track of the time because the problem's interesting and not urgent. Late afternoon the day loosens up; a walk, some music that's been waiting for exactly that weather and light. And it ends the way I like, half-finished, so tomorrow has a reason to come back."
+
+ms from end of submit (chat.send written to the socket)
+  ack                      2
+  first_delta            247
+  audio.start SENT      5300
+  first PCM frame       5341
+  last PCM frame        5844
+  run terminal         17617
+  audio.end                -
+  tts_cancel sent       5844
+
+audio.start count=1  audio.end count=0  sample_rate=24000
+pcm_bytes=30720 = 0.64 s of speech at 24000 Hz
+terminal frame: {'type': 'audio.cancelled'}
+
+turn_marks rows (newest first):
+{
+  "anchor": "attach",
+  "anchor_ts": "2026-09-06T09:01:20.057Z",
+  "chain": {
+    "attach_to_first_audio_ms": 5681.244,
+    "attach_to_first_clause_ms": 2126.171,
+    "audio_ms": 545.224,
+    "eos_to_commit_ms": null,
+    "eos_to_final_ms": null,
+    "eos_to_first_audio_ms": 5681.244,
+    "eos_to_first_clause_ms": 2126.171,
+    "eos_to_first_partial_ms": null,
+    "final_to_send_ms": null,
+    "first_clause_to_first_audio_ms": 3555.073,
+    "first_delta_to_first_clause_ms": 1498.606,
+    "send_to_first_delta_ms": null
+  },
+  "client_msg_id": null,
+  "drive": false,
+  "driven": true,
+  "event": "turn_marks",
+  "marks_ms": {
+    "attach": 0.0,
+    "first_audio": 5681.244,
+    "first_clause": 2126.171,
+    "first_delta": 627.564,
+    "last_audio": 6226.468
+  },
+  "pcm_bytes": 30720,
+  "pcm_seconds": 0.64,
+  "reason": "tts_cancel",
+  "run_id": "r6c2d1b4f2dc9",
+  "sample_rate": 24000,
+  "session_id": "reachy",
+  "socket_id": "11b4bf59",
+  "transcript_chars": 0,
+  "transcript_words": 0
+}
+{
+  "anchor": "attach",
+  "anchor_ts": "2026-09-06T09:00:37.813Z",
+  "chain": {
+    "attach_to_first_audio_ms": 5690.934,
+    "attach_to_first_clause_ms": 2140.112,
+    "audio_ms": 36449.525,
+    "eos_to_commit_ms": null,
+    "eos_to_final_ms": null,
+    "eos_to_first_audio_ms": 5690.934,
+    "eos_to_first_clause_ms": 2140.112,
+    "eos_to_first_partial_ms": null,
+    "final_to_send_ms": null,
+    "first_clause_to_first_audio_ms": 3550.821,
+    "first_delta_to_first_clause_ms": 1509.18,
+    "send_to_first_delta_ms": null
+  },
+  "client_msg_id": null,
+  "drive": false,
+  "driven": true,
+  "event": "turn_marks",
+  "marks_ms": {
+    "attach": 0.0,
+    "first_audio": 5690.934,
+    "first_clause": 2140.112,
+    "first_delta": 630.932,
+    "last_audio": 42140.459
+  },
+  "pcm_bytes": 1827840,
+  "pcm_seconds": 38.08,
+  "reason": "audio_end",
+  "run_id": "r1cc4cb9d3441",
+  "sample_rate": 24000,
+  "session_id": "reachy",
+  "socket_id": "34e2a482",
+  "transcript_chars": 0,
+  "transcript_words": 0
+}
+{
+  "anchor": "attach",
+  "anchor_ts": "2026-09-06T09:00:33.991Z",
+  "chain": {
+    "attach_to_first_audio_ms": 2201.861,
+    "attach_to_first_clause_ms": 1445.859,
+    "audio_ms": 1511.981,
+    "eos_to_commit_ms": null,
+    "eos_to_final_ms": null,
+    "eos_to_first_audio_ms": 2201.861,
+    "eos_to_first_clause_ms": 1445.859,
+    "eos_to_first_partial_ms": null,
+    "final_to_send_ms": null,
+    "first_clause_to_first_audio_ms": 756.001,
+    "first_delta_to_first_clause_ms": 837.95,
+    "send_to_first_delta_ms": null
+  },
+  "client_msg_id": null,
+  "drive": false,
+  "driven": true,
+  "event": "turn_marks",
+  "marks_ms": {
+    "attach": 0.0,
+    "first_audio": 2201.861,
+    "first_clause": 1445.859,
+    "first_delta": 607.909,
+    "last_audio": 3713.841
+  },
+  "pcm_bytes": 128640,
+  "pcm_seconds": 2.68,
+  "reason": "audio_end",
+  "run_id": "rccbc90cc2dde",
+  "sample_rate": 24000,
+  "session_id": "reachy",
+  "socket_id": "0f02c375",
+  "transcript_chars": 0,
+  "transcript_words": 0
+}
+
+
+--------------------------------------------------------------------------
+CONTROL: where the 3.55 s between the first clause and the first audio goes
+--------------------------------------------------------------------------
+
+Same TTS container, the text of turn 1's first clause, nothing decoding:
+
+  direct POST http://127.0.0.1:8013/v1/audio/speech, response_format pcm
+    #0  ttfb 561 ms   total 2960 ms   3.76 s of audio
+    #1  ttfb 569 ms   total 2970 ms   3.76 s of audio
+
+  through the gateway, a v1 `tts` frame on /v1/realtime (same adapter, same
+  socket, no run in flight):
+    #0  ttfb 1973 ms  total 4329 ms   (first request of the socket: the lazy
+                                       httpx client and the /health)
+    #1  ttfb  592 ms  total 2947 ms
+    #2  ttfb  615 ms  total 2968 ms
+
+So the gateway's own adapter costs ~30 ms over the container, and the
+container's first chunk is ~0.6 s idle against ~3.55 s while Tier A decodes
+the same reply -- a factor of 5.9. Task 09 Part D measured the same effect
+from the other side: "the TTS engine ran at 1.4 to 2.4 times real time while
+Tier A decoded the same reply and at 0.6 to 0.9 once decode stopped".
+
+Two consequences worth carrying:
+
+  * Part C.1's chunk-8 setting IS the size of that first chunk, so C.3 must
+    measure first audio with it in service, not against the 3.55 s here.
+  * Part D's experiment has a second reason to exist: most of the wait after
+    the cut is decode contention, not speech, and pacing decode is exactly
+    the lever that would return it.

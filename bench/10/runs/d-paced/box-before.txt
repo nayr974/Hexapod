@@ -1,0 +1,42 @@
+# Arm 2 (Part D, paced) -- box BEFORE
+$ date -u -> 2026-09-06T10:01:59Z
+
+$ systemctl --user is-active brain stt-nemo-speech tier-a-vllm tier-b-vllm tts-qwen3-vc
+active
+active
+active
+active
+active
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       100Gi        11Gi       367Mi        11Gi        20Gi
+Swap:           15Gi       132Ki        15Gi
+
+$ ss -tn | grep -E "18792|18800"
+ESTAB 0      0                                     10.0.0.42:18792            10.0.0.43:37298       
+ESTAB 0      0                                     10.0.0.42:18800            10.0.0.43:40494       
+
+$ pgrep -af "loadgen|gpu_sample|stream_feed|mic_feed|tts_feed"  (ambient load check)
+(none -- no ambient load, nothing else on the tiers)
+
+$ grep -n "^BRAIN_DECODE_PACING" ~/.config/hexapod/brain.env
+97:BRAIN_DECODE_PACING=paced
+  (the other three pacing knobs are unset, i.e. their defaults:
+   BRAIN_PACING_BURST_TOKENS=40, BRAIN_PACING_BUFFER_S=6.0, BRAIN_PACING_CHARS_PER_S=15)
+  BRAIN_PACING_* keys present: 0
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp
+MainPID=255892
+NRestarts=0
+ActiveEnterTimestamp=Sun 2026-09-06 10:01:38 UTC
+
+$ nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv
+pid, process_name, used_gpu_memory [MiB]
+4086, VLLM::EngineCore, 55853 MiB
+23407, /usr/libexec/gnome-remote-desktop-daemon, 449 MiB
+42406, VLLM::EngineCore, 20356 MiB
+43533, /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech, 1114 MiB
+202151, python3, 5949 MiB
+ledger max id before: 84
+runs   max id before: 109

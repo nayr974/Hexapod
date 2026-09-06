@@ -25,6 +25,14 @@ the restored env is picked up -- and, because that restart takes the app
 down with it (task 09 Part D, bench/09/partD/03-verify.txt 4a), the app is
 started again afterwards with the same POST the Reachy Mini Control app's
 launch button issues. --skip-start-app leaves it down.
+
+Task 10 Part A.4: that POST used to race the daemon -- it fired ~1 s after
+`systemctl restart` returned, and the daemon's HTTP server needs ~12 s, so its
+first real run came back `HTTP 000` and the rollback left the robot with no
+app at all (task 09 finding 17, bench/09/partD/05-rollback.txt 5c). It now
+goes through `daemon_api.start_app_after_restart`: wait for
+`/api/daemon/status`, POST once, then wait for `current-app-status` to reach
+`running`. Any of the three failing exits non-zero and says which.
 """
 
 from __future__ import annotations
@@ -36,6 +44,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import daemon_api  # noqa: E402
 from _common import (  # noqa: E402
     HISTORY_DIR,
     REPO_ROOT,
@@ -53,12 +62,14 @@ from _common import (  # noqa: E402
     ssh_cmd,
 )
 
-#: The reachy-mini-daemon's HTTP API, and the app this repo deploys. A daemon
-#: restart tears down whatever app it was holding and starts none of its own
-#: (`/api/apps/startup-app` is null on this robot), so a rollback that only
-#: restarted the daemon would leave the robot with no app running at all.
-DAEMON_PORT = 8000
-APP_NAME = "rrrobot"
+#: The daemon's HTTP API and the app this repo deploys both live in
+#: `daemon_api` now. A daemon restart tears down whatever app it was holding
+#: and starts none of its own (`/api/apps/startup-app` is null on this robot),
+#: so a rollback that only restarted the daemon would leave the robot with no
+#: app running at all -- and posting before the daemon's HTTP server is
+#: listening is no better (task 10 Part A.4).
+DAEMON_PORT = daemon_api.DAEMON_PORT
+APP_NAME = daemon_api.APP_NAME
 
 VERIFY_PY = (
     'from importlib.metadata import entry_points; '
@@ -66,13 +77,6 @@ VERIFY_PY = (
     'print("reachy_mini_apps:", eps); '
     'assert "rrrobot" in eps, "rrrobot entry point not registered"'
 )
-
-
-def start_app_cmd(host: str) -> list[str]:
-    """The POST the Reachy Mini Control app's launch button makes."""
-    return ["curl", "-s", "-m", "15", "-X", "POST",
-            f"http://{host}:{DAEMON_PORT}/api/apps/start-app/{APP_NAME}",
-            "-w", "\\nHTTP %{http_code}\\n"]
 
 
 def second_newest(paths: list[Path], what: str) -> Path:
@@ -96,9 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--wheel-only", action="store_true", help="do not touch the .env")
     parser.add_argument("--env-only", action="store_true", help="do not reinstall a wheel")
     parser.add_argument("--skip-daemon-restart", action="store_true")
-    parser.add_argument("--skip-start-app", action="store_true",
-                        help="do not POST /api/apps/start-app/rrrobot after the "
-                             "daemon restart; the robot is left with no app running")
+    daemon_api.add_start_app_args(parser)
     args = parser.parse_args(argv)
     apply_common_args(args)
 
@@ -164,8 +166,8 @@ def main(argv: list[str] | None = None) -> int:
         runner.run(ssh_cmd("sudo -n systemctl restart reachy-mini-daemon"), check=False)
 
     if not args.skip_start_app:
-        note(f"Starting {APP_NAME} again (the daemon restart took it down)")
-        runner.run(start_app_cmd(args.robot_host), check=False)
+        daemon_api.start_app_after_restart(daemon_api.config_from_args(args),
+                                           dry_run=runner.dry_run)
 
     print()
     if runner.dry_run:
@@ -173,10 +175,10 @@ def main(argv: list[str] | None = None) -> int:
     elif args.skip_start_app:
         print("Rolled back. (Re)launch RRRobot from the Reachy Mini Control app.")
     else:
-        print("Rolled back, and the app was asked to start. Poll")
-        print(f"  curl -s http://{args.robot_host}:{DAEMON_PORT}"
-              f"/api/apps/current-app-status")
-        print('until it leaves "starting": the restored .env is what it dials.')
+        print(f"Rolled back, and {APP_NAME} reached 'running' on the restored")
+        print(".env -- which is what it dials. Watch where it connects:")
+        print(f"  ssh {args.robot_user}@{args.robot_host} "
+              f"'journalctl -u reachy-mini-daemon.service -o short-iso -f'")
     return 0
 
 

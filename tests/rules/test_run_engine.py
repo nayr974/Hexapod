@@ -655,9 +655,15 @@ async def test_the_gateway_request_carries_the_turn(store, clock):
     request = gateway.requests[0]
     assert request.tier == "a" and request.priority == 0
     assert request.tags["run_id"] == run_id
-    assert request.messages[0]["content"] == "hello"
-    # Contract 3.1: the per-turn directive is model-visible and never persisted.
-    assert request.messages[-1]["content"] == "[Body: standing]"
+    # Contract 3.1: the per-turn directive is model-visible and never
+    # persisted -- and, since task 10 Part A.1, it rides the *leading* system
+    # message as a delimited final section rather than a trailing `system`
+    # turn, which Qwen3's template refuses (task 09 Part D.5). This engine has
+    # no assembler, so the merge makes the system message it has no prefix for.
+    roles = [m["role"] for m in request.messages]
+    assert roles.count("system") == 1 and roles[0] == "system"
+    assert request.messages[0]["content"] == "--- system_context ---\n[Body: standing]"
+    assert request.messages[-1] == {"role": "user", "content": "hello"}
     assert all(
         "[Body: standing]" not in (r["text"] or "") for r in store.query("turns")
     )

@@ -1,0 +1,16 @@
+           end of speech      anchor             run     role      reason   chars   eos>final   final>send   send>delta   eos>tts req   eos>audio     audio    pcm s
+------------------------  ----------  --------------  -------  ----------  ------  ----------  -----------  -----------  ------------  ----------  --------  -------
+2026-09-06T10:02:06.869Z  speech_end   r53ddf690b874    drive   audio_end      35       0.393        0.000        0.263             -           -         -     0.00
+2026-09-06T10:02:07.583Z      attach   r53ddf690b874   driven   audio_end       0           -            -            -         0.267       3.845     6.031     8.20
+2026-09-06T10:02:41.877Z  first_delta   r6e7fe784f159    drive   audio_end       0           -            -            -             -           -         -     0.00
+2026-09-06T10:02:41.947Z      attach   r6e7fe784f159   driven   audio_end       0           -            -            -         2.056       7.916    70.450    39.80
+2026-09-06T10:02:29.501Z      attach   r6e7fe784f159   driven   audio_end       0           -            -            -         0.127       3.839    89.981    53.16
+
+5 turn(s). Times in seconds; '-' is a mark the turn never reached.
+anchor(s): attach, first_delta, speech_end
+
+span                           n       p50       p95       min       max
+eos -> final                   1     0.393     0.393     0.393     0.393
+eos -> first TTS request       3     0.267     2.056     0.127     2.056
+eos -> first audio sent        3     3.845     7.916     3.839     7.916
+first audio -> last audio      3    70.450    89.981     6.031    89.981

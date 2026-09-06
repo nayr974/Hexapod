@@ -1,0 +1,12 @@
+           run    state   ttft ms   comp tok   decode s   tok/s wall   tok/s ex-wait   bursts   wait s
+--------------  -------  --------  ---------  ---------  -----------  --------------  -------  -------
+ rcdf3da591530    FINAL       264        102     15.793         6.46               -        -        -
+ r337c32bf6bb7    FINAL       259          5      0.437        11.44               -        -        -
+ r68261f2174bf    FINAL       258        135     21.598         6.25               -        -        -
+ r3db36b5cebb7    FINAL       268         43      5.222         8.23               -        -        -
+ rd3f8a2da003b    FINAL       263         74     10.694         6.92               -        -        -
+ r1185b7a6d0b1    FINAL       267         29      2.896        10.01               -        -        -
+ rddae7f9d0202    FINAL       259          7      0.626        11.18               -        -        -
+ r4f5cf208b192    FINAL       369         97     16.038         6.05               -        -        -
+ r2b377db23849    FINAL       258         39      4.500         8.67               -        -        -
+ r9e94a53f10f5    FINAL       264         92     13.522         6.80               -        -        -

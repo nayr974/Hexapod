@@ -1,0 +1,232 @@
+Task 10 Part A.1: `system_context` merged into the leading system message,
+against live Tier A.
+
+gx10-1 (DGX OS, Ubuntu 24.04 arm64, NVIDIA GB10), 2026-09-06, 08:12-08:16 UTC.
+kernel 6.17.0-1032-nvidia, driver 580.173.02, vLLM 0.28.0 (Tier A on :8000,
+served model `tier-a`), brain 0.0.0 from this working tree.
+
+The defect (task 09 Part D.5, finding 10): `engine.py:562-564` appended
+`system_context` as a *trailing* `system` message; Qwen3's chat template
+refuses one that is not first, so Tier A answered HTTP 400 and the turn died.
+It cost two of task 09's nine spoken turns -- both barge-ins, which is exactly
+when the Pi attaches a directive.
+
+The fix: `ContextAssembler.build(..., system_context=...)` appends the text to
+the FIRST system message, after the aligned prefix, as
+
+    \n\n--- system_context ---\n<text>
+
+so (a) there is exactly one `system` message and it is first, (b) every byte
+of the aligned prefix below the section is unchanged, so Tier A's prefix cache
+still holds it, and (c) the section is a tail slot: it is counted against the
+500-token tail budget and trimmed with the rest (first of the protected slots
+to give ground -- the user's own words outrank a directive about them, and the
+clock goes last).
+
+--------------------------------------------------------------------------
+1. The two shapes, straight at Tier A
+--------------------------------------------------------------------------
+
+bench/10/partA/tier-a-shapes.sh, 08:14 UTC. The old shape reproduces task 09's
+failure verbatim; the new shape is accepted.
+
+--- old shape: [system(prefix), user, system(directive)] -- what engine.py:562-564 sent before task 10
+HTTP 400
+{"error":{"message":"System message must be at the beginning.","type":"BadRequestError","param":null,"code":400}}
+
+--- new shape: [system(prefix + delimited section), user] -- what the brain sends now
+HTTP 200
+{
+ "id": "chatcmpl-9f5b9a515728ae59",
+ "choices": [
+  {
+   "finish_reason": "length",
+   "content": "Actually, I didn't say anything about"
+  }
+ ],
+ "usage": {
+  "prompt_tokens": 61,
+  "total_tokens": 69,
+  "completion_tokens": 8,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "created_cache_tokens": 0,
+   "multimodal_tokens": null
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 0
+  }
+ }
+}
+
+--------------------------------------------------------------------------
+2. The dev brain
+--------------------------------------------------------------------------
+
+brain.service was NOT touched (task 10 Part B restarts it). A second brain on
+a free port with its own store and no voice gateway:
+
+    export PATH=$HOME/.local/bin:$PATH
+    BRAIN_PORT=8095 BRAIN_HOST=127.0.0.1 \
+    BRAIN_STORE_PATH=bench/10/partA/dev.sqlite BRAIN_PROMPTS_ROOT=prompts \
+    BRAIN_STORE_SOCKET= BRAIN_VOICE_ENABLED=0 uv run brain
+
+2026-09-06 08:15:09,938 INFO    brain.app: store: bench/10/partA/dev.sqlite (schema version 2)
+2026-09-06 08:15:09,940 INFO    brain.app: context: aligning the stable prefix (11344 tokens by word budget)
+2026-09-06 08:15:10,046 INFO    brain.context.assembly: prefix alignment: 13137 -> 14400 tokens, 1229 filler words, 4 token counts
+2026-09-06 08:15:10,046 INFO    brain.context.assembly: context: 5 bootstrap files, prefix 13137 -> 14400 tokens (+1263 padding)
+2026-09-06 08:15:10,046 INFO    brain.app: context: prefix aligned 13137 -> 14400 tokens (+1263 padding, 9 block(s))
+2026-09-06 08:15:10,046 INFO    brain.app: boot reconcile: 0 non-terminal run(s) closed as error
+2026-09-06 08:15:10,055 INFO    brain.app: voice: gateway disabled (BRAIN_VOICE_ENABLED=0)
+INFO:     Uvicorn running on http://127.0.0.1:8095 (Press CTRL+C to quit)
+2026-09-06 08:15:10,055 INFO    brain.app: brain: serving /robot on ws://127.0.0.1:8095
+INFO:     Started server process [142165]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+2026-09-06 08:15:10,478 INFO    brain.app: context: prefix warm 417 ms (prompt 14438, cached 14112, 3 completion token(s))
+INFO:     127.0.0.1:50880 - "WebSocket /robot?session=reachy" [accepted]
+INFO:     connection open
+2026-09-06 08:15:20,184 INFO    brain.body.server: robot robot-0fc6d42d connected to session reachy
+2026-09-06 08:15:23,479 INFO    brain.body.server: robot robot-0fc6d42d disconnected from session reachy
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+2026-09-06 08:15:38,124 INFO    brain.app: brain stopped
+INFO:     Application shutdown complete.
+INFO:     Finished server process [142165]
+
+--------------------------------------------------------------------------
+3. One `chat.send` carrying the Pi's own barge-in directive
+--------------------------------------------------------------------------
+
+    uv run python bench/10/partA/system_context_client.py \
+        --port 8095 --store bench/10/partA/dev.sqlite
+
+The directive is `AudioCoordinator._render_directive` from
+~/Repos/RRRobot/robot/src/rrrobot/audio_coordinator.py:1978-1998 with the
+standing body-context prompt in front of it, joined the way
+`_compose_system_context` joins them (a blank line between) -- i.e. the exact
+`system_context` shape that produced the HTTP 400 in task 09.
+
+connect  ws://127.0.0.1:8095/robot?session=reachy
+system_context (406 chars):
+    [Body: you are a small desk robot with a head that turns and two antennas. You are standing on the desk, facing the door.]
+    
+    [The user spoke again while you were replying, so your reply was cut off. They heard only: «Testing one.» — the rest was not heard. Earlier in this exchange they said: «what did we decide about the kitchen light». Respond to their latest message, using the earlier ones as context.]
+
+  + 0.000s  converge  {"type": "mute", "muted": false}
+  + 0.000s  converge  {"type": "beeps", "enabled": true}
+  + 0.000s  ->        chat.send text='sorry, what did you say about the light?' client_msg_id=6765c7800f6648089768e4325358990d system_context=<406 chars>
+  + 0.002s  <-        {"type": "user_message_ack", "client_msg_id": "6765c7800f6648089768e4325358990d", "run_id": "r4b627d292031"}
+  + 0.002s  <-        {"type": "user_message", "run_id": "r4b627d292031", "text": "sorry, what did you say about the light?", "speaker": "speaker_0", "label": "speaker_0", "seq": 1, "via": "voice", "trigger": "voice", "client_msg_id": "6765c7800f6648089768e4325358990d"}
+  + 0.281s  <-        {"type": "assistant_delta", "run_id": "r4b627d292031", "seq": 0, "text": "Let"}   [TTFT]
+  + 1.792s  <-        {"type": "run_state", "run_id": "r4b627d292031", "state": "final", "reason": ""}
+
+run_id            r4b627d292031
+deltas            17
+terminal          {"type": "run_state", "run_id": "r4b627d292031", "state": "final", "reason": ""}
+TTFT              0.281 s
+total             1.792 s
+reply             'Let me check what I actually said — I don’t want to guess at it.'
+
+runs rows (dev store):
+  {"id": 1, "run_id": "r4b627d292031", "state": "PENDING", "ttft_ms": null, "total_ms": null, "prompt_tokens": null, "cached_tokens": null, "completion_tokens": null, "error": null}
+  {"id": 2, "run_id": "r4b627d292031", "state": "STREAMING", "ttft_ms": 279, "total_ms": null, "prompt_tokens": null, "cached_tokens": null, "completion_tokens": null, "error": null}
+  {"id": 3, "run_id": "r4b627d292031", "state": "FINAL", "ttft_ms": 279, "total_ms": 1790, "prompt_tokens": 14548, "cached_tokens": 14112, "completion_tokens": 18, "error": null}
+ledger rows (newest 4):
+  {"id": 2, "ts": "2026-09-06T08:15:23.477Z", "writer": "model_gateway", "source": "model_gateway", "json": "\"{\\\"ts\\\": \\\"2026-09-06T08:15:23.477+00:00\\\", \\\"method\\\": \\\"stream_turn\\\", \\\"tier\\\": \\\"a\\\", \\\"priority\\\": 0, \\\"prefix_id\\\": null, \\\"deadline_s\\\": null, \\\"ttft_ms\\\": 278.529, \\\"total_ms\\\": 1789.414, \\\"prompt_tokens\\\": 14548, \\\"cached_tokens\\\"
+  {"id": 1, "ts": "2026-09-06T08:15:10.478Z", "writer": "model_gateway", "source": "model_gateway", "json": "\"{\\\"ts\\\": \\\"2026-09-06T08:15:10.478+00:00\\\", \\\"method\\\": \\\"stream_turn\\\", \\\"tier\\\": \\\"a\\\", \\\"priority\\\": 0, \\\"prefix_id\\\": null, \\\"deadline_s\\\": 120.0, \\\"ttft_ms\\\": 240.945, \\\"total_ms\\\": 416.947, \\\"prompt_tokens\\\": 14438, \\\"cached_tokens\\\"
+
+the directive is never persisted (contract 3.1):
+  turns rows containing the directive: 0
+
+RESULT            PASS
+
+--------------------------------------------------------------------------
+4. The ledger rows for that process, in full
+--------------------------------------------------------------------------
+
+    sqlite3 bench/10/partA/dev.sqlite 'select id, json from ledger order by id'
+
+row 1:
+{
+  "ts": "2026-09-06T08:15:10.478+00:00",
+  "method": "stream_turn",
+  "tier": "a",
+  "priority": 0,
+  "prefix_id": null,
+  "deadline_s": 120.0,
+  "ttft_ms": 240.945,
+  "total_ms": 416.947,
+  "prompt_tokens": 14438,
+  "cached_tokens": 14112,
+  "completion_tokens": 3,
+  "finish_reason": "stop",
+  "error": null,
+  "error_message": null,
+  "tags": {
+    "consumer": "warm"
+  }
+}
+row 2:
+{
+  "ts": "2026-09-06T08:15:23.477+00:00",
+  "method": "stream_turn",
+  "tier": "a",
+  "priority": 0,
+  "prefix_id": null,
+  "deadline_s": null,
+  "ttft_ms": 278.529,
+  "total_ms": 1789.414,
+  "prompt_tokens": 14548,
+  "cached_tokens": 14112,
+  "completion_tokens": 18,
+  "finish_reason": "stop",
+  "error": null,
+  "error_message": null,
+  "tags": {
+    "consumer": "turn",
+    "run_id": "r4b627d292031",
+    "session": "reachy"
+  }
+}
+
+Row 2 is the turn. `error: null`, `error_message: null`, `finish_reason:
+"stop"` and a usage block: the gateway writes an `error` row whenever the HTTP
+call is not 200 (task 09's failure wrote `EngineError: tier a: HTTP 400:
+{"error":{"message":"System message must be at the beginning."...`), so this
+row is the record that Tier A returned 200 for a `chat.send` carrying
+`system_context`.
+
+Row 1 is Part A.3's prefix warm, in the same process.
+
+--------------------------------------------------------------------------
+5. What this proves
+--------------------------------------------------------------------------
+
+* ack + 17 `assistant_delta` + exactly one terminal `run_state`, `state:
+  final`, `reason: ""`. Not `error`. The case that killed two live turns in
+  task 09 now completes.
+* Tier A returned 200: the ledger row for the run carries no error and a
+  usage block.
+* THE PREFIX CACHE SURVIVED THE MERGE: `cached_tokens 14112` on the turn,
+  the same number every task 09 turn reported after the first
+  (`docs/results/09-voice-gateway-and-robot-deploy.md`, finding 11) and the
+  same number this process's own warm turn reported before it. `prompt_tokens
+  14548` against 14438 for the warm turn: the 110-token difference is the
+  directive plus the longer user text, all of it above the cached blocks.
+* The directive is not persisted: zero `turns` rows contain it (contract 3.1,
+  "never persisted").
+* The model used it: the reply is "Let me check what I actually said - I
+  don't want to guess at it.", which is a reply to a barge-in, not to the
+  literal question.
+
+Tests (`make test`): 
+  tests/rules/test_context.py::
+    test_system_context_is_one_system_message_ending_in_the_delimited_section
+    test_an_empty_system_context_changes_nothing
+    test_an_oversized_system_context_is_cut_to_the_tail_budget
+    test_apply_system_context_never_adds_a_second_system_turn
+  tests/contract/test_body_protocol_v1.py::
+    test_system_context_rides_the_leading_system_message
+  tests/rules/test_run_engine.py::
+    test_the_gateway_request_carries_the_turn   (updated: one system message)

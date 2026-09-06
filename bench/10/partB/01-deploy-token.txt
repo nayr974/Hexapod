@@ -1,0 +1,355 @@
+# Task 10 Part B, phase 1 -- deploying the /robot token to the robot.
+# gx10-1, 2026-09-06T08:32:53Z. Every token value is masked; the
+# tooling masks any key matching KEY|TOKEN|SECRET|PASSWORD by construction.
+#
+# NOTE: the brain is NOT restarted in this phase -- other agents are mid-edit
+# in brain/gateway_voice/ and brain/turn/. brain.service still holds
+# BRAIN_TOKEN="" and therefore still accepts every /robot connection. The Pi
+# starts SENDING the header here; the brain starts CHECKING it in phase 2.
+
+=== 1. make robot-pull-env  (2026-09-06T08:32:53Z) ===
+python3 body/deploy/robot_env.py  
+==> Resolving the .env path on the robot
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'ls -d /venvs/apps_venv/lib/python3.* 2>/dev/null | head -n1'
+    /venvs/apps_venv/lib/python3.12/.env
+==> Pulling /venvs/apps_venv/lib/python3.12/.env -> body/env/robot.env
+  $ scp -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env /home/ryan/Repos/Hexapod/body/env/robot.env
+    history: body/env/history/20260906T083254Z-pull.env
+==> Diff against the previous pull (20260906T081504Z-deploy.env)
+  (no key-level change between 20260906T081504Z-deploy.env and this pull)
+==> Key-set comparison with RRRobot's .env.sample
+  sample: /home/ryan/Repos/RRRobot/robot/.env.sample  (72 keys documented)
+  robot:  39 keys set
+  set on the robot but NOT documented in .env.sample (18):
+    ! AMBIENT_AUDIO_ENABLED
+    ! AMBIENT_WS_URL
+    ! ASD_BINDER_ENABLED
+    ! ASD_BINDER_SHADOW
+    ! CHIRP_VOLUME_SCALE
+    ! COMMIT_GATE_MODE
+    ! IDLE_REFRESH_ENABLED
+    ! LISTENING_HOLD_ENABLED
+    ! MOTION_REACT_ENABLED
+    ! REFRESH_PERIOD_S
+    ! REFRESH_SLEW_DEG_PER_S
+    ! REFRESH_WEIGHT
+    ! REST_ENABLED
+    ! REST_PITCH_TARGET
+    ! REST_TAU_MIN
+    ! THINKING_VOLUME_SCALE
+    ! TOUCH_SHADOW
+    ! TTS_INSTRUCTIONS_ENABLED
+  documented in .env.sample but NOT set on the robot (51):
+    . CORAL_IOU
+    . CORAL_MODEL
+    . CORAL_NICE
+    . CORAL_SCORE
+    . CORAL_SOCKET
+    . CORAL_VENV_PYTHON
+    . ENABLE_LOCAL_VISION
+    . F3_EARLY_COMMIT_ENABLE
+    . F3_STABILITY_PARTIALS
+    . FACE_WIDE_POLL_HZ
+    . HALL_FILTER_2WORD_MIN_AVG_RMS
+    . HALL_FILTER_2WORD_MIN_PEAK_RMS
+    . HALL_FILTER_3WORD_MIN_DENSITY
+    . HALL_FILTER_MAX_MIN_LOGPROB
+    . HALL_FILTER_MAX_WORDS
+    . HALL_FILTER_MIN_AVG_RMS
+    . HALL_FILTER_MIN_PEAK_RMS
+    . HF_HOME
+    . LOCAL_VISION_MODEL
+    . REACHY_CAMERA_MODE
+    . REACHY_ENABLE_HW_JPEG
+    . REACHY_ENABLE_LORES
+    . REACHY_MINI_CUSTOM_PROFILE
+    . RRROBOT_AUDIO_RT_PRIORITY
+    . RRROBOT_DEBUG_API_PORT
+    . RRROBOT_DIAG_MIC
+    . RRROBOT_DIAG_STALLS
+    . RRROBOT_DIAG_TRANSCRIPT
+    . RRROBOT_DIAG_TTS
+    . RRROBOT_ECHO_FRESHNESS_S
+    . RRROBOT_MIN_BARGE_IN_SPEECH_RUN_S
+    . RYAN_MIC_GAIN
+    . SEMANTIC_ENDPOINTER_THRESHOLD
+    . TRANSCRIBE_FACE_DECAY_S
+    . USE_CORTEX_STT
+    . USE_CORTEX_TTS
+    . VAD_CONFIDENCE_AVG_LOGPROB_THRESHOLD
+    . VAD_CONFIDENCE_WINDOW
+    . VAD_MIN_SILENCE_MS
+    . VAD_MIN_SILENCE_MS_CLEAN
+    . VAD_MIN_SILENCE_MS_COMPLETE
+    . VAD_MIN_SILENCE_MS_INCOMPLETE
+    . VAD_MIN_SILENCE_MS_VERY_COMPLETE
+    . VAD_MIN_SPEECH_MS
+    . VAD_PREFIX_PADDING_MS
+    . VAD_THRESHOLD
+    . VISION_ACQUIRE_THROTTLE_HZ
+    . VISION_DEVICE
+    . VOLUME_GATE_ABSENT_PEAK
+    . VOLUME_GATE_FACE_DECAY_S
+    . VOLUME_GATE_PRESENT_PEAK
+==> Pull complete. `make robot-deploy` will now run.
+
+=== 2. make robot-deploy DRY=1  (2026-09-06T08:33:07Z) ===
+# Proves the masking before anything is written: the resolved REACHYD_TOKEN
+# must not appear anywhere in this output.
+python3 body/deploy/robot_deploy.py --dry-run  
+==> Preflight
+    RRRobot     /home/ryan/Repos/RRRobot/robot
+    commit      eeebaf7a264073e481499570624b155f3f9b9a63  (DIRTY WORKING TREE)
+    pulled env  body/env/robot.env (39 keys)
+    target      pollen@10.0.0.43:/venvs/apps_venv
+    ssh key     /home/ryan/.ssh/id_ed25519
+    overrides   body/env/overrides.env (4 keys)
+    secrets     /home/ryan/.config/hexapod/robot-secrets.env -> REACHYD_TOKEN (values never printed)
+==> Running RRRobot's deploy_to_robot_mac.sh (it builds the wheel and bumps the patch version in RRRobot's pyproject.toml)
+  DRY-RUN $ /home/ryan/Repos/RRRobot/robot/deploy_to_robot_mac.sh -RobotHost 10.0.0.43 -RobotUser pollen -AppsVenv /venvs/apps_venv -SshKey /home/ryan/.ssh/id_ed25519 -SkipEnv -SkipDaemonRestart -AntennaPid 100,0,20 -StewartPid 300,0,0 -BodyPid 200,0,0 -CameraMode R2304x1296at30fps
+==> Stocking the rollback wheel store
+    DRY-RUN: would copy rrrobot-0.2.560-py3-none-any.whl -> body/env/wheels/rrrobot-0.2.560-py3-none-any.whl
+==> Merging body/env/overrides.env over the pulled .env
+    already correct: REACHYD_URL (line 14)
+    replaced in place: REACHYD_TOKEN (line 16)
+    already correct: CORTEX_WS_URL (line 221)
+    already correct: AMBIENT_AUDIO_ENABLED (line 229)
+
+==> Masked diff: the robot's live .env -> what would be written
+  ~ REACHYD_TOKEN: <masked:empty> -> <masked:43 chars>  (changed)
+
+  read-only $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'ls -d /venvs/apps_venv/lib/python3.* 2>/dev/null | head -n1'
+==> Dry run: writing the merged file locally for inspection only
+    body/env/merged.env
+  DRY-RUN $ scp -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes /home/ryan/Repos/Hexapod/body/env/merged.env pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env
+  DRY-RUN $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'chmod 600 '"'"'/venvs/apps_venv/lib/python3.12/.env'"'"''
+  DRY-RUN $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'sudo -n systemctl restart reachy-mini-daemon'
+==> Starting rrrobot (the daemon restart took it down)
+  DRY-RUN poll GET http://10.0.0.43:8000/api/daemon/status every 1 s until it answers, deadline 60 s
+  DRY-RUN POST http://10.0.0.43:8000/api/apps/start-app/rrrobot
+  DRY-RUN poll GET http://10.0.0.43:8000/api/apps/current-app-status every 1 s until state=running, deadline 90 s
+
+==> Dry run complete. Nothing was built, uploaded, installed, restarted or started.
+
+  ASSERTION (python, value never printed):
+    token in dry-run OUTPUT: False   (must be False)
+    token in body/env/merged.env: True (must be True -- it is the file scp'd)
+    merged.env mode: 0600
+
+=== 3. make robot-deploy YES=1  (2026-09-06T08:33:28Z) ===
+python3 body/deploy/robot_deploy.py  --yes 
+==> Preflight
+    RRRobot     /home/ryan/Repos/RRRobot/robot
+    commit      eeebaf7a264073e481499570624b155f3f9b9a63  (DIRTY WORKING TREE)
+    pulled env  body/env/robot.env (39 keys)
+    target      pollen@10.0.0.43:/venvs/apps_venv
+    ssh key     /home/ryan/.ssh/id_ed25519
+    overrides   body/env/overrides.env (4 keys)
+    secrets     /home/ryan/.config/hexapod/robot-secrets.env -> REACHYD_TOKEN (values never printed)
+==> Running RRRobot's deploy_to_robot_mac.sh (it builds the wheel and bumps the patch version in RRRobot's pyproject.toml)
+  $ /home/ryan/Repos/RRRobot/robot/deploy_to_robot_mac.sh -RobotHost 10.0.0.43 -RobotUser pollen -AppsVenv /venvs/apps_venv -SshKey /home/ryan/.ssh/id_ed25519 -SkipEnv -SkipDaemonRestart -AntennaPid 100,0,20 -StewartPid 300,0,0 -BodyPid 200,0,0 -CameraMode R2304x1296at30fps
+==> Using Python: /usr/bin/python3
+==> Target robot: pollen@10.0.0.43  (key: /home/ryan/.ssh/id_ed25519)
+==> Lint gate: syntax + undefined-name check on src/rrrobot
+==> Lint gate: pyflakes unavailable — syntax-only (run '/usr/bin/python3 -m pip install pyflakes' for the full gate)
+==> Cleaning stale build artifacts
+==> Bumping patch version in pyproject.toml
+    New version: 0.2.561
+==> Building wheel from /home/ryan/Repos/RRRobot/robot
+Processing /home/ryan/Repos/RRRobot/robot
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: rrrobot
+  Building wheel for rrrobot (pyproject.toml): started
+  Building wheel for rrrobot (pyproject.toml): finished with status 'done'
+  Created wheel for rrrobot: filename=rrrobot-0.2.561-py3-none-any.whl size=3241557 sha256=f5cc8f3f128e145f3703fdfc2aafd180e3c52844e21edf1c982f5cc0f8b73530
+  Stored in directory: /tmp/pip-ephem-wheel-cache-vys2s13q/wheels/44/55/45/0ea545cb9a29dbdbaab5c6d14bd65d12b5eca9831aa6547457
+Successfully built rrrobot
+    Built rrrobot-0.2.561-py3-none-any.whl
+==> Uploading to pollen@10.0.0.43:/tmp/rrrobot-0.2.561-py3-none-any.whl
+==> Installing into /venvs/apps_venv (flags: --force-reinstall --no-deps)
+Looking in indexes: https://pypi.org/simple, https://www.piwheels.org/simple
+Processing /tmp/rrrobot-0.2.561-py3-none-any.whl
+Installing collected packages: rrrobot
+  Attempting uninstall: rrrobot
+    Found existing installation: rrrobot 0.2.560
+    Uninstalling rrrobot-0.2.560:
+      Successfully uninstalled rrrobot-0.2.560
+Successfully installed rrrobot-0.2.561
+==> Verifying entry point
+reachy_mini_apps: ['rrrobot']
+==> No local EOU model at /home/ryan/.cache/livekit-eou, skipping
+    Download with: huggingface-cli download livekit/turn-detector --local-dir /home/ryan/.cache/livekit-eou
+==> Uploading motor PID patcher
+==> Patching motor PID (antenna=100,0,20 stewart=300,0,0 body=200,0,0)
+-- /venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml
+[no-op] /venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml: all motor PIDs already at target
+-- /venvs/apps_venv/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml
+[no-op] /venvs/apps_venv/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml: all motor PIDs already at target
+    The daemon caches PID values at startup — it is restarted at the
+    end of this deploy (unless -SkipDaemonRestart) to apply them.
+==> Granting CAP_SYS_NICE to /venvs/apps_venv python (soft-realtime tick thread)
+    applied: /home/pollen/.local/share/uv/python/cpython-3.12.12-linux-aarch64-gnu/bin/python3.12 cap_sys_nice=eip
+==> Deploying camera-resolution override (mode: R2304x1296at30fps)
+    unchanged: /opt/reachy_overrides/daemon_main.py
+    unchanged: /opt/reachy_overrides/daemon_launcher.sh
+    unchanged: /etc/systemd/system/reachy-mini-daemon.service.d/override.conf
+    no changes; daemon left running
+==> Deploying Coral Edge-TPU runtime + coral-venv
+    libedgetpu1-std 16.0tf2.19.1-1.trixie already installed
+    coral-venv already provisioned (/home/pollen/coral-venv)
+    coral-venv python already has cap_sys_nice
+    Edge TPUs visible: [{'type': 'usb', 'path': '/sys/bus/usb/devices/1-1.2.2'}]
+    coral runtime OK
+==> Skipping .env sync (-SkipEnv)
+==> Skipping daemon restart (-SkipDaemonRestart)
+
+Done. (Re)launch RRRobot from the Reachy Mini Control app to pick up the new code.
+==> Stocking the rollback wheel store
+    stored body/env/wheels/rrrobot-0.2.561-py3-none-any.whl  sha256 f5cc8f3f128e145f3703fdfc2aafd180e3c52844e21edf1c982f5cc0f8b73530
+    pruned rrrobot-0.2.559-py3-none-any.whl
+==> Merging body/env/overrides.env over the pulled .env
+    already correct: REACHYD_URL (line 14)
+    replaced in place: REACHYD_TOKEN (line 16)
+    already correct: CORTEX_WS_URL (line 221)
+    already correct: AMBIENT_AUDIO_ENABLED (line 229)
+
+==> Masked diff: the robot's live .env -> what would be written
+  ~ REACHYD_TOKEN: <masked:empty> -> <masked:43 chars>  (changed)
+
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'ls -d /venvs/apps_venv/lib/python3.* 2>/dev/null | head -n1'
+Write this .env to pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env and restart the daemon? [--yes]
+    history: body/env/history/20260906T083344Z-deploy.env
+==> Writing /venvs/apps_venv/lib/python3.12/.env
+  $ scp -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes /home/ryan/Repos/Hexapod/body/env/merged.env pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'chmod 600 '"'"'/venvs/apps_venv/lib/python3.12/.env'"'"''
+==> Restarting reachy-mini-daemon (moved here from the script's own line 377 so it happens after the env write)
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'sudo -n systemctl restart reachy-mini-daemon'
+==> Starting rrrobot (the daemon restart took it down)
+  poll  GET http://10.0.0.43:8000/api/daemon/status  (every 1 s, up to 60 s)
+        daemon API answered after 14 polls (13.3 s)
+  $     POST http://10.0.0.43:8000/api/apps/start-app/rrrobot
+        HTTP 200  {"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"starting","error":null}
+  poll  GET http://10.0.0.43:8000/api/apps/current-app-status  (every 1 s, up to 90 s)
+           0.0 s  state=running
+        app 'rrrobot' is running after 0.0 s (1 poll)
+
+Done. rrrobot is running on the new wheel and the merged .env.
+Verify from the brain side that both sockets came back:
+  ss -tn | grep -E '18792|18800'
+
+=== 4. Verification  (2026-09-06T08:34:55Z) ===
+
+--- 4a. The robot's live .env carries the token (length only, over ssh) ---
+-rw------- pollen /venvs/apps_venv/lib/python3.12/.env
+REACHYD_TOKEN len=43
+REACHYD_URL=ws://10.0.0.42:18792/robot
+CORTEX_AUTH_TOKEN len=43  (carried through untouched)
+
+--- 4b. The app is running (daemon API) ---
+{"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"running","error":null}
+
+--- 4c. Both sockets ESTAB, from the brain side (ss -tn) ---
+ESTAB      0      0                                     10.0.0.42:18800            10.0.0.43:58546       
+ESTAB      0      0                                     10.0.0.42:18792            10.0.0.43:36430       
+
+--- 4d. The brain's own connect lines, MASKED through _common.mask_text ---
+#   (the /robot path has nothing to mask: the Pi sends the header and
+#    uvicorn logs the request line, not headers. The /v1/realtime lines
+#    below DO carry a query token in the live file -- see FINDING 1.)
+2026-09-06 08:23:28,989 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+2026-09-06 08:24:18,919 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-06 08:24:27,799 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+2026-09-06 08:24:31,576 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+INFO:     10.0.0.42:48650 - "WebSocket /robot" [accepted]
+2026-09-06 08:30:58,686 INFO    brain.body.server: robot robot-3661edfd connected to session reachy
+2026-09-06 08:30:58,686 INFO    brain.body.server: robot robot-3661edfd disconnected from session reachy
+2026-09-06 08:33:45,882 INFO    brain.body.server: robot robot-de4ea23d disconnected from session reachy
+2026-09-06 08:33:45,932 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+INFO:     10.0.0.43:36430 - "WebSocket /robot" [accepted]
+2026-09-06 08:34:11,266 INFO    brain.body.server: robot robot-f89c03cf connected to session reachy
+2026-09-06 08:34:33,343 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, vad=True)
+
+--- 4e. From the Pi's journal (read-only ssh): BrainTransport connected ---
+#   The header is NOT logged by the Pi. This is the connect line only;
+#   nothing here was searched for a value. Output passed through
+#   _common.mask_text on this side before it was written.
+$ ssh pollen@10.0.0.43 "journalctl -u reachy-mini-daemon.service -o short-iso --since '-12 min' --no-pager | grep -iE 'braintransport|brain bridge|18792'"   # read-only
+2026-09-06T09:34:10+01:00 reachy-mini daemon_launcher.sh[50798]: reachy_mini.apps.manager.runner - WARNING - 09:34:10.349 [INFO] __main__: Initializing brain bridge (reachyd @ ws://10.0.0.42:18792/robot)...
+2026-09-06T09:34:11+01:00 reachy-mini daemon_launcher.sh[50798]: reachy_mini.apps.manager.runner - WARNING - 09:34:11.270 [INFO] rrrobot.brain_bridge: BrainTransport connected to ws://10.0.0.42:18792/robot
+
+#   The Pi logs the URL and 'BrainTransport connected'. It does NOT log the
+#   header it sent (brain_bridge.py:107-114 builds the dict and hands it
+#   straight to connect()), so there is no line here to mask and none was
+#   searched for. The connect line IS the evidence the credential was
+#   accepted -- though at this moment the brain accepts everything, so it
+#   is evidence the app came up, not yet that the token works. That is
+#   phase 2 (bench/10/partB/PHASE2.md step 2).
+#   Pi clock is BST (+01:00); 09:34:11+01:00 == 08:34:11Z, the same instant
+#   as the brain's 'robot robot-f89c03cf connected' line above.
+
+=== 5. Findings ===
+
+FINDING 1 (carried, and now quantified). The RUNNING brain writes the voice
+token into brain.log in CLEAR TEXT. The process now serving started
+2026-09-06T06:14:10Z ('brain: serving /robot and /v1/realtime on ...',
+brain.log:223); every /v1/realtime handshake since is logged by uvicorn's
+*error* logger with the query carrier intact. Counted just now, without
+printing any value:
+    grep -c 'realtime?token=' brain.log       -> 36
+    grep -c 'token=<masked>'  brain.log       ->  0
+The masking code itself is fine: brain.app.mask_secrets, called by hand on
+a synthetic copy of one of those lines, returns '...?token=<masked>'. So it
+is INSTALLATION, not the regex. brain/src/brain/app.py was modified at
+08:28:58Z today by another agent, after this process started, so this
+record cannot say whether the running process predates the fix or the fix
+does not survive uvicorn's dictConfig -- and it must not: app.py is not
+this agent's file to edit. THE PHASE 2 RESTART IS THE TEST. That is why
+PHASE2.md orders the scrub BEFORE the restart and the by-value grep AFTER
+it: 36 clear-text lines have to go, and none may come back.
+
+FINDING 2. /robot cannot leak the same way, and did not. The Pi sends the
+credential on ONE carrier, 'Authorization: Bearer', never the query string
+(brain_bridge.py:107-114), and uvicorn logs the request line, not headers.
+Every /robot line in the log above is a bare 'WebSocket /robot' [accepted].
+
+FINDING 3. The 08:30:58Z connect/disconnect pair from 10.0.0.42:48650 in
+4d is THIS AGENT: bench/10/partB/bare_connect_probe.py, run once against
+the still-open brain to prove the probe works before phase 2 needs it. It
+printed '101 Switching Protocols' and 'no close frame' -- correct for a
+brain holding BRAIN_TOKEN="", and the baseline the phase-2 run is
+compared against.
+
+FINDING 4. The deploy is a no-op on everything but the token. The masked
+diff has exactly one line; REACHYD_URL, CORTEX_WS_URL and
+AMBIENT_AUDIO_ENABLED were all reported 'already correct', and
+CORTEX_AUTH_TOKEN was carried through the merge untouched (len 43 on the
+robot before and after).
+
+=== 6. This file holds no token value ===
+checked by VALUE, read from the env files, never printed:
+  bench/10/partB/01-deploy-token.txt: CLEAN
+  bench/10/partB/PHASE2.md: CLEAN
+  bench/10/partB/bare_connect_probe.py: CLEAN
+  body/env/overrides.env: CLEAN
+
+=== 7. make lint / make test at the end of phase 1  (2026-09-06T08:51:13Z) ===
+$ uv run ruff check .                                -> All checks passed!
+$ uv run pytest --ignore=tests/test_turn_marks.py    -> 399 passed in 16.60s
+$ uv run pytest tests/deploy tests/contract/test_body_protocol_v1.py
+                                                     ->  82 passed in  0.64s
+$ uv run pytest tests/test_turn_marks.py             -> HANGS (killed at 45 s,
+                                                        and at 60 s, alone and
+                                                        in the suite)
+
+The hang is not this agent's. tests/test_turn_marks.py imports
+brain.gateway_voice; that package's session.py was written 08:34:52Z by the
+A2 agent, 21 minutes after the test file was last touched (08:13:48Z), and
+brain/src/brain/body/server.py is not in its import graph beyond Hub and
+frames. Recorded, not fixed: that file is not this agent's to edit.
+PHASE2.md step 0 makes 'make lint && make test' a precondition of the brain
+restart, because the restart loads whatever is on disk.

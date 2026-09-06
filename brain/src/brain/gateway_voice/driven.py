@@ -1,0 +1,269 @@
+"""Driven speech: the gateway speaks a run the *Pi* submitted (contract v1.1).
+
+Task 10 Part C.2, as Ryan amended it on 2026-09-06: "the robot does not
+orchestrate TTS chunking; the GX10 does". The Pi keeps submitting the turn
+over `/robot` -- nothing about the body protocol changes -- and, when a reply
+starts, opens its per-reply TTS socket and sends **one** `tts` request with no
+text and `driven: true`. From there the gateway owns the reply: it cuts it, it
+synthesises it, it streams it, and it ends it.
+
+**Two modes, two names, one letter apart.** `drive` (`?drive=1`,
+`BRAIN_VOICE_DRIVE_TURNS`) means *the gateway submits the turn*: the socket's
+own `final` becomes a `chat.send` and the same socket speaks the reply. That
+is the single-socket topology body protocol v2 will make the only one, and it
+is unchanged by this module. `driven` means *the gateway speaks a run someone
+else submitted*: the socket carries no microphone and no turn, only the
+attachment. The deployed topology (contract 2.3) uses `driven`; the Part C
+smoke and the tests use both.
+
+**Why a per-session observer and not a hub client per driven socket.** The
+driven socket is opened *when the reply starts*, which races the reply: the
+Pi has to see `user_message_ack` on `/robot`, dial a WebSocket, and send the
+request, while Tier A is already decoding. A hub client registered at that
+moment sees only what is broadcast after it, so a fast reply would lose its
+opening words -- exactly the words the whole task exists to get out early.
+`RunObserver` is registered for the *session* as long as any voice socket is
+open, so the run's text is already accumulating when the driven socket
+arrives; the socket is then handed "the current unspoken text" and every
+later delta. `consumed` is the observer's, not the socket's, so a socket that
+attaches after a barge-in cancelled the previous one picks up where the
+speaking stopped rather than repeating it.
+
+The observer never writes to the hub and registers as kind `"voice"`, whose
+overflow is drop-and-count: only a `"robot"` client may abort a run that way
+(`body/hub.py:137-143`).
+
+**It also holds the session's `SpeechProgress`** (task 10 Part D,
+`brain/turn/pacing.py`). That hook belongs to the *session*, not to a socket,
+for exactly the reason the observer does: the Pi opens a socket per reply, so
+a per-socket hook is attached after the run it should have paced has already
+started and is detached again before the next turn -- which is why `paced`
+never engaged on the deployed topology. The observer is up from the first
+voice socket on the session to the last, so the hook is too; it is reset at
+every `user_message_ack` (one turn, one buffer) and fed by whichever socket is
+currently speaking, which `claim` / `release` records: last speaker wins, so a
+driven socket that attaches takes the accounting over from a `drive=1` socket
+that had it.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+from typing import Any, Protocol
+
+log = logging.getLogger(__name__)
+
+__all__ = ["RunObserver", "RunObservers", "SpeechSink"]
+
+
+class SpeechSink(Protocol):
+    """What a driven socket offers the observer. Both are awaited in order."""
+
+    async def on_run_text(self, text: str) -> None:
+        """More of the reply. The first call may carry several deltas at once
+        (the unspoken text at attach); the cutter does not care."""
+        ...
+
+    async def on_run_end(self, state: str) -> None:
+        """The run's one terminal frame (`run_state`), by its wire name."""
+        ...
+
+
+class RunObserver:
+    """One hub subscription per session; the current run's text, as it lands.
+
+    Not a general run mirror: it keeps only what a speaker needs -- the run
+    id, the text so far, how much of it has been handed to a speaker, and the
+    terminal state once it arrives.
+    """
+
+    def __init__(self, hub: Any, session_id: str) -> None:
+        self.hub = hub
+        self.session_id = session_id
+        self.run_id: str | None = None
+        self.text = ""
+        #: Characters already handed to some sink. The attach point.
+        self.consumed = 0
+        #: The run's terminal state, or None while it is still streaming.
+        self.done: str | None = None
+        self.refs = 0
+        #: Task 10 Part D: the session's unspoken-text buffer, attached to
+        #: `pacing.PROGRESS` for as long as this observer lives.
+        self.progress: Any = None
+        #: The socket currently speaking this session's replies, or None. Only
+        #: it feeds `progress` (`session.py:_progress_if_speaker`).
+        self.speaker: Any = None
+        self._client: Any = None
+        self._pump: asyncio.Task[None] | None = None
+        self._sinks: list[SpeechSink] = []
+
+    # ------------------------------------------------------------ lifecycle
+
+    def start(self) -> None:
+        if self._client is not None:
+            return
+        self._client = self.hub.register(self.session_id, "voice")
+        # Task 10 Part D: `brain.turn` pulls in the run engine, which is this
+        # gateway's peer and not its dependency, so the import is here rather
+        # than at the module top -- the same rule `session.py` follows.
+        from ..turn.pacing import PROGRESS, SpeechProgress
+
+        self.progress = PROGRESS.attach(self.session_id, SpeechProgress())
+        self._pump = asyncio.get_running_loop().create_task(
+            self._run(), name=f"voice:observer:{self.session_id}"
+        )
+
+    async def aclose(self) -> None:
+        self._sinks.clear()
+        self.speaker = None
+        if self.progress is not None:
+            from ..turn.pacing import PROGRESS
+
+            PROGRESS.detach(self.session_id, self.progress)
+            self.progress = None
+        if self._client is not None and self.hub is not None:
+            self.hub.unregister(self._client)
+            self._client = None
+        if self._pump is not None:
+            self._pump.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await self._pump
+            self._pump = None
+
+    # -------------------------------------------------------------- sinks
+
+    async def attach(self, sink: SpeechSink) -> None:
+        """Bind a driven socket. It gets the unspoken text at once.
+
+        A run that already finished is handed its tail and its terminal in one
+        go, so a socket that arrives late still speaks the reply and still
+        ends it -- the Pi is waiting for exactly one `audio.end`.
+        """
+        self._sinks.append(sink)
+        if self.run_id is None:
+            return
+        tail = self.text[self.consumed :]
+        if self.done is not None and not tail:
+            # The last run is over and every word of it was spoken by somebody
+            # else. Handing this socket that run's terminal would end it before
+            # it said anything; it waits for the next run instead, which is
+            # what "the session's current *or next* run" means.
+            return
+        self.consumed = len(self.text)
+        if tail:
+            await sink.on_run_text(tail)
+        if self.done is not None:
+            await sink.on_run_end(self.done)
+
+    def detach(self, sink: SpeechSink) -> None:
+        if sink in self._sinks:
+            self._sinks.remove(sink)
+
+    # ---------------------------------------------------------- the speaker
+
+    def claim(self, sink: Any) -> None:
+        """This socket is now the session's speaker (last speaker wins).
+
+        The driven socket the Pi opens for a reply takes the accounting from
+        whatever held it -- a `drive=1` socket, or the driven socket of the
+        previous reply -- so `note_emitted` / `note_spoken` are fed by the one
+        socket whose PCM is actually going out.
+        """
+        self.speaker = sink
+
+    def release(self, sink: Any) -> None:
+        """Give the accounting up, if this socket still holds it.
+
+        A stale release is a no-op, so a socket that was replaced cannot
+        unhook the socket that replaced it. With no speaker the hook is fed by
+        any socket that speaks, which is what a lone `drive=1` socket is.
+        """
+        if self.speaker is sink:
+            self.speaker = None
+
+    # ------------------------------------------------------------- the pump
+
+    async def _run(self) -> None:
+        client = self._client
+        while True:
+            frame = await client.get()
+            if not isinstance(frame, dict):
+                return  # the hub's close sentinel
+            try:
+                await self.on_frame(frame)
+            except Exception:  # noqa: BLE001 - a bad frame never stops the pump
+                log.exception("voice: observing a %s frame failed", frame.get("type"))
+
+    async def on_frame(self, frame: dict[str, Any]) -> None:
+        """The three frames of a run that speech cares about (body contract 4)."""
+        kind = frame.get("type")
+        if kind == "user_message_ack":
+            run_id = frame.get("run_id")
+            if run_id:  # null exactly when a gate dropped the turn
+                self._begin(str(run_id))
+            return
+        run_id = frame.get("run_id")
+        if not run_id or run_id != self.run_id:
+            return
+        if kind == "assistant_delta":
+            text = str(frame.get("text") or "")
+            if not text:
+                return
+            self.text += text
+            if self._sinks:
+                self.consumed = len(self.text)
+                for sink in list(self._sinks):
+                    await sink.on_run_text(text)
+        elif kind == "run_state":
+            self.done = str(frame.get("state") or "")
+            for sink in list(self._sinks):
+                await sink.on_run_end(self.done)
+
+    def _begin(self, run_id: str) -> None:
+        if self.progress is not None:
+            # One turn, one buffer (task 10 Part D). Resetting here rather
+            # than only at the speaker's attach is what keeps a reply that is
+            # never spoken -- a socket that fails to attach, a barge-in that
+            # cancelled the last one -- from leaving a full buffer behind for
+            # the next turn's paced decode to wait on forever.
+            self.progress.reset()
+        self.run_id = run_id
+        self.text = ""
+        self.consumed = 0
+        self.done = None
+
+
+class RunObservers:
+    """One observer per session, reference-counted by open voice sockets.
+
+    `mount_voice` owns the registry; `VoiceSession.start` acquires and
+    `aclose` releases. The microphone socket is long-lived, so in service the
+    observer is up from the robot's connect and every driven socket that
+    follows finds the run already being watched.
+    """
+
+    def __init__(self, hub: Any) -> None:
+        self.hub = hub
+        self._by_session: dict[str, RunObserver] = {}
+
+    def acquire(self, session_id: str) -> RunObserver | None:
+        if self.hub is None:
+            return None
+        observer = self._by_session.get(session_id)
+        if observer is None:
+            observer = RunObserver(self.hub, session_id)
+            self._by_session[session_id] = observer
+            observer.start()
+        observer.refs += 1
+        return observer
+
+    async def release(self, observer: RunObserver | None) -> None:
+        if observer is None:
+            return
+        observer.refs -= 1
+        if observer.refs > 0:
+            return
+        self._by_session.pop(observer.session_id, None)
+        await observer.aclose()

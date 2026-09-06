@@ -57,7 +57,9 @@ log = logging.getLogger(__name__)
 
 __all__ = [
     "CLAUSE_MARKS",
+    "FIRST_CLAUSE_MARKS",
     "FIRST_CUT_MAX_CHARS",
+    "FIRST_CUT_MIN_WORDS",
     "LATER_CUT_MAX_CHARS",
     "PAUSE_CLAUSE_MS",
     "PAUSE_SENTENCE_MS",
@@ -86,6 +88,20 @@ CLAUSE_MARKS = ",;:"
 #: "the gateway cuts on the first clause boundary, not the first sentence".
 FIRST_CUT_MAX_CHARS = 70
 LATER_CUT_MAX_CHARS = 200
+
+#: Task 10 Part C.2 as amended (`docs/tasks/10-...md:84-85`): the gateway cuts
+#: "at the first clause boundary (comma, semicolon, colon, dash, or a sentence
+#: end; minimum eight words)". The minimum qualifies the *clause* marks only --
+#: a sentence end is always a legal place to stop, which is why a short reply
+#: ("Sure, I can do that.") takes its first cut at the period rather than
+#: waiting for eight words that never come. Without the minimum the cutter
+#: handed TTS one word ("Sure,"), which synthesises in ~150 ms and then leaves
+#: the speaker dry while the second clause is decoded and synthesised.
+FIRST_CUT_MIN_WORDS = 8
+#: The first cut's clause marks: `CLAUSE_MARKS` plus the dashes the task names.
+#: `shape_text` rewrites a spaced dash to ", " *after* the cut, so the mark is
+#: still here when the cutter looks at it.
+FIRST_CLAUSE_MARKS = CLAUSE_MARKS + "\u2014\u2013\u2015"
 
 #: Rules 7 / `streaming_tts.py:269`, verbatim.
 _END_OK = " \t\n\r.!?,;:—–)]}\"'"
@@ -182,9 +198,11 @@ class ClauseCutter:
 
     `REWRITE-PLAN.md` 6.1: "The reply template opens with a short clause the
     gateway can hand to TTS at once, and the gateway cuts on the first clause
-    boundary, not the first sentence." After the first, the Pi's own policy
-    applies: sentence marks, with a forced cut at `LATER_CUT_MAX_CHARS`
-    falling back to a comma and then a word boundary.
+    boundary, not the first sentence." Task 10 Part C.2 adds the floor: the
+    first clause mark counts only after `FIRST_CUT_MIN_WORDS` words, and a
+    sentence end always counts. After the first, the Pi's own policy applies:
+    sentence marks, with a forced cut at `LATER_CUT_MAX_CHARS` falling back to
+    a comma and then a word boundary.
     """
 
     def __init__(
@@ -192,9 +210,11 @@ class ClauseCutter:
         *,
         first_max_chars: int = FIRST_CUT_MAX_CHARS,
         later_max_chars: int = LATER_CUT_MAX_CHARS,
+        first_min_words: int = FIRST_CUT_MIN_WORDS,
     ) -> None:
         self.first_max_chars = first_max_chars
         self.later_max_chars = later_max_chars
+        self.first_min_words = first_min_words
         self.buffer = ""
         self.cuts = 0
 
@@ -218,9 +238,12 @@ class ClauseCutter:
 
     def _cut(self) -> str | None:
         first = self.cuts == 0
-        marks = SENTENCE_MARKS + CLAUSE_MARKS if first else SENTENCE_MARKS
         limit = self.first_max_chars if first else self.later_max_chars
-        index = self._first_mark(self.buffer, marks)
+        index = (
+            self._first_boundary(self.buffer)
+            if first
+            else self._first_mark(self.buffer, SENTENCE_MARKS)
+        )
         if index is None and len(self.buffer) >= limit:
             index = self._forced(self.buffer, limit)
         if index is None:
@@ -230,6 +253,20 @@ class ClauseCutter:
             return None
         self.cuts += 1
         return clause
+
+    def _first_boundary(self, text: str) -> int | None:
+        """The first cut: a sentence end anywhere, a clause mark after eight
+        words. `FIRST_CUT_MIN_WORDS` has the reason."""
+        for i, ch in enumerate(text):
+            if ch not in SENTENCE_MARKS and ch not in FIRST_CLAUSE_MARKS:
+                continue
+            if i + 1 < len(text) and not text[i + 1].isspace():
+                continue  # "1.5", "e.g." -- the same guard as `_first_mark`
+            if ch in SENTENCE_MARKS:
+                return i
+            if len(text[:i].split()) >= self.first_min_words:
+                return i
+        return None
 
     @staticmethod
     def _first_mark(text: str, marks: str) -> int | None:

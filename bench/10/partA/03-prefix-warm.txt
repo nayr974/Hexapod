@@ -1,0 +1,146 @@
+Task 10 Part A.3: the prefix warm at brain start, and what it costs.
+
+gx10-1 (DGX OS, Ubuntu 24.04 arm64, NVIDIA GB10), 2026-09-06, 08:14-08:16 UTC.
+kernel 6.17.0-1032-nvidia, driver 580.173.02, vLLM 0.28.0 (Tier A on :8000),
+brain 0.0.0 from this working tree. brain.service was not touched: every run
+below is a second brain on 127.0.0.1:8095 with its own store, no store socket
+and the voice gateway off.
+
+Why: task 09 finding 11, "a cold prefix costs 6.6 s on the first turn after a
+brain restart -- `cached 0` on turn 1 against `cached 14112` on every turn
+after it. Any brief that restarts the brain in front of a user should warm the
+prefix first." The brain now spends that turn on itself.
+
+What it does (`brain/src/brain/app.py`, `Brain.warm_prefix`): after the
+startup alignment, one synthetic turn built by the assembler itself -- so the
+text Tier A caches is the aligned prefix a real turn will send -- user text
+"Say ok.", `max_tokens` 8, priority 0, thinking off, tier a, tags
+`{"consumer": "warm"}`. Straight at the gateway: no run, no session, no
+`turns` row, no frame to the robot. The gateway's own ledger row is the trace.
+It is spawned on the ASGI lifespan's startup, so the listener is already up
+while it runs and `/health` answers 200 with `status: "warming"` throughout;
+`status` becomes `"ok"` when the warm turn ends. HTTP 200 either way, because
+both `ExecStartPre` barriers in `deploy/brain.service` and everything else on
+this box is a bare `curl -sf .../health` -- a 503 would turn a warm-up into a
+start failure. A tier that is down does not hold the brain unready: the
+failure is logged, `ready` is set, and the next real turn pays what task 09
+measured. The knob is `BRAIN_PREFIX_WARM` (default on; `0`/`false`/`off` to
+disable), and `BRAIN_PREFIX_WARM_MAX_TOKENS` (default 8).
+
+--------------------------------------------------------------------------
+1. `/health` during the warm
+--------------------------------------------------------------------------
+
+Polled at 2.3 Hz from a single t0, one run, on a prefix Tier A has not seen
+(section 3 explains why that is needed on this box):
+
+ +0.418 s  {"status": "warming", "prefix_warm": null, "prefix_tokens": 14400}
+ +0.861 s  {"status": "warming", "prefix_warm": null, "prefix_tokens": 14400}
+ +1.304 s  {"status": "warming", "prefix_warm": null, "prefix_tokens": 14400}
+ +1.744 s  {"status": "warming", "prefix_warm": null, "prefix_tokens": 14400}
+ +2.173 s  {"status": "warming", "prefix_warm": null, "prefix_tokens": 14400}
+ +2.604 s  {"status": "warming", "prefix_warm": null, "prefix_tokens": 14400}
+ +3.037 s  {"status": "warming", "prefix_warm": null, "prefix_tokens": 14400}
+ +3.478 s  {"status": "warming", "prefix_warm": null, "prefix_tokens": 14400}
+ +3.917 s  {"status": "warming", "prefix_warm": null, "prefix_tokens": 14400}
+ +4.361 s  {"status": "warming", "prefix_warm": null, "prefix_tokens": 14400}
+ +4.799 s  {"status": "ok", "prefix_warm": {"ran": true, "ok": true, "max_tokens": 8, "prompt_tokens": 14438, "cached_tokens": 6272, "completion_tokens": 8, "ms": 4371}, "prefix_tokens": 14400}
+
+  brain.log: context: prefix warm 4371 ms (prompt 14438, cached 6272, 8 completion token(s))
+
+--------------------------------------------------------------------------
+2. Startup to ready, with and without the warm: three runs each
+--------------------------------------------------------------------------
+
+    bash bench/10/partA/warm_cold_start.sh 3
+
+/health polled at 20 Hz from a t0 taken the instant before `uv run brain`
+execs. "first 200" is the first answered probe (the listener is up); "status:
+ok" is the first probe that reports ready.
+
+# task 10 Part A.3, gx10-1, 2026-09-06T08:14:23Z
+# uv run brain on 127.0.0.1:8095, own store, voice off; /health polled at 20 Hz from t0
+
+BRAIN_PREFIX_WARM=1  first 200   0.380 s  status:ok   0.711 s  warm turn 326 ms
+BRAIN_PREFIX_WARM=1  first 200   0.379 s  status:ok   0.640 s  warm turn 322 ms
+BRAIN_PREFIX_WARM=1  first 200   0.358 s  status:ok   0.682 s  warm turn 327 ms
+
+BRAIN_PREFIX_WARM=0  first 200   0.366 s  status:ok   0.367 s  warm turn - ms
+BRAIN_PREFIX_WARM=0  first 200   0.373 s  status:ok   0.374 s  warm turn - ms
+BRAIN_PREFIX_WARM=0  first 200   0.363 s  status:ok   0.364 s  warm turn - ms
+
+                 first 200        status: ok       warm turn
+  warm on        0.358-0.380 s    0.640-0.711 s    322-327 ms
+  warm off       0.363-0.373 s    0.364-0.374 s    --
+  median delta   +0.007 s         +0.308 s
+
+So on this box, with Tier A's prefix cache already holding this prefix, the
+warm adds **about 0.31 s to cold start** (0.68 s to ready against 0.37 s), and
+nothing at all to the time the socket starts accepting.
+
+--------------------------------------------------------------------------
+3. The number that matters: the same measurement on a COLD prefix cache
+--------------------------------------------------------------------------
+
+The runs above understate the cost, and they say so: brain.service is running
+on this box with the same `prompts/`, so Tier A's prefix cache already holds
+this prefix and the dev brain's warm turn hit it -- `cached 14112` on the
+first request of a fresh process. That is the ordinary case for a brain
+restart on a live box, and 0.31 s is the honest cost of the warm there.
+
+The case the warm exists for is the cache being cold: a Tier A restart, an
+eviction, or an edited `prompts/`. Evicting Tier A's cache would have
+disturbed the running brain, so each run below gets its own prompts root --
+`prompts/` copied with a unique marker line appended to `AGENTS.md`, so the
+text is one Tier A has never seen -- which is the same cache miss without
+touching anything else:
+
+    bash bench/10/partA/warm_cold_cache.sh 2
+
+# task 10 Part A.3 (cold prefix cache), gx10-1, 2026-09-06T08:14:49Z
+# one unique prompts root per run; /health polled at 20 Hz from t0
+
+cold prefix  status:ok   4.427 s  prefix warm 4037 ms (prompt 14438, cached 6272, 2 completion token(s))
+cold prefix  status:ok   4.370 s  prefix warm 4034 ms (prompt 14438, cached 6272, 2 completion token(s))
+
+  cold prefix cache: warm turn 4.03-4.04 s, ready at 4.37-4.43 s.
+
+(`cached 6272` rather than 0 because the marker is appended to `AGENTS.md`,
+which sits early in the prefix: the blocks above the marker still match the
+running brain's. The 8,000-odd tokens below it are prefilled for real, which
+is what the 4 s buys.)
+
+So the warm costs 0.31 s when the cache is warm and about 4.0 s when it is
+cold -- and in the cold case those 4 s are not new work, they are task 09's
+6.6 s first turn, moved off the person and onto the start-up. The brain is
+`warming` for exactly as long as it is doing it, and every ExecStartPre in
+`deploy/brain.service` still passes on the first probe.
+
+--------------------------------------------------------------------------
+4. The ledger row the warm writes
+--------------------------------------------------------------------------
+
+From bench/10/partA/dev.sqlite, the same process as Part A.1 (row 1):
+
+  {"method": "stream_turn", "tier": "a", "priority": 0, "deadline_s": 120.0,
+   "ttft_ms": 240.945, "total_ms": 416.947, "prompt_tokens": 14438,
+   "cached_tokens": 14112, "completion_tokens": 3, "finish_reason": "stop",
+   "error": null, "tags": {"consumer": "warm"}}
+
+`consumer=warm` is how a warm turn is told from a real one in the ledger, so
+"what did the brain do before it was ready" is a SQL query.
+
+--------------------------------------------------------------------------
+5. Knob and tests
+--------------------------------------------------------------------------
+
+  BRAIN_PREFIX_WARM=0            no warm turn; `/health` is `ok` on the first
+                                 probe (this is the setting for tests)
+  BRAIN_PREFIX_WARM_MAX_TOKENS   default 8
+
+  tests/test_prefix_warm.py::
+    test_the_knob_defaults_on_and_zero_turns_it_off
+    test_health_says_warming_until_the_warm_turn_finishes
+    test_the_warm_turn_is_one_short_priority_zero_turn_on_the_prefix
+    test_a_tier_that_is_down_still_leaves_the_brain_ready
+    test_the_knob_off_means_ready_from_the_first_health_probe

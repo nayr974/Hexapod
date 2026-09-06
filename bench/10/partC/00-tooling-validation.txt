@@ -1,0 +1,182 @@
+Task 10 Parts C.3 / D: offline validation of the measurement tooling.
+No measurement was run; nothing here touched the robot or the live gateway.
+Host: gx10-1   2026-09-06T09:27:46Z
+python Python 3.12.14  websockets 17.1
+
+==============================================================================
+$ uv run python bench/10/mic_feed.py --dry-run
+==============================================================================
+THE TEN INPUTS
+  source: /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv
+  pick:   read from /home/ryan/Repos/Hexapod/bench/10/inputs.tsv
+  filter: 2.0-6.0s, seed 20260906, count 10
+
+   #  id                      sec  wav   reference
+   1  5639-40744-0009       2.375  ok    MOTHER DEAR FATHER DO YOU HEAR ME
+   2  4970-29095-0034       5.810  ok    WHY SHOULD I RUST AND BE STUPID AND SIT IN INACTION 
+   3  6829-68769-0028       3.290  ok    HE IS SUPPOSED TO SIGN ALL THE CHECKS OF THE CONCERN
+   4  8455-210777-0029      3.085  ok    THINKING OF ALL THIS I WENT TO SLEEP
+   5  1580-141083-0008      4.305  ok    THE PROOF WAS IN THREE LONG SLIPS I HAD LEFT THEM AL
+   6  121-127105-0032       3.170  ok    YES BUT THAT'S JUST THE BEAUTY OF HER PASSION
+   7  8455-210777-0054      2.520  ok    THE LETTER RAN AS FOLLOWS
+   8  7021-85628-0005       5.015  ok    SEEING THAT I AM SO FINE I MAY AS WELL GO AND VISIT 
+   9  4446-2273-0001        4.660  ok    THEY ASKED HIM TO COME TO SEE THEM IN CHELSEA AND TH
+  10  1089-134686-0037      5.210  ok    IN THE SILENCE THEIR DARK FIRE KINDLED THE DUSK INTO
+
+  10 utterances, 39.44 s of speech, 10.0 s of trailing silence
+
+THE CONNECTION PLAN
+  url:            ws://127.0.0.1:18800/v1/realtime?session=reachy&drive=1
+  auth:           Authorization: Bearer  (token found in ~/.config/hexapod/brain.env)
+  up-path:        PCM16 mono 16000 Hz, 80 ms chunks, real time
+  sockets:        one, all 10 utterances, silence between them
+  turn end:       1.00 s of silence (VAD hold is 0.35 s in service)
+  gap:            fixed 8.0 s
+  turn done when: a gateway turn_marks row with a run id lands in
+                  /home/ryan/.local/share/hexapod/hexapod.db (poll 0.25 s, bound 180 s)
+  store:          present
+
+WHAT THE GATEWAY WILL DO WITH drive=1
+  - session.py:_emit_final -> submit_turn: this socket's final becomes the turn
+  - driven.py:RunObserver begins on any user_message_ack for the session, so
+    the Pi's driven TTS socket speaks the reply whoever submitted it
+  - the same socket ALSO speaks the reply (it registers a hub client and
+    cuts the deltas), so the harness receives audio.start/PCM/audio.end
+    frames: the reply is synthesised TWICE per turn. See --close-at-final.
+
+OUTPUTS
+  bench/10/partC/c3/feed.jsonl
+  bench/10/partC/c3/run_ids.txt
+  bench/10/partC/c3/inputs.tsv
+  bench/10/partC/c3/store-snapshot.sqlite
+  bench/10/partC/c3/chain.json
+  bench/10/partC/c3/chain.txt
+  bench/10/partC/c3/measure.md
+  bench/10/partC/c3/summary.json
+
+==============================================================================
+$ uv run python bench/10/mic_feed.py --check-chunker .../1089-134686-0037.wav
+  (the pacing loop against a null sink: no socket, no server, no engine)
+==============================================================================
+wav:              /home/ryan/corpora/librispeech/wav/1089-134686-0037.wav
+  audio           5.210 s, 166720 bytes, 16000 Hz
+  chunks          66 of 80 ms (2560 bytes; last 320)
+  round trip      bytes rejoin to the original: yes
+  tail silence    1.00 s (13 chunks)
+  wall            6.170 s for 6.210 s of audio
+  feed overrun    -0.0398 s
+  end of speech   sent at 5.201 s (audio time 5.210 s, error -0.0095 s)
+  chunk lateness  n=1 max 0.0000 s mean 0.0000 s
+  p95 lateness    1e-06 s
+
+PASS: end of speech and every chunk within 20 ms of its audio time
+
+==============================================================================
+$ uv run python bench/10/mic_feed.py --check-chunker .../5639-40744-0009.wav
+==============================================================================
+wav:              /home/ryan/corpora/librispeech/wav/5639-40744-0009.wav
+  audio           2.375 s, 76000 bytes, 16000 Hz
+  chunks          30 of 80 ms (2560 bytes; last 1760)
+  round trip      bytes rejoin to the original: yes
+  tail silence    1.00 s (13 chunks)
+  wall            3.335 s for 3.375 s of audio
+  feed overrun    -0.0398 s
+  end of speech   sent at 2.320 s (audio time 2.375 s, error -0.0548 s)
+  chunk lateness  n=1 max 0.0000 s mean 0.0000 s
+  p95 lateness    1e-06 s
+
+FAIL: end of speech and every chunk within 20 ms of its audio time
+
+==============================================================================
+$ uv run python bench/10/pi_summary.py --parse-file bench/09/partD/pi-journal-window-raw.txt \
+      --reference bench/09/partD/06-pi-playback.txt
+  (the parser re-derives task 09's nine recorded ws-speak summary rows,
+   every field plus the BST->UTC end time, out of the raw journal window)
+==============================================================================
+run             result  detail
+r0941a4448c2e   ok      wall=16.44s underruns=0 behind=1946ms chunks=114 spoken=136 end=07:14:56.280Z
+rb3456e21a3f8   ok      wall=10.43s underruns=0 behind=0ms chunks=0 spoken=58 end=07:14:56.285Z
+r300ba2f51430   ok      wall=8.39s underruns=0 behind=1644ms chunks=272 spoken=58 end=07:15:01.729Z
+r62452f0a90e9   ok      wall=10.46s underruns=0 behind=4179ms chunks=336 spoken=99 end=07:15:15.682Z
+r4162a735cd42   ok      wall=8.16s underruns=0 behind=3844ms chunks=298 spoken=93 end=07:15:28.418Z
+rd74e8f322329   ok      wall=15.59s underruns=0 behind=7966ms chunks=404 spoken=131 end=07:15:49.985Z
+r018ef1cd6f16   ok      wall=12.56s underruns=2 behind=3516ms chunks=146 spoken=54 end=07:16:17.956Z
+r27ae5cc1c759   ok      wall=17.74s underruns=1 behind=10114ms chunks=630 spoken=230 end=07:16:44.769Z
+r217e445e60db   ok      wall=44.42s underruns=4 behind=30189ms chunks=1618 spoken=544 end=07:17:33.279Z
+
+9/9 reference rows reproduced
+
+==============================================================================
+STUB-GATEWAY END-TO-END (no brain, no STT, no TTS, no Pi)
+  A stub /v1/realtime with the same 0.35 s VAD hold, contract frames and
+  turn_marks rows (built with the brain's own build_turn_marks_row) took
+  three of the ten inputs through the whole path:
+    Bearer header -> 80 ms real-time PCM -> partial/final/turn_end ->
+    audio.start/PCM/audio.end -> the ledger poll -> store snapshot ->
+    turn_chain.py --runs -> pi_summary.py -> measure.md
+  Both socket shapes were run: the default long-lived socket and
+  --close-at-final (a socket per utterance).
+==============================================================================
+
+--- default (one socket) --------------------------------------------------
+           end of speech      anchor             run     role      reason   chars   eos>final   final>send   send>delta   eos>tts req   eos>audio     audio    pcm s
+------------------------  ----------  --------------  -------  ----------  ------  ----------  -----------  -----------  ------------  ----------  --------  -------
+2026-09-06T09:24:25.941Z  speech_end   rstub00000004    drive   audio_end      17       0.375        0.000        0.252         1.229       2.129     0.827     0.80
+2026-09-06T09:24:26.617Z      attach   rstub00000004   driven      closed       0           -            -            -         0.602       1.603     0.777     0.80
+2026-09-06T09:24:36.946Z  speech_end   rstub00000005    drive   audio_end      17       0.370        0.000        0.251         1.222       2.124     0.821     0.80
+2026-09-06T09:24:37.617Z      attach   rstub00000005   driven      closed       0           -            -            -         0.601       1.602     0.771     0.80
+2026-09-06T09:24:45.646Z  speech_end   rstub00000006    drive   audio_end      17       0.410        0.000        0.251         1.263       2.163     0.824     0.80
+2026-09-06T09:24:46.357Z      attach   rstub00000006   driven      closed       0           -            -            -         0.602       1.603     0.774     0.80
+
+6 turn(s). Times in seconds; '-' is a mark the turn never reached.
+anchor(s): attach, speech_end
+
+span                           n       p50       p95       min       max
+eos -> final                   3     0.375     0.410     0.370     0.410
+eos -> first TTS request       6     1.222     1.263     0.601     1.263
+eos -> first audio sent        6     2.124     2.163     1.602     2.163
+first audio -> last audio      6     0.821     0.827     0.771     0.827
+
+--- feed.jsonl, first record (trimmed) ------------------------------------
+  id: 5639-40744-0009
+  duration_s: 2.375
+  feed_overrun_s: -0.0
+  final_text: stub transcript 4
+  eos_to_final_s: 0.0005
+  run_id: rstub00000004
+  socket_pcm_bytes: 38400
+  partials: [('stub trans', 0.001), ('stub transcript 4', 0.001)]
+  frames received: ['partial', 'partial', 'final', 'turn_end', 'audio.start', 'audio.end']
+
+--- measure.md: the cross-row join that matters ----------------------------
+    turn_chain.py pools the microphone row (anchored on speech_end) with
+    the driven row (anchored on ATTACH), so its own eos>audio column for a
+    driven row is measured from attach. pi_summary.py corrects it:
+## The chain, per turn (seconds from end of speech)
+
+| run | eos (UTC) | anchor | chars | eos>final | final>send | send>delta (TTFT) | eos>tts req | eos>audio | audio | pcm s | speaker |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| rstub00000004 | 09:24:25.941 | speech_end | 17 | 0.375 | 0.000 | 0.252 | 1.278 | 2.279 | 0.777 | 0.80 | driven |
+| rstub00000005 | 09:24:36.946 | speech_end | 17 | 0.370 | 0.000 | 0.251 | 1.272 | 2.273 | 0.771 | 0.80 | driven |
+| rstub00000006 | 09:24:45.646 | speech_end | 17 | 0.410 | 0.000 | 0.251 | 1.313 | 2.314 | 0.774 | 0.80 | driven |
+
+## Against task 09 (p50 / p95, nearest rank)
+
+| span | n | p50 s | p95 s | min | max | task 09 s |
+|---|---|---|---|---|---|---|
+| eos -> first TTS request | 3 | 1.278 | 1.313 | 1.272 | 1.313 | 2.07 |
+| eos -> first audio sent | 3 | 2.279 | 2.314 | 2.273 | 2.314 | 5.03 |
+| eos -> final | 3 | 0.375 | 0.410 | 0.370 | 0.410 | - |
+| send -> first delta (TTFT) | 3 | 0.251 | 0.252 | 0.251 | 0.252 | - |
+| first audio -> last audio | 3 | 0.774 | 0.777 | 0.771 | 0.777 | - |
+
+--- --close-at-final (a socket per utterance) ------------------------------
+           end of speech      anchor             run     role      reason   chars   eos>final   final>send   send>delta   eos>tts req   eos>audio     audio    pcm s
+------------------------  ----------  --------------  -------  ----------  ------  ----------  -----------  -----------  ------------  ----------  --------  -------
+2026-09-06T09:25:32.187Z  speech_end   rstub00000001    drive   audio_end      17       0.375        0.000        0.252         1.229       2.130     0.816     0.80
+2026-09-06T09:25:32.864Z      attach   rstub00000001   driven      closed       0           -            -            -         0.601       1.602     0.766     0.80
+2026-09-06T09:25:43.748Z  speech_end   rstub00000002    drive   audio_end      17       0.370        0.000        0.251         1.221       2.122     0.822     0.80
+2026-09-06T09:25:44.419Z      attach   rstub00000002   driven      closed       0           -            -            -         0.600       1.602     0.772     0.80
+2026-09-06T09:25:52.932Z  speech_end   rstub00000003    drive   audio_end      17       0.410        0.000        0.251         1.263       2.164     0.819     0.80
+2026-09-06T09:25:53.643Z      attach   rstub00000003   driven      closed       0           -            -            -         0.601       1.602     0.769     0.80
+

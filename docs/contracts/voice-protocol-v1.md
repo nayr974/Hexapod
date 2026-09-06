@@ -472,3 +472,129 @@ Server = `cortex/app/realtime.py` unless noted. Client = `robot/src/rrrobot/voic
 | `error` | S to C | emit `:411-412, 605-607`; relay `:459-462, 560-561` | `streaming_tts.py:211-212, 257-258`; `parakeet_cpp_stt.py:150-151` | STT `:264-268`; TTS `:545-547` |
 | auth / close codes | handshake | `main.py:380-406`; `:602-608` | n/a | `:67-74, 146-148, 507-508`; `robot config.py:28-29` |
 | turn-end timers | internal | `:147-153, 160-233, 245-273`; `config.py:83-149`; `vad.py:84-131`; `turn_detector.py:46-55` | | |
+
+---
+
+## 10. v1.1 additions: `driven` and play-only mode
+
+Added 2026-09-06 by task 10 Part C.2, on Ryan's direction of the same date:
+"the robot does not orchestrate TTS chunking; the GX10 does". Sections 1 to 9
+above describe v1 and are unchanged. This section is additive: **a `tts`
+request with no `driven` field behaves exactly as section 4.2 says**, and a
+client that never sends `driven` cannot tell v1.1 from v1.
+
+### 10.1 The one new field
+
+| | |
+|---|---|
+| Frame | `tts` (section 4.2) |
+| Field | `driven`: boolean, optional, default `false` |
+| Meaning of `true` | this request is **not a clause**. It attaches this socket as the speech output for the session's current or next run -- the run the client submitted somewhere else, over `/robot` on the deployed topology. |
+| Other fields | `text`, `flush` and `instructions` are ignored on a driven request. The gateway takes the text from the run and the style from the reply's own `[EMOTION:...]` cues. |
+| How many | exactly one per socket. A second driven request on the same socket is ignored (it would replay text the socket is already speaking). |
+| Which run | the session's current run if one is streaming, otherwise the next one to start. "Current" means *the text of the run that has not been spoken yet*: the gateway watches the session's runs from the moment any voice socket for that session is open, so a driven socket that attaches after the reply began still gets the words that came before it. A run that is already finished **and** already spoken is not handed over -- the socket waits for the next run rather than being ended before it said anything. |
+
+Example, the whole request as the Pi sends it:
+
+```json
+{"type":"tts","driven":true}
+```
+
+### 10.2 Play-only mode, as the client behaves
+
+Behind the robot's `TTS_DRIVEN_BY_GATEWAY=true`:
+
+1. The turn still reaches the brain as `chat.send` on `/robot`. Nothing about
+   the body protocol changes.
+2. When the reply starts, the client opens its per-reply TTS socket
+   (contract 2.3) and sends **one** `tts` request, `driven: true`, no text.
+3. It sends **no** per-sentence `tts` requests, does no clause chunking, and
+   flushes nothing.
+4. It plays every binary frame until `audio.end`, and keeps its playback
+   accounting, its filler cadence and its barge-in clobber exactly as they are.
+5. Barge-in is still the client's decision and still `tts_cancel` on this
+   socket (section 4.3).
+
+With the flag off the client is a v1 client again, which is what makes the
+rollback a flag flip.
+
+### 10.3 The frame sequence
+
+```
+  client                                  gateway
+    |  {"type":"tts","driven":true}   ->   attach to the session's run
+    |                                      cut / synthesise / stream
+    |  <- {"type":"audio.start","sample_rate":24000,"format":"pcm16"}
+    |  <- binary PCM16LE 24 kHz, 20 ms frames        (the whole reply)
+    |  <- binary ...
+    |  <- {"type":"audio.end"}              after the run's terminal frame
+```
+
+**One `audio.start` and one `audio.end` per *reply*, not per clause.** This is
+the load-bearing difference from v1 and it is forced by the client's own
+accounting: `cortex_client.py:311-314, 387-411, 535-542` ends the TTS run when
+`_ends_seen >= _frames_sent` and `send_end()` has been called, counting one
+`audio.end` per `tts` request it sent. A driven client sends exactly one `tts`
+request, so:
+
+* one pair for the whole reply balances the counters exactly, at the right
+  moment, with the client's accounting **unchanged**;
+* a pair per clause would satisfy `_ends_seen >= _frames_sent` at the *first*
+  clause and truncate every reply to its opening phrase.
+
+It also means the client builds its resampler once (`cortex_client.py:531-534`
+rebuilds it on every `audio.start`), so the reply is phase-continuous rather
+than reset at each clause boundary. The gateway still frames PCM at 20 ms and
+still emits the section 2.2 trailing pause after a sentence -- as zero frames
+*inside* the one utterance, where they read as the pause they are.
+
+The cut the gateway performs, in the same one utterance:
+
+* **first cut**: the first sentence mark (`. ! ? …`), or the first clause mark
+  (`, ; :` or a dash) that falls after at least eight words; a forced cut at
+  70 characters if neither has appeared. This is `REWRITE-PLAN.md` 6.1's
+  "cut on the first clause boundary, not the first sentence" plus task 10's
+  eight-word floor, so a short reply cuts at its sentence end rather than
+  handing the engine one word.
+* **after the first**: sentence marks only, forced at 200 characters, exactly
+  the policy `clause_chunking.py` gave the Pi.
+
+### 10.4 Termination and errors
+
+| Event | Frames |
+|---|---|
+| The run reaches its terminal `run_state` and the queue drains | the reply's one `audio.end` |
+| The run produced nothing speakable (an empty reply, or text that survives the emoji strip as nothing) | a bare `audio.end` with no `audio.start` before it. The client is owed exactly one end for its one request and counts it either way (`cortex_client.py:535-542`); without it, it waits out its 3 s idle backstop |
+| `tts_cancel` from the client, or server barge-in, after audio started | one `audio.cancelled` (section 5.6) and no `audio.end`; the socket detaches from the run and speaks no more of it |
+| `tts_cancel` before any audio | nothing, as in v1 (ambiguity 9) |
+| The run terminates `aborted` or `error` | `audio.cancelled` if audio had started |
+| The TTS backend fails mid-reply | `error` `tts_backend` (with `status` on a non-200) then the reply's `audio.end`, so the client's one end is still owed and delivered. The client ends its audio stream on the `error` alone (`cortex_client.py:545-547`), so the reply stops there either way |
+| `driven: true` on a gateway that cannot speak a run it did not submit (no run watcher, or the mode disabled) | `error` `tts_unavailable`, and every later `tts` on that socket is dropped (ambiguity 8) |
+| The socket closes | nothing; the run keeps going and the client hears no more of it |
+
+No new error code: the four of section 5.8 are still the whole list.
+
+### 10.5 Compatibility
+
+* Absent or `false` `driven` is v1, byte for byte. Both modes are served by
+  the same route at the same time; a v1 socket and a driven socket can be open
+  on one session at once.
+* `additionalProperties` was already `true` on `tts`, so a v1 gateway ignores
+  `driven` -- and, receiving no text, produces no audio at all. A client must
+  therefore only set the flag against a gateway that advertises v1.1. The
+  robot's own `TTS_DRIVEN_BY_GATEWAY` and the gateway's
+  `BRAIN_VOICE_DRIVEN_SPEECH` are the two switches, and the gateway answers
+  `tts_unavailable` rather than silence when it is the one that is off.
+* Nothing about the up-path, the turn-end rules, `partial`, `final`,
+  `turn_end`, `barge_in`, the binary framing or the sample rate changes.
+
+### 10.6 Source index for this section
+
+| Item | Where |
+|---|---|
+| `driven` accepted, socket attached | `brain/src/brain/gateway_voice/session.py`, `VoiceSession.attach_driven` |
+| The per-session run watcher and the unspoken text | `brain/src/brain/gateway_voice/driven.py` |
+| One `audio.start` per reply, and why | `session.py`, `VoiceSession._begin_audio` |
+| The clause cut and the eight-word floor | `brain/src/brain/gateway_voice/tts.py`, `ClauseCutter`, `FIRST_CUT_MIN_WORDS` |
+| The client's accounting this is built around | `robot/src/rrrobot/voice/cortex_client.py:311-314, 387-411, 413-433, 531-542` |
+| Tests | `tests/contract/test_voice_protocol_v1.py`, section 7 |

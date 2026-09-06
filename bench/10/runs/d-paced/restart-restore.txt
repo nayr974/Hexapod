@@ -1,0 +1,43 @@
+# Part D: the knob restored to the winning position, and the restart that loads it
+
+$ date -u -> 2026-09-06T10:16:45Z   (before)
+
+The paced arm could not be completed (bench/10/runs/d-paced/BLOCK.md): paced
+decode deadlocked turn 3 of ten and blocked every turn behind it. Continuous is
+the mode that finishes turns, so the knob goes back to off -- which is also its
+shipped default and the value the C.3 arm was measured on.
+
+$ sed -i s/^BRAIN_DECODE_PACING=.*/BRAIN_DECODE_PACING=off/ ~/.config/hexapod/brain.env
+$ grep -n "^BRAIN_DECODE_PACING" ~/.config/hexapod/brain.env
+97:BRAIN_DECODE_PACING=off
+$ stat -c "%a %U" ~/.config/hexapod/brain.env
+600 ryan
+
+$ systemctl --user restart brain
+  restarted at 2026-09-06T10:16:45.794986275Z
+
+$ /health 200 and both robot sockets back at 2026-09-06T10:16:48Z
+{"status":"ok","prefix_warm":{"ran":true,"ok":true,"max_tokens":8,"prompt_tokens":14438,"cached_tokens":14112,"completion_tokens":2,"ms":339},"version":"0.0.0","session_id":"reachy","store":"/home/ryan/.local/share/hexapod/hexapod.db","schema_version":2,"prefix_tokens":14400,"store_socket":null,"voice":{"path":"/v1/realtime","enabled":true,"drive_turns":false,"port":18800,"stt_url":"ws://127.0.0.1:18801/v1/realtime"}}
+
+$ ss -tn | grep -E "18792|18800"
+ESTAB 0      0                                     10.0.0.42:18792            10.0.0.43:46236       
+ESTAB 0      0                                     10.0.0.42:18800            10.0.0.43:39174       
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp
+MainPID=260027
+NRestarts=0
+ActiveEnterTimestamp=Sun 2026-09-06 10:16:45 UTC
+
+$ brain log tail (token values masked by the brain's own filter)
+INFO:     Started server process [260036]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+2026-09-06 10:16:46,209 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 10:16:46,509 INFO    brain.app: context: prefix warm 339 ms (prompt 14438, cached 14112, 2 completion token(s))
+INFO:     10.0.0.43:46236 - "WebSocket /robot" [accepted]
+INFO:     connection open
+2026-09-06 10:16:46,648 INFO    brain.body.server: robot robot-71360be7 connected to session reachy
+INFO:     10.0.0.43:39174 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+INFO:     connection open
+2026-09-06 10:16:47,707 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-06 10:16:47,711 INFO    brain.gateway_voice.stt: voice: STT session 1 open on ws://127.0.0.1:18801/v1/realtime
