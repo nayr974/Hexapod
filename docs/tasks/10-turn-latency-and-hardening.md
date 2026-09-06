@@ -27,8 +27,8 @@ By the end of this task, from files in this repo:
    at brain start, per-turn marks in the ledger so the chain is a SQL query.
 2. The body socket and the robot share a token, set in one deploy, and the
    old log with the clear-text voice token is scrubbed.
-3. First audio moves earlier by the first-clause cut on the Pi and the
-   chunk-8 setting actually in service, measured.
+3. First audio moves earlier by gateway-driven speech with the first-clause
+   cut on the GX10 and the chunk-8 setting actually in service, measured.
 4. Whether decode paced to speech removes the underruns without costing
    first audio, measured against continuous decode, with a decision.
 
@@ -78,15 +78,26 @@ By the end of this task, from files in this repo:
    Apply the committed `deploy/tts-qwen3-vc/voices.json` for real (the unit
    mounts it; restart the TTS unit and read the served config back), and
    record it.
-2. **First-clause cut on the Pi.** A minimal patch to the existing Pi app's
-   streaming speak session in `~/Repos/RRRobot/robot`, on a branch named
-   `hexapod/first-clause`: send the first TTS request at the first clause
-   boundary (comma, semicolon, colon, dash, or a sentence end; minimum
-   eight words), and sentence boundaries after, matching what the plan's
-   thin body app will do. Record the diff in the results file and in
-   `bench/10/`, deploy it with the tooling, and keep the branch in the
-   RRRobot clone (do not push RRRobot; it is Ryan's repository). Rollback
-   must still work to the previous wheel.
+2. **Gateway-driven speech; the Pi plays only.** Ryan's direction on
+   2026-09-06: the robot does not orchestrate TTS chunking; the GX10 does.
+   Turn the gateway's drive mode on: the gateway cuts the run engine's
+   deltas at the first clause boundary (comma, semicolon, colon, dash, or a
+   sentence end; minimum eight words) and at sentence boundaries after,
+   synthesises, and pushes the audio. A minimal patch to the existing Pi
+   app in `~/Repos/RRRobot/robot`, on a branch named `hexapod/play-only`,
+   behind a new `.env` flag `TTS_DRIVEN_BY_GATEWAY=true`: when a reply
+   starts, the Pi opens its TTS socket and sends one `tts` request with no
+   text and `driven: true` (an addition the contract records), then plays
+   every chunk until `audio.end`; it issues no per-sentence `tts` requests
+   and keeps its playback accounting, filler cadence and barge-in clobber
+   as they are. The flag off restores today's behaviour, so rollback is a
+   flag flip plus the previous wheel. Record the diff in the results file
+   and in `bench/10/`, deploy with the tooling, keep the branch in the
+   RRRobot clone (do not push RRRobot; it is Ryan's repository), and add
+   the `driven` field and the play-only mode to
+   `docs/contracts/voice-protocol-v1.md` as a v1.1 addition. If the Pi
+   patch turns out larger than about 150 lines, stop, record why, and fall
+   back to patching the Pi's own cutter to the same clause rule.
 3. **Measure.** Ten conformance-client turns through the voice path is not
    possible without audio, so: ten spoken turns if Ryan is at the robot;
    otherwise feed ten recorded LibriSpeech utterances from task 04's
