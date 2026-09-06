@@ -261,6 +261,14 @@ Two web-only frames, `inner_voice` and `iv_proposal`, exist in the family
 and never reach the robot socket. The contract document is the source of
 truth for v1; this section is the summary.
 
+Task 09 added a security rule. During the rollback test a stale `.env`
+re-homed the robot to the old brain still running on the Mac, which
+accepted the body socket with no credential on either side, and the robot
+belonged to another brain for ninety seconds. The `.env` is the only thing
+deciding which brain owns the robot. From task 10 the brain's `/robot`
+requires a token and the robot carries the same token, set in one deploy;
+v2 adds a brain identity in the converge push that the body verifies.
+
 Version 2, for the thin body app, moves decisions to the brain. Body to
 brain: `pose` (measured head pose, timestamp), `touch`, `imu_event` (bump,
 tilt), `playback` (what has been heard so far, for echo and barge-in
@@ -422,7 +430,22 @@ Re-derive differently:
   rest was Tier A producing the first complete sentence at 7 to 10 tok/s.
   The reply template opens with a short clause the gateway can hand to TTS
   at once, and the gateway cuts on the first clause boundary, not the first
-  sentence.
+  sentence. Task 09 measured the cost of not having this on the live robot:
+  the Pi's sentence-only cutter waited 1.4 s for a first clause at 7 to 11
+  tok/s. Until the thin body app exists, the cut moves to the existing Pi
+  app by a small deployable patch (task 10).
+- The prefix is warmed at brain start. Task 09's first spoken turn after a
+  restart paid 6.6 s for a cold 14.4k prefix; every later turn paid 0.25 s.
+  The brain issues one synthetic turn on the aligned prefix before it
+  reports healthy.
+- The reply's own decode yields to its speech. Task 09 measured the live
+  chain with no ambient load at all: the TTS engine ran at 1.4 to 2.4 times
+  real time while Tier A decoded the same reply and at 0.6 to 0.9 once
+  decode stopped, and the speaker ran dry on the long replies. Decode at
+  7 to 11 tok/s outruns speech at about 3 tok/s, so the brain does not need
+  the whole reply early. Task 10 measures decode in sentence-sized bursts
+  paced to playback against continuous decode; if it holds first audio and
+  removes the underruns, it becomes the rule.
 - The inner-voice proposer is the Tier A model with a read-only tool family,
   declared in the registry. No process, no prover.
 - `deep_think` becomes a Tier A call with thinking enabled and a larger
@@ -500,6 +523,19 @@ and this box measures 1.0 s TTFT, so it is re-sized from the measured
 distribution. The 24 kHz down-path has no recorded reason and is two
 resample stages today; the rewrite picks the TTS engine's native rate and
 resamples once, on the Pi.
+
+Measured on the robot, 2026-09-06, task 09 (`docs/results/09-voice-gateway-and-robot-deploy.md`):
+end of speech to first audio out of the speaker, 5.0 s p50 on warm turns.
+The stages the gateway owns are fine: 0.40 s from end of speech to the
+final transcript, of which 0.35 s is the VAD gap; 0.01 s round trip to the
+brain; 0.25 s to Tier A's first token. The overrun is 1.4 s of the Pi waiting
+for a whole first sentence, and up to 3.7 s of TTS first-audio latency while
+Tier A decodes beside it. Skipping on the three longest replies was the TTS
+engine below real time for the same reason; the wired link and the Pi's
+playback were clean. Two more findings: NeMo-Speech.cpp has a server mode,
+which task 04 missed, and the STT unit cold-starts in 2 s; and the gateway
+must record its own per-turn marks, since every audio timing in task 09 had
+to come from the robot's journal.
 
 Re-derive: the gateway is a module inside the brain process, because it
 shares no CUDA state and the LAN hop it existed to bridge is gone. It talks
@@ -899,9 +935,12 @@ Recorded so they are not re-litigated. Each can be reopened with a reason.
     at every chunk size (first audio 5.7 to 6.4 s, 9 of 10 turns underrun),
     because Tier A's decode plus the ambient consumers already hold the GPU
     at 96 % in every second of a decode window; with no ambient load it
-    keeps up. Chunk 8 is the least bad and is what `deploy/` carries. The
-    fix is the rule in 6.1 that ambient consumers yield during a spoken
-    reply, measured next; the same weights on vLLM-Omni were twice as fast
+    keeps up. Chunk 8 is the least bad and is what `deploy/` carries. Task
+    09 on the robot, with no ambient load at all: still 1.4 to 2.4 times
+    real time while Tier A decodes the same reply and 0.6 to 0.9 after, so
+    the contention is the reply's own decode; the 6.1 rules that decode is
+    paced to speech and that ambient consumers yield are the fix, measured
+    in task 10; the same weights on vLLM-Omni were twice as fast
     per second of audio but not deterministic, and the pair would give
     speech its own GPU.
 18. No replay of the old robot. Decided by Ryan on 2026-09-05: copying the

@@ -500,6 +500,14 @@ process and the uncached token count of the interactive prompt; task 03
 measures both. On the drafter, DFlash2 tied MTP on prose and won on code by
 1.6 to 1.8x; its output quality is unmeasured.
 
+Task 09 (2026-09-06) put the robot on the new brain over the LAN and
+measured the live chain: 5.0 s from end of speech to first audio at the
+speaker, of which the GX10's own stages are 0.65 s; the rest is the Pi
+waiting for a whole first sentence (1.4 s) and the TTS engine's first audio
+while Tier A decodes beside it (up to 3.7 s). Long replies skipped because
+the TTS engine ran below real time under that decode. The wired link is
+3 ms from the robot against 88 ms over Wi-Fi.
+
 Task 03 (`docs/results/03-layout-and-prefix-levers.md`) found the layout and
 the prompt shape that meet both budgets. Floor classifier alone on the
 second process, appraiser and gist on Tier A, stable prefix padded to the

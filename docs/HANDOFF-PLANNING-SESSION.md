@@ -109,6 +109,23 @@ in short form.
   requirement), the STT and brain units, the voice gateway per the
   contract and rules, and the first spoken conversation through the new
   brain. Robot SSH access for the GX10 was set up from the planning box.
+- Task 09 is done (commit fb4be08, 2026-09-06): the robot talks through
+  the new brain. Deploy tooling from the GX10 with the robot's .env pulled
+  first, rollback tested both ways, STT and brain units, the voice gateway
+  (303 tests), nine spoken turns by Ryan. Live chain 5.0 s end of speech to
+  first audio; the GX10's stages are 0.65 s of it. Skipping on long replies
+  is the TTS engine below real time while Tier A decodes. A trailing system
+  message cost two turns. `/robot` is open on the LAN and a stale .env
+  re-homed the robot to the old brain on the Mac (10.0.0.6), which is still
+  running and also still serves the robot's wide-face detection. Ryan calls
+  it a very solid hello world; app restarts on the robot need no
+  coordination. The GX10 is on the wire at 10.0.0.42 (3 ms from the robot)
+  and Wi-Fi at 10.0.0.44 (88 ms); briefs name .42.
+- Task 10 is `docs/tasks/10-turn-latency-and-hardening.md`: the trailing
+  system message, tokens on both sides, per-turn gateway marks, the
+  rollback race, prefix warm at start, the first-clause cut on the Pi, chunk
+  8 applied for real, and the paced-decode experiment; re-measured with the
+  conformance client and, if Ryan is there, spoken turns.
 - Ryan's standing authorisation (2026-09-06): the planning session commits
   and pushes at will in this repo (CLAUDE.md, planning rules). Ryan wants
   technical decisions reported with their reasoning, not put to him;
@@ -210,6 +227,10 @@ Ryan is ordering and the Reachy powered on the desk.
   when `REACHYD_URL` and `CORTEX_WS_URL` point at the GX10. The Wi-Fi 110 ms
   outlier was intermittent: a second sample maxed at 16 ms.
 - Optional: `sudo nmcli` or the router, to run the no-network cold start.
+- The old reachyd on the Mac (10.0.0.6) is still running and accepts the
+  robot's body socket without a credential; consider stopping it once task
+  10's tokens are in place. The robot's wide-face detection still polls it
+  at 4 Hz until perception moves in Phase 4.
 - Rotate the worker's `CLAUDE_CODE_MESSAGING_TOKEN`: during task 04 it was
   written into eight log files by an `export -p` dump and scrubbed before
   commit; nothing pushed contains it (grep of tree and history on the
