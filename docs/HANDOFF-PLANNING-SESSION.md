@@ -81,6 +81,25 @@ in short form.
   dependency; the worker's first Phase 2 task is what does not depend on
   them (installing and cold-booting the four draft units, the LAN path to
   the Reachy, the code scaffold).
+- Phase 0 is delivered (commit 14d7e06, 2026-09-06): six contracts, two
+  rule documents, decision 18 (no replay of the old robot), and the plan
+  corrected from the extractions. One extraction claim was wrong and Ryan
+  caught it: the Pi's microphone stays hot during TTS playback behind the
+  firmware AEC, and barge-in is decided on the Pi from Cortex's partials.
+  Comments and dead code in RRRobot mislead; cite executing lines.
+- Task 07 is done (commit ba2165f, 2026-09-06): the three engine units are
+  installed, enabled and cold-start in 310 to 335 s in order; Tier A is at
+  0.50 with a page-cache drop before the TTS container starts; unit logs
+  moved out of `bench/`; the Reachy at 10.0.0.43 answers over Wi-Fi at
+  7 ms median with one 110 ms outlier; the rrrobot app on the Reachy was
+  not running so its endpoints are unverified; `/ws/sdk` is Pollen's SDK
+  daemon, not RRRobot's, and was deliberately not connected to; the section
+  4 skeleton, `deploy/models.lock` and a Makefile exist. The results file's
+  "Ryan's parts" item 7 (replay corpus) predates decision 18 and is void.
+- Ryan's standing authorisation (2026-09-06): the planning session commits
+  and pushes at will in this repo (CLAUDE.md, planning rules). Ryan wants
+  technical decisions reported with their reasoning, not put to him;
+  product, hardware, spend and direction are his calls.
 
 ## The worker
 
@@ -171,6 +190,10 @@ Ryan is ordering and the Reachy powered on the desk.
 - Wall-meter readings: deferred, Ryan has no meter available (2026-09-04).
   The blanks in tasks 01 and 02 stay blank until one exists.
 - Confirm by eye that the GX10 has two QSFP ports on the back panel.
+- Plug the GX10's Ethernet into the LAN (`enP7s7` has had no carrier).
+- Start the rrrobot app on the Reachy when the brain is ready to be pointed
+  at (its `REACHYD_URL` and `CORTEX_WS_URL` will need to point at the GX10).
+- Optional: `sudo nmcli` or the router, to run the no-network cold start.
 - Rotate the worker's `CLAUDE_CODE_MESSAGING_TOKEN`: during task 04 it was
   written into eight log files by an `export -p` dump and scrubbed before
   commit; nothing pushed contains it (grep of tree and history on the
