@@ -186,14 +186,25 @@ USER_LABEL = "user"
 #: placeholders and the name is not in them yet.
 DEFAULT_ROBOT_LABEL = "reachy"
 
-#: The ceiling, in whole engine blocks. 8 x 1,568 = 12,544 tokens of
-#: transcript, which with the 15,680-token prefix and the 500-token tail is a
-#: 28,724-token prompt against Tier A's `max_model_len` of 65,536
-#: (`docs/results/11-addendum.md:46`) -- half the window, so a later slice can
-#: raise it without a re-plan. At the ~150 tokens an exchange runs to that is
-#: about eighty exchanges, which is more conversation than one service day has
-#: ever held on this box. `BRAIN_HISTORY_MAX_BLOCKS`.
-DEFAULT_MAX_BLOCKS = 8
+#: The ceiling, in whole engine blocks. 4 x 1,568 = 6,272 tokens of transcript,
+#: which with the 15,680-token prefix and the 500-token tail is a 22,452-token
+#: prompt against Tier A's `max_model_len` of 65,536
+#: (`docs/results/11-addendum.md:46`). At the ~150 tokens an exchange runs to
+#: that is about forty exchanges. `BRAIN_HISTORY_MAX_BLOCKS`.
+#:
+#: **Four, not eight, and the reason is first-token time.** Task 14 Part E
+#: measured ten harness turns at each of two, four, six and eight blocks with
+#: the region full at its ceiling, against a no-history baseline
+#: (`docs/results/14-mind-slice-1.md` Part E, 2026-09-06): post-gate
+#: request-1 TTFT p50 213 ms with no history, then 1,127 / 1,619 / 2,202 /
+#: 2,331 ms at two / four / six / eight blocks. A cached block itself costs
+#: only 15-50 ms; the rest is the one block of region the append re-reads,
+#: which is paid at any ceiling. No ceiling is within 0.5 s of the no-history
+#: baseline, so the brief's bar was applied to what this knob actually
+#: controls -- cost over the cheapest region that still remembers anything,
+#: two blocks -- and four is the largest value inside it (+492 ms; +92 ms
+#: like for like).
+DEFAULT_MAX_BLOCKS = 4
 
 #: How little filler is left before the region is re-sealed a block higher.
 #: It has to clear `ALIGN_HEAD` (about 30 tokens) with room for one more turn,

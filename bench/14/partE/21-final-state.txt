@@ -1,0 +1,16 @@
+# post-pass check, 2026-09-06T22:00:56Z
+$ uv run python -c 'import brain.app'
+imports OK
+$ systemctl --user show brain -p MainPID -p ActiveState -p NRestarts -p ActiveEnterTimestamp
+MainPID=1248548
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Sun 2026-09-06 21:57:26 UTC
+$ grep '^BRAIN_HISTORY' ~/.config/hexapod/brain.env   # anchor grep only
+BRAIN_HISTORY=1
+BRAIN_HISTORY_MAX_BLOCKS=4
+$ stat -c '%a %U' -> 600 ryan, 103 lines
+$ curl -s localhost:18792/health
+status ok schema_version 7
+history: {"blocks": 4, "boundary_seq": 154, "dropped": 241, "enabled": true, "filler_words": 496, "max_blocks": 4, "pending": 0, "reseeds": 2, "scale": 1.1618, "sealed_at": 1788731877.5934098, "session": "reachy", "sessions": 1, "tokens": 5463, "turns": 219}
+others: []

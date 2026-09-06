@@ -1,0 +1,49 @@
+| arm | ceiling | cached (p50) | uncached (p50) | prompt (p50) | request-1 ttft p50 | p90 | runs.ttft p50 | cost over baseline (p50) |
+|---|---|---|---|---|---|---|---|---|
+| baseline (history off) | - | 15,680 | 222 | 15,902 | 213 ms | 220 ms | 238 ms | +0 ms |
+| ceiling 2 | 2 | 17,248 | 1,949 | 19,197 | 1,127 ms | 1,160 ms | 1,146 ms | +914 ms |
+| ceiling 4 | 4 | 19,600 | 2,732 | 22,330 | 1,619 ms | 2,320 ms | 1,632 ms | +1,406 ms |
+| ceiling 6 | 6 | 21,952 | 3,652 | 25,691 | 2,202 ms | 2,369 ms | 2,232 ms | +1,989 ms |
+| ceiling 8 | 8 | 25,088 | 3,674 | 28,762 | 2,331 ms | 2,941 ms | 2,342 ms | +2,118 ms |
+| baseline repeat (drift) | - | 15,680 | 222 | 15,902 | 215 ms | 221 ms | 231 ms | +3 ms |
+
+| arm | priming turns | priming wall s | own reseals | align ms | re-warm ms | blocks at end | dropped | single-request turns | prefix-cache hit rate |
+|---|---|---|---|---|---|---|---|---|---|
+| baseline (history off) | 3 | 4.5 | 0 | 0 | 0 | None | None | 6/10 | 97.0 % |
+| ceiling 2 | 44 | 95.1 | 2 | 491 | 3915 | 2 | 71 | 9/10 | 91.2 % |
+| ceiling 4 | 45 | 96.4 | 1 | 194 | 2083 | 4 | 51 | 9/10 | 89.4 % |
+| ceiling 6 | 56 | 135.7 | 3 | 790 | 9481 | 6 | 47 | 10/10 | 89.2 % |
+| ceiling 8 | 72 | 163.5 | 3 | 656 | 5152 | 9 | 55 | 10/10 | 85.1 % |
+| baseline repeat (drift) | 3 | 4.5 | 0 | 0 | 0 | None | None | 7/10 | 98.0 % |
+
+# the same turns grouped by their cached value, which is where the ceiling shows: within one arm the region's growth point moves and `cached` steps by a block, so an arm's ten turns can straddle two regimes and its p50 depends on the mix.
+| arm | cached | n | uncached mean | request-1 ttft median |
+|---|---|---|---|---|
+| baseline (history off) | 15,680 | 9 | 220 | 213 ms |
+| baseline repeat (drift) | 15,680 | 9 | 222 | 215 ms |
+| ceiling 8 | 15,680 | 1 | 13,829 | 8,240 ms |
+| ceiling 2 | 17,248 | 9 | 1,950 | 1,127 ms |
+| ceiling 4 | 18,816 | 5 | 3,447 | 2,019 ms |
+| ceiling 4 | 20,384 | 5 | 2,000 | 1,219 ms |
+| ceiling 6 | 21,952 | 6 | 3,693 | 2,238 ms |
+| ceiling 6 | 23,520 | 4 | 2,234 | 1,391 ms |
+| ceiling 8 | 25,088 | 9 | 3,680 | 2,330 ms |
+
+
+#   ttft_ms ~ a + b * uncached_tokens + c * cached_tokens, least squares.
+# Three fits, because one point dominates the first: the turn right after a drop-oldest reseal re-reads the WHOLE region (uncached 13,829) and is 8.2 s, which is a real event but not the steady state the ceiling question is about.
+  all points (n=57): a = 18.7 ms, b = 0.6090 ms/uncached tok, c = 0.0037 ms/cached tok, R^2 = 0.911  ->  one block cached 6 ms, one block uncached 955 ms
+  steady state (the post-drop turn dropped) (n=56): a = 501.6 ms, b = 0.7108 ms/uncached tok, c = -0.0316 ms/cached tok, R^2 = 0.843  ->  one block cached -50 ms, one block uncached 1115 ms
+  history-on arms only, steady state (n=38): a = 222.9 ms, b = 0.8161 ms/uncached tok, c = -0.0339 ms/cached tok, R^2 = 0.624  ->  one block cached -53 ms, one block uncached 1280 ms
+# The last two fits are COLLINEAR and their `c` is not to be read as a cost: inside one arm `cached` and `uncached` move in opposite directions by exactly one block as the region's growth point advances, so with the 13.8k-token point removed the regression can no longer separate the two. The cached coefficient is estimated below instead, from pairs of arms measured at the SAME uncached load, where only the cached size differs.
+
+# paired contrasts: two groups from different arms whose uncached loads agree within 400 tokens. `b` = 0.609 ms/uncached token (the all-points fit) removes the small residual uncached difference.
+| pair | Δcached | Δuncached | Δttft | ms per cached token | ms per cached block |
+|---|---|---|---|---|---|
+| ceiling 2 @17,248 -> ceiling 4 @20,384 | +3,136 | +50 | +92 ms | 0.0197 | 31 ms |
+| ceiling 2 @17,248 -> ceiling 6 @23,520 | +6,272 | +283 | +265 ms | 0.0147 | 23 ms |
+| ceiling 4 @18,816 -> ceiling 6 @21,952 | +3,136 | +245 | +220 ms | 0.0224 | 35 ms |
+| ceiling 4 @18,816 -> ceiling 8 @25,088 | +6,272 | +232 | +312 ms | 0.0272 | 43 ms |
+| ceiling 4 @20,384 -> ceiling 6 @23,520 | +3,136 | +233 | +173 ms | 0.0098 | 15 ms |
+| ceiling 6 @21,952 -> ceiling 8 @25,088 | +3,136 | -13 | +92 ms | 0.0319 | 50 ms |
+curve.csv and per-turn.csv written to /home/ryan/Repos/Hexapod/bench/14/partE

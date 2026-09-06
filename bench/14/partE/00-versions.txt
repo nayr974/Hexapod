@@ -1,0 +1,19 @@
+# task 14 Part E: versions, captured 2026-09-06T21:21:15Z
+HEAD: 4c01dc939bf7cfdf0b0fb75f654b87956db3ab90  (4c01dc9 Mind rules extracted; 6.4 corrected; task 14 brief)
+git status --porcelain:
+?? bench/14/
+kernel: Linux 6.17.0-1032-nvidia aarch64 GNU/Linux
+OS: Ubuntu 24.04.4 LTS
+driver/GPU: NVIDIA GB10, 580.173.02
+cuda: Cuda compilation tools, release 13.0, V13.0.88
+uv: uv 0.12.9 (aarch64-unknown-linux-gnu)
+python (uv): Python 3.12.14
+
+units:
+  brain: 1078906 0 active Sun 2026-09-06 19:55:29 UTC 
+  tier-a-vllm: 2306 0 active Sun 2026-09-06 05:51:50 UTC 
+  tier-b-vllm: 42210 0 active Sun 2026-09-06 05:54:53 UTC 
+  tts-qwen3-vc: 202095 0 active Sun 2026-09-06 09:10:23 UTC 
+  stt-nemo-speech: 43533 0 active Sun 2026-09-06 05:57:07 UTC 
+
+tier-a model: {"object":"list","data":[{"id":"tier-a","object":"model","created":1788729675,"owned_by":"vllm","root":"unsloth/Qwen3.8-27B-NVFP4","parent":null,"max_model_len":65536,"permission":[{"id":"modelperm-b0ebdae17eb5edb5","object":"model_permission","created":1788729675,"allow_create_engine":false,"allow_sampling":true,"allow_logprobs":true,"allow_search_indices":false,"allow_view":true,"allow_fine_tuni

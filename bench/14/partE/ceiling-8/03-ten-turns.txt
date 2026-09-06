@@ -1,0 +1,109 @@
+# bench/13/history/measure.py -- task 13 Part E
+$ date -u -> 2026-09-06T21:48:17Z
+connect ws://127.0.0.1:18792/robot?session=ceiling-8&token=<masked>
+prefix_block: 1568 (source metrics)
+prefix_tokens at start: 15680
+history at start (ceiling-8): {"blocks": 9, "boundary_seq": 154, "dropped": 55, "filler_words": 3550, "max_blocks": 8, "pending": 1, "reseeds": 3, "scale": 0.8992, "sealed_at": 1788731264.8713884, "session": "ceiling-8", "tokens": 9825, "turns": 87}
+history at start (primary): {"blocks": 8, "boundary_seq": 154, "dropped": 56, "enabled": true, "filler_words": 244, "max_blocks": 8, "pending": 0, "reseeds": 2, "scale": 1.1334, "sealed_at": 1788731162.290641, "session": "reachy", "sessions": 2, "tokens": 12136, "turns": 404}
+prefix_warm at start: {"cached_tokens": 28224, "completion_tokens": 2, "history_blocks": 9, "history_turns": 116, "max_tokens": 8, "ms": 1663, "ok": true, "prompt_tokens": 30041, "ran": true, "session": "ceiling-8", "tools": 7}
+
+--- turn 1: Good evening. My name is Ryan, and I am going to ask you ten things in a row. Please answer each one in two or three sentences.
+    reply: "[EMOTION:happy] Good evening, Ryan. Ten it is — fire away, I'm ready.\n\n[LOOK:ryan]"
+    run r49237ba4b68e prompt=29509 cached=15680 uncached=13829 ttft_ms=8257 requests=1
+      request 1: prompt=29509 cached=15680 completion=29 ttft_ms=8239.694 finish=stop
+    history(ceiling-8): turns=89 tokens=9604 blocks=8 reseeds=4 dropped=55
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 2: What is the difference between a hexapod's tripod gait and its wave gait?
+    reply: "Tripod gait: the six legs split into front and back sets of three, each set stepping alternately while the other stands — it's stable and efficient, but the legs have to be long enough for the body to clear them. Wave gait: each leg moves in sequence around the body like a wave, one at a time or in a staggered order — it's smoother and works better over uneven ground, but it's slower and harder to"
+    run r15f541e6f1fa prompt=28703 cached=25088 uncached=3615 ttft_ms=2287 requests=1
+      request 1: prompt=28703 cached=25088 completion=96 ttft_ms=2272.078 finish=stop
+    history(ceiling-8): turns=91 tokens=9652 blocks=8 reseeds=4 dropped=55
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 3: What did I just ask you?
+    reply: 'OK'
+    run rb6825a62d18d prompt=28718 cached=25088 uncached=3630 ttft_ms=2285 requests=1
+      request 1: prompt=28718 cached=25088 completion=2 ttft_ms=2275.384 finish=stop
+    history(ceiling-8): turns=93 tokens=9760 blocks=8 reseeds=4 dropped=55
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 4: Now tell me about the ripple gait, and say how it differs from the one you just described.
+    reply: "Ripple gait: each leg steps independently as a ripple passes around the body, so two or more legs are often moving at once and there's no fixed front-and-back split. That differs from the tripod you just asked about, which keeps three legs down as a single rigid set — the ripple gives you more clearance and flexibility over rough terrain, at the cost of a bit more energy and a less stable support "
+    run r5d4b54dd731c prompt=28738 cached=25088 uncached=3650 ttft_ms=2341 requests=1
+      request 1: prompt=28738 cached=25088 completion=86 ttft_ms=2325.981 finish=stop
+    history(ceiling-8): turns=95 tokens=9770 blocks=8 reseeds=4 dropped=55
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 5: I have three questions about the kitchen: is the light on, is the kettle hot, and is the window open?
+    reply: "I can't feel the light, the kettle's temperature, or whether the window is open — those aren't senses I have. I can take a look at the kitchen and answer from what's visible, though. Want me to?"
+    run r4eb89977b06a prompt=28759 cached=25088 uncached=3671 ttft_ms=2344 requests=1
+      request 1: prompt=28759 cached=25088 completion=48 ttft_ms=2329.25 finish=stop
+    history(ceiling-8): turns=97 tokens=9878 blocks=8 reseeds=4 dropped=55
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 6: And the second one?
+    reply: 'OK'
+    run rf0d2b5eac01e prompt=28759 cached=25088 uncached=3671 ttft_ms=2332 requests=1
+      request 1: prompt=28759 cached=25088 completion=2 ttft_ms=2330.876 finish=stop
+    history(ceiling-8): turns=99 tokens=9946 blocks=8 reseeds=4 dropped=55
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 7: What is my name?
+    reply: '[EMOTION:curious] Ryan, it is.'
+    run r5b49043f80b9 prompt=28765 cached=25088 uncached=3677 ttft_ms=2331 requests=1
+      request 1: prompt=28765 cached=25088 completion=13 ttft_ms=2330.388 finish=stop
+    history(ceiling-8): turns=101 tokens=9954 blocks=8 reseeds=4 dropped=55
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 8: Describe, in three sentences, what you would do if your camera went blind in the middle of a conversation.
+    reply: 'If my camera went blind mid-conversation, I\'d trust the conversation over the missing frame — keep answering from what I already know about who\'s here and what we were saying, rather than stalling to "re-establish visual." I\'d only reach for the camera tool if the answer genuinely depended on what\'s visible now and the room model was stale, since looking takes a few seconds and you wait through th'
+    run r82146eb50c26 prompt=28796 cached=25088 uncached=3708 ttft_ms=2351 requests=1
+      request 1: prompt=28796 cached=25088 completion=126 ttft_ms=2337.008 finish=stop
+    history(ceiling-8): turns=103 tokens=9965 blocks=8 reseeds=4 dropped=55
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 9: Summarise everything I have asked you so far, one short line each.
+    reply: '[EMOTION:thinking] Gait comparisons — tripod vs wave, then ripple vs the previous one. My name. What I\'d do if my camera went blind mid-conversation. And the kitchen — light, kettle, window, plus "the second one." That\'s the lot.'
+    run rc337e22d3c74 prompt=28821 cached=25088 uncached=3733 ttft_ms=2352 requests=1
+      request 1: prompt=28821 cached=25088 completion=59 ttft_ms=2339.482 finish=stop
+    history(ceiling-8): turns=105 tokens=10106 blocks=8 reseeds=4 dropped=55
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 10: Which of my questions have you not actually been able to answer, and why?
+    reply: 'The kitchen one — light, kettle, window. You asked if the light is on, if the kettle is hot, and if the window is open, and I couldn\'t answer any of it, because I have no sensors for temperature or light state. I can only see with the camera, and I didn\'t take a look at the time.\n\nThe "second one" — you followed up with "and the second one?" and I don\'t actually know which of the three you meant, '
+    run rea6f53572693 prompt=28850 cached=25088 uncached=3762 ttft_ms=2365 requests=1
+      request 1: prompt=28850 cached=25088 completion=167 ttft_ms=2351.919 finish=stop
+    history(ceiling-8): turns=107 tokens=10166 blocks=8 reseeds=4 dropped=55
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+
+| n | prompt | cached | uncached | Δcached | requests | ttft_ms | hist turns | hist tokens | blocks | reseeds |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 29509 | 15680 | 13829 |  | 1 | 8257 | 89 | 9604 | 8 | 4 |
+| 2 | 28703 | 25088 | 3615 | 9408 | 1 | 2287 | 91 | 9652 | 8 | 4 |
+| 3 | 28718 | 25088 | 3630 | 0 | 1 | 2285 | 93 | 9760 | 8 | 4 |
+| 4 | 28738 | 25088 | 3650 | 0 | 1 | 2341 | 95 | 9770 | 8 | 4 |
+| 5 | 28759 | 25088 | 3671 | 0 | 1 | 2344 | 97 | 9878 | 8 | 4 |
+| 6 | 28759 | 25088 | 3671 | 0 | 1 | 2332 | 99 | 9946 | 8 | 4 |
+| 7 | 28765 | 25088 | 3677 | 0 | 1 | 2331 | 101 | 9954 | 8 | 4 |
+| 8 | 28796 | 25088 | 3708 | 0 | 1 | 2351 | 103 | 9965 | 8 | 4 |
+| 9 | 28821 | 25088 | 3733 | 0 | 1 | 2352 | 105 | 10106 | 8 | 4 |
+| 10 | 28850 | 25088 | 3762 | 0 | 1 | 2365 | 107 | 10166 | 8 | 4 |
+
+# every Tier A request, in order. `cached` on a turn's LAST request is what the table above reports; a two-request turn's second request re-sends a prompt its own first request has just prefilled, which is where E.13.2's -1,568 came from.
+| n | # | prompt | cached | uncached | completion | ttft_ms | finish |
+|---|---|---|---|---|---|---|---|
+| 1 | 1 | 29509 | 15680 | 13829 | 29 | 8239.694 | stop |
+| 2 | 1 | 28703 | 25088 | 3615 | 96 | 2272.078 | stop |
+| 3 | 1 | 28718 | 25088 | 3630 | 2 | 2275.384 | stop |
+| 4 | 1 | 28738 | 25088 | 3650 | 86 | 2325.981 | stop |
+| 5 | 1 | 28759 | 25088 | 3671 | 48 | 2329.25 | stop |
+| 6 | 1 | 28759 | 25088 | 3671 | 2 | 2330.876 | stop |
+| 7 | 1 | 28765 | 25088 | 3677 | 13 | 2330.388 | stop |
+| 8 | 1 | 28796 | 25088 | 3708 | 126 | 2337.008 | stop |
+| 9 | 1 | 28821 | 25088 | 3733 | 59 | 2339.482 | stop |
+| 10 | 1 | 28850 | 25088 | 3762 | 167 | 2351.919 | stop |
+
+turns whose reply is doubled: none
+turns whose emitted text differs from the persisted one: none
+turns where the engine suppressed a re-say (D-E2's guard): none
+ttft_ms n=10 p50=2342.5 min=2285 max=8257
+
+steps in cached_tokens: [9408]
+every step a whole block of 1568: YES
+
+history at end (ceiling-8): {"blocks": 8, "boundary_seq": 154, "dropped": 55, "filler_words": 2051, "max_blocks": 8, "pending": 1, "reseeds": 4, "scale": 0.8589, "sealed_at": 1788731296.7861257, "session": "ceiling-8", "tokens": 10166, "turns": 107}
+/health.history (whole): {"blocks": 8, "boundary_seq": 154, "dropped": 56, "enabled": true, "filler_words": 244, "max_blocks": 8, "others": [{"blocks": 8, "boundary_seq": 154, "dropped": 55, "filler_words": 2051, "max_blocks": 8, "pending": 1, "reseeds": 4, "scale": 0.8589, "sealed_at": 1788731296.7861257, "session": "ceiling-8", "tokens": 10166, "turns": 107}], "pending": 0, "reseeds": 2, "scale": 1.1334, "sealed_at": 1788731162.290641, "session": "reachy", "sessions": 2, "tokens": 12136, "turns": 404}
+/health.history_reseed: {"align_ms": 292, "ok": true, "ran": true, "reseed": {"at": 1788731296.7861257, "blocks_after": 8, "blocks_before": 9, "dropped": 55, "event": "history_reseed", "filler_words": 2541, "prefix_tokens_after": 28224, "prefix_tokens_before": 29792, "reason": "ceiling", "scale": 0.8589, "session_id": "ceiling-8", "turns": 89}, "session": "ceiling-8", "throttled_s": 20.928, "warm": {"cached_tokens": 28224, "completion_tokens": 2, "history_blocks": 8, "history_turns": 89, "max_tokens": 8, "ms": 8323, "ok": true, "prompt_tokens": 28664, "ran": true, "session": "ceiling-8", "tools": 7}}
+rows -> /home/ryan/Repos/Hexapod/bench/14/partE/ceiling-8/03-ten-turns.json

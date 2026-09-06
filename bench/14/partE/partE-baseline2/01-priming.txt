@@ -1,0 +1,16 @@
+# bench/14/partE/prime.py -- fill the region to the ceiling
+$ date -u -> 2026-09-06T21:52:03Z
+connect ws://127.0.0.1:18792/robot?session=partE-baseline2&token=<masked>
+ceiling: 99 block(s); stop when blocks == 99 and dropped > 0
+prefix_block: 1568  prefix_tokens: 15680
+history at start (partE-baseline2): {}
+history at start (primary): {"blocks": 0, "enabled": false, "max_blocks": 8, "reseeds": 0, "sealed_at": null, "session": "reachy", "sessions": 0, "tokens": 0, "turns": 0}
+
+turn   1 wall=  0.51s ttft=400 prompt=16105 cached=15680 uncached=425 reqs=1 | region turns=None tokens=None blocks=None reseeds=None dropped=None filler=None | reply='OK'
+turn   2 wall=  0.50s ttft=401 prompt=16107 cached=15680 uncached=427 reqs=1 | region turns=None tokens=None blocks=None reseeds=None dropped=None filler=None | reply='OK'
+turn   3 wall=  0.49s ttft=393 prompt=16111 cached=15680 uncached=431 reqs=1 | region turns=None tokens=None blocks=None reseeds=None dropped=None filler=None | reply='OK'
+
+priming turns: 3, wall 4.5s, NOT FULL -- the cap was hit
+reseals during priming: 0
+history at end (partE-baseline2): {}
+rows -> /home/ryan/Repos/Hexapod/bench/14/partE/partE-baseline2/01-priming.json

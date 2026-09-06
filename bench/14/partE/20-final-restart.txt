@@ -1,0 +1,127 @@
+# BRAIN_HISTORY -> 1, BRAIN_HISTORY_MAX_BLOCKS -> 4, and the restart that loads them
+$ date -u -> 2026-09-06T21:57:26Z
+
+$ before (anchor greps only):
+BRAIN_HISTORY=0
+BRAIN_HISTORY_MAX_BLOCKS=8
+$ wc -l $ENVF -> 103 lines
+$ after (anchor greps only):
+BRAIN_HISTORY=1
+BRAIN_HISTORY_MAX_BLOCKS=4
+$ stat -c '%a %U' $ENVF -> 600 ryan
+$ wc -l $ENVF -> 103 lines
+
+$ systemctl --user show brain (before the restart)
+MainPID=1218711
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Sun 2026-09-06 21:52:01 UTC
+$ systemctl --user restart brain
+restart issued at 2026-09-06T21:57:26Z
+health answered after 1s
+status: warming  schema_version: 7
+prefix_tokens: 15680  prefix_block: 1568
+prefix_warm: {}
+history (primary): {"blocks": 9, "boundary_seq": 154, "dropped": 0, "enabled": true, "filler_words": 0, "max_blocks": 4, "pending": 0, "reseeds": 1, "scale": 1.101, "sealed_at": 1788731847.3304682, "session": "reachy", "sessions": 1, "tokens": 14466, "turns": 460}
+history others: null
+history_reseed: null
+gates: {"floor": "shadow", "presence": "shadow", "rest": "shadow", "silence_hold": true, "wake_names": ["Reggie", "Reachy"]}
+decode_pacing: {"abort": true, "hold_max_s": 4.0, "mode": "first_clause_hold", "release": "event", "request1_max_tokens": 40}
+tools: 7 ['camera', 'deep_think', 'mark_moment', 'note_curiosity', 'remember_fact', 'web_fetch', 'web_search']
+status ok after 2s
+
+$ systemctl --user show brain (after)
+MainPID=1248548
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Sun 2026-09-06 21:57:26 UTC
+$ the four engine units, which are never restarted here:
+  tier-a-vllm: 2306 active Sun 2026-09-06 05:51:50 UTC 
+  tier-b-vllm: 42210 active Sun 2026-09-06 05:54:53 UTC 
+  tts-qwen3-vc: 202095 active Sun 2026-09-06 09:10:23 UTC 
+  stt-nemo-speech: 43533 active Sun 2026-09-06 05:57:07 UTC 
+
+$ tail -n +9278 brain.log -- this start's own lines:
+INFO:     Shutting down
+2026-09-06 21:57:26,415 INFO    brain.body.server: robot robot-8d8381b9 disconnected from session reachy
+2026-09-06 21:57:26,415 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+INFO:     Waiting for application shutdown.
+2026-09-06 21:57:26,515 INFO    brain.scheduler: scheduler stopped
+2026-09-06 21:57:26,521 INFO    brain.app: brain stopped
+INFO:     Application shutdown complete.
+INFO:     Finished server process [1218736]
+2026-09-06 21:57:26,809 INFO    brain.app: store: /home/ryan/.local/share/hexapod/hexapod.db (schema version 7)
+2026-09-06 21:57:26,809 WARNING brain.app: store socket directory /run/hexapod does not exist; the socket is not started (perception is a later slice)
+2026-09-06 21:57:26,989 INFO    brain.gateway.embed: embedder: BAAI/bge-small-en-v1.5 @ 5c38ec7c loaded in 0.164 s (2 threads, CPU provider)
+2026-09-06 21:57:26,989 INFO    brain.app: embedder: BAAI/bge-small-en-v1.5 @ 5c38ec7c in process on CPU, loaded in 163 ms
+2026-09-06 21:57:26,989 INFO    brain.app: tools: registry built, loop cap 8 iteration(s), default timeout 10 s
+2026-09-06 21:57:26,989 INFO    brain.tools.registry: tools: family camera registered with 1 tool(s): camera
+2026-09-06 21:57:26,989 INFO    brain.tools.registry: tools: family deep_think registered with 1 tool(s): deep_think
+2026-09-06 21:57:26,989 INFO    brain.tools.registry: tools: family memory registered with 3 tool(s): remember_fact, mark_moment, note_curiosity
+2026-09-06 21:57:26,989 INFO    brain.tools.registry: tools: family web registered with 2 tool(s): web_fetch, web_search
+2026-09-06 21:57:26,989 INFO    brain.tools.families: tools: 4 core families registered (camera, deep_think, memory, web), 7 tool(s)
+2026-09-06 21:57:26,989 INFO    brain.app: tools: 4 core families registered (camera, deep_think, memory, web), 7 tool(s): camera, deep_think, mark_moment, note_curiosity, remember_fact, web_fetch, web_search
+2026-09-06 21:57:27,005 INFO    httpx: HTTP Request: GET http://127.0.0.1:8000/metrics "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,006 INFO    brain.app: prefix block: 1568 tokens (source metrics: http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label)
+2026-09-06 21:57:27,006 INFO    brain.app: context: daily prelude for 2026-09-06, 104 tokens from 0 memory file(s)
+2026-09-06 21:57:27,007 INFO    brain.app: context: aligning the stable prefix (11425 tokens by word budget, 7 tool(s) on the count)
+2026-09-06 21:57:27,030 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,052 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,078 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,102 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,125 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,148 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,148 INFO    brain.context.assembly: prefix alignment: 13854 -> 14112 tokens, 224 filler words, 5 token counts
+2026-09-06 21:57:27,171 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,195 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,220 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,246 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,272 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,273 INFO    brain.context.assembly: prefix alignment: 14239 -> 15680 tokens, 1407 filler words, 4 token counts
+2026-09-06 21:57:27,296 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,300 INFO    brain.context.assembly: context: 5 bootstrap files, prefix 13981 -> 15680 tokens (+1699 padding); bootstrap sealed at 14112, the prelude owns the 1568 token(s) above it
+2026-09-06 21:57:27,300 INFO    brain.app: context: prefix aligned 13981 -> 15680 tokens (+1699 padding, 10 block(s) of 1568, block size from metrics, 7 tool(s) counted)
+2026-09-06 21:57:27,300 INFO    brain.context.views: views: SELF.md and ROOM.md render to /home/ryan/.local/share/hexapod/views
+2026-09-06 21:57:27,301 INFO    brain.app: gates: presence=shadow rest=shadow floor=shadow (wake names: Reggie, Reachy), silence hold on
+2026-09-06 21:57:27,301 INFO    brain.integrations: integrations: credentials absent (/home/ryan/.config/hexapod/integrations.env does not exist) (no file): HA_URL=absent HA_TOKEN=absent ROON_CORE=absent BRIEFING_SOURCES=absent
+2026-09-06 21:57:27,301 INFO    brain.integrations.briefing: integrations: briefing with 0 source(s)
+2026-09-06 21:57:27,301 INFO    brain.app: integrations: 3 built (home_assistant, roon, briefing); probes arm on the scheduler
+2026-09-06 21:57:27,301 INFO    brain.app: turn: decode_pacing=first_clause_hold (request 1 40 tokens, abort on, hold 4.0 s max, release event)
+2026-09-06 21:57:27,307 INFO    brain.app: boot reconcile: 0 non-terminal run(s) closed as error
+2026-09-06 21:57:27,316 INFO    brain.app: voice: serving /v1/realtime (drive_turns=False, stt=ws://127.0.0.1:18801/v1/realtime, token=<masked>
+2026-09-06 21:57:27,319 INFO    brain.console: console: 15 knob(s) declared, 0 seeded now (-)
+2026-09-06 21:57:27,319 INFO    brain.console: console: serving /console/ from /home/ryan/Repos/Hexapod/console
+2026-09-06 21:57:27,319 INFO    brain.console: console: API mounted on /api (token set, 1000-event ring)
+INFO:     Uvicorn running on http://127.0.0.1:18792 (Press CTRL+C to quit)
+INFO:     Uvicorn running on http://10.0.0.44:18792 (Press CTRL+C to quit)
+INFO:     Uvicorn running on http://10.0.0.42:18792 (Press CTRL+C to quit)
+INFO:     Uvicorn running on http://127.0.0.1:18800 (Press CTRL+C to quit)
+INFO:     Uvicorn running on http://10.0.0.44:18800 (Press CTRL+C to quit)
+INFO:     Uvicorn running on http://10.0.0.42:18800 (Press CTRL+C to quit)
+2026-09-06 21:57:27,320 INFO    brain.app: brain: serving /robot and /v1/realtime on ws://127.0.0.1:18792, ws://10.0.0.44:18792, ws://10.0.0.42:18792, ws://127.0.0.1:18800, ws://10.0.0.44:18800, ws://10.0.0.42:18800
+INFO:     Started server process [1248557]
+INFO:     Waiting for application startup.
+2026-09-06 21:57:27,327 INFO    brain.scheduler: job integration_home_assistant added at runtime (armed for +2.0s)
+2026-09-06 21:57:27,327 INFO    brain.scheduler: job integration_roon added at runtime (armed for +2.5s)
+2026-09-06 21:57:27,327 INFO    brain.scheduler: job integration_briefing added at runtime (armed for +3.0s)
+2026-09-06 21:57:27,327 INFO    brain.scheduler: job briefing_fetch added at runtime (17 */3 * * *)
+2026-09-06 21:57:27,327 INFO    brain.integrations: integrations: 3 probe job(s) armed on the scheduler (integration_home_assistant, integration_roon, integration_briefing, briefing_fetch); first probe in 2.0 s, backoff 10-600 s
+2026-09-06 21:57:27,327 INFO    brain.scheduler: scheduler started: 6 job(s), tz=America/Vancouver, next {'integration_home_assistant': '2026-09-06T14:57-07:00', 'integration_roon': '2026-09-06T14:57-07:00', 'integration_briefing': '2026-09-06T14:57-07:00', 'briefing_fetch': '2026-09-06T15:17-07:00', 'boundary_0400': '2026-09-07T04:00-07:00'}
+INFO:     Application startup complete.
+2026-09-06 21:57:27,373 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,417 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+INFO:     10.0.0.43:35646 - "WebSocket /robot" [accepted]
+INFO:     connection open
+2026-09-06 21:57:27,430 INFO    brain.body.server: robot robot-cd34b484 connected to session reachy
+2026-09-06 21:57:27,460 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,503 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,546 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,589 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/tokenize "HTTP/1.1 200 OK"
+2026-09-06 21:57:27,590 INFO    brain.context.assembly: prefix alignment: 29497 -> 29792 tokens, 261 filler words, 5 token counts
+2026-09-06 21:57:27,590 INFO    brain.context.assembly: history: session reachy re-sealed (first) -- 400 turn(s), 0 block(s) -> 9, prefix 15680 -> 29792 tokens, 261 filler words
+2026-09-06 21:57:27,642 INFO    httpx: HTTP Request: POST http://127.0.0.1:8000/v1/chat/completions "HTTP/1.1 200 OK"
+2026-09-06 21:57:28,264 INFO    brain.app: context: prefix warm 936 ms for session reachy (prompt 30665, cached 29792, 2 completion token(s), 7 tool spec(s) on the request, history 460 turn(s) / 9 block(s))
+INFO:     10.0.0.43:39894 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+INFO:     connection open
+2026-09-06 21:57:28,451 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-06 21:57:28,501 INFO    brain.gateway_voice.stt: voice: STT session 1 open on ws://127.0.0.1:18801/v1/realtime

@@ -1,0 +1,116 @@
+# bench/13/history/measure.py -- task 13 Part E
+$ date -u -> 2026-09-06T21:52:08Z
+connect ws://127.0.0.1:18792/robot?session=partE-baseline2&token=<masked>
+prefix_block: 1568 (source metrics)
+prefix_tokens at start: 15680
+history at start (partE-baseline2): {}
+history at start (primary): {"blocks": 0, "enabled": false, "max_blocks": 8, "reseeds": 0, "sealed_at": null, "session": "reachy", "sessions": 0, "tokens": 0, "turns": 0}
+prefix_warm at start: {"cached_tokens": 15680, "completion_tokens": 3, "history_blocks": 0, "history_turns": 0, "max_tokens": 8, "ms": 387, "ok": true, "prompt_tokens": 15887, "ran": true, "sealed": {"ran": false, "reason": "no sealable region"}, "session": "reachy", "tools": 7}
+
+--- turn 1: Good evening. My name is Ryan, and I am going to ask you ten things in a row. Please answer each one in two or three sentences.
+    reply: "Good evening, Ryan. [EMOTION:happy] Ten things, one at a time — I'm ready whenever you are.\n\n[LOOK:ryan]"
+    run r2ed7ec0f8a76 prompt=15915 cached=15680 uncached=235 ttft_ms=232 requests=1
+      request 1: prompt=15915 cached=15680 completion=33 ttft_ms=215.444 finish=stop
+    history(partE-baseline2): turns=None tokens=None blocks=None reseeds=None dropped=None
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 2: What is the difference between a hexapod's tripod gait and its wave gait?
+    reply: 'Short version: they differ in *how many* legs touch the ground.\n\nTripod gait: the three left legs move together, then the three right legs — one "foot" set swings while the other is planted, so it\'s never more than a half-step out of sync. Smooth and stable (always three legs in contact), but a little slower because you wait for the planted side to be ready.\n\nWave (WPG, "wave gait"): all six legs '
+    run rdad2b6756211 prompt=15903 cached=15680 uncached=223 ttft_ms=221 requests=1
+      request 1: prompt=15903 cached=15680 completion=179 ttft_ms=207.335 finish=stop
+    history(partE-baseline2): turns=None tokens=None blocks=None reseeds=None dropped=None
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 3: What did I just ask you?
+    reply: "You haven't asked me anything yet — this is the start of our conversation, so there's no prior question for me to answer. What's on your mind?"
+    run r7d0d5819029a prompt=15891 cached=15680 uncached=211 ttft_ms=228 requests=1
+      request 1: prompt=15891 cached=15680 completion=34 ttft_ms=216.948 finish=stop
+    history(partE-baseline2): turns=None tokens=None blocks=None reseeds=None dropped=None
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 4: Now tell me about the ripple gait, and say how it differs from the one you just described.
+    reply: '[EMOTION:confused] I’m not sure which gait I described just now — I haven’t in this conversation yet. [thinking] If you’re comparing two walks, tell me the first one and I’ll describe the ripple gait and how it differs.'
+    run rbda40baa35df prompt=15905 cached=15680 uncached=225 ttft_ms=254 requests=1
+      request 1: prompt=15905 cached=15680 completion=56 ttft_ms=227.356 finish=stop
+    history(partE-baseline2): turns=None tokens=None blocks=None reseeds=None dropped=None
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 5: I have three questions about the kitchen: is the light on, is the kettle hot, and is the window open?
+    reply: "[EMOTION:confused] I can only answer one of those: let me check the light. Give me a sec.\n\nKitchen light's off.\n\nThe other two I can't tell you honestly — I don't feel water temperature or air, and my room view is stale enough that I can't trust it for the window. I can look again if you want to know whether the window's open, but kettle-hot I'm stuck on."
+    run rafb2b4226e7a prompt=16121 cached=15680 uncached=441 ttft_ms=241 requests=2
+      request 1: prompt=15908 cached=15680 completion=58 ttft_ms=212.252 finish=tool_calls
+      request 2: prompt=16121 cached=15680 completion=66 ttft_ms=327.844 finish=stop
+    history(partE-baseline2): turns=None tokens=None blocks=None reseeds=None dropped=None
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 6: And the second one?
+    reply: 'Let me take a look.[EMOTION:confused] I\'m not tracking "the second one." You\'ve got a laptop, a controller, and a coffee cup in front of you right now, and that\'s all I\'m seeing. Which second thing are you pointing at?'
+    run r6baf57dcbd4b prompt=16036 cached=15680 uncached=356 ttft_ms=1446 requests=2
+      request 1: prompt=15889 cached=15680 completion=14 ttft_ms=None finish=tool_calls
+      request 2: prompt=16036 cached=15680 completion=53 ttft_ms=273.79 finish=stop
+    history(partE-baseline2): turns=None tokens=None blocks=None reseeds=None dropped=None
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 7: What is my name?
+    reply: "Reachy. [EMOTION:happy]\n\nThough, if you're checking — it's a bit of a placeholder right now; my real name's still a thing for us to settle."
+    run r6bfda7a37494 prompt=15889 cached=15680 uncached=209 ttft_ms=219 requests=1
+      request 1: prompt=15889 cached=15680 completion=40 ttft_ms=218.324 finish=stop
+    history(partE-baseline2): turns=None tokens=None blocks=None reseeds=None dropped=None
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 8: Describe, in three sentences, what you would do if your camera went blind in the middle of a conversation.
+    reply: "I'd stop talking about what I can't verify and say so honestly rather than guessing at the room. I'd keep the conversation going from what you're telling me, maybe asking you to describe what you're seeing if it matters. And I'd quietly check whether the camera is actually down instead of just assuming."
+    run r75e61616f9ae prompt=15906 cached=15680 uncached=226 ttft_ms=232 requests=1
+      request 1: prompt=15906 cached=15680 completion=64 ttft_ms=219.662 finish=stop
+    history(partE-baseline2): turns=None tokens=None blocks=None reseeds=None dropped=None
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 9: Summarise everything I have asked you so far, one short line each.
+    reply: "I don't actually have a record of earlier asks from you today — this is the first thing you've said in this session, and I don't want to invent a list.\n\nWhat I *do* have on the day: the overheard scraps (kitchen light again, a delivery around two), last night's Reich record, and three days of short chats mostly about the house. But those are overheard notes and mood, not things you asked me.\n\nSo r"
+    run r447d85553e02 prompt=15900 cached=15680 uncached=220 ttft_ms=226 requests=1
+      request 1: prompt=15900 cached=15680 completion=136 ttft_ms=214.983 finish=stop
+    history(partE-baseline2): turns=None tokens=None blocks=None reseeds=None dropped=None
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+--- turn 10: Which of my questions have you not actually been able to answer, and why?
+    reply: "Let me take a real look at the day rather than guess.\n\nHonestly? I can't say I have a list of your open questions I can actually look back on — that record lives in my memory files, and I'm reading this session with what I have here, not with a searchable history. I won't invent one.\n\nWhat I can tell you is what I'm *not* able to answer, and why:\n\n- **The kitchen light** — overheard you bring it u"
+    run r5f078c3e5a4e prompt=16738 cached=15680 uncached=1058 ttft_ms=230 requests=2
+      request 1: prompt=15900 cached=15680 completion=54 ttft_ms=214.096 finish=tool_calls
+      request 2: prompt=16738 cached=15680 completion=310 ttft_ms=701.295 finish=stop
+    history(partE-baseline2): turns=None tokens=None blocks=None reseeds=None dropped=None
+    said once: True  emitted==stored: True  echo_suppressed rows: 0
+
+| n | prompt | cached | uncached | Δcached | requests | ttft_ms | hist turns | hist tokens | blocks | reseeds |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 15915 | 15680 | 235 |  | 1 | 232 | None | None | None | None |
+| 2 | 15903 | 15680 | 223 | 0 | 1 | 221 | None | None | None | None |
+| 3 | 15891 | 15680 | 211 | 0 | 1 | 228 | None | None | None | None |
+| 4 | 15905 | 15680 | 225 | 0 | 1 | 254 | None | None | None | None |
+| 5 | 16121 | 15680 | 441 | 0 | 2 | 241 | None | None | None | None |
+| 6 | 16036 | 15680 | 356 | 0 | 2 | 1446 | None | None | None | None |
+| 7 | 15889 | 15680 | 209 | 0 | 1 | 219 | None | None | None | None |
+| 8 | 15906 | 15680 | 226 | 0 | 1 | 232 | None | None | None | None |
+| 9 | 15900 | 15680 | 220 | 0 | 1 | 226 | None | None | None | None |
+| 10 | 16738 | 15680 | 1058 | 0 | 2 | 230 | None | None | None | None |
+
+# every Tier A request, in order. `cached` on a turn's LAST request is what the table above reports; a two-request turn's second request re-sends a prompt its own first request has just prefilled, which is where E.13.2's -1,568 came from.
+| n | # | prompt | cached | uncached | completion | ttft_ms | finish |
+|---|---|---|---|---|---|---|---|
+| 1 | 1 | 15915 | 15680 | 235 | 33 | 215.444 | stop |
+| 2 | 1 | 15903 | 15680 | 223 | 179 | 207.335 | stop |
+| 3 | 1 | 15891 | 15680 | 211 | 34 | 216.948 | stop |
+| 4 | 1 | 15905 | 15680 | 225 | 56 | 227.356 | stop |
+| 5 | 1 | 15908 | 15680 | 228 | 58 | 212.252 | tool_calls |
+| 5 | 2 | 16121 | 15680 | 441 | 66 | 327.844 | stop |
+| 6 | 1 | 15889 | 15680 | 209 | 14 | None | tool_calls |
+| 6 | 2 | 16036 | 15680 | 356 | 53 | 273.79 | stop |
+| 7 | 1 | 15889 | 15680 | 209 | 40 | 218.324 | stop |
+| 8 | 1 | 15906 | 15680 | 226 | 64 | 219.662 | stop |
+| 9 | 1 | 15900 | 15680 | 220 | 136 | 214.983 | stop |
+| 10 | 1 | 15900 | 15680 | 220 | 54 | 214.096 | tool_calls |
+| 10 | 2 | 16738 | 15680 | 1058 | 310 | 701.295 | stop |
+
+turns whose reply is doubled: none
+turns whose emitted text differs from the persisted one: none
+turns where the engine suppressed a re-say (D-E2's guard): none
+ttft_ms n=10 p50=231.0 min=219 max=1446
+
+NO STEP: `cached_tokens` never moved. The transcript did not cross 1568 tokens in 10 turns -- re-run with --turns 20. (This is not a failure of the rule; it is a short conversation.)
+steps in cached_tokens: -
+every step a whole block of 1568: no
+
+history at end (partE-baseline2): {}
+/health.history (whole): {"blocks": 0, "enabled": false, "max_blocks": 8, "reseeds": 0, "sealed_at": null, "session": "reachy", "sessions": 0, "tokens": 0, "turns": 0}
+/health.history_reseed: null
+rows -> /home/ryan/Repos/Hexapod/bench/14/partE/partE-baseline2/03-ten-turns.json

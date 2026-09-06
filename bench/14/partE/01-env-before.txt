@@ -1,0 +1,13 @@
+# anchor greps of the history knobs in ~/.config/hexapod/brain.env, 2026-09-06T21:21:23Z
+# no other line of the file is read or printed.
+$ stat -c '%a %U %n' -> 600 ryan /home/ryan/.config/hexapod/brain.env
+$ wc -l -> 101 lines
+$ grep -c '^BRAIN_HISTORY=' -> 0
+$ grep -c '^BRAIN_HISTORY_MAX_BLOCKS=' -> 0
+$ grep -c '^BRAIN_HISTORY_RESEAL_MIN_S=' -> 0
+$ grep -c '^BRAIN_HISTORY_ROBOT_LABEL=' -> 0
+$ grep -c '^BRAIN_DECODE_PACING=' -> 1
+# the two this task touches, verbatim if present:
+(BRAIN_HISTORY absent = default on)
+(BRAIN_HISTORY_MAX_BLOCKS absent = code default)
+BRAIN_DECODE_PACING=first_clause_hold

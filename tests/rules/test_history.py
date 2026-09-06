@@ -279,11 +279,13 @@ def test_the_ceiling_drops_the_oldest_whole_block_and_never_summarises(store):
     assert "answer 13" in system
 
 
-def test_the_ceiling_is_a_knob_and_the_default_is_eight_blocks():
+def test_the_ceiling_is_a_knob_and_the_default_is_four_blocks():
+    # Four since task 14 Part E measured first-token time against the ceiling
+    # (`docs/results/14-mind-slice-1.md` Part E, 2026-09-06); eight until then.
     from brain.app import Config
     from brain.context.history import DEFAULT_MAX_BLOCKS
 
-    assert DEFAULT_MAX_BLOCKS == 8
+    assert DEFAULT_MAX_BLOCKS == 4
     assert Config.from_env({}).history_max_blocks == DEFAULT_MAX_BLOCKS
     assert Config.from_env({"BRAIN_HISTORY_MAX_BLOCKS": "3"}).history_max_blocks == 3
     assert Config.from_env({"BRAIN_HISTORY": "0"}).history is False

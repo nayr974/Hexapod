@@ -1,0 +1,67 @@
+# bench/14/partE/prime.py -- fill the region to the ceiling
+$ date -u -> 2026-09-06T21:28:35Z
+connect ws://127.0.0.1:18792/robot?session=ceiling-2&token=<masked>
+ceiling: 2 block(s); stop when blocks == 2 and dropped > 0
+prefix_block: 1568  prefix_tokens: 15680
+history at start (ceiling-2): {}
+history at start (primary): {"blocks": 9, "boundary_seq": 154, "dropped": 0, "enabled": true, "filler_words": 0, "max_blocks": 2, "pending": 0, "reseeds": 1, "scale": 1.101, "sealed_at": 1788730112.3779442, "session": "reachy", "sessions": 1, "tokens": 14108, "turns": 430}
+
+turn   1 wall=  0.52s ttft=408 prompt=16103 cached=15680 uncached=423 reqs=1 | region turns=0 tokens=0 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn   2 wall=  0.62s ttft=519 prompt=16443 cached=15680 uncached=763 reqs=1 | region turns=2 tokens=289 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn   3 wall=  0.74s ttft=649 prompt=16672 cached=15680 uncached=992 reqs=1 | region turns=4 tokens=544 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn   4 wall=  0.87s ttft=769 prompt=16907 cached=15680 uncached=1227 reqs=1 | region turns=6 tokens=800 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn   5 wall=  0.99s ttft=891 prompt=17138 cached=15680 uncached=1458 reqs=1 | region turns=8 tokens=1055 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn   6 wall=  1.19s ttft=1090 prompt=17366 cached=15680 uncached=1686 reqs=1 | region turns=10 tokens=1304 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn   7 wall=  1.27s ttft=1175 prompt=17598 cached=15680 uncached=1918 reqs=1 | region turns=12 tokens=1560 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn   8 wall=  1.40s ttft=1290 prompt=17826 cached=15680 uncached=2146 reqs=1 | region turns=14 tokens=1812 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn   9 wall=  0.67s ttft=570 prompt=18050 cached=17248 uncached=802 reqs=1 | region turns=16 tokens=2065 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  10 wall=  0.90s ttft=798 prompt=18287 cached=17248 uncached=1039 reqs=1 | region turns=18 tokens=2320 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  11 wall=  0.89s ttft=787 prompt=18525 cached=17248 uncached=1277 reqs=1 | region turns=20 tokens=2575 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  12 wall=  1.01s ttft=916 prompt=18749 cached=17248 uncached=1501 reqs=1 | region turns=22 tokens=2824 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  13 wall=  1.25s ttft=1154 prompt=18973 cached=17248 uncached=1725 reqs=1 | region turns=24 tokens=3075 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  14 wall=  1.34s ttft=1235 prompt=19208 cached=17248 uncached=1960 reqs=1 | region turns=26 tokens=3329 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+    * reseal after turn 15: {"after_turn": 15, "align_ms": 162, "blocks_after": 2, "blocks_before": 9, "dropped": 364, "ok": true, "prefix_after": 18816, "prefix_before": 29792, "reason": "ceiling", "session": "reachy", "warm_cached": 15680, "warm_ms": 3123, "warm_prompt": 19023, "warm_session": "reachy"}
+turn  15 wall=  2.85s ttft=2727 prompt=19440 cached=17248 uncached=2192 reqs=1 | region turns=28 tokens=3585 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  16 wall=  0.71s ttft=620 prompt=19677 cached=18816 uncached=861 reqs=1 | region turns=30 tokens=3840 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  17 wall=  0.94s ttft=847 prompt=19900 cached=18816 uncached=1084 reqs=1 | region turns=32 tokens=4089 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  18 wall=  0.95s ttft=856 prompt=20136 cached=18816 uncached=1320 reqs=1 | region turns=34 tokens=4345 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  19 wall=  1.10s ttft=997 prompt=20363 cached=18816 uncached=1547 reqs=1 | region turns=36 tokens=4597 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  20 wall=  1.28s ttft=1178 prompt=20591 cached=18816 uncached=1775 reqs=1 | region turns=38 tokens=4851 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  21 wall=  1.39s ttft=1285 prompt=20826 cached=18816 uncached=2010 reqs=1 | region turns=40 tokens=5105 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  22 wall=  1.50s ttft=1400 prompt=21068 cached=18816 uncached=2252 reqs=1 | region turns=42 tokens=5360 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  23 wall=  0.77s ttft=667 prompt=21289 cached=20384 uncached=905 reqs=1 | region turns=44 tokens=5609 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  24 wall=  0.96s ttft=864 prompt=21513 cached=20384 uncached=1129 reqs=1 | region turns=46 tokens=5860 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  25 wall=  1.00s ttft=896 prompt=21748 cached=20384 uncached=1364 reqs=1 | region turns=48 tokens=6115 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  26 wall=  1.23s ttft=1130 prompt=21980 cached=20384 uncached=1596 reqs=1 | region turns=50 tokens=6371 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  27 wall=  1.33s ttft=1242 prompt=22217 cached=20384 uncached=1833 reqs=1 | region turns=52 tokens=6625 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  28 wall=  1.42s ttft=1328 prompt=22440 cached=20384 uncached=2056 reqs=1 | region turns=54 tokens=6875 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+turn  29 wall=  1.54s ttft=1445 prompt=22676 cached=20384 uncached=2292 reqs=1 | region turns=56 tokens=7131 blocks=0 reseeds=0 dropped=0 filler=0 | reply='OK'
+    * reseal after turn 30: {"after_turn": 30, "align_ms": 314, "blocks_after": 5, "blocks_before": 0, "dropped": 0, "ok": true, "prefix_after": 23520, "prefix_before": 15680, "reason": "first", "session": "ceiling-2", "warm_cached": 21952, "warm_ms": 1644, "warm_prompt": 23768, "warm_session": "ceiling-2"}
+turn  30 wall=  0.76s ttft=651 prompt=24061 cached=23520 uncached=541 reqs=1 | region turns=58 tokens=6492 blocks=5 reseeds=1 dropped=0 filler=1124 | reply='OK'
+turn  31 wall=  1.51s ttft=1413 prompt=24099 cached=21952 uncached=2147 reqs=1 | region turns=60 tokens=6714 blocks=5 reseeds=1 dropped=0 filler=934 | reply='OK'
+turn  32 wall=  1.52s ttft=1414 prompt=24143 cached=21952 uncached=2191 reqs=1 | region turns=62 tokens=6938 blocks=5 reseeds=1 dropped=0 filler=743 | reply='OK'
+turn  33 wall=  1.56s ttft=1460 prompt=24194 cached=21952 uncached=2242 reqs=1 | region turns=64 tokens=7162 blocks=5 reseeds=1 dropped=0 filler=552 | reply='OK'
+turn  34 wall=  1.56s ttft=1467 prompt=24228 cached=21952 uncached=2276 reqs=1 | region turns=66 tokens=7382 blocks=5 reseeds=1 dropped=0 filler=365 | reply='OK'
+turn  35 wall=  1.58s ttft=1484 prompt=24264 cached=21952 uncached=2312 reqs=1 | region turns=68 tokens=7602 blocks=5 reseeds=1 dropped=0 filler=177 | reply='OK'
+turn  36 wall=  0.68s ttft=590 prompt=24288 cached=23520 uncached=768 reqs=1 | region turns=70 tokens=7826 blocks=5 reseeds=1 dropped=0 filler=0 | reply='OK'
+turn  37 wall=  0.83s ttft=726 prompt=24520 cached=23520 uncached=1000 reqs=1 | region turns=72 tokens=8051 blocks=5 reseeds=1 dropped=0 filler=0 | reply='OK'
+turn  38 wall=  0.97s ttft=858 prompt=24757 cached=23520 uncached=1237 reqs=1 | region turns=74 tokens=8275 blocks=5 reseeds=1 dropped=0 filler=0 | reply='OK'
+turn  39 wall=  1.09s ttft=995 prompt=24980 cached=23520 uncached=1460 reqs=1 | region turns=76 tokens=8494 blocks=5 reseeds=1 dropped=0 filler=0 | reply='OK'
+turn  40 wall=  1.31s ttft=1214 prompt=25216 cached=23520 uncached=1696 reqs=1 | region turns=78 tokens=8719 blocks=5 reseeds=1 dropped=0 filler=0 | reply='OK'
+turn  41 wall=  1.41s ttft=1311 prompt=25443 cached=23520 uncached=1923 reqs=1 | region turns=80 tokens=8941 blocks=5 reseeds=1 dropped=0 filler=0 | reply='OK'
+turn  42 wall=  1.53s ttft=1435 prompt=25671 cached=23520 uncached=2151 reqs=1 | region turns=82 tokens=9164 blocks=5 reseeds=1 dropped=0 filler=0 | reply='OK'
+turn  43 wall=  0.74s ttft=648 prompt=25906 cached=25088 uncached=818 reqs=1 | region turns=84 tokens=9388 blocks=5 reseeds=1 dropped=0 filler=0 | reply='OK'
+    * reseal after turn 44: {"after_turn": 44, "align_ms": 177, "blocks_after": 2, "blocks_before": 5, "dropped": 71, "ok": true, "prefix_after": 18816, "prefix_before": 23520, "reason": "ceiling", "session": "ceiling-2", "warm_cached": 15680, "warm_ms": 2271, "warm_prompt": 19066, "warm_session": "ceiling-2"}
+turn  44 wall=  1.90s ttft=1798 prompt=19371 cached=18816 uncached=555 reqs=1 | region turns=15 tokens=1486 blocks=2 reseeds=2 dropped=71 filler=1487 | reply='OK'
+
+FULL: blocks=2 == ceiling 2 and dropped=71 > 0 after 44 priming turn(s)
+
+priming turns: 44, wall 95.1s, FULL
+reseals during priming: 3
+  {"after_turn": 15, "align_ms": 162, "blocks_after": 2, "blocks_before": 9, "dropped": 364, "ok": true, "prefix_after": 18816, "prefix_before": 29792, "reason": "ceiling", "session": "reachy", "warm_cached": 15680, "warm_ms": 3123, "warm_prompt": 19023, "warm_session": "reachy"}
+  {"after_turn": 30, "align_ms": 314, "blocks_after": 5, "blocks_before": 0, "dropped": 0, "ok": true, "prefix_after": 23520, "prefix_before": 15680, "reason": "first", "session": "ceiling-2", "warm_cached": 21952, "warm_ms": 1644, "warm_prompt": 23768, "warm_session": "ceiling-2"}
+  {"after_turn": 44, "align_ms": 177, "blocks_after": 2, "blocks_before": 5, "dropped": 71, "ok": true, "prefix_after": 18816, "prefix_before": 23520, "reason": "ceiling", "session": "ceiling-2", "warm_cached": 15680, "warm_ms": 2271, "warm_prompt": 19066, "warm_session": "ceiling-2"}
+re-warm ms during priming: n=3 total=7038 min=1644 max=3123
+align ms during priming: n=3 total=653 min=162 max=314
+history at end (ceiling-2): {"blocks": 2, "boundary_seq": 154, "dropped": 71, "filler_words": 1487, "max_blocks": 2, "pending": 1, "reseeds": 2, "scale": 0.8181, "sealed_at": 1788730208.081611, "session": "ceiling-2", "tokens": 1486, "turns": 15}
+rows -> /home/ryan/Repos/Hexapod/bench/14/partE/ceiling-2/01-priming.json

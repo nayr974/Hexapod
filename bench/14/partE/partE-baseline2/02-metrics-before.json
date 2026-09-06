@@ -1,0 +1,1 @@
+{"at": "2026-09-06T21:52:08Z", "url": "http://127.0.0.1:8000/metrics", "vllm:generation_tokens_total": 52501.0, "vllm:num_preemptions_total": 0.0, "vllm:prefix_cache_hits_total": 20879488.0, "vllm:prefix_cache_queries_total": 22348732.0, "vllm:prompt_tokens_total": 22151774.0}

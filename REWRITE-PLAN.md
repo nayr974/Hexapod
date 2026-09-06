@@ -503,7 +503,8 @@ Re-derive differently:
   in whole blocks and the volatile tail stays under its 500-token budget.
   Built and measured in task 13: history sits above the prelude boundary
   in the stable region, reseals one block higher at 96 tokens of headroom,
-  keeps at most eight blocks dropping the oldest whole one, and is scoped
+  kept at most eight blocks (four since task 14 Part E) dropping the
+  oldest whole one, and is scoped
   to the session and the day boundary; cached tokens stepped up by exactly
   one block under live speech and follow-ups were answered from it. Its
   price is the unsealed part, re-read every turn: Tier A's first token
@@ -515,8 +516,15 @@ Re-derive differently:
   to 28,224 tokens and the model's own first-token time from 0.37 s to
   0.77 s as it will run and 1.57 s like for like, on the same engine. So
   the history ceiling is a latency knob, not just a memory one: the
-  default drops from eight blocks to four until task 14 measures first
-  token against cached size at two, four, six and eight blocks.
+  default drops from eight blocks to four. Task 14 Part E measured that
+  on 2026-09-06 with the region full at its ceiling on ten harness turns
+  an arm -- post-gate first-token p50 213 ms with no history, then
+  1,127 / 1,619 / 2,202 / 2,331 ms at two / four / six / eight blocks, of
+  which only 15-50 ms a block is the cached prefix itself and the rest is
+  the one block the append-only region re-reads on every turn at any
+  ceiling -- so four is the largest ceiling within 0.5 s of the cheapest
+  region that still remembers anything, and it is now the default
+  (`docs/results/14-mind-slice-1.md` Part E).
 - Recall is one in-process call against sqlite-vec plus FTS5 with a 0.4 s
   voice deadline; no node, no qmd daemon, no CLI fallback.
 - Emotion and look tags are parsed once, in the brain, from the assistant

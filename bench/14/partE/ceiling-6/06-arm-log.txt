@@ -1,0 +1,8 @@
+2026-09-06 21:41:32,072 INFO    brain.context.assembly: history: session reachy re-sealed (ceiling) -- 312 turn(s), 9 block(s) -> 6, prefix 29792 -> 25088 tokens, 300 filler words, 144 oldest turn(s) dropped
+2026-09-06 21:41:38,249 INFO    brain.app: context: prefix warm 6175 ms for session reachy (prompt 25295, cached 15680, 3 completion token(s), 7 tool spec(s) on the request, history 312 turn(s) / 6 block(s))
+2026-09-06 21:42:08,512 INFO    brain.context.assembly: history: session ceiling-6 re-sealed (first) -- 56 turn(s), 0 block(s) -> 5, prefix 15680 -> 23520 tokens, 1313 filler words
+2026-09-06 21:42:10,058 INFO    brain.app: context: prefix warm 1546 ms for session ceiling-6 (prompt 23727, cached 21952, 2 completion token(s), 7 tool spec(s) on the request, history 56 turn(s) / 5 block(s))
+2026-09-06 21:42:40,284 INFO    brain.context.assembly: history: session ceiling-6 re-sealed (grew) -- 82 turn(s), 5 block(s) -> 7, prefix 23520 -> 26656 tokens, 1450 filler words
+2026-09-06 21:42:41,857 INFO    brain.app: context: prefix warm 1572 ms for session ceiling-6 (prompt 26902, cached 25088, 2 completion token(s), 7 tool spec(s) on the request, history 84 turn(s) / 7 block(s))
+2026-09-06 21:43:12,161 INFO    brain.context.assembly: history: session ceiling-6 re-sealed (ceiling) -- 63 turn(s), 7 block(s) -> 6, prefix 26656 -> 25088 tokens, 2402 filler words, 47 oldest turn(s) dropped
+2026-09-06 21:43:18,526 INFO    brain.app: context: prefix warm 6363 ms for session ceiling-6 (prompt 25527, cached 25088, 2 completion token(s), 7 tool spec(s) on the request, history 63 turn(s) / 6 block(s))
