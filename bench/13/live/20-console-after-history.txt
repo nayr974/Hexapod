@@ -1,0 +1,187 @@
+# bench/13/live/console_check.py
+$ date -u -> 2026-09-06T19:23:15Z
+# the token is read from ~/.config/hexapod/brain.env in-process; it appears nowhere below
+
+GET /api/health with no header -> 401 (the auth rule holds)
+
+GET /api/health -> 200
+{
+ "brain": {
+  "console": {
+   "enabled": true,
+   "events": {
+    "buffered": 1000,
+    "counts": {
+     "assistant_delta": 4344,
+     "frame": 154,
+     "integration": 3,
+     "job": 60,
+     "run_state": 75,
+     "turn": 146
+    },
+    "first_id": 3783,
+    "last_id": 4782,
+    "ring": 1000,
+    "subscribers": 0
+   },
+   "mounted": true,
+   "token": true
+  },
+  "decode_pacing": {
+   "abort": true,
+   "hold_max_s": 4.0,
+   "mode": "first_clause_hold",
+   "release": "event",
+   "request1_max_tokens": 40
+  },
+  "gates": {
+   "floor": "shadow",
+   "presence": "shadow",
+   "rest": "shadow",
+   "silence_hold": true,
+   "wake_names": [
+    "Reggie",
+    "Reachy"
+   ]
+  },
+  "history": {
+   "blocks": 7,
+   "boundary_seq": 154,
+   "dropped": 0,
+   "enabled": true,
+   "filler_words": 983,
+   "max_blocks": 8,
+   "others": [
+    {
+     "blocks": 2,
+     "boundary_seq": 154,
+     "dropped": 0,
+     "filler_words": 404,
+     "max_blocks": 8,
+     "pending": 1,
+     "reseeds": 2,
+     "scale": 0.9116,
+     "sealed_at": 1788721546.3987339,
+     "session": "history-probe",
+     "tokens": 2613,
+     "turns": 58
+    },
+    {
+     "blocks": 0,
+     "boundary_seq": 154,
+     "dropped": 0,
+     "filler_words": 0,
+     "max_blocks": 8,
+     "pending": 1,
+     "reseeds": 0,
+     "scale": 1.0,
+     "sealed_at": null,
+     "session": "preempt-probe",
+     "tokens": 0,
+     "turns": 0
+    },
+    {
+     "blocks": 0,
+     "boundary_seq": 154,
+     "dropped": 0,
+     "filler_words": 0,
+     "max_blocks": 8,
+     "pending": 1,
+     "reseeds": 0,
+     "scale": 1.0,
+     "sealed_at": null,
+     "session": "preempt-probe2",
+     "tokens": 0,
+     "turns": 0
+    },
+    {
+     "blocks": 1,
+     "boundary_seq": 154,
+     "dropped": 0,
+     "filler_words": 1212,
+     "max_blocks": 8,
+     "pending": 1,
+     "reseeds": 1,
+     "scale": 0.7804,
+     "sealed_at": 1788722506.2776184,
+     "session": "preempt-probe3",
+     "tokens": 280,
+     "turns": 2
+    }
+   ],
+   "pending": 0,
+   "reseeds": 2,
+   "scale": 1.0309,
+   "sealed_at": 1788722093.602716,
+   "session": "reachy",
+   "sessions": 5,
+   "tokens": 9589,
+   "turns": 298
+  },
+  "history_reseed": {
+   "align_ms": 199,
+   "ok": true,
+   "ran": true,
+   "reseed": {
+    "at": 1788722506.2776184,
+    "blocks_after": 1,
+    "blocks_before": 0,
+    "dropped": 0,
+    "event": "history_reseed",
+    "filler_words": 1212,
+    "prefix_tokens_after": 17248,
+    "prefix_tokens_before": 15680,
+    "reason": "first",
+    "scale": 0.7804,
+    "session_id": "preempt-probe3",
+    "turns": 2
+   },
+   "session": "preempt-probe3",
+   "warm": {
+    "cached_tokens": 25088,
+    "completion_tokens": 3,
+    "history_blocks": 7,
+    "history_turns": 298,
+    "max_tokens": 8,
+    "ms": 1817,
+    "ok": true,
+    "prompt_tokens": 27085,
+    "ran": true,
+    "tools": 7
+   }
+  },
+  "integrations": {
+   "credentials": {
+    "exists": false,
+    "keys": {
+     "BRIEFING_SOURCES": false,
+     "HA_TOKEN": false,
+     "HA_URL": false,
+     "ROON_CORE": false
+    },
+
+GET /api/runs?limit=12 -> 200, 12 row(s)
+    {"admission_priority": 100, "cached_tokens": 15680, "gate": "presence:daemon-stale rest:awake floor:solo admission:queued", "prompt_tokens": 17888, "run_id": "r0c2862ed4711", "session_id": "preempt-probe3", "state": "FINAL", "total_ms": 17184, "ttft_ms": 519}
+    {"admission_priority": 100, "cached_tokens": null, "gate": "presence:daemon-stale rest:awake floor:solo admission:queued", "prompt_tokens": null, "run_id": "r0c2862ed4711", "session_id": "preempt-probe3", "state": "STREAMING", "total_ms": null, "ttft_ms": 519}
+    {"admission_priority": 100, "cached_tokens": null, "gate": "presence:daemon-stale rest:awake floor:solo admission:queued", "prompt_tokens": null, "run_id": "r0c2862ed4711", "session_id": "preempt-probe3", "state": "PENDING", "total_ms": null, "ttft_ms": null}
+    {"admission_priority": 100, "cached_tokens": 15680, "gate": "presence:daemon-stale rest:awake floor:solo", "prompt_tokens": 16043, "run_id": "re039fa8de841", "session_id": "preempt-probe3", "state": "FINAL", "total_ms": 30111, "ttft_ms": 276}
+    {"admission_priority": 100, "cached_tokens": null, "gate": "presence:daemon-stale rest:awake floor:solo", "prompt_tokens": null, "run_id": "re039fa8de841", "session_id": "preempt-probe3", "state": "STREAMING", "total_ms": null, "ttft_ms": 276}
+    {"admission_priority": 100, "cached_tokens": null, "gate": "presence:daemon-stale rest:awake floor:solo", "prompt_tokens": null, "run_id": "re039fa8de841", "session_id": "preempt-probe3", "state": "PENDING", "total_ms": null, "ttft_ms": null}
+    {"admission_priority": 100, "cached_tokens": null, "gate": "queue-age-cap", "prompt_tokens": null, "run_id": "r5d4103b47b3f", "session_id": "preempt-probe2", "state": "ABORTED", "total_ms": null, "ttft_ms": null}
+    {"admission_priority": 100, "cached_tokens": null, "gate": null, "prompt_tokens": null, "run_id": "r5d4103b47b3f", "session_id": "preempt-probe2", "state": "PENDING", "total_ms": null, "ttft_ms": null}
+    {"admission_priority": 100, "cached_tokens": 15680, "gate": "presence:daemon-stale rest:awake floor:solo", "prompt_tokens": 16553, "run_id": "rec8291dfe3e3", "session_id": "preempt-probe2", "state": "FINAL", "total_ms": 246772, "ttft_ms": 869}
+    {"admission_priority": 100, "cached_tokens": null, "gate": "queue-age-cap", "prompt_tokens": null, "run_id": "r900ae3c4c9a5", "session_id": "preempt-probe", "state": "ABORTED", "total_ms": null, "ttft_ms": null}
+    {"admission_priority": 100, "cached_tokens": null, "gate": null, "prompt_tokens": null, "run_id": "r900ae3c4c9a5", "session_id": "preempt-probe", "state": "PENDING", "total_ms": null, "ttft_ms": null}
+    {"admission_priority": 100, "cached_tokens": 15680, "gate": "presence:daemon-stale rest:awake floor:solo", "prompt_tokens": 16490, "run_id": "rfa0d5a77123b", "session_id": "preempt-probe", "state": "FINAL", "total_ms": 316575, "ttft_ms": 301}
+
+GET /api/runs?session=history-probe&limit=4 -> 200, 4 row(s)
+    {"admission_priority": 100, "cached_tokens": 17248, "gate": "presence:daemon-stale rest:awake floor:solo", "prompt_tokens": 19323, "run_id": "r8cd19e8ffb11", "session_id": "history-probe", "state": "FINAL", "total_ms": 1961, "ttft_ms": 1199}
+    {"admission_priority": 100, "cached_tokens": null, "gate": "presence:daemon-stale rest:awake floor:solo", "prompt_tokens": null, "run_id": "r8cd19e8ffb11", "session_id": "history-probe", "state": "STREAMING", "total_ms": null, "ttft_ms": 1199}
+    {"admission_priority": 100, "cached_tokens": null, "gate": "presence:daemon-stale rest:awake floor:solo", "prompt_tokens": null, "run_id": "r8cd19e8ffb11", "session_id": "history-probe", "state": "PENDING", "total_ms": null, "ttft_ms": null}
+    {"admission_priority": 100, "cached_tokens": 17248, "gate": "presence:daemon-stale rest:awake floor:solo", "prompt_tokens": 19471, "run_id": "r8364ff31857f", "session_id": "history-probe", "state": "FINAL", "total_ms": 10505, "ttft_ms": 1296}
+
+GET /api/runs?session=preempt-probe3&limit=4 -> 200, 4 row(s)
+    {"admission_priority": 100, "cached_tokens": 15680, "gate": "presence:daemon-stale rest:awake floor:solo admission:queued", "prompt_tokens": 17888, "run_id": "r0c2862ed4711", "session_id": "preempt-probe3", "state": "FINAL", "total_ms": 17184, "ttft_ms": 519}
+    {"admission_priority": 100, "cached_tokens": null, "gate": "presence:daemon-stale rest:awake floor:solo admission:queued", "prompt_tokens": null, "run_id": "r0c2862ed4711", "session_id": "preempt-probe3", "state": "STREAMING", "total_ms": null, "ttft_ms": 519}
+    {"admission_priority": 100, "cached_tokens": null, "gate": "presence:daemon-stale rest:awake floor:solo admission:queued", "prompt_tokens": null, "run_id": "r0c2862ed4711", "session_id": "preempt-probe3", "state": "PENDING", "total_ms": null, "ttft_ms": null}
+    {"admission_priority": 100, "cached_tokens": 15680, "gate": "presence:daemon-stale rest:awake floor:solo", "prompt_tokens": 16043, "run_id": "re039fa8de841", "session_id": "preempt-probe3", "state": "FINAL", "total_ms": 30111, "ttft_ms": 276}

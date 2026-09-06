@@ -1,0 +1,18 @@
+# ledger: every history_reseed row (source='gateway', writer='brain.context.history')
+# read 2026-09-06T19:31:21Z over a mode=ro connection
+$ select id, ts, writer, source, json from ledger where json like '%history_reseed%' order by id
+
+1596 2026-09-06T18:57:12.906Z brain.context.history gateway
+    {"at": 1788721032.5936036, "blocks_after": 6, "blocks_before": 0, "dropped": 0, "event": "history_reseed", "filler_words": 643, "prefix_tokens_after": 25088, "prefix_tokens_before": 15680, "reason": "first", "scale": 1.0325, "session_id": "reachy", "turns": 220}
+
+1622 2026-09-06T18:58:32.692Z brain.context.history gateway
+    {"at": 1788721112.4811018, "blocks_after": 1, "blocks_before": 0, "dropped": 0, "event": "history_reseed", "filler_words": 1436, "prefix_tokens_after": 17248, "prefix_tokens_before": 15680, "reason": "first", "scale": 0.7681, "session_id": "history-probe", "turns": 2}
+
+1891 2026-09-06T19:05:46.631Z brain.context.history gateway
+    {"at": 1788721546.3987339, "blocks_after": 2, "blocks_before": 1, "dropped": 0, "event": "history_reseed", "filler_words": 1091, "prefix_tokens_after": 18816, "prefix_tokens_before": 17248, "reason": "grew", "scale": 0.9116, "session_id": "history-probe", "turns": 38}
+
+2050 2026-09-06T19:14:53.985Z brain.context.history gateway
+    {"at": 1788722093.602716, "blocks_after": 7, "blocks_before": 6, "dropped": 0, "event": "history_reseed", "filler_words": 1199, "prefix_tokens_after": 26656, "prefix_tokens_before": 25088, "reason": "grew", "scale": 1.0309, "session_id": "reachy", "turns": 266}
+
+2234 2026-09-06T19:21:46.476Z brain.context.history gateway
+    {"at": 1788722506.2776184, "blocks_after": 1, "blocks_before": 0, "dropped": 0, "event": "history_reseed", "filler_words": 1212, "prefix_tokens_after": 17248, "prefix_tokens_before": 15680, "reason": "first", "scale": 0.7804, "session_id": "preempt-probe3", "turns": 2}

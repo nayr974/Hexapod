@@ -1,0 +1,28 @@
+# Task 13 Part E: the 04:00 boundary, shown by a read-only query
+$ date -u -> 2026-09-06T19:04:59Z
+
+$ select key, json from state where key='day_boundary'
+    ('day_boundary', '{"at": "2026-09-06T12:59:22.924Z", "service_day": "2026-09-06", "session_id": "2026-09-06", "previous_session_id": "reachy", "boundary_seq": 154}')
+
+boundary_seq = 154  (the highest turn id at the moment of the boundary)
+
+$ per session: rows above the boundary (what the region holds) vs at or below it
+| session | turns total | id > boundary_seq | id <= boundary_seq | max(id) |
+|---|---|---|---|---|
+| reachy | 404 | 250 | 154 | 465 |
+| history-probe | 29 | 29 | 0 | 471 |
+| addendum-probe | 16 | 16 | 0 | 296 |
+| parte-probe | 8 | 8 | 0 | 326 |
+| partf-probe | 6 | 6 | 0 | 160 |
+| restart-probe | 4 | 4 | 0 | 336 |
+| console-probe | 2 | 2 | 0 | 412 |
+| deepthink-probe | 2 | 2 | 0 | 330 |
+
+$ GET /health -> history (the live region, for comparison)
+   primary: {"blocks": 6, "boundary_seq": 154, "reseeds": 1, "session": "reachy", "tokens": 8987, "turns": 248}
+   other:   {"blocks": 1, "boundary_seq": 154, "reseeds": 1, "session": "history-probe", "tokens": 1121, "turns": 28}
+
+The region's `boundary_seq` is the store's; `HistorySource.refresh`
+(brain/src/brain/context/history.py:587) reads it on every turn and calls
+SessionHistory.reset(boundary) (:314) when it moves -- entries cleared,
+last_row_id raised to the boundary, nothing deleted from `turns`.

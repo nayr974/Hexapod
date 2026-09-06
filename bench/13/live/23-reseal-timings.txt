@@ -1,0 +1,8 @@
+# every reseal /health.history_reseed reported, with the /tokenize alignment cost
+| seen (utc) | session | reason | blocks | prefix after | align_ms | warm ms | warm prompt | warm cached | warm session turns |
+|---|---|---|---|---|---|---|---|---|---|
+| 18:58:19 | reachy | first | 0->6 | 25088 | 313 | 6708 | 25295 | 23520 | 220 |
+| 18:58:34 | history-probe | first | 0->1 | 17248 | 211 | 1520 | 25311 | 23520 | 222 |
+| 19:05:48 | history-probe | grew | 1->2 | 18816 | 233 | 1721 | 25567 | 23520 | 250 |
+| 19:14:58 | reachy | grew | 6->7 | 26656 | 383 | 3234 | 26863 | 25088 | 266 |
+| 19:21:49 | preempt-probe3 | first | 0->1 | 17248 | 199 | 1817 | 27085 | 25088 | 298 |

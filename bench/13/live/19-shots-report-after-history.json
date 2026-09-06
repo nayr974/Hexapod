@@ -1,0 +1,159 @@
+{
+ "base": "http://127.0.0.1:18792",
+ "views": [
+  {
+   "view": "overview",
+   "file": "/home/ryan/Repos/Hexapod/bench/13/live/shots/1-overview.png",
+   "png_bytes": 178762,
+   "wall_s": 3.04,
+   "chars": 1888,
+   "gate": false,
+   "hash": "#/overview",
+   "search": "",
+   "nav_on": "overview",
+   "token": {
+    "in_dom": false,
+    "in_url": false,
+    "in_title": false,
+    "in_localstorage": false,
+    "in_cookie": false,
+    "in_sessionstorage": true
+   }
+  },
+  {
+   "view": "live",
+   "file": "/home/ryan/Repos/Hexapod/bench/13/live/shots/2-live.png",
+   "png_bytes": 252265,
+   "wall_s": 3.05,
+   "chars": 11001,
+   "gate": false,
+   "hash": "#/live",
+   "search": "",
+   "nav_on": "live",
+   "token": {
+    "in_dom": false,
+    "in_url": false,
+    "in_title": false,
+    "in_localstorage": false,
+    "in_cookie": false,
+    "in_sessionstorage": true
+   }
+  },
+  {
+   "view": "ledgers",
+   "file": "/home/ryan/Repos/Hexapod/bench/13/live/shots/3-ledgers.png",
+   "png_bytes": 189956,
+   "wall_s": 3.04,
+   "chars": 34318,
+   "gate": false,
+   "hash": "#/ledgers",
+   "search": "",
+   "nav_on": "ledgers",
+   "token": {
+    "in_dom": false,
+    "in_url": false,
+    "in_title": false,
+    "in_localstorage": false,
+    "in_cookie": false,
+    "in_sessionstorage": true
+   }
+  },
+  {
+   "view": "knobs",
+   "file": "/home/ryan/Repos/Hexapod/bench/13/live/shots/4-knobs.png",
+   "png_bytes": 163406,
+   "wall_s": 3.04,
+   "chars": 1884,
+   "gate": false,
+   "hash": "#/knobs",
+   "search": "",
+   "nav_on": "knobs",
+   "token": {
+    "in_dom": false,
+    "in_url": false,
+    "in_title": false,
+    "in_localstorage": false,
+    "in_cookie": false,
+    "in_sessionstorage": true
+   }
+  },
+  {
+   "view": "health",
+   "file": "/home/ryan/Repos/Hexapod/bench/13/live/shots/5-health.png",
+   "png_bytes": 120278,
+   "wall_s": 3.04,
+   "chars": 16598,
+   "gate": false,
+   "hash": "#/health",
+   "search": "",
+   "nav_on": "health",
+   "token": {
+    "in_dom": false,
+    "in_url": false,
+    "in_title": false,
+    "in_localstorage": false,
+    "in_cookie": false,
+    "in_sessionstorage": true
+   }
+  },
+  {
+   "view": "notyet",
+   "file": "/home/ryan/Repos/Hexapod/bench/13/live/shots/6-notyet.png",
+   "png_bytes": 142431,
+   "wall_s": 3.04,
+   "chars": 1453,
+   "gate": false,
+   "hash": "#/notyet",
+   "search": "",
+   "nav_on": "notyet",
+   "token": {
+    "in_dom": false,
+    "in_url": false,
+    "in_title": false,
+    "in_localstorage": false,
+    "in_cookie": false,
+    "in_sessionstorage": true
+   }
+  }
+ ],
+ "geckodriver_pid": 1034768,
+ "gate_shown_without_a_token": true,
+ "cold_load": {
+  "requests": 7,
+  "resources": [
+   {
+    "name": "http://127.0.0.1:18792/api/runs",
+    "ms": 9,
+    "bytes": 4161
+   },
+   {
+    "name": "http://127.0.0.1:18792/api/health",
+    "ms": 63,
+    "bytes": 9528
+   },
+   {
+    "name": "http://127.0.0.1:18792/api/runs",
+    "ms": 7,
+    "bytes": 4161
+   },
+   {
+    "name": "http://127.0.0.1:18792/api/health",
+    "ms": 60,
+    "bytes": 9528
+   },
+   {
+    "name": "http://127.0.0.1:18792/api/state/knobs/robot.volume",
+    "ms": 42,
+    "bytes": 660
+   },
+   {
+    "name": "http://127.0.0.1:18792/api/state/knobs/robot.volume",
+    "ms": 44,
+    "bytes": 660
+   }
+  ],
+  "dom_content_loaded_ms": 19,
+  "load_ms": 19
+ },
+ "gate_after_lock": true
+}

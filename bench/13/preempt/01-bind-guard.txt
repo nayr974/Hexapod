@@ -1,0 +1,14 @@
+# bench/13/preempt/bind_guard.py -- ruling 2's live check
+$ date -u -> 2026-09-06T19:22:43Z
+frame sent: {"type": "chat.bind", "speaker": "speaker_9", "label": "", "confidence": 1.0}
+
+speaker_bindings before: []
+ledger tail before:      [(2241, '2026-09-06T19:22:03.444Z', 'model_gateway', 'model_gateway'), (2240, '2026-09-06T19:22:03.406Z', 'brain.turn', 'gateway'), (2239, '2026-09-06T19:22:03.405Z', 'brain.turn', 'gateway')]
+
+frames received in 3.0s: ['mute', 'beeps', 'rest']
+speaker_relabel frames:  0
+speaker_bindings after:  []
+ledger tail after:       [(2241, '2026-09-06T19:22:03.444Z', 'model_gateway', 'model_gateway'), (2240, '2026-09-06T19:22:03.406Z', 'brain.turn', 'gateway'), (2239, '2026-09-06T19:22:03.405Z', 'brain.turn', 'gateway')]
+
+speaker_bindings unchanged: True
+ledger unchanged:           True

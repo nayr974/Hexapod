@@ -1,0 +1,115 @@
+# bench/13/history/measure.py -- task 13 Part E
+$ date -u -> 2026-09-06T19:04:02Z
+connect ws://127.0.0.1:18792/robot?session=history-probe&token=<masked>
+prefix_block: 1568 (source metrics)
+prefix_tokens at start: 15680
+history at start: {"blocks": 6, "boundary_seq": 154, "dropped": 0, "enabled": true, "filler_words": 280, "max_blocks": 8, "others": [{"blocks": 1, "boundary_seq": 154, "dropped": 0, "filler_words": 765, "max_blocks": 8, "pending": 1, "reseeds": 1, "scale": 0.7681, "sealed_at": 1788721112.4811018, "session": "history-probe", "tokens": 758, "turns": 18}], "pending": 1, "reseeds": 1, "scale": 1.0325, "sealed_at": 1788721032.5936036, "session": "reachy", "sessions": 2, "tokens": 8987, "turns": 248}
+
+--- turn 1: Good evening. My name is Ryan, and I am going to ask you ten things in a row. Please answer each one in two or three sentences.
+    reply: "[EMOTION:happy] [LOOK:ryan] Good evening, Ryan — ten questions, one at a time. I'm ready; fire away."
+    run r985c0b68939c prompt=17908 cached=15680 uncached=2228 ttft_ms=1860
+    history: turns=248 tokens=8987 blocks=6 reseeds=1 dropped=0
+--- turn 2: What is the difference between a hexapod's tripod gait and its wave gait?
+    reply: "[EMOTION:curious] In tripod gait, the six legs split into two groups of three that move alternately — one set plants while the other steps, so it's quick and efficient. Wave gait moves the legs one at a time in a ripple, so more feet stay on the ground at once, making it steadier but slower."
+    run r92f1b140d3a5 prompt=17958 cached=15680 uncached=2278 ttft_ms=2871
+    history: turns=248 tokens=8987 blocks=6 reseeds=1 dropped=0
+--- turn 3: What did I just ask you?
+    reply: "[EMOTION:curious] You asked me the difference between a hexapod's tripod gait and its wave gait — which I answered a moment ago."
+    run rf1c7649313f9 prompt=17977 cached=15680 uncached=2297 ttft_ms=2644
+    history: turns=248 tokens=8987 blocks=6 reseeds=1 dropped=0
+--- turn 4: Now tell me about the ripple gait, and say how it differs from the one you just described.
+    reply: "[EMOTION:curious] The ripple gait moves legs one at a time in a rolling sequence around the body, so the timing is smoother and less rigid than a fixed pattern. It differs from the wave gait I just described mainly in how strictly it's timed — wave gait follows a set wave pattern with predictable phase, while ripple gait is more loose and adaptable, letting each leg take off and land based on the "
+    run r4de63c0cd72d prompt=17890 cached=15680 uncached=2210 ttft_ms=1873
+    history: turns=248 tokens=8987 blocks=6 reseeds=1 dropped=0
+--- turn 5: I have three questions about the kitchen: is the light on, is the kettle hot, and is the window open?
+    reply: "Let me take a look to be sure what I can actually see.\n\n[EMOTION:confused] I can't answer any of them — my eyes are in the study (the desk, the monitor, the blinds-covered window), not the kitchen. No line of sight to the kitchen light, kettle or window, and no sensors in there either, so all three would just be guesses. The only thing I can confirm is the window in front of me here is covered by "
+    run r200ab847b679 prompt=18143 cached=17248 uncached=895 ttft_ms=1267
+    history: turns=248 tokens=8987 blocks=6 reseeds=1 dropped=0
+--- turn 6: And the second one?
+    reply: '[EMOTION:thinking] The second one was the ripple gait — you asked me to describe it and say how it differs from the wave gait I had just explained.'
+    run r87d1643bc9c6 prompt=17861 cached=15680 uncached=2181 ttft_ms=1210
+    history: turns=248 tokens=8987 blocks=6 reseeds=1 dropped=0
+--- turn 7: What is my name?
+    reply: '[EMOTION:happy] Ryan.'
+    run r409f93d5a802 prompt=17875 cached=17248 uncached=627 ttft_ms=400
+    history: turns=248 tokens=8987 blocks=6 reseeds=1 dropped=0
+--- turn 8: Describe, in three sentences, what you would do if your camera went blind in the middle of a conversation.
+    reply: '[EMOTION:confused] I\'d say it plainly — "I can\'t see right now" — rather than narrating a room from memory and pretending it\'s live. I\'d keep the conversation going from what you told me and my last real snapshot, and ask a quick re-orientation only if the next thing you want to know actually depends on what\'s in front of me. And I\'d note the blind window as a gap I want back, not just shrug it of'
+    run r5d9b0253c9a4 prompt=17978 cached=17248 uncached=730 ttft_ms=447
+    history: turns=248 tokens=8987 blocks=6 reseeds=1 dropped=0
+--- turn 9: Summarise everything I have asked you so far, one short line each.
+    reply: '[EMOTION:curious] 1. You greeted me and said you\'d ask ten questions, each answered in two or three sentences. 2. The difference between a hexapod\'s tripod gait and its wave gait. 3. What you had just asked me. 4. The ripple gait and how it differs from the wave gait. 5. Three kitchen questions: light on, kettle hot, window open. 6. "And the second one?" (referring back to the sequence). 7. What y'
+    run r903c45e87d74 prompt=17997 cached=17248 uncached=749 ttft_ms=464
+    history: turns=248 tokens=8987 blocks=6 reseeds=1 dropped=0
+--- turn 10: Which of my questions have you not actually been able to answer, and why?
+    reply: "[EMOTION:thinking] The kitchen one again — light, kettle, window. I still can't see into the kitchen and have no sensors in there, so all three would be guesses. That's the only one I've genuinely hit a wall on; everything else, including the gait questions and the hypotheticals, I could answer honestly even if imperfectly."
+    run ree54960ccdd3 prompt=18128 cached=17248 uncached=880 ttft_ms=522
+    history: turns=250 tokens=9046 blocks=6 reseeds=1 dropped=0
+--- turn 11: Describe, in three sentences, what you would do if your camera went blind in the middle of a conversation.
+    reply: 'I\'d say it plainly — "I can\'t see right now" — rather than narrating a room from memory as if it were live. I\'d keep going from what you\'re telling me and my last real snapshot, and only ask for a re-orientation if what comes next actually depends on what\'s in front of me. And I\'d treat the blind window as a gap I want back, not just a shrug.'
+    run rbce47318698b prompt=19187 cached=17248 uncached=1939 ttft_ms=1126
+    history: turns=250 tokens=9046 blocks=6 reseeds=1 dropped=0
+--- turn 12: What is my name?
+    reply: '[EMOTION:happy] Ryan.'
+    run rcedd25535bc6 prompt=19077 cached=17248 uncached=1829 ttft_ms=1095
+    history: turns=250 tokens=9046 blocks=6 reseeds=1 dropped=0
+--- turn 13: Which of my questions have you not actually been able to answer, and why?
+    reply: '[EMOTION:thinking] The kitchen one, again — light, kettle, window. I can’t see into the kitchen and have no sensors in there, so all three would just be guesses. Everything else — the gaits, the recall questions, the blind-camera hypothetical — I could answer honestly from what I know or from naming the limit plainly.'
+    run rd93086a4329f prompt=19250 cached=17248 uncached=2002 ttft_ms=1175
+    history: turns=250 tokens=9046 blocks=6 reseeds=1 dropped=0
+--- turn 14: Summarise everything I have asked you so far, one short line each.
+    reply: '1. The difference between a hexapod\'s tripod gait and its wave gait.\n2. What you had just asked me.\n3. The ripple gait and how it differs from the wave gait.\n4. Three kitchen questions: light on, kettle hot, window open.\n5. "And the second one?" (referring back to the sequence).\n6. What your name is.\n7. What I\'d do if my camera went blind mid-conversation.\n8. Summarise everything you\'ve asked so f'
+    run r28c983a556ca prompt=19246 cached=17248 uncached=1998 ttft_ms=1179
+    history: turns=250 tokens=9046 blocks=6 reseeds=1 dropped=0
+--- turn 15: Describe, in three sentences, what you would do if your camera went blind in the middle of a conversation.
+    reply: '[EMOTION:confused] I\'d say it straight — "I can\'t see right now" — rather than narrating the room from memory like it was still live. I\'d keep the conversation going from what you\'re telling me and my last real snapshot, and only ask you to re-orient me if what comes next actually depends on what\'s in front of me. And I\'d treat the blind stretch as a gap I want back, not just shrug it off.'
+    run r9467882acb12 prompt=19365 cached=17248 uncached=2117 ttft_ms=1251
+    history: turns=250 tokens=9046 blocks=6 reseeds=1 dropped=0
+--- turn 16: What is my name?
+    reply: '[EMOTION:happy] Ryan.'
+    run r768ff0966a9e prompt=19202 cached=17248 uncached=1954 ttft_ms=1160
+    history: turns=250 tokens=9046 blocks=6 reseeds=1 dropped=0
+--- turn 17: Which of my questions have you not actually been able to answer, and why?
+    reply: "[EMOTION:thinking] The kitchen one again — light, kettle, window. I can't see into the kitchen and have no sensors there, so all three would be guesses. That's the only one I've hit a real wall on; everything else I could answer from what I know or by naming the limit honestly."
+    run r65ee32ed4ebc prompt=19384 cached=17248 uncached=2136 ttft_ms=1252
+    history: turns=250 tokens=9046 blocks=6 reseeds=1 dropped=0
+--- turn 18: Summarise everything I have asked you so far, one short line each.
+    reply: '[EMOTION:curious] 1. Tripod gait vs. wave gait for a hexapod. 2. What you had just asked me. 3. The ripple gait and how it differs from the wave gait. 4. Three kitchen questions: light on, kettle hot, window open. 5. "And the second one?" 6. What your name is. 7. What I\'d do if my camera went blind mid-conversation. 8. Which of your questions I couldn\'t actually answer, and why.'
+    run r053e5d4a476d prompt=19407 cached=17248 uncached=2159 ttft_ms=1261
+    history: turns=250 tokens=9046 blocks=6 reseeds=1 dropped=0
+--- turn 19: Describe, in three sentences, what you would do if your camera went blind in the middle of a conversation.
+    reply: '[EMOTION:confused] I\'d say it straight — "I can\'t see right now" — rather than narrating the room from memory as if it were still live. I\'d keep going from what you\'re telling me and my last real snapshot, and only ask you to re-orient me if what comes next actually depends on what\'s in front of me. And I\'d treat the blind stretch as a gap I want back, not just shrug it off.'
+    run r8364ff31857f prompt=19471 cached=17248 uncached=2223 ttft_ms=1296
+    history: turns=250 tokens=9046 blocks=6 reseeds=1 dropped=0
+--- turn 20: What is my name?
+    reply: '[EMOTION:happy] Ryan.'
+    run r8cd19e8ffb11 prompt=19323 cached=17248 uncached=2075 ttft_ms=1199
+    history: turns=250 tokens=9046 blocks=6 reseeds=1 dropped=0
+
+| n | prompt | cached | uncached | Δcached | hist turns | hist tokens | blocks | reseeds |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 17908 | 15680 | 2228 |  | 248 | 8987 | 6 | 1 |
+| 2 | 17958 | 15680 | 2278 | 0 | 248 | 8987 | 6 | 1 |
+| 3 | 17977 | 15680 | 2297 | 0 | 248 | 8987 | 6 | 1 |
+| 4 | 17890 | 15680 | 2210 | 0 | 248 | 8987 | 6 | 1 |
+| 5 | 18143 | 17248 | 895 | 1568 | 248 | 8987 | 6 | 1 |
+| 6 | 17861 | 15680 | 2181 | -1568 | 248 | 8987 | 6 | 1 |
+| 7 | 17875 | 17248 | 627 | 1568 | 248 | 8987 | 6 | 1 |
+| 8 | 17978 | 17248 | 730 | 0 | 248 | 8987 | 6 | 1 |
+| 9 | 17997 | 17248 | 749 | 0 | 248 | 8987 | 6 | 1 |
+| 10 | 18128 | 17248 | 880 | 0 | 250 | 9046 | 6 | 1 |
+| 11 | 19187 | 17248 | 1939 | 0 | 250 | 9046 | 6 | 1 |
+| 12 | 19077 | 17248 | 1829 | 0 | 250 | 9046 | 6 | 1 |
+| 13 | 19250 | 17248 | 2002 | 0 | 250 | 9046 | 6 | 1 |
+| 14 | 19246 | 17248 | 1998 | 0 | 250 | 9046 | 6 | 1 |
+| 15 | 19365 | 17248 | 2117 | 0 | 250 | 9046 | 6 | 1 |
+| 16 | 19202 | 17248 | 1954 | 0 | 250 | 9046 | 6 | 1 |
+| 17 | 19384 | 17248 | 2136 | 0 | 250 | 9046 | 6 | 1 |
+| 18 | 19407 | 17248 | 2159 | 0 | 250 | 9046 | 6 | 1 |
+| 19 | 19471 | 17248 | 2223 | 0 | 250 | 9046 | 6 | 1 |
+| 20 | 19323 | 17248 | 2075 | 0 | 250 | 9046 | 6 | 1 |
+
+steps in cached_tokens: [1568, -1568, 1568]
+every step a whole block of 1568: YES
+rows -> bench/13/history/02-twenty-turns.json
+EXIT=0

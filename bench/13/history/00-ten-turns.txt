@@ -1,0 +1,65 @@
+# bench/13/history/measure.py -- task 13 Part E
+$ date -u -> 2026-09-06T18:58:28Z
+connect ws://127.0.0.1:18792/robot?session=history-probe&token=<masked>
+prefix_block: 1568 (source metrics)
+prefix_tokens at start: 15680
+history at start: {"blocks": 6, "boundary_seq": 154, "dropped": 0, "enabled": true, "filler_words": 643, "max_blocks": 8, "pending": 1, "reseeds": 1, "scale": 1.0325, "sealed_at": 1788721032.5936036, "session": "reachy", "sessions": 1, "tokens": 8487, "turns": 220}
+
+--- turn 1: Good evening. My name is Ryan, and I am going to ask you ten things in a row. Please answer each one in two or three sentences.
+    reply: '[EMOTION:happy] [LOOK:ryan] Good evening, Ryan. Ten it is — fire away.'
+    run r84db62518726 prompt=16126 cached=15680 uncached=446 ttft_ms=345
+    history: turns=220 tokens=8487 blocks=6 reseeds=1 dropped=0
+--- turn 2: What is the difference between a hexapod's tripod gait and its wave gait?
+    reply: "[EMOTION:curious] The main difference is in leg timing and stability. In tripod gait, the robot alternates two groups of three legs — the front-left, middle-right and back-left legs move together while the others hold the body, so it's efficient and fairly fast. Wave gait moves one leg at a time in a ripple from back to front, keeping more legs on the ground at every instant, which makes it much s"
+    run rb2f6bb43f2d1 prompt=16142 cached=15680 uncached=462 ttft_ms=335
+    history: turns=222 tokens=8495 blocks=6 reseeds=1 dropped=0
+--- turn 3: What did I just ask you?
+    reply: "You asked me the difference between a hexapod's tripod gait and its wave gait — which I answered, and before that, you asked if I could tell which way you were facing.\n\nYou asked me the difference between a hexapod's tripod gait and its wave gait — which I answered, and before that, you asked if I could tell which way you were facing."
+    run r0e8387b6a4c6 prompt=17822 cached=17248 uncached=574 ttft_ms=1090
+    history: turns=222 tokens=8495 blocks=6 reseeds=1 dropped=0
+--- turn 4: Now tell me about the ripple gait, and say how it differs from the one you just described.
+    reply: "[EMOTION:curious] The ripple gait is really the same idea as the wave gait I just described — legs lift and place one at a time in a rippling sequence, so it's a loose, continuous version rather than a crisp fixed pattern. Where the wave gait keeps a strict tripod-like set with a set number of feet down, the ripple gait lets the timing drift, which gives it more smoothness and adaptability on roug"
+    run r391016a2163d prompt=17660 cached=15680 uncached=1980 ttft_ms=1136
+    history: turns=222 tokens=8495 blocks=6 reseeds=1 dropped=0
+--- turn 5: I have three questions about the kitchen: is the light on, is the kettle hot, and is the window open?
+    reply: "Let me take a quick look to see what I can actually see.\n\n[EMOTION:confused] Honestly, I can't answer any of them from where I am — my view is of the study here (guitar on the wall, the bookshelf, the monitor), not the kitchen. I don't see the light, the kettle, or the kitchen window at all, and I have no sensors in there either. The one thing I *can* say: the window in front of me is closed, but "
+    run reb9acd375a63 prompt=17977 cached=17248 uncached=729 ttft_ms=1161
+    history: turns=226 tokens=8534 blocks=6 reseeds=1 dropped=0
+--- turn 6: And the second one?
+    reply: '[EMOTION:thinking] The second one was the ripple gait — you asked me to tell you about it and how it differs from the wave gait I had just described.'
+    run rf4dbebe915fd prompt=17584 cached=15680 uncached=1904 ttft_ms=1836
+    history: turns=226 tokens=8534 blocks=6 reseeds=1 dropped=0
+--- turn 7: What is my name?
+    reply: '[EMOTION:happy] Ryan.'
+    run rccbdd5421008 prompt=17598 cached=15680 uncached=1918 ttft_ms=2307
+    history: turns=226 tokens=8534 blocks=6 reseeds=1 dropped=0
+--- turn 8: Describe, in three sentences, what you would do if your camera went blind in the middle of a conversation.
+    reply: '[EMOTION:confused] I\'d stop pretending to see anything and say it plainly — "I can\'t see right now" — rather than narrating a room I\'m making up from habit. I\'d keep talking from what the conversation already told me, my last known snapshot of the scene, and anything you said out loud, while asking a quick re-orientation if the next thing you want to know depends on what\'s in front of me. And if i'
+    run recf169c684fb prompt=17795 cached=15680 uncached=2115 ttft_ms=1772
+    history: turns=226 tokens=8534 blocks=6 reseeds=1 dropped=0
+--- turn 9: Summarise everything I have asked you so far, one short line each.
+    reply: '[EMOTION:curious] Here’s everything you’ve asked so far, one line each:\n\n1. You introduced yourself and told me you’d ask ten things in a row, each answered in two or three sentences.\n2. You asked the difference between a hexapod’s tripod gait and its wave gait.\n3. You asked what you had just asked me.\n4. You asked me to describe the ripple gait and how it differs from the wave gait.\n5. You asked '
+    run r3dafb41c4155 prompt=17850 cached=15680 uncached=2170 ttft_ms=1220
+    history: turns=228 tokens=8589 blocks=6 reseeds=1 dropped=0
+--- turn 10: Which of my questions have you not actually been able to answer, and why?
+    reply: '[EMOTION:thinking] The kitchen one, really — the light, the kettle, the window. I have no line of sight into the kitchen and no sensors in there, so I\'d have been guessing at all three. The others — the gaits, the recall ones, even the hypothetical about going blind — I could answer from what I know or from being honest about the limit. Though I\'ll concede the "what would I do if blind" one was a '
+    run r37d8e34f57d5 prompt=17914 cached=15680 uncached=2234 ttft_ms=1812
+    history: turns=234 tokens=8645 blocks=6 reseeds=1 dropped=0
+
+| n | prompt | cached | uncached | Δcached | hist turns | hist tokens | blocks | reseeds |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 16126 | 15680 | 446 |  | 220 | 8487 | 6 | 1 |
+| 2 | 16142 | 15680 | 462 | 0 | 222 | 8495 | 6 | 1 |
+| 3 | 17822 | 17248 | 574 | 1568 | 222 | 8495 | 6 | 1 |
+| 4 | 17660 | 15680 | 1980 | -1568 | 222 | 8495 | 6 | 1 |
+| 5 | 17977 | 17248 | 729 | 1568 | 226 | 8534 | 6 | 1 |
+| 6 | 17584 | 15680 | 1904 | -1568 | 226 | 8534 | 6 | 1 |
+| 7 | 17598 | 15680 | 1918 | 0 | 226 | 8534 | 6 | 1 |
+| 8 | 17795 | 15680 | 2115 | 0 | 226 | 8534 | 6 | 1 |
+| 9 | 17850 | 15680 | 2170 | 0 | 228 | 8589 | 6 | 1 |
+| 10 | 17914 | 15680 | 2234 | 0 | 234 | 8645 | 6 | 1 |
+
+steps in cached_tokens: [1568, -1568, 1568, -1568]
+every step a whole block of 1568: YES
+rows -> bench/13/history/00-ten-turns.json
+EXIT=0

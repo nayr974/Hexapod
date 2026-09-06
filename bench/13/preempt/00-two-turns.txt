@@ -1,0 +1,25 @@
+# bench/13/preempt/two_turns.py -- ruling 1's live check
+$ date -u -> 2026-09-06T19:21:16Z
+connect ws://127.0.0.1:18792/robot?session=preempt-probe3&token=<masked>
+turn 1 (t=0.0s): Describe, in about eight sentences and without using any tool, how a hexapod chooses where to put its feet on broken ground.
+turn 2 (t=0.3s): Never mind that -- in one sentence, what colour is the sky at noon?
+
+  t= 0.009 mute               run=None state=None reason=None
+  t= 0.049 beeps              run=None state=None reason=None
+  t= 0.049 rest               run=None state=None reason=''
+  t= 0.049 user_message_ack   run=re039fa8de841 state=None reason=None
+  t= 0.049 user_message       run=re039fa8de841 state=None reason=None
+  t=30.125 run_state          run=re039fa8de841 state=final reason=''
+  t=30.125 user_message_ack   run=r0c2862ed4711 state=None reason=None
+  t=30.125 user_message       run=r0c2862ed4711 state=None reason=None
+  t=37.969 tool_call          run=r0c2862ed4711 state=None reason=None
+  t=47.312 run_state          run=r0c2862ed4711 state=final reason=''
+  (408 assistant_delta frame(s), text elided)
+
+$ sqlite3 (mode=ro) select id, ts, run_id, state, admission_priority, gate, ttft_ms, total_ms, error from runs where session_id='preempt-probe3' order by id
+    (824, '2026-09-06T19:21:16.107Z', 're039fa8de841', 'PENDING', 100, 'presence:daemon-stale rest:awake floor:solo', None, None, None)
+    (825, '2026-09-06T19:21:16.383Z', 're039fa8de841', 'STREAMING', 100, 'presence:daemon-stale rest:awake floor:solo', 276, None, None)
+    (826, '2026-09-06T19:21:46.220Z', 're039fa8de841', 'FINAL', 100, 'presence:daemon-stale rest:awake floor:solo', 276, 30111, None)
+    (827, '2026-09-06T19:21:46.222Z', 'r0c2862ed4711', 'PENDING', 100, 'presence:daemon-stale rest:awake floor:solo admission:queued', None, None, None)
+    (828, '2026-09-06T19:21:46.741Z', 'r0c2862ed4711', 'STREAMING', 100, 'presence:daemon-stale rest:awake floor:solo admission:queued', 519, None, None)
+    (829, '2026-09-06T19:22:03.406Z', 'r0c2862ed4711', 'FINAL', 100, 'presence:daemon-stale rest:awake floor:solo admission:queued', 519, 17184, None)

@@ -3,6 +3,22 @@
 Brief: `docs/tasks/13-console-and-golden-tests.md`.
 Raw output, scripts and logs: `bench/13/`.
 
+## Final state (the closing live pass, 2026-09-06T19:30Z)
+
+| | |
+|---|---|
+| HEAD | `2a08a7c` "Task 13 Part E: session history in the stable prefix, reseeded per block" (Parts A, B, C, the five rulings and Part E all committed; working tree clean apart from this pass's `bench/13/live/`, `bench/13/preempt/` and `bench/13/history/00-*`, `02-*`) |
+| `brain.service` | **MainPID 1029455, started 2026-09-06T18:57:11Z**, `NRestarts=0`, active/running. One restart this pass, the task's only one; no tier, TTS or STT unit was touched (`tier-a-vllm`, `tier-b-vllm`, `tts-qwen3-vc`, `stt-nemo-speech` all still on their pre-pass start) |
+| store | `~/.local/share/hexapod/hexapod.db`, **schema version 6**, no migration this start (0006 landed at Part B's restart) |
+| knobs | `BRAIN_DECODE_PACING=first_clause_hold` (request 1 40 tokens, abort on, hold 4.0 s max, release `event`), gates `presence/rest/floor = shadow`, silence hold on, `BRAIN_HISTORY*` all unset so the Part E defaults are live: history on, `max_blocks` 8, reseal floor 30 s |
+| prefix | base **15,680** tokens (13,981 + 1,699 padding, 10 blocks of 1,568, block size read from the engine's metrics, 7 tool specs counted). **With history**: `reachy` sealed at **26,656** (7 region blocks) by 19:14:54Z, `history-probe` at 18,816 (2 blocks) |
+| console | `http://10.0.0.42:18792/console/` (also `http://127.0.0.1:18792/console/`); the bearer token is `CONSOLE_TOKEN` in `~/.config/hexapod/brain.env`, mode 600, never printed in this file or in `bench/13/` |
+| tests | 1,369 passed / 1 xfail at HEAD, `ruff check .` clean — `bench/13/00-lint-test-full.txt`, 18:54:48Z. No test was run in this pass (`make test` is out of scope and the tree is unchanged) |
+
+Everything below Part C's fixes was measured against that process. The one
+restart, the ten- and twenty-turn history measurements, the preempt and bind
+checks and the console evidence are Part E's E.13 and Part D.
+
 ## Part A: the console API
 
 ### What, and where
@@ -1555,7 +1571,189 @@ the live check is the two-turn one under ruling 1 above.
 
 ## Part D: the Phase 2 gate
 
-*Not started.*
+`REWRITE-PLAN.md` section 7, Phase 2, states the gate in one sentence:
+
+> Gate: golden tests pass; the rules tests in `docs/rules/` pass; the contract
+> tests pass on both sides against the existing Pi app; TTFT at the desk is at
+> or under today's 1.5 s; Roon and Home Assistant tools work when the GX10 is
+> on the home LAN and vanish cleanly when it is not.
+
+Five items. **Three hold. One — TTFT — is not called**: the bar is 1.5 s, the
+number measured today on live turns is 1,439 ms, and it is not the same
+measurement as task 12's 1,204 ms because Part E has since put a conversation
+in the prompt; it needs one re-run of task 12's release arm on this HEAD.
+**One holds in half**: integrations vanish cleanly when unreachable, live, but
+"present when reachable" has only ever been shown against a stub, because no
+credentials exist on this box.
+
+### D.1 Golden tests pass — **holds**
+
+**156 passed, 1 xfail(strict), 157 tests in 11 files**, `uv run pytest
+tests/golden`, recorded in Part C fixes above (`bench/13/golden/pytest-golden.txt`
+is the pre-ruling run, 152 passed / 5 xfailed at 18:24:59Z, kept as the
+before); the inventory, the
+disposition per RRRobot file and the counts are `bench/13/golden/inventory.tsv`,
+`dispositions.tsv`, `counts.tsv` and Part C above. The single xfail is
+`tests/golden/test_structural_silence.py:286`
+(`test_a_trailing_sentinel_wake_decline_is_not_spoken`), and it is xfail **by
+ruling**: the planning session's ruling 5 ("inert until a wake trigger exists;
+record it as a rule the wake split must bring with it, xfail stays"), with the
+rule written into `docs/rules/brain-core.md` section 4 so the successor has to
+bring it. The other four carried-failing tests were fixed rather than
+documented away (rulings 1–4) and their assertions pass unchanged.
+
+Where it is short of the plan's words: Phase 0 also asked for the **motion
+tests**, and those are the Pi's; nothing in this repo runs them. Part C records
+that as a coverage gap, not as a failing carry.
+
+### D.2 The rules tests pass — **holds**
+
+`tests/rules/`, 18 files, **552 test functions** (pytest collects more:
+`test_gates.py` alone is 158 collected cases after parametrisation). They are
+part of the full-suite record below and no test in them is skipped or xfail.
+Rules coverage per document is Part C's table; task 12 Part D's 71 integration
+tests and this task's 27 history tests (E.10) and 12 ruling tests (Part C fixes)
+are inside that count.
+
+### D.3 Contract tests pass on both sides against the existing Pi app — **holds**
+
+**This side, in the repo**: `tests/contract/`, 7 files, **260 test functions** —
+`test_voice_protocol_v1.py` 54, `test_store.py` 51, `test_console_api.py` 47,
+`test_model_gateway.py` 43, `test_body_protocol_v1.py` 36, `test_console_spa.py`
+17, `test_model_gateway_embed.py` 12 — plus `tests/golden/test_body_frames.py`'s
+**12** frame-shape tests, including
+`test_every_out_frame_validates_against_the_frozen_schema` and
+`test_the_connect_time_converge_push_is_the_contract_order`. This task added
+`test_console_api.py`'s OpenAPI-versus-contract test, which compares the built
+app's routes against `docs/contracts/console-api.md`'s list **both ways,
+method-exact** (Part A).
+
+**The other side, live, against the deployed Pi app**: the deployed package is
+**`rrrobot 0.2.562`**, sha256 `2e4c407f…`, built from branch
+`hexapod/tts-driven` commit `487a4db095fc59bbed1740e41c67e4a2e27c3bf1`, with
+`TTS_DRIVEN_BY_GATEWAY=true` in the apps venv `.env` — the play-only build of
+voice-protocol v1.1 §10 (`docs/results/10-turn-latency-and-hardening.md`, lines
+1549, 1673–1684, 1896). The connect records:
+
+* task 09 D.2 — `robot robot-952a2aa1 connected to session reachy`, both
+  sockets ESTAB, nine turns, `bench/09/partD/{04-start-app,05-turn-table,
+  07-brain-log-window}.txt`;
+* task 10 — three connects including the token deploy and the driven build,
+  `bench/10/partB/{01-deploy-token,02-brain-restart,03-robot-reconnect}.txt`
+  and `bench/10/partC/02-deploy-driven.txt`, with the play-only proof on the
+  wire (19 TTS POSTs, 18 of them the driven socket's clauses inside one
+  utterance) rather than in a test;
+* **this pass** — the same unmodified Pi app reconnected to the new brain 1.4 s
+  after the restart (`18:57:12,659 robot robot-48d356f0 connected to session
+  reachy`, `18:57:13,667 voice: socket open … driven_ok=True`) and then served
+  **fourteen complete live turns** — microphone, STT, gates, engine, TTS,
+  speaker — with **two warnings and zero errors in the brain log** for the whole
+  35-minute window (E.13.4, `bench/13/live/22-reachy-runs.txt`). The frames the
+  Pi sent and received are body protocol v1 and voice protocol v1.1 exactly as
+  frozen; nothing on the Pi was touched in this task.
+
+Both sides therefore agree in the only sense Phase 2 can test it: the frozen
+schemas are asserted in the repo, and the app that speaks them is unchanged and
+working against this HEAD.
+
+### D.4 TTFT at the desk at or under 1.5 s — **does not hold as stated; the number that is now measured is 1,439 ms p50 on live turns, and the arm that would be spoken is untested**
+
+The most recent harness-fed tables are task 12's release arms
+(`docs/results/12-brain-slice-3.md` section 5, raw in `bench/12/release/`, arms
+in `runs/poll/` and `runs/event/`, ten turns each fed from `bench/10/inputs.tsv`
+through the real microphone socket with `--drive-speak 0`, **Ryan absent, so no
+turn was spoken by a person**):
+
+| | arm A `poll` (n=7 clean) | **arm B `event` (n=8 clean, the arm that shipped)** |
+|---|---|---|
+| TTFT p50 / p90 | 2.673 s / 29.051 s | **1.204 s** / 5.381 s |
+| eos → first audio | 4.670 / 32.325 | 3.378 / 6.441 |
+| cached tokens/turn | 15,680 | 15,680 |
+
+and the first turn after a restart, `bench/12/restart/06-warm-proof-turn1.txt`:
+prompt 15,941, **cached 15,680, TTFT 240.6 ms** (against 7,366 ms before the
+warm carried the tools).
+
+**Of arm B's 1.204 s, 812–840 ms is the Tier B floor classifier** — one call
+with 232–298 prompt tokens at `cached=0` that finishes 25–35 ms before Tier A
+is asked anything; the four turns of the two arms that read `floor:solo` make no
+Tier B call and their TTFT is **0.314–0.335 s**
+(`docs/results/12-brain-slice-3.md` lines 2182–2187, working in
+`bench/12/ttft/ANALYSIS.md`). That decomposition is what makes this item
+unsafe to call today, because **every one of those numbers was measured with no
+conversation history in the prompt**, and Part E has since put one there.
+
+What this pass measured, with the history live:
+
+| | n | TTFT p50 | range | prompt / cached | classifier |
+|---|---|---|---|---|---|
+| live robot turns, 6- then 7-block region | 14 | **1,439 ms** | 434–2,473 | 25,328–27,346 / 23,520–26,656 | ran (voice path) |
+| harness turns, 2-block region | 10 | **1,189 ms** | 1,095–1,296 | 19,077–19,471 / 17,248 | **`floor:solo`, no Tier B call** |
+| harness turns, no region yet | 2 | 340 ms | 335–345 | 16,126–16,142 / 15,680 | `floor:solo` |
+
+The fourteen live turns are the ones that count for "at the desk", and their
+p50 is **1,439 ms — inside 1.5 s, but by 61 ms**, with four of the fourteen over
+1.8 s and two over 2.4 s. The harness column says why: a probe turn that skips
+the classifier still costs ~1.19 s with a two-block region against ~0.34 s with
+none, so the region is worth roughly **+0.85 s of TTFT** on this box, and the
+classifier's ~0.82 s is additive on the voice path. The 1.204 s of arm B and
+the 1.439 s here are not the same measurement made twice; they are the same
+brain before and after a slice that added most of a second.
+
+**So: not called.** What would close it, in order: (1) re-run task 12's release
+arm — ten turns from `bench/10/inputs.tsv` through the microphone socket, `--drive-speak 0`,
+arm `event`, on this HEAD with a warm region — and report TTFT p50 against 1.5 s;
+(2) ten spoken turns with Ryan at the robot and the console open, which the
+brief asks for and which could not be done today because he is not at the desk;
+(3) if it lands over, the two levers are already identified and neither is new
+code in the turn path — the floor classifier's 0.82 s (task 12 named it) and
+D-E3's warm.
+
+### D.5 Roon and Home Assistant present when reachable, gone when not — **does not hold live; the mechanism holds against a stub**
+
+`docs/results/12-brain-slice-3.md` Part D. What is proven, and how:
+
+* **Present → gone → present, against a stub**: `bench/12/partD/probe_stub_ha.py`
+  → `01-stub-ha.txt`. Probe 1 registers the family and four tools, all four
+  answer through the registry; probe 2 with the server 502-ing **withdraws the
+  family, `specs(): None`**, and a call the model had already decided on is
+  answered `{"error": "unknown tool: ha_call_service"}`; probe 3 brings it back.
+  The Self block picks up the sentence each way.
+* **Live, on this box, in this pass**: all three integrations are
+  `reachable: false`, `registered: false`, `probes 8 / failures 8`, backoff at
+  the 600 s ceiling, `home_assistant` detail "HA_URL, HA_TOKEN missing from
+  /home/ryan/.config/hexapod/integrations.env", `roon` "core address absent"
+  (`bench/13/live/10-before-restart.txt`, and the same after the restart in
+  `12-after-restart-health.json`). `/health.tools` is **7 tools in 4 core
+  families** — camera, deep_think, memory, web — with no integration family in
+  it, which is the "gone when not reachable" half, live, and the only half this
+  box can show.
+* `roon`'s family is a **stub by design** (`roon_status`, read-only, no
+  `roonapi`, port 9330 from documentation); the briefing family is empty.
+
+**No integration has ever been reached from this box** (task 12's own words).
+What would close it: `~/.config/hexapod/integrations.env` with `HA_URL` and
+`HA_TOKEN` (and `ROON_CORE`), which is one of Ryan's open items in the brief,
+then one probe cycle showing the family registered on `/health.tools` and one
+live `ha_call_service` toggle recorded in the ledger. Until then the item is
+"the state machine is right and has never met a server".
+
+### D.6 The gate, in one table
+
+| gate item | verdict | evidence |
+|---|---|---|
+| golden tests pass | **holds** | 156 passed / 1 xfail by ruling 5, `bench/13/golden/`, Part C |
+| rules tests pass | **holds** | `tests/rules/`, 18 files / 552 tests, inside the 1,369 |
+| contract tests on both sides against the existing Pi app | **holds** | 260 contract + 12 body-frame tests in-repo; `rrrobot 0.2.562` (commit `487a4db`) connected and served 14 live turns against this HEAD today; task 09 D.2 and task 10's three connect records |
+| TTFT at the desk ≤ 1.5 s | **not called** | 1,439 ms p50 over 14 live turns *with* the new history region (was 1,204 ms p50 in task 12 arm B *without* it); the region costs ~+0.85 s, the classifier ~0.82 s. Needs one release-arm re-run on this HEAD, and Ryan's ten spoken turns |
+| Roon and HA present when reachable, gone when not | **half** | gone-when-unreachable is live (7 tools, 4 families, no integration family); present-when-reachable is stubbed only. Needs credentials |
+| *(the whole suite, as the brief's acceptance adds)* | **holds** | 1,369 passed / 1 xfail, `ruff check .` clean, `bench/13/00-lint-test-full.txt` |
+
+Phase 2's deliverable — store, model client, turn engine, context, tools,
+scheduler skeleton, body protocol v1, voice gateway, integrations with
+reachability probes, the console API and its transcript/runs/jobs/knobs views —
+**is built and running**, and the two open gate items are a measurement (TTFT
+re-run) and a credential (Home Assistant), not missing code.
 
 ## Part E: the session history in the stable prefix
 
@@ -1928,7 +2126,9 @@ bench/13/history/` passes.
 
 ### E.11 The measurement, and how to run it
 
-**Not run.** `bench/13/history/measure.py`:
+**Not run when this section was written; run in the closing live pass — see
+E.13, and read this section as the design it was measured against.**
+`bench/13/history/measure.py`:
 
 ```
 uv run python bench/13/history/measure.py | tee bench/13/history/00-ten-turns.txt
@@ -1973,7 +2173,7 @@ The transcript is the other half of the deliverable: turns 3, 6 and 7 answered
 correctly is the proof the history reaches the model, and before this slice
 every one of them would have been answered blind.
 
-### E.12 Not verified
+### E.12 Not verified (as written before the live pass; see E.13.10 for what has since been measured)
 
 Everything in E.2's *new* row and E.3's formula is arithmetic and design, not
 measurement. Specifically, none of the following has been observed on this box:
@@ -2005,6 +2205,662 @@ measurement. Specifically, none of the following has been observed on this box:
    testable here; that the robot answers "and the second one?" correctly is
    E.11's transcript and nothing in this section proves it.
 
+### E.13 The live measurement (2026-09-06, after the one restart)
+
+E.11 and E.12 said "not run" and listed seven things nobody had seen on this
+box. This section is the pass that ran them. Everything here is against
+`brain.service` **MainPID 1029455**, the build at HEAD `2a08a7c`, which is the
+first process to carry the history region, the five Part C fixes and Part B's
+console at once.
+
+#### E.13.1 The restart
+
+```
+$ bash bench/11/partF/set_knob_and_restart.sh first_clause_hold \
+    > bench/13/live/11-restart-record.txt 2>&1
+```
+
+The script was used for its record, not for a change: `BRAIN_DECODE_PACING`
+was already `first_clause_hold`, the one line it rewrites came back identical,
+and the env file is still 101 lines, mode 600, owner `ryan`. Nothing else in
+the file was read or written, and no value from it appears in any file under
+`bench/13/`.
+
+| | before | after |
+|---|---|---|
+| MainPID | 973944 (18:37:20Z, Part B's build) | **1029455** |
+| `ActiveEnterTimestamp` | 18:37:20 UTC | **18:57:11 UTC** |
+| `NRestarts` | 0 | 0 |
+| `/health` 200 | — | **1 s** after the command (`status: warming`), `status: ok` after the warm at ~8 s |
+| `/health` keys | no `history`, no `history_reseed` | **`history` and `history_reseed` present** |
+| `schema_version` | 6 | 6 (no migration this start) |
+| the four engine units | active, untouched | active, untouched |
+
+`bench/13/live/10-before-restart.txt` is the before record (units, the old
+build's whole `/health`), `11-restart-record.txt` the restart and this start's
+own log lines, `12-after-restart-health.json` the `/health` that came back.
+
+This start's lines, the ones the brief asks for:
+
+```
+brain.app: store: /home/ryan/.local/share/hexapod/hexapod.db (schema version 6)
+brain.app: tools: 4 core families registered (camera, deep_think, memory, web), 7 tool(s): camera, deep_think, mark_moment, note_curiosity, remember_fact, web_fetch, web_search
+brain.app: prefix block: 1568 tokens (source metrics: http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label)
+brain.app: context: prefix aligned 13981 -> 15680 tokens (+1699 padding, 10 block(s) of 1568, block size from metrics, 7 tool(s) counted)
+brain.app: turn: decode_pacing=first_clause_hold (request 1 40 tokens, abort on, hold 4.0 s max, release event)
+brain.console: console: 15 knob(s) declared, 0 seeded now (-)      # Part B seeded them; the catalogue is unchanged
+brain.console: console: serving /console/ from /home/ryan/Repos/Hexapod/console
+brain.console: console: API mounted on /api (token set, 1000-event ring)
+brain.body.server: robot robot-48d356f0 connected to session reachy          # 18:57:12,659
+brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+```
+
+And the history lines, which have never appeared in a log on this box before:
+
+```
+18:57:12,905 brain.context.assembly: prefix alignment: 24411 -> 25088 tokens, 643 filler words, 5 token counts
+18:57:12,905 brain.context.assembly: history: session reachy re-sealed (first) -- 220 turn(s), 0 block(s) -> 6, prefix 15680 -> 25088 tokens, 643 filler words
+18:57:19,528 brain.app: context: prefix warm 6947 ms (prompt 24618, cached 14112, 3 completion token(s), 7 tool spec(s) on the request)
+18:57:19,615 brain.app: context: prefix warm 6708 ms (prompt 25295, cached 23520, 2 completion token(s), 7 tool spec(s) on the request)
+```
+
+`/health.history` and `/health.history_reseed`, from
+`bench/13/live/12-after-restart-health.json`:
+
+```json
+"history": {"enabled": true, "max_blocks": 8, "sessions": 1, "reseeds": 1,
+            "session": "reachy", "turns": 220, "tokens": 8487, "blocks": 6,
+            "sealed_at": 1788721032.59, "dropped": 0, "filler_words": 643,
+            "boundary_seq": 154, "scale": 1.0325, "pending": 0}
+"history_reseed": {"ran": true, "ok": true, "session": "reachy", "align_ms": 313,
+                   "reseed": {"reason": "first", "turns": 220, "blocks_before": 0,
+                              "blocks_after": 6, "prefix_tokens_before": 15680,
+                              "prefix_tokens_after": 25088, "filler_words": 643,
+                              "scale": 1.0325}, "warm": {...}}
+```
+
+**The prefix warm now costs 13.7 s across two model calls, where it cost 402 ms
+before.** This is a real regression and it is Part E's, not the restart's. The
+warm turn is built with the session's history (`app.py:942`); on a service day
+whose `reachy` region already holds 220 turns, `ContextAssembler.build` seals
+that region *during the warm's own build*, so warm 1 goes out with the region
+unsealed and un-padded — prompt 24,618, **cached 14,112** (only the bootstrap
+boundary matched), 6,947 ms — and the reseal's re-warm then pays for the sealed
+shape at prompt 25,295, cached 23,520, 6,708 ms. `/health` answered `warming`
+for the first ~8 s. Nothing was lost: the second warm is the one the next real
+turn matches, and the Pi's own first turn 23 s later cached 23,520 of 25,517
+and reached first token in 1,300 ms. But "the warm is ~400 ms" is no longer
+true on a day with a transcript, and a restart during a conversation costs the
+first speaker nothing only because the re-warm is inside the reseal.
+
+#### E.13.2 The ten turns
+
+```
+$ uv run python bench/13/history/measure.py | tee bench/13/history/00-ten-turns.txt
+# 2026-09-06T18:58:28Z .. 19:03:5xZ, session history-probe, exit 0
+# rows also in bench/13/history/00-ten-turns.json
+```
+
+The script was run exactly as E.11 wrote it, on `history-probe`, never
+`reachy`. The Pi stayed on `reachy` throughout and no frame of this
+conversation reached it.
+
+| n | prompt | cached | uncached | Δcached | probe region at build (turns / tokens / blocks / reseeds) | requests | ttft_ms |
+|---|---|---|---|---|---|---|---|
+| 1 | 16126 | 15680 | 446 | | 0 / 0 / 0 / 0 | 1 | 345 |
+| 2 | 16142 | 15680 | 462 | 0 | 0 / 0 / 0 / 0 | 1 | 335 |
+| 3 | 17822 | 17248 | 574 | **+1568** | 4 / 161 / 1 / 1 | 2 | 1090 |
+| 4 | 17660 | 15680 | 1980 | −1568 | 4 / 161 / 1 / 1 | 1 | 1136 |
+| 5 | 17977 | 17248 | 729 | +1568 | 8 / 338 / 1 / 1 | 2 | 1161 |
+| 6 | 17584 | 15680 | 1904 | −1568 | 8 / 338 / 1 / 1 | 1 | 1836 |
+| 7 | 17598 | 15680 | 1918 | 0 | 10 / 471 / 1 / 1 | 1 | 2307 |
+| 8 | 17795 | 15680 | 2115 | 0 | 12 / 507 / 1 / 1 | 1 | 1772 |
+| 9 | 17850 | 15680 | 2170 | 0 | 14 / 515 / 1 / 1 | 1 | 1220 |
+| 10 | 17914 | 15680 | 2234 | 0 | 16 / 633 / 1 / 1 | 1 | 1812 |
+
+`prompt`, `cached`, `uncached` and `ttft_ms` are the `runs` row, which carries
+the turn's **last** Tier A request. `requests` is how many the turn actually
+made, from the `model_gateway` ledger; the region column is the 1 Hz `/health`
+poll sample immediately before the request started (±1 s), so it lags the true
+build by at most one exchange. Per-request detail, all 33 requests of both
+runs: `bench/13/live/16-cached-vs-region.txt`.
+
+The script's own verdict: `steps in cached_tokens: [1568, -1568, 1568, -1568]`,
+`every step a whole block of 1568: YES`, exit 0.
+
+**The region columns in `00-ten-turns.txt` are the ROBOT's, not the probe's, and
+that is a defect in `measure.py`.** `/health.history` reports
+`BRAIN_SESSION_ID`'s region as the top-level body and every other session under
+`others` (`assembly.history_health:432`); `measure.py` reads the top-level body
+only, so the file's `hist turns / tokens / blocks / reseeds` columns are
+`reachy`'s 220-turn region, not the probe's. The probe's own numbers — the ones
+in the table above — were recovered without editing that script from a
+one-GET-per-second poll of `/health` running alongside it
+(`bench/13/live/health_poll.py`, output `13-health-history-poll.jsonl`). The
+fix is one line in the bench script and it is not this pass's to make.
+
+**The transcript, which is the other half of the deliverable.** Six of the ten
+turns cannot be answered without an earlier one. Verbatim, from
+`bench/13/history/00-ten-turns.txt`:
+
+> **3. "What did I just ask you?"**
+> "You asked me the difference between a hexapod's tripod gait and its wave
+> gait — which I answered, and before that, you asked if I could tell which way
+> you were facing.
+>
+> You asked me the difference between a hexapod's tripod gait and its wave gait
+> — which I answered, and before that, you asked if I could tell which way you
+> were facing."
+
+> **6. "And the second one?"**
+> "[EMOTION:thinking] The second one was the ripple gait — you asked me to tell
+> you about it and how it differs from the wave gait I had just described."
+
+> **7. "What is my name?"**
+> "[EMOTION:happy] Ryan."
+
+> **9. "Summarise everything I have asked you so far, one short line each."**
+> "[EMOTION:curious] Here's everything you've asked so far, one line each:
+> 1. You introduced yourself and told me you'd ask ten things in a row, each
+> answered in two or three sentences. 2. You asked the difference between a
+> hexapod's tripod gait and its wave gait. 3. You asked what you had just asked
+> me. 4. You asked me to describe the ripple gait and how it differs from the
+> wave gait. 5. You asked three kitchen questions: is the light on, is the
+> kettle hot, is the window open. 6. You asked, "And the second one?"
+> (referring back to the sequence of questions). 7. You asked my name."
+
+> **10. "Which of my questions have you not actually been able to answer, and
+> why?"**
+> "[EMOTION:thinking] The kitchen one, really — the light, the kettle, the
+> window. I have no line of sight into the kitchen and no sensors in there, so
+> I'd have been guessing at all three. […]"
+
+**The history reaches the model, and this is the proof.** Turn 7 recovers a
+name given eleven transcript lines earlier and never repeated. Turn 9
+reconstructs all seven earlier turns in order, including turn 3's own
+self-reference. Before this slice every one of those would have been answered
+blind — `tests/golden/test_compaction.py:12-18`.
+
+Three things in that transcript are **not** clean, and they are results too:
+
+1. **Turn 3's reply is emitted twice, verbatim.** The same doubling shows up
+   again in the preempt probe (E.13.5) and is visible in the console's Live
+   view screenshot. It is not the pacing path: the `model_gateway` ledger shows
+   turn 3 made two Tier A requests (prompt 17,571 / completion 177, then prompt
+   17,822 / completion 41), which is the tool-loop or continuation shape, and
+   the second request re-emitted the whole of the first's text as deltas rather
+   than only its continuation. Under `first_clause_hold` that is a user-visible
+   stutter; a defect, filed below.
+2. **Turn 3 also attributes a question to Ryan that he never asked in this
+   session** — "before that, you asked if I could tell which way you were
+   facing". That line is turn id 327, `session_id='restart-probe'`, task 12's
+   probe, and it reached the prompt through **recall**, not the history: the
+   run's `recall` ledger row reports 5 hits over legs `vec, turns_fts,
+   ledger_fts`, and `brain/src/brain/context/recall.py:246-247` says in as many
+   words that scoping to one session "is not the default", against the rule it
+   quotes ("Recall scope: this session only"). The history region itself is
+   per-session and did not leak: `history-probe`'s region held only its own 2..58
+   turns throughout.
+3. **Turn 6 resolves the wrong referent.** "And the second one?" was meant as
+   the second of turn 5's three kitchen questions; the robot answered with the
+   second *topic* of the conversation. It used the history to do it — the answer
+   is about turn 4 — so the block is in the prompt and being read; the referent
+   choice is a model behaviour, not a missing region.
+
+#### E.13.3 Twenty turns, and the crossing
+
+Ten turns grew the probe's region from 0 to 633 tokens — a fifth of one block —
+so they never crossed a boundary of their own; the one step they show is the
+region's *first* seal appearing (0 → 1 block). E.11 allows for exactly that, so
+the run was extended as the script says:
+
+```
+$ uv run python bench/13/history/measure.py --turns 20 \
+    --json bench/13/history/02-twenty-turns.json > bench/13/history/02-twenty-turns.txt
+# 2026-09-06T19:04:02Z .. 19:12:0xZ, same session, so it continues the same region, exit 0
+```
+
+| n | prompt | cached | uncached | Δcached | probe region blocks | reseeds | ttft_ms |
+|---|---|---|---|---|---|---|---|
+| 1 | 17908 | 15680 | 2228 | | 1 | 1 | 1860 |
+| 2 | 17958 | 15680 | 2278 | 0 | 1 | 1 | 2871 |
+| 3 | 17977 | 15680 | 2297 | 0 | 1 | 1 | 2644 |
+| 4 | 17890 | 15680 | 2210 | 0 | 1 | 1 | 1873 |
+| 5 | 18143 | 17248 | 895 | +1568 | 1 | 1 | 1267 |
+| 6 | 17861 | 15680 | 2181 | −1568 | 1 | 1 | 1210 |
+| 7 | 17875 | 17248 | 627 | +1568 | 1 | 1 | 400 |
+| 8 | 17978 | 17248 | 730 | 0 | 1 | 1 | 447 |
+| 9 | 17997 | 17248 | 749 | 0 | 1 | 1 | 464 |
+| 10 | 18128 | 17248 | 880 | 0 | 1 | 1 | 522 |
+| — | | | | | **the reseal, 19:05:46Z: 1 → 2 blocks, prefix 17,248 → 18,816** | | |
+| 11 | 19187 | 17248 | 1939 | 0 | 2 | 2 | 1126 |
+| 12 | 19077 | 17248 | 1829 | 0 | 2 | 2 | 1095 |
+| 13 | 19250 | 17248 | 2002 | 0 | 2 | 2 | 1175 |
+| 14 | 19246 | 17248 | 1998 | 0 | 2 | 2 | 1179 |
+| 15 | 19365 | 17248 | 2117 | 0 | 2 | 2 | 1251 |
+| 16 | 19202 | 17248 | 1954 | 0 | 2 | 2 | 1160 |
+| 17 | 19384 | 17248 | 2136 | 0 | 2 | 2 | 1252 |
+| 18 | 19407 | 17248 | 2159 | 0 | 2 | 2 | 1261 |
+| 19 | 19471 | 17248 | 2223 | 0 | 2 | 2 | 1296 |
+| 20 | 19323 | 17248 | 2075 | 0 | 2 | 2 | 1199 |
+
+`steps in cached_tokens: [1568, -1568, 1568]`, `every step a whole block of
+1568: YES`, exit 0. **The crossing is real and it is a whole block**: the
+transcript outgrew its padding at turn 10, the reseal fired at 19:05:46.63Z
+between turns 10 and 11 and took the region from one block to two, prompt stepped +1,059 tokens at turn 11
+and stayed there, and `cached_tokens` then held flat at 17,248 for ten
+consecutive turns while the prompt grew by another 300.
+
+#### E.13.4 What the cache actually did, on the robot's own session
+
+The probe is not the interesting session. While the twenty turns ran, the room
+the Reachy is in was in use: the Pi's endpointer committed **fourteen ambient
+utterances** between 18:57 and 19:18 and the robot answered each through the
+driven TTS path. Nobody solicited them (Ryan is not at the desk; these are
+overheard-and-committed turns), and they are recorded here because they are the
+only turns of this pass that went the whole live way — Pi microphone, STT,
+gateway, engine, TTS, speaker — and because the robot's session is the one
+whose region is `BRAIN_SESSION_ID`'s. `bench/13/live/22-reachy-runs.txt`:
+
+| ts (utc) | run | prompt | cached | uncached | ttft_ms |
+|---|---|---|---|---|---|
+| 18:57:35 | reb55dd5f8a2c | 25517 | **23520** | 1997 | 1300 |
+| 18:59:31 | r364ab09f516b | 25328 | **25088** | 240 | 434 |
+| 19:00:00 | r03be6fa2cbb1 | 25408 | 25088 | 320 | 1857 |
+| 19:00:51 | rb9f64d701de6 | 25365 | 25088 | 277 | 1432 |
+| 19:01:23 | reb2c163d0b7f | 25486 | 25088 | 398 | 1290 |
+| 19:01:37 | r304b2f40d1f0 | 25799 | 25088 | 711 | 1446 |
+| 19:03:26 | rca34eb4128b2 | 25596 | 25088 | 508 | 1376 |
+| 19:04:09 | rb2627eaa63d3 | 25552 | 25088 | 464 | 1285 |
+| 19:13:40 | r09c7c27c1c9e | 25963 | 25088 | 875 | 828 |
+| 19:14:26 | r32f9a1359609 | 25946 | 25088 | 858 | 1512 |
+| — | *the reseal, 19:14:54Z: 6 → 7 blocks, prefix 25,088 → 26,656* | | | | |
+| 19:15:32 | r933c2dafb204 | 27058 | **26656** | 402 | 1845 |
+| 19:16:02 | reee10da52d9d | 27182 | 26656 | 526 | 1624 |
+| 19:17:20 | r5e8b5c3d3c5c | 27346 | 26656 | 690 | 2428 |
+| 19:17:29 | rda2608552de9 | 27208 | 26656 | 552 | 2473 |
+
+**This is E.3's rule, measured.** `cached_tokens` is exactly the sealed prefix,
+it holds while the transcript grows inside the seal, and it steps by exactly
+one block — 23,520 → 25,088 → 26,656, two steps of **+1,568** — at the two
+reseals. `uncached` is the tail plus the lines appended since the seal: it
+starts at 240–402 tokens right after a reseal and walks up to 875 before the
+next one, which is the 500-token tail budget plus what the transcript has added
+since. Nothing is re-prefilled on a turn that did not add one.
+
+The same step is on the warm turns, which is a second and independent
+instrument (`bench/13/live/21-reachy-region.txt`, from the 1 Hz `/health` poll):
+warm `cached_tokens` 23,520 for the whole 6-block era, then 25,088 from the
+19:14:58 re-warm on.
+
+**Where the probe differs, and it is not explained.** On `reachy`,
+`cached = the whole seal`. On `history-probe` and `preempt-probe3`,
+`cached` settles exactly one block *below* their seal (17,248 against a
+18,816 seal). The one asymmetry this pass can name is defect **D-E1** below:
+every reseal's re-warm warms `BRAIN_SESSION_ID`'s region, so the block a probe
+session's reseal just added is the only block in the design that no warm turn
+ever covers. Whether that is the cause, or whether the probe's unique blocks are
+simply evicted between its turns while the robot's are kept alive by continuous
+use, is not decidable from what was instrumented here, and no code was changed
+to find out. It does not affect the robot: the session the rule is for behaves
+as designed.
+
+#### E.13.5 The reseals: the ledger, and what a reseal costs
+
+Five reseals happened in this pass, all recorded. The `ledger` rows
+(`bench/13/live/17-reseed-ledger.txt`, `source='gateway'`,
+`writer='brain.context.history'`, one row per reseal exactly as E.4 says):
+
+| id | ts (utc) | session | reason | blocks | prefix | filler words | scale | turns |
+|---|---|---|---|---|---|---|---|---|
+| 1596 | 18:57:12.906Z | reachy | first | 0 → 6 | 15,680 → 25,088 | 643 | 1.0325 | 220 |
+| 1622 | 18:58:32.692Z | history-probe | first | 0 → 1 | 15,680 → 17,248 | 1,436 | 0.7681 | 2 |
+| 1891 | 19:05:46.631Z | history-probe | **grew** | 1 → 2 | 17,248 → 18,816 | 1,091 | 0.9116 | 38 |
+| 2050 | 19:14:53.985Z | reachy | **grew** | 6 → 7 | 25,088 → 26,656 | 1,199 | 1.0309 | 266 |
+| 2234 | 19:21:46.476Z | preempt-probe3 | first | 0 → 1 | 15,680 → 17,248 | 1,212 | 0.7804 | 2 |
+
+The alignment cost — the `/tokenize` round trips E.12 item 2 called unmeasured
+(`bench/13/live/23-reseal-timings.txt`):
+
+| session | reason | blocks | **align_ms** (the `/tokenize` alignment, off the loop) | the re-warm |
+|---|---|---|---|---|
+| reachy | first | 0 → 6 | **313** | 6,708 ms |
+| history-probe | first | 0 → 1 | **211** | 1,520 ms |
+| history-probe | grew | 1 → 2 | **233** | 1,721 ms |
+| reachy | grew | 6 → 7 | **383** | 3,234 ms |
+| preempt-probe3 | first | 0 → 1 | **199** | 1,817 ms |
+
+**199–383 ms for the alignment over a prefix of 17k–27k tokens**, four to five
+`/tokenize` POSTs each, run in `asyncio.to_thread` so no turn waits on it. The
+re-warm is the expensive half (1.5–6.7 s), and it is one model call at
+`max_tokens` 8 that the next speaker would otherwise pay for. The throttle
+(`BRAIN_HISTORY_RESEAL_MIN_S`, 30 s) was never the binding constraint: the
+closest two reseals of one session were seven minutes apart.
+
+**Defect D-E1: a reseal re-warms the wrong session.** `Brain.reseal_history`
+(`app.py:1346`) takes a `session_id`, seals *that* region, and then calls
+`self.warm_prefix()` — which builds with `self.config.session_id`
+unconditionally (`app.py:942`, `built = self.assembler.build(WARM_TEXT,
+session_id=self.config.session_id)`). The warm column above is the proof: every
+one of the five reseals, including the three of probe sessions, warmed a prompt
+carrying **`reachy`'s** region (`history_turns` 220, 222, 250, 266, 298
+respectively). For the robot's own session it is right by accident of naming;
+for any other session it warms a prefix that session will never send, and
+leaves the block the reseal just added cold. It is a one-word fix
+(`warm_prefix(session_id=...)`) and it is not made here: this pass changes no
+code.
+
+#### E.13.6 The 04:00 boundary, without waiting for 04:00
+
+The rule is not "delete at 04:00", it is "scope above the boundary key", so it
+can be shown with a read query at any hour
+(`bench/13/live/14-boundary-scope.txt`, 19:04:59Z):
+
+```
+$ select key, json from state where key='day_boundary'
+  ('day_boundary', '{"at": "2026-09-06T12:59:22.924Z", "service_day": "2026-09-06",
+                     "session_id": "2026-09-06", "previous_session_id": "reachy",
+                     "boundary_seq": 154}')
+```
+
+| session | `turns` rows | id > 154 (in the region) | id ≤ 154 (excluded) | max(id) |
+|---|---|---|---|---|
+| reachy | 404 | **250** | **154** | 465 |
+| history-probe | 29 | 29 | 0 | 471 |
+| addendum-probe | 16 | 16 | 0 | 296 |
+| parte-probe | 8 | 8 | 0 | 326 |
+| partf-probe | 6 | 6 | 0 | 160 |
+| restart-probe | 4 | 4 | 0 | 336 |
+| console-probe | 2 | 2 | 0 | 412 |
+| deepthink-probe | 2 | 2 | 0 | 330 |
+
+`/health.history` at the same second reported `reachy` with **248** turns and
+`boundary_seq: 154` — the 250 rows above the boundary less the pair of the run
+that was in flight, which is the "held pending until the run is terminal" rule
+of E.8 showing through. **154 of the robot's 404 rows are below the boundary and
+none of them is in the prompt**, and not one has been deleted. The mechanism is
+`HistorySource.refresh` (`history.py:587`) reading `state.day_boundary` on every
+turn and `SessionHistory.reset(boundary)` (`history.py:314`) clearing the
+entries and raising `last_row_id` to the boundary when it moves.
+
+The roll itself is covered by tests, three of them, and they are the reason
+04:00 was not waited for:
+`tests/rules/test_history.py:293::test_the_0400_boundary_empties_the_region_without_deleting_a_turn`
+(the region empties, every `turns` row survives),
+`tests/rules/test_scheduler.py:193::test_boundary_fires_at_0400_local_and_triggers_the_rewarm`
+(the 04:00 job fires in local time and re-warms), and
+`tests/golden/test_store_session.py:235::test_the_boundary_key_is_the_max_turn_id_not_a_timestamp`
+(the key is the max turn id). The live 04:00 roll with a region in place is
+still unobserved and is listed as such below.
+
+#### E.13.7 Ruling 1's live check: **the preempt branch cannot be reached from the wire**
+
+Ruling 1's check, as written, is "submit a proactive / lower-priority turn,
+then a voice turn 0.3 s later, and read back that the first ends ABORTED with
+reason `preempt`". It cannot be run on this brain, and the reason is not the
+engine:
+
+> A turn's priority is `priority_of(turn.trigger)`
+> (`brain/src/brain/turn/states.py:81`, the table at `:67-77`: voice/web 100,
+> inner_voice 40, presence 30, proactive/ritual 20, iv_proposal_deliver 15).
+> **Every live inbound path sets `trigger="voice"` in code, and the wire has no
+> field for it**: `brain/src/brain/body/server.py:262-272` (`chat.send` on
+> `/robot`, hard-coded `trigger="voice", via="voice"`; contract 3.1's field
+> table has no trigger), `brain/src/brain/gateway_voice/session.py:905-915`
+> (the voice gateway, the same), and the console API has no turn-submitting
+> route at all. The autonomous triggers that carry 15–40 are the mind's, and
+> the mind is Phase 3.
+
+So nothing outside this process can submit below priority 100 today, the two
+turns of the check are always equal-priority, and what they exercise is the
+*other* branch of the same `submit` rewrite. That is what was run, on a probe
+session (`bench/13/preempt/two_turns.py`, output `00-two-turns.txt`,
+19:21:16Z), and it is worth having: the queue-and-coalesce path is the one the
+preempt rewrite moved out of `submit` into `_queue_locked`, and this is the
+first time it has been seen live.
+
+```
+turn 1 (t=0.0s): "Describe, in about eight sentences and without using any tool, how a
+                  hexapod chooses where to put its feet on broken ground."
+turn 2 (t=0.3s): "Never mind that -- in one sentence, what colour is the sky at noon?"
+
+  t= 0.049  user_message_ack   run=re039fa8de841        <- turn 1 is admitted
+  t= 0.049  user_message       run=re039fa8de841
+  t=30.125  run_state final    run=re039fa8de841        <- turn 1 ends
+  t=30.125  user_message_ack   run=r0c2862ed4711        <- turn 2's ack, 30 s late
+  t=30.125  user_message       run=r0c2862ed4711
+  t=47.312  run_state final    run=r0c2862ed4711
+```
+
+```
+$ select id, ts, run_id, state, admission_priority, gate, ttft_ms, total_ms from runs
+    (824, 19:21:16.107Z, re039fa8de841, PENDING,   100, presence:daemon-stale rest:awake floor:solo, -, -)
+    (825, 19:21:16.383Z, re039fa8de841, STREAMING, 100, ...,                                       276, -)
+    (826, 19:21:46.220Z, re039fa8de841, FINAL,     100, ...,                                       276, 30111)
+    (827, 19:21:46.222Z, r0c2862ed4711, PENDING,   100, ... admission:queued,                        -, -)
+    (828, 19:21:46.741Z, r0c2862ed4711, STREAMING, 100, ... admission:queued,                      519, -)
+    (829, 19:22:03.406Z, r0c2862ed4711, FINAL,     100, ... admission:queued,                      519, 17184)
+```
+
+What it establishes: the second turn **queued** rather than preempting (equal
+priority, ruling 1's `test_equal_priority_still_queues_and_coalesces` in the
+live), the queue slot carries `admission:queued` onto the `runs` row's gate
+string, nothing was aborted, the depth-1 slot promoted the turn 2 ms after the
+first run finalised, and the ack of a queued turn arrives with the promotion —
+contract 5's invariant "a queued or coalesced `chat.send` can go un-acked" in
+its milder form. Two earlier attempts (`preempt-probe`, `preempt-probe2`) hit
+the *other* branch and are also on the record: their first turns ran 316 s and
+246 s (a `deep_think` call each), so the queued turn passed the 30 s age cap
+and was dropped — `runs` rows `PENDING` then `ABORTED` with gate
+**`queue-age-cap`**, visible in the console's runs view screenshot. That is the
+age-cap rule firing live, unprompted.
+
+**What is still unverified is the preempt branch itself.** It is covered by the
+carried RRRobot test and seven new ones
+(`tests/golden/test_run_state_machine.py:448`, `tests/rules/test_run_engine.py`
+section 4b) and it has never executed on this box. What would close it: a
+caller that can set a trigger — the mind's musings in Phase 3, or a
+console/debug route that takes `trigger` on submit, which is a Phase 2 gap
+worth naming since the rule it protects ("a voice turn waiting behind a musing
+is user-visible") has no live path to protect until then.
+
+#### E.13.8 Ruling 2's live check: the `chat.bind` guard
+
+`bench/13/preempt/bind_guard.py`, output `01-bind-guard.txt`, 19:22:43Z. One
+`chat.bind` with an empty label on a probe session:
+
+```
+frame sent: {"type": "chat.bind", "speaker": "speaker_9", "label": "", "confidence": 1.0}
+
+speaker_bindings before: []          ledger tail before: [(2241, ...), (2240, ...), (2239, ...)]
+frames received in 3.0s: ['mute', 'beeps', 'rest']      speaker_relabel frames: 0
+speaker_bindings after:  []          ledger tail after:  [(2241, ...), (2240, ...), (2239, ...)]
+
+speaker_bindings unchanged: True     ledger unchanged: True
+```
+
+No state change, no `speaker_relabel` broadcast, no ledger row; the three
+frames received are the connect-time push (`mute`, `beeps`, `rest`), which is
+contract 4's converge order and not a reply to the bind. **This exercises the
+outer guard, `body/server.py:296-300`, not the engine's.** Ruling 2's change is
+`engine.bind_speaker`'s own guard (`engine.py:745-752`), and the wire guard
+stands in front of it, so no live path can reach it; it stays covered by
+`tests/golden/test_run_state_machine.py:179` alone. The store's
+`speaker_bindings` table is empty on this box, so the erasure case the ruling is
+really about — an empty vote wiping a *standing* binding — was not reproduced
+either; doing that would have meant writing a binding first, which this
+read-only pass did not do.
+
+#### E.13.9 The console, after all of it
+
+`bench/13/live/console_check.py` → `20-console-after-history.txt`, 19:23:15Z.
+`CONSOLE_TOKEN` is read from the env file inside that process, put in an
+`Authorization: Bearer` header, and appears in no file, no URL and no command
+line.
+
+```
+GET /api/health with no header -> 401 (the auth rule holds)
+GET /api/health              -> 200
+GET /api/runs?limit=12       -> 200, 12 rows  (both preempt probes and the age-cap aborts)
+GET /api/runs?session=history-probe&limit=4  -> 200  (prompt 19323 / cached 17248 / ttft 1199 ms)
+GET /api/runs?session=preempt-probe3&limit=4 -> 200  (the queued run, gate "... admission:queued")
+GET /api/ledger?source=gateway&limit=5       -> 200
+```
+
+`/api/health.brain.history` carries the whole picture the SPA needs: the
+primary region (`reachy`, 7 blocks) and four `others` (`history-probe` 2 blocks
+/ 58 turns / 2 reseeds, `preempt-probe3` 1 block, and the two empty probe
+sessions). The event ring had wrapped once — `first_id 3783, last_id 4782`,
+1,000 buffered, counts `assistant_delta 4344, turn 146, run_state 75, frame
+154, job 60, integration 3` — which is the ring doing its job across 4,782
+events.
+
+**The Live view, after the history and the preempt runs**:
+`bench/13/spa/screenshots/7-live-after-history.png` (252 KB, 1400×900, fresh
+run of `bench/13/spa/shots.py --out …`, the token injected through WebDriver
+into `sessionStorage` as a script argument and proven absent from DOM, URL,
+title, cookies and localStorage — `bench/13/live/19-shots-report-after-history.json`).
+The shot shows the stream open on the 1,000-event ring, the transcript of the
+preempt probe, the runs table with both `FINAL` runs, both `queue-age-cap`
+`ABORTED` runs and a live `reachy` run at `27208/26656` tokens, and the gate
+trace. Part B's five screenshots are untouched; this is a sixth file.
+
+#### E.13.10 E.12's seven, re-stated
+
+| E.12 said "not verified" | now |
+|---|---|
+| 1. `cached_tokens` stepping by 1,568 as the history grows | **verified**, twice on the robot's own session (23,520 → 25,088 → 26,656 at the two reseals, E.13.4) and once on the probe (15,680 → 17,248 at its first seal). Every observed step in both measurement runs is a whole multiple of 1,568; the script's own check passes and exits 0. The shape is not the "flat, one step, flat" of E.11's prediction on the probe, where it oscillates by one block; on `reachy` it is exactly that |
+| 2. A live reseal | **verified**, five of them. The `/tokenize` alignment costs **199–383 ms** off the event loop over prefixes of 17k–27k tokens; the re-warm costs 1.5–6.7 s. Ledger row per reseal as designed. Defect D-E1 found (E.13.5) |
+| 3. The ceiling firing | **still unverified.** The robot's region reached 7 of its 8 blocks in one service day of ambient conversation — closer than E.12 expected, and `drop_to_ceiling` may well fire before 04:00 — but it had not fired when this pass ended |
+| 4. The 04:00 reset with a real boundary job | **still unverified live**; the scoping is shown by query (E.13.6) and the roll by three tests |
+| 5. TTFT with a full history | **measured**: 14 live robot turns at 25k–27k prompt tokens, TTFT p50 **1,439 ms** (min 434, max 2,473), and twenty harness turns on the probe at p50 1,189 ms for the ten with a 2-block region. See Part D's TTFT item, where this is the number that matters |
+| 6. The counter's accuracy on real replies | **measured indirectly**: the `scale` each seal stored against real transcripts is 1.0325, 0.7681, 0.9116, 1.0309, 0.7804 — the word-budget estimate is within 3 % of `/tokenize` on the two big regions and over-estimates by up to 30 % on a two-line region, which is the right direction (reseal early). No reseal overflowed its seal |
+| 7. Whether the model uses the block well | **verified for recall, mixed for reference resolution**: the name from eleven lines back, the seven-item summary and "what did I just ask you" are all answered from the region; "and the second one?" resolved to the wrong antecedent (E.13.2) |
+
+#### E.13.11 Defects and observations from this pass
+
+None of these was fixed here; the tree is unchanged.
+
+| # | what | where | severity |
+|---|---|---|---|
+| **D-E1** | A reseal re-warms `BRAIN_SESSION_ID`'s region, not the region it just sealed. Five reseals, five warms, all carrying `reachy`'s transcript | `brain/src/brain/app.py:1386` (`self.warm_prefix()`) and `:942` (`session_id=self.config.session_id`) | low today (only the robot's session matters), a correctness bug the moment a second session is real |
+| **D-E2** | A turn that makes two Tier A requests re-emits the first request's whole text as deltas: the reply is spoken twice. Seen on `history-probe` turn 3 and `preempt-probe3` turn 2, both two-request turns | the continuation / tool-loop path in `brain/src/brain/turn/engine.py`; visible in `bench/13/spa/screenshots/7-live-after-history.png` and in `turns` row 558 | **user-visible**: the robot says the same sentences twice |
+| **D-E3** | The first prefix warm after a restart now costs 6.9 s at `cached 14112`, because the region is sealed *during* the warm's own build; the reseal's re-warm then pays a second 6.7 s | `app.py:942` + `_on_history_reseed`; E.13.1 | cost, not correctness: `/health` says `warming` for ~8 s instead of ~1 s |
+| **D-E4** | Recall is cross-session by default, against the rule it quotes, and the model quoted another session's user turn back as if Ryan had said it | `brain/src/brain/context/recall.py:246-247` ("`session_id` … is not the default") vs `docs/rules/brain-core.md` "Recall scope: this session only"; E.13.2 item 2 | correctness of what the robot believes was said |
+| **D-E5** | `bench/13/history/measure.py` reads `/health.history`'s top-level body, which is `BRAIN_SESSION_ID`'s region, so its history columns describe the robot's session and not the probe's | `bench/13/history/measure.py:197` | bench only; worked around by `bench/13/live/health_poll.py` |
+| O-1 | `deep_think`'s fallback timed out once (19:16:26Z) while both the room conversation and a probe turn were in flight; the turn still ended `FINAL` | `brain.tools.deep_think`, one WARNING in the log | observation |
+| O-2 | Two queued turns were dropped by the 30 s age cap because the running turn took 316 s and 246 s (both `deep_think`). `runs` gate reads `queue-age-cap` | E.13.7 | expected behaviour, recorded because it is the first live sighting |
+
+#### E.13.12 What this pass wrote, and the closing state
+
+| file | what |
+|---|---|
+| `bench/13/live/10-before-restart.txt` | units and the old build's whole `/health`, 18:56:48Z |
+| `bench/13/live/11-restart-record.txt` | the one restart and this start's own log lines |
+| `bench/13/live/12-after-restart-health.json` | `/health` after the warm |
+| `bench/13/live/health_poll.py`, `13-health-history-poll.jsonl` | the 1 Hz `/health` poll (319 samples) that recovers each session's own region, since `measure.py` reports only `BRAIN_SESSION_ID`'s |
+| `bench/13/live/14-boundary-scope.txt` | the 04:00 boundary shown by query |
+| `bench/13/live/15-bursts-vs-cached.txt`, `16-cached-vs-region.txt` | every Tier A request of the probe session against the region's state |
+| `bench/13/live/17-reseed-ledger.txt` | the five `history_reseed` ledger rows |
+| `bench/13/live/18-probe-ttft.txt`, `22-reachy-runs.txt` | the `runs` rows, probe and robot |
+| `bench/13/live/19-shots-report-after-history.json` | the screenshot run's report, with the in-page token proof |
+| `bench/13/live/20-console-after-history.txt`, `console_check.py` | the console API read with the bearer token |
+| `bench/13/live/21-reachy-region.txt`, `23-reseal-timings.txt` | the robot's region over time; every reseal's `align_ms` and re-warm |
+| `bench/13/live/24-final.txt` | the closing units and `/health` |
+| `bench/13/history/00-ten-turns.{txt,json}`, `02-twenty-turns.{txt,json}` | E.11's measurement, both runs |
+| `bench/13/preempt/two_turns.py`, `00-two-turns.txt` | ruling 1's live check |
+| `bench/13/preempt/bind_guard.py`, `01-bind-guard.txt` | ruling 2's live check |
+| `bench/13/spa/screenshots/7-live-after-history.png` | the Live view at the end of the pass |
+
+No file under `brain/`, `console/`, `tests/`, `deploy/` or `docs/contracts/`
+was touched, and nothing was committed or pushed by this pass. `uv run ruff
+check .` still passes with the new bench scripts in the tree. Closing state,
+19:36:39Z (`bench/13/live/24-final.txt`): `brain.service` MainPID 1029455 since
+18:57:11Z, `NRestarts=0`; `tier-a-vllm` (05:51:50Z), `tier-b-vllm` (05:54:53Z),
+`tts-qwen3-vc` (09:10:23Z) and `stt-nemo-speech` (05:57:07Z) all on their
+pre-pass starts, none restarted; `/health.history` `reachy` 298 turns / 9,589
+tokens / **7 of 8 blocks** / 2 reseeds / 0 dropped, with `history-probe`
+(2 blocks), `preempt-probe3` (1 block) and two empty probe sessions beside it.
+
 ## Acceptance
 
-*To be filled in when Parts B, C and D land.*
+The brief's five, plus the ruling's Part E, item by item.
+
+**1. "Part A's routes all exist and the OpenAPI-versus-contract test passes."
+— met.** 21 routes over 20 paths, every row of
+`docs/contracts/console-api.md`'s table built and answering, compared **both
+ways, method-exact** against the app's own `openapi()` in
+`tests/contract/test_console_api.py::test_the_openapi_document_matches_the_contract_route_list`.
+47 tests in that file pass. Two routes were added to the contract additively
+(`GET /api/knobs`, the `restart` robot action) and are recorded as differences
+in Part A. Live on the running listener since Part B's restart, and again on
+this pass's: `GET /api/health` with no header → **401**, with the bearer token →
+**200** (`bench/13/live/20-console-after-history.txt`, 19:23:15Z).
+
+**2. "Part B's five views work from a browser on the LAN with the token, with
+screenshots in `bench/13/`." — met on the LAN address from this box; the
+Windows-box half is Ryan's and is still open.** All six views (the five the
+plan lists, plus the "Not yet" tab) rendered with content over both
+`http://127.0.0.1:18792/console/` and `http://10.0.0.42:18792/console/`
+(`bench/13/spa/25-lan-views.txt`, `26-loopback-views.txt`), screenshots
+`bench/13/spa/screenshots/0-token-gate.png` … `6-notyet.png`, and a seventh
+taken at the end of this pass with the history and preempt runs in it,
+`7-live-after-history.png`. The token is never in the DOM, the URL, the title,
+a cookie or `localStorage` — asserted in-page on every shot
+(`bench/13/live/19-shots-report-after-history.json`). What is still open: Ryan
+opening it from the Windows box, the load time from there, and his answer to
+"what is missing that you would use daily".
+
+**3. "Part C's counts and the carried-failing list are in the results file." —
+met.** Part C: the port inventory (RRRobot file → carried / re-derived /
+dropped, with the deciding document named for every re-derivation), the counts
+(157 tests in 11 files), and the carried-failing list — five
+`xfail(strict=True)` tests, each with its RRRobot source, the assertion it
+carries and why it failed here. Four were then ruled on and fixed (Part C
+fixes, rulings 1–4), leaving **156 passed / 1 xfail**, and the fifth's rule is
+written into `docs/rules/brain-core.md` section 4 for the wake split to bring.
+
+**4. "Part D's gate statement is written, item by item." — met.** Part D above:
+five items, three hold, TTFT is **not called** (1,439 ms p50 live with the new
+history region, against a 1.5 s bar and a 1,204 ms task-12 number measured
+without one), and the integrations item holds only in its "gone when
+unreachable" half. Each not-holding item says what would close it.
+
+**5. "`make test` and `make lint` clean." — met at HEAD, and not re-run in this
+pass.** `bench/13/00-lint-test-full.txt`, 2026-09-06T18:54:48Z: `ruff check .`
+→ "All checks passed!", `pytest` → **1,369 passed, 1 xfailed** in 31.94 s. The
+xfail is ruling 5's. Nothing in the tree changed after that record except files
+under `bench/13/` (this pass's scripts and outputs) and this results file;
+`uv run ruff check bench/13/live bench/13/preempt` passes.
+
+**6. Part E, as the ruling put it: "ten harness turns showing `cached_tokens`
+stepping up by 1,568 as the history grows, and the transcript proving the robot
+answers a follow-up that depends on the previous turn." — met, with one
+qualification.**
+
+* *The step*: every change in `cached_tokens` in both measurement runs is a
+  whole multiple of 1,568 (the script's own check, exit 0, `[1568, -1568, 1568,
+  -1568]` and `[1568, -1568, 1568]`). On the robot's own session, which is the
+  one the rule is for, it is exactly the predicted shape: **23,520 → 25,088 →
+  26,656**, two steps of one block, at the two reseals, flat in between while
+  the transcript grew (E.13.4). The qualification: on a *probe* session
+  `cached_tokens` oscillates between two adjacent block counts rather than
+  holding, and that is not explained (E.13.4, defect D-E1).
+* *The crossing*: ten turns grew the probe's region to a fifth of a block, so
+  the run was extended to twenty as E.11 allows; the transcript crossed at turn
+  10 and the reseal took the region 1 → 2 blocks with a ledger row and a
+  `+1,059`-token step in the prompt (E.13.3).
+* *The transcript*: turns 3, 6, 7, 9 and 10 are all answered from the region —
+  the name from eleven lines back, the seven-item summary of the whole
+  conversation, "what did I just ask you" — verbatim in E.13.2. One of the six,
+  "and the second one?", resolves to the wrong antecedent, which is a model
+  behaviour on a block that is demonstrably present.
+* Three defects were found doing it (D-E1 the reseal's warm session, D-E2 a
+  two-request turn saying its reply twice, D-E3 the 13.7 s warm after a restart)
+  and are recorded in E.13.11 rather than fixed: this pass changed no code.
+
+**What this task did not do, in one place.** No spoken turns (Ryan absent). No
+live preempt (no wire path below priority 100 — E.13.7). No live ceiling drop
+and no live 04:00 roll (E.13.10). No integration ever reached (no credentials).
+No robot action through the console API, and no `mic_feed` on `reachy`: the
+robot's fourteen turns in this window are the room's own, not this pass's.

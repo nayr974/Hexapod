@@ -1,0 +1,281 @@
+# Task 13 closing live pass: final record
+date_utc=2026-09-06T19:36:39Z
+HEAD=2a08a7c
+--- units (only brain.service was restarted, once, at 18:57:11Z) ---
+MainPID=1029455 NRestarts=0 Id=brain.service ActiveState=active SubState=running ActiveEnterTimestamp=Sun 2026-09-06 18:57:11 UTC 
+MainPID=2306 NRestarts=0 Id=tier-a-vllm.service ActiveState=active SubState=running ActiveEnterTimestamp=Sun 2026-09-06 05:51:50 UTC 
+MainPID=42210 NRestarts=0 Id=tier-b-vllm.service ActiveState=active SubState=running ActiveEnterTimestamp=Sun 2026-09-06 05:54:53 UTC 
+MainPID=202095 NRestarts=0 Id=tts-qwen3-vc.service ActiveState=active SubState=running ActiveEnterTimestamp=Sun 2026-09-06 09:10:23 UTC 
+MainPID=43533 NRestarts=0 Id=stt-nemo-speech.service ActiveState=active SubState=running ActiveEnterTimestamp=Sun 2026-09-06 05:57:07 UTC 
+--- /health (final) ---
+{
+    "status": "ok",
+    "prefix_warm": {
+        "ran": true,
+        "ok": true,
+        "max_tokens": 8,
+        "tools": 7,
+        "history_turns": 298,
+        "history_blocks": 7,
+        "prompt_tokens": 27085,
+        "cached_tokens": 25088,
+        "completion_tokens": 3,
+        "ms": 1817
+    },
+    "version": "0.0.0",
+    "session_id": "2026-09-06",
+    "store": "/home/ryan/.local/share/hexapod/hexapod.db",
+    "schema_version": 6,
+    "prefix_tokens": 15680,
+    "prefix_tools": 7,
+    "realign": null,
+    "prefix_block": {
+        "tokens": 1568,
+        "source": "metrics",
+        "detail": "http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label"
+    },
+    "store_socket": null,
+    "prelude": {
+        "service_day": "2026-09-06",
+        "tokens": 104,
+        "files": []
+    },
+    "rewarm": null,
+    "history": {
+        "enabled": true,
+        "max_blocks": 8,
+        "sessions": 5,
+        "reseeds": 2,
+        "session": "reachy",
+        "turns": 298,
+        "tokens": 9589,
+        "blocks": 7,
+        "sealed_at": 1788722093.602716,
+        "dropped": 0,
+        "filler_words": 983,
+        "boundary_seq": 154,
+        "scale": 1.0309,
+        "pending": 0,
+        "others": [
+            {
+                "session": "history-probe",
+                "turns": 58,
+                "tokens": 2613,
+                "blocks": 2,
+                "sealed_at": 1788721546.3987339,
+                "reseeds": 2,
+                "dropped": 0,
+                "filler_words": 404,
+                "max_blocks": 8,
+                "boundary_seq": 154,
+                "scale": 0.9116,
+                "pending": 1
+            },
+            {
+                "session": "preempt-probe",
+                "turns": 0,
+                "tokens": 0,
+                "blocks": 0,
+                "sealed_at": null,
+                "reseeds": 0,
+                "dropped": 0,
+                "filler_words": 0,
+                "max_blocks": 8,
+                "boundary_seq": 154,
+                "scale": 1.0,
+                "pending": 1
+            },
+            {
+                "session": "preempt-probe2",
+                "turns": 0,
+                "tokens": 0,
+                "blocks": 0,
+                "sealed_at": null,
+                "reseeds": 0,
+                "dropped": 0,
+                "filler_words": 0,
+                "max_blocks": 8,
+                "boundary_seq": 154,
+                "scale": 1.0,
+                "pending": 1
+            },
+            {
+                "session": "preempt-probe3",
+                "turns": 2,
+                "tokens": 280,
+                "blocks": 1,
+                "sealed_at": 1788722506.2776184,
+                "reseeds": 1,
+                "dropped": 0,
+                "filler_words": 1212,
+                "max_blocks": 8,
+                "boundary_seq": 154,
+                "scale": 0.7804,
+                "pending": 1
+            }
+        ]
+    },
+    "history_reseed": {
+        "ran": true,
+        "ok": true,
+        "session": "preempt-probe3",
+        "align_ms": 199,
+        "reseed": {
+            "session_id": "preempt-probe3",
+            "reason": "first",
+            "turns": 2,
+            "dropped": 0,
+            "blocks_before": 0,
+            "blocks_after": 1,
+            "prefix_tokens_before": 15680,
+            "prefix_tokens_after": 17248,
+            "filler_words": 1212,
+            "scale": 0.7804,
+            "at": 1788722506.2776184,
+            "event": "history_reseed"
+        },
+        "warm": {
+            "ran": true,
+            "ok": true,
+            "max_tokens": 8,
+            "tools": 7,
+            "history_turns": 298,
+            "history_blocks": 7,
+            "prompt_tokens": 27085,
+            "cached_tokens": 25088,
+            "completion_tokens": 3,
+            "ms": 1817
+        }
+    },
+    "gates": {
+        "presence": "shadow",
+        "rest": "shadow",
+        "floor": "shadow",
+        "wake_names": [
+            "Reggie",
+            "Reachy"
+        ],
+        "silence_hold": true
+    },
+    "decode_pacing": {
+        "mode": "first_clause_hold",
+        "hold_max_s": 4.0,
+        "abort": true,
+        "request1_max_tokens": 40,
+        "release": "event"
+    },
+    "recall": {
+        "enabled": true,
+        "deadline_s": 0.4,
+        "model": "BAAI/bge-small-en-v1.5",
+        "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+        "available": true,
+        "load_ms": 180,
+        "snapshot": "/home/ryan/.cache/huggingface/hub/models--BAAI--bge-small-en-v1.5/snapshots/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
+    },
+    "tools": {
+        "count": 7,
+        "families": [
+            "camera",
+            "deep_think",
+            "memory",
+            "web"
+        ],
+        "core_families": [
+            "camera",
+            "deep_think",
+            "memory",
+            "web"
+        ],
+        "names": [
+            "camera",
+            "deep_think",
+            "mark_moment",
+            "note_curiosity",
+            "remember_fact",
+            "web_fetch",
+            "web_search"
+        ],
+        "max_iterations": 8
+    },
+    "integrations": {
+        "credentials": {
+            "path": "/home/ryan/.config/hexapod/integrations.env",
+            "exists": false,
+            "mode": null,
+            "keys": {
+                "HA_URL": false,
+                "HA_TOKEN": false,
+                "ROON_CORE": false,
+                "BRIEFING_SOURCES": false
+            }
+        },
+        "integrations": [
+            {
+                "name": "home_assistant",
+                "reachable": false,
+                "detail": "HA_URL, HA_TOKEN missing from /home/ryan/.config/hexapod/integrations.env",
+                "since": "2026-09-06T18:57:14.585Z",
+                "last_error": "credentials absent",
+                "family": null,
+                "registered": false,
+                "probes": 9,
+                "failures": 9,
+                "next_probe_s": 600.0
+            },
+            {
+                "name": "roon",
+                "reachable": false,
+                "detail": "ROON_CORE missing from /home/ryan/.config/hexapod/integrations.env",
+                "since": "2026-09-06T18:57:15.082Z",
+                "last_error": "core address absent",
+                "family": null,
+                "registered": false,
+                "probes": 9,
+                "failures": 9,
+                "next_probe_s": 600.0
+            },
+            {
+                "name": "briefing",
+                "reachable": false,
+                "detail": "no sources configured",
+                "since": "2026-09-06T18:57:15.582Z",
+                "last_error": null,
+                "family": null,
+                "registered": false,
+                "probes": 9,
+                "failures": 9,
+                "next_probe_s": 600.0
+            }
+        ]
+    },
+    "views_dir": "/home/ryan/.local/share/hexapod/views",
+    "console": {
+        "mounted": true,
+        "token": true,
+        "enabled": true,
+        "events": {
+            "ring": 1000,
+            "buffered": 1000,
+            "first_id": 3790,
+            "last_id": 4789,
+            "subscribers": 0,
+            "counts": {
+                "job": 66,
+                "integration": 3,
+                "frame": 154,
+                "turn": 146,
+                "assistant_delta": 4344,
+                "run_state": 75,
+                "health": 1
+            }
+        }
+    },
+    "voice": {
+        "path": "/v1/realtime",
+        "enabled": true,
+        "drive_turns": false,
+        "port": 18800,
+        "stt_url": "ws://127.0.0.1:18801/v1/realtime"
+    }
+}

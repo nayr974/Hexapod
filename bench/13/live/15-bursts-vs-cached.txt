@@ -1,0 +1,33 @@
+# probe runs: cached_tokens against the burst count on the decode_pacing ledger row
+| run | prompt | cached | ttft_ms | bursts | burst_prompt_tokens | hold_reason |
+|---|---|---|---|---|---|---|
+| r84db62518726 | 16126 | 15680 | 345 | None | None | None |
+| rb2f6bb43f2d1 | 16142 | 15680 | 335 | None | None | None |
+| r0e8387b6a4c6 | 17822 | 17248 | 1090 | None | None | None |
+| r391016a2163d | 17660 | 15680 | 1136 | None | None | None |
+| reb9acd375a63 | 17977 | 17248 | 1161 | None | None | None |
+| rf4dbebe915fd | 17584 | 15680 | 1836 | None | None | None |
+| rccbdd5421008 | 17598 | 15680 | 2307 | None | None | None |
+| recf169c684fb | 17795 | 15680 | 1772 | None | None | None |
+| r3dafb41c4155 | 17850 | 15680 | 1220 | None | None | None |
+| r37d8e34f57d5 | 17914 | 15680 | 1812 | None | None | None |
+| r985c0b68939c | 17908 | 15680 | 1860 | None | None | None |
+| r92f1b140d3a5 | 17958 | 15680 | 2871 | None | None | None |
+| rf1c7649313f9 | 17977 | 15680 | 2644 | None | None | None |
+| r4de63c0cd72d | 17890 | 15680 | 1873 | None | None | None |
+| r200ab847b679 | 18143 | 17248 | 1267 | None | None | None |
+| r87d1643bc9c6 | 17861 | 15680 | 1210 | None | None | None |
+| r409f93d5a802 | 17875 | 17248 | 400 | None | None | None |
+| r5d9b0253c9a4 | 17978 | 17248 | 447 | None | None | None |
+| r903c45e87d74 | 17997 | 17248 | 464 | None | None | None |
+| ree54960ccdd3 | 18128 | 17248 | 522 | None | None | None |
+| rbce47318698b | 19187 | 17248 | 1126 | None | None | None |
+| rcedd25535bc6 | 19077 | 17248 | 1095 | None | None | None |
+| rd93086a4329f | 19250 | 17248 | 1175 | None | None | None |
+| r28c983a556ca | 19246 | 17248 | 1179 | None | None | None |
+| r9467882acb12 | 19365 | 17248 | 1251 | None | None | None |
+| r768ff0966a9e | 19202 | 17248 | 1160 | None | None | None |
+| r65ee32ed4ebc | 19384 | 17248 | 1252 | None | None | None |
+| r053e5d4a476d | 19407 | 17248 | 1261 | None | None | None |
+| r8364ff31857f | 19471 | 17248 | 1296 | None | None | None |
+| r8cd19e8ffb11 | 19323 | 17248 | 1199 | None | None | None |
