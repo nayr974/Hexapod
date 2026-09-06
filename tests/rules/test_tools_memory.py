@@ -109,27 +109,62 @@ async def test_remember_fact_writes_one_state_row_and_one_ledger_row(store):
     assert rows[0]["writer"] == "brain.tools.memory"
 
 
-async def test_the_ledger_source_is_the_knob_and_the_schema_refuses_memory(store):
-    """Difference C1, asserted rather than described.
+async def test_the_ledger_source_is_memory_and_the_knob_is_still_the_way_back(store):
+    """Difference C1, closed by migration 0005 rather than described.
 
-    The brief asks for `source='memory'`; `brain/store/schema.sql:98-105`
-    constrains the column to five values and `memory` is not one, so the row
-    is rejected by SQLite. The default source is legal and the knob is the
-    whole of the change once a migration widens the CHECK.
+    Part C wrote these rows as `gateway` because `ledger.source` was
+    CHECK-constrained to five values without `memory`.
+    `brain/store/migrations/0005_ledger_sources.sql` rebuilt `ledger` with ten,
+    so the default is now the honest label -- and `BRAIN_MEMORY_LEDGER_SOURCE`
+    still writes `gateway` for a brain pointed at a store that has not been
+    migrated yet. `docs/results/12-brain-slice-3.md` "Migration 0005".
     """
     import sqlite3
 
     await tools()["mark_moment"].executor({"moment": "we fixed it"}, ctx(store))
-    assert ledger_rows(store)[0]["source"] == "gateway"
+    assert ledger_rows(store)[0]["source"] == "memory"
+    assert ToolsConfig.from_env({}).memory_ledger_source == "memory"
 
-    with pytest.raises(sqlite3.IntegrityError):
-        store.append("ledger", {"source": "memory", "json": {}}, writer="test")
-
-    result = await tools(memory_ledger_source="memory")["mark_moment"].executor(
+    # The knob still decides, and its old value is still a legal source.
+    result = await tools(memory_ledger_source="gateway")["mark_moment"].executor(
         {"moment": "again"}, ctx(store)
+    )
+    assert result["ok"] is True
+    assert [row["source"] for row in ledger_rows(store)] == ["memory", "gateway"]
+
+    # The CHECK is wider, not gone.
+    with pytest.raises(sqlite3.IntegrityError):
+        store.append("ledger", {"source": "bogus", "json": {}}, writer="test")
+    result = await tools(memory_ledger_source="bogus")["mark_moment"].executor(
+        {"moment": "no"}, ctx(store)
     )
     assert result["ok"] is False
     assert "could not mark that" in result["error"]
+
+
+async def test_the_source_is_what_recall_filters_on(store):
+    """The label is the point: recall reads `memory` and never reads `gateway`.
+
+    `brain/context/recall.py` LEDGER_SOURCES. A row wearing `gateway` -- which
+    is what these tools wrote before 0005 -- is invisible to the FTS leg, so
+    the module docstring's "findable by recall in the same session" was only
+    true from 0005 on.
+    """
+    from brain.context.recall import LEDGER_SOURCES
+
+    assert "memory" in LEDGER_SOURCES
+    assert "gateway" not in LEDGER_SOURCES
+
+    await tools()["remember_fact"].executor(
+        {"who": "ryan", "fact": "keeps the good coffee in the freezer"}, ctx(store)
+    )
+    await tools(memory_ledger_source="gateway")["remember_fact"].executor(
+        {"who": "ryan", "fact": "hides the biscuits in the freezer too"}, ctx(store)
+    )
+    visible = store.query(
+        "ledger_fts", {"ledger_fts": "freezer", "source": list(LEDGER_SOURCES)}
+    )
+    assert [row["source"] for row in visible] == ["memory"]
 
 
 async def test_all_six_optional_fields_round_trip(store):
@@ -377,7 +412,7 @@ async def test_asking_the_same_question_twice_updates_one_row(store):
 
 
 async def test_a_remembered_fact_is_findable_by_the_ledger_fts_leg(store):
-    """`brain/store/schema.sql:250-252`: the insert trigger indexes it, so
+    """`brain/store/schema.sql:262-264`: the insert trigger indexes it, so
     what the robot was just told is recallable in the same session -- which
     RRRobot's `memory_write` could not do until the nightly re-index
     (`memory_tools.py:157-159`)."""

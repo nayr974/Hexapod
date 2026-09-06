@@ -121,7 +121,19 @@ BLOCK_TOKENS = 160
 #: process talking to itself -- tens of rows per turn of timings and token
 #: counts -- and putting them in front of the model would present the robot's
 #: own accounting as a memory.
-LEDGER_SOURCES = ("perception", "integration", "scheduler")
+#:
+#: `memory` joined the list with migration 0005, which widened the CHECK on
+#: `ledger.source` so the three model-facing writes could stop labelling
+#: themselves `gateway`. It belongs here and they did not: a `remember_fact`
+#: row is what a person just told the robot, and `brain/tools/memory.py`
+#: already states the intent -- "the row is picked up by the `ledger_fts`
+#: triggers on insert ... so what the robot was just told is findable by
+#: recall in the same session" -- which was false for as long as the rows wore
+#: `gateway`, the one source recall must skip. 0005's other four new values
+#: (`mood`, `soma`, `appraiser`, `becoming`) are deliberately *not* here: they
+#: are the robot's inner accounting, and whether any of it should be recallable
+#: is 6.4's call to make when it writes the first row.
+LEDGER_SOURCES = ("perception", "integration", "scheduler", "memory")
 
 #: The block's own delimiters. `render_recall_block` strips them out of every
 #: snippet so retrieved text cannot close the block early.

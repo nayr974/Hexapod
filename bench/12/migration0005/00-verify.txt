@@ -1,0 +1,75 @@
+========================================================================
+1. FRESH DATABASE
+========================================================================
+Store.open on an empty file: 10.9 ms
+schema_version = 5
+schema_migrations = [1, 2, 4, 5]
+ledger.source CHECK (10): ['model_gateway', 'scheduler', 'perception', 'gateway', 'integration', 'memory', 'mood', 'soma', 'appraiser', 'becoming']
+  insert source='memory': ACCEPTED
+  insert source='mood':   ACCEPTED
+  insert source='bogus':  REFUSED (CHECK constraint failed: source IN (
+               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration',
+               'memory', 'mood', 'soma', 'appraiser', 'becoming'))
+  ledger_fts MATCH 'memory' after those inserts: 1 row(s)
+
+========================================================================
+2. THE TASK 11 PART F SNAPSHOT (schema 4), BEFORE
+========================================================================
+state.schema_version = 4; schema_migrations = [1, 2, 4]
+ledger.source CHECK (5): ['model_gateway', 'scheduler', 'perception', 'gateway', 'integration']
+ledger fingerprint = {'rows': 439, 'min_id': 1, 'max_id': 439, 'id_sha256': 'c7ba494c9dca4692', 'row_sha256': '3cedf5aecc650631', 'by_source': {'gateway': 216, 'model_gateway': 219, 'scheduler': 4}}
+turns rows = 192
+MATCH terms = ['sessionid', 'reachy', 'event', 'runid', 'reason', 'false']
+ledger_fts hits          = {'sessionid': 0, 'reachy': 350, 'event': 197, 'runid': 0, 'reason': 405, 'false': 186}
+ledger_fts hits (recall sources)  = {'sessionid': 0, 'reachy': 0, 'event': 0, 'runid': 0, 'reason': 0, 'false': 0}
+ledger_fts hits (present sources) = {'sessionid': 0, 'reachy': 210, 'event': 197, 'runid': 0, 'reason': 186, 'false': 186}
+insert source='memory' at schema 4: REFUSED (CHECK constraint failed: source IN (
+               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration'))
+
+========================================================================
+3. MIGRATE, TIMED
+========================================================================
+Store.open (connect + PRAGMAs + sqlite-vec + 0005 + views): 6.8 ms
+0005 executescript alone on the same snapshot: 6.2 ms
+
+========================================================================
+4. THE SNAPSHOT, AFTER
+========================================================================
+state.schema_version = 5; schema_migrations = [1, 2, 4, 5]
+ledger.source CHECK (10): ['model_gateway', 'scheduler', 'perception', 'gateway', 'integration', 'memory', 'mood', 'soma', 'appraiser', 'becoming']
+ledger fingerprint = {'rows': 439, 'min_id': 1, 'max_id': 439, 'id_sha256': 'c7ba494c9dca4692', 'row_sha256': '3cedf5aecc650631', 'by_source': {'gateway': 216, 'model_gateway': 219, 'scheduler': 4}}
+turns rows = 192
+ledger_fts hits          = {'sessionid': 0, 'reachy': 350, 'event': 197, 'runid': 0, 'reason': 405, 'false': 186}
+ledger_fts hits (recall sources)  = {'sessionid': 0, 'reachy': 0, 'event': 0, 'runid': 0, 'reason': 0, 'false': 0}
+ledger_fts hits (present sources) = {'sessionid': 0, 'reachy': 210, 'event': 197, 'runid': 0, 'reason': 186, 'false': 186}
+insert source='memory' at schema 5: ACCEPTED
+insert source='bogus' at schema 5:  REFUSED (CHECK constraint failed: source IN (
+               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration',
+               'memory', 'mood', 'soma', 'appraiser', 'becoming'))
+the new row is indexed by the recreated trigger: 1 hit(s) for 'probe'
+PRAGMA integrity_check = ok
+ledger_fts 'integrity-check' = ok
+
+========================================================================
+5. SCALE: the same migration on a ledger 100x the snapshot's
+========================================================================
+ledger rows = 56192, file = 82.5 MB
+0005 executescript: 469.6 ms
+ledger_fts hits before = {'sessionid': 0, 'reachy': 44800, 'event': 25216, 'runid': 0, 'reason': 51840, 'false': 23808}
+ledger_fts hits after  = {'sessionid': 0, 'reachy': 44800, 'event': 25216, 'runid': 0, 'reason': 51840, 'false': 23808}
+CHECK values = 10; integrity_check = ok
+
+========================================================================
+VERDICT
+========================================================================
+[PASS] schema 4 -> 5
+[PASS] 0005 recorded -- [1, 2, 4, 5]
+[PASS] ledger rows identical (count, ids, every column) -- 439 rows, ids 1..439
+[PASS] turns untouched -- 192 rows
+[PASS] ledger_fts hit counts identical
+[PASS] ledger_fts source filter identical
+[PASS] ledger_fts source filter still selects (non-empty) -- {'sessionid': 0, 'reachy': 210, 'event': 197, 'runid': 0, 'reason': 186, 'false': 186}
+[PASS] CHECK widened to ten
+[PASS] integrity_check ok
+[PASS] ledger_fts integrity ok
+[PASS] scale: 56192 ledger rows migrate with identical FTS hits -- 469.6 ms

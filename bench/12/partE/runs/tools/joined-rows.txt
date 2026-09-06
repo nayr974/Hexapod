@@ -1,0 +1,34 @@
+
+### The gateway socket's own rows (`?speak=0`: it sent no audio)
+
+| run | speaker | anchor | chars | eos>final ms | ttft ms | pcm s |
+|---|---|---|---|---|---|---|
+| r1731e8f54e9e | driven | speech_end | 35 | 393.341 | 26022.394 | 6.16 |
+| r12d7b36da7a5 | driven | speech_end | 26 | 364.767 | 16209.306 | 40.6 |
+| r80194b0c6b1e | driven | first_delta | 0 | None | None | 16.2 |
+| r67301a7a88ca | driven | speech_end | 68 | 393.085 | 1977.825 | 20.76 |
+| r11c9aecfb70d | driven | speech_end | 54 | 396.637 | 1145.745 | 23.8 |
+| r47c30d30532b | drive | speech_end | 99 | 364.189 | None | 0.0 |
+| r236a91edf5cd | driven | speech_end | 64 | 365.801 | 2723.157 | 25.52 |
+| rff625ef69402 | driven | speech_end | 49 | 363.994 | 5841.934 | 14.12 |
+| r3557dacb1541 | driven | speech_end | 47 | 364.344 | 2653.613 | 10.28 |
+| rb589eb4239b6 | driven | speech_end | 42 | 392.488 | 1971.555 | 26.16 |
+
+### Joined
+
+_Built by `bench/12/partE/joined_rows.py` from the chain alone: no Pi journal was read this session, so `Pi wall s`, `underruns` and `behind ms` are `-`. The other five columns are `pi_summary.join_turn`'s own, unchanged._
+
+| run | eos>tts req s | eos>audio s | audio s | Pi wall s | underruns | behind ms | slow/chunks |
+|---|---|---|---|---|---|---|---|
+| r1731e8f54e9e | 26.708 | 29.853 | 4.186 | - | - | - | - |
+| r12d7b36da7a5 | 18.066 | 21.771 | 55.409 | - | - | - | - |
+| r80194b0c6b1e | 1.177 | 11.336 | 15.906 | - | - | - | - |
+| r67301a7a88ca | 4.063 | 5.081 | 22.395 | - | - | - | - |
+| r11c9aecfb70d | 3.117 | 4.029 | 39.217 | - | - | - | - |
+| r47c30d30532b | - | - | - | - | - | - | - |
+| r236a91edf5cd | 4.236 | 4.830 | 28.778 | - | - | - | - |
+| rff625ef69402 | 16.485 | 20.206 | 12.867 | - | - | - | - |
+| r3557dacb1541 | 4.421 | 5.325 | 10.173 | - | - | - | - |
+| rb589eb4239b6 | 2.956 | 3.872 | 34.377 | - | - | - | - |
+
+appended to bench/12/partE/runs/tools/measure.md

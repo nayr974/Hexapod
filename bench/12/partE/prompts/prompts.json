@@ -1,0 +1,77 @@
+[
+ {
+  "id": "parte-camera",
+  "path": "/home/ryan/Repos/Hexapod/bench/12/partE/prompts/parte-camera.wav",
+  "duration_s": 1.84,
+  "reference": "What do you see right now?",
+  "sha256": "e27c8e7e5531c76b546adabb8f8b8e2dec4664008e5fc6961997d18bfe7b95f5",
+  "invites": "camera",
+  "engine_wav": {
+   "channels": 1,
+   "sample_width": 2,
+   "rate": 24000,
+   "seconds": 1.84
+  },
+  "synth_s": 1.56
+ },
+ {
+  "id": "parte-memory",
+  "path": "/home/ryan/Repos/Hexapod/bench/12/partE/prompts/parte-memory.wav",
+  "duration_s": 4.16,
+  "reference": "Remember that the spare key is in the blue tin on the kitchen shelf.",
+  "sha256": "19bb5ae61aea81bbf824fbbbef24c5f62fb879715547957cd67f32cc077e35f8",
+  "invites": "memory",
+  "engine_wav": {
+   "channels": 1,
+   "sample_width": 2,
+   "rate": 24000,
+   "seconds": 4.16
+  },
+  "synth_s": 3.28
+ },
+ {
+  "id": "parte-deepthink",
+  "path": "/home/ryan/Repos/Hexapod/bench/12/partE/prompts/parte-deepthink.wav",
+  "duration_s": 5.68,
+  "reference": "Think hard about whether we should move the router into the hallway, and tell me the main trade-off.",
+  "sha256": "0793e1a9212350bf796e9495d94bed521e2b0e15df5da1369ebe8c41a25d0e5f",
+  "invites": "deep_think",
+  "engine_wav": {
+   "channels": 1,
+   "sample_width": 2,
+   "rate": 24000,
+   "seconds": 5.68
+  },
+  "synth_s": 4.32
+ },
+ {
+  "id": "parte-homeassistant",
+  "path": "/home/ryan/Repos/Hexapod/bench/12/partE/prompts/parte-homeassistant.wav",
+  "duration_s": 2.8,
+  "reference": "What is the light in the kitchen doing right now?",
+  "sha256": "87e99b91567abc72207ad2191b399a48c0de24959153610eaabc06f09e3d9e01",
+  "invites": "home_assistant (not live)",
+  "engine_wav": {
+   "channels": 1,
+   "sample_width": 2,
+   "rate": 24000,
+   "seconds": 2.8
+  },
+  "synth_s": 2.32
+ },
+ {
+  "id": "parte-web",
+  "path": "/home/ryan/Repos/Hexapod/bench/12/partE/prompts/parte-web.wav",
+  "duration_s": 2.48,
+  "reference": "What's the weather in Vancouver right now?",
+  "sha256": "0a954723b9318920497c94241406cad395c9dbc17ecee0dbe1773cf29b0abbb4",
+  "invites": "web_search",
+  "engine_wav": {
+   "channels": 1,
+   "sample_width": 2,
+   "rate": 24000,
+   "seconds": 2.48
+  },
+  "synth_s": 2.06
+ }
+]

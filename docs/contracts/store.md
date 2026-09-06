@@ -53,7 +53,7 @@ planned client.
 | `speaker_bindings` | keyed | speaker id | `name`, `face_id`, `confidence`, `bound_by` | `chat.bind` state |
 | `jobs` | keyed | job name | `schedule`, `misfire_policy`, `after_guards` (json), `last_start`, `last_end`, `last_status`, `running_pid`, `wall_cap_s` | scheduler state |
 | `state` | keyed | dotted name | `json`, `writer` | `state/*.json` |
-| `ledger` | append | | `source` (`model_gateway`, `scheduler`, `perception`, `gateway`, `integration`), `json` | every JSONL ledger |
+| `ledger` | append | | `source` (`model_gateway`, `scheduler`, `perception`, `gateway`, `integration`, `memory`, `mood`, `soma`, `appraiser`, `becoming` -- the last five from migration `0005`, see below), `json` | every JSONL ledger |
 | `embeddings` | append (sqlite-vec virtual table) | | `text`, `source_table`, `source_id`, `embedding` (bge-small, 384 floats) | qmd |
 | `knobs` | keyed | knob name | `type` (`int`, `float`, `bool`, `str`, `enum`), `value`, `min`, `max`, `choices` (json), `description`, `restart_required` | `reachyd.env` tunables and the three prefs files |
 | `entities` | keyed | entity id | `kind` (`person`, `object`, `place`), `label`, `pose` (map-frame `x`, `y`, `z`, `yaw`, `frame`), `last_seen`, `confidence`, `source` (`head`, `body`, `fused`) | `ROOM.md` entries, `room_now.json` |
@@ -63,23 +63,59 @@ table, and a `schema_version` row in `state`. Migrations are numbered SQL
 files applied at start; the brain refuses to start on a version it does not
 know.
 
-**Numbering: the next migration is `0005` or higher.** `migrate.py` skips
+**Numbering: the next migration is `0006` or higher.** `migrate.py` skips
 every migration whose version is at or below `MAX(version)` in
 `schema_migrations`, and task 11 Part C took **`0004_recall.sql`** while
-leaving `0003` unused. The live store at `~/.local/share/hexapod/hexapod.db`
-was migrated 2 → 4 on 2026-09-06 at 12:59:22.424Z, so a `0003_*.sql` written
-from now on would run on every fresh database and **never** on that one.
+leaving `0003` unused; task 12 took **`0005_ledger_sources.sql`**. The live
+store at `~/.local/share/hexapod/hexapod.db` was migrated 2 → 4 on 2026-09-06
+at 12:59:22.424Z, so a `0003_*.sql` written from now on would run on every
+fresh database and **never** on that one.
 `docs/results/11-brain-slice-2.md`, Part F "Measurement" and Acceptance 4;
 `bench/11/partC/STORE-NOTE.md` §4; the same warning is in
 `0004_recall.sql`'s header.
+
+### `ledger.source`: the ten values, and what a new one costs (migration 0005)
+
+`source` names the writer's **kind**; `writer` names the module. The column is
+CHECK-constrained, so an unknown value is an `IntegrityError` at the insert and
+not a typo that survives in the store.
+
+| value | who writes it |
+|---|---|
+| `model_gateway` | the gateway's own per-request accounting |
+| `scheduler` | jobs: start, end, misfire, after-guard, "skipped, unreachable" |
+| `perception` | what the robot saw or heard about the room |
+| `gateway` | the brain talking to itself about a turn, including the tool loop's `tool_loop` row |
+| `integration` | an integration's reachability transitions |
+| `memory` | `remember_fact`, `mark_moment`, `note_curiosity` (`REWRITE-PLAN.md:697`) |
+| `mood` | 6.4's mood model and its like/dislike association ledger (`REWRITE-PLAN.md:676-680`) |
+| `soma` | 6.4's vitals, refractory and intent ledger (`REWRITE-PLAN.md:681-682`) |
+| `appraiser` | 6.4's appraiser, one json output per appraisal (`REWRITE-PLAN.md:684`) |
+| `becoming` | 6.4's becoming digest (`REWRITE-PLAN.md:686`) |
+
+The first five are task 08's. The last five were added together by
+`0005_ledger_sources.sql` **because SQLite cannot ALTER a CHECK**: widening the
+column is a full rebuild of `ledger`, and `ledger_fts` is an external-content
+FTS5 index over it whose three triggers and index rows have to be dropped and
+rebuilt with it. That cost grows with the table, so the four the mind's 6.4
+shapes will need were taken at the same time as the one task 12 needed, while
+the ledger was small. The four mind values are declared and **not yet
+written**: naming them costs nothing until 6.4 lands, and mislabelling a row
+in the live store cannot be undone.
+
+Reading them back: `brain/context/recall.py`'s `LEDGER_SOURCES` is the list
+recall's FTS5 leg will put in front of the model -- `perception`,
+`integration`, `scheduler`, `memory`. `model_gateway` and `gateway` are this
+process talking to itself; the four mind sources are 6.4's call to make when
+it writes its first row.
 
 ### `tool_calls`: what the six columns hold (task 12 Part B)
 
 The table's shape needed no change: `brain/store/schema.sql` has declared
 `run_id, name, arguments, result, ms, error` since migration `0001`, and the
 live store at `~/.local/share/hexapod/hexapod.db` (schema 4, migrations 1, 2,
-4) carries it column for column. **No migration was needed and `0005` is still
-free.** What follows is what the engine's tool loop puts in the six columns,
+4) carries it column for column. **No migration was needed** -- `0005` was
+taken afterwards, by `ledger.source`, not by this table. What follows is what the engine's tool loop puts in the six columns,
 frozen so the console and the mind read the same thing.
 
 | column | value |

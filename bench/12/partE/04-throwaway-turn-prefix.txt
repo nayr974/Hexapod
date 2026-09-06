@@ -1,0 +1,11 @@
+# one_turn.py parte-prefix-probe
+$ date -u -> 2026-09-06T15:58:46Z
+connect ws://127.0.0.1:18792/robot?session=parte-probe&token=<masked>
+text: 'Good afternoon. Just checking in, nothing needed.'
+   0.050s  user_message_ack run=rdfbbce1bab2a
+  10.588s  run_state state=final reason=''
+reply (126 chars): "Afternoon — no need to check in on me, I'm fine. The knee servo's been a little warm since around two, so I'm keeping it easy."
+runs row: state=FINAL prompt_tokens=15946 cached_tokens=0 uncached=15946 completion=35 ttft_ms=7366 total_ms=10575
+runs.gate: 'presence:daemon-stale rest:awake floor:solo'
+ledger tool_loop: {"calls": 0, "cap_hit": false, "event": "tool_loop", "final_no_tools": false, "iterations": 0, "max_iterations": 8, "ms": 0, "run_id": "rdfbbce1bab2a", "session_id": "parte-probe", "tools_offered": 7}
+ledger recall: {"chars": 643, "deadline_s": 0.4, "embed_ms": 9.12, "event": "recall", "hits": 4, "legs": ["vec", "turns_fts", "ledger_fts"], "query_ms": 1.735, "reason": "", "run_id": "rdfbbce1bab2a", "session_id": "parte-probe", "total_ms": 10.855, "truncated": false}

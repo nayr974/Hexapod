@@ -1,0 +1,11 @@
+/home/ryan/Repos/Hexapod/bench/12/partE/make_prompts.py:24: DeprecationWarning: 'audioop' is deprecated and slated for removal in Python 3.13
+  import audioop
+# make_prompts.py  2026-09-06T16:00:24Z
+engine http://127.0.0.1:8013/v1/audio/speech, voice ref_voice, target 16000 Hz mono PCM16
+  parte-camera             1.84s  synth  1.56s  engine 24000 Hz 1ch  e27c8e7e5531c76b  'What do you see right now?'
+  parte-memory             4.16s  synth  3.28s  engine 24000 Hz 1ch  19bb5ae61aea81bb  'Remember that the spare key is in the blue tin on the kitchen shelf.'
+  parte-deepthink          5.68s  synth  4.32s  engine 24000 Hz 1ch  0793e1a9212350bf  'Think hard about whether we should move the router into the hallway, and tell me the main trade-off.'
+  parte-homeassistant      2.80s  synth  2.32s  engine 24000 Hz 1ch  87e99b91567abc72  'What is the light in the kitchen doing right now?'
+  parte-web                2.48s  synth  2.06s  engine 24000 Hz 1ch  0a954723b9318920  "What's the weather in Vancouver right now?"
+
+wrote 5 wav(s) and prompts.json into /home/ryan/Repos/Hexapod/bench/12/partE/prompts

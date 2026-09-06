@@ -95,12 +95,21 @@ CREATE TABLE IF NOT EXISTS tool_calls (
 CREATE INDEX IF NOT EXISTS tool_calls_run ON tool_calls (run_id);
 
 -- Replaces every JSONL ledger.
+--
+-- `source` names the writer's *kind*, not its module (`writer` is the module).
+-- The first five are task 08's; the last five were added by migration 0005 --
+-- `memory` for the three model-facing writes (`REWRITE-PLAN.md:697`), and
+-- `mood`, `soma`, `appraiser` and `becoming` for the 6.4 shapes that write a
+-- ledger of their own (`REWRITE-PLAN.md:676-686`). A new value is a rebuild of
+-- this table, because SQLite cannot ALTER a CHECK; 0005's header says what
+-- that costs and why the five were taken together.
 CREATE TABLE IF NOT EXISTS ledger (
     id     INTEGER PRIMARY KEY,
     ts     TEXT NOT NULL,
     writer TEXT NOT NULL,
     source TEXT NOT NULL CHECK (source IN (
-               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration')),
+               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration',
+               'memory', 'mood', 'soma', 'appraiser', 'becoming')),
     json   TEXT NOT NULL
 );
 
@@ -236,10 +245,13 @@ END;
 --
 -- `source` is UNINDEXED and is here so a MATCH can be *filtered* by it without
 -- a join -- `query` never joins (contract, API). Recall reads the sources a
--- person could have caused (`perception`, `integration`, `scheduler`) and
--- leaves `model_gateway` and `gateway` out: those are this process talking to
--- itself, tens of rows per turn, and recalling them would put the robot's own
--- accounting in front of the model as if it were a memory.
+-- person could have caused (`perception`, `integration`, `scheduler`, and
+-- since migration 0005 `memory`) and leaves `model_gateway` and `gateway`
+-- out: those are this process talking to itself, tens of rows per turn, and
+-- recalling them would put the robot's own accounting in front of the model
+-- as if it were a memory. 0005's other four new values (`mood`, `soma`,
+-- `appraiser`, `becoming`) are for 6.4 to place on one side or the other when
+-- it writes them; until then no row carries them.
 CREATE VIRTUAL TABLE IF NOT EXISTS ledger_fts USING fts5 (
     json,
     source UNINDEXED,

@@ -855,6 +855,204 @@ def test_migration_0002_a_string_speaker_epoch_round_trips_as_a_string(store: St
     assert store.query("turns", where={"id": hexy})[0]["speaker_epoch"] == "aosc-7f3a"
 
 
+# ---------------------------------------- migration 0005: ledger.source widens
+
+#: The ten values `ledger.source` takes from migration 0005 on. The first five
+#: are task 08's; `memory` is what the task 12 memory tools write
+#: (`REWRITE-PLAN.md:697`) and the other four are the 6.4 shapes that keep a
+#: ledger of their own (`REWRITE-PLAN.md:676-686`). Typed out here rather than
+#: read off `schema.sql`, because this list *is* the contract
+#: (`docs/contracts/store.md`, Tables) and a test that reads the value it is
+#: checking asserts nothing.
+LEDGER_SOURCES = (
+    "model_gateway",
+    "scheduler",
+    "perception",
+    "gateway",
+    "integration",
+    "memory",
+    "mood",
+    "soma",
+    "appraiser",
+    "becoming",
+)
+
+#: The five `ledger` rows a v4 database is built with below: every source that
+#: existed before 0005, so the copy is proved to preserve all of them.
+V4_LEDGER = (
+    ("model_gateway", {"method": "chat", "note": "the kettle boiled over"}),
+    ("gateway", {"event": "tool_loop", "calls": 2}),
+    ("scheduler", {"job": "digest", "state": "ok"}),
+    ("perception", {"seen": "a face at the door"}),
+    ("integration", {"transition": "reachable"}),
+)
+
+
+def _ledger_check(path: Path) -> str:
+    """The CHECK clause SQLite actually stored for `ledger`, whitespace flattened."""
+    conn = sqlite3.connect(str(path))
+    try:
+        sql = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'ledger'"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    return " ".join(sql.split())
+
+
+def _ledger_sources(path: Path) -> list[str]:
+    body = _ledger_check(path).split("CHECK (source IN (", 1)[1].split("))", 1)[0]
+    return [part.strip().strip("'") for part in body.split(",")]
+
+
+def _v4_database(tmp_path: Path) -> Path:
+    """A database at schema version 4, written by the real migrator.
+
+    Version 4's `ledger` differed from head in exactly one place -- the CHECK on
+    `source` listed five values -- so, as `_v1_database` does for 0002, this
+    takes today's `schema.sql` and puts that clause back, then runs the real
+    0001, 0002 and 0004 against it. What comes out is a real v4 database: the
+    tables, the indexes, both FTS5 indexes and their triggers, the
+    `schema_migrations` rows and `state.schema_version`.
+    """
+    head = (MIGRATIONS_DIR.parent / "schema.sql").read_text(encoding="utf-8")
+    v4_schema = head.replace(
+        "    source TEXT NOT NULL CHECK (source IN (\n"
+        "               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration',\n"
+        "               'memory', 'mood', 'soma', 'appraiser', 'becoming')),",
+        "    source TEXT NOT NULL CHECK (source IN (\n"
+        "               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration')),",
+        1,
+    )
+    assert "'memory', 'mood'" not in v4_schema, "schema.sql no longer matches the v4 patch"
+    root = tmp_path / "v4"
+    (root / "migrations").mkdir(parents=True)
+    (root / "schema.sql").write_text(v4_schema, encoding="utf-8")
+    (root / "migrations" / "0001_initial.sql").write_text(
+        "-- include: schema.sql\n", encoding="utf-8"
+    )
+    # 0002 and 0004 are the real files: a v4 database is what they produce.
+    for name in ("0002_speaker_epoch_text.sql", "0004_recall.sql"):
+        (root / "migrations" / name).write_text(
+            (MIGRATIONS_DIR / name).read_text(encoding="utf-8"), encoding="utf-8"
+        )
+
+    path = tmp_path / "hexapod.db"
+    conn = sqlite3.connect(str(path), isolation_level=None)
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.enable_load_extension(True)
+        sqlite_vec.load(conn)
+        conn.enable_load_extension(False)
+        assert apply_migrations(conn, now=utcnow(), directory=root / "migrations") == 4
+        for source, payload in V4_LEDGER:
+            conn.execute(
+                "INSERT INTO ledger (ts, writer, source, json) VALUES (?, ?, ?, ?)",
+                (utcnow(), "brain.test", source, json.dumps(payload)),
+            )
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                "INSERT INTO ledger (ts, writer, source, json) VALUES (?, ?, ?, ?)",
+                (utcnow(), "brain.test", "memory", "{}"),
+            )
+    finally:
+        conn.close()
+    assert _ledger_sources(path) == list(LEDGER_SOURCES[:5])
+    return path
+
+
+def test_migration_0005_a_fresh_database_declares_all_ten_sources(tmp_path: Path) -> None:
+    path = tmp_path / "hexapod.db"
+    with Store.open(path) as store:
+        assert store.schema_version == SCHEMA_VERSION
+        applied = store.query("schema_migrations", order="version")
+        assert [row["version"] for row in applied] == MIGRATION_VERSIONS
+        # 0005 runs on a fresh database too -- `schema.sql` already carries the
+        # ten values and the rebuild is a no-op in content (its header).
+        for source in LEDGER_SOURCES:
+            store.append("ledger", {"source": source, "json": {"s": source}}, writer="w")
+    assert _ledger_sources(path) == list(LEDGER_SOURCES)
+
+
+def test_migration_0005_the_memory_tools_source_is_accepted_and_a_bogus_one_is_not(
+    store: Store,
+) -> None:
+    """Difference C1, closed. `docs/results/12-brain-slice-3.md` "Migration 0005"."""
+    row_id = store.append(
+        "ledger",
+        {"source": "memory", "json": {"event": "remember_fact", "family": "memory"}},
+        writer="brain.tools.memory",
+    )
+    assert store.query("ledger", where={"id": row_id})[0]["source"] == "memory"
+    with pytest.raises(sqlite3.IntegrityError):
+        store.append("ledger", {"source": "bogus", "json": {}}, writer="w")
+
+
+def test_migration_0005_widens_a_version_4_database_and_keeps_its_ledger_rows(
+    tmp_path: Path,
+) -> None:
+    path = _v4_database(tmp_path)
+    with Store.open(path) as store:
+        assert store.schema_version == SCHEMA_VERSION
+        rows = store.query("ledger", order="id")
+        # Same rows, same ids, same order, same everything.
+        assert [row["id"] for row in rows] == [1, 2, 3, 4, 5]
+        assert [row["source"] for row in rows] == [source for source, _ in V4_LEDGER]
+        assert [row["json"] for row in rows] == [payload for _, payload in V4_LEDGER]
+        assert {row["writer"] for row in rows} == {"brain.test"}
+        assert all(re.match(ISO_MS, row["ts"]) for row in rows)
+        # And the value the rebuild was for is now accepted, on the same table.
+        store.append("ledger", {"source": "memory", "json": {"m": 1}}, writer="w")
+    assert _ledger_sources(path) == list(LEDGER_SOURCES)
+
+
+def test_migration_0005_keeps_the_index_and_rebuilds_ledger_fts_over_the_new_table(
+    tmp_path: Path,
+) -> None:
+    path = _v4_database(tmp_path)
+    conn = sqlite3.connect(str(path))
+    try:
+        before = conn.execute(
+            "SELECT COUNT(*) FROM ledger_fts WHERE ledger_fts MATCH 'kettle'"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert before == 1
+
+    with Store.open(path) as store:
+        # The index the migration rebuilt still finds the pre-migration row...
+        hits = store.query("ledger_fts", where={"ledger_fts": "kettle"}, order="rank")
+        assert [hit["id"] for hit in hits] == [1]
+        assert hits[0]["source"] == "model_gateway"
+        # ...the UNINDEXED `source` column still filters without a join
+        # (`brain/context/recall.py` reads it that way)...
+        assert store.query(
+            "ledger_fts", where={"ledger_fts": "kettle", "source": ["perception", "integration"]}
+        ) == []
+        # ...and the recreated triggers index a row written afterwards, which is
+        # what makes a `memory` write findable by recall in the same session.
+        fresh = store.append(
+            "ledger",
+            {"source": "memory", "json": {"event": "remember_fact", "fact": "kettle is loud"}},
+            writer="brain.tools.memory",
+        )
+        found = store.query("ledger_fts", where={"ledger_fts": "kettle"})
+        assert {hit["id"] for hit in found} == {1, fresh}
+        assert store.query(
+            "ledger_fts", where={"ledger_fts": "kettle", "source": ["memory"]}
+        )[0]["id"] == fresh
+
+    conn = sqlite3.connect(str(path))
+    try:
+        indexes = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'ledger' "
+            "AND name NOT LIKE 'sqlite_%' ORDER BY name"
+        ).fetchall()
+        assert [row[0] for row in indexes] == ["ledger_source_ts"]
+        assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    finally:
+        conn.close()
+
 # ------------------------------------------------------------- typed guards
 
 

@@ -1,0 +1,22 @@
+# /metrics 1 Hz over the arm: 466 samples, 2026-09-06T16:02:33Z -> 2026-09-06T16:10:30Z
+num_requests_running : max 1, nonzero samples 198
+num_requests_waiting : max 0, nonzero samples 0
+last sample: running=0.0 waiting=0.0
+longest unbroken stretch with running>0: 26 s
+
+every sample where waiting>0:
+  (none)
+
+## running/waiting after each turn's terminal runs row
+| # | run | terminal | terminal ts | seconds until running=0 and waiting=0 |
+|---|---|---|---|---|
+| 1 | `r1731e8f54e9e` | FINAL | 2026-09-06T16:03:17.628Z | 0 |
+| 2 | `r12d7b36da7a5` | FINAL | 2026-09-06T16:04:33.201Z | 1 |
+| 3 | `r80194b0c6b1e` | FINAL | 2026-09-06T16:05:30.480Z | 2 |
+| 4 | `r67301a7a88ca` | FINAL | 2026-09-06T16:06:00.228Z | 1 |
+| 5 | `r11c9aecfb70d` | FINAL | 2026-09-06T16:06:54.969Z | 0 |
+| 6 | `r47c30d30532b` | ERROR | 2026-09-06T16:07:27.205Z | 2 |
+| 7 | `r236a91edf5cd` | FINAL | 2026-09-06T16:08:08.849Z | 0 |
+| 8 | `rff625ef69402` | FINAL | 2026-09-06T16:08:58.014Z | 1 |
+| 9 | `r3557dacb1541` | FINAL | 2026-09-06T16:09:27.814Z | 0 |
+| 10 | `rb589eb4239b6` | FINAL | 2026-09-06T16:10:06.268Z | 2 |

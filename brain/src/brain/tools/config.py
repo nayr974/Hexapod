@@ -116,19 +116,23 @@ DEFAULT_WEB_MAX_RESULTS = 5
 
 #: The `ledger.source` a memory tool writes.
 #:
-#: **This is the brief's one blocked value.** Task 12 Part C.3 asks for
-#: `source='memory'`; `brain/store/schema.sql:98-105` constrains the column to
-#: `CHECK (source IN ('model_gateway','scheduler','perception','gateway',
-#: 'integration'))` and the live database carries that constraint, so a row
-#: with `source='memory'` is rejected by SQLite today. Changing it is a full
-#: table rebuild (the `ledger_fts` external-content index and its three
-#: triggers hang off `ledger`), which is `brain/store/`'s to own and not this
-#: part's. So the rows go in as `gateway` -- the source the tool loop's own
-#: `tool_loop` row already uses -- with `"family": "memory"` and an `"event"`
-#: in the payload, and this knob is the whole of the change once migration
-#: 0005 widens the CHECK: set `BRAIN_MEMORY_LEDGER_SOURCE=memory`.
-#: Recorded as difference C1 in `docs/results/12-brain-slice-3.md` Part C.
-DEFAULT_MEMORY_LEDGER_SOURCE = "gateway"
+#: **`memory` since migration 0005.** Task 12 Part C.3 asked for
+#: `source='memory'` and could not have it: `ledger.source` was
+#: CHECK-constrained to five values, `memory` was not one, and SQLite rejected
+#: the row -- difference C1 in `docs/results/12-brain-slice-3.md` Part C. The
+#: rows went in as `gateway` (the source the tool loop's own `tool_loop` row
+#: uses) with `"family": "memory"` and an `"event"` in the payload, and this
+#: knob was the whole of the change. `migrations/0005_ledger_sources.sql`
+#: rebuilt `ledger` with a ten-value CHECK, so the default is now the honest
+#: label and nothing has to read a key out of the json to tell a memory write
+#: from the tool loop's accounting. `brain/context/recall.py`'s
+#: `LEDGER_SOURCES` reads `memory`; it never read `gateway`.
+#:
+#: **The knob stays** as the way back: a brain running against a store that is
+#: still at schema 4 (the migration applies at the next start) needs
+#: `BRAIN_MEMORY_LEDGER_SOURCE=gateway` to write at all. `deploy/brain.env.example`
+#: is the other copy of this value and pins it explicitly.
+DEFAULT_MEMORY_LEDGER_SOURCE = "memory"
 
 #: The four families this module builds, in registration order.
 CORE_FAMILIES = ("camera", "deep_think", "memory", "web")

@@ -26,7 +26,7 @@ What each tool writes
 **Every call appends one `ledger` row.** Payload: `{"event": <tool name>,
 "family": "memory", "run_id", "session_id", ...the arguments}`. The row is
 picked up by the `ledger_fts` triggers on insert
-(`brain/store/schema.sql:250-252`), so what the robot was just told is
+(`brain/store/schema.sql:262-264`), so what the robot was just told is
 findable by recall in the same session -- which is a real improvement on
 RRRobot, where `memory_write` appended markdown that was "searchable after the
 nightly re-index" (`memory_tools.py:157-159`).
@@ -51,19 +51,23 @@ updates it (`last_seen`, `times`) rather than growing a second row. `ts` is
 the row's creation time and `first_seen` in the payload preserves it across
 those updates.
 
-Why `source='gateway'` and not `source='memory'`
-------------------------------------------------
+`source='memory'`, since migration 0005
+---------------------------------------
 
-The brief asks for `source='memory'`. `brain/store/schema.sql:98-105`
-constrains `ledger.source` to five values and `memory` is not one of them; the
-live database carries the same CHECK, so such a row is rejected by SQLite.
-Widening it is a full table rebuild (`ledger_fts` is an external-content index
-over `ledger` with three triggers), which belongs to `brain/store/` and not to
-this part. The rows therefore go in as `gateway` -- the source the tool loop's
-own `tool_loop` row already uses -- carrying `"family": "memory"` and an
-`"event"`, and `BRAIN_MEMORY_LEDGER_SOURCE` is the whole of the change once
-the CHECK is widened. Recorded as difference C1 in
-`docs/results/12-brain-slice-3.md` Part C.
+The brief asked for `source='memory'` and Part C could not write it:
+`ledger.source` was CHECK-constrained to five values, `memory` was not one,
+and SQLite rejected the row, so the rows went in as `gateway` carrying
+`"family": "memory"` -- difference C1 in `docs/results/12-brain-slice-3.md`
+Part C. `brain/store/migrations/0005_ledger_sources.sql` rebuilt `ledger` with
+a ten-value CHECK (`memory` plus the four 6.4 will need), and
+`BRAIN_MEMORY_LEDGER_SOURCE` now defaults to `memory` -- which was the whole
+of the change, as recorded. The knob is still the way back for a brain running
+against a store that has not yet been migrated.
+
+The label is what makes the row findable: `brain/context/recall.py`'s
+`LEDGER_SOURCES` reads `memory` and has never read `gateway`, which is this
+process talking to itself. The sentence above about recall finding what the
+robot was just told is true from 0005 on, and was not before it.
 
 Threading
 ---------

@@ -168,7 +168,9 @@ def test_the_defaults_are_the_documented_ones():
     assert cfg.deep_think_max_tokens == 960
     assert cfg.web_fetch_timeout_s == 10.0
     assert cfg.web_max_results == 5
-    assert cfg.memory_ledger_source == "gateway"
+    # `memory` since migration 0005 widened the CHECK on `ledger.source`
+    # (docs/results/12-brain-slice-3.md "Migration 0005"); `gateway` until then.
+    assert cfg.memory_ledger_source == "memory"
     assert cfg.families == CORE_FAMILIES
 
 
@@ -189,7 +191,7 @@ def test_every_knob_is_read_from_the_environment():
         "BRAIN_WEB_MAX_BYTES": "500000",
         "BRAIN_WEB_MAX_TEXT": "1500",
         "BRAIN_WEB_MAX_RESULTS": "8",
-        "BRAIN_MEMORY_LEDGER_SOURCE": "memory",
+        "BRAIN_MEMORY_LEDGER_SOURCE": "gateway",
         "BRAIN_TOKEN": "shhh",
     }
     cfg = ToolsConfig.from_env(env)
@@ -201,7 +203,7 @@ def test_every_knob_is_read_from_the_environment():
     assert (cfg.deep_think_deadline_s, cfg.deep_think_max_tokens) == (60.0, 4096)
     assert (cfg.web_fetch_timeout_s, cfg.web_search_timeout_s) == (6.0, 4.0)
     assert (cfg.web_max_bytes, cfg.web_max_text, cfg.web_max_results) == (500_000, 1500, 8)
-    assert cfg.memory_ledger_source == "memory"
+    assert cfg.memory_ledger_source == "gateway"
     assert cfg.token == "shhh"
 
 

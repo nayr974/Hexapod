@@ -1,0 +1,11 @@
+# one_turn.py deep-think-diagnostic
+$ date -u -> 2026-09-06T16:12:57Z
+connect ws://127.0.0.1:18792/robot?session=parte-probe&token=<masked>
+text: 'Think hard about whether we should move the router into the hallway, and tell me the main trade-off.'
+   0.017s  user_message_ack run=re6c1d1ae0259
+  101.129s  run_state state=final reason=''
+reply (1268 chars): "Let me think about that properly.\n\n[EMOTION:thinking]\n\nThe hallway's a narrow, cluttered space between a bookshelf and a window — not the open central corridor I was picturing. That actually shapes the answer quite a bit.\n\n**Main trade-off:** the hallway is more *central* to the house, which should "
+runs row: state=FINAL prompt_tokens=16653 cached_tokens=14112 uncached=2541 completion=274 ttft_ms=1074 total_ms=101108
+runs.gate: 'presence:daemon-stale rest:awake floor:solo'
+ledger tool_loop: {"calls": 2, "cap_hit": false, "event": "tool_loop", "final_no_tools": false, "iterations": 2, "max_iterations": 8, "ms": 42024, "run_id": "re6c1d1ae0259", "session_id": "parte-probe", "tools_offered": 7}
+ledger recall: {"chars": 382, "deadline_s": 0.4, "embed_ms": 11.109, "event": "recall", "hits": 3, "legs": ["vec", "turns_fts", "ledger_fts"], "query_ms": 2.798, "reason": "", "run_id": "re6c1d1ae0259", "session_id": "parte-probe", "total_ms": 13.907, "truncated": false}

@@ -1,0 +1,4 @@
+5127 /home/ryan/.local/state/hexapod/log/tier-a-vllm.log
+ledger 924
+runs 442
+tool_calls 0

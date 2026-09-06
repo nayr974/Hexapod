@@ -1,0 +1,29 @@
+# stt_check.py 2026-09-06T16:01:20Z
+connect ws://127.0.0.1:18800/v1/realtime?session=parte-stt-check&drive=0  (drive=0: transcribe only, nothing is submitted)
+
+  parte-camera  (1.84s, invites camera)
+    said:  'What do you see right now?'
+    heard: 'What do you see right now?'
+    exact after normalisation: True
+
+  parte-memory  (4.16s, invites memory)
+    said:  'Remember that the spare key is in the blue tin on the kitchen shelf.'
+    heard: 'Remember that the spare key is in the blue tin on the kitchen shelf.'
+    exact after normalisation: True
+
+  parte-deepthink  (5.68s, invites deep_think)
+    said:  'Think hard about whether we should move the router into the hallway, and tell me the main trade-off.'
+    heard: 'Think hard about whether we should move the router into the hallway and tell me the main trade off.'
+    exact after normalisation: True
+
+  parte-homeassistant  (2.80s, invites home_assistant (not live))
+    said:  'What is the light in the kitchen doing right now?'
+    heard: 'What is the light in the kitchen doing right now?'
+    exact after normalisation: True
+
+  parte-web  (2.48s, invites web_search)
+    said:  "What's the weather in Vancouver right now?"
+    heard: "What's the weather in Vancouver right now?"
+    exact after normalisation: True
+
+5/5 transcribed exactly (case and punctuation normalised away)

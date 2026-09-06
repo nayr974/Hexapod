@@ -515,7 +515,7 @@ class IntegrationRunner:
     def _write_ledger(self, was: bool | None) -> None:
         """One `ledger` row per *transition*, `source = "integration"`.
 
-        The schema already allows the source (`brain/store/schema.sql:98-105`).
+        The schema already allows the source (`brain/store/schema.sql:106-114`).
         Per transition and not per probe: a healthy integration probes six
         times a minute and `ledger` is never pruned (store contract rule 2).
         """

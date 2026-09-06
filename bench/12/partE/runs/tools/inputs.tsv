@@ -1,0 +1,19 @@
+# task 12 Part E: ten inputs for bench/10/mic_feed.py, five carried from
+# bench/10/inputs.tsv (orders 1, 2, 3, 5 and 6 of task 10's seeded ten -- task 10's
+# order 4, 8455-210777-0029 'THINKING OF ALL THIS I WENT TO SLEEP', is deliberately
+# left out: task 11's Part F and addendum both had the VAD split it, and a split
+# utterance would cost a clean row) and five synthesised by
+# bench/12/partE/make_prompts.py, each of which invites one tool family.
+# Interleaved no-tool / tool-inviting so the two five-turn sets see the same
+# ambient conditions. `invites` is this file's own column; mic_feed ignores it.
+order	id	path	duration_s	reference	sha256	invites
+1	5639-40744-0009	/home/ryan/corpora/librispeech/wav/5639-40744-0009.wav	2.375	MOTHER DEAR FATHER DO YOU HEAR ME	f88b22b402ca84f9f2af26d3223e875c13b7de3d130c39799e4d49dd1ed57adb	no-tool
+2	parte-camera	/home/ryan/Repos/Hexapod/bench/12/partE/prompts/parte-camera.wav	1.840	What do you see right now?	e27c8e7e5531c76b546adabb8f8b8e2dec4664008e5fc6961997d18bfe7b95f5	camera
+3	4970-29095-0034	/home/ryan/corpora/librispeech/wav/4970-29095-0034.wav	5.81	WHY SHOULD I RUST AND BE STUPID AND SIT IN INACTION BECAUSE I AM A GIRL	bf64cd249181c0d7a7f649cbc9b7e5ef1094f35859c491ff9231c09534bdb796	no-tool
+4	parte-memory	/home/ryan/Repos/Hexapod/bench/12/partE/prompts/parte-memory.wav	4.160	Remember that the spare key is in the blue tin on the kitchen shelf.	19bb5ae61aea81bbf824fbbbef24c5f62fb879715547957cd67f32cc077e35f8	memory
+5	6829-68769-0028	/home/ryan/corpora/librispeech/wav/6829-68769-0028.wav	3.29	HE IS SUPPOSED TO SIGN ALL THE CHECKS OF THE CONCERN	be4ed61c2192fef73142c9934440d20fc01499e110294803623b2227951210ba	no-tool
+6	parte-deepthink	/home/ryan/Repos/Hexapod/bench/12/partE/prompts/parte-deepthink.wav	5.680	Think hard about whether we should move the router into the hallway, and tell me the main trade-off.	0793e1a9212350bf796e9495d94bed521e2b0e15df5da1369ebe8c41a25d0e5f	deep_think
+7	1580-141083-0008	/home/ryan/corpora/librispeech/wav/1580-141083-0008.wav	4.305	THE PROOF WAS IN THREE LONG SLIPS I HAD LEFT THEM ALL TOGETHER	1ce77b59d43100337a67552398629b187c82ae7425992a0443ecf7e6675c06cb	no-tool
+8	parte-homeassistant	/home/ryan/Repos/Hexapod/bench/12/partE/prompts/parte-homeassistant.wav	2.800	What is the light in the kitchen doing right now?	87e99b91567abc72207ad2191b399a48c0de24959153610eaabc06f09e3d9e01	home_assistant
+9	121-127105-0032	/home/ryan/corpora/librispeech/wav/121-127105-0032.wav	3.17	YES BUT THAT'S JUST THE BEAUTY OF HER PASSION	2fa7ceddfa8b5d1a409aea587df3521c47eb2b64a57c8fc0ba26714962a8e2f0	no-tool
+10	parte-web	/home/ryan/Repos/Hexapod/bench/12/partE/prompts/parte-web.wav	2.480	What's the weather in Vancouver right now?	0a954723b9318920497c94241406cad395c9dbc17ecee0dbe1773cf29b0abbb4	web

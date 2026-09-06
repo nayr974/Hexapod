@@ -1,0 +1,5 @@
+# GPU 1 Hz sampler (bench/05/gpu_sample.sh), 479 rows, 2026-09-06T16:02:33+00:00 -> 2026-09-06T16:10:31+00:00
+power W  : p50 33.97  max 78.14
+util %   : p50 96  max 96
+temp C   : p50 54  max 63
+throttled samples: 0  (none)

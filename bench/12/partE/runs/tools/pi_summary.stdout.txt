@@ -1,0 +1,1 @@
+wrote bench/12/partE/runs/tools/measure.md  (19 chain rows, 0 Pi summaries)

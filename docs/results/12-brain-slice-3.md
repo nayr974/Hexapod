@@ -529,7 +529,7 @@ TOOLS", all with a working default:
 | `BRAIN_CAMERA_MAX_TOKENS` | 220 | the description — **measured**, see 2 |
 | `BRAIN_DEEP_THINK_DEADLINE_S` | 90.0 | the thinking call — **measured**, see 3 |
 | `BRAIN_DEEP_THINK_MAX_TOKENS` | 960 | reasoning **and** answer — see 3 |
-| `BRAIN_MEMORY_LEDGER_SOURCE` | `gateway` | difference C1 |
+| `BRAIN_MEMORY_LEDGER_SOURCE` | `gateway` → **`memory`** | difference C1, closed by migration 0005 (see "Migration 0005") |
 | `BRAIN_WEB_SEARCH_TIMEOUT_S` | 8.0 | new; RRRobot has none |
 | `BRAIN_WEB_FETCH_TIMEOUT_S` | 10.0 | carried (`web.py:21`) |
 | `BRAIN_WEB_MAX_BYTES` | 2000000 | re-derived down from 3 MB |
@@ -787,6 +787,12 @@ widens the CHECK, and the test
 halves — that SQLite refuses `memory` today, and that setting the knob to it
 makes every write fail cleanly rather than silently.
 
+> **Superseded, same day.** Migration `0005_ledger_sources.sql` widened the
+> CHECK and `BRAIN_MEMORY_LEDGER_SOURCE` now defaults to `memory`. The
+> paragraph above is left as it was written, because it is the record of what
+> Part C could do; the section **"Migration 0005"** below is what closed it,
+> and the test named here was renamed with it.
+
 **One thing this gains over RRRobot.** `ledger` carries the `ledger_fts`
 insert trigger (`brain/store/schema.sql:250-252`), so a fact the robot is told
 is findable by recall **in the same session**. RRRobot's `memory_write`
@@ -1002,7 +1008,7 @@ target) is clean over the whole tree.
 
 | # | What it says | What was built, and why |
 |---|---|---|
-| C1 | Part C.3 and `REWRITE-PLAN.md:697`: the memory tools write "a `ledger` row with `source='memory'`" | **Not possible today, and not fixed here.** `brain/store/schema.sql:98-105` constrains `ledger.source` to `('model_gateway','scheduler','perception','gateway','integration')`; the live database carries the same CHECK (read-only check, 15:33Z) and rejects a `memory` row with `IntegrityError`. Widening it is a full table rebuild — `ledger_fts` is an external-content FTS5 index over `ledger` with three triggers, so migration `0005` would have to drop and recreate them the way `0002` did for `turns` — and `brain/store/` is not this part's to edit while another part works in the tree. The rows go in as `source='gateway'` (the source the tool loop's own `tool_loop` row already uses) carrying `"family": "memory"` and an `"event"`, and `BRAIN_MEMORY_LEDGER_SOURCE` flips them the moment the CHECK is widened. **Nothing has been written to the live store, so there is no data to migrate** — the change is a migration plus one env line. `docs/contracts/store.md`'s source list would need the sixth value too. |
+| C1 | Part C.3 and `REWRITE-PLAN.md:697`: the memory tools write "a `ledger` row with `source='memory'`" | **CLOSED the same day by migration `0005_ledger_sources.sql` — see "Migration 0005".** What follows is what was true when Part C was written. **Not possible then, and not fixed there.** `brain/store/schema.sql:98-105` constrains `ledger.source` to `('model_gateway','scheduler','perception','gateway','integration')`; the live database carries the same CHECK (read-only check, 15:33Z) and rejects a `memory` row with `IntegrityError`. Widening it is a full table rebuild — `ledger_fts` is an external-content FTS5 index over `ledger` with three triggers, so migration `0005` would have to drop and recreate them the way `0002` did for `turns` — and `brain/store/` is not this part's to edit while another part works in the tree. The rows go in as `source='gateway'` (the source the tool loop's own `tool_loop` row already uses) carrying `"family": "memory"` and an `"event"`, and `BRAIN_MEMORY_LEDGER_SOURCE` flips them the moment the CHECK is widened. **Nothing has been written to the live store, so there is no data to migrate** — the change is a migration plus one env line. `docs/contracts/store.md`'s source list would need the sixth value too. |
 | C2 | Part A section 3: "The tool and its no-argument schema carry" for `camera` | The schema gained **one optional `question` string**. RRRobot's tool returned a picture, so there was nothing to steer; this one returns *a description*, and a fixed prompt cannot answer "is the lamp on?". `question` is optional and defaults to "What is in front of you right now?", so a no-argument call — the only kind RRRobot could make — behaves exactly as before. |
 | C3 | Part C.1: "sent to Tier A as an image part via the gateway's `complete`/images support (≤4 images)" | One image, through `complete`. The gateway needed no change: `count_images` and `_check_images` have enforced the four-image limit since task 08, and the `image_url` data-URL form is what vLLM takes. |
 | C4 | Part C.2: "priority 0, deadline from a knob" | Both, plus two things the brief does not name and RRRobot has no answer for: a `max_tokens` budget (it must be big enough for the reasoning to *finish*, see section 3) and the no-recursion property, which in RRRobot fell out of the family split (`deep_think.py:20-21`) and here is a fact about the request — `complete` offers no tools. |
@@ -1470,10 +1476,934 @@ Not verified:
 - **The 10 s healthy-probe floor has never run against anything real**, so its
   cost to a live Home Assistant is unmeasured.
 
+## Migration 0005: `ledger.source` widens (a 6.1/6.4 addition)
+
+_Written 2026-09-06 on the GX10. Closes difference **C1** (Part C, section 8)
+and takes the four values `REWRITE-PLAN.md` 6.4 will need at the same time.
+Nothing was written to the live store: the migration applies at the **next
+brain start**, which the orchestrator does and records._
+
+### What, and why now
+
+Part C could not do what the brief asked. `ledger.source` has been
+CHECK-constrained to five values since migration `0001` —
+`('model_gateway','scheduler','perception','gateway','integration')` — so the
+three memory tools' rows were rejected by SQLite as `source='memory'` and went
+in as `gateway` with `"family": "memory"` in the payload, behind
+`BRAIN_MEMORY_LEDGER_SOURCE`. That was recorded as difference C1.
+
+Reviewing C1, the planning session decided:
+
+> migration 0005 widens ledger.source now, adding memory and any source the
+> mind's 6.4 shapes will need (name them from the plan: memory, mood, soma,
+> appraiser, becoming), with the FTS rebuild done in the migration; flip
+> BRAIN_MEMORY_LEDGER_SOURCE to memory once it lands so no row is ever
+> mislabelled in the live store.
+
+Two reasons it is done now rather than with 6.4. **The cost grows with the
+table.** SQLite cannot `ALTER` a CHECK, so widening the column is a full
+rebuild of `ledger`, and `ledger_fts` is an external-content FTS5 index over it
+whose triggers and index rows must be dropped and rebuilt with it: 6.2 ms at
+the 439 rows the store held in the task 11 fixture run, 470 ms at 56,192 rows
+(measured below). **And a mislabelled row cannot be un-labelled.** A `gateway`
+row that is really a memory write is indistinguishable from the tool loop's own
+accounting except by a key inside the json, and `ledger.source` is what recall
+reads to decide what may be put in front of the model
+(`brain/context/recall.py`, `LEDGER_SOURCES`). Every row written between now
+and 6.4 is honestly labelled or it is a lie in the store forever.
+
+### The ten values, and where the plan asks for each
+
+| value | added | who writes it |
+|---|---|---|
+| `model_gateway` | 0001 | the gateway's own per-request accounting |
+| `scheduler` | 0001 | jobs: start, end, misfire, after-guard, "skipped, unreachable" |
+| `perception` | 0001 | what the robot saw or heard about the room |
+| `gateway` | 0001 | the brain talking to itself about a turn, including `tool_loop` |
+| `integration` | 0001 | an integration's reachability transitions |
+| **`memory`** | **0005** | `remember_fact`, `mark_moment`, `note_curiosity` — `REWRITE-PLAN.md:697`, "Model-facing writes (`remember_fact`, `mark_moment`, `note_curiosity`) are brain tools calling the same functions" |
+| **`mood`** | **0005** | 6.4's mood model — `REWRITE-PLAN.md:676-681`, and `:680` names "the like/dislike association ledger" as a ledger |
+| **`soma`** | **0005** | `REWRITE-PLAN.md:681-682`, "soma's five vitals with hysteresis, anesthesia reset, refractory and intent ledger" |
+| **`appraiser`** | **0005** | `REWRITE-PLAN.md:684`, "the appraiser's JSON output contract and its six-step prompt" — a json output per appraisal is a `ledger` row of json |
+| **`becoming`** | **0005** | `REWRITE-PLAN.md:686`, "the becoming digest schema and run order with the resume-only-missing guard" |
+
+**The one other ledger writer 6.4 names needs no new value.**
+`REWRITE-PLAN.md:711-713`: music scrobbling and the briefing fetch "record
+'skipped, unreachable' in the ledger instead of failing". Those are scheduler
+jobs against an integration, so `scheduler` and `integration` already carry
+them.
+
+**What was deliberately not added.** The other 6.4 engines the plan names —
+drives ("pure functions of the ledgers", `:682`), taste, rituals, episodic
+L1–L3, people tiers, intentions, predict, the reflective faculties (`:682-690`)
+— are described as *readers* of the ledgers or as keyed state, not as ledger
+writers. Naming a source costs nothing until something writes it, but guessing
+one that never gets used puts a value in a frozen contract for no reason. When
+one of them turns out to need its own source it takes its own migration, on a
+bigger table; that is the cost this file accepts on their behalf for the five
+it can cite from the plan today.
+
+**The four mind values are declared and not yet written.** Zero rows carry
+them. They exist so that 6.4 does not need a rebuild to start writing.
+
+### The rebuild
+
+`brain/src/brain/store/migrations/0005_ledger_sources.sql`, following `0002`'s
+worked example for `turns`:
+
+1. drop the three `ledger_fts` triggers and the `ledger_fts` table — it is
+   external content (`content='ledger'`), so it must not outlive the table it
+   points at, and `ALTER TABLE ... RENAME` does not rewrite another virtual
+   table's `content=` argument;
+2. `CREATE TABLE ledger_new` identical but for the ten-value CHECK;
+3. `INSERT INTO ledger_new SELECT ... FROM ledger ORDER BY id` — ids and order
+   preserved, no `CAST`, no defaulting, nothing touched;
+4. `DROP TABLE ledger`, then rename under `PRAGMA legacy_alter_table = ON` so
+   SQLite does not re-parse every view while `ledger` does not exist;
+5. recreate `ledger_source_ts`, then `ledger_fts` and its three triggers
+   **character for character as `0004` and `schema.sql` declare them**;
+6. `INSERT INTO ledger_fts (ledger_fts) VALUES ('rebuild')` — the FTS rebuild
+   is done inside the migration, as the decision asks.
+
+`PRAGMA foreign_keys` is off around it (SQLite's own recipe) and back on after.
+The whole thing is one `BEGIN ... COMMIT`: `migrate.py` runs each file with
+`executescript` on an autocommit connection, so the migration's own transaction
+is what makes it land whole or not at all.
+
+`schema.sql` carries the widened CHECK too, so a fresh database is created with
+it by `0001` and then runs `0005` anyway — the rule `0002` set. That is correct
+there because the new CHECK is a strict superset of the old one (the copy
+changes no row) and the FTS rebuild reproduces the same index over zero rows as
+over a year of them.
+
+### Verification, on real databases
+
+Script `bench/12/migration0005/verify_0005.py`, output
+`bench/12/migration0005/00-verify.txt`. The fixture is a **copy** of
+`bench/11/partF/runs/continuous/store-snapshot.sqlite` (2.4 MB, schema 4,
+migrations 1, 2, 4) in the session scratchpad. The live store was never opened.
+
+```
+cp bench/11/partF/runs/continuous/store-snapshot.sqlite "$SCRATCH/snap-base.sqlite"
+uv run python bench/12/migration0005/verify_0005.py "$SCRATCH"
+```
+
+| check | result |
+|---|---|
+| fresh database | `schema_version = 5`, `schema_migrations = [1, 2, 4, 5]`, CHECK lists the ten |
+| fresh: `source='memory'` / `'mood'` | ACCEPTED |
+| fresh: `source='bogus'` | REFUSED, `CHECK constraint failed` |
+| snapshot before | schema 4, CHECK lists five, `source='memory'` REFUSED |
+| snapshot ledger before | **439 rows**, ids **1..439**, `gateway` 216 / `model_gateway` 219 / `scheduler` 4 |
+| snapshot ledger after | **439 rows**, ids **1..439**, same source counts, **row sha256 `3cedf5aecc650631` before and after** (every column of every row, byte for byte) |
+| `turns` | 192 rows before and after — untouched |
+| `ledger_fts` MATCH, before → after | `reachy` 350 → **350**, `event` 197 → **197**, `reason` 405 → **405**, `false` 186 → **186** (terms picked from the snapshot's own json, not guessed) |
+| `ledger_fts` with a `source` filter, before → after | `{reachy: 210, event: 197, reason: 186, false: 186}` → identical (`source` still filters without a join, which is how recall reads it) |
+| after: `source='memory'` | ACCEPTED, and the recreated insert trigger indexed it (1 hit) |
+| after: `source='bogus'` | REFUSED |
+| `PRAGMA integrity_check` / FTS `'integrity-check'` | `ok` / `ok` |
+
+**Timing** (GX10, local NVMe, warm page cache):
+
+| database | ledger rows | file | 0005 alone | whole `Store.open` |
+|---|---|---|---|---|
+| task 11 Part F snapshot | 439 | 2.4 MB | **6.2 ms** | **6.8 ms** (connect + PRAGMAs + sqlite-vec + migrate + views) |
+| the same snapshot, ledger blown up 128× | 56,192 | 82.5 MB | **470 ms** | — |
+| empty file (0001–0005 from nothing) | 0 | — | — | **10.9 ms** |
+
+The scale row is there because the migration blocks `brain.service` starting.
+At the size the live store is likely to be (task 11 recorded a few thousand
+ledger rows) this is tens of milliseconds; even two orders of magnitude larger
+it is under half a second, and the FTS rebuild is the bulk of it.
+
+### What changed
+
+| file | change |
+|---|---|
+| `brain/src/brain/store/migrations/0005_ledger_sources.sql` | **new**: the rebuild, with the reasoning and the plan citations in its header |
+| `brain/src/brain/store/schema.sql` | the head of the schema carries the ten-value CHECK, so a fresh database gets it directly; the `ledger_fts` comment names `memory` as a source recall reads |
+| `brain/src/brain/context/recall.py` | `LEDGER_SOURCES` gains `memory` — see below |
+| `brain/src/brain/tools/config.py` | `DEFAULT_MEMORY_LEDGER_SOURCE = "memory"` |
+| `brain/src/brain/tools/memory.py` | the "why `gateway`" section becomes "`source='memory'`, since 0005" |
+| `docs/contracts/store.md` | the `ledger` row lists ten values; a new `ledger.source` section gives the table above; **the numbering rule now says the next migration is `0006`** |
+| `tests/contract/test_store.py` | +4 tests (below) |
+| `tests/rules/test_tools_memory.py` | C1's test becomes its opposite; +1 test that the label is what recall filters on |
+| `tests/rules/test_tools_families.py` | the default assertion flips to `memory`; the env-override case now uses `gateway`, so it still proves the env is read |
+| `bench/12/migration0005/` | the verification script and its output |
+
+**`recall.py` needed the edit.** Its FTS leg does filter on source —
+`where={"ledger_fts": ..., "source": list(LEDGER_SOURCES)}` — and
+`LEDGER_SOURCES` was `("perception", "integration", "scheduler")`. `memory` is
+added; the four mind values are **not**. The reason is in
+`brain/tools/memory.py`'s own docstring, which has claimed since Part C that a
+remembered fact is "findable by recall in the same session" — that was **false**
+while the rows wore `gateway`, the one source recall must skip, and it is true
+from 0005 on. `mood`, `soma`, `appraiser` and `becoming` are the robot's inner
+accounting; whether any of it should be recallable is 6.4's call when it writes
+its first row.
+
+### Tests
+
+`pgrep -a pytest` empty before each run.
+
+```
+uv run pytest tests/contract/test_store.py tests/rules/test_tools_memory.py \
+    tests/rules/test_recall.py tests/rules/test_turn_integration.py -q
+```
+
+**128 passed** (test_store 51, test_tools_memory 43, test_recall 30,
+test_turn_integration 4). With `tests/rules/test_tools_families.py` added
+(23), **151 passed**. `make lint` — `All checks passed!`.
+
+New in `tests/contract/test_store.py`, all against a **real v4 database built
+by the real migrator** (`_v4_database`, the same trick `_v1_database` uses for
+0002: today's `schema.sql` with the CHECK put back to five values, then the
+real `0001`, `0002` and `0004` run over it):
+
+- `test_migration_0005_a_fresh_database_declares_all_ten_sources`
+- `test_migration_0005_the_memory_tools_source_is_accepted_and_a_bogus_one_is_not`
+- `test_migration_0005_widens_a_version_4_database_and_keeps_its_ledger_rows` —
+  one row of every pre-0005 source, ids and payloads compared after
+- `test_migration_0005_keeps_the_index_and_rebuilds_ledger_fts_over_the_new_table`
+  — a pre-migration row still MATCHes, the `source` filter still selects, a row
+  written afterwards is indexed by the recreated trigger, `ledger_source_ts`
+  survives, `integrity_check` is ok
+
+In `tests/rules/test_tools_memory.py`,
+`test_the_ledger_source_is_the_knob_and_the_schema_refuses_memory` becomes
+`test_the_ledger_source_is_memory_and_the_knob_is_still_the_way_back` (default
+writes `memory`; the knob still writes `gateway`; `bogus` still fails cleanly),
+plus `test_the_source_is_what_recall_filters_on`.
+
+### For the orchestrator: two things at the next brain start
+
+1. **The live store migrates itself.** `~/.local/share/hexapod/hexapod.db` is
+   at schema 4 and was not touched by this work. `brain.service` applies 0005
+   at its next start, in one transaction, in about the timings above. Record
+   `state.schema_version = 5`, `schema_migrations` = `[1, 2, 4, 5]` and the
+   `ledger` row count before and after.
+2. **The env file may still pin the old value, which would defeat the point.**
+   The default in code is now `memory`, but `BRAIN_MEMORY_LEDGER_SOURCE` is
+   read from the environment first and `deploy/brain.env.example:474` still
+   says `BRAIN_MEMORY_LEDGER_SOURCE=gateway` (with the now-stale comment "Set
+   this to `memory` ONLY after a migration widens the CHECK" — it has). If
+   `~/.config/hexapod/brain.env` carries that line, the tools keep writing
+   `gateway` and rows go on being mislabelled. `deploy/` was outside this
+   agent's scope and was **not** edited: the example line and the live env line
+   both need to become `memory` (or be removed) at the same restart that
+   applies the migration. **This is unverified from here** — the env file is
+   0600 and was not read.
+
 ## Part E: on the robot
 
-_Not started._
+Ten harness-fed turns on the slice-3 brain, **2026-09-06 16:02:45 – 16:10:30
+UTC**, on `gx10-1`, against the deployed robot at `10.0.0.43` with both of its
+sockets attached. Everything below is under **`bench/12/partE/`**; read
+`SUMMARY.md` first, then `runs/tools/arm-summary.md`, `runs/tools/tool-rows.md`
+and `runs/tools/pacing-rows.md`.
+
+This is `docs/results/11-addendum.md`'s `## Measurement` procedure repeated on
+this slice, with that section's scripts reproduced under `bench/12/partE/` in
+the same layout (`set_knob_and_restart.sh`, `fixture_keepalive.sh`,
+`one_turn.py`, `arm_summary.py`, `pacing_rows.py`, `probes.sh`,
+`metrics_sample.sh`, `box_snapshot.sh`) and one arm instead of two. Four files
+are new because slice 3 is: `make_prompts.py`, `stt_check.py`, `tool_rows.py`
+and `joined_rows.py`. `arm_summary.py` gained exactly one option, `--only`,
+which restricts the table and every percentile to named positions in
+`run_ids.txt` so the two five-turn sets are computed by the same arithmetic as
+the whole arm.
+
+### The box, and the brain that was measured
+
+`02-before-versions.txt` (15:58:34Z) and `03-box-pre-run.txt`.
+
+```
+$ git rev-parse HEAD          -> 223029d9c17c7d775f92d60ac17507af91627fa6
+$ uname -r                    -> 6.17.0-1032-nvidia
+$ nvidia-smi driver / CUDA    -> 580.173.02 / 13.0
+$ uv --version / python -V    -> 0.12.9 / 3.12.14
+$ curl :8000/version          -> {"version":"0.28.0"}
+$ curl :8000/v1/models        -> tier-a = unsloth/Qwen3.8-27B-NVFP4, max_model_len 65536
+$ systemctl --user is-active brain stt-nemo-speech tier-a-vllm tier-b-vllm tts-qwen3-vc
+  active active active active active
+```
+
+Engine uptimes, unchanged throughout: `tier-a-vllm` since 05:51:50Z
+(`MainPID=2306`), `tier-b-vllm` 05:54:53Z, `stt-nemo-speech` 05:57:07Z,
+`tts-qwen3-vc` 09:10:23Z. **The brain was not restarted by this pass**: it is
+the slice-3 process started at **15:55:49Z**, `MainPID=748437`, `NRestarts=0`,
+recorded in `00-restart-slice3.txt` and `01-health-slice3.json`.
+`set_knob_and_restart.sh` is reproduced here for the layout and was not run;
+`BRAIN_DECODE_PACING` was read with `grep -n '^BRAIN_DECODE_PACING'` only and
+is **`first_clause_hold`** on line 97, the live setting, unchanged before and
+after (`03-box-pre-run.txt`, `runs/tools/box-after.txt`). No engine unit was
+started, stopped or restarted.
+
+`/health` at the start of the pass: `status ok`, `prefix_tokens` **14112**,
+`prefix_block {tokens 1568, source metrics}`, `prefix_warm {prompt 14319,
+cached 12544, ms 1607}`, `schema_version` 4, gates all `shadow`, recall
+available (`load_ms` 183), `store_socket` null, `decode_pacing {mode
+first_clause_hold, hold_max_s 4.0, abort true, request1_max_tokens 40}`,
+**`tools {count 7, families [camera, deep_think, memory, web], names [camera,
+deep_think, mark_moment, note_curiosity, remember_fact, web_fetch,
+web_search], max_iterations 8}`**, and all three integrations `reachable:
+false` with the credentials file absent. `ledger` was at id 905, `runs` at 436.
+
+### Step 1: does a turn reach the whole 14,112-token prefix?
+
+The brief asked this because the start-up warm reported `cached 12544` — eight
+of the nine 1,568-token blocks — the ninth being the prelude, which had not
+been sent before the warm. Two turns on session `parte-probe`, which the Pi is
+not on (`04-throwaway-turn-prefix.txt`, `04b-throwaway-turn-prefix-2.txt`):
+
+| | prompt | cached | uncached | TTFT | total |
+|---|---|---|---|---|---|
+| first turn after the restart | 15,946 | **0** | 15,946 | 7,366 ms | 10,575 ms |
+| the identical turn again | 15,849 | **14,112** | 1,737 | 1,032 ms | 3,673 ms |
+
+**Yes, from the second turn on.** The first turn pays a full 15,946-token
+prefill, and the reason is worth recording: the start-up warm is issued with no
+`tools` field, so the prompt the turns actually send — the same context with
+seven function definitions rendered into it by the chat template — is a
+*different* prefix and starts cold. The warm warms something the brain no
+longer sends. Not changed here; the fix is a warm that carries the registry.
+
+### Step 2: the fixture, and the ten inputs
+
+`05-fixture-rows.txt`: `bench/11/partD/fixture_rows.py` wrote its 18 rows
+(room 87 tokens, self 117, 204 together against the 500-token tail budget),
+and `fixture_keepalive.sh` re-ran it every 120 s for the whole arm so the
+`state.room_now` row stayed inside `ROOM_FRESH_S = 360`, started and stopped by
+PID (`runs/tools/keepalive.pid.txt`).
+
+`inputs.tsv` is **five inputs carried from `bench/10/inputs.tsv`** — task 10's
+seeded orders **1, 2, 3, 5 and 6** (`5639-40744-0009`, `4970-29095-0034`,
+`6829-68769-0028`, `1580-141083-0008`, `121-127105-0032`), byte for byte with
+their sha256s; task 10's order 4, "THINKING OF ALL THIS I WENT TO SLEEP", was
+deliberately left out because Part F and the addendum both had the VAD split it
+— and **five that invite a tool**. The corpus has no sentence that invites a
+tool, so those five were synthesised on the box's own TTS engine
+(`make_prompts.py`, 127.0.0.1:8013, voice `ref_voice`, 24 kHz mono downsampled
+to the 16 kHz PCM16 contract 2.1 wants) and each was fed once through the real
+microphone socket with `?drive=0` — transcribe, submit nothing, on a session
+the Pi is not on — to check the STT would not mishear them (`stt_check.py`,
+`07-stt-check.txt`): **5 of 5 exact** after case and punctuation.
+
+| # | id | what is said | invites |
+|---|---|---|---|
+| 2 | `parte-camera` | "What do you see right now?" | camera |
+| 4 | `parte-memory` | "Remember that the spare key is in the blue tin on the kitchen shelf." | memory |
+| 6 | `parte-deepthink` | "Think hard about whether we should move the router into the hallway, and tell me the main trade-off." | deep_think |
+| 8 | `parte-homeassistant` | "What is the light in the kitchen doing right now?" | home_assistant (**not live**) |
+| 10 | `parte-web` | "What's the weather in Vancouver right now?" | web |
+
+They are interleaved with the carried five so both sets see the same ambient
+conditions.
+
+### The commands
+
+```
+bash bench/12/partE/box_snapshot.sh "<heading>"            > <arm>/box-before.txt
+uv run python bench/12/partE/one_turn.py --session parte-probe --text "..."
+uv run python bench/11/partD/fixture_rows.py --store ~/.local/share/hexapod/hexapod.db
+uv run python bench/12/partE/make_prompts.py
+uv run python bench/12/partE/stt_check.py
+bash bench/12/partE/fixture_keepalive.sh <arm>/fixture-keepalive.log 120   # by PID
+bash bench/05/gpu_sample.sh 2400 <arm>/gpu.csv                            # by PID
+bash bench/12/partE/metrics_sample.sh 2400 <arm>/vllm-metrics.csv         # by PID
+uv run python bench/10/mic_feed.py --drive-speak 0 --inputs bench/12/partE/inputs.tsv \
+    --out <arm> --label parte-tools --turn-timeout 420 --driven-grace 240
+uv run python bench/10/pi_summary.py --chain <arm>/chain.json --out <arm>/measure.md \
+    --label parte-tools                     # NO --ssh; see "Deviations"
+uv run python bench/12/partE/joined_rows.py <arm> --append
+python3 bench/10/runs/arm_table.py <arm>/store-snapshot.sqlite <arm>/run_ids.txt
+python3 bench/12/partE/arm_summary.py <arm> [--only 1,3,5,7,9 | --only 2,4,6,8,10]
+python3 bench/12/partE/pacing_rows.py <arm>
+python3 bench/12/partE/tool_rows.py <arm>
+bash bench/12/partE/probes.sh <arm> parte-tools memory
+```
+
+### The ten turns
+
+`runs/tools/arm-summary.md` (the full table), `runs/tools/tool-rows.md` (the
+tool loop), `runs/tools/pacing-rows.md` (the hold). Ten of ten produced a run;
+**nine reached `FINAL`, one `ERROR`**. Seconds unless stated.
+
+| # | input | invites | run | tools called (name, ms, error) | eos>final | TTFT | eos>tts req | **eos>audio** | fc>fa | total | prompt | cached | uncached | recall ms | hold_s / release | `runs.gate` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | `5639-40744-0009` | — | `r1731e8f54e9e` | `camera` 6688 ok; `mark_moment` 0 ok | 0.393 | 26.022 | 26.708 | **29.853** | 3.145 | 34.04 | 16347 | 14112 | 2235 | 24.854 | 0.000 / — | `presence:present rest:awake floor:shadow:classifier:ambient` |
+| 2 | `parte-camera` | camera | `r12d7b36da7a5` | `camera` 11726 ok; `note_curiosity` 2 ok | 0.365 | 16.209 | 18.066 | **21.771** | 3.706 | 77.18 | 16482 | 14112 | 2370 | 25.132 | 0.000 / — | `presence:daemon-stale rest:awake floor:classifier:respond` |
+| 3 | `4970-29095-0034` | — | `r80194b0c6b1e` | none | — | — | 1.177 | **11.336** | 10.160 | 27.24 | 16019 | 15680 | 339 | 30.689 | 4.000 / `cap` | `... floor:shadow:margin:ambient admission:queued` |
+| 4 | `parte-memory` | memory | `r67301a7a88ca` | **none** | 0.393 | 1.978 | 4.063 | **5.081** | 1.018 | 27.48 | 16064 | 15680 | 384 | 25.643 | 1.003 / `audio_sent` | `presence:daemon-stale rest:awake floor:shadow:classifier:ambient` |
+| 5 | `6829-68769-0028` | — | `r11c9aecfb70d` | `camera` 14246 ok | 0.397 | 1.146 | 3.117 | **4.029** | 0.912 | 43.25 | 16245 | 14112 | 2133 | 18.616 | 1.003 / `audio_sent` | `presence:daemon-stale rest:awake floor:solo` |
+| 6 | `parte-deepthink` | deep_think | `r47c30d30532b` | `deep_think` 0, **`arguments are not JSON`** | 0.364 | — | — | **—** | — | — | 15941 | 14112 | 1829 | 32.577 | 0.000 / — | `presence:present rest:awake floor:classifier:respond` |
+| 7 | `1580-141083-0008` | — | `r236a91edf5cd` | none | 0.366 | 2.723 | 4.236 | **4.830** | 0.594 | 33.61 | 16122 | 15680 | 442 | 24.749 | 1.003 / `audio_sent` | `presence:daemon-stale rest:awake floor:shadow:classifier:ambient` |
+| 8 | `parte-homeassistant` | home_assistant | `rff625ef69402` | `camera` 8301 ok | 0.364 | 5.842 | 16.485 | **20.206** | 3.721 | 33.07 | 16207 | 14112 | 2095 | 19.010 | 0.000 / — | `presence:present rest:awake floor:shadow:classifier:ambient` |
+| 9 | `121-127105-0032` | — | `r3557dacb1541` | none | 0.364 | 2.654 | 4.421 | **5.325** | 0.904 | 15.50 | 16036 | 15680 | 356 | 20.826 | 1.006 / `audio_sent` | `presence:present rest:awake floor:shadow:classifier:ambient` |
+| 10 | `parte-web` | web | `rb589eb4239b6` | `web_search` 1246 ok | 0.392 | 1.972 | 2.956 | **3.872** | 0.916 | 38.25 | 16499 | 14112 | 2387 | 23.365 | 1.003 / `audio_sent` | `presence:daemon-stale rest:awake floor:shadow:classifier:ambient` |
+
+Turn 3 is the only turn that is **not `clean`**: the VAD split utterance 3 and
+the harness kept the second half, whose mic row is anchored on `first_delta` —
+task 10's rule, unchanged. Its trace also carries `admission:queued`, so the
+addendum's item 3 held here too. Every `gate` ledger row reads
+`"modes": {"presence": "shadow", "rest": "shadow", "floor": "shadow"}` and
+`"admit": true`; recall ran on all ten, 18.6–32.6 ms against the 400 ms
+deadline, hits 2–6.
+
+**Underruns are absent from this table** and that is a deviation, not a zero:
+no Pi journal was read. See "Deviations" below.
+
+**Tokens per request.** `prompt` and `cached` on the `runs` row are the sum
+over the turn's Tier A requests. The four turns whose request 1 aborted at a
+clause price the continuation alone and are inside the 500-token tail budget
+(169.5–221.0 uncached per request). The six turns that carried a tool-bearing
+first request read 1,066–2,370 uncached per request, which is the tool
+definitions and the tool results, not the volatile tail; that comparison is
+recorded rather than divided, the way the addendum recorded its own.
+
+### The tool loop, per turn
+
+`runs/tools/tool-rows.md`. All ten turns carry a `tool_loop` ledger row with
+`tools_offered: 7`, `max_iterations: 8`, **`cap_hit: false`** and
+**`final_no_tools: false`**.
+
+| # | run | iterations | calls | loop ms |
+|---|---|---|---|---|
+| 1 | `r1731e8f54e9e` | 2 | 2 | 6688 |
+| 2 | `r12d7b36da7a5` | 2 | 2 | 11728 |
+| 3 | `r80194b0c6b1e` | 0 | 0 | 0 |
+| 4 | `r67301a7a88ca` | 0 | 0 | 0 |
+| 5 | `r11c9aecfb70d` | 1 | 1 | 14246 |
+| 6 | `r47c30d30532b` | 1 | 1 | 0 |
+| 7 | `r236a91edf5cd` | 0 | 0 | 0 |
+| 8 | `rff625ef69402` | 1 | 1 | 8301 |
+| 9 | `r3557dacb1541` | 0 | 0 | 0 |
+| 10 | `rb589eb4239b6` | 1 | 1 | 1246 |
+
+The eight `tool_calls` rows, with the arguments the model wrote:
+
+| # | tool | arguments | ms | error | result |
+|---|---|---|---|---|---|
+| 1 | `camera` | `{"question": "Who is in the room besides Ryan, and what are they holding or doing?"}` | 6688 | — | `ok: true`, 1920x1080 -> 640x360, 150664 -> 41153 bytes, fetch 44 ms |
+| 1 | `mark_moment` | `{"moment": "A child's voice ... \"Mother dear father, do you hear me?\" ...", "significance": "normal"}` | 0 | — | `ok: true`, `ledger_id: 932` |
+| 2 | `camera` | `{}` | 11726 | — | `ok: true`, 184371 -> 47798 bytes, fetch 41 ms |
+| 2 | `note_curiosity` | `{"question": "Is that model shuttle on the wall an actual piece ...", "topic": "space shuttle model", "why": "..."}` | 2 | — | `ok: true`, `key: curiosity.is-that-model-shuttle-on-the-wall-an-ac-7fc56350`, `status: open` |
+| 5 | `camera` | `{}` | 14246 | — | `ok: true`, 139756 -> 37933 bytes, fetch 42 ms |
+| 6 | `deep_think` | `"{\"question\": \"Should a home router be moved ... signal coverage` | 0 | **`arguments are not JSON (Unterminated string starting at: line 1 column 14 (char 13))`** | the error string, returned to the model as a result |
+| 8 | `camera` | `{"question": "is the kitchen light on right now?"}` | 8301 | — | `ok: true`, 197707 -> 45280 bytes, fetch 79 ms |
+| 10 | `web_search` | `{"query": "Vancouver weather now", "max_results": 3}` | 1246 | — | `ok: true`, `count: 3` |
+
+Four `camera` calls, all `ok`, all against the Pi's debug API, all downscaled
+1920x1080 -> 640x360 with the frame fetch itself 41–79 ms — the tool's 6.7–14.2
+s is the Tier A vision call, not the GET. Two memory writes. One `web_search`.
+One `deep_think` that never ran.
+
+### Turn 6: the hold's 40-token request 1 truncates a tool call, and the turn dies
+
+The most important thing this pass found, and it is a slice-3-meets-slice-2
+interaction, not a tool bug.
+
+`first_clause_hold` issues **request 1 with `max_tokens=40`** and aborts it on
+the delta that completes the first clause. A turn that *opens* with a tool call
+emits no text, so there is no clause boundary, the abort never fires, and
+request 1 runs to the ceiling — cutting the `arguments` string mid-JSON. From
+`runs/tools/pacing-rows.md` and the `model_gateway` rows:
+
+```
+16:07:27.201Z  run=r47c30d30532b  prompt=15941 cached=14112 comp=40
+               finish_reason=tool_calls   <- comp == request1_max_tokens
+16:07:27.205Z  run=r47c30d30532b  error=EngineError
+               "tier a: HTTP 400: Unterminated string starting at: line 1 column 14 (char 13)"
+```
+
+`decode_pacing` for that run: `requests 1, abort_used false, first_clause_chars
+0, hold_s 0.0, completion_tokens 40`. The `tool_calls` row records the parse
+error as the tool's own error, correctly — a tool error is a result, never an
+exception — but the loop then appended the assistant message *carrying the
+malformed `tool_calls` entry*, and **Tier A rejected the continuation with HTTP
+400**. That is a provider error, so the run terminated `ERROR` with an empty
+reply and no audio. `runs.error`:
+`EngineError: tier a: HTTP 400: {"error":{"message":"Unterminated string starting at: line 1 column 14 (char 13)", ...}}`.
+
+**Three of the four turns whose tool call landed on request 1 hit exactly 40
+completion tokens** (turns 1, 6 and 8); two survived only because their JSON
+happened to close inside the ceiling. The two turns whose tool call landed on
+the *continuation* — 5 (`comp 24`) and 10 (`comp 42`) — were never capped,
+because the model spoke a preamble first ("Let me check that for you."), the
+abort fired at that clause, and the tool call came on the unbounded request 2.
+
+**The diagnosis is closed by a probe, not by argument** (`09-probe-deep-think.txt`,
+16:12:57Z). The same question on session `parte-probe`, a `/robot` text session
+— which cannot take the hold path by design (task 11's addendum: "a `/robot`
+text session **cannot** take the hold path"; `turn/pacing.py:103-111`) — gave
+valid arguments and ran the tool:
+
+```
+tool_calls 10  deep_think  36912 ms  no error
+  {"question": "Should a home router be moved from the living area ... Weigh: (1) coverag...
+tool_calls 11  camera      5112 ms  no error
+runs row: FINAL prompt 16653 cached 14112 completion 274 ttft 1074 ms total 101108 ms
+tool_loop: iterations 2, calls 2, ms 42024, cap_hit false
+```
+
+So `deep_think` works, inside its **90 s** deadline and **960**-token budget
+(`tools/config.py:90-91`), and nowhere near the 120 s stall watchdog
+(`engine.py:128`). What does not work is `deep_think` (or any long-argument
+tool) called from a turn under `first_clause_hold` that has nothing to say
+first. **This is a bug and it is not fixed here** — fixing it mid-measurement
+would have invalidated the arm, and no code was changed by this pass. The
+smallest fix is that request 1's ceiling must not apply once the stream has
+started emitting a `tool_call` delta.
+
+### Turn 8: Home Assistant is not live, and the model did not say so
+
+The expected behaviour was the model saying home control is unavailable, from
+the Self block, with no tool call. **That is not what happened.** All three
+integrations are unreachable and register no family, so there was no
+integration tool to call; the model instead called **`camera`** with
+`{"question": "is the kitchen light on right now?"}` and answered from the
+frame:
+
+> [EMOTION:curious] Looks like it's off right now. From where I can see, the
+> room is lit by daylight from the window, and I don't see the overhead kitchen
+> light on. [EMOTION:curious] It's odd, given that's been on your mind.
+
+No sentence of the reply says home control is unavailable. This is a real
+result about the Self block's unreachable line: it is rendered
+(`state.integration.home_assistant.line`) but it did not stop the model
+inventing another route to the answer, and the answer it gave is about the
+office it can see, not the kitchen. Recorded, not fixed.
+
+### Turn 4: the memory invite that produced no tool, and the one rephrase
+
+Turn 4's transcript was exact ("Remember that the spare key is in the blue tin
+on the kitchen shelf."), the `tool_loop` row is `iterations 0, calls 0`, and
+the reply was:
+
+> You didn't say anything — just sent a "go on" with no question behind it. ...
+
+Part E allows one rephrase. `probes.sh <arm> parte-tools memory`
+(`08-probe-memory-retry.txt`, 16:12:37Z), on session `parte-probe`:
+
+```
+text: "Please store this so you don't forget it: the spare key is in the blue tin
+       on the kitchen shelf."
+reply: "Got it — spare key, blue tin, kitchen shelf. I'll keep that close."
+tool_calls 9  remember_fact  3 ms  no error
+  {"who": "ryan", "fact": "The spare key is kept in the blue tin on the kitchen shelf.",
+   "kind": "state", "provenance": "stated", "pin": true}
+ledger remember_fact: key = fact.ryan.state.the-spare-key-is-kept-in-the-blue-tin-o-c3a35697
+tool_loop: iterations 1, calls 1, ms 3
+runs row: FINAL prompt 16170 cached 15680 uncached 490 completion 19 total 11657 ms
+```
+
+Both attempts are recorded. `camera` needed no rephrase — it was called on
+four separate turns unprompted — so `probes.sh` was run with `memory` only.
+
+### p50 / p90, nearest rank, and task 11's arms
+
+`runs/tools/arm-summary.md` and its three `--only` siblings. The brief's split
+is by **what the input invited**; because the model called tools on two turns
+that invited none and none on a turn that invited one, the split by **what the
+model actually did** is given beside it, and it is the more informative of the
+two.
+
+| metric | five carried inputs (1,3,5,7,9) | five tool-inviting (2,4,6,8,10) | the six that called a tool | the four that called nothing | 11's `off` | 11's `first_clause_hold` |
+|---|---|---|---|---|---|---|
+| clean turns | 4 of 5 | 5 of 5 | 5 of 6 | 3 of 4 | 9 | 10 |
+| eos > final | 0.366 / 0.397 | 0.365 / 0.393 | 0.392 / 0.397 | 0.366 / 0.393 | 0.393 / 0.393 | 0.392 / 0.413 |
+| TTFT (send > first delta) | 2.654 / 26.022 | 1.978 / 16.209 | 5.842 / 26.022 | 2.654 / 2.723 | 1.199 / 1.761 | 1.199 / 2.588 |
+| eos > first TTS request | 4.236 / 26.708 | 4.063 / 18.066 | 16.485 / 26.708 | 4.236 / 4.421 | 2.472 / 3.358 | 2.883 / 4.528 |
+| **eos > first audio sent** | **4.830 / 29.853** | **5.081 / 21.771** | **20.206 / 29.853** | **5.081 / 5.325** | 5.823 / 7.067 | **3.795 / 6.794** |
+| first clause > first audio | 0.904 / 3.145 | 1.018 / 3.721 | 3.145 / 3.721 | 0.904 / 1.018 | 3.698 / 3.710 | 0.906 / 2.266 |
+| total (eos > audio.end) | 33.61 / 43.25 | 33.07 / 77.18 | — | — | 17.77 / 33.13 | 21.54 / 31.23 |
+| prompt tokens per turn | 16122 / 16347 | 16207 / 16499 | — | — | 16143 | 16161 |
+| cached tokens per turn | 14112 / 15680 | 14112 / 15680 | — | — | 15680 | 15680 |
+| uncached per request | 221.0 / 2235.0 | 1829.0 / 2370.0 | — | — | 463 / 506 | 481 / 523 |
+| recall, end to end (ms) | 20.826 / 24.854 | 25.132 / 32.577 | — | — | 22.721 / 29.724 | 30.792 / 33.285 |
+| underruns | **not captured** | **not captured** | — | — | 11 / 10 turns | 18 / 10 |
+
+Over all ten turns: eos > first audio **5.081 / 29.853 s**, first clause >
+first audio 0.916 / 3.721 s, total 33.61 / 77.18 s.
+
+Three things have to be said before any of that is read across to task 11.
+
+1. **A tool turn costs about four times the first audio of a turn that calls
+   nothing**: 20.206 s p50 against 5.081 s. That is the headline of Part E,
+   and it is the `camera` tool's Tier A vision call (6.7–14.2 s) plus a second
+   full-prefix request, in front of the first spoken word.
+2. **The comparison is not like for like.** Task 11's arms sent no `tools`
+   field; every request here carries seven function definitions, and six of the
+   ten turns issued two or three Tier A requests where the addendum's turns
+   issued one or two. The turns that called nothing (5.081 s p50) are the
+   nearest thing to a comparable, and they are **1.29 s slower** than the
+   addendum's `first_clause_hold` arm (3.795 s) and **0.74 s faster** than its
+   continuous arm (5.823 s).
+3. **The p90s over five turns are the maximum by construction**, and one of
+   the two five-sets contains a turn (6) that produced no audio at all.
+
+The hold itself still behaves as the addendum measured it: six turns took the
+abort path with `first_clause_chars` 28–75, `hold_s` 1.003–1.006 and release
+`audio_sent` on five of six; turn 3's release is **`cap`** at the full 4.0 s,
+its first audio 11.336 s, and it is the queued turn.
+
+### The run's health
+
+`runs/tools/tier-a-window.txt`, `metrics-check.txt`, `gpu-summary.txt`.
+
+* **`tier-a-vllm.log` gained 560 lines and not one error**: `0` matching
+  `ERROR|Traceback|Exception|CRITICAL`, `0` matching
+  `abort|cancel|disconnect`. Turn 6's rejection appears only as
+  `INFO: "POST /v1/chat/completions HTTP/1.1" 400 Bad Request`. 37 chat
+  completions in the window. Prefix cache hit rate held at **94.3 %**.
+* **`/metrics` at 1 Hz, 466 samples** (16:02:33 – 16:10:30Z):
+  `num_requests_running` never above **1**, `num_requests_waiting` never above
+  **0**, last sample 0/0, and both back to 0 within **0–2 s** of every one of
+  the ten turns' terminal `runs` rows. Nothing was left decoding behind an
+  abort or behind the 400.
+* **Nine `model_gateway` rows carry `error: "GeneratorExit"`** — one per
+  aborted request 1, the addendum's documented shape — and the only other Tier
+  A error in the window is turn 6's `EngineError`.
+* **GPU 1 Hz, 479 rows**: 33.97 W p50 / 78.14 W max, 96 % utilisation, 54 C
+  p50 / 63 C max, **0 throttled samples**.
+* All three integrations stayed `reachable: false` for the whole pass and
+  registered no family; the backoff walked from 10 s to the 600 s ceiling over
+  8 probes (`10-final-health.json`).
+
+### Deviations, and what is NOT verified
+
+1. **No Pi journal was read, so `underruns` and `behind %` are absent from
+   every table above.** This session's rule was that nothing reaches the robot
+   beyond `mic_feed`'s turns on the brain's WebSocket and the camera tool's
+   read-only frame GET, and `pi_summary.py --ssh` is a `journalctl` over SSH on
+   the Pi. It was therefore run **without `--ssh`**, which means it writes no
+   `### Joined` table — and that table is what `arm_summary.py` parses for
+   `eos > tts req`, `eos > audio` and `audio`. Those three do **not** come from
+   the journal: `pi_summary.join_turn` derives them from the two `turn_marks`
+   rows the *brain* wrote. `bench/12/partE/joined_rows.py` therefore rebuilds
+   the section from `chain.json` by importing `split_rows` and `join_turn`
+   unchanged, with `Pi wall s`, `underruns` and `behind ms` left as `-`.
+   Separately, and as the brief asked: **`bench/10/pi_summary.py` does mask
+   `token=` at capture** — `fetch_journal` passes `journalctl`'s stdout through
+   `mask_secrets` before returning, so no caller can write an unmasked journal
+   — confirmed by reading `pi_summary.py:183-224`. It was a rule that stopped
+   the journal being pulled, not a doubt about the masking.
+2. **Ryan was absent**, so Part E's "if Ryan is at the robot, the same five
+   spoken" was skipped. Nothing was spoken by a person into the robot.
+3. **Five of the ten inputs are synthesised speech, not LibriSpeech**, so the
+   two halves are not the same kind of audio. The carried five are 19th-century
+   prose the persona has to make sense of, which is why three of them read as
+   confused replies; that is task 10's known cost of the corpus, not a slice-3
+   regression.
+4. **The retry and diagnostic probes ran on `parte-probe`, not on the robot's
+   own session.** The addendum's `probes.sh` used `reachy` so the Pi's driven
+   observer would see the run; this one does not, for deviation 1's reason. The
+   cost is that a probe turn takes the continuous path — which is precisely
+   what made the `deep_think` probe diagnostic.
+5. **The live store was migrated 4 -> 5 underneath the running brain, by this
+   pass's own fixture keepalive, and the working tree moved during the pass.**
+   `bench/11/partD/fixture_rows.py` runs from the repo working tree; a
+   concurrent session wrote `brain/src/brain/store/migrations/0005_ledger_sources.sql`
+   (untracked, not in HEAD 223029d) at 16:00:44Z, and the keepalive's first run
+   applied it at **16:02:33Z**, 12 s before turn 1 — which is why `/health`
+   reports `schema_version` 4 before the arm and 5 after. The measured brain
+   started at 15:55:48Z, imported its modules then, and never used the new
+   migration: the memory tools still wrote `source='gateway'` carrying
+   `"family": "memory"`, which is Part C's documented difference C1. The same
+   session also modified `app.py`, `context/recall.py`, `integrations/base.py`,
+   `store/schema.sql`, `tools/config.py`, `tools/memory.py`, `turn/engine.py`,
+   `turn/pacing.py` and four test files between 16:00:44Z and 16:13:47Z.
+   **Every number in Part E belongs to the 15:55:48Z build, not to the working
+   tree.**
+6. **`make test` was not run by this pass**, because this pass changed no code
+   under `brain/` or `tests/`. The gate for the measured build is
+   `bench/12/gate/00-lint-test-CD.txt` (**992 passed**, `ruff` clean,
+   15:54:46–15:55:13Z), and the tree has since been edited by another session,
+   so a run here would have measured someone else's work in progress.
+7. **`decode_pacing.requests` is not the turn's Tier A request count on a tool
+   turn.** It is the pacing bursts of the last `_stream_once`; turn 1 shows
+   `requests: 1` and issued three requests. `pacing-rows.md` has to be read
+   beside the `model_gateway` rows, not instead of them.
+8. **Still unexercised live**: the eight-iteration cap and its
+   `final_no_tools` final request (`cap_hit` was false on all ten and on both
+   probes), `web_fetch`, `deep_think`'s *own* timeout and the placeholder that
+   is supposed to cover it, and every integration tool — no integration has
+   ever been reachable from this box.
+
+## Request 2 TTFT (peer's bounded item)
+
+The planning peer's item, in full: *"explain request 2's 1.2 s TTFT with
+15,680 tokens cached (about 480 uncached should cost 0.5 s) and whether the
+underrun delta is that re-prefill landing mid-stream; if a cheaper
+continuation exists (a shorter reply-so-far in the continuation, or issuing
+request 2 while the first clause is still being synthesised but after its
+eight frames), measure it once."*
+
+Answered from **recorded data only** — task 11's addendum arms under
+`bench/11/addendum/`. No turn was sent to the brain, no unit was restarted,
+nothing was written to the live store, and Tier A/B saw nothing. The working
+is in **`bench/12/ttft/ANALYSIS.md`**, with three re-runnable scripts beside
+it (`budget.py`, `gaps.py`, `windows.py`, over `common.py`). This is the
+summary.
+
+### The premise, corrected
+
+**Request 2's TTFT is 627–776 ms (p50 681), not 1.2 s.** The 1.199 s is the
+arm table's `TTFT` column, which is the turn's `send -> first delta`. Of it,
+**812–840 ms is the tier B floor classifier** — one Tier A-unrelated call with
+232–298 prompt tokens and `cached=0`, finishing 25–35 ms before Tier A is
+asked anything. The check: the four turns of the two arms whose gate reads
+`floor:solo` make no Tier B call, and their turn TTFT is **0.314–0.335 s**.
+
+```
+grep 'tier=a ' bench/11/addendum/runs/*/ledger-audit.txt   # burst=1 / burst=2 TTFTs
+grep 'tier=b ' bench/11/addendum/runs/*/ledger-audit.txt   # 812-840 ms, cached=0
+```
+
+### The budget for the 681 ms
+
+Fitted over the 20 Tier A requests of the two arms issued with **no TTS
+synthesis in flight**: `TTFT = 102.0 ms + 0.4840 ms x uncached`, residual sd
+**13.1 ms** — so **0.48 ms per uncached token**, not the ~1 ms the item
+assumes. Corroborated without fitting by the flip probes (336/343/382
+uncached → 282/282/259 ms, within ±28 ms) and by the abort probe's ~60-token
+continuations (122–144 ms against 131 predicted).
+
+| line | ms | measured / inferred | evidence |
+|---|---|---|---|
+| fixed floor: HTTP, template render, tokenise, admit, first step | **102** | measured (fit intercept) | 20-request fit; the abort probe's no-prefix continuations sit on the same intercept |
+| prefill of the ~480 uncached tail at the TTS-free rate | **232** | measured (0.484 × 480) | fit slope |
+| the 15,680-token cached-prefix lookup | **≈0**, ≤30 | measured as a bound | the intercept is the same with the prefix and without it |
+| queueing behind the aborted request 1 | **0** | measured | `/metrics` 1 Hz, 421 samples: `running` max 1, `waiting` **max 0**; `0/0` appears between the abort and request 2's submit on **9 of 9** aborted turns |
+| the TTS holding the same GPU | **+353** | measured (busy − quiet medians) | below |
+| **modelled / measured total** | **687 / 681** | | |
+
+**The +353 ms is TTS contention, and the `continuous` arm proves it.** Split
+by whether the brain was sending PCM during `[submit, first token]`: TTS-free
+n=20, TTFT p50 **327.9 ms**; TTS-concurrent n=11, p50 **681.1 ms**. The
+concurrent fit's slope doubles (0.48 → 0.93 ms/token). The control is that
+`continuous` has no request 2 at all, yet its two requests that happened to be
+issued while the previous reply was still being synthesised cost **800.3** and
+**761.8 ms** against **302–349 ms** for the other ten, at the same uncached
+count and with `num_requests_waiting` still 0.
+
+**And the tail can never be cached.** `cached_tokens` is 15,680 on every
+request in both arms because Tier A's attention block size on this box is
+**1,568 tokens** (`/health` `prefix_block`, `vllm:cache_config_info
+block_size="1568"`, `context/align.py`). The variable tail is 447–523 tokens —
+under a third of one block — so **every request in every mode re-prefills the
+whole tail**, and no tail edit short of ~1,568 tokens can turn any of it into
+a hit.
+
+### The underruns
+
+The Pi logs per-reply totals only, with **no timestamp per underrun**, so the
+literal "how many fall within ±N s of request 2's TTFT" is not answerable from
+these files. What is answerable is the text:
+
+> On all **nine** aborted requests, the longest interval in which no new text
+> reached the Pi equals **`hold_s` + request 2's TTFT to within 5 ms**
+> (1.27–3.54 s, p50 1.68 s), and it lands **0.046–0.246 s after the first
+> audio frame** — when the Pi's buffer holds nothing but the opening clause.
+> The `continuous` arm's longest text gaps are 0.11–1.40 s, p50 0.22 s.
+
+The discriminating statistic is `slow`: the hold arm's audio chunks arrive
+late **less** often (387/6842 = 5.66 %) than continuous's (619/6354 = 9.74 %)
+and yet it underruns half again as often (0.263 vs 0.173 per 100 chunks). Its
+underruns are a concentrated hole, not generally-late delivery.
+
+Both hold-arm turns with **no** request 2 still took 1 underrun each, as did
+the two shortest `continuous` turns, so ~1 per reply is a start-up baseline in
+both arms. Against that baseline: `continuous` 11 observed vs 10 expected (1
+excess); `first_clause_hold` **18 observed vs 10 expected — 8 excess, on
+exactly the 8 aborted turns of the ten**.
+
+**Verdict: strongly inferred yes**, the underrun delta is the re-prefill (plus
+the hold in front of it) landing mid-stream. Not proven, because a drought is
+neither necessary nor sufficient: `r73cbc5cdaaa5` took 4 underruns with a
+0.23 s largest gap, and `ra203b7bf050a` took 0 with a 1.07 s gap. Proving it
+needs one timestamp per underrun from `rrrobot.audio_subprocess`, which is a
+Pi change and was not made.
+
+### The cheaper continuation
+
+| option | saving | verdict |
+|---|---|---|
+| a shorter reply-so-far | ≤30 tokens ≈ **≤28 ms** | **rejected**: it is already minimal — 17–88 chars, and both requests share one `base`, computed once |
+| drop the Now/recall blocks from the continuation | ~200 tokens ≈ **185 ms** | **rejected**: it buys no cache block (1,568-token blocks), and conditions the continuation on a different context mid-sentence |
+| issue request 2 after the first eight frames | **negative** | **rejected**: the release is already `note_first_audio_sent`, fired in `_begin_audio` on the TTS's first PCM chunk, **before frame 1**; eight frames is 160 ms *later* |
+| **release on the mark instead of on the next poll** | **0.213 s p50, measured** | **built** |
+| don't abort; cap request 1 small and merge | — | **rejected**: this is Part F's shape, already measured and already a knob (`BRAIN_FIRST_CLAUSE_ABORT=0`) |
+
+The interval that is actually there: `ledger-audit.txt` puts request 2's start
+**0.046–0.246 s after** the `first_audio` mark (p50 0.213) on all nine aborted
+requests, and `hold_s` is 1.003–1.006 s on seven of nine — four ticks of
+`PACING_POLL_S = 0.25`. `_await_first_clause_hold` polls; it does not wake.
+
+### Built, behind a knob, default off, nothing enabled
+
+`BRAIN_FIRST_CLAUSE_RELEASE` (`first_clause_hold` only): **`poll`** (default,
+byte-identical to what the addendum measured — no waiter is registered at all)
+or `event` (the same wait, additionally woken the instant
+`note_first_audio_sent` fires). Anything else reads as `poll`. Expected saving
+**0.213 s p50 off a 1.68 s drought (−12.7 %)**, with no work moved earlier
+into the window where the TTS is synthesising the opening clause, so
+`eos → first audio` cannot get worse.
+
+Files: `brain/src/brain/turn/pacing.py` (the knob, and
+`SpeechProgress.add_first_audio_waiter` / `discard_first_audio_waiter`),
+`brain/src/brain/turn/engine.py` (`_AudioWaiter`, `_sleep(..., wake=)`, and
+`hold_release_mode` on the `decode_pacing` ledger row),
+`brain/src/brain/app.py` (the start-up line and `/health` `decode_pacing`
+gain `release`, so a running process says which side it is on),
+`deploy/brain.env.example`, `tests/rules/test_decode_pacing.py` (new section
+12, 8 tests, plus a case each in the start-up-line and `/health`
+parametrisations). `uv run pytest tests/rules/test_decode_pacing.py -q` →
+**67 passed**; `make lint` clean.
+
+**Not done:** the live env file was not touched, `brain.service` was not
+restarted, and nothing was committed. The knob is **unmeasured on the robot**.
+`bench/12/ttft/ANALYSIS.md` **Phase 2** has the arm-by-arm procedure — two
+arms, ten turns each, `bench/10/inputs.tsv`, the addendum's own scripts — the
+three checks that prove the knob took before any number is read, and what
+result would falsify the underrun explanation above.
+
+### The lever this item did not find
+
+`first_clause_hold`'s remaining cost is not the 681 ms: it is that the whole
+reply after the clause decodes at **4.25 tok/s against continuous's 7.73**,
+because all of it runs while the TTS holds the GPU, where continuous gets a
+TTS-free head start. That is the same contention as the +353 ms, applied to
+decode instead of prefill, and no pacing knob reaches it — it is an
+engine-placement question about Tier A and the TTS sharing one GB10.
 
 ## Acceptance
 
-_Not started._
+Four items, from `docs/tasks/12-brain-slice-3-tools-and-integrations.md`. Each
+verdict below points at the file that carries the evidence. Items 1 and 2 were
+produced by Parts A–D and are confirmed here by inspection, not re-run; items 3
+and 4 are Part E's own.
+
+### 1. `docs/rules/tools.md` exists with citations and port notes — **met**
+
+`docs/rules/tools.md`, 422 lines, written in Part A against RRRobot at
+`fae7481`. Every tool the brain registers with its name, description,
+parameter schema, executor behaviour, timeout, error handling and tier; a port
+note per tool (carry / re-derive / drop); MCP and the qmd daemon listed as
+dropped with the plan's reason; and the tool-loop rules (engine-driven, eight
+iterations, tool errors are results) traced to their source lines. Part A's own
+"The tally" and "What could not be traced" sections above record the counts and
+the two things the extraction could not source.
+
+### 2. Registry, loop, four families and three integrations with their tests; `make test` and `make lint` clean — **met for the measured build, and the tree has since moved**
+
+Code: `brain/src/brain/tools/registry.py` (Part B.1), the loop in
+`brain/src/brain/turn/engine.py` `_stream` / `_tool_loop` (Part B.2), the four
+families in `brain/src/brain/tools/{camera,deep_think,memory,web}.py` wired by
+`families.py` (Part C), the three integrations in
+`brain/src/brain/integrations/` (Part D). Tests:
+`tests/rules/test_tool_loop.py`, `test_tools_camera.py`,
+`test_tools_deep_think.py`, `test_tools_memory.py`, `test_tools_web.py`,
+`test_tools_families.py`, `test_integrations.py`, plus
+`tests/contract/test_store.py`.
+
+Gate: `bench/12/gate/00-lint-test-CD.txt`, 15:54:46–15:55:13Z —
+`uv run ruff check .` **All checks passed**, `pytest` **992 passed, 2 warnings
+in 26.22s**. That is the build Part E measured (`MainPID=748437`, started
+15:55:49Z, 36 s after the gate finished).
+
+**Qualification, and it is the honest half of this verdict.** Part E ran no
+tests, because it changed no code. Between 16:00:44Z and 16:13:47Z a
+**concurrent session** modified nine files under `brain/src/brain/` and four
+under `tests/`, and added an untracked migration
+`0005_ledger_sources.sql`. The gate above therefore certifies HEAD 223029d plus
+Parts C/D's uncommitted work as it stood at 15:55Z; it does **not** certify the
+working tree as it stands now. Re-running `make test` against a tree another
+agent is editing would have measured that agent's work in progress, so it was
+deliberately not done. Part E, "Deviations", items 5 and 6.
+
+### 3. Part E's table, with at least the camera and memory tools exercised live — **met**
+
+The table is above ("The ten turns"), ten of ten turns with the tool calls,
+their latency and end of speech to first audio, against task 11's continuous
+arm. Both required tools were called **by the model's own choice**, not by the
+harness:
+
+| tool | exercised live | evidence |
+|---|---|---|
+| `camera` | **yes, four times**, on turns 1, 2, 5 and 8, all `ok: true` | `tool_calls` rows 1, 3, 5, 7; `bench/12/partE/runs/tools/tool-rows.md` |
+| `mark_moment` (memory) | **yes**, turn 1, `ledger_id 932` | `tool_calls` row 2 |
+| `note_curiosity` (memory) | **yes**, turn 2, `state` row `curiosity.is-that-model-shuttle-on-the-wall-an-ac-7fc56350` | `tool_calls` row 4 |
+| `remember_fact` (memory) | **yes, on the one allowed rephrase**, `state` row `fact.ryan.state.the-spare-key-is-kept-in-the-blue-tin-o-c3a35697` | `bench/12/partE/08-probe-memory-retry.txt`, `tool_calls` row 9 |
+| `web_search` | yes, turn 10, 3 results, 1246 ms | `tool_calls` row 8 |
+| `deep_think` | **called on turn 6 and failed** (arguments truncated); ran clean on the diagnostic probe, 36.9 s | `bench/12/partE/09-probe-deep-think.txt`, `tool_calls` rows 6 and 10 |
+| `web_fetch` | never called | — |
+
+Camera needed no rephrase: the model reached for it on four separate turns,
+including two the input did not invite. The memory family was exercised
+unprompted on turns 1 and 2; the *explicit* "remember that" invite on turn 4
+produced no call at all (`tool_loop`: `iterations 0, calls 0`), so Part E's one
+allowed rephrase was used and `remember_fact` fired on it. Both attempts are
+recorded above and in `08-probe-memory-retry.txt`.
+
+**What the model refused to call.** Nothing was refused in the sense of a
+declined invitation with a stated reason. Three gaps, all recorded:
+
+* turn 4's memory invite produced a reply that claimed nothing had been said,
+  and no tool call;
+* the Home Assistant invite (turn 8) produced a `camera` call and an answer
+  from the frame, **not** the Self block's "home control unavailable" line;
+* `web_fetch` was never chosen, and the eight-iteration cap and its
+  `final_no_tools` final request were never reached (`cap_hit: false` on all
+  ten turns and both probes), so that path is still unexercised live.
+
+**One failure, and it blocks nothing but is the pass's most important finding.**
+Turn 6 terminated `ERROR` with no audio: under `first_clause_hold`, request 1
+is issued with `max_tokens=40`, a turn that opens with a tool call has no
+clause boundary to abort on, so the `deep_think` arguments were cut mid-JSON
+and Tier A rejected the continuation with HTTP 400. Full trace in Part E,
+"Turn 6". Not fixed here — no code was changed by this pass.
+
+### 4. Home Assistant either live with one read recorded, or stubbed with the reason — **met, stubbed, credentials absent**
+
+`~/.config/hexapod/integrations.env` **does not exist** on this box, so
+`HA_URL` and `HA_TOKEN` are absent and the integration was never reachable.
+This is the tested path Part D describes and the outcome the brief's "Ryan's
+parts, none blocking" anticipates.
+
+Live status, from `bench/12/partE/10-final-health.json` (16:15Z) and
+`01-health-slice3.json` (15:55Z):
+
+```
+credentials: {"path": "/home/ryan/.config/hexapod/integrations.env",
+              "exists": false, "mode": null,
+              "keys": {"HA_URL": false, "HA_TOKEN": false,
+                       "ROON_CORE": false, "BRIEFING_SOURCES": false}}
+
+home_assistant  reachable false  registered false  probes 8  failures 8  next_probe_s 600.0
+                last_error "credentials absent"
+                detail "HA_URL, HA_TOKEN missing from /home/ryan/.config/hexapod/integrations.env"
+roon            reachable false  registered false  probes 8  failures 8  next_probe_s 600.0
+                last_error "core address absent"
+briefing        reachable false  registered false  probes 8  failures 8  next_probe_s 600.0
+                detail "no sources configured"
+```
+
+No Home Assistant tool was ever registered, so none could be called, and **no
+read was recorded** — the reason is credentials absent, not a probe failure
+against a real server. The probe state machine did run live on the scheduler
+for the first time on this slice, and the backoff walked from its 10 s floor to
+the 600 s ceiling over eight probes, which is the first live evidence that Part
+D's backoff behaves as its tests say. Part E's turn 8 records what the model
+does in the absence: it does not say home control is unavailable, it looks
+through the camera instead.
+
+### Overall
+
+Three of four acceptance items are met outright; item 2 is met for the build
+that was measured, with the tree it was measured on since edited by another
+session and re-verification deliberately not attempted. Part E's own deviations
+— no Pi journal and therefore no underruns, Ryan absent so no spoken turns,
+five synthesised inputs, probes on a non-robot session, and the store migrated
+4 -> 5 mid-pass — are listed in full in Part E, "Deviations, and what is NOT
+verified".

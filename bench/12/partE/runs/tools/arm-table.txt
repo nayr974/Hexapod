@@ -1,0 +1,24 @@
+           run    state   ttft ms   comp tok   decode s   tok/s wall   tok/s ex-wait   bursts   wait s   fc>fa s   prompt tok   first burst tok
+--------------  -------  --------  ---------  ---------  -----------  --------------  -------  -------  --------  -----------  ----------------
+ r1731e8f54e9e    FINAL     25186         26      2.768         9.39               -        1     0.00     3.145        16347                24
+ r12d7b36da7a5    FINAL     15428         79     44.143         1.79               -        1     0.00     3.706        16482                24
+ r80194b0c6b1e    FINAL      2387         54     16.358         3.30            4.37        2     4.00    10.160        16019                24
+ r67301a7a88ca    FINAL      1138         56     13.085         4.28            4.63        2     1.00     1.018        16064                24
+ r11c9aecfb70d    FINAL      1144         58     29.563         1.96            2.03        2     1.00     0.912        16245                24
+ r47c30d30532b    ERROR         -         40          -            -               -        1     0.00         -        15941                24
+ r236a91edf5cd    FINAL      1194         75     16.925         4.43            4.71        2     1.00     0.594        16122                24
+ rff625ef69402    FINAL      1127         56     21.807         2.57               -        1     0.00     3.721        16207                24
+ r3557dacb1541    FINAL      1129         18      7.433         2.42            2.80        2     1.01     0.904        16036                24
+ rb589eb4239b6    FINAL      1131         68     19.647         3.46            3.65        2     1.00     0.916        16499                24
+
+prompt tokens per burst (decode_pacing ledger row; absent on a continuous run):
+  r1731e8f54e9e  bursts=1  first_burst_tokens=24  prompt_tokens_per_burst=[15998]  sum=15998  runs.prompt_tokens=16347
+  r12d7b36da7a5  bursts=1  first_burst_tokens=24  prompt_tokens_per_burst=[16029]  sum=16029  runs.prompt_tokens=16482
+  r80194b0c6b1e  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[0, 16019]  sum=16019  runs.prompt_tokens=16019
+  r67301a7a88ca  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[0, 16064]  sum=16064  runs.prompt_tokens=16064
+  r11c9aecfb70d  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[0, 16033]  sum=16033  runs.prompt_tokens=16245
+  r47c30d30532b  bursts=1  first_burst_tokens=24  prompt_tokens_per_burst=[15941]  sum=15941  runs.prompt_tokens=15941
+  r236a91edf5cd  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[0, 16122]  sum=16122  runs.prompt_tokens=16122
+  rff625ef69402  bursts=1  first_burst_tokens=24  prompt_tokens_per_burst=[15997]  sum=15997  runs.prompt_tokens=16207
+  r3557dacb1541  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[0, 16036]  sum=16036  runs.prompt_tokens=16036
+  rb589eb4239b6  bursts=2  first_burst_tokens=24  prompt_tokens_per_burst=[0, 16023]  sum=16023  runs.prompt_tokens=16499

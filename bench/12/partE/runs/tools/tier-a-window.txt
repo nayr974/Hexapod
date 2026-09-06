@@ -1,0 +1,22 @@
+# tier-a-vllm.log over the Part E window
+$ date -u -> 2026-09-06T16:15:39Z
+baseline lines: 5127 ; now: 5687 ; gained: 560
+
+$ tail -n +5128 tier-a-vllm.log | grep -cE 'ERROR|Traceback|Exception|CRITICAL'
+0
+$ ... | grep -cE 'abort|cancel|disconnect'
+0
+$ ... | grep -E 'ERROR|Traceback|Exception|CRITICAL|abort|cancel|disconnect'  (the lines, if any)
+
+$ ... | grep 'Prefix cache hit rate' | tail -5
+Prefix cache hit rate: 94.3%
+Prefix cache hit rate: 94.3%
+Prefix cache hit rate: 94.3%
+Prefix cache hit rate: 94.3%
+Prefix cache hit rate: 94.3%
+
+$ ... | grep -E '400 Bad Request|Unterminated'   (the HTTP 400 turn 6 got)
+333:(APIServer pid=2306) INFO:     127.0.0.1:49882 - "POST /v1/chat/completions HTTP/1.1" 400 Bad Request
+
+$ ... | grep -c 'POST /v1/chat/completions'
+37

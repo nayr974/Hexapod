@@ -1,0 +1,21 @@
+wrote 18 row(s) as writer 'bench.11.partD.fixture'
+
+## Room model (live)
+Seen 12 s ago. 2 people (1 known, 1 unidentified).
+- Ryan (person), 1.4 m ahead, seen 3 s ago
+- someone (person), 3.0 m to the right, seen 41 s ago, unsure (0.51)
+- the couch (object), 2.8 m to the left, seen 2 min ago
+- the kitchen doorway (place), 3.2 m to the left, seen 5 min ago
+
+## Self (live)
+Settled and a little curious; the afternoon has been quiet.
+Stance: listening, not filling the silence
+Needs: nothing urgent; the left front knee servo is running warm
+Body: nominal; knee servo 47 C, battery 78 %
+Rest: awake (wakefulness 0.82)
+Overheard: "something about the kitchen light again" / "a delivery at the door around two"
+Still turning over the Reich record from last night.
+Thinking about how a room sounds different when it is empty.
+Lately: three days of short conversations, mostly about the house
+
+-- room 87 tokens, self 117 tokens, 204 together (the tail budget is 500)
