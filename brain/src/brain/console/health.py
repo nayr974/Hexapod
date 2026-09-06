@@ -283,6 +283,12 @@ class HealthMonitor:
                 "rewarm": brain_health.get("rewarm"),
             },
             "gates": brain_health.get("gates"),
+            # Task 14 Part D: the mind, lifted to the top level beside the
+            # other brain sub-blocks the console reads, so `mind.hold` -- the
+            # 6.1 yield valve's {active, since, reason, held_count} -- is one
+            # key deep in `GET /api/health` and not two. Same object as
+            # `brain.mind`; nothing is copied or reshaped.
+            "mind": brain_health.get("mind"),
             "decode_pacing": brain_health.get("decode_pacing"),
             "recall": brain_health.get("recall"),
             "voice": brain_health.get("voice"),

@@ -44,6 +44,17 @@ every `user_message_ack` (one turn, one buffer) and fed by whichever socket is
 currently speaking, which `claim` / `release` records: last speaker wins, so a
 driven socket that attaches takes the accounting over from a `drive=1` socket
 that had it.
+
+**And it is where the 6.1 yield rule is observed** (task 14 Part D). The rule
+needs two instants: "the first streamed token" of a spoken reply and "the last
+audio chunk is out". Both are visible from here and nowhere else together --
+the first is `assistant_delta`, which this pump already reads off the hub; the
+last is `audio.end`, which the speaking socket reports through `note_audio`.
+The observer is the one object that spans them, because it outlives the
+per-reply socket in both directions. Nothing about the wire protocol changes:
+`on_speech` is a callback the app hands in (`brain/app.py`), it is called with
+`(active, reason)` and its exceptions are swallowed, and with no callback this
+module behaves exactly as it did.
 """
 
 from __future__ import annotations
@@ -51,6 +62,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+from collections.abc import Callable
 from typing import Any, Protocol
 
 log = logging.getLogger(__name__)
@@ -79,9 +91,23 @@ class RunObserver:
     terminal state once it arrives.
     """
 
-    def __init__(self, hub: Any, session_id: str) -> None:
+    def __init__(
+        self, hub: Any, session_id: str, on_speech: Callable[[bool, str], None] | None = None
+    ) -> None:
         self.hub = hub
         self.session_id = session_id
+        #: Task 14 Part D: `(active, reason)`, called on the first streamed
+        #: token of a reply and again when its last audio chunk is out. None
+        #: on every path that does not want the 6.1 yield rule.
+        self.on_speech = on_speech
+        #: True between those two calls. Not "is a run streaming": a run whose
+        #: audio is still draining is still speaking, and a run that produced
+        #: no text never was.
+        self.speaking = False
+        #: An `audio.start` is out and its `audio.end` is not. It is what keeps
+        #: the run's terminal frame from releasing a hold the audio still owns
+        #: -- `run_state: final` lands seconds before the last PCM frame does.
+        self.audio_open = False
         self.run_id: str | None = None
         self.text = ""
         #: Characters already handed to some sink. The attach point.
@@ -123,6 +149,11 @@ class RunObserver:
         self._sinks.clear()
         self._bound.clear()
         self.speaker = None
+        # Task 14 Part D: the last voice socket on this session is going away,
+        # so nothing is left to send the `audio.end` that would have released
+        # the hold. A hold that outlives its observer is the leak `SpeechHold`'s
+        # expiry exists for; this closes it at the source.
+        self._speech(False, "observer closed")
         if self.progress is not None:
             from ..turn.pacing import PROGRESS
 
@@ -194,6 +225,40 @@ class RunObserver:
         if self.speaker is sink:
             self.speaker = None
 
+    # ------------------------------------------------- the 6.1 yield signals
+
+    def _speech(self, active: bool, why: str) -> None:
+        """Tell the app the robot started or stopped speaking. Never raises."""
+        if active == self.speaking:
+            return
+        self.speaking = active
+        if self.on_speech is None:
+            return
+        try:
+            self.on_speech(active, why)
+        except Exception:  # noqa: BLE001 - a yield valve never breaks a reply
+            log.exception("voice: the speech-hold callback failed (%s)", why)
+
+    def note_audio(self, open_: bool, why: str = "") -> None:
+        """The speaking socket's `audio.start` / `audio.end` (`session.py`).
+
+        `open_=False` is 6.1's "the last audio chunk is out": `_end_audio`
+        sends it after the last PCM frame of the reply, and `_cancel_tts`
+        reports the barge-in and abort paths that end a reply with
+        `audio.cancelled` and no `audio.end` at all.
+
+        `open_=True` also *takes* the hold if nothing else has. The ordinary
+        order is first token then audio, but a driven socket that attaches to
+        a run whose terminal already landed speaks a reply this observer has
+        already released -- and audio going out is the robot speaking whatever
+        the frame order was.
+        """
+        self.audio_open = bool(open_)
+        if open_:
+            self._speech(True, why or "audio.start")
+        else:
+            self._speech(False, why or "audio.end")
+
     # ------------------------------------------------------------- the pump
 
     async def _run(self) -> None:
@@ -222,6 +287,11 @@ class RunObserver:
             text = str(frame.get("text") or "")
             if not text:
                 return
+            # `REWRITE-PLAN.md` 6.1: "from the first streamed token". This is
+            # it -- the first non-empty delta of a run on a session a voice
+            # socket is open on, which is the only session this observer
+            # exists for.
+            self._speech(True, f"first token of {run_id}")
             self.text += text
             if self._sinks:
                 self.consumed = len(self.text)
@@ -230,6 +300,15 @@ class RunObserver:
                     await sink.on_run_text(text)
         elif kind == "run_state":
             self.done = str(frame.get("state") or "")
+            if not self.audio_open:
+                # Task 14 Part D. A terminal with no audio open is a reply
+                # nothing will speak: `silent` (no text at all), `aborted`
+                # (preempt or stall, before any PCM), `error`, or a `final`
+                # on a session with no speaker attached -- the measurement
+                # harness's `?speak=0` socket when the Pi is not there. With
+                # audio open the hold is the audio's to release, because
+                # `final` lands seconds before the last frame does.
+                self._speech(False, f"terminal {self.done}")
             for sink in list(self._sinks):
                 await sink.on_run_end(self.done)
 
@@ -246,6 +325,13 @@ class RunObserver:
                 s for s in self._sinks if not any(b is s for b in self._bound)
             ]
             self._bound.clear()
+        # Task 14 Part D: the next turn was acked, so the previous reply is
+        # over -- unless its audio is still going out, which is exactly what
+        # the comment above describes (reply n's socket drains while run n+1 is
+        # acked). With audio open the hold stays until `audio.end`; with none
+        # open this is the release a reply that ended without one ever gets.
+        if not self.audio_open:
+            self._speech(False, "next turn acked")
         if self.progress is not None:
             # One turn, one buffer (task 10 Part D). Resetting here rather
             # than only at the speaker's attach is what keeps a reply that is
@@ -268,8 +354,13 @@ class RunObservers:
     follows finds the run already being watched.
     """
 
-    def __init__(self, hub: Any) -> None:
+    def __init__(
+        self, hub: Any, on_speech: Callable[[bool, str], None] | None = None
+    ) -> None:
         self.hub = hub
+        #: Task 14 Part D: handed to every observer this registry makes, so
+        #: the 6.1 hold is wired once at `mount_voice` rather than per socket.
+        self.on_speech = on_speech
         self._by_session: dict[str, RunObserver] = {}
 
     def acquire(self, session_id: str) -> RunObserver | None:
@@ -277,7 +368,7 @@ class RunObservers:
             return None
         observer = self._by_session.get(session_id)
         if observer is None:
-            observer = RunObserver(self.hub, session_id)
+            observer = RunObserver(self.hub, session_id, on_speech=self.on_speech)
             self._by_session[session_id] = observer
             observer.start()
         observer.refs += 1

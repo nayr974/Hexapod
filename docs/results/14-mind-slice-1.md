@@ -1126,7 +1126,400 @@ working tree.
 
 ## Part D: the yield rule and preempt, made real
 
-*Not written by this pass.*
+**The question, verbatim.** "1. **Yield**: ambient jobs (appraise, and the scene
+gist when it exists) are held from the first streamed token of a spoken reply
+until the last audio chunk is sent, then resume; the floor classifier is exempt.
+The scheduler exposes the hold as a state the console shows. 2. **Preempt**: a
+voice turn arriving during a delivery run aborts it with reason `preempt` and
+the proposal stays unconsumed, per the reconciliation rule; the carried golden
+test passes on the wire now, not only in the unit test." Then three arms of ten
+harness turns each.
+
+**The answer in one paragraph.** The valve is `brain/scheduler/hold.py`'s
+`SpeechHold`, owned by the `Scheduler`, because 6.1 says *the scheduler holds*;
+`Scheduler.run_job` refuses an **ambient** job's fire while it is on and records
+`held` on the job's row, which makes the floor classifier's exemption
+structural — a gate call is not a job and cannot reach the valve at all. The two
+instants come from the voice gateway's per-session `RunObserver`, the one object
+that spans them: the first non-empty `assistant_delta` of a run takes the hold,
+and `audio.end` after the last PCM frame releases it, with four other release
+paths for the replies that never get one. Ambient is `mind_appraise` and, inside
+`mind_residents`, the intent extractor's Tier B calls — and nothing else.
+`BRAIN_MIND_YIELD` is the knob, code default **1**. Preempt needed no engine
+change: task 14 Part C's delivery run at priority 15 on `reachy` is the first
+lower-priority run a voice turn can meet, which is exactly what
+`bench/13/preempt/two_turns.py` could not produce, and the reconciliation
+(ABORTED is not a committed terminal, so the proposal is re-offered) is tested
+end to end against the real `RunEngine`. **34 new tests** in
+`tests/rules/test_yield.py`, 466 in the whole carried set, `make lint` clean.
+**The three arms are not run by this pass**: the code, the arm scripts and the
+procedure are here, and D.7 is the procedure the measuring agent runs verbatim.
+
+### D.1 The hold: where it lives, and why there
+
+`REWRITE-PLAN.md` 6.1, the sentence the design is read off:
+
+> The **scheduler holds** the appraiser, gist and enrichment from the first
+> streamed token until the last audio chunk is out, then resumes them. The floor
+> classifier is exempt, since it runs on Tier B at 2 % duty.
+
+The brief offers two shapes — `Scheduler.hold(reason)`/`release()`, or a
+predicate each ambient job checks — and asks which the rules' wording supports.
+**Both, with the scheduler as the authority**, for three reasons:
+
+1. **6.1 names the holder.** "The scheduler holds" is not a description of an
+   effect; it is an assignment of ownership, and `Scheduler.run_job` is the one
+   chokepoint every job fires through.
+2. **"the appraiser, gist and enrichment" is a registry, not a list of code
+   sites.** The scene gist and the enrichment jobs do not exist (perception is
+   6.3, Phase 4). A scheduler-side set means the day one of them is written it
+   is held by calling `mark_ambient` at its own attach, with no edit to this
+   slice's code. `MindLoop.attach` already does exactly that for
+   `mind_appraise` (`brain/src/brain/mind_loop/loop.py:655`).
+3. **The exemption becomes structural.** The floor classifier is a gate call on
+   the turn's own path (`GateStack.decide` → `_classify`), not a scheduler job.
+   With the valve on the job chokepoint there is no `AMBIENT` entry to leave out
+   and no branch to get wrong: the hold *cannot* reach it.
+   `test_a_held_scheduler_still_lets_a_turns_gate_call_run` asserts it rather
+   than trusting the reading.
+
+The per-job predicate survives as the brief's "mid-job before each Tier call",
+one level in: building the brief reads a dozen store rows, and if the reply
+starts while it does, the Tier A call must not go out anyway.
+
+| what | where |
+|---|---|
+| the valve: `hold`, `release`, `held`, `note_held`, `health` | `brain/src/brain/scheduler/hold.py:73` (`SpeechHold`), `:122`, `:139`, `:153`, `:174`, `:181` |
+| `HOLD_MAX_S = 300.0`, the leak backstop | `hold.py:62` |
+| the ambient registry's seed | `hold.py:70` (`AMBIENT_JOBS`) |
+| the scheduler owns one | `scheduler/scheduler.py:140` (`self.speech_hold`) |
+| `hold` / `release` / `held` / `mark_ambient` | `scheduler.py:177`, `:181`, `:185`, `:168` |
+| **the gate**: a held ambient fire does not run | `scheduler.py:309`, in `run_job`, before the one-instance check |
+| the `held` job status | `scheduler/ledger.py:53` (`HELD`) |
+| `/health.scheduler.hold` and per-job `ambient` | `scheduler.py:578` |
+| the knob `BRAIN_MIND_YIELD` | `mind_loop/loop.py:135`, read at `:165` |
+| the loop's valve, and adopting the scheduler's | `loop.py:218`, `loop.py:655` (`attach`) |
+| `mind_appraise`'s two checks | `loop.py:351` (at the fire), `loop.py:382` (before the Tier A call) |
+| `mind_residents`' one ambient call | `loop.py:308` |
+| `/health.mind.hold` | `loop.py:597` |
+| the first streamed token | `gateway_voice/driven.py:294` |
+| the last audio chunk | `gateway_voice/session.py:806` → `driven.py:260` |
+| the four other releases | `driven.py:311`, `:334`, `:156`, `session.py:848` |
+| the app's one wire | `app.py:862` (`_on_speech`), passed at `app.py:925` |
+| `mount_voice(on_speech=)` | `gateway_voice/server.py:117` |
+| `/api/health.mind` | `console/health.py:291` |
+| the SPA's Health view | `console/index.html`, the Brain panel's `sub("mind", h.mind)` |
+
+**Nothing here starts a task.** `held()` is only ever asked at a job's fire, so
+the leak backstop is a comparison rather than a timer. That matters because a
+hold that leaked — a socket that died between `audio.start` and `audio.end`, a
+run whose terminal never reached the observer — would stop the appraiser for the
+life of the process. `HOLD_MAX_S` is **300 s**: the longest reply measured on
+this box is 92.6 s of Pi playback wall (`bench/13/addendum/check1/measure.md`,
+run `r2e076d487720`) and the run engine's inactivity watchdog ends a run at
+120 s, so 300 s is over three times the longest reply seen and still bounds a
+leak at five minutes of lost appraisals rather than a day of them. It has never
+fired in a test other than its own.
+
+### D.2 The two signals, and every way a reply can end
+
+The rule needs two instants and they are visible together in exactly one place:
+`RunObserver`, the per-session object task 10 Part C.2 built for driven speech.
+It is registered for the *session* for as long as any voice socket is open, so
+it is already watching when the Pi's per-reply socket arrives and still watching
+after that socket closes — which is what lets one object span "first token" and
+"last chunk" when those belong to different sockets.
+
+| instant | signal | file:line |
+|---|---|---|
+| **first streamed token** | the first non-empty `assistant_delta` of a run | `driven.py:294` |
+| **last audio chunk** | `session._end_audio`, after the last `_send_frames` and before the `audio.end` frame | `session.py:806` → `driven.py:260` |
+
+Four more releases, because a hold that is never cleared is worse than a hold
+that is never taken:
+
+| case | what releases it | where |
+|---|---|---|
+| the reply is silent, aborted or errored and no audio ever opened | the run's terminal frame | `driven.py:311` |
+| a barge-in or an aborted run ends with `audio.cancelled` and no `audio.end` | `session._cancel_tts` | `session.py:848` |
+| the reply's socket vanished mid-audio | the next turn's `user_message_ack`, once no audio is open | `driven.py:334` |
+| the last voice socket on the session closed | `RunObserver.aclose` | `driven.py:156` |
+| everything else | `HOLD_MAX_S` | `hold.py:153` |
+
+Two orderings the tests pin down. **`run_state: final` is not the end of the
+reply**: it lands seconds before the last PCM frame (2.4–11.2 s to first audio,
+4.5–72.9 s of audio, `bench/13/addendum/check1/measure.md`), so a terminal with
+audio open does *not* release — the audio owns the hold. And **audio going out
+takes the hold even with no first token seen**, because a driven socket that
+attaches after the terminal speaks a reply the observer has already released.
+
+**No protocol change.** `on_speech` is a plain `(active: bool, reason: str)`
+callback the app hands to `mount_voice`; with none, `driven.py` and `session.py`
+behave exactly as they did, which is the state of every test that does not want
+the rule. Its exceptions are caught and logged: a yield valve never breaks a
+reply (`driven.py:230`, and `test_the_callback_never_breaks_a_reply`).
+
+**One caveat, recorded.** The observer exists only when there is a hub *and*
+`BRAIN_VOICE_DRIVEN_SPEECH=1` (`server.py:117`, unchanged). That is the deployed
+topology and both are on; a brain with driven speech off has no observer and
+therefore no yield, and would need the signals moved onto the `drive=1` socket.
+Nothing in this slice needs that.
+
+### D.3 What is ambient, and what is not
+
+| consumer | ambient? | why |
+|---|---|---|
+| `mind_appraise` | **yes**, as a job | 6.1 names the appraiser. One Tier A call a tick at priority 1. Held at the scheduler (`scheduler.py:309`) and again before the call (`loop.py:382`). |
+| the intent extractor inside `mind_residents` | **yes**, as a call | `mind_residents` is not an ambient *job*: four of its five phases are store work — utterance mining, the told-silent capture, the need lane, the idle push — and holding the whole job would stop the mining cursor for the length of a reply for nothing. What is ambient inside it is its one model consumer, up to three Tier B completions a spin (`residents.INTENT_PER_SPIN`), and that is what yields (`loop.py:308`). Off by default (`BRAIN_MIND_INTENT`). |
+| the scene gist | **later** | Perception is 6.3, Phase 4. It joins by calling `Scheduler.mark_ambient` at its own attach; `AMBIENT_JOBS` (`hold.py:70`) is the seed. |
+| enrichment | **later** | Same. 6.1 names it; nothing in this brain is it yet. |
+| the floor classifier | **never** | A gate call on the turn's own path, not a job. 6.1: "exempt, since it runs on Tier B at 2 % duty". Structurally unreachable from the valve; asserted. |
+| `mind_route`, `mind_rhythm`, `mind_mood`, `mind_soma`, `mind_drives`, `mind_taste` | **no** | Store arithmetic, no model call. Holding them would buy no GPU and lose the pressure decay. |
+| `mind_propose`, `mind_deliver` | **no** | They are whole turns through the run engine, and the engine's own admission rules already govern them: a proposal is `BUSY`-dropped against an active run and a delivery is preempted by any voice turn (D.5). Holding them as well would be a second, weaker copy of a rule that already works. |
+| `boundary_0400`, `prefix_rewarm`, the integration probes | **no** | Nothing in 6.1 names them, and the nightly boundary must not stop because the robot said something. Asserted: `test_a_job_that_is_not_ambient_runs_while_the_hold_is_on`. |
+
+### D.4 What a held fire looks like, and where the hold is visible
+
+A held ambient fire writes `last_status = "held"` on its `jobs` row through
+`JobLedger.record` — `last_end` and `last_status` move, `last_start` does not —
+so `should_catch_up`'s killed-mid-run rule (s10 line 203) reads a held job
+exactly as it reads a skipped one. Every ambient job is `quiet`
+(`JobSpec.quiet`, task 12 Part D), so it writes **no** `ledger` history at all,
+which is why the counters matter: `SpeechHold.held_count` and `held_by` are the
+only record of a fire the valve stopped.
+
+Three surfaces, all additive, none of them a new route:
+
+* **`/health.mind.hold`** (`loop.py:597`) — `{enabled, active, held, since,
+  since_ts, held_s, reason, held_count, held_by, holds, releases, expiries,
+  last_release, last_hold_s, total_hold_s, max_s}`. `held` and `active` are the
+  same boolean under two names: `held` is the key Part C already served and
+  `tests/rules/test_mind_loop.py` asserts; `active` is the name this brief
+  gives. A live key was kept rather than renamed.
+* **`/health.scheduler.hold`** — the same object plus `ambient: [names]`, and
+  each job in `/health.scheduler.jobs` gains `ambient: true|false`. Reached
+  through `GET /api/jobs`, which already serves `scheduler.health()`
+  (`console/api.py:361`).
+* **the console.** `GET /api/health` gains a top-level `mind` key
+  (`console/health.py:291`) beside `gates`, `decode_pacing`, `recall` and
+  `voice` — the same object as `brain.mind`, lifted one level so the hold is one
+  key deep. The SPA's Health view rendered new keys generically only in its
+  **Raw** card; the Brain panel lists named sub-blocks, and `mind` was not among
+  them, so **one line was added** (`console/index.html`, `sub("mind", h.mind)`).
+  That is the smallest thing the console already shows.
+
+No console route was added and `docs/contracts/console-api.md` is unchanged:
+both additions are additive JSON keys on routes that already exist.
+
+### D.5 Preempt on the wire, and the reconciliation
+
+**Why it was unreachable before.** `bench/13/preempt/two_turns.py`'s own
+docstring records it: every live inbound path hard-coded `trigger="voice"`
+(priority 100), so the branch could not be reached from outside the process and
+that script measured the equal-priority queue-and-coalesce path instead. Part C
+changed the world: `deliver.deliver_turn` submits
+`trigger="iv_proposal_deliver"` at priority **15** on session `reachy`
+(`mind_loop/deliver.py:647`, `turn/states.py:67`), which is the first
+lower-priority run a voice turn can meet.
+
+**The branch is unchanged.** `RunEngine.submit`'s preempt loop
+(`turn/engine.py:537-572`) aborts the active run with `reason=PREEMPT_REASON`
+outside the admission lock and re-admits the new turn into the freed slot,
+returning `Admission.PREEMPT`. Nothing in it was touched by this part.
+
+**The reconciliation, confirmed by reading and by test.**
+`MindLoop.run_deliver` awaits the run's terminal from the `runs` table and calls
+`respool_or_consume` **only** for `FINAL` or `SILENT` (`deliver.COMMITTED`):
+
+```
+if outcome.state not in deliver.COMMITTED:
+    # ABORTED (preempt, stall) or ERROR: not a committed terminal.
+    return {"proposal": picked["id"], "state": outcome.state, "kept": True}
+```
+
+So `ABORTED` leaves the spool `state` row exactly as it was, id and all. It is
+**not lost**: the spool is read again by `mind_residents` on its next 10 s tick
+and the idle push re-arms `mind_deliver`. It is **not duplicated**: the spool is
+a keyed row, one slot per row (`ivp:339-341`), so the re-delivery carries the
+*same* id and the first committed terminal consumes it once. The TTL still
+bounds it — a preempted moment proposal that has since passed 45 s dies rather
+than being re-offered. Three tests:
+`test_a_voice_turn_preempts_a_delivery_run_and_the_proposal_survives`,
+`test_the_preempted_proposal_is_re_delivered_later_exactly_once` (which asserts
+the third delivery has nothing left to deliver), and
+`test_reflective_open_is_asked_before_a_re_delivery`. The carried golden test
+`test_real_user_turn_preempts_lower_priority_run` is unchanged and green.
+
+**The debug entry point: none was added, and why.** The script needs a delivery
+run in flight, which needs a proposal in the spool. The spool is three ordinary
+`state` rows (`mind.proposal.ritual`, `.reflective`, `.moment`) that the running
+brain re-reads every ten seconds, so `bench/14/partD/preempt_on_wire.py` writes
+**one** row using `brain.mind_loop.deliver.spool` — the same function the
+proposer job calls, so the row is well-formed by construction — and then waits
+for the loop's own idle push to submit the delivery. `ritual-beat` is the shape
+used because `residents.idle_push_due` pushes a ritual "at once", with no lull,
+cooldown or storm guard in the way (`IV:1323-1369`). Writing a `state` row into
+the live store from a bench script is the established pattern here
+(`bench/11/partD/fixture_rows.py`, run under a live brain in tasks 11, 12 and
+13). A console route would have needed a contract change, an auth surface and a
+docs entry for something that is one row; a test-only hook would have needed a
+second code path that the production path does not use. **Neither exists**, and
+`docs/contracts/console-api.md` is unchanged.
+
+### D.6 Tests, lint, and what the arm scripts are
+
+```
+uv run pytest tests/rules/test_mind_loop*.py tests/rules/test_scheduler.py \
+              tests/rules/test_run_engine.py tests/rules/test_turn_end.py \
+              tests/contract/test_voice_protocol_v1.py \
+              tests/golden/test_run_state_machine.py \
+              tests/contract/test_console_api.py tests/rules/test_yield.py
+```
+**466 passed**, `pgrep -a pytest` empty before the run. **34** of those are
+`tests/rules/test_yield.py`, in the six sections the rule has: the valve (6),
+the scheduler that holds (5), the two signals from the gateway (8), the mind
+that yields (8), the floor classifier that does not (1), preempt and the
+reconciliation (4), plus two that pin the knob's env reading and the delivery
+trigger's priority. `make lint` — **All checks passed**. `make test` was not run
+(the brief forbids it). `uv run python -c "import brain.app"` was checked after
+every edit, because another session restarts `brain.service` off this tree.
+
+Two carried assertions changed, both of them Part C's placeholder:
+`test_health_reports_the_loop_state_and_the_hold_placeholder` (renamed, now
+asserts the four keys rather than the three-key placeholder dict) and
+`test_health_lists_the_pending_proposals`'s one hold line.
+
+`bench/14/partD/`:
+
+| file | what |
+|---|---|
+| `run_arm.sh` | one arm end to end: knobs and restart, box snapshot, the presence row and its keepalive, `/health.mind` before, the samplers, the ten turns, `/health.mind` after, everything stopped **by pid**, then the four tables |
+| `set_mind_knobs_and_restart.sh` | `BRAIN_MIND_LOOP` and `BRAIN_MIND_YIELD` by anchor `sed` on the two lines of the 600-mode env file, then `systemctl --user restart brain` and the wait for `status: ok`. `bench/14/partE/set_history_and_restart.sh`'s mechanism, two keys instead of two |
+| `presence_row.py` | one `state.room_now` row: fresh ts, `camera_ok`, `people: 1`, `unknowns: 0`. The freshness arithmetic is in its docstring |
+| `presence_keepalive.sh` | that row every **30 s**, pid recorded, stopped by pid |
+| `preempt_on_wire.py` | D.5's script: spool one ritual proposal, wait for a delivery run at priority 15 to be in flight, cut in with a voice turn, and read back the four checks and the re-delivery |
+| `yield_rows.py` | per arm: appraisals ran vs held from `/health.mind` before/after **and** from the `appraiser` ledger rows; Tier A decode tok/s split by whether the call's decode span overlapped a `turn_marks` audio window |
+
+**Why the presence keepalive is 30 s and not task 11's 120 s.** Three freshness
+windows have to hold for the whole arm, and the tightest is not the loop's:
+
+| window | seconds | source |
+|---|---|---|
+| the loop's presence gate | 360 | `residents.ROOM_FRESH_S` |
+| the floor gate's `n_present` | 90 | `gates.FLOOR_N_PRESENT_FRESH_S` |
+| the voice-presence gate | 60 | `gates.VOICE_PRESENCE_FRESH_S` |
+
+30 s is under half of the tightest, so no arm crosses a boundary partway through
+and no turn is decided by a different room than the turn before it.
+`people: 1, unknowns: 0` is deliberate twice over: it opens the loop's presence
+gate, and it keeps `n_present = 1`, which is the floor gate's **solo bypass** —
+so the Tier B classifier is not called and the arms stay comparable to task 13's
+addendum check 1, "the brain as it will actually run". `--people 2` puts the
+classifier back in if an arm wants it; say so in the results if it is used.
+
+### D.7 The measurement, for the next agent to run verbatim
+
+Not run by this pass. Preconditions, then the procedure.
+
+**Before anything.**
+
+1. `pgrep -a pytest` is empty, and no other session is restarting
+   `brain.service` — task 14 Part E is a history measurement that restarts the
+   same unit and edits the same env file on its own two anchors. Record
+   `systemctl --user show brain -p NRestarts -p ActiveEnterTimestamp` first.
+2. The tree is this one: `git log -1`, `uv run python -c "import brain.app"`.
+3. The Pi at `10.0.0.43` is up and the robot may speak: every arm plays ten
+   replies out loud, and `preempt_on_wire.py` cuts one off mid-sentence.
+4. `bench/14/partD/00-versions.txt` — HEAD, kernel, driver, CUDA, `uv`, both
+   engines' `/v1/models`, and anchor greps of the two knob names, never a value.
+
+**The three arms.** Each is one command and takes roughly 25 minutes.
+
+```
+bash bench/14/partD/run_arm.sh appraiser-off     # the control, first
+bash bench/14/partD/run_arm.sh appraiser-on      # the loop, no yield
+bash bench/14/partD/run_arm.sh appraiser-yield   # the loop, yield on
+```
+
+`appraiser-off` first so the control is measured before the box has been asked
+to do anything unusual, and `appraiser-yield` last so the state the brain is
+left in is the one Part F wants. Between arms, check `NRestarts` moved by
+exactly one and nothing else restarted.
+
+Each arm writes, in `bench/14/partD/<arm>/`: `00-restart.txt`,
+`box-before.txt` / `box-after.txt`, `01-presence-first-write.txt`,
+`presence-keepalive.log`, `02-health-before.json` / `.txt`,
+`03-health-after.json`, `samplers.txt` with every pid, `gpu.csv` (1 Hz),
+`vllm-metrics.csv` (1 Hz), `feed.jsonl`, `run_ids.txt`, `inputs.tsv`,
+`store-snapshot.sqlite`, `chain.json` / `chain.txt`, `summary.json`,
+`measure.md`, `pi-journal.txt`, `arm-summary.md`, `pacing-rows.md` and
+`yield-rows.md`.
+
+**What each number in the brief's table comes from.**
+
+| the brief asks for | read it from |
+|---|---|
+| first audio | `measure.md`, "eos → first audio sent", p50/p95 (`pi_summary.py` over `chain.json`) |
+| first clause → first audio | `measure.md`'s chain, `first_clause` → `first_audio`; `pacing-rows.md` for the hold's own accounting |
+| underruns | `measure.md`'s Pi playback table, `underruns` and `behind_ms`, from the journal `pi_summary.py --ssh` pulled |
+| Tier A decode while TTS runs | `yield-rows.md`, "Tier A, under TTS" vs "not under TTS", and **"the appraiser under TTS"** — the row that answers the rule: in `appraiser-yield` it should be empty |
+| appraisals ran vs held | `yield-rows.md`'s `/health.mind` before/after table: `appraised` and `deduped` are ran, `held` (handler) plus `held_count` (scheduler) are held, `absent` should be 0 with the presence row up. Cross-checked against the `source='appraiser'` ledger rows in the same file |
+| GPU at 1 Hz | `gpu.csv` |
+
+**Preempt, once, after the three arms** (it needs the loop on, so run it while
+`appraiser-yield`'s knobs are still in place):
+
+```
+mkdir -p bench/14/partD/preempt
+uv run python bench/14/partD/preempt_on_wire.py \
+    | tee bench/14/partD/preempt/00-preempt-on-wire.txt
+```
+
+It prints four PASS/FAIL checks — a delivery run at priority 15 was in flight,
+it ended `ABORTED` with `reason: "preempt"`, the voice turn got its own run, and
+the proposal is still spooled with its original id — and then watches for the
+re-delivery. If no delivery run appears within 90 s it says so and exits 2
+rather than guessing; the usual cause is `BRAIN_MIND_LOOP=0` or a
+`mind_residents` job that is not ticking (`/health.mind.last_tick`).
+
+**The sentence the brief wants.** Task 06's prediction is that the yield arm
+matches the control. Say whether it does, in these terms: `appraiser-yield`'s
+first-audio p50/p95 and underrun total against `appraiser-off`'s, and both
+against `appraiser-on`'s. If yield matches the control and `appraiser-on` is
+worse, the rule is doing what 6.1 says it does. If all three match, say that
+too — it would mean this box's appraiser is not the contention task 06 measured,
+and the honest reading is that the rule costs nothing and buys nothing *here*,
+not that it is wrong.
+
+**Housekeeping when the arms are done.** Leave `BRAIN_MIND_LOOP=1` and
+`BRAIN_MIND_YIELD` in the winning state (Part F), and clear the presence fixture
+if Part F does not want it: `uv run python bench/14/partD/presence_row.py
+--clear`. Every background process is stopped by the pid in `samplers.txt`;
+nothing is killed by pattern.
+
+### D.8 Not verified
+
+* **The three arms have not been run**, so there is no yield sentence yet and no
+  claim about first audio, underruns or decode under TTS. D.7 is the procedure.
+* **`preempt_on_wire.py` has not been run.** Its pieces are exercised in tests
+  against the real `RunEngine`, but nothing has preempted a delivery run on the
+  live brain, and the script has never seen a real idle push.
+* **The hold has never been set on the running brain.** The live process is
+  still Part C's build: `/health.mind.hold` there reports the three-key
+  placeholder, because this pass restarted nothing. The first time the valve
+  runs in service is the first arm's restart.
+* **`presence_row.py` has not been written to the live store.** It has been
+  exercised with `--show` only. The first arm writes it.
+* **The SPA's one added line is not rendered anywhere yet** — the console serves
+  the file from the tree, so it lands with the next brain start.
+* **The `mind_residents` intent hold is untested live** for the same reason it
+  was in Part C: `BRAIN_MIND_INTENT` is on, but the mining cursor started at
+  `MAX(id)` and no utterance has been extracted, so the Tier B call it holds has
+  never been made in production.
+* **`HOLD_MAX_S` has never expired outside its own test**, and the four
+  belt-and-braces release paths have been exercised only against hand-fed
+  frames. The one that matters most in service — `audio.end` — is the one the
+  arms will exercise ten times each.
 
 ## Part E: the history ceiling
 

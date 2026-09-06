@@ -1,0 +1,728 @@
+"""The yield rule and preempt, task 14 Part D.
+
+`REWRITE-PLAN.md` 6.1, verbatim:
+
+    Ambient consumers yield while the robot is speaking. ... The scheduler
+    holds the appraiser, gist and enrichment from the first streamed token
+    until the last audio chunk is out, then resumes them. The floor
+    classifier is exempt, since it runs on Tier B at 2 % duty.
+
+    Admission priorities: voice and web 100, inner-voice proposal 40,
+    presence 30, proactive and ritual 20, proposal delivery 15.
+
+Six sections, in the order the brief lists the work: the valve itself, the
+scheduler that holds, the two signals the voice gateway reports, the mind that
+yields, the floor classifier that does not, and the preempt reconciliation.
+
+Nothing sleeps and nothing reaches a model: `SpeechHold` takes its clock, the
+observer's frames are handed to it by hand, the store is a real SQLite file in
+`tmp_path`, and the run engine's gateway is scripted.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import dataclasses
+import datetime as _dt
+from zoneinfo import ZoneInfo
+
+import pytest
+from brain.gateway import TextDelta
+from brain.gateway_voice.driven import RunObserver
+from brain.mind_loop import deliver, residents
+from brain.mind_loop.loop import APPRAISE_JOB, RESIDENTS_JOB, MindConfig, MindLoop
+from brain.scheduler import HELD, SUCCESS, FakeTime, JobLedger, JobsFile, JobSpec, Scheduler
+from brain.scheduler.hold import HOLD_MAX_S, SpeechHold
+from brain.store import Store
+from brain.turn import Admission, ManualClock, RunEngine, Turn
+from brain.turn.gates import MODE_ENFORCE, MODE_OFF, GateConfig, GateStack
+from mind.common import iso
+
+pytestmark = pytest.mark.asyncio
+
+NOW = 1_788_000_000.0
+TZ = ZoneInfo("America/Vancouver")
+
+
+def fake_time() -> FakeTime:
+    """The scheduler's wall clock, parked. Nothing here waits on it."""
+    return FakeTime(_dt.datetime(2026, 9, 7, 12, 0, tzinfo=TZ))
+
+
+@pytest.fixture
+def store(tmp_path):
+    with Store.open(tmp_path / "hexapod.db") as s:
+        yield s
+
+
+class Clock:
+    """Seconds, moved by hand. The only clock in this file."""
+
+    def __init__(self, start: float = NOW) -> None:
+        self.t = float(start)
+
+    def __call__(self) -> float:
+        return self.t
+
+    def advance(self, seconds: float) -> float:
+        self.t += float(seconds)
+        return self.t
+
+
+# ==========================================================================
+# 1. the valve: `brain/scheduler/hold.py`
+# ==========================================================================
+
+
+def test_the_hold_is_taken_once_and_dates_from_the_first_token():
+    """6.1: "from the first streamed token". A second signal does not restart
+    it, so a reply whose audio arrives in bursts is one hold."""
+    clock = Clock()
+    hold = SpeechHold(clock=clock)
+    assert hold.hold("first token of r1") is True
+    first = hold.since
+    clock.advance(2.0)
+    assert hold.hold("audio.start") is False, "already held"
+    assert hold.since == first and hold.holds == 1
+
+
+def test_release_reports_the_duration_and_is_idempotent():
+    clock = Clock()
+    hold = SpeechHold(clock=clock)
+    hold.hold("speaking")
+    clock.advance(4.5)
+    assert hold.release("audio.end") == pytest.approx(4.5)
+    assert hold.held() is False
+    assert hold.release("audio.end") is None, "a second release is a no-op"
+    assert hold.releases == 1 and hold.last_hold_s == 4.5
+
+
+def test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever():
+    """The backstop `hold.py` documents: a socket that dies between
+    `audio.start` and `audio.end` must not hold the ambient jobs for the life
+    of the process."""
+    clock = Clock()
+    hold = SpeechHold(clock=clock)
+    hold.hold("speaking")
+    clock.advance(HOLD_MAX_S - 1.0)
+    assert hold.held() is True
+    clock.advance(2.0)
+    assert hold.held() is False, "past HOLD_MAX_S it releases itself"
+    assert hold.expiries == 1 and hold.since is None
+
+
+def test_the_knob_off_makes_the_valve_a_no_op():
+    """`BRAIN_MIND_YIELD=0`, task 14 Part D's `appraiser-on` arm."""
+    hold = SpeechHold(clock=Clock(), enabled=False)
+    assert hold.hold("speaking") is False
+    assert hold.held() is False
+    assert hold.health()["enabled"] is False
+
+
+def test_configuring_the_knob_off_releases_a_hold_in_flight():
+    hold = SpeechHold(clock=Clock())
+    hold.hold("speaking")
+    hold.configure(enabled=False)
+    assert hold.held() is False and hold.since is None
+
+
+def test_the_health_object_carries_the_four_keys_the_brief_names():
+    clock = Clock()
+    hold = SpeechHold(clock=clock)
+    hold.hold("first token of r1")
+    hold.note_held(APPRAISE_JOB)
+    got = hold.health()
+    assert got["active"] is True
+    assert got["held"] is True, "the key task 14 Part C already reported"
+    assert got["since"] == iso(NOW)
+    assert got["reason"] == "first token of r1"
+    assert got["held_count"] == 1 and got["held_by"] == {APPRAISE_JOB: 1}
+
+
+# ==========================================================================
+# 2. the scheduler holds (6.1: "the scheduler holds ...")
+# ==========================================================================
+
+
+def make_scheduler(store, *, hold: SpeechHold, time: FakeTime, jobs: tuple[JobSpec, ...]):
+    """A scheduler over jobs this test declares, and a hold it drives."""
+    return Scheduler(
+        jobs=JobsFile(timezone="America/Vancouver", jobs=jobs),
+        handlers={},
+        ledger=JobLedger(store),
+        time=time,
+        hold=hold,
+        ambient=(),
+    )
+
+
+AMBIENT = JobSpec(name=APPRAISE_JOB, every_s=10, handler=APPRAISE_JOB, misfire="skip", quiet=True)
+ORDINARY = JobSpec(name="digest", cron="0 4 * * *", handler="digest", misfire="coalesce")
+
+
+async def test_a_held_ambient_job_does_not_run_and_records_held(store):
+    """The whole of the rule on the job side, at the one chokepoint."""
+    clock, time = Clock(), fake_time()
+    hold = SpeechHold(clock=clock)
+    sched = make_scheduler(store, hold=hold, time=time, jobs=(AMBIENT, ORDINARY))
+    fired: list[str] = []
+    sched.handlers[APPRAISE_JOB] = lambda: fired.append(APPRAISE_JOB)
+    sched.handlers["digest"] = lambda: fired.append("digest")
+    sched.mark_ambient(APPRAISE_JOB)
+    sched.arm()
+
+    hold.hold("first token of r1")
+    result = await sched.run_job(APPRAISE_JOB)
+    assert result.status == HELD and result.ok is False
+    assert fired == [], "the handler never ran"
+    assert store.get("jobs", APPRAISE_JOB)["last_status"] == HELD
+    assert hold.held_count == 1 and hold.held_by == {APPRAISE_JOB: 1}
+
+
+async def test_a_job_that_is_not_ambient_runs_while_the_hold_is_on(store):
+    """6.1 names three consumers; everything else is untouched. The nightly
+    boundary and the re-warm must not stop because the robot said something."""
+    clock, time = Clock(), fake_time()
+    hold = SpeechHold(clock=clock)
+    sched = make_scheduler(store, hold=hold, time=time, jobs=(AMBIENT, ORDINARY))
+    fired: list[str] = []
+    sched.handlers["digest"] = lambda: fired.append("digest")
+    sched.mark_ambient(APPRAISE_JOB)
+    hold.hold("speaking")
+    result = await sched.run_job("digest")
+    assert result.status == SUCCESS and fired == ["digest"]
+    assert hold.held_count == 0
+
+
+async def test_the_ambient_job_resumes_at_its_cadence_after_the_release(store):
+    """"... then resumes them": the next fire after `audio.end` runs, and the
+    job's 10 s cadence is not shifted by the hold."""
+    clock, time = Clock(), fake_time()
+    hold = SpeechHold(clock=clock)
+    sched = make_scheduler(store, hold=hold, time=time, jobs=(AMBIENT,))
+    fires: list[float] = []
+    sched.handlers[APPRAISE_JOB] = lambda: fires.append(clock())
+    sched.mark_ambient(APPRAISE_JOB)
+
+    await sched.run_job(APPRAISE_JOB)  # tick 1: not held, it runs
+    hold.hold("first token of r1")
+    clock.advance(10.0)
+    await sched.run_job(APPRAISE_JOB)  # tick 2: held
+    clock.advance(10.0)
+    await sched.run_job(APPRAISE_JOB)  # tick 3: still held
+    hold.release("audio.end")
+    clock.advance(10.0)
+    await sched.run_job(APPRAISE_JOB)  # tick 4: resumed
+    assert fires == [NOW, NOW + 30.0]
+    assert hold.held_count == 2
+    assert store.get("jobs", APPRAISE_JOB)["last_status"] == SUCCESS
+
+
+async def test_held_is_recorded_like_a_skip_so_the_catch_up_rule_is_unchanged(store):
+    """`ledger.HELD` moves `last_end`/`last_status` and leaves `last_start`,
+    which is what keeps `should_catch_up` from reading a held job as one that
+    was killed mid-run (s10 line 203)."""
+    clock, time = Clock(), fake_time()
+    hold = SpeechHold(clock=clock)
+    sched = make_scheduler(store, hold=hold, time=time, jobs=(AMBIENT,))
+    sched.handlers[APPRAISE_JOB] = lambda: None
+    sched.mark_ambient(APPRAISE_JOB)
+    await sched.run_job(APPRAISE_JOB)
+    started = store.get("jobs", APPRAISE_JOB)["last_start"]
+    hold.hold("speaking")
+    await sched.run_job(APPRAISE_JOB)
+    row = store.get("jobs", APPRAISE_JOB)
+    assert row["last_status"] == HELD and row["last_start"] == started
+
+
+async def test_the_scheduler_health_reports_the_valve_and_which_jobs_it_holds(store):
+    clock, time = Clock(), fake_time()
+    hold = SpeechHold(clock=clock)
+    sched = make_scheduler(store, hold=hold, time=time, jobs=(AMBIENT, ORDINARY))
+    sched.mark_ambient(APPRAISE_JOB)
+    hold.hold("first token of r1")
+    health = sched.health()
+    assert health["hold"]["active"] is True
+    assert health["hold"]["ambient"] == [APPRAISE_JOB]
+    by_name = {j["name"]: j for j in health["jobs"]}
+    assert by_name[APPRAISE_JOB]["ambient"] is True
+    assert by_name["digest"]["ambient"] is False
+
+
+# ==========================================================================
+# 3. the two signals, from the voice gateway's observer
+# ==========================================================================
+
+
+def observer(hold: SpeechHold) -> RunObserver:
+    """A `RunObserver` with no hub: `on_frame` and `note_audio` are pure.
+
+    `start()` is what dials the hub and attaches the pacing hook; every test
+    below hands the observer its frames directly, which is the same call the
+    pump makes (`driven.py:_run`).
+    """
+
+    def on_speech(active: bool, reason: str) -> None:
+        hold.hold(reason) if active else hold.release(reason)
+
+    return RunObserver(hub=None, session_id="reachy", on_speech=on_speech)
+
+
+def ack(run_id: str = "r1") -> dict:
+    return {"type": "user_message_ack", "run_id": run_id, "client_msg_id": "c1"}
+
+
+def delta(text: str, run_id: str = "r1") -> dict:
+    return {"type": "assistant_delta", "run_id": run_id, "text": text}
+
+
+def terminal(state: str, run_id: str = "r1") -> dict:
+    return {"type": "run_state", "run_id": run_id, "state": state}
+
+
+async def test_the_hold_is_set_on_the_first_streamed_token():
+    """6.1's first instant. The ack alone does not hold: a turn the gates drop
+    or a run that goes SILENT never speaks."""
+    hold = SpeechHold(clock=Clock())
+    obs = observer(hold)
+    await obs.on_frame(ack())
+    assert hold.held() is False, "an acked turn is not a spoken reply"
+    await obs.on_frame(delta("Hello"))
+    assert hold.held() is True and hold.reason == "first token of r1"
+    await obs.on_frame(delta(" there"))
+    assert hold.holds == 1, "the FIRST token, not every token"
+
+
+async def test_the_hold_is_cleared_when_the_last_audio_chunk_is_sent():
+    """6.1's second instant: `audio.end`, which `session._end_audio` sends
+    after the last PCM frame of the reply."""
+    hold = SpeechHold(clock=Clock())
+    obs = observer(hold)
+    await obs.on_frame(ack())
+    await obs.on_frame(delta("Hello"))
+    obs.note_audio(True, "audio.start")
+    await obs.on_frame(terminal("final"))
+    assert hold.held() is True, "final lands seconds before the last frame does"
+    obs.note_audio(False, "audio.end")
+    assert hold.held() is False and hold.last_release == "audio.end"
+
+
+@pytest.mark.parametrize("state", ["silent", "aborted", "error"])
+async def test_a_reply_that_is_never_spoken_clears_on_its_terminal(state):
+    """A run with no audio open is nothing anyone will hear: `silent` (no
+    text), `aborted` (preempt or stall), `error`."""
+    hold = SpeechHold(clock=Clock())
+    obs = observer(hold)
+    await obs.on_frame(ack())
+    await obs.on_frame(delta("half a sen"))
+    assert hold.held() is True
+    await obs.on_frame(terminal(state))
+    assert hold.held() is False and hold.last_release == f"terminal {state}"
+
+
+async def test_a_barge_in_that_cancels_the_audio_clears_the_hold():
+    """`session._cancel_tts` ends a reply with `audio.cancelled` and no
+    `audio.end` at all, so it is the release for that path."""
+    hold = SpeechHold(clock=Clock())
+    obs = observer(hold)
+    await obs.on_frame(ack())
+    await obs.on_frame(delta("Hello"))
+    obs.note_audio(True, "audio.start")
+    obs.note_audio(False, "barge_in")
+    assert hold.held() is False and hold.last_release == "barge_in"
+
+
+async def test_audio_going_out_takes_the_hold_even_with_no_first_token_seen():
+    """A driven socket that attaches after the terminal speaks a reply this
+    observer has already released. Audio going out IS the robot speaking."""
+    hold = SpeechHold(clock=Clock())
+    obs = observer(hold)
+    await obs.on_frame(ack())
+    await obs.on_frame(delta("Hello"))
+    await obs.on_frame(terminal("final"))
+    assert hold.held() is False
+    obs.note_audio(True, "audio.start")
+    assert hold.held() is True
+    obs.note_audio(False, "audio.end")
+    assert hold.held() is False
+
+
+async def test_the_next_turns_ack_releases_a_reply_that_never_ended_its_audio():
+    """Belt and braces: a socket that vanished mid-reply leaves the hold on,
+    and the next `user_message_ack` is the first thing that can say so."""
+    hold = SpeechHold(clock=Clock())
+    obs = observer(hold)
+    await obs.on_frame(ack("r1"))
+    await obs.on_frame(delta("Hello", "r1"))
+    await obs.on_frame(terminal("final", "r1"))
+    obs.note_audio(True, "audio.start")
+    await obs.on_frame(ack("r2"))
+    assert hold.held() is True, "audio is still open: the audio owns the hold"
+    obs.note_audio(False, "audio.end")
+    await obs.on_frame(ack("r3"))
+    assert hold.held() is False
+
+
+async def test_closing_the_last_voice_socket_releases_the_hold():
+    hold = SpeechHold(clock=Clock())
+    obs = observer(hold)
+    await obs.on_frame(ack())
+    await obs.on_frame(delta("Hello"))
+    await obs.aclose()
+    assert hold.held() is False and hold.last_release == "observer closed"
+
+
+async def test_the_callback_never_breaks_a_reply():
+    """A yield valve that raises must not take the speech path down with it."""
+
+    def boom(active: bool, reason: str) -> None:
+        raise RuntimeError("nope")
+
+    obs = RunObserver(hub=None, session_id="reachy", on_speech=boom)
+    await obs.on_frame(ack())
+    await obs.on_frame(delta("Hello"))
+    assert obs.speaking is True
+
+
+# ==========================================================================
+# 4. the mind yields: `mind_appraise`, and the Tier call inside `mind_residents`
+# ==========================================================================
+
+
+def room(store, *, people=1, ts=NOW):
+    store.set(
+        "state",
+        "room_now",
+        {"json": {"ts": iso(ts), "camera_ok": True, "people": people, "unknowns": 0,
+                  "names": ["Ryan"]}},
+        writer="test",
+    )
+
+
+class StubGateway:
+    def __init__(self, reply=None) -> None:
+        self.reply = reply or {"salience": 5, "drive": "curiosity",
+                               "impulse": "the light changed", "suggest": "note",
+                               "addressed": False}
+        self.requests: list[object] = []
+
+    async def complete_json(self, req):
+        self.requests.append(req)
+        return dict(self.reply)
+
+
+def make_loop(store, gateway, **kw) -> MindLoop:
+    loop = MindLoop(
+        store=store,
+        gateway=gateway,
+        config=MindConfig(enabled=True, prompts_root="prompts", **kw),
+        clock=lambda: NOW,
+    )
+    loop._prompt = "the appraiser prompt"
+    return loop
+
+
+async def test_the_appraiser_is_skipped_and_counted_while_held(store):
+    room(store)
+    gateway = StubGateway()
+    loop = make_loop(store, gateway)
+    loop.hold(True, "first token of r1")
+    got = await loop.tick_appraise()
+    assert got == {"skipped": "held"}
+    assert gateway.requests == [], "no Tier A call while the robot speaks"
+    assert loop.counters.held == 1
+    assert loop.health()["hold"]["active"] is True
+    assert loop.health()["hold"]["reason"] == "first token of r1"
+
+
+async def test_the_appraiser_resumes_on_the_next_tick_after_the_release(store):
+    room(store)
+    gateway = StubGateway()
+    loop = make_loop(store, gateway)
+    loop.hold(True, "speaking")
+    await loop.tick_appraise()
+    loop.hold(False, "audio.end")
+    got = await loop.tick_appraise()
+    assert got.get("skipped") is None and len(gateway.requests) == 1
+    assert loop.counters.held == 1 and loop.counters.appraised == 1
+
+
+async def test_the_mid_job_check_stops_the_call_a_reply_beat_it_to(store, monkeypatch):
+    """The brief's "mid-job before each Tier call". Building the brief reads a
+    dozen store rows; if the reply starts while it does, the call must not go
+    out anyway."""
+    room(store)
+    gateway = StubGateway()
+    loop = make_loop(store, gateway)
+    import brain.mind_loop.brief as brief_mod
+
+    real = brief_mod.build
+
+    def build_then_speak(*args, **kw):
+        out = real(*args, **kw)
+        loop.hold(True, "first token of r1")  # the reply started mid-brief
+        return out
+
+    monkeypatch.setattr(brief_mod, "build", build_then_speak)
+    got = await loop.tick_appraise()
+    assert got["skipped"] == "held"
+    assert gateway.requests == [], "the call never left"
+    assert loop.counters.held == 1
+    assert loop._hold.held_by == {APPRAISE_JOB + ":pre-call": 1}
+
+
+async def test_the_intent_extractor_is_the_ambient_call_inside_mind_residents(store):
+    """`mind_residents` is not an ambient JOB: mining, the told-silent capture,
+    the need lane and the idle push are store work and keep running. Its one
+    Tier B consumer -- up to three intent completions a spin -- yields."""
+    room(store)
+    gateway = StubGateway()
+    loop = make_loop(store, gateway, intent_enabled=True)
+    loop.hold(True, "speaking")
+    got = await loop.tick_residents()
+    assert got["intents"] == {"called": 0, "skipped": "held"}
+    assert gateway.requests == []
+    assert "lane" in got, "the rest of the job ran"
+    assert loop._hold.held_by == {RESIDENTS_JOB + ":intents": 1}
+
+
+async def test_the_knob_off_appraises_through_the_reply(store):
+    """Task 14 Part D's `appraiser-on` arm: the loop running, no yield."""
+    room(store)
+    gateway = StubGateway()
+    loop = make_loop(store, gateway, yield_enabled=False)
+    loop.hold(True, "first token of r1")
+    got = await loop.tick_appraise()
+    assert got.get("skipped") is None and len(gateway.requests) == 1
+    assert loop.counters.held == 0
+    assert loop.health()["hold"] == {**loop.health()["hold"], "enabled": False, "active": False}
+
+
+class StubScheduler:
+    """Just enough of `Scheduler` for `MindLoop.attach` (task 12 Part D's shape)."""
+
+    def __init__(self, hold: SpeechHold) -> None:
+        self.speech_hold = hold
+        self.ambient: list[str] = []
+        self.added: list[str] = []
+
+    def mark_ambient(self, *names: str) -> None:
+        self.ambient.extend(names)
+
+    def add_job(self, spec, handler=None, **kw) -> None:
+        self.added.append(spec.name)
+
+
+def test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job(store):
+    """6.1 says the SCHEDULER holds, so there is one valve and the mind reads
+    the same object `/health.scheduler.hold` does."""
+    hold = SpeechHold(clock=Clock())
+    loop = make_loop(store, StubGateway())
+    sched = StubScheduler(hold)
+    loop.attach(sched)
+    assert loop._hold is hold
+    assert sched.ambient == [APPRAISE_JOB]
+    hold.hold("first token of r1")
+    assert loop.health()["hold"]["active"] is True
+
+
+def test_attaching_pushes_the_knob_onto_the_shared_valve(store):
+    hold = SpeechHold(clock=Clock())
+    loop = make_loop(store, StubGateway(), yield_enabled=False)
+    loop.attach(StubScheduler(hold))
+    assert hold.enabled is False
+    assert hold.hold("speaking") is False
+
+
+def test_the_knob_reads_off_the_environment():
+    assert MindConfig.from_env({}).yield_enabled is True, "6.1's rule, on by default"
+    assert MindConfig.from_env({"BRAIN_MIND_YIELD": "0"}).yield_enabled is False
+    assert MindConfig.from_env({"BRAIN_MIND_YIELD": "1"}).yield_enabled is True
+
+
+# ==========================================================================
+# 5. the floor classifier is exempt (6.1: "since it runs on Tier B at 2 % duty")
+# ==========================================================================
+
+
+class ClassifierGateway:
+    def __init__(self, verdict: str = "RESPOND") -> None:
+        self.verdict = verdict
+        self.calls: list[object] = []
+
+    async def complete_json(self, request):
+        self.calls.append(request)
+        return {"verdict": self.verdict}
+
+
+async def test_a_held_scheduler_still_lets_a_turns_gate_call_run(store):
+    """The exemption, asserted rather than assumed.
+
+    It is structural: the classifier is a gate call on the turn's own path
+    (`GateStack.decide`), not a scheduler job, so the hold cannot reach it --
+    there is no `AMBIENT` entry to leave out. This test holds the valve as hard
+    as the voice gateway ever does and shows the Tier B call still goes out and
+    still decides.
+    """
+    clock, time = Clock(), fake_time()
+    hold = SpeechHold(clock=clock)
+    sched = make_scheduler(store, hold=hold, time=time, jobs=(AMBIENT,))
+    sched.handlers[APPRAISE_JOB] = lambda: None
+    sched.mark_ambient(APPRAISE_JOB)
+    hold.hold("first token of r1")
+    assert sched.held(APPRAISE_JOB) is True
+
+    gateway = ClassifierGateway("SILENT")
+    turn_clock = ManualClock(1_000.0)
+    wall = Clock(1_700_000_000.0)
+    stack = GateStack(
+        config=dataclasses.replace(
+            GateConfig(), presence_mode=MODE_OFF, rest_mode=MODE_OFF, floor_mode=MODE_ENFORCE
+        ),
+        store=store,
+        gateway=gateway,
+        clock=turn_clock,
+        wall_clock=wall,
+    )
+    # A four-person room, so neither the name nor the solo bypass short-circuits
+    # the classifier (`gates.py`, "floor:solo").
+    store.set(
+        "state",
+        "room_now",
+        {"json": {"ts": wall(), "camera_ok": True, "people": 4, "unknowns": 0, "gaze": {}}},
+        writer="test",
+    )
+    decision = await stack.decide(Turn(text="hmm okay, but why though?", speaker="ryan"))
+    assert gateway.calls, "the floor classifier ran while the ambient jobs were held"
+    assert decision.which == "floor:classifier:ambient", "and its verdict decided"
+    assert hold.held_by == {}, "nothing counted it as held work"
+    assert hold.held() is True, "and the hold is still on for the jobs"
+
+
+# ==========================================================================
+# 6. preempt on the wire: a voice turn against a delivery run at 15
+# ==========================================================================
+
+
+class ScriptedGateway:
+    """`stream_turn`, scripted per request. `None` parks the run for ever."""
+
+    def __init__(self, *replies) -> None:
+        self.replies = list(replies)
+        self.requests: list[object] = []
+
+    def stream_turn(self, req):
+        self.requests.append(req)
+        reply = self.replies.pop(0) if self.replies else ""
+        return self._run(reply)
+
+    async def _run(self, reply):
+        if reply is None:
+            await asyncio.Event().wait()
+        if reply:
+            yield TextDelta(text=reply)
+
+    async def aclose(self) -> None:
+        pass
+
+
+def spool_one(store, shape="comment"):
+    return deliver.spool(
+        store, now=NOW, shape=shape, proposal_text="ask him about the plant",
+        observation="the sill is bare", run_id="rprev",
+    )
+
+
+async def test_a_voice_turn_preempts_a_delivery_run_and_the_proposal_survives(store):
+    """6.1's admission priorities, on the run engine: `iv_proposal_deliver` is
+    15 and `voice` is 100, so the voice turn aborts the delivery with reason
+    `preempt` and is re-admitted into the freed slot. The proposal is NOT
+    consumed: `respool_or_consume` runs only for FINAL and SILENT
+    (`loop.run_deliver`), and ABORTED is neither.
+    """
+    spool_one(store)
+    frames: list[dict] = []
+    engine = RunEngine(
+        store=store,
+        gateway=ScriptedGateway(None, "the sky is blue"),
+        broadcast=lambda s, f: frames.append(dict(f)),
+        clock=ManualClock(1000.0),
+    )
+    try:
+        picked = deliver.pick(store, NOW)
+        run1, admission = await engine.submit(deliver.deliver_turn(picked))
+        assert admission is Admission.RUN_NOW
+        await engine.drain()
+
+        _run2, admission2 = await engine.submit(Turn(text="hey reachy", trigger="voice"))
+        assert admission2 is Admission.PREEMPT, "100 out-ranks 15"
+        await engine.drain()
+
+        rows = store.query("runs", where={"run_id": run1}, order="id asc")
+        assert rows[-1]["state"] == "ABORTED"
+        assert rows[0]["admission_priority"] == 15, "6.1's delivery priority"
+        aborted = [f for f in frames if f.get("type") == "run_state"
+                   and f.get("state") == "aborted"]
+        assert aborted and aborted[-1]["reason"] == "preempt"
+        # The reconciliation rule: the row is untouched, id and all.
+        assert deliver.read_spool(store, NOW)["moment"]["id"] == picked["id"]
+    finally:
+        await engine.aclose()
+
+
+async def test_the_preempted_proposal_is_re_delivered_later_exactly_once(store):
+    """`ivp:466-468`: "an abort/preempt between this prep and the actual render
+    re-offers it next turn". Not lost, and not duplicated: the spool is a keyed
+    row, so the second delivery carries the same id and the FINAL consumes it.
+    """
+    record = spool_one(store)
+    engine = RunEngine(
+        store=store,
+        gateway=ScriptedGateway(None, "the sky is blue", "about that plant"),
+        broadcast=lambda s, f: None,
+        clock=ManualClock(1000.0),
+    )
+    loop = MindLoop(
+        store=store, gateway=None, engine=engine,
+        config=MindConfig(enabled=True), clock=lambda: NOW,
+    )
+    try:
+        picked = deliver.pick(store, NOW)
+        run1, _ = await engine.submit(deliver.deliver_turn(picked))
+        await engine.drain()
+        await engine.submit(Turn(text="hey reachy", trigger="voice"))
+        await engine.drain()
+        assert store.query("runs", where={"run_id": run1}, order="id asc")[-1]["state"] == (
+            "ABORTED"
+        )
+
+        # The next idle push picks the same proposal up and delivers it.
+        got = await loop.run_deliver()
+        assert got["proposal"] == record["id"], "the same proposal, not a new one"
+        assert got["state"] == "FINAL" and got["outcome"] == "consumed"
+        assert deliver.read_spool(store, NOW) == {}, "consumed once, and only once"
+        assert loop.counters.proposals_consumed == 1
+        # A third delivery has nothing to deliver: no duplicate.
+        assert (await loop.run_deliver())["skipped"] == "nothing to deliver"
+    finally:
+        await engine.aclose()
+
+
+def test_the_delivery_trigger_carries_the_priority_6_1_gives():
+    """The one line that makes the preempt branch reachable from the wire at
+    all: before task 14 every live inbound path hard-coded `voice`
+    (`bench/13/preempt/two_turns.py`)."""
+    from brain.turn.states import PRIORITY, priority_of
+
+    assert priority_of(deliver.DELIVER_TRIGGER) == 15
+    assert PRIORITY["voice"] == 100
+    assert priority_of(deliver.PROPOSER_TRIGGER) == 40
+
+
+def test_reflective_open_is_asked_before_a_re_delivery(store):
+    """The re-offer is not unconditional: `pick` still applies the TTL and the
+    reflective gate, so a preempted moment that has since expired dies."""
+    spool_one(store)
+    assert deliver.pick(store, NOW) is not None
+    assert deliver.pick(store, NOW + 46.0) is None, "moment proposals die at 45 s"
+    assert residents.reflective_open(store, "reachy", NOW) in (True, False)

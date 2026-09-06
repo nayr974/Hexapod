@@ -743,7 +743,7 @@ async def test_the_residents_job_mines_and_elects(store):
     assert got["push"] == "spool empty"
 
 
-def test_health_reports_the_loop_state_and_the_hold_placeholder(store):
+def test_health_reports_the_loop_state_and_the_hold(store):
     loop = make_loop(store, StubGateway())
     health = loop.health()
     assert health["enabled"] is True
@@ -751,7 +751,14 @@ def test_health_reports_the_loop_state_and_the_hold_placeholder(store):
                                    "max_tokens": 90}
     assert health["proposals"] == {"pending": {}, "made": 0, "delivered": 0,
                                    "consumed": 0, "declined": 0}
-    assert health["hold"] == {"held": False, "since": None, "reason": ""}
+    # Task 14 Part D filled the placeholder this used to assert. The valve is
+    # `brain.scheduler.hold.SpeechHold`; `tests/rules/test_yield.py` is its
+    # own suite, and what this file still owns is that `/health.mind` reports
+    # it and that an idle loop is not held.
+    assert health["hold"]["held"] is False
+    assert health["hold"]["active"] is False
+    assert health["hold"]["since"] is None and health["hold"]["reason"] == ""
+    assert health["hold"]["held_count"] == 0
     assert set(health) >= {"last_appraisal", "last_tick", "need_lane", "counters"}
 
 

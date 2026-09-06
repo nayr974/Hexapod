@@ -30,6 +30,7 @@ from .handlers import (
     resolve_rewarm,
     rewarm_handler,
 )
+from .hold import AMBIENT_JOBS, HOLD_MAX_S, SpeechHold
 from .jobs import (
     AFTER_LOOKBACK_S,
     DEFAULT_JOBS_PATH,
@@ -40,12 +41,23 @@ from .jobs import (
     JobSpec,
     load_jobs,
 )
-from .ledger import ERROR, MISFIRE, RUNNING, SKIPPED, SUCCESS, TIMEOUT_EXIT_CODE, JobLedger, JobRow
+from .ledger import (
+    ERROR,
+    HELD,
+    MISFIRE,
+    RUNNING,
+    SKIPPED,
+    SUCCESS,
+    TIMEOUT_EXIT_CODE,
+    JobLedger,
+    JobRow,
+)
 from .scheduler import RunResult, Scheduler
 from .timebase import FakeTime, RealTime, Timebase
 
 __all__ = [
     "AFTER_LOOKBACK_S",
+    "AMBIENT_JOBS",
     "BOUNDARY_JOB",
     "CronError",
     "CronSpec",
@@ -53,6 +65,8 @@ __all__ = [
     "ERROR",
     "FakeTime",
     "GRACE_S",
+    "HELD",
+    "HOLD_MAX_S",
     "JOB_TIMEOUT_S",
     "JobLedger",
     "JobRow",
@@ -67,6 +81,7 @@ __all__ = [
     "SKIPPED",
     "SUCCESS",
     "Scheduler",
+    "SpeechHold",
     "TIMEOUT_EXIT_CODE",
     "Timebase",
     "boundary_handler",

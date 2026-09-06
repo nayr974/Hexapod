@@ -392,6 +392,22 @@ class VoiceSession:
         self._progress.set_flush(self._flush_cutter)
         return self._progress
 
+    def _note_audio(self, open_: bool, why: str) -> None:
+        """Task 14 Part D: tell the observer whether PCM is going out.
+
+        `REWRITE-PLAN.md` 6.1 holds the ambient jobs "until the last audio
+        chunk is out", and this socket is the only thing that knows when that
+        was. Same speaker election as `_progress_if_speaker` and for the same
+        reason: one reply, one accounting, so a socket that is not the
+        session's speaker does not close a hold the speaker still owns.
+        """
+        if self._observer is None or not self._speaks:
+            return
+        speaker = self._observer.speaker
+        if speaker is not None and speaker is not self:
+            return
+        self._observer.note_audio(open_, why)
+
     def _flush_cutter(self) -> bool:
         """`SpeechProgress.request_flush`: cut what the cutter is holding.
 
@@ -750,6 +766,10 @@ class VoiceSession:
         self._speaking = True
         self._drop = False
         self.marks.setdefault("first_audio", time.monotonic())
+        # Task 14 Part D: PCM is going out (6.1's hold runs until the last
+        # chunk is). Idempotent -- the first token of this reply normally took
+        # the hold already.
+        self._note_audio(True, "audio.start")
         # Part D addendum: `paced_first_clause` holds burst 2 on exactly this
         # -- the reply is audible, so the rest of it can be decoded now.
         progress = self._progress_if_speaker()
@@ -780,6 +800,10 @@ class VoiceSession:
         self._speaking = False
         if self.driven:
             self._driven_done = True
+        # Task 14 Part D: 6.1's "the last audio chunk is out". This is after
+        # the last `_send_frames` of the reply and before the frame that tells
+        # the Pi so, which is the closest instant this process has to it.
+        self._note_audio(False, "audio.end")
         await self.send(protocol.audio_end())
 
     async def _send_frames(self, pcm: bytes) -> None:
@@ -818,6 +842,10 @@ class VoiceSession:
         was_speaking = self._speaking
         self._speaking = False
         self._utterance_open = False
+        # Task 14 Part D: a barge-in or an aborted run ends the reply with
+        # `audio.cancelled` and no `audio.end`, so this is where those two
+        # release 6.1's hold.
+        self._note_audio(False, reason)
         if self.driven:
             # The reply this socket was speaking is over: `audio.cancelled` is
             # its terminal, and the Pi opens a new socket for the next reply.

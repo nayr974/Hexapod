@@ -616,7 +616,8 @@ def test_health_lists_the_pending_proposals(store):
     engine = make_engine(store, ScriptedGateway())
     health = make_loop(store, engine).health()
     assert health["proposals"]["pending"] == {"reflective": record["id"]}
-    assert health["hold"] == {"held": False, "since": None, "reason": ""}
+    # Part D's valve, reported here since Part C (`tests/rules/test_yield.py`).
+    assert health["hold"]["held"] is False and health["hold"]["held_count"] == 0
 
 
 def test_a_stale_proposal_is_cleared_when_it_is_read(store):

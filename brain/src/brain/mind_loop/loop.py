@@ -50,6 +50,7 @@ Its code default is in `MindConfig.enabled`.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import time
 from dataclasses import dataclass, field
@@ -63,6 +64,7 @@ from mind import route as route_engine
 from mind import soma as soma_engine
 from mind import taste as taste_engine
 
+from ..scheduler.hold import SpeechHold
 from ..scheduler.jobs import JobSpec
 from . import brief as brief_mod
 from . import deliver, residents, route_effects
@@ -125,6 +127,12 @@ class MindConfig:
     #: "never advances the cursor", so it is off until the slice that wires
     #: Tier B's consumers.
     taste_verdicts: bool = False
+    #: `BRAIN_MIND_YIELD`, task 14 Part D. `REWRITE-PLAN.md` 6.1's yield rule:
+    #: the ambient jobs are held while the robot speaks. **On by default**,
+    #: because 6.1 states the rule unconditionally and task 06 measured the
+    #: contention it exists for. Off is Part D's `appraiser-on` arm -- the loop
+    #: running with no yield -- and nothing else.
+    yield_enabled: bool = True
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> MindConfig:
@@ -154,6 +162,7 @@ class MindConfig:
             intent_tier=get("BRAIN_MIND_INTENT_TIER", "b") or "b",
             intent_enabled=flag("BRAIN_MIND_INTENT", cls.intent_enabled),
             taste_verdicts=flag("BRAIN_MIND_TASTE_VERDICTS", cls.taste_verdicts),
+            yield_enabled=flag("BRAIN_MIND_YIELD", cls.yield_enabled),
         )
 
 
@@ -199,11 +208,14 @@ class MindLoop:
         self._lock = asyncio.Lock()
         self._prompt: str | None = None
         self._scheduler: Any = None
-        #: Part D's hold. The scheduler holds the ambient consumers from the
-        #: first streamed token of a spoken reply to the last audio chunk
-        #: (`REWRITE-PLAN.md` 6.1); this is where that state lives and the
-        #: appraise job is what reads it. Nothing sets it in Part C.
-        self.hold_state: dict[str, Any] = {"held": False, "since": None, "reason": ""}
+        #: Part D's hold, now real. `REWRITE-PLAN.md` 6.1 says *the scheduler*
+        #: holds the ambient consumers from the first streamed token of a
+        #: spoken reply to the last audio chunk, so the valve lives on
+        #: `Scheduler.speech_hold` and `attach` adopts it. This detached one is
+        #: what a loop with no scheduler uses -- every unit test, and the
+        #: seconds between `_build_mind` and `MindLoop.attach` -- so the two
+        #: hold checks below never have to ask whether they are attached.
+        self._hold = SpeechHold(clock=self.now, enabled=self.config.yield_enabled)
         self.last_error: str | None = None
 
     # ------------------------------------------------------------- helpers
@@ -217,13 +229,26 @@ class MindLoop:
             self._prompt = load_prompt(self.config.appraiser.prompts_root)
         return self._prompt
 
+    @property
+    def hold_state(self) -> dict[str, Any]:
+        """What `/health.mind.hold` reports. The scheduler's valve, or ours."""
+        return self._hold.health()
+
     def hold(self, held: bool, reason: str = "") -> None:
-        """Part D's valve. Held, the appraise job records a tick and returns."""
-        self.hold_state = {
-            "held": bool(held),
-            "since": iso(self.now()) if held else None,
-            "reason": reason,
-        }
+        """Part D's valve, from the voice gateway's two signals.
+
+        `held=True` on the first streamed token of a spoken reply,
+        `held=False` when the last audio chunk has been sent. Both are
+        idempotent, so a reply whose audio arrives in bursts is one hold.
+        """
+        if held:
+            self._hold.hold(reason or "speaking")
+        else:
+            self._hold.release(reason)
+
+    def held(self) -> bool:
+        """Is the valve shut? Asked at a job's fire and before each Tier call."""
+        return self._hold.held()
 
     def _arm(self, job: str, delay_s: float = 0.0) -> None:
         if self._scheduler is not None:
@@ -280,9 +305,22 @@ class MindLoop:
             lane = await asyncio.to_thread(residents.need_lane, self.store, now)
         intents: dict[str, Any] = {"called": 0}
         if self.config.intent_enabled and self.gateway is not None:
-            intents = await residents.extract_intents(
-                self.store, self.gateway, now, tier=self.config.intent_tier, tz=self.config.tz
-            )
+            if self.held():
+                # Task 14 Part D. `mind_residents` is NOT an ambient job: four
+                # of its five phases are store reads and the idle push, and
+                # holding the whole job would stop the mining cursor and the
+                # need lane for the length of a reply for no reason. What is
+                # ambient inside it is this one thing -- the intent extractor's
+                # Tier B call, up to three completions a spin
+                # (`residents.INTENT_PER_SPIN`) -- so that, and only that, is
+                # what yields. It is off by default (`BRAIN_MIND_INTENT`).
+                self._hold.note_held(RESIDENTS_JOB + ":intents")
+                intents = {"called": 0, "skipped": "held"}
+            else:
+                intents = await residents.extract_intents(
+                    self.store, self.gateway, now, tier=self.config.intent_tier,
+                    tz=self.config.tz,
+                )
         async with self._lock:
             spooled = await asyncio.to_thread(deliver.read_spool, self.store, now)
             due, why = await asyncio.to_thread(
@@ -310,8 +348,11 @@ class MindLoop:
         """
         now = self.now()
         self.counters.ticks += 1
-        if self.hold_state.get("held"):
+        if self.held():
             # Part D: "ambient consumers yield while the robot is speaking".
+            # In service the scheduler has already refused this fire (the job
+            # is ambient), so this branch is the unattached loop's -- and the
+            # belt to the scheduler's braces.
             self.counters.held += 1
             return {"skipped": "held"}
 
@@ -337,6 +378,16 @@ class MindLoop:
                 self.counters.deduped += 1
                 await asyncio.to_thread(_write_loop_state, self.store, now, "deduped", "", key)
                 return {"skipped": "brief-key unchanged"}
+
+        if self.held():
+            # The mid-job check (task 14 Part D). Building the brief reads a
+            # dozen store rows and the reply may have started while it did, so
+            # the hold is asked again on the last line before the Tier A call
+            # leaves. This is the check the brief calls "mid-job before each
+            # Tier call"; the appraiser makes exactly one.
+            self.counters.held += 1
+            self._hold.note_held(APPRAISE_JOB + ":pre-call")
+            return {"skipped": "held", "why": "held before the appraiser call"}
 
         appraisal, telemetry = await appraise(
             self.gateway, text, prompt=self.prompt, config=self.config.appraiser, kinds=kinds
@@ -577,8 +628,10 @@ class MindLoop:
                 "declined": self.counters.proposals_declined,
             },
             "need_lane": {"lane": need.get("lane"), "bands": need.get("bands")},
-            # Part D fills this; Part C only reports it.
-            "hold": dict(self.hold_state),
+            # Task 14 Part D: the yield valve, set by the voice gateway's two
+            # signals and read by the scheduler at every ambient job's fire.
+            # `held_by` says which consumer yielded and how often.
+            "hold": self._hold.health(),
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,
         }
@@ -608,6 +661,18 @@ class MindLoop:
         an error row on every fire.
         """
         self._scheduler = scheduler
+        # Task 14 Part D. 6.1: "the scheduler holds the appraiser, gist and
+        # enrichment". The valve is the scheduler's, so the loop adopts it here
+        # -- one object, one truth, and `/health.mind.hold` and
+        # `/health.scheduler.hold` are the same numbers. `mind_appraise` is the
+        # ambient job this slice has; the scene gist joins it at its own attach
+        # when perception exists.
+        hold = getattr(scheduler, "speech_hold", None)
+        if hold is not None:
+            self._hold = hold
+            self._hold.configure(enabled=self.config.yield_enabled)
+            with contextlib.suppress(Exception):
+                scheduler.mark_ambient(APPRAISE_JOB)
         handlers = self.handlers()
         registered: list[str] = []
         for spec in JOB_SPECS:

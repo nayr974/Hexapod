@@ -859,6 +859,31 @@ class Brain:
             log.exception("console: mounting failed; /robot and /health are unaffected")
             self.console = None
 
+    def _on_speech(self, active: bool, reason: str) -> None:
+        """Task 14 Part D: the robot started or stopped speaking.
+
+        `REWRITE-PLAN.md` 6.1: "the scheduler holds the appraiser, gist and
+        enrichment from the first streamed token until the last audio chunk is
+        out, then resumes them". The voice gateway's per-session observer
+        (`gateway_voice/driven.py`) reports both instants; this is the one line
+        between it and `Scheduler.speech_hold`.
+
+        Looked up per call, never captured: `_mount_voice` runs at build time
+        and `self.scheduler` is not made until the ASGI lifespan starts. The
+        mind's own valve is the same object once `MindLoop.attach` has adopted
+        it, and is the fallback for the window before that.
+        """
+        try:
+            if self.scheduler is not None:
+                if active:
+                    self.scheduler.hold(reason)
+                else:
+                    self.scheduler.release(reason)
+            elif self.mind is not None:
+                self.mind.hold(active, reason)
+        except Exception:  # noqa: BLE001 - a yield valve never breaks a reply
+            log.exception("yield: could not %s the hold", "set" if active else "clear")
+
     def _mount_voice(self) -> None:
         """Task 09 Part C.5: `/v1/realtime` on the same app and the same port.
 
@@ -895,6 +920,9 @@ class Brain:
             engine=self.engine,
             hub=self.hub,
             default_session_id=self.config.session_id,
+            # Task 14 Part D: `REWRITE-PLAN.md` 6.1's yield rule. The gateway
+            # reports the two instants; the scheduler owns the valve.
+            on_speech=self._on_speech,
         )
         log.info(
             "voice: serving %s (drive_turns=%s, stt=%s, token=%s)",

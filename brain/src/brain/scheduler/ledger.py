@@ -52,6 +52,12 @@ SUCCESS = "success"
 ERROR = "error"
 SKIPPED = "skipped"
 MISFIRE = "misfire"
+#: Task 14 Part D, `REWRITE-PLAN.md` 6.1: an ambient job whose fire the speech
+#: hold stopped. Recorded like a skip -- `last_end` and `last_status` move,
+#: `last_start` does not -- so `should_catch_up`'s killed-mid-run rule reads a
+#: held job exactly as it reads a skipped one, and a quiet job (which every
+#: ambient job is) writes no `ledger` row for it at all.
+HELD = "held"
 
 #: `scheduler.py:258`: a run killed at its wall-clock cap exits 124 and is
 #: recorded `error`.

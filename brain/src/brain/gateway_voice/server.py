@@ -92,6 +92,7 @@ def mount_voice(
     default_session_id: str = "reachy",
     vad_factory: Any = None,
     clock: Any = None,
+    on_speech: Any = None,
 ) -> None:
     """Add `config.path` to `app`. Idempotent per app by route path.
 
@@ -100,6 +101,11 @@ def mount_voice(
     is already the store's only other user on this path (`brain/turn/engine.py`
     writes its own `ledger` rows through it), so the gateway needs no second
     wiring and `brain/app.py` is unchanged. Pass it explicitly in a test.
+
+    `on_speech` is task 14 Part D's: `(active: bool, reason: str)`, called on
+    the first streamed token of a reply and again when its last audio chunk is
+    out, so `REWRITE-PLAN.md` 6.1's scheduler hold can be set and cleared.
+    Left unset, nothing about this module changes.
     """
     if any(getattr(route, "path", None) == config.path for route in app.routes):
         return
@@ -108,7 +114,11 @@ def mount_voice(
     #: it. No hub means nothing to watch, and `driven_speech` off means the
     #: attachment is refused -- both leave `observers` None and the v1 flow
     #: untouched (`driven.py` has the why).
-    observers = RunObservers(hub) if (hub is not None and config.driven_speech) else None
+    observers = (
+        RunObservers(hub, on_speech=on_speech)
+        if (hub is not None and config.driven_speech)
+        else None
+    )
     app.state.voice_observers = observers
     if ledger is None:
         store = getattr(engine, "store", None)

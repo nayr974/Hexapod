@@ -874,6 +874,7 @@ VIEWS.push({ id: "health", label: "Health", render(root) {
     fill(rest,
       el("div", { class: "grid" },
         sub("gates", h.gates), sub("decode pacing", h.decode_pacing), sub("recall", h.recall),
+        sub("mind", h.mind),
         sub("voice", h.voice), sub("tools", h.tools), sub("prefix", h.prefix),
         sub("store", h.store), sub("perception", h.perception), sub("events", h.events),
         sub("integrations", h.integrations)));

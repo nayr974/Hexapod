@@ -38,6 +38,15 @@ Task 12 Part D adds three things, all additive and none of them RRRobot's:
   expressed on a scheduler whose loop is otherwise fixed-interval.
 * `JobSpec.quiet` -- the `jobs` row, no `ledger` history. The integration
   probes run every 10 s when the thing is up, and `ledger` is never pruned.
+
+Task 14 Part D adds one more, `REWRITE-PLAN.md` 6.1's yield rule:
+
+* `hold(reason)` / `release(why)` and the `ambient` set -- "the scheduler holds
+  the appraiser, gist and enrichment from the first streamed token until the
+  last audio chunk is out, then resumes them". An ambient job that fires while
+  the hold is on does not run: it records `held` on its row and returns. Every
+  other job is untouched, and the floor classifier is not a job at all
+  (`hold.py`'s docstring has the whole reasoning).
 """
 
 from __future__ import annotations
@@ -47,14 +56,24 @@ import contextlib
 import datetime as _dt
 import inspect
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from .cron import PREVIOUS_FIRE_WINDOW_DAYS, CronSpec
+from .hold import AMBIENT_JOBS, SpeechHold
 from .jobs import AFTER_LOOKBACK_S, JobsFile, JobSpec
-from .ledger import ERROR, MISFIRE, RUNNING, SKIPPED, SUCCESS, TIMEOUT_EXIT_CODE, JobLedger
+from .ledger import (
+    ERROR,
+    HELD,
+    MISFIRE,
+    RUNNING,
+    SKIPPED,
+    SUCCESS,
+    TIMEOUT_EXIT_CODE,
+    JobLedger,
+)
 from .timebase import RealTime, Timebase
 
 log = logging.getLogger("brain.scheduler")
@@ -90,6 +109,8 @@ class Scheduler:
         ledger: JobLedger,
         time: Timebase | None = None,
         lookback_s: float = AFTER_LOOKBACK_S,
+        hold: SpeechHold | None = None,
+        ambient: Iterable[str] = AMBIENT_JOBS,
     ) -> None:
         self.jobs = jobs
         self.handlers = dict(handlers)
@@ -111,6 +132,13 @@ class Scheduler:
         #: to wake it, or an integration probe that re-arms itself for 10 s
         #: from now sleeps until the next 04:00 instead.
         self._wake = asyncio.Event()
+        #: Task 14 Part D. The 6.1 yield valve and the jobs it applies to. The
+        #: set is seeded with the names 6.1 gives and grows through
+        #: `mark_ambient`, which is how a job registered at runtime -- the
+        #: mind's `mind_appraise`, and the scene gist when perception exists --
+        #: declares itself ambient without this module importing it.
+        self.speech_hold = hold if hold is not None else SpeechHold()
+        self._ambient: set[str] = set(ambient)
         for spec in jobs.jobs:
             if spec.quiet:
                 self.ledger.quiet.add(spec.name)
@@ -129,6 +157,42 @@ class Scheduler:
     @property
     def running(self) -> frozenset[str]:
         return frozenset(self._running)
+
+    # --------------------------------------------- the yield valve (Part D)
+
+    @property
+    def ambient(self) -> frozenset[str]:
+        """The jobs 6.1 holds while the robot speaks."""
+        return frozenset(self._ambient)
+
+    def mark_ambient(self, *names: str) -> None:
+        """Declare jobs ambient. `MindLoop.attach` calls it for `mind_appraise`.
+
+        Registering a name that is not a job is not an error: the scene gist
+        and the enrichment jobs 6.1 names do not exist yet, and a set entry
+        that never matches a fire costs nothing.
+        """
+        self._ambient.update(n for n in names if n)
+
+    def hold(self, reason: str = "speaking") -> bool:
+        """Hold the ambient jobs. The voice gateway's first-token signal."""
+        return self.speech_hold.hold(reason)
+
+    def release(self, why: str = "") -> float | None:
+        """Resume them. The voice gateway's last-audio-chunk signal."""
+        return self.speech_hold.release(why)
+
+    def held(self, name: str | None = None, now: _dt.datetime | None = None) -> bool:
+        """Is the valve shut -- and, with a name, shut *for that job*?
+
+        A job that is not ambient is never held, which is the whole of the
+        floor classifier's exemption on the job side (`hold.py`): the gate call
+        is not a job and cannot reach this at all.
+        """
+        if name is not None and name not in self._ambient:
+            return False
+        at = now.timestamp() if now is not None else None
+        return self.speech_hold.held(at)
 
     # ------------------------------------------------- jobs added at runtime
 
@@ -241,6 +305,19 @@ class Scheduler:
         """
         spec = self.spec(job) if isinstance(job, str) else job
         now = self.time.now()
+
+        if self.held(spec.name):
+            # `REWRITE-PLAN.md` 6.1, and the outermost gate on purpose: the
+            # robot is speaking, so this fire does not happen at all. Recorded
+            # like a skip (`ledger.HELD`) -- `last_start` untouched, so the
+            # catch-up rule reads it as a job that did not run rather than one
+            # killed mid-run -- and counted, because every ambient job is quiet
+            # and the counter is the only place a held fire is visible.
+            detail = f"held: {self.speech_hold.reason or 'the robot is speaking'}"
+            self.speech_hold.note_held(spec.name)
+            log.debug("job %s %s", spec.name, detail)
+            self.ledger.record(spec.name, HELD, now, detail=detail)
+            return RunResult(spec.name, HELD, detail)
 
         if spec.name in self._running:
             # s10 line 199: `max_instances=1`, "prevents pile-up".
@@ -503,6 +580,8 @@ class Scheduler:
             "timezone": self.jobs.timezone,
             "running": self._loop_task is not None and not self._loop_task.done(),
             "in_flight": sorted(self._running),
+            # Task 14 Part D: the yield valve, and which jobs it applies to.
+            "hold": {**self.speech_hold.health(), "ambient": sorted(self._ambient)},
             "jobs": [
                 {
                     "name": spec.name,
@@ -512,6 +591,7 @@ class Scheduler:
                     "triggers": list(spec.triggers),
                     "wall_cap_s": spec.wall_cap_s,
                     "quiet": spec.quiet,
+                    "ambient": spec.name in self._ambient,
                     "next_fire": (
                         self._next[spec.name].isoformat() if spec.name in self._next else None
                     ),
@@ -522,4 +602,15 @@ class Scheduler:
         }
 
 
-__all__ = ["Handler", "RunResult", "Scheduler", "RUNNING", "SUCCESS", "ERROR", "SKIPPED", "MISFIRE"]
+__all__ = [
+    "Handler",
+    "RunResult",
+    "Scheduler",
+    "SpeechHold",
+    "RUNNING",
+    "SUCCESS",
+    "ERROR",
+    "SKIPPED",
+    "MISFIRE",
+    "HELD",
+]
