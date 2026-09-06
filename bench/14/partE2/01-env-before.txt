@@ -1,0 +1,7 @@
+# the history anchor lines of /home/ryan/.config/hexapod/brain.env before Part E.2 touched anything
+$ date -u -> 2026-09-06T22:23:42Z
+$ stat -c '%a %U %n' -> 600 ryan /home/ryan/.config/hexapod/brain.env
+$ wc -l -> 103 lines
+$ grep -E '^BRAIN_HISTORY' $ENVF:
+BRAIN_HISTORY=1
+BRAIN_HISTORY_MAX_BLOCKS=4

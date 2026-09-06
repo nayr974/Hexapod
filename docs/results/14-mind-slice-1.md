@@ -1582,6 +1582,499 @@ which is how it was found; the ceiling arms all exit 0.
 5. Any measurement with the mind's own jobs running: this pass ran before
    Parts A-D of task 14 existed in the process.
 
+### E.2 Per-turn sealing
+
+*"E.2" names the **second Part E pass**, the one the planning session asked for
+after reading the curve above; it is not a subsection between E.1 and E.3, and
+its own subsections are numbered E.2.n. It was written and measured on
+2026-09-06, 22:23-22:38Z, after E.1-E.10 above.*
+
+**The question, verbatim.** "one more arm on the same probe, ten turns,
+alongside Parts B to D: per-turn sealing. After every turn the region is padded
+to the next block boundary, so the open block is always empty and each turn
+adds one cached block; the ceiling is then a count of turns, not lines.
+Predicted: uncached back near the baseline's 222 tokens, TTFT near 213 ms plus
+15 to 50 ms per block held, against the +914 ms floor now. Report request-1
+TTFT and cached tokens per turn as the region grows to the ceiling. Two rules to
+build into that arm rather than the current one: no drop-oldest mid-session (the
+8.2 s re-read is worse than a shorter memory), so at the ceiling the sealed
+blocks are replaced by one summary block written by Tier A at priority 1 in the
+background and the count restarts; and the first seal of a process honours the
+ceiling. If the arm's numbers hold, make per-turn sealing the layout and set the
+ceiling to eight blocks; record the trade in the results and in 6.1."
+
+**The answer in one paragraph.** The prediction on the tokens is exactly right
+and the prediction on the clock is optimistic by a fixed ~350 ms. A per-turn
+sealed region's **uncached tokens are 201-227 at every block count** — the
+no-history baseline is 222 — where `spend_down` paid 1,949 at two blocks and
+3,674 at eight; the +914 ms floor E.6 identified is gone, because it *was* the
+open block. Request-1 TTFT is **216 ms with no region, 831 ms at four blocks and
+972 ms at eight**, measured on two fresh probe sessions and agreeing within
+15 ms at every point (a third run after the closing restart agrees too). The **marginal** cost of a held block is **45 ms**
+over blocks two to eight, inside E.6's 15-50 ms; what the prediction misses is a
+~350 ms step that appears over the *first two* blocks and then stops, so eight
+blocks costs 972 ms rather than the 213 + 8x(15..50) = 333-613 ms predicted.
+Against the layout it replaces that is not close: **972 ms at eight blocks
+against `spend_down`'s 1,127 ms at two and 2,331 ms at eight**, and 831 ms at
+four against 1,619 ms. `per_turn` is now the code default with
+`DEFAULT_MAX_BLOCKS = 8`, the live env is on it, and the trade is in E.2.9.
+
+### E.2.1 Where, when, and on what
+
+| | |
+|---|---|
+| box | `gx10-1`, 2026-09-06 **22:23-22:38Z** (E.1's pass ended 22:00Z) |
+| HEAD | `6b09f37` "Task 14 Part B: the self block from state rows; restore Part A's results section" |
+| working tree | this pass edits `brain/context/history.py`, `brain/context/assembly.py`, `brain/context/__init__.py`, the history hooks in `brain/app.py`, `tests/rules/test_history.py`, `deploy/brain.env.example`; two other sessions' task 14 Part B and Part C work (`brain/turn/`, `brain/mind_loop/`, `prompts/appraiser.md`) was in the tree while this ran and is not this pass's |
+| kernel / OS | `Linux 6.17.0-1032-nvidia aarch64`, Ubuntu 24.04.4 LTS |
+| GPU / driver / CUDA | NVIDIA GB10, `580.173.02`, CUDA 13.0 V13.0.88 |
+| uv / python | `uv 0.12.9`, Python 3.12.14 (never the system python) |
+| Tier A | `tier-a` = `unsloth/Qwen3.8-27B-NVFP4`, block 1,568, unit `tier-a-vllm` **MainPID 2306 since 05:51:50Z, not restarted in this pass** |
+| the other three engine units | `tier-b-vllm` 42210, `tts-qwen3-vc` 202095, `stt-nemo-speech` 43533, **none restarted** |
+| versions / env-before | `bench/14/partE2/00-versions.txt`, `01-env-before.txt` |
+
+Everything below is `brain.service` only: three restarts, all recorded in
+E.2.3, each behind `uv run python -c "import brain.app"`. Nothing reached the
+robot — every turn went to `ws://127.0.0.1:18792/robot` on a session called
+`per-turn-8`, `per-turn-8b` or `per-turn-final`, the Pi is registered on
+`reachy`, and nothing was spoken. **Three measured runs**: two twelve-turn runs
+on the arm (E.2.4) and one ten-turn run after the closing restart, on the
+shipped default, which is E.2.8.1.
+
+### E.2.2 What "padded to the next block boundary" had to mean
+
+The brief's sentence has two readings and only one of them works, so this is
+the design note rather than a restatement.
+
+**The reading that does not work: pad the whole region to one block higher.**
+That is what `spend_down`'s `seal` already does — `align(base + lines,
+minimum = base + (blocks+1) x block)` — and it puts the transcript at the
+*front* of the region with all the padding behind it. Appending the next turn's
+line then moves every byte after the transcript's end, which under that shape is
+the whole region: the seal would invalidate `k` blocks, not one, so the
+background re-warm would grow to seconds by block eight and could never finish
+between two turns.
+
+**The reading that works: interleave the padding.** Each turn's lines are
+followed by the filler that closes *their own* block:
+
+```
+[ ## Conversation so far .. turn 1 | filler ]   block 1
+[ turn 2                           | filler ]   block 2
+[ turn 3                           | filler ]   block 3
+```
+
+Now the seal is append-only in the strict sense — it adds the newest lines and
+their padding and rewrites nothing — and two things follow, which are the whole
+result. A request built between two seals is **byte-for-byte** the text the last
+seal produced, so the region is a complete cache hit and a turn's uncached
+tokens are the tail's alone. And the re-warm behind a seal re-prefills **one**
+block, so it can run in the background between two turns.
+
+It falls out of the existing aligner without touching it: `PrefixAligner.align`
+returns `prefix + align_filler(words)`, so sealing
+`base + <the region as the last seal left it> + <the new lines>` and keeping
+`aligned.text` with the base cut off the front *is* the interleaved region
+(`SessionHistory._sealed_text`).
+
+**The trigger is the store, not `build`.** A seal driven from
+`ContextAssembler.build`'s reseed signal — which is how `spend_down` works — is
+always one turn late: `build` runs while the prompt is being assembled, so the
+request has already been built on the region with the open block in it. The
+honest event is the write itself. `RunEngine._finalize` appends the assistant
+`turns` row and `Store.register_view_hook` (store contract rule 4) fires after
+that write has committed, with hook exceptions logged and swallowed so a hook
+can never cost a turn. `Brain._on_turn_row` is one indexed read plus a
+`call_soon_threadsafe`; nothing else in the process registers a view hook. The
+build-time signal stays as the race's fallback.
+
+**Three rules the brief asked to build into this arm, and one bug it named.**
+
+1. **The throttle does not apply.** `reseal_history` takes `throttle=True` and
+   the per-turn path passes `False`. `BRAIN_HISTORY_RESEAL_MIN_S` is 30 s; a
+   per-turn seal that waited it out would leave the open block in every prompt
+   inside the window, which is the entire cost being removed.
+2. **No drop-oldest, ever, under this layout.** At the ceiling the sealed
+   blocks are replaced by ONE summary block (E.2.7). `drop_to_ceiling` is
+   unreachable from `per_turn`.
+3. **The first seal of a process honours the ceiling.** E.4.1's bug: `seal`
+   computed `want = sealed_blocks + 1`, which is 1 on a first seal however long
+   the rebuilt transcript is. The seal now estimates the region's own size from
+   the word count rebased at the last seal and takes the ceiling branch when it
+   is over — and, because that estimate is a block light when `scale` is still
+   1.0 (measured: `reachy`'s 400-turn region estimated 8 and measured 9), a
+   `spend_down` seal that still lands over the ceiling drops and aligns a second
+   time. Fixed for both layouts, as asked.
+4. **A failed summary never blocks a turn.** `begin_summary` only claims the
+   call; the region is served in full, verbatim, until the summary lands. A
+   failure puts it back exactly as it was and the next terminal turn retries.
+
+`BRAIN_HISTORY_LAYOUT=spend_down|per_turn` is the knob; a typo falls back to the
+default with a warning rather than silently changing the shape of every prompt.
+
+### E.2.3 The restarts
+
+`bench/14/partE2/set_history_and_restart.sh` is E.3's script plus the layout
+key and an `import brain.app` guard that **refuses the restart** if the tree
+does not import — two other sessions were editing it throughout. It touches
+exactly three lines of the 600-mode env file (`^BRAIN_HISTORY`,
+`^BRAIN_HISTORY_MAX_BLOCKS`, `^BRAIN_HISTORY_LAYOUT`) and prints only those
+three keys' own values. The file was 103 lines before and is 104 after (the
+layout key was appended); nothing else in it moved.
+
+| # | state | issued (UTC) | MainPID | `schema_version` | ok after | the startup warm |
+|---|---|---|---|---|---|---|
+| 1 | per_turn, ceiling 8 | 22:25:24Z | 1257012 | 7 | 10 s | 9,339 ms, prompt 30,963, cached 15,680 |
+| 2 | per_turn, ceiling 8, **the arm** | 22:26:34Z | 1257446 | 7 | 3 s | 1,585 ms, prompt 30,963, cached 29,792 |
+| 3 | **the closing restart**, per_turn ceiling 8 as the code default | 22:35:27Z | **1261260** | 7 | 3 s | 1,798 ms, prompt 30,963, cached 29,792 |
+
+Restart 1 was superseded rather than measured: it exposed the first-seal
+estimate landing a block light on `reachy`'s rebuilt region (E.2.2.3), the
+second align was added, and restart 2 loaded it. `NRestarts=0` throughout.
+
+### E.2.4 Twelve turns, twice
+
+`bench/14/partE2/per-turn-8/03-twelve-turns.{txt,json}` and `per-turn-8b/`.
+`bench/13/history/measure.py`'s ten inputs, imported rather than copied, plus
+its own tail-repeat rule for turns 11 and 12 — so the run contains the ceiling
+event the brief asked to see. Both sessions started with **no region at all**,
+which makes turn 1 of each run an in-process no-history control. `--settle 1.5`,
+Part E's own value. `blocks at send` is what the region held when the request
+was built; `blocks after` is what the seal behind the turn left.
+
+| n | blocks at send | prompt | cached | uncached | **request-1 TTFT** | total ms | reqs | blocks after |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 0 | 15,907 | 15,680 | **227** | **217 / 214 ms** | 3,352 / 4,297 | 1 | 1 |
+| 2 | 1 | 17,463 | 17,248 | **215** | **387 / 390 ms** | 26,457 / 10,170 | 2 / 1 | 2 |
+| 3 | 2 | 19,019 | 18,816 | **203** | **697 / 703 ms** | 6,052 / 5,950 | 1 | 3 |
+| 4 | 3 | 20,601 | 20,384 | **217** | **743 / 758 ms** | 13,630 / 11,458 | 1 | 4 |
+| 5 | 4 | 22,172 | 21,952 | **220** | **825 / 836 ms** | 10,121 / 34,651 | 1 / 2 | 5 |
+| 6 | 5 | 23,721 | 23,520 | **201** | **890 / 895 ms** | 5,216 / 3,963 | 1 | 6 |
+| 7 | 6 | 25,289 | 25,088 | **201** | **960 / 959 ms** | 2,021 / 1,438 | 1 | 7 |
+| 8 | 7 | 26,874 | 26,656 | **218** | **954 / 936 ms** | 9,205 / 10,503 | 1 | 8 |
+| 9 | 8 | 28,436 | 28,224 | **212** | **971 / 972 ms** | 15,762 / 8,353 | 1 | 8 (ceiling) |
+| 10 | 8 | 28,602 / 28,529 | 26,656 | **1,946 / 1,873** | **1,485 / 1,493 ms** | 12,690 / 21,637 | 1 | 3 / 4 (the summary) |
+| 11 | 3 / 4 | 20,735 / 22,170 | 20,384 / 21,952 | **351 / 218** | **2,074 / 830 ms** | 11,799 / 9,703 | 1 | 5 |
+| 12 | 5 | 23,721 | 23,520 | **201** | **872 / 914 ms** | 2,118 / 1,875 | 1 | 6 |
+
+Two numbers a `x / y` pair, run `per-turn-8` first and `per-turn-8b` second;
+one number where the two runs agreed exactly. `prompt` and `cached` were
+*identical* between the runs on every turn of the growth phase, which is what a
+deterministic prefix looks like.
+
+**`cached` is `15,680 + blocks x 1,568` on every row, exactly.** The whole
+region is a hit, every turn, including the block the seal added a second and a
+half earlier. Tier A's own prefix-cache counters over each run
+(`vllm:prefix_cache_hits_total / queries`, differenced): **92.1 %** and
+**92.0 %**, against E.5's 85.1 % for `spend_down` at eight blocks.
+
+### E.2.5 The curve, and it against Part E's arms
+
+`bench/14/partE2/10-curve.txt`, both runs pooled, the growth phase only (the
+turns after the ceiling are a different regime and are in E.2.7).
+
+| blocks held | n | request-1 TTFT (median) | uncached (median) | over 0 blocks |
+|---|---|---|---|---|
+| 0 | 2 | **216 ms** | 227 | — |
+| 1 | 2 | 389 ms | 215 | +173 |
+| 2 | 2 | 700 ms | 203 | +485 |
+| 3 | 2 | 751 ms | 217 | +535 |
+| 4 | 2 | **831 ms** | 220 | +615 |
+| 5 | 2 | 893 ms | 201 | +677 |
+| 6 | 2 | 959 ms | 201 | +744 |
+| 7 | 2 | 945 ms | 218 | +730 |
+| 8 | 2 | **972 ms** | 212 | +756 |
+
+**Marginal cost of a held block over blocks two to eight: 45 ms** — E.6's
+paired contrasts said 15-50 ms and this is a seventh independent measurement of
+the same quantity. The curve is not a straight line through the origin, and the
+brief's prediction assumes it is: 0 -> 2 blocks costs 485 ms, which is 242 ms a
+block, and 2 -> 8 costs 272 ms, which is 45. Something worth ~350 ms happens
+once, over the first two blocks, and then stops. This pass did not isolate it;
+it is reproducible to within 15 ms across two runs half an hour apart, so it is
+a property of the engine or of this prompt shape and not noise. It is E.2.12's
+first unverified item.
+
+| arm | blocks of region | request-1 TTFT p50 | uncached p50 |
+|---|---|---|---|
+| baseline, history off (E.5) | — | 213 ms | 222 |
+| **per_turn, no region yet** (turn 1, this pass) | 0 | **216 ms** | **227** |
+| `spend_down` ceiling 2 (E.5) | 2 | 1,127 ms | 1,949 |
+| **per_turn at 2 blocks** | 2 | **700 ms** | **203** |
+| `spend_down` ceiling 4 (E.5) | 4 | 1,619 ms | 2,732 |
+| **per_turn at 4 blocks** | 4 | **831 ms** | **220** |
+| `spend_down` ceiling 6 (E.5) | 6 | 2,202 ms | 3,652 |
+| **per_turn at 6 blocks** | 6 | **959 ms** | **201** |
+| `spend_down` ceiling 8 (E.5) | 8 | 2,331 ms | 3,674 |
+| **per_turn at 8 blocks** | 8 | **972 ms** | **212** |
+
+The no-history control is the same instrument twice: E.5's separate baseline arm
+measured 213 ms / 222 uncached at 21:23Z and 215 ms / 222 at 21:52Z; turn 1 of
+each of this pass's runs measured 217 ms / 227 and 214 ms / 227 at 22:26Z and
+22:30Z. **4 ms of drift across an hour and nine brain restarts**, so the two
+passes' arms are directly comparable.
+
+### E.2.6 The background warm, and the race the brief asked about
+
+Per turn, from the gap poll (`bench/14/partE2/*/03-twelve-turns.json`, `gap`):
+
+* the **seal** is visible on `/health` **0.21-0.52 s** after the turn ends
+  (median 0.31 s) — one `/tokenize` alignment off the event loop;
+* the **warm** it schedules records a wall time of **1.4-3.1 s** (median
+  ~2.4 s), which is longer than the 1.5 s gap, so on **every one of the 24
+  measured turns the warm was still in flight when the next turn was sent**;
+* and on every one of those turns `cached` was nonetheless the *whole* sealed
+  region (E.2.4). The block the seal added had already been prefilled by the
+  in-flight warm by the time the turn's own request was scheduled; what the
+  warm's extra second or two is spent on is its own decode and round trip, not
+  the prefill the turn depends on.
+
+So the case the brief asked to record — "if a user turn arrives before the warm
+finishes, the turn simply pays the block" — **did not occur here, although the
+warm never once completed inside the gap**. The turn pays the block only if the
+warm's *prefill* has not run, and at a 1.5 s gap it always had. A shorter gap
+would eventually catch it; that is E.2.12's second unverified item.
+
+There is a second, cheaper protection that made no difference here but is in the
+design: because the seal only appends, a turn that arrives before the seal has
+run is served the sealed text with its own new lines appended *after* the last
+filler. It pays for those lines (a couple of hundred tokens) and invalidates
+nothing already cached — where the same race under `spend_down` costs a block.
+
+### E.2.7 The ceiling: one summary block, in the background
+
+Both runs reached eight blocks at turn 8 and fired the summary between turns 9
+and 10. `/health.history_summary` and one `ledger` row (`source='gateway'`,
+`event='history_summary'`) per call:
+
+| | `per-turn-8` | `per-turn-8b` | `per-turn-final` |
+|---|---|---|---|
+| fired at | 22:28:47Z | 22:32:35Z | 22:37:56Z |
+| turns folded in | 16 (8 exchanges) | 16 | 16 |
+| blocks before | 8 | 8 | 8 |
+| prompt tokens in | **934** | **1,017** | **947** |
+| completion tokens out | **273** | **241** | **208** |
+| summary length | **1,242 chars** | **1,103 chars** | **999 chars** |
+| wall | **28,804 ms** | **25,650 ms** | **24,560 ms** |
+| the re-seal after it | `(summary) -- 2 turn(s), 0 -> 3 blocks` | `0 -> 4 blocks` | `0 -> 4 blocks` |
+
+**The first firing whose text is on the record** (the log line and
+`/health.history.summary_head` were added between the arm and the closing
+restart, so this is `per-turn-final`'s, 22:37:56Z, 999 chars, of which the
+first 300):
+
+```
+Ryan introduced himself and requested ten consecutive questions, each answered
+in two or three sentences. | He asked about the difference between a hexapod's
+tripod and wave gaits. | The robot explained that tripod is faster while wave
+is slower and more stable. | Ryan asked the robot to recall his previo...
+```
+
+That is sixteen replayed lines — about 5,000 characters of transcript — as ten
+lines of ~1,000, oldest first, with the name from turn 1 kept. Whether it keeps
+the *right* things over a long day is not scored here (E.2.12.7).
+
+**The turn that straddles it pays 1,485 / 1,493 ms and 1,946 / 1,873 uncached
+tokens.** That is the whole cost of the ceiling event, and it is the number to
+put beside E.6's drop-oldest: **8,240 ms and 13,829 uncached tokens**. A summary
+is **5.5x cheaper on the turn that pays it**, and it happens once per eight
+turns rather than once per block of conversation.
+
+Twenty-six to twenty-nine seconds is a long call for ~1,000 prompt tokens. It is
+at priority 1, behind every spoken turn, on an engine that was serving a
+twelve-turn harness at the time, and it is not on the turn path — no turn waited
+for it, and the region stayed verbatim and intact for the whole 29 s. But it is
+close enough to the 30 s default deadline to be worth naming:
+`BRAIN_HISTORY_SUMMARY_DEADLINE_S` should probably be raised, or the summary
+should be triggered a block early. Recorded, not changed.
+
+The summary is written as the region's **first** block, under a marker line and
+one sentence of framing, above the turns that are still verbatim; every line of
+it is put through the same anti-injection collapse a replayed turn gets, because
+it is model output landing in the *system* message. The summarised turns stay in
+`turns` — `dropped` is **0** on both runs, `summarised` is 16 — so the rule
+"compaction shapes what rides a prompt, never what is remembered" is intact.
+
+### E.2.8 The decision, and what was set
+
+The peer's rule: "if uncached is near the baseline and TTFT is near 213 ms +
+15-50 ms per block, set per_turn as the code default and DEFAULT_MAX_BLOCKS=8".
+
+* **Uncached near the baseline: yes, exactly.** 212-220 at every block count
+  against 222. There is nothing left to remove.
+* **TTFT near 213 + 15-50 a block: on the slope yes, on the level no.** The
+  marginal block is 45 ms, inside the band; the level at eight blocks is 972 ms
+  against a predicted 333-613. The prediction is missed by ~360 ms, and the miss
+  is a fixed step over the first two blocks rather than a slope error.
+
+**The decision is to set it**, and the reason is that the second bullet is a
+miss against a prediction rather than against the alternative. At every ceiling
+`per_turn` is between 1.4x and 2.4x faster to first token than the `spend_down`
+arm at the same size, and at its *maximum* it is faster than `spend_down`'s
+*minimum* (972 ms at eight blocks against 1,127 ms at two). Leaving the default
+at `spend_down`/4 on the strength of a level that is 360 ms above a prediction
+would keep the slower design at every point of the curve. The ~350 ms step is
+recorded above so the planning session can re-take this from the plan.
+
+What was set, all of it in this pass's own files:
+
+* `brain/context/history.py`: `DEFAULT_LAYOUT = LAYOUT_PER_TURN`,
+  `DEFAULT_MAX_BLOCKS = 8` (was 4), each with the numbers above under it.
+* `deploy/brain.env.example`: `BRAIN_HISTORY_LAYOUT=per_turn`,
+  `BRAIN_HISTORY_MAX_BLOCKS=8`, plus the two new summary knobs
+  (`BRAIN_HISTORY_SUMMARY_MAX_TOKENS=384`, `_DEADLINE_S=30`).
+* the live env, on the three anchor lines only: `BRAIN_HISTORY=1`,
+  `BRAIN_HISTORY_MAX_BLOCKS=8`, `BRAIN_HISTORY_LAYOUT=per_turn`.
+* `docs/rules/brain-core.md` section 8 and `REWRITE-PLAN.md` 6.1's history
+  bullet, with the trade.
+* the closing restart, **MainPID 1261260 at 22:35:27Z**, `/health` ok in 3 s.
+
+**E.2.8.1 The shipped default, measured.** Ten turns on a fresh session
+(`per-turn-final`) after that restart, on the code default rather than on an
+env override — `bench/14/partE2/per-turn-final/03-ten-turns.{txt,json}`:
+
+| n | blocks at send | cached | uncached | request-1 TTFT |
+|---|---|---|---|---|
+| 1 | 0 | 15,680 | 223 | 221 ms |
+| 2 | 1 | 17,248 | 211 | 379 ms |
+| 3 | 2 | 18,816 | 199 | 711 ms |
+| 4 | 3 | 20,384 | 213 | **1,828 ms** |
+| 5 | 4 | 21,952 | 216 | (two requests) |
+| 6 | 5 | 23,520 | 197 | 920 ms |
+| 7 | 6 | 25,088 | 197 | **1,762 ms** |
+| 8 | 7 | 26,656 | 214 | 915 ms |
+| 9 | 8 | 28,224 | 208 | 966 ms |
+| 10 | 8 (the summary) | 26,656 | 1,887 | 1,477 ms |
+
+`cached` and `uncached` reproduce the arm exactly; two of the nine first-token
+times do not (turns 4 and 7), and that is E.2.12.8.
+
+### E.2.9 The trade, said plainly
+
+`per_turn` buys its first-token time with **verbatim memory** and with **two
+background costs**, and both are real.
+
+1. **The ceiling is now a count of turns.** Eight blocks under `spend_down` was
+   ~12,500 tokens of transcript, roughly fifty exchanges; eight blocks under
+   `per_turn` is **eight exchanges** verbatim, and everything older is one
+   summary block. Most of the region is padding, by design — that padding is
+   what makes the seal append-only. A design that padded to the *smallest*
+   boundary that fits the transcript would keep the same first-token behaviour
+   with many times the verbatim memory, at the cost of the brief's "one turn is
+   one block" and of a re-warm that grows with the tail block; it was not
+   measured here and is E.2.12's third item.
+2. **One background warm per turn.** About one block of prefill plus a round
+   trip, 1.4-3.1 s of wall time on Tier A at priority 0, after every terminal
+   turn. On a robot that is talked to continuously this is a steady background
+   load the `spend_down` design did not have.
+3. **One Tier A completion per eight turns**, 26-29 s at priority 1, plus the
+   1.5 s turn that straddles it.
+
+And one consequence on the live robot that is worth stating before it surprises
+anyone: **a restart now summarises the day.** `reachy`'s region rebuilds from
+`turns` at every start; 462 rows is nine blocks, over the ceiling of eight, so
+the first terminal turn after a restart fires a summary and the count restarts
+at one. Under `spend_down`/4 a restart kept four blocks of transcript verbatim.
+This is the ceiling rule doing what it is now defined to do, not a defect, but
+it is a behaviour change on the live session.
+
+### E.2.10 Files, tests and lint
+
+```
+bench/14/partE2/00-versions.txt            versions, units, model, HEAD
+bench/14/partE2/01-env-before.txt          the env's history anchor lines before anything moved
+bench/14/partE2/set_history_and_restart.sh the three-knob anchor sed, the import guard, the restart record
+bench/14/partE2/run_turns.py               measure.py's ten inputs + the seal / warm / summary columns
+bench/14/partE2/curve.py                   the rows -> 10-curve.txt and the tables above
+bench/14/partE2/10-curve.txt               the curve, as produced
+bench/14/partE2/20-final-restart.txt       the closing restart on the default that was set
+bench/14/partE2/21-final-state.txt         the import check, the unit, the env anchor grep, /health
+bench/14/partE2/per-turn-8/                the arm: 00-restart{,-2}.txt, 02/04-metrics, 03-twelve-turns.{txt,json}, 05-health-after.json, 06-arm-log.txt
+bench/14/partE2/per-turn-8b/               the second run of the arm
+bench/14/partE2/per-turn-final/            ten turns on the shipped default, after the closing restart
+
+brain/src/brain/context/history.py         the layout, the interleaved seal, the summary, the first-seal fix, the new defaults
+brain/src/brain/context/assembly.py        `history_layout` reaches the region; `layout` on /health
+brain/src/brain/context/__init__.py        the new names exported
+brain/src/brain/app.py                     the history hooks only: the three knobs, the store view hook,
+                                           `per_turn_seal`, `summarise_history`, `reseal_history(throttle=)`,
+                                           `/health.history_summary`
+tests/rules/test_history.py                +16 tests for the layout (additive; the task 13 tests are pinned to `spend_down`)
+deploy/brain.env.example                   the history section
+docs/rules/brain-core.md                   section 8's history rule, rewritten for the two layouts
+REWRITE-PLAN.md                            6.1's history bullet
+docs/results/14-mind-slice-1.md            this section, appended
+```
+
+`docs/contracts/store.md` was **not** touched: the summary needs no `state` row
+(E.2.12.4) and its `ledger` row is `source='gateway'`, a value the contract
+already lists, so there is no migration.
+
+**Tests.** `uv run pytest tests/rules/test_history.py tests/rules/test_context.py
+tests/test_prefix_warm.py tests/rules/test_turn_integration.py -q` -> **123
+passed** (46 in `test_history.py`, of which 16 are new: seal after every turn,
+the open block empty as a byte identity, the ceiling as a turn count, the first
+seal honouring the ceiling on both layouts, the summary replacement with a
+scripted gateway, a failed summary keeping the region, a summary that is only
+markup, the warm-in-flight race, the unthrottled per-turn seal, the store hook
+firing on a reply and not on a user row, the two knob defaults, and
+`spend_down`'s own behaviour kept as the contrast). `uv run ruff check` is clean
+on every file this pass touched; `make lint` over the whole tree is **not**
+clean, on `brain/mind_loop/` and `brain/turn/`, which are the other two
+sessions' in-flight files and not this pass's.
+
+### E.2.11 The robot's own region after the closing restart
+
+`bench/14/partE2/21-final-state.txt`, 22:35:41Z, MainPID 1261260:
+
+```
+history (reachy): {"blocks": 9, "max_blocks": 8, "layout": "per_turn",
+                   "turns": 462, "tokens": 14472, "dropped": 0, "reseeds": 1,
+                   "summaries": 0, "sealed_entries": 400, "scale": 1.101,
+                   "boundary_seq": 154}
+prefix_warm: 1798 ms, prompt 30963, cached 29792, history 462 turn(s) / 9 block(s)
+```
+
+The first seal took the ceiling branch's estimate (8) and the alignment came
+back at 9, which is the block the estimate is light by when `scale` is still 1.0
+— under `per_turn` there is no second align, because the region over its ceiling
+is exactly the state `needs_summary` describes. So the robot sits at nine blocks
+with the summary **armed**, and the first thing anyone says to it will fire the
+call in the background and restart the count. **`dropped` is 0**: nothing has
+left the robot's prompt by the old rule, and nothing ever will under this
+layout.
+
+### E.2.12 Not verified
+
+1. **What the ~350 ms over the first two blocks is.** Reproducible to 15 ms
+   across two runs; not isolated. It is the difference between the brief's
+   predicted 333-613 ms at eight blocks and the measured 972.
+2. **A gap shorter than 1.5 s.** The warm never finished inside the gap and it
+   never mattered (E.2.6); at some shorter gap the turn will pay the block, and
+   that threshold was not found.
+3. **Padding to the smallest boundary instead of one block per turn** (E.2.9.1),
+   which on the argument in E.2.2 should give the same first-token numbers with
+   many times the verbatim memory. Not measured; it is a plan question.
+4. **The summary is not persisted.** It lives in the region, so a restart loses
+   it and rebuilds from `turns`; the rebuilt region is over the ceiling and the
+   first terminal turn writes a fresh one. That self-heals and needs no
+   `state` row, so `docs/contracts/store.md` was not touched — but it means the
+   robot can pay two summaries either side of a restart.
+5. **A spoken turn.** Text turns on `/robot` throughout, so `first_clause_hold`
+   never engaged; these are the model's own first tokens, not first audio.
+6. **A day boundary, and two sessions sealing at once.** The seal task is one at
+   a time across sessions, with the owed session remembered; two live sessions
+   talking simultaneously were not measured.
+7. **The summary's quality.** Its size, cost and text are on the record (E.2.7,
+   and `/health.history.summary_head` plus the `history: ... it wrote:` log
+   line make it auditable from outside the process), but whether it keeps the
+   right things over a long day was not scored.
+8. **Two first-token outliers in the third run** (turn 4 at 1,828 ms and turn 7
+   at 1,762 ms, on a region of three and six blocks whose `uncached` was 213 and
+   197). Both runs of the arm are clean at those points; the third run was taken
+   while the other two sessions' task 14 work was live in the same tree and
+   process. Not explained here.
+
 ## Part F: on the robot
 
 *Not written by this pass.*
@@ -1594,6 +2087,6 @@ which is how it was found; the ceiling arms all exit 0.
 | Part B's self block replacing the placeholder, size recorded | not started |
 | Part C's loop running as scheduler jobs, one proposal delivered end to end | not started |
 | Part D's three-arm table and the yield sentence; preempt on the wire | not started |
-| Part E's curve and the ceiling set | not started |
+| Part E's curve and the ceiling set | **done** — the ceiling curve in Part E (four arms plus two baselines, ceiling 4 set); Part E.2's per-turn layout measured three times and set as the default with a ceiling of eight |
 | Part F's hour recorded | not started |
 | `make test` and `make lint` clean | `make lint` clean; `make test` not run in this session (see Tests and lint) |

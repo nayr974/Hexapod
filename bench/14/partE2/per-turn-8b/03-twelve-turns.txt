@@ -1,0 +1,104 @@
+# bench/14/partE2/run_turns.py -- task 14 Part E.2, per-turn sealing
+$ date -u -> 2026-09-06T22:30:34Z
+connect ws://127.0.0.1:18792/robot?session=per-turn-8b&token=<masked>
+prefix_block: 1568   prefix_tokens: 15680
+history (primary) at start: {"blocks": 9, "boundary_seq": 154, "dropped": 0, "enabled": true, "filler_words": 0, "layout": "per_turn", "max_blocks": 8, "pending": 0, "reseeds": 1, "scale": 1.101, "sealed_at": 1788733595.177442, "sealed_entries": 400, "session": "reachy", "sessions": 2, "summaries": 0, "summarised": 0, "summary_at": null, "summary_chars": 0, "summary_failures": 0, "summary_in_flight": false, "tokens": 14472, "turns": 462}
+history (per-turn-8b) at start: {}
+prefix_warm at start: {"cached_tokens": 21952, "completion_tokens": 8, "history_blocks": 6, "history_turns": 8, "max_tokens": 8, "ms": 2727, "ok": true, "prompt_tokens": 25287, "ran": true, "session": "per-turn-8", "tools": 7}
+
+--- turn 1: Good evening. My name is Ryan, and I am going to ask you ten things in...
+    reply: "[EMOTION:curious] [LOOK:ryan]\n\nGood evening, Ryan — ten questions, two or three sentences each, noted. I'm settled and listening, so hit me whenever you're ready."
+    run rc042d9dc1fd3 requests=1 request-1 prompt=15907 cached=15680 uncached=227 ttft=214.18 ms  total=4297 ms
+    region: blocks None -> 1, turns None -> 2, reseeds=1 dropped=0 summaries=0
+    gap 1.536 s: seal at 0.205 s -> 1 block(s); warm at None s null
+    history_summary: {"at": 1788733727.2134106, "blocks_before": 8, "cached_tokens": 0, "chars": 1242, "completion_tokens": 273, "error": null, "event": "history_summary", "ms": 28804, "ok": true, "prompt_tokens": 934, "session_id": "per-turn-8", "turns": 16}
+--- turn 2: What is the difference between a hexapod's tripod gait and its wave ga...
+    reply: 'Tripod gait splits the six legs into two opposing triangles—front-left, mid-right, rear-left against front-right, mid-left, rear-left—so each group steps while the other bears the load, which is stabl'
+    run r582e03f88919 requests=1 request-1 prompt=17463 cached=17248 uncached=215 ttft=390.204 ms  total=10170 ms
+    region: blocks 1 -> 2, turns 2 -> 4, reseeds=2 dropped=0 summaries=0
+    gap 1.529 s: seal at 0.206 s -> 2 block(s); warm at None s null
+    history_summary: {"at": 1788733727.2134106, "blocks_before": 8, "cached_tokens": 0, "chars": 1242, "completion_tokens": 273, "error": null, "event": "history_summary", "ms": 28804, "ok": true, "prompt_tokens": 934, "session_id": "per-turn-8", "turns": 16}
+--- turn 3: What did I just ask you?...
+    reply: "[EMOTION:confused] Nothing yet — the last thing you asked me was the hexapod tripod-versus-wave gait question. So if there was a new question, I haven't heard it; hit me and I'll answer in two or thre"
+    run r88e61a4b83a2 requests=1 request-1 prompt=19019 cached=18816 uncached=203 ttft=703.136 ms  total=5950 ms
+    region: blocks 2 -> 3, turns 4 -> 6, reseeds=3 dropped=0 summaries=0
+    gap 1.53 s: seal at 0.307 s -> 3 block(s); warm at None s null
+    history_summary: {"at": 1788733727.2134106, "blocks_before": 8, "cached_tokens": 0, "chars": 1242, "completion_tokens": 273, "error": null, "event": "history_summary", "ms": 28804, "ok": true, "prompt_tokens": 934, "session_id": "per-turn-8", "turns": 16}
+--- turn 4: Now tell me about the ripple gait, and say how it differs from the one...
+    reply: 'Ripple gait works like a wave rolling through the legs, but it advances leg by leg in a single, continuous sequence with only a few feet on the ground at once. That makes it the most fluid-looking gai'
+    run rcc4b84487b56 requests=1 request-1 prompt=20601 cached=20384 uncached=217 ttft=758.165 ms  total=11458 ms
+    region: blocks 3 -> 4, turns 6 -> 8, reseeds=4 dropped=0 summaries=0
+    gap 1.53 s: seal at 0.309 s -> 4 block(s); warm at None s null
+    history_summary: {"at": 1788733727.2134106, "blocks_before": 8, "cached_tokens": 0, "chars": 1242, "completion_tokens": 273, "error": null, "event": "history_summary", "ms": 28804, "ok": true, "prompt_tokens": 934, "session_id": "per-turn-8", "turns": 16}
+--- turn 5: I have three questions about the kitchen: is the light on, is the kett...
+    reply: "[EMOTION:curious] I can't see the kitchen right now — my eyes are on where I'm standing, not in there — and I don't have kitchen sensors wired up to me. So no, I can't confirm the light, the kettle, o"
+    run rb7d5c64460bf requests=2 request-1 prompt=22172 cached=21952 uncached=220 ttft=836.382 ms  total=34651 ms
+    region: blocks 4 -> 5, turns 8 -> 10, reseeds=5 dropped=0 summaries=0
+    gap 1.529 s: seal at 0.308 s -> 5 block(s); warm at None s null
+    history_summary: {"at": 1788733727.2134106, "blocks_before": 8, "cached_tokens": 0, "chars": 1242, "completion_tokens": 273, "error": null, "event": "history_summary", "ms": 28804, "ok": true, "prompt_tokens": 934, "session_id": "per-turn-8", "turns": 16}
+--- turn 6: And the second one?...
+    reply: "The second of your three kitchen questions was whether the kettle is hot. I still can't confirm that — I have no way to sense the kettle's temperature."
+    run r5ef68f8b2b6a requests=1 request-1 prompt=23721 cached=23520 uncached=201 ttft=895.181 ms  total=3963 ms
+    region: blocks 5 -> 6, turns 10 -> 12, reseeds=6 dropped=0 summaries=0
+    gap 1.531 s: seal at 0.307 s -> 6 block(s); warm at None s null
+    history_summary: {"at": 1788733727.2134106, "blocks_before": 8, "cached_tokens": 0, "chars": 1242, "completion_tokens": 273, "error": null, "event": "history_summary", "ms": 28804, "ok": true, "prompt_tokens": 934, "session_id": "per-turn-8", "turns": 16}
+--- turn 7: What is my name?...
+    reply: 'Your name is Ryan.'
+    run rda0490555e0d requests=1 request-1 prompt=25289 cached=25088 uncached=201 ttft=958.822 ms  total=1438 ms
+    region: blocks 6 -> 7, turns 12 -> 14, reseeds=7 dropped=0 summaries=0
+    gap 1.528 s: seal at 0.308 s -> 7 block(s); warm at None s null
+    history_summary: {"at": 1788733727.2134106, "blocks_before": 8, "cached_tokens": 0, "chars": 1242, "completion_tokens": 273, "error": null, "event": "history_summary", "ms": 28804, "ok": true, "prompt_tokens": 934, "session_id": "per-turn-8", "turns": 16}
+--- turn 8: Describe, in three sentences, what you would do if your camera went bl...
+    reply: "[EMOTION:curious] I'd lean on everything I'm still getting from you — the words, the voice, and my memory of the room — and answer honestly rather than pretending I'm looking. If you needed my eyes on"
+    run r5cc4d09f8c6f requests=1 request-1 prompt=26874 cached=26656 uncached=218 ttft=936.113 ms  total=10503 ms
+    region: blocks 7 -> 8, turns 14 -> 16, reseeds=8 dropped=0 summaries=0
+    gap 1.528 s: seal at 0.308 s -> 8 block(s); warm at None s null
+    history_summary: {"at": 1788733727.2134106, "blocks_before": 8, "cached_tokens": 0, "chars": 1242, "completion_tokens": 273, "error": null, "event": "history_summary", "ms": 28804, "ok": true, "prompt_tokens": 934, "session_id": "per-turn-8", "turns": 16}
+--- turn 9: Summarise everything I have asked you so far, one short line each....
+    reply: "[EMOTION:focused] The hexapod tripod-versus-wave gait difference, whether I was just asked something, the ripple gait and how it differs from the one I'd described, and your three kitchen questions — "
+    run rb3f7caa20946 requests=1 request-1 prompt=28436 cached=28224 uncached=212 ttft=972.414 ms  total=8353 ms
+    region: blocks 8 -> 8, turns 16 -> 16, reseeds=8 dropped=0 summaries=0
+    gap 1.541 s: seal at None s -> None block(s); warm at None s null
+    history_summary: {"at": 1788733727.2134106, "blocks_before": 8, "cached_tokens": 0, "chars": 1242, "completion_tokens": 273, "error": null, "event": "history_summary", "ms": 28804, "ok": true, "prompt_tokens": 934, "session_id": "per-turn-8", "turns": 16}
+--- turn 10: Which of my questions have you not actually been able to answer, and w...
+    reply: "[EMOTION:focused] You're looking at the earlier batch. From the ten things you've thrown at me, the ones I didn't actually answer are:\n\n- **The three kitchen questions** — light, kettle, window. I can"
+    run rc546d03f0257 requests=1 request-1 prompt=28529 cached=26656 uncached=1873 ttft=1492.754 ms  total=21637 ms
+    region: blocks 8 -> 4, turns 16 -> 4, reseeds=10 dropped=0 summaries=1
+    gap 1.534 s: seal at 0.307 s -> 4 block(s); warm at None s null
+    history_summary: {"at": 1788733955.722351, "blocks_before": 8, "cached_tokens": 0, "chars": 1103, "completion_tokens": 241, "error": null, "event": "history_summary", "ms": 25650, "ok": true, "prompt_tokens": 1017, "session_id": "per-turn-8b", "turns": 16}
+--- turn 11: Describe, in three sentences, what you would do if your camera went bl...
+    reply: 'I\'d stop pretending to see — no more "you\'re looking at the shelf" — and switch to listening, so the conversation keeps on without my eyes. I\'d slow down and lean on what I can still track: your voice'
+    run r27966dbddedc requests=1 request-1 prompt=22170 cached=21952 uncached=218 ttft=830.347 ms  total=9703 ms
+    region: blocks 4 -> 5, turns 4 -> 6, reseeds=11 dropped=0 summaries=1
+    gap 1.534 s: seal at 0.311 s -> 5 block(s); warm at None s null
+    history_summary: {"at": 1788733955.722351, "blocks_before": 8, "cached_tokens": 0, "chars": 1103, "completion_tokens": 241, "error": null, "event": "history_summary", "ms": 25650, "ok": true, "prompt_tokens": 1017, "session_id": "per-turn-8b", "turns": 16}
+--- turn 12: What is my name?...
+    reply: "[EMOTION:focused] It's Ryan."
+    run r69b3ac280593 requests=1 request-1 prompt=23721 cached=23520 uncached=201 ttft=914.213 ms  total=1875 ms
+    region: blocks 5 -> 6, turns 6 -> 8, reseeds=12 dropped=0 summaries=1
+    gap 1.536 s: seal at 0.311 s -> 6 block(s); warm at None s null
+    history_summary: {"at": 1788733955.722351, "blocks_before": 8, "cached_tokens": 0, "chars": 1103, "completion_tokens": 241, "error": null, "event": "history_summary", "ms": 25650, "ok": true, "prompt_tokens": 1017, "session_id": "per-turn-8b", "turns": 16}
+
+| n | prompt | cached | uncached | req-1 TTFT ms | total ms | reqs | blocks at send | blocks after | turns | warm before next turn |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 15907 | 15680 | 227 | 214.18 | 4297 | 1 | None | 1 | 2 | NO |
+| 2 | 17463 | 17248 | 215 | 390.204 | 10170 | 1 | 1 | 2 | 4 | NO |
+| 3 | 19019 | 18816 | 203 | 703.136 | 5950 | 1 | 2 | 3 | 6 | NO |
+| 4 | 20601 | 20384 | 217 | 758.165 | 11458 | 1 | 3 | 4 | 8 | NO |
+| 5 | 22172 | 21952 | 220 | 836.382 | 34651 | 2 | 4 | 5 | 10 | NO |
+| 6 | 23721 | 23520 | 201 | 895.181 | 3963 | 1 | 5 | 6 | 12 | NO |
+| 7 | 25289 | 25088 | 201 | 958.822 | 1438 | 1 | 6 | 7 | 14 | NO |
+| 8 | 26874 | 26656 | 218 | 936.113 | 10503 | 1 | 7 | 8 | 16 | NO |
+| 9 | 28436 | 28224 | 212 | 972.414 | 8353 | 1 | 8 | 8 | 16 | NO |
+| 10 | 28529 | 26656 | 1873 | 1492.754 | 21637 | 1 | 8 | 4 | 4 | NO |
+| 11 | 22170 | 21952 | 218 | 830.347 | 9703 | 1 | 4 | 5 | 6 | NO |
+| 12 | 23721 | 23520 | 201 | 914.213 | 1875 | 1 | 5 | 6 | 8 | NO |
+
+request-1 ttft_ms n=12 p50=865.7815 min=214.18 max=1492.754
+request-1 uncached n=12 p50=217 min=201 max=1873
+
+history (per-turn-8b) at end: {"blocks": 6, "boundary_seq": 154, "dropped": 0, "filler_words": 1512, "layout": "per_turn", "max_blocks": 8, "pending": 0, "reseeds": 12, "scale": 0.7685, "sealed_at": 1788733975.111663, "sealed_entries": 8, "session": "per-turn-8b", "summaries": 1, "summarised": 16, "summary_at": 1788733955.7221746, "summary_chars": 1103, "summary_failures": 0, "summary_in_flight": false, "tokens": 574, "turns": 8}
+/health.history_reseed: {"align_ms": 247, "ok": true, "ran": true, "reseed": {"at": 1788733971.6885505, "blocks_after": 5, "blocks_before": 4, "dropped": 0, "event": "history_reseed", "filler_words": 1413, "layout": "per_turn", "prefix_tokens_after": 23520, "prefix_tokens_before": 21952, "reason": "grew", "scale": 0.7702, "session_id": "per-turn-8b", "turns": 6}, "session": "per-turn-8b", "throttled": false, "warm": {"cached_tokens": 20384, "completion_tokens": 2, "history_blocks": 5, "history_turns": 6, "max_tokens": 8, "ms": 2213, "ok": true, "prompt_tokens": 23719, "ran": true, "session": "per-turn-8b", "tools": 7}}
+/health.history_summary: {"at": 1788733955.722351, "blocks_before": 8, "cached_tokens": 0, "chars": 1103, "completion_tokens": 241, "error": null, "event": "history_summary", "ms": 25650, "ok": true, "prompt_tokens": 1017, "session_id": "per-turn-8b", "turns": 16}
+turns whose reply is doubled (D-E2): none
+rows -> bench/14/partE2/per-turn-8b/03-twelve-turns.json

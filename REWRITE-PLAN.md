@@ -522,9 +522,27 @@ Re-derive differently:
   1,127 / 1,619 / 2,202 / 2,331 ms at two / four / six / eight blocks, of
   which only 15-50 ms a block is the cached prefix itself and the rest is
   the one block the append-only region re-reads on every turn at any
-  ceiling -- so four is the largest ceiling within 0.5 s of the cheapest
-  region that still remembers anything, and it is now the default
-  (`docs/results/14-mind-slice-1.md` Part E).
+  ceiling -- so four was the largest ceiling within 0.5 s of the cheapest
+  region that still remembers anything. Part E.2 then removed the thing
+  that cost the second rather than tuning the knob that did not. Under the
+  `per_turn` layout the region is re-sealed after every terminal turn with
+  the padding interleaved -- each turn's lines followed by the filler that
+  closes their own block -- so the seal only ever appends, a request built
+  between two seals is byte-for-byte what the last seal produced, and the
+  block that seal added is warmed in the background behind it. Twelve turns
+  twice on the same ten inputs: uncached tokens **201-227** at every block
+  count against the no-history baseline's 222, and request-1 TTFT 216 ms
+  with no region, 831 ms at four blocks and **972 ms at eight**, against
+  spend_down's 1,127 ms at *two*. A held block costs 45 ms, as Part E's
+  paired contrasts said. The trade is that the ceiling now counts turns and
+  the verbatim memory is shorter, and it is paid twice: one background warm
+  of about one block after every turn, and, at the ceiling, ONE summary
+  block written by Tier A at priority 1 in the background (16 turns in,
+  ~1,000 prompt / ~260 completion tokens, 26-29 s, ~1.2 kB out) replacing
+  the sealed blocks, with no drop-oldest anywhere -- Part E.6 measured the
+  turn after a drop paying 8.2 s, where the turn that straddles a summary
+  pays 1.5 s. `per_turn` and a ceiling of **eight** are the defaults since
+  2026-09-06 (`docs/results/14-mind-slice-1.md` Part E and E.2).
 - Recall is one in-process call against sqlite-vec plus FTS5 with a 0.4 s
   voice deadline; no node, no qmd daemon, no CLI fallback.
 - Emotion and look tags are parsed once, in the brain, from the assistant

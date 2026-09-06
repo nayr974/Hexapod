@@ -1,0 +1,36 @@
+# bench/14/partE2 -- task 14 Part E.2, per-turn sealing
+$ date -u -> 2026-09-06T22:23:36Z
+
+$ uname -srm -> Linux 6.17.0-1032-nvidia aarch64
+$ lsb_release -ds -> Ubuntu 24.04.4 LTS
+$ uv --version -> uv 0.12.9 (aarch64-unknown-linux-gnu)
+$ uv run python -V -> Python 3.12.14
+
+$ nvidia-smi --query-gpu=name,driver_version --format=csv,noheader -> NVIDIA GB10, 580.173.02
+$ nvcc --version | tail -2
+Cuda compilation tools, release 13.0, V13.0.88
+Build cuda_13.0.r13.0/compiler.36424714_0
+
+$ git -C . log -1 --oneline
+6b09f37 Task 14 Part B: the self block from state rows; restore Part A's results section
+$ git status --porcelain | head -30
+ M brain/src/brain/app.py
+ M brain/src/brain/context/__init__.py
+ M brain/src/brain/context/assembly.py
+ M brain/src/brain/context/history.py
+ M brain/src/brain/turn/engine.py
+ M brain/src/brain/turn/turns.py
+ M deploy/brain.env.example
+ M tests/rules/test_history.py
+?? bench/08/live/20260906T222252Z/
+?? bench/14/partC/
+?? bench/14/partE2/
+?? brain/src/brain/mind_loop/
+?? prompts/appraiser.md
+
+$ systemctl --user show <unit> -p ActiveState -p MainPID -p ActiveEnterTimestamp
+  brain: 1248548 active Sun 2026-09-06 21:57:26 UTC 
+  tier-a-vllm: 2306 active Sun 2026-09-06 05:51:50 UTC 
+  tier-b-vllm: 42210 active Sun 2026-09-06 05:54:53 UTC 
+  tts-qwen3-vc: 202095 active Sun 2026-09-06 09:10:23 UTC 
+  stt-nemo-speech: 43533 active Sun 2026-09-06 05:57:07 UTC 

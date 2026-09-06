@@ -231,12 +231,14 @@ All in `brain/reachyd/turn/floor.py` (commit `127b87b`, 2026-07-09). Floor spec 
 | Recall block caps | 420 chars/snippet, 1,600 total, guard + header + footer | `recall.py:14-17`, `85-108` | anti-injection: "collapse newlines" | verbatim rule; re-derive caps in tokens |
 | Tier-2 warm cache | voice/web only, deduped against Tier-1 keys, refresh ≥ 25 s after a committed turn | `engine.py:1080-1094`, `1176-1183` | comments | re-derive or drop; plan 6.1 names one in-process recall call |
 
-### The session-history region (task 13 Part E, 2026-09-06)
+### The session-history region (task 13 Part E; layout and ceiling from task 14 Part E.2, 2026-09-06)
 
 The rule the region is built to, so that it lives somewhere other than a
 results file. Full derivation and the measurements:
 `docs/results/13-console-and-golden-tests.md` Part E (E.2 placement, E.4
-reseed, E.5 ceiling, E.7 session scope), code in
+reseed, E.5 ceiling, E.7 session scope) and `docs/results/14-mind-slice-1.md`
+Part E (the ceiling curve) and Part E.2 (the `per_turn` layout, the summary at
+the ceiling, and the first-seal fix), code in
 `brain/src/brain/context/history.py`, tests in `tests/rules/test_history.py`.
 
 **Placement.** The conversation so far is a third stable region of the system
@@ -247,25 +249,66 @@ prelude's boundary does not move when history grows and the bootstrap's does
 not move when the prelude is rebuilt at 04:00. The tail budget is unchanged at
 `TAIL_BUDGET_TOKENS` = 500: history is prefix, not tail.
 
-**Append-only, reseeded by the block.** The region is padded to a whole number
-of engine blocks (1,568 tokens on gx10-1, read from the engine's metrics) and
-an appended turn *spends the padding* rather than moving the seal, so
-`cached_tokens` steps up by exactly one block and never by a part of one. When
-the filler falls to `RESEAL_HEADROOM_TOKENS` = 96 the region is re-sealed one
-block higher: the turn in hand is served with the seal it already had, the
-reseal runs off the event loop with `BRAIN_HISTORY_RESEAL_MIN_S` (30 s) as the
-floor between two, writes a `ledger` row, and re-warms **the session it
-sealed**. A failed reseal keeps the seal it has; it is never a failed brain.
+**Append-only, and padded by the layout.** `BRAIN_HISTORY_LAYOUT`, two shapes
+for the same region, both padding it to a whole number of engine blocks
+(1,568 on gx10-1, read from the engine's metrics). A reseal runs off the event
+loop, writes a `ledger` row, and re-warms **the session it sealed**; a failed
+reseal keeps the seal it has and is never a failed brain.
 
-**Ceiling, and no summarisation.** `BRAIN_HISTORY_MAX_BLOCKS`, default 8. A
-reseal that would pass it drops the *oldest whole block* of turns and re-seals
-at the ceiling — the only event in the design that rewrites bytes already
-cached, paid for once by the re-warm. Nothing is summarised and no model is
-called: this is section 11's "one line per older turn, oldest dropped first
-... deterministic, no model call", with RRRobot's recomputed condensed head
-dropped, because re-condensing a head
-as the tail moves rewrites the region's first bytes on every turn, which is the
-opposite of append-only. Every turn stays in `turns` whatever the region drops.
+* **`spend_down`** (task 13 Part E; the layout until task 14 Part E.2). The
+  padding is one trailing block and an appended turn *spends it down* rather
+  than moving the seal, so `cached_tokens` steps up by exactly one block and
+  never by a part of one. When the filler falls to `RESEAL_HEADROOM_TOKENS`
+  = 96 the region is re-sealed one block higher, throttled by
+  `BRAIN_HISTORY_RESEAL_MIN_S` (30 s).
+* **`per_turn`** (task 14 Part E.2, **the default since 2026-09-06**). The
+  region is re-sealed after **every terminal turn**, with the padding
+  *interleaved*: each turn's lines are followed by the filler that closes their
+  own block. The seal is therefore append-only in the strict sense — it adds a
+  block and rewrites nothing — so a request built between two seals is
+  byte-for-byte the text the last seal produced, the whole region is a cache
+  hit, and the re-warm behind each seal pays one block. The seal is driven by
+  the assistant `turns` row (`Store.register_view_hook`), never by `build`,
+  which would be one turn late; and the 30 s throttle does **not** apply to it.
+  Measured on the same ten inputs as Part E, twice: uncached tokens **201-227**
+  at every block count against a no-history baseline of 222, and request-1 TTFT
+  216 ms with no region, 831 ms at four blocks, **972 ms at eight** — against
+  `spend_down`'s 1,127 ms at *two* blocks and 2,331 at eight. The +914 ms Part E
+  measured at any ceiling was the open block, and closing it is what removes it.
+
+**Ceiling: drop-oldest under `spend_down`, one summary block under
+`per_turn`.** `BRAIN_HISTORY_MAX_BLOCKS`, default **8**, which under `per_turn`
+is a count of *turns* (one terminal turn is one seal is one block).
+
+* `spend_down`: a reseal that would pass the ceiling drops the *oldest whole
+  block* of turns and re-seals at it. No model is called — section 11's "one
+  line per older turn, oldest dropped first ... deterministic, no model call",
+  with RRRobot's recomputed condensed head dropped, because re-condensing a
+  head as the tail moves rewrites the region's first bytes on every turn.
+* `per_turn`: **nothing is ever dropped mid-session.** Part E.6 measured the
+  turn after a drop-oldest paying **8.2 s**, because dropping the oldest block
+  shifts every byte above it and the whole region is re-prefilled. At the
+  ceiling the sealed blocks are instead replaced by ONE summary block written
+  by Tier A — one `complete` at priority 1, in the background, under
+  `BRAIN_HISTORY_SUMMARY_DEADLINE_S`, with the region's own text in and a
+  bounded summary out, marked in the prompt and placed above the turns that are
+  still verbatim — and the count restarts at 1 + the turns that arrived while
+  the call ran. Section 11's "no model calls **in the turn path**" holds: no
+  turn waits for it, a turn that arrives while it runs is served the full
+  verbatim region, and a call that fails leaves the region untouched and is
+  retried at the next terminal turn. One `ledger` row per call, success or
+  failure. Measured: 16 turns in, 934-1,017 prompt / 241-273 completion tokens,
+  1,103-1,242 chars out, 26-29 s — and the one turn that straddles it pays
+  1.5 s against drop-oldest's 8.2 s.
+
+**The first seal of a process honours the ceiling** (task 14 Part E.4.1, fixed
+in E.2). `seal` computed `want = sealed_blocks + 1`, which is 1 on a first seal
+however long the rebuilt transcript is, so every restart sealed the robot's
+region at nine blocks against a ceiling of four and served that until the next
+reseal caught it ~31 s later. The first seal now estimates the region's own
+size and takes the ceiling branch when it is over.
+
+Every turn stays in `turns` whatever the region drops or folds into a summary.
 
 **Session scope, and the day boundary.** One region per `turns.session_id`,
 scoped to `state.day_boundary.boundary_seq`, so a probe session's transcript is

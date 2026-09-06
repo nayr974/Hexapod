@@ -1,0 +1,25 @@
+2026-09-06 22:26:51,776 INFO    brain.context.assembly: history: session per-turn-8 re-sealed (first) -- 2 turn(s), 0 block(s) -> 1, prefix 15680 -> 17248 tokens, 1427 filler words
+2026-09-06 22:26:53,579 INFO    brain.app: context: prefix warm 1802 ms for session per-turn-8 (prompt 17447, cached 15680, 8 completion token(s), 7 tool spec(s) on the request, history 2 turn(s) / 1 block(s))
+2026-09-06 22:27:19,806 INFO    brain.context.assembly: history: session per-turn-8 re-sealed (grew) -- 4 turn(s), 1 block(s) -> 2, prefix 17248 -> 18816 tokens, 1351 filler words
+2026-09-06 22:27:21,959 INFO    brain.app: context: prefix warm 2152 ms for session per-turn-8 (prompt 19015, cached 15680, 3 completion token(s), 7 tool spec(s) on the request, history 4 turn(s) / 2 block(s))
+2026-09-06 22:27:27,414 INFO    brain.context.assembly: history: session per-turn-8 re-sealed (grew) -- 6 turn(s), 2 block(s) -> 3, prefix 18816 -> 20384 tokens, 1464 filler words
+2026-09-06 22:27:30,121 INFO    brain.app: context: prefix warm 2706 ms for session per-turn-8 (prompt 20583, cached 17248, 8 completion token(s), 7 tool spec(s) on the request, history 6 turn(s) / 3 block(s))
+2026-09-06 22:27:42,627 INFO    brain.context.assembly: history: session per-turn-8 re-sealed (grew) -- 8 turn(s), 3 block(s) -> 4, prefix 20384 -> 21952 tokens, 1371 filler words
+2026-09-06 22:27:45,081 INFO    brain.app: context: prefix warm 2453 ms for session per-turn-8 (prompt 22151, cached 18816, 5 completion token(s), 7 tool spec(s) on the request, history 8 turn(s) / 4 block(s))
+2026-09-06 22:27:54,294 INFO    brain.context.assembly: history: session per-turn-8 re-sealed (grew) -- 10 turn(s), 4 block(s) -> 5, prefix 21952 -> 23520 tokens, 1406 filler words
+2026-09-06 22:27:56,885 INFO    brain.app: context: prefix warm 2590 ms for session per-turn-8 (prompt 23719, cached 20384, 6 completion token(s), 7 tool spec(s) on the request, history 10 turn(s) / 5 block(s))
+2026-09-06 22:28:01,070 INFO    brain.context.assembly: history: session per-turn-8 re-sealed (grew) -- 12 turn(s), 5 block(s) -> 6, prefix 23520 -> 25088 tokens, 1477 filler words
+2026-09-06 22:28:03,412 INFO    brain.app: context: prefix warm 2341 ms for session per-turn-8 (prompt 25287, cached 21952, 3 completion token(s), 7 tool spec(s) on the request, history 12 turn(s) / 6 block(s))
+2026-09-06 22:28:04,655 INFO    brain.context.assembly: history: session per-turn-8 re-sealed (grew) -- 14 turn(s), 6 block(s) -> 7, prefix 25088 -> 26656 tokens, 1511 filler words
+2026-09-06 22:28:07,546 INFO    brain.app: context: prefix warm 2890 ms for session per-turn-8 (prompt 26855, cached 23520, 8 completion token(s), 7 tool spec(s) on the request, history 14 turn(s) / 7 block(s))
+2026-09-06 22:28:15,441 INFO    brain.context.assembly: history: session per-turn-8 re-sealed (grew) -- 16 turn(s), 7 block(s) -> 8, prefix 26656 -> 28224 tokens, 1420 filler words
+2026-09-06 22:28:18,408 INFO    brain.app: context: prefix warm 2966 ms for session per-turn-8 (prompt 28423, cached 25088, 8 completion token(s), 7 tool spec(s) on the request, history 16 turn(s) / 8 block(s))
+2026-09-06 22:28:47,213 INFO    brain.app: history: session per-turn-8 summarised -- 16 turn(s) in 8 block(s) -> one block of 1242 char(s), 934 prompt / 273 completion token(s), 28804 ms
+2026-09-06 22:28:47,412 INFO    brain.context.assembly: history: session per-turn-8 re-sealed (summary) -- 2 turn(s), 0 block(s) -> 3, prefix 15680 -> 20384 tokens, 4150 filler words
+2026-09-06 22:28:50,583 INFO    brain.app: context: prefix warm 3170 ms for session per-turn-8 (prompt 20716, cached 15680, 3 completion token(s), 7 tool spec(s) on the request, history 4 turn(s) / 3 block(s))
+2026-09-06 22:28:50,957 INFO    brain.context.assembly: history: session per-turn-8 re-sealed (grew) -- 4 turn(s), 3 block(s) -> 4, prefix 20384 -> 21952 tokens, 1401 filler words
+2026-09-06 22:28:52,345 INFO    brain.app: context: prefix warm 1386 ms for session per-turn-8 (prompt 22151, cached 20384, 2 completion token(s), 7 tool spec(s) on the request, history 4 turn(s) / 4 block(s))
+2026-09-06 22:29:00,332 INFO    brain.context.assembly: history: session per-turn-8 re-sealed (grew) -- 6 turn(s), 4 block(s) -> 5, prefix 21952 -> 23520 tokens, 1413 filler words
+2026-09-06 22:29:02,529 INFO    brain.app: context: prefix warm 2196 ms for session per-turn-8 (prompt 23719, cached 20384, 2 completion token(s), 7 tool spec(s) on the request, history 6 turn(s) / 5 block(s))
+2026-09-06 22:29:04,024 INFO    brain.context.assembly: history: session per-turn-8 re-sealed (grew) -- 8 turn(s), 5 block(s) -> 6, prefix 23520 -> 25088 tokens, 1509 filler words
+2026-09-06 22:29:06,751 INFO    brain.app: context: prefix warm 2727 ms for session per-turn-8 (prompt 25287, cached 21952, 8 completion token(s), 7 tool spec(s) on the request, history 8 turn(s) / 6 block(s))

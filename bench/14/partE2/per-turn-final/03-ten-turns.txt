@@ -1,0 +1,81 @@
+# bench/14/partE2/run_turns.py -- task 14 Part E.2, per-turn sealing
+$ date -u -> 2026-09-06T22:35:51Z
+connect ws://127.0.0.1:18792/robot?session=per-turn-final&token=<masked>
+prefix_block: 1568   prefix_tokens: 15680
+history (primary) at start: {"blocks": 9, "boundary_seq": 154, "dropped": 0, "enabled": true, "filler_words": 0, "layout": "per_turn", "max_blocks": 8, "pending": 0, "reseeds": 1, "scale": 1.101, "sealed_at": 1788734127.8972132, "sealed_entries": 400, "session": "reachy", "sessions": 1, "summaries": 0, "summarised": 0, "summary_at": null, "summary_chars": 0, "summary_failures": 0, "summary_head": "", "summary_in_flight": false, "tokens": 14472, "turns": 462}
+history (per-turn-final) at start: {}
+prefix_warm at start: {"cached_tokens": 29792, "completion_tokens": 8, "history_blocks": 9, "history_turns": 462, "max_tokens": 8, "ms": 1798, "ok": true, "prompt_tokens": 30963, "ran": true, "sealed": {"align_ms": 313, "ran": true, "reseed": {"at": 1788734127.8972132, "blocks_after": 9, "blocks_before": 0, "dropped": 0, "event": "history_reseed", "filler_words": 261, "layout": "per_turn", "prefix_tokens_after": 29792, "prefix_tokens_before": 15680, "reason": "first", "scale": 1.101, "session_id": "reachy", "turns": 400}}, "session": "reachy", "tools": 7}
+
+--- turn 1: Good evening. My name is Ryan, and I am going to ask you ten things in...
+    reply: "[EMOTION:curious] [LOOK:ryan]\nGood evening, Ryan. I'm here and listening — go ahead and send them through, one at a time."
+    run r67c43ee69988 requests=1 request-1 prompt=15903 cached=15680 uncached=223 ttft=220.744 ms  total=3646 ms
+    region: blocks None -> 1, turns None -> 2, reseeds=1 dropped=0 summaries=0
+    gap 1.544 s: seal at 0.212 s -> 1 block(s); warm at None s null
+--- turn 2: What is the difference between a hexapod's tripod gait and its wave ga...
+    reply: 'The main difference is how the legs move in time. In a tripod gait, the three legs on one side of the body swing while the other three stay planted, then they swap. In a wave gait, all six legs move o'
+    run r191cb176f766 requests=1 request-1 prompt=17459 cached=17248 uncached=211 ttft=379.409 ms  total=12575 ms
+    region: blocks 1 -> 2, turns 2 -> 4, reseeds=2 dropped=0 summaries=0
+    gap 1.529 s: seal at 0.306 s -> 2 block(s); warm at None s null
+--- turn 3: What did I just ask you?...
+    reply: "You just asked what the difference is between a hexapod's tripod gait and its wave gait. I told you that tripod swaps which three legs are moving, while wave sends all six in sequence, and that tripod"
+    run r201427738875 requests=1 request-1 prompt=19015 cached=18816 uncached=199 ttft=710.696 ms  total=6047 ms
+    region: blocks 2 -> 3, turns 4 -> 6, reseeds=3 dropped=0 summaries=0
+    gap 1.545 s: seal at 0.309 s -> 3 block(s); warm at None s null
+--- turn 4: Now tell me about the ripple gait, and say how it differs from the one...
+    reply: '[EMOTION:curious] The ripple gait is basically an intermediate: the legs move one after another in a wave, but the phases are arranged so there are always at least four, usually five, feet on the grou'
+    run r0eef334090e5 requests=1 request-1 prompt=20597 cached=20384 uncached=213 ttft=1828.498 ms  total=15387 ms
+    region: blocks 3 -> 4, turns 6 -> 8, reseeds=4 dropped=0 summaries=0
+    gap 1.529 s: seal at 0.308 s -> 4 block(s); warm at None s null
+--- turn 5: I have three questions about the kitchen: is the light on, is the kett...
+    reply: "Let me take a look.[EMOTION:confused] I can't answer those. I'm not in the kitchen and can't see it — I only have my own eyes, which are on the desk right now. The nearest thing I can see is a closed "
+    run r7ddaeecfea59 requests=2 request-1 prompt=22168 cached=21952 uncached=216 ttft=None ms  total=24997 ms
+    region: blocks 4 -> 5, turns 8 -> 10, reseeds=5 dropped=0 summaries=0
+    gap 1.531 s: seal at 0.306 s -> 5 block(s); warm at None s null
+--- turn 6: And the second one?...
+    reply: "You just asked about the ripple gait and how it differs from the one before it. I explained that ripple keeps four or five feet down at any moment, so it's steadier than a pure wave gait but a bit slo"
+    run r0d794fd3a47f requests=1 request-1 prompt=23717 cached=23520 uncached=197 ttft=919.636 ms  total=5709 ms
+    region: blocks 5 -> 6, turns 10 -> 12, reseeds=6 dropped=0 summaries=0
+    gap 1.542 s: seal at 0.42 s -> 6 block(s); warm at None s null
+--- turn 7: What is my name?...
+    reply: "[EMOTION:curious] Your name is Ryan. You told me at the start of this session, and I've kept it on file ever since."
+    run rca81eb7f70e0 requests=1 request-1 prompt=25285 cached=25088 uncached=197 ttft=1761.849 ms  total=4829 ms
+    region: blocks 6 -> 7, turns 12 -> 14, reseeds=7 dropped=0 summaries=0
+    gap 1.534 s: seal at 0.307 s -> 7 block(s); warm at None s null
+--- turn 8: Describe, in three sentences, what you would do if your camera went bl...
+    reply: 'I\'d keep my end of the conversation going and just stop pretending I can see — I\'ll say something like "I\'m blind for the moment," so you\'re not talking to a face that can\'t look back. Then I\'d work o'
+    run r48cf1eeeabdb requests=1 request-1 prompt=26870 cached=26656 uncached=214 ttft=915.472 ms  total=13171 ms
+    region: blocks 7 -> 8, turns 14 -> 16, reseeds=8 dropped=0 summaries=0
+    gap 1.528 s: seal at 0.308 s -> 8 block(s); warm at None s null
+--- turn 9: Summarise everything I have asked you so far, one short line each....
+    reply: "Good evening intro, where you told me your name and asked for short answers.\nDifference between a hexapod's tripod and wave gait.\nWhat you had just asked me.\nTell me about the ripple gait and how it d"
+    run r7ef3fd0d2930 requests=1 request-1 prompt=28432 cached=28224 uncached=208 ttft=966.259 ms  total=11953 ms
+    region: blocks 8 -> 8, turns 16 -> 16, reseeds=8 dropped=0 summaries=0
+    gap 1.544 s: seal at None s -> None block(s); warm at None s null
+--- turn 10: Which of my questions have you not actually been able to answer, and w...
+    reply: "Three of them.\n\n1. The kitchen one — light on, kettle hot, window open. I can't see the kitchen from where I'm sitting and I have no sensors or device controls in there, so I had no way to actually ch"
+    run r3775f21b2888 requests=1 request-1 prompt=28543 cached=26656 uncached=1887 ttft=1476.509 ms  total=21560 ms
+    region: blocks 8 -> 4, turns 16 -> 4, reseeds=10 dropped=0 summaries=1
+    gap 1.543 s: seal at 0.31 s -> 4 block(s); warm at None s null
+    history_summary: {"at": 1788734276.1463592, "blocks_before": 8, "cached_tokens": 0, "chars": 999, "completion_tokens": 208, "error": null, "event": "history_summary", "ms": 24560, "ok": true, "prompt_tokens": 947, "session_id": "per-turn-final", "turns": 16}
+
+| n | prompt | cached | uncached | req-1 TTFT ms | total ms | reqs | blocks at send | blocks after | turns | warm before next turn |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 15903 | 15680 | 223 | 220.744 | 3646 | 1 | None | 1 | 2 | NO |
+| 2 | 17459 | 17248 | 211 | 379.409 | 12575 | 1 | 1 | 2 | 4 | NO |
+| 3 | 19015 | 18816 | 199 | 710.696 | 6047 | 1 | 2 | 3 | 6 | NO |
+| 4 | 20597 | 20384 | 213 | 1828.498 | 15387 | 1 | 3 | 4 | 8 | NO |
+| 5 | 22168 | 21952 | 216 | None | 24997 | 2 | 4 | 5 | 10 | NO |
+| 6 | 23717 | 23520 | 197 | 919.636 | 5709 | 1 | 5 | 6 | 12 | NO |
+| 7 | 25285 | 25088 | 197 | 1761.849 | 4829 | 1 | 6 | 7 | 14 | NO |
+| 8 | 26870 | 26656 | 214 | 915.472 | 13171 | 1 | 7 | 8 | 16 | NO |
+| 9 | 28432 | 28224 | 208 | 966.259 | 11953 | 1 | 8 | 8 | 16 | NO |
+| 10 | 28543 | 26656 | 1887 | 1476.509 | 21560 | 1 | 8 | 4 | 4 | NO |
+
+request-1 ttft_ms n=9 p50=919.636 min=220.744 max=1828.498
+request-1 uncached n=10 p50=213 min=197 max=1887
+
+history (per-turn-final) at end: {"blocks": 4, "boundary_seq": 154, "dropped": 0, "filler_words": 1345, "layout": "per_turn", "max_blocks": 8, "pending": 0, "reseeds": 10, "scale": 0.7674, "sealed_at": 1788734285.6050627, "sealed_entries": 4, "session": "per-turn-final", "summaries": 1, "summarised": 16, "summary_at": 1788734276.1462321, "summary_chars": 999, "summary_failures": 0, "summary_head": "Ryan introduced himself and requested ten consecutive questions, each answered in two or three sentences.\nHe asked about the difference between a hexapod's tripod and wave gaits.\nThe robot explained t", "summary_in_flight": false, "tokens": 474, "turns": 4}
+/health.history_reseed: {"ok": false, "ran": false, "reason": "the region is already sealed", "session": "per-turn-final", "throttled": false}
+/health.history_summary: {"at": 1788734276.1463592, "blocks_before": 8, "cached_tokens": 0, "chars": 999, "completion_tokens": 208, "error": null, "event": "history_summary", "ms": 24560, "ok": true, "prompt_tokens": 947, "session_id": "per-turn-final", "turns": 16}
+turns whose reply is doubled (D-E2): none
+rows -> bench/14/partE2/per-turn-final/03-ten-turns.json

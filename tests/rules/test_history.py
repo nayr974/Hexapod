@@ -17,6 +17,7 @@ tier is down.
 
 from __future__ import annotations
 
+import asyncio
 import pathlib
 
 import pytest
@@ -42,6 +43,10 @@ def stub_tokens(text: str) -> int:
 
 
 def assembler(store=None, **kw) -> ContextAssembler:
+    """Everything above the Part E.2 section is about the `spend_down` layout,
+    which is still a supported one, so it is pinned here rather than left to
+    the default (`per_turn` since task 14 Part E.2)."""
+    kw.setdefault("history_layout", "spend_down")
     return ContextAssembler(
         PROMPTS, count_tokens=stub_tokens,
         history=HistorySource(store) if store is not None else None, **kw)
@@ -279,13 +284,15 @@ def test_the_ceiling_drops_the_oldest_whole_block_and_never_summarises(store):
     assert "answer 13" in system
 
 
-def test_the_ceiling_is_a_knob_and_the_default_is_four_blocks():
-    # Four since task 14 Part E measured first-token time against the ceiling
-    # (`docs/results/14-mind-slice-1.md` Part E, 2026-09-06); eight until then.
+def test_the_ceiling_is_a_knob_and_the_default_is_eight():
+    # Eight until task 14 Part E, four after it (the ceiling was the latency
+    # knob under `spend_down`), and eight again after Part E.2: under
+    # `per_turn` a held block costs 45 ms and eight of them are 972 ms against
+    # `spend_down`'s 1,127 ms at TWO (`docs/results/14-mind-slice-1.md` E.2).
     from brain.app import Config
     from brain.context.history import DEFAULT_MAX_BLOCKS
 
-    assert DEFAULT_MAX_BLOCKS == 4
+    assert DEFAULT_MAX_BLOCKS == 8
     assert Config.from_env({}).history_max_blocks == DEFAULT_MAX_BLOCKS
     assert Config.from_env({"BRAIN_HISTORY_MAX_BLOCKS": "3"}).history_max_blocks == 3
     assert Config.from_env({"BRAIN_HISTORY": "0"}).history is False
@@ -453,7 +460,8 @@ def test_a_store_that_raises_costs_no_turn():
 
 def test_a_bare_session_history_counts_and_seals_by_hand():
     """The unit under the assembler, so the arithmetic is readable on its own."""
-    region = SessionHistory("s", block=BLOCK_TOKENS, max_blocks=2)
+    region = SessionHistory("s", block=BLOCK_TOKENS, max_blocks=2,
+                            layout="spend_down")
     region.append_rows([
         {"id": 1, "role": "user", "text": "hello there", "run_id": "r1"},
         {"id": 2, "role": "assistant", "text": "hello yourself", "run_id": "r1"},
@@ -493,7 +501,7 @@ async def test_the_brain_reseals_rewarms_and_writes_one_ledger_row(store, monkey
     from brain.app import Brain, Config
 
     brain = Brain(Config(prompts_root=str(PROMPTS), session_id=SESSION,
-                         history_reseal_min_s=0.0))
+                         history_reseal_min_s=0.0, history_layout="spend_down"))
     brain.store = store
     brain.gateway = _WarmGateway()
     brain.assembler = assembler(store, on_history_reseed=lambda r: None)
@@ -532,7 +540,8 @@ async def test_the_brain_reseals_rewarms_and_writes_one_ledger_row(store, monkey
 async def test_a_reseal_with_nothing_to_do_costs_no_warm(store, monkeypatch):
     from brain.app import Brain, Config
 
-    brain = Brain(Config(prompts_root=str(PROMPTS), session_id=SESSION))
+    brain = Brain(Config(prompts_root=str(PROMPTS), session_id=SESSION,
+                         history_layout="spend_down"))
     brain.store = store
     brain.gateway = _WarmGateway()
     brain.assembler = assembler(store)
@@ -582,7 +591,7 @@ def _brain_for_warm(store, monkeypatch, *, live_hook: bool = False, **cfg):
     from brain.app import Brain, Config
 
     brain = Brain(Config(prompts_root=str(PROMPTS), session_id=SESSION,
-                         history_reseal_min_s=0.0, **cfg))
+                         history_reseal_min_s=0.0, history_layout="spend_down", **cfg))
     brain.store = store
     brain.gateway = _WarmGateway()
     brain.assembler = assembler(
@@ -698,3 +707,366 @@ async def test_the_pre_warm_seal_never_costs_the_start(store, monkeypatch):
     assert result["ok"] is True and brain.ready is True
     assert "error" in result["sealed"]
     assert len(brain.gateway.requests) == 1
+
+
+# ==========================================================================
+# Task 14 Part E.2: the `per_turn` layout
+#
+# `spend_down` (everything above) re-renders the region from its lines plus one
+# trailing filler, so appending a turn moves every byte after the transcript's
+# end and the block it is growing into is re-read on EVERY turn -- Part E
+# measured that at +914 ms of first-token time at any ceiling. `per_turn`
+# seals after every terminal turn with the padding interleaved, so the seal is
+# append-only, a request between two seals is byte-identical to the last seal,
+# and the re-warm pays one block.
+# ==========================================================================
+from brain.context.history import LAYOUT_PER_TURN, SUMMARY_MARKER  # noqa: E402
+
+PER_TURN = {"history_layout": LAYOUT_PER_TURN}
+
+
+def per_turn_assembler(store, **kw):
+    """An aligned assembler on the per-turn layout."""
+    return aligned(assembler(store, history_layout=LAYOUT_PER_TURN, **kw))
+
+
+def turn_and_seal(asm, store, n: int, *, session: str = SESSION, words: int = 40) -> None:
+    """One exchange, then the seal the process runs after a terminal turn."""
+    say(store, session, f"pt{n}", f"question {n} " + "word " * words,
+        f"answer {n} " + "word " * words)
+    asm.refresh_history(session)
+    if asm.histories[session].needs_reseal:
+        asm.seal_history(session, stub_tokens)
+
+
+def test_per_turn_seals_after_every_turn_and_each_seal_is_one_block(store):
+    """`blocks` is a count of TURNS, and the seal is the only thing that grows
+    it. Ten turns, ten blocks, one reseed each."""
+    asm = per_turn_assembler(store, history_max_blocks=12)
+    base = asm.aligned.tokens_after
+    region = None
+    for n in range(1, 11):
+        turn_and_seal(asm, store, n)
+        region = asm.histories[SESSION]
+        assert region.blocks == n, "one terminal turn, one block"
+        system = asm.build("x", session_id=SESSION).messages[0]["content"]
+        assert stub_tokens(system) == base + n * BLOCK_TOKENS
+    assert region.reseeds == 10
+    assert region.dropped == 0, "per_turn never drops"
+
+
+def test_the_open_block_is_empty_when_the_next_request_is_built(store):
+    """The whole latency claim, as an identity on the bytes.
+
+    A request built after a per-turn seal is EXACTLY the text that seal
+    produced (and that its re-warm put in front of the engine), so the whole
+    region is a prefix-cache hit and the turn's uncached tokens are the tail's.
+    """
+    asm = per_turn_assembler(store)
+    turn_and_seal(asm, store, 1)
+    first = asm.build("x", session_id=SESSION).messages[0]["content"]
+    again = asm.build("a different live message", session_id=SESSION).messages[0]["content"]
+    assert again == first, "nothing was appended between two requests"
+
+    turn_and_seal(asm, store, 2)
+    second = asm.build("x", session_id=SESSION).messages[0]["content"]
+    # Append-only: the new prompt is the old one plus one block. Not "agrees up
+    # to the growth point" -- literally a prefix, which is what makes the
+    # re-warm cost one block instead of the region.
+    assert second.startswith(first)
+    assert stub_tokens(second) - stub_tokens(first) == BLOCK_TOKENS
+    assert "answer 2" in second and "answer 1" in second
+
+
+def test_the_spend_down_layout_still_moves_the_bytes_it_always_moved(store):
+    """The contrast, kept as a test: `spend_down` is untouched by Part E.2."""
+    asm = aligned(assembler(store))
+    say(store, SESSION, "r1", "question 1", "answer 1")
+    asm.build("x", session_id=SESSION)
+    asm.seal_history(SESSION, stub_tokens)
+    first = asm.build("x", session_id=SESSION).messages[0]["content"]
+    say(store, SESSION, "r2", "question 2", "answer 2")
+    second = asm.build("x", session_id=SESSION).messages[0]["content"]
+    assert not second.startswith(first), "the append spent the padding down"
+    assert asm.histories[SESSION].layout == "spend_down"
+
+
+def test_a_turn_that_lands_before_the_seal_costs_its_own_tokens_only(store):
+    """The warm-in-flight race, on the region's side.
+
+    A turn that arrives before the seal has run is served the sealed text plus
+    its own new lines appended AFTER the last filler -- so it pays for those
+    lines and invalidates nothing that was already cached.
+    """
+    asm = per_turn_assembler(store)
+    turn_and_seal(asm, store, 1)
+    sealed = asm.build("x", session_id=SESSION).messages[0]["content"]
+
+    # The next turn lands, and no seal runs before the request is built.
+    say(store, SESSION, "pt2", "question 2", "answer 2")
+    racing = asm.build("x", session_id=SESSION).messages[0]["content"]
+    assert racing.startswith(sealed), "still append-only, seal or no seal"
+    assert asm.histories[SESSION].needs_reseal, "and the seal is owed"
+
+    asm.seal_history(SESSION, stub_tokens)
+    settled = asm.build("x", session_id=SESSION).messages[0]["content"]
+    assert settled.startswith(racing), "the seal only added the padding"
+    assert stub_tokens(settled) % BLOCK_TOKENS == 0
+
+
+def test_the_ceiling_is_a_count_of_turns_and_nothing_is_dropped(store):
+    asm = per_turn_assembler(store, history_max_blocks=3)
+    for n in range(1, 7):
+        turn_and_seal(asm, store, n)
+    region = asm.histories[SESSION]
+    assert region.blocks == 3, "the ceiling holds, in turns"
+    assert region.dropped == 0, "no drop-oldest: Part E.6 measured it at 8.2 s"
+    assert region.needs_summary, "the summary is what replaces the drop"
+    system = asm.build("x", session_id=SESSION).messages[0]["content"]
+    assert "question 1" in system, "the region is intact until the summary lands"
+    assert "question 6" in system
+
+
+def test_the_first_seal_of_a_process_honours_the_ceiling(store):
+    """E.4.1, fixed for both layouts.
+
+    `seal` computed `want = sealed_blocks + 1`, which is 1 on a first seal
+    however long the transcript is: every arm of Part E, and the robot at every
+    restart, sealed a rebuilt region at NINE blocks against a ceiling of four
+    and served that until the next reseal caught it ~31 s later (E.8).
+    """
+    for layout, expect_dropped in ((None, True), (LAYOUT_PER_TURN, False)):
+        kw = {} if layout is None else {"history_layout": layout}
+        asm = aligned(assembler(store, history_max_blocks=2, **kw))
+        session = f"first-seal-{layout}"
+        for n in range(30):
+            say(store, session, f"f{n}", f"question {n} " + "word " * 60,
+                f"answer {n} " + "word " * 60)
+        asm.refresh_history(session)
+        region = asm.histories[session]
+        assert region.sealed_blocks == 0, "nothing has been sealed yet"
+        assert region.estimated_blocks > region.max_blocks, "and it is over the ceiling"
+
+        reseed = asm.seal_history(session, stub_tokens)
+        assert reseed is not None
+        assert reseed.reason == "ceiling", "the first seal saw the ceiling"
+        assert region.blocks <= region.max_blocks or layout == LAYOUT_PER_TURN
+        assert (region.dropped > 0) is expect_dropped
+        if layout == LAYOUT_PER_TURN:
+            assert region.needs_summary, "per_turn asks for the summary instead"
+
+
+# -- the summary that replaces the drop ------------------------------------
+def test_the_summary_replaces_the_sealed_blocks_and_the_count_restarts(store):
+    asm = per_turn_assembler(store, history_max_blocks=3)
+    for n in range(1, 5):
+        turn_and_seal(asm, store, n)
+    region = asm.histories[SESSION]
+    assert region.needs_summary
+
+    text, upto, turns = region.begin_summary()
+    assert region.summary_in_flight is True
+    assert "question 1" in text and "answer 4" in text
+    assert turns == len(region.entries)
+    # A turn arrives while the call is in flight: it stays verbatim.
+    say(store, SESSION, "pt99", "question 99", "answer 99")
+    asm.refresh_history(SESSION)
+
+    folded = region.install_summary("Ryan asked four things about gaits.", upto)
+    assert folded == turns
+    assert region.summary_in_flight is False
+    assert region.summaries == 1 and region.summarised == turns
+    assert region.sealed_blocks == 0, "the region is unsealed: its first bytes moved"
+
+    reseed = asm.seal_history(SESSION, stub_tokens)
+    assert reseed.reason == "summary"
+    # "the count restarts at 1 + the turns since": one summary block plus the
+    # two rows (user + assistant) that landed while the call was in flight.
+    assert region.blocks == 1 + 2
+    system = asm.build("x", session_id=SESSION).messages[0]["content"]
+    assert SUMMARY_MARKER in system
+    assert "Ryan asked four things about gaits." in system
+    assert "question 1" not in system, "the summarised turns are out of the prompt"
+    assert "question 99" in system, "the turns since are still verbatim"
+    # Nothing was deleted: every folded turn is still a `turns` row.
+    kept = store.query("turns", where={"session_id": SESSION}, order="id asc")
+    assert any("question 1" in (r["text"] or "") for r in kept)
+
+
+def test_a_failed_summary_keeps_the_region_and_is_retried(store):
+    asm = per_turn_assembler(store, history_max_blocks=2)
+    for n in range(1, 4):
+        turn_and_seal(asm, store, n)
+    region = asm.histories[SESSION]
+    before = asm.build("x", session_id=SESSION).messages[0]["content"]
+    assert region.needs_summary
+
+    region.begin_summary()
+    assert region.needs_summary is False, "one call at a time"
+    region.fail_summary()
+
+    assert region.summary_failures == 1
+    assert region.summaries == 0 and region.summary == ""
+    assert asm.build("x", session_id=SESSION).messages[0]["content"] == before
+    assert region.needs_summary, "and the next terminal turn tries again"
+
+
+def test_a_summary_that_is_only_markup_is_not_installed(store):
+    """`summary_body` collapses every line; a reply that survives as nothing is
+    a failed summary, not an empty block in the prompt."""
+    asm = per_turn_assembler(store, history_max_blocks=2)
+    for n in range(1, 4):
+        turn_and_seal(asm, store, n)
+    region = asm.histories[SESSION]
+    region.begin_summary()
+    assert region.install_summary("###\n>\n*", region.entries[-1].row_id) == 0
+    assert region.summary == "" and region.summaries == 0
+
+
+def test_the_layout_is_a_knob_and_the_default_is_per_turn():
+    from brain.app import Config
+    from brain.context.history import DEFAULT_LAYOUT, LAYOUT_SPEND_DOWN
+
+    assert DEFAULT_LAYOUT == LAYOUT_PER_TURN
+    assert Config.from_env({}).history_layout == LAYOUT_PER_TURN
+    assert Config.from_env({"BRAIN_HISTORY_LAYOUT": "spend_down"}).history_layout == (
+        LAYOUT_SPEND_DOWN)
+    # A typo must not silently change the shape of every prompt.
+    assert Config.from_env({"BRAIN_HISTORY_LAYOUT": "pre_turn"}).history_layout == \
+        LAYOUT_PER_TURN
+
+
+# -- the process's half of the layout --------------------------------------
+class _SummaryGateway(_WarmGateway):
+    """`_WarmGateway` plus a scripted `complete` for the summary call."""
+
+    def __init__(self, text: str = "Ryan asked about gaits and the kitchen.",
+                 error: Exception | None = None) -> None:
+        super().__init__()
+        self.completions: list = []
+        self.text = text
+        self.error = error
+
+    async def complete(self, req):
+        from brain.gateway import Completion, Usage
+
+        self.completions.append(req)
+        if self.error is not None:
+            raise self.error
+        return Completion(text=self.text,
+                          usage=Usage(prompt_tokens=900, cached_tokens=0,
+                                      completion_tokens=42),
+                          finish_reason="stop")
+
+
+def _per_turn_brain(store, monkeypatch, **cfg):
+    from brain.app import Brain, Config
+
+    brain = Brain(Config(prompts_root=str(PROMPTS), session_id=SESSION,
+                         history_reseal_min_s=30.0, history_layout=LAYOUT_PER_TURN,
+                         **cfg))
+    brain.store = store
+    brain.gateway = _SummaryGateway()
+    brain.assembler = assembler(store, history_layout=LAYOUT_PER_TURN,
+                                history_max_blocks=cfg.get("history_max_blocks", 4),
+                                on_history_reseed=brain._on_history_reseed)
+    brain.aligned = brain.assembler.align(stub_tokens)
+    monkeypatch.setattr(Brain, "prefix_token_counter", lambda self, specs=None: stub_tokens)
+    return brain
+
+
+@pytest.mark.asyncio
+async def test_a_per_turn_seal_is_not_throttled_and_warms_the_new_block(store, monkeypatch):
+    """`BRAIN_HISTORY_RESEAL_MIN_S` is 30 s here. A per-turn seal that waited
+    for it would leave the open block in every prompt inside the window."""
+    brain = _per_turn_brain(store, monkeypatch)
+    say(store, SESSION, "r1", "is the kitchen light on", "the kitchen light is off")
+
+    result = await brain.per_turn_seal(SESSION)
+
+    assert result["ran"] is True
+    seal = result["seals"][0]
+    assert seal["throttled"] is False and "throttled_s" not in seal
+    assert seal["reseed"]["layout"] == LAYOUT_PER_TURN
+    assert seal["warm"]["ok"] is True
+    # The warm carries the sealed region, so the block the seal added is the
+    # only cold one and the next turn sends exactly these bytes.
+    warmed = brain.gateway.requests[-1].messages[0]["content"]
+    assert brain.assembler.build("anything", session_id=SESSION).messages[0]["content"] \
+        == warmed
+    # And the throttle a `spend_down` reseal sets is untouched.
+    assert brain._history_after == 0.0
+
+
+@pytest.mark.asyncio
+async def test_the_ceiling_fires_one_summary_at_priority_one(store, monkeypatch):
+    brain = _per_turn_brain(store, monkeypatch, history_max_blocks=2)
+    for n in range(1, 4):
+        say(store, SESSION, f"r{n}", f"question {n}", f"answer {n}")
+        await brain.per_turn_seal(SESSION)
+
+    summary = brain.history_summary
+    assert summary is not None and summary["ok"] is True
+    assert summary["event"] == "history_summary"
+    assert summary["prompt_tokens"] == 900 and summary["completion_tokens"] == 42
+    assert summary["turns"] > 0 and summary["ms"] >= 0
+
+    req = brain.gateway.completions[-1]
+    assert req.tier == "a" and req.priority == 1
+    assert req.deadline_s == brain.config.history_summary_deadline_s
+    assert req.max_tokens == brain.config.history_summary_max_tokens
+    assert req.tags["consumer"] == "history_summary"
+    assert "question 1" in req.messages[-1]["content"], "the region's text goes in"
+
+    region = brain.assembler.histories[SESSION]
+    assert region.summaries == 1 and region.dropped == 0
+    system = brain.assembler.build("x", session_id=SESSION).messages[0]["content"]
+    assert SUMMARY_MARKER in system and "Ryan asked about gaits" in system
+    assert stub_tokens(system) % BLOCK_TOKENS == 0, "and it was re-sealed"
+
+    rows = [r for r in store.query("ledger", where={"source": "gateway"})
+            if (r["json"] or {}).get("event") == "history_summary"]
+    assert len(rows) == 1
+    assert rows[0]["json"]["session_id"] == SESSION
+
+
+@pytest.mark.asyncio
+async def test_a_summary_call_that_fails_never_costs_a_turn(store, monkeypatch):
+    brain = _per_turn_brain(store, monkeypatch, history_max_blocks=2)
+    brain.gateway.error = RuntimeError("tier a: connection refused")
+    for n in range(1, 4):
+        say(store, SESSION, f"r{n}", f"question {n}", f"answer {n}")
+        await brain.per_turn_seal(SESSION)
+
+    region = brain.assembler.histories[SESSION]
+    assert region.summary_failures >= 1 and region.summaries == 0
+    system = brain.assembler.build("x", session_id=SESSION).messages[0]["content"]
+    assert "question 1" in system, "the region is exactly as it was"
+    assert brain.history_summary["ok"] is False
+    assert "connection refused" in brain.history_summary["error"]
+    # Recorded either way, and the next turn retries.
+    rows = [r for r in store.query("ledger", where={"source": "gateway"})
+            if (r["json"] or {}).get("event") == "history_summary"]
+    assert rows and rows[-1]["json"]["ok"] is False
+    assert region.needs_summary
+
+
+@pytest.mark.asyncio
+async def test_the_store_hook_seals_the_session_whose_turn_landed(store, monkeypatch):
+    """The trigger: `Store.register_view_hook` on `turns`, and only a reply."""
+    brain = _per_turn_brain(store, monkeypatch)
+    brain._arm_per_turn_seal()
+    assert "history-per-turn" in store.view_hooks
+
+    store.append("turns", {"session_id": PROBE, "role": "user", "text": "hello",
+                           "run_id": "h1"}, writer="test")
+    await asyncio.sleep(0)
+    assert brain._history_task is None, "a user row is not a terminal turn"
+
+    store.append("turns", {"session_id": PROBE, "role": "assistant", "text": "hi",
+                           "run_id": "h1"}, writer="test")
+    await asyncio.sleep(0)
+    assert brain._history_task is not None
+    await brain._history_task
+    assert brain.assembler.histories[PROBE].blocks == 1
+    assert SESSION not in brain.assembler.histories, "and only that session"

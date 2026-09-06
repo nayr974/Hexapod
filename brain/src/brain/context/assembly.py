@@ -72,6 +72,7 @@ from .blocks import (
     render_tail,
 )
 from .history import (
+    DEFAULT_LAYOUT,
     DEFAULT_MAX_BLOCKS,
     DEFAULT_ROBOT_LABEL,
     HISTORY_TURN_CHARS,
@@ -239,6 +240,7 @@ class ContextAssembler:
                  history_max_blocks: int = DEFAULT_MAX_BLOCKS,
                  history_robot_label: str = DEFAULT_ROBOT_LABEL,
                  history_turn_chars: int = HISTORY_TURN_CHARS,
+                 history_layout: str = DEFAULT_LAYOUT,
                  on_history_reseed: Callable[[SessionHistory], None] | None = None,
                  logger: logging.Logger | None = None) -> None:
         self.prompts_root = pathlib.Path(prompts_root)
@@ -262,6 +264,10 @@ class ContextAssembler:
         self.history_max_blocks = max(1, int(history_max_blocks))
         self.history_robot_label = history_robot_label
         self.history_turn_chars = max(1, int(history_turn_chars))
+        #: Task 14 Part E.2: `spend_down` or `per_turn`, handed to every region
+        #: this assembler makes (`brain/context/history.py`, the `LAYOUT_*`
+        #: constants). One process, one layout.
+        self.history_layout = history_layout
         #: Called from `build()` when a region has spent its padding. The
         #: handler re-seals and re-warms off the turn path
         #: (`brain.app.Brain._on_history_reseed`); it is a callback rather than
@@ -381,7 +387,8 @@ class ContextAssembler:
         if region is None:
             region = SessionHistory(
                 session_id, block=self.block, max_blocks=self.history_max_blocks,
-                robot_label=self.history_robot_label, turn_chars=self.history_turn_chars)
+                robot_label=self.history_robot_label, turn_chars=self.history_turn_chars,
+                layout=self.history_layout)
             self.histories[session_id] = region
         return region
 
@@ -436,6 +443,7 @@ class ContextAssembler:
             sessions[0] if sessions else None)
         body: dict[str, Any] = {
             "enabled": self.history is not None,
+            "layout": self.history_layout,
             "max_blocks": self.history_max_blocks,
             "sessions": len(self.histories),
             "reseeds": sum(r.reseeds for r in self.histories.values()),
