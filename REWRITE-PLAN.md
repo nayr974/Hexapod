@@ -400,6 +400,13 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   and 1.0 s TTFT. The budget for the brain is therefore: stable prefix
   padded to a block boundary, volatile tail at or under 500 tokens, and the
   tail's contents (room, self, recall, clock, user text) sized to that.
+  Task 08 measured the budget in practice: 355 uncached tokens per turn
+  and 0.57 s to first token with a `Now` block and user text as the tail,
+  and about 145 tokens of tail headroom left. The daily prelude, about 700
+  tokens, therefore does not live in the tail. It is stable for the whole
+  session, so it sits in the stable prefix immediately after the bootstrap
+  files, and the prefix is re-padded to the 1,600-token boundary at each
+  04:00 boundary when the prelude changes; the cache re-warms once a day.
 - The 04:00 reset as a boundary, not a delete. Extraction D9: today's job
   has `misfire: skip`, so a brain that is down at 04:00 never resets that
   day. The rewrite runs the missed boundary at boot catch-up.

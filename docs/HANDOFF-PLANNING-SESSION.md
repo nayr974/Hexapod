@@ -96,6 +96,19 @@ in short form.
   daemon, not RRRobot's, and was deliberately not connected to; the section
   4 skeleton, `deploy/models.lock` and a Makefile exist. The results file's
   "Ryan's parts" item 7 (replay corpus) predates decision 18 and is void.
+- Task 08 is done (commit ab6c4e2, 2026-09-06): brain slice 1. Store,
+  model gateway, run engine with the extracted state machine and ack
+  shapes, the /robot server per body protocol v1, context assembly with
+  the aligned prefix and 500-token tail. 190 tests. Twenty conformance
+  turns under the r6 load: TTFT p50 0.57 s at 355 uncached tokens, one
+  terminal per run, zero schema failures over 3,570 frames; the p95 is the
+  depth-1 queue behind long replies. Decided: the daily prelude lives in
+  the stable prefix, re-aligned at 04:00 (REWRITE-PLAN 6.1).
+- Task 09 is `docs/tasks/09-voice-gateway-and-robot-deploy.md`: deploy
+  tooling from the GX10 with the robot's .env pulled first (Ryan's
+  requirement), the STT and brain units, the voice gateway per the
+  contract and rules, and the first spoken conversation through the new
+  brain. Robot SSH access for the GX10 was set up from the planning box.
 - Ryan's standing authorisation (2026-09-06): the planning session commits
   and pushes at will in this repo (CLAUDE.md, planning rules). Ryan wants
   technical decisions reported with their reasoning, not put to him;
