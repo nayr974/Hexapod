@@ -88,6 +88,21 @@ tools present when reachable and gone when not (cite task 12 Part D and,
 if Ryan has supplied credentials, one live toggle). Where an item does not
 hold, say so and what would close it.
 
+## Part E: session history (added 2026-09-06)
+
+Part C found the prompt carries no conversation history at all, which
+Phase 2 cannot pass without. Append-only session history goes between the
+prelude and the live blocks, in the stable region, reseeded when the
+appended history crosses one engine block (`REWRITE-PLAN.md` 6.1, the
+rule from task 01's cache granularity) so `cached_tokens` grows in whole
+blocks; the tail stays under 500 tokens. Ten harness turns showing
+`cached_tokens` stepping up by one block as the history grows, and a
+transcript proving the robot answers a follow-up that depends on the
+previous turn. The five carried-failing golden tests are ruled on in the
+results: preempt implemented, the bind guard and the sync-handler guard
+fixed, the SAY: case fold documented as a change, the decline sentinel
+recorded as a rule the wake split brings.
+
 ## Acceptance
 
 - Part A's routes all exist and the OpenAPI-versus-contract test passes.
@@ -95,6 +110,7 @@ hold, say so and what would close it.
   screenshots in `bench/13/`.
 - Part C's counts and the carried-failing list are in the results file.
 - Part D's gate statement is written, item by item.
+- Part E's ten-turn table and follow-up transcript are in the results.
 - `make test` and `make lint` clean.
 
 ## Ryan's parts, none blocking
