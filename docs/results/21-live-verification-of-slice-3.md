@@ -1027,6 +1027,238 @@ skipped, 1 xfailed** in 86.4 s, including this change's one new test. (B.5's
 totals are not a subtraction.)
 Both are recorded in `bench/21/partB/70-lint-test-speaker-gate.txt`.
 
+### B.8 B.2 re-run on the fixed recorder (2026-09-07)
+
+B.7 closed with "B.2's four outcomes have not been re-run on the fixed
+recorder ... that path has unit tests only". This is that re-run, and it is
+also the first live exercise of **ruling 3**, the early-cancel hold, which
+neither B.6 nor B.7 could reach: in both of those every row was persisted
+*before* its reply's `audio.end`, so nothing ever needed holding.
+
+**The brain was not restarted and no code was changed for B.8.** The running
+process is `MainPID` **3629002** (child 3629012), started **19:54:56Z** on
+`720b288` for task 22's key cutover, with the remote arm and the three keyed
+engines; the recorder and the gateway it carries are unchanged since
+`8b32fac` (B.7's speaker-gate commit, 15:56:09Z), so this is the fixed
+recorder with all four rulings in it. No unit was touched, nothing was sent to
+`gx10-2` beyond the engine calls the brain makes, the store was opened
+**`mode=ro` only**, and every run was on the probe session **`t21b8`** — never
+`reachy`. The `reachy` session was independently busy through the whole window
+(its own VAD turns and driven speech sockets are in `89-brain-log.txt`); none
+of that came from these runs, which only ever opened sockets on `t21b8`, and
+**the robot did not speak for B.8**.
+
+#### The commands, and what each one produced
+
+`bench/21/partB/20-bargein.py` unchanged — B.2's script, B.2's modes. Nine
+runs, 20:16:36Z .. 20:33:41Z. Two shapes carry over from B.2 and one is new:
+
+* `--mode cancelled` / `--mode cut` cancel **at `audio.start`** and **3 s after
+  the first PCM frame**; both interrupts land seconds before
+  `_persist_assistant_turn` writes the row, which is what B.2 found and what
+  ruling 3 is for.
+* `--mode late-cancel` / `--mode late-cut` attach the driven socket only after
+  the run's terminal, so the row already exists — the controls.
+* `--mode hold --hold-at S` cancels S seconds after the attach **without
+  waiting for `audio.start`**: the interrupt inside the first-clause hold that
+  B.2's own docstring says a Silero onset cannot produce (`session.py:603`
+  gates the barge-in on `self._speaking`, set at `:885` in `_begin_audio`, so there is
+  nothing to barge into before `audio.start`; the Pi sends contract 4.3's
+  `tts_cancel` instead, into the same `_cancel_tts`). Three holds were run at
+  **0.3 s**, **0.6 s** and **1.2 s**, and the last of them is the only shape in
+  this task that produces `cancelled` with `spoken_ms` **0**. `--hold-at 900`
+  is the same mode with its cancel scheduled past the end of the reply, i.e. a
+  driven socket that plays to `audio.end` with no interrupt — the `spoken`
+  control.
+
+| # | command (all `uv run python bench/21/partB/20-bargein.py … --session t21b8`) | run | turn | **outcome** | **spoken_ms** | **chunks** | raw |
+|---|---|---|---|---|---|---|---|
+| 1 | `--mode silent --prompt 'SAY: STAY_SILENT'` | `ra58b70c3b28f` (terminal **`silent`**) | **3220** | **silent** | NULL | NULL | `81-silent.txt` |
+| 2 | `--mode cancelled --row-wait 20` | `r4fb61a42bad7` | **3224** | **cancelled** | **301** | NULL | `82-cancelled.txt` |
+| 3 | `--mode cut --cut-after 3.0 --row-wait 20` | `r51e3384e13f7` | **3228** | **cut** | **4 320** | **3** | `83-cut.txt` |
+| 4 | `--mode hold --hold-at 0.3 --row-wait 20` | `r4561638eb69e` | **3230** | **silent** | 0 | NULL | `84-hold300.txt` |
+| 5 | `--mode hold --hold-at 0.6 --row-wait 25` | `r77e60bd387fc` | **3238** | **silent** | 0 | NULL | `85-hold600.txt` |
+| 6 | `--mode hold --hold-at 1.2 --row-wait 25` | `r763f64bea29c` | **3244** | **cancelled** | **0** | NULL | `86-hold1200.txt` |
+| 7 | `--mode late-cancel --row-wait 15` | `r964801a7f8ce` | **3252** | **cancelled** | **301** | NULL | `87-late-cancel.txt` |
+| 8 | `--mode late-cut --cut-after 3.0 --row-wait 15` | `r4599d49b53e8` | **3256** | **cut** | **3 880** | **1** | `87b-late-cut.txt` |
+| 9 | `--mode hold --hold-at 900 --row-wait 30` | `r8503ef05a621` | **3258** | **spoken** | **24 440** | **4** | `88-spoken.txt` |
+
+**All four outcomes, on the fixed recorder, one at a time**: `silent` (1, the
+tag-only reply, terminal literally `silent`), `cancelled` with `spoken_ms` **0**
+(6), `cut` with `spoken_ms` **> 0** (3, 8), `spoken` (9) — plus two more
+`cancelled` (2, 7) and two more `silent` (4, 5) whose numbers are the findings
+below.
+
+#### The rows beside their `tts_trace` and `turn_marks` (store `mode=ro`)
+
+`bench/21/partB/89-rows.py`, output `89-rows.txt`. The last column is ruling 4's
+arithmetic done from the gateway's own byte count, `pcm_bytes * 1000 // (rate * 2)`
+at 24 kHz 16-bit mono:
+
+| turn | run | outcome | spoken_ms | chunks | `turn_marks` reason | `pcm_bytes` | `pcm_seconds` | `tts_trace` clauses | bytes → ms |
+|---|---|---|---|---|---|---|---|---|---|
+| 3220 | `ra58b70c3b28f` | **silent** | NULL | NULL | – (no driven socket) | – | – | – | – |
+| 3224 | `r4fb61a42bad7` | **cancelled** | 301 | NULL | `tts_cancel` | 14 474 | 0.302 | 1 | **301** |
+| 3228 | `r51e3384e13f7` | **cut** | 4 320 | 3 | `tts_cancel` | 207 360 | 4.32 | 3 | **4 320** |
+| 3230 | `r4561638eb69e` | **silent** | 0 | NULL | – (`run_id` null) | – | – | – | – |
+| 3238 | `r77e60bd387fc` | **silent** | 0 | NULL | – (`run_id` null) | – | – | – | – |
+| 3244 | `r763f64bea29c` | **cancelled** | 0 | NULL | `tts_cancel` | 0 | 0.0 | 1 | **0** |
+| 3252 | `r964801a7f8ce` | **cancelled** | 301 | NULL | `tts_cancel` | 14 474 | 0.302 | 1 | **301** |
+| 3256 | `r4599d49b53e8` | **cut** | 3 880 | 1 | `tts_cancel` | 186 240 | 3.88 | 2 | **3 880** |
+| 3258 | `r8503ef05a621` | **spoken** | 24 440 | 4 | `audio_end` | 1 173 120 | 24.44 | 4 | **24 440** |
+
+**Ruling 4 holds on 6 of 6 rows that have a gateway row — exactly, to the
+millisecond**, including the `cut` the brief asks about by name: turn 3228's
+`spoken_ms` 4 320 **is** the 207 360 bytes the socket sent before the cancel, at
+24 kHz. It is the same `_pcm_bytes` count `turn_marks`' `pcm_seconds` comes from
+(`session.py:475` `_audio_ms`, `marks.py:170`), so the two records cannot disagree, and
+live they do not. **Two rows have `spoken_ms` 0 with no gateway row at all**
+(3230, 3238): their `turn_marks` carries `run_id: null` because the socket was
+cancelled before it had bound a reply, so it is not joined here — the mark still
+landed on the right turn, through `_speech_run_id`'s observer fallback.
+
+**Note on the harness's own line.** `pcm bytes … (at cancel: 0)` in every raw
+file is a **harness artefact**, not the brain's count: `20-bargein.py` reads its
+own counter inside the `if pcm == 0:` branch, before adding the first frame. The
+brain's count is `turn_marks`' `pcm_bytes`, and the harness's *total* `pcm bytes`
+agrees with it on every run (14 474, 207 360, 0, 14 474, 186 240, 1 173 120).
+
+#### Ruling 3: the race was hit, five times, and the row carries the mark
+
+The recorder's "held … until its turn is written" line is `log.debug` and the
+brain runs at INFO, so the ordering is shown from outside the process instead.
+`bench/21/partB/80-race_probe.py` polls the store at **20 Hz** (`mode=ro`, a
+fresh connection per poll so WAL commits are seen) and prints the instant each
+new row **first becomes visible** and what its three columns were **at that
+instant**, then every later change to them. That separates the two cases
+cleanly:
+
+* the row **appears already carrying** the outcome → the mark was made before
+  the row existed, held on `_Audio.pending`, and written by
+  `_persist_assistant_turn`'s `apply_pending` (ruling 3);
+* the row **appears NULL and changes later** → no race; the recorder found a
+  row that was already there.
+
+The mark's own instant is the gateway's `turn_marks` row, written by
+`_finish_turn` immediately after `_cancel_tts` → `_note_audio`:
+
+| turn | mark (`turn_marks` ts) | row persisted (`turns.ts`) | probe's first sighting | mark → row | held? |
+|---|---|---|---|---|---|
+| 3220 | – | 20:16:37.515 | 20:16:37.544 already **`silent`** | – | indeterminate at 50 ms (terminal and persist are the same instant) |
+| 3224 | **20:17:25.718** | 20:17:32.264 | 20:17:32.305 already **`cancelled`**, `spoken_ms` 301 | **6.55 s before** | **yes** |
+| 3228 | **20:18:45.065** | 20:18:48.628 | 20:18:48.660 already **`cut`**, 4 320, 3 | **3.56 s before** | **yes** |
+| 3230 | **20:19:39.541** | 20:19:52.528 | 20:19:52.530 already **`silent`**, 0 | **12.99 s before** | **yes** |
+| 3238 | **20:22:48.990** | 20:23:04.415 | 20:23:04.465 already **`silent`**, 0 | **15.43 s before** | **yes** |
+| 3244 | **20:26:08.498** | 20:26:21.568 | 20:26:21.582 already **`cancelled`**, 0 | **13.07 s before** | **yes** |
+| 3252 | 20:29:31.586 | 20:29:29.942 | 20:29:29.962 as **`silent`** → **20:29:31.595 `cancelled`, 301** | 1.64 s *after* | no |
+| 3256 | 20:33:06.266 | 20:33:01.573 | (probe window expired — the reply took 134.6 s to its terminal) | 4.69 s *after* | no |
+| 3258 | 20:33:41.636 | 20:33:30.523 | 20:33:30.539 as **NULL** → **20:33:41.677 `spoken`, 24 440, 4** | 11.11 s *after* | no |
+
+**Ruling 3's case is answered live, and the brief's own shape is row 3244**: a
+barge-in **1.174 s** into the reply, before `audio.start` and before any PCM,
+against an assistant row that was not written for another **13.07 s** — and the
+row is `cancelled` with `spoken_ms` 0 the moment it exists, not NULL. Rows 3224
+and 3228 are the two interrupts B.2 recorded as marking *nothing* (turns 2918
+and 2920, "the cancel went out at +1.972 s and the row was written at +5.2 s");
+run for run, on the fixed recorder, they now read **`cancelled`** and **`cut`**.
+Both of B.2's dropped marks are rows 2 and 3 here, and B.2's other
+complaint — `spoken_ms` NULL on `cancelled` and `cut` — is ruling 4's, answered
+in the table above.
+
+The three controls are the other half of the proof: 3252, 3256 and 3258 all had
+their rows first, and their marks arrive **after** — 3258's transition from NULL
+to `spoken` is the recorder taking the ordinary path, 11.1 s after the persist,
+and it is what the held rows would have looked like if nothing held them.
+
+**Rulings 1 and 2, incidentally, again.** Every mark in the table landed on its
+own run's turn (ruling 1); and row 3258's driven socket **closed 2 ms after its
+`audio.end` mark** (`89-brain-log.txt`, `socket closed on session t21b8`
+20:33:41.638 against the mark at 20:33:41.636) and the row stayed **`spoken`**
+for the four minutes the probe watched — the `aclose` cancel wrote nothing
+(ruling 2).
+
+**One row was written twice, correctly.** Turn 3252's row appeared carrying
+**`silent`** — `note_run_end` on a terminal that found no speaker attached,
+which is what `late-cancel` arranges — and then the deferred driven socket
+attached, spoke 301 ms of the tail and was cancelled, and the row became
+**`cancelled`** 1.6 s later. That is `_Audio.marked` being cleared by a fresh
+`audio.start` (`speech_outcome.py:184`), by design for v1's clause pairs, and it
+is the first live sighting of that path: "one mark per run" means one mark per
+*audio*, not one write per row, and a reply that speaks after its terminal
+correctly overwrites the `silent`.
+
+#### Two findings, recorded and not fixed
+
+**1. A barge-in inside the first-clause hold reads `silent`, not `cancelled`.**
+Rows 4 and 5 (turns 3230, 3238) are the brief's own sentence — "a harness
+barge-in inside the first-clause hold" — and they do **not** produce
+`cancelled`. `classify` (`speech_outcome.py:114`) takes its first branch:
+
+```python
+if not audio_started and emitted_chars <= 0:
+    return "silent"
+```
+
+and inside the hold `emitted_chars` is still 0, because the hold is exactly the
+window before the first clause is emitted. The two runs cancelled at **+272 ms**
+and **+570 ms** against first deltas at **+831 ms** and **+932 ms**; the third,
+at **+1 174 ms** against a first delta at **+940 ms**, is past it and reads
+`cancelled`. So the boundary is the first delta, not `audio.start`, and it sits
+**inside** the first-clause hold rather than at either end of it: the hold is
+`hold_max_s = 4.0` and the first delta lands ~0.9 s in, so roughly the first
+second of every reply classifies an interrupt as "this reply never had audio at
+all". The mark is *held and applied* correctly — ruling 3 works on these two
+rows, 13.0 s and 15.4 s ahead of their persists — it is the outcome that is
+wrong. In service this is the common barge-in: the Pi cuts in while the robot is
+still winding up, and the corpus reads an interrupted reply as one that never
+tried to speak. **Ruling 3 is
+confirmed; the classifier's `silent`/`cancelled` boundary is a defect, and it is
+the mind's call, not this task's.**
+
+**2. `cancelled` with `spoken_ms` 301, twice.** Rows 2 and 7 cancel at
+`audio.start` — the moment the brief calls "before any audio" — and read
+`cancelled` with **301 ms** of `spoken_ms`, because by the time the cancel is
+processed the gateway has already pushed the first clause's single 14 474-byte
+chunk. The two halves are both right and they measure different things:
+`classify` asks "was any of it *heard*" from `SpeechProgress.spoken_chars`,
+which is credited per completed clause and was still 0; `spoken_ms` is ruling
+4's "PCM *sent*", which was 301 ms. B.2's expectation, "`spoken_ms` zero" for
+`cancelled`, holds only when the cancel precedes the first chunk — which is row
+6, and it is exact (`pcm_bytes` 0 → `spoken_ms` 0). Worth writing down because
+a reader of the column will otherwise take `cancelled, 301` for a contradiction.
+
+**And one smaller thing.** `chunks` is *clauses whose PCM was credited*, not
+clauses requested: turn 3256's row says **1** where its `tts_trace` says **2**
+clauses (the cut landed inside clause two), while the completed replies match
+exactly (3228: 3 = 3; 3258: 4 = 4). B.6's and B.7's "chunks equal the gateway's
+clause count" is a statement about replies that finish; on a `cut` the row is
+correctly the smaller number.
+
+#### What B.8 settles, and what it does not
+
+* The brief's B.2 line — `cancelled` and `cut` with `spoken_ms` zero and
+  non-zero, a tag-only reply `silent` — is **met on the fixed recorder**: turn
+  3244 `cancelled`/0, turn 3228 `cut`/4 320 (= its 207 360 PCM bytes at
+  24 kHz), turn 3220 `silent`, and turn 3258 `spoken`/24 440 as the fourth
+  outcome in the same session.
+* **Ruling 3 is no longer unit-tests-only.** Five of nine marks were made
+  before their row existed, by 3.6 s to 15.4 s, and all five rows carried the
+  mark at the instant they first appeared.
+* **Ruling 4 is exact live on `cancelled` and `cut`, not just on `spoken`** —
+  B.6 and B.7 could only check it on replies that ran to `audio.end`.
+* Not verified here: nothing about the Pi. These runs' speaker is the harness's
+  own socket on `t21b8`, so there is no `ws-speak summary` line to join, and
+  what the Pi would have played is still not the brain's to know. B.4 (ten
+  spoken turns at the robot) remains Ryan's.
+
+**Files** (all small; nothing added to `~/bench-archive/`):
+`80-race_probe.py` (the 20 Hz read-only probe), `81-silent.txt`,
+`82-cancelled.txt`, `83-cut.txt`, `84-hold300.txt`, `85-hold600.txt`,
+`86-hold1200.txt`, `87-late-cancel.txt`, `87b-late-cut.txt`, `88-spoken.txt`,
+each with its `*-probe.txt` beside it; `89-rows.py` and `89-rows.txt` (the rows
+with their `tts_trace` and `turn_marks`); `89-brain-log.txt` (the window's
+`brain.log` lines, scheduler and `httpx` dropped).
+
 ## Part C
 
 **Not yet run: it runs tonight.** The window is the brain's own cron entry,
@@ -1540,12 +1772,27 @@ criterion that is not met, and it is not met because it has not run yet.
   claimed the speaker 10.3–43.4 s before their own `audio.end` — every one of
   the four marked its own row**, with its own clause count and its own PCM.
   Thirteen sockets attached, fourteen closed, no close overwrote a finished
-  row. Rulings 1, 2 and 4 hold live; **ruling 3's early-cancel hold still has
-  unit tests only** — its case has not arisen in either live pass and B.2's
-  four outcomes were not re-run on the fixed recorder. Raw:
+  row. Rulings 1, 2 and 4 hold live. **B.8 (2026-09-07T20:16–20:33Z) re-runs
+  B.2's outcomes on the fixed recorder and closes ruling 3**, which until then
+  had unit tests only: nine driven runs on session `t21b8` give **`silent`
+  (turn 3220), `cancelled` with `spoken_ms` 0 (3244), `cut` with `spoken_ms`
+  4 320 = its 207 360 PCM bytes at 24 kHz (3228), and `spoken` (3258)**;
+  `spoken_ms` equals the gateway's own `pcm_bytes` at the sample rate on **6 of
+  6** rows that have a gateway row, now including `cancelled` and `cut`; and
+  **five of the nine marks were made 3.6–15.4 s before their assistant row
+  existed, and every one of the five rows carried its outcome at the instant it
+  first appeared** — a 20 Hz read-only probe watched each row materialise,
+  against three controls whose marks arrive after the persist and whose rows
+  appear NULL first. Two findings are recorded and not fixed: a barge-in inside
+  the first-clause hold classifies as **`silent`** rather than `cancelled`
+  (before the first delta `emitted_chars` is 0, so `classify` takes its
+  `silent` branch — turns 3230 and 3238), and a cancel at `audio.start` reads
+  `cancelled` with `spoken_ms` **301** because that much PCM had already left
+  (turns 3224, 3252). Raw:
   `bench/21/partB/71-live-check-speaker-gate.txt`,
   `73-attribution-livecheck.txt`, `74-speaker-claim-livecheck.txt`,
-  `turns/t21b7/`.
+  `turns/t21b7/`, and B.8's `80-race_probe.py`, `81-*` .. `88-*`,
+  `89-rows.txt`, `89-brain-log.txt`.
 - **Part B.4: not done.** Ryan's — ten spoken turns at the robot, whenever
   convenient; the brief marks it non-blocking and says the rows will be there
   afterwards.

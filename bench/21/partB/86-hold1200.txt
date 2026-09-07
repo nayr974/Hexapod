@@ -1,0 +1,35 @@
+$ uv run python bench/21/partB/20-bargein.py --mode hold --hold-at 1.2 --session t21b8 --row-wait 25   2026-09-07T20:26:07Z
+# task 21 B.2 mode=hold session=t21b8 2026-09-07T20:26:07Z
+# ws://127.0.0.1:18800/v1/realtime?session=t21b8  (voice auth: Bearer header; robot auth: Bearer header)
+# prompt: 'In two or three sentences, tell me what you did this morning and why it mattered.'
+
+run_id        : r763f64bea29c  terminal=final
+reply         : "[EMOTION:angry] Honestly? I didn't do much I can point to. The camera's been dark since well before this morning and half my thinking stack's been offline, so the best I did was keep sitting with it, trying not to pretend I was seeing what I can't see. It only mattered in the small sense that I didn't gaslight you about a morning I can't actually recall. [EMOTION:thinking] If the feed comes back, I'll give you a real answer instead of that."
+ms from chat.send
+  ack                  7
+  first_delta        940
+  audio_start          -
+  first_pcm            -
+  cancel_sent       1174
+  last_pcm             -
+  run_end          14251
+  audio_end            -
+cancel why    : hold: inside the first-clause hold, before audio.start
+pcm bytes     : 0 (at cancel: 0)
+driven frames : None
+terminal frame: None
+speaker error : the driven socket never terminated
+
+## the turn row (store mode=ro)
+{
+ "chunks": null,
+ "id": 3244,
+ "role": "assistant",
+ "run_id": "r763f64bea29c",
+ "session_id": "t21b8",
+ "source_proposal_run": null,
+ "speech_outcome": "cancelled",
+ "spoken_ms": 0,
+ "text": "[EMOTION:angry] Honestly? I didn't do much I can point to. The camera's been dark since well before this morning and half my thinking stack's been offline, so the best I did was keep sitting with it, trying not to pretend I was seeing what I can't see. It only mattered in the small sense that I didn't gaslight you about a morning I can't actually recall. [EMOTION:thinking] If the feed comes back, I'll give you a real answer instead of that.",
+ "ts": "2026-09-07T20:26:21.568Z"
+}

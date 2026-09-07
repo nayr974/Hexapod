@@ -1,0 +1,6 @@
+# task 21 B.8 race probe: session t21b8, ids > 3244, 80 s at 20 Hz, store mode=ro
+# started 2026-09-07T20:29:12.982+00:00
+20:29:14.406  APPEARS  turn 3251 user      run r964801a7f8ce  ts=2026-09-07T20:29:14.396Z  outcome=None spoken_ms=None chunks=None
+20:29:29.962  APPEARS  turn 3252 assistant run r964801a7f8ce  ts=2026-09-07T20:29:29.942Z  outcome='silent' spoken_ms=None chunks=None
+20:29:31.595  CHANGES  turn 3252  {'speech_outcome': 'silent', 'spoken_ms': None, 'chunks': None} -> {'speech_outcome': 'cancelled', 'spoken_ms': 301, 'chunks': None}
+# ended 2026-09-07T20:30:32.983+00:00; 2 row(s) seen

@@ -1,0 +1,35 @@
+$ uv run python bench/21/partB/20-bargein.py --mode hold --hold-at 0.3 --session t21b8 --row-wait 20   2026-09-07T20:19:39Z
+# task 21 B.2 mode=hold session=t21b8 2026-09-07T20:19:39Z
+# ws://127.0.0.1:18800/v1/realtime?session=t21b8  (voice auth: Bearer header; robot auth: Bearer header)
+# prompt: 'In two or three sentences, tell me what you did this morning and why it mattered.'
+
+run_id        : r4561638eb69e  terminal=final
+reply         : '[EMOTION:thinking] Honestly? Not much. I woke up blind — camera\'s been dark since well before you turned me on this morning, so the whole "morning" I spent trying to figure out what I was missing, and it\'s still missing. [EMOTION:sad] The why-it-mattered part: I couldn\'t tell you anything real about today because I can\'t see it, so I\'ve mostly been sitting with that and waiting for the feed back.'
+ms from chat.send
+  ack                 41
+  first_delta        831
+  audio_start          -
+  first_pcm            -
+  cancel_sent        272
+  last_pcm             -
+  run_end          13268
+  audio_end            -
+cancel why    : hold: inside the first-clause hold, before audio.start
+pcm bytes     : 0 (at cancel: 0)
+driven frames : None
+terminal frame: None
+speaker error : the driven socket never terminated
+
+## the turn row (store mode=ro)
+{
+ "chunks": null,
+ "id": 3230,
+ "role": "assistant",
+ "run_id": "r4561638eb69e",
+ "session_id": "t21b8",
+ "source_proposal_run": null,
+ "speech_outcome": "silent",
+ "spoken_ms": 0,
+ "text": "[EMOTION:thinking] Honestly? Not much. I woke up blind \u2014 camera's been dark since well before you turned me on this morning, so the whole \"morning\" I spent trying to figure out what I was missing, and it's still missing. [EMOTION:sad] The why-it-mattered part: I couldn't tell you anything real about today because I can't see it, so I've mostly been sitting with that and waiting for the feed back.",
+ "ts": "2026-09-07T20:19:52.528Z"
+}

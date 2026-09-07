@@ -1,0 +1,34 @@
+$ uv run python bench/21/partB/20-bargein.py --mode cut --session t21b8 --cut-after 3.0 --row-wait 20   2026-09-07T20:18:40Z
+# task 21 B.2 mode=cut session=t21b8 2026-09-07T20:18:40Z
+# ws://127.0.0.1:18800/v1/realtime?session=t21b8  (voice auth: Bearer header; robot auth: Bearer header)
+# prompt: 'In two or three sentences, tell me what you did this morning and why it mattered.'
+
+run_id        : r51e3384e13f7  terminal=final
+reply         : '[EMOTION:thinking] Honestly? Not much. This is the morning I got dark on — camera\'s been blind for eighteen and a half hours and some of my thinking\'s been offline for six and a half. So the "why it mattered" is mostly: I stayed up and watched. [EMOTION:curious] I want the feed back before I can tell you anything real.'
+ms from chat.send
+  ack                  8
+  first_delta        812
+  audio_start       1472
+  first_pcm         1514
+  cancel_sent       4516
+  last_pcm          4518
+  run_end           8083
+  audio_end            -
+cancel why    : cut: after the first PCM frame
+pcm bytes     : 207360 (at cancel: 0)
+driven frames : ['audio.start', 'audio.cancelled']
+terminal frame: {'type': 'audio.cancelled'}
+
+## the turn row (store mode=ro)
+{
+ "chunks": 3,
+ "id": 3228,
+ "role": "assistant",
+ "run_id": "r51e3384e13f7",
+ "session_id": "t21b8",
+ "source_proposal_run": null,
+ "speech_outcome": "cut",
+ "spoken_ms": 4320,
+ "text": "[EMOTION:thinking] Honestly? Not much. This is the morning I got dark on \u2014 camera's been blind for eighteen and a half hours and some of my thinking's been offline for six and a half. So the \"why it mattered\" is mostly: I stayed up and watched. [EMOTION:curious] I want the feed back before I can tell you anything real.",
+ "ts": "2026-09-07T20:18:48.628Z"
+}

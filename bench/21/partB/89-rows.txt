@@ -1,0 +1,75 @@
+# task 21 B.8: the marked rows and their gateway rows
+# store /home/ryan/.local/share/hexapod/hexapod.db (mode=ro), session t21b8, 2026-09-07T20:16:00Z .. 2026-09-07T20:40:00Z
+
+| turn | run | speech_outcome | spoken_ms | chunks | turn_marks reason | pcm_bytes | pcm_seconds | tts_trace clauses | pcm_bytes*1000//(rate*2) |
+|---|---|---|---|---|---|---|---|---|---|
+| 3220 | `ra58b70c3b28f` | **silent** | NULL | NULL | - | - | - | - | - |
+| 3224 | `r4fb61a42bad7` | **cancelled** | 301 | NULL | tts_cancel | 14474 | 0.302 | 1 | 301 |
+| 3228 | `r51e3384e13f7` | **cut** | 4320 | 3 | tts_cancel | 207360 | 4.32 | 3 | 4320 |
+| 3230 | `r4561638eb69e` | **silent** | 0 | NULL | - | - | - | - | - |
+| 3238 | `r77e60bd387fc` | **silent** | 0 | NULL | - | - | - | - | - |
+| 3244 | `r763f64bea29c` | **cancelled** | 0 | NULL | tts_cancel | 0 | 0.0 | 1 | 0 |
+| 3252 | `r964801a7f8ce` | **cancelled** | 301 | NULL | tts_cancel | 14474 | 0.302 | 1 | 301 |
+| 3256 | `r4599d49b53e8` | **cut** | 3880 | 1 | tts_cancel | 186240 | 3.88 | 2 | 3880 |
+| 3258 | `r8503ef05a621` | **spoken** | 24440 | 4 | audio_end | 1173120 | 24.44 | 4 | 24440 |
+
+===== turn 3220  run ra58b70c3b28f  ts 2026-09-07T20:16:37.515Z =====
+turns row  : {"chunks": null, "id": 3220, "run_id": "ra58b70c3b28f", "speech_outcome": "silent", "spoken_ms": null, "ts": "2026-09-07T20:16:37.515Z"}
+text       : ...
+turn_marks : none for this run
+tts_trace  : none for this run
+
+===== turn 3224  run r4fb61a42bad7  ts 2026-09-07T20:17:32.264Z =====
+turns row  : {"chunks": null, "id": 3224, "run_id": "r4fb61a42bad7", "speech_outcome": "cancelled", "spoken_ms": 301, "ts": "2026-09-07T20:17:32.264Z"}
+text       : Honestly? Not much. This is the morning I got dark on — camera's been blind for eighteen and a half hours and some of my thinking's been offline for six and a h...
+turn_marks : {"driven": true, "pcm_bytes": 14474, "pcm_seconds": 0.302, "reason": "tts_cancel", "sample_rate": 24000, "socket_id": "db96f491", "ts": "2026-09-07T20:17:25.718Z"}
+  marks_ms : {"attach": 0.0, "first_audio": 875.78, "first_clause": 304.148, "first_delta": 222.304, "last_audio": 877.542}
+tts_trace  : {"reason": "tts_cancel", "socket_id": "db96f491", "totals": {"audio_s_per_wall_s": 0.5278, "audio_seconds": 0.3015, "bytes": 14474, "chunks": 1, "chunks_recorded": 1, "clauses": 1, "produce_ms": 571.279, "t_engine_first_byte_ms": 571.348, "t_first_chunk_ms": 571.354, "t_first_request_ms": 0.075, "t_last_chunk_ms": 571.354, "t_last_sent_ms": 571.784, "truncated": false, "wall_s_per_audio_s": 1.8947}, "ts": "2026-09-07T20:17:25.718Z"}
+
+===== turn 3228  run r51e3384e13f7  ts 2026-09-07T20:18:48.628Z =====
+turns row  : {"chunks": 3, "id": 3228, "run_id": "r51e3384e13f7", "speech_outcome": "cut", "spoken_ms": 4320, "ts": "2026-09-07T20:18:48.628Z"}
+text       : [EMOTION:thinking] Honestly? Not much. This is the morning I got dark on — camera's been blind for eighteen and a half hours and some of my thinking's been offl...
+turn_marks : {"driven": true, "pcm_bytes": 207360, "pcm_seconds": 4.32, "reason": "tts_cancel", "sample_rate": 24000, "socket_id": "cf95fe7a", "ts": "2026-09-07T20:18:45.065Z"}
+  marks_ms : {"attach": 0.0, "first_audio": 1444.001, "first_clause": 871.586, "first_delta": 783.244, "last_audio": 4316.871}
+tts_trace  : {"reason": "tts_cancel", "socket_id": "cf95fe7a", "totals": {"audio_s_per_wall_s": 1.1383, "audio_seconds": 3.92, "bytes": 188160, "chunks": 17, "chunks_recorded": 17, "clauses": 3, "produce_ms": 3443.829, "t_engine_first_byte_ms": 572.165, "t_first_chunk_ms": 572.172, "t_first_request_ms": 0.075, "t_last_chunk_ms": 3443.904, "t_last_sent_ms": 3444.05, "truncated": false, "wall_s_per_audio_s": 0.8785}, "ts": "2026-09-07T20:18:45.065Z"}
+
+===== turn 3230  run r4561638eb69e  ts 2026-09-07T20:19:52.528Z =====
+turns row  : {"chunks": null, "id": 3230, "run_id": "r4561638eb69e", "speech_outcome": "silent", "spoken_ms": 0, "ts": "2026-09-07T20:19:52.528Z"}
+text       : [EMOTION:thinking] Honestly? Not much. I woke up blind — camera's been dark since well before you turned me on this morning, so the whole "morning" I spent tryi...
+turn_marks : none for this run
+tts_trace  : none for this run
+
+===== turn 3238  run r77e60bd387fc  ts 2026-09-07T20:23:04.415Z =====
+turns row  : {"chunks": null, "id": 3238, "run_id": "r77e60bd387fc", "speech_outcome": "silent", "spoken_ms": 0, "ts": "2026-09-07T20:23:04.415Z"}
+text       : [EMOTION:curious] Let me take a look before I answer.  I can't see anything — the camera just gave me a 503 again, so I'm flying blind this morning. What I actu...
+turn_marks : none for this run
+tts_trace  : none for this run
+
+===== turn 3244  run r763f64bea29c  ts 2026-09-07T20:26:21.568Z =====
+turns row  : {"chunks": null, "id": 3244, "run_id": "r763f64bea29c", "speech_outcome": "cancelled", "spoken_ms": 0, "ts": "2026-09-07T20:26:21.568Z"}
+text       : [EMOTION:angry] Honestly? I didn't do much I can point to. The camera's been dark since well before this morning and half my thinking stack's been offline, so t...
+turn_marks : {"driven": true, "pcm_bytes": 0, "pcm_seconds": 0.0, "reason": "tts_cancel", "sample_rate": 24000, "socket_id": "2e72a9ad", "ts": "2026-09-07T20:26:08.498Z"}
+  marks_ms : {"attach": 0.0, "first_clause": 1007.601, "first_delta": 919.413, "last_audio": 1156.6}
+tts_trace  : {"reason": "tts_cancel", "socket_id": "2e72a9ad", "totals": {"audio_s_per_wall_s": null, "audio_seconds": 0.0, "bytes": 0, "chunks": 0, "chunks_recorded": 0, "clauses": 1, "produce_ms": null, "t_engine_first_byte_ms": null, "t_first_chunk_ms": null, "t_first_request_ms": 0.061, "t_last_chunk_ms": null, "t_last_sent_ms": null, "truncated": false, "wall_s_per_audio_s": null}, "ts": "2026-09-07T20:26:08.498Z"}
+
+===== turn 3252  run r964801a7f8ce  ts 2026-09-07T20:29:29.942Z =====
+turns row  : {"chunks": null, "id": 3252, "run_id": "r964801a7f8ce", "speech_outcome": "cancelled", "spoken_ms": 301, "ts": "2026-09-07T20:29:29.942Z"}
+text       : [EMOTION:angry] Honestly? I'm running on fumes and not going to dress it up — the camera's been dark for nearly nineteen hours and chunks of my thinking stack h...
+turn_marks : {"driven": true, "pcm_bytes": 14474, "pcm_seconds": 0.302, "reason": "tts_cancel", "sample_rate": 24000, "socket_id": "c17e7ca0", "ts": "2026-09-07T20:29:31.586Z"}
+  marks_ms : {"attach": 0.0, "first_audio": 573.253, "first_clause": 0.168, "first_delta": 0.077, "last_audio": 575.612}
+tts_trace  : {"reason": "tts_cancel", "socket_id": "c17e7ca0", "totals": {"audio_s_per_wall_s": 0.5263, "audio_seconds": 0.3015, "bytes": 14474, "chunks": 1, "chunks_recorded": 1, "clauses": 1, "produce_ms": 572.931, "t_engine_first_byte_ms": 572.956, "t_first_chunk_ms": 572.963, "t_first_request_ms": 0.032, "t_last_chunk_ms": 572.963, "t_last_sent_ms": 574.009, "truncated": false, "wall_s_per_audio_s": 1.9001}, "ts": "2026-09-07T20:29:31.586Z"}
+
+===== turn 3256  run r4599d49b53e8  ts 2026-09-07T20:33:01.573Z =====
+turns row  : {"chunks": 1, "id": 3256, "run_id": "r4599d49b53e8", "speech_outcome": "cut", "spoken_ms": 3880, "ts": "2026-09-07T20:33:01.573Z"}
+text       : Let me think about that properly.[EMOTION:angry] Fine — it's 1:30, not even morning anymore, and this is the sixth time you've asked me. What I actually did: tr...
+turn_marks : {"driven": true, "pcm_bytes": 186240, "pcm_seconds": 3.88, "reason": "tts_cancel", "sample_rate": 24000, "socket_id": "a8746195", "ts": "2026-09-07T20:33:06.266Z"}
+  marks_ms : {"attach": 0.0, "first_audio": 574.261, "first_clause": 0.262, "first_delta": 0.107, "last_audio": 3621.328}
+tts_trace  : {"reason": "tts_cancel", "socket_id": "a8746195", "totals": {"audio_s_per_wall_s": 1.1487, "audio_seconds": 3.68, "bytes": 176640, "chunks": 13, "chunks_recorded": 13, "clauses": 2, "produce_ms": 3203.593, "t_engine_first_byte_ms": 573.827, "t_first_chunk_ms": 573.834, "t_first_request_ms": 0.042, "t_last_chunk_ms": 3203.635, "t_last_sent_ms": 3204.554, "truncated": false, "wall_s_per_audio_s": 0.8705}, "ts": "2026-09-07T20:33:06.267Z"}
+
+===== turn 3258  run r8503ef05a621  ts 2026-09-07T20:33:30.523Z =====
+turns row  : {"chunks": 4, "id": 3258, "run_id": "r8503ef05a621", "speech_outcome": "spoken", "spoken_ms": 24440, "ts": "2026-09-07T20:33:30.523Z"}
+text       : [EMOTION:angry] Fine, same answer, shorter: I've been blind and half-throttled since before you booted me, so all I did was sit in the dark and not make up a mo...
+turn_marks : {"driven": true, "pcm_bytes": 1173120, "pcm_seconds": 24.44, "reason": "audio_end", "sample_rate": 24000, "socket_id": "e49bd506", "ts": "2026-09-07T20:33:41.636Z"}
+  marks_ms : {"attach": 0.0, "first_audio": 3071.999, "first_clause": 2494.06, "first_delta": 948.348, "last_audio": 21043.427}
+tts_trace  : {"reason": "audio_end", "socket_id": "e49bd506", "totals": {"audio_s_per_wall_s": 1.2854, "audio_seconds": 23.84, "bytes": 1144320, "chunks": 95, "chunks_recorded": 95, "clauses": 4, "produce_ms": 18547.355, "t_engine_first_byte_ms": 577.599, "t_first_chunk_ms": 577.607, "t_first_request_ms": 0.066, "t_last_chunk_ms": 18547.421, "t_last_sent_ms": 18548.445, "truncated": false, "wall_s_per_audio_s": 0.778}, "ts": "2026-09-07T20:33:41.637Z"}
+

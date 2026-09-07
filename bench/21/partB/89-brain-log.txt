@@ -1,0 +1,117 @@
+# task 21 B.8: brain.log lines for the B.2 re-run window (session t21b8), 2026-09-07 20:16:20Z .. 20:34:00Z
+# ~/.local/state/hexapod/log/brain.log, MainPID 3629002 (child 3629012), read-only; scheduler and reachy-session lines dropped
+
+2026-09-07 20:16:36,221 INFO    brain.gateway_voice.server: voice: socket open on session t21b8 (drive=False, speak=False, driven_ok=True, vad=True)
+2026-09-07 20:16:36,598 INFO    brain.body.server: robot robot-ea102a90 connected to session t21b8
+2026-09-07 20:16:37,519 INFO    brain.body.server: robot robot-ea102a90 disconnected from session t21b8
+2026-09-07 20:16:37,704 INFO    brain.context.assembly: history: session t21b8 re-sealed (first) -- 2 turn(s), 0 block(s) -> 1, prefix 15680 -> 17248 tokens, 1478 filler words
+2026-09-07 20:16:38,774 INFO    brain.app: context: prefix warm 1069 ms for session t21b8 (prompt 17445, cached 15680, 2 completion token(s), 7 tool spec(s) on the request, history 2 turn(s) / 1 block(s))
+2026-09-07 20:16:40,211 INFO    brain.gateway_voice.server: voice: socket closed on session t21b8
+2026-09-07 20:16:46,424 INFO    brain.gateway_voice.session: voice: turn ended (partial_stall): 'And we are fair.'
+2026-09-07 20:16:47,406 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:16:47,426 INFO    brain.gateway_voice.session: voice: socket 5000f899 attached as driven speech
+2026-09-07 20:17:03,812 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 20:17:24,823 INFO    brain.gateway_voice.server: voice: socket open on session t21b8 (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:17:24,823 INFO    brain.body.server: robot robot-19346b4a connected to session t21b8
+2026-09-07 20:17:24,841 INFO    brain.gateway_voice.session: voice: socket db96f491 attached as driven speech
+2026-09-07 20:17:25,758 INFO    brain.gateway_voice.server: voice: socket closed on session t21b8
+2026-09-07 20:17:32,272 INFO    brain.body.server: robot robot-19346b4a disconnected from session t21b8
+2026-09-07 20:17:32,487 INFO    brain.context.assembly: history: session t21b8 re-sealed (grew) -- 4 turn(s), 1 block(s) -> 2, prefix 17248 -> 18816 tokens, 1435 filler words
+2026-09-07 20:17:34,887 INFO    brain.app: context: prefix warm 2399 ms for session t21b8 (prompt 19013, cached 15680, 8 completion token(s), 7 tool spec(s) on the request, history 4 turn(s) / 2 block(s))
+2026-09-07 20:18:01,928 INFO    brain.gateway_voice.session: voice: turn ended (partial_stall): 'I have the bottom and the stay.'
+2026-09-07 20:18:02,976 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:18:03,004 INFO    brain.gateway_voice.session: voice: socket 50bebf2d attached as driven speech
+2026-09-07 20:18:25,412 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 20:18:40,547 INFO    brain.gateway_voice.server: voice: socket open on session t21b8 (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:18:40,547 INFO    brain.body.server: robot robot-c68f3017 connected to session t21b8
+2026-09-07 20:18:40,575 INFO    brain.gateway_voice.session: voice: socket cf95fe7a attached as driven speech
+2026-09-07 20:18:45,067 INFO    brain.gateway_voice.server: voice: socket closed on session t21b8
+2026-09-07 20:18:48,632 INFO    brain.body.server: robot robot-c68f3017 disconnected from session t21b8
+2026-09-07 20:18:48,855 INFO    brain.context.assembly: history: session t21b8 re-sealed (grew) -- 6 turn(s), 2 block(s) -> 3, prefix 18816 -> 20384 tokens, 1429 filler words
+2026-09-07 20:18:51,298 INFO    brain.app: context: prefix warm 2442 ms for session t21b8 (prompt 20581, cached 17248, 8 completion token(s), 7 tool spec(s) on the request, history 6 turn(s) / 3 block(s))
+2026-09-07 20:19:39,267 INFO    brain.gateway_voice.server: voice: socket open on session t21b8 (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:19:39,267 INFO    brain.body.server: robot robot-cb61b669 connected to session t21b8
+2026-09-07 20:19:39,294 INFO    brain.gateway_voice.session: voice: socket 0d3dbb75 attached as driven speech
+2026-09-07 20:19:52,539 INFO    brain.body.server: robot robot-cb61b669 disconnected from session t21b8
+2026-09-07 20:19:52,758 INFO    brain.context.assembly: history: session t21b8 re-sealed (grew) -- 8 turn(s), 3 block(s) -> 4, prefix 20384 -> 21952 tokens, 1411 filler words
+2026-09-07 20:19:55,240 INFO    brain.app: context: prefix warm 2481 ms for session t21b8 (prompt 22149, cached 18816, 8 completion token(s), 7 tool spec(s) on the request, history 8 turn(s) / 4 block(s))
+2026-09-07 20:19:58,420 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 972.192 s (end of speech 971.840 s, 0.35 s voiced)
+2026-09-07 20:20:00,469 INFO    brain.gateway_voice.session: voice: turn ended (fallback_timer): 'Why should I stay here?'
+2026-09-07 20:20:01,375 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:20:01,392 INFO    brain.gateway_voice.session: voice: socket fcbbc52f attached as driven speech
+2026-09-07 20:20:19,072 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 20:21:41,775 INFO    brain.gateway_voice.session: voice: turn ended (partial_stall): 'I can by the world'
+2026-09-07 20:21:42,696 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:21:42,720 INFO    brain.gateway_voice.session: voice: socket 34f8bd5f attached as driven speech
+2026-09-07 20:21:52,556 INFO    brain.gateway_voice.server: voice: socket closed on session t21b8
+2026-09-07 20:21:57,565 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 20:22:48,418 INFO    brain.gateway_voice.server: voice: socket open on session t21b8 (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:22:48,419 INFO    brain.body.server: robot robot-be03e98f connected to session t21b8
+2026-09-07 20:22:48,447 INFO    brain.gateway_voice.session: voice: socket d18792ce attached as driven speech
+2026-09-07 20:22:54,282 INFO    brain.gateway_voice.session: voice: turn ended (partial_stall): 'Wow, wow, wow, wow, wow.'
+2026-09-07 20:22:55,488 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:22:55,511 INFO    brain.gateway_voice.session: voice: socket 08ecc55f attached as driven speech
+2026-09-07 20:23:04,440 INFO    brain.body.server: robot robot-be03e98f disconnected from session t21b8
+2026-09-07 20:23:04,762 INFO    brain.context.assembly: history: session t21b8 re-sealed (grew) -- 10 turn(s), 4 block(s) -> 5, prefix 21952 -> 23520 tokens, 1409 filler words
+2026-09-07 20:23:08,441 INFO    brain.app: context: prefix warm 3678 ms for session t21b8 (prompt 23717, cached 20384, 3 completion token(s), 7 tool spec(s) on the request, history 10 turn(s) / 5 block(s))
+2026-09-07 20:23:10,504 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 20:23:36,514 INFO    brain.gateway_voice.session: voice: turn ended (partial_stall): 'I should I stay?'
+2026-09-07 20:23:37,346 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:23:37,367 INFO    brain.gateway_voice.session: voice: socket a946b1d2 attached as driven speech
+2026-09-07 20:23:58,457 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (tts_cancel)
+2026-09-07 20:23:58,461 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 20:24:00,531 INFO    brain.gateway_voice.session: voice: turn ended (partial_stall): 'I crazy on.'
+2026-09-07 20:24:00,550 INFO    brain.app: context: the prefix warm for session reachy was aborted_for_voice (tier a: warm is ambient (priority 1) and was aborted_for_voice (voice:reachy) after 2.091s)
+2026-09-07 20:24:01,578 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:24:01,607 INFO    brain.gateway_voice.session: voice: socket 90f4283c attached as driven speech
+2026-09-07 20:24:21,626 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 20:25:04,458 INFO    brain.gateway_voice.server: voice: socket closed on session t21b8
+2026-09-07 20:26:07,322 INFO    brain.gateway_voice.server: voice: socket open on session t21b8 (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:26:07,322 INFO    brain.body.server: robot robot-f57ee8ae connected to session t21b8
+2026-09-07 20:26:07,341 INFO    brain.gateway_voice.session: voice: socket 2e72a9ad attached as driven speech
+2026-09-07 20:26:21,575 INFO    brain.body.server: robot robot-f57ee8ae disconnected from session t21b8
+2026-09-07 20:26:21,833 INFO    brain.context.assembly: history: session t21b8 re-sealed (grew) -- 12 turn(s), 5 block(s) -> 6, prefix 23520 -> 25088 tokens, 1401 filler words
+2026-09-07 20:26:24,401 INFO    brain.app: context: prefix warm 2567 ms for session t21b8 (prompt 25285, cached 21952, 8 completion token(s), 7 tool spec(s) on the request, history 12 turn(s) / 6 block(s))
+2026-09-07 20:27:22,684 INFO    brain.gateway_voice.session: voice: turn ended (partial_stall): 'Why should I stay?'
+2026-09-07 20:27:23,574 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:27:23,597 INFO    brain.gateway_voice.session: voice: socket 745466ec attached as driven speech
+2026-09-07 20:27:51,029 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 20:28:18,373 INFO    brain.gateway_voice.session: voice: turn ended (partial_stall): 'I go to.'
+2026-09-07 20:28:19,366 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:28:19,485 INFO    brain.gateway_voice.session: voice: socket 1e42a95a attached as driven speech
+2026-09-07 20:28:21,594 INFO    brain.gateway_voice.server: voice: socket closed on session t21b8
+2026-09-07 20:28:35,252 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 20:29:00,877 INFO    brain.gateway_voice.session: voice: turn ended (partial_stall): 'I tell you,'
+2026-09-07 20:29:01,258 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:29:01,278 INFO    brain.gateway_voice.session: voice: socket 2557c2de attached as driven speech
+2026-09-07 20:29:10,620 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 20:29:14,025 INFO    brain.gateway_voice.server: voice: socket open on session t21b8 (drive=False, speak=False, driven_ok=True, vad=True)
+2026-09-07 20:29:14,393 INFO    brain.body.server: robot robot-cde7b6c4 connected to session t21b8
+2026-09-07 20:29:29,950 INFO    brain.body.server: robot robot-cde7b6c4 disconnected from session t21b8
+2026-09-07 20:29:30,212 INFO    brain.context.assembly: history: session t21b8 re-sealed (grew) -- 14 turn(s), 6 block(s) -> 7, prefix 25088 -> 26656 tokens, 1387 filler words
+2026-09-07 20:29:30,992 INFO    brain.gateway_voice.server: voice: socket open on session t21b8 (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:29:31,010 INFO    brain.gateway_voice.session: voice: socket c17e7ca0 attached as driven speech
+2026-09-07 20:29:31,626 INFO    brain.gateway_voice.server: voice: socket closed on session t21b8
+2026-09-07 20:29:32,022 INFO    brain.gateway_voice.server: voice: socket closed on session t21b8
+2026-09-07 20:29:32,376 INFO    brain.app: context: prefix warm 2162 ms for session t21b8 (prompt 26853, cached 23520, 3 completion token(s), 7 tool spec(s) on the request, history 14 turn(s) / 7 block(s))
+2026-09-07 20:30:33,334 INFO    brain.gateway_voice.session: voice: turn ended (partial_stall): 'I hear the bottom.'
+2026-09-07 20:30:34,245 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:30:34,276 INFO    brain.gateway_voice.session: voice: socket 919b14e1 attached as driven speech
+2026-09-07 20:30:46,590 INFO    brain.gateway_voice.server: voice: socket open on session t21b8 (drive=False, speak=False, driven_ok=True, vad=True)
+2026-09-07 20:30:46,955 INFO    brain.body.server: robot robot-fbbf81cc connected to session t21b8
+2026-09-07 20:30:46,959 INFO    brain.app: context: the deferred prefix warm for session reachy was dropped (voice:t21b8); the turn's own prefill warms the same prefix
+2026-09-07 20:31:02,129 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 20:33:01,585 INFO    brain.body.server: robot robot-fbbf81cc disconnected from session t21b8
+2026-09-07 20:33:01,914 INFO    brain.context.assembly: history: session t21b8 re-sealed (grew) -- 16 turn(s), 7 block(s) -> 8, prefix 26656 -> 28224 tokens, 1378 filler words
+2026-09-07 20:33:02,624 INFO    brain.gateway_voice.server: voice: socket open on session t21b8 (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:33:02,645 INFO    brain.gateway_voice.session: voice: socket a8746195 attached as driven speech
+2026-09-07 20:33:05,367 INFO    brain.app: context: prefix warm 3451 ms for session t21b8 (prompt 28421, cached 25088, 8 completion token(s), 7 tool spec(s) on the request, history 16 turn(s) / 8 block(s))
+2026-09-07 20:33:06,267 INFO    brain.gateway_voice.server: voice: socket closed on session t21b8
+2026-09-07 20:33:06,770 INFO    brain.gateway_voice.server: voice: socket closed on session t21b8
+2026-09-07 20:33:20,573 INFO    brain.gateway_voice.server: voice: socket open on session t21b8 (drive=False, speak=True, driven_ok=True, vad=True)
+2026-09-07 20:33:20,574 INFO    brain.body.server: robot robot-51780dae connected to session t21b8
+2026-09-07 20:33:20,592 INFO    brain.gateway_voice.session: voice: socket e49bd506 attached as driven speech
+2026-09-07 20:33:28,701 INFO    brain.gateway_voice.session: voice: turn ended (partial_stall): 'Why should I stay here?'
+2026-09-07 20:33:30,530 INFO    brain.body.server: robot robot-51780dae disconnected from session t21b8
+2026-09-07 20:33:36,260 INFO    brain.gateway_voice.session: voice: turn ended (partial_stall): 'Why should I?'
+2026-09-07 20:33:41,638 INFO    brain.gateway_voice.server: voice: socket closed on session t21b8

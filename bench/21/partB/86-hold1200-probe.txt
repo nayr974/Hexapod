@@ -1,0 +1,5 @@
+# task 21 B.8 race probe: session t21b8, ids > 3238, 170 s at 20 Hz, store mode=ro
+# started 2026-09-07T20:26:06.240+00:00
+20:26:07.356  APPEARS  turn 3243 user      run r763f64bea29c  ts=2026-09-07T20:26:07.328Z  outcome=None spoken_ms=None chunks=None
+20:26:21.582  APPEARS  turn 3244 assistant run r763f64bea29c  ts=2026-09-07T20:26:21.568Z  outcome='cancelled' spoken_ms=0 chunks=None
+# ended 2026-09-07T20:28:56.284+00:00; 2 row(s) seen
