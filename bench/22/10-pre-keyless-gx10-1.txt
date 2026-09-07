@@ -1,0 +1,73 @@
+# ---------------------------------------------------------------------------
+# THE FIRST RUN OF THIS SAME SUBCOMMAND, 68 SECONDS EARLIER, KEPT BY HAND.
+#
+# `check_engine.py pre` writes one file and the second run overwrote the first.
+# The first run is the only record of STT still OPEN, so it is transcribed here
+# verbatim from that run's stdout, with its own timestamps. The engines were
+# being keyed on gx10-2 while these ran: at 20:02:49Z STT still accepted a
+# keyless upgrade; at 20:03:57Z it did not. That boundary is the measurement.
+#
+# The two runs differ only in the closing verdict block: the first printed the
+# brief's static expectation ("expect 200s"), which was already wrong, so the
+# script was changed to compute a verdict per engine from what it found and run
+# again. Nothing else about the probes changed.
+# ---------------------------------------------------------------------------
+
+# task 22 Part D, gx10-1 half: PRE-cutover keyless probes (the engines are not keyed yet)   2026-09-07T20:02:48.937Z
+# schema bench22-check-engine/1   host gx10-1
+# tier-b http://10.0.0.46:8004  tts http://10.0.0.46:8013  stt ws://10.0.0.46:18801/v1/realtime
+# keys present in brain.env: BRAIN_TIER_B_KEY=yes, BRAIN_VOICE_TTS_KEY=yes, BRAIN_VOICE_STT_KEY=yes
+
+## Tier B, keyless
+2026-09-07T20:02:48.949Z pre tier-b keyless health: GET http://10.0.0.46:8004/health status=200 reason='OK' bytes=0 12.1 ms
+2026-09-07T20:02:48.961Z pre tier-b keyless models: GET http://10.0.0.46:8004/v1/models status=401 reason='Unauthorized' type=application/json bytes=24 12.2 ms
+2026-09-07T20:02:48.961Z pre tier-b keyless models: body head: {"error":"Unauthorized"}
+2026-09-07T20:02:48.973Z pre tier-b keyless chat: POST http://10.0.0.46:8004/v1/chat/completions status=401 reason='Unauthorized' type=application/json bytes=24 11.7 ms
+2026-09-07T20:02:48.973Z pre tier-b keyless chat: body head: {"error":"Unauthorized"}
+
+## TTS, keyless
+2026-09-07T20:02:48.985Z pre tts keyless health: GET http://10.0.0.46:8013/health status=200 reason='OK' type=application/json bytes=35 12.2 ms
+2026-09-07T20:02:48.985Z pre tts keyless health: body head: {"status":"ok","model_loaded":true}
+2026-09-07T20:02:48.997Z pre tts keyless speech: POST http://10.0.0.46:8013/v1/audio/speech status=401 reason='Unauthorized' type=application/json bytes=24 11.9 ms
+2026-09-07T20:02:48.997Z pre tts keyless speech: body head: {"error":"Unauthorized"}
+
+## STT, keyless
+2026-09-07T20:02:49.009Z pre stt keyless health: GET http://10.0.0.46:18801/health status=200 reason='OK' type=application/json bytes=33 11.7 ms
+2026-09-07T20:02:49.009Z pre stt keyless health: body head: {"status":"ok","version":"0.1.0"}
+2026-09-07T20:02:49.035Z pre stt keyless realtime: ws ws://10.0.0.46:18801/v1/realtime key-carrier=none opened=True how=upgrade accepted 18.1 ms
+2026-09-07T20:02:49.035Z pre stt keyless realtime: first frame: {"event_id":"event_7429","session":{"input_audio_format":"pcm16","model":".nemotron-speech-streaming-en-0.6b.q8_0.gguf",...
+
+2026-09-07T20:02:49.035Z pre: done. Expected here: every probe 200 / the socket open.
+
+# ---------------------------------------------------------------------------
+# THE SECOND RUN, WHICH THE SCRIPT WROTE. Same probes, computed verdicts.
+# ---------------------------------------------------------------------------
+
+# task 22 Part D, gx10-1 half: keyless probes of all three engines (the `pre` half of the pair)   2026-09-07T20:03:56.931Z
+# schema bench22-check-engine/1   host gx10-1
+# tier-b http://10.0.0.46:8004  tts http://10.0.0.46:8013  stt ws://10.0.0.46:18801/v1/realtime
+# keys present in brain.env: BRAIN_TIER_B_KEY=yes, BRAIN_VOICE_TTS_KEY=yes, BRAIN_VOICE_STT_KEY=yes
+
+## Tier B, keyless
+2026-09-07T20:03:56.974Z pre tier-b keyless health: GET http://10.0.0.46:8004/health status=200 reason='OK' bytes=0 16.6 ms
+2026-09-07T20:03:56.974Z pre tier-b keyless models: GET http://10.0.0.46:8004/v1/models status=401 reason='Unauthorized' type=application/json bytes=24 11.9 ms
+2026-09-07T20:03:56.974Z pre tier-b keyless models: body head: {"error":"Unauthorized"}
+2026-09-07T20:03:56.974Z pre tier-b keyless chat: POST http://10.0.0.46:8004/v1/chat/completions status=401 reason='Unauthorized' type=application/json bytes=24 14.0 ms
+2026-09-07T20:03:56.974Z pre tier-b keyless chat: body head: {"error":"Unauthorized"}
+
+## TTS, keyless
+2026-09-07T20:03:57.003Z pre tts keyless health: GET http://10.0.0.46:8013/health status=200 reason='OK' type=application/json bytes=35 11.7 ms
+2026-09-07T20:03:57.003Z pre tts keyless health: body head: {"status":"ok","model_loaded":true}
+2026-09-07T20:03:57.003Z pre tts keyless speech: POST http://10.0.0.46:8013/v1/audio/speech status=401 reason='Unauthorized' type=application/json bytes=24 17.2 ms
+2026-09-07T20:03:57.003Z pre tts keyless speech: body head: {"error":"Unauthorized"}
+
+## STT, keyless
+2026-09-07T20:03:57.016Z pre stt keyless health: GET http://10.0.0.46:18801/health status=200 reason='OK' type=application/json bytes=33 13.5 ms
+2026-09-07T20:03:57.016Z pre stt keyless health: body head: {"status":"ok","version":"0.1.0"}
+2026-09-07T20:03:57.038Z pre stt keyless realtime: ws ws://10.0.0.46:18801/v1/realtime key-carrier=none opened=False how=HTTP 401 at the upgrade 13.4 ms
+
+## what the keyless probes say each engine is
+2026-09-07T20:03:57.038Z pre verdict: tier-b is keyed to a keyless caller from gx10-1
+2026-09-07T20:03:57.038Z pre verdict: tts is keyed to a keyless caller from gx10-1
+2026-09-07T20:03:57.038Z pre verdict: stt is keyed to a keyless caller from gx10-1
+2026-09-07T20:03:57.038Z pre: health is open on all three either way (tier-b 200, tts 200, stt 200), which is what task 19's readiness barriers need.
