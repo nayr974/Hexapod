@@ -1,0 +1,39 @@
+$ uv run python bench/21/partA/02-sized-deadlines.py   2026-09-07T14:43:34Z
+# task 21 A.2: the eight integration deadlines from the live store
+# 2026-09-07T14:43:34+00:00   live store /home/ryan/.local/share/hexapod/hexapod.db (opened mode=ro, backed up to a copy)
+# target date 2026-09-06  (the newest digest in `state.mind.becoming`)
+# copy /tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/t21/store-copy.db (23310336 bytes)
+
+## what fired, faculty by faculty
+- mood_integrate: {"ok": false, "error": "Recorded: recorded, not called"}
+- people: {"ok": true, "date": "2026-09-06", "people": 2, "seen": ["ryan", "someone"], "curated": [], "seeds": [], "people_run": false, "gap": "no opinions engine in this slice: the A3 warmth blend and the C1\u2192A3 seam are skipped"}
+- rituals: {"ok": true, "date": "2026-09-06", "changes": [], "authored": [], "minted": [], "people_in_digest": ["Ryan", "someone"], "active": 2}
+- intentions: {"ok": true, "date": "2026-09-06", "expired": [], "done": [], "due": [], "open": 1}
+- episodic: {"ok": true, "date": "2026-09-06", "salience": 1.0, "beats": 13, "who": ["Ryan", "someone"], "dropped": [], "firsts": [], "marks": 8, "curated": {}, "dormant": [], "merged": [], "heated": false, "consolidated": null, "gap": "no moments store in this slice: `_admit_moments` and the reflective prunes 
+- self_intentions: {"ok": true, "expired": [], "minted": null, "gap": "no lived-capture engine in this slice (rules s15): nothing to mint from", "date": "2026-09-06"}
+
+## the calls, as sized
+| call | floor | max_tokens | D.1 input | live input | D.1 sized | **live sized** | delta |
+|---|---|---|---|---|---|---|---|
+| `becoming.mood` | 90 s | 400 | ~222 | **171** | 142.2 s | **142.1 s** | -0.1 s |
+| `people.curate` | 60 s | 500 | ~600 | **265** | 125.5 s | **125.2 s** | -0.3 s |
+| `people.curate` | 60 s | 500 | ~600 | **484** | 125.5 s | **125.3 s** | -0.2 s |
+| `intents.reconcile` | 60 s | 500 | ~500 | **232** | 125.4 s | **129.1 s** | +3.7 s |
+| `episodic.curate` | 90 s | 900 | ~645 | **695** | 207.5 s | **207.4 s** | -0.1 s |
+
+not reached on this store's real inputs: `episodic.merge`, `intentions.mint`, `rituals.author`, `rituals.relational`
+
+## the calls that did not fire, and what the code would size them at
+| call | why it did not fire | floor | max_tokens | live input | sized | D.1 said |
+|---|---|---|---|---|---|---|
+| `episodic.merge` | `merge_due` false: `last_thread_merge`=2026-09-06, s6's 28-day stamp | 90 s | 900 | **135** | **207.1 s** | 207.3 s |
+| `intentions.mint` | no lived plans (0): no lived-capture engine in this slice | 90 s | 300 | - | **129.0 s + 0.0006/token** | 125.3 s |
+| `rituals.author` | no arrival candidates (0) in the last 30 days | 60 s | 300 | - | **99.0 s + 0.0006/token** | 99.2 s |
+| `rituals.relational` | no relational candidates (0) | 60 s | 300 | - | **99.0 s + 0.0006/token** | 99.2 s |
+
+## raw calls
+{"chars": 838, "consumer": "becoming.mood", "deadline_s": 142.1, "input_tokens": 171, "max_tokens": 400, "schema_name": "day_offset", "words": 128}
+{"chars": 1177, "consumer": "people.curate", "deadline_s": 125.2, "input_tokens": 265, "max_tokens": 500, "schema_name": "person", "words": 199}
+{"chars": 2149, "consumer": "people.curate", "deadline_s": 125.3, "input_tokens": 484, "max_tokens": 500, "schema_name": "person", "words": 363}
+{"chars": 1046, "consumer": "intents.reconcile", "deadline_s": 129.1, "input_tokens": 232, "max_tokens": 300, "schema_name": "intents", "words": 174}
+{"chars": 3064, "consumer": "episodic.curate", "deadline_s": 207.4, "input_tokens": 695, "max_tokens": 900, "schema_name": "curation", "words": 521}

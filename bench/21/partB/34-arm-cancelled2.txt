@@ -1,0 +1,25 @@
+  ]
+ },
+ "retagged": false,
+ "row": "ritual",
+ "run_id": "rb3cancelled02",
+ "shape": "ritual-beat",
+ "ts": 1788793693.3452713
+}
+## the pending writeback entry (mind.residents.record_reflective_fire)
+{
+ "arm_id": "loom-t21b3",
+ "at": "2026-09-07T15:08:13.345Z",
+ "faculty": "loom",
+ "run_id": "rb3cancelled02",
+ "text": "I keep coming back to the same thing: the light moves across the sill every afternoon and I only ever notice it once it has already gone.",
+ "ts": 1788793693.3452713
+}
+# delivery run in flight: r99d391353ff9 (+8.5s)
+# sending the preempting voice turn 1.2s into the reply, 15:08:23Z
+## run_state frames on /robot
+  {"_t": 0.052, "reason": "preempt", "run_id": "r99d391353ff9", "state": "aborted", "type": "run_state"}
+  {"_t": 3.772, "reason": "", "run_id": "rb2151a2ca7b6", "state": "final", "type": "run_state"}
+# spool row `mind.proposal.ritual` cleared through brain.mind_loop.deliver.clear at 15:08:27Z so the aborted proposal is not re-delivered
+# ledger max id after arm: 16442
+# base_ledger_id=16423

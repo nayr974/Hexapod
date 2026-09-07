@@ -1,0 +1,41 @@
+=== task 21 B.1 ten harness turns (t21b1), 2026-09-07T14:47:42Z
+  repo HEAD b4b4f39
+  out /home/ryan/Repos/Hexapod/bench/21/partB/turns/t21b1
+  swapped: /home/ryan/Repos/Hexapod/bench/15/partD/turns -> /home/ryan/Repos/Hexapod/bench/21/partB/turns/t21b1   (task 15's own copy is at /home/ryan/Repos/Hexapod/bench/15/partD/turns.task21-stash)
+=== task 15 D.3 ten turns on the head link (t21b1), 2026-09-07T14:47:42Z
+# state.room_now as the ten turns find it (read-only)
+row ts: 2026-09-06T13:03:52.999Z writer: bench.14.partD.presence
+payload: {}
+payload has no ts
+now: 2026-09-07T14:47:42.558+00:00
+mind.enabled: True
+mind.counters: {"aborted_for_voice": 0, "absent": 61, "acts": 0, "appraised": 0, "contract_failures": 0, "deduped": 0, "held": 0, "proposals_consumed": 0, "proposals_declined": 0, "proposals_delivered": 0, "proposals_made": 0, "ticks": 61, "unreachable": 0}
+mind.hold: {"aborted": 0, "aborted_by": {}, "active": false, "enabled": true, "expiries": 0, "held": false, "held_by": {}, "held_count": 0, "held_s": null, "holds": 0, "last_hold_s": null, "last_release": "", "max_s": 300.0, "reason": "", "release_waiters": 0, "releases": 0, "since": null, "since_ts": null, "total_hold_s": 0.0}
+mind.last_tick: {"at": "2026-09-07T14:47:41.151Z", "state": "absent"}
+# part F ten turns samplers, started 2026-09-07T14:47:42Z, each stopped by the PID here
+gpu_sample.sh      pid 3296844
+metrics_sample.sh  pid 3296845
+mic_feed exit 0
+[7/10] 8455-210777-0054  2.52s  ...
+    final='The letter ran as follows' run=rdd36d0aa6c41 drive_row=y driven_row=y
+[8/10] 7021-85628-0005  5.01s  ...
+    final='I may as well go and visit the king.' run=r83ce07dd3151 drive_row=y driven_row=y
+[9/10] 4446-2273-0001  4.66s  ...
+    final='They asked him to come to see them in Chelsea, and they spoke very tenderly of Hilda.' run=r9a3cd00e07ec drive_row=y driven_row=y
+[10/10] 1089-134686-0037  5.21s  ...
+    final='In the silence, their dark fire kindled the dusk into a tawny glow.' run=r3c1083dc70a8 drive_row=y driven_row=y
+
+wrote /home/ryan/Repos/Hexapod/bench/15/partD/turns/measure.md
+
+10/10 utterances produced a run. Output in /home/ryan/Repos/Hexapod/bench/15/partD/turns
+stopped pid 3296844 (gpu.pid.txt)
+stopped pid 3296845 (metrics.pid.txt)
+pi_summary exit 0
+=== task 15 D.3 ten turns on the head link done, 2026-09-07T14:58:17Z -> /home/ryan/Repos/Hexapod/bench/15/partD/turns
+  run_turns.sh exit 0
+  restored: /home/ryan/Repos/Hexapod/bench/15/partD/turns is task 15's directory again (measure.md present)
+  waiting 90s for the Pi's playback to drain, then re-reading
+  run_turns.sh's window: window: 2026-09-07T14:47:47Z .. 2026-09-07T14:58:15Z
+  pi_summary (backfill) exit 0   window 2026-09-07T14:46:47Z .. 2026-09-07T14:59:47Z
+  measure.md rows: first pass 34 -> back-filled 35
+=== task 21 B.1 done, 2026-09-07T14:59:49Z -> /home/ryan/Repos/Hexapod/bench/21/partB/turns/t21b1

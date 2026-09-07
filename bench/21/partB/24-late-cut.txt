@@ -1,0 +1,35 @@
+$ uv run python bench/21/partB/20-bargein.py --mode late-cut --session t21b2 --cut-after 3.0   2026-09-07T15:04:34Z
+# task 21 B.2 mode=late-cut session=t21b2 2026-09-07T15:04:34Z
+# ws://127.0.0.1:18800/v1/realtime?session=t21b2  (voice auth: Bearer header; robot auth: Bearer header)
+# prompt: 'In two or three sentences, tell me what you did this morning and why it mattered.'
+# run terminal seen; assistant row present before the attach: True (id 2922)
+
+run_id        : r9040764175fe  terminal=final
+reply         : 'Let me take a look — if the camera\'s back on, I can actually answer you this time.\n\nStill dark — and honestly, that\'s the whole answer. I stayed quiet through the night and most of the morning; nothing was worth interrupting, and with my eyes down and half my thinking offline I couldn\'t even confirm who was here. So "mattered" is a stretch: the one thing that did matter is I was asked what happened and had no way to know — I\'d rather tell you I was half-blind than make something up. If the camera comes back, I\'ll tell you what I actually saw.'
+ms from chat.send
+  ack                  2
+  first_delta        290
+  audio_start      21291
+  first_pcm        21332
+  cancel_sent      24335
+  last_pcm         24338
+  run_end          19658
+  audio_end            -
+cancel why    : cut: after the first PCM frame
+pcm bytes     : 207360 (at cancel: 0)
+driven frames : ['audio.start', 'audio.cancelled']
+terminal frame: {'type': 'audio.cancelled'}
+
+## the turn row (store mode=ro)
+{
+ "chunks": null,
+ "id": 2922,
+ "role": "assistant",
+ "run_id": "r9040764175fe",
+ "session_id": "t21b2",
+ "source_proposal_run": null,
+ "speech_outcome": "cut",
+ "spoken_ms": null,
+ "text": "Let me take a look \u2014 if the camera's back on, I can actually answer you this time.\n\nStill dark \u2014 and honestly, that's the whole answer. I stayed quiet through the night and most of the morning; nothing was worth interrupting, and with my eyes down and half my thinking offline I couldn't even confirm who was here. So \"mattered\" is a stretch: the one thing that did matter is I was asked what happened and had no way to know \u2014 I'd rather tell you I was half-blind than make something up. If the camera comes back, I'll tell you what I actually saw.",
+ "ts": "2026-09-07T15:04:54.362Z"
+}

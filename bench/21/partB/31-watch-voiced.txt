@@ -1,0 +1,38 @@
+$ uv run python bench/21/partB/30-writeback.py watch --run-id rb3voiced01 --since-ledger 16363   2026-09-07T15:06:27Z
+# task 21 B.3 watch run_id=rb3voiced01 faculty=loom 2026-09-07T15:06:27Z
+## the delivering turn (turns.source_proposal_run = the proposal's run)
+{
+ "chunks": null,
+ "id": 2926,
+ "role": "assistant",
+ "run_id": "r6347ac486954",
+ "session_id": "reachy",
+ "source_proposal_run": "rb3voiced01",
+ "speech_outcome": null,
+ "spoken_ms": null,
+ "text": "SAY: [EMOTION:thinking] It's eight in the morning, and I've been dark-eyed since yesterday evening \u2014 I can't see your face. Whatever that tawny glow line is, I'm not chasing it one more time. Put the book down, or put the feeling down. Sleep. I'll be here when you wake up.",
+ "ts": "2026-09-07T15:06:29.752Z"
+}
+
+## state.mind.writeback after the drain
+{
+ "at": "2026-09-07T15:06:41.362Z",
+ "pending": [],
+ "ts": 1788793601.362167
+}
+# entry for rb3voiced01 still pending: False
+
+## `ledger` moment rows since id 16363
+{
+ "at": "2026-09-07T15:06:41.362Z",
+ "event": "mark_moment",
+ "family": "memory",
+ "id": 16376,
+ "moment": "I keep coming back to the same thing: the light moves across the sill every afternoon and I only ever notice it once it has already gone.",
+ "run_id": null,
+ "session_id": null,
+ "significance": "normal",
+ "source": "loom",
+ "ts": "2026-09-07T15:06:41.364Z",
+ "writer": "mind.residents"
+}

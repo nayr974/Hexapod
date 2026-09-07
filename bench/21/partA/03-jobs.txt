@@ -1,0 +1,54 @@
+$ uv run python bench/21/partA/03-jobs.py   2026-09-07T14:44:28Z
+# task 21 A.2: the job table  2026-09-07T14:44:28+00:00
+# CONSOLE_TOKEN read in process from /home/ryan/.config/hexapod/brain.env (present, 43 chars, never printed)
+# GET /api/jobs -> 65 row(s)
+
+## the scheduler's specs (not stamps)
+| job | schedule | last status | next fire |
+|---|---|---|---|
+| `boundary_0400` | 0 4 * * * | success | 2026-09-08T04:00:00-07:00 |
+| `briefing_fetch` | 17 */3 * * * | success | 2026-09-07T09:17:00-07:00 |
+| `integration_briefing` | - | success | 2026-09-07T07:48:04.050495-07:00 |
+| `integration_home_assistant` | - | success | 2026-09-07T07:48:03.056404-07:00 |
+| `integration_roon` | - | success | 2026-09-07T07:48:03.558063-07:00 |
+| `mind_appraise` | every 10s | success | 2026-09-07T07:44:31.119260-07:00 |
+| `mind_belief` | - | success | 2026-09-07T07:47:31.047896-07:00 |
+| `mind_curiosity_decay` | every 300s | success | 2026-09-07T07:47:31.053585-07:00 |
+| `mind_deliver` | - | success | - |
+| `mind_drives` | every 600s | success | 2026-09-07T07:47:31.052818-07:00 |
+| `mind_loom` | - | success | 2026-09-07T07:50:35.868968-07:00 |
+| `mind_mood` | every 900s | success | 2026-09-07T07:52:31.052818-07:00 |
+| `mind_music_scrobble` | */10 6-23 * * * | success | 2026-09-07T07:50:00-07:00 |
+| `mind_predict` | every 300s | success | 2026-09-07T07:47:31.053620-07:00 |
+| `mind_preoccupation` | - | success | 2026-09-07T07:45:01.047861-07:00 |
+| `mind_propose` | - | - | - |
+| `mind_replay` | - | success | 2026-09-07T07:50:01.049917-07:00 |
+| `mind_residents` | every 10s | success | 2026-09-07T07:44:31.119327-07:00 |
+| `mind_rest_beats` | every 10s | success | 2026-09-07T07:44:31.119338-07:00 |
+| `mind_reverie` | - | success | 2026-09-07T07:49:02.268958-07:00 |
+| `mind_rhythm` | every 60s | success | 2026-09-07T07:44:31.063176-07:00 |
+| `mind_route` | every 10s | success | 2026-09-07T07:44:31.119348-07:00 |
+| `mind_soma` | every 600s | success | 2026-09-07T07:47:31.052818-07:00 |
+| `mind_taste` | */15 6-22 * * * | success | 2026-09-07T07:45:00-07:00 |
+| `mind_writeback` | every 10s | success | 2026-09-07T07:44:31.119357-07:00 |
+| `nightly_once` | - | success | - |
+| `nightly_resume` | - | success | - |
+| `nightly_window` | 45 1 * * * | success | 2026-09-08T01:45:00-07:00 |
+| `prefix_rewarm` | - | success | - |
+
+## stamp rows in the listing: 36
+  nightly: 36   weekly: 0
+
+## the two `weekly:` faculties and the Sunday they key on
+jobs rows in the store: 65 total, 36 `nightly:`, 0 `weekly:`
+
+| faculty | cadence | order | window's target date | `week_of` | stamp key | in the store now |
+|---|---|---|---|---|---|---|
+| `eras` | weekly | 118 | 2026-09-06 -- the window that ran (target 2026-09-06) | 2026-09-06 (Sunday) | `weekly:eras@2026-09-06` | **no** |
+| `reflect` | weekly | 120 | 2026-09-06 -- the window that ran (target 2026-09-06) | 2026-09-06 (Sunday) | `weekly:reflect@2026-09-06` | **no** |
+| `eras` | weekly | 118 | 2026-09-07 -- tonight's window (2026-09-08 01:45 local) | 2026-09-06 (Sunday) | `weekly:eras@2026-09-06` | **no** |
+| `reflect` | weekly | 120 | 2026-09-07 -- tonight's window (2026-09-08 01:45 local) | 2026-09-06 (Sunday) | `weekly:reflect@2026-09-06` | **no** |
+| `eras` | weekly | 118 | 2026-09-13 -- the first real Sunday (window 2026-09-14 01:45) | 2026-09-13 (Sunday) | `weekly:eras@2026-09-13` | **no** |
+| `reflect` | weekly | 120 | 2026-09-13 -- the first real Sunday (window 2026-09-14 01:45) | 2026-09-13 (Sunday) | `weekly:reflect@2026-09-13` | **no** |
+
+next Sunday from 2026-09-07: 2026-09-13

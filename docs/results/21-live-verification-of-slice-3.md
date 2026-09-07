@@ -13,14 +13,468 @@ and 0010 on the live store"), with Part A's work in the tree.
 
 ## Part A
 
-*(the tree on the box: the archived store, migration 0009 on the live store,
-the warm brain, the weekly jobs, the eight sized deadlines, the log rate —
-written by the session that owns the brain and the unit actions.)*
+### A.1 The tree on the box, and migrations 0009 and 0010 on the live store
+
+Raw: `bench/21/partA/00-tree-store-restart.txt`. HEAD `fd4b024` merged, the
+live store copied to `~/bench-archive/21/hexapod-before-0009.sqlite`
+(23,310,336 B, sha256 `a8bd975fa764f77afc1fee46445b2c9b47dc3240269003553030f183f11ad3e8`)
+before the restart, `make lint` clean and `make test` **2783 passed, 1 skipped,
+1 xfailed** in 79.6 s on the merged tree, and the brain restarted onto it at
+**14:37:30Z** (`MainPID 3294925`). The store came up at **schema version 10**
+with 2,890 `turns` rows before and after and the same 46-hit `turns_fts` probe
+for `hexapod` on both sides. The robot's two sockets reconnected as they did in
+task 15.
+
+### A.2 The readouts after the warm
+
+#### The migration's wall time on the live store, and what the numbers bound
+
+| marker | value | source |
+|---|---|---|
+| `schema_migrations` 8 `ledger_faculty_sources` | `2026-09-07T05:05:35.094Z` | the store before this task |
+| `schema_migrations` **9** `speech_outcome` | `2026-09-07T14:37:30.385Z` | store, `mode=ro` |
+| `schema_migrations` **10** `source_proposal_run` | `2026-09-07T14:37:30.385Z` | store, `mode=ro` |
+| `brain.app: store: … (schema version 10)` | `2026-09-07 14:37:30,417` | `brain.log` |
+| the previous process's `brain stopped` | `2026-09-07 14:37:30,045` | `brain.log` |
+| `Application startup complete` / `scheduler started: 28 job(s)` | `14:37:31,053` | `brain.log` |
+| robot `robot-5e7d80a1 connected to session reachy` | `14:37:32,953` | `brain.log` |
+| systemd `ActiveEnterTimestamp` | `Mon 2026-09-07 14:37:30 UTC` | `systemctl show` |
+| `/health` answered `ok` | `14:37:32Z` (A.1's 2x2 s probe) | `bench/21/partA/00-…` |
+
+**Rows 9 and 10 carrying the same millisecond is not evidence that the two
+migrations took no time**, and the results must not be read that way.
+`brain/store/migrate.py`'s `migrate(conn, *, now, …)` takes ONE `now` string and
+writes it into every `schema_migrations` row it inserts; `Store.open` calls it
+as `_migrate.migrate(conn, now=utcnow())`, so the stamp is a single instant
+taken *before* the first migration statement runs, not a per-migration
+measurement. The applied_at column can never time a migration.
+
+**What the numbers do bound.** `utcnow()` is evaluated immediately before
+`migrate` and the `store: … (schema version 10)` line is logged after
+`Store.open` has returned. So `14:37:30.417 − 14:37:30.385` = **≤ 32 ms** covers
+0009's full `turns` rebuild *and* 0010's column and index *and* the
+`state.schema_version` write *and* `_load_views()`/`_reflect()` — an upper
+bound on the whole open, and therefore on the migration, against 2,890 rows and
+a 23 MB file. The lower bound is 0. Restart to serving is `14:37:30.045` →
+`14:37:31.053` = **1.01 s**; restart to the robot's socket back is **2.9 s**;
+`/health` was `ok` on the probe at **+2 s**.
+
+Content survived: `turns` **2,890 rows before and after**, `turns_fts` probe
+for `hexapod` **46 hits before and 46 after**, and the four new columns present
+(`speech_outcome`, `spoken_ms`, `chunks`, `source_proposal_run`).
+
+#### `/health` after the warm
+
+`bench/21/partA/04-health-warm.json`, taken 14:44:45Z (A.1's own copy right
+after the restart is `01-health.json`):
+
+```
+status ok   schema_version 10   store ~/.local/share/hexapod/hexapod.db
+prefix_warm ok 1026 ms (prompt 19033, cached 18816, session reachy)
+nightly window 01:45-04:45, target 2026-09-06, 22 faculties, pool 2,
+              next 2026-09-08T01:45:00-07:00
+faculties not done from the last window: curiosity, rhythm_fold, eras, reflect
+voice /v1/realtime on 18800, stt ws://10.0.0.46:18801/v1/realtime (remote arm)
+console mounted, token set, 1000-event ring
+mind enabled, appraiser tier a priority 1
+```
+
+#### The job table and the two `weekly:` jobs
+
+`bench/21/partA/03-jobs.txt` (`GET /api/jobs`; the `CONSOLE_TOKEN` is read from
+`~/.config/hexapod/brain.env` **in process**, used for the one request and never
+printed — the script prints only "present, 43 chars").
+
+**65 rows: 29 scheduler specs and 36 `nightly:` stamps. `weekly:` rows: 0.**
+The scheduler's own startup line agrees — `scheduler started: 28 job(s)`, and
+`nightly: window 01:45-04:45 for 22 faculties, pool 2`. The weekly pair is not
+a cron entry: `eras` (order 118) and `reflect` (order 120) are registered as
+faculties in the same nightly pool with `cadence="weekly"`, and they show in
+`/health.nightly.faculties` as `pending`. What makes them weekly is the stamp
+key, `mind/nightly.py:stamp_name` → `weekly:<faculty>@<week_of(target_date)>`.
+
+| window | its target date | `week_of` | the key it tests and stamps | in the store now |
+|---|---|---|---|---|
+| the one that ran (2026-09-07 01:45 local) | 2026-09-06 | 2026-09-06 (Sun) | `weekly:{eras,reflect}@2026-09-06` | **no** |
+| **tonight** (2026-09-08 01:45 local) | 2026-09-07 | 2026-09-06 (Sun) | `weekly:{eras,reflect}@2026-09-06` | **no → it runs** |
+| 2026-09-09 … 2026-09-13 01:45 local | 09-08 … 09-12 | 2026-09-06 (Sun) | same key | stamped by then → skipped |
+| 2026-09-14 01:45 local | 2026-09-13 | 2026-09-13 (Sun) | `weekly:{eras,reflect}@2026-09-13` | **no** |
+
+So the *first* run of the pair is **tonight, as a catch-up**, not on a Sunday:
+`week_of` maps Monday 2026-09-07 to the Sunday that just ended the week
+(2026-09-06), that key was never stamped because the code landed today, and
+task 20 C's point is that the catch-up *is* the stamp's absence. **The first
+key on a real Sunday is `@2026-09-13`, in the window of 2026-09-14 01:45
+local.** `eras` is still gated by `eras_enabled` (default False) and by there
+being an open era, so tonight's `eras` is expected to be a knob-off no-op;
+`reflect` writes no `SOUL.md` by construction.
+
+#### The eight sized integration deadlines, from the live store's real inputs
+
+`bench/21/partA/02-sized-deadlines.py` / `.txt`. **Nothing in the running brain
+prints these**: the deadline is computed inside the caller of
+`becoming.call_json` at the moment of the call and only `becoming`'s own
+comprehension puts its `deadline_s` in a faculty outcome. So the script does
+what the brief's third option says: it copies the live store with sqlite3's
+online backup from a `mode=ro` handle, runs the six faculties that own the
+eight calls against **the copy** with a gateway that records the request and
+raises, and reads the `deadline_s` the code passed. The live store is never
+written; no model call goes out; the target date is **2026-09-06**, the newest
+date with a digest in `state.mind.becoming` (2026-09-07's digest does not exist
+until tonight's `becoming` writes it).
+
+| call | floor (code) | max_tokens (code) | D.1's input | **live input** | D.1's sized | **live sized** |
+|---|---|---|---|---|---|---|
+| `becoming.mood` | 90 s | 400 | ~222 | **171** | 142.2 s | **142.1 s** |
+| `people.curate` (ryan) | 60 s | 500 | ~600 | **265** | 125.5 s | **125.2 s** |
+| `people.curate` (someone) | 60 s | 500 | ~600 | **484** | 125.5 s | **125.3 s** |
+| `intents.reconcile` | **90 s** | **300** | ~500 | **232** | 125.4 s | **129.1 s** |
+| `episodic.curate` | 90 s | 900 | ~645 | **695** | 207.5 s | **207.4 s** |
+| `episodic.merge` † | 90 s | 900 | ~400 | **135** | 207.3 s | **207.1 s** |
+| `intentions.mint` ‡ | **90 s** | **300** | ~400 | – | 125.3 s | **129.0 s** + 0.0006/token |
+| `rituals.author` ‡ | 60 s | 300 | ~250 | – | 99.2 s | **99.0 s** + 0.0006/token |
+| `rituals.relational` ‡ | 60 s | 300 | ~250 | – | 99.2 s | **99.0 s** + 0.0006/token |
+
+† `episodic.merge` did not fire — `merge_due` is false, `last_thread_merge` is
+2026-09-06 and s6's stamp is 28 days — but its input is fully determined by the
+state that is there now, so the number is the real one it would send.
+‡ these three had **no input at all** on this store and could not be made to
+have one without inventing it: `intentions.mint` found 0 lived plans (no
+lived-capture engine in this slice), `rituals.author` 0 arrival candidates in
+30 days, `rituals.relational` 0 relational candidates. Their floor-plus-output
+term is exact; the input term is 0.0006 s per token, so any plausible input
+moves them by well under a second.
+
+**Two findings.**
+
+1. **The input term is negligible and the deadline is essentially
+   `floor + max_tokens × 0.13`.** Across the six real inputs measured here
+   (135–695 tokens) the input contributes 0.08–0.42 s of a 99–207 s deadline.
+   Task 20 D.1's six shape estimates were not wrong in any way that matters:
+   the largest error in this table's sizing is **0.3 s**.
+2. **Task 20 D.1's `intentions` rows are wrong about the constants** — and this
+   is a documentation defect, not a code one. `bench/20/sized-deadlines.md`
+   gives `intentions.mint` and `intentions.reconcile` a 60 s floor and 500
+   `max_tokens`; the code passes `floor=intentions.MODEL_TIMEOUT_S` = **90.0**
+   and `intentions.MODEL_MAX_TOKENS` = **300** (`mind/src/mind/intentions.py`
+   lines 106–107). The sized deadline is therefore **129.1 s**, not 125.4 —
+   longer than the estimate, so the safety argument ("every call can only ever
+   get a longer deadline than the rules give it") is untouched; only task 20's
+   table is. No code was changed.
+
+#### The log rate over ten minutes
+
+`bench/21/partA/05-log-rate.txt`, `uv run python bench/18/partF7/10-log-rate.py
+--since 2026-09-07T14:37:30`, run at 14:47:32Z over the warm idle brain — no
+harness turn, no window and no engine call from this box inside the span.
+
+```
+span   2026-09-07T14:37:30 -> 14:47:31.158  = 10.0 min      454 lines
+  mind_replay   2 lines   0.20 lines/min
+  mind_belief   2 lines   0.20 lines/min
+  both          4 lines   0.40 lines/min   380 bytes  (0.9 % of the span)
+other jobs, for scale: mind_writeback / mind_route / mind_rest_beats /
+  mind_residents / mind_appraise 61 lines each = 6.09 lines/min
+```
+
+**0.40 lines a minute against task 18 F.8.8's 0.35.** The difference is one
+line over the window and it is quantisation, not drift: `mind_replay` re-arms
+at 150 s and `mind_belief` at 600 s, so a ten-minute span holds 4 or 5 of them
+depending on where it is cut. F.8.8's finding — that the two knob-off
+reflective jobs no longer re-arm at 1 s — holds on the merged tree.
 
 ## Part B
 
-*(a reply, marked: the ten harness turns joined to the Pi's `ws-speak summary`
-lines, the four outcomes, the writeback drain's two ledger rows.)*
+Raw under `bench/21/partB/`. The brain was **not** restarted for any of this,
+no unit was touched, nothing was sent to `gx10-2` beyond the engine calls the
+brain makes, and the store was opened read-write only twice — for B.3's spool
+row and its pending writeback entry, both written through the brain's own
+functions, which is the pattern `bench/14/partD/preempt_on_wire.py` established
+and says so in its own docstring.
+
+### B.1 Ten harness turns, and each reply's row beside the Pi's line
+
+**How task 15's script was run unchanged, and what was done about its output
+directory.** `bench/15/partD/run_turns.sh` computes
+`OUT="$REPO/bench/15/partD/turns"` from its own `BASH_SOURCE`, with no argument
+and no environment override, so an unchanged run would overwrite task 15's D.3
+directory and *append* to its `gpu.csv`. `bench/21/partB/run_turns_21.sh` uses
+**`bench/19/partC/abab/run_arm.sh`'s trick, unchanged in shape**: move
+`bench/15/partD/turns` aside to `turns.task21-stash`, put a symlink there
+pointing at `bench/21/partB/turns/t21b1`, run, and restore through a trap on
+any exit. It refuses to start if the stash exists or if `turns` is already a
+link, and it verifies the restore. The run printed
+`restored: … is task 15's directory again (measure.md present)`, and
+`git status --short bench/15/` is **empty** — task 15's directory is
+byte-identical to what it was.
+
+```
+bash bench/21/partB/run_turns_21.sh t21b1 90      # 14:47:42Z .. 14:59:49Z
+```
+
+`run_turns.sh` reads the Pi's journal the moment `mic_feed` returns, and the Pi
+writes its `ws-speak summary` line only when **playback drains** (task 19 B.1,
+`bench/19/partB/pi_backfill.py`), so the wrapper waits 90 s and reads the
+journal again over the same masked path; the first pass is kept as
+`30-measure-first-pass.md`. **The back-fill mattered: 34 rows on the first pass,
+35 after.** **The journal is masked at capture, confirmed**:
+`pi_summary.fetch_journal` runs `mask_secrets` on `journalctl`'s output before
+returning it, "so no caller can write an unmasked journal to disk", and
+`grep -c 'token=' bench/21/partB/turns/t21b1/pi-journal.txt` is **0** — this
+capture had no URL query secret in it to mask (the Pi's sockets were already up),
+so nothing was redacted and nothing leaked.
+
+The 23 MB `store-snapshot.sqlite` `run_turns.sh` takes was moved out of
+`bench/` under CLAUDE.md's 5 MB rule:
+`~/bench-archive/21/partB/t21b1-store-snapshot.sqlite`, sha256
+`b426fd1ea04f99eeb5d92507401e01ed103fa7baad74f62f5ba4fdf09adf2606`
+(`bench/21/partB/01-archived-snapshot.txt`).
+
+**Ten utterances produced twelve assistant turns.** `mic_feed` reported
+`10/10 utterances produced a run` and `run_ids.txt` names those ten; the STT
+emitted two extra `final`s inside the feed and each became a run of its own
+(`r6664bd5ff206`, `r2f415179aa4b`). All twelve are in the table because all
+twelve are replies the robot spoke.
+
+`bench/21/partB/12-turn-rows.txt` (`10-turn_rows.py`, store `mode=ro`):
+
+| # | turn (UTC) | id | run | **speech_outcome** | **spoken_ms** | **chunks** | gateway clauses | gateway pcm s | Pi chunks | Pi wall s | Pi underruns |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 14:48:04.603 | 2892 | `r322542c6284b` | **cut** | – | – | 8 | 36.36 | 1885 | 37.19 | 0 |
+| 2 | 14:48:45.865 | 2894 | `rcd9009c69d07` | **NULL** | – | – | 9 | 37.76 | 1963 | 40.29 | 2 |
+| 3 | 14:49:18.490 | 2896 | `r6664bd5ff206` | **NULL** | – | – | 9 | 43.72 | 2270 | 69.02 | 1 |
+| 4 | 14:50:10.535 | 2898 | `r04e274e95845` | **spoken** | 90 511 | 25 | 21 | 109.32 | 5692 | 137.31 | 1 |
+| 5 | 14:51:37.007 | 2900 | `r2b8258e87473` | **spoken** | 48 274 | 12 | 12 | 62.56 | 3247 | 93.79 | 1 |
+| 6 | 14:53:57.052 | 2902 | `r41ac56d96e87` | **cut** | – | – | 1 | 2.36 | 122 | 94.88 | 8 |
+| 7 | 14:54:23.855 | 2904 | `r43d3f354ceea` | **cut** | – | – | 12 | 41.40 | 2157 | 43.54 | 1 |
+| 8 | 14:55:11.712 | 2906 | `rdd36d0aa6c41` | **cut** | – | – | 9 | 39.44 | 2054 | 41.70 | 1 |
+| 9 | 14:55:50.665 | 2908 | `r2f415179aa4b` | **NULL** | – | – | 9 | 30.12 | 1563 | 44.50 | 6 |
+| 10 | 14:56:07.191 | 2910 | `r83ce07dd3151` | **spoken** | 33 429 | 13 | 7 | 32.88 | 1704 | 66.43 | 0 |
+| 11 | 14:56:59.631 | 2912 | `r9a3cd00e07ec` | **spoken** | 49 069 | 13 | 13 | 63.28 | 3295 | 83.54 | 0 |
+| 12 | 14:57:57.820 | 2914 | `r3c1083dc70a8` | **cut** | – | – | 10 | 37.52 | 1955 | 55.60 | 0 |
+
+**Expected: ten `spoken`. Got: 4 `spoken`, 5 `cut`, 3 NULL — and not one of the
+twelve replies was cut.** Every one of them has a `tts_trace` row with
+`reason: audio_end`, every one has a Pi `ws-speak summary` line, and the Pi's
+own `underrun_chunks` (0–8) say it played them. The column is wrong on 8 of 12
+rows. **Task 20's live item 1 — "is `speech_outcome` actually written" — is
+answered yes; item 2, `chunks` against a real clause stream, is answered no.**
+
+**The deltas the brief asked for.**
+
+* `chunks` against the gateway's clause count: **2 of the 4 rows that have a
+  `chunks` value match** (12 = 12, 13 = 13). The two that do not are *inflated*:
+  `r04e274e95845` 25 against 21 clauses, `r83ce07dd3151` 13 against 7.
+* `spoken_ms` against the Pi's `ws-speak summary` wall: **−33.0 s to −46.8 s**,
+  and that comparison is the wrong one — the Pi's `wall_s` is its socket's
+  whole wall and its own line says it finished `behind=20–73 s`. Against the
+  reply's own PCM seconds (the driven `turn_marks` row) the four rows are
+  **+0.5 s, −14.2 s, −14.3 s, −18.8 s**, one of four inside a clause.
+  `spoken_ms` is `audio.start → audio.end` **in the brain** — how long the
+  gateway spent handing PCM to the socket, which is shorter than the audio when
+  TTS runs faster than real time. It is not the duration the robot spoke for,
+  and nothing on this side knows that duration: the Pi's `behind` and
+  `underruns` are not in voice protocol v1 (task 20 A.4 says so).
+
+#### Three defects, and the evidence for each
+
+`bench/21/partB/13-attribution.txt` puts the two clocks side by side.
+
+**1. The outcome is written to the observer's CURRENT run, not the run whose
+audio is ending.** `SpeechOutcomeRecorder` keys `_started`, `_chunks` and its
+`_turn_for` lookup on `getattr(observer, "run_id")`, and
+`driven.RunObserver.run_id` is reset in `_begin` when the *next* turn is acked.
+`driven.py:328-337` documents the overlap in its own words — "reply *n*'s
+socket is still draining its audio when run *n+1* is acked". Three of the twelve
+replies ended their audio after the next run was acked, and those three are
+**exactly** the three NULL rows:
+
+| run | audio.end (driven `turn_marks`) | next run acked | after? | its row |
+|---|---|---|---|---|
+| `rcd9009c69d07` | 14:49:11.842 | 14:48:45.872 | **yes** | NULL |
+| `r6664bd5ff206` | 14:49:42.296 | 14:49:23.855 | **yes** | NULL |
+| `r2f415179aa4b` | 14:56:24.225 | 14:55:50.669 | **yes** | NULL |
+
+The same bug moves clause counts across replies: `r04e274e95845`'s 25 is its own
+21 plus the 4 clauses `r6664bd5ff206` was still draining after run 4 was acked,
+and `r83ce07dd3151`'s 13 is its own 7 plus 6 of `r2f415179aa4b`'s. The arithmetic
+closes exactly in both cases.
+
+**2. Closing a driven socket re-marks a finished reply as `cut`.**
+`Session.aclose()` calls `await self._cancel_tts(notify=False)` unconditionally
+(`session.py:316`), with the default `reason="tts_cancel"`, even for a reply
+that already ended cleanly through `_end_audio`. `_cancel_tts` then calls
+`_note_audio(False, "tts_cancel")` → `RECORDER.note_audio(observer, False,
+"tts_cancel")`. By then `_started` and `_chunks` have been popped by the
+`audio.end` call, so `spoken_ms` and `chunks` are None, and `classify` sees
+`"cancel"` in `CANCEL_MARKERS` with `spoken_chars > 0` and returns **`cut`**.
+The Pi opens one socket per reply and closes it when the reply drains, so every
+completed reply is re-marked unless the observer's run has moved on first. The
+five `cut` rows all have `spoken_ms` and `chunks` NULL — the fingerprint of this
+second write — and the four surviving `spoken` rows are the ones where the next
+run had already been acked, so the spurious write went elsewhere and was
+dropped by defect 3.
+
+**3. The write races the turn row.** `_turn_for` returns None when no assistant
+row carries the run id yet, and the recorder logs at DEBUG and drops
+("a reply a gate dropped has no row to mark, and that is a normal day"). The
+reply's row is written when the run terminates; an interrupt lands *before*
+that. Part B.2 below shows this directly: two replies cancelled 3 s and 6 s
+before their row was written both came back NULL.
+
+None of this is a store defect — `set_speech_outcome`, migration 0009 and the
+classifier all did what task 20 built. The wiring around them attributes the
+call to the wrong run, calls it twice, and can call it before there is a row.
+**No code under `brain/` or `mind/` was changed; this is recorded as a result.**
+
+### B.2 The four outcomes, driven one at a time
+
+**On the barge-in path, before the commands.** `session.py:536` gates the
+Silero barge-in on `event.kind == "speech_start" and self.config.barge_in and
+self._speaking`, and `self._speaking` is set at line 814, inside `_begin_audio`
+— i.e. on `audio.start`. **A speech onset inside the first-clause hold therefore
+cannot reach `_barge_in` at all**: there is nothing yet to barge into. What the
+Pi actually sends, and what `driven_smoke.py` already calls "the Pi's barge-in
+clobber", is contract 4.3's `tts_cancel` on the speaking socket, and `on_json`
+routes it into **the same `_cancel_tts`** the barge-in path calls, with the same
+`_note_audio(False, reason)` and the same `RECORDER` write. So
+`bench/21/partB/20-bargein.py` is `bench/10/partC/driven_smoke.py`'s two-socket
+shape (a play-only driven `/v1/realtime` socket plus one `chat.send` on
+`/robot`) with the interrupt timed. It runs on session **`t21b2`**, not
+`reachy`, so that the harness's own socket is the session's speaker — on
+`reachy` the Pi is, and `_note_audio` returns early on a socket that is not
+(`session.py:415-419`) — and so the robot is not interrupted for it.
+
+| # | command | run | what the row says |
+|---|---|---|---|
+| 1 | `uv run python bench/21/partB/20-bargein.py --mode silent --session t21b2 --prompt "SAY: STAY_SILENT"` | `r27d16d2cb1c1`, terminal **`silent`** | turn **2916** `speech_outcome=silent`, `spoken_ms` NULL, `chunks` NULL |
+| 2 | `… --mode cancelled --session t21b2` (`tts_cancel` at `audio.start`, before any PCM) | `r3666dc871566`, terminal `final` | turn **2918** `speech_outcome` **NULL** — the cancel went out at +1.972 s and the row was written at +5.2 s |
+| 3 | `… --mode cut --session t21b2 --cut-after 3.0 --row-wait 20` (`tts_cancel` 3 s after the first PCM frame) | `re781dab12810`, terminal `final` | turn **2920** `speech_outcome` **NULL** — cancel at +5.693 s, row at +8.558 s |
+| 4 | `… --mode late-cancel --session t21b2 --row-wait 15` (the driven socket attaches only after the run's terminal, then cancels at `audio.start`) | `r989344cadb65` | turn **2924** `speech_outcome=`**`cancelled`**, `spoken_ms` NULL, `chunks` NULL |
+| 5 | `… --mode late-cut --session t21b2 --cut-after 3.0 --row-wait 15` (same, cancel 3 s after the first PCM) | `r9040764175fe` | turn **2922** `speech_outcome=`**`cut`**, `spoken_ms` NULL, `chunks` NULL |
+
+Raw: `21-silent.txt`, `22-cancelled.txt`, `23-cut.txt`, `24-late-cut.txt`,
+`25-late-cancelled.txt`.
+
+**All four outcomes were seen live** — `spoken` in B.1, `cut` and `cancelled`
+here, `silent` from a `SAY: STAY_SILENT` reply whose run terminal is literally
+`silent`. Two things the brief expected did not hold, and both are defects
+above rather than surprises about the rules:
+
+* **A barge-in early in a reply marks nothing** (rows 2 and 3). The interrupt
+  is classified correctly and then thrown away because
+  `_persist_assistant_turn` has not written the row yet. Rows 4 and 5 are the
+  same interrupts with the attach deferred until after the run's terminal, and
+  those *do* land — which is what proves it is the race and not the classifier.
+  This is the common case in service: the Pi's barge-in is early in a reply far
+  more often than late.
+* **`spoken_ms` is NULL on both `cancelled` and `cut`, not `0` and non-zero.**
+  For `cancelled` the recorder would have written a value near zero; for `cut`
+  it would have written ~3 000 ms. Both were overwritten by the socket-close
+  `tts_cancel` of defect 2, which pops nothing and writes NULL.
+
+### B.3 The writeback drain, alive on a live proposal
+
+`bench/21/partB/30-writeback.py`. There is no route that queues a proposal and
+none was added: the spool is three ordinary `state` rows the running brain
+re-reads every ten seconds, so the script writes **one** through
+`brain.mind_loop.deliver.spool` — the function the proposer job itself calls —
+exactly as `bench/14/partD/preempt_on_wire.py` did for task 14 D.2 and for the
+reason it gives there. The pending writeback entry is written the same way,
+through `mind.residents.record_reflective_fire`, the proposer path's own
+function, because nothing in this slice fires a reflective carrier into a
+proposer run and the ledger the drain reads would otherwise be empty.
+
+**The voiced half.**
+
+```
+uv run python bench/21/partB/30-writeback.py arm   --run-id rb3voiced01 --wait-s 120
+uv run python bench/21/partB/30-writeback.py watch --run-id rb3voiced01 --since-ledger 16363
+```
+
+The idle push picked the row up in **1.0 s**; run `r6347ac486954` was delivered
+at priority 15 and the Pi spoke it. The delivering turn:
+
+```
+id 2926  15:06:29.752Z  session reachy  run r6347ac486954
+source_proposal_run = rb3voiced01   speech_outcome = cut (see B.1 defect 2)
+"SAY: [EMOTION:thinking] It's eight in the morning, and I've been dark-eyed …"
+```
+
+and the moment it folded back — **the first `mark_moment` row on this box ever
+written by `mind.residents`**; the only other ten are
+`brain.tools.memory`'s, from the model calling the tool:
+
+```
+ledger id 16376  ts 2026-09-07T15:06:41.364Z  source_col memory  writer mind.residents
+{"event":"mark_moment","family":"memory","run_id":null,"session_id":null,
+ "significance":"normal","source":"loom","at":"2026-09-07T15:06:41.362Z",
+ "moment":"I keep coming back to the same thing: the light moves across the sill
+           every afternoon and I only ever notice it once it has already gone."}
+```
+
+`state.mind.writeback.pending` went to `[]`. Task 20's live item 3 is
+**confirmed**: `source_proposal_run` (migration 0010) makes `voiced_by_run`
+answer, and the entry that had been sitting to its 2 400 s give-up since task 18
+now folds.
+
+**One thing to record about *when* it answered.** The drain fired 21 s after the
+entry (`VOICED_WAIT_S = 20`), and at that moment the turn's `speech_outcome` was
+still NULL — the reply was still being spoken. `voiced_by_run` treats NULL on a
+delivering turn as voiced by design (task 20 B.5: a text-only path, "the drain
+must not wait forever for audio that is not coming"). Live, NULL at +20 s is
+simply the normal state of any reply longer than twenty seconds, so for those
+the gate is in practice "was it delivered", not "was it heard". The rule is the
+rule; the live pass says the window is too short for the intent behind it.
+
+**The cancelled half — and the redelivery that had to be dealt with first.**
+The first attempt armed `rb3cancelled01`, preempted the delivery 1.2 s in with a
+voice turn (the run ended `aborted`, `reason: "preempt"` — task 14 D.2's branch),
+and the drain **still wrote a moment** (ledger 16420). It was right to. `IV` 5.4
+and task 14 D.2: a proposal aborted between the prep and the render is not
+consumed and is re-offered — the loop re-delivered it 17 s later as run
+`r5cc78310dec1`, that turn carried the same `source_proposal_run`, it was
+spoken, and `voiced_by_run`'s `order by id desc limit 1` answered on it. The
+person did hear the realization, on the second attempt.
+
+To show the drain's False branch the cancelled turn has to be the newest one, so
+the second attempt clears the spool row after the preempt through
+`brain.mind_loop.deliver.clear` — again the brain's own function:
+
+```
+uv run python bench/21/partB/30-writeback.py arm --run-id rb3cancelled02 \
+    --preempt --clear-spool --into-reply-s 1.2 --wait-s 120
+uv run python bench/21/partB/30-writeback.py watch --run-id rb3cancelled02 --since-ledger 16423
+```
+
+```
+run_state on /robot: {"run_id":"r99d391353ff9","state":"aborted","reason":"preempt"}
+turn id 2934  15:08:23.095Z  source_proposal_run = rb3cancelled02
+              speech_outcome = cancelled   spoken_ms NULL   text "SAY: [EM"
+state.mind.writeback after the drain: {"pending": [], "at":"2026-09-07T15:08:41.382Z"}
+ledger `mark_moment` rows since 16423:  none -- nothing folded back
+```
+
+**The two rows the brief asks for are ledger 16376 (written) and the absence
+after 16423 (dropped)**, with 16420 in between as the redelivery case that
+explains why the absence needed the spool cleared. All of it is in
+`bench/21/partB/36-ledger-rows.txt`, which also shows the state left behind:
+`mind.writeback.pending` empty and every `mind.proposal.*` row clear.
+
+Here the classifier worked as designed and the drain read it: an aborted
+delivery's `note_run_end(observer, "ABORTED")` finds `"abort"` in
+`BROKEN_TERMINALS`, writes `cancelled`, and the row already exists because the
+abort's terminal and the persist are the same moment. That is the one interrupt
+path in this slice whose write is not lost.
+
+### B.4 Not done
+
+Ryan was not at the robot during this pass, so B.4 — ten spoken turns from him,
+the same join, and the per-session counts `daily_digest` will read — **was not
+run**. The brief marks it non-blocking and says the rows will be there
+afterwards; on the evidence of B.1 the counts it would produce today would be
+wrong in the same three ways, so it is worth re-running after the defects above
+are fixed rather than before.
 
 ## Part C
 
@@ -284,11 +738,28 @@ session that owns the brain runs it) and is not claimed here. Nothing under
 
 ## Acceptance
 
-*(Part A: the migration on the live store recorded; the brain warm with the
-weekly jobs armed; the eight deadlines as computed. Part B: the marked rows
-beside the Pi's lines, all four outcomes seen live, the drain's two ledger
-rows. Part C: the window table with sized deadlines, the corpus marks, the
+*(Part C: the window table with sized deadlines, the corpus marks, the
 digest.)*
+
+- **Part A: the migration on the live store recorded; the brain warm with the
+  weekly jobs armed; the eight deadlines as computed.** Met. The migration is
+  bounded at ≤ 32 ms with the reason the `applied_at` stamps cannot bound it
+  written down; 2,890 `turns` rows and the 46-hit FTS probe survived; the brain
+  is warm at schema 10; `eras` and `reflect` are armed as weekly faculties and
+  will first run **tonight, as the catch-up for Sunday 2026-09-06**, with the
+  first real-Sunday key `@2026-09-13`; all eight deadlines are computed from the
+  live store's own inputs, and task 20 D.1's `intentions` rows are corrected.
+  The log rate is 0.40 lines/min against F.8.8's 0.35.
+- **Part B: the marked rows beside the Pi's lines, all four outcomes seen live,
+  the drain's two ledger rows.** Met, and the answer is a defect. All four
+  outcomes were produced live and the drain folded a real proposal back for the
+  first time (`ledger` 16376) and dropped a cancelled one (nothing after 16423).
+  But **8 of the 12 replies in B.1 are marked wrongly** — 5 spurious `cut`, 3
+  NULL, none of the twelve actually cut — through three wiring defects
+  (mis-attribution to the observer's current run, a second `note_audio` on every
+  socket close, and the write racing `_persist_assistant_turn`'s row). No code
+  under `brain/` or `mind/` was changed; the evidence is in B.1 and B.2.
+- **Part B.4 not done**: Ryan was not at the robot during this pass.
 
 - **Part D: the three items measured or decided and recorded.** D.1 decided and
   written into the unit, with the before/after measurement handed over as

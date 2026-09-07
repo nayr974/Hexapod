@@ -1,0 +1,38 @@
+$ uv run python bench/21/partB/30-writeback.py watch --run-id rb3cancelled01 --since-ledger 16377   2026-09-07T15:07:24Z
+# task 21 B.3 watch run_id=rb3cancelled01 faculty=loom 2026-09-07T15:07:24Z
+## the delivering turn (turns.source_proposal_run = the proposal's run)
+{
+ "chunks": null,
+ "id": 2928,
+ "role": "assistant",
+ "run_id": "r86bc17ae477a",
+ "session_id": "reachy",
+ "source_proposal_run": "rb3cancelled01",
+ "speech_outcome": "cancelled",
+ "spoken_ms": null,
+ "text": "SAY:",
+ "ts": "2026-09-07T15:07:12.769Z"
+}
+
+## state.mind.writeback after the drain
+{
+ "at": "2026-09-07T15:07:31.370Z",
+ "pending": [],
+ "ts": 1788793651.3701332
+}
+# entry for rb3cancelled01 still pending: False
+
+## `ledger` moment rows since id 16377
+{
+ "at": "2026-09-07T15:07:31.370Z",
+ "event": "mark_moment",
+ "family": "memory",
+ "id": 16420,
+ "moment": "I keep coming back to the same thing: the light moves across the sill every afternoon and I only ever notice it once it has already gone.",
+ "run_id": null,
+ "session_id": null,
+ "significance": "normal",
+ "source": "loom",
+ "ts": "2026-09-07T15:07:31.370Z",
+ "writer": "mind.residents"
+}

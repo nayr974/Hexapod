@@ -1,0 +1,56 @@
+$ uv run python bench/21/partB/30-writeback.py arm --run-id rb3voiced01   2026-09-07T15:06:20Z
+# task 21 B.3 arm run_id=rb3voiced01 faculty=loom 2026-09-07T15:06:20Z
+# ledger max id before: 16363   runs max id before: 4303
+## the spool row (written by brain.mind_loop.deliver.spool)
+{
+ "at": "2026-09-07T15:06:20.620Z",
+ "declines": 0,
+ "expires_at": 1788794480.6201625,
+ "id": "p1a07c67ec4c",
+ "observation": "the sill is bare and the afternoon has been quiet",
+ "proposal_text": "I keep coming back to the same thing: the light moves across the sill every afternoon and I only ever notice it once it has already gone.",
+ "referent": {
+  "families": [
+   "home_assistant"
+  ],
+  "tokens": [
+   "across",
+   "afternoon",
+   "already",
+   "back",
+   "bare",
+   "been",
+   "coming",
+   "ever",
+   "every",
+   "gone",
+   "keep",
+   "light",
+   "moves",
+   "notice",
+   "once",
+   "only",
+   "quiet",
+   "same",
+   "sill",
+   "thing"
+  ]
+ },
+ "retagged": false,
+ "row": "ritual",
+ "run_id": "rb3voiced01",
+ "shape": "ritual-beat",
+ "ts": 1788793580.6201625
+}
+## the pending writeback entry (mind.residents.record_reflective_fire)
+{
+ "arm_id": "loom-t21b3",
+ "at": "2026-09-07T15:06:20.620Z",
+ "faculty": "loom",
+ "run_id": "rb3voiced01",
+ "text": "I keep coming back to the same thing: the light moves across the sill every afternoon and I only ever notice it once it has already gone.",
+ "ts": 1788793580.6201625
+}
+# delivery run in flight: r6347ac486954 (+1.0s)
+# ledger max id after arm: 16365
+# base_ledger_id=16363

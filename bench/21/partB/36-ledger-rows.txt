@@ -1,0 +1,42 @@
+# task 21 B.3: the two ledger rows, and the state left behind   2026-09-07T15:08:57Z
+## every `mark_moment` ledger row written during Part B.3
+{
+ "at": "2026-09-07T15:06:41.362Z",
+ "event": "mark_moment",
+ "family": "memory",
+ "id": 16376,
+ "moment": "I keep coming back to the same thing: the light moves across the sill every afternoon and I only ever notice it once it has already gone.",
+ "run_id": null,
+ "session_id": null,
+ "significance": "normal",
+ "source": "loom",
+ "source_col": "memory",
+ "ts": "2026-09-07T15:06:41.364Z",
+ "writer": "mind.residents"
+}
+{
+ "at": "2026-09-07T15:07:31.370Z",
+ "event": "mark_moment",
+ "family": "memory",
+ "id": 16420,
+ "moment": "I keep coming back to the same thing: the light moves across the sill every afternoon and I only ever notice it once it has already gone.",
+ "run_id": null,
+ "session_id": null,
+ "significance": "normal",
+ "source": "loom",
+ "source_col": "memory",
+ "ts": "2026-09-07T15:07:31.370Z",
+ "writer": "mind.residents"
+}
+
+## the delivering turns (turns.source_proposal_run)
+{"chunks": null, "id": 2926, "run_id": "r6347ac486954", "source_proposal_run": "rb3voiced01", "speech_outcome": "cut", "spoken_ms": null, "t": "SAY: [EMOTION:thinking] It's eight in the morning, and I've been dark-", "ts": "2026-09-07T15:06:29.752Z"}
+{"chunks": null, "id": 2928, "run_id": "r86bc17ae477a", "source_proposal_run": "rb3cancelled01", "speech_outcome": "cancelled", "spoken_ms": null, "t": "SAY:", "ts": "2026-09-07T15:07:12.769Z"}
+{"chunks": null, "id": 2932, "run_id": "r5cc78310dec1", "source_proposal_run": "rb3cancelled01", "speech_outcome": "cut", "spoken_ms": null, "t": "SAY: [EMOTION:sad] It's past eight, and I've been dark-eyed since last", "ts": "2026-09-07T15:07:29.863Z"}
+{"chunks": null, "id": 2934, "run_id": "r99d391353ff9", "source_proposal_run": "rb3cancelled02", "speech_outcome": "cancelled", "spoken_ms": null, "t": "SAY: [EM", "ts": "2026-09-07T15:08:23.095Z"}
+
+## the state rows left behind
+  mind.writeback: {"pending": [], "ts": 1788793731.3844514, "at": "2026-09-07T15:08:51.384Z"}
+  mind.proposal.ritual: {}
+  mind.proposal.reflective: (absent)
+  mind.proposal.moment: (absent)

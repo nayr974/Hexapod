@@ -1,0 +1,26 @@
+$ uv run python bench/21/partB/30-writeback.py watch --run-id rb3cancelled02 --since-ledger 16423   2026-09-07T15:08:33Z
+# task 21 B.3 watch run_id=rb3cancelled02 faculty=loom 2026-09-07T15:08:33Z
+## the delivering turn (turns.source_proposal_run = the proposal's run)
+{
+ "chunks": null,
+ "id": 2934,
+ "role": "assistant",
+ "run_id": "r99d391353ff9",
+ "session_id": "reachy",
+ "source_proposal_run": "rb3cancelled02",
+ "speech_outcome": "cancelled",
+ "spoken_ms": null,
+ "text": "SAY: [EM",
+ "ts": "2026-09-07T15:08:23.095Z"
+}
+
+## state.mind.writeback after the drain
+{
+ "at": "2026-09-07T15:08:41.382Z",
+ "pending": [],
+ "ts": 1788793721.3823297
+}
+# entry for rb3cancelled02 still pending: False
+
+## `ledger` moment rows since id 16423
+  none -- nothing folded back
