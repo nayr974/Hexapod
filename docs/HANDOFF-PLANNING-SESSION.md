@@ -225,8 +225,18 @@ in short form.
   left owed (nightly stubs, ON MY MIND line, admit_moment, the curiosity
   engine, source_proposal_run); the weekly jobs; the integration
   deadlines sized. Ownership is stated in the brief so the two workers do
-  not collide on one branch. Live verification on gx10-1 is a later brief
-  after task 19 closes.
+  not collide on one branch. Task 20 closed at 83c7184 (2026-09-07),
+  2,749 tests; seven files outside its ownership list changed, each with
+  its reason in the results. Task 21
+  (`docs/tasks/21-live-verification-of-slice-3.md`) is gx10-1's brief
+  after task 19 closes: the tree live (migration 0009 on the live store,
+  copied to ~/bench-archive/21 first), a marked reply of each outcome,
+  the drain on a live proposal, tonight's window with the sizing on, and
+  three unit items (STT's SIGTERM, the absolute repo path that has broken
+  three things on gx10-2's lower-case checkout, the console's jobs
+  filter for both stamp prefixes). gx10-2 holds after task 19's window 2
+  closes; its next brief is undecided (the cable is the next hardware
+  event; a code-only slice is possible if one is worth it).
 - Ryan hears frequent TTS cut-outs when talking to the robot (2026-09-07).
   It is the measured single-box contention (0.64 underruns per 100 chunks
   on his 21 link turns), possibly worsened by live tests during his

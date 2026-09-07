@@ -1008,7 +1008,21 @@ than as bugs in them:
   were looping and mostly cancelled before they were spoken. An honest
   reading of the transcript and a wrong reading of the day; the fix is a
   corpus that carries each reply's spoken outcome (spoken, cancelled,
-  cut), which the voice gateway already knows. Next mind slice.
+  cut), which the voice gateway already knows. Built in task 20
+  (`docs/results/20-mind-slice-3.md`, code and tests on gx10-2): migration
+  0009 puts `speech_outcome`, `spoken_ms` and `chunks` on the turn from
+  what the gateway sees at `audio.end` or `audio.cancelled`; the corpus
+  marks cancelled and cut replies; `daily_digest` counts spoken against
+  attempted per session; episodic writes a beat when 0.8 or less of at
+  least five attempts were heard (a new constant, recorded as such); the
+  writeback drain counts only spoken and cut replies as voiced, so a
+  realization nobody heard does not become a memory of having said it.
+  The Pi's own underrun counts never reach the brain, since voice
+  protocol v1 has no frame for them and is frozen. Task 20 also removed
+  four nightly stubs that duplicated faculties already built, built
+  rhythm's, added the two weekly jobs, and sized the eight integration
+  deadlines with the rules' number as each one's floor. Live on gx10-1 in
+  task 21.
 
 ### 6.5 Console (from `brain/reachyd/web2` and four other surfaces)
 
