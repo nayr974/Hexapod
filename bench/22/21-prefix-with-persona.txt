@@ -1,0 +1,68 @@
+Task 22: the stable prefix with the persona files, on gx10-1.
+
+STATUS: BLOCKED -- the real persona files were NOT copied, so the numbers
+below are the PRE-COPY baseline, taken with the placeholders still in
+prompts/SOUL.md, IDENTITY.md and USER.md.
+
+Why: `git -C ~/Repos/RRRobot fetch origin` fails on this box --
+
+    fatal: could not read Username for 'https://github.com': No such device
+    or address
+
+github.com/nayr974/RRRobot is private, this box has no credential helper and
+no `gh`, and no ref in the local clone carries a `prompts/` directory
+(`git log --all -- prompts/` is empty; the newest fetched origin/main is
+eeebaf7). So Ryan's SOUL/IDENTITY/USER could not be read, could not be
+secret-scanned, and were not copied.
+
+What this file records instead: the same measurement the post-copy run will
+repeat, so the persona swap is the only thing that moves between them. It is
+also the check that the 7-tool registry still lands on task 13's seal.
+
+Command (read-only: POST /tokenize on Tier A at 127.0.0.1:8000, nothing sent
+to the brain, to Tier B or to the robot):
+
+    uv run python bench/12/realign/align_with_tools.py
+
+# 2026-09-07T20:10:07+00:00
+registry: 4 families ['camera', 'deep_think', 'memory', 'web'], 7 tools ['camera', 'deep_think', 'mark_moment', 'note_curiosity', 'remember_fact', 'web_fetch', 'web_search']
+specs: 7 tools, 5557 bytes of JSON
+block: 1568 tokens (source metrics: http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label)
+prelude: 104 tokens (word budget), 0 memory file(s)
+
+[no tools (today)]
+  bootstrap raw       12281  (1305 over 7 block(s))
+  bootstrap SEALED    12544  (8 whole block(s), +263 filler)
+  +prelude raw        12400
+  +prelude SEALED     14112  (9 whole block(s), +1712 filler total)
+  prelude owns       1 block(s)
+  token counts       9
+
+[with tools]
+  bootstrap raw       13854  (1310 over 8 block(s))
+  bootstrap SEALED    14112  (9 whole block(s), +258 filler)
+  +prelude raw        13973
+  +prelude SEALED     15680  (10 whole block(s), +1707 filler total)
+  prelude owns       1 block(s)
+  token counts       9
+
+| alignment | bootstrap raw | bootstrap sealed | +prelude raw | +prelude sealed | prelude blocks |
+|---|---|---|---|---|---|
+| no tools (today) | 12281 | 12544 | 12400 | 14112 | 1 |
+| with tools | 13854 | 14112 | 13973 | 15680 | 1 |
+
+expected cached_tokens on the next restart's first turn: 15680 (was 14112); the stable region that was re-prefilled every turn is now inside the seal.
+
+Against task 13's seal: unchanged. bootstrap 14,112 and bootstrap+prelude
+15,680 with the 7 registered tool specs (camera, deep_think, mark_moment,
+note_curiosity, remember_fact, web_fetch, web_search; 5,557 bytes of specs
+JSON), block 1,568 from the engine's own metrics. The live figure with the
+real persona files comes after the copy and the planning session's restart.
+
+Test baseline at this state, same box, `pgrep -a pytest` empty first:
+
+    uv run pytest tests/rules/test_context.py tests/test_prefix_warm.py \
+        tests/rules/test_history.py tests/rules/test_mind_becoming.py \
+        tests/rules/test_tools_families.py -q
+    218 passed
+

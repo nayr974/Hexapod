@@ -1,0 +1,66 @@
+# task 22 Part D, gx10-1 half, STT: pre-restart mark  2026-09-07T20:03:29Z
+brain.log lines now: 100033
+89808:2026-09-07 16:00:52,004 INFO    brain.gateway_voice.stt: voice: STT session 2 open on ws://10.0.0.46:18801/v1/realtime
+99714:2026-09-07 19:54:58,112 INFO    brain.gateway_voice.stt: voice: STT session 1 open on ws://10.0.0.46:18801/v1/realtime
+  brain->stt socket: 10.0.0.46:18801 -> 
+
+# after gx10-2's STT restart (stop 20:03:34.904Z, stopped 20:03:45.156Z, health 20:03:47Z)  2026-09-07T20:04:49Z
+$ brain.log lines after 100033 mentioning stt/STT:
+6:2026-09-07 20:03:44,883 INFO    brain.gateway_voice.stt: voice: STT socket ended (no close frame received or sent)
+7:2026-09-07 20:03:44,936 ERROR   brain.gateway_voice.session: voice: STT push failed
+10:    for event in await self.stt.push(data):
+12:  File "/home/ryan/Repos/Hexapod/brain/src/brain/gateway_voice/stt.py", line 189, in push
+23:2026-09-07 20:03:44,940 ERROR   brain.gateway_voice.session: voice: STT push failed
+26:    for event in await self.stt.push(data):
+28:  File "/home/ryan/Repos/Hexapod/brain/src/brain/gateway_voice/stt.py", line 189, in push
+43:2026-09-07 20:03:45,008 WARNING brain.gateway_voice.session: voice: STT engine not reachable: STT engine at ws://10.0.0.46:18801/v1/realtime is not reachable: [Errno 1
+48:2026-09-07 20:03:45,068 WARNING brain.gateway_voice.session: voice: STT engine not reachable: STT engine at ws://10.0.0.46:18801/v1/realtime is not reachable: [Errno 1
+53:2026-09-07 20:03:45,132 WARNING brain.gateway_voice.session: voice: STT engine not reachable: STT engine at ws://10.0.0.46:18801/v1/realtime is not reachable: [Errno 1
+58:2026-09-07 20:03:45,195 WARNING brain.gateway_voice.session: voice: STT engine not reachable: STT engine at ws://10.0.0.46:18801/v1/realtime is not reachable: [Errno 1
+63:2026-09-07 20:03:45,260 WARNING brain.gateway_voice.session: voice: STT engine not reachable: STT engine at ws://10.0.0.46:18801/v1/realtime is not reachable: [Errno 1
+68:2026-09-07 20:03:45,326 WARNING brain.gateway_voice.session: voice: STT engine not reachable: STT engine at ws://10.0.0.46:18801/v1/realtime is not reachable: [Errno 1
+73:2026-09-07 20:03:45,393 WARNING brain.gateway_voice.session: voice: STT engine not reachable: STT engine at ws://10.0.0.46:18801/v1/realtime is not reachable: [Errno 1
+78:2026-09-07 20:03:45,452 WARNING brain.gateway_voice.session: voice: STT engine not reachable: STT engine at ws://10.0.0.46:18801/v1/realtime is not reachable: [Errno 1
+83:2026-09-07 20:03:45,517 WARNING brain.gateway_voice.session: voice: STT engine not reachable: STT engine at ws://10.0.0.46:18801/v1/realtime is not reachable: [Errno 1
+88:2026-09-07 20:03:45,583 WARNING brain.gateway_voice.session: voice: STT engine not reachable: STT engine at ws://10.0.0.46:18801/v1/realtime is not reachable: [Errno 1
+93:2026-09-07 20:03:45,647 WARNING brain.gateway_voice.session: voice: STT engine not reachable: STT engine at ws://10.0.0.46:18801/v1/realtime is not reachable: [Errno 1
+98:2026-09-07 20:03:45,708 WARNING brain.gateway_voice.session: voice: STT engine not reachable: STT engine at ws://10.0.0.46:18801/v1/realtime is not reachable: [Errno 1
+103:2026-09-07 20:03:45,775 WARNING brain.gateway_voice.session: voice: STT engine not reachable: STT engine at ws://10.0.0.46:18801/v1/realtime is not reachable: [Errno 
+$ brain->stt sockets now:
+   10.0.0.46:18801 -> 
+$ websocket probes from this box (websockets lib; key value never printed):
+  keyless: refused, HTTP 401
+  header only: OPENED
+  query only: OPENED
+  wrong key in header: refused, HTTP 401
+  wrong key in query: refused, HTTP 401
+$ HTTP side: /health 200, GET /v1/models keyless 401
+$ reconnect: opens / retry count / last retry / first partial after
+143:2026-09-07 20:03:46,296 INFO    brain.gateway_voice.stt: voice: STT session 2 open on ws://10.0.0.46:18801/v1/realtime
+not-reachable warnings: 20
+2026-09-07 20:03:46,221 WARNING brain.gateway_voice.session:
+2
+(push-failed tracebacks above)
+2026-09-07 20:03:44,883 INFO    brain.gateway_voice.stt: voice: STT socket ended (no close frame received or sent)
+2026-09-07 20:03:46,296 INFO    brain.gateway_voice.stt: voice: STT session 2 open on ws://10.0.0.46:18801/v1/realtime
+$ Pi side (masked): stt send failed / scribe lines around 20:03-20:05
+
+$ a harness turn that transcribes through the keyed STT: mic_feed on session t22-probe (robot silent), all ten inputs  20:05:33Z
+
+wrote /tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/t22-stt/measure.md
+
+8/10 utterances produced a run. Output in /tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/t22-stt
+feed done 20:11:06Z
+t22-probe turn rows since 20:05Z: 22 | user transcripts: 21
+    20:05:37 'Mother dear father, do you hear me?'
+    20:05:43 "[EMOTION:confused] I hear you — I'm right here. Did you mean to talk t"
+    20:06:07 'Why should I rust and be stupid and sit in an action because I am a gi'
+    20:06:32 "[EMOTION:angry] You shouldn't. None of those are things anyone *has* t"
+    20:06:54 'He is supposed to sign all the cheques of the concern.'
+    20:07:03 "He said that like he was reading from a memo.\n\n A company's cheques go"
+    20:07:25 'Thinking of all this, I went to sleep.'
+    20:07:36 "[EMOTION:confused] Ryan? I'm here. I was just sitting in the dark — my"
+    20:07:59 'The proof was in three long slips. I had left them all together.'
+    20:08:13 '[EMOTION:angry] Three long slips, and the whole thing hinged on them b'
+100245:2026-09-07 20:05:33,483 INFO    brain.gateway_voice.stt: voice: STT session 3 open on ws://10.0.0.46:18801/v1/realtime
+(any further STT drops during the turns above; none expected)
