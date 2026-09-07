@@ -1,0 +1,28 @@
+# Part F.6 ten turns: the spoken chain (bench/14/partF6/turns/chain.json)
+# spans in seconds from end of speech, one row per run that has the anchor
+
+| span | n | p50 | p90 | min | max |
+|---|---|---|---|---|---|
+| eos -> first audio sent | 7 | **2945.410** | **9076.757** | 1366.687 | 14249.612 |
+| eos -> first TTS request | 8 | **1403.496** | **2835.758** | 436.278 | 3022.556 |
+| send -> first delta (TTFT) | 3 | **8180.287** | **9870.153** | 3847.434 | 9870.153 |
+| eos -> final transcript | 3 | **478.105** | **487.965** | 418.928 | 487.965 |
+
+| run | anchor | to_final | to_send | to_ttft | to_tts_req | to_audio | audio_ms | pcm_s |
+|---|---|---|---|---|---|---|---|---|
+| r23563ae796a9 | attach | None | None | None | None | None | None | 0.0 |
+| r23563ae796a9 | speech_end | 418.928 | 0.409 | 3847.434 | None | None | None | 0.0 |
+| r2a4a8f575c20 | attach | None | None | None | 2835.758 | None | None | 0.0 |
+| rdebe0b040eae | first_delta | None | None | None | None | None | None | 0.0 |
+| rdebe0b040eae | attach | None | None | None | 1403.496 | 9076.757 | 7497.256 | 8.28 |
+| reeab87404bd2 | attach | None | None | None | 436.278 | 1366.687 | 1563.118 | 1.28 |
+| r0abf8c0de232 | speech_end | 487.965 | 0.534 | 9870.153 | None | None | None | 0.0 |
+| r0abf8c0de232 | attach | None | None | None | 1217.77 | 14249.612 | 13338.541 | 5.28 |
+| r5710442388b7 | speech_end | 478.105 | 0.182 | 8180.287 | None | None | None | 0.0 |
+| r5710442388b7 | attach | None | None | None | 979.382 | 2945.41 | 13521.831 | 4.56 |
+| r8ca57ee6d17e | attach | None | None | None | None | None | None | 0.0 |
+| rc90f8a41b6f4 | first_delta | None | None | None | None | None | None | 0.0 |
+| rc90f8a41b6f4 | attach | None | None | None | 3022.556 | 4881.176 | 26396.416 | 14.64 |
+| re76effab96b1 | attach | None | None | None | 1154.807 | 2072.9 | 1765.9 | 1.28 |
+| reb348eb3caf8 | attach | None | None | None | 1662.603 | 2585.349 | 24112.462 | 11.52 |
+| reb348eb3caf8 | first_delta | None | None | None | None | None | None | 0.0 |

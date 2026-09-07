@@ -1791,7 +1791,7 @@ class Brain:
             summary_deadline_s,
             summary_messages,
         )
-        from .gateway import AmbientHeld, CompletionRequest
+        from .gateway import AmbientAborted, AmbientHeld, CompletionRequest
 
         result: dict[str, Any] = {"ran": False, "ok": False, "session": session_id}
         region = (self.assembler.histories.get(session_id)
@@ -1839,7 +1839,9 @@ class Brain:
                 # budget reasoning and returns nothing to install, and the
                 # decode is the term the deadline is made of.
                 thinking=False,
-                messages=summary_messages(text),
+                # Task 14 Part F.6: the region's own robot label, so the
+                # recap is asked for in the first person as the robot.
+                messages=summary_messages(text, robot=region.robot_label),
                 max_tokens=max_tokens,
                 temperature=0.0,
                 tags={"consumer": "history_summary", "session": session_id},
@@ -1859,6 +1861,22 @@ class Brain:
         except asyncio.CancelledError:
             region.fail_summary()
             raise
+        except AmbientAborted as exc:
+            # Task 14 Part F.6, the yield rule's second half. A person spoke
+            # while this call was decoding and the turn path took the engine
+            # slot back. Like a deferral and unlike a failure: the region is
+            # untouched, the backoff is untouched, and the retry is armed for
+            # a few seconds' time -- by which point the hold is normally down
+            # (it releases on the last audio chunk) and, if it is not, the
+            # deferral arms it once more. One retry each time, never a loop.
+            region.defer_summary()
+            result["reason"] = str(exc)
+            result["deferred"] = True
+            result["aborted"] = True
+            log.info("history: the summary of session %s was %s (%s)",
+                     session_id, AmbientAborted.REASON, exc)
+            self._summary_session = None
+            return result
         except AmbientHeld as exc:
             # The gateway's structural check won the race with the one above:
             # a reply started between them. Not a failure, and no backoff.
@@ -2047,6 +2065,9 @@ class Brain:
         record = {
             "session": region.session_id,
             "text": region.summary,
+            # Task 14 Part F.6: the quoted replies ride the row, so a restart
+            # keeps the robot's own examples of its own voice.
+            "verbatim": list(getattr(region, "summary_verbatim", ()) or ()),
             "upto_row_id": region.summary_upto,
             "covered": region.summarised,
             "boundary_seq": region.boundary_seq,
@@ -2252,6 +2273,17 @@ class Brain:
             "integrations": (
                 self.integrations.health() if self.integrations is not None else None
             ),
+            # Task 14 Part F.6: the gateway's ambient registry -- the
+            # priority-1 Tier A calls that are out RIGHT NOW, and the ones a
+            # voice turn has aborted, by consumer. `in_flight` is what
+            # `RunEngine.submit` would abort if a person spoke this instant,
+            # and it is the one thing about the yield rule's second half that
+            # cannot be read from the ledger after the fact.
+            "ambient": {
+                "in_flight": (self.gateway.ambient_in_flight()
+                              if hasattr(self.gateway, "ambient_in_flight") else []),
+                "aborts": dict(getattr(self.gateway, "ambient_aborts", {}) or {}),
+            },
             # Task 14 Part C: the inner-voice loop. `enabled: false` with no
             # other key is `BRAIN_MIND_LOOP=0`, which is the pre-slice brain.
             "mind": (

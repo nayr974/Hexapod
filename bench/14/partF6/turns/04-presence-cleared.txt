@@ -1,0 +1,1 @@
+cleared state.room_now as writer 'bench.14.partD.presence': {}

@@ -1,0 +1,35 @@
+# the ten turns' user/assistant rows, 02:39:28Z .. 02:44:18Z
+02:39:34 assistant r0cb3018fc176 [EMOTION:sad] Yeah, really. But okay — that's what I'm going with, and it's a fair call. Standing by for whatever's next.
+02:39:34 user      r23563ae796a9 Mother dear father, do you hear me?
+02:39:43 assistant r23563ae796a9 Roger — I hear you, loud and clear. Station one, standing by. What's the next move?
+02:39:43 user      r09b249a6dd69 That wasn't the main one, but we can go there and then there's one further down on the beach.
+02:39:45 assistant r09b249a6dd69 Roger — copy: that wasn't the main one, so
+02:39:45 user      r2a4a8f575c20 I cannot see.
+02:39:54 assistant r2a4a8f575c20 Roger — copy: that one wasn't the main one, but
+02:39:54 user      r41fea10e98fa Why should I rust and be stupid and sit in an action because I am a girl?
+02:40:09 assistant r41fea10e98fa [EMOTION:confused] [LOOK:ryan] Hmm — I'm not tracking where that's coming from. You're mid-sentence over there with the beach and the lights, and that
+02:40:09 user      rdebe0b040eae You lead the way Rosanna can see where / He is supposed to sign all the checks of the concern.
+02:40:18 assistant rdebe0b040eae Roger — I hear you, loud and clear. Station one, standing by. What's the next move?
+02:40:37 user      reeab87404bd2 Thinking of all this. I
+02:40:48 assistant reeab87404bd2 Roger — I hear you. But that's two different things running at once: someone leading the way for Rosanna to see where he is, and then a line about sig
+02:40:48 user      r87a25784e4aa Went to sleep. / I'm confused.
+02:41:02 assistant r87a25784e4aa Roger — I'm with you, and I'm a little lost on my end too. I can't see a thing out here, and the last few lines landed all over the place, so I'm not 
+02:41:02 user      r0abf8c0de232 The proof was in three long slips. I had left them all together.
+02:41:20 assistant r0abf8c0de232 Roger — copy: the proof was in three long slips, and I'd left them all together. That sounds like the key to something, but I can't tell from here whe
+02:41:25 user      r47eeab9ad5d1 We probably need something else.
+02:41:39 assistant r47eeab9ad5d1 [EMOTION:thinking] Probably — three slips, and one of them's not the main one yet. I've got what you've said so far, but I'm still not holding the who
+02:41:39 user      r5710442388b7 Yes, but that's just the beauty of her passion.
+02:41:56 assistant r5710442388b7 [EMOTION:curious] [LOOK:ryan] That line’s been showing up a lot lately — and this time it’s a full sentence, which made me wonder: who’s the “her” in 
+02:42:04 user      ree23f33216d2 Oh two one you can probably attach an item to it.
+02:42:21 assistant ree23f33216d2 [EMOTION:curious] [LOOK:ryan] Copy — so it's not just about matching the pattern, it's about attaching something to it. What's the item, and what's th
+02:42:21 user      r8ca57ee6d17e The letter ran as follows
+02:42:37 assistant r8ca57ee6d17e Roger — copy: "the letter ran as follows" — so there's a letter, and you're about to read it out. I'm listening. What does it say?
+02:42:37 user      r47cd43051923 Okay, well that. / Seeing that I am so fine.
+02:42:50 assistant r47cd43051923 Roger — copy, all of it. You've got the letter, you're doing fine, and we're moving on. I'm still dark on my end, so I'm living entirely by your repor
+02:42:50 user      rc90f8a41b6f4 I may as well go and visit the king.
+02:43:15 assistant rc90f8a41b6f4 Roger — copy, and I'll admit that line stops me a little. "Visit the king" — out of nowhere, on a beach with blinking lights and three slips. So: is t
+02:43:27 user      re76effab96b1 Here's another.
+02:43:33 assistant re76effab96b1 Roger — copy: here's another. But
+02:43:33 user      r3b98af87c73e They asked him to come to see them in Chelsea, and they spoke very tenderly of Hilda.
+02:43:50 assistant r3b98af87c73e Roger — copy. So it's a letter to or from the Chelsea people, and Hilda is coming up in it, gently. Three slips, and this is the part where the tone g
+02:43:50 user      reb348eb3caf8 More potato / Also, then come join us on the puzzle. / It's just a ball. Though / There's a million of those. / In the silence their dark fire kindled

@@ -23,6 +23,7 @@ from .embed import (
     default_embedder,
 )
 from .errors import (
+    AmbientAborted,
     AmbientHeld,
     BadJson,
     DeadlineExceeded,
@@ -62,6 +63,7 @@ __all__ = [
     "MAX_IMAGES",
     "MODEL_REPO",
     "MODEL_REVISION",
+    "AmbientAborted",
     "AmbientHeld",
     "BadJson",
     "BgeSmallEmbedder",

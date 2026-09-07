@@ -339,7 +339,8 @@ completed, it paid a failing 30 s call every ~50 s for the life of the process
 | key | type | required | meaning |
 |---|---|---|---|
 | `session` | string | yes | the session the region belongs to; the same value as the key's suffix. |
-| `text` | string | yes | the summary block as it stands in the region: already collapsed one line each and clipped, so it is installed verbatim. |
+| `text` | string | yes | the summary block's prose as it stands in the region: already collapsed one line each and clipped, so it is installed verbatim. The block's marker, note, register line and quoted replies are rendered around it and are not in this field. |
+| `verbatim` | array of string | no | task 14 Part F.6: the robot's own last replies before the fold, at most two, each already collapsed and rendered as `label: "line"`. They are kept inside the summary block so a fold never leaves the prompt without a recent example of the robot's own voice (Part F.0). Absent on a row written before F.6, and on one whose region has not folded a reply yet; the region then adopts with none until its next fold. |
 | `upto_row_id` | integer | yes | the highest `turns.id` the summary covers. On adoption the region's `last_row_id` moves to it, so those turns are never replayed. |
 | `covered` | integer | yes | how many entries have been folded in, cumulative. `/health.history.summarised`. |
 | `boundary_seq` | integer | yes | the `state.day_boundary.boundary_seq` the summary was written under. A row from another day is **not** adopted: the region resets on the boundary. |

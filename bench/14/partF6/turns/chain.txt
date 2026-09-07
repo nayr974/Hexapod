@@ -1,0 +1,28 @@
+$ /home/ryan/Repos/Hexapod/.venv/bin/python3 /home/ryan/Repos/Hexapod/bench/10/turn_chain.py /home/ryan/Repos/Hexapod/bench/14/partF6/turns/store-snapshot.sqlite --runs /home/ryan/Repos/Hexapod/bench/14/partF6/turns/run_ids.txt
+           end of speech      anchor             run     role      reason   chars   eos>final   final>send   send>delta   eos>tts req   eos>audio     audio    pcm s
+------------------------  ----------  --------------  -------  ----------  ------  ----------  -----------  -----------  ------------  ----------  --------  -------
+2026-09-07T02:39:35.701Z      attach   r23563ae796a9   driven  tts_cancel       0           -            -            -             -           -         -     0.00
+2026-09-07T02:39:31.386Z  speech_end   r23563ae796a9    drive   audio_end      35       0.419        0.000        3.847             -           -         -     0.00
+2026-09-07T02:39:48.146Z      attach   r2a4a8f575c20   driven  tts_cancel       0           -            -            -         2.836           -         -     0.00
+2026-09-07T02:40:10.369Z  first_delta   rdebe0b040eae    drive   audio_end       0           -            -            -             -           -         -     0.00
+2026-09-07T02:40:10.417Z      attach   rdebe0b040eae   driven   audio_end       0           -            -            -         1.403       9.077     7.497     8.28
+2026-09-07T02:40:38.121Z      attach   reeab87404bd2   driven  tts_cancel       0           -            -            -         0.436       1.367     1.563     1.28
+2026-09-07T02:40:53.238Z  speech_end   r0abf8c0de232    drive   audio_end      64       0.488        0.001        9.870             -           -         -     0.00
+2026-09-07T02:41:03.672Z      attach   r0abf8c0de232   driven      closed       0           -            -            -         1.218      14.250    13.339     5.28
+2026-09-07T02:41:35.245Z  speech_end   r5710442388b7    drive   audio_end      47       0.478        0.000        8.180             -           -         -     0.00
+2026-09-07T02:41:43.965Z      attach   r5710442388b7   driven      closed       0           -            -            -         0.979       2.945    13.522     4.56
+2026-09-07T02:42:23.537Z      attach   r8ca57ee6d17e   driven  tts_cancel       0           -            -            -             -           -         -     0.00
+2026-09-07T02:42:52.376Z  first_delta   rc90f8a41b6f4    drive   audio_end       0           -            -            -             -           -         -     0.00
+2026-09-07T02:42:52.434Z      attach   rc90f8a41b6f4   driven      closed       0           -            -            -         3.023       4.881    26.396    14.64
+2026-09-07T02:43:29.324Z      attach   re76effab96b1   driven  tts_cancel       0           -            -            -         1.155       2.073     1.766     1.28
+2026-09-07T02:43:51.777Z      attach   reb348eb3caf8   driven  tts_cancel       0           -            -            -         1.663       2.585    24.112    11.52
+2026-09-07T02:43:51.727Z  first_delta   reb348eb3caf8    drive      closed       0           -            -            -             -           -         -     0.00
+
+16 turn(s). Times in seconds; '-' is a mark the turn never reached.
+anchor(s): attach, first_delta, speech_end
+
+span                           n       p50       p95       min       max
+eos -> final                   3     0.478     0.488     0.419     0.488
+eos -> first TTS request       8     1.218     3.023     0.436     3.023
+eos -> first audio sent        7     2.945    14.250     1.367    14.250
+first audio -> last audio      7    13.339    26.396     1.563    26.396

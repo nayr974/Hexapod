@@ -42,7 +42,7 @@ from typing import Any
 
 from mind.common import as_float, as_int, clamp, truncate
 
-from ..gateway import JsonRequest
+from ..gateway import AmbientAborted, JsonRequest
 
 log = logging.getLogger("brain.mind_loop.appraise")
 
@@ -266,6 +266,23 @@ async def appraise(
                 tags={"consumer": "appraiser"},
             )
         )
+    except AmbientAborted as exc:
+        # Task 14 Part F.6: a person spoke while this call was in flight and
+        # the turn path took the engine slot back. Not a failure and not a
+        # transport error -- there is nothing to write a `hold` row about, and
+        # the tick simply did not happen. The job re-arms at its own cadence
+        # once the reply is over, which is the whole of "the job retries after
+        # the reply" for a consumer that fires every ten seconds.
+        telemetry.update(
+            {
+                "ok": False,
+                "aborted": True,
+                "error": f"{type(exc).__name__}: {exc}",
+                "latency_ms": int((time.monotonic() - started) * 1000),
+            }
+        )
+        log.info("appraiser: the call was %s (%s)", AmbientAborted.REASON, exc)
+        return None, telemetry
     except Exception as exc:  # noqa: BLE001 - "any ... transport error -> None"
         telemetry.update(
             {

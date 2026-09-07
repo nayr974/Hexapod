@@ -1,0 +1,11 @@
+task 14 Part F.6 -- versions at the cancellation probe
+date (UTC) 2026-09-07T02:26:02Z
+HEAD ebe3a11 Task 14 review fixes
+Linux 6.17.0-1032-nvidia aarch64
+Ubuntu 24.04.4 LTS
+NVIDIA GB10, 580.173.02
+uv 0.12.9 (aarch64-unknown-linux-gnu)
+Python 3.12.14
+MainPID=0
+ActiveEnterTimestamp=
+{"object":"list","data":[{"id":"tier-a","object":"model","created":1788747962,"owned_by":"vllm","root":"unsloth/Qwen3.8-27B-NVFP4","parent":null,"max_model_len":65536,"permission":[{"id":"modelperm-aab69e6bccf6da9f","object":"model_permission","created":1788747962,"allow_create_engine":false,"allow_

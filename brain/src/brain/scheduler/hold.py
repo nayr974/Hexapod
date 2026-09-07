@@ -97,6 +97,13 @@ class SpeechHold:
         self.held_count: int = 0
         #: Jobs held, by name, so `/health` says which consumer yielded.
         self.held_by: dict[str, int] = {}
+        #: Task 14 Part F.6, the yield rule's second half: calls that were
+        #: already in flight when a voice turn was admitted and were
+        #: **aborted** rather than waited for. A hold stops the next call;
+        #: this counts the ones it could not stop because they were already
+        #: out. `/health.mind.hold.aborted` and `.aborted_by`.
+        self.aborted: int = 0
+        self.aborted_by: dict[str, int] = {}
         self.holds: int = 0
         self.releases: int = 0
         self.expiries: int = 0
@@ -176,6 +183,17 @@ class SpeechHold:
         self.held_count += 1
         self.held_by[name] = self.held_by.get(name, 0) + 1
 
+    def note_aborted(self, name: str) -> None:
+        """One in-flight call of `name` was aborted for a voice turn.
+
+        Task 14 Part F.6. Called by `ModelGateway.abort_ambient`, which is on
+        the admission path -- so this can be counted **before** the hold is
+        taken, and usually is: the first streamed token of the reply is what
+        takes the hold, and the abort happens when the turn is admitted.
+        """
+        self.aborted += 1
+        self.aborted_by[name] = self.aborted_by.get(name, 0) + 1
+
     # ---------------------------------------------------------- the report
 
     def health(self) -> dict[str, Any]:
@@ -197,6 +215,8 @@ class SpeechHold:
             "reason": self.reason,
             "held_count": self.held_count,
             "held_by": dict(self.held_by),
+            "aborted": self.aborted,
+            "aborted_by": dict(self.aborted_by),
             "holds": self.holds,
             "releases": self.releases,
             "expiries": self.expiries,

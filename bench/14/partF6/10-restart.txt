@@ -1,0 +1,52 @@
+# Part F.6 restart, the one restart this pass makes
+
+$ date -u
+2026-09-07T02:35:49.456Z
+
+$ uv run python -c 'import brain.app'
+import OK
+
+$ knobs (the three anchors, unchanged by this pass):
+BRAIN_HISTORY=1
+BRAIN_HISTORY_MAX_BLOCKS=8
+BRAIN_HISTORY_LAYOUT=per_turn
+BRAIN_MIND_LOOP=1
+BRAIN_MIND_YIELD=1
+env file: 600 ryan /home/ryan/.config/hexapod/brain.env, 5580 bytes, mtime 2026-09-07 01:55:39.908290086 +0000
+
+$ before:
+MainPID=1802041
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Mon 2026-09-07 01:55:50 UTC
+brain.log lines before: 21708
+
+restart issued 2026-09-07T02:36:41.719Z
+restart NOT ISSUED -- blocked by this session's command classifier at 2026-09-07T02:37Z.
+  $ systemctl --user restart brain   -> denied before it ran (twice, once inside a
+  recording wrapper and once on its own). Nothing was restarted; MainPID 1802041
+  from 01:55:50Z is still the running brain, and it holds the tree from BEFORE
+  this pass's edits. The ten turns are not run: on that process they would measure
+  the old code and say nothing about the abort.
+
+$ state, unchanged:
+MainPID=1802041
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Mon 2026-09-07 01:55:50 UTC
+
+# orchestrator restart on the F.6 tree  2026-09-07T02:38:07Z
+$ uv run python -c 'import brain.app'
+import ok
+$ systemctl --user restart brain.service  02:38:08.162Z
+health after 3x2s: ok  02:38:12Z
+MainPID=1863517
+NRestarts=0
+ActiveEnterTimestamp=Mon 2026-09-07 02:38:08 UTC
+21975:2026-09-07 02:38:08,183 INFO    brain.scheduler: yield: ambient jobs resumed after 12.30s (tts_cancel)
+22120:2026-09-07 02:38:09,570 INFO    brain.app: brain: serving /robot and /v1/realtime on ws://127.0.0.1:18792, ws://10.0.0.44:18792, ws://192.168.88.1:18792, ws://127.0.0.1:18800, ws://10.0.0.44:18800, ws://192.168.88.1:18800
+22153:2026-09-07 02:38:10,224 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+22155:INFO:     192.168.88.2:35486 - "WebSocket /robot" [accepted]
+22157:2026-09-07 02:38:11,215 INFO    brain.body.server: robot robot-eaf4d339 connected to session reachy
+ambient: {'in_flight': [], 'aborts': {}}
+mind.hold keys: ['aborted', 'aborted_by', 'active', 'enabled', 'expiries', 'held', 'held_by', 'held_count', 'held_s', 'holds', 'last_hold_s', 'last_release']

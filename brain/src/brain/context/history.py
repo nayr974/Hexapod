@@ -267,18 +267,79 @@ SUMMARY_NOTE = (
     "condensation of them. Every one of them is still in the robot's store."
 )
 
+#: The register line: one sentence in the **robot's own voice** at the top of
+#: the summary block, rendered by this module rather than asked of the model,
+#: so it is there whatever the model wrote.
+#:
+#: Task 14 Part F.0 is the reason. The first persisted summary on `reachy`
+#: landed at 00:12:56Z and the next nine replies collapsed to "I hear you."
+#: Its ten lines were *every one of them a line about what Ryan said* --
+#: "Ryan recites...", "Ryan states...", "Ryan mentions..." -- because the old
+#: prompt asked for facts and on that corpus the facts were all his. The
+#: summary had replaced several hundred verbatim examples of how this robot
+#: answers with a third-person note about the other person, and the model
+#: answered in the register the prompt gave it.
+#:
+#: The planning session's ruling, 2026-09-07, verbatim: "The history summary
+#: carries the robot's register: it is written in the first person as the
+#: robot's own recap of both sides, it keeps the robot's last two replies
+#: verbatim inside the summary block, and the newest sealed block is never
+#: folded, so the model always sees recent examples of its own voice."
+#:
+#: `{robot}` is `BRAIN_HISTORY_ROBOT_LABEL` (`DEFAULT_ROBOT_LABEL`), which is
+#: the same name the robot's own replayed lines carry. It is a placeholder
+#: name for a placeholder persona: **Ryan's `SOUL.md` is the durable anchor**
+#: for the robot's voice (`prompts/PROVENANCE.md`, "Placeholders"), and the
+#: file in `prompts/` is filler that says so in its first line. This block
+#: keeps the register from drifting between summaries; it does not supply one.
+SUMMARY_REGISTER = (
+    "This is my own recap, in my own words: I am {robot}, I was in this "
+    "conversation, and both sides of it below are mine to remember."
+)
+
+#: The line the verbatim replies are quoted under. They are the robot's own
+#: last replies before the fold, kept inside the summary block so a fold can
+#: never leave the prompt without a recent example of the robot's own voice
+#: (Part F.0's third property: the verbatim tail confirmed the collapse).
+SUMMARY_VERBATIM_NOTE = (
+    "My own last words before this point, quoted exactly as I said them:"
+)
+
+#: How many of them. Two: one is an accident, three is a paragraph of the
+#: block's budget spent on text the region may still hold verbatim anyway.
+SUMMARY_VERBATIM_REPLIES = 2
+
+#: The shortest reply that is worth quoting as an example of the robot's own
+#: voice. Task 14 Part F.6.2.3 measured why there is a floor at all: the first
+#: fold on this code (2026-09-07 02:49:26Z, `reachy`) kept
+#: `reachy: "[stayed silent]"` and `reachy: "Roger -- copy: we"` -- a silence
+#: marker, which is by definition not the robot's voice, and sixteen
+#: characters of a reply a later turn superseded mid-sentence. Neither is an
+#: example of anything. `SILENT_MARKER` is excluded outright and anything
+#: under this many characters is passed over **while a longer candidate
+#: exists**; if none does, the newest are kept anyway, because two poor
+#: examples are still better than none.
+SUMMARY_VERBATIM_MIN_CHARS = 24
+
 #: The summary call's own system message. The smallest faithful thing: the
-#: region's text in, a bounded summary out, no persona and no tools.
+#: region's text in, a bounded recap out, no tools and no persona file --
+#: what it does carry, since Part F.0, is the **register**: this is the robot
+#: writing about a conversation it was in, not a stenographer about someone
+#: else's.
 SUMMARY_SYSTEM = (
-    "You condense the transcript of a conversation with a robot. Reply with "
-    "the summary and nothing else: no preamble, no heading, no apology."
+    "You are {robot}, a robot, writing a private note to yourself about a "
+    "conversation you are in the middle of. Write in the first person, about "
+    "what you said as well as what they said. Reply with the note and nothing "
+    "else: no preamble, no heading, no apology."
 )
 
 #: The instruction the region's text is handed under.
 SUMMARY_INSTRUCTION = (
-    "Summarise the conversation below in at most {sentences} short lines, "
-    "oldest first. Keep names, numbers, preferences, commitments and anything "
-    "the person asked to have remembered. Add nothing that is not in it."
+    "Recap the conversation below in at most {sentences} short lines, oldest "
+    "first, in the first person as {robot}: what they said and what I said, "
+    "both sides, in my own voice (\"I asked\", \"they told me\", \"I said\"). "
+    "Keep names, numbers, preferences, commitments and anything the person "
+    "asked to have remembered. Add nothing that is not in it."
 )
 
 #: How many lines the summary may run to, and the token bound on the reply.
@@ -331,7 +392,25 @@ SUMMARY_S_PER_OUTPUT_TOKEN = 0.13
 #:    few minutes is never a condensation;
 #: 3. the call gets cheaper as the ceiling gets closer, rather than more
 #:    expensive, so the failure mode is a shorter memory and not a stall.
+#:
+#: **Since task 14 Part F.6 the half is counted in BLOCKS, not entries, and
+#: the newest sealed block is excluded before the half is taken** (the ruling
+#: quoted at `SUMMARY_REGISTER`): under `per_turn` one seal is one turn is one
+#: block, so at a ceiling of eight the fold takes the oldest four of the seven
+#: foldable blocks and the newest sealed turn stays verbatim whatever happens.
+#: `summary_split` falls back to this fraction of the *entries* when the
+#: region has no seal marks to count -- a `spend_down` region, or one rebuilt
+#: from the store and not yet sealed.
 SUMMARY_FRACTION = 0.5
+
+#: The floor between two summaries of one region. Nothing in the design needs
+#: it -- a fold that halves the region leaves it well under the ceiling -- and
+#: it is here because the fold is now a fraction of the *blocks*: a ceiling
+#: low enough that one fold cannot get under it would otherwise summarise on
+#: every seal. A minute is far below the ~8-turn cadence a real region
+#: summarises at (Part D.10.5: 4,624 -> 1,991 -> 1,669 -> 1,133 prompt tokens)
+#: and far above the tight loop it guards against.
+SUMMARY_MIN_INTERVAL_S = 60.0
 
 #: The retry after a failed summary: 60 s, doubling to a 10-minute cap, reset
 #: by a summary that lands. The shape (and the numbers within a factor) of
@@ -417,19 +496,29 @@ def _clip(text: str, limit: int = HISTORY_TURN_CHARS) -> str:
 
 
 def summary_messages(region_text: str, *, lines: int = DEFAULT_SUMMARY_LINES,
-                     chars: int = SUMMARY_INPUT_CHARS) -> list[dict[str, str]]:
-    """The whole summary prompt: the region's text in, a bounded summary out.
+                     chars: int = SUMMARY_INPUT_CHARS,
+                     robot: str = DEFAULT_ROBOT_LABEL) -> list[dict[str, str]]:
+    """The whole summary prompt: the region's text in, a bounded recap out.
 
-    Deliberately the smallest faithful thing. No persona, no tools, no room
-    model, no recall -- this is not a turn, it is a condensation of text the
-    brain already holds, and anything else in the prompt is a way for the
+    Deliberately the smallest faithful thing. No persona file, no tools, no
+    room model, no recall -- this is not a turn, it is a condensation of text
+    the brain already holds, and anything else in the prompt is a way for the
     summary to acquire something the conversation never said.
+
+    What it does carry, since task 14 Part F.6, is the **register**: `robot`
+    is the name the region's own replayed lines use, and both messages ask for
+    a first-person recap of *both sides* rather than a third-person note about
+    the other person. Part F.0 measured what the third-person prompt cost --
+    ten summary lines each beginning "Ryan ...", and nine consecutive replies
+    of "I hear you."
     """
     body = (region_text or "")[:chars]
+    name = robot or DEFAULT_ROBOT_LABEL
     return [
-        {"role": "system", "content": SUMMARY_SYSTEM},
+        {"role": "system", "content": SUMMARY_SYSTEM.format(robot=name)},
         {"role": "user",
-         "content": SUMMARY_INSTRUCTION.format(sentences=lines) + "\n\n" + body},
+         "content": SUMMARY_INSTRUCTION.format(sentences=lines, robot=name)
+         + "\n\n" + body},
     ]
 
 
@@ -486,6 +575,33 @@ def summary_body(text: str, *, limit: int = SUMMARY_OUTPUT_CHARS,
     return _clip("\n".join(kept), limit)
 
 
+def _quotable(line: str) -> bool:
+    """Is this rendered reply an example of the robot's own voice?
+
+    Task 14 Part F.6.2.3. Two things are not: the silence marker, which is the
+    absence of a reply, and a fragment left by a run a later turn superseded
+    mid-sentence. Both were what the first live fold picked.
+    """
+    body = line.split('"', 1)[-1].rstrip('"') if '"' in line else line
+    return SILENT_MARKER not in body and len(body.strip()) >= SUMMARY_VERBATIM_MIN_CHARS
+
+
+def _pick_verbatim(previous: Sequence[str], folded: Sequence[str],
+                   want: int = SUMMARY_VERBATIM_REPLIES) -> list[str]:
+    """The `want` newest quotable replies, newest last.
+
+    The candidates are the previous block's quotes followed by this fold's, so
+    a fold with nothing usable in it carries the last usable ones forward
+    rather than replacing them with a silence marker. One good example is
+    better than one good and one bad, so a short list is not padded; the
+    unquotable lines are used only when there is **nothing** else, because
+    none at all is what Part F.0 measured and is the worse failure.
+    """
+    everything = [str(x) for x in (*previous, *folded) if str(x).strip()]
+    good = [x for x in everything if _quotable(x)]
+    return (good or everything)[-want:]
+
+
 @dataclasses.dataclass(frozen=True)
 class HistoryTurn:
     """One replayed exchange line, and what it cost."""
@@ -499,6 +615,17 @@ class HistoryTurn:
     @property
     def words(self) -> int:
         return _words(self.line)
+
+    def quoted(self) -> str:
+        """The line as one quoted example, for the summary block.
+
+        `line` is `f"{label}: {body}"` (`SessionHistory._entry`), and the body
+        has already been through `_collapse`, so the quotes cannot be closed
+        by anything the speaker said. Task 14 Part F.6.
+        """
+        head = f"{self.label}: "
+        body = self.line[len(head):] if self.line.startswith(head) else self.line
+        return f'{self.label}: "{body}"'
 
 
 @dataclasses.dataclass(frozen=True)
@@ -617,6 +744,12 @@ class SessionHistory:
         self.summarised = 0
         self.summary_in_flight = False
         self.summary_failures = 0
+        #: Task 14 Part F.6: the robot's own last replies before the fold,
+        #: rendered as quoted lines and kept INSIDE the summary block, so a
+        #: fold can never leave the prompt without a recent example of the
+        #: robot's own voice. Carried across a re-summary and across a
+        #: restart (the persisted row's `verbatim`).
+        self.summary_verbatim: list[str] = []
         #: Task 14 Part D.10. The highest `turns.id` a summary has folded in
         #: (0 = none), the wall-clock instant before which no new call may be
         #: made, and the backoff that instant is computed from. All three are
@@ -650,6 +783,15 @@ class SessionHistory:
         self._sealed_text = ""
         #: How many entries `_sealed_text` already contains.
         self.sealed_entries = 0
+        #: `per_turn` only, task 14 Part F.6: `sealed_entries` as it stood
+        #: after each seal, so the region knows where its **block boundaries**
+        #: are. One seal is one block, so `_seal_marks[k-1]` is the number of
+        #: entries inside the first `k` blocks and `_seal_marks[-1]` is the
+        #: newest sealed block's end. The fold reads this and nothing else:
+        #: the ruling is "fold the oldest half of the blocks EXCLUDING the
+        #: newest", and without the marks there is no way to say which entries
+        #: the newest block holds.
+        self._seal_marks: list[int] = []
         self._text: str | None = None
 
     # -- the rows ----------------------------------------------------------
@@ -679,9 +821,11 @@ class SessionHistory:
         self.summary_retry_at = 0.0
         self.summary_backoff_s = 0.0
         self.summary_deferred = 0
+        self.summary_verbatim = []
         self._after_summary = False
         self._sealed_text = ""
         self.sealed_entries = 0
+        self._seal_marks = []
         self._text = None
 
     def append_rows(self, rows: Sequence[Mapping[str, Any]]) -> int:
@@ -844,10 +988,15 @@ class SessionHistory:
             return False
         if self.summary_in_flight or not self.at_ceiling:
             return False
-        if self.summary_retry_at:
-            at = time.time() if now is None else float(now)
-            if at < self.summary_retry_at:
-                return False
+        at = time.time() if now is None else float(now)
+        if self.summary_retry_at and at < self.summary_retry_at:
+            return False
+        if self.summary_at and at - self.summary_at < SUMMARY_MIN_INTERVAL_S:
+            # Task 14 Part F.6: the fold is now a fraction of the BLOCKS, and
+            # a ceiling low enough that one fold cannot get under it would
+            # otherwise summarise on every seal. The region is served in full
+            # while it waits, exactly as it is while a call is in flight.
+            return False
         return True
 
     @property
@@ -863,6 +1012,36 @@ class SessionHistory:
     def blocks(self) -> int:
         return self.sealed_blocks
 
+    def register_line(self) -> str:
+        """The summary block's first sentence, in the robot's own voice."""
+        return SUMMARY_REGISTER.format(robot=self.robot_label)
+
+    def summary_block_lines(self) -> list[str]:
+        """The whole summary block, or nothing when there is no summary.
+
+        Four parts, in this order, and each is there for a measured reason
+        (task 14 Part F.0 and the ruling quoted at `SUMMARY_REGISTER`):
+
+        1. the marker and the note -- a condensation must be legible as one;
+        2. the **register line**, in the first person, so the block reads as
+           the robot's own recap rather than a third-person report on the
+           person it is talking to;
+        3. the model's recap;
+        4. the robot's own last replies before the fold, **verbatim**, so the
+           prompt keeps recent examples of this robot's voice however much of
+           the transcript the fold took.
+        """
+        if not self.summary:
+            return []
+        parts = ["", SUMMARY_MARKER, "", SUMMARY_NOTE, "", self.register_line(),
+                 "", self.summary]
+        if self.summary_verbatim:
+            parts += ["", SUMMARY_VERBATIM_NOTE, *self.summary_verbatim]
+        return parts
+
+    def summary_block_words(self) -> int:
+        return _words("\n".join(self.summary_block_lines()))
+
     def lines_text(self) -> str:
         """Header, intro, the summary block if there is one, then one line per
         entry. Cached; grows by append only between summaries."""
@@ -870,8 +1049,7 @@ class SessionHistory:
             return ""
         if self._text is None:
             parts = [HISTORY_HEADER, "", HISTORY_INTRO]
-            if self.summary:
-                parts += ["", SUMMARY_MARKER, "", SUMMARY_NOTE, "", self.summary]
+            parts += self.summary_block_lines()
             parts += [""] + [e.line for e in self.entries]
             self._text = "\n".join(parts)
         return self._text
@@ -934,22 +1112,57 @@ class SessionHistory:
             self.dropped += dropped
             self._sealed_text = ""
             self.sealed_entries = 0
+            self._seal_marks = []
             self._text = None
         return dropped
 
     # -- the summary that replaces the sealed blocks (task 14 Part E.2) ----
+    def foldable_blocks(self) -> list[int]:
+        """The seal marks a fold may cut on: every one but the newest block's.
+
+        `_seal_marks[-1]` ends the newest sealed block and is dropped here,
+        which is the whole of "the newest sealed block is never folded". With
+        two blocks sealed that leaves one mark, so the fold takes one block --
+        the ruling's own case.
+        """
+        marks = [m for m in self._seal_marks if 0 < m <= len(self.entries)]
+        return marks[:-1]
+
     def summary_split(self, fraction: float = SUMMARY_FRACTION) -> int:
         """How many of the oldest entries one summary folds in.
 
-        At least one, never all of them while there is more than one, and cut
-        on a **run boundary** so a person's line and the robot's answer to it
-        are summarised together or not at all: half a run in the condensation
-        and half of it verbatim would read as two different exchanges.
+        **The oldest half of the blocks, excluding the newest** (task 14 Part
+        F.6). One `per_turn` seal is one block, so the marks left by the seals
+        are the block boundaries: drop the newest, take that fraction of what
+        is left rounded *up*, and cut on the mark it lands on. At a ceiling of
+        eight that folds four blocks and keeps four -- the newest sealed turn
+        among them, always.
+
+        Part F.0 is why the newest is excluded. The fold used to take half the
+        *entries* wherever that landed, so the region behind the summary got
+        shorter at every fold, and by the end every verbatim exchange left in
+        it was `fragment` -> `"I hear you."`: a fourteen-line few-shot
+        demonstration of the collapsed reply, sealed there by the collapse.
+        Whatever else a fold does, it now leaves the last sealed exchange
+        standing.
+
+        The fraction-of-entries rule is kept as the fallback for a region with
+        no marks -- `spend_down`, or a region rebuilt from the store and not
+        yet sealed. Either way the cut lands on a **run boundary**, so a
+        person's line and the robot's answer to it are summarised together or
+        not at all: half a run in the condensation and half of it verbatim
+        would read as two different exchanges.
         """
         n = len(self.entries)
         if n <= 1:
             return n
-        cut = max(1, min(n - 1, int(n * max(0.05, min(1.0, float(fraction))))))
+        share = max(0.05, min(1.0, float(fraction)))
+        marks = self.foldable_blocks()
+        if marks:
+            blocks = max(1, min(len(marks), math.ceil(len(marks) * share)))
+            cut = min(n - 1, marks[blocks - 1])
+        else:
+            cut = max(1, min(n - 1, int(n * share)))
         run = self.entries[cut - 1].run_id
         if run is not None:
             while cut < n and self.entries[cut].run_id == run:
@@ -982,8 +1195,7 @@ class SessionHistory:
         """
         cut = self.summary_split(fraction)
         parts = [HISTORY_HEADER, "", HISTORY_INTRO]
-        if self.summary:
-            parts += ["", SUMMARY_MARKER, "", SUMMARY_NOTE, "", self.summary]
+        parts += self.summary_block_lines()
         parts += [""] + [e.line for e in self.entries[:cut]]
         self.summary_in_flight = True
         return "\n".join(parts), self.entries[cut - 1].row_id, cut
@@ -1006,13 +1218,25 @@ class SessionHistory:
             return 0
         stamp = time.time() if now is None else now
         folded = 0
+        replies: list[str] = []
         while self.entries and self.entries[0].row_id <= upto_row_id:
             gone = self.entries.pop(0)
             self.lines_words -= gone.words
+            if gone.role == "assistant":
+                replies.append(gone.quoted())
             folded += 1
-        words = _words(SUMMARY_MARKER) + _words(SUMMARY_NOTE) + _words(body)
-        self.lines_words += words - self.summary_words
+        # The robot's last replies among the turns this fold takes away. They
+        # go INSIDE the block, so the prompt keeps examples of the robot's own
+        # voice however much of the transcript the fold took (task 14 Part
+        # F.6, and Part F.0 for what their absence cost). A fold with fewer
+        # than two usable replies in it keeps the previous block's, oldest
+        # dropped first -- which is also what makes a re-summary carry them
+        # forward -- and `_pick_verbatim` is what "usable" means.
+        kept_replies = _pick_verbatim(self.summary_verbatim, replies)
         self.summary = body
+        self.summary_verbatim = kept_replies
+        words = self.summary_block_words()
+        self.lines_words += words - self.summary_words
         self.summary_words = words
         self.summary_at = stamp
         self.summaries += 1
@@ -1032,6 +1256,10 @@ class SessionHistory:
         # it whole (summary block first, then the turns since) and re-warms it.
         self._sealed_text = ""
         self.sealed_entries = 0
+        # The block boundaries went with them. The next seal re-measures the
+        # whole region, so the turns kept verbatim become the first mark and
+        # every turn after it adds its own.
+        self._seal_marks = []
         self.sealed_blocks = 0
         self.sealed_filler_words = 0
         self.sealed_lines_words = 0
@@ -1078,7 +1306,8 @@ class SessionHistory:
         self.summary_retry_at = max(self.summary_retry_at, at + max(0.0, float(wait)))
 
     def adopt_summary(self, text: str, upto_row_id: int, *,
-                      at: float | None = None, covered: int = 0) -> bool:
+                      at: float | None = None, covered: int = 0,
+                      verbatim: Sequence[str] = ()) -> bool:
         """Install a summary this process did not write: the persisted one.
 
         Task 14 Part D.10, D-D1 fix (d). Part E.2 left the summary in memory
@@ -1099,7 +1328,12 @@ class SessionHistory:
         if not body or self.entries or self.summary:
             return False
         self.summary = body
-        self.summary_words = _words(SUMMARY_MARKER) + _words(SUMMARY_NOTE) + _words(body)
+        # Task 14 Part F.6: the quoted replies ride the persisted row, so a
+        # restart does not lose the robot's own examples of its own voice --
+        # the region they were folded out of is not replayed either.
+        self.summary_verbatim = _pick_verbatim(
+            [], [line for line in (_collapse(str(v)) for v in (verbatim or ())) if line])
+        self.summary_words = self.summary_block_words()
         self.lines_words += self.summary_words
         self.summary_at = at
         self.summary_upto = int(upto_row_id)
@@ -1187,6 +1421,11 @@ class SessionHistory:
             # and the re-warm's one-block cost both come from.
             self._sealed_text = aligned.text[len(base_text) + 2:]
             self.sealed_entries = len(self.entries)
+            # One seal is one block, so this seal's end is a block boundary
+            # and the fold has somewhere to cut (task 14 Part F.6). A seal
+            # that added nothing (the ceiling's re-pad) does not add a mark.
+            if not self._seal_marks or self._seal_marks[-1] != self.sealed_entries:
+                self._seal_marks.append(self.sealed_entries)
             approx = _words(self._sealed_text) / WORDS_PER_TOKEN
         else:
             approx = (self.head_words + self.lines_words + aligned.filler_words
@@ -1233,6 +1472,12 @@ class SessionHistory:
             # from outside the process, and the ledger row carries only its
             # size; this is the smallest thing that makes it auditable.
             "summary_head": self.summary[:200],
+            # Task 14 Part F.6: the register line and the quoted replies are
+            # what stop a fold from taking the robot's own voice out of the
+            # prompt (Part F.0), so both are visible from outside the process.
+            "summary_register": self.register_line() if self.summary else "",
+            "summary_verbatim": list(self.summary_verbatim),
+            "summary_blocks": list(self._seal_marks),
             "summary_at": self.summary_at,
             "summary_in_flight": self.summary_in_flight,
             "summary_failures": self.summary_failures,
@@ -1288,7 +1533,9 @@ class HistorySource:
         """`state.history.summary.<session>`, or None. Task 14 Part D.10.
 
         The shape is in `docs/contracts/store.md` ("history.summary.<session>"):
-        `text`, `upto_row_id`, `covered`, `boundary_seq`, `at`, `chars`. Read
+        `text`, `verbatim`, `upto_row_id`, `covered`, `boundary_seq`, `at`,
+        `chars` (`verbatim` since task 14 Part F.6; a row without it adopts
+        with no quoted replies until the next fold writes some). Read
         the same way every other state read here is -- swallowed on error,
         because a store hiccup must cost a memory and never a turn.
         """
@@ -1322,8 +1569,14 @@ class HistorySource:
             return False
         if upto <= 0 or boundary != history.boundary_seq:
             return False
-        adopted = history.adopt_summary(str(record.get("text") or ""), upto,
-                                        at=record.get("at"), covered=covered)
+        verbatim = record.get("verbatim")
+        adopted = history.adopt_summary(
+            str(record.get("text") or ""), upto,
+            at=record.get("at"), covered=covered,
+            # Task 14 Part F.6. A row written before this field existed has
+            # none, and a region that adopts it simply has no quoted replies
+            # until its next fold.
+            verbatim=tuple(verbatim) if isinstance(verbatim, (list, tuple)) else ())
         if adopted:
             self.log.info("history: session %s adopted the persisted summary "
                           "(%d turn(s) up to row %d, %d char(s))",

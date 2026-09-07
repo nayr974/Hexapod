@@ -410,6 +410,36 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   the call, never mid-call. `docs/rules/brain-core.md` section 10 has the
   table; the defect that forced it is D-D1 in
   `docs/results/14-mind-slice-1.md` D.9.6.**
+  **Second half (task 14 Part F.6, 2026-09-07): a voice turn arriving while a
+  priority-1 Tier A call is in flight ABORTS that call instead of waiting
+  behind it, and the job retries after the reply.** Part F.3.7 measured the
+  gap the "never mid-call" rule leaves: over one hour on the robot, 16 of 41
+  turns met a priority-1 Tier A call already in flight and their first-token
+  time was **3,017 ms at the median against 571 ms** for the 25 that met none.
+  The abort is `ModelGateway.abort_ambient`, called from `RunEngine.submit`
+  the moment a turn at admission priority 100 is admitted; it cancels the
+  awaited future, which closes the connection — the stream close task 11
+  already used, and, for `complete`/`complete_json`, the pending POST.
+  Measured on Tier A (`bench/14/partF6/`, 2026-09-07 02:04–02:06Z): a
+  300-token priority-1 request runs 48.8 s uncancelled and, cancelled at
+  1.0 s, `vllm:num_requests_running` is back to baseline in 2.5–3.6 s, so
+  vLLM aborts a cancelled non-streaming request and the appraiser and
+  summariser stay on the non-streaming path. The aborted call raises
+  `AmbientAborted` (`aborted_for_voice`), is never counted as a failure or a
+  backoff, and retries: the appraiser at its own ten-second cadence once the
+  hold releases on the last audio chunk, the summariser through its own
+  armed retry. Only a person aborts anything — every mind-side trigger is
+  priority 40 or lower — and Tier B and priority-0 calls are outside the
+  registry by construction. `docs/rules/brain-core.md` section 10 has the
+  table. **Measured on the robot** (ten turns, 2026-09-07 02:39–02:44Z, over
+  the head link): TTFT p50 **1,424 ms with a priority-1 call in flight against
+  1,539 ms without**, where F.3.7 measured 3,017 against 571 — the straddle
+  penalty is gone. Nine calls aborted, every one retried, zero failures, zero
+  Tier A errors. The cost measured with it: a ~20 s summary call whose retry
+  waits 5 s is aborted by every next turn, so under continuous speech the
+  history region never compacts (seven summaries in the fifteen minutes before
+  the change, none in the eleven after). Recorded in
+  `docs/results/14-mind-slice-1.md` F.6.2.3 as the next thing to decide.
 - The three gates in order: voice-presence gate (drop when the room is fresh,
   camera ok, and empty), rest name-gate (`wake` on name, `stir` otherwise),
   floor gate (name or solo bypass, else the Tier B classifier's verdict under
@@ -587,6 +617,25 @@ Re-derive differently:
   retrying every turn, persists the summary so a restart adopts it rather than
   re-paying for it, and makes the call yield to speech like every other
   ambient Tier A call.
+  **And the summary carries the robot's register (task 14 Part F.6,
+  2026-09-07).** Part F.0 diagnosed the "I hear you." collapse on the robot:
+  the first persisted summary landed at 00:12:56Z and the next nine replies
+  were "I hear you.", 2-5 completion tokens each. Its ten lines were every one
+  of them about what Ryan said — the prompt asked for facts, and on that
+  corpus the facts were all his — and it had replaced several hundred verbatim
+  exchanges, the only examples in the prompt of how this robot answers; the
+  fold then shortened the verbatim tail until every exchange left was
+  `fragment` -> `"I hear you."`. So the summary prompt now asks for a
+  **first-person recap of both sides** in the robot's own voice, the block
+  carries a **register line** rendered by the brain, it keeps the robot's
+  **last two quotable replies verbatim inside it** (the silence marker and
+  fragments of superseded replies are passed over — the first live fold kept
+  both), and the fold takes the oldest half
+  of the *blocks* with the **newest sealed block never folded**, so the model
+  always sees recent examples of its own voice. The placeholder persona made
+  it worse and Ryan's `SOUL.md` is the durable anchor: with `prompts/SOUL.md`
+  a filler placeholder (`prompts/PROVENANCE.md`), the transcript was carrying
+  the whole of the robot's register and the summary took the whole of it away.
 - Recall is one in-process call against sqlite-vec plus FTS5 with a 0.4 s
   voice deadline; no node, no qmd daemon, no CLI fallback.
 - Emotion and look tags are parsed once, in the brain, from the assistant

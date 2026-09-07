@@ -177,6 +177,10 @@ class Counters:
     appraised: int = 0
     contract_failures: int = 0
     unreachable: int = 0
+    #: Task 14 Part F.6: appraiser calls that were in flight when a person
+    #: spoke and were aborted so the turn did not queue behind them. Not
+    #: failures: the tick did not happen and the job re-arms at its cadence.
+    aborted_for_voice: int = 0
     acts: int = 0
     proposals_made: int = 0
     proposals_delivered: int = 0
@@ -392,6 +396,18 @@ class MindLoop:
         appraisal, telemetry = await appraise(
             self.gateway, text, prompt=self.prompt, config=self.config.appraiser, kinds=kinds
         )
+
+        if telemetry.get("aborted"):
+            # Task 14 Part F.6, the yield rule's second half: this call was
+            # in flight when a person spoke and the turn path aborted it. It
+            # is not an unreachable appraiser -- nothing failed and nothing
+            # timed out -- so no `hold` row is written and no counter of
+            # failures moves. The job fires again at its cadence once the
+            # reply is over, which is the retry.
+            self.counters.aborted_for_voice += 1
+            with contextlib.suppress(Exception):
+                self._hold.note_aborted(APPRAISE_JOB + ":in-flight")
+            return {"skipped": "aborted", "why": "aborted for a voice turn"}
 
         async with self._lock:
             if appraisal is None:

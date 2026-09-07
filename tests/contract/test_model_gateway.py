@@ -33,6 +33,7 @@ import httpx
 import pytest
 import uvicorn
 from brain.gateway import (
+    AmbientAborted,
     BadJson,
     Completion,
     CompletionRequest,
@@ -1003,6 +1004,160 @@ async def _wait_for(predicate: Any, timeout: float = 5.0) -> None:
             return
         await asyncio.sleep(0.02)
     raise AssertionError("condition not reached within the timeout")
+
+
+# --------------------------------------------------------------------------
+# the ambient registry and the abort, task 14 Part F.6
+#
+# `REWRITE-PLAN.md` 6.1's yield rule has two halves. `AmbientHeld` is the
+# first: a priority-1 Tier A call is not *made* while the robot speaks. This
+# is the second, which Part F.3.7 measured the cost of leaving out -- 16 of 41
+# turns queued behind a call that was already out, TTFT p50 3,017 ms against
+# 571 ms. The ruling: "a voice turn arriving while a priority-1 Tier A call is
+# in flight aborts that call (stream close, vLLM stops on disconnect) instead
+# of waiting behind it, and the job retries after the reply".
+# --------------------------------------------------------------------------
+
+
+class _Valve:
+    """The duck type `abort_ambient` notes an abort on. `SpeechHold`'s."""
+
+    def __init__(self) -> None:
+        self.aborted: list[str] = []
+        self.held: list[str] = []
+
+    def note_aborted(self, name: str) -> None:
+        self.aborted.append(name)
+
+    def note_held(self, name: str) -> None:  # pragma: no cover - not exercised
+        self.held.append(name)
+
+
+@pytest.mark.asyncio
+async def test_an_ambient_complete_in_flight_is_aborted_for_a_voice_turn(
+    stubs: Stubs,
+) -> None:
+    """The non-streaming case, which is the one the appraiser and the
+    summariser use. Cancelling the pending request closes the connection;
+    measured against Tier A itself in `bench/14/partF6/` -- a 300-token
+    priority-1 request runs 48.8 s uncancelled and the engine's
+    `num_requests_running` is back to baseline 2.5-3.6 s after the cancel."""
+    stubs.a.state.response_delay_s = 5.0
+    ledger = InMemoryLedger()
+    valve = _Valve()
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        gw.ambient_hold = valve
+        call = asyncio.ensure_future(gw.complete(completion(
+            priority=1, deadline_s=30.0, tags={"consumer": "history_summary"})))
+        await _wait_for(lambda: gw.ambient_in_flight("a"))
+        in_flight = gw.ambient_in_flight("a")
+        assert in_flight[0]["consumer"] == "history_summary"
+        assert in_flight[0]["method"] == "complete"
+
+        assert gw.abort_ambient(tier="a", reason="voice:reachy") == ["history_summary"]
+        with pytest.raises(AmbientAborted) as caught:
+            await call
+
+    assert caught.value.consumer == "history_summary"
+    assert AmbientAborted.REASON in str(caught.value)
+    assert gw.ambient_in_flight() == [], "the registry is emptied by the finally"
+    assert gw.ambient_aborts == {"history_summary": 1}
+    assert valve.aborted == ["gateway:history_summary"]
+    # One ledger row, as for any other call, naming the class.
+    row = ledger.rows[-1]
+    assert row["error"] == "AmbientAborted" and row["priority"] == 1
+    assert row["tags"]["consumer"] == "history_summary"
+
+
+@pytest.mark.asyncio
+async def test_a_priority_zero_call_is_not_in_the_registry_and_is_not_aborted(
+    stubs: Stubs,
+) -> None:
+    """The turn path is outside this by construction: every turn-path call is
+    `priority=0`, so there is no list it could be left off."""
+    stubs.a.state.response_delay_s = 0.5
+    async with make_gateway(stubs) as gw:
+        call = asyncio.ensure_future(gw.complete(completion(priority=0, deadline_s=30.0)))
+        await asyncio.sleep(0.05)
+        assert gw.ambient_in_flight() == []
+        assert gw.abort_ambient(tier="a") == []
+        assert (await call).text == "Hi."
+
+
+@pytest.mark.asyncio
+async def test_a_tier_b_ambient_call_is_untouched(stubs: Stubs) -> None:
+    """The floor classifier is `priority=1` on tier `b`, at 2 % duty. It is
+    exempt from the hold structurally and it is exempt from the abort the same
+    way: `abort_ambient` is asked for one tier."""
+    stubs.b.state.response_delay_s = 0.4
+    async with make_gateway(stubs) as gw:
+        call = asyncio.ensure_future(gw.complete(completion(
+            tier="b", priority=1, deadline_s=30.0, tags={"consumer": "floor"})))
+        await asyncio.sleep(0.05)
+        # It is not in the registry at all -- the registry keys on tier `a`,
+        # so there is nothing to leave off a list and nothing to forget.
+        assert gw.ambient_in_flight() == []
+        assert gw.abort_ambient(tier="a") == []
+        assert gw.abort_ambient(tier="b") == []
+        assert (await call).text == "Hi."
+
+
+@pytest.mark.asyncio
+async def test_aborting_with_nothing_in_flight_does_nothing(stubs: Stubs) -> None:
+    async with make_gateway(stubs) as gw:
+        assert gw.abort_ambient(tier="a") == []
+        assert gw.ambient_aborts == {}
+        assert (await gw.complete(completion(priority=1))).text == "Hi."
+        assert gw.ambient_in_flight() == []
+
+
+@pytest.mark.asyncio
+async def test_an_outer_cancellation_stays_a_cancellation(stubs: Stubs) -> None:
+    """Only a call this gateway aborted becomes `AmbientAborted`. A shutdown,
+    or the caller's own deadline, must still cancel the caller."""
+    stubs.a.state.response_delay_s = 5.0
+    async with make_gateway(stubs) as gw:
+        call = asyncio.ensure_future(gw.complete(completion(priority=1, deadline_s=30.0)))
+        await _wait_for(lambda: gw.ambient_in_flight("a"))
+        call.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await call
+        assert gw.ambient_in_flight() == []
+        assert gw.ambient_aborts == {}
+
+
+@pytest.mark.asyncio
+async def test_an_ambient_stream_is_aborted_by_closing_the_stream(stubs: Stubs) -> None:
+    """The streaming half. An ambient stream aborts the way task 11's
+    `chat.abort` does -- the HTTP stream is closed and the engine stops on the
+    disconnect -- and the stub sees exactly that."""
+    stubs.a.state.chunk_delay_s = 0.05
+    stubs.a.state.script = [chunk(content=f"{i} ") for i in range(200)]
+    stubs.a.state.script += [finish_chunk(), usage_chunk()]
+    async with make_gateway(stubs) as gw:
+        stream = gw.stream_turn(turn(priority=1, tags={"consumer": "gist"}))
+        assert isinstance(await stream.__anext__(), TextDelta)
+        assert gw.ambient_in_flight("a")[0]["consumer"] == "gist"
+
+        assert gw.abort_ambient(tier="a") == ["gist"]
+        with pytest.raises(AmbientAborted):
+            await stream.__anext__()
+        await _wait_for(lambda: stubs.a.state.streams_aborted == 1)
+        assert stubs.a.state.streams_completed == 0
+        assert gw.ambient_in_flight() == []
+
+
+@pytest.mark.asyncio
+async def test_a_turns_stream_never_enters_the_registry(stubs: Stubs) -> None:
+    """`priority=0`, so the read loop is the one it has always been and an
+    abort meant for the mind can never reach a person's own reply."""
+    async with make_gateway(stubs) as gw:
+        stream = gw.stream_turn(turn())
+        assert isinstance(await stream.__anext__(), TextDelta)
+        assert gw.ambient_in_flight() == []
+        assert gw.abort_ambient(tier="a") == []
+        rest = [d async for d in stream]
+        assert isinstance(rest[-1], UsageDelta)
 
 
 # --------------------------------------------------------------------------

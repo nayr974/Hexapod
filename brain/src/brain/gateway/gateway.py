@@ -29,6 +29,7 @@ import httpx
 
 from .embed import EMBED_DIM, Embedder, default_embedder
 from .errors import (
+    AmbientAborted,
     AmbientHeld,
     BadJson,
     DeadlineExceeded,
@@ -124,6 +125,83 @@ class _Call:
             error_message=None if error is None else str(error)[:BODY_SNIPPET],
             tags=dict(self.req.tags),
         )
+
+
+class _Ambient:
+    """One in-flight ambient call, and the handle that stops it.
+
+    Task 14 Part F.6. The registry is in-process, one dict entry per live
+    ambient call, and it exists so the *turn* path can find a call that is
+    already out: `ModelGateway.abort_ambient` is called from
+    `RunEngine.submit` the moment a voice turn is admitted, which is before
+    the first token of the reply and therefore before the speech hold is even
+    taken.
+
+    "Stopping" is one thing in both directions -- the awaited future is
+    cancelled, which closes the HTTP connection:
+
+    * non-streaming (`_post`, so `complete` and `complete_json`): the pending
+      `client.post` future. Measured on this box, 2026-09-07 02:04-02:06Z
+      (`bench/14/partF6/`): a 300-token priority-1 request takes **48.8 s**
+      uncancelled, and cancelled at 1.0 s the engine's
+      `vllm:num_requests_running` is back to its baseline within **2.5-3.6 s**
+      rather than at 49 s. vLLM aborts on the disconnect, so the abort is
+      real and the non-streaming path did not have to become a streaming one.
+    * streaming (`stream_turn`): the pending read of the next SSE line, which
+      is task 11's own abort ("close the iterator and the HTTP stream is
+      aborted"). Only ambient streams are wrapped; a turn's stream is
+      `priority=0` and never enters the registry, so its hot path is
+      untouched.
+
+    `aborted_by` is the flag that tells the two apart at the catch site: an
+    outer cancellation (shutdown, the caller's own deadline) must stay a
+    `CancelledError`, and only a call this object cancelled becomes
+    `AmbientAborted`.
+    """
+
+    __slots__ = ("tier", "priority", "consumer", "method", "started", "aborted_by",
+                 "_current")
+
+    def __init__(self, method: str, req: Any) -> None:
+        self.method = method
+        self.tier = str(req.tier)
+        self.priority = int(req.priority)
+        self.consumer = str((req.tags or {}).get("consumer") or "ambient")
+        self.started = time.monotonic()
+        self.aborted_by: str | None = None
+        self._current: Any = None
+
+    def bind(self, awaitable: Any) -> Any:
+        """The future to cancel if the abort lands while this is pending."""
+        self._current = awaitable
+        return awaitable
+
+    def abort(self, reason: str) -> bool:
+        """Cancel what this call is waiting on. Idempotent; never raises."""
+        if self.aborted_by is not None:
+            return False
+        self.aborted_by = reason or "voice"
+        current = self._current
+        if current is not None and not current.done():
+            with contextlib.suppress(Exception):
+                current.cancel()
+        return True
+
+    def error(self) -> AmbientAborted:
+        return AmbientAborted(
+            f"tier {self.tier}: {self.consumer} is ambient (priority "
+            f"{self.priority}) and was {AmbientAborted.REASON} "
+            f"({self.aborted_by}) after {time.monotonic() - self.started:.3f}s",
+            tier=self.tier, priority=self.priority, consumer=self.consumer,
+        )
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "method": self.method, "tier": self.tier, "priority": self.priority,
+            "consumer": self.consumer,
+            "age_s": round(time.monotonic() - self.started, 3),
+            "aborted_by": self.aborted_by,
+        }
 
 
 class _Budget:
@@ -253,6 +331,18 @@ class ModelGateway:
         #: every gateway built outside the brain process -- is the behaviour
         #: this class had before the hold existed.
         self.ambient_hold: Any = ambient_hold
+        #: Task 14 Part F.6: the in-flight ambient calls, `id -> _Ambient`.
+        #: In-process and cheap -- one dict entry per live priority-1 call,
+        #: which on this brain is at most one appraiser plus one summariser --
+        #: and it exists so `RunEngine.submit` can find a call that is already
+        #: out when a person speaks. A registry, unlike the hold, has to be a
+        #: registry: `_check_ambient_hold` keys on the request in hand, and
+        #: this keys on the requests nobody is holding any more.
+        self._ambient: dict[int, _Ambient] = {}
+        self._ambient_seq = 0
+        #: Aborts this gateway has made, process-lifetime, by consumer.
+        #: `/health.gateway.ambient` and the results table.
+        self.ambient_aborts: dict[str, int] = {}
 
     # ---- lifecycle -----------------------------------------------------
 
@@ -318,10 +408,15 @@ class ModelGateway:
           for anything a person is waiting on.
         * **Tier B is exempt without an exception.** The floor classifier is
           `priority=1` on tier `b`; there is no list it could be left off.
-        * **Nothing is cancelled mid-call.** The check is at the call, so a
-          request already streaming when the first token lands finishes -- the
-          same decision `SpeechHold` documents ("a hold that is never cleared
-          is worse than a hold that is never taken").
+        * **This check is at the call, not mid-call.** A request that is
+          already out when the reply starts is not this method's business:
+          Part F.3.7 measured what that costs (16 of 41 turns behind an
+          in-flight priority-1 call, TTFT p50 3,017 ms against 571 ms) and
+          Part F.6 answers it in the other direction -- `abort_ambient`, from
+          the admission path, cancels the call rather than holding the next
+          one. The two halves are deliberately separate: this one is asked of
+          every request and cannot forget a consumer; that one is asked once
+          per voice turn and cannot stall one.
         """
         hold = self.ambient_hold
         if hold is None or req.tier != "a" or int(req.priority) < AMBIENT_PRIORITY:
@@ -341,6 +436,61 @@ class ModelGateway:
             tier=req.tier, priority=int(req.priority), consumer=consumer, reason=reason,
         )
 
+    # ---- the ambient registry, task 14 Part F.6 -------------------------
+
+    def _register_ambient(self, method: str, req: Any) -> tuple[int, _Ambient] | None:
+        """Track this call if it is ambient. `None` for everything else.
+
+        The same two fields the hold keys on -- `tier` and `priority` -- so a
+        consumer written next week is abortable without registering anywhere,
+        and the turn path (`priority=0`) is structurally outside it.
+        """
+        if req.tier != "a" or int(req.priority) < AMBIENT_PRIORITY:
+            return None
+        self._ambient_seq += 1
+        key = self._ambient_seq
+        entry = _Ambient(method, req)
+        self._ambient[key] = entry
+        return key, entry
+
+    def _release_ambient(self, handle: tuple[int, _Ambient] | None) -> None:
+        if handle is not None:
+            self._ambient.pop(handle[0], None)
+
+    def ambient_in_flight(self, tier: str | None = None) -> list[dict[str, Any]]:
+        """The live ambient calls, for `/health` and for the tests."""
+        return [entry.as_dict() for entry in self._ambient.values()
+                if tier is None or entry.tier == tier]
+
+    def abort_ambient(self, *, tier: str = "a", reason: str = "voice") -> list[str]:
+        """Stop every in-flight ambient call on `tier`. Returns the consumers.
+
+        The yield rule's second half (`REWRITE-PLAN.md` 6.1, and the ruling
+        quoted on `AmbientAborted`): a voice turn does not queue behind an
+        ambient call that was already out when the person started speaking.
+        `RunEngine.submit` calls this the moment such a turn is admitted.
+
+        Synchronous and non-blocking on purpose -- it cancels futures and
+        returns -- because it is called from the admission path, where the
+        cost of the abort has to be nothing. Nothing here waits for the engine
+        to notice: the aborted call's own `finally` writes its ledger row, and
+        the consumer decides what to do with `AmbientAborted`.
+        """
+        stopped: list[str] = []
+        for entry in list(self._ambient.values()):
+            if entry.tier != tier or entry.priority < AMBIENT_PRIORITY:
+                continue
+            if entry.abort(reason):
+                stopped.append(entry.consumer)
+                self.ambient_aborts[entry.consumer] = (
+                    self.ambient_aborts.get(entry.consumer, 0) + 1)
+        if stopped:
+            hold = self.ambient_hold
+            for consumer in stopped:
+                with contextlib.suppress(Exception):
+                    hold.note_aborted(f"gateway:{consumer}")
+        return stopped
+
     # ---- the three methods ---------------------------------------------
 
     async def stream_turn(self, req: TurnRequest) -> AsyncIterator[Delta]:
@@ -358,6 +508,10 @@ class ModelGateway:
         body = _body(cfg, req, stream=True)
         error: BaseException | None = None
         written = False
+        # Task 14 Part F.6. `None` for every turn (`priority=0`), so the read
+        # loop below is byte for byte the one it has always been; an ambient
+        # stream reads through the handle so a voice turn can close it.
+        handle = self._register_ambient("stream_turn", req)
 
         def record(failure: BaseException | None) -> None:
             # At most one row, written as soon as the last token is in hand:
@@ -383,8 +537,28 @@ class ModelGateway:
                 lines = resp.aiter_lines()
                 while True:
                     remaining = budget.remaining()
+                    if handle is not None and handle[1].aborted_by:
+                        # The abort landed between two chunks, so there was no
+                        # pending read to cancel. Stop before asking for the
+                        # next one: leaving the `async with` closes the stream.
+                        raise handle[1].error()
                     try:
-                        if remaining is None:
+                        if handle is not None:
+                            # An ambient stream: the read rides its own task so
+                            # `abort_ambient` can cancel it, which closes the
+                            # HTTP stream exactly as task 11's `chat.abort`
+                            # does and stops the engine on the disconnect.
+                            read = handle[1].bind(
+                                asyncio.ensure_future(lines.__anext__()))
+                            try:
+                                line = await (read if remaining is None
+                                              else asyncio.wait_for(read, remaining))
+                            except asyncio.CancelledError:
+                                read.cancel()
+                                if handle[1].aborted_by:
+                                    raise handle[1].error() from None
+                                raise
+                        elif remaining is None:
                             line = await lines.__anext__()
                         else:
                             line = await asyncio.wait_for(lines.__anext__(), remaining)
@@ -419,6 +593,7 @@ class ModelGateway:
                 raise
             raise mapped from exc
         finally:
+            self._release_ambient(handle)
             record(error)
 
     async def complete(self, req: CompletionRequest) -> Completion:
@@ -536,14 +711,31 @@ class ModelGateway:
         self._check_ambient_hold(req)
         call = _Call(method, req)
         error: BaseException | None = None
+        handle = self._register_ambient(method, req)
         try:
             async with asyncio.timeout(req.deadline_s):
-                resp = await self.client(req.tier).post(
+                # Task 14 Part F.6: the request rides its own future so an
+                # abort can cancel *it* rather than the caller's task. The
+                # cancellation closes the connection and vLLM stops on the
+                # disconnect (measured: `bench/14/partF6/`), which is what
+                # makes the abort real on a non-streaming call.
+                send = asyncio.ensure_future(self.client(req.tier).post(
                     cfg.chat_url,
                     json=body,
                     headers=_headers(cfg),
                     timeout=_timeout(cfg, req.deadline_s),
-                )
+                ))
+                if handle is not None:
+                    handle[1].bind(send)
+                try:
+                    resp = await send
+                except asyncio.CancelledError:
+                    send.cancel()
+                    if handle is not None and handle[1].aborted_by:
+                        # Ours, not the caller's: the future was cancelled
+                        # under us, and this task was never cancelled.
+                        raise handle[1].error() from None
+                    raise
             if resp.status_code >= 400:
                 raise _engine_error(req.tier, resp.status_code, resp.content)
             data = resp.json()
@@ -562,6 +754,7 @@ class ModelGateway:
                 raise
             raise mapped from exc
         finally:
+            self._release_ambient(handle)
             write_row(self.ledger, call.row(error))
 
 

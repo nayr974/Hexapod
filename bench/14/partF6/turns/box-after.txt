@@ -1,0 +1,48 @@
+# f6-abort after
+$ date -u -> 2026-09-07T02:44:21Z
+
+$ systemctl --user is-active brain stt-nemo-speech tier-a-vllm tier-b-vllm tts-qwen3-vc
+active
+active
+active
+active
+active
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       100Gi        12Gi       387Mi        10Gi        21Gi
+Swap:           15Gi       6.1Gi       9.9Gi
+
+$ ss -tn | grep -E "18792|18800"
+ESTAB      0      0                                192.168.88.1:18792         192.168.88.2:35486       
+ESTAB      0      0                                192.168.88.1:18800         192.168.88.2:56082       
+
+$ pgrep -af "loadgen|gpu_sample|stream_feed|mic_feed|tts_feed|fixture_keepalive"  (ambient load)
+(none)
+
+$ nvidia-smi --query-compute-apps=pid,used_memory,name --format=csv
+pid, used_gpu_memory [MiB], process_name
+4086, 55915 MiB, VLLM::EngineCore
+23407, 449 MiB, /usr/libexec/gnome-remote-desktop-daemon
+42406, 20362 MiB, VLLM::EngineCore
+43533, 1114 MiB, /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech
+202151, 5959 MiB, python3
+
+$ grep "^BRAIN_DECODE_PACING=" ~/.config/hexapod/brain.env   (the only key this script reads)
+BRAIN_DECODE_PACING=first_clause_hold
+
+$ curl -s localhost:18792/health
+{"status":"ok","prefix_warm":{"ran":true,"ok":true,"session":"reachy","max_tokens":8,"tools":7,"history_turns":48,"history_blocks":8,"prompt_tokens":28418,"cached_tokens":26656,"completion_tokens":3,"ms":6055},"version":"0.0.0","session_id":"2026-09-06","store":"/home/ryan/.local/share/hexapod/hexapod.db","schema_version":7,"prefix_tokens":15680,"prefix_tools":7,"realign":null,"prefix_block":{"tokens":1568,"source":"metrics","detail":"http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label"},"store_socket":null,"prelude":{"service_day":"2026-09-06","tokens":104,"files":[]},"rewarm":null,"history":{"enabled":true,"layout":"per_turn","max_blocks":8,"sessions":1,"reseeds":8,"session":"reachy","turns":84,"tokens":1640,"blocks":8,"sealed_at":1788748757.7540002,"dropped":0,"filler_words":658,"boundary_seq":154,"scale":0.7771,"pending":1,"sealed_entries":48,"summaries":0,"summarised":1068,"summary_chars":650,"summary_head":"Ryan describes a game where a closing door triggers a changing blinking pattern.\nRyan acts as the conductor, using a laser pointer to direct others to press buttons.\nRyan confirms he will be the carri","summary_register":"This is my own recap, in my own words: I am reachy, I was in this conversation, and both sides of it below are mine to remember.","summary_verbatim":[],"summary_blocks":[34,36,38,40,42,44,46,48],"summary_at":1788748593.7138624,"summary_in_flight":false,"summary_failures":0,"summary_upto":2028,"summary_backoff_s":0.0,"summary_retry_at":1788749061.5808702,"summary_deferred":52},"history_reseed":{"ran":false,"ok":false,"session":"reachy","throttled":false,"reason":"the region is already sealed"},"history_summary":null,"gates":{"presence":"shadow","rest":"shadow","floor":"shadow","wake_names":["Reggie","Reachy"],"silence_hold":true},"decode_pacing":{"mode":"first_clause_hold","hold_max_s":4.0,"abort":true,"request1_max_tokens":40,"release":"event"},"recall":{"enabled":true,"deadline_s":0.4,"model":"BAAI/bge-small-en-v1.5","revision":"5c38ec7c405ec4b44b94cc5a9bb96e735b38267a","available":true,"load_ms":310,"snapshot":"/home/ryan/.cache/huggingface/hub/models--BAAI--bge-small-en-v1.5/snapshots/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"},"tools":{"count":7,"families":["camera","deep_think","memory","web"],"core_families":["camera","deep_think","memory","web"],"names":["camera","deep_think","mark_moment","note_curiosity","remember_fact","web_fetch","web_search"],"max_iterations":8},"integrations":{"credentials":{"path":"/home/ryan/.config/hexapod/integrations.env","exists":false,"mode":null,"keys":{"HA_URL":false,"HA_TOKEN":false,"ROON_CORE":false,"BRIEFING_SOURCES":false}},"integrations":[{"name":"home_assistant","reachable":false,"detail":"HA_URL, HA_TOKEN missing from /home/ryan/.config/hexapod/integrations.env","since":"2026-09-07T02:38:11.577Z","last_error":"credentials absent","family":null,"registered":false,"probes":6,"failures":6,"next_probe_s":320.0},{"name":"roon","reachable":false,"detail":"ROON_CORE missing from /home/ryan/.config/hexapod/integrations.env","since":"2026-09-07T02:38:12.078Z","last_error":"core address absent","family":null,"registered":false,"probes":6,"failures":6,"next_probe_s":320.0},{"name":"briefing","reachable":false,"detail":"no sources configured","since":"2026-09-07T02:38:12.578Z","last_error":null,"family":null,"registered":false,"probes":6,"failures":6,"next_probe_s":320.0}]},"ambient":{"in_flight":[],"aborts":{"history_summary":7,"appraiser":2}},"mind":{"enabled":true,"appraiser":{"tier":"a","priority":1,"timeout_s":10.0,"max_tokens":90},"last_appraisal":{"at":"2026-09-07T01:44:29.560Z","age_s":3591.8,"tier":"a","route":"hold","why":"appraiser unreachable","salience":0,"drive":"calm","latency_ms":10004},"last_tick":{"at":"2026-09-07T02:39:19.585Z","state":"absent"},"proposals":{"pending":{},"made":0,"delivered":0,"consumed":0,"declined":0},"need_lane":{"lane":null,"bands":{"connection":"low","stimulation":"low","growth":"low"}},"hold":{"enabled":true,"active":true,"held":true,"since":"2026-09-07T02:44:18.573Z","since_ts":1788749058.5730255,"held_s":2.786,"reason":"first token of reb348eb3caf8","held_count":62,"held_by":{"mind_appraise":31,"mind_residents:intents":31},"aborted":11,"aborted_by":{"gateway:history_summary":7,"gateway:appraiser":2,"mind_appraise:in-flight":2},"holds":29,"releases":28,"expiries":0,"last_release":"tts_cancel","last_hold_s":26.747,"total_hold_s":278.896,"max_s":300.0},"counters":{"ticks":6,"absent":4,"held":0,"deduped":0,"appraised":0,"contract_failures":0,"unreachable":0,"aborted_for_voice":2,"acts":0,"proposals_made":0,"proposals_delivered":0,"proposals_consumed":0,"proposals_declined":0},"last_error":null},"views_dir":"/home/ryan/.local/share/hexapod/views","console":{"mounted":true,"token":true,"enabled":true,"events":{"ring":1000,"buffered":1000,"first_id":470,"last_id":1469,"subscribers":0,"counts":{"job":269,"integration":3,"frame":53,"turn":51,"assistant_delta":1068,"run_state":25}}},"voice":{"path":"/v1/realtime","enabled":true,"drive_turns":false,"port":18800,"stt_url":"ws://127.0.0.1:18801/v1/realtime"}}
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp
+MainPID=1863517
+NRestarts=0
+ActiveEnterTimestamp=Mon 2026-09-07 02:38:08 UTC
+
+tier-a-vllm: MainPID=2306 ActiveEnterTimestamp=Sun 2026-09-06 05:51:50 UTC 
+tier-b-vllm: MainPID=42210 ActiveEnterTimestamp=Sun 2026-09-06 05:54:53 UTC 
+stt-nemo-speech: MainPID=43533 ActiveEnterTimestamp=Sun 2026-09-06 05:57:07 UTC 
+tts-qwen3-vc: MainPID=202095 ActiveEnterTimestamp=Sun 2026-09-06 09:10:23 UTC 
+
+ledger max id: 10600
+runs   max id: 3124

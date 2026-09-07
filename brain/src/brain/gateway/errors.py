@@ -99,3 +99,43 @@ class AmbientHeld(GatewayError):
         self.priority = priority
         self.consumer = consumer
         self.reason = reason
+
+
+class AmbientAborted(GatewayError):
+    """An in-flight ambient call, stopped mid-call because a person spoke.
+
+    Task 14 Part F.6, and the yield rule's second half. `AmbientHeld` above is
+    the first half: an ambient call that has not left the process yet does not
+    leave it while the robot is speaking. Part F.3.7 then measured what the
+    half that was missing costs -- **16 of 41 turns met a priority-1 Tier A
+    call already in flight, and their first-token time was 3,017 ms at the
+    median against 571 ms for the other 25** -- because "the valve is asked at
+    the fire and before the call, never mid-call", so a call that started while
+    the room was quiet was still decoding when the next person spoke and the
+    turn queued behind it.
+
+    The planning session's ruling, 2026-09-07, verbatim: "a voice turn arriving
+    while a priority-1 Tier A call is in flight aborts that call (stream close,
+    vLLM stops on disconnect) instead of waiting behind it, and the job retries
+    after the reply".
+
+    So this is not a failure and it is not a timeout: it is the turn path
+    taking the engine slot back. The consumer treats it the way it treats
+    `AmbientHeld` -- the appraiser skips the tick and re-arms at its cadence,
+    the summariser defers and retries after the hold releases -- and nothing
+    counts a failure or backs off. The `model_gateway` ledger row for the
+    aborted call carries this class's name and the message names the reason,
+    `aborted_for_voice`.
+    """
+
+    #: The word the ledger row and the counters use for it, so a reader can
+    #: grep one string across the ledger, `/health.mind` and the results.
+    REASON = "aborted_for_voice"
+
+    def __init__(self, message: str, *, tier: str, priority: int,
+                 consumer: str = "", reason: str = REASON) -> None:
+        super().__init__(message)
+        self.tier = tier
+        self.priority = priority
+        self.consumer = consumer
+        self.reason = reason

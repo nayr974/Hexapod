@@ -534,6 +534,8 @@ class RunEngine:
         if not decision.admit:
             return None, Admission.DROPPED
 
+        self._abort_ambient_for(turn)
+
         preempted = False
         for _ in range(PREEMPT_READMIT_ATTEMPTS):
             async with self._admit:
@@ -574,6 +576,48 @@ class RunEngine:
             turn.session_id,
         )
         return None, Admission.BUSY
+
+    def _abort_ambient_for(self, turn: Turn) -> list[str]:
+        """A voice turn takes the engine slot back. Task 14 Part F.6.
+
+        The yield rule's second half, and the only place the turn path reaches
+        into the gateway. `REWRITE-PLAN.md` 6.1's hold stops the ambient call
+        that has not been made yet; this stops the one that was already out
+        when the person spoke, which Part F.3.7 measured as **16 of 41 turns
+        waiting behind an in-flight priority-1 Tier A call, TTFT p50 3,017 ms
+        against 571 ms** for the turns that met none.
+
+        Three properties, and they are why it is four lines here rather than a
+        new object:
+
+        * **Only a voice turn.** `USER_PRIORITY` is `chat.send`'s own priority
+          (100). A directive turn (the mind's own delivery, admission priority
+          15) and anything else below the bar aborts nothing: the mind does not
+          get to cancel the mind.
+        * **Only ambient calls, and only on the turn's own tier.** The gateway
+          keys on `tier` and `priority >= AMBIENT_PRIORITY`, so `priority=0`
+          work -- every turn-path call there is -- and Tier B's floor
+          classifier are outside it by construction.
+        * **It costs the admission nothing.** `abort_ambient` cancels futures
+          and returns; nothing is awaited, and a gateway that has no registry
+          (every gateway built outside this brain, and every stub in a test)
+          simply has no method and the turn goes on.
+        """
+        if turn.priority < USER_PRIORITY:
+            return []
+        abort = getattr(self.gateway, "abort_ambient", None)
+        if not callable(abort):
+            return []
+        try:
+            stopped = abort(tier=self.tier, reason=f"voice:{turn.session_id}")
+        except Exception:  # noqa: BLE001 - an abort never costs a turn
+            log.debug("submit: the ambient abort failed", exc_info=True)
+            return []
+        if stopped:
+            log.info("yield: %d in-flight ambient call(s) aborted for a voice "
+                     "turn on session %s (%s)",
+                     len(stopped), turn.session_id, ", ".join(sorted(stopped)))
+        return list(stopped)
 
     def _queue_locked(
         self, session: _Session, turn: Turn, decision: GateDecision

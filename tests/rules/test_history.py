@@ -869,12 +869,15 @@ def test_the_summary_replaces_the_sealed_blocks_and_the_count_restarts(store):
     region = asm.histories[SESSION]
     assert region.needs_summary
 
-    entries = len(region.entries)
+    marks = region.foldable_blocks()
     text, upto, turns = region.begin_summary()
     assert region.summary_in_flight is True
     # Task 14 Part D.10: the OLDEST HALF, not the whole region. On `reachy` the
     # whole region was 16,590 tokens into a call with a 30 s deadline (D-D1).
-    assert turns == entries // 2, "half the entries, cut on a run boundary"
+    # Task 14 Part F.6: the half is counted in BLOCKS, with the newest sealed
+    # block excluded before the half is taken -- three blocks sealed leaves
+    # two foldable and the fold takes the oldest one.
+    assert turns == marks[0], "the oldest half of the foldable blocks"
     assert "question 1" in text and "answer 4" not in text
     # A turn arrives while the call is in flight: it stays verbatim.
     say(store, SESSION, "pt99", "question 99", "answer 99")
@@ -1157,7 +1160,7 @@ def test_the_oldest_half_is_cut_on_a_run_boundary(store):
         turn_and_seal(asm, store, n)
     region = asm.histories[SESSION]
     cut = region.summary_split()
-    assert cut == len(region.entries) // 2
+    assert cut == region.foldable_blocks()[0], "a whole block, never half of one"
     assert region.entries[cut - 1].run_id != region.entries[cut].run_id
     text, upto, turns = region.begin_summary()
     assert upto == region.entries[cut - 1].row_id
@@ -1321,3 +1324,277 @@ async def test_a_deferred_summary_comes_back_on_its_own(store, monkeypatch):
     await asyncio.wait_for(brain._summary_retry, timeout=10)
     assert len(brain.gateway.completions) == 1
     assert region.summaries == 1 and region.summary
+
+
+# ==========================================================================
+# Task 14 Part F.6: the fold keeps the robot's register
+#
+# `docs/results/14-mind-slice-1.md` F.0 diagnosed the "I hear you." collapse:
+# the first persisted summary landed at 00:12:56Z and the next nine replies
+# were "I hear you." Its ten lines were every one of them about what Ryan
+# said, it had replaced several hundred verbatim examples of the robot's own
+# voice, and the fold kept shortening the verbatim tail until every exchange
+# left in the region was `fragment` -> `"I hear you."`.
+#
+# The ruling, 2026-09-07, verbatim: "The history summary carries the robot's
+# register: it is written in the first person as the robot's own recap of both
+# sides, it keeps the robot's last two replies verbatim inside the summary
+# block, and the newest sealed block is never folded, so the model always sees
+# recent examples of its own voice. Add a test that a fold leaves at least one
+# verbatim assistant line and the register line in the prompt."
+# ==========================================================================
+from brain.context.history import (  # noqa: E402
+    DEFAULT_ROBOT_LABEL,
+    SUMMARY_MIN_INTERVAL_S,
+    SUMMARY_REGISTER,
+    SUMMARY_VERBATIM_NOTE,
+    SUMMARY_VERBATIM_REPLIES,
+    summary_messages,
+)
+
+
+def _fold(asm, session=SESSION, text="I asked them about gaits and they told me."):
+    """Fold this region once, the way the process does: claim, install, seal."""
+    region = asm.histories[session]
+    _sent, upto, turns = region.begin_summary()
+    folded = region.install_summary(text, upto)
+    asm.seal_history(session, stub_tokens)
+    return region, upto, turns, folded
+
+
+def test_a_fold_leaves_the_register_line_and_a_verbatim_reply_in_the_prompt(store):
+    """The ruling's own test, asserted on the assembled messages.
+
+    Not on the region's internals: what matters is what the model is shown, so
+    this goes through the assembler and reads the system message.
+    """
+    asm = per_turn_assembler(store, history_max_blocks=8)
+    for n in range(1, 10):
+        turn_and_seal(asm, store, n)
+    region = asm.histories[SESSION]
+    assert region.needs_summary
+
+    _region, _upto, turns, folded = _fold(asm)
+    assert folded == turns
+    system = asm.build("x", session_id=SESSION).messages[0]["content"]
+
+    # 1. the register line, in the first person, with the robot's own name.
+    register = SUMMARY_REGISTER.format(robot=DEFAULT_ROBOT_LABEL)
+    assert register in system
+    assert "I am " in register and DEFAULT_ROBOT_LABEL in register
+
+    # 2. at least one verbatim assistant line -- inside the summary block.
+    assert SUMMARY_VERBATIM_NOTE in system
+    quoted = [line for line in system.splitlines()
+              if line.startswith(f'{DEFAULT_ROBOT_LABEL}: "')]
+    assert len(quoted) >= 1
+    assert len(region.summary_verbatim) == SUMMARY_VERBATIM_REPLIES
+    for line in region.summary_verbatim:
+        assert line in system
+        assert line.startswith(f'{DEFAULT_ROBOT_LABEL}: "') and line.endswith('"')
+    # They are the robot's replies from the turns the fold took away, so the
+    # prompt keeps examples of its own voice even where the transcript is gone.
+    assert any(f'answer {n}' in line for n in range(1, 10)
+               for line in region.summary_verbatim)
+
+    # 3. and the model's own recap is there, under the marker.
+    assert SUMMARY_MARKER in system and "I asked them about gaits" in system
+
+
+def test_the_fold_never_touches_the_newest_sealed_block(store):
+    """"fold the oldest half of the blocks EXCLUDING the newest".
+
+    One `per_turn` seal is one turn is one block, so at a ceiling of eight the
+    fold takes four of the seven foldable blocks and the newest sealed turn
+    stays verbatim whatever happens -- which is the property Part F.0's
+    collapse did not have.
+    """
+    asm = per_turn_assembler(store, history_max_blocks=8)
+    for n in range(1, 10):
+        turn_and_seal(asm, store, n)
+    region = asm.histories[SESSION]
+    marks = region.foldable_blocks()
+    assert len(marks) == 7, "eight blocks sealed, seven of them foldable"
+
+    cut = region.summary_split()
+    assert cut == marks[3], "the oldest four of the seven"
+    newest_block = region.entries[marks[-1]:region.sealed_entries]
+    assert newest_block, "the newest sealed block has entries of its own"
+    assert cut <= marks[-1] < region.sealed_entries
+
+    _region, _upto, turns, _folded = _fold(asm)
+    assert turns == cut
+    system = asm.build("x", session_id=SESSION).messages[0]["content"]
+    for entry in newest_block:
+        assert entry.line in system, "the newest sealed block is untouched"
+    assert "question 1" not in system, "and the oldest blocks are folded away"
+    assert "question 9" in system
+
+
+def test_two_sealed_blocks_fold_one(store):
+    """The ruling's edge case: "if only two blocks are sealed, fold one"."""
+    asm = per_turn_assembler(store, history_max_blocks=2)
+    for n in range(1, 3):
+        turn_and_seal(asm, store, n)
+    region = asm.histories[SESSION]
+    assert region.blocks == 2 and len(region.foldable_blocks()) == 1
+    assert region.summary_split() == 2, "one block, which is one exchange"
+
+    _region, _upto, turns, folded = _fold(asm)
+    assert turns == folded == 2
+    system = asm.build("x", session_id=SESSION).messages[0]["content"]
+    assert "question 1" not in system and "question 2" in system
+
+
+def test_a_re_summary_carries_the_prior_summary_and_the_two_newest_replies(store):
+    """A second fold condenses the first rather than dropping it, and the
+    quoted replies move on to the newer ones."""
+    asm = per_turn_assembler(store, history_max_blocks=3)
+    for n in range(1, 5):
+        turn_and_seal(asm, store, n)
+    region, _upto, _turns, _folded = _fold(asm, text="First: I asked about gaits.")
+    first_verbatim = list(region.summary_verbatim)
+    assert first_verbatim
+
+    # The next fold's prompt carries the first summary at the front of it.
+    for n in range(5, 9):
+        turn_and_seal(asm, store, n)
+    region.summary_at = None  # the minute-long floor is not what is under test
+    assert region.needs_summary
+    sent, upto, _turns = region.begin_summary()
+    assert "First: I asked about gaits." in sent, "the prior summary is folded forward"
+    assert SUMMARY_REGISTER.format(robot=DEFAULT_ROBOT_LABEL) in sent
+    for line in first_verbatim:
+        assert line in sent
+
+    region.install_summary("Second: I answered about the kitchen too.", upto)
+    asm.seal_history(SESSION, stub_tokens)
+    system = asm.build("x", session_id=SESSION).messages[0]["content"]
+    assert "Second: I answered" in system
+    assert "First: I asked about gaits." not in system, "condensed, not stacked"
+    assert len(region.summary_verbatim) == SUMMARY_VERBATIM_REPLIES
+    assert region.summary_verbatim != first_verbatim, "the newest replies won"
+    assert SUMMARY_REGISTER.format(robot=DEFAULT_ROBOT_LABEL) in system
+    for line in region.summary_verbatim:
+        assert line in system
+
+
+def test_the_summary_prompt_asks_for_a_first_person_recap_of_both_sides(store):
+    """Part F.0's mechanism, closed in the prompt: the old instruction asked
+    for facts, and on that corpus every fact was Ryan's."""
+    messages = summary_messages("reachy: answer 1\nryan: question 1", robot="reachy")
+    system, user = messages[0]["content"], messages[1]["content"]
+    assert "reachy" in system and "first person" in system
+    assert "what you said" in system, "both sides, not only theirs"
+    assert "in the first person as reachy" in user
+    assert '"I said"' in user or "I said" in user
+    assert user.endswith("reachy: answer 1\nryan: question 1")
+
+
+def test_the_persisted_row_carries_the_quoted_replies(store):
+    """The row shape in `docs/contracts/store.md`, and a restart that keeps the
+    robot's own examples of its own voice."""
+    asm = per_turn_assembler(store, history_max_blocks=3)
+    for n in range(1, 5):
+        turn_and_seal(asm, store, n)
+    region, upto, turns, _folded = _fold(asm)
+    row = {
+        "session": SESSION, "text": region.summary,
+        "verbatim": list(region.summary_verbatim),
+        "upto_row_id": upto, "covered": turns,
+        "boundary_seq": region.boundary_seq, "chars": len(region.summary),
+        "at": region.summary_at, "summaries": region.summaries,
+    }
+    store.set("state", summary_state_key(SESSION), {"json": row}, writer="test")
+
+    fresh = SessionHistory(SESSION, block=BLOCK_TOKENS, max_blocks=3,
+                           layout=LAYOUT_PER_TURN)
+    HistorySource(store).refresh(fresh)
+    assert fresh.summary == region.summary
+    assert fresh.summary_verbatim == region.summary_verbatim
+    rendered = fresh.lines_text()
+    assert SUMMARY_REGISTER.format(robot=DEFAULT_ROBOT_LABEL) in rendered
+    for line in fresh.summary_verbatim:
+        assert line in rendered
+
+    # A row written before Part F.6 has no `verbatim` key at all, and adopting
+    # it is not an error: the region simply has none until its next fold.
+    older = dict(row)
+    older.pop("verbatim")
+    store.set("state", summary_state_key(PROBE), {"json": dict(older, session=PROBE)},
+              writer="test")
+    other = SessionHistory(PROBE, block=BLOCK_TOKENS, max_blocks=3,
+                           layout=LAYOUT_PER_TURN)
+    assert HistorySource(store).adopt_summary(other) is True
+    assert other.summary_verbatim == []
+    assert other.summary == region.summary
+    # (an empty region renders nothing at all, summary or no summary -- the
+    # block is only in the prompt once there is a conversation under it.)
+    assert other.summary_block_lines() and SUMMARY_VERBATIM_NOTE not in "".join(
+        other.summary_block_lines())
+
+
+def test_two_folds_of_one_region_are_a_minute_apart_at_least(store):
+    """The fold is a fraction of the BLOCKS now, so a ceiling low enough that
+    one fold cannot get under it would otherwise summarise on every seal."""
+    asm = per_turn_assembler(store, history_max_blocks=2)
+    for n in range(1, 3):
+        turn_and_seal(asm, store, n)
+    region, _upto, _turns, _folded = _fold(asm)
+    at = region.summary_at
+    assert at is not None
+    for n in range(3, 6):
+        turn_and_seal(asm, store, n)
+    assert region.at_ceiling
+    assert region.may_summarise(at + 1.0) is False, "not twice inside the minute"
+    assert region.may_summarise(at + SUMMARY_MIN_INTERVAL_S + 1.0) is True
+    # And the region is served whole while it waits, exactly as it is while a
+    # call is in flight.
+    assert "question 3" in asm.build("x", session_id=SESSION).messages[0]["content"]
+
+
+def test_a_silence_marker_is_not_an_example_of_the_robots_voice(store):
+    """Task 14 Part F.6.2.3, from the first live fold: it kept
+    `reachy: "[stayed silent]"` and sixteen characters of a superseded reply.
+    Neither is an example of anything, and the block has room for two."""
+    from brain.context.history import SUMMARY_VERBATIM_MIN_CHARS, _pick_verbatim
+
+    asm = per_turn_assembler(store, history_max_blocks=8)
+    say(store, SESSION, "v1", "question 1", "This is a real reply, long enough to read.")
+    asm.refresh_history(SESSION)
+    asm.seal_history(SESSION, stub_tokens)
+    say(store, SESSION, "v2", "question 2", "")          # a SILENT run
+    asm.refresh_history(SESSION)
+    asm.seal_history(SESSION, stub_tokens)
+    say(store, SESSION, "v3", "question 3", "Roger — we")  # superseded mid-reply
+    asm.refresh_history(SESSION)
+    asm.seal_history(SESSION, stub_tokens)
+    for n in range(4, 11):
+        turn_and_seal(asm, store, n)
+    region = asm.histories[SESSION]
+
+    region.begin_summary()
+    region.install_summary("I recapped it.", region.entries[5].row_id)
+    # Three replies were folded: one real one, one SILENT run and ten
+    # characters of a superseded one. Only the real one is quotable, and a
+    # short list is not padded with the others.
+    assert region.summary_verbatim == [
+        'reachy: "This is a real reply, long enough to read."']
+    for line in region.summary_verbatim:
+        assert SILENT_MARKER not in line, "silence is not a voice"
+        assert "Roger — we" not in line, "and half a superseded reply is not one either"
+
+    # The floor gives way rather than leaving the block with no example at all.
+    only_bad = ['reachy: "ok"', 'reachy: "[stayed silent]"']
+    picked = _pick_verbatim([], only_bad)
+    assert len(picked) == 2 and picked == only_bad
+    assert SUMMARY_VERBATIM_MIN_CHARS > len("ok")
+
+    # And a later fold with two good replies in it fills the block again.
+    region.summary_at = None
+    for n in range(11, 20):
+        turn_and_seal(asm, store, n)
+    region.begin_summary()
+    region.install_summary("I recapped it again.", region.entries[3].row_id)
+    assert len(region.summary_verbatim) == SUMMARY_VERBATIM_REPLIES
+    assert all("answer" in line for line in region.summary_verbatim)

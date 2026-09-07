@@ -1,0 +1,11 @@
+2026-09-07 02:49:26,671 INFO    brain.app: history: session reachy summarised -- the oldest 40 of 142 turn(s) in 10 block(s) -> one block of 748 char(s), 1094 prompt / 178 completion token(s), 24637 ms of a 64 s deadline; it wrote: Ryan mentioned a second flashlight up high, which I noted changes the game to identifying the light source. | I explained my camera has been black for forty minutes, so I can't see the new light. | Ryan switched to radio protocol, saying "Hello, come in, station one," and I stayed silent. | Ryan said "Rog
+summary_register: This is my own recap, in my own words: I am reachy, I was in this conversation, and both sides of it below are mine to remember.
+summary_verbatim: [
+ "reachy: \"[stayed silent]\"",
+ "reachy: \"Roger \u2014 copy: we\""
+]
+summary_head: Ryan mentioned a second flashlight up high, which I noted changes the game to identifying the light source.
+I explained my camera has been black for forty minutes, so I can't see the new light.
+Ryan s
+summary_blocks(marks): [102, 104, 106]
+summarised: 1108 summary_upto: 2068

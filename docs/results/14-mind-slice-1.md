@@ -4081,6 +4081,400 @@ is the rate the design intends.
    CPU load of load-average 2.8-3.4 under every number here, and the STT runs on
    the CPU.
 
+### F.6 Rulings after Part F
+
+*Written 2026-09-07 02:00-03:00Z on `gx10-1`, after the planning session read
+Part F. Two rulings, both **6.1 additions**, both quoted verbatim below: the
+code, the tests, one cancellation probe against Tier A, and — after task 15
+Part D released the robot — **one restart and ten harness turns over the head
+link** (F.6.2.3).*
+
+**The state this was written against.** HEAD `ebe3a11` ("Task 14 review
+fixes"); the brief named `f287ace`, and the planning session committed the
+review of Part F in between — docs only (`docs/results/14-mind-slice-1.md`,
+`REWRITE-PLAN.md`), no code. F.3.7's corrected split (ten appraiser, seven
+summariser, one both) is the one quoted below. `brain.service` was **not
+restarted** for the first two thirds of this pass: MainPID **1802041, started
+01:55:49Z** by the task 15 session, which is *before* this pass's first edit
+(02:00Z), so every number in F.6.1 and F.6.2.1-2 is a test on this box or a
+probe request, taken while the running brain held none of this code. **One
+restart then followed**, at 02:38:08Z on this pass's tree, and F.6.2.3 is what
+ran on the robot after it. The four engine units were never restarted or
+touched beyond the probe's four requests to Tier A and the turns' own.
+
+#### F.6.1 Ruling 1: the summary carries the robot's register
+
+> The history summary carries the robot's register: it is written in the first
+> person as the robot's own recap of both sides, it keeps the robot's last two
+> replies verbatim inside the summary block, and the newest sealed block is
+> never folded, so the model always sees recent examples of its own voice. Add
+> a test that a fold leaves at least one verbatim assistant line and the
+> register line in the prompt. The placeholder persona made this worse; note
+> that Ryan's SOUL file is the durable anchor.
+
+F.0's mechanism, in one line: the summary replaced the only examples in the
+prompt of how this robot answers, and what it replaced them with was ten lines
+about the other person. Four changes, all in `brain/src/brain/context/history.py`.
+
+| # | what | where |
+|---|---|---|
+| 1 | **The prompt asks for a first-person recap of both sides.** `SUMMARY_SYSTEM` is now "You are `{robot}`, a robot, writing a private note to yourself about a conversation you are in the middle of. Write in the first person, about what you said as well as what they said."; `SUMMARY_INSTRUCTION` is "Recap the conversation below in at most `{sentences}` short lines, oldest first, in the first person as `{robot}`: what they said and what I said, both sides, in my own voice". `{robot}` is the region's own `robot_label` (`BRAIN_HISTORY_ROBOT_LABEL`, default `reachy`), passed at the call site. | `history.py:317` (`SUMMARY_SYSTEM`), `:325` (`SUMMARY_INSTRUCTION`), `summary_messages` at `:486`; the call site is `brain/src/brain/app.py:1844` |
+| 2 | **A register line**, rendered by the brain rather than asked of the model, at the top of the block: "This is my own recap, in my own words: I am `{robot}`, I was in this conversation, and both sides of it below are mine to remember." It is there whatever the model wrote, which is what makes it testable. | `SUMMARY_REGISTER` at `history.py:295`, `SessionHistory.register_line` and `summary_block_lines` at `:976`/`:980` |
+| 3 | **The robot's last two replies, verbatim, inside the block**, quoted under `SUMMARY_VERBATIM_NOTE` ("My own last words before this point, quoted exactly as I said them:") and rendered `reachy: "…"` from the entries the fold takes away. They are carried across a re-summary (the newest win) and across a restart (the persisted row's `verbatim`). | `SUMMARY_VERBATIM_REPLIES` at `history.py:310`, `HistoryTurn.quoted` at `:580`, `install_summary` at `:1164`, `adopt_summary` at `:1268` |
+| 4 | **The newest sealed block is never folded.** `_seal_marks` records `sealed_entries` after every `per_turn` seal — one seal is one turn is one block — `foldable_blocks()` drops the newest mark, and `summary_split` takes `ceil(half)` of what is left and cuts on that mark (still on a run boundary). At a ceiling of eight: four of the seven foldable blocks. Two blocks sealed folds one, as the ruling says. A region with no marks (`spend_down`, or one rebuilt and not yet sealed) falls back to the old fraction-of-entries rule. | `_seal_marks` at `history.py:755`, `foldable_blocks` at `:1081`, `summary_split` at `:1092`, the seal's mark at `:1389` |
+
+Two smaller things came with it. `SUMMARY_MIN_INTERVAL_S` (60 s,
+`history.py:401`) is a floor between two folds of one region: the fold is a
+fraction of the *blocks* now, so a ceiling low enough that one fold cannot get
+under it would otherwise summarise on every seal. And the persisted row gains
+**`verbatim`** — `docs/contracts/store.md`'s
+`state.history.summary.<session>` table is updated with it, marked optional: a
+row written before this pass adopts with no quoted replies until the next fold
+writes some, which is the only migration there is.
+
+**Ryan's `SOUL.md` is the durable anchor, and the placeholder made this worse.**
+`prompts/SOUL.md` in this repo is filler whose first line says so
+(`<!-- PLACEHOLDER: Ryan's real file from ~/.local/share/reachyd/workspace/
+replaces this -->`), as are `IDENTITY.md` and `USER.md`
+(`prompts/PROVENANCE.md`, "Placeholders"). Its "Voice" section is four
+paragraphs that say, in four different ways, that they are padding. So the
+robot's register was not in the stable prefix at all: it was in the transcript,
+several hundred exchanges of it, and the summary took the whole of it away in
+one call. The register line and the two quoted replies keep a fold from
+*drifting*; they do not supply a voice. When the real `SOUL.md` is copied in,
+the prefix carries the register and this becomes a smaller safeguard than it is
+today.
+
+**Tests** (`tests/rules/test_history.py`, seven new, all through the assembler
+so they assert on the messages the model is shown):
+
+* `test_a_fold_leaves_the_register_line_and_a_verbatim_reply_in_the_prompt` —
+  the ruling's own test: nine turns at a ceiling of eight, one fold, and the
+  assembled system message carries the register line, `SUMMARY_VERBATIM_NOTE`,
+  and both quoted `reachy: "…"` lines from the turns that were folded away;
+* `test_the_fold_never_touches_the_newest_sealed_block` — eight blocks sealed,
+  seven foldable, the cut lands on the fourth mark, and every line of the
+  newest sealed block is still in the prompt afterwards;
+* `test_two_sealed_blocks_fold_one`;
+* `test_a_re_summary_carries_the_prior_summary_and_the_two_newest_replies` —
+  the second call's text carries the first summary, its register line and its
+  quoted replies; the installed block condenses rather than stacks, and the
+  quotes move on to the newer replies;
+* `test_the_summary_prompt_asks_for_a_first_person_recap_of_both_sides`;
+* `test_the_persisted_row_carries_the_quoted_replies` — the row shape, adoption
+  after a restart, and a pre-F.6 row without `verbatim` adopting cleanly;
+* `test_two_folds_of_one_region_are_a_minute_apart_at_least`.
+
+Two existing tests changed with the rule, and only in the line that asserts the
+size of the cut: `test_the_summary_replaces_the_sealed_blocks_and_the_count_restarts`
+and `test_the_oldest_half_is_cut_on_a_run_boundary` now assert the cut lands on
+a block mark rather than on half the entries.
+
+#### F.6.2 Ruling 2: the yield rule's second half
+
+> The yield rule's second half: a voice turn arriving while a priority-1 Tier A
+> call is in flight aborts that call (stream close, vLLM stops on disconnect)
+> instead of waiting behind it, and the job retries after the reply; measure
+> once with ten turns that the 3.0 s straddle TTFT returns to the 0.57 s
+> non-straddle figure.
+
+F.3.7 is the finding this answers: **16 of 41 turns met an in-flight priority-1
+Tier A call and paid 3,017 ms to first token at the median, against 571 ms for
+the 25 that met none** (ten met an appraiser, seven the summariser, one both).
+
+**F.6.2.1 The cancellation probe, and the path it chose.** The ruling's
+parenthesis — "stream close, vLLM stops on disconnect" — is task 11's measured
+behaviour for a *streaming* call. The appraiser and the summariser are
+**non**-streaming (`complete_json`, `complete`), and the brief asked whether
+cancelling a pending non-streaming request closes the connection and whether
+vLLM aborts it, or whether the appraiser and summariser have to move to the
+streaming path for the abort to be real.
+
+Measured, four small priority-1 requests to Tier A between **02:02 and 02:06Z**
+(`bench/14/partF6/`, script `cancel_probe.py`, notes `00-probe-notes.md`).
+Each request: 65 prompt tokens, `max_tokens` 300, temperature 0, thinking off.
+
+| | run 01 | run 02 | run 03 | control |
+|---|---|---|---|---|
+| baseline `vllm:num_requests_running` | 1 | 0 | 0 | 0 |
+| cancelled at | 1.011 s | 1.011 s | 1.011 s | — |
+| `running` back to baseline | 3.568 s | 6.104 s | 4.593 s | — |
+| **after the cancel** | **2.56 s** | **5.09 s** | **3.58 s** | — |
+| wall, uncancelled | — | — | — | **48.79 s** (300 completion tokens, `finish_reason: length`) |
+
+**vLLM aborts a cancelled non-streaming request.** The same request runs
+**48.8 s** when nobody cancels it and is off the engine within **2.6–5.1 s** of
+the cancel when somebody does. So the connection closes, the engine stops, and
+**the appraiser and the summariser stay on the non-streaming path** — no
+consumer was moved to streaming. The few seconds between the cancel and the
+gauge falling are vLLM's own disconnect detection. The box was serving task
+15's robot run throughout, which is why there are three cancel runs and why the
+claim is made against the 48.8 s control rather than against a clean zero.
+
+**F.6.2.2 What was built.**
+
+| # | what | where |
+|---|---|---|
+| 1 | **The ambient registry**: one dict entry per in-flight call with `tier == "a"` and `priority >= AMBIENT_PRIORITY`, in-process, keyed on the same two fields the hold keys on. A turn's call (`priority=0`) and every Tier B call are outside it by construction, so a turn's stream reads through the loop it always has. | `_Ambient` at `brain/src/brain/gateway/gateway.py:130`, `_register_ambient`/`_release_ambient`/`ambient_in_flight` at `:441`-`:463` |
+| 2 | **`abort_ambient(tier, reason)`**: cancels what each registered call is awaiting, counts it on `ambient_aborts` and on the hold, returns the consumers. Synchronous — it cancels futures and returns — because it is called from the admission path. | `gateway.py:465` |
+| 3 | **The non-streaming abort**: `_post` puts the `client.post` on its own future so an abort cancels *it* rather than the caller's task; a cancellation this gateway caused becomes `AmbientAborted`, and one it did not (shutdown, the caller's deadline) stays a `CancelledError`. | `gateway.py:706` |
+| 4 | **The streaming abort**: an ambient stream's per-line read rides the handle too, and an abort that lands between two chunks is noticed before the next read is asked for; leaving the `async with` closes the stream, which is task 11's own abort. | `gateway.py:540` and `:558` |
+| 5 | **The engine calls it**: `RunEngine.submit`, straight after the gate admits and before the admission lock, for a turn at `USER_PRIORITY` only. A gateway with no `abort_ambient`, or one that raises, costs the turn nothing. | `_abort_ambient_for` at `brain/src/brain/turn/engine.py:580`, called at `:537` |
+| 6 | **`AmbientAborted`**, whose reason word is `aborted_for_voice`, beside `AmbientHeld`. One `model_gateway` ledger row per aborted call, `error = "AmbientAborted"`, as for any other call. | `brain/src/brain/gateway/errors.py:104` |
+| 7 | **The appraiser's retry is its next fire.** An aborted call is not an unreachable appraiser: no synthetic `hold` verdict, no `route` row, no `unreachable` counter — the tick did not happen. `counters.aborted_for_voice` and `hold.note_aborted` record it, and the job fires again ten seconds later. | `appraise` at `brain/src/brain/mind_loop/appraise.py:269`, `tick_appraise` at `brain/src/brain/mind_loop/loop.py:400` |
+| 8 | **The summariser's retry is its armed one.** An abort is a *deferral*: the region is untouched, the backoff is untouched, `defer_summary` sets the retry 5 s out and `_arm_summary_retry` comes back to it — re-asking every condition, and deferring again if the robot is still speaking. One retry each time, never a loop. | `summarise_history` at `brain/src/brain/app.py:1864` |
+| 9 | **Where it is visible**: `/health.ambient.in_flight` and `.aborts`, `/health.mind.hold.aborted` and `.aborted_by`, `/health.mind.counters.aborted_for_voice`. | `app.py:2282`, `brain/src/brain/scheduler/hold.py:105`/`:186`/`:218`, `loop.py:183` |
+
+**The two halves, said plainly.** `_check_ambient_hold` is asked of every
+request and cannot forget a consumer; `abort_ambient` is asked once per voice
+turn and cannot stall one. The first stops the call that has not been made; the
+second stops the one that is already out. Neither can reach the turn path or
+Tier B, and neither has a list to be left off.
+
+**Tests**, 17 new:
+
+* `tests/contract/test_model_gateway.py`, seven, against the file's real HTTP
+  stub engine: an in-flight `complete` aborted for a voice turn (the error, the
+  ledger row, the emptied registry, the valve's counter); a priority-0 call not
+  registered and not aborted; a Tier B priority-1 call not registered at all;
+  an abort with nothing in flight; an outer cancellation staying a
+  cancellation; an ambient **stream** aborted, with the stub counting the
+  stream as aborted rather than completed; a turn's stream never entering the
+  registry.
+* `tests/rules/test_ambient_abort.py`, ten, new file: the engine aborts for a
+  voice turn and asks only for its own tier; every trigger 6.1 gives a lower
+  priority (delivery 15, proactive and ritual 20, presence 30, inner voice and
+  its proposal 40) aborts nothing; a dropped turn aborts nothing; a gateway
+  with no registry and one that raises cost the turn nothing; an aborted
+  appraisal is not an unreachable appraiser and re-arms at its cadence; an
+  aborted summary defers, keeps the region whole, and lands on the retry after
+  the reply; and the abort is recorded where a reader looks.
+
+**F.6.2.3 The measurement: ten turns on the robot, over the head link.**
+
+**The straddle is gone.** That is the whole result, and it is the only claim
+this arm is strong enough to make.
+
+| | |
+|---|---|
+| when | 2026-09-07 **02:39:28Z .. 02:44:18Z** (290 s), ten harness turns |
+| the restart | **MainPID 1863517 at 02:38:08.162Z**, `NRestarts=0`, `/health` ok at 02:38:12Z, behind `import brain.app`. Issued by the orchestrating session because this session's command classifier refused `systemctl --user restart brain` (recorded in `bench/14/partF6/10-restart.txt`, both the refusal and the restart). One restart. |
+| the reconnect | `/robot` accepted from **192.168.88.2** at 02:38:11.2Z (3.0 s after the restart), `robot-eaf4d339 connected to session reachy`; the voice socket open at 02:38:10.2Z (2.0 s). The brain serves `ws://127.0.0.1`, `ws://10.0.0.44` and **`ws://192.168.88.1`**. |
+| **the link** | **the head link, `ws://192.168.88.1` (task 15 Part D), not the Wi-Fi path.** Part F's own ten turns and D.10's re-check arms ran over Wi-Fi at 88 ms; tasks 07 and 09 measured 3 ms wired. Every wall-clock number here carries that change and Part F's do not. |
+| what ran | `bench/14/partF6/run_turns.sh` -- Part F's script with its own output directory **and the presence row put back** (`bench/14/partD/presence_row.py` + the 30 s keepalive), so the appraiser fires at cadence and there is something in flight to collide with. Ten turns of `bench/10/mic_feed.py` over `bench/10/inputs.tsv`, `--drive-speak 0`. |
+| the fixture after | **cleared**: `state.room_now` is `{}` again, writer `bench.14.partD.presence` (`17-presence-cleared.txt`), and the keepalive was stopped by its PID. |
+
+**The split, by F.3.7's own method** (`bench/14/partF6/delayed_turns.py`, the
+same rule: a turn call's span is `[ts - total_ms, ts]`, its first token lands at
+`start + ttft_ms`, and the question is whether an `appraiser` or
+`history_summary` call was in flight in between). Full table:
+`bench/14/partF6/turns/05-delayed-turns.md`.
+
+| turn calls | n | TTFT ms p50 | p90 | min | max |
+|---|---|---|---|---|---|
+| **with** a priority-1 Tier A call in flight before first token | **6** | **1,424** | 1,993 | 635 | 2,112 |
+| **without** | **25** | **1,539** | 2,068 | 189 | 2,961 |
+
+Against F.3.7's **3,017 / 571**: the straddle penalty was **+2,446 ms** and is
+now **-115 ms**. A turn that meets an in-flight ambient call is no longer
+slower than one that does not -- it is, at this n, marginally faster, because
+the call it met was cancelled before its own first token.
+
+**What this table does NOT say.** The *level* is not F.3.7's. The non-straddle
+p50 is 1,539 ms here against 571 ms in the hour, and the difference is not the
+abort: this arm ran with the presence row on (the hour's turns mostly did not
+have appraisals in flight at all), with a history region **at and then over its
+ceiling** (blocks 8 -> 10, and no summary landed -- see below), and over a
+different link. The comparison the ruling asked for is the *gap between the two
+rows*, and that is the comparison this arm makes.
+
+**The aborts, and the retries.** Nine in the window, every one of them a
+priority-1 Tier A call that a voice turn caught mid-flight:
+
+| consumer | aborted in the window | how long each had been running |
+|---|---|---|
+| `history_summary` | **7** | 0.3, 1.6, 5.3, 7.2, 7.4, 7.6, 7.9 s |
+| `appraiser` | **2** | 6.6, 7.8 s |
+
+Each carries one `model_gateway` ledger row with `error = "AmbientAborted"` and
+a message naming `aborted_for_voice`, and each is followed by the consumer's
+own line -- `history: the summary of session reachy was aborted_for_voice
+(...after 7.561s)`, `appraiser: the call was aborted_for_voice (...after
+7.811s)` -- and by the engine's `yield: N in-flight ambient call(s) aborted for
+a voice turn on session reachy (...)`. The counters, before -> after the arm:
+
+| key | before | after |
+|---|---|---|
+| `/health.ambient.aborts` | `{}` | `{"history_summary": 7, "appraiser": 2}` |
+| `/health.mind.hold.aborted` | 0 | **11** |
+| `/health.mind.hold.aborted_by` | `{}` | `{"gateway:history_summary": 7, "gateway:appraiser": 2, "mind_appraise:in-flight": 2}` |
+| `/health.mind.counters.aborted_for_voice` | 0 | **2** |
+| `/health.mind.counters.unreachable` | 0 | **0** |
+| `/health.history.summary_failures` | 0 | **0** |
+| `/health.history.summary_deferred` | 0 | **52** |
+| `/health.ambient.in_flight` | `[]` | `[]` (and non-empty when sampled mid-call: one `history_summary`, `age_s` 0.746) |
+
+**Every aborted job retried, and none of them counted a failure.** The nine
+aborts are nine *attempts*, each one made after the previous one was cancelled:
+the summariser's 5 s deferral re-armed it every time (`summary_deferred` 52,
+`summary_failures` **0**, the backoff never advanced), and the appraiser's two
+aborted ticks wrote no `hold` verdict, no `route` row and no `unreachable`
+counter -- the job simply fired again at its ten-second cadence. That is the
+ruling's "the job retries after the reply", and it is the difference between an
+abort and a failure on every surface that records one.
+
+**The cost, and it is the finding to take forward: under continuous speech the
+summariser never finishes.** `history.summaries` is **0** over the window and
+`blocks` went **8 -> 10**, past the ceiling, because every attempt was
+cancelled by the next turn. The contrast is on the same log, two hours apart on
+the same session: **the process before this restart landed seven summaries
+between 02:22 and 02:37Z** under a comparable conversation
+(`bench/14/partF6/15-summariser-before-after.txt`); the process after it landed
+**none** in the eleven minutes it was watched, aborted twelve times. The
+arithmetic is simple and was not thought about when the rule was written: the
+summary call takes ~20 s, the deferral retries after 5 s, and turns were
+arriving every 15-30 s, so the retry always lands inside the next turn. Nothing
+is broken -- no failure, no backoff, no stall, and the region is served
+verbatim throughout -- but a region that can never be summarised while the room
+is talking is a memory that only compacts when the room goes quiet. Three
+possible answers, none of them taken here: exempt `history_summary` from the
+abort (it is the one ambient consumer whose call is long and whose result is
+not time-sensitive), make the post-abort retry wait for a quiet window rather
+than 5 s, or let the abort apply only when the ambient call would actually
+delay the turn. **Recorded as a finding for the planning session, not changed.**
+
+**First audio**, `bench/14/partF6/turns/measure.md`, the five turns with an eos
+anchor and audio: **p50 9.125 s, p90 24.684 s** (min 2.635, max 24.684),
+against Part F's **p50 4.631 / p90 19.717**. eos -> first TTS request p50
+3.081 s. This is worse than Part F's and the abort is not the reason: the
+replies here are two to four times longer (`pcm_s` 1.3-14.6 s against Part F's
+shorter ones), the region is over its ceiling with an open block in every
+prompt, and two of the ten turns queued behind the turn before them. It is
+recorded because the ruling asked for it, not because this arm can attribute
+it.
+
+**Tier A**: **0** ERROR, Traceback or CRITICAL lines in the 2,525 log lines
+since the restart, and **no** `abort`/`cancel`/`disconnect` line at all
+(`bench/14/partF6/13-tier-a-log.txt`). vLLM takes nine cancelled requests
+without a word.
+
+**And the replies did not collapse.** Ten turns, ten runs, all ten spoken by
+the Pi's driven socket, and **0 of 10** replies collapsed to a bare
+acknowledgement -- against F.2's 2 of 10 and D.10's 8 of 10
+(`bench/14/partF6/18-replies.txt`). Two caveats before that is read as ruling
+1 working: this arm carried the **register line** but **no quoted replies**
+(the region adopted the pre-F.6 persisted row, which has no `verbatim` field
+and whose prose is the old third-person summary), and no new fold happened
+during the ten turns, so the first-person prompt was never exercised on the
+robot. The robot did pick up a "Roger -- copy" register from the conversation
+in that adopted summary, which is the same mechanism as F.0's collapse
+pointing the other way: the summary block sets the voice.
+
+**F.6.2.4 The first fold on this code, live — and the one defect it showed.**
+
+The ten turns left the region two blocks over its ceiling with every summary
+aborted. The room then went quiet for long enough, and at **02:49:26.671Z** the
+retry landed: **the oldest 40 of 142 turns in 10 blocks -> one block of 748
+chars, 1,094 prompt / 178 completion tokens, 24.6 s of a 64 s deadline**,
+`dropped: 0`, blocks **10 -> 5** (`bench/14/partF6/20-first-fold.txt`).
+
+**Ruling 1 works, and the contrast is on the same session's log.** What the
+old code wrote at 02:36:33Z, and what this one wrote thirteen minutes later:
+
+| | |
+|---|---|
+| before (old prompt) | "Ryan describes a game where a closing door triggers a changing blinking pattern. \| Ryan acts as the conductor, using a laser pointer to direct others... \| Ryan confirms he will be the carrier..." |
+| after (first person, both sides) | "Ryan mentioned a second flashlight up high, **which I noted changes the game** to identifying the light source. \| **I explained my camera has been black** for forty minutes, so **I can't see** the new light. \| Ryan switched to radio protocol, saying "Hello, come in, station one," and **I stayed silent**." |
+
+Three of the first three lines carry the robot's own side. The old summary's
+ten lines carried none, which is F.0's whole mechanism. The register line was
+in the block as rendered, and `summary_blocks` (the seal marks) read
+`[102, 104, 106]`.
+
+**The defect: the two quoted replies were `reachy: "[stayed silent]"` and
+`reachy: "Roger — copy: we"`.** A silence marker is by definition not the
+robot's voice, and the second is sixteen characters of a reply a later turn
+superseded mid-sentence. The fold picked "the two newest folded assistant
+lines" and those were what the newest two happened to be. Fixed in this pass,
+after the measurement and **not live on the running brain** (it would need a
+restart, which this pass does not have): `_quotable` excludes `SILENT_MARKER`
+and anything under `SUMMARY_VERBATIM_MIN_CHARS` (24) of body, `_pick_verbatim`
+takes the newest quotable ones and does **not** pad a short list with
+unquotable ones, and falls back to them only when there is nothing else at all
+(none is the worse failure, which is what F.0 measured). Test:
+`test_a_silence_marker_is_not_an_example_of_the_robots_voice`.
+
+#### F.6.3 What this subsection did not do
+
+1. **One restart, and what ran on the robot is F.6.2.3 only.** F.6.1's four
+   changes are tested on this box and were **not** exercised live: no fold
+   happened during the ten turns (every summary attempt was aborted), so the
+   first-person prompt, the quoted replies and the block-wise fold have no
+   robot measurement behind them yet. The register line is the one part of
+   ruling 1 that was in the prompt live, because it is rendered around an
+   adopted summary too.
+2. **`make test` was not run** (the brief said not yet). What was run:
+   `tests/rules/test_history.py`, `test_mind_loop.py`, `test_run_engine.py`,
+   `test_yield.py`, `test_ambient_abort.py` and
+   `tests/contract/test_model_gateway.py` — **316 passed**; plus
+   `tests/contract/`, `tests/golden/test_gates_floor.py`, `test_gates.py`,
+   `test_scheduler.py`, `test_context.py`, `test_turn_integration.py`,
+   `test_turn_end.py`, `test_decode_pacing.py`, `test_mind_loop_deliver.py`,
+   `test_tool_loop.py` and `test_console_events.py` as the neighbours of the
+   changed files — **852 passed** in total across the two extra runs.
+   `make lint`: **All checks passed**. `uv run python -c "import brain.app"`
+   after every edit. (After F.6.2.4's fix the six files are **317 passed**.)
+3. **The contract file's `test_live_smoke` ran** as part of the required test
+   command, which is two 20-token priority-0 streamed completions to the live
+   engines per run (`bench/08/live/<ts>/gateway-live.txt`, ten new
+   directories). It is the file's own long-standing behaviour when both tiers
+   answer `/health`, not something this pass added.
+4. **The `SUMMARY_MIN_INTERVAL_S` floor is a guard, not a measurement.** It has
+   never fired on a real region; the fold at a ceiling of eight halves the
+   region and lands well under it.
+5. **The ten turns are one arm of ten, on a live room.** The Pi's microphone
+   was hearing more than the harness — 34 `turns` rows and 51 `runs` in a
+   290 s window against ten fed utterances — so the arm is "ten turns inside a
+   busy room", which is what makes it a straddle test at all and is not a
+   controlled one. Six straddles is enough to see the penalty gone and not
+   enough to bound the new figure.
+6. **The summariser starvation (F.6.2.3) was watched for eleven minutes**, not
+   through a quiet period. That the summary lands again once the room goes
+   quiet is the design's expectation and is **not** measured here.
+7. **F.0's two halves are still not separated.** This pass changes both what
+   the summary *says* and how much it *replaces*, which is the right change for
+   the collapse and the wrong experiment for telling the two apart. F.5 item 3
+   stands.
+
+#### F.6.4 The state the brain is left in
+
+* **`brain.service` MainPID 1863517 since 02:38:08Z**, `NRestarts=0`, `/health`
+  ok, `schema_version` 7. **One restart in this pass**, behind
+  `import brain.app`; the four engine units are on their pre-task starts and
+  none was restarted.
+* The env file was **not written to at all**: `BRAIN_MIND_LOOP=1`,
+  `BRAIN_MIND_YIELD=1`, `BRAIN_HISTORY=1`, `BRAIN_HISTORY_MAX_BLOCKS=8`,
+  `BRAIN_HISTORY_LAYOUT=per_turn` are what D.10 and E.2 set, unchanged, and it
+  is `600 ryan` as before.
+* **The presence fixture is cleared**: `state.room_now` is `{}` again, writer
+  `bench.14.partD.presence`; the keepalive was stopped by its PID.
+* The robot is on the **head link**, `/robot` from 192.168.88.2 and the voice
+  socket both up since 02:38:1xZ.
+* **The history region is over its ceiling and stays there while the room
+  talks**: blocks 10 of a ceiling of 8, `summaries` 0 since the restart,
+  `summary_deferred` 74 and climbing, `summary_failures` **0**, `dropped` 0.
+  That is F.6.2.3's finding, live, and the region is served verbatim
+  throughout. It resolves itself the moment the room is quiet for ~25 s.
+* **The running brain is one commit behind this pass's tree**: the
+  `_pick_verbatim` fix of F.6.2.4 was written *after* the restart and is not in
+  MainPID 1863517. Everything measured above is; the next restart picks the fix
+  up.
+* `pgrep -a pytest` empty; `uv run python -c "import brain.app"` **OK**;
+  `make lint` clean; `make test` **not** run; nothing committed or pushed.
+* Tests at the end: **317 passed** over the six files
+  (`test_history.py`, `test_mind_loop.py`, `test_run_engine.py`,
+  `test_yield.py`, `test_ambient_abort.py`, `test_model_gateway.py`).
+
 ## Acceptance
 
 | item | state |

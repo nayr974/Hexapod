@@ -1,0 +1,23 @@
+# Tier A journal/log in the ten-turn window (02:39:28Z .. 02:44:18Z), and since the restart
+
+$ grep -icE 'error|traceback|critical' on lines added since the F.6 restart (02:38:08Z)
+0
+
+$ any line mentioning abort/cancel/disconnect since the restart:
+(none printed above = none found)
+
+$ total lines added since the restart: 2525
+
+$ the engine's own throughput lines during the window:
+(APIServer pid=2306) INFO 09-07 02:02:26 [loggers.py:310] Engine 000: Avg prompt throughput: 380.0 tokens/s, Avg generation throughput: 3.1 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 4.1%, Prefix cache hit rate: 93.2%, MM cache hit rate: 0.0%
+(APIServer pid=2306) INFO 09-07 02:02:36 [loggers.py:310] Engine 000: Avg prompt throughput: 439.5 tokens/s, Avg generation throughput: 5.9 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 2.6%, Prefix cache hit rate: 93.2%, MM cache hit rate: 0.0%
+(APIServer pid=2306) INFO 09-07 02:02:46 [loggers.py:310] Engine 000: Avg prompt throughput: 386.7 tokens/s, Avg generation throughput: 3.9 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 3.5%, Prefix cache hit rate: 93.2%, MM cache hit rate: 0.0%
+(APIServer pid=2306) INFO 09-07 02:02:56 [loggers.py:310] Engine 000: Avg prompt throughput: 56.7 tokens/s, Avg generation throughput: 3.5 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 2.7%, Prefix cache hit rate: 93.2%, MM cache hit rate: 0.0%
+(APIServer pid=2306) INFO 09-07 02:03:06 [loggers.py:310] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 5.6 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 2.7%, Prefix cache hit rate: 93.2%, MM cache hit rate: 0.0%
+(APIServer pid=2306) INFO 09-07 02:03:16 [loggers.py:310] Engine 000: Avg prompt throughput: 367.5 tokens/s, Avg generation throughput: 4.4 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 4.1%, Prefix cache hit rate: 93.3%, MM cache hit rate: 0.0%
+(APIServer pid=2306) INFO 09-07 02:03:26 [loggers.py:310] Engine 000: Avg prompt throughput: 411.4 tokens/s, Avg generation throughput: 4.3 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 93.3%, MM cache hit rate: 0.0%
+(APIServer pid=2306) INFO 09-07 02:03:36 [loggers.py:310] Engine 000: Avg prompt throughput: 412.8 tokens/s, Avg generation throughput: 2.8 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.6%, Prefix cache hit rate: 93.3%, MM cache hit rate: 0.0%
+(APIServer pid=2306) INFO 09-07 02:03:46 [loggers.py:310] Engine 000: Avg prompt throughput: 219.6 tokens/s, Avg generation throughput: 8.3 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 4.0%, Prefix cache hit rate: 93.3%, MM cache hit rate: 0.0%
+(APIServer pid=2306) INFO 09-07 02:03:56 [loggers.py:310] Engine 000: Avg prompt throughput: 24.8 tokens/s, Avg generation throughput: 8.9 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.6%, Prefix cache hit rate: 93.3%, MM cache hit rate: 0.0%
+(APIServer pid=2306) INFO 09-07 02:04:06 [loggers.py:310] Engine 000: Avg prompt throughput: 241.6 tokens/s, Avg generation throughput: 3.7 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 3.8%, Prefix cache hit rate: 93.3%, MM cache hit rate: 0.0%
+(APIServer pid=2306) INFO 09-07 02:04:16 [loggers.py:310] Engine 000: Avg prompt throughput: 732.3 tokens/s, Avg generation throughput: 6.4 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 2.4%, Prefix cache hit rate: 93.3%, MM cache hit rate: 0.0%

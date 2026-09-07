@@ -1,0 +1,43 @@
+# Part F.6: the summariser under continuous conversation, before and after the abort
+
+## Summaries that LANDED on the old code (this process's predecessor, 02:22-02:37Z)
+2026-09-07 02:21:09,110 INFO    brain.app: history: session reachy summarised -- the oldest 20 of 46 turn(s) in 8 block(s) -> one block of 623 char(s), 1136 prompt / 156 completion token(s),
+2026-09-07 02:22:41,330 INFO    brain.app: history: session reachy summarised -- the oldest 20 of 40 turn(s) in 8 block(s) -> one block of 623 char(s), 720 prompt / 156 completion token(s), 
+2026-09-07 02:24:58,104 INFO    brain.app: history: session reachy summarised -- the oldest 18 of 40 turn(s) in 8 block(s) -> one block of 623 char(s), 623 prompt / 156 completion token(s), 
+2026-09-07 02:27:24,515 INFO    brain.app: history: session reachy summarised -- the oldest 20 of 38 turn(s) in 8 block(s) -> one block of 623 char(s), 806 prompt / 156 completion token(s), 
+2026-09-07 02:29:58,848 INFO    brain.app: history: session reachy summarised -- the oldest 18 of 46 turn(s) in 8 block(s) -> one block of 623 char(s), 735 prompt / 156 completion token(s), 
+2026-09-07 02:31:30,638 INFO    brain.app: history: session reachy summarised -- the oldest 22 of 44 turn(s) in 8 block(s) -> one block of 623 char(s), 854 prompt / 156 completion token(s), 
+2026-09-07 02:35:04,592 INFO    brain.app: history: session reachy summarised -- the oldest 18 of 36 turn(s) in 8 block(s) -> one block of 487 char(s), 635 prompt / 106 completion token(s), 
+2026-09-07 02:36:33,716 INFO    brain.app: history: session reachy summarised -- the oldest 16 of 32 turn(s) in 8 block(s) -> one block of 650 char(s), 669 prompt / 136 completion token(s), 
+
+## Every abort since the F.6 restart (02:38:08Z)
+2026-09-07 02:39:31,808 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (history_summary)
+2026-09-07 02:39:31,809 INFO    brain.app: history: the summary of session reachy was aborted_for_voice (tier a: history_summary is ambient (priority 1) and was aborted_for_vo
+2026-09-07 02:39:52,064 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (history_summary)
+2026-09-07 02:39:52,066 INFO    brain.app: history: the summary of session reachy was aborted_for_voice (tier a: history_summary is ambient (priority 1) and was aborted_for_vo
+2026-09-07 02:40:04,514 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (history_summary)
+2026-09-07 02:40:04,515 INFO    brain.app: history: the summary of session reachy was aborted_for_voice (tier a: history_summary is ambient (priority 1) and was aborted_for_vo
+2026-09-07 02:40:37,404 INFO    brain.turn.engine: yield: 2 in-flight ambient call(s) aborted for a voice turn on session reachy (appraiser, history_summary)
+2026-09-07 02:40:37,411 INFO    brain.app: history: the summary of session reachy was aborted_for_voice (tier a: history_summary is ambient (priority 1) and was aborted_for_vo
+2026-09-07 02:40:37,411 INFO    brain.mind_loop.appraise: appraiser: the call was aborted_for_voice (tier a: appraiser is ambient (priority 1) and was aborted_for_voice (voice
+2026-09-07 02:42:04,007 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (history_summary)
+2026-09-07 02:42:04,009 INFO    brain.app: history: the summary of session reachy was aborted_for_voice (tier a: history_summary is ambient (priority 1) and was aborted_for_vo
+2026-09-07 02:42:36,199 INFO    brain.turn.engine: yield: 2 in-flight ambient call(s) aborted for a voice turn on session reachy (appraiser, history_summary)
+2026-09-07 02:42:36,202 INFO    brain.app: history: the summary of session reachy was aborted_for_voice (tier a: history_summary is ambient (priority 1) and was aborted_for_vo
+2026-09-07 02:42:36,203 INFO    brain.mind_loop.appraise: appraiser: the call was aborted_for_voice (tier a: appraiser is ambient (priority 1) and was aborted_for_voice (voice
+2026-09-07 02:43:51,573 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (history_summary)
+2026-09-07 02:43:51,574 INFO    brain.app: history: the summary of session reachy was aborted_for_voice (tier a: history_summary is ambient (priority 1) and was aborted_for_vo
+2026-09-07 02:44:52,269 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (history_summary)
+2026-09-07 02:44:52,275 INFO    brain.app: history: the summary of session reachy was aborted_for_voice (tier a: history_summary is ambient (priority 1) and was aborted_for_vo
+2026-09-07 02:45:18,637 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (history_summary)
+2026-09-07 02:45:18,644 INFO    brain.app: history: the summary of session reachy was aborted_for_voice (tier a: history_summary is ambient (priority 1) and was aborted_for_vo
+2026-09-07 02:45:32,400 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (history_summary)
+2026-09-07 02:45:32,402 INFO    brain.app: history: the summary of session reachy was aborted_for_voice (tier a: history_summary is ambient (priority 1) and was aborted_for_vo
+2026-09-07 02:46:03,952 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (history_summary)
+2026-09-07 02:46:03,955 INFO    brain.app: history: the summary of session reachy was aborted_for_voice (tier a: history_summary is ambient (priority 1) and was aborted_for_vo
+2026-09-07 02:46:24,927 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (history_summary)
+2026-09-07 02:46:24,944 INFO    brain.app: history: the summary of session reachy was aborted_for_voice (tier a: history_summary is ambient (priority 1) and was aborted_for_vo
+2026-09-07 02:46:36,022 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (history_summary)
+2026-09-07 02:46:36,027 INFO    brain.app: history: the summary of session reachy was aborted_for_voice (tier a: history_summary is ambient (priority 1) and was aborted_for_vo
+2026-09-07 02:46:46,958 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (history_summary)
+2026-09-07 02:46:46,961 INFO    brain.app: history: the summary of session reachy was aborted_for_voice (tier a: history_summary is ambient (priority 1) and was aborted_for_vo
