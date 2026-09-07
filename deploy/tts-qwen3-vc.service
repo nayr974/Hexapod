@@ -10,6 +10,21 @@
 # here only to move gx10-1's checkout; never edit the installed copy. Task 19
 # Part A close; pinned by tests/deploy/test_unit_barriers.py.
 #
+# TASK 21 PART D.2 RE-READ THAT DECISION AND KEPT IT: the units go on carrying
+# one absolute path, rewritten at install. `%h` reaches the home directory and
+# not a checkout inside it; a `REPO=` line in the env file cannot be used by
+# `WorkingDirectory=` or by an `Exec*` binary path (systemd resolves those
+# before any EnvironmentFile is read); and a per-box overlay of the whole unit
+# is what the second box already has to maintain for its bind address. The one
+# thing to know is the SCOPE of the rewrite: `make units-install` globs
+# `deploy/*.service` ONLY. `deploy/gx10-2/*.service` is not copied, not
+# rewritten and not installed by it -- that box links its overlays straight out
+# of the checkout -- so THOSE FILES MUST GO ON SPELLING THEIR OWN PATHS
+# (/home/ryan/repos/Hexapod, lower case), and `make units-install` must not be
+# run on a box whose unit directory holds links to them: `cp` follows a symlink
+# and would overwrite the overlay IN THE CHECKOUT with this file
+# (bench/21/partD/symlink_clobber_demo.sh shows it happening).
+#
 # ==================== TESTED 2026-09-06 ========================
 # TESTED 2026-09-06 -- cold start 310 s from the chain's single start command
 # (36 s of its own, after the Tier B barrier below cleared at 274 s),

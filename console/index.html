@@ -675,10 +675,16 @@ VIEWS.push({ id: "ledgers", label: "Ledgers", render(root) {
   const jonly = el("select", null, el("option", { value: "" }, "all"),
     el("option", { value: "armed" }, "armed"), el("option", { value: "quiet" }, "quiet"),
     el("option", { value: "failed" }, "failed"), el("option", { value: "running" }, "running"));
+  // The nightly window writes one `jobs` row per faculty per target date
+  // (`nightly:<faculty>@<date>`, `weekly:<faculty>@<sunday>`). 22 faculties a
+  // night is 154 rows a week against the route's 1,000-row cap, so the API
+  // hides them unless `?stamps=1` asks; this is the toggle. Task 21 Part D.3.
+  const jstamps = el("select", { title: "nightly:/weekly: completion stamps, one row per faculty per date" },
+    el("option", { value: "" }, "hidden"), el("option", { value: "1" }, "shown"));
   const jobsBody = el("div");
   const loadJobs = async () => {
     try {
-      const r = await api("/api/jobs");
+      const r = await api("/api/jobs" + qs({ stamps: jstamps.value }));
       const want = jf.value.trim().toLowerCase(), only = jonly.value;
       const rows = (r.jobs || []).filter(x => {
         if (want && !String(x.key || "").toLowerCase().includes(want)) return false;
@@ -690,6 +696,7 @@ VIEWS.push({ id: "ledgers", label: "Ledgers", render(root) {
       });
       jobsBody.textContent = "";
       jobsBody.appendChild(el("p", { class: "note" }, rows.length + " of " + (r.jobs || []).length + " job(s)" +
+        (r.stamps ? " · stamps shown" : (r.stamps_hidden ? " · " + r.stamps_hidden + " stamp(s) hidden" : "")) +
         (r.scheduler ? " · scheduler " + (r.scheduler.running ? "running" : "idle") : "")));
       jobsBody.appendChild(table(["job", "schedule", "after-guard", "next fire", "triggers", "misfire", "last run", "status", "quiet"],
         rows, (x, c) => {
@@ -714,7 +721,7 @@ VIEWS.push({ id: "ledgers", label: "Ledgers", render(root) {
     } catch (e) { jobsBody.textContent = ""; fail(jobsBody, e); }
   };
   fill(jobsCard, el("div", { class: "filters" }, lab("name", jf), lab("show", jonly),
-    el("button", { class: "p", onclick: loadJobs }, "apply")), jobsBody);
+    lab("stamps", jstamps), el("button", { class: "p", onclick: loadJobs }, "apply")), jobsBody);
   loadJobs();
 
   // ---- ledger

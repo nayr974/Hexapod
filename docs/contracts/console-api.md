@@ -27,7 +27,7 @@ Every store table (`docs/contracts/store.md`) is readable:
 | `GET /api/state/{table}/{key}` | one keyed row |
 | `GET /api/runs?since=&limit=` | the run ledger with gate decisions and timings |
 | `GET /api/turns?session=&since=&limit=` | the transcript |
-| `GET /api/jobs` | jobs with schedule, last run, after-guard state |
+| `GET /api/jobs?stamps=` | jobs with schedule, last run, after-guard state. *(task 21 Part D.3, added)* The nightly window's completion stamps (`nightly:<faculty>@<date>`, `weekly:<faculty>@<sunday>`) are **excluded by default**; `?stamps=1` includes them, and `stamps_hidden` counts what was left out |
 | `GET /api/ledger?source=&since=&limit=` | any ledger source |
 | `GET /api/health` | brain, each engine's `/health`, store, perception socket, integrations' reachability, uptime, versions |
 | `GET /api/knobs` | *(task 13 Part A, added)* every declared knob with its `type`, `min`, `max`, `choices`, `restart_required` and whether a write applies live. The knobs editor's list; `GET /api/state/knobs` returns the same rows undecoded |
@@ -152,6 +152,12 @@ SSE event. The store holds the same truth as `state.integration.<name>`
 - `GET /api/jobs` shows one `integration_<name>` job per integration, plus
   `briefing_fetch`. The probe jobs are `quiet`: their `jobs` row is current,
   and they write no scheduler `ledger` history.
+- *(task 21 Part D.3)* `GET /api/jobs` hides the nightly window's per-date
+  completion stamps unless `?stamps=1` is passed, and the 1,000-row cap counts
+  **after** that filter: 22 faculties a night write 154 stamp rows a week
+  (`mind.nightly.stamp_name`), which would otherwise fill the listing within
+  about six weeks. The response carries `stamps` (what was asked for) and
+  `stamps_hidden` (how many the read skipped).
 
 ## Rules
 

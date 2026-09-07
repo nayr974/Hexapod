@@ -20,13 +20,14 @@ import json
 import re
 import sqlite3
 import threading
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 from brain.body import Hub
 from brain.console import EventBus, mount_console
-from brain.console.api import ROBOT_ACTIONS, UNIT_ALIASES
+from brain.console.api import MAX_LIMIT, ROBOT_ACTIONS, STAMP_PREFIXES, UNIT_ALIASES
 from brain.console.events import frame_tap
 from brain.console.health import HealthMonitor, parse_show, unit_state
 from brain.store import Store
@@ -372,6 +373,92 @@ def test_runs_turns_jobs_and_ledger(client) -> None:
     assert jobs["jobs"][0]["after_guards"] == ["quiet"]
     ledger = client.get("/api/ledger?source=scheduler", headers=auth()).json()
     assert ledger["count"] == 1 and ledger["ledger"][0]["json"] == {"job": "digest"}
+
+
+# ---------------------------------------------- the jobs listing's stamps
+#
+# Task 21 Part D.3, from task 20 D.4's arithmetic: the nightly window writes one
+# `jobs` row per (faculty, target date) as its completion stamp, 22 faculties a
+# night, plus the two weekly ones on a Sunday. Against a 1,000-row cap those
+# rows crowd out every real job within about six weeks, so `/api/jobs` hides
+# them unless asked and the cap counts what is left.
+
+
+def _stamp_rows(store: Store, nights: int, faculties: int = 3) -> int:
+    """`nights` consecutive nights of `faculties` stamps, plus each Sunday's.
+
+    The keys are the ones `mind.nightly.stamp_name` writes, real dates and all,
+    so nothing here can collide and quietly write fewer rows than it counts.
+    """
+    written = 0
+    for night in range(nights):
+        day = date(2026, 1, 1) + timedelta(days=night)
+        for index in range(faculties):
+            store.set(
+                "jobs",
+                f"nightly:faculty_{index}@{day.isoformat()}",
+                {"last_status": "success", "schedule": "01:45-04:00"},
+                writer="test",
+            )
+            written += 1
+        if day.weekday() == 6:  # a Sunday: the two weekly faculties' week
+            store.set(
+                "jobs",
+                f"weekly:reflect@{day.isoformat()}",
+                {"last_status": "success", "schedule": "23:50-23:59"},
+                writer="test",
+            )
+            written += 1
+    return written
+
+
+def test_the_jobs_listing_hides_the_nightly_and_weekly_stamps_by_default(
+    client, seeded: Store
+) -> None:
+    """"a filter should exclude both the `nightly:` and `weekly:` prefixes"."""
+    written = _stamp_rows(seeded, nights=4)
+    body = client.get("/api/jobs", headers=auth()).json()
+    keys = [job["key"] for job in body["jobs"]]
+    assert keys == ["digest"], keys
+    assert not any(key.startswith(STAMP_PREFIXES) for key in keys)
+    assert body["stamps"] is False
+    assert body["stamps_hidden"] == written
+
+
+def test_the_stamps_flag_puts_them_back(client, seeded: Store) -> None:
+    """"with a way to see the stamps on request" -- `?stamps=1`."""
+    written = _stamp_rows(seeded, nights=4)
+    body = client.get("/api/jobs?stamps=1", headers=auth()).json()
+    keys = [job["key"] for job in body["jobs"]]
+    assert body["stamps"] is True
+    assert body["stamps_hidden"] == 0
+    assert len(keys) == written + 1  # the stamps and `digest`
+    assert sum(key.startswith("nightly:") for key in keys) == 12
+    assert sum(key.startswith("weekly:") for key in keys) == 1
+    assert client.get("/api/jobs?stamps=0", headers=auth()).json()["count"] == 1
+    assert client.get("/api/jobs?stamps=maybe", headers=auth()).status_code == 422
+
+
+def test_the_jobs_row_cap_counts_after_the_stamp_filter(client, seeded: Store) -> None:
+    """A filter applied to the first 1,000 rows would still show only stamps.
+
+    `zz_real_job` sorts after every `nightly:`/`weekly:` key, so with the cap
+    applied before the filter it is exactly the row that disappears -- which is
+    what task 20 D.4 said would happen to the real jobs within six weeks.
+    """
+    written = _stamp_rows(seeded, nights=MAX_LIMIT // 3 + 10)
+    assert written > MAX_LIMIT
+    seeded.set("jobs", "zz_real_job", {"schedule": "0 5 * * *"}, writer="test")
+
+    body = client.get("/api/jobs", headers=auth()).json()
+    keys = [job["key"] for job in body["jobs"]]
+    assert keys == ["digest", "zz_real_job"], keys
+    assert body["stamps_hidden"] == written
+    assert body["limit"] == MAX_LIMIT
+
+    # ... and asking for the stamps is still capped at MAX_LIMIT rows.
+    everything = client.get("/api/jobs?stamps=1", headers=auth()).json()
+    assert len(everything["jobs"]) == MAX_LIMIT
 
 
 def test_health_covers_the_brain_the_units_the_store_and_the_integrations(

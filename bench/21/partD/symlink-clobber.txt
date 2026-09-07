@@ -1,0 +1,9 @@
+# before
+lrwxrwxrwx 1 ryan ryan 62 Sep  7 14:50 WORK/units/stt-nemo-speech.service -> WORK/repo/deploy/gx10-2/stt-nemo-speech.service
+  checkout overlay says: OVERLAY: /home/ryan/repos/Hexapod, binds the LAN address
+# $ cp -v deploy/*.service $(UNIT_DIR)/
+  checkout overlay NOW says: SHARED:  /home/ryan/Repos/Hexapod, binds 127.0.0.1
+# $ sed -i -E ... $(INSTALLED_UNITS)
+-rw-rw-r-- 1 ryan ryan 51 Sep  7 14:50 WORK/units/stt-nemo-speech.service
+  checkout overlay is still clobbered: SHARED:  /home/ryan/Repos/Hexapod, binds 127.0.0.1
+# the link is gone (a regular file now), and the overlay in git is gx10-1's unit.

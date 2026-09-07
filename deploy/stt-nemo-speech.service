@@ -11,6 +11,21 @@
 # here only to move gx10-1's checkout; never edit the installed copy. Task 19
 # Part A close; pinned by tests/deploy/test_unit_barriers.py.
 #
+# TASK 21 PART D.2 RE-READ THAT DECISION AND KEPT IT: the units go on carrying
+# one absolute path, rewritten at install. `%h` reaches the home directory and
+# not a checkout inside it; a `REPO=` line in the env file cannot be used by
+# `WorkingDirectory=` or by an `Exec*` binary path (systemd resolves those
+# before any EnvironmentFile is read); and a per-box overlay of the whole unit
+# is what the second box already has to maintain for its bind address. The one
+# thing to know is the SCOPE of the rewrite: `make units-install` globs
+# `deploy/*.service` ONLY. `deploy/gx10-2/*.service` is not copied, not
+# rewritten and not installed by it -- that box links its overlays straight out
+# of the checkout -- so THOSE FILES MUST GO ON SPELLING THEIR OWN PATHS
+# (/home/ryan/repos/Hexapod, lower case), and `make units-install` must not be
+# run on a box whose unit directory holds links to them: `cp` follows a symlink
+# and would overwrite the overlay IN THE CHECKOUT with this file
+# (bench/21/partD/symlink_clobber_demo.sh shows it happening).
+#
 # ==================== TESTED 2026-09-06 ========================
 # TESTED 2026-09-06 -- cold start 2 s, log bench/09/partB/20-cold-start-stt.txt
 #
@@ -394,6 +409,96 @@ ExecStart=/home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bi
     --device cuda:0 \
     --asr.batching.enabled=false
 
+# ==================== THE STOP: 60 s, AND WHAT IT IS =============
+# TASK 21 PART D.1. Every `systemctl --user stop` of this unit cost **60 s**
+# and left it `failed (Result: timeout)`, because systemd's SIGTERM went
+# unanswered and the escalation to SIGKILL is what ended the process
+# (task 19 B.2's journal, verbatim: `State 'stop-sigterm' timed out. Killing.`
+# ... `code=killed, status=9/KILL`; ExecMainCode/Status 2 / 9). That is one
+# minute on every arm switch (`make speech-remote` / `make speech-local`) and
+# every restart, and 60 of the 70 s task 19 B.2 measured for a whole switch.
+#
+# THE THREE ROUTES OUT, CHECKED IN THE BRIEF'S ORDER, ON THIS RELEASE:
+#
+#   (a) A SHUTDOWN ROUTE. There is none. The server's whole HTTP surface is
+#       `GET /` (playground), `GET /health`, `GET /ready`, `GET /version`,
+#       `GET /v1/models` and the six `POST /v1/...` inference routes
+#       (share/doc/nemo-speech/docs/api.md, "Service"); `serve --help` has no
+#       shutdown flag and no admin/drain option, and `http.*` -- the full
+#       listener key list in server.md -- is host, port, api-key, tls-cert,
+#       tls-key, cors-origin, playground, threads, max-upload-mb,
+#       read-timeout, write-timeout, access-log, log-format. Nothing to call.
+#
+#   (b) SIGINT INSTEAD OF SIGTERM. The usual cpp-server story (SIGINT trapped,
+#       SIGTERM not) IS NOT THIS ENGINE'S. `bin/nemo-speech` is stripped, so
+#       this was read off the disassembly of the serve path, which installs
+#       BOTH with the SAME handler and then restores both on the way out:
+#           mov w0, #0x2  (SIGINT)  ; mov x1, <handler>  ; bl signal@plt
+#           mov w0, #0xf  (SIGTERM) ; mov x1, <handler>  ; bl signal@plt
+#       (`objdump -d`, the pair at 0xe7e54/0xe7e68, restored at 0xe81a4/0xe81b0
+#        and 0xeb0b4/0xeb0c0; the only other `signal` calls are SIGSEGV/SIGFPE
+#        crash handlers and a SIGINT-only CLI path.) server.md agrees in prose:
+#       "SIGINT/SIGTERM stops HTTP admission and releases loaded models" -- one
+#       sentence, both signals. So SIGINT is the same ask, not a better one.
+#       It is still what ExecStop sends, because it is free and it is the ask
+#       the vendor documents; it is NOT what makes the stop fast.
+#
+#   (c) A SHORTER TimeoutStopSec, WITH THE REASON. This is the fix, and the
+#       reason is that the signal is caught and the shutdown does not finish,
+#       not that the signal is missed. WHAT DOES NOT FINISH, as a hypothesis
+#       the measurement below can settle: the stop that hung had a client
+#       socket on it (the voice gateway holds ONE WebSocket per session for as
+#       long as the Pi is bound -- see HOW THE GATEWAY TALKS TO THIS UNIT --
+#       and PID 43533 had been up 1 d 4 h), while the stop that returned in
+#       under a second, in task 09, had no client and no model resident, and
+#       the 2026-09-06 04:52 stop in the journal was likewise instantaneous.
+#       An HTTP server that waits for its in-flight handlers cannot finish
+#       while a realtime socket is still open, and this one has no drain
+#       deadline of its own (the tarball's `riva_server` does, "up to 10
+#       seconds", and it is a different binary).
+#
+# THE DECISION: ask with SIGINT, then let systemd kill it at 10 s.
+#   ExecStop=-/bin/kill -INT $MAINPID   the documented ask, `-` so a race with
+#                                       an already-exited process is not a
+#                                       failed stop (tts-qwen3-vc's ExecStop
+#                                       carries the same `-` for that reason).
+#                                       systemd then sends KillSignal=SIGTERM
+#                                       as usual; both reach the same handler.
+#   TimeoutStopSec=10                   was 60. The measurement basis: the only
+#                                       stops of this engine that ever
+#                                       COMPLETED took under 4 s -- the
+#                                       hand-run smoke logged "serve session
+#                                       finished", freed :18801 and returned
+#                                       the 1,134 MiB within 4 s
+#                                       (bench/09/partB/10-smoke-serve.txt) and
+#                                       `systemctl --user stop` returned in
+#                                       under a second in task 09 Part B. 10 s
+#                                       is 2.5x the slowest completed stop and
+#                                       leaves the SIGKILL where it already is.
+#
+# WHAT IS LOST BY KILLING IT: nothing that is not already lost -- this engine
+# holds no store, writes no file, and every stop since task 19 has ended in
+# SIGKILL anyway. The device memory comes back on process exit; task 19 B.2
+# watched the 1,094 MiB return with the SIGKILLed process.
+#
+# WHAT THIS DOES NOT FIX: the unit still ends `failed (Result: timeout)` when
+# the escalation is what stops it. `Result=timeout` is set BY the escalation
+# (systemd's `service_enter_signal(..., SERVICE_FAILURE_TIMEOUT)`), so no
+# `SuccessExitStatus=SIGKILL` can turn that stop into `inactive`; the only way
+# to end clean is for the engine to exit on the signal. And SuccessExitStatus
+# would cost something real: it would make an OOM kill a success, and
+# `Restart=on-failure` above would then not bring the microphone back. Left
+# alone deliberately.
+#
+# MEASURE IT, DO NOT ASSUME IT: bench/21/partD/measure_stt_stop.sh starts the
+# unit, waits for /health, times `systemctl --user stop`, and records Result
+# and ExecMainStatus -- once BEFORE `make units-install` (the installed copy is
+# still the 60 s text) and once AFTER (this text), with and without a client
+# socket held open across the stop. The before/after numbers belong in
+# docs/results/21-live-verification-of-slice-3.md Part D.1.
+# ================================================================
+ExecStop=-/bin/kill -INT $MAINPID
+
 Restart=on-failure
 RestartSec=15s
 
@@ -413,12 +518,22 @@ RestartSec=15s
 #     600 s (barrier) + 120 s (engine, 12 s measured) = 720 s
 # Lower this only together with the 600 in the barrier.
 TimeoutStartSec=720
-TimeoutStopSec=60
 
-# SIGTERM is the stop: server.md says "SIGINT/SIGTERM stops HTTP admission and
-# releases loaded models". Measured by hand before this unit was written -- the
-# process logged "serve session finished", :18801 was free and the 1,134 MiB of
-# device memory was back within 4 s (bench/09/partB/10-smoke-serve.txt).
+# 10 s, not the default 90 and not the 60 this unit carried until task 21:
+# see THE STOP above for the whole reason. Short version: the engine catches
+# SIGTERM and SIGINT with one handler and does not finish its shutdown while a
+# client socket is open, so the stop always ends in systemd's SIGKILL; the only
+# question the number answers is how long the switch waits for it, and every
+# stop that ever COMPLETED did so in under 4 s.
+TimeoutStopSec=10
+
+# SIGTERM stays the kill signal; ExecStop above sends SIGINT first. server.md
+# says "SIGINT/SIGTERM stops HTTP admission and releases loaded models" and the
+# binary installs ONE handler for both (the disassembly is quoted in THE STOP),
+# so the two are the same ask and neither is the fast path. Measured by hand
+# before this unit was written, with no client attached -- the process logged
+# "serve session finished", :18801 was free and the 1,134 MiB of device memory
+# was back within 4 s (bench/09/partB/10-smoke-serve.txt).
 # One process, no workers, but control-group kill matches the units beside it.
 KillMode=control-group
 KillSignal=SIGTERM

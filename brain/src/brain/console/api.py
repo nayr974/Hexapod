@@ -87,6 +87,27 @@ READABLE_TABLES = (
 MAX_LIMIT = 1000
 DEFAULT_LIMIT = 100
 
+#: `GET /api/jobs` hides these key prefixes unless `?stamps=1` asks for them.
+#:
+#: The nightly window writes one `jobs` row per (faculty, target date) as its
+#: completion stamp -- `nightly:<faculty>@<date>`, and since task 20's weekly
+#: faculties `weekly:<faculty>@<sunday>` too (`mind.nightly.stamp_name`). They
+#: are a resume guard, not a schedule: 22 faculties a night is 154 rows a week
+#: against the 1,000-row cap below, so within about six weeks the stamps crowd
+#: every real job out of the listing (task 20 D.4 did the arithmetic and left
+#: it for this route's owner; task 21 Part D.3 is the filter).
+STAMP_PREFIXES = ("nightly:", "weekly:")
+
+#: How many `jobs` rows one store read takes while scanning past stamps, and
+#: the hard stop on that scan. The cap has to count AFTER the filter -- a
+#: filter applied to the first 1,000 rows would still show nothing but stamps
+#: once there are 1,000 of them -- so the scan pages through the table in key
+#: order and keeps only what survives. `key` is the primary key, the pages are
+#: `WHERE key > <last>` in `key asc`, and the scan stops at the first short
+#: page, at `MAX_LIMIT` kept rows, or at `JOBS_SCAN_MAX` rows read.
+JOBS_SCAN_PAGE = 1000
+JOBS_SCAN_MAX = 50_000
+
 #: `POST /api/robot/{action}`: the contract's six, plus `restart`, which is the
 #: other half of the voice-clone route's answer (a new voice needs the TTS unit
 #: restarted). `restart` adds no route -- the action is a path parameter -- and
@@ -232,6 +253,53 @@ def _limit(raw: str | None, default: int = DEFAULT_LIMIT) -> int:
     return value
 
 
+def _flag(raw: str | None, *, name: str) -> bool:
+    """A query-string boolean: absent or empty is False."""
+    if raw is None or not str(raw).strip():
+        return False
+    value = str(raw).strip().lower()
+    if value in ("1", "true", "yes", "on"):
+        return True
+    if value in ("0", "false", "no", "off"):
+        return False
+    raise ConsoleError(422, f"{name} must be 0 or 1, got {raw!r}", {name: raw})
+
+
+def _is_stamp(key: Any) -> bool:
+    return isinstance(key, str) and key.startswith(STAMP_PREFIXES)
+
+
+def _job_rows(api: ConsoleAPI, *, stamps: bool) -> tuple[list[dict], int]:
+    """`jobs` rows in key order, at most `MAX_LIMIT` of them, and how many
+    nightly/weekly stamps were skipped to get them.
+
+    With `stamps=True` this is the read the route always did. Without it, the
+    table is paged through in key order and the stamps are dropped as they go,
+    so the cap counts real jobs -- see `STAMP_PREFIXES` and `JOBS_SCAN_PAGE`.
+    """
+    if stamps:
+        return _query(api, "jobs", {}, "key asc", MAX_LIMIT), 0
+    kept: list[dict] = []
+    hidden = 0
+    scanned = 0
+    cursor: str | None = None
+    while len(kept) < MAX_LIMIT and scanned < JOBS_SCAN_MAX:
+        where: dict[str, Any] = {} if cursor is None else {"key": {">": cursor}}
+        page = _query(api, "jobs", where, "key asc", JOBS_SCAN_PAGE)
+        if not page:
+            break
+        scanned += len(page)
+        cursor = page[-1].get("key")
+        for row in page:
+            if _is_stamp(row.get("key")):
+                hidden += 1
+            else:
+                kept.append(row)
+        if len(page) < JOBS_SCAN_PAGE or not isinstance(cursor, str):
+            break
+    return kept[:MAX_LIMIT], hidden
+
+
 def _where(raw: str | None) -> dict[str, Any]:
     """`?where=` is "a JSON object in the query string" (the contract's table)."""
     if raw is None or not raw.strip():
@@ -330,8 +398,16 @@ def build_router(api: ConsoleAPI) -> APIRouter:
 
     @router.get("/jobs", summary="jobs with schedule, last run, after-guard state")
     async def jobs(request: Request) -> dict[str, Any]:
+        """`?stamps=1` includes the nightly/weekly completion stamps.
+
+        They are hidden by default: 22 faculties a night write one `jobs` row
+        each per target date, and they would fill the whole listing (task 20
+        D.4, task 21 Part D.3). `stamps_hidden` says how many this read
+        skipped, so the console can offer the toggle with a number on it.
+        """
         api.authorize(request)
-        rows = _query(api, "jobs", {}, "key asc", MAX_LIMIT)
+        stamps = _flag(request.query_params.get("stamps"), name="stamps")
+        rows, stamps_hidden = _job_rows(api, stamps=stamps)
         scheduler = api.scheduler
         specs: dict[str, Any] = {}
         if scheduler is not None:
@@ -357,6 +433,9 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                 merged.append({"key": name, **spec, "last_status": spec.get("last_status")})
         return {
             "count": len(merged),
+            "limit": MAX_LIMIT,
+            "stamps": stamps,
+            "stamps_hidden": stamps_hidden,
             "jobs": merged,
             "scheduler": scheduler.health() if scheduler is not None else None,
         }

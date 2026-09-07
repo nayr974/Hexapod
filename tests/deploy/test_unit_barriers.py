@@ -490,3 +490,68 @@ def test_a_missing_env_file_is_refused_not_created(tmp_path: Path, fake_bin: Pat
     got = _dry("remote", missing, tmp_path, fake_bin)
     assert got.returncode == 2
     assert not missing.exists()
+
+
+# ----------------------------------------------- task 21 Part D.1: the stop
+#
+# `stt-nemo-speech` cost 60 s and ended `failed (Result: timeout)` on every
+# stop, because the engine catches SIGTERM and does not finish its shutdown
+# while a client socket is open, so systemd's escalation to SIGKILL is what
+# ends it (task 19 B.2's journal; the disassembly of the serve path is quoted
+# in the unit header -- one handler for SIGINT and SIGTERM both). The unit now
+# asks with SIGINT and lets the escalation happen at 10 s instead of 60. These
+# pin the three lines that make that true, so an edit cannot quietly put the
+# minute back; the numbers themselves are measured by
+# bench/21/partD/measure_stt_stop.sh, which this suite does not run (it starts
+# and stops a real unit).
+
+STT_UNIT = DEPLOY / "stt-nemo-speech.service"
+
+
+def _directive(unit_text: str, name: str) -> list[str]:
+    return [
+        line.split("=", 1)[1].strip()
+        for line in unit_text.splitlines()
+        if line.startswith(f"{name}=")
+    ]
+
+
+def test_the_stt_unit_asks_the_engine_to_stop_before_systemd_kills_it():
+    """An ExecStop that sends the signal the vendor documents, by PID."""
+    stop = _directive(STT_UNIT.read_text(), "ExecStop")
+    assert stop == ["-/bin/kill -INT $MAINPID"], stop
+    # `-` so a race with an already-exited process is not a failed stop, and
+    # $MAINPID because CLAUDE.md's rule is to stop a process by PID, never by
+    # pattern.
+    assert stop[0].startswith("-"), "a stop must not fail on an already-dead engine"
+
+
+def test_the_stt_stop_timeout_is_bounded_and_says_why():
+    """60 s is a minute of every arm switch; 10 s is 2.5x the longest stop
+    that ever completed (under 4 s, bench/09/partB/10-smoke-serve.txt)."""
+    text = STT_UNIT.read_text()
+    timeouts = _directive(text, "TimeoutStopSec")
+    assert timeouts == ["10"], timeouts
+    header = text.split("[Unit]", 1)[0]
+    for reason in ("THE STOP", "SIGKILL", "bench/21/partD/measure_stt_stop.sh"):
+        assert reason in text, f"the unit does not say {reason!r}"
+    assert "60 s" in header or "60 s" in text
+
+
+def test_the_stt_unit_does_not_paper_over_the_kill_with_a_success_status():
+    """`SuccessExitStatus=SIGKILL` cannot clear `Result=timeout` -- the
+    escalation sets it -- and it would make an OOM kill a success, so
+    `Restart=on-failure` would stop bringing the microphone back."""
+    text = STT_UNIT.read_text()
+    assert not _directive(text, "SuccessExitStatus")
+    assert _directive(text, "Restart") == ["on-failure"]
+
+
+def test_the_stop_measurement_script_ships_and_is_executable():
+    """The unit change is written here; the measurement is run by hand."""
+    script = REPO_ROOT / "bench" / "21" / "partD" / "measure_stt_stop.sh"
+    assert script.is_file()
+    assert os.access(script, os.X_OK)
+    text = script.read_text()
+    assert "systemctl --user stop" in text
+    assert "--yes" in text, "a script that starts a unit asks first"
