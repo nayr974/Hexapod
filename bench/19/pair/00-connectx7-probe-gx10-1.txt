@@ -1,0 +1,653 @@
+# ConnectX-7 on gx10-1 after Ryan attached the 200G QSFP56 passive DAC
+#
+# Host:      gx10-1
+# Collected: 2026-09-07T23:26:05+00:00  (= 2026-09-07T23:26:05Z)
+# Kernel:    6.17.0-1032-nvidia
+# User:      ryan, groups: ryan adm sudo audio dip video plugdev users lpadmin docker render
+#
+# EVERYTHING BELOW IS READ-ONLY. No sudo was used. Nothing was configured,
+# no service was restarted, no file outside this repo was written, and
+# nothing was sent to gx10-2. Refusals are recorded verbatim where they
+# happened rather than being retried with privilege.
+#
+# Before-the-cable baseline for comparison:
+#   gx10-1: bench/01/sysinfo-net.txt (2026-09-04T07:02Z) - lspci -nn -d 15b3: empty,
+#           both root ports runtime_status=suspended, no netdevs.
+#   gx10-2: docs/results/17-gx10-2-baseline-and-speech-box.md Part D.1 (2026-09-06).
+
+############################################################
+# 1. THE KERNEL'S ACCOUNT OF THE CABLE GOING IN
+############################################################
+
+$ journalctl -b --no-pager -o short-iso | grep -i -E 'mlx5|connectx|port module|link up|link down|insufficient power|cable' | tail -40
+# journalctl answered WITHOUT sudo: this user is in group 'adm'. Exit 0.
+
+2026-09-07T23:20:07+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0: enabling device (0000 -> 0002)
+2026-09-07T23:20:07+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0: firmware version: 28.45.4028
+2026-09-07T23:20:07+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0: 126.028 Gb/s available PCIe bandwidth (32.0 GT/s PCIe x4 link)
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0000:01:00.1 enp1s0f1np1: Link down
+2026-09-07T23:20:08+00:00 gx10-1 systemd-networkd[1360]: enp1s0f1np1: Link UP
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0: Rate limit: 127 rates are supported, range: 0Mbps to 195312Mbps
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0: E-Switch: Total vports 10, per vport: max uc(128) max mc(2048)
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0: Flow counters bulk query buffer size increased, bulk_query_len(8)
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0: mlx5e: IPSec ESP acceleration enabled
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0: mlx5_pcie_event:322:(pid 3757782): PCIe slot power capability was not advertised.
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0000:01:00.0: Port module event: module 0, Cable plugged
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0: Port module event: module 0, Cable plugged
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0000:01:00.0: mlx5_pcie_event:326:(pid 3757727): Detected insufficient power on the PCIe slot (27W).
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0000:01:00.1: mlx5_pcie_event:326:(pid 3757782): Detected insufficient power on the PCIe slot (27W).
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0: mlx5_pcie_event:326:(pid 3008299): Detected insufficient power on the PCIe slot (27W).
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0: MLX5E: StrdRq(1) RqSz(8) StrdSz(2048) RxCqeCmprss(0 enhanced)
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0 enP2p1s0f0np0: renamed from eth0
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.1: enabling device (0000 -> 0002)
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.1: firmware version: 28.45.4028
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.1: 126.028 Gb/s available PCIe bandwidth (32.0 GT/s PCIe x4 link)
+2026-09-07T23:20:08+00:00 gx10-1 rdma-ndd[3757784]: set Node Description failed on mlx5_0
+2026-09-07T23:20:08+00:00 gx10-1 systemd[1]: Started srp_daemon_port@mlx5_0:1.service - SRP daemon that monitors port mlx5_0:1.
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0 enP2p1s0f0np0: Link down
+2026-09-07T23:20:08+00:00 gx10-1 systemd-networkd[1360]: enP2p1s0f0np0: Link UP
+2026-09-07T23:20:08+00:00 gx10-1 systemd[1]: srp_daemon_port@mlx5_0:1.service: Deactivated successfully.
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.1: Rate limit: 127 rates are supported, range: 0Mbps to 195312Mbps
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.1: E-Switch: Total vports 10, per vport: max uc(128) max mc(2048)
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.1: Flow counters bulk query buffer size increased, bulk_query_len(8)
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.1: mlx5e: IPSec ESP acceleration enabled
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.1: Port module event: module 1, Cable unplugged
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.1: mlx5_pcie_event:326:(pid 3757782): Detected insufficient power on the PCIe slot (27W).
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.1: MLX5E: StrdRq(1) RqSz(8) StrdSz(2048) RxCqeCmprss(0 enhanced)
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.1 enP2p1s0f1np1: renamed from eth0
+2026-09-07T23:20:08+00:00 gx10-1 rdma-ndd[3757784]: set Node Description failed on mlx5_0
+2026-09-07T23:20:09+00:00 gx10-1 kernel: mlx5_core 0002:01:00.1 enP2p1s0f1np1: Link down
+2026-09-07T23:20:09+00:00 gx10-1 systemd-networkd[1360]: enP2p1s0f1np1: Link UP
+2026-09-07T23:20:15+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0 enP2p1s0f0np0: Link up
+2026-09-07T23:20:15+00:00 gx10-1 kernel: mlx5_core 0000:01:00.0 enp1s0f0np0: Link up
+2026-09-07T23:20:15+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0 roceP2p1s0f0: Port: 1 Link ACTIVE
+2026-09-07T23:20:15+00:00 gx10-1 kernel: mlx5_core 0000:01:00.0 rocep1s0f0: Port: 1 Link ACTIVE
+
+$ dmesg -T | grep -i mlx5 | tail -40      # the brief's fallback - REFUSED
+dmesg: read kernel buffer failed: Operation not permitted
+# /proc/sys/kernel/dmesg_restrict = 1. The ring buffer is root-only on this box,
+# so the journal above (which this user CAN read, via adm) is the record used.
+
+############################################################
+# 2. THE PCI FUNCTIONS ARE BACK
+############################################################
+
+$ lspci -nn -d 15b3:
+0000:01:00.0 Ethernet controller [0200]: Mellanox Technologies MT2910 Family [ConnectX-7] [15b3:1021]
+0000:01:00.1 Ethernet controller [0200]: Mellanox Technologies MT2910 Family [ConnectX-7] [15b3:1021]
+0002:01:00.0 Ethernet controller [0200]: Mellanox Technologies MT2910 Family [ConnectX-7] [15b3:1021]
+0002:01:00.1 Ethernet controller [0200]: Mellanox Technologies MT2910 Family [ConnectX-7] [15b3:1021]
+
+# On 2026-09-04 this command returned NOTHING on this box (bench/01/sysinfo-net.txt).
+# All four functions are back: two per PCIe domain, one domain per virtual NIC.
+
+$ lspci -vv -s 0000:01:00.0
+0000:01:00.0 Ethernet controller: Mellanox Technologies MT2910 Family [ConnectX-7]
+	Subsystem: Mellanox Technologies MT2910 Family [ConnectX-7]
+	Control: I/O- Mem+ BusMaster+ SpecCycle- MemWINV- VGASnoop- ParErr- Stepping- SERR- FastB2B- DisINTx+
+	Status: Cap+ 66MHz- UDF- FastB2B- ParErr- DEVSEL=fast >TAbort- <TAbort- <MAbort- >SERR- <PERR- INTx-
+	Latency: 0
+	Interrupt: pin A routed to IRQ 324
+	IOMMU group: 7
+	Region 0: Memory at 7500000000 (64-bit, prefetchable) [size=32M]
+	Expansion ROM at 67100000 [virtual] [disabled] [size=1M]
+	Capabilities: <access denied>
+	Kernel driver in use: mlx5_core
+	Kernel modules: mlx5_core
+
+
+$ lspci -vv -s 0000:01:00.1
+0000:01:00.1 Ethernet controller: Mellanox Technologies MT2910 Family [ConnectX-7]
+	Subsystem: Mellanox Technologies MT2910 Family [ConnectX-7]
+	Control: I/O- Mem+ BusMaster+ SpecCycle- MemWINV- VGASnoop- ParErr- Stepping- SERR- FastB2B- DisINTx+
+	Status: Cap+ 66MHz- UDF- FastB2B- ParErr- DEVSEL=fast >TAbort- <TAbort- <MAbort- >SERR- <PERR- INTx-
+	Latency: 0
+	Interrupt: pin B routed to IRQ 416
+	IOMMU group: 8
+	Region 0: Memory at 7502000000 (64-bit, prefetchable) [size=32M]
+	Expansion ROM at 67200000 [virtual] [disabled] [size=1M]
+	Capabilities: <access denied>
+	Kernel driver in use: mlx5_core
+	Kernel modules: mlx5_core
+
+
+$ lspci -vv -s 0002:01:00.0
+0002:01:00.0 Ethernet controller: Mellanox Technologies MT2910 Family [ConnectX-7]
+	Subsystem: Mellanox Technologies MT2910 Family [ConnectX-7]
+	Control: I/O- Mem+ BusMaster+ SpecCycle- MemWINV- VGASnoop- ParErr- Stepping- SERR- FastB2B- DisINTx+
+	Status: Cap+ 66MHz- UDF- FastB2B- ParErr- DEVSEL=fast >TAbort- <TAbort- <MAbort- >SERR- <PERR- INTx-
+	Latency: 0
+	Interrupt: pin A routed to IRQ 327
+	IOMMU group: 10
+	Region 0: Memory at 3d00000000 (64-bit, prefetchable) [size=32M]
+	Expansion ROM at 5d100000 [virtual] [disabled] [size=1M]
+	Capabilities: <access denied>
+	Kernel driver in use: mlx5_core
+	Kernel modules: mlx5_core
+
+
+$ lspci -vv -s 0002:01:00.1
+0002:01:00.1 Ethernet controller: Mellanox Technologies MT2910 Family [ConnectX-7]
+	Subsystem: Mellanox Technologies MT2910 Family [ConnectX-7]
+	Control: I/O- Mem+ BusMaster+ SpecCycle- MemWINV- VGASnoop- ParErr- Stepping- SERR- FastB2B- DisINTx+
+	Status: Cap+ 66MHz- UDF- FastB2B- ParErr- DEVSEL=fast >TAbort- <TAbort- <MAbort- >SERR- <PERR- INTx-
+	Latency: 0
+	Interrupt: pin B routed to IRQ 459
+	IOMMU group: 11
+	Region 0: Memory at 3d02000000 (64-bit, prefetchable) [size=32M]
+	Expansion ROM at 5d200000 [virtual] [disabled] [size=1M]
+	Capabilities: <access denied>
+	Kernel driver in use: mlx5_core
+	Kernel modules: mlx5_core
+
+
+# NOTE ON 'Capabilities: <access denied>': lspci -vv did NOT refuse to run
+# unprivileged, but the extended capability blocks (LnkSta, DevCtl, the
+# PCIe link speed/width) are root-only and are elided. The negotiated PCIe
+# width is instead taken from the kernel's own line in section 1:
+#   '126.028 Gb/s available PCIe bandwidth (32.0 GT/s PCIe x4 link)' per function.
+# Not retried with sudo.
+
+############################################################
+# 3. THE TWO ROOT PORTS: suspended -> ACTIVE
+############################################################
+
+$ readlink /sys/bus/pci/devices/<bdf>      # find the parent root port
+0000:01:00.0   -> ../../../devices/pci0000:00/0000:00:00.0/0000:01:00.0
+0000:01:00.1   -> ../../../devices/pci0000:00/0000:00:00.0/0000:01:00.1
+0002:01:00.0   -> ../../../devices/pci0002:00/0002:00:00.0/0002:01:00.0
+0002:01:00.1   -> ../../../devices/pci0002:00/0002:00:00.0/0002:01:00.1
+
+$ cat /sys/bus/pci/devices/<root>/power/runtime_status
+0000:00:00.0 runtime_status=active control=auto
+0002:00:00.0 runtime_status=active control=auto
+
+# Both read 'suspended' on 2026-09-04 (gx10-1) and 2026-09-06 (gx10-2).
+# Both now read 'active'. Runtime PM resumed them when the module was seated;
+# nothing on this box was asked to do that.
+
+############################################################
+# 4. THE NETDEVS
+############################################################
+
+$ ip -br link
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+enP7s7           UP             30:c5:99:3f:6a:d5 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+wlP9s9           UP             50:bb:b5:a1:eb:e4 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+docker0          DOWN           22:87:a9:72:74:38 <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+enp1s0f0np0      UP             30:c5:99:3f:6a:d6 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+enp1s0f1np1      DOWN           30:c5:99:3f:6a:d7 <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+enP2p1s0f0np0    UP             30:c5:99:3f:6a:da <BROADCAST,MULTICAST,UP,LOWER_UP> 
+enP2p1s0f1np1    DOWN           30:c5:99:3f:6a:db <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+
+# BOTH virtual NICs of the populated QSFP cage appear and BOTH have carrier:
+#   enp1s0f0np0    parent 0000:01:00.0   PCIe domain 0000
+#   enP2p1s0f0np0  parent 0002:01:00.0   PCIe domain 0002
+# The other two functions (…f1np1, module 1) are the second, EMPTY QSFP cage.
+
+----- $ ip -d link show enp1s0f0np0 -----
+29: enp1s0f0np0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether 30:c5:99:3f:6a:d6 brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9978 addrgenmode none numtxqueues 424 numrxqueues 20 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 portname p0 switchid d66a3f000399c530 parentbus pci parentdev 0000:01:00.0 
+----- $ ip -br addr show enp1s0f0np0 -----
+enp1s0f0np0      UP             
+
+----- $ ip -d link show enP2p1s0f0np0 -----
+31: enP2p1s0f0np0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether 30:c5:99:3f:6a:da brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9978 addrgenmode none numtxqueues 424 numrxqueues 20 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 portname p0 switchid d66a3f000399c530 parentbus pci parentdev 0002:01:00.0 
+----- $ ip -br addr show enP2p1s0f0np0 -----
+enP2p1s0f0np0    UP             
+
+----- $ ip -d link show enp1s0f1np1 -----
+30: enp1s0f1np1: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc mq state DOWN mode DEFAULT group default qlen 1000
+    link/ether 30:c5:99:3f:6a:d7 brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9978 addrgenmode none numtxqueues 424 numrxqueues 20 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 portname p1 switchid d66a3f000399c530 parentbus pci parentdev 0000:01:00.1 
+----- $ ip -br addr show enp1s0f1np1 -----
+enp1s0f1np1      DOWN           
+
+----- $ ip -d link show enP2p1s0f1np1 -----
+32: enP2p1s0f1np1: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc mq state DOWN mode DEFAULT group default qlen 1000
+    link/ether 30:c5:99:3f:6a:db brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9978 addrgenmode none numtxqueues 424 numrxqueues 20 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 portname p1 switchid d66a3f000399c530 parentbus pci parentdev 0002:01:00.1 
+----- $ ip -br addr show enP2p1s0f1np1 -----
+enP2p1s0f1np1    DOWN           
+
+# maxmtu 9978 on all four: MTU 9000 is inside the hardware limit.
+# All four carry mtu 1500 and NO address today. Nothing was set.
+
+############################################################
+# 5. ethtool PER INTERFACE
+############################################################
+
+# The 'Supported/Advertised link modes' lists are ~50 lines each and identical
+# across the four functions; they are kept in full for the two LIVE interfaces
+# and elided for the two dead ones, whose settings lines are what matter.
+#
+# A refusal appears INTERLEAVED in the middle of each of these outputs,
+# verbatim and unedited:   netlink error: Operation not permitted
+# It lands mid-line inside the 'Advertised link modes' block because ethtool
+# writes it to stderr while stdout is mid-list. It is the unprivileged
+# refusal of one of the follow-up netlink queries; the link settings that
+# follow it (Speed, Duplex, Port, Link detected) all returned. Not retried
+# with sudo.
+
+===================== $ ethtool enp1s0f0np0 =====================
+Settings for enp1s0f0np0:
+	Supported ports: [ Backplane ]
+	Supported link modes:   1000baseT/Full
+	                        10000baseT/Full
+	                        1000baseKX/Full
+	                        10000baseKR/Full
+	                        10000baseR_FEC
+	                        40000baseKR4/Full
+	                        40000baseCR4/Full
+	                        40000baseSR4/Full
+	                        40000baseLR4/Full
+	                        25000baseCR/Full
+	                        25000baseKR/Full
+	                        25000baseSR/Full
+	                        50000baseCR2/Full
+	                        50000baseKR2/Full
+	                        100000baseKR4/Full
+	                        100000baseSR4/Full
+	                        100000baseCR4/Full
+	                        100000baseLR4_ER4/Full
+	                        50000baseSR2/Full
+	                        1000baseX/Full
+	                        10000baseCR/Full
+	                        10000baseSR/Full
+	                        10000baseLR/Full
+	                        10000baseER/Full
+	                        50000baseKR/Full
+	                        50000baseSR/Full
+	                        50000baseCR/Full
+	                        50000baseLR_ER_FR/Full
+	                        50000baseDR/Full
+	                        100000baseKR2/Full
+	                        100000baseSR2/Full
+	                        100000baseCR2/Full
+	                        100000baseLR2_ER2_FR2/Full
+	                        100000baseDR2/Full
+	                        200000baseKR4/Full
+	                        200000baseSR4/Full
+	                        200000baseLR4_ER4_FR4/Full
+	                        200000baseDR4/Full
+	                        200000baseCR4/Full
+	                        100000baseKR/Full
+	                        100000baseSR/Full
+	                        100000baseLR_ER_FR/Full
+	                        100000baseCR/Full
+	                        100000baseDR/Full
+	                        200000baseKR2/Full
+	                        200000baseSR2/Full
+	                        200000baseLR2_ER2_FR2/Full
+	                        200000baseDR2/Full
+	                        200000baseCR2/Full
+	Supported pause frame use: Symmetric
+	Supports auto-negotiation: Yes
+	Supported FEC modes: None	 RS	 BASER
+	Advertised link modes:  1000baseT/Full
+	                        10000baseT/Full
+	                        1000baseKX/Full
+	                        10000baseKR/Full
+	                        10000baseR_FEC
+	                        40000baseKR4/Full
+	                        40000baseCR4/Full
+	                        40000baseSR4/Full
+	                        40000baseLR4/Full
+	                        25000baseCR/Full
+	                        25000baseKR/Full
+	                        25000baseSR/Full
+	                        50000baseCR2/Full
+	                        50000baseKR2/Full
+	                        100000baseKR4/Full
+	                        100000baseSR4/Full
+	                        100000baseCR4/Full
+	                        100000baseLR4_ER4/Full
+	                        50000baseSR2/Full
+	                        1000baseX/Full
+	                        10000baseCR/Full
+	                        10000baseSR/Full
+	                        10000baseLR/Full
+	                        10000baseER/Full
+	                        50000baseKR/Full
+	                        50000baseSR/Full
+	                        50000baseCR/Full
+	                        50000baseLR_ER_FR/Full
+	                        50000baseDR/Full
+	                        100000baseKR2/Full
+	                        100000baseSR2/Full
+	                        100000baseCR2/Full
+	                        100000baseLR2_ER2_FR2/Full
+	                        100000baseDR2/Full
+	                        200000baseKR4/Full
+	                        200000baseSR4/Full
+	                        200000baseLR4_ER4_FR4/Full
+	                        200000baseDR4/Full
+	                        200000baseCR4/Full
+	                        100000baseKR/Full
+	                        100000baseSR/Full
+	            netlink error: Operation not permitted
+            100000baseLR_ER_FR/Full
+	                        100000baseCR/Full
+	                        100000baseDR/Full
+	                        200000baseKR2/Full
+	                        200000baseSR2/Full
+	                        200000baseLR2_ER2_FR2/Full
+	                        200000baseDR2/Full
+	                        200000baseCR2/Full
+	Advertised pause frame use: Symmetric
+	Advertised auto-negotiation: Yes
+	Advertised FEC modes: RS
+	Link partner advertised link modes:  Not reported
+	Link partner advertised pause frame use: No
+	Link partner advertised auto-negotiation: Yes
+	Link partner advertised FEC modes: Not reported
+	Speed: 200000Mb/s
+	Lanes: 4
+	Duplex: Full
+	Auto-negotiation: on
+	Port: Direct Attach Copper
+	PHYAD: 0
+	Transceiver: internal
+	Link detected: yes
+
+===================== $ ethtool enP2p1s0f0np0 =====================
+Settings for enP2p1s0f0np0:
+	Supported ports: [ Backplane ]
+	Supported link modes:   1000baseT/Full
+	                        10000baseT/Full
+	                        1000baseKX/Full
+	                        10000baseKR/Full
+	                        10000baseR_FEC
+	                        40000baseKR4/Full
+	                        40000baseCR4/Full
+	                        40000baseSR4/Full
+	                        40000baseLR4/Full
+	                        25000baseCR/Full
+	                        25000baseKR/Full
+	                        25000baseSR/Full
+	                        50000baseCR2/Full
+	                        50000baseKR2/Full
+	                        100000baseKR4/Full
+	                        100000baseSR4/Full
+	                        100000baseCR4/Full
+	                        100000baseLR4_ER4/Full
+	                        50000baseSR2/Full
+	                        1000baseX/Full
+	                        10000baseCR/Full
+	                        10000baseSR/Full
+	                        10000baseLR/Full
+	                        10000baseER/Full
+	                        50000baseKR/Full
+	                        50000baseSR/Full
+	                        50000baseCR/Full
+	                        50000baseLR_ER_FR/Full
+	                        50000baseDR/Full
+	                        100000baseKR2/Full
+	                        100000baseSR2/Full
+	                        100000baseCR2/Full
+	                        100000baseLR2_ER2_FR2/Full
+	                        100000baseDR2/Full
+	                        200000baseKR4/Full
+	                        200000baseSR4/Full
+	                        200000baseLR4_ER4_FR4/Full
+	                        200000baseDR4/Full
+	                        200000baseCR4/Full
+	                        100000baseKR/Full
+	                        100000baseSR/Full
+	                        100000baseLR_ER_FR/Full
+	                        100000baseCR/Full
+	                        100000baseDR/Full
+	                        200000baseKR2/Full
+	                        200000baseSR2/Full
+	                        200000baseLR2_ER2_FR2/Full
+	                        200000baseDR2/Full
+	                        200000baseCR2/Full
+	Supported pause frame use: Symmetric
+	Supports auto-negotiation: Yes
+	Supported FEC modes: None	 RS	 BASER
+	Advertised link modes:  1000baseT/Full
+	                        10000baseT/Full
+	                        1000baseKX/Full
+	                        10000baseKR/Full
+	                        10000baseR_FEC
+	                        40000baseKR4/Full
+	                        40000baseCR4/Full
+	                        40000baseSR4/Full
+	                        40000baseLR4/Full
+	                        25000baseCR/Full
+	                        25000baseKR/Full
+	                        25000baseSR/Full
+	                        50000baseCR2/Full
+	                        50000baseKR2/Full
+	                        100000baseKR4/Full
+	                        100000baseSR4/Full
+	                        100000baseCR4/Full
+	                        100000baseLR4_ER4/Full
+	                        50000baseSR2/Full
+	                        1000baseX/Full
+	                        10000baseCR/Full
+	                        10000baseSR/Full
+	                        10000baseLR/Full
+	                        10000baseER/Full
+	                        50000baseKR/Full
+	                        50000baseSR/Full
+	                        50000baseCR/Full
+	                        50000baseLR_ER_FR/Full
+	                        50000baseDR/Full
+	                        100000baseKR2/Full
+	                        100000baseSR2/Full
+	                        100000baseCR2/Full
+	                        100000baseLR2_ER2_FR2/Full
+	                        100000baseDR2/Full
+	                        200000baseKR4/Full
+	                        200000baseSR4/Full
+	                        200000baseLR4_ER4_FR4/Full
+	                        200000baseDR4/Full
+	                        200000baseCR4/Full
+	                        100000baseKR/Full
+	                        100000baseSR/Full
+	          netlink error: Operation not permitted
+              100000baseLR_ER_FR/Full
+	                        100000baseCR/Full
+	                        100000baseDR/Full
+	                        200000baseKR2/Full
+	                        200000baseSR2/Full
+	                        200000baseLR2_ER2_FR2/Full
+	                        200000baseDR2/Full
+	                        200000baseCR2/Full
+	Advertised pause frame use: Symmetric
+	Advertised auto-negotiation: Yes
+	Advertised FEC modes: RS
+	Link partner advertised link modes:  Not reported
+	Link partner advertised pause frame use: No
+	Link partner advertised auto-negotiation: Yes
+	Link partner advertised FEC modes: Not reported
+	Speed: 200000Mb/s
+	Lanes: 4
+	Duplex: Full
+	Auto-negotiation: on
+	Port: Direct Attach Copper
+	PHYAD: 0
+	Transceiver: internal
+	Link detected: yes
+
+===================== $ ethtool enp1s0f1np1   (link-mode lists elided) =====================
+Settings for enp1s0f1np1:
+	Supported ports: [  ]
+	Supported pause frame use: Symmetric
+	Supports auto-negotiation: Yes
+	Supported FEC modes: None	 RS	 BASER
+	Advertised pause frame use: Symmetric
+	Advertised auto-negotiation: Yes
+	Advertised FEC modes: Not reported
+	Speed: Unknown!
+	Duplex: Unknown! (255)
+	Auto-negotiation: on
+	Port: Other
+	PHYAD: 0
+	Transceiver: internal
+	Link detected: no (No cable)
+
+===================== $ ethtool enP2p1s0f1np1   (link-mode lists elided) =====================
+Settings for enP2p1s0f1np1:
+	Supported ports: [  ]
+	Supported pause frame use: Symmetric
+	Supports auto-negotiation: Yes
+	Supported FEC modes: None	 RS	 BASER
+	Advertised pause frame use: Symmetric
+	Advertised auto-negotiation: Yes
+	Advertised FEC modes: Not reported
+	Speed: Unknown!
+	Duplex: Unknown! (255)
+	Auto-negotiation: on
+	Port: Other
+	PHYAD: 0
+	Transceiver: internal
+	Link detected: no (No cable)
+
+$ ethtool -m <if>       # the transceiver/module EEPROM - REFUSED on all four
+enp1s0f0np0      netlink error: Operation not permitted
+enP2p1s0f0np0    netlink error: Operation not permitted
+enp1s0f1np1      netlink error: Operation not permitted
+enP2p1s0f1np1    netlink error: Operation not permitted
+# 'netlink error: Operation not permitted' on every one. ethtool -m needs
+# CAP_NET_ADMIN. Not retried with sudo, so the DAC's vendor/PN/length are
+# not recorded here. What IS known without root: ethtool reports
+# 'Port: Direct Attach Copper' on both live interfaces, which confirms a DAC.
+
+############################################################
+# 6. sysfs, THE PLAIN NUMBERS
+############################################################
+
+$ cat /sys/class/net/<if>/{carrier,speed,mtu,operstate}
+iface            carrier  speed     mtu    operstate  address
+enp1s0f0np0      1        200000    1500   up         30:c5:99:3f:6a:d6
+enP2p1s0f0np0    1        200000    1500   up         30:c5:99:3f:6a:da
+enp1s0f1np1      0        -1        1500   down       30:c5:99:3f:6a:d7
+enP2p1s0f1np1    0        -1        1500   down       30:c5:99:3f:6a:db
+
+# speed 200000 = 200 Gb/s on both live interfaces. speed -1 on the two with
+# no cable is the kernel's 'unknown', not a reading.
+
+############################################################
+# 7. RDMA: THE ROCE DEVICES CAME BACK TOO
+############################################################
+
+$ ls /sys/class/infiniband/
+rocep1s0f0
+rocep1s0f1
+roceP2p1s0f0
+roceP2p1s0f1
+
+# This directory was EMPTY before the cable on both boxes.
+
+$ ibdev2netdev
+rocep1s0f0 port 1 ==> enp1s0f0np0 (Up)
+rocep1s0f1 port 1 ==> enp1s0f1np1 (Down)
+roceP2p1s0f0 port 1 ==> enP2p1s0f0np0 (Up)
+roceP2p1s0f1 port 1 ==> enP2p1s0f1np1 (Down)
+
+$ rdma link
+link rocep1s0f0/1 state ACTIVE physical_state LINK_UP netdev enp1s0f0np0 
+link rocep1s0f1/1 state DOWN physical_state DISABLED netdev enp1s0f1np1 
+link roceP2p1s0f0/1 state ACTIVE physical_state LINK_UP netdev enP2p1s0f0np0 
+link roceP2p1s0f1/1 state DOWN physical_state DISABLED netdev enP2p1s0f1np1 
+
+# The launch plan (section 6) says to map RDMA device to netdev with
+# ibdev2netdev and NOT to assume the launcher's 'rocep1s0f0'. As it happens
+# the name does match on this box, but the second NIC is roceP2p1s0f0, which
+# the launcher's placeholder does not mention at all.
+
+############################################################
+# 8. NetworkManager's VIEW
+############################################################
+
+$ nmcli dev status
+DEVICE          TYPE      STATE                   CONNECTION         
+wlP9s9          wifi      connected               Trogdor6G          
+enP7s7          ethernet  connected               Wired connection 3 
+docker0         bridge    connected (externally)  docker0            
+lo              loopback  connected (externally)  lo                 
+enP2p1s0f0np0   ethernet  disconnected            --                 
+enp1s0f0np0     ethernet  disconnected            --                 
+p2p-dev-wlP9s9  wifi-p2p  disconnected            --                 
+enP2p1s0f1np1   ethernet  unavailable             --                 
+enp1s0f1np1     ethernet  unavailable             --                 
+
+$ systemctl is-active systemd-networkd NetworkManager
+active
+active
+
+# NM sees both live fabric ports as 'disconnected' -- managed by NM, no
+# profile, no address. The two with no cable are 'unavailable' (no carrier).
+# BOTH DAEMONS ARE RUNNING. That is why the netplan file written beside this
+# one uses renderer: networkd -- netplan marks a networkd-rendered device
+# unmanaged by NM, so the two daemons cannot contend for these ports. See
+# bench/19/pair/netplan-gx10-1.yaml, and gx10-2's bench/17/pair/netplan-gx10-2.yaml
+# which fixes the convention.
+
+$ ls -la /etc/netplan/    (read-only listing; the files themselves are mode 600 root)
+total 44
+drwxr-xr-x   2 root root  4096 Sep  7 00:34 .
+drwxr-xr-x 176 root root 12288 Sep  4 16:27 ..
+-rw-------   1 root root   101 Sep 29  2025 00-installer-config.yaml
+-rw-------   1 root root   715 Sep 29  2025 90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml
+-rw-------   1 root root   654 Sep  3 21:03 90-NM-82a79774-42ac-4c79-a1e6-edd5483ef004.yaml
+-rw-------   1 root root  1109 Sep  3 20:05 90-NM-840fe686-c06b-444e-a715-c30933160368.yaml
+-rw-------   1 root root  1109 Sep 29  2025 90-NM-8d5e070b-9add-40de-aa90-c56bb32c1381.yaml
+-rw-------   1 root root  1109 Sep 29  2025 90-NM-a93a979d-6206-4007-8def-36dba55e74b2.yaml
+-rw-------   1 root root   631 Sep  7 00:34 90-NM-ca5b37b7-c3ee-3905-a1db-fdc5efcf4239.yaml
+
+$ cat /etc/netplan/00-installer-config.yaml       - REFUSED
+cat: /etc/netplan/00-installer-config.yaml: Permission denied
+$ netplan get renderer                            - REFUSED
+Command failed: Cannot open /etc/netplan/00-installer-config.yaml: Permission denied
+# Both refusals recorded verbatim. Not retried with sudo. The existing
+# 90-NM-*.yaml names show the box's Wi-Fi and wired profiles are
+# NetworkManager-rendered; the new file is 95- so it sorts after them and
+# touches none of them.
+
+############################################################
+# 9. WHAT THIS PROBE CONCLUDES
+############################################################
+#
+# 1. The cable is in and the link is up. Both virtual NICs of the populated
+#    QSFP cage negotiated 200000 Mb/s full duplex, 'Port: Direct Attach
+#    Copper', 'Link detected: yes', carrier 1, operstate up, RoCE ACTIVE.
+#    Timestamped 2026-09-07T23:20:15+00:00 in the journal.
+#
+# 2. BOTH virtual NICs appear, as the launch plan said they would:
+#    enp1s0f0np0 (0000:01:00.0) and enP2p1s0f0np0 (0002:01:00.0), on two
+#    separate PCIe domains, 32.0 GT/s x4 each. This is the '2 x PCIe x4, not
+#    one NIC' the plan's section 6 warns about, and it is why the netplan
+#    file configures two interfaces on two subnets for one cable.
+#
+# 3. Both root ports went suspended -> active. lspci -nn -d 15b3: went from
+#    empty to four functions. /sys/class/infiniband went from empty to four
+#    roce devices. The 'powered down for want of a cable' state that task 01
+#    and task 17 Part D.1 both recorded is over.
+#
+# 4. THE INSUFFICIENT-POWER LINE IS STILL THERE, and is still word for word
+#    what task 01 and task 17 recorded:
+#      mlx5_pcie_event:326:(pid ...): Detected insufficient power on the PCIe slot (27W).
+#    It fired again for all four functions at 23:20:08, AFTER 'Cable plugged'
+#    and SEVEN SECONDS BEFORE 'Link up' at 200 Gb/s. A new companion line
+#    appeared this time:
+#      mlx5_pcie_event:322:(pid ...): PCIe slot power capability was not advertised.
+#    Read together: the GB10's root complex does not advertise a slot power
+#    budget, so the firmware falls back to assuming 27 W and warns. It did
+#    not stop the link. The line is NOT evidence of a problem with this
+#    cable; it is the same benign warning both boxes have printed since
+#    before either had a cable at all. Recorded so nobody later reads it as
+#    a new fault.
+#
+# 5. The two ...f1np1 functions report 'Link detected: no (No cable)'.
+#    That is the second, empty QSFP cage, not a fault, and they are
+#    deliberately left out of the netplan file.
+#
+# 6. MTU is 1500 on all four today. The plan requires 9000 on both ends.
+#    maxmtu is 9978, so 9000 fits. Setting it is Ryan's sudo step.
+#
+# NOTHING WAS CONFIGURED BY THIS PROBE. No address, no MTU, no route, no
+# service touched, no sudo, nothing sent to gx10-2. The brain was untouched.
+#
+# End of probe. 2026-09-07T23:26:49+00:00

@@ -1709,6 +1709,474 @@ re-run when either exists is Part C exactly as it is**, four slots ABAB, and the
 two rows to compare are `commit → final` and `eos → first audio`; the brief
 already says so, and `run_arm.sh` takes the same four commands.
 
+## The cable (2026-09-07)
+
+Ryan plugged the 0.5 m 200G QSFP56 passive DAC between the two GX10s at
+**2026-09-07T23:20 UTC**, after everything above was measured. This section is
+the probe of `gx10-1`'s side and the netplan file written for it. **Nothing was
+configured, no service restarted, no sudo used, and nothing was sent to
+`gx10-2`.** Raw: `bench/19/pair/00-connectx7-probe-gx10-1.txt`, collected
+2026-09-07T23:24Z. It changes none of the numbers above, which were all taken on
+the Wi-Fi path before the cable existed.
+
+### What the probe found
+
+**The link is up at 200 Gb/s, and both virtual NICs came up.** The kernel's
+account, timestamped:
+
+```
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0000:01:00.0: Port module event: module 0, Cable plugged
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0: Port module event: module 0, Cable plugged
+2026-09-07T23:20:15+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0 enP2p1s0f0np0: Link up
+2026-09-07T23:20:15+00:00 gx10-1 kernel: mlx5_core 0000:01:00.0 enp1s0f0np0: Link up
+2026-09-07T23:20:15+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0 roceP2p1s0f0: Port: 1 Link ACTIVE
+2026-09-07T23:20:15+00:00 gx10-1 kernel: mlx5_core 0000:01:00.0 rocep1s0f0: Port: 1 Link ACTIVE
+```
+
+`journalctl -b` answered without sudo — this user is in group `adm`. The brief's
+fallback `dmesg -T` was **refused**, verbatim:
+
+```
+dmesg: read kernel buffer failed: Operation not permitted
+```
+
+(`/proc/sys/kernel/dmesg_restrict` is `1`.) The journal is the record used.
+
+| iface | PCI | ethtool speed | port | link detected | carrier | operstate | mtu | RDMA device |
+|---|---|---|---|---|---|---|---|---|
+| `enp1s0f0np0` | `0000:01:00.0` | **200000Mb/s**, 4 lanes, Full | Direct Attach Copper | **yes** | 1 | up | 1500 | `rocep1s0f0` ACTIVE |
+| `enP2p1s0f0np0` | `0002:01:00.0` | **200000Mb/s**, 4 lanes, Full | Direct Attach Copper | **yes** | 1 | up | 1500 | `roceP2p1s0f0` ACTIVE |
+| `enp1s0f1np1` | `0000:01:00.1` | Unknown! | Other | no (No cable) | 0 | down | 1500 | `rocep1s0f1` DOWN |
+| `enP2p1s0f1np1` | `0002:01:00.1` | Unknown! | Other | no (No cable) | 0 | down | 1500 | `roceP2p1s0f1` DOWN |
+
+**Both virtual NICs appear, exactly as the launch plan's section 6 said they
+would.** `enp1s0f0np0` and `enP2p1s0f0np0` are the one physical QSFP cage
+presenting as two NICs on two PCIe domains, `32.0 GT/s PCIe x4` each. The two
+`…f1np1` functions are the second, **empty** cage — "No cable" there is not a
+fault, and they are deliberately left out of the netplan file. `maxmtu` is 9978
+on all four, so MTU 9000 fits.
+
+**The before/after, against the two pre-cable baselines.** `lspci -nn -d 15b3:`
+returned nothing on `gx10-1` on 2026-09-04 (`bench/01/sysinfo-net.txt`) and on
+`gx10-2` on 2026-09-06 (results 17 Part D.1). It now returns four functions.
+`/sys/class/infiniband` was empty and now holds four `roce*` devices. And the
+two root ports have flipped:
+
+```
+$ cat /sys/bus/pci/devices/<root>/power/runtime_status
+0000:00:00.0 runtime_status=active control=auto
+0002:00:00.0 runtime_status=active control=auto
+```
+
+Both read `suspended` in both earlier probes. Runtime PM resumed them when the
+module was seated; nothing on this box was asked to do it. The parents were
+found with `readlink /sys/bus/pci/devices/<bdf>` — `0000:01:00.{0,1}` hang off
+`0000:00:00.0`, `0002:01:00.{0,1}` off `0002:00:00.0`.
+
+**The insufficient-power line is still there, and it is not a fault.** It fired
+again for all four functions at 23:20:08, *after* "Cable plugged" and *seven
+seconds before* "Link up" at 200 Gb/s, still word for word what task 01 and
+task 17 Part D.1 recorded:
+
+```
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0000:01:00.0: mlx5_pcie_event:326:(pid 3757727): Detected insufficient power on the PCIe slot (27W).
+```
+
+A companion line appeared this time that neither earlier probe had:
+
+```
+2026-09-07T23:20:08+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0: mlx5_pcie_event:322:(pid 3757782): PCIe slot power capability was not advertised.
+```
+
+Read together: the GB10's root complex does not advertise a slot power budget,
+so the firmware falls back to assuming 27 W and warns. It did not stop the link.
+Recorded here so nobody later reads it as a new fault brought on by the cable.
+
+**Refusals, verbatim.** `lspci -vv` ran unprivileged but elides the extended
+capability blocks — `Capabilities: <access denied>` on every function, so the
+negotiated PCIe link speed and width are not readable that way; the kernel's own
+`126.028 Gb/s available PCIe bandwidth (32.0 GT/s PCIe x4 link)` line is used
+instead. `ethtool -m <if>` was **refused on all four** with
+`netlink error: Operation not permitted`, so the DAC's vendor, part number and
+length are not recorded — what is known without root is `Port: Direct Attach
+Copper` on both live interfaces. The same `netlink error: Operation not
+permitted` also appears interleaved mid-output inside plain `ethtool <if>`, after
+which the settings lines still returned. `cat /etc/netplan/*` and
+`netplan get renderer` were refused with `Permission denied` (the files are mode
+600 root). None of these was retried with sudo.
+
+**NetworkManager's state, which decides the renderer.** `nmcli dev status`:
+
+```
+enP2p1s0f0np0   ethernet  disconnected            --
+enp1s0f0np0     ethernet  disconnected            --
+enP2p1s0f1np1   ethernet  unavailable             --
+enp1s0f1np1     ethernet  unavailable             --
+```
+
+NM is managing both live fabric ports with no profile and no address, and
+`systemctl is-active systemd-networkd NetworkManager` returns `active` for both.
+The plan requires netplan rather than `nmcli` because NM profiles on DGX OS live
+in `/run` and evaporate on reboot; **the plan's renderer for these two ports is
+`networkd`**, which is also what `gx10-2` used, because netplan marks a
+networkd-rendered device unmanaged by NM and the two daemons therefore cannot
+contend for the port. The box's Wi-Fi and wired profiles stay
+NetworkManager-rendered (`90-NM-*.yaml`) and are untouched.
+
+### The file
+
+The convention was fixed by `gx10-2`'s `bench/17/pair/netplan-gx10-2.yaml`: two
+`/30`s, `192.168.200.0/30` and `192.168.201.0/30`, MTU 9000, `renderer:
+networkd`, `optional: true`, DHCP and RA off, no gateway key, no nameservers.
+`gx10-2` takes `.2` on each and is already up at 200 Gb/s on both of its virtual
+NICs; **this box takes `.1`**. Its interface names were confirmed here, not
+assumed from `gx10-2` — they happen to match.
+
+The planning session then added one thing on 2026-09-07: Ryan has wired internet
+on `gx10-2`, which will masquerade, and wants this box's outbound traffic to go
+over the fabric. So the first fabric NIC also carries a default route via
+`192.168.200.2` at **metric 100**, against the Wi-Fi default's measured **600**
+(`default via 10.0.0.1 dev wlP9s9 proto dhcp src 10.0.0.44 metric 600`; the
+`Trogdor6G` profile's own `ipv4.route-metric` is `-1`, i.e. unset, so 600 is
+NetworkManager's Wi-Fi default). The nameserver is `10.0.0.1`, which is what
+`resolvectl status` shows the Wi-Fi link already using.
+
+`bench/19/pair/netplan-gx10-1.yaml`, verbatim:
+
+````
+# The pair fabric on gx10-1, per docs/tasks/drafts/pair-launch-plan.md section 6,
+# plus the outbound-over-the-fabric routing the planning session asked for on
+# 2026-09-07. Companion note: bench/19/pair/routing-gx10-1.md.
+#
+# This is gx10-1's half of the convention gx10-2 fixed in
+# bench/17/pair/netplan-gx10-2.yaml. Same two subnets, same MTU, same renderer;
+# this box takes .1 on each, gx10-2 takes .2.
+#
+# NOT APPLIED BY THE WORKER. This is Ryan's sudo step. To apply:
+#
+#   sudo install -m 600 -o root -g root \
+#     /home/ryan/Repos/Hexapod/bench/19/pair/netplan-gx10-1.yaml \
+#     /etc/netplan/95-hexapod-pair.yaml
+#   sudo netplan try          # 120 s auto-revert if anything goes wrong
+#   sudo netplan apply        # once `try` is accepted
+#
+# WHY TWO INTERFACES FOR ONE CABLE. The GB10's single QSFP cage presents as two
+# virtual NICs on two PCIe domains (2 x PCIe x4), not one. Both saw the cable go
+# in at 2026-09-07T23:20:15+00:00 and both came up at 200000 Mb/s. Named as
+# found on THIS box by bench/19/pair/00-connectx7-probe-gx10-1.txt -- the names
+# happen to match gx10-2's, but they were confirmed here, not assumed:
+#
+#   enp1s0f0np0    0000:01:00.0  30:c5:99:3f:6a:d6  Link up, 200000Mb/s, DAC
+#   enP2p1s0f0np0  0002:01:00.0  30:c5:99:3f:6a:da  Link up, 200000Mb/s, DAC
+#
+# The plan's reason for configuring both: ~98 Gb/s with one, 161 Gb/s (+64%
+# busbw) with both listed and NCCL_IB_MERGE_NICS=1. They must be on SEPARATE
+# subnets, which is what the two /30s below are.
+#
+# Their RDMA devices, for the launcher's NCCL_IB_HCA (ibdev2netdev, this box):
+#   rocep1s0f0    port 1 ==> enp1s0f0np0    (Up, ACTIVE)
+#   roceP2p1s0f0  port 1 ==> enP2p1s0f0np0  (Up, ACTIVE)
+# The plan's section 6 says not to assume the launcher's placeholder; the second
+# device is roceP2p1s0f0, which that placeholder does not name at all.
+#
+# The other two functions (enp1s0f1np1, enP2p1s0f1np1 -- module 1) report
+# "Link detected: no (No cable)": that is the second, empty QSFP cage. They are
+# deliberately not configured here.
+#
+# WHY renderer: networkd. The plan's requirement is that this survive a reboot,
+# which is why it is a netplan drop-in and not `nmcli` (whose profiles live in
+# /run). networkd is chosen over NetworkManager for these two because the fabric
+# is static point-to-point with no roaming or carrier-based reordering, and
+# because netplan tells NM not to manage a device it renders with networkd, so
+# the two daemons do not contend. That matters on this box today: `nmcli dev
+# status` currently lists BOTH fabric ports as "disconnected", i.e. NM is
+# managing them with no profile, and both NetworkManager and systemd-networkd
+# are active. Rendering with networkd is what takes them off NM's hands. The
+# box's Wi-Fi and wired profiles are NetworkManager-rendered (90-NM-*.yaml) and
+# are untouched by this file, which sorts after them at 95-.
+#
+# WHY /30. Two usable addresses is exactly what a point-to-point link needs, and
+# 192.168.200/201 cannot collide with the house LAN on 10.0.0.0/24, nor with the
+# robot's head link on 192.168.88.0/24 (enP7s7, this box is 192.168.88.1).
+#
+# MTU 9000 on BOTH ends, per the plan: a firmware capsule reboot has been seen
+# resetting one side to 1500, which surfaces as IBV_WC_RETRY_EXC_ERR(12) on
+# large transfers rather than as an MTU error. Re-check after every reboot.
+# Both interfaces are at mtu 1500 today and report maxmtu 9978, so 9000 fits.
+#
+# `optional: true` so a missing cable never delays boot. This box holds the
+# brain, Tier A and the robot's head link and must not wait on the fabric.
+#
+# ---------------------------------------------------------------------------
+# THE DEFAULT ROUTE, added 2026-09-07 at the planning session's request.
+#
+# Ryan has wired internet on gx10-2, which will masquerade for this box, and
+# wants this box's outbound traffic to go over the fabric. So the FIRST fabric
+# NIC carries a default route via gx10-2's fabric address, at metric 100.
+#
+# WHY metric 100. Measured on this box before the change:
+#   $ ip route show default
+#   default via 10.0.0.1 dev wlP9s9 proto dhcp src 10.0.0.44 metric 600
+# The Wi-Fi default sits at 600 (NetworkManager's default for Wi-Fi; the profile
+# itself has ipv4.route-metric -1, i.e. unset). 100 is lower, so the fabric wins
+# while it is present, and the Wi-Fi default STAYS IN THE TABLE at 600 as the
+# route that remains if this file's route ever goes away. The Wi-Fi profile is
+# not edited by this file at all.
+#
+# WHAT THIS DOES NOT MOVE, because a more specific route always beats a default:
+#   * the robot's head link  -- 192.168.88.0/24 dev enP7s7 metric 100 (two live
+#     sockets to the Pi at 192.168.88.2 right now, ports 18792 and 18800)
+#   * the house LAN          -- 10.0.0.0/24 dev wlP9s9 metric 600, which is how
+#     the speech engines on gx10-2 (10.0.0.46) are reached, and how the LAN
+#     reaches this box inbound at 10.0.0.44 for console and SSH
+# Only traffic with no more specific route -- i.e. the internet -- moves.
+#
+# NAMESERVERS. The Wi-Fi link's DHCP hands out 10.0.0.1 (the house router, which
+# is also its resolver) plus two IPv6 servers:
+#   $ resolvectl status  ->  Link 7 (wlP9s9)
+#     DNS Servers: 10.0.0.1 2001:568:ff09:10c::68 2001:568:ff09:10b::124
+# 10.0.0.1 is set below because it is the resolver this box already uses and it
+# stays reachable either way: it is on 10.0.0.0/24, which has its own link route
+# via Wi-Fi, so DNS does not actually traverse the fabric and does not break if
+# gx10-2's masquerade is down. If gx10-2's wired uplink turns out NOT to be on
+# the same house LAN -- so that 10.0.0.1 is not the right resolver for the path
+# the traffic now takes -- swap the line below for a public resolver:
+#
+#     nameservers: {addresses: [1.1.1.1, 9.9.9.9]}
+#
+# ---------------------------------------------------------------------------
+
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    enp1s0f0np0:
+      addresses: [192.168.200.1/30]
+      mtu: 9000
+      dhcp4: false
+      dhcp6: false
+      accept-ra: false
+      optional: true
+      routes:
+        - to: default
+          via: 192.168.200.2
+          metric: 100
+      nameservers:
+        addresses: [10.0.0.1]
+    enP2p1s0f0np0:
+      addresses: [192.168.201.1/30]
+      mtu: 9000
+      dhcp4: false
+      dhcp6: false
+      accept-ra: false
+      optional: true
+
+# The second fabric NIC gets NO route and NO nameservers on purpose. It exists
+# so NCCL can merge two HCAs (NCCL_IB_MERGE_NICS=1); it is not a second path to
+# the internet, and a second default route would only split traffic.
+#
+# gx10-2 holds .2 on the same two subnets (bench/17/pair/netplan-gx10-2.yaml,
+# already up at 200 Gb/s on both of its virtual NICs):
+#   enp1s0f0np0    192.168.200.2/30
+#   enP2p1s0f0np0  192.168.201.2/30
+#
+# After `sudo netplan apply` on BOTH boxes, from this box:
+#
+#   ping -c 5 192.168.200.2
+#
+# There is no gateway4/gateway6 key: the `routes:` block above is the modern
+# spelling and is the only default route this file adds. No nameservers on the
+# second NIC. The robot's head link on enP7s7 and the Wi-Fi profile are not
+# touched by this file.
+````
+
+And the companion note `bench/19/pair/routing-gx10-1.md`, verbatim:
+
+````
+# Outbound over the fabric: what `95-hexapod-pair.yaml` changes on gx10-1
+
+Written 2026-09-07 by the `gx10-1` worker session. **Nothing here has been
+applied.** The file this note describes is `bench/19/pair/netplan-gx10-1.yaml`,
+a file in the repo only; it has not been copied under `/etc`, and `netplan` has
+not been run. Every "before" number below was read from this box read-only, no
+sudo. Probe: `bench/19/pair/00-connectx7-probe-gx10-1.txt`.
+
+## The state before
+
+```
+$ ip route show
+default via 10.0.0.1 dev wlP9s9 proto dhcp src 10.0.0.44 metric 600
+10.0.0.0/24 dev wlP9s9 proto kernel scope link src 10.0.0.44 metric 600
+172.17.0.0/16 dev docker0 proto kernel scope link src 172.17.0.1 linkdown
+192.168.88.0/24 dev enP7s7 proto kernel scope link src 192.168.88.1 metric 100
+```
+
+```
+$ nmcli -f ipv4.route-metric,ipv4.dns,IP4.DNS connection show Trogdor6G
+ipv4.route-metric:                      -1
+ipv4.dns:                               --
+IP4.DNS[1]:                             10.0.0.1
+```
+
+`ipv4.route-metric: -1` means the profile does not set one, so NetworkManager
+uses its Wi-Fi default and the route lands at **600**. `resolvectl status` shows
+the same link also holds two IPv6 resolvers from DHCP
+(`2001:568:ff09:10c::68`, `2001:568:ff09:10b::124`).
+
+The two fabric NICs are up at 200 Gb/s with no address and no route.
+
+## What changes
+
+One thing: **a default route on the first fabric NIC**, plus a nameserver on the
+same NIC.
+
+```
+default via 192.168.200.2 dev enp1s0f0np0 proto static metric 100
+```
+
+Outbound traffic that has no more specific route — the internet — leaves over
+the 200G DAC to `gx10-2`, which masquerades it onto its wired uplink. Metric
+**100** beats the Wi-Fi default's 600, so the fabric wins while it is there.
+
+### What does **not** change
+
+| | why |
+|---|---|
+| **The robot's head link** `192.168.88.0/24 dev enP7s7` | a /24 link route beats a default route regardless of metric. Both live sockets to the Pi (`192.168.88.1:18792` and `:18800` to `192.168.88.2`) keep the same path. `enP7s7`'s NetworkManager profile is not edited. |
+| **The house LAN** `10.0.0.0/24 dev wlP9s9` | same reason. This is how the speech engines on `gx10-2` at `10.0.0.46` are reached, and how the LAN reaches this box inbound at `10.0.0.44` for console and SSH. Unchanged in both directions. |
+| **The Wi-Fi profile** `Trogdor6G` | not touched. Its default route stays in the table at metric 600, below the fabric's 100. |
+| **The second fabric NIC** `enP2p1s0f0np0` | address and MTU only. No route, no nameservers. It exists so NCCL can merge two HCAs, not as a second path out. |
+| **DNS in practice** | `10.0.0.1` is on `10.0.0.0/24`, which has its own link route via Wi-Fi. So resolver traffic does **not** traverse the fabric and does not break if `gx10-2`'s masquerade is off. |
+
+### Why `10.0.0.1` as the nameserver
+
+It is the resolver this box already uses (`resolvectl status`, Link 7 `wlP9s9`,
+`DNS Servers: 10.0.0.1 …`), it is the house router, and — per the row above — it
+stays reachable directly over Wi-Fi rather than through `gx10-2`. **If `gx10-2`'s
+wired uplink turns out not to be on the same house LAN**, so that `10.0.0.1` is
+not the right resolver for the path the traffic now takes, swap the line in the
+yaml for a public resolver:
+
+```yaml
+      nameservers:
+        addresses: [1.1.1.1, 9.9.9.9]
+```
+
+That is the fallback line, and it is the one to use if name resolution is the
+thing that breaks after apply.
+
+## The check after apply
+
+Ryan runs these on this box once `sudo netplan apply` has run on **both** boxes.
+
+```
+ping -c 5 192.168.200.2
+ip route get 1.1.1.1
+curl -sI https://example.com
+ss -tn | grep 192.168.88.1
+ip route show default
+```
+
+Expected:
+
+1. `ping -c 5 192.168.200.2` — 5 replies from `gx10-2` over the fabric.
+2. `ip route get 1.1.1.1` — names `dev enp1s0f0np0` and `via 192.168.200.2`,
+   with `src 192.168.200.1`. If it still names `wlP9s9`, the route did not take.
+3. `curl -sI https://example.com` — an HTTP status line. This is the one that
+   tests `gx10-2`'s masquerade, not just the route. A route with no masquerade
+   behind it gives a hang or a timeout here while step 2 still looks right.
+4. `ss -tn | grep 192.168.88.1` — still **two** established sockets to
+   `192.168.88.2` (ports 18792 and 18800). The robot's head link is untouched.
+5. `ip route show default` — **two** default routes: the fabric at metric 100 and
+   Wi-Fi `via 10.0.0.1 dev wlP9s9 … metric 600` still present.
+
+Also worth one look, since the plan makes a point of it:
+`cat /sys/class/net/enp1s0f0np0/mtu` and the same for `enP2p1s0f0np0` should
+both read **9000**, on both boxes, and should be re-checked after every reboot —
+a firmware capsule reboot has been seen resetting one side to 1500, and that
+surfaces as `IBV_WC_RETRY_EXC_ERR(12)` on large transfers, not as an MTU error.
+
+## The honest caveat about the fallback
+
+The Wi-Fi default staying at metric 600 protects against the fabric route
+**going away** — cable out, link down, or the file removed. It does **not**
+protect against `gx10-2` being powered off, hung, or simply not masquerading
+while the DAC still shows carrier: in that case the metric-100 route is still in
+the table, still preferred, and outbound traffic blackholes. The symptom is
+step 3 failing while steps 1 and 2 look fine, or step 1 failing too. The revert
+below is the fix, and it needs a hand on this box.
+
+Inbound is not affected by any of that: the LAN still reaches `10.0.0.44` and
+the Pi still reaches `192.168.88.1`, so a console or SSH session from the LAN
+survives a dead fabric and can be used to run the revert.
+
+## The revert
+
+Any one of these, all Ryan's sudo:
+
+```
+sudo rm /etc/netplan/95-hexapod-pair.yaml && sudo netplan apply
+```
+
+removes the addresses and the route together — back to exactly the "before"
+table above.
+
+To keep the fabric addresses but stop using it for outbound, delete the
+`routes:` and `nameservers:` blocks from `/etc/netplan/95-hexapod-pair.yaml` and
+`sudo netplan apply`. To keep the route but demote it below Wi-Fi, change its
+`metric: 100` to a number above 600 (e.g. `metric: 700`) and apply.
+
+`sudo netplan try` gives a 120 s auto-revert and is worth using for the first
+apply, precisely because a wrong default route is the kind of change that can
+cut the session making it.
+
+## Applying is Ryan's sudo step
+
+```
+sudo install -m 600 -o root -g root \
+  /home/ryan/Repos/Hexapod/bench/19/pair/netplan-gx10-1.yaml \
+  /etc/netplan/95-hexapod-pair.yaml
+sudo netplan try
+sudo netplan apply
+```
+
+Nothing on this box was configured by the session that wrote this.
+````
+
+### The commands Ryan runs
+
+Installing and applying it is **Ryan's sudo step**; nothing was configured by
+this session.
+
+```
+sudo install -m 600 -o root -g root /home/ryan/Repos/Hexapod/bench/19/pair/netplan-gx10-1.yaml /etc/netplan/95-hexapod-pair.yaml
+sudo netplan try
+sudo netplan apply
+```
+
+Then, after `sudo netplan apply` has run on **both** boxes, the one-line check
+from this box:
+
+```
+ping -c 5 192.168.200.2
+```
+
+`192.168.200.2` is `gx10-2`'s address on the first subnet. `sudo netplan try` is
+worth using for the first apply because it auto-reverts after 120 s, and a wrong
+default route is exactly the kind of change that can cut the session making it.
+
+### What this does not change
+
+None of Part A through Part E moves. Those runs were all on the Wi-Fi path and
+stay as measured; the section above already predicts what a better path would
+buy (only the ~20 ms hop, and variance rather than median). Re-running Part C on
+the fabric is the brief's own follow-up, not this section. The pair launch
+itself is still blocked on the other preconditions in
+`docs/tasks/drafts/pair-launch-plan.md` section 4 — chiefly that `gx10-2` cannot
+hold a pair rank and the speech engines at the same time, which is a scheduling
+decision for the planning session. **Applying the netplan file is Ryan's sudo
+step; nothing was configured.**
+
 ## Acceptance
 
 | criterion | state | evidence |
