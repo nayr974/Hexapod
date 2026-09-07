@@ -1,0 +1,7 @@
+# task 19 Part C samplers for B2-remote, started 2026-09-07T13:28:17Z; each is stopped by the PID here
+gpu_sample.sh    pid 3150215   -> gpu-arm.csv
+tier_sample.sh   pid 3150216   -> tiers.csv
+tier A /metrics  http://127.0.0.1:8000/metrics
+tier B /metrics  http://10.0.0.46:8004/metrics
+(run_turns.sh starts two more of its own, gpu.csv and vllm-metrics.csv,
+ and stops those by their own PIDs in gpu.pid.txt / metrics.pid.txt.)
