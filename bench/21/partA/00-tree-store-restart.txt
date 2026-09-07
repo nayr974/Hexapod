@@ -1,0 +1,31 @@
+# task 21 Part A: the tree on the box  2026-09-07T14:36:09Z
+HEAD fd4b024; brain on the remote arm (MainPID 3288998)
+$ live store copy + sha256 (before the restart)
+/home/ryan/bench-archive/21/hexapod-before-0009.sqlite 23310336 a8bd975fa764f77afc1fee46445b2c9b47dc3240269003553030f183f11ad3e8
+schema_migrations top: (8, 'ledger_faculty_sources', '2026-09-07T05:05:35.094Z')
+turns rows: 2890 | ledger rows: 16086
+fts probe 'hexapod' turns_fts: 46
+$ make lint + make test on the merged tree (once, alone) 14:36:09Z
+All checks passed!
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2783 passed, 1 skipped, 1 xfailed, 160 warnings in 79.57s (0:01:19)
+$ import check + restart 14:37:29Z
+import ok
+health after 2x2s: ok 14:37:32Z
+MainPID=3294925
+ActiveEnterTimestamp=Mon 2026-09-07 14:37:30 UTC
+78558:2026-09-07 11:59:38,104 INFO    brain.app: store: /home/ryan/.local/share/hexapod/hexapod.db (schema version 8)
+80405:2026-09-07 12:44:33,222 INFO    brain.app: store: /home/ryan/.local/share/hexapod/hexapod.db (schema version 8)
+82506:2026-09-07 13:28:05,545 INFO    brain.app: store: /home/ryan/.local/share/hexapod/hexapod.db (schema version 8)
+84364:2026-09-07 14:12:02,229 INFO    brain.app: store: /home/ryan/.local/share/hexapod/hexapod.db (schema version 8)
+84792:2026-09-07 14:13:58,684 INFO    brain.app: store: /home/ryan/.local/share/hexapod/hexapod.db (schema version 8)
+85689:2026-09-07 14:37:30,417 INFO    brain.app: store: /home/ryan/.local/share/hexapod/hexapod.db (schema version 10)
+$ after:
+schema_migrations top: (10, 'source_proposal_run', '2026-09-07T14:37:30.385Z')
+turns rows: 2890 | ledger rows: 16088
+fts probe 'hexapod' turns_fts: 46
+turns columns: ['speaker', 'speaker_epoch', 'source', 'run_id', 'speech_outcome', 'spoken_ms', 'chunks', 'source_proposal_run']
+schema 10
+weekly/nightly: {"window": "01:45-04:45", "target_date": "2026-09-06", "next_window": "2026-09-08T01:45:00-07:00"}
+prefix_warm {'ok': True, 'cached_tokens': 18816, 'ms': 1026}
+robot sockets: 2
