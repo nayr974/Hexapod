@@ -19,3 +19,24 @@ peer address at all, so STT's count of lines "naming gx10-1" is always 0 and
 that is a property of the engine's logging, not of the traffic. Its per-session
 `[asr] mode=streaming ...` line is the evidence a session opened. Counting STT
 per peer needs the socket, not the log.
+
+## Extended windows
+
+Window 2 was extended twice while it was running. A live logger's end time is in
+its argv and cannot be changed, and killing it would have truncated the files and
+lost the window so far — so each extension is a **fresh sampler pair writing to a
+subdirectory**, armed before the previous pair stopped so there is no gap.
+
+`merge_segments.sh <window-dir>` folds them into `merged-*` files, which are the
+ones to read; the segment directories stay as the raw record.
+
+Two things it gets right that are easy to get wrong, and one was got wrong first:
+
+- **Dedupe on the whole line, not on the timestamp.** Each extension's socket
+  sampler takes no start time and begins the moment it is armed, so it overlaps
+  the segment before it; those rows are byte-identical. `sort -u -k1,1` compares
+  only the key field, and in the first run it collapsed `procs.tsv`'s four rows
+  per sample (one per process) into one. `sort -u` on the whole line is correct
+  for all four TSVs.
+- **The engine logs concatenate without deduping.** Each segment's extract is
+  already exactly its own span, by byte offset, so there is nothing to overlap.

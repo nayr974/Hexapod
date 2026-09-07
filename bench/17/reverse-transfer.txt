@@ -38,3 +38,26 @@ loopback refused: curl: (7) Failed to connect to 127.0.0.1 port 8099 after 0 ms:
 # a pid is a runtime artefact of one process on one boot, meaningless to any
 # other reader and stale the moment the server stops. It is in .gitignore for
 # that reason. The pid is recorded here too, in the one place it has context.
+
+# --- the pulls, from the server's own log ---
+# gx10-1 (10.0.0.44) fetched it at 2026-09-07 12:45Z: one HEAD then three GETs,
+# all 200. The throughput and the hash checks are gx10-1's to record (it
+# reports 404 Mbit/s on the reverse direction, hash matched each time); this
+# box only served the bytes.
+    10.0.0.44 - - [07/Sep/2026 05:45:43] "HEAD /xfer-10mb.bin HTTP/1.1" 200 -
+    10.0.0.44 - - [07/Sep/2026 05:45:47] "GET /xfer-10mb.bin HTTP/1.1" 200 -
+    10.0.0.44 - - [07/Sep/2026 05:45:47] "GET /xfer-10mb.bin HTTP/1.1" 200 -
+    10.0.0.44 - - [07/Sep/2026 05:45:48] "GET /xfer-10mb.bin HTTP/1.1" 200 -
+
+# The 10.0.0.46 rows are this box verifying its own server before announcing
+# it: one GET that round-tripped the hash, and one PUT that was refused 501.
+    10.0.0.46 - - [07/Sep/2026 03:53:05] "GET /xfer-10mb.bin HTTP/1.1" 200 -
+    10.0.0.46 - - [07/Sep/2026 03:53:05] code 501, message Unsupported method ('PUT')
+    10.0.0.46 - - [07/Sep/2026 03:53:05] "PUT /x HTTP/1.1" 501 -
+
+# That closes task 17 Part A.2's reverse direction, which Part A recorded as
+# NOT measured because gx10-1's console mount is GET-only and stops reading a
+# POST body at 64 KiB. The clean form was always gx10-1 pulling from here.
+
+# server stopped by pid at 2026-09-07T13:27:48Z:
+#     kill 239975  -> stopped

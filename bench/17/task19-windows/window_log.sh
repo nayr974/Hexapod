@@ -57,9 +57,13 @@ rm -f "$OUT/.offsets"
   echo
   echo "## requests seen, by peer"
   for u in tier-b-vllm tts-qwen3-vc stt-nemo-speech; do
-    n44=$(grep -c "10\.0\.0\.44" "$OUT/$u.window.log" 2>/dev/null || echo 0)
-    tot=$(grep -c . "$OUT/$u.window.log" 2>/dev/null || echo 0)
-    echo "  $u: $tot lines, $n44 from gx10-1 (10.0.0.44)"
+    # `grep -c` PRINTS 0 and EXITS 1 when nothing matches, so a `|| echo 0`
+    # here appends a second zero to grep's own and the line reads "0\n0".
+    # Window 1's first summary did exactly that. `|| true` swallows the exit
+    # status without adding output.
+    n44=$(grep -c "10\.0\.0\.44" "$OUT/$u.window.log" 2>/dev/null || true)
+    tot=$(grep -c . "$OUT/$u.window.log" 2>/dev/null || true)
+    printf "  %-16s %5s lines, %5s naming gx10-1 (10.0.0.44)\n" "$u:" "${tot:-0}" "${n44:-0}"
   done
   echo
   echo "## GPU over the window"
