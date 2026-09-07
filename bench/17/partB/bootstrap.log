@@ -1,0 +1,131 @@
+# Task 17 Part B.1 bootstrap log
+# host: gx10-2
+# NOTE: this box has NO wired LAN today (enP7s7 no carrier); every download
+#       below came over Wi-Fi wlP9s9 (10.0.0.46, SSID Trogdor5G).
+# started: 2026-09-06T23:44:51-07:00
+
+===== $ uv install =====
+2026-09-06T23:44:51-07:00
+downloading uv 0.12.10 aarch64-unknown-linux-gnu
+installing to /home/ryan/.local/bin
+  uv
+  uvx
+everything's installed!
+2026-09-06T23:44:52-07:00
+
+===== $ uv python install 3.12 =====
+2026-09-06T23:45:02-07:00
+Downloading cpython-3.12.14-linux-aarch64-gnu (download) (27.8MiB)
+ Downloaded cpython-3.12.14-linux-aarch64-gnu (download)
+Installed Python 3.12.14 in 1.38s
+ + cpython-3.12.14-linux-aarch64-gnu (python3.12)
+2026-09-06T23:45:03-07:00
+--- resolved interpreter ---
+/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/bin/python3.12
+
+===== $ uv venv --python 3.12 /home/ryan/venvs/vllm =====
+2026-09-06T23:45:03-07:00
+Using CPython 3.12.14
+Creating virtual environment at: /home/ryan/venvs/vllm
+Activate with: source /home/ryan/venvs/vllm/bin/activate
+2026-09-06T23:45:03-07:00
+--- Python.h present? (failure 1 from task 01) ---
+/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/include/python3.12/Python.h
+/home/ryan/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/include/python3.12/Python.h
+--- venv python version ---
+Python 3.12.14
+
+===== $ uv pip install vllm==0.28.0 =====
+2026-09-06T23:45:10-07:00
+ + tilelang==0.1.12
+ + tokenizers==0.23.2
+ + tokenspeed-mla==0.1.8
+ + tokenspeed-triton==3.8.10.post20260906
+ + torch==2.13.0
+ + torch-c-dlpack-ext==0.1.5
+ + torchaudio==2.11.0
+ + torchcodec==0.16.0
+ + torchvision==0.28.0
+ + tqdm==4.70.0
+ + transformers==5.16.1
+ + triton==3.7.1
+ + truststore==0.10.4
+ + typer==0.27.2
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.4
+ + urllib3==2.7.0
+ + uvicorn==0.52.4
+ + uvloop==0.22.1
+ + vllm==0.28.0
+ + watchfiles==1.2.0
+ + websockets==17.1
+ + xgrammar==0.2.3
+ + yarl==1.24.5
+ + z3-solver==4.15.4.0
+exit=0
+2026-09-06T23:47:38-07:00
+
+===== $ venv verification =====
+2026-09-06T23:48:00-07:00
+python            3.12.14
+torch             2.13.0+cu130
+torch.version.cuda 13.0
+cuda available    True
+device name       NVIDIA GB10
+capability        (12, 1)
+transformers      5.16.1
+--- vllm version ---
+0.28.0
+--- ninja on PATH (task 01 failure 3) ---
+/home/ryan/venvs/vllm/bin/ninja
+1.13.2.git.kitware.jobserver-pipe-1
+--- nvcc on PATH ---
+/usr/local/cuda/bin/nvcc
+
+===== NeMo-Speech.cpp v0.1.0 (task 04's fetch) =====
+# interface: Wi-Fi wlP9s9 10.0.0.46 (enP7s7 has no carrier)
+$ curl -fL --retry 3 -o ~/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13.tar.gz https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.1.0/nemo-speech-0.1.0-linux-aarch64-cuda13.tar.gz
+2026-09-06T23:48:25-07:00
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+ 30 66.2M   30 20.0M    0     0  13.9M      0  0:00:04  0:00:01  0:00:03 13.9M 68 66.2M   68 45.2M    0     0  19.2M      0  0:00:03  0:00:02  0:00:01 27.6M100 66.2M  100 66.2M    0     0  20.6M      0  0:00:03  0:00:03 --:--:-- 26.1M
+curl wall: 3.20 s
+2026-09-06T23:48:28-07:00
+--- size + sha256 (task 04 recorded 69485227 B / 53215f745c3bb3381012c5240fd2c5c063f9a38ab5edd09ad55d05bf967f9bc3) ---
+69485227
+53215f745c3bb3381012c5240fd2c5c063f9a38ab5edd09ad55d05bf967f9bc3  /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13.tar.gz
+
+===== extract + version =====
+2026-09-06T23:48:37-07:00
+extract wall: 0.37 s
+2026-09-06T23:48:38-07:00
+nemo-speech-0.1.0-linux-aarch64-cuda13
+--- nemo-speech --version ---
+nemo-speech 0.1.0
+
+===== nemo-speech pull (the two models models.lock requires) =====
+# interface: Wi-Fi wlP9s9 10.0.0.46
+--- $ nemo-speech pull nvidia/nemotron-speech-streaming-en-0.6b --quant q8_0 ---
+2026-09-06T23:48:45-07:00
+nemo-speech pull: pull requires one indexed Hugging Face repository
+2026-09-06T23:48:45-07:00
+--- $ nemo-speech pull nvidia/parakeet-tdt-0.6b-v3 --quant q8_0 ---
+2026-09-06T23:48:45-07:00
+nemo-speech pull: pull requires one indexed Hugging Face repository
+2026-09-06T23:48:45-07:00
+--- correction: pull takes the model-index alias, not the HF repo path ---
+--- $ nemo-speech pull nemotron-en ---
+2026-09-06T23:49:00-07:00
+[model] downloading nvidia/nemotron-speech-streaming-en-0.6b@ebe59e5a8171 (asr, 667.5 MiB)
+[model] license: NVIDIA Open Model License — https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b
+[model] verifying size and SHA-256...
+[model] ready: /home/ryan/build/nemo-speech/models/nvidia/nemotron-speech-streaming-en-0.6b/ebe59e5a817142986528bbbee5dba8db7b38ed50/nemotron-speech-streaming-en-0.6b.q8_0.gguf
+nvidia/nemotron-speech-streaming-en-0.6b	asr	/home/ryan/build/nemo-speech/models/nvidia/nemotron-speech-streaming-en-0.6b/ebe59e5a817142986528bbbee5dba8db7b38ed50/nemotron-speech-streaming-en-0.6b.q8_0.gguf
+2026-09-06T23:51:32-07:00
+--- $ nemo-speech pull parakeet-tdt ---
+2026-09-06T23:51:32-07:00
+[model] downloading nvidia/parakeet-tdt-0.6b-v3@541d1f99c6b0 (asr, 680.9 MiB)
+[model] license: CC-BY-4.0 — https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+[model] verifying size and SHA-256...
+[model] ready: /home/ryan/build/nemo-speech/models/nvidia/parakeet-tdt-0.6b-v3/541d1f99c6b0c3cd0b11a95167540bb8edefd82b/parakeet-tdt-0.6b-v3.q8_0.gguf
+nvidia/parakeet-tdt-0.6b-v3	asr	/home/ryan/build/nemo-speech/models/nvidia/parakeet-tdt-0.6b-v3/541d1f99c6b0c3cd0b11a95167540bb8edefd82b/parakeet-tdt-0.6b-v3.q8_0.gguf
+2026-09-06T23:59:34-07:00

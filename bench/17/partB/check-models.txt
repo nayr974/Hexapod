@@ -1,0 +1,14 @@
+=== check-models --full --label stt- (gx10-2 lock) ===
+2026-09-07T00:00:01-07:00
+check-models: 20/20 files OK (size + sha256), 1.40 GiB, 0.79 s, lock=deploy/gx10-2/models.lock, label=stt-*
+
+=== check-models --full --label vad- ===
+check-models: 1/1 files OK (size + sha256), 0.00 GiB, 0.01 s, lock=deploy/gx10-2/models.lock, label=vad-*
+
+=== check-models --full --label tts-config ===
+check-models: 3/3 files OK (size + sha256), 0.00 GiB, 0.01 s, lock=deploy/gx10-2/models.lock, label=tts-config*
+=== check-models --full, ALL labels, gx10-2 lock ===
+2026-09-07T00:06:49-07:00
+check-models: 76/76 files OK (size + sha256), 36.93 GiB, 18.14 s, lock=deploy/gx10-2/models.lock
+wall: 18.14 s
+2026-09-07T00:07:07-07:00

@@ -1,0 +1,78 @@
+===== Part B.3: faster-qwen3-tts packaging repo (same commit as gx10-1) =====
+2026-09-06T23:53:54-07:00
+Cloning into '/home/ryan/build/dgx-spark-faster-qwen3-tts'...
+Turn off this advice by setting config variable advice.detachedHead to false
+
+HEAD is now at 4eafdc3 docs: add agent instructions (CLAUDE.md)
+--- HEAD (models.md pins 4eafdc338bc4b5f9115d87edddc79060862bf5ef) ---
+4eafdc338bc4b5f9115d87edddc79060862bf5ef
+2026-09-06T23:53:55-07:00
+
+===== Part B.3: docker build faster-qwen3-tts-dgx-spark:local-u026 =====
+# same packaging commit 4eafdc338bc4b5f9115d87edddc79060862bf5ef and the same
+# --build-arg FASTER_QWEN3_TTS_REF=0.2.6 that deploy/models.md records for gx10-1.
+# The --build-arg is NOT optional: on the repo default (main) the image builds
+# and dies 4 s into boot (models.md, bench/06/engines/qwen3_tts_fq2/BUILD.md 3.2).
+# No sg docker wrapper here: ryan is in the docker group natively on this box.
+2026-09-07T00:07:19-07:00
+#15 4.035 Downloading flask-3.1.3-py3-none-any.whl (103 kB)
+#15 4.049 Downloading blinker-1.9.0-py3-none-any.whl (8.5 kB)
+#15 4.060 Downloading itsdangerous-2.2.0-py3-none-any.whl (16 kB)
+#15 4.071 Downloading werkzeug-3.1.8-py3-none-any.whl (226 kB)
+#15 4.087 Downloading qwen_omni_utils-0.0.9-py3-none-any.whl (9.7 kB)
+#15 4.099 Downloading av-18.1.0-cp311-abi3-manylinux_2_28_aarch64.whl (33.6 MB)
+#15 4.512    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 33.6/33.6 MB 81.7 MB/s  0:00:00
+#15 4.612 Installing collected packages: werkzeug, itsdangerous, cython, blinker, av, flask, DyNet38, soynlp, nagisa, transformers, qwen-omni-utils, qwen-asr
+#15 5.607   Attempting uninstall: transformers
+#15 5.609     Found existing installation: transformers 4.57.3
+#15 5.689     Uninstalling transformers-4.57.3:
+#15 6.454       Successfully uninstalled transformers-4.57.3
+#15 9.716 
+#15 9.716 ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.
+#15 9.716 qwen-tts 0.1.1 requires transformers==4.57.3, but you have transformers 4.57.6 which is incompatible.
+#15 9.720 Successfully installed DyNet38-2.2 av-18.1.0 blinker-1.9.0 cython-3.3.0 flask-3.1.3 itsdangerous-2.2.0 nagisa-0.2.11 qwen-asr-0.0.6 qwen-omni-utils-0.0.9 soynlp-0.0.493 transformers-4.57.6 werkzeug-3.1.8
+#15 DONE 9.9s
+
+#16 exporting to image
+#16 exporting layers
+#16 exporting layers 122.7s done
+#16 exporting manifest sha256:f117972f09a94efe8115c242700fdd46608b39af7b29e15cc775f23779fd0e41 0.0s done
+#16 exporting config sha256:40dd2417bd1fc6bcd176f6dad5c309b66c55affc6e2bc2c8d5f71b84aa705e1e 0.0s done
+#16 exporting attestation manifest sha256:86626613c0d4d8b5b8aa423ce8c7a2d1d2b0d66fb62b36642d0fbd71dd056246 0.1s done
+#16 exporting manifest list sha256:85d459f30d60f2e2ab553289500dafd3ec380a08a10ed6eafc754841dda44d16
+#16 exporting manifest list sha256:85d459f30d60f2e2ab553289500dafd3ec380a08a10ed6eafc754841dda44d16 0.0s done
+#16 naming to docker.io/library/faster-qwen3-tts-dgx-spark:local-u026 done
+#16 unpacking to docker.io/library/faster-qwen3-tts-dgx-spark:local-u026
+#16 unpacking to docker.io/library/faster-qwen3-tts-dgx-spark:local-u026 32.2s done
+#16 DONE 155.1s
+build exit=0
+2026-09-07T00:12:46-07:00
+
+===== image identity + in-image versions =====
+gx10-1 (models.md row 3): id sha256:55acc9bebf7e09b2e60f5893ae324a6937686408e3cdc397dda8ff22a47a44eb, 8,325,377,311 B, torch 2.14.0+cu130, transformers 4.57.6, qwen-tts 0.1.1, Python 3.12.3
+--- gx10-2 ---
+id:   sha256:85d459f30d60f2e2ab553289500dafd3ec380a08a10ed6eafc754841dda44d16
+size: 4176893140
+arch: arm64/linux
+--- in-image versions (entrypoint NOT bypassed; models.md warns about that) ---
+python       3.12.3
+torch        2.14.0+cu130
+transformers 4.57.6
+--- qwen-tts version ---
+qwen-tts     0.1.1
+--- base image the Dockerfile pins ---
+6:FROM nvidia/cuda:13.0.2-base-ubuntu24.04
+19:ARG FASTER_QWEN3_TTS_REF=main
+20:RUN git clone --depth 1 --branch ${FASTER_QWEN3_TTS_REF} \
+--- second view of size ---
+WARNING: This output is designed for human readability. For machine-readable output, please use --format.
+IMAGE                                   ID             DISK USAGE   CONTENT SIZE   EXTRA
+faster-qwen3-tts-dgx-spark:local-u026   85d459f30d60       12.7GB         4.18GB        
+--- platform config digest (what a non-attested build would have called the id) ---
+15
+errors:
+denied: requested access to the resource is denied
+unauthorized: authentication required
+
+--- du of the model dir the container will read (bind mount, not in image) ---
+4.3G	/home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base

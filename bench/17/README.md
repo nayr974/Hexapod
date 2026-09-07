@@ -23,3 +23,22 @@ Two notes on reproducing these:
   URL; every later body went to stdout and corrupted the `-w` accounting. The
   committed script pairs `-o /dev/null` with each URL. The number in
   `http-download.txt` is from the corrected script.
+
+## `bench/17/partB/` — task 17 Part B
+
+| File | What it is |
+|---|---|
+| `bootstrap.log` | `uv`, uv-managed Python 3.12.14, the vLLM 0.28.0 venv, its version check, and the NeMo-Speech.cpp fetch/extract/version, with timestamps |
+| `fetch_models.sh` | the HF download driver; revisions are `deploy/models.lock`'s, nothing resolves `main` |
+| `models-download.txt` | its output: per-repo wall time, disk delta and rate. **Wi-Fi, not wired** |
+| `vad-silero.txt` | `silero_vad.onnx` taken out of the PyPI wheel; size and sha256 match task 09 |
+| `check-models.txt` | `deploy/check-models.sh --full` runs, ending in 76/76 size+sha256 |
+| `nemo-doctor.txt` | `nemo-speech doctor`: feature line and device list |
+| `tts-image-build.txt` | packaging-repo clone at the pinned commit, the `docker build`, the new image id, and the in-image versions |
+| `units-install.txt` | `systemctl --user link` of the three overlays and `systemd-analyze --user verify` |
+| `wait_health.sh` | task 09's health-wait instrument with the host as a parameter (these engines are on `10.0.0.46`, not loopback) |
+| `cold-start.txt` | the ordered cold start, both failed attempts and the clean one, with memory before/after |
+
+`cold-start.txt` keeps the two failures deliberately: the shared units' log-directory
+deadlock (`209/STDOUT`) and an apostrophe that broke a single-quoted `ExecStartPre`.
+Both are written up in the results; a failure is a result.

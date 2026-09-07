@@ -1,0 +1,5 @@
+Created symlink /home/ryan/.config/systemd/user/tier-b-vllm.service → /home/ryan/repos/Hexapod/deploy/gx10-2/tier-b-vllm.service.
+Created symlink /home/ryan/.config/systemd/user/tts-qwen3-vc.service → /home/ryan/repos/Hexapod/deploy/gx10-2/tts-qwen3-vc.service.
+Created symlink /home/ryan/.config/systemd/user/stt-nemo-speech.service → /home/ryan/repos/Hexapod/deploy/gx10-2/stt-nemo-speech.service.
+--- verify ---
+(silence above = clean)

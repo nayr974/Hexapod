@@ -1,0 +1,8 @@
+=== nemo-speech doctor (gx10-2) ===
+2026-09-07T00:00:19-07:00
+NeMo-Speech.cpp 0.1.0
+Features: asr backend_cuda diarization http integrated_vad model_pull punctuation realtime_websocket speech_translation translation tts
+Devices:
+  [0] gpu            NVIDIA GB10 (121.6 GiB)
+  [1] cpu            CPU (121.6 GiB)
+Model downloads: /usr/bin/curl

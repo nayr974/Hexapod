@@ -1,0 +1,31 @@
+waiting on nemo-speech pid 43225
+=== nemo-speech pull done; models dir ===
+1.4G	/home/ryan/build/nemo-speech/models
+
+===== tier-a : unsloth/Qwen3.8-27B-NVFP4 @ 57926baca9a82b4d6906b43f2750d55315f5b10f =====
+start: 2026-09-06T23:59:38-07:00
+end:   2026-09-07T00:03:51-07:00
+wall: 253.1 s   disk delta: 23445970944 B (21.84 GiB)   rate: 92.6 MB/s
+
+===== tier-b : Qwen/Qwen3.5-4B @ 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a =====
+start: 2026-09-07T00:03:51-07:00
+end:   2026-09-07T00:05:27-07:00
+wall: 96.0 s   disk delta: 9343291392 B (8.70 GiB)   rate: 97.4 MB/s
+
+===== tts-base : Qwen/Qwen3-TTS-12Hz-1.7B-Base @ fd4b254389122332181a7c3db7f27e918eec64e3 =====
+start: 2026-09-07T00:05:27-07:00
+end:   2026-09-07T00:06:13-07:00
+wall: 46.7 s   disk delta: 4544483328 B (4.23 GiB)   rate: 97.3 MB/s
+
+===== tts-tokenizer : Qwen/Qwen3-TTS-Tokenizer-12Hz @ 7dd38ad4e9bad454aae9cd937d0cd577604fe229 =====
+start: 2026-09-07T00:06:13-07:00
+end:   2026-09-07T00:06:30-07:00
+wall: 16.9 s   disk delta: 682409984 B (0.64 GiB)   rate: 40.3 MB/s
+
+===== embed-bge-small : BAAI/bge-small-en-v1.5 @ 5c38ec7c405ec4b44b94cc5a9bb96e735b38267a =====
+start: 2026-09-07T00:06:30-07:00
+end:   2026-09-07T00:06:38-07:00
+wall: 7.7 s   disk delta: 401326080 B (0.37 GiB)   rate: 51.9 MB/s
+
+===== disk after =====
+/dev/nvme0n1p2  917G   86G  784G  10% /

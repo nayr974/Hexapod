@@ -1,0 +1,79 @@
+===== Part B.4 cold start, in order, gx10-2 (attempt 2) =====
+# attempt 1 failed on all three units: see the log-directory finding in the results.
+# bind address 10.0.0.46 (deploy/gx10-2/box.env)
+--- memory before any engine ---
+               total        used        free      shared  buff/cache   available
+Mem:             121           4          48           0          69         116
+
+--- 1. tier-b-vllm ---
+2026-09-07T00:30:05-07:00
+tier-b: /health 200 on 10.0.0.46:8004 at 2026-09-07T00:33:43-07:00, t+218 s from t0
+state: 0 active running 
+--- memory after tier-b ---
+               total        used        free      shared  buff/cache   available
+Mem:             121          31          21           0          70          90
+pid, used_gpu_memory [MiB]
+28976, 439 MiB
+54076, 19730 MiB
+
+--- 2. tts-qwen3-vc ---
+2026-09-07T00:33:55-07:00
+Job for tts-qwen3-vc.service failed because the control process exited with error code.
+See "systemctl --user status tts-qwen3-vc.service" and "journalctl --user -xeu tts-qwen3-vc.service" for details.
+tts: /health on 10.0.0.46:8013 NOT 200 after 780 polls (t+786 s); last code=000
+state: 51 activating auto-restart 
+--- memory after tts ---
+               total        used        free      shared  buff/cache   available
+Mem:             121          30          22           0          70          91
+pid, used_gpu_memory [MiB]
+28976, 439 MiB
+54076, 19730 MiB
+
+--- 2. tts-qwen3-vc (attempt 3: guard quoting fixed) ---
+2026-09-07T00:48:27-07:00
+tts: /health 200 on 10.0.0.46:8013 at 2026-09-07T00:49:07-07:00, t+40 s from t0
+state: 0 active running 
+--- memory after tts ---
+               total        used        free      shared  buff/cache   available
+Mem:             121          37          46           0          38          83
+pid, used_gpu_memory [MiB]
+28976, 439 MiB
+54076, 19730 MiB
+93945, 5613 MiB
+
+--- 3. stt-nemo-speech ---
+2026-09-07T00:49:20-07:00
+stt: /health 200 on 10.0.0.46:18801 at 2026-09-07T00:49:22-07:00, t+2 s from t0
+state: 0 active running 
+
+--- all three up: memory + GPU ---
+               total        used        free      shared  buff/cache   available
+Mem:             121          39          50           0          33          82
+pid, used_gpu_memory [MiB]
+28976, 439 MiB
+54076, 19730 MiB
+93945, 5613 MiB
+94404, 1094 MiB
+
+--- /health on all three ---
+  :8004 -> 200
+  :8013 -> 200
+  :18801 -> 200
+=== enable the three units (as task 09 did on gx10-1) ===
+Created symlink /home/ryan/.config/systemd/user/default.target.wants/tier-b-vllm.service → /home/ryan/repos/Hexapod/deploy/gx10-2/tier-b-vllm.service.
+Created symlink /home/ryan/.config/systemd/user/default.target.wants/tts-qwen3-vc.service → /home/ryan/repos/Hexapod/deploy/gx10-2/tts-qwen3-vc.service.
+Created symlink /home/ryan/.config/systemd/user/default.target.wants/stt-nemo-speech.service → /home/ryan/repos/Hexapod/deploy/gx10-2/stt-nemo-speech.service.
+
+=== linger ===
+Linger=yes
+
+=== GPU total across the three engines ===
+  pid 28976: 439 MiB
+  pid 54076: 19730 MiB
+  pid 93945: 5613 MiB
+  pid 94404: 1094 MiB
+  engines+desktop total: 26876 MiB = 26.2461 GiB
+  GB10 total: 121.6 GiB (unified)
+
+=== final /health + versions served ===
+{"object":"list","data":[{"id":"tier-b","object":"model","created":1788767381,"owned_by":"vllm","root":"Qwen/Qwen3.5-4B","parent":null,"max_model_len":16384,"permission":[{"id":"modelperm-acf0993a809e

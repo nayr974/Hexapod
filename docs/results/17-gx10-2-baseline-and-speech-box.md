@@ -301,6 +301,256 @@ for the cable, or to bind the Wi-Fi address `10.0.0.46` and accept the latency
 tail measured in A.2. This is referred to the planning session rather than
 decided here.
 
+## Part B: parity with `gx10-1`
+
+Raw: `bench/17/partB/`. Every step below started from nothing on this box and
+used `gx10-1`'s recorded recipe, not a fresh choice.
+
+> **Interface note (planning-session ruling).** This box had **no wired LAN**
+> while Part B ran — `enP7s7` has had no carrier since the 23:30 boot — so every
+> download time below came over **Wi-Fi `wlP9s9` (10.0.0.46)**. Do not read these
+> as this box's wired numbers. They are, in fact, faster than the wired 1 Gbit/s
+> link `gx10-1` negotiated would allow.
+
+### B.1 `uv`, the vLLM 0.28.0 venv, and the NeMo-Speech.cpp binary
+
+Log: `bench/17/partB/bootstrap.log`.
+
+| Step | Command | Result | Time |
+|---|---|---|---|
+| `uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | **0.12.10** aarch64, to `~/.local/bin` | 1 s |
+| Python | `uv python install 3.12` | **3.12.14**, uv-managed, at `~/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu` | 1.4 s |
+| venv | `uv venv --python 3.12 /home/ryan/venvs/vllm` | created | <1 s |
+| vLLM | `uv pip install vllm==0.28.0` | **0.28.0**, wheel, no compilation | **2 m 28 s** |
+
+**The venv matches `gx10-1` exactly**, checked in the venv's own interpreter:
+
+```
+python             3.12.14
+torch              2.13.0+cu130
+torch.version.cuda 13.0
+cuda available     True
+device name        NVIDIA GB10
+capability         (12, 1)
+transformers       5.16.1
+vllm               0.28.0
+```
+
+Every one of those equals the value task 01 Part D recorded on `gx10-1`.
+
+**Both of task 01's environment failures were avoided by construction, not by
+luck.** Failure 1 (`Python.h: No such file or directory`) cannot occur because
+the venv was built on the uv-managed interpreter from the start, and
+`~/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/include/python3.12/Python.h`
+is present. Failure 3 (FlashInfer JIT cannot find `ninja`) is covered because
+`ninja` **1.13.2** is in `/home/ryan/venvs/vllm/bin`, and both the Tier B overlay
+unit and the interactive `PATH` used here put `$VENV/bin` and `/usr/local/cuda/bin`
+ahead of everything. Failure 2 (`--gpu-memory-utilization` default 0.92 too high
+for unified memory) is a launch flag, not an install property; the overlay unit
+carries `0.20`, so it cannot recur either.
+
+**NeMo-Speech.cpp**, fetched exactly as task 04 did:
+
+| | `gx10-2` | task 04 on `gx10-1` |
+|---|---|---|
+| tarball | `nemo-speech-0.1.0-linux-aarch64-cuda13.tar.gz` | same |
+| bytes | **69,485,227** | 69,485,227 — **equal** |
+| sha256 | **`53215f745c3bb3381012c5240fd2c5c063f9a38ab5edd09ad55d05bf967f9bc3`** | identical |
+| download | **3.20 s**, 20.6 MB/s, Wi-Fi | 2.5 s |
+| extract | **0.37 s** | 0.39 s |
+| `--version` | `nemo-speech 0.1.0` | same |
+
+`nemo-speech doctor` reports the same feature line task 04 recorded —
+`asr backend_cuda diarization http integrated_vad model_pull punctuation
+realtime_websocket speech_translation translation tts` — and sees
+`[0] gpu NVIDIA GB10 (121.6 GiB)`.
+
+One correction worth recording for anyone repeating this: **`nemo-speech pull`
+takes the model-index alias, not the Hugging Face repo path.**
+`nemo-speech pull nvidia/nemotron-speech-streaming-en-0.6b` fails with
+`pull requires one indexed Hugging Face repository`; the working form is
+`nemo-speech pull nemotron-en` and `nemo-speech pull parakeet-tdt`, which is what
+task 04's `BUILD.md` uses.
+
+### B.2 Models, verified against `deploy/models.lock`
+
+Downloads, all over Wi-Fi, `bench/17/partB/models-download.txt`:
+
+| Label | Repo @ revision | On disk | Wall | Rate |
+|---|---|---|---|---|
+| `stt-en-stream` | `nvidia/nemotron-speech-streaming-en-0.6b` @ `ebe59e5a…` | 667 MiB | ~2 m 30 s | — |
+| `stt-tdt-rescore` | `nvidia/parakeet-tdt-0.6b-v3` @ `541d1f99…` | 681 MiB | ~8 m | — |
+| `tier-a` | `unsloth/Qwen3.8-27B-NVFP4` @ `57926bac…` | 21.84 GiB | **253.1 s** | **92.6 MB/s** |
+| `tier-b` | `Qwen/Qwen3.5-4B` @ `851bf6e8…` | 8.70 GiB | **96.0 s** | **97.4 MB/s** |
+| `tts-base` | `Qwen/Qwen3-TTS-12Hz-1.7B-Base` @ `fd4b2543…` | 4.23 GiB | **46.7 s** | **97.3 MB/s** |
+| `tts-tokenizer` | `Qwen/Qwen3-TTS-Tokenizer-12Hz` @ `7dd38ad4…` | 0.64 GiB | **16.9 s** | 40.3 MB/s |
+| `embed-bge-small` | `BAAI/bge-small-en-v1.5` @ `5c38ec7c…` | 0.37 GiB | **7.7 s** | 51.9 MB/s |
+| `vad-silero` | PyPI `silero-vad` 5.1.2, model file only | 2.22 MiB | <1 s | — |
+
+The two `nemo-speech pull` times are wall times from the surrounding log and
+include the tool's own size and SHA-256 verification pass; the HF rows are
+`hf download` wall times with the disk delta measured across each call, so they
+include writing to NVMe, not network alone.
+
+Two notes on the numbers. The `embed-bge-small` disk delta (0.37 GiB) is larger
+than its locked footprint (0.12 GiB) because `hf download` fetches the whole
+repo, including the torch weights no unit here loads; only the six locked files
+are checked. And `embed-bge-small` and `vad-silero` are **not** part of this
+box's speech role at all — they belong to `brain.service`, which runs on
+`gx10-1` — but they are cheap and their presence lets the whole lock verify in
+one pass, so they were taken.
+
+**Verification: every file, every hash.**
+
+```
+$ deploy/check-models.sh --full --lock deploy/gx10-2/models.lock
+check-models: 76/76 files OK (size + sha256), 36.93 GiB, 18.14 s
+```
+
+**76 of 76, size and sha256, against the lock `gx10-1` generated.** Not one file
+differs. That is the strongest parity statement in this task: whatever the DGX
+OS lineage difference in Part A turns out to mean, it does not reach the weights.
+
+`deploy/gx10-2/models.lock` is a **path-case overlay**, not a new lock. It is
+`deploy/models.lock` with `/home/ryan/Repos/Hexapod` rewritten to
+`/home/ryan/repos/Hexapod` — three lines, all in the `tts-config` label, which
+are the only entries that name the repo rather than the HF cache or `~/build`.
+Every sha256 and size is the shared lock's, untouched. Without it those three
+files miss on this box; with it they verify, which also proves the repo's own
+`deploy/tts-qwen3-vc/` files are byte-identical to `gx10-1`'s.
+
+### B.3 The `faster-qwen3-tts` image, built locally on this box
+
+Log: `bench/17/partB/tts-image-build.txt`.
+
+Built from **the same inputs `deploy/models.md` records for `gx10-1`**: packaging
+repo `mARTin-B78/dgx-spark-faster-qwen3-tts` checked out at
+`4eafdc338bc4b5f9115d87edddc79060862bf5ef`, base `nvidia/cuda:13.0.2-base-ubuntu24.04`
+(the Dockerfile's own `FROM`), and the pinned
+`--build-arg FASTER_QWEN3_TTS_REF=0.2.6`. The `--build-arg` is not optional and
+was not omitted: on the repo default (`main`) the image builds and then dies four
+seconds into boot. No `sg docker` wrapper was needed — `ryan` is in the `docker`
+group natively on this box.
+
+Build wall: **00:07:19 to 00:12:46 local, 5 m 27 s**, exit 0.
+
+**The image id differs, and that is expected for a locally built image**; what
+matters is that the contents agree. In-image versions, read through the image's
+own entrypoint (`models.md` warns that bypassing it with `--entrypoint python3`
+breaks CUDA forward compatibility):
+
+| | `gx10-2` | `gx10-1` (`models.md` row 3) |
+|---|---|---|
+| image id | `sha256:85d459f30d60f2e2ab553289500dafd3ec380a08a10ed6eafc754841dda44d16` | `sha256:55acc9bebf7e09b2e60f5893ae324a6937686408e3cdc397dda8ff22a47a44eb` |
+| architecture | `arm64/linux` | `linux/arm64` |
+| Python | **3.12.3** | 3.12.3 |
+| torch | **2.14.0+cu130** | 2.14.0+cu130 |
+| transformers | **4.57.6** | 4.57.6 |
+| qwen-tts | **0.1.1** | 0.1.1 |
+
+Every version inside the image matches. **The two size figures are not
+comparable and no claim is made from them.** `models.md` records 8,325,377,311 B
+for `gx10-1`; `docker image inspect .Size` here reports **4,176,893,140 B**,
+while `docker image ls` for the same image reports **12.7 GB disk usage /
+4.18 GB content size**. Docker 29's containerd image store reports content size
+rather than the summed layer size, and this build also produced a manifest list
+with a provenance attestation manifest. Which of those explains the difference
+was not established, and it is recorded as an open discrepancy rather than
+explained away. The versions above are the substantive comparison.
+
+Because the image id differs, `deploy/gx10-2/tts-qwen3-vc.service` carries **this
+box's** id in its `ExecStartPre` guard. The guard is not weakened — it still
+refuses to start on any other image — it simply pins the local build.
+
+### B.4 Units installed, and the cold start in order
+
+Logs: `bench/17/partB/units-install.txt`, `bench/17/partB/cold-start.txt`.
+
+The three overlays in `deploy/gx10-2/` were installed with
+`systemctl --user link`, `daemon-reload`, and then `enable`; **`systemd-analyze
+--user verify` is silent on all three**. `loginctl enable-linger ryan` succeeded
+without needing Ryan — it did not require a password on this box.
+
+#### Two failures before the first clean start. Both are results.
+
+**1. The shared units cannot bootstrap their own log directory.** All three carry
+
+```
+ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
+StandardOutput=append:%h/.local/state/hexapod/log/<unit>.log
+```
+
+and systemd applies `StandardOutput=` to the `ExecStartPre` process as well. On a
+box where `~/.local/state/hexapod/log` does not already exist, **the `mkdir` that
+would create it cannot itself start**:
+
+```
+(mkdir)[53692]: tier-b-vllm.service: Failed to set up standard output: No such file or directory
+tier-b-vllm.service: Control process exited, code=exited, status=209/STDOUT
+```
+
+With `Restart=on-failure` and `RestartSec=15s` this looped **60 times over
+15 minutes** before the unit was stopped. This is **not an overlay bug** — the
+`ExecStartPre`, the `StandardOutput=` and the restart policy are all inherited
+unchanged from the shared units, and the same deadlock is latent in
+`deploy/stt-nemo-speech.service`, `deploy/tts-qwen3-vc.service` and
+`deploy/tier-b-vllm.service` on any box where that directory is absent. It never
+surfaced on `gx10-1` because an earlier task had already created the path.
+Fixed here by creating the directory once, by hand; the units were left alone,
+since the `mkdir` line clearly intends to do this job and works once the path
+exists. **`gx10-1`'s worker and any future clean deploy should know this**: the
+units are not self-bootstrapping.
+
+**2. An apostrophe in a single-quoted `ExecStartPre` — this one was ours.** When
+the TTS overlay's image-id guard was re-pointed at this box's image, its error
+message was written as `this box's build`. A systemd command line wrapped in
+single quotes cannot contain an apostrophe: it closed the argument early, and
+`systemctl show -p ExecStartPre` showed the guard parsed as several arguments
+instead of one, exiting `2/INVALIDARGUMENT` immediately. The guard was rewritten
+apostrophe-free and `systemctl show` now renders it as a single argument. Every
+`ExecStartPre` in the three overlays was then checked for balanced quotes.
+
+#### The clean cold start
+
+Started in order, each timed at 1 Hz from `systemctl --user start` to
+`/health` 200 by `bench/17/partB/wait_health.sh` — task 09's instrument with the
+host as a parameter, because these engines are on `10.0.0.46`, not loopback.
+
+| Order | Unit | Port | Cold start | `gx10-1` (tasks 07/09) | GPU after |
+|---|---|---|---|---|---|
+| 1 | `tier-b-vllm` | 8004 | **218 s** | ~3 min class | 19,730 MiB |
+| 2 | `tts-qwen3-vc` | 8013 | **40 s** | 34 s | 5,613 MiB |
+| 3 | `stt-nemo-speech` | 18801 | **2 s** | **2 s** | **1,094 MiB** |
+
+`NRestarts=0` on all three after the clean start, all `active running`, and
+`/health` returns **200 on all three** on `10.0.0.46`. Tier B serves the model
+id `tier-b` (root `Qwen/Qwen3.5-4B`, `max_model_len` 16384).
+
+**Two of these reproduce `gx10-1` almost exactly.** STT is **2 s and 1,094 MiB
+against 2 s and 1,094 MiB** — the same to the megabyte. TTS is 5,613 MiB against
+the 5.47 GiB (≈5,602 MiB) `models.md` records after boot and warm-up, and 40 s
+against 34 s cold. Neither was tuned to match.
+
+#### Memory left with Tier B at 0.20, unchanged
+
+Per the brief the fraction was **not** changed, and what is left is recorded
+instead. With all three engines up and no Tier A on this box:
+
+| Consumer | GPU |
+|---|---|
+| Tier B vLLM (`--gpu-memory-utilization 0.20`) | 19,730 MiB |
+| TTS container | 5,613 MiB |
+| STT | 1,094 MiB |
+| Xorg / GNOME remote-desktop session | 439 MiB |
+| **Total** | **26,876 MiB = 26.25 GiB** |
+| **Free of the GB10's 121.6 GiB** | **≈ 95.4 GiB** |
+
+Host memory with all three up: 39 GiB used, 82 GiB available of 121 GiB.
+
+**That ~95 GiB is the headroom Tier A would have occupied on `gx10-1`**, and it
+is the number Part D's pair recipe has to fit into. It is recorded, not spent:
+the brief says do not change the fraction, and nothing here was tuned.
+
 ## Part D.1: the ConnectX-7 on this box, before any cable
 
 Recorded here out of order because it is pure inventory and was collected with
