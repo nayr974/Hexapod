@@ -58,6 +58,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from ..context.emotion_tags import EmotionSpan, parse_tags
+from ..mind_loop.speech_outcome import RECORDER
 from ..turn.clock import Clock
 from . import protocol
 from .config import VoiceConfig
@@ -734,6 +735,11 @@ class VoiceSession:
         progress = self._progress_if_speaker()
         if progress is not None:
             progress.note_spoken(item.text)
+        # Task 20 Part A: `chunks` on the turn. This is the only place a clause
+        # boundary is visible -- everything else in the gateway counts
+        # characters -- so the count cannot be derived later and is taken here.
+        if self._observer is not None:
+            RECORDER.note_chunk(self._observer)
         if started and self._cancel_epoch == epoch and not self.driven:
             # Rules 7: a TTS error must still emit `audio.end`, "without an
             # audio.end the relay's `speaking` flag stays stuck True".

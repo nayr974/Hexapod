@@ -46,6 +46,14 @@ WRITER = "brain.mind_loop.speech_outcome"
 #: other side: the socket went away mid-reply.
 CANCEL_MARKERS = ("cancel", "abort", "barge", "closed", "interrupt")
 
+#: Run terminals that mean the reply ended badly rather than simply having
+#: nothing to say. `driven.py`'s terminal branch covers four cases at once --
+#: "`silent` (no text at all), `aborted` (preempt or stall, before any PCM),
+#: `error`, or a `final` on a session with no speaker attached" -- and they are
+#: not one outcome: a reply the engine abandoned is `cancelled`, a reply that
+#: finished and never needed audio is `silent`.
+BROKEN_TERMINALS = ("aborted", "error")
+
 
 class StoreLike(Protocol):
     def query(self, table: str, where: dict | None = ..., order: str | None = ...,
@@ -83,12 +91,13 @@ class SpeechOutcomeRecorder:
     ends its audio leaks one float and not a row.
     """
 
-    __slots__ = ("_lock", "_started", "_store", "_writer")
+    __slots__ = ("_chunks", "_lock", "_started", "_store", "_writer")
 
     def __init__(self, store: StoreLike | None = None, *, writer: str = WRITER) -> None:
         self._store = store
         self._writer = writer
         self._started: dict[str, float] = {}
+        self._chunks: dict[str, int] = {}
         self._lock = threading.Lock()
 
     def bind(self, store: StoreLike | None) -> None:
@@ -114,25 +123,77 @@ class SpeechOutcomeRecorder:
                 return
             with self._lock:
                 started = self._started.pop(str(run_id), None)
-            self._write(observer, str(run_id), why, started)
+                chunks = self._chunks.pop(str(run_id), None)
+            self._write(observer, str(run_id), why, started, chunks)
         except Exception:  # noqa: BLE001 - recording an outcome never breaks a reply
             log.exception(
                 "speech outcome: recording failed for run %r",
                 getattr(observer, "run_id", None),
             )
 
+    def note_chunk(self, observer: Any, count: int = 1) -> None:
+        """One clause's audio has been handed to the socket. Never raises.
+
+        Called from `gateway_voice/session.py` beside `SpeechProgress.note_spoken`,
+        which is credited per clause. The gateway counts characters everywhere
+        else; this is the only place a clause boundary is visible, which is why
+        `chunks` cannot be derived and has to be counted here.
+        """
+        try:
+            run_id = getattr(observer, "run_id", None)
+            if not run_id:
+                return
+            with self._lock:
+                self._chunks[str(run_id)] = self._chunks.get(str(run_id), 0) + max(0, int(count))
+        except Exception:  # noqa: BLE001 - counting a chunk never breaks a reply
+            log.exception("speech outcome: counting a chunk failed")
+
+    def note_run_end(self, observer: Any, state: str | None) -> None:
+        """A run ended having never opened audio. Never raises.
+
+        Called from `driven.RunObserver.on_frame`'s terminal branch, inside the
+        `not self.audio_open` arm -- the one place the gateway knows a reply is
+        over and nothing ever spoke it. Without this the column stays NULL for
+        such replies, which reads as "never reached the gateway" when the truth
+        is "reached it and made no sound".
+
+        A run whose audio DID open is not this method's business: `note_audio`
+        has already written it, and the `_started` entry is gone, so a late
+        terminal here is a no-op rather than a second write.
+        """
+        try:
+            run_id = getattr(observer, "run_id", None)
+            if not run_id:
+                return
+            with self._lock:
+                if str(run_id) in self._started:
+                    return  # audio opened; note_audio owns this run
+                chunks = self._chunks.pop(str(run_id), None)
+            self._write(observer, str(run_id), f"terminal {state or ''}", None, chunks,
+                        terminal=str(state or ""))
+        except Exception:  # noqa: BLE001
+            log.exception("speech outcome: recording a terminal failed")
+
     # -- the write ---------------------------------------------------------
 
-    def _write(self, observer: Any, run_id: str, why: str, started: float | None) -> None:
+    def _write(self, observer: Any, run_id: str, why: str, started: float | None,
+               chunks: int | None = None, *, terminal: str = "") -> None:
         store = self._store
         if store is None:
             return
         progress = getattr(observer, "progress", None)
         spoken = int(getattr(progress, "spoken_chars", 0) or 0)
         emitted = int(getattr(progress, "emitted_chars", 0) or 0)
-        outcome = classify(
-            why, audio_started=started is not None, spoken_chars=spoken, emitted_chars=emitted
-        )
+        if terminal:
+            # A terminal with no audio: `aborted`/`error` mean the reply was cut
+            # short before any sound, which is `cancelled`; anything else is a
+            # reply that finished without needing audio, which is `silent`.
+            outcome = ("cancelled" if any(b in terminal.lower() for b in BROKEN_TERMINALS)
+                       else "silent")
+        else:
+            outcome = classify(
+                why, audio_started=started is not None, spoken_chars=spoken, emitted_chars=emitted
+            )
         spoken_ms = None if started is None else max(0, int((time.monotonic() - started) * 1000))
         turn_id = self._turn_for(store, run_id)
         if turn_id is None:
@@ -141,7 +202,7 @@ class SpeechOutcomeRecorder:
             log.debug("speech outcome: no assistant turn for run %s (%s)", run_id, outcome)
             return
         store.set_speech_outcome(
-            turn_id, outcome=outcome, spoken_ms=spoken_ms, chunks=None, writer=self._writer
+            turn_id, outcome=outcome, spoken_ms=spoken_ms, chunks=chunks, writer=self._writer
         )
 
     @staticmethod

@@ -723,6 +723,13 @@ class Brain:
         log.info(
             "store: %s (schema version %s)", self.store.path, self.store.schema_version
         )
+        # Task 20 Part A: the voice gateway records what became of each reply's
+        # audio on the turn (migration 0009). Without this bind the recorder has
+        # no store and every call is a silent no-op, so the column stays empty
+        # and looks like a bug in the corpus rather than a missing wire.
+        from .mind_loop.speech_outcome import RECORDER
+
+        RECORDER.bind(self.store)
         if self.store.current_session_id() is None:
             # First boot: open the day so `state.session_id` exists and the
             # 04:00 boundary has a previous session to name.

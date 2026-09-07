@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime as _dt
 from datetime import date
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -286,3 +287,81 @@ def test_with_no_store_bound_every_call_is_a_no_op():
     recorder = SpeechOutcomeRecorder(None)
     recorder.note_audio(_Observer("r", 1, 1), True, "audio.start")
     recorder.note_audio(_Observer("r", 1, 1), False, "audio.end")
+
+
+# ------------------------------------------- the three call sites, wired now
+
+
+def test_a_run_that_ended_with_no_audio_is_silent_not_null(store):
+    """[A.1] `silent` is "reached the gateway and made no sound"; NULL is
+    "never reached the gateway". A tag-only reply must be the first, and only
+    `note_run_end` can say so -- `note_audio` is never called for it."""
+    turn_id = store.append("turns", {"session_id": "s", "role": "assistant",
+                                     "text": "*waves*", "run_id": "rq"}, writer="brain.turn")
+    recorder = SpeechOutcomeRecorder(store, writer="test")
+    recorder.note_run_end(_Observer("rq", spoken=0, emitted=0), "final")
+    assert store.query("turns", where={"id": turn_id})[0]["speech_outcome"] == "silent"
+
+
+def test_a_broken_terminal_with_no_audio_is_cancelled_not_silent(store):
+    """`driven.py`'s terminal branch covers four cases at once. A reply the
+    engine abandoned before any PCM was cut short, not quiet."""
+    recorder = SpeechOutcomeRecorder(store, writer="test")
+    for state, expected in (("aborted", "cancelled"), ("error", "cancelled"),
+                            ("final", "silent"), ("silent", "silent")):
+        turn_id = store.append("turns", {"session_id": "s", "role": "assistant",
+                                         "text": "x", "run_id": f"r-{state}"},
+                               writer="brain.turn")
+        recorder.note_run_end(_Observer(f"r-{state}", spoken=0, emitted=0), state)
+        got = store.query("turns", where={"id": turn_id})[0]["speech_outcome"]
+        assert got == expected, f"terminal {state} -> {got}, expected {expected}"
+
+
+def test_a_terminal_after_audio_opened_does_not_write_twice(store):
+    """`run_state: final` lands seconds before the last PCM frame. The terminal
+    call must not claim a run whose audio is still `note_audio`'s."""
+    turn_id = store.append("turns", {"session_id": "s", "role": "assistant",
+                                     "text": "hello", "run_id": "rr"}, writer="brain.turn")
+    recorder = SpeechOutcomeRecorder(store, writer="test")
+    observer = _Observer("rr", spoken=90, emitted=90)
+    recorder.note_audio(observer, True, "audio.start")
+    recorder.note_run_end(observer, "final")           # must be a no-op
+    assert store.query("turns", where={"id": turn_id})[0]["speech_outcome"] is None
+    recorder.note_audio(observer, False, "audio.end")  # this is the write
+    assert store.query("turns", where={"id": turn_id})[0]["speech_outcome"] == "spoken"
+
+
+def test_chunks_are_counted_per_clause_and_land_on_the_turn(store):
+    """[A.1] `chunks`. The gateway counts characters everywhere else, so the
+    clause count has to be taken where the clause boundary is visible."""
+    turn_id = store.append("turns", {"session_id": "s", "role": "assistant",
+                                     "text": "one. two. three.", "run_id": "rc"},
+                           writer="brain.turn")
+    recorder = SpeechOutcomeRecorder(store, writer="test")
+    observer = _Observer("rc", spoken=16, emitted=16)
+    recorder.note_audio(observer, True, "audio.start")
+    for _ in range(3):
+        recorder.note_chunk(observer)
+    recorder.note_audio(observer, False, "audio.end")
+    row = store.query("turns", where={"id": turn_id})[0]
+    assert (row["speech_outcome"], row["chunks"]) == ("spoken", 3)
+
+
+def test_the_three_call_sites_are_present_in_the_files_that_own_them():
+    """The wiring itself, asserted, because a feature that writes nothing is
+    not verifiable and the failure mode is silence rather than an error.
+
+    Task 20 Part A recorded these three as owed; the planning session then
+    asked for them as additive lines. If one is ever dropped in a merge, the
+    column goes quietly empty, so the presence of each is a test.
+    """
+    root = Path(__file__).resolve().parents[2] / "brain" / "src" / "brain"
+    app = (root / "app.py").read_text()
+    assert "RECORDER.bind(self.store)" in app, "app.py must bind the store at start-up"
+
+    driven = (root / "gateway_voice" / "driven.py").read_text()
+    assert "RECORDER.note_audio(self, open_" in driven
+    assert "RECORDER.note_run_end(self, self.done)" in driven
+
+    session = (root / "gateway_voice" / "session.py").read_text()
+    assert "RECORDER.note_chunk(self._observer)" in session

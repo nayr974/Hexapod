@@ -316,6 +316,12 @@ class RunObserver:
                 # audio open the hold is the audio's to release, because
                 # `final` lands seconds before the last frame does.
                 self._speech(False, f"terminal {self.done}")
+                # Task 20 Part A: a reply nothing ever spoke. Without this the
+                # turn's `speech_outcome` stays NULL, which reads as "never
+                # reached the gateway" rather than "reached it and made no
+                # sound". A run whose audio opened is `note_audio`'s and this
+                # is a no-op for it.
+                RECORDER.note_run_end(self, self.done)
             for sink in list(self._sinks):
                 await sink.on_run_end(self.done)
 
