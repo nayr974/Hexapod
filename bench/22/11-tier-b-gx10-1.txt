@@ -1,0 +1,16 @@
+# task 22 Part D, gx10-1 half, Tier B confirmation (gx10-2 restarted Tier B 19:55:59Z, keyed at 19:58:53Z)  2026-09-07T19:59:38Z
+$ keyless: curl -s -o /dev/null -w '%{http_code}' http://10.0.0.46:8004/v1/models
+401
+$ keyless body head:
+{"error":"Unauthorized"}
+$ keyed (Bearer from brain.env, value never printed):
+keyed /v1/models -> 200
+wrong key -> 401
+$ open paths: /health 200, /metrics 200
+$ provoke a brain Tier B call: one probe turn (intent extraction on the next residents tick) 19:59:38Z
+  16.695s  run_state state=final reason=''
+runs row: state=FINAL prompt_tokens=16171 cached_tokens=15680 uncached=491 completion=37 ttft_ms=274 total_ms=16677
+  tier b 19:59:49.619 mind.intent prompt 123 compl 37 ms 2409.289 error None
+brain Tier B rows since the keyed restart: 1
+2401:2026-09-06 13:20:56,555 INFO    httpx: HTTP Request: POST http://127.0.0.1:8004/v1/chat/completions "HTTP/1.1 200 OK"
+brain log 401/unauthorized lines for 8004 above (none expected)
