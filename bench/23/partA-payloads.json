@@ -1,0 +1,297 @@
+{
+  "box": "gx10-2",
+  "at": "2026-09-07T20:23:23+00:00",
+  "date": "2026-09-07",
+  "affect": {
+    "view": "affect",
+    "days": 30,
+    "recent_hours": 24,
+    "recent": [],
+    "daily": [
+      {
+        "ts": 1788000000.0,
+        "at": "2026-09-07T20:23:23.459Z",
+        "source": "mood",
+        "v": null,
+        "a": null,
+        "label": null,
+        "bored": null,
+        "drives": null
+      }
+    ],
+    "marks": [
+      {
+        "ts": 1788000000.0,
+        "at": "2026-09-07T20:23:23.459Z",
+        "event": "day_offset",
+        "reason": "a quiet day",
+        "source": "mood"
+      }
+    ],
+    "now": {
+      "mind.mood": {
+        "valence": -0.1,
+        "arousal": 0.2,
+        "label": "thinking",
+        "bored": 0.3
+      },
+      "mind.soma": null,
+      "mind.drives": null,
+      "mind.taste": null
+    },
+    "missing": [
+      "mind.soma",
+      "mind.drives",
+      "mind.taste"
+    ]
+  },
+  "route": {
+    "view": "route",
+    "count": 1,
+    "limit": 200,
+    "decisions": [
+      {
+        "id": 8,
+        "at": "2026-09-07T20:23:23.459Z",
+        "source": "route",
+        "event": "decision",
+        "decision": "wake",
+        "why": "someone came in",
+        "drive": "social",
+        "salience": 0.7,
+        "floor": 0.31,
+        "pressure": 0.55,
+        "gates": {
+          "identity": "open"
+        },
+        "run_id": "r-1",
+        "session_id": "reachy",
+        "speaker": null,
+        "intent": null
+      }
+    ],
+    "intents": {
+      "open": [
+        {
+          "id": "i-1",
+          "speaker": "Ryan",
+          "intent": "fix the light",
+          "status": "open"
+        }
+      ],
+      "resolved": [
+        {
+          "id": "i-2",
+          "speaker": "Ryan",
+          "intent": "call the shop",
+          "status": "resolved"
+        }
+      ],
+      "expired": []
+    },
+    "now": {
+      "mind.route": null,
+      "mind.route_intents_durable": {
+        "rows": [
+          {
+            "id": "i-1",
+            "speaker": "Ryan",
+            "intent": "fix the light",
+            "status": "open"
+          },
+          {
+            "id": "i-2",
+            "speaker": "Ryan",
+            "intent": "call the shop",
+            "status": "resolved"
+          }
+        ]
+      }
+    },
+    "missing": [
+      "mind.route"
+    ]
+  },
+  "night": {
+    "view": "night",
+    "date": "2026-09-07",
+    "faculties": [
+      {
+        "faculty": "becoming",
+        "key": "nightly:becoming@2026-09-07",
+        "status": "success",
+        "start": "2026-09-07T01:45:00.000Z",
+        "end": "2026-09-07T01:48:00.000Z",
+        "ms": 180000,
+        "calls": 1,
+        "tokens": 52083,
+        "outcome": {
+          "ok": true
+        },
+        "gaps": {},
+        "deps": null
+      }
+    ],
+    "weekly": [],
+    "digest": {
+      "day_summary": "a day",
+      "events": [
+        "one"
+      ],
+      "people": [],
+      "emotional_texture": "quiet",
+      "themes": [],
+      "reactions": [],
+      "questions": [],
+      "intentions": []
+    },
+    "daily_digest": {
+      "date": "2026-09-07",
+      "rows": {
+        "speech": [
+          "s0: 4 of 10 replies spoken, 6 cancelled before any audio"
+        ]
+      }
+    },
+    "speech": [
+      "s0: 4 of 10 replies spoken, 6 cancelled before any audio"
+    ],
+    "missing": []
+  },
+  "speech": {
+    "view": "speech",
+    "date": "2026-09-07",
+    "sessions": [
+      {
+        "session_id": "s0",
+        "turns": [
+          {
+            "id": 1,
+            "at": "2026-09-07T20:23:23.459Z",
+            "role": "assistant",
+            "speaker": null,
+            "text": "reply 0",
+            "speech_outcome": "spoken",
+            "spoken_ms": 4200,
+            "chunks": 3,
+            "mark": ""
+          },
+          {
+            "id": 2,
+            "at": "2026-09-07T20:23:23.459Z",
+            "role": "assistant",
+            "speaker": null,
+            "text": "reply 1",
+            "speech_outcome": "spoken",
+            "spoken_ms": 4200,
+            "chunks": 3,
+            "mark": ""
+          },
+          {
+            "id": 3,
+            "at": "2026-09-07T20:23:23.459Z",
+            "role": "assistant",
+            "speaker": null,
+            "text": "reply 2",
+            "speech_outcome": "spoken",
+            "spoken_ms": 4200,
+            "chunks": 3,
+            "mark": ""
+          },
+          {
+            "id": 4,
+            "at": "2026-09-07T20:23:23.459Z",
+            "role": "assistant",
+            "speaker": null,
+            "text": "reply 3",
+            "speech_outcome": "cut",
+            "spoken_ms": 900,
+            "chunks": 3,
+            "mark": " [cut off: only 0.9s of this was heard]"
+          },
+          {
+            "id": 5,
+            "at": "2026-09-07T20:23:23.459Z",
+            "role": "assistant",
+            "speaker": null,
+            "text": "reply 4",
+            "speech_outcome": "cancelled",
+            "spoken_ms": 900,
+            "chunks": 3,
+            "mark": " [not spoken: cancelled before any audio]"
+          },
+          {
+            "id": 6,
+            "at": "2026-09-07T20:23:23.459Z",
+            "role": "assistant",
+            "speaker": null,
+            "text": "reply 5",
+            "speech_outcome": "cancelled",
+            "spoken_ms": 900,
+            "chunks": 3,
+            "mark": " [not spoken: cancelled before any audio]"
+          },
+          {
+            "id": 7,
+            "at": "2026-09-07T20:23:23.459Z",
+            "role": "assistant",
+            "speaker": null,
+            "text": "reply 6",
+            "speech_outcome": "cancelled",
+            "spoken_ms": 900,
+            "chunks": 3,
+            "mark": " [not spoken: cancelled before any audio]"
+          },
+          {
+            "id": 8,
+            "at": "2026-09-07T20:23:23.459Z",
+            "role": "assistant",
+            "speaker": null,
+            "text": "reply 7",
+            "speech_outcome": "cancelled",
+            "spoken_ms": 900,
+            "chunks": 3,
+            "mark": " [not spoken: cancelled before any audio]"
+          },
+          {
+            "id": 9,
+            "at": "2026-09-07T20:23:23.459Z",
+            "role": "assistant",
+            "speaker": null,
+            "text": "reply 8",
+            "speech_outcome": "cancelled",
+            "spoken_ms": 900,
+            "chunks": 3,
+            "mark": " [not spoken: cancelled before any audio]"
+          },
+          {
+            "id": 10,
+            "at": "2026-09-07T20:23:23.459Z",
+            "role": "assistant",
+            "speaker": null,
+            "text": "reply 9",
+            "speech_outcome": "cancelled",
+            "spoken_ms": 900,
+            "chunks": 3,
+            "mark": " [not spoken: cancelled before any audio]"
+          }
+        ],
+        "attempted": 10,
+        "heard": 4,
+        "spoken": 3,
+        "cut": 1,
+        "cancelled": 6,
+        "silent": 0
+      }
+    ],
+    "totals": {
+      "attempted": 10,
+      "heard": 4,
+      "spoken": 3,
+      "cut": 1,
+      "cancelled": 6,
+      "silent": 0
+    },
+    "missing": []
+  }
+}

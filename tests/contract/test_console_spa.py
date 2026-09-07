@@ -70,9 +70,19 @@ CONTRACT_PATHS = {
     "/api/events",
 }
 
-#: The five views `REWRITE-PLAN.md` 6.5 lists, in its order, plus the Phase 7
-#: placeholder the brief asks for.
-VIEW_IDS = ("overview", "live", "ledgers", "knobs", "health", "notyet")
+#: The five views `REWRITE-PLAN.md` 6.5 lists, in its order, then task 23's four
+#: history views, then the Phase 7 placeholder.
+#:
+#: The four in the middle ARE 6.5's history views. Task 13 built the console
+#: with them named in the "Not yet" card and routed to Phase 7; `REWRITE-PLAN.md`
+#: section 7 then made them half of the Phase 3 gate — "mood and route behaviour
+#: is judged by Ryan from the console's history views" — so task 23 built them
+#: and the "Not yet" card no longer names them.
+VIEW_IDS = (
+    "overview", "live", "ledgers", "knobs", "health",
+    "affect", "route", "nights", "speech",
+    "notyet",
+)
 
 
 def _matches_a_contract_route(path: str) -> bool:
@@ -287,8 +297,9 @@ def test_a_401_clears_the_token_and_shows_the_gate_again(script: str) -> None:
 # --------------------------------------------------------------- the views
 
 
-def test_the_five_views_are_the_ones_the_plan_lists_in_its_order(script: str) -> None:
-    """`REWRITE-PLAN.md` 6.5's order, plus the Phase 7 "not yet" view."""
+def test_the_views_are_the_ones_the_plan_lists_in_its_order(script: str) -> None:
+    """`REWRITE-PLAN.md` 6.5's order, then task 23's four history views, then
+    the Phase 7 "not yet" view."""
     ids = re.findall(r'VIEWS\.push\(\{\s*id:\s*"([a-z]+)"', script)
     assert tuple(ids) == VIEW_IDS
 

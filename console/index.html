@@ -893,6 +893,187 @@ VIEWS.push({ id: "health", label: "Health", render(root) {
   return { stop() { clearInterval(timer); } };
 }});
 
+// ================================================ 6. THE MIND'S HISTORY
+// REWRITE-PLAN 7's Phase 3 gate: "mood and route behaviour is judged by Ryan
+// from the console's history views". Task 13 marked these Not yet; task 23
+// built them. All four are read-only and the brain does the aggregation.
+
+// A tiny inline chart. No library: the console loads nothing from a CDN, and a
+// sparkline is a polyline. Values are normalised per series so mood (-1..1) and
+// a drive (0..1) can share an axis without either being flattened.
+const spark = (points, pick, opts) => {
+  opts = opts || {};
+  const W = opts.w || 720, H = opts.h || 90, PAD = 4;
+  const vals = points.map(pick).map(v => (v === null || v === undefined) ? null : Number(v));
+  const real = vals.filter(v => v !== null && !Number.isNaN(v));
+  if (!real.length) return el("div", { class: "dim2" }, "no points");
+  const lo = opts.lo !== undefined ? opts.lo : Math.min.apply(null, real);
+  const hi = opts.hi !== undefined ? opts.hi : Math.max.apply(null, real);
+  const span = (hi - lo) || 1;
+  const x = i => PAD + (i * (W - 2 * PAD)) / Math.max(1, vals.length - 1);
+  const y = v => H - PAD - ((v - lo) / span) * (H - 2 * PAD);
+  let d = "", pen = false;
+  vals.forEach((v, i) => {
+    if (v === null || Number.isNaN(v)) { pen = false; return; }
+    d += (pen ? " L" : " M") + x(i).toFixed(1) + "," + y(v).toFixed(1);
+    pen = true;
+  });
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.setAttribute("width", "100%"); svg.setAttribute("height", H);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", (opts.label || "series") + ", " + real.length +
+    " points, " + lo.toFixed(2) + " to " + hi.toFixed(2));
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", d.trim()); path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor"); path.setAttribute("stroke-width", "1.5");
+  svg.appendChild(path);
+  return el("div", { class: "scroll" }, svg,
+    el("div", { class: "dim2" }, (opts.label || "") + " — " + real.length + " points, " +
+      lo.toFixed(2) + " .. " + hi.toFixed(2)));
+};
+
+const missingNote = r => (r.missing && r.missing.length)
+  ? el("p", { class: "note bad" }, "could not read: " + r.missing.join(", ") +
+      " — the sections below are what the store had, not a quiet day")
+  : null;
+
+VIEWS.push({ id: "affect", label: "Affect", render(root) {
+  const c = card("Affect history");
+  root.appendChild(c);
+  (async () => {
+    let r;
+    try { r = await api("/api/mind/affect?days=30"); } catch (e) { return fail(root, e); }
+    const note = missingNote(r); if (note) c.appendChild(note);
+    const now = (r.now || {})["mind.mood"] || {};
+    c.appendChild(el("div", { class: "tiles" },
+      tile("valence", num(now.valence)), tile("arousal", num(now.arousal)),
+      tile("label", num(now.label)), tile("bored", num(now.bored)),
+      tile("points, 24 h", (r.recent || []).length),
+      tile("days", (r.daily || []).length)));
+    c.appendChild(el("h3", null, "last " + r.recent_hours + " hours, at the engines' cadence"));
+    c.appendChild(spark(r.recent || [], p => p.v, { label: "valence", lo: -1, hi: 1 }));
+    c.appendChild(spark(r.recent || [], p => p.a, { label: "arousal", lo: -1, hi: 1 }));
+    c.appendChild(el("h3", null, "last " + r.days + " days, one point per service day"));
+    c.appendChild(spark(r.daily || [], p => p.v, { label: "valence", lo: -1, hi: 1 }));
+    c.appendChild(table(["day", "valence", "arousal", "label", "bored"], r.daily || [],
+      (p, col) => col === "day" ? el("td", { class: "mono" }, (p.at || "").slice(0, 10))
+        : el("td", { class: "mono" }, num(p[{ valence: "v", arousal: "a", label: "label", bored: "bored" }[col]]))));
+    c.appendChild(el("h3", null, "what moved it"));
+    c.appendChild(table(["at", "source", "event", "reason"], r.marks || [],
+      (m, col) => col === "reason" ? el("td", { class: "wrap" }, num(m.reason))
+        : el("td", { class: "mono dim" }, num(m[col]))));
+  })();
+}});
+
+VIEWS.push({ id: "route", label: "Route", render(root) {
+  const c = card("Route and intentions");
+  root.appendChild(c);
+  (async () => {
+    let r;
+    try { r = await api("/api/mind/route?limit=200"); } catch (e) { return fail(root, e); }
+    const note = missingNote(r); if (note) c.appendChild(note);
+    c.appendChild(el("p", { class: "note" },
+      "The fields mind-inner-voice.md names — floor score, route pressure, identity gates — " +
+      "are carried under their own names, so a row here matches a line in the rules."));
+    c.appendChild(table(["at", "event", "decision", "why", "drive", "salience", "floor", "pressure", "gates", "run"],
+      r.decisions || [], (d, col) => {
+        if (col === "why") return el("td", { class: "wrap" }, num(d.why));
+        if (col === "run") return el("td", { class: "mono dim2" }, num(d.run_id));
+        if (col === "gates") return el("td", { class: "mono dim2" },
+          d.gates ? (typeof d.gates === "string" ? d.gates : j(d.gates)) : "-");
+        return el("td", { class: "mono" }, num(d[col]));
+      }));
+    const ints = r.intents || {};
+    ["open", "resolved", "expired"].forEach(k => {
+      c.appendChild(el("h3", null, k + " intents (" + (ints[k] || []).length + ")"));
+      c.appendChild(table(["id", "speaker", "intent", "when", "status"], ints[k] || [],
+        (row, col) => col === "intent" ? el("td", { class: "wrap" }, num(row.intent || row.text))
+          : el("td", { class: "mono" }, num(row[col] === undefined ? row[{ when: "when_hint" }[col]] : row[col]))));
+    });
+  })();
+}});
+
+VIEWS.push({ id: "nights", label: "Nights", render(root) {
+  const c = card("Nights");
+  root.appendChild(c);
+  const input = el("input", { type: "date", value: new Date().toISOString().slice(0, 10) });
+  const body = el("div");
+  const load = async () => {
+    body.textContent = "";
+    let r;
+    try { r = await api("/api/mind/night?date=" + encodeURIComponent(input.value)); }
+    catch (e) { return fail(body, e); }
+    const note = missingNote(r); if (note) body.appendChild(note);
+    body.appendChild(el("h3", null, "the window, " + r.date));
+    body.appendChild(table(["faculty", "status", "start", "end", "ms", "calls", "tokens", "gaps"],
+      r.faculties || [], (f, col) => col === "gaps"
+        ? el("td", { class: "wrap dim2" }, f.gaps ? j(f.gaps) : "-")
+        : el("td", { class: "mono" }, num(f[col]))));
+    if ((r.weekly || []).length) {
+      body.appendChild(el("h3", null, "weekly, for the Sunday this date belongs to"));
+      body.appendChild(table(["faculty", "week_ending", "status", "start", "end"], r.weekly,
+        (f, col) => el("td", { class: "mono" }, num(f[col]))));
+    }
+    body.appendChild(el("h3", null, "the digest, verbatim"));
+    body.appendChild(el("pre", { class: "scroll" }, j(r.digest || {})));
+    body.appendChild(el("h3", null, "spoken against attempted, per session"));
+    body.appendChild((r.speech || []).length
+      ? el("ul", null, (r.speech || []).map(line => el("li", { class: "mono" }, line)))
+      : el("p", { class: "dim" }, "no voice turns that day"));
+    body.appendChild(el("h3", null, "the grounded block"));
+    body.appendChild(el("pre", { class: "scroll" }, j(r.daily_digest || {})));
+  };
+  c.appendChild(el("div", { class: "row" }, el("span", { class: "dim" }, "target date"),
+    input, el("button", { onclick: load }, "load")));
+  c.appendChild(body);
+  load();
+}});
+
+VIEWS.push({ id: "speech", label: "Speech", render(root) {
+  const c = card("A day's speech");
+  root.appendChild(c);
+  const input = el("input", { type: "date", value: new Date().toISOString().slice(0, 10) });
+  const body = el("div");
+  const load = async () => {
+    body.textContent = "";
+    let r;
+    try { r = await api("/api/mind/speech?date=" + encodeURIComponent(input.value)); }
+    catch (e) { return fail(body, e); }
+    const note = missingNote(r); if (note) body.appendChild(note);
+    const t = r.totals || {};
+    body.appendChild(el("div", { class: "tiles" },
+      tile("attempted", num(t.attempted)), tile("heard", num(t.heard),
+        (t.attempted && t.heard / t.attempted < 0.8) ? "bad" : "ok"),
+      tile("cut", num(t.cut)), tile("cancelled", num(t.cancelled)),
+      tile("silent", num(t.silent)), tile("sessions", (r.sessions || []).length)));
+    body.appendChild(el("p", { class: "note" },
+      "A reply marked [not spoken: …] was never heard and [cut off: …] was heard only in part. " +
+      "Repetition here may be the robot's own replies being cut off and retried, not the person " +
+      "repeating themselves."));
+    (r.sessions || []).forEach(sess => {
+      body.appendChild(el("h3", null, sess.session_id + " — " + sess.heard + " of " +
+        sess.attempted + " replies heard"));
+      body.appendChild(table(["at", "who", "said", "outcome", "ms", "chunks"], sess.turns || [],
+        (turn, col) => {
+          if (col === "said") return el("td", { class: "wrap" }, (turn.text || ""),
+            turn.mark ? el("span", { class: "dim2" }, turn.mark) : null);
+          if (col === "who") return el("td", { class: "mono dim" }, num(turn.speaker || turn.role));
+          if (col === "outcome") return el("td", null, turn.speech_outcome
+            ? badge(turn.speech_outcome, turn.speech_outcome === "spoken" ? "ok"
+                : (turn.speech_outcome === "cut" ? "warn" : "bad")) : el("span", { class: "dim2" }, "-"));
+          if (col === "ms") return el("td", { class: "mono" }, num(turn.spoken_ms));
+          if (col === "chunks") return el("td", { class: "mono" }, num(turn.chunks));
+          return el("td", { class: "mono dim" }, (turn.at || "").slice(11, 19));
+        }));
+    });
+  };
+  c.appendChild(el("div", { class: "row" }, el("span", { class: "dim" }, "day"),
+    input, el("button", { onclick: load }, "load")));
+  c.appendChild(body);
+  load();
+}});
+
 // ============================================================== 6. NOT YET
 VIEWS.push({ id: "notyet", label: "Not yet", render(root) {
   const items = [
@@ -905,8 +1086,8 @@ VIEWS.push({ id: "notyet", label: "Not yet", render(root) {
      "Stores state.stt_substitutions and does not apply: this brain has no STT substitution service (task 13 Part A, difference 4)."],
     ["Robot control beyond start / stop / volume / mute", ["POST /api/robot/restart", "POST /api/robot/deploy", "POST /api/speakers/{id}/relabel", "POST /api/session/reset"],
      "deploy answers 501 (it is an SSH build against the Pi: make robot-deploy). relabel and session/reset exist and send body frames; they are Phase 7 views here."],
-    ["Mood and soma history, state views per engine", ["GET /api/state/{table}", "GET /api/state/{table}/{key}"],
-     "The generic state reader is live and the Ledgers view uses it; the 6.5 history views are Phase 7."]
+    ["State views per engine, raw", ["GET /api/state/{table}", "GET /api/state/{table}/{key}"],
+     "The generic state reader is live and the Ledgers view uses it. The 6.5 HISTORY views are no longer here: task 23 built them as Affect, Route, Nights and Speech."]
   ];
   root.appendChild(card("Phase 7 — not built here",
     el("p", { class: "note" }, "REWRITE-PLAN 6.5 lists these; task 13's brief puts them in Phase 7. ",

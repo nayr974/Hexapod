@@ -1,0 +1,19 @@
+# Task 23 Part A -- tests, box gx10-2, 2026-09-07T13:26:05-07:00
+# HEAD before this commit: 0100980
+
+$ uv run pytest tests/contract/test_console_mind_views.py
+19 passed, 2 warnings in 0.46s
+
+$ uv run pytest tests/contract/test_console_api.py tests/contract/test_console_spa.py
+94 passed, 2 warnings in 3.28s
+
+$ uv run pytest          # the whole suite
+2833 passed, 5 skipped, 1 xfailed, 160 warnings in 86.02s (0:01:26)
+
+$ uv run ruff check
+All checks passed!
+
+# Engines untouched throughout (systemctl --user show, read-only):
+#   tier-b-vllm: active, MainPID=735161, NRestarts=0
+#   tts-qwen3-vc: active, MainPID=736972, NRestarts=0
+#   stt-nemo-speech: active, MainPID=737520, NRestarts=0

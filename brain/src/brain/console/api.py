@@ -53,6 +53,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from ..store.errors import ColumnError, KnobBoundsError, TableKindError, UnknownTableError
 from . import knobs as knobmod
+from . import mind_views
 from . import voice as voicemod
 from .errors import ConsoleError
 from .events import HEARTBEAT_S, EventBus, parse_last_event_id, sse_stream
@@ -326,6 +327,21 @@ async def _json_body(request: Request) -> dict[str, Any]:
     return parsed
 
 
+def _int_param(raw: str | None, default: int, low: int, high: int) -> int:
+    """A bounded integer from the query string. Out of range is a 422, not a
+    silent clamp: a caller asking for 900 days should be told, not quietly
+    given 365."""
+    if raw in (None, ""):
+        return default
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise ConsoleError(422, f"{raw!r} is not an integer", {"min": low, "max": high}) from None
+    if not low <= value <= high:
+        raise ConsoleError(422, f"{value} is out of range", {"min": low, "max": high})
+    return value
+
+
 def _query(api: ConsoleAPI, table: str, where: dict, order: str | None, limit: int) -> list[dict]:
     try:
         return api.store.query(table, where=where or None, order=order, limit=limit)
@@ -453,6 +469,42 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         limit = _limit(params.get("limit"))
         rows = _query(api, "ledger", where, params.get("order") or "id desc", limit)
         return {"count": len(rows), "limit": limit, "ledger": rows}
+
+    # ------------------------------------------------- the mind's history views
+    #
+    # Task 23 Part A. `REWRITE-PLAN.md` section 7's Phase 3 gate has two halves:
+    # a week of clean nights, and "mood and route behaviour is judged by Ryan
+    # from the console's history views". Task 13 built the console and marked
+    # these "Not yet". These four are those views.
+    #
+    # Every one is READ-ONLY and reads only what the store already holds -- no
+    # migration, no new writer. Each does its aggregation HERE rather than in
+    # the browser, because the alternative is shipping thirty days of ledger
+    # rows to the client to draw one point per day.
+
+    @router.get("/mind/affect", summary="mood, soma and drives over time")
+    async def mind_affect(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        days = _int_param(request.query_params.get("days"), 30, 1, 365)
+        return mind_views.affect(api.store, days=days)
+
+    @router.get("/mind/route", summary="what the robot decided to do, and why")
+    async def mind_route(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        params = request.query_params
+        return mind_views.route(
+            api.store, since=params.get("since"), limit=_limit(params.get("limit"))
+        )
+
+    @router.get("/mind/night", summary="one night: the window, the digest, the day")
+    async def mind_night(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        return mind_views.night(api.store, date=request.query_params.get("date"))
+
+    @router.get("/mind/speech", summary="a day's replies and what became of their audio")
+    async def mind_speech(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        return mind_views.speech(api.store, date=request.query_params.get("date"))
 
     @router.get("/health", summary="brain, engines, store, integrations, prefix")
     async def health(request: Request) -> dict[str, Any]:

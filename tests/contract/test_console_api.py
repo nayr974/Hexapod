@@ -56,6 +56,11 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/api/ledger"),
     ("GET", "/api/health"),
     ("GET", "/api/knobs"),  # task 13 Part A addition, in the contract's table
+    # Task 23 Part A: the mind's history views, the Phase 3 gate's second half
+    ("GET", "/api/mind/affect"),
+    ("GET", "/api/mind/route"),
+    ("GET", "/api/mind/night"),
+    ("GET", "/api/mind/speech"),
     # Write paths
     ("PUT", "/api/knobs/{name}"),
     ("POST", "/api/robot/{action}"),

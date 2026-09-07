@@ -29,6 +29,10 @@ Every store table (`docs/contracts/store.md`) is readable:
 | `GET /api/turns?session=&since=&limit=` | the transcript |
 | `GET /api/jobs?stamps=` | jobs with schedule, last run, after-guard state. *(task 21 Part D.3, added)* The nightly window's completion stamps (`nightly:<faculty>@<date>`, `weekly:<faculty>@<sunday>`) are **excluded by default**; `?stamps=1` includes them, and `stamps_hidden` counts what was left out |
 | `GET /api/ledger?source=&since=&limit=` | any ledger source |
+| `GET /api/mind/affect?days=` | *(task 23 Part A, added)* mood, soma and drives over time: the last 24 h at the engines' own cadence and the last `days` (default 30, 1..365) at one point per service day, plus the events that moved them and the current `state` rows. `days` out of range is 422, not a silent clamp |
+| `GET /api/mind/route?since=&limit=` | *(task 23 Part A, added)* the route decisions with the fields `docs/rules/mind-inner-voice.md` names — floor score, route pressure, identity gates — carried under their own names, each row linked to its `run_id`/`session_id`, plus the durable intents split open/resolved/expired |
+| `GET /api/mind/night?date=` | *(task 23 Part A, added)* one target date: the window table from the `nightly:` stamps (faculty, start, end, ms, calls, tokens, outcome, gaps), any `weekly:` stamp whose week contains that date, the digest's eight fields verbatim, and the `daily_digest` including its spoken-against-attempted line per session. Defaults to today |
+| `GET /api/mind/speech?date=` | *(task 23 Part A, added)* a day's turns grouped by session, each assistant turn with `speech_outcome`, `spoken_ms`, `chunks` and becoming's own corpus mark, with per-session and whole-day totals. The totals are `attempted` (every outcome but `silent`), `heard` (`spoken` plus `cut`), and one count per outcome under its own name, so `heard` and `spoken` are never the same number by accident. Defaults to today |
 | `GET /api/health` | brain, each engine's `/health`, store, perception socket, integrations' reachability, uptime, versions |
 | `GET /api/knobs` | *(task 13 Part A, added)* every declared knob with its `type`, `min`, `max`, `choices`, `restart_required` and whether a write applies live. The knobs editor's list; `GET /api/state/knobs` returns the same rows undecoded |
 
@@ -236,3 +240,19 @@ Full detail, with the evidence for each, in
    (the three gate modes and `gate.floor_theta0` via `GateStack.config`,
    `turn.max_tokens`, `turn.tool_max_iterations`, `turn.recall_deadline_s` on
    the engine, and `tts.voice` on the TTS client).
+
+## The mind's history views (task 23)
+
+The four routes above are the Phase 3 gate's second half — `REWRITE-PLAN.md`
+section 7, "mood and route behaviour is judged by Ryan from the console's
+history views". Task 13 built the console with them marked "Not yet"; task 23
+built them.
+
+All four are **read-only** and read only what the store already holds: `state`,
+`ledger`, `turns` and `jobs` as they are. No migration, no new writer, no engine
+call. Each does its aggregation on the brain rather than in the browser, because
+the alternative is shipping thirty days of ledger rows to draw thirty points.
+
+Each response carries a **`missing`** list naming any section that could not be
+read. A view that loses one source shows the others and says so: a console page
+is not worth a 500, and a blank section must never be mistaken for a quiet day.
