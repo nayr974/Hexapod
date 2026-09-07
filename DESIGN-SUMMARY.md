@@ -328,7 +328,12 @@ change what shares a GPU, not whether things share one: whatever is
 co-resident on each box still time-slices, and the scheduling rules the
 single box produced (the tier split by deadline, ambient consumers
 yielding while speaking, decode held for the first clause) stay in force
-on each box. Ryan's words: scheduling will still be a concern.
+on each box. Ryan's words: scheduling will still be a concern. On
+2026-09-06 the second box came online with its own worker session
+(task 17), without the QSFP cable; its first job is the speech engines
+on a second GPU over the LAN so the contention measured on one box can be
+measured with two, and Ryan's stated intent for the cable is DeepSeek V4
+Flash across the pair.
 
 Options, in the order they are being considered:
 

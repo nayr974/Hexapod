@@ -1,10 +1,12 @@
 # Hexapod repo: working agreement for Claude sessions
 
-Two Claude Code sessions share this repo. One runs on Ryan's Windows box and
-does planning, contracts, rule extraction and review. One runs on the GX10
-(`gx10-1`, DGX OS, Ubuntu 24.04 arm64, NVIDIA GB10) and does the hands-on
-work: bring-up, builds, benchmarks, and later the on-device code. Git is the
-channel between them. Neither session guesses what the other measured.
+Three Claude Code sessions share this repo. One runs on Ryan's Windows box
+and does planning, contracts, rule extraction and review. One runs on each
+GX10 (`gx10-1` and, since 2026-09-06, `gx10-2`; DGX OS, Ubuntu 24.04
+arm64, NVIDIA GB10) and does the hands-on work on its own box: bring-up,
+builds, benchmarks, and the on-device code. Git is the channel between
+them. No session guesses what another measured, and no worker touches the
+other worker's box; a brief names the box it is for.
 
 ## Read first
 
@@ -43,7 +45,12 @@ channel between them. Neither session guesses what the other measured.
 - Use `uv` virtual environments or containers. Never install into the
   system Python. Never change BIOS, security, driver or power-management
   settings; if a step needs one, write it down and ask.
-- The second GX10 is not part of any task unless the brief names it.
+- Each worker works on its own box. A brief names the box it is for; a
+  brief for the other box is not yours. `gx10-1` holds the brain, Tier A
+  and the robot's head link; `gx10-2` is the second box, brought up in
+  task 17. Cross-box steps (one box's engines used by the other's brain)
+  are coordinated through the planning session, never by one worker
+  changing the other's box.
 - Physical steps (power adapters, cables, meters, the Reachy) are done by
   Ryan. The brief marks them. Record what the box reports before and after.
 - Secrets go in `.env` files that are gitignored. Never commit a token, an

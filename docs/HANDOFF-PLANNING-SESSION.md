@@ -179,6 +179,12 @@ in short form.
   docs/rules/mind-affect.md, mind-inner-voice.md and mind-faculties.md
   from workspace-engines; task 14 is the first mind slice and makes the
   yield rule and preempt real.
+- A second worker exists since 2026-09-06 on `gx10-2` (ListAgents row
+  `gx10-2-<words>`, ref e5ac5b at first sight). Task 17 is its first brief:
+  baseline and parity from the first box's scripts and lockfiles, the
+  speech engines on the LAN for the two-box contention measurement
+  (`gx10-1`'s task 18), and the DeepSeek V4 Flash pair prepared for the
+  cable. It needs a docker group and its own deploy key from Ryan.
 - Ryan's standing authorisation (2026-09-06): the planning session commits
   and pushes at will in this repo (CLAUDE.md, planning rules). Ryan wants
   technical decisions reported with their reasoning, not put to him;
