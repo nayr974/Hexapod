@@ -235,7 +235,9 @@ in short form.
   three unit items (STT's SIGTERM, the absolute repo path that has broken
   three things on gx10-2's lower-case checkout, the console's jobs
   filter for both stamp prefixes).
-- Task 19 ended on the remote arm at 14:14Z on 2026-09-07 and stays
+- Task 19 is closed at fd4b024 (2026-09-07); decision 19 and the numbers
+  are in REWRITE-PLAN 3 and 10 and DESIGN-SUMMARY 6.3 and 8. Task 21 is
+  running on gx10-1. Task 19 ended on the remote arm at 14:14Z and stays
   there: Tier A on gx10-1, STT, TTS and Tier B on gx10-2 at 10.0.0.46
   (Wi-Fi at both ends), the three local units stopped, `make
   speech-local` flips back. Four arms: first audio 2.96 / 1.99 / 4.03 /

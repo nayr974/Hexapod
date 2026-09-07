@@ -146,6 +146,24 @@ is still streaming and its TTFT nothing, and only one vLLM-Omni TTS engine
 fits beside the two tiers, so `deploy/` pins one resident TTS engine with
 its memory fraction and starts it after both tiers are healthy.
 
+Task 19 (`docs/results/19-two-box-speech.md`, 2026-09-07) measured the
+same chain with STT, TTS and Tier B on the second box over the LAN (Wi-Fi
+at both ends, task 17) and Tier A alone on the first. Pooled over two
+passes of each arm: end of speech to first audio 3.26 s local against
+2.21 s remote, underruns 0.31 against 0.07 per 100 chunks, Tier A decode
+6.1 against 11.3 tokens/s, box power 35 W against 12 W; end of speech to
+final transcript unchanged at 0.39 to 0.40 s. With the text held constant
+a concurrent Tier A decode costs the local TTS engine's first chunk 6.9
+times (570 ms to 3,953 ms) and its production falls below real time; on
+the remote arm the same decode costs 0.6 ms. The LAN hop is about 20 ms
+of first audio and its tail (task 17's 75 ms p95, a 191 ms ping max in
+the run) never showed in a turn's audio. So the contention tax above is
+not paid when the speech engines have their own GPU, and the brain runs
+that way now (decision 19). What runs where on the robot is still open,
+since it is a mass and power question as much as a latency one; the
+measurement to repeat when the wired path or the cable exists is Part C
+as written, and it is expected to move variance, not the median.
+
 ### 3.1 The two bodies
 
 The Reachy Mini is the face. It owns everything about talking to a person:
@@ -1306,6 +1324,14 @@ Recorded so they are not re-litigated. Each can be reopened with a reason.
     `docs/rules/` and `docs/contracts/`; the tests are the golden, rules
     and contract suites plus the measured latency budgets; behaviour is
     judged by Ryan on the running robot.
+19. The speech engines and Tier B run on the second box when it is
+    reachable; Tier A stays with the brain. Measured in task 19
+    (2026-09-07): first audio 3.26 s to 2.21 s, underruns down 78 %, Tier
+    A decode up 86 %, transcript latency unchanged, at a 20 ms hop. The
+    switch is one env file and a restart in either direction (`make
+    speech-remote` / `speech-local`), the three engines on the second box
+    carry keys (task 22), and the layout on the robot itself is decided
+    with the hexapod's mass and power budget, not by this measurement.
 9. The voice gateway is a brain module, not a process.
 10. Perception writes through the brain's store socket, owns gaze, and
     ingests both the head stream and the body depth camera.

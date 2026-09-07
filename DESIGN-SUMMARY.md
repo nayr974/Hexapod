@@ -351,7 +351,13 @@ and the addresses must be persisted by netplan because NetworkManager
 profiles on DGX OS do not survive a reboot. Third, the first boot after
 any NCCL topology change re-runs JIT tuning for about 36 minutes, so the
 first pair boot is budgeted at an hour. The launch plan is
-`docs/tasks/drafts/pair-launch-plan.md`.
+`docs/tasks/drafts/pair-launch-plan.md`. Task 19 then measured the speech
+role on the second box (section 8): the two-box layout takes 1.05 s off
+first audio and removes the cut-outs on the Wi-Fi path, before the cable,
+and the brain runs that way on the desk now. The pair bench, when the
+cable arrives, stops those engines for its duration; which of the two
+roles the second box keeps on the robot, or whether the robot carries
+both boxes, is the base-design question sections 3 and 4 hold open.
 
 Options, in the order they are being considered:
 
@@ -555,7 +561,14 @@ closed the loop: decode is held from the first clause until the engine's
 first chunk is out, released on the event, and the prefix is aligned to
 the engine's real block with the tool specs inside it. On the harness
 inputs first audio is 3.4 s p50 and Tier A's first token 0.24 s with the
-full prefix cached.
+full prefix cached. Task 15 put the robot on the direct head link at 1.8
+ms and Ryan's 21 turns came in at 2.9 s p50. Task 19 (2026-09-07) moved
+STT, TTS and Tier B to the second box over Wi-Fi and left Tier A alone on
+the first: first audio 3.26 s to 2.21 s pooled over two passes of each
+arm, underruns 0.31 to 0.07 per 100 chunks, Tier A decode 6.1 to 11.3
+tokens/s, transcript latency unchanged, the hop 20 ms. The brain runs that
+way now; the cut-outs Ryan heard were the TTS engine falling below real
+time under Tier A's decode on one GPU, and on two GPUs that cost is 0.6 ms.
 
 Task 03 (`docs/results/03-layout-and-prefix-levers.md`) found the layout and
 the prompt shape that meet both budgets. Floor classifier alone on the
