@@ -215,11 +215,23 @@ in short form.
   two-box layout are both pending. Ryan declined a quiet rule; tests and
   his sessions may overlap, and the audit in task 18's results says what
   overlapped what.
-- The second worker's session on gx10-2 ended after its first report; it
-  needs a restart, a docker group and its own deploy key before task 17
-  can proceed. gx10-1 reaches the LAN only over Wi-Fi now (74 ms from
-  gx10-2); a USB Ethernet adapter on gx10-1 for the LAN is recommended
-  before task 18's two-box measurement.
+- gx10-2 is unblocked as of 2026-09-06 23:30 local: docker group, its
+  own write deploy key (generated on the box at Ryan's request, recorded
+  in the results), SSH origin, git-lfs installed, clone at 4b92107. Its
+  worker is reachable at `bridge:session_01KNtoHe3YfdyCAYqRBQWZdT`
+  (ListAgents name `gx10-2-hidden-stearns`); the send after its first
+  session ended returned 409 but the same address worked once it was
+  back. Task 17 is running there, Parts A to D, checkpoint commit and
+  push per part; rulings sent: bind engines on enP7s7 10.0.0.45 only,
+  DGX OS lineage differs (7.5.0 native, platform "DGX Server for KVM")
+  and goes in the parity table, no audio hardware on the box and none
+  needed, stop before Part D's checkpoint download if it would leave
+  under 100 GB free, nothing touches gx10-1 during tonight's nightly
+  window. Task 19 (two-box speech, on gx10-1) is briefed once Part C's
+  URLs and standalone numbers are pushed. gx10-1 reaches the LAN only
+  over Wi-Fi (74 ms from gx10-2); a USB Ethernet adapter on gx10-1 for
+  the LAN is recommended before task 19. A 0.5 m 200G QSFP56 DAC is on
+  order for the pair.
 - Ryan's standing authorisation (2026-09-06): the planning session commits
   and pushes at will in this repo (CLAUDE.md, planning rules). Ryan wants
   technical decisions reported with their reasoning, not put to him;
