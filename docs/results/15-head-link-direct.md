@@ -1870,13 +1870,12 @@ own checks report **0** unmasked `token=` (the single occurrence in each reads
 
 Under the size rule Ryan issued during Part E (no file over 5 MB under
 `bench/`), the two D.3 snapshots were copied to `~/bench-archive/15/partD/`
-and removed from the working tree. They **remain as blobs in the local,
-unpushed commit `b68ae81`** ("Task 15 Part D: the robot's sockets on the head
-link"), which was made before the rule arrived, so this is a forward move in the
-working tree and not a history rewrite. **Pushing task 15 as it stands would
-put 24.9 MB of `.sqlite` under `bench/15/` into `origin`**; if the size rule is
-meant to bind the pushed history too, `b68ae81` has to be rewritten before the
-push, and that is a decision for Ryan and the planning session, not this task.
+and removed from the working tree. They remain as blobs in commit `b68ae81`
+("Task 15 Part D: the robot's sockets on the head link"), which was made and
+pushed to `origin` inside `14e4c31` at 02:54Z, before the rule arrived, so the
+24.9 MB is already in the shared history and this is a forward move in the
+working tree, not a history rewrite (pushed history is never rewritten). Like
+`bench/14`, it is recorded as a pre-rule exception.
 
 ```
 d3e2b04fced68c58eb87a8f392958e83be699df7c131becb4ab9d4f0bc3fb885  ~/bench-archive/15/partD/turns-store-snapshot.sqlite            (12,615,680 B)
