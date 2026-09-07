@@ -1,0 +1,27 @@
+# bench/19/partB/speak_trace.py --self-check  2026-09-07T10:14:06.303Z
+# a synthetic run whose numbers are known, through the same summariser
+# and the same per-chunk CSV join the real runs use. Nothing is dialled.
+
+  ok    first chunk (engine - request)     got          500.0  want 500.0
+  ok    first chunk (session - request)    got          500.0  want 500.0
+  ok    audio seconds                      got            9.0  want 9.0
+  ok    production wall s                  got           10.3  want 10.3
+  ok    RTF, audio s per wall s            got         0.8738  want 0.8738
+  ok    RTF, wall s per audio s            got         1.1444  want 1.1444
+  ok    chunks                             got             90  want 90
+  ok    send lag p50 ms                    got            2.0  want 2.0
+  ok    send lag max ms                    got            2.0  want 2.0
+  ok    LAN hop ms (first byte - 556.2)    got          -56.2  want -56.2
+  ok    Pi behind ms                       got           1946  want 1946
+  ok    Pi behind %% of wall               got           13.9  want 13.9
+  ok    Pi slow %% of chunks               got            3.0  want 3.0
+  ok    brain - Pi s                       got           -3.7  want -3.7
+  ok    csv rows                           got             90  want 90
+  ok    csv send_lag_ms                    got            2.0  want 2.0
+  ok    csv cum_audio_s (last)             got            9.0  want 9.0
+  ok    csv brain_to_driver_ms             got            3.0  want 3.0
+
+  wrote bench/19/partB/self-check/1/run.json and bench/19/partB/self-check/1/chunks.csv
+  now: uv run python bench/19/partB/cells.py --runs-dir bench/19/partB
+
+# 18 of 18 checks passed

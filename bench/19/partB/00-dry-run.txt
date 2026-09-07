@@ -1,0 +1,38 @@
+# bench/19/partB/00-dry-run.txt -- speak_trace.py --dry-run, both arms, 2026-09-07T10:14:05Z
+# Nothing was connected, submitted, read from the store or written. The env
+# file used is a STAND-IN in a scratch directory with a fake token, not the
+# live ~/.config/hexapod/brain.env; the live file was not read for this.
+
+$ uv run python bench/19/partB/speak_trace.py --cell local-idle --dry-run --env-file <stand-in local env>
+# bench/19/partB/speak_trace.py  cell local-idle  2026-09-07T10:14:05.998Z
+  text:      /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt  278 chars, 54 words, ~21.4 s at 13.0 chars/s
+  clauses:   4 (clause)
+    0:  82 chars  The room is quiet this morning, and the light through the window is even and grey.
+    1:  74 chars  A fan turns somewhere down the hall, steady enough that nobody notices it.
+    2:  86 chars  On the table there is a cup of tea, a notebook, and a pen that has rolled to the wall.
+    3:  33 chars  Nothing here needs attention yet.
+  arm:       local  tts=http://127.0.0.1:8013
+  trace knob:BRAIN_TTS_TRACE=1
+  via:       tts  (the fixed text down the play-only tts path)
+  busy:      False  (session busy-probe)
+  pi:        journal read over ssh pollen@10.0.0.43
+  out:       /home/ryan/Repos/Hexapod/bench/19/partB/runs/local-idle
+  auth:      voice Bearer header (token found)   /robot Bearer header (token found)   (no token value is ever printed or written)
+  --dry-run: nothing was connected, submitted, read or written
+
+$ uv run python bench/19/partB/speak_trace.py --cell remote-busy --dry-run --via run --env-file <stand-in remote env>
+# bench/19/partB/speak_trace.py  cell remote-busy  2026-09-07T10:14:06.221Z
+  text:      /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt  278 chars, 54 words, ~21.4 s at 13.0 chars/s
+  clauses:   4 (clause)
+    0:  82 chars  The room is quiet this morning, and the light through the window is even and grey.
+    1:  74 chars  A fan turns somewhere down the hall, steady enough that nobody notices it.
+    2:  86 chars  On the table there is a cup of tea, a notebook, and a pen that has rolled to the wall.
+    3:  33 chars  Nothing here needs attention yet.
+  arm:       remote  tts=http://10.0.0.46:8013
+  trace knob:BRAIN_TTS_TRACE=1
+  via:       run  (a /robot turn, the Pi speaks)
+  busy:      True  (session busy-probe)
+  pi:        journal read over ssh pollen@10.0.0.43
+  out:       /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-busy
+  auth:      voice Bearer header (token found)   /robot Bearer header (token found)   (no token value is ever printed or written)
+  --dry-run: nothing was connected, submitted, read or written

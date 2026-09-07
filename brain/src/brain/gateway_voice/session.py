@@ -69,9 +69,12 @@ from .tts import (
     ClauseCutter,
     TtsEngine,
     TtsError,
+    TtsTrace,
+    current_trace,
     pause_ms_for,
     safe_release,
     shape_text,
+    trace_enabled,
 )
 from .turn_end import EouVote, HallucinationFilter, TurnEndpointer
 from .vad import VadVote
@@ -129,6 +132,7 @@ class VoiceSession:
         vad: VadVote | None = None,
         eou: EouVote | None = None,
         hallucination_filter: HallucinationFilter | None = None,
+        trace: bool | None = None,
     ) -> None:
         self.config = config
         self._send_json = send_json
@@ -229,6 +233,12 @@ class VoiceSession:
         #: here rather than reconstructed from a log. Part A.2 reads them:
         #: one `ledger` row per turn, then the dict starts the next turn empty.
         self.marks: dict[str, float] = {}
+        #: Task 19 Part B: `BRAIN_TTS_TRACE=1` adds a second row per reply, the
+        #: per-chunk trace. Read once per socket, so a socket is tracing or it
+        #: is not; `trace=` overrides it for a test. Off, `_trace` stays `None`
+        #: and every line below that touches it is one `is not None`.
+        self._trace_on = trace_enabled() if trace is None else bool(trace)
+        self._trace: TtsTrace | None = None
         #: The row's own per-turn state, reset with `marks`.
         self._pcm_bytes = 0  #: bytes of PCM actually handed to `send_bytes`
         self._turn_text = ""  #: the transcript this turn submitted
@@ -704,31 +714,50 @@ class VoiceSession:
     async def _speak(self, item: _TtsItem) -> None:
         started = False
         epoch = self._cancel_epoch
+        # Task 19 Part B. `trace` is `None` unless `BRAIN_TTS_TRACE=1`, and the
+        # `current_trace` token scopes it to THIS clause's task: the engine's
+        # async generator runs in the context of whoever resumes it, which is
+        # this coroutine, so a second session's clause cannot land in this row.
+        trace = self._trace_clause_start(item)
+        token = current_trace.set(trace) if trace is not None else None
+        failure: str | None = None
         try:
             stream = self.tts_engine.stream(item.text, item.instruct)
             async for pcm in stream:
                 if self._cancel_epoch != epoch or self.closed:
                     return
+                mark = trace.chunk_received(len(pcm)) if trace is not None else None
                 if not started:
                     started = True
                     await self._begin_audio()
                 await self._send_frames(pcm)
+                if trace is not None:
+                    # After the chunk's 20 ms frames have gone to `send_bytes`:
+                    # what the gateway handed the socket, which is the point the
+                    # Pi's own arrival is measured against.
+                    trace.chunk_sent(mark)
             if item.pause_ms and started and self._cancel_epoch == epoch:
                 await self._send_frames(self._silence(item.pause_ms))
         except asyncio.CancelledError:
             raise
         except TtsError as exc:
+            failure = str(exc)
             await self.send_error(protocol.ERROR_TTS_BACKEND, str(exc), exc.status)
             if not started:
                 # The backend refused the clause before any PCM: no
                 # `audio.start` was sent, so no `audio.end` is owed.
                 return
         except Exception as exc:  # noqa: BLE001
+            failure = f"TTS failed: {exc}"
             await self.send_error(protocol.ERROR_TTS_BACKEND, f"TTS failed: {exc}")
             if not started:
                 return
         finally:
             self.marks["last_audio"] = time.monotonic()
+            if trace is not None:
+                trace.clause_end(pause_ms=item.pause_ms, error=failure)
+            if token is not None:
+                current_trace.reset(token)
         # Part D (`brain/turn/pacing.py`): this is the one place that knows
         # how much of the reply has actually been handed to the speaker, and
         # the clause's frames have now gone to `send_bytes`.
@@ -750,6 +779,19 @@ class VoiceSession:
             # frame anyway (`cortex_client.py:545-547`), and it is owed the one
             # `audio.end` its single `tts` request bought.
             await self._end_audio()
+
+    def _trace_clause_start(self, item: _TtsItem) -> TtsTrace | None:
+        """The reply's trace, opened on its first clause. `None` with the knob
+        off, which is every socket unless `BRAIN_TTS_TRACE=1` is in the
+        environment the brain was started with."""
+        if not self._trace_on:
+            return None
+        if self._trace is None:
+            self._trace = TtsTrace(
+                sample_rate=int(getattr(self.tts_engine, "sample_rate", 24000) or 24000)
+            )
+        self._trace.clause_start(item.text)
+        return self._trace
 
     async def _begin_audio(self) -> None:
         """`audio.start`: once per clause on v1, once per **reply** when driven.
@@ -1053,7 +1095,8 @@ class VoiceSession:
         self._finish_turn(reason)
 
     def _finish_turn(self, reason: str) -> None:
-        """One `ledger` row, `source='gateway'`, event `turn_marks`, then reset.
+        """One `ledger` row, `source='gateway'`, event `turn_marks`, then reset
+        -- and, with `BRAIN_TTS_TRACE=1`, a second one, event `tts_trace`.
 
         Never raises: the record is a record, and a store that is missing or
         wedged must not take the voice path down with it. An empty `marks`
@@ -1064,25 +1107,50 @@ class VoiceSession:
         pcm_bytes, self._pcm_bytes = self._pcm_bytes, 0
         text, self._turn_text = self._turn_text, ""
         run_id, self._turn_run_id = self._turn_run_id, None
+        # Task 19 Part B: the trace is per REPLY, so it is taken and cleared
+        # here with everything else. `None` unless the knob is on.
+        trace, self._trace = self._trace, None
         self._run_done = False
-        if not marks or self.ledger is None:
+        if self.ledger is None or (not marks and trace is None):
             return
-        try:
-            row = build_turn_marks_row(
-                marks,
-                session_id=self.session_id,
-                socket_id=self.socket_id,
-                run_id=run_id,
-                client_msg_id=self._client_msg_id,
-                reason=reason,
-                drive=self.drive,
-                driven=self.driven,
-                transcript=text,
-                pcm_bytes=pcm_bytes,
-                sample_rate=int(getattr(self.tts_engine, "sample_rate", 24000) or 24000),
-                now_monotonic=time.monotonic(),
-                now_wall=time.time(),
-            )
-            self.ledger(row)
-        except Exception:  # noqa: BLE001 - the ledger never breaks a turn
-            log.exception("voice: writing the turn_marks row failed")
+        if marks:
+            try:
+                row = build_turn_marks_row(
+                    marks,
+                    session_id=self.session_id,
+                    socket_id=self.socket_id,
+                    run_id=run_id,
+                    client_msg_id=self._client_msg_id,
+                    reason=reason,
+                    drive=self.drive,
+                    driven=self.driven,
+                    transcript=text,
+                    pcm_bytes=pcm_bytes,
+                    sample_rate=int(getattr(self.tts_engine, "sample_rate", 24000) or 24000),
+                    now_monotonic=time.monotonic(),
+                    now_wall=time.time(),
+                )
+                self.ledger(row)
+            except Exception:  # noqa: BLE001 - the ledger never breaks a turn
+                log.exception("voice: writing the turn_marks row failed")
+        if trace is not None and trace.clauses:
+            # A SECOND row, same `source='gateway'`, event `tts_trace`, joined
+            # to the first by `run_id` + `socket_id` and to the Pi's `ws-speak
+            # summary` line by `run_id`. Written after the marks row so a
+            # failure here cannot cost the turn its chain.
+            try:
+                self.ledger(
+                    trace.row(
+                        session_id=self.session_id,
+                        socket_id=self.socket_id,
+                        run_id=run_id,
+                        client_msg_id=self._client_msg_id,
+                        reason=reason,
+                        drive=self.drive,
+                        driven=self.driven,
+                        now_monotonic=time.monotonic(),
+                        now_wall=time.time(),
+                    )
+                )
+            except Exception:  # noqa: BLE001 - the ledger never breaks a turn
+                log.exception("voice: writing the tts_trace row failed")

@@ -1,0 +1,44 @@
+# bench/19/partC/00-dry-rehearsal.txt -- the 'not served' path, rehearsed
+# against a DEAD LOOPBACK ADDRESS (127.0.0.9), not gx10-2. Nothing was sent
+# to 10.0.0.46: this run only proves the script documents what that box's
+# worker must serve and exits 2 rather than measuring nothing.
+# $ bash bench/19/partC/pull_from_gx10_2.sh --host 127.0.0.9
+
+# bench/19/partC/pull_from_gx10_2.sh
+# host: gx10-1   started: 2026-09-07T10:10:29+00:00
+# pulling FROM gx10-2 (127.0.0.9) TO this box; read-only, GET only.
+
+probe:             http://127.0.0.9:8099/xfer-10mb.bin  -> no content-length / no answer
+probe:             http://127.0.0.9:8099/xfer/xfer-10mb.bin  -> no content-length / no answer
+probe:             http://127.0.0.9:8000/xfer-10mb.bin  -> no content-length / no answer
+probe:             http://127.0.0.9:8080/xfer-10mb.bin  -> no content-length / no answer
+
+NOT MEASURED: no 10 MB file is being served from gx10-2 at any address this
+script knows, so nothing was pulled and nothing was written.
+
+WHAT gx10-2's WORKER MUST SERVE (this box must not, and did not, do any of it):
+
+    # on gx10-2, in its own scratch directory, NOT in the repo
+    mkdir -p ~/xfer && cd ~/xfer
+    head -c 10485760 /dev/urandom > xfer-10mb.bin
+    sha256sum xfer-10mb.bin        # record this in gx10-2's results
+    python3 -m http.server 8099 --bind 127.0.0.9
+
+  * exactly 10485760 bytes (10 MiB), the size task 17 A.2 used in the other
+    direction, so the two numbers are comparable;
+  * random bytes, not a compressible file, so no layer can cheat the transfer;
+  * served on 127.0.0.9:8099 -- task 17 A.1 found that this box's engines answer
+    on 127.0.0.9 and not on loopback, so the bind address matters;
+  * left up for the length of task 19 Part C's window and then stopped. It is
+    an unauthenticated static server on the LAN, so it should serve that one
+    directory and nothing else, and not be left running.
+
+Then, on gx10-1:
+
+    bash bench/19/partC/pull_from_gx10_2.sh --out bench/19/partC/01-reverse-transfer.txt
+
+Ask the planning session to pass this to gx10-2's worker; a worker on this box
+does not configure that one (CLAUDE.md, "Each worker works on its own box").
+
+# finished (not measured): 2026-09-07T10:10:29+00:00
+exit: 2

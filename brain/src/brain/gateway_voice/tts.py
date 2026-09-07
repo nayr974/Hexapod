@@ -46,9 +46,14 @@ then `audio.end`, so the client's accounting stays balanced and the relay's
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import dataclasses
+import datetime as _dt
 import logging
+import os
 import re
+import time
+from collections.abc import Callable
 from typing import Any, Protocol, runtime_checkable
 
 from .protocol import TTS_FRAME_MS, TTS_SAMPLE_RATE
@@ -64,13 +69,25 @@ __all__ = [
     "PAUSE_CLAUSE_MS",
     "PAUSE_SENTENCE_MS",
     "SENTENCE_MARKS",
+    "TRACE_ENV",
+    "TRACE_MAX_CHUNKS",
+    "TRACE_MAX_CHUNKS_ENV",
+    "TTS_TRACE_EVENT",
+    "ChunkMark",
     "ClauseCutter",
+    "ClauseMark",
     "Qwen3TtsEngine",
     "StubTtsEngine",
     "TtsChunk",
     "TtsEngine",
     "TtsError",
+    "TtsTrace",
+    "current_trace",
+    "note_engine_first_byte",
+    "note_engine_request",
     "shape_text",
+    "trace_enabled",
+    "trace_max_chunks",
 ]
 
 #: Rules 7 / `streaming_tts.py:95-101`, carried: 200 ms after `. ! ? ...`,
@@ -152,6 +169,334 @@ class TtsEngine(Protocol):
     def sample_rate(self) -> int: ...
 
     async def aclose(self) -> None: ...
+
+
+# --------------------------------------------------------------------------
+# the per-chunk trace (task 19 Part B), off unless BRAIN_TTS_TRACE=1
+# --------------------------------------------------------------------------
+#
+# Task 15 D.3.3: "The measurement that *would* separate them is a per-chunk
+# arrival trace under a fixed synthetic reply, and this task did not take one."
+# `behind_ms` on the Pi is the summed arrival deficit of a reply, and it moves
+# with Tier A's decode rate, so it cannot say whether the gateway failed to
+# PRODUCE audio at real time or the link failed to CARRY it. Telling those
+# apart needs the same reply timestamped at three points, and two of the three
+# are inside this process:
+#
+#   1. `t_engine_first_byte_ms` -- the first PCM byte of a clause as the
+#      adapter reads it off the engine's response body (`Qwen3TtsEngine.stream`
+#      calls `note_engine_first_byte`). Across the LAN this includes the hop;
+#      `gx10-2`'s own standalone figure (556 ms, task 17 C.2) is the same
+#      instant measured with no hop and no brain, so the difference is the
+#      hop's share.
+#   2. `t_chunk_received_ms` -- every chunk the adapter yields, at the moment
+#      `VoiceSession._speak` receives it.
+#   3. `t_sent_to_pi_ms` -- the same chunk after its 20 ms frames have been
+#      handed to `send_bytes`, i.e. what the gateway gave the socket. The Pi's
+#      `ws-speak summary` row for the same reply is the fourth point and it is
+#      on the other side of the head link, so (3) minus the Pi's arrival is the
+#      link's share and must be the same in every cell.
+#
+# WHY A CONTEXTVAR AND NOT AN ATTRIBUTE ON THE ENGINE. One `Qwen3TtsEngine` is
+# shared by every socket in the process (`brain/app.py` builds one), so an
+# attribute on it would interleave two sessions' clauses. `_speak` sets
+# `current_trace` inside its own task before it iterates the stream; an async
+# generator runs in the context of whoever resumes it, so the engine's hook
+# reads the trace of the clause it is generating for and nothing else. Off, the
+# whole cost is one `ContextVar.get()` per clause and per first byte.
+#
+# WHAT IS NOT TRACED. The trailing pause frames (`_silence`) are the gateway's
+# own zeros, not engine output; they are counted on the clause as `pause_ms`
+# and left out of the chunk list so the production rate is the engine's alone.
+
+#: The knob. Default off: with it off nothing below allocates and no row is
+#: written, which is what keeps the normal path unchanged.
+TRACE_ENV = "BRAIN_TTS_TRACE"
+#: The chunk-list cap, so one long reply cannot write an unbounded ledger row.
+#: The size of a chunk is whatever the engine's HTTP body hands `aiter_bytes`,
+#: which is not measured here, so the cap is set far above any reply this
+#: gateway cuts rather than to a known duration; past it the count and the
+#: totals stay exact and the per-chunk list stops growing (`truncated: true`).
+TRACE_MAX_CHUNKS_ENV = "BRAIN_TTS_TRACE_MAX_CHUNKS"
+TRACE_MAX_CHUNKS = 4000
+#: The `json.event` discriminator of the row, beside `marks.TURN_MARKS_EVENT`
+#: in the same `source='gateway'` ledger stream (`docs/contracts/store.md`).
+TTS_TRACE_EVENT = "tts_trace"
+
+_TRUE = ("1", "true", "yes", "on")
+
+
+def trace_enabled(env: Any = None) -> bool:
+    """Is `BRAIN_TTS_TRACE` on? Read per session, so a socket is on or off."""
+    value = (env if env is not None else os.environ).get(TRACE_ENV, "")
+    return str(value).strip().lower() in _TRUE
+
+
+def trace_max_chunks(env: Any = None) -> int:
+    """`BRAIN_TTS_TRACE_MAX_CHUNKS`, else `TRACE_MAX_CHUNKS`. Never below 1."""
+    raw = (env if env is not None else os.environ).get(TRACE_MAX_CHUNKS_ENV, "")
+    try:
+        value = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return TRACE_MAX_CHUNKS
+    return max(1, value)
+
+
+def _iso(epoch_s: float) -> str:
+    """The store's timestamp format, as `marks.py` writes it."""
+    stamp = _dt.datetime.fromtimestamp(epoch_s, _dt.UTC)
+    return stamp.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+@dataclasses.dataclass
+class ChunkMark:
+    """One chunk the adapter yielded, on the reply's own millisecond clock."""
+
+    index: int
+    bytes: int
+    t_chunk_received_ms: float
+    t_sent_to_pi_ms: float | None = None
+
+    def as_row(self) -> list[Any]:
+        """The row's compact form: the four fields of `CHUNK_FIELDS`."""
+        return [self.index, self.bytes, self.t_chunk_received_ms, self.t_sent_to_pi_ms]
+
+
+@dataclasses.dataclass
+class ClauseMark:
+    """One TTS request: one clause, one engine call, its own first byte."""
+
+    index: int
+    chars: int
+    t_request_ms: float
+    t_engine_first_byte_ms: float | None = None
+    t_first_chunk_ms: float | None = None
+    t_last_chunk_ms: float | None = None
+    t_end_ms: float | None = None
+    chunks: int = 0
+    bytes: int = 0
+    pause_ms: int = 0
+    error: str | None = None
+
+    def as_row(self, sample_rate: int) -> dict[str, Any]:
+        audio_s = self.bytes / (2.0 * sample_rate) if sample_rate else None
+        produce_ms = (
+            None
+            if self.t_last_chunk_ms is None
+            else round(self.t_last_chunk_ms - self.t_request_ms, 3)
+        )
+        return {
+            "index": self.index,
+            "chars": self.chars,
+            "t_request_ms": self.t_request_ms,
+            "t_engine_first_byte_ms": self.t_engine_first_byte_ms,
+            "t_first_chunk_ms": self.t_first_chunk_ms,
+            "t_last_chunk_ms": self.t_last_chunk_ms,
+            "t_end_ms": self.t_end_ms,
+            "chunks": self.chunks,
+            "bytes": self.bytes,
+            "pause_ms": self.pause_ms,
+            "audio_seconds": None if audio_s is None else round(audio_s, 4),
+            "produce_ms": produce_ms,
+            "error": self.error,
+        }
+
+
+#: The four fields of every entry in the row's `chunks` list, in order. The
+#: list-of-lists form is deliberate: a 20 s reply is a few hundred chunks and
+#: a dict per chunk would triple the row for nothing a reader needs.
+CHUNK_FIELDS = ("index", "bytes", "t_chunk_received_ms", "t_sent_to_pi_ms")
+
+
+class TtsTrace:
+    """One reply's per-chunk trace. Built only when the knob is on.
+
+    Every timestamp is milliseconds since `t0`, which is the first clause's
+    request. `row()` also carries `t0_ts`, the same instant on the wall clock,
+    so the row joins to the Pi's journal exactly as a `turn_marks` row does.
+    """
+
+    def __init__(
+        self,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        max_chunks: int | None = None,
+        sample_rate: int = TTS_SAMPLE_RATE,
+    ) -> None:
+        self._clock = clock
+        self.t0 = clock()
+        self.max_chunks = trace_max_chunks() if max_chunks is None else max(1, int(max_chunks))
+        self.sample_rate = int(sample_rate or TTS_SAMPLE_RATE)
+        self.clauses: list[ClauseMark] = []
+        self.chunks: list[ChunkMark] = []
+        self.chunk_count = 0
+        self.byte_count = 0
+        self.truncated = False
+        self.t_last_sent_ms: float | None = None
+        self._clause: ClauseMark | None = None
+
+    # -- the clock
+
+    def ms(self) -> float:
+        return round((self._clock() - self.t0) * 1000.0, 3)
+
+    # -- what the session and the engine report
+
+    def clause_start(self, text: str) -> ClauseMark:
+        """A `tts` request is about to be made for this clause."""
+        clause = ClauseMark(index=len(self.clauses), chars=len(text or ""), t_request_ms=self.ms())
+        self.clauses.append(clause)
+        self._clause = clause
+        return clause
+
+    def engine_request(self) -> None:
+        """The adapter has the request on the wire. `clause_start` already
+        stamped this instant; the engine's own call re-stamps it so the number
+        is the adapter's HTTP call and not the queue hand-off before it."""
+        clause = self._clause
+        if clause is not None:
+            clause.t_request_ms = self.ms()
+
+    def engine_first_byte(self, nbytes: int = 0) -> None:
+        """The engine's first PCM byte of the open clause, as the adapter sees
+        it. Later calls in the same clause are ignored, so this is the first
+        byte and not the last one."""
+        clause = self._clause
+        if clause is not None and clause.t_engine_first_byte_ms is None:
+            clause.t_engine_first_byte_ms = self.ms()
+
+    def chunk_received(self, nbytes: int) -> ChunkMark | None:
+        """A chunk the adapter yielded. `None` past the cap: the counts and the
+        clause totals stay exact, only the per-chunk list stops."""
+        now = self.ms()
+        index = self.chunk_count
+        self.chunk_count += 1
+        self.byte_count += int(nbytes)
+        clause = self._clause
+        if clause is not None:
+            if clause.t_first_chunk_ms is None:
+                clause.t_first_chunk_ms = now
+            clause.t_last_chunk_ms = now
+            clause.chunks += 1
+            clause.bytes += int(nbytes)
+        if len(self.chunks) >= self.max_chunks:
+            self.truncated = True
+            return None
+        mark = ChunkMark(index=index, bytes=int(nbytes), t_chunk_received_ms=now)
+        self.chunks.append(mark)
+        return mark
+
+    def chunk_sent(self, mark: ChunkMark | None) -> None:
+        """That chunk's frames have been handed to `send_bytes`. `mark` is
+        `None` past the cap; the reply's last send is still recorded."""
+        now = self.ms()
+        self.t_last_sent_ms = now
+        if mark is not None:
+            mark.t_sent_to_pi_ms = now
+
+    def clause_end(self, *, pause_ms: int = 0, error: str | None = None) -> None:
+        clause = self._clause
+        if clause is not None:
+            clause.t_end_ms = self.ms()
+            clause.pause_ms = int(pause_ms or 0)
+            clause.error = error
+        self._clause = None
+
+    # -- the record
+
+    def totals(self) -> dict[str, Any]:
+        """The four numbers the cells table is built from, plus the counts.
+
+        `audio_s_per_wall_s` is the brief's real-time factor: audio seconds
+        produced per wall second, so **above 1.0 is faster than real time**.
+        `wall_s_per_audio_s` is its reciprocal, which is the sense task 05,
+        task 06 and task 17 C.2 report RTF in (0.734 on `gx10-2` standalone);
+        both are written so neither reader has to invert the other's.
+        """
+        first = self.clauses[0] if self.clauses else None
+        last_chunk = max(
+            (c.t_last_chunk_ms for c in self.clauses if c.t_last_chunk_ms is not None),
+            default=None,
+        )
+        audio_s = self.byte_count / (2.0 * self.sample_rate) if self.sample_rate else 0.0
+        produce_ms = (
+            None if (first is None or last_chunk is None) else last_chunk - first.t_request_ms
+        )
+        per_wall = (
+            None
+            if not produce_ms or produce_ms <= 0
+            else round(audio_s / (produce_ms / 1000.0), 4)
+        )
+        return {
+            "clauses": len(self.clauses),
+            "chunks": self.chunk_count,
+            "chunks_recorded": len(self.chunks),
+            "truncated": self.truncated,
+            "bytes": self.byte_count,
+            "audio_seconds": round(audio_s, 4),
+            "t_first_request_ms": None if first is None else first.t_request_ms,
+            "t_engine_first_byte_ms": None if first is None else first.t_engine_first_byte_ms,
+            "t_first_chunk_ms": None if first is None else first.t_first_chunk_ms,
+            "t_last_chunk_ms": last_chunk,
+            "t_last_sent_ms": self.t_last_sent_ms,
+            "produce_ms": None if produce_ms is None else round(produce_ms, 3),
+            "audio_s_per_wall_s": per_wall,
+            "wall_s_per_audio_s": (
+                None if not per_wall else round(1.0 / per_wall, 4)
+            ),
+        }
+
+    def row(
+        self,
+        *,
+        session_id: str,
+        socket_id: str,
+        run_id: str | None = None,
+        client_msg_id: str | None = None,
+        reason: str = "audio_end",
+        drive: bool = False,
+        driven: bool = False,
+        now_monotonic: float,
+        now_wall: float,
+    ) -> dict[str, Any]:
+        """The `json` payload of one `tts_trace` ledger row. Pure."""
+        return {
+            "event": TTS_TRACE_EVENT,
+            "run_id": run_id,
+            "session_id": session_id,
+            "socket_id": socket_id,
+            "client_msg_id": client_msg_id,
+            "reason": reason,
+            "drive": bool(drive),
+            "driven": bool(driven),
+            "sample_rate": self.sample_rate,
+            "t0_ts": _iso(now_wall - (now_monotonic - self.t0)),
+            "totals": self.totals(),
+            "clauses": [clause.as_row(self.sample_rate) for clause in self.clauses],
+            "chunk_fields": list(CHUNK_FIELDS),
+            "chunks": [chunk.as_row() for chunk in self.chunks],
+        }
+
+
+#: The clause being synthesised in THIS task, or `None`. `VoiceSession._speak`
+#: sets it; the engine reads it. Never set by the engine itself.
+current_trace: contextvars.ContextVar[TtsTrace | None] = contextvars.ContextVar(
+    "brain_tts_current_trace", default=None
+)
+
+
+def note_engine_request() -> None:
+    """The adapter is about to ask the engine for this clause."""
+    trace = current_trace.get()
+    if trace is not None:
+        trace.engine_request()
+
+
+def note_engine_first_byte(nbytes: int = 0) -> None:
+    """The engine's first byte of this clause, from inside the adapter."""
+    trace = current_trace.get()
+    if trace is not None:
+        trace.engine_first_byte(nbytes)
 
 
 # --------------------------------------------------------------------------
@@ -357,6 +702,10 @@ class Qwen3TtsEngine:
         import httpx
 
         carry = b""
+        # Task 19 Part B: the two points of the trace that only the adapter can
+        # see. Both are no-ops with `BRAIN_TTS_TRACE` off (one ContextVar read).
+        note_engine_request()
+        seen_first_byte = False
         try:
             async with self._http().stream(
                 "POST", f"{self.url}/v1/audio/speech", json=self.body(text, instruct)
@@ -370,6 +719,14 @@ class Qwen3TtsEngine:
                 async for chunk in response.aiter_bytes():
                     if not chunk:
                         continue
+                    if not seen_first_byte:
+                        # The engine's FIRST BYTE, before the odd-byte carry
+                        # holds anything back: this is the instant the box on
+                        # the other end started answering, which is what
+                        # `gx10-2`'s standalone 556 ms (task 17 C.2) is
+                        # comparable to.
+                        seen_first_byte = True
+                        note_engine_first_byte(len(chunk))
                     if carry:
                         chunk, carry = carry + chunk, b""
                     if len(chunk) % 2:
@@ -418,6 +775,7 @@ class StubTtsEngine:
 
     async def stream(self, text: str, instruct: str | None = None):
         self.requests.append((text, instruct))
+        note_engine_request()
         if self.fail is not None:
             raise self.fail
         total = int(self._sample_rate * len(text) * self.ms_per_char / 1000.0)
@@ -428,6 +786,11 @@ class StubTtsEngine:
             n = min(frame, total - sent)
             if self.delay_s:
                 await asyncio.sleep(self.delay_s)
+            if first:
+                # The real engine reports its first byte from inside the HTTP
+                # read; the stub reports it here so the trace's wiring is
+                # exercised by the offline tests (task 19 Part B).
+                note_engine_first_byte(2 * n)
             yield b"\x00\x00" * n
             sent += n
             if first and self.fail_after_first is not None:
