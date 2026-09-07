@@ -227,8 +227,17 @@ in short form.
   and goes in the parity table, no audio hardware on the box and none
   needed, stop before Part D's checkpoint download if it would leave
   under 100 GB free, nothing touches gx10-1 during tonight's nightly
-  window. Task 19 (two-box speech, on gx10-1) is briefed once Part C's
-  URLs and standalone numbers are pushed. gx10-1 reaches the LAN only
+  window. Task 17 Parts A to C are pushed (6b729eb, 6d1aca8, e8b478b):
+  parity is byte-identical on firmware, driver, CUDA, kernel and all 76
+  model files; gx10-2's wired port has no carrier since its 23:30 boot,
+  so it is on Wi-Fi (10.0.0.46) and the LAN hop is Wi-Fi at both ends
+  (p50 6.7 ms, p95 75 ms); STT, TTS and Tier B serve on 10.0.0.46 only,
+  addresses in `bench/17/speech-box.env`; Part D (the pair prepared) is
+  running. Task 19 (`docs/tasks/19-two-box-speech.md`, bfb852c) is
+  briefed for gx10-1 to run after task 18's write-up: two arms, the
+  per-chunk three-point trace, ABAB harness turns; remote windows are
+  named to gx10-2's worker through the planning session so its download
+  and its logging do not collide with the runs. gx10-1 reaches the LAN only
   over Wi-Fi (74 ms from gx10-2); a USB Ethernet adapter on gx10-1 for
   the LAN is recommended before task 19. A 0.5 m 200G QSFP56 DAC is on
   order for the pair.
