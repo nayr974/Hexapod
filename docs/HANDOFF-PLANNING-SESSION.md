@@ -6,6 +6,46 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## State at pause (2026-09-07, Ryan's weekly usage cap)
+
+Read this first; the history below is context.
+
+- The robot runs on the two-box path (decision 19): Tier A and the brain
+  on gx10-1, STT, TTS and Tier B on gx10-2 at 10.0.0.46 over Wi-Fi at
+  both ends. `make speech-local` on gx10-1 flips back. A reboot of gx10-2
+  costs about four and a half minutes of voice. Nothing restarts on
+  gx10-2 without a window from this session.
+- Task 21 (gx10-1) is mid-flight: Parts A, B and D done and pushed, the
+  spoken-outcome recorder fixed live (five defects found on the running
+  brain, results 21 Part B; results 20 carries a dated correction). Part
+  C is tonight's cron window (01:45 local, 2026-09-08 target 2026-09-07),
+  the first with the sized deadlines, the corpus marks and the weekly
+  catch-up; its table and digest are the first thing to write up next
+  session, from `jobs`, `ledger` and the rendered views, since no sampler
+  runs. Part B.4 (Ryan's ten spoken turns) is open.
+- Task 22 (gx10-2) is coded and pushed, nothing restarted: keys on all
+  three engines, the brain's three clients, `BRAIN_TIER_B_KEY` in
+  `app.py`. The key file on gx10-2 is made inert against a reboot (values
+  in `speech-box.env.pending`; re-arming steps in
+  `bench/22/key-transfer.md`). The cutover, Part D, needs: Ryan's `scp -3`
+  of the file to gx10-1 and `chmod 600`; gx10-1's worker appending the
+  three lines to `brain.env` and restarting; then a window in which gx10-2
+  re-arms the file, daemon-reloads, and restarts Tier B, TTS, STT in that
+  order, each verified. Order is brain first because every engine ignores
+  a key until restarted to check one.
+- First steps next session, in order: (1) list agents, re-establish both
+  workers (addresses in "The worker" below); (2) pull, read results 21 as
+  pushed, write Part C's table from the store via gx10-1's worker; (3)
+  close task 21 and record it in 6.4; (4) the keys window once Ryan has
+  copied the file; (5) gx10-2's next slice: the writeback drain's voiced
+  gate reads `speech_outcome` and defers until it exists (needs task 21's
+  recorder fixes, now on main), plus anything results 21 leaves owed; (6)
+  Ryan's spoken session on the two-box path is the measurement of the
+  cut-outs; his verdict goes in results 19 Part D or 21 B.4.
+- Both workers were told to push, send a closing message and stop; their
+  final states are in the messages recorded at the end of this section
+  when they arrive, else in their last commits.
+
 ## Where things stand
 
 - Hardware: Reachy Mini Wireless in hand. Two ASUS Ascent GX10 (GB10) in
@@ -373,43 +413,38 @@ Ryan is ordering and the Reachy powered on the desk.
 
 ## Open items Ryan owns
 
-- Order a USB Ethernet adapter for the Reachy's USB-C host port and a
-  depth camera for the base (OAK-D Pro or RealSense D455 class).
-- Rotate the two tracked secrets in RRRobot.
-- Buy a 140 W 28 V USB-C GaN adapter for Part C (still not run).
-- `sudo usermod -aG docker ryan` on gx10-1, then a new login; unblocks the
-  NGC container cross-check in task 02 Part G.
-- Wall-meter readings: deferred, Ryan has no meter available (2026-09-04).
-  The blanks in tasks 01 and 02 stay blank until one exists.
-- Confirm by eye that the GX10 has two QSFP ports on the back panel.
-- Plug the GX10's Ethernet into the LAN (`enP7s7` has had no carrier).
-- The rrrobot app on the Reachy exits if Cortex on the Mac (10.0.0.26:18800)
-  is unreachable, and its debug API never binds; the task 07 Part B probes
-  of port 8765 are still unverified for that reason. It comes back in task 09
-  when `REACHYD_URL` and `CORTEX_WS_URL` point at the GX10. The Wi-Fi 110 ms
-  outlier was intermittent: a second sample maxed at 16 ms.
-- Optional: `sudo nmcli` or the router, to run the no-network cold start.
-- The old reachyd on the Mac (10.0.0.6) is still running and accepts the
-  robot's body socket without a credential; consider stopping it once task
-  10's tokens are in place. The robot's wide-face detection still polls it
-  at 4 Hz until perception moves in Phase 4.
-- Rotate the worker's `CLAUDE_CODE_MESSAGING_TOKEN`: during task 04 it was
-  written into eight log files by an `export -p` dump and scrubbed before
-  commit; nothing pushed contains it (grep of tree and history on the
-  planning side agrees), but it was on disk and must be treated as exposed.
+- Copy the speech-box key file from gx10-2 to gx10-1 (`scp -3` from the
+  laptop, then `chmod 600` on gx10-1; `bench/22/key-transfer.md`). Gates
+  task 22's cutover.
+- gx10-2's wired port: no carrier since its 2026-09-06 23:30 boot; cable,
+  jack or switch. Restoring it takes the speech hop off Wi-Fi (one line in
+  `deploy/gx10-2/box.env` plus a scheduled restart of the three engines).
+- The persona files (SOUL, IDENTITY, USER from the Mac's reachyd
+  workspace) into `prompts/`; the digest's voice is the placeholder's
+  until then.
+- Home Assistant URL and token, Roon's address, briefing sources into
+  `~/.config/hexapod/integrations.env` on gx10-1.
+- Ten spoken turns on the two-box path and a verdict on the cut-outs
+  (task 21 B.4 / task 19 Part D).
+- The 0.5 m 200G QSFP56 DAC on order: the pair bench starts when it
+  arrives; the pair and the speech role cannot share gx10-2 (DESIGN-SUMMARY
+  6.3), so the bench stops the speech engines for its duration.
+- A link unplug longer than 30 s on the head link, for the reconnect cap
+  (task 15's open item).
+- Rotate the two tracked secrets in RRRobot, and the worker's
+  `CLAUDE_CODE_MESSAGING_TOKEN` (written into log files during task 04,
+  scrubbed before commit, never pushed, treated as exposed).
+- The 140 W 28 V USB-C adapter test (task 01 Part C) and wall-meter
+  readings: still not run; the blanks stay blank until the hardware
+  exists.
 - Look up the four licences task 04 left blank before any adoption: NeMo
   toolkit, `nvidia/canary-1b-flash`, ONNX Runtime and sherpa-onnx with
   their model bundles, and CTranslate2.
-- The GNOME remote-desktop session on gx10-1 held `gnome-shell` above
-  400 % CPU for 14 hours through task 02; every absolute tok/s in tasks 01
-  and 02 is depressed by an unknown amount. Ryan logged it out on
-  2026-09-04 before task 03, and task 03's box was clean.
-- Weigh a bare GX10 board against the cased unit (DESIGN-SUMMARY 9, item
-  10). This gates the pair-on-robot option, which now has two frontier
-  candidates on record (DESIGN-SUMMARY 6.3).
-- No speech corpus is needed from Ryan: task 04's confirmation step uses
-  VOiCES (CC BY 4.0) and SLURP (audio CC BY-NC 4.0, evaluation only).
-- Ask Memory Express about sale inclusion for the GX10 (may be moot now).
+- The old reachyd on the Mac (10.0.0.6) still accepts the robot's body
+  socket without a credential; stop it when convenient.
+- Order the base's depth camera (Ryan leans OAK 4 D Pro wide; task 16 says
+  both drivers build on Jazzy arm64).
+- Optional: `sudo nmcli` or the router, to run the no-network cold start.
 
 ## Things this session learned the hard way
 
