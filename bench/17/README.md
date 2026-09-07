@@ -42,3 +42,20 @@ Two notes on reproducing these:
 `cold-start.txt` keeps the two failures deliberately: the shared units' log-directory
 deadlock (`209/STDOUT`) and an apostrophe that broke a single-quoted `ExecStartPre`.
 Both are written up in the results; a failure is a result.
+
+## `bench/17/partC/` — task 17 Part C
+
+| File | What it is |
+|---|---|
+| `standalone.py` | the probe: `/health` on all three, one STT session opened and closed, one TTS synthesis of a fixed sentence streamed as PCM with first-chunk time and RTF, one Tier B completion |
+| `standalone.txt` | its output, 2026-09-07T00:53:21-07:00, engines loaded and GPU otherwise idle |
+
+`bench/17/speech-box.env` (one level up) holds the three environment lines
+`gx10-1`'s brain needs. It is committed rather than gitignored: it carries no
+token, key or private URL.
+
+Two things the probe had to learn, kept in the script's comments so the next
+reader does not repeat them: Tier B needs
+`chat_template_kwargs: {"enable_thinking": false}` or a short budget is spent
+entirely on reasoning and `content` returns null; and the engines are on
+`10.0.0.46`, not loopback, so loopback-hardcoded instruments do not see them.

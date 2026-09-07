@@ -1,0 +1,28 @@
+
+=== re-run (thinking off, as task 01 and the brain send it) ===
+# task 17 Part C.2 standalone numbers, host gx10-2, bind 10.0.0.46
+# 2026-09-07T00:53:21-0700
+
+== /health ==
+  tier-b  200     9.5 ms
+  tts     200     1.4 ms
+  stt     200     0.5 ms
+
+== STT: one session opened and closed ==
+  websocket open   : 5.1 ms  (ws://10.0.0.46:18801/v1/realtime)
+  open+close total : 5.5 ms
+  first server msg : {"event_id":"event_11","session":{"input_audio_format":"pcm16","model":".nemotron-speech-streaming-en-0.6b.q8_0.gguf","sample_rate":16000},"type":"session.creat
+
+== TTS: one synthesis of the fixed sentence, streaming PCM ==
+  text: "Hello there. I'm your robot assistant, and I'm glad to be here with you today."
+  first chunk      : 556.2 ms
+  total wall       : 4.407 s
+  pcm bytes        : 288000  (6.000 s of audio at 24000 Hz mono s16le)
+  real-time factor : 0.7344  (wall / audio; lower is faster than real time)
+
+== Tier B: one completion ==
+  wall             : 1.601 s
+  finish_reason    : stop
+  usage            : {"prompt_tokens": 24, "total_tokens": 58, "completion_tokens": 34, "prompt_tokens_details": {"cached_tokens": 0, "created_cache_tokens": 0, "multimodal_tokens": null}, "completion_tokens_details": {"reasoning_tokens": 0}}
+  reasoning_content: (none)
+  content          : A hexapod robot is a six-legged machine designed to mimic the locomotion of insects, allowing it to traverse uneven and complex terrains with high stability and agility.

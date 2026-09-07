@@ -551,6 +551,160 @@ Host memory with all three up: 39 GiB used, 82 GiB available of 121 GiB.
 is the number Part D's pair recipe has to fit into. It is recorded, not spent:
 the brief says do not change the fraction, and nothing here was tuned.
 
+## Part C: the speech engines on the LAN
+
+Raw: `bench/17/partC/`. Environment file: `bench/17/speech-box.env`.
+
+### C.1 Bound on the LAN address, and what that exposes
+
+All three engines listen on **`10.0.0.46`** and nowhere else — never `0.0.0.0`.
+The address is not written into any unit: it comes from **`HEXAPOD_BIND_ADDR` in
+`deploy/gx10-2/box.env`**, which the three overlays read with `EnvironmentFile=`.
+Changing that one line and restarting the units moves every engine, which is
+what the planning session asked for, because this box's address is expected to
+move at least twice — to `10.0.0.45` when Ryan restores the wired link, and to
+the ConnectX-7 address when the 200G DAC arrives.
+
+**Why the Wi-Fi address and not `10.0.0.45`.** The brief and the first ruling
+both named `enP7s7`'s `10.0.0.45`. That address does not exist on this box: the
+wired port has had no carrier since the 23:30 boot (Part A, difference 3). The
+planning session ruled (b) — bind the Wi-Fi address now, record the exposure,
+and do not wait for the cable, since Part C's numbers are local and do not
+depend on the path.
+
+**The exposure, recorded plainly.** None of the three engines authenticates.
+Binding them to `10.0.0.46` puts on Ryan's home LAN, reachable by anything on
+`10.0.0.0/24`:
+
+| Port | Engine | What an unauthenticated caller can do |
+|---|---|---|
+| `18801` | STT | open a WebSocket session and have audio transcribed |
+| `8013` | TTS | synthesise arbitrary text in the cloned voice |
+| `8004` | Tier B | send any prompt to an OpenAI-compatible LLM |
+
+That is a deliberate choice for an experiment on a home network, as the brief
+directs, and it is written in `deploy/gx10-2/README.md` as well as here. It is
+not a design for anything reachable beyond the LAN: none of these should be
+port-forwarded, and this box should not join an untrusted network while the
+units are enabled. The address today is the **Wi-Fi** one, which is worth
+stating on its own, since a wireless network's edge is not the same as a
+switch's.
+
+**Where loopback is lost.** The brief asks for the LAN address "as well as
+loopback" and also for "only the LAN interface". Those pull against each other:
+`vllm serve --host` and `nemo-speech serve --host` each take exactly one
+address. Tier B and STT therefore listen on `10.0.0.46` only, and
+`curl http://127.0.0.1:8004/health` does **not** answer on this box. The TTS
+container is published on both, because `docker run -p` accepts repeats. This is
+recorded rather than worked around; adding a second listener per engine would be
+a change the brief did not ask for.
+
+### C.2 Standalone numbers, measured on this box
+
+`bench/17/partC/standalone.py`, output `bench/17/partC/standalone.txt`, run
+2026-09-07T00:53:21-07:00 with the three engines loaded and the GPU otherwise
+idle (`utilization.gpu` 0 % immediately before). Every call is from `gx10-2` to
+`gx10-2` over `10.0.0.46`. **Nothing in this part touched `gx10-1`.**
+
+**`/health`, all three 200:**
+
+| Engine | Port | Code | Latency |
+|---|---|---|---|
+| Tier B | 8004 | 200 | 9.5 ms |
+| TTS | 8013 | 200 | 1.4 ms |
+| STT | 18801 | 200 | 0.5 ms |
+
+**STT — one session opened and closed.** `ws://10.0.0.46:18801/v1/realtime`:
+
+| | |
+|---|---|
+| websocket open | **5.1 ms** |
+| open + close | **5.5 ms** |
+| first server message | `{"event_id":"event_11","session":{"input_audio_format":"pcm16","model":".nemotron-speech-streaming-en-0.6b.q8_0.gguf","sample_rate":16000},"type":"session.created"}` |
+
+The session greeting confirms the engine loaded **the checkpoint
+`models.lock` pins** and expects `pcm16` at **16 kHz**. This is a reachability
+and handshake check: no audio was sent, so it is **not** a transcription
+accuracy or latency measurement, and nothing here supersedes task 04's bakeoff.
+
+**TTS — one synthesis of a fixed sentence, streamed.**
+`POST http://10.0.0.46:8013/v1/audio/speech`, body
+`{"model":"tts-1","input":<sentence>,"voice":"ref_voice","response_format":"pcm"}`,
+the same shape `brain/src/brain/gateway_voice/tts.py` sends. Sentence:
+*"Hello there. I'm your robot assistant, and I'm glad to be here with you
+today."*
+
+| | |
+|---|---|
+| **first chunk** | **556.2 ms** from request to first PCM byte |
+| total wall | 4.407 s |
+| PCM returned | 288,000 B = **6.000 s** of audio, 24 kHz mono s16le |
+| **real-time factor** | **0.7344** (wall / audio) |
+
+So the engine produces six seconds of speech in 4.4 seconds, and the first audio
+is available just over half a second in. Both numbers are this box's alone, with
+no LAN hop and no brain in the path.
+
+**Tier B — one completion.** `POST http://10.0.0.46:8004/v1/chat/completions`:
+
+| | |
+|---|---|
+| wall | **1.601 s** |
+| finish_reason | `stop` |
+| tokens | 24 prompt, **34 completion**, 0 reasoning |
+| reply | *"A hexapod robot is a six-legged machine designed to mimic the locomotion of insects, allowing it to traverse uneven and complex terrains with high stability and agility."* |
+
+**Thinking is off**, sent as `chat_template_kwargs: {"enable_thinking": false}` —
+the same way `bench/01/warmup.py` and `brain.gateway` send it. That matters and
+is recorded because the first attempt left it on: with a 256-token budget the
+model spent **all 256 on reasoning**, returned `finish_reason: length`, and
+`content` came back **null**. Anything calling this engine with a short budget
+and thinking on will get nothing back. The probe was fixed to report
+`reasoning_content` and `finish_reason` rather than crash on the null.
+
+### C.3 What `gx10-1`'s brain needs
+
+Written to **`bench/17/speech-box.env`**, and **committed, not gitignored**: it
+carries no token, key or private URL. The three engines are unauthenticated by
+design, so there is nothing secret in it; `BRAIN_TOKEN` and `BRAIN_VOICE_TOKEN`
+stay in `gx10-1`'s own `~/.config/hexapod/brain.env` and are not reproduced.
+
+Names read from `brain/src/brain/gateway_voice/config.py` and
+`deploy/brain.env.example`, not guessed:
+
+```
+BRAIN_VOICE_STT_URL=ws://10.0.0.46:18801/v1/realtime
+BRAIN_VOICE_TTS_URL=http://10.0.0.46:8013
+BRAIN_TIER_B_URL=http://10.0.0.46:8004
+```
+
+Unchanged but listed there so the set is complete: `BRAIN_TIER_B_MODEL=tier-b`
+(this box serves that id), `BRAIN_VOICE_TTS_MODEL=tts-1`,
+`BRAIN_VOICE_TTS_VOICE=ref_voice` (the only voice in `voices.json`),
+`BRAIN_VOICE_TTS_SAMPLE_RATE=24000`.
+
+**`BRAIN_TIER_A_URL` is deliberately absent.** Tier A stays on `gx10-1`. Tier
+A's weights are on this box's disk only because Part D wants the box *able* to
+serve it, which is not the same as serving it.
+
+### The path between the boxes, as it stands today
+
+Recorded here because task 19 will carry this caveat. **The link between the two
+boxes is Wi-Fi on both ends right now**: `gx10-1` is reached at its Wi-Fi
+address `10.0.0.44` because its wired port is the robot's head link, and this
+box answers from Wi-Fi `10.0.0.46` because its wired port has no carrier. Part
+A.2 measured that path: **p50 6.7 ms, p95 75 ms, five of sixty pings over
+50 ms**, 0 % loss; **33 Mbit/s** on a single serialised stream and **176 Mbit/s**
+over eight parallel ones.
+
+None of the Part C.2 numbers above contains any of that — they are local. When
+task 19 puts `gx10-1`'s brain across this hop, its per-chunk transport tail is
+the LAN's, not the engines'. The number task 19 exists to produce is the
+**underrun rate with the speech engines on a second GPU**, and that is separable
+from the transport tail by the per-chunk timestamps the brain already logs. When
+the wired port is back, or the 200G cable is in, the same measurement runs again
+on the better path and the two are compared.
+
 ## Part D.1: the ConnectX-7 on this box, before any cable
 
 Recorded here out of order because it is pure inventory and was collected with
