@@ -37,6 +37,7 @@ moment, so the next session does not have to re-derive it.
   **no `BRAIN_*_KEY` lines** in `~/.config/hexapod/brain.env`; the Tier B key
   line exists only in the code (`Config.tier_b_key` reads `BRAIN_TIER_B_KEY`).
   Task 22 is what closes this.
+* **Keys: armed since 2026-09-07T19:54:56Z**, superseding the bullet above: all three `BRAIN_*_KEY` lines are in `brain.env` and the brain restarted onto them, and Tier B, TTS and STT are keyed on `gx10-2` and confirmed from this box (task 22 Part D, below).
 * **Units.** The installed user units under `~/.config/systemd/user/` are
   byte-identical to `deploy/` for all five services, including D.1's bounded
   STT stop (`ExecStop=-/bin/kill -INT $MAINPID`, `TimeoutStopSec=10`). No unit
@@ -1327,6 +1328,183 @@ stop from 60 s to 10 s. The unit still ends `failed` (Result=timeout) in
 that case; `SuccessExitStatus=SIGKILL` was deliberately not added (it would
 also bless an OOM kill). The real fix is in the engine: a stop that closes
 its open sessions.
+
+## Task 22 Part D: the cutover, gx10-1's half (2026-09-07)
+
+Brief: `docs/tasks/22-speech-box-keys.md`, Part D. That task's box is `gx10-2`
+and it writes its half at `docs/results/22-speech-box-keys.md`; this section is
+the other half, written here because the half is `gx10-1`'s — the brain, its
+`brain.env`, and the ledger and log rows that say whether the keyed engines
+still answer it. Every step below was **confirmed from this box before `gx10-2`
+moved to the next engine**. Times are UTC on 2026-09-07. Raw output under
+`bench/22/`, files listed at the end. No key value is printed here, in
+`bench/22/`, or in anything this session committed.
+
+The order is the planning session's revision of the brief's, and the reason is
+`gx10-2`'s Part B finding that an engine ignores a key until it is configured to
+check one: so the brain could take **all three keys first**, harmlessly, while
+every engine was still keyless, and each engine then flipped against a brain
+that was already ready for it. The brief's order (engine first, brain after)
+would have spent a fail-closed minute on each of the three.
+
+### Step 0: the keys into the brain, and the restart
+
+`~/.config/hexapod/speech-box.env` arrived mode 600 carrying the three names
+`BRAIN_TIER_B_KEY`, `BRAIN_VOICE_STT_KEY`, `BRAIN_VOICE_TTS_KEY`. All three were
+appended to `~/.config/hexapod/brain.env` (mode 600, 5,850 bytes after; three
+added, none replaced), **values read and written in-process and never echoed** —
+not to a terminal, a file under `bench/`, or the log.
+
+| | |
+|---|---|
+| 19:54:54Z | three key lines appended to `brain.env` |
+| 19:54:56Z | `systemctl --user restart brain.service` on `720b288`, `MainPID` **3629002** |
+| 19:54:58Z | `/health` ok, schema 10, the robot's two head-link sockets up |
+| 19:54:58.1Z | STT **session 1** open on `ws://10.0.0.46:18801/v1/realtime` |
+
+Both engine wait-barriers cleared on their first probe (`tts healthy … (probe 1)`,
+`stt healthy … (probe 1)`), which is the first evidence that `/health` staying
+open is what task 19's readiness gates need. Record:
+`bench/22/00-keys-restart-gx10-1.txt`.
+
+### The three engines, step by step
+
+Each row is `gx10-2`'s step time, then this box's confirmation, then what was
+checked from here and what it returned. `gx10-2`'s times are quoted from its
+half; everything in the last two columns was measured on `gx10-1`.
+
+| engine | `gx10-2`'s step | this box's confirmation | what was checked from here | result |
+|---|---|---|---|---|
+| **Tier B** `:8004` | restarted 19:55:59Z → `/health` 200 **19:58:36Z** → keyed 19:58:53Z | **19:59:38 – 20:00:25Z** | keyless `GET /v1/models`; wrong key; keyed (Bearer from `brain.env`); `/health`; `/metrics`; and **one real Tier B call by the brain**, provoked on the probe session | **401** body `{"error":"Unauthorized"}` · **401** · **200** · 200 · 200 · `mind.intent` at **19:59:49.619Z**, 123 prompt / 37 completion tokens in 2,409 ms, `error None`; **zero** 401 lines for `:8004` in `brain.log` |
+| **TTS** `:8013` | restarted 20:01:04Z → `/health` 200 **20:01:42Z** → keyed 20:01:58Z | **20:02:40 – 20:03:00Z** | keyless `POST /v1/audio/speech`; wrong key; keyed; `/health` keyless; and **a spoken reply through the brain's own speak path** (`bench/19/partB/speak_trace.py --cell remote-idle --via tts --runs 1`, play-only, robot silent) | **401** body `{"error":"Unauthorized"}` · **401** · **200, 149,804 bytes** · 200 `{"status":"ok","model_loaded":true}` · the reply: **77 chunks**, first chunk **568.04 ms**, **18.72 s of audio in 14.817 s** (RTF 1.2635), send-lag p50 1.025 ms, LAN hop 11.84 ms, `tts_trace` closed 20:02:58.715Z with 77 chunks / 4 clauses; **zero** 401 lines for `:8013` |
+| **STT** `:18801` | stop issued **20:03:34.904Z** → stopped **20:03:45.156Z** (**10.25 s**) → `/health` 200 **20:03:47Z** | **20:03:57Z** (keyless pair), **20:04:49Z** (socket probes), **20:05:33 – 20:11:06Z** (harness) | keyless `/v1/realtime` upgrade; keyless `GET /v1/models`; `/health`; the four keyed/wrong-key socket forms (below); the brain's own reconnect; and **ten harness utterances transcribed through the keyed engine** on session `t22-probe` | upgrade **HTTP 401** · **401** · 200 `{"status":"ok","version":"0.1.0"}` · see the key-form table · brain back on its own in **1.41 s** · **8/10** utterances produced a run (the harness's usual split), transcripts clean, **no further drops** |
+
+**The keyless pair across the STT flip is the sharpest single measurement in this
+half.** The same probe ran twice, 68 seconds apart, on either side of `gx10-2`'s
+STT restart:
+
+| | 20:02:49.035Z | 20:03:57.038Z |
+|---|---|---|
+| `ws /v1/realtime`, no key | **opened** — `how=upgrade accepted`, 18.1 ms, first frame the engine's `session` event | **refused** — `HTTP 401 at the upgrade`, 13.4 ms |
+| Tier B `/v1/models`, no key | 401 | 401 |
+| TTS `/v1/audio/speech`, no key | 401 | 401 |
+| all three `/health`, no key | 200 / 200 / 200 | 200 / 200 / 200 |
+
+Tier B and TTS were already keyed by 20:02:49Z, so their "before" is the 401 they
+had just started returning; STT is the one engine this box caught **open** and
+then **closed**, and that boundary is the measurement. `bench/22/10-pre-keyless-gx10-1.txt`
+carries both runs — the earlier one transcribed by hand from its stdout, because
+the subcommand writes one file and the second run overwrote the first (the two
+differ only in a closing verdict block, which was changed from the brief's static
+"expect 200s" — already wrong by then — to a verdict computed per engine).
+
+### The STT restart: the engine was down 12.5 s, the brain's ear for 1.4 s
+
+The brain reconnects on its own; nothing on this box was touched.
+
+| | |
+|---|---|
+| 20:03:34.904Z | `gx10-2` issues the stop. **The brain notices nothing** — the old process keeps the session alive through the whole stop |
+| 20:03:44.883Z | `voice: STT socket ended (no close frame received or sent)` — the socket dies at the SIGKILL, **9.98 s after the stop was issued** |
+| 20:03:44.936Z, .940Z | two `STT push failed` tracebacks, mic frames already in flight (`gateway_voice/stt.py:189`) |
+| 20:03:45.008Z → 20:03:46.221Z | **20** `STT engine not reachable` warnings, **~65 ms apart, flat, no backoff** — and each retry re-opened the robot's gateway session, 21 open/close pairs on session `reachy` in 1.4 s |
+| 20:03:45.156Z | `gx10-2` reports the unit stopped: **10.25 s** of stop |
+| 20:03:46.296Z | **STT session 2 open.** The brain's ear was gone for **1.413 s** |
+| 20:03:47Z | `gx10-2`'s `/health` returns 200 — **~0.7 s after the socket was already accepted** |
+| 20:05:33.483Z | STT session 3, opened by the harness's own connection. No drop after it |
+
+So the two boxes measured two different numbers for the same event and both are
+right: `gx10-2`'s engine was down **12.48 s**, and the robot was deaf for
+**1.41 s**. The 10.25 s stop is task 21 D.1's bound behaving exactly as measured
+there (10.17 s with a client held) — the engine never closes its sessions on a
+signal, and this box's brain is precisely the long-lived client that makes the
+0.12 s no-client path unreachable. Task 22's own prediction of "about 12 s of no
+ear" was wrong, in the robot's favour.
+
+Ten harness utterances then ran through the keyed engine, 20:05:37 – 20:11:06Z,
+`mic_feed` on session `t22-probe` with the robot silent. Transcripts came back
+verbatim — "Mother dear father, do you hear me?", "He is supposed to sign all the
+cheques of the concern.", "Thinking of all this, I went to sleep." — and
+end-of-speech to final transcript was **p50 0.401 s,
+p95 0.407 s over the 8 runs** (min 0.377, max 0.407). The keyed socket costs the
+transcript path nothing measurable.
+
+### Which key form the WebSocket honours
+
+Probed from this box at 20:04:49Z with the `websockets` library, key values never
+printed. This is the observation `gx10-2`'s Part A said only the window could
+make, and its answer agrees with the same probe run on its own box.
+
+| form | result |
+|---|---|
+| neither header nor query | **refused, HTTP 401** |
+| `Authorization: Bearer` header only | **opened** |
+| `?api_key=` query only | **opened** |
+| wrong key in the header | refused, HTTP 401 |
+| wrong key in the query | refused, HTTP 401 |
+| HTTP side: `/health` keyless / `GET /v1/models` keyless | 200 / 401 |
+
+**Both forms work alone, so the brain sending both is unnecessary and header-only
+is safe.** Sending both was the right call under Part A's uncertainty — the
+vendor's docs say only that a WebSocket client *may* use the query parameter, and
+guessing wrong would have failed a cutover on the robot's live speech — but the
+uncertainty is gone. Dropping the query parameter is `gx10-1`'s to make, and it
+also retires `deploy/gx10-2/README.md`'s caution about the key reaching an access
+log. Not done mid-cutover, and not done in this write-up.
+
+### What this half found
+
+1. **The brain reconnects to STT on its own.** No intervention, no restart, no
+   supervision: socket dead at 20:03:44.883Z, session 2 at 20:03:46.296Z. The arm
+   switch survives an engine restart without anyone on this box acting.
+2. **The retry is a 65 ms spin with no backoff, and it is worth capping.** Twenty
+   attempts in 1.4 s is harmless at this duration and would not be at a longer
+   one — a minute-long outage is ~900 attempts, 900 warnings, and 900 gateway
+   session re-opens on the robot's socket. The churn on session `reachy` (21
+   open/close pairs) is the part that is not obviously free. `gx10-1`'s to fix.
+3. **The engine's downtime and the robot's deafness are different numbers.** The
+   old STT process held the brain's session through the entire 10 s stop and only
+   dropped it at the SIGKILL, so `gx10-2` measured 12.5 s and this box measured
+   1.4 s. Only the second one is the robot's.
+4. **The engine accepts a socket upgrade before `/health` says 200** — session 2
+   opened ~0.7 s ahead of the health flip. `/health` is a conservative readiness
+   signal for this engine, not a tight one; nothing depends on that today, but a
+   barrier tuned to it will over-wait, not under-wait.
+5. **All three engines refuse, and the bodies are not uniform.** Tier B and TTS
+   return `{"error":"Unauthorized"}`; STT returns its vendor's envelope. The
+   status is the contract; the body is each vendor's, and anything on this box
+   that matches on a body will break on one of the three.
+6. **`/health` is open on all three, keyed or not** — 200 on every probe in both
+   the pre and post runs, and both of the brain's `wait-engine` barriers cleared
+   on probe 1 at 19:54:58Z. Task 19's readiness barriers and the units'
+   `ExecStartPre` gates are unaffected by the cutover.
+7. **Nothing on the brain's side failed closed.** Across 19:54Z – 20:12Z there is
+   **not one 401 or `Unauthorized` line in `brain.log`** for `:8004`, `:8013` or
+   `:18801`. Every call the brain made after 19:54:56Z carried its key, including
+   the `mind.intent` call at 19:59:49Z, four TTS requests during the spoken reply,
+   and the Tier B calls behind the ten harness turns.
+
+### Files
+
+| file | what it holds |
+|---|---|
+| `bench/22/check_engine.py` | the whole of this half, one subcommand per engine. `uv run python bench/22/check_engine.py pre` (run first, engines keyless), then `tier-b`, `tts`, `stt` after `gx10-2` keys each. Each writes `bench/22/1x-<name>-gx10-1.txt` and prints the same lines. Keys are read in-process from `brain.env` and never printed, written or passed on a command line. Its docstring records why `mind.intent` is the reliable Tier B trigger and the floor classifier is not (`mind_loop/loop.py:88` `TICK_S = 10`; `residents.py:309` tags `{"consumer": "mind.intent"}`), with a fallback that waits for a natural `mind.preoccupation` row |
+| `bench/22/00-keys-restart-gx10-1.txt` | step 0: the three names into `brain.env`, the restart, `MainPID`, both wait-barriers |
+| `bench/22/10-pre-keyless-gx10-1.txt` | the keyless pair either side of the STT flip, both runs |
+| `bench/22/11-tier-b-gx10-1.txt` | Tier B: the probes and the brain's own `mind.intent` row |
+| `bench/22/12-tts-gx10-1.txt` | TTS: the probes and the spoken reply's trace |
+| `bench/22/13-stt-gx10-1.txt` | STT: the pre-restart mark, the reconnect lines, the socket probes, the ten harness turns |
+| `bench/22/tts-check/remote-idle/1/run.json`, `chunks.csv` | the spoken reply's 77 chunks (`bench19-speak-trace/1`) |
+| `docs/results/22-speech-box-keys.md` | **`gx10-2` writes its half there** — the engines' side of every step above, the units and their overlays, and the key file itself |
+
+The probe turn's own run row is also a check on task 13's seal: `prompt_tokens`
+16,171 with `cached_tokens` **15,680**, which is the `bootstrap+prelude` sealed
+figure recorded in `bench/22/21-prefix-with-persona.txt` — the stable prefix was
+whole in the cache on the first turn after the 19:54:56Z restart.
+
+Nothing in this half restarted an engine, touched `gx10-2`, or moved the robot;
+the one spoken reply was play-only with the robot silent, and the ten harness
+utterances ran with `speak=False`.
 
 ## Acceptance
 
