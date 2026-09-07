@@ -1,0 +1,7 @@
+2026-09-07T00:30:32Z
+++ docker rm -f hexa16
+++ docker run -d --name hexa16 -v /home/ryan/Repos/Hexapod/base/ros2_ws:/ws -v /home/ryan/Repos/Hexapod/bench/16:/bench16 -e ROS_LOCALHOST_ONLY=1 -e ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST -e ROS_DOMAIN_ID=99 -w /ws ros@sha256:2589a8fba5257307857890173c069852c2abf913a0be7970f172478baecb09e4 sleep infinity
+bb7880cc58998e8dcebddcae49fe7e6efbfb6cb1bad52d9d1dbc6682ded3e92f
+++ set +x
+bb7880cc5899 ros Up Less than a second
+2026-09-07T00:30:32Z

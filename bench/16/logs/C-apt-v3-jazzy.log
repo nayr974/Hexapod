@@ -1,0 +1,89 @@
+2026-09-07T00:37:21Z
+### the v3_jazzy branch renames packages *_v3 and depends on rosdep key depthai_v3.
+### CMD: apt-cache policy for the *_v3 Jazzy names
+--- ros-jazzy-depthai-v3 ---
+ros-jazzy-depthai-v3:
+  Installed: (none)
+  Candidate: 3.6.1-2noble.20260514.121653
+  Version table:
+     3.6.1-2noble.20260514.121653 500
+        500 http://packages.ros.org/ros2/ubuntu noble/main arm64 Packages
+--- ros-jazzy-depthai-ros-driver-v3 ---
+ros-jazzy-depthai-ros-driver-v3:
+  Installed: (none)
+  Candidate: 3.2.1-1noble.20260615.074949
+  Version table:
+     3.2.1-1noble.20260615.074949 500
+        500 http://packages.ros.org/ros2/ubuntu noble/main arm64 Packages
+--- ros-jazzy-depthai-bridge-v3 ---
+ros-jazzy-depthai-bridge-v3:
+  Installed: (none)
+  Candidate: 3.2.1-1noble.20260614.073937
+  Version table:
+     3.2.1-1noble.20260614.073937 500
+        500 http://packages.ros.org/ros2/ubuntu noble/main arm64 Packages
+--- ros-jazzy-depthai-ros-v3 ---
+ros-jazzy-depthai-ros-v3:
+  Installed: (none)
+  Candidate: 3.2.1-1noble.20260615.092417
+  Version table:
+     3.2.1-1noble.20260615.092417 500
+        500 http://packages.ros.org/ros2/ubuntu noble/main arm64 Packages
+--- ros-jazzy-depthai-ros-msgs-v3 ---
+ros-jazzy-depthai-ros-msgs-v3:
+  Installed: (none)
+  Candidate: 3.2.1-1noble.20260612.102845
+  Version table:
+     3.2.1-1noble.20260612.102845 500
+        500 http://packages.ros.org/ros2/ubuntu noble/main arm64 Packages
+--- ros-jazzy-depthai-descriptions-v3 ---
+ros-jazzy-depthai-descriptions-v3:
+  Installed: (none)
+  Candidate: 3.2.1-1noble.20260614.092102
+  Version table:
+     3.2.1-1noble.20260614.092102 500
+        500 http://packages.ros.org/ros2/ubuntu noble/main arm64 Packages
+### CMD: apt-cache search depthai (all names visible on noble arm64)
+ros-jazzy-depthai - DepthAI core is a C++ library which comes with firmware and an API to interact with OAK Platform
+ros-jazzy-depthai-bridge - The depthai_bridge package
+ros-jazzy-depthai-bridge-dbgsym - debug symbols for ros-jazzy-depthai-bridge
+ros-jazzy-depthai-bridge-v3 - The depthai_bridge_v3 package
+ros-jazzy-depthai-bridge-v3-dbgsym - debug symbols for ros-jazzy-depthai-bridge-v3
+ros-jazzy-depthai-dbgsym - debug symbols for ros-jazzy-depthai
+ros-jazzy-depthai-descriptions - The depthai_descriptions package
+ros-jazzy-depthai-descriptions-v3 - The depthai_descriptions_v3 package
+ros-jazzy-depthai-examples - The depthai_examples package
+ros-jazzy-depthai-examples-dbgsym - debug symbols for ros-jazzy-depthai-examples
+ros-jazzy-depthai-examples-v3 - The depthai_examples_v3 package
+ros-jazzy-depthai-examples-v3-dbgsym - debug symbols for ros-jazzy-depthai-examples-v3
+ros-jazzy-depthai-filters - Depthai filters package
+ros-jazzy-depthai-filters-dbgsym - debug symbols for ros-jazzy-depthai-filters
+ros-jazzy-depthai-filters-v3 - Depthai filters package
+ros-jazzy-depthai-filters-v3-dbgsym - debug symbols for ros-jazzy-depthai-filters-v3
+ros-jazzy-depthai-ros - The depthai-ros package
+ros-jazzy-depthai-ros-driver - Depthai ROS Monolithic node.
+ros-jazzy-depthai-ros-driver-dbgsym - debug symbols for ros-jazzy-depthai-ros-driver
+ros-jazzy-depthai-ros-driver-v3 - Depthai ROS Monolithic node.
+ros-jazzy-depthai-ros-driver-v3-dbgsym - debug symbols for ros-jazzy-depthai-ros-driver-v3
+ros-jazzy-depthai-ros-msgs - Package to keep interface independent of the driver
+ros-jazzy-depthai-ros-msgs-dbgsym - debug symbols for ros-jazzy-depthai-ros-msgs
+ros-jazzy-depthai-ros-msgs-v3 - Package to keep interface independent of the driver
+ros-jazzy-depthai-ros-msgs-v3-dbgsym - debug symbols for ros-jazzy-depthai-ros-msgs-v3
+ros-jazzy-depthai-ros-v3 - The depthai_ros_v3 package
+ros-jazzy-depthai-v3 - DepthAI core is a C++ library which comes with firmware and an API to interact with OAK Platform
+ros-jazzy-depthai-v3-dbgsym - debug symbols for ros-jazzy-depthai-v3
+ros-kilted-depthai - DepthAI core is a C++ library which comes with firmware and an API to interact with OAK Platform
+ros-kilted-depthai-bridge - The depthai_bridge package
+ros-kilted-depthai-bridge-dbgsym - debug symbols for ros-kilted-depthai-bridge
+ros-kilted-depthai-dbgsym - debug symbols for ros-kilted-depthai
+ros-kilted-depthai-descriptions - The depthai_descriptions package
+ros-kilted-depthai-examples - The depthai_examples package
+ros-kilted-depthai-examples-dbgsym - debug symbols for ros-kilted-depthai-examples
+ros-kilted-depthai-filters - Depthai filters package
+ros-kilted-depthai-filters-dbgsym - debug symbols for ros-kilted-depthai-filters
+ros-kilted-depthai-ros - The depthai-ros package
+ros-kilted-depthai-ros-driver - Depthai ROS Monolithic node.
+ros-kilted-depthai-ros-driver-dbgsym - debug symbols for ros-kilted-depthai-ros-driver
+ros-kilted-depthai-ros-msgs - Package to keep interface independent of the driver
+ros-kilted-depthai-ros-msgs-dbgsym - debug symbols for ros-kilted-depthai-ros-msgs
+2026-09-07T00:37:26Z

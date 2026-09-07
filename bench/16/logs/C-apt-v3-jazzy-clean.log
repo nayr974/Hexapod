@@ -1,0 +1,40 @@
+2026-09-07T00:38:28Z
+8ef929c16ad993d61317887ae38b47f8cd638f61059ed9254c7169bb8a86c289
+=== CMD: apt-get install -y ros-jazzy-depthai-ros-v3   (clean container, no v2) ===
+Setting up ros-jazzy-camera-calibration (5.0.12-1noble.20260614.051232) ...
+Setting up ros-jazzy-image-proc (5.0.12-1noble.20260614.074151) ...
+Setting up ros-jazzy-rviz-imu-plugin (2.1.5-1noble.20260614.054225) ...
+Setting up ros-jazzy-image-transport-plugins (4.0.7-1noble.20260614.090005) ...
+Setting up ros-jazzy-stereo-image-proc (5.0.12-1noble.20260614.075046) ...
+Setting up ros-jazzy-depth-image-proc (5.0.12-1noble.20260614.075035) ...
+Setting up ros-jazzy-depthai-examples-v3 (3.2.1-1noble.20260614.092301) ...
+Setting up ros-jazzy-image-pipeline (5.0.12-1noble.20260614.080436) ...
+Setting up ros-jazzy-depthai-ros-driver-v3 (3.2.1-1noble.20260615.074949) ...
+Setting up ros-jazzy-depthai-ros-v3 (3.2.1-1noble.20260615.092417) ...
+Processing triggers for libgdk-pixbuf-2.0-0:arm64 (2.42.10+dfsg-3ubuntu3.3) ...
+Processing triggers for libc-bin (2.39-0ubuntu8.8) ...
+### elapsed_s=49
+=== installed ===
+ii  ros-jazzy-depthai-bridge-v3                      3.2.1-1noble.20260614.073937        arm64        The depthai_bridge_v3 package
+ii  ros-jazzy-depthai-descriptions-v3                3.2.1-1noble.20260614.092102        arm64        The depthai_descriptions_v3 package
+ii  ros-jazzy-depthai-examples-v3                    3.2.1-1noble.20260614.092301        arm64        The depthai_examples_v3 package
+ii  ros-jazzy-depthai-filters-v3                     3.2.1-1noble.20260614.052933        arm64        Depthai filters package
+ii  ros-jazzy-depthai-ros-driver-v3                  3.2.1-1noble.20260615.074949        arm64        Depthai ROS Monolithic node.
+ii  ros-jazzy-depthai-ros-msgs-v3                    3.2.1-1noble.20260612.102845        arm64        Package to keep interface independent of the driver
+ii  ros-jazzy-depthai-ros-v3                         3.2.1-1noble.20260615.092417        arm64        The depthai_ros_v3 package
+ii  ros-jazzy-depthai-v3                             3.6.1-2noble.20260514.121653        arm64        DepthAI core is a C++ library which comes with firmware and an API to interact with OAK Platform
+=== driver_v3 launch files ===
+calibration.launch.py
+driver.launch.py
+driver_as_part_of_a_robot.launch.py
+example_multicam.launch.py
+example_segmentation.launch.py
+oak_t.launch.py
+pointcloud.launch.py
+rgbd_pcl.launch.py
+rtabmap.launch.py
+sr_poe_rgbd_pcl.launch.py
+sr_rgbd_pcl.launch.py
+stereo_from_rosbag.launch.py
+vio.launch.py
+2026-09-07T00:39:22Z

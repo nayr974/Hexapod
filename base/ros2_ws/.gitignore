@@ -1,0 +1,7 @@
+# colcon artefacts: rebuilt from the manifest, never committed
+build/
+install/
+log/
+# cloned upstream sources: recorded in bench/16/ws-manifest.txt by URL + commit,
+# not vendored into this repo
+src/depthai-ros/

@@ -1,0 +1,16 @@
+# base/ros2_ws source manifest — task 16
+# recorded 2026-09-07T00:36:37Z
+# src/ is gitignored; this file is what recreates it.
+
+src/depthai-ros:
+  url:    https://github.com/luxonis/depthai-ros.git
+  branch: kilted
+  commit: 89333065b9b17a80698069240d40a2e640fddc45
+  date:   2026-06-10T10:55:48+02:00
+  subject:Update maintainer and changelogs
+  packages: depthai_bridge depthai_descriptions depthai_examples depthai_filters depthai-ros depthai_ros_driver depthai_ros_msgs Dockerfile LICENSE 
+  submodules: 0 (none expected)
+
+# depthai-core v3 is NOT a submodule here: it is supplied by the apt package
+#   ros-kilted-depthai 3.9.0-1noble.20260817.191235 (arm64), installed into the
+#   Jazzy container at /opt/ros/kilted and put on CMAKE_PREFIX_PATH.

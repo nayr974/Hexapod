@@ -1,0 +1,18 @@
+2026-09-07T00:33:49Z
+76aa2f78e983f0d0ab529b2df646d14cea1d43f9e50ab69dd74a494270c61839
+Fetched 38.4 MB in 5s (8223 kB/s)
+Reading package lists...
+=== is there a kilted depthai deb (v3 core) on noble arm64? ===
+ros-kilted-depthai:
+  Installed: (none)
+  Candidate: 3.9.0-1noble.20260817.191235
+  Version table:
+     3.9.0-1noble.20260817.191235 500
+        500 http://packages.ros.org/ros2/ubuntu noble/main arm64 Packages
+ros-kilted-depthai-ros-driver:
+  Installed: (none)
+  Candidate: 3.3.0-1noble.20260817.213243
+  Version table:
+     3.3.0-1noble.20260817.213243 500
+        500 http://packages.ros.org/ros2/ubuntu noble/main arm64 Packages
+2026-09-07T00:33:55Z

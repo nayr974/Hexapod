@@ -1,0 +1,57 @@
+2026-09-07T00:31:32Z
+++ uv venv --python 3.12 /tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/venv-dai3
+Using CPython 3.12.14
+Creating virtual environment at: /tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/venv-dai3
+Activate with: source /tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/venv-dai3/bin/activate
+++ grep -Ei 'depthai|resolved|prepared|installed|wheel|\.whl'
+++ local _cc_a
+++ for _cc_a in ${1+"$@"}
+++ case "$_cc_a" in
+++ for _cc_a in ${1+"$@"}
+++ case "$_cc_a" in
+++ local _cc_bin=/home/ryan/.local/share/claude/versions/2.1.263
+++ [[ -x /home/ryan/.local/share/claude/versions/2.1.263 ]]
+++ [[ ! -x /home/ryan/.local/share/claude/versions/2.1.263 ]]
+++ [[ -n '' ]]
+++ [[ linux-gnu == \m\s\y\s ]]
+++ [[ linux-gnu == \c\y\g\w\i\n ]]
+++ [[ linux-gnu == \w\i\n\3\2 ]]
+++ head -20
+++ VIRTUAL_ENV=/tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/venv-dai3
+++ uv pip install -v depthai==3.10.0
+++ exec -a ugrep /home/ryan/.local/share/claude/versions/2.1.263 -G --ignore-files --hidden -I --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl -Ei 'depthai|resolved|prepared|installed|wheel|\.whl'
+DEBUG At least one requirement is not satisfied: depthai==3.10.0
+DEBUG Solving with installed Python version: 3.12.14
+DEBUG Adding direct dependency: depthai>=3.10.0, <3.10.0+
+DEBUG Found fresh response for: https://pypi.org/simple/depthai/
+DEBUG Searching for a compatible version of depthai (>=3.10.0, <3.10.0+)
+DEBUG Selecting: depthai==3.10.0 [compatible] (depthai-3.10.0-cp39.cp310.cp311.cp312.cp313.cp314-cp39.cp310.cp311.cp312.cp313.cp314-manylinux_2_28_aarch64.whl)
+DEBUG No cache entry for: https://files.pythonhosted.org/packages/4b/c7/0743ac1121036fb566d261223e6fc4707a30698790350c9093f7102f1db0/depthai-3.10.0-cp39.cp310.cp311.cp312.cp313.cp314-cp39.cp310.cp311.cp312.cp313.cp314-manylinux_2_28_aarch64.whl.metadata
+DEBUG Sending fresh GET request for: https://files.pythonhosted.org/packages/4b/c7/0743ac1121036fb566d261223e6fc4707a30698790350c9093f7102f1db0/depthai-3.10.0-cp39.cp310.cp311.cp312.cp313.cp314-cp39.cp310.cp311.cp312.cp313.cp314-manylinux_2_28_aarch64.whl.metadata
+DEBUG Adding transitive dependency for depthai==3.10.0: numpy<3.0.0
+DEBUG Skipping file for numpy: "numpy-1.0.1.dev3460.win32-py2.4.exe" (not a wheel or source distribution archive (expected one of `.whl`, `.tar.gz`, `.zip`, `.tar.bz2`, `.tar.lz`, `.tar.lzma`, `.tar.xz`, `.tar.zst`, `.tar`, `.tbz`, `.tgz`, `.tlz`, or `.txz`))
+DEBUG Skipping file for numpy: "numpy-1.3.0.win32-py2.5.exe" (not a wheel or source distribution archive (expected one of `.whl`, `.tar.gz`, `.zip`, `.tar.bz2`, `.tar.lz`, `.tar.lzma`, `.tar.xz`, `.tar.zst`, `.tar`, `.tbz`, `.tgz`, `.tlz`, or `.txz`))
+DEBUG Skipping file for numpy: "numpy-1.5.0.win32-py2.6.exe" (not a wheel or source distribution archive (expected one of `.whl`, `.tar.gz`, `.zip`, `.tar.bz2`, `.tar.lz`, `.tar.lzma`, `.tar.xz`, `.tar.zst`, `.tar`, `.tbz`, `.tgz`, `.tlz`, or `.txz`))
+DEBUG Skipping file for numpy: "numpy-1.5.1.win32-py2.5-nosse.exe" (not a wheel or source distribution archive (expected one of `.whl`, `.tar.gz`, `.zip`, `.tar.bz2`, `.tar.lz`, `.tar.lzma`, `.tar.xz`, `.tar.zst`, `.tar`, `.tbz`, `.tgz`, `.tlz`, or `.txz`))
+DEBUG Skipping file for numpy: "numpy-1.5.1.win32-py2.6-nosse.exe" (not a wheel or source distribution archive (expected one of `.whl`, `.tar.gz`, `.zip`, `.tar.bz2`, `.tar.lz`, `.tar.lzma`, `.tar.xz`, `.tar.zst`, `.tar`, `.tbz`, `.tgz`, `.tlz`, or `.txz`))
+DEBUG Skipping file for numpy: "numpy-1.5.1.win32-py2.7-nosse.exe" (not a wheel or source distribution archive (expected one of `.whl`, `.tar.gz`, `.zip`, `.tar.bz2`, `.tar.lz`, `.tar.lzma`, `.tar.xz`, `.tar.zst`, `.tar`, `.tbz`, `.tgz`, `.tlz`, or `.txz`))
+DEBUG Skipping file for numpy: "numpy-1.5.1.win32-py3.1-nosse.exe" (not a wheel or source distribution archive (expected one of `.whl`, `.tar.gz`, `.zip`, `.tar.bz2`, `.tar.lz`, `.tar.lzma`, `.tar.xz`, `.tar.zst`, `.tar`, `.tbz`, `.tgz`, `.tlz`, or `.txz`))
+DEBUG Skipping file for numpy: "numpy-1.6.0.win32-py2.5.exe" (not a wheel or source distribution archive (expected one of `.whl`, `.tar.gz`, `.zip`, `.tar.bz2`, `.tar.lz`, `.tar.lzma`, `.tar.xz`, `.tar.zst`, `.tar`, `.tbz`, `.tgz`, `.tlz`, or `.txz`))
+DEBUG Skipping file for numpy: "numpy-1.6.0.win32-py2.6.exe" (not a wheel or source distribution archive (expected one of `.whl`, `.tar.gz`, `.zip`, `.tar.bz2`, `.tar.lz`, `.tar.lzma`, `.tar.xz`, `.tar.zst`, `.tar`, `.tbz`, `.tgz`, `.tlz`, or `.txz`))
+DEBUG Skipping file for numpy: "numpy-1.6.0.win32-py2.7.exe" (not a wheel or source distribution archive (expected one of `.whl`, `.tar.gz`, `.zip`, `.tar.bz2`, `.tar.lz`, `.tar.lzma`, `.tar.xz`, `.tar.zst`, `.tar`, `.tbz`, `.tgz`, `.tlz`, or `.txz`))
+DEBUG Skipping file for numpy: "numpy-1.6.0.win32-py3.1.exe" (not a wheel or source distribution archive (expected one of `.whl`, `.tar.gz`, `.zip`, `.tar.bz2`, `.tar.lz`, `.tar.lzma`, `.tar.xz`, `.tar.zst`, `.tar`, `.tbz`, `.tgz`, `.tlz`, or `.txz`))
+++ set +x
+=== import / version / platform ===
+version attr: 3.10.0
+getVersion: 3.10.0
+build info: ['NNArchiveConfigVersion', 'NNArchiveVersionedConfig', 'Version', '__bootloader_version__', '__build_datetime__', '__device_rvc3_version__', '__device_rvc4_version__', '__device_version__', '__version__']
+--- Platform enum ---
+has Platform: True
+Platform members: ['RVC2', 'RVC3', 'RVC4', 'name', 'value']
+--- RVC mentions in top-level namespace ---
+['ChipTemperatureRVC4', 'CrashDumpRVC2', 'CrashDumpRVC4', 'SystemInformationRVC4', 'X_LINK_RVC3', 'X_LINK_RVC4', '__device_rvc3_version__', '__device_rvc4_version__']
+--- enumeration ---
+getAllAvailableDevices -> [] len= 0
+getAllConnectedDevices -> []
+exit=0
+2026-09-07T00:31:41Z

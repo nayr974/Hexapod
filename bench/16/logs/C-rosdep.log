@@ -1,0 +1,50 @@
+2026-09-07T00:34:59Z
+=== CMD: rosdep init/update ===
+	/etc/ros/rosdep/sources.list.d/20-default.list
+Please delete if you wish to re-initialize
+Skip end-of-life distro "melodic"
+Skip end-of-life distro "noetic"
+Add distro "rolling"
+updated cache in /root/.ros/rosdep/sources.cache
+
+=== CMD: rosdep install --from-paths src --ignore-src -y --skip-keys depthai (skip: apt would give ros-jazzy-depthai 2.31.1, the v2 core) ===
+After this operation, 525 kB of additional disk space will be used.
+Get:1 http://packages.ros.org/ros2/ubuntu noble/main arm64 ros-jazzy-diagnostic-updater arm64 4.2.7-1noble.20260612.100858 [107 kB]
+debconf: delaying package configuration, since apt-utils is not installed
+Fetched 107 kB in 0s (556 kB/s)
+Selecting previously unselected package ros-jazzy-diagnostic-updater.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 73761 files and directories currently installed.)
+Preparing to unpack .../ros-jazzy-diagnostic-updater_4.2.7-1noble.20260612.100858_arm64.deb ...
+Unpacking ros-jazzy-diagnostic-updater (4.2.7-1noble.20260612.100858) ...
+Setting up ros-jazzy-diagnostic-updater (4.2.7-1noble.20260612.100858) ...
+[1mexecuting command [apt-get install -y ros-jazzy-vision-msgs][0m
+[1mexecuting command [apt-get install -y ros-jazzy-cv-bridge][0m
+[1mexecuting command [apt-get install -y ros-jazzy-image-transport][0m
+[1mexecuting command [apt-get install -y ros-jazzy-backward-ros][0m
+[1mexecuting command [apt-get install -y ros-jazzy-camera-info-manager][0m
+[1mexecuting command [apt-get install -y ros-jazzy-foxglove-msgs][0m
+[1mexecuting command [apt-get install -y ros-jazzy-rviz-imu-plugin][0m
+[1mexecuting command [apt-get install -y ros-jazzy-depth-image-proc][0m
+[1mexecuting command [apt-get install -y ros-jazzy-xacro][0m
+[1mexecuting command [apt-get install -y libboost-dev][0m
+[1mexecuting command [apt-get install -y ros-jazzy-ffmpeg-image-transport-msgs][0m
+[1mexecuting command [apt-get install -y ros-jazzy-camera-calibration][0m
+[1mexecuting command [apt-get install -y ros-jazzy-image-transport-plugins][0m
+[1mexecuting command [apt-get install -y ros-jazzy-image-pipeline][0m
+[1mexecuting command [apt-get install -y ros-jazzy-diagnostic-updater][0m
+#All required rosdeps installed successfully
+### rc=0 elapsed_s=35
+=== resulting extra ros-jazzy packages ===
+233
+ii  ros-jazzy-backward-ros                           1.0.8-1noble.20260225.223902        arm64        The backward_ros package is a ros wrapper of backward-cpp from https://github.com/bombela/backward-cpp
+ii  ros-jazzy-camera-calibration                     5.0.12-1noble.20260614.051232       arm64        camera_calibration allows easy calibration of monocular or stereo cameras using a checkerboard calibration target.
+ii  ros-jazzy-camera-calibration-parsers             5.1.8-1noble.20260612.114036        arm64        camera_calibration_parsers contains routines for reading and writing camera calibration parameters.
+ii  ros-jazzy-camera-info-manager                    5.1.8-1noble.20260612.121215        arm64        This package provides a C++ interface for camera calibration information.
+ii  ros-jazzy-cv-bridge                              4.1.0-1noble.20260612.114100        arm64        This contains CvBridge, which converts between ROS2 Image messages and OpenCV images.
+ii  ros-jazzy-diagnostic-updater                     4.2.7-1noble.20260612.100858        arm64        Update and publish diagnostic information.
+ii  ros-jazzy-ffmpeg-image-transport-msgs            1.0.2-3noble.20260612.060017        arm64        messages for ffmpeg image transport plugin
+ii  ros-jazzy-image-pipeline                         5.0.12-1noble.20260614.080436       arm64        image_pipeline fills the gap between getting raw images from a camera driver and higher-level vision processing.
+ii  ros-jazzy-image-transport                        5.1.8-1noble.20260614.051231        arm64        image_transport should always be used to subscribe to and publish images.
+ii  ros-jazzy-image-transport-plugins                4.0.7-1noble.20260614.090005        arm64        A set of plugins for publishing and subscribing to sensor_msgs/Image topics in representations other than raw pixel data.
+ii  ros-jazzy-vision-msgs                            4.1.1-3noble.20260612.085240        arm64        Messages for interfacing with various computer vision pipelines, such as object detectors.
+2026-09-07T00:35:38Z

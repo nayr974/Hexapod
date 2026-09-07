@@ -1,0 +1,24 @@
+2026-09-07T00:31:18Z
+++ uv venv --python 3.12 /tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/venv-dai2
+Using CPython 3.12.14
+Creating virtual environment at: /tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/venv-dai2
+Activate with: source /tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/venv-dai2/bin/activate
+++ VIRTUAL_ENV=/tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/venv-dai2
+++ uv pip install depthai==2.33.0.0
+Using Python 3.12.14 environment at: /tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/venv-dai2
+Resolved 1 package in 622ms
+Downloading depthai (13.4MiB)
+ Downloaded depthai
+Prepared 1 package in 1.48s
+Installed 1 package in 3ms
+ + depthai==2.33.0.0
+++ set +x
+=== wheel filename actually used (from uv cache / pip show) ===
+depthai 2.33.0.0
+file /tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/venv-dai2/lib/python3.12/site-packages/depthai.cpython-312-aarch64-linux-gnu.so
+=== enumeration ===
+version 2.33.0.0
+getAllAvailableDevices -> [] len= 0
+getAllConnectedDevices -> []
+exit=0
+2026-09-07T00:31:21Z

@@ -1,0 +1,55 @@
+2026-09-07T00:32:05Z
+CMD: timeout 60 ros2 launch depthai_ros_driver camera.launch.py   (no camera attached)
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-09-07-00-32-05-959468-bb7880cc5899-5069
+[INFO] [launch]: Default logging verbosity is set to INFO
+[WARN] [1788741125.993652194] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[WARN] [1788741125.993663602] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[INFO] [component_container-1]: process started with pid [5088]
+[component_container-1] [WARN] [1788741126.148832407] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[component_container-1] [WARN] [1788741126.148845671] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[component_container-1] [INFO] [1788741126.365767453] [oak_container]: Load Library: /opt/ros/jazzy/lib/librobot_state_publisher_node.so
+[component_container-1] [INFO] [1788741126.368660166] [oak_container]: Found class: rclcpp_components::NodeFactoryTemplate<robot_state_publisher::RobotStatePublisher>
+[component_container-1] [INFO] [1788741126.368668759] [oak_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<robot_state_publisher::RobotStatePublisher>
+[component_container-1] [INFO] [1788741126.373747142] [oak_state_publisher]: Robot initialized
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/oak_state_publisher' in container '/oak_container'
+[component_container-1] [INFO] [1788741126.390183946] [oak_container]: Load Library: /opt/ros/jazzy/lib/libdepthai_ros_driver.so
+[component_container-1] [INFO] [1788741126.440280022] [oak_container]: Found class: rclcpp_components::NodeFactoryTemplate<depthai_ros_driver::Camera>
+[component_container-1] [INFO] [1788741126.440322775] [oak_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<depthai_ros_driver::Camera>
+[component_container-1] [INFO] [1788741126.442557549] [oak_container]: Load Library: /opt/ros/jazzy/lib/librectify.so
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/oak' in container '/oak_container'
+[component_container-1] [INFO] [1788741126.443606801] [oak_container]: Found class: rclcpp_components::NodeFactoryTemplate<image_proc::RectifyNode>
+[component_container-1] [INFO] [1788741126.443614193] [oak_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<image_proc::RectifyNode>
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/rectify_color_node' in container '/oak_container'
+[component_container-1] [INFO] [1788741127.443047125] [oak]: Starting camera.
+[component_container-1] [2026-09-07 00:32:07.445] [depthai] [warning] USB protocol not available - If running in a container, make sure that the following is set: "-v /dev/bus/usb:/dev/bus/usb --device-cgroup-rule='c 189:* rmw'"
+[component_container-1] [INFO] [1788741127.445854942] [oak]: No ip/mxid specified, connecting to the next available device.
+[component_container-1] [ERROR] [1788741131.504220733] [oak]: Cannot find any device with given deviceInfo
+[component_container-1] [INFO] [1788741131.504329117] [oak]: No ip/mxid specified, connecting to the next available device.
+[component_container-1] [ERROR] [1788741135.557023038] [oak]: Cannot find any device with given deviceInfo
+[component_container-1] [INFO] [1788741135.557123086] [oak]: No ip/mxid specified, connecting to the next available device.
+[component_container-1] [ERROR] [1788741139.609364273] [oak]: Cannot find any device with given deviceInfo
+[component_container-1] [INFO] [1788741139.609462545] [oak]: No ip/mxid specified, connecting to the next available device.
+[component_container-1] [ERROR] [1788741143.658169323] [oak]: Cannot find any device with given deviceInfo
+[component_container-1] [INFO] [1788741143.658275435] [oak]: No ip/mxid specified, connecting to the next available device.
+[component_container-1] [ERROR] [1788741147.714473374] [oak]: Cannot find any device with given deviceInfo
+[component_container-1] [INFO] [1788741147.714570302] [oak]: No ip/mxid specified, connecting to the next available device.
+[component_container-1] [ERROR] [1788741151.772145048] [oak]: Cannot find any device with given deviceInfo
+[component_container-1] [INFO] [1788741151.772238984] [oak]: No ip/mxid specified, connecting to the next available device.
+[component_container-1] [ERROR] [1788741155.828772289] [oak]: Cannot find any device with given deviceInfo
+[component_container-1] [INFO] [1788741155.828868849] [oak]: No ip/mxid specified, connecting to the next available device.
+[component_container-1] [ERROR] [1788741159.881189105] [oak]: Cannot find any device with given deviceInfo
+[component_container-1] [INFO] [1788741159.881282498] [oak]: No ip/mxid specified, connecting to the next available device.
+[component_container-1] [ERROR] [1788741163.931208156] [oak]: Cannot find any device with given deviceInfo
+[component_container-1] [INFO] [1788741163.931323852] [oak]: No ip/mxid specified, connecting to the next available device.
+[component_container-1] [ERROR] [1788741167.983737713] [oak]: Cannot find any device with given deviceInfo
+[component_container-1] [INFO] [1788741167.983862305] [oak]: No ip/mxid specified, connecting to the next available device.
+[component_container-1] [ERROR] [1788741172.030607304] [oak]: Cannot find any device with given deviceInfo
+[component_container-1] [INFO] [1788741172.030724168] [oak]: No ip/mxid specified, connecting to the next available device.
+[component_container-1] [ERROR] [1788741176.085302617] [oak]: Cannot find any device with given deviceInfo
+[component_container-1] [INFO] [1788741176.085426569] [oak]: No ip/mxid specified, connecting to the next available device.
+[component_container-1] [ERROR] [1788741180.133001220] [oak]: Cannot find any device with given deviceInfo
+[component_container-1] [INFO] [1788741180.133125412] [oak]: No ip/mxid specified, connecting to the next available device.
+[component_container-1] [ERROR] [1788741184.177061175] [oak]: Cannot find any device with given deviceInfo
+[component_container-1] [INFO] [1788741184.177176951] [oak]: No ip/mxid specified, connecting to the next available device.
+### exit_code=124 elapsed_s=60   (124 = timeout killed it)
+2026-09-07T00:33:05Z

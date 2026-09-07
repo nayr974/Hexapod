@@ -1,0 +1,59 @@
+2026-09-07T00:33:24Z
+CMD: git clone --branch kilted https://github.com/luxonis/depthai-ros.git
+Cloning into '/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros'...
+=== HEAD ===
+89333065b9b17a80698069240d40a2e640fddc45 2026-06-10 10:55:48 +0200 Update maintainer and changelogs
+=== packages ===
+build.sh
+depthai_bridge
+depthai_descriptions
+depthai_examples
+depthai_filters
+depthai-ros
+depthai_ros_driver
+depthai_ros_msgs
+Dockerfile
+entrypoint.sh
+LICENSE
+README.md
+underlay.repos
+=== package.xml depthai deps ===
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_bridge/package.xml:22:    <depend version_gte="3.7.1">depthai</depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_bridge/package.xml:23:    <depend>depthai_ros_msgs</depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_ros_driver/package.xml:30:  <depend version_gte="3.7.1">depthai</depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_ros_driver/package.xml:31:  <depend>depthai_bridge</depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_ros_driver/package.xml:32:  <depend>depthai_descriptions</depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_ros_driver/package.xml:33:  <depend>depthai_ros_msgs</depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_examples/package.xml:19:    <depend version_gte="3.7.0">depthai</depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_examples/package.xml:20:    <depend>depthai_bridge</depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_examples/package.xml:21:    <depend>depthai_descriptions</depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_examples/package.xml:22:    <depend>depthai_ros_msgs</depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai-ros/package.xml:16:  <exec_depend version_gte="3.7.1">depthai</exec_depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai-ros/package.xml:17:  <exec_depend>depthai_ros_msgs</exec_depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai-ros/package.xml:18:  <exec_depend>depthai_bridge</exec_depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai-ros/package.xml:19:  <exec_depend>depthai_examples</exec_depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai-ros/package.xml:20:  <exec_depend>depthai_ros_driver</exec_depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai-ros/package.xml:21:  <exec_depend>depthai_descriptions</exec_depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai-ros/package.xml:22:  <exec_depend>depthai_filters</exec_depend>
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_filters/package.xml:21:  <depend>depthai_ros_msgs</depend>
+=== find_package(depthai ===
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_ros_driver/CMakeLists.txt:56:  depthai::core
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_ros_driver/CMakeLists.txt:87:  depthai::core
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_ros_driver/CMakeLists.txt:106:  PUBLIC ${COMMON_LIB_NAME} depthai::core depthai_bridge::depthai_bridge
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_ros_driver/CMakeLists.txt:120:  depthai::core
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_bridge/CMakeLists.txt:16:find_package(depthai_ros_msgs REQUIRED)
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_bridge/CMakeLists.txt:17:find_package(depthai CONFIG REQUIRED)
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_bridge/CMakeLists.txt:91:  depthai::core
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_examples/CMakeLists.txt:20:find_package(depthai CONFIG REQUIRED)
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_examples/CMakeLists.txt:21:find_package(depthai_ros_msgs REQUIRED)
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_examples/CMakeLists.txt:22:find_package(depthai_bridge REQUIRED)
+/home/ryan/Repos/Hexapod/base/ros2_ws/src/depthai-ros/depthai_examples/CMakeLists.txt:47:    target_link_libraries("${node_name}" depthai::core opencv_imgproc
+=== project versions ===
+2:project(depthai_ros_driver VERSION 3.3.0)
+2:project(
+3:project(depthai_ros_msgs VERSION 3.3.0)
+4:project(
+2:project(depthai_descriptions VERSION 3.3.0)
+3:project(depthai-ros VERSION 3.3.0 LANGUAGES CXX C)
+2:project(
+2026-09-07T00:33:31Z

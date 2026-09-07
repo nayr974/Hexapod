@@ -1,0 +1,466 @@
+2026-09-07T00:40:42Z
+Starting >>> depthai_descriptions
+Finished <<< depthai_descriptions [0.03s]
+Starting >>> depthai_ros_msgs
+Finished <<< depthai_ros_msgs [0.02s]
+Starting >>> depthai_bridge
+UpdateCTestConfiguration  from :/ws/build/depthai_bridge/CTestConfiguration.ini
+Parse Config file:/ws/build/depthai_bridge/CTestConfiguration.ini
+   Site: 76aa2f78e983
+   Build name: (empty)
+ Add coverage exclude regular expressions.
+Create new tag: 20260907-0040 - Experimental
+UpdateCTestConfiguration  from :/ws/build/depthai_bridge/CTestConfiguration.ini
+Parse Config file:/ws/build/depthai_bridge/CTestConfiguration.ini
+Test project /ws/build/depthai_bridge
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+      Start  1: depthai_bridge_disparity_converter_test
+
+1: Test command: /usr/bin/python3 "-u" "/opt/ros/jazzy/share/ament_cmake_test/cmake/run_test.py" "/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_disparity_converter_test.gtest.xml" "--package-name" "depthai_bridge" "--output-file" "/ws/build/depthai_bridge/ament_cmake_gtest/depthai_bridge_disparity_converter_test.txt" "--command" "/ws/build/depthai_bridge/depthai_bridge_disparity_converter_test" "--gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_disparity_converter_test.gtest.xml"
+1: Working Directory: /ws/build/depthai_bridge
+1: Test timeout computed to be: 60
+1: -- run_test.py: invoking following command in '/ws/build/depthai_bridge':
+1:  - /ws/build/depthai_bridge/depthai_bridge_disparity_converter_test --gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_disparity_converter_test.gtest.xml
+1: Running main() from /opt/ros/jazzy/src/gtest_vendor/src/gtest_main.cc
+1: [==========] Running 3 tests from 1 test suite.
+1: [----------] Global test environment set-up.
+1: [----------] 3 tests from DisparityConverterTest
+1: [ RUN      ] DisparityConverterTest.ConstructorTest
+1: [       OK ] DisparityConverterTest.ConstructorTest (0 ms)
+1: [ RUN      ] DisparityConverterTest.ToRosMsgTest
+1: [       OK ] DisparityConverterTest.ToRosMsgTest (0 ms)
+1: [ RUN      ] DisparityConverterTest.ToRosMsgPtrTest
+1: [       OK ] DisparityConverterTest.ToRosMsgPtrTest (0 ms)
+1: [----------] 3 tests from DisparityConverterTest (0 ms total)
+1: 
+1: [----------] Global test environment tear-down
+1: [==========] 3 tests from 1 test suite ran. (0 ms total)
+1: [  PASSED  ] 3 tests.
+1: -- run_test.py: return code 0
+1: -- run_test.py: inject classname prefix into gtest result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_disparity_converter_test.gtest.xml'
+1: -- run_test.py: verify result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_disparity_converter_test.gtest.xml'
+ 1/11 Test  #1: depthai_bridge_disparity_converter_test .................   Passed    0.35 sec
+test 2
+      Start  2: depthai_bridge_image_converter_test
+
+2: Test command: /usr/bin/python3 "-u" "/opt/ros/jazzy/share/ament_cmake_test/cmake/run_test.py" "/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_image_converter_test.gtest.xml" "--package-name" "depthai_bridge" "--output-file" "/ws/build/depthai_bridge/ament_cmake_gtest/depthai_bridge_image_converter_test.txt" "--command" "/ws/build/depthai_bridge/depthai_bridge_image_converter_test" "--gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_image_converter_test.gtest.xml"
+2: Working Directory: /ws/build/depthai_bridge
+2: Test timeout computed to be: 60
+2: -- run_test.py: invoking following command in '/ws/build/depthai_bridge':
+2:  - /ws/build/depthai_bridge/depthai_bridge_image_converter_test --gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_image_converter_test.gtest.xml
+2: Running main() from /opt/ros/jazzy/src/gtest_vendor/src/gtest_main.cc
+2: [==========] Running 15 tests from 1 test suite.
+2: [----------] Global test environment set-up.
+2: [----------] 15 tests from ImageConverterTest
+2: [ RUN      ] ImageConverterTest.ConstructorTest
+2: [       OK ] ImageConverterTest.ConstructorTest (0 ms)
+2: [ RUN      ] ImageConverterTest.ConvertFromBitstreamTest
+2: [       OK ] ImageConverterTest.ConvertFromBitstreamTest (0 ms)
+2: [ RUN      ] ImageConverterTest.ConvertDispToDepthTest
+2: [       OK ] ImageConverterTest.ConvertDispToDepthTest (0 ms)
+2: [ RUN      ] ImageConverterTest.AddExposureOffsetTest
+2: [       OK ] ImageConverterTest.AddExposureOffsetTest (0 ms)
+2: [ RUN      ] ImageConverterTest.ReverseStereoSocketOrderTest
+2: [       OK ] ImageConverterTest.ReverseStereoSocketOrderTest (0 ms)
+2: [ RUN      ] ImageConverterTest.SetAlphaScalingTest
+2: [       OK ] ImageConverterTest.SetAlphaScalingTest (0 ms)
+2: [ RUN      ] ImageConverterTest.SetFFMPEGEncodingTest
+2: [       OK ] ImageConverterTest.SetFFMPEGEncodingTest (0 ms)
+2: [ RUN      ] ImageConverterTest.ToRosMsgRawPtrTest
+2: [       OK ] ImageConverterTest.ToRosMsgRawPtrTest (1 ms)
+2: [ RUN      ] ImageConverterTest.ToRosCompressedMsgTest
+2: [       OK ] ImageConverterTest.ToRosCompressedMsgTest (1 ms)
+2: [ RUN      ] ImageConverterTest.ToRosFFMPEGPacketTest
+2: [       OK ] ImageConverterTest.ToRosFFMPEGPacketTest (0 ms)
+2: [ RUN      ] ImageConverterTest.ToRosMsgTest
+2: [       OK ] ImageConverterTest.ToRosMsgTest (0 ms)
+2: [ RUN      ] ImageConverterTest.ToRosMsgPtrTest
+2: [       OK ] ImageConverterTest.ToRosMsgPtrTest (0 ms)
+2: [ RUN      ] ImageConverterTest.ToDaiMsgTest
+2: [       OK ] ImageConverterTest.ToDaiMsgTest (0 ms)
+2: [ RUN      ] ImageConverterTest.RosMsgtoCvMatTest
+2: [       OK ] ImageConverterTest.RosMsgtoCvMatTest (0 ms)
+2: [ RUN      ] ImageConverterTest.CalibrationToCameraInfoTest
+2: [       OK ] ImageConverterTest.CalibrationToCameraInfoTest (1 ms)
+2: [----------] 15 tests from ImageConverterTest (7 ms total)
+2: 
+2: [----------] Global test environment tear-down
+2: [==========] 15 tests from 1 test suite ran. (7 ms total)
+2: [  PASSED  ] 15 tests.
+2: -- run_test.py: return code 0
+2: -- run_test.py: inject classname prefix into gtest result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_image_converter_test.gtest.xml'
+2: -- run_test.py: verify result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_image_converter_test.gtest.xml'
+ 2/11 Test  #2: depthai_bridge_image_converter_test .....................   Passed    0.21 sec
+test 3
+      Start  3: depthai_bridge_img_det_converter_test
+
+3: Test command: /usr/bin/python3 "-u" "/opt/ros/jazzy/share/ament_cmake_test/cmake/run_test.py" "/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_img_det_converter_test.gtest.xml" "--package-name" "depthai_bridge" "--output-file" "/ws/build/depthai_bridge/ament_cmake_gtest/depthai_bridge_img_det_converter_test.txt" "--command" "/ws/build/depthai_bridge/depthai_bridge_img_det_converter_test" "--gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_img_det_converter_test.gtest.xml"
+3: Working Directory: /ws/build/depthai_bridge
+3: Test timeout computed to be: 60
+3: -- run_test.py: invoking following command in '/ws/build/depthai_bridge':
+3:  - /ws/build/depthai_bridge/depthai_bridge_img_det_converter_test --gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_img_det_converter_test.gtest.xml
+3: Running main() from /opt/ros/jazzy/src/gtest_vendor/src/gtest_main.cc
+3: [==========] Running 2 tests from 1 test suite.
+3: [----------] Global test environment set-up.
+3: [----------] 2 tests from ImgDetectionConverterTest
+3: [ RUN      ] ImgDetectionConverterTest.ToRosMsgTest
+3: [       OK ] ImgDetectionConverterTest.ToRosMsgTest (0 ms)
+3: [ RUN      ] ImgDetectionConverterTest.ToRosMsgPtrTest
+3: [       OK ] ImgDetectionConverterTest.ToRosMsgPtrTest (0 ms)
+3: [----------] 2 tests from ImgDetectionConverterTest (0 ms total)
+3: 
+3: [----------] Global test environment tear-down
+3: [==========] 2 tests from 1 test suite ran. (0 ms total)
+3: [  PASSED  ] 2 tests.
+3: -- run_test.py: return code 0
+3: -- run_test.py: inject classname prefix into gtest result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_img_det_converter_test.gtest.xml'
+3: -- run_test.py: verify result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_img_det_converter_test.gtest.xml'
+ 3/11 Test  #3: depthai_bridge_img_det_converter_test ...................   Passed    0.18 sec
+test 4
+      Start  4: depthai_bridge_imu_converter_test
+
+4: Test command: /usr/bin/python3 "-u" "/opt/ros/jazzy/share/ament_cmake_test/cmake/run_test.py" "/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_imu_converter_test.gtest.xml" "--package-name" "depthai_bridge" "--output-file" "/ws/build/depthai_bridge/ament_cmake_gtest/depthai_bridge_imu_converter_test.txt" "--command" "/ws/build/depthai_bridge/depthai_bridge_imu_converter_test" "--gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_imu_converter_test.gtest.xml"
+4: Working Directory: /ws/build/depthai_bridge
+4: Test timeout computed to be: 60
+4: -- run_test.py: invoking following command in '/ws/build/depthai_bridge':
+4:  - /ws/build/depthai_bridge/depthai_bridge_imu_converter_test --gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_imu_converter_test.gtest.xml
+4: Running main() from /opt/ros/jazzy/src/gtest_vendor/src/gtest_main.cc
+4: [==========] Running 2 tests from 1 test suite.
+4: [----------] Global test environment set-up.
+4: [----------] 2 tests from ImuConverterTest
+4: [ RUN      ] ImuConverterTest.ToRosMsg
+4: [       OK ] ImuConverterTest.ToRosMsg (0 ms)
+4: [ RUN      ] ImuConverterTest.ToRosDaiMsg
+4: [       OK ] ImuConverterTest.ToRosDaiMsg (0 ms)
+4: [----------] 2 tests from ImuConverterTest (0 ms total)
+4: 
+4: [----------] Global test environment tear-down
+4: [==========] 2 tests from 1 test suite ran. (0 ms total)
+4: [  PASSED  ] 2 tests.
+4: -- run_test.py: return code 0
+4: -- run_test.py: inject classname prefix into gtest result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_imu_converter_test.gtest.xml'
+4: -- run_test.py: verify result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_imu_converter_test.gtest.xml'
+ 4/11 Test  #4: depthai_bridge_imu_converter_test .......................   Passed    0.16 sec
+test 5
+      Start  5: depthai_bridge_pointcloud_converter_test
+
+5: Test command: /usr/bin/python3 "-u" "/opt/ros/jazzy/share/ament_cmake_test/cmake/run_test.py" "/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_pointcloud_converter_test.gtest.xml" "--package-name" "depthai_bridge" "--output-file" "/ws/build/depthai_bridge/ament_cmake_gtest/depthai_bridge_pointcloud_converter_test.txt" "--command" "/ws/build/depthai_bridge/depthai_bridge_pointcloud_converter_test" "--gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_pointcloud_converter_test.gtest.xml"
+5: Working Directory: /ws/build/depthai_bridge
+5: Test timeout computed to be: 60
+5: -- run_test.py: invoking following command in '/ws/build/depthai_bridge':
+5:  - /ws/build/depthai_bridge/depthai_bridge_pointcloud_converter_test --gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_pointcloud_converter_test.gtest.xml
+5: Running main() from /opt/ros/jazzy/src/gtest_vendor/src/gtest_main.cc
+5: [==========] Running 5 tests from 1 test suite.
+5: [----------] Global test environment set-up.
+5: [----------] 5 tests from PointCloudConverterTest
+5: [ RUN      ] PointCloudConverterTest.ToRosMsgColoredPointsTest
+5: unknown file: Failure
+5: C++ exception with description "PointCloudData::setSparse() is deprecated and removed. Organization is now determined by width/height: set height=1 for sparse (N×1) or height>1 for organized." thrown in the test body.
+5: 
+5: [  FAILED  ] PointCloudConverterTest.ToRosMsgColoredPointsTest (0 ms)
+5: [ RUN      ] PointCloudConverterTest.ToRosMsgNonColoredPointsTest
+5: unknown file: Failure
+5: C++ exception with description "PointCloudData::setSparse() is deprecated and removed. Organization is now determined by width/height: set height=1 for sparse (N×1) or height>1 for organized." thrown in the test body.
+5: 
+5: [  FAILED  ] PointCloudConverterTest.ToRosMsgNonColoredPointsTest (0 ms)
+5: [ RUN      ] PointCloudConverterTest.TestDepthUnits
+5: [       OK ] PointCloudConverterTest.TestDepthUnits (0 ms)
+5: [ RUN      ] PointCloudConverterTest.ToRosMsgColoredPointsWithDepthUnitsTest
+5: unknown file: Failure
+5: C++ exception with description "PointCloudData::setSparse() is deprecated and removed. Organization is now determined by width/height: set height=1 for sparse (N×1) or height>1 for organized." thrown in the test body.
+5: 
+5: [  FAILED  ] PointCloudConverterTest.ToRosMsgColoredPointsWithDepthUnitsTest (0 ms)
+5: [ RUN      ] PointCloudConverterTest.ToRosMsgNonColoredPointsWithDepthUnitsTest
+5: unknown file: Failure
+5: C++ exception with description "PointCloudData::setSparse() is deprecated and removed. Organization is now determined by width/height: set height=1 for sparse (N×1) or height>1 for organized." thrown in the test body.
+5: 
+5: [  FAILED  ] PointCloudConverterTest.ToRosMsgNonColoredPointsWithDepthUnitsTest (0 ms)
+5: [----------] 5 tests from PointCloudConverterTest (0 ms total)
+5: 
+5: [----------] Global test environment tear-down
+5: [==========] 5 tests from 1 test suite ran. (0 ms total)
+5: [  PASSED  ] 1 test.
+5: [  FAILED  ] 4 tests, listed below:
+5: [  FAILED  ] PointCloudConverterTest.ToRosMsgColoredPointsTest
+5: [  FAILED  ] PointCloudConverterTest.ToRosMsgNonColoredPointsTest
+5: [  FAILED  ] PointCloudConverterTest.ToRosMsgColoredPointsWithDepthUnitsTest
+5: [  FAILED  ] PointCloudConverterTest.ToRosMsgNonColoredPointsWithDepthUnitsTest
+5: 
+5:  4 FAILED TESTS
+5: -- run_test.py: return code 1
+5: -- run_test.py: inject classname prefix into gtest result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_pointcloud_converter_test.gtest.xml'
+5: -- run_test.py: verify result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_pointcloud_converter_test.gtest.xml'
+ 5/11 Test  #5: depthai_bridge_pointcloud_converter_test ................***Failed    0.17 sec
+test 6
+      Start  6: depthai_bridge_spatial_detection_converter_test
+
+6: Test command: /usr/bin/python3 "-u" "/opt/ros/jazzy/share/ament_cmake_test/cmake/run_test.py" "/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_spatial_detection_converter_test.gtest.xml" "--package-name" "depthai_bridge" "--output-file" "/ws/build/depthai_bridge/ament_cmake_gtest/depthai_bridge_spatial_detection_converter_test.txt" "--command" "/ws/build/depthai_bridge/depthai_bridge_spatial_detection_converter_test" "--gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_spatial_detection_converter_test.gtest.xml"
+6: Working Directory: /ws/build/depthai_bridge
+6: Test timeout computed to be: 60
+6: -- run_test.py: invoking following command in '/ws/build/depthai_bridge':
+6:  - /ws/build/depthai_bridge/depthai_bridge_spatial_detection_converter_test --gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_spatial_detection_converter_test.gtest.xml
+6: Running main() from /opt/ros/jazzy/src/gtest_vendor/src/gtest_main.cc
+6: [==========] Running 2 tests from 1 test suite.
+6: [----------] Global test environment set-up.
+6: [----------] 2 tests from SpatialDetectionConverterTest
+6: [ RUN      ] SpatialDetectionConverterTest.ToRosMsgTest
+6: [       OK ] SpatialDetectionConverterTest.ToRosMsgTest (0 ms)
+6: [ RUN      ] SpatialDetectionConverterTest.ToRosVisionMsgTest
+6: [       OK ] SpatialDetectionConverterTest.ToRosVisionMsgTest (0 ms)
+6: [----------] 2 tests from SpatialDetectionConverterTest (0 ms total)
+6: 
+6: [----------] Global test environment tear-down
+6: [==========] 2 tests from 1 test suite ran. (0 ms total)
+6: [  PASSED  ] 2 tests.
+6: -- run_test.py: return code 0
+6: -- run_test.py: inject classname prefix into gtest result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_spatial_detection_converter_test.gtest.xml'
+6: -- run_test.py: verify result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_spatial_detection_converter_test.gtest.xml'
+ 6/11 Test  #6: depthai_bridge_spatial_detection_converter_test .........   Passed    0.15 sec
+test 7
+      Start  7: depthai_bridge_track_detection_converter_test
+
+7: Test command: /usr/bin/python3 "-u" "/opt/ros/jazzy/share/ament_cmake_test/cmake/run_test.py" "/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_track_detection_converter_test.gtest.xml" "--package-name" "depthai_bridge" "--output-file" "/ws/build/depthai_bridge/ament_cmake_gtest/depthai_bridge_track_detection_converter_test.txt" "--command" "/ws/build/depthai_bridge/depthai_bridge_track_detection_converter_test" "--gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_track_detection_converter_test.gtest.xml"
+7: Working Directory: /ws/build/depthai_bridge
+7: Test timeout computed to be: 60
+7: -- run_test.py: invoking following command in '/ws/build/depthai_bridge':
+7:  - /ws/build/depthai_bridge/depthai_bridge_track_detection_converter_test --gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_track_detection_converter_test.gtest.xml
+7: Running main() from /opt/ros/jazzy/src/gtest_vendor/src/gtest_main.cc
+7: [==========] Running 2 tests from 1 test suite.
+7: [----------] Global test environment set-up.
+7: [----------] 2 tests from TrackDetectionConverterTest
+7: [ RUN      ] TrackDetectionConverterTest.ToRosMsgTest
+7: [       OK ] TrackDetectionConverterTest.ToRosMsgTest (0 ms)
+7: [ RUN      ] TrackDetectionConverterTest.ToRosMsgPtrTest
+7: [       OK ] TrackDetectionConverterTest.ToRosMsgPtrTest (0 ms)
+7: [----------] 2 tests from TrackDetectionConverterTest (0 ms total)
+7: 
+7: [----------] Global test environment tear-down
+7: [==========] 2 tests from 1 test suite ran. (0 ms total)
+7: [  PASSED  ] 2 tests.
+7: -- run_test.py: return code 0
+7: -- run_test.py: inject classname prefix into gtest result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_track_detection_converter_test.gtest.xml'
+7: -- run_test.py: verify result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_track_detection_converter_test.gtest.xml'
+ 7/11 Test  #7: depthai_bridge_track_detection_converter_test ...........   Passed    0.16 sec
+test 8
+      Start  8: depthai_bridge_track_spatial_detection_converter_test
+
+8: Test command: /usr/bin/python3 "-u" "/opt/ros/jazzy/share/ament_cmake_test/cmake/run_test.py" "/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_track_spatial_detection_converter_test.gtest.xml" "--package-name" "depthai_bridge" "--output-file" "/ws/build/depthai_bridge/ament_cmake_gtest/depthai_bridge_track_spatial_detection_converter_test.txt" "--command" "/ws/build/depthai_bridge/depthai_bridge_track_spatial_detection_converter_test" "--gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_track_spatial_detection_converter_test.gtest.xml"
+8: Working Directory: /ws/build/depthai_bridge
+8: Test timeout computed to be: 60
+8: -- run_test.py: invoking following command in '/ws/build/depthai_bridge':
+8:  - /ws/build/depthai_bridge/depthai_bridge_track_spatial_detection_converter_test --gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_track_spatial_detection_converter_test.gtest.xml
+8: Running main() from /opt/ros/jazzy/src/gtest_vendor/src/gtest_main.cc
+8: [==========] Running 3 tests from 1 test suite.
+8: [----------] Global test environment set-up.
+8: [----------] 3 tests from TrackSpatialDetectionConverterTest
+8: [ RUN      ] TrackSpatialDetectionConverterTest.ToRosMsgNormalized
+8: [       OK ] TrackSpatialDetectionConverterTest.ToRosMsgNormalized (0 ms)
+8: [ RUN      ] TrackSpatialDetectionConverterTest.ToRosMsgDenormalized
+8: [       OK ] TrackSpatialDetectionConverterTest.ToRosMsgDenormalized (0 ms)
+8: [ RUN      ] TrackSpatialDetectionConverterTest.ToRosMsgPtr
+8: [       OK ] TrackSpatialDetectionConverterTest.ToRosMsgPtr (0 ms)
+8: [----------] 3 tests from TrackSpatialDetectionConverterTest (0 ms total)
+8: 
+8: [----------] Global test environment tear-down
+8: [==========] 3 tests from 1 test suite ran. (0 ms total)
+8: [  PASSED  ] 3 tests.
+8: -- run_test.py: return code 0
+8: -- run_test.py: inject classname prefix into gtest result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_track_spatial_detection_converter_test.gtest.xml'
+8: -- run_test.py: verify result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_track_spatial_detection_converter_test.gtest.xml'
+ 8/11 Test  #8: depthai_bridge_track_spatial_detection_converter_test ...   Passed    0.17 sec
+test 9
+      Start  9: depthai_bridge_tracked_features_converter_test
+
+9: Test command: /usr/bin/python3 "-u" "/opt/ros/jazzy/share/ament_cmake_test/cmake/run_test.py" "/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_tracked_features_converter_test.gtest.xml" "--package-name" "depthai_bridge" "--output-file" "/ws/build/depthai_bridge/ament_cmake_gtest/depthai_bridge_tracked_features_converter_test.txt" "--command" "/ws/build/depthai_bridge/depthai_bridge_tracked_features_converter_test" "--gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_tracked_features_converter_test.gtest.xml"
+9: Working Directory: /ws/build/depthai_bridge
+9: Test timeout computed to be: 60
+9: -- run_test.py: invoking following command in '/ws/build/depthai_bridge':
+9:  - /ws/build/depthai_bridge/depthai_bridge_tracked_features_converter_test --gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_tracked_features_converter_test.gtest.xml
+9: Running main() from /opt/ros/jazzy/src/gtest_vendor/src/gtest_main.cc
+9: [==========] Running 1 test from 1 test suite.
+9: [----------] Global test environment set-up.
+9: [----------] 1 test from TrackedFeaturesConverterTest
+9: [ RUN      ] TrackedFeaturesConverterTest.ToRosMsgTest
+9: [       OK ] TrackedFeaturesConverterTest.ToRosMsgTest (0 ms)
+9: [----------] 1 test from TrackedFeaturesConverterTest (0 ms total)
+9: 
+9: [----------] Global test environment tear-down
+9: [==========] 1 test from 1 test suite ran. (0 ms total)
+9: [  PASSED  ] 1 test.
+9: -- run_test.py: return code 0
+9: -- run_test.py: inject classname prefix into gtest result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_tracked_features_converter_test.gtest.xml'
+9: -- run_test.py: verify result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_tracked_features_converter_test.gtest.xml'
+ 9/11 Test  #9: depthai_bridge_tracked_features_converter_test ..........   Passed    0.19 sec
+test 10
+      Start 10: depthai_bridge_transform_data_converter_test
+
+10: Test command: /usr/bin/python3 "-u" "/opt/ros/jazzy/share/ament_cmake_test/cmake/run_test.py" "/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_transform_data_converter_test.gtest.xml" "--package-name" "depthai_bridge" "--output-file" "/ws/build/depthai_bridge/ament_cmake_gtest/depthai_bridge_transform_data_converter_test.txt" "--command" "/ws/build/depthai_bridge/depthai_bridge_transform_data_converter_test" "--gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_transform_data_converter_test.gtest.xml"
+10: Working Directory: /ws/build/depthai_bridge
+10: Test timeout computed to be: 60
+10: -- run_test.py: invoking following command in '/ws/build/depthai_bridge':
+10:  - /ws/build/depthai_bridge/depthai_bridge_transform_data_converter_test --gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_transform_data_converter_test.gtest.xml
+10: Running main() from /opt/ros/jazzy/src/gtest_vendor/src/gtest_main.cc
+10: [==========] Running 4 tests from 1 test suite.
+10: [----------] Global test environment set-up.
+10: [----------] 4 tests from TransformDataConverterTest
+10: [ RUN      ] TransformDataConverterTest.ToRosMsgOdometryTest
+10: [       OK ] TransformDataConverterTest.ToRosMsgOdometryTest (0 ms)
+10: [ RUN      ] TransformDataConverterTest.ToRosMsgTransformStampedTest
+10: [       OK ] TransformDataConverterTest.ToRosMsgTransformStampedTest (0 ms)
+10: [ RUN      ] TransformDataConverterTest.ToRosMsgPoseWithCovarianceStampedTest
+10: [       OK ] TransformDataConverterTest.ToRosMsgPoseWithCovarianceStampedTest (0 ms)
+10: [ RUN      ] TransformDataConverterTest.FixQuaternionTest
+10: [       OK ] TransformDataConverterTest.FixQuaternionTest (0 ms)
+10: [----------] 4 tests from TransformDataConverterTest (0 ms total)
+10: 
+10: [----------] Global test environment tear-down
+10: [==========] 4 tests from 1 test suite ran. (0 ms total)
+10: [  PASSED  ] 4 tests.
+10: -- run_test.py: return code 0
+10: -- run_test.py: inject classname prefix into gtest result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_transform_data_converter_test.gtest.xml'
+10: -- run_test.py: verify result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_transform_data_converter_test.gtest.xml'
+10/11 Test #10: depthai_bridge_transform_data_converter_test ............   Passed    0.18 sec
+test 11
+      Start 11: depthai_bridge_grid_map_converter_test
+
+11: Test command: /usr/bin/python3 "-u" "/opt/ros/jazzy/share/ament_cmake_test/cmake/run_test.py" "/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_grid_map_converter_test.gtest.xml" "--package-name" "depthai_bridge" "--output-file" "/ws/build/depthai_bridge/ament_cmake_gtest/depthai_bridge_grid_map_converter_test.txt" "--command" "/ws/build/depthai_bridge/depthai_bridge_grid_map_converter_test" "--gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_grid_map_converter_test.gtest.xml"
+11: Working Directory: /ws/build/depthai_bridge
+11: Test timeout computed to be: 60
+11: -- run_test.py: invoking following command in '/ws/build/depthai_bridge':
+11:  - /ws/build/depthai_bridge/depthai_bridge_grid_map_converter_test --gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_grid_map_converter_test.gtest.xml
+11: Running main() from /opt/ros/jazzy/src/gtest_vendor/src/gtest_main.cc
+11: [==========] Running 1 test from 1 test suite.
+11: [----------] Global test environment set-up.
+11: [----------] 1 test from GridMapConverterTest
+11: [ RUN      ] GridMapConverterTest.ToRosMsgOccupancyGridTest
+11: [       OK ] GridMapConverterTest.ToRosMsgOccupancyGridTest (0 ms)
+11: [----------] 1 test from GridMapConverterTest (0 ms total)
+11: 
+11: [----------] Global test environment tear-down
+11: [==========] 1 test from 1 test suite ran. (0 ms total)
+11: [  PASSED  ] 1 test.
+11: -- run_test.py: return code 0
+11: -- run_test.py: inject classname prefix into gtest result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_grid_map_converter_test.gtest.xml'
+11: -- run_test.py: verify result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_grid_map_converter_test.gtest.xml'
+11/11 Test #11: depthai_bridge_grid_map_converter_test ..................   Passed    0.20 sec
+
+91% tests passed, 1 tests failed out of 11
+
+Label Time Summary:
+gtest    =   2.12 sec*proc (11 tests)
+
+Total Test time (real) =   2.13 sec
+
+The following tests FAILED:
+	  5 - depthai_bridge_pointcloud_converter_test (Failed)
+Errors while running CTest
+Output from these tests are in: /ws/build/depthai_bridge/Testing/Temporary/LastTest.log
+Use "--rerun-failed --output-on-failure" to re-run the failed cases verbosely.
+--- stderr: depthai_bridge
+Errors while running CTest
+Output from these tests are in: /ws/build/depthai_bridge/Testing/Temporary/LastTest.log
+Use "--rerun-failed --output-on-failure" to re-run the failed cases verbosely.
+---
+Finished <<< depthai_bridge [2.16s]	[ with test failures ]
+Starting >>> depthai_filters
+Finished <<< depthai_filters [0.02s]
+Starting >>> depthai_examples
+Finished <<< depthai_examples [0.02s]
+Starting >>> depthai_ros_driver
+Finished <<< depthai_ros_driver [0.03s]
+Starting >>> depthai-ros
+Finished <<< depthai-ros [0.03s]
+
+Summary: 7 packages finished [2.45s]
+  1 package had stderr output: depthai_bridge
+  1 package had test failures: depthai_bridge
+### colcon_test_rc=0 elapsed_s=2
+=== colcon test-result --all --verbose ===
+build/depthai_bridge/Testing/20260907-0040/Test.xml: 11 tests, 0 errors, 1 failure, 0 skipped
+- depthai_bridge_pointcloud_converter_test
+  <<< failure message
+    -- run_test.py: invoking following command in '/ws/build/depthai_bridge':
+     - /ws/build/depthai_bridge/depthai_bridge_pointcloud_converter_test --gtest_output=xml:/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_pointcloud_converter_test.gtest.xml
+    Running main() from /opt/ros/jazzy/src/gtest_vendor/src/gtest_main.cc
+    [==========] Running 5 tests from 1 test suite.
+    [----------] Global test environment set-up.
+    [----------] 5 tests from PointCloudConverterTest
+    [ RUN      ] PointCloudConverterTest.ToRosMsgColoredPointsTest
+    unknown file: Failure
+    C++ exception with description "PointCloudData::setSparse() is deprecated and removed. Organization is now determined by width/height: set height=1 for sparse (N×1) or height>1 for organized." thrown in the test body.
+    
+    [  FAILED  ] PointCloudConverterTest.ToRosMsgColoredPointsTest (0 ms)
+    [ RUN      ] PointCloudConverterTest.ToRosMsgNonColoredPointsTest
+    unknown file: Failure
+    C++ exception with description "PointCloudData::setSparse() is deprecated and removed. Organization is now determined by width/height: set height=1 for sparse (N×1) or height>1 for organized." thrown in the test body.
+    
+    [  FAILED  ] PointCloudConverterTest.ToRosMsgNonColoredPointsTest (0 ms)
+    [ RUN      ] PointCloudConverterTest.TestDepthUnits
+    [       OK ] PointCloudConverterTest.TestDepthUnits (0 ms)
+    [ RUN      ] PointCloudConverterTest.ToRosMsgColoredPointsWithDepthUnitsTest
+    unknown file: Failure
+    C++ exception with description "PointCloudData::setSparse() is deprecated and removed. Organization is now determined by width/height: set height=1 for sparse (N×1) or height>1 for organized." thrown in the test body.
+    
+    [  FAILED  ] PointCloudConverterTest.ToRosMsgColoredPointsWithDepthUnitsTest (0 ms)
+    [ RUN      ] PointCloudConverterTest.ToRosMsgNonColoredPointsWithDepthUnitsTest
+    unknown file: Failure
+    C++ exception with description "PointCloudData::setSparse() is deprecated and removed. Organization is now determined by width/height: set height=1 for sparse (N×1) or height>1 for organized." thrown in the test body.
+    
+    [  FAILED  ] PointCloudConverterTest.ToRosMsgNonColoredPointsWithDepthUnitsTest (0 ms)
+    [----------] 5 tests from PointCloudConverterTest (0 ms total)
+    
+    [----------] Global test environment tear-down
+    [==========] 5 tests from 1 test suite ran. (0 ms total)
+    [  PASSED  ] 1 test.
+    [  FAILED  ] 4 tests, listed below:
+    [  FAILED  ] PointCloudConverterTest.ToRosMsgColoredPointsTest
+    [  FAILED  ] PointCloudConverterTest.ToRosMsgNonColoredPointsTest
+    [  FAILED  ] PointCloudConverterTest.ToRosMsgColoredPointsWithDepthUnitsTest
+    [  FAILED  ] PointCloudConverterTest.ToRosMsgNonColoredPointsWithDepthUnitsTest
+    
+     4 FAILED TESTS
+    -- run_test.py: return code 1
+    -- run_test.py: inject classname prefix into gtest result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_pointcloud_converter_test.gtest.xml'
+    -- run_test.py: verify result file '/ws/build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_pointcloud_converter_test.gtest.xml'
+  >>>
+build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_disparity_converter_test.gtest.xml: 3 tests, 0 errors, 0 failures, 0 skipped
+build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_grid_map_converter_test.gtest.xml: 1 test, 0 errors, 0 failures, 0 skipped
+build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_image_converter_test.gtest.xml: 15 tests, 0 errors, 0 failures, 0 skipped
+build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_img_det_converter_test.gtest.xml: 2 tests, 0 errors, 0 failures, 0 skipped
+build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_imu_converter_test.gtest.xml: 2 tests, 0 errors, 0 failures, 0 skipped
+build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_pointcloud_converter_test.gtest.xml: 5 tests, 0 errors, 4 failures, 0 skipped
+- depthai_bridge.PointCloudConverterTest ToRosMsgColoredPointsTest (/ws/src/depthai-ros/depthai_bridge/test/PointCloudConverterTest.cpp:12)
+  <<< failure message
+    unknown file
+    C++ exception with description "PointCloudData::setSparse() is deprecated and removed. Organization is now determined by width/height: set height=1 for sparse (N×1) or height>1 for organized." thrown in the test body.
+  >>>
+- depthai_bridge.PointCloudConverterTest ToRosMsgNonColoredPointsTest (/ws/src/depthai-ros/depthai_bridge/test/PointCloudConverterTest.cpp:54)
+  <<< failure message
+    unknown file
+    C++ exception with description "PointCloudData::setSparse() is deprecated and removed. Organization is now determined by width/height: set height=1 for sparse (N×1) or height>1 for organized." thrown in the test body.
+  >>>
+- depthai_bridge.PointCloudConverterTest ToRosMsgColoredPointsWithDepthUnitsTest (/ws/src/depthai-ros/depthai_bridge/test/PointCloudConverterTest.cpp:116)
+  <<< failure message
+    unknown file
+    C++ exception with description "PointCloudData::setSparse() is deprecated and removed. Organization is now determined by width/height: set height=1 for sparse (N×1) or height>1 for organized." thrown in the test body.
+  >>>
+- depthai_bridge.PointCloudConverterTest ToRosMsgNonColoredPointsWithDepthUnitsTest (/ws/src/depthai-ros/depthai_bridge/test/PointCloudConverterTest.cpp:213)
+  <<< failure message
+    unknown file
+    C++ exception with description "PointCloudData::setSparse() is deprecated and removed. Organization is now determined by width/height: set height=1 for sparse (N×1) or height>1 for organized." thrown in the test body.
+  >>>
+build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_spatial_detection_converter_test.gtest.xml: 2 tests, 0 errors, 0 failures, 0 skipped
+build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_track_detection_converter_test.gtest.xml: 2 tests, 0 errors, 0 failures, 0 skipped
+build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_track_spatial_detection_converter_test.gtest.xml: 3 tests, 0 errors, 0 failures, 0 skipped
+build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_tracked_features_converter_test.gtest.xml: 1 test, 0 errors, 0 failures, 0 skipped
+build/depthai_bridge/test_results/depthai_bridge/depthai_bridge_transform_data_converter_test.gtest.xml: 4 tests, 0 errors, 0 failures, 0 skipped
+
+Summary: 51 tests, 0 errors, 5 failures, 0 skipped
+### rc=1
+2026-09-07T00:40:45Z

@@ -1,0 +1,8 @@
+2026-09-07T00:30:14Z
+CMD: docker image inspect ros:jazzy-ros-base
+sha256:cc9b02bb6caecebb32ca3c3cfce11d6a4b90b0bd7e904e168e9c23819a2cfffb | ros@sha256:2589a8fba5257307857890173c069852c2abf913a0be7970f172478baecb09e4 | arm64/linux | 2026-08-18T20:24:25.449531339Z | size=895511831
+CMD: docker manifest inspect ros:jazzy-ros-base (arch list)
+linux amd64 sha256:bab7e640bf79cd84957e4e18fcba7d87efc3385b4e3f36a32eeca01638e43206
+unknown unknown sha256:3e65bd92046f826178e5ad2a616c73b00adfaece0dd1ea59fb748a47fd746178
+linux arm64 sha256:d849b6203853848bf20f5e5d6d77c1275bff1ff727d93ab055799cb33c2dac7a
+unknown unknown sha256:068bb0b41125c4fbbc272386ed2e3efafecd9e4d4439f3703a1c42f1b61a54a6

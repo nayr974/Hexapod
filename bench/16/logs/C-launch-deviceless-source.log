@@ -1,0 +1,43 @@
+2026-09-07T00:41:11Z
+=== launch files in the source-built depthai_ros_driver 3.3.0 ===
+calibration.launch.py
+driver.launch.py
+driver_as_part_of_a_robot.launch.py
+example_multicam.launch.py
+example_segmentation.launch.py
+oak_t.launch.py
+pointcloud.launch.py
+rgbd_pcl.launch.py
+rtabmap.launch.py
+sr_poe_rgbd_pcl.launch.py
+sr_rgbd_pcl.launch.py
+stereo_from_rosbag.launch.py
+vio.launch.py
+
+CMD: source install/setup.bash; timeout 60 ros2 launch depthai_ros_driver driver.launch.py  (source build, no camera)
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-09-07-00-41-12-472485-76aa2f78e983-7540
+[INFO] [launch]: Default logging verbosity is set to INFO
+[WARN] [1788741672.515714363] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[WARN] [1788741672.515735339] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[INFO] [component_container-1]: process started with pid [7558]
+[component_container-1] [WARN] [1788741672.808033821] [rcl]: ROS_LOCALHOST_ONLY is deprecated but still honored if it is enabled. Use ROS_AUTOMATIC_DISCOVERY_RANGE and ROS_STATIC_PEERS instead.
+[component_container-1] [WARN] [1788741672.808070237] [rcl]: 'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored.
+[component_container-1] [INFO] [1788741672.977548297] [oak_container]: Load Library: /opt/ros/jazzy/lib/librobot_state_publisher_node.so
+[component_container-1] [INFO] [1788741672.983399451] [oak_container]: Found class: rclcpp_components::NodeFactoryTemplate<robot_state_publisher::RobotStatePublisher>
+[component_container-1] [INFO] [1788741672.983408747] [oak_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<robot_state_publisher::RobotStatePublisher>
+[component_container-1] [INFO] [1788741672.990858755] [oak_state_publisher]: Robot initialized
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/oak_state_publisher' in container '/oak_container'
+[component_container-1] [INFO] [1788741673.031595861] [oak_container]: Load Library: /ws/install/lib/libdepthai_ros_driver.so
+[component_container-1] [INFO] [1788741673.158095815] [oak_container]: Found class: rclcpp_components::NodeFactoryTemplate<depthai_ros_driver::Driver>
+[component_container-1] [INFO] [1788741673.158180055] [oak_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<depthai_ros_driver::Driver>
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/oak' in container '/oak_container'
+[component_container-1] [INFO] [1788741674.163014324] [oak]: Starting driver.
+[component_container-1] [INFO] [1788741674.163685622] [oak]: No ip/ID specified, connecting to the next available device.
+[component_container-1] [2026-09-07 00:41:35.441] [host] [error] Searched, but no actual device found by given DeviceInfo: DeviceInfo(name=, deviceId=, X_LINK_ANY_STATE, X_LINK_ANY_PROTOCOL, X_LINK_ANY_PLATFORM, X_LINK_SUCCESS)
+[component_container-1] [ERROR] [1788741695.443349418] [oak]: Cannot find any device with given deviceInfo
+[component_container-1] [INFO] [1788741695.443580186] [oak]: No ip/ID specified, connecting to the next available device.
+[component_container-1] [2026-09-07 00:41:56.737] [host] [error] Searched, but no actual device found by given DeviceInfo: DeviceInfo(name=, deviceId=, X_LINK_ANY_STATE, X_LINK_ANY_PROTOCOL, X_LINK_ANY_PLATFORM, X_LINK_SUCCESS)
+[component_container-1] [ERROR] [1788741716.737103155] [oak]: Cannot find any device with given deviceInfo
+[component_container-1] [INFO] [1788741716.737317668] [oak]: No ip/ID specified, connecting to the next available device.
+### exit_code=124 elapsed_s=61  (124 = timeout killed it)
+2026-09-07T00:42:12Z

@@ -1,0 +1,90 @@
+2026-09-07T00:37:42Z
+=== CMD: apt-cache depends ros-jazzy-depthai-ros-driver-v3 ===
+ros-jazzy-depthai-ros-driver-v3
+  Depends: libc6
+  Depends: libconsole-bridge1.0
+  Depends: libgcc-s1
+  Depends: libopencv-core406t64
+  Depends: libopencv-flann406t64
+  Depends: libopencv-imgproc406t64
+  Depends: libstdc++6
+  Depends: libtinyxml2-10
+  Depends: ros-jazzy-ament-cmake-auto
+  Depends: ros-jazzy-backward-ros
+  Depends: ros-jazzy-camera-calibration
+  Depends: ros-jazzy-camera-info-manager
+  Depends: ros-jazzy-cv-bridge
+  Depends: ros-jazzy-depthai-bridge-v3
+  Depends: ros-jazzy-depthai-descriptions-v3
+  Depends: ros-jazzy-depthai-ros-msgs-v3
+  Depends: ros-jazzy-depthai-v3
+  Depends: ros-jazzy-diagnostic-msgs
+  Depends: ros-jazzy-diagnostic-updater
+  Depends: ros-jazzy-ffmpeg-image-transport-msgs
+  Depends: ros-jazzy-geometry-msgs
+  Depends: ros-jazzy-image-pipeline
+  Depends: ros-jazzy-image-transport
+  Depends: ros-jazzy-image-transport-plugins
+  Depends: ros-jazzy-nav-msgs
+  Depends: ros-jazzy-pluginlib
+  Depends: ros-jazzy-rclcpp
+  Depends: ros-jazzy-rclcpp-components
+  Depends: ros-jazzy-sensor-msgs
+  Depends: ros-jazzy-std-msgs
+  Depends: ros-jazzy-std-srvs
+  Depends: ros-jazzy-tf2-ros
+  Depends: ros-jazzy-vision-msgs
+  Depends: ros-jazzy-ros-workspace
+=== CMD: apt-get install -y ros-jazzy-depthai-ros-v3   (into the SAME container that already holds v2) ===
+Preparing to unpack .../17-ros-jazzy-depthai-bridge-v3_3.2.1-1noble.20260614.073937_arm64.deb ...
+Unpacking ros-jazzy-depthai-bridge-v3 (3.2.1-1noble.20260614.073937) ...
+Selecting previously unselected package ros-jazzy-depthai-descriptions-v3.
+Preparing to unpack .../18-ros-jazzy-depthai-descriptions-v3_3.2.1-1noble.20260614.092102_arm64.deb ...
+Unpacking ros-jazzy-depthai-descriptions-v3 (3.2.1-1noble.20260614.092102) ...
+Selecting previously unselected package ros-jazzy-depthai-examples-v3.
+Preparing to unpack .../19-ros-jazzy-depthai-examples-v3_3.2.1-1noble.20260614.092301_arm64.deb ...
+Unpacking ros-jazzy-depthai-examples-v3 (3.2.1-1noble.20260614.092301) ...
+Selecting previously unselected package ros-jazzy-depthai-filters-v3.
+Preparing to unpack .../20-ros-jazzy-depthai-filters-v3_3.2.1-1noble.20260614.052933_arm64.deb ...
+Unpacking ros-jazzy-depthai-filters-v3 (3.2.1-1noble.20260614.052933) ...
+Selecting previously unselected package ros-jazzy-depthai-ros-driver-v3.
+Preparing to unpack .../21-ros-jazzy-depthai-ros-driver-v3_3.2.1-1noble.20260615.074949_arm64.deb ...
+Unpacking ros-jazzy-depthai-ros-driver-v3 (3.2.1-1noble.20260615.074949) ...
+Selecting previously unselected package ros-jazzy-depthai-ros-v3.
+Preparing to unpack .../22-ros-jazzy-depthai-ros-v3_3.2.1-1noble.20260615.092417_arm64.deb ...
+Unpacking ros-jazzy-depthai-ros-v3 (3.2.1-1noble.20260615.092417) ...
+Errors were encountered while processing:
+ /tmp/apt-dpkg-install-p5djZx/16-ros-jazzy-depthai-v3_3.6.1-2noble.20260514.121653_arm64.deb
+E: Sub-process /usr/bin/dpkg returned an error code (1)
+### elapsed_s=8
+=== installed ===
+ii  ros-jazzy-depthai                                2.31.1-1noble.20260305.233843       arm64        DepthAI core is a C++ library which comes with firmware and an API to interact with OAK Platform
+ii  ros-jazzy-depthai-bridge                         2.12.2-1noble.20260614.073844       arm64        The depthai_bridge package
+iU  ros-jazzy-depthai-bridge-v3                      3.2.1-1noble.20260614.073937        arm64        The depthai_bridge_v3 package
+ii  ros-jazzy-depthai-descriptions                   2.12.2-1noble.20260614.092049       arm64        The depthai_descriptions package
+iU  ros-jazzy-depthai-descriptions-v3                3.2.1-1noble.20260614.092102        arm64        The depthai_descriptions_v3 package
+ii  ros-jazzy-depthai-examples                       2.12.2-1noble.20260614.092328       arm64        The depthai_examples package
+iU  ros-jazzy-depthai-examples-v3                    3.2.1-1noble.20260614.092301        arm64        The depthai_examples_v3 package
+ii  ros-jazzy-depthai-filters                        2.12.2-1noble.20260614.052925       arm64        Depthai filters package
+iU  ros-jazzy-depthai-filters-v3                     3.2.1-1noble.20260614.052933        arm64        Depthai filters package
+ii  ros-jazzy-depthai-ros                            2.12.2-1noble.20260614.095454       arm64        The depthai-ros package
+ii  ros-jazzy-depthai-ros-driver                     2.12.2-1noble.20260614.093752       arm64        Depthai ROS Monolithic node.
+iU  ros-jazzy-depthai-ros-driver-v3                  3.2.1-1noble.20260615.074949        arm64        Depthai ROS Monolithic node.
+ii  ros-jazzy-depthai-ros-msgs                       2.12.2-1noble.20260612.102853       arm64        Package to keep interface independent of the driver
+iU  ros-jazzy-depthai-ros-msgs-v3                    3.2.1-1noble.20260612.102845        arm64        Package to keep interface independent of the driver
+iU  ros-jazzy-depthai-ros-v3                         3.2.1-1noble.20260615.092417        arm64        The depthai_ros_v3 package
+=== launch files available ===
+calibration.launch.py
+driver.launch.py
+driver_as_part_of_a_robot.launch.py
+example_multicam.launch.py
+example_segmentation.launch.py
+oak_t.launch.py
+pointcloud.launch.py
+rgbd_pcl.launch.py
+rtabmap.launch.py
+sr_poe_rgbd_pcl.launch.py
+sr_rgbd_pcl.launch.py
+stereo_from_rosbag.launch.py
+vio.launch.py
+2026-09-07T00:37:50Z

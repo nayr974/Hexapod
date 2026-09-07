@@ -26,3 +26,23 @@ a9b69bcc24d3: Download complete
 a9b69bcc24d3: Pull complete
 c78357500e5f: Pull complete
 cda397495263: Verifying Checksum
+7fec7af2f062: Verifying Checksum
+7fec7af2f062: Download complete
+f1f35151bd6a: Verifying Checksum
+f1f35151bd6a: Download complete
+76e1cab8e776: Verifying Checksum
+76e1cab8e776: Download complete
+600c7c7a1562: Verifying Checksum
+600c7c7a1562: Download complete
+76d153a4b9db: Verifying Checksum
+76d153a4b9db: Download complete
+76e1cab8e776: Pull complete
+cda397495263: Pull complete
+76d153a4b9db: Pull complete
+7fec7af2f062: Pull complete
+f1f35151bd6a: Pull complete
+600c7c7a1562: Pull complete
+Digest: sha256:2589a8fba5257307857890173c069852c2abf913a0be7970f172478baecb09e4
+Status: Downloaded newer image for ros:jazzy-ros-base
+docker.io/library/ros:jazzy-ros-base
+2026-09-07T00:29:55Z
