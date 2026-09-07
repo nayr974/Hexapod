@@ -51,23 +51,58 @@ def store(tmp_path):
         yield handle
 
 
+def _write_prompts(root, *, placeholder: bool):
+    """A `prompts/` tree: the persona files, marked or not.
+
+    `becoming.PERSONA_MARKER` is the whole difference; everything else about
+    the two trees is the same, so a test that swaps one for the other is
+    swapping the one thing `persona_note()` reads.
+    """
+    root.mkdir(parents=True, exist_ok=True)
+    for name in becoming.PERSONA_FILES:
+        head = f"{becoming.PERSONA_MARKER} Ryan's real file replaces this -->\n" \
+            if placeholder else ""
+        (root / name).write_text(f"{head}# {name}\nfiller.\n", encoding="utf-8")
+    return root
+
+
 @pytest.fixture()
-def placeholder_prompts(tmp_path, monkeypatch):
+def placeholder_prompts(tmp_path):
     """A `prompts/` tree whose persona files are placeholders.
 
-    `becoming.persona_note()` reads the repository through `_repo_prompts()`;
-    the rule under test ("a faculty run against placeholders says so") is about
-    the content of those files, not about this repository, so the tests that
-    hold the rule point the reader at a tree they wrote themselves.
+    The rule under test ("a faculty run against placeholders says so") is about
+    the content of those files, not about this repository -- Ryan's real
+    `SOUL.md` and `IDENTITY.md` carry no marker -- so the tests that hold the
+    rule read a tree they wrote themselves, through
+    `persona_note(prompts_dir=...)`. No patching: the reading stays a reading.
     """
-    root = tmp_path / "prompts"
-    root.mkdir()
-    for name in becoming.PERSONA_FILES:
-        (root / name).write_text(
-            f"{becoming.PERSONA_MARKER} Ryan's real file replaces this -->\n"
-            f"# {name}\nfiller.\n", encoding="utf-8")
-    monkeypatch.setattr(becoming, "_repo_prompts", lambda: root)
-    return root
+    return _write_prompts(tmp_path / "prompts", placeholder=True)
+
+
+@pytest.fixture()
+def real_prompts(tmp_path):
+    """The other half: a `prompts/` tree with no marker, i.e. what ships now."""
+    return _write_prompts(tmp_path / "real-prompts", placeholder=False)
+
+
+@pytest.fixture()
+def placeholder_repo(placeholder_prompts, monkeypatch):
+    """`placeholder_prompts`, and the repository pointed at it.
+
+    Only for the two tests that go through `becoming.nightly()`, which calls
+    `persona_note()` itself with no directory to pass: `_repo_prompts` is the
+    single seam that reaches that internal call. Every other test passes
+    `prompts_dir=` instead.
+    """
+    monkeypatch.setattr(becoming, "_repo_prompts", lambda: placeholder_prompts)
+    return placeholder_prompts
+
+
+@pytest.fixture()
+def real_repo(real_prompts, monkeypatch):
+    """`real_prompts`, and the repository pointed at it -- for `nightly()`."""
+    monkeypatch.setattr(becoming, "_repo_prompts", lambda: real_prompts)
+    return real_prompts
 
 
 class Gateway:
@@ -441,7 +476,7 @@ def test_a_shadow_faculty_applies_nothing():
 
 
 def test_the_persona_placeholder_is_named_in_the_digest_and_the_outcome(
-        store, placeholder_prompts):
+        store, placeholder_repo):
     """The brief: "If a faculty needs the persona files ... it runs against the
     placeholder and says so".
 
@@ -450,8 +485,12 @@ def test_the_persona_placeholder_is_named_in_the_digest_and_the_outcome(
     marker, so a test that read the repository would assert the rule away the
     moment the rule stopped applying to this tree. The rule is about a faculty
     that *does* run against placeholders, and this fixture is a tree that does.
+
+    The note is read with `prompts_dir=`; `_repo_prompts` is patched only
+    because `nightly()` calls `persona_note()` internally with no directory of
+    its own to be given.
     """
-    note = becoming.persona_note()
+    note = becoming.persona_note(prompts_dir=placeholder_repo)
     assert "placeholder" in note and "SOUL.md" in note and "IDENTITY.md" in note
     add_turn(store, "hi", at(14))
     outcome = becoming.nightly(store, ctx(Gateway(DIGEST)), DAY)
@@ -459,10 +498,30 @@ def test_the_persona_placeholder_is_named_in_the_digest_and_the_outcome(
     assert becoming.load_row(store)["persona"] == note
 
 
-def test_the_persona_note_is_empty_when_the_files_are_real(tmp_path):
-    (tmp_path / "SOUL.md").write_text("# SOUL\nthe real thing", encoding="utf-8")
-    (tmp_path / "IDENTITY.md").write_text("# IDENTITY\nthe real thing", encoding="utf-8")
-    assert becoming.persona_note(tmp_path) == ""
+def test_the_persona_note_is_empty_when_the_files_are_real(real_prompts):
+    """The other half, and the state that ships: unmarked files, empty note."""
+    assert becoming.persona_note(prompts_dir=real_prompts) == ""
+    assert becoming.persona_note(real_prompts) == ""      # positional, as before
+
+
+def test_real_persona_files_leave_the_digest_and_the_prompt_without_a_note(
+        store, real_repo):
+    """The other half of the rule, through the faculty.
+
+    Ryan's files landed on 2026-09-07, so this is the shipping path: the note
+    is "", nothing about a placeholder rides the comprehension prompt, and the
+    `state.mind.becoming` row carries an empty `persona` -- which is also why
+    `BECOMING.md` prints no `- persona:` line (`brain/context/views.py`).
+    """
+    assert becoming.persona_note() == ""                  # via the patched repo
+    add_turn(store, "hi", at(14))
+    gateway = Gateway(DIGEST)
+    outcome = becoming.nightly(store, ctx(gateway), DAY)
+    assert outcome["ok"] is True and outcome["action"] == "comprehend"
+    assert outcome["persona"] == ""
+    assert becoming.load_row(store)["persona"] == ""
+    system = gateway.calls[0]["messages"][0]["content"]
+    assert "placeholder" not in system and "SOUL.md" not in system
 
 
 def test_the_repository_persona_note_agrees_with_the_repository_files():
@@ -629,7 +688,8 @@ def test_opinions_archive_when_stale_and_promote_to_taste_once(store):
 # ------------------------------------------------------ the rendered views
 
 
-def test_the_five_mind_views_render_from_the_state_rows(store, tmp_path):
+def test_the_five_mind_views_render_from_the_state_rows(
+        store, tmp_path, placeholder_prompts):
     """`docs/contracts/store.md`, Scope and rule 4: the markdown surfaces are
     "rendered views written by the brain from these tables ... never read back
     as sources of truth", regenerated "on the writes that change them".
@@ -656,8 +716,12 @@ def test_the_five_mind_views_render_from_the_state_rows(store, tmp_path):
     assert views.failures == 0
 
     day = DAY.isoformat()
+    # The persona line is read from a placeholder tree this test wrote, not
+    # from the repository: Ryan's real files carry no marker, so a repository
+    # reading would render no line and assert nothing (see the pair below).
+    persona = becoming.persona_note(prompts_dir=placeholder_prompts)
     becoming.save_digest(store, Digest.coerce(DIGEST, date=day, generated_at=1.0,
-                                              persona=becoming.persona_note()),
+                                              persona=persona),
                          integrated={"mood": "then"}, gaps={"lived": "no engine"})
     rituals.save(store, rituals.empty_state(date=day))
     state = episodic.empty_state()
@@ -676,7 +740,8 @@ def test_the_five_mind_views_render_from_the_state_rows(store, tmp_path):
     for filename, _, _ in MIND_VIEWS:
         assert filename in written
     becoming_md = (tmp_path / "views" / "BECOMING.md").read_text(encoding="utf-8")
-    assert DIGEST["day_summary"] in becoming_md and "placeholder" in becoming_md
+    assert DIGEST["day_summary"] in becoming_md
+    assert f"- persona: {persona}" in becoming_md and "placeholder" in becoming_md
     assert "- mood: then" in becoming_md and "- lived: no engine" in becoming_md
     story_md = (tmp_path / "views" / "STORY.md").read_text(encoding="utf-8")
     assert "working through the port" in story_md and "⭐" in story_md
@@ -686,6 +751,32 @@ def test_the_five_mind_views_render_from_the_state_rows(store, tmp_path):
     assert "status: primary" in people_md
     intentions_md = (tmp_path / "views" / "INTENTIONS.md").read_text(encoding="utf-8")
     assert "water the plants" in intentions_md and "fix the shelf" in intentions_md
+    assert views.failures == 0
+
+
+def test_the_becoming_view_carries_no_persona_note_when_the_files_are_real(
+        store, tmp_path, real_prompts):
+    """The other half of the view, and the state that ships since 2026-09-07.
+
+    `persona_note()` on unmarked files is "", `Digest` carries it as "", and
+    `brain/context/views.py` prints the `- persona:` line only for a truthy
+    persona -- so `BECOMING.md` says nothing about a placeholder. The digest is
+    otherwise the one the pair above renders.
+    """
+    from brain.context.views import RenderedViews
+
+    persona = becoming.persona_note(prompts_dir=real_prompts)
+    assert persona == ""
+    day = DAY.isoformat()
+    becoming.save_digest(store, Digest.coerce(DIGEST, date=day, generated_at=1.0,
+                                              persona=persona),
+                         integrated={"mood": "then"}, gaps={"lived": "no engine"})
+    views = RenderedViews.for_store(store, tmp_path / "views", debounce_s=0.0)
+    assert "BECOMING.md" in views.render_all()
+    becoming_md = (tmp_path / "views" / "BECOMING.md").read_text(encoding="utf-8")
+    assert DIGEST["day_summary"] in becoming_md              # the view rendered
+    assert "- persona:" not in becoming_md and "placeholder" not in becoming_md
+    assert "- mood: then" in becoming_md
     assert views.failures == 0
 
 
@@ -804,7 +895,7 @@ def _registered() -> list:
 
 
 def test_the_comprehension_streams_and_carries_the_deadline_it_computed(
-        store, placeholder_prompts):
+        store, placeholder_repo):
     """[F3] "stream it so the exempt-past-prefill rule applies".
 
     Only a streaming call can be flagged past its prefill: the gateway sets the
@@ -829,11 +920,11 @@ def test_the_comprehension_streams_and_carries_the_deadline_it_computed(
     assert outcome["deadline_s"] == sent["deadline_s"]
     # The corpus and the prompt are untouched: the ruling forbids both, and the
     # persona placeholder rides as before.
+    note = becoming.persona_note(prompts_dir=placeholder_repo)
     assert sent["messages"] == becoming.comprehend_messages(
-        becoming.gather_corpus(store, DAY), DAY, becoming.persona_note())
+        becoming.gather_corpus(store, DAY), DAY, note)
     # Pinned to the fixture's note, not the repository's: an empty note is `in`
     # every string, so only a tree that *is* placeholders tests the ride.
-    note = becoming.persona_note()
     assert note and note in sent["messages"][0]["content"]
 
 

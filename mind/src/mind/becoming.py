@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import logging
+import pathlib
 from collections.abc import Mapping, Sequence
 from datetime import date as _date
 from typing import Any
@@ -442,15 +443,19 @@ def call_json(
 # ---------------------------------------------------------------- persona
 
 
-def persona_note(prompts_dir: Any = None) -> str:
+def persona_note(prompts_dir: pathlib.Path | None = None) -> str:
     """"" when the persona files are real, a sentence when they are placeholders.
 
     The brief: "If a faculty needs the persona files ... it runs against the
     placeholder and says so." This is the saying-so, and it rides the digest
     into the results.
-    """
-    import pathlib
 
+    `prompts_dir` is the directory to read the persona files from; the default
+    is the repository's own `prompts/` (`_repo_prompts()`), which is what every
+    caller in the brain uses. A test that needs a known answer -- placeholders,
+    or real files -- passes a directory it wrote itself rather than patching
+    this module, so the reading stays a reading and not a stub.
+    """
     root = pathlib.Path(prompts_dir) if prompts_dir else _repo_prompts()
     if root is None:
         return "persona files not found; the voice ran without them"
@@ -469,9 +474,7 @@ def persona_note(prompts_dir: Any = None) -> str:
     return "persona placeholder: " + ", ".join(placeholders) + " are not Ryan's files"
 
 
-def _repo_prompts() -> Any:
-    import pathlib
-
+def _repo_prompts() -> pathlib.Path | None:
     here = pathlib.Path(__file__).resolve()
     for parent in here.parents:
         candidate = parent / "prompts"
