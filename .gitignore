@@ -36,3 +36,8 @@ deploy/tts-qwen3-vc/speakers/*.pt
 
 # Task 17: the reverse-transfer server's live pid, a runtime artefact.
 bench/17/reverse-transfer.pid
+
+# Task 19: a window's directory while its logger is still writing. A tracked
+# file under a 1 Hz writer makes the tree permanently dirty and breaks every
+# rebase; each window is committed once, after it closes.
+bench/17/task19-windows/*/.offsets
