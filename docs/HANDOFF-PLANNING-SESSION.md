@@ -202,12 +202,22 @@ in short form.
   the camera premise corrected in 3.2 (the RRRobot app owns the pipeline,
   the daemon runs media-off; H.264 needs a tee branch in the app, Phase 5).
   Task 16 closed: both depth-camera drivers build on Jazzy arm64.
-- Task 18 is `docs/tasks/18-mind-slice-2-nightly-and-faculties.md` for
-  gx10-1: the nightly window as a pool with a target date, becoming,
-  rituals, episodic, people, intentions, predict, the five reflective
-  faculties, briefing and music against stubs, the deferred fold, and a
-  night on the robot. Task 19 is the two-box speech measurement, waiting on
-  gx10-2's credentials.
+- Task 18 is closed (82236c1, 2026-09-07): the nightly window as a pool
+  with a target date, becoming, rituals, episodic, people, intentions,
+  predict, the five reflective faculties, briefing and music against
+  stubs, the deferred fold (live check passed: 30 turns, no fight, fold
+  30 s after silence), and the first night on the robot (18 faculties in
+  93 s; no digest because becoming's 90 s deadline was too short here;
+  fixed, sized from the input and streamed, re-run the same morning and
+  the digest written). 2,648 tests. Findings F1 to F4 fixed and in 6.4.
+  Open for the next mind slice: becoming's corpus does not carry what
+  happened to each reply's audio, so the first digest blamed Ryan for the
+  robot's own looping; episodic's integration deadline is still the
+  rules' 90 s and used 50 s; the five faculties downstream of the digest
+  never saw 2026-09-06's; a cold comprehension is measured by tonight's
+  cron window; the persona files remain the anchor for the digest's
+  voice. Tonight's window (01:45 local, target 2026-09-07) runs on cron
+  untouched.
 - Ryan hears frequent TTS cut-outs when talking to the robot (2026-09-07).
   It is the measured single-box contention (0.64 underruns per 100 chunks
   on his 21 link turns), possibly worsened by live tests during his

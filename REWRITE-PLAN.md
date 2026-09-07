@@ -989,6 +989,26 @@ than as bugs in them:
   dependants. It now stamps `error`, appears in every dependant's gaps, and is
   retried on the next window for the same target date. Finding F2, and a
   correction to Part A.4's stamping shape.
+- **A knob-off reflective job arms at its refractory, not at the floor.**
+  The re-arm computed its next fire from a stamp a refused pass never
+  advances, floored it at 1 s, and two default-off faculties fired every
+  second for ever: 77 % of the brain's log on the night. Finding F4; the
+  rate fell from 117 lines a minute to 0.35.
+- **The re-run for the same date (F.8) measured the sized deadline**: for
+  a 52,083-token corpus the formula gave 326.9 s and the call used 65 s
+  with 99 % of the prompt served from the prefix cache; a cold
+  comprehension adds the night's ~34 s of prefill and still sits inside
+  it three times over. The ~10 tokens/s decode is now three independent
+  measurements. The digest exists in the robot's words; its persona field
+  carries the placeholder note, since the persona files are still not
+  Ryan's.
+- **becoming's corpus is turns, and turns do not carry what happened to
+  the audio.** The first digest read the collapse day's repetition as
+  Ryan's and never reached the possibility that the robot's own replies
+  were looping and mostly cancelled before they were spoken. An honest
+  reading of the transcript and a wrong reading of the day; the fix is a
+  corpus that carries each reply's spoken outcome (spoken, cancelled,
+  cut), which the voice gateway already knows. Next mind slice.
 
 ### 6.5 Console (from `brain/reachyd/web2` and four other surfaces)
 
@@ -1135,7 +1155,9 @@ and vanish cleanly when it is not. Target 7k lines.
 brief, appraise, becoming, briefing and the rest, on the store, on the
 scheduler. Gate: the engines' rules tests pass and a week of the nightly window
 runs clean; the nightly window completes on Tier A at priority 2 without
-moving interactive TTFT. Mood and route behaviour is judged by Ryan from the
+moving interactive TTFT. (First night 2026-09-07, task 18: 18 faculties in
+93 s, no timeout, 1.3 Wh, robot idle; the digest came on the re-run after
+becoming's deadline was sized. The week starts there.) Mood and route behaviour is judged by Ryan from the
 console's history views, not against the old ledgers. Target 8k lines.
 
 **Phase 4, head perception with gaze.** Ingest from the Reachy stream,
