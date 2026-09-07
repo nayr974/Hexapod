@@ -1,0 +1,854 @@
+"""People: four tiers of what is known about a person, and one nightly curator.
+
+`docs/rules/mind-faculties.md` s7 (`people.py`). L0 is the one-line `summary`,
+L1 the `show` card, L2 the `facts`, L3 the archive that is never auto-surfaced
+(`people.py:2-9,376-397`). The engine's whole job is that the tiers stay
+honest: a fact decays by its kind, a person's familiarity grows on a day they
+were actually here and decays when they were not, and nothing is recorded for
+someone perception never identified.
+
+Extraction bug 1, fixed here
+----------------------------
+
+D3, and it is this module's bug: "`people.py run --from-digest` computes
+`seen_today` against `iso(now)` (`people.py:547`), so at 03:15 every visitor
+from the digested day is 'not seen today' and their familiarity decays instead
+of growing". Every date in this module is the **target date** the scheduler
+passed, and `familiarity_step` is written against it. `familiarity_at` on the
+record is what makes the decay compose exactly across runs rather than
+double-applying on a resumed night.
+
+Enrollment, and why it is a gate rather than a filter
+-----------------------------------------------------
+
+"records only for keys of `identity_last_seen.json`, and not tombstoned in
+`forgotten`" (`people.py:76-85`), reason recorded as "privacy: relationships,
+not dossiers". The port's identity signal is the `entities` table's `person`
+rows; `enroll`, `note` and `fact` lift a tombstone, which is the same three
+explicit acts the rules name.
+
+State: `mind.people` (`{version, people{}, forgotten[]}`) and
+`mind.people_archive` (`{archive{name: [facts]}}`). Ledger source `people`,
+added by migration 0008.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import logging
+import statistics
+from collections.abc import Mapping, Sequence
+from datetime import date as _date
+from typing import Any
+
+from .becoming import (
+    FACULTY_TIMEOUT_S,
+    call_json,
+    on_day,
+    record_gap,
+    ref_epoch,
+    stamp_integrated,
+)
+from .common import (
+    DEFAULT_TZ,
+    StoreLike,
+    append_ledger,
+    as_float,
+    as_int,
+    clamp,
+    epoch,
+    half_life_scale,
+    read_state,
+    slug,
+    truncate,
+    write_state,
+)
+from .digest import Digest
+
+log = logging.getLogger("mind.people")
+
+WRITER = "mind.people"
+STATE = "mind.people"
+ARCHIVE_STATE = "mind.people_archive"
+LEDGER_SOURCE = "people"
+STATE_VERSION = 2
+
+# --------------------------------------------------------------- constants
+
+#: s7, `people.py:60,140-141`: "`ryan` starts `primary`, familiarity 0.3".
+PRIMARY = "ryan"
+PRIMARY_FAMILIARITY = 0.3
+
+#: s7, `people.py:56-58,270-276`: the status ladder, in the order it is tested.
+DORMANT_ABSENT_DAYS = 30.0
+REGULAR_FAMILIARITY = 0.5
+OCCASIONAL_FAMILIARITY = 0.2
+
+#: s7, `people.py:53-55,417-418,447-448,548-551`.
+FAMILIARITY_SEEN_STEP = 0.04
+FAMILIARITY_NOTE_STEP = 0.02
+FAMILIARITY_HL_D = 60.0
+
+#: s7, `people.py:50-52,279-290,419-421,552-554`. The opinion blend's guard is
+#: recorded: "never fold a C1-seeded opinion back into warmth (loop guard)".
+WARMTH_BASELINE = 0.1
+WARMTH_NOTE_CLAMP = 0.2
+WARMTH_HALFLIFE_D = 45.0
+WARMTH_OPINION_KEEP = 0.8
+WARMTH_OPINION_BLEND = 0.2
+
+#: s7, `people.py:65`.
+PROVENANCE_SALIENCE = {"stated": 0.9, "observed": 0.6, "speculated": 0.3}
+PROVENANCES = tuple(PROVENANCE_SALIENCE)
+
+#: s7, `people.py:66-67,456-469,556-566`: the kind half-lives in days. "shared-
+#: interest facts resist culling (M5)" is the taste-overlap exemption below.
+FACT_HALFLIFE_D = {
+    "life": 3650.0,
+    "trait": 365.0,
+    "pref": 180.0,
+    "relation": 180.0,
+    "state": 21.0,
+    "event": 90.0,
+}
+FACT_KINDS = tuple(FACT_HALFLIFE_D)
+FACT_ARCHIVE_FLOOR = 0.15
+#: s7, `people.py:68`.
+FACTS_CAP = 50
+#: s7, `people.py:69,224-250`.
+ARCHIVE_CAP = 2000
+ARCHIVE_SLICE = 12
+
+#: s7, `people.py:312-353,584-603`: the curator's own gate and its budgets.
+MODEL_TIMEOUT_S = 60.0
+MODEL_MAX_TOKENS = 500
+SEEN_RECENT_DAYS = 2
+SUMMARY_WORDS = 24
+SUMMARY_CHARS = 200
+NOTES_RING = 20
+NOTES_KEEP = 3
+
+#: s3, `reachy_common.py:439-465`: "the ONE per-person presence model: B3
+#: derives greeting windows, C1/C2 derive cadence". `people.py:535,546` reads
+#: 90 days of it every run.
+CADENCE_WINDOW_DAYS = 90
+CADENCE_MIN_VISITS = 2
+
+#: s7, `people.py:70,472-527,605-606`: the two seams.
+SEAM_SEEN_DAYS = 3
+SEAM_MIN_FACTS = 3
+SEAM_CURIOSITY_SALIENCE = 0.5
+SEAM_WARMTH_FLOOR = 0.4
+
+#: `brain/tools/memory.py`: `remember_fact` writes `fact.<who>.<kind>.<slug>`
+#: and `note_curiosity` writes `curiosity.<slug>`. The curator adopts the
+#: first and seeds the second, so the model's memory and the mind's are one
+#: set -- the store contract says so in the same words for curiosities.
+FACT_KEY_PREFIX = "fact."
+CURIOSITY_KEY_PREFIX = "curiosity."
+
+CURATE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "add": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string"},
+                    "kind": {"type": "string", "enum": list(FACT_KINDS)},
+                    "provenance": {"type": "string", "enum": list(PROVENANCES)},
+                },
+                "required": ["text", "kind", "provenance"],
+            },
+        },
+        "drop": {"type": "array", "items": {"type": "string"}},
+        "summary": {"type": "string"},
+    },
+    "required": ["add", "drop", "summary"],
+}
+
+
+# ------------------------------------------------------------------- rows
+
+
+def empty_state() -> dict[str, Any]:
+    return {"version": STATE_VERSION, "people": {}, "forgotten": []}
+
+
+def new_record(name: str, *, date: str) -> dict[str, Any]:
+    """s7, `people.py:137-144`: the record, with `ryan`'s two starting values."""
+    key = slug(name)
+    primary = key == PRIMARY
+    return {
+        "name": key,
+        "display": str(name),
+        "status": "primary" if primary else "new",
+        "familiarity": PRIMARY_FAMILIARITY if primary else 0.0,
+        "familiarity_at": date,
+        "warmth": WARMTH_BASELINE,
+        "warmth_at": date,
+        "first_met": date,
+        "last_seen": date,
+        "last_noted": None,
+        "cadence_days": None,
+        "summary": "",
+        "last_exchange": None,
+        "facts": [],
+        "notes": [],
+        "_seq": 0,
+    }
+
+
+def load(store: StoreLike) -> dict[str, Any]:
+    row = read_state(store, STATE)
+    return dict(row) if isinstance(row, Mapping) and row.get("people") is not None \
+        else empty_state()
+
+
+def save(store: StoreLike, state: Mapping[str, Any]) -> bool:
+    return write_state(store, STATE, state, writer=WRITER)
+
+
+def load_archive(store: StoreLike) -> dict[str, Any]:
+    row = read_state(store, ARCHIVE_STATE)
+    return dict(row) if isinstance(row, Mapping) and row.get("archive") is not None \
+        else {"archive": {}}
+
+
+def save_archive(store: StoreLike, archive: Mapping[str, Any]) -> bool:
+    return write_state(store, ARCHIVE_STATE, archive, writer=WRITER)
+
+
+# --------------------------------------------------------------- presence
+
+
+def arrival_events(
+    store: StoreLike, *, days: int = CADENCE_WINDOW_DAYS, now: float,
+    tz: str = DEFAULT_TZ, limit: int = 5000,
+) -> dict[str, list[float]]:
+    """s3, `reachy_common.py:439-442`: `{name: [epoch, ...]}`, one per arrival.
+
+    "a name present in presence_log snapshot N but not N-1" -- the definition
+    is the whole rule, and it is why a person who never leaves generates one
+    arrival and not a thousand. The port's snapshots are `ledger` rows with
+    `source = "perception"` carrying a `names` list, newest first from the
+    store and walked oldest first here.
+    """
+    del tz
+    window = now - days * 86400.0
+    try:
+        rows = store.query("ledger", where={"source": "perception"},
+                           order="id desc", limit=limit)
+    except Exception:  # noqa: BLE001 - no presence is an empty answer
+        return {}
+    snapshots: list[tuple[float, set[str]]] = []
+    for row in rows:
+        payload = row.get("json")
+        if not isinstance(payload, Mapping) or "names" not in payload:
+            continue
+        at = epoch(payload.get("ts")) or epoch(row.get("ts"))
+        if at is None or at < window or at > now:
+            continue
+        names = payload.get("names")
+        if not isinstance(names, Sequence) or isinstance(names, str | bytes):
+            continue
+        snapshots.append((at, {slug(n) for n in names if slug(n)}))
+    snapshots.sort(key=lambda s: s[0])
+    out: dict[str, list[float]] = {}
+    previous: set[str] = set()
+    for index, (at, present) in enumerate(snapshots):
+        arrivals = present if index == 0 else present - previous
+        for name in sorted(arrivals):
+            out.setdefault(name, []).append(at)
+        previous = present
+    return out
+
+
+def cadence_days(events: Sequence[float]) -> float | None:
+    """s3, `reachy_common.py:459-465`: the median inter-visit gap, None below 2."""
+    days = sorted({round(at / 86400.0) for at in events})
+    if len(days) < CADENCE_MIN_VISITS:
+        return None
+    gaps = [b - a for a, b in zip(days, days[1:], strict=False)]
+    return float(statistics.median(gaps)) if gaps else None
+
+
+def seen_on(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ) -> set[str]:
+    """Who was identified on the target date. The `seen_today` D3 got wrong."""
+    names: set[str] = set()
+    try:
+        for row in store.query("entities", where={"kind": "person"}, limit=200):
+            if on_day(row.get("last_seen"), target_date, tz=tz):
+                label = slug(row.get("label") or row.get("key"))
+                if label:
+                    names.add(label)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        rows = store.query("ledger", where={"source": "perception"},
+                           order="id desc", limit=2000)
+    except Exception:  # noqa: BLE001
+        rows = []
+    for row in rows:
+        payload = row.get("json")
+        if not isinstance(payload, Mapping):
+            continue
+        when = payload.get("ts") or row.get("ts")
+        if not on_day(when, target_date, tz=tz):
+            continue
+        for name in payload.get("names") or ():
+            if slug(name):
+                names.add(slug(name))
+    return names
+
+
+def enrolled(store: StoreLike, state: Mapping[str, Any]) -> set[str]:
+    """s7's enrollment gate: the identity keys, minus the tombstones."""
+    known: set[str] = set()
+    try:
+        for row in store.query("entities", where={"kind": "person"}, limit=500):
+            key = slug(row.get("label") or row.get("key"))
+            if key:
+                known.add(key)
+    except Exception:  # noqa: BLE001
+        pass
+    return known - {slug(n) for n in (state.get("forgotten") or ())}
+
+
+# ------------------------------------------------------------ familiarity
+
+
+def _days_between(a: str | None, b: str) -> float:
+    try:
+        return max(0.0, (_dt.date.fromisoformat(b) - _dt.date.fromisoformat(str(a))).days)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def familiarity_step(record: dict[str, Any], *, date: str, seen: bool) -> float:
+    """s7: `+0.04·(1−f)` on a day seen, else decay to 0 at a 60-day half-life.
+
+    Decay is measured from `familiarity_at` and the stamp advances, so two
+    runs for the same target date compose exactly once -- the curiosity
+    engine's "repeated commits compose EXACTLY, no double-counting" applied to
+    the value D3 was corrupting.
+    """
+    value = as_float(record.get("familiarity"))
+    elapsed = _days_between(record.get("familiarity_at") or date, date)
+    if seen:
+        value = value + FAMILIARITY_SEEN_STEP * (1.0 - value)
+    elif elapsed > 0:
+        value = value * half_life_scale(FAMILIARITY_HL_D, elapsed)
+    record["familiarity"] = round(clamp(value, 0.0, 1.0), 4)
+    record["familiarity_at"] = date
+    return record["familiarity"]
+
+
+def note_bump(record: dict[str, Any]) -> float:
+    """s7: `+0.02·(1−f)` per note or fact."""
+    value = as_float(record.get("familiarity"))
+    record["familiarity"] = round(clamp(value + FAMILIARITY_NOTE_STEP * (1.0 - value),
+                                        0.0, 1.0), 4)
+    return record["familiarity"]
+
+
+def warmth_step(record: dict[str, Any], *, date: str, delta: float = 0.0,
+                opinions: Sequence[float] = ()) -> float:
+    """s7: decay toward baseline, apply the clamped note delta, blend opinions.
+
+    The blend is `0.8·warmth + 0.2·mean(stances)` over "active A3 opinion
+    stances with subject == person, source ≠ c1" -- the loop guard. There is no
+    opinions engine in this slice, so `opinions` is empty and the blend is
+    skipped; the caller records that as a gap rather than pretending warmth is
+    complete.
+    """
+    value = as_float(record.get("warmth"), WARMTH_BASELINE)
+    elapsed = _days_between(record.get("warmth_at") or date, date)
+    if elapsed > 0:
+        value = WARMTH_BASELINE + (value - WARMTH_BASELINE) * half_life_scale(
+            WARMTH_HALFLIFE_D, elapsed)
+    if delta:
+        value += clamp(delta, -WARMTH_NOTE_CLAMP, WARMTH_NOTE_CLAMP)
+    if opinions:
+        value = WARMTH_OPINION_KEEP * value + WARMTH_OPINION_BLEND * (
+            sum(opinions) / len(opinions))
+    record["warmth"] = round(clamp(value, -1.0, 1.0), 4)
+    record["warmth_at"] = date
+    return record["warmth"]
+
+
+def status_for(record: Mapping[str, Any], *, date: str) -> str:
+    """s7, `people.py:56-58,270-276`, in the order the rule tests them."""
+    if record.get("name") == PRIMARY or record.get("status") == "primary":
+        return "primary"
+    absent = _days_between(record.get("last_seen") or date, date)
+    if absent > DORMANT_ABSENT_DAYS:
+        return "dormant"
+    familiarity = as_float(record.get("familiarity"))
+    if familiarity >= REGULAR_FAMILIARITY:
+        return "regular"
+    if familiarity >= OCCASIONAL_FAMILIARITY:
+        return "occasional"
+    return "new"
+
+
+# ------------------------------------------------------------------ facts
+
+
+def fact_salience(fact: Mapping[str, Any], *, date: str) -> float:
+    """The provenance salience, decayed by the kind's half-life. Never below 0."""
+    base = as_float(fact.get("salience"),
+                    PROVENANCE_SALIENCE.get(str(fact.get("provenance")), 0.3))
+    half_life = FACT_HALFLIFE_D.get(str(fact.get("kind")), FACT_HALFLIFE_D["event"])
+    elapsed = _days_between(fact.get("last_confirmed") or fact.get("learned_at") or date, date)
+    return round(base * half_life_scale(half_life, elapsed), 4)
+
+
+def decay_facts(
+    record: dict[str, Any], *, date: str, taste_words: Sequence[str] = (),
+) -> list[dict[str, Any]]:
+    """s7's fact decay, expiry, cap and their three exemptions.
+
+    In order, because the rules put them in one: `valid_until` in the past is
+    archived `expired` and "beats exemption"; a `stated` or `pinned` fact is
+    exempt from decay; a fact below 0.15 is archived `decayed` "unless a word
+    overlaps a taste target's key/label/keywords" ("shared-interest facts
+    resist culling (M5)"); then the 50-fact cap archives the weakest
+    non-stated, non-pinned as `capped`.
+    """
+    keep: list[dict[str, Any]] = []
+    archived: list[dict[str, Any]] = []
+    words = {slug(w) for w in taste_words if slug(w)}
+    for fact in record.get("facts") or []:
+        row = dict(fact)
+        valid_until = str(row.get("valid_until") or "")
+        if valid_until and valid_until < date:
+            archived.append({**row, "archived_as": "expired", "archived_on": date})
+            continue
+        exempt = row.get("pinned") or row.get("provenance") == "stated"
+        salience = as_float(row.get("salience")) if exempt else fact_salience(row, date=date)
+        row["salience"] = round(salience, 4)
+        if not exempt and salience < FACT_ARCHIVE_FLOOR:
+            text_words = {w for w in slug(row.get("text")).split() if len(w) > 2}
+            if not (text_words & words):
+                archived.append({**row, "archived_as": "decayed", "archived_on": date})
+                continue
+        keep.append(row)
+    if len(keep) > FACTS_CAP:
+        droppable = [f for f in keep
+                     if not (f.get("pinned") or f.get("provenance") == "stated")]
+        droppable.sort(key=lambda f: as_float(f.get("salience")))
+        for fact in droppable[:len(keep) - FACTS_CAP]:
+            keep.remove(fact)
+            archived.append({**fact, "archived_as": "capped", "archived_on": date})
+    record["facts"] = keep
+    return archived
+
+
+def add_fact(record: dict[str, Any], text: str, *, kind: str, provenance: str,
+             date: str, source: str = "", pinned: bool = False,
+             valid_until: str | None = None) -> dict[str, Any] | None:
+    """s7: "adds deduped by text". Returns the row, or None when it is a dup."""
+    body = truncate(str(text or "").strip(), 400)
+    if not body:
+        return None
+    for existing in record.get("facts") or ():
+        if slug(existing.get("text")) == slug(body):
+            existing["last_confirmed"] = date
+            return None
+    record["_seq"] = as_int(record.get("_seq")) + 1
+    kind = kind if kind in FACT_HALFLIFE_D else "event"
+    provenance = provenance if provenance in PROVENANCE_SALIENCE else "observed"
+    row = {
+        "id": f"{record.get('name')}-{record['_seq']}",
+        "text": body,
+        "kind": kind,
+        "provenance": provenance,
+        "salience": PROVENANCE_SALIENCE[provenance],
+        "learned_at": date,
+        "last_confirmed": date,
+        "valid_until": valid_until,
+        "source": source,
+        "pinned": bool(pinned),
+    }
+    record.setdefault("facts", []).append(row)
+    return row
+
+
+def archive_facts(archive: dict[str, Any], name: str, rows: Sequence[Mapping[str, Any]]) -> None:
+    """s7: the per-person archive, capped at 2000, oldest dropped."""
+    if not rows:
+        return
+    store = dict(archive.get("archive") or {})
+    kept = list(store.get(name) or []) + [dict(r) for r in rows]
+    store[name] = kept[-ARCHIVE_CAP:]
+    archive["archive"] = store
+
+
+def archive_slice(archive: Mapping[str, Any], name: str, terms: Sequence[str]) -> list[dict]:
+    """s7: "curator sees a keyword-relevance slice of 12"."""
+    rows = list((archive.get("archive") or {}).get(name) or [])
+    keys = {w for term in terms for w in slug(term).split() if len(w) > 2}
+    scored = []
+    for row in rows:
+        words = {w for w in slug(row.get("text")).split() if len(w) > 2}
+        scored.append((len(words & keys), row))
+    scored.sort(key=lambda item: -item[0])
+    return [row for _, row in scored[:ARCHIVE_SLICE]]
+
+
+def adopt_tool_facts(store: StoreLike, record: dict[str, Any], *, date: str) -> int:
+    """`remember_fact`'s `state` rows, adopted into the person's L2 facts.
+
+    `brain/tools/memory.py` writes `fact.<who>.<kind>.<slug>` with `{who,
+    fact, kind, provenance, pin, valid_until}` -- "the grammar 6.4 will read",
+    in its own words. This is 6.4 reading it: the model's own memory and the
+    curator's are one tier, not two.
+    """
+    name = str(record.get("name") or "")
+    try:
+        rows = store.query("state", where={"key": {"like": f"{FACT_KEY_PREFIX}{name}.%"}},
+                           limit=200)
+    except Exception:  # noqa: BLE001
+        return 0
+    added = 0
+    for row in rows:
+        payload = row.get("json")
+        if not isinstance(payload, Mapping):
+            continue
+        made = add_fact(
+            record, payload.get("fact"), kind=str(payload.get("kind") or "state"),
+            provenance=str(payload.get("provenance") or "stated"), date=date,
+            source="remember_fact", pinned=bool(payload.get("pin")),
+            valid_until=payload.get("valid_until"),
+        )
+        added += 1 if made else 0
+    return added
+
+
+# ------------------------------------------------------------ live writes
+
+
+def note(store: StoreLike, name: str, text: str, *, date: str, warmth: float = 0.0) -> bool:
+    """A live note: the ring of 20, the familiarity bump, the warmth delta.
+
+    Lifts a tombstone, as the rules' three explicit acts do
+    (`people.py:188-205,639-653`).
+    """
+    state = load(store)
+    key = slug(name)
+    if not key:
+        return False
+    state["forgotten"] = [n for n in (state.get("forgotten") or ()) if slug(n) != key]
+    people = dict(state.get("people") or {})
+    record = dict(people.get(key) or new_record(name, date=date))
+    notes = list(record.get("notes") or [])
+    notes.append({"at": date, "text": truncate(text, 400)})
+    record["notes"] = notes[-NOTES_RING:]
+    record["last_noted"] = date
+    note_bump(record)
+    warmth_step(record, date=date, delta=warmth)
+    record["status"] = status_for(record, date=date)
+    people[key] = record
+    state["people"] = people
+    save(store, state)
+    append_ledger(store, LEDGER_SOURCE,
+                  {"event": "note", "person": key, "date": date, "warmth": warmth},
+                  writer=WRITER)
+    return True
+
+
+def forget(store: StoreLike, name: str, *, purge: bool = False) -> bool:
+    """s7: the whole person -- record and archive -- and a tombstone."""
+    key = slug(name)
+    state = load(store)
+    people = dict(state.get("people") or {})
+    existed = people.pop(key, None) is not None
+    state["people"] = people
+    state["forgotten"] = sorted({*(state.get("forgotten") or ()), key})
+    save(store, state)
+    if purge:
+        archive = load_archive(store)
+        rows = dict(archive.get("archive") or {})
+        rows.pop(key, None)
+        archive["archive"] = rows
+        save_archive(store, archive)
+    append_ledger(store, LEDGER_SOURCE, {"event": "forget", "person": key, "purged": purge},
+                  writer=WRITER)
+    return existed
+
+
+# ------------------------------------------------------------------ seams
+
+
+def seam_curiosity(store: StoreLike, record: Mapping[str, Any], *, date: str) -> str | None:
+    """s7's C1→B2: a thin, recent, non-primary person seeds one question.
+
+    "a non-primary person seen in the last 3 days with <3 facts and no
+    `person:<name>` curiosity seeds one (salience 0.5, observe)". The row is
+    `curiosity.<slug>` -- `note_curiosity`'s own key, because the store
+    contract is explicit that "the model's questions and the mind's must be one
+    set or `HOOKS:` shows half of them".
+    """
+    name = str(record.get("name") or "")
+    if not name or name == PRIMARY:
+        return None
+    if _days_between(record.get("last_seen") or date, date) > SEAM_SEEN_DAYS:
+        return None
+    if len(record.get("facts") or ()) >= SEAM_MIN_FACTS:
+        return None
+    question = f"who is {record.get('display') or name}, really?"
+    key = f"{CURIOSITY_KEY_PREFIX}{slug(question)}"
+    try:
+        if store.get("state", key):
+            return None
+        store.set("state", key, {"json": {
+            "question": question,
+            "topic": f"person:{name}",
+            "why": "they have been around and I know almost nothing about them",
+            "status": "open",
+            "salience": SEAM_CURIOSITY_SALIENCE,
+            "resolve_via": "observe",
+            "origin": "people",
+            "last_seen": date,
+        }}, writer=WRITER)
+    except Exception:  # noqa: BLE001 - a seam never costs the curator
+        return None
+    return key
+
+
+# --------------------------------------------------------------- curation
+
+
+def curate_messages(record: Mapping[str, Any], *, digest: Digest, note: str,
+                    archive_rows: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
+    """s7's per-person prompt, and the `--from-digest` day context.
+
+    "with `--from-digest` the day context is `Day:`+`Events:` from
+    becoming.json plus that person's digest note", and the reason the day is
+    given at all is recorded: "the SHARED day is general context, NOT
+    necessarily about this person".
+    """
+    body = [
+        f"Day: {digest.day_summary}",
+        "Events: " + "; ".join(digest.events[:12]),
+        f"About {record.get('display') or record.get('name')}: {note}",
+        "",
+        "What is known already:",
+        *(f"- [{f.get('id')}] ({f.get('kind')}/{f.get('provenance')}) {f.get('text')}"
+          for f in (record.get("facts") or ())),
+    ]
+    if archive_rows:
+        body += ["", "Archived, for context only (do not re-add):",
+                 *(f"- {f.get('text')}" for f in archive_rows)]
+    body += ["", "Recent notes:",
+             *(f"- {n.get('text')}" for n in (record.get("notes") or ())[-NOTES_KEEP:])]
+    system = (
+        "You keep one honest page per person. Add only what today actually"
+        " shows, drop what is no longer true by id, and write a summary of at"
+        f" most {SUMMARY_WORDS} words. The day is shared context and is not"
+        " necessarily about this person."
+    )
+    return [{"role": "system", "content": system},
+            {"role": "user", "content": "\n".join(body)}]
+
+
+def apply_curation(record: dict[str, Any], payload: Mapping[str, Any], *,
+                   date: str) -> tuple[int, list[dict[str, Any]]]:
+    """s7: "adds deduped by text; dropped facts archived as `curated`;
+    summary[:200]; notes trimmed to the last 3"."""
+    added = 0
+    for row in payload.get("add") or ():
+        if not isinstance(row, Mapping):
+            continue
+        made = add_fact(record, row.get("text"), kind=str(row.get("kind") or "event"),
+                        provenance=str(row.get("provenance") or "observed"), date=date,
+                        source="curator")
+        added += 1 if made else 0
+    dropped_ids = {str(i) for i in (payload.get("drop") or ())}
+    dropped: list[dict[str, Any]] = []
+    if dropped_ids:
+        keep = []
+        for fact in record.get("facts") or ():
+            if str(fact.get("id")) in dropped_ids:
+                dropped.append({**fact, "archived_as": "curated", "archived_on": date})
+            else:
+                keep.append(fact)
+        record["facts"] = keep
+    summary = str(payload.get("summary") or "").strip()
+    if summary:
+        record["summary"] = truncate(summary, SUMMARY_CHARS)
+    record["notes"] = list(record.get("notes") or ())[-NOTES_KEEP:]
+    return added, dropped
+
+
+def wants_model(record: Mapping[str, Any], *, date: str) -> bool:
+    """s7: "only if they have notes, were seen in the last 2 days, or have no summary"."""
+    if record.get("notes"):
+        return True
+    if not record.get("summary"):
+        return True
+    return _days_between(record.get("last_seen") or date, date) <= SEEN_RECENT_DAYS
+
+
+# ------------------------------------------------------------- the faculty
+
+
+def nightly(store: StoreLike, digest: Any, target_date: _date, *,
+            tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """s4.5's `relationships`: `people.py run --from-digest`, on the target date.
+
+    The mechanical half always runs -- cadence, familiarity, warmth, fact
+    decay, status -- and the model half is per person and optional: "people_run
+    false if any person's model call failed; run continues mechanically",
+    reason recorded as "degrades to decay-only".
+    """
+    day = target_date.isoformat()
+    now = ref_epoch(target_date)
+    d = Digest.of(store, digest, target_date)
+    state = load(store)
+    archive = load_archive(store)
+    people = dict(state.get("people") or {})
+    known = enrolled(store, state)
+    seen = seen_on(store, target_date, tz=tz)
+    events = arrival_events(store, now=now)
+    taste_words = _taste_words(store)
+    tombstoned = {slug(n) for n in (state.get("forgotten") or ())}
+
+    # Enrollment: a digest name is only admitted if perception knows it. "never
+    # infer a visitor" is the digest prompt's rule; this is the store's.
+    for name in d.names:
+        key = slug(name)
+        if key and key in known and key not in people:
+            people[key] = new_record(name, date=day)
+    for key in seen & known - tombstoned:
+        if key not in people:
+            people[key] = new_record(key, date=day)
+
+    healthy = True
+    curated: list[str] = []
+    seeds: list[str] = []
+    for key, raw in list(people.items()):
+        record = dict(raw)
+        record.setdefault("name", key)
+        if key in seen:
+            record["last_seen"] = day
+        familiarity_step(record, date=day, seen=key in seen)
+        warmth_step(record, date=day)
+        record["cadence_days"] = cadence_days(events.get(key, ()))
+        adopt_tool_facts(store, record, date=day)
+        archived = decay_facts(record, date=day, taste_words=taste_words)
+        note_text = d.note_for(record.get("display") or key)
+        if wants_model(record, date=day) and (note_text or d.day_summary or record.get("notes")):
+            payload, why = call_json(
+                digest,
+                curate_messages(record, digest=d, note=note_text,
+                                archive_rows=archive_slice(archive, key, [note_text])),
+                CURATE_SCHEMA, schema_name="person",
+                deadline_s=MODEL_TIMEOUT_S, max_tokens=MODEL_MAX_TOKENS,
+                consumer="people.curate",
+            )
+            if payload is None:
+                healthy = False
+            else:
+                added, dropped = apply_curation(record, payload, date=day)
+                archived += dropped
+                curated.append(key)
+                if added:
+                    note_bump(record)
+        archive_facts(archive, key, archived)
+        record["status"] = status_for(record, date=day)
+        seeded = seam_curiosity(store, record, date=day)
+        if seeded:
+            seeds.append(seeded)
+        people[key] = record
+
+    state["people"] = people
+    state["version"] = STATE_VERSION
+    save(store, state)
+    save_archive(store, archive)
+    gap = "no opinions engine in this slice: the A3 warmth blend and the C1→A3 seam are skipped"
+    record_gap(store, "relationships", gap)
+    stamp_integrated(store, "relationships", now)
+    append_ledger(store, LEDGER_SOURCE, {
+        "event": "nightly", "date": day, "people": len(people),
+        "seen": sorted(seen), "curated": curated, "seeds": seeds,
+        "people_run": healthy,
+    }, writer=WRITER)
+    return {"ok": True, "date": day, "people": len(people), "seen": sorted(seen),
+            "curated": curated, "seeds": seeds, "people_run": healthy, "gap": gap}
+
+
+def _taste_words(store: StoreLike) -> list[str]:
+    """The taste keys, labels and keywords the fact-decay exemption reads."""
+    from . import taste as taste_engine
+
+    words: list[str] = []
+    state = taste_engine.load(store)
+    for key, row in (state.get("targets") or {}).items():
+        words.append(str(key))
+        if isinstance(row, Mapping):
+            words.append(str(row.get("label") or ""))
+            words.extend(str(w) for w in (row.get("keywords") or ()))
+    return words
+
+
+def show(store: StoreLike, name: str) -> dict[str, Any]:
+    """L1: the card. L3 is never in it -- "never auto-surfaced" (s7)."""
+    record = (load(store).get("people") or {}).get(slug(name))
+    if not isinstance(record, Mapping):
+        return {}
+    return {
+        "name": record.get("name"),
+        "display": record.get("display"),
+        "status": record.get("status"),
+        "familiarity": record.get("familiarity"),
+        "warmth": record.get("warmth"),
+        "summary": record.get("summary"),
+        "cadence_days": record.get("cadence_days"),
+        "last_seen": record.get("last_seen"),
+        "facts": [f.get("text") for f in (record.get("facts") or ())],
+    }
+
+
+def register_faculties() -> None:
+    from .nightly import Faculty, register
+
+    register(Faculty(name="people", run=nightly, timeout_s=FACULTY_TIMEOUT_S,
+                     deps=("becoming",), tier="a", priority=2, order=50))
+
+
+__all__ = [
+    "ARCHIVE_STATE",
+    "CADENCE_WINDOW_DAYS",
+    "FACTS_CAP",
+    "FACT_HALFLIFE_D",
+    "PRIMARY",
+    "PROVENANCE_SALIENCE",
+    "STATE",
+    "add_fact",
+    "adopt_tool_facts",
+    "apply_curation",
+    "archive_slice",
+    "arrival_events",
+    "cadence_days",
+    "curate_messages",
+    "decay_facts",
+    "empty_state",
+    "enrolled",
+    "familiarity_step",
+    "forget",
+    "load",
+    "new_record",
+    "nightly",
+    "note",
+    "register_faculties",
+    "save",
+    "seam_curiosity",
+    "seen_on",
+    "show",
+    "status_for",
+    "warmth_step",
+]

@@ -1,0 +1,16 @@
+# task 18 Part B, tests, 2026-09-07T04:30:14+00:00
+$ uv run pytest tests/rules/test_mind_{becoming,rituals,episodic,people,intentions}.py tests/contract/test_store.py -q
+........................................................................ [ 65%]
+........................................................................ [ 97%]
+.....                                                                    [100%]
+
+per file:
+tests/rules/test_mind_becoming.py: 39
+tests/rules/test_mind_rituals.py: 37
+tests/rules/test_mind_episodic.py: 34
+tests/rules/test_mind_people.py: 37
+tests/rules/test_mind_intentions.py: 23
+tests/contract/test_store.py: 51
+
+$ uv run ruff check mind/src/mind/{digest,becoming,rituals,episodic,people,intentions}.py brain/src/brain/context/views.py tests/rules/test_mind_{becoming,rituals,episodic,people,intentions}.py
+All checks passed!

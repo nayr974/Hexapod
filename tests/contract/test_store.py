@@ -857,7 +857,7 @@ def test_migration_0002_a_string_speaker_epoch_round_trips_as_a_string(store: St
 
 # ---------------------------------------- migration 0005: ledger.source widens
 
-#: The fifteen values `ledger.source` takes from migration 0007 on. The first
+#: The twenty-five values `ledger.source` takes from migration 0008 on. The first
 #: five are task 08's; `memory` is what the task 12 memory tools write
 #: (`REWRITE-PLAN.md:697`) and the next four are the 6.4 shapes that keep a
 #: ledger of their own (`REWRITE-PLAN.md:676-686`), all five added by 0005.
@@ -868,9 +868,18 @@ def test_migration_0002_a_string_speaker_epoch_round_trips_as_a_string(store: St
 #: verdict miner's shadow log), `rhythm` (the occurrence ledger of ripe
 #: deviations), `intent` (the *spoken* intent ledger's binds -- not soma's
 #: robot on/off intent) and `route` (the inner-voice route's per-tick
-#: decision). Typed out here rather than read off `schema.sql`, because this
-#: list *is* the contract (`docs/contracts/store.md`, Tables) and a test that
-#: reads the value it is checking asserts nothing.
+#: decision). Migration 0008 added the last five for the nightly faculties
+#: (task 18 Part B): `rituals` (the beat log and its lifecycle transitions),
+#: `episodic` (a night's episode and its L2/L3 transitions), `people` (the
+#: curator's per-person outcome and the fact archive events), `intentions`
+#: (the robot's OWN "when X, do Y" ledger -- never `intent`, which is the
+#: *spoken* one), `predict` (the forecast ring and consume log) and the five
+#: reflective faculties `loom`, `reverie`, `replay`, `preoccupation` and
+#: `belief` (Part C), one value each because `source` is the column recall and
+#: the console filter on. Typed out here rather than read off
+#: `schema.sql`, because this list *is* the contract
+#: (`docs/contracts/store.md`, Tables) and a test that reads the value it is
+#: checking asserts nothing.
 LEDGER_SOURCES = (
     "model_gateway",
     "scheduler",
@@ -887,6 +896,16 @@ LEDGER_SOURCES = (
     "rhythm",
     "intent",
     "route",
+    "rituals",
+    "episodic",
+    "people",
+    "intentions",
+    "predict",
+    "loom",
+    "reverie",
+    "replay",
+    "preoccupation",
+    "belief",
 )
 
 #: The five `ledger` rows a v4 database is built with below: every source that
@@ -932,7 +951,9 @@ def _v4_database(tmp_path: Path) -> Path:
         "    source TEXT NOT NULL CHECK (source IN (\n"
         "               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration',\n"
         "               'memory', 'mood', 'soma', 'appraiser', 'becoming', 'console',\n"
-        "               'taste', 'rhythm', 'intent', 'route')),",
+        "               'taste', 'rhythm', 'intent', 'route',\n"
+        "               'rituals', 'episodic', 'people', 'intentions', 'predict',\n"
+        "               'loom', 'reverie', 'replay', 'preoccupation', 'belief')),",
         "    source TEXT NOT NULL CHECK (source IN (\n"
         "               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration')),",
         1,
@@ -974,7 +995,7 @@ def _v4_database(tmp_path: Path) -> Path:
     return path
 
 
-def test_migrations_0005_to_0007_a_fresh_database_declares_all_fifteen_sources(
+def test_migrations_0005_to_0008_a_fresh_database_declares_all_twenty_five_sources(
     tmp_path: Path,
 ) -> None:
     path = tmp_path / "hexapod.db"
@@ -982,9 +1003,9 @@ def test_migrations_0005_to_0007_a_fresh_database_declares_all_fifteen_sources(
         assert store.schema_version == SCHEMA_VERSION
         applied = store.query("schema_migrations", order="version")
         assert [row["version"] for row in applied] == MIGRATION_VERSIONS
-        # 0005, 0006 and 0007 run on a fresh database too -- `schema.sql`
-        # already carries the fifteen values and each rebuild is a no-op in
-        # content (their headers).
+        # 0005 to 0008 run on a fresh database too -- `schema.sql` already
+        # carries the twenty-five values and each rebuild is a no-op in content
+        # (their headers).
         for source in LEDGER_SOURCES:
             store.append("ledger", {"source": source, "json": {"s": source}}, writer="w")
     assert _ledger_sources(path) == list(LEDGER_SOURCES)
@@ -1017,11 +1038,14 @@ def test_migration_0005_widens_a_version_4_database_and_keeps_its_ledger_rows(
         assert [row["json"] for row in rows] == [payload for _, payload in V4_LEDGER]
         assert {row["writer"] for row in rows} == {"brain.test"}
         assert all(re.match(ISO_MS, row["ts"]) for row in rows)
-        # And the values the three rebuilds were for are now accepted, on the
-        # same table: 0005's `memory`, 0006's `console` and 0007's four.
+        # And the values the four rebuilds were for are now accepted, on the
+        # same table: 0005's `memory`, 0006's `console`, 0007's four and
+        # 0008's ten.
         store.append("ledger", {"source": "memory", "json": {"m": 1}}, writer="w")
         store.append("ledger", {"source": "console", "json": {"c": 1}}, writer="w")
-        for source in ("taste", "rhythm", "intent", "route"):
+        for source in ("taste", "rhythm", "intent", "route",
+                       "rituals", "episodic", "people", "intentions", "predict",
+                       "loom", "reverie", "replay", "preoccupation", "belief"):
             store.append("ledger", {"source": source, "json": {"s": source}},
                          writer="mind." + source)
     assert _ledger_sources(path) == list(LEDGER_SOURCES)

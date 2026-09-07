@@ -1,0 +1,377 @@
+"""Becoming's digest: the eight fields, field by field, and nothing else.
+
+`docs/rules/mind-faculties.md` s4.3 (`DIGEST_SCHEMA`, `becoming.py:236-245`,
+present at import 2026-06-10): "The model returns bare JSON with exactly these
+keys." This module is that schema as a type, plus the two things every consumer
+of it needs and nobody should write twice: the coercion from whatever the model
+returned into those keys, and the bridge from the nightly pool's context object
+to the payload.
+
+Three names, and the difference matters
+---------------------------------------
+
+* `mind.nightly.Digest` (task 18 Part A) is the **context**: the target date,
+  the gateway handle, the tier and priority of this faculty's calls, the
+  upstream outcomes, the gaps. Its `data` attribute is the digest payload.
+* `mind.digest.Digest` (here) is the **payload**: the eight fields of s4.3
+  plus the date they describe. It is what "the digest" means in the rules.
+* `Digest.of(store, ctx, target_date)` is the bridge. Every faculty starts
+  with it, and it is why a faculty works both inside the pool (the context
+  carries the digest) and on its own (the context is empty or None and the
+  payload is read back from `state.mind.becoming`).
+
+`of()` reading the store when the context is empty is not a fallback bolted
+on: it is what RRRobot does, and discrepancy D14 records it -- "the digest is
+consumed by people.py outside becoming's argument passing: people.py re-reads
+`state/becoming.json` itself (`people.py:312-325`), as does episodic
+(`episodic.py:543`). The 'in-memory digest passed to integrators'
+(`becoming.py:1027`) is only true for the five prompt integrators." The port
+passes the digest to all of them **and** keeps the read, because a faculty
+resumed on its own the next night has no context to be passed.
+
+The date is on the payload
+--------------------------
+
+`Digest.date` is the target date as `YYYY-MM-DD`, and every consumer grounds
+its "today" on it. That is the whole of extraction bug 1 (D2 and D3): "at
+03:15 every visitor from the digested day is 'not seen today' and their
+familiarity decays instead of growing". A payload without a date is not a
+digest; `of()` refuses to build one from a state row whose `date` is not the
+target date, exactly as the re-run guard does (s4.4).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import date as _date
+from typing import Any
+
+from .common import StoreLike, as_float, read_state, truncate
+
+#: The `state` row becoming writes and every consumer reads back.
+#: `docs/contracts/store.md`, "`state` rows the mind writes": every mind row is
+#: keyed `mind.` plus its name. `state/becoming.json` (`becoming.py:291-294`).
+BECOMING_STATE = "mind.becoming"
+
+
+@dataclass(frozen=True)
+class Field:
+    """One row of s4.3's table, carried as data so a test can assert it."""
+
+    name: str
+    type: str
+    meaning: str
+    consumed_by: tuple[str, ...]
+
+
+#: s4.3, `becoming.py:236-245`. The order is the schema's own. `consumed_by`
+#: is the rules' "Consumed by" column verbatim, so a reader can see from here
+#: which faculty loses what when a field comes back empty.
+FIELDS: tuple[Field, ...] = (
+    Field(
+        "day_summary",
+        "string, 1-2 plain sentences",
+        "what happened today",
+        ("mood", "curiosity", "goals", "interests", "intents", "people", "episodic"),
+    ),
+    Field(
+        "events",
+        "list of strings",
+        "a real thing that happened",
+        ("curiosity", "goals", "interests", "intents", "people", "episodic"),
+    ),
+    Field(
+        "people",
+        "list of {name, note}",
+        "who and what was noticed or shared",
+        ("people", "episodic", "rituals"),
+    ),
+    Field(
+        "emotional_texture",
+        "short phrase",
+        "the day's overall feel",
+        ("mood", "episodic"),
+    ),
+    Field(
+        "themes",
+        "list of strings",
+        "what was engaged with",
+        ("mood", "goals", "interests"),
+    ),
+    Field(
+        "reactions",
+        "list of strings",
+        "like/dislike/verdict with target named",
+        ("curiosity", "interests", "episodic"),
+    ),
+    Field(
+        "questions",
+        "list of strings",
+        "something unexplained",
+        ("curiosity",),
+    ),
+    Field(
+        "intentions",
+        "list of strings",
+        "bearing on what is being worked toward",
+        ("goals",),
+    ),
+)
+
+#: The eight keys, in schema order. "exactly these keys" (s4.3).
+SCHEMA_KEYS: tuple[str, ...] = tuple(f.name for f in FIELDS)
+
+#: The three string fields; everything else is a list.
+_STRING_KEYS = frozenset({"day_summary", "emotional_texture"})
+_PEOPLE_KEY = "people"
+
+#: `becoming.py:250-275`, the prompt rules that shape the fields. Carried as
+#: data because becoming renders them into the prompt and a test asserts the
+#: prompt still carries all six.
+PROMPT_RULES: tuple[str, ...] = (
+    "Use only today's record.",
+    "Yesterday, the roster and the story are context, not today's events.",
+    "Never infer a visitor: if presence does not show them, they were not here.",
+    "Prefer empty lists on a quiet day.",
+    "Always surface an identity or self resolution as its own `events` item.",
+    "Always surface news about a person or work named in goals or threads as"
+    " its own `events` item.",
+)
+
+#: `becoming.py:236-245`: the model returns **bare JSON**. Caps are the port's
+#: own guard against a model that answers with a transcript, and are generous
+#: enough that no honest digest is trimmed (a busy day ran ~10 events, s6).
+MAX_LIST_ITEMS = 40
+MAX_ITEM_CHARS = 600
+MAX_SUMMARY_CHARS = 2000
+MAX_NAME_CHARS = 80
+MAX_NOTE_CHARS = 400
+
+
+@dataclass
+class Digest:
+    """The eight fields of s4.3, plus the date they describe.
+
+    Constructed three ways: `from_payload` (a state row), `coerce` (what the
+    model returned), and `of` (the pool's context, or the store behind it).
+    """
+
+    #: `YYYY-MM-DD`, the target date. Never `date.today()` (D2, D3).
+    date: str
+    day_summary: str = ""
+    events: list[str] = field(default_factory=list)
+    people: list[dict[str, str]] = field(default_factory=list)
+    emotional_texture: str = ""
+    themes: list[str] = field(default_factory=list)
+    reactions: list[str] = field(default_factory=list)
+    questions: list[str] = field(default_factory=list)
+    intentions: list[str] = field(default_factory=list)
+    #: Epoch seconds of the comprehension that produced it, when known.
+    generated_at: float | None = None
+    #: s4.3's port note for task 18: becoming's voice reads `prompts/SOUL.md`
+    #: and `prompts/IDENTITY.md`, which are placeholders until Ryan's real
+    #: files land. When they are, this says so and the outcome carries it, so
+    #: the results can report a digest written against the placeholder rather
+    #: than pretend it had a persona.
+    persona: str = ""
+
+    # -- construction ------------------------------------------------------
+
+    @classmethod
+    def coerce(cls, raw: Any, *, date: str, generated_at: float | None = None,
+               persona: str = "") -> Digest:
+        """What the model returned, reduced to exactly the eight keys.
+
+        Unknown keys are dropped, a missing key is its empty value, a string
+        where a list belongs becomes a one-item list, and `people` is coerced
+        to `{name, note}` rows. Nothing raises: a malformed field costs that
+        field, never the digest (s4.4, "an integrator that raises is logged
+        and skipped; the others run" -- the same principle one level up).
+        """
+        payload = raw if isinstance(raw, Mapping) else {}
+        out = cls(date=str(date), generated_at=generated_at, persona=persona)
+        for key in SCHEMA_KEYS:
+            value = payload.get(key)
+            if key in _STRING_KEYS:
+                setattr(out, key, truncate(_as_text(value), MAX_SUMMARY_CHARS))
+            elif key == _PEOPLE_KEY:
+                out.people = _as_people(value)
+            else:
+                setattr(out, key, _as_list(value))
+        return out
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any] | None, *,
+                     date: str | None = None) -> Digest:
+        """A `state.mind.becoming` row (or its `digest` sub-object) as a Digest."""
+        row = payload if isinstance(payload, Mapping) else {}
+        inner = row.get("digest")
+        body = inner if isinstance(inner, Mapping) else row
+        return cls.coerce(
+            body,
+            date=str(date or row.get("date") or body.get("date") or ""),
+            generated_at=_as_epoch(row.get("generated_at")),
+            persona=str(row.get("persona") or body.get("persona") or ""),
+        )
+
+    @classmethod
+    def of(cls, store: StoreLike | None, ctx: Any, target_date: _date | str) -> Digest:
+        """The bridge every faculty starts with. Never raises.
+
+        Order: the context's payload if it has one, else the `state` row if it
+        is *for this target date*, else an empty digest stamped with the date.
+        A row for another date is not a digest for this one -- s4.4's re-run
+        guard turns on exactly that comparison, and D14 is why the read exists
+        at all.
+        """
+        day = target_date.isoformat() if isinstance(target_date, _date) else str(target_date)
+        data = getattr(ctx, "data", None)
+        if isinstance(ctx, Mapping):
+            data = ctx
+        if isinstance(data, Mapping) and data:
+            return cls.from_payload(data, date=day)
+        if store is not None:
+            row = read_state(store, BECOMING_STATE)
+            if isinstance(row, Mapping) and str(row.get("date") or "") == day:
+                return cls.from_payload(row, date=day)
+        return cls(date=day)
+
+    # -- reading -----------------------------------------------------------
+
+    def get(self, key: str, default: Any = None) -> Any:
+        """One schema field by name; `default` for anything else."""
+        return getattr(self, key) if key in SCHEMA_KEYS else default
+
+    @property
+    def empty(self) -> bool:
+        """s4.4: "else if the saved digest is a non-empty dict".
+
+        A digest with no `day_summary` and no `events` is not one a consumer
+        can integrate; episodic states the strict form of the same rule
+        ("returns 0 without writing if the digest has no `day_summary`",
+        `episodic.py:541-549`).
+        """
+        return not any(self.get(key) for key in SCHEMA_KEYS)
+
+    @property
+    def names(self) -> list[str]:
+        """The `people` field's names, in order, deduplicated."""
+        out: list[str] = []
+        for row in self.people:
+            name = str(row.get("name") or "").strip()
+            if name and name not in out:
+                out.append(name)
+        return out
+
+    def note_for(self, name: str) -> str:
+        """That person's `note`, or "" -- what the people curator is handed."""
+        target = str(name or "").strip().lower()
+        for row in self.people:
+            if str(row.get("name") or "").strip().lower() == target:
+                return str(row.get("note") or "")
+        return ""
+
+    # -- writing -----------------------------------------------------------
+
+    def to_payload(self) -> dict[str, Any]:
+        """The eight keys as a plain dict: what the `state` row's `digest` is."""
+        return {key: _copy(self.get(key)) for key in SCHEMA_KEYS}
+
+    def to_state(self, *, integrated: Mapping[str, Any] | None = None,
+                 gaps: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        """The whole `state.mind.becoming` row.
+
+        `{date, generated_at, digest, integrated: {faculty: iso}}`
+        (`becoming.py:291-294,976`), plus `persona` and `gaps`, which are the
+        port's: the first says the voice ran against a placeholder, the second
+        is D1's "record the gap" made durable so the next night can read it.
+        """
+        return {
+            "version": 1,
+            "date": self.date,
+            "generated_at": self.generated_at,
+            "digest": self.to_payload(),
+            "integrated": dict(integrated or {}),
+            "gaps": dict(gaps or {}),
+            "persona": self.persona,
+        }
+
+
+# ------------------------------------------------------------------ helpers
+
+
+def _as_text(value: Any) -> str:
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, Sequence) and not isinstance(value, str | bytes):
+        return " ".join(str(item).strip() for item in value if str(item).strip())
+    return "" if value is None else str(value).strip()
+
+
+def _as_list(value: Any) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, str):
+        text = value.strip()
+        return [truncate(text, MAX_ITEM_CHARS)] if text else []
+    if isinstance(value, Mapping):
+        value = list(value.values())
+    if not isinstance(value, Sequence):
+        return [truncate(str(value), MAX_ITEM_CHARS)]
+    out: list[str] = []
+    for item in value:
+        text = _as_text(item) if not isinstance(item, Mapping) else _as_text(
+            item.get("text") or item.get("event") or ""
+        )
+        if text:
+            out.append(truncate(text, MAX_ITEM_CHARS))
+        if len(out) >= MAX_LIST_ITEMS:
+            break
+    return out
+
+
+def _as_people(value: Any) -> list[dict[str, str]]:
+    if not isinstance(value, Sequence) or isinstance(value, str | bytes):
+        return []
+    out: list[dict[str, str]] = []
+    for item in value:
+        if isinstance(item, Mapping):
+            name = _as_text(item.get("name"))
+            note = _as_text(item.get("note"))
+        else:
+            name, note = _as_text(item), ""
+        if not name:
+            continue
+        out.append({
+            "name": truncate(name, MAX_NAME_CHARS),
+            "note": truncate(note, MAX_NOTE_CHARS),
+        })
+        if len(out) >= MAX_LIST_ITEMS:
+            break
+    return out
+
+
+def _as_epoch(value: Any) -> float | None:
+    if value is None:
+        return None
+    number = as_float(value, float("nan"))
+    return None if number != number else number
+
+
+def _copy(value: Any) -> Any:
+    if isinstance(value, list):
+        return [dict(v) if isinstance(v, dict) else v for v in value]
+    return value
+
+
+__all__ = [
+    "BECOMING_STATE",
+    "FIELDS",
+    "MAX_ITEM_CHARS",
+    "MAX_LIST_ITEMS",
+    "PROMPT_RULES",
+    "SCHEMA_KEYS",
+    "Digest",
+    "Field",
+]

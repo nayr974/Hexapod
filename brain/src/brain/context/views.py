@@ -72,6 +72,38 @@ _LOG = logging.getLogger(__name__)
 SELF_FILENAME = "SELF.md"
 ROOM_FILENAME = "ROOM.md"
 
+#: The mind's own rendered views (task 18 Part B). One file per faculty whose
+#: state row is a page a person would read: the night's digest, the people, the
+#: beats, the story, the standing intentions. `docs/rules/mind-faculties.md`
+#: names four of them in RRRobot's own words -- `RITUALS.md` (s5),
+#: `STORY.md` (s6), `INTENTIONS.md` (s8) -- and `STORY.md` is in the store
+#: contract's Scope list beside `SELF.md` and `ROOM.md`. `BECOMING.md` and
+#: `PEOPLE.md` are the port's: RRRobot kept the first as `state/becoming.json`
+#: and the second as `people.py show`, and both are exactly the kind of thing
+#: the Scope rule is for -- "for a person with a text editor, for `scp`, for a
+#: diff after a night of nightly jobs".
+#:
+#: They obey the module's one rule the same way `SELF.md` does: written, never
+#: read back. The state row is the source of truth, `mind/` reads the row, and
+#: `test_nothing_reads_the_rendered_views` holds the line.
+BECOMING_FILENAME = "BECOMING.md"
+PEOPLE_FILENAME = "PEOPLE.md"
+RITUALS_FILENAME = "RITUALS.md"
+STORY_FILENAME = "STORY.md"
+INTENTIONS_FILENAME = "INTENTIONS.md"
+
+#: `(filename, state key, renderer name)` for the five. The renderer takes the
+#: row's `json` payload -- a plain dict -- so this module never imports `mind`:
+#: the brain renders what the store holds, and an engine that has not run yet
+#: renders as "no row yet" rather than as an import error.
+MIND_VIEWS: tuple[tuple[str, str, str], ...] = (
+    (BECOMING_FILENAME, "mind.becoming", "becoming"),
+    (PEOPLE_FILENAME, "mind.people", "people"),
+    (RITUALS_FILENAME, "mind.rituals", "rituals"),
+    (STORY_FILENAME, "mind.episodic", "story"),
+    (INTENTIONS_FILENAME, "mind.intentions", "intentions"),
+)
+
 #: The tables whose writes can change either file. `register` scopes the hook
 #: to these, so a `turns` append -- the hottest write on the box -- does not
 #: re-render two markdown files on the turn's own critical path.
@@ -186,6 +218,249 @@ def render_self_view(state: Mapping[str, Any], *, now: float) -> str:
     return "\n".join(out)
 
 
+# -- the mind's views (task 18 Part B) --------------------------------------
+
+
+def _head(title: str, now: float) -> list[str]:
+    stamp = _dt.datetime.fromtimestamp(now, _dt.UTC).isoformat(timespec="milliseconds")
+    return [BANNER, "", f"# {title}", "", f"Rendered {stamp}.", ""]
+
+
+def _empty(title: str, key: str, now: float) -> str:
+    return "\n".join([*_head(title, now),
+                      f"No `state.{key}` row has been written yet.", ""])
+
+
+def render_becoming_view(row: Mapping[str, Any] | None, *, now: float) -> str:
+    """`BECOMING.md`: the night's digest, field by field, and what consumed it.
+
+    The eight fields are `docs/rules/mind-faculties.md` s4.3's schema; the
+    `integrated` map is s4.4's stamp ("a LIVE integrator returning 0 writes
+    `integrated[name] = iso()`"), and `gaps` is the pool's "run with what
+    exists and record the gap". A person reading this after a night wants
+    three things in order: what the robot decided the day was, which faculties
+    consumed it, and which did not and why. That is the order below.
+    """
+    if not isinstance(row, Mapping) or not row:
+        return _empty("Becoming", "mind.becoming", now)
+    out = _head("Becoming", now)
+    out += [f"- target date: `{row.get('date')}`",
+            f"- generated at: `{row.get('generated_at')}`"]
+    if row.get("persona"):
+        out.append(f"- persona: {row['persona']}")
+    out.append("")
+    digest = row.get("digest") if isinstance(row.get("digest"), Mapping) else {}
+    out += ["## The digest", ""]
+    if not digest:
+        out.append("None written.")
+    for key in ("day_summary", "emotional_texture"):
+        if digest.get(key):
+            out.append(f"**{key}**: {digest[key]}")
+            out.append("")
+    for key in ("events", "themes", "reactions", "questions", "intentions"):
+        values = digest.get(key)
+        if values:
+            out += [f"**{key}**:", *(f"- {v}" for v in values), ""]
+    if digest.get("people"):
+        out += ["**people**:",
+                *(f"- {p.get('name')}: {p.get('note')}" for p in digest["people"]
+                  if isinstance(p, Mapping)), ""]
+    out += ["## Integrated", ""]
+    integrated = row.get("integrated") if isinstance(row.get("integrated"), Mapping) else {}
+    out += [f"- {name}: {at}" for name, at in sorted(integrated.items())] or ["None yet."]
+    gaps = row.get("gaps") if isinstance(row.get("gaps"), Mapping) else {}
+    out += ["", "## Gaps", ""]
+    out += [f"- {name}: {why}" for name, why in sorted(gaps.items())] or ["None."]
+    out.append("")
+    return "\n".join(out)
+
+
+def render_people_view(row: Mapping[str, Any] | None, *, now: float) -> str:
+    """`PEOPLE.md`: the L1 card per person, and the L2 facts under it.
+
+    L3 -- the archive -- is deliberately absent: "never auto-surfaced"
+    (`docs/rules/mind-faculties.md` s7). The file is an export of the tiers,
+    and exporting the tier the rules say is never surfaced would defeat it.
+    """
+    if not isinstance(row, Mapping) or not row:
+        return _empty("People", "mind.people", now)
+    people = row.get("people") if isinstance(row.get("people"), Mapping) else {}
+    out = _head("People", now)
+    if not people:
+        out += ["Nobody is enrolled.", ""]
+    for key, person in sorted(people.items()):
+        if not isinstance(person, Mapping):
+            continue
+        out += [
+            f"## {person.get('display') or key}",
+            "",
+            f"- status: {person.get('status')} · familiarity"
+            f" {person.get('familiarity')} · warmth {person.get('warmth')}",
+            f"- first met {person.get('first_met')}, last seen"
+            f" {person.get('last_seen')}, cadence {person.get('cadence_days')} d",
+        ]
+        if person.get("summary"):
+            out.append(f"- {person['summary']}")
+        facts = person.get("facts") or ()
+        out += ["", "Facts:", *(f"- ({f.get('kind')}/{f.get('provenance')})"
+                                f" {f.get('text')} [{f.get('salience')}]"
+                                for f in facts if isinstance(f, Mapping))] if facts else []
+        out.append("")
+    out += ["## Forgotten", "",
+            ", ".join(str(n) for n in (row.get("forgotten") or ())) or "None.", ""]
+    return "\n".join(out)
+
+
+def render_rituals_view(row: Mapping[str, Any] | None, *, now: float) -> str:
+    """`RITUALS.md`: the beats by status, their evidence, and the last log rows.
+
+    `rituals.py:831-843` rendered the same file. Evidence is what makes the
+    lifecycle legible -- a beat is confirmed on three occasions over three
+    days and fades on seven skips -- so the counts are printed rather than the
+    verdicts alone.
+    """
+    if not isinstance(row, Mapping) or not row:
+        return _empty("Rituals", "mind.rituals", now)
+    out = _head("Rituals", now)
+    rituals = [r for r in (row.get("rituals") or ()) if isinstance(r, Mapping)]
+    for status in ("confirmed", "candidate", "faded", "retired"):
+        rows = [r for r in rituals if r.get("status") == status]
+        out += [f"## {status.title()} ({len(rows)})", ""]
+        if not rows:
+            out += ["None.", ""]
+        for ritual in rows:
+            trigger = ritual.get("trigger") or {}
+            out += [
+                f"### {ritual.get('title')} (`{ritual.get('id')}`)",
+                "",
+                f"- trigger: {trigger.get('kind')} · person"
+                f" {trigger.get('person')} · window"
+                f" {trigger.get('window_start')}-{trigger.get('window_end')}"
+                f" · min absence {trigger.get('min_absence_hours')} h",
+                f"- priority {ritual.get('priority')} · warmth {ritual.get('warmth')}"
+                f" · origin {ritual.get('origin')}",
+                f"- occasions {len(ritual.get('occasions') or ())} · honour days"
+                f" {len(ritual.get('honor_days') or ())} · skips"
+                f" {ritual.get('skip_recent')}",
+                f"- confirmed {ritual.get('confirmed_at')} · demoted"
+                f" {ritual.get('last_demoted_at')} · relational"
+                f" {ritual.get('relational_confirmed_at')}",
+                "",
+            ]
+    out += ["## Log (most recent last)", ""]
+    log_rows = [r for r in (row.get("log") or ()) if isinstance(r, Mapping)]
+    out += [f"- {r.get('event')} `{r.get('id')}` {r.get('person') or ''}"
+            f" {('“' + str(r.get('said')) + '”') if r.get('said') else ''}"
+            for r in log_rows] or ["None."]
+    out.append("")
+    return "\n".join(out)
+
+
+def render_story_view(row: Mapping[str, Any] | None, *, now: float,
+                      archive: Mapping[str, Any] | None = None) -> str:
+    """`STORY.md`: lately, the live threads, the last fourteen days, the chapters.
+
+    `docs/rules/mind-faculties.md` s6 (`episodic.py:48,478-508`) fixes the
+    contents and the star: "last 14 days (⭐ at ≥0.7 or pinned), last 8
+    chapters". The selection rule lives in `mind/episodic.story_view`; this is
+    the formatter, and it re-derives the same numbers from the row so the
+    brain still renders a story with `mind` uninstalled.
+    """
+    if not isinstance(row, Mapping) or not row:
+        return _empty("Story", "mind.episodic", now)
+    archive = archive if isinstance(archive, Mapping) else {}
+    out = _head("Story", now)
+    if row.get("lately_line"):
+        out += [f"*{row['lately_line']}*", ""]
+    if row.get("lately"):
+        out += [str(row["lately"]), ""]
+    threads = [t for t in (row.get("threads") or {}).values()
+               if isinstance(t, Mapping) and t.get("status") in ("open", "developing")]
+    threads.sort(key=lambda t: -float(t.get("salience") or 0.0))
+    out += ["## Threads", ""]
+    out += [f"- **{t.get('title')}** (`{t.get('id')}`, {t.get('kind')},"
+            f" {t.get('status')}, salience {t.get('salience')}, heat"
+            f" {t.get('heat')}): {t.get('summary')}" for t in threads] or ["None."]
+    out += ["", "## The last days", ""]
+    days = sorted((e for e in (row.get("episodes") or ()) if isinstance(e, Mapping)),
+                  key=lambda e: str(e.get("date")))[-14:]
+    for day in days:
+        star = "⭐ " if float(day.get("salience") or 0.0) >= 0.7 or day.get("pinned") else ""
+        out.append(f"### {star}{day.get('date')} ({day.get('salience')})")
+        out += ["", str(day.get("summary") or ""), ""]
+        out += [f"- {b}" for b in (day.get("beats") or ())]
+        if day.get("who"):
+            out.append(f"- who: {', '.join(str(w) for w in day['who'])}")
+        out.append("")
+    if not days:
+        out += ["None.", ""]
+    out += ["## Chapters", ""]
+    chapters = [c for c in (archive.get("chapters") or ()) if isinstance(c, Mapping)][-8:]
+    out += [f"- **{c.get('title')}** ({c.get('week') or c.get('month')},"
+            f" {c.get('from')}..{c.get('to')}): {c.get('summary')}"
+            for c in chapters] or ["None."]
+    out.append("")
+    return "\n".join(out)
+
+
+def render_intentions_view(row: Mapping[str, Any] | None, *, now: float,
+                           durable: Mapping[str, Any] | None = None) -> str:
+    """`INTENTIONS.md`: the robot's own "when X, do Y", and the durable ledger.
+
+    Both, in one file and under two headings, because the whole difficulty
+    with these two ledgers is that they share a word (`docs/rules/
+    mind-faculties.md` s8, and migration 0007's and 0008's headers). Seeing
+    them side by side is the point: the first is what the robot will do, the
+    second is what somebody else said they would.
+    """
+    if not isinstance(row, Mapping) or not row:
+        row = {}
+    durable = durable if isinstance(durable, Mapping) else {}
+    if not row and not durable:
+        return _empty("Intentions", "mind.intentions", now)
+    out = _head("Intentions", now)
+    out += ["## Mine (when X, do Y)", ""]
+    rows = [r for r in (row.get("intentions") or ()) if isinstance(r, Mapping)]
+    for status in ("open", "fired", "expired", "cancelled"):
+        chosen = [r for r in rows if r.get("status") == status]
+        if not chosen:
+            continue
+        out += [f"### {status} ({len(chosen)})", ""]
+        for entry in chosen:
+            trigger = entry.get("trigger") or {}
+            out.append(
+                f"- `{entry.get('id')}` {entry.get('do')} — on"
+                f" {', '.join(str(c) for c in (trigger.get('classes') or ())) or 'any'}"
+                f" / {', '.join(str(v) for v in (trigger.get('verbs') or ())) or 'any'}"
+                f" · {entry.get('fire_mode')} · {entry.get('origin')}"
+                f" · fired {entry.get('fired_count')}×"
+                + (f" · quote verified: {entry.get('speaker_verified')}"
+                   if entry.get("quote") else "")
+            )
+        out.append("")
+    if not rows:
+        out += ["None.", ""]
+    out += ["## Theirs (the durable intent ledger)", ""]
+    durable_rows = [r for r in (durable.get("intents") or ()) if isinstance(r, Mapping)]
+    out += [f"- [{r.get('status')}] {r.get('speaker')}: {r.get('intent') or r.get('text')}"
+            f" ({r.get('when_hint')}, {r.get('date')})"
+            + (" · due" if r.get("due") else "")
+            for r in durable_rows] or ["None."]
+    out.append("")
+    return "\n".join(out)
+
+
+#: `render_all` dispatches through this, so adding a view is one tuple in
+#: `MIND_VIEWS` and one function here.
+_MIND_RENDERERS: dict[str, Callable[..., str]] = {
+    "becoming": render_becoming_view,
+    "people": render_people_view,
+    "rituals": render_rituals_view,
+    "story": render_story_view,
+    "intentions": render_intentions_view,
+}
+
+
 @dataclasses.dataclass
 class RenderedViews:
     """Writes `SELF.md` and `ROOM.md` from the same rows the blocks use.
@@ -251,16 +526,45 @@ class RenderedViews:
             self.log.exception("views: render failed after a write to %s", table)
 
     def render_all(self, *, now: float | None = None) -> dict[str, pathlib.Path]:
-        """Write both files. Returns the paths, for the log and the tests."""
+        """Write every file. Returns the paths, for the log and the tests."""
         stamp = self.clock() if now is None else now
         _atomic_write(self.room_path,
                       render_room_view(self._state("room_now"),
                                        self._entities(), now=stamp))
         _atomic_write(self.self_path,
                       render_self_view(self._self_rows(), now=stamp))
+        written = {SELF_FILENAME: self.self_path, ROOM_FILENAME: self.room_path}
+        written.update(self._render_mind(stamp))
         self.renders += 1
         self._last = stamp
-        return {SELF_FILENAME: self.self_path, ROOM_FILENAME: self.room_path}
+        return written
+
+    def _render_mind(self, stamp: float) -> dict[str, pathlib.Path]:
+        """The five `mind.*` views (task 18 Part B).
+
+        Each is written even when its row is absent -- the file then says which
+        row has not been written yet, which is the same service `SELF.md`'s
+        `_unset_` performs and the reason a person opens it after a night that
+        did not run. A renderer that raises costs its own file and not the
+        other four: contract rule 4 is per view, not per hook.
+        """
+        out: dict[str, pathlib.Path] = {}
+        extra = {
+            "story": {"archive": self._state("mind.episodic_archive")},
+            "intentions": {"durable": self._state("mind.route_intents_durable")},
+        }
+        for filename, key, name in MIND_VIEWS:
+            path = self.directory / filename
+            try:
+                text = _MIND_RENDERERS[name](self._state(key), now=stamp,
+                                             **extra.get(name, {}))
+                _atomic_write(path, text)
+            except Exception:  # noqa: BLE001 - contract rule 4, per view
+                self.failures += 1
+                self.log.exception("views: %s could not be rendered", filename)
+                continue
+            out[filename] = path
+        return out
 
     # -- reads -------------------------------------------------------------
     def _self_rows(self) -> dict[str, Any]:

@@ -111,6 +111,17 @@ CREATE INDEX IF NOT EXISTS tool_calls_run ON tool_calls (run_id);
 -- robot on/off intent, which is a `soma` row) and `route` (the inner-voice
 -- route's per-tick decision). `docs/rules/mind-affect.md` rules 122-125,
 -- 157-158, 145-147 and 126-143 are what each replaces.
+-- Migration 0008 (task 18 Part B) added ten more, the nightly and reflective
+-- faculties': `rituals` (the beat log -- claimed, honored, silent, reverted,
+-- reconciled -- and every lifecycle transition), `episodic` (one row per
+-- night's episode and per L2/L3 transition), `people` (the curator's
+-- per-person outcome and the fact archive events), `intentions` (the robot's
+-- OWN "when X, do Y" ledger -- never `intent`, which is the *spoken* intent
+-- ledger's binds), `predict` (the forecast ring and the consume log) and the
+-- five reflective faculties `loom`, `reverie`, `replay`, `preoccupation` and
+-- `belief` (task 18 Part C), one value each because `source` is the column
+-- recall and the console filter on. `docs/rules/mind-faculties.md` sections 5
+-- to 10 are what each replaces.
 CREATE TABLE IF NOT EXISTS ledger (
     id     INTEGER PRIMARY KEY,
     ts     TEXT NOT NULL,
@@ -118,7 +129,9 @@ CREATE TABLE IF NOT EXISTS ledger (
     source TEXT NOT NULL CHECK (source IN (
                'model_gateway', 'scheduler', 'perception', 'gateway', 'integration',
                'memory', 'mood', 'soma', 'appraiser', 'becoming', 'console',
-               'taste', 'rhythm', 'intent', 'route')),
+               'taste', 'rhythm', 'intent', 'route',
+               'rituals', 'episodic', 'people', 'intentions', 'predict',
+               'loom', 'reverie', 'replay', 'preoccupation', 'belief')),
     json   TEXT NOT NULL
 );
 

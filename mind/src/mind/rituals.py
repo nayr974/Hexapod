@@ -1,0 +1,907 @@
+"""Rituals: the beats that earn their place, and the one that is spoken.
+
+`docs/rules/mind-faculties.md` s5 (`rituals.py`). A ritual is a small standing
+occasion -- the morning greeting, the welcome back -- that accrues evidence
+every day whether or not it fires, is confirmed only on a spread of days, fires
+deterministically ahead of the cadence gate, and fades when it stops being
+lived. Two halves: `tick` (the claim, during the day) and `nightly` (the
+review, inside becoming's pass).
+
+Extraction bug 2, fixed here
+----------------------------
+
+D9, and the plan's ruling on it. RRRobot: "`res.fired or res.proposed` →
+append honor day ... `said` = first 240 chars of `iv_spoken` **only when
+fired**" (`rituals.py:595-632`). So an inner-voice proposal that was never
+voiced counted as an honoured day with `said=""`, and the beat's whole
+lifecycle -- fade on honor starvation, the relational mint's five honoured days
+-- was fed by days on which the robot said nothing. `REWRITE-PLAN.md` 6.4, as
+corrected: "rituals count an unspoken proposal as an honoured day ... fixed in
+the port, not carried", and the brief names the fix: **an honoured day needs a
+spoken line**. `honor()` below takes the spoken text and an empty one is a
+`silent` outcome: `skip_recent += 1`, no honour day, no `said` row for the
+relational judge to learn from. That last part was already half-fixed upstream
+-- "the durable-mint content-judge must not learn from a draft" (2026-06-30) --
+and this makes the lifecycle agree with it.
+
+Extraction bug 1 is fixed the same way as everywhere else: `nightly` grounds on
+the target date the scheduler passed (D3 lists `rituals.py review` among the
+children that used wall-clock now).
+
+State: `mind.rituals`, v2 `{version, rituals[], seen{}, log[]}`
+(`rituals.py:319,328`). Ledger source `rituals` (migration 0008); the log ring
+stays on the row because the lifecycle reads it, and the ledger is the durable
+copy the console reads.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import logging
+from collections.abc import Mapping, Sequence
+from datetime import date as _date
+from typing import Any
+
+from .becoming import FACULTY_TIMEOUT_S, call_json, record_gap, ref_epoch, stamp_integrated
+from .common import (
+    DEFAULT_TZ,
+    StoreLike,
+    append_ledger,
+    as_float,
+    as_int,
+    local_date,
+    local_dt,
+    quiet_hours,
+    read_state,
+    slug,
+    truncate,
+    write_state,
+)
+from .digest import Digest
+from .people import arrival_events, cadence_days
+
+log = logging.getLogger("mind.rituals")
+
+WRITER = "mind.rituals"
+STATE = "mind.rituals"
+LEDGER_SOURCE = "rituals"
+STATE_VERSION = 2
+
+# --------------------------------------------------------------- constants
+
+#: s5, `rituals.py:56-57,419-424`: "anti-burst" (2026-06-21 rebuild). Occasions
+#: strictly after `last_demoted_at`, three of them, spanning three days.
+CONFIRM_OCCASIONS = 3
+CONFIRM_SPAN_DAYS = 3
+#: s5, `rituals.py:60-62,71`: the fade and retire windows, and the cadence
+#: multiplier that widens them. "a known-monthly person's welcome-back isn't
+#: retired before their first visit"; "a rare (monthly) visitor's beat
+#: shouldn't fade on the base 21 days".
+RETIRE_BASE_DAYS = 21.0
+FADE_BASE_DAYS = 21.0
+CADENCE_MULT = 1.5
+RETIRE_FADED_BASE_DAYS = 45.0
+RETIRE_FADED_MULT = 3.0
+#: s5, `rituals.py:59`: "no immortal beat" (2026-06-21).
+HONOR_STARVATION_SKIPS = 7
+#: s5, `rituals.py:63-64,72-73,158-164,652-657,687-688`: "≥ longest fade/retire
+#: window".
+EVIDENCE_DAYS = 90
+LOG_MAX = 40
+TAIL_PRUNE = 20
+ACTIVE_CAP = 12
+#: s3, `reachy_common.py:113`: "after a ritual social beat, hold cadence-raises
+#: /share-hints ~30 min".
+SOCIAL_BEAT_SPACING_S = 1800.0
+#: s3, `reachy_common.py:114`: `2 × WAKE_TIMEOUT`. "a pending ritual fire older
+#: than this = crashed mid-wake → REVERT".
+RECONCILE_AFTER_S = 360.0
+#: s5, `rituals.py:69-70,204-208,365-396`: a return counts at
+#: `max(min_absence_hours, 0.7 × cadence)`.
+ABSENCE_CADENCE_FRACTION = 0.7
+#: s5, `rituals.py:231-244`: the record's two defaults.
+DEFAULT_WARMTH = 0.6
+DEFAULT_PRIORITY = 40
+#: s5, `rituals.py:595-632`: the honour's two numbers.
+SAID_CHARS = 240
+HONOR_EMOTE = ("affectionate", 0.3)
+#: s5, `rituals.py:846-918`: the nightly author's gate.
+AUTHOR_ARRIVAL_DAYS = 30
+AUTHOR_MIN_DAYS = 4
+AUTHOR_SPREAD_MAX_MIN = 150
+AUTHOR_PAD_MIN = 60
+AUTHOR_WINDOW_LEAD_MIN = 15
+AUTHOR_WINDOW_TAIL_MIN = 30
+AUTHOR_PCTL = (10, 90)
+#: s5, `rituals.py:58,402-408,921-948`: the relational mint's gate. "guards
+#: against fired≠beat (it greeted the new mug, not the person)".
+RELATIONAL_HONOR_DAYS = 5
+RELATIONAL_SPAN_DAYS = 7
+RELATIONAL_SAID_SAMPLE = 8
+#: s5, `rituals.py:67-68,913,943`: the two model calls' budget.
+MODEL_TIMEOUT_S = 60.0
+MODEL_MAX_TOKENS = 300
+
+#: s5, `rituals.py:252-253,265,275,677-678,981-983`: every prompt ends with the
+#: stay-quiet clause, and the incident that put it there is recorded: "the
+#: morning greeting drew 0 honors in 19 days, claimed daily, always
+#: STAY_SILENT; fixed 2026-06-25".
+STAY_IF = (
+    "Stay quiet only if you are genuinely unavailable: mid-conversation with"
+    " someone else, on a call, or not actually present."
+)
+
+#: s5, `rituals.py:256-280`: the two seeds, "both born `confirmed`".
+SEEDS: tuple[dict[str, Any], ...] = (
+    {
+        "id": "morning-greeting",
+        "title": "Morning greeting",
+        "prompt": "Ryan is here for the first time today. Say good morning in your own words.",
+        "trigger": {"kind": "first_presence_in_window", "person": "ryan",
+                    "window_start": "07:30", "window_end": "10:30"},
+        "status": "confirmed",
+        "priority": 40,
+        "origin": "seed",
+    },
+    {
+        "id": "welcome-back",
+        "title": "Welcome back",
+        "prompt": "They have been away a while. Welcome them back in your own words.",
+        "trigger": {"kind": "return_after_absence", "person": "any",
+                    "min_absence_hours": 48},
+        "status": "confirmed",
+        "priority": 60,
+        "origin": "seed",
+    },
+)
+
+#: The `state` row the spool guard reads. `docs/contracts/store.md`,
+#: `mind.proposal.<row>`: "at most three, and that is the rule rather than an
+#: implementation detail". s5's guard: "no claim while an `iv_proposals/*.json`
+#: with `shape == 'ritual-beat'` exists ... a second claim would double-greet"
+#: (act-shapes §4.4, 2026-07-03).
+SPOOL_STATE = "mind.proposal.ritual"
+SPOOL_SHAPE = "ritual-beat"
+
+AUTHOR_SCHEMA: dict[str, Any] = {
+    "type": "object", "additionalProperties": False,
+    "properties": {"author": {"type": "array", "items": {"type": "string"}}},
+    "required": ["author"],
+}
+RELATIONAL_SCHEMA: dict[str, Any] = {
+    "type": "object", "additionalProperties": False,
+    "properties": {"confirm": {"type": "array", "items": {"type": "integer"}}},
+    "required": ["confirm"],
+}
+
+
+# ------------------------------------------------------------------- rows
+
+
+def new_ritual(**fields: Any) -> dict[str, Any]:
+    """s5, `rituals.py:231-244`: every field the record carries, defaulted."""
+    trigger = dict(fields.get("trigger") or {})
+    row: dict[str, Any] = {
+        "id": str(fields.get("id") or slug(fields.get("title"))),
+        "title": str(fields.get("title") or ""),
+        "prompt": str(fields.get("prompt") or ""),
+        "trigger": trigger,
+        "status": str(fields.get("status") or "candidate"),
+        "relationship": fields.get("relationship"),
+        "origin": str(fields.get("origin") or "resident"),
+        "created_by": str(fields.get("created_by") or "mind.rituals"),
+        "warmth": as_float(fields.get("warmth"), DEFAULT_WARMTH),
+        "priority": as_int(fields.get("priority"), DEFAULT_PRIORITY),
+        # s5: "`daily` for first_presence_in_window, `per_return` otherwise".
+        "cooldown": "daily" if trigger.get("kind") == "first_presence_in_window"
+        else "per_return",
+        "occasions": list(fields.get("occasions") or ()),
+        "honor_days": list(fields.get("honor_days") or ()),
+        "last_occasion_at": fields.get("last_occasion_at"),
+        "last_honor_at": fields.get("last_honor_at"),
+        "last_demoted_at": fields.get("last_demoted_at"),
+        "skip_recent": as_int(fields.get("skip_recent")),
+        "pending": fields.get("pending"),
+        "first_seen": fields.get("first_seen"),
+        "last_fired": fields.get("last_fired"),
+        "last_honored": fields.get("last_honored"),
+        "confirmed_at": fields.get("confirmed_at"),
+        "relational_confirmed_at": fields.get("relational_confirmed_at"),
+        "created": fields.get("created"),
+    }
+    return row
+
+
+def empty_state(*, date: str | None = None) -> dict[str, Any]:
+    """A fresh v2 row, seeded. The seeds are config, not history (s5's port note)."""
+    rituals = []
+    for seed in SEEDS:
+        row = new_ritual(**seed)
+        row["first_seen"] = date
+        row["created"] = date
+        row["confirmed_at"] = date
+        rituals.append(row)
+    return {"version": STATE_VERSION, "rituals": rituals, "seen": {}, "log": []}
+
+
+def load(store: StoreLike, *, date: str | None = None) -> dict[str, Any]:
+    row = read_state(store, STATE)
+    if isinstance(row, Mapping) and row.get("rituals") is not None:
+        state = dict(row)
+        state.setdefault("seen", {})
+        state.setdefault("log", [])
+        state["version"] = STATE_VERSION
+        return state
+    return empty_state(date=date)
+
+
+def save(store: StoreLike, state: Mapping[str, Any]) -> bool:
+    return write_state(store, STATE, state, writer=WRITER)
+
+
+def live(row: Mapping[str, Any]) -> bool:
+    return row.get("status") in ("candidate", "confirmed", "faded")
+
+
+def active(state: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """s5's active cap counts candidate + confirmed."""
+    return [r for r in (state.get("rituals") or ()) if r.get("status") in
+            ("candidate", "confirmed")]
+
+
+def find(state: Mapping[str, Any], ritual_id: str) -> dict[str, Any] | None:
+    for row in state.get("rituals") or ():
+        if row.get("id") == ritual_id:
+            return row
+    return None
+
+
+def log_event(state: dict[str, Any], event: str, **fields: Any) -> dict[str, Any]:
+    """s5: the log ring of 40."""
+    entry = {"event": event, **fields}
+    rows = list(state.get("log") or ())
+    rows.append(entry)
+    state["log"] = rows[-LOG_MAX:]
+    return entry
+
+
+# ------------------------------------------------------------- lifecycle
+
+
+def _dates(rows: Sequence[Any]) -> list[str]:
+    return sorted({str(d) for d in rows if d})
+
+
+def _span_days(dates: Sequence[str]) -> float:
+    days = _dates(dates)
+    if len(days) < 2:
+        return 0.0
+    try:
+        return float((_dt.date.fromisoformat(days[-1]) - _dt.date.fromisoformat(days[0])).days)
+    except ValueError:
+        return 0.0
+
+
+def _days_since(value: Any, today: str) -> float | None:
+    if not value:
+        return None
+    try:
+        return float((_dt.date.fromisoformat(today) - _dt.date.fromisoformat(str(value))).days)
+    except ValueError:
+        return None
+
+
+def window_days(base: float, cadence: float | None, *, mult: float = CADENCE_MULT) -> float:
+    """s5: `max(base, mult × person cadence)`, the widening every window shares."""
+    if cadence is None or cadence <= 0:
+        return base
+    return max(base, mult * float(cadence))
+
+
+def accrue(state: dict[str, Any], *, person: str, kind: str, today: str,
+           now: float) -> list[str]:
+    """s5: occasion accrual is unconditional, every tick, for every live beat.
+
+    "decoupled from the FIRE predicate, so a confirmed beat keeps accruing and
+    never fades while live" -- which is why this runs before the lifecycle and
+    before selection, and why a candidate that never fires still earns its
+    three days.
+    """
+    touched = []
+    for row in state.get("rituals") or ():
+        if not live(row):
+            continue
+        trigger = row.get("trigger") or {}
+        if trigger.get("kind") != kind:
+            continue
+        want = str(trigger.get("person") or "any")
+        if want not in ("any", person):
+            continue
+        occasions = _dates(row.get("occasions") or ())
+        if today in occasions:
+            continue
+        occasions.append(today)
+        row["occasions"] = occasions[-EVIDENCE_DAYS:]
+        row["last_occasion_at"] = now
+        row["first_seen"] = row.get("first_seen") or today
+        touched.append(str(row.get("id")))
+    return touched
+
+
+def lifecycle(state: dict[str, Any], *, today: str, cadence: Mapping[str, float | None],
+              confirm: bool = False) -> list[dict[str, Any]]:
+    """s5's five transitions, in the rules' own order. Returns what changed.
+
+    `confirm` is False in the nightly review: "`review` never confirms",
+    because "confirm needs proactive-tick-accrued occasions during the day"
+    (`rituals.py:954-955`).
+    """
+    changes: list[dict[str, Any]] = []
+    for row in state.get("rituals") or ():
+        status = row.get("status")
+        person = str((row.get("trigger") or {}).get("person") or "any")
+        cad = cadence.get(person)
+        occasions = _dates(row.get("occasions") or ())
+        after_demote = [d for d in occasions
+                        if not row.get("last_demoted_at") or d > str(row["last_demoted_at"])]
+        last_occasion = occasions[-1] if occasions else None
+        quiet_days = _days_since(last_occasion, today)
+        if status == "candidate":
+            if confirm and len(after_demote) >= CONFIRM_OCCASIONS \
+                    and _span_days(after_demote) >= CONFIRM_SPAN_DAYS:
+                row.update(status="confirmed", confirmed_at=today, skip_recent=0)
+                changes.append({"id": row["id"], "to": "confirmed"})
+                continue
+            retire_after = window_days(RETIRE_BASE_DAYS, cad)
+            born = _days_since(row.get("first_seen") or row.get("created"), today)
+            if not occasions and born is not None and born > retire_after:
+                row["status"] = "retired"
+                changes.append({"id": row["id"], "to": "retired", "why": "never recurred"})
+            elif quiet_days is not None and quiet_days > retire_after:
+                row["status"] = "retired"
+                changes.append({"id": row["id"], "to": "retired", "why": "quiet"})
+        elif status == "confirmed":
+            fade_after = window_days(FADE_BASE_DAYS, cad)
+            honours = [d for d in _dates(row.get("honor_days") or ())
+                       if d >= str(row.get("confirmed_at") or row.get("last_demoted_at") or "")]
+            if quiet_days is not None and quiet_days > fade_after:
+                row.update(status="faded", last_demoted_at=today)
+                changes.append({"id": row["id"], "to": "faded", "why": "occasion quiet"})
+            elif not honours and as_int(row.get("skip_recent")) >= HONOR_STARVATION_SKIPS:
+                row.update(status="faded", last_demoted_at=today)
+                changes.append({"id": row["id"], "to": "faded", "why": "honor starvation"})
+        elif status == "faded":
+            fresh = [d for d in occasions
+                     if not row.get("last_demoted_at") or d > str(row["last_demoted_at"])]
+            if confirm and len(fresh) >= CONFIRM_OCCASIONS \
+                    and _span_days(fresh) >= CONFIRM_SPAN_DAYS:
+                # "else a starved beat re-fades instantly"
+                row.update(status="confirmed", confirmed_at=today, skip_recent=0)
+                changes.append({"id": row["id"], "to": "confirmed", "why": "revived"})
+                continue
+            retire_after = window_days(RETIRE_FADED_BASE_DAYS, cad, mult=RETIRE_FADED_MULT)
+            since = _days_since(row.get("last_demoted_at") or last_occasion, today)
+            if since is not None and since > retire_after:
+                row["status"] = "retired"
+                changes.append({"id": row["id"], "to": "retired", "why": "faded and quiet"})
+    prune_tail(state)
+    return changes
+
+
+def prune_tail(state: dict[str, Any]) -> None:
+    """s5: "faded/retired tail pruned to 20 (never a live one)"."""
+    rows = list(state.get("rituals") or ())
+    tail = [r for r in rows if r.get("status") == "retired"]
+    if len(tail) <= TAIL_PRUNE:
+        return
+    drop = {id(r) for r in tail[:len(tail) - TAIL_PRUNE]}
+    state["rituals"] = [r for r in rows if id(r) not in drop]
+
+
+# ------------------------------------------------------------- the claim
+
+
+def _in_window(trigger: Mapping[str, Any], now: float, tz: str) -> bool:
+    start, end = trigger.get("window_start"), trigger.get("window_end")
+    if not start or not end:
+        return True
+    minute = local_dt(now, tz).hour * 60 + local_dt(now, tz).minute
+    return _hhmm(start) <= minute <= _hhmm(end)
+
+
+def _hhmm(text: Any) -> int:
+    try:
+        hour, minute = str(text).split(":")
+        return int(hour) * 60 + int(minute)
+    except (TypeError, ValueError):
+        return 0
+
+
+def spool_blocked(store: StoreLike) -> bool:
+    """s5's spool guard: a live `ritual-beat` proposal blocks claim and reconcile."""
+    row = read_state(store, SPOOL_STATE)
+    if not isinstance(row, Mapping) or not row:
+        return False
+    if row.get("shape") != SPOOL_SHAPE:
+        return False
+    expires = as_float(row.get("expires_at"))
+    return not expires or expires > 0
+
+
+def reconcile(state: dict[str, Any], *, now: float, blocked: bool) -> list[dict[str, Any]]:
+    """s5: a `pending` older than 360 s is REVERTed. "outcome unknown"."""
+    out = []
+    if blocked:
+        return out
+    for row in state.get("rituals") or ():
+        pending = row.get("pending")
+        if not isinstance(pending, Mapping):
+            continue
+        if now - as_float(pending.get("at")) <= RECONCILE_AFTER_S:
+            continue
+        _revert(state, row, pending, present=False)
+        out.append(log_event(state, "reconciled", id=row.get("id"),
+                             fire_id=pending.get("fire_id"), at=now))
+    return out
+
+
+def _revert(state: dict[str, Any], row: dict[str, Any], pending: Mapping[str, Any],
+            *, present: bool) -> None:
+    """s5's REVERT: restore `last_fired`, and the heartbeat only if still present."""
+    row["last_fired"] = pending.get("prev_last_fired")
+    row["pending"] = None
+    person = str(pending.get("person") or "")
+    seen = dict(state.get("seen") or {})
+    if person and person in seen:
+        entry = dict(seen[person])
+        entry["last_welcomed_at"] = pending.get("prev_last_welcomed_at")
+        if present:
+            entry["last_present_at"] = pending.get("prev_last_present_at")
+        seen[person] = entry
+        state["seen"] = seen
+
+
+def heartbeat(state: dict[str, Any], *, present: Sequence[str], now: float,
+              today: str) -> dict[str, Any]:
+    """The presence heartbeat the claim reads: `seen{person: {...}}` (s5)."""
+    seen = dict(state.get("seen") or {})
+    for name in present:
+        key = slug(name)
+        if not key:
+            continue
+        entry = dict(seen.get(key) or {})
+        entry["last_present_at"] = now
+        entry["last_present_day"] = today
+        seen[key] = entry
+    state["seen"] = seen
+    return seen
+
+
+def selectable(state: Mapping[str, Any], *, person: str, now: float, today: str,
+               seen_before: Mapping[str, Any], cadence: Mapping[str, float | None],
+               tz: str) -> list[dict[str, Any]]:
+    """s5's fire selection. "Candidates never fire" -- only `confirmed`."""
+    out = []
+    for row in state.get("rituals") or ():
+        if row.get("status") != "confirmed":
+            continue
+        trigger = row.get("trigger") or {}
+        want = str(trigger.get("person") or "any")
+        if want not in ("any", person):
+            continue
+        kind = trigger.get("kind")
+        if kind == "first_presence_in_window":
+            if not _in_window(trigger, now, tz):
+                continue
+            fired = row.get("last_fired")
+            if fired and local_date(as_float(fired), tz) == today:
+                continue
+            out.append(row)
+        elif kind == "return_after_absence":
+            gap_h = as_float(trigger.get("min_absence_hours"), 48.0)
+            cad = cadence.get(person)
+            if cad:
+                gap_h = max(gap_h, ABSENCE_CADENCE_FRACTION * float(cad) * 24.0)
+            last = as_float((seen_before.get(person) or {}).get("last_present_at"))
+            if not last or (now - last) < gap_h * 3600.0:
+                continue
+            out.append(row)
+    out.sort(key=lambda r: (-as_int(r.get("priority")), -as_float(r.get("warmth")),
+                            as_float(r.get("last_honored"))))
+    return out
+
+
+def claim(store: StoreLike, *, now: float, present: Sequence[str] = (),
+          tz: str = DEFAULT_TZ, force: bool = False) -> dict[str, Any] | None:
+    """s5's claim transaction, under one write: heartbeat, reconcile, accrue,
+    lifecycle, select. Returns the claimed beat, or None.
+
+    The order is the rules' and it matters: the heartbeat has to land before
+    the absence gap is measured, and accrual has to land before the lifecycle
+    can decide anything about a beat that just recurred.
+    """
+    today = local_date(now, tz)
+    if not force and quiet_hours(now, tz=tz):
+        return None
+    state = load(store, date=today)
+    seen_before = {k: dict(v) for k, v in (state.get("seen") or {}).items()
+                   if isinstance(v, Mapping)}
+    blocked = spool_blocked(store)
+    reconcile(state, now=now, blocked=blocked)
+    heartbeat(state, present=present, now=now, today=today)
+    events = arrival_events(store, now=now)
+    cadence = {name: cadence_days(rows) for name, rows in events.items()}
+
+    for name in present:
+        person = slug(name)
+        if not person:
+            continue
+        prior = seen_before.get(person) or {}
+        if prior.get("last_present_day") != today:
+            accrue(state, person=person, kind="first_presence_in_window",
+                   today=today, now=now)
+        last = as_float(prior.get("last_present_at"))
+        gap_h = (now - last) / 3600.0 if last else float("inf")
+        cad = cadence.get(person)
+        threshold = max(48.0, ABSENCE_CADENCE_FRACTION * float(cad) * 24.0) if cad else 48.0
+        if gap_h >= threshold:
+            accrue(state, person=person, kind="return_after_absence", today=today, now=now)
+    lifecycle(state, today=today, cadence=cadence, confirm=True)
+
+    claimed = None
+    if not blocked and not _recently_fired(state, now):
+        for name in present:
+            person = slug(name)
+            rows = selectable(state, person=person, now=now, today=today,
+                              seen_before=seen_before, cadence=cadence, tz=tz)
+            if not rows:
+                continue
+            row = rows[0]
+            fire_id = f"{row['id']}-{int(now)}"
+            row["pending"] = {
+                "at": now, "fire_id": fire_id, "person": person,
+                "kind": (row.get("trigger") or {}).get("kind"),
+                "prev_last_fired": row.get("last_fired"),
+                "prev_last_present_at": (seen_before.get(person) or {}).get("last_present_at"),
+                "prev_last_welcomed_at": (seen_before.get(person) or {}).get(
+                    "last_welcomed_at"),
+            }
+            row["last_fired"] = now
+            seen = dict(state.get("seen") or {})
+            entry = dict(seen.get(person) or {})
+            entry["last_welcomed_at"] = now
+            seen[person] = entry
+            state["seen"] = seen
+            log_event(state, "claimed", id=row["id"], fire_id=fire_id, person=person, at=now)
+            claimed = {"id": row["id"], "fire_id": fire_id, "person": person,
+                       "title": row.get("title"), "prompt": row.get("prompt"),
+                       "say_contract": STAY_IF, "priority": row.get("priority")}
+            break
+    save(store, state)
+    if claimed:
+        append_ledger(store, LEDGER_SOURCE, {"event": "claimed", **claimed, "at": now},
+                      writer=WRITER)
+    return claimed
+
+
+def _recently_fired(state: Mapping[str, Any], now: float) -> bool:
+    """s5: "no claim if any ritual fired within 1800 s"."""
+    for row in state.get("rituals") or ():
+        fired = as_float(row.get("last_fired"))
+        if fired and (now - fired) < SOCIAL_BEAT_SPACING_S:
+            return True
+    return False
+
+
+def honor(store: StoreLike, fire_id: str, *, now: float, spoken: str = "",
+          was_silent: bool = False, proposed: bool = False,
+          tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """The outcome of a claimed beat. **An honoured day needs a spoken line.**
+
+    D9's fix, and the whole of it. RRRobot honoured on `fired or proposed`; a
+    proposal the inner voice never voiced then counted as a day the beat was
+    lived, with `said=""`. Here:
+
+    * a spoken line -> `honored`: the honour day, `skip_recent = 0`, the
+      `said` row (first 240 characters) the relational judge may read, and the
+      affectionate 0.3 emote;
+    * `was_silent`, or a proposal with nothing spoken -> `silent`:
+      `skip_recent += 1`, no honour day, no `said`;
+    * anything else -> `reverted`, restoring `last_fired` and (only if the
+      person is still present) the presence heartbeat;
+    * a `fire_id` that does not match the pending stamp -> a no-op.
+    """
+    today = local_date(now, tz)
+    state = load(store, date=today)
+    row = next((r for r in (state.get("rituals") or ())
+                if isinstance(r.get("pending"), Mapping)
+                and r["pending"].get("fire_id") == fire_id), None)
+    if row is None:
+        return {"ok": False, "outcome": "no-op", "why": "fire_id does not match a pending beat"}
+    pending = dict(row["pending"])
+    said = truncate(str(spoken or "").strip(), SAID_CHARS)
+    if said:
+        days = _dates(row.get("honor_days") or ())
+        if today not in days:
+            days.append(today)
+        row["honor_days"] = days[-EVIDENCE_DAYS:]
+        row["skip_recent"] = 0
+        row["last_honor_at"] = now
+        row["last_honored"] = now
+        row["pending"] = None
+        entry = log_event(state, "honored", id=row["id"], fire_id=fire_id,
+                          person=pending.get("person"), said=said, at=now,
+                          emote=list(HONOR_EMOTE))
+        outcome = "honored"
+    elif was_silent or proposed:
+        row["skip_recent"] = as_int(row.get("skip_recent")) + 1
+        row["pending"] = None
+        entry = log_event(state, "silent", id=row["id"], fire_id=fire_id,
+                          person=pending.get("person"), at=now,
+                          why="unspoken proposal" if proposed else "stayed quiet")
+        outcome = "silent"
+    else:
+        _revert(state, row, pending, present=bool(pending.get("person")))
+        entry = log_event(state, "reverted", id=row["id"], fire_id=fire_id, at=now)
+        outcome = "reverted"
+    save(store, state)
+    append_ledger(store, LEDGER_SOURCE, {"event": outcome, **entry}, writer=WRITER)
+    return {"ok": True, "outcome": outcome, "id": row["id"], "skip_recent": row.get("skip_recent")}
+
+
+def propose(store: StoreLike, *, title: str, prompt: str, kind: str, person: str,
+            now: float, tz: str = DEFAULT_TZ, **trigger: Any) -> dict[str, Any] | None:
+    """s5: the resident's propose -- dedup by (kind, person, slug of prompt),
+    active cap 12, new rows are `candidate`."""
+    today = local_date(now, tz)
+    state = load(store, date=today)
+    key = (kind, slug(person), slug(prompt))
+    for row in state.get("rituals") or ():
+        trig = row.get("trigger") or {}
+        if (trig.get("kind"), slug(trig.get("person")), slug(row.get("prompt"))) == key:
+            return None
+    if len(active(state)) >= ACTIVE_CAP:
+        return None
+    row = new_ritual(title=title, prompt=prompt, origin="resident", status="candidate",
+                     first_seen=today, created=today,
+                     trigger={"kind": kind, "person": slug(person), **trigger})
+    state.setdefault("rituals", []).append(row)
+    save(store, state)
+    return row
+
+
+def reinforce(store: StoreLike, ritual_id: str, *, now: float,
+              tz: str = DEFAULT_TZ) -> bool:
+    """s5: "appends today's occasion to an existing live ritual only; never
+    mints" -- "a mint is structurally impossible"."""
+    today = local_date(now, tz)
+    state = load(store, date=today)
+    row = find(state, ritual_id)
+    if row is None or not live(row):
+        return False
+    occasions = _dates(row.get("occasions") or ())
+    if today not in occasions:
+        occasions.append(today)
+        row["occasions"] = occasions[-EVIDENCE_DAYS:]
+        row["last_occasion_at"] = now
+    row["origin"] = "s1-reinforced"
+    save(store, state)
+    return True
+
+
+# ------------------------------------------------------------ the review
+
+
+def author_candidates(events: Mapping[str, Sequence[float]], state: Mapping[str, Any],
+                      *, tz: str = DEFAULT_TZ) -> list[dict[str, Any]]:
+    """s5's nightly author, the deterministic half before the model gate.
+
+    "people with ≥4 distinct arrival days whose minute-of-day 10-90 percentile
+    spread ≤150 min and no existing first_presence beat; window = median −
+    max(60, spread) − 15 to median + max(60, spread) + 30". The reason for the
+    asymmetric pad is recorded: "arrival here is really first-DETECTION (the
+    camera is off pre-6am), so a tight window would skew late".
+    """
+    have = {slug((r.get("trigger") or {}).get("person"))
+            for r in (state.get("rituals") or ())
+            if (r.get("trigger") or {}).get("kind") == "first_presence_in_window"
+            and live(r)}
+    out = []
+    for name, stamps in events.items():
+        if slug(name) in have:
+            continue
+        by_day: dict[str, int] = {}
+        for at in stamps:
+            local = local_dt(at, tz)
+            by_day.setdefault(local.strftime("%Y-%m-%d"), local.hour * 60 + local.minute)
+        minutes = sorted(by_day.values())
+        if len(minutes) < AUTHOR_MIN_DAYS:
+            continue
+        low = _percentile(minutes, AUTHOR_PCTL[0])
+        high = _percentile(minutes, AUTHOR_PCTL[1])
+        spread = high - low
+        if spread > AUTHOR_SPREAD_MAX_MIN:
+            continue
+        median = _percentile(minutes, 50)
+        pad = max(AUTHOR_PAD_MIN, spread)
+        out.append({
+            "person": slug(name),
+            "days": len(minutes),
+            "spread_min": spread,
+            "window_start": _minutes_to_hhmm(median - pad - AUTHOR_WINDOW_LEAD_MIN),
+            "window_end": _minutes_to_hhmm(median + pad + AUTHOR_WINDOW_TAIL_MIN),
+        })
+    out.sort(key=lambda c: c["person"])
+    return out
+
+
+def _percentile(values: Sequence[int], pct: int) -> int:
+    if not values:
+        return 0
+    rows = sorted(values)
+    index = min(len(rows) - 1, max(0, round((pct / 100.0) * (len(rows) - 1))))
+    return rows[index]
+
+
+def _minutes_to_hhmm(minute: int) -> str:
+    minute = max(0, min(24 * 60 - 1, int(minute)))
+    return f"{minute // 60:02d}:{minute % 60:02d}"
+
+
+def relational_candidates(state: Mapping[str, Any], *, today: str) -> list[dict[str, Any]]:
+    """s5's relational mint gate: five honoured days over seven, with `said` rows.
+
+    "eligible when ≥5 distinct honor days spanning ≥7 days, not yet minted, has
+    a relationship, and has honored log rows with `said`". The last clause is
+    where D9 bites hardest, and why the fix matters beyond the ledger: with
+    unspoken proposals counted, a beat could reach five "honoured" days with no
+    said line at all and the judge would be asked to confirm silence.
+    """
+    del today
+    out = []
+    for row in state.get("rituals") or ():
+        if row.get("relational_confirmed_at") or not row.get("relationship"):
+            continue
+        days = _dates(row.get("honor_days") or ())
+        if len(days) < RELATIONAL_HONOR_DAYS or _span_days(days) < RELATIONAL_SPAN_DAYS:
+            continue
+        said = [str(e.get("said") or "") for e in (state.get("log") or ())
+                if e.get("event") == "honored" and e.get("id") == row.get("id")
+                and e.get("said")]
+        if not said:
+            continue
+        out.append({"id": row["id"], "said": said[-RELATIONAL_SAID_SAMPLE:]})
+    return out
+
+
+def nightly(store: StoreLike, digest: Any, target_date: _date, *,
+            tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """s5's `review`, run inside becoming's pass, grounded on the target date.
+
+    Order, as the rules give it: lifecycle without confirmation (review never
+    confirms), the nightly author's gate, the relational mint's judge, then the
+    faded retire and the render. The digest's `people` are printed only -- s4.3
+    says so of rituals -- so a name in the digest can never mint a beat.
+    """
+    day = target_date.isoformat()
+    now = ref_epoch(target_date, tz=tz)
+    d = Digest.of(store, digest, target_date)
+    state = load(store, date=day)
+    events = arrival_events(store, now=now, days=AUTHOR_ARRIVAL_DAYS)
+    cadence = {name: cadence_days(rows) for name, rows in events.items()}
+
+    changes = lifecycle(state, today=day, cadence=cadence, confirm=False)
+
+    authored: list[str] = []
+    candidates = author_candidates(events, state, tz=tz)
+    if candidates:
+        payload, why = call_json(
+            digest,
+            [{"role": "system", "content":
+              "You decide which arrivals are a real beat worth greeting. Answer"
+              " with the names to author, and nothing else. " + STAY_IF},
+             {"role": "user", "content": "\n".join(
+                 f"- {c['person']}: {c['days']} arrival days, window"
+                 f" {c['window_start']}-{c['window_end']}, spread {c['spread_min']} min"
+                 for c in candidates)}],
+            AUTHOR_SCHEMA, schema_name="author",
+            deadline_s=MODEL_TIMEOUT_S, max_tokens=MODEL_MAX_TOKENS,
+            consumer="rituals.author",
+        )
+        if payload is None:
+            record_gap(store, "rituals.author", why)
+        else:
+            wanted = {slug(n) for n in (payload.get("author") or ())}
+            for candidate in candidates:
+                if candidate["person"] not in wanted:
+                    continue
+                if len(active(state)) >= ACTIVE_CAP:
+                    break
+                row = new_ritual(
+                    id=f"arrival-{candidate['person']}",
+                    title=f"Arrival: {candidate['person']}",
+                    prompt=f"{candidate['person']} has just arrived. Greet them in your"
+                           " own words.",
+                    trigger={"kind": "first_presence_in_window",
+                             "person": candidate["person"],
+                             "window_start": candidate["window_start"],
+                             "window_end": candidate["window_end"]},
+                    status="candidate", origin="nightly", first_seen=day, created=day,
+                )
+                state.setdefault("rituals", []).append(row)
+                authored.append(row["id"])
+
+    minted: list[str] = []
+    for candidate in relational_candidates(state, today=day):
+        payload, why = call_json(
+            digest,
+            [{"role": "system", "content":
+              "These are lines you actually said on this beat. Confirm by index"
+              " only the ones that greeted the person, not an object or the room."},
+             {"role": "user", "content": "\n".join(
+                 f"{i}: {line}" for i, line in enumerate(candidate["said"]))}],
+            RELATIONAL_SCHEMA, schema_name="relational",
+            deadline_s=MODEL_TIMEOUT_S, max_tokens=MODEL_MAX_TOKENS,
+            consumer="rituals.relational",
+        )
+        if payload is None:
+            record_gap(store, "rituals.relational", why)
+            continue
+        if payload.get("confirm"):
+            row = find(state, candidate["id"])
+            if row is not None:
+                row["relational_confirmed_at"] = day
+                minted.append(candidate["id"])
+
+    save(store, state)
+    stamp_integrated(store, "rituals", now)
+    outcome = {
+        "ok": True, "date": day, "changes": changes, "authored": authored,
+        "minted": minted, "people_in_digest": d.names,
+        "active": len(active(state)),
+    }
+    append_ledger(store, LEDGER_SOURCE, {"event": "review", **outcome}, writer=WRITER)
+    return outcome
+
+
+def register_faculties() -> None:
+    from .nightly import Faculty, register
+
+    register(Faculty(name="rituals", run=nightly, timeout_s=FACULTY_TIMEOUT_S,
+                     deps=("becoming", "people"), tier="a", priority=2, order=52))
+
+
+__all__ = [
+    "ACTIVE_CAP",
+    "CONFIRM_OCCASIONS",
+    "CONFIRM_SPAN_DAYS",
+    "EVIDENCE_DAYS",
+    "HONOR_STARVATION_SKIPS",
+    "LOG_MAX",
+    "RECONCILE_AFTER_S",
+    "SEEDS",
+    "SOCIAL_BEAT_SPACING_S",
+    "STATE",
+    "STAY_IF",
+    "accrue",
+    "active",
+    "author_candidates",
+    "claim",
+    "empty_state",
+    "find",
+    "heartbeat",
+    "honor",
+    "lifecycle",
+    "load",
+    "new_ritual",
+    "nightly",
+    "propose",
+    "reconcile",
+    "register_faculties",
+    "reinforce",
+    "relational_candidates",
+    "save",
+    "selectable",
+    "spool_blocked",
+    "window_days",
+]

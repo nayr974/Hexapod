@@ -1,0 +1,1266 @@
+"""Becoming: the night's comprehension, and the pass that integrates it.
+
+`docs/rules/mind-faculties.md` s4 (`becoming.py`). One model call turns the
+day's record into the eight-field digest of s4.3; eleven integrators then read
+that digest, each stamped as it lands so a brain that dies at 03:16 resumes
+what is missing rather than skipping the day forever.
+
+What this module is, and what it is not
+---------------------------------------
+
+RRRobot's `becoming.py` is both the comprehension *and* the fan-out: it
+`subprocess.run`s eleven children with a 900 s cap each (`becoming.py:307-322`)
+and stamps `integrated[name]` for each that returns 0. In the port the fan-out
+is the pool (`mind/nightly.py`, task 18 Part A): each integrator is a peer
+`Faculty` with its own timeout and explicit `deps`, which is D1's whole point
+("an `after:` dependency that failed makes becoming write `skipped` and not run
+at all ... The pool design needs an explicit 'dep failed' policy").
+
+So this module holds:
+
+* the corpus (s4.2), the prompt (s4.3) and the comprehension (s4.4);
+* the `state.mind.becoming` row, the per-faculty stamps and the re-run guard;
+* the three integrators that are becoming's own code rather than another
+  engine's: `mood` (the day offset), `intents` (the durable reconcile, which
+  delegates to `mind/intentions.py`) and `concepts` (taste's nightly decay
+  and prune);
+* `call_json`, the one place a faculty's model call goes through, so every
+  nightly call carries the window's tier and priority and fails the same way.
+
+The other integrators register themselves: `people`, `rituals`, `episodic`,
+`intentions` (`self_intentions`). Four of the eleven -- `lived`, `interests`,
+`goals`, `curiosity` -- have no engine in this slice; they are named in
+`RUN_ORDER` and `LIVE_SYSTEMS` (both carried verbatim) and reported as gaps,
+never silently dropped.
+
+Extraction bug 1, fixed here and in every faculty
+-------------------------------------------------
+
+D2 and D3. "`--yesterday` is `now − 86400` at run time ... a coalesce catch-up
+that fires after noon of the following day summarizes the wrong day", and
+"`people.py run --from-digest` computes `seen_today` against `iso(now)`, so at
+03:15 every visitor from the digested day is 'not seen today' and their
+familiarity decays instead of growing". Every function in this package that
+needs a day takes `target_date`; nothing calls `date.today()`. `REF_EPOCH`
+below is the rules' noon anchor, computed *from the target date*, so the
+whole-day arithmetic still cannot slip across midnight or DST
+(`becoming.py:62-77`).
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import logging
+from collections.abc import Mapping, Sequence
+from datetime import date as _date
+from typing import Any
+
+from . import drives as drives_engine
+from . import mood as mood_engine
+from . import taste as taste_engine
+from .common import (
+    DEFAULT_TZ,
+    StoreLike,
+    append_ledger,
+    as_float,
+    clamp,
+    epoch,
+    iso,
+    local_date,
+    read_state,
+    slug,
+    truncate,
+    write_state,
+)
+from .digest import BECOMING_STATE, PROMPT_RULES, SCHEMA_KEYS, Digest
+
+log = logging.getLogger("mind.becoming")
+
+WRITER = "mind.becoming"
+STATE = BECOMING_STATE
+LEDGER_SOURCE = "becoming"
+
+# --------------------------------------------------------------- constants
+
+#: s4.4, `becoming.py:1013`. Verbatim, all eleven, in order. The reason is the
+#: rules' own: "lived FIRST (capture Ryan's stated plans before the reflective
+#: passes); interests before goals (goals reads A2); rituals after
+#: relationships (reads C1); episodic LAST so concepts can cluster today's
+#: freshly-admitted moments; self_intentions LAST (mints from today's fresh
+#: lived plans)" (order as of 2026-06-30).
+RUN_ORDER = (
+    "lived",
+    "mood",
+    "interests",
+    "goals",
+    "curiosity",
+    "relationships",
+    "rituals",
+    "intents",
+    "episodic",
+    "concepts",
+    "self_intentions",
+)
+
+#: s4.4, `becoming.py:1016`: "all eleven". GO-LIVE 2026-06-03; rituals promoted
+#: 2026-06-21 ("Ryan: turn that on"); lived and self_intentions added
+#: 2026-06-30. "Gate retained so a faculty can be dropped back to
+#: shadow-print" -- which is what `shadow()` below is.
+LIVE_SYSTEMS = frozenset(RUN_ORDER)
+
+#: The integrators this slice has an engine for. The rest are named in
+#: `RUN_ORDER` and reported as gaps: "a failed dependency means 'run with what
+#: exists and record the gap'" (brief, Part A.2) applies to a dependency that
+#: was never built exactly as it does to one that failed.
+IMPLEMENTED = frozenset({
+    "mood", "relationships", "rituals", "intents", "episodic", "concepts",
+    "self_intentions",
+})
+
+#: The pool's faculty name for each `RUN_ORDER` entry. `mind/faculties.py`'s
+#: ORDER table is the authority on the numbers; this is the authority on the
+#: names, so a stamp written under the pool's name and a stamp written into
+#: `integrated{}` are the same fact.
+FACULTY_NAMES = {
+    "mood": "mood_integrate",
+    "relationships": "people",
+    "intents": "intentions",
+    "self_intentions": "self_intentions",
+    "rituals": "rituals",
+    "episodic": "episodic",
+    "concepts": "concepts",
+}
+
+#: s4.1, `becoming.py:62-77`: "REF_EPOCH = local noon of the target date ...
+#: Noon-anchored so the whole-day arithmetic can't slip across midnight/DST"
+#: (2026-06-10).
+REF_HOUR = 12
+
+#: s4.2 caps. The day's log whole at 200,000 chars -- raised from 3,500 on
+#: 2026-06-14, "the old cap silently dropped ~half a busy day (2026-06-13 ran
+#: 6.2k)" -- and yesterday's as context only at 8,000 (`becoming.py:83-102`).
+LOG_CAP = 200_000
+PREV_LOG_CAP = 8_000
+#: s4.2 §2, `becoming.py:106-116`: "only TODAY's nudges, the last-N window
+#: otherwise drags yesterday's events into today".
+MOOD_NUDGES = 8
+#: s4.2 §3b, `becoming.py:148-151`: "NOT today's attendance".
+ROSTER_MAX = 6
+#: s4.2 §4, `becoming.py:156-168`.
+MUSIC_ROWS = 12
+#: s4.2 §4b, `becoming.py:176-195`: "real grounded events, never invented".
+PERSON_EVENT_ROWS = 800
+NOTICED_TARGETS = 8
+#: s4.2 §5, `becoming.py:200-206`.
+THREAD_TITLES = 6
+#: s4.2 §7, `becoming.py:223-229`: "a chronically-unmet need is a real felt
+#: state worth a relational note".
+CHRONIC_DAYS = 7
+CHRONIC_FLOOR = 0.45
+
+#: How many `turns` rows the day's log is built from. RRRobot read a markdown
+#: file; the port reads the day's turns, and this is the ceiling on that read
+#: before the 200,000-character cap applies.
+TURN_ROWS = 4_000
+
+#: s4, "Model: `call_model_json(...timeout=90)` for comprehend and each
+#: integration prompt" (`becoming.py:51-52,277`).
+MODEL_TIMEOUT_S = 90.0
+COMPREHEND_MAX_TOKENS = 1600
+INTEGRATE_MAX_TOKENS = 400
+
+#: s4.4, `becoming.py:307-322`: the per-child cap, which the pool makes the
+#: per-faculty timeout. "launchd won't start a second copy while one is still
+#: running, so an infinite hang would block EVERY future nightly run".
+FACULTY_TIMEOUT_S = 900.0
+
+#: s4.5, mood: the model's own range for the day offset. mood clamps to
+#: `DAY_OFFSET_V_RANGE`/`DAY_OFFSET_A_RANGE` on the way in (`mood.py:1084-1103`),
+#: which is why the prompt's range and the engine's are allowed to differ.
+DAY_OFFSET_V_PROMPT = (-0.2, 0.12)
+DAY_OFFSET_A_PROMPT = (-0.22, 0.12)
+DAY_OFFSET_WHY_WORDS = 12
+
+#: `prompts/`: the persona files becoming's voice reads. They are placeholders
+#: until Ryan's own land (`prompts/README.md`, and the brief's "Ryan's parts"),
+#: and a digest written against a placeholder says so rather than pretending.
+PERSONA_FILES = ("SOUL.md", "IDENTITY.md")
+PERSONA_MARKER = "<!-- PLACEHOLDER:"
+
+DIGEST_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "day_summary": {"type": "string"},
+        "events": {"type": "array", "items": {"type": "string"}},
+        "people": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"name": {"type": "string"}, "note": {"type": "string"}},
+                "required": ["name"],
+            },
+        },
+        "emotional_texture": {"type": "string"},
+        "themes": {"type": "array", "items": {"type": "string"}},
+        "reactions": {"type": "array", "items": {"type": "string"}},
+        "questions": {"type": "array", "items": {"type": "string"}},
+        "intentions": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": list(SCHEMA_KEYS),
+}
+
+
+# ------------------------------------------------------------------- dates
+
+
+def ref_epoch(target_date: _date, *, tz: str = DEFAULT_TZ) -> float:
+    """s4.1: local noon of the target date. The anchor every filter uses."""
+    from zoneinfo import ZoneInfo
+
+    return _dt.datetime(
+        target_date.year, target_date.month, target_date.day, REF_HOUR,
+        tzinfo=ZoneInfo(tz),
+    ).timestamp()
+
+
+def day_bounds(target_date: _date, *, tz: str = DEFAULT_TZ) -> tuple[float, float]:
+    """`[midnight, next midnight)` of the target date, local."""
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo(tz)
+    start = _dt.datetime(target_date.year, target_date.month, target_date.day, tzinfo=zone)
+    return start.timestamp(), (start + _dt.timedelta(days=1)).timestamp()
+
+
+def on_day(value: Any, target_date: _date, *, tz: str = DEFAULT_TZ) -> bool:
+    """Is this timestamp (epoch or ISO) on the target *local* date?"""
+    at = epoch(value)
+    return at is not None and local_date(at, tz) == target_date.isoformat()
+
+
+# ------------------------------------------------------------ model calls
+
+
+def call_json(
+    ctx: Any,
+    messages: Sequence[Mapping[str, Any]],
+    schema: Mapping[str, Any],
+    *,
+    schema_name: str = "response",
+    deadline_s: float = MODEL_TIMEOUT_S,
+    max_tokens: int | None = None,
+    consumer: str = "becoming",
+) -> tuple[dict[str, Any] | None, str]:
+    """One nightly model call. Returns `(payload, why)`; never raises.
+
+    `why` is "" on success and the reason otherwise, and the reason is what a
+    faculty puts in its outcome: "no gateway", "held", or the error. The tier
+    and the priority are the pool's, not this call's -- a faculty cannot
+    promote itself out of the yield rule (`mind/nightly.py`, `_serve`).
+    """
+    gateway = getattr(ctx, "gateway", None)
+    if gateway is None:
+        return None, "no gateway: mechanical only"
+    try:
+        reply = gateway.complete_json(
+            list(messages),
+            dict(schema),
+            schema_name=schema_name,
+            max_tokens=max_tokens,
+            deadline_s=deadline_s,
+            consumer=consumer,
+        )
+    except Exception as exc:  # noqa: BLE001 - a failed call is an outcome
+        name = type(exc).__name__
+        why = "held" if name == "GatewayHeld" else f"{name}: {exc}"
+        log.info("becoming: %s call did not complete (%s)", consumer, why)
+        return None, why
+    return (dict(reply) if isinstance(reply, Mapping) else None), (
+        "" if isinstance(reply, Mapping) else "reply was not an object"
+    )
+
+
+# ---------------------------------------------------------------- persona
+
+
+def persona_note(prompts_dir: Any = None) -> str:
+    """"" when the persona files are real, a sentence when they are placeholders.
+
+    The brief: "If a faculty needs the persona files ... it runs against the
+    placeholder and says so." This is the saying-so, and it rides the digest
+    into the results.
+    """
+    import pathlib
+
+    root = pathlib.Path(prompts_dir) if prompts_dir else _repo_prompts()
+    if root is None:
+        return "persona files not found; the voice ran without them"
+    placeholders = []
+    for name in PERSONA_FILES:
+        path = root / name
+        try:
+            head = path.read_text(encoding="utf-8")[:400]
+        except OSError:
+            placeholders.append(f"{name} (missing)")
+            continue
+        if PERSONA_MARKER in head:
+            placeholders.append(name)
+    if not placeholders:
+        return ""
+    return "persona placeholder: " + ", ".join(placeholders) + " are not Ryan's files"
+
+
+def _repo_prompts() -> Any:
+    import pathlib
+
+    here = pathlib.Path(__file__).resolve()
+    for parent in here.parents:
+        candidate = parent / "prompts"
+        if candidate.is_dir():
+            return candidate
+    return None
+
+
+# ----------------------------------------------------------------- corpus
+
+
+def gather_corpus(
+    store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ
+) -> dict[str, Any]:
+    """s4.2's seven sections, in order, each fail-soft.
+
+    Fail-soft is the rule and not an accident: `becoming.py:80-232` wraps each
+    section, "the off-by-one that recorded an empty new day" is what the
+    anchor is for, and a section that cannot be read costs its own lines and
+    nothing else.
+    """
+    sections: dict[str, Any] = {}
+    for name, reader in (
+        ("log", _corpus_log),
+        ("mood", _corpus_mood),
+        ("present", _corpus_present),
+        ("roster", _corpus_roster),
+        ("music", _corpus_music),
+        ("actions", _corpus_actions),
+        ("story", _corpus_story),
+        ("goals", _corpus_goals),
+        ("needs", _corpus_needs),
+    ):
+        try:
+            sections[name] = reader(store, target_date, tz)
+        except Exception:  # noqa: BLE001 - each section is fail-soft
+            log.warning("becoming: corpus section %s failed", name, exc_info=True)
+            sections[name] = None
+    return sections
+
+
+def _turns_for(store: StoreLike, target_date: _date, tz: str) -> list[dict[str, Any]]:
+    start, end = day_bounds(target_date, tz=tz)
+    try:
+        rows = store.query("turns", order="id desc", limit=TURN_ROWS)
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for row in rows:
+        at = epoch(row.get("ts"))
+        if at is None or at < start or at >= end:
+            continue
+        out.append(row)
+    out.reverse()
+    return out
+
+
+def _render_turns(rows: Sequence[Mapping[str, Any]], tz: str, cap: int) -> str:
+    lines = []
+    for row in rows:
+        at = epoch(row.get("ts"))
+        stamp = _dt.datetime.fromtimestamp(at, _tz(tz)).strftime("%H:%M") if at else "--:--"
+        who = str(row.get("speaker") or row.get("role") or "?")
+        text = " ".join(str(row.get("text") or "").split())
+        if not text:
+            continue
+        lines.append(f"{stamp} {who}: {text}")
+    return "\n".join(lines)[:cap]
+
+
+def _tz(tz: str) -> Any:
+    from zoneinfo import ZoneInfo
+
+    return ZoneInfo(tz)
+
+
+def _corpus_log(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]:
+    """s4.2 §1: today's record whole, yesterday's as context only.
+
+    RRRobot read `memory/<date>.md`. The port reads the day's `turns` rows:
+    the store replaces `sessions.db` and the daily log both, and the digest
+    fences the log carried (`<!-- digest:start/end -->`, stripped in memory so
+    the model does not skip the grounded block as markup) have no analogue --
+    the grounded block is the query, not a comment in a file.
+    """
+    today = _turns_for(store, target_date, tz)
+    yesterday = _turns_for(store, target_date - _dt.timedelta(days=1), tz)
+    return {
+        "today": _render_turns(today, tz, LOG_CAP),
+        "yesterday": _render_turns(yesterday, tz, PREV_LOG_CAP),
+        "turns": len(today),
+    }
+
+
+def _corpus_mood(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]:
+    """s4.2 §2: the last 8 nudges *dated the target day* that carry a reason."""
+    state = read_state(store, "mind.mood") or {}
+    nudges = []
+    for row in state.get("recent_nudges") or []:
+        if not isinstance(row, Mapping) or not row.get("reason"):
+            continue
+        if not on_day(row.get("at"), target_date, tz=tz):
+            continue
+        nudges.append({
+            "at": row.get("at"),
+            "reason": truncate(row.get("reason"), 160),
+            "source": row.get("source"),
+        })
+    return {"nudges": nudges[-MOOD_NUDGES:], "line": str(state.get("line") or "")}
+
+
+def _corpus_present(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]:
+    """s4.2 §3a: who was actually around, grounded, never inferred.
+
+    "identity_last_seen is the reliable signal (the cron presence-log alone is
+    sparse)": the port's identity signal is `entities` rows of kind `person`
+    whose `last_seen` falls on the target date, and the sparse one is the
+    perception ledger's `names`. The union is what the digest may name; an
+    empty union is the explicit "no one detected" line, not silence.
+    """
+    names: list[str] = []
+    try:
+        for row in store.query("entities", where={"kind": "person"}, limit=200):
+            if on_day(row.get("last_seen"), target_date, tz=tz):
+                label = str(row.get("label") or row.get("key") or "").strip()
+                if label and label not in names:
+                    names.append(label)
+    except Exception:  # noqa: BLE001
+        pass
+    for row in _perception_rows(store, target_date, tz):
+        for name in row.get("names") or ():
+            text = str(name).strip()
+            if text and text not in names:
+                names.append(text)
+    return {"names": sorted(names), "detected": bool(names)}
+
+
+def _perception_rows(
+    store: StoreLike, target_date: _date, tz: str, *, limit: int = PERSON_EVENT_ROWS
+) -> list[dict[str, Any]]:
+    try:
+        rows = store.query(
+            "ledger", where={"source": "perception"}, order="id desc", limit=limit
+        )
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for row in rows:
+        payload = row.get("json")
+        if not isinstance(payload, Mapping):
+            continue
+        when = payload.get("ts") or payload.get("at") or row.get("ts")
+        if not on_day(when, target_date, tz=tz):
+            continue
+        out.append(dict(payload))
+    return out
+
+
+def _corpus_roster(store: StoreLike, target_date: _date, tz: str) -> list[dict[str, Any]]:
+    """s4.2 §3b: the six most recently seen, with their last-seen date. Background."""
+    del target_date
+    try:
+        rows = store.query("entities", where={"kind": "person"},
+                           order="last_seen desc", limit=ROSTER_MAX)
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for row in rows:
+        at = epoch(row.get("last_seen"))
+        out.append({
+            "name": str(row.get("label") or row.get("key") or ""),
+            "last_seen": local_date(at, tz) if at else None,
+        })
+    return out
+
+
+def _corpus_music(store: StoreLike, target_date: _date, tz: str) -> list[dict[str, Any]]:
+    """s4.2 §4: the last twelve tracks of the day, `title — artist`.
+
+    The scrobbler's row is `{at, artist, title, album}` (`music-scrobble.py:
+    68-69`) and s20 records the bug the daily digest carries: it "filters
+    `music_log.jsonl` rows on `ts`, but the scrobbler writes `at`", so its
+    music row is always empty. This reader accepts either key, which is that
+    bug fixed on becoming's side of it; Part D owns the digest row itself.
+    """
+    try:
+        rows = store.query("ledger", order="id desc", limit=400)
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for row in rows:
+        payload = row.get("json")
+        if not isinstance(payload, Mapping) or payload.get("event") != "scrobble":
+            continue
+        when = payload.get("at") or payload.get("ts") or row.get("ts")
+        if not on_day(when, target_date, tz=tz):
+            continue
+        out.append({
+            "title": str(payload.get("title") or ""),
+            "artist": str(payload.get("artist") or ""),
+        })
+        if len(out) >= MUSIC_ROWS:
+            break
+    out.reverse()
+    return out
+
+
+def _corpus_actions(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]:
+    """s4.2 §4b: counts per action and up to eight noticed targets.
+
+    "real grounded events, never invented. Feeds episodic beats."
+    """
+    counts: dict[str, int] = {}
+    targets: list[str] = []
+    for payload in _perception_rows(store, target_date, tz):
+        action = str(payload.get("action") or "").strip()
+        if not action:
+            continue
+        counts[action] = counts.get(action, 0) + 1
+        target = str(payload.get("target") or payload.get("object") or "").strip()
+        if target and target not in targets and len(targets) < NOTICED_TARGETS:
+            targets.append(target)
+    return {"counts": counts, "noticed": targets}
+
+
+def _corpus_story(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]:
+    """s4.2 §5: episodic `lately` plus up to six live thread titles. Background."""
+    del target_date, tz
+    state = read_state(store, "mind.episodic") or {}
+    threads = []
+    for thread in (state.get("threads") or {}).values():
+        if not isinstance(thread, Mapping):
+            continue
+        if thread.get("status") in ("open", "developing"):
+            threads.append(str(thread.get("title") or ""))
+    return {"lately": str(state.get("lately") or ""), "threads": threads[:THREAD_TITLES]}
+
+
+def _corpus_goals(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]:
+    """s4.2 §6: the active and paused goals, "to RECOGNISE goal-connected events".
+
+    There is no goals engine in this slice (s12 is unported), so this is
+    always the empty list with its reason attached, and the reason reaches the
+    outcome as a gap rather than reading as "no goals today".
+    """
+    del target_date, tz
+    state = read_state(store, "mind.goals")
+    if not isinstance(state, Mapping):
+        return {"goals": [], "gap": "no goals engine in this slice (rules s12)"}
+    goals = [
+        str(g.get("title") or "")
+        for g in (state.get("goals") or [])
+        if isinstance(g, Mapping) and g.get("status") in ("active", "paused")
+    ]
+    return {"goals": goals, "gap": ""}
+
+
+def _corpus_needs(store: StoreLike, target_date: _date, tz: str) -> list[str]:
+    """s4.2 §7: chronic drive levels at or above 0.45, by lane name."""
+    del tz
+    now = ref_epoch(target_date)
+    rows = drives_engine.read_history(store, now, days=CHRONIC_DAYS)
+    levels = drives_engine.chronic(rows, now, days=CHRONIC_DAYS)
+    out = []
+    for drive, level in levels.items():
+        if level >= CHRONIC_FLOOR:
+            lane = drives_engine.LANE_OF_DRIVE.get(drive, drive)
+            out.append(f"{lane.title()} {level:.2f}")
+    return sorted(out)
+
+
+def corpus_is_empty(sections: Mapping[str, Any]) -> bool:
+    """s4.2: "If the corpus is empty the run prints 'thin day' and exits 0"."""
+    log_section = sections.get("log") or {}
+    if isinstance(log_section, Mapping) and log_section.get("today"):
+        return False
+    for name in ("music", "needs"):
+        if sections.get(name):
+            return False
+    present = sections.get("present") or {}
+    if isinstance(present, Mapping) and present.get("names"):
+        return False
+    mood = sections.get("mood") or {}
+    if isinstance(mood, Mapping) and mood.get("nudges"):
+        return False
+    actions = sections.get("actions") or {}
+    return not (isinstance(actions, Mapping) and actions.get("counts"))
+
+
+# ----------------------------------------------------------------- prompt
+
+
+def render_corpus(sections: Mapping[str, Any], target_date: _date) -> str:
+    """The corpus as the model sees it: s4.2's sections, labelled, in order."""
+    out = [f"# The record of {target_date.isoformat()}", ""]
+    log_section = sections.get("log") or {}
+    out += ["## Today, whole", "", str(log_section.get("today") or "(no exchanges)"), ""]
+    if log_section.get("yesterday"):
+        out += ["## Yesterday (context only, not today's events)", "",
+                str(log_section["yesterday"]), ""]
+    mood = sections.get("mood") or {}
+    if mood.get("nudges") or mood.get("line"):
+        out.append("## How the day felt")
+        for nudge in mood.get("nudges") or ():
+            out.append(f"- {nudge.get('reason')}")
+        if mood.get("line"):
+            out.append(f"- now: {mood['line']}")
+        out.append("")
+    present = sections.get("present") or {}
+    out += ["## Who was actually here today", ""]
+    out.append(", ".join(present.get("names") or ()) if present.get("detected")
+               else "no one detected")
+    out.append("")
+    roster = sections.get("roster") or ()
+    if roster:
+        out += ["## Roster (background, NOT today's attendance)", ""]
+        out += [f"- {r.get('name')} (last seen {r.get('last_seen')})" for r in roster]
+        out.append("")
+    music = sections.get("music") or ()
+    if music:
+        out += ["## Music played", ""]
+        out += [f"- {m.get('title')} — {m.get('artist')}" for m in music]
+        out.append("")
+    actions = sections.get("actions") or {}
+    if actions.get("counts"):
+        out += ["## What was seen (grounded perception, never invented)", ""]
+        out += [f"- {k}: {v}" for k, v in sorted(actions["counts"].items())]
+        if actions.get("noticed"):
+            out.append("- noticed: " + ", ".join(actions["noticed"]))
+        out.append("")
+    story = sections.get("story") or {}
+    if story.get("lately") or story.get("threads"):
+        out += ["## The story so far (background)", ""]
+        if story.get("lately"):
+            out.append(f"- lately: {story['lately']}")
+        out += [f"- thread: {t}" for t in story.get("threads") or ()]
+        out.append("")
+    goals = sections.get("goals") or {}
+    if goals.get("goals"):
+        out += ["## Working toward", ""]
+        out += [f"- {g}" for g in goals["goals"]]
+        out.append("")
+    needs = sections.get("needs") or ()
+    if needs:
+        out += ["## Standing needs", "", ", ".join(needs), ""]
+    return "\n".join(out)
+
+
+def comprehend_messages(sections: Mapping[str, Any], target_date: _date,
+                        persona: str = "") -> list[dict[str, str]]:
+    """s4.3's prompt: the eight keys, and the six rules that shape them."""
+    system = [
+        "You are the robot, writing down what today was. Answer with bare JSON",
+        f"carrying exactly these keys: {', '.join(SCHEMA_KEYS)}.",
+        "",
+        *(f"- {rule}" for rule in PROMPT_RULES),
+    ]
+    if persona:
+        system += ["", f"({persona}: write plainly, in no assumed voice.)"]
+    return [
+        {"role": "system", "content": "\n".join(system)},
+        {"role": "user", "content": render_corpus(sections, target_date)},
+    ]
+
+
+# ------------------------------------------------------------------ state
+
+
+def load_row(store: StoreLike) -> dict[str, Any]:
+    row = read_state(store, STATE)
+    return dict(row) if isinstance(row, Mapping) else {}
+
+
+def save_digest(store: StoreLike, digest: Digest, *, integrated: Mapping[str, Any] | None = None,
+                gaps: Mapping[str, Any] | None = None) -> bool:
+    """s4.4: "`{date, generated_at, digest}` written before integration".
+
+    "no round-trip through state/becoming.json" is why the in-memory digest is
+    also handed to the integrators; the row is written first so a crash
+    between the write and the first integrator leaves a resumable night.
+    """
+    return write_state(store, STATE, digest.to_state(integrated=integrated, gaps=gaps),
+                       writer=WRITER)
+
+
+def stamp_integrated(store: StoreLike, name: str, now: float) -> dict[str, Any]:
+    """s4.4's stamp: `integrated[name] = iso()`, under the row.
+
+    Its reason is the one incident the rules record whole: "2026-06-11 a daemon
+    restart at 03:16 killed the pass right after mood, and the date-only guard
+    then skipped the day forever; five faculties never consumed the digest."
+    """
+    row = load_row(store)
+    integrated = dict(row.get("integrated") or {})
+    integrated[name] = iso(now)
+    row["integrated"] = integrated
+    write_state(store, STATE, row, writer=WRITER)
+    return integrated
+
+
+def record_gap(store: StoreLike, name: str, why: str) -> None:
+    """D1: "run with what exists and record the gap"."""
+    row = load_row(store)
+    gaps = dict(row.get("gaps") or {})
+    gaps[name] = truncate(why, 200)
+    row["gaps"] = gaps
+    write_state(store, STATE, row, writer=WRITER)
+
+
+def shadow(name: str, live: Sequence[str] | None = None) -> bool:
+    """s4.4's shadow rule: a faculty not in `LIVE_SYSTEMS` applies nothing."""
+    return name not in (set(live) if live is not None else LIVE_SYSTEMS)
+
+
+def resume_plan(store: StoreLike, target_date: _date, *,
+                wanted: Sequence[str] | None = None) -> dict[str, Any]:
+    """s4.4's re-run guard, as corrected. Never raises.
+
+    The rule verbatim: "if becoming.json `date == target date`: if all wanted
+    LIVE faculties are stamped, skip (exit 0); else if the saved digest is a
+    non-empty dict, re-run only the missing faculties from the saved digest
+    without re-comprehending; else exit 1."
+
+    The correction is D4's. In RRRobot the guard "only works on a same-date
+    rerun ... the next night targets a new date and comprehends fresh;
+    yesterday's unstamped faculties are never resumed". Here the comparison is
+    against the *target date the scheduler passed*, and the pool's stamps are
+    per (faculty, target date) (`mind/nightly.stamp_name`), so a window armed
+    for the 7th resumes the 7th whatever night it runs on.
+    """
+    names = list(wanted if wanted is not None else sorted(LIVE_SYSTEMS & IMPLEMENTED))
+    row = load_row(store)
+    saved_date = str(row.get("date") or "")
+    integrated = dict(row.get("integrated") or {})
+    missing = [n for n in names if n not in integrated]
+    if saved_date != target_date.isoformat():
+        return {"action": "comprehend", "why": "no digest for this target date",
+                "missing": names}
+    saved = row.get("digest")
+    if not missing:
+        return {"action": "skip", "why": "every wanted faculty is stamped", "missing": []}
+    if isinstance(saved, Mapping) and any(saved.get(k) for k in SCHEMA_KEYS):
+        return {"action": "resume", "why": "the saved digest is non-empty",
+                "missing": missing}
+    return {"action": "fail", "why": "same date, faculties missing, no saved digest",
+            "missing": missing}
+
+
+def ledger(store: StoreLike, event: str, payload: Mapping[str, Any]) -> None:
+    append_ledger(store, LEDGER_SOURCE, {"event": event, **dict(payload)}, writer=WRITER)
+
+
+# ------------------------------------------------------------- the faculty
+
+
+def nightly(store: StoreLike, digest: Any, target_date: _date) -> dict[str, Any]:
+    """The comprehension. Writes `state.mind.becoming` and publishes the digest.
+
+    Publishing is the mutation of `ctx.data`: `mind/nightly.py`'s child sends
+    `digest.data` back to the parent, which adopts it as the context every
+    later faculty is handed. That is how eleven children stop being children.
+    """
+    now = ref_epoch(target_date)
+    plan = resume_plan(store, target_date)
+    persona = persona_note()
+    if plan["action"] == "skip":
+        return {"ok": True, "action": "skip", "why": plan["why"], "date": target_date.isoformat()}
+    if plan["action"] == "resume":
+        saved = Digest.from_payload(load_row(store), date=target_date.isoformat())
+        _publish(digest, saved)
+        return {"ok": True, "action": "resume", "why": plan["why"],
+                "missing": plan["missing"], "date": target_date.isoformat()}
+
+    sections = gather_corpus(store, target_date)
+    if corpus_is_empty(sections):
+        ledger(store, "thin_day", {"date": target_date.isoformat()})
+        return {"ok": True, "action": "thin day", "why": "the corpus is empty",
+                "date": target_date.isoformat()}
+
+    payload, why = call_json(
+        digest,
+        comprehend_messages(sections, target_date, persona),
+        DIGEST_SCHEMA,
+        schema_name="digest",
+        deadline_s=MODEL_TIMEOUT_S,
+        max_tokens=COMPREHEND_MAX_TOKENS,
+        consumer="becoming.comprehend",
+    )
+    if payload is None:
+        # s4.4: "Comprehension failure: no digest written, exit 1, nothing
+        # integrated." The pool reads `ok: False` and every dependant records
+        # the gap rather than skipping the night (D1).
+        ledger(store, "comprehend_failed", {"date": target_date.isoformat(), "why": why})
+        return {"ok": False, "action": "comprehend", "error": why,
+                "date": target_date.isoformat()}
+
+    built = Digest.coerce(payload, date=target_date.isoformat(), generated_at=now,
+                          persona=persona)
+    gaps = dict.fromkeys(sorted(set(RUN_ORDER) - IMPLEMENTED), "no engine in this slice")
+    goals = sections.get("goals") or {}
+    if isinstance(goals, Mapping) and goals.get("gap"):
+        gaps["goals"] = goals["gap"]  # the specific reason beats the generic one
+    save_digest(store, built, integrated={}, gaps=gaps)
+    ledger(store, "digest", {
+        "date": target_date.isoformat(),
+        "fields": {k: _size(built.get(k)) for k in SCHEMA_KEYS},
+        "persona": persona,
+        "turns": (sections.get("log") or {}).get("turns"),
+    })
+    _publish(digest, built)
+    return {
+        "ok": True,
+        "action": "comprehend",
+        "date": target_date.isoformat(),
+        "persona": persona,
+        "fields": {k: _size(built.get(k)) for k in SCHEMA_KEYS},
+        "gaps": gaps,
+    }
+
+
+def _publish(ctx: Any, built: Digest) -> None:
+    data = getattr(ctx, "data", None)
+    if isinstance(data, dict):
+        data.clear()
+        data.update(built.to_payload())
+        data["date"] = built.date
+        data["persona"] = built.persona
+
+
+def _size(value: Any) -> int:
+    return len(value) if isinstance(value, list | str) else 0
+
+
+# -------------------------------------------------------- mood integrator
+
+
+MOOD_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "day_offset_v": {"type": "number"},
+        "day_offset_a": {"type": "number"},
+        "why": {"type": "string"},
+    },
+    "required": ["day_offset_v", "day_offset_a", "why"],
+}
+
+
+def nightly_mood(store: StoreLike, digest: Any, target_date: _date) -> dict[str, Any]:
+    """s4.5, mood: one call for the day's offsets, then `mood.apply_day_offset`.
+
+    "skipped if neither texture nor summary" (`becoming.py:325-366`), and the
+    engine clamps to `DAY_OFFSET_V_RANGE=(-0.20,0.12)` and
+    `DAY_OFFSET_A_RANGE=(-0.22,0.12)` with a 1080-minute half-life
+    (`mood.py:42-44,1084-1103`), so the prompt's range and the store's agree by
+    construction rather than by trust.
+    """
+    d = Digest.of(store, digest, target_date)
+    if not (d.emotional_texture or d.day_summary):
+        return {"ok": True, "skipped": "no texture and no summary"}
+    now = ref_epoch(target_date)
+    body = [
+        f"The day was: {d.day_summary}",
+        f"It felt: {d.emotional_texture}",
+        "Themes: " + ", ".join(d.themes[:8]),
+        "",
+        f"Give day_offset_v in [{DAY_OFFSET_V_PROMPT[0]}, {DAY_OFFSET_V_PROMPT[1]}] and",
+        f"day_offset_a in [{DAY_OFFSET_A_PROMPT[0]}, {DAY_OFFSET_A_PROMPT[1]}],",
+        f"with why in at most {DAY_OFFSET_WHY_WORDS} words.",
+    ]
+    payload, why = call_json(
+        digest,
+        [{"role": "system", "content": "You set tomorrow's felt baseline from today."},
+         {"role": "user", "content": "\n".join(body)}],
+        MOOD_SCHEMA,
+        schema_name="day_offset",
+        max_tokens=INTEGRATE_MAX_TOKENS,
+        consumer="becoming.mood",
+    )
+    if payload is None:
+        record_gap(store, "mood", why)
+        return {"ok": False, "error": why}
+    state = read_state(store, mood_engine.STATE) or {}
+    mood_engine.apply_day_offset(
+        state, as_float(payload.get("day_offset_v")), as_float(payload.get("day_offset_a")),
+        str(payload.get("why") or ""), now,
+    )
+    write_state(store, mood_engine.STATE, state, writer=WRITER)
+    stamp_integrated(store, "mood", now)
+    ledger(store, "mood_day_offset", {
+        "date": target_date.isoformat(),
+        "day_offset_v": state.get("day_offset_v"),
+        "day_offset_a": state.get("day_offset_a"),
+        "why": state.get("day_offset_why"),
+    })
+    return {"ok": True, "day_offset_v": state.get("day_offset_v"),
+            "day_offset_a": state.get("day_offset_a"), "why": state.get("day_offset_why")}
+
+
+# ----------------------------------------------------- concepts integrator
+
+
+def nightly_concepts(store: StoreLike, digest: Any, target_date: _date) -> dict[str, Any]:
+    """s4.5, concepts: the deterministic half, which is all this slice has.
+
+    Every night, live only: `taste.decay_and_prune_concepts(today)` then
+    `moments.reconcile_refs(live concept keys)` (`becoming.py:838-924`). The
+    decay is here and runs on the **target date**, not wall-clock today.
+
+    The clustering half needs the moments store (s16), which no part of task 18
+    owns, and its firewall -- "only moments whose `source ∉ REFLECTIVE_SOURCES`"
+    -- is the reason it cannot be faked from the ledger: a `mark_moment` row
+    has no `source` field in that vocabulary. So the gap is recorded and the
+    concepts that exist keep decaying, which is the half that must not stop
+    ("the self stops asserting a feeling it no longer lives").
+    """
+    del digest
+    day = target_date.isoformat()
+    state = taste_engine.load(store)
+    before = len(state.get("targets") or {})
+    taste_engine.decay_and_prune_concepts(state, day, day_index=_day_index)
+    taste_engine.save(store, state)
+    after = len(state.get("targets") or {})
+    gap = "no moments store in this slice: concepts decay, none are minted (rules s16)"
+    record_gap(store, "concepts", gap)
+    stamp_integrated(store, "concepts", ref_epoch(target_date))
+    ledger(store, "concepts", {"date": day, "pruned": before - after, "gap": gap})
+    return {"ok": True, "pruned": before - after, "gap": gap}
+
+
+def _day_index(date_str: str) -> float:
+    try:
+        return float(_dt.date.fromisoformat(str(date_str)).toordinal())
+    except ValueError:
+        return 0.0
+
+
+# ------------------------------------------------------ intents integrator
+
+
+def nightly_intents(store: StoreLike, digest: Any, target_date: _date) -> dict[str, Any]:
+    """s4.5, intents: the durable ledger reconcile, which `intentions` owns.
+
+    The rule lives in `mind/intentions.py` (`reconcile_durable`) because the
+    ledger it reconciles is the *spoken* intent ledger -- `route`'s
+    `mind.route_intents_durable` -- and the two intent shapes belong next to
+    each other. This is the pool's entry point for it.
+    """
+    from . import intentions as intentions_engine
+
+    return intentions_engine.reconcile_durable(store, digest, target_date)
+
+
+# ------------------------------------------------- becoming's two deps
+#
+# s1.2 makes becoming wait on two jobs, and s1's `after:` guard makes a failed
+# one fatal today: "a job runs only if every dep has a `success` row whose
+# `ended_at` is within 26 h; else a `skipped` row is written and the job does
+# not run". D1 replaces that with "run with what exists and record the gap", so
+# both deps have to *exist* as faculties or every night records two gaps that
+# are really "nobody built this".
+#
+# Neither has an engine module of its own in this slice, and both are small and
+# deterministic where they touch becoming, so they live here, next to the
+# faculty that needs them:
+#
+#   `daily_digest`  s20: the grounded block, "the personality passes distill
+#                   from actual life instead of the dream prose" (G2). It is
+#                   becoming's corpus, written down: the same readers, the same
+#                   target date. D6 says the job runs at 23:30 outside the
+#                   window "by design"; with the target date now explicit that
+#                   design is unnecessary -- the block for the day that ENDED
+#                   can be written at 01:45 of the night that follows it, and
+#                   the port does, which is also what lets it be a faculty with
+#                   a stamp instead of a cron job with a 26-hour guard.
+#   `opinions`      s14: "job `opinions` 01:45, deterministic, no model". The
+#                   nightly half only -- dedup, staleness, the taste promotion.
+
+#: s14, `opinions.py:17-24,50,252-256`: the entry's fields.
+OPINION_KINDS = ("opinion", "preference", "how-to")
+OPINION_SUBJECTS = ("reachy", "ryan")
+#: s14, `opinions.py:49,51,87-98,295-331`: "untouched >180 d → archived unless a
+#: word overlaps a strong (|charge| ≥ 0.5) A2 interest; archive cap 200".
+OPINION_STALE_DAYS = 180.0
+OPINION_ARCHIVE_CAP = 200
+OPINION_STRONG_INTEREST = 0.5
+#: s14, `opinions.py:207-228`: "reachy-subject |stance| ≥ 0.5 → taste.note(...,
+#: 'opinion')", and the guard: "must NOT re-note nightly, that would ratchet
+#: conf toward 1.0" (2026-06-22).
+OPINION_PROMOTE_STANCE = 0.5
+OPINION_RENOTE_EPSILON = 0.05
+#: s14, `opinions.py:46-47`: the add rule's two steps.
+OPINION_MIN_GROWTH = 0.15
+OPINION_MAX_GROWTH = 0.3
+OPINIONS_STATE = "mind.opinions"
+#: s20, `daily-digest.py:32-114`: the five rows and their budgets.
+DIGEST_MOOD_REASONS = 5
+DIGEST_NEWS_LINES = 3
+DIGEST_NEWS_CHARS = 800
+DIGEST_OBJECTS = 12
+DAILY_DIGEST_STATE = "mind.daily_digest"
+
+
+def nightly_daily_digest(store: StoreLike, digest: Any, target_date: _date, *,
+                         tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """s20's grounded block for the target date. No model, ever.
+
+    The rows are s20's: who was around, music played, the last five mood
+    reasons, the news, the objects in view, and a "quiet day" line when there
+    is nothing. The music row is where s20's recorded bug lived -- it "filters
+    `music_log.jsonl` rows on `ts`, but the scrobbler writes `at`, so the Music
+    row is always empty" -- and `_corpus_music` reads either key, which is the
+    fix `REWRITE-PLAN.md` 6.4 requires ("both are fixed in the port, not
+    carried").
+    """
+    del digest
+    day = target_date.isoformat()
+    sections = gather_corpus(store, target_date, tz=tz)
+    present = sections.get("present") or {}
+    mood = sections.get("mood") or {}
+    rows: dict[str, Any] = {
+        "around": list(present.get("names") or ()),
+        "music": [f"{m.get('title')} — {m.get('artist')}"
+                  for m in (sections.get("music") or ())],
+        "mood": [n.get("reason") for n in (mood.get("nudges") or ())][-DIGEST_MOOD_REASONS:],
+        "news": _news_lines(store),
+        "objects": _objects_in_view(store),
+    }
+    quiet = not any(rows.values())
+    payload = {"date": day, "rows": rows,
+               "line": "A quiet day." if quiet else "", "quiet": quiet}
+    write_state(store, DAILY_DIGEST_STATE, payload, writer=WRITER)
+    ledger(store, "daily_digest", {"date": day, "quiet": quiet,
+                                   "counts": {k: len(v) for k, v in rows.items()}})
+    return {"ok": True, "date": day, "quiet": quiet,
+            "counts": {k: len(v) for k, v in rows.items()}}
+
+
+def _news_lines(store: StoreLike) -> list[str]:
+    """s20: "News (first 3 lines of `briefing/today.md`, last 800 chars)".
+
+    The briefing integration's cache is Part D's; until it writes one this is
+    empty, which is the "no news today" state rather than a failure.
+    """
+    row = read_state(store, "briefing")
+    text = str((row or {}).get("today") or "")[-DIGEST_NEWS_CHARS:]
+    return [line.strip() for line in text.splitlines() if line.strip()][:DIGEST_NEWS_LINES]
+
+
+def _objects_in_view(store: StoreLike) -> list[str]:
+    """s20: "Objects in view (12 room characterizations)"."""
+    try:
+        rows = store.query("entities", where={"kind": "object"},
+                           order="last_seen desc", limit=DIGEST_OBJECTS)
+    except Exception:  # noqa: BLE001
+        return []
+    return [str(r.get("label") or r.get("key")) for r in rows]
+
+
+def opinion_add(state: dict[str, Any], target: str, *, kind: str, subject: str,
+                stance: float, summary: str = "", source: str = "", date: str,
+                ref: Any = None) -> dict[str, Any]:
+    """s14, `opinions.py:258-285`: how a stance moves. "a deliberate
+    mind-change, keep the receipt trail".
+
+    Same sign: `|stance|` grows by at least 0.15 (or to the stated value), and
+    never by more than 0.3 in one event. Opposite sign: revise to the new
+    stance and clear the summary unless one was given.
+    """
+    key = slug(target)
+    rows = dict(state.get("opinions") or {})
+    row = dict(rows.get(key) or {})
+    stance = clamp(stance, -1.0, 1.0)
+    if row:
+        old = as_float(row.get("stance"))
+        if old * stance > 0:
+            grown = old + (OPINION_MIN_GROWTH if stance > 0 else -OPINION_MIN_GROWTH)
+            candidate = stance if abs(stance) > abs(grown) else grown
+            if abs(candidate - old) > OPINION_MAX_GROWTH:
+                candidate = old + (OPINION_MAX_GROWTH if candidate > old
+                                   else -OPINION_MAX_GROWTH)
+            row["stance"] = clamp(candidate, -1.0, 1.0)
+            if summary:
+                row["summary"] = summary
+        else:
+            row["stance"] = stance
+            row["summary"] = summary
+    else:
+        row.update(target=str(target), kind=kind if kind in OPINION_KINDS else "opinion",
+                   subject=subject if subject in OPINION_SUBJECTS else "reachy",
+                   stance=stance, summary=summary, source=source, formed_at=date,
+                   status="active", evidence=[])
+    row["last_seen"] = date
+    evidence = [e for e in (row.get("evidence") or ()) if e != ref]
+    if ref is not None:
+        evidence.append(ref)
+    row["evidence"] = evidence[-3:]
+    rows[key] = row
+    state["opinions"] = rows
+    return row
+
+
+def nightly_opinions(store: StoreLike, digest: Any, target_date: _date, *,
+                     tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """s14's nightly run: dedup, staleness, archive cap, then the promotion.
+
+    No model call: "job `opinions` 01:45, deterministic, no model"
+    (`opinions.py:295-331`; the job's `model: true` flag is a lie the
+    extraction caught). The A2 exemption reads the interests engine, which this
+    slice does not have, so a stale opinion is archived without the
+    shared-interest reprieve and the gap says so.
+    """
+    del digest
+    day = target_date.isoformat()
+    now = ref_epoch(target_date, tz=tz)
+    row = read_state(store, OPINIONS_STATE)
+    state = dict(row) if isinstance(row, Mapping) else {"opinions": {}, "archived": []}
+    rows = dict(state.get("opinions") or {})
+    archived = list(state.get("archived") or ())
+
+    strong = _strong_interest_words(store)
+    stale: list[str] = []
+    for key, opinion in list(rows.items()):
+        if opinion.get("status") != "active":
+            continue
+        age = _days_between(opinion.get("last_seen") or day, day)
+        if age <= OPINION_STALE_DAYS:
+            continue
+        words = {w for w in slug(opinion.get("target")).split() if len(w) > 2}
+        if words & strong:
+            continue
+        archived.append({**opinion, "archived_on": day})
+        rows.pop(key)
+        stale.append(key)
+
+    promoted: list[str] = []
+    taste_state = taste_engine.load(store)
+    for key, opinion in rows.items():
+        stance = as_float(opinion.get("stance"))
+        if opinion.get("subject") != "reachy" or abs(stance) < OPINION_PROMOTE_STANCE:
+            continue
+        ref = (opinion.get("evidence") or [None])[-1]
+        # "skipped when the same ref and stance within 0.05 is already there".
+        # The comparison is against what was last *promoted*, not against the
+        # taste row's charge: taste steps its EMA toward the stance rather than
+        # storing it (`taste.py:95-130`), so a charge-based guard would re-note
+        # every night until the EMA converged -- which is the exact ratchet the
+        # rule exists to prevent ("must NOT re-note nightly, that would ratchet
+        # conf toward 1.0", 2026-06-22).
+        if opinion.get("promoted_ref") == ref and abs(
+                as_float(opinion.get("promoted_stance")) - stance) < OPINION_RENOTE_EPSILON:
+            continue
+        taste_engine.note(taste_state, str(opinion.get("target")),
+                          str(opinion.get("kind") or "topic"), stance, "opinion",
+                          now=now, turn_id=ref)
+        opinion["promoted_ref"] = ref
+        opinion["promoted_stance"] = stance
+        promoted.append(key)
+    if promoted:
+        taste_engine.save(store, taste_state)
+
+    state.update(opinions=rows, archived=archived[-OPINION_ARCHIVE_CAP:])
+    write_state(store, OPINIONS_STATE, state, writer=WRITER)
+    gap = ("no interests engine in this slice (rules s13): the strong-A2"
+           " exemption and the USER.md prefs promotion do not run")
+    record_gap(store, "opinions", gap)
+    ledger(store, "opinions", {"date": day, "archived": stale, "promoted": promoted,
+                               "active": len(rows)})
+    return {"ok": True, "date": day, "archived": stale, "promoted": promoted,
+            "active": len(rows), "gap": gap}
+
+
+def _strong_interest_words(store: StoreLike) -> set[str]:
+    """s13's strong interests (|charge| ≥ 0.5), when there is an engine for them."""
+    row = read_state(store, "mind.interests")
+    if not isinstance(row, Mapping):
+        return set()
+    words: set[str] = set()
+    for interest in row.get("interests") or ():
+        if isinstance(interest, Mapping) and abs(as_float(interest.get("charge"))) \
+                >= OPINION_STRONG_INTEREST:
+            words.update(w for w in slug(interest.get("topic")).split() if len(w) > 2)
+    return words
+
+
+def _days_between(a: str, b: str) -> float:
+    try:
+        return float((_dt.date.fromisoformat(str(b)) - _dt.date.fromisoformat(str(a))).days)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+# --------------------------------------------------------------- registry
+
+
+def register_faculties() -> None:
+    """becoming, its two deps, and the two integrators it owns.
+
+    `daily_digest` and `opinions` are registered here rather than left to the
+    pool's "not registered" gap because they *are* becoming's `after:` guards
+    (s1.2), and D1's policy only makes sense for a dependency that exists.
+    """
+    from .nightly import Faculty, register
+
+    register(Faculty(name="daily_digest", run=nightly_daily_digest,
+                     timeout_s=FACULTY_TIMEOUT_S, deps=(), tier="a", priority=2, order=5))
+    register(Faculty(name="opinions", run=nightly_opinions, timeout_s=FACULTY_TIMEOUT_S,
+                     deps=(), tier="a", priority=2, order=10))
+    register(Faculty(name="becoming", run=nightly, timeout_s=FACULTY_TIMEOUT_S,
+                     deps=("opinions", "daily_digest"), tier="a", priority=2, order=30))
+    register(Faculty(name="mood_integrate", run=nightly_mood, timeout_s=FACULTY_TIMEOUT_S,
+                     deps=("becoming",), tier="a", priority=2, order=42))
+    register(Faculty(name="concepts", run=nightly_concepts, timeout_s=FACULTY_TIMEOUT_S,
+                     deps=("becoming", "episodic"), tier="a", priority=2, order=58))
+
+
+__all__ = [
+    "DAILY_DIGEST_STATE",
+    "DIGEST_SCHEMA",
+    "FACULTY_TIMEOUT_S",
+    "IMPLEMENTED",
+    "LIVE_SYSTEMS",
+    "MODEL_TIMEOUT_S",
+    "RUN_ORDER",
+    "STATE",
+    "call_json",
+    "comprehend_messages",
+    "corpus_is_empty",
+    "day_bounds",
+    "gather_corpus",
+    "load_row",
+    "nightly",
+    "OPINIONS_STATE",
+    "nightly_concepts",
+    "nightly_daily_digest",
+    "nightly_opinions",
+    "opinion_add",
+    "nightly_intents",
+    "nightly_mood",
+    "on_day",
+    "persona_note",
+    "record_gap",
+    "ref_epoch",
+    "register_faculties",
+    "render_corpus",
+    "resume_plan",
+    "save_digest",
+    "shadow",
+    "stamp_integrated",
+]

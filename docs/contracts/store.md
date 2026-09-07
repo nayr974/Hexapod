@@ -12,7 +12,10 @@ the brain, the mind and perception can be built against it independently.
   open for writing.
 - The markdown surfaces the model reads (`SELF.md`, `STORY.md`, `ROOM.md`,
   `memory/*.md`) are rendered views written by the brain from these tables.
-  They are never read back as sources of truth.
+  They are never read back as sources of truth. Task 18 Part B added the
+  mind's four other pages the same way -- `BECOMING.md`, `PEOPLE.md`,
+  `RITUALS.md`, `INTENTIONS.md` -- and made `STORY.md` real; see "Rendered
+  views" below.
 - Replaces: `sessions.db`, the JSONL ledgers, `state/*.json`, `reachyd.env`
   for tunables, `vision_knobs.json`, `backend_prefs.json`,
   `model_prefs.json`, and the qmd index.
@@ -53,7 +56,7 @@ planned client.
 | `speaker_bindings` | keyed | speaker id | `name`, `face_id`, `confidence`, `bound_by` | `chat.bind` state |
 | `jobs` | keyed | job name | `schedule`, `misfire_policy`, `after_guards` (json), `last_start`, `last_end`, `last_status`, `running_pid`, `wall_cap_s` | scheduler state |
 | `state` | keyed | dotted name | `json`, `writer` | `state/*.json` |
-| `ledger` | append | | `source` (`model_gateway`, `scheduler`, `perception`, `gateway`, `integration`, `memory`, `mood`, `soma`, `appraiser`, `becoming`, `console`, `taste`, `rhythm`, `intent`, `route` -- the five before `console` from migration `0005`, `console` from `0006`, the last four from `0007`, see below), `json` | every JSONL ledger |
+| `ledger` | append | | `source` (`model_gateway`, `scheduler`, `perception`, `gateway`, `integration`, `memory`, `mood`, `soma`, `appraiser`, `becoming`, `console`, `taste`, `rhythm`, `intent`, `route`, `rituals`, `episodic`, `people`, `intentions`, `predict`, `loom`, `reverie`, `replay`, `preoccupation`, `belief` -- the five before `console` from migration `0005`, `console` from `0006`, the next four from `0007`, the last ten from `0008`, see below), `json` | every JSONL ledger |
 | `embeddings` | append (sqlite-vec virtual table) | | `text`, `source_table`, `source_id`, `embedding` (bge-small, 384 floats) | qmd |
 | `knobs` | keyed | knob name | `type` (`int`, `float`, `bool`, `str`, `enum`), `value`, `min`, `max`, `choices` (json), `description`, `restart_required` | `reachyd.env` tunables and the three prefs files |
 | `entities` | keyed | entity id | `kind` (`person`, `object`, `place`), `label`, `pose` (map-frame `x`, `y`, `z`, `yaw`, `frame`), `last_seen`, `confidence`, `source` (`head`, `body`, `fused`) | `ROOM.md` entries, `room_now.json` |
@@ -67,8 +70,9 @@ know.
 every migration whose version is at or below `MAX(version)` in
 `schema_migrations`, and task 11 Part C took **`0004_recall.sql`** while
 leaving `0003` unused; task 12 took **`0005_ledger_sources.sql`**, task 13
-Part A took **`0006_ledger_console.sql`** and task 14 Part A took
-**`0007_ledger_mind_sources.sql`**, so the next migration is `0008`. The live
+Part A took **`0006_ledger_console.sql`**, task 14 Part A took
+**`0007_ledger_mind_sources.sql`** and task 18 Part B took
+**`0008_ledger_faculty_sources.sql`**, so the next migration is `0009`. The live
 store at `~/.local/share/hexapod/hexapod.db` was migrated 2 → 4 on 2026-09-06
 at 12:59:22.424Z, so a `0003_*.sql` written from now on would run on every
 fresh database and **never** on that one.
@@ -76,7 +80,7 @@ fresh database and **never** on that one.
 `bench/11/partC/STORE-NOTE.md` §4; the same warning is in
 `0004_recall.sql`'s header.
 
-### `ledger.source`: the fifteen values, and what a new one costs (migrations 0005-0007)
+### `ledger.source`: the twenty-five values, and what a new one costs (migrations 0005-0008)
 
 `source` names the writer's **kind**; `writer` names the module. The column is
 CHECK-constrained, so an unknown value is an `IntegrityError` at the insert and
@@ -123,6 +127,28 @@ engines replace (`docs/rules/mind-affect.md`):
 
 None of the four is in `recall.py`'s `LEDGER_SOURCES`, on the same argument as
 `console`: they are this process reasoning about itself.
+
+Migration `0008` (task 18 Part B) added the last ten, by the same rebuild a
+fourth time. They are the nightly and reflective faculties of `REWRITE-PLAN.md`
+6.4 (`docs/rules/mind-faculties.md` sections 5 to 10), one value per engine:
+
+| value | who writes it |
+|---|---|
+| `rituals` | the beat log -- `claimed`, `honored`, `silent`, `reverted`, `reconciled` -- and every lifecycle transition (s5). Not `becoming`: the claim and the honour happen during the day, and only the review runs at night |
+| `episodic` | one row per night's episode and per L2/L3 transition (s6). Not `memory`, which is the three model-facing writes: an episode is what the mind made of a day, not what the model asked to keep |
+| `people` | the curator's per-person outcome, the fact archive events and the two seams (s7). Not `perception`, which says a face was seen; this says what is now believed about the person |
+| `intentions` | the robot's **own** "when X, do Y" ledger -- mint, add, fire, sweep (s8). Emphatically **not** `intent`, which `0007` took for the *spoken* intent ledger's binds; the durable-intent reconcile task 18 wires writes `intent`, because the row it reconciles is the route's |
+| `predict` | the forecast ring and the consume log (s9) |
+| `loom`, `reverie`, `replay`, `preoccupation`, `belief` | the five reflective faculties (s10): the arm-and-fire pair and their writeback, the counterfactual replay's priors, the preoccupation store, and the hypothesis ledger's tallies, graduations and demotions |
+
+Ten values rather than one shared `faculty`: `source` names the writer's kind
+and is the column recall and the console filter on without a join
+(`ledger_source_ts`, and `source UNINDEXED` in `ledger_fts`). Collapsing five
+engines with five stores and five failure modes under one label is a
+distinction the store could never get back without another rebuild, and the
+rebuild is what this file is paying for. None of the ten is in `recall.py`'s
+`LEDGER_SOURCES`, on `console`'s argument again: the autobiography reaches the
+model as the rendered `STORY.md` and the blocks, not as its own bookkeeping.
 
 Reading them back: `brain/context/recall.py`'s `LEDGER_SOURCES` is the list
 recall's FTS5 leg will put in front of the model -- `perception`,
@@ -265,6 +291,73 @@ probe, because rule 2 below never prunes it. The `integration_*` probe jobs are
 declared `quiet` (`JobSpec.quiet`) for the same reason: they keep their `jobs`
 row and write no scheduler history.
 
+### `state.briefing.cache` and `state.mind.music` (task 18 Part D)
+
+The two rows the "consult reachability first" jobs write. `REWRITE-PLAN.md`
+6.4: "Music scrobbling and the briefing fetch are scheduler jobs that consult
+the integration's reachability first and record 'skipped, unreachable' in the
+ledger instead of failing." The reachability they consult is
+`state.integration.<name>` above, which they only ever **read**.
+
+**`state.briefing.cache`** — writer `brain.integrations`, written by the
+`briefing_fetch` job (`17 */3 * * *`) on a successful fetch and never on a
+skip, so a skipped fetch leaves the previous stamp in place and the night can
+tell "stale" from "absent". Not under the `mind.` prefix: it is the
+integration's row, and `mind/briefing.py` is its reader.
+
+| key | type | required | meaning |
+|---|---|---|---|
+| `fetched_at` | string | yes | UTC ISO 8601 with milliseconds of the fetch that wrote the row. The nightly summary's freshness is this field's age. |
+| `sources` | array of object | yes | one entry per configured source: `{source, ok, status, bytes, truncated, items}` or `{source, ok: false, error}`. `source` is scheme-and-host only — the path, query and userinfo are stripped, as they are everywhere else an integration writes (`sanitize_error`). |
+| `items` | array of object | yes | the headlines, `{title, source}`, at most 20 per source and 100 in the row. Titles only: what the nightly summary needs from a feed is its headlines, and a body would put a stranger's prose in a `state` row. |
+| `ok` | integer | yes | how many sources answered. `0` with a non-empty `sources` is "reached nothing", which reads as no news rather than as an error. |
+
+**`state.mind.briefing`** — writer `mind.briefing`, written by the nightly
+`briefing` faculty in **every** branch. That is discrepancy D10's correction:
+today "a missing cache exits 1 with no write, a stale cache is used as-is".
+`today` is the field `mind/becoming.py`'s `_news_lines` reads for the daily
+digest's News row (`docs/rules/mind-faculties.md` s20, "first 3 lines, last 800
+chars"), and it is one of exactly three values: the summary, `no news today`,
+or s21's own sentinel `digest model unavailable`.
+
+| key | type | required | meaning |
+|---|---|---|---|
+| `date` | string | yes | the target date, `YYYY-MM-DD`. Never `date.today()`. |
+| `today` | string | yes | the summary, `no news today`, or `digest model unavailable`. |
+| `status` | string | yes | `summarised` \| `no news` \| `unavailable`. |
+| `why` | string | yes | "" when summarised; otherwise `no cache`, `no items`, `stale: <age>s > <window>s`, `cache has no fetched_at`, `held`, `no gateway`, or the error. |
+| `fetched_at`, `age_s`, `fresh_s` | string/number | yes | the cache's stamp, its age at the summary, and the window it was judged against. |
+| `items`, `sources` | integer | yes | how many headlines and sources the cache carried. |
+
+**`state.mind.music`** — writer `mind.music` (the faculty) or
+`brain.mind_loop.music` (the job). One row, four parts:
+
+| key | type | required | meaning |
+|---|---|---|---|
+| `last` | object | no | the last track logged: `{at, artist, title, album, zone}`. `at` is a **local** ISO stamp, which is the field `music-scrobble.py:68` writes and the field s20's bug asked for as `ts`. |
+| `recent` | array of object | no | the last 12 of those, for a reader that wants the day without a query. |
+| `last_check` | object | yes | every fire writes it: `{at, status, reason, ...}` with `status` ∈ `scrobbled`, `no change`, `skipped`. |
+| `last_skip` | object | no | the last refusal, kept separately so a skip does not erase what was playing. |
+| `day` | object | no | the nightly faculty's summary of the target date: `{date, tracks, artists, rows, first, last}`. |
+
+**The scrobble itself is a `ledger` row**, `source = "integration"` (the value
+the schema already allows; migration 0008 adds the five *faculty* sources and
+no `music` or `briefing` one), `writer` naming the module, and
+`{"event": "scrobble", at, artist, title, album, zone}`. One row per **track
+change**, never per reading: "the scrobbler logs track CHANGES, not stops"
+(s9, 2026-06-12). Every reader of the day's music — becoming's corpus s4.2 §4,
+the daily digest's Music row s20, `mind.music.played` — reads `at`, and that
+one agreement is s20's recorded bug fixed rather than carried.
+
+**A skip is not a `ledger` row per fire.** `mind_music_scrobble` fires 103
+times a day and, with no Roon core, refuses 103 times; rule 2 below never
+prunes `ledger`. So the refusal goes to `state.mind.music.last_check` every
+time and to `ledger` (`{"event": "scrobble_skipped", reason, detail, was}`)
+only when the reason **changes** — the same per-transition shape
+`state.integration.<name>` uses above, and for the same reason. The
+`briefing_fetch` job records every skip, because eight fires a day is a record
+rather than a flood.
+
 ### `jobs` rows the nightly window writes (task 18)
 
 Additive, and no migration: the nightly window stamps **one `jobs` row per
@@ -362,6 +455,57 @@ The other mind rows are `mind.mood`, `mind.soma`, `mind.robot_intent`,
 (Part A), and `mind.drives`, `mind.utterances`, `mind.appraisal`, `mind.loop`,
 `mind.pending_wake`, `mind.deliver_push` (Part C). They are the mind's own and
 are not frozen here.
+
+### `state` rows the nightly faculties write (task 18 Part B)
+
+Same prefix, same rule: the mind's own rows, not frozen here, listed so a
+reader of the store knows what a night leaves behind. Each is one row, and
+each is the JSON file `docs/rules/mind-faculties.md` names it after.
+
+| key | engine | shape |
+|---|---|---|
+| `mind.becoming` | `mind/becoming.py` | `{version, date, generated_at, digest, integrated{faculty: iso}, gaps{faculty: why}, persona}` -- s4.4's `state/becoming.json` plus `gaps` (D1's "record the gap", made durable) and `persona` (the digest says when it was written against the placeholder prompt files). `digest` is the eight fields of s4.3, and `mind/digest.py` is that schema as a type |
+| `mind.daily_digest` | `mind/becoming.py` | s20's grounded block for the target date: `{date, rows{around, music, mood, news, objects}, line, quiet}` |
+| `mind.opinions` | `mind/becoming.py` | s14's `{opinions{target: row}, archived[]}`, the nightly half only |
+| `mind.rituals` | `mind/rituals.py` | s5's v2 `{version, rituals[], seen{person: {...}}, log[]}` |
+| `mind.episodic` | `mind/episodic.py` | s6's L1/L2 `{version, episodes[], threads{}, marks[], lately, lately_line, last_thread_merge, last_heat_date}` |
+| `mind.episodic_archive` | `mind/episodic.py` | s6's L3 `{chapters[], vivid_days[]}` |
+| `mind.people` | `mind/people.py` | s7's v2 `{version, people{name: record}, forgotten[]}` |
+| `mind.people_archive` | `mind/people.py` | s7's L3 `{archive{name: [facts]}}`, never auto-surfaced |
+| `mind.intentions` | `mind/intentions.py` | s8's `{intentions[]}` -- the robot's own conditional intentions |
+
+Two rows outside the prefix are read and written by these faculties and belong
+to somebody else: `curiosity.<slug>`, which the people engine's C1→B2 seam
+seeds under `note_curiosity`'s own key (the rule above -- "the model's
+questions and the mind's must be one set"), and `fact.<who>.<kind>.<slug>`,
+which `remember_fact` writes and the people curator adopts into a person's L2
+facts. `mind.route_intents_durable` stays the route's row; becoming's `intents`
+integrator reconciles it in place.
+
+The per-faculty completion stamps are **`jobs` rows**, not `state` rows:
+`nightly:<faculty>@<YYYY-MM-DD>` (`mind/nightly.py`, `stamp_name`), one per
+faculty per target date, which is what makes resume-only-missing work across
+dates (D4).
+
+### Rendered views
+
+`brain/context/views.py` writes seven files into the views directory beside
+the store, from one hook on `state` and `entities` writes: `SELF.md` and
+`ROOM.md` (task 08), and `BECOMING.md`, `PEOPLE.md`, `RITUALS.md`, `STORY.md`
+and `INTENTIONS.md` (task 18 Part B). The last five render from the `mind.*`
+rows above, and their contents are the rules' own: `RITUALS.md`
+(`rituals.py:831-843`), `STORY.md` (s6: "lately, open/developing threads by
+salience, last 14 days (⭐ at ≥0.7 or pinned), last 8 chapters"), and
+`INTENTIONS.md`, which shows the robot's ledger and the durable one under two
+headings because the whole difficulty with those two is that they share a
+word. `BECOMING.md` and `PEOPLE.md` have no RRRobot original; they are the
+night's digest with its stamps and gaps, and the L1 card per person with the
+L2 facts under it -- never the L3 archive, which is "never auto-surfaced".
+
+The rule that governs all seven is unchanged and is asserted:
+`tests/rules/test_context.py::test_nothing_reads_the_rendered_views`. A
+renderer that raises costs its own file and is logged; the other six still
+render (contract rule 4, applied per view).
 
 **Curiosities are NOT under the `mind.` prefix.** `note_curiosity` writes
 `curiosity.<slug>` (`brain/tools/memory.py`), and the inner voice's curiosity

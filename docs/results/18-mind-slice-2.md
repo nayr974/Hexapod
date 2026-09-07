@@ -454,7 +454,395 @@ The target date is **not** a knob.
 
 ## Part B: becoming, rituals, episodic, people, intentions
 
-_(pending)_
+Six new modules under `mind/`, one migration, five new rendered views, 170
+tests. Every faculty registers itself with Part A's pool, takes the target date
+the scheduler passes, and runs its model call through the pool's gateway
+handle. Nothing reached the live store, a tier or the robot: the migration was
+verified on a copy, every test runs on a temp store, and no unit was restarted.
+
+### The engines
+
+| module | what it is | `nightly` faculty (order) | `tick` | state rows | ledger source |
+|---|---|---|---|---|---|
+| `mind/digest.py` | s4.3's digest schema as a type: the eight fields, their coercion, and `Digest.of(store, ctx, target_date)` -- the bridge from Part A's context object to the payload | -- | -- | reads `mind.becoming` | -- |
+| `mind/becoming.py` | s4: the corpus (s4.2), the prompt (s4.3), the comprehension, the re-run guard (s4.4), the per-faculty stamps, `call_json` (every nightly model call), and the three integrators that are becoming's own code | `daily_digest` (5), `opinions` (10), `becoming` (30), `mood_integrate` (42), `concepts` (58) | -- | `mind.becoming`, `mind.daily_digest`, `mind.opinions` | `becoming` |
+| `mind/rituals.py` | s5: the record, the two seeds, the five lifecycle transitions, the claim transaction, the honour, the reconcile, the nightly author and the relational mint | `rituals` (52) | `claim(store, now, present)`, `honor(...)`, `propose`, `reinforce` | `mind.rituals` | `rituals` |
+| `mind/episodic.py` | s6: L1 episodes, L2 threads with the heat step, L3 week chapters and vivid days, marks from `mark_moment`'s ledger rows, deterministic recall, `story_view` | `episodic` (56) | `recall`, `forget` | `mind.episodic`, `mind.episodic_archive` | `episodic` |
+| `mind/people.py` | s7: the four tiers, the enrollment gate, familiarity and warmth, the fact decay/cap/archive, cadence from arrival events, the curator, the C1→B2 seam | `people` (50) | `note`, `forget`, `show`, `arrival_events`, `cadence_days` | `mind.people`, `mind.people_archive` | `people` |
+| `mind/intentions.py` | s8: the robot's own "when X, do Y" ledger, the sweep, the mint from lived plans with the E5c speaker gate, and s4.5's reconcile of the **durable** intent ledger | `intentions` (54, the reconcile), `self_intentions` (60, the mint) | `add`, `fired`, `sweep` | `mind.intentions`; reconciles the route's `mind.route_intents_durable` | `intentions`; the reconcile writes `intent` |
+
+`mind/faculties.py` (Part A) imports each module and calls its
+`register_faculties()`. Ten faculties register from Part B, in the rules' own
+order:
+
+```
+daily_digest 5 ()                    opinions 10 ()
+becoming 30 ('opinions','daily_digest')
+mood_integrate 42 ('becoming',)      people 50 ('becoming',)
+rituals 52 ('becoming','people')     intentions 54 ('becoming',)
+episodic 56 ('becoming','people','rituals')
+concepts 58 ('becoming','episodic')  self_intentions 60 ('becoming','episodic')
+```
+
+All ten carry `timeout_s = 900.0` (s4.4, `becoming.py:307-322` -- the per-child
+cap the pool turns into the per-faculty timeout), `tier = "a"`, `priority = 2`.
+Model deadlines inside them are the rules': becoming 90 s
+(`becoming.py:51-52`), episodic 90 s (`episodic.py:45-46`), rituals 60 s
+(`rituals.py:67-68`), people 60 s (`people.py:46-47`); `intentions` has no
+recorded timeout and uses becoming's 90 s, noted in the module.
+
+**`daily_digest` and `opinions` are registered by `becoming.py`**, by name, on
+the coordinator's instruction and D1's logic: they are becoming's two `after:`
+guards (s1.2), and "run with what exists and record the gap" only means
+something for a dependency that exists. Neither has an engine module of its own
+in this slice, and both are small and deterministic where they touch becoming:
+`daily_digest` is s20's grounded block written from becoming's own corpus
+readers, `opinions` is s14's nightly half (dedup, staleness, archive cap, the
+taste promotion; "deterministic, no model"). If a later slice gives either its
+own module, the faculty moves and the name does not change.
+
+### The digest schema, field by field
+
+`mind/digest.py`. s4.3 (`DIGEST_SCHEMA`, `becoming.py:236-245`, present at
+import 2026-06-10): "the model returns bare JSON with exactly these keys".
+`FIELDS` carries the table as data, so a test asserts it rather than a comment.
+
+| field | type | prompted meaning | consumed by |
+|---|---|---|---|
+| `day_summary` | string, 1-2 plain sentences | what happened today | mood, curiosity, goals, interests, intents, people (`Day:` line), episodic `summary` |
+| `events` | list of strings | "a real thing that happened" | curiosity, goals, interests, intents, people (`Events:`), episodic `beats` (first 12) |
+| `people` | list of `{name, note}` | who and what was noticed or shared | people (per-person `note`), episodic `who` (grounded against presence), rituals (printed only) |
+| `emotional_texture` | short phrase | the day's overall feel | mood, episodic `texture` |
+| `themes` | list of strings | what was engaged with | mood, goals, interests |
+| `reactions` | list of strings | like/dislike/verdict with target named | curiosity, interests, episodic `learned` (first 5), episodic salience |
+| `questions` | list of strings | something unexplained | curiosity |
+| `intentions` | list of strings | bearing on what is being worked toward | goals |
+
+Plus, outside the eight and not sent to the model: `date` (the target date,
+`YYYY-MM-DD` -- the whole of extraction bug 1), `generated_at`, and `persona`,
+which says when the voice ran against the placeholder prompt files.
+
+The row is `state.mind.becoming` = `{version, date, generated_at, digest,
+integrated{faculty: iso}, gaps{faculty: why}, persona}`. `integrated` and the
+first four keys are s4.4's `state/becoming.json`; `gaps` and `persona` are the
+port's.
+
+**Three names, one word.** `mind.nightly.Digest` (Part A) is the *context* --
+target date, gateway, tier, priority, upstream, gaps, and `data`.
+`mind.digest.Digest` is the *payload* -- the eight fields. `Digest.of(store,
+ctx, target_date)` bridges them: the context's payload when it has one, else
+the `state` row **if it is for this target date**, else empty. Keeping the read
+is D14's finding ("people.py re-reads `state/becoming.json` itself, as does
+episodic"), and it is what lets a faculty resumed alone on a later night work
+with no context to be passed.
+
+### The two extraction bugs, fixed
+
+**Bug 1 -- the wall-clock target day. D2 and D3** (`becoming.py:1096-1097`;
+`people.py:531,547`; `becoming.py:737,767,936,948,957`). "`--yesterday` is
+`now − 86400` at run time", and the children never got the anchor at all: at
+03:15 `people.py` computed `seen_today` against `iso(now)`, "so every visitor
+from the digested day is 'not seen today' and their familiarity decays instead
+of growing". Fixed everywhere: every function in these six modules that needs a
+day takes `target_date`; nothing in `mind/{digest,becoming,rituals,episodic,
+people,intentions}.py` calls `date.today()` or `time.time()`. `becoming.
+ref_epoch()` is s4.1's noon anchor computed from the target date, so the
+whole-day arithmetic still cannot slip across midnight or DST. Tests:
+`test_every_corpus_section_is_filtered_on_the_target_date`,
+`test_the_mood_offset_is_written_against_the_target_date_not_today`,
+`test_familiarity_grows_on_the_day_they_were_actually_seen`,
+`test_the_whole_pass_grows_the_visitor_it_saw_and_decays_the_one_it_did_not`,
+`test_the_sweep_expires_on_age_and_on_expires_ts_against_the_target_date`,
+`test_the_review_grounds_on_the_target_date_and_stamps_becoming`.
+
+**Bug 2 -- the unspoken proposal as an honoured day. D9**
+(`rituals.py:595-632,611-621`). RRRobot honoured on `res.fired or
+res.proposed`, with `said` written "only when `fired`", so a proposal the inner
+voice never voiced counted as a day the beat was lived, with `said=""` -- and
+the fade-on-honour-starvation rule and the relational mint's "five honoured
+days" both fed on those days. `REWRITE-PLAN.md` 6.4 as corrected calls it a bug
+and the brief gives the ruling: **an honoured day needs a spoken line.**
+`rituals.honor()` now takes the spoken text and branches: a non-empty line is
+`honored` (the honour day, `skip_recent = 0`, the 240-character `said` row, the
+affectionate 0.3 emote); `was_silent` **or a proposal with nothing spoken** is
+`silent` (`skip_recent += 1`, no honour day, no `said`); anything else reverts;
+a `fire_id` mismatch is a no-op. Tests:
+`test_an_unspoken_proposal_is_not_an_honoured_day`,
+`test_a_spoken_line_is_an_honoured_day`, `test_staying_quiet_counts_a_skip`,
+and `test_the_relational_mint_needs_five_honoured_days_over_seven_with_said`,
+which is where the bug did the most damage.
+
+A third bug, s20's, is fixed on this side of it in passing: the daily digest
+"filters `music_log.jsonl` rows on `ts`, but the scrobbler writes `at`", so its
+music row is always empty. `becoming._corpus_music` accepts either key, and so
+does the `daily_digest` faculty's music row
+(`test_the_daily_digest_music_row_is_not_empty_this_time`,
+`test_the_music_row_accepts_the_key_the_scrobbler_actually_writes`). Part D
+owns the scrobbler itself.
+
+### Migration 0008
+
+`brain/src/brain/store/migrations/0008_ledger_faculty_sources.sql`, plus the
+same widened CHECK in `brain/src/brain/store/schema.sql`'s head.
+`ledger.source` goes from fifteen values to **twenty-five**, adding ten:
+
+| value | who writes it |
+|---|---|
+| `rituals` | the beat log (claimed / honored / silent / reverted / reconciled) and every lifecycle transition (s5) |
+| `episodic` | one row per night's episode and per L2/L3 transition (s6) |
+| `people` | the curator's per-person outcome, the fact archive events, the seams (s7) |
+| `intentions` | the robot's **own** conditional intentions -- never `intent`, which 0007 took for the *spoken* ledger's binds (s8) |
+| `predict` | the forecast ring and the consume log (s9) |
+| `loom`, `reverie`, `replay`, `preoccupation`, `belief` | the five reflective faculties (s10), one value each |
+
+The last six are Part C's, added on the coordinator's instruction after Part C
+reported it was writing those rows as `appraiser` with a `family` field.
+**Six explicit values, not one shared `faculty`**: `source` names the writer's
+kind and is the column recall and the console filter on without a join
+(`ledger_source_ts`; `source UNINDEXED` in `ledger_fts`), and five engines with
+five stores and five failure modes under one label is a distinction the store
+could not get back without another rebuild. Part C's `mind.residents.
+LEDGER_SOURCE` can be set to any of the six now that this has landed.
+
+Method: byte for byte 0007's, which was 0006's and 0005's -- SQLite cannot
+ALTER a CHECK, so `ledger` is rebuilt, `ledger_fts` and its three triggers are
+dropped up front and recreated character for character, and the index is
+refilled with FTS5's `'rebuild'`. Idempotent on a fresh database (the head
+carries the widened CHECK, the copy changes no row, the CHECK is a strict
+superset).
+
+**Verification**, on a COPY of the live store taken with the SQLite backup API
+over a read-only connection, never on the live file
+(`bench/18/partB/verify-migration-0008.py`, output in
+`bench/18/partB/00-migration-0008-live-snapshot.txt`):
+
+| measurement | value |
+|---|---|
+| source | `~/.local/share/hexapod/hexapod.db`, snapshot 18,268,160 bytes |
+| `ledger` rows before = after | 14,032, ids 1..14,032 unchanged, per-source counts unchanged |
+| every unchanged fact | count, min/max id, per-source counts, json/writer/ts byte sums, FTS row count, FTS MATCH hits (six terms), recall-source hits, `turns` count, indexes, triggers, `integrity_check`: **all identical** |
+| CHECK | 15 values → 25 |
+| elapsed on the live-sized copy | **0.11 s** |
+| probe | all ten new sources accepted, each found through `ledger_fts` (1 hit each); a bogus source still refused with `IntegrityError`; `integrity_check` ok after the inserts |
+| scale | the same migration on a ledger grown to 56,128 rows / 69.8 MB: **0.47 s**, FTS hits identical before and after, `integrity_check` ok |
+| fresh database | 0.001 s, `integrity_check` ok |
+| verdict | **PASS** |
+
+The 69.8 MB scale copy and the snapshot stay in the session scratchpad, not
+under `bench/` (the 5 MB rule); `bench/18/partB/` holds the script and the
+report only, 20 KB total.
+
+`schema_version` is now **8**. The live store is at 7 and migrates on the next
+brain start, which Ryan does; nothing here restarted anything.
+
+### The rendered views
+
+`brain/src/brain/context/views.py`, additive: the same `RenderedViews` hook on
+`state` and `entities` now writes five more files beside `SELF.md` and
+`ROOM.md`.
+
+| file | from | contents |
+|---|---|---|
+| `BECOMING.md` | `mind.becoming` | the target date, the persona note, the digest field by field, the `integrated` stamps, the gaps |
+| `PEOPLE.md` | `mind.people` | the L1 card per person and the L2 facts under it. **Not** the L3 archive: "never auto-surfaced" (s7) |
+| `RITUALS.md` | `mind.rituals` | the beats by status with their evidence counts, then the log ring (`rituals.py:831-843`) |
+| `STORY.md` | `mind.episodic` + `mind.episodic_archive` | lately, the live threads by salience, the last 14 days (⭐ at ≥0.7 or pinned), the last 8 chapters (s6, `episodic.py:48,478-508`) |
+| `INTENTIONS.md` | `mind.intentions` + `mind.route_intents_durable` | the robot's ledger and the durable one under two headings, because the whole difficulty with those two is that they share a word |
+
+The renderers take the row's payload, so `views.py` still imports nothing from
+`mind`: a faculty that has not run renders as "No `state.mind.x` row has been
+written yet". A renderer that raises costs its own file and is logged
+(contract rule 4, applied per view); `test_nothing_reads_the_rendered_views`
+still passes, and `views.py` remains the one module allowed to name the files.
+
+### Coverage
+
+Every rule in sections 4 to 8 of `docs/rules/mind-faculties.md` that Part B
+implements has a test or a reason. 170 tests across five files.
+
+| rules section | rule | test | or the reason |
+|---|---|---|---|
+| s4.1 | noon anchor, target day | `test_the_anchor_is_local_noon_of_the_target_date` | |
+| s4.1 | every corpus filter uses the anchor | `test_every_corpus_section_is_filtered_on_the_target_date` | |
+| s4.1 | children do not get the anchor (D3) | the six target-date tests above | **fixed**, not carried |
+| s4.2 §1 | today's log whole (200,000), yesterday as context (8,000) | `test_every_corpus_section_is_filtered_on_the_target_date` | the `<!-- digest -->` fence strip has no analogue: the grounded block is a query, not a comment in a file |
+| s4.2 §2 | last 8 nudges dated today with a reason, + mood line | same | |
+| s4.2 §3a | who was around, union, explicit "no one detected" | same, `test_no_one_detected_is_an_explicit_line_not_silence` | |
+| s4.2 §3b | roster, 6, background only | `render_corpus` prints it under "NOT today's attendance" | asserted only through the rendered corpus |
+| s4.2 §4 | last 12 tracks | `test_every_corpus_section_is_filtered_on_the_target_date`, `test_the_music_row_accepts_the_key_the_scrobbler_actually_writes` | |
+| s4.2 §4b | action counts, ≤8 noticed targets, last 800 rows | `test_every_corpus_section_is_filtered_on_the_target_date` | |
+| s4.2 §5 | lately + ≤6 thread titles | `_corpus_story` | read from `mind.episodic`; covered indirectly |
+| s4.2 §6 | active/paused goals | `test_the_faculties_this_slice_does_not_have_are_recorded_not_dropped` | no goals engine (s12 unported): the gap is recorded |
+| s4.2 §7 | chronic needs ≥ 0.45 by lane | `test_the_standing_needs_row_reads_the_chronic_levels` | |
+| s4.2 | thin day exits 0 with no digest | `test_a_thin_day_writes_no_digest_and_is_not_a_failure` | |
+| s4.3 | exactly eight keys, types, consumers | `test_the_digest_has_exactly_the_eight_keys`, `test_each_field_records_its_type_and_its_consumers`, `test_coerce_drops_unknown_keys_and_fills_missing_ones`, `test_people_are_coerced_to_name_and_note` | |
+| s4.3 | the six prompt rules | `test_the_prompt_carries_every_shaping_rule` | |
+| s4.4 | `RUN_ORDER`, all eleven, in order | `test_the_run_order_is_the_eleven_verbatim` | |
+| s4.4 | `LIVE_SYSTEMS`, the shadow rule | `test_a_shadow_faculty_applies_nothing` | |
+| s4.4 | resilience: an erroring integrator never takes the others down | Part A's pool (`_gaps`, `FacultyRun`) | Part A owns it; every faculty here returns an outcome rather than raising |
+| s4.4 | the stamp | `test_the_digest_row_is_written_before_integration_and_stamped_after` | |
+| s4.4 | the re-run guard, four branches | `test_the_resume_guard_has_four_branches`, `test_resume_re_runs_the_missing_faculties_without_re_comprehending` | D4's correction: the comparison is against the scheduler's target date, and Part A stamps per (faculty, date) |
+| s4.4 | comprehension failure: nothing written | `test_a_comprehension_failure_writes_no_digest_and_says_so` | |
+| s4.4 | digest written before integration | `test_the_digest_row_is_written_before_integration_and_stamped_after` | |
+| s4.4 | child invocation, 900 s | `test_the_faculties_register_with_the_rules_timeout_and_their_deps` | the cap is now the pool's per-faculty timeout |
+| s4.5 | mood: one call, the ranges, `apply_day_offset` | `test_the_mood_offset_is_written_against_the_target_date_not_today`, `test_the_mood_integrator_is_skipped_without_a_texture_or_a_summary` | |
+| s4.5 | lived, interests, goals, curiosity | `test_the_faculties_this_slice_does_not_have_are_recorded_not_dropped` | no engine in this slice; named in `RUN_ORDER`, recorded as gaps |
+| s4.5 | relationships → people | the `people` faculty and its 37 tests | |
+| s4.5 | rituals → the review | the `rituals` faculty and its 37 tests | |
+| s4.5 | intents: the durable reconcile | five tests in `test_mind_intentions.py` | |
+| s4.5 | episodic → integrate | the `episodic` faculty and its 34 tests | |
+| s4.5 | concepts: decay + prune, the reflective firewall | `test_concepts_decay_on_the_target_date_and_the_minting_gap_is_recorded` | the clustering half needs the moments store (s16), which no part of task 18 owns; the firewall cannot be faked from `mark_moment` rows, which carry no `source` in that vocabulary. Gap recorded |
+| s4.5 | self_intentions → the mint | `test_a_minted_intention_carries_the_rules_shape` and four more | |
+| s5 | every constant | `test_the_constants` | |
+| s5 | the two seeds, born confirmed | `test_the_two_seeds_are_born_confirmed` | |
+| s5 | the record's fields | `test_the_record_carries_every_field` | |
+| s5 | confirm: 3 occasions / 3 days, after `last_demoted_at` | `test_confirm_needs_three_occasions_over_three_days`, `test_only_occasions_after_the_last_demotion_count` | |
+| s5 | candidate retire, both forms | `test_a_candidate_that_never_recurred_retires_on_the_widened_window` | |
+| s5 | fade (occasion quiet), fade (honour starvation) | `test_a_confirmed_beat_fades_on_occasion_quiet_and_on_honor_starvation` | |
+| s5 | revive | `test_a_faded_beat_revives_on_a_fresh_spread_and_resets_its_skips` | |
+| s5 | retire faded | `test_a_faded_beat_retires_on_the_longer_window` | |
+| s5 | evidence caps (90 / 40 / 20 / 12) | `test_occasions_accrue_unconditionally_and_cap_at_ninety_days`, `test_the_retired_tail_is_pruned_but_never_a_live_row`, `test_propose_dedupes_and_respects_the_active_cap` | |
+| s5 | occasion accrual, unconditional | `test_occasions_accrue_unconditionally_and_cap_at_ninety_days`, `test_a_retired_beat_does_not_accrue` | |
+| s5 | fire selection, confirmed only, window, daily | `test_only_confirmed_beats_fire_and_the_window_is_respected`, `test_a_beat_fires_once_a_calendar_day`, `test_a_return_needs_the_absence_gap_widened_by_cadence` | |
+| s5 | social beat spacing 1800 s | `test_no_claim_within_the_social_beat_spacing` | |
+| s5 | spool guard | `test_the_spool_guard_blocks_the_claim`, `test_reconcile_skips_while_the_spool_holds_a_beat` | |
+| s5 | claim transaction | `test_the_claim_transaction_stamps_the_pending_row` | |
+| s5 | honour / silent / revert / no-op (D9) | four tests, above | **bug 2 fixed** |
+| s5 | reconcile at 360 s | `test_a_pending_older_than_the_reconcile_window_reverts` | |
+| s5 | stay-quiet clause | `test_the_stay_quiet_clause_rides_every_claim`, `test_the_review_authors_only_what_the_model_names` | |
+| s5 | propose (dedup, cap, candidate) | `test_propose_dedupes_and_respects_the_active_cap` | |
+| s5 | reinforce, never mints | `test_reinforce_appends_an_occasion_and_never_mints` | |
+| s5 | nightly author: gate, window, model | `test_the_nightly_author_gate_and_its_window`, `test_the_review_authors_only_what_the_model_names` | |
+| s5 | relational mint | `test_the_relational_mint_needs_five_honoured_days_over_seven_with_said`, `test_the_review_confirms_a_relational_mint` | |
+| s5 | nightly retire, then render | `test_the_review_grounds_on_the_target_date_and_stamps_becoming` | the render is the `RITUALS.md` view |
+| s5 | review never confirms | `test_review_never_confirms` | |
+| s5 | quiet hours skip | `test_quiet_hours_stop_the_claim_unless_forced` | |
+| s6 | every constant | `test_the_constants` | |
+| s6 | episode source, no `day_summary` → no write | `test_no_day_summary_writes_nothing` | |
+| s6 | who grounding, and the no-presence clause | `test_a_person_perception_never_saw_is_dropped`, `test_with_no_presence_data_at_all_the_digest_is_trusted` | |
+| s6 | beats: 12 + marks | `test_beats_are_the_first_twelve_events_plus_todays_marks` | |
+| s6 | firsts | `test_firsts_are_people_no_earlier_episode_names` | |
+| s6 | salience, term by term | `test_the_salience_formula` (8 cases), `test_the_mood_peak_is_the_target_dates_nudges` | |
+| s6 | marks: ring 50, the two floors, today's only | `test_marks_come_from_the_mark_moment_ledger_rows_of_the_target_date`, `test_a_mark_raises_the_floor_and_a_high_mark_raises_it_further` | the mark is `mark_moment`'s ledger row (s6's own port note) |
+| s6 | curate call | `test_the_nightly_pass_writes_the_episode_on_the_target_date` | |
+| s6 | apply curation: kind once, touched-only, revise raises | `test_only_a_named_or_new_thread_is_refreshed`, `test_a_threads_kind_is_set_once_and_the_four_settings_are_pinned`, `test_revise_only_raises_an_episodes_salience`, `test_the_lately_line_is_capped_at_twenty_two_words` | |
+| s6 | thread dormancy | `test_threads_go_dormant_after_twenty_one_untouched_days_pinned_exempt` | |
+| s6 | thread merge | `test_the_merge_is_monthly_and_needs_four_live_threads`, `test_a_merge_folds_by_max_and_rewrites_the_episode_refs`, `test_at_most_four_merges_a_run` | |
+| s6 | heat step, once per date | `test_the_heat_step_runs_once_a_date_even_when_curation_failed` | `eras` is unported (s17); the step lives in episodic because s6 runs it |
+| s6 | L3 consolidation, vivid days, idempotent | `test_consolidation_takes_the_oldest_iso_week_older_than_three_weeks` | the raw daily-log archive move has no analogue: the store keeps `turns` and never prunes them (contract rule 2) |
+| s6 | month rollup | `test_the_month_rollup_needs_two_chapters_older_than_seventy_five_days` | the rollup's model call is not wired; `rollup_due` is the gate and is tested |
+| s6 | `STORY.md` contents | `test_the_story_view_is_the_rules_selection` + the view test | |
+| s6 | moment admission and the reflective prunes | -- | **gap**: no moments store (s16) and the three reflective stores are Part C's. Recorded on the row and in the outcome |
+| s6 | eras tick | -- | s17 unported; knob-gated off in RRRobot too |
+| s6 | recall | `test_recall_is_deterministic_over_every_level` | |
+| s6 | forget | `test_forget_removes_a_day_or_a_thread` | |
+| s6 | the four setting threads pinned | `test_a_threads_kind_is_set_once_and_the_four_settings_are_pinned` | |
+| s7 | every constant | `test_the_constants` | |
+| s7 | tiers L0-L3 | `test_show_is_the_l1_card_and_never_the_archive` | |
+| s7 | enrollment gate, tombstones | `test_only_an_enrolled_identity_gets_a_record`, `test_a_tombstone_keeps_a_person_out_until_an_explicit_act` | |
+| s7 | primary, status ladder | `test_ryan_starts_primary_and_everyone_else_starts_new`, `test_the_status_ladder` (6 cases), `test_primary_is_primary_whatever_the_numbers` | |
+| s7 | familiarity (D3) | `test_familiarity_grows_on_the_day_they_were_actually_seen`, `test_familiarity_decays_at_a_sixty_day_half_life_and_composes_exactly`, `test_a_note_bumps_familiarity_by_the_smaller_step` | **bug 1 fixed** |
+| s7 | warmth, and the opinion blend | `test_warmth_decays_toward_its_baseline_and_clamps_the_note_delta`, `test_the_opinion_blend_is_the_loop_guarded_eighty_twenty` | the blend runs with no opinions in this slice; gap recorded |
+| s7 | provenance salience | `test_a_facts_salience_starts_at_its_provenance_and_decays_by_kind` | |
+| s7 | fact decay, expiry, the taste exemption | `test_expiry_beats_the_stated_exemption`, `test_a_stated_or_pinned_fact_never_decays_out`, `test_a_faded_fact_is_archived_unless_a_taste_word_overlaps`, `test_the_taste_exemption_reads_the_taste_store` | |
+| s7 | facts cap 50 | `test_the_fifty_fact_cap_archives_the_weakest_droppable_one` | |
+| s7 | archive cap 2000, slice 12 | `test_the_archive_caps_and_the_curator_sees_a_relevance_slice` | |
+| s7 | cadence every run | `test_cadence_is_recomputed_every_run`, `test_cadence_is_the_median_inter_visit_gap_and_none_below_two_visits` | |
+| s7 | model pass gate, the `--from-digest` context | `test_the_model_pass_is_gated_on_notes_recency_or_a_missing_summary`, `test_the_day_context_is_the_shared_day_plus_their_own_note` | |
+| s7 | apply: dedup, drop→archive, summary 200, notes 3 | `test_curation_adds_drops_and_trims`, `test_facts_dedupe_by_text` | |
+| s7 | seam C1→B2 | `test_the_c1_to_b2_seam_seeds_one_curiosity_under_the_shared_key` | |
+| s7 | seam C1→A3 | -- | **gap**: no opinions store to seed into. Recorded in the outcome and on the row |
+| s7 | forget, per person and purge | `test_forget_purges_the_archive_only_when_asked` | |
+| s7 | health: degrades to decay-only | `test_the_nightly_pass_is_mechanical_when_the_model_fails` | |
+| s3 | `person_arrival_events`, `cadence_days` | `test_an_arrival_is_a_name_in_snapshot_n_but_not_n_minus_one`, `test_cadence_is_the_median_inter_visit_gap_and_none_below_two_visits` | ported into `mind/people.py`; rituals imports them |
+| s8 | every constant | `test_the_constants` | |
+| s8 | the two ledgers are different things | `test_the_two_ledgers_are_kept_apart` | and migration 0008's header says it again |
+| s8 | the record's fields, the id | `test_the_record_carries_every_field`, `test_the_id_is_the_slug_of_do_capped_at_forty_eight` | |
+| s8 | max age 14 d, `expires_ts` | `test_the_sweep_expires_on_age_and_on_expires_ts_against_the_target_date` | |
+| s8 | cap: every open row + 2×24 | `test_the_cap_keeps_every_open_row` | |
+| s8 | add idempotent by id | `test_add_is_idempotent_by_id_and_keeps_the_fired_count` | |
+| s8 | fired: stamp, count, once→fired | `test_firing_once_closes_the_intention_and_recurring_does_not` | |
+| s8 | mint from lived: window, ≤1, the drop rules, the shape | `test_the_mint_takes_the_newest_eight_unminted_live_plans`, `test_a_mint_that_cites_nothing_listed_is_dropped`, `test_a_minted_intention_carries_the_rules_shape`, `test_at_most_one_intention_a_run`, `test_with_no_lived_engine_the_mint_records_a_gap_and_still_sweeps` | there is no lived-capture engine (s15 unported), so the mint has nothing to mint from on the box; the rules are tested against a `mind.lived` fixture |
+| s8 | speaker gate E5c, fail closed | `test_the_speaker_gate_fails_closed`, `test_an_unverified_quote_does_not_ride` | |
+| s8 | `seq_floor ≤ seq` | `test_the_seq_floor_half_of_the_gate_has_no_column_to_read` | **difference**: `speaker_bindings` has no `seq_floor` column; the floor exists only on the wire, in the `speaker_relabel` frame. The gate honours one if a row ever carries it; the fail-closed half is unaffected |
+| s14 | opinions add, nightly, taste promotion | `test_opinions_grow_by_the_step_and_never_more_than_the_cap`, `test_opinions_archive_when_stale_and_promote_to_taste_once` | the nightly half only; `USER.md` promotion needs the prefs block, recorded as a gap |
+| s20 | daily digest rows, quiet day, the music key bug | `test_the_daily_digest_writes_the_grounded_rows_for_the_target_date`, `test_the_daily_digest_says_quiet_day_when_there_is_nothing`, `test_the_daily_digest_music_row_is_not_empty_this_time` | |
+| store contract | the twenty-five sources | `tests/contract/test_store.py` (three migration tests, updated) | |
+| store contract | rendered views, rule 4 per view | `test_the_five_mind_views_render_from_the_state_rows`, `test_a_broken_mind_view_costs_its_own_file_and_no_other` | |
+
+**Gaps this slice records rather than fakes** (all reach
+`state.mind.becoming.gaps` and the faculty's outcome, per D1):
+
+| gap | why |
+|---|---|
+| `lived`, `interests`, `goals`, `curiosity` | no engine in this slice; named in `RUN_ORDER` and `LIVE_SYSTEMS` verbatim |
+| concepts: no minting | the moments store (s16) has no owner in task 18; the reflective firewall cannot be evaluated without it. The decay and prune half runs |
+| episodic: `_admit_moments` and the reflective prunes | same store, plus the three reflective stores are Part C's |
+| people: the A3 warmth blend and the C1→A3 seam | no opinions rows to read or seed (the `opinions` faculty here is the nightly maintenance half, which mints nothing) |
+| self_intentions: nothing to mint from | no lived-capture engine (s15) |
+| opinions: the strong-A2 exemption and the `USER.md` prefs block | no interests engine (s13) |
+
+### Differences from the brief and the rules
+
+1. **`daily_digest` runs inside the window.** D6 records that daily-digest runs
+   at 23:30 "outside it by design", because the target day was implicit. With
+   the target date explicit the design is unnecessary: the block for the day
+   that ended can be written at 01:45 of the night that follows it, which is
+   also what lets it be a stamped faculty instead of a cron job behind a
+   26-hour `after:` guard. `opinions` stays where s1.2 puts it, 01:45.
+2. **`daily_digest` and `opinions` live in `becoming.py`**, not in modules of
+   their own, because neither is in Part B's file list and both are becoming's
+   dependencies. Their faculty names are exactly `daily_digest` and `opinions`.
+3. **The digest's date, `generated_at` and `persona` are not model fields.**
+   The eight the model returns are exactly s4.3's; the three extra live on the
+   row and on the payload object.
+4. **The corpus's "daily log" is the day's `turns` rows**, not
+   `memory/<date>.md`: the store replaces `sessions.db` and the daily log both.
+   The `<!-- digest:start/end -->` fence strip therefore has no analogue.
+5. **Thread ids keep their hyphens** (`mind/episodic.thread_key`).
+   `common.slug` normalises to spaces, which is right for taste keys and person
+   names and wrong for `emergent-self`.
+6. **The taste re-note guard compares what was last promoted**, not the taste
+   row's charge: taste steps an EMA toward the stance rather than storing it,
+   so a charge-based guard would re-note every night until the EMA converged --
+   the exact ratchet the rule exists to prevent.
+7. **`seq_floor` has no column** (above). Recorded rather than invented.
+8. **`route.nightly` still raises `NotYet`.** The durable reconcile it stubs is
+   implemented as `intentions.reconcile_durable` and registered as the
+   `intentions` faculty; `mind/route.py` is task 14's file and Part B did not
+   edit it.
+9. **`mind/__init__.py` was not touched.** Three sessions are editing `mind/`
+   in parallel and the new modules are imported lazily by
+   `mind/faculties.py`; adding them to the package's eager imports would make
+   `import mind` fail on any one of them breaking.
+
+### Tests and lint
+
+```
+uv run pytest tests/rules/test_mind_becoming.py tests/rules/test_mind_rituals.py \
+              tests/rules/test_mind_episodic.py tests/rules/test_mind_people.py \
+              tests/rules/test_mind_intentions.py tests/contract/test_store.py -q
+221 passed
+```
+
+| file | tests |
+|---|---|
+| `tests/rules/test_mind_becoming.py` (becoming, the digest schema, the two deps, the views) | 39 |
+| `tests/rules/test_mind_rituals.py` | 37 |
+| `tests/rules/test_mind_episodic.py` | 34 |
+| `tests/rules/test_mind_people.py` | 37 |
+| `tests/rules/test_mind_intentions.py` | 23 |
+| `tests/contract/test_store.py` (updated for 0008) | 51 |
+
+`make lint` clean over the whole tree. `uv run python -c "import mind"` and
+`uv run python -c "import brain.app"` pass after every edit. `make test` was
+not run (the brief forbids it while five sessions share the tree). Nothing over
+5 MB under `bench/`: `bench/18/partB/` is 20 KB.
+
+Not verified here: the faculties have never run against a real gateway or a
+real digest -- every model call in these tests is a stub, and Part F is the
+first time one meets a tier. The migration has not been applied to the live
+store; it runs at the next brain start, which Ryan does.
 
 ## Part C: predict and the reflective faculties
 
@@ -1121,6 +1509,23 @@ after the pre-night restart, and its tables and verdict pasted here)*.**
 ## Part F: a night on the robot
 
 _(pending)_
+
+## A rule recorded and withdrawn the same hour: the robot in use (2026-09-07)
+
+**Withdrawn.** Ryan said no quiet rule is needed; tests and his sessions may
+overlap as before. Kept here only so the audit's context reads correctly.
+The text as it was issued:
+
+Ryan reported frequent TTS cut-outs while talking to the robot today. Rule,
+verbatim from the planning session, in force from now and to be added to
+CLAUDE.md by them: "when Ryan says he is about to use the robot, no live
+tests against the engines run until he is done; harness turns and smoke
+tests wait. Builds and unit tests that touch no engine may continue." The
+worker's practice: a "robot in use" notice from the planning session pauses
+every agent step that reaches Tier A, Tier B, the TTS or STT engines or the
+robot (mic_feed arms, live-marked tests, probes, `make test` which carries
+live tests), until the all-clear. The audit of today's spoken sessions is
+the section above this one when it lands.
 
 ## Acceptance
 
