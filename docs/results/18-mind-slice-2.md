@@ -8,6 +8,14 @@ box under `~/bench-archive/18/` with its sha256 recorded here (CLAUDE.md, the
 **Final state, read off the box 2026-09-07 09:00Z (Part F's pass).** Repo at
 `4d737fe`. The brain is `MainPID 2071762`, up since **2026-09-07 05:05:34 UTC**
 on tree `d1a31b0`, whose code differs from `4d737fe` only in `REWRITE-PLAN.md`.
+*(**Rebased since**, review 2026-09-07: task 18's checkpoints were replayed onto
+`main` when the withdrawn quiet rule was dropped, so the commit hashes this file
+quotes are pre-rebase and no longer sit on the branch. They map
+`4d737fe` -> `ae6a45e`, `d1a31b0` -> `b605748`, `fc2d6c4` -> `c3c1d0d`,
+`8f6b62f` -> `f63f67f`; each pair carries the same `brain/`, `mind/` and
+`tests/` trees -- `git diff d1a31b0..HEAD -- brain mind tests` is empty -- and
+differs only in `REWRITE-PLAN.md`, `docs/HANDOFF-PLANNING-SESSION.md` and, for
+`4d737fe`, task 17's `deploy/gx10-2/`. The repo is at `2cda6b1`.)*
 The live store is at `schema_version` **8** — migration
 `0008_ledger_faculty_sources`, applied 05:05:35.094Z on that start. The boot
 catch-up ran the never-run window for **2026-09-05** at 05:05:35–40Z in 5.04 s
@@ -304,7 +312,11 @@ opened, because the refusal happens before one is.
 
 It reads the live run when there is one and the **stamps** otherwise, so a
 brain restarted after the window still reports the night that ran
-(`test_health_reads_the_stamps_after_a_restart`).
+(`test_health_reads_the_stamps_after_a_restart`). **Corrected by the live night
+(F1):** while a window is *actually running* it reported the new `target_date`
+beside the previous run's `faculties` array -- for the 93 s the real window ran
+it read neither the live run nor tonight's stamps, and corrected itself at the
+first sample after the window closed.
 
 ### A.7 The tests
 
@@ -389,7 +401,9 @@ registry registers `['nightly_window', 'nightly_resume']`, reports
 faculties, and builds `StoreFactory(path=...)` with `start_method spawn`.
 (Asked at 01:44, `health().target_date` is the *previous* night's date: the
 last fire of the window job was yesterday's 01:45. That is the rule answering
-correctly, not an off-by-one — a minute later, after the fire, it is the 7th.)
+correctly, not an off-by-one — a minute later, after the fire, it is
+**2026-09-06**, the service day that just ended, which is the date the real
+window stamped on the night of the 7th, F.1.)
 
 `skipped: {"briefing": "not importable: …", "music": "not importable: …"}` —
 Part D's two, absent without an error, which is the behaviour A.1 promised.
@@ -479,7 +493,7 @@ The target date is **not** a knob.
 ### Pre-night state
 
 Read off the code and the box at **2026-09-07 04:55 UTC (2026-09-06 21:55
-local)**, tree `fc2d6c4` (Parts A-E checkpointed) plus this pass's ledger-source
+local)**, tree `fc2d6c4` (Parts A-E checkpointed; `c3c1d0d` after the rebase) plus this pass's ledger-source
 switch in the working tree. Nothing was restarted to produce it; every line
 below is from the source, the shipped defaults, `/home/ryan/.config/hexapod/brain.env`
 and a read-only open of the live store.
@@ -807,7 +821,9 @@ kind and is the column recall and the console filter on without a join
 (`ledger_source_ts`; `source UNINDEXED` in `ledger_fts`), and five engines with
 five stores and five failure modes under one label is a distinction the store
 could not get back without another rebuild. Part C's `mind.residents.
-LEDGER_SOURCE` can be set to any of the six now that this has landed.
+LEDGER_SOURCE` could be set to any of the six once this landed -- and was, in
+the same pass: the shared constant is **gone** and each faculty module spells
+its own name (see "Pre-night state" and C2's superseded note).
 
 Method: byte for byte 0007's, which was 0006's and 0005's -- SQLite cannot
 ALTER a CHECK, so `ledger` is rebuilt, `ledger_fts` and its three triggers are
@@ -1096,10 +1112,12 @@ Produced from the code by `bench/18/partC/job-table.py`
 | `mind_belief` | armed, self re-arming | 900 s | 600 s | -- | `BRAIN_MIND_BELIEF` | off | -- | yes | n/a, no tier call |
 | `mind_curiosity_decay` | 300 s | -- | -- | 8 durable / 10 reflective / 10 ephemeral | `BRAIN_MIND_CURIOSITY_DECAY` | on | -- | yes | n/a |
 | `mind_rest_beats` | 10 s | -- | -- | -- | `BRAIN_MIND_REST_BEATS` | on | -- | yes | n/a |
-| `mind_writeback` | 10 s | -- | 20 s wait | 24 pending | `BRAIN_MIND_WRITEBACK` | on | -- | yes | n/a |
+| `mind_writeback` | 10 s | -- | -- | 24 pending | `BRAIN_MIND_WRITEBACK` | on | -- | yes | n/a |
 
 Wall caps: predict 38 s, the four model faculties 90 s, belief and the decay
-commit 30 s, rest beats 5 s, the drain 10 s. Every job is `quiet` (task 12
+commit 30 s, rest beats 5 s, the drain 10 s. The drain's 20 s is
+`VOICED_WAIT_S`, the pending entry's own wait, not a phase offset; the
+generated table leaves its phase column empty. Every job is `quiet` (task 12
 Part D): between them they fire about 26,000 times a day and `ledger` is never
 pruned (store contract rule 2). What the *mind* records per pass is written
 regardless -- one `reflective_pass` row per faculty pass, one row per forecast
@@ -1817,10 +1835,10 @@ all task 14's, untouched.
 | the knob | `BRAIN_HISTORY_FOLD_SILENCE_S`, default **20 s** (`DEFAULT_FOLD_SILENCE_S`, `brain/src/brain/context/history.py:484`) |
 | the timer | `SessionHistory.last_turn_at`, armed on every **terminal** turn the region takes in -- the assistant row, which is what `append_rows` joins a run to the region on (`history.py:956`). It is taken from the row's own `ts` where that parses (`row_epoch`, `history.py:530`), not from "now", so a brain that restarts into a room that stopped talking an hour ago folds immediately instead of waiting out its own start. An unparseable or future `ts` reads as now, which is the conservative direction. |
 | the gate | `fold_ready` (`history.py:1127`) = `may_summarise` **and** (`silent_for >= fold_silence_s` **or** `at_backstop`). `silent_for` (`:1098`) returns `inf` for a region with no turn of its own, so a session nobody is talking to is quiet by definition. |
-| where it is asked | `Brain.summarise_history` (`brain/src/brain/app.py:1871`), before the region is claimed and before any call is made. A deferral costs one predicate. |
+| where it is asked | `Brain.summarise_history` (`brain/src/brain/app.py:1907`), before the region is claimed and before any call is made. A deferral costs one predicate. |
 | what a deferral is | **not a failure, and not the yield rule's deferral either.** No call is made, no engine slot is spent, no `model_gateway` row is written, `summary_failures` and `summary_backoff_s` do not move, and it is counted on its own key, `deferred_silence` (`defer_for_silence`, `history.py:1142`). |
 | what still runs | **everything else.** The per-turn seal, the block padding and the background re-warm run after every terminal turn exactly as task 14 Part E.2 left them. The region is served verbatim throughout and stays a prefix-cache hit; the only thing that waits is the condensation, and the region runs over its ceiling at the 45 ms a held block that Part E.2 measured. |
-| what schedules the fold | **the existing self-retry**, `Brain._arm_summary_retry` (`app.py:2219`), not a new scheduler job. Three reasons: it already re-asks every condition when it wakes, it is one task and cannot pile up, and it works before the ASGI lifespan has built the scheduler -- which matters, because the pre-warm seal at start can want a fold. What changed is only *how long it sleeps*: `SessionHistory.next_fold_at` (`history.py:1156`) instead of the yield rule's flat `SUMMARY_HELD_RETRY_S`. Under silence there is no next terminal turn to restart the chain, so this arming is the whole schedule. |
+| what schedules the fold | **the existing self-retry**, `Brain._arm_summary_retry` (`app.py:2436`), not a new scheduler job. Three reasons: it already re-asks every condition when it wakes, it is one task and cannot pile up, and it works before the ASGI lifespan has built the scheduler -- which matters, because the pre-warm seal at start can want a fold. What changed is only *how long it sleeps*: `SessionHistory.next_fold_at` (`history.py:1156`) instead of the yield rule's flat `SUMMARY_HELD_RETRY_S`. Under silence there is no next terminal turn to restart the chain, so this arming is the whole schedule. |
 
 **The one subtlety worth recording.** The silence gate does **not** ride
 `summary_retry_at`, the field the failure backoff and the yield rule's
@@ -1840,8 +1858,8 @@ ignores it entirely at the backstop.
 | the knob | `BRAIN_HISTORY_FOLD_BACKSTOP_BLOCKS`, default **4** (`DEFAULT_FOLD_BACKSTOP_BLOCKS`, `history.py:497`). 0 makes the backstop the ceiling itself, which is the pre-task-18 behaviour. |
 | when it fires | `at_backstop` (`history.py:1111`) = `sealed_blocks >= max_blocks + fold_backstop_blocks`. **Sealed** blocks, because that is the count `at_ceiling` is expressed in and the count F.6.2.3 watched go 8 -> 10. At the shipped ceiling of 8 that is 12 blocks, ~6,272 tokens of slack -- 180 ms of first-token time at 45 ms a block, and 60-odd turns of unbroken speech at the ~100 tokens an exchange the robot measures. |
 | the bound it gives | one seal's overshoot. The fold is asked *after* the seal that crossed the line, so the region can be one seal past the backstop and no further; `region.dropped` stays 0 throughout (nothing is ever dropped mid-session under `per_turn`). |
-| the exemption | the backstop's call, and only it, sets `tags[AMBIENT_EXEMPT_TAG] = EXEMPT_PAST_PREFILL` (`brain/src/brain/gateway/gateway.py:87-88`). `abort_ambient` then skips it **once it is flagged past-prefill** (`_Ambient.exempt` `:202`, `abort` `:218`, the skip and the `ambient_exempted` counter `:536`). Before its first token it is abortable exactly as it always was, and the consumer retries. |
-| the flag | set on the first delta the engine sends, inside the streaming read loop (`gateway.py:629`). |
+| the exemption | the backstop's call, and only it, sets `tags[AMBIENT_EXEMPT_TAG] = EXEMPT_PAST_PREFILL` (`brain/src/brain/gateway/gateway.py:128-129`). `abort_ambient` then skips it **once it is flagged past-prefill** (`_Ambient.exempt` `:256`, `abort` `:265`, the skip and the `ambient_exempted` counter `:650`). Before its first token it is abortable exactly as it always was, and the consumer retries. |
+| the flag | set on the first delta the engine sends, inside the streaming read loop (`gateway.py:756`). |
 
 **"Past its prefill" is implemented by streaming the summary call, and here is
 why.** The brief put the choice plainly: on a non-streaming call the first
@@ -1861,7 +1879,7 @@ call or a time proxy from the measured prefill rate.
   already wraps every ambient stream's per-line read in the abort handle (task
   14 F.6.2.2), so flagging the entry on the first delta is one line, and the
   gateway can then say "past its prefill" because the engine said so.
-  `Brain._summary_completion` (`app.py:2012`) builds the same messages, the
+  `Brain._summary_completion` (`app.py:2094`) builds the same messages, the
   same `max_tokens`, the same sized deadline, thinking off, and accumulates the
   `TextDelta`s into the `Completion` the caller already handled.
 * **This is not a claim that the non-streaming abort was broken.** F.6.2.1
@@ -1905,7 +1923,7 @@ BRAIN_HISTORY_FOLD_BACKSTOP_BLOCKS=4     # 0 = the backstop is the ceiling
 ```
 
 Both in `deploy/brain.env.example` with their reasons, read in
-`Config.from_env` (`app.py:478-485`), carried to every region through
+`Config.from_env` (`app.py:503-508`), carried to every region through
 `ContextAssembler` (`brain/src/brain/context/assembly.py:246`, `:277`, `:400`)
 and clamped at 0 rather than rejected.
 
@@ -1986,10 +2004,12 @@ bash bench/18/partE/live_check.sh          # after the pre-night restart
 
 Output: `00-live-check.txt` (three tables and the verdict), `01-live-check.json`
 (every row), `02-health-after.json`, `03-window.txt`, and `04-brain-log.txt`
-(the brain's own lines about the fold, from a read-only journal). It starts no
+(the brain's own lines about the fold, from a read-only journal; **empty on the
+run** -- the brain logged no fold line, which the verdict block records as
+"brain log lines about the fold: 0"). It starts no
 background process, so there is no PID to stop.
 
-**Result: run 2026-09-07T05:05:45Z-05:14:47Z against the restarted brain
+**Result: run 2026-09-07T05:05:57Z-05:14:47Z against the restarted brain
 (`MainPID 2071762`, tree `d1a31b0`), exit 0, PASS.** The tables and the verdict
 are in "E.6 result" at the end of this part and in
 `bench/18/partE/00-live-check.txt`.
@@ -2010,7 +2030,7 @@ are in "E.6 result" at the end of this part and in
    scheduler. Reasons in E.1. One consequence: a region whose retry chain is
    somehow broken has no second mechanism to fall back on, so
    `_arm_summary_retry` now re-arms rather than giving up when it wakes to a
-   region that is still at its ceiling with a wait outstanding (`app.py:2206`).
+   region that is still at its ceiling with a wait outstanding (`app.py:2465-2470`).
 4. **`brain/src/brain/context/assembly.py` was touched** -- four additive lines
    -- to carry the two knobs from the config to each region. It is not in this
    part's owned-file list and no other part was editing it.
@@ -2024,7 +2044,7 @@ are in "E.6 result" at the end of this part and in
   live turn, no engine call, not even a `/health` GET: every number above is
   from tests on this box.
 * ~~The live check's own verdict (E.6) -- unrun by design.~~ **Reconciled
-  2026-09-07 by Part F:** it ran at 05:05:45-05:14:47Z after the pre-night
+  2026-09-07 by Part F:** it ran at 05:05:57-05:14:47Z after the pre-night
   restart and passed (exit 0). See "E.6 result" below and
   `bench/18/partE/00-live-check.txt`.
 * The exemption has never been exercised against **vLLM**. The gateway's side
@@ -2040,7 +2060,7 @@ are in "E.6 result" at the end of this part and in
   the fold rather than firing it early -- the safe direction, but untested
   against a real oddity.
 
-#### E.6 result (run 2026-09-07T05:05:45Z-05:14:47Z, brain MainPID 2071762 on d1a31b0)
+#### E.6 result (run 2026-09-07T05:05:57Z-05:14:47Z, brain MainPID 2071762 on d1a31b0)
 
 `bash bench/18/partE/live_check.sh` -> `bench/18/partE/00-live-check.txt`, exit 0,
 **PASS**. Thirty harness turns at 15 s on probe session `fold-probe` (the robot
@@ -2087,7 +2107,7 @@ predicted it would.
 | fact | value | evidence |
 |---|---|---|
 | brain | `MainPID 2071762`, `ExecMainStartTimestamp` **2026-09-07 05:05:34 UTC**, `WorkingDirectory=/home/ryan/Repos/Hexapod` | `systemctl --user show brain.service`, `/proc/2071762/cwd` |
-| code it runs | tree `d1a31b0`; the repo is at `4d737fe` and the only non-`docs/`, non-`bench/` file that differs is `REWRITE-PLAN.md` | `git diff --name-only d1a31b0 HEAD` |
+| code it runs | tree `d1a31b0` (`b605748` after the rebase, same code); the repo was at `4d737fe` (now `ae6a45e`) and the only non-`docs/`, non-`bench/` file that differs is `REWRITE-PLAN.md` | `git diff --name-only d1a31b0 HEAD` |
 | store | `schema_version` **8**, migration `ledger_faculty_sources` applied **2026-09-07T05:05:35.094Z** — 0.5 s into the restart, before any faculty wrote | `schema_migrations` |
 | prelude | the boot catch-up ran the never-run window for **2026-09-05** at 05:05:35.769–05:05:40.808Z (F.7) | `bench/18/04-catchup-window-0905.txt`, `jobs` |
 | the fire | `nightly_window` at **2026-09-07T08:45:00.001Z** = 01:45 local Mon 7 Sep, cron `45 1 * * *`, `America/Vancouver` | `brain.log`, `ledger` scheduler row |
@@ -2139,7 +2159,7 @@ Generated by `bench/18/partF/10-window.py` →
 | model calls | **2**, both `complete_json`, both **Tier A priority 2**, both tagged `component: nightly`. **Tier B: 0 calls** — `num_requests_running{tier-b}` is 0.0 in all 21 samples across the window |
 | tokens | prompt **64**, cached **0**, completion **16** — all of it `intents.reconcile`. `becoming.comprehend` returned no token counts at all because it never returned |
 | gateway holds | none. The speech hold was down the whole window; no faculty raised `GatewayHeld` |
-| peak concurrency | **2**, the pool size. Two faculties were in flight for the first 3.53 s (08:45:00.002–08:45:03.529) and again for the last 2.4 s (08:46:30.835–08:46:33.097); for the 87.3 s between them only `becoming` was alive, because everything left depends on it |
+| peak concurrency | **2**, the pool size. Two faculties were in flight for the first 3.53 s (08:45:00.002–08:45:03.529) and again over the last 2.26 s (08:46:30.835–08:46:33.097); for the 87.3 s between them only `becoming` was alive, because everything left depends on it |
 | target date | `2026-09-06` on all 18 `jobs` keys, all 18 `after_guards.target_date`, and inside all 16 of the 18 outcomes that carry a `date` field (`mood_integrate` and `concepts` return none) |
 
 **Concurrency, from the start/end instants.** The window is two lanes:
@@ -2690,7 +2710,7 @@ worker's practice: a "robot in use" notice from the planning session pauses
 every agent step that reaches Tier A, Tier B, the TTS or STT engines or the
 robot (mic_feed arms, live-marked tests, probes, `make test` which carries
 live tests), until the all-clear. The audit of today's spoken sessions is
-the section above this one when it lands.
+the section immediately **below** this one.
 
 ## Engine contention during Ryan's spoken sessions (audit, 2026-09-07)
 
@@ -2749,10 +2769,16 @@ externals against 81 real ones — because the ledger `ts` is the call's *end*
 and it has no row for `/tokenize` at all. It is kept only as the discarded
 alternative.)
 
-Day totals, UTC 2026-09-07 00:00 to the audit's cut-off at **04:41Z**. Live
-tests kept running after that (further `bench/08/live` runs at 04:35:30,
-04:36:31, 04:37:31 and 04:43:04Z), so these totals grow; no spoken session
-extends past 04:13:26Z, so the per-session numbers below are final.
+Day totals, UTC 2026-09-07 00:00 to the audit's cut-off at **04:41Z** — an
+access line counts when its **bracket ends** before 04:41Z. Live tests kept
+running through and past it (`bench/08/live` runs at 04:35:30, 04:36:31,
+04:37:31 and 04:43:04Z, whose brackets close after the cut-off), so these
+totals grow; no spoken session extends past 04:13:26Z, so the per-session
+numbers below are final. The raw artefacts were generated at 04:45:03Z and
+carry the **uncut** figures — 1,439 / 3,298 / 517 access lines and 86 / 1,216 /
+21 external (`bench/18/audit/61-httpx-attribution.txt`,
+`62-external-hits.json`); the table below is those files filtered to the
+cut-off.
 
 | engine | path | access lines | brain httpx lines | external |
 |---|---|---|---|---|
@@ -2819,7 +2845,7 @@ playback, as a percentage of that reply's own wall.
   priority 0, p50 3,500 ms, max 5,281 ms), `mind.intent` 7 (tier b, priority 1,
   p50 2,172 ms), `history_summary` 1 (tier a, priority 1, aborted for voice
   after 268 ms), `recall.write` 34 and `recall` 8 on the embed tier.
-* The brain restarted at 02:54:45Z, 4½ minutes before the window opened, and
+* The brain restarted at 02:54:45Z, 4¼ minutes before the window opened, and
   not inside it.
 
 ### Every non-brain engine request during a spoken session
@@ -2998,13 +3024,13 @@ because the hold was Tier A only.
 | # | change | where |
 |---|---|---|
 | 1 | The warm's priority is **1**, not 0 -- `WARM_PRIORITY`, with the audit's numbers as its reason. Nothing else about the request moves: same messages, same `tools`, same `max_tokens`, same `consumer=warm` tag, thinking off. | `brain/src/brain/app.py:181`, request at `app.py:1237` |
-| 2 | A warm issued while the hold is up is **deferred**: one pending record per session (latest wins), a one-shot release waiter on the valve, and one re-issue when the last audio chunk is out. Not skipped, not aborted. | `app.py:2275` (`_defer_warm`), `app.py:2359` (`_on_warm_release`), `app.py:2391` (`_run_pending_warms`) |
+| 2 | A warm issued while the hold is up is **deferred**: one pending record per session (latest wins), a one-shot release waiter on the valve, and one re-issue when the last audio chunk is out. Not skipped, not aborted. | `app.py:2277` (`_defer_warm`), `app.py:2366` (`_on_warm_release`), `app.py:2398` (`_run_pending_warms`) |
 | 3 | The valve gained an awaitable-free wake-up: `SpeechHold.on_release(cb)`, one-shot, fired after the valve is open so a callback that asks `held()` is told the truth. Registers nothing when the valve is already open, which resolves the check-then-register race to "warm now". | `brain/src/brain/scheduler/hold.py:190`, `:210` |
 | 4 | A voice turn arriving during the deferral **drops** it: the pending warm is registered with the gateway and `abort_ambient` -- already called by `RunEngine.submit` on admission -- drops deferred work with the calls it aborts. The turn's own prefill warms the same prefix. | `brain/src/brain/gateway/gateway.py:586` (`defer_ambient`), `:609` (`drop_deferred`), called from `abort_ambient` |
 | 5 | `_check_ambient_hold` now covers **priority >= 1 on tiers a and b** (`HELD_TIERS`), which is what brings `mind.intent` under the hold. | `gateway.py:86`, check at `gateway.py:500` |
 | 6 | What replaces "Tier B is exempt": **the turn's own path is exempt**, by name. `HOLD_EXEMPT_TAG` / `TURN_PATH_KINDS` -- the floor classifier keeps its exemption through the `kind=floor-classify` tag `gates.py` already stamps (it is `FLOOR_CLASSIFY_PRIORITY = 1` on tier b, a gate call a person is waiting on), and a gate call written later opts out with `tags["hold_exempt"] = "turn_path"`. | `gateway.py:107`, `gateway.py:132` (`_is_turn_path`) |
 | 7 | An intent call the gateway refuses mid-spin hands its utterance **back** rather than marking it seen, so a held tick loses no intention. (Without this the new hold would have silently dropped up to three utterances per held spin.) | `brain/src/brain/mind_loop/residents.py:312` |
-| 8 | `/health.prefix_warm_deferrals` -- `deferred`, `dropped`, `resumed`, `pending`, `priority` -- and `hold.health().release_waiters`, so the ruling is visible from outside the process. | `app.py:2413` |
+| 8 | `/health.prefix_warm_deferrals` -- `deferred`, `dropped`, `resumed`, `pending`, `priority` -- and `hold.health().release_waiters`, so the ruling is visible from outside the process. | `app.py:2421` |
 
 ### The tests
 
@@ -3048,10 +3074,10 @@ file that carries the evidence.
 |---|---|---|---|
 | 1 | Part A's window tests over a fake week, target dates correct on every faculty | **met** | A.7: `tests/rules/test_nightly_week.py` (11) + `test_nightly.py` (30) + `test_scheduler.py` (42), **82 passed in 16.1 s**, `bench/18/partA/pytest.txt`. `test_the_week` asserts `engines.seen[name] == targets` for all four faculties over seven nights; the boot-catch-up, timeout, resume, dependency-failed, `ONCE_AT` and DST cases are each their own test. Confirmed live: all **18** stamps of the real window carry `target_date 2026-09-06` and all 18 of the catch-up carry `2026-09-05` (F.1, F.2, F.7) |
 | 2 | Parts B to D with their rules tests; every rule in the faculties doc has a test or a reason | **met** | Part B 221 passed (`test_mind_becoming` 39, `rituals` 37, `episodic` 34, `people` 37, `intentions` 23, `contract/test_store` 51) with the s4–s8 coverage table and its six recorded gaps; Part C 361 passed across eight files (`bench/18/partC/01-tests.txt`) with the s9–s11 coverage table and differences C1–C11; Part D 179 passed (`bench/18/partD/pytest.txt`) with D.5's three "reason, not test" rules named in code as `briefing.NOT_CARRIED`. The two extraction bugs are fixed, not carried, and each has its own test |
-| 3 | Part E's two branches tested and the live check recorded | **met** | E.5: nine new `test_history.py` tests (silence branch) and four new `test_ambient_abort.py` tests (backstop/exemption branch), 156 passed together. The live check **ran** — `bash bench/18/partE/live_check.sh` at 05:05:45–05:14:47Z against the restarted brain, exit 0, **PASS**: 0 summary calls attempted during 30 turns, 0 aborted, 45 folds deferred for silence, 1 fold landed 30.1 s after the room went quiet, 8 blocks → 2, `dropped 0`. Tables in "E.6 result" and `bench/18/partE/00-live-check.txt`; the E.6 and E.8 placeholders are reconciled |
+| 3 | Part E's two branches tested and the live check recorded | **met** | E.5: nine new `test_history.py` tests (silence branch) and four new `test_ambient_abort.py` tests (backstop/exemption branch), 156 passed together. The live check **ran** — `bash bench/18/partE/live_check.sh` at 05:05:57–05:14:47Z against the restarted brain, exit 0, **PASS**: 0 summary calls attempted during 30 turns, 0 aborted, 45 folds deferred for silence, 1 fold landed 30.1 s after the room went quiet, 8 blocks → 2, `dropped 0`. Tables in "E.6 result" and `bench/18/partE/00-live-check.txt`; the E.6 and E.8 placeholders are reconciled |
 | 4 | Part F's table and digest in the results | **met, with the digest empty and the reason recorded** | F.2 is the window as one table — 18 faculties, order, deps, start/end, ms, cap, tier/priority, calls, tokens, outcome, gaps, placeholder — with totals, the two-lane concurrency and the target date on every stamp; F.4 is the digest section, and it says in the robot's own rendering (`BECOMING.md`: "The digest — None written.") that `becoming.comprehend` spent its 90 s deadline and produced nothing, quotes everything the night *did* write, and marks the placeholder persona and the two stubbed sources. Raw tables: `bench/18/partF/11-window-2026-09-06.csv`, `12-window-2026-09-06.md`, `21-gpu-summary.txt`, `31-health-series.csv`, `views/` |
 | 5 | `make lint` clean | **met** | `uv run ruff check .` — "All checks passed!", repo-wide, 2026-09-07T05:04:10Z, `bench/18/01-lint-test-prenight.txt`. Part F added only `bench/18/partF/` scripts and this results text; `uv run ruff check bench/18/partF` is clean |
-| 6 | `make test` clean | **met on the pre-night tree** | **2,602 passed, 1 xfailed**, 150 warnings, 59.38 s, run once alone at 2026-09-07T05:04–05:05Z on tree `8f6b62f` + 17 uncommitted paths (which is the `d1a31b0` the brain runs), `bench/18/01-lint-test-prenight.txt`. **Not re-run after the night**, deliberately: `make test` carries live-marked cases that reach Tier A and Tier B, and re-running it would have written engine traffic into the night's own logs and the audit's attribution. The tree has not changed since — `git status` shows only the untracked `bench/18/partF/` |
+| 6 | `make test` clean | **met on the pre-night tree** | **2,602 passed, 1 xfailed**, 150 warnings, 59.38 s, run once alone at 2026-09-07T05:04–05:05Z on tree `8f6b62f` + 17 uncommitted paths (which is the `d1a31b0` the brain runs; `f63f67f` and `b605748` after the rebase), `bench/18/01-lint-test-prenight.txt`. **Not re-run after the night**, deliberately: `make test` carries live-marked cases that reach Tier A and Tier B, and re-running it would have written engine traffic into the night's own logs and the audit's attribution. The tree has not changed since — `git status` shows only the untracked `bench/18/partF/` |
 | 7 | nothing over 5 MB under `bench/` | **met for everything task 18 wrote** | `bench/18/` is **2.4 MB**; its largest file is `partF/night/vllm-metrics.txt` at 811,538 bytes. The night's two oversize artefacts are on the box with their hashes recorded: `~/bench-archive/18/20260907-partF-health.jsonl` (5,405,856 B, sha256 `2bc994f8…5cadffe`, `bench/18/partF/33-health-jsonl.sha256`) and the audit's `~/bench-archive/18/20260907-pi-journal-masked.txt` (19.9 MB, `bench/18/audit/20-pi-journal-masked.sha256`). **Caveat, stated rather than glossed:** `find bench -size +5M` still returns 12 files — 8 under `bench/14`, 3 under `bench/04`, 1 under `bench/05`. All predate the 2026-09-07 ruling, which CLAUDE.md scopes prospectively and which exempts `bench/14` by name ("that one stays"). Task 18 added none of them and removed none of them |
 
 **Ryan's parts, still open and still not blocking**: the persona files (the
