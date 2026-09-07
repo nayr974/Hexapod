@@ -1,0 +1,31 @@
+# Task 18 Part C: the rules tests and lint
+
+```
+$ date -u
+Mon Sep  7 04:19:25 AM UTC 2026
+
+$ pgrep -a pytest   # empty before the run, per the brief
+
+$ uv run pytest tests/rules/test_mind_{predict,loom,reverie,replay,preoccupation,belief,residents,loop_reflective}.py tests/rules/test_mind_loop.py tests/rules/test_yield.py -q
+.                                                                        [100%]
+361 passed in 2.90s
+
+per file:
+tests/rules/test_mind_predict.py: 55
+tests/rules/test_mind_loom.py: 18
+tests/rules/test_mind_reverie.py: 7
+tests/rules/test_mind_replay.py: 23
+tests/rules/test_mind_preoccupation.py: 27
+tests/rules/test_mind_belief.py: 32
+tests/rules/test_mind_residents.py: 46
+tests/rules/test_mind_loop_reflective.py: 31
+
+$ uv run ruff check <Part C files>
+All checks passed!
+
+$ uv run python -c "import brain.app"
+ok
+```
+
+`make lint` over the whole tree reports one I001 in `tests/rules/test_mind_rituals.py`,
+which is Part B's file and not touched here.

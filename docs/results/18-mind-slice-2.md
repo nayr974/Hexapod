@@ -458,7 +458,414 @@ _(pending)_
 
 ## Part C: predict and the reflective faculties
 
-_(pending)_
+Nine scheduler jobs and seven new `mind/` modules. Everything runs behind
+`BRAIN_MIND_LOOP` and its own knob; nothing reached a tier, the live store or
+the robot in this part.
+
+### What was built, and where
+
+| what | module | job | state | ledger |
+|---|---|---|---|---|
+| predict: gate, digest, prompt, parse, ground truth, Brier, skill, consume | `mind/predict.py` | `mind_predict` | `mind.predict` | `predict_forecast`, `predict_scored`, `predict_consume`, `predict_nightly` |
+| loom: the arm-and-fire mechanism both it and reverie use | `mind/loom.py` | `mind_loom` | `curiosity.loom-*`, `mind.loom` | `reflective_pass`, `reflective_nightly` |
+| reverie: the second `Spec` over loom's mechanism | `mind/reverie.py` | `mind_reverie` | `curiosity.reverie-*`, `mind.reverie` | same, `family: reverie` |
+| replay: cursor, signature, priors, arm, prune, mood residue | `mind/replay.py` | `mind_replay` | `mind.replay` | same, `family: replay` |
+| preoccupation: the slice, the anti-echo gate, decay, cap, cool | `mind/preoccupation.py` | `mind_preoccupation` | `mind.preoccupation`, `curiosity.preoccupation-*` | same, `family: preoccupation` |
+| belief: buckets, tiling tally, graduate, demote, nightly decay | `mind/belief.py` | `mind_belief` | `mind.belief` | `belief_graduated`, `belief_demoted` |
+| the shared reflective machinery, the three residents, the drain | `mind/residents.py` | `mind_curiosity_decay`, `mind_rest_beats`, `mind_writeback` | `mind.reflective`, `mind.writeback`, `mind.rest_beats`, `mind.curiosity_decay`, `curiosity.*` | `mark_moment`, `note_curiosity` (`source: memory`) |
+| the nine handlers, the knobs, the phases, the yield | `brain/mind_loop/reflective.py` | -- | -- | -- |
+
+Each of the six engines registers a nightly `Faculty` through Part A's
+`register_faculties()` hook, all Tier B at priority 1 except belief, which
+makes no model call. `mind/faculties.py`'s `ORDER` already places them at
+80-90, after the memory is written; none declares a `deps`, because none of
+them reads the becoming digest -- their substrate is the moment and lived-beat
+ledger, which every faculty above them has already written by the time they
+run.
+
+The one additive call site in `loop.py` is at the end of `MindLoop.attach`:
+`reflective.register_jobs(scheduler, self)` inside a `try`, with the module
+imported in the same block so a tree without it still attaches. Nothing in
+`app.py` was needed.
+
+### The job table
+
+Produced from the code by `bench/18/partC/job-table.py`
+(`bench/18/partC/00-job-table.md`).
+
+| job | cadence | refractory | phase | cap | knob | default | tier/pri | quiet | ambient |
+|---|---|---|---|---|---|---|---|---|---|
+| `mind_predict` | 300 s | -- | -- | -- | `BRAIN_MIND_PREDICT` | on | b/1 | yes | yes (`mark_ambient`) |
+| `mind_loom` | armed, self re-arming | 900 s | 0 s | 4 live arms | `BRAIN_MIND_LOOM` | on | b/1 | yes | at the tier call |
+| `mind_reverie` | armed, self re-arming | 1500 s | 300 s | 3 live arms | `BRAIN_MIND_REVERIE` | on | b/1 | yes | at the tier call |
+| `mind_replay` | armed, self re-arming | 600 s | 150 s | -- | `BRAIN_MIND_REPLAY` | off | b/1 | yes | at the tier call |
+| `mind_preoccupation` | armed, self re-arming | 1800 s | 450 s | 2 alive concerns | `BRAIN_MIND_PREOCCUPATION` | on | b/1 | yes | at the tier call |
+| `mind_belief` | armed, self re-arming | 900 s | 600 s | -- | `BRAIN_MIND_BELIEF` | off | -- | yes | n/a, no tier call |
+| `mind_curiosity_decay` | 300 s | -- | -- | 8 durable / 10 reflective / 10 ephemeral | `BRAIN_MIND_CURIOSITY_DECAY` | on | -- | yes | n/a |
+| `mind_rest_beats` | 10 s | -- | -- | -- | `BRAIN_MIND_REST_BEATS` | on | -- | yes | n/a |
+| `mind_writeback` | 10 s | -- | 20 s wait | 24 pending | `BRAIN_MIND_WRITEBACK` | on | -- | yes | n/a |
+
+Wall caps: predict 38 s, the four model faculties 90 s, belief and the decay
+commit 30 s, rest beats 5 s, the drain 10 s. Every job is `quiet` (task 12
+Part D): between them they fire about 26,000 times a day and `ledger` is never
+pruned (store contract rule 2). What the *mind* records per pass is written
+regardless -- one `reflective_pass` row per faculty pass, one row per forecast
+and per scored window.
+
+**The knob defaults are the values the rules record as live, which are not the
+code defaults.** All five faculties are `False` in `inner_voice.py:410-437`
+(2026-06-30), but the extraction is explicit that this is not the live value:
+arch.md 3.9 records that Loom, Reverie and Preoccupation "have since earned
+arm-and-fire voice paths", which the rules doc reads as "they were switched on
+in the live knob file". So those three default on. Replay and belief default
+off: arch.md does not name them, so the code default *is* the recorded live
+value, and belief is additionally measured inert.
+
+**Two of the rules' three "every spin" residents are 10 s jobs and one is a
+300 s job**, because that is the cadence each rule gives: rest beats and the
+writeback drain ran every spin (`IV:2512-2545`, `IV:515-525`), the curiosity
+decay commit every 300 s (`IV:2551-2555`).
+
+### Why five of the nine are *armed* jobs
+
+The phase offsets exist so "equal cadences don't align and stampede the 35B
+after a restart" (`inner_voice.py:695-697`, P0.3 2026-06-30). An `every_s` job
+cannot carry one: `Scheduler.arm()` recomputes every `every_s` job's first fire
+from a single instant at `start()`, which would put loom and belief -- both on
+a 900 s refractory -- on the same tick for ever, offsets or not. A job with no
+schedule of its own is armed by `schedule_in` and re-arms itself from inside
+its own run (task 12 Part D's mechanism for the integration probes), so
+`add_job(spec, handler, delay_s=offset)` gives each faculty its exact phase and
+every fire after it stays that far from its neighbours. The refractory is
+*also* enforced against `mind.reflective`'s persisted stamp, because the stamp
+is what survives a restart (`IV:2570-2573`) and an arming does not.
+
+The handler re-arms in a `finally`, on every path -- knob off, refractory not
+up, nothing to work on, model failure, held. An armed job that returned without
+re-arming would stop the faculty for the life of the process.
+
+**That is also why those five are not `mark_ambient`.** `Scheduler.run_job`
+refuses a held ambient job's fire *before* the handler runs (`scheduler.py`,
+the `HELD` branch), so an armed ambient job would never re-arm and would stop
+on the first reply. The yield rule is applied one layer in instead: each
+handler asks `MindLoop.held()` on the line before the gateway call and records
+`note_held` on the same `SpeechHold` object the scheduler owns, so
+`/health.mind.hold.held_by` names the faculty (`mind.loom`, `mind.reverie`, ...)
+and the numbers are the same ones `/health.scheduler.hold` reports. `mind_predict`
+is an `every_s` job, which the scheduler re-arms at dispatch whatever happens,
+so it is `mark_ambient` in the ordinary way. This is difference C4 below.
+
+### Predict: the Brier gate and the null
+
+**The null is `mind/rhythm.py`'s `null_probabilities`** -- task 14 Part A's
+explicit definition of rule 162 (`docs/rules/mind-affect.md:348`,
+`predict.py:40,198-219`) -- and nothing in `predict.py` re-derives a
+probability of its own. `prepare()` calls `rhythm.expected_for(baseline, cell)`
+and hands the result straight to `rhythm.null_probabilities`, and the prompt
+prints those seven numbers as the prior with the rules' own instruction:
+"START from them and move UP or DOWN ONLY when a specific fact gives a
+concrete reason" (`predict.py:479-506`). `test_mind_predict.py::
+test_the_prior_in_the_prompt_is_the_rhythm_null` asserts the *identity* --
+`pass_.null == rhythm.null_probabilities(...)` -- rather than re-checking the
+arithmetic, which is `test_mind_rhythm.py`'s job.
+
+The null's own definition, for the record (rule 162, and the port's fix of
+discrepancy 6, `mind/rhythm.py:98-108,447-487`):
+
+    music_start   = 0.05 if music playing else music_p        (music_p    null 0.20)
+    leaves_room   = max(0.05, 1 - presence_p) * (1 if present else 0.1)
+    arrives       = 0.05 if present else presence_p           (presence_p null 0.50)
+    exchange      = min(0.9, heard_per_hr / 2)                (heard      null 0.50)
+    desk_activity = 0.85 if present else 0.05
+    quiet         = 0.10 if present else 0.40
+    drinks        = 0.35 if present else 0.05
+    ... each clamped to [0.05, 0.95] and rounded to 2 dp.
+
+`HEARD_PER_HR_NULL = 0.5` is the port's written-down replacement for the
+omission the extraction found: in RRRobot `_expected_coarse` never returned
+`heard_per_hr`, so `exchange` was the constant 0.25 *by accident*. It is 0.25
+here by decision, which is what makes a Brier comparison against the null mean
+anything (`REWRITE-PLAN.md` 6.4, "the port defines the null explicitly").
+
+**The Brier** (`predict.py:240-249`): over the union of predicted and occurred
+events, the mean of `(p - 1[occurred])^2`, an occurred but unpredicted event
+counting as `p = 0.05` -- "you said ~nothing would happen; it did" -- rounded
+to 4 dp. Scoring compares the model's Brier against the Brier of *the null
+dict stored on that row*, not a null recomputed later.
+
+**The gate and its consume rule.** Rule 164 and `mind/rhythm.py:consumes`:
+`predict_consume AND n_scored >= 100 AND llm_brier < null_brier`. The knob is
+authoritative (Ryan 2026-06-13, "no need for a shadow gate, turn it on") and
+defaults off. Discrepancy D7 records that in RRRobot the skill test was
+*advisory* -- the knob alone opened the door -- and `REWRITE-PLAN.md` 6.4
+describes a real gate; the port makes it real, and keeps the advisory: when the
+knob is on and the skill test has not been passed, the consumable carries
+`below_skill_gate: true` (`predict.py:381-386`'s record, now a record of a
+refusal rather than of a bypass). Behind the gate sit the three consumption
+paths verbatim: LIKELY-NEXT (top non-`quiet`, non-`desk_activity` event at
+`p >= 0.6`, only with `predict_likely_next`, off since 2026-06-17 because "the
+forecaster ties the rhythm null ~78% of the time ... the null PARAPHRASED"),
+SURPRISE (fresh within 360 s), and the OFFER (`music_start >= 0.7` ->
+`music_pick`, only with `predict_offers` and engagement `receptive` within
+120 s). The consumable and its `ledger` row are written **every run, idle or
+not**.
+
+### The two drains
+
+`mind-inner-voice.md` s1.2 lists two, and D2 gives each an owner:
+
+1. **The writeback drain** is built here: `residents.writeback_drain`, job
+   `mind_writeback`, every 10 s. A pending entry waits at least
+   `VOICED_WAIT_S` 20 s, is dropped unwritten past `VOICED_GIVEUP_S` 2,400 s
+   ("must COVER that TTL + delivery lag"), and the pending ledger is capped at
+   24 -- all `IV:515-519` verbatim. A resolved-voiced entry folds back as a
+   moment carrying the faculty's own source ("no confab-laundering of glib
+   thoughts"), and for preoccupation the same hook runs the cool
+   (`preoccupation.cool_from_writeback`: the decayed strength halves and `last`
+   re-baselines -- "said out loud, it weighs less").
+2. **The proposer self-effect drain** is already resident and is recorded, not
+   rebuilt: 4.3's port note makes the proposer's writes tool calls, so there is
+   no spool to drain, and task 14 applies the grammar lines it still emits
+   in-process at parse time (`loop.apply_self_effects`). The rule that survived
+   the port is *apply once, never retry* ("a failure drops the intent rather
+   than retry-storming", `IV:1254-1255`), and it lives where it runs.
+
+**The writeback drain cannot fold anything back yet, and this is difference C1,
+not a bug.** The voiced gate is "an EXACT match -- NOT a timing/supersede
+heuristic -- and can never credit an unrelated proactive/ritual/reworded
+delivery to this realization (the HIGH code-review finding, closed)"
+(`IV:938-948`). The identity it matches on is `source_proposal_run` on the
+delivering assistant turn (`engine.py:1453-1470`), and the `turns` table has no
+such column -- which is exactly what the extraction's own port note says the
+drain waits for ("the writeback drain is a query over the store's runs once
+`source_proposal_run` is a column"). So `residents.voiced_by_run` returns
+`None` ("the store cannot say"), the entry stays pending until its 2,400 s
+give-up, and no moment is written. The resolver is injected, so the rule is
+tested against a fixture the way belief graduation is. See "What the store
+still owes this part" below.
+
+### The residents
+
+* **Curiosity decay** (`residents.decay_curiosities`, 300 s): the ten-day
+  durable half-life toward zero from each row's own `last_decay_ts` ("repeated
+  commits compose EXACTLY, no double-counting"), the 2,700 s ephemeral one, the
+  two staleness abandons (ephemeral untouched 3 h, durable untouched 30 d), the
+  arm TTL, and then the three budgets enforced independently -- durable 8,
+  reflective 10, ephemeral 10, each sorted by salience with the overflow
+  archived.
+* **Rest beats** (`residents.rest_beats`, 10 s): a moment with `source: rest`
+  on every flip of `state.rest.resting`, the row `brain/turn/gates.py` is the
+  sole writer of. The first sight of the row is not a flip -- a brain that
+  starts while the robot is already dozing has not just dozed off.
+* **The writeback drain**, above.
+
+### Coverage: every rule in these sections has a test or a reason
+
+361 tests pass across the eight Part C files plus `test_mind_loop.py` and
+`test_yield.py` (`bench/18/partC/01-tests.txt`): predict 55, residents 46,
+belief 32, the reflective jobs 31, preoccupation 27, replay 23, loom 18,
+reverie 7.
+
+| rules doc section | rule | where it is tested, or why it is not |
+|---|---|---|
+| s9 | vocabulary, horizon, clamp, gate windows, rings, tiers | `test_constants_carry_verbatim` |
+| s9 | the gate (present, or an identified person event in 1800 s) | `test_the_gate` (7 rows), `test_a_person_event_with_no_identity...` |
+| s9 | the digest's eight fields | `test_the_prior_in_the_prompt_is_the_rhythm_null` (the prompt renders them); the "never its own prior predictions" rule is structural -- `digest()` reads no `mind.predict` field |
+| s9 | the prompt's baseline-odds prior | `test_the_prior_in_the_prompt_is_the_rhythm_null` |
+| s9 | the null model | `test_the_null_falls_back_to_the_stated_constants` + `test_mind_rhythm.py`'s null section (task 14) |
+| s9 | parse: unknown keys dropped, clamp, 2 dp | `test_parse` (5 rows), `test_an_unanswered_event_keeps_the_nulls_own_odds` |
+| s9 | ground truth, five sources | `test_a_user_turn_in_the_window_is_an_exchange`, `test_nothing_observed_is_quiet`, `test_drinking_is_desk_activity_and_a_drink`, `test_an_unobservable_source_is_left_out_of_the_vocabulary` |
+| s9 | Brier over the union, unpredicted at 0.05 | `test_brier` (5 rows) |
+| s9 | scoring, history window 400, disagree subset | `test_only_a_row_whose_horizon_passed_is_scored`, `test_scoring_compares_the_llm_against_the_null_row_it_stored`, `test_the_skill_file`, `test_the_history_window_is_400` |
+| s9 | surprise and its four exclusions | `test_surprises` (4 rows) |
+| s9 | consumption: the knob, the gate, likely-next, surprise, offer | `test_the_consume_gate` (4 rows), `test_likely_next` (4), `test_the_offer` (4), `test_a_stale_surprise_is_not_consumed`, `test_the_consumable_is_written_every_run_idle_or_not` |
+| s9 | `rhythm.cell_key` per row | `test_the_cell_is_rhythms` |
+| s9 | ring 4000 | recorded, not implemented: the store never prunes `ledger` (contract rule 2), the ruling `rhythm.ROTATE_KEEP_LINES` already carries. `KEEP_ROWS` is asserted as a constant |
+| s10 | the five knobs, refractories, offsets, caps | `test_mind_loop_reflective.py::test_the_phases_are_the_rules_own_numbers`, `test_the_knob_defaults_are_the_recorded_live_values`, `test_every_faculty_module_agrees_with_the_job_table`, and each engine's `test_constants_carry_verbatim` |
+| s10 | the phase offsets stagger the first fire | `test_mind_residents.py::test_the_phase_offsets_stagger_the_first_fire` (5 rows, one per faculty) |
+| s10 | the stamps persist across restarts | `test_the_stamp_is_what_survives_a_restart`, `test_seed_leaves_an_existing_stamp_alone` |
+| s10 | the model is the IV appraiser's LAN Qwen (-> Tier B) | `test_loom_calls_tier_b_at_priority_one` |
+| s10.1 | substrate = recent moments + lived beats | `test_substrate_is_moments_and_lived_beats_in_time_order`, `test_substrate_windows` (4 rows) |
+| s10.1 | grounding: ids resolve, >=1 watch term traces | `test_grounding_needs_both_halves` (4 rows), `test_the_grounding_gate_refuses` (3), `test_a_fabricated_anchor_never_resolves`, `test_the_kind_letter_must_match` |
+| s10.1 | the arm: salience 0.5, the open-vocab trigger, `REFLECTIVE_CAP` | `test_a_grounded_realization_arms_a_durable_curiosity`, `test_the_three_budgets_are_separate` |
+| s10.1 | the arm caps, 4 and 3 | `test_the_arm_cap_is_checked_before_the_model_call`, `test_an_archived_arm_does_not_count_against_the_cap`, `test_its_own_arm_cap_is_three` |
+| s10.1 | writeback: only a voiced realization folds back | `test_only_a_voiced_realization_folds_back`, `test_the_writeback_drain` (5 rows), `test_the_drain_honours_the_writeback_knob`, `test_the_pending_ledger_is_capped_at_24` |
+| s10.2 | the cursor, and leaving it on an unreplied user turn | `test_the_pass_takes_the_latest_reply_and_the_turn_before_it`, `test_a_batch_ending_on_an_unreplied_user_turn_is_left`, `test_the_cursor_advances_only_after_a_judgment`, `test_another_session_is_not_replayed` |
+| s10.2 | signature, Jaccard 0.40, ties to the most-seen | `test_signature` (3 rows), `test_signature_is_capped_at_twelve`, `test_match_at_040` (4), `test_a_tie_goes_to_the_most_seen_prior` |
+| s10.2 | record, arm at seen 2, never actuates | `test_a_new_shape_makes_a_prior_and_a_repeat_arms_it`, `test_the_arm_is_banked_and_never_becomes_a_curiosity` |
+| s10.2 | prune at 30 days unless armed or seen >= 2 | `test_prune` (4 rows) |
+| s10.2 | residue 0.15 x felt, floor 0.05, firewalled | `test_the_residue` (3 rows), `test_the_residue_is_firewalled_out_of_the_days_felt`, `test_no_mood_state_drops_the_residue` |
+| s10.3 | the 7/4/3/2 slice, >= 3 rows | `test_the_slice_is_not_a_recent_n`, `test_fewer_than_three_rows_is_no_pass` |
+| s10.3 | grounding: >= 2 distinct beats, >= 1 non-reflective | `test_the_grounding_gate` (4 rows), `test_the_same_beat_cited_twice_is_one_beat` |
+| s10.3 | add or reinforce, cap by construction | `test_a_shared_beat_reinforces_instead_of_adding`, `test_the_store_is_capped_by_construction` |
+| s10.3 | decay 0.5/day, alive at 0.25, top two | `test_the_decay` (4 rows), `test_alive_returns_the_top_two` |
+| s10.3 | prune at 0.25 or `last` older than 7 days | `test_prune` (3 rows), `test_pruning_a_concern_deletes_its_arm`, `test_the_seven_day_arm_is_subsumed_by_the_decay` |
+| s10.3 | the arm: person-locked, 21600 s, TTL 172800 s | `test_the_arm_is_person_locked_and_expires_in_two_days`, `test_a_watch_term_that_is_not_in_the_cited_beats_arms_nothing`, `test_the_arm_ttl_is_the_decay_not_a_second_policy` |
+| s10.3 | cool on a verified voiced ask | `test_the_cool_halves_the_decayed_strength_and_rebaselines`, `test_a_voiced_preoccupation_cools_its_concern`, `test_cool_from_writeback_ignores_another_facultys_entry` |
+| s10.3 | alive concerns ride the brief as `ON MY MIND:` | `preoccupation.alive()` is built and tested; the brief *line* is `brain/mind_loop/brief.py`'s, task 14's file and not this part's. Recorded as difference C5 |
+| s10.4 | the four buckets | `test_the_four_buckets` (8 rows) |
+| s10.4 | tally: one 900 s window, 450 s floor, tiling, bucket at start | `test_a_tally_updates_the_marginal_and_the_cell`, `test_a_second_pass_inside_450_s_is_refused`, `test_the_windows_tile`, `test_the_bucket_is_taken_at_the_window_start` |
+| s10.4 | graduate: 48 samples, 0.25 margin, base band | `test_graduation_needs_all_three` (6 rows, against a fixture), `test_the_verdicts_wording`, `test_a_rare_cell_reads_rarely` |
+| s10.4 | demote under 0.15, not gated by the band | `test_demotion` (2 rows), `test_demotion_is_not_gated_by_the_base_band` |
+| s10.4 | nightly decay 0.98 once per calendar date | `test_the_decay_is_mean_preserving_and_once_a_day`, `test_the_nightly_decay_is_stamped_with_the_target_date` |
+| s10.4 | consumers note-only; correspond lists today's | `test_todays_graduations_are_listed_for_correspond` |
+| s10.4 | "nothing graduates on realistic behavior" | `test_the_measured_best_in_gate_edge_does_not_clear_the_bar`, `test_a_realistic_tally_run_graduates_nothing` -- the inertness is the reason graduation needed a fixture, and is itself asserted |
+| s11 | three budgets, the two half-lives, the abandons | `test_durable_decay_composes_exactly`, `test_ephemeral_decays_on_its_own_half_life`, `test_staleness_abandons` (4 rows), `test_the_three_budgets_are_separate`, `test_an_expired_arm_is_dropped` |
+| s11 | near-dup reinforce, resolved-frivolous refractory, resolve, progress, render | not this part's: they belong to the `curiosity` engine, which no slice has built (it is not in `faculties.ENGINE_MODULES`). Only the decay commit and the budgets were assigned here (task 14 Part C.5). Recorded as difference C6 |
+| s1.2 | rest transition beats | `test_rest_beats` (4 rows), `test_no_rest_row_is_not_a_beat`, `test_the_rest_beat_job` |
+| s1.2 | the curiosity decay commit every 300 s | `test_the_curiosity_decay_job`, and the job table test |
+| s1.2 | the writeback drain, every spin | `test_the_writeback_drain`, `test_the_writeback_job_cools_a_voiced_preoccupation` |
+| s1.2 | the proposer self-effect drain | already resident in `loop.apply_self_effects` (task 14); its apply-once rule is `test_mind_loop.py`'s. Not rebuilt -- see "The two drains" |
+| s3 | `REFLECTIVE_SOURCES`, and `lived` never in it | `test_constants_carry_verbatim` |
+| 6.1 | ambient consumers yield while the robot speaks | `test_a_held_faculty_yields_and_does_not_stamp`, `test_only_predict_is_marked_ambient`, and `test_yield.py`'s adopted-valve test |
+| 6.4 | one job per reflective faculty | `test_the_nine_jobs_and_their_shapes`, `test_register_jobs_arms_each_faculty_at_its_offset` |
+| D2/D3 | every faculty grounds on the target date | `test_the_nightly_grounds_on_the_target_date_not_today` (predict), `test_the_nightly_prunes_against_the_target_date` (preoccupation), `test_the_nightly_decay_is_stamped_with_the_target_date` (belief), `test_the_nightly_prunes_on_the_target_date` (replay), `test_an_arm_that_expired_before_the_target_date_is_not_live` (loom) |
+
+### Differences from the rules, and the decisions taken
+
+**C1. The writeback drain is built and inert, pending `source_proposal_run`.**
+Described above. It is inert in the same sense belief graduation is: the rule
+is implemented and tested against an injected resolver, and the reason it
+produces nothing on live data is recorded rather than papered over with a
+timing heuristic the rules explicitly forbid.
+
+**C2. The reflective faculties' `ledger` rows go in under `source: appraiser`
+with a `family`.** `ledger.source` is CHECK-constrained to fifteen values and
+migration 0008 is Part B's, so this part did what task 12 Part C did for the
+memory tools ("they went in as `gateway` carrying `family: memory` in the
+payload"). `appraiser` was chosen over `memory` because
+`brain/context/recall.py:136` reads `memory` into prompts and a Beta tally or a
+forecast must never be retrieved as if it were something the robot was told;
+`appraiser` is the mind's own model-output ledger and is not in recall's set.
+The moment and curiosity rows these faculties write keep `source: memory`,
+because they *are* that shape and recall is meant to find them. See "What the
+store still owes this part".
+
+**C3. The curiosity decay commit defaults on, where RRRobot gated it off.** In
+the daemon the commit ran "every 300 s when `INNER_VOICE_CURIOSITY_CREATE=1`
+(code default off)" -- so on the default branch salience never decayed on the
+awake path at all. Every reflective arm is written at salience 0.5 into budgets
+that abandon their overflow "sorted by salience", so an un-decayed salience
+makes the three caps arbitrary. `BRAIN_MIND_CURIOSITY_DECAY` is on by default
+and the knob is the way back.
+
+**C4. The five faculty jobs yield at the Tier call, not at the fire.** The
+reasoning is in "Why five of the nine are armed jobs" above: an armed ambient
+job would never re-arm. Same valve, same counters, same `/health` numbers.
+
+**C5. `preoccupation.alive()` is built; the `ON MY MIND:` brief line is not
+wired.** The line belongs to `brain/mind_loop/brief.py` (task 14's file, not
+this part's) and the rule for it is that alive concerns ride below the reorder
+fence and are stripped from the brief key -- `brief.py:377-378` already lists
+`ON MY MIND:` among the standing prefixes and
+`mind-inner-voice.md` 1.1's normalisation already strips it, so the wiring is
+one call in `brief.build`. Named for whoever owns `brief.py` next.
+
+**C6. Only the curiosity decay and the three budgets were built, not the
+`curiosity` engine.** s11 has fourteen rules; task 14 Part C.5 assigned this
+slice the *decay commit*, and `mind/faculties.py`'s `ENGINE_MODULES` has no
+`curiosity` entry, so `add`/`spike`/`progress`/`resolve`, the near-dup
+reinforce and the resolved-frivolous refractory have no home yet. The rows this
+part decays are the `curiosity.<slug>` state rows
+`brain.tools.memory.note_curiosity` and `route_effects.note_curiosity` write.
+
+**C7. Predict's Brier is scored over the *observable* vocabulary.** RRRobot read
+five local files for ground truth; on this box person events and presence
+samples are perception (6.3, not built) and the music log is Part D's
+scrobbler. Scoring an event whose source cannot be read as "did not happen"
+would credit the forecaster with a truth nobody observed, so `truth()` returns
+the observable set alongside the occurred set and the scorer restricts both `p`
+and `null` to it. The Brier formula itself is verbatim (the union of predicted
+and occurred). Today that set is `{exchange, quiet}`; it widens by itself as
+perception and the scrobbler land.
+
+**C8. Predict's nightly `Faculty` is the scoring pass, not a forecast.** A
+forecast is a claim about the next fifteen minutes and there is nobody to
+forecast for at 03:00. The night's pass scores every window that closed inside
+the target day, recomputes the skill file and writes the ledger row; the
+`*/5` job is where the model call lives. It is registered Tier B at priority 1
+all the same, as Part A.3 asks.
+
+**C9. The moment and curiosity writers are repeated in `mind/residents.py`.**
+`mind` depends on nothing and a nightly faculty runs in a *spawned* process
+holding only a store, so it cannot be handed
+`brain.mind_loop.route_effects.mark_moment`. The two payload shapes are that
+function's, field for field, so a reader of `ledger` cannot tell which process
+wrote a moment. The right fix is for `route_effects` to call
+`mind.residents.admit_moment` rather than the other way round; it was not made
+here because `route_effects.py` is task 14's file.
+
+**C10. The four faculty prompts are new text.** `model._LOOM_SYS`,
+`_REVERIE_SYS`, `_REPLAY_SYS` and `_PREOCC_SYS` are in
+`inner_voice_model.py`, which the extraction lists in its prompt table but does
+not carry verbatim. The prompts here are written to the rules' described
+output contract (a realization/concern, the beat ids it rests on, the watch
+terms) and live as module constants rather than in `prompts/`, because a
+spawned nightly process has no `prompts_root`. If the RRRobot text is wanted,
+it is a straight substitution of four constants.
+
+**C11. `replay.push_residue` recomputes the mood baselines.** `mood.nudge`
+needs the valence and arousal baselines the tick computed, and the tick does
+not persist its inputs. They are recomputed from the mood row's own stored
+fields with `weather=0.0` and `alone=False`; a 0.15 x felt residue cannot cross
+a band either way.
+
+### What the store still owes this part
+
+Messaged to Part B, which owns migration 0008, and to whoever next owns
+`turns`:
+
+1. **`ledger.source` values.** Six would let these rows be labelled honestly:
+   `predict`, `loom`, `reverie`, `replay`, `preoccupation`, `belief` -- or one
+   shared `faculty` if the CHECK is to stay short, since every row already
+   carries a `family`. Until then they are `appraiser` + `family` (C2), and the
+   switch is one constant, `mind.residents.LEDGER_SOURCE`.
+2. **`source_proposal_run` on the delivering assistant turn.** Either a column
+   on `turns` (with `shape`, `was_silent`, `spoken` -- the meta stamp
+   `engine.py:1453-1470` writes) or a `ledger` row per delivery outcome. It is
+   what the exact-identity voiced gate needs, and without it the writeback
+   drain folds nothing back (C1). The producer would be one line at the end of
+   `MindLoop.run_deliver`, where `outcome.state` and the spool record's
+   `run_id` are both in hand.
+3. **No new `state` key was needed.** `state` has a free TEXT key, so
+   `mind.predict`, `mind.replay`, `mind.preoccupation`, `mind.belief`,
+   `mind.reflective`, `mind.writeback`, `mind.rest_beats`,
+   `mind.curiosity_decay` and the `mind.loom` / `mind.reverie` rows all landed
+   without a migration.
+
+### Tests and lint
+
+`bench/18/partC/01-tests.txt`, 2026-09-07 04:19 UTC. 361 passed across the
+eight Part C files plus `test_mind_loop.py` and `test_yield.py`:
+
+| file | tests |
+|---|---|
+| `test_mind_predict.py` | 55 |
+| `test_mind_residents.py` | 46 |
+| `test_mind_belief.py` | 32 |
+| `test_mind_loop_reflective.py` | 31 |
+| `test_mind_preoccupation.py` | 27 |
+| `test_mind_replay.py` | 23 |
+| `test_mind_loom.py` | 18 |
+| `test_mind_reverie.py` | 7 |
+
+Every one is table-driven from the rules doc with a fake clock, a real SQLite
+store in `tmp_path` and a stub gateway; nothing here reaches a model, a tier,
+the live store or the robot. `uv run ruff check` is clean over every file this
+part touched, and `import mind` and `uv run python -c "import brain.app"` both
+pass.
+
+Two tests owned by task 14 needed their expectation widened by this part's one
+additive call site, and were updated rather than left red:
+`test_mind_loop.py::test_the_jobs_register_on_a_real_scheduler` (ten jobs
+became nineteen; it now asserts the first ten are `loop.JOB_SPECS` in order)
+and `test_yield.py::test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job`
+(the ambient set is `[mind_appraise, mind_predict]`).
+
+Not verified: nothing in this part has run against a tier, the live store or
+the robot -- Part F is where the reflective jobs first fire for real. The four
+faculty prompts have never been sent to Tier B, so their JSON contract is
+tested against the schema and stub replies only.
 
 ## Part D: briefing and music
 

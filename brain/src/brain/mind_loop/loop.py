@@ -702,6 +702,18 @@ class MindLoop:
                 log.warning("mind: job %s could not be registered", spec.name, exc_info=True)
                 continue
             registered.append(spec.name)
+        # Task 18 Part C, the one additive call site this part has here: the
+        # five reflective faculties and the loop residents task 14 Part C.5
+        # assigned to this slice, registered at attach for the same reason the
+        # ten above are (`brain/mind_loop/reflective.py`, its job table and the
+        # armed-job reasoning). Imported inside the call so a tree without the
+        # module -- or one whose engines are half-written -- still attaches.
+        try:
+            from . import reflective
+
+            registered.extend(reflective.register_jobs(scheduler, self))
+        except Exception:  # noqa: BLE001 - a missing faculty is not a dead loop
+            log.warning("mind: the reflective jobs could not be registered", exc_info=True)
         log.info("mind: %d job(s) registered: %s", len(registered), ", ".join(registered))
         return registered
 

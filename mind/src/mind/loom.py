@@ -1,0 +1,339 @@
+"""Loom, and the arm-and-fire mechanism Reverie shares with it.
+
+`docs/rules/mind-faculties.md` s10.1 is one table for both: they have the same
+substrate, the same grounding gate, the same arm and the same writeback, and
+differ only in prompt, refractory, phase offset and arm cap
+(`inner_voice.py:710-714` and `:737-741` run both through the same
+`_maybe_run`). So the mechanism is written once, here, and `mind/reverie.py`
+is the second `Spec` over it. Neither has a store script of its own in
+RRRobot -- D8: "Loom and Reverie have no store script of their own; they live
+entirely inside `inner_voice.py` and arm curiosities" -- so the arm *is* the
+faculty's whole durable output.
+
+The three rules that make this more than a thought generator:
+
+* **Grounding** (`inner_voice.py:616-667`, `moments.py:98-107`): every cited
+  anchor id must resolve to a real moment or lived beat, and at least one
+  watch term must trace to a real beat's text. "a glib analogy armed on a
+  fabricated id can never reach behavior."
+* **The arm cap** (`inner_voice.py:655`, `curiosity.py:50-59`): four live
+  `loom-*` arms, three `reverie-*`, each with a 10,800 s opportunity
+  refractory, inside a `REFLECTIVE_CAP` of ten that keeps them off the real
+  curiosity queue -- added 2026-07-03 after "26 arms went straight to
+  archived, the second loop rendered none yet".
+* **The writeback** (`inner_voice.py:515-526`): a realization folds back into
+  memory only once it was actually *voiced*, verified by exact run identity.
+  "no confab-laundering of glib thoughts." The drain is
+  `mind.residents.writeback_drain`; this module only records the pending.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any
+
+from . import residents
+from .common import (
+    StoreLike,
+    append_ledger,
+    iso,
+    read_state,
+    truncate,
+    write_state,
+)
+
+log = logging.getLogger("mind.loom")
+
+WRITER = "mind.loom"
+LEDGER_SOURCE = residents.LEDGER_SOURCE
+
+#: `inner_voice.py:412-416,480-482,710-714` and `IV:480-482`: loom's row of
+#: the s10 table. The knob's *code* default is False (all five are, 2026-06-30);
+#: arch.md s3.9 records that Loom, Reverie and Preoccupation "have since earned
+#: arm-and-fire voice paths", which is the live value the port defaults to.
+REFRACTORY_S = 900.0
+OFFSET_S = 0.0
+ARM_CAP = 4
+OPPORTUNITY_REFRACTORY_S = 10800.0
+WRITEBACK_DEFAULT = True
+ENABLED_DEFAULT = True
+
+#: `inner_voice.py:582-611`: "recent moments plus lived beats". The two windows
+#: are preoccupation's (s10.3, three days of moments and five of lived beats);
+#: `_reflective_substrate` shares that reader.
+MOMENTS_S = 3 * 86400.0
+LIVED_S = 5 * 86400.0
+SUBSTRATE_MIN = 3
+SUBSTRATE_MAX = 16
+#: `inner_voice.py:472-473`: the LAN Qwen "thinking-off 35B", which 6.4 maps
+#: to Tier B. Nothing in the rules carries a priority (s2, "Priority | none
+#: exists"); 6.4 puts the Tier B consumers at priority 1.
+TIER = "b"
+PRIORITY = 1
+MAX_TOKENS = 220
+TIMEOUT_S = 20.0
+
+SYSTEM = (
+    "You are the quiet part of a robot's mind, looking for one connection "
+    "between things that have actually happened here. You are given numbered "
+    "beats: moments the robot marked and things the people here said or did. "
+    "Answer with ONE realization in a sentence, the ids of the beats it rests "
+    "on, and up to four watch terms -- concrete words from those beats that "
+    "would tell you the thread is live again. Cite only ids you were given. "
+    "If nothing connects, answer with an empty realization."
+)
+
+SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["realization", "beat_ids", "watch_terms"],
+    "properties": {
+        "realization": {"type": "string"},
+        "beat_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 6},
+        "watch_terms": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
+    },
+}
+
+
+@dataclass(frozen=True)
+class Spec:
+    """One faculty's row of the s10 table. Loom and Reverie are two of these."""
+
+    name: str
+    prefix: str
+    refractory_s: float
+    offset_s: float
+    arm_cap: int
+    opportunity_refractory_s: float
+    system: str
+    writer: str
+    enabled_default: bool = True
+    writeback_default: bool = True
+    tier: str = TIER
+    priority: int = PRIORITY
+    max_tokens: int = MAX_TOKENS
+    timeout_s: float = TIMEOUT_S
+
+
+LOOM = Spec(
+    name="loom",
+    prefix="loom-",
+    refractory_s=REFRACTORY_S,
+    offset_s=OFFSET_S,
+    arm_cap=ARM_CAP,
+    opportunity_refractory_s=OPPORTUNITY_REFRACTORY_S,
+    system=SYSTEM,
+    writer=WRITER,
+    enabled_default=ENABLED_DEFAULT,
+    writeback_default=WRITEBACK_DEFAULT,
+)
+
+
+@dataclass
+class Pass:
+    """The call to make, and what the answer will be judged against."""
+
+    spec: Spec
+    system: str
+    user: str
+    schema: dict[str, Any] = field(default_factory=lambda: dict(SCHEMA))
+    beats: tuple[residents.Beat, ...] = ()
+    max_tokens: int = MAX_TOKENS
+    timeout_s: float = TIMEOUT_S
+    tier: str = TIER
+    priority: int = PRIORITY
+
+
+def render(beats: Sequence[residents.Beat]) -> str:
+    return "\n".join(f"{b.id} ({b.source}): {b.text}" for b in beats)
+
+
+def prepare(store: StoreLike, now: float, spec: Spec = LOOM) -> Pass | None:
+    """The substrate and the arm cap. `None` when there is nothing to do.
+
+    The cap is checked *before* the model call, not after: an eleventh arm the
+    `REFLECTIVE_CAP` would abandon on write is a call nobody needed
+    (`curiosity.py:576-591`, and the 2026-07-03 reason for the cap).
+    """
+    if len(residents.live_arms(store, spec.prefix, now)) >= spec.arm_cap:
+        return None
+    beats = residents.substrate(store, now, moments_s=MOMENTS_S, lived_s=LIVED_S)
+    if len(beats) < SUBSTRATE_MIN:
+        return None
+    beats = tuple(beats[-SUBSTRATE_MAX:])
+    return Pass(
+        spec=spec,
+        system=spec.system,
+        user=render(beats),
+        beats=beats,
+        max_tokens=spec.max_tokens,
+        timeout_s=spec.timeout_s,
+        tier=spec.tier,
+        priority=spec.priority,
+    )
+
+
+def apply(
+    store: StoreLike, now: float, reply: Mapping[str, Any] | None, pass_: Pass
+) -> dict[str, Any]:
+    """The grounding gate, then the arm (`inner_voice.py:616-667`, `:655`)."""
+    spec = pass_.spec
+    if not isinstance(reply, Mapping):
+        return _record(store, now, spec, {"armed": None, "why": "no answer"})
+    realization = truncate(reply.get("realization"), 400).strip()
+    if not realization:
+        return _record(store, now, spec, {"armed": None, "why": "nothing connected"})
+    watch = [str(t).strip() for t in (reply.get("watch_terms") or []) if str(t).strip()][:4]
+    beats, why = residents.grounded(
+        store, [str(b) for b in (reply.get("beat_ids") or [])], watch
+    )
+    if not beats:
+        return _record(store, now, spec, {"armed": None, "why": why})
+    arm_id = f"{spec.prefix}{int(now * 1000):x}"
+    key = residents.arm_curiosity(
+        store,
+        now=now,
+        faculty=spec.name,
+        arm_id=arm_id,
+        question=realization,
+        watch_terms=watch,
+        refractory_s=spec.opportunity_refractory_s,
+        beat_ids=[b.id for b in beats],
+    )
+    return _record(
+        store,
+        now,
+        spec,
+        {
+            "armed": key,
+            "arm_id": arm_id,
+            "realization": realization,
+            "watch_terms": watch,
+            "beat_ids": [b.id for b in beats],
+            "why": "",
+        },
+    )
+
+
+def _record(store: StoreLike, now: float, spec: Spec, row: Mapping[str, Any]) -> dict[str, Any]:
+    out = {"faculty": spec.name, "ts": now, "at": iso(now), **row}
+    append_ledger(
+        store,
+        LEDGER_SOURCE,
+        {"event": "reflective_pass", "family": spec.name, **out},
+        writer=spec.writer,
+    )
+    return out
+
+
+def fired(
+    store: StoreLike, now: float, *, arm_id: str, run_id: str, text: str, spec: Spec = LOOM
+) -> dict[str, Any]:
+    """`IV:2395-2403`: this arm's carrier reached a proposer run.
+
+    The producer is the propose path (an `act` whose carrier is this arm); the
+    entry it leaves is what `residents.writeback_drain` resolves against the
+    exact run identity.
+    """
+    return residents.record_reflective_fire(
+        store, now=now, faculty=spec.name, arm_id=arm_id, run_id=run_id, text=text
+    )
+
+
+def tick(
+    store: StoreLike,
+    now: float,
+    *,
+    ask: Callable[[Pass], Mapping[str, Any] | None] | None = None,
+    spec: Spec = LOOM,
+) -> dict[str, Any]:
+    """One pass, refractory already checked by the job that called it."""
+    pass_ = prepare(store, now, spec)
+    if pass_ is None:
+        return {"faculty": spec.name, "skipped": "no substrate or cap reached"}
+    if ask is None:
+        return {"faculty": spec.name, "skipped": "no model"}
+    return apply(store, now, ask(pass_), pass_)
+
+
+# ------------------------------------------------------------- the nightly
+
+#: `inner_voice.py`, s10 preamble: "Nightly retention for the three stores
+#: rides `episodic._admit_moments`". Loom and reverie keep no store beyond
+#: their arms, so the night's work is the arms' own expiry -- which
+#: `residents.decay_curiosities` performs -- plus the count for the digest.
+NIGHTLY_STATE = "mind.loom"
+
+
+def nightly_for(store: StoreLike, day: date, spec: Spec) -> dict[str, Any]:
+    """Retire the arms of a faculty that are no longer live, and count."""
+    live = residents.live_arms(store, spec.prefix, _end_of(day))
+    row = {
+        "date": day.isoformat(),
+        "faculty": spec.name,
+        "live_arms": len(live),
+        "cap": spec.arm_cap,
+    }
+    state = read_state(store, f"mind.{spec.name}") or {}
+    state["last_nightly"] = row
+    write_state(store, f"mind.{spec.name}", state, writer=spec.writer)
+    append_ledger(
+        store,
+        LEDGER_SOURCE,
+        {"event": "reflective_nightly", "family": spec.name, **row},
+        writer=spec.writer,
+    )
+    return row
+
+
+def _end_of(day: date) -> float:
+    import datetime as _dt
+    from zoneinfo import ZoneInfo
+
+    from .common import DEFAULT_TZ
+
+    return _dt.datetime.combine(
+        day, _dt.time(23, 59, 59), tzinfo=ZoneInfo(DEFAULT_TZ)
+    ).timestamp()
+
+
+def nightly(store: StoreLike, digest_ctx: Any, day: date) -> dict[str, Any]:
+    return nightly_for(store, day, LOOM)
+
+
+def register_faculties() -> None:
+    from .nightly import Faculty, register
+
+    register(
+        Faculty(name="loom", run=nightly, timeout_s=60.0, tier=TIER, priority=PRIORITY)
+    )
+
+
+__all__ = [
+    "ARM_CAP",
+    "ENABLED_DEFAULT",
+    "LIVED_S",
+    "LOOM",
+    "MOMENTS_S",
+    "OFFSET_S",
+    "OPPORTUNITY_REFRACTORY_S",
+    "PRIORITY",
+    "REFRACTORY_S",
+    "SUBSTRATE_MIN",
+    "SYSTEM",
+    "TIER",
+    "WRITEBACK_DEFAULT",
+    "Pass",
+    "Spec",
+    "apply",
+    "fired",
+    "nightly",
+    "nightly_for",
+    "prepare",
+    "register_faculties",
+    "render",
+    "tick",
+]

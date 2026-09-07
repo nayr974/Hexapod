@@ -1,0 +1,601 @@
+"""The reflective faculties and this slice's loop residents, as scheduler jobs.
+
+`REWRITE-PLAN.md` 6.4: "The inner-voice daemon becomes a scheduler job at 10 s
+with a brief-key dedupe, **plus one job per reflective faculty**."
+`docs/rules/mind-inner-voice.md` s1.3 and `mind-faculties.md` s10 are the
+table; task 14 Part C.5 named these jobs as task 18's, and
+`brain/mind_loop/residents.py`'s docstring lists them one by one. This module
+is that list, and one call from `MindLoop.attach`.
+
+**The job table.** `cad.` is the fire interval; `refract` is the rule's own
+refractory, re-checked in the handler against the persisted stamp. Every job
+is `quiet` (task 12 Part D).
+
+| job | cad. | refract | phase | cap | knob | default | tier/pri |
+|---|---|---|---|---|---|---|---|
+| `mind_predict` | 300 s | -- | -- | -- | `BRAIN_MIND_PREDICT` | on | b/1 |
+| `mind_loom` | armed | 900 s | 0 | 4 arms | `BRAIN_MIND_LOOM` | on | b/1 |
+| `mind_reverie` | armed | 1500 s | 300 s | 3 arms | `BRAIN_MIND_REVERIE` | on | b/1 |
+| `mind_replay` | armed | 600 s | 150 s | -- | `BRAIN_MIND_REPLAY` | off | b/1 |
+| `mind_preoccupation` | armed | 1800 s | 450 s | 2 alive | `BRAIN_MIND_PREOCCUPATION` | on | b/1 |
+| `mind_belief` | armed | 900 s | 600 s | -- | `BRAIN_MIND_BELIEF` | off | none |
+| `mind_curiosity_decay` | 300 s | -- | -- | 8/10/10 | `BRAIN_MIND_CURIOSITY_DECAY` | on | none |
+| `mind_rest_beats` | 10 s | -- | -- | -- | `BRAIN_MIND_REST_BEATS` | on | none |
+| `mind_writeback` | 10 s | -- | 20 s wait | 24 pending | `BRAIN_MIND_WRITEBACK` | on | none |
+
+**Why five of them are *armed* jobs rather than `every_s` ones.** The phase
+offsets exist so "equal cadences don't align and stampede the 35B after a
+restart" (`inner_voice.py:695-697`), and `Scheduler.arm()` recomputes every
+`every_s` job's first fire from the same instant at `start()` -- which would
+put loom and belief (900 s each) on the same tick forever, offsets or not. A
+job with no schedule of its own is armed by `schedule_in` and re-arms itself
+from inside its own run (task 12 Part D), so `add_job(..., delay_s=offset)`
+gives each faculty its exact phase and every fire after it stays that far off
+its neighbours. The refractory is *also* enforced against the store
+(`mind.residents.due`), because the stamp is what survives a restart
+(`IV:2570-2573`) and a re-arm does not.
+
+**Why those five are not `mark_ambient`.** `Scheduler.run_job` refuses a held
+ambient job's fire *before* the handler runs, and an armed job that does not
+run does not re-arm -- it would stop for the life of the process on the first
+reply. So the yield rule is applied one layer in, at the Tier call itself:
+each handler asks `MindLoop.held()` on the line before the gateway call and
+records `note_held` on the same `SpeechHold` the scheduler owns. Same valve,
+same counters, same `/health.mind.hold` numbers; only the place differs, and
+`mind_predict` (an `every_s` job, which the scheduler re-arms at dispatch
+whatever happens) is `mark_ambient` in the ordinary way.
+
+**Where the knob defaults come from.** All five faculties are default-OFF in
+RRRobot code (`inner_voice.py:410-437`, 2026-06-30), but the extraction is
+explicit that this is not the live value: "arch.md s3.9 says Loom, Reverie and
+Preoccupation 'have since earned arm-and-fire voice paths', which implies they
+were switched on in the live knob file". So those three default **on** here and
+replay and belief default **off** -- belief additionally because its
+graduation is measured inert. Each module carries its own
+`ENABLED_DEFAULT` beside the constant it belongs to.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from mind import belief as belief_engine
+from mind import loom as loom_engine
+from mind import predict as predict_engine
+from mind import preoccupation as preoccupation_engine
+from mind import replay as replay_engine
+from mind import residents as mind_residents
+from mind import reverie as reverie_engine
+
+from ..gateway import JsonRequest
+from ..scheduler.jobs import JobSpec
+
+log = logging.getLogger("brain.mind_loop.reflective")
+
+WRITER = "brain.mind_loop.reflective"
+
+PREDICT_JOB = "mind_predict"
+LOOM_JOB = "mind_loom"
+REVERIE_JOB = "mind_reverie"
+REPLAY_JOB = "mind_replay"
+PREOCCUPATION_JOB = "mind_preoccupation"
+BELIEF_JOB = "mind_belief"
+DECAY_JOB = "mind_curiosity_decay"
+REST_JOB = "mind_rest_beats"
+WRITEBACK_JOB = "mind_writeback"
+
+#: `jobs.yaml:169-173`: `predict` runs `*/5`, all day, misfire skip.
+PREDICT_S = 300
+#: `IV:2551-2555`: the curiosity decay commit's cadence.
+DECAY_S = int(mind_residents.DECAY_EVERY_S)
+#: `IV:83`: the daemon tick the two "every spin" residents rode.
+SPIN_S = 10
+
+
+@dataclass
+class ReflectiveConfig:
+    """`BRAIN_MIND_*`, one knob per faculty and per resident.
+
+    Every default is the value `docs/rules/mind-faculties.md` records as live
+    (module docstring); the tiers and priorities are 6.4's Tier B at priority 1
+    for the LAN-Qwen consumers.
+    """
+
+    predict: bool = True
+    predict_tier: str = predict_engine.TIER
+    predict_priority: int = predict_engine.PRIORITY
+    #: `predict.py:56-57,67,69`: three consumption knobs, all off in code.
+    predict_consume: bool = False
+    predict_likely_next: bool = False
+    predict_offers: bool = False
+
+    loom: bool = loom_engine.ENABLED_DEFAULT
+    loom_writeback: bool = loom_engine.WRITEBACK_DEFAULT
+    reverie: bool = reverie_engine.ENABLED_DEFAULT
+    reverie_writeback: bool = reverie_engine.WRITEBACK_DEFAULT
+    replay: bool = replay_engine.ENABLED_DEFAULT
+    preoccupation: bool = preoccupation_engine.ENABLED_DEFAULT
+    belief: bool = belief_engine.ENABLED_DEFAULT
+
+    #: Task 18 Part C.3's residents. `curiosity_decay` defaults ON although
+    #: RRRobot gated the commit behind `INNER_VOICE_CURIOSITY_CREATE` (code
+    #: default off, `IV:69,2551-2555`): every reflective arm is written at
+    #: salience 0.5 and the three budgets abandon their overflow "sorted by
+    #: salience", so an un-decayed salience makes the caps arbitrary. Recorded
+    #: as a difference.
+    curiosity_decay: bool = True
+    rest_beats: bool = True
+    writeback: bool = True
+
+    tier: str = "b"
+    priority: int = 1
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> ReflectiveConfig:
+        import os
+
+        get = (env if env is not None else dict(os.environ)).get
+
+        def flag(name: str, default: bool) -> bool:
+            raw = get(name)
+            if raw is None or raw == "":
+                return default
+            return raw.strip().lower() in ("1", "true", "yes", "on")
+
+        return cls(
+            predict=flag("BRAIN_MIND_PREDICT", cls.predict),
+            predict_tier=get("BRAIN_MIND_PREDICT_TIER", predict_engine.TIER)
+            or predict_engine.TIER,
+            predict_priority=int(
+                get("BRAIN_MIND_PREDICT_PRIORITY", str(predict_engine.PRIORITY))
+                or predict_engine.PRIORITY
+            ),
+            predict_consume=flag("BRAIN_MIND_PREDICT_CONSUME", cls.predict_consume),
+            predict_likely_next=flag(
+                "BRAIN_MIND_PREDICT_LIKELY_NEXT", cls.predict_likely_next
+            ),
+            predict_offers=flag("BRAIN_MIND_PREDICT_OFFERS", cls.predict_offers),
+            loom=flag("BRAIN_MIND_LOOM", cls.loom),
+            loom_writeback=flag("BRAIN_MIND_LOOM_WRITEBACK", cls.loom_writeback),
+            reverie=flag("BRAIN_MIND_REVERIE", cls.reverie),
+            reverie_writeback=flag("BRAIN_MIND_REVERIE_WRITEBACK", cls.reverie_writeback),
+            replay=flag("BRAIN_MIND_REPLAY", cls.replay),
+            preoccupation=flag("BRAIN_MIND_PREOCCUPATION", cls.preoccupation),
+            belief=flag("BRAIN_MIND_BELIEF", cls.belief),
+            curiosity_decay=flag("BRAIN_MIND_CURIOSITY_DECAY", cls.curiosity_decay),
+            rest_beats=flag("BRAIN_MIND_REST_BEATS", cls.rest_beats),
+            writeback=flag("BRAIN_MIND_WRITEBACK", cls.writeback),
+        )
+
+    @property
+    def enabled(self) -> dict[str, bool]:
+        return {
+            "predict": self.predict,
+            "loom": self.loom,
+            "reverie": self.reverie,
+            "replay": self.replay,
+            "preoccupation": self.preoccupation,
+            "belief": self.belief,
+        }
+
+    @property
+    def writebacks(self) -> dict[str, bool]:
+        """Which faculties' pendings the drain may fold back (`IV:515-525`).
+
+        Preoccupation's writeback rides its own enable knob -- there is no
+        separate `iv_preoccupation_writeback` -- because its writeback is the
+        cool, not a moment.
+        """
+        return {
+            "loom": self.loom_writeback,
+            "reverie": self.reverie_writeback,
+            "preoccupation": self.preoccupation,
+        }
+
+
+#: The rules' refractory and phase per faculty, in one place so `seed` and the
+#: handlers cannot drift apart. `mind-faculties.md` s10's table.
+PHASES: dict[str, tuple[float, float]] = {
+    "loom": (loom_engine.REFRACTORY_S, loom_engine.OFFSET_S),
+    "reverie": (reverie_engine.REFRACTORY_S, reverie_engine.OFFSET_S),
+    "replay": (replay_engine.REFRACTORY_S, replay_engine.OFFSET_S),
+    "preoccupation": (preoccupation_engine.REFRACTORY_S, preoccupation_engine.OFFSET_S),
+    "belief": (belief_engine.REFRACTORY_S, belief_engine.OFFSET_S),
+}
+
+JOB_OF = {
+    "loom": LOOM_JOB,
+    "reverie": REVERIE_JOB,
+    "replay": REPLAY_JOB,
+    "preoccupation": PREOCCUPATION_JOB,
+    "belief": BELIEF_JOB,
+}
+
+
+class ReflectiveJobs:
+    """The nine handlers, over one `MindLoop`'s store, gateway and valve."""
+
+    def __init__(self, mind: Any, config: ReflectiveConfig | None = None) -> None:
+        self.mind = mind
+        self.store = mind.store
+        self.gateway = getattr(mind, "gateway", None)
+        self.config = config or ReflectiveConfig.from_env()
+        self._scheduler: Any = None
+        self.counters: dict[str, int] = {}
+
+    # ------------------------------------------------------------ helpers
+
+    def now(self) -> float:
+        return float(self.mind.now())
+
+    def held(self) -> bool:
+        try:
+            return bool(self.mind.held())
+        except Exception:  # noqa: BLE001 - an unattached loop is never held
+            return False
+
+    def note_held(self, what: str) -> None:
+        with contextlib.suppress(Exception):
+            self.mind._hold.note_held(what)
+
+    def _bump(self, name: str) -> None:
+        self.counters[name] = self.counters.get(name, 0) + 1
+
+    def _rearm(self, faculty: str) -> None:
+        """Put the armed job back on the clock. Always, even on a failure.
+
+        An armed job leaves `Scheduler._next` when it fires, so a handler that
+        returns without re-arming stops the faculty for the life of the
+        process. The delay is the time to the *next* due moment, so a pass
+        that was refused (knob off, refractory not up, held) comes back at the
+        right instant rather than one full refractory later.
+        """
+        if self._scheduler is None:
+            return
+        refractory, offset = PHASES[faculty]
+        state = mind_residents.load_reflective(self.store)
+        _due, remaining = mind_residents.due(
+            state, faculty, self.now(), refractory_s=refractory, offset_s=offset
+        )
+        with contextlib.suppress(Exception):
+            self._scheduler.schedule_in(JOB_OF[faculty], max(remaining, 1.0))
+
+    async def _ask(self, pass_: Any, consumer: str) -> Mapping[str, Any] | None:
+        """One Tier B `complete_json`, with the yield rule on the line above.
+
+        6.1: "ambient consumers yield while the robot is speaking". The five
+        faculty jobs are armed rather than ambient (module docstring), so the
+        valve is asked here instead of at the fire; it is the same
+        `SpeechHold`, so `/health.mind.hold.held_by` names the faculty.
+        """
+        if self.gateway is None:
+            return None
+        if self.held():
+            self.note_held(consumer)
+            raise _Held
+        return await self.gateway.complete_json(
+            JsonRequest(
+                tier=getattr(pass_, "tier", self.config.tier),
+                priority=getattr(pass_, "priority", self.config.priority),
+                deadline_s=float(getattr(pass_, "timeout_s", 20.0)),
+                messages=[
+                    {"role": "system", "content": pass_.system},
+                    {"role": "user", "content": pass_.user},
+                ],
+                schema=pass_.schema,
+                schema_name=consumer.split(".")[-1],
+                max_tokens=int(getattr(pass_, "max_tokens", 200)),
+                temperature=0.0,
+                tags={"consumer": consumer},
+            )
+        )
+
+    async def _pass(
+        self,
+        faculty: str,
+        prepare: Callable[..., Any],
+        apply: Callable[..., dict[str, Any]],
+        *,
+        enabled: bool,
+    ) -> dict[str, Any]:
+        """The shape every model-calling faculty shares: knob, refractory,
+        prepare, one call, apply, stamp -- and a re-arm whatever happens."""
+        job = JOB_OF[faculty]
+        try:
+            if not enabled:
+                return {"skipped": "knob off"}
+            now = self.now()
+            refractory, offset = PHASES[faculty]
+            state = mind_residents.load_reflective(self.store)
+            ready, remaining = mind_residents.due(
+                state, faculty, now, refractory_s=refractory, offset_s=offset
+            )
+            if not ready:
+                return {"skipped": "refractory", "in_s": round(remaining, 1)}
+            pass_ = await asyncio.to_thread(prepare, self.store, now)
+            if pass_ is None:
+                # A pass with nothing to look at has still run: the stamp moves
+                # so the faculty does not re-prepare every ten seconds.
+                mind_residents.stamp(self.store, faculty, now)
+                return {"skipped": "nothing to work on"}
+            try:
+                reply = await self._ask(pass_, f"mind.{faculty}")
+            except _Held:
+                # Not a run: the stamp stays where it is and the re-arm below
+                # brings the faculty back as soon as the reply is over.
+                return {"skipped": "held"}
+            except Exception as exc:  # noqa: BLE001 - a dead tier is not a lost job
+                log.info("%s: model call failed (%s: %s)", faculty, type(exc).__name__, exc)
+                mind_residents.stamp(self.store, faculty, now, error=str(exc)[:120])
+                return {"skipped": "model unreachable"}
+            out = await asyncio.to_thread(apply, self.store, now, reply, pass_)
+            mind_residents.stamp(self.store, faculty, now)
+            self._bump(faculty)
+            return out
+        finally:
+            self._rearm(faculty)
+            log.debug("job %s re-armed", job)
+
+    # ----------------------------------------------------------- the jobs
+
+    async def run_predict(self) -> dict[str, Any]:
+        """`jobs.yaml:169-173` + s9: score what is due, forecast, publish."""
+        if not self.config.predict:
+            return {"skipped": "knob off"}
+        now = self.now()
+        scored = await asyncio.to_thread(predict_engine.score_due, self.store, now)
+        pass_ = await asyncio.to_thread(predict_engine.prepare, self.store, now)
+        out: dict[str, Any] = {"scored": scored}
+        if pass_ is None:
+            out["skipped"] = "gate closed"
+        else:
+            pass_.tier = self.config.predict_tier
+            pass_.priority = self.config.predict_priority
+            try:
+                reply = await self._ask(pass_, "mind.predict")
+            except _Held:
+                out["skipped"] = "held"
+                reply = None
+            except Exception as exc:  # noqa: BLE001
+                log.info("predict: model call failed (%s: %s)", type(exc).__name__, exc)
+                out["skipped"] = "model unreachable"
+                reply = None
+            else:
+                out["forecast"] = await asyncio.to_thread(
+                    predict_engine.apply, self.store, now, reply, pass_
+                )
+                self._bump("predict")
+        knobs = predict_engine.Knobs(
+            consume=self.config.predict_consume,
+            likely_next=self.config.predict_likely_next,
+            offers=self.config.predict_offers,
+        )
+        out["consumable"] = await asyncio.to_thread(
+            lambda: predict_engine.consumable(self.store, now, knobs=knobs)
+        )
+        return out
+
+    async def run_loom(self) -> dict[str, Any]:
+        return await self._pass(
+            "loom",
+            lambda store, now: loom_engine.prepare(store, now, loom_engine.LOOM),
+            loom_engine.apply,
+            enabled=self.config.loom,
+        )
+
+    async def run_reverie(self) -> dict[str, Any]:
+        return await self._pass(
+            "reverie",
+            lambda store, now: loom_engine.prepare(store, now, reverie_engine.REVERIE),
+            loom_engine.apply,
+            enabled=self.config.reverie,
+        )
+
+    async def run_replay(self) -> dict[str, Any]:
+        return await self._pass(
+            "replay",
+            lambda store, now: replay_engine.prepare(
+                store, now, session_id=self.mind.config.session_id
+            ),
+            replay_engine.apply,
+            enabled=self.config.replay,
+        )
+
+    async def run_preoccupation(self) -> dict[str, Any]:
+        return await self._pass(
+            "preoccupation",
+            preoccupation_engine.prepare,
+            preoccupation_engine.apply,
+            enabled=self.config.preoccupation,
+        )
+
+    async def run_belief(self) -> dict[str, Any]:
+        """The one faculty with no model call (`beliefs.py`, s10.4)."""
+        try:
+            if not self.config.belief:
+                return {"skipped": "knob off"}
+            now = self.now()
+            refractory, offset = PHASES["belief"]
+            state = mind_residents.load_reflective(self.store)
+            ready, remaining = mind_residents.due(
+                state, "belief", now, refractory_s=refractory, offset_s=offset
+            )
+            if not ready:
+                return {"skipped": "refractory", "in_s": round(remaining, 1)}
+            out = await asyncio.to_thread(belief_engine.tick, self.store, now)
+            mind_residents.stamp(self.store, "belief", now)
+            self._bump("belief")
+            return out
+        finally:
+            self._rearm("belief")
+
+    async def run_curiosity_decay(self) -> dict[str, Any]:
+        """`IV:2551-2555`, `curiosity.py:538-591`: the decay commit."""
+        if not self.config.curiosity_decay:
+            return {"skipped": "knob off"}
+        return await asyncio.to_thread(
+            mind_residents.decay_curiosities, self.store, self.now()
+        )
+
+    async def run_rest_beats(self) -> dict[str, Any]:
+        """`IV:2512-2545`: a moment on every `resting` flip."""
+        if not self.config.rest_beats:
+            return {"skipped": "knob off"}
+        return await asyncio.to_thread(mind_residents.rest_beats, self.store, self.now())
+
+    async def run_writeback(self) -> dict[str, Any]:
+        """`IV:515-526,980-1038`: fold a voiced realization back as a moment."""
+        if not self.config.writeback:
+            return {"skipped": "knob off"}
+        return await asyncio.to_thread(
+            self._drain_once, self.store, self.now(), self.config.writebacks
+        )
+
+    @staticmethod
+    def _drain_once(store: Any, now: float, knobs: Mapping[str, bool]) -> dict[str, Any]:
+        return mind_residents.writeback_drain(
+            store,
+            now,
+            enabled=knobs,
+            on_voiced=preoccupation_engine.cool_from_writeback,
+        )
+
+    # -------------------------------------------------------------- wiring
+
+    def handlers(self) -> dict[str, Any]:
+        return {
+            PREDICT_JOB: self.run_predict,
+            LOOM_JOB: self.run_loom,
+            REVERIE_JOB: self.run_reverie,
+            REPLAY_JOB: self.run_replay,
+            PREOCCUPATION_JOB: self.run_preoccupation,
+            BELIEF_JOB: self.run_belief,
+            DECAY_JOB: self.run_curiosity_decay,
+            REST_JOB: self.run_rest_beats,
+            WRITEBACK_JOB: self.run_writeback,
+        }
+
+    def health(self) -> dict[str, Any]:
+        """What `/health.mind.reflective` reports."""
+        state = mind_residents.load_reflective(self.store)
+        return {
+            "enabled": self.config.enabled,
+            "writeback": self.config.writebacks,
+            "phases": {k: {"refractory_s": v[0], "offset_s": v[1]} for k, v in PHASES.items()},
+            "last": {k: state.get(f"last_{k}_at") for k in PHASES},
+            "passes": dict(self.counters),
+        }
+
+
+class _Held(Exception):
+    """The valve was shut on the line before the Tier call. Not a failure."""
+
+
+#: The nine specs. Five armed (the phase offsets, module docstring), four on a
+#: plain interval; every one `quiet` (task 12 Part D) because between them they
+#: fire about 26,000 times a day and `ledger` is never pruned (store contract
+#: rule 2). What the *mind* records per pass is written regardless: one
+#: `reflective_pass` row per faculty pass.
+JOB_SPECS: tuple[JobSpec, ...] = (
+    JobSpec(
+        name=PREDICT_JOB, every_s=PREDICT_S, handler=PREDICT_JOB, misfire="skip",
+        wall_cap_s=predict_engine.TIMEOUT_S + 30, quiet=True,
+    ),
+    JobSpec(name=LOOM_JOB, handler=LOOM_JOB, misfire="skip", wall_cap_s=90, quiet=True),
+    JobSpec(name=REVERIE_JOB, handler=REVERIE_JOB, misfire="skip", wall_cap_s=90, quiet=True),
+    JobSpec(name=REPLAY_JOB, handler=REPLAY_JOB, misfire="skip", wall_cap_s=90, quiet=True),
+    JobSpec(
+        name=PREOCCUPATION_JOB, handler=PREOCCUPATION_JOB, misfire="skip",
+        wall_cap_s=90, quiet=True,
+    ),
+    JobSpec(name=BELIEF_JOB, handler=BELIEF_JOB, misfire="skip", wall_cap_s=30, quiet=True),
+    JobSpec(
+        name=DECAY_JOB, every_s=DECAY_S, handler=DECAY_JOB, misfire="skip",
+        wall_cap_s=30, quiet=True,
+    ),
+    JobSpec(
+        name=REST_JOB, every_s=SPIN_S, handler=REST_JOB, misfire="skip",
+        wall_cap_s=5, quiet=True,
+    ),
+    JobSpec(
+        name=WRITEBACK_JOB, every_s=SPIN_S, handler=WRITEBACK_JOB, misfire="skip",
+        wall_cap_s=10, quiet=True,
+    ),
+)
+
+#: The armed ones, and the offset each is first armed at.
+ARMED = {
+    LOOM_JOB: loom_engine.OFFSET_S,
+    REVERIE_JOB: reverie_engine.OFFSET_S,
+    REPLAY_JOB: replay_engine.OFFSET_S,
+    PREOCCUPATION_JOB: preoccupation_engine.OFFSET_S,
+    BELIEF_JOB: belief_engine.OFFSET_S,
+}
+
+
+def register_jobs(scheduler: Any, brain: Any) -> list[str]:
+    """Register the nine jobs on `scheduler`. `brain` is the `MindLoop`.
+
+    Called from `MindLoop.attach` -- the one additive call site this part has
+    in `loop.py` -- for the reason task 14's `attach` gives: which jobs exist
+    depends on what this process was built with, and a job in `jobs.yaml`
+    whose handler is missing records an error row on every fire.
+
+    The `ReflectiveJobs` object is left on the loop as `.reflective` so
+    `/health` can read it and a test can drive the handlers directly.
+    """
+    jobs = getattr(brain, "reflective", None)
+    if not isinstance(jobs, ReflectiveJobs):
+        config = getattr(getattr(brain, "config", None), "reflective", None)
+        jobs = ReflectiveJobs(brain, config if isinstance(config, ReflectiveConfig) else None)
+        with contextlib.suppress(Exception):
+            brain.reflective = jobs
+    jobs._scheduler = scheduler
+    # The stamps are seeded before the first fire so a cold start's phases are
+    # the rules' phases and not "everything at once" (`IV:695-697`).
+    with contextlib.suppress(Exception):
+        mind_residents.seed(jobs.store, PHASES, jobs.now())
+    handlers = jobs.handlers()
+    registered: list[str] = []
+    for spec in JOB_SPECS:
+        try:
+            scheduler.add_job(spec, handlers[spec.name], delay_s=ARMED.get(spec.name))
+        except Exception:  # noqa: BLE001 - one bad job is not a dead brain
+            log.warning("reflective: job %s could not be registered", spec.name, exc_info=True)
+            continue
+        registered.append(spec.name)
+    # `mind_predict` is an `every_s` job, so the scheduler re-arms it at
+    # dispatch whether or not the fire is held -- it can be ambient in the
+    # ordinary way. The five armed faculties cannot (module docstring).
+    with contextlib.suppress(Exception):
+        scheduler.mark_ambient(PREDICT_JOB)
+    log.info("reflective: %d job(s) registered: %s", len(registered), ", ".join(registered))
+    return registered
+
+
+__all__ = [
+    "ARMED",
+    "BELIEF_JOB",
+    "DECAY_JOB",
+    "DECAY_S",
+    "JOB_OF",
+    "JOB_SPECS",
+    "LOOM_JOB",
+    "PHASES",
+    "PREDICT_JOB",
+    "PREDICT_S",
+    "PREOCCUPATION_JOB",
+    "REPLAY_JOB",
+    "REST_JOB",
+    "REVERIE_JOB",
+    "SPIN_S",
+    "WRITEBACK_JOB",
+    "ReflectiveConfig",
+    "ReflectiveJobs",
+    "register_jobs",
+]

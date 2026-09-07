@@ -1,0 +1,113 @@
+"""Reverie: the second arm-and-fire faculty, on loom's mechanism.
+
+`docs/rules/mind-faculties.md` s10.1 gives loom and reverie one table; s10's
+own table gives them different knobs, refractories, phase offsets and arm
+caps. `mind/loom.py` holds the mechanism and the reasons; this module is the
+row (`inner_voice.py:420-425,485-488,737-741`).
+
+Where it differs from loom, and why the numbers are what they are:
+
+| | loom | reverie |
+|---|---|---|
+| refractory | 900 s | **1500 s** |
+| first-fire offset | 0 | **300 s** |
+| live arms | 4 | **3** |
+| opportunity refractory | 10800 s | 10800 s |
+
+The offset exists so "equal cadences don't align and stampede the 35B after a
+restart" (`inner_voice.py:695-697`, P0.3 2026-06-30); reverie's 300 s is the
+second of the five phases, and `mind.residents.due` is where it is enforced.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from datetime import date
+from typing import Any
+
+from .common import StoreLike
+from .loom import Pass, Spec, apply, prepare
+from .loom import tick as _tick
+
+WRITER = "mind.reverie"
+
+#: `inner_voice.py:420-425,485-488,737-741`.
+REFRACTORY_S = 1500.0
+OFFSET_S = 300.0
+ARM_CAP = 3
+OPPORTUNITY_REFRACTORY_S = 10800.0
+#: Code default False for `iv_reverie_enabled` (2026-06-30); arch.md s3.9's
+#: "have since earned arm-and-fire voice paths" is the live value the port
+#: takes as its default. `iv_reverie_writeback` is True in code.
+ENABLED_DEFAULT = True
+WRITEBACK_DEFAULT = True
+TIER = "b"
+PRIORITY = 1
+
+SYSTEM = (
+    "You are the drifting part of a robot's mind. You are given numbered "
+    "beats: moments the robot marked and things the people here said or did. "
+    "Let one of them open outward -- what it reminds you of, what it might "
+    "become, what you would want to notice next time. Answer with ONE such "
+    "thought in a sentence, the ids of the beats it rests on, and up to four "
+    "watch terms taken from those beats. Cite only ids you were given. If "
+    "nothing opens, answer with an empty realization."
+)
+
+REVERIE = Spec(
+    name="reverie",
+    prefix="reverie-",
+    refractory_s=REFRACTORY_S,
+    offset_s=OFFSET_S,
+    arm_cap=ARM_CAP,
+    opportunity_refractory_s=OPPORTUNITY_REFRACTORY_S,
+    system=SYSTEM,
+    writer=WRITER,
+    enabled_default=ENABLED_DEFAULT,
+    writeback_default=WRITEBACK_DEFAULT,
+    tier=TIER,
+    priority=PRIORITY,
+)
+
+
+def tick(
+    store: StoreLike,
+    now: float,
+    *,
+    ask: Callable[[Pass], Mapping[str, Any] | None] | None = None,
+) -> dict[str, Any]:
+    return _tick(store, now, ask=ask, spec=REVERIE)
+
+
+def nightly(store: StoreLike, digest_ctx: Any, day: date) -> dict[str, Any]:
+    from .loom import nightly_for
+
+    return nightly_for(store, day, REVERIE)
+
+
+def register_faculties() -> None:
+    from .nightly import Faculty, register
+
+    register(
+        Faculty(name="reverie", run=nightly, timeout_s=60.0, tier=TIER, priority=PRIORITY)
+    )
+
+
+__all__ = [
+    "ARM_CAP",
+    "ENABLED_DEFAULT",
+    "OFFSET_S",
+    "OPPORTUNITY_REFRACTORY_S",
+    "PRIORITY",
+    "REFRACTORY_S",
+    "REVERIE",
+    "SYSTEM",
+    "TIER",
+    "WRITEBACK_DEFAULT",
+    "Pass",
+    "apply",
+    "nightly",
+    "prepare",
+    "register_faculties",
+    "tick",
+]

@@ -1,0 +1,439 @@
+"""The loop residents this slice owns, and what the five faculties share.
+
+`docs/rules/mind-inner-voice.md` s1.2 (rest beats, the curiosity decay commit,
+the two drains) and `mind-faculties.md` s3 and s11 (the shared vocabulary and
+the three curiosity budgets). Everything here is model-free and every `now` is
+a number the test chooses.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+from zoneinfo import ZoneInfo
+
+import pytest
+from brain.store import Store
+
+from mind import residents
+
+TZ = ZoneInfo("America/Vancouver")
+NOW = _dt.datetime(2026, 9, 7, 12, 0, tzinfo=TZ).timestamp()
+DAY = 86400.0
+
+
+@pytest.fixture()
+def store(tmp_path):
+    with Store.open(tmp_path / "hexapod.db") as handle:
+        yield handle
+
+
+def moment(store, text, *, at=NOW, source="felt_unnamed"):
+    return residents.admit_moment(store, text, now=at, source=source)
+
+
+def lived(store, text, *, at=NOW):
+    from mind.common import iso
+
+    return store.append(
+        "ledger",
+        {
+            "source": residents.MEMORY_SOURCE,
+            "json": {
+                "event": residents.LIVED_EVENT,
+                "family": residents.MEMORY_FAMILY,
+                "text": text,
+                "at": iso(at),
+                "source": "lived",
+            },
+        },
+        writer="test",
+    )
+
+
+def curiosity(store, key, **payload):
+    store.set("state", key, {"json": payload}, writer="test")
+
+
+# --------------------------------------------------------------- constants
+
+
+def test_constants_carry_verbatim():
+    """s3 `REFLECTIVE_SOURCES`; s11's three budgets and decays; `IV:515-519`."""
+    assert residents.REFLECTIVE_SOURCES == {
+        "loom", "reverie", "replay", "preoccupation", "belief", "contradiction", "reflection",
+    }
+    assert "lived" not in residents.REFLECTIVE_SOURCES, "`lived.py:20-22`: never added"
+    assert (residents.ACTIVE_CAP, residents.REFLECTIVE_CAP, residents.EPHEMERAL_CAP) == (8, 10, 10)
+    assert residents.SALIENCE_HALFLIFE_D == 10.0
+    assert residents.EPHEMERAL_HALFLIFE_S == 2700.0
+    assert residents.EPHEMERAL_ABANDON_S == 10800.0
+    assert residents.EPHEMERAL_PROMOTE_SPIKES == 2
+    assert residents.DURABLE_ABANDON_S == 30 * 86400.0
+    assert residents.ARM_SALIENCE == 0.5
+    assert residents.DECAY_EVERY_S == 300.0
+    assert (residents.VOICED_WAIT_S, residents.VOICED_GIVEUP_S) == (20.0, 2400.0)
+    assert residents.PENDING_CAP == 24
+    assert residents.SIG_TERMS == 12
+
+
+# -------------------------------------------------------------- substrate
+
+
+def test_substrate_is_moments_and_lived_beats_in_time_order():
+    """`inner_voice.py:582-611`: "recent moments plus lived beats"."""
+    with Store.open(":memory:") as store:
+        b = moment(store, "the light changed", at=NOW - 60)
+        a = lived(store, "Ryan said he'd water the plants", at=NOW - 120)
+        beats = residents.substrate(store, NOW, moments_s=DAY, lived_s=DAY)
+    assert [x.id for x in beats] == [f"l{a}", f"m{b}"]
+    assert [x.kind for x in beats] == ["lived", "moment"]
+
+
+WINDOW_CASES = [
+    ("a moment inside its window is in", "moment", 3600.0, True),
+    ("a moment outside its window is out", "moment", 4 * DAY, False),
+    ("a lived beat inside its window is in", "lived", 3600.0, True),
+    ("a lived beat outside its window is out", "lived", 6 * DAY, False),
+]
+
+
+@pytest.mark.parametrize("name,kind,age,expected", WINDOW_CASES, ids=[c[0] for c in WINDOW_CASES])
+def test_substrate_windows(name, kind, age, expected):
+    """s10.3's windows: three days of moments, five days of lived beats."""
+    with Store.open(":memory:") as store:
+        if kind == "moment":
+            moment(store, "x", at=NOW - age)
+        else:
+            lived(store, "x", at=NOW - age)
+        beats = residents.substrate(store, NOW, moments_s=3 * DAY, lived_s=5 * DAY)
+    assert bool(beats) is expected
+
+
+# --------------------------------------------------------------- grounding
+
+
+def test_a_fabricated_anchor_never_resolves(store):
+    """`inner_voice.py:616-667`: "a glib analogy armed on a fabricated id can
+    never reach behavior"."""
+    moment(store, "the kettle again")
+    assert residents.resolve(store, "m9999") is None
+    assert residents.resolve(store, "nonsense") is None
+    assert residents.resolve(store, "") is None
+
+
+def test_the_kind_letter_must_match(store):
+    """A moment cited as a lived beat does not resolve: the id is the anchor,
+    not a number that happens to exist."""
+    row = moment(store, "the kettle again")
+    assert residents.resolve(store, f"m{row}") is not None
+    assert residents.resolve(store, f"l{row}") is None
+
+
+GROUNDING_CASES = [
+    ("a resolving id and a tracing term is grounded", True, ["kettle"], True),
+    ("a resolving id with no tracing term is not", True, ["submarine"], False),
+    ("a tracing term with no resolving id is not", False, ["kettle"], False),
+    ("no terms at all is not", True, [], False),
+]
+
+
+@pytest.mark.parametrize(
+    "name,real,terms,expected", GROUNDING_CASES, ids=[c[0] for c in GROUNDING_CASES]
+)
+def test_grounding_needs_both_halves(store, name, real, terms, expected):
+    """`inner_voice.py:616-667`: the ids must resolve AND >=1 watch term must
+    trace to a real beat's text."""
+    row = moment(store, "the kettle boiled twice before he came back")
+    ids = [f"m{row}"] if real else ["m4242"]
+    beats, why = residents.grounded(store, ids, terms)
+    assert bool(beats) is expected
+    assert (why == "") is expected
+
+
+# ------------------------------------------------------- curiosity decay
+
+
+def test_durable_decay_composes_exactly(store):
+    """`curiosity.py:35,41,538-567`: "repeated commits compose EXACTLY, no
+    double-counting" -- the ten-day half-life over one commit or two."""
+    curiosity(store, "curiosity.a", question="a", salience=1.0, last_decay_ts=NOW,
+              last_touched_ts=NOW)
+    curiosity(store, "curiosity.b", question="b", salience=1.0, last_decay_ts=NOW,
+              last_touched_ts=NOW)
+    residents.decay_curiosities(store, NOW + 5 * DAY)
+    residents.decay_curiosities(store, NOW + 10 * DAY)
+    once = store.get("state", "curiosity.b")["json"]["salience"]
+    curiosity(store, "curiosity.c", question="c", salience=1.0, last_decay_ts=NOW,
+              last_touched_ts=NOW)
+    residents.decay_curiosities(store, NOW + 10 * DAY)
+    twice = store.get("state", "curiosity.c")["json"]["salience"]
+    assert once == pytest.approx(0.5, abs=1e-6)
+    assert once == pytest.approx(twice, abs=1e-9)
+
+
+def test_ephemeral_decays_on_its_own_half_life(store):
+    """`curiosity.py:42-46`: 2,700 s, not ten days."""
+    curiosity(store, "curiosity.e", question="e", salience=0.95, ephemeral=True,
+              last_decay_ts=NOW, last_touched_ts=NOW)
+    residents.decay_curiosities(store, NOW + 2700.0)
+    assert store.get("state", "curiosity.e")["json"]["salience"] == pytest.approx(0.475, abs=1e-6)
+
+
+ABANDON_CASES = [
+    ("an ephemeral untouched three hours is abandoned", True, 10800.0, "archived"),
+    ("an ephemeral untouched an hour is not", True, 3600.0, "open"),
+    ("a durable untouched thirty days is abandoned", False, 30 * DAY, "archived"),
+    ("a durable untouched twenty days is not", False, 20 * DAY, "open"),
+]
+
+
+@pytest.mark.parametrize(
+    "name,ephemeral,age,status", ABANDON_CASES, ids=[c[0] for c in ABANDON_CASES]
+)
+def test_staleness_abandons(store, name, ephemeral, age, status):
+    """`curiosity.py:36,569-574`: the two staleness rules."""
+    curiosity(store, "curiosity.x", question="x", salience=0.9, ephemeral=ephemeral,
+              status="open", last_decay_ts=NOW, last_touched_ts=NOW)
+    residents.decay_curiosities(store, NOW + age)
+    assert store.get("state", "curiosity.x")["json"]["status"] == status
+
+
+def test_the_three_budgets_are_separate(store):
+    """`curiosity.py:34,47-59,576-591`: durable 8, reflective 10, ephemeral 10,
+    "each sorted by salience, overflow abandoned"."""
+    for i in range(12):
+        curiosity(store, f"curiosity.d{i}", question=f"d{i}", salience=0.9 - i * 0.01,
+                  last_decay_ts=NOW, last_touched_ts=NOW)
+    for i in range(12):
+        curiosity(store, f"curiosity.loom-{i}", question=f"l{i}", salience=0.9 - i * 0.01,
+                  last_decay_ts=NOW, last_touched_ts=NOW)
+    for i in range(12):
+        curiosity(store, f"curiosity.e{i}", question=f"e{i}", salience=0.9 - i * 0.01,
+                  ephemeral=True, last_decay_ts=NOW, last_touched_ts=NOW)
+    residents.decay_curiosities(store, NOW + 1.0)
+    open_rows = [
+        (k, r) for k, r in residents.read_curiosities(store) if r.get("status") != "archived"
+    ]
+    durable = [k for k, r in open_rows if not r.get("ephemeral") and not residents.is_arm(k)]
+    arms = [k for k, r in open_rows if not r.get("ephemeral") and residents.is_arm(k)]
+    ephemeral = [k for k, r in open_rows if r.get("ephemeral")]
+    assert (len(durable), len(arms), len(ephemeral)) == (8, 10, 10)
+    assert "curiosity.d0" in durable and "curiosity.d11" not in durable, "sorted by salience"
+
+
+def test_an_expired_arm_is_dropped(store):
+    """The preoccupation arm's TTL (`inner_voice.py:809-834`): 172,800 s."""
+    from mind.common import iso
+
+    curiosity(store, "curiosity.preoccupation-po-1", question="p", salience=0.5,
+              last_decay_ts=NOW, last_touched_ts=NOW, expires_at=iso(NOW + 10.0))
+    residents.decay_curiosities(store, NOW + 11.0)
+    assert store.get("state", "curiosity.preoccupation-po-1")["json"]["status"] == "archived"
+
+
+# ------------------------------------------------------------ rest beats
+
+
+REST_CASES = [
+    ("the first sight of the row is not a flip", None, True, None),
+    ("awake to dozing is a beat", False, True, residents.DOZE_TEXT),
+    ("dozing to awake is a beat", True, False, residents.WAKE_TEXT),
+    ("no change is no beat", True, True, None),
+]
+
+
+@pytest.mark.parametrize(
+    "name,was,resting,text", REST_CASES, ids=[c[0] for c in REST_CASES]
+)
+def test_rest_beats(store, name, was, resting, text):
+    """`IV:2512-2545`: a moment on the `resting` flip, and only on the flip."""
+    if was is not None:
+        store.set("state", "rest", {"json": {"resting": was}}, writer="test")
+        residents.rest_beats(store, NOW - 1)
+    store.set("state", "rest", {"json": {"resting": resting}}, writer="test")
+    out = residents.rest_beats(store, NOW)
+    if text is None:
+        assert out.get("beat") is None
+    else:
+        row = store.query("ledger", where={"source": "memory"}, order="id desc", limit=1)[0]
+        assert row["json"]["source"] == "rest"
+        assert row["json"]["moment"] == text
+
+
+def test_no_rest_row_is_not_a_beat(store):
+    assert residents.rest_beats(store, NOW)["skipped"] == "no rest row"
+
+
+# ------------------------------------------- the refractory and its phase
+
+
+PHASE_CASES = [
+    # (faculty, refractory, offset, due at +0, due at +599, due at +600)
+    ("loom", 900.0, 0.0, True, True, True),
+    ("replay", 600.0, 150.0, False, True, True),
+    ("reverie", 1500.0, 300.0, False, True, True),
+    ("preoccupation", 1800.0, 450.0, False, True, True),
+    ("belief", 900.0, 600.0, False, False, True),
+]
+
+
+@pytest.mark.parametrize(
+    "faculty,refractory,offset,at0,at599,at600",
+    PHASE_CASES,
+    ids=[c[0] for c in PHASE_CASES],
+)
+def test_the_phase_offsets_stagger_the_first_fire(
+    store, faculty, refractory, offset, at0, at599, at600
+):
+    """`IV:691-707`: the first-fire phase offset, so "equal cadences don't
+    align and stampede the 35B after a restart".
+
+    `seed` stamps every unseen faculty at `now - refractory + offset` once, at
+    attach, so the phases are measured from ONE instant. Loom (offset 0) and
+    belief (offset 600) share a 900 s refractory and would otherwise fire on
+    the same tick forever.
+    """
+    residents.seed(store, {faculty: (refractory, offset)}, NOW)
+    state = residents.load_reflective(store)
+    kw = {"refractory_s": refractory, "offset_s": offset}
+    assert residents.due(state, faculty, NOW, **kw)[0] is at0
+    assert residents.due(state, faculty, NOW + 599, **kw)[0] is at599
+    assert residents.due(state, faculty, NOW + 600, **kw)[0] is at600
+
+
+def test_the_stamp_is_what_survives_a_restart(store):
+    """`IV:2570-2573`: "the pass state keys are persisted across restarts"."""
+    residents.seed(store, {"loom": (900.0, 0.0)}, NOW)
+    residents.stamp(store, "loom", NOW)
+    state = residents.load_reflective(store)
+    assert residents.due(state, "loom", NOW + 899, refractory_s=900, offset_s=0)[0] is False
+    assert residents.due(state, "loom", NOW + 900, refractory_s=900, offset_s=0)[0] is True
+
+
+def test_seed_leaves_an_existing_stamp_alone(store):
+    residents.stamp(store, "loom", NOW - 10)
+    residents.seed(store, {"loom": (900.0, 0.0)}, NOW)
+    assert residents.load_reflective(store)["last_loom_at"] == NOW - 10
+
+
+# ------------------------------------------------------ the writeback drain
+
+
+def pending(store, *, faculty="loom", run_id="r1", at=NOW, text="a thread closed"):
+    return residents.record_reflective_fire(
+        store, now=at, faculty=faculty, arm_id="loom-1", run_id=run_id, text=text
+    )
+
+
+DRAIN_CASES = [
+    ("under the 20 s wait it is left alone", 10.0, True, "waiting", 0),
+    ("voiced folds back as a moment", 30.0, True, "written", 1),
+    ("not voiced is dropped without a moment", 30.0, False, "dropped", 0),
+    ("unresolved stays pending", 30.0, None, "pending", 0),
+    ("past the give-up it is dropped", 2400.0, True, "dropped", 0),
+]
+
+
+@pytest.mark.parametrize(
+    "name,age,answer,counter,moments", DRAIN_CASES, ids=[c[0] for c in DRAIN_CASES]
+)
+def test_the_writeback_drain(store, name, age, answer, counter, moments):
+    """`IV:515-526`: "only a realization FAST actually voiced ... folds back as
+    a moment with the faculty's source" -- "no confab-laundering"."""
+    pending(store)
+    out = residents.writeback_drain(
+        store, NOW + age, voiced=lambda _s, _r: answer
+    )
+    assert out[counter] == 1
+    rows = [
+        r for r in store.query("ledger", where={"source": "memory"}, limit=50)
+        if r["json"].get("event") == "mark_moment"
+    ]
+    assert len(rows) == moments
+    if moments:
+        assert rows[0]["json"]["source"] == "loom"
+
+
+def test_the_drain_honours_the_writeback_knob(store):
+    """`IV:515-525`: the drain rides `iv_loom_writeback` / `iv_reverie_writeback`."""
+    pending(store)
+    out = residents.writeback_drain(
+        store, NOW + 30, voiced=lambda _s, _r: True, enabled={"loom": False}
+    )
+    assert out["off"] == 1 and out["written"] == 0
+
+
+def test_the_pending_ledger_is_capped_at_24(store):
+    """`IV:519`: pending cap 24."""
+    for i in range(30):
+        pending(store, run_id=f"r{i}", at=NOW + i)
+    state = residents.load_reflective(store)  # not this row
+    del state
+    from mind.common import read_state
+
+    rows = read_state(store, residents.WRITEBACK_STATE)["pending"]
+    assert len(rows) == 24
+    assert rows[0]["run_id"] == "r6", "the oldest fall off, not the newest"
+
+
+def test_the_default_resolver_cannot_answer_yet(store):
+    """The exact-identity gate needs `source_proposal_run` on the delivering
+    assistant turn (`engine.py:1453-1470`), which `turns` has no column for.
+    Until it does the resolver says "unknown" and the entry waits."""
+    pending(store)
+    assert residents.voiced_by_run(store, "r1") is None
+    out = residents.writeback_drain(store, NOW + 30)
+    assert out["pending"] == 1 and out["written"] == 0
+
+
+def test_a_voiced_preoccupation_cools_its_concern(store):
+    """s10.3: "a verified voiced ask halves the decayed strength and
+    re-baselines `last`" -- "said out loud, it weighs less"."""
+    from mind.common import write_state
+
+    from mind import preoccupation
+
+    write_state(
+        store,
+        preoccupation.STATE,
+        {"concerns": [{"id": "po-1", "concern": "c", "strength": 1.0, "last": NOW,
+                       "beat_ids": ["m1"]}]},
+        writer="test",
+    )
+    residents.record_reflective_fire(
+        store, now=NOW, faculty="preoccupation", arm_id="preoccupation-po-1",
+        run_id="r9", text="c",
+    )
+    residents.writeback_drain(
+        store, NOW + 30, voiced=lambda _s, _r: True,
+        on_voiced=preoccupation.cool_from_writeback,
+    )
+    assert preoccupation.load(store)["concerns"][0]["strength"] == pytest.approx(0.5, abs=1e-3)
+
+
+# ------------------------------------------------------------- signature
+
+
+SIG_CASES = [
+    ("stopwords are dropped", "because that would have been", ()),
+    ("short words are dropped", "one two the cat sat", ()),
+    ("stems collapse", "reaching reached reaches", ("reach",)),
+]
+
+
+@pytest.mark.parametrize("name,text,expected", SIG_CASES, ids=[c[0] for c in SIG_CASES])
+def test_signature(name, text, expected):
+    """`replay.py:33,58-76`: ">=4-char non-stopword words, sorted, first 12",
+    "recurrence is detectable without embeddings"."""
+    assert residents.signature(text) == expected
+
+
+def test_signature_is_capped_at_twelve():
+    text = " ".join("word" + chr(ord("a") + i) * 3 for i in range(20))
+    assert len(residents.signature(text)) == 12
+
+
+def test_jaccard():
+    assert residents.jaccard(("a", "b"), ("a", "b")) == 1.0
+    assert residents.jaccard(("a", "b"), ("b", "c")) == pytest.approx(1 / 3)
+    assert residents.jaccard((), ("a",)) == 0.0

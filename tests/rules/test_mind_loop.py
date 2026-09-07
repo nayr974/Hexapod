@@ -803,6 +803,7 @@ async def test_the_jobs_register_on_a_real_scheduler(store):
     import datetime as _dt
     from zoneinfo import ZoneInfo
 
+    from brain.mind_loop.loop import JOB_SPECS
     from brain.scheduler import FakeTime, JobLedger, Scheduler, load_jobs
 
     time = FakeTime(_dt.datetime(2026, 9, 7, 9, 0, tzinfo=ZoneInfo("America/Vancouver")))
@@ -811,9 +812,12 @@ async def test_the_jobs_register_on_a_real_scheduler(store):
     )
     loop = make_loop(store, StubGateway())
     registered = loop.attach(scheduler)
-    assert len(registered) == 10
+    # Ten here, plus task 18 Part C's nine (`brain/mind_loop/reflective.py`,
+    # registered from the one additive call site at the end of `attach`).
+    assert registered[:10] == [spec.name for spec in JOB_SPECS]
+    assert len(registered) == 19
     names = {j["name"] for j in scheduler.health()["jobs"]}
-    assert {"mind_appraise", "mind_deliver"} <= names
+    assert {"mind_appraise", "mind_deliver", "mind_loom", "mind_predict"} <= names
     # A job with no schedule is not in the due table until something arms it.
     assert scheduler.next_fire("mind_deliver") is None
     loop._arm("mind_deliver", 0.0)
