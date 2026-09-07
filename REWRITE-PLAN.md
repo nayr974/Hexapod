@@ -180,7 +180,16 @@ stream. Bandwidth is not the constraint once the CM4 encodes; latency is.
 
 Preferred: a USB Ethernet adapter on the Reachy's USB-C host port to a
 powered hub on the GX10. Wired, deterministic, no radio contention with the
-home LAN. Fallback: Wi-Fi to the Pi Zero AP, or to the GX10 itself: task 01
+home LAN. Measured 2026-09-06, task 15, with the adapter cabled straight
+to the GX10's Ethernet port: from the robot, 1.8 ms p50, 2.4 ms p95, no
+loss, against 5.9 ms and a 13 ms tail on Wi-Fi that night and the 88 ms
+Wi-Fi figure of task 09; 178 Mbps toward the robot and 147 Mbps toward
+the GX10, since the robot's adapter is USB 2.0 behind two hubs sharing the
+bus with the audio device. The table's H.264 720p and 1080p rows and the
+MJPEG 720p row clear with three to six times to spare; raw video does not.
+The "250 to 300 Mbps real" above was 40 percent high for this chain. Both
+ends needed a static IPv4 address on a private subnet, since neither took
+link-local and the robot's daemon and camera API are IPv4 only. Fallback: Wi-Fi to the Pi Zero AP, or to the GX10 itself: task 01
 Part A measured that the GX10's MT7925 radio reports AP mode, so the box can
 host the fallback access point without the Pi Zero. Decision 4 stands until
 Ryan chooses. For Phase 2, decided 2026-09-05, the Reachy stays on its own
@@ -378,7 +387,17 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   with its own output; with the ambient streams paused it keeps up. The
   scheduler holds the appraiser, gist and enrichment from the first
   streamed token until the last audio chunk is out, then resumes them. The
-  floor classifier is exempt, since it runs on Tier B at 2 % duty.
+  floor classifier is exempt, since it runs on Tier B at 2 % duty. Built
+  and measured in task 14: the hold is one scheduler-level gate on every
+  priority-1 Tier A call, and with the appraiser at its 10 s cadence first
+  audio was 6.4 s with the hold against 9.8 s without. Two additions from
+  the hour on the robot: a voice turn arriving while a priority-1 call is
+  already in flight aborts that call rather than waiting behind it, since
+  the straddle cost 3.0 s of first token against 0.57 s; and the history
+  summary is written in the robot's own register with its last replies
+  kept verbatim and the newest sealed block never folded, after a summary
+  that described only the user's side collapsed the robot's replies to
+  "I hear you" for a stretch of turns.
   **Final form (task 14 Part D.10, after D.9 measured what the job-shaped
   rule could not reach): the hold applies to every Tier A request at
   priority 1 or worse, whoever issues it — the appraiser and the intent
@@ -1123,7 +1142,7 @@ Recorded so they are not re-litigated. Each can be reopened with a reason.
     real time while Tier A decodes the same reply and 0.6 to 0.9 after, so
     the contention is the reply's own decode; the 6.1 rules that decode is
     paced to speech and that ambient consumers yield are the fix, measured
-    in task 10; the same weights on vLLM-Omni were twice as fast
+    in task 10 and settled in tasks 11 and 14; the same weights on vLLM-Omni were twice as fast
     per second of audio but not deterministic, and the pair would give
     speech its own GPU.
 18. No replay of the old robot. Decided by Ryan on 2026-09-05: copying the

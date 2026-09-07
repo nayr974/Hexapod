@@ -185,6 +185,21 @@ in short form.
   speech engines on the LAN for the two-box contention measurement
   (`gx10-1`'s task 18), and the DeepSeek V4 Flash pair prepared for the
   cable. It needs a docker group and its own deploy key from Ryan.
+- Tasks 14, 15 (A to C) and 16 pushed at f287ace on 2026-09-06. Task 14:
+  the affect engines, the self block, the inner-voice loop as scheduler
+  jobs, per-turn sealed history with a background summary, the yield rule
+  as one gate on every priority-1 Tier A call (first audio 6.4 s with it
+  against 9.8 s without), preempt passing on the wire; two rulings pending
+  in its review pass (summary in the robot's register, mid-call abort).
+  Task 15: the direct head link measured at 1.8 ms and 150 to 180 Mbps
+  from the robot; static addresses 192.168.88.1 (GX10) and .2 (robot);
+  the robot's sockets moving onto it. Task 16: both depth-camera drivers
+  build from packages on Jazzy arm64; Ryan leans OAK 4 D Pro wide.
+- The second worker's session on gx10-2 ended after its first report; it
+  needs a restart, a docker group and its own deploy key before task 17
+  can proceed. gx10-1 reaches the LAN only over Wi-Fi now (74 ms from
+  gx10-2); a USB Ethernet adapter on gx10-1 for the LAN is recommended
+  before task 18's two-box measurement.
 - Ryan's standing authorisation (2026-09-06): the planning session commits
   and pushes at will in this repo (CLAUDE.md, planning rules). Ryan wants
   technical decisions reported with their reasoning, not put to him;

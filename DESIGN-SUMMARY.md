@@ -127,7 +127,7 @@ Reasoning:
 | RS485 transceiver, bus wiring, DC-DC converters | | ~$80 |
 | Navigation computer | The GX10 itself, ROS 2 Jazzy native on DGX OS | included |
 | 2D lidar | RPLIDAR C1 or LDROBOT LD19 | $70 to $130 |
-| Depth camera | OAK-D Lite | $270 |
+| Depth camera | OAK-D Lite in the original budget; the choice on 2026-09-06 is between the OAK-D Pro Wide and the OAK 4 D Pro wide, both with depth computed on the camera so the GX10's GPU stays out of it. Task 16 built both drivers on this box under ROS 2 Jazzy arm64 from plain packages, so either is safe to order against; the OAK 4's on-camera compute is the argument for it, its rolling-shutter colour and newer driver the caveats | $270 to about $600 |
 | IMU | BNO085 class, on the Teensy | ~$25 |
 | Foot contact | 6 x FSR on the Teensy's analog inputs | ~$50 |
 | Onboard network | Spare Raspberry Pi Zero 2 W as access point (hostapd), bridged to the GX10 over USB Ethernet gadget. Task 01 Part A: the GX10's own MT7925 radio reports AP mode, so the box can host the fallback AP itself; whether the Pi Zero stays is open | owned |
