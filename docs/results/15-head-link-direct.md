@@ -13,8 +13,9 @@ ten-turn arms on the robot over Wi-Fi throughout that hour; every transfer there
 was gated on that session not being mid-arm, and the gate results are in the
 logs. **The second session (2026-09-07 01:55Z–02:25Z) did Part D steps 1 to 4**,
 after Ryan authorised the two `nmcli` commands Part A.4 asked for and both ends
-took static IPv4 (`bench/15/partD/00-gx10-link-address.txt`). Part E is still
-not done.
+took static IPv4 (`bench/15/partD/00-gx10-link-address.txt`). **A third session
+(2026-09-07 02:55Z-03:16Z) did Part E**, boxed to 90 minutes, with the robot
+carrying live conversation throughout; it changed nothing on either machine.
 
 ## Header: request, versions, times
 
@@ -780,22 +781,724 @@ writing down, because a long outage can cost up to 30 s more**; then a new
 **Ryan's step and is not done** — he was absent, as were the brief's ten spoken
 turns.
 
-## Part E: the camera over the link — **not done**
+**Both are done now**, on 2026-09-07 between 02:59Z and 03:05Z, and the two
+sections that follow record them. The unplug did **not** reproduce the sequence
+predicted above — see D.4 (the live unplug, 2026-09-07) for why, and for what
+the 02:54:45Z brain restart in the same journal did confirm.
 
-Out of this session's scope (it follows task 14's Part F). One finding from
-Part A that Part E needs before it starts: **neither the Reachy daemon (:8000)
-nor `rrrobot`'s debug API (:8765) can be reached over the link at all.** Both
-bind `0.0.0.0`, IPv4 only (`bench/15/partC/05-pi-listeners.txt`), and the link
-has no IPv4 address. Part E's "JPEG frames pulled over the link at 5, 10 and
-15 fps" is blocked on Ryan's `nmcli` commands, not on anything in the app —
-and it is blocked in a way that adding the link address to `BRAIN_HOST` does
-not fix.
+### D.3 (Ryan's spoken turns, 2026-09-07) — **done, and they are the best numbers on the link so far**
 
-For scale, the same pull measured over Wi-Fi in Part C: 45 frames of about
-235 KB each make 10 MB in ~2.45 s, i.e. **4.3 MB/s and about 54 ms per frame
-round trip**, against 11.6 MB/s for a single bulk stream on the same path — so
-that path is request latency and CM4 JPEG encode, not bandwidth, exactly as
-task 07 concluded.
+Worked 03:02Z–03:25Z on `gx10-1`, **read-only**: nothing was restarted, deployed,
+killed or sent to the robot; every python is `uv run` (uv 0.12.9, python 3.12.14);
+the store was opened `mode=ro`; the Pi was touched only by `ssh pollen@10.0.0.43`
+reads. Repo HEAD `1bd8bda`. Raw evidence:
+**`bench/15/partD/20-d3-ryan-turns.md`** (produced by
+**`bench/15/partD/20-ryan_turns.py`**) and the masked journal
+**`bench/15/partD/21-d3-pi-journal-masked.txt`**.
+
+| | |
+|---|---|
+| the turns | **21 of Ryan's own spoken turns**, session `reachy`, 02:59:13Z–03:04:57Z, on the head link |
+| window | 02:54:45Z (a brain restart, below) to a **03:05:00Z cutoff this session chose**; the conversation was still going at the cutoff and later turns are deliberately out of the table |
+| brain | `brain.service`, **restarted at 02:54:45.23Z by `systemctl`** (clean stop/start, not a crash), `MainPID=1921923`, `NRestarts=0`, `ActiveEnterTimestamp 02:54:45Z`. Not this session's restart; recorded because it resets every counter below |
+| robot | `rrrobot 0.2.565`, unchanged; both sockets on `192.168.88.1` |
+| Pi journal | `uv run python bench/10/pi_summary.py --ssh --since @1788749640 --until @1788750360 --journal-out bench/15/partD/21-d3-pi-journal-masked.txt`, 3,023 lines. **`mask_secrets` replaced 1 URL query secret at capture; the file's own check reports 0 unmasked `token=`** (the one occurrence reads `?token=<REDACTED>`) |
+| Part E | **another agent was pulling camera frames over the same link throughout**, and 8 of the 21 turns spoke through one of its windows. Its files were read, never written |
+
+**How these are told apart from the harness's turns.** `bench/10/mic_feed.py`
+dials `/v1/realtime?session=reachy&drive=…` itself, so in D.3's arms the *mic*
+`turn_marks` row carries `drive=1`, `driven=0`, **a `run_id`**, and one
+socket id for the whole arm (arm 2: `3e8401b5`, on 7 of its 17 rows —
+`bench/15/partD/turns/chain.json`). Ryan's turns come up the robot's own
+persistent `CortexSttClient` socket: **every** mic row here is
+`drive=false, driven=false, run_id=null, socket_id=3d58db93` (22 rows in the
+window, 18 `speech_end` and 4 `commit`, one socket for the whole session), and the spoken row is a separate `driven=true`
+row on a per-reply socket. No `mic_feed.py` process was running. The mic row is
+therefore paired to its reply **by time**, not by run id — the worst pairing in
+the table is **62 ms** and none is outside 200 ms.
+
+#### D.3.5 Per turn
+
+`eos>final` is the mic row's own chain; `TTFT` is `runs.ttft_ms`;
+`eos>1st audio` and `total` are the driven row's marks re-based on the mic row's
+`anchor_ts`; `underruns`, `behind` and `chunks` are the Pi's `ws-speak summary`
+joined by run id; `behind %` is `behind_ms` over the reply's own wall, the same
+normalisation D.3.3 used.
+
+| # | turn (UTC) | run | state | anchor | STT text | eos>final s | TTFT s | eos>1st clause s | **eos>1st audio s** | 1st clause>audio s | total s | underruns | behind % | chunks | prompt / cached | Part E pull |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 02:59:13.358 | `r882ae001b3f4` | FINAL | speech_end | "Hi Richie." | 0.405 | 0.212 | 1.784 | **2.970** | 1.186 | 3.92 | 1 | 30.6 | 66 | 17,445 / 17,248 | none |
+| 2 | 02:59:21.361 | `r171fc7dc07cf` | FINAL | speech_end | "What are you up?" | 0.396 | 0.220 | 1.319 | **2.199** | 0.880 | 10.56 | 1 | 34.5 | 234 | 19,024 / 18,816 | none |
+| 3 | 02:59:32.374 | `r15686f9ff727` | FINAL | speech_end | "Okay, that's good." | 0.399 | 1.659 | 6.245 | **8.274** | 2.029 | 11.72 | 0 | 0.0 | 136 | 20,694 / 20,384 | none |
+| 4 | 02:59:46.339 | `r3186d171c539` | ABORTED | speech_end | "No, I'm I've had a few tomatoes" | 0.398 | 0.609 | - | **-** | - | - | - | - | - | - | none |
+| 5 | 02:59:48.239 | `r40a74eb0d22a` | FINAL | speech_end | "If you leave some. I'll eat" | 0.477 | 3.656 | 5.635 | **6.513** | 0.877 | 13.58 | 0 | 41.8 | 254 | 22,421 / 21,952 | none |
+| 6 | 03:00:03.974 | `rc1824462a1a8` | FINAL | speech_end | "Yes, re you're gonna get tomatoes." | 0.395 | 0.430 | 1.994 | **2.863** | 0.869 | 14.65 | 1 | 24.1 | 446 | 25,503 / 25,088 | none |
+| 7 | 03:00:27.559 | `r842b4fdb80f5` | FINAL | speech_end | "Did you say that you're a vegetable adjacent robot?" | 0.408 | 0.777 | 6.277 | **7.639** | 1.362 | 23.50 | 2 | 67.0 | 690 | 27,074 / 26,656 | link-5fps |
+| 8 | 03:02:25.284 | `r427a7b6a1046` | FINAL | commit | "Hi." | 0.047 | 0.211 | 0.478 | **1.356** | 0.878 | 7.42 | 2 | 73.4 | 198 | 17,448 / 17,248 | link-10fps |
+| 9 | 03:02:43.349 | `ra0aabbe1298d` | FINAL | commit | "You're kind of echoing again." | 0.054 | 0.292 | 1.046 | **1.916** | 0.870 | 4.96 | 1 | 29.2 | 154 | 19,105 / 18,816 | link-15fps |
+| 10 | 03:02:50.377 | `r886e81ec1b5a` | FINAL | speech_end | "Yeah, if it's just me maybe cause my door's open." | 0.460 | 2.030 | 4.309 | **5.179** | 0.870 | 16.38 | 1 | 25.3 | 492 | 20,780 / 20,384 | link-15fps |
+| 11 | 03:03:14.006 | `r530dc4fe248f` | FINAL | speech_end | "No wait'." | 0.406 | 0.236 | 0.868 | **1.939** | 1.071 | 2.89 | 4 | 0.0 | 32 | 22,149 / 21,952 | link-15fps |
+| 12 | 03:03:17.403 | `r9a2c679abb37` | ABORTED | speech_end | "Saying the same things that. or." | 2.400 | - | - | **-** | - | - | - | - | - | - | link-15fps |
+| 13 | 03:03:24.451 | `rf380cf109331` | FINAL | speech_end | "It's not too bad." | 0.415 | 3.324 | 3.974 | **6.248** | 2.274 | 7.06 | 1 | 19.4 | 66 | 23,807 / 23,520 | link-15fps |
+| 14 | 03:03:42.271 | `rb1eb7966687e` | FINAL | speech_end | "I don't think we get there yet." | 0.393 | 0.320 | 1.501 | **2.383** | 0.883 | 3.32 | 1 | 6.7 | 70 | 26,979 / 26,656 | link-15fps |
+| 15 | 03:03:46.008 | `ra1529689ed20` | ABORTED | commit | "That's" | 0.041 | - | - | **-** | - | - | - | - | - | - | none |
+| 16 | 03:03:49.446 | `r027a53035c4a` | ABORTED | speech_end | "I wonder if as we un" | 0.396 | - | - | **-** | - | - | - | - | - | - | none |
+| 17 | 03:03:51.458 | `rc06b97ca1285` | FINAL | speech_end | "There's like a" | 0.420 | 0.611 | 1.524 | **2.286** | 0.762 | 3.48 | 2 | 0.0 | 110 | 28,526 / 28,224 | none |
+| 18 | 03:04:34.366 | `rf211deeb8642` | FINAL | speech_end | "We've done everything we can access on this side." | 0.392 | 0.330 | 1.504 | **2.376** | 0.872 | 8.75 | 3 | 73.9 | 212 | 17,666 / 17,248 | wifi-10fps (Wi-Fi) |
+| 19 | 03:04:49.619 | `r72dfffe26417` | ABORTED | speech_end | "We were just down there" | 0.397 | 0.222 | 0.736 | **1.622** | 0.885 | 2.51 | - | - | - | - | wifi-10fps (Wi-Fi) |
+| 20 | 03:04:52.057 | `ra067df6ecf96` | ABORTED | speech_end | "At the inch of the yellow" | 0.409 | 2.228 | 3.137 | **4.008** | 0.871 | 4.95 | - | - | - | - | wifi-10fps (Wi-Fi) |
+| 21 | 03:04:56.581 | `r6d6ae9f57de3` | FINAL | commit | "Building right." | 0.090 | 2.943 | 5.170 | **6.048** | 0.878 | 17.09 | 3 | 71.3 | 448 | 20,687 / 20,384 | none |
+
+Turn 4 was superseded 1.9 s later by turn 5 and turns 12, 15, 16, 19, 20 the same
+way — Ryan talking over the reply, `ABORTED` at equal priority, exactly the
+mechanism D.3 arm 2's turn 5 showed. **15 of 21 reached `FINAL`.** Turns 8, 9,
+15 and 21 are anchored on **`commit`**, not `speech_end`: the brain ended those
+by `partial_stall` rather than by VAD, and `commit` is end of speech *plus* the
+~0.35 s hold, so their `eos>final` (0.041–0.090 s) is short by it and they are
+**not one population** with the other 17 — `turn_chain.py`'s warning, obeyed.
+The gate was `presence:no-perception rest:awake floor:solo` on **20 of 21** and
+`floor:name` on the one that opened with "Hi Richie."
+
+#### D.3.6 The percentiles, and the reference the brief asked for
+
+| | **task 13 check 1** | **task 14 Part F** | **D.3 arm 2 (harness, link)** | **D.3 Ryan, link** | Ryan, `speech_end` rows only |
+|---|---|---|---|---|---|
+| when | 2026-09-06 20:49Z | 2026-09-07 00:37Z | 2026-09-07 02:12Z | **2026-09-07 02:59–03:05Z** | same |
+| who spoke | `mic_feed` over `inputs.tsv` | same | same | **Ryan, live** | |
+| turns / FINAL | 10 / 10 | 10 / 10 | 9 / 10 | **21 / 15** | 17 / 13 |
+| **eos → first audio p50** | **3.338 s** | **4.631 s** | 14.756 s | **2.863 s** (n=17) | **2.970 s** (n=14) |
+| eos → first audio p90 / max | 11.235 / 11.235 s | 19.717 / 19.717 s | 22.308 / 22.308 s | **7.639 / 8.274 s** | 7.639 / 8.274 s |
+| eos → first audio min | 2.385 s | 3.172 s | 1.832 s | **1.356 s** | 1.622 s |
+| first clause → first audio p50 | 0.918 s | 0.997 s | 2.773 s | **0.878 s** | 0.883 s |
+| send → first delta (TTFT) p50 | 1.424 s | 1.765 s | 9.101 s | **0.609 s** (n=18) | 0.609 s |
+| eos → final p50 | 0.393 s | 0.393 s | 0.421 s | **0.398 s** | **0.405 s** |
+| total (eos → audio.end) p50 | — | — | 44.54 s | **7.420 s** | 8.750 s |
+| underruns / chunks | 21 / 10,242 | 16 / 3,234 | 13 / 4,728 | **23 / 3,608** | |
+| **underruns per 100 chunks** | **0.205** | **0.49** | **0.27** | **0.64** | |
+| behind, % of the reply's own wall, p50 / p90 | — | 46.7 / 80.5 | 66.9 / 81.4 | **29.2 / 73.4** | |
+| prompt / cached tokens p50 | 29,130 / 28,224 | 22,394 / 21,952 | 23,915 / 23,520 | **20,780 / 20,384** | |
+| `brain.log` ERROR / Traceback / CRITICAL | 0 | 0 | 0 | **0** | |
+
+**This is the first arm on the link that beats both references, and the reason
+is not the link.** `eos → final` — the span that is almost pure brain — is
+**0.398 s** against check 1's and Part F's 0.393 s and arm 2's 0.421 s: unchanged
+to 5 ms, for the fourth time. What moved is everything downstream of the prompt:
+Ryan's replies are short (32–690 chunks, p50 198) and his prompt is **20,780 /
+20,384 cached** against arm 2's 23,915, so **TTFT p50 is 0.609 s against arm 2's
+9.101 s** and `first clause → first audio` is back to **0.878 s**, inside
+check 1's 0.918 s. The load that broke arm 2 — five ambient turns, four queued
+admissions, another session's priority-1 Tier A probes — is simply not here.
+So the honest reading is the mirror of D.3.2's: **the link did not make the turn
+faster; the room got quiet and the replies got short, and `eos → final` proves
+the brain did not change.** Against the brief's question, `eos → first audio` on
+the head link with a live speaker is **2.863 s p50 / 7.639 s p90**, under check
+1's 3.338 s and Part F's 4.631 s — but with 21 turns of unequal, unscripted
+speech it is not a like-for-like replacement for either.
+
+Underruns are the one number that is *worse*: **0.64 per 100 chunks** against
+0.205 / 0.49 / 0.27 / 0.72 — inside arm 1's figure and above the rest. Four of
+the 23 are on one 32-chunk reply (turn 11, `"Noted."`, 2.89 s), where four
+underruns on 32 chunks is a start-up artefact, not a stream problem; drop that
+turn and it is 19 / 3,576 = **0.53 per 100**.
+
+#### D.3.7 Part E's frame pulls were live for 8 of the 21 turns, and cost nothing measurable
+
+Part E's windows, read from `bench/15/partE/runs/*.summary.json` (that agent's
+files, read only): `link-5fps` **03:00:31–03:01:30Z** (8.82 Mbps on the wire),
+`link-10fps` **03:01:36–03:02:36Z** (19.91 Mbps), `link-15fps`
+**03:02:42–03:03:42Z** (27.97 Mbps), and a Wi-Fi control `wifi-10fps`
+**03:03:56–03:04:56Z** against `10.0.0.43`, which does not touch the link.
+
+| | turns | eos → first audio p50 / p90 | eos → final p50 | total p50 |
+|---|---|---|---|---|
+| audio overlapping a pull **on the link** | **8** (7 with audio) | **2.383 / 7.639 s** | 0.406 s | 7.059 s |
+| no pull on the link at the time | 13 (10 with audio) | 2.970 / 8.274 s | 0.397 s | 10.562 s |
+
+**No penalty is visible**, and the split is too small and too confounded (the
+long pre-unplug replies are all in the "no pull" half) to call it a benefit
+either. What *can* be said flatly is that nothing broke: over the whole window
+the Pi logged **0 `cortex stt send failed`** after the 02:54:47Z reconnect, **`dropped_total=0` on every `mic-health` line**, and no audio drop of any kind; the brain logged **0
+ERROR/Traceback/CRITICAL** since the restart; and `ss` shows the same two peers
+on the link now as at 02:54:48Z. A 28 Mbps camera pull and a 24 kHz TTS stream
+coexisted on the link for a whole minute without either noticing the other.
+
+### D.4 (the live unplug, 2026-09-07) — **done, and it did not reach the failure mode**
+
+Ryan pulled the cable and put it back. Full record:
+**`bench/15/partD/22-d4-outage.txt`** (both ends' carrier evidence, both sockets,
+the Pi's app log and Part E's frame trace). Everything below is read-only; no
+`sudo` was used or needed — `journalctl -b -k`, `journalctl -b -u
+NetworkManager`, `dmesg -T` and `ip -s link` all answered on both machines.
+
+**The outage was 3.292 seconds, and that is short enough that nothing in D.4's
+failure mode happened at all.**
+
+| | |
+|---|---|
+| unplug | `Sep 07 03:00:59.965840 gx10-1 kernel: r8127: enP7s7: link down` |
+| replug | `Sep 07 03:01:03.257873 gx10-1 kernel: r8127: enP7s7: link up`, with `NetworkManager[1702] device (enP7s7): carrier: link connected` in the same millisecond (03:01:03.257399) |
+| **outage length** | **3.292 s** on the GX10's carrier; the robot's `eth1` carrier came back at **03:01:03.951Z** (`NetworkManager[746]`, Pi clock UTC+1 03:01→04:01), i.e. **3.985 s** measured GX10-down → robot-up |
+| **detection, GX10 side** | **none.** No `/robot` disconnect, no `voice: socket closed`, no `connection closed` in `brain.log` between 03:00:50.651Z and 03:02:25.542Z |
+| **detection, robot side** | **none.** Zero `BrainTransport reader ended`, zero `scribe stream closed`, zero `cortex stt send failed` in the whole 02:54:00–03:06:00Z journal outside the 02:54:45Z restart |
+| **replug → `/robot` reconnected** | **n/a — `/robot` never disconnected.** `robot robot-3f75cb70` has been connected since 02:54:48.322Z and `ss -tnp` still shows `192.168.88.1:18792 ← 192.168.88.2:55502`, the same peer port the brain accepted then |
+| **replug → STT reconnected** | **n/a — the scribe socket never closed.** `voice: STT session 1` opened 02:54:47.340Z; `192.168.88.1:18800 ← 192.168.88.2:53850` is still the same peer port |
+| **replug → first TTS success** | the next per-reply TTS socket was accepted at **03:02:25.542Z**, `+82.284 s` after carrier-up — but that is bounded by **Ryan's silence**, not by the link. The first successful payload of any kind across the link after the replug is Part E's frame at **03:01:04.252Z, +0.995 s** |
+| **did the 30 s cap bite** | **no.** `_reconnect_with_backoff` never ran: zero attempts, so the backoff never left zero, let alone reached 30 s |
+| carrier counters | both ends `carrier_changes 6, up 3, down 3`; `enP7s7` `rx_errors 0 tx_errors 0 tx_dropped 21` (20 at 02:32Z, so **+1** across the unplug); `eth1` `rx_dropped 391 tx_dropped 109`, no baseline |
+
+**Why nothing noticed.** Both URLs are literal addresses on interfaces whose
+profiles are `ipv4.method manual`, and NetworkManager **did not deactivate
+either profile**: there are **zero** `state change` lines on either end since
+02:55, `enP7s7` still holds `192.168.88.1/24` on the same
+`ActiveConnection/30`, and `eth1` still holds `192.168.88.2/24`. The addresses
+and routes therefore never left, and both TCP connections simply retransmitted
+across the gap and carried on. `websockets` 15.0.1's `ping_interval=20 s /
+ping_timeout=20 s` — D.4's "up to ~40 s on an idle socket" — never came near
+firing on a 3.3 s hole. *(Why NM rode it out without a state change is not
+verified here: NM 1.46 logged nothing at all on the down edge, on this unplug or
+on the 2026-09-06 23:51 one, so its carrier grace is inferred from the absence
+of lines, not read from a setting.)*
+
+**So D.4's written prediction is neither confirmed nor refuted by this unplug.**
+Not one item on its list — the addresses vanishing, `retrying in 1s, 2s, 4s, 8s,
+16s, 30s`, all speech lost, a new `robot robot-<newid>` — occurred, because the
+premise (an outage long enough to be noticed) did not. What the same journal
+*does* carry is a **second natural experiment on the same three sockets**: the
+02:54:45.23Z `systemctl` restart of `brain.service`, which reproduces D.4's
+reading of the code to the millisecond —
+
+| socket | closed | first attempt | reconnected | interval logged |
+|---|---|---|---|---|
+| scribe (`CortexSttClient`, 18800) | 02:54:45.292Z | 02:54:45.296Z, `ECONNREFUSED` | **02:54:47.308Z, +2.016 s** | "retrying in 2s" — the flat 2 s |
+| `/robot` (`BrainTransport`, 18792) | 02:54:45.294Z | 02:54:46.305Z, `ECONNREFUSED` | **02:54:48.330Z, +3.036 s** | "retrying in 1s" — the first step of 1 s doubling to 30 s |
+
+— with **62 `cortex stt send failed: CortexSttClient not started`** in the 2.0 s
+the scribe was down, i.e. every mic chunk in an outage dropped and not buffered,
+exactly as D.4 said and as the D.1 restart showed. **The cap is still
+unmeasured**, and so is the `ENETUNREACH`/`EADDRNOTAVAIL` replug race Part B
+warned about: reaching either needs an outage longer than NetworkManager's
+carrier grace, so that the profile actually deactivates and the address goes
+away. A ~30-second pull would do it.
+
+**The one turn Ryan spoke into the gap, and what happened to it.** The Pi's VAD
+logged `User stopped speaking (duration=1.60s)` at **03:01:03.383Z**, inside the
+outage. No `scribe-final` followed it, no run was created, no reply was spoken —
+there is a **117.7 s** hole between the `scribe-utterance gap_s` of the turn
+before (03:00:27Z) and the one after (03:02:25Z). **The link did not eat it.**
+The Pi's own reason is in the journal three seconds later:
+`transcription gated: no face detected (TRANSCRIBE_REQUIRE_FACE) — speech
+ignored` at 03:01:06.583Z, after face track `fe4843` was evicted at 03:00:58Z
+and before `ba200f` appeared at 03:01:06Z. *(That the face left the frame
+because Ryan reached for the cable is the obvious reading and is not evidence;
+what the journal says is that the face was gone and the speech was dropped for
+that reason.)* Every mic chunk in that gap was captured (`dropped_total=0`)
+and the STT socket was up the whole time.
+
+**Part E's 5 fps pull is the third witness, and the only thing that actually
+broke.** Its window straddles the outage, and its own row log
+(`bench/15/partE/runs/link-5fps.jsonl`, read only) times it independently: the
+GET issued at **03:00:59.201Z** was in flight when the carrier dropped and died
+on its 4 s client timeout at 03:01:03.210Z — the run's single `errors: 1`; the
+next GET, issued 03:01:03.210Z, completed at **03:01:04.252Z** with a 1,042.6 ms
+RTT; the 25 requests behind it drained at ~15 ms each over the next 0.4 s, and
+`schedule_late_ms_p95` for that run is **2,066 ms** against 0.0 for the 10 and
+15 fps runs. The Pi logged the matching casualty at 03:01:04Z: a
+`BrokenPipeError` out of `debug_api.py:_serve_camera_jpeg` writing to
+`('192.168.88.1', 40584)`, the abandoned connection. **A 3.3 s carrier loss cost
+one camera frame, one broken pipe and about a second of pull backlog, and cost
+the voice path nothing at all.**
+
+## Part E: the camera over the link
+
+**Written by a third session, 2026-09-07 02:55Z to 03:16Z, on `gx10-1`, boxed to
+90 minutes.** The block the first session recorded above is gone: both ends took
+static IPv4 in Part D, and the first thing this session did was confirm that
+`GET http://192.168.88.2:8765/camera/latest.jpg` answers **200 `image/jpeg`,
+252 347 B, 17.8 ms total, 1.5 ms connect** over the link, and that the daemon's
+`:8000/api/camera/specs` answers over it too (`bench/15/partE/07-link-reachability.txt`).
+Everything below is over the link at `192.168.88.2` unless it says Wi-Fi.
+
+> **The first session's placeholder, kept because it is the before-picture.**
+> It recorded that "neither the Reachy daemon (`:8000`) nor `rrrobot`'s debug
+> API (`:8765`) can be reached over the link at all" — both bind `0.0.0.0`,
+> IPv4 only, and the link had no IPv4 address — and, for scale, the same pull
+> over Wi-Fi in Part C: "45 frames of about 235 KB each make 10 MB in ~2.45 s,
+> i.e. **4.3 MB/s and about 54 ms per frame round trip**, against 11.6 MB/s for
+> a single bulk stream on the same path — so that path is request latency and
+> CM4 JPEG encode, not bandwidth, exactly as task 07 concluded." Part D's static
+> addresses removed the block; E.2 below re-measures that 54 ms as 51.7 ms p50
+> on Wi-Fi and 21.1 ms p50 on the link.
+
+
+### Header for the Part E session
+
+| | |
+|---|---|
+| worked | 2026-09-07 **02:55:50Z**, first command, to **03:16Z**; 90-minute box, measuring stopped at 75 minutes as the brief requires |
+| repo HEAD at the start | **`1bd8bda`** "brain-core §8: the summariser's silence-deferred fold…" — **not** the `14e4c31` the brief named; the planning session had committed since. Two untracked `bench/15/partD/20*`,`21*` files from another session were present and were left alone |
+| brain | `brain.service` `active`, `MainPID=1921923`, `NRestarts=0`, **`ExecMainStart 02:54:45Z`** — i.e. it was restarted 65 s before this session's first command, by something that was not this session. Not touched here |
+| robot | `rrrobot 0.2.565` running, `RRRobot` source `487a4db`, read-only over `ssh pollen@10.0.0.43` (Wi-Fi) throughout. **Nothing was written to the robot**: only `GET`s of the camera routes over the link, and read-only `ssh` (`ps`, `cat`, `ls`, `v4l2-ctl` queries, `gst-inspect-1.0`, `top -b`, `journalctl`) |
+| Ryan | **speaking to the robot through the whole hour** — twelve `ws-speak` replies land inside the five measurement windows, and the journal shows live STT (`commit-gate`, `transcription gated`), so every number below is under real audio load, not on an idle robot |
+| GX10 | DGX OS / Ubuntu 24.04.4 aarch64, kernel `6.17.0-1032-nvidia`, NVIDIA GB10, driver **580.173.02** |
+| Pi | Debian, kernel `6.12.62+rpt-rpi-v8`, `v4l2-ctl` present, **GStreamer 1.26.2**, clock UTC+1 |
+| tooling | `uv` 0.12.9, python 3.12.14; `Pillow` (via `uv run --with pillow`), `av` 18.1.0, `PyNvVideoCodec` 2.2.2 — all in throwaway `uv` environments, nothing installed into system Python and no system package installed |
+| raw output | `bench/15/partE/` (`01`–`16`, `pull_frames.py`, `run_window.sh`, `nvdec_probe.py`, `runs/`). Frames and the synthetic clip are **not** in the repo — see "Archived off-repo" at the end of this Part |
+
+---
+
+### E.1 Scoping: how the camera is actually served today
+
+The single most important finding, and it is not what `REWRITE-PLAN.md` 3.2
+assumes: **the Reachy daemon does not own the camera any more, and there is no
+daemon camera pipeline to tee off.**
+
+```
+$ ps -eo pid,ppid,etime,pcpu,cmd            # bench/15/partE/01-pi-processes.txt
+356899     1  58:39  39.2  python -u /opt/reachy_overrides/daemon_main.py \
+                            --wireless-version --no-wake-up-on-start --no-media
+356974  356899  58:26  58.2  /venvs/apps_venv/bin/python -u -m rrrobot.main
+357020  357011  58:10  48.6  .../rrrobot/coral/sidecar.py … yolov8n-face_320_edgetpu.tflite
+357025  356974  58:10  15.9  rrrobot spawn (audio)
+357011  356974  58:15   3.8  rrrobot spawn (vision)
+```
+
+`--no-media` is set deliberately by `/opt/reachy_overrides/daemon_launcher.sh`
+(`bench/15/partE/15-pi-daemon-launcher.txt`), whose own comment says it: *"the
+daemon does NOT own the camera/mic/WebRTC. rrrobot owns the camera in-process
+(camera_pipeline.py, RRROBOT_OWN_CAMERA=1)… This removes the daemon's camera
+pipeline entirely — no tee/IPC, no camera grab at boot."* The systemd drop-in
+`/etc/systemd/system/reachy-mini-daemon.service.d/override.conf` sets
+`REACHY_CAMERA_MODE=R2304x1296at30fps` and replaces `ExecStart` with that
+launcher.
+
+**The pipeline that exists** is one `Gst.parse_launch` string built in
+`RRRobot@487a4db robot/src/rrrobot/camera_pipeline.py:321-358`, inside
+`rrrobot.main` (pid 356974). Reconstructed from the source and the constants at
+`:77-100`:
+
+```
+libcamerasrc af-mode=continuous
+  ! video/x-raw,format=YUY2,width=2304,height=1296,framerate=30/1
+  ! tee name=cam
+  cam. ! queue leaky=downstream max-size-buffers=2 ! identity drop-probability=0.333
+       ! v4l2convert … ! video/x-raw,format=BGR,width=320,height=180
+       ! appsink name=lores_sink   drop=true max-buffers=1 sync=false     (20 fps cap, tracker)
+  cam. ! queue leaky=downstream max-size-buffers=2 ! identity drop-probability=0.500
+       ! v4l2convert … ! video/x-raw,format=I420,width=1920,height=1080
+       ! v4l2video31jpegenc name=jpeg_enc ! image/jpeg
+       ! appsink name=jpeg_sink    drop=true max-buffers=1 sync=false     (15 fps cap, /camera/latest.jpg)
+  cam. ! queue leaky=downstream max-size-buffers=2 ! identity drop-probability=0.167
+       ! v4l2convert … ! video/x-raw,format=BGR,width=960,height=540
+       ! appsink name=hd_sink      drop=true max-buffers=1 sync=false     (25 fps cap, ASD mouth crop)
+```
+
+So: **GStreamer, `libcamerasrc`, in `rrrobot`'s own process, with a three-way
+`tee` and plain `appsink`s** — no v4l2 capture by hand, no `picamera2`, and no
+IPC. Scaling is hardware (`v4l2convert` → `bcm2835-codec`), JPEG compression is
+hardware (`/dev/video31`, `bcm2835-codec-encode_image`, exposed to GStreamer as
+`v4l2video31jpegenc`), and DMABUF import is on so the tee's ISP buffers are not
+copied.
+
+**The JPEG route.** `GET :8765/camera/latest.jpg`, served by `rrrobot`'s stdlib
+`ThreadingHTTPServer` debug API (`debug_api.py:451-452` → `_serve_camera_jpeg`
+at `:216`). Its fast path is `cam.get_latest_jpeg()` (`:227`) — the bytes the
+hardware encoder already produced — and the response carries
+`ETag: "<salt>-j<seq>"` where `<seq>` is that encoder's capture sequence number
+(`:230`); the software `cv2.imencode` path at `:271` is the fallback for an
+older daemon and is **not** in use (every ETag this session saw carried the `j`
+prefix). Measured headers, `bench/15/partE/08-jpeg-headers.txt`:
+
+```
+HTTP/1.0 200 OK
+Server: BaseHTTP/0.6 Python/3.12.12
+Content-Type: image/jpeg
+Content-Length: 251188
+Cache-Control: no-cache
+ETag: "6a9e1a48-j28437"
+```
+
+**No capture timestamp on the frame.** The JPEG's EXIF is a Broadcom TIFF block
+with `ImageWidth/ImageLength/Model/XResolution/…` and an Exif IFD of
+`ExifVersion/ComponentsConfig/FlashPixVersion/ColorSpace/PixelXDimension/
+PixelYDimension` — **no `DateTime`, no `DateTimeOriginal`, no `SubSecTime`**
+(`bench/15/partE/08-jpeg-headers.txt`). So the brief's fallback applies: per-frame
+latency below is the **request round trip**, and the ETag sequence is used
+instead as the frame-identity signal (fresh frame vs. the same frame served
+twice).
+
+**Is there an H.264 or RTP path with no patch? No.** Four independent checks:
+
+| check | result | file |
+|---|---|---|
+| the daemon's own API surface | **98 routes**, and not one video route: `/api/camera/specs` is the only camera route at all; no `/stream`, no `/webrtc`, no RTSP, no RTP | `10-daemon-routes.txt` |
+| the daemon's WebRTC branch | **deliberately `fakesink`ed.** `/opt/reachy_overrides/daemon_main.py:360-419` replaces `GstMediaServer._build_rpi_encoder_branch` with a `fakesink` because the Pi's `v4l2h264enc` cannot take the 2304x1296 sensor mode and its caps failure tore down the whole shared `tee` | `06-pi-daemon-override.txt` |
+| the daemon runs `--no-media` | so `GstMediaServer` is never constructed at all — the fakesink patch is now moot, and there is no daemon pipeline of any kind | `15-pi-daemon-launcher.txt` |
+| `rrrobot`'s own pipeline | three branches, all above; **no H.264 branch, no RTP payloader, no network sink** | `camera_pipeline.py:344-358` |
+
+**What can be measured without patching:** exactly the JPEG pull (E.2), plus CM4
+CPU, plus the app's own camera-consumer health from its journal counters. That
+is what E.2 does.
+
+**What needs a patch, and whose:** an H.264 branch. It is **not** Pollen's daemon
+— that file is now irrelevant to the camera. It is **`RRRobot`'s own
+`robot/src/rrrobot/camera_pipeline.py`**, one more `branch(...)` call at `:353`,
+which is our code and Phase 5's body app. Details in E.3.
+
+**What needs Ryan:** nothing for E.1 or E.2 as it turned out — but adding the
+H.264 branch means a `make robot-deploy` of a modified `rrrobot`, i.e. an app
+restart, which is his call and out of this task's scope by the brief.
+
+---
+
+### E.2 The no-patch measurement: JPEG frames over the link
+
+`bench/15/partE/pull_frames.py`, driven by `run_window.sh`. Requests are issued
+on a fixed schedule from one thread (a new TCP connection each time — the Pi's
+`BaseHTTPServer` is HTTP/1.0 and closes); Pillow decoding runs on a 3-thread
+pool so a slow decode cannot bend the request schedule. `decode_ms` is
+`Image.open` + `load` only; `downscale_total_ms` is the whole of
+`brain.tools.camera.downscale` — decode, `convert("RGB")`, LANCZOS to 640 px,
+re-encode JPEG q80 — which is what the camera tool actually costs per frame.
+
+60 s per window, back to back, `192.168.88.2` over the link; one Wi-Fi arm at
+10 fps to `10.0.0.43` for comparison. `top -b -d 5` sampled the CM4 over Wi-Fi
+ssh during each window, so the sampler never rode the link being measured.
+
+#### The table
+
+| | requested fps | **achieved fps** | **fresh-frame fps** (unique ETag) | RTT **p50** | RTT **p95** | RTT max | TTFB p50 | frame size p50 | on-the-wire | errors |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline (no pull) | — | — | — | — | — | — | — | — | — | — |
+| **link 5 fps** | 5 | **5.00** | 4.00 | **20.06 ms** | **31.86 ms** | 1042.6 ms | 6.92 ms | 230 485 B | 8.8 Mbps | 1 / 300 |
+| **link 10 fps** | 10 | **10.01** | 6.19 | **21.06 ms** | **31.00 ms** | 235.5 ms | 6.69 ms | 248 814 B | 19.9 Mbps | 0 / 600 |
+| **link 15 fps** | 15 | **15.01** | 6.76 | **21.09 ms** | **29.22 ms** | 41.9 ms | 6.78 ms | 237 079 B | 28.0 Mbps | 0 / 900 |
+| **Wi-Fi 10 fps** | 10 | 9.94 | 4.52 | **51.72 ms** | **69.80 ms** | 2107.4 ms | 17.81 ms | 242 768 B | 19.1 Mbps | 4 / 600 |
+
+Decode on the GX10, same windows:
+
+| | **decode p50** | decode p95 | **downscale-to-640 total p50** | total p95 |
+|---|---|---|---|---|
+| link 5 fps | **4.32 ms** | 5.40 ms | **15.97 ms** | 17.70 ms |
+| link 10 fps | **3.88 ms** | 4.57 ms | **15.21 ms** | 16.25 ms |
+| link 15 fps | **5.17 ms** | 7.54 ms | **17.19 ms** | 30.75 ms |
+| Wi-Fi 10 fps | 4.07 ms | 7.04 ms | 15.66 ms | 29.89 ms |
+
+CM4 CPU, `top -b -d 5` per-process means over each window, first sample dropped
+(`bench/15/partE/runs/cm4-cpu.txt`; percentages are of one core, the CM4 has
+four):
+
+| | system busy | daemon 356899 | **rrrobot.main 356974** | coral 357020 | rrrobot audio 357025 | rrrobot vision 357011 | sum |
+|---|---|---|---|---|---|---|---|
+| **baseline, no pull** | 46.5 % | 42.1 % | **61.0 %** | 48.4 % | 16.6 % | 3.7 % | 171.8 % |
+| link 5 fps | 45.3 % | 41.6 % | **58.6 %** | 47.5 % | 16.0 % | 3.6 % | 167.3 % |
+| link 10 fps | 45.9 % | 41.1 % | **62.1 %** | 47.4 % | 15.1 % | 3.7 % | 169.3 % |
+| link 15 fps | 47.0 % | 42.4 % | **62.0 %** | 46.9 % | 16.3 % | 3.5 % | 171.1 % |
+| Wi-Fi 10 fps | 48.2 % | 42.0 % | 61.7 % | 48.0 % | 16.7 % | 3.8 % | 172.2 % |
+
+**Pulling 15 frames a second off the CM4 costs it about one percentage point of
+one core.** That is the whole point of the hardware-JPEG branch: the frame is
+already compressed and cached before the request arrives, so serving it is a
+socket write. Every column above is inside the sample-to-sample spread of the
+baseline.
+
+#### Five things the table says
+
+1. **The link is 2.5x better than Wi-Fi on the thing that matters.** 21.1 ms p50
+   / 29.2–31.9 ms p95 against **51.7 ms p50 / 69.8 ms p95**, and the tails are a
+   different species: the link's worst window had one 1.04 s outlier in 1 800
+   requests, Wi-Fi had a 2.1 s outlier plus **four consecutive 4 s timeouts**
+   (a ~16 s hole at t=19.9–31.9 s) in 600. Wi-Fi lost 4 frames; the link lost 1.
+2. **The GX10 decodes far faster than the robot can produce.** 3.9–5.2 ms to
+   decode a 1920x1080 JPEG, 15–17 ms for the whole camera-tool downscale. The
+   round trip is four to five times the decode.
+3. **The frame rate ceiling is the CM4's JPEG branch, not the link.** Requested
+   15 fps was *delivered* 15.01 times a second, but only **6.76 fresh frames a
+   second**: 495 of 900 responses repeated the previous ETag. The robot's own
+   journal agrees exactly — `jpeg_sink` logs **6.9 to 9.3 Hz** in every window
+   including the baseline, against the 15 fps the branch is configured for
+   (`camera_pipeline.py` `jpeg_fps=15.0`). Polling faster than ~8 Hz buys
+   nothing but bytes.
+4. **Bandwidth is not close to being the constraint.** 28.0 Mbps at 15 fps
+   against Part C's 147–178 Mbps on this link.
+5. **Round trip against the plan's budget.** `REWRITE-PLAN.md` 3.2 budgets 100
+   to 150 ms round trip for the gaze loop. Frame-fetch-plus-decode on the link is
+   **21.1 + 15.2 ≈ 36 ms p50, ≈ 47 ms p95** — a quarter of the budget, on
+   1080p MJPEG-by-polling, with no H.264 anywhere. What the budget does *not*
+   cover, and what E.3 is about, is that the fresh-frame rate is 6.8 fps and the
+   frame's own age (encode-to-request) is unmeasurable without a timestamp.
+
+#### Did the app's own camera consumers stay healthy? Yes
+
+From the robot's journal for the same five windows
+(`bench/15/partE/runs/health-by-window.txt`, journal masked before it touched
+disk with `bench/10/pi_summary.mask_secrets`, **0 unmasked `token=`**):
+
+| | camera-tick Hz | lores_sink Hz | **jpeg_sink Hz** | hd_sink Hz | inference ms/frame |
+|---|---|---|---|---|---|
+| baseline | 24.4 | 15.5 | **7.9** | 25.9 | 57.8 |
+| link 5 fps | 24.5 | 15.0 | **8.3** | 24.4 | 58.8 |
+| link 10 fps | 24.4 | 14.5 | **8.2** | 25.4 | 60.6 |
+| link 15 fps | 24.5 | 16.0 | **7.9** | 24.5 | 62.8 |
+| Wi-Fi 10 fps | 24.4 | 15.8 | **8.0** | 25.4 | 58.2 |
+
+(medians of the app's own 5-s and 10-s counters.) The tracker's 320x180 stream,
+the ASD 960x540 stream and the 24 Hz camera worker tick are flat across every
+window. The one drift is **face inference: 57.8 → 62.8 ms/frame median at 15 fps,
++8.6 %** — small, monotonic in pull rate, and the only sign in the whole record
+that the pull is felt at all. `dropped_total` on the mic stayed 0; `asyncio_q`
+stayed 0.
+
+Two error classes appeared in the windows and neither is caused by the pull in a
+way this record can prove:
+
+* `rrrobot.camera_worker: Camera worker tick error: v must be in [0, 1296], got
+  0.0` (`AssertionError` out of `look_at_image`) — **6 occurrences, all inside a
+  2-second burst at 04:00:54–04:00:56 Pi time**, inside the 5 fps window. The
+  same assertion fires **12 times in the preceding hour**, i.e. it is a
+  pre-existing app bug that fires in bursts when a face reaches the frame edge,
+  and half of the hour's bursts happened to land in our five minutes. Recorded,
+  not attributed.
+* `BrokenPipeError: [Errno 32] Broken pipe` out of `socketserver.py:845
+  self._sock.sendall(b)` — **twice**, at 04:01:04 and 04:04:43 Pi time. That is
+  the debug API failing to finish writing a JPEG to a client that walked away,
+  and the clients that walked away were **ours**: both follow this session's own
+  4 s `urllib` timeouts. It is our tool's footprint on the robot's log, and it is
+  harmless — the handler thread dies, the next request is served.
+
+#### The audio side, which the brief asked to watch
+
+The adapter shares a USB 2.0 bus with the Reachy's audio device, and Ryan was
+talking to the robot throughout. Per-window from `mic-health` and `ws-speak`
+(`bench/15/partE/runs/audio-effects.txt`):
+
+| | mic `dropped_total` | mic `input_overflow_total` | callback gap max | `adc_latency_max` | TTS `underrun_chunks` per reply |
+|---|---|---|---|---|---|
+| baseline (03:00:03–03:00:31) | **0** | **0** | 64 ms | 64 ms | 0, 1 |
+| link 5 fps | **0** | **0** | 64–66 ms, **one 126 ms** at 04:01:08 | 64 ms, one 128 ms | 2 |
+| link 10 fps | **0** | **0 → 14** (see below) | 64–65 ms, **one 130 ms** | 64 → **156 ms**, then 92 ms | 2 |
+| link 15 fps | **0** | 14 (flat) | 64–65 ms | 92 ms | 1, 1, 4, 1 |
+| Wi-Fi 10 fps | **0** | 14 (flat) | 64 ms | 92 ms | 1, 2, 3 |
+
+**The one real audio-side effect in the record**: in the single 5-second
+`mic-health` sample ending **04:02:38.397 Pi time (= 03:02:38Z)**,
+`input_overflow_total` stepped **0 → 14** (`last5=14`), `emitted` for that
+5 s dipped 156 → **141** buffers, the callback gap max went 65 → **130 ms**, and
+`adc_latency_max` went 64 → **156 ms and then stayed at 92 ms for the rest of the
+hour**. That sample covers 03:02:33Z–03:02:38Z, which is **the last 3 seconds of
+the link-10 fps window plus the 2-second gap after it** — i.e. right at the
+window boundary, where the puller was tearing down its connection pool and the
+`top` ssh session was ending. It happened **once**, never repeated at 15 fps (a
+50 % heavier pull), and `dropped_total` never left 0, so no microphone audio was
+actually lost. It is recorded as a real observation and an unproven attribution:
+14 ALSA input overflows and a permanent 64 → 92 ms step in reported ADC latency
+coincident with the end of a 10 fps pull.
+
+Everything else on the audio side is clean: **`dropped_total` 0 in all 66
+samples**, `asyncio_q` 0 throughout, **zero STT send failures**, zero
+`reconnect`, zero `disconnected`, one `transcription gated: no face detected`
+(normal). TTS `underrun_chunks` ran 0–4 per reply *including at baseline* and
+shows no trend with pull rate; the same replies show `behind` of 0–15 182 ms,
+which task 15 Part D.3.3 already established is decode-bound, not network-bound.
+
+The **brain's** side of the window is empty: `journalctl --user -u brain.service`
+for 03:00:00Z–03:05:20Z returns **no entries at all** (5 lines in the whole
+preceding 30 minutes), so there is no brain-side `turn_marks` evidence for or
+against, and none is claimed (`bench/15/partE/16-brain-log-window.txt`).
+
+---
+
+### E.3 H.264: the number could not be taken, and here is exactly what it needs
+
+E.1 settled the condition: **the robot exposes no H.264 and no RTP path without
+a patch.** By the brief that ends E.3's measurement, and what follows is the
+"exact list" it asks for instead — plus the one half of the number that could be
+taken without touching the robot at all.
+
+#### The GX10 half, measured
+
+The decode side is not going to be the problem, and it is worth having the number
+before Phase 5 designs around it. `bench/15/partE/nvdec_probe.py` encodes a
+synthetic 60 s 1280x720p15 H.264 elementary stream on the GX10 with libx264 shaped
+like what the CM4 encoder would emit (baseline profile, **`bf=0`** — the CM4
+encoder reports `video_b_frames min=0 max=0`, so no B-frame reordering delay
+exists on that path at all — `g=60`, 4 Mbps, achieved 4.29 Mbps), then decodes it
+through **NVDEC** with `PyNvVideoCodec` 2.2.2 at `DisplayDecodeLatencyType.LOW`:
+
+| | value |
+|---|---|
+| frames | 900 |
+| wall | 2.138 s |
+| **throughput** | **421 fps** (28x real time for 15 fps) |
+| first frame (decoder session warm-up) | 78.98 ms |
+| **per-frame decode p50** | **2.363 ms** |
+| per-frame decode p95 | 3.768 ms |
+| per-frame decode max | 7.699 ms |
+
+NVDEC on this GB10 reports H.264 8-bit 4:2:0 **supported**, 48x64 to 8192x8192,
+one decoder engine (`bench/15/partE/14-gx10-nvdec-caps.txt`). Against
+`REWRITE-PLAN.md` 3.2's 100–150 ms budget, **the GX10's decode is 2.4 ms** — 2 %
+of the low end. The clip is synthetic, so this is the decode floor for that
+geometry, not an end-to-end number.
+
+**But NVDEC is not reachable by the obvious routes on this box, and Phase 5 must
+know that** (`bench/15/partE/12-gx10-nvdec.txt`): `libnvcuvid.so.580.173.02` and
+`libnvidia-encode.so.580.173.02` are installed, but there is **no `ffmpeg` at
+all**, **no NVIDIA GStreamer plugins** (`nvv4l2decoder`, `nvh264dec`, `nvdec`,
+`vaapih264dec` and even `avdec_h264` all absent; only `rtph264depay` and `udpsrc`
+are there), and the **PyPI `av` 18.1.0 wheel is software-only** — its codec list
+is `h264` (libavcodec) and `h264_v4l2m2m`, with `drm` the only hardware device
+type. The route that worked with no system package is **`uv run --with
+PyNvVideoCodec`**, whose aarch64 wheel (25 MiB) installs and drives NVDEC
+directly. Anything that wants NVDEC through GStreamer or PyAV on this box needs
+a system package or a source build, and neither was done here.
+
+#### The CM4 half: what a tee branch needs, precisely
+
+**Which file.** Not Pollen's daemon — `--no-media` means there is no daemon
+pipeline. It is **`RRRobot robot/src/rrrobot/camera_pipeline.py`**, one added
+`branch(...)` in `_build_pipeline_str` at **`:344-358`**, alongside the three
+that are there. `RRROBOT_OWN_CAMERA=1` and the launcher's `--no-media` are the
+two switches that put it there (`daemon_launcher.sh`, "Revert the bypass: drop
+`--no-media` here AND set `RRROBOT_OWN_CAMERA=0`").
+
+**Which elements, and they are all present on the Pi**
+(`bench/15/partE/05-pi-gst-elements.txt`, GStreamer 1.26.2):
+`v4l2h264enc` **PRESENT** (rank primary+1, `Codec/Encoder/Video/Hardware`,
+`/usr/lib/aarch64-linux-gnu/gstreamer-1.0/libgstvideo4linux2.so`),
+`v4l2convert`, `rtph264pay`, `udpsink`, `v4l2jpegenc`, `libcamerasrc`, `appsink`
+all present; `x264enc` absent, which is correct — software H.264 on a CM4 is not
+the plan. The branch, following the shape of the existing JPEG branch:
+
+```
+cam. ! queue leaky=downstream max-size-buffers=2
+     ! identity drop-probability=0.500                     # 30 fps source → 15 fps
+     ! v4l2convert output-io-mode=dmabuf-import capture-io-mode=dmabuf
+     ! video/x-raw,format=I420,width=1280,height=720
+     ! v4l2h264enc output-io-mode=dmabuf-import extra-controls="controls,video_bitrate=4000000,h264_i_frame_period=15,video_gop_size=15"
+     ! video/x-h264,level=(string)3.1,profile=(string)baseline
+     ! rtph264pay config-interval=1 pt=96
+     ! udpsink host=192.168.88.1 port=<p> sync=false
+```
+
+**Encoder capability, measured, not assumed** (`v4l2-ctl` on `/dev/video11`,
+`bench/15/partE/11-pi-h264-encoder-limits.txt`):
+
+| | |
+|---|---|
+| device | `/dev/video11`, `bcm2835-codec-encode`, driver `bcm2835-codec` 6.12.62, V4L2 M2M multiplanar |
+| capture formats | **`H264`** and `MJPG` |
+| **frame sizes** | **stepwise 32x32 to 1920x1920, step 2x2** |
+| output formats | `YU12`/`NV12`/`I420`/`BGR3`/`YUYV`/… — the ISP's formats go in directly, no software convert |
+| **bitrate** | 25 kbps to **25 Mbps**, step 25 kbps, default 10 Mbps, VBR and CBR |
+| **B-frames** | `video_b_frames min=0 max=0` — **none, ever**. No reordering latency |
+| GOP / I-period | default 60, settable 0…2^31 |
+| level | up to **4** (default 4); QP 20…51 |
+
+So the plan's "the CM4's hardware H.264 encoder tops out at 1920 wide" is
+confirmed and slightly sharper: **1920x1920**, which means **both** the plan's
+720p and 1080p rows fit, and the reason the SDK's WebRTC branch had to be
+fakesinked was that it was fed the **2304x1296** full-sensor mode — 2304 > 1920 —
+not that 1080p is out of reach. Feeding `v4l2h264enc` from a `v4l2convert` scaled
+to 1280x720 or 1920x1080, exactly as the JPEG branch already does, avoids the
+caps failure entirely.
+
+**Expected CPU cost.** From the shape of the existing branch rather than from the
+encoder docs, because the measurement was not takeable: the 1920x1080 hardware
+JPEG branch, running at 8 Hz on the live pipeline through the same
+`v4l2convert` + hardware codec + DMABUF import, is inside the noise of
+`rrrobot.main`'s 61 % baseline (E.2's CPU table). A 1280x720p15 H.264 branch is
+**fewer pixels per frame** (0.92 Mpx vs 2.07 Mpx), **fewer frames per second than
+the tee already carries**, and lands on a *different* hardware block
+(`/dev/video11` encode vs `/dev/video31` encode_image) while sharing the ISP
+scaler. The honest expectation is single-digit percent of one core in
+`rrrobot.main` plus the codec block's own time, and **it is an expectation, not a
+measurement.**
+
+**Does the branch wedge the shared pipeline? The historical answer is "it
+depends which pipeline", and that is the finding.** `REWRITE-PLAN.md` 3.2 asks
+this because it happened once. Both accounts are in the source:
+
+* **On the daemon's pipeline: yes, it wedged.** `/opt/reachy_overrides/daemon_main.py:237-244`:
+  *"adding this branch's `v4l2convert` + `v4l2video31jpegenc` to the daemon's
+  live pipeline wedged the WHOLE shared pipeline (lores + full-res + jpeg all
+  stopped delivering — sockets bound, zero frames)… Leave FALSE until the branch
+  is validated"*, and `ENABLE_JPEG_BRANCH = False` to this day.
+* **On `rrrobot`'s in-process pipeline: no, and it is in production right now.**
+  `camera_pipeline.py:14-22`: *"The wedge is specific to the daemon's IPC-sink
+  topology (multiple `unixfdsink`/`shmsink` wait-for-connection sinks); an
+  in-process pipeline with plain appsinks does not have it (verified standalone:
+  2304x1296 → tee → [lores + hardware-JPEG] runs clean)."* E.2 measured that
+  claim from the outside: a three-branch tee including a hardware-encoder branch,
+  `jpeg_sink` at 7.9–8.3 Hz and `lores_sink` at 15–16 Hz and `hd_sink` at
+  24–26 Hz, flat under a 15 fps external pull, for an uninterrupted hour.
+
+So the plan's fear is **specific to the architecture the plan assumed**, and that
+architecture is gone. The tee branch goes into our own pipeline, which has
+already survived exactly this kind of addition. That is a materially better
+starting position than 3.2 records, and it is still **not** evidence that an
+`v4l2h264enc` branch specifically runs clean — the encode block is a different
+device and the only way to know is to add it and look.
+
+**What Phase 5 has to do, in order:**
+
+1. Add the branch above to `camera_pipeline.py` behind an env switch
+   (`RRROBOT_H264_BRANCH`, default off), mirroring `ENABLE_JPEG_BRANCH`'s
+   caution.
+2. `make robot-deploy` and restart the app (Ryan's call, app restart is routine).
+3. Watch the three existing counters for a wedge: `lores_sink`, `jpeg_sink`,
+   `hd_sink` Hz in the journal — E.2's table above is the before.
+4. Time the encode side. There is no capture timestamp today; the branch should
+   carry one (an RTP timestamp is native, or an SEI). Without it neither this
+   task nor Phase 5 can separate encode latency from transport.
+5. Decode on the GX10 with `PyNvVideoCodec` (2.4 ms/frame, measured) — **not**
+   with GStreamer or PyAV, neither of which can reach NVDEC on this box without a
+   system package.
+
+**What was deliberately not done, and why.** A standalone
+`gst-launch-1.0 videotestsrc ! v4l2h264enc ! fakesink` on the Pi would have
+priced the encoder without touching `rrrobot`. It was **not run**: `v4l2h264enc`
+and the live pipeline's three `v4l2convert` instances are the *same*
+`bcm2835-codec` block, and the daemon's own history is a codec-branch addition
+wedging a live pipeline. Spending the robot's working camera to save Phase 5 one
+number is not a trade this task is allowed to make. The encoder's capabilities
+were read instead, with `v4l2-ctl` queries that do not stream.
+
+---
+
+### Archived off-repo
+
+Per the rule issued during this session (no file over 5 MB under `bench/`), the
+raw frames and the synthetic clip live on `gx10-1` at `~/bench-archive/15/partE/`
+and are **not** in the repo. `bench/15/partE/` holds only the derived tables, the
+per-frame JSONL (≤ 308 KB each), the masked journal window, and the scripts.
+
+| file | bytes | sha256 |
+|---|---|---|
+| `~/bench-archive/15/partE/link-5fps-sample.jpg` | 251 063 | `68e4391998afd61e18e854ec0be0537e0f31de82dd4a42d0361388b8f89aa7d9` |
+| `~/bench-archive/15/partE/link-10fps-sample.jpg` | 248 406 | `97b194934d002bfaeaa43d7aebbe749ce525bcf4a4b151906a9c9655f79b2d0b` |
+| `~/bench-archive/15/partE/link-15fps-sample.jpg` | 241 695 | `8d852e3e791f58dc941a25ab4aaa19bb17697ada8b66001773e85eded31fc795` |
+| `~/bench-archive/15/partE/wifi-10fps-sample.jpg` | 245 922 | `223c79879eb70ea78290aa78db2df7ce8c646c03c77435e14a688356006a9a85` |
+| `~/bench-archive/15/partE/synthetic-1280x720p15-60s.h264` | 32 139 146 | `8e4f61309d349d02c1d133467e9b4aaf71d45460f1806f1c96a56e9831e88116` |
+
+One sample frame per window only; the 2 700 frames actually pulled were decoded
+and discarded, never written to disk.
+
+### `REWRITE-PLAN.md` 3.2's table, annotated by Part E
+
+Part C annotated the link's throughput rows. Part E adds the camera rows and the
+two numbers 3.2 says Phase 1 must produce.
+
+| 3.2's row | 3.2 says | Part E measured |
+|---|---|---|
+| H.264 720p at 15 fps — 3 to 5 Mbps | "fits" | **fits, and the encoder exists**: `/dev/video11` does H.264 to 1920x1920 at 25 kbps–25 Mbps with no B-frames; 4.29 Mbps for this geometry on the synthetic clip, against 147–178 Mbps of link. **No such stream exists today** — it needs the branch in E.3 |
+| H.264 1080p at 15 fps — 6 to 10 Mbps | "fits" | **fits and is now known to be reachable**: 1920x1080 is inside the encoder's 1920x1920 ceiling. The SDK's WebRTC branch failed because it was fed 2304x1296, not because 1080p is too big |
+| MJPEG 720p at 15 fps — 25 to 40 Mbps | "fits" | **measured, at 1080p, which is harder**: 15.01 fps of 1920x1080 JPEG = **28.0 Mbps sustained for 60 s**, 0 errors in 900 requests, 21.09 ms p50 / 29.22 ms p95 round trip. Fits with 5x headroom |
+| Raw 720p BGR at 15 fps — ~330 Mbps | "no" | unchanged; Part C's 147–178 Mbps says no |
+| "encode-plus-decode latency for the gaze loop (budget 100 to 150 ms)" | to measure in Phase 1 | **decode: 2.363 ms p50** (NVDEC, 720p15 H.264, synthetic source). **Encode: not measurable** — no H.264 path exists without a patch. The **JPEG-by-polling** equivalent *is* measured end to end: **21.1 ms fetch + 15.2 ms decode-and-downscale ≈ 36 ms p50, ≈ 47 ms p95**, a quarter of the budget. Frame *age* at the robot is unmeasurable: the JPEG carries no capture timestamp |
+| "whether adding the branch wedges the shared pipeline the way the hardware JPEG branch did" | to measure in Phase 1 | **the question has changed shape.** The daemon runs `--no-media`; there is no daemon pipeline to wedge. The wedge was specific to the daemon's `unixfdsink`/`shmsink` topology; `rrrobot`'s in-process tee already carries a hardware-encoder branch (`v4l2video31jpegenc`) in production, and E.2 measured all three of its branches flat under a 15 fps external pull. **Not yet proven for `v4l2h264enc` specifically**, which is a different codec device — E.3 lists what would prove it |
+| "the CM4's hardware H.264 encoder tops out at 1920 wide" | asserted | **confirmed and sharpened: 32x32 to 1920x1920, step 2x2** (`v4l2-ctl -d /dev/video11 --list-formats-ext`) |
+| the polling rate the gaze loop can actually have | not in 3.2 | **~6.8 fresh frames/s**, capped by the CM4's JPEG branch (`jpeg_sink` 6.9–9.3 Hz against a 15 fps configured cap), not by the link. Requesting 15 fps yields 15 responses and 6.8 new pictures |
+
 
 ## Acceptance
 
@@ -806,10 +1509,12 @@ task 07 concluded.
 | Part C's transfers both ways, both paths | **done** — three runs each of four combinations, plus the camera-frame path over Wi-Fi |
 | Part D: the robot connected on the link **with the token** | **done** (D.1, D.2) — `BRAIN_HOST=127.0.0.1,10.0.0.44,192.168.88.1`, the brain restarted once and logged `serving … ws://192.168.88.1:18792, … ws://192.168.88.1:18800`, `/health` over the link answers **10/10 at 6.20 ms p50 total, 2.08 ms p50 connect** from the robot against 21.97 / 4.37 ms over Wi-Fi, and both sockets are on the link, evidenced four ways (brain accept lines with peer `192.168.88.2`, `ss -tn`, the Pi's masked journal, and the app's `Bearer` token accepted). Wheel `0.2.564 → 0.2.565`, code unchanged (`RRRobot 487a4db`) |
 | Part D: the ten-turn table | **done, with a caveat that is itself the finding** (D.3) — two arms, `bench/15/partD/turns-perturbed/` and `bench/15/partD/turns/`, 10 of 10 runs and 9 of 10 FINAL in each. **Neither is like-for-like with the addendum's 3.338 s or Part F's 4.631 s**: five ambient turns landed inside each window against two in each reference, four turns per arm were `admission:queued`, arm 2's replies were three to five times longer, **and a second Claude session on this box was running priority-1 Tier A probes on the same engines throughout** (`bench/15/partD/11-d3-concurrent-session.txt`). `eos → first audio` p50 6.226 s (n=2) and **14.756 s** (n=6). `eos → final` is unchanged at **0.421 s**. 0 Tier A errors, 0 over the recall deadline, solo bypass 10 of 10 |
-| Part D: the drop behaviour recorded or marked as needing Ryan | **done as far as it can be** (D.4) — `bench/15/partD/09-d4-failure-mode.md`: three sockets, their exact retry intervals (1 s doubling to 30 s on `/robot`; immediate-then-2 s on the scribe; one attempt per reply on TTS), **no Wi-Fi fallback — the URLs are literal**, what the brain does (nothing; it is the server), and a measured natural experiment from the D.1 restart (+2.03 s and +3.06 s). **The live unplug/replug is Ryan's and is NOT done** |
-| Part D: ten spoken turns | **not done — needs Ryan.** He was absent |
-| Part E: the scoping record and the no-patch measurements | **not done** — one blocking fact recorded above |
-| `REWRITE-PLAN.md` 3.2's table annotated with the measured rows | **done** — in Part C |
+| Part D: the drop behaviour recorded or marked as needing Ryan | **done as far as it can be** (D.4) — `bench/15/partD/09-d4-failure-mode.md`: three sockets, their exact retry intervals (1 s doubling to 30 s on `/robot`; immediate-then-2 s on the scribe; one attempt per reply on TTS), **no Wi-Fi fallback — the URLs are literal**, what the brain does (nothing; it is the server), and a measured natural experiment from the D.1 restart (+2.03 s and +3.06 s). **The live unplug/replug is now done** (D.4, 2026-09-07, `bench/15/partD/22-d4-outage.txt`) — and it **did not reach the failure mode**: the carrier was down **3.292 s** (`kernel: r8127: enP7s7: link down` 03:00:59.966Z → `link up` 03:01:03.258Z; robot `eth1` back 03:01:03.951Z), NetworkManager deactivated neither profile so both static addresses stayed, and **both WebSockets rode through on TCP retransmission** — no disconnect on either side, no reconnect attempt, **the 30 s cap never approached**, and the same two peer ports are still established. The only casualty was Part E's in-flight frame GET (one timeout, one `BrokenPipeError` on the Pi, first frame back **+0.995 s** after carrier-up). The 02:54:45Z brain restart in the same journal reproduces the coded backoff exactly (**scribe +2.016 s**, **`/robot` +3.036 s**, 62 dropped mic chunks). **Still unmeasured: the 30 s cap and Part B's replug race**, which need an outage long enough for NM to drop the address |
+| Part D: ten spoken turns | **done** (D.3, 2026-09-07) — **21 turns Ryan spoke himself**, 02:59:13Z–03:04:57Z on the link, none harness-fed (the robot's own `CortexSttClient` socket `3d58db93`, `run_id` null on every mic row, no `mic_feed.py` running). 15 of 21 `FINAL`, 6 `ABORTED` by supersede. **`eos → first audio` p50 2.863 s / p90 7.639 s** — under task 13 check 1's 3.338 s and task 14 Part F's 4.631 s — with `eos → final` unchanged at **0.398 s** and TTFT p50 **0.609 s**; underruns 23 / 3,608 = 0.64 per 100 chunks; 0 brain errors, 0 STT send failures, 0 mic drops. **Not like-for-like with either reference**: unscripted speech, short replies, a quiet room, and a cutoff this session chose while the conversation was still running. Raw: `bench/15/partD/20-d3-ryan-turns.md`, `21-d3-pi-journal-masked.txt` |
+| Part E: the scoping record | **done** (E.1) — the daemon runs `--no-media` and owns no camera; `rrrobot` owns it in-process, one `libcamerasrc` → `tee` → three `appsink`s pipeline (`camera_pipeline.py:321-358`); the JPEG route is `debug_api.py:216` serving the hardware encoder's cached bytes with the capture sequence in the ETag; **no H.264 and no RTP path exists without a patch**, established four ways (`bench/15/partE/01`,`05`,`06`,`10`,`15`) |
+| Part E: the no-patch measurements | **done** (E.2) — 5 / 10 / 15 fps over the link and 10 fps over Wi-Fi, 60 s each, 2 700 requests; **21.1 ms p50 / 29.2 ms p95** on the link against **51.7 / 69.8 ms** on Wi-Fi; 15.01 fps achieved but only **6.76 fresh frames/s**, capped by the CM4's JPEG branch; **CM4 CPU flat** (`rrrobot.main` 61.0 % baseline → 62.0 % at 15 fps); the app's own `lores`/`jpeg`/`hd` sinks unchanged; face inference +8.6 % at 15 fps; audio: `dropped_total` **0** in all 66 samples, zero STT send failures, and **one** step of 14 ALSA input overflows at the 10 fps window boundary, recorded and not attributed |
+| Part E: the H.264 number or the exact list of what it needs | **the list** (E.3), because the condition failed — no H.264 path with no patch. The list names the file (`RRRobot robot/src/rrrobot/camera_pipeline.py:344-358`, **not** Pollen's daemon), the branch string, every element verified present on the Pi, the encoder's measured limits (`/dev/video11`, H.264 to **1920x1920**, 25 kbps–25 Mbps, **no B-frames**), the expected cost with its reasoning, and the five steps Phase 5 takes. **The GX10 half was measured anyway**: NVDEC decodes 720p15 H.264 at **2.363 ms p50**, 421 fps — reachable only via `uv run --with PyNvVideoCodec`, since this box has no `ffmpeg`, no NVIDIA GStreamer plugins and a software-only `av` wheel |
+| `REWRITE-PLAN.md` 3.2's table annotated with the measured rows | **done** — the link rows in Part C, and the **camera rows plus 3.2's two Phase-1 questions** in Part E's closing table (the MJPEG row measured at 1080p, 28.0 Mbps; the H.264 rows' encoder confirmed at 1920x1920; encode-plus-decode answered as far as it can be; the wedge question re-framed, because the pipeline 3.2 feared for no longer exists) |
 
 ## Housekeeping and what was not verified
 
@@ -910,3 +1615,124 @@ two-minute revert rule in the brief was never triggered.
   daemon (`:8000`) and `rrrobot`'s debug API (`:8765`) bind `0.0.0.0`, and the
   link now **has** an IPv4 address, so both should be reachable at
   `192.168.88.2`. That was not tested here.
+
+## Housekeeping and what was not verified — the Part E session
+
+**What changed on either machine: nothing.** No `sudo` on either end, no
+`nmcli`, no brain restart (the brain's `MainPID=1921923` and `NRestarts=0` are
+the same before and after; its `ExecMainStart 02:54:45Z` predates this session's
+first command by 65 s and was not this session's doing), no `make robot-deploy`,
+no `.env` edit, no wheel bump, no unit touched on the Pi. The **only** traffic to
+the robot was `GET`s of `:8765/camera/latest.jpg`, three `GET`s of
+`:8000/api/camera/specs` and `:8000/openapi.json`, and read-only `ssh` — `ps`,
+`ls`, `cat`, `v4l2-ctl` **queries only** (`--info`, `--list-formats`,
+`--list-formats-ext`, `-L`, `--list-devices`; nothing that streams), 
+`gst-inspect-1.0`, `top -b`, and `journalctl`. No `gst-launch-1.0` was run on the
+Pi, deliberately — see E.3's closing paragraph.
+
+**Process hygiene.** The only background processes this session started were the
+per-window `ssh … top -b -n <n>` samplers, each launched from `run_window.sh`
+with its PID captured in `$!` and `wait`ed on; each `top` exits on its own sample
+count. Nothing was killed by pattern, and no `pkill` was run. Every python ran
+under `uv run` in a throwaway environment (`--with pillow`, `--no-project --with
+av --with PyNvVideoCodec --with numpy`); nothing was installed into system python
+and no system package was installed on either machine.
+
+**Secrets.** The Pi journal was masked by `bench/10/pi_summary.mask_secrets`
+**before** it reached disk; the masker reported 0 substitutions and an
+independent `token=` scan of the written file finds **0**. `brain.env` was read
+only through `grep -c`-style checks that print no values. Nothing was committed
+and nothing was pushed; `git status` before this session already showed two
+untracked `bench/15/partD/20*`,`21*` files belonging to another session, which
+were left alone.
+
+**One correction made outside Part E.** The file's opening paragraph said "Part E
+is still not done"; that sentence is now updated to point at this session. No
+other text written by the first two sessions was altered.
+
+**Not verified, for Part E:**
+
+* **Frame age.** The single biggest hole. The JPEG carries **no capture
+  timestamp** — no EXIF `DateTime`, nothing in the headers but an ETag sequence —
+  so nothing here says how old a frame is when the GX10 finishes decoding it.
+  Everything reported is request round trip. With `jpeg_sink` running at ~8 Hz,
+  the frame's own age is somewhere in 0–125 ms of encoder period plus the
+  pipeline's own depth, and that term is **not in** the 36 ms this Part measures.
+  A capture timestamp on the branch is E.3 step 4 for exactly this reason.
+* **The encode half of 3.2's number.** Not measurable without a patch, by
+  construction. Only the decode half (2.363 ms, NVDEC, synthetic source) exists.
+* **That a `v4l2h264enc` branch runs clean on the live pipeline.** The existing
+  hardware-JPEG branch does, and E.2 measured that; the H.264 encoder is a
+  different codec device and nothing here tests it. The expected CPU cost in E.3
+  is reasoned from the JPEG branch's measured cost, not measured.
+* **The one audio anomaly.** 14 ALSA input overflows and a permanent 64 → 92 ms
+  step in `adc_latency_max`, in one 5-second sample straddling the end of the
+  10 fps window. It happened **once**, did not repeat under a 50 % heavier pull,
+  and `dropped_total` never left 0. Whether the pull caused it is **not
+  established**; a repeat of the 10 fps window with the robot silent would
+  settle it and was not run.
+* **Anything at 720p.** Every JPEG measured is 1920x1080, because that is what
+  the branch produces; 3.2's MJPEG row is 720p and this Part clears it at the
+  harder resolution rather than at the stated one.
+* **A quiet-room arm.** Ryan was speaking to the robot throughout, twelve TTS
+  replies land inside the windows, and the CM4 was at ~46 % busy before the first
+  request. These are loaded-robot numbers, which is the honest condition, but no
+  idle-robot comparison exists.
+* **NVDEC through GStreamer or PyAV.** Established as *absent* on this box, not
+  as impossible; a system package or a source `ffmpeg` build would change that
+  and neither was attempted.
+* **The link over a longer horizon, and under a camera stream plus a turn.**
+  Every window here is 60 s with nothing else on the link but the app's two
+  sockets. What a sustained 28 Mbps camera pull does to `eos → first audio` was
+  not measured.
+
+## Housekeeping and what was not verified — the D.3/D.4 read-only session
+
+Worked **2026-09-07 03:02Z to 03:30Z** on `gx10-1`, repo HEAD `1bd8bda`, while a
+third session was running Part E on the same box and the same link. **Nothing was
+changed anywhere.** No `sudo`; no restart, deploy, `.env` edit or `nmcli`; no
+process started or killed; nothing sent to the robot but `ssh pollen@10.0.0.43`
+reads and `bench/10/pi_summary.py --ssh`'s single `journalctl` pull. The store was
+opened `mode=ro` through a URI on every read; `~/.local/state/hexapod/log/brain.log`,
+`journalctl --user`, `journalctl -b -k`, `journalctl -b -u NetworkManager`,
+`dmesg -T`, `ip -s link`, `ss` and `nmcli` were read-only and **none of them was
+refused without `sudo`** on either machine. Every python is `uv run`. Nothing was
+committed or pushed. Files added: `bench/15/partD/20-ryan_turns.py`,
+`20-d3-ryan-turns.md`, `21-d3-pi-journal-masked.txt`, `22-d4-outage.txt`.
+`bench/15/partE/` was read and never written.
+
+**No secret was printed or written.** `pi_summary.mask_secrets` masked **1** URL
+query secret at capture, before the journal reached disk; both new evidence files'
+own checks report **0** unmasked `token=` (the single occurrence in each reads
+`?token=<REDACTED>`).
+
+**Not verified:**
+
+* **The 30 s backoff cap, still.** The unplug was 3.292 s — under NetworkManager's
+  carrier grace, so the profiles never deactivated, the static addresses never
+  left, and both WebSockets retransmitted through the hole without a single
+  reconnect attempt. The cap needs an outage long enough for the address to go
+  away; **a ~30-second cable pull would do it**, and it is the one measurement
+  D.4 still owes.
+* **Part B's `EADDRNOTAVAIL`/`ENETUNREACH` replug race.** Same reason: the address
+  was never removed, so the race was never run.
+* **Why NetworkManager rode out the carrier loss.** NM 1.46.0 logged *nothing* on
+  the down edge — not on this unplug and not on the 2026-09-06 23:51 one — so the
+  absence of a `state change` line is the whole evidence. The grace period itself
+  was not read from a setting.
+* **A like-for-like arm.** These 21 turns are Ryan talking, not `inputs.tsv`:
+  unscripted, unequal, mostly short replies, six superseded by his next sentence,
+  four ended by `partial_stall` on a `commit` anchor rather than by VAD. They beat
+  both references on `eos → first audio`, and that is a statement about the room
+  and the reply lengths, not about the link. `eos → final` at 0.398 s is the only
+  span here that is comparable to anything.
+* **The turn table's right edge.** The conversation was still running at the
+  **03:05:00Z cutoff this session chose**; turns after it exist in the store and
+  are not in the table.
+* **Whether Part E's pull costs the voice path anything.** 8 turns spoke through a
+  link pull and 13 did not, and the two halves' `eos → first audio` p50 (2.383 s
+  vs 2.970 s) differ in the *wrong* direction for a cost — the split is small and
+  confounded by reply length, and it does not settle the question either way.
+* **The one utterance lost in the gap.** It was dropped by the robot's own
+  `TRANSCRIBE_REQUIRE_FACE` gate, which the journal states; that the face left the
+  frame *because* Ryan reached for the cable is inference, not measurement.

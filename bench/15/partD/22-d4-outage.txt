@@ -1,0 +1,275 @@
+task 15 D.4 -- the live unplug/replug, 2026-09-07. Read-only capture.
+captured 2026-09-07T03:12:47Z on gx10-1, repo HEAD 1bd8bda
+no sudo anywhere; nothing written to the robot beyond ssh reads.
+
+###############################################################################
+# 1. GX10 side, enP7s7 (192.168.88.1) -- carrier
+###############################################################################
+
+$ journalctl -b -k -o short-precise --no-pager | grep -i enP7s7      # no sudo needed
+Sep 06 05:51:46.449065 gx10-1 kernel: r8127 0007:01:00.0 enP7s7: renamed from eth0
+Sep 06 05:51:49.051850 gx10-1 kernel: enP7s7: 0xffff800085b00000, 30:c5:99:3f:6a:d5, IRQ 333
+Sep 06 05:51:54.606852 gx10-1 kernel: r8127: enP7s7: link up
+Sep 06 23:51:39.057703 gx10-1 kernel: r8127: enP7s7: link down
+Sep 06 23:51:46.137823 gx10-1 kernel: r8127: enP7s7: link up
+Sep 07 03:00:59.965840 gx10-1 kernel: r8127: enP7s7: link down
+Sep 07 03:01:03.257873 gx10-1 kernel: r8127: enP7s7: link up
+
+$ journalctl -b -u NetworkManager -o short-precise --no-pager --since "2026-09-07 02:55"
+Sep 07 03:01:03.257399 gx10-1 NetworkManager[1702]: <info>  [1788750063.2573] device (enP7s7): carrier: link connected
+
+  NOTE: NetworkManager 1.46.0 logs only 'carrier: link connected' here; it logged
+  no 'link disconnected' for this event and none for the 2026-09-06 23:51 unplug
+  either (checked with the same command over that window). The kernel line is the
+  authority for the down edge.
+
+$ ip -s link show enP7s7
+2: enP7s7: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether 30:c5:99:3f:6a:d5 brd ff:ff:ff:ff:ff:ff
+    RX:  bytes packets errors dropped  missed   mcast           
+    2988569073 5271050      0       0       0  357712 
+    TX:  bytes packets errors dropped carrier collsns           
+    3168798810 4699494      0      21       0       0 
+    altname enP7p1s0
+
+$ for f in carrier carrier_changes carrier_up_count carrier_down_count operstate speed duplex; do cat /sys/class/net/enP7s7/$f; done
+carrier              1
+carrier_changes      6
+carrier_up_count     3
+carrier_down_count   3
+operstate            up
+speed                1000
+duplex               full
+
+$ nmcli -f general,ip4 dev show enP7s7
+GENERAL.DEVICE:                         enP7s7
+GENERAL.TYPE:                           ethernet
+GENERAL.NM-TYPE:                        NMDeviceEthernet
+GENERAL.DBUS-PATH:                      /org/freedesktop/NetworkManager/Devices/4
+GENERAL.VENDOR:                         Realtek Semiconductor Co., Ltd.
+GENERAL.PRODUCT:                        --
+GENERAL.DRIVER:                         r8127
+GENERAL.DRIVER-VERSION:                 11.014.00-NAPI
+GENERAL.FIRMWARE-VERSION:               --
+GENERAL.HWADDR:                         30:C5:99:3F:6A:D5
+GENERAL.MTU:                            1500
+GENERAL.STATE:                          100 (connected)
+GENERAL.REASON:                         0 (No reason given)
+GENERAL.IP4-CONNECTIVITY:               3 (limited)
+GENERAL.IP6-CONNECTIVITY:               3 (limited)
+GENERAL.UDI:                            /sys/devices/pci0007:00/0007:00:00.0/0007:01:00.0/net/enP7s7
+GENERAL.PATH:                           pci-0007:01:00.0
+GENERAL.IP-IFACE:                       enP7s7
+GENERAL.IS-SOFTWARE:                    no
+GENERAL.NM-MANAGED:                     yes
+GENERAL.AUTOCONNECT:                    yes
+GENERAL.FIRMWARE-MISSING:               no
+GENERAL.NM-PLUGIN-MISSING:              no
+GENERAL.PHYS-PORT-ID:                   --
+GENERAL.CONNECTION:                     Wired connection 3
+GENERAL.CON-UUID:                       ca5b37b7-c3ee-3905-a1db-fdc5efcf4239
+GENERAL.CON-PATH:                       /org/freedesktop/NetworkManager/ActiveConnection/30
+GENERAL.METERED:                        no (guessed)
+IP4.ADDRESS[1]:                         192.168.88.1/24
+IP4.GATEWAY:                            --
+IP4.ROUTE[1]:                           dst = 192.168.88.0/24, nh = 0.0.0.0, mt = 100
+
+###############################################################################
+# 2. robot side, eth1 (192.168.88.2) -- carrier.  ssh pollen@10.0.0.43, read-only
+###############################################################################
+
+$ journalctl -b -u NetworkManager -o short-precise --no-pager --since "2026-09-07 03:55"   # Pi clock is UTC+1
+Sep 07 04:01:03.950999 reachy-mini NetworkManager[746]: <info>  [1788750063.9509] device (eth1): carrier: link connected
+
+$ dmesg -T | grep -iE "eth1|ax88179|cdc_ncm|asix|link (down|up)|carrier" | tail -12
+[Sat Sep  5 18:32:38 2026] asix 1-1.2.1:1.0 eth1: Failed to write reg index 0x0000: -19
+[Sat Sep  5 18:34:10 2026] usb 1-1.2.1: Manufacturer: ASIX Elec. Corp.
+[Sat Sep  5 18:34:10 2026] asix 1-1.2.1:1.0 eth1: register 'asix' at usb-fe9c0000.xhci-1.2.1, ASIX AX88178 USB 2.0 Ethernet, 00:0e:c6:88:0a:7b
+[Sat Sep  5 18:34:19 2026] asix 1-1.2.1:1.0 eth1: unregister 'asix' usb-fe9c0000.xhci-1.2.1, ASIX AX88178 USB 2.0 Ethernet
+[Mon Sep  7 00:51:23 2026] usb 1-1.2.1: Product: AX88179B
+[Mon Sep  7 00:51:23 2026] usb 1-1.2.1: Manufacturer: ASIX
+[Mon Sep  7 00:51:23 2026] cdc_ncm 1-1.2.1:2.0: MAC-Address: 9c:69:d3:4c:cc:c1
+[Mon Sep  7 00:51:23 2026] cdc_ncm 1-1.2.1:2.0: setting rx_max = 16384
+[Mon Sep  7 00:51:23 2026] cdc_ncm 1-1.2.1:2.0: setting tx_max = 16384
+[Mon Sep  7 00:51:23 2026] cdc_ncm 1-1.2.1:2.0 eth1: register 'cdc_ncm' at usb-fe9c0000.xhci-1.2.1, CDC NCM (NO ZLP), 9c:69:d3:4c:cc:c1
+[Mon Sep  7 00:51:23 2026] usbcore: registered new interface driver cdc_ncm
+[Mon Sep  7 00:57:13 2026] Modules linked in: cdc_mbim cdc_wdm cdc_ncm cdc_ether asix rfcomm cmac algif_hash aes_arm64 aes_generic algif_skcipher af_alg bnep brcmfmac_wcc brcmfmac vc4 snd_soc_hdmi_codec brcmutil cfg80211 binfmt_misc v3d gpu_sched drm_display_helper cec hci_uart drm_shmem_helper btbcm drm_dma_helper drm_kms_helper bluetooth snd_usb_audio bcm2835_codec(C) raspberrypi_hwmon bcm2835_v4l2(C) bcm2835_isp(C) imx708 bcm2835_mmal_vchiq(C) rpi_hevc_dec snd_soc_core videobuf2_vmalloc snd_hwdep snd_usbmidi_lib bcm2835_unicam_legacy v4l2_mem2mem vc_sm_cma(C) v4l2_dv_timings emc2305 v4l2_fwnode videobuf2_dma_contig snd_compress snd_rawmidi ecdh_generic videobuf2_memops ecc snd_bcm2835(C) dw9807_vcm snd_seq_device v4l2_async snd_pcm_dmaengine rfkill libaes videobuf2_v4l2 videodev snd_pcm raspberrypi_gpiomem videobuf2_common snd_timer mc snd uio_pdrv_genirq uio cdc_acm sch_fq_codel i2c_dev zram lz4_compress drm fuse drm_panel_orientation_quirks backlight nfnetlink ip_tables x_tables ipv6 i2c_mux_pinctrl i2c_mux i2c_brcmstb
+
+  NOTE: cdc_ncm prints no link-change line, so the Pi kernel log has NO carrier
+  event for this unplug at all; NetworkManager on the Pi is the only Pi-side
+  witness, and it too logs only the up edge.
+
+$ ip -s link show eth1
+18: eth1: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP mode DEFAULT group default qlen 1000
+    link/ether 9c:69:d3:4c:cc:c1 brd ff:ff:ff:ff:ff:ff
+    RX:  bytes packets errors dropped  missed   mcast           
+      79728147  295846      0     404       0       0 
+    TX:  bytes packets errors dropped carrier collsns           
+     634325290  517781      0     109       0       0 
+
+$ for f in carrier carrier_changes carrier_up_count carrier_down_count operstate speed duplex; do cat /sys/class/net/eth1/$f; done
+carrier              1
+carrier_changes      6
+carrier_up_count     3
+carrier_down_count   3
+operstate            up
+speed                1000
+duplex               half
+
+$ ss -tn | grep 192.168.88
+ESTAB      0      0                                  192.168.88.2:53850                            192.168.88.1:18800
+ESTAB      0      0                                  192.168.88.2:55502                            192.168.88.1:18792
+
+###############################################################################
+# 3. the two sockets, brain side
+###############################################################################
+
+$ ss -tnp | grep 192.168.88
+ESTAB      0      0                                192.168.88.1:18800         192.168.88.2:53850 users:(("brain",pid=1921933,fd=20))         
+ESTAB      0      0                                192.168.88.1:18792         192.168.88.2:55502 users:(("brain",pid=1921933,fd=19))         
+
+$ systemctl --user show brain.service -p MainPID -p NRestarts -p ActiveEnterTimestamp -p ActiveState
+MainPID=1921923
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Mon 2026-09-07 02:54:45 UTC
+
+  The two peer ports below are the ones accepted at 02:54:47.3Z (18800) and
+  02:54:48.3Z (18792) after the brain restart, and they are still the ones
+  established now.  Neither socket was re-accepted at any point after that:
+
+$ grep -nE "robot robot-|WebSocket /robot|connection closed" ~/.local/state/hexapod/log/brain.log | awk -F: "\$1>=23500"
+23507:2026-09-07 02:54:45,283 INFO    brain.body.server: robot robot-eaf4d339 disconnected from session reachy
+23601:INFO:     192.168.88.2:55502 - "WebSocket /robot" [accepted]
+23603:2026-09-07 02:54:48,322 INFO    brain.body.server: robot robot-3f75cb70 connected to session reachy
+
+$ grep -nE "voice: socket (open|closed)|voice: STT session" ~/.local/state/hexapod/log/brain.log   # 03:00:39 .. 03:02:30 only
+23833:2026-09-07 03:00:03,874 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+23840:2026-09-07 03:00:05,508 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+23862:2026-09-07 03:00:19,770 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+23872:2026-09-07 03:00:30,622 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+23898:2026-09-07 03:00:50,651 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+23944:2026-09-07 03:02:25,542 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+23963:2026-09-07 03:02:32,660 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+23972:2026-09-07 03:02:44,271 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+23995:2026-09-07 03:02:51,325 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+23999:2026-09-07 03:02:53,121 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+
+###############################################################################
+# 4. the robot app's own view -- the reconnect machinery never fired
+###############################################################################
+
+Counted in bench/15/partD/21-d3-pi-journal-masked.txt, the masked journal for
+02:54:00Z..03:06:00Z (Pi clock UTC+1, so 03:54..04:06 in the line prefixes):
+
+  cortex STT WS closed                  1
+  scribe stream closed                  1
+  scribe reconnect failed               1
+  Scribe WS reconnected                 1
+  cortex STT WS connected               1
+  BrainTransport reader ended           1
+  BrainTransport reconnect failed       1
+  BrainTransport reconnected            1
+  cortex stt send failed               62
+  BrokenPipeError                       2
+
+  ...and EVERY one of them is inside the 02:54:45-48Z brain restart. Zero at
+  the unplug. The lines, with the Pi's own local (UTC+1) stamps:
+
+101:2026-09-07T03:54:45+01:00 WARNING - 03:54:45.292 [WARNING] rrrobot.voice.cortex_client [audio]: cortex STT WS closed: received 1012 (service restart); then sent 1012 (service restart)
+102:2026-09-07T03:54:45+01:00 WARNING - 03:54:45.293 [WARNING] rrrobot.audio_subprocess [audio]: scribe stream closed — reconnecting
+103:2026-09-07T03:54:45+01:00 WARNING - 03:54:45.294 [INFO] rrrobot.brain_bridge: BrainTransport reader ended: received 1012 (service restart); then sent 1012 (service restart)
+104:2026-09-07T03:54:45+01:00 WARNING - 03:54:45.296 [WARNING] rrrobot.audio_subprocess [audio]: scribe reconnect failed: [Errno 111] Connect call failed ('192.168.88.1', 18800) — retrying in 2s
+139:2026-09-07T03:54:46+01:00 WARNING - 03:54:46.305 [INFO] rrrobot.brain_bridge: BrainTransport reconnect failed ([Errno 111] Connect call failed ('192.168.88.1', 18792)); retrying in 1s
+174:2026-09-07T03:54:47+01:00 WARNING - 03:54:47.308 [INFO] rrrobot.voice.cortex_client [audio]: cortex STT WS connected (ws://192.168.88.1:18800/v1/realtime?token=<REDACTED> sr=16000)
+175:2026-09-07T03:54:47+01:00 WARNING - 03:54:47.308 [INFO] rrrobot.audio_subprocess [audio]: Scribe WS reconnected
+177:2026-09-07T03:54:48+01:00 WARNING - 03:54:48.330 [INFO] rrrobot.brain_bridge: BrainTransport reconnected to ws://192.168.88.1:18792/robot
+
+  The restart is a second natural experiment on the same three sockets, and it
+  reproduces D.4's read of the code exactly (all times UTC):
+    scribe : closed 02:54:45.292 -> one immediate attempt failed 02:54:45.296
+             (ECONNREFUSED, 'retrying in 2s') -> reconnected 02:54:47.308  = +2.016 s
+    /robot : reader ended 02:54:45.294 -> attempt failed 02:54:46.305
+             (ECONNREFUSED, 'retrying in 1s') -> reconnected 02:54:48.330  = +3.036 s
+    62 'cortex stt send failed: CortexSttClient not started' in the 2.0 s the
+    scribe was down -- every mic chunk dropped, not buffered, as D.4 said.
+
+$ grep -o "dropped_total=[0-9]*" 21-d3-pi-journal-masked.txt | sort -u    # mic capture drops
+dropped_total=0
+$ grep -o "input_overflow_total=[0-9]*" 21-d3-pi-journal-masked.txt | sort -u
+input_overflow_total=0
+input_overflow_total=14
+
+  The 14 input_overflow_total is a cumulative counter that predates the window
+  (it is already 14 on the first mic-health line in it and never moves).
+
+###############################################################################
+# 5. what Ryan said into the gap
+###############################################################################
+
+2026-09-07T04:00:51+01:00 WARNING - 04:00:51.481 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.92s)
+2026-09-07T04:00:52+01:00 WARNING - 04:00:52.887 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=0.83s)
+2026-09-07T04:00:54+01:00 WARNING - 04:00:54 [INFO] rrrobot.vision_subprocess [vision]: Primary track fe4843 → None (recent tracks: none)
+2026-09-07T04:00:55+01:00 WARNING - 04:00:55 [INFO] rrrobot.vision_subprocess [vision]: Primary track None → fe4843 (recent tracks: fe4843(hits=4592,missed=0))
+2026-09-07T04:00:56+01:00 WARNING - 04:00:56.034 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.30s)
+2026-09-07T04:00:56+01:00 WARNING - 04:00:56 [INFO] rrrobot.vision_subprocess [vision]: Primary track fe4843 → None (recent tracks: none)
+2026-09-07T04:00:57+01:00 WARNING - 04:00:57.304 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=0.90s)
+2026-09-07T04:00:58+01:00 WARNING - 04:00:58 [INFO] rrrobot.vision.face_tracker [vision]: Track fe4843 evicted (lifetime=274.6s, hits=4616, missed=27)
+2026-09-07T04:01:03+01:00 WARNING - 04:01:03.383 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.60s)
+2026-09-07T04:01:06+01:00 WARNING - 04:01:06 [INFO] rrrobot.vision.face_tracker [vision]: Track ba200f appeared (conf=0.44, bbox=0.16x0.32 at 0.68,-0.00, eye_center=+0.55,-0.76, roll=+42°)
+2026-09-07T04:01:06+01:00 WARNING - 04:01:06.583 [INFO] rrrobot.audio_subprocess [audio]: transcription gated: no face detected (TRANSCRIBE_REQUIRE_FACE) — speech ignored
+2026-09-07T04:01:06+01:00 WARNING - 04:01:06 [INFO] rrrobot.vision_subprocess [vision]: Primary track None → ba200f (recent tracks: ba200f(hits=3,missed=0))
+2026-09-07T04:01:08+01:00 WARNING - 04:01:08.756 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=2.17s)
+2026-09-07T04:01:20+01:00 WARNING - 04:01:20 [INFO] rrrobot.vision.face_tracker [vision]: Track c0b999 appeared (conf=0.50, bbox=0.07x0.15 at 0.41,0.53, eye_center=-0.11,+0.18, roll=-31°)
+2026-09-07T04:01:22+01:00 WARNING - 04:01:22 [INFO] rrrobot.vision.face_tracker [vision]: Track c0b999 evicted (lifetime=1.7s, hits=3, missed=25)
+2026-09-07T04:01:22+01:00 WARNING - 04:01:22 [INFO] rrrobot.vision_subprocess [vision]: Primary track ba200f → None (recent tracks: none)
+2026-09-07T04:01:22+01:00 WARNING - 04:01:22 [INFO] rrrobot.vision_subprocess [vision]: Primary track None → ba200f (recent tracks: ba200f(hits=275,missed=0))
+2026-09-07T04:01:38+01:00 WARNING - 04:01:38.324 [INFO] rrrobot.audio_coordinator: User stopped speaking (duration=1.92s)
+
+###############################################################################
+# 6. Part E's 5 fps pull is the third, independent witness
+###############################################################################
+
+  bench/15/partE/runs/link-5fps.jsonl (another agent's file, read only). Its
+  window is 03:00:31..03:01:30Z, so it straddles the outage. Every row whose
+  rtt or schedule slip is over 150 ms, with the request instant derived from
+  the summary's started_utc plus the row's own t_req_s:
+
+  slot  141  req 03:00:59.200863Z  late      0.0 ms  rtt   4009.0 ms  status 0  TimeoutError: timed out
+  slot  142  req 03:01:03.209867Z  late   3809.9 ms  rtt   1042.6 ms  status 200  
+  slot  143  req 03:01:04.252556Z  late   4652.6 ms  rtt     18.3 ms  status 200  
+  slot  144  req 03:01:04.270940Z  late   4470.9 ms  rtt     13.0 ms  status 200  
+  slot  145  req 03:01:04.285542Z  late   4285.5 ms  rtt     12.6 ms  status 200  
+  slot  146  req 03:01:04.298188Z  late   4098.2 ms  rtt     17.4 ms  status 200  
+  slot  147  req 03:01:04.315620Z  late   3915.6 ms  rtt     14.9 ms  status 200  
+  slot  148  req 03:01:04.330593Z  late   3730.6 ms  rtt     12.6 ms  status 200  
+  slot  149  req 03:01:04.343166Z  late   3543.2 ms  rtt     15.4 ms  status 200  
+  slot  150  req 03:01:04.358597Z  late   3358.6 ms  rtt     12.5 ms  status 200  
+  slot  151  req 03:01:04.371091Z  late   3171.1 ms  rtt     16.7 ms  status 200  
+  slot  152  req 03:01:04.387832Z  late   2987.8 ms  rtt     14.6 ms  status 200  
+  slot  153  req 03:01:04.402478Z  late   2802.5 ms  rtt     13.0 ms  status 200  
+  slot  154  req 03:01:04.415521Z  late   2615.5 ms  rtt     12.9 ms  status 200  
+  slot  155  req 03:01:04.428420Z  late   2428.4 ms  rtt     12.2 ms  status 200  
+  slot  156  req 03:01:04.440642Z  late   2240.6 ms  rtt     16.4 ms  status 200  
+  slot  157  req 03:01:04.457150Z  late   2057.1 ms  rtt     14.9 ms  status 200  
+  slot  158  req 03:01:04.472127Z  late   1872.1 ms  rtt     12.6 ms  status 200  
+  slot  159  req 03:01:04.484741Z  late   1684.7 ms  rtt     23.0 ms  status 200  
+  slot  160  req 03:01:04.507779Z  late   1507.8 ms  rtt     16.2 ms  status 200  
+  slot  161  req 03:01:04.524008Z  late   1324.0 ms  rtt     15.1 ms  status 200  
+  slot  162  req 03:01:04.539153Z  late   1139.2 ms  rtt     15.5 ms  status 200  
+  slot  163  req 03:01:04.554721Z  late    954.7 ms  rtt     15.4 ms  status 200  
+  slot  164  req 03:01:04.570157Z  late    770.2 ms  rtt     18.5 ms  status 200  
+  slot  165  req 03:01:04.588734Z  late    588.7 ms  rtt     15.8 ms  status 200  
+  slot  166  req 03:01:04.604583Z  late    404.6 ms  rtt     16.1 ms  status 200  
+  slot  167  req 03:01:04.620694Z  late    220.7 ms  rtt     15.5 ms  status 200  
+
+  and the matching failure on the Pi (its own clock, UTC+1):
+1747-2026-09-07T04:01:04+01:00 WARNING -   File "/home/pollen/.local/share/uv/python/cpython-3.12.12-linux-aarch64-gnu/lib/python3.12/socketserver.py", line 845, in write
+1748-2026-09-07T04:01:04+01:00 WARNING -     self._sock.sendall(b)
+1749:2026-09-07T04:01:04+01:00 ERROR - BrokenPipeError: [Errno 32] Broken pipe
+1750-2026-09-07T04:01:04+01:00 WARNING - ----------------------------------------
+--
+2681-2026-09-07T04:04:43+01:00 WARNING -   File "/home/pollen/.local/share/uv/python/cpython-3.12.12-linux-aarch64-gnu/lib/python3.12/socketserver.py", line 845, in write
+2682-2026-09-07T04:04:43+01:00 WARNING -     self._sock.sendall(b)
+2683:2026-09-07T04:04:43+01:00 ERROR - BrokenPipeError: [Errno 32] Broken pipe
+2684-2026-09-07T04:04:43+01:00 WARNING - ----------------------------------------
