@@ -234,9 +234,25 @@ in short form.
   the drain on a live proposal, tonight's window with the sizing on, and
   three unit items (STT's SIGTERM, the absolute repo path that has broken
   three things on gx10-2's lower-case checkout, the console's jobs
-  filter for both stamp prefixes). gx10-2 holds after task 19's window 2
-  closes; its next brief is undecided (the cable is the next hardware
-  event; a code-only slice is possible if one is worth it).
+  filter for both stamp prefixes).
+- Task 19 ended on the remote arm at 14:14Z on 2026-09-07 and stays
+  there: Tier A on gx10-1, STT, TTS and Tier B on gx10-2 at 10.0.0.46
+  (Wi-Fi at both ends), the three local units stopped, `make
+  speech-local` flips back. Four arms: first audio 2.96 / 1.99 / 4.03 /
+  2.46 s (local, remote, local after cold starts, remote), underruns per
+  100 chunks 0.39 / 0.25 / 0.27 / 0.02, eos to final unchanged. Part B's
+  four cells: local busy first chunk 3,953 ms against remote busy 576 ms;
+  the LAN hop's share 20 ms. gx10-2 is therefore in the robot's speech
+  path: nothing restarts there without a window from the planning
+  session; a reboot of that box costs about four and a half minutes of
+  voice (cold chain 218 + 40 + 2 s); moving its bind to the wired port
+  when Ryan restores it is one line in `deploy/gx10-2/box.env` plus a
+  scheduled restart of all three. Task 22
+  (`docs/tasks/22-speech-box-keys.md`, gx10-2) puts a key on each engine
+  and in the brain's voice clients; Parts A to C restart nothing, Part D
+  is the cutover on a named window, one engine at a time, with gx10-1's
+  worker restarting the brain. The keys never pass through the planning
+  session; Ryan or gx10-1's worker copies the file.
 - Ryan hears frequent TTS cut-outs when talking to the robot (2026-09-07).
   It is the measured single-box contention (0.64 underruns per 100 chunks
   on his 21 link turns), possibly worsened by live tests during his
