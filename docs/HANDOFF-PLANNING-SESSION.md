@@ -218,6 +218,15 @@ in short form.
   cron window; the persona files remain the anchor for the digest's
   voice. Tonight's window (01:45 local, target 2026-09-07) runs on cron
   untouched.
+- Task 20 (`docs/tasks/20-mind-slice-3-speech-outcomes-and-loose-ends.md`)
+  is for gx10-2, code and tests only while its engines serve task 19:
+  migration 0009 puts each reply's spoken outcome on the turn so
+  becoming's corpus can see the robot's own looping; the wiring task 18
+  left owed (nightly stubs, ON MY MIND line, admit_moment, the curiosity
+  engine, source_proposal_run); the weekly jobs; the integration
+  deadlines sized. Ownership is stated in the brief so the two workers do
+  not collide on one branch. Live verification on gx10-1 is a later brief
+  after task 19 closes.
 - Ryan hears frequent TTS cut-outs when talking to the robot (2026-09-07).
   It is the measured single-box contention (0.64 underruns per 100 chunks
   on his 21 link turns), possibly worsened by live tests during his
