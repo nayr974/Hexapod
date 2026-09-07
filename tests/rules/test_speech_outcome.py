@@ -522,6 +522,92 @@ async def test_a_reply_draining_past_the_next_ack_marks_its_own_turn(store, monk
 
 
 @pytest.mark.asyncio
+async def test_a_draining_socket_marks_its_reply_after_another_claims_the_speaker(
+    store, monkeypatch
+):
+    """[B.7] The two NULL rows of B.6, and the live shape the test above missed.
+
+    The test above uses ONE socket, so the draining reply never stops being the
+    session's speaker. Live the Pi opens one socket per reply
+    (`session.py:attach_driven` -> `observer.claim`, "last speaker wins"), so
+    reply A's socket is no longer the speaker by the time its own `audio.end`
+    fires -- and `Session._note_audio`'s speaker gate returned before the
+    recorder was ever told, which is why turns 2940 and 2956 of B.6 were NULL
+    beside a `tts_trace` row that said `reason: audio_end`.
+
+    A's mark is keyed on A's run, so who the session speaks through now has no
+    say in whether it is written. What the gate still protects -- the session's
+    single-valued 6.1 hold and `audio_open` -- stays with socket B.
+    """
+    bind_recorder(monkeypatch, store)
+    turn_a = store.append("turns", {"session_id": "reachy", "role": "assistant",
+                                    "text": "a", "run_id": "rA"}, writer="brain.turn")
+    turn_b = store.append("turns", {"session_id": "reachy", "role": "assistant",
+                                    "text": "b", "run_id": "rB"}, writer="brain.turn")
+
+    observer = RunObserver(hub=None, session_id="reachy")
+    observer.progress = SpeechProgress()
+    socket_a = driven_socket(observer, tts=StubTtsEngine(delay_s=0.01))
+    await observer.on_frame({"type": "user_message_ack", "run_id": "rA"})
+    await socket_a.attach_driven()
+    assert observer.speaker is socket_a
+    await observer.on_frame({
+        "type": "assistant_delta", "run_id": "rA",
+        "text": "The light moves across the sill. It only ever goes one way. "
+                "I notice it once it has gone.",
+    })
+    assert socket_a._turn_run_id == "rA"
+
+    # Run B is acked and the Pi opens B's socket, both while A is still going
+    # out. This is the second socket the B.5 test did not have.
+    await observer.on_frame({"type": "user_message_ack", "run_id": "rB"})
+    assert socket_a._current is not None or not socket_a._queue.empty(), (
+        "reply A must still be draining, or this test is not the live shape"
+    )
+    socket_b = driven_socket(observer, tts=StubTtsEngine(delay_s=0.01))
+    await socket_b.attach_driven()
+    assert observer.speaker is socket_b, "B's attach claims the speaker from A"
+    await observer.on_frame({
+        "type": "assistant_delta", "run_id": "rB",
+        "text": "The kettle is loud enough to hear from the hall. It stops on its own.",
+    })
+    for _ in range(10000):  # B's own audio is open, so the hold is B's to close
+        if socket_b._utterance_open:
+            break
+        await asyncio.sleep(0.001)
+    assert socket_b._utterance_open, "reply B never started its audio"
+
+    await drain(socket_a)
+    sent_ms = audio_ms(socket_a)
+    socket_a._run_done = True
+    await socket_a._maybe_finish_turn("audio_end")
+
+    row_a = store.query("turns", where={"id": turn_a})[0]
+    row_b = store.query("turns", where={"id": turn_b})[0]
+    assert row_a["speech_outcome"] == "spoken", (
+        "A's audio.end reaches the recorder even though B holds the speaker"
+    )
+    # `note_chunk` was never speaker-gated; B.6 counted these three and then
+    # threw them away with the write that never happened.
+    assert row_a["chunks"] == 3
+    assert row_a["spoken_ms"] == sent_ms and sent_ms > 0
+    assert (row_b["speech_outcome"], row_b["chunks"], row_b["spoken_ms"]) == (None, None, None)
+    # What the gate is still for: A's end did not close the session's 6.1 hold
+    # or clear `audio_open`, both of which B's audio still owns.
+    assert observer.audio_open is True and observer.speaking is True
+
+    # And B, when its own audio ends, marks its own turn with its own numbers.
+    await drain(socket_b)
+    sent_ms_b = audio_ms(socket_b)  # `_finish_turn` zeroes the byte count
+    socket_b._run_done = True
+    await socket_b._maybe_finish_turn("audio_end")
+    row_b = store.query("turns", where={"id": turn_b})[0]
+    assert row_b["speech_outcome"] == "spoken"
+    assert row_b["spoken_ms"] == sent_ms_b > 0
+    assert observer.audio_open is False, "B's end is the one that closes the flag"
+
+
+@pytest.mark.asyncio
 async def test_closing_the_socket_after_audio_end_does_not_re_mark_the_reply(store, monkeypatch):
     """[ruling 2] The five `cut` rows of B.1, with NULL `spoken_ms` and `chunks`.
 

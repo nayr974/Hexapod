@@ -761,6 +761,119 @@ harness fed: **all ten fed utterances' replies are `spoken` with matching
 chunks and exact PCM**; the two NULLs are two of the three unfed STT extras,
 and they are NULL for a reason the fix did not cover.
 
+### B.7 The speaker gate (2026-09-07)
+
+B.6's one remaining defect, fixed in the tree. **The brain was not restarted
+and nothing was measured live for B.7**; the running process is still on
+`3b5f2d4` and does not have this change. Nothing was sent to the robot, no
+unit was touched, and the store was not opened.
+
+**What was broken.** Turns 2940 (`r56ccbcf1a035`) and 2956 (`r6b9bf9f58d69`)
+of the re-run are replies the robot spoke all the way to their `audio.end` —
+each has a `tts_trace` row with `reason: audio_end` and its own `ws-speak
+summary` line from the Pi — and their `speech_outcome` was never written at
+all. `Session._note_audio` returned before the recorder was told:
+
+```python
+speaker = self._observer.speaker
+if speaker is not None and speaker is not self:
+    return
+```
+
+The Pi opens one driven socket per reply, and attaching one calls
+`observer.claim(self)` — "last speaker wins" (`session.py:694`,
+`driven.py:210-218`). So reply *n*'s socket stops being the speaker the moment
+reply *n+1*'s socket attaches, which for those two rows happened 29.5 s and 28.8 s
+before *n*'s own `audio.end` (B.6's attribution table). The mark was already keyed on the run its audio
+belongs to (ruling 1, `_speech_run_id`, `session.py:451`); the gate decided
+whether it was made at all, and it decided on who the session is speaking
+*through now*.
+
+**The change.** Two edits, one keyword through the one existing call chain —
+no new call site, so the wiring test still pins the four that exist.
+
+* `brain/src/brain/gateway_voice/session.py:411-449` `_note_audio`: the early
+  return is gone; the election is computed as `speaking` and passed down as
+  `hold=speaking` beside the run id and the PCM count.
+* `brain/src/brain/gateway_voice/driven.py:244-282`
+  `RunObserver.note_audio(..., hold: bool = True)`: `hold` guards
+  `self.audio_open` and `self._speech(...)` (`driven.py:277-282`);
+  `RECORDER.note_audio(...)` below it is made either way.
+
+**What stays gated, and why.** The gate's own sentence — "a socket that is not
+the session's speaker does not close a hold the speaker still owns" (task 14
+Part D) — is about two fields, and both are the *session's*, single-valued, and
+still the speaker's:
+
+* **6.1's speech hold** (`RunObserver._speech` → `on_speech`, `driven.py:232`).
+  A draining reply's end must not release a hold the newly claimed speaker's
+  audio still owns.
+* **`audio_open`** (`driven.py:112`). This one has teeth: it is what keeps a
+  run's terminal from releasing the hold, and `on_frame`'s terminal branch
+  takes the `not self.audio_open` arm (`driven.py:336`) to call
+  `RECORDER.note_run_end`. `run_state: final` for reply *n+1* lands seconds
+  before *n+1*'s audio ends, so if reply *n*'s `audio.end` cleared the flag,
+  *n+1*'s terminal would release the hold early **and mark a reply that is
+  still speaking `silent`**. Trading two NULLs for a wrong `silent` is not a
+  fix; hence `hold=`, not deletion.
+* **`_progress_if_speaker` (`session.py:389-409`) is untouched.**
+  `note_emitted` / `note_spoken` / `set_flush` feed one shared `SpeechProgress`
+  and are one accounting of one reply; the paced decode reads the difference,
+  so exactly one socket may feed them.
+* **A socket with no reply of its own still returns.** With neither
+  `_turn_run_id` nor `_audio_run_id` set, `_speech_run_id` falls back to the
+  *observer's current* run, and a mark on that run would be about somebody
+  else's reply — a driven socket that attached, was replaced, and closed
+  without ever speaking would mark the live reply `cut`. That is the one case
+  the old gate was right about and it keeps the old behaviour
+  (`session.py:441`).
+
+**What was never gated and did not need to be.** The `audio.start` /
+`audio.end` frames to the Pi (`session.py:900`, `:929`) are sent outside the
+gate and always were: they are per-socket, and the Pi counts exactly one
+`audio.end` per `tts` request it sent on that socket. The `turn_marks` and
+`tts_trace` rows (`_finish_turn`, `session.py:1171`) are per-socket and
+per-reply, stamped with `_turn_run_id`. And `RECORDER.note_chunk`
+(`session.py:842`) was never speaker-gated either — which is exactly why B.6's
+two NULL rows had their clauses counted and then thrown away with the write
+that never happened.
+
+**The test.** `tests/rules/test_speech_outcome.py:525`
+`test_a_draining_socket_marks_its_reply_after_another_claims_the_speaker`.
+B.5's `test_a_reply_draining_past_the_next_ack_marks_its_own_turn` has one
+socket, so its draining reply never stops being the speaker; the live shape has
+**two**. This one builds two real `VoiceSession`s on the driven path over one
+real `RunObserver`: run A is acked, socket 1 attaches and claims, A's deltas go
+out, run B is acked while A is still in socket 1's queue, socket 2 attaches and
+claims the speaker from socket 1, B's own audio opens — and only then does
+socket 1's `audio.end` fire. It asserts
+
+* A's row is `spoken`, with `chunks` 3 (its own clauses, on the socket that is
+  no longer the speaker) and `spoken_ms` equal to the PCM socket 1 actually
+  sent;
+* B's row is untouched — `(None, None, None)` — at that instant;
+* `observer.audio_open` and `observer.speaking` are **still True**: A's end did
+  not close what B's audio owns;
+* and B, when its own audio ends, marks its own turn with its own PCM and
+  clears the flag.
+
+Mutation-checked both halves: restoring the old `return` puts A's row back to
+**NULL** (the B.6 defect, reproduced), and making the `audio_open` /
+`_speech` update unconditional leaves `audio_open` False while B is speaking.
+
+**Live check pending the restart.** The check is one more B.1-shaped pass with
+at least one reply draining past the next socket's attach — the three-row table
+in `bench/21/partB/65-defect-signatures-rerun.txt` is the shape to re-read, and
+the rows to watch are the ones whose next socket "claimed the speaker before
+audio.end". Until then this is a tree change with a test, not a measurement.
+
+`uv run python -c "import brain.app"` passes after every edit. `make lint` is
+clean and `make test` on the finished tree is **2 815 passed, 1
+skipped, 1 xfailed** in 86.4 s, including this change's one new test. (B.5's
+2 799 was HEAD `e992aa7`; this run is `397d967` plus this change, so the two
+totals are not a subtraction.)
+Both are recorded in `bench/21/partB/70-lint-test-speaker-gate.txt`.
+
 ## Part C
 
 *(tonight's window with the sizing on: the 22-faculty table with each sized

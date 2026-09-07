@@ -415,15 +415,37 @@ class VoiceSession:
         chunk is out", and this socket is the only thing that knows when that
         was. Same speaker election as `_progress_if_speaker` and for the same
         reason: one reply, one accounting, so a socket that is not the
-        session's speaker does not close a hold the speaker still owns.
+        session's speaker does not close a hold the speaker still owns. That
+        is what `hold=` carries, and it is ALL the gate protects now.
+
+        Task 21 B.7. The gate used to return, and the recorder's note went
+        with the hold: the Pi opens one socket per reply, so reply *n*'s socket
+        stops being the speaker the moment reply *n+1*'s attaches
+        (`attach_driven` -> `observer.claim`), and *n*'s own `audio.end` never
+        reached the recorder at all -- turns 2940 and 2956 of B.6, `spoken`
+        replies whose column came back NULL. A mark is keyed on the run its
+        audio belongs to (ruling 1), not on who the session is speaking
+        through now, so the speaker election has no say in whether it is
+        written -- only in whether this socket also closes the session's hold.
+
+        The election still decides both when this socket has no reply of its
+        own: with neither `_turn_run_id` nor `_audio_run_id`, `_speech_run_id`
+        falls back to the observer's *current* run, and a mark on that run
+        would be about somebody else's reply. A socket with nothing of its own
+        to report reports nothing, exactly as before.
         """
         if self._observer is None or not self._speaks:
             return
         speaker = self._observer.speaker
-        if speaker is not None and speaker is not self:
+        speaking = speaker is None or speaker is self
+        if not speaking and not (self._turn_run_id or self._audio_run_id):
             return
         self._observer.note_audio(
-            open_, why, run_id=self._speech_run_id(), spoken_ms=self._audio_ms()
+            open_,
+            why,
+            run_id=self._speech_run_id(),
+            spoken_ms=self._audio_ms(),
+            hold=speaking,
         )
 
     def _speech_run_id(self) -> str | None:

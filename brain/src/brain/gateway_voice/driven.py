@@ -242,7 +242,7 @@ class RunObserver:
             log.exception("voice: the speech-hold callback failed (%s)", why)
 
     def note_audio(self, open_: bool, why: str = "", *, run_id: str | None = None,
-                   spoken_ms: int | None = None) -> None:
+                   spoken_ms: int | None = None, hold: bool = True) -> None:
         """The speaking socket's `audio.start` / `audio.end` (`session.py`).
 
         `open_=False` is 6.1's "the last audio chunk is out": `_end_audio`
@@ -262,12 +262,24 @@ class RunObserver:
         still draining after run *n+1* was acked (see `_begin` below; task 21
         Part B, rulings 1 and 4). The 6.1 hold above is the session's and is
         unaffected; only the recorder's write is keyed per reply.
+
+        `hold=False` is that sentence made true (task 21 B.7). It says "this is
+        a reply's audio, but the socket sending it is no longer the session's
+        speaker": the Pi opens one socket per reply, so reply *n*'s socket is
+        still draining when reply *n+1*'s socket attaches and `claim`s the
+        speaker, and *n*'s `audio.end` must not be what closes a hold *n+1*'s
+        audio still owns, nor clear `audio_open` and let *n+1*'s terminal
+        release it early and mark *n+1* `silent`. Those two fields are the
+        SESSION's, single-valued, and stay with the speaker. The recorder's
+        write below is the reply's, keyed on `run_id`, and is made either way
+        -- which is the whole point of ruling 1.
         """
-        self.audio_open = bool(open_)
-        if open_:
-            self._speech(True, why or "audio.start")
-        else:
-            self._speech(False, why or "audio.end")
+        if hold:
+            self.audio_open = bool(open_)
+            if open_:
+                self._speech(True, why or "audio.start")
+            else:
+                self._speech(False, why or "audio.end")
         # Task 20 Part A, and the ONE call site that task takes in this file.
         # What became of this reply's audio goes on its turn (migration 0009);
         # the recorder owns the classification, the timing and the write, and
