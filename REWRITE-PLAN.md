@@ -853,9 +853,11 @@ Re-derive, in two halves that share one room model:
 
 **Body perception** (from the depth camera on the base, wired to the GX10):
 
-- A depth camera with a global-shutter stereo pair and an IMU (OAK-D Pro or
-  RealSense D455 class; chosen with the ROS 2 driver's arm64 support in
-  mind). Point cloud to nav2's costmap for obstacle avoidance; floor-level
+- The depth camera is the OAK 4 D Pro W (ordered 2026-09-07, decision 20):
+  a global-shutter stereo pair, an IMU, and depth computed on the camera's
+  own RVC4 so the GX10's GPU stays out of it; DepthAI v3 and the RVC4
+  branch of `depthai-ros`, which task 16 built on this box under ROS 2
+  Jazzy arm64. Point cloud to nav2's costmap for obstacle avoidance; floor-level
   object detection (YOLO-World) with metric depth, so "the shoe by the door"
   gets a map pose, not a bearing; people as map-frame entities with a
   position even when the head is looking elsewhere, which is what makes
@@ -1134,8 +1136,8 @@ interest are nvblox for 3D costmaps, TensorRT-backed depth and DNN inference,
 and AprilTag. It is Humble-based where this plan says Jazzy, and it ships as
 Docker dev containers, which task 02 showed work on this box through CDI.
 Decide in Phase 6 by measuring one package against the slam_toolbox and
-nav2 baseline; the depth camera choice (OAK-D Pro versus RealSense) should
-read the RealSense caveat first.
+nav2 baseline; the depth camera is decided (OAK 4 D Pro W, decision 20),
+so Phase 6's perception half starts when it arrives.
 
 ## 7. Phases
 
@@ -1333,6 +1335,15 @@ Recorded so they are not re-litigated. Each can be reopened with a reason.
     speech-remote` / `speech-local`), the three engines on the second box
     carry keys (task 22), and the layout on the robot itself is decided
     with the hexapod's mass and power budget, not by this measurement.
+20. The base's depth camera is the Luxonis OAK 4 D Pro W. Ordered by Ryan
+    on 2026-09-07 after task 16 showed both candidate drivers build on
+    Jazzy arm64; the OAK 4's on-camera compute (depth, and later on-camera
+    models) is the reason, since the GX10's GPU has no spare time, and
+    the wide field of view suits a low camera on a walking base. Caveats
+    carried: rolling-shutter colour on this model and a newer driver
+    (DepthAI v3, `depthai-ros` RVC4 branch, released for Kilted and built
+    here on Jazzy). Calibration, the depth pipeline and on-camera models
+    are verified when the unit arrives (task 16 Part D).
 9. The voice gateway is a brain module, not a process.
 10. Perception writes through the brain's store socket, owns gaze, and
     ingests both the head stream and the body depth camera.

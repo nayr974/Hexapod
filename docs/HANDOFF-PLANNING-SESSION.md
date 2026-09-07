@@ -464,8 +464,10 @@ Ryan is ordering and the Reachy powered on the desk.
   their model bundles, and CTranslate2.
 - The old reachyd on the Mac (10.0.0.6) still accepts the robot's body
   socket without a credential; stop it when convenient.
-- Order the base's depth camera (Ryan leans OAK 4 D Pro wide; task 16 says
-  both drivers build on Jazzy arm64).
+- Done 2026-09-07: the OAK 4 D Pro W is ordered (decision 20). When it
+  arrives, task 16's Part D items (calibration, the depth pipeline,
+  on-camera models) are the first brief with the unit, on whichever box
+  the base's ROS 2 stack will run.
 - Optional: `sudo nmcli` or the router, to run the no-network cold start.
 
 ## Things this session learned the hard way
