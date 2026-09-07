@@ -45,5 +45,7 @@ bench/17/task19-windows/*/.offsets
 # Task 22: the speech engines' keys. The real file lives at
 # ~/.config/hexapod/speech-box.env, outside this tree; this pattern makes a
 # stray copy inside it uncommittable too.
-speech-box.env
-**/speech-box.env
+# `*` covers speech-box.env.pending, which holds the live values while the
+# cutover waits. Neither file is ever committable.
+speech-box.env*
+**/speech-box.env*
