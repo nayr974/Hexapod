@@ -80,6 +80,39 @@ No TLS. The keys cross the LAN in the clear, so anyone who can already watch the
 Wi-Fi can lift them. That is Phase 5's problem and is deliberately out of task
 22's scope: the LAN is Ryan's, and the head link is a cable.
 
+## The STT engine does not release its sessions on a signal
+
+An upstream defect, measured by task 21 on `gx10-1` (results 21 Part D) and
+recorded here because it is the reason `stt-nemo-speech.service` carries a
+bound rather than a default.
+
+| | stop time |
+|---|---|
+| no client attached | **0.12 – 0.16 s**, clean |
+| client attached, SIGINT or SIGTERM | **never returns** |
+| client attached, with the bound below | **10.17 s** (was 60 s) |
+
+SIGINT and SIGTERM are registered with the same handler — task 21 disassembled
+the binary to check, and `server.md` says so in prose — so the signal is not
+missed and SIGINT is not a better ask. The shutdown simply does not finish while
+a realtime socket is open, and the engine has no drain deadline of its own.
+
+**On this box it is always the bounded path.** `gx10-1`'s brain holds one
+long-lived WebSocket to this engine for as long as the Pi is bound, so there is
+no idle moment when this box's STT has no client. Every restart takes the slow
+path, and before the bound every restart cost the robot 60 seconds of no ear.
+
+```
+ExecStop=-/bin/kill -INT $MAINPID     the documented ask; `-` so a race with an
+                                      already-exited process is not a failure
+TimeoutStopSec=10                     the bound; this is what makes it fast
+```
+
+Ten seconds is still ten seconds of deafness per STT restart, which is why STT
+is last in the cutover order and why a restart of it is scheduled rather than
+routine. If upstream ever closes its sockets on a signal, this drops to the
+0.12 s the engine manages with no client attached and the bound stops mattering.
+
 ## What changed, per unit
 
 All three, in common:

@@ -412,7 +412,37 @@ RestartSec=15s
 #     600 s (barrier) + 120 s (engine, 12 s measured) = 720 s
 # Lower this only together with the 600 in the barrier.
 TimeoutStartSec=720
-TimeoutStopSec=60
+
+# ---------------------------------------------------------------- the stop
+#
+# TASK 22, FROM TASK 21 PART D's MEASUREMENT ON gx10-1. Was 60 s. The engine
+# does not close its sessions on a signal, so on THIS box the stop is always
+# the bounded path, and the bound is what the robot waits.
+#
+# What task 21 measured (results 21 Part D):
+#   no client attached    0.12 - 0.16 s, a clean stop
+#   client attached       never returns under SIGINT or SIGTERM; the stop is
+#                         whatever the unit bounds it at
+#   with this bound       10.17 s, against 60 s with the old unit
+#
+# WHY IT ALWAYS APPLIES HERE, and this is the part specific to gx10-2: the
+# brain on gx10-1 holds ONE long-lived WebSocket to this engine for as long as
+# the Pi is bound. There is no idle moment when this box's STT has no client.
+# Every restart of this unit therefore takes the bounded path, and before this
+# change every restart cost the robot 60 s of no ear instead of 10.
+#
+# SIGINT IS NOT A BETTER ASK, it is the documented one. Task 21 disassembled
+# the binary: SIGINT and SIGTERM are registered with the SAME handler, and
+# server.md says so in prose -- "SIGINT/SIGTERM stops HTTP admission and
+# releases loaded models". ExecStop sends SIGINT because it is free and it is
+# what the vendor documents; the SHORTER TIMEOUT is what makes the stop fast.
+#
+# The leading `-` is deliberate: a race with an already-exited process must not
+# count as a failed stop (`tts-qwen3-vc`'s ExecStop carries it for the same
+# reason). systemd then sends KillSignal=SIGTERM as usual, and both reach the
+# same handler.
+ExecStop=-/bin/kill -INT $MAINPID
+TimeoutStopSec=10
 
 # SIGTERM is the stop: server.md says "SIGINT/SIGTERM stops HTTP admission and
 # releases loaded models". Measured by hand before this unit was written -- the
