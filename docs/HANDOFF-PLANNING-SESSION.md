@@ -208,6 +208,11 @@ in short form.
   faculties, briefing and music against stubs, the deferred fold, and a
   night on the robot. Task 19 is the two-box speech measurement, waiting on
   gx10-2's credentials.
+- Ryan hears frequent TTS cut-outs when talking to the robot (2026-09-07).
+  It is the measured single-box contention (0.64 underruns per 100 chunks
+  on his 21 link turns), possibly worsened by live tests during his
+  session; not to be troubleshot now, since a model switch and the
+  two-box layout are both pending. Quiet rule added to CLAUDE.md.
 - The second worker's session on gx10-2 ended after its first report; it
   needs a restart, a docker group and its own deploy key before task 17
   can proceed. gx10-1 reaches the LAN only over Wi-Fi now (74 ms from
