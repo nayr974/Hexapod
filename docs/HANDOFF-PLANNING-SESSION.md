@@ -451,9 +451,12 @@ Ryan is ordering and the Reachy powered on the desk.
 - gx10-2's wired port: no carrier since its 2026-09-06 23:30 boot; cable,
   jack or switch. Restoring it takes the speech hop off Wi-Fi (one line in
   `deploy/gx10-2/box.env` plus a scheduled restart of the three engines).
-- The persona files (SOUL, IDENTITY, USER from the Mac's reachyd
-  workspace) into `prompts/`; the digest's voice is the placeholder's
-  until then.
+- Done 2026-09-07: Ryan pushed SOUL, IDENTITY and USER to the RRRobot
+  repository under `/prompts`; gx10-1's worker copies them over the
+  placeholders in `prompts/` after the keys cutover, checks them for
+  secrets, records the source commit in `prompts/PROVENANCE.md`, and
+  restarts the brain. Tonight's window is the first with the robot's own
+  voice.
 - Home Assistant URL and token, Roon's address, briefing sources into
   `~/.config/hexapod/integrations.env` on gx10-1.
 - Ten spoken turns on the two-box path and a verdict on the cut-outs
