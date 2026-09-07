@@ -1,0 +1,3 @@
+# part F ten turns samplers, started 2026-09-07T12:44:48Z, each stopped by the PID here
+gpu_sample.sh      pid 3009435
+metrics_sample.sh  pid 3009436

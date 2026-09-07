@@ -1,0 +1,14 @@
+# switch local for A2  2026-09-07T12:42:08Z
+MemFree:        10754960 kB
+MemAvailable:   22941724 kB
+Cached:         12326536 kB
+
+(task 07 Part A: CUDA's free figure on GB10 follows MemFree; page cache
+ is not counted, so MemAvailable is not the number an engine gets.)
+
+speech-arm: the local arm is up.
+exit 0 12:44:35Z
+65:BRAIN_TIER_B_URL=http://127.0.0.1:8004
+91:BRAIN_VOICE_STT_URL=ws://127.0.0.1:18801/v1/realtime
+92:BRAIN_VOICE_TTS_URL=http://127.0.0.1:8013
+robot sockets: 2

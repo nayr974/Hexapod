@@ -1,0 +1,28 @@
+# bench/19/partC/pull_from_gx10_2.sh
+# host: gx10-1   started: 2026-09-07T12:45:43+00:00
+# pulling FROM gx10-2 (10.0.0.46) TO this box; read-only, GET only.
+
+probe:             http://10.0.0.46:8099/xfer-10mb.bin  -> 10485760
+
+serving:           http://10.0.0.46:8099/xfer-10mb.bin
+content-length:    10485760 bytes (10.00 MiB)
+
+# ICMP context, this box -> gx10-2 (task 17 A.2 measured the other way:
+#   p50 6.7 ms, p95 74.7 ms, 5 of 60 over 50 ms)
+10 packets transmitted, 10 received, 0% packet loss, time 4508ms
+rtt min/avg/max/mdev = 4.398/47.282/191.389/59.758 ms
+
+# 3 sequential pulls, each its own connection, body to /dev/null
+| run | bytes | http | time_total s | curl speed MB/s | throughput Mbit/s |
+|---|---|---|---|---|---|
+| 1 | 10485760 | 200 | 0.213 | 47.05 | 394.70 |
+| 2 | 10485760 | 200 | 0.192 | 52.05 | 436.64 |
+| 3 | 10485760 | 200 | 0.218 | 45.89 | 384.98 |
+
+mean over 3 pulls: 0.208 s each, 404.24 Mbit/s
+failed pulls:      0
+
+# For the comparison: task 17 A.2, gx10-1 -> gx10-2, 10.01 MiB as 207
+# serialised GETs: 33.42 Mbit/s wall, 11.95 ms per request; the same
+# 10 MiB over 8 parallel streams: 175.95 Mbit/s.
+# finished: 2026-09-07T12:45:48+00:00
