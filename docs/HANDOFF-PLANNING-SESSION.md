@@ -32,7 +32,12 @@ drain gate answering "heard", the rule written in mind-inner-voice.md).
 Task 21's B.2 re-run read all four outcomes correctly with two
 classification edge cases recorded for a later brief (a barge-in before
 the first delta reads silent, a cancel at audio.start carries the first
-chunk's 301 ms). **Phase 3's code is complete.** What
+chunk's 301 ms). Incident at 21:06 to 21:20Z: the robot stopped
+responding; the Pi app's camera pipeline had died in the morning and its
+face-gated transcript path dropped every utterance while the brain
+transcribed them all; a `make robot-deploy` with the same wheel restored
+the camera and the sockets; recorded in results 21 and as a section 9
+risk with the Phase 5 consequence. **Phase 3's code is complete.** What
 remains of the phase is the week of clean nights (night two is tonight,
 the first with Ryan's persona and the corpus marks) and Ryan's judgment
 of the four pages once gx10-1's next restart serves them. gx10-2 holds.
