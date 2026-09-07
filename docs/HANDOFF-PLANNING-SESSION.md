@@ -20,6 +20,22 @@ history, route and intentions, nights, a day's speech), the drain gate on
 Pro W is ordered. Ryan's observation that speech is perfect when the
 agents are idle is in section 9 and the workers know it.
 
+Later the same evening: the keys cutover is done on all three engines
+(task 22 closed); the persona files are on main (3291de4, copied here
+from RRRobot 3d074cd) and gx10-1 restarts onto them with the two
+becoming tests re-pointed; task 23 is closed at 8cd78a4 (the four mind
+pages behind `/api/mind/*`, the drain gate answering "heard", the rule
+written in mind-inner-voice.md). **Phase 3's code is complete.** What
+remains of the phase is the week of clean nights (night two is tonight,
+the first with Ryan's persona and the corpus marks) and Ryan's judgment
+of the four pages once gx10-1's next restart serves them. gx10-2 holds.
+The next brief is Phase 4's first: gx10-1 records head-camera frame
+sequences over the link from the robot's app (task 15 Part E's JPEG
+route) with the room in known states, and gx10-2 builds the perception
+package against them (faces, tracker, persons, room model, gaze, in the
+map frame), which is the Phase 4 gate's own wording. Ryan's word on
+starting Phase 4 is pending.
+
 - The robot runs on the two-box path (decision 19): Tier A and the brain
   on gx10-1, STT, TTS and Tier B on gx10-2 at 10.0.0.46 over Wi-Fi at
   both ends. `make speech-local` on gx10-1 flips back. A reboot of gx10-2
