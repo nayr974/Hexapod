@@ -51,6 +51,25 @@ def store(tmp_path):
         yield handle
 
 
+@pytest.fixture()
+def placeholder_prompts(tmp_path, monkeypatch):
+    """A `prompts/` tree whose persona files are placeholders.
+
+    `becoming.persona_note()` reads the repository through `_repo_prompts()`;
+    the rule under test ("a faculty run against placeholders says so") is about
+    the content of those files, not about this repository, so the tests that
+    hold the rule point the reader at a tree they wrote themselves.
+    """
+    root = tmp_path / "prompts"
+    root.mkdir()
+    for name in becoming.PERSONA_FILES:
+        (root / name).write_text(
+            f"{becoming.PERSONA_MARKER} Ryan's real file replaces this -->\n"
+            f"# {name}\nfiller.\n", encoding="utf-8")
+    monkeypatch.setattr(becoming, "_repo_prompts", lambda: root)
+    return root
+
+
 class Gateway:
     """The pool's gateway handle, stubbed. `mind/nightly.py`'s signature."""
 
@@ -421,11 +440,19 @@ def test_a_shadow_faculty_applies_nothing():
     assert becoming.shadow("mood", live=["rituals"]) is True
 
 
-def test_the_persona_placeholder_is_named_in_the_digest_and_the_outcome(store):
+def test_the_persona_placeholder_is_named_in_the_digest_and_the_outcome(
+        store, placeholder_prompts):
     """The brief: "If a faculty needs the persona files ... it runs against the
-    placeholder and says so"."""
+    placeholder and says so".
+
+    The placeholders are a fixture, not the repository. Ryan's real `SOUL.md`,
+    `IDENTITY.md` and `USER.md` landed in `prompts/` on 2026-09-07 and carry no
+    marker, so a test that read the repository would assert the rule away the
+    moment the rule stopped applying to this tree. The rule is about a faculty
+    that *does* run against placeholders, and this fixture is a tree that does.
+    """
     note = becoming.persona_note()
-    assert "placeholder" in note and "SOUL.md" in note
+    assert "placeholder" in note and "SOUL.md" in note and "IDENTITY.md" in note
     add_turn(store, "hi", at(14))
     outcome = becoming.nightly(store, ctx(Gateway(DIGEST)), DAY)
     assert outcome["persona"] == note
@@ -436,6 +463,22 @@ def test_the_persona_note_is_empty_when_the_files_are_real(tmp_path):
     (tmp_path / "SOUL.md").write_text("# SOUL\nthe real thing", encoding="utf-8")
     (tmp_path / "IDENTITY.md").write_text("# IDENTITY\nthe real thing", encoding="utf-8")
     assert becoming.persona_note(tmp_path) == ""
+
+
+def test_the_repository_persona_note_agrees_with_the_repository_files():
+    """The note is a reading of `prompts/`, not a constant: marker present in
+    the files the brain actually loads <=> note non-empty, naming each file that
+    carries one. True while the tree held placeholders and true after Ryan's
+    files replaced them (2026-09-07), which is the only form of this assertion
+    that survives the swap."""
+    root = becoming._repo_prompts()
+    assert root is not None, "the repository has a prompts/ directory"
+    marked = [name for name in becoming.PERSONA_FILES
+              if becoming.PERSONA_MARKER in (root / name).read_text(encoding="utf-8")]
+    note = becoming.persona_note()
+    assert bool(marked) == bool(note)
+    for name in marked:
+        assert name in note
 
 
 # ---------------------------------------------------------- integrators
@@ -760,7 +803,8 @@ def _registered() -> list:
         FACULTIES.extend(saved)
 
 
-def test_the_comprehension_streams_and_carries_the_deadline_it_computed(store):
+def test_the_comprehension_streams_and_carries_the_deadline_it_computed(
+        store, placeholder_prompts):
     """[F3] "stream it so the exempt-past-prefill rule applies".
 
     Only a streaming call can be flagged past its prefill: the gateway sets the
@@ -787,7 +831,10 @@ def test_the_comprehension_streams_and_carries_the_deadline_it_computed(store):
     # persona placeholder rides as before.
     assert sent["messages"] == becoming.comprehend_messages(
         becoming.gather_corpus(store, DAY), DAY, becoming.persona_note())
-    assert becoming.persona_note() in sent["messages"][0]["content"]
+    # Pinned to the fixture's note, not the repository's: an empty note is `in`
+    # every string, so only a tree that *is* placeholders tests the ride.
+    note = becoming.persona_note()
+    assert note and note in sent["messages"][0]["content"]
 
 
 def test_a_gateway_without_the_streaming_path_still_comprehends(store):

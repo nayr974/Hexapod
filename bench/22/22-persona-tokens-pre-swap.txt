@@ -1,0 +1,47 @@
+Task 22: the three persona token cells and the sealed pair, on gx10-1.
+
+PRE-SWAP -- the working tree still carries the placeholders (it is not yet
+rebased onto origin/main 3291de4). These are NOT the numbers PROVENANCE
+keeps; they are the proof the script works, and the cross-check that it
+reproduces PROVENANCE's own placeholder table (2,042 / 981 / 991 and the
+three sha256s) and bench/22/21-prefix-with-persona.txt's sealed pair.
+
+    uv run python bench/22/persona_tokens.py --label pre-swap
+
+# persona tokens [pre-swap]  2026-09-07T20:16:49+00:00
+# prompts dir      /home/ryan/Repos/Hexapod/prompts
+# tier A           http://127.0.0.1:8000 model tier-a (POST /tokenize only)
+# STATE            PLACEHOLDERS still in the tree: SOUL.md, IDENTITY.md, USER.md
+#                  these are not the numbers PROVENANCE keeps
+registry: 4 families ['camera', 'deep_think', 'memory', 'web'], 7 tools ['camera', 'deep_think', 'mark_moment', 'note_curiosity', 'remember_fact', 'web_fetch', 'web_search']
+specs: 7 tools, 5557 bytes of JSON
+block: 1568 tokens (source metrics: http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label)
+prelude: 104 tokens (word budget), 0 memory file(s)
+
+[with the 7 tool specs]
+  bootstrap raw       13854
+  bootstrap SEALED    14112  (9 whole block(s), +258 filler)
+  +prelude raw        13973
+  +prelude SEALED     15680  (10 whole block(s), +1707 filler total)
+  prelude owns       1 block(s)
+  /tokenize calls    9
+
+--- for prompts/PROVENANCE.md [pre-swap] -------------------------------------
+
+"The real files (2026-09-07)" table -- paste over the three rows:
+
+| file | bytes | sha256 | tokens |
+|---|---|---|---|
+| `SOUL.md` | 9,313 | `5fc6029959ea3d09f8c317662ceb3d61838e1e25dc27edf2ef3b526d3efd7a8f` | 2,042 |
+| `IDENTITY.md` | 4,525 | `bde20ef6c127257982afad8349cac62db6a10c56d2021e2a50705653ae053561` | 981 |
+| `USER.md` | 4,561 | `847480bd8011fa927ae6cd70b068e2eabdc0a5d25d813f18120f9a4e6e7917a0` | 991 |
+
+(prompt form, the column's own form. The messages form, for reference: SOUL.md 2,046, IDENTITY.md 985, USER.md 995.)
+
+the three sum to 4,014 tokens in the prompt form.
+
+"How the token counts were taken" -- the sealed pair, with the 7 tool specs
+and block 1568 from the engine's own metrics:
+
+  bootstrap sealed          **14,112** tokens (9 x 1,568)
+  bootstrap+prelude sealed  **15,680** tokens (10 x 1,568)
