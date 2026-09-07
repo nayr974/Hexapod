@@ -195,6 +195,19 @@ in short form.
   from the robot; static addresses 192.168.88.1 (GX10) and .2 (robot);
   the robot's sockets moving onto it. Task 16: both depth-camera drivers
   build from packages on Jazzy arm64; Ryan leans OAK 4 D Pro wide.
+- Task 15 is closed (commit a548401, 2026-09-07): the robot's sockets on
+  the direct link at 192.168.88.1, 1.8 ms; Ryan's 21 spoken turns at
+  2.9 s first audio p50 with eight of them through camera pulls at no
+  cost; the unplug too short to exercise reconnect (3.3 s, TCP rode it);
+  the camera premise corrected in 3.2 (the RRRobot app owns the pipeline,
+  the daemon runs media-off; H.264 needs a tee branch in the app, Phase 5).
+  Task 16 closed: both depth-camera drivers build on Jazzy arm64.
+- Task 18 is `docs/tasks/18-mind-slice-2-nightly-and-faculties.md` for
+  gx10-1: the nightly window as a pool with a target date, becoming,
+  rituals, episodic, people, intentions, predict, the five reflective
+  faculties, briefing and music against stubs, the deferred fold, and a
+  night on the robot. Task 19 is the two-box speech measurement, waiting on
+  gx10-2's credentials.
 - The second worker's session on gx10-2 ended after its first report; it
   needs a restart, a docker group and its own deploy key before task 17
   can proceed. gx10-1 reaches the LAN only over Wi-Fi now (74 ms from

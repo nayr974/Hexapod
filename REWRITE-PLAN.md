@@ -189,7 +189,25 @@ bus with the audio device. The table's H.264 720p and 1080p rows and the
 MJPEG 720p row clear with three to six times to spare; raw video does not.
 The "250 to 300 Mbps real" above was 40 percent high for this chain. Both
 ends needed a static IPv4 address on a private subnet, since neither took
-link-local and the robot's daemon and camera API are IPv4 only. Fallback: Wi-Fi to the Pi Zero AP, or to the GX10 itself: task 01
+link-local and the robot's daemon and camera API are IPv4 only.
+
+The camera premise of this section was wrong and task 15 Part E corrected
+it: Pollen's daemon runs with media off and owns no camera pipeline. The
+RRRobot app owns the camera in-process, a libcamera source at 2304 by
+1296 into a tee with a tracker branch, a hardware JPEG branch at 1080p
+that the debug API serves, and a face branch. There is no H.264 or RTP
+path without a patch, and the patch site is the app's tee, not the
+daemon, so the branch is the thin body app's work in Phase 5 (queue,
+convert, the hardware H.264 encoder at 720p, RTP payload, UDP), and the
+encoder is not exercised on the live pipeline until then because it
+shares the codec block. Measured over the link: JPEG frames at 20 ms round
+trip p50 and 32 ms p95 at 5, 10 and 15 fps under live conversation, the
+CM4's JPEG branch capping fresh frames near 7 per second, one CPU point on
+the CM4, the app's own sinks flat, no audio drops; fetch, decode and
+downscale on the GX10 about 36 ms p50 against this section's 100 to 150 ms
+gaze budget; NVDEC on the GX10 decodes a 720p frame in 2.4 ms. The encode
+half is unmeasurable until frames carry a capture timestamp, which the
+body app's stream will. Fallback: Wi-Fi to the Pi Zero AP, or to the GX10 itself: task 01
 Part A measured that the GX10's MT7925 radio reports AP mode, so the box can
 host the fallback access point without the Pi Zero. Decision 4 stands until
 Ryan chooses. For Phase 2, decided 2026-09-05, the Reachy stays on its own
