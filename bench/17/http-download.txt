@@ -1,0 +1,10 @@
+# host: gx10-2  started: 2026-09-06T23:37:34-07:00
+# url: http://10.0.0.44:18792/console/  repeats: 207  (207 x 50684 B = 10491588 B = 10.01 MiB)
+requests:            207
+non-200 responses:   0
+bytes downloaded:    10491588 (10.01 MiB)
+sum per-request time:   2.473 s
+wall clock:             2.511 s
+throughput (wall):      33.42 Mbit/s
+mean per-request:       11.95 ms
+# finished: 2026-09-06T23:37:37-07:00

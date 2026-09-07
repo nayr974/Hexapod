@@ -1,0 +1,118 @@
+# Task 17 A.3: docker + CDI check (task 02 Part G step 1 repeated on gx10-2)
+# host: gx10-2  collected: 2026-09-06T23:38:37-07:00
+
+===== $ docker --version / buildx / compose =====
+Docker version 29.2.1, build a5c7197
+github.com/docker/buildx v0.31.1 a2675950d46b2cb171b23c2015ca44fb88607531
+Docker Compose version v5.0.2
+
+===== $ docker info (head) =====
+Client: Docker Engine - Community
+ Version:    29.2.1
+ Context:    default
+ Debug Mode: false
+ Plugins:
+  buildx: Docker Buildx (Docker Inc.)
+    Version:  v0.31.1
+    Path:     /usr/libexec/docker/cli-plugins/docker-buildx
+  compose: Docker Compose (Docker Inc.)
+    Version:  v5.0.2
+    Path:     /usr/libexec/docker/cli-plugins/docker-compose
+
+Server:
+ Containers: 0
+  Running: 0
+  Paused: 0
+  Stopped: 0
+ Images: 0
+ Server Version: 29.2.1
+ Storage Driver: overlayfs
+  driver-type: io.containerd.snapshotter.v1
+ Logging Driver: json-file
+ Cgroup Driver: systemd
+ Cgroup Version: 2
+ Plugins:
+  Volume: local
+  Network: bridge host ipvlan macvlan null overlay
+  Log: awslogs fluentd gcplogs gelf journald json-file local splunk syslog
+ CDI spec directories:
+  /etc/cdi
+  /var/run/cdi
+ Discovered Devices:
+  cdi: nvidia.com/gpu=0
+  cdi: nvidia.com/gpu=GPU-a2984bdc-697b-c0ce-853b-6e484c136b3b
+  cdi: nvidia.com/gpu=all
+ Swarm: inactive
+ Runtimes: io.containerd.runc.v2 runc
+ Default Runtime: runc
+ Init Binary: docker-init
+ containerd version: dea7da592f5d1d2b7755e3a161be07f43fad8f75
+
+===== $ default runtime + daemon.json =====
+Default Runtime: runc
+ls: cannot access '/etc/docker/daemon.json': No such file or directory
+(no /etc/docker/daemon.json)
+
+===== $ CDI spec =====
+total 24
+drwxr-xr-x  2 root root    60 Sep  6 23:30 .
+drwxr-xr-x 49 root root  1340 Sep  6 23:31 ..
+-rw-r--r--  1 root root 21521 Sep  6 23:30 nvidia.yaml
+--- cdiVersion + declared devices ---
+cdiVersion: 0.7.0
+kind: nvidia.com/gpu
+
+===== $ dpkg -l nvidia-container* =====
+libnvidia-container-tools 1.20.0-1 arm64
+libnvidia-container1:arm64 1.20.0-1 arm64
+nvidia-container-toolkit 1.20.0-1 arm64
+nvidia-container-toolkit-base 1.20.0-1 arm64
+
+===== $ group membership (no sg docker wrapper needed) =====
+ryan adm sudo audio dip plugdev users lpadmin docker
+docker:x:988:ryan
+===== $ docker pull nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04 =====
+2026-09-06T23:38:45-07:00
+cc43ec4c1381: Pull complete
+c7ba38867e8d: Pull complete
+fd2e70db7702: Pull complete
+c03b8ec8dd33: Pull complete
+c88eadd06616: Pull complete
+Digest: sha256:f8ef28f579ea42a44b415d2c5d46f788e6a9b395c6c83f2929416e1fc192c143
+Status: Downloaded newer image for nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04
+nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04
+2026-09-06T23:38:49-07:00
+
+===== $ docker run --rm --device nvidia.com/gpu=all ... nvidia-smi =====
+Mon Sep  7 06:38:59 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   43C    P0             11W /  N/A  | Not Supported          |      3%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
+===== $ docker run --rm --gpus all ... nvidia-smi -L + uname -m =====
+GPU 0: NVIDIA GB10 (UUID: GPU-a2984bdc-697b-c0ce-853b-6e484c136b3b)
+aarch64
+/dev/nvidia-modeset
+/dev/nvidia-uvm
+/dev/nvidia-uvm-tools
+/dev/nvidia0
+/dev/nvidiactl
+
+/dev/nvidia-caps:
+nvidia-cap1
+nvidia-cap2
+
+===== $ compute cap in container =====
+compute_cap, name
+12.1, NVIDIA GB10
+
+===== $ image size on disk =====
+sha256:f8ef28f579ea42a44b415d2c5d46f788e6a9b395c6c83f2929416e1fc192c143 133144808

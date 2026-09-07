@@ -1,0 +1,8 @@
+# Task 17 A.2: bandwidth ceiling, gx10-1 -> gx10-2, 8 parallel curl streams.
+# Purpose: the sequential 207-GET run is round-trip-bound, not bandwidth-bound;
+# this separates the two. 8 streams x 26 GETs of http://10.0.0.44:18792/console/
+# host: gx10-2  collected: 2026-09-06T23:38 local
+streams: 8 x 26 requests
+bytes: 10542272 (10.05 MiB)
+wall: 0.479 s
+throughput: 175.95 Mbit/s

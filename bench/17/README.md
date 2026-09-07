@@ -1,0 +1,25 @@
+# bench/17: raw output for task 17 (gx10-2)
+
+Every file here was produced on **`gx10-2`**. Results: `docs/results/17-gx10-2-baseline-and-speech-box.md`.
+
+| File | What it is | Command that produced it |
+|---|---|---|
+| `sysinfo.txt` | Part A.1 system inventory, 687 lines, 2026-09-06T23:33:07-07:00 | `bash bench/01/collect_sysinfo.sh > bench/17/sysinfo.txt` (task 01's script, unmodified) |
+| `collect_sysinfo_net.sh` | Part A.1 / D.1 network, PCIe and DMI probe; mirrors the command set of `bench/01/sysinfo-net.txt` | written for this task |
+| `sysinfo-net.txt` | its output, 305 lines, 2026-09-06T23:34-07:00 | `bash bench/17/collect_sysinfo_net.sh > bench/17/sysinfo-net.txt` |
+| `ping-gx10-1.txt` | Part A.2, 60 ICMP samples at 1 Hz to `gx10-1` | `ping -i 1 -c 60 -W 2 10.0.0.44` |
+| `http_xfer.sh` | Part A.2 sequential 10 MiB HTTP transfer | see the script header |
+| `http-download.txt` | its output: 10.01 MiB in 2.511 s, 33.42 Mbit/s | `bash bench/17/http_xfer.sh` |
+| `http-parallel.txt` | Part A.2 bandwidth ceiling, 8 parallel streams: 10.05 MiB in 0.479 s, 175.95 Mbit/s | 8 concurrent `curl` runs of 26 GETs each |
+| `docker-cdi.txt` | Part A.3 docker version, CDI spec, and the GPU-in-container check | `docker info`, `docker pull`, `docker run --device nvidia.com/gpu=all` |
+
+Two notes on reproducing these:
+
+- **The path measured is Wi-Fi to Wi-Fi.** `gx10-1` is reached at its Wi-Fi
+  address `10.0.0.44`, and this box's wired port had no carrier at the time, so
+  it answered from Wi-Fi `10.0.0.46`. See difference 3 in the results.
+- **`curl` with several URLs needs one `-o` per URL.** A first version of
+  `http_xfer.sh` passed a single `-o /dev/null`, which applies only to the first
+  URL; every later body went to stdout and corrupted the `-w` accounting. The
+  committed script pairs `-o /dev/null` with each URL. The number in
+  `http-download.txt` is from the corrected script.

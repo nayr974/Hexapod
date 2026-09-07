@@ -1,0 +1,687 @@
+# Task 01 Part A system inventory
+# host: gx10-2  collected: 2026-09-06T23:33:07-07:00
+
+===== $ uname -a =====
+Linux gx10-2 6.17.0-1032-nvidia #32-Ubuntu SMP PREEMPT_DYNAMIC Wed Aug 19 17:40:46 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+
+===== $ cat /etc/os-release =====
+PRETTY_NAME="Ubuntu 24.04.4 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+VERSION="24.04.4 LTS (Noble Numbat)"
+VERSION_CODENAME=noble
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=noble
+LOGO=ubuntu-logo
+
+===== $ cat /etc/dgx-release =====
+DGX_NAME="DGX Spark"
+DGX_PRETTY_NAME="NVIDIA DGX Spark"
+DGX_SWBUILD_DATE="2026-03-23-18-44-19"
+DGX_SWBUILD_VERSION="7.5.0"
+DGX_COMMIT_ID="5b80824"
+DGX_PLATFORM="DGX Server for KVM"
+DGX_SERIAL_NUMBER="Not Specified"
+
+===== $ lsb_release -a =====
+Distributor ID:	Ubuntu
+Description:	Ubuntu 24.04.4 LTS
+Release:	24.04
+Codename:	noble
+
+===== $ nvidia-smi =====
+Sun Sep  6 23:33:07 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0 Off |                  N/A |
+| N/A   43C    P0             12W /  N/A  | Not Supported          |      4%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A            2449      G   /usr/lib/xorg/Xorg                      163MiB |
+|    0   N/A  N/A            2783      G   /usr/bin/gnome-shell                     17MiB |
+|    0   N/A  N/A           28976    C+G   ...c/gnome-remote-desktop-daemon        452MiB |
+|    0   N/A  N/A           29147      G   /usr/bin/gnome-shell                    456MiB |
+|    0   N/A  N/A           29993      G   /usr/bin/Xwayland                         9MiB |
++-----------------------------------------------------------------------------------------+
+
+===== $ bash -c nvidia-smi -q | head -80 =====
+
+==============NVSMI LOG==============
+
+Timestamp                                              : Sun Sep  6 23:33:07 2026
+Driver Version                                         : 580.173.02
+CUDA Version                                           : 13.0
+
+Attached GPUs                                          : 1
+GPU 0000000F:01:00.0
+    Product Name                                       : NVIDIA GB10
+    Product Brand                                      : NVIDIA RTX
+    Product Architecture                               : Blackwell
+    Display Mode                                       : Requested functionality has been deprecated
+    Display Attached                                   : No
+    Display Active                                     : Disabled
+    Persistence Mode                                   : Enabled
+    Addressing Mode                                    : ATS
+    MIG Mode
+        Current                                        : N/A
+        Pending                                        : N/A
+    Accounting Mode                                    : Disabled
+    Accounting Mode Buffer Size                        : 4000
+    Driver Model
+        Current                                        : N/A
+        Pending                                        : N/A
+    Serial Number                                      : N/A
+    GPU UUID                                           : GPU-a2984bdc-697b-c0ce-853b-6e484c136b3b
+    GPU PDI                                            : 0x5f1f20011854418a
+    Minor Number                                       : 0
+    VBIOS Version                                      : 9A.0B.25.00.00
+    MultiGPU Board                                     : No
+    Board ID                                           : 0xf0100
+    Board Part Number                                  : N/A
+    GPU Part Number                                    : 2E12-275-A1
+    FRU Part Number                                    : N/A
+    Platform Info
+        Chassis Serial Number                          : 
+        Slot Number                                    : 0
+        Tray Index                                     : 0
+        Host ID                                        : 1
+        Peer Type                                      : Direct Connected
+        Module Id                                      : 1
+        GPU Fabric GUID                                : 0x0000000000000000
+    Inforom Version
+        Image Version                                  : N/A
+        OEM Object                                     : N/A
+        ECC Object                                     : N/A
+        Power Management Object                        : N/A
+    Inforom BBX Object Flush
+        Latest Timestamp                               : N/A
+        Latest Duration                                : N/A
+    GPU Operation Mode
+        Current                                        : N/A
+        Pending                                        : N/A
+    GPU C2C Mode                                       : Enabled
+    GPU Virtualization Mode
+        Virtualization Mode                            : None
+        Host VGPU Mode                                 : N/A
+        vGPU Heterogeneous Mode                        : N/A
+    GPU Recovery Action                                : None
+    GSP Firmware Version                               : 580.173.02
+    IBMNPU
+        Relaxed Ordering Mode                          : N/A
+    PCI
+        Bus                                            : 0x01
+        Device                                         : 0x00
+        Domain                                         : 0x000F
+        Base Classcode                                 : 0x3
+        Sub Classcode                                  : 0x0
+        Device Id                                      : 0x2E1210DE
+        Bus Id                                         : 0000000F:01:00.0
+        Sub System Id                                  : 0x000010DE
+        GPU Link Info
+            PCIe Generation
+                Max                                    : 1
+                Current                                : 1
+                Device Current                         : 1
+                Device Max                             : 5
+                Host Max                               : 5
+            Link Width
+
+===== $ nvidia-smi -q -d POWER,TEMPERATURE,CLOCK =====
+
+==============NVSMI LOG==============
+
+Timestamp                                              : Sun Sep  6 23:33:07 2026
+Driver Version                                         : 580.173.02
+CUDA Version                                           : 13.0
+
+Attached GPUs                                          : 1
+GPU 0000000F:01:00.0
+    Temperature
+        GPU Current Temp                               : 43 C
+        GPU T.Limit Temp                               : 53 C
+        GPU Shutdown T.Limit Temp                      : N/A
+        GPU Slowdown T.Limit Temp                      : N/A
+        GPU Max Operating T.Limit Temp                 : 0 C
+        GPU Target Temperature                         : N/A
+        Memory Current Temp                            : N/A
+        Memory Max Operating T.Limit Temp              : N/A
+    GPU Power Readings
+        Average Power Draw                             : 12.53 W
+        Instantaneous Power Draw                       : 13.30 W
+        Current Power Limit                            : N/A
+        Requested Power Limit                          : N/A
+        Default Power Limit                            : N/A
+        Min Power Limit                                : N/A
+        Max Power Limit                                : N/A
+    Power Samples
+        Duration                                       : Not Found
+        Number of Samples                              : Not Found
+        Max                                            : Not Found
+        Min                                            : Not Found
+        Avg                                            : Not Found
+    GPU Memory Power Readings 
+        Average Power Draw                             : N/A
+        Instantaneous Power Draw                       : N/A
+    Module Power Readings
+        Average Power Draw                             : N/A
+        Instantaneous Power Draw                       : N/A
+        Current Power Limit                            : N/A
+        Requested Power Limit                          : N/A
+        Default Power Limit                            : N/A
+        Min Power Limit                                : N/A
+        Max Power Limit                                : N/A
+    Clocks
+        Graphics                                       : 2411 MHz
+        SM                                             : 2411 MHz
+        Memory                                         : N/A
+        Video                                          : 2060 MHz
+    Applications Clocks
+        Graphics                                       : 2418 MHz
+        Memory                                         : N/A
+    Default Applications Clocks
+        Graphics                                       : 2418 MHz
+        Memory                                         : N/A
+    Deferred Clocks
+        Memory                                         : N/A
+    Max Clocks
+        Graphics                                       : 3003 MHz
+        SM                                             : 3003 MHz
+        Memory                                         : N/A
+        Video                                          : 3003 MHz
+    Max Customer Boost Clocks
+        Graphics                                       : N/A
+    SM Clock Samples
+        Duration                                       : N/A
+        Number of Samples                              : N/A
+        Max                                            : N/A
+        Min                                            : N/A
+        Avg                                            : N/A
+    Memory Clock Samples
+        Duration                                       : N/A
+        Number of Samples                              : N/A
+        Max                                            : N/A
+        Min                                            : N/A
+        Avg                                            : N/A
+    Clock Policy
+        Auto Boost                                     : N/A
+        Auto Boost Default                             : N/A
+
+
+===== $ nvcc --version =====
+nvcc: NVIDIA (R) Cuda compiler driver
+Copyright (c) 2005-2025 NVIDIA Corporation
+Built on Wed_Aug_20_01:57:39_PM_PDT_2025
+Cuda compilation tools, release 13.0, V13.0.88
+Build cuda_13.0.r13.0/compiler.36424714_0
+
+===== $ bash -c cat /usr/local/cuda/version.json 2>/dev/null =====
+{
+   "cuda" : {
+      "name" : "CUDA SDK",
+      "version" : "13.0.3"
+   },
+   "cuda_cccl" : {
+      "name" : "CUDA C++ Core Compute Libraries",
+      "version" : "13.0.85"
+   },
+   "cuda_crt" : {
+      "name" : "CUDA crt Compiler for CUDA applications",
+      "version" : "13.0.88"
+   },
+   "cuda_ctadvisor" : {
+      "name" : "CUDA Compile Time Advisor",
+      "version" : "13.0.85"
+   },
+   "cuda_cudart" : {
+      "name" : "CUDA Runtime (cudart)",
+      "version" : "13.0.96"
+   },
+   "cuda_culibos" : {
+      "name" : "CUDA DEV culibos is a Math Libraries",
+      "version" : "13.0.85"
+   },
+   "cuda_cuobjdump" : {
+      "name" : "cuobjdump",
+      "version" : "13.0.85"
+   },
+   "cuda_cupti" : {
+      "name" : "CUPTI",
+      "version" : "13.0.85"
+   },
+   "cuda_cuxxfilt" : {
+      "name" : "CUDA cu++ filt",
+      "version" : "13.0.85"
+   },
+   "cuda_gdb" : {
+      "name" : "CUDA GDB",
+      "version" : "13.0.85"
+   },
+   "cuda_nvcc" : {
+      "name" : "CUDA NVCC",
+      "version" : "13.0.88"
+   },
+   "cuda_nvdisasm" : {
+      "name" : "CUDA nvdisasm",
+      "version" : "13.0.85"
+   },
+   "cuda_nvml_dev" : {
+      "name" : "CUDA NVML Headers",
+      "version" : "13.0.87"
+   },
+   "cuda_nvprune" : {
+      "name" : "CUDA nvprune",
+      "version" : "13.0.85"
+   },
+   "cuda_nvrtc" : {
+      "name" : "CUDA NVRTC",
+      "version" : "13.0.88"
+   },
+   "cuda_nvtx" : {
+      "name" : "CUDA NVTX",
+      "version" : "13.0.85"
+   },
+   "cuda_profiler_api" : {
+      "name" : "CUDA Profiler API",
+      "version" : "13.0.85"
+   },
+   "cuda_sandbox_dev" : {
+      "name" : "NVIDIA Sandbox Utils",
+      "version" : "13.0.85"
+   },
+   "cuda_sanitizer_api" : {
+      "name" : "CUDA Compute Sanitizer API",
+      "version" : "13.0.85"
+   },
+   "fabricmanager" : {
+      "name" : "Fabric Manager",
+      "version" : "580.126.20"
+   },
+   "imex" : {
+      "name" : "Mapping GPU memory over NVLink",
+      "version" : "580.126.20"
+   },
+   "libcublas" : {
+      "name" : "CUDA cuBLAS",
+      "version" : "13.1.1.3"
+   },
+   "libcufft" : {
+      "name" : "CUDA cuFFT",
+      "version" : "12.0.0.61"
+   },
+   "libcufile" : {
+      "name" : "GPUDirect Storage (cufile)",
+      "version" : "1.15.1.6"
+   },
+   "libcurand" : {
+      "name" : "CUDA cuRAND",
+      "version" : "10.4.0.35"
+   },
+   "libcusolver" : {
+      "name" : "CUDA cuSOLVER",
+      "version" : "12.0.4.66"
+   },
+   "libcusparse" : {
+      "name" : "CUDA cuSPARSE",
+      "version" : "12.6.3.3"
+   },
+   "libnpp" : {
+      "name" : "CUDA NPP",
+      "version" : "13.0.1.2"
+   },
+   "libnvfatbin" : {
+      "name" : "Fatbin interaction library",
+      "version" : "13.0.85"
+   },
+   "libnvidia_nscq" : {
+      "name" : "NvSwitch Library",
+      "version" : "580.126.20"
+   },
+   "libnvjitlink" : {
+      "name" : "JIT Linker Library",
+      "version" : "13.0.88"
+   },
+   "libnvjpeg" : {
+      "name" : "CUDA nvJPEG",
+      "version" : "13.0.1.86"
+   },
+   "libnvptxcompiler" : {
+      "name" : "CUDA PTX compiler",
+      "version" : "13.0.88"
+   },
+   "libnvvm" : {
+      "name" : "NVVM",
+      "version" : "13.0.88"
+   },
+   "nsight_compute" : {
+      "name" : "Nsight Compute",
+      "version" : "2025.3.1.4"
+   },
+   "nsight_systems" : {
+      "name" : "Nsight Systems",
+      "version" : "2025.3.2.474"
+   },
+   "nvidia_driver" : {
+      "name" : "NVIDIA Linux Driver",
+      "version" : "580.126.20"
+   },
+   "nvidia_fs" : {
+      "name" : "NVIDIA file-system",
+      "version" : "2.26.6"
+   }
+}
+
+===== $ free -h =====
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       5.4Gi       114Gi       470Mi       3.1Gi       116Gi
+Swap:           15Gi          0B        15Gi
+
+===== $ df -h =====
+Filesystem      Size  Used Avail Use% Mounted on
+tmpfs            13G  2.6M   13G   1% /run
+efivarfs        256K   36K  221K  14% /sys/firmware/efi/efivars
+/dev/nvme0n1p2  917G   41G  830G   5% /
+tmpfs            61G     0   61G   0% /dev/shm
+tmpfs           5.0M   16K  5.0M   1% /run/lock
+/dev/nvme0n1p1  298M  6.4M  292M   3% /boot/efi
+tmpfs            13G  112K   13G   1% /run/user/127
+tmpfs            13G  136K   13G   1% /run/user/1000
+
+===== $ lsblk =====
+NAME        MAJ:MIN RM   SIZE RO TYPE MOUNTPOINTS
+loop0         7:0    0     4K  1 loop /snap/bare/5
+loop1         7:1    0 248.4M  1 loop /snap/firefox/8862
+loop2         7:2    0 503.1M  1 loop /snap/gnome-42-2204/264
+loop3         7:3    0    69M  1 loop /snap/core22/2438
+loop4         7:4    0  61.9M  1 loop /snap/core24/1644
+loop5         7:5    0 188.2M  1 loop /snap/mesa-2404/1836
+loop6         7:6    0 552.9M  1 loop /snap/gnome-46-2404/154
+loop7         7:7    0  91.7M  1 loop /snap/gtk-common-themes/1535
+loop8         7:8    0   552K  1 loop /snap/snapd-desktop-integration/316
+loop9         7:9    0  43.5M  1 loop /snap/snapd/27740
+loop10        7:10   0   804K  1 loop /snap/snapd-desktop-integration/396
+loop11        7:11   0 214.7M  1 loop /snap/thunderbird/1241
+nvme0n1     259:0    0 931.5G  0 disk 
+├─nvme0n1p1 259:1    0   298M  0 part /boot/efi
+└─nvme0n1p2 259:2    0 931.2G  0 part /
+
+===== $ lscpu =====
+Architecture:                            aarch64
+CPU op-mode(s):                          64-bit
+Byte Order:                              Little Endian
+CPU(s):                                  20
+On-line CPU(s) list:                     0-19
+Vendor ID:                               ARM
+Model name:                              Cortex-X925
+Model:                                   1
+Thread(s) per core:                      1
+Core(s) per socket:                      10
+Socket(s):                               1
+Stepping:                                r0p1
+Frequency boost:                         disabled
+CPU(s) scaling MHz:                      100%
+CPU max MHz:                             3900.0000
+CPU min MHz:                             1378.0000
+BogoMIPS:                                2000.00
+Flags:                                   fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm dit uscat ilrcpc flagm sb paca pacg dcpodp sve2 sveaes svepmull svebitperm svesha3 svesm4 flagm2 frint svei8mm svebf16 i8mm bf16 dgh bti ecv afp wfxt
+Model name:                              Cortex-A725
+Model:                                   1
+Thread(s) per core:                      1
+Core(s) per socket:                      10
+Socket(s):                               1
+Stepping:                                r0p1
+CPU(s) scaling MHz:                      100%
+CPU max MHz:                             2808.0000
+CPU min MHz:                             338.0000
+BogoMIPS:                                2000.00
+Flags:                                   fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm dit uscat ilrcpc flagm sb paca pacg dcpodp sve2 sveaes svepmull svebitperm svesha3 svesm4 flagm2 frint svei8mm svebf16 i8mm bf16 dgh bti ecv afp wfxt
+L1d cache:                               1.3 MiB (20 instances)
+L1i cache:                               1.3 MiB (20 instances)
+L2 cache:                                25 MiB (20 instances)
+L3 cache:                                24 MiB (2 instances)
+NUMA node(s):                            1
+NUMA node0 CPU(s):                       0-19
+Vulnerability Gather data sampling:      Not affected
+Vulnerability Ghostwrite:                Not affected
+Vulnerability Indirect target selection: Not affected
+Vulnerability Itlb multihit:             Not affected
+Vulnerability L1tf:                      Not affected
+Vulnerability Mds:                       Not affected
+Vulnerability Meltdown:                  Not affected
+Vulnerability Mmio stale data:           Not affected
+Vulnerability Old microcode:             Not affected
+Vulnerability Reg file data sampling:    Not affected
+Vulnerability Retbleed:                  Not affected
+Vulnerability Spec rstack overflow:      Not affected
+Vulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl
+Vulnerability Spectre v1:                Mitigation; __user pointer sanitization
+Vulnerability Spectre v2:                Mitigation; CSV2, BHB
+Vulnerability Srbds:                     Not affected
+Vulnerability Tsa:                       Not affected
+Vulnerability Tsx async abort:           Not affected
+Vulnerability Vmscape:                   Not affected
+
+===== $ lsusb =====
+Bus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 002 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub
+Bus 003 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 004 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub
+Bus 005 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 006 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub
+Bus 007 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 008 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub
+Bus 009 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 010 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub
+Bus 011 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 011 Device 002: ID 13d3:3608 IMC Networks Wireless_Device
+Bus 012 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub
+
+===== $ lsusb -t =====
+/:  Bus 001.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 480M
+/:  Bus 002.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 20000M/x2
+/:  Bus 003.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 480M
+/:  Bus 004.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 20000M/x2
+/:  Bus 005.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 480M
+/:  Bus 006.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 20000M/x2
+/:  Bus 007.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 480M
+/:  Bus 008.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 20000M/x2
+/:  Bus 009.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 480M
+/:  Bus 010.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 20000M/x2
+/:  Bus 011.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/2p, 480M
+    |__ Port 002: Dev 002, If 0, Class=Wireless, Driver=btusb, 480M
+    |__ Port 002: Dev 002, If 1, Class=Wireless, Driver=btusb, 480M
+    |__ Port 002: Dev 002, If 2, Class=Wireless, Driver=btusb, 480M
+/:  Bus 012.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 20000M/x2
+
+===== $ lspci =====
+0000:00:00.0 PCI bridge: NVIDIA Corporation Device 22ce (rev 01)
+0002:00:00.0 PCI bridge: NVIDIA Corporation Device 22ce (rev 01)
+0004:00:00.0 PCI bridge: NVIDIA Corporation Device 22ce (rev 01)
+0004:01:00.0 Non-Volatile memory controller: Phison Electronics Corporation PS5027-E27T PCIe4 NVMe Controller (DRAM-less) (rev 01)
+0007:00:00.0 PCI bridge: NVIDIA Corporation Device 22d0 (rev 01)
+0007:01:00.0 Ethernet controller: Realtek Semiconductor Co., Ltd. Device 8127 (rev 05)
+0009:00:00.0 PCI bridge: NVIDIA Corporation Device 22d0 (rev 01)
+0009:01:00.0 Network controller: MEDIATEK Corp. Device 7925
+000f:00:00.0 PCI bridge: NVIDIA Corporation Device 22d1
+000f:01:00.0 VGA compatible controller: NVIDIA Corporation Device 2e12 (rev a1)
+
+===== $ ip link =====
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+2: enP7s7: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc mq state DOWN mode DEFAULT group default qlen 1000
+    link/ether 30:c5:99:3f:02:ff brd ff:ff:ff:ff:ff:ff
+    altname enP7p1s0
+8: wlP9s9: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DORMANT group default qlen 1000
+    link/ether 50:bb:b5:a4:56:ba brd ff:ff:ff:ff:ff:ff
+    altname wlP9p1s0
+9: docker0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc noqueue state DOWN mode DEFAULT group default 
+    link/ether 3e:1f:ea:97:de:42 brd ff:ff:ff:ff:ff:ff
+
+===== $ bash -c lshw -C network 2>/dev/null =====
+  *-network
+       description: Ethernet interface
+       product: Realtek Semiconductor Co., Ltd.
+       vendor: Realtek Semiconductor Co., Ltd.
+       physical id: 0
+       bus info: pci@0007:01:00.0
+       logical name: enP7s7
+       version: 05
+       serial: 30:c5:99:3f:02:ff
+       capacity: 10Gbit/s
+       width: 64 bits
+       clock: 33MHz
+       capabilities: bus_master cap_list ethernet physical tp 10bt 10bt-fd 100bt 100bt-fd 1000bt-fd 10000bt-fd autonegotiation
+       configuration: autonegotiation=on broadcast=yes driver=r8127 driverversion=11.014.00-NAPI latency=0 link=no multicast=yes port=twisted pair
+       resources: irq:333 ioport:40000(size=256) memory:6e900000-6e93ffff memory:6e940000-6e943fff
+  *-network
+       description: Ethernet interface
+       product: MEDIATEK Corp.
+       vendor: MEDIATEK Corp.
+       physical id: 0
+       bus info: pci@0009:01:00.0
+       logical name: wlP9s9
+       version: 00
+       serial: 50:bb:b5:a4:56:ba
+       width: 64 bits
+       clock: 33MHz
+       capabilities: bus_master cap_list ethernet physical
+       configuration: broadcast=yes driver=mt7925e driverversion=6.17.0-1032-nvidia firmware=____000000-20260605184805 ip=10.0.0.46 latency=0 link=yes multicast=yes
+       resources: irq:481 memory:73a00000-73bfffff memory:73900000-73907fff
+
+===== $ bash -c iw list 2>/dev/null | grep -A12 "Supported interface modes" =====
+	Supported interface modes:
+		 * managed
+		 * AP
+		 * AP/VLAN
+		 * monitor
+		 * P2P-client
+		 * P2P-GO
+		 * P2P-device
+	Band 1:
+		Capabilities: 0x9ff
+			RX LDPC
+			HT20/HT40
+			SM Power Save disabled
+
+===== $ bash -c python3 --version =====
+Python 3.12.3
+
+===== $ bash -c which uv && uv --version =====
+[exit 1 -- command failed or not present]
+
+===== $ bash -c which docker && docker --version && docker info 2>&1 | head -30 =====
+/usr/bin/docker
+Docker version 29.2.1, build a5c7197
+Client: Docker Engine - Community
+ Version:    29.2.1
+ Context:    default
+ Debug Mode: false
+ Plugins:
+  buildx: Docker Buildx (Docker Inc.)
+    Version:  v0.31.1
+    Path:     /usr/libexec/docker/cli-plugins/docker-buildx
+  compose: Docker Compose (Docker Inc.)
+    Version:  v5.0.2
+    Path:     /usr/libexec/docker/cli-plugins/docker-compose
+
+Server:
+ Containers: 0
+  Running: 0
+  Paused: 0
+  Stopped: 0
+ Images: 0
+ Server Version: 29.2.1
+ Storage Driver: overlayfs
+  driver-type: io.containerd.snapshotter.v1
+ Logging Driver: json-file
+ Cgroup Driver: systemd
+ Cgroup Version: 2
+ Plugins:
+  Volume: local
+  Network: bridge host ipvlan macvlan null overlay
+  Log: awslogs fluentd gcplogs gelf journald json-file local splunk syslog
+ CDI spec directories:
+  /etc/cdi
+
+===== $ bash -c dpkg -l | grep -i -E "nvidia-container|cuda-toolkit" | head -20 =====
+ii  cuda-toolkit-13-0                                13.0.3-1                                         arm64        CUDA Toolkit 13.0 meta-package
+ii  cuda-toolkit-13-0-config-common                  13.0.96-1                                        all          Common config package for CUDA Toolkit 13.0.
+ii  cuda-toolkit-13-config-common                    13.3.29-1                                        all          Common config package for CUDA Toolkit 13.
+ii  cuda-toolkit-config-common                       13.3.29-1                                        all          Common config package for CUDA Toolkit.
+ii  libnvidia-container-tools                        1.20.0-1                                         arm64        NVIDIA container runtime library (command-line tools)
+ii  libnvidia-container1:arm64                       1.20.0-1                                         arm64        NVIDIA container runtime library
+ii  nvidia-container-toolkit                         1.20.0-1                                         arm64        NVIDIA Container toolkit
+ii  nvidia-container-toolkit-base                    1.20.0-1                                         arm64        NVIDIA Container Toolkit Base
+
+===== $ sensors =====
+bench/01/collect_sysinfo.sh: line 8: sensors: command not found
+[exit 127 -- command failed or not present]
+
+===== $ bash -c for d in /sys/class/thermal/thermal_zone*; do [ -e "$d/type" ] && echo "$d $(cat $d/type) $(cat $d/temp 2>/dev/null)"; done =====
+/sys/class/thermal/thermal_zone0 acpitz 46700
+/sys/class/thermal/thermal_zone1 acpitz 44500
+/sys/class/thermal/thermal_zone2 acpitz 45500
+/sys/class/thermal/thermal_zone3 acpitz 45100
+/sys/class/thermal/thermal_zone4 acpitz 46700
+/sys/class/thermal/thermal_zone5 acpitz 45600
+/sys/class/thermal/thermal_zone6 acpitz 45700
+
+===== $ bash -c for d in /sys/class/hwmon/hwmon*; do echo "== $d name=$(cat $d/name 2>/dev/null)"; ls $d; done =====
+== /sys/class/hwmon/hwmon0 name=acpitz
+device
+name
+power
+subsystem
+temp1_input
+temp2_input
+temp3_input
+temp4_input
+temp5_input
+temp6_input
+temp7_input
+uevent
+== /sys/class/hwmon/hwmon1 name=nvme
+device
+name
+power
+subsystem
+temp1_alarm
+temp1_crit
+temp1_input
+temp1_label
+temp1_max
+temp1_min
+temp2_input
+temp2_label
+temp2_max
+temp2_min
+uevent
+== /sys/class/hwmon/hwmon2 name=mt7925_phy0
+device
+name
+power
+subsystem
+temp1_input
+uevent
+
+===== $ bash -c ls -la /sys/class/power_supply/ ; for p in /sys/class/power_supply/*/; do echo "== $p"; cat $p/uevent 2>/dev/null; done =====
+total 0
+drwxr-xr-x  2 root root 0 Sep  6 23:33 .
+drwxr-xr-x 95 root root 0 Sep  6 23:30 ..
+== /sys/class/power_supply/*/
+[exit 1 -- command failed or not present]
