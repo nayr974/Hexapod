@@ -42,9 +42,17 @@ agents are idle is in section 9 and the workers know it.
   three lines to `brain.env` and restarting; then a window in which gx10-2
   re-arms the file, daemon-reloads, and restarts Tier B, TTS, STT in that
   order, each verified. Order is brain first because every engine ignores
-  a key until restarted to check one. Ryan's copy is done (2026-09-07);
-  the file on gx10-1 should be checked for mode 600 and for the three
-  `BRAIN_*` lines before use.
+  a key until restarted to check one. **Done the same evening
+  (19:55Z to 20:04Z, gx10-2's half at a1cf325, gx10-1's half in results
+  21/22):** all three engines keyed, keyless and wrong-key calls refused
+  with 401, `/health` open on all three so the barriers are untouched.
+  Findings: an STT restart costs the robot 1.41 s of deafness, not the
+  engine's 12 s stop, because the old engine holds the brain's socket
+  until the kill and the brain reopens on its own; `/health` on that
+  engine lags its websocket by about 0.7 s; the brain's STT retry is a
+  65 ms spin with no backoff (a later brief on gx10-1 caps it); the
+  websocket honours the key as header or query parameter, so the client
+  goes header-only in task 23.
 - First steps next session, in order: (1) list agents, re-establish both
   workers (addresses in "The worker" below); (2) pull, read results 21 as
   pushed, write Part C's table from the store via gx10-1's worker; (3)
