@@ -2695,6 +2695,332 @@ and recorded in `night/NOTES.md`. The window itself is fully covered at 1 Hz.
 * **One night is one sample.** The 93.25 s wall, the 34 s prefill and the
   10 tokens/s decode are this night's, on this corpus, with this engine warm.
 
+### F.7 Fixes F2–F4 (ruling, 2026-09-07)
+
+The planning session ruled on F1–F4 the morning after the night. Its words,
+verbatim, are the spec this section implements:
+
+> **F2:** ok:false is a gap, not a success. The stamp records the outcome,
+> downstream faculties see it in digest.gaps, and the resume guard retries it
+> on the next window for that target date. Record it as a correction to A.4's
+> stamping shape.
+> **F3:** size becoming's deadline from its input the way the summariser's is,
+> stream it so the exempt-past-prefill rule applies, and record the change
+> against the rules' 90 s as a discrepancy in the results and in 6.4 (the
+> constant carried from a box where the corpus was small; on this box ~34 s of
+> prefill plus ~560 tokens at 10 tok/s). Do not shrink the corpus and do not
+> change the prompt; the persona placeholder rides as before.
+> **F4:** knob-off jobs do not re-arm at the floor; they arm at their
+> refractory or not at all, whichever the scheduler's shape allows with the
+> smaller change. Record the log volume before and after.
+> **F1** goes in the results as recorded, with a fix only if it is a one-line
+> read of the right row; otherwise it is the next brief's.
+
+Nothing was restarted and the live store was not written to: the stamp
+clearing is a script Ryan runs (F.7.5), and every reading below is off the log
+or a throwaway store. The only engine traffic this pass caused is the suite's
+own live-marked cases in the single `make test` (09:29Z, F.7.6). The night this
+fixes is still the night above; what follows is the code that meets it next
+time.
+
+#### F.7.1 F2: `ok: false` is a gap
+
+**The change is four lines and a helper**, in the pool's own `work()`:
+`mind/src/mind/nightly.py:388-412` (`OK_KEY`, `failed_outcome`) and
+`nightly.py:905`, where a `done` run whose outcome carries an explicit
+`ok: False` becomes `failed` before anything else reads the state. Everything
+downstream then follows from machinery that already existed:
+
+| what | before | after |
+|---|---|---|
+| `jobs.last_status` | `success` | **`error`** (`STATUS[FAILED]`, one of A.4's four values — no new value, and the contract's list is unchanged) |
+| `after_guards` | the outcome, whole | the outcome, whole, plus `state: failed` and a `detail` lifted from the outcome's `error` |
+| `digest.gaps` for every dependant | `{}` | `becoming: "failed: GatewayFailed: DeadlineExceeded: …"` |
+| the resume guard | becoming was **done for 2026-09-06 for ever** | `stamped()` is false, so the next window for that date runs it |
+| `/health.nightly` | `state: done` | `state: failed`, with the outcome beside it |
+
+Only an explicit `False` counts. `{"ok": true, "skipped": "no texture and no
+summary"}` is still a success — "I ran, there was nothing to do" is not a
+failure and never was — and a faculty that returns no `ok` key at all (predict,
+loom, reverie, replay, preoccupation, belief) is untouched.
+
+**This is a correction to A.4**, whose rule was "`last_status` reflects the
+*run*, not the *result*". The corrected rule: **every terminal state is
+stamped, and a faculty that ran and reported that it did not do its job is a
+terminal `error`.** A.4's three reasons for a row per (faculty, target date)
+are unaffected.
+
+**What it changes for faculties other than becoming.** Three registered
+faculties can return `ok: false` today, and all three now demote:
+
+| faculty | when | consequence of the change |
+|---|---|---|
+| `becoming` | the comprehension call failed (`becoming.py:934-941`) | the night is retried for that date, and every dependant is told why |
+| `mood_integrate` | the day-offset call failed (`becoming.py:1029`) | retried; it writes nothing on the failing path, so the retry is not a re-application |
+| `briefing` | `status == "unavailable"`, i.e. a fetch or a model failure (`briefing.py:308`) | retried on the next window for that date. `"no news"` — the state this box is in, with no `integrations.env` — is `ok: true` and unaffected |
+
+Tests: `tests/rules/test_nightly.py` gains
+`test_only_an_explicit_ok_false_demotes_a_run` (six cases),
+`test_a_faculty_that_returns_ok_false_is_stamped_error_and_is_a_gap` and
+`test_the_resume_guard_retries_an_ok_false_faculty_on_the_same_date`;
+`tests/rules/test_nightly_week.py` gains the night the ruling asks for —
+`test_a_faculty_that_returns_ok_false_is_a_gap_and_the_next_arming_re_runs_it`:
+a window where becoming returns `ok: false`, its dependant runs and records the
+gap, and the next arming of **the same target date** runs becoming and only
+becoming (the other three are `skipped`, and `engines.seen == {"becoming":
+[target]}`).
+
+#### F.7.2 F3: the comprehension's deadline, sized and streamed
+
+**The deadline.** `mind/src/mind/becoming.py:175-231` (the constants and their
+citations) and `becoming.py:301-353` (`approx_tokens`,
+`comprehend_deadline_s`). The shape is the summariser's, deliberately: task 14
+Part D.10 fixed the same defect on the same box for the same reason (D-D1, "the
+deadline was a constant 30 s and the call is not a constant"), and this call
+runs on the same tier, so the two rates are **cited, not re-measured**:
+
+```
+deadline = floor + input_tokens × s_per_input_token + max_tokens × s_per_output_token
+         = 90 s  + tokens × 0.0006 s              + 1600 × 0.13 s
+```
+
+| term | value | where it comes from |
+|---|---|---|
+| floor | **90 s** | the rules' own s4 number (`MODEL_TIMEOUT_S`), kept as the floor so the sized deadline can only ever be *longer* than the rule, never shorter |
+| per input token | **0.6 ms** | `SUMMARY_S_PER_INPUT_TOKEN`: task 12's ~0.48 ms per uncached prefill token with a 25 % margin |
+| per output token | **0.13 s** | `SUMMARY_S_PER_OUTPUT_TOKEN`: 9.5–10.3 tok/s over four completed summaries — and **≈10.0 tok/s is what vLLM reported on every heartbeat of becoming's own decode** on the night (F.3), so the number is confirmed by the call it is now sizing |
+| clamp | **780 s** = `FACULTY_TIMEOUT_S − 120 s` | the faculty's 900 s cap is a *kill*: if the deadline could reach it, a slow night would be recorded as a killed faculty and F2's outcome record — the point of the fix beside this one — would never be written |
+
+Input tokens are the word-budget estimate (`words / 0.75`, bench/03's
+convention, the same arithmetic `approx_region_tokens` uses), computed from the
+messages that are about to be sent. No `/tokenize` call is made.
+
+**What it would have been on the night.** The corpus of 2026-09-06 is not
+recoverable as a token count (F.12: the ledger row's counts are `null`), but
+the caps bound it: s4.2's day log at 200,000 characters plus yesterday's 8,000
+and the seven small sections is ~45,000 tokens by the word budget, which sizes
+to **≈325 s**. The 34 s of prefill and the 160 s the 1,600-token digest needs
+at 10 tok/s both fit inside that; neither fits inside 90 s.
+
+Every term is a knob — `BRAIN_BECOMING_DEADLINE_FLOOR_S`,
+`BRAIN_BECOMING_S_PER_INPUT_TOKEN`, `BRAIN_BECOMING_S_PER_OUTPUT_TOKEN` — and an
+unparseable one is a warning and the default, never a failed night.
+
+**The stream.** F.3's third finding was that `becoming.comprehend` is a
+`complete_json`, so Part E's machinery reported `past_prefill: false` at
+`age_s 87.7` on a call that had been decoding for fifty seconds: only the
+streaming path can say when a prefill ended. So the comprehension takes a
+streaming path, exactly as `Brain._summary_completion` does for the fold, and
+asks for the same exemption:
+
+```
+becoming.call_json(stream=True)                  mind/becoming.py:357-405
+  -> GatewayProxy.stream_json                    mind/nightly.py:542-576
+     -> {"method": "stream_json", …} over the pipe
+        -> gateway_caller                        brain/scheduler/nightly.py:210-233
+           tags[ambient_exempt] = past_prefill
+           -> ModelGateway.stream_json           brain/gateway/gateway.py:812-833
+              -> stream_turn (sets past_prefill on the first delta)
+```
+
+Four properties are kept deliberately:
+
+1. **The same call.** `_body` now adds `response_format.json_schema` for any
+   request that carries a schema, whichever path it takes, so the streamed
+   comprehension is guided-decoded exactly as the blocking one was
+   (`gateway.py:1034-1043`). `complete_json` is byte-for-byte unchanged.
+2. **The same failure shape.** `stream_json` parses through the same
+   `_parse_json` helper `complete_json` now uses, so `BadJson` and its `raw`
+   attachment are identical on both paths.
+3. **A fallback.** A gateway with no `stream_json` (an older brain, a test's
+   stub) gets `complete_json` and a log line. A night that comprehends without
+   the exemption beats a night that does not comprehend.
+4. **The corpus and the prompt are untouched**, as the ruling requires, and the
+   persona placeholder still rides the system message —
+   `test_the_comprehension_streams_and_carries_the_deadline_it_computed`
+   asserts the messages sent are `comprehend_messages(gather_corpus(...))`
+   verbatim and that `persona_note()` is in them.
+
+The faculty's cap keeps its margin over the deadline, and that is asserted
+rather than assumed: `becoming`'s `timeout_s` is 900 s, the deadline can never
+exceed 780 s, and `test_the_deadline_always_leaves_the_faculty_cap_a_margin`
+holds the pair together.
+
+**Verified end to end**, because the unit tests stop at the RPC boundary:
+`bench/18/partF7/20-stream-json-probe.py` runs the real `ModelGateway` against
+a stub SSE engine on localhost and checks the wire and the exemption.
+`21-stream-json-probe.txt`, **RESULT: PASS**, 15 checks:
+
+| check | result |
+|---|---|
+| the object comes back parsed | PASS |
+| `stream: true`, `stream_options.include_usage` | PASS |
+| `response_format.type = json_schema`, name `digest`, `strict: true`, the schema verbatim | PASS |
+| `priority: 2` and `max_tokens: 1600` forwarded | PASS |
+| one ledger row, `method = stream_turn`, **`ttft_ms` real**, engine token counts kept | PASS |
+| a call tagged `ambient_exempt: past_prefill`, aborted mid-stream after its first delta, **survives and returns the object** | PASS |
+| the same call without the tag is `AmbientAborted` after 0.602 s | PASS |
+| `/health`'s `in_flight` shows `past_prefill: true` while the call is out | PASS |
+
+That last pair is the finding closed: on the night, `past_prefill` was `false`
+for 87.7 s of a 90 s call; on this path it is true from the first delta.
+
+Recorded as a discrepancy against the rules' 90 s in
+`docs/rules/mind-faculties.md` s4 (dated 2026-09-07) and in `REWRITE-PLAN.md`
+6.4. The 90 s is unchanged for the **eight integration prompts** — a digest in,
+400 tokens out — and `test_the_integration_prompts_still_use_the_rules_90_s`
+holds it there.
+
+#### F.7.3 F4: a knob-off job arms at its refractory
+
+**One line, in `_rearm`** (`brain/src/brain/mind_loop/reflective.py:249-286`):
+a faculty whose knob is off re-arms at `max(remaining, refractory)` instead of
+`max(remaining, 1.0)`. The 1 s floor stays for every other refusal — held, or a
+refractory that has just run out — because those are transient and the floor
+exists so a pass refused for a transient reason comes back the instant it can.
+"The knob is off" is not transient: no amount of waiting changes it, and the
+knobs are read from the environment once at construction, so the soonest one
+can differ is a restart, which re-registers the job anyway.
+
+**Why this and not "do not register the job at all".** Both were available and
+this is the smaller change in the scheduler's shape: the job set, the `jobs`
+rows, `/health.mind.reflective`, `ARMED` and `JOB_SPECS` are all unchanged, and
+`register_jobs` keeps its one meaning ("which jobs exist depends on what this
+process was built with"). Not registering would have changed what `/health` and
+the job table report, for the same log saving.
+
+**The measurement.** `bench/18/partF7/10-log-rate.py` counts the scheduler's own
+`job <name>` lines per job over a span of `brain.log` and divides by the span.
+
+*Before*, over the 248.8 minutes from the 05:05:35Z restart to 09:14Z
+(`11-log-rate-before.txt`):
+
+| job | lines | lines/min | bytes |
+|---|---|---|---|
+| `mind_replay` | 14,756 | **59.30** | 1,298,620 |
+| `mind_belief` | 14,307 | **57.49** | 1,259,793 |
+| **both** | 29,063 | **116.79** | 2,558,413 — **76.9 %** of every line the brain wrote in the span |
+| `mind_writeback`, `mind_route`, `mind_rest_beats`, `mind_residents` | 1,493 each | 6.00 each | — |
+
+*After* the fix the same two jobs fire at their refractories — `mind_replay`
+600 s, `mind_belief` 900 s — which is `60/600 + 60/900` = **0.17 lines/min**
+predicted, a factor of ~690. The measured number goes here after Ryan's
+restart:
+
+> **after, measured:** _(to fill: `uv run python bench/18/partF7/10-log-rate.py`
+> once the restarted brain has run for ten minutes or more)_
+
+Tests: `tests/rules/test_mind_loop_reflective.py` gains
+`test_a_knob_off_faculty_re_arms_at_its_refractory_not_at_the_floor` (both
+default-off faculties, fired twice each, and `mind_belief` is the one with no
+model call, so the fix has to be in `_rearm` and not in `_pass` for it to
+cover both) and `test_the_floor_still_holds_for_a_faculty_whose_knob_is_on`.
+
+#### F.7.4 F1: `/health.nightly` reads the run only if it is this date's
+
+It was a one-line read of the right row, so it is fixed:
+`brain/src/brain/scheduler/nightly.py:493-503`. `self.last` is written when a
+window *returns*, so while one runs it holds the previous night's payload;
+`health()` merged those faculties into a block reporting the new target date.
+The block now uses the live run only when `self.last["target_date"]` is the
+date it is reporting, and otherwise falls through to the stamps — which is the
+better answer while a window is in flight, because the stamps are written as
+each faculty lands, so `/health` now shows the running night's own progress
+instead of last night's finished one.
+
+Test: `test_health_does_not_read_a_run_of_another_target_date` in
+`test_nightly_week.py` — a finished night, then the clock a day on: the target
+date moves, the four faculties read `pending` with empty outcomes, and the
+finished night is still reported under `last`, which is the key that is about
+it.
+
+#### F.7.5 Clearing the night of 2026-09-06, and the re-run
+
+F2 changes what future nights stamp; it does not rewrite the row already
+written. `nightly:becoming@2026-09-06` still says `success`, so the resume
+guard would skip it for ever. **The worker did not touch the live store**;
+`bench/18/partF7/clear_stamp.py` prints the rows and deletes them only behind
+`--yes` (without it the store is opened `mode=ro` and nothing can be written).
+
+Three rows, and the reason for exactly three
+(`30-clear-stamp-dry-run.txt` is the dry run against the live store):
+
+| row | its outcome on the night | why it is cleared |
+|---|---|---|
+| `nightly:becoming@2026-09-06` | `{"ok": false, "action": "comprehend", "error": "GatewayFailed: DeadlineExceeded: tier a: deadline of 90.0 s passed (TimeoutError)"}` | the failed comprehension itself |
+| `nightly:mood_integrate@2026-09-06` | `{"ok": true, "skipped": "no texture and no summary"}` | it did nothing, *because* there was no digest; re-running it is not a re-application |
+| `nightly:episodic@2026-09-06` | `{"ok": true, "skipped": "digest has no day_summary"}` | the same shape |
+
+**Not cleared: `people`, `rituals`, `intentions`, `concepts`,
+`self_intentions`.** Each ran its whole pass on the night — people saw two
+people and seeded a curiosity, intentions made the window's other model call
+and left one open — and the rules' reason for the stamp is that "integrations
+are NOT idempotent … interest deltas re-apply, mood re-nudges" (2026-06-11). A
+second run of a faculty that already did its work is a change to the store, not
+a repair. The cost is recorded rather than paid: **for 2026-09-06 those five
+never see a digest**, and their digest-derived work for that day does not
+exist. `clear_stamp.py --all-downstream` clears them too, for whoever decides
+otherwise. `state.mind.becoming` is not touched either: its row carries no
+`date`, so `resume_plan` returns `comprehend` and becoming re-reads the corpus
+(the re-comprehension resets `integrated` to `{}`, so `BECOMING.md` will list
+fewer integrated stamps than it does now).
+
+**What the restart will then do**, simulated against the real arming code on a
+throwaway store carrying the night's fifteen remaining stamps
+(`40-plan-the-rerun.py` → `41-plan-the-rerun.txt`, for a brain coming up at
+02:30 local):
+
+| | |
+|---|---|
+| `nightly_resume` | armed at **+90 s**, target date **2026-09-06**, would run `becoming`, `mood_integrate`, `episodic` and skip the other 15 |
+| `nightly_once` (`BRAIN_NIGHTLY_ONCE_AT`) | fires at the set time, same target date, same three — and finds them stamped if the resume has already done it, in which case it skips all 18 |
+| the cron window | **untouched**: next fire 2026-09-08 01:45 local, exactly as before |
+
+The resume path is what actually runs it, and that is itself a first: F.12
+records "the resume-after-restart path did not run" on the night. The one-shot
+is the backstop for a restart outside the 01:45–04:45 window, where `arm_resume`
+returns `None`.
+
+#### F.7.6 Files
+
+| file | what |
+|---|---|
+| `bench/18/partF7/10-log-rate.py`, `11-log-rate-before.txt` | F4's before measurement: lines/min per job out of `brain.log` |
+| `bench/18/partF7/20-stream-json-probe.py`, `21-stream-json-probe.txt` | F3 end to end: the real gateway, a stub SSE engine, the wire body and the exemption |
+| `bench/18/partF7/clear_stamp.py`, `30-clear-stamp-dry-run.txt` | the stamp clearing, guarded by `--yes`, and its dry run against the live store |
+| `bench/18/partF7/40-plan-the-rerun.py`, `41-plan-the-rerun.txt` | what the restart will arm, run and skip |
+| `bench/18/partF7/00-lint-test.txt` | `make lint` and the one `make test` for this pass |
+
+`make lint` is clean and the suite is **2,648 passed, 1 xfailed, 150 warnings
+in 60.44 s**, run once, alone, at 2026-09-07T09:29Z
+(`bench/18/partF7/00-lint-test.txt`). Two things about that number: the tree it
+ran on carries another session's in-flight task 19 work (`deploy/brain.env
+.example`, and the committed `tests/deploy/test_unit_barriers.py`), so it is not
+2,602 + this pass's tests; and the suite's live-marked cases reach Tier A and
+Tier B, which is what wrote `bench/08/live/20260907T092912Z/` — engine traffic
+at 09:29Z, after the night and after the audit's window, recorded here so the
+next attribution pass does not have to wonder where it came from. This pass's
+own additions are **17 test functions (22 cases)** across the four files named
+above; the four together are 133 tests and all pass.
+
+#### F.7.7 Not verified by this pass
+
+* **Nothing ran against the engines.** The comprehension has not been made on
+  this box with the sized deadline; the ~325 s figure is arithmetic over the
+  corpus caps, not a measurement. The night Ryan's restart runs is that
+  measurement.
+* **F4's after-rate is a prediction until the line above it is filled in.**
+* **The exemption has not been exercised against a real voice turn** on the
+  nightly path — the probe aborts the stream by calling `abort_ambient`
+  directly, which is what a voice turn does, but no one was speaking.
+* **`ModelGateway.stream_json` has no test in `tests/`.** The contract test file
+  for the gateway was not this pass's to edit, so its coverage is the probe
+  under `bench/` and the pool-side tests in `test_nightly.py`. A contract test
+  belongs in the next pass.
+* **The clearing has not been run.** The dry run is recorded; the delete is
+  Ryan's, and the row it removes is the evidence for F.3, which is why it is a
+  script that prints the row before it goes.
+
 ## A rule recorded and withdrawn the same hour: the robot in use (2026-09-07)
 
 **Withdrawn.** Ryan said no quiet rule is needed; tests and his sessions may

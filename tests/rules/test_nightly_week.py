@@ -444,3 +444,98 @@ async def test_health_reads_the_stamps_after_a_restart(store):
     assert health["target_date"] == "2026-09-07"
     assert [f["state"] for f in health["faculties"]] == [DONE] * 4
     assert all(f["outcome"] for f in health["faculties"])
+
+
+# --------------------------------- F2: the night a faculty said `ok: false`
+
+
+def refusing(name: str, inner, *, error: str = "GatewayFailed: DeadlineExceeded"):
+    """A runner whose one faculty *runs* and reports that it did not work.
+
+    This is the night of 2026-09-06 in one line: becoming's comprehension hit
+    its deadline, becoming caught it and returned an outcome rather than
+    raising, and the pool called that a terminal success
+    (`docs/results/18-mind-slice-2.md` F.3, finding F2).
+    """
+
+    def run(f, store, digest, target_date):
+        if f.name == name:
+            return (DONE, {"ok": False, "action": "comprehend", "error": error}, None, 0)
+        return inner(f, store, digest, target_date)
+
+    return run
+
+
+async def test_a_faculty_that_returns_ok_false_is_a_gap_and_the_next_arming_re_runs_it(store):
+    """Finding F2 and the ruling of 2026-09-07: "`ok: false` is a gap, not a
+    success ... and the resume guard retries it on the next window for that
+    target date"."""
+    time = FakeTime(at("2026-09-08 01:44"))
+    scheduler, window, engines = build(
+        store, time, runner=refusing("becoming", inline_runner()))
+    window.attach(scheduler)
+    await scheduler.start(catch_up=False)
+    try:
+        await night(time, window, scheduler)
+    finally:
+        await scheduler.stop()
+
+    target = day("2026-09-07")
+    states = {f["name"]: f for f in window.last["faculties"]}
+    # It ran, it failed at its job, and the other three still finished.
+    assert states["becoming"]["state"] == FAILED
+    assert states["becoming"]["outcome"]["ok"] is False
+    assert [states[n]["state"] for n in ("opinions", "people", "predict")] == [DONE] * 3
+    # Its dependant ran with what exists and was told what was missing (D1) --
+    # which on the night it was not, because the stamp said success.
+    assert states["people"]["outcome"]["gaps"]["becoming"].startswith("failed")
+    assert "DeadlineExceeded" in states["people"]["outcome"]["gaps"]["becoming"]
+    assert stamp_row(store, "becoming", target)["last_status"] == "error"
+    assert stamped(store, "becoming", target) is False
+
+    # The same target date, armed again: only becoming runs, and this time the
+    # call comes back.
+    engines.seen.clear()
+    # The same four faculties, over a runner whose gateway is back.
+    out = NightlyPool(faculties=engines.all(), size=1,
+                      runner=inline_runner()).run(store, target_date=target)
+    states = {f["name"]: f["state"] for f in out["faculties"]}
+    assert states == {"opinions": SKIPPED, "becoming": DONE,
+                      "people": SKIPPED, "predict": SKIPPED}
+    assert engines.seen == {"becoming": [target]}
+    assert stamped(store, "becoming", target) is True
+
+
+# ------------------------- F1: health does not show another date's faculties
+
+
+async def test_health_does_not_read_a_run_of_another_target_date(store):
+    """Task 18 Part F, finding F1.
+
+    `self.last` is written when a window *returns*, so for the 93 s the night
+    of 2026-09-06 was running, `/health.nightly` reported the new target date
+    beside the previous night's eighteen faculties, every outcome stamped
+    `"date": "2026-09-05"`. A.6 says the block "reads the live run when there
+    is one and the stamps otherwise"; the run has to be a run of the date the
+    block is reporting.
+    """
+    time = FakeTime(at("2026-09-08 01:44"))
+    scheduler, window, _ = build(store, time)
+    window.attach(scheduler)
+    await scheduler.start(catch_up=False)
+    try:
+        await night(time, window, scheduler)
+        assert window.health()["target_date"] == "2026-09-07"
+        assert [f["state"] for f in window.health()["faculties"]] == [DONE] * 4
+        # A day on: the next window's date, with `last` still holding the 7th.
+        await time.advance(24 * 3600)
+        health = window.health()
+    finally:
+        await scheduler.stop()
+
+    assert window.last["target_date"] == "2026-09-07"
+    assert health["target_date"] == "2026-09-08"
+    assert [f["state"] for f in health["faculties"]] == ["pending"] * 4
+    assert all(f["outcome"] == {} for f in health["faculties"])
+    # The finished night is still reported, under the key that is about it.
+    assert health["last"]["target_date"] == "2026-09-07"

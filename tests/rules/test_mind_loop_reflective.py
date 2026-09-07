@@ -399,3 +399,47 @@ def test_every_faculty_module_agrees_with_the_job_table():
         reflective.PHASES["preoccupation"]
     )
     assert (belief.REFRACTORY_S, belief.OFFSET_S) == reflective.PHASES["belief"]
+
+
+# ------------------------------------- F4: a knob-off job's re-arm interval
+
+
+async def test_a_knob_off_faculty_re_arms_at_its_refractory_not_at_the_floor(store):
+    """Task 18 Part F, finding F4, and the ruling of 2026-09-07 on it.
+
+    "knob-off jobs do not re-arm at the floor; they arm at their refractory or
+    not at all". A refused pass never stamps, so `remaining` is computed from a
+    stamp that never advances, comes back non-positive, and floors at 1 s --
+    for ever. Measured on the box: `mind_replay` and `mind_belief` wrote 116.8
+    lines a minute between them, 76.9 % of `brain.log`
+    (`bench/18/partF7/11-log-rate-before.txt`).
+
+    Both default-off faculties are checked, and `mind_belief` is the one with
+    no model call at all -- its own `finally` re-arms, so the fix has to be in
+    `_rearm` and not in `_pass` for it to cover both.
+    """
+    for faculty, handler, refractory in (("replay", "run_replay", 600.0),
+                                         ("belief", "run_belief", 900.0)):
+        jobs = build(store, **{faculty: False})
+        jobs._scheduler = FakeScheduler()
+        assert (await getattr(jobs, handler)()) == {"skipped": "knob off"}
+        # Fires again immediately: the stamp did not move, and it still must
+        # not come back in a second.
+        assert (await getattr(jobs, handler)()) == {"skipped": "knob off"}
+        assert jobs._scheduler.armed == [
+            (reflective.JOB_OF[faculty], refractory)] * 2, faculty
+        assert refractory == reflective.PHASES[faculty][0]
+
+
+async def test_the_floor_still_holds_for_a_faculty_whose_knob_is_on(store):
+    """The 1 s floor is not removed: a pass refused for a transient reason
+    (held, or a refractory that has just run out) still comes back at the right
+    instant. Only "the knob is off" -- which no amount of waiting changes --
+    arms at the refractory."""
+    _beats(store)
+    jobs = build(store, loom=True, gateway=StubGateway())
+    jobs._scheduler = FakeScheduler()
+    jobs.mind._hold.hold("speaking")
+    out = await jobs.run_loom()
+    assert out == {"skipped": "held"}
+    assert jobs._scheduler.armed == [("mind_loom", 1.0)]

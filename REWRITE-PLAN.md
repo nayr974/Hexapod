@@ -968,6 +968,28 @@ are the source of truth where they differ from it.
   rituals count an unspoken proposal as an honoured day. Both are fixed in
   the port, not carried.
 
+The first real night on the robot (2026-09-07, `docs/results/18-mind-slice-2.md`
+Part F) corrects two more, both recorded as differences from the rules rather
+than as bugs in them:
+
+- **becoming's 90 s call deadline does not fit this box.** `mind-faculties.md`
+  s4 carries `call_model_json(..., timeout=90)` verbatim, and the night of
+  2026-09-06 measured what it means here: ~34 s of prefill for the corpus s4.2
+  defines, then ~10 tokens/s of decode, so the 90 s bought roughly 560 of the
+  digest's 1,600 tokens and the night has no digest. The corpus and the prompt
+  are unchanged; the **deadline is sized from the input** the way task 14
+  Part D.10 sized the history summariser's (floor + per input token + per
+  output token, every term a knob), and the call moves to the **streaming**
+  path so the yield rule's past-prefill exemption can apply to it -- on a
+  non-streaming call there is no moment at which a prefill can be said to have
+  ended. Finding F3 and the ruling of 2026-09-07.
+- **A nightly faculty that returns `ok: false` is a gap, not a success.** The
+  pool stamped "did this faculty run", so a faculty that ran and failed at its
+  job satisfied the resume guard and put nothing in `digest.gaps` for its
+  dependants. It now stamps `error`, appears in every dependant's gaps, and is
+  retried on the next window for the same target date. Finding F2, and a
+  correction to Part A.4's stamping shape.
+
 ### 6.5 Console (from `brain/reachyd/web2` and four other surfaces)
 
 Keep as the spec: the `web2` SPA's feature list. Overview, live transcript

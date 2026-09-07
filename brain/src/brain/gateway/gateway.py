@@ -807,13 +807,31 @@ class ModelGateway:
         _call, data = await self._post("complete_json", req, body)
         choice = (data.get("choices") or [{}])[0]
         raw = (choice.get("message") or {}).get("content") or ""
-        try:
-            parsed = json.loads(raw)
-        except ValueError as exc:
-            raise BadJson(f"tier {req.tier}: reply is not JSON ({exc})", raw=raw) from exc
-        if not isinstance(parsed, dict):
-            raise BadJson(f"tier {req.tier}: reply is JSON but not an object", raw=raw)
-        return parsed
+        return _parse_json(raw, tier=req.tier)
+
+    async def stream_json(self, req: JsonRequest) -> dict[str, Any]:
+        """`complete_json` over the streaming path; the parsed object back.
+
+        Task 18 Part F.7, finding F3. Same request, same `response_format`,
+        same `BadJson` on text that does not parse -- the deltas are consumed
+        here and only the finished object leaves. What the stream buys is the
+        one thing a non-streaming call cannot give: the engine's first token,
+        which is where `stream_turn` sets `past_prefill` on the ambient handle.
+        A call that has asked for the past-prefill exemption
+        (`tags[AMBIENT_EXEMPT_TAG] = EXEMPT_PAST_PREFILL`) is left alone by
+        `abort_ambient` from that moment on, which is the whole reason
+        `Brain._summary_completion` streams the fold.
+
+        The night of 2026-09-06 is why this exists on the JSON path too:
+        becoming's 90 s `complete_json` reported `past_prefill: false` at
+        `age_s 87.7` after fifty seconds of decode, because on that path there
+        is no such moment to observe (`docs/results/18-mind-slice-2.md` F.3).
+        """
+        parts: list[str] = []
+        async for delta in self.stream_turn(req):
+            if getattr(delta, "kind", "") == "text":
+                parts.append(delta.text or "")
+        return _parse_json("".join(parts), tier=req.tier)
 
     # ---- the embed path (in process, not an engine call) ----------------
 
@@ -970,6 +988,18 @@ def _timeout(cfg: TierConfig, deadline_s: float | None) -> httpx.Timeout:
     return httpx.Timeout(deadline_s, connect=cfg.connect_timeout_s)
 
 
+def _parse_json(raw: str, *, tier: str) -> dict[str, Any]:
+    """The one place a schema'd reply becomes an object. `complete_json` and
+    `stream_json` differ in how the text arrives, never in what it must be."""
+    try:
+        parsed = json.loads(raw)
+    except ValueError as exc:
+        raise BadJson(f"tier {tier}: reply is not JSON ({exc})", raw=raw) from exc
+    if not isinstance(parsed, dict):
+        raise BadJson(f"tier {tier}: reply is JSON but not an object", raw=raw)
+    return parsed
+
+
 def _body(cfg: TierConfig, req: Any, *, stream: bool) -> dict[str, Any]:
     """The request body. Invariant 1: `messages` is passed through as given.
 
@@ -1001,6 +1031,16 @@ def _body(cfg: TierConfig, req: Any, *, stream: bool) -> dict[str, Any]:
         body["add_generation_prompt"] = False
     if getattr(req, "tools", None):
         body["tools"] = list(req.tools)
+    if getattr(req, "schema", None):
+        # A `JsonRequest`, whichever path it takes. `complete_json` sets this
+        # itself after calling here (unchanged); `stream_json` has nowhere else
+        # to put it, and the two must send the identical body or the streamed
+        # comprehension is not the call the non-streamed one was.
+        body["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": getattr(req, "schema_name", "response"),
+                            "schema": dict(req.schema), "strict": True},
+        }
     if stream:
         body["stream"] = True
         body["stream_options"] = {"include_usage": True}

@@ -164,10 +164,66 @@ CHRONIC_FLOOR = 0.45
 TURN_ROWS = 4_000
 
 #: s4, "Model: `call_model_json(...timeout=90)` for comprehend and each
-#: integration prompt" (`becoming.py:51-52,277`).
+#: integration prompt" (`becoming.py:51-52,277`). Still the deadline for the
+#: eight *integration* prompts, whose inputs are the digest and whose outputs
+#: are 400 tokens. The comprehension no longer uses it: see
+#: `comprehend_deadline_s` below and task 18 Part F.7, finding F3.
 MODEL_TIMEOUT_S = 90.0
 COMPREHEND_MAX_TOKENS = 1600
 INTEGRATE_MAX_TOKENS = 400
+
+# --- the comprehension's deadline, sized from its own corpus (F3) ----------
+#
+# The night of 2026-09-06 measured what 90 s means on this box: `becoming
+# .comprehend` spent ~34 s on prefill and was still decoding the digest at
+# ~10 tokens/s when the deadline passed, so the whole 90 s bought roughly 560
+# of the 1,600 tokens the digest is allowed
+# (`docs/results/18-mind-slice-2.md` F.3, F.10 finding F3). The corpus is not
+# shrunk and the prompt is not touched -- the planning session's ruling of
+# 2026-09-07 forbids both -- so what changes is the deadline: **a floor plus an
+# allowance per input token plus an allowance per output token**, exactly the
+# shape task 14 Part D.10 gave the history summariser after the same defect
+# (`brain/context/history.py`, `summary_deadline_s`, defect D-D1).
+#
+# The two rates are that function's, cited rather than re-measured, because
+# they are measurements of this box's Tier A and this call runs on the same
+# tier:
+#
+#   * input 0.0006 s/token -- task 12's ~0.48 ms per uncached prefill token
+#     with a 25 % margin (`SUMMARY_S_PER_INPUT_TOKEN`);
+#   * output 0.13 s/token -- the 9.5-10.3 tok/s measured across four completed
+#     summaries, and the ~10.0 tok/s vLLM reported through becoming's own
+#     decode on the night (`SUMMARY_S_PER_OUTPUT_TOKEN`).
+#
+# The floor is the rules' own 90 s rather than the summariser's 30 s: it is the
+# number s4 records, and keeping it as the floor means the deadline can only
+# ever be *longer* than the rule, never shorter.
+#
+# Each is a knob: `BRAIN_BECOMING_DEADLINE_FLOOR_S`,
+# `BRAIN_BECOMING_S_PER_INPUT_TOKEN`, `BRAIN_BECOMING_S_PER_OUTPUT_TOKEN`.
+COMPREHEND_FLOOR_S = MODEL_TIMEOUT_S
+COMPREHEND_S_PER_INPUT_TOKEN = 0.0006
+COMPREHEND_S_PER_OUTPUT_TOKEN = 0.13
+
+#: The margin the faculty's own wall cap keeps over the call's deadline. The
+#: cap is a *kill* (`FACULTY_TIMEOUT_S`, 900 s) and the deadline is a give-up:
+#: if the deadline could reach the cap, a slow night would be recorded as a
+#: killed faculty instead of a failed call, and the outcome record -- the whole
+#: point of F2 -- would never be written. So the sized deadline is clamped to
+#: `FACULTY_TIMEOUT_S - COMPREHEND_CAP_MARGIN_S`, and a test asserts it.
+COMPREHEND_CAP_MARGIN_S = 120.0
+
+#: bench/03's convention, the same ratio `brain/context/blocks.py` budgets by
+#: (`WORDS_PER_TOKEN = 0.75`): tokens ~ words / 0.75. Repeated rather than
+#: imported because `mind` depends on no part of `brain`.
+WORDS_PER_TOKEN = 0.75
+
+#: The knobs' names, in one place so the test and the docstring agree.
+DEADLINE_ENV = (
+    ("BRAIN_BECOMING_DEADLINE_FLOOR_S", "floor"),
+    ("BRAIN_BECOMING_S_PER_INPUT_TOKEN", "per_input_token"),
+    ("BRAIN_BECOMING_S_PER_OUTPUT_TOKEN", "per_output_token"),
+)
 
 #: s4.4, `becoming.py:307-322`: the per-child cap, which the pool makes the
 #: per-faculty timeout. "launchd won't start a second copy while one is still
@@ -242,6 +298,62 @@ def on_day(value: Any, target_date: _date, *, tz: str = DEFAULT_TZ) -> bool:
 # ------------------------------------------------------------ model calls
 
 
+def approx_tokens(text: str) -> int:
+    """Tokens by word budget, bench/03's convention. No tokenizer, no call.
+
+    The same arithmetic the summariser sizes its deadline with
+    (`brain/context/history.approx_region_tokens`), so a prompt budgeted here
+    and one budgeted there mean the same thing. The real count comes back on
+    the gateway's `usage`, which is where the model gets checked.
+    """
+    return int(round(len(str(text or "").split()) / WORDS_PER_TOKEN))
+
+
+def comprehend_deadline_s(
+    messages: Sequence[Mapping[str, Any]] | str,
+    max_tokens: int = COMPREHEND_MAX_TOKENS,
+    *,
+    floor: float | None = None,
+    per_input_token: float | None = None,
+    per_output_token: float | None = None,
+    cap_s: float = FACULTY_TIMEOUT_S - COMPREHEND_CAP_MARGIN_S,
+) -> float:
+    """The comprehension's deadline, sized from the corpus it is sending.
+
+    Finding F3, and the ruling on it: "size becoming's deadline from its input
+    the way the summariser's is". `floor + input_tokens x per_input_token +
+    max_tokens x per_output_token`, clamped to `cap_s` so the faculty's own
+    900 s wall cap is never the thing that ends the call.
+
+    On the night that produced the finding this returns ~90 + 42 + 208 s for a
+    corpus of ~70,000 tokens against the 1,600-token digest -- against a 90 s
+    constant that bought about 560 of those tokens. Every term is a knob
+    (`DEADLINE_ENV`) and every default is a measurement (see the constants).
+    """
+    import os
+
+    values = {"floor": floor, "per_input_token": per_input_token,
+              "per_output_token": per_output_token}
+    defaults = {"floor": COMPREHEND_FLOOR_S,
+                "per_input_token": COMPREHEND_S_PER_INPUT_TOKEN,
+                "per_output_token": COMPREHEND_S_PER_OUTPUT_TOKEN}
+    for env_name, key in DEADLINE_ENV:
+        if values[key] is None:
+            raw = os.environ.get(env_name)
+            try:
+                values[key] = float(raw) if raw not in (None, "") else defaults[key]
+            except (TypeError, ValueError):
+                log.warning("becoming: %s=%r is not a number; using %s",
+                            env_name, raw, defaults[key])
+                values[key] = defaults[key]
+    text = messages if isinstance(messages, str) else "\n".join(
+        str(m.get("content") or "") for m in messages)
+    sized = (max(0.0, float(values["floor"] or 0.0))
+             + approx_tokens(text) * max(0.0, float(values["per_input_token"] or 0.0))
+             + max(0, int(max_tokens)) * max(0.0, float(values["per_output_token"] or 0.0)))
+    return round(min(sized, float(cap_s)), 1)
+
+
 def call_json(
     ctx: Any,
     messages: Sequence[Mapping[str, Any]],
@@ -251,6 +363,7 @@ def call_json(
     deadline_s: float = MODEL_TIMEOUT_S,
     max_tokens: int | None = None,
     consumer: str = "becoming",
+    stream: bool = False,
 ) -> tuple[dict[str, Any] | None, str]:
     """One nightly model call. Returns `(payload, why)`; never raises.
 
@@ -258,12 +371,23 @@ def call_json(
     faculty puts in its outcome: "no gateway", "held", or the error. The tier
     and the priority are the pool's, not this call's -- a faculty cannot
     promote itself out of the yield rule (`mind/nightly.py`, `_serve`).
+
+    `stream=True` asks for the **streamed** JSON path (F3). It is the same
+    request with the same schema; what it buys is the first delta, which is
+    where the gateway flags a call past its prefill -- and a call past its
+    prefill that asked for the exemption is not aborted when the robot starts
+    speaking (task 18 Part E, `EXEMPT_PAST_PREFILL`). On a non-streaming
+    `complete_json` there is no such moment: F.3 watched the night's own
+    90 s call report `past_prefill: false` at `age_s 87.7` after 50 s of
+    decode. A gateway handle without `stream_json` (an older brain, a test's
+    stub) falls back to `complete_json` rather than failing the night.
     """
     gateway = getattr(ctx, "gateway", None)
     if gateway is None:
         return None, "no gateway: mechanical only"
+    method = getattr(gateway, "stream_json", None) if stream else None
     try:
-        reply = gateway.complete_json(
+        reply = (method or gateway.complete_json)(
             list(messages),
             dict(schema),
             schema_name=schema_name,
@@ -793,22 +917,28 @@ def nightly(store: StoreLike, digest: Any, target_date: _date) -> dict[str, Any]
         return {"ok": True, "action": "thin day", "why": "the corpus is empty",
                 "date": target_date.isoformat()}
 
+    messages = comprehend_messages(sections, target_date, persona)
+    # F3: sized from this corpus, not the rules' 90 s constant, and streamed so
+    # the first delta marks the call past its prefill.
+    deadline = comprehend_deadline_s(messages, COMPREHEND_MAX_TOKENS)
     payload, why = call_json(
         digest,
-        comprehend_messages(sections, target_date, persona),
+        messages,
         DIGEST_SCHEMA,
         schema_name="digest",
-        deadline_s=MODEL_TIMEOUT_S,
+        deadline_s=deadline,
         max_tokens=COMPREHEND_MAX_TOKENS,
         consumer="becoming.comprehend",
+        stream=True,
     )
     if payload is None:
         # s4.4: "Comprehension failure: no digest written, exit 1, nothing
         # integrated." The pool reads `ok: False` and every dependant records
         # the gap rather than skipping the night (D1).
-        ledger(store, "comprehend_failed", {"date": target_date.isoformat(), "why": why})
+        ledger(store, "comprehend_failed", {"date": target_date.isoformat(), "why": why,
+                                            "deadline_s": deadline})
         return {"ok": False, "action": "comprehend", "error": why,
-                "date": target_date.isoformat()}
+                "deadline_s": deadline, "date": target_date.isoformat()}
 
     built = Digest.coerce(payload, date=target_date.isoformat(), generated_at=now,
                           persona=persona)
@@ -828,6 +958,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date) -> dict[str, Any]
         "ok": True,
         "action": "comprehend",
         "date": target_date.isoformat(),
+        "deadline_s": deadline,
         "persona": persona,
         "fields": {k: _size(built.get(k)) for k in SCHEMA_KEYS},
         "gaps": gaps,
@@ -1246,7 +1377,15 @@ __all__ = [
     "FACULTY_TIMEOUT_S",
     "IMPLEMENTED",
     "LIVE_SYSTEMS",
+    "COMPREHEND_CAP_MARGIN_S",
+    "COMPREHEND_FLOOR_S",
+    "COMPREHEND_MAX_TOKENS",
+    "COMPREHEND_S_PER_INPUT_TOKEN",
+    "COMPREHEND_S_PER_OUTPUT_TOKEN",
+    "DEADLINE_ENV",
     "MODEL_TIMEOUT_S",
+    "approx_tokens",
+    "comprehend_deadline_s",
     "RUN_ORDER",
     "STATE",
     "call_json",

@@ -29,6 +29,7 @@ from brain.store import Store
 from mind.nightly import (
     DONE,
     FAILED,
+    OK_KEY,
     SKIPPED,
     TIMEOUT,
     TIMEOUT_EXIT_CODE,
@@ -37,6 +38,7 @@ from mind.nightly import (
     FacultyRun,
     NightlyPool,
     cron_at,
+    failed_outcome,
     inline_runner,
     missing_for,
     parse_window,
@@ -594,3 +596,209 @@ def test_every_faculty_timeout_is_the_rules_number():
     }
     # Nothing may exceed s1's 1800 s, the window's own ceiling.
     assert max(f.timeout_s for f in live) <= 1800.0
+
+
+# ------------------------------------------ F2: `ok: false` is a gap, not a success
+#
+# Task 18 Part F, finding F2, and the planning session's ruling of 2026-09-07,
+# verbatim: "`ok: false` is a gap, not a success. The stamp records the
+# outcome, downstream faculties see it in `digest.gaps`, and the resume guard
+# retries it on the next window for that target date. Record it as a
+# correction to A.4's stamping shape."
+#
+# What it cost on the night of 2026-09-06: becoming's comprehension failed at
+# its deadline, becoming returned `{"ok": False, ...}`, the pool stamped
+# `success`, and `digest.gaps` was empty for all seven faculties downstream of
+# it -- the three that noticed said so in their own outcomes instead, and the
+# resume guard would have called becoming done for that date for ever.
+
+
+@pytest.mark.parametrize(
+    ("outcome", "expected"),
+    [
+        ({"ok": False, "error": "the tier went away"}, FAILED),
+        ({"ok": True, "skipped": "no texture and no summary"}, DONE),
+        ({"ok": True}, DONE),
+        ({"scored": 0}, DONE),          # no `ok` key at all: unchanged
+        ({"ok": 0}, DONE),              # only an explicit False counts
+        (None, DONE),
+    ],
+)
+def test_only_an_explicit_ok_false_demotes_a_run(outcome, expected):
+    assert failed_outcome(DONE, outcome) == expected
+    # A state that was never `done` is never touched by this rule.
+    assert failed_outcome(TIMEOUT, outcome) == TIMEOUT
+    assert failed_outcome(SKIPPED, outcome) == SKIPPED
+    assert OK_KEY == "ok"
+
+
+def test_a_faculty_that_returns_ok_false_is_stamped_error_and_is_a_gap(store):
+    """F2's whole shape in one window: the stamp, the gap, the resume.
+
+    `becoming` runs, its model call fails, and it returns an outcome saying so
+    rather than raising -- which is what a faculty is supposed to do (D1: the
+    window is worth more than one faculty's call). Before this fix that was a
+    terminal success.
+    """
+    target = day("2026-09-07")
+    becoming = Recorder("becoming", outcome={
+        "ok": False, "action": "comprehend", "error": "GatewayFailed: DeadlineExceeded"})
+    people = Recorder("people")
+    p = pool(faculties=[
+        faculty("becoming", becoming, order=30),
+        faculty("people", people, order=50, deps=("becoming",)),
+    ])
+    out = p.run(store, target_date=target)
+
+    states = {f["name"]: f for f in out["faculties"]}
+    assert states["becoming"]["state"] == FAILED
+    assert states["becoming"]["outcome"]["ok"] is False       # the outcome is kept whole
+    assert "DeadlineExceeded" in states["becoming"]["detail"]
+
+    # The stamp records the outcome, and it is not a success.
+    row = stamp_row(store, "becoming", target)
+    assert row["last_status"] == "error"
+    assert row["after_guards"]["outcome"]["error"].endswith("DeadlineExceeded")
+    assert row["after_guards"]["state"] == FAILED
+    assert stamped(store, "becoming", target) is False
+
+    # The dependant ran (D1) and saw the gap -- which on the night it did not.
+    assert states["people"]["state"] == DONE
+    assert states["people"]["outcome"]["gaps"]["becoming"].startswith("failed")
+    assert people.seen[0][1].gaps["becoming"].startswith("failed")
+
+
+def test_the_resume_guard_retries_an_ok_false_faculty_on_the_same_date(store):
+    """"the resume guard retries it on the next window for that target date"."""
+    target = day("2026-09-07")
+    outcomes = [{"ok": False, "error": "tier a is down"}, {"ok": True, "action": "comprehend"}]
+
+    class Flaky:
+        def __init__(self) -> None:
+            self.runs = 0
+
+        def __call__(self, store, digest, target_date):
+            self.runs += 1
+            return outcomes[min(self.runs - 1, len(outcomes) - 1)]
+
+    becoming, people = Flaky(), Recorder("people")
+    specs = [faculty("becoming", becoming, order=30),
+             faculty("people", people, order=50, deps=("becoming",))]
+
+    pool(faculties=specs).run(store, target_date=target)
+    assert becoming.runs == 1 and len(people.seen) == 1
+    assert stamp_row(store, "becoming", target)["last_status"] == "error"
+    assert missing_for(store, target, specs) == ["becoming"]
+
+    # The same date, armed again: becoming runs, and it is the only one that
+    # does -- `people` finished for this date and its integrations are not
+    # idempotent ("interest deltas re-apply, mood re-nudges", 2026-06-11).
+    out = pool(faculties=specs).run(store, target_date=target)
+    states = {f["name"]: f["state"] for f in out["faculties"]}
+    assert becoming.runs == 2 and len(people.seen) == 1
+    assert states == {"becoming": DONE, "people": SKIPPED}
+    assert stamped(store, "becoming", target) is True
+    assert missing_for(store, target, specs) == []
+
+
+# --------------------------------------- F3: the pool's RPC, on the streamed path
+
+
+class _RecordingGateway:
+    """A brain-side gateway with one or both JSON paths."""
+
+    def __init__(self, *, streaming: bool = True) -> None:
+        self.seen: list[tuple[str, Any]] = []
+        if not streaming:
+            # An older brain: the attribute is simply not there, which is what
+            # `gateway_caller` looks for.
+            self.stream_json = None
+
+    async def stream_json(self, req):
+        self.seen.append(("stream_json", req))
+        return {"day_summary": "the day of the streamed call"}
+
+    async def complete_json(self, req):
+        self.seen.append(("complete_json", req))
+        return {"day_summary": "the day of the blocking call"}
+
+
+def _through_the_rpc(gateway, request: dict) -> tuple[dict, Any]:
+    """Run one pool request through the real `gateway_caller`, off a loop."""
+    import asyncio
+    import threading
+
+    from brain.scheduler.nightly import gateway_caller
+
+    loop = asyncio.new_event_loop()
+    thread = threading.Thread(target=loop.run_forever, daemon=True)
+    thread.start()
+    try:
+        return gateway_caller(gateway, loop)(dict(request)), gateway.seen[-1]
+    finally:
+        loop.call_soon_threadsafe(loop.stop)
+        thread.join(timeout=5)
+
+
+def test_a_streamed_json_call_goes_out_streamed_and_asks_for_the_exemption():
+    """[F3] "stream it so the exempt-past-prefill rule applies".
+
+    The tag is the same one `Brain._summary_completion` sets on the backstop
+    fold (task 18 Part E): abort me freely while I am prefilling, leave me
+    alone once my first token is out. Only a streaming call can ever earn it,
+    which is why this path exists at all.
+    """
+    from brain.gateway import AMBIENT_EXEMPT_TAG, EXEMPT_PAST_PREFILL
+
+    gateway = _RecordingGateway()
+    out, (method, req) = _through_the_rpc(gateway, {
+        "method": "stream_json", "tier": "a", "priority": 2, "deadline_s": 298.6,
+        "messages": [{"role": "user", "content": "the day"}],
+        "schema": {"type": "object"}, "schema_name": "digest",
+        "max_tokens": 1600, "consumer": "becoming.comprehend",
+    })
+    assert method == "stream_json"
+    assert out == {"day_summary": "the day of the streamed call"}
+    assert (req.tier, req.priority, req.deadline_s) == ("a", 2, 298.6)
+    assert req.schema_name == "digest" and req.max_tokens == 1600
+    assert req.tags[AMBIENT_EXEMPT_TAG] == EXEMPT_PAST_PREFILL
+    assert req.tags["consumer"] == "becoming.comprehend"
+    assert req.tags["component"] == "nightly"
+
+
+def test_a_gateway_with_no_streaming_json_path_falls_back():
+    """[F3] a night that comprehends without the exemption beats a night that
+    does not comprehend."""
+    gateway = _RecordingGateway(streaming=False)
+    out, (method, req) = _through_the_rpc(gateway, {
+        "method": "stream_json", "tier": "a", "priority": 2, "deadline_s": 90.0,
+        "messages": [{"role": "user", "content": "the day"}],
+        "schema": {"type": "object"}, "schema_name": "digest",
+        "consumer": "becoming.comprehend",
+    })
+    assert method == "complete_json"
+    assert out == {"day_summary": "the day of the blocking call"}
+    assert "ambient_exempt" not in req.tags
+
+
+def test_the_proxy_offers_both_json_paths_with_one_signature():
+    """The faculty's side: `GatewayProxy.stream_json` is `complete_json` with
+    one word changed, so `becoming.call_json(stream=True)` is the only place
+    that has to know which one it wants."""
+    from mind.nightly import GatewayProxy
+
+    sent: list[dict] = []
+
+    def send(req: dict) -> dict:
+        sent.append(dict(req))
+        return {"ok": True, "value": {"day_summary": "x"}}
+
+    proxy = GatewayProxy(send, "a", 2)
+    args = ([{"role": "user", "content": "?"}], {"type": "object"})
+    kwargs = {"schema_name": "digest", "max_tokens": 1600, "deadline_s": 298.6,
+              "consumer": "becoming.comprehend"}
+    assert proxy.stream_json(*args, **kwargs) == proxy.complete_json(*args, **kwargs)
+    assert [r["method"] for r in sent] == ["stream_json", "complete_json"]
+    assert sent[0] == {**sent[1], "method": "stream_json"}
+    # Tier and priority are still the pool's on both paths.
+    assert all((r["tier"], r["priority"]) == ("a", 2) for r in sent)

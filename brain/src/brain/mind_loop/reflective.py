@@ -252,8 +252,26 @@ class ReflectiveJobs:
         An armed job leaves `Scheduler._next` when it fires, so a handler that
         returns without re-arming stops the faculty for the life of the
         process. The delay is the time to the *next* due moment, so a pass
-        that was refused (knob off, refractory not up, held) comes back at the
-        right instant rather than one full refractory later.
+        that was refused (refractory not up, held) comes back at the right
+        instant rather than one full refractory later.
+
+        **A faculty whose knob is off re-arms at its refractory, not at the
+        1 s floor** (task 18 Part F, finding F4, and the ruling of 2026-09-07:
+        "knob-off jobs do not re-arm at the floor; they arm at their refractory
+        or not at all"). The floor exists so a pass refused for a *transient*
+        reason comes back the instant it can; a knob-off pass never stamps, so
+        `remaining` is computed from a stamp that never advances, is always
+        non-positive, and floors at 1 s -- for ever. Measured on this box:
+        `mind_replay` and `mind_belief` wrote **116.8 lines a minute** between
+        them, 76.9 % of everything `brain.log` held since the restart
+        (`bench/18/partF7/11-log-rate-before.txt`). The refractory is the
+        right interval because it is the soonest a knob that changed could
+        matter, and a knob only changes on a restart, which re-registers the
+        job anyway.
+
+        The job is still registered and still fires: `/health.mind.reflective`,
+        the `jobs` table and the scheduler's shape are unchanged, which is why
+        this is the fix rather than "do not register the job at all".
         """
         if self._scheduler is None:
             return
@@ -262,6 +280,8 @@ class ReflectiveJobs:
         _due, remaining = mind_residents.due(
             state, faculty, self.now(), refractory_s=refractory, offset_s=offset
         )
+        if not self.config.enabled.get(faculty, True):
+            remaining = max(remaining, float(refractory))
         with contextlib.suppress(Exception):
             self._scheduler.schedule_in(JOB_OF[faculty], max(remaining, 1.0))
 

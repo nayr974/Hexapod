@@ -136,6 +136,17 @@ Runs: job `becoming` 03:15 coalesce, `run --yesterday`, after opinions and daily
 (`jobs.yaml:100-105`). Model: `call_model_json("anthropic/claude-sonnet-4-6", timeout=90)` for
 comprehend and each integration prompt (`becoming.py:51-52,277`), overridden to the one-shot tier.
 
+**Discrepancy, measured on gx10-1 2026-09-07 (task 18 Part F.7, finding F3).** The 90 s carried
+verbatim as `mind/becoming.py:MODEL_TIMEOUT_S` is smaller than this box's own corpus costs: the
+night of 2026-09-06 spent **~34 s of prefill** and was still decoding at **~10 tokens/s** when the
+deadline passed, so 90 s buys about 560 of the digest's 1,600 allowed tokens and the night wrote no
+digest (`docs/results/18-mind-slice-2.md` F.3). The number is a call deadline on a hosted Sonnet
+with a small corpus, not a rule about this hardware. The port now **sizes the comprehension's
+deadline from its own input** -- floor 90 s + 0.6 ms per input token + 0.13 s per output token,
+clamped 120 s below the faculty's 900 s wall cap -- and streams the call so the past-prefill
+exemption can apply (`comprehend_deadline_s`, ruling of 2026-09-07). The 90 s stands unchanged for
+the eight **integration** prompts, and remains the floor the comprehension is sized from.
+
 ### 4.1 Target day
 
 | Rule or constant | Value | Source | Reason (date) | Port note |

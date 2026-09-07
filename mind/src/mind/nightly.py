@@ -382,6 +382,34 @@ class FacultyRun:
 #: satisfies the resume guard; the rest are the gap the next night sees.
 STATUS = {DONE: "success", FAILED: "error", TIMEOUT: "timeout", SKIPPED: "skipped"}
 
+#: The key a faculty says "I ran and did not do my job" with. Task 18 Part F,
+#: finding F2, and the planning session's ruling of 2026-09-07 on it, verbatim:
+#: "`ok: false` is a gap, not a success. The stamp records the outcome,
+#: downstream faculties see it in `digest.gaps`, and the resume guard retries
+#: it on the next window for that target date."
+#:
+#: This is a **correction to A.4's stamping shape**: `last_status` was "the
+#: run, not the result", so becoming's failed comprehension on the night of
+#: 2026-09-06 was stamped `success`, `digest.gaps` was empty for all seven
+#: faculties downstream of it, and the resume guard would have skipped it for
+#: ever. A faculty that returns `{"ok": False, ...}` is now `failed`: the
+#: outcome still rides `after_guards` whole, `last_status` is `error`, and
+#: `_gaps` gives every dependant the line D1 asks for.
+OK_KEY = "ok"
+
+
+def failed_outcome(state: str, outcome: Mapping[str, Any] | None) -> str:
+    """`done` becomes `failed` when the outcome says `ok: false` (F2).
+
+    Only an explicit `False` counts. A faculty that returns no `ok` key at all
+    (predict, loom, the reflective nightlies) is unchanged, and so is one that
+    returns `ok: True` with a `skipped` reason -- "I ran, there was nothing to
+    do" is a success and always was.
+    """
+    if state != DONE or not isinstance(outcome, Mapping):
+        return state
+    return FAILED if outcome.get(OK_KEY) is False else state
+
 
 def stamp_name(faculty: str, day: date) -> str:
     """The `jobs.key` of one faculty's completion on one target date."""
@@ -503,6 +531,42 @@ class GatewayProxy:
     ) -> dict[str, Any]:
         return self._call({
             "method": "complete_json",
+            "messages": [dict(m) for m in messages],
+            "schema": dict(schema),
+            "schema_name": schema_name,
+            "max_tokens": max_tokens,
+            "deadline_s": deadline_s,
+            "consumer": consumer,
+        })
+
+    def stream_json(
+        self,
+        messages: Sequence[Mapping[str, Any]],
+        schema: Mapping[str, Any],
+        *,
+        schema_name: str = "response",
+        max_tokens: int | None = None,
+        deadline_s: float | None = None,
+        consumer: str = "nightly",
+    ) -> dict[str, Any]:
+        """`complete_json`, streamed. Same request, same schema, same reply.
+
+        Task 18 Part F.7, finding F3. The only difference a faculty can see is
+        that nothing comes back until the object is parsed -- the deltas are
+        consumed in the parent, which is where the gateway lives. What the
+        stream buys is the parent's: the first delta flags the call **past its
+        prefill**, and a call past its prefill that asked for the
+        `past_prefill` exemption is not aborted when someone starts speaking
+        (Part E). A `complete_json` has no such moment, so a 90 s call that had
+        been decoding for 50 s still reported `past_prefill: false` on the
+        night of 2026-09-06 (F.3).
+
+        The pool's parent falls back to `complete_json` if its gateway has no
+        streaming JSON path, so a faculty that asks for this always gets an
+        answer of the same shape.
+        """
+        return self._call({
+            "method": "stream_json",
             "messages": [dict(m) for m in messages],
             "schema": dict(schema),
             "schema_name": schema_name,
@@ -838,7 +902,8 @@ class NightlyPool:
             with lock:
                 run.ms = (time.monotonic() - t0) * 1000.0
                 run.ended = now()
-                run.state, run.exit_code = state, code
+                run.state, run.exit_code = failed_outcome(state, outcome), code
+                state = run.state
                 run.outcome = dict(outcome or {})
                 if ctx_snapshot.gaps:
                     run.outcome = {**run.outcome, "gaps": dict(ctx_snapshot.gaps)}
@@ -941,6 +1006,8 @@ __all__ = [
     "GatewayHeld",
     "GatewayProxy",
     "NightlyPool",
+    "OK_KEY",
+    "failed_outcome",
     "inline_runner",
     "PENDING",
     "RUNNING",

@@ -201,13 +201,36 @@ def gateway_caller(
     ambient registry and the gateway ledger, with the faculty's tier and
     priority on it.
     """
-    from ..gateway import CompletionRequest, JsonRequest
+    from ..gateway import AMBIENT_EXEMPT_TAG, EXEMPT_PAST_PREFILL, CompletionRequest, JsonRequest
 
     async def issue(req: Mapping[str, Any]) -> dict[str, Any]:
         tier = str(req.get("tier") or "a")
         priority = int(req.get("priority", NIGHTLY_PRIORITY))
         tags = {"consumer": str(req.get("consumer") or "nightly"), "component": "nightly"}
-        if req.get("method") == "complete_json":
+        if req.get("method") == "stream_json":
+            # Task 18 Part F.7, F3. The streamed JSON path: the same request
+            # with the same schema, read as deltas so the gateway can say when
+            # the prefill ended -- and, having said it, leave the call alone
+            # when a voice turn takes the tier back (Part E's exemption, the
+            # same tag `Brain._summary_completion` sets on the fold).
+            #
+            # A gateway too old to have `stream_json` gets the non-streaming
+            # call instead: a night that comprehends without the exemption is
+            # better than a night that does not comprehend.
+            stream = getattr(gateway, "stream_json", None)
+            if stream is not None:
+                out = await stream(JsonRequest(
+                    tier=tier, priority=priority, deadline_s=req.get("deadline_s"),
+                    tags={**tags, AMBIENT_EXEMPT_TAG: EXEMPT_PAST_PREFILL},
+                    messages=list(req.get("messages") or []),
+                    schema=dict(req.get("schema") or {}),
+                    schema_name=str(req.get("schema_name") or "response"),
+                    max_tokens=req.get("max_tokens"),
+                ))
+                return dict(out)
+            log.info("nightly: this gateway has no stream_json; %s falls back to "
+                     "complete_json (no past-prefill exemption)", tags["consumer"])
+        if req.get("method") in ("complete_json", "stream_json"):
             out = await gateway.complete_json(JsonRequest(
                 tier=tier, priority=priority, deadline_s=req.get("deadline_s"), tags=tags,
                 messages=list(req.get("messages") or []),
@@ -468,7 +491,16 @@ class NightlyWindow:
         day = self.target_date(at=now) if scheduler is not None else target_date_for(now)
         names = [f.name for f in self.pool.faculties()]
         rows = stamps_for(self.store, day, names)
-        live = {f["name"]: f for f in (self.last.get("faculties") or [])}
+        # Task 18 Part F, finding F1: only if it is a run of THIS target date.
+        # `self.last` is written when the window returns, so for the 93 s the
+        # night of 2026-09-06 was running the block showed the new date beside
+        # the previous night's eighteen faculties, every one of them stamped
+        # `"date": "2026-09-05"`. The stamps are per (faculty, target date) and
+        # are written as each faculty lands, so falling through to them is also
+        # the more live answer: a window in flight reports the faculties that
+        # have finished it.
+        same_day = str(self.last.get("target_date") or "") == day.isoformat()
+        live = {f["name"]: f for f in (self.last.get("faculties") or [])} if same_day else {}
         faculties = []
         for name in names:
             if name in live:

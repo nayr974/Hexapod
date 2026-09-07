@@ -635,3 +635,166 @@ def test_a_broken_mind_view_costs_its_own_file_and_no_other(store, tmp_path, mon
     assert "STORY.md" not in written and "BECOMING.md" in written
     assert views.failures == 1
     assert (tmp_path / "views" / "SELF.md").is_file()
+
+
+# ----------------------------- F3: the comprehension's deadline, and its path
+#
+# Task 18 Part F, finding F3, and the ruling of 2026-09-07: "size becoming's
+# deadline from its input the way the summariser's is, stream it so the
+# exempt-past-prefill rule applies ... Do not shrink the corpus and do not
+# change the prompt; the persona placeholder rides as before."
+#
+# The measurement behind it, from the night of 2026-09-06
+# (`docs/results/18-mind-slice-2.md` F.3): ~34 s of prefill and ~10 tokens/s of
+# decode, so the rules' 90 s constant bought roughly 560 of the digest's 1,600
+# allowed tokens and the night has no digest.
+
+
+class StreamingGateway(Gateway):
+    """A gateway with both paths, recording which one the faculty asked for."""
+
+    def __init__(self, *replies: Any) -> None:
+        super().__init__(*replies)
+        self.streamed: list[dict] = []
+
+    def stream_json(self, messages, schema, *, schema_name="response", max_tokens=None,
+                    deadline_s=None, consumer="nightly"):
+        self.streamed.append({"consumer": consumer, "deadline_s": deadline_s,
+                              "max_tokens": max_tokens})
+        return self.complete_json(messages, schema, schema_name=schema_name,
+                                  max_tokens=max_tokens, deadline_s=deadline_s,
+                                  consumer=consumer)
+
+
+def test_the_comprehension_deadline_is_sized_from_its_own_corpus():
+    """[F3] floor + per input token + per output token -- the shape task 14
+    Part D.10 gave the history summariser (`summary_deadline_s`), with this
+    box's own two rates."""
+    messages = [{"role": "system", "content": "a b c"},   # 3 words
+                {"role": "user", "content": " ".join(["w"] * 747)}]
+    tokens = becoming.approx_tokens("a b c\n" + " ".join(["w"] * 747))
+    assert tokens == 1000                                  # 750 words / 0.75
+    expected = (becoming.COMPREHEND_FLOOR_S
+                + 1000 * becoming.COMPREHEND_S_PER_INPUT_TOKEN
+                + becoming.COMPREHEND_MAX_TOKENS * becoming.COMPREHEND_S_PER_OUTPUT_TOKEN)
+    assert becoming.comprehend_deadline_s(messages) == round(expected, 1) == 298.6
+    # The floor is the rules' own 90 s, so the deadline can only ever be longer
+    # than the number s4 records, never shorter.
+    assert becoming.COMPREHEND_FLOOR_S == becoming.MODEL_TIMEOUT_S == 90.0
+    assert becoming.comprehend_deadline_s([], 0) == 90.0
+    # The two rates are the summariser's, cited rather than re-measured.
+    from brain.context.history import (
+        SUMMARY_S_PER_INPUT_TOKEN,
+        SUMMARY_S_PER_OUTPUT_TOKEN,
+    )
+    assert becoming.COMPREHEND_S_PER_INPUT_TOKEN == SUMMARY_S_PER_INPUT_TOKEN
+    assert becoming.COMPREHEND_S_PER_OUTPUT_TOKEN == SUMMARY_S_PER_OUTPUT_TOKEN
+
+
+def test_every_term_of_the_deadline_is_a_knob(monkeypatch):
+    """[F3] "every term is a knob and every default is a measurement"."""
+    assert [name for name, _ in becoming.DEADLINE_ENV] == [
+        "BRAIN_BECOMING_DEADLINE_FLOOR_S", "BRAIN_BECOMING_S_PER_INPUT_TOKEN",
+        "BRAIN_BECOMING_S_PER_OUTPUT_TOKEN"]
+    monkeypatch.setenv("BRAIN_BECOMING_DEADLINE_FLOOR_S", "10")
+    monkeypatch.setenv("BRAIN_BECOMING_S_PER_INPUT_TOKEN", "0")
+    monkeypatch.setenv("BRAIN_BECOMING_S_PER_OUTPUT_TOKEN", "0.01")
+    assert becoming.comprehend_deadline_s([{"role": "user", "content": "x"}], 100) == 11.0
+    # An unparseable knob is a warning and the default, never a failed night.
+    monkeypatch.setenv("BRAIN_BECOMING_S_PER_OUTPUT_TOKEN", "soon")
+    assert becoming.comprehend_deadline_s([], 100) == round(
+        10.0 + 100 * becoming.COMPREHEND_S_PER_OUTPUT_TOKEN, 1)
+
+
+def test_the_deadline_always_leaves_the_faculty_cap_a_margin():
+    """[F3] the faculty's `timeout_s` is a *kill* and the deadline is a
+    give-up: if the deadline could reach the cap, a slow night would be
+    recorded as a killed faculty and F2's outcome record -- the whole point of
+    the fix beside this one -- would never be written."""
+    # s4.2's own caps bound the real corpus: the day's log at 200,000
+    # characters plus yesterday's 8,000 and the seven small sections is about
+    # 45,000 tokens by the word budget, which sizes to ~325 s.
+    at_the_caps = becoming.comprehend_deadline_s("w " * int(220_000 * 0.75 / 4))
+    assert 200.0 < at_the_caps < 400.0
+    # And nothing sizes past the clamp, whatever it is handed.
+    deadline = becoming.comprehend_deadline_s("w " * 400_000, 100_000)
+    assert deadline == becoming.FACULTY_TIMEOUT_S - becoming.COMPREHEND_CAP_MARGIN_S == 780.0
+    registered = {f.name: f for f in _registered()}
+    assert registered["becoming"].timeout_s >= deadline + becoming.COMPREHEND_CAP_MARGIN_S
+    assert registered["becoming"].timeout_s == becoming.FACULTY_TIMEOUT_S == 900.0
+
+
+def _registered() -> list:
+    from mind.nightly import FACULTIES
+
+    saved = list(FACULTIES)
+    FACULTIES.clear()
+    try:
+        becoming.register_faculties()
+        return list(FACULTIES)
+    finally:
+        FACULTIES.clear()
+        FACULTIES.extend(saved)
+
+
+def test_the_comprehension_streams_and_carries_the_deadline_it_computed(store):
+    """[F3] "stream it so the exempt-past-prefill rule applies".
+
+    Only a streaming call can be flagged past its prefill: the gateway sets the
+    flag on the first delta (`ModelGateway.stream_turn`), and `abort_ambient`
+    leaves a flagged call that asked for the exemption alone. On the night, a
+    `complete_json` that had been decoding for 50 s still reported
+    `past_prefill: false` at `age_s 87.7`.
+    """
+    add_turn(store, "a long day at the desk", at(14))
+    gateway = StreamingGateway(DIGEST)
+    outcome = becoming.nightly(store, ctx(gateway), DAY)
+
+    assert outcome["ok"] is True and outcome["action"] == "comprehend"
+    assert [c["consumer"] for c in gateway.streamed] == ["becoming.comprehend"]
+    assert [c["consumer"] for c in gateway.calls] == ["becoming.comprehend"]
+    sent = gateway.calls[0]
+    # The deadline on the wire is the one sized from the messages that went
+    # with it, and it is longer than the constant the night ran on.
+    assert sent["deadline_s"] == becoming.comprehend_deadline_s(sent["messages"])
+    assert sent["deadline_s"] > becoming.MODEL_TIMEOUT_S
+    assert sent["max_tokens"] == becoming.COMPREHEND_MAX_TOKENS
+    assert outcome["deadline_s"] == sent["deadline_s"]
+    # The corpus and the prompt are untouched: the ruling forbids both, and the
+    # persona placeholder rides as before.
+    assert sent["messages"] == becoming.comprehend_messages(
+        becoming.gather_corpus(store, DAY), DAY, becoming.persona_note())
+    assert becoming.persona_note() in sent["messages"][0]["content"]
+
+
+def test_a_gateway_without_the_streaming_path_still_comprehends(store):
+    """[F3] the fallback: a night that comprehends without the exemption beats
+    a night that does not comprehend."""
+    add_turn(store, "hello", at(14))
+    gateway = Gateway(DIGEST)                       # `complete_json` only
+    assert not hasattr(gateway, "stream_json")
+    outcome = becoming.nightly(store, ctx(gateway), DAY)
+    assert outcome["ok"] is True
+    assert gateway.calls[0]["deadline_s"] == outcome["deadline_s"]
+
+
+def test_a_comprehension_that_runs_out_of_its_deadline_records_it(store):
+    """[F2 + F3] the night of 2026-09-06, as the code now records it: the
+    outcome carries the error *and* the deadline it was given."""
+    add_turn(store, "hello", at(14))
+    gateway = StreamingGateway(RuntimeError("DeadlineExceeded: tier a"))
+    outcome = becoming.nightly(store, ctx(gateway), DAY)
+    assert outcome["ok"] is False and "DeadlineExceeded" in outcome["error"]
+    assert outcome["deadline_s"] > becoming.MODEL_TIMEOUT_S
+    row = [r["json"] for r in store.query("ledger", where={"source": "becoming"})][-1]
+    assert row["event"] == "comprehend_failed" and row["deadline_s"] == outcome["deadline_s"]
+
+
+def test_the_integration_prompts_still_use_the_rules_90_s(store):
+    """[F3] the ruling sizes *becoming's comprehend deadline*. The eight
+    integration prompts are a digest in and 400 tokens out; s4's 90 s stands
+    for them and is still the floor the comprehension is sized from."""
+    gateway = Gateway({"day_offset_v": -0.1, "day_offset_a": 0.0, "why": "quiet"})
+    becoming.nightly_mood(store, ctx(gateway, DIGEST), DAY)
+    assert gateway.calls[0]["deadline_s"] == becoming.MODEL_TIMEOUT_S == 90.0
+    assert gateway.calls[0]["max_tokens"] == becoming.INTEGRATE_MAX_TOKENS == 400

@@ -1,0 +1,19 @@
+PASS  the object comes back parsed: {'day_summary': 'a long day at the desk', 'events': ['the kettle boiled over']}
+PASS  stream: true: True
+PASS  stream_options.include_usage: True
+PASS  response_format.type: 'json_schema'
+PASS  json_schema.name: 'digest'
+PASS  json_schema.strict: True
+PASS  json_schema.schema: {'type': 'object', 'properties': {'day_summary': {'type': 'string'}}}
+PASS  priority forwarded: 2
+PASS  max_tokens forwarded: 1600
+PASS  one ledger row, method: 'stream_turn'
+PASS  ttft_ms is real: True
+PASS  prompt tokens from the engine: 70000
+PASS  exempt call survives the abort: True
+PASS    past_prefill seen while in flight (exempt call survives the abort): True
+      (AmbientAborted: tier a: becoming.comprehend is ambient (priority 2) and was aborted_for_voice (voice) after 0.602s)
+PASS  a call that did not ask is aborted: False
+PASS    past_prefill seen while in flight (a call that did not ask is aborted): True
+
+RESULT: PASS

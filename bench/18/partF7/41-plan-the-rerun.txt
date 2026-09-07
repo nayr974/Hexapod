@@ -1,0 +1,17 @@
+brain comes up   2026-09-07T02:30:00-07:00  (local, America/Vancouver)
+BRAIN_NIGHTLY_ONCE_AT  02:35
+jobs registered  ['nightly_window', 'nightly_resume', 'nightly_once']
+armed            2026-09-07T02:31:30-07:00
+nightly_resume   2026-09-07T02:31:30-07:00
+nightly_once     2026-09-07T02:35:00-07:00
+cron window next 2026-09-08T01:45:00-07:00
+
+nightly_resume at 02:31 local
+  target date  2026-09-06
+  would run    ['becoming', 'mood_integrate', 'episodic']
+  would skip   15 stamped faculties
+
+nightly_once at 02:35 local
+  target date  2026-09-06
+  would run    ['becoming', 'mood_integrate', 'episodic']
+  would skip   15 stamped faculties

@@ -1,0 +1,15 @@
+store /home/ryan/.local/share/hexapod/hexapod.db
+date  2026-09-06
+mode  read-only (no --yes)
+
+  nightly:becoming@2026-09-06
+    last_status success  start 2026-09-07T08:45:00.403Z  end 2026-09-07T08:46:30.747Z
+    outcome     {"ok": false, "action": "comprehend", "error": "GatewayFailed: DeadlineExceeded: tier a: deadline of 90.0 s passed (TimeoutError)", "date": "2026-09-06"}
+  nightly:mood_integrate@2026-09-06
+    last_status success  start 2026-09-07T08:46:30.833Z  end 2026-09-07T08:46:31.071Z
+    outcome     {"ok": true, "skipped": "no texture and no summary"}
+  nightly:episodic@2026-09-06
+    last_status success  start 2026-09-07T08:46:31.642Z  end 2026-09-07T08:46:32.049Z
+    outcome     {"ok": true, "skipped": "digest has no day_summary", "date": "2026-09-06"}
+
+3 row(s) would be deleted. Re-run with --yes.
