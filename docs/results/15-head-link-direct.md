@@ -1775,3 +1775,15 @@ own checks report **0** unmasked `token=` (the single occurrence in each reads
 * **The one utterance lost in the gap.** It was dropped by the robot's own
   `TRANSCRIBE_REQUIRE_FACE` gate, which the journal states; that the face left the
   frame *because* Ryan reached for the cable is inference, not measurement.
+
+### Housekeeping: the two D.3 store snapshots moved to the archive (2026-09-07T03:24Z)
+
+Under the size rule that arrived during Part E (no file over 5 MB under
+`bench/`), the two D.3 snapshots were copied to `~/bench-archive/15/partD/`
+and removed from the working tree; they remain in the pushed history of
+14e4c31 (recorded before the rule), so this is a forward move, not a rewrite.
+
+```
+d3e2b04fced68c58eb87a8f392958e83be699df7c131becb4ab9d4f0bc3fb885  ~/bench-archive/15/partD/turns-store-snapshot.sqlite            (12,615,680 B)
+de8eafb05b40f613f2673d7a4a56642ad0592119ea42b3b0e847917b703e3b2d  ~/bench-archive/15/partD/turns-perturbed-store-snapshot.sqlite  (12,312,576 B)
+```
