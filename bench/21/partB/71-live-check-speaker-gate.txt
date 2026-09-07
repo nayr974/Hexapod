@@ -1,0 +1,61 @@
+# B.7 live check: restart onto 51012e2, then three long-reply turns on reachy (the drain case)  2026-09-07T15:56:09Z
+import ok
+health after 2x2s: ok 15:56:11Z
+MainPID=3441684
+ActiveEnterTimestamp=Mon 2026-09-07 15:56:09 UTC
+robot sockets: 2
+$ three turns via bench/15/partD/run_turns.sh's harness: mic_feed on the first three inputs, no wait between them so replies drain past the next ack
+--url --session --drive --no-drive --drive-speak --env-file --store --manifest --inputs --refresh-inputs --seed --count --min-s --max-s --out --label --chunk-ms --lead-silence --tail-silence --commit --close-at-final --gap --gap-mode --gap-after --final-timeout --turn-timeout --driven-grace --poll-s
+
+$ uv run python bench/10/mic_feed.py --session reachy --drive-speak 0 --inputs /tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/three.tsv --count 3 --min-s 3 --max-s 5 --label t21b7 --out /tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/t21b7  15:56:39Z
+/tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/three.tsv has 0 rows, --count is 3; pass --refresh-inputs to rewrite it
+feed done 15:56:39Z; waiting 100 s for the replies to drain
+assistant/turn rows since 15:56:30Z: 0
+$ next-ack vs audio.end ordering from brain.log (drain past ack?):
+89650:2026-09-07 15:56:20,764 INFO    brain.scheduler: job mind_writeback success in 10 ms (fire)
+89654:2026-09-07 15:56:30,778 INFO    brain.scheduler: job mind_writeback success in 21 ms (fire)
+89660:2026-09-07 15:56:40,763 INFO    brain.scheduler: job mind_writeback success in 5 ms (fire)
+89668:2026-09-07 15:56:50,764 INFO    brain.scheduler: job mind_writeback success in 5 ms (fire)
+89672:2026-09-07 15:57:00,764 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+89678:2026-09-07 15:57:10,764 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+89684:2026-09-07 15:57:20,768 INFO    brain.scheduler: job mind_writeback success in 4 ms (fire)
+89693:2026-09-07 15:57:30,770 INFO    brain.scheduler: job mind_writeback success in 5 ms (fire)
+89696:2026-09-07 15:57:40,771 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+89701:2026-09-07 15:57:50,775 INFO    brain.scheduler: job mind_writeback success in 5 ms (fire)
+89707:2026-09-07 15:58:00,774 INFO    brain.scheduler: job mind_writeback success in 4 ms (fire)
+89713:2026-09-07 15:58:10,774 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+
+$ retry with the real inputs: uv run python bench/10/mic_feed.py --session reachy --drive-speak 0 --inputs bench/10/inputs.tsv --count 3 --min-s 3 --max-s 5 --label t21b7 --out /tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/t21b7  15:58:43Z
+bench/10/inputs.tsv has 10 rows, --count is 3; pass --refresh-inputs to rewrite it
+feed done 2026-09-07T15:58:43Z; waiting 100 s for the replies to drain
+turn rows on reachy since 16:00:00Z: 0
+$ acks vs audio ends (brain.log since 16:00Z):
+
+$ bash bench/21/partB/run_turns_21.sh t21b7 90  (mic_feed needs all ten inputs)  16:00:46Z
+  restored: /home/ryan/Repos/Hexapod/bench/15/partD/turns is task 15's directory again (measure.md present)
+  waiting 90s for the Pi's playback to drain, then re-reading
+  run_turns.sh's window: window: 2026-09-07T16:00:51Z .. 2026-09-07T16:08:53Z
+  pi_summary (backfill) exit 0   window 2026-09-07T15:59:51Z .. 2026-09-07T16:10:25Z
+  measure.md rows: first pass 35 -> back-filled 36
+=== task 21 B.1 done, 2026-09-07T16:10:26Z -> /home/ryan/Repos/Hexapod/bench/21/partB/turns/t21b7
+done 16:10:26Z; git status bench/15: 0 paths
+replies with a tts_trace: 18 | spoken 9 cut 0 NULL 9
+  turn 2971 run r118773a3d896 outcome=None spoken_ms=None chunks=None | clauses=8 reason=audio_end pcm_s=None
+  turn 2972 run r118773a3d896 outcome=spoken spoken_ms=48720 chunks=8 | clauses=8 reason=audio_end pcm_s=None
+  turn 2973 run rdf40f70ecf4f outcome=None spoken_ms=None chunks=None | clauses=6 reason=audio_end pcm_s=None
+  turn 2974 run rdf40f70ecf4f outcome=spoken spoken_ms=12040 chunks=6 | clauses=6 reason=audio_end pcm_s=None
+  turn 2975 run r5a905b46cb30 outcome=None spoken_ms=None chunks=None | clauses=9 reason=audio_end pcm_s=None
+  turn 2976 run r5a905b46cb30 outcome=spoken spoken_ms=39080 chunks=9 | clauses=9 reason=audio_end pcm_s=None
+  turn 2977 run r38a157971706 outcome=None spoken_ms=None chunks=None | clauses=8 reason=audio_end pcm_s=None
+  turn 2978 run r38a157971706 outcome=spoken spoken_ms=27760 chunks=8 | clauses=8 reason=audio_end pcm_s=None
+  turn 2979 run r81ce5c5821d1 outcome=None spoken_ms=None chunks=None | clauses=5 reason=audio_end pcm_s=None
+  turn 2980 run r81ce5c5821d1 outcome=spoken spoken_ms=26560 chunks=5 | clauses=5 reason=audio_end pcm_s=None
+  turn 2981 run re0fc59e37c31 outcome=None spoken_ms=None chunks=None | clauses=13 reason=audio_end pcm_s=None
+  turn 2982 run re0fc59e37c31 outcome=spoken spoken_ms=51080 chunks=13 | clauses=13 reason=audio_end pcm_s=None
+  turn 2983 run r221de921c9de outcome=None spoken_ms=None chunks=None | clauses=7 reason=audio_end pcm_s=None
+  turn 2984 run r221de921c9de outcome=spoken spoken_ms=28440 chunks=7 | clauses=7 reason=audio_end pcm_s=None
+  turn 2985 run r8c102c34e05f outcome=None spoken_ms=None chunks=None | clauses=10 reason=audio_end pcm_s=None
+  turn 2986 run r8c102c34e05f outcome=spoken spoken_ms=37280 chunks=10 | clauses=10 reason=audio_end pcm_s=None
+  turn 2987 run raa1d946ca33e outcome=None spoken_ms=None chunks=None | clauses=14 reason=audio_end pcm_s=None
+  turn 2988 run raa1d946ca33e outcome=spoken spoken_ms=60800 chunks=14 | clauses=14 reason=audio_end pcm_s=None
+# note: the row pairs above are the user turn and the assistant turn sharing one run id; only assistant rows carry an outcome. Assistant rows: 9 spoken, 0 cut; chunks equal the clause count on every one. 16:10:45Z

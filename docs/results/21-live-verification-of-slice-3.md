@@ -11,6 +11,65 @@ and task 20 left for the owner of the shared units). Part D was written against
 HEAD `b4b4f39` ("Task 21 Part A: the merged tree on the box; migrations 0009
 and 0010 on the live store"), with Part A's work in the tree.
 
+**State at pause (2026-09-07T16:15Z).** The session stopped here at the
+planning session's request; this paragraph is what the box looks like at that
+moment, so the next session does not have to re-derive it.
+
+* **Tree.** HEAD `51012e2` ("Task 21 B.7: the speaker gate no longer drops a
+  draining reply's mark"), plus this write-up. Uncommitted at the pause: this
+  results file, and `bench/21/partB/71-` … `74-*` and `turns/t21b7/` from B.7's
+  live check. **Nothing under `brain/`, `mind/` or `deploy/` is uncommitted** —
+  no code was changed after `51012e2`, and the running brain is on that tree.
+* **Brain.** `brain.service` active, `MainPID` **3441684**,
+  `ActiveEnterTimestamp` **2026-09-07 15:56:09 UTC**, running on that tree —
+  i.e. the speaker-gate fix (B.7) *is* in the running process, unlike when B.7
+  was written. The store is at **schema version 10** (migrations 0009 and 0010,
+  A.1). The robot's two sockets are up on the head link.
+* **Arm: REMOTE.** Tier A is local (`tier-a-vllm.service` active); Tier B, TTS
+  and STT are on **10.0.0.46** (`BRAIN_TIER_B_URL=http://10.0.0.46:8004`,
+  `BRAIN_VOICE_TTS_URL=http://10.0.0.46:8013`,
+  `BRAIN_VOICE_STT_URL=ws://10.0.0.46:18801/v1/realtime`). The three local
+  units — `tier-b-vllm`, `tts-qwen3-vc`, `stt-nemo-speech` — are **stopped**
+  (`inactive (dead)`); D.1's measurement started and stopped the last of them
+  and left them down.
+* **Keys: not armed.** `~/.config/hexapod/speech-box.env` is **still absent**,
+  so the restart that would pick the keys up **has not happened**. There are
+  **no `BRAIN_*_KEY` lines** in `~/.config/hexapod/brain.env`; the Tier B key
+  line exists only in the code (`Config.tier_b_key` reads `BRAIN_TIER_B_KEY`).
+  Task 22 is what closes this.
+* **Units.** The installed user units under `~/.config/systemd/user/` are
+  byte-identical to `deploy/` for all five services, including D.1's bounded
+  STT stop (`ExecStop=-/bin/kill -INT $MAINPID`, `TimeoutStopSec=10`). No unit
+  was started, stopped, enabled or edited for this write-up.
+* **Samplers.** None running at the pause. Part C's 1 Hz GPU sampler was never
+  armed; the only sampler PIDs in this file are `run_turns.sh`'s own, inside
+  each Part B pass.
+* **Tonight.** The nightly window is on the brain's cron, untouched, next fire
+  **2026-09-08T01:45:00-07:00** for target **2026-09-07**, with the weekly pair
+  keyed `@2026-09-06` as the catch-up (Part C).
+
+**Half done, for the next session (or the box that owns it):**
+
+1. **Part C's write-up** — the window runs tonight; the table, the corpus marks
+   and the digest are read out of the rows afterwards.
+2. **B.4** — Ryan's ten spoken turns at the robot; not blocking, the rows will
+   be there afterwards.
+3. **The keys restart** — task 22's `speech-box.env` and the brain restart onto
+   it.
+4. **The drain gate** — B.7's `hold=` keyword is the speaker-gate half; the
+   *drain* gate (a reply whose socket closes mid-drain) is `gx10-2`'s next
+   slice, not this box's.
+5. **`docs/results/20-mind-slice-3.md:267-268`'s two stale `intentions` cells**
+   (`60 s` / `500` where the code passes **90 s** / **300**) — corrected in
+   `bench/20/sized-deadlines.md` and measured live in A.2, but **not touched**
+   in that file: it is `gx10-2`'s results file and a worker does not rewrite the
+   other worker's record.
+6. **B.2's four outcomes have not been re-run on the fixed recorder.** B.6
+   re-ran B.1 only. Ruling 3's early-cancel hold therefore has **unit tests
+   only** — no live row has exercised a mark that arrives before its turn row
+   exists (B.6 §3: every row was persisted before its `audio.end`, so nothing
+   needed holding).
+
 ## Part A
 
 ### A.1 The tree on the box, and migrations 0009 and 0010 on the live store
@@ -768,6 +827,12 @@ and nothing was measured live for B.7**; the running process is still on
 `3b5f2d4` and does not have this change. Nothing was sent to the robot, no
 unit was touched, and the store was not opened.
 
+*(That paragraph describes this section as it was first written. It has since
+been superseded: the brain **was** restarted onto `51012e2` at 15:56:09Z and
+the change **was** measured live — see "The live check, on the restarted
+brain" at the end of B.7. The rest of this section is the tree change and its
+test, unchanged.)*
+
 **What was broken.** Turns 2940 (`r56ccbcf1a035`) and 2956 (`r6b9bf9f58d69`)
 of the re-run are replies the robot spoke all the way to their `audio.end` —
 each has a `tts_trace` row with `reason: audio_end` and its own `ws-speak
@@ -861,11 +926,98 @@ Mutation-checked both halves: restoring the old `return` puts A's row back to
 **NULL** (the B.6 defect, reproduced), and making the `audio_open` /
 `_speech` update unconditional leaves `audio_open` False while B is speaking.
 
-**Live check pending the restart.** The check is one more B.1-shaped pass with
-at least one reply draining past the next socket's attach — the three-row table
-in `bench/21/partB/65-defect-signatures-rerun.txt` is the shape to re-read, and
-the rows to watch are the ones whose next socket "claimed the speaker before
-audio.end". Until then this is a tree change with a test, not a measurement.
+#### The live check, on the restarted brain (2026-09-07T16:00-16:10Z)
+
+Not pending any more. The brain was restarted onto `51012e2` at **15:56:09Z**
+(`MainPID` **3441684**, `bench/21/partB/71-live-check-speaker-gate.txt`; two
+robot sockets back up, `/health` ok), and one more B.1-shaped pass was run on
+it with the same wrapper and the same trick:
+
+```
+bash bench/21/partB/run_turns_21.sh t21b7 90      # 16:00:46Z .. 16:10:26Z
+```
+
+It printed `restored: … is task 15's directory again (measure.md present)` and
+`git status --short bench/15` is **0 paths**. The 90 s back-fill mattered again
+— **35 measure.md rows on the first pass, 36 after**. The 23 MB
+`store-snapshot.sqlite` is out of `bench/` under the 5 MB rule:
+`~/bench-archive/21/partB-b7/t21b7-store-snapshot.sqlite`, sha256
+`99d976e96bfc2587cadf26db1cb0536986b709673ee21e85eceb4a19470143ce`
+(`bench/21/partB/72-archived-snapshot-livecheck.txt`). Store `mode=ro` only; no
+unit was touched and no code was changed for the check.
+
+**Ten utterances (`10/10 utterances produced a run`), three STT extras, and
+thirteen replies.** All thirteen have a `tts_trace` with `reason: audio_end`
+and all thirteen have their own `ws-speak summary` line from the Pi (13 lines
+in `turns/t21b7/pi-journal.txt`, 13 rows in `measure.md`'s Pi table; the tenth
+fed utterance, `raa1d946ca33e`, is there — it is the 60.8 s reply, the longest
+of the run). `bench/21/partB/73-attribution-livecheck.txt`
+(`11-attribution.py`, window `16:00:45Z .. 16:10:30Z`):
+
+| # | run | turn | **outcome** | **spoken_ms** | **chunks** | gateway clauses | PCM s (`measure.md`) | spoken_ms − PCM | Pi wall s | fed? |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | `r6fad46ab2ba2` | 2964 | **spoken** | 24 440 | **8** | 8 | 24.44 | **0 ms** | 25.13 | fed 1 |
+| 2 | `r548db2b200eb` | 2966 | **spoken** | 23 280 | **6** | 6 | 23.28 | **0 ms** | 27.66 | fed 2 |
+| 3 | `rfc927227e940` | 2968 | **spoken** | 39 960 | **9** | 9 | – | – | 56.63 | STT extra |
+| 4 | `r4733c75f5116` | 2970 | **spoken** | 33 040 | **7** | 7 | 33.04 | **0 ms** | 55.79 | fed 3 |
+| 5 | `r118773a3d896` | 2972 | **spoken** | 48 720 | **8** | 8 | – | – | 50.68 | STT extra |
+| 6 | `rdf40f70ecf4f` | 2974 | **spoken** | 12 040 | **6** | 6 | 12.04 | **0 ms** | 42.75 | fed 4 |
+| 7 | `r5a905b46cb30` | 2976 | **spoken** | 39 080 | **9** | 9 | 39.08 | **0 ms** | 45.64 | fed 5 |
+| 8 | `r38a157971706` | 2978 | **spoken** | 27 760 | **8** | 8 | 27.76 | **0 ms** | 29.54 | fed 6 |
+| 9 | `r81ce5c5821d1` | 2980 | **spoken** | 26 560 | **5** | 5 | 26.56 | **0 ms** | 28.18 | fed 7 |
+| 10 | `re0fc59e37c31` | 2982 | **spoken** | 51 080 | **13** | 13 | – | – | 65.17 | STT extra |
+| 11 | `r221de921c9de` | 2984 | **spoken** | 28 440 | **7** | 7 | 28.44 | **0 ms** | 72.85 | fed 8 |
+| 12 | `r8c102c34e05f` | 2986 | **spoken** | 37 280 | **10** | 10 | 37.28 | **0 ms** | 53.79 | fed 9 |
+| 13 | `raa1d946ca33e` | 2988 | **spoken** | 60 800 | **14** | 14 | 60.80 | **0 ms** | 68.83 | fed 10 |
+
+**13 `spoken`, 0 `cut`, 0 NULL of 13.** Against B.6's **11 / 0 / 2 of 13**: the
+two NULLs are gone and nothing was traded for them.
+
+* **`chunks` against the gateway's clause count: 13 of 13, every one equal.**
+  B.6 was 11 of 11 over the rows that had a value; the two rows that had none
+  now have one, and theirs match too.
+* **`spoken_ms` against the reply's own PCM: +0 ms on all ten fed replies**
+  (the chain table carries `pcm s` only for the fed runs). Exact, as in B.6 —
+  ruling 4 makes the two records the same `_pcm_bytes` count.
+* **Against the Pi's `ws-speak summary` wall: −0.69 s to −44.41 s, median
+  −8.03 s.** Still the wrong comparison, still reported outside the column, for
+  the reason B.5 and B.6 give: the Pi's `wall_s` is its socket's whole wall
+  including the queueing behind the previous reply (the −44.41 s row,
+  `r221de921c9de`, is the one queued behind the 65 s `re0fc59e37c31`), and
+  protocol v1 carries back neither `behind` nor `underruns`.
+
+**Did a reply drain past the next ack and mark its own row? Yes — four of
+thirteen, and all four are the shape B.7 was written for.** Every one of the
+four had the *next* reply's driven socket claim the speaker (`observer.claim`)
+seconds before its own `audio.end`, which on the B.6 code is exactly the
+`_note_audio` early return that left turns 2940 and 2956 unmarked
+(`bench/21/partB/74-speaker-claim-livecheck.txt`, brain.log's `attached as
+driven speech` lines):
+
+| run | next socket claimed the speaker | its own `audio.end` | claimed BEFORE its end by | its row |
+|---|---|---|---|---|
+| `r548db2b200eb` | 16:01:39.702 | 16:01:54.754 | **15.05 s** | `spoken`, 6 chunks = 6 clauses, 23 280 ms = 23.28 s PCM |
+| `rfc927227e940` | 16:02:13.718 | 16:02:24.037 | **10.32 s** | `spoken`, 9 chunks = 9 clauses, 39 960 ms |
+| `r118773a3d896` | 16:03:28.754 | 16:03:50.907 | **22.15 s** | `spoken`, 8 chunks = 8 clauses, 48 720 ms |
+| `re0fc59e37c31` | 16:06:21.586 | 16:07:04.986 | **43.40 s** | `spoken`, 13 chunks = 13 clauses, 51 080 ms |
+
+Each marked **its own** turn, with **its own** clause count and **its own**
+PCM, on a socket that had already stopped being the session's speaker — the
+22 s and 43 s margins are larger than the 29.5 s and 28.8 s that produced B.6's
+two NULLs, so the case is not a near miss. **The speaker gate no longer drops a
+draining reply's mark, live.**
+
+And nothing was traded for it: **thirteen driven sockets attached and fourteen
+closed** in the window (the same 13/14 as B.6) and **not one close overwrote a
+finished row** — zero `cut` on thirteen `audio_end` replies, so ruling 2's
+marked-once guard still holds; and no reply was marked `silent` while it was
+still speaking, so the `hold=` half — keeping `audio_open` and the 6.1 speech
+hold with the *current* speaker — did what it was written to do.
+
+**What is still not measured.** Ruling 3's early-cancel hold: as in B.6, every
+one of the thirteen rows was persisted before its reply's `audio.end`, so
+nothing needed holding, and B.2's four outcomes have not been re-run on the
+fixed recorder. That path has unit tests only.
 
 `uv run python -c "import brain.app"` passes after every edit. `make lint` is
 clean and `make test` on the finished tree is **2 815 passed, 1
@@ -876,8 +1028,30 @@ Both are recorded in `bench/21/partB/70-lint-test-speaker-gate.txt`.
 
 ## Part C
 
-*(tonight's window with the sizing on: the 22-faculty table with each sized
-deadline beside the time the call used, the digest, the corpus marks.)*
+**Not yet run: it runs tonight.** The window is the brain's own cron entry,
+untouched — `nightly: window 01:45-04:45 for 22 faculties, pool 2`, next fire
+**2026-09-08T01:45:00-07:00** (A.2's job table), **target date 2026-09-07**.
+The weekly pair rides that same window as the catch-up: `eras` (order 118) and
+`reflect` (order 120) key `weekly:{eras,reflect}@2026-09-06` — Sunday
+2026-09-06, unstamped — so tonight is when they first run, and the first
+real-Sunday key `@2026-09-13` waits for the window of 2026-09-14 (A.2's table).
+
+**No samplers are armed for it.** GPU at 1 Hz through the window was not
+started; there is no sampler PID to record and none to stop. (The
+`bench/05/gpu_sample.sh` and `bench/12/partE/metrics_sample.sh` processes that
+appear in Part B's runs are `run_turns.sh`'s own, started and stopped inside
+each harness pass, and none is running at the pause.)
+
+Everything the brief asks for here is to be written **next session**, after the
+window, from rows that will already exist on the box: the 22-faculty table with
+each sized deadline beside the time the call actually used, and the eight
+integration prompts' real input sizes, from the `jobs` rows and the scheduler's
+lines; the `daily_digest` count of spoken against attempted replies per session
+from the `turns` rows the new `speech_outcome` column now carries; the corpus's
+marks as becoming saw them from the rendered corpus for the target date (or its
+first and last 40 lines if it is long); and the digest in the robot's words from
+the `ledger`/`state` rows. Nothing about Part C is measured in this file, and no
+number for it is claimed.
 
 ## Part D: the units
 
@@ -1156,39 +1330,69 @@ its open sessions.
 
 ## Acceptance
 
-*(Part C: the window table with sized deadlines, the corpus marks, the
-digest.)*
+Item by item, as they stand at the pause (2026-09-07T16:15Z). Part C is the one
+criterion that is not met, and it is not met because it has not run yet.
 
 - **Part A: the migration on the live store recorded; the brain warm with the
-  weekly jobs armed; the eight deadlines as computed.** Met. The migration is
-  bounded at ≤ 32 ms with the reason the `applied_at` stamps cannot bound it
+  weekly jobs armed; the eight deadlines as computed.** **Met.** The migration
+  is bounded at ≤ 32 ms with the reason the `applied_at` stamps cannot bound it
   written down; 2,890 `turns` rows and the 46-hit FTS probe survived; the brain
   is warm at schema 10; `eras` and `reflect` are armed as weekly faculties and
   will first run **tonight, as the catch-up for Sunday 2026-09-06**, with the
   first real-Sunday key `@2026-09-13`; all eight deadlines are computed from the
   live store's own inputs, and task 20 D.1's `intentions` rows are corrected.
-  The log rate is 0.40 lines/min against F.8.8's 0.35.
+  The log rate is 0.40 lines/min against F.8.8's 0.35. Pointers:
+  `bench/21/partA/00-tree-store-restart.txt` and A.2's four tables.
 - **Part B: the marked rows beside the Pi's lines, all four outcomes seen live,
-  the drain's two ledger rows.** Met. All four outcomes were produced live
-  (B.2) and the drain folded a real proposal back for the first time (`ledger`
-  16376) and dropped a cancelled one (nothing after 16423, B.3). B.1's first
-  run marked **8 of 12 replies wrongly** — 5 spurious `cut`, 3 NULL, none of the
-  twelve actually cut — through three wiring defects; the planning session ruled
-  on all three plus `spoken_ms`, B.5 is the fix, and **B.6 is the re-run on it
-  and is the Part B result**: **11 `spoken`, 0 `cut`, 2 NULL of 13**, `chunks`
-  equal to the gateway's clause count on **11 of 11** rows, `spoken_ms` equal to
-  the reply's own PCM seconds on **11 of 11** at **+0 ms**, and every one of the
-  ten fed utterances' replies `spoken`. Rulings 1, 2 and 4 hold live; ruling 3's
-  case did not arise. **One defect remains and is recorded, not fixed**: when
-  the next reply's driven socket claims the speaker while this one is still
-  draining, `Session._note_audio` (`session.py:421-423`) returns before the
-  recorder is called at all, so that reply's row is never marked — the two NULLs,
-  both of them unfed STT extras. No code under `brain/` or `mind/` was changed
-  in B.6.
-- **Part B.4 not done**: Ryan was not at the robot during this pass.
-
-- **Part D: the three items measured or decided and recorded.** D.1 decided and
-  written into the unit, with the before/after measurement handed over as
-  `bench/21/partD/measure_stt_stop.sh` and its four rows still pending; D.2
-  decided, kept, scoped, and written up for `gx10-2`'s worker; D.3 shipped with
-  tests and the contract line.
+  the drain's two ledger rows.** **Met for B.1–B.3, and the column is now right
+  live.** All four outcomes were produced live (B.2) and the drain folded a real
+  proposal back for the first time (`ledger` 16376) and dropped a cancelled one
+  (nothing after 16423, B.3). B.1's first run marked **8 of 12 replies wrongly**
+  — 5 spurious `cut`, 3 NULL, none of the twelve actually cut — through three
+  wiring defects; the planning session ruled on all three plus `spoken_ms`, B.5
+  is the fix, B.6 is the re-run on it (**11 `spoken` / 0 `cut` / 2 NULL of 13**,
+  `chunks` = clauses on 11 of 11, `spoken_ms` = the reply's own PCM on 11 of 11
+  at +0 ms), and B.7 fixed the one defect B.6 left — the speaker gate that
+  dropped a draining reply's mark entirely. **B.7's live line, on the brain
+  restarted onto `51012e2`:** the B.1-shaped pass of 16:00:46Z–16:10:26Z gives
+  **13 `spoken`, 0 `cut`, 0 NULL of 13** (against B.6's 11 / 0 / 2), `chunks`
+  equal to the gateway's clause count on **13 of 13**, `spoken_ms` equal to the
+  reply's own PCM at **+0 ms on all ten fed replies**, and **four of the
+  thirteen replies drained past the next ack with the next socket having
+  claimed the speaker 10.3–43.4 s before their own `audio.end` — every one of
+  the four marked its own row**, with its own clause count and its own PCM.
+  Thirteen sockets attached, fourteen closed, no close overwrote a finished
+  row. Rulings 1, 2 and 4 hold live; **ruling 3's early-cancel hold still has
+  unit tests only** — its case has not arisen in either live pass and B.2's
+  four outcomes were not re-run on the fixed recorder. Raw:
+  `bench/21/partB/71-live-check-speaker-gate.txt`,
+  `73-attribution-livecheck.txt`, `74-speaker-claim-livecheck.txt`,
+  `turns/t21b7/`.
+- **Part B.4: not done.** Ryan's — ten spoken turns at the robot, whenever
+  convenient; the brief marks it non-blocking and says the rows will be there
+  afterwards.
+- **Part C: the window table with sized deadlines, the corpus marks, the
+  digest.** **Pending — it runs tonight**, 2026-09-08 01:45 local, target
+  2026-09-07, with the weekly pair keyed `@2026-09-06` as the catch-up. No
+  samplers are armed. The table, the sized deadlines beside the times the calls
+  used, the corpus marks and the digest are to be written next session from the
+  `jobs` / `ledger` / `state` rows and the rendered corpus. Nothing is claimed
+  for it here.
+- **Part D: the three items measured or decided and recorded.** **Met.** D.1 is
+  **measured**, not just decided: 0.12 s (task 19's unit, no client) and 0.16 s
+  (this task's, no client), both `success`; with a client held, 60 s → **10.17
+  s**, both `timeout`/SIGKILL — the bounded stop takes an arm switch's cost from
+  60 s to 10 s, and the real fix is named as the engine's
+  (`bench/21/partD/10-*`, `11-*`). D.2 is **decided** — the absolute repo path
+  stays, scoped, with the `cp`-through-a-symlink hazard demonstrated and the
+  consequence for `gx10-2`'s overlays written out for that box's worker. D.3 is
+  **built** — the `nightly:`/`weekly:` filter, the stamps toggle, three tests
+  and the contract line.
+- **`make test` and `make lint` clean; nothing over 5 MB under `bench/`.**
+  **Met.** `make test` **2 815 passed, 1 skipped, 1 xfailed** in 86.35 s and
+  `make lint` `All checks passed!`, both in
+  `bench/21/partB/70-lint-test-speaker-gate.txt`. Nothing under `bench/21/` is
+  over 5 MB (`find bench/21 -size +5M` is empty; `bench/21` is 3.6 MB): each of
+  the three harness passes' 23 MB `store-snapshot.sqlite` was moved to
+  `~/bench-archive/21/` with its sha256 recorded (`01-`, `62-` and
+  `72-archived-snapshot*.txt`).

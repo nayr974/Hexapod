@@ -1,0 +1,38 @@
+# task 21 B.7 live check: did the NEXT reply's driven socket claim the speaker before this reply's audio.end?  2026-09-07T16:12:27Z
+# brain.log driven-socket attach / close lines, 2026-09-07 16:00..16:10 (masked); 13 attached, 14 closed
+
+2026-09-07 16:00:56,499 INFO    brain.gateway_voice.session: voice: socket b30a22d2 attached as driven speech
+2026-09-07 16:01:18,560 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 16:01:28,630 INFO    brain.gateway_voice.session: voice: socket d8540e0a attached as driven speech
+2026-09-07 16:01:39,702 INFO    brain.gateway_voice.session: voice: socket 1e27d3d7 attached as driven speech
+2026-09-07 16:01:54,763 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 16:02:13,718 INFO    brain.gateway_voice.session: voice: socket 68949014 attached as driven speech
+2026-09-07 16:02:33,182 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 16:03:06,335 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 16:03:08,660 INFO    brain.gateway_voice.session: voice: socket 799187f9 attached as driven speech
+2026-09-07 16:03:28,754 INFO    brain.gateway_voice.session: voice: socket 7616285c attached as driven speech
+2026-09-07 16:03:56,189 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 16:04:05,015 INFO    brain.gateway_voice.session: voice: socket 1c160db9 attached as driven speech
+2026-09-07 16:04:08,348 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 16:04:47,516 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 16:04:51,073 INFO    brain.gateway_voice.session: voice: socket f6810076 attached as driven speech
+2026-09-07 16:05:17,532 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 16:05:26,854 INFO    brain.gateway_voice.session: voice: socket 6f597f6a attached as driven speech
+2026-09-07 16:05:51,962 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 16:06:00,776 INFO    brain.gateway_voice.session: voice: socket 8c8db11f attached as driven speech
+2026-09-07 16:06:21,586 INFO    brain.gateway_voice.session: voice: socket 39b66f71 attached as driven speech
+2026-09-07 16:07:04,996 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 16:07:17,955 INFO    brain.gateway_voice.session: voice: socket bcc7ca0f attached as driven speech
+2026-09-07 16:07:31,352 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 16:08:03,959 INFO    brain.gateway_voice.session: voice: socket 87337026 attached as driven speech
+2026-09-07 16:08:08,664 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 16:08:53,125 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+2026-09-07 16:09:09,462 INFO    brain.gateway_voice.server: voice: socket closed on session reachy
+
+# the four replies whose audio.end came after the next run was acked (73-attribution-livecheck.txt),
+# each beside the attach line of the socket that took the speaker from it:
+# run                 next socket claimed   its own audio.end   claim was BEFORE audio.end by   its row
+# r548db2b200eb        16:01:39.702          16:01:54.754        15.05 s   spoken, 6 chunks = 6 clauses, 23 280 ms = 23.28 s PCM
+# rfc927227e940        16:02:13.718          16:02:24.037        10.32 s   spoken, 9 chunks = 9 clauses, 39 960 ms
+# r118773a3d896        16:03:28.754          16:03:50.907        22.15 s   spoken, 8 chunks = 8 clauses, 48 720 ms
+# re0fc59e37c31        16:06:21.586          16:07:04.986        43.40 s   spoken, 13 chunks = 13 clauses, 51 080 ms

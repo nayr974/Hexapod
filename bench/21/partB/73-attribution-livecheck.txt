@@ -1,0 +1,21 @@
+# task 21 B.1: which turn each reply's outcome landed on
+# store /home/ryan/.local/share/hexapod/hexapod.db (mode=ro), session reachy, 2026-09-07T16:00:45Z .. 2026-09-07T16:10:30Z
+
+| # | run | assistant turn | its outcome | its spoken_ms | its chunks | gateway clauses | audio.end (driven turn_marks) | next run acked | audio.end AFTER the next ack? |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | `r6fad46ab2ba2` | 2964 | spoken | 24440 | 8 | 8 | 16:01:16.298 | 16:01:27.319 | no |
+| 2 | `r548db2b200eb` | 2966 | spoken | 23280 | 6 | 6 | 16:01:54.754 | 16:01:37.444 | **YES** |
+| 3 | `rfc927227e940` | 2968 | spoken | 39960 | 9 | 9 | 16:02:24.037 | 16:02:06.691 | **YES** |
+| 4 | `r4733c75f5116` | 2970 | spoken | 33040 | 7 | 7 | 16:02:54.544 | 16:03:04.903 | no |
+| 5 | `r118773a3d896` | 2972 | spoken | 48720 | 8 | 8 | 16:03:50.907 | 16:03:26.600 | **YES** |
+| 6 | `rdf40f70ecf4f` | 2974 | spoken | 12040 | 6 | 6 | 16:03:57.660 | 16:04:03.579 | no |
+| 7 | `r5a905b46cb30` | 2976 | spoken | 39080 | 9 | 9 | 16:04:36.971 | 16:04:48.655 | no |
+| 8 | `r38a157971706` | 2978 | spoken | 27760 | 8 | 8 | 16:05:14.563 | 16:05:25.296 | no |
+| 9 | `r81ce5c5821d1` | 2980 | spoken | 26560 | 5 | 5 | 16:05:48.670 | 16:05:59.421 | no |
+| 10 | `re0fc59e37c31` | 2982 | spoken | 51080 | 13 | 13 | 16:07:04.986 | 16:06:20.003 | **YES** |
+| 11 | `r221de921c9de` | 2984 | spoken | 28440 | 7 | 7 | 16:07:03.549 | 16:07:16.364 | no |
+| 12 | `r8c102c34e05f` | 2986 | spoken | 37280 | 10 | 10 | 16:07:48.581 | 16:08:02.305 | no |
+| 13 | `raa1d946ca33e` | 2988 | spoken | 60800 | 14 | 14 | 16:08:53.073 | - | - |
+
+- replies whose audio ended AFTER the next run was acked: **4 of 13**
+- assistant turns with a NULL `speech_outcome`: **0**
