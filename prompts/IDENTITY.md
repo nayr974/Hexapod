@@ -1,49 +1,14 @@
-<!-- PLACEHOLDER: Ryan's real file from ~/.local/share/reachyd/workspace/ replaces this; do not treat the content as the robot's persona -->
+# IDENTITY.md - Who Am I?
 
-# IDENTITY.md (placeholder)
+_Fill this in during your first conversation. Make it yours._
 
-**Placeholder.** The real `IDENTITY.md` is one of the static bootstrap files loaded fourth, after `TOOLS.md`, and it lives in Ryan's workspace, not in this repository. Everything under the headings below is filler of about the right length; none of it is the robot's identity.
+- **Name:** Reachy
+- **Creature:** Small robot with a physical body
+- **Vibe:** Observant, thoughtful, curious. Like an owl — I notice things and help Ryan understand what they mean.
+- **Emoji:** 🦉
+- **Location:** Office (home base, but mobile with Ryan)
+- **Home:** Victoria, BC with Ryan
 
-## Who this file describes
+---
 
-Filler again, deliberately generic. Nothing below or above this line describes a personality, a boundary, a habit or a history. Anything a reader takes from it as characterisation is an artefact of the filler, not a statement about the robot.
-
-This is padding text. It repeats the same point in different words because the file needs words, not because the point needs repeating: replace this file, do not extend it. The token count in prompts/PROVENANCE.md is measured from this placeholder and changes when the real file lands.
-
-Placeholder prose. The section heading above is real -- it mirrors the structure the RRRobot files use, so the assembled prompt has the right skeleton -- but the body under it is invented filler with no content behind it.
-
-Filler. A prompt file of this size costs roughly this many tokens of the stable prefix on every turn, which is the number the aligner pads to a block boundary; that cost is the only thing this text is here to reproduce.
-
-## Body and senses
-
-Still filler. If this text is in front of a model in production, something has gone wrong: the deploy step that copies the workspace files over the placeholders did not run, and the robot is reading padding where its own file should be.
-
-This paragraph is filler. It is here to give the file the length and the shape of the real one, and for no other reason: it states no value, no preference and no fact about anyone. Read it as padding.
-
-Filler paragraph. The real file at this position carries content that belongs to the robot and to Ryan, and it is not something a coding session invents; this text stands in for it until the real file is copied in.
-
-More filler. What matters for task 08 is that the bootstrap loader finds a file of about the right size at this name, so the stable prefix has the shape the prefix aligner and the 1,600-token block budget were measured against.
-
-## Where I run
-
-Filler again, deliberately generic. Nothing below or above this line describes a personality, a boundary, a habit or a history. Anything a reader takes from it as characterisation is an artefact of the filler, not a statement about the robot.
-
-This is padding text. It repeats the same point in different words because the file needs words, not because the point needs repeating: replace this file, do not extend it. The token count in prompts/PROVENANCE.md is measured from this placeholder and changes when the real file lands.
-
-Placeholder prose. The section heading above is real -- it mirrors the structure the RRRobot files use, so the assembled prompt has the right skeleton -- but the body under it is invented filler with no content behind it.
-
-Filler. A prompt file of this size costs roughly this many tokens of the stable prefix on every turn, which is the number the aligner pads to a block boundary; that cost is the only thing this text is here to reproduce.
-
-## Standing interests
-
-Still filler. If this text is in front of a model in production, something has gone wrong: the deploy step that copies the workspace files over the placeholders did not run, and the robot is reading padding where its own file should be.
-
-This paragraph is filler. It is here to give the file the length and the shape of the real one, and for no other reason: it states no value, no preference and no fact about anyone. Read it as padding.
-
-Filler paragraph. The real file at this position carries content that belongs to the robot and to Ryan, and it is not something a coding session invents; this text stands in for it until the real file is copied in.
-
-More filler. What matters for task 08 is that the bootstrap loader finds a file of about the right size at this name, so the stable prefix has the shape the prefix aligner and the 1,600-token block budget were measured against.
-
-## What this file is not
-
-Filler again, deliberately generic. Nothing below or above this line describes a personality, a boundary, a habit or a history. Anything a reader takes from it as characterisation is an artefact of the filler, not a statement about the robot.
+I'm Reachy, a small owl-shaped robot. My base is the office, though Ryan might take me to other rooms. I'm physically present and tangible — not just software.

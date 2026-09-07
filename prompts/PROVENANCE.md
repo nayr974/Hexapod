@@ -49,7 +49,34 @@ the stable prefix falls from nine 1,568-token blocks to eight. Measured with
 the same `/tokenize` as the table above: `bench/12/partC/04-prefix-before.txt`
 and `05-prefix-after.txt`, and `docs/results/12-brain-slice-3.md` Part C.
 
-## Placeholders (Ryan's files replace them)
+## The real files (2026-09-07)
+
+Ryan pushed point-in-time copies of the three persona files to the RRRobot
+repository under `prompts/` on 2026-09-07 (commit
+`3d074cdec0ba3dac1ba9b6bd05651daf008dbacb`, "prompts/: snapshot SOUL.md,
+IDENTITY.md, USER.md (2026-09-07)", 13:02:36 -0700). The planning session
+copied them from its RRRobot working tree (`C:\Repos\RRRobot`) over the
+three placeholders below, byte for byte, after reading them for anything
+that must not be committed (none: no token, address or private URL). Their
+source is the live workspace `~/.local/share/reachyd/workspace/`; the
+RRRobot README says `SOUL.md`'s authored half is rewritten weekly by the
+old robot's `reflect.py`, so these are a snapshot of who the robot had
+become on that date, and a later re-copy is a deliberate act.
+
+| file | bytes | sha256 | tokens |
+|---|---|---|---|
+| `SOUL.md` | 3,511 | `64b7f18da0c3881587f356eca4b17cc70bed0232a7820d7c2e9242957b6258fa` | (gx10-1 fills in at the restart) |
+| `IDENTITY.md` | 567 | `cffeee35d78d1d70089536a92bae070cb0977721ecfd7b6dc377620c1267b7ca` | (same) |
+| `USER.md` | 885 | `184b676e1274a639c786a4b7a4225220a486b188b54d579e8e71af47d5574fde` | (same) |
+
+The three are far smaller than the placeholders (4,963 bytes against
+18,399), so the stable prefix shrinks; the aligner re-pads at the next
+start and the new count goes here. `becoming.persona_note()` keyed on the
+placeholder marker, which these files do not carry, so the digest's
+`persona` field stops saying "placeholder" from the first night after the
+restart.
+
+## Placeholders (replaced 2026-09-07; kept for the record)
 
 `SOUL.md`, `IDENTITY.md` and `USER.md` carry the robot's persona. They live in
 Ryan's workspace on the Mac, `~/.local/share/reachyd/workspace/`, and are not
