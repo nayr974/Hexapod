@@ -265,6 +265,50 @@ probe, because rule 2 below never prunes it. The `integration_*` probe jobs are
 declared `quiet` (`JobSpec.quiet`) for the same reason: they keep their `jobs`
 row and write no scheduler history.
 
+### `jobs` rows the nightly window writes (task 18)
+
+Additive, and no migration: the nightly window stamps **one `jobs` row per
+(faculty, target date)**, keyed
+
+```
+nightly:<faculty>@<YYYY-MM-DD>        e.g.  nightly:becoming@2026-09-07
+```
+
+where the date is the *target date* -- the service day that just ended at the
+04:00 boundary (`boundary_0400`; `docs/rules/brain-core.md` s9 D9), not the
+night the window ran on. A window starting 01:45 on the 8th writes rows dated
+the 7th.
+
+The row uses the columns the table already has:
+
+| column | what the window puts there |
+|---|---|
+| `key` | `nightly:<faculty>@<date>` |
+| `schedule` | the window, `01:45-04:45` (`BRAIN_NIGHTLY_WINDOW`) |
+| `misfire_policy` | null -- a faculty is not scheduled, the window is |
+| `after_guards` (json) | the outcome: `{faculty, target_date, window, state, started, ended, ms, tier, priority, exit_code, detail, deps, outcome, gaps}` |
+| `last_start`, `last_end` | the faculty's own start and end |
+| `last_status` | `success`, `error`, `timeout` or `skipped` |
+| `wall_cap_s` | that faculty's timeout, the one the pool killed it at |
+| `running_pid` | null; the child is gone by the time the row is written |
+
+`last_status == "success"` is the resume guard: a brain restarted mid-window
+re-runs only the faculties whose row for that target date is missing or not
+`success` (`mind/nightly.py`, `stamped`). This is the generalisation of
+becoming's own re-run guard, which today only resumes a same-date rerun
+(`docs/rules/mind-faculties.md` s4.4 and D4).
+
+A row per faculty per date rather than added columns: a `target_date` column
+would make `key` non-unique, which the schema forbids (`key TEXT NOT NULL
+UNIQUE`), and a column per faculty is not expressible at all. The window job
+itself (`nightly_window`, `nightly_resume`, `nightly_once`) keeps an ordinary
+one-row-per-job entry written by the scheduler's own ledger.
+
+**These rows are never pruned.** Fourteen faculties a night is about five
+thousand rows a year, which is small; a reader that lists `jobs` for the
+console should filter the `nightly:` prefix rather than assume one row per
+job. Recorded as an open item in `docs/results/18-mind-slice-2.md`.
+
 ### `state` rows the mind writes (task 14)
 
 Every row the mind owns is keyed `mind.` plus its name (`mind/common.py`,

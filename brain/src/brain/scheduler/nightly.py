@@ -1,0 +1,530 @@
+"""The nightly window as a scheduler job: 01:45 to 04:45, one target date.
+
+Task 18 Part A. `mind/nightly.py` owns the pool -- the `Faculty` registry, the
+process per faculty, the two-stage kill, the per-(faculty, target date) stamp
+in the `jobs` table. This module is the brain's half: the knobs, the job that
+fires the window, the target date the job hands the pool, the gateway handle a
+faculty's model call comes back through, and `/health.nightly`.
+
+Three rules meet here, and each is a decision recorded rather than an option:
+
+**The target date is the service day that just ended.** Task 11's
+`boundary_0400` (`jobs.yaml`, `cron: "0 4 * * *"`; `docs/rules/brain-core.md`
+s9 D9) makes 04:00 local the day boundary, so a window starting 01:45 on the
+8th is still inside the service day that opened at 04:00 on the 7th, and the
+7th is the day being summarised -- "a 3am-the-next-morning run summarizes the
+day that just ENDED, not the empty new one" (`becoming.py:62-77`, 2026-06-10).
+The date is computed ONCE, from the window's own scheduled fire rather than
+from the clock at handler time, which is what fixes D2: "a coalesce catch-up
+that fires after noon of the following day, or two days later, summarizes the
+wrong day". `Scheduler.previous_fire` is the cron machinery that already
+knows when the window should have started; the catch-up asks it and gets
+01:45 whatever hour the brain actually booted.
+
+**A missed window catches up; a killed one resumes.** They are different
+mechanisms on purpose. `misfire: coalesce` plus the boot catch-up (task 11 D9,
+`docs/rules/brain-core.md` s10 line 202) covers a brain that was down at
+01:45. It deliberately does NOT cover a brain killed mid-window: the
+killed-mid-run guard refuses that ("fan-out is non-atomic, do not wholesale
+re-run", ops-6, 2026-06-09), and the rules doc says to keep it -- "becoming
+has its own resume (section 4)". That resume is `arm_resume` below: on attach,
+a brain that comes up inside the window with faculties still unstamped for the
+target date arms the window job directly, and the pool skips the ones already
+stamped `success`. One night, one date, only what is missing.
+
+**The window's calls are ambient.** Tier A at priority 2 by default (the
+contract's "0 interactive, 1 ambient, 2 nightly"), Tier B at priority 1 for
+the taste verdicts and predict. The pool forces both onto every call a
+faculty makes, so `ModelGateway._check_ambient_hold` -- which keys on tier and
+priority, not on a registry (task 14 Part D.10, defect D-D1) -- holds a
+window faculty while the robot speaks exactly as it holds the appraiser.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as _dt
+import logging
+import os
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+from .jobs import JobSpec
+
+log = logging.getLogger("brain.scheduler.nightly")
+
+WINDOW_JOB = "nightly_window"
+ONCE_JOB = "nightly_once"
+#: The mid-window resume is its OWN job, not a re-arming of the window job.
+#: `Scheduler.start` calls `arm()`, which recomputes the next fire of every
+#: cron job -- so a `schedule_in` on the window job placed at attach time (and
+#: attach is before start, as it must be for `add_job`) is overwritten by the
+#: window's own 01:45. A job with neither `cron` nor `every_s` is left alone
+#: by `arm`, which is exactly what task 12 Part D built `schedule_in` for.
+RESUME_JOB = "nightly_resume"
+
+#: How long after `attach` a mid-window resume fires. Long enough that the
+#: brain has finished coming up (the warm turn, the prelude, the probes),
+#: short enough that a 03:10 restart is back in the night before 03:12.
+RESUME_DELAY_S = 90.0
+
+#: Margin over the window's own length for the job's wall-clock cap. The pool
+#: kills its own faculties at their own timeouts; this cap is the backstop for
+#: the pool itself, and it must exceed the window or a night that legitimately
+#: runs to 04:45 is recorded as a timeout.
+WINDOW_CAP_MARGIN_S = 600.0
+
+#: `docs/contracts/model-gateway.md`: "0 interactive, 1 ambient, 2 nightly".
+NIGHTLY_PRIORITY = 2
+AMBIENT_PRIORITY = 1
+
+
+# ------------------------------------------------------------------ knobs
+
+
+def _flag(value: str | None, default: bool) -> bool:
+    if value is None or value == "":
+        return default
+    return value.strip().lower() not in {"0", "false", "no", "off"}
+
+
+def _timeouts(value: str | None) -> dict[str, float]:
+    """`BRAIN_NIGHTLY_TIMEOUTS="becoming=900,predict=45"` -> a mapping.
+
+    Per-faculty overrides, because the rules give per-faculty numbers
+    (becoming's children 900 s, episodic 90, things 120, predict 8) and a box
+    that measures a different one must be able to say so without a code
+    change. An unparseable entry is dropped with a line, never a failed start.
+    """
+    out: dict[str, float] = {}
+    for part in (value or "").split(","):
+        entry = part.strip()
+        if not entry:
+            continue
+        name, _, raw = entry.partition("=")
+        try:
+            out[name.strip()] = float(raw)
+        except ValueError:
+            log.warning("nightly: BRAIN_NIGHTLY_TIMEOUTS entry %r ignored", entry)
+    return out
+
+
+@dataclass(frozen=True)
+class NightlyConfig:
+    """Every knob the night has. `deploy/brain.env.example` documents them."""
+
+    enabled: bool = True
+    #: `BRAIN_NIGHTLY_WINDOW`, local `HH:MM-HH:MM`. The rules' s1.2 span.
+    window: tuple[str, str] = ("01:45", "04:45")
+    #: `BRAIN_NIGHTLY_POOL`: how many faculties may be in flight at once.
+    #: Two, not one: the box has the cores, and a faculty blocked on a model
+    #: call should not stop a deterministic one behind it. Not more, because
+    #: the window's Tier A calls queue on one engine anyway.
+    size: int = 2
+    #: `BRAIN_NIGHTLY_TIMEOUTS`, per faculty, seconds.
+    timeouts: Mapping[str, float] = field(default_factory=dict)
+    #: `BRAIN_NIGHTLY_ONCE_AT`, local `HH:MM`. Part F's "run once tonight",
+    #: with no console and no shell into the process: set it, restart, and one
+    #: window runs at that time and never re-arms.
+    once_at: str | None = None
+    #: `BRAIN_NIGHTLY_RESUME`: arm the mid-window resume on attach.
+    resume: bool = True
+    #: `BRAIN_NIGHTLY_GATEWAY`: let faculties make model calls at all. Off is
+    #: the deterministic night -- every faculty runs, the model ones record
+    #: "no gateway" in their outcome.
+    gateway: bool = True
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> NightlyConfig:
+        from mind.nightly import WINDOW_END, WINDOW_START, parse_window
+
+        values = dict(env if env is not None else os.environ)
+        get = values.get
+        try:
+            window = parse_window(get("BRAIN_NIGHTLY_WINDOW") or f"{WINDOW_START}-{WINDOW_END}")
+        except ValueError as exc:
+            log.warning("nightly: %s; using %s-%s", exc, WINDOW_START, WINDOW_END)
+            window = (WINDOW_START, WINDOW_END)
+        once = (get("BRAIN_NIGHTLY_ONCE_AT") or "").strip() or None
+        if once:
+            try:
+                parse_window(f"{once}-{once}")
+            except ValueError:
+                log.warning("nightly: BRAIN_NIGHTLY_ONCE_AT=%r is not HH:MM; ignored", once)
+                once = None
+        return cls(
+            enabled=_flag(get("BRAIN_NIGHTLY"), True),
+            window=window,
+            size=max(1, int(get("BRAIN_NIGHTLY_POOL") or 2)),
+            timeouts=_timeouts(get("BRAIN_NIGHTLY_TIMEOUTS")),
+            once_at=once,
+            resume=_flag(get("BRAIN_NIGHTLY_RESUME"), True),
+            gateway=_flag(get("BRAIN_NIGHTLY_GATEWAY"), True),
+        )
+
+
+# --------------------------------------------------- the store, from a child
+
+
+@dataclass(frozen=True)
+class StoreFactory:
+    """A picklable "open the store" for a spawned faculty.
+
+    The store is one SQLite file, so a worker opens its own connection to the
+    same path -- WAL and a 5 s busy timeout are already set by `Store.open`,
+    which is what makes several faculties writing at once safe. A frozen
+    dataclass rather than a closure because the pool spawns: the child gets
+    this by pickle and calls it once.
+    """
+
+    path: str
+
+    def __call__(self) -> Any:  # pragma: no cover - runs in the child
+        from ..store import Store
+
+        return Store.open(self.path)
+
+
+# ------------------------------------------------- the gateway, from a child
+
+
+def gateway_caller(
+    gateway: Any, loop: asyncio.AbstractEventLoop, *, timeout_s: float = 300.0
+) -> Callable[[dict], dict]:
+    """A blocking, thread-safe "issue this model call" for the pool's parent.
+
+    The faculty is in a spawned process and cannot hold the gateway; the pool
+    relays its request up the pipe to here. This runs on the pool's own
+    thread, so the coroutine is submitted to the brain's loop and waited on --
+    which is exactly what puts the call under `_check_ambient_hold`, the
+    ambient registry and the gateway ledger, with the faculty's tier and
+    priority on it.
+    """
+    from ..gateway import CompletionRequest, JsonRequest
+
+    async def issue(req: Mapping[str, Any]) -> dict[str, Any]:
+        tier = str(req.get("tier") or "a")
+        priority = int(req.get("priority", NIGHTLY_PRIORITY))
+        tags = {"consumer": str(req.get("consumer") or "nightly"), "component": "nightly"}
+        if req.get("method") == "complete_json":
+            out = await gateway.complete_json(JsonRequest(
+                tier=tier, priority=priority, deadline_s=req.get("deadline_s"), tags=tags,
+                messages=list(req.get("messages") or []),
+                schema=dict(req.get("schema") or {}),
+                schema_name=str(req.get("schema_name") or "response"),
+                max_tokens=req.get("max_tokens"),
+            ))
+            return dict(out)
+        completion = await gateway.complete(CompletionRequest(
+            tier=tier, priority=priority, deadline_s=req.get("deadline_s"), tags=tags,
+            messages=list(req.get("messages") or []),
+            max_tokens=req.get("max_tokens"),
+        ))
+        return {"text": completion.text}
+
+    def call(req: dict) -> dict:
+        future = asyncio.run_coroutine_threadsafe(issue(req), loop)
+        return future.result(timeout=timeout_s)
+
+    return call
+
+
+# ------------------------------------------------------------- the window
+
+
+class NightlyWindow:
+    """The window: its knobs, its job, its target date, its health.
+
+    Built in `brain/app.py` beside the mind and attached to the scheduler on
+    the ASGI lifespan, the way the integration probes and the mind's ten jobs
+    are -- for the same reason: which faculties exist depends on which engine
+    modules this tree carries, and a job in `jobs.yaml` whose handler is
+    missing writes an error row on every fire.
+    """
+
+    def __init__(
+        self,
+        *,
+        store: Any,
+        gateway: Any = None,
+        config: NightlyConfig | None = None,
+        store_path: str | None = None,
+        pool: Any = None,
+        loop: asyncio.AbstractEventLoop | None = None,
+    ) -> None:
+        from mind.nightly import NightlyPool
+
+        from mind import faculties as faculty_registry
+
+        self.config = config or NightlyConfig()
+        self.store = store
+        self.gateway = gateway
+        self._loop = loop
+        self._scheduler: Any = None
+        self._registry = faculty_registry
+        #: Import every engine module and let it register. A module task 18's
+        #: other parts have not written yet is skipped with its reason, which
+        #: `/health.nightly.skipped` reports.
+        self.faculties = faculty_registry.assemble()
+        path = store_path if store_path is not None else str(getattr(store, "path", ""))
+        self.pool = pool if pool is not None else NightlyPool(
+            store_factory=StoreFactory(path) if path else None,
+            gateway_call=None,  # bound at attach: the loop is not running yet
+            size=self.config.size,
+            timeouts=self.config.timeouts,
+            window=self.config.window,
+        )
+        self.last: dict[str, Any] = {}
+        self.armed: str | None = None
+
+    # ---------------------------------------------------------- the specs
+
+    @property
+    def window_spec(self) -> JobSpec:
+        from mind.nightly import cron_at, window_bounds
+
+        start, end = self.config.window
+        day = _dt.date(2026, 1, 1)
+        begin, finish = window_bounds(day, start=start, end=end, tz="UTC")
+        span = (finish - begin).total_seconds()
+        return JobSpec(
+            name=WINDOW_JOB,
+            cron=cron_at(start),
+            handler=WINDOW_JOB,
+            # Task 11 D9's re-derivation, and the same one: a brain that was
+            # down at 01:45 runs the window once at boot, on the target date
+            # the missed fire had.
+            misfire="coalesce",
+            wall_cap_s=span + WINDOW_CAP_MARGIN_S,
+        )
+
+    @property
+    def resume_spec(self) -> JobSpec:
+        """The mid-window resume: no schedule of its own, armed by `attach`."""
+        return JobSpec(
+            name=RESUME_JOB,
+            handler=RESUME_JOB,
+            misfire="skip",
+            wall_cap_s=self.window_spec.wall_cap_s,
+        )
+
+    @property
+    def once_spec(self) -> JobSpec:
+        """Part F's one-shot: no cron, armed by `schedule_in`, never re-armed."""
+        return JobSpec(
+            name=ONCE_JOB,
+            handler=ONCE_JOB,
+            misfire="skip",
+            wall_cap_s=self.window_spec.wall_cap_s,
+        )
+
+    # -------------------------------------------------------- the handlers
+
+    def target_date(self, *, at: _dt.datetime, job: str = WINDOW_JOB) -> _dt.date:
+        """The service day this fire is for. The one place the rule is applied.
+
+        For the cron window, from its own *scheduled* fire, not from `at`: a
+        catch-up that runs at 09:00 is still the 01:45 window, and 01:45's
+        target date is yesterday. For the one-shot, from `at` itself -- it has
+        no schedule to look back at, and an arming at 22:00 or at 02:00 both
+        name the service day that is ending, which is the one the night reads.
+        """
+        from mind.nightly import target_date_for
+
+        fire = at
+        scheduler = self._scheduler
+        if job != ONCE_JOB and scheduler is not None:
+            # The window's own cron, whichever job is asking: a resume at 03:10
+            # is finishing the 01:45 window, and 01:45's date is the answer.
+            try:
+                previous = scheduler.previous_fire(scheduler.spec(WINDOW_JOB), at)
+            except Exception:  # noqa: BLE001 - a missing spec is not a missed night
+                previous = None
+            if previous is not None:
+                fire = previous
+        return target_date_for(fire)
+
+    def handler(self, job: str = WINDOW_JOB) -> Callable[[], Any]:
+        async def run() -> None:
+            await self.run_window(job=job)
+
+        return run
+
+    async def run_window(
+        self, *, job: str = WINDOW_JOB, at: _dt.datetime | None = None
+    ) -> dict[str, Any]:
+        """Run one window, off the brain's loop, and record it."""
+        scheduler = self._scheduler
+        now = at or (
+            scheduler.time.now() if scheduler is not None
+            else _dt.datetime.now().astimezone()
+        )
+        day = self.target_date(at=now, job=job)
+        self.pool.gateway_call = self._gateway_call()
+        log.info("nightly: window %s-%s for %s (%d faculties, pool %d)",
+                 self.config.window[0], self.config.window[1], day,
+                 len(self.pool.faculties()), self.config.size)
+        payload = await asyncio.to_thread(self.pool.run, self.store, target_date=day)
+        payload["job"] = job
+        self.last = payload
+        states = {f["name"]: f["state"] for f in payload.get("faculties", [])}
+        log.info("nightly: window for %s done: %s", day, states)
+        return payload
+
+    def _gateway_call(self) -> Callable[[dict], dict] | None:
+        if not self.config.gateway or self.gateway is None:
+            return None
+        loop = self._loop
+        if loop is None:
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:  # pragma: no cover - only outside the brain
+                return None
+        return gateway_caller(self.gateway, loop)
+
+    # ------------------------------------------------------------- attach
+
+    def attach(self, scheduler: Any) -> list[str]:
+        """Register the window job (and the one-shot), and arm any resume."""
+        self._scheduler = scheduler
+        if self._loop is None:
+            try:
+                self._loop = asyncio.get_running_loop()
+            except RuntimeError:  # pragma: no cover - attach is on the loop
+                self._loop = None
+        registered: list[str] = []
+        specs = ((self.window_spec, WINDOW_JOB), (self.resume_spec, RESUME_JOB),
+                 (self.once_spec, ONCE_JOB))
+        for spec, job in specs:
+            if job == ONCE_JOB and not self.config.once_at:
+                continue
+            if job == RESUME_JOB and not self.config.resume:
+                continue
+            try:
+                scheduler.add_job(spec, self.handler(job))
+            except Exception:  # noqa: BLE001 - one bad job is not a dead brain
+                log.warning("nightly: job %s could not be registered", job, exc_info=True)
+                continue
+            registered.append(job)
+        if ONCE_JOB in registered:
+            self._arm_once(scheduler)
+        if RESUME_JOB in registered:
+            self.arm_resume(scheduler)
+        log.info("nightly: %d job(s) registered (%s)", len(registered), ", ".join(registered))
+        return registered
+
+    def _arm_once(self, scheduler: Any) -> None:
+        """`BRAIN_NIGHTLY_ONCE_AT`: one window at that local time, once."""
+        now = scheduler.time.now()
+        hour, _, minute = (self.config.once_at or "").partition(":")
+        target = now.replace(hour=int(hour), minute=int(minute or 0), second=0, microsecond=0)
+        if target <= now:
+            target += _dt.timedelta(days=1)
+        delay = (target - now).total_seconds()
+        scheduler.schedule_in(ONCE_JOB, delay, now=now)
+        self.armed = target.isoformat()
+        log.info("nightly: one window armed for %s (BRAIN_NIGHTLY_ONCE_AT)", self.armed)
+
+    def arm_resume(self, scheduler: Any) -> str | None:
+        """A brain that comes up inside the window finishes the night.
+
+        Not the boot catch-up: that one is refused for a job killed mid-run
+        ("fan-out is non-atomic, do not wholesale re-run"), which is exactly
+        the state a brain killed at 03:10 leaves behind. This arms the window
+        job directly, and the pool's per-(faculty, date) stamp is what makes
+        it safe -- the faculties that finished are skipped, and only the
+        missing ones run, on the same target date.
+        """
+        from mind.nightly import missing_for, window_bounds
+
+        now = scheduler.time.now()
+        start, end = self.config.window
+        begin, finish = window_bounds(now.date(), start=start, end=end, tz=str(now.tzinfo))
+        if now < begin:  # the window is later tonight; the cron has it
+            begin, finish = window_bounds(
+                now.date() - _dt.timedelta(days=1), start=start, end=end, tz=str(now.tzinfo))
+        if not (begin <= now < finish):
+            return None
+        day = self.target_date(at=begin)
+        missing = missing_for(self.store, day, self.pool.faculties())
+        if not missing:
+            log.info("nightly: inside the window for %s, nothing missing", day)
+            return None
+        scheduler.schedule_in(RESUME_JOB, RESUME_DELAY_S, now=now)
+        self.armed = (now + _dt.timedelta(seconds=RESUME_DELAY_S)).isoformat()
+        log.info("nightly: resuming %s for %s in %.0f s (%d faculties missing: %s)",
+                 RESUME_JOB, day, RESUME_DELAY_S, len(missing), ", ".join(missing))
+        return self.armed
+
+    # ------------------------------------------------------------- health
+
+    def health(self) -> dict[str, Any]:
+        """`/health.nightly`, the brief's Part A.3 shape."""
+        from mind.nightly import stamps_for, target_date_for
+
+        scheduler = self._scheduler
+        now = scheduler.time.now() if scheduler is not None else _dt.datetime.now().astimezone()
+        day = self.target_date(at=now) if scheduler is not None else target_date_for(now)
+        names = [f.name for f in self.pool.faculties()]
+        rows = stamps_for(self.store, day, names)
+        live = {f["name"]: f for f in (self.last.get("faculties") or [])}
+        faculties = []
+        for name in names:
+            if name in live:
+                faculties.append(live[name])
+                continue
+            row = rows.get(name) or {}
+            detail = row.get("after_guards") if isinstance(row.get("after_guards"), dict) else {}
+            faculties.append({
+                "name": name,
+                "state": (detail or {}).get("state", "pending" if not row else row.get(
+                    "last_status")),
+                "started": (detail or {}).get("started"),
+                "ended": (detail or {}).get("ended"),
+                "ms": (detail or {}).get("ms", 0.0),
+                "outcome": (detail or {}).get("outcome", {}),
+            })
+        next_window = None
+        if scheduler is not None:
+            with_next = scheduler.next_fire(WINDOW_JOB)
+            next_window = with_next.isoformat() if with_next is not None else None
+        return {
+            "enabled": self.config.enabled,
+            "window": f"{self.config.window[0]}-{self.config.window[1]}",
+            "target_date": day.isoformat(),
+            "faculties": faculties,
+            "next_window": next_window,
+            "armed": self.armed,
+            "pool": self.config.size,
+            "timeouts": dict(self.config.timeouts),
+            "gateway": bool(self.config.gateway and self.gateway is not None),
+            "skipped": self._registry.skipped(),
+            "last": {k: v for k, v in self.last.items() if k != "faculties"},
+        }
+
+
+def build_nightly(brain: Any) -> NightlyWindow | None:
+    """The one call `brain/app.py` makes. `None` is a brain with no night."""
+    config = NightlyConfig.from_env(dict(os.environ))
+    if not config.enabled:
+        log.info("nightly: disabled (BRAIN_NIGHTLY=0)")
+        return None
+    try:
+        return NightlyWindow(store=brain.store, gateway=brain.gateway, config=config)
+    except Exception as exc:  # noqa: BLE001 - a broken night is not a dead brain
+        log.warning("nightly: could not be built (%s: %s)", type(exc).__name__, exc)
+        return None
+
+
+__all__ = [
+    "ONCE_JOB",
+    "RESUME_DELAY_S",
+    "RESUME_JOB",
+    "WINDOW_JOB",
+    "NightlyConfig",
+    "NightlyWindow",
+    "StoreFactory",
+    "build_nightly",
+    "gateway_caller",
+]

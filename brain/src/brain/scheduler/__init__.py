@@ -52,6 +52,13 @@ from .ledger import (
     JobLedger,
     JobRow,
 )
+from .nightly import (
+    ONCE_JOB,
+    WINDOW_JOB,
+    NightlyConfig,
+    NightlyWindow,
+    build_nightly,
+)
 from .scheduler import RunResult, Scheduler
 from .timebase import FakeTime, RealTime, Timebase
 
@@ -74,6 +81,9 @@ __all__ = [
     "JobsError",
     "JobsFile",
     "MISFIRE",
+    "NightlyConfig",
+    "NightlyWindow",
+    "ONCE_JOB",
     "REWARM_JOB",
     "RUNNING",
     "RealTime",
@@ -84,7 +94,9 @@ __all__ = [
     "SpeechHold",
     "TIMEOUT_EXIT_CODE",
     "Timebase",
+    "WINDOW_JOB",
     "boundary_handler",
+    "build_nightly",
     "build_brain_scheduler",
     "build_scheduler",
     "load_jobs",

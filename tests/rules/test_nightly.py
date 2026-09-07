@@ -1,0 +1,525 @@
+"""The nightly window against `docs/rules/mind-faculties.md` and task 18 Part A.
+
+Nothing here sleeps for a schedule: `brain.scheduler.FakeTime` is the clock in
+`test_nightly_week.py`, and the pool's own waiting is a real `poll` on a real
+child in the two tests that spawn one -- with `fork`, so a faculty defined in
+this file needs no pickling and the two-stage kill is still SIGTERM to a real
+process.
+
+Every test names the rule it holds:
+
+* the target date is the service day that ended at the 04:00 boundary
+  (task 11 D9, `jobs.yaml`'s `boundary_0400`; `becoming.py:62-77`);
+* a failed dependency runs the faculty anyway and records the gap (D1);
+* the stamp is per (faculty, target date), so a restart resumes only what is
+  missing (s4.4's re-run guard, generalised the way D4 says it is not today);
+* the window's calls are Tier A at priority 2, Tier B at priority 1, and the
+  yield rule holds them like any priority >= 1 call (D5, task 14 Part D.10).
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import time
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import pytest
+from brain.store import Store
+from mind.nightly import (
+    DONE,
+    FAILED,
+    SKIPPED,
+    TIMEOUT,
+    TIMEOUT_EXIT_CODE,
+    Digest,
+    Faculty,
+    FacultyRun,
+    NightlyPool,
+    cron_at,
+    inline_runner,
+    missing_for,
+    parse_window,
+    register,
+    registry,
+    stamp,
+    stamp_name,
+    stamp_row,
+    stamped,
+    target_date_for,
+    unregister,
+    window_bounds,
+)
+
+from mind import faculties as faculty_registry
+
+TZ = ZoneInfo("America/Vancouver")
+
+
+def at(text: str) -> _dt.datetime:
+    return _dt.datetime.strptime(text, "%Y-%m-%d %H:%M").replace(tzinfo=TZ)
+
+
+def day(text: str) -> _dt.date:
+    return _dt.date.fromisoformat(text)
+
+
+@pytest.fixture
+def store(tmp_path):
+    s = Store.open(tmp_path / "hexapod.db")
+    try:
+        yield s
+    finally:
+        s.close()
+
+
+@pytest.fixture(autouse=True)
+def clean_registry():
+    """The registry is module state; every test gets it empty and leaves it so."""
+    from mind import nightly
+
+    saved = list(nightly.FACULTIES)
+    nightly.FACULTIES.clear()
+    yield
+    nightly.FACULTIES.clear()
+    nightly.FACULTIES.extend(saved)
+
+
+# --------------------------------------------------------------- the record
+
+
+class Recorder:
+    """A faculty that records what it was handed. The whole grounding test."""
+
+    def __init__(self, name: str, *, outcome: dict | None = None,
+                 raises: BaseException | None = None, digest: dict | None = None) -> None:
+        self.name = name
+        self.seen: list[tuple[Any, Digest, _dt.date]] = []
+        self.outcome = outcome or {"ok": True}
+        self.raises = raises
+        self.digest = digest
+
+    def __call__(self, store, digest, target_date):
+        self.seen.append((store, digest, target_date))
+        if self.raises is not None:
+            raise self.raises
+        if self.digest is not None:
+            digest.data.update(self.digest)
+        return dict(self.outcome)
+
+    @property
+    def dates(self) -> list[_dt.date]:
+        return [d for _, _, d in self.seen]
+
+
+def faculty(name: str, run, **kw) -> Faculty:
+    kw.setdefault("timeout_s", 5.0)
+    kw.setdefault("order", 10)
+    return Faculty(name=name, run=run, **kw)
+
+
+def pool(**kw) -> NightlyPool:
+    kw.setdefault("size", 1)
+    kw.setdefault("runner", inline_runner(kw.pop("gateway_call", None)))
+    return NightlyPool(**kw)
+
+
+# ---------------------------------------------------------- the target date
+
+
+@pytest.mark.parametrize(
+    ("when", "expected"),
+    [
+        # The brief's own example: a window starting 01:45 on the 8th targets
+        # the 7th, because 04:00 is the day boundary (task 11's boundary_0400).
+        ("2026-09-08 01:45", "2026-09-07"),
+        ("2026-09-08 03:15", "2026-09-07"),  # becoming's hour
+        ("2026-09-08 03:59", "2026-09-07"),
+        ("2026-09-08 04:00", "2026-09-08"),  # the boundary itself
+        ("2026-09-08 04:45", "2026-09-08"),  # rhythm-fold, past the boundary
+        ("2026-09-08 23:30", "2026-09-08"),
+        ("2026-09-08 00:01", "2026-09-07"),
+        # D2: a catch-up that fires after noon the following day. The rule is
+        # applied to the window's SCHEDULED fire, not to this instant; asked
+        # about this instant it answers honestly for this instant.
+        ("2026-09-08 14:00", "2026-09-08"),
+        ("2026-03-08 03:00", "2026-03-07"),  # a DST spring-forward morning
+        ("2026-11-01 03:00", "2026-10-31"),  # a DST fall-back morning
+    ],
+)
+def test_target_date_is_the_service_day_that_ended(when, expected):
+    assert target_date_for(at(when)) == day(expected)
+
+
+def test_target_date_needs_a_local_datetime():
+    with pytest.raises(ValueError, match="aware"):
+        target_date_for(_dt.datetime(2026, 9, 8, 1, 45))
+
+
+def test_window_bounds_and_knob_parsing():
+    begin, end = window_bounds(day("2026-09-08"))
+    assert (begin.hour, begin.minute) == (1, 45)
+    assert (end.hour, end.minute) == (4, 45)
+    assert parse_window("01:45-04:45") == ("01:45", "04:45")
+    assert parse_window(" 1:45 - 4:5 ") == ("01:45", "04:05")
+    assert cron_at("01:45") == "45 1 * * *"
+    with pytest.raises(ValueError):
+        parse_window("01:45")
+    with pytest.raises(ValueError):
+        parse_window("25:00-04:45")
+
+
+# ------------------------------------------------------------- the registry
+
+
+def test_register_is_idempotent_by_name_and_orders_by_the_table():
+    first = faculty("becoming", Recorder("becoming"), order=30)
+    register(first)
+    register(faculty("predict", Recorder("predict"), order=80))
+    register(faculty("opinions", Recorder("opinions"), order=10))
+    assert [f.name for f in registry()] == ["opinions", "becoming", "predict"]
+    again = faculty("becoming", Recorder("becoming"), order=30, timeout_s=99.0)
+    register(again)
+    assert len([f for f in registry() if f.name == "becoming"]) == 1
+    assert next(f for f in registry() if f.name == "becoming").timeout_s == 99.0
+    assert unregister("predict") is True
+    assert unregister("predict") is False
+
+
+def test_assemble_skips_a_module_that_is_not_written_yet():
+    """Part A ships before Parts B to D: absence is a logged reason, not a crash."""
+    faculty_registry.assemble(modules=("becoming", "not_a_module"))
+    reasons = faculty_registry.skipped()
+    assert "not a module" not in reasons  # the name, not the sentence
+    assert "not_a_module" in reasons
+    assert "not importable" in reasons["not_a_module"]
+
+
+def test_assemble_calls_register_faculties(monkeypatch):
+    import types
+
+    from mind import nightly
+
+    module = types.ModuleType("mind.fakeengine")
+    recorder = Recorder("fake")
+
+    def register_faculties() -> None:
+        nightly.register(faculty("fake", recorder, order=1))
+
+    module.register_faculties = register_faculties
+    monkeypatch.setitem(__import__("sys").modules, "mind.fakeengine", module)
+    out = faculty_registry.assemble(modules=("fakeengine",))
+    assert [f.name for f in out] == ["fake"]
+    assert faculty_registry.skipped() == {}
+
+
+def test_order_table_fills_in_an_unplaced_faculty(monkeypatch):
+    import sys
+    import types
+
+    from mind import nightly
+
+    module = types.ModuleType("mind.fakeengine2")
+    module.register_faculties = lambda: nightly.register(
+        Faculty(name="episodic", run=Recorder("episodic"), timeout_s=5.0))
+    monkeypatch.setitem(sys.modules, "mind.fakeengine2", module)
+    out = faculty_registry.assemble(modules=("fakeengine2",))
+    assert out[0].order == faculty_registry.ORDER["episodic"]
+
+
+# ------------------------------------------------------- the pool, in order
+
+
+def test_the_window_runs_in_order_and_grounds_every_faculty_on_the_target_date(store):
+    """The extraction's D3 bug, fixed: nobody consults the wall clock."""
+    people = Recorder("people")
+    rituals = Recorder("rituals")
+    becoming = Recorder("becoming", digest={"day_summary": "a quiet day"})
+    p = pool(faculties=[
+        faculty("becoming", becoming, order=30),
+        faculty("people", people, order=50, deps=("becoming",)),
+        faculty("rituals", rituals, order=52, deps=("becoming",)),
+    ])
+    target = day("2026-09-07")
+    out = p.run(store, target_date=target)
+
+    assert [f["name"] for f in out["faculties"]] == ["becoming", "people", "rituals"]
+    assert [f["state"] for f in out["faculties"]] == [DONE, DONE, DONE]
+    assert out["target_date"] == "2026-09-07"
+    for r in (becoming, people, rituals):
+        assert r.dates == [target]
+        assert r.seen[0][1].target_date == target
+    # becoming's digest reaches the faculties that declare it a dependency.
+    assert people.seen[0][1].get("day_summary") == "a quiet day"
+    assert rituals.seen[0][1].get("day_summary") == "a quiet day"
+
+
+def test_a_failed_dependency_runs_with_what_exists_and_records_the_gap(store):
+    """D1: the pool design needs an explicit 'dep failed' policy. This is it."""
+    becoming = Recorder("becoming", raises=RuntimeError("comprehension failed"))
+    people = Recorder("people")
+    p = pool(faculties=[
+        faculty("becoming", becoming, order=30),
+        faculty("people", people, order=50, deps=("becoming", "opinions")),
+    ])
+    out = p.run(store, target_date=day("2026-09-07"))
+
+    states = {f["name"]: f for f in out["faculties"]}
+    assert states["becoming"]["state"] == FAILED
+    assert "comprehension failed" in states["becoming"]["detail"]
+    # The dependent ran anyway...
+    assert states["people"]["state"] == DONE
+    assert people.dates == [day("2026-09-07")]
+    # ...and both gaps are on its row: the one that failed and the one that
+    # was never registered at all.
+    gaps = states["people"]["outcome"]["gaps"]
+    assert "failed" in gaps["becoming"]
+    assert gaps["opinions"] == "not registered"
+    # And the faculty saw them, so it can say so in its own outcome.
+    assert set(people.seen[0][1].gaps) == {"becoming", "opinions"}
+
+
+def test_dependencies_hold_a_faculty_until_its_dep_is_terminal(store):
+    """becoming waits on the digest and opinions the way s4.4's RUN_ORDER says."""
+    seen: list[str] = []
+    p = pool(size=2, faculties=[
+        faculty("opinions", lambda s, d, t: (seen.append("opinions"), {"ok": 1})[1], order=10),
+        faculty("becoming", lambda s, d, t: (seen.append("becoming"), {"ok": 1})[1],
+                order=30, deps=("opinions",)),
+        faculty("episodic", lambda s, d, t: (seen.append("episodic"), {"ok": 1})[1],
+                order=56, deps=("becoming",)),
+    ])
+    p.run(store, target_date=day("2026-09-07"))
+    assert seen == ["opinions", "becoming", "episodic"]
+
+
+# --------------------------------------------------------------- the stamp
+
+
+def test_the_stamp_is_one_jobs_row_per_faculty_per_target_date(store):
+    p = pool(faculties=[faculty("becoming", Recorder("becoming"), order=30)])
+    p.run(store, target_date=day("2026-09-07"))
+
+    row = stamp_row(store, "becoming", day("2026-09-07"))
+    assert row is not None
+    assert row["key"] == "nightly:becoming@2026-09-07" == stamp_name(
+        "becoming", day("2026-09-07"))
+    assert row["last_status"] == "success"
+    assert row["schedule"] == "01:45-04:45"
+    assert row["wall_cap_s"] == 5.0
+    assert row["after_guards"]["target_date"] == "2026-09-07"
+    assert row["after_guards"]["state"] == DONE
+    assert row["last_start"] and row["last_end"]
+    assert stamped(store, "becoming", day("2026-09-07")) is True
+    # A different date is a different row: nothing is finished for the 8th.
+    assert stamped(store, "becoming", day("2026-09-08")) is False
+
+
+def test_a_failure_is_stamped_too_so_the_gap_is_visible(store):
+    p = pool(faculties=[faculty("people", Recorder("people", raises=ValueError("nope")),
+                                order=50)])
+    p.run(store, target_date=day("2026-09-07"))
+    row = stamp_row(store, "people", day("2026-09-07"))
+    assert row["last_status"] == "error"
+    assert stamped(store, "people", day("2026-09-07")) is False
+    assert missing_for(store, day("2026-09-07"),
+                       [faculty("people", Recorder("x"), order=50)]) == ["people"]
+
+
+def test_resume_only_missing_across_a_restart_on_the_same_target_date(store):
+    """s4.4's re-run guard, and the reason it exists: the integrators are not
+    idempotent ('interest deltas re-apply, mood re-nudges', 2026-06-11)."""
+    becoming = Recorder("becoming")
+    people = Recorder("people", raises=RuntimeError("killed"))
+    target = day("2026-09-07")
+    first = pool(faculties=[
+        faculty("becoming", becoming, order=30),
+        faculty("people", people, order=50),
+    ])
+    first.run(store, target_date=target)
+    assert becoming.seen and people.seen
+
+    # The brain restarts; the window is armed again for the SAME target date.
+    becoming2 = Recorder("becoming")
+    people2 = Recorder("people")
+    second = pool(faculties=[
+        faculty("becoming", becoming2, order=30),
+        faculty("people", people2, order=50),
+    ])
+    out = second.run(store, target_date=target)
+
+    states = {f["name"]: f for f in out["faculties"]}
+    assert states["becoming"]["state"] == SKIPPED
+    assert states["becoming"]["detail"] == "already done for this target date"
+    assert becoming2.seen == []           # not re-integrated
+    assert states["people"]["state"] == DONE
+    assert people2.dates == [target]      # the missing one ran, on the same date
+    assert stamped(store, "people", target) is True
+
+
+def test_a_new_night_targets_a_new_date_and_re_runs_everything(store):
+    becoming = Recorder("becoming")
+    p = pool(faculties=[faculty("becoming", becoming, order=30)])
+    p.run(store, target_date=day("2026-09-07"))
+    p.run(store, target_date=day("2026-09-08"))
+    assert becoming.dates == [day("2026-09-07"), day("2026-09-08")]
+
+
+def test_only_runs_a_named_subset(store):
+    a, b = Recorder("a"), Recorder("b")
+    p = pool(faculties=[faculty("a", a, order=1), faculty("b", b, order=2)])
+    out = p.run(store, target_date=day("2026-09-07"), only=["b"])
+    states = {f["name"]: f["state"] for f in out["faculties"]}
+    assert states == {"a": SKIPPED, "b": DONE}
+    assert a.seen == []
+
+
+# ------------------------------------------------------------- the timeout
+
+
+def hang(store, digest, target_date):  # pragma: no cover - killed by the pool
+    time.sleep(60)
+    return {"never": True}
+
+
+def quick(store, digest, target_date):
+    return {"ok": True, "pid_differs": True}
+
+
+@pytest.mark.filterwarnings("ignore:This process .* fork.*:DeprecationWarning")
+def test_a_timeout_kills_that_faculty_alone_and_the_others_still_run(store):
+    """The rules' per-job hard timeout, as a signal to ONE child.
+
+    `fork` here so the faculties in this file need no pickling; the shipped
+    pool spawns. What is being tested is the same either way: the parent stops
+    waiting, SIGTERMs that child, records exit 124, and carries on.
+    """
+    p = NightlyPool(
+        store_factory=lambda: store,
+        size=1,
+        start_method="fork",
+        faculties=[
+            faculty("slow", hang, order=10, timeout_s=0.5),
+            faculty("fast", quick, order=20),
+        ],
+    )
+    out = p.run(store, target_date=day("2026-09-07"))
+    states = {f["name"]: f for f in out["faculties"]}
+    assert states["slow"]["state"] == TIMEOUT
+    assert states["slow"]["exit_code"] == TIMEOUT_EXIT_CODE
+    assert "timed out after 0.5s" in states["slow"]["detail"]
+    assert states["fast"]["state"] == DONE           # the tree was not killed
+    assert stamp_row(store, "slow", day("2026-09-07"))["last_status"] == "timeout"
+    assert stamped(store, "fast", day("2026-09-07")) is True
+
+
+def test_the_next_night_does_not_re_run_what_finished_for_that_date(store):
+    """The timed-out one comes back; the completed one does not."""
+    target = day("2026-09-07")
+    stamp(store, FacultyRun(name="fast", state=DONE, started=time.time(),
+                            ended=time.time()), target, writer="test")
+    stamp(store, FacultyRun(name="slow", state=TIMEOUT, started=time.time(),
+                            ended=time.time()), target, writer="test")
+    fast, slow = Recorder("fast"), Recorder("slow")
+    p = pool(faculties=[faculty("slow", slow, order=10), faculty("fast", fast, order=20)])
+    out = p.run(store, target_date=target)
+    states = {f["name"]: f["state"] for f in out["faculties"]}
+    assert states == {"slow": DONE, "fast": SKIPPED}
+    assert fast.seen == []
+    assert slow.dates == [target]
+
+
+def boom(store, digest, target_date):  # pragma: no cover - dies in the child
+    raise SystemExit(3)
+
+
+@pytest.mark.filterwarnings("ignore:This process .* fork.*:DeprecationWarning")
+def test_a_child_that_dies_is_a_failed_row_not_a_dead_window(store):
+    p = NightlyPool(
+        store_factory=lambda: store, size=1, start_method="fork",
+        faculties=[faculty("boom", boom, order=10), faculty("fast", quick, order=20)],
+    )
+    out = p.run(store, target_date=day("2026-09-07"))
+    states = {f["name"]: f["state"] for f in out["faculties"]}
+    assert states["boom"] == FAILED
+    assert states["fast"] == DONE
+
+
+# ------------------------------------------------- tier, priority, the hold
+
+
+def test_every_faculty_carries_its_tier_and_priority_onto_its_calls(store):
+    """D5's new design: Tier A at priority 2 in the window, Tier B at 1 for
+    the taste verdicts and predict. The pool forces both; a faculty cannot
+    promote itself out of the yield rule."""
+    calls: list[dict] = []
+
+    def gateway_call(req: dict) -> dict:
+        calls.append(dict(req))
+        return {"ok": True}
+
+    def ask(store, digest, target_date):
+        digest.gateway.complete_json([{"role": "user", "content": "?"}], {"type": "object"})
+        return {"asked": True}
+
+    p = pool(gateway_call=gateway_call, faculties=[
+        faculty("becoming", ask, order=30),                       # Tier A, 2
+        faculty("predict", ask, order=80, tier="b", priority=1),  # Tier B, 1
+    ])
+    p.run(store, target_date=day("2026-09-07"))
+    assert [(c["tier"], c["priority"]) for c in calls] == [("a", 2), ("b", 1)]
+
+
+def test_the_ambient_hold_blocks_a_window_faculty_tier_a_call(store):
+    """`REWRITE-PLAN.md` 6.1 and task 14 Part D.10: the gateway keys the hold
+    on tier and priority, so the window is held exactly like the appraiser --
+    with no registry it could be left off."""
+    from brain.gateway import AmbientHeld, GatewayConfig, ModelGateway
+    from brain.scheduler import SpeechHold
+
+    hold = SpeechHold()
+    gateway = ModelGateway(config=GatewayConfig.default(), ambient_hold=hold)
+    call = _gateway_call_through(gateway)
+
+    outcomes: list[str] = []
+
+    def ask(store, digest, target_date):
+        try:
+            digest.gateway.complete_json([{"role": "user", "content": "?"}], {})
+        except Exception as exc:  # noqa: BLE001
+            outcomes.append(type(exc).__name__)
+            return {"held": True, "why": str(exc)}
+        return {"held": False}
+
+    hold.hold("speaking")
+    p = pool(gateway_call=call, faculties=[faculty("becoming", ask, order=30)])
+    out = p.run(store, target_date=day("2026-09-07"))
+    assert outcomes == ["GatewayHeld"]
+    assert out["faculties"][0]["outcome"]["held"] is True
+    assert "speaking" in out["faculties"][0]["outcome"]["why"]
+    assert AmbientHeld is not None  # the type the gateway raised, named here
+
+
+def _gateway_call_through(gateway):
+    """Issue the pool's request against a real gateway, synchronously.
+
+    The brain's own `gateway_caller` submits to the running loop; this is the
+    same two lines without one, which is all the hold test needs: the refusal
+    happens at `_check_ambient_hold`, before any socket.
+    """
+    import asyncio
+
+    from brain.gateway import JsonRequest
+
+    def call(req: dict) -> dict:
+        async def issue():
+            return await gateway.complete_json(JsonRequest(
+                tier=req["tier"], priority=req["priority"], deadline_s=None,
+                tags={"consumer": "nightly"},
+                messages=list(req.get("messages") or []),
+                schema=dict(req.get("schema") or {}),
+            ))
+
+        return asyncio.run(issue())
+
+    return call
