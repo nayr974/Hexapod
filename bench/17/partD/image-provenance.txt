@@ -57,3 +57,46 @@ vision launcher lane : vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concur
 --- is the 0731 lane's image anonymously reachable? (query only) ---
 manifest by digest: http 200
   layers 23  compressed 12.32 GiB
+
+===== Part D addendum: the 0731 text-lane image, pulled =====
+# host: gx10-2  2026-09-07T01:57:03-07:00
+# Requested by the planning session after task 17 was accepted, while gx10-1
+# is inside its nightly window. This is the last large transfer before task 19.
+# EXPECTED digest, recorded from the registry BEFORE any pull (see above, line 54):
+#   sha256:d8492e7677cf1b9aaa3344e0e6865efc468454013eee5ebabac85be90af027be
+# interface: Wi-Fi wlP9s9 10.0.0.46 (enP7s7 still has no carrier)
+# disk avail before: 617039876096 B
+2026-09-07T01:57:03-07:00
+Digest: sha256:d8492e7677cf1b9aaa3344e0e6865efc468454013eee5ebabac85be90af027be
+Status: Downloaded newer image for ghcr.io/bjk110/vllm-spark@sha256:d8492e7677cf1b9aaa3344e0e6865efc468454013eee5ebabac85be90af027be
+ghcr.io/bjk110/vllm-spark@sha256:d8492e7677cf1b9aaa3344e0e6865efc468454013eee5ebabac85be90af027be
+2026-09-07T01:57:04-07:00
+pull exit=0  wall: 1 s
+--- what landed ---
+id:     sha256:d8492e7677cf1b9aaa3344e0e6865efc468454013eee5ebabac85be90af027be
+arch:   arm64/linux
+size:   13225925139
+repodigest: ghcr.io/bjk110/vllm-spark@sha256:d8492e7677cf1b9aaa3344e0e6865efc468454013eee5ebabac85be90af027be
+
+# disk avail after: 617039843328 B
+
+--- why the pull took 1 s and grew the disk by 32 KB: layer sharing ---
+tonyd2wild layers : 46
+bjk110 layers     : 23
+shared            : 23
+only in tonyd2wild: 23
+only in bjk110    : 0
+
+So the two lanes' images are the SAME base with a different top. The 12.32 GiB
+each manifest advertises was paid once, on the first pull; the second cost 32 KB.
+
+--- vllm version inside the 0731 lane image ---
+vllm 0.21.1rc1.dev339+g1967a5627bc3
+
+--- drop the page cache this pull touched ---
+fadvise DONTNEED on 62 files, 192.6 GiB of file
+MemFree  43.4 -> 43.4 GiB
+Cached   37.9 -> 37.9 GiB
+               total        used        free      shared  buff/cache   available
+Mem:             121          39          43           0          39          81
+# final disk: /dev/nvme0n1p2  917G  296G  575G  34% /

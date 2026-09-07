@@ -814,7 +814,7 @@ again. `bench/17/partD/verify_checkpoint.py`.
 | lane | image | state |
 |---|---|---|
 | vision launcher | `ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b` | **pulled**, digest `sha256:c2560d5a…15440`, arm64/linux, 13,226,812,244 B, 382 s |
-| 0731 text | `ghcr.io/bjk110/vllm-spark@sha256:d8492e76…f027be` | **not pulled**; manifest confirmed reachable anonymously, 23 layers, 12.32 GiB compressed |
+| 0731 text | `ghcr.io/bjk110/vllm-spark@sha256:d8492e76…f027be` | **pulled** in the addendum below; digest matches, arm64/linux, 13,225,925,139 B |
 
 The digest was recorded from the registry **before** pulling and matches what
 landed, so the pull is verified against a value taken independently of it.
@@ -918,3 +918,49 @@ that can be pulled or hash-verified. Until that is identified, GLM cannot be
 prepared the way Part D.2 prepared DeepSeek, and the ≈84.5 GiB per rank sits
 inside the same either/or with the speech engines that section 3 of the launch
 plan describes.
+
+### Addendum, 2026-09-07 01:57 local: the 0731 text-lane image pulled
+
+Requested by the planning session after task 17 was accepted, while `gx10-1` was
+inside its nightly window. Recorded here rather than rewritten into Part D.2
+above, so the order things were learned in stays visible.
+
+```
+ghcr.io/bjk110/vllm-spark@sha256:d8492e7677cf1b9aaa3344e0e6865efc468454013eee5ebabac85be90af027be
+arch  : arm64/linux
+size  : 13,225,925,139 B
+vllm  : 0.21.1rc1.dev339+g1967a5627bc3
+```
+
+**The digest matches the one recorded from the registry before any pull**, which
+was written down in Part D.2 while this image was still only a manifest query.
+That is the point of having recorded it early: the check is against a value taken
+independently of the pull.
+
+The vLLM version inside corroborates `DESIGN-SUMMARY.md` 6.3, which describes this
+lane's runtime as "a patched vLLM 0.21 image" — it is a `0.21.1rc1` development
+build.
+
+**It cost 1 second and 32 KB of disk, and the reason corrects an assumption in
+Part D.2 above.** That section presented the two lanes as two images with two
+separate 12.32 GiB costs. They are not independent:
+
+| | layers |
+|---|---|
+| `bjk110/vllm-spark` | 23 |
+| `tonyd2wild/vllm-dspark-runtime` | 46 |
+| shared | **23** |
+| only in `bjk110` | **0** |
+
+Every one of `bjk110`'s 23 layers is already in `tonyd2wild`'s 46 — the text-lane
+image is a strict prefix of the vision-lane image, which is that image plus 23
+more layers. `tonyd2wild` built on top of it. So the 12.32 GiB was paid once, on
+the first pull, and holding **both** lanes on this box costs what one costs.
+Disk was 575 GB free before and after.
+
+Page cache was already flat at 43.4 GiB MemFree, so the post-pull
+`drop-pagecache.py` run had nothing to reclaim; it is recorded as run and as a
+no-op rather than skipped.
+
+This was the last large transfer. The box is quiet and holding for task 19's
+first window.
