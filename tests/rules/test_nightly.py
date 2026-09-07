@@ -575,6 +575,12 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     # deterministic arithmetic over one day of samples plus a threshold over the
     # occurrence ledger, with no model call, so it takes a short one.
     "rhythm_fold": (60.0, "no rule (rule 160 gives the fold no cap; it is model-free)"),
+    # Task 20 Part C, the two weekly jobs. s18 gives reflect "timeout 120"; s17
+    # gives eras no number of its own and borrows becoming's 90 s. Each faculty
+    # cap is the call's deadline plus a minute, so a model that answers at the
+    # limit is not killed by its own wrapper.
+    "reflect": (180.0, "s18 reflect.py:42-43 (120 s call) + 60 s"),
+    "eras": (150.0, "s17 (no cap; becoming's 90 s call) + 60 s"),
     "loom": (60.0, "no rule (s10's 900 s is a refractory)"),
     "reverie": (60.0, "no rule (s10's 1500 s is a refractory)"),
     "replay": (60.0, "no rule (s10's 600 s is a refractory)"),

@@ -197,6 +197,12 @@ class Faculty:
     #: "a" for Tier A (the window's default, priority 2); "b" for Tier B
     #: (priority 1: taste verdicts and predict -- the brief's Part A.3).
     tier: str = "a"
+    #: Task 20 Part C. "nightly" stamps per target date; "weekly" stamps per
+    #: the Sunday its target date belongs to, so a weekly faculty runs once a
+    #: week and catches up if the brain was down on the night it was due. The
+    #: run signature is unchanged -- a weekly faculty is handed the same target
+    #: date as everything else; only its stamp is coarser.
+    cadence: str = "nightly"
     priority: int = 2
     #: Position in the rules' s1.2 table. Ties break on registration order;
     #: the default sorts an unplaced faculty after every placed one. It has a
@@ -411,21 +417,42 @@ def failed_outcome(state: str, outcome: Mapping[str, Any] | None) -> str:
     return FAILED if outcome.get(OK_KEY) is False else state
 
 
-def stamp_name(faculty: str, day: date) -> str:
-    """The `jobs.key` of one faculty's completion on one target date."""
+def week_of(day: date) -> date:
+    """The Sunday that ends `day`'s week -- the week a weekly faculty is for.
+
+    Task 20 Part C. `jobs.yaml` puts both weekly jobs late on Sunday (eras
+    23:40, reflect 23:50), so the week they summarise is the one ENDING that
+    Sunday. Keying on that Sunday's date rather than an ISO week number makes
+    the catch-up fall out for free: a Sunday the brain was down leaves the key
+    unstamped, and Monday's window -- whose target date still belongs to that
+    same Sunday-ended week -- runs it. The following Sunday is a new key.
+
+    `date.weekday()` is Monday 0 .. Sunday 6, so a Sunday maps to itself.
+    """
+    if day.weekday() == 6:  # already a Sunday: the week it ends is its own
+        return day
+    return day - _dt.timedelta(days=day.weekday() + 1)
+
+
+def stamp_name(faculty: str, day: date, *, cadence: str = "nightly") -> str:
+    """The `jobs.key` of one faculty's completion on one target date or week."""
+    if cadence == "weekly":
+        return f"weekly:{faculty}@{week_of(day).isoformat()}"
     return f"nightly:{faculty}@{day.isoformat()}"
 
 
-def stamp_row(store: StoreLike, faculty: str, day: date) -> dict[str, Any] | None:
+def stamp_row(store: StoreLike, faculty: str, day: date, *,
+              cadence: str = "nightly") -> dict[str, Any] | None:
     try:
-        row = store.get("jobs", stamp_name(faculty, day))
+        row = store.get("jobs", stamp_name(faculty, day, cadence=cadence))
     except Exception:  # noqa: BLE001 - a read must never kill the window
         log.warning("nightly: stamp read failed for %s", faculty, exc_info=True)
         return None
     return dict(row) if row else None
 
 
-def stamped(store: StoreLike, faculty: str, day: date) -> bool:
+def stamped(store: StoreLike, faculty: str, day: date, *,
+            cadence: str = "nightly") -> bool:
     """Has `faculty` completed for `day`? The resume-only-missing guard.
 
     s4.4's re-run guard, generalised across dates the way D4 records it is
@@ -437,13 +464,14 @@ def stamped(store: StoreLike, faculty: str, day: date) -> bool:
     ("integrations are NOT idempotent ... interest deltas re-apply, mood
     re-nudges", 2026-06-11).
     """
-    row = stamp_row(store, faculty, day)
+    row = stamp_row(store, faculty, day, cadence=cadence)
     return bool(row) and row.get("last_status") == STATUS[DONE]
 
 
 def stamp(store: StoreLike, run: FacultyRun, day: date, *, writer: str,
           deps: Sequence[str] = (), timeout_s: float = DEFAULT_TIMEOUT_S,
-          window: tuple[str, str] = (WINDOW_START, WINDOW_END)) -> None:
+          window: tuple[str, str] = (WINDOW_START, WINDOW_END),
+          cadence: str = "nightly") -> None:
     """Write one faculty's row for one target date.
 
     Every terminal state is written, not just `done`: a timeout that left no
@@ -454,6 +482,8 @@ def stamp(store: StoreLike, run: FacultyRun, day: date, *, writer: str,
         **run.as_dict(),
         "faculty": run.name,
         "target_date": day.isoformat(),
+        "cadence": cadence,
+        **({"target_week": week_of(day).isoformat()} if cadence == "weekly" else {}),
         "window": f"{window[0]}-{window[1]}",
         "deps": list(deps),
     }
@@ -469,7 +499,7 @@ def stamp(store: StoreLike, run: FacultyRun, day: date, *, writer: str,
     if run.ended is not None:
         value["last_end"] = iso(run.ended)
     try:
-        store.set("jobs", stamp_name(run.name, day), value, writer=writer)
+        store.set("jobs", stamp_name(run.name, day, cadence=cadence), value, writer=writer)
     except Exception:  # noqa: BLE001
         log.warning("nightly: stamp write failed for %s", run.name, exc_info=True)
 
@@ -489,7 +519,7 @@ def missing_for(
 ) -> list[str]:
     """Which faculties still owe `day` a run. The resume set."""
     chosen = faculties if faculties is not None else registry()
-    return [f.name for f in chosen if not stamped(store, f.name, day)]
+    return [f.name for f in chosen if not stamped(store, f.name, day, cadence=f.cadence)]
 
 
 # ------------------------------------------------- the gateway, from a child
@@ -913,7 +943,8 @@ class NightlyPool:
                     ctx.data = dict(digest_out)
                 ctx.upstream[f.name] = run.outcome
             stamp(store, run, target_date, writer=self.writer,
-                  deps=f.deps, timeout_s=f.timeout_s, window=self.window)
+                  deps=f.deps, timeout_s=f.timeout_s, window=self.window,
+                  cadence=f.cadence)
 
         while pending or in_flight:
             progressed = False
@@ -926,11 +957,13 @@ class NightlyPool:
                     pending.remove(name)
                     progressed = True
                     continue
-                if resume and stamped(store, name, target_date):
-                    prior = stamp_row(store, name, target_date) or {}
+                if resume and stamped(store, name, target_date, cadence=f.cadence):
+                    prior = stamp_row(store, name, target_date, cadence=f.cadence) or {}
                     detail = prior.get("after_guards") or {}
                     run.state = SKIPPED
-                    run.detail = "already done for this target date"
+                    run.detail = ("already done for this target week"
+                                  if f.cadence == "weekly"
+                                  else "already done for this target date")
                     run.outcome = dict(detail.get("outcome") or {}) if isinstance(
                         detail, Mapping) else {}
                     ctx.upstream[name] = run.outcome
@@ -1025,6 +1058,7 @@ __all__ = [
     "registry",
     "stamp",
     "stamp_name",
+    "week_of",
     "stamp_row",
     "stamped",
     "stamps_for",

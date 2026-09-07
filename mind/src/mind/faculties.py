@@ -63,6 +63,9 @@ ENGINE_MODULES = (
     "music",
     # Task 20 Part B.1: rule 160's 04:45 fold and rule 159's mint.
     "rhythm",
+    # Task 20 Part C: the two weekly jobs.
+    "eras",
+    "reflect",
 )
 
 #: `docs/rules/mind-faculties.md` s1.2 and s4.4. Gaps in the numbering are
@@ -101,6 +104,10 @@ ORDER: dict[str, int] = {
     "music": 96,
     # Task 20 Part B.1: deterministic, depends on nothing the night writes.
     "rhythm_fold": 98,
+    # Task 20 Part C: the weekly pair, Sunday. eras ten minutes ahead of
+    # reflect "by schedule only" -- the job table names no dependency.
+    "eras": 118,
+    "reflect": 120,
 }
 
 
