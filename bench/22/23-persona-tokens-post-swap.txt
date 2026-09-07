@@ -1,0 +1,36 @@
+# persona tokens  2026-09-07T20:46:05+00:00
+# prompts dir      /home/ryan/Repos/Hexapod/prompts
+# tier A           http://127.0.0.1:8000 model tier-a (POST /tokenize only)
+# STATE            no placeholder marker in any of the three
+registry: 4 families ['camera', 'deep_think', 'memory', 'web'], 7 tools ['camera', 'deep_think', 'mark_moment', 'note_curiosity', 'remember_fact', 'web_fetch', 'web_search']
+specs: 7 tools, 5557 bytes of JSON
+block: 1568 tokens (source metrics: http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label)
+prelude: 104 tokens (word budget), 0 memory file(s)
+
+[with the 7 tool specs]
+  bootstrap raw       11024
+  bootstrap SEALED    12544  (8 whole block(s), +1520 filler)
+  +prelude raw        11143
+  +prelude SEALED     14112  (9 whole block(s), +2969 filler total)
+  prelude owns       1 block(s)
+  /tokenize calls    8
+
+--- for prompts/PROVENANCE.md -------------------------------------
+
+"The real files (2026-09-07)" table -- paste over the three rows:
+
+| file | bytes | sha256 | tokens |
+|---|---|---|---|
+| `SOUL.md` | 3,484 | `ac4e9f909bbbd180f4a13ae0ebd1cc95dbfb50619f871b736493b81cababb490` | 816 |
+| `IDENTITY.md` | 553 | `5d6b35fcfeae2b9d872d61c3d249c95461a7c24803257d08bcefdc2e89adf688` | 143 |
+| `USER.md` | 866 | `057544f5413fd2897b94dd2bd0432f731efc7456bbca7a6309ad695ab1c13b03` | 225 |
+
+(prompt form, the column's own form. The messages form, for reference: SOUL.md 820, IDENTITY.md 147, USER.md 229.)
+
+the three sum to 1,184 tokens in the prompt form.
+
+"How the token counts were taken" -- the sealed pair, with the 7 tool specs
+and block 1568 from the engine's own metrics:
+
+  bootstrap sealed          **12,544** tokens (8 x 1,568)
+  bootstrap+prelude sealed  **14,112** tokens (9 x 1,568)

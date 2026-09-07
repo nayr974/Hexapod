@@ -65,13 +65,26 @@ become on that date, and a later re-copy is a deliberate act.
 
 | file | bytes | sha256 | tokens |
 |---|---|---|---|
-| `SOUL.md` | 3,511 | `64b7f18da0c3881587f356eca4b17cc70bed0232a7820d7c2e9242957b6258fa` | (gx10-1 fills in at the restart) |
-| `IDENTITY.md` | 567 | `cffeee35d78d1d70089536a92bae070cb0977721ecfd7b6dc377620c1267b7ca` | (same) |
-| `USER.md` | 885 | `184b676e1274a639c786a4b7a4225220a486b188b54d579e8e71af47d5574fde` | (same) |
+| `SOUL.md` | 3,511 | `64b7f18da0c3881587f356eca4b17cc70bed0232a7820d7c2e9242957b6258fa` | 816 |
+| `IDENTITY.md` | 567 | `cffeee35d78d1d70089536a92bae070cb0977721ecfd7b6dc377620c1267b7ca` | 143 |
+| `USER.md` | 885 | `184b676e1274a639c786a4b7a4225220a486b188b54d579e8e71af47d5574fde` | 225 |
 
 The three are far smaller than the placeholders (4,963 bytes against
 18,399), so the stable prefix shrinks; the aligner re-pads at the next
-start and the new count goes here. `becoming.persona_note()` keyed on the
+start and the new count goes here.
+
+Filled by gx10-1 at the restart of 2026-09-07T20:45:49Z (brain MainPID
+3639241, tree b97931c; `bench/22/23-persona-tokens-post-swap.txt`). Tokens
+are the prompt form on Tier A's `/tokenize`, counted on this box's checkout,
+which git writes with LF line endings: 3,484 / 553 / 866 bytes with sha256
+`ac4e9f90…`, `5d6b35fc…`, `057544f5…` on disk here; the bytes and sha256s in
+the table are the committed (CRLF) blobs. The three sum to 1,184 tokens
+(the placeholders cost 4,014). The sealed prefix with the 7 tool specs:
+bootstrap 11,151 raw -> **12,544** (8 x 1,568); bootstrap+prelude ->
+**14,112** (9 x 1,568), one block fewer than task 13's 15,680. The live
+warm after the restart: prompt 15,899, cached 0 on the first turn (a new
+prefix), 7,761 ms; the summary register now reads "I am Reachy"
+(`BRAIN_HISTORY_ROBOT_LABEL=Reachy` set in the env, IDENTITY.md's name). `becoming.persona_note()` keyed on the
 placeholder marker, which these files do not carry, so the digest's
 `persona` field stops saying "placeholder" from the first night after the
 restart.

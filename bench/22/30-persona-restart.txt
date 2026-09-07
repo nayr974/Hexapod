@@ -1,0 +1,25 @@
+# persona swap on gx10-1: tests on the merged tree, label, restart, tokens  2026-09-07T20:44:15Z
+HEAD b97931c
+All checks passed!
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2848 passed, 1 skipped, 1 xfailed, 160 warnings in 92.38s (0:01:32)
+$ label: BRAIN_HISTORY_ROBOT_LABEL=Reachy (IDENTITY.md names the robot Reachy; the default is lowercase)
+111:BRAIN_HISTORY_ROBOT_LABEL=Reachy
+600 ryan
+$ import + restart 20:45:48Z
+import ok
+health after 6x2s: ok 20:45:59Z
+MainPID=3639241
+ActiveEnterTimestamp=Mon 2026-09-07 20:45:49 UTC
+prefix_tokens 14112 | prefix_warm {'ok': True, 'prompt_tokens': 15899, 'cached_tokens': 0, 'ms': 7761, 'tools': 7} | history register: This is my own recap, in my own words: I am Reachy, I was in
+102457:2026-09-07 20:45:50,142 INFO    brain.app: context: prefix aligned 11151 -> 14112 tokens (+2961 padding, 9 block(s) of 1568, block size from metrics, 7 t
+102537:2026-09-07 20:45:57,979 INFO    brain.app: context: prefix warm 7761 ms for session reachy (prompt 15899, cached 0, 8 completion token(s), 7 tool spec(s)
+robot sockets: 2
+$ uv run python bench/22/persona_tokens.py  (post-swap)
+# STATE            no placeholder marker in any of the three
+| `SOUL.md` | 3,484 | `ac4e9f909bbbd180f4a13ae0ebd1cc95dbfb50619f871b736493b81cababb490` | 816 |
+| `IDENTITY.md` | 553 | `5d6b35fcfeae2b9d872d61c3d249c95461a7c24803257d08bcefdc2e89adf688` | 143 |
+| `USER.md` | 866 | `057544f5413fd2897b94dd2bd0432f731efc7456bbca7a6309ad695ab1c13b03` | 225 |
+"How the token counts were taken" -- the sealed pair, with the 7 tool specs
+  bootstrap sealed          **12,544** tokens (8 x 1,568)
+  bootstrap+prelude sealed  **14,112** tokens (9 x 1,568)
