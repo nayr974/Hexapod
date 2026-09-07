@@ -37,7 +37,14 @@ responding; the Pi app's camera pipeline had died in the morning and its
 face-gated transcript path dropped every utterance while the brain
 transcribed them all; a `make robot-deploy` with the same wheel restored
 the camera and the sockets; recorded in results 21 and as a section 9
-risk with the Phase 5 consequence. **Phase 3's code is complete.** What
+risk with the Phase 5 consequence. At 21:28Z the robot told Ryan "STT
+has been down for hours": nothing was down (both sockets accepted, the
+brain transcribing every turn, no refusal); the model confabulated an
+engine status when asked why it misheard "Richie" as "Ricci". Two items
+for the next mind brief: a truthful one-line engine-health fact in the
+Self block (STT and TTS reachable, reconnects today) so it can answer
+that question honestly, and "Richie" in the wake and STT alias list if
+Ryan uses it for the robot. **Phase 3's code is complete.** What
 remains of the phase is the week of clean nights (night two is tonight,
 the first with Ryan's persona and the corpus marks) and Ryan's judgment
 of the four pages once gx10-1's next restart serves them. gx10-2 holds.
