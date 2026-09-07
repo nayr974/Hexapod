@@ -1,0 +1,82 @@
+# boot catch-up window for 2026-09-05 at 05:05:35-40Z: what it did (read-only)
+jobs columns: ['id', 'key', 'ts', 'updated_at', 'writer', 'schedule', 'misfire_policy', 'after_guards', 'last_start', 'last_end', 'last_status', 'running_pid', 'wall_cap_s']
+jobs stamps: 0
+# model_gateway rows since 05:05:30Z
+   05:05:36.883 a 1 warm 17434 3 853.923 None
+   05:05:42.239 b 1 mind.loom 519 117 6466.642 None
+   05:05:57.836 embed 1 recall.write 36 1 20.06 None
+   05:05:57.842 embed 0 recall 36 1 25.973 None
+   05:06:06.460 a 0 turn 15889 11 8613.435 None
+   05:06:06.479 embed 1 recall.write 12 1 15.38 None
+   05:06:07.833 b 1 mind.intent 130 18 2053.169 None
+   05:06:09.039 a 1 warm 17434 8 2352.041 None
+   05:06:12.827 embed 1 recall.write 18 1 12.085 None
+   05:06:12.830 embed 0 recall 18 1 14.766 None
+   05:06:17.915 b 1 mind.intent 119 18 2132.746 None
+model calls: 11
+# ledger rows by source since 05:05:30Z
+   ('model_gateway', 11)
+   ('gateway', 6)
+   ('integration', 5)
+   ('becoming', 4)
+   ('loom', 2)
+   ('scheduler', 2)
+   ('belief', 1)
+   ('memory', 1)
+   ('people', 1)
+   ('predict', 1)
+   ('preoccupation', 1)
+   ('replay', 1)
+   ('reverie', 1)
+   ('rituals', 1)
+# jobs keys (all), and any row mentioning nightly
+   ('boundary_0400', 'success', '2026-09-06T12:59:22.924Z', '2026-09-06T12:59:22.924Z')
+   ('briefing_fetch', 'success', '2026-09-07T04:17:00.002Z', '2026-09-07T04:17:00.002Z')
+   ('integration_briefing', 'success', '2026-09-07T05:06:08.800Z', '2026-09-07T05:06:08.800Z')
+   ('integration_home_assistant', 'success', '2026-09-07T05:06:07.767Z', '2026-09-07T05:06:07.767Z')
+   ('integration_roon', 'success', '2026-09-07T05:06:08.264Z', '2026-09-07T05:06:08.265Z')
+   ('mind_appraise', 'success', '2026-09-07T05:06:25.775Z', '2026-09-07T05:06:25.780Z')
+   ('mind_belief', None, None, None)
+   ('mind_curiosity_decay', None, None, None)
+   ('mind_deliver', 'success', '2026-09-06T23:34:49.671Z', '2026-09-06T23:35:04.376Z')
+   ('mind_drives', 'success', '2026-09-07T05:04:46.325Z', '2026-09-07T05:04:46.329Z')
+   ('mind_loom', 'success', '2026-09-07T05:05:35.769Z', '2026-09-07T05:05:42.244Z')
+   ('mind_mood', 'success', '2026-09-07T04:54:46.315Z', '2026-09-07T04:54:46.318Z')
+   ('mind_music_scrobble', None, None, None)
+   ('mind_predict', None, None, None)
+   ('mind_preoccupation', None, None, None)
+   ('mind_propose', None, None, None)
+   ('mind_replay', None, None, None)
+   ('mind_residents', 'success', '2026-09-07T05:06:25.776Z', '2026-09-07T05:06:25.785Z')
+   ('mind_rest_beats', 'success', '2026-09-07T05:06:25.776Z', '2026-09-07T05:06:25.785Z')
+   ('mind_reverie', None, None, None)
+   ('mind_rhythm', 'success', '2026-09-07T05:04:46.556Z', '2026-09-07T05:04:46.557Z')
+   ('mind_route', 'success', '2026-09-07T05:06:25.776Z', '2026-09-07T05:06:25.784Z')
+   ('mind_soma', 'success', '2026-09-07T05:04:46.326Z', '2026-09-07T05:04:46.348Z')
+   ('mind_taste', 'success', '2026-09-07T05:00:00.002Z', '2026-09-07T05:00:00.003Z')
+   ('mind_writeback', 'success', '2026-09-07T05:06:25.776Z', '2026-09-07T05:06:25.779Z')
+   ('nightly:becoming@2026-09-05', 'success', '2026-09-07T05:05:36.372Z', '2026-09-07T05:05:36.788Z')
+   ('nightly:belief@2026-09-05', 'success', '2026-09-07T05:05:40.005Z', '2026-09-07T05:05:40.387Z')
+   ('nightly:briefing@2026-09-05', 'success', '2026-09-07T05:05:40.005Z', '2026-09-07T05:05:40.415Z')
+   ('nightly:concepts@2026-09-05', 'success', '2026-09-07T05:05:38.798Z', '2026-09-07T05:05:39.175Z')
+   ('nightly:daily_digest@2026-09-05', 'success', '2026-09-07T05:05:35.770Z', '2026-09-07T05:05:36.262Z')
+   ('nightly:episodic@2026-09-05', 'success', '2026-09-07T05:05:38.176Z', '2026-09-07T05:05:38.582Z')
+   ('nightly:intentions@2026-09-05', 'success', '2026-09-07T05:05:37.575Z', '2026-09-07T05:05:38.038Z')
+   ('nightly:loom@2026-09-05', 'success', '2026-09-07T05:05:38.178Z', '2026-09-07T05:05:38.602Z')
+   ('nightly:mood_integrate@2026-09-05', 'success', '2026-09-07T05:05:36.973Z', '2026-09-07T05:05:37.448Z')
+   ('nightly:music@2026-09-05', 'success', '2026-09-07T05:05:40.406Z', '2026-09-07T05:05:40.769Z')
+   ('nightly:opinions@2026-09-05', 'success', '2026-09-07T05:05:35.771Z', '2026-09-07T05:05:36.260Z')
+   ('nightly:people@2026-09-05', 'success', '2026-09-07T05:05:36.974Z', '2026-09-07T05:05:37.377Z')
+   ('nightly:predict@2026-09-05', 'success', '2026-09-07T05:05:36.373Z', '2026-09-07T05:05:36.796Z')
+   ('nightly:preoccupation@2026-09-05', 'success', '2026-09-07T05:05:39.603Z', '2026-09-07T05:05:39.994Z')
+   ('nightly:replay@2026-09-05', 'success', '2026-09-07T05:05:39.402Z', '2026-09-07T05:05:39.845Z')
+   ('nightly:reverie@2026-09-05', 'success', '2026-09-07T05:05:39.201Z', '2026-09-07T05:05:39.571Z')
+   ('nightly:rituals@2026-09-05', 'success', '2026-09-07T05:05:37.575Z', '2026-09-07T05:05:37.991Z')
+   ('nightly:self_intentions@2026-09-05', 'success', '2026-09-07T05:05:38.800Z', '2026-09-07T05:05:39.285Z')
+   ('nightly_resume', None, None, None)
+   ('nightly_window', 'success', '2026-09-07T05:05:35.769Z', '2026-09-07T05:05:40.808Z')
+   ('prefix_rewarm', 'success', '2026-09-06T12:59:22.924Z', '2026-09-06T12:59:25.011Z')
+# state keys mentioning nightly / becoming / digest
+Traceback (most recent call last):
+  File "<stdin>", line 7, in <module>
+sqlite3.OperationalError: no such column: value

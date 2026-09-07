@@ -1,0 +1,25 @@
+# pre-night restart onto d1a31b0  2026-09-07T05:05:34Z
+$ schema before:
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+sqlite3.OperationalError: no such column: value
+$ uv run python -c 'import brain.app'
+import ok
+$ systemctl --user restart brain.service  05:05:34Z
+health after 2x2s: ok  05:05:36Z
+MainPID=2071762
+NRestarts=0
+ActiveEnterTimestamp=Mon 2026-09-07 05:05:34 UTC
+schema 8
+nightly {"enabled": true, "window": "01:45-04:45", "target_date": "2026-09-05", "faculties": [{"name": "daily_digest", "state": "done", "started": 1788757535.770307, "ended": 1788757536.2621865, "ms": 491.7, "outcome": {"ok": true, "date": "2026-09-05", "quiet": false, "counts": {"around": 0, "music": 0, "mood": 0, "news": 0, "objects": 1}}}, {"name": "opinions", "state": "done", "started": 1788757535.77127, "ended": 1788757536.2606382, "ms": 489.2, "outcome": {"ok": true, "date": "2026-09-05", "archived": [], "promoted": [], "active": 0, "gap": "no interests engine in this slice (rules s13): the stro
+prefix_warm {'ok': True, 'prompt_tokens': 17434, 'cached_tokens': 17248, 'ms': 1116, 'tools': 7}
+history {"enabled": true, "layout": "per_turn", "max_blocks": 8, "sessions": 1, "reseeds": 1, "session": "reachy", "turns": 32, "tokens": 876, "blocks": 1, "sealed_at": 1788757535.7688067, "dropped": 0, "filler_words": 484, "boundary_seq": 154, "scale": 1.0173, "pending": 0, "sealed_entries": 32, "summaries
+mind.hold enabled True
+30747:2026-09-07 05:05:35,767 INFO    brain.scheduler.nightly: nightly: 2 job(s) registered (nightly_window, nightly_resume)
+30748:2026-09-07 05:05:35,767 INFO    brain.scheduler: scheduler started: 28 job(s), tz=America/Vancouver, next {'integration_home_assistant': '2026-09-06T22:05-07:00', 'integration_roon': '2026-09-06T22:05-07:00', 'integration_briefing': '2026-09-06T22:05-07:00', 'briefing_fetch': '2026-09-07T00:17-07:00', 'mind_mood': '2026-09-06T22:20-07:00', 'mind_soma': '2026-09-06T22:15-07:00', 'mind_drives': '2026-09-06T22:15-07:00', 'mind_taste': '2026-09-06T22:15-07:00', 'mind_rhythm': '2026-09-06T22:06-07:00', 'mind_route': '2026-09-06T22:05-07:00', 'mind_appraise': '2026-09-06T22:05-07:00', 'mind_residents': '2026-09-06T22:05-07:00', 'mind_predict': '2026-09-06T22:10-07:00', 'mind_loom': '2026-09-06T22:05-07:00', 'mind_reverie': '2026-09-06T22:10-07:00', 'mind_replay': '2026-09-06T22:08-07:00', 'mind_preoccupation': '2026-09-06T22:13-07:00', 'mind_belief': '2026-09-06T22:15-07:00', 'mind_curiosity_decay': '2026-09-06T22:10-07:00', 'mind_rest_beats': '2026-09-06T22:05-07:00', 'mind_writeback': '2026-09-06T22:05-07:00', 'mind_music_scrobble': '2026-09-06T22:10-07:00', 'nightly_window': '2026-09-07T01:45-07:00', 'boundary_0400': '2026-09-07T04:00-07:00'}
+30750:2026-09-07 05:05:35,769 INFO    brain.scheduler: boot catch-up: nightly_window (never run; missed 2026-09-06 01:45)
+30752:2026-09-07 05:05:35,770 INFO    brain.scheduler.nightly: nightly: window 01:45-04:45 for 2026-09-05 (18 faculties, pool 2)
+30764:2026-09-07 05:05:36,711 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+30767:INFO:     192.168.88.2:33280 - "WebSocket /robot" [accepted]
+30776:2026-09-07 05:05:40,808 INFO    brain.scheduler.nightly: nightly: window for 2026-09-05 done: {'daily_digest': 'done', 'opinions': 'done', 'becoming': 'done', 'mood_integrate': 'done', 'people': 'done', 'rituals': 'done', 'intentions': 'done', 'episodic': 'done', 'concepts': 'done', 'self_intentions': 'done', 'predict': 'done', 'loom': 'done', 'reverie': 'done', 'replay': 'done', 'preoccupation': 'done', 'belief': 'done', 'briefing': 'done', 'music': 'done'}
+30777:2026-09-07 05:05:40,808 INFO    brain.scheduler: job nightly_window success in 5039 ms (boot catch-up)
