@@ -313,11 +313,29 @@ on the first real digest — 55 % of a deadline that was supposed to be generous
 | `becoming.mood` | 90 s | 142.2 s | +52.2 |
 | `episodic.curate` | 90 s | 207.5 s | +117.5 |
 | `episodic.merge` | 90 s | 207.3 s | +117.3 |
-| `intentions.mint` | 60 s | 125.3 s | +65.3 |
-| `intentions.reconcile` | 60 s | 125.4 s | +65.4 |
+| `intentions.mint` | 90 s | 129.2 s | +39.2 |
+| `intentions.reconcile` | 90 s | 129.3 s | +39.3 |
 | `people.curate` | 60 s | 125.5 s | +65.5 |
 | `rituals.author` | 60 s | 99.2 s | +39.2 |
 | `rituals.relational` | 60 s | 99.2 s | +39.2 |
+
+**Correction, 2026-09-07 (gx10-2, task 23 Part C).** The two `intentions` rows
+read `60 s` / `125.3 s` / `+65.3` and `60 s` / `125.4 s` / `+65.4` when this
+table was written. The rules' floor for both is **90 s**, not 60:
+`mind/src/mind/intentions.py` has `MODEL_TIMEOUT_S = 90.0` and
+`MODEL_MAX_TOKENS = 300`, used by the mint and the reconcile alike. The three
+cells are recomputed with the table's own formula and nothing else in the row
+is touched. `bench/20/sized-deadlines.md` carries the same correction with the
+live evidence behind it: `bench/21/partA/02-sized-deadlines.txt`, where task 21
+A.2 ran the real call sites against the live store and got 129.1 s for
+`intents.reconcile` at 232 input tokens.
+
+Task 21's write-up flagged these two cells and deliberately left them
+(`docs/results/21-live-verification-of-slice-3.md`, "Half done" item 5): "it is
+`gx10-2`'s results file and a worker does not rewrite the other worker's
+record". That was the right call and this is the other half of it -- the owner
+of the file making the correction the other worker found. The safety argument
+is unchanged and slightly stronger: both rows are still longer than the floor.
 
 **The rules' number is not lowered and not replaced — it becomes the floor.** Every
 call can only ever get a longer deadline than s4 or s5 gives it, never shorter,

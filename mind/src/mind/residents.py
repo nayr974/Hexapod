@@ -527,6 +527,51 @@ VOICED_GIVEUP_S = 2400.0
 #: `IV:519`: the pending ledger's cap.
 PENDING_CAP = 24
 
+#: How long after the *delivering turn* a still-unwritten `speech_outcome`
+#: stops meaning "wait" and starts meaning "the mark never landed" (task 23
+#: Part B; the value is the planning session's, 2026-09-07).
+#:
+#: The recorder writes the outcome at `audio.end` or at the cancel, so the only
+#: thing a NULL can legitimately mean is "this reply is still being spoken".
+#: Past this horizon a NULL is not a long reply, it is a mark that was never
+#: written -- a defect to count, not a reply to credit -- so the gate answers
+#: "not heard" and the drain records it.
+#:
+#: THE MARGIN IS NARROWER THAN THE ROUND NUMBER SUGGESTS. The longest reply
+#: measured on either box is `bench/21/partB/12-turn-rows.txt` turn 2898:
+#: `spoken_ms` 90 511, `pcm_s` 109.32, and **137.31 s of wall clock** from the
+#: turn row to `audio.end`. The horizon runs from the delivering turn, so that
+#: reply would have had about 43 s to spare. That is the reason this is a knob
+#: and not a literal: if a longer reply ever appears, `BRAIN_DRAIN_OUTCOME_
+#: HORIZON_S` moves without a deploy, and the failure it would otherwise cause
+#: is a moment dropped that should have been kept.
+#:
+#: This is measured from the delivering turn, not from the pending entry: the
+#: entry is stamped when the reflective carrier fired, and the delivery can sit
+#: behind other speech for minutes before it starts. `VOICED_GIVEUP_S` keeps
+#: its own meaning -- it is the horizon for a proposal that was never delivered
+#: at all, which is a different thing from one delivered without a mark.
+OUTCOME_HORIZON_S = 180.0
+OUTCOME_HORIZON_ENV = "BRAIN_DRAIN_OUTCOME_HORIZON_S"
+
+
+def _outcome_horizon() -> float:
+    """The horizon, from the environment then the module's default.
+
+    `briefing._fresh_of`'s shape, which is the convention in this package for a
+    number Ryan may want to move without a deploy.
+    """
+    import os
+
+    raw = os.environ.get(OUTCOME_HORIZON_ENV)
+    try:
+        if raw not in (None, ""):
+            return float(raw)
+    except (TypeError, ValueError):
+        log.warning("residents: %s=%r is not a number; using %s",
+                    OUTCOME_HORIZON_ENV, raw, OUTCOME_HORIZON_S)
+    return OUTCOME_HORIZON_S
+
 WRITEBACK_STATE = "mind.writeback"
 
 
@@ -564,6 +609,36 @@ def record_reflective_fire(
     return entry
 
 
+def delivery_of(store: StoreLike, run_id: str) -> dict[str, Any] | None:
+    """The assistant turn that delivered this proposal, or `None`.
+
+    Split out of `voiced_by_run` for task 23 Part B, because the drain now needs
+    two different things from the same row: what the outcome says, and how long
+    ago the delivery started. Reading it twice is one more indexed lookup per
+    pending entry every ten seconds, which is cheaper than threading the row
+    through a gate whose signature other callers inject against.
+    """
+    try:
+        rows = store.query(
+            "turns", where={"source_proposal_run": run_id, "role": "assistant"},
+            order="id desc", limit=1,
+        )
+    except Exception:  # noqa: BLE001
+        return None
+    return dict(rows[0]) if rows else None
+
+
+def delivered_at_of(store: StoreLike, run_id: str) -> float | None:
+    """When the delivering turn was written, as an epoch, or `None`.
+
+    The drain's clock for the outcome horizon.
+    """
+    row = delivery_of(store, run_id)
+    if row is None:
+        return None
+    return epoch(row.get("ts"))
+
+
 def voiced_by_run(store: StoreLike, run_id: str) -> bool | None:
     """The exact-identity voiced gate: did a delivery turn *speak* this run's
     proposal? `True`, `False`, or `None` for "the store cannot say yet".
@@ -577,14 +652,8 @@ def voiced_by_run(store: StoreLike, run_id: str) -> bool | None:
     recorded in the results; the resolver is injected, so the rule is tested
     against a fixture the way belief graduation is.
     """
-    try:
-        rows = store.query(
-            "turns", where={"source_proposal_run": run_id, "role": "assistant"},
-            order="id desc", limit=1,
-        )
-    except Exception:  # noqa: BLE001
-        return None
-    if not rows:
+    row = delivery_of(store, run_id)
+    if row is None:
         # No delivering turn names this proposal. Either it has not been spoken
         # yet or it never will be; the store cannot tell the two apart, so the
         # drain holds the entry until its give-up rather than guessing.
@@ -592,14 +661,26 @@ def voiced_by_run(store: StoreLike, run_id: str) -> bool | None:
     # Task 20: `speech_outcome` (migration 0009) is what "spoken" means now.
     # `spoken` and `cut` both reached the speaker -- some of a cut reply WAS
     # heard, and a realization the person heard half of has still been voiced.
-    # `cancelled` and `silent` were not heard at all. NULL is a turn the voice
-    # gateway never saw, which on a delivering turn means a text-only path: the
-    # turn exists, so the proposal was delivered, and the drain treats it as
-    # voiced rather than waiting forever for audio that is not coming.
-    outcome = rows[0].get("speech_outcome")
+    # `cancelled` and `silent` were not heard at all.
+    outcome = row.get("speech_outcome")
+    if outcome in ("spoken", "cut"):
+        return True
     if outcome in ("cancelled", "silent"):
         return False
-    return True
+    # NULL. Task 20 B.5 read this as voiced -- a delivering turn the voice
+    # gateway never saw meant a text-only path, and the drain "must not wait
+    # forever for audio that is not coming". Task 21 B.3 measured what that
+    # costs: the drain fires at `VOICED_WAIT_S` = 20 s, and at 20 s the outcome
+    # of any reply longer than twenty seconds is still NULL because the robot is
+    # still speaking it. So for exactly the long, considered replies a
+    # realization rides on, the gate was answering "was it delivered", not "was
+    # it heard" -- which is the confab-laundering `IV:980-1038` forbids, arriving
+    # by the back door.
+    #
+    # It is `None` now: the store genuinely cannot say yet. The drain waits for
+    # the mark and, past `OUTCOME_HORIZON_S` from the delivery, counts a still
+    # -missing mark as not heard rather than crediting it.
+    return None
 
 
 def writeback_drain(
@@ -607,6 +688,7 @@ def writeback_drain(
     now: float,
     *,
     voiced: Callable[[StoreLike, str], bool | None] | None = None,
+    delivered_at: Callable[[StoreLike, str], float | None] | None = None,
     enabled: Mapping[str, bool] | None = None,
     on_voiced: Callable[[StoreLike, float, Mapping[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
@@ -617,15 +699,27 @@ def writeback_drain(
     ledger cap 24) folds back as a moment with the faculty's source" -- "no
     confab-laundering of glib thoughts".
 
-    Three outcomes per pending entry: too young (< 20 s, left alone), aged out
-    (>= 2,400 s, dropped without a moment), or resolved by the gate --
-    `True` writes the moment, `False` drops it, `None` leaves it pending.
+    Four outcomes per pending entry: too young (< 20 s, left alone), aged out
+    (>= 2,400 s, dropped without a moment), resolved by the gate -- `True`
+    writes the moment, `False` drops it -- or, task 23 Part B, delivered with no
+    `speech_outcome` written: held while the mark may still land, then counted
+    as not heard once the delivery is older than `OUTCOME_HORIZON_S`.
+
+    That last case is the one `None` used to hide. It is counted separately as
+    `unheard`, not folded into `dropped`, because it is not a realization the
+    robot decided against saying -- it is a mark that never arrived, and a
+    number that climbs means the recorder is broken, not that the robot went
+    quiet. It is recorded in `mind.writeback` for the same reason.
     """
     ask = voiced or voiced_by_run
+    delivered = delivered_at or delivered_at_of
+    horizon = _outcome_horizon()
     knobs = dict(enabled or {})
     state = read_state(store, WRITEBACK_STATE) or {}
     pending = [p for p in (state.get("pending") or []) if isinstance(p, dict)]
-    counts = {"pending": 0, "written": 0, "dropped": 0, "waiting": 0, "off": 0}
+    counts = {"pending": 0, "written": 0, "dropped": 0, "waiting": 0, "off": 0,
+              "unheard": 0}
+    unheard: list[dict[str, Any]] = []
     keep: list[dict[str, Any]] = []
     for entry in pending[-PENDING_CAP:]:
         faculty = str(entry.get("faculty") or "")
@@ -640,10 +734,27 @@ def writeback_drain(
         if age >= VOICED_GIVEUP_S:
             counts["dropped"] += 1
             continue
-        answer = ask(store, str(entry.get("run_id") or ""))
+        run_id = str(entry.get("run_id") or "")
+        answer = ask(store, run_id)
         if answer is None:
-            counts["pending"] += 1
-            keep.append(entry)
+            # Two different silences. If no turn names this proposal it was
+            # never delivered, and that waits for `VOICED_GIVEUP_S` as it always
+            # has. If a turn does name it, the reply went out and only the mark
+            # is missing, and that gets its own, much shorter horizon.
+            since = delivered(store, run_id)
+            if since is None or now - since < horizon:
+                counts["pending"] += 1
+                keep.append(entry)
+                continue
+            counts["unheard"] += 1
+            unheard.append({"run_id": run_id, "faculty": faculty,
+                            "delivered_at": iso(since),
+                            "age_s": round(now - since, 1)})
+            log.warning(
+                "residents: writeback drops %s (%s): delivered %.0f s ago with no "
+                "speech_outcome, past the %.0f s horizon -- the mark never landed",
+                run_id, faculty, now - since, horizon,
+            )
             continue
         if answer:
             admit_moment(store, str(entry.get("text") or ""), now=now, source=faculty)
@@ -658,6 +769,13 @@ def writeback_drain(
     state["pending"] = keep[-PENDING_CAP:]
     state["ts"] = now
     state["at"] = iso(now)
+    if unheard:
+        # Recorded in the drain's own state rather than the ledger: the module
+        # writes `memory` rows and nothing else by rule (see MEMORY_SOURCE
+        # above), and a missing mark is an operational defect, not something the
+        # robot was told and could recall. `/api/state/mind.writeback` shows it.
+        state["unheard_total"] = as_int(state.get("unheard_total"), 0) + len(unheard)
+        state["unheard_last"] = unheard[-PENDING_CAP:]
     write_state(store, WRITEBACK_STATE, state, writer=WRITER)
     return counts
 
@@ -791,6 +909,8 @@ __all__ = [
     "SALIENCE_HALFLIFE_D",
     "SIG_TERMS",
     "VOICED_GIVEUP_S",
+    "OUTCOME_HORIZON_ENV",
+    "OUTCOME_HORIZON_S",
     "VOICED_WAIT_S",
     "WRITEBACK_STATE",
     "admit_moment",
@@ -815,6 +935,8 @@ __all__ = [
     "stem",
     "substrate",
     "terms_of",
+    "delivered_at_of",
+    "delivery_of",
     "voiced_by_run",
     "writeback_drain",
 ]

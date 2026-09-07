@@ -384,6 +384,7 @@ async def test_health_reports_the_knobs_the_phases_and_the_stamps(store):
     assert health["enabled"]["loom"] is True
     assert health["phases"]["belief"] == {"refractory_s": 900.0, "offset_s": 600.0}
     assert health["last"]["loom"] == NOW - 900.0
+    assert health["unheard"] == 0, "no delivered reply has lost its mark yet"
 
 
 # ------------------------------------------------ the engines' own tables

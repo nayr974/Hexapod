@@ -64,6 +64,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from mind.common import as_int, read_state
+
 from mind import belief as belief_engine
 from mind import loom as loom_engine
 from mind import predict as predict_engine
@@ -509,6 +511,16 @@ class ReflectiveJobs:
             "phases": {k: {"refractory_s": v[0], "offset_s": v[1]} for k, v in PHASES.items()},
             "last": {k: state.get(f"last_{k}_at") for k in PHASES},
             "passes": dict(self.counters),
+            # Task 23 Part B. A realization that was delivered and whose
+            # `speech_outcome` never landed is dropped rather than credited,
+            # and this is where that shows: a number that climbs means the
+            # recorder is broken, not that the robot went quiet. It is read
+            # from the drain's own state so it survives a restart, which a
+            # pass counter does not.
+            "unheard": as_int(
+                (read_state(self.store, mind_residents.WRITEBACK_STATE)
+                 or {}).get("unheard_total"), 0,
+            ),
         }
 
 

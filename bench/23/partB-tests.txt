@@ -1,0 +1,26 @@
+# Task 23 Part B -- the drain gate, box gx10-2, 2026-09-07T13:38:10-07:00
+# (pytest addopts already carries -q; a second -q is -qq and prints no summary.)
+
+$ uv run pytest tests/rules/test_mind_residents.py tests/rules/test_mind_loop_reflective.py
+94 passed, 11 warnings in 1.07s
+
+$ uv run pytest    # the whole suite
+2 failed, 2839 passed, 5 skipped, 1 xfailed, 160 warnings in 84.49s
+# the two failures are gx10-1's, from 3291de4 replacing the persona placeholders:
+#   test_mind_becoming.py::test_the_persona_placeholder_is_named_in_the_digest_and_the_outcome
+#   test_mind_becoming.py::test_the_five_mind_views_render_from_the_state_rows
+# persona_note() correctly returns "" now the files are real; both tests read the
+# live prompts/ and assert the placeholder era. gx10-1's worker has the fix in flight.
+
+$ uv run ruff check
+All checks passed!
+
+# Part B's new tests:
+#   test_a_delivered_reply_whose_mark_has_not_landed_is_held
+#   test_a_mark_that_never_lands_is_counted_as_not_heard
+#   test_the_unheard_count_is_recorded_where_it_can_be_seen
+#   test_a_proposal_never_delivered_still_waits_for_its_give_up
+#   test_the_delivered_at_reader_reads_a_real_turn
+#   test_the_horizon_is_a_knob
+#   test_the_horizon_does_not_disturb_the_outcomes_that_do_answer
+#   test_the_drain_over_a_fixture_day_of_replies

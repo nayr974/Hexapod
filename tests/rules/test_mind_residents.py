@@ -411,7 +411,7 @@ def _delivering_turn(store, run_id: str, outcome: str | None):
         ("cut", True, "some of it was heard, so it was voiced"),
         ("cancelled", False, "nobody heard any of it"),
         ("silent", False, "there was no audio at all"),
-        (None, True, "a text-only delivery: the turn exists, so it was delivered"),
+        (None, None, "the mark has not landed yet; the store cannot say"),
     ],
 )
 def test_the_resolver_reads_the_delivering_turns_speech_outcome(store, outcome, voiced, why):
@@ -420,6 +420,17 @@ def test_the_resolver_reads_the_delivering_turns_speech_outcome(store, outcome, 
     Part A's column is what "spoken" means now, which is why B.5 needed no
     second one: the drain asks "which proposal was this" and "was it heard",
     and 0010 plus 0009 answer exactly those two.
+
+    The NULL row is rewritten, not deleted, and this is why. Task 20 B.5 read
+    NULL as `True` -- "a text-only delivery: the turn exists, so it was
+    delivered" -- and task 21 B.3 measured what that costs on a live box: the
+    drain fires at `VOICED_WAIT_S` = 20 s, and at 20 s the outcome of any reply
+    longer than twenty seconds is still NULL because the robot is still
+    speaking it. So for exactly the long replies a realization rides on, the
+    gate answered "was it delivered", not "was it heard". Task 23 Part B makes
+    NULL `None`: the store cannot say yet, and the drain waits for the mark
+    rather than crediting it. What happens when it never lands is the horizon,
+    tested below.
     """
     _delivering_turn(store, "r1", outcome)
     assert residents.voiced_by_run(store, "r1") is voiced, why
@@ -507,3 +518,173 @@ def test_jaccard():
     assert residents.jaccard(("a", "b"), ("a", "b")) == 1.0
     assert residents.jaccard(("a", "b"), ("b", "c")) == pytest.approx(1 / 3)
     assert residents.jaccard((), ("a",)) == 0.0
+
+
+# ------------------------------------ task 23 Part B: the outcome horizon
+#
+# Results 21 B.3: "the gate is in practice 'was it delivered', not 'was it
+# heard'". The gate now defers on a NULL `speech_outcome` and the drain gives
+# that deferral its own, much shorter horizon, measured from the delivering
+# turn rather than from the pending entry. These are the four states that
+# horizon can be in.
+
+
+def _delivered(at: float):
+    """A `delivered_at` gate that says the delivery started at `at`.
+
+    Injected rather than written into `turns`, for the reason `voiced=` is
+    injected two hundred lines up: the store stamps `ts` with the real clock and
+    these tests run on a fixed one, so a real row could only be tested with a
+    tolerance. `test_the_delivered_at_reader_reads_a_real_turn` covers the
+    default reader against a real row.
+    """
+    return lambda _s, _r: at
+
+
+def test_a_delivered_reply_whose_mark_has_not_landed_is_held(store):
+    """Under the horizon the entry waits. This is the case task 21 B.3 hit
+    live: the drain fired at +21 s and the robot was still speaking."""
+    pending(store)
+    out = residents.writeback_drain(
+        store, NOW + 30, voiced=lambda _s, _r: None, delivered_at=_delivered(NOW + 25),
+    )
+    assert out["pending"] == 1 and out["unheard"] == 0
+    assert residents.read_state(store, residents.WRITEBACK_STATE)["pending"], \
+        "the entry is still there for the next pass"
+
+
+def test_a_mark_that_never_lands_is_counted_as_not_heard(store):
+    """Past the horizon a NULL is a mark that never arrived, not a long reply:
+    no moment, and counted apart from an honest `False`."""
+    pending(store)
+    out = residents.writeback_drain(
+        store, NOW + 400, voiced=lambda _s, _r: None,
+        delivered_at=_delivered(NOW + 400 - residents.OUTCOME_HORIZON_S - 1),
+    )
+    assert out["unheard"] == 1
+    assert out["dropped"] == 0, "a missing mark is not a realization decided against"
+    assert out["written"] == 0
+    moments = [
+        r for r in store.query("ledger", where={"source": "memory"}, limit=50)
+        if r["json"].get("event") == "mark_moment"
+    ]
+    assert moments == [], "no confab-laundering: an unheard realization folds nothing"
+
+
+def test_the_unheard_count_is_recorded_where_it_can_be_seen(store):
+    """"Recorded as such": a climbing number here means the recorder is broken,
+    so it has to survive the pass that noticed it."""
+    pending(store)
+    residents.writeback_drain(
+        store, NOW + 400, voiced=lambda _s, _r: None,
+        delivered_at=_delivered(NOW + 100),
+    )
+    state = residents.read_state(store, residents.WRITEBACK_STATE)
+    assert state["unheard_total"] == 1
+    last = state["unheard_last"][-1]
+    assert last["run_id"] == "r1" and last["faculty"] == "loom"
+    assert last["age_s"] == 300.0
+    assert state["pending"] == [], "and it is not left pending as well as counted"
+
+
+def test_a_proposal_never_delivered_still_waits_for_its_give_up(store):
+    """The horizon is for a delivery with no mark. A proposal with no delivering
+    turn at all is a different silence and keeps `VOICED_GIVEUP_S`: it may still
+    be sitting behind other speech."""
+    pending(store)
+    out = residents.writeback_drain(
+        store, NOW + 400, voiced=lambda _s, _r: None,
+        delivered_at=lambda _s, _r: None,
+    )
+    assert out["pending"] == 1 and out["unheard"] == 0
+
+
+def test_the_delivered_at_reader_reads_a_real_turn(store):
+    """The default `delivered_at`, against a row the store stamped itself."""
+    import time
+
+    _delivering_turn(store, "r1", None)
+    at = residents.delivered_at_of(store, "r1")
+    assert at is not None and abs(at - time.time()) < 60
+    assert residents.delivered_at_of(store, "no-such-run") is None
+    assert residents.delivery_of(store, "r1")["source_proposal_run"] == "r1"
+
+
+def test_the_horizon_is_a_knob(monkeypatch):
+    """`BRAIN_DRAIN_OUTCOME_HORIZON_S`, because the margin is not wide: the
+    longest reply measured on either box ran 137.3 s of wall clock against this
+    180 s (`bench/21/partB/12-turn-rows.txt` turn 2898)."""
+    assert residents._outcome_horizon() == 180.0
+    monkeypatch.setenv(residents.OUTCOME_HORIZON_ENV, "240")
+    assert residents._outcome_horizon() == 240.0
+    monkeypatch.setenv(residents.OUTCOME_HORIZON_ENV, "not a number")
+    assert residents._outcome_horizon() == 180.0, "a bad value falls back, loudly"
+
+
+def test_the_horizon_does_not_disturb_the_outcomes_that_do_answer(store):
+    """`spoken` and `cut` still fold, `cancelled` and `silent` still drop, and
+    none of them consults the horizon."""
+    for outcome, folds in (("spoken", 1), ("cut", 1), ("cancelled", 0), ("silent", 0)):
+        with Store.open(":memory:") as fresh:
+            fresh.day_boundary(writer="test", session_id="reachy")
+            pending(fresh)
+            _delivering_turn(fresh, "r1", outcome)
+            out = residents.writeback_drain(
+                fresh, NOW + 30, delivered_at=_delivered(NOW - 10_000),
+            )
+            assert out["written"] == folds, outcome
+            assert out["unheard"] == 0, outcome
+
+
+def test_the_drain_over_a_fixture_day_of_replies(store):
+    """One pass over a day shaped like task 20's: six reflective carriers fired,
+    delivered, and answered by the six things `speech_outcome` can be.
+
+    The per-case tests above each hold one branch still; this one is the whole
+    tally in a single pass, which is the thing that would actually be wrong if
+    two branches shared a counter -- the defect Part A found on the console's
+    speech page, in the drain's shape.
+    """
+    day = [
+        ("loom", "spoken", "written"),
+        ("reverie", "cut", "written"),
+        ("loom", "cancelled", "dropped"),
+        ("preoccupation", "silent", "dropped"),
+        ("reverie", None, "unheard"),      # delivered, mark never landed
+        ("loom", "missing", "pending"),    # never delivered at all
+    ]
+    for i, (faculty, outcome, _) in enumerate(day):
+        pending(store, faculty=faculty, run_id=f"p{i}", at=NOW, text=f"thread {i}")
+        if outcome != "missing":
+            _delivering_turn(store, f"p{i}", outcome)
+
+    # Every delivery started five minutes ago, past the 180 s horizon. The stub
+    # overrides only the clock: it asks the real reader whether a delivering
+    # turn exists at all, because "delivered five minutes ago" and "never
+    # delivered" are the two answers this pass has to keep apart, and a stub
+    # that returned a time for `p5` would be asserting the bug away.
+    def delivered_five_minutes_ago(st, run_id):
+        return None if residents.delivered_at_of(st, run_id) is None else NOW + 100
+
+    out = residents.writeback_drain(
+        store, NOW + 400, delivered_at=delivered_five_minutes_ago,
+    )
+
+    expected = {"written": 0, "dropped": 0, "unheard": 0, "pending": 0,
+                "waiting": 0, "off": 0}
+    for _, _, counter in day:
+        expected[counter] += 1
+    assert out == expected
+
+    moments = [
+        r for r in store.query("ledger", where={"source": "memory"}, limit=50)
+        if r["json"].get("event") == "mark_moment"
+    ]
+    assert sorted(m["json"]["source"] for m in moments) == ["loom", "reverie"], \
+        "only the two that were heard folded back"
+
+    state = residents.read_state(store, residents.WRITEBACK_STATE)
+    assert state["unheard_total"] == 1
+    assert [e["run_id"] for e in state["unheard_last"]] == ["p4"]
+    assert [e["run_id"] for e in state["pending"]] == ["p5"], \
+        "the undelivered one is the only thing still waiting"
