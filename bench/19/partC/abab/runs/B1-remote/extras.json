@@ -1,0 +1,592 @@
+{
+ "label": "B1-remote",
+ "arm_dir": "/home/ryan/Repos/Hexapod/bench/19/partC/abab/runs/B1-remote",
+ "generated": "2026-09-07T12:41:22+00:00",
+ "store": "/home/ryan/Repos/Hexapod/bench/19/partC/abab/runs/B1-remote/store-snapshot.sqlite",
+ "run_ids": [
+  "rbee0472b324d",
+  "rb95891c9d2bb",
+  "r88744a1b342f",
+  "rbf234827aba0",
+  "r530236b2db66",
+  "r01d33217d417",
+  "r28f1237f92fb",
+  "r9dba5b8e44eb",
+  "rcbfcd934ac42",
+  "rd9532268f450"
+ ],
+ "turns": [
+  {
+   "n": 1,
+   "run": "rbee0472b324d",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 297.606,
+      "total_ms": 1277.073,
+      "decode_ms": 979.4670000000001,
+      "completion_tokens": 12,
+      "tok_s": 12.25156130834423,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 12,
+    "decode_s": 0.9794670000000001,
+    "aborted": 0,
+    "tok_s": 12.25156130834423
+   },
+   "feed_stt": {
+    "utterance": "5639-40744-0009",
+    "duration_s": 2.375,
+    "partials": 8,
+    "first_partial_s": 0.6781,
+    "first_partial_before_eos_s": 1.6962,
+    "final_s": 0.1037,
+    "final_text_chars": 35,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -1426.047,
+    "eos_to_commit_ms": 351.972,
+    "eos_to_final_ms": 373.717,
+    "commit_to_final_ms": 21.745,
+    "final_to_send_ms": 0.224,
+    "transcript_chars": 35,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 2,
+   "run": "rb95891c9d2bb",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 299.314,
+      "total_ms": 736.893,
+      "decode_ms": 437.579,
+      "completion_tokens": null,
+      "tok_s": null,
+      "finish_reason": null,
+      "error": "GeneratorExit"
+     },
+     {
+      "burst": "2",
+      "ttft_ms": 311.178,
+      "total_ms": 761.372,
+      "decode_ms": 450.19399999999996,
+      "completion_tokens": 6,
+      "tok_s": 13.327587662207849,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 6,
+    "decode_s": 0.450194,
+    "aborted": 1,
+    "tok_s": 13.327587662207849
+   },
+   "feed_stt": {
+    "utterance": "4970-29095-0034",
+    "duration_s": 5.81,
+    "partials": 15,
+    "first_partial_s": 0.8981,
+    "first_partial_before_eos_s": 4.913,
+    "final_s": -0.0306,
+    "final_text_chars": 73,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -4511.124,
+    "eos_to_commit_ms": 351.975,
+    "eos_to_final_ms": 371.344,
+    "commit_to_final_ms": 19.369,
+    "final_to_send_ms": 0.231,
+    "transcript_chars": 73,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 3,
+   "run": "r88744a1b342f",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 313.354,
+      "total_ms": 485.655,
+      "decode_ms": 172.301,
+      "completion_tokens": null,
+      "tok_s": null,
+      "finish_reason": null,
+      "error": "GeneratorExit"
+     },
+     {
+      "burst": "2",
+      "ttft_ms": 315.601,
+      "total_ms": 3383.224,
+      "decode_ms": 3067.623,
+      "completion_tokens": 35,
+      "tok_s": 11.40948545502495,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 35,
+    "decode_s": 3.067623,
+    "aborted": 1,
+    "tok_s": 11.40948545502495
+   },
+   "feed_stt": {
+    "utterance": "6829-68769-0028",
+    "duration_s": 3.29,
+    "partials": 13,
+    "first_partial_s": 0.9354,
+    "first_partial_before_eos_s": 2.3554,
+    "final_s": 0.132,
+    "final_text_chars": 53,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -2085.04,
+    "eos_to_commit_ms": 351.976,
+    "eos_to_final_ms": 402.297,
+    "commit_to_final_ms": 50.321,
+    "final_to_send_ms": 0.277,
+    "transcript_chars": 53,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 4,
+   "run": "rbf234827aba0",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 314.924,
+      "total_ms": 1213.73,
+      "decode_ms": 898.806,
+      "completion_tokens": null,
+      "tok_s": null,
+      "finish_reason": null,
+      "error": "GeneratorExit"
+     },
+     {
+      "burst": "2",
+      "ttft_ms": 319.197,
+      "total_ms": 2756.739,
+      "decode_ms": 2437.542,
+      "completion_tokens": 28,
+      "tok_s": 11.48698155765111,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 28,
+    "decode_s": 2.437542,
+    "aborted": 1,
+    "tok_s": 11.48698155765111
+   },
+   "feed_stt": {
+    "utterance": "8455-210777-0029",
+    "duration_s": 3.085,
+    "partials": 9,
+    "first_partial_s": 0.8955,
+    "first_partial_before_eos_s": 2.189,
+    "final_s": 0.0512,
+    "final_text_chars": 38,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -1838.526,
+    "eos_to_commit_ms": 351.968,
+    "eos_to_final_ms": 401.716,
+    "commit_to_final_ms": 49.748,
+    "final_to_send_ms": 0.259,
+    "transcript_chars": 38,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 5,
+   "run": "r530236b2db66",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 315.602,
+      "total_ms": 860.641,
+      "decode_ms": 545.039,
+      "completion_tokens": null,
+      "tok_s": null,
+      "finish_reason": null,
+      "error": "GeneratorExit"
+     },
+     {
+      "burst": "2",
+      "ttft_ms": 327.0,
+      "total_ms": 2413.819,
+      "decode_ms": 2086.819,
+      "completion_tokens": 24,
+      "tok_s": 11.500757852022625,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 24,
+    "decode_s": 2.0868189999999998,
+    "aborted": 1,
+    "tok_s": 11.500757852022625
+   },
+   "feed_stt": {
+    "utterance": "1580-141083-0008",
+    "duration_s": 4.305,
+    "partials": 12,
+    "first_partial_s": 0.3917,
+    "first_partial_before_eos_s": 3.9128,
+    "final_s": 0.1314,
+    "final_text_chars": 64,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -3642.721,
+    "eos_to_commit_ms": 351.978,
+    "eos_to_final_ms": 401.239,
+    "commit_to_final_ms": 49.261,
+    "final_to_send_ms": 0.263,
+    "transcript_chars": 64,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 6,
+   "run": "r01d33217d417",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 336.191,
+      "total_ms": 1608.205,
+      "decode_ms": 1272.014,
+      "completion_tokens": null,
+      "tok_s": null,
+      "finish_reason": null,
+      "error": "GeneratorExit"
+     },
+     {
+      "burst": "2",
+      "ttft_ms": 339.606,
+      "total_ms": 3153.55,
+      "decode_ms": 2813.9440000000004,
+      "completion_tokens": 32,
+      "tok_s": 11.37193917149737,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 32,
+    "decode_s": 2.8139440000000002,
+    "aborted": 1,
+    "tok_s": 11.37193917149737
+   },
+   "feed_stt": {
+    "utterance": "121-127105-0032",
+    "duration_s": 3.17,
+    "partials": 11,
+    "first_partial_s": 0.777,
+    "first_partial_before_eos_s": 2.3929,
+    "final_s": 0.2124,
+    "final_text_chars": 47,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -2202.369,
+    "eos_to_commit_ms": 351.978,
+    "eos_to_final_ms": 402.877,
+    "commit_to_final_ms": 50.899,
+    "final_to_send_ms": 0.213,
+    "transcript_chars": 47,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 7,
+   "run": "r28f1237f92fb",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 338.159,
+      "total_ms": 880.138,
+      "decode_ms": 541.979,
+      "completion_tokens": 7,
+      "tok_s": 12.915629572363505,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 7,
+    "decode_s": 0.541979,
+    "aborted": 0,
+    "tok_s": 12.915629572363505
+   },
+   "feed_stt": {
+    "utterance": "8455-210777-0054",
+    "duration_s": 2.52,
+    "partials": 6,
+    "first_partial_s": 0.7753,
+    "first_partial_before_eos_s": 1.7453,
+    "final_s": 0.1325,
+    "final_text_chars": 26,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -1474.721,
+    "eos_to_commit_ms": 351.975,
+    "eos_to_final_ms": 403.048,
+    "commit_to_final_ms": 51.073,
+    "final_to_send_ms": 0.226,
+    "transcript_chars": 26,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 8,
+   "run": "r9dba5b8e44eb",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 1288.976,
+      "total_ms": 2926.901,
+      "decode_ms": 1637.9249999999997,
+      "completion_tokens": null,
+      "tok_s": null,
+      "finish_reason": null,
+      "error": "GeneratorExit"
+     },
+     {
+      "burst": "2",
+      "ttft_ms": 368.419,
+      "total_ms": 1552.918,
+      "decode_ms": 1184.4989999999998,
+      "completion_tokens": 14,
+      "tok_s": 11.819343030260054,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 14,
+    "decode_s": 1.1844989999999997,
+    "aborted": 1,
+    "tok_s": 11.819343030260054
+   },
+   "feed_stt": {
+    "utterance": "7021-85628-0005",
+    "duration_s": 5.015,
+    "partials": 12,
+    "first_partial_s": 0.9393,
+    "first_partial_before_eos_s": 4.0758,
+    "final_s": -2.6157,
+    "final_text_chars": 36,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "first_delta",
+    "eos_to_first_partial_ms": null,
+    "eos_to_commit_ms": null,
+    "eos_to_final_ms": null,
+    "commit_to_final_ms": null,
+    "final_to_send_ms": null,
+    "transcript_chars": 0,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 9,
+   "run": "rcbfcd934ac42",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 374.377,
+      "total_ms": 1732.95,
+      "decode_ms": 1358.573,
+      "completion_tokens": null,
+      "tok_s": null,
+      "finish_reason": null,
+      "error": "GeneratorExit"
+     },
+     {
+      "burst": "2",
+      "ttft_ms": 378.258,
+      "total_ms": 2852.587,
+      "decode_ms": 2474.329,
+      "completion_tokens": 28,
+      "tok_s": 11.316199260486378,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 28,
+    "decode_s": 2.474329,
+    "aborted": 1,
+    "tok_s": 11.316199260486378
+   },
+   "feed_stt": {
+    "utterance": "4446-2273-0001",
+    "duration_s": 4.66,
+    "partials": 18,
+    "first_partial_s": 0.6961,
+    "first_partial_before_eos_s": 3.9637,
+    "final_s": 0.057,
+    "final_text_chars": 83,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -3613.063,
+    "eos_to_commit_ms": 351.978,
+    "eos_to_final_ms": 407.434,
+    "commit_to_final_ms": 55.456,
+    "final_to_send_ms": 0.307,
+    "transcript_chars": 83,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 10,
+   "run": "rd9532268f450",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 486.982,
+      "total_ms": 1034.887,
+      "decode_ms": 547.905,
+      "completion_tokens": 7,
+      "tok_s": 12.77593743440925,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 7,
+    "decode_s": 0.547905,
+    "aborted": 0,
+    "tok_s": 12.77593743440925
+   },
+   "feed_stt": {
+    "utterance": "1089-134686-0037",
+    "duration_s": 5.21,
+    "partials": 16,
+    "first_partial_s": 0.7787,
+    "first_partial_before_eos_s": 4.4322,
+    "final_s": 0.132,
+    "final_text_chars": 67,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -4162.379,
+    "eos_to_commit_ms": 351.911,
+    "eos_to_final_ms": 401.371,
+    "commit_to_final_ms": 49.46,
+    "final_to_send_ms": 0.57,
+    "transcript_chars": 67,
+    "pcm_seconds": 0.0
+   }
+  }
+ ],
+ "summary": {
+  "**Tier A decode tok/s** (per turn, ledger)": {
+   "n": 10,
+   "p50": 11.500757852022625,
+   "p90": 12.915629572363505,
+   "min": 11.316199260486378,
+   "max": 13.327587662207849
+  },
+  "STT first partial s (harness: audio out -> partial back)": {
+   "n": 10,
+   "p50": 0.777,
+   "p90": 0.9354,
+   "min": 0.3917,
+   "max": 0.9393
+  },
+  "STT final s (harness: end of speech -> final)": {
+   "n": 10,
+   "p50": 0.1037,
+   "p90": 0.1325,
+   "min": -2.6157,
+   "max": 0.2124
+  },
+  "gateway commit -> final ms (the STT engine's round trip)": {
+   "n": 9,
+   "p50": 49.748,
+   "p90": 55.456,
+   "min": 19.369,
+   "max": 55.456
+  },
+  "gateway eos -> final ms": {
+   "n": 9,
+   "p50": 401.716,
+   "p90": 407.434,
+   "min": 371.344,
+   "max": 407.434
+  },
+  "gateway eos -> commit ms (the endpointer's hold)": {
+   "n": 9,
+   "p50": 351.975,
+   "p90": 351.978,
+   "min": 351.911,
+   "max": 351.978
+  },
+  "eos - first partial s (positive: partials precede eos)": {
+   "n": 10,
+   "p50": 2.3929,
+   "p90": 4.4322,
+   "min": 1.6962,
+   "max": 4.913
+  }
+ },
+ "gpu": {
+  "file": "/home/ryan/Repos/Hexapod/bench/19/partC/abab/runs/B1-remote/gpu-arm.csv",
+  "n": 214,
+  "first": "2026-09-07T11:59:50+00:00",
+  "last": "2026-09-07T12:03:23+00:00",
+  "power_p50": 11.19,
+  "power_p90": 43.17,
+  "power_max": 82.71,
+  "util_p50": 0.0,
+  "temp_max": 59.0,
+  "throttle_reasons": {
+   "0x0000000000000000": 214
+  }
+ },
+ "tiers": {
+  "file": "/home/ryan/Repos/Hexapod/bench/19/partC/abab/runs/B1-remote/tiers.csv",
+  "n": 2250,
+  "a_running_p50": 0.0,
+  "a_running_max": 1.0,
+  "a_waiting_p50": 0.0,
+  "a_waiting_max": 0.0,
+  "a_ms_p50": 0.005633,
+  "a_ms_max": 0.009385,
+  "b_running_p50": 0.0,
+  "b_running_max": 1.0,
+  "b_waiting_p50": 0.0,
+  "b_waiting_max": 0.0,
+  "b_ms_p50": 0.028839,
+  "b_ms_max": 0.058816,
+  "na": {}
+ }
+}

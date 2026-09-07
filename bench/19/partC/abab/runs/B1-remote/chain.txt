@@ -1,0 +1,32 @@
+$ /home/ryan/Repos/Hexapod/.venv/bin/python3 /home/ryan/Repos/Hexapod/bench/10/turn_chain.py /home/ryan/Repos/Hexapod/bench/15/partD/turns/store-snapshot.sqlite --runs /home/ryan/Repos/Hexapod/bench/15/partD/turns/run_ids.txt
+           end of speech      anchor             run     role      reason   chars   eos>final   final>send   send>delta   eos>tts req   eos>audio     audio    pcm s
+------------------------  ----------  --------------  -------  ----------  ------  ----------  -----------  -----------  ------------  ----------  --------  -------
+2026-09-07T12:00:03.758Z  speech_end   rbee0472b324d    drive   audio_end      35       0.374        0.000        0.940             -           -         -     0.00
+2026-09-07T12:00:05.142Z      attach   rbee0472b324d   driven   audio_end       0           -            -            -         0.198       0.802     0.749     1.64
+2026-09-07T12:00:20.197Z  speech_end   rb95891c9d2bb    drive   audio_end      73       0.371        0.000        0.331             -           -         -     0.00
+2026-09-07T12:00:20.973Z      attach   rb95891c9d2bb   driven   audio_end       0           -            -            -         0.272       0.948     4.160     5.68
+2026-09-07T12:00:37.418Z  speech_end   r88744a1b342f    drive   audio_end      53       0.402        0.000        0.342             -           -         -     0.00
+2026-09-07T12:00:38.235Z      attach   r88744a1b342f   driven   audio_end       0           -            -            -         0.006       0.604     9.658    11.92
+2026-09-07T12:00:59.502Z  speech_end   rbf234827aba0    drive   audio_end      38       0.402        0.000        0.959             -           -         -     0.00
+2026-09-07T12:01:00.934Z      attach   rbf234827aba0   driven   audio_end       0           -            -            -         0.108       0.707     8.691     9.64
+2026-09-07T12:01:22.488Z  speech_end   r530236b2db66    drive   audio_end      64       0.401        0.000        0.344             -           -         -     0.00
+2026-09-07T12:01:23.307Z      attach   r530236b2db66   driven   audio_end       0           -            -            -         0.381       0.975     8.141    10.68
+2026-09-07T12:01:43.538Z  speech_end   r01d33217d417    drive   audio_end      47       0.403        0.000        0.364             -           -         -     0.00
+2026-09-07T12:01:44.372Z      attach   r01d33217d417   driven   audio_end       0           -            -            -         1.107       1.713    11.736    14.80
+2026-09-07T12:02:08.338Z  speech_end   r28f1237f92fb    drive   audio_end      26       0.403        0.000        0.361             -           -         -     0.00
+2026-09-07T12:02:09.175Z      attach   r28f1237f92fb   driven   audio_end       0           -            -            -         0.372       0.989     1.501     2.52
+2026-09-07T12:02:28.409Z  first_delta   r9dba5b8e44eb    drive   audio_end       0           -            -            -             -           -         -     0.00
+2026-09-07T12:02:28.494Z      attach   r9dba5b8e44eb   driven   audio_end       0           -            -            -         1.372       2.674    11.101     9.96
+2026-09-07T12:02:51.053Z  speech_end   rcbfcd934ac42    drive   audio_end      83       0.407        0.000        0.936             -           -         -     0.00
+2026-09-07T12:02:52.476Z      attach   rcbfcd934ac42   driven   audio_end       0           -            -            -         0.997       1.599    11.076    14.64
+2026-09-07T12:03:18.224Z  speech_end   rd9532268f450    drive   audio_end      67       0.401        0.001        0.534             -           -         -     0.00
+2026-09-07T12:03:19.227Z      attach   rd9532268f450   driven   audio_end       0           -            -            -         0.384       0.991     1.493     2.52
+
+20 turn(s). Times in seconds; '-' is a mark the turn never reached.
+anchor(s): attach, first_delta, speech_end
+
+span                           n       p50       p95       min       max
+eos -> final                   9     0.402     0.407     0.371     0.407
+eos -> first TTS request      10     0.381     1.372     0.006     1.372
+eos -> first audio sent       10     0.989     2.674     0.604     2.674
+first audio -> last audio     10     8.691    11.736     0.749    11.736

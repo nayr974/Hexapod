@@ -1,0 +1,4 @@
+# large artefacts moved out of bench/ for B1-remote, 2026-09-07T12:41:22Z
+# CLAUDE.md: nothing over 5 MB under bench/; these are MOVED, never deleted.
+0b3c58d711b579cd1b088127deb4ee03a8d71fbfb43d10e159c813b6fa23f693  /home/ryan/bench-archive/19/partC/B1-remote-store-snapshot.sqlite  (23310336 bytes)
+kept in bench/: /home/ryan/Repos/Hexapod/bench/19/partC/abab/runs/B1-remote/pi-journal.txt (1517481 bytes)
