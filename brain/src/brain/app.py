@@ -85,6 +85,8 @@ from typing import Any
 
 from . import __version__
 from .context.align import DEFAULT_TIER_A_LOG
+from .context.history import DEFAULT_FOLD_BACKSTOP_BLOCKS as HISTORY_FOLD_BACKSTOP_BLOCKS
+from .context.history import DEFAULT_FOLD_SILENCE_S as HISTORY_FOLD_SILENCE_S
 from .context.history import DEFAULT_LAYOUT as HISTORY_LAYOUT
 from .context.history import DEFAULT_MAX_BLOCKS as HISTORY_MAX_BLOCKS
 from .context.history import DEFAULT_ROBOT_LABEL as HISTORY_ROBOT_LABEL
@@ -350,6 +352,14 @@ class Config:
     #: `BRAIN_HISTORY_SUMMARY_FRACTION`: how much of the region one summary
     #: folds in. 0.5 is the oldest half; 1.0 is Part E.2's whole region.
     history_summary_fraction: float = HISTORY_SUMMARY_FRACTION
+    #: `BRAIN_HISTORY_FOLD_SILENCE_S` / `BRAIN_HISTORY_FOLD_BACKSTOP_BLOCKS`:
+    #: task 18 Part E, the task 14 ruling. The fold waits for this many
+    #: seconds of session silence, and stops waiting at ceiling + this many
+    #: sealed blocks (where it also runs exempt from the voice abort once it
+    #: is past its prefill). The SEAL is not gated by either: it still runs
+    #: after every terminal turn.
+    history_fold_silence_s: float = HISTORY_FOLD_SILENCE_S
+    history_fold_backstop_blocks: int = HISTORY_FOLD_BACKSTOP_BLOCKS
     #: `BRAIN_HISTORY_RESEAL_MIN_S`: the throttle above.
     history_reseal_min_s: float = HISTORY_RESEAL_MIN_S
     #: `BRAIN_HISTORY_ROBOT_LABEL`: what the robot's own replayed lines are
@@ -465,6 +475,14 @@ class Config:
             history_reseal_min_s=max(
                 0.0, float(get("BRAIN_HISTORY_RESEAL_MIN_S", str(HISTORY_RESEAL_MIN_S)))
             ),
+            history_fold_silence_s=max(
+                0.0, float(get("BRAIN_HISTORY_FOLD_SILENCE_S",
+                               str(HISTORY_FOLD_SILENCE_S)))
+            ),
+            history_fold_backstop_blocks=max(
+                0, int(get("BRAIN_HISTORY_FOLD_BACKSTOP_BLOCKS",
+                           str(HISTORY_FOLD_BACKSTOP_BLOCKS)))
+            ),
             history_robot_label=get("BRAIN_HISTORY_ROBOT_LABEL", HISTORY_ROBOT_LABEL),
             history_layout=_history_layout(get("BRAIN_HISTORY_LAYOUT")),
             history_summary_max_tokens=max(
@@ -578,6 +596,12 @@ class Brain:
         #: Task 14 Part C. Built in `start()` when `BRAIN_MIND_LOOP` is on and
         #: attached to the scheduler in `_lifespan`, beside the integrations.
         self.mind: Any = None
+        #: Task 18 Part A: the nightly window (01:45-04:45 local) as a pool of
+        #: faculties with one target date. Built and attached on the lifespan
+        #: beside the mind, for the same reason: which faculties exist depends
+        #: on which engine modules this tree carries. `None` is a brain with
+        #: `BRAIN_NIGHTLY=0`, or one whose `mind` package has no `nightly`.
+        self.nightly: Any = None
         #: Task 12 Part B/C: the tool registry, and the core families that were
         #: registered onto it at start. The integration families are not here:
         #: they come and go with their probes.
@@ -743,6 +767,9 @@ class Brain:
             history_robot_label=cfg.history_robot_label,
             # Task 14 Part E.2: `spend_down` or `per_turn`, one per process.
             history_layout=cfg.history_layout,
+            # Task 18 Part E: the fold's silence gate and its backstop.
+            history_fold_silence_s=cfg.history_fold_silence_s,
+            history_fold_backstop_blocks=cfg.history_fold_backstop_blocks,
             on_history_reseed=self._on_history_reseed,
         )
         # Task 14 Part E.2: `per_turn` needs one event the process did not have
@@ -1021,6 +1048,14 @@ class Brain:
         if self.mind is not None:
             with contextlib.suppress(Exception):
                 self.mind.attach(self.scheduler)
+        # Task 18 Part A: the nightly window's job, and its mid-window resume.
+        # After the mind's attach because the faculties read the mind's state
+        # rows, and before `start()` because `add_job` arms a job the loop has
+        # not yet computed a first fire for.
+        self.nightly = self._build_nightly()
+        if self.nightly is not None:
+            with contextlib.suppress(Exception):
+                self.nightly.attach(self.scheduler)
         await self.scheduler.start()
         yield
         await self.scheduler.stop()
@@ -1346,6 +1381,32 @@ class Brain:
             tokens,
         )
         return loop
+
+    def _build_nightly(self) -> Any:
+        """The nightly window, or None. Task 18 Part A.
+
+        Guarded the way `_build_mind` is -- the knob, then an import a tree
+        without `mind.nightly` must survive -- and built on the lifespan
+        rather than in `start()` because it needs the running loop: a
+        faculty's model call comes back from its own process to this loop,
+        which is what keeps it under the gateway's ambient hold.
+        """
+        try:
+            from .scheduler.nightly import build_nightly
+        except ImportError as exc:  # pragma: no cover - the pre-task-18 tree
+            log.warning("nightly: brain.scheduler.nightly is not importable (%s)", exc)
+            return None
+        window = build_nightly(self)
+        if window is None:
+            return None
+        log.info(
+            "nightly: window %s for %d faculties, pool %d%s",
+            "-".join(window.config.window),
+            len(window.faculties),
+            window.config.size,
+            f", one-shot armed for {window.config.once_at}" if window.config.once_at else "",
+        )
+        return window
 
     def _build_integrations(self) -> Any:
         """The three integrations, built and not probed.
@@ -1749,12 +1810,16 @@ class Brain:
             if region is not None and region.needs_summary:
                 summary = await self.summarise_history(session)
                 result["summary"] = summary
-                if not summary.get("ok") and region.summary_retry_at:
-                    # Deferred (the robot is speaking) or failed (the backoff):
-                    # come back to it rather than waiting for the next turn.
+                if not summary.get("ok") and region.next_fold_at():
+                    # Deferred (the session is still talking, or the robot is
+                    # speaking) or failed (the backoff): come back to it rather
+                    # than waiting for the next turn. Task 18 Part E: under
+                    # silence there IS no next turn, which is exactly when the
+                    # fold is owed, so this arming is the schedule the deferred
+                    # fold runs on.
                     self._arm_summary_retry(
                         session, max(SUMMARY_HELD_RETRY_S,
-                                     region.summary_retry_at - time.time()))
+                                     region.next_fold_at() - time.time()))
             if self._stopped or self._history_owed is None:
                 break
         return result
@@ -1791,7 +1856,7 @@ class Brain:
             summary_deadline_s,
             summary_messages,
         )
-        from .gateway import AmbientAborted, AmbientHeld, CompletionRequest
+        from .gateway import AmbientAborted, AmbientHeld
 
         result: dict[str, Any] = {"ran": False, "ok": False, "session": session_id}
         region = (self.assembler.histories.get(session_id)
@@ -1803,16 +1868,47 @@ class Brain:
             # D-D1 (c): one in flight in the process, not one per region.
             result["reason"] = f"a summary of {self._summary_session} is in flight"
             return result
+        if not region.fold_ready():
+            # Task 18 Part E, the task 14 ruling: the fold is background work
+            # and waits for `BRAIN_HISTORY_FOLD_SILENCE_S` of session silence.
+            # Nothing is claimed, no call is made, no backoff moves, and the
+            # region goes on being sealed and warmed after every turn -- it
+            # just runs over its ceiling meanwhile, at ~45 ms a block, until
+            # the room stops or the backstop below fires.
+            wait = region.defer_for_silence()
+            result["reason"] = (f"the session last spoke "
+                                f"{region.silent_for():.0f}s ago and the fold waits "
+                                f"for {region.fold_silence_s:.0f}s of silence")
+            result["deferred"] = True
+            result["waiting_for_silence"] = True
+            result["silent_for_s"] = (None if region.last_turn_at is None
+                                      else round(region.silent_for(), 1))
+            result["retry_in_s"] = round(wait, 1)
+            return result
+        # The other half of the ruling: at ceiling + N sealed blocks the fold
+        # stops waiting, and asks the gateway for the past-prefill exemption so
+        # that a voice turn cannot abort it once its first token is out. Below
+        # the backstop it is abortable exactly as it was.
+        exempt = bool(region.at_backstop)
         if self._speech_held():
             # The yield rule, asked before the region is claimed so a deferred
             # call costs nothing at all. The gateway asks it again on the way
             # out (`ModelGateway._check_ambient_hold`), which is the check that
             # cannot be forgotten; this one is the polite version of it.
+            #
+            # The backstop does NOT bypass this. The hold is up from the first
+            # streamed token to the last audio chunk, so a conversation always
+            # leaves gaps in it -- task 14 F.6.2.3 measured nine summary calls
+            # getting out under continuous speech and every one of them
+            # ABORTED, not held. The abort was the binding constraint, and the
+            # exemption is the thing that had to change.
             region.defer_summary()
             result["reason"] = "the robot is speaking"
             result["deferred"] = True
             return result
         text, upto, turns = region.begin_summary(self.config.history_summary_fraction)
+        if exempt:
+            region.note_backstop_fold()
         blocks_before = region.blocks
         max_tokens = self.config.history_summary_max_tokens
         input_tokens = approx_region_tokens(text, region.scale)
@@ -1824,28 +1920,23 @@ class Brain:
         result.update({"ran": True, "turns": turns, "blocks_before": blocks_before,
                        "upto_row_id": upto, "input_chars": len(text),
                        "input_tokens": input_tokens, "deadline_s": round(deadline, 1),
-                       "kept": len(region.entries) - turns})
+                       "kept": len(region.entries) - turns,
+                       # Task 18 Part E: which branch of the ruling ran this.
+                       "backstop": exempt, "exempt": exempt,
+                       "silent_for_s": (None if region.last_turn_at is None
+                                        else round(region.silent_for(), 1))})
         self._summary_session = session_id
         t0 = time.monotonic()
         usage: Any = None
         error: str | None = None
         chars = 0
         try:
-            completion = await self.gateway.complete(CompletionRequest(
-                tier="a",
-                priority=1,
-                deadline_s=deadline,
-                # Never on. A thinking summary spends the whole `max_tokens`
-                # budget reasoning and returns nothing to install, and the
-                # decode is the term the deadline is made of.
-                thinking=False,
+            completion = await self._summary_completion(
                 # Task 14 Part F.6: the region's own robot label, so the
                 # recap is asked for in the first person as the robot.
                 messages=summary_messages(text, robot=region.robot_label),
-                max_tokens=max_tokens,
-                temperature=0.0,
-                tags={"consumer": "history_summary", "session": session_id},
-            ))
+                max_tokens=max_tokens, deadline=deadline,
+                session_id=session_id, exempt=exempt)
             usage = completion.usage
             # A reply cut at `max_tokens` ends mid-sentence; drop that line
             # rather than put half a sentence in the system prompt.
@@ -1919,6 +2010,84 @@ class Brain:
             # any more: re-seal and re-warm before the next turn arrives.
             result["reseal"] = await self.reseal_history(session_id, throttle=False)
         return result
+
+    async def _summary_completion(self, *, messages: Any, max_tokens: int,
+                                  deadline: float, session_id: str,
+                                  exempt: bool) -> Any:
+        """The summary call itself: one STREAMED Tier A request at priority 1.
+
+        **Why it streams** (task 18 Part E). The ruling this part implements
+        says the backstop fold "runs exempt from the voice abort once past its
+        prefill", and on a non-streaming `complete` there is no such moment to
+        observe: the first byte of the response is the whole response, so a
+        call could only be declared past its prefill by a clock. The
+        alternative considered was exactly that -- a proxy from the fitted
+        prefill rate (`TTFT = 102.0 ms + 0.4840 ms x uncached token`,
+        `docs/results/12-brain-slice-3.md`) -- and it was not taken, because
+        the fit describes a request the engine has already started and says
+        nothing about one queued behind another. It would have exempted calls
+        that had done no work at all, which is the one case the exemption must
+        not cover.
+
+        Streaming gives the honest signal for nothing: the gateway flags the
+        call past-prefill on the first delta the engine sends
+        (`ModelGateway.stream_turn`), and `abort_ambient` skips a flagged call
+        that asked for the exemption. Task 14 F.6.2.1 had measured that vLLM
+        aborts a cancelled NON-streaming request too, so the move is not about
+        whether the abort works -- it is about being able to say when the
+        prefill ended. It also puts a real `ttft_ms` on every summary's ledger
+        row, which the deadline model (a prefill term and a decode term) has
+        never been able to check against itself.
+
+        Everything else is unchanged: same messages, same `max_tokens`, same
+        deadline, thinking off, one `model_gateway` ledger row. `stream_turn`
+        yields the usage delta last and exactly once, so the counts the caller
+        records are the engine's own. The one thing the stream does not carry
+        is `finish_reason`; a reply that used its whole budget is what
+        `drop_partial` is for, and `completion_tokens >= max_tokens` is that
+        condition.
+        """
+        from .gateway import (
+            AMBIENT_EXEMPT_TAG,
+            EXEMPT_PAST_PREFILL,
+            Completion,
+            TurnRequest,
+            Usage,
+        )
+
+        tags = {"consumer": "history_summary", "session": session_id}
+        if exempt:
+            tags[AMBIENT_EXEMPT_TAG] = EXEMPT_PAST_PREFILL
+        req = TurnRequest(
+            tier="a",
+            priority=1,
+            deadline_s=deadline,
+            # Never on. A thinking summary spends the whole `max_tokens`
+            # budget reasoning and returns nothing to install, and the decode
+            # is the term the deadline is made of.
+            thinking=False,
+            messages=messages,
+            max_tokens=max_tokens,
+            temperature=0.0,
+            tags=tags,
+        )
+        parts: list[str] = []
+        usage: Any = None
+        async for delta in self.gateway.stream_turn(req):
+            kind = getattr(delta, "kind", "")
+            if kind == "text":
+                parts.append(delta.text or "")
+            elif kind == "usage":
+                usage = delta
+        completion_tokens = getattr(usage, "completion_tokens", None)
+        return Completion(
+            text="".join(parts),
+            usage=Usage(prompt_tokens=getattr(usage, "prompt_tokens", None),
+                        cached_tokens=getattr(usage, "cached_tokens", None),
+                        completion_tokens=completion_tokens),
+            finish_reason=("length" if completion_tokens is not None
+                           and completion_tokens >= max_tokens else "stop"),
+        )
 
     async def reseal_history(self, session_id: str, *,
                              throttle: bool = True) -> dict[str, Any]:
@@ -2026,7 +2195,21 @@ class Brain:
                 if self._stopped:
                     return
                 region = self.assembler.histories.get(session_id) if self.assembler else None
-                if region is None or not region.needs_summary:
+                if region is None:
+                    return
+                if not region.needs_summary:
+                    # Task 18 Part E. `needs_summary` is false while
+                    # `summary_retry_at` is in the future, and the silence
+                    # deferral sets that instant to "when the room will have
+                    # been quiet long enough". Waking a moment early must not
+                    # end the retry chain -- under silence there is no next
+                    # terminal turn to restart it -- so a region that is still
+                    # at its ceiling with a wait outstanding is re-armed.
+                    left = region.next_fold_at() - time.time()
+                    if (region.at_ceiling and not region.summary_in_flight
+                            and left > 0):
+                        self._summary_retry = None
+                        self._arm_summary_retry(session_id, left + 0.25)
                     return
                 result = await self.summarise_history(session_id)
                 if result.get("ok"):
@@ -2035,7 +2218,7 @@ class Brain:
                     self._summary_retry = None
                     self._arm_summary_retry(
                         session_id,
-                        max(SUMMARY_HELD_RETRY_S, region.summary_retry_at - time.time()))
+                        max(SUMMARY_HELD_RETRY_S, region.next_fold_at() - time.time()))
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - a retry is never a failed brain
@@ -2283,6 +2466,9 @@ class Brain:
                 "in_flight": (self.gateway.ambient_in_flight()
                               if hasattr(self.gateway, "ambient_in_flight") else []),
                 "aborts": dict(getattr(self.gateway, "ambient_aborts", {}) or {}),
+                # Task 18 Part E: the aborts NOT made, by consumer, because
+                # the call was past its prefill and had asked to be exempt.
+                "exempted": dict(getattr(self.gateway, "ambient_exempted", {}) or {}),
             },
             # Task 14 Part C: the inner-voice loop. `enabled: false` with no
             # other key is `BRAIN_MIND_LOOP=0`, which is the pre-slice brain.
@@ -2290,6 +2476,16 @@ class Brain:
                 self.mind.health()
                 if self.mind is not None
                 else {"enabled": False, "reason": "BRAIN_MIND_LOOP=0 or unavailable"}
+            ),
+            # Task 18 Part A: the night. `window` and `target_date` are the
+            # service day this window is for (the 04:00 boundary rule), and
+            # every faculty's state, timing and outcome comes from the `jobs`
+            # rows stamped per (faculty, target date) -- so a brain restarted
+            # after the window still reports the night it ran.
+            "nightly": (
+                self.nightly.health()
+                if self.nightly is not None
+                else {"enabled": False, "reason": "BRAIN_NIGHTLY=0 or unavailable"}
             ),
             "views_dir": str(self.views.directory) if self.views else None,
             # Task 13 Part A: whether the console API is mounted, and the

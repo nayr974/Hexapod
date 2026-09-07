@@ -32,7 +32,12 @@ from .errors import (
     ImageLimitExceeded,
     TierUnavailable,
 )
-from .gateway import ModelGateway
+from .gateway import (
+    AMBIENT_EXEMPT_TAG,
+    AMBIENT_PRIORITY,
+    EXEMPT_PAST_PREFILL,
+    ModelGateway,
+)
 from .ledger import (
     LEDGER_SOURCE,
     InMemoryLedger,
@@ -58,7 +63,10 @@ from .types import (
 )
 
 __all__ = [
+    "AMBIENT_EXEMPT_TAG",
+    "AMBIENT_PRIORITY",
     "EMBED_DIM",
+    "EXEMPT_PAST_PREFILL",
     "LEDGER_SOURCE",
     "MAX_IMAGES",
     "MODEL_REPO",

@@ -160,6 +160,7 @@ gains nothing.
 from __future__ import annotations
 
 import dataclasses
+import datetime
 import logging
 import math
 import time
@@ -464,6 +465,37 @@ SUMMARY_OUTPUT_CHARS = 4_000
 #: forgetting.
 DEFAULT_MAX_BLOCKS = 8
 
+#: **The fold waits for silence** (task 18 Part E; the ruling recorded at the
+#: close of task 14, `docs/rules/brain-core.md` section 8). The summary call
+#: is background work: it takes ~20 s, and task 14 F.6.2.3 measured that under
+#: continuous speech it never lands at all -- 52 deferrals, 0 summaries, the
+#: region 8 -> 10 blocks -- because the yield rule's second half aborts it for
+#: every voice turn and its post-abort retry is 5 s while turns arrive every
+#: 15-30 s. So the fold is not attempted until the session has been quiet for
+#: this long. Nothing else changes: the region is still SEALED after every
+#: terminal turn (~45 ms a block) and still warmed, so the only thing that
+#: waits is the condensation, and the region may run over its ceiling
+#: meanwhile. `BRAIN_HISTORY_FOLD_SILENCE_S`.
+#:
+#: Twenty seconds is the planning session's number. It is above the 15-30 s
+#: turn spacing F.6.2.3 measured only in its lower half, which is deliberate:
+#: a fold is wanted in the first gap that is longer than a person's own pause,
+#: not after a minute of it.
+DEFAULT_FOLD_SILENCE_S = 20.0
+
+#: **The backstop** (task 18 Part E, the same ruling). Waiting for silence
+#: alone would let a conversation that never pauses grow the region without
+#: bound, so at `max_blocks + this` SEALED blocks the fold runs whatever the
+#: room is doing -- and, once it is past its own prefill, exempt from the
+#: voice abort, so it can actually finish. Four blocks is ~6,272 tokens of
+#: slack above the ceiling, which at the 45 ms a held block costs (Part E.2)
+#: is 180 ms of first-token time, and at the ~100 tokens an exchange the robot
+#: measures is 60-odd turns of unbroken speech before it fires.
+#:
+#: 0 disables the wait entirely (the backstop is the ceiling, which is the
+#: pre-task-18 behaviour). `BRAIN_HISTORY_FOLD_BACKSTOP_BLOCKS`.
+DEFAULT_FOLD_BACKSTOP_BLOCKS = 4
+
 #: How little filler is left before the region is re-sealed a block higher.
 #: It has to clear `ALIGN_HEAD` (about 30 tokens) with room for one more turn,
 #: or the reseal would land with no slack and trigger again immediately.
@@ -493,6 +525,33 @@ def _collapse(text: str) -> str:
 
 def _clip(text: str, limit: int = HISTORY_TURN_CHARS) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def row_epoch(row: Mapping[str, Any], now: float | None = None) -> float:
+    """A `turns` row's own wall clock, for the silence timer. Task 18 Part E.
+
+    The store stamps `ts` in ISO-8601 UTC. Using it rather than "now" is what
+    makes a restart honest: a brain that comes up into a room that stopped
+    talking an hour ago has a region whose last turn is an hour old, and the
+    fold it owes should fire immediately rather than 20 s after the process
+    started. A row with no `ts`, an unparseable one, or one stamped in the
+    future (a clock that moved) reads as now, which is the conservative
+    direction: the fold waits.
+    """
+    at = time.time() if now is None else float(now)
+    raw = row.get("ts")
+    if not raw:
+        return at
+    text = str(raw).strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        stamp = datetime.datetime.fromisoformat(text)
+    except ValueError:
+        return at
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=datetime.UTC)
+    return min(at, stamp.timestamp())
 
 
 def summary_messages(region_text: str, *, lines: int = DEFAULT_SUMMARY_LINES,
@@ -696,7 +755,9 @@ class SessionHistory:
                  robot_label: str = DEFAULT_ROBOT_LABEL,
                  turn_chars: int = HISTORY_TURN_CHARS,
                  headroom_tokens: int = RESEAL_HEADROOM_TOKENS,
-                 layout: str = DEFAULT_LAYOUT) -> None:
+                 layout: str = DEFAULT_LAYOUT,
+                 fold_silence_s: float = DEFAULT_FOLD_SILENCE_S,
+                 fold_backstop_blocks: int = DEFAULT_FOLD_BACKSTOP_BLOCKS) -> None:
         self.session_id = session_id
         #: `spend_down` or `per_turn`; anything else is the default. See the
         #: `LAYOUT_*` constants above for what each one costs.
@@ -706,6 +767,12 @@ class SessionHistory:
         self.robot_label = robot_label or DEFAULT_ROBOT_LABEL
         self.turn_chars = max(1, int(turn_chars))
         self.headroom_words = max(1, int(round(headroom_tokens * WORDS_PER_TOKEN)))
+        #: Task 18 Part E: the two fold knobs. `fold_silence_s` is how long the
+        #: session must have been quiet before a fold is attempted at all;
+        #: `fold_backstop_blocks` is how far over the ceiling the region may
+        #: run before the fold stops waiting for silence.
+        self.fold_silence_s = max(0.0, float(fold_silence_s))
+        self.fold_backstop_blocks = max(0, int(fold_backstop_blocks))
         self.entries: list[HistoryTurn] = []
         #: Rows of a run whose assistant row has not landed. The in-flight turn
         #: lives here, which is what keeps the current user message out of the
@@ -762,6 +829,26 @@ class SessionHistory:
         #: Calls that did not happen because the robot was speaking. Not
         #: failures: the yield rule (`REWRITE-PLAN.md` 6.1) working.
         self.summary_deferred = 0
+        #: Task 18 Part E. The wall clock of the last TERMINAL turn this region
+        #: took in (the assistant row: `append_rows` joins a run to the region
+        #: when its reply lands, never mid-reply), the silence timer's only
+        #: state. `None` on a region nothing has been said to. It is taken from
+        #: the row's own `ts` where that parses, so a brain that restarts into
+        #: a quiet room folds at once rather than waiting out its own start.
+        self.last_turn_at: float | None = None
+        #: Folds not attempted because the session was still talking, and folds
+        #: that ran on the backstop rather than on silence. Both on
+        #: `/health.history`, because "the summariser did nothing for an hour"
+        #: has to be readable as a decision rather than as a fault.
+        self.deferred_silence = 0
+        self.backstop_folds = 0
+        #: When the silence gate would next open. Deliberately NOT
+        #: `summary_retry_at`: that one is the failure backoff and the yield
+        #: rule's deferral, and `may_summarise` refuses while it is in the
+        #: future -- which would put the backstop behind the very gate it
+        #: exists to overrule. The silence gate is asked separately, by
+        #: `fold_ready`, and `next_fold_at` is what a caller arms on.
+        self.fold_wait_until = 0.0
         #: True straight after `install_summary`: the next seal renders the
         #: whole region (summary block first, then the turns kept verbatim and
         #: whatever arrived while the call ran) and estimates the block count
@@ -821,6 +908,10 @@ class SessionHistory:
         self.summary_retry_at = 0.0
         self.summary_backoff_s = 0.0
         self.summary_deferred = 0
+        self.deferred_silence = 0
+        self.backstop_folds = 0
+        self.fold_wait_until = 0.0
+        self.last_turn_at = None
         self.summary_verbatim = []
         self._after_summary = False
         self._sealed_text = ""
@@ -859,6 +950,10 @@ class SessionHistory:
                 # Terminal: the pair is complete and joins the region.
                 added += self._flush_pending()
                 self._pending_run = None
+                # Task 18 Part E: the silence timer arms on every terminal
+                # turn, whether or not this region is anywhere near its
+                # ceiling. It is the session's clock, not the fold's.
+                self.last_turn_at = row_epoch(row)
         return added
 
     def _entry(self, row_id: int, run: str | None, role: str,
@@ -998,6 +1093,84 @@ class SessionHistory:
             # while it waits, exactly as it is while a call is in flight.
             return False
         return True
+
+    # -- the fold's two gates (task 18 Part E) -----------------------------
+    def silent_for(self, now: float | None = None) -> float:
+        """Seconds since the last terminal turn. `inf` on a region with none.
+
+        `inf` rather than 0 on purpose: a region rebuilt from the store with
+        no turn of its own has nothing to wait for, and a session nobody is
+        talking to is the definition of quiet.
+        """
+        if self.last_turn_at is None:
+            return float("inf")
+        at = time.time() if now is None else float(now)
+        return max(0.0, at - self.last_turn_at)
+
+    @property
+    def at_backstop(self) -> bool:
+        """Ceiling plus `fold_backstop_blocks` SEALED blocks: fold regardless.
+
+        Sealed blocks, not the open one, because that is the count the ceiling
+        itself is expressed in (`at_ceiling`) and the count task 14 F.6.2.3
+        watched go 8 -> 10 under speech. `fold_backstop_blocks = 0` makes this
+        the ceiling itself, which is the pre-task-18 behaviour: no wait at all.
+        """
+        return self.sealed_blocks >= self.max_blocks + self.fold_backstop_blocks
+
+    def fold_wait_s(self, now: float | None = None) -> float:
+        """How much longer the silence gate has to run. 0 when it is open."""
+        if self.at_backstop:
+            return 0.0
+        return max(0.0, self.fold_silence_s - self.silent_for(now))
+
+    def fold_ready(self, now: float | None = None) -> bool:
+        """`may_summarise`, and the room has stopped talking (or the backstop).
+
+        The task 14 ruling in one line (`docs/rules/brain-core.md` section 8):
+        the fold waits for `fold_silence_s` of session silence, and at
+        ceiling + `fold_backstop_blocks` it stops waiting. The seal and the
+        warm are NOT gated on any of this -- they still run after every
+        terminal turn, which is what keeps the region's cost at ~45 ms a block
+        while it waits.
+        """
+        at = time.time() if now is None else float(now)
+        if not self.may_summarise(at):
+            return False
+        return self.at_backstop or self.silent_for(at) >= self.fold_silence_s
+
+    def defer_for_silence(self, now: float | None = None) -> float:
+        """The region wants a fold and the session is still talking.
+
+        Not a failure and not the yield rule's deferral either: no call was
+        made, nothing was refused, and the backoff is untouched. It rides the
+        same `summary_retry_at` the other two deferrals use, so the one armed
+        retry in `Brain._arm_summary_retry` covers all three. Returns the wait.
+        """
+        at = time.time() if now is None else float(now)
+        wait = self.fold_wait_s(at)
+        self.deferred_silence += 1
+        self.fold_wait_until = max(self.fold_wait_until, at + wait)
+        return wait
+
+    def next_fold_at(self) -> float:
+        """The earliest wall-clock instant a fold is worth attempting.
+
+        The furthest out of the three things that hold one back: the failure
+        backoff and the yield rule's deferral (both `summary_retry_at`), and
+        the silence gate (`fold_wait_until`) -- except at the backstop, where
+        the silence gate does not apply at all. It is what
+        `Brain._arm_summary_retry` sleeps until, so ONE armed task covers
+        every reason a fold is waiting.
+        """
+        if self.at_backstop:
+            return self.summary_retry_at
+        return max(self.summary_retry_at, self.fold_wait_until)
+
+    def note_backstop_fold(self) -> None:
+        """This fold ran on the backstop, not on silence. One counter, so the
+        two branches of the ruling can be told apart from outside."""
+        self.backstop_folds += 1
 
     @property
     def tokens(self) -> int:
@@ -1247,6 +1420,9 @@ class SessionHistory:
         # event, not the next attempt at this one.
         self.summary_retry_at = 0.0
         self.summary_backoff_s = 0.0
+        # Task 18 Part E: and the silence gate's own wait, so a fold that
+        # landed does not leave the next one waiting on a stale instant.
+        self.fold_wait_until = 0.0
         # The count restarts at the summary block plus the blocks the turns
         # that were KEPT verbatim measure -- `seal` estimates that from the
         # text, which is the only honest count once the fold is a fraction.
@@ -1489,6 +1665,23 @@ class SessionHistory:
             "summary_backoff_s": self.summary_backoff_s,
             "summary_retry_at": self.summary_retry_at,
             "summary_deferred": self.summary_deferred,
+            # Task 18 Part E: the fold's two gates, and why it is or is not
+            # folding right now. `silent_for_s` is the live silence timer,
+            # `deferred_silence` counts the folds the timer held back, and
+            # `backstop_folds` counts the ones that ran anyway at ceiling + N.
+            "fold_silence_s": self.fold_silence_s,
+            "fold_backstop_blocks": self.fold_backstop_blocks,
+            "backstop_blocks": self.max_blocks + self.fold_backstop_blocks,
+            "last_turn_at": self.last_turn_at,
+            "silent_for_s": (None if self.last_turn_at is None
+                             else round(self.silent_for(), 3)),
+            "at_ceiling": self.at_ceiling,
+            "at_backstop": self.at_backstop,
+            "fold_ready": self.fold_ready(),
+            "deferred_silence": self.deferred_silence,
+            "backstop_folds": self.backstop_folds,
+            "fold_wait_until": self.fold_wait_until,
+            "next_fold_at": self.next_fold_at(),
         }
 
 

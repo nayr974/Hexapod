@@ -725,7 +725,11 @@ async def test_the_pre_warm_seal_never_costs_the_start(store, monkeypatch):
 # append-only, a request between two seals is byte-identical to the last seal,
 # and the re-warm pays one block.
 # ==========================================================================
-from brain.context.history import LAYOUT_PER_TURN, SUMMARY_MARKER  # noqa: E402
+from brain.context.history import (  # noqa: E402
+    DEFAULT_FOLD_BACKSTOP_BLOCKS,
+    LAYOUT_PER_TURN,
+    SUMMARY_MARKER,
+)
 
 PER_TURN = {"history_layout": LAYOUT_PER_TURN}
 
@@ -963,7 +967,13 @@ def test_the_layout_is_a_knob_and_the_default_is_per_turn():
 
 # -- the process's half of the layout --------------------------------------
 class _SummaryGateway(_WarmGateway):
-    """`_WarmGateway` plus a scripted `complete` for the summary call."""
+    """`_WarmGateway` plus a scripted STREAM for the summary call.
+
+    Task 18 Part E moved the summary from `complete` to `stream_turn`, because
+    a non-streaming call has no observable "past its prefill" moment and the
+    backstop's exemption needs one. Both the warm turn and the summary arrive
+    here now, and the `consumer` tag is what tells them apart.
+    """
 
     def __init__(self, text: str = "Ryan asked about gaits and the kitchen.",
                  error: Exception | None = None) -> None:
@@ -972,21 +982,30 @@ class _SummaryGateway(_WarmGateway):
         self.text = text
         self.error = error
 
-    async def complete(self, req):
-        from brain.gateway import Completion, Usage
-
+    def stream_turn(self, req):
+        if (req.tags or {}).get("consumer") != "history_summary":
+            return super().stream_turn(req)
         self.completions.append(req)
+        return self._summary()
+
+    async def _summary(self):
+        from brain.gateway import TextDelta, UsageDelta
+
         if self.error is not None:
             raise self.error
-        return Completion(text=self.text,
-                          usage=Usage(prompt_tokens=900, cached_tokens=0,
-                                      completion_tokens=42),
-                          finish_reason="stop")
+        yield TextDelta(text=self.text)
+        yield UsageDelta(prompt_tokens=900, cached_tokens=0, completion_tokens=42)
 
 
 def _per_turn_brain(store, monkeypatch, **cfg):
     from brain.app import Brain, Config
 
+    # Task 18 Part E: every test above this section was written before the
+    # fold learned to wait for silence, and asserts the fold that follows the
+    # seal it just made. Zero silence is exactly that behaviour; the two
+    # branches of the ruling get their own tests, with their own knobs, in
+    # section "the deferred fold" below.
+    cfg.setdefault("history_fold_silence_s", 0.0)
     brain = Brain(Config(prompts_root=str(PROMPTS), session_id=SESSION,
                          history_reseal_min_s=30.0, history_layout=LAYOUT_PER_TURN,
                          **cfg))
@@ -994,6 +1013,10 @@ def _per_turn_brain(store, monkeypatch, **cfg):
     brain.gateway = _SummaryGateway()
     brain.assembler = assembler(store, history_layout=LAYOUT_PER_TURN,
                                 history_max_blocks=cfg.get("history_max_blocks", 4),
+                                history_fold_silence_s=cfg["history_fold_silence_s"],
+                                history_fold_backstop_blocks=cfg.get(
+                                    "history_fold_backstop_blocks",
+                                    DEFAULT_FOLD_BACKSTOP_BLOCKS),
                                 on_history_reseed=brain._on_history_reseed)
     brain.aligned = brain.assembler.align(stub_tokens)
     monkeypatch.setattr(Brain, "prefix_token_counter", lambda self, specs=None: stub_tokens)
@@ -1598,3 +1621,301 @@ def test_a_silence_marker_is_not_an_example_of_the_robots_voice(store):
     region.install_summary("I recapped it again.", region.entries[3].row_id)
     assert len(region.summary_verbatim) == SUMMARY_VERBATIM_REPLIES
     assert all("answer" in line for line in region.summary_verbatim)
+
+
+# ==========================================================================
+# Task 18 Part E: the fold waits for silence, with a backstop
+# ==========================================================================
+#
+# The ruling task 14 left for this slice, recorded verbatim at
+# `docs/rules/brain-core.md` section 8:
+#
+#   "The summariser under continuous speech: the fold is deferred until 20 s
+#   of silence on the session (a knob), since it is background work, and the
+#   region may run over its ceiling meanwhile at ~45 ms a block. One backstop:
+#   at ceiling plus four blocks the summariser runs exempt from the voice
+#   abort once it is past its prefill, so a long conversation cannot grow the
+#   region without bound."
+#
+# Source: task 14 F.6.2.3 -- summaries 0, deferrals 52, blocks 8 -> 10 under
+# speech, cleared the moment the room went quiet. Both branches below. The
+# gateway's half of the exemption (abortable before the first token, left
+# alone after it) is `tests/rules/test_ambient_abort.py` section 4.
+
+#: A turn long enough that a few of them close one 1,568-token block, so a
+#: test can actually reach `max_blocks + fold_backstop_blocks` sealed blocks.
+LONG_TURN = " ".join(["word"] * 400)
+
+
+def _fold_brain(store, monkeypatch, **cfg):
+    """`_per_turn_brain` with the silence gate at its shipped default."""
+    cfg.setdefault("history_fold_silence_s", 20.0)
+    return _per_turn_brain(store, monkeypatch, **cfg)
+
+
+def test_the_two_fold_knobs_are_read_and_carried_to_the_region():
+    from brain.app import Config
+    from brain.context.history import (
+        DEFAULT_FOLD_BACKSTOP_BLOCKS,
+        DEFAULT_FOLD_SILENCE_S,
+    )
+
+    assert DEFAULT_FOLD_SILENCE_S == 20.0
+    assert DEFAULT_FOLD_BACKSTOP_BLOCKS == 4
+    assert Config.from_env({}).history_fold_silence_s == DEFAULT_FOLD_SILENCE_S
+    assert Config.from_env({}).history_fold_backstop_blocks == DEFAULT_FOLD_BACKSTOP_BLOCKS
+    assert Config.from_env(
+        {"BRAIN_HISTORY_FOLD_SILENCE_S": "45"}).history_fold_silence_s == 45.0
+    assert Config.from_env(
+        {"BRAIN_HISTORY_FOLD_BACKSTOP_BLOCKS": "2"}).history_fold_backstop_blocks == 2
+    # Negatives are clamped rather than rejected: 0 silence is "fold at the
+    # ceiling, as before", 0 backstop is "the backstop IS the ceiling".
+    assert Config.from_env(
+        {"BRAIN_HISTORY_FOLD_SILENCE_S": "-5"}).history_fold_silence_s == 0.0
+
+    asm = assembler(history_layout=LAYOUT_PER_TURN, history_max_blocks=8,
+                    history_fold_silence_s=20.0, history_fold_backstop_blocks=4)
+    region = asm.session_history(SESSION)
+    assert region.fold_silence_s == 20.0 and region.fold_backstop_blocks == 4
+    region.sealed_blocks = 11
+    assert region.at_ceiling and not region.at_backstop
+    region.sealed_blocks = 12
+    assert region.at_backstop, "ceiling 8 + 4 blocks is the backstop"
+
+
+@pytest.mark.asyncio
+async def test_the_fold_is_deferred_while_the_turns_keep_coming(store, monkeypatch):
+    """Task 14 F.6.2.3's own conditions: a turn every 15 s, a call that takes
+    ~20 s, and a region at its ceiling. Not one call is made, nothing fails,
+    the region is served whole -- and the seal keeps running every turn."""
+    brain = _fold_brain(store, monkeypatch, history_max_blocks=2)
+    region = None
+    for n in range(1, 7):
+        say(store, SESSION, f"r{n}", f"question {n}", f"answer {n}")
+        await brain.per_turn_seal(SESSION)
+        region = brain.assembler.histories[SESSION]
+        # The gap before the next person speaks: 15 s, which is the shorter
+        # end of the 15-30 s F.6.2.3 measured, and the fold is asked again in
+        # it. Fifteen is not twenty, so it waits.
+        region.last_turn_at = time.time() - 15.0
+        assert region.fold_ready() is False
+        if region.at_ceiling:
+            asked = await brain.summarise_history(SESSION)
+            assert asked["waiting_for_silence"] is True and asked["ran"] is False
+            assert asked["silent_for_s"] == pytest.approx(15.0, abs=1.0)
+            assert asked["retry_in_s"] == pytest.approx(5.0, abs=1.0)
+
+    assert region.at_ceiling, "the region reached its ceiling on turn 2"
+    assert brain.gateway.completions == [], "and not one summary call was made"
+    assert region.deferred_silence >= 5, "every one of them counted"
+    assert region.summaries == 0 and region.summary == ""
+    assert region.summary_failures == 0 and region.summary_backoff_s == 0.0
+    assert region.summary_deferred == 0, "a silence deferral is not the yield rule's"
+
+    # The whole point of waiting: the region is served verbatim meanwhile, and
+    # it is still sealed and warmed after every turn (the ~45 ms a block the
+    # ruling says the region may run over its ceiling at).
+    system = brain.assembler.build("x", session_id=SESSION).messages[0]["content"]
+    assert "question 1" in system and "question 6" in system
+    assert region.sealed_blocks == region.max_blocks and region.reseeds >= 2
+    assert region.dropped == 0, "and nothing was dropped while it waited"
+    # At the ceiling the appended lines gather in one open block rather than
+    # re-padding above it every turn (task 14 Part E.2, `needs_reseal`); that
+    # is unchanged, and it is the ~45 ms a block the ruling budgets for.
+
+
+@pytest.mark.asyncio
+async def test_the_fold_fires_once_the_room_has_been_quiet_for_the_knob(store, monkeypatch):
+    brain = _fold_brain(store, monkeypatch, history_max_blocks=2)
+    for n in range(1, 4):
+        say(store, SESSION, f"r{n}", f"question {n}", f"answer {n}")
+        await brain.per_turn_seal(SESSION)
+    region = brain.assembler.histories[SESSION]
+    assert brain.gateway.completions == [] and region.deferred_silence >= 1
+
+    # Nineteen seconds is not enough...
+    region.last_turn_at = time.time() - 19.0
+    assert region.fold_ready() is False
+    # ...and twenty-one is.
+    region.last_turn_at = time.time() - 21.0
+    assert region.fold_ready() is True
+
+    result = await brain.summarise_history(SESSION)
+    assert result["ok"] is True and result["backstop"] is False
+    assert result["exempt"] is False, "a fold on silence has nothing to be exempt from"
+    assert region.summaries == 1 and SUMMARY_MARKER in region.region_text()
+    assert region.backstop_folds == 0
+    assert len(brain.gateway.completions) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_deferred_fold_comes_back_when_the_room_goes_quiet(store, monkeypatch):
+    """Under silence there is no next terminal turn to restart the fold, so
+    the armed retry (`Brain._arm_summary_retry`) is the schedule it runs on.
+    It is asked to come back when the silence gate would open, not in 5 s."""
+    brain = _fold_brain(store, monkeypatch, history_max_blocks=2)
+    brain._history_loop = asyncio.get_running_loop()
+    for n in range(1, 4):
+        say(store, SESSION, f"r{n}", f"question {n}", f"answer {n}")
+        await brain.per_turn_seal(SESSION)
+    region = brain.assembler.histories[SESSION]
+    assert brain._summary_retry is not None, "and it is coming back"
+
+    # The retry was armed for the silence gate, not for the yield rule's five
+    # seconds: the last turn was moments ago, so it is ~20 s out.
+    assert region.next_fold_at() - time.time() > 15.0
+    brain._summary_retry.cancel()
+    brain._summary_retry = None
+
+    # The room has now been quiet for 19.5 s. One second later it is 20.5.
+    region.last_turn_at = time.time() - 19.5
+    brain._arm_summary_retry(SESSION, 1.0)
+    await asyncio.wait_for(brain._summary_retry, timeout=10)
+
+    assert region.summaries == 1 and region.summary
+    assert len(brain.gateway.completions) == 1
+    assert region.summary_failures == 0
+
+
+@pytest.mark.asyncio
+async def test_the_backstop_folds_at_ceiling_plus_n_while_the_room_talks(store, monkeypatch):
+    """The other half of the ruling. The session never stops talking, so the
+    silence gate never opens; at ceiling + N sealed blocks the fold stops
+    waiting, and it asks the gateway for the past-prefill exemption."""
+    from brain.gateway import AMBIENT_EXEMPT_TAG, EXEMPT_PAST_PREFILL
+
+    brain = _fold_brain(store, monkeypatch, history_max_blocks=2,
+                        history_fold_backstop_blocks=1)
+    region = None
+    for n in range(1, 10):
+        say(store, SESSION, f"r{n}", f"question {n} {LONG_TURN}",
+            f"answer {n} {LONG_TURN}")
+        await brain.per_turn_seal(SESSION)
+        region = brain.assembler.histories[SESSION]
+        if region.summaries:
+            break
+
+    assert region.summaries == 1, "the backstop fired without any silence at all"
+    assert region.backstop_folds == 1
+    assert region.silent_for() < region.fold_silence_s, "nobody stopped talking"
+    assert region.deferred_silence >= 1, "and it had been waiting until then"
+
+    req = brain.gateway.completions[-1]
+    assert req.tags[AMBIENT_EXEMPT_TAG] == EXEMPT_PAST_PREFILL
+    assert req.tier == "a" and req.priority == 1 and req.thinking is False
+    assert type(req).__name__ == "TurnRequest", (
+        "and it streams: a non-streaming call has no observable prefill")
+
+
+@pytest.mark.asyncio
+async def test_a_fold_below_the_backstop_asks_for_no_exemption(store, monkeypatch):
+    """The tag is per CALL, not per consumer. A fold that ran because the room
+    went quiet is abortable exactly as it always was."""
+    from brain.gateway import AMBIENT_EXEMPT_TAG
+
+    brain = _fold_brain(store, monkeypatch, history_max_blocks=2)
+    for n in range(1, 4):
+        say(store, SESSION, f"r{n}", f"question {n}", f"answer {n}")
+        await brain.per_turn_seal(SESSION)
+    region = brain.assembler.histories[SESSION]
+    region.last_turn_at = time.time() - 21.0
+    assert (await brain.summarise_history(SESSION))["ok"] is True
+
+    req = brain.gateway.completions[-1]
+    assert AMBIENT_EXEMPT_TAG not in req.tags
+    assert req.tags["consumer"] == "history_summary"
+
+
+@pytest.mark.asyncio
+async def test_the_backstop_does_not_bypass_the_speech_hold(store, monkeypatch):
+    """A decision worth a test. The exemption is about the abort, not about
+    the hold: F.6.2.3 measured nine summary calls getting OUT under continuous
+    speech and every one of them aborted, so the abort was the binding
+    constraint. The hold stays exactly as the yield rule wrote it."""
+    import types
+
+    from brain.scheduler.hold import SpeechHold
+
+    # Backstop 0 blocks: the backstop is the ceiling, so the silence gate is
+    # never what is being tested here.
+    brain = _fold_brain(store, monkeypatch, history_max_blocks=2,
+                        history_fold_backstop_blocks=0)
+    hold = SpeechHold()
+    brain.scheduler = types.SimpleNamespace(speech_hold=hold)
+    hold.hold("first token")
+    for n in range(1, 4):
+        say(store, SESSION, f"r{n}", f"question {n}", f"answer {n}")
+        await brain.per_turn_seal(SESSION)
+
+    region = brain.assembler.histories[SESSION]
+    assert region.at_backstop and brain.gateway.completions == []
+    assert region.summary_deferred >= 1, "the yield rule held it, backstop or not"
+    assert region.summary_failures == 0
+
+    hold.release("audio.end")
+    region.summary_retry_at = 0.0
+    result = await brain.summarise_history(SESSION)
+    assert result["ok"] is True and result["backstop"] is True
+
+
+@pytest.mark.asyncio
+async def test_the_region_never_runs_more_than_one_seal_past_the_backstop(store, monkeypatch):
+    """"So a long conversation cannot grow the region without bound." The
+    overshoot is one seal's worth of blocks, because the fold is asked after
+    the seal that crossed the line, not during it."""
+    brain = _fold_brain(store, monkeypatch, history_max_blocks=2,
+                        history_fold_backstop_blocks=1)
+    backstop = 2 + 1
+    seen: list[int] = []
+    step = 0
+    region = None
+    for n in range(1, 21):
+        say(store, SESSION, f"r{n}", f"question {n} {LONG_TURN}",
+            f"answer {n} {LONG_TURN}")
+        before = region.sealed_blocks if region is not None else 0
+        await brain.per_turn_seal(SESSION)
+        region = brain.assembler.histories[SESSION]
+        step = max(step, region.sealed_blocks - before)
+        seen.append(region.sealed_blocks)
+        # A real conversation's folds are minutes apart; this one's are
+        # milliseconds, so SUMMARY_MIN_INTERVAL_S (task 14 F.6's guard against
+        # summarising on every seal) is stood down rather than measured here.
+        if region.summary_at is not None:
+            region.summary_at -= 61.0
+        assert region.silent_for() < region.fold_silence_s, "still talking"
+
+    assert region.summaries >= 2, "the backstop fired more than once"
+    assert region.backstop_folds == region.summaries, "every one of them on the backstop"
+    assert max(seen) <= backstop + step, (
+        f"blocks {seen} went more than one seal ({step}) past the backstop {backstop}")
+    assert region.dropped == 0, "and nothing was dropped to get there"
+
+
+@pytest.mark.asyncio
+async def test_a_fold_that_waited_for_silence_is_persisted_like_any_other(store, monkeypatch):
+    """The persisted summary is untouched by any of this: the row is written
+    the same way and adopted the same way, whichever gate let the fold run."""
+    brain = _fold_brain(store, monkeypatch, history_max_blocks=2)
+    for n in range(1, 4):
+        say(store, SESSION, f"r{n}", f"question {n}", f"answer {n}")
+        await brain.per_turn_seal(SESSION)
+    region = brain.assembler.histories[SESSION]
+    assert store.get("state", summary_state_key(SESSION)) is None, "nothing folded yet"
+
+    region.last_turn_at = time.time() - 21.0
+    assert (await brain.summarise_history(SESSION))["ok"] is True
+
+    row = store.get("state", summary_state_key(SESSION))
+    assert row is not None
+    saved = row["json"]
+    assert saved["text"] == region.summary
+    assert saved["upto_row_id"] == region.summary_upto
+    assert saved["covered"] == region.summarised
+
+    # And the restart adopts it, with its own silence timer starting fresh.
+    fresh = SessionHistory(SESSION, block=BLOCK_TOKENS, max_blocks=2,
+                           layout=LAYOUT_PER_TURN, fold_silence_s=20.0,
+                           fold_backstop_blocks=4)
+    HistorySource(store).refresh(fresh)
+    assert fresh.summary == region.summary
+    assert fresh.deferred_silence == 0 and fresh.backstop_folds == 0

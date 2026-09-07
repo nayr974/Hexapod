@@ -67,6 +67,26 @@ BODY_SNIPPET = 2000
 #: not leave the process while the robot is speaking.
 AMBIENT_PRIORITY = 1
 
+#: **The past-prefill exemption** (task 18 Part E; the ruling recorded at the
+#: close of task 14, `docs/rules/brain-core.md` section 8). A consumer sets
+#: `tags[AMBIENT_EXEMPT_TAG] = EXEMPT_PAST_PREFILL` on a request to say: abort
+#: me freely while I am still prefilling, but once my first token is out, let
+#: me finish. It is opt-in and per call, not per consumer, so the history
+#: summariser asks for it only on the calls the ruling exempts -- the ones at
+#: ceiling + `BRAIN_HISTORY_FOLD_BACKSTOP_BLOCKS`, where the alternative is a
+#: region that grows without bound.
+#:
+#: **Only a STREAMING call can earn it**, and that is the whole reason the
+#: summariser moved to `stream_turn`: on a non-streaming call the first byte
+#: of the response arrives when the response does, so "past its prefill" has
+#: no signal before completion and the flag below is never set. A time-based
+#: proxy from the fitted prefill rate (task 12: `TTFT = 102 ms + 0.484 ms x
+#: uncached token`) was the alternative and was not taken -- it would have
+#: exempted a call whose prefill was *queued* behind another request rather
+#: than done, which is exactly the case the exemption must not cover.
+AMBIENT_EXEMPT_TAG = "ambient_exempt"
+EXEMPT_PAST_PREFILL = "past_prefill"
+
 
 def _now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="milliseconds")
@@ -160,7 +180,7 @@ class _Ambient:
     """
 
     __slots__ = ("tier", "priority", "consumer", "method", "started", "aborted_by",
-                 "_current")
+                 "exempt_past_prefill", "past_prefill", "_current")
 
     def __init__(self, method: str, req: Any) -> None:
         self.method = method
@@ -169,7 +189,19 @@ class _Ambient:
         self.consumer = str((req.tags or {}).get("consumer") or "ambient")
         self.started = time.monotonic()
         self.aborted_by: str | None = None
+        #: Task 18 Part E: did this call ask for the past-prefill exemption,
+        #: and has its prefill actually finished? The second is set by the
+        #: streaming read loop on the first delta the engine sends, which is
+        #: the only honest "prefill is done" this gateway has.
+        self.exempt_past_prefill = (
+            str((req.tags or {}).get(AMBIENT_EXEMPT_TAG) or "") == EXEMPT_PAST_PREFILL)
+        self.past_prefill = False
         self._current: Any = None
+
+    @property
+    def exempt(self) -> bool:
+        """Is this call out of the abort's reach right now? Task 18 Part E."""
+        return self.exempt_past_prefill and self.past_prefill
 
     def bind(self, awaitable: Any) -> Any:
         """The future to cancel if the abort lands while this is pending."""
@@ -177,8 +209,13 @@ class _Ambient:
         return awaitable
 
     def abort(self, reason: str) -> bool:
-        """Cancel what this call is waiting on. Idempotent; never raises."""
-        if self.aborted_by is not None:
+        """Cancel what this call is waiting on. Idempotent; never raises.
+
+        Task 18 Part E: a call that asked for the past-prefill exemption and
+        has had its first token is left alone. Before its first token it is
+        abortable exactly as it always was, and its consumer retries.
+        """
+        if self.aborted_by is not None or self.exempt:
             return False
         self.aborted_by = reason or "voice"
         current = self._current
@@ -201,6 +238,12 @@ class _Ambient:
             "consumer": self.consumer,
             "age_s": round(time.monotonic() - self.started, 3),
             "aborted_by": self.aborted_by,
+            # Task 18 Part E: whether this call asked for the exemption, and
+            # whether it has earned it yet. `/health.ambient.in_flight` is the
+            # only place the two can be seen apart while a call is out.
+            "exempt_requested": self.exempt_past_prefill,
+            "past_prefill": self.past_prefill,
+            "exempt": self.exempt,
         }
 
 
@@ -343,6 +386,11 @@ class ModelGateway:
         #: Aborts this gateway has made, process-lifetime, by consumer.
         #: `/health.gateway.ambient` and the results table.
         self.ambient_aborts: dict[str, int] = {}
+        #: Task 18 Part E: aborts NOT made, by consumer, because the call was
+        #: past its prefill and had asked for the exemption. The counterpart
+        #: of `ambient_aborts`, and the only evidence from outside the process
+        #: that the backstop's exemption did anything.
+        self.ambient_exempted: dict[str, int] = {}
 
     # ---- lifecycle -----------------------------------------------------
 
@@ -480,6 +528,14 @@ class ModelGateway:
         for entry in list(self._ambient.values()):
             if entry.tier != tier or entry.priority < AMBIENT_PRIORITY:
                 continue
+            if entry.exempt:
+                # Task 18 Part E: past its prefill and exempt. The turn goes
+                # on without it -- vLLM's continuous batching serves the
+                # turn's prefill beside this call's decode -- and the summary
+                # that has already paid for its prompt gets to land.
+                self.ambient_exempted[entry.consumer] = (
+                    self.ambient_exempted.get(entry.consumer, 0) + 1)
+                continue
             if entry.abort(reason):
                 stopped.append(entry.consumer)
                 self.ambient_aborts[entry.consumer] = (
@@ -570,6 +626,12 @@ class ModelGateway:
                             break
                         continue
                     for delta in _deltas(chunk, call, tools):
+                        if handle is not None and not handle[1].past_prefill:
+                            # Task 18 Part E: the engine has produced a token,
+                            # so this call's prefill is done and paid for. The
+                            # flag is what `abort_ambient` reads; it means
+                            # nothing unless the call asked for the exemption.
+                            handle[1].past_prefill = True
                         yield delta
                 for tool_call in tools.flush():
                     yield tool_call

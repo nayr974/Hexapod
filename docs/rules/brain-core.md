@@ -424,6 +424,32 @@ the region without bound. Both branches get a test when implemented. Source:
 task 14 F.6.2.3 (summaries 0, deferrals 52, blocks 8 -> 10 under speech;
 cleared when the room went quiet).
 
+**Implemented 2026-09-07** (task 18 Part E). Two gates on the fold and nothing
+else; the seal and the warm are untouched and still run after every terminal
+turn, so the region goes on being a cache hit while it waits.
+
+| | |
+|---|---|
+| **the silence gate** | a fold is only *attempted* once the session has had no terminal turn for `BRAIN_HISTORY_FOLD_SILENCE_S` (**20 s**, `DEFAULT_FOLD_SILENCE_S` at `brain/src/brain/context/history.py:484`). The timer arms on every terminal turn from the assistant `turns` row's own `ts` (`history.py:956`, `row_epoch` at `:530`), so a brain that restarts into a quiet room folds at once rather than waiting out its own start. `silent_for` `:1098`, `fold_wait_s` `:1121`, `fold_ready` `:1127`, `defer_for_silence` `:1142`; the gate is asked at `brain/src/brain/app.py:1871`. |
+| **what waiting costs** | nothing but the ceiling. The region is served verbatim, sealed after every terminal turn and re-warmed as before, and it runs over its ceiling at the 45 ms a held block measured in Part E.2. A deferral is not a failure and not the yield rule's deferral either: no call is made, no backoff advances, and it is counted separately as `deferred_silence`. |
+| **the backstop** | at `max_blocks + BRAIN_HISTORY_FOLD_BACKSTOP_BLOCKS` **sealed** blocks (**4**, `DEFAULT_FOLD_BACKSTOP_BLOCKS` at `history.py:497`; `at_backstop` at `:1111`) the fold stops waiting and runs whatever the room is doing. The overshoot is bounded by one seal, because the fold is asked after the seal that crossed the line. |
+| **"past its prefill"** | the backstop's call asks the gateway for the exemption by tag -- `AMBIENT_EXEMPT_TAG` / `EXEMPT_PAST_PREFILL` at `brain/src/brain/gateway/gateway.py:87-88` -- and `abort_ambient` skips it once it is flagged past-prefill (`_Ambient.exempt` `:202`, `abort` `:218`, the skip and its counter `:536`). The flag is set on the first delta the engine sends (`:629`), which is the honest signal and **the reason the summary call moved to `stream_turn`** (`Brain._summary_completion`, `app.py:2012`): on a non-streaming `complete` the first byte of the response is the response, so a call could only be declared past its prefill by a clock. The time-proxy alternative (the fitted `TTFT = 102.0 ms + 0.4840 ms x uncached token`, `docs/results/12-brain-slice-3.md`) was rejected because the fit describes a request the engine has already started and says nothing about one queued behind another. Below the backstop the call carries no tag and is abortable exactly as before. |
+| **what is NOT exempted** | the hold. `_check_ambient_hold` and `Brain._speech_held` are unchanged, backstop or not: F.6.2.3 measured nine summary calls getting *out* under continuous speech and every one of them **aborted**, so the abort was the binding constraint and the hold was not. |
+| **where the fold is scheduled** | the existing self-retry, `Brain._arm_summary_retry` (`app.py:2219`), armed on `SessionHistory.next_fold_at` (`history.py:1156`) rather than on the yield rule's flat 5 s. It re-asks every condition when it wakes, is one task, needs no scheduler (the pre-warm seal at start runs before one exists), and is the only thing that can fire a fold under silence -- there is no next terminal turn to carry it. |
+| **the knobs** | `BRAIN_HISTORY_FOLD_SILENCE_S=20`, `BRAIN_HISTORY_FOLD_BACKSTOP_BLOCKS=4` (`deploy/brain.env.example`). 0 silence folds at the ceiling, as before task 18; 0 backstop blocks makes the backstop the ceiling itself. |
+| **where it is visible** | `/health.history`: `fold_silence_s`, `fold_backstop_blocks`, `backstop_blocks`, `silent_for_s`, `at_ceiling`, `at_backstop`, `fold_ready`, `deferred_silence`, `backstop_folds`, `next_fold_at`. `/health.ambient.exempted` counts the aborts NOT made, by consumer. |
+
+Tests: `tests/rules/test_history.py` (the knobs; the fold deferred through six
+turns 15 s apart with not one call made; 19 s is not enough and 21 s is; the
+armed retry bringing it back when the room goes quiet; the backstop folding
+with the session still talking and asking for the exemption; a fold below the
+backstop asking for none; the backstop not bypassing the hold; the region
+never more than one seal past ceiling + N; the persisted summary unaffected)
+and `tests/rules/test_ambient_abort.py` section 4 (an exempt call abortable
+before its first token, left alone after it, a call that did not ask aborted
+all the same, and a non-streaming call never earning the exemption). Live
+check: `bench/18/partE/live_check.sh`.
+
 ## 9. The 04:00 reset as a boundary
 
 | Rule or constant | Value | Source | Reason (quoted, dated) | Port note |

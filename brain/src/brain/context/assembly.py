@@ -72,6 +72,8 @@ from .blocks import (
     render_tail,
 )
 from .history import (
+    DEFAULT_FOLD_BACKSTOP_BLOCKS,
+    DEFAULT_FOLD_SILENCE_S,
     DEFAULT_LAYOUT,
     DEFAULT_MAX_BLOCKS,
     DEFAULT_ROBOT_LABEL,
@@ -241,6 +243,8 @@ class ContextAssembler:
                  history_robot_label: str = DEFAULT_ROBOT_LABEL,
                  history_turn_chars: int = HISTORY_TURN_CHARS,
                  history_layout: str = DEFAULT_LAYOUT,
+                 history_fold_silence_s: float = DEFAULT_FOLD_SILENCE_S,
+                 history_fold_backstop_blocks: int = DEFAULT_FOLD_BACKSTOP_BLOCKS,
                  on_history_reseed: Callable[[SessionHistory], None] | None = None,
                  logger: logging.Logger | None = None) -> None:
         self.prompts_root = pathlib.Path(prompts_root)
@@ -268,6 +272,10 @@ class ContextAssembler:
         #: this assembler makes (`brain/context/history.py`, the `LAYOUT_*`
         #: constants). One process, one layout.
         self.history_layout = history_layout
+        # Task 18 Part E: the fold's silence gate and its backstop, carried to
+        # every region this assembler makes.
+        self.history_fold_silence_s = max(0.0, float(history_fold_silence_s))
+        self.history_fold_backstop_blocks = max(0, int(history_fold_backstop_blocks))
         #: Called from `build()` when a region has spent its padding. The
         #: handler re-seals and re-warms off the turn path
         #: (`brain.app.Brain._on_history_reseed`); it is a callback rather than
@@ -388,7 +396,9 @@ class ContextAssembler:
             region = SessionHistory(
                 session_id, block=self.block, max_blocks=self.history_max_blocks,
                 robot_label=self.history_robot_label, turn_chars=self.history_turn_chars,
-                layout=self.history_layout)
+                layout=self.history_layout,
+                fold_silence_s=self.history_fold_silence_s,
+                fold_backstop_blocks=self.history_fold_backstop_blocks)
             self.histories[session_id] = region
         return region
 
