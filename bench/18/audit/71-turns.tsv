@@ -1,0 +1,510 @@
+session	ts_utc	run_id	socket	state	eos_to_first_audio_ms	audio_window_ms	pi_row	underruns	chunks	slow	behind_ms	wall_s	behind_pct	max_gap_ms	ext_hits_overlapping	ambient_tierA_straddles	partE_pull	text
+S1	2026-09-07T00:28:54.361000+00:00	r32a9a2d6aad1	8b924aa7	FINAL	3447.1	11963.1	1	3	332	10	8187	11.32	72.3	2504	0	1		I'm applying puzzle game brother this evening.
+S2	2026-09-07T00:39:47.787000+00:00	r22c28518cc4e	c93b9cf5	ABORTED	2585.7	4268.4	0								0	0		Lettuce, tomato salad.
+S2	2026-09-07T00:39:51.999000+00:00	rda635f693c95	c93b9cf5	FINAL	7668.6	29749.6	1	2	602	19	21398	25.03	85.5	4354	0	2		That's fine.
+S3	2026-09-07T00:53:26.142000+00:00	r9166d284715b	c93b9cf5	FINAL	3280.2	15839.7	1	3	460	15	12082	16.11	75.0	2984	0	1		We're gonna play a six.
+S4	2026-09-07T01:06:17.692000+00:00	rffdb89eade17	c93b9cf5	ABORTED	4500.3	6454.9	0								0	0		How do you let you consider? I just feel a little bit longer than yesterday.
+S4	2026-09-07T01:06:24.092000+00:00	rd0af938cae38	c93b9cf5	ABORTED			0								0	0		No.
+S4	2026-09-07T01:06:27.440000+00:00	rbdf0c33e1780	c93b9cf5	ABORTED		9184.6	0								0	3		Guess when she wasn't.
+S4	2026-09-07T01:06:37.421000+00:00	rcdd5f3e5643a	c93b9cf5	FINAL	13493.5	56418.7	1	5	1658	200	40607	52.97	76.7	3719	0	4		I've had a couple at least. Yep.
+S5	2026-09-07T01:31:40.289000+00:00	rba2909903f11	c93b9cf5	ABORTED			0								0	0		It's already in the game and has given a friend code. I already. solder. I
+S5	2026-09-07T01:31:43.125000+00:00	ra9402dc164b3	c93b9cf5	FINAL	7459.9	11592.0	1	8	134	4	4005	19.97	20.1	1655	0	2		I'm gonna
+S5	2026-09-07T01:31:54.576000+00:00	rcb14d431df29	c93b9cf5	ABORTED			0								0	0		I'm also trying to do other stuff. So
+S5	2026-09-07T01:31:56.118000+00:00	rfc4cbcfd8d96	c93b9cf5	ABORTED			0								0	0		I get it.
+S5	2026-09-07T01:32:02.328000+00:00	r9d2f073ed181	c93b9cf5	ABORTED			0								0	0		We just launched Steam and put in the friend code.
+S5	2026-09-07T01:32:08.331000+00:00	r6198c05a18ec	c93b9cf5	ABORTED			0								0	0		The one that she is given.
+S5	2026-09-07T01:32:10.014000+00:00	re0aee62cd451	c93b9cf5	ABORTED	8806.1	16953.1	0								0	2		In Discord
+S5	2026-09-07T01:32:27.158000+00:00	r2a3e44c7fd34	c93b9cf5	ABORTED		10510.6	0								0	2		Yeah, you need your headphones.
+S5	2026-09-07T01:32:38.090000+00:00	ra21bd066f9ba	c93b9cf5	ABORTED			0								0	0		It has to be the games.
+S5	2026-09-07T01:32:41.940000+00:00	r0c03eb804915	c93b9cf5	FINAL	15122.4	45762.6	1	8	780	24	29767	36.97	80.5	3726	0	5		We're not joining our Discord call.
+S5	2026-09-07T01:37:28.642000+00:00	r7933ca977d9a	c93b9cf5	FINAL	3684.0	5454.4	1	1	76	2	1704	4.94	34.5	1191	0	1		Chapter one two three.
+S5	2026-09-07T01:38:13.876000+00:00	rd1bac8d16534	c93b9cf5	FINAL	2287.7	9811.4	1	1	292	9	7198	10.41	69.1	1698	0	1		I don't know.
+S5	2026-09-07T01:39:25.823000+00:00	r51e4bf973f80	c93b9cf5	FINAL	2500.2	22274.2	1	3	878	58	18984	25.69	73.9	2947	0	1		Where are you, Allison?
+S5	2026-09-07T01:40:12.336000+00:00	r2428e886dcad	c93b9cf5	FINAL	2672.6	17007.4	1	4	550	17	13686	18.32	74.7	3482	0	1		Oh, it's very dark out.
+S5	2026-09-07T01:41:56.861000+00:00	rad6ede575080	c93b9cf5	FINAL	3601.8	6770.5	0								0	0		I'm good. I cause I have a long ball.
+S5	2026-09-07T01:42:05.956000+00:00	r5440fe13d2d9	c93b9cf5	ABORTED			0								0	0		All mine is better.
+S5	2026-09-07T01:42:20.818000+00:00	r5c89f6c2ac30	c93b9cf5	FINAL	8442.6	18393.2	1	3	250	8	9664	28.05	34.5	3611	0	2		Mine's better because it's not a gross pink ball. It's a beautiful yellow ball
+S5	2026-09-07T01:42:41.622000+00:00	r2512b821793f	c93b9cf5	FINAL	10892.4	12085.5	1	4	62	0	0	7.49	0.0	0	0	3		Bye, Rosa.
+S5	2026-09-07T01:42:59.389000+00:00	r6253d8f52bdf	c93b9cf5	ABORTED	5453.6	5689.2	0								0	2		Oh my gosh, you guys.
+S5	2026-09-07T01:43:05.030000+00:00	rfe69bcbef60f	c93b9cf5	ABORTED			0								0	0		The guy
+S5	2026-09-07T01:43:06.769000+00:00	r326f21af361e	c93b9cf5	ABORTED			0								0	0		You guys
+S5	2026-09-07T01:43:09.885000+00:00	rca9607e2fc3c	c93b9cf5	FINAL	3927.3	8998.0	1	5	152	4	4935	6.24	79.1	1884	0	4		You guys need to be better at staying together.
+S5	2026-09-07T01:43:21.922000+00:00	r9bba92a9c6d0	c93b9cf5	ABORTED		3938.5	0								0	1		No running on cliffs, no waiting behind and not running forward with the group.
+S5	2026-09-07T01:43:25.445000+00:00	r4e232bc68722	c93b9cf5	FINAL	14431.1		1	0	64	1	1116	18.57	6.0	1136	0	0		Either of those.
+S5	2026-09-07T01:43:39.456000+00:00	r378ac9a22e77	c93b9cf5	FINAL	4864.0	23270.4	1	2	734	21	12086	23.09	52.3	2145	0	2		The bridge. Yeah.
+S5	2026-09-07T01:44:19.499000+00:00	rc83be563556e	c93b9cf5	ABORTED		2083.3	0								0	1		Um, I had a thought.
+S5	2026-09-07T01:44:22.516000+00:00	r144eea635f96	c93b9cf5	ABORTED		5528.2	0								0	2		Did we look for our stuff?
+S5	2026-09-07T01:44:28.869000+00:00	r26d16259a93d	c93b9cf5	ABORTED			0								0	0		Wasn't there like a spot where it's like here's where your stuff will go if you 
+S5	2026-09-07T01:44:36.864000+00:00	r6bdca3444715	c93b9cf5	ABORTED		3743.7	0								0	2		Yeah.
+S5	2026-09-07T01:44:42.090000+00:00	rd382fd240b66	c93b9cf5	ABORTED			0								0	0		Well, you you've got that thing where did you get?
+S5	2026-09-07T01:44:43.586000+00:00	re86b5865a5df	c93b9cf5	ABORTED	6540.9	8938.5	0								0	2		Where did you get that thing?
+S5	2026-09-07T01:44:52.694000+00:00	re03ed52fbf7a	c93b9cf5	ABORTED	4378.0	7379.2	0								0	1		Yeah, you grab it here. Right?
+S5	2026-09-07T01:45:00.863000+00:00	rf57922597e74	c93b9cf5	ABORTED			0								0	0		Didn't really have that much else. Right.
+S5	2026-09-07T01:45:05.910000+00:00	r51b73b3af5ac	c93b9cf5	FINAL	3872.8	4938.6	1	1	64	1	487	12.9	3.8	507	0	2		Like we had the radio that was up there
+S5	2026-09-07T01:45:10.398000+00:00	r255afc6ccc6f	c93b9cf5	ABORTED		2212.0	0								0	0		Oh yeah.
+S5	2026-09-07T01:45:12.216000+00:00	rb39b088646e0	c93b9cf5	FINAL	4289.7	7639.4	1	1	214	6	3135	8.01	39.1	987	0	0		We're together. From.
+S5	2026-09-07T01:45:26.089000+00:00	r63499110621f	c93b9cf5	ABORTED		3044.2	0								0	1		I would like to be a less.
+S5	2026-09-07T01:45:28.704000+00:00	rbb99b74ea6d9	c93b9cf5	ABORTED			0								0	0		Concerning
+S5	2026-09-07T01:45:32.609000+00:00	r2b38792fc202	c93b9cf5	ABORTED			0								0	0		Arrangement of colors.
+S5	2026-09-07T01:45:47.069000+00:00	r9cb660791767	c93b9cf5	ABORTED			0								0	0		I don't I feel like purple yellow
+S5	2026-09-07T01:45:51.247000+00:00	r76b66a538fff	c93b9cf5	FINAL	5215.7	10443.0	0								0	2		It's just not coherent.
+S5	2026-09-07T01:46:04.601000+00:00	r2771d7b421f2	c93b9cf5	ABORTED			0								0	0		Blue and yellow and white.
+S5	2026-09-07T01:46:08.110000+00:00	r88bb8760d210	c93b9cf5	ABORTED		4781.8	0								0	1		But now well now I'm just yellow. Well
+S5	2026-09-07T01:46:12.490000+00:00	racec7bdbf2e5	c93b9cf5	ABORTED			0								0	0		Your phone.
+S5	2026-09-07T01:46:18.243000+00:00	r64cf48b161ba	c93b9cf5	ABORTED		7221.4	0								0	2		Yeah, oh I don't want to.
+S5	2026-09-07T01:46:27.780000+00:00	r8fa8cd7fbc5e	c93b9cf5	ABORTED			0								0	0		That's how it was.
+S5	2026-09-07T01:46:30.906000+00:00	rddf6329ad77c	c93b9cf5	ABORTED		5287.4	0								0	2		You just making me.
+S5	2026-09-07T01:46:39.368000+00:00	rd0483a575cb9	c93b9cf5	ABORTED		7161.2	0								0	1		I feel extra races now
+S5	2026-09-07T01:46:47.794000+00:00	r3b51175fc41f	c93b9cf5	ABORTED			0								0	0		Give me some shades of greens.
+S5	2026-09-07T01:46:49.727000+00:00	r4d25e1fc98e2	c93b9cf5	ABORTED			0								0	0		Dark green body. And
+S5	2026-09-07T01:46:54.161000+00:00	rabf6bafd4816	c93b9cf5	FINAL	8411.1	13041.3	1	3	182	5	4442	10.66	41.7	1156	0	3		Green hat.
+S5	2026-09-07T01:47:10.969000+00:00	rccedf77517b1	c93b9cf5	FINAL	2963.5	9917.9	1	1	206	6	9224	22.16	41.6	3214	0	1		I'm a thing in this dark green.
+S5	2026-09-07T01:47:23.898000+00:00	r177e80490c24	c93b9cf5	ABORTED			0								0	0		And now my butt is mismatched.
+S5	2026-09-07T01:47:28.370000+00:00	rbb893634e4df	c93b9cf5	FINAL	9342.8	18127.5	1	1	234	6	8099	21.92	36.9	3021	0	2		Dark green. Do you need a dark green?
+S5	2026-09-07T01:47:50.006000+00:00	r9a96ed9d6a48	c93b9cf5	ABORTED			0								0	0		Okay, we'll fix fix that exit fix me
+S5	2026-09-07T01:47:52.512000+00:00	race3f585eda4	c93b9cf5	ABORTED			0								0	0		Just making me yellow. I don't want to be yellow.
+S5	2026-09-07T01:47:54.635000+00:00	ra021e0bf8526	c93b9cf5	ABORTED		5285.6	0								0	2		We already agreed, you know? Yellow
+S5	2026-09-07T01:48:01.152000+00:00	rc33c0945908c	c93b9cf5	ABORTED			0								0	0		I don't like it. I look at myself and
+S5	2026-09-07T01:48:06.602000+00:00	r852f594d02c3	c93b9cf5	ABORTED			0								0	0		I like you you look like you're sick. It loses a sickly color
+S5	2026-09-07T01:48:14.081000+00:00	r5365a8584bbb	c93b9cf5	ABORTED			0								0	0		That's not what I ask for. At all.
+S5	2026-09-07T01:48:15.362000+00:00	r207e05383347	c93b9cf5	ABORTED		3153.5	0								0	1		That's
+S5	2026-09-07T01:48:20.219000+00:00	ra527b3c8b2c9	c93b9cf5	ABORTED			0								0	0		Pus just go.
+S5	2026-09-07T01:48:22.936000+00:00	r6dc4e5435b50	c93b9cf5	ABORTED		7057.5	0								0	1		Me all green I guess.
+S5	2026-09-07T01:48:27.826000+00:00	r22f0cfeb3d37	c93b9cf5	ABORTED			0								0	0		I feel beautiful.
+S5	2026-09-07T01:48:31.867000+00:00	re101a56f42d0	c93b9cf5	ABORTED			0								0	0		You've made me.
+S5	2026-09-07T01:48:38.829000+00:00	r73a923f5fd23	c93b9cf5	ABORTED			0								0	0		Well, this didn't work out as planned.
+S5	2026-09-07T01:48:44.847000+00:00	r9941c293b5f6	c93b9cf5	ABORTED			0								0	0		I am completely unsatisfied with my colors.
+S5	2026-09-07T01:48:47.984000+00:00	refdf0212070a	c93b9cf5	FINAL	8510.6	14848.1	1	1	246	7	9616	23.88	40.3	3563	0	2		This time I can blame Allison for it.
+S5	2026-09-07T01:49:06.490000+00:00	r0e21bb01e385	c93b9cf5	ABORTED			0								0	0		Did you see it?
+S5	2026-09-07T01:49:16.165000+00:00	rbc24926e1ba9	c93b9cf5	ABORTED			0								0	0		Where did do you do either of you remember? How
+S5	2026-09-07T01:49:20.062000+00:00	r3f657065f8aa	c93b9cf5	FINAL	7964.7	22258.2	1	1	458	14	14878	26.86	55.4	3562	0	3		It like appeared or where did we get it?
+S5	2026-09-07T01:49:43.540000+00:00	r103c3c5600ae	c93b9cf5	ABORTED			0								0	0		Would have been here, yeah.
+S5	2026-09-07T01:49:47.302000+00:00	rb1d173e9b0f7	c93b9cf5	ABORTED			0								0	0		Well, it's either.
+S5	2026-09-07T01:49:49.003000+00:00	r6a0b1fb00221	c93b9cf5	ABORTED			0								0	0		At the music place
+S5	2026-09-07T01:49:54.604000+00:00	r66847e86f828	c93b9cf5	ABORTED	3617.6	6669.5	0								0	0		Or back in the starter base, it's either at the starter base or where we like lo
+S5	2026-09-07T01:50:03.066000+00:00	rc0d12c8bc704	c93b9cf5	ABORTED		4919.3	0								0	1		That's what I think.
+S5	2026-09-07T01:50:09.077000+00:00	r6a8aaca8d709	c93b9cf5	ABORTED			0								0	0		Wow, okay. I'll go back to the starter base
+S5	2026-09-07T01:50:14.770000+00:00	re9f7cdd80529	c93b9cf5	ABORTED			0								0	0		Well just go together.
+S5	2026-09-07T01:50:18.960000+00:00	ra300dcccfb20	c93b9cf5	FINAL	8092.3	28297.8	1	2	356	11	19801	28.38	69.8	10492	0	3		Let's just go.
+S5	2026-09-07T01:51:15.958000+00:00	r0c274d0e376c	c93b9cf5	ABORTED	3923.0	8812.3	0								0	0		Okay, it's it's all gotta be back at the start of phase then cause like I was st
+S5	2026-09-07T01:51:25.760000+00:00	ra7174b3b294c	c93b9cf5	ABORTED	4339.8	8678.5	0								0	1		Oh there's the radio that I was holding.
+S5	2026-09-07T01:51:34.314000+00:00	rc8a2803c9205	c93b9cf5	FINAL	5243.5	16788.8	1	0	278	9	11240	23.09	48.7	3537	0	2		It's kind of bullshit.
+S5	2026-09-07T01:51:51.159000+00:00	r11ee15dda3c4	c93b9cf5	FINAL	7601.2	27755.7	1	4	836	34	16656	28.16	59.1	3478	0	1		I'm back to the starter.
+S5	2026-09-07T01:52:30.448000+00:00	rd5e852a0c1a9	c93b9cf5	ABORTED			0								0	0		I mean there's there's definitely some music based puzzle cause like I can see e
+S5	2026-09-07T01:52:33.267000+00:00	r1d63f710a1d1	c93b9cf5	ABORTED			0								0	0		And one of the radio stations.
+S5	2026-09-07T01:52:35.257000+00:00	rcdbe7f80bde3	c93b9cf5	ABORTED			0								0	0		There's seven other radio.
+S5	2026-09-07T01:52:37.434000+00:00	r2991ba772b20	c93b9cf5	ABORTED			0								0	0		On this receiver
+S5	2026-09-07T01:52:44.916000+00:00	r27b39bdb8ee7	c93b9cf5	ABORTED	8191.1	11615.3	0								0	1		But they're not lit up yet, so we have to find them and turn them all on to get 
+S5	2026-09-07T01:52:59.120000+00:00	r8f677238ed3a	c93b9cf5	FINAL	11052.7	28949.0	1	2	702	22	17104	28.02	61.0	3221	0	3		Yeah, I think as we go around we'll turn on the other radio stations.
+S5	2026-09-07T01:53:50.437000+00:00	r91a47560f71e	c93b9cf5	FINAL	2358.7	8794.4	1	3	208	6	6226	8.42	73.9	2076	0	1		Okay.
+S5	2026-09-07T01:55:22.590000+00:00	rd09aea1bb9f9	c93b9cf5	ABORTED			0								0	0		Drop your ball.
+S5	2026-09-07T01:55:27.280000+00:00	r27d570c1bfa0	c93b9cf5	FINAL	7585.5	17396.2	1	9	192	6	9604	26.29	36.5	3553	0	2		Oh, they're away.
+S5	2026-09-07T01:55:45.765000+00:00	r46760e942ec7	c93b9cf5	ABORTED			0								0	0		Blinky blanky blank.
+S5	2026-09-07T01:56:34.914000+00:00	re483cd7158ef	f78bd6fc	FINAL	4497.9	15175.4	1	2	426	13	10177	14.1	72.2	2742	0	1		I want to light fireworks off.
+S5	2026-09-07T01:57:15.803000+00:00	rc9283886a8f6	f78bd6fc	FINAL	2914.4	12570.0	1	3	362	11	9284	11.28	82.3	2333	0	1		No matter tuna to a frequency and maybe listening can pick it up.
+S5	2026-09-07T01:57:30.866000+00:00	rb9f5a5889096	f78bd6fc	ABORTED			0								0	0		Does it have any?
+S5	2026-09-07T01:57:32.799000+00:00	rafa4c2c1549e	f78bd6fc	FINAL	7646.5	9379.4	0								0	1		You press
+S5	2026-09-07T01:58:40.186000+00:00	r5e5d9bdca2d5	86797a16	ABORTED	4117.0	4441.2	0								0	0		Yeah, nothing's coming through on this radio.
+S5	2026-09-07T01:58:44.188000+00:00	rab36092787c6	86797a16	FINAL	5650.7	29625.5	1	2	1004	106	23318	29.85	78.1	3570	0	2		You talk.
+S5	2026-09-07T01:59:29.491000+00:00	ra05d1e0b1dfa	86797a16	ABORTED			0								0	0		This is the starter base we've opened up.
+S5	2026-09-07T01:59:30.712000+00:00	rcafa360c77af	86797a16	ABORTED		9252.4	0								0	2		A shortcut
+S5	2026-09-07T01:59:41.677000+00:00	rb08c11ed76a2	86797a16	FINAL	8496.9	33695.7	1	2	912	31	24321	30.81	78.9	3583	0	3		There's the flashlight.
+S5	2026-09-07T02:00:17.875000+00:00	rfdaff32f051c	86797a16	FINAL	1707.4	18570.2	1	4	664	21	16238	18.9	85.9	3554	0	1		I wonder what this is.
+S5	2026-09-07T02:00:37.285000+00:00	r61f603d5c14a	86797a16	FINAL	2935.1	5958.9	1	1	130	3	2916	17.82	16.4	1075	0	1		Testing one two three here.
+S5	2026-09-07T02:00:45.049000+00:00	rf39356261c01	86797a16	FINAL	5450.5	14341.4	1	1	254	4	3782	23.02	16.4	1404	0	1		There must be another like station like this. Some
+S5	2026-09-07T02:01:04.532000+00:00	r596022ad75c3	86797a16	ABORTED	3210.5	10818.2	0								0	1		I tried it listening on a video.
+S5	2026-09-07T02:01:15.307000+00:00	rebf0057d26a0	86797a16	ABORTED			0								0	0		Yes
+S5	2026-09-07T02:01:17.525000+00:00	rb386b721b6ad	86797a16	ABORTED			0								0	0		Yes it does turn the light
+S5	2026-09-07T02:01:30.159000+00:00	r626d837397e9	86797a16	FINAL	9011.2	14114.7	1	1	316	10	4795	8.85	54.2	1039	0	2		Yes.
+S5	2026-09-07T02:01:54.396000+00:00	r47cb7afe01bb	86797a16	FINAL	6288.4	6834.4	1	1	54	1	510	4.71	10.8	530	0	1		Sure.
+S5	2026-09-07T02:02:12.948000+00:00	r21a0424a9854	86797a16	ABORTED	2343.8	3064.7	0								0	0		Yeah, exactly.
+S5	2026-09-07T02:02:17.091000+00:00	r2549772faea8	86797a16	ABORTED			0								0	0		These other stations which are on for that radio
+S5	2026-09-07T02:02:20.922000+00:00	r4ce77d352b61	86797a16	ABORTED			0								0	0		Music radio. This
+S5	2026-09-07T02:02:22.460000+00:00	r866884c88785	86797a16	ABORTED			0								0	0		Maybe there's another. like
+S5	2026-09-07T02:02:27.367000+00:00	r25e9290b53f9	86797a16	FINAL	5183.5	39977.3	1	1	714	21	34078	53.33	63.9	10268	0	3		Mother dear father, do you hear me?
+S5	2026-09-07T02:03:13.316000+00:00	rceee2c4d3f0f	86797a16	FINAL	6743.8	18610.0	1	1	296	9	11566	13.67	84.6	3806	0	3		No, I get the flashlight now.
+S5	2026-09-07T02:03:57.151000+00:00	r4423561d639b	86797a16	ABORTED			0								0	0		Good evening. More keys.
+S5	2026-09-07T02:03:58.606000+00:00	ra631978ff4c3	86797a16	ABORTED			0								0	0		Another
+S5	2026-09-07T02:04:03.858000+00:00	r2f15fb0866bb	86797a16	FINAL	7876.0	8558.1	1	1	58	1	657	2.86	23.0	677	0	2		Yeah.
+S5	2026-09-07T02:04:53.398000+00:00	r750034a7474f	86797a16	FINAL			0								0	0		I'm certain that'll be another. / The letter ran as follows.
+S6	2026-09-07T02:14:31.243000+00:00	r931d50d2da56	86797a16	ABORTED		6174.6	0								2	0		I you not hear me?
+S6	2026-09-07T02:14:40.923000+00:00	rf97592a0584c	86797a16	FINAL	14488.8	26160.5	1	0	304	9	11379	16.38	69.5	3761	3	2		Okay, actually I'm gonna put my headphones down for a minute because I want to p
+S6	2026-09-07T02:15:53.669000+00:00	r84e77e38578e	86797a16	ABORTED			0								0	0		It seemed just like a straight
+S6	2026-09-07T02:16:00.661000+00:00	r087de821f2c8	86797a16	FINAL			0								0	0		The proof was in three long slips. I had left them all together.
+S6	2026-09-07T02:16:58.814000+00:00	r5dd4e35632b1	86797a16	FINAL	3882.5	48358.6	1	4	1030	29	38750	47.45	81.7	6978	0	2		Yeah, there was another further down so.
+S6	2026-09-07T02:19:04.835000+00:00	r1ea6c04c9251	86797a16	ABORTED			0								0	0		Potatoes.
+S6	2026-09-07T02:19:06.710000+00:00	r760b39104245	86797a16	FINAL	7630.3	18498.1	1	1	200	6	9659	15.56	62.1	3729	0	1		And
+S6	2026-09-07T02:19:26.105000+00:00	r0cbb3a75b31b	86797a16	ABORTED		5416.5	0								0	1		It's a laser pointer.
+S6	2026-09-07T02:19:31.887000+00:00	rf9a0c7dbb01b	86797a16	FINAL	9662.8	17176.4	1	1	258	9	13082	28.25	46.3	3753	2	2		Ring your eye ring your eye.
+S6	2026-09-07T02:19:54.705000+00:00	r9e3073d8bfa2	86797a16	ABORTED			0								0	0		No problem.
+S6	2026-09-07T02:19:56.840000+00:00	re049e0ce5c85	86797a16	FINAL	11561.0	28775.1	1	3	644	21	16503	23.3	70.8	3006	2	3		The other tower.
+S6	2026-09-07T02:20:27.775000+00:00	r9593aa9603dd	86797a16	ABORTED	3041.0	3151.6	0								1	0		Oh, so we've walked into a new area
+S6	2026-09-07T02:20:31.872000+00:00	r77c0a34db86f	86797a16	ABORTED			0								1	0		And we walked up this hill over here
+S6	2026-09-07T02:20:33.727000+00:00	rc93076bdf030	86797a16	ABORTED			0								1	0		And I'm gonna make good use.
+S6	2026-09-07T02:20:40.198000+00:00	r3a512456f9ec	86797a16	ABORTED			0								1	0		Now you can see there's like seven different buildings there's like one there.
+S6	2026-09-07T02:20:44.047000+00:00	r58347e733e3d	86797a16	ABORTED			0								1	0		One there.
+S6	2026-09-07T02:20:47.192000+00:00	ra19473823a96	86797a16	ABORTED			0								0	0		Air so I think those are probably
+S6	2026-09-07T02:20:51.025000+00:00	rb04759fb455f	86797a16	ABORTED			0								0	0		Puzzles.
+S6	2026-09-07T02:21:05.866000+00:00	rfff93e59b56a	86797a16	ABORTED			0								0	0		Yeah, I don't think we're gonna get over there though. I think we're. like.
+S6	2026-09-07T02:21:07.774000+00:00	rc313315e0fac	86797a16	ABORTED			0								0	0		Stuck in this valley.
+S6	2026-09-07T02:21:12.960000+00:00	rcb0a03845580	86797a16	FINAL	4607.8	10821.2	1	3	178	5	7162	19.65	36.4	3535	0	1		We're in like valley number two.
+S6	2026-09-07T02:21:26.827000+00:00	r17ff6ba592f1	86797a16	ABORTED			0								0	0		Um, oh let's go to one of these things we can spot.
+S6	2026-09-07T02:21:28.950000+00:00	rc07886adf3fa	86797a16	FINAL	4124.6	7980.7	1	4	154	1	441	7.97	5.5	461	0	3		Like that beach.
+S6	2026-09-07T02:21:53.717000+00:00	rd243146cc57d	86797a16	ABORTED			0								0	0		Probably what do we want to bring with us?
+S6	2026-09-07T02:21:54.746000+00:00	r3db379c976b4	86797a16	ABORTED			0								0	0		I didn't realize
+S6	2026-09-07T02:22:02.121000+00:00	ra969613116a8	86797a16	FINAL	5959.1		1	1	32	0	0	13.16	0.0	4	0	0		That's what I want.
+S6	2026-09-07T02:22:09.929000+00:00	re2e9f4dad7f1	86797a16	FINAL	13774.2	33476.9	1	1	480	15	19203	35.66	53.9	3583	0	2		I don't know. I don't know what's actually use
+S6	2026-09-07T02:22:43.283000+00:00	rd48ba7f6454a	86797a16	FINAL	7536.2	24156.6	1	4	616	18	12074	18.08	66.8	2535	0	4		Yeah, it might be.
+S6	2026-09-07T02:23:05.862000+00:00	r921a043a1926	86797a16	FINAL	2878.8	7411.9	1	0	118	3	4445	19.11	23.3	2897	1	1		The last my laser turn.
+S6	2026-09-07T02:23:13.363000+00:00	r8d7844a36c61	86797a16	ABORTED			0								1	0		Oh, it's here.
+S6	2026-09-07T02:23:19.605000+00:00	r772718034245	86797a16	FINAL	8258.2	21375.9	1	3	480	14	12681	20.18	62.8	2984	1	2		I didn't take it you dropped.
+S6	2026-09-07T02:23:56.035000+00:00	r02422adceb92	86797a16	FINAL	3058.9	9340.8	1	4	188	6	6084	8.06	75.5	2601	4	1		That's right.
+S6	2026-09-07T02:24:20.614000+00:00	rd9b251e0a55e	86797a16	FINAL	5189.0	8715.5	0								2	0		Satelliting. Or just again, gal clutch.
+S6	2026-09-07T02:24:31.304000+00:00	r51cad7891a15	86797a16	FINAL	9179.8	10473.6	0								1	2		I don't know.
+S6	2026-09-07T02:24:42.371000+00:00	r9099c1d0eac4	86797a16	ABORTED			0								0	0		I don't know if it's a puzzle.
+S6	2026-09-07T02:24:45.763000+00:00	r52dff90a38ff	86797a16	ABORTED	6407.2	7522.5	0								0	1		But this might actually be a walkie talkie
+S6	2026-09-07T02:24:53.641000+00:00	r43ceafe3e89f	86797a16	FINAL	6067.0	15076.1	1	1	280	8	11351	26.08	43.5	3568	0	2		You want so much kitake?
+S6	2026-09-07T02:25:11.604000+00:00	rbc7e12e3f77a	86797a16	FINAL	4263.9	17723.4	1	1	348	6	6657	29.82	22.3	1428	0	2		I can shoot a laser. There's a.
+S6	2026-09-07T02:25:31.765000+00:00	rf4a51c59c29e	86797a16	ABORTED			0								0	0		As you can see, it go green actually up on the tower up there
+S6	2026-09-07T02:25:34.736000+00:00	r3b37d411a2f2	86797a16	ABORTED	10574.2	17042.2	0								0	1		See
+S6	2026-09-07T02:25:51.640000+00:00	r3faa74f7015c	86797a16	ABORTED			0								0	0		Alright, well let me.
+S6	2026-09-07T02:25:56.340000+00:00	rbe389fd2ab77	86797a16	ABORTED			0								0	0		Like somewhere over here.
+S6	2026-09-07T02:25:57.833000+00:00	rd088ed781d89	86797a16	FINAL	4385.1	16535.9	1	2	464	14	11712	15.5	75.6	2857	0	3		This screen
+S6	2026-09-07T02:26:49.708000+00:00	r33d5977b9dd2	86797a16	FINAL	3367.5	12276.8	1	2	316	9	8610	11.88	72.5	3576	0	1		I push this button.
+S6	2026-09-07T02:27:09.451000+00:00	rdd2e47f1e014	86797a16	FINAL	8598.3	33653.5	1	4	980	54	24330	33.29	73.1	3567	0	3		No, they've all been pushed.
+S6	2026-09-07T02:28:01.667000+00:00	r25a23df320b0	86797a16	FINAL	1806.4	3534.7	1	1	76	2	1666	3.12	53.4	1146	1	1		Maybe
+S6	2026-09-07T02:28:13.253000+00:00	rcd81105b837b	86797a16	FINAL	3345.9	13919.3	1	1	276	8	10300	22.58	45.6	3095	1	1		Yeah, so we need some non nonverbal communication.
+S6	2026-09-07T02:28:27.569000+00:00	r97a38d49e205	86797a16	FINAL	5531.5	32295.1	1	1	1030	29	26658	48.9	54.5	3574	2	1		Does this go through the glass?
+S6	2026-09-07T02:29:05.142000+00:00	r02a949034b5c	86797a16	ABORTED			0								2	0		No definitely. Definitely.
+S6	2026-09-07T02:29:10.221000+00:00	r4b1a4fc1119d	86797a16	ABORTED			0								1	0		You can't hear it forever. I mean, okay.
+S6	2026-09-07T02:29:14.019000+00:00	r2fe6685b7e0a	86797a16	FINAL	9515.5	11100.2	1	3	126	3	4814	17.21	28.0	3321	1	3		I think I've got it figured.
+S6	2026-09-07T02:29:27.170000+00:00	r654f1b441dbe	86797a16	ABORTED	3456.9	4264.7	0								0	0		So each of these button
+S6	2026-09-07T02:29:31.019000+00:00	rf4cb3b3baa20	86797a16	ABORTED			0								0	0		Correspond to
+S6	2026-09-07T02:29:32.917000+00:00	r2f41715b441f	86797a16	ABORTED			0								0	0		The buttons inside.
+S6	2026-09-07T02:29:39.586000+00:00	r45a94a47fbb2	86797a16	ABORTED		4238.7	0								0	1		In like physical space. Right.
+S6	2026-09-07T02:29:44.262000+00:00	rde44fcd9fee0	86797a16	SILENT			0								0	0		When the door closed
+S6	2026-09-07T02:29:46.127000+00:00	r8fefdbb53d7b	86797a16	ABORTED			0								0	0		It blinked a pattern
+S6	2026-09-07T02:29:53.142000+00:00	r709d220d644f	86797a16	ABORTED			0								0	0		And I think we have to push Rose's head we have to push the buttons in that patt
+S6	2026-09-07T02:29:55.131000+00:00	r1fadeb1db93f	86797a16	ABORTED	5120.0	8485.1	0								0	2		It's probably a different pattern every time.
+S6	2026-09-07T02:30:04.094000+00:00	rafe03a7b9fc3	86797a16	ABORTED			0								0	0		I think so. I think somebody could.
+S6	2026-09-07T02:30:06.989000+00:00	rcfcfef180d1c	86797a16	ABORTED			0								0	0		Sit in here with the laser pointer and point out.
+S6	2026-09-07T02:30:09.992000+00:00	rb88afeeef6c7	86797a16	ABORTED			0								0	0		To hit. Next.
+S6	2026-09-07T02:30:13.444000+00:00	re731d113ac4f	86797a16	ABORTED		6056.7	0								0	1		And then the people there have to figure out how to press.
+S6	2026-09-07T02:30:19.272000+00:00	re1855aa82b53	86797a16	FINAL	12654.8	32893.4	1	5	842	36	19578	28.39	69.0	3555	0	3		Well, that is a. Yeah.
+S6	2026-09-07T02:30:57.983000+00:00	r01e2cdcd7a6a	86797a16	FINAL	1697.8	4065.6	1	2	106	2	2298	4.51	51.0	1176	0	1		Is it principal?
+S6	2026-09-07T02:31:05.143000+00:00	r393c8f1d56c9	86797a16	ABORTED			0								0	0		The door needs to
+S6	2026-09-07T02:31:06.360000+00:00	r130c1bd22eba	86797a16	FINAL	5186.1	6897.4	1	2	76	2	1643	3.58	45.9	1142	0	2		For the
+S6	2026-09-07T02:31:32.347000+00:00	red2dcc14c8ce	86797a16	ABORTED	5959.8	13543.5	0								0	2		I'll be the carrier.
+S6	2026-09-07T02:31:45.418000+00:00	rc217fabf316c	86797a16	FINAL	6404.3	12554.6	1	1	158	4	6028	9.05	66.6	1742	0	2		Bye bye.
+S6	2026-09-07T02:32:04.073000+00:00	rcccf58c90beb	86797a16	FINAL	2004.8	36234.7	1	2	1398	151	33132	41.47	79.9	4305	0	1		I why did we reopen the door?
+S6	2026-09-07T02:33:43.088000+00:00	r3f55f687748c	86797a16	FINAL	2825.1	23704.8	1	2	796	29	20275	24.93	81.3	5879	0	1		Nice work.
+S6	2026-09-07T02:34:11.382000+00:00	rb1b3494850d0	86797a16	FINAL		1968.8	0								0	0		Oh my god.
+S6	2026-09-07T02:34:16.004000+00:00	r088b7eced754	86797a16	FINAL	8756.8	38464.7	1	4	1076	91	28821	34.66	83.2	9869	0	2		There's another flashlight up there.
+S6	2026-09-07T02:35:17.345000+00:00	r31d0990b4d09	86797a16	ABORTED			0								0	0		Hello, come in, come in station one.
+S6	2026-09-07T02:35:18.921000+00:00	r6e4af66b5184	86797a16	FINAL	7997.9		1	0	0	0	0	14.86	0.0	0	0	0		Eith
+S6	2026-09-07T02:35:22.880000+00:00	rb4fb1888334a	86797a16	ABORTED			0								0	0		Roger Roger.
+S6	2026-09-07T02:35:25.627000+00:00	r1757ff9a6585	86797a16	FINAL	4948.4	6665.0	1	1	76	2	1626	3.29	49.4	1127	0	2		Look behind. Yeah.
+S6	2026-09-07T02:35:33.822000+00:00	rae81fbeddf7e	86797a16	ABORTED	4869.7	11368.8	0								0	2		Kick the laser off the thing.
+S6	2026-09-07T02:35:44.828000+00:00	rb3e6a20936c4	86797a16	FINAL	7296.0	15716.2	1	1	322	10	12822	25.98	49.4	3561	0	1		Oh yeah, okay.
+S6	2026-09-07T02:36:07.421000+00:00	rc815e833a9cd	86797a16	ABORTED			0								0	0		Picking up loud and clear picking you up loud and clear.
+S6	2026-09-07T02:36:09.914000+00:00	rf490c131afbd	86797a16	FINAL	11501.4	13204.7	1	2	72	2	1630	8.63	18.9	1261	0	2		Roger Roger
+S6	2026-09-07T02:36:52.279000+00:00	r48d798b409ac	86797a16	FINAL	2686.3	7695.3	1	4	194	5	4832	7.87	61.4	1189	0	1		Until the next puzzle.
+S6	2026-09-07T02:37:00.387000+00:00	rc74c8a733213	86797a16	FINAL	1937.9		1	0	32	0	0	13.0	0.0	13	0	0		We go back to
+S6	2026-09-07T02:37:03.032000+00:00	r1f318c32ee2e	86797a16	ABORTED			0								0	0		Where we just were
+S6	2026-09-07T02:37:07.711000+00:00	r66b03cdef6b1	86797a16	ABORTED			0								0	0		And go right further down to the beach. It looks like there's one on the beach.
+S6	2026-09-07T02:37:09.516000+00:00	rb0d361aed391	86797a16	ABORTED	4508.0	7018.2	0								0	2		Should we do
+S6	2026-09-07T02:37:18.920000+00:00	rcfc9887e08b9	86797a16	ABORTED	10021.9	11772.4	0								0	1		One that's right on the beach.
+S6	2026-09-07T02:37:30.611000+00:00	r8efe2f549aaf	86797a16	FINAL	9018.3	17020.6	1	0	266	8	10431	23.16	45.0	2718	0	2		Right there.
+S6	2026-09-07T02:37:52.613000+00:00	rb297410889cd	86797a16	ABORTED	10233.6		0								0	0		We can grab the flashlight at the other place.
+S6	2026-09-07T02:38:30.063000+00:00	rc4bb809e370a	6639d4a9	ABORTED			0								0	0		I left.
+S6	2026-09-07T02:38:31.920000+00:00	re5ce658634e6	6639d4a9	ABORTED			0								0	0		Going back to the same
+S6	2026-09-07T02:38:34.247000+00:00	rffc59fbcfc0f	6639d4a9	ABORTED			0								0	0		There is something
+S6	2026-09-07T02:38:36.036000+00:00	rf83e19ba5125	6639d4a9	FINAL	5969.3	23179.0	1	4	694	28	16674	23.67	70.4	3333	0	4		Do you want to check that out in?
+S6	2026-09-07T02:39:03.200000+00:00	r63ef1a1615d5	6639d4a9	FINAL	3436.5	5393.3	0								0	0		This is how we came in. Yes.
+S6	2026-09-07T02:39:11.217000+00:00	r0fe7e251f5a9	6639d4a9	ABORTED			0								0	0		Oh, I think that is just like the the stairs.
+S6	2026-09-07T02:39:12.836000+00:00	rbe925139eb44	6639d4a9	ABORTED			0								0	0		From the last section.
+S6	2026-09-07T02:39:17.754000+00:00	r7c2e771fbbf8	6639d4a9	ABORTED			0								0	0		Yeah, the big long red.
+S6	2026-09-07T02:39:19.350000+00:00	r0cb3018fc176	6639d4a9	FINAL	11409.0	15016.4	0								0	2		Um really? No
+S6	2026-09-07T02:39:45.976000+00:00	r2a4a8f575c20	6639d4a9	ABORTED		7203.9	0								0	1		I cannot see.
+S6	2026-09-07T02:39:54.030000+00:00	r41fea10e98fa	6639d4a9	FINAL	9340.0	29277.4	1	3	618	20	19288	25.67	75.1	4182	0	1		Why should I rust and be stupid and sit in an action because I am a girl?
+S6	2026-09-07T02:41:25.358000+00:00	r47eeab9ad5d1	6639d4a9	FINAL	6936.9	37064.3	1	3	620	58	16692	33.93	49.2	8485	0	0		We probably need something else.
+S6	2026-09-07T02:42:04.008000+00:00	ree23f33216d2	6639d4a9	FINAL	8650.5	17878.5	1	1	308	10	12928	27.94	46.3	3702	0	1		Oh two one you can probably attach an item to it.
+S6	2026-09-07T02:43:27.198000+00:00	re76effab96b1	6639d4a9	ABORTED	4603.9	6369.8	0								0	0		Here's another.
+S6	2026-09-07T02:43:33.174000+00:00	r3b98af87c73e	6639d4a9	FINAL			0								0	0		They asked him to come to see them in Chelsea, and they spoke very tenderly of H
+S6	2026-09-07T02:44:52.270000+00:00	r7ecfcd24731d	6639d4a9	FINAL	5598.2	24395.8	1	3	782	40	18344	23.52	78.0	3527	0	2		I don't have it now.
+S6	2026-09-07T02:45:18.638000+00:00	rce20365c65c4	6639d4a9	ABORTED			0								0	0		Okay so.
+S6	2026-09-07T02:45:26.240000+00:00	rf322216aa89d	6639d4a9	ABORTED			0								0	0		There was something that was in one of these sides
+S6	2026-09-07T02:45:32.400000+00:00	r546d6219615c	6639d4a9	ABORTED		1351.3	0								0	1		Like I don't know how we get to it. I'm wondering if
+S6	2026-09-07T02:45:35.069000+00:00	r0c01bc5f8ff7	6639d4a9	FINAL	3323.3	26290.0	1	2	1045	99	22139	26.79	82.6	3431	0	0		To get it and put it up there
+S6	2026-09-07T02:46:03.953000+00:00	rf3552ecb3136	6639d4a9	ABORTED			0								0	0		But there was there's a part over here.
+S6	2026-09-07T02:46:06.106000+00:00	r7fd638a1b830	6639d4a9	ABORTED	1996.1	10193.9	0								0	0		And we can't get to.
+S6	2026-09-07T02:46:16.882000+00:00	r54eb2eb91a32	6639d4a9	ABORTED			0								0	0		Maybe it it's open from the other.
+S6	2026-09-07T02:46:21.920000+00:00	rc6fa9cf92a67	6639d4a9	ABORTED		2403.7	0								0	0		Well maybe it looks like there's a path, maybe there's an opening on one side.
+S6	2026-09-07T02:46:24.928000+00:00	r2b51980aceea	6639d4a9	ABORTED	6587.9	7229.1	0								0	1		Like from the outside.
+S6	2026-09-07T02:46:31.695000+00:00	r7435cdbd5835	6639d4a9	ABORTED			0								0	0		Uh Allison's found.
+S6	2026-09-07T02:46:36.023000+00:00	r3a5d1cb0c692	6639d4a9	ABORTED			0								0	0		There we go. Yeah.
+S6	2026-09-07T02:46:39.793000+00:00	r9a0495557b81	6639d4a9	ABORTED		5606.7	0								0	1		I don't know what is it?
+S6	2026-09-07T02:46:46.959000+00:00	r42eb74d99fe6	6639d4a9	ABORTED			0								0	0		We have to get it to the center as quickly as possible.
+S6	2026-09-07T02:46:48.100000+00:00	ra8b4d7874cff	6639d4a9	ABORTED	7282.9	7973.8	0								0	0		All we have to do?
+S6	2026-09-07T02:46:57.332000+00:00	r585c7b03aba3	6639d4a9	ABORTED	3620.0	6331.6	0								0	0		Yeah, so one, two, three here and then run.
+S6	2026-09-07T02:47:03.239000+00:00	r5fe5674c6a5e	6639d4a9	ABORTED			0								0	0		Yeah.
+S6	2026-09-07T02:47:07.119000+00:00	rdd53044852da	6639d4a9	FINAL	9047.5	16323.5	1	1	380	12	6846	14.3	47.9	1192	0	0		Yeah grab pass pass.
+S6	2026-09-07T02:47:33.420000+00:00	r6b227491c02f	6639d4a9	ABORTED			0								0	0		There is another um.
+S6	2026-09-07T02:47:35.343000+00:00	r34981852ab51	6639d4a9	ABORTED		2401.9	0								0	0		Oh here that's closer.
+S6	2026-09-07T02:47:37.754000+00:00	rb6221b03c6d7	6639d4a9	ABORTED			0								0	0		So I think actually
+S6	2026-09-07T02:47:39.647000+00:00	r74546fa85751	6639d4a9	ABORTED			0								0	0		The game. Is.
+S6	2026-09-07T02:47:42.381000+00:00	r511bddc7cd11	6639d4a9	ABORTED		5092.5	0								0	1		I take it here and then pass it here.
+S6	2026-09-07T02:47:48.151000+00:00	r8db772ff0444	6639d4a9	FINAL	12749.9	21992.3	1	1	238	7	9013	31.2	28.9	3434	0	1		So go on the other side of those.
+S6	2026-09-07T02:48:11.101000+00:00	rac527163c3ee	6639d4a9	ABORTED		5397.3	0								0	0		Here, presser.
+S6	2026-09-07T02:48:16.090000+00:00	r345729c9c733	6639d4a9	ABORTED		5713.2	0								0	0		Keep going.
+S6	2026-09-07T02:48:22.677000+00:00	r5a3602104dad	6639d4a9	ABORTED		8296.3	0								0	1		You just needed to keep going a little further.
+S6	2026-09-07T02:48:32.027000+00:00	re2cd66f0649a	6639d4a9	FINAL	8078.3	25797.4	1	2	856	50	17061	25.28	67.5	1600	0	1		Okay, you stand here and pass that through. When I.
+S6	2026-09-07T02:49:31.369000+00:00	r395d09d47b78	6639d4a9	FINAL	5289.6	15143.8	0								0	1		Potato
+S6	2026-09-07T02:49:48.648000+00:00	re3737311ce2c	6639d4a9	ABORTED			0								0	0		There you are. Alright, nice.
+S6	2026-09-07T02:49:50.998000+00:00	rbd02d5552b88	6639d4a9	FINAL	10997.2	15090.4	1	1	254	7	9378	25.85	36.3	3126	2	2		I guess we track back up.
+S6	2026-09-07T02:50:11.230000+00:00	rb90104e9287c	6639d4a9	ABORTED	5440.0	8168.0	0								0	1		Somewhere this way.
+S6	2026-09-07T02:50:18.961000+00:00	r06f153ab2863	6639d4a9	ABORTED			0								0	0		Yes
+S6	2026-09-07T02:50:21.298000+00:00	r0d73555d5d9f	6639d4a9	ABORTED		8871.1	0								0	2		Where? Zero.
+S6	2026-09-07T02:50:29.618000+00:00	r57e7cde1fc52	6639d4a9	ABORTED			0								0	0		I just saw her.
+S6	2026-09-07T02:50:31.018000+00:00	reed53bfe3b93	6639d4a9	FINAL	11766.3	14234.1	1	3	76	2	2401	8.97	26.8	1661	0	1		She stole the other
+S6	2026-09-07T02:52:57.958000+00:00	re475fe428056	6639d4a9	FINAL	3050.6	14171.9	1	4	424	13	10708	13.97	76.6	2037	0	1		Potato two secured.
+S7	2026-09-07T02:59:13.358000+00:00	r882ae001b3f4	3d58db93	FINAL	2970.4	3915.5	1	1	66	1	893	2.92	30.6	913	0	1		Hi Richie.
+S7	2026-09-07T02:59:21.361000+00:00	r171fc7dc07cf	3d58db93	FINAL	2198.6	10562.0	1	1	234	7	8122	23.51	34.5	2730	0	1		What are you up?
+S7	2026-09-07T02:59:32.374000+00:00	r15686f9ff727	3d58db93	FINAL	8273.9	11720.1	1	0	136	0	0	19.61	0.0	0	0	2		Okay, that's good.
+S7	2026-09-07T02:59:46.339000+00:00	r3186d171c539	3d58db93	ABORTED			0								0	0		No, I'm I've had a few tomatoes
+S7	2026-09-07T02:59:48.239000+00:00	r40a74eb0d22a	3d58db93	FINAL	6512.7	13582.5	1	0	254	8	8901	21.3	41.8	2066	0	2		If you leave some. I'll eat
+S7	2026-09-07T03:00:03.974000+00:00	rc1824462a1a8	3d58db93	FINAL	2863.4	14645.8	1	1	446	79	4190	17.37	24.1	418	0	1		Yes, re you're gonna get tomatoes.
+S7	2026-09-07T03:00:27.559000+00:00	r842b4fdb80f5	3d58db93	FINAL	7639.2	23504.4	1	2	690	22	15182	22.66	67.0	2935	0	1	link-5fps	Did you say that you're a vegetable adjacent robot?
+S7	2026-09-07T03:02:25.284000+00:00	r427a7b6a1046	3d58db93	FINAL	1356.0	7420.1	1	2	198	7	5844	7.96	73.4	2913	0	1	link-10fps	Hi.
+S7	2026-09-07T03:02:43.349000+00:00	ra0aabbe1298d	3d58db93	FINAL	1916.3	4956.6	1	1	154	4	4998	17.1	29.2	2090	0	1	link-15fps	You're kind of echoing again.
+S7	2026-09-07T03:02:50.377000+00:00	r886e81ec1b5a	3d58db93	FINAL	5179.4	16381.6	1	1	492	107	4621	18.27	25.3	70	0	1	link-15fps	Yeah, if it's just me maybe cause my door's open.
+S7	2026-09-07T03:03:14.006000+00:00	r530dc4fe248f	3d58db93	FINAL	1939.4	2890.6	1	4	32	0	0	12.22	0.0	13	0	1	link-15fps	No wait'.
+S7	2026-09-07T03:03:17.403000+00:00	r9a2c679abb37	3d58db93	ABORTED			0								0	0	link-15fps	Saying the same things that. or.
+S7	2026-09-07T03:03:24.451000+00:00	rf380cf109331	3d58db93	FINAL	6248.3	7058.9	1	1	66	1	775	3.99	19.4	795	0	1	link-15fps	It's not too bad.
+S7	2026-09-07T03:03:42.271000+00:00	rb1eb7966687e	3d58db93	FINAL	2383.5	3322.1	1	1	70	1	901	13.38	6.7	921	0	0	link-15fps	I don't think we get there yet.
+S7	2026-09-07T03:03:46.008000+00:00	ra1529689ed20	3d58db93	ABORTED			0								0	0		That's
+S7	2026-09-07T03:03:49.446000+00:00	r027a53035c4a	3d58db93	ABORTED			0								0	0		I wonder if as we un
+S7	2026-09-07T03:03:51.458000+00:00	rc06b97ca1285	3d58db93	FINAL	2285.6	3484.3	1	2	110	0	0	6.69	0.0	0	0	2		There's like a
+S7	2026-09-07T03:04:34.366000+00:00	rf211deeb8642	3d58db93	FINAL	2375.7	8749.7	1	3	212	6	6169	8.35	73.9	2047	0	1	wifi-10fps	We've done everything we can access on this side.
+S7	2026-09-07T03:04:49.619000+00:00	r72dfffe26417	3d58db93	ABORTED	1621.7	2510.8	0								0	0	wifi-10fps	We were just down there
+S7	2026-09-07T03:04:52.057000+00:00	ra067df6ecf96	3d58db93	ABORTED	4008.0	4948.3	0								0	1	wifi-10fps	At the inch of the yellow
+S7	2026-09-07T03:04:56.581000+00:00	r6d6ae9f57de3	3d58db93	FINAL	6048.0	17095.0	1	3	448	14	10576	14.83	71.3	2025	0	2		Building right.
+S7	2026-09-07T03:05:23.861000+00:00	rd2c7bb8024cb	3d58db93	ABORTED		2534.9	0								0	0		So where we haven't been is like further down past
+S7	2026-09-07T03:05:27.637000+00:00	rfa5bdab4ff5e	3d58db93	FINAL	8016.8	21377.1	1	5	500	15	12880	16.89	76.3	3319	0	2		The green building.
+S7	2026-09-07T03:05:54.561000+00:00	re0700ddcea21	3d58db93	ABORTED	2295.4	2403.6	0								0	0		And there is like a valley.
+S7	2026-09-07T03:05:57.336000+00:00	r48b42d65733a	3d58db93	ABORTED			0								0	0		Where this rail does go through.
+S7	2026-09-07T03:06:06.091000+00:00	rd18047738c99	3d58db93	FINAL	9218.2	20691.6	1	2	632	20	10846	19.13	56.7	1142	0	1		So I'm almost down there. I don't know if we can climb up the other side of the 
+S7	2026-09-07T03:07:06.247000+00:00	raf32b07728bc	3d58db93	FINAL	3013.8	20243.2	1	4	678	22	16521	21.66	76.3	3560	0	1		Yeah, she ran downstairs.
+S7	2026-09-07T03:09:22.510000+00:00	re69c4b8c3d40	3d58db93	FINAL	8991.2	13121.8	1	2	168	5	3974	6.95	57.2	1808	0	1		Bye bye.
+S7	2026-09-07T03:09:39.258000+00:00	r658755a39773	3d58db93	FINAL	1763.2	8542.5	1	2	224	7	6547	8.66	75.6	2040	0	1		So we're waiting for day.
+S7	2026-09-07T03:09:59.610000+00:00	rf999dcb33aed	3d58db93	FINAL	4867.9	6744.8	1	0	90	2	1824	3.97	45.9	1168	0	1		Well, I think we're going.
+S7	2026-09-07T03:10:07.745000+00:00	rbd0cbed9bed8	3d58db93	ABORTED			0								0	0		Pass the green building
+S7	2026-09-07T03:10:11.476000+00:00	rc0444bf4aa93	3d58db93	FINAL	5301.5	20703.2	1	2	614	18	14823	19.62	75.6	2509	0	2		Whatever is down in the other valley.
+S7	2026-09-07T03:11:00.930000+00:00	r5c5fd384a55a	3d58db93	FINAL	3364.2	19801.5	1	3	686	21	15724	21.34	73.7	2586	0	1		Yeah, can you not hear me?
+S7	2026-09-07T03:11:29.512000+00:00	r9b8963af41bc	3d58db93	FINAL	2704.5	5579.8	1	1	230	6	2648	6.41	41.3	520	0	1		Testing one, two, three testing.
+S7	2026-09-07T03:11:43.165000+00:00	r5c4014946486	3d58db93	FINAL	2929.9	3933.7	1	2	92	2	944	2.93	32.2	514	0	1		That's a testing testing.
+S7	2026-09-07T03:11:51.437000+00:00	r41df2a86211d	3d58db93	ABORTED		1719.1	0								0	1		Cool.
+S7	2026-09-07T03:11:58.359000+00:00	r194ffd3cd945	3d58db93	FINAL	2714.3	21697.7	1	4	880	95	18294	24.57	74.5	3555	0	1		All right, now we'll I guess we're off no wonder you get kept saying the same th
+S7	2026-09-07T03:12:25.551000+00:00	r92b361dc7776	3d58db93	FINAL	4710.4	14083.4	1	2	430	12	8953	14.78	60.6	3485	0	1		Yeah, exactly very deep in.
+S7	2026-09-07T03:12:58.230000+00:00	r7bcd953a5030	3d58db93	FINAL	2307.9	4045.8	1	1	76	2	1673	3.17	52.8	1149	0	1		There's kind of something to the left here.
+S7	2026-09-07T03:13:16.596000+00:00	rbe119d87c1ba	3d58db93	FINAL	2346.3	26996.1	1	3	988	71	23962	29.92	80.1	3553	0	1		I guess it's just a light.
+S7	2026-09-07T03:13:52.322000+00:00	r1e4de40b236f	3d58db93	FINAL	3669.8	23081.5	1	1	798	26	18616	21.99	84.7	2558	0	1		Where are you guys?
+S7	2026-09-07T03:14:16.243000+00:00	r5b65ad65c1f6	3d58db93	ABORTED		2966.3	0								0	0		I wish I should go the other way.
+S7	2026-09-07T03:14:19.585000+00:00	re0bd5dbe327b	3d58db93	ABORTED			0								0	0		But now I'm stuck on the rocks.
+S7	2026-09-07T03:14:22.283000+00:00	rbbe303d283b8	3d58db93	FINAL	6024.7	12444.0	1	0	154	4	6299	20.2	31.2	3276	0	2		I can't.
+S7	2026-09-07T03:14:37.525000+00:00	r3b8908c96edd	3d58db93	ABORTED			0								0	0		Well, the only one the path back up.
+S7	2026-09-07T03:14:39.115000+00:00	raee156b1b306	3d58db93	FINAL	8746.5	32326.3	1	2	1102	143	22511	31.16	72.2	3581	0	2		Where it is?
+S7	2026-09-07T03:15:23.717000+00:00	r969f10b93a58	3d58db93	ABORTED			0								0	0		So there's a red.
+S7	2026-09-07T03:15:25.016000+00:00	r73fc0eb41870	3d58db93	FINAL	2195.1	3793.5	1	2	76	2	1526	2.72	56.1	1057	0	0		Cube over there?
+S7	2026-09-07T03:15:30.674000+00:00	r9d798f346734	3d58db93	ABORTED	3137.7	5106.5	0								0	1		Yeah, shall we go there?
+S7	2026-09-07T03:15:35.456000+00:00	r63fb4f058a8f	3d58db93	ABORTED			0								0	0		Allison, where are you?
+S7	2026-09-07T03:15:36.319000+00:00	r7ee6099308a8	3d58db93	FINAL		2216.5	0								0	1		Okay.
+S7	2026-09-07T03:15:40.252000+00:00	r73c48c1be5fc	3d58db93	ABORTED		4432.9	0								0	0		I don't know on your own.
+S7	2026-09-07T03:15:44.968000+00:00	ra05653a5f249	3d58db93	ABORTED			0								0	0		And it just ran off again.
+S7	2026-09-07T03:15:46.429000+00:00	rc89eb6acbb0a	3d58db93	ABORTED	4783.5	5387.1	0								0	1		Orange
+S7	2026-09-07T03:15:52.742000+00:00	r32eb54b58186	3d58db93	FINAL	3797.2	9335.1	1	0	328	10	5220	9.82	53.2	1048	0	1		Yeah, where was the latest laser pointer?
+S7	2026-09-07T03:16:20.368000+00:00	r9a8f2a7e463d	3d58db93	FINAL	1424.4	1943.4	1	0	74	1	484	2.33	20.8	504	0	1		Yeah.
+S7	2026-09-07T03:16:55.604000+00:00	r93801d10257a	3d58db93	ABORTED			0								0	0	link-10fps-repeat180	That's a potato.
+S7	2026-09-07T03:17:05.229000+00:00	r385f7ccf5229	3d58db93	ABORTED	5501.5	7436.3	0								0	1	link-10fps-repeat180	Very inaccessible.
+S7	2026-09-07T03:17:12.858000+00:00	r17684351c1be	3d58db93	ABORTED		4109.5	0								0	1	link-10fps-repeat180	Maybe we should.
+S7	2026-09-07T03:17:18.539000+00:00	ra2d6f0be078e	3d58db93	FINAL	6166.4	19093.7	1	7	472	14	12448	16.53	75.3	2656	0	2	link-10fps-repeat180	Maybe we should hang the coordinates on my back. Just
+S7	2026-09-07T03:17:48.014000+00:00	r4fb0240c5b73	3d58db93	FINAL	3050.2	19448.6	1	4	682	22	15690	20.61	76.1	2575	0	1	link-10fps-repeat180	So then maybe we go to yellow platform.
+S7	2026-09-07T03:18:39.341000+00:00	r49a75745b536	3d58db93	FINAL	3179.3	25902.7	1	3	944	88	22224	28.72	77.4	3582	0	1	link-10fps-repeat180	So y'all look at the yellow thing.
+S7	2026-09-07T03:19:49.825000+00:00	r976903eb28cb	3d58db93	ABORTED		1783.1	0								0	0		Have some time very.
+S7	2026-09-07T03:19:53.909000+00:00	r630cb41eac35	3d58db93	ABORTED		4660.9	0								0	1		Hasn't I know yet?
+S7	2026-09-07T03:19:59.405000+00:00	rd89ead2c2640	3d58db93	ABORTED		5603.5	0								0	1		So how do we get?
+S7	2026-09-07T03:20:05.069000+00:00	rf762cdab5c27	3d58db93	ABORTED			0								0	0		Fast okay obviously that's
+S7	2026-09-07T03:20:10.054000+00:00	r91515f52e89f	3d58db93	FINAL	7879.0	14745.6	1	3	172	4	6723	11.46	58.7	3670	0	1		Alright, go for it.
+S7	2026-09-07T03:20:53.226000+00:00	r31897c2061b8	3d58db93	FINAL	2010.3	9960.4	1	4	264	8	7680	10.27	74.8	2486	0	1		Wow, good job.
+S7	2026-09-07T03:21:48.351000+00:00	r1f9c88f8e923	3d58db93	FINAL	1249.7	2318.2	1	1	106	2	2396	14.63	16.4	1383	0	0		Nice.
+S7	2026-09-07T03:21:52.536000+00:00	r87e9be7a2c8b	3d58db93	SILENT			0								0	0		Beautiful.
+S7	2026-09-07T03:21:56.737000+00:00	rffa9508a9e52	3d58db93	ABORTED		4647.0	0								0	1		So there's just a potato
+S7	2026-09-07T03:22:01.654000+00:00	r6f417908da15	3d58db93	FINAL	4106.3	9365.3	0								0	1		I guess we can do anything.
+S7	2026-09-07T03:22:11.469000+00:00	r7d039358f8d3	3d58db93	ABORTED			0								0	0		Are we gonna go back to
+S7	2026-09-07T03:22:12.656000+00:00	rc82e3b81b39b	3d58db93	FINAL	6265.3	16380.3	1	4	398	12	9761	14.63	66.7	2851	0	3		Top
+S7	2026-09-07T03:22:45.936000+00:00	r8172620db342	3d58db93	FINAL	2106.5	13787.4	1	2	576	19	11076	15.52	71.4	2655	0	1		No, it doesn't really let you walk.
+S7	2026-09-07T03:23:05.410000+00:00	r7b78196bf310	3d58db93	ABORTED			0								0	0		Well let's go put the potato back up base.
+S7	2026-09-07T03:23:11.302000+00:00	r7ddbc9d66ceb	3d58db93	FINAL	4940.9	17568.3	1	3	656	20	13600	27.5	49.5	3352	0	0		Or I can take it back and you too can explore.
+S7	2026-09-07T03:23:32.092000+00:00	r102e8df49969	3d58db93	ABORTED			0								0	0		One and eight.
+S7	2026-09-07T03:23:42.082000+00:00	rb466dca69829	3d58db93	FINAL	3811.8	14068.0	1	1	478	16	9772	14.09	69.4	3212	0	1		Sure. Why don't I just take?
+S7	2026-09-07T03:24:04.076000+00:00	r2416f5085479	3d58db93	FINAL	2309.5	2556.4	1	1	54	1	213	1.93	11.0	233	0	1		Yeah, that's fine.
+S7	2026-09-07T03:24:17.334000+00:00	raca44ee43d22	3d58db93	FINAL	3415.9	15307.2	1	1	572	17	11307	16.08	70.3	1641	0	1		Oh, we need do we do need two people at base?
+S7	2026-09-07T03:25:05.646000+00:00	r5e31edc558b7	3d58db93	FINAL	3427.8	15270.6	1	2	508	15	11348	15.77	72.0	1154	0	1		Yeah, I've been telling the same that's.
+S7	2026-09-07T03:25:52.815000+00:00	r13acc5f74b28	3d58db93	ABORTED	2127.2	9009.8	0								0	0		I don't fit.
+S7	2026-09-07T03:26:02.243000+00:00	r5bf271ee318e	3d58db93	ABORTED			0								0	0		I need you to help. Me
+S7	2026-09-07T03:26:05.905000+00:00	rde2ccb5e5e2e	3d58db93	ABORTED			0								0	0		I can go sideways.
+S7	2026-09-07T03:26:07.855000+00:00	r93c8877d7bf4	3d58db93	FINAL	10797.4	35467.7	1	3	972	67	23951	32.72	73.2	3553	0	3		It goes. I
+S7	2026-09-07T03:27:29.954000+00:00	r1e230021ae5f	3d58db93	FINAL	1269.7	2334.0	1	1	74	1	1019	7.93	12.8	1039	0	0		Yeah.
+S7	2026-09-07T03:29:04.040000+00:00	r25d840dcbe18	3d58db93	ABORTED	1971.5	7539.4	0								0	0		Alcohol.
+S7	2026-09-07T03:29:15.758000+00:00	r83e726b229fa	3d58db93	ABORTED			0								0	0		So I'm assuming these trains didn't move, right?
+S7	2026-09-07T03:29:23.065000+00:00	r0e5df0fb048c	3d58db93	FINAL	7146.4	12040.9	1	1	218	6	8118	20.47	39.7	3395	0	1		The buttons are just the lights when you.
+S7	2026-09-07T03:29:36.931000+00:00	r138372ead214	3d58db93	ABORTED			0								0	0		Those are probably.
+S7	2026-09-07T03:29:44.953000+00:00	r1a3259c9fc86	3d58db93	ABORTED			0								0	0		Probably three different trains that are all going around the track, and then th
+S7	2026-09-07T03:29:46.787000+00:00	r1abb29cee404	3d58db93	ABORTED			0								0	0		And the blue
+S7	2026-09-07T03:29:50.331000+00:00	rf084e810bd95	3d58db93	ABORTED	6740.0	15075.8	0								0	1		Uh marker on the top left is the station we're at.
+S7	2026-09-07T03:30:04.984000+00:00	r88311e70820b	3d58db93	FINAL	3902.0	6677.5	1	3	222	6	2570	6.66	38.6	515	0	1		This area. May
+S7	2026-09-07T03:30:14.559000+00:00	rf45e41701a8c	3d58db93	ABORTED		1574.7	0								0	0		Um
+S7	2026-09-07T03:30:15.780000+00:00	r24285548d108	3d58db93	ABORTED		11814.1	0								0	1		Where do we go?
+S7	2026-09-07T03:30:27.778000+00:00	r6e08a3847e75	3d58db93	ABORTED		3944.9	0								0	1		Sure, let's do that. Let's check.
+S7	2026-09-07T03:30:31.290000+00:00	rdbb450c557f1	3d58db93	FINAL	3503.0	38032.4	1	3	1380	206	30417	37.74	80.6	3564	0	0		That way.
+S7	2026-09-07T03:31:09.698000+00:00	rc490bbeac44f	3d58db93	FINAL	3029.8	21244.9	1	4	842	69	17735	23.74	74.7	3566	0	0		Friend ya.
+S7	2026-09-07T03:32:07.646000+00:00	r5584bdee62a0	3d58db93	FINAL	4233.3	10578.3	1	3	322	9	6044	11.3	53.5	1953	0	1		There is a telescope.
+S7	2026-09-07T03:32:40.920000+00:00	ra05325445854	3d58db93	SILENT			0								0	0		I wonder if the one.
+S7	2026-09-07T03:32:42.346000+00:00	r91a184919114	3d58db93	ABORTED			0								0	0		That's up there.
+S7	2026-09-07T03:32:44.535000+00:00	rf5b97d2d618d	3d58db93	ABORTED			0								0	0		Points at the top.
+S7	2026-09-07T03:32:45.896000+00:00	r7fd3ea14ebed	3d58db93	ABORTED		8618.8	0								0	2		Where the.
+S7	2026-09-07T03:32:54.072000+00:00	r0a83aa1530b3	3d58db93	ABORTED			0								0	0		Um like jump board is. Yeah.
+S7	2026-09-07T03:32:57.910000+00:00	rbc6e7eb4cf76	3d58db93	ABORTED			0								0	0		Or I wonder if there is three.
+S7	2026-09-07T03:33:15.185000+00:00	rb3afb231504e	3d58db93	ABORTED			0								0	0		Like there's three switches probably we have to press at the same time cause tha
+S7	2026-09-07T03:33:16.223000+00:00	rc12232a5e6e9	3d58db93	FINAL	8435.7	9736.7	1	0	96	2	977	4.24	23.0	510	0	1		Maybe
+S7	2026-09-07T03:33:28.615000+00:00	r4bc034c73453	3d58db93	FINAL	4174.6	23555.4	1	1	848	34	18740	32.51	57.6	3554	0	1		Well, we don't have two radios, right? There's just one to the base station.
+S7	2026-09-07T03:33:54.610000+00:00	rc8863df4e716	3d58db93	ABORTED			0								0	0		I'll go that way. Cause we don't know
+S7	2026-09-07T03:33:56.108000+00:00	recb8d5bfcee6	3d58db93	FINAL	8303.6	57819.1	1	6	2222	378	47160	63.35	74.4	3591	0	0		This is, or how
+S7	2026-09-07T03:35:06.611000+00:00	r3159f47adede	3d58db93	FINAL	1732.6	2506.2	1	2	76	2	706	2.11	33.5	509	0	1		No.
+S7	2026-09-07T03:35:33.356000+00:00	r857a2fd13db3	3d58db93	FINAL	2959.4	32340.8	1	3	1085	54	28813	32.13	89.7	3561	0	1		None of us has a light.
+S7	2026-09-07T03:36:07.645000+00:00	r3031aae2110b	3d58db93	FINAL	6141.8	14551.0	1	2	336	10	8111	12.44	65.2	1199	0	1		You know where there's gonna be a ball light?
+S7	2026-09-07T03:38:20.772000+00:00	r576021981f65	3d58db93	FINAL	1950.3	26475.6	1	3	981	80	23437	26.39	88.8	3561	0	1		No, I'm not talking.
+S7	2026-09-07T03:38:48.858000+00:00	rcb2550853b91	3d58db93	ABORTED		2640.0	0								0	0		So we've done this as a.
+S7	2026-09-07T03:38:53.352000+00:00	r543e3a6d6689	3d58db93	ABORTED			0								0	0		Sort of right yes, you can put stuff in the
+S7	2026-09-07T03:38:54.875000+00:00	r92e3b1c710a8	3d58db93	FINAL	8549.8	19845.7	1	1	456	13	20705	34.43	60.1	3579	0	2		I suppose it's the wrong thing.
+S7	2026-09-07T03:39:26.356000+00:00	r39c64abe054b	3d58db93	ABORTED			0								0	0		Yeah, so on the other side there's a window of telescopes.
+S7	2026-09-07T03:39:30.904000+00:00	r3e8122ad1782	3d58db93	ABORTED			0								0	0		Yes
+S7	2026-09-07T03:39:33.717000+00:00	rd09c806363e0	3d58db93	ABORTED		3158.2	0								0	2		Which means
+S7	2026-09-07T03:39:37.631000+00:00	r968557562acc	3d58db93	ABORTED	3807.8	4458.6	0								0	1		So one has to go to where those locations are.
+S7	2026-09-07T03:39:44.994000+00:00	r9f37c68644d4	3d58db93	ABORTED		1891.2	0								0	0		Like I'm sure there's a gesture there and you have to recreate it.
+S7	2026-09-07T03:39:47.243000+00:00	r22625b416420	3d58db93	FINAL	9932.3	41548.4	1	5	1096	47	30799	39.63	77.7	3587	0	2		And the other person has to see
+S7	2026-09-07T03:40:32.023000+00:00	ra613f64e950e	3d58db93	FINAL	3010.5	14679.3	1	2	468	14	11197	13.92	80.4	2616	0	1		Oh, you don't think you can see after the telescope directly?
+S7	2026-09-07T03:40:48.915000+00:00	r66e18ed30d24	3d58db93	FINAL	3200.1	6882.8	0								0	0		I think I've written there that's gonna be written.
+S7	2026-09-07T03:40:57.689000+00:00	rbfabf314bdfa	3d58db93	ABORTED		5285.6	0								0	1		The person you're thinking the other way around was
+S7	2026-09-07T03:41:05.112000+00:00	r851c53a1d395	3d58db93	ABORTED			0								0	0		The person there needs to communicate the gesture back up here.
+S7	2026-09-07T03:41:06.721000+00:00	r65bc3ac19ef3	3d58db93	ABORTED			0								0	0		And that person needs to.
+S7	2026-09-07T03:41:08.591000+00:00	r3d1cebbe2c9b	3d58db93	ABORTED		2515.5	0								0	1		The right symbol
+S7	2026-09-07T03:41:10.938000+00:00	rac0bbac32ef7	3d58db93	ABORTED		1568.2	0								0	1		Through put into the
+S7	2026-09-07T03:41:12.737000+00:00	r8127c5c5d882	3d58db93	ABORTED		7844.9	0								0	2		In the right order
+S7	2026-09-07T03:41:21.257000+00:00	r6be3e72337d2	3d58db93	ABORTED			0								0	0		Well, I'm assuming it's the same order of.
+S7	2026-09-07T03:41:22.797000+00:00	r97bdc5f1e34d	3d58db93	ABORTED			0								0	0		That they're
+S7	2026-09-07T03:41:25.164000+00:00	r4b4e1c80a0a8	3d58db93	ABORTED			0								0	0		So like, okay.
+S7	2026-09-07T03:41:28.552000+00:00	r80ff4c6db7cb	3d58db93	ABORTED			0								0	0		Let's say that I go over here
+S7	2026-09-07T03:41:32.513000+00:00	r21964993b557	3d58db93	ABORTED		4429.5	0								0	2		And I look through this telescope
+S7	2026-09-07T03:41:40.628000+00:00	rcbca397ca05d	3d58db93	ABORTED			0								0	0		Right, and I see that the person there has one arm up and one arm down and stand
+S7	2026-09-07T03:41:42.003000+00:00	rbce205b1df85	3d58db93	ABORTED	3062.8	3493.2	0								0	0		Think this is the right
+S7	2026-09-07T03:41:46.607000+00:00	r93bafb202c0a	3d58db93	ABORTED			0								0	0		And I put that in the first spot.
+S7	2026-09-07T03:41:48.715000+00:00	r796cf0b2f68d	3d58db93	FINAL	5101.1	6374.6	0								0	0		Is the. the. the first.
+S7	2026-09-07T03:41:56.402000+00:00	r955416e5af23	3d58db93	FINAL	6490.9	24715.0	1	4	936	70	17398	25.24	68.9	1515	0	1		There's five spots and there's five telescopes.
+S7	2026-09-07T03:42:27.103000+00:00	rf4508a41a751	3d58db93	FINAL	2466.4	18696.9	1	4	756	32	15658	20.37	76.9	3558	0	1		I bet you it's the exact same image.
+S7	2026-09-07T03:43:14.510000+00:00	ra824e1a4a8f3	3d58db93	ABORTED	2029.1	5866.8	0								0	0		Possible.
+S7	2026-09-07T03:43:19.983000+00:00	r7b47e6ab2c07	3d58db93	FINAL	4389.4	4390.8	1	2	50	1	981	13.0	7.5	1001	0	1		But I.
+S7	2026-09-07T03:43:27.195000+00:00	r8c129b2cbb73	3d58db93	ABORTED			0								0	0		Maybe we haven't really hit any puzzles that are.
+S7	2026-09-07T03:43:28.540000+00:00	re65e111ade10	3d58db93	FINAL	4940.9	7602.8	1	2	104	0	0	8.26	0.0	0	0	3		I kind of.
+S7	2026-09-07T03:43:43.766000+00:00	r80f7e06c4fd5	3d58db93	FINAL	971.6	3002.0	1	2	80	2	1926	3.31	58.2	1192	0	1		Alright. Um.
+S7	2026-09-07T03:43:53.232000+00:00	r00b6023acb33	3d58db93	FINAL	1510.6	7906.5	1	6	164	5	7404	19.55	37.9	3450	0	0		No, cause we have to go find the ones that are down there.
+S7	2026-09-07T03:44:03.368000+00:00	r416d9eaa4075	3d58db93	ABORTED			0								0	0		In each of those locations, I'm sure there's a simple
+S7	2026-09-07T03:44:07.082000+00:00	r6009385eb7a3	3d58db93	ABORTED			0								0	0		Like on the ground or something?
+S7	2026-09-07T03:44:13.031000+00:00	r5a5ea54409f6	3d58db93	ABORTED			0								0	0		Um.
+S7	2026-09-07T03:44:15.599000+00:00	r5a90358707bf	3d58db93	FINAL	4144.4	4145.0	1	0	0	0	0	12.87	0.0	0	0	2		That I go
+S7	2026-09-07T03:44:17.298000+00:00	r60e8b21e2765	3d58db93	FINAL	2751.8	6666.3	1	0	0	0	0	21.09	0.0	0	0	1		To their locations.
+S7	2026-09-07T03:44:21.203000+00:00	r1ee8b13aebe5	3d58db93	ABORTED		3812.6	0								0	0		And one of you points a laser pointer at it
+S7	2026-09-07T03:44:25.168000+00:00	rd24ca0de067b	3d58db93	ABORTED		2216.4	0								0	0		And I'll make the thing
+S7	2026-09-07T03:44:28.396000+00:00	r7b65d7d95386	3d58db93	ABORTED	2389.4	9762.1	0								0	0		Then someone else can go out with the thing.
+S7	2026-09-07T03:44:38.058000+00:00	r36533fa41c3f	3d58db93	FINAL	3409.9	14471.8	1	2	731	29	15315	18.21	84.1	3141	0	0		Is there pointers?
+S7	2026-09-07T03:44:57.756000+00:00	r3ad993adedeb	3d58db93	ABORTED	2526.5	6072.6	0								0	1		Are we good to go then?
+S7	2026-09-07T03:45:03.529000+00:00	re9bb00e06aed	3d58db93	FINAL	4510.0	5875.0	1	1	122	3	1269	3.68	34.5	514	0	0		Yeah, good to go.
+S8	2026-09-07T03:54:34.639000+00:00	rd9ef99042c27	3d58db93	ABORTED			0								0	0		Wow.
+S8	2026-09-07T03:54:35.616000+00:00	r1304936ae9bd	3d58db93	FINAL	6058.0	8482.5	0								0	1		What a journey
+S8	2026-09-07T03:54:46.492000+00:00	r37a82ef02ace	3d58db93	ABORTED			0								0	0		Yeah, I I know I couldn't see anything I couldn't see any other terrain.
+S8	2026-09-07T03:54:49.442000+00:00	rfebebfe4d7ff	3d58db93	ABORTED		5730.1	0								0	2		I was just like, uh, I can see like right in
+S8	2026-09-07T03:54:54.685000+00:00	r0f4bdfaa4f23	3d58db93	ABORTED		9313.3	0								0	2		Yeah, it worked.
+S8	2026-09-07T03:55:01.595000+00:00	r36c763966e0d	3d58db93	ABORTED			0								0	0		Uh, I.
+S8	2026-09-07T03:55:04.024000+00:00	rb0b00753fc41	3d58db93	FINAL	7300.2	13120.9	1	1	120	4	5408	16.58	32.6	3569	0	3		Yes. My girl
+S8	2026-09-07T03:55:17.125000+00:00	r7c8635da1112	3d58db93	FINAL	3947.3	19497.9	1	1	635	36	8720	16.41	53.1	1809	0	0		Yeah, it was never on the way.
+S8	2026-09-07T03:55:40.245000+00:00	r4ef09d9488e4	3d58db93	ABORTED		9715.5	0								4	1		Really yeah, oh no, okay.
+S8	2026-09-07T03:55:51.897000+00:00	r6f8b1f197d1a	3d58db93	FINAL	15958.1	16856.6	1	1	32	0	0	15.34	0.0	5	4	2		Nice, hey cool.
+S8	2026-09-07T03:56:10.689000+00:00	re0bad40c4d3a	3d58db93	ABORTED	1507.6	1510.3	0								0	1		No, I know I wasn't even sure like I just.
+S8	2026-09-07T03:56:12.371000+00:00	r91d677a094ad	3d58db93	ABORTED		1766.9	0								0	0		Sat there at the beginning. I'm like
+S8	2026-09-07T03:56:16.646000+00:00	r1f322344e915	3d58db93	ABORTED	5509.0	9895.9	0								0	1		Surely that won't point me to the next one when they want me to move, right?
+S8	2026-09-07T03:56:26.345000+00:00	r8e5ca094b0c7	3d58db93	ABORTED		1891.5	0								0	1		I didn't notice. The
+S8	2026-09-07T03:56:27.734000+00:00	refbe66e971ef	3d58db93	FINAL	3421.0	4202.2	1	1	64	1	488	1.75	27.9	508	0	1		Three flash.
+S8	2026-09-07T03:56:32.004000+00:00	reb39f5294216	3d58db93	ABORTED	2551.0	4238.6	0								0	0		I didn't notice that.
+S8	2026-09-07T03:56:38.871000+00:00	r611fe3513e84	3d58db93	ABORTED		1510.0	0								0	0		Yeah, shall we go back to home base? I guess maybe we can look down.
+S8	2026-09-07T03:56:39.958000+00:00	rf535a2b43ad9	3d58db93	FINAL	2606.5	3647.8	1	1	106	2	978	3.86	25.3	509	0	0		Up here
+S8	2026-09-07T03:56:51.790000+00:00	rff6ce2ca29fa	3d58db93	FINAL	5778.1	7834.3	0								0	1		Oh, that's like scary.
+S8	2026-09-07T03:57:00.173000+00:00	r97672414adbc	3d58db93	FINAL	8916.9		1	0	0	0	0	15.72	0.0	0	0	0		Don't lose the pressure potato.
+S8	2026-09-07T03:57:07.411000+00:00	r4bfe2c868166	3d58db93	FINAL	13978.0	30058.9	1	1	434	14	15590	39.83	39.1	3602	6	2		Um sure, but there's a sign on my back.
+S8	2026-09-07T03:57:30.523000+00:00	rf62c36ba088c	3d58db93	ABORTED	10354.0	11361.5	0								2	1		Yeah, I'm not sure where the next thing is.
+S8	2026-09-07T03:57:45.093000+00:00	r5b06183dc545	3d58db93	ABORTED			0								0	0		I guess down further that way there's I see some buildings in the haze
+S8	2026-09-07T03:57:48.239000+00:00	rc71ec1c8a25e	3d58db93	ABORTED		12325.2	0								0	2		Like password I was
+S8	2026-09-07T03:58:00.095000+00:00	r8c9c7ed367bd	3d58db93	ABORTED			0								0	0		Yeah, do you wanna like chill here and we can come back, Rosa? Or.
+S8	2026-09-07T03:58:01.670000+00:00	r75c9a2b9b889	3d58db93	FINAL	4968.1	12622.1	1	0	308	9	7925	24.18	32.8	2436	0	0		When I've come to the Tower
+S8	2026-09-07T03:58:16.278000+00:00	r504827daf4a7	3d58db93	ABORTED			0								0	0		Yeah, and Alison, will you come back with me?
+S8	2026-09-07T03:58:22.600000+00:00	radd1eec49cb3	3d58db93	ABORTED	9803.7	9958.5	0								0	1		Going back dropping the potato off
+S8	2026-09-07T03:58:32.085000+00:00	r714c41c6b04e	3d58db93	FINAL	7219.6		1	0	32	0	0	12.3	0.0	6	0	0		Like. Yeah.
+S8	2026-09-07T03:58:39.161000+00:00	r2fc86f243e8c	3d58db93	FINAL	10722.4		1	1	1	0	0	6.24	0.0	0	0	0		I mean we could like leave it and collect both of them on the way back if we got
+S8	2026-09-07T03:58:48.409000+00:00	r03f5dd35d96a	3d58db93	ABORTED		3495.5	0								0	1		Okay, and I'm gonna leave this here.
+S8	2026-09-07T03:58:51.932000+00:00	r64987f81f981	3d58db93	ABORTED			0								0	0		And take the sign off my back
+S8	2026-09-07T03:58:54.749000+00:00	ra10d8857ba45	3d58db93	FINAL	5588.8	14021.0	1	0	438	14	8001	12.93	61.9	1200	0	1		Is it?
+S8	2026-09-07T03:59:44.191000+00:00	red9ca4e3550a	3d58db93	FINAL	1907.9	3663.7	1	1	76	2	1682	3.98	42.3	1152	0	1		Yeah, I know.
+S8	2026-09-07T03:59:47.002000+00:00	rb879b1c4b936	3d58db93	FINAL	3998.0	4447.7	0								0	1		Oh you know what was cool actually?
+S8	2026-09-07T03:59:51.706000+00:00	r7b88cf16fb81	3d58db93	ABORTED			0								0	0		No is out there like in the distance I could hear.
+S8	2026-09-07T03:59:53.560000+00:00	ra1bc80b0146c	3d58db93	ABORTED		4962.0	0								0	2		Just the vag.
+S8	2026-09-07T03:59:58.719000+00:00	rd85cc0d0a306	3d58db93	FINAL			0								0	0		I couldn't make out any of
+S8	2026-09-07T04:00:05.502000+00:00	r13f0274b3885	3d58db93	FINAL	8709.8	21924.8	1	2	364	13	12807	26.45	48.4	3617	0	2		Yeah, I know that I know we've talked about it, but it was just like even from l
+S8	2026-09-07T04:00:29.964000+00:00	r07d8b283360a	3d58db93	FINAL	3121.6	15997.0	1	4	478	13	7536	15.56	48.4	1672	0	1		I have no idea it's gotta be for something we haven't seen yet.
+S8	2026-09-07T04:00:49.804000+00:00	re7e4aa10c40a	3d58db93	ABORTED	3028.9	3174.2	0								0	1		Maybe we should try to find that other platform of the.
+S8	2026-09-07T04:00:54.680000+00:00	r95b7ef1c3bb5	3d58db93	FINAL	9346.6	37608.6	1	8	600	19	27580	34.29	80.4	3573	0	2		On the layer.
+S8	2026-09-07T04:03:15.908000+00:00	r1ac4d6f25376	3d58db93	FINAL	2222.2	5687.8	1	2	110	3	3370	6.02	56.0	1689	0	1		Roger Roger.
+S8	2026-09-07T04:03:53.208000+00:00	ra200177abdb7	3d58db93	FINAL	4262.1	31123.5	1	3	1214	87	25837	34.62	74.6	1896	0	1		I don't get where the platform that telescope on the beach?
+S8	2026-09-07T04:04:38.519000+00:00	r55a1a2cbd339	3d58db93	ABORTED		3536.6	0								0	0		Let's go back to Rose.
+S8	2026-09-07T04:04:42.262000+00:00	re8973774e570	3d58db93	FINAL	6080.8	22671.1	1	7	482	15	16114	19.08	84.5	3340	4	2		I'm stuck now. I'm I have to go down this way.
+S8	2026-09-07T04:05:26.197000+00:00	rb61e401e3f2f	3d58db93	FINAL	2758.1	14142.7	1	1	482	16	13062	26.05	50.1	2817	0	1		There's another walkie talkie.
+S8	2026-09-07T04:05:42.408000+00:00	r3de0a0439d95	3d58db93	FINAL	4064.5	4422.6	1	1	36	0	0	7.75	0.0	0	0	1		They're
+S8	2026-09-07T04:06:16.326000+00:00	r30f8a11bd9f9	3d58db93	ABORTED	3776.5	6358.4	0								0	0		We're going back up to the idea.
+S8	2026-09-07T04:06:22.628000+00:00	r62f48f8b64aa	3d58db93	FINAL	10563.3	18359.6	1	0	190	6	7634	25.17	30.3	3558	0	2		Yes.
+S8	2026-09-07T04:06:40.394000+00:00	rc64da9662fd7	3d58db93	ABORTED	4600.4	5633.5	0								0	1		Go where
+S8	2026-09-07T04:06:45.971000+00:00	rc37a70bd56b1	3d58db93	ABORTED		6947.5	0								0	0		Yeah, where was she? Yeah. The top of
+S8	2026-09-07T04:06:50.891000+00:00	r6546bb8f26f5	3d58db93	FINAL	3241.1	11812.7	1	3	434	13	8133	12.01	67.7	2616	0	0		Hey, we found more music.
+S8	2026-09-07T04:07:39.010000+00:00	r859f11968533	3d58db93	ABORTED	2316.8	4233.0	0								0	0		Hi Allison.
+S8	2026-09-07T04:07:44.461000+00:00	r622ce6ae8bb3	3d58db93	ABORTED	4741.4	5100.0	0								0	1		I turned on the other radio station.
+S8	2026-09-07T04:07:49.331000+00:00	rd50b3df83674	3d58db93	ABORTED			0								0	0		No one doesn't see.
+S8	2026-09-07T04:07:53.342000+00:00	re407142ef2c2	3d58db93	ABORTED			0								0	0		Go back up there.
+S8	2026-09-07T04:08:05.751000+00:00	r381225889960	3d58db93	ABORTED	6612.1	8709.1	0								0	1		Yes, yes.
+S8	2026-09-07T04:08:20.935000+00:00	re0b01476d091	3d58db93	ABORTED			0								0	0		Well, I think that's how we get up there.
+S8	2026-09-07T04:08:24.589000+00:00	rfd3946568852	3d58db93	FINAL	7713.6	21355.1	1	2	530	16	13154	18.34	71.7	2815	0	2		Because that's how we got up there.
+S8	2026-09-07T04:09:31.003000+00:00	rdab275878809	3d58db93	FINAL	2506.7	12373.5	1	4	366	12	9470	12.71	74.5	2482	0	1		Hello.
+S8	2026-09-07T04:09:49.036000+00:00	r4a0ca95342c5	3d58db93	FINAL	2495.9	8986.2	1	4	212	7	6299	8.52	73.9	2121	0	1		Hello.
+S8	2026-09-07T04:10:05.513000+00:00	r95c7f8d48148	3d58db93	FINAL	3257.5	7920.5	1	1	194	5	7089	19.49	36.4	2581	0	1		So we have two walkie talk
+S8	2026-09-07T04:10:15.754000+00:00	r33f29408f929	3d58db93	FINAL	6188.4	9825.3	1	1	0	0	0	7.79	0.0	0	0	1		That's true.
+S8	2026-09-07T04:10:25.673000+00:00	r704ef68beadd	3d58db93	ABORTED	7285.2	13923.1	0								0	1		One potato short.
+S8	2026-09-07T04:10:39.303000+00:00	r6e980be75952	3d58db93	FINAL	4911.0	10711.6	1	1	142	4	5673	20.53	27.6	3390	0	2		Yeah, did you spot?
+S8	2026-09-07T04:10:51.971000+00:00	r8f8e1c2587d4	3d58db93	ABORTED	7672.5	11638.4	0								0	1		Yeah.
+S8	2026-09-07T04:11:05.084000+00:00	r9a9b995fbb08	3d58db93	ABORTED			0								0	0		Oh yeah, we passed another music area.
+S8	2026-09-07T04:11:11.438000+00:00	r8794cf3960a7	3d58db93	ABORTED			0								0	0		It just had speakers and music planning, and I so I turned on another radio stat
+S8	2026-09-07T04:11:14.182000+00:00	ra1df88849609	3d58db93	ABORTED		2319.9	0								0	0		Um. Oh!
+S8	2026-09-07T04:11:18.216000+00:00	r33c5898cc049	3d58db93	ABORTED			0								0	0		Really look around.
+S8	2026-09-07T04:11:21.530000+00:00	rdc34edcc7c3c	3d58db93	ABORTED	5267.2	8888.0	0								0	1		Kind of get back here.
+S8	2026-09-07T04:11:31.522000+00:00	r407ec7661614	3d58db93	FINAL	3954.9	14667.5	1	3	488	15	10254	14.29	71.8	3600	0	1		I really wanna take this ball
+S8	2026-09-07T04:11:54.691000+00:00	r7a77700e143c	3d58db93	ABORTED	5498.1	8080.5	0								0	1		All this is far less thrilling than I hope.
+S8	2026-09-07T04:12:04.165000+00:00	rd52bbef54a41	3d58db93	ABORTED			0								0	0		Oh that was anti climactic.
+S8	2026-09-07T04:12:07.199000+00:00	r656887e91a6e	3d58db93	ABORTED		2190.2	0								4	1		Oh today. I'm.
+S8	2026-09-07T04:12:09.284000+00:00	rbac4e3b62ee7	3d58db93	FINAL	6314.9	23623.2	1	1	386	13	22773	37.23	61.2	3608	6	1		Have sentimental value.
+S8	2026-09-07T04:12:38.983000+00:00	r9b316a5582b8	3d58db93	ABORTED	8930.4	14629.8	0								4	1		That's on my back.
+S8	2026-09-07T04:12:51.331000+00:00	rd4d80426305a	3d58db93	FINAL	8118.4	35412.3	1	7	640	20	26683	32.05	83.3	4096	6	2		We'll see ya. Next time

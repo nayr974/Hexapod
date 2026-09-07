@@ -1,0 +1,220 @@
+# task 18 audit: engine contention during Ryan's spoken sessions, UTC 2026-09-07
+# generated 2026-09-07T04:45:03+00:00 by bench/18/audit/30-sessions.py
+# Ryan turns 509; harness run ids excluded 55; not attributable 18
+# tier a: chat access lines 1439, brain httpx lines 1353, EXTERNAL 86, brain lines with no access line 0
+# tier b: chat access lines 517, brain httpx lines 498, EXTERNAL 21, brain lines with no access line 2
+# TTS: not attributable -- no timestamp on any line, every client is the docker bridge 172.17.0.1
+
+## S1  00:28:54Z .. 00:29:05Z  turns=1  socket(s)=8b924aa7
+   joined to a Pi ws-speak summary: 1/1  (a reply whose TTS was cancelled writes no summary line)
+   first audio (eos->1st audio): p50 3.447 s  p90 3.447 s  max 3.447 s
+   underruns 3 / chunks 332 = 0.90 per 100 chunks
+   behind, % of the reply's own wall: p50 72.3  p90 72.3  max 72.3
+   slow chunks 10; max_gap max 2504 ms; run states {'FINAL': 1}
+   brain yield markers in window: {'held first token': 1, 'resumed audio.end': 1}
+   EXTERNAL Tier A chat hits: 0
+   EXTERNAL Tier B chat hits: 0
+   Tier A non-chat access lines in window (brain or probe, not separable): {'POST /tokenize': 5}
+   Tier B non-chat access lines in window (brain or probe, not separable): {}
+   EXTERNAL TTS hits: NOT DETERMINABLE (tts-qwen3-vc.log has no timestamps and one client address)
+   brain ambient calls straddling a reply's audio window:
+      tier embed / recall.write: n=2 priority=[1] total_ms p50=21 max=21 aborted/errored=0 {}
+      tier embed / recall: n=1 priority=[0] total_ms p50=14 max=14 aborted/errored=0 {}
+      tier a / warm: n=1 priority=[0] total_ms p50=3124 max=3124 aborted/errored=0 {}
+   other activity in window: ['none']
+
+## S2  00:39:47Z .. 00:40:21Z  turns=2  socket(s)=c93b9cf5
+   joined to a Pi ws-speak summary: 1/2  (a reply whose TTS was cancelled writes no summary line)
+   first audio (eos->1st audio): p50 7.669 s  p90 7.669 s  max 7.669 s
+   underruns 2 / chunks 602 = 0.33 per 100 chunks
+   behind, % of the reply's own wall: p50 85.5  p90 85.5  max 85.5
+   slow chunks 19; max_gap max 4354 ms; run states {'ABORTED': 1, 'FINAL': 1}
+   brain yield markers in window: {'held first token': 2, 'tts_cancel': 1}
+   EXTERNAL Tier A chat hits: 0
+   EXTERNAL Tier B chat hits: 0
+   Tier A non-chat access lines in window (brain or probe, not separable): {'GET /metrics': 39, 'POST /tokenize': 10}
+   Tier B non-chat access lines in window (brain or probe, not separable): {}
+   EXTERNAL TTS hits: NOT DETERMINABLE (tts-qwen3-vc.log has no timestamps and one client address)
+   brain ambient calls straddling a reply's audio window:
+      tier embed / recall.write: n=6 priority=[1] total_ms p50=27 max=43 aborted/errored=0 {}
+      tier a / warm: n=2 priority=[0] total_ms p50=4664 max=4664 aborted/errored=0 {}
+      tier embed / recall: n=1 priority=[0] total_ms p50=27 max=27 aborted/errored=0 {}
+   other activity in window: ['task 16 depthai/colcon build 00:29:39-00:43Z -- CPU AND DOCKER ONLY, no engine traffic']
+
+## S3  00:53:26Z .. 00:53:41Z  turns=1  socket(s)=c93b9cf5
+   joined to a Pi ws-speak summary: 1/1  (a reply whose TTS was cancelled writes no summary line)
+   first audio (eos->1st audio): p50 3.280 s  p90 3.280 s  max 3.280 s
+   underruns 3 / chunks 460 = 0.65 per 100 chunks
+   behind, % of the reply's own wall: p50 75.0  p90 75.0  max 75.0
+   slow chunks 15; max_gap max 2984 ms; run states {'FINAL': 1}
+   brain yield markers in window: {'held first token': 1}
+   EXTERNAL Tier A chat hits: 0
+   EXTERNAL Tier B chat hits: 0
+   Tier A non-chat access lines in window (brain or probe, not separable): {'GET /metrics': 19, 'POST /tokenize': 5}
+   Tier B non-chat access lines in window (brain or probe, not separable): {}
+   EXTERNAL TTS hits: NOT DETERMINABLE (tts-qwen3-vc.log has no timestamps and one client address)
+   brain ambient calls straddling a reply's audio window:
+      tier embed / recall.write: n=2 priority=[1] total_ms p50=40 max=40 aborted/errored=0 {}
+      tier a / warm: n=1 priority=[0] total_ms p50=3702 max=3702 aborted/errored=0 {}
+   other activity in window: ['none']
+
+## S4  01:06:17Z .. 01:07:33Z  turns=4  socket(s)=c93b9cf5
+   joined to a Pi ws-speak summary: 1/4  (a reply whose TTS was cancelled writes no summary line)
+   first audio (eos->1st audio): p50 13.493 s  p90 13.493 s  max 13.493 s
+   underruns 5 / chunks 1658 = 0.30 per 100 chunks
+   behind, % of the reply's own wall: p50 76.7  p90 76.7  max 76.7
+   slow chunks 200; max_gap max 3719 ms; run states {'ABORTED': 3, 'FINAL': 1}
+   brain yield markers in window: {'held first token': 3, 'tts_cancel': 2}
+   EXTERNAL Tier A chat hits: 0
+   EXTERNAL Tier B chat hits: 0
+   Tier A non-chat access lines in window (brain or probe, not separable): {'GET /metrics': 587, 'POST /tokenize': 16}
+   Tier B non-chat access lines in window (brain or probe, not separable): {}
+   EXTERNAL TTS hits: NOT DETERMINABLE (tts-qwen3-vc.log has no timestamps and one client address)
+   brain ambient calls straddling a reply's audio window:
+      tier embed / recall.write: n=5 priority=[1] total_ms p50=43 max=84 aborted/errored=0 {}
+      tier b / mind.intent: n=3 priority=[1] total_ms p50=2330 max=3546 aborted/errored=0 {}
+      tier a / warm: n=3 priority=[0] total_ms p50=4029 max=7675 aborted/errored=0 {}
+      tier a / appraiser: n=3 priority=[1] total_ms p50=8427 max=10002 aborted/errored=1 {'DeadlineExceeded': 1}
+      tier embed / recall: n=2 priority=[0] total_ms p50=44 max=44 aborted/errored=0 {}
+      tier a / history_summary: n=1 priority=[1] total_ms p50=30874 max=30874 aborted/errored=0 {}
+   other activity in window: ['none']
+
+## S5  01:31:40Z .. 02:04:53Z  turns=120  socket(s)=86797a16,c93b9cf5,f78bd6fc
+   joined to a Pi ws-speak summary: 36/120  (a reply whose TTS was cancelled writes no summary line)
+   first audio (eos->1st audio): p50 5.451 s  p90 9.343 s  max 15.122 s
+   underruns 88 / chunks 13338 = 0.66 per 100 chunks
+   behind, % of the reply's own wall: p50 52.3  p90 80.5  max 85.9
+   slow chunks 512; max_gap max 10492 ms; run states {'ABORTED': 80, 'FINAL': 40}
+   brain yield markers in window: {'held first token': 120, 'tts_cancel': 67, 'resumed terminal aborted': 25, 'resumed audio.end': 24, 'resumed terminal final': 9, 'held audio.start': 6}
+   EXTERNAL Tier A chat hits: 0
+   EXTERNAL Tier B chat hits: 0
+   Tier A non-chat access lines in window (brain or probe, not separable): {'GET /metrics': 2361, 'POST /tokenize': 501}
+   Tier B non-chat access lines in window (brain or probe, not separable): {}
+   EXTERNAL TTS hits: NOT DETERMINABLE (tts-qwen3-vc.log has no timestamps and one client address)
+   brain ambient calls straddling a reply's audio window:
+      tier embed / recall.write: n=136 priority=[1] total_ms p50=21 max=81 aborted/errored=0 {}
+      tier a / warm: n=76 priority=[0] total_ms p50=3827 max=10999 aborted/errored=0 {}
+      tier b / mind.intent: n=44 priority=[1] total_ms p50=2226 max=7304 aborted/errored=0 {}
+      tier embed / recall: n=35 priority=[0] total_ms p50=25 max=39 aborted/errored=0 {}
+      tier a / history_summary: n=18 priority=[1] total_ms p50=26877 max=31941 aborted/errored=0 {}
+      tier a / appraiser: n=9 priority=[1] total_ms p50=10002 max=10005 aborted/errored=5 {'DeadlineExceeded': 5}
+   other activity in window: ['brain restart 01:55:49Z', 'bench/14 partF6 cancel probes 02:02-02:06Z']
+
+## S6  02:14:31Z .. 02:53:11Z  turns=141  socket(s)=6639d4a9,86797a16
+   joined to a Pi ws-speak summary: 48/141  (a reply whose TTS was cancelled writes no summary line)
+   first audio (eos->1st audio): p50 5.960 s  p90 11.501 s  max 14.489 s
+   underruns 99 / chunks 20287 = 0.49 per 100 chunks
+   behind, % of the reply's own wall: p50 53.4  p90 79.9  max 83.2
+   slow chunks 957; max_gap max 9869 ms; run states {'ABORTED': 84, 'FINAL': 56, 'SILENT': 1}
+   brain yield markers in window: {'tts_cancel': 89, 'held first token': 158, 'resumed terminal aborted': 29, 'resumed terminal final': 24, 'resumed audio.end': 27, 'held audio.start': 11, 'ambient call aborted for voice': 19, 'aborted_for_voice (history_summary)': 19, 'aborted_for_voice (appraiser)': 2}
+   EXTERNAL Tier A chat hits: 15  02:14:26-02:14:36Z:59278, 02:15:06-02:15:16Z:58258, 02:15:16-02:15:26Z:52624, 02:19:36-02:19:46Z:60564, 02:20:06-02:20:16Z:49298, 02:20:26-02:20:36Z:38974, 02:23:06-02:23:16Z:52992, 02:23:46-02:23:56Z:52204, 02:23:46-02:23:56Z:52346, 02:23:46-02:23:56Z:34000, 02:23:46-02:23:56Z:34014, 02:24:16-02:24:26Z:48172, 02:28:56-02:29:06Z:36484, 02:49:56-02:50:06Z:41996, 02:51:26-02:52:16Z:34762
+   EXTERNAL Tier B chat hits: 11  02:13:44-02:14:44Z:41180, 02:14:54-02:15:04Z:54630, 02:15:14-02:15:34Z:42908, 02:19:34-02:19:44Z:48402, 02:20:04-02:20:14Z:59836, 02:20:34-02:20:44Z:46408, 02:23:24-02:23:34Z:45574, 02:24:24-02:24:34Z:48702, 02:28:04-02:29:14Z:47922, 02:49:54-02:50:04Z:41280, 02:51:34-02:52:14Z:39030
+   Tier A non-chat access lines in window (brain or probe, not separable): {'GET /metrics': 580, 'GET /health': 26, 'POST /tokenize': 592, 'GET /v1/models': 1}
+   Tier B non-chat access lines in window (brain or probe, not separable): {'GET /health': 22}
+   EXTERNAL TTS hits: NOT DETERMINABLE (tts-qwen3-vc.log has no timestamps and one client address)
+   brain ambient calls straddling a reply's audio window:
+      tier embed / recall.write: n=162 priority=[1] total_ms p50=18 max=78 aborted/errored=0 {}
+      tier a / warm: n=77 priority=[0] total_ms p50=4235 max=12449 aborted/errored=0 {}
+      tier b / mind.intent: n=72 priority=[1] total_ms p50=2254 max=6276 aborted/errored=0 {}
+      tier embed / recall: n=42 priority=[0] total_ms p50=21 max=64 aborted/errored=0 {}
+      tier a / history_summary: n=26 priority=[1] total_ms p50=20282 max=31681 aborted/errored=12 {'AmbientAborted': 12}
+   other activity in window: ['brain restart 02:38:08Z', 'bench/08/live 02:14:34Z test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)', 'bench/08/live 02:14:59Z test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)', 'bench/08/live 02:15:24Z test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)', 'bench/08/live 02:19:39Z test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)', 'bench/08/live 02:20:12Z test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)', 'bench/08/live 02:20:33Z test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)', 'bench/08/live 02:23:15Z test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)', 'bench/08/live 02:23:41Z tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)', 'bench/08/live 02:24:19Z test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)', 'bench/08/live 02:29:06Z test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)', 'bench/08/live 02:49:50Z test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)', 'bench/08/live 02:52:09Z test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)']
+
+## S7  02:59:13Z .. 03:45:08Z  turns=161  socket(s)=3d58db93
+   joined to a Pi ws-speak summary: 75/161  (a reply whose TTS was cancelled writes no summary line)
+   first audio (eos->1st audio): p50 3.410 s  p90 8.017 s  max 10.797 s
+   underruns 163 / chunks 32947 = 0.49 per 100 chunks
+   behind, % of the reply's own wall: p50 58.2  p90 77.7  max 89.7
+   slow chunks 2119; max_gap max 3670 ms; run states {'FINAL': 79, 'ABORTED': 80, 'SILENT': 2}
+   brain yield markers in window: {'held first token': 152, 'resumed terminal final': 22, 'held audio.start': 18, 'resumed audio.end': 55, 'tts_cancel': 69, 'resumed terminal aborted': 23, 'ambient call aborted for voice': 30, 'aborted_for_voice (history_summary)': 30}
+   EXTERNAL Tier A chat hits: 0
+   EXTERNAL Tier B chat hits: 0
+   Tier A non-chat access lines in window (brain or probe, not separable): {'POST /tokenize': 478}
+   Tier B non-chat access lines in window (brain or probe, not separable): {}
+   EXTERNAL TTS hits: NOT DETERMINABLE (tts-qwen3-vc.log has no timestamps and one client address)
+   brain ambient calls straddling a reply's audio window:
+      tier embed / recall.write: n=222 priority=[1] total_ms p50=17 max=90 aborted/errored=0 {}
+      tier a / warm: n=76 priority=[0] total_ms p50=3558 max=9235 aborted/errored=0 {}
+      tier b / mind.intent: n=68 priority=[1] total_ms p50=2202 max=4594 aborted/errored=0 {}
+      tier embed / recall: n=56 priority=[0] total_ms p50=17 max=37 aborted/errored=0 {}
+      tier a / history_summary: n=33 priority=[1] total_ms p50=3650 max=28648 aborted/errored=31 {'AmbientAborted': 31}
+   other activity in window: ['Part E frame pull link-10fps-repeat180 03:16:28-03:19:28Z (link; Pi debug API, no engine)', 'Part E frame pull link-10fps 03:01:36-03:02:36Z (link; Pi debug API, no engine)', 'Part E frame pull link-15fps 03:02:42-03:03:42Z (link; Pi debug API, no engine)', 'Part E frame pull link-5fps 03:00:31-03:01:30Z (link; Pi debug API, no engine)', 'Part E frame pull wifi-10fps 03:03:56-03:04:56Z (Wi-Fi; Pi debug API, no engine)']
+
+## S8  03:54:34Z .. 04:13:26Z  turns=79  socket(s)=3d58db93
+   joined to a Pi ws-speak summary: 31/79  (a reply whose TTS was cancelled writes no summary line)
+   first audio (eos->1st audio): p50 5.498 s  p90 10.354 s  max 15.958 s
+   underruns 63 / chunks 9594 = 0.66 per 100 chunks
+   behind, % of the reply's own wall: p50 48.4  p90 74.6  max 84.5
+   slow chunks 359; max_gap max 4096 ms; run states {'ABORTED': 44, 'FINAL': 35}
+   brain yield markers in window: {'held first token': 89, 'tts_cancel': 53, 'resumed terminal final': 13, 'ambient call aborted for voice': 21, 'resumed terminal aborted': 15, 'aborted_for_voice (history_summary)': 21, 'held audio.start': 9, 'resumed audio.end': 15, 'other': 1}
+   EXTERNAL Tier A chat hits: 23  03:55:47-03:55:57Z:44140, 03:55:47-03:55:57Z:44278, 03:55:47-03:55:57Z:44334, 03:55:47-03:55:57Z:44352, 03:57:17-03:57:27Z:51236, 03:57:17-03:57:27Z:51394, 03:57:17-03:57:27Z:51378, 03:57:17-03:57:27Z:51442, 03:57:27-03:57:37Z:60210, 04:04:57-04:05:07Z:48654, 04:04:57-04:05:07Z:48694, 04:04:57-04:05:07Z:48854, 04:04:57-04:05:07Z:48896, 04:12:07-04:12:17Z:53292, 04:12:07-04:12:17Z:53446, 04:12:07-04:12:17Z:41504, 04:12:07-04:12:17Z:41506, 04:12:27-04:12:37Z:52786, 04:12:47-04:12:57Z:54732, 04:12:47-04:12:57Z:54818, 04:12:57-04:13:07Z:55024, 04:12:57-04:13:07Z:55036, 04:13:07-04:13:17Z:34970
+   EXTERNAL Tier B chat hits: 3  03:57:34-03:57:44Z:40458, 04:12:24-04:12:34Z:54340, 04:12:44-04:13:14Z:41352
+   Tier A non-chat access lines in window (brain or probe, not separable): {'POST /tokenize': 582, 'GET /health': 26}
+   Tier B non-chat access lines in window (brain or probe, not separable): {'GET /health': 6}
+   EXTERNAL TTS hits: NOT DETERMINABLE (tts-qwen3-vc.log has no timestamps and one client address)
+   brain ambient calls straddling a reply's audio window:
+      tier embed / recall.write: n=117 priority=[1] total_ms p50=17 max=67 aborted/errored=0 {}
+      tier b / mind.intent: n=44 priority=[1] total_ms p50=2196 max=6461 aborted/errored=0 {}
+      tier a / warm: n=36 priority=[0] total_ms p50=3788 max=5905 aborted/errored=0 {}
+      tier embed / recall: n=29 priority=[0] total_ms p50=21 max=58 aborted/errored=0 {}
+      tier a / history_summary: n=27 priority=[1] total_ms p50=8301 max=31942 aborted/errored=25 {'AmbientAborted': 25}
+   other activity in window: ['bench/08/live 03:55:36Z tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)', 'bench/08/live 03:57:13Z tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)', 'bench/08/live 04:04:53Z tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)', 'bench/08/live 04:12:07Z tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)', 'bench/08/live 04:12:50Z tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)', 'bench/18/partA pytest.txt written (82 passed, 16 s) 04:09-04:10Z']
+
+## unattributed turns (not a harness run id, no mic turn_marks row within 500 ms)
+   00:18:49Z r00fa45f28487 nearest mic row 525762 ms  "Why should I rust? And be stupid."
+   00:20:47Z r4524425e507b nearest mic row 486803 ms  "Seeing that I am so fine."
+   00:41:10Z rb4eb2bc99f4d nearest mic row 78048 ms  "Seeing that I am so fine."
+   02:03:36Z re817cffac418 nearest mic row 20702 ms  "Thinking of all this. I"
+   02:04:10Z r9a8059164937 nearest mic row 6388 ms  "The proof was in three long slips. I had left them all toget"
+   02:04:37Z re65dbb735349 nearest mic row 1741 ms  "Yes, but that's just the beauty of her passion."
+   02:05:14Z raee5415e7465 nearest mic row 8443 ms  "Probably from the other side. / After we get through the nex"
+   02:05:53Z r5f5162b5f305 nearest mic row 6843 ms  "Yeah."
+   02:13:09Z r3eec46bf3495 nearest mic row 78306 ms  "Why should I rust and be stupid?"
+   02:15:42Z r8eb13bc1f6e6 nearest mic row 3408 ms  "Thinking of all this. I"
+   02:15:51Z re751b97763c1 nearest mic row 2054 ms  "Went to sleep. / I think you're wrong."
+   02:18:02Z r791c622f4cf3 nearest mic row 7389 ms  "Seeing that I am so fine."
+   02:18:12Z r3064382dfe04 nearest mic row 2361 ms  "I may as well go and visit the king. / Okay, that's very nic"
+   02:39:43Z r09b249a6dd69 nearest mic row 2873 ms  "That wasn't the main one, but we can go there and then there"
+   02:40:37Z reeab87404bd2 nearest mic row 3641 ms  "Thinking of all this. I"
+   02:40:48Z r87a25784e4aa nearest mic row 7601 ms  "Went to sleep. / I'm confused."
+   02:42:21Z r8ca57ee6d17e nearest mic row 3890 ms  "The letter ran as follows"
+   02:42:37Z r47cd43051923 nearest mic row 9261 ms  "Okay, well that. / Seeing that I am so fine."
+
+## every bench/08/live run today
+   00:00:09Z  tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)
+   00:00:22Z  tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)
+   00:00:35Z  tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)
+   00:09:45Z  tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)
+   00:27:28Z  tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)
+   02:13:25Z  test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)
+   02:14:34Z  test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)
+   02:14:59Z  test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)
+   02:15:24Z  test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)
+   02:19:39Z  test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)
+   02:20:12Z  test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)
+   02:20:33Z  test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)
+   02:23:15Z  test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)
+   02:23:41Z  tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)
+   02:24:19Z  test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)
+   02:29:06Z  test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)
+   02:49:50Z  test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)
+   02:52:09Z  test_model_gateway::test_live_smoke (1 chat completion on Tier A + 1 on Tier B)
+   02:53:51Z  tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)
+   03:55:36Z  tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)
+   03:57:13Z  tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)
+   04:04:53Z  tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)
+   04:12:07Z  tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)
+   04:12:50Z  tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)
+   04:35:30Z  tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)
+   04:36:31Z  tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)
+   04:37:31Z  tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)
+   04:43:04Z  tests/rules/test_context.py::test_live_* (Tier A /tokenize; the prelude-cache case also sends 1 chat completion)
+
+## brain restarts today (journalctl --user -u brain.service)
+   00:05:20Z
+   00:09:59Z
+   00:18:17Z
+   00:36:17Z
+   01:55:49Z
+   02:38:08Z
+   02:54:45Z

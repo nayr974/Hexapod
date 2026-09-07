@@ -1,0 +1,48 @@
+# underruns per 100 chunks, split by what overlapped the reply's audio window
+# (`overlapped` = the reply's [end of speech, last audio] window intersects the thing)
+
+## S5  01:31:40Z .. 02:04:53Z  (120 turns)
+
+| subset | turns | with a Pi row | underruns | chunks | per 100 | behind p50 % | 1st audio p50 s |
+|---|---|---|---|---|---|---|---|
+| all | 120 | 36 | 88 | 13338 | 0.66 | 52 | 5.45 |
+| audio overlapped an EXTERNAL Tier A/B hit | 0 | 0 | 0 | 0 | - | - | - |
+| no external hit at the time | 120 | 36 | 88 | 13338 | 0.66 | 52 | 5.45 |
+| audio straddled a brain AMBIENT Tier A call | 58 | 34 | 87 | 13060 | 0.67 | 55 | 5.65 |
+| no ambient Tier A call at the time | 62 | 2 | 1 | 278 | 0.36 | 39 | 3.92 |
+| audio straddled a history_summary call | 18 | 8 | 25 | 3298 | 0.76 | 42 | 8.44 |
+
+## S6  02:14:31Z .. 02:53:11Z  (141 turns)
+
+| subset | turns | with a Pi row | underruns | chunks | per 100 | behind p50 % | 1st audio p50 s |
+|---|---|---|---|---|---|---|---|
+| all | 141 | 48 | 99 | 20287 | 0.49 | 53 | 5.96 |
+| audio overlapped an EXTERNAL Tier A/B hit | 22 | 11 | 18 | 3754 | 0.48 | 53 | 8.26 |
+| no external hit at the time | 119 | 37 | 81 | 16533 | 0.49 | 54 | 5.96 |
+| audio straddled a brain AMBIENT Tier A call | 63 | 42 | 92 | 18178 | 0.51 | 61 | 6.40 |
+| no ambient Tier A call at the time | 78 | 6 | 7 | 2109 | 0.33 | 48 | 4.60 |
+| audio straddled a history_summary call | 26 | 14 | 29 | 5840 | 0.50 | 54 | 8.60 |
+
+## S7  02:59:13Z .. 03:45:08Z  (161 turns)
+
+| subset | turns | with a Pi row | underruns | chunks | per 100 | behind p50 % | 1st audio p50 s |
+|---|---|---|---|---|---|---|---|
+| all | 161 | 75 | 163 | 32947 | 0.49 | 58 | 3.41 |
+| audio overlapped an EXTERNAL Tier A/B hit | 0 | 0 | 0 | 0 | - | - | - |
+| no external hit at the time | 161 | 75 | 163 | 32947 | 0.49 | 58 | 3.41 |
+| audio straddled a brain AMBIENT Tier A call | 87 | 64 | 133 | 26504 | 0.50 | 59 | 3.81 |
+| no ambient Tier A call at the time | 74 | 11 | 30 | 6443 | 0.47 | 49 | 2.38 |
+| audio straddled a history_summary call | 33 | 21 | 40 | 8562 | 0.47 | 57 | 3.80 |
+| audio overlapped a Part E frame pull | 17 | 11 | 29 | 4012 | 0.72 | 67 | 3.18 |
+| no Part E pull at the time | 144 | 64 | 134 | 28935 | 0.46 | 58 | 3.43 |
+
+## S8  03:54:34Z .. 04:13:26Z  (79 turns)
+
+| subset | turns | with a Pi row | underruns | chunks | per 100 | behind p50 % | 1st audio p50 s |
+|---|---|---|---|---|---|---|---|
+| all | 79 | 31 | 63 | 9594 | 0.66 | 48 | 5.50 |
+| audio overlapped an EXTERNAL Tier A/B hit | 9 | 5 | 17 | 1974 | 0.86 | 61 | 8.93 |
+| no external hit at the time | 70 | 26 | 46 | 7620 | 0.60 | 48 | 4.74 |
+| audio straddled a brain AMBIENT Tier A call | 48 | 24 | 57 | 8078 | 0.71 | 48 | 5.51 |
+| no ambient Tier A call at the time | 31 | 7 | 6 | 1516 | 0.40 | 25 | 3.95 |
+| audio straddled a history_summary call | 24 | 9 | 22 | 3272 | 0.67 | 61 | 5.78 |

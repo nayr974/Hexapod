@@ -1,0 +1,148 @@
+# Tier A / Tier B access lines attributed against the brain's own httpx log
+# generated 2026-09-07T04:45:03+00:00; SLOP=2.0s
+
+tier a /v1/chat/completions: engine access lines 1439, brain httpx lines 1353, EXTERNAL 86, brain lines with no access line 0
+tier a /tokenize: engine access lines 3298, brain httpx lines 2082, EXTERNAL 1216, brain lines with no access line 0
+tier b /v1/chat/completions: engine access lines 517, brain httpx lines 498, EXTERNAL 21, brain lines with no access line 2
+
+## EXTERNAL Tier A POST /v1/chat/completions (grouped into bursts, gap > 60 s)
+
+### EXTERNAL Tier A chat: 86 lines in 19 bursts
+   00:00:06..00:00:46Z  n=12  ports [60776, 60818, 56260, 56282, 46912, 46954, 47104, 47140]...
+        <- 00:00:09Z tests/rules/test_context.py::test_live_*
+        <- 00:00:22Z tests/rules/test_context.py::test_live_*
+        <- 00:00:35Z tests/rules/test_context.py::test_live_*
+   00:08:16..00:09:56Z  n=4  ports [46210, 46250, 46428, 46458]
+        <- 00:09:45Z tests/rules/test_context.py::test_live_*
+   00:25:56..00:27:36Z  n=1  ports [58522]
+        <- 00:27:28Z tests/rules/test_context.py::test_live_*
+   00:27:36..00:27:46Z  n=4  ports [36914, 36950, 37080, 37120]
+        <- 00:27:28Z tests/rules/test_context.py::test_live_*
+   02:05:26..02:05:36Z  n=1  ports [52298]
+        <- NO bench/08/live run within 90 s: unattributed
+   02:13:16..02:13:26Z  n=1  ports [40420]
+        <- 02:13:25Z test_live_smoke
+        <- 02:14:34Z test_live_smoke
+   02:14:26..02:15:26Z  n=3  ports [59278, 58258, 52624]
+        <- 02:13:25Z test_live_smoke
+        <- 02:14:34Z test_live_smoke
+        <- 02:14:59Z test_live_smoke
+        <- 02:15:24Z test_live_smoke
+   02:19:36..02:20:36Z  n=3  ports [60564, 49298, 38974]
+        <- 02:19:39Z test_live_smoke
+        <- 02:20:12Z test_live_smoke
+        <- 02:20:33Z test_live_smoke
+   02:23:06..02:24:26Z  n=6  ports [52992, 52204, 52346, 34000, 34014, 48172]
+        <- 02:23:15Z test_live_smoke
+        <- 02:23:41Z tests/rules/test_context.py::test_live_*
+        <- 02:24:19Z test_live_smoke
+   02:28:56..02:29:06Z  n=1  ports [36484]
+        <- 02:29:06Z test_live_smoke
+   02:49:56..02:50:06Z  n=1  ports [41996]
+        <- 02:49:50Z test_live_smoke
+   02:51:26..02:52:16Z  n=1  ports [34762]
+        <- 02:52:09Z test_live_smoke
+   02:53:26..02:54:16Z  n=5  ports [52152, 38074, 38108, 38276, 38316]
+        <- 02:52:09Z test_live_smoke
+        <- 02:53:51Z tests/rules/test_context.py::test_live_*
+   03:55:47..03:55:57Z  n=4  ports [44140, 44278, 44334, 44352]
+        <- 03:55:36Z tests/rules/test_context.py::test_live_*
+        <- 03:57:13Z tests/rules/test_context.py::test_live_*
+   03:57:17..03:57:37Z  n=5  ports [51236, 51394, 51378, 51442, 60210]
+        <- 03:57:13Z tests/rules/test_context.py::test_live_*
+   04:04:57..04:05:07Z  n=4  ports [48654, 48694, 48854, 48896]
+        <- 04:04:53Z tests/rules/test_context.py::test_live_*
+   04:12:07..04:35:37Z  n=14  ports [53292, 53446, 41504, 41506, 52786, 54732, 54818, 55024]...
+        <- 04:12:07Z tests/rules/test_context.py::test_live_*
+        <- 04:12:50Z tests/rules/test_context.py::test_live_*
+        <- 04:35:30Z tests/rules/test_context.py::test_live_*
+        <- 04:36:31Z tests/rules/test_context.py::test_live_*
+   04:35:47..04:43:07Z  n=12  ports [38560, 50830, 56166, 56308, 56368, 53676, 43268, 43320]...
+        <- 04:35:30Z tests/rules/test_context.py::test_live_*
+        <- 04:36:31Z tests/rules/test_context.py::test_live_*
+        <- 04:37:31Z tests/rules/test_context.py::test_live_*
+        <- 04:43:04Z tests/rules/test_context.py::test_live_*
+   04:43:17..04:43:27Z  n=4  ports [57344, 57392, 57552, 57576]
+        <- 04:43:04Z tests/rules/test_context.py::test_live_*
+
+### EXTERNAL Tier A tokenize: 1216 lines in 12 bursts
+   00:00:06..00:00:46Z  n=228  ports [60294, 60310, 60326, 60334, 60336, 60338, 60348, 60362]...
+        <- 00:00:09Z tests/rules/test_context.py::test_live_*
+        <- 00:00:22Z tests/rules/test_context.py::test_live_*
+        <- 00:00:35Z tests/rules/test_context.py::test_live_*
+   00:08:16..00:09:56Z  n=76  ports [45672, 45678, 45684, 45700, 45706, 45720, 45730, 45742]...
+        <- 00:09:45Z tests/rules/test_context.py::test_live_*
+   00:25:56..00:27:36Z  n=36  ports [36448, 36456, 36472, 36476, 36484, 36488, 36496, 36498]...
+        <- 00:27:28Z tests/rules/test_context.py::test_live_*
+   00:27:36..00:27:46Z  n=40  ports [36782, 36792, 36800, 36812, 36816, 36820, 36828, 36840]...
+        <- 00:27:28Z tests/rules/test_context.py::test_live_*
+   02:23:36..02:23:56Z  n=76  ports [33024, 33028, 33044, 33048, 33058, 33072, 33078, 33092]...
+        <- 02:23:15Z test_live_smoke
+        <- 02:23:41Z tests/rules/test_context.py::test_live_*
+        <- 02:24:19Z test_live_smoke
+   02:53:56..02:54:16Z  n=76  ports [42582, 42584, 42598, 42602, 42614, 42628, 42634, 42646]...
+        <- 02:53:51Z tests/rules/test_context.py::test_live_*
+   03:55:27..03:55:57Z  n=76  ports [45824, 45838, 45852, 45856, 45862, 45874, 45890, 45900]...
+        <- 03:55:36Z tests/rules/test_context.py::test_live_*
+        <- 03:57:13Z tests/rules/test_context.py::test_live_*
+   03:57:07..03:57:27Z  n=76  ports [50692, 50698, 50712, 50724, 50740, 50750, 50762, 50768]...
+        <- 03:57:13Z tests/rules/test_context.py::test_live_*
+   04:04:47..04:05:07Z  n=76  ports [48138, 48148, 48162, 48164, 48178, 48188, 48202, 48218]...
+        <- 04:04:53Z tests/rules/test_context.py::test_live_*
+   04:12:07..04:35:37Z  n=228  ports [52736, 52744, 52750, 52760, 52762, 52766, 52780, 52794]...
+        <- 04:12:07Z tests/rules/test_context.py::test_live_*
+        <- 04:12:50Z tests/rules/test_context.py::test_live_*
+        <- 04:35:30Z tests/rules/test_context.py::test_live_*
+        <- 04:36:31Z tests/rules/test_context.py::test_live_*
+   04:36:27..04:37:37Z  n=152  ports [50380, 50386, 50394, 50410, 50426, 50432, 50448, 50456]...
+        <- 04:35:30Z tests/rules/test_context.py::test_live_*
+        <- 04:36:31Z tests/rules/test_context.py::test_live_*
+        <- 04:37:31Z tests/rules/test_context.py::test_live_*
+   04:43:07..04:43:27Z  n=76  ports [56896, 56910, 56916, 56924, 56940, 56948, 56952, 56966]...
+        <- 04:43:04Z tests/rules/test_context.py::test_live_*
+
+### EXTERNAL Tier B chat: 21 lines in 13 bursts
+   00:22:03..00:27:33Z  n=1  ports [32830]
+        <- 00:27:28Z tests/rules/test_context.py::test_live_*
+   02:13:14..02:14:44Z  n=2  ports [51264, 41180]
+        <- 02:13:25Z test_live_smoke
+        <- 02:14:34Z test_live_smoke
+        <- 02:14:59Z test_live_smoke
+        <- 02:15:24Z test_live_smoke
+   02:14:54..02:15:34Z  n=2  ports [54630, 42908]
+        <- 02:13:25Z test_live_smoke
+        <- 02:14:34Z test_live_smoke
+        <- 02:14:59Z test_live_smoke
+        <- 02:15:24Z test_live_smoke
+   02:19:34..02:20:44Z  n=3  ports [48402, 59836, 46408]
+        <- 02:19:39Z test_live_smoke
+        <- 02:20:12Z test_live_smoke
+        <- 02:20:33Z test_live_smoke
+   02:23:24..02:24:34Z  n=2  ports [45574, 48702]
+        <- 02:23:15Z test_live_smoke
+        <- 02:23:41Z tests/rules/test_context.py::test_live_*
+        <- 02:24:19Z test_live_smoke
+   02:28:04..02:29:14Z  n=1  ports [47922]
+        <- 02:29:06Z test_live_smoke
+   02:49:54..02:50:04Z  n=1  ports [41280]
+        <- 02:49:50Z test_live_smoke
+   02:51:34..02:52:14Z  n=1  ports [39030]
+        <- 02:52:09Z test_live_smoke
+   02:53:34..02:53:54Z  n=1  ports [49978]
+        <- 02:52:09Z test_live_smoke
+        <- 02:53:51Z tests/rules/test_context.py::test_live_*
+   03:57:34..03:57:44Z  n=1  ports [40458]
+        <- 03:57:13Z tests/rules/test_context.py::test_live_*
+   04:12:24..04:13:14Z  n=2  ports [54340, 41352]
+        <- 04:12:07Z tests/rules/test_context.py::test_live_*
+        <- 04:12:50Z tests/rules/test_context.py::test_live_*
+   04:13:54..04:36:24Z  n=1  ports [42316]
+        <- 04:12:50Z tests/rules/test_context.py::test_live_*
+        <- 04:35:30Z tests/rules/test_context.py::test_live_*
+        <- 04:36:31Z tests/rules/test_context.py::test_live_*
+        <- 04:37:31Z tests/rules/test_context.py::test_live_*
+   04:36:34..04:43:14Z  n=3  ports [42050, 37586, 48466]
+        <- 04:35:30Z tests/rules/test_context.py::test_live_*
+        <- 04:36:31Z tests/rules/test_context.py::test_live_*
+        <- 04:37:31Z tests/rules/test_context.py::test_live_*
+        <- 04:43:04Z tests/rules/test_context.py::test_live_*

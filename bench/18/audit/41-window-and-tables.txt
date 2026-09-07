@@ -1,0 +1,43 @@
+# 02:59:00Z - 03:05:00Z, the window the planning session named
+turns (Ryan, session reachy): 21
+joined to a Pi ws-speak summary: 15
+underruns 23 / chunks 3608 = 0.64 per 100 chunks
+first audio p50 2.863 s  p90 7.639 s
+behind %% of reply wall: p50 29.2 max 73.9
+run states {'FINAL': 15, 'ABORTED': 6}
+
+EXTERNAL Tier A chat hits in 02:59-03:05Z: 0
+   Tier A non-chat access lines in window: {'POST /tokenize': 100}
+EXTERNAL Tier B chat hits in 02:59-03:05Z: 0
+   Tier B non-chat access lines in window: {}
+EXTERNAL TTS engine hits in 02:59-03:05Z: NOT DETERMINABLE (tts-qwen3-vc.log has no timestamp on any line; every client is 172.17.0.1, the docker bridge)
+
+brain ambient calls straddling a reply's audio window in 02:59-03:05Z:
+   tier embed / recall.write: n=34 priority=[1] total_ms p50=18 max=43 aborted=0 {}
+   tier a / warm: n=18 priority=[0] total_ms p50=3500 max=5281 aborted=0 {}
+   tier embed / recall: n=8 priority=[0] total_ms p50=14 max=26 aborted=0 {}
+   tier b / mind.intent: n=7 priority=[1] total_ms p50=2172 max=3651 aborted=0 {}
+   tier a / history_summary: n=1 priority=[1] total_ms p50=268 max=268 aborted=1 {'AmbientAborted': 1}
+brain yield markers: {'held first token': 18, 'resumed terminal final': 3, 'held audio.start': 3, 'resumed audio.end': 9, 'tts_cancel': 7, 'resumed terminal aborted': 2, 'ambient aborted for voice': 1, 'aborted_for_voice (history_summary)': 1}
+
+other activity overlapping 02:59-03:05Z:
+   Part E frame pull link-10fps 03:01:36-03:02:36Z (link; the Pi's debug API, no engine)
+   Part E frame pull link-15fps 03:02:42-03:03:42Z (link; the Pi's debug API, no engine)
+   Part E frame pull link-5fps 03:00:31-03:01:30Z (link; the Pi's debug API, no engine)
+   Part E frame pull wifi-10fps 03:03:56-03:04:56Z (Wi-Fi; the Pi's debug API, no engine)
+
+Nearest brain restart before this window: 02:54:45Z (2 turns before the window opens).
+
+
+# per-session table
+
+| session | window (UTC) | turns | joined | underruns/100 chunks | 1st audio p50 | behind p50 % | ext Tier A | ext Tier B | ext TTS | ambient straddles (by consumer) | tts_cancel |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| S1 | 00:28:54-00:29:05 | 1 | 1 | 0.90 (3/332) | 3.45 s | 72 | 0 | 0 | n/d | recall.write 2, recall 1, warm 1 | 0 |
+| S2 | 00:39:47-00:40:21 | 2 | 1 | 0.33 (2/602) | 7.67 s | 85 | 0 | 0 | n/d | recall.write 6, warm 2, recall 1 | 1 |
+| S3 | 00:53:26-00:53:41 | 1 | 1 | 0.65 (3/460) | 3.28 s | 75 | 0 | 0 | n/d | recall.write 2, warm 1 | 0 |
+| S4 | 01:06:17-01:07:33 | 4 | 1 | 0.30 (5/1658) | 13.49 s | 77 | 0 | 0 | n/d | recall.write 5, mind.intent 3, warm 3, appraiser 3, recall 2, history_summary 1 | 2 |
+| S5 | 01:31:40-02:04:53 | 120 | 36 | 0.66 (88/13338) | 5.45 s | 52 | 0 | 0 | n/d | recall.write 136, warm 76, mind.intent 44, recall 35, history_summary 18, appraiser 9 | 67 |
+| S6 | 02:14:31-02:53:11 | 141 | 48 | 0.49 (99/20287) | 5.96 s | 53 | 15 | 11 | n/d | recall.write 162, warm 77, mind.intent 72, recall 42, history_summary 26 | 89 |
+| S7 | 02:59:13-03:45:08 | 161 | 75 | 0.49 (163/32947) | 3.41 s | 58 | 0 | 0 | n/d | recall.write 222, warm 76, mind.intent 68, recall 56, history_summary 33 | 69 |
+| S8 | 03:54:34-04:13:26 | 79 | 31 | 0.66 (63/9594) | 5.50 s | 48 | 23 | 3 | n/d | recall.write 117, mind.intent 44, warm 36, recall 29, history_summary 27 | 53 |

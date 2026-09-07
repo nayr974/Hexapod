@@ -1840,6 +1840,286 @@ robot (mic_feed arms, live-marked tests, probes, `make test` which carries
 live tests), until the all-clear. The audit of today's spoken sessions is
 the section above this one when it lands.
 
+## Engine contention during Ryan's spoken sessions (audit, 2026-09-07)
+
+Ryan reported frequent TTS cut-outs while talking to the robot today and
+suspected GPU scheduling or build contention. This is the audit the planning
+session asked for: **whether any test or agent hit Tier A, Tier B or the TTS
+engine during his 02:59-03:05Z turns and during any later spoken session
+today, with the underrun rate per 100 chunks beside it.** It is an audit only.
+Nothing was changed, restarted or tuned, and no conclusion below goes past what
+the logs carry.
+
+Read-only throughout: the store opened `file:...?mode=ro`; the engine and brain
+logs read from `~/.local/state/hexapod/log`; `journalctl --user -u
+brain.service`; and one read-only `journalctl` pull from the Pi via
+`bench/10/pi_summary.py --ssh`, which masks `token=` at capture (8 masked, 0
+unmasked query secrets in the file -- checked, see `bench/18/audit/00-queries.md`).
+Raw and derived artefacts are under `bench/18/audit/`; the 19.9 MB Pi capture is
+over the 5 MB `bench/` limit and sits at
+`~/bench-archive/18/20260907-pi-journal-masked.txt`
+(sha256 `a0e3c8b5...ab31b6c`, recorded in `bench/18/audit/20-pi-journal-masked.sha256`).
+
+### How a request was attributed to the brain or to a test
+
+Two things in the brief did not hold, and one method in it does not work.
+
+* There is **no `turn_marks` table**. Those rows are `ledger` rows with
+  `source='gateway'` and `json.event='turn_marks'`.
+* `ledger` rows with `source='model_gateway'` are **double-encoded**: the `json`
+  column holds a JSON *string* whose content is the object, so one `json.loads()`
+  returns a `str` and `json_extract()` over the column returns nothing.
+* **The client address cannot separate the brain from a test.** Every Tier A and
+  Tier B request in the logs is from `127.0.0.1`, and the port is fresh per
+  request for the brain and for a test alike (1,301 distinct ports for 1,419
+  Tier A completions). There is no "brain's own PID/port pattern".
+
+The vLLM access line also carries no timestamp of its own. What it does have is
+vLLM's `INFO 09-07 HH:MM:SS [loggers.py:310]` heartbeat every 10 s while the
+engine is not idle, so each access line is **bracketed** between the previous and
+next timestamped line (10 s wide for 1,301 of 1,419 Tier A completions).
+
+The brain side is then taken from `brain.log`, not from the ledger. The brain
+logs one millisecond-stamped line per request it makes:
+
+```
+2026-09-07 03:32:27,624 INFO  httpx: HTTP Request: POST http://127.0.0.1:8004/v1/chat/completions "HTTP/1.1 200 OK"
+```
+
+An access line is brain-attributed when an unclaimed brain httpx line for the
+same port and path falls inside its bracket widened by the ±2 s the brief allows.
+**Validation: 0 of the brain's 1,353 Tier A and 2 of its 498 Tier B chat lines
+fail to claim an access line** — the brain's whole engine traffic is present in
+the engine logs, so what is left over is real external traffic and not a
+matching artefact. (The ledger-based join the brief describes was tried first,
+in `bench/18/audit/10-engine_access.py`; it is three times noisier — 195 false
+externals against 81 real ones — because the ledger `ts` is the call's *end*
+and it has no row for `/tokenize` at all. It is kept only as the discarded
+alternative.)
+
+Day totals, UTC 2026-09-07 00:00 to the audit's cut-off at **04:41Z**. Live
+tests kept running after that (further `bench/08/live` runs at 04:35:30,
+04:36:31, 04:37:31 and 04:43:04Z), so these totals grow; no spoken session
+extends past 04:13:26Z, so the per-session numbers below are final.
+
+| engine | path | access lines | brain httpx lines | external |
+|---|---|---|---|---|
+| Tier A | `POST /v1/chat/completions` | 1,434 | 1,353 | **81** |
+| Tier A | `POST /tokenize` | 3,222 | 2,082 | **1,140** |
+| Tier B | `POST /v1/chat/completions` | 516 | 498 | **20** |
+| TTS | `POST /v1/audio/speech` | see below | 1,018 today | **not determinable** |
+| STT | — | none | — | the unit's log has no per-request line at all today |
+
+**The TTS engine cannot be audited from its log.** `tts-qwen3-vc.log` contains
+**no timestamp on any line** (zero lines match `\d\d:\d\d:\d\d`), and every
+request is logged from `172.17.0.1` — the docker bridge gateway — so every host
+process, brain or test, presents the same address. Neither the time nor the
+caller of a TTS request can be recovered. The only bound available is a count
+over the container's whole uptime (started 2026-09-06 09:10:23 UTC): the engine
+logged **2,405** `POST /v1/audio/speech` where the brain logged **2,267** in the
+same span, an excess of **138 (5.7 %)**. That excess is *not* attributable
+either way: 287 replies had their TTS cancelled today (`tts_cancel`, below), and
+a synth cancelled before httpx logs its response would show exactly this shape.
+So the honest answer for every session below is **n/d**, not "none".
+
+### Ryan's spoken sessions
+
+His turns are identified by the rule `bench/15/partD/20-ryan_turns.py`
+established: they arrive on the robot's own persistent `CortexSttClient` socket,
+whose mic `turn_marks` rows carry `reason=final`, `drive=false`, `driven=false`
+and `run_id=null`; the harness (`?drive=1`) is removed by run id first. Sessions
+are runs of his turns split on a gap > 5 min. 509 of today's 582 user turns on
+session `reachy` are his; 55 are harness; 18 are not attributable (below).
+
+| session | window (UTC) | turns | replies with a Pi row | **underruns / 100 chunks** | 1st audio p50 | behind p50 % | ext Tier A | ext Tier B | ext TTS | brain ambient straddles (by consumer) | `tts_cancel` |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| S1 | 00:28:54–00:29:05 | 1 | 1 | **0.90** (3/332) | 3.45 s | 72 | 0 | 0 | n/d | recall.write 2, recall 1, warm 1 | 0 |
+| S2 | 00:39:47–00:40:21 | 2 | 1 | **0.33** (2/602) | 7.67 s | 85 | 0 | 0 | n/d | recall.write 6, warm 2, recall 1 | 1 |
+| S3 | 00:53:26–00:53:41 | 1 | 1 | **0.65** (3/460) | 3.28 s | 75 | 0 | 0 | n/d | recall.write 2, warm 1 | 0 |
+| S4 | 01:06:17–01:07:33 | 4 | 1 | **0.30** (5/1,658) | 13.49 s | 77 | 0 | 0 | n/d | recall.write 5, mind.intent 3, warm 3, appraiser 3, recall 2, history_summary 1 | 2 |
+| S5 | 01:31:40–02:04:53 | 120 | 36 | **0.66** (88/13,338) | 5.45 s | 52 | 0 | 0 | n/d | recall.write 136, warm 76, mind.intent 44, recall 35, history_summary 18, appraiser 9 | 67 |
+| S6 | 02:14:31–02:53:11 | 141 | 48 | **0.49** (99/20,287) | 5.96 s | 53 | 15 | 11 | n/d | recall.write 162, warm 77, mind.intent 72, recall 42, history_summary 26 | 89 |
+| **S7** | **02:59:13–03:45:08** | **161** | 75 | **0.49** (163/32,947) | 3.41 s | 58 | **0** | **0** | n/d | recall.write 222, warm 76, mind.intent 68, recall 56, history_summary 33 | 69 |
+| S8 | 03:54:34–04:13:26 | 79 | 31 | **0.66** (63/9,594) | 5.50 s | 48 | 23 | 3 | n/d | recall.write 117, mind.intent 44, warm 36, recall 29, history_summary 27 | 53 |
+
+"Replies with a Pi row" is how many of the session's replies produced a
+`ws-speak summary` line on the robot; a reply whose TTS was cancelled writes
+none, which is most of the gap between the two columns. The
+underrun, chunk and behind columns are over the joined replies only. `behind` is
+the robot's own accounting of how far the arriving audio ran behind real-time
+playback, as a percentage of that reply's own wall.
+
+### The window the planning session named: 02:59:00–03:05:00Z
+
+* 21 of Ryan's turns; 15 reached a `ws-speak summary`; 15 FINAL, 6 ABORTED.
+* **23 underruns over 3,608 chunks = 0.64 per 100 chunks.** First audio p50
+  2.86 s, p90 7.64 s. Behind p50 29.2 %, max 73.9 %.
+* **External Tier A chat hits: 0. External Tier B chat hits: 0. External Tier A
+  `/tokenize`: 0.** The nearest external Tier A chat request on either side is
+  02:54:16Z (before) and 03:55:47Z (after). No `bench/08/live` run, no `make
+  test`, no `bench/14/partF6` cancel probe and no task 16 build falls in it.
+* External TTS: **n/d**, for the reason above.
+* Overlapping it: the Part E frame pulls `link-5fps` 03:00:31–03:01:30Z,
+  `link-10fps` 03:01:36–03:02:36Z, `link-15fps` 03:02:42–03:03:42Z and
+  `wifi-10fps` 03:03:56–03:04:56Z. Those hit the Pi's debug API over the head
+  link; they touch no engine.
+* Brain's own ambient calls straddling a reply's audio: `warm` 18 (tier a,
+  priority 0, p50 3,500 ms, max 5,281 ms), `mind.intent` 7 (tier b, priority 1,
+  p50 2,172 ms), `history_summary` 1 (tier a, priority 1, aborted for voice
+  after 268 ms), `recall.write` 34 and `recall` 8 on the embed tier.
+* The brain restarted at 02:54:45Z, 4½ minutes before the window opened, and
+  not inside it.
+
+### Every non-brain engine request during a spoken session
+
+All 101 external Tier A/B chat requests today fall in 18 Tier A and 13 Tier B
+bursts, and **every burst but one is a `bench/08/live` run within 90 s**
+(`bench/18/audit/61-httpx-attribution.txt` prints the pairing). Two kinds of
+live test wrote those directories:
+
+* `tests/contract/test_model_gateway.py::test_live_smoke` — one 20-token
+  streamed completion on Tier A and one on Tier B;
+* `tests/rules/test_context.py::test_live_*` — Tier A `/tokenize` in bulk
+  (~76 POSTs a run), and the prelude-cache case also one chat completion.
+
+In a spoken session's window:
+
+| session | external hits | attributed to |
+|---|---|---|
+| S1–S5 | none | — |
+| S6 | Tier A 15, Tier B 11 | 13 `bench/08/live` runs: 02:14:34, 02:14:59, 02:15:24, 02:19:39, 02:20:12, 02:20:33, 02:23:15, 02:23:41, 02:24:19, 02:29:06, 02:49:50, 02:52:09Z (`test_live_smoke`) and 02:23:41Z (`test_context`) |
+| S7 | **none** | — |
+| S8 | Tier A 23, Tier B 3 | 5 `bench/08/live` runs, all `tests/rules/test_context.py::test_live_*`: 03:55:36, 03:57:13, 04:04:53, 04:12:07, 04:12:50Z; plus the `bench/18/partA` pytest run that wrote `pytest.txt` at 04:09–04:10Z |
+
+The one external Tier A chat request that is **not** a `bench/08/live` run is a
+single line bracketed **02:05:26–02:05:36Z**, inside the `bench/14/partF6`
+cancel-probe window (02:02–02:06Z). It falls 33 s after S5's last audio, so it
+is in no session's window.
+
+`/tokenize` is not decode work, but for completeness the external `/tokenize`
+bursts in a spoken session are S6 02:23:36–02:23:56Z (76) and 02:53:56–02:54:16Z
+(76), and S8 03:55:27–03:55:57Z (76), 03:57:07–03:57:27Z (76), 04:04:47–04:05:07Z
+(76) and 04:12:07 onward (228). **None in S7 and none in 02:59–03:05Z.**
+
+Other activity in a session's window, from the same logs:
+
+* **Brain restarts** (`journalctl --user -u brain.service`): 00:05:20, 00:09:59,
+  00:18:17, 00:36:17, 01:55:49, 02:38:08, 02:54:45Z. Two fall inside a session —
+  01:55:49Z in S5 and 02:38:08Z in S6. (The brief named only 02:38 and 02:54;
+  there were seven.)
+* **Task 16 depthai/colcon build**, 00:29:39–00:43Z, overlapping S1 and S2.
+  **CPU and docker only** — it issues no request to any engine, and no external
+  engine line falls in its window.
+* **Part E frame pulls**, 03:00:31–03:04:56Z and 03:16:28–03:19:28Z, both inside
+  S7. They hit the Pi's debug API over the head link, not an engine.
+* **`bench/18/` itself**: the brief said it claims no engine traffic. Verified —
+  `bench/18/partE/live_check.py` has never been run (no `00-live-check.txt`, and
+  no run on its `fold-probe` session exists in the store), and `partA`/`partC`
+  are pytest runs whose live-marked cases are the `bench/08/live` writers already
+  counted.
+
+### The brain's own ambient calls during speech
+
+The brain's `yield` machinery is visible in `brain.log` and it is working. Over
+the day it held ambient jobs 574 times on a turn's first token and 69 times on
+`audio.start`, and aborted an in-flight ambient Tier A call for a voice turn 70
+times — 70 `history_summary` and 2 `appraiser` calls ended `aborted_for_voice`,
+matching the 72 `AmbientAborted` rows in the ledger exactly.
+
+What still straddles a reply's audio window is in the session table above. The
+shape is the same in every session: a `warm` call on **tier a at priority 0** —
+the same priority as the turn itself, and *not* subject to the ambient abort —
+straddles roughly half the replies, at p50 3.5–4.7 s and up to 12.4 s; a
+`mind.intent` call on tier b at priority 1 straddles a third of them at p50
+~2.2 s; and `history_summary` on tier a at priority 1 straddles 18–33 replies a
+session, of which most are aborted for voice (S7: 31 of 33; S8: 25 of 27; S6: 12
+of 26; S5: 0 of 18).
+
+### What the underrun rate does and does not track
+
+Same turns, split by what overlapped the reply's audio window
+(`bench/18/audit/51-contrast.txt`):
+
+| session | subset | replies with a Pi row | underruns / 100 chunks |
+|---|---|---|---|
+| S6 | audio overlapped an external Tier A/B hit | 11 | 0.48 |
+| S6 | no external hit at the time | 37 | 0.49 |
+| S7 | audio overlapped an external Tier A/B hit | 0 | — |
+| S7 | overlapped a Part E frame pull | 11 | 0.72 |
+| S7 | no Part E pull at the time | 64 | 0.46 |
+| S8 | audio overlapped an external Tier A/B hit | 5 | 0.86 |
+| S8 | no external hit at the time | 26 | 0.60 |
+
+The ambient-straddle split is **not** reported here as a contrast: replies with
+no ambient call at the time are overwhelmingly the short, cancelled ones that
+carry no Pi row at all (2, 6, 11 and 7 rows against 34, 42, 64 and 24), so the
+two subsets are not comparable populations.
+
+### One line per session, on what the logs support
+
+| session | judgment |
+|---|---|
+| S1 | Nothing found. One turn, no external engine request in the window; the task 16 build was running but is CPU/docker only. |
+| S2 | Nothing found. Two turns, no external engine request; the task 16 build overlaps and touches no engine. |
+| S3 | Nothing found. No external engine request in the window. |
+| S4 | Nothing found. No external engine request; the only Tier A overlaps are the brain's own `warm` and one aborted `appraiser`. |
+| S5 | Nothing found in the window: zero external hits, and the `partF6` cancel probe's one Tier A request lands 33 s after the last audio. A brain restart at 01:55:49Z sits inside the session. |
+| S6 | External test traffic present and measurable — 13 `bench/08/live` runs put 15 Tier A and 11 Tier B completions in the window — but the replies whose audio overlapped one underran at 0.48 per 100 chunks against 0.49 for the rest, so the logs do not support it as the cause. A brain restart at 02:38:08Z sits inside the session. |
+| **S7** | **Nothing found on the engines. Zero external Tier A, Tier B and `/tokenize` requests across the whole 46 min, including the 02:59–03:05Z window; the only overlaps are the brain's own ambient Tier A calls (76 `warm`, 33 `history_summary`, 31 of them aborted for voice) and the Part E frame pulls, which touch no engine. Underrun rate 0.49 per 100 chunks — the same as S6, which had external traffic.** |
+| S8 | External test traffic present — 5 `bench/08/live` `test_context` runs (23 Tier A, 3 Tier B) and a pytest run at 04:09–04:10Z. The 5 replies whose audio overlapped one underran at 0.86 per 100 against 0.60 for the other 26; on 5 replies that is not separable from noise. |
+
+Across all eight sessions the underrun rate sits between **0.30 and 0.90 per 100
+chunks** with no relation to external engine traffic: the two sessions with the
+most external hits (S6, S8) bracket the two with none (S5, S7). What does move
+with Ryan's complaint, in the logs and without any troubleshooting attached, is
+that **287 replies today had their TTS cancelled** (`yield: ambient jobs resumed
+after N s (tts_cancel)`) — 67 in S5, 89 in S6, 69 in S7, 53 in S8 — that **292 of his 509
+turns ended `ABORTED`** against 214 `FINAL` and 3 `SILENT`, and that the `behind` figure
+sits at 48–58 % of the reply's own wall in every session, including the ones with
+no external traffic at all. Whether that is barge-in, echo, the TTS engine's own
+RTF or something else is not something these logs settle, and this audit does not
+try to.
+
+### What could not be attributed
+
+* **The TTS engine, entirely.** No timestamp on any line and one client address
+  for every caller. The 138-request excess over the brain's own count across the
+  container's 19.5 h uptime is real but cannot be placed in time or assigned to a
+  caller; cancelled synths are an equally good explanation and the logs cannot
+  separate them.
+* **`GET /metrics` and `GET /health` on Tier A/B.** 5,475 Tier A `/metrics`
+  scrapes and 82 Tier A `/health` probes today. The brain logs only 7 `/metrics` GETs, so almost all of
+  them come from something else, but they carry no identity and are not decode
+  work; they are reported per session in `bench/18/audit/31-sessions.txt` as
+  "not separable" rather than as external hits.
+* **18 user turns** on session `reachy` that are neither a harness run id nor
+  within 500 ms of one of Ryan's mic rows (00:18:49, 00:20:47, 00:41:10,
+  02:03:36, 02:04:10, 02:04:37, 02:05:14, 02:05:53, 02:13:09, 02:15:42, 02:15:51,
+  02:18:02, 02:18:12, 02:39:43, 02:40:37, 02:40:48, 02:42:21, 02:42:37Z). Their
+  text is the harness corpus ("Seeing that I am so fine", "The proof was in three
+  long slips") and they all sit inside a harness window, so they are most likely
+  the robot's mic overhearing harness playback — but the mic row that would prove
+  it is not there, so they are left out of every session count above.
+* **Which `bench/08/live` run wrote which access line** when two runs fall in one
+  10 s bracket. The bursts are attributed; individual lines inside a burst are
+  not.
+
+### Files
+
+| file | what |
+|---|---|
+| `bench/18/audit/00-queries.md` | every source, every query and command, and the secret check |
+| `bench/18/audit/01-turn-classification.json` | Ryan / harness / unattributed split of today's user turns |
+| `bench/18/audit/10-engine_access.py` | the ledger-based attribution, tried and discarded |
+| `bench/18/audit/20-pi-journal-masked.sha256` | sha256 and path of the archived Pi capture |
+| `bench/18/audit/21-pi-ws-speak-summaries.txt` | the 255 `ws-speak summary` lines extracted from it |
+| `bench/18/audit/30-sessions.py`, `31-sessions.txt`, `32-session-summary.json` | the extraction and the full per-session report |
+| `bench/18/audit/40-window-0259-0305.py`, `41-window-and-tables.txt` | the 02:59–03:05Z window and the session table |
+| `bench/18/audit/50-contrast.py`, `51-contrast.txt` | underruns split by what overlapped the reply |
+| `bench/18/audit/60-httpx_attrib.py`, `61-httpx-attribution.txt`, `62-external-hits.json` | the attribution, its validation, and every external hit |
+| `bench/18/audit/70-turn-table.py`, `71-turns.tsv` | the joined per-turn rows behind every number above |
+| `~/bench-archive/18/20260907-pi-journal-masked.txt` | the raw masked Pi journal, 19.9 MB, out of `bench/` under the 5 MB rule |
+
 ## Acceptance
 
 | criterion | state |
