@@ -1,0 +1,17 @@
+# task 22 Part D, gx10-1 half, step 1: keys into brain.env, pull, restart  2026-09-07T19:54:54Z
+speech-box.env mode 600 owner ryan size 960
+key lines found in speech-box.env: ['BRAIN_TIER_B_KEY', 'BRAIN_VOICE_STT_KEY', 'BRAIN_VOICE_TTS_KEY'] | all three present: True
+brain.env: added ['BRAIN_TIER_B_KEY', 'BRAIN_VOICE_TTS_KEY', 'BRAIN_VOICE_STT_KEY'] replaced [] | now carries: ['BRAIN_TIER_B_KEY', 'BRAIN_VOICE_TTS_KEY', 'BRAIN_VOICE_STT_KEY']
+brain.env mode 600 owner ryan lines 5850 bytes
+3
+$ git pull --ff-only
+720b288 Task 23 brief: the mind's console views for the Phase 3 gate, and the drain gate
+import ok
+$ systemctl --user restart brain.service 19:54:56Z
+health after 2x2s: ok 19:54:58Z
+MainPID=3629002
+ActiveEnterTimestamp=Mon 2026-09-07 19:54:56 UTC
+robot sockets: 2
+99611:wait-engine: tts healthy at http://10.0.0.46:8013/health (probe 1)
+99612:wait-engine: stt healthy at http://10.0.0.46:18801/health (probe 1)
+health ok schema 10
