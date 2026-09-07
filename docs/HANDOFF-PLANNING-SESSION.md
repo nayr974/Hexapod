@@ -55,6 +55,27 @@ package against them (faces, tracker, persons, room model, gaze, in the
 map frame), which is the Phase 4 gate's own wording. Ryan's word on
 starting Phase 4 is pending.
 
+The 200G cable arrived and went in at 23:20Z on 2026-09-07: on gx10-2
+four ConnectX-7 functions enumerated and both virtual NICs linked at
+200 Gb/s (bench/17/pair/, 484787d); gx10-1's probe and netplan follow.
+Addressing convention: renderer networkd, first NIC 192.168.200.x/30,
+second 192.168.201.x/30, gx10-1 is .1 and gx10-2 is .2, MTU 9000, no
+gateway on the fabric, optional true; Ryan applies each box's file with
+sudo (`/etc/netplan/95-hexapod-pair.yaml`, `netplan try` then `apply`).
+Ryan also put wired internet on gx10-2 and wants gx10-1 to reach the
+internet through it over the fabric; his constraints: **Wi-Fi remains
+the secondary internet link on both boxes, and the wired link is
+temporary because the robot will be mobile.** So gx10-2 masquerades the
+fabric subnets out of whatever carries its default route (wired now,
+Wi-Fi later), forwards fabric to non-fabric only, and gx10-1's default
+route goes via 192.168.200.2 at a metric below its Wi-Fi's, Wi-Fi kept
+for inbound and as fallback. Files: bench/17/pair/forwarding-gx10-2.md,
+bench/19/pair/netplan-gx10-1.yaml and routing-gx10-1.md. Next window
+after the addresses exist: the speech engines' bind moves to
+192.168.200.2 and the brain's three URLs with it, taking the speech hop
+off Wi-Fi; then the pair bench, which stops those engines for its
+duration.
+
 - The robot runs on the two-box path (decision 19): Tier A and the brain
   on gx10-1, STT, TTS and Tier B on gx10-2 at 10.0.0.46 over Wi-Fi at
   both ends. `make speech-local` on gx10-1 flips back. A reboot of gx10-2
