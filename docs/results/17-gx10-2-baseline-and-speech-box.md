@@ -751,3 +751,170 @@ pciehp slots and are handled by runtime PM, exactly as on `gx10-1`.
 **The event that brings the port back is the cable Ryan has ordered — a 0.5 m
 200G QSFP56 passive DAC.** When it is attached, re-run `lspci -nn -d 15b3:` and
 `ip link` and the four functions and their netdevs should reappear.
+
+## Part D.2: the DeepSeek V4 Flash pair, prepared and not run
+
+Raw: `bench/17/partD/`. Launch plan: `docs/tasks/drafts/pair-launch-plan.md`.
+**Nothing was launched.** Without the QSFP cable there is no second rank, and the
+recipe wants the whole box — see the memory finding below, which is the
+substantive result of this part.
+
+Recipe repo: `tonyd2wild/DeepSeek-v4-Flash-Vision-Exp-DSpark-1M-NVFP4-KV-2x-DGX-Spark`,
+cloned to `/home/ryan/build/pair-recipe/tonyd2wild` at
+`d841fdbc519e9543c7697617311d023e06905afa`, over Wi-Fi.
+
+### The checkpoint the prep script names is the wrong one
+
+`prepare-dspark-model-cache.sh` defaults to
+`DSPARK_MODEL=deepseek-ai/DeepSeek-V4-Flash-DSpark`. That is the **preview**
+checkpoint. `DEFAULT-CONFIG.md`'s 2026-07-31 note supersedes it in as many words —
+*"The command blocks below still point at the preview checkpoint … This repo now
+targets `DeepSeek-V4-Flash-0731`"* — and `README.md`, `docs/PORTABILITY.md` and
+`DSPARK-SHARED-EXPERT-FIX.md` all quote their numbers against 0731.
+
+| repo | files | bytes | |
+|---|---|---|---|
+| `deepseek-ai/DeepSeek-V4-Flash-DSpark` | 74 | 166,898,666,055 (155.44 GiB) | preview — the script's default |
+| `deepseek-ai/DeepSeek-V4-Flash-0731` | 74 | 166,898,661,074 (155.44 GiB) | **official — used here** |
+| `deepseek-ai/DeepSeek-V4-Flash-Vision-Exp` | 84 | 167,831,848,791 (156.31 GiB) | the vision lane |
+
+The two text checkpoints differ by **4,981 bytes in total size**, so following the
+script's default and checking the result on disk would not reveal the mistake.
+This task did follow the default, got about 9.7 GiB in, read the superseding note,
+stopped the download, deleted the partial snapshot, and restarted on 0731.
+
+`DESIGN-SUMMARY.md` 6.3's "~167 GB" matches 0731's 166.9 GB, so **6.3's figure is
+the whole checkpoint, not the per-box share.**
+
+### Downloaded and verified
+
+```
+repo      : deepseek-ai/DeepSeek-V4-Flash-0731 @ 7872f01b1d1fe23eabc4c98b48bffcef5a386062
+files     : 74
+LFS sha256 verified : 48 ok, 0 bad
+non-LFS size checked: 26 ok, 0 bad
+missing   : 0
+bytes     : 166898661074 (155.44 GiB) in 178.3 s = 0.94 GB/s
+```
+
+Download: **30.9 min at 90.1 MB/s over Wi-Fi `wlP9s9`** (01:06:06 to 01:36:58
+local). Disk went from 765 GB free to 609 GB free; **575 GB free** after the image
+pull as well, so the 100 GB floor the planning session set was never in question.
+
+**The first verification pass was a false pass and is recorded as one.** It
+printed `0 ok, 0 bad` and exited 0 because the script read `lfs.oid`, while the
+Hub's revision endpoint publishes the same value as `lfs.sha256`. Every file fell
+through to a size-only check. Nothing was verified and the run looked clean. The
+script now accepts either field **and fails loudly if a `.safetensors` shard
+carries no published hash at all**, so the same silent fall-through cannot happen
+again. `bench/17/partD/verify_checkpoint.py`.
+
+### The images: two lanes, two images
+
+| lane | image | state |
+|---|---|---|
+| vision launcher | `ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b` | **pulled**, digest `sha256:c2560d5a…15440`, arm64/linux, 13,226,812,244 B, 382 s |
+| 0731 text | `ghcr.io/bjk110/vllm-spark@sha256:d8492e76…f027be` | **not pulled**; manifest confirmed reachable anonymously, 23 layers, 12.32 GiB compressed |
+
+The digest was recorded from the registry **before** pulling and matches what
+landed, so the pull is verified against a value taken independently of it.
+
+**`build-dspark-vllm-runtime.sh` cannot build the image from nothing.** It builds
+four stages, but the first is `FROM ${DSPARK_BASE_IMAGE:-vllm-dspark-runtime:mia-raf-pr1}`,
+which the script never builds and the repo does not ship. Building locally is
+therefore not a fallback; the GHCR images are the only route, and both are
+anonymously pullable. Note also that the launcher's `IMAGE` tag
+(`…-nvfp4-probe-c-keys-concurrency-p2b`) is not the tag the build script produces
+(`dspark-nvfp4-stage-c`) — the two have drifted.
+
+### Patch files, hashed
+
+`CURRENT.md` publishes sha256 for its two launchers and **both match** what was
+cloned: `ds4-vision-tp2.sh` `310e74b5a459f3ca…`, `ds4-vision-tp4.sh`
+`3ace8ad8172c5a9c…`. The seven files under `patches/` and the two overlay sources
+the launcher bind-mounts are hashed in `bench/17/partD/recipe-pull.txt`.
+
+### Memory: the pair and the speech box are mutually exclusive on this box
+
+**This is the result that matters, and it is measured, not inferred.**
+
+The 0731 lane asks for `gpu_memory_utilization: 0.78`. On a GB10 that fraction is
+of total memory and total memory is host memory: 0.78 × 121.6 GiB = **94.85 GiB**.
+
+With the three speech engines up, Part B measured **26.25 GiB in use** and about
+**95.4 GiB free**. A 94.85 GiB ask against 95.4 GiB free is a margin of roughly
+half a gigabyte, and vLLM checks the fraction against free memory at startup and
+refuses outright — task 01's failure 2 is the precedent, where 0.92 (111.9 GiB)
+was refused against 111.55 GiB free, a shortfall of a third of a gigabyte.
+
+Nor is 0.78 trimmable: `sparkrun`'s own comment records that **0.80 boots, passes
+smoke tests, and then dies under traffic** (upstream issue #8), because DSpark
+allocates its buffers on the first real request rather than at boot.
+
+So **`gx10-2` cannot serve task 19's speech role and hold a pair rank at the same
+time.** With the engines stopped the arithmetic is comfortable — about 121.2 GiB
+free against 94.85 GiB wanted. Weights alone are ≈77.7 GiB per rank at TP=2,
+leaving ≈17 GiB per box for KV, activations and the drafter inside the budget.
+Which of the two uses `gx10-2` serves is a scheduling decision for the planning
+session, not a technical one.
+
+### The launch plan
+
+`docs/tasks/drafts/pair-launch-plan.md` covers the lane choice, the preconditions
+in the order they bind, rank roles with **start order rank 1 then rank 0**, the
+serve flags, and the NCCL configuration. Two things in it are worth surfacing here:
+
+- **The GB10 QSFP port is two virtual NICs, not one.** With one configured the
+  recipe measured ~98 Gb/s; with both listed and `NCCL_IB_MERGE_NICS=1`,
+  **161 Gb/s**. Both need IPs on separate subnets, persisted via a netplan
+  drop-in — `nmcli` profiles live in `/run` and evaporate on reboot on DGX OS.
+- **The launcher contradicts the recipe's own later field report in two places.**
+  The launcher sets `NCCL_IB_GID_INDEX=3` where the dual-HCA note says leave it
+  unset (indexes drift, and a pinned one hangs the TP handshake silently), and
+  sets `NCCL_IB_MERGE_NICS=0` where the note says 1. The plan resolves both in
+  favour of the note, which is the later evidence.
+- **The first boot after any NCCL topology change re-runs JIT tuning, ~36 min.**
+  A 20-minute watchdog will "confirm" a hang that is not one.
+
+## Part D.3: GLM-5.3-Flash, scoped only
+
+Raw: `bench/17/partD/glm-scoping.txt`. **No weights were downloaded** — the API
+metadata and `config.json` only, as the brief requires.
+
+| | `Intel/GLM-5.3-Flash-W4A16-AutoRound` |
+|---|---|
+| revision | `5eee1846f0321058ed73745f9aa16f2aaf0fc0a0` |
+| gated / private | no / no |
+| files | 48, of which **36 safetensors shards** |
+| **weights** | **181,472,931,028 B = 169.01 GiB** (everything else in the repo is 0.03 GiB) |
+| architecture | `Glm5NextForConditionalGeneration`, `model_type: glm5_next` |
+| quantization | `auto-round`, **4 bits**, `group_size 128`, symmetric, int |
+| modality | tagged `image-text-to-text` as well as `text-generation` |
+
+**`DESIGN-SUMMARY.md` 6.3 records "82 GiB of weights" for this model; the repo is
+169.01 GiB.** There is no second format inflating that — the safetensors are
+169.01 GiB and everything else is 0.03 GiB. Since 169.01 / 2 = 84.5 GiB, close to
+the 82 GiB quoted, the likely explanation is that 6.3's figure is the **per-box
+share at TP=2** taken from the forum post, stated without the "per box"
+qualification. Recorded as an ambiguity for the planning session to resolve
+rather than as an error, because the two readings differ by 2x.
+
+### What differs from the DeepSeek plan
+
+| | DeepSeek V4 Flash 0731 | GLM-5.3-Flash W4A16 |
+|---|---|---|
+| checkpoint on disk | 155.44 GiB | **169.01 GiB** (13.6 GiB larger) |
+| quantization | FP8 with `nvfp4_ds_mla` KV | 4-bit AutoRound (W4A16), group 128 |
+| per-rank weights at TP=2 | ≈77.7 GiB | ≈84.5 GiB |
+| image | pinned by digest in `sparkrun/` | **none identified** — 6.3 cites "a vLLM development build" with no digest, tag or repo |
+| speculative decoding | DSpark, k=5, fixed by the drafter | DFlash2 drafter per 6.3 |
+| context | 1,048,576 | 524,288 per 6.3 |
+| status here | image pulled, checkpoint downloaded and hash-verified, plan written | scoped from metadata only |
+
+**The gap that blocks GLM is the image.** The DeepSeek lane has a digest-pinned,
+anonymously pullable container; 6.3 describes GLM's runtime only as "a vLLM
+development build with FP8 KV and the DFlash2 drafter", which is not something
+that can be pulled or hash-verified. Until that is identified, GLM cannot be
+prepared the way Part D.2 prepared DeepSeek, and the ≈84.5 GiB per rank sits
+inside the same either/or with the speech engines that section 3 of the launch
+plan describes.

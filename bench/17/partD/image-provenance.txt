@@ -1,0 +1,59 @@
+
+===== the runtime image: where does it come from? =====
+launcher IMAGE tag       : vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b
+build script produces    : ${DSPARK_VLLM_IMAGE:-vllm-dspark-runtime:dspark-nvfp4-stage-c}
+build script starts FROM : ${DSPARK_BASE_IMAGE:-vllm-dspark-runtime:mia-raf-pr1}  <-- NOT built by the script
+
+--- is a GHCR image published and anonymously pullable? (query only, no pull) ---
+-- ghcr.io/tonyd2wild/vllm-dspark-runtime --
+   tags list: http 200
+{"name":"tonyd2wild/vllm-dspark-runtime","tags":["v2026.09.02","latest","mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b"]}
+
+-- ghcr.io/miaai-lab/vllm-dspark-runtime --
+   no anonymous token
+
+--- does the base image exist on this box? ---
+WARNING: This output is designed for human readability. For machine-readable output, please use --format.
+   no vllm-dspark-runtime image present on gx10-2
+
+--- manifest digest for the exact tag the launcher names (query only) ---
+tag        : mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b
+docker-content-digest: sha256:c2560d5a7a5f66209689e1de33feef292e1349f6b51e411b6f2bc96414e15440
+mediaType  : application/vnd.oci.image.manifest.v1+json
+layers     : 46  compressed total: 13226767237 B (12.32 GiB)
+config     : sha256:349dd1c5fd24c5c127df94f3fa2331600ba1001a70a820614ec88332b455a162
+
+===== runtime image pull =====
+# the launcher names the bare tag vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b
+# GHCR publishes that exact tag anonymously; expected manifest digest
+# sha256:c2560d5a7a5f66209689e1de33feef292e1349f6b51e411b6f2bc96414e15440
+2026-09-07T01:37:26-07:00
+
+===== runtime image pull (attempt 2) =====
+# attempt 1 was killed for low memory: the 155 GiB checkpoint download had left
+# 76 GiB in page cache and MemFree at 6.7 GiB. deploy/drop-pagecache.py -- task 04's
+# instrument -- fadvised 192.6 GiB of file and took MemFree 6.7 -> 73.5 GiB.
+# That is task 04/07's finding reproducing on gx10-2.
+2026-09-07T01:40:51-07:00
+Digest: sha256:c2560d5a7a5f66209689e1de33feef292e1349f6b51e411b6f2bc96414e15440
+Status: Downloaded newer image for ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b
+ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b
+2026-09-07T01:47:13-07:00
+wall: 382 s
+--- what landed ---
+id:     sha256:c2560d5a7a5f66209689e1de33feef292e1349f6b51e411b6f2bc96414e15440
+arch:   arm64/linux
+size:   13226812244
+digest: ghcr.io/tonyd2wild/vllm-dspark-runtime@sha256:c2560d5a7a5f66209689e1de33feef292e1349f6b51e411b6f2bc96414e15440
+
+retagged to the bare name the launcher expects
+
+===== two lanes, two images =====
+vision launcher lane : vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b
+                       ghcr.io/tonyd2wild/... digest sha256:c2560d5a...15440  PULLED, arm64
+0731 text lane       : ghcr.io/bjk110/vllm-spark@sha256:d8492e7677cf1b9aaa3344e0e6865efc468454013eee5ebabac85be90af027be
+                       (sparkrun/deepseek-v4-flash-0731-dspark-nvfp4-1m-vllm.yaml, pinned BY DIGEST)
+
+--- is the 0731 lane's image anonymously reachable? (query only) ---
+manifest by digest: http 200
+  layers 23  compressed 12.32 GiB

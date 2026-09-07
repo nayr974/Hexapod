@@ -1,0 +1,51 @@
+# Task 17 Part D.3: GLM-5.3-Flash, scoped only. NO weights downloaded.
+# host: gx10-2  2026-09-07T01:51:58-07:00
+
+=== Intel/GLM-5.3-Flash-W4A16-AutoRound ===
+api http 200
+id       : Intel/GLM-5.3-Flash-W4A16-AutoRound
+sha      : 5eee1846f0321058ed73745f9aa16f2aaf0fc0a0
+gated    : False  private: False
+files    : 48  safetensors shards: 36
+weights  : 181505393058 B = 169.04 GiB
+pipeline : text-generation  tags: transformers,safetensors,glm5_next,image-text-to-text,text-generation,conversational,en,zh
+--- config.json only (the brief allows config files, not weights) ---
+config http 200
+  architectures              ['Glm5NextForConditionalGeneration']
+  model_type                 glm5_next
+  quantization_config:
+    quant_method             auto-round
+    bits                     4
+    group_size               128
+    sym                      True
+    data_type                int
+
+--- breakdown: is 169 GiB really the weights? ---
+safetensors shards : 36, 181472931028 B = 169.01 GiB
+everything else    : 12 files, 32462030 B = 0.03 GiB
+
+largest non-safetensors files:
+     20217442 B  tokenizer.json
+     11977896 B  model.safetensors.index.json
+        87426 B  config.json.autoround.bak
+        87231 B  config.json
+        74356 B  quantization_config.json
+
+--- DESIGN-SUMMARY 6.3 says: ---
+291:18B active per the companion thread), as `Intel/GLM-5.3-Flash-W4A16-AutoRound`
+292:(4-bit GPTQ, 82 GiB of weights) on two Sparks at TP=2 under a vLLM
+740:- GLM-5.3-Flash W4A16 on two Sparks: https://forums.developer.nvidia.com/t/intel-glm-5-3-flash-w4a16-autoround/382041/5
+
+--- reading of the size discrepancy ---
+DESIGN-SUMMARY 6.3 records GLM-5.3-Flash W4A16 as "82 GiB of weights".
+The repo's safetensors total is 169.01 GiB (36 shards); everything else in the
+repo is 0.03 GiB, so 169.01 GiB IS the weights and there is no second format
+inflating the figure.
+
+169.01 / 2 = 84.5 GiB, which is close to the 82 GiB 6.3 quotes. The most likely
+reading is that 6.3's figure is the PER-BOX share at TP=2, taken from the forum
+post, but 6.3 states it as "82 GiB of weights" without saying per box. Recorded
+as an ambiguity in 6.3 for the planning session to clarify rather than as an
+error, because the alternative reading changes the memory budget by 2x.
+
+Nothing beyond config.json and the API metadata was downloaded, per the brief.

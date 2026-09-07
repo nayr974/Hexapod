@@ -61,3 +61,27 @@ reader does not repeat them: Tier B needs
 `chat_template_kwargs: {"enable_thinking": false}` or a short budget is spent
 entirely on reasoning and `content` returns null; and the engines are on
 `10.0.0.46`, not loopback, so loopback-hardcoded instruments do not see them.
+
+## `bench/17/partD/` — task 17 Part D
+
+| File | What it is |
+|---|---|
+| `recipe-pull.txt` | the recipe repo cloned at `d841fdbc…`, its contents, launcher hashes checked against `CURRENT.md`'s own published record, and sha256 for the seven patch files and two overlay sources |
+| `checkpoint-plan.txt` | which checkpoint and why (the prep script's default is the superseded preview), the 0731 download, and the hash verification |
+| `verify_checkpoint.py` | verifies each file against the Hub's published `lfs.sha256`, dropping each file's page cache as it goes |
+| `image-provenance.txt` | where the runtime image comes from, the GHCR digest recorded before the pull, the pull itself, and the second lane's digest-pinned image |
+| `glm-scoping.txt` | Part D.3: GLM-5.3-Flash from API metadata and `config.json` only |
+
+Three things in here are failures kept on purpose:
+
+- The **wrong checkpoint** was started first, following `prepare-dspark-model-cache.sh`'s
+  default, which `DEFAULT-CONFIG.md` supersedes. ~9.7 GiB in, stopped, partial deleted,
+  restarted on 0731. The two differ by 4,981 bytes in total size, so disk size would not
+  have caught it.
+- The **first hash verification was a false pass** — `0 ok, 0 bad`, exit 0 — because the
+  script read `lfs.oid` where this endpoint publishes `lfs.sha256`. It now fails loudly
+  rather than falling through to a size-only check.
+- The **image pull and the hashing were each killed once for low memory.** The 155 GiB
+  download left 76 GiB in page cache and MemFree at 6.7 GiB; `deploy/drop-pagecache.py`
+  recovered it to 73.5 GiB. That is task 04's finding reproducing on this box, and it is
+  why the verifier now fadvises each file as it finishes it.

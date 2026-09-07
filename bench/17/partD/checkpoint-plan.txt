@@ -1,0 +1,89 @@
+
+===== model checkpoint: size and gating, BEFORE any download =====
+--- deepseek-ai/DeepSeek-V4-Flash-DSpark ---
+http 200
+id           : deepseek-ai/DeepSeek-V4-Flash-DSpark
+gated        : False
+private      : False
+sha          : 62af8fffb2f7030cac4de2f0169f5b8d1101b646
+files        : 74  safetensors shards: 48
+total bytes  : 166898666055  (155.44 GiB)
+
+--- disk before ---
+/dev/nvme0n1p2  917G  106G  765G  13% /
+avail bytes: 820374876160
+
+===== WHICH CHECKPOINT: the prep script's default is superseded =====
+prepare-dspark-model-cache.sh defaults to DSPARK_MODEL=deepseek-ai/DeepSeek-V4-Flash-DSpark.
+That is the PREVIEW checkpoint. DEFAULT-CONFIG.md's 2026-07-31 superseding note
+says so directly -- "The command blocks below still point at the preview
+checkpoint ... This repo now targets DeepSeek-V4-Flash-0731; substitute your 0731
+weights path" -- and README.md, docs/PORTABILITY.md and DSPARK-SHARED-EXPERT-FIX.md
+all quote their numbers against 0731.
+
+Both exist and are ungated, and they are near-identical in size:
+  deepseek-ai/DeepSeek-V4-Flash-DSpark  74 files  166,898,666,055 B  155.44 GiB  (preview)
+  deepseek-ai/DeepSeek-V4-Flash-0731    74 files  166,898,661,074 B  155.44 GiB  (official)
+  deepseek-ai/DeepSeek-V4-Flash-Vision-Exp  84 files  167,831,848,791 B  156.31 GiB  (vision lane)
+
+This task downloads 0731. About 9.7 GiB of the preview checkpoint had been fetched
+before the superseding note was read; that download was stopped and the partial
+snapshot deleted (it was created by this task and by nothing else).
+
+DESIGN-SUMMARY 6.3 quotes "~167 GB" for V4 Flash at FP8 on two GB10s. 0731 is
+166,898,661,074 B = 166.9 GB, so 6.3's figure is the whole checkpoint, not the
+per-box share.
+
+===== checkpoint download: deepseek-ai/DeepSeek-V4-Flash-0731 =====
+# revision 7872f01b1d1fe23eabc4c98b48bffcef5a386062
+# interface: Wi-Fi wlP9s9 10.0.0.46 (enP7s7 has no carrier)
+# disk avail before: 820373098496 B
+2026-09-07T01:06:06-07:00
+hf exit=0
+2026-09-07T01:36:58-07:00
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+path=/home/ryan/.cache/huggingface/hub/models--deepseek-ai--DeepSeek-V4-Flash-0731/snapshots/7872f01b1d1fe23eabc4c98b48bffcef5a386062
+wall: 1852.6 s (30.9 min)   disk delta: 166904217600 B (155.44 GiB)   rate: 90.1 MB/s
+# disk avail after: 653468880896 B
+/dev/nvme0n1p2  917G  262G  609G  31% /
+
+===== checkpoint hash verification =====
+2026-09-07T01:47:25-07:00
+repo      : deepseek-ai/DeepSeek-V4-Flash-0731 @ 7872f01b1d1fe23eabc4c98b48bffcef5a386062
+snapshot  : /home/ryan/.cache/huggingface/hub/models--deepseek-ai--DeepSeek-V4-Flash-0731/snapshots/7872f01b1d1fe23eabc4c98b48bffcef5a386062
+files     : 74
+LFS sha256 verified : 0 ok, 0 bad
+non-LFS size checked: 74 ok, 0 bad
+missing   : 0
+bytes     : 166898661074 (155.44 GiB) in 0.0 s = 232720.65 GB/s
+verify exit=0
+2026-09-07T01:47:25-07:00
+--- drop the page cache the hashing just filled ---
+fadvise DONTNEED on 58 files, 191.2 GiB of file
+MemFree  42.8 -> 42.8 GiB
+Cached   38.4 -> 38.4 GiB
+               total        used        free      shared  buff/cache   available
+Mem:             121          39          42           0          40          81
+
+===== checkpoint hash verification (attempt 2: read lfs.sha256, not lfs.oid) =====
+# attempt 1 reported '0 ok, 0 bad' and exited 0: the script looked for lfs.oid,
+# which this endpoint does not use, so every file fell through to a size-only
+# check. That was a silent non-verification, not a pass. Fixed and re-run.
+2026-09-07T01:48:03-07:00
+
+===== checkpoint hash verification (attempt 3: fadvise per file) =====
+# attempt 2 was killed for low memory: hashing 155 GiB pulled the whole
+# checkpoint into page cache and MemFree fell to 1.5 GiB. The verifier now
+# posix_fadvise(DONTNEED)s each file as it finishes it, so cache stays flat.
+2026-09-07T01:49:07-07:00
+repo      : deepseek-ai/DeepSeek-V4-Flash-0731 @ 7872f01b1d1fe23eabc4c98b48bffcef5a386062
+snapshot  : /home/ryan/.cache/huggingface/hub/models--deepseek-ai--DeepSeek-V4-Flash-0731/snapshots/7872f01b1d1fe23eabc4c98b48bffcef5a386062
+files     : 74
+LFS sha256 verified : 48 ok, 0 bad
+non-LFS size checked: 26 ok, 0 bad
+missing   : 0
+bytes     : 166898661074 (155.44 GiB) in 178.3 s = 0.94 GB/s
+verify exit=0
+2026-09-07T01:52:05-07:00
+               total        used        free      shared  buff/cache   available
+Mem:             121          39          43           0          39          82

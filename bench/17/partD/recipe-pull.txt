@@ -1,0 +1,131 @@
+# Task 17 Part D.2: the DeepSeek V4 Flash pair recipe, pulled and verified
+# host: gx10-2  2026-09-07T01:02:00-07:00
+# interface: Wi-Fi wlP9s9 10.0.0.46 (enP7s7 has no carrier)
+
+===== recipe repo (DESIGN-SUMMARY 6.3 source list) =====
+$ git clone https://github.com/tonyd2wild/DeepSeek-v4-Flash-Vision-Exp-DSpark-1M-NVFP4-KV-2x-DGX-Spark
+2026-09-07T01:02:00-07:00
+Cloning into '/home/ryan/build/pair-recipe/tonyd2wild'...
+2026-09-07T01:02:01-07:00
+--- HEAD ---
+d841fdbc519e9543c7697617311d023e06905afa
+d841fdb Cleanup step 1: CURRENT.md, launchers/ (TP2 + validated TP4), config docs match the launcher, k=5 and 1M everywhere (#52)
+
+===== repo contents =====
+total 340
+drwxrwxr-x 15 ryan ryan  4096 Sep  7 01:02 .
+drwxrwxr-x  3 ryan ryan  4096 Sep  7 01:02 ..
+-rw-rw-r--  1 ryan ryan 10708 Sep  7 01:02 AGENT_GARBLE_FIX.md
+drwxrwxr-x  4 ryan ryan  4096 Sep  7 01:02 benchmarks
+-rwxrwxr-x  1 ryan ryan  2181 Sep  7 01:02 build-dspark-vllm-runtime.sh
+-rw-rw-r--  1 ryan ryan  5221 Sep  7 01:02 CREDITS.md
+-rw-rw-r--  1 ryan ryan  5306 Sep  7 01:02 CURRENT.md
+-rw-rw-r--  1 ryan ryan 14448 Sep  7 01:02 DEFAULT-CONFIG.md
+-rw-rw-r--  1 ryan ryan 11604 Sep  7 01:02 docker-compose.dspark.yml
+drwxrwxr-x  2 ryan ryan  4096 Sep  7 01:02 docs
+-rw-rw-r--  1 ryan ryan 12903 Sep  7 01:02 DSPARK-SHARED-EXPERT-FIX.md
+-rw-rw-r--  1 ryan ryan  8558 Sep  7 01:02 .env.dspark.example
+drwxrwxr-x  8 ryan ryan  4096 Sep  7 01:02 .git
+drwxrwxr-x  3 ryan ryan  4096 Sep  7 01:02 .github
+-rw-rw-r--  1 ryan ryan    94 Sep  7 01:02 .gitignore
+-rw-rw-r--  1 ryan ryan  4376 Sep  7 01:02 KAI-DS4-UPDATE-NOTE.md
+drwxrwxr-x  2 ryan ryan  4096 Sep  7 01:02 launchers
+-rw-rw-r--  1 ryan ryan  1070 Sep  7 01:02 LICENSE
+-rwxrwxr-x  1 ryan ryan  1201 Sep  7 01:02 logs-deepseek-v4-flash-dspark.sh
+-rw-rw-r--  1 ryan ryan  4188 Sep  7 01:02 OFFICIAL_MAIN_PORT_PLAN.md
+drwxrwxr-x  2 ryan ryan  4096 Sep  7 01:02 parity
+drwxrwxr-x  3 ryan ryan  4096 Sep  7 01:02 patches
+-rwxrwxr-x  1 ryan ryan  2815 Sep  7 01:02 prepare-dspark-model-cache.sh
+-rw-rw-r--  1 ryan ryan 78693 Sep  7 01:02 README.md
+drwxrwxr-x  5 ryan ryan  4096 Sep  7 01:02 recipe
+-rw-rw-r--  1 ryan ryan 17138 Sep  7 01:02 RUNTIME-BAKEOFF-2026-07-29.md
+drwxrwxr-x  2 ryan ryan  4096 Sep  7 01:02 scripts
+-rwxrwxr-x  1 ryan ryan  1437 Sep  7 01:02 smoke-deepseek-v4-flash-dspark.sh
+drwxrwxr-x  2 ryan ryan  4096 Sep  7 01:02 sparkrun
+-rw-rw-r--  1 ryan ryan  3712 Sep  7 01:02 SPEED-UPDATE-2026-07-16.md
+-rw-rw-r--  1 ryan ryan  4445 Sep  7 01:02 SPEED-UPDATE-2026-07-29.md
+-rwxrwxr-x  1 ryan ryan  4842 Sep  7 01:02 start-deepseek-v4-flash-dspark.sh
+-rwxrwxr-x  1 ryan ryan  2092 Sep  7 01:02 status-deepseek-v4-flash-dspark.sh
+-rwxrwxr-x  1 ryan ryan  1049 Sep  7 01:02 stop-deepseek-v4-flash-dspark.sh
+drwxrwxr-x  2 ryan ryan  4096 Sep  7 01:02 tools
+-rwxrwxr-x  1 ryan ryan   977 Sep  7 01:02 update-and-restart.sh
+-rw-rw-r--  1 ryan ryan  5969 Sep  7 01:02 UPSTREAM_V024_STATUS.md
+-rwxrwxr-x  1 ryan ryan  2042 Sep  7 01:02 validate-dspark-config.sh
+drwxrwxr-x  2 ryan ryan  4096 Sep  7 01:02 verified-deployed-2026-07-04
+drwxrwxr-x  3 ryan ryan  4096 Sep  7 01:02 vision-exp
+-rw-rw-r--  1 ryan ryan  9383 Sep  7 01:02 VISION-EXP-DEFAULT-CONFIG.md
+
+--- tree (2 levels) ---
+AGENT_GARBLE_FIX.md
+benchmarks/20260629-dspark-1m-seqs6-concurrency.md
+benchmarks/20260629-dspark-keys-concurrency-checkpoint.md
+benchmarks/20260629-dspark-nvfp4-1m-context-checkpoint.md
+benchmarks/20260630-asusi-spark4-nvfp4-1m-agent-stability.md
+benchmarks/20260630-dspark-pr-head-262k-fp8-speed-baseline.md
+benchmarks/20260702-keys-c12-1p5m-nvfp4-checkpoint.md
+benchmarks/bench_full.py
+benchmarks/campaign-2026-08-20/BASELINE-BLUEY-2026-08-20.md
+benchmarks/campaign-2026-08-20/RESULTS-BLUEY-2026-08-20.md
+benchmarks/campaign-2026-08-20/snapshot.py
+benchmarks/garble_tap.py
+benchmarks/keys-concurrency/bench_concurrent.py
+benchmarks/keys-concurrency/correctness_test.py
+benchmarks/keys-concurrency/staggered_bench.py
+benchmarks/realwork_peak.py
+benchmarks/replay_hermes.py
+benchmarks/soak.py
+build-dspark-vllm-runtime.sh
+CREDITS.md
+CURRENT.md
+DEFAULT-CONFIG.md
+docker-compose.dspark.yml
+docs/PATCHES.md
+docs/PORTABILITY.md
+DSPARK-SHARED-EXPERT-FIX.md
+.env.dspark.example
+.github/pull_request_template.md
+.github/workflows/current-check.yml
+.github/workflows/publish-ghcr.yml
+.gitignore
+KAI-DS4-UPDATE-NOTE.md
+launchers/ds4-vision-tp2.sh
+launchers/ds4-vision-tp4.sh
+LICENSE
+logs-deepseek-v4-flash-dspark.sh
+OFFICIAL_MAIN_PORT_PLAN.md
+parity/campaign_watcher.sh
+parity/.gitignore
+parity/README.md
+parity/reference-card_hosted_v3.json
+parity/run_parity_bench.sh
+patches/0004-dspark-shared-expert-gate-up-proj.patch
+patches/0005-port-vllm-0.25-apply.py
+patches/0005-suppress-stops-in-reasoning.patch
+patches/A-drafter-sizes/README.md
+patches/A-drafter-sizes/v1/spec_decode/dspark_proposer.py
+patches/keys-concurrency.patch
+patches/official-main-b12x-nvfp4-python.patch
+prepare-dspark-model-cache.sh
+
+--- total files ---
+112
+
+===== launcher hash verification (against CURRENT.md's own record) =====
+310e74b5a459f3cab876cd4d5edcbe67416ed74e408dfd965fd592a0bd0b1409  launchers/ds4-vision-tp2.sh
+3ace8ad8172c5a9c146e7dacc385b16d1e60049f65b7697527ec14eeead35ea4  launchers/ds4-vision-tp4.sh
+CURRENT.md records:
+sha256 310e74b5a459f3cab876cd4d5edcbe67416ed74e408dfd965fd592a0bd0b1409  launchers/ds4-vision-tp2.sh
+sha256 3ace8ad8172c5a9c146e7dacc385b16d1e60049f65b7697527ec14eeead35ea4  launchers/ds4-vision-tp4.sh
+
+--- match? ---
+tp2 launcher: MATCH
+tp4 launcher: MATCH
+
+===== patch files: sha256 =====
+1354740c250447664b5ea1525050c6e0637fb21425c779bf793cf1cb0ceff769  patches/0004-dspark-shared-expert-gate-up-proj.patch
+a73a129dd67e33501d285c2f5c5476f292dd97fd18c962db98ba4720e7f10f6e  patches/0005-port-vllm-0.25-apply.py
+a97261b5722cde758da036b021707382c539cc199f362f103f1d128920b61df1  patches/0005-suppress-stops-in-reasoning.patch
+79a8b1fb25c4fe65632a7344abfdda1b16d7db491ae4a4f0d603b0ef98a96a5a  patches/A-drafter-sizes/README.md
+ac11f1ed39902997525ffeed066e9c64e58e824c7067c7b5944021cc3e2e04a2  patches/A-drafter-sizes/v1/spec_decode/dspark_proposer.py
+e702f8c51b1aaed0fb6898a18b4841e97d5329533f8b9dd10d189c65490c31e5  patches/keys-concurrency.patch
+5ed29fe69afb8e838a64dec5d606b30edf6bae7ac8280bf40fbdea8ce9ad7946  patches/official-main-b12x-nvfp4-python.patch
