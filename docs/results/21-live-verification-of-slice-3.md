@@ -1783,6 +1783,23 @@ running; the robot's own digest for 2026-09-06 ("I explained my camera has
 been black") noticed it before anyone did. Also: this incident's load on the
 box was one agent reading logs; no build or test ran during Ryan's session.
 
+**Second report, 21:30–21:33Z: "the robot says STT is down."** Not an
+outage. The Pi's voice socket was accepted on every open since the redeploy
+(eight accepts, no 401/403), its scribe was receiving partials and
+utterances, the redeploy had pulled the live env first (merged = pull +
+overrides, URLs on 192.168.88.1, tokens unchanged), and the brain's STT
+session to 10.0.0.46 transcribed every one of Ryan's turns, each answered
+and spoken. The sentence was the model's own reply at 21:28:44Z to "Why is
+transcription reading Richi as Ricci?": "STT (the speech-to-text part) has
+been offline for most of the day … it's worse right now because STT's been
+down for hours and the fallback's doing its best" — a confabulation with no
+basis in its context or the store and no fallback in the system. What is
+real is transcription accuracy on proper nouns ("Richie" -> "Ricci",
+"Allison" inserted, "voice" -> "vice"). Nothing changed. Two follow-ups for a
+brief: a truthful one-line engine-health fact in the Self block so the robot
+can answer questions about its own hearing without inventing status, and
+"Richie" in the STT/wake alias list if Ryan uses it for the robot.
+
 ## Acceptance
 
 Item by item, as they stand at the pause (2026-09-07T16:15Z). Part C is the one
