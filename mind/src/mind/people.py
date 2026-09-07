@@ -816,6 +816,8 @@ def show(store: StoreLike, name: str) -> dict[str, Any]:
 def register_faculties() -> None:
     from .nightly import Faculty, register
 
+    #: Rule s4.4, becoming.py:307-322: the 900 s per-child wall cap. s7's 60 s
+    #: (people.py:46-47) is the curator call deadline, MODEL_TIMEOUT_S here.
     register(Faculty(name="people", run=nightly, timeout_s=FACULTY_TIMEOUT_S,
                      deps=("becoming",), tier="a", priority=2, order=50))
 

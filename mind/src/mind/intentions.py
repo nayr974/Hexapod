@@ -520,6 +520,10 @@ def register_faculties() -> None:
     """Both of s4.4's intent slots: `intents` (54) and `self_intentions` (60)."""
     from .nightly import Faculty, register
 
+    #: Rule s4.4, becoming.py:307-322: both intent slots ran as children of the
+    #: nightly pass (`integrate_intents`, `intentions.py mint-from-lived`), so
+    #: both take the 900 s per-child wall cap. s8 records no call deadline of
+    #: its own; the mint borrows becoming's 90 s as MODEL_TIMEOUT_S.
     register(Faculty(name="intentions", run=reconcile_durable, timeout_s=FACULTY_TIMEOUT_S,
                      deps=("becoming",), tier="a", priority=2, order=54))
     register(Faculty(name="self_intentions", run=nightly_mint, timeout_s=FACULTY_TIMEOUT_S,

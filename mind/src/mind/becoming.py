@@ -1218,6 +1218,16 @@ def register_faculties() -> None:
     """
     from .nightly import Faculty, register
 
+    #: Rule s4.4, becoming.py:307-322: 900 s is the wall cap every child of the
+    #: nightly pass ran under, and the reason is the one the pool inherits ("an
+    #: infinite hang would block EVERY future nightly run"). The rules' only
+    #: other timeout, s1's per-job 1800 s (scheduler.py:34,255-258), is the
+    #: ceiling for the window as a whole, not for one faculty; daily_digest
+    #: (s1.1, jobs.yaml:88-92) and opinions (jobs.yaml:79-83) ran under it as
+    #: their own jobs and take the same 900 s as peers here. The per-faculty
+    #: numbers in s4/s6/s7 (90 s, 60 s) are `call_model_json` deadlines, carried
+    #: as each module's MODEL_TIMEOUT_S, never a kill: becoming alone makes one
+    #: comprehend plus up to eight integration calls at 90 s.
     register(Faculty(name="daily_digest", run=nightly_daily_digest,
                      timeout_s=FACULTY_TIMEOUT_S, deps=(), tier="a", priority=2, order=5))
     register(Faculty(name="opinions", run=nightly_opinions, timeout_s=FACULTY_TIMEOUT_S,

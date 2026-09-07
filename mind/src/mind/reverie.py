@@ -90,6 +90,11 @@ def nightly(store: StoreLike, digest_ctx: Any, day: date) -> dict[str, Any]:
 def register_faculties() -> None:
     from .nightly import Faculty, register
 
+    #: No rule gives this faculty a wall cap: it ran on an inner-voice daemon
+    #: thread with none at all. s10's 1500 s (inner_voice.py:420-425) is its refractory,
+    #: the gap between passes, not a kill, and the nightly half is
+    #: deterministic -- arm expiry and a count -- so 60 s is this pass's own
+    #: number.
     register(
         Faculty(name="reverie", run=nightly, timeout_s=60.0, tier=TIER, priority=PRIORITY)
     )

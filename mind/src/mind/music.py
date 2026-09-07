@@ -394,6 +394,11 @@ def register_faculties() -> None:
     from .faculties import ORDER
     from .nightly import Faculty, register
 
+    #: No rule gives this faculty a wall cap: music-scrobble ran as its own */10
+    #: job under s1's blanket 1800 s (scheduler.py:34,255-258), the window's
+    #: ceiling here. s22's 30 s (music-scrobble.py:23-45) is the `roon.sh now`
+    #: subprocess deadline, not a cap on the pass; this one is model-free and
+    #: makes one bounded query, so 60 s is its own number.
     register(
         Faculty(
             name="music",

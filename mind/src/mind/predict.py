@@ -764,6 +764,11 @@ def register_faculties() -> None:
     """`mind/faculties.py`: predict is Tier B at priority 1 (Part A.3)."""
     from .nightly import Faculty, register
 
+    #: No rule gives this faculty a wall cap. predict ran as its own */5 job
+    #: under s1's blanket 1800 s (scheduler.py:34,255-258), which is the whole
+    #: window's ceiling here, and s9's 8 s (predict.py:912-914) is the Qwen
+    #: deadline of the *forecast* pass, which this nightly half is not: scoring
+    #: and the consumable are model-free. 120 s is this pass's own number.
     register(
         Faculty(
             name="predict",

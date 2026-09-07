@@ -867,6 +867,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
 def register_faculties() -> None:
     from .nightly import Faculty, register
 
+    #: Rule s4.4, becoming.py:307-322: the 900 s per-child wall cap. s5's 60 s
+    #: (rituals.py:67-68) is the author-gate call deadline, MODEL_TIMEOUT_S here.
     register(Faculty(name="rituals", run=nightly, timeout_s=FACULTY_TIMEOUT_S,
                      deps=("becoming", "people"), tier="a", priority=2, order=52))
 

@@ -410,6 +410,11 @@ def register_faculties() -> None:
     from .faculties import ORDER
     from .nightly import Faculty, register
 
+    #: No rule gives this faculty a wall cap: briefing-summarize ran as its own
+    #: job under s1's blanket 1800 s (scheduler.py:34,255-258), the window's
+    #: ceiling here. s21's 60 s (briefing-summarize.py:40-41) is the digest
+    #: call's deadline, carried as MODEL_TIMEOUT_S; FACULTY_TIMEOUT_S is that
+    #: call plus the read and the two writes.
     register(
         Faculty(
             name="briefing",

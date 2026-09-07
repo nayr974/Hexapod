@@ -408,6 +408,10 @@ def nightly(store: StoreLike, digest_ctx: Any, day: date) -> dict[str, Any]:
 def register_faculties() -> None:
     from .nightly import Faculty, register
 
+    #: No rule gives this faculty a wall cap: it ran on an inner-voice daemon
+    #: thread with none at all (s10's 1800 s, inner_voice.py:430-433, is
+    #: preoccupation's refractory, the gap between passes, not a kill). The
+    #: nightly half is the deterministic prune, so 60 s is this pass's number.
     register(
         Faculty(
             name="preoccupation", run=nightly, timeout_s=60.0, tier=TIER, priority=PRIORITY

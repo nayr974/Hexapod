@@ -326,6 +326,9 @@ def nightly(store: StoreLike, digest_ctx: Any, day: date) -> dict[str, Any]:
 def register_faculties() -> None:
     from .nightly import Faculty, register
 
+    #: No rule gives this faculty a wall cap: it ran on an inner-voice daemon
+    #: thread with none at all (s10's 900 s, inner_voice.py:434-438, is the
+    #: tally window and the refractory, not a kill). 60 s is this pass's number.
     register(
         # No model call: the night's pass is the 0.98 decay. Tier and priority
         # are the window's defaults and are never used.

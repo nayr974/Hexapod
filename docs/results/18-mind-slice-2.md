@@ -552,6 +552,83 @@ in 59.4 s (`bench/18/00-lint-test-full.txt`, 2026-09-07 04:42–04:44 UTC).
 model call, and the brain still runs the pre-restart code — the first real
 window is Part F's, at 01:45 local on Mon 7 Sep for target date 2026-09-06.
 
+### Per-faculty timeouts
+
+Checked every registered faculty's `timeout_s` against `docs/rules/mind-faculties.md`
+(2026-09-07). The doc gives exactly **two** wall caps, and no third:
+
+- s1, `scheduler.py:34,255-258`: **1800 s** per scheduled job, then SIGTERM the
+  process group, 5 s grace, SIGKILL, 10 s wait, exit 124. Its port note keeps
+  the number, and Part A made it the ceiling for the window *as a whole* (the
+  scheduler job's wall cap is the window span + 600 s), not one faculty's kill.
+- s4.4 / s1.2, `becoming.py:307-322`: **900 s** per child of the nightly pass
+  (`subprocess.run(cmd, timeout=900)`), with the port note "Replace with
+  in-process calls with the same per-faculty timeout" and the reason "launchd
+  won't start a second copy while one is still running, so an infinite hang
+  would block EVERY future nightly run".
+
+Every *other* number the rules doc calls a timeout is a **call deadline inside**
+a faculty, not a cap on it: s4's 90 s (`becoming.py:51-52`), s5's 60 s
+(`rituals.py:67-68`), s6's 90 s (`episodic.py:45-46`), s7's 60 s
+(`people.py:46-47`), s21's 60 s (`briefing-summarize.py:40-41`), s9's 8 s Qwen
+call (`predict.py:912-914`), s22's 30 s `roon.sh` subprocess
+(`music-scrobble.py:23-45`). Those are already carried, faculty by faculty, as
+each engine module's `MODEL_TIMEOUT_S`, which is what a faculty passes as
+`deadline_s`. They cannot double as the pool's kill: becoming alone makes one
+comprehend plus up to eight integration calls at 90 s each, so a 90 s faculty
+cap would kill every night in its first integrator. The five reflective
+faculties' s10 numbers (900 / 1500 / 600 / 1800 / 900 s) are **refractories** —
+the gap between passes on the inner-voice daemon thread, which had no cap at
+all — and not caps either.
+
+So the registry's 900 s is not the dataclass default (`nightly.DEFAULT_TIMEOUT_S`)
+falling through: it is `becoming.FACULTY_TIMEOUT_S`, the rules' per-child cap,
+which the four Part B modules import. **No value changed in this pass**; what
+changed is that each registration now carries the citation for its number, and a
+test pins the table.
+
+| faculty | timeout | rules' number | citation |
+|---|---|---|---|
+| `daily_digest` | 900 | 900 (per-child cap; its own 23:30 job ran under s1's 1800 s, this window's ceiling) | s4.4, `becoming.py:307-322`; s1.1, `jobs.yaml:88-92` |
+| `opinions` | 900 | 900 (same: its own 01:45 job ran under s1's 1800 s) | s4.4, `becoming.py:307-322`; s1.1, `jobs.yaml:79-83` |
+| `becoming` | 900 | 900 | s4.4, `becoming.py:307-322` |
+| `mood_integrate` | 900 | 900 | s4.4, `becoming.py:307-322` |
+| `people` | 900 | 900 (s7's 60 s is the curator *call*, kept as `MODEL_TIMEOUT_S`) | s4.4, `becoming.py:307-322` |
+| `rituals` | 900 | 900 (s5's 60 s is the author-gate call) | s4.4, `becoming.py:307-322` |
+| `intentions` | 900 | 900 (s8 records no call deadline of its own) | s4.4, `becoming.py:307-322` |
+| `episodic` | 900 | 900 (s6's 90 s is the curate call) | s4.4, `becoming.py:307-322` |
+| `concepts` | 900 | 900 | s4.4, `becoming.py:307-322` |
+| `self_intentions` | 900 | 900 | s4.4, `becoming.py:307-322` |
+| `predict` | 120 | **no rule** — its */5 job ran under s1's blanket 1800 s; s9's 8 s is the Qwen deadline of the *forecast* pass, and this nightly half (scoring, consumable) is model-free | no rule; s9, `predict.py:912-914` for the call |
+| `loom` | 60 | **no rule** — IV daemon thread, no cap; s10's 900 s is a refractory | no rule; s10, `inner_voice.py:412-416` |
+| `reverie` | 60 | **no rule** — s10's 1500 s is a refractory | no rule; s10, `inner_voice.py:420-425` |
+| `replay` | 60 | **no rule** — s10's 600 s is a refractory | no rule; s10, `inner_voice.py:426-429` |
+| `preoccupation` | 60 | **no rule** — s10's 1800 s is a refractory | no rule; s10, `inner_voice.py:430-433` |
+| `belief` | 60 | **no rule** — s10's 900 s is the tally window and refractory | no rule; s10, `inner_voice.py:434-438` |
+| `briefing` | 120 | **no rule** — its own job ran under s1's 1800 s; s21's 60 s is the digest call, kept as `MODEL_TIMEOUT_S`, and 120 s is that call plus the read and two writes | no rule; s21, `briefing-summarize.py:40-41` |
+| `music` | 60 | **no rule** — its */10 job ran under s1's 1800 s; s22's 30 s is the `roon.sh now` subprocess, not a cap on the pass, which is model-free and makes one bounded query | no rule; s22, `music-scrobble.py:23-45` |
+
+The six "no rule" numbers are Part C's and Part D's own, kept rather than raised
+to 900: none contradicts a rule, each is above the deadline of any call its
+faculty makes, and a lower cap frees the pool slot sooner when a deterministic
+pass hangs. `BRAIN_NIGHTLY_TIMEOUTS=name=seconds` overrides any of them without
+a code change. One correction to that knob's comment in
+`deploy/brain.env.example` ("the rules doc's own numbers ... episodic and people
+90, things 120, predict 8"): those are the call deadlines above, not the
+registry's caps; the comment is left as the planning session wrote it, and this
+table is the record.
+
+**Test.** `tests/rules/test_nightly.py::test_every_faculty_timeout_is_the_rules_number`
+holds the table above as `RULE_TIMEOUTS` (value + citation per faculty) against
+`mind.faculties.assemble()`: the names must match exactly, every `timeout_s`
+must equal the table's, no engine module may be skipped, and nothing may exceed
+s1's 1800 s. The citation for each number now also sits at its
+`register_faculties()` call site as a `#:` comment, in all thirteen engine
+modules.
+
+`tests/rules/test_nightly.py` 30 tests, `test_mind_becoming.py` 39,
+`test_mind_predict.py` 55 — 124 passed. Repo `make lint` clean (2026-09-07).
+
 ---
 
 ## Part B: becoming, rituals, episodic, people, intentions

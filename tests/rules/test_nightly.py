@@ -523,3 +523,74 @@ def _gateway_call_through(gateway):
         return asyncio.run(issue())
 
     return call
+
+
+# ------------------------------------------------- the per-faculty timeouts
+
+
+#: What `docs/rules/mind-faculties.md` gives as a *wall cap*, faculty by
+#: faculty, with the line each number comes from. The doc has exactly two of
+#: them: s1's per-job 1800 s (`scheduler.py:34,255-258`), which is the ceiling
+#: for the window as a whole and never one faculty's kill, and s4.4's per-child
+#: 900 s (`becoming.py:307-322`), which every child of the nightly pass ran
+#: under and which the pool makes the per-faculty timeout. Every *other* number
+#: the doc calls a timeout is a call deadline -- s4 90 s, s5 60 s, s6 90 s,
+#: s7 60 s, s9 8 s, s21 60 s, s22 30 s -- carried by each engine module as
+#: `MODEL_TIMEOUT_S` and never as a kill: becoming alone makes one comprehend
+#: plus up to eight integration calls at 90 s, so a 90 s faculty cap would kill
+#: every night before it finished. Where the rules give a faculty no cap of its
+#: own, the number is the one that pass justifies (Parts C and D), and
+#: `BRAIN_NIGHTLY_TIMEOUTS` overrides any of them by name.
+RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
+    # becoming's `after:` guards. Their own jobs (s1.1, jobs.yaml:88-92 and
+    # 79-83) ran under s1's 1800 s, which is this window's ceiling, so as peers
+    # in the pool they take the same per-child cap as everything else.
+    "daily_digest": (900.0, "s4.4, becoming.py:307-322"),
+    "opinions": (900.0, "s4.4, becoming.py:307-322"),
+    # The pass itself and its children (s4.4's RUN_ORDER), all at the cap the
+    # rules put on a child: "an infinite hang would block EVERY future run".
+    "becoming": (900.0, "s4.4, becoming.py:307-322"),
+    "mood_integrate": (900.0, "s4.4, becoming.py:307-322"),
+    "people": (900.0, "s4.4, becoming.py:307-322"),
+    "rituals": (900.0, "s4.4, becoming.py:307-322"),
+    "intentions": (900.0, "s4.4, becoming.py:307-322"),
+    "episodic": (900.0, "s4.4, becoming.py:307-322"),
+    "concepts": (900.0, "s4.4, becoming.py:307-322"),
+    "self_intentions": (900.0, "s4.4, becoming.py:307-322"),
+    # No rule: its own */5 job ran under s1's blanket 1800 s, and s9's 8 s
+    # (predict.py:912-914) is the Qwen deadline of the forecast pass, which the
+    # nightly half is not -- scoring and the consumable are model-free.
+    "predict": (120.0, "no rule (s9's 8 s is the forecast call, not this pass)"),
+    # No rule: the five reflective passes ran on an inner-voice daemon thread
+    # with no cap at all. s10's numbers (900 / 1500 / 600 / 1800 / 900 s) are
+    # refractories -- the gap between passes -- and their nightly halves here
+    # are deterministic: arm expiry, a prune, a count, the 0.98 decay.
+    "loom": (60.0, "no rule (s10's 900 s is a refractory)"),
+    "reverie": (60.0, "no rule (s10's 1500 s is a refractory)"),
+    "replay": (60.0, "no rule (s10's 600 s is a refractory)"),
+    "preoccupation": (60.0, "no rule (s10's 1800 s is a refractory)"),
+    "belief": (60.0, "no rule (s10's 900 s is a refractory/tally window)"),
+    # No rule: their own jobs ran under s1's blanket 1800 s. s21's 60 s
+    # (briefing-summarize.py:40-41) is the digest call's deadline, kept as
+    # `MODEL_TIMEOUT_S` with the faculty's cap above it; s22's 30 s
+    # (music-scrobble.py:23-45) is a `roon.sh` subprocess deadline.
+    "briefing": (120.0, "no rule (s21's 60 s is the digest call)"),
+    "music": (60.0, "no rule (s22's 30 s is the roon subprocess)"),
+}
+
+
+def test_every_faculty_timeout_is_the_rules_number():
+    """s1.2 and s4.4: the pool's per-faculty kill is the rules' per-child cap.
+
+    The registry is the thing under test, not the constants: an engine that
+    changes its `timeout_s` changes what the window kills, so the number moves
+    only with a rules line to move it.
+    """
+    live = faculty_registry.assemble()
+    assert faculty_registry.skipped() == {}
+    assert {f.name for f in live} == set(RULE_TIMEOUTS)
+    assert {f.name: f.timeout_s for f in live} == {
+        name: seconds for name, (seconds, _) in RULE_TIMEOUTS.items()
+    }
+    # Nothing may exceed s1's 1800 s, the window's own ceiling.
+    assert max(f.timeout_s for f in live) <= 1800.0

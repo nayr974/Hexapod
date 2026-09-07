@@ -856,6 +856,8 @@ def story_view(state: Mapping[str, Any], archive: Mapping[str, Any]) -> dict[str
 def register_faculties() -> None:
     from .nightly import Faculty, register
 
+    #: Rule s4.4, becoming.py:307-322: the 900 s per-child wall cap. s6's 90 s
+    #: (episodic.py:45-46) is the curate call deadline, MODEL_TIMEOUT_S here.
     register(Faculty(name="episodic", run=nightly, timeout_s=FACULTY_TIMEOUT_S,
                      deps=("becoming", "people", "rituals"), tier="a", priority=2,
                      order=56))
