@@ -270,7 +270,9 @@ version-one design, but it opens a model class the single box cannot hold.
 
 **DeepSeek V4 Flash** (284B MoE, 13B active, MIT licence; the model the
 RRRobot brain already uses through OpenRouter) needs two GB10s at FP8
-(~167 GB). Current two-node numbers from the NVIDIA Spark forum, vLLM TP=2
+(~167 GB for the whole checkpoint, not per box: task 17 measured
+`DeepSeek-V4-Flash-0731` at 155.4 GiB on disk, about 77.7 GiB per rank at
+TP=2). Current two-node numbers from the NVIDIA Spark forum, vLLM TP=2
 with DSpark speculative decoding over the 200G ConnectX-7 direct cable:
 
 | Metric | V4 Flash, two GB10s | Qwen3.8-27B, one GB10 |
@@ -289,8 +291,9 @@ A second candidate for the pair, added 2026-09-04 from the NVIDIA Spark
 forum (one user, miken, thread 382041, post 5; community numbers, not
 measured here): **GLM-5.3-Flash**, a frontier-class MoE (about 320B total,
 18B active per the companion thread), as `Intel/GLM-5.3-Flash-W4A16-AutoRound`
-(4-bit GPTQ, 82 GiB of weights) on two Sparks at TP=2 under a vLLM
-development build with FP8 KV and the DFlash2 drafter. Reported: cold
+(4-bit GPTQ; 169 GiB of safetensors in the repository per task 17, so
+the thread's "82 GiB" is the per-box share at TP=2) on two Sparks at TP=2
+under a vLLM development build with FP8 KV and the DFlash2 drafter. Reported: cold
 prefill 1,405 tok/s; decode at concurrency 1 of 23 to 25 tok/s on prose, 52
 on code, 39 on structured output; 26 to 75 tok/s per stream under an 8-way
 load; a cached 32k-context turn at 0.7 s TTFT with 99 % prefix hits; 524k
@@ -333,7 +336,22 @@ on each box. Ryan's words: scheduling will still be a concern. On
 (task 17), without the QSFP cable; its first job is the speech engines
 on a second GPU over the LAN so the contention measured on one box can be
 measured with two, and Ryan's stated intent for the cable is DeepSeek V4
-Flash across the pair.
+Flash across the pair. Task 17 (results 17, Part D) prepared that pair
+without launching it and found three things that bind the choice. First,
+the pair and the speech role are mutually exclusive on a box: the V4
+Flash 0731 lane asks vLLM for 0.78 of memory, 94.9 GiB of the GB10's
+121.6, and with the three speech engines up the box has about 95.4 GiB
+free, a margin of half a gigabyte against a check vLLM fails outright
+(task 01 failure 2 was a third of a gigabyte short); the fraction cannot
+be trimmed, since the recipe's authors record 0.80 booting and then dying
+under traffic. So a pair rank runs on a box with nothing else on it.
+Second, the QSFP port presents as two virtual NICs; the recipe's field
+report gets 98 Gb/s with one configured and 161 Gb/s with both merged,
+and the addresses must be persisted by netplan because NetworkManager
+profiles on DGX OS do not survive a reboot. Third, the first boot after
+any NCCL topology change re-runs JIT tuning for about 36 minutes, so the
+first pair boot is budgeted at an hour. The launch plan is
+`docs/tasks/drafts/pair-launch-plan.md`.
 
 Options, in the order they are being considered:
 
