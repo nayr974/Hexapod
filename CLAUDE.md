@@ -62,6 +62,11 @@ other worker's box; a brief names the box it is for.
   log line and `kill` that.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
+- No file over 5 MB goes under `bench/`. SQLite snapshots and other large
+  raw artefacts stay on the box under `~/bench-archive/<task>/` with their
+  sha256 and path recorded in the results; `bench/` keeps the derived
+  tables and the scripts that produced them. (Ruled 2026-09-07 after
+  bench/14 carried 72 MB of snapshots; that one stays.)
 
 ## Rules for the planning session
 
