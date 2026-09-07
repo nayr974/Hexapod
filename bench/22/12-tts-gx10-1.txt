@@ -1,0 +1,13 @@
+# task 22 Part D, gx10-1 half, TTS confirmation (gx10-2 restarted TTS 20:01:04Z, keyed at 20:01:58Z)  2026-09-07T20:02:40Z
+$ keyless POST /v1/audio/speech:
+401
+{"error":"Unauthorized"}
+$ keyed / wrong key (values never printed):
+keyed -> 200 149804 bytes
+wrong key -> 401
+$ /health keyless: 200
+$ a spoken reply through the brain's own speak path (bench/19/partB/speak_trace.py --cell remote-idle --via tts --runs 1; play-only, far end this box, robot silent) 20:02:43Z
+  -> bench/22/tts-check/remote-idle/1/run.json  (77 chunks)
+  first chunk 568.04 ms | RTF 1.2635 audio s/wall s | audio 18.72 s in 14.817 s | send lag p50 1.025 ms | LAN hop 11.84 ms
+  latest tts_trace 20:02:58.715 chunks 77 clauses 4 audio_s None reason closed
+brain log 401 lines for 8013 above (none expected)
