@@ -1,0 +1,106 @@
+# task 15 Part D.1: add 192.168.88.1 to BRAIN_HOST, restart the brain, verify /health over the link
+# gx10-1, 2026-09-07T01:55:30Z
+
+$ date -u; uname -r; uv --version; curl --version | head -1
+2026-09-07T01:55:30Z
+6.17.0-1032-nvidia
+uv 0.12.9 (aarch64-unknown-linux-gnu)
+curl 8.5.0 (aarch64-unknown-linux-gnu) libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3 brotli/1.1.0 zstd/1.5.5 libidn2/2.3.7 libpsl/0.21.2 (+libidn2/2.3.7) libssh/0.10.6/openssl/zlib nghttp2/1.59.0 librtmp/2.3 OpenLDAP/2.6.10
+
+$ ip -br addr
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+enP7s7           UP             192.168.88.1/24 fe80::828c:65d4:93c6:ad3a/64 
+wlP9s9           UP             10.0.0.44/24 2001:569:be27:5e00:7e73:1b:6768:b2d1/64 2001:569:be27:5e00:31f8:2ce0:99a1:8d10/64 fe80::f982:df93:c384:8b2b/64 
+docker0          UP             172.17.0.1/16 fe80::2087:a9ff:fe72:7438/64 
+veth6e0efbe@if2  UP             fe80::c41d:3ff:fe55:8b47/64 
+
+$ ip route get 192.168.88.2
+192.168.88.2 dev enP7s7 src 192.168.88.1 uid 1000 
+    cache 
+
+$ grep -n '^BRAIN_HOST=' ~/.config/hexapod/brain.env   (before)
+38:BRAIN_HOST=127.0.0.1,10.0.0.44
+
+$ systemctl --user show brain.service -p MainPID -p NRestarts -p ActiveState -p ActiveEnterTimestamp   (before)
+MainPID=1481302
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Mon 2026-09-07 00:36:18 UTC
+
+$ ss -tlnp | grep -E '18792|18800'   (before)
+LISTEN 0      2048                                  10.0.0.44:18792      0.0.0.0:*    users:(("brain",pid=1481311,fd=14))        
+LISTEN 0      2048                                  10.0.0.44:18800      0.0.0.0:*    users:(("brain",pid=1481311,fd=16))        
+LISTEN 0      2048                                  127.0.0.1:18792      0.0.0.0:*    users:(("brain",pid=1481311,fd=13))        
+LISTEN 0      2048                                  127.0.0.1:18800      0.0.0.0:*    users:(("brain",pid=1481311,fd=15))        
+
+$ ss -tn | grep -E '18792|18800'   (established, before)
+ESTAB      0      0                                   10.0.0.44:18800            10.0.0.43:42730       
+ESTAB      0      0                                   10.0.0.44:18792            10.0.0.43:43792       
+ESTAB      0      0                                   10.0.0.44:18800            10.0.0.43:44528       
+
+$ wc -l ~/.local/state/hexapod/log/brain.log   (before)
+18225 /home/ryan/.local/state/hexapod/log/brain.log
+
+=== the edit, sed on the anchor line only ===
+$ sed -i 's|^BRAIN_HOST=.*|BRAIN_HOST=127.0.0.1,10.0.0.44,192.168.88.1|' ~/.config/hexapod/brain.env
+exit 0
+$ grep -n '^BRAIN_HOST=' ~/.config/hexapod/brain.env   (after)
+38:BRAIN_HOST=127.0.0.1,10.0.0.44,192.168.88.1
+$ stat -c '%a %U %n' ~/.config/hexapod/brain.env
+600 ryan /home/ryan/.config/hexapod/brain.env
+$ wc -l ~/.config/hexapod/brain.env   (line count unchanged from 5567 bytes/…)
+106 /home/ryan/.config/hexapod/brain.env
+
+$ uv run python -c 'import brain.app'   01:55:39Z
+import ok
+
+=== the one brain restart for D.1 ===
+$ systemctl --user restart brain.service   2026-09-07T01:55:49.881Z
+restart returned exit 0 at 2026-09-07T01:55:50.255Z
+
+$ poll /health on 127.0.0.1:18792 every 2 s
+  t+2s 01:55:50Z  -
+  t+4s 01:55:52Z  warming prefix_warm.ok=None prefix_warm.ms=None
+  t+6s 01:55:54Z  ok prefix_warm.ok=True prefix_warm.ms=1929
+
+$ systemctl --user show brain.service -p MainPID -p NRestarts -p ActiveState -p ActiveEnterTimestamp   (after)
+MainPID=1802041
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Mon 2026-09-07 01:55:50 UTC
+
+$ full /health after restart
+{"status":"ok","prefix_warm":{"ran":true,"ok":true,"session":"reachy","max_tokens":8,"sealed":{"ran":true,"align_ms":198,"reseed":{"session_id":"reachy","reason":"first","turns":36,"dropped":0,"blocks_before":0,"blocks_after":1,"prefix_tokens_before":15680,"prefix_tokens_after":17248,"filler_words":424,"scale":1.0235,"at":1788746151.1923077,"layout":"per_turn","event":"history_reseed"}},"tools":7,"history_turns":36,"history_blocks":1,"prompt_tokens":17438,"cached_tokens":15680,"completion_tokens":8,"ms":1929},"version":"0.0.0","session_id":"2026-09-06","store":"/home/ryan/.local/share/hexapod/hexapod.db","schema_version":7,"prefix_tokens":15680,"prefix_tools":7,"realign":null,"prefix_block":{"tokens":1568,"source":"metrics","detail":"http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label"},"store_socket":null,"prelude":{"service_day":"2026-09-06","tokens":104,"files":[]},
+
+$ the startup lines from ~/.local/state/hexapod/log/brain.log (from line 18226, the pre-restart mark)
+2:2026-09-07 01:55:32,023 INFO    brain.scheduler: yield: ambient jobs held (first token of r27d570c1bfa0)
+29:2026-09-07 01:55:48,328 INFO    brain.scheduler: yield: ambient jobs resumed after 16.31s (tts_cancel)
+47:2026-09-07 01:55:50,823 INFO    brain.app: tools: registry built, loop cap 8 iteration(s), default timeout 10 s
+81:2026-09-07 01:55:51,158 INFO    brain.app: mind: loop built, appraiser on tier a at priority 1 (deadline 10 s, 90 max tokens, prompt 18353 chars)
+83:2026-09-07 01:55:51,176 INFO    brain.app: voice: serving /v1/realtime (drive_turns=False, stt=ws://127.0.0.1:18801/v1/realtime, token=<masked>
+85:2026-09-07 01:55:51,180 INFO    brain.console: console: serving /console/ from /home/ryan/Repos/Hexapod/console
+87:INFO:     Uvicorn running on http://127.0.0.1:18792 (Press CTRL+C to quit)
+88:INFO:     Uvicorn running on http://10.0.0.44:18792 (Press CTRL+C to quit)
+89:INFO:     Uvicorn running on http://192.168.88.1:18792 (Press CTRL+C to quit)
+90:INFO:     Uvicorn running on http://127.0.0.1:18800 (Press CTRL+C to quit)
+91:INFO:     Uvicorn running on http://10.0.0.44:18800 (Press CTRL+C to quit)
+92:INFO:     Uvicorn running on http://192.168.88.1:18800 (Press CTRL+C to quit)
+93:2026-09-07 01:55:51,181 INFO    brain.app: brain: serving /robot and /v1/realtime on ws://127.0.0.1:18792, ws://10.0.0.44:18792, ws://192.168.88.1:18792, ws://127.0.0.1:18800, ws://10.0.0.44:18800, ws://192.168.88.1:18800
+111:2026-09-07 01:55:51,190 INFO    brain.mind_loop: mind: 10 job(s) registered: mind_mood, mind_soma, mind_drives, mind_taste, mind_rhythm, mind_route, mind_appraise, mind_residents, mind_propose, mind_deliver
+114:INFO:     Application startup complete.
+
+$ the serving line, verbatim
+14512:2026-09-07 00:36:18,864 INFO    brain.app: brain: serving /robot and /v1/realtime on ws://127.0.0.1:18792, ws://10.0.0.44:18792, ws://127.0.0.1:18800, ws://10.0.0.44:18800
+18318:2026-09-07 01:55:51,181 INFO    brain.app: brain: serving /robot and /v1/realtime on ws://127.0.0.1:18792, ws://10.0.0.44:18792, ws://192.168.88.1:18792, ws://127.0.0.1:18800, ws://10.0.0.44:18800, ws://192.168.88.1:18800
+
+$ ss -tlnp | grep -E '18792|18800'   (after)
+LISTEN 0      2048                                  10.0.0.44:18792      0.0.0.0:*    users:(("brain",pid=1802051,fd=14))        
+LISTEN 0      2048                                  10.0.0.44:18800      0.0.0.0:*    users:(("brain",pid=1802051,fd=17))        
+LISTEN 0      2048                                  127.0.0.1:18792      0.0.0.0:*    users:(("brain",pid=1802051,fd=13))        
+LISTEN 0      2048                                  127.0.0.1:18800      0.0.0.0:*    users:(("brain",pid=1802051,fd=16))        
+LISTEN 0      2048                               192.168.88.1:18792      0.0.0.0:*    users:(("brain",pid=1802051,fd=15))        
+LISTEN 0      2048                               192.168.88.1:18800      0.0.0.0:*    users:(("brain",pid=1802051,fd=18))        
+
+$ mind loop knobs live (from /health)
+  decode_pacing = {"mode": "first_clause_hold", "hold_max_s": 4.0, "abort": true, "request1_max_tokens": 40, "release": "event"}
+  mind = {"enabled": true, "appraiser": {"tier": "a", "priority": 1, "timeout_s": 10.0, "max_tokens": 90}, "last_appraisal": {"at": "2026-09-07T01:44:29.560Z", "age_s": 695.8, "tier": "a", "route": "hold", "why": "appraiser unreachable", "salience": 0, "drive": "calm", "latency_ms": 10004}, "last_tick": {"at

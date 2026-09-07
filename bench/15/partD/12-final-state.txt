@@ -1,0 +1,70 @@
+# task 15 Part D: final state  2026-09-07T02:32:37Z
+
+$ grep -n '^BRAIN_HOST=' ~/.config/hexapod/brain.env
+38:BRAIN_HOST=127.0.0.1,10.0.0.44,192.168.88.1
+$ grep -n '^REACHYD_URL=\|^CORTEX_WS_URL=' body/env/overrides.env
+38:REACHYD_URL=ws://192.168.88.1:18792/robot
+50:CORTEX_WS_URL=ws://192.168.88.1:18800/v1/realtime
+
+$ systemctl --user show brain.service -p MainPID -p NRestarts -p ActiveState -p ActiveEnterTimestamp
+MainPID=1802041
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Mon 2026-09-07 01:55:50 UTC
+
+$ ss -tlnp | grep -E '18792|18800'
+LISTEN 0      2048                                  10.0.0.44:18792      0.0.0.0:*    users:(("brain",pid=1802051,fd=14))        
+LISTEN 0      2048                                  10.0.0.44:18800      0.0.0.0:*    users:(("brain",pid=1802051,fd=17))        
+LISTEN 0      2048                                  127.0.0.1:18792      0.0.0.0:*    users:(("brain",pid=1802051,fd=13))        
+LISTEN 0      2048                                  127.0.0.1:18800      0.0.0.0:*    users:(("brain",pid=1802051,fd=16))        
+LISTEN 0      2048                               192.168.88.1:18792      0.0.0.0:*    users:(("brain",pid=1802051,fd=15))        
+LISTEN 0      2048                               192.168.88.1:18800      0.0.0.0:*    users:(("brain",pid=1802051,fd=18))        
+
+$ ss -tn | grep -E '18792|18800'
+ESTAB      0      0                                192.168.88.1:18800         192.168.88.2:43914       
+ESTAB      0      0                                192.168.88.1:18792         192.168.88.2:54130       
+ESTAB      0      0                                192.168.88.1:18800         192.168.88.2:39560       
+
+$ curl -s localhost:18792/health | head -c 90
+{"status":"ok","prefix_warm":{"ran":true,"ok":true,"session":"reachy","max_tokens":8,"tool
+
+$ (on the Pi) rrrobot version and app state
+rrrobot 0.2.565
+{"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"running","error":null}
+
+$ ip -br addr show enP7s7 ; ping -c 10 -i 0.2 192.168.88.2
+enP7s7           UP             192.168.88.1/24 fe80::828c:65d4:93c6:ad3a/64 
+10 packets transmitted, 10 received, 0% packet loss, time 1811ms
+rtt min/avg/max/mdev = 1.540/1.761/2.236/0.244 ms
+
+$ no background process of this session is left: the four sampler pids
+  pid 1827969 (bench/15/partD/turns/gpu.pid.txt) gone
+  pid 1827970 (bench/15/partD/turns/metrics.pid.txt) gone
+  pid 1809951 (bench/15/partD/turns-perturbed/gpu.pid.txt) gone
+  pid 1809952 (bench/15/partD/turns-perturbed/metrics.pid.txt) gone
+  runner pids:
+  pid 1827925 (bench/15/partD/turns-runner.pid.txt) gone
+  pid 1809883 (bench/15/partD/turns-perturbed-runner.pid.txt) gone
+
+$ ls bench/15/partD/
+00-gx10-link-address.txt
+01-d1-brain-rebind.txt
+02-d1-health-after-restart.json
+03-d1-health-from-robot.txt
+04-d2-deploy.txt
+05-d2-pi-journal-masked.txt
+06-d3-preconditions.txt
+07-d3-chunk-timing.txt
+08-d3-checks.txt
+09-d4-failure-mode.md
+10-d4-outage-log-rate.txt
+11-d3-concurrent-session.txt
+12-final-state.txt
+compare.py
+run_turns.sh
+turns
+turns-perturbed
+turns-perturbed-run.log
+turns-perturbed-runner.pid.txt
+turns-run.log
+turns-runner.pid.txt

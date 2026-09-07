@@ -1,0 +1,59 @@
+masked 2 URL query secret(s) in the journal before writing it
+# task 15 Part D.2: the robot's journal across the deploy onto the head link.
+# MASKED AT CAPTURE by pi_summary.mask_secrets -- no unmasked token is written here.
+# 2026-09-07T02:00:13+00:00  (Pi clock is UTC+1)
+$ ssh -o BatchMode=yes pollen@10.0.0.43 "journalctl -u reachy-mini-daemon.service -o short-iso --no-pager --since '@1788745812'"   # read-only
+# mask_secrets replaced 2 URL query secret(s); unmasked secrets written: 0
+
+2026-09-07T02:50:14+01:00  02:50:14.402 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:50:18+01:00  02:50:18.840 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:50:19+01:00  02:50:19.769 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:51:17+01:00  02:51:17.379 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:51:28+01:00  02:51:28.262 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:51:38+01:00  02:51:38.140 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:51:53+01:00  02:51:53.877 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:52:32+01:00  02:52:32.374 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:52:37+01:00  02:52:37.951 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:52:47+01:00  02:52:47.935 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:53:02+01:00  02:53:02.428 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:53:51+01:00  02:53:51.790 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:55:24+01:00  02:55:24.143 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:55:32+01:00  02:55:32.061 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:55:49+01:00  02:55:49.929 [WARNING] rrrobot.voice.cortex_client [audio]: cortex STT WS closed: received 1012 (service restart); then sent 1012 (service restart)
+2026-09-07T02:55:49+01:00  02:55:49.930 [WARNING] rrrobot.audio_subprocess [audio]: scribe stream closed — reconnecting
+2026-09-07T02:55:49+01:00  02:55:49.938 [WARNING] rrrobot.audio_subprocess [audio]: scribe reconnect failed: [Errno 111] Connect call failed ('10.0.0.44', 18800) — retrying in 2s
+2026-09-07T02:55:49+01:00  02:55:49.942 [INFO] rrrobot.brain_bridge: BrainTransport reader ended: received 1012 (service restart); then sent 1012 (service restart)
+2026-09-07T02:55:50+01:00  02:55:50.969 [INFO] rrrobot.brain_bridge: BrainTransport reconnect failed ([Errno 111] Connect call failed ('10.0.0.44', 18792)); retrying in 1s
+2026-09-07T02:55:51+01:00  02:55:51.956 [INFO] rrrobot.voice.cortex_client [audio]: cortex STT WS connected (ws://10.0.0.44:18800/v1/realtime?token=<REDACTED>> sr=16000)
+2026-09-07T02:55:51+01:00  02:55:51.956 [INFO] rrrobot.audio_subprocess [audio]: Scribe WS reconnected
+2026-09-07T02:55:53+01:00  02:55:53.002 [INFO] rrrobot.brain_bridge: BrainTransport reconnected to ws://10.0.0.44:18792/robot
+2026-09-07T02:56:37+01:00  02:56:37.110 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:57:01+01:00  10.0.0.44:42336 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-07T02:57:17+01:00  02:57:17.513 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:57:38+01:00  02:57:38.981 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:58:02+01:00 reachy-mini sudo[356950]:   pollen : PWD=/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/services/wireless ; USER=root ; COMMAND=/usr/bin/nmcli connection
+2026-09-07T02:58:02+01:00 reachy-mini sudo[356957]:   pollen : PWD=/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/services/wireless ; USER=root ; COMMAND=/usr/bin/nmcli connection
+2026-09-07T02:58:03+01:00  10.0.0.44:56848 - "GET /api/daemon/status HTTP/1.1" 200
+2026-09-07T02:58:03+01:00  10.0.0.44:56854 - "POST /api/apps/start-app/rrrobot HTTP/1.1" 200
+2026-09-07T02:58:03+01:00  10.0.0.44:56866 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-07T02:58:07+01:00  02:58:07.612 [INFO] __main__: Connecting to Reachy Mini...
+2026-09-07T02:58:07+01:00  connection open
+2026-09-07T02:58:07+01:00  02:58:07.786 [INFO] reachy_mini.reachy_mini: Connection mode selected: localhost_only
+2026-09-07T02:58:08+01:00  02:58:08.768 [INFO] __main__: Connected to robot: type='daemon_status' robot_name='reachy_mini' state=<DaemonState.RUNNING: 'running'> wireless_version=True desktop_app_daemon=False simulation_enabled=False mockup_sim_enabled=False no_media=True media_released=False camera_specs_name='' backend_status=RobotBackendStatus(ready=True, motor_control_mode=<MotorControlMode.Disabled: 'disabled'>, last_alive=1788746288.7569177, control_loop_stats={'mean_control_loop_frequency': 47.628285866326095, 'max_control_loop_interval': 0.04997396469116211, 'nb_error': 0, 'motor_controller': 'ControlLoopStats(period=~20.00ms, read_dt=~1.92 ms, write_dt=~0.39 ms)'}, error=None) error=None wlan_ip='10.0.0.43' version='1.10.0' hardware_id='aa499ecc8712f9f2' face_target=FaceTarget(detected=False, x=None, y=None, roll=None, ts=None)
+2026-09-07T02:58:08+01:00  02:58:08.772 [INFO] __main__: Initializing brain bridge (reachyd @ ws://192.168.88.1:18792/robot)...
+2026-09-07T02:58:09+01:00  02:58:09.644 [INFO] rrrobot.brain_bridge: BrainTransport connected to ws://192.168.88.1:18792/robot
+2026-09-07T02:58:09+01:00  02:58:09.644 [INFO] __main__: Brain (reachyd) connected
+2026-09-07T02:58:13+01:00  02:58:13.662 [INFO] __main__: Face tracking connected to movement system
+2026-09-07T02:58:26+01:00  10.0.0.44:45318 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-07T02:58:32+01:00  02:58:32.073 [INFO] rrrobot.audio_subprocess [audio]: STT via cortex -> ws://192.168.88.1:18800/v1/realtime
+2026-09-07T02:58:32+01:00  02:58:32.083 [INFO] rrrobot.voice.cortex_client [audio]: cortex STT WS connected (ws://192.168.88.1:18800/v1/realtime?token=<REDACTED>> sr=16000)
+2026-09-07T02:58:32+01:00  02:58:32.084 [INFO] rrrobot.audio_subprocess [audio]: TTS via cortex -> ws://192.168.88.1:18800/v1/realtime
+2026-09-07T02:58:32+01:00  INFO coral_sidecar: client connected
+2026-09-07T02:58:32+01:00  02:58:32 [INFO] rrrobot.vision.coral_tracker [vision]: coral tracker connected to sidecar at /tmp/rrrobot_coral.sock
+2026-09-07T02:58:41+01:00  02:58:41.936 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:58:48+01:00  02:58:48.762 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:59:36+01:00  02:59:36.126 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+2026-09-07T02:59:46+01:00  02:59:46.293 [INFO] rrrobot.voice.cortex_client [audio]: cortex tts: driven request (gateway drives the whole reply)
+
+# --- token check over the WHOLE pulled text ---
+unmasked token= occurrences: 0

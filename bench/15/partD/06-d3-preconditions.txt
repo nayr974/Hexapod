@@ -1,0 +1,29 @@
+# task 15 Part D.3 preconditions  2026-09-07T02:01:24Z
+
+$ log line marks before the arm (for the ERROR check afterwards)
+  18783 /home/ryan/.local/state/hexapod/log/brain.log
+     20 /home/ryan/.local/state/hexapod/log/stt-nemo-speech.log
+  22202 /home/ryan/.local/state/hexapod/log/tier-a-vllm.log
+    673 /home/ryan/.local/state/hexapod/log/tier-a-vllm.pre-move.log
+   1533 /home/ryan/.local/state/hexapod/log/tier-b-vllm.log
+    575 /home/ryan/.local/state/hexapod/log/tier-b-vllm.pre-move.log
+   2494 /home/ryan/.local/state/hexapod/log/tts-qwen3-vc.log
+  46280 total
+
+$ tier-a journal cursor before
+2026-09-06T05:51:50+00:00 gx10-1 systemd[2143]: Started tier-a-vllm.service - Tier A LLM: Qwen3.8-27B NVFP4 on vLLM (Hexapod).
+
+$ ss -tn (the robot's sockets, on the link, before the arm)
+ESTAB 0      0                                192.168.88.1:18792         192.168.88.2:54130       
+ESTAB 0      0                                192.168.88.1:18800         192.168.88.2:39560       
+
+$ /metrics before
+vllm:num_requests_running{engine="0",model_name="tier-a"} 2.0
+vllm:num_requests_waiting{engine="0",model_name="tier-a"} 0.0
+vllm:num_requests_waiting_by_reason{engine="0",model_name="tier-a",reason="capacity"} 0.0
+vllm:num_requests_waiting_by_reason{engine="0",model_name="tier-a",reason="deferred"} 0.0
+
+$ ping the robot over the link, 20 x 0.2 s, just before
+--- 192.168.88.2 ping statistics ---
+20 packets transmitted, 20 received, 0% packet loss, time 3819ms
+rtt min/avg/max/mdev = 1.373/1.602/1.864/0.132 ms

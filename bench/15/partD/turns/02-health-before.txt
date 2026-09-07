@@ -1,0 +1,4 @@
+mind.enabled: True
+mind.counters: {"absent": 60, "acts": 0, "appraised": 0, "contract_failures": 0, "deduped": 0, "held": 0, "proposals_consumed": 0, "proposals_declined": 0, "proposals_delivered": 0, "proposals_made": 0, "ticks": 60, "unreachable": 0}
+mind.hold: {"active": false, "enabled": true, "expiries": 0, "held": false, "held_by": {"mind_appraise": 38, "mind_residents:intents": 37}, "held_count": 75, "held_s": null, "holds": 33, "last_hold_s": 46.244, "last_release": "audio.end", "max_s": 300.0, "reason": "", "releases": 33, "since": null, "since_ts": null, "total_hold_s": 342.579}
+mind.last_tick: {"at": "2026-09-07T02:12:11.372Z", "state": "absent"}

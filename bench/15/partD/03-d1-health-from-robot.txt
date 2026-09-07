@@ -1,0 +1,51 @@
+# task 15 Part D.1: /health over the head link, from the robot
+# ssh is over Wi-Fi (pollen@10.0.0.43); the curl target is the link address
+# 2026-09-07T01:56:24Z
+
+$ (on the Pi) date -u; ip -br addr show eth1; ip route get 192.168.88.1; curl --version | head -1
+2026-09-07T01:56:26Z
+eth1             UP             192.168.88.2/24 fe80::cc0:6cb1:816e:f2e5/64 
+192.168.88.1 dev eth1 src 192.168.88.2 uid 1000 
+    cache 
+curl 8.14.1 (aarch64-unknown-linux-gnu) libcurl/8.14.1 OpenSSL/3.5.4 zlib/1.3.1 brotli/1.1.0 zstd/1.5.7 libidn2/2.3.8 libpsl/0.21.2 libssh2/1.11.1 nghttp2/1.64.0 nghttp3/1.8.0 librtmp/2.3 OpenLDAP/2.6.10
+
+$ (on the Pi) for i in 1..10: curl -s -o /dev/null -w connect/starttransfer/total  http://192.168.88.1:18792/health
+  run 1  http_code=200  connect=0.002103  starttransfer=0.004703  total=0.006201  size=4697
+  run 2  http_code=200  connect=0.002997  starttransfer=0.006137  total=0.007620  size=4697
+  run 3  http_code=200  connect=0.002373  starttransfer=0.006193  total=0.007351  size=4697
+  run 4  http_code=200  connect=0.001949  starttransfer=0.004537  total=0.006212  size=4697
+  run 5  http_code=200  connect=0.003025  starttransfer=0.005550  total=0.006890  size=4697
+  run 6  http_code=200  connect=0.001890  starttransfer=0.004502  total=0.006086  size=4697
+  run 7  http_code=200  connect=0.001783  starttransfer=0.004064  total=0.006355  size=4697
+  run 8  http_code=200  connect=0.001814  starttransfer=0.004112  total=0.005617  size=4697
+  run 9  http_code=200  connect=0.002250  starttransfer=0.004305  total=0.005768  size=4697
+  run 10  http_code=200  connect=0.002082  starttransfer=0.004435  total=0.005953  size=4697
+
+$ (on the Pi) the body once, over the link
+{"status":"ok","prefix_warm":{"ran":true,"ok":true,"session":"reachy","max_tokens":8,"sealed":{"ran":true,"align_ms":198,"reseed":{"session_id":"reachy","reason":"first","turns":36,"dropped":0,"blocks
+
+$ (on the Pi) the same 10 over Wi-Fi to 10.0.0.44:18792, for comparison
+  run 1  http_code=200  connect=0.009394  starttransfer=0.018691  total=0.022389  size=4697
+  run 2  http_code=200  connect=0.003820  starttransfer=0.013169  total=0.022336  size=4697
+  run 3  http_code=200  connect=0.005302  starttransfer=0.020017  total=0.021166  size=4697
+  run 4  http_code=200  connect=0.005235  starttransfer=0.018371  total=0.022981  size=4697
+  run 5  http_code=200  connect=0.004334  starttransfer=0.017092  total=0.018733  size=4697
+  run 6  http_code=200  connect=0.004879  starttransfer=0.013208  total=0.021388  size=4697
+  run 7  http_code=200  connect=0.004367  starttransfer=0.013218  total=0.017801  size=4697
+  run 8  http_code=200  connect=0.003035  starttransfer=0.015264  total=0.021974  size=4697
+  run 9  http_code=200  connect=0.006531  starttransfer=0.023406  total=0.027954  size=4697
+  run 10  http_code=200  connect=0.003272  starttransfer=0.014064  total=0.028288  size=4697
+
+$ (on the Pi) ws port 18800 reachable over the link? TCP connect only
+  192.168.88.1:18800  ok 10/10  min 1.17 p50 1.40 max 2.00 ms  
+  192.168.88.1:18792  ok 10/10  min 0.40 p50 1.45 max 2.25 ms  
+
+=== percentiles, computed from the rows above (nearest rank) ===
+  LINK 192.168.88.1  tcp connect    n=10 min=1.78 p50=2.08 p90=3.00 max=3.02 ms
+  LINK 192.168.88.1  starttransfer  n=10 min=4.06 p50=4.50 p90=6.14 max=6.19 ms
+  LINK 192.168.88.1  total          n=10 min=5.62 p50=6.20 p90=7.35 max=7.62 ms
+                     all http_code=200, size ['4697']
+  WIFI 10.0.0.44   tcp connect    n=10 min=3.04 p50=4.37 p90=6.53 max=9.39 ms
+  WIFI 10.0.0.44   starttransfer  n=10 min=13.17 p50=15.26 p90=20.02 max=23.41 ms
+  WIFI 10.0.0.44   total          n=10 min=17.80 p50=21.97 p90=27.95 max=28.29 ms
+                     all http_code=200, size ['4697']

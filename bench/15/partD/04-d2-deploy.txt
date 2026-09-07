@@ -1,0 +1,292 @@
+# task 15 Part D.2: robot's sockets onto the link  2026-09-07T01:56:36Z
+
+$ sed -n '30,55p' body/env/overrides.env   (before)
+# wireless either way; wiring the GX10 end alone removes 27x the mean and 35x
+# the jitter from every audio frame, and both paths stream PCM continuously
+# (16 kHz up, 24 kHz down) so the jitter is paid per frame, not per turn.
+# Reversible without touching the brain: put 10.0.0.44 back here and redeploy.
+
+# The brain's /robot WebSocket. Port from brain/src/brain/app.py:48
+# (DEFAULT_PORT = 18792), which task 08 note 6 fixed from the contract: the
+# Pi's own REACHYD_URL default is ws://localhost:18792/robot.
+REACHYD_URL=ws://10.0.0.44:18792/robot
+
+# The voice gateway's /v1/realtime. Port 18800 is the contract's
+# (docs/contracts/voice-protocol-v1.md section 1, "Port | PORT, default
+# 18800", from cortex/app/config.py:22).
+#
+# RECONCILED (task 09 Part C, and confirmed at the Part D deploy). Part A left
+# this line PROVISIONAL because the gateway had not landed and might have
+# shared the brain's 18792. It did not: the gateway is a module inside the
+# brain process that binds 18800 as a SECOND listener onto the same app, so
+# 18800 is right. /health on either port reports
+# "voice":{"path":"/v1/realtime","port":18800}.
+CORTEX_WS_URL=ws://10.0.0.44:18800/v1/realtime
+
+# The ambient audio sidecar. `false`, not a repointed URL.
+#
+# The robot pulls `AMBIENT_WS_URL=ws://10.0.0.26:18801/v1/ambient` -- the Mac
+# mini's ambient socket. Nothing on the GX10 serves `/v1/ambient`: the rewrite
+
+$ ls -l body/env/ | head
+total 48
+drwxrwxr-x 2 ryan ryan  4096 Sep  6 23:57 history
+-rw------- 1 ryan ryan 12913 Sep  6 23:57 merged.env
+-rw-rw-r-- 1 ryan ryan  6511 Sep  7 01:53 overrides.env
+-rw------- 1 ryan ryan 12913 Sep  6 23:56 robot.env
+drwxrwxr-x 2 ryan ryan  4096 Sep  6 23:57 wheels
+
+=== make robot-pull-env  2026-09-07T01:56:42Z ===
+    . RRROBOT_DIAG_TRANSCRIPT
+    . RRROBOT_DIAG_TTS
+    . RRROBOT_ECHO_FRESHNESS_S
+    . RRROBOT_MIN_BARGE_IN_SPEECH_RUN_S
+    . RYAN_MIC_GAIN
+    . SEMANTIC_ENDPOINTER_THRESHOLD
+    . TRANSCRIBE_FACE_DECAY_S
+    . USE_CORTEX_STT
+    . USE_CORTEX_TTS
+    . VAD_CONFIDENCE_AVG_LOGPROB_THRESHOLD
+    . VAD_CONFIDENCE_WINDOW
+    . VAD_MIN_SILENCE_MS
+    . VAD_MIN_SILENCE_MS_CLEAN
+    . VAD_MIN_SILENCE_MS_COMPLETE
+    . VAD_MIN_SILENCE_MS_INCOMPLETE
+    . VAD_MIN_SILENCE_MS_VERY_COMPLETE
+    . VAD_MIN_SPEECH_MS
+    . VAD_PREFIX_PADDING_MS
+    . VAD_THRESHOLD
+    . VISION_ACQUIRE_THROTTLE_HZ
+    . VISION_DEVICE
+    . VOLUME_GATE_ABSENT_PEAK
+    . VOLUME_GATE_FACE_DECAY_S
+    . VOLUME_GATE_PRESENT_PEAK
+==> Pull complete. `make robot-deploy` will now run.
+make robot-pull-env exit 0  2026-09-07T01:56:44Z
+
+=== the overrides edit  2026-09-07T01:56:50Z ===
+$ sed -i on the two anchor lines only
+exit 0
+$ grep -n '^REACHYD_URL=\|^CORTEX_WS_URL=' body/env/overrides.env   (after)
+38:REACHYD_URL=ws://192.168.88.1:18792/robot
+50:CORTEX_WS_URL=ws://192.168.88.1:18800/v1/realtime
+
+$ git diff --stat body/env/overrides.env
+ body/env/overrides.env | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+=== app version and wheel BEFORE the deploy  2026-09-07T01:56:59Z ===
+$ (on the Pi) installed rrrobot version + wheel mtime
+rrrobot 0.2.564
+ (env stat, no content)
+$ (GX10) ls -l body/env/wheels
+total 6336
+-rw-rw-r-- 1 ryan ryan 3242525 Sep  6 23:56 rrrobot-0.2.563-py3-none-any.whl
+-rw-rw-r-- 1 ryan ryan 3242527 Sep  6 23:56 rrrobot-0.2.564-py3-none-any.whl
+$ sha256 of the wheel
+62b4a603b5376494fc5b688920360cf1afec2d31760d014f125cbeb36542e3ee  body/env/wheels/rrrobot-0.2.563-py3-none-any.whl
+fdc6f8e12ff8a10ca174101a4fbfacc21e0c001d6cc2673d5ff8ad48d7f75bf3  body/env/wheels/rrrobot-0.2.564-py3-none-any.whl
+$ (on the Pi) rrrobot app status before
+{"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"running","error":null}
+
+=== RRRobot source state before the deploy (the deploy script bumps its patch version; nothing else touched) ===
+$ (cd ~/Repos/RRRobot) git log --oneline -1 / branch / status / version
+487a4db voice: play-only TTS behind TTS_DRIVEN_BY_GATEWAY (contract v1.1 §10)
+hexapod/tts-driven
+ M robot/pyproject.toml
+7:version = "0.2.564"
+ robot/pyproject.toml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+=== make robot-deploy ROBOT_FLAGS=--yes   2026-09-07T01:57:25Z ===
+python3 body/deploy/robot_deploy.py --yes
+==> Preflight
+    RRRobot     /home/ryan/Repos/RRRobot/robot
+    commit      487a4db095fc59bbed1740e41c67e4a2e27c3bf1  (DIRTY WORKING TREE)
+    pulled env  body/env/robot.env (40 keys)
+    target      pollen@10.0.0.43:/venvs/apps_venv
+    ssh key     /home/ryan/.ssh/id_ed25519
+    overrides   body/env/overrides.env (5 keys)
+    secrets     /home/ryan/.config/hexapod/robot-secrets.env -> REACHYD_TOKEN (values never printed)
+==> Running RRRobot's deploy_to_robot_mac.sh (it builds the wheel and bumps the patch version in RRRobot's pyproject.toml)
+  $ /home/ryan/Repos/RRRobot/robot/deploy_to_robot_mac.sh -RobotHost 10.0.0.43 -RobotUser pollen -AppsVenv /venvs/apps_venv -SshKey /home/ryan/.ssh/id_ed25519 -SkipEnv -SkipDaemonRestart -AntennaPid 100,0,20 -StewartPid 300,0,0 -BodyPid 200,0,0 -CameraMode R2304x1296at30fps
+==> Using Python: /usr/bin/python3
+==> Target robot: pollen@10.0.0.43  (key: /home/ryan/.ssh/id_ed25519)
+==> Lint gate: syntax + undefined-name check on src/rrrobot
+==> Lint gate: pyflakes unavailable — syntax-only (run '/usr/bin/python3 -m pip install pyflakes' for the full gate)
+==> Cleaning stale build artifacts
+==> Bumping patch version in pyproject.toml
+    New version: 0.2.565
+==> Building wheel from /home/ryan/Repos/RRRobot/robot
+Processing /home/ryan/Repos/RRRobot/robot
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: rrrobot
+  Building wheel for rrrobot (pyproject.toml): started
+  Building wheel for rrrobot (pyproject.toml): finished with status 'done'
+  Created wheel for rrrobot: filename=rrrobot-0.2.565-py3-none-any.whl size=3242527 sha256=03f643bf2629b473eb2a40218c4a64ad868dcec54610b5bbe44c5b7ebf5164fc
+  Stored in directory: /tmp/pip-ephem-wheel-cache-fg5lq78r/wheels/44/55/45/0ea545cb9a29dbdbaab5c6d14bd65d12b5eca9831aa6547457
+Successfully built rrrobot
+    Built rrrobot-0.2.565-py3-none-any.whl
+==> Uploading to pollen@10.0.0.43:/tmp/rrrobot-0.2.565-py3-none-any.whl
+==> Installing into /venvs/apps_venv (flags: --force-reinstall --no-deps)
+Looking in indexes: https://pypi.org/simple, https://www.piwheels.org/simple
+Processing /tmp/rrrobot-0.2.565-py3-none-any.whl
+Installing collected packages: rrrobot
+  Attempting uninstall: rrrobot
+    Found existing installation: rrrobot 0.2.564
+    Uninstalling rrrobot-0.2.564:
+      Successfully uninstalled rrrobot-0.2.564
+Successfully installed rrrobot-0.2.565
+==> Verifying entry point
+reachy_mini_apps: ['rrrobot']
+==> No local EOU model at /home/ryan/.cache/livekit-eou, skipping
+    Download with: huggingface-cli download livekit/turn-detector --local-dir /home/ryan/.cache/livekit-eou
+==> Uploading motor PID patcher
+==> Patching motor PID (antenna=100,0,20 stewart=300,0,0 body=200,0,0)
+-- /venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml
+[no-op] /venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml: all motor PIDs already at target
+-- /venvs/apps_venv/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml
+[no-op] /venvs/apps_venv/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml: all motor PIDs already at target
+    The daemon caches PID values at startup — it is restarted at the
+    end of this deploy (unless -SkipDaemonRestart) to apply them.
+==> Granting CAP_SYS_NICE to /venvs/apps_venv python (soft-realtime tick thread)
+    applied: /home/pollen/.local/share/uv/python/cpython-3.12.12-linux-aarch64-gnu/bin/python3.12 cap_sys_nice=eip
+==> Deploying camera-resolution override (mode: R2304x1296at30fps)
+    unchanged: /opt/reachy_overrides/daemon_main.py
+    unchanged: /opt/reachy_overrides/daemon_launcher.sh
+    unchanged: /etc/systemd/system/reachy-mini-daemon.service.d/override.conf
+    no changes; daemon left running
+==> Deploying Coral Edge-TPU runtime + coral-venv
+    libedgetpu1-std 16.0tf2.19.1-1.trixie already installed
+    coral-venv already provisioned (/home/pollen/coral-venv)
+    coral-venv python already has cap_sys_nice
+    Edge TPUs visible: [{'type': 'usb', 'path': '/sys/bus/usb/devices/1-1.2.2'}]
+    coral runtime OK
+==> Skipping .env sync (-SkipEnv)
+==> Skipping daemon restart (-SkipDaemonRestart)
+
+Done. (Re)launch RRRobot from the Reachy Mini Control app to pick up the new code.
+==> Stocking the rollback wheel store
+    stored body/env/wheels/rrrobot-0.2.565-py3-none-any.whl  sha256 03f643bf2629b473eb2a40218c4a64ad868dcec54610b5bbe44c5b7ebf5164fc
+    pruned rrrobot-0.2.563-py3-none-any.whl
+==> Merging body/env/overrides.env over the pulled .env
+    replaced in place: REACHYD_URL (line 14)
+    already correct: REACHYD_TOKEN (line 16)
+    replaced in place: CORTEX_WS_URL (line 221)
+    already correct: AMBIENT_AUDIO_ENABLED (line 229)
+    already correct: TTS_DRIVEN_BY_GATEWAY (line 235)
+
+==> Masked diff: the robot's live .env -> what would be written
+  ~ CORTEX_WS_URL: 'ws://10.0.0.44:18800/v1/realtime' -> 'ws://192.168.88.1:18800/v1/realtime'
+  ~ REACHYD_URL: 'ws://10.0.0.44:18792/robot' -> 'ws://192.168.88.1:18792/robot'
+
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'ls -d /venvs/apps_venv/lib/python3.* 2>/dev/null | head -n1'
+Write this .env to pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env and restart the daemon? [--yes]
+    history: body/env/history/20260907T015742Z-deploy.env
+==> Writing /venvs/apps_venv/lib/python3.12/.env
+  $ scp -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes /home/ryan/Repos/Hexapod/body/env/merged.env pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'chmod 600 '"'"'/venvs/apps_venv/lib/python3.12/.env'"'"''
+==> Restarting reachy-mini-daemon (moved here from the script's own line 377 so it happens after the env write)
+  $ ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes -i /home/ryan/.ssh/id_ed25519 -o IdentitiesOnly=yes pollen@10.0.0.43 'sudo -n systemctl restart reachy-mini-daemon'
+==> Starting rrrobot (the daemon restart took it down)
+  poll  GET http://10.0.0.43:8000/api/daemon/status  (every 1 s, up to 60 s)
+        daemon API answered after 14 polls (13.2 s)
+  $     POST http://10.0.0.43:8000/api/apps/start-app/rrrobot
+        HTTP 200  {"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"starting","error":null}
+  poll  GET http://10.0.0.43:8000/api/apps/current-app-status  (every 1 s, up to 90 s)
+           0.0 s  state=running
+        app 'rrrobot' is running after 0.0 s (1 poll)
+
+Done. rrrobot is running on the new wheel and the merged .env.
+Verify from the brain side that both sockets came back:
+  ss -tn | grep -E '18792|18800'
+make robot-deploy exit 0   2026-09-07T01:58:03Z
+
+=== D.2 verification  2026-09-07T01:58:24Z ===
+$ ss -tn | grep -E '18792|18800'   (brain side)
+ESTAB      0      0                                192.168.88.1:18792         192.168.88.2:54130       
+
+$ ss -tnp | grep 192.168.88.2   (brain side, with the process)
+ESTAB      0      0                                192.168.88.1:18792         192.168.88.2:54130 users:(("brain",pid=1802051,fd=20))         
+
+$ brain.log: the /robot accept and the voice socket-open lines since the restart (line 18226 on)
+3:INFO:     10.0.0.43:42690 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+5:2026-09-07 01:55:32,091 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+35:2026-09-07 01:55:49,916 INFO    brain.body.server: robot robot-625c2bd6 disconnected from session reachy
+124:INFO:     10.0.0.43:40312 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+126:2026-09-07 01:55:51,962 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+128:INFO:     10.0.0.43:56202 - "WebSocket /robot" [accepted]
+130:2026-09-07 01:55:52,993 INFO    brain.body.server: robot robot-25e8ac25 connected to session reachy
+161:INFO:     10.0.0.43:34382 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+163:2026-09-07 01:56:37,130 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+204:INFO:     10.0.0.43:57934 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+206:2026-09-07 01:57:17,321 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+249:INFO:     10.0.0.43:59950 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+251:2026-09-07 01:57:39,005 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+261:2026-09-07 01:57:44,368 INFO    brain.body.server: robot robot-25e8ac25 disconnected from session reachy
+281:INFO:     192.168.88.2:54130 - "WebSocket /robot" [accepted]
+283:2026-09-07 01:58:09,638 INFO    brain.body.server: robot robot-528d4697 connected to session reachy
+
+$ brain.log verbatim tail of the socket lines
+18351:2026-09-07 01:55:51,962 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+18353:INFO:     10.0.0.43:56202 - "WebSocket /robot" [accepted]
+18355:2026-09-07 01:55:52,993 INFO    brain.body.server: robot robot-25e8ac25 connected to session reachy
+18388:2026-09-07 01:56:37,130 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+18431:2026-09-07 01:57:17,321 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+18476:2026-09-07 01:57:39,005 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+18506:INFO:     192.168.88.2:54130 - "WebSocket /robot" [accepted]
+18508:2026-09-07 01:58:09,638 INFO    brain.body.server: robot robot-528d4697 connected to session reachy
+
+$ (on the Pi) rrrobot version after
+rrrobot 0.2.565
+$ (on the Pi) app status after
+{"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"running","error":null}
+
+$ (on the Pi) ss -tn on the app's side
+ESTAB 0      0       192.168.88.2:54130 192.168.88.1:18792
+
+=== D.2 sockets on the link, the four independent views  2026-09-07T02:00:30Z ===
+
+1. brain.log, the /robot accept and the voice socket-open, peer 192.168.88.2:
+18355:2026-09-07 01:55:52,993 INFO    brain.body.server: robot robot-25e8ac25 connected to session reachy
+18508:2026-09-07 01:58:09,638 INFO    brain.body.server: robot robot-528d4697 connected to session reachy
+18623:2026-09-07 01:59:46,326 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+18669:2026-09-07 02:00:18,144 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+
+2. ss -tn on the brain side (peers on 18792 and 18800):
+ESTAB      0      0                                192.168.88.1:18792         192.168.88.2:54130       
+ESTAB      0      0                                192.168.88.1:18800         192.168.88.2:39560       
+ESTAB      0      0                                192.168.88.1:18800         192.168.88.2:54774       
+
+3. the Pi journal (masked, bench/15/partD/05-d2-pi-journal-masked.txt):
+2026-09-07T02:58:09+01:00  02:58:09.644 [INFO] rrrobot.brain_bridge: BrainTransport connected to ws://192.168.88.1:18792/robot
+2026-09-07T02:58:32+01:00  02:58:32.083 [INFO] rrrobot.voice.cortex_client [audio]: cortex STT WS connected (ws://192.168.88.1:18800/v1/realtime?token=<REDACTED>> sr=16000)
+
+4. app version and wheel:
+   before: rrrobot 0.2.564  sha256 fdc6f8e12ff8a10ca174101a4fbfacc21e0c001d6cc2673d5ff8ad48d7f75bf3  3242527 B
+total 6336
+-rw-rw-r-- 1 ryan ryan 3242527 Sep  6 23:56 rrrobot-0.2.564-py3-none-any.whl
+-rw-rw-r-- 1 ryan ryan 3242527 Sep  7 01:57 rrrobot-0.2.565-py3-none-any.whl
+fdc6f8e12ff8a10ca174101a4fbfacc21e0c001d6cc2673d5ff8ad48d7f75bf3  body/env/wheels/rrrobot-0.2.564-py3-none-any.whl
+03f643bf2629b473eb2a40218c4a64ad868dcec54610b5bbe44c5b7ebf5164fc  body/env/wheels/rrrobot-0.2.565-py3-none-any.whl
+   RRRobot HEAD still 487a4db on hexapod/tts-driven; the ONLY source change is the deploy script's own patch bump:
+487a4db voice: play-only TTS behind TTS_DRIVEN_BY_GATEWAY (contract v1.1 §10)
+ M robot/pyproject.toml
+7:version = "0.2.565"
+
+$ the voice accept and its socket-open line, paired (brain.log lines 18521 and 18523)
+INFO:     192.168.88.2:39560 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+2026-09-07 01:58:32,108 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=True)
+
+$ every accept from the link peer since the deploy (first 6)
+18506:INFO:     192.168.88.2:54130 - "WebSocket /robot" [accepted]
+18521:INFO:     192.168.88.2:39560 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+18531:INFO:     192.168.88.2:46786 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+18554:INFO:     192.168.88.2:46798 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+18606:INFO:     192.168.88.2:49118 - "WebSocket /v1/realtime?token=<masked>" [accepted]
+18621:INFO:     192.168.88.2:49130 - "WebSocket /v1/realtime?token=<masked>" [accepted]

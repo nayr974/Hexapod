@@ -1,0 +1,58 @@
+# task 15 Part D.3: the arms' shared checks  2026-09-07T02:20:44Z
+
+## arm 1 (contended)  window 02:02:20Z .. 02:06:02Z   -> bench/15/partD/turns-perturbed/
+## arm 2 (rerun)      window 02:12:18Z .. 02:19:25Z   -> bench/15/partD/turns/
+
+$ tier-a ERROR/Traceback/CRITICAL in the two windows (read-only journal + log)
+  window 02:02:20Z .. 02:06:03Z:
+    journal matches: 0
+    journal lines:   1
+  window 02:12:18Z .. 02:19:26Z:
+    journal matches: 0
+    journal lines:   1
+
+$ tier-a-vllm.log lines added since the D.3 mark (22202) and the ERROR count
+23628
+  ERROR|Traceback|Exception|CRITICAL: 0
+  400 Bad Request: 0
+
+$ brain.log since the D.3 mark (18783) and its ERROR count
+20182
+  ERROR|Traceback|CRITICAL: 0
+
+$ tier-b-vllm.log lines added since the D.3 mark (1533)
+1637
+
+$ /metrics now
+vllm:num_requests_running{engine="0",model_name="tier-a"} 0.0
+vllm:num_requests_waiting{engine="0",model_name="tier-a"} 0.0
+
+$ /metrics 1 Hz over each arm (from the arms' own vllm-metrics.csv)
+  bench/15/partD/turns-perturbed/vllm-metrics.csv: 223 samples
+iso_timestamp,running,waiting
+  bench/15/partD/turns/vllm-metrics.csv: 422 samples
+iso_timestamp,running,waiting
+
+$ the robot's sockets, still on the link, after both arms
+ESTAB      0      0                                192.168.88.1:18792         192.168.88.2:54130       
+ESTAB      0      0                                192.168.88.1:18800         192.168.88.2:39560       
+
+$ /health now (status + version)
+{"status":"ok","prefix_warm":{"ran":true,"ok":true,"session":"reachy","max_tokens":8,"tools":7,"history_turns":36,"histo
+
+$ brain unit, after both arms (NRestarts must still be 0; only D.1 restarted it)
+MainPID=1802041
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Mon 2026-09-07 01:55:50 UTC
+
+$ link ping after both arms
+20 packets transmitted, 20 received, 0% packet loss, time 3821ms
+rtt min/avg/max/mdev = 1.441/1.666/2.226/0.218 ms
+
+$ enP7s7 counters after the arms (Part C left tx_dropped at 36 with no stable address)
+    RX:  bytes packets errors dropped  missed   mcast           
+    2434629460 4834204      0       0       0  357494 
+    TX:  bytes packets errors dropped carrier collsns           
+    3134545690 4475386      0      20       0       0 
+    altname enP7p1s0

@@ -1,0 +1,104 @@
+# task 15 D.3: a SECOND session was working on gx10-1 during both ten-turn arms
+# discovered 2026-09-07T02:32Z, after the arms, while checking git status
+
+The brief said HEAD was f287ace and everything was pushed. It is not, and it was not
+alone: another Claude session on THIS box (pid 43442, 'claude --resume', started
+2026-09-06 05:56:59) was running task 14 Part F.6 probes and live contract tests
+against the same Tier A and Tier B engines throughout, and committed while arm 2 ran.
+
+$ ps -eo pid,lstart,cmd | grep 'claude --resume'
+  43442 Sun Sep  6 05:56:59 2026 claude --resume
+
+$ git log --oneline -3   (HEAD moved under this session)
+ebe3a11 Task 14 review fixes
+f287ace Task 14 Part F: the collapse diagnosed, ten turns, the hour on the robot
+ea58fbc Task 16: DepthAI driver build check on arm64 under Jazzy, no camera
+
+$ git log -1 --format='%H %ci %s'   (committed at 02:18:20Z, inside arm 2's 02:12:18-02:19:25Z window)
+ebe3a116c56752868be7abc483108d00da9663e7 2026-09-07 02:18:20 +0000 Task 14 review fixes
+
+$ git status --short   (their working tree, not this session's; only overrides.env and the results file are ours)
+ M REWRITE-PLAN.md
+ M body/env/overrides.env
+ M brain/src/brain/app.py
+ M brain/src/brain/context/__init__.py
+ M brain/src/brain/context/history.py
+ M brain/src/brain/gateway/__init__.py
+ M brain/src/brain/gateway/errors.py
+ M brain/src/brain/gateway/gateway.py
+ M brain/src/brain/mind_loop/appraise.py
+ M brain/src/brain/mind_loop/loop.py
+ M brain/src/brain/scheduler/hold.py
+ M brain/src/brain/turn/engine.py
+ M docs/contracts/store.md
+ M docs/results/14-mind-slice-1.md
+ M docs/results/15-head-link-direct.md
+ M docs/rules/brain-core.md
+ M tests/contract/test_model_gateway.py
+ M tests/rules/test_history.py
+?? bench/08/live/20260907T021325Z/
+?? bench/08/live/20260907T021434Z/
+?? bench/08/live/20260907T021459Z/
+?? bench/08/live/20260907T021524Z/
+?? bench/08/live/20260907T021939Z/
+?? bench/08/live/20260907T022012Z/
+?? bench/08/live/20260907T022033Z/
+?? bench/08/live/20260907T022315Z/
+?? bench/08/live/20260907T022341Z/
+?? bench/08/live/20260907T022419Z/
+?? bench/08/live/20260907T022906Z/
+?? bench/14/partF6/
+
+== their load on the engines, by mtime ==
+$ ls -l --time-style=full-iso bench/14/partF6/
+total 32
+-rw-rw-r-- 1 ryan ryan 3254 2026-09-07 02:26:53.437305311 +0000 00-probe-notes.md
+-rw-rw-r-- 1 ryan ryan  583 2026-09-07 02:26:02.576142014 +0000 00-versions.txt
+-rw-rw-r-- 1 ryan ryan 4022 2026-09-07 02:03:04.645717978 +0000 01-cancel-arm.json
+-rw-rw-r-- 1 ryan ryan 5268 2026-09-07 02:05:27.081175289 +0000 02-cancel-and-control.json
+-rw-rw-r-- 1 ryan ryan 4017 2026-09-07 02:06:00.288281905 +0000 03-cancel-clean.json
+-rw-rw-r-- 1 ryan ryan 7125 2026-09-07 02:03:43.269502658 +0000 cancel_probe.py
+
+their own notes' timestamps for the three probe runs (bench/14/partF6/00-probe-notes.md):
+32:| at (UTC) | 02:02:44 | 02:04:04 | 02:05:39 |
+  -> 02:02:44, 02:04:04, 02:05:39, each ONE priority-1 Tier A request with max_tokens=300
+  -> all three are inside D.3 arm 1's window 02:02:20Z .. 02:06:02Z
+  their control arm, uncancelled, took 48.79 s at 6.1 tok/s and their notes say
+  'under the load the box was carrying' -- that load was this session's arm 1.
+
+$ ls -l --time-style=full-iso bench/08/live/ | tail -14   (tests/contract/test_model_gateway.py::test_live_smoke, one 20-token completion per tier per run)
+drwxrwxr-x 2 ryan ryan 4096 2026-09-07 01:53:48.038258837 +0000 20260907T000035Z
+drwxrwxr-x 2 ryan ryan 4096 2026-09-07 01:53:48.038398326 +0000 20260907T000945Z
+drwxrwxr-x 2 ryan ryan 4096 2026-09-07 01:53:48.038529446 +0000 20260907T002728Z
+drwxrwxr-x 2 ryan ryan 4096 2026-09-07 02:13:29.519724215 +0000 20260907T021325Z
+drwxrwxr-x 2 ryan ryan 4096 2026-09-07 02:14:38.604946024 +0000 20260907T021434Z
+drwxrwxr-x 2 ryan ryan 4096 2026-09-07 02:15:03.641026406 +0000 20260907T021459Z
+drwxrwxr-x 2 ryan ryan 4096 2026-09-07 02:15:28.394105880 +0000 20260907T021524Z
+drwxrwxr-x 2 ryan ryan 4096 2026-09-07 02:19:44.391927799 +0000 20260907T021939Z
+drwxrwxr-x 2 ryan ryan 4096 2026-09-07 02:20:14.956025929 +0000 20260907T022012Z
+drwxrwxr-x 2 ryan ryan 4096 2026-09-07 02:20:38.913102847 +0000 20260907T022033Z
+drwxrwxr-x 2 ryan ryan 4096 2026-09-07 02:23:18.994616813 +0000 20260907T022315Z
+drwxrwxr-x 2 ryan ryan 4096 2026-09-07 02:23:56.046735775 +0000 20260907T022341Z
+drwxrwxr-x 2 ryan ryan 4096 2026-09-07 02:24:20.529814380 +0000 20260907T022419Z
+drwxrwxr-x 2 ryan ryan 4096 2026-09-07 02:29:09.142741019 +0000 20260907T022906Z
+  -> 02:13:25, 02:14:34, 02:14:59, 02:15:24 are inside D.3 arm 2's window 02:12:18Z .. 02:19:25Z
+
+$ their edits to the brain's source during arm 2 (they do NOT affect the running process:
+  brain.service has NRestarts=0 and MainPID 1802041 from 01:55:50Z)
+-rw-rw-r-- 1 ryan ryan 133023 2026-09-07 02:13:04.335310590 +0000 brain/src/brain/app.py
+-rw-rw-r-- 1 ryan ryan  35367 2026-09-07 02:12:28.018915719 +0000 brain/src/brain/mind_loop/loop.py
+-rw-rw-r-- 1 ryan ryan  10373 2026-09-07 02:11:44.955454608 +0000 brain/src/brain/scheduler/hold.py
+-rw-rw-r-- 1 ryan ryan 139889 2026-09-07 02:12:01.863442782 +0000 brain/src/brain/turn/engine.py
+
+== what this does to D.3 ==
+The two ten-turn arms were contended by TWO independent sources, not one:
+  1. the robot's own microphone -- five ambient turns per arm, spoken by the Pi,
+     visible as 'in chain: no' rows in each arm's measure.md;
+  2. this second session's Tier A/Tier B probes -- three priority-1 300-token
+     requests inside arm 1 and four live-smoke completions inside arm 2, which
+     go straight to 127.0.0.1:8000 and 8004 and therefore do NOT appear in the
+     brain's model_gateway ledger at all. They DO appear in /metrics: running
+     max 3 and waiting max 2 in arm 1, against 2/1 in both reference arms.
+Neither arm can be compared to task 13 check 1 (3.338 s) or task 14 Part F (4.631 s).
+Nothing was done about it: the other session's work was not interrupted and its
+files were not touched. The finding is recorded and the arms are kept as taken.
