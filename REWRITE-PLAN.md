@@ -534,7 +534,8 @@ Re-derive differently:
   in whole blocks and the volatile tail stays under its 500-token budget.
   Built and measured in task 13: history sits above the prelude boundary
   in the stable region, reseals one block higher at 96 tokens of headroom,
-  kept at most eight blocks (four since task 14 Part E) dropping the
+  kept at most eight blocks (four for task 14 Part E's `spend_down` arms,
+  back to eight under E.2's `per_turn` layout) dropping the
   oldest whole one, and is scoped
   to the session and the day boundary; cached tokens stepped up by exactly
   one block under live speech and follow-ups were answered from it. Its

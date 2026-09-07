@@ -4,9 +4,15 @@ Results for `docs/tasks/14-mind-slice-1-affect-and-inner-voice.md`. Raw output,
 scripts and logs under `bench/14/`.
 
 **The state this task leaves the robot in**, as of 2026-09-07 **01:47Z**, the end
-of Part F. Repo `c0f1c6f` (the brief for Part F named `ec45a10`; the task 15
+of Part F. Repo `27105b9` (the brief for Part F named `6ab9d7a`; the task 15
 session committed twice while Part F was reading, neither commit touching
-`brain/` or `mind/`). `brain.service` **MainPID 1481302, started 00:36:18Z,
+`brain/` or `mind/`). Those two hashes read `c0f1c6f` and `ec45a10` while the
+pass ran: the branch was **rebased twice** afterwards to interleave the planning
+session's task 15-17 briefs, so every hash in this file has been rewritten to
+its reachable equivalent. The rebase touched only `CLAUDE.md`,
+`DESIGN-SUMMARY.md`, `docs/HANDOFF-PLANNING-SESSION.md` and three
+`docs/tasks/` briefs; `brain/`, `mind/`, `tests/` and `bench/14/` are
+byte-identical across it. `brain.service` **MainPID 1481302, started 00:36:18Z,
 `NRestarts=0`, `/health` ok** — one restart, made by Part F behind
 `uv run python -c "import brain.app"`, and the only unit any of task 14 restarted.
 Knobs: **`BRAIN_MIND_LOOP=1`, `BRAIN_MIND_YIELD=1`** (Part D's winning state),
@@ -44,7 +50,10 @@ as a stub that raises `mind.common.NotYet("… is task 15: …")`.
 | `mind/src/mind/rhythm.py` | 586 | 149-164 | the coarse baseline, the comparator, the occurrence ledger, and the null defined explicitly |
 | `mind/src/mind/__init__.py` | 36 | | the engine list and the state/ledger map |
 
-4,923 lines of library, 2,967 lines of tests in `tests/rules/test_mind_*.py`.
+4,923 lines of library, 2,967 lines of tests in the six engine files
+`tests/rules/test_mind_{mood,soma,drives,taste,route,rhythm}.py`. (That glob
+also matches Part C's `test_mind_loop*.py` now, another 1,447 lines; the 459
+count in "Tests and lint" is the six plus the store contract.)
 
 `mind` has **no dependencies** (`mind/pyproject.toml`) and never imports
 `brain`: the store arrives as `common.StoreLike`, the store contract's four
@@ -88,7 +97,7 @@ empty tuple, never a fault, which is why the readers can ship before Phase 4.
 | `people.json`, `goals.json`, `curiosities.json` | task 15 | | the standing appraisals take them as inputs and simply do not fire today |
 
 `drives` writes nothing at all: rule 97's engine "owns no state", and the
-levels are snapshotted into `mind.mood`'s row for display (`mood.py:853-861`).
+levels are snapshotted into `mind.mood`'s row for display (`mood.py:1209-1211`, declared `:596-597`, echoed to the ledger row at `:1273`).
 
 ### Migration 0007
 
@@ -522,7 +531,7 @@ Per-line rules carried, with their reasons:
 * **line 5** is withheld unless `state.rest` is fresh ≤ 90 s, and an awake robot
   says nothing: §6 gives rest three bands and no fourth. The groggy variant
   needs `woke_from_rest_at`, which the gate keeps in memory
-  (`brain/turn/gates.py:601`) but does not put on the row; it is read if present
+  (`brain/turn/gates.py:602`, set again at `:644`) but does not put on the row; it is read if present
   and its absence is simply no groggy window (B.4.5).
 * **line 6** keeps entries ≤ 90 s, the last three, 60 chars each.
 * **line 10** keeps a realign note ≤ 10 days old.
@@ -559,10 +568,12 @@ $ uv run python bench/14/partB/measure.py          # 0.413 s, 2026-09-06T22:17Z
 | the `self.*` placeholders only (today's block) | 9 | 136 | 127 | 27.2% |
 | two unreachable integrations only | 3 | 22 | 20 | 4.4% |
 | **no rows at all** | 0 | **0** | 0 | **0%** |
-| **as it ships**, capped at `SELF_BUDGET_TOKENS` = 130 | 6 | **125** | 118 | **25.0%** |
+| **as it ships**, capped at `SELF_BUDGET_TOKENS` = 130 | 6 | **125** | 119 | **25.0%** |
 
-The approximation runs 2-4% under the engine's count on this text, which is
-close enough that the offline tests and the robot are budgeting the same block.
+The approximation runs under the engine's count on this text by 2.4-2.7% on
+the two fully-populated cases and by 4.8-9.1% on the three sparse ones (the
+constant-4 overhead is a larger share of a short block), which is close enough
+that the offline tests and the robot are budgeting the same block.
 
 **What the 130-token ceiling drops.** At full population the ceiling keeps
 lines 1-5 (mood, stance, needs, body, rest) and drops the ten below them —
@@ -636,7 +647,7 @@ recorded.
    The brief says to "read its rules key from `mind-inner-voice.md`", which is
    `inner_voice.json.need_bands`; Part A's mapping table sends
    `inner_voice.json` to `state.mind.route`; and Part C, running alongside,
-   gave the election a row of its own (`brain/mind_loop/residents.py:411`) whose
+   gave the election a row of its own (`brain/mind_loop/residents.py:410`) whose
    band field is `bands` with values `high` / `moderate` / `low`. The composer
    reads `mind.need_lane.bands` first and `mind.route.need_bands` second, so it
    is right under either, and the line is absent until one of them exists.
@@ -767,6 +778,15 @@ Sizes: `brief.py` 568 lines, `deliver.py` 695, `loop.py` 733, `residents.py`
 lines for a 2,998-line orchestrator plus its four helpers, with the comments
 carrying the rule and its source line.
 
+**The line numbers and sizes in this section are as of Part C's own commit,
+`b03336f`.** Part D's `SpeechHold` wiring and D.10's gateway check moved them:
+at HEAD `loop.py` is 802 lines and `route_effects.py` 635 (3,625 in total), and
+the landmarks above resolve to `loop.py:694` (`JOB_SPECS`), `:342`
+(`tick_appraise`), `:597` (`health`), `:659` (`attach`), `app.py:1312`
+(`_build_mind`), built `:843`, `/health.mind` at `:2257`, `appraise.py:151`
+(`load_prompt`) and `:215` (`unreachable`). Every other reference in the table
+is unchanged.
+
 ### C.2 The job table
 
 Registered at runtime through `Scheduler.add_job`, not declared in
@@ -789,8 +809,9 @@ whether these exist depends on a knob. `MindLoop.attach` (`loop.py:602`).
 
 **Why six are quiet.** `JobSpec.quiet` keeps the `jobs` row and writes no
 `ledger` history (task 12 Part D). The four short-cadence jobs would write
-about **26,000 scheduler rows a day** into a table `docs/contracts/store.md`
-rule 2 never prunes, saying nothing the `jobs` row does not. What the *mind*
+about **27,000 scheduler rows a day** into a table `docs/contracts/store.md`
+rule 2 never prunes (three at 10 s and one at 60 s: 3 x 8,640 + 1,440 =
+27,360), saying nothing the `jobs` row does not. What the *mind*
 records per tick is a different thing and is written regardless: one
 `source = "appraiser"` row per appraisal and one `source = "route"` row per
 decision. Verified live: `bench/14/partC/10-live-jobs.txt`, "scheduler ledger
@@ -989,7 +1010,9 @@ the knob at its new default. `bench/14/partC/09-health-mind-live.txt`,
 `10-live-jobs.txt`:
 
 * all ten jobs registered, `mind_appraise`, `mind_route` and `mind_residents`
-  ticking at 10 s and ending `success`, `mind_rhythm` at 60 s;
+  ticking at 10 s and `mind_rhythm` at 60 s -- `mind_appraise`, `mind_route` and
+  `mind_rhythm` ending `success`, `mind_residents` caught `last_status:
+  running` in both snapshots (`10-live-jobs.txt:8`, `:29`);
 * **zero** scheduler `ledger` rows naming a mind job (the quiet flag);
 * `mind.loop` says `state: "absent"`, `why: "room row 6753s old"` -- the
   presence gate is closed because perception (6.3) does not exist and the one
@@ -1112,8 +1135,10 @@ tool-loop suites, unchanged and still green after the `_tool_specs` edit.
 ```
 make lint     # uv run ruff check .
 ```
-**All checks passed**, 2026-09-06 22:35:19Z. `make test` was not run (the brief
-forbids it).
+**All checks passed**, 2026-09-06 22:35:19Z. The artifact records the run
+before it too: the first `make lint` exited 1 on one fixable finding, which was
+fixed and re-run (`08-tests-and-lint.txt:10-16`). `make test` was not run (the
+brief forbids it).
 
 `uv run python -c "import brain.app"` was checked after every edit, as the
 brief requires, because another session restarts `brain.service` off this
@@ -1171,8 +1196,9 @@ change: task 14 Part C's delivery run at priority 15 on `reachy` is the first
 lower-priority run a voice turn can meet, which is exactly what
 `bench/13/preempt/two_turns.py` could not produce, and the reconciliation
 (ABORTED is not a committed terminal, so the proposal is re-offered) is tested
-end to end against the real `RunEngine`. **34 new tests** in
-`tests/rules/test_yield.py`, 466 in the whole carried set, `make lint` clean.
+end to end against the real `RunEngine`. **32 new tests** in
+`tests/rules/test_yield.py` (36 in the file at HEAD, D.10's section 5b adding the
+last four), `make lint` clean.
 **The three arms are not run by this pass**: the code, the arm scripts and the
 procedure are here, and D.7 is the procedure the measuring agent runs verbatim.
 
@@ -1241,6 +1267,13 @@ run `r2e076d487720`) and the run engine's inactivity watchdog ends a run at
 120 s, so 300 s is over three times the longest reply seen and still bounds a
 leak at five minutes of lost appraisals rather than a day of them. It has never
 fired in a test other than its own.
+
+**The line numbers in the table above are as of Part D's own commit,
+`8f95751`.** D.10 edited `app.py`, `loop.py` and `scheduler/ledger.py`, so four
+have moved: `scheduler/ledger.py:53` (`HELD`) is now `:60`, `app.py:862`
+(`_on_speech`) is `:900` and its wiring `:925` is `:963`, `loop.py:655`
+(`attach`) is `:659` with `mark_ambient` at `:679`, and `server.py:117` should
+be `:118` (the parameter is declared at `:95`). The rest resolve unchanged.
 
 ### D.2 The two signals, and every way a reply can end
 
@@ -1574,7 +1607,7 @@ value instead of the tier.
 | | |
 |---|---|
 | box | `gx10-1`, 2026-09-06 **23:08–23:36 UTC** |
-| HEAD | `be0bf14` "Task 14 Part D code: the yield hold and preempt on the wire", tree clean at the start except this pass's own `bench/14/partD/` edits (D.9.7) |
+| HEAD | `8f95751` (was `be0bf14` before the rebase) "Task 14 Part D code: the yield hold and preempt on the wire", tree clean at the start except this pass's own `bench/14/partD/` edits (D.9.7) |
 | kernel / OS | `Linux 6.17.0-1032-nvidia aarch64`, Ubuntu 24.04.4 LTS |
 | GPU / driver / CUDA | NVIDIA GB10, `580.173.02`, CUDA 13.0 V13.0.88 |
 | uv / python | `uv 0.12.9`, Python 3.12.14 — never the system python |
@@ -1586,7 +1619,8 @@ value instead of the tier.
 Preconditions, all checked before the first arm: `pgrep -a pytest` **empty**,
 `brain` **MainPID 1261260, NRestarts=0, ActiveEnterTimestamp 22:35:27Z** (Part
 C's build — it predates the hold code, so the first arm's restart is the first
-time the valve ever ran in service), `git status --porcelain` empty, and
+time the valve ever ran in service), `git status --porcelain` two lines (this
+pass's own `bench/14/partD/` script edits, per the HEAD row above), and
 `uv run python -c "import brain.app"` **OK**. The import guard was re-run and
 recorded **before every one of the three restarts**.
 
@@ -1663,9 +1697,10 @@ commits an early turn, then the final transcript submits a second, which the
 engine admits with `admission:queued` behind the first. Thirteen runs for ten
 utterances in the control, thirteen in `appraiser-on`, eleven in
 `appraiser-yield`. `pi_summary.py` marks the extra ones "in chain: no". They are
-counted in the Pi-side underrun and chunk totals (they are real audio the robot
-played) and excluded from the per-turn chain percentiles (they have no
-end-of-speech anchor).
+excluded from D.9.4's underrun and chunk totals, which `pi_summary.py` reports
+"over the 10 joined turns", and from the per-turn chain percentiles (they have no
+end-of-speech anchor). They are real audio the robot played: counting all
+thirteen Pi rows takes the control's underruns from 33 to 43.
 
 #### D.9.4 The three-arm table
 
@@ -1782,7 +1817,10 @@ Tier B calls of ~5 s each per arm, and zero Tier A calls.
 
 #### D.9.6 Two defects the arms surfaced, neither of them the yield rule's
 
-**D-D1. The history summariser on `reachy` has never completed.** In every arm,
+**D-D1. The history summariser on `reachy` never completed inside an arm.** (It
+completed twice in the gaps *between* arms, 23:17:36Z and 23:36:01Z, each taking
+29.7-29.8 s of its 30 s deadline; D.10.2 reads the second one. Neither was known
+to this pass, which is why it wrote "never".) In every arm,
 a Tier A `complete_json` at **priority 1** with `consumer = history_summary` was
 issued roughly every 30 s and **every single one died `DeadlineExceeded` at its
 30 s deadline**: 12 calls in `appraiser-off`, 11 in `appraiser-on`, 11 in
@@ -1823,7 +1861,8 @@ reads the ledger is affected; it is the health key alone. Cosmetic, one line,
 D.7's procedure was run as written. Two changes were made under
 `bench/14/partD/`, both recorded here and neither touching the brain:
 
-1. **`run_arm.sh` line 48**, `OUT="$REPO/bench/14/partD/$ARM"` →
+1. **`run_arm.sh`** (line 48 then, line 55 at HEAD after D.10 inserted the
+   `-recheck` names above it), `OUT="$REPO/bench/14/partD/$ARM"` →
    `OUT="$REPO/bench/14/partD/runs/$ARM"`, so the three arms sit under
    `runs/` and `preempt/` is its sibling. Nothing else in the script moved; every
    downstream script takes the directory as an argument.
@@ -1854,7 +1893,9 @@ pattern, at any point.**
 
 Run once, with `appraiser-yield`'s knobs still in place, at **23:34:29Z**, with
 the presence keepalive restarted for it (pid 1388309, stopped by pid at
-23:35:41Z). `bench/14/partD/preempt/00-preempt-on-wire.txt` and `01-runs.txt`.
+between the last keepalive write at 23:35:10Z and `99-final-state.txt` at
+23:35:53Z; `02-presence-cleared.txt` records the clear but not its time).
+`bench/14/partD/preempt/00-preempt-on-wire.txt` and `01-runs.txt`.
 
 `preempt_on_wire.py` spooled one `ritual-beat` proposal, `p1a07912c939`, through
 `deliver.spool`, and the loop's own idle push picked it up **within a second** —
@@ -1949,6 +1990,12 @@ is the ordering and the mechanism behind it — 12 appraiser calls under TTS
 became 0, and an 8.5 s priority-1 Tier A call stopped landing in the middle of
 the reply — not the exact 1.6 s.
 
+**Read D.10.6 item 3 before quoting the ordering.** The re-check arms, run
+against a control that is no longer carrying twelve failing 30 s summary calls,
+reverse it: control 2.254 s against yield 6.484 s at p50. The mechanism above
+stands; "the yield arm is faster than the control" was an artifact of the
+inflated control, and D.10.6 is the number to use.
+
 #### D.9.10 The state the brain is left in
 
 `bench/14/partD/99-final-state.txt`, 23:35:53Z.
@@ -1966,10 +2013,13 @@ the reply — not the exact 1.6 s.
 * `/health.mind.hold` at the end: `enabled: true, active: false, holds 14,
   releases 14, expiries 0, total_hold_s 360.9, last_release "audio.end"`.
   **Fourteen holds, fourteen releases, no leak, `HOLD_MAX_S` never fired.**
-* **The presence fixture was cleared** (`presence_row.py --clear`, 23:35:41Z) and
+* **The presence fixture was cleared** (`presence_row.py --clear`; the file
+  records no time, so it is between 23:35:10Z and 23:35:53Z) and
   the keepalive stopped by pid. Ryan is absent and the row said he was not, so it
-  is not left behind for an hour of Part F to act on; `mind.loop.why` now reads
-  `"room row has no ts"` and the loop is idle. Part F writes its own.
+  is not left behind for an hour of Part F to act on. The closing `/health.mind`
+  records `last_tick.state: "absent"` and carries no `why` key, so the string
+  `"room row has no ts"` is the code's (`residents.py:121`, quoted in F.3.0) and
+  not a reading from this artifact. The loop is idle; Part F writes its own row.
 * `pgrep -a pytest` empty, `uv run python -c "import brain.app"` **OK**.
 
 #### D.9.11 What D.8 said was unverified, and what it is now
@@ -2010,7 +2060,7 @@ this pass. Raw: `bench/14/fixes/`, `bench/14/partD/runs/appraiser-off-recheck/`,
 
 **The answer in one paragraph.** D-D1 was never a starvation problem: the
 summary call's wall time is **decode**, and 384 output tokens at the
-**9.5–10.5 tok/s** every completed summary on this box has measured is 37–40 s,
+**8.5–10.5 tok/s** every completed summary on this box has measured is 37–45 s,
 which no 30 s deadline can cover — and the region it summarised had grown to
 **16,590 prompt tokens**, another ~8 s of cold prefill on top. The call now
 sizes its own deadline from its own input and output (a floor plus two measured
@@ -2020,8 +2070,9 @@ per process, backs a failure off 60 s → 10 min instead of retrying at the next
 turn, is **persisted** so a restart adopts it, and **yields to speech** — which
 is now a property of every Tier A call at priority 1 or worse, enforced at the
 gateway rather than at the job, because the summariser is not a job. On the
-robot it went from 34 failures in 34 attempts to **three completions in three
-attempts** (23.8 s / 19.6 s / 20.2 s of 65.6 / 63.7 / 63.7 s deadlines) and the
+robot it went from 34 failures in 34 attempts to **five completions in five
+attempts** (D.10.5), the three taken during the arms costing 23.8 s / 19.6 s /
+20.2 s of 65.6 / 64.1 / 63.7 s deadlines, and the
 region collapsed 8 blocks → 3 with `dropped: 0`. D-D2 is one line: the `state`
 row now carries `tier` (the tier the call ran on) and `route` (the verdict), and
 `/health.mind.last_appraisal.tier` reads **`a`** where it read `hold`.
@@ -2031,7 +2082,7 @@ row now carries `tier` (the tier the call ran on) and `route` (the verdict), and
 | | |
 |---|---|
 | box | `gx10-1`, 2026-09-07 **00:05–00:22 UTC** |
-| HEAD | `9715968` "Task 15 Part D step 0: brain rebound to loopback and Wi-Fi, robot on 10.0.0.44", with this pass's working tree on top (`bench/14/fixes/00-versions.txt` has `git status`) |
+| HEAD | `69c6cbf` (was `9715968` before the rebase) "Task 15 Part D step 0: brain rebound to loopback and Wi-Fi, robot on 10.0.0.44", with this pass's working tree on top (`bench/14/fixes/00-versions.txt` has `git status`) |
 | kernel / OS | `Linux 6.17.0-1032-nvidia aarch64`, Ubuntu 24.04.4 LTS |
 | GPU / driver | NVIDIA GB10, `580.173.02` |
 | uv / python | `uv 0.12.9`, Python 3.12.14 — never the system python |
@@ -2055,16 +2106,20 @@ is `600 ryan` after as before.
 **One restart in this window was not this pass's**: another session restarted
 the brain at **23:56:07Z** (MainPID 1429060) while re-binding it to the new
 address, and the tree it loaded was this pass's, mid-edit. That start therefore
-ran an intermediate form of the fix and produced the **first live completion**
-of the summary call in the robot's history (D.10.5). It is recorded as what it
+ran an intermediate form of the fix and produced the first live completion of
+the summary call **under the fix** (D.10.5). It is not the first completion on
+`reachy`: two calls squeaked in under the old code at 23:17:36Z and 23:36:01Z,
+each spending 29.7-29.8 s of a 30 s deadline (D.10.2). It is recorded as what it
 is — an uncontrolled load of a half-finished tree — and every number this pass
 claims for the fix is from restart 1 or later.
 
 #### D.10.2 D-D1 diagnosed: it is the decode, and the deadline never covered it
 
 The evidence is one row. Of the **40** `history_summary` calls between 23:10:26Z
-and 23:36:01Z (D.9's 34 are the ones inside the three arm windows), thirty-nine
-died `DeadlineExceeded` and **the fortieth, at 23:36:01.654Z, came back**:
+and 23:36:01Z (D.9's 34 are the ones inside the three arm windows), **thirty-eight
+died `DeadlineExceeded` and two came back** — 23:17:36.141Z (29,803 ms, 15,677
+prompt / 14,112 cached / 307 completion) and 23:36:01.654Z, both in the gaps
+between arms, neither inside one. The second is the row read below:
 
 ```
 {"consumer": "history_summary", "tier": "a", "priority": 1, "deadline_s": 30.0,
@@ -2083,7 +2138,8 @@ Read it term by term, against the two rates this box has measured:
 | the deadline | **30.0 s** | `BRAIN_HISTORY_SUMMARY_DEADLINE_S` before this pass |
 
 So the call could not have finished inside its deadline **whenever the model
-used its budget**, and on a 462-turn region it did: the one that returned wrote
+used its budget**, and on the 544-turn, 11-block region its `gateway` row names
+it did: the one that returned wrote
 306 tokens and needed 29.7 s of the 30 available, with a *warm* prefill. Cold,
 it needed 8 s more. E.2's probe fit only because a 16-turn region is summarised
 in 208–273 tokens (24.6–28.8 s) — E.2.7 wrote "twenty-six to twenty-nine
@@ -2102,8 +2158,9 @@ queue position costs is visible in D.10.6's arms as a slower decode under load
 
 **What the retry made of it.** The failing call was re-made at the next terminal
 turn, so the gap between attempts was the deadline plus a turn: p50 **33.3 s**,
-min 29.7 s, max 98.1 s across those 40 calls. That is **~19.7 minutes of Tier A
-queue slot inside 25.6 minutes of wall**, spent on a call that could not
+min 29.7 s, max 98.1 s across those 40 calls. That is **20.0 minutes of Tier A
+queue slot inside 25.6 minutes of wall** (1,199.6 s of `total_ms` over a
+1,535.6 s span), spent on a call that could not
 succeed, at priority 1 alongside every spoken reply — and `summary_failures`
 climbing 0 → 12 per arm was the only thing on `/health` that said so.
 
@@ -2176,7 +2233,10 @@ last turn of a conversation would wait for the next person to speak. That is
 #### D.10.5 The summary on the robot, live
 
 **Five attempts, five completions**, and four of them are on the final code.
-All five are in `bench/14/fixes/06-summary-live.txt`, the `model_gateway` ledger
+`bench/14/fixes/06-summary-live.txt` carries the 00:12:56 call only — the
+brain-side ledger query in it raised a `TypeError` after the first row — so the
+other four are read from the two `-recheck` arms' `store-snapshot.sqlite` and
+`03-health-after.json`. All five are in the `model_gateway` ledger
 (the call) and the `gateway` ledger (the brain's own row).
 
 | | intermediate tree | after restart 2 | in the control arm | between the arms | in the yield arm |
@@ -2259,8 +2319,13 @@ record of the defect.**
 | `tier-a` journal ERROR / Traceback | 0 | 0 | 0 | 0 |
 
 **The one thing that must be said before any of those numbers is used.** In both
-re-check arms the robot answered **"I hear you."** to nine of ten turns, where in
-D.9 it answered in full sentences (2–17 s of PCM a turn against 1.2–1.5 s here;
+re-check arms the robot answered **"I hear you."** to eight of ten turns (the
+count was written as nine; joining each arm's ten run ids to its `pi-journal.txt`
+gives 8 and 8 — `appraiser-off-recheck`'s tenth is `'...'` and
+`appraiser-yield-recheck`'s other two are "Dust this time…" and "And what did
+they say she was like?"), where in
+D.9 it answered in full sentences (2.1–17.3 s of PCM a turn in the control and
+up to 24.2 s in `appraiser-yield`, against 1.2–1.5 s here;
 1,144 and 742 chunks against 3,794 and 5,296). The reply collapsed to a stock
 line partway through the trigger run and stayed there for both arms — the region
 now opens with a summary that says *"Ryan repeatedly recites literary fragments"*
@@ -2363,7 +2428,7 @@ brain/src/brain/gateway/__init__.py     the new name exported
 brain/src/brain/context/__init__.py     the new names exported
 brain/src/brain/mind_loop/route_effects.py  D-D2, both rows
 brain/src/brain/mind_loop/loop.py       D-D2, /health.mind.last_appraisal.route
-tests/rules/test_history.py             +8 tests (52 in the file)
+tests/rules/test_history.py             +8 tests (53 in the file)
 tests/rules/test_yield.py               +4 tests, section 5b
 tests/rules/test_mind_loop.py           D-D2's two assertions
 deploy/brain.env.example                the five summary knobs and why each number is what it is
@@ -2380,7 +2445,9 @@ bench/14/partD/runs/appraiser-yield-recheck/  the yield re-check
 
 **Tests.** `uv run pytest tests/rules/test_history.py tests/rules/test_mind_loop.py
 tests/rules/test_context.py tests/test_prefix_warm.py tests/rules/test_yield.py -q`
-→ **247 passed** (`pgrep -a pytest` empty before it). Then one `make test` alone
+→ **247 passed** (`pgrep -a pytest` empty before it; this selection's output was
+not kept — `bench/14/fixes/` has the `make test` and `make lint` runs only).
+Then one `make test` alone
 at the end: **2,019 passed, 1 xfailed** in 37.6 s
 (`bench/14/fixes/08-make-test.txt`). `make lint` → **All checks passed**
 (`bench/14/fixes/09-make-lint.txt`).
@@ -2441,7 +2508,7 @@ not move; the reason under it does.
 
 | | |
 |---|---|
-| box | `gx10-1`, 2026-09-06 **21:18-22:0x UTC** |
+| box | `gx10-1`, 2026-09-06 **21:18-22:01 UTC** (first bench stamp 21:21:15Z, last 22:00:56Z) |
 | HEAD | `4c01dc9` "Mind rules extracted; 6.4 corrected; task 14 brief" |
 | working tree | this pass edits three files (E.9); another session's task 14 Part A work (`mind/`, migration 0007, `schema.sql`, `docs/contracts/store.md`) appeared in the tree while this ran and is not this pass's |
 | kernel / OS | `Linux 6.17.0-1032-nvidia aarch64`, Ubuntu 24.04.4 LTS |
@@ -2472,7 +2539,8 @@ the history on, and six of them cannot be answered without an earlier turn.
   the floor classifier") but belongs to whichever request first emitted text.
   On a turn that called a tool it therefore carries the *second* request's
   first token plus the tool's wall time. Both columns are reported; they agree
-  to within 20 ms on every single-request turn.
+  to within 20 ms on 44 of the 51 single-request turns, and within 34 ms on all
+  of them (the worst is ceiling 6 turn 1, 2,181.3 against 2,215).
 
 **Single-request turns, confirmed.** `RunEngine._stream_once` takes the paced
 or hold path only when `self._progress_for(run.session_id)` returns a
@@ -2565,11 +2633,13 @@ arm session's; the ceiling reseal that fills the region is the last of them.
 | ceiling 2 | 44 | 95.1 s | 2 | 491 ms | 3,915 ms | 2 blocks, 71 lines dropped, 15 lines held |
 | ceiling 4 | 45 | 96.4 s | 1 recorded (a second landed between polls) | 194 ms | 2,083 ms | 4 blocks, 51 dropped, 37 held |
 | ceiling 6 | 56 | 135.7 s | 3 | 790 ms | 9,481 ms | 6 blocks, 47 dropped, 63 held |
-| ceiling 8 | 72 | 163.5 s | 3 recorded + the ceiling reseal in flight at the last poll | 656 ms | 5,152 ms | 8 blocks, 55 dropped, 87 held |
+| ceiling 8 | 72 | 163.5 s | 3 recorded + the ceiling reseal in flight at the last poll | 656 ms | 5,152 ms | 9 blocks, 55 dropped, 87 held |
 | baseline repeat | 3 | 4.5 s | 0 | — | — | none |
 
 Per reseal that is **171-314 ms** of `/tokenize` alignment off the event loop
-and **1.5-8.4 s** of re-warm — the same range task 13 E.13.5 measured, and the
+and **1.5-6.4 s** of re-warm on the arms' own reseals (the 8.4 s outlier is
+`reachy`'s own reseal during ceiling-8 priming, which is in the all-reseals set
+and not in the arms') — the same range task 13 E.13.5 measured, and the
 re-warm is still the expensive half. Two shapes are worth naming because they
 are properties of the code and not of this measurement:
 
@@ -2602,7 +2672,7 @@ inputs, region full at the ceiling for every history-on arm.
 | ceiling 8 | 8 | 25,088 | 3,674 | 28,762 | **2,331 ms** | 2,941 ms | 2,342 ms | **+2,118 ms** |
 | baseline repeat, 34 min later | — | 15,680 | 222 | 15,902 | **215 ms** | 221 ms | 231 ms | +3 ms |
 
-**Drift is 2 ms over the 34 minutes and six restarts that separate the two
+**Drift is 2.6 ms over the 34 minutes and six restarts that separate the two
 baselines** (213 → 215 ms p50, 220 → 221 ms p90), so the arms are comparable
 and the migration between them changed nothing measurable.
 
@@ -2705,6 +2775,16 @@ the cheapest region that still remembers anything, the two-block arm.**
 | 6 | 2,202 ms | +1,075 ms | +268 ms | no (as measured) |
 | 8 | 2,331 ms | +1,204 ms | +404 ms | no (as measured) |
 
+**How the like-for-like column was derived, since the table did not say.** It
+chains E.6's paired contrasts rather than reading one pair per row: +92 for
+2→4, then +220 and +92 again, so 6 is +312 and 8 is +404. The +268 printed for
+ceiling 6 does not come out of that chain, and the one direct pair that spans
+2→6 (`c2@17,248 → c6@23,520`) gives **+265**. Ceiling 8 has no direct pair at
+all — no group sits within 400 uncached tokens of the two-block arm — so +404 is
+only obtainable as the chain. **The decision does not turn on which is right**:
+265, 268, 312 and 404 are all inside +0.5 s, so the sentence below holds under
+every derivation. Recorded because the column was quoted without its working.
+
 **Four is the largest ceiling inside +0.5 s on the measured p50s**, and it is
 inside it by a wide margin on the like-for-like numbers, which is the
 conservative direction: if the planning session prefers the like-for-like
@@ -2712,7 +2792,8 @@ column, six and eight also come inside +0.5 s and the memory argument would
 favour a higher ceiling. The two readings are both in the table above so that
 choice can be re-taken from the plan without re-running the box. What four
 buys: three blocks of transcript kept after each drop, ≈4,700 tokens, about
-thirty exchanges, against ten to fifteen at the two-block ceiling.
+eighteen exchanges — the arm ended holding **37 turn rows** — against the
+two-block ceiling's **15 rows**, seven exchanges.
 
 **Where it is now set** (this is the one permitted code edit, plus the two
 non-code records):
@@ -2726,7 +2807,8 @@ non-code records):
 | `REWRITE-PLAN.md` 6.1 | the history bullet | "the default drops from eight blocks to four until task 14 measures…" | the curve in one sentence, dated |
 
 ```
-$ grep "^BRAIN_HISTORY" ~/.config/hexapod/brain.env      # 2026-09-06T22:0xZ
+$ grep "^BRAIN_HISTORY" ~/.config/hexapod/brain.env      # 2026-09-06T22:00:56Z
+                                                         # bench/14/partE/21-final-state.txt
 BRAIN_HISTORY=1
 BRAIN_HISTORY_MAX_BLOCKS=4
 $ stat -c '%a %U' ~/.config/hexapod/brain.env  ->  600 ryan      # 103 lines
@@ -2909,7 +2991,7 @@ four against 1,619 ms. `per_turn` is now the code default with
 | | |
 |---|---|
 | box | `gx10-1`, 2026-09-06 **22:23-22:38Z** (E.1's pass ended 22:00Z) |
-| HEAD | `6b09f37` "Task 14 Part B: the self block from state rows; restore Part A's results section" |
+| HEAD | `a1534d5` (was `6b09f37` before the rebase) "Task 14 Part B: the self block from state rows; restore Part A's results section" |
 | working tree | this pass edits `brain/context/history.py`, `brain/context/assembly.py`, `brain/context/__init__.py`, the history hooks in `brain/app.py`, `tests/rules/test_history.py`, `deploy/brain.env.example`; two other sessions' task 14 Part B and Part C work (`brain/turn/`, `brain/mind_loop/`, `prompts/appraiser.md`) was in the tree while this ran and is not this pass's |
 | kernel / OS | `Linux 6.17.0-1032-nvidia aarch64`, Ubuntu 24.04.4 LTS |
 | GPU / driver / CUDA | NVIDIA GB10, `580.173.02`, CUDA 13.0 V13.0.88 |
@@ -3047,7 +3129,10 @@ one number where the two runs agreed exactly. `prompt` and `cached` were
 *identical* between the runs on every turn of the growth phase, which is what a
 deterministic prefix looks like.
 
-**`cached` is `15,680 + blocks x 1,568` on every row, exactly.** The whole
+**`cached` is `15,680 + blocks x 1,568` on every growth-phase row, exactly**
+(turn 10, the summary turn, is the exception: 8 blocks at send but 26,656
+cached, the seven-block value, because the summary re-seals the region under
+it). The whole
 region is a hit, every turn, including the block the seal added a second and a
 half earlier. Tier A's own prefix-cache counters over each run
 (`vllm:prefix_cache_hits_total / queries`, differenced): **92.1 %** and
@@ -3076,7 +3161,7 @@ the same quantity. The curve is not a straight line through the origin, and the
 brief's prediction assumes it is: 0 -> 2 blocks costs 485 ms, which is 242 ms a
 block, and 2 -> 8 costs 272 ms, which is 45. Something worth ~350 ms happens
 once, over the first two blocks, and then stops. This pass did not isolate it;
-it is reproducible to within 15 ms across two runs half an hour apart, so it is
+it is reproducible to within 18 ms across two runs half an hour apart, so it is
 a property of the engine or of this prompt shape and not noise. It is E.2.12's
 first unverified item.
 
@@ -3096,7 +3181,9 @@ first unverified item.
 The no-history control is the same instrument twice: E.5's separate baseline arm
 measured 213 ms / 222 uncached at 21:23Z and 215 ms / 222 at 21:52Z; turn 1 of
 each of this pass's runs measured 217 ms / 227 and 214 ms / 227 at 22:26Z and
-22:30Z. **4 ms of drift across an hour and nine brain restarts**, so the two
+22:30Z. **4 ms of drift across an hour and eight brain restarts** (Part E's
+restarts 2-7 and E.2's two; the first baseline's own restart is the ninth if it
+is counted), so the two
 passes' arms are directly comparable.
 
 ### E.2.6 The background warm, and the race the brief asked about
@@ -3165,7 +3252,8 @@ put beside E.6's drop-oldest: **8,240 ms and 13,829 uncached tokens**. A summary
 is **5.5x cheaper on the turn that pays it**, and it happens once per eight
 turns rather than once per block of conversation.
 
-Twenty-six to twenty-nine seconds is a long call for ~1,000 prompt tokens. It is
+Twenty-five to twenty-nine seconds — 24.6, 25.7 and 28.8 s on the three
+firings above — is a long call for ~1,000 prompt tokens. It is
 at priority 1, behind every spoken turn, on an engine that was serving a
 twelve-turn harness at the time, and it is not on the turn path — no turn waited
 for it, and the region stayed verbatim and intact for the whole 29 s. But it is
@@ -3194,7 +3282,7 @@ The peer's rule: "if uncached is near the baseline and TTFT is near 213 ms +
 
 **The decision is to set it**, and the reason is that the second bullet is a
 miss against a prediction rather than against the alternative. At every ceiling
-`per_turn` is between 1.4x and 2.4x faster to first token than the `spend_down`
+`per_turn` is between 1.6x and 2.4x faster to first token than the `spend_down`
 arm at the same size, and at its *maximum* it is faster than `spend_down`'s
 *minimum* (972 ms at eight blocks against 1,127 ms at two). Leaving the default
 at `spend_down`/4 on the strength of a level that is 360 ms above a prediction
@@ -3231,7 +3319,9 @@ env override — `bench/14/partE2/per-turn-final/03-ten-turns.{txt,json}`:
 | 9 | 8 | 28,224 | 208 | 966 ms |
 | 10 | 8 (the summary) | 26,656 | 1,887 | 1,477 ms |
 
-`cached` and `uncached` reproduce the arm exactly; two of the nine first-token
+`cached` reproduces the arm exactly; `uncached` (and `prompt`) sit 4 tokens
+below it on every row, the one-message template overhead the arm's own probe
+subtracted. Two of the nine first-token
 times do not (turns 4 and 7), and that is E.2.12.8.
 
 ### E.2.9 The trade, said plainly
@@ -3345,6 +3435,11 @@ layout.
    first terminal turn writes a fresh one. That self-heals and needs no
    `state` row, so `docs/contracts/store.md` was not touched — but it means the
    robot can pay two summaries either side of a restart.
+   **Superseded by D.10**, which ran after this pass though it stands earlier in
+   this file: the summary **is** persisted to `state.history.summary.<session>`
+   and adopted at the next start (D.10.4 change 6; D.10.5 measures the adoption
+   twice), and `docs/contracts/store.md` carries the row. At the close of Part F
+   `summary_failures` is 0 and `dropped` is 0.
 5. **A spoken turn.** Text turns on `/robot` throughout, so `first_clause_hold`
    never engaged; these are the model's own first tokens, not first audio.
 6. **A day boundary, and two sessions sealing at once.** The seal task is one at
@@ -3506,7 +3601,7 @@ One restart, `brain.service` only, behind the import guard, at **00:36:17.751Z**
 | | |
 |---|---|
 | box | `gx10-1`, Linux 6.17.0-1032-nvidia aarch64, Ubuntu 24.04.4 LTS |
-| HEAD at the start | **`c0f1c6f`** "Task 15 Part D: GX10 link address 192.168.88.1/24 set on Wired connection 3, robot at .2 answers" — the brief named `ec45a10`; the task 15 session committed twice more while this pass was reading. Working tree dirty only in `bench/16/` (task 16) and `bench/14/partF/` (this pass) |
+| HEAD at the start | **`27105b9`** (`c0f1c6f` before the rebase) "Task 15 Part D: GX10 link address 192.168.88.1/24 set on Wired connection 3, robot at .2 answers" — the brief named `6ab9d7a` (`ec45a10`); the task 15 session committed twice more while this pass was reading. Working tree dirty in `bench/16/` (task 16), `bench/14/partF/` (this pass) and an untracked `base/ros2_ws/src/` |
 | GPU / driver / CUDA | NVIDIA GB10, `580.173.02`, CUDA 13.0 V13.0.88 |
 | uv / python | `uv 0.12.9`, Python 3.12.14 — never the system python |
 | Tier A / B / TTS / STT | `tier-a` = `unsloth/Qwen3.8-27B-NVFP4` (MainPID 2306 since 05:51:50Z), `tier-b` = `Qwen/Qwen3.5-4B` (42210), `tts-qwen3-vc` (202095), `stt-nemo-speech` (43533) — **none restarted, none touched**, before or after |
@@ -3643,7 +3738,8 @@ link with a 462-turn verbatim region and **no** summariser; D.10's arms ran on
 nine-of-ten three-word replies; Part F's replies are full sentences again (median
 reply **127 characters** against D.10's 12) on a region that is summarised every
 eight turns. The **p90 of 19.717 s is one turn**, and that turn wrote a tool call.
-Take the tool-call turn and the queued turn out and the remaining eight are
+Take the tool-call turn and the queued turn out and the seven that carry a
+number are
 3.172-11.330 s with a p50 of 4.175 s. What can be said cleanly: **the reply
 collapse did not reproduce** (2 of 10 against 9 of 10), **underruns are 0.49 per
 100 chunks**, between check 1's 0.205 and D.10's two arms, **nothing was over the
@@ -3711,7 +3807,8 @@ brief's last question answerable, which a silent hour would not have.
 | `acts` | **0** | 0 |
 | `contract_failures` | **0** | 0 |
 
-`source='appraiser'` ledger rows in the window: **32**, of which **26 ok** and
+`source='appraiser'` ledger rows in the window: **32** calls, of which **26 ok**
+and
 **6 `DeadlineExceeded: tier a: deadline of 10.0 s passed`**. Latency of the 26
 that answered: **p50 4,347 ms, p90 6,279 ms, max 9,901 ms** — the p50 is Part
 C's 4.34 s to the millisecond, on a live box a day later. The six failures are
@@ -3721,7 +3818,10 @@ whose tail reaches it, and **that is the appraiser's own knob, still unexplained
 and still the first thing to look at now that the summariser is not competing**.
 
 333 ticks in 3,600 s against a 10 s cadence is 92.5 % of the fires the job could
-have had; the missing 7.5 % is the 48 fires the scheduler refused (below).
+have had; the missing 7.5 % is the **24** `mind_appraise` fires the scheduler
+refused (below) plus three the hour's edges cost -- 333 + 24 = 357 of 360, or
+99.2 %. The 48 in F.3.3 is both ambient jobs, half of them the intent
+extractor's.
 **26 appraisals an hour is one every 138 s**, and the ratio that produces it is
 the brief-key dedupe: **300 of 333 ticks were deduped**, because in a room where
 nothing the brief can see changes for minutes at a time the normalised brief is
@@ -3807,14 +3907,17 @@ row).
 #### F.3.6 History over the hour
 
 **4 summaries, 4 completions, 0 failures**: 30.9 s, 29.9 s, 25.1 s and 17.7 s of
-deadlines sized from their own input, against D.9's 34 failures in 34 attempts.
+wall on deadlines sized from their own input (the deadlines themselves are not in
+the hour's data), against D.9's 34 failures in 34 attempts.
 **30 reseals** in the pattern `grew×7 → summary → grew×7 → summary → …`, which is
 `per_turn` at a ceiling of eight doing exactly what E.2.9 says it does: **one
 Tier A completion per eight turns**. `/health.history` over the hour: blocks
 5 → 3, turns 38 → 22, tokens 783 → 356, `summaries` 1 → 5, `summarised`
 592 → 674, `summary_upto` 1552 → 1634, `summary_failures` **0 → 0**,
-`summary_deferred` 3 → 6, `reseeds` 13 → 43. The nine deferrals over the session
-are the summariser asking the valve and standing down while the robot spoke,
+`summary_deferred` 3 → 6, `reseeds` 13 → 43. The **three** deferrals in the hour
+— nine over the whole session, counted from `99-final-state.txt` at 01:47Z and
+not from the hour's own window — are the summariser asking the valve and standing
+down while the robot spoke,
 which is the cheap half of D.10.3.
 
 **And a cost that is now visible on a busy hour**: 4 summary calls of 17.7-30.9 s
@@ -3836,8 +3939,9 @@ call (Tier A, priority 1) was in flight anywhere in between.
 | **without** | 25 | **571** | 2,065 | 264 | 3,557 |
 
 **Sixteen of forty-one turns met an in-flight priority-1 Tier A call, and their
-first-token time is 2.4 s worse at the median.** Twelve of the sixteen met an
-appraiser call and four met the summariser. This is not the yield rule failing —
+first-token time is 2.4 s worse at the median.** **Ten** met an appraiser call,
+**seven** met the summariser, and one (`01:06:37.474`) met both — nine
+appraiser-only, six summariser-only. This is not the yield rule failing —
 it is the case the yield rule was written not to cover, stated in D.9.5 and
 D.10.6 and now measured in the direction that costs something: **the valve is
 asked at the fire and before the call, never mid-call**, so an ambient call that
@@ -3857,8 +3961,10 @@ the first streamed token of the reply. Recorded as the finding, with the number.
 
 Two other things worth naming, since the hour was busy:
 
-* **The 6 appraiser timeouts all land in the busy stretches** (01:06-01:07 and
-  01:43-01:44), which is the other side of the same contention: a priority-1 call
+* **The 6 appraiser timeouts land in the busy stretches** — the `unreachable`
+  ticks are at 01:07:10, 01:07:40, 01:32:11, 01:33:11, 01:43:12, 01:43:42 and
+  01:44:12, so 01:31-01:33 is a third stretch alongside 01:06-01:07 and
+  01:43-01:44 — which is the other side of the same contention: a priority-1 call
   behind three priority-0 turns does not finish in 10 s.
 * **Nothing was preempted by the mind and nothing of the mind's was preempted.**
   Every abort in the hour is a voice turn superseding a voice turn.
@@ -3890,12 +3996,18 @@ this one.
 | `gateway` | 228 | 228 |
 | `model_gateway` | 212 | 212 |
 | `scheduler` | 42 | 42 |
-| `appraiser` | **32** | 32 |
+| `appraiser` | **31** | 31 |
 | `route` | **26** | 26 |
 | `mood` | **4** | 4 |
 | `integration` | 1 | 1 |
 | `memory` | 1 | 1 |
 | **all** | **545** | **545** |
+
+The `appraiser` row is the store census's **31** (`05-store-after.txt`, 72 − 41),
+which is what sums to 545. F.3.2's **32** is the *call* count from
+`06-hour-tables.md` (26 ok + 6 `DeadlineExceeded`); the one call whose row falls
+outside the census window is the difference, and it is why "58 rows an hour of
+the mind reasoning about itself" below is 57 on the census's own arithmetic.
 
 plus 67 `turns`, 94 `runs` and 1 `tool_calls` row. Of the 42 `scheduler` rows,
 **40 name a mind job and all forty are the four long-cadence ones** —
@@ -3958,8 +4070,9 @@ is the rate the design intends.
    are changes.
 7. **No console or SPA rendering was checked** — `/console/` was fetched for its
    status code only, and the hold's surfaces were read as JSON.
-8. **HEAD moved under this pass.** The brief named `ec45a10`; the tree was
-   `c0f1c6f` when the brain was restarted, because the task 15 session committed
+8. **HEAD moved under this pass.** The brief named `6ab9d7a` (`ec45a10` before
+   the rebase); the tree was `27105b9` (`c0f1c6f`) when the brain was restarted,
+   because the task 15 session committed
    twice in between. Nothing in either commit touches `brain/` or `mind/`
    (`bench/15/`, `docs/results/15-*.md`, `deploy/` link notes), but the restart
    loaded whatever the tree held and that is recorded rather than assumed away.
