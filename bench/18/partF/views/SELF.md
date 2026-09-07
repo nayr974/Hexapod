@@ -1,0 +1,41 @@
+<!-- Rendered by the brain from the store. Never read back: edits here are overwritten on the next matching write. The source of truth is hexapod.db. -->
+
+# Self
+
+Rendered 2026-09-07T08:56:37.339+00:00.
+
+- **Mood and stance** (`state.mind.mood`): `{'version': 1, 'ts': 1788771035.7856314, 'valence': 0.2236737451659239, 'arousal': 0.27811696840367267, 'valence_baseline_offset': 0.0, 'day_offset_v': 0.0, 'day_offset_a': 0.0, 'day_offset_why': '', 'day_offset_at': None, 'offset_updated_at': None, 'why': '', 'empty_since': 1788745878.8805752, 'presence_prev': ['Ryan'], 'recent_nudges': [], 'episodes': {'sleepy': {'intensity': 0.4893844305416951, 'nuance': 'winding down in the quiet', 'source': 'appraise:night', 'at': 1788771035.7856314}}, 'suggested_emotion': 'sleepy', 'day_felt': {}, 'last_engaged_at': 1788751486.3076668, 'last_track': None, 'last_objects': [], 'object_seen_at': {}, 'bored': 0.0, 'frustration': 0.0, 'drives': {}, 'drives_updated_at': None, 'stance': {'vector': {'readiness': -0.5225179364470033, 'approach': -0.1877541827802538, 'warmth': 0.4061229086098731, 'talk': 0.2629141092025059}, 'bands': {'readiness': 'low', 'approach': 'neutral', 'warmth': 'neutral', 'talk': 'low'}, 'line': "Low energy — be sparse; a line or nothing, and don't perform"}, 'label': 'mellow', 'energy': 'quiet', 'lean': ['affectionate'], 'mood_line': 'Mood: sleepy — winding down in the quiet', 'updated_at': 1788771035.7856314}`
+- **mood** (`state.self.mood`): `'Settled and a little curious; the afternoon has been quiet.'`
+- **Stance** (`state.self.stance`): `'listening, not filling the silence'`
+- **Need lane** (`state.mind.need_lane`): `{'ts': 1788771387.3379416, 'lane': None, 'why': 'below floor', 'lane_since': 1788771387.3379416, 'levels': {'connection': 0.0, 'stimulation': 0.0, 'growth': 0.0}, 'discounted': {'connection': 0.0, 'stimulation': 0.0, 'growth': 0.0}, 'bands': {'connection': 'low', 'stimulation': 'low', 'growth': 'low'}, 'acted_at': {}, 'routed': False}`
+- **Route** (`state.mind.route`): `{'pressure': {}, 'last_act_at': 1788734137.900217, 'last_feel_at': 1788745369.5467954, 'last_tick_at': 1788771387.3434892, 'acts': 0, 'feels': 6, 'notes': 14, 'acts_today': 0, 'acts_today_date': None, 'last_curiosity_create_at': 1788734137.900217, 'last_curiosity_decay_at': 1788734137.900217, 'told_silent_at': 1788758005.826744, 'intents': [{'ts': 1788757844.715, 'speaker': 'someone', 'text': 'So the only thing I have on tomorrow is piano.', 'intent': 'play piano', 'fulfilling': ['piano', 'music stand', 'sheet music', 'piano bench'], 'fired': False, '_key': 'so the only thing i have on tomorrow is '}, {'ts': 1788757869.498, 'speaker': 'someone', 'text': 'So if you wanna go for hike then you either need to be back before noon', 'intent': 'return', 'fulfilling': ['backpack', 'hiking boots', 'trail map', 'water bottle'], 'fired': False, '_key': 'so if you wanna go for hike then you eit'}, {'ts': 1788757872.498, 'speaker': 'someone', 'text': 'Or you can go after.', 'intent': 'go after', 'fulfilling': [], 'fired': False, '_key': 'or you can go after'}, {'ts': 1788757932.933, 'speaker': 'someone', 'text': 'Count to five for me.', 'intent': 'Count to five', 'fulfilling': ['one', 'two', 'three', 'four'], 'fired': False, '_key': 'count to five for me'}, {'ts': 1788757992.95, 'speaker': 'someone', 'text': 'That is thirty. Thank you -- I am going to be quiet now.', 'intent': 'be quiet', 'fulfilling': ['silence', 'no talking', 'no noise', 'no speaking'], 'fired': False, '_key': 'that is thirty thank you i am going to b'}], 'need_acted_at': {}, 'need_gains': {'none': 0.0}, 'mood_gain': 0.0, 'taste_gain': 0.0, 'affect_mult': 0.0}`
+- **Needs** (`state.self.needs`): `'nothing urgent; the left front knee servo is running warm'`
+- **Body** (`state.mind.soma`): `{'version': 3, 'updated': 1788771335.7948203, 'last_tick_ts': 1788771335.7948203, 'intent_seen': {'intended': 'on', 'anchor_ts': 1788734727.8978603}, 'vitals': {'sight': {'status': 'degraded', 'reason': 'the camera has been dark', 'value': 25756.9, 'since_ts': 1788745578.889481, 'streak_bad': 39, 'streak_good': 0, 'last_beat': {'ts': 1788747951.2002225, 'kind': 'degraded'}, 'owed_degrade_ts': None, 'pending': None, 'line': "I can't see — the camera has been dark for 7 hours."}, 'room-sense': {'status': 'unknown', 'reason': 'no room row', 'value': None, 'since_ts': 1788740898.1371193, 'streak_bad': 0, 'streak_good': 0, 'last_beat': {'ts': 1788735927.9013515, 'kind': 'degraded'}, 'owed_degrade_ts': None, 'pending': None, 'line': None}, 'mind': {'status': 'ok', 'reason': 'engines up', 'value': 0.018, 'since_ts': 1788740898.1371193, 'streak_bad': 0, 'streak_good': 49, 'last_beat': None, 'owed_degrade_ts': None, 'pending': None, 'line': None}, 'memory-pressure': {'status': 'ok', 'reason': '21 GB reclaimable', 'value': {'mem_free_gb': 10.49, 'mem_available_gb': 21.22}, 'since_ts': 1788740898.1371193, 'streak_bad': 0, 'streak_good': 49, 'last_beat': None, 'owed_degrade_ts': None, 'pending': None, 'line': None}, 'disk': {'status': 'ok', 'reason': '669 GB free', 'value': 669.2, 'since_ts': 1788740898.1371193, 'streak_bad': 0, 'streak_good': 49, 'last_beat': None, 'owed_degrade_ts': None, 'pending': None, 'line': None}}, 'sight_dark_since': 1788745578.889481, 'line': "I can't see — the camera has been dark for 7 hours."}`
+- **Body** (`state.self.soma`): `{'ts': '2026-09-06T20:40:06.647Z', 'text': 'nominal; knee servo 47 C, battery 78 %'}`
+- **Rest** (`state.rest`): `{'w': 1.0, 'resting': False, 'depth': 0.0, 'ts': '2026-09-07T06:45:31.509Z', 'reason': 'spoke'}`
+- **Overheard** (`state.self.overheard`): `['something about the kitchen light again', 'a delivery at the door around two']`
+- **Taste** (`state.mind.taste`): `{'version': 1, 'updated_at': None, 'line': '', 'concept_line': '', 'targets': {}}`
+- **taste** (`state.self.taste`): `'Still turning over the Reich record from last night.'`
+- **concept** (`state.self.concept`): `'Thinking about how a room sounds different when it is empty.'`
+- **Lately** (`state.self.lately`): `'three days of short conversations, mostly about the house'`
+- **Realign** (`state.self.realign`): `{'ts': '2026-09-04T20:44:06.647Z', 'text': 'answer shorter; the long replies are landing as lectures'}`
+- **Goal** (`state.self.goal`): `'whether the kitchen light thing was ever actually resolved'`
+- **Holding an intent** (`state.mind.route_intents_durable`): `{'intents': [{'ts': 1788757875.814083, 'date': '2026-09-06', 'speaker': 'someone', 'text': 'So the only thing I have on tomorrow is piano.', 'intent': 'play piano', 'when_hint': 'tomorrow', 'status': 'open', 'id': 'play piano'}]}`
+- **Holding an intent** (`state.self.intent`): `'ask about the delivery when there is a gap'`
+- **With you** (`state.self.with_you`): `'Ryan, about 20 minutes'`
+- **home_assistant** (`state.integration.home_assistant`): `{'name': 'home_assistant', 'reachable': False, 'since': '2026-09-07T05:05:37.760Z', 'last_error': 'credentials absent', 'detail': 'HA_URL, HA_TOKEN missing from /home/ryan/.config/hexapod/integrations.env', 'line': 'Home control is unavailable: no lights, switches or sensors.', 'family': None}`
+- **roon** (`state.integration.roon`): `{'name': 'roon', 'reachable': False, 'since': '2026-09-07T05:05:38.259Z', 'last_error': 'core address absent', 'detail': 'ROON_CORE missing from /home/ryan/.config/hexapod/integrations.env', 'line': 'Music control is unavailable: the Roon core is not answering.', 'family': None}`
+- **briefing** (`state.integration.briefing`): `{'name': 'briefing', 'reachable': False, 'since': '2026-09-07T05:05:38.760Z', 'last_error': None, 'detail': 'no sources configured', 'line': 'The news briefing is unavailable.', 'family': None}`
+
+## As the prompt sees it
+
+```
+## Self (live)
+Mood: sleepy — winding down in the quiet
+Stance: Low energy — be sparse; a line or nothing, and don't perform
+Body: I can't see — the camera has been dark for 7 hours. — worth mentioning if it feels honest to.
+Overheard nearby (not addressed to you): "something about the kitchen light again" · "a delivery at the door around two"
+Still turning over the Reich record from last night.
+Thinking about how a room sounds different when it is empty.
+Lately: three days of short conversations, mostly about the house
+```

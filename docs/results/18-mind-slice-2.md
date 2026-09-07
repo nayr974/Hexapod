@@ -5,6 +5,32 @@ scripts and derived tables under `bench/18/`; anything over 5 MB stays on the
 box under `~/bench-archive/18/` with its sha256 recorded here (CLAUDE.md, the
 2026-09-07 rule).
 
+**Final state, read off the box 2026-09-07 09:00Z (Part F's pass).** Repo at
+`4d737fe`. The brain is `MainPID 2071762`, up since **2026-09-07 05:05:34 UTC**
+on tree `d1a31b0`, whose code differs from `4d737fe` only in `REWRITE-PLAN.md`.
+The live store is at `schema_version` **8** — migration
+`0008_ledger_faculty_sources`, applied 05:05:35.094Z on that start. The boot
+catch-up ran the never-run window for **2026-09-05** at 05:05:35–40Z in 5.04 s
+with no model call, and the real nightly window fired on its own cron at
+**2026-09-07T08:45:00.001Z** (01:45 local) for target date **2026-09-06** and
+finished at 08:46:33.250Z: **93.25 s, 18 faculties, 18 stamped `success`, no
+timeout, two Tier A model calls**. One of the two was becoming's comprehension,
+which spent its whole 90 s call deadline on the engine and returned nothing, so
+**the night has no becoming digest**; the eight faculties that ran beside it and the
+seven that depend on it all ran, said what was missing and stamped (Part F). No knob was set for any of it:
+`/home/ryan/.config/hexapod/brain.env` carries **no `BRAIN_NIGHTLY*` and no
+`BRAIN_HISTORY_FOLD_*` key**, so the window, its 01:45–04:45 span, the pool of
+2, every per-faculty timeout, the 20 s fold silence and the 4-block backstop are
+all code defaults; `BRAIN_MIND_LOOP=1` and `BRAIN_MIND_YIELD=1` are the only
+mind knobs in the file. The persona files are still placeholders and
+`~/.config/hexapod/integrations.env` still does not exist, so becoming ran
+against the placeholder, the briefing wrote "no news today" and music recorded
+`skipped, unreachable`. Tests on the pre-night tree: **2,602 passed, 1 xfailed**
+in 59.4 s with `make lint` clean (`bench/18/01-lint-test-prenight.txt`,
+05:04–05:05Z). Nothing task 18 wrote under `bench/` is over 5 MB — `bench/18/`
+is 2.4 MB and its largest file is 811 KB; the night's 5.4 MB `/health` capture
+is archived on the box with its sha256 recorded.
+
 Box `gx10-1`, repo at `739d7fe` when Part A began, 2026-09-07 ~03:00Z. Five
 sessions worked this slice in parallel: Part A (the window and the pool),
 Part B (becoming, rituals, episodic, people, intentions), Part C (predict and
@@ -1923,9 +1949,10 @@ tests/rules/test_context.py tests/test_prefix_warm.py -q` -> **156 passed**.
 
 ### E.6 The live check
 
-Written, not run: this pass does not restart `brain.service`, and the check
-must run against the restarted brain (the running process is pre-task-18 code
-and has neither knob).
+Written, not run *by the pass that wrote it*: it does not restart
+`brain.service`, and the check must run against the restarted brain (the
+process running at the time was pre-task-18 code and had neither knob). It was
+run after the pre-night restart — see "E.6 result" at the end of this part.
 
 ```
 bash bench/18/partE/live_check.sh          # after the pre-night restart
@@ -1962,8 +1989,10 @@ Output: `00-live-check.txt` (three tables and the verdict), `01-live-check.json`
 (the brain's own lines about the fold, from a read-only journal). It starts no
 background process, so there is no PID to stop.
 
-**Result: *(placeholder -- the live check has not been run; it is to be run
-after the pre-night restart, and its tables and verdict pasted here)*.**
+**Result: run 2026-09-07T05:05:45Z-05:14:47Z against the restarted brain
+(`MainPID 2071762`, tree `d1a31b0`), exit 0, PASS.** The tables and the verdict
+are in "E.6 result" at the end of this part and in
+`bench/18/partE/00-live-check.txt`.
 
 ### E.7 Differences from the brief
 
@@ -1994,7 +2023,10 @@ after the pre-night restart, and its tables and verdict pasted here)*.**
 * **Nothing ran on the robot, the tiers or the running brain.** No restart, no
   live turn, no engine call, not even a `/health` GET: every number above is
   from tests on this box.
-* The live check's own verdict (E.6) -- unrun by design.
+* ~~The live check's own verdict (E.6) -- unrun by design.~~ **Reconciled
+  2026-09-07 by Part F:** it ran at 05:05:45-05:14:47Z after the pre-night
+  restart and passed (exit 0). See "E.6 result" below and
+  `bench/18/partE/00-live-check.txt`.
 * The exemption has never been exercised against **vLLM**. The gateway's side
   is tested against a real `httpx` stack over a mock transport; what an
   exempted priority-1 decode actually costs a concurrent turn's prefill under
@@ -2030,7 +2062,618 @@ final `/health.history`); the region went 8 blocks -> 2 with `dropped: 0`.
 
 ## Part F: a night on the robot
 
-_(pending)_
+The window ran once for real, on the live store, with the robot idle. Everything
+below is read off the box after the fact: the `jobs` and `ledger` rows through a
+`mode=ro` handle, the rendered views as they stood, `brain.log` and the two vLLM
+logs, and the three samplers that were armed before the fire and stopped by PID
+after it. Nothing was restarted, tuned or written to by this pass.
+
+**The one-line answer.** The window fired on its own cron at **08:45:00.001Z**
+for target date **2026-09-06**, ran all **18** faculties at pool 2 and finished
+at **08:46:33.250Z** — **93.25 s**, **no timeout**, every stamp `success` on the
+right date. It made **two** model calls, both Tier A at priority 2, and **one of
+them did not come back**: `becoming.comprehend` spent its whole 90 s deadline on
+the engine and was given up on, so **the night has no digest**. The faculties
+downstream of it ran, said what was missing, and stamped. That is the night's
+result and the rest of this part is its evidence.
+
+### F.1 What was armed, and what fired
+
+Nothing was armed by hand. `BRAIN_NIGHTLY_ONCE_AT` was **not** set and
+`/home/ryan/.config/hexapod/brain.env` carries **no `BRAIN_NIGHTLY*` key at
+all** — the whole night ran on the code defaults, exactly as "Pre-night state"
+predicted it would.
+
+| fact | value | evidence |
+|---|---|---|
+| brain | `MainPID 2071762`, `ExecMainStartTimestamp` **2026-09-07 05:05:34 UTC**, `WorkingDirectory=/home/ryan/Repos/Hexapod` | `systemctl --user show brain.service`, `/proc/2071762/cwd` |
+| code it runs | tree `d1a31b0`; the repo is at `4d737fe` and the only non-`docs/`, non-`bench/` file that differs is `REWRITE-PLAN.md` | `git diff --name-only d1a31b0 HEAD` |
+| store | `schema_version` **8**, migration `ledger_faculty_sources` applied **2026-09-07T05:05:35.094Z** — 0.5 s into the restart, before any faculty wrote | `schema_migrations` |
+| prelude | the boot catch-up ran the never-run window for **2026-09-05** at 05:05:35.769–05:05:40.808Z (F.7) | `bench/18/04-catchup-window-0905.txt`, `jobs` |
+| the fire | `nightly_window` at **2026-09-07T08:45:00.001Z** = 01:45 local Mon 7 Sep, cron `45 1 * * *`, `America/Vancouver` | `brain.log`, `ledger` scheduler row |
+| target date | **2026-09-06** — the service day 04:00 Sun 6 → 04:00 Mon 7, `target_date_for(01:45 local)`; on **all 18** stamps and in every outcome | `jobs.key`, `after_guards.target_date` |
+| pool | 2, gateway on, `timeouts {}`, `skipped {}` — all 18 engine modules imported | `/health.nightly` |
+| next window | `2026-09-08T01:45:00-07:00` from 08:45:28Z on: one window, no re-arm | `/health.nightly.next_window` |
+| the robot | **idle the whole time.** `mind.last_tick.state` is `absent` in all 426 health samples; the speech hold's `held_count` is 27 before the window and 27 after it, and its last hold was at 06:14Z | `bench/18/partF/31-health-series.csv` |
+| persona | placeholder. `prompts/SOUL.md` and `prompts/IDENTITY.md` both open with `<!-- PLACEHOLDER: ... -->`; `becoming.persona_note()` returns `"persona placeholder: SOUL.md, IDENTITY.md are not Ryan's files"` and that sentence rode the comprehension prompt | the files; `uv run python -c "import mind.becoming; ..."` |
+| sources | `~/.config/hexapod/integrations.env` **does not exist** — no `BRIEFING_SOURCES`, no `ROON_CORE` | `ls ~/.config/hexapod/` |
+
+### F.2 The window, as one table
+
+Rows in the order the pool started them. `ms` is the faculty's own wall, `cap s`
+its `jobs.wall_cap_s`; **`t/o` is "did it hit that cap"** and the answer is no,
+eighteen times. Tier/pri is what the `Faculty` declares and what `GatewayProxy`
+forces onto any call it makes. Every row's `last_status` is `success` and every
+row's `target_date` is `2026-09-06`.
+Generated by `bench/18/partF/10-window.py` →
+`11-window-2026-09-06.csv`, `12-window-2026-09-06.md`.
+
+| order | faculty | deps | start Z | end Z | ms | cap s | t/o | tier/pri | calls | tokens p/c | outcome | gap recorded | placeholder or stub |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 5 | `daily_digest` | — | 08:45:00.001 | 08:45:00.311 | 309.6 | 900 | no | a/2 | 0 | — | `ok`, not a quiet day; rows around 2, music 0, mood 0, news 1, objects 1 | — | its News row is briefing's placeholder line |
+| 10 | `opinions` | — | 08:45:00.002 | 08:45:00.277 | 275.0 | 900 | no | a/2 | 0 | — | `ok`, archived 0, promoted 0, active 0 | no interests engine (s13): the strong-A2 exemption and the `USER.md` prefs promotion do not run | — |
+| 30 | `becoming` | opinions, daily_digest | 08:45:00.403 | 08:46:30.747 | **90,343.6** | 900 | no | a/2 | **1** | 0 / 0 | **`ok: false`, action `comprehend`, `GatewayFailed: DeadlineExceeded: tier a: deadline of 90.0 s passed (TimeoutError)`** | — (both deps succeeded) | persona placeholder in the prompt |
+| 80 | `predict` | — | 08:45:00.405 | 08:45:00.698 | 293.6 | 120 | no | b/1 | 0 | — | scored 0; skill `n_scored 0`, `consume_eligible false` | — | — |
+| 82 | `loom` | — | 08:45:00.806 | 08:45:01.139 | 332.0 | 60 | no | b/1 | 0 | — | live arms 4 of cap 4 | — | — |
+| 84 | `reverie` | — | 08:45:01.208 | 08:45:01.576 | 367.0 | 60 | no | b/1 | 0 | — | live arms 3 of cap 3 | — | — |
+| 86 | `replay` | — | 08:45:01.610 | 08:45:01.927 | 316.9 | 60 | no | b/1 | 0 | — | priors 0, pruned 0, armed 0 | — | — |
+| 88 | `preoccupation` | — | 08:45:02.011 | 08:45:02.329 | 317.1 | 60 | no | b/1 | 0 | — | kept 1, dropped 0, alive `po-1a07a48c9e3` | — | — |
+| 90 | `belief` | — | 08:45:02.413 | 08:45:02.714 | 301.0 | 60 | no | a/2 | 0 | — | decayed for 2026-09-06, cells 0, graduated none | — | — |
+| 94 | `briefing` | daily_digest | 08:45:02.814 | 08:45:03.170 | 355.6 | 120 | no | a/2 | 0 | — | `ok`, status `no news`, items 0, why `no cache`, 13 chars written | `gaps {}` | no `integrations.env`, so no `BRIEFING_SOURCES`: **"no news today"**, and no model call was made |
+| 96 | `music` | daily_digest | 08:45:03.216 | 08:45:03.529 | 312.7 | 60 | no | a/2 | 0 | — | `ok`, tracks 0, artists 0, rows `[]` | `gaps {}` | no `ROON_CORE` and the now-playing reader is the shipped stub: `skipped, unreachable` |
+| 42 | `mood_integrate` | becoming | 08:46:30.833 | 08:46:31.071 | 236.6 | 900 | no | a/2 | 0 | — | `ok`, skipped | `no texture and no summary` (there was no digest) | — |
+| 50 | `people` | becoming | 08:46:30.835 | 08:46:31.092 | 256.4 | 900 | no | a/2 | 0 | — | `ok`, people 2, seen `ryan`, `someone`, curated 0, seeded `curiosity.who is someone really` | no opinions engine: the A3 warmth blend and the C1→A3 seam are skipped | — |
+| 52 | `rituals` | becoming, people | 08:46:31.239 | 08:46:31.543 | 302.9 | 900 | no | a/2 | 0 | — | `ok`, changes 0, authored 0, minted 0, active 2 | — | the author gate had no digest people to work from |
+| 54 | `intentions` | becoming | 08:46:31.240 | 08:46:33.097 | 1,856.5 | 900 | no | a/2 | **1** | **64 / 16** | `ok`, expired 0, done 0, due 0, **open 1** | — | — |
+| 56 | `episodic` | becoming, people, rituals | 08:46:31.642 | 08:46:32.049 | 407.0 | 900 | no | a/2 | 0 | — | `ok`, skipped | `digest has no day_summary` | — |
+| 58 | `concepts` | becoming, episodic | 08:46:32.243 | 08:46:32.706 | 461.6 | 900 | no | a/2 | 0 | — | `ok`, pruned 0 | no moments store (s16): concepts decay, none are minted | — |
+| 60 | `self_intentions` | becoming, episodic | 08:46:32.847 | 08:46:33.172 | 324.2 | 900 | no | a/2 | 0 | — | `ok`, expired 0, minted none | no lived-capture engine (s15): nothing to mint from | — |
+
+**Totals.**
+
+| | |
+|---|---|
+| wall | **93.25 s** — job `nightly_window` fired 08:45:00.001Z, `success in 93250 ms` at 08:46:33.250Z (`brain.log`; the `ledger` scheduler row says `ms 93249.5`) |
+| faculties | 18 registered, 18 run, 18 stamped `success`, 0 skipped by the resume guard, 0 skipped at import |
+| timeouts | **0.** The longest faculty used 90.34 s of a 900 s cap (10.0 %); no `last_status` is `timeout`, no `exit_code` is 124, `/health.nightly.timeouts` is `{}` throughout |
+| model calls | **2**, both `complete_json`, both **Tier A priority 2**, both tagged `component: nightly`. **Tier B: 0 calls** — `num_requests_running{tier-b}` is 0.0 in all 21 samples across the window |
+| tokens | prompt **64**, cached **0**, completion **16** — all of it `intents.reconcile`. `becoming.comprehend` returned no token counts at all because it never returned |
+| gateway holds | none. The speech hold was down the whole window; no faculty raised `GatewayHeld` |
+| peak concurrency | **2**, the pool size. Two faculties were in flight for the first 3.53 s (08:45:00.002–08:45:03.529) and again for the last 2.4 s (08:46:30.835–08:46:33.097); for the 87.3 s between them only `becoming` was alive, because everything left depends on it |
+| target date | `2026-09-06` on all 18 `jobs` keys, all 18 `after_guards.target_date`, and inside all 16 of the 18 outcomes that carry a `date` field (`mood_integrate` and `concepts` return none) |
+
+**Concurrency, from the start/end instants.** The window is two lanes:
+
+```
+lane 1  daily_digest ─ becoming ─────────────────────────────── mood_integrate ─ rituals ─ episodic ─ concepts
+lane 2  opinions ─ predict loom reverie replay preoccupation
+                   belief briefing music ······ (idle 60 s) ···· people ─ intentions ────────── self_intentions
+        08:45:00                    08:45:03            08:46:30        08:46:33
+```
+
+Concretely: `daily_digest ∥ opinions`; then `becoming ∥ {predict, loom, reverie,
+replay, preoccupation, belief, briefing, music}` — becoming held lane 1 for
+90.3 s while lane 2 cleared eight faculties in 3.1 s — the six with no `deps` at all plus
+`briefing` and `music`, whose only dep had already finished — and then **sat idle for
+87.3 s**, because everything left depends on `becoming`; then
+`mood_integrate ∥ people`, `rituals ∥ intentions`, and `intentions` (the only
+other model call, 1.86 s) overlapped `episodic`, `concepts` and
+`self_intentions` in turn. Pool 2 was the binding constraint for 3 s and
+becoming's deadline was the binding constraint for the other 90.
+
+### F.3 The one call that did not come back
+
+This is the night's real result, so it gets its own timeline. Every row is from
+a different source and they agree.
+
+| at (UTC) | what | source |
+|---|---|---|
+| 08:45:00.403 | `becoming` child starts | `jobs.last_start` |
+| 08:45:00.634 | the gateway starts the call: `complete_json`, tier a, priority 2, `deadline_s 90.0`, `consumer becoming.comprehend`, `component nightly` | `total_ms 90003.37` counted back from the ledger row |
+| 08:45:01 | Tier A `num_requests_running` 0 → **1**, `num_requests_waiting` **0** | `night/vllm-metrics.txt` |
+| 08:45:01 → 08:45:35 | **prefill**: GPU 29.8 → 83.6 W, util 96 %, SM pinned at 2,502 MHz, temp 50 → 65 °C | `night/gpu.csv`, `22-gpu-window.csv` |
+| 08:45:37 | vLLM's first heartbeat of the run: `Avg prompt throughput: 5207.9 tokens/s, Avg generation throughput: 6.1 tokens/s, Running: 1, Waiting: 0, KV cache 5.6 %, prefix cache hit 93.8 %` | `tier-a-vllm.log:29085` |
+| 08:45:37 → 08:46:30 | **decode**: a flat **34.7–35.0 W**, util still 96 %, and vLLM reporting **≈10.0 tokens/s** on every heartbeat, `Running: 1, Waiting: 0` | `gpu.csv`, `tier-a-vllm.log` |
+| 08:45:28 / 08:45:58 / 08:46:28 | `/health.ambient.in_flight` = one entry: `complete_json`, tier a, priority 2, `consumer becoming.comprehend`, `age_s` 27.7 / 57.7 / **87.7**, `aborted_by null`, `past_prefill false`, `exempt false` | `32-health-events.txt` |
+| 08:46:30.637 | the gateway gives up at its deadline and writes the row: `total_ms 90003.37`, `ttft_ms null`, all three token counts `null`, `error DeadlineExceeded` | `ledger` id 14754 |
+| 08:46:30.638 | becoming writes `{"event": "comprehend_failed", "date": "2026-09-06", "why": "GatewayFailed: DeadlineExceeded: ..."}` and **no digest** | `ledger` id 14755 |
+| 08:46:30.747 | the faculty ends, `ok: false`, stamped `success` at 90,343.6 ms of its 900 s cap | `jobs` |
+| 08:46:31 → 08:46:41 | Tier A `running` 1 → 0; GPU falls to 28.3 W then 13.4 W | metrics, `gpu.csv` |
+
+**What that says.** The call was never queued (`waiting` 0 throughout), never
+held, never aborted for voice, and the engine never errored — `tier-a-vllm.log`
+has no ERROR line since 2026-09-06 08:23Z and `brain.log` has none at all since
+the brain came up. The corpus prompt simply cost about **34 s of prefill** and
+the digest JSON was still decoding at **≈10 tokens/s** when the 90 s ran out;
+at that rate the ~56 s of decode the prefill left it buys roughly 560 tokens,
+and s4.3's eight-field digest for a talkative day is longer than that. The 90 s
+is the rules' own call deadline (`becoming.py:51-52`, carried verbatim as
+`MODEL_TIMEOUT_S`), and this is the first time it has met a real corpus on this
+box.
+
+Three things follow, and none of them is a defect in Part A's pool:
+
+1. **The pool behaved exactly as designed.** A faculty whose model call failed
+   did not take the window down, did not hit its own cap, and did not stop the
+   eight faculties running beside it or the seven that depend on it. That is D1's "run with what exists and record
+   the gap", working.
+2. **But no gap was recorded for it**, and that *is* a finding — see F.10, F2.
+   `becoming` returned an outcome rather than raising, so the pool called it a
+   terminal success and `digest.gaps` stayed empty. The three faculties that
+   noticed said so in their own outcomes (`mood_integrate`: "no texture and no
+   summary"; `episodic`: "digest has no day_summary"; `rituals` authored
+   nothing) rather than through the mechanism built for it.
+3. **`becoming.comprehend` is a `complete_json`, so `past_prefill` is never
+   set.** Part E's exemption machinery reported `past_prefill: false` at
+   `age_s 87.7` on a call that had been decoding for 50 s. That is E.7's
+   difference 1 seen from outside for the first time: only the streaming path
+   can say when a prefill ended.
+
+The **prompt's token count is not recoverable**: the ledger row's
+`prompt_tokens` is `null` because the response never arrived, and vLLM's
+`Avg prompt throughput` line is an average over an interval whose start is not
+in the log (the engine's previous heartbeat was at 06:45:47Z, two hours
+earlier). The 34 s prefill window is measured from the GPU trace, not inferred.
+
+### F.4 The digest, in the robot's own words
+
+**There is no digest.** That has to be the first sentence of this section,
+because the brief asks for the digest's contents and the honest answer is that
+the comprehension pass never returned one. `BECOMING.md`, verbatim and entire
+apart from the header comment:
+
+```markdown
+# Becoming
+
+Rendered 2026-09-07T08:50:27.301+00:00.
+
+- target date: `None`
+- generated at: `None`
+
+## The digest
+
+None written.
+## Integrated
+
+- concepts: 2026-09-06T19:00:00.000Z
+- intents: 2026-09-06T19:00:00.000Z
+- relationships: 2026-09-06T19:00:00.000Z
+- rituals: 2026-09-06T19:00:00.000Z
+- self_intentions: 2026-09-06T19:00:00.000Z
+
+## Gaps
+
+- concepts: no moments store in this slice: concepts decay, none are minted (rules s16)
+- opinions: no interests engine in this slice (rules s13): the strong-A2 exemption and the USER.md prefs promotion do not run
+- relationships: no opinions engine in this slice: the A3 warmth blend and the C1→A3 seam are skipped
+- self_intentions: no lived-capture engine in this slice (rules s15): nothing to mint from
+```
+
+`state.mind.becoming` behind it is the same two keys and nothing else — no
+`version`, no `date`, no `persona`, no `digest`:
+
+```json
+{"gaps": {"opinions": "no interests engine in this slice (rules s13): ...",
+          "relationships": "no opinions engine in this slice: ...",
+          "concepts": "no moments store in this slice: ...",
+          "self_intentions": "no lived-capture engine in this slice (rules s15): ..."},
+ "integrated": {"relationships": "2026-09-06T19:00:00.000Z", "rituals": "...",
+                "intents": "...", "concepts": "...", "self_intentions": "..."}}
+```
+
+The five `integrated` stamps are `2026-09-06T19:00:00.000Z` — **local noon of
+the target date**, s4.1's anchor, not a wall clock. That is bug 1's fix visible
+on the live row.
+
+**The persona note is missing from the row for the same reason the digest is.**
+`persona_note()` on this tree returns
+
+> persona placeholder: SOUL.md, IDENTITY.md are not Ryan's files
+
+and `becoming.py:781` puts it in the comprehension prompt, so the sentence went
+*to* Tier A; the field that carries it back (`digest.persona`, and the
+`BECOMING.md` line under it) only exists on a digest that was written. **So the
+night ran against the placeholder persona and this results file is where it
+says so** — the digest could not say it itself.
+
+**What the night did write in the robot's own words**, quoted verbatim:
+
+*The grounded daily-digest block* (`state.mind.daily_digest`, s20 — this is
+counted, not composed; it is the only "digest" the night produced):
+
+```json
+{"date": "2026-09-06",
+ "rows": {"around": ["Ryan", "someone"],
+          "music": [],
+          "mood": [],
+          "news": ["no news today"],
+          "objects": ["the couch"]},
+ "line": "", "quiet": false}
+```
+
+*The briefing row* (`state.mind.briefing`), whose `today` field is the sentence
+the brief asks about:
+
+```json
+{"date": "2026-09-06", "today": "no news today", "status": "no news",
+ "fetched_at": null, "age_s": null, "fresh_s": 21600.0,
+ "items": 0, "sources": 0, "why": "no cache"}
+```
+
+> **"no news today"** — Part D's honest line, written because there is no
+> `~/.config/hexapod/integrations.env` and therefore no `BRIEFING_SOURCES`. No
+> model call was made for it, which is D.4's middle branch: with no fresh cache
+> there is nothing to summarise and asking a model anyway is asking it to
+> invent one.
+
+*The music row* (`state.mind.music`), which is Part D's other stub:
+
+```json
+{"day": {"date": "2026-09-06", "tracks": 0, "artists": [], "rows": [],
+         "first": null, "last": null},
+ "last_check": {"at": "2026-09-06T23:50:00-07:00", "status": "skipped",
+                "reason": "unreachable",
+                "detail": "ROON_CORE missing from /home/ryan/.config/hexapod/integrations.env"},
+ "last_skip": { ... the same object ... }}
+```
+
+*Opinions* (`state.mind.opinions`) — the nightly maintenance half, with nothing
+to maintain: `{"opinions": {}, "archived": []}`. Its outcome carries the
+recorded gap rather than a number: *"no interests engine in this slice (rules
+s13): the strong-A2 exemption and the USER.md prefs promotion do not run"*.
+
+*Concepts* — `{"ok": true, "pruned": 0}` with the gap *"no moments store in
+this slice: concepts decay, none are minted (rules s16)"*. `state.mind.taste`,
+which the concepts pass touches, is still `{"version": 1, "updated_at": null,
+"line": "", "concept_line": "", "targets": {}}`.
+
+*Intentions.* The reconcile is the **only text the night generated on a
+tier**: 64 prompt tokens in, 16 completion tokens out, `finish_reason stop`,
+`ttft 1,526 ms`. Its verdict, as it landed:
+
+```json
+{"ok": true, "date": "2026-09-06", "expired": [], "done": [], "due": [], "open": 1}
+```
+
+and the one open row it left alone, in the speaker's words rather than the
+robot's:
+
+```json
+{"ts": 1788757875.814083, "date": "2026-09-06", "speaker": "someone",
+ "text": "So the only thing I have on tomorrow is piano.",
+ "intent": "play piano", "when_hint": "tomorrow", "status": "open", "id": "play piano"}
+```
+
+`self_intentions` — the robot's *own* "when X, do Y" ledger — minted nothing:
+*"no lived-capture engine in this slice (rules s15): nothing to mint from"*.
+`INTENTIONS.md`'s "Mine" heading reads `None.`
+
+*People.* Two people were seen on the target date and the curator made no model
+call (its gate wants notes, recency or a missing summary, and there was no
+digest to give it a day context). What it did author is one curiosity, and this
+is the night's own new sentence:
+
+> **"who is someone, really?"** — `curiosity.who is someone really`, written
+> 08:46:31.048Z, `topic person:someone`, `why: "they have been around and I
+> know almost nothing about them"`, `resolve_via observe`. That is s7's C1→B2
+> seam firing on the live store.
+
+*The five reflective faculties.* Their nightly halves are deterministic — they
+counted and pruned, they did not compose. But what they counted **is** the
+robot's own words, written earlier the same night by the awake loop's Tier B
+passes, and `loom` reporting `live_arms 4, cap 4` and `reverie` `live_arms 3,
+cap 3` means these were live at 08:45:
+
+> *loom*: "The repetitive nature of Ryan's cycling through the same literary
+> fragments and his repeated declaration about visiting the king suggests a
+> fixed mental loop rather than a journey toward a new destination."
+>
+> *reverie*: "The repetition of 'the king' and the realization that the
+> five-spot sequence was already complete suggest a path where we stop chasing
+> and simply hold the lines together."
+>
+> *preoccupation*: "Ryan's confirmation of the five-spot thing leaves me
+> wondering if the journey was truly necessary." — the one concern the nightly
+> pass kept (`kept 1, dropped 0, alive ["po-1a07a48c9e3"]`).
+
+*Rituals* authored nothing (`changes []`, `authored []`, `minted []`,
+`people_in_digest []`), which is correct twice over: the review needs the
+digest's people list and there was none, and the two seeded beats have never
+fired (`occasions 0`, `honour days 0`), so nothing was eligible to confirm,
+fade or retire.
+
+*Episodic* wrote no episode: *"digest has no day_summary"*. There is no
+`state.mind.episodic` row on this box at all, and `STORY.md` says so.
+
+*Predict* scored nothing (`n_scored 0`, `llm_brier null`, `null_brier null`,
+`consume_eligible false`) — no forecast window closed inside the target day —
+and *belief* decayed a store with `cells 0` and graduated nothing, which is the
+inertness Part C measured and asserted.
+
+### F.5 The rendered views
+
+Copied to `bench/18/partF/views/` at 08:56Z; each file carries its own render
+stamp (`2026-09-07T08:50:27.301+00:00` for the five `state`-hook views).
+
+| view | what it says tonight |
+|---|---|
+| `BECOMING.md` | quoted in full above: target date `None`, "The digest — None written.", the five noon-anchored `integrated` stamps and the four engine-absence gaps |
+| `PEOPLE.md` | `ryan` primary, familiarity **0.328**, warmth 0.1, first met and last seen 2026-09-06, seven facts (six `stated`, one `observed`); `someone` new, familiarity **0.04**. No archive, per s7 |
+| `RITUALS.md` | the two seeds, both `Confirmed`, `occasions 0 · honour days 0 · skips 0`, confirmed 2026-09-05; Candidate/Faded/Retired all empty; the log ring empty |
+| `STORY.md` | "No `state.mind.episodic` row has been written yet." — the renderer's honest empty, not an error |
+| `INTENTIONS.md` | "Mine (when X, do Y): None." and, under "Theirs (the durable intent ledger)", `- [open] someone: play piano (tomorrow, 2026-09-06)` |
+| `SELF.md`, `ROOM.md` | task 12/14's, unchanged in shape by the night |
+
+The familiarity numbers are bug 1's fix on live data: `ryan` was seen **on the
+target date** and grew; nobody decayed for being "not seen today" at a clock
+the faculty never read.
+
+### F.6 GPU power through the window
+
+`nvidia-smi` at 1 Hz, `bench/18/partF/night/gpu.csv`; summary by
+`20-gpu-summary.py` → `21-gpu-summary.txt`, the window's own rows in
+`22-gpu-window.csv`.
+
+| span | samples | p50 W | p90 W | max W | mean W | energy | util p50 | temp max | throttled |
+|---|---|---|---|---|---|---|---|---|---|
+| **the window, 08:45:00–08:46:34Z** | 95 | **34.87** | **82.05** | **83.64** | 49.03 | **1.290 W·h** (1,290 mW·h) | **96 %** | 65 °C | **no** |
+| becoming's call, 08:45:00–08:46:31Z | 92 | 34.87 | 82.20 | 83.64 | 49.81 | 1.268 W·h | 96 % | 65 °C | no |
+| the armed span, 07:15:56–08:48:10Z | 5,531 | 10.80 | 10.99 | 83.64 | 11.55 | **17.738 W·h** | 4 % | 65 °C | no |
+| idle, the ten minutes before, 08:35–08:45Z | 600 | 10.78 | 10.95 | 33.98 | 10.97 | 1.825 W·h | 4 % | 46 °C | no |
+| the first sampler, 05:15–05:45Z | 1,777 | 10.88 | 11.48 | 34.40 | 11.14 | 5.498 W·h | 4 % | 48 °C | no |
+
+**Throttled: no.** `throttle_reasons` is `0x0000000000000000` on **every one of
+the 7,331 samples** across both files — the window, the armed span and the
+earlier half hour alike.
+
+The window's power is bimodal and the two modes are the two phases of the one
+call that mattered:
+
+```
+08:44:55   10.6 W  util  4      idle
+08:45:01   29.8 W  util 96      prefill begins, 0.6 s after the gateway issued the call
+08:45:07   79.1 W  util 96
+08:45:31   83.6 W  util 96      peak, temp 65 C
+08:45:37   34.8 W  util 96      decode: flat 34.7-35.0 W for 54 s at ~10 tok/s
+08:46:25   35.0 W  util 96
+08:46:31   28.3 W  util  0      the deadline passed; the request comes off the engine
+08:46:37   13.4 W  util  4      idle again
+```
+
+So the whole night cost **1.29 W·h**, of which **1.27 W·h** was one call that
+produced nothing, and about 0.29 W·h of that is the idle floor the box would
+have burned anyway. The sixteen faculties that made no model call are not
+separable from the idle baseline at 1 Hz.
+
+**A gap in the record.** There are no GPU samples between **05:45Z and
+07:16Z**: the first sampler ran with the script's 1,800 s default and exited,
+and the replacement was armed at 07:16:00Z for 18,000 s. The gap is entirely
+before the window and is noted in `night/NOTES.md`. All three samplers were
+stopped **by PID** at 08:48Z (2258057, 2074490, 2074491 — all confirmed gone),
+after last samples at 08:48:06Z (GPU) and 08:48:01Z (vLLM metrics).
+
+### F.7 The prelude: the boot catch-up for 2026-09-05
+
+The restart at 05:05:34Z came up to a store that had never run a window, so the
+boot catch-up fired one immediately for the missed date. It is the same eighteen
+faculties on the same pool and it is worth its own table because it is the
+control: **the same window with no model call in it takes 5 s.**
+
+| | the catch-up | the night |
+|---|---|---|
+| fired | 2026-09-07T05:05:35.769Z (boot, `misfire: coalesce`) | 2026-09-07T08:45:00.001Z (cron `45 1 * * *`) |
+| target date | **2026-09-05** on all 18 stamps | **2026-09-06** on all 18 stamps |
+| wall | **5.039 s** (`nightly_window` 05:05:35.769 → 05:05:40.808) | 93.249 s |
+| faculties | 18 run, 18 `success`, 0 timeouts | 18 run, 18 `success`, 0 timeouts |
+| per-faculty ms | 362.4 – 491.7, median ≈ 416 | 236.6 – 90,343.6, median ≈ 320 excluding becoming |
+| model calls by the window | **0** | 2 |
+| becoming | `{"ok": true, "action": "thin day", "why": "the corpus is empty"}` — s4.2's thin-day exit, **so it never called a model** | 90 s, `DeadlineExceeded` |
+| downstream | `people` 0 people, `episodic` skipped "digest has no day_summary", `rituals` 0 changes, `intentions` "nothing open" | 2 people, the same episodic skip, 0 ritual changes, 1 open intent |
+| briefing / music | `no news`, `tracks 0` — the same stubs | the same |
+| peak concurrency | 2 | 2 |
+
+The one `model_gateway` row inside the catch-up's five seconds is **not the
+window's**: it is the awake loop's `warm` (tier a, priority 1, `stream_turn`,
+17,434 prompt / 17,248 cached / 3 completion tokens, 854 ms) firing during the
+restart. Table and CSV: `12-window-2026-09-05.md`, `11-window-2026-09-05.csv`;
+the original capture is `bench/18/04-catchup-window-0905.txt` (whose last block
+ends in a `no such column: value` traceback — the `state` table's payload column
+is `json`, not `value`; the query, not the store, was wrong, and the rows it was
+after are quoted in F.4).
+
+### F.8 Timeouts, holds, errors
+
+* **Timeouts: none.** No `jobs` row has `last_status = "timeout"`, no
+  `exit_code` is 124, `/health.nightly.timeouts` is `{}` in all 426 samples.
+  The closest approach to a cap is `becoming` at 90.34 s of 900 s (10.0 %); the
+  next is `intentions` at 1.86 s of 900 s. The job's own wall cap (window span
+  + 600 s = 11,400 s) was never in play.
+* **The one failure was a *call* deadline, not a *faculty* timeout**, and the
+  distinction is the "Per-faculty timeouts" table's whole point: 90 s is
+  s4's `becoming.py:51-52` call deadline carried as `MODEL_TIMEOUT_S`, and it
+  bounded one request; 900 s is s4.4's per-child cap and it bounds the faculty.
+  Both did exactly what they are for.
+* **Holds: none.** The robot was idle. `mind.hold.held_count` is 27 at
+  08:44:28Z and 27 at 08:47:58Z; `held: false` in every sample of the window;
+  `aborted_for_voice` 0 for the whole session; `/health.ambient.aborts` is
+  `{"warm": 4}` and none of the four is in the window.
+* **Errors: none, anywhere in the window.**
+  * `brain.log`: **zero** `ERROR`, `CRITICAL` or `Traceback` lines since the
+    brain came up at 05:05:34Z (line 30656). All eight in the file are older
+    than the restart, the newest at 02:38:08Z.
+  * `tier-a-vllm.log`: no `ERROR` line since 2026-09-06 08:23:18 — a day before
+    the window. Inside the window it logs only its 10 s heartbeat, `GET
+    /metrics` scrapes, and the one `POST /v1/chat/completions ... 200 OK` that
+    is `intents.reconcile`. **becoming's request has no access line at all**,
+    because vLLM logs one when the response is sent and this response never was.
+  * `tier-b-vllm.log`: **zero** lines matching error/exception/traceback in the
+    whole file, and `num_requests_running{tier-b}` is 0.0 in all 21 samples
+    across the window.
+* `/health.status` is `ok` in all 426 samples.
+
+### F.9 The health series
+
+`/health` every 30 s from 05:15:24Z to 08:47:58Z, 426 samples. The raw file is
+5,405,856 bytes — over the 5 MB rule — so it is archived on the box at
+`~/bench-archive/18/20260907-partF-health.jsonl`, sha256
+`2bc994f8fbd9a31f339f2a37f79147035a46cf50baf2814e858280f0c5cadffe`
+(`bench/18/partF/33-health-jsonl.sha256`). Under `bench/` are the derived
+tables only: `31-health-series.csv` (34 columns × 426 rows) and
+`32-health-events.txt` (every transition, 26 of them).
+
+**`/health.nightly` over the night.** Three states and two transitions:
+
+| from | to | at | what changed |
+|---|---|---|---|
+| 05:15:24Z | 08:44:58Z | — | `target_date 2026-09-05`, the catch-up's 18 faculties all `done`, `next_window 2026-09-07T01:45:00-07:00`, `last.target_date 2026-09-05`, `armed null`, `pool 2`, `gateway true`, `skipped {}`, `timeouts {}` |
+| 08:44:58Z | **08:45:28Z** | mid-window | `target_date` → **2026-09-06** and `next_window` → **2026-09-08T01:45:00-07:00**, but the `faculties` array **still holds the 2026-09-05 run** (see F.10, F1) |
+| 08:46:28Z | **08:46:58Z** | after | `last.target_date` → **2026-09-06**, `last.digest: false`, `started/ended` the window's own, and the `faculties` array becomes tonight's, `becoming` at `ms 90343.6` with the `DeadlineExceeded` outcome on it |
+
+**History** — Part E's fold, running unattended on the live `reachy` session,
+and this is a second live confirmation of it on top of E.6's probe:
+
+| at | blocks | at_ceiling | summaries | deferred_silence | reseeds |
+|---|---|---|---|---|---|
+| 05:15:24Z | 5 | false | 0 | 0 | 5 |
+| 05:56:55Z | 6 | false | 0 | 0 | 6 |
+| 05:57:25Z | 7 | false | 0 | 0 | 7 |
+| 05:59:55Z | **8** | **true** | 0 | **3** | 8 |
+| 06:00:25Z | 8 | true | 0 | **4** | 8 |
+| **06:00:55Z** | **1** | false | **1** | 4 | 9 |
+| 06:07:25Z … 06:45:56Z | 2 → 5 | false | 1 | 4 | 10 → 13 |
+| 06:45:56Z → 08:47:58Z | 5 | false | 1 | 4 | 13 |
+
+The region reached its ceiling of 8, the silence gate deferred the fold **four**
+times, and when the room stayed quiet the fold landed at 06:00:55Z and took the
+region **8 blocks → 1**. `backstop_folds` **0**, `summary_deferred` **0**,
+`summary_failures` **0**, `dropped` 0 throughout. Nothing in `history` moves
+after 06:45:56Z, so through the window itself `blocks` is 5, `at_ceiling` and
+`fold_ready` are false, and the night's model calls never met a summariser.
+
+**Mind hold counters**: `held_count` **12 → 27** over the capture, all of it
+before 06:15Z, `held_by` finishing at `{"gateway:mind.intent": 3,
+"mind_appraise": 12, "mind_residents:intents": 12}`, `holds 13`, `releases 13`,
+`expiries 0`, `total_hold_s 124.407`, `last_release "audio.end"`,
+`release_waiters 0`. The ruling after the audit is visible beside it:
+`prefix_warm_deferrals` went `{deferred 2, dropped 1, resumed 1}` →
+`{deferred 6, dropped 1, resumed 5}`, i.e. four more warms deferred under a
+hold and re-issued after the audio, none lost.
+
+**Ambient in-flight during the window**: exactly one entry, in three
+consecutive samples, and it is becoming's call — quoted in F.3. Outside the
+window the capture caught two others, both before 06:01Z (a `warm` at 1.7 s and
+a `history_summary` at 12.5 s, the latter the only sample where `past_prefill`
+is `true`). `ambient.exempted` is `{}` for the whole night: the backstop never
+fired, so the exemption was never asked for.
+
+**The robot's own state**: `mind.last_tick.state` is `absent` in all 426
+samples and `mind.counters` ends `{"ticks": 1322, "absent": 1322, "held": 0,
+"appraised": 0, "acts": 0, "proposals_made": 0, ...}`. The window ran on an
+idle robot, which is what the brief asked for.
+
+### F.10 What the night found
+
+**F1. `/health.nightly` reports the new target date beside the old run's
+faculties while a window is running.** At 08:45:28Z, 08:45:58Z and 08:46:28Z
+the block reads `target_date: 2026-09-06` and `next_window:
+2026-09-08T01:45:00-07:00` — both correct — while `faculties` is still the
+eighteen rows of the 05:05 catch-up, every outcome stamped `"date":
+"2026-09-05"`, and `last` still names the 2026-09-05 window. A.6 says the
+block "reads the live run when there is one and the stamps otherwise"; for the
+93 s the window ran it read neither, and an operator watching `/health` would
+have seen a completed night for the wrong date. It corrects itself at
+08:46:58Z. Not a data defect — the `jobs` rows were right the whole time — but
+it is the one place the night contradicted a claim in this document.
+
+**F2. A faculty that returns `ok: false` is a terminal *success*, so no gap is
+recorded for its dependents.** `becoming`'s model call failed, `becoming`
+returned an outcome saying so, and the pool stamped `success` — correctly, by
+A.4's rule that every terminal state is stamped and `last_status` reflects the
+*run*, not the *result*. The consequence is that `digest.gaps` was empty for
+all seven faculties downstream of it, and the resume guard will treat becoming as
+**done for 2026-09-06** and skip it if the window is armed again. D1's "a
+failed dependency means run with what exists and record the gap" covers a dep
+that failed, timed out or was skipped; it does not cover a dep that succeeded
+at running and failed at its job. The faculties that cared said so in their own
+outcomes instead. Recorded here, not fixed: the fix is a decision (does
+`ok: false` demote the stamp, or does the pool copy an outcome's `ok` into
+`gaps`?) and it belongs to whoever owns `nightly.py` next.
+
+**F3. becoming's 90 s call deadline is smaller than its own corpus costs on
+this box.** Measured tonight: ~34 s of prefill and ~10 tokens/s of decode, so
+the deadline buys roughly 560 output tokens for a day with two people and forty
+turns in it. This is not a knob problem — 90 s is the rules' own number,
+carried verbatim and correctly — it is the first measurement of what that
+number means here. The levers, in the order they would be tried: shrink s4.2's
+corpus caps (today's log goes in whole at 200,000 characters), raise
+`MODEL_TIMEOUT_S` for the comprehension specifically, or move the call to the
+streaming path so the deadline can be spent on tokens rather than on waiting.
+None of them is this pass's to choose.
+
+**F4. `mind_replay` and `mind_belief` fire once a second, for ever.** Both
+faculties default **off** (Part C: arch.md does not name them, so the code
+default is the recorded live value), so their handlers refuse before stamping
+`mind.reflective`; `_rearm` then computes `remaining` from a stamp that never
+advances, gets a non-positive number, and floors it at `max(remaining, 1.0)` —
+1 s, on every fire, indefinitely. `mind.reflective` still holds
+`last_replay_at 1788757085` (05:18:05Z) and `last_belief_at 1788757235`
+(05:20:35Z) three and a half hours later. Measured cost: **13,808 `mind_replay`
+and 13,359 `mind_belief` lines in 233 minutes — 27,167 of the 35,393 lines
+`brain.log` has written since the restart (77 %), and 2,468,237 of its
+3,250,819 bytes (76 %)**, extrapolating to ~168,000 lines and ~15 MB of log a
+day. The jobs are `quiet`, so no `ledger` row is written and the store is
+untouched; the cost is the log and 2 Hz of scheduler churn. The floor is doing
+what its docstring says ("a pass that was refused ... comes back at the right
+instant"); what is missing is a longer floor for a faculty whose knob is off.
+Not fixed here.
+
+**F5. The GPU sampler has a 91-minute hole** (05:45–07:16Z), before the window
+and recorded in `night/NOTES.md`. The window itself is fully covered at 1 Hz.
+
+### F.11 Files
+
+| file | what |
+|---|---|
+| `bench/18/partF/10-window.py` | builds the window table from `jobs`, `ledger` and the live registry; takes the target date as its argument |
+| `bench/18/partF/11-window-2026-09-06.csv`, `12-window-2026-09-06.md` | the night, one row per faculty, with the outcome record and the model calls |
+| `bench/18/partF/11-window-2026-09-05.csv`, `12-window-2026-09-05.md` | the boot catch-up, the same shape |
+| `bench/18/partF/20-gpu-summary.py`, `21-gpu-summary.txt` | p50/p90/max W, W·h, util, throttle mask over five spans |
+| `bench/18/partF/22-gpu-window.csv` | the 105 GPU samples of 08:44:55–08:46:40Z |
+| `bench/18/partF/30-health-series.py`, `31-health-series.csv`, `32-health-events.txt` | the derived health series and every transition in it |
+| `bench/18/partF/33-health-jsonl.sha256` | the archived raw `/health` capture's hash and path |
+| `bench/18/partF/views/` | `BECOMING.md`, `PEOPLE.md`, `RITUALS.md`, `STORY.md`, `INTENTIONS.md`, `SELF.md`, `ROOM.md` as rendered |
+| `bench/18/partF/night/gpu.csv`, `gpu-0515-0545.csv` | 1 Hz `nvidia-smi`, 594 KB total |
+| `bench/18/partF/night/vllm-metrics.txt` | running/waiting for both tiers every 10 s, 811 KB |
+| `bench/18/partF/night/NOTES.md`, `*.pid`, `*.stdout` | the samplers' own record |
+| `~/bench-archive/18/20260907-partF-health.jsonl` | the raw 5.4 MB `/health` capture, out of `bench/` under the 5 MB rule, sha256 in `33-health-jsonl.sha256` |
+
+`bench/18/` totals **2.4 MB**; its largest file is
+`partF/night/vllm-metrics.txt` at 811,538 bytes.
+
+### F.12 Not verified by this pass
+
+* **No digest was produced, so nothing downstream of one was exercised on live
+  data.** Every consumer of `day_summary`, `events`, `people`, `themes`,
+  `reactions`, `questions` and `intentions` — the mood offset, the episode, the
+  ritual author gate, the people curator's day context — ran its *empty*
+  branch. Those branches are now measured on the box; the full ones are not.
+  A second night with a corpus becoming can finish is the measurement.
+* **No Tier B call was made by the window.** Predict's nightly half is the
+  scoring pass and is model-free by design (C8), and the five reflective
+  nightlies are deterministic. So `GatewayProxy`'s Tier-B-at-priority-1 forcing
+  is still tested only in `test_nightly.py`, not on a wire.
+* **The hold was never exercised against a window faculty on the box.** The
+  robot was idle for the whole 93 s; `test_the_ambient_hold_blocks_a_window_
+  faculty_tier_a_call` remains the only evidence.
+* **No faculty was killed.** The timeout path — SIGTERM, 5 s, SIGKILL, exit
+  124 — has still only run in tests. The night got nowhere near a cap.
+* **The resume-after-restart path did not run**: the brain came up 3 h 39 min
+  before the fire, so `arm_resume` returned `None` and the cron owned the night.
+* **becoming's prompt size is not recorded.** The ledger row's token counts are
+  `null` and vLLM's throughput average has no interval start in the log; the
+  34 s prefill is measured from the GPU trace, not from a token count.
+* **One night is one sample.** The 93.25 s wall, the 34 s prefill and the
+  10 tokens/s decode are this night's, on this corpus, with this engine warm.
 
 ## A rule recorded and withdrawn the same hour: the robot in use (2026-09-07)
 
@@ -2398,11 +3041,30 @@ logs proved it caused the cut-outs.
 
 ## Acceptance
 
-| criterion | state |
-|---|---|
-| Part A's window tests over a fake week, target dates correct on every faculty | **met** — A.7, 40 tests, `bench/18/partA/pytest.txt` |
-| Parts B to D with their rules tests | pending |
-| Part E's two branches tested and the live check recorded | pending |
-| Part F's table and digest | pending |
-| `make test` and `make lint` clean | pending (Part A's own files lint clean; `make test` is not Part A's to run) |
-| nothing over 5 MB under `bench/` | met — `bench/18/` is one 300-byte log |
+Filled item by item after the night, 2026-09-07 09:00Z. Every "met" names the
+file that carries the evidence.
+
+| # | criterion (brief) | state | evidence |
+|---|---|---|---|
+| 1 | Part A's window tests over a fake week, target dates correct on every faculty | **met** | A.7: `tests/rules/test_nightly_week.py` (11) + `test_nightly.py` (30) + `test_scheduler.py` (42), **82 passed in 16.1 s**, `bench/18/partA/pytest.txt`. `test_the_week` asserts `engines.seen[name] == targets` for all four faculties over seven nights; the boot-catch-up, timeout, resume, dependency-failed, `ONCE_AT` and DST cases are each their own test. Confirmed live: all **18** stamps of the real window carry `target_date 2026-09-06` and all 18 of the catch-up carry `2026-09-05` (F.1, F.2, F.7) |
+| 2 | Parts B to D with their rules tests; every rule in the faculties doc has a test or a reason | **met** | Part B 221 passed (`test_mind_becoming` 39, `rituals` 37, `episodic` 34, `people` 37, `intentions` 23, `contract/test_store` 51) with the s4–s8 coverage table and its six recorded gaps; Part C 361 passed across eight files (`bench/18/partC/01-tests.txt`) with the s9–s11 coverage table and differences C1–C11; Part D 179 passed (`bench/18/partD/pytest.txt`) with D.5's three "reason, not test" rules named in code as `briefing.NOT_CARRIED`. The two extraction bugs are fixed, not carried, and each has its own test |
+| 3 | Part E's two branches tested and the live check recorded | **met** | E.5: nine new `test_history.py` tests (silence branch) and four new `test_ambient_abort.py` tests (backstop/exemption branch), 156 passed together. The live check **ran** — `bash bench/18/partE/live_check.sh` at 05:05:45–05:14:47Z against the restarted brain, exit 0, **PASS**: 0 summary calls attempted during 30 turns, 0 aborted, 45 folds deferred for silence, 1 fold landed 30.1 s after the room went quiet, 8 blocks → 2, `dropped 0`. Tables in "E.6 result" and `bench/18/partE/00-live-check.txt`; the E.6 and E.8 placeholders are reconciled |
+| 4 | Part F's table and digest in the results | **met, with the digest empty and the reason recorded** | F.2 is the window as one table — 18 faculties, order, deps, start/end, ms, cap, tier/priority, calls, tokens, outcome, gaps, placeholder — with totals, the two-lane concurrency and the target date on every stamp; F.4 is the digest section, and it says in the robot's own rendering (`BECOMING.md`: "The digest — None written.") that `becoming.comprehend` spent its 90 s deadline and produced nothing, quotes everything the night *did* write, and marks the placeholder persona and the two stubbed sources. Raw tables: `bench/18/partF/11-window-2026-09-06.csv`, `12-window-2026-09-06.md`, `21-gpu-summary.txt`, `31-health-series.csv`, `views/` |
+| 5 | `make lint` clean | **met** | `uv run ruff check .` — "All checks passed!", repo-wide, 2026-09-07T05:04:10Z, `bench/18/01-lint-test-prenight.txt`. Part F added only `bench/18/partF/` scripts and this results text; `uv run ruff check bench/18/partF` is clean |
+| 6 | `make test` clean | **met on the pre-night tree** | **2,602 passed, 1 xfailed**, 150 warnings, 59.38 s, run once alone at 2026-09-07T05:04–05:05Z on tree `8f6b62f` + 17 uncommitted paths (which is the `d1a31b0` the brain runs), `bench/18/01-lint-test-prenight.txt`. **Not re-run after the night**, deliberately: `make test` carries live-marked cases that reach Tier A and Tier B, and re-running it would have written engine traffic into the night's own logs and the audit's attribution. The tree has not changed since — `git status` shows only the untracked `bench/18/partF/` |
+| 7 | nothing over 5 MB under `bench/` | **met for everything task 18 wrote** | `bench/18/` is **2.4 MB**; its largest file is `partF/night/vllm-metrics.txt` at 811,538 bytes. The night's two oversize artefacts are on the box with their hashes recorded: `~/bench-archive/18/20260907-partF-health.jsonl` (5,405,856 B, sha256 `2bc994f8…5cadffe`, `bench/18/partF/33-health-jsonl.sha256`) and the audit's `~/bench-archive/18/20260907-pi-journal-masked.txt` (19.9 MB, `bench/18/audit/20-pi-journal-masked.sha256`). **Caveat, stated rather than glossed:** `find bench -size +5M` still returns 12 files — 8 under `bench/14`, 3 under `bench/04`, 1 under `bench/05`. All predate the 2026-09-07 ruling, which CLAUDE.md scopes prospectively and which exempts `bench/14` by name ("that one stays"). Task 18 added none of them and removed none of them |
+
+**Ryan's parts, still open and still not blocking**: the persona files (the
+night ran against the placeholder and said so, F.1 and F.4), the briefing
+sources and Roon's address (`integrations.env` does not exist; "no news today"
+and `skipped, unreachable`, F.4), and the >30 s link unplug, which belongs to
+task 15.
+
+**Open after this slice**, all recorded in F.10 with their evidence and none of
+them fixed here: `/health.nightly` showing a new target date beside the previous
+run's faculties while a window runs (F1); an `ok: false` outcome counting as a
+terminal success, so no gap reaches the faculties downstream (F2); becoming's
+90 s call deadline being smaller than its own corpus costs on this box — ~34 s
+of prefill then ~10 tokens/s (F3); and `mind_replay` and `mind_belief`, both
+knob-off, re-arming at the 1 s floor for ever and writing 77 % of `brain.log`
+(F4).

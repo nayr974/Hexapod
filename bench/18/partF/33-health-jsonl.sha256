@@ -1,0 +1,5 @@
+# raw /health samples (every 30 s, 05:15:24Z-08:47:58Z, 426 records, 5,405,856 bytes)
+# over the 5 MB bench/ limit (CLAUDE.md, 2026-09-07 rule); archived on the box at
+# ~/bench-archive/18/20260907-partF-health.jsonl
+# derived tables kept here: 31-health-series.csv, 32-health-events.txt
+2bc994f8fbd9a31f339f2a37f79147035a46cf50baf2814e858280f0c5cadffe  20260907-partF-health.jsonl

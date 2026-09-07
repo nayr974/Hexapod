@@ -1,0 +1,50 @@
+WINDOW  nightly_window fire -> done
+  window          2026-09-07T08:45:00+00:00 .. 2026-09-07T08:46:34+00:00
+  samples         95  (94 s covered)
+  power W         p50 34.87  p90 82.05  max 83.64  min 10.66  mean 49.03
+  energy          1290.41 mW.h  (1.29041 W.h)
+  util %          p50 96  p90 96  max 96
+  temp C          p50 56  max 65
+  sm MHz          p50 2502  max 2502
+  throttle masks  ['0x0000000000000000']   (0x0 = none)
+
+BECOMING model call (gateway start -> deadline)
+  window          2026-09-07T08:45:00+00:00 .. 2026-09-07T08:46:31+00:00
+  samples         92  (91 s covered)
+  power W         p50 34.87  p90 82.20  max 83.64  min 10.66  mean 49.81
+  energy          1267.54 mW.h  (1.26754 W.h)
+  util %          p50 96  p90 96  max 96
+  temp C          p50 56  max 65
+  sm MHz          p50 2502  max 2502
+  throttle masks  ['0x0000000000000000']   (0x0 = none)
+
+ARMED SPAN  sampler restart -> stop
+  window          2026-09-07T07:15:56+00:00 .. 2026-09-07T08:48:10+00:00
+  samples         5531  (5530 s covered)
+  power W         p50 10.80  p90 10.99  max 83.64  min 10.39  mean 11.55
+  energy          17738.13 mW.h  (17.73813 W.h)
+  util %          p50 4  p90 4  max 96
+  temp C          p50 41  max 65
+  sm MHz          p50 2411  max 2541
+  throttle masks  ['0x0000000000000000']   (0x0 = none)
+
+IDLE BASELINE  10 min before the window
+  window          2026-09-07T08:35:00+00:00 .. 2026-09-07T08:44:59+00:00
+  samples         600  (599 s covered)
+  power W         p50 10.78  p90 10.95  max 33.98  min 10.48  mean 10.97
+  energy          1825.09 mW.h  (1.82509 W.h)
+  util %          p50 4  p90 4  max 96
+  temp C          p50 41  max 46
+  sm MHz          p50 2411  max 2522
+  throttle masks  ['0x0000000000000000']   (0x0 = none)
+
+FIRST SAMPLER  05:15-05:45 (catch-up window ran before it, 05:05)
+  window          2026-09-07T05:15:00+00:00 .. 2026-09-07T05:45:00+00:00
+  samples         1777  (1776 s covered)
+  power W         p50 10.88  p90 11.48  max 34.40  min 10.41  mean 11.14
+  energy          5497.84 mW.h  (5.49784 W.h)
+  util %          p50 4  p90 4  max 96
+  temp C          p50 42  max 48
+  sm MHz          p50 2411  max 2522
+  throttle masks  ['0x0000000000000000']   (0x0 = none)
+

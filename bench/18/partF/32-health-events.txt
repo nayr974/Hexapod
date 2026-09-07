@@ -1,0 +1,29 @@
+# 426 samples, 2026-09-07T05:15:24Z .. 2026-09-07T08:47:58Z, every 30 s
+# derived from night/health.jsonl by 30-health-series.py
+
+2026-09-07T05:56:55Z  hist_reseeds: 5 -> 6
+2026-09-07T05:56:55Z  mind_held_count: 12 -> 14
+2026-09-07T05:56:55Z  ambient in_flight: [{"method": "stream_turn", "tier": "a", "priority": 1, "consumer": "warm", "age_s": 1.677, "aborted_by": null, "exempt_requested": false, "past_prefill": false, "exempt": false}]
+2026-09-07T05:57:25Z  hist_reseeds: 6 -> 7
+2026-09-07T05:57:25Z  mind_held_count: 14 -> 15
+2026-09-07T05:59:55Z  hist_reseeds: 7 -> 8
+2026-09-07T05:59:55Z  hist_deferred_silence: 0 -> 3
+2026-09-07T05:59:55Z  mind_held_count: 15 -> 17
+2026-09-07T05:59:55Z  ambient_aborts_total: 3 -> 4
+2026-09-07T06:00:25Z  hist_deferred_silence: 3 -> 4
+2026-09-07T06:00:25Z  mind_held_count: 17 -> 19
+2026-09-07T06:00:25Z  ambient in_flight: [{"method": "stream_turn", "tier": "a", "priority": 1, "consumer": "history_summary", "age_s": 12.496, "aborted_by": null, "exempt_requested": false, "past_prefill": true, "exempt": false}]
+2026-09-07T06:00:55Z  hist_reseeds: 8 -> 9
+2026-09-07T06:00:55Z  hist_summaries: 0 -> 1
+2026-09-07T06:07:25Z  hist_reseeds: 9 -> 10
+2026-09-07T06:07:25Z  mind_held_count: 19 -> 23
+2026-09-07T06:09:25Z  hist_reseeds: 10 -> 11
+2026-09-07T06:09:25Z  mind_held_count: 23 -> 25
+2026-09-07T06:14:25Z  hist_reseeds: 11 -> 12
+2026-09-07T06:14:25Z  mind_held_count: 25 -> 27
+2026-09-07T06:45:56Z  hist_reseeds: 12 -> 13
+2026-09-07T08:45:28Z  nightly_target_date: '2026-09-05' -> '2026-09-06'
+2026-09-07T08:45:28Z  ambient in_flight: [{"method": "complete_json", "tier": "a", "priority": 2, "consumer": "becoming.comprehend", "age_s": 27.678, "aborted_by": null, "exempt_requested": false, "past_prefill": false, "exempt": false}]
+2026-09-07T08:45:58Z  ambient in_flight: [{"method": "complete_json", "tier": "a", "priority": 2, "consumer": "becoming.comprehend", "age_s": 57.695, "aborted_by": null, "exempt_requested": false, "past_prefill": false, "exempt": false}]
+2026-09-07T08:46:28Z  ambient in_flight: [{"method": "complete_json", "tier": "a", "priority": 2, "consumer": "becoming.comprehend", "age_s": 87.712, "aborted_by": null, "exempt_requested": false, "past_prefill": false, "exempt": false}]
+2026-09-07T08:46:58Z  last_window_target: '2026-09-05' -> '2026-09-06'
