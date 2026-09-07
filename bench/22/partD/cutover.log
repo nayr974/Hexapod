@@ -1,0 +1,96 @@
+# Task 22 Part D: the cutover, engine by engine
+# host: gx10-2. Times are UTC.
+
+## Baseline, before anything
+19:55:21Z  three engines active, MainPIDs 53808 / 93893 / 94404, NRestarts 0 on all three
+         /health 200 on 8004, 8013, 18801
+         tier-b /v1/models with NO key -> 200 (keyless, as disarmed)
+
+## Step 0: re-arm the key file and reload
+$ cp ~/.config/hexapod/speech-box.env.pending ~/.config/hexapod/speech-box.env
+19:55:21Z  re-arming
+         -rw------- 1 ryan ryan 960 Sep  7 12:55 /home/ryan/.config/hexapod/speech-box.env
+         live key names now readable by the units: 7
+$ systemctl --user daemon-reload
+19:55:21Z  reloaded
+         running processes keep the OLD command line until each is restarted:
+           tier-b-vllm        MainPID 53808  TimeoutStopUSec 2min
+           tts-qwen3-vc       MainPID 93893  TimeoutStopUSec 2min
+           stt-nemo-speech    MainPID 94404  TimeoutStopUSec 10s
+
+## Step 1: Tier B
+         gx10-1's brain restarted 19:54:56Z, MainPID 3629002, tree 720b288,
+         both barriers cleared on 10.0.0.46. Its restart is harmless against
+         a keyless engine, which is why it goes first.
+19:55:59Z  $ systemctl --user restart tier-b-vllm.service
+19:56:02Z  restart returned
+tier-b: /health 200 on 10.0.0.46:8004 at 2026-09-07T12:58:36-07:00, t+157 s from t0
+         state: 735161 0 active
+         --- verification from gx10-2 itself ---
+         /health, no key            -> 200
+         /metrics, no key           -> 200
+         /v1/models, NO key         -> 401  (refusal)
+         /v1/models, WRONG key      -> 401
+         /v1/models, RIGHT key      -> 200
+         refusal body, no key       -> {"error":"Unauthorized"}
+         a real keyed completion    -> 200
+19:58:53Z  Tier B verified keyed from gx10-2
+
+## Step 2: TTS
+         gx10-1 confirmed Tier B 19:59:38-20:00:25Z: keyless 401, wrong 401,
+         keyed 200, /health and /metrics open, and the brain's own next Tier B
+         call (mind.intent 19:59:49.6Z, 123/37 tokens, 2.4 s) succeeded.
+20:01:06Z  $ systemctl --user restart tts-qwen3-vc.service
+20:01:07Z  restart returned
+tts: /health 200 on 10.0.0.46:8013 at 2026-09-07T13:01:42-07:00, t+36 s from t0
+         state: 736972 0 active
+         --- verification from gx10-2 itself ---
+         /health, no key                 -> 200
+         OPTIONS /v1/audio/speech, no key-> 200  (CORS preflight, skipped)
+         GET /v1/models, NO key          -> 401  (refusal)
+         POST /v1/audio/speech, NO key   -> 401  (refusal)
+         POST /v1/audio/speech, WRONG    -> 401
+         refusal body, no key            -> {"error":"Unauthorized"}
+         POST /v1/audio/speech, RIGHT    -> 200, 69120 bytes of PCM
+20:01:58Z  TTS verified keyed from gx10-2
+
+## Step 3: STT  (the only step that costs the robot anything)
+         gx10-1 confirmed TTS 20:02:40-20:03:00Z: keyless 401, wrong 401, keyed 200
+         with 149,804 B of PCM, /health open, and a real reply through the brain's
+         speak path -- 77 chunks, first chunk 568 ms, 18.72 s of audio in 14.8 s.
+         Old MainPID 94404, TimeoutStopSec 10s
+20:03:34.904Z  $ systemctl --user stop stt-nemo-speech.service
+20:03:45.156Z  stopped
+         STOP TOOK 10.25 s (the bound; the engine does not close its sessions)
+20:03:45.159Z  $ systemctl --user start stt-nemo-speech.service
+20:03:45.350Z  started
+stt: /health 200 on 10.0.0.46:18801 at 2026-09-07T13:03:47-07:00, t+13 s from t0
+         START TO HEALTH 2.23 s
+         TOTAL GAP FROM THIS BOX 12.48 s
+         state: 737520 0 active
+         --- verification from gx10-2 itself ---
+         /health, no key -> 200  (open)
+         GET /v1/models, NO key -> 401
+         refusal body -> {"error":{"code":null,"message":"missing or invalid bearer token","param":null,"type":"invalid_request_error"}}
+
+         --- WHICH FORM DOES THE WEBSOCKET UPGRADE HONOUR? ---
+         neither header nor query           refused: InvalidStatus: server rejected WebSocket connection: HTTP 401
+         HEADER only                        OPENED
+         QUERY only                         OPENED
+         both (what the brain sends)        OPENED
+         wrong key, query                   refused: InvalidStatus: server rejected WebSocket connection: HTTP 401
+20:04:09Z  STT verified keyed from gx10-2
+
+## gx10-1's half, reported by its worker
+         The brain's socket to the OLD engine stayed up through the whole 10 s
+         stop and ended at 20:03:44.883Z with "no close frame received or sent"
+         -- the old process kept the session until the SIGKILL.
+         The brain then retried every ~65 ms (20 "STT engine not reachable"
+         warnings, 2 push-failed tracebacks for mic frames in flight) and opened
+         STT session 2 at 20:03:46.296Z.
+           ear gone, from the brain's view:  1.41 s
+           engine down, from this box:      12.48 s
+         Session 2 opened 0.7 s BEFORE this box's /health returned 200.
+         Websocket probes across the LAN agree with mine: keyless 401, header
+         alone opens, query alone opens, wrong key either way 401.
+20:06:30Z  cutover complete on all three engines, both sides

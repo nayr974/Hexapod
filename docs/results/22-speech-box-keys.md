@@ -144,16 +144,96 @@ the guard working exactly as designed. Its hash **and its size** were updated in
 does, because it is not. 76/76 files verify again. No unit's start was blocked in
 the meantime: STT checks only `--label stt-`, and TTS checks the image id.
 
-## Part D: waiting for a window
+## Part D: the cutover, done
 
-Not started. It restarts engines on the robot's live speech path and runs only
-on a window the planning session names. Before it can:
+2026-09-07, 19:55Z to 20:04Z, engine by engine with `gx10-1`'s worker confirming
+each before the next. Log: `bench/22/partD/cutover.log`. Times are UTC.
 
-1. **`BRAIN_TIER_B_KEY` must exist in the brain** (above), or step 1 fails.
-2. The key file must be on `gx10-1` and its three `BRAIN_*` lines in
-   `brain.env`.
-3. `systemctl --user daemon-reload` on this box, so the overlays' new
-   `ExecStart` is what starts.
+**The order was the planning session's revision, not the brief's**, and it came
+from Part B's finding that every engine ignores a key until it is configured to
+check one. So `gx10-1`'s brain restarted **first**, with all three keys, against
+engines that were still keyless — harmless — and only then did each engine take
+its own. The brief's order would have spent a fail-closed minute per engine.
+
+| | | |
+|---|---|---|
+| 19:54:56Z | `gx10-1` | brain restarted with the three keys, MainPID 3629002 |
+| 19:55:21Z | `gx10-2` | key file re-armed from `.pending`, `daemon-reload` |
+| 19:55:59Z | | **Tier B** restarted → `/health` 200 at **t+157 s** |
+| 19:59:49Z | `gx10-1` | brain's own `mind.intent` call succeeded, 123/37 tokens, 2.4 s |
+| 20:01:04Z | | **TTS** restarted → `/health` 200 at **t+36 s** |
+| 20:02:40Z | `gx10-1` | a real reply through the speak path: 77 chunks, first chunk 568 ms, 18.72 s of audio in 14.8 s |
+| 20:03:34.9Z | | **STT** stopped → **10.25 s** → started → healthy, **12.48 s** total |
+| 20:03:46.3Z | `gx10-1` | brain opened STT session 2, **1.41 s** after its socket dropped |
+
+### Every engine refuses, and `/health` stayed open on all three
+
+Verified from both boxes independently.
+
+| | no key | wrong key | right key |
+|---|---|---|---|
+| Tier B `/v1/models` | 401 `{"error": "Unauthorized"}` | 401 | 200 |
+| TTS `/v1/audio/speech` | 401 `{"error": "Unauthorized"}` | 401 | 200, 69,120 B of PCM |
+| STT `/v1/models` | 401 `missing or invalid bearer token` | 401 | 200 |
+| STT `/v1/realtime` upgrade | HTTP 401 | 401 | opens |
+
+`/health` answered 200 without a key on all three, and `/metrics` on Tier B, so
+task 19's readiness barriers and the units' own `ExecStartPre` gates were
+untouched throughout. That was the requirement Part A set and it held.
+
+The bodies are **not** uniform: Tier B and TTS return `{"error": "Unauthorized"}`
+and STT returns its own envelope,
+`{"error":{"code":null,"message":"missing or invalid bearer token","param":null,"type":"invalid_request_error"}}`.
+The status is the contract; the body is each vendor's, and the TTS one matches
+vLLM's only because this task wrote it that way.
+
+### Which key form the WebSocket honours — the question Part A could not answer
+
+**Both, independently.** Probed four ways from `gx10-2` and again across the LAN
+from `gx10-1`, agreeing:
+
+```
+neither header nor query   HTTP 401
+HEADER only                opens
+QUERY only                 opens
+both                       opens
+wrong key, either form     HTTP 401
+```
+
+So the client sending both was **unnecessary**. Part A sent both because
+`docs/api.md` says only "WebSocket clients *may* use `?api_key=`" and the
+vendor's own playground uses the query parameter — guessing wrong would have
+failed this cutover on the robot's live speech path, so both was the right call
+under uncertainty. It is the wrong thing to keep now that the uncertainty is
+gone: **header-only should replace it**, and that removes the caution in
+`deploy/gx10-2/README.md` about the key reaching an access log if anyone ever
+adds `--access-log`. Proposed rather than done mid-cutover.
+
+### The STT restart costs the robot 1.4 s, not 12.5 s
+
+This is the finding worth carrying forward, and it is the opposite of what this
+task predicted.
+
+The engine was down for **12.48 s** — a 10.25 s stop, which is the bound doing
+exactly what task 21 measured (10.17 s), because the engine never closes its
+sessions on a signal and `gx10-1`'s brain holds a long-lived socket so the
+0.12 s no-client path is unreachable here.
+
+But **the brain's ear was gone for 1.41 s**. The old engine kept the brain's
+socket alive through the entire stop and only dropped it at the SIGKILL
+(20:03:44.883Z, "no close frame received or sent"), and the brain reopened at
+20:03:46.296Z. The engine's downtime and the robot's deafness are different
+numbers, and only the second one matters. This task and its README both said
+"about 12 s of no ear"; that was wrong, and it was wrong in the robot's favour.
+
+Two things fell out of it that neither box was looking for:
+
+- **The engine accepts a WebSocket upgrade ~0.7 s before `/health` returns 200.**
+  Session 2 opened at 20:03:46.296Z; `/health` went 200 at 20:03:47Z. `/health`
+  is a conservative readiness signal for this engine, not a tight one.
+- **The brain's STT retry is a tight ~65 ms spin with no backoff** — twenty
+  warnings and two push-failed tracebacks for mic frames in flight across 1.4 s.
+  Harmless at this duration and not harmless at a longer one. `gx10-1`'s to cap.
 
 ## Files changed outside this task's list
 
