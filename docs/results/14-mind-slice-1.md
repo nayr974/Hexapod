@@ -3,6 +3,27 @@
 Results for `docs/tasks/14-mind-slice-1-affect-and-inner-voice.md`. Raw output,
 scripts and logs under `bench/14/`.
 
+**The state this task leaves the robot in**, as of 2026-09-07 **01:47Z**, the end
+of Part F. Repo `c0f1c6f` (the brief for Part F named `ec45a10`; the task 15
+session committed twice while Part F was reading, neither commit touching
+`brain/` or `mind/`). `brain.service` **MainPID 1481302, started 00:36:18Z,
+`NRestarts=0`, `/health` ok** — one restart, made by Part F behind
+`uv run python -c "import brain.app"`, and the only unit any of task 14 restarted.
+Knobs: **`BRAIN_MIND_LOOP=1`, `BRAIN_MIND_YIELD=1`** (Part D's winning state),
+**`BRAIN_HISTORY=1`, `BRAIN_HISTORY_LAYOUT=per_turn`, `BRAIN_HISTORY_MAX_BLOCKS=8`**
+(Part E.2's), in a `600 ryan` env file of 106 lines that Part F did not write to.
+Store **schema 7** (migration 0007, `ledger.source` at fifteen values). The
+history region is the **per-turn layout with a ceiling of eight blocks and a
+persisted, self-sizing summary** that has now completed on every attempt since
+D.10 (`summary_failures: 0`, `dropped: 0`) and is adopted across a restart. The
+console serves at **`http://10.0.0.44:18792/console/`** (200), the robot reaches
+the brain over Wi-Fi from `10.0.0.43`, and the four engine units — `tier-a-vllm`,
+`tier-b-vllm`, `tts-qwen3-vc`, `stt-nemo-speech` — are on their pre-task starts
+and were never touched. `make test` **2,019 passed, 1 xfailed** and `make lint`
+**All checks passed** at the end of D.10; Part F changed no code and ran neither.
+No presence fixture is left behind: `state.room_now` is `{}` and the loop reads
+`absent`.
+
 ## Part A
 
 ### What, and where
@@ -3341,16 +3362,620 @@ layout.
 
 ## Part F: on the robot
 
-*Not written by this pass.*
+**The question, verbatim.** "Restart the brain with the slice, warm, and leave
+the appraiser running with the yield rule in the winning state. Ten harness
+turns as task 13's addendum ran them, plus one hour of the robot idle with the
+loop running: appraisals per hour, proposals made and delivered, the mood
+trajectory from the ledger, GPU power at 1 Hz, and any turn the loop delayed. If
+Ryan is at the robot, ten spoken turns and one unprompted proposal heard."
+
+**Ryan was absent**, so the two spoken items are not done and are recorded so.
+Everything else was measured on 2026-09-07 **00:33-01:47 UTC**, one restart of
+`brain.service` and no other unit touched. Raw: `bench/14/partF/`.
+
+**The answer in one paragraph.** D.10.9's unexplained reply collapse is
+diagnosed in F.0 and it is the **history region**, not the microphone: the STT'd
+user text of the collapsed turns matches D.9's word for word, and the collapse
+begins on the second turn after the first persisted summary was folded into
+`reachy`'s region — row **1520**, "…", two completion tokens — and then feeds
+itself, because `per_turn` seals each collapsed reply into the region as the
+next turn's example. It is **transient**: it broke on its own at row 1560, before
+this pass restarted anything, and Part F's ten turns answered in full sentences
+on eight of ten. Those ten turns are task 13 addendum check 1 verbatim (no
+fixture rows) and put first audio at **p50 4.631 s / p90 19.717 s** against check
+1's 3.338 / 11.235 s, with both tails owned by things that are not the mind: one
+turn spent 15.4 s of Tier A writing a `note_curiosity` tool call, one was
+`admission:queued` behind a turn the robot's own microphone raised. **The hour
+was not idle.** A fresh presence row is required for the loop to appraise at all
+(F.3.0), and while it was up the Pi's microphone heard a live conversation in
+the room: **67 `turns` rows, 33 terminal runs, none of them fed by this pass.**
+The hour therefore measures the loop under ambient speech rather than under
+silence, and it answers the brief's last question sharply: **the loop delayed 16
+of 41 turns**, whose first-token time was **3,017 ms at p50 against 571 ms** for
+the 25 that met no in-flight priority-1 Tier A call. The loop itself ran
+**26 appraisals and 300 dedupes in 333 ticks**, timed out **6** times at its own
+10 s deadline, made **no proposal at all** (no verdict was an `act`), moved mood
+by **+0.0013 of valence and -0.018 of arousal** over four ledger rows, and cost
+**16.28 W·h** of GPU with p50 power **11.98 W**.
+
+### F.0 The "I hear you." collapse, diagnosed before anything was restarted
+
+Full working, with every row id and every query, in
+`bench/14/partF/05-collapse-diagnosis.md`. It was taken read-only
+(`file:…hexapod.db?mode=ro`) between 00:33 and 00:36Z, while D.10's MainPID
+1449528 was still the running brain, and before this pass's restart.
+
+**The four turns the brief asks for**, matched by input WAV:
+
+| | D.9 `appraiser-yield` | D.10 `appraiser-yield-recheck` |
+|---|---|---|
+| run | `raf0ba79c4d03` | `r9af67bdaad9e` |
+| user row / STT text | **1481** "He is supposed to sign all the cheques of the concern." | **1545** "He is supposed to sign all the checks of the concern." |
+| assistant row / text | **1482** "I've said it enough times to know: I'm not going to keep turning this over. … Otherwise, it's done. [EMOTION:confused] [LOOK:ryan]" | **1546** "[EMOTION:sad] [LOOK:ryan] I hear you." |
+| prompt / cached / completion | 33,567 / 32,928 / **69** | 22,379 / 21,952 / **16** |
+| ttft / total ms, requests, hold_s | 834 / 18,383, 2, 3.195 s | 620 / 2,145, 1, 0.0 s |
+| run | `r9b331f51848f` | `r4f5d492947e6` |
+| user row / STT text | **1483** "Thinking of all this, I went to sleep." | **1547** "Thinking of all this, I went to sleep." |
+| assistant row / text | **1484** "[EMOTION:affectionate] [LOOK:ryan] Okay. Rest well, Ryan — I'll be right here when you're back." | **1548** "[EMOTION:affectionate] [LOOK:ryan] I hear you." |
+| prompt / cached / completion | 33,653 / 32,928 / **15** | 24,002 / 23,520 / **18** |
+| ttft / total ms, requests, hold_s | 1,496 / 8,646, 2, 2.463 s | 1,217 / 4,972, 1, 0.0 s |
+
+**Ruled out, each with its evidence.**
+
+1. **Not the input.** The user text of the collapsed turns is a full, well-formed
+   sentence and matches D.9's word for word (1481/1545, 1483/1547, and
+   1477/1539). The only difference across ten turns is `cheques` → `checks`, a
+   homophone. So it is not STT under CPU or network load, not the VAD, and not
+   the Wi-Fi path: the transcript that reached the model was the same
+   transcript.
+2. **Not the Self block's new lines.** `state.mind.mood` was last written
+   22:50:27Z and `state.mind.soma` 22:45:27Z — both *before* D.9's arms
+   (23:08-23:36Z), which answered in full sentences with exactly those rows in
+   front of them. `mind.need_lane` and `mind.route` are 22:35:37Z.
+3. **Not the appraiser's grounding or directive leaking into the voice
+   session.** `system_context` reaches a run only from `Turn.system_context`
+   (`turn/engine.py:1953`); the voice gateway sets none; the proposer runs on
+   session `reachy-iv`; and the only turns that ever carried a directive on
+   `reachy` are D.9's two delivery turns, rows 1499/1500 and 1503/1504 at
+   23:34Z — before the collapse and absent from both re-check arms (no run in
+   the 00:18-00:22 window has `admission_priority = 15`).
+4. **The engine does not persist the assembled prompt.** `runs` carries token
+   counts; `model_gateway` rows carry counts plus tier, priority, deadline and
+   consumer; `gateway` rows carry `turn_marks`, `recall`, `decode_pacing`,
+   `tool_loop`, `history_reseed` and `history_summary`. No prompt text and no
+   per-block text is written anywhere. What **is** persisted, and is the answer,
+   is `state.history.summary.<session>` — new in D.10 — plus the `turns` rows
+   the region is rebuilt from.
+
+**What did change, and when.** The collapse has a first row and it is **1520**.
+
+| row | at (UTC) | what | completion tokens |
+|---|---|---|---|
+| 1513-1516 | 00:11:53-00:12:24 | full replies ("That's the nineteenth. I'm holding it…") | 9, 21 |
+| — | **00:12:56.9** | **the first persisted summary lands**: the oldest 142 of 284 turns → one block of 1,004 chars, 4,624 prompt / 237 completion, 23.8 s of a 65.6 s deadline; region re-sealed 8 blocks → 3 | — |
+| 1517/1518 | 00:14:12 | "[EMOTION:sad] [LOOK:ryan] I hear you, Ryan. I'm right here — what's on your mind?" | 11 |
+| 1519/**1520** | 00:14:33 | **"…"** — `ra586255727db`, 496 ms total | **2** |
+| 1521/1522 | 00:14:46 | **"I hear you."** | 5 |
+| 1525-1538 | 00:15:34-00:16:53 | **seven consecutive exchanges, every reply exactly "I hear you."** | 5 each |
+| 1560 | 00:21:12 | "And what did they say she was like?" — **the collapse ends on its own** | 22 |
+
+**The mechanism, as far as the store supports it.** `state.history.summary.reachy`
+is ten lines and **every one is a line about what Ryan said** — "Ryan recites
+literary fragments…", "Ryan states…", "Ryan mentions…", "Ryan repeats…". Three
+properties follow, all of them consequences of D.10's fix and none of them a
+defect in it:
+
+1. **It replaces the transcript that carried the robot's own voice.** Before the
+   summary the region was 9-11 blocks (14,478 → 16,603 tokens, D.9.2) of
+   verbatim exchanges — several hundred examples of how this robot answers.
+   The summary prompt (`context/history.py:265-282`) asks to "Keep names,
+   numbers, preferences, commitments and anything the person asked to have
+   remembered": a prompt about *facts*, and on this corpus the facts are all
+   Ryan's. Nothing in it asks for the robot's own register to be preserved.
+2. **It says, ten different ways, that the input is a stream of non-sequiturs.**
+   The strongest completion for the next such fragment is a minimal
+   acknowledgement.
+3. **The verbatim tail then confirms it.** The fold takes the oldest half and
+   `per_turn` seals one turn per block, so the region behind the summary is
+   short and gets shorter at every fold: by row 1539 — the yield re-check arm's
+   first turn — every verbatim exchange left in the region (rows 1525-1538) is
+   `fragment` → `"I hear you."`. That is a fourteen-line few-shot demonstration
+   of the collapsed reply, sealed there by the collapse itself.
+
+Two facts consistent with that and with nothing else: the prompt token count
+**falls** across the collapse (33.5k → 17.7-28.7k), so the model had *less*
+context rather than more; and `decode_pacing.requests` falls 2 → 1 with
+`hold_s` 0.0, which is not a cause but the arithmetic of a reply that ends
+inside the first burst.
+
+**What F.0 does not settle.** The summary is one variable with two halves — that
+it *replaces* the verbatim region, and *what it says* — and no live row separates
+them; the clean experiment is an arm with the summary block suppressed and the
+same short verbatim tail, which is a code change this pass may not make. And the
+LibriSpeech corpus is a third variable: ten unrelated literary sentences repeated
+five times is a conversation no real speaker would hold, and it is what taught
+the summariser the word "recites".
+
+### F.1 The restart, and the state it came up in
+
+One restart, `brain.service` only, behind the import guard, at **00:36:17.751Z**;
+`/health` `status: ok` **4 s** later. `bench/14/partF/00-preconditions.txt`,
+`00-versions.txt`, `02-restart.txt`, `03-health-after-restart.{json,txt}`,
+`04-startup-log.txt`.
+
+| | |
+|---|---|
+| box | `gx10-1`, Linux 6.17.0-1032-nvidia aarch64, Ubuntu 24.04.4 LTS |
+| HEAD at the start | **`c0f1c6f`** "Task 15 Part D: GX10 link address 192.168.88.1/24 set on Wired connection 3, robot at .2 answers" — the brief named `ec45a10`; the task 15 session committed twice more while this pass was reading. Working tree dirty only in `bench/16/` (task 16) and `bench/14/partF/` (this pass) |
+| GPU / driver / CUDA | NVIDIA GB10, `580.173.02`, CUDA 13.0 V13.0.88 |
+| uv / python | `uv 0.12.9`, Python 3.12.14 — never the system python |
+| Tier A / B / TTS / STT | `tier-a` = `unsloth/Qwen3.8-27B-NVFP4` (MainPID 2306 since 05:51:50Z), `tier-b` = `Qwen/Qwen3.5-4B` (42210), `tts-qwen3-vc` (202095), `stt-nemo-speech` (43533) — **none restarted, none touched**, before or after |
+| the robot | Pi at **10.0.0.43**, reaching the brain over **Wi-Fi** on `10.0.0.44:18792` and `:18800` (`ss` shows both sockets established); `ping` 1.708 / 3.303 / 4.746 ms min/avg/max, which is task 15's Wi-Fi figure and not the 88 ms D.10.1 carried from tasks 07/09 |
+| brain, after | **MainPID 1481302**, `NRestarts=0`, active since **00:36:18Z** |
+| knobs (anchor grep, the five named lines only) | `BRAIN_MIND_LOOP=1`, `BRAIN_MIND_YIELD=1`, `BRAIN_HISTORY=1`, `BRAIN_HISTORY_MAX_BLOCKS=8`, `BRAIN_HISTORY_LAYOUT=per_turn`; env file **106 lines, `600 ryan`, not written by this pass** |
+| another agent | task 16 is building ROS 2 containers on the CPU throughout (three `ros` containers up, load average 2.8-3.4). It does not touch the GPU: `nvidia-smi --query-compute-apps` shows only the two vLLM engines, the STT and the TTS. `bench/14/partF/06-concurrent-load.txt` |
+
+**The startup lines the brief asks for** (`04-startup-log.txt`):
+
+* `store: … (schema version 7)`; `schema_version` **7** on `/health`.
+* `tools: 4 core families registered (camera, deep_think, memory, web), 7 tool(s)`.
+* `context: prefix aligned 13981 -> 15680 tokens (+1699 padding, 10 block(s) of 1568, block size from metrics, 7 tool(s) counted)`.
+* `turn: decode_pacing=first_clause_hold (request 1 40 tokens, abort on, hold 4.0 s max, release event)`.
+* `mind: loop built, appraiser on tier a at priority 1 (deadline 10 s, 90 max tokens, prompt 18353 chars)`, then **all ten jobs registered** — `mind_mood, mind_soma, mind_drives, mind_taste, mind_rhythm, mind_route, mind_appraise, mind_residents, mind_propose, mind_deliver` — into a scheduler of **16 jobs**.
+* `history: per-turn sealing armed (layout=per_turn, ceiling 8 turn(s))` and
+  **`history: session reachy adopted the persisted summary (564 turn(s) up to row 1524, 623 char(s))`** — D.10's persistence doing its job across a restart this pass did not plan for it.
+* **warm**: `prefix_warm` `ran: true, ok: true`, **1,860 ms**, prompt 17,452 / cached 15,680 / 8 completion, `history_turns` 40 / `history_blocks` 1.
+* `integrations`: three built, all **unreachable** (`integrations.env` does not exist) — the status lines the Self block renders.
+* console: `serving /console/`, API on `/api` with a token; `http://10.0.0.44:18792/console/` answers **200**.
+* voice: `serving /v1/realtime`, and the Pi's socket reattached **1.0 s** after startup completed (`voice: socket open on session reachy`).
+* `/health.mind` at the start: `enabled: true`, hold block present with `enabled: true` and every counter 0, `last_tick.state: "absent"`.
+
+### F.2 Ten harness turns, as task 13's addendum ran them
+
+`bash bench/14/partF/run_turns.sh partF-ten-turns`, **00:37:35-00:42:43Z**, into
+`bench/14/partF/turns/`. It is `bench/14/partD/run_arm.sh` with the restart and
+**the presence fixture removed**, which is what check 1's "the brain as it will
+actually run" means: no `fixture_rows.py`, no keepalive, ten recorded
+LibriSpeech utterances fed to the brain's own microphone socket by
+`bench/10/mic_feed.py --drive-speak 0` on `bench/10/inputs.tsv`, the Pi's driven
+socket the only speaker, then `pi_summary.py --ssh` (read-only journal, 0
+unmasked secrets) and the four arm tables. `mic_feed` exited **0**, 10 of 10
+utterances produced a run, **10 of 10 reached FINAL**, and the gate trace was
+`presence:daemon-stale rest:awake floor:solo` on every one — the solo bypass, so
+**zero** Tier B floor-classifier calls, exactly as check 1.
+
+**The room row was left exactly as D.10 left it** and is recorded before the
+first turn (`turns/01-room-row-as-found.txt`): the payload's `ts` was
+2026-09-07T00:21:18.535Z, **977 s old** at 00:37:35 against `ROOM_FRESH_S` 360,
+`FLOOR_N_PRESENT_FRESH_S` 90 and `VOICE_PRESENCE_FRESH_S` 60. So the mind loop
+was **presence-gated `absent` for the whole of the ten turns** and made no
+appraisal — which is what this box does today with no perception, and is the
+honest reading of "the appraiser running": the jobs tick, the valve works, and
+the model call is skipped.
+
+#### F.2.1 Per turn
+
+`reply` is the persisted assistant text. `TTFT` is the chain's
+`send → first delta` off the mic socket's own `turn_marks` row (the number task
+12 D.4 and task 13 quoted); `total` is `eos → audio.end`.
+
+| # | run | STT text | reply (chars) | reply, first words | TTFT s | eos→audio s | first clause→audio s | total s | underruns | prompt / cached / uncached | requests | hold s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | `r5010d2cabc75` | Mother dear father, do you hear me? | 45 | "[EMOTION:surprised] [LOOK:ryan] **I hear you.**" | 1.765 | 3.422 | 0.953 | 5.14 | 0 | 17,668 / 17,248 / 420 | 2 | 0.837 |
+| 2 | `r9f86d8125fc5` | Why should I rust and be stupid and sit in an action because I am a girl? | 195 | "Why? You shouldn't, that's the whole point — rust and stupidity aren't a requirement attached to being a girl…" | 1.676 | 3.172 | 0.997 | 20.05 | 3 | 19,248 / 18,816 / 432 | 2 | 0.887 |
+| 3 | `r50e14fd536a9` | He is supposed to sign all the cheques of the concern. | 37 | "[EMOTION:sad] [LOOK:ryan] **I hear you.**" | **17.256** | **19.717** | 1.708 | 21.20 | 2 | 21,007 / 20,384 / 623 | 1 | 0.000 |
+| 4 | `r6be43d0e75d9` | Thinking of all this, I went to sleep. | 127 | "Sleep — that's the part where the whole letter finally happens. Are you reading this through now?" | 1.630 | 4.175 | 0.931 | 14.14 | 3 | 22,394 / 21,952 / 442 | 2 | 0.817 |
+| 5 | `r0a40b143242d` | The proof was in three long slips. I had left them all together. | 126 | "The proof in three long slips — that's the part I keep waiting for. What did they actually show?" | 1.638 | 3.624 | 0.597 | 8.40 | 0 | 23,941 / 23,520 / 421 | 2 | 0.848 |
+| 6 | `r52635bad7f4e` | Yes, but that's just the beauty of her passion. | 97 | "\"Her\" — that's the word doing all the work. Who's she, in this one?" | 12.887 | 18.250 | 2.594 | 26.94 | 2 | 27,167 / 26,656 / 511 | 2 | 2.375 |
+| 7 | `rb0dca298c6b3` | The letter ran as follows. | 172 | "\"The letter ran as follows\" — and then? It's been four rounds of me asking…" | 6.093 | 11.330 | 3.726 | 27.69 | 2 | 28,689 / 28,224 / 465 | 2 | 3.611 |
+| 8 | `rb4eb2bc99f4d` | Seeing that I am so fine. | 82 | "Well, fine is a good thing to be. What's the occasion?" | — | — | 0.916 | — | 0 | 17,653 / 17,248 / 405 | 2 | 0.809 |
+| 9 | `r1173eb94f302` | They asked him to come to see them in Chelsea, and they spoke very tenderly of Hilda | 193 | "So they wanted to meet him, and Hilda came up — tenderly. That's the kind of line that means something's off…" | 4.506 | 10.593 | 4.629 | 29.13 | 4 | 20,832 / 20,384 / 448 | 2 | 4.001 (`cap`) |
+| 10 | `rf406e79e09ee` | In the silence, their dark fire kindled the dusk into a tawny glow. | 159 | "The \"dusk\" version, then — I'll take that one…" | 1.603 | 4.631 | 0.913 | 19.43 | — | 22,399 / 21,952 / 447 | 2 | 0.801 |
+
+Turn 8 is the one turn whose mic row is not anchored on `speech_end`
+(`clean = n`) — task 10's rule, kept — so it is out of the percentiles. Turn 10's
+Pi row landed after the journal pull, so it has no underrun count.
+
+**Appraisals during: 0. Held fires during: 40** (`mind_appraise` 20,
+`mind_residents:intents` 20). **Holds 12, releases 12, expiries 0**, 170.5 s of
+hold over the arm, `last_release: audio.end`. **No delivery run** (no `runs` row
+below priority 100) and **no proposal**. One run was `ABORTED` and it is not the
+mind's: `r22c28518cc4e` at 00:39:47, an ambient turn the robot's own microphone
+raised ("Lettuce, tomato salad."), superseded 4.2 s later by the next ambient
+turn at the same priority. That the hold still fired 40 times with the loop
+presence-gated is the design working as D.4 describes: the scheduler refuses the
+ambient fire before the handler ever asks about presence.
+
+**The two long turns are both explained and neither is the loop.**
+
+* **Turn 3, 17.256 s**: the model wrote a **`note_curiosity` tool call**
+  (`tool_calls` row at 00:38:50.342Z, "Which book is Ryan reciting these lines
+  from…"). The first Tier A request spent **15.4 s on 118 completion tokens**
+  producing the call, the tool ran in 4 ms, and the second request wrote the
+  16-token reply. `/metrics` read `running 1, waiting 0` for the whole of it, so
+  nothing was queued behind anything.
+* **Turn 6, 12.887 s**: `admission:queued` — it arrived while the ambient turn
+  `rda635f693c95` held the slot, and the engine queued it at equal priority.
+
+Only **one** Tier A priority-1 call was made in the whole five-minute window: the
+history summariser at 00:40:24-00:40:50 (711 prompt / 156 completion, **26.2 s
+of a 63.5 s deadline, no error**). It overlaps audio by wall span because it was
+already in flight when the reply started — the documented straddle — and the
+turn it straddles, turn 7, has the arm's third-longest TTFT at 6.093 s.
+
+#### F.2.2 The percentiles, against D.10's re-check arms and task 13's check 1
+
+| | **task 13 addendum check 1** | **D.10 `appraiser-off-recheck`** | **D.10 `appraiser-yield-recheck`** | **Part F** |
+|---|---|---|---|---|
+| when | 2026-09-06 20:49Z | 2026-09-07 00:15Z | 2026-09-07 00:18Z | 2026-09-07 00:37Z |
+| knobs | no loop in the tree | `LOOP=0 YIELD=1` | `LOOP=1 YIELD=1` | `LOOP=1 YIELD=1` |
+| presence fixture | **none** | fresh, 30 s | fresh, 30 s | **none** |
+| the loop, during | — | off | present, appraising | **`absent`, gated** |
+| link to the robot | wired, 3 ms | Wi-Fi | Wi-Fi | Wi-Fi, 3.3 ms measured |
+| turns / reached FINAL | 10 / 10 | 10 / 10 | 10 / 10 | **10 / 10** |
+| replies that were "I hear you." | 0 / 10 | 9 / 10 | 9 / 10 | **2 / 10** |
+| **eos → first audio p50** | **3.338 s** | 2.254 s | 6.484 s | **4.631 s** |
+| eos → first audio p90 | 11.235 s | 14.997 s | 10.283 s | **19.717 s** |
+| eos → first audio min / max | 2.385 / 11.235 | 1.287 / 14.997 | 3.625 / 10.283 | **3.172 / 19.717** |
+| first clause → first audio p50 | 0.918 s | 1.145 s | 3.751 s | **0.997 s** |
+| send → first delta (TTFT) p50 | 1.424 s | 0.424 s | 1.882 s | **1.765 s** |
+| eos → final p50 | 0.393 s | — | — | **0.393 s** |
+| underruns / chunks | 21 / 10,242 | 8 / 1,144 | 12 / 742 | **16 / 3,234** |
+| **underruns per 100 chunks** | **0.205** | 0.70 | 1.62 | **0.49** |
+| prompt / cached tokens p50 | 29,130 / 28,224 | — | — | **22,394 / 21,952** |
+| uncached per request p50 / over the 500 budget | — | — | — | **223.5 / 1 request of 19** |
+| requests per turn p50 | 2 | — | — | **2** |
+| recall total ms p50 / over deadline | 22.9 / none | — | — | **27.8 / none** |
+| Tier B floor-classify calls | 0 / 10 | — | — | **0 / 10** |
+| appraisals ran / timed out | — | 0 | 7 / 4 | **0 / 0** (gated absent) |
+| held ambient fires | — | — | 8 | **40** |
+| holds / releases / expiries | — | — | 24 / 24 / 0 | **12 / 12 / 0** |
+| `history_summary` calls / failed | — | 1 / 0 | 1 / 0 | **1 / 0** |
+| delivery runs (priority 15) | none | none | none | **none** |
+| GPU power p50 / p90 / max | 34.97 / — / 79.95 W | 32.85 / — / 79.50 W | 35.90 / — / 75.56 W | **35.98 / 56.42 / 75.25 W** |
+| `/metrics` running / waiting max | 2 / 1 | 2 / 0 | 3 / 1 | **2 / 1** |
+| `tier-a` journal ERROR / Traceback | 0 | 0 | 0 | **0** |
+
+**How to read that row of first-audio numbers, honestly.** Part F's 4.631 s sits
+between check 1's 3.338 s and D.10's yield arm's 6.484 s, and the three are not
+like for like in three ways that are all on the record: check 1 ran on the wired
+link with a 462-turn verbatim region and **no** summariser; D.10's arms ran on
+nine-of-ten three-word replies; Part F's replies are full sentences again (median
+reply **127 characters** against D.10's 12) on a region that is summarised every
+eight turns. The **p90 of 19.717 s is one turn**, and that turn wrote a tool call.
+Take the tool-call turn and the queued turn out and the remaining eight are
+3.172-11.330 s with a p50 of 4.175 s. What can be said cleanly: **the reply
+collapse did not reproduce** (2 of 10 against 9 of 10), **underruns are 0.49 per
+100 chunks**, between check 1's 0.205 and D.10's two arms, **nothing was over the
+recall deadline, nothing over the token budget but one continuation request, and
+Tier A logged no error.**
+
+### F.3 One hour idle, with the loop running
+
+`bash bench/14/partF/idle_hour.sh 3600`, **00:44:39-01:44:39Z**, into
+`bench/14/partF/hour/`. Four background processes, four pid files, four
+`kill <pid>`; **no `pkill`, no pattern, at any point** (`hour/samplers.txt`, and
+`99-final-state.txt` confirms all eight pids this pass started are gone).
+
+#### F.3.0 The presence question, answered from the code and then from the box
+
+The brief asks what the loop does with **no** room row.
+`residents.present_now` (`brain/src/brain/mind_loop/residents.py:118`) fails open
+to *present* only when the row is **missing or unreadable**:
+
+```
+if row is None:  return Presence(True,  "no room row (fail open until Phase 4)")
+ts = epoch(row.get("ts"))
+if ts is None:   return Presence(False, "room row has no ts")
+```
+
+**This store has had a `state.room_now` row since task 11**, so the fail-open
+branch is unreachable on this box: a row that exists is judged by `IV:103-122`
+verbatim, and D.9.10's `--clear` left `{}` behind, which has no `ts` and reads
+**absent**. `/health.mind.last_tick.state` was `"absent"` at the restart and
+`mind.loop.why` reads `"room row has no ts"`. **So the idle hour needs a presence
+row**, and it used `bench/14/partD/presence_row.py` — one `state` row,
+`people: 1, unknowns: 0`, the floor gate's solo bypass — refreshed every 30 s by
+`presence_keepalive.sh` and **cleared at the end**
+(`hour/02-presence-first-write.txt`, `hour/04-presence-cleared.txt`). Without it
+the hour would have measured 0 appraisals, 0 proposals and a flat mood, which is
+the cost of the loop doing nothing, not the loop.
+
+#### F.3.1 The hour was not idle
+
+Nothing was fed to the robot after 00:42:43Z. The Pi's own microphone was open
+the whole hour with VAD on, and it heard **a live conversation in the room**:
+**67 `turns` rows, 94 `runs` rows, 33 terminal runs**, in four bursts (00:53,
+01:06, 01:31-01:33, 01:37-01:44). The transcripts are people talking about a
+game, a Steam friend code and a Discord call — nothing this pass sent, and
+nothing addressed to the robot by name, but every one of them passed
+`presence:present rest:awake floor:solo` and got a reply out loud. Fourteen of
+the 33 runs ended `FINAL` and **19 ended `ABORTED`**, which is the equal-priority
+coalescing of overlapping speech, not the mind: no run in the hour was below
+priority 100.
+
+That makes the hour **an ambient hour, not a silent one**, and every number below
+should be read as "the loop under a room that is talking". It also makes the
+brief's last question answerable, which a silent hour would not have.
+
+#### F.3.2 Appraisals per hour
+
+| counter | delta over the hour | per hour |
+|---|---|---|
+| `ticks` | **333** | 333 |
+| `deduped` | **300** | 300 |
+| `appraised` (ran) | **26** | 26 |
+| `unreachable` (the 10 s deadline) | **5** in the counters, **6** ledger rows | ~6 |
+| `absent` | 1 | 1 |
+| `held` (handler-side) | 0 | 0 |
+| `acts` | **0** | 0 |
+| `contract_failures` | **0** | 0 |
+
+`source='appraiser'` ledger rows in the window: **32**, of which **26 ok** and
+**6 `DeadlineExceeded: tier a: deadline of 10.0 s passed`**. Latency of the 26
+that answered: **p50 4,347 ms, p90 6,279 ms, max 9,901 ms** — the p50 is Part
+C's 4.34 s to the millisecond, on a live box a day later. The six failures are
+the same shape D.10.6 saw (4 of 11) and D.9 saw with the rule off (2 of 15); at
+p50 4.3 s and max 9.9 s the 10 s deadline is being clipped by a distribution
+whose tail reaches it, and **that is the appraiser's own knob, still unexplained,
+and still the first thing to look at now that the summariser is not competing**.
+
+333 ticks in 3,600 s against a 10 s cadence is 92.5 % of the fires the job could
+have had; the missing 7.5 % is the 48 fires the scheduler refused (below).
+**26 appraisals an hour is one every 138 s**, and the ratio that produces it is
+the brief-key dedupe: **300 of 333 ticks were deduped**, because in a room where
+nothing the brief can see changes for minutes at a time the normalised brief is
+byte-identical and the rule is not to pay Tier A for it.
+
+Every model call the hour made, by consumer:
+
+| consumer | calls | tier | prio | errors | wall ms p50 | max |
+|---|---|---|---|---|---|---|
+| `recall.write` | 60 | embed | 1 | 0 | 19 | 84 |
+| `turn` | 49 | a | 0 | 34 (cancelled streams, F.3.7) | 3,336 | 20,348 |
+| **`appraiser`** | **32** | **a** | **1** | **6** | **4,501** | 10,005 |
+| `warm` | 29 | a | 0 | 0 | 3,738 | 10,999 |
+| `mind.intent` | 26 | b | 1 | 0 | 2,296 | 7,304 |
+| `recall` | 14 | embed | 0 | 0 | 27 | 44 |
+| `history_summary` | 4 | a | 1 | 0 | 25,082 | 30,874 |
+
+#### F.3.3 The hold, and the fires it refused
+
+| | before | after | over the hour |
+|---|---|---|---|
+| `held_count` | 40 | 88 | **48 ambient fires refused** |
+| `held_by` | 20 + 20 | 44 + 44 | **24 `mind_appraise`, 24 `mind_residents:intents`** |
+| `holds` / `releases` | 12 / 12 | 46 / 46 | **34 / 34** |
+| `expiries` | 0 | 0 | **0** — `HOLD_MAX_S` never fired |
+| `total_hold_s` | 170.5 | 423.1 | **252.6 s**, 7.0 % of the hour |
+
+`held_by` has **no `gateway:` entry**, as in D.10.6: the scheduler's gate caught
+every ambient job fire and the gateway's own gate never had to. Thirty-four
+holds for 33 terminal runs plus one delivery-shaped release is one hold per
+reply, and every one released.
+
+#### F.3.4 Proposals made and delivered: none
+
+`proposals` is `made 0, delivered 0, consumed 0, declined 0, pending {}` at both
+ends, `counters.acts` **0**, and there is **no run in the hour below priority
+100**. The reason is upstream of delivery and is on the record row by row: of the
+26 appraisals that answered, the route's verdicts were **`hold` 16, `note` 7,
+`feel` 3, `act` 0** (`source='route'`, 26 decisions). With no `act` the proposer
+job is never armed, nothing is spooled, the idle push has nothing to push, and
+`mind_deliver` never fires. Act pressure over the hour: first 3.263, p50 3.860,
+max 9.205, last 5.330 — against a room whose need lane never left `below floor`.
+
+**So no unprompted proposal was made and none was heard.** The one thing in the
+spool is D.9's emptied `mind.proposal.ritual` row (`{}`, 23:34:29Z). The
+end-to-end delivery path is proven live in D.9.8 (`p1a07912c939` delivered,
+preempted, re-delivered and consumed once) and in Part C's tests; what Part F
+adds is that **on an ordinary hour of ambient conversation this appraiser
+produces no act at all**, which is the loop's own thresholds behaving, not a
+fault, and is the number to move if the robot is ever to speak first.
+
+#### F.3.5 The mood trajectory, from the ledger
+
+Four `source='mood'` rows (`event: "mood_history"`, one per `mind_mood` fire at
+900 s):
+
+| at (UTC) | label | valence | arousal | boredom | frustration | v | a |
+|---|---|---|---|---|---|---|---|
+| 00:51:18 | bright | +0.2694 | 0.6732 | 0.000 | 0.0553 | ▁ | █ |
+| 01:06:18 | bright | +0.2698 | 0.6664 | 0.000 | 0.1585 | ▃ | ▅ |
+| 01:21:18 | bright | +0.2703 | 0.6603 | 0.000 | 0.1412 | ▆ | ▃ |
+| 01:36:18 | bright | +0.2707 | 0.6549 | 0.000 | 0.1258 | █ | ▁ |
+
+Valence `▁▃▆█` **+0.2694 → +0.2707** (+0.0013 over the hour); arousal `█▅▃▁`
+**0.6732 → 0.6549** (-0.0183); the label is **`bright` at every tick**; boredom
+stays at exactly 0.0 because the room was never empty; frustration rises to
+0.1585 at 01:06 — the burst of five interrupted ambient turns — and then decays
+0.1585 → 0.1412 → 0.1258, which is the ramp's own half-life doing what rule
+30's constants say it should. Arousal falling and valence flat is the circadian
+baseline pulling down through a Sunday evening, and it is the only trajectory a
+mood tick every 900 s can draw: **four points is what an hour buys**, and the
+resolution of this measurement is 15 minutes, not the 10 s the appraiser runs at.
+
+`state.mind.mood`'s row carries the drives snapshot and it is all zeros
+(`social`, `restless`, `competence` = 0.0, chronic likewise); `mind.need_lane` is
+`lane: null, why: "below floor"`, bands `low/low/low`; **`source='soma'` rows in
+the hour: 0** — no vital changed status, so no beat was minted, which is rule
+94's "a healthy body prints nothing at all". `source='taste'`, `'rhythm'` and
+`'intent'`: **0 rows each** (taste runs its dry-run path, rhythm writes only on a
+deviation, the intent extractor writes `turns`-derived state and not a ledger
+row).
+
+#### F.3.6 History over the hour
+
+**4 summaries, 4 completions, 0 failures**: 30.9 s, 29.9 s, 25.1 s and 17.7 s of
+deadlines sized from their own input, against D.9's 34 failures in 34 attempts.
+**30 reseals** in the pattern `grew×7 → summary → grew×7 → summary → …`, which is
+`per_turn` at a ceiling of eight doing exactly what E.2.9 says it does: **one
+Tier A completion per eight turns**. `/health.history` over the hour: blocks
+5 → 3, turns 38 → 22, tokens 783 → 356, `summaries` 1 → 5, `summarised`
+592 → 674, `summary_upto` 1552 → 1634, `summary_failures` **0 → 0**,
+`summary_deferred` 3 → 6, `reseeds` 13 → 43. The nine deferrals over the session
+are the summariser asking the valve and standing down while the robot spoke,
+which is the cheap half of D.10.3.
+
+**And a cost that is now visible on a busy hour**: 4 summary calls of 17.7-30.9 s
+plus **29 background prefix warms of 2.1-11.0 s** (`consumer='warm'`, p50 3,738
+ms), all on Tier A, is E.2.9's "two background costs" measured in service for the
+first time. Neither is held by the yield rule — the warm is priority 0 by
+construction and the summary asks the valve but is not cancelled once in flight.
+
+#### F.3.7 Any turn the loop delayed: sixteen
+
+`bench/14/partF/hour/08-delayed-turns.md`. For each `consumer='turn'` model call,
+its span is `[ts − total_ms, ts]` and its first token lands at
+`start + ttft_ms`; the question is whether an `appraiser` or `history_summary`
+call (Tier A, priority 1) was in flight anywhere in between.
+
+| turn calls | n | TTFT ms p50 | p90 | min | max |
+|---|---|---|---|---|---|
+| **with** a priority-1 Tier A call in flight before first token | **16** | **3,017** | 4,811 | 628 | 6,842 |
+| **without** | 25 | **571** | 2,065 | 264 | 3,557 |
+
+**Sixteen of forty-one turns met an in-flight priority-1 Tier A call, and their
+first-token time is 2.4 s worse at the median.** Twelve of the sixteen met an
+appraiser call and four met the summariser. This is not the yield rule failing —
+it is the case the yield rule was written not to cover, stated in D.9.5 and
+D.10.6 and now measured in the direction that costs something: **the valve is
+asked at the fire and before the call, never mid-call**, so an ambient call that
+started while the room was quiet is still running when the next person speaks,
+and the turn waits behind it. The hold stops the *next* one; it cannot recall the
+one already out. Worked examples, verbatim from the table: `01:06:27.442` waited
+4,105 ms with 2.4 s of appraiser overlap; `01:32:41.977` waited 6,842 ms with
+6.8 s of appraiser overlap; `01:43:04.783` and `01:43:05.031` never got a first
+token at all before being superseded.
+
+The remedy is a design question this pass may not answer and does not: either the
+ambient call is made cancellable at the hold (which D.1 rejected on the grounds
+that a hold that is never cleared is worse than a hold never taken), or the
+appraiser's 10 s deadline is cut so a straddle costs less than it does at
+p50 4.3 s, or the room's first *partial* transcript takes the hold rather than
+the first streamed token of the reply. Recorded as the finding, with the number.
+
+Two other things worth naming, since the hour was busy:
+
+* **The 6 appraiser timeouts all land in the busy stretches** (01:06-01:07 and
+  01:43-01:44), which is the other side of the same contention: a priority-1 call
+  behind three priority-0 turns does not finish in 10 s.
+* **Nothing was preempted by the mind and nothing of the mind's was preempted.**
+  Every abort in the hour is a voice turn superseding a voice turn.
+
+#### F.3.8 GPU, the box, and the ledger's growth
+
+**GPU at 1 Hz, 3,600 samples over 3,600 s** (`hour/gpu.csv`):
+
+| | value |
+|---|---|
+| power p50 / p90 / p99 / max / min | **11.98 / 34.19 / 63.23 / 81.62 / 11.02 W** |
+| **energy over the hour** | **16.28 W·h** (mean 16.28 W) |
+| temperature p50 / max | 45 / 70 °C |
+| utilisation p50 / p90 / max | 4 / 96 / 96 % |
+| `/metrics` running / waiting max (3,525 samples) | **3 / 2** |
+| `tier-a` journal ERROR / Traceback / CRITICAL lines in the window | **0** (of 1 line total) |
+
+The p50 of **11.98 W** is the number to keep: with two vLLM engines resident, the
+STT and the TTS up, and an inner-voice loop ticking three jobs every ten seconds,
+**the median second of this hour drew twelve watts**, and the p90 of 34 W is the
+conversation, not the loop. 16.28 W·h is 0.39 kWh/day if every hour looked like
+this one.
+
+**Ledger row growth, the quiet-job rule's proof** (`hour/00-store-before.txt`,
+`05-store-after.txt`):
+
+| source | rows in the hour | rows/hour |
+|---|---|---|
+| `gateway` | 228 | 228 |
+| `model_gateway` | 212 | 212 |
+| `scheduler` | 42 | 42 |
+| `appraiser` | **32** | 32 |
+| `route` | **26** | 26 |
+| `mood` | **4** | 4 |
+| `integration` | 1 | 1 |
+| `memory` | 1 | 1 |
+| **all** | **545** | **545** |
+
+plus 67 `turns`, 94 `runs` and 1 `tool_calls` row. Of the 42 `scheduler` rows,
+**40 name a mind job and all forty are the four long-cadence ones** —
+`mind_soma` 12, `mind_drives` 12, `mind_mood` 8, `mind_taste` 8, two rows a fire.
+**Zero** come from `mind_appraise`, `mind_route`, `mind_residents` or
+`mind_rhythm`, which between them fired about **1,100 times** in the hour. That
+is C.2's quiet flag, measured: without it those four alone would have added
+~2,200 rows an hour, ~53,000 a day, to a table `docs/contracts/store.md` rule 2
+never prunes. What the mind actually records per tick is the 32 `appraiser` and
+26 `route` rows — **58 rows an hour of the mind reasoning about itself**, which
+is the rate the design intends.
+
+### F.4 The state the brain is left in
+
+`bench/14/partF/99-final-state.txt`, `99-final-health.json`, 01:47Z.
+
+* **`brain.service` MainPID 1481302 since 00:36:18Z**, `NRestarts=0`,
+  `ActiveState=active`, `/health` **ok**, `schema_version` **7**, prefix 15,680
+  tokens. **One restart this pass, recorded, behind `import brain.app`.**
+* **`BRAIN_MIND_LOOP=1`, `BRAIN_MIND_YIELD=1`** — the winning state D.9.10 and
+  D.10.8 left, unchanged; `BRAIN_HISTORY=1`, `BRAIN_HISTORY_MAX_BLOCKS=8`,
+  `BRAIN_HISTORY_LAYOUT=per_turn`. The env file is **106 lines, `600 ryan`, and
+  this pass did not write to it at all**.
+* The four engine units are on their pre-task starts: `tier-a-vllm` 2306,
+  `tier-b-vllm` 42210, `tts-qwen3-vc` 202095, `stt-nemo-speech` 43533. **None
+  restarted, none touched.**
+* **The presence fixture is cleared**: `state.room_now` is `{}` again, writer
+  `bench.14.partD.presence`, and `/health.mind.last_tick.state` is back to
+  `"absent"`. Ryan is not in the room and the store does not say he is.
+* `/health.mind.hold`: **73 holds, 72 releases, 0 expiries**, `held_count` 98,
+  470.9 s of hold since the restart. (It reads `active: true` at 01:47 because
+  the room was still talking to the robot as this was written.)
+* `/health.history`: blocks 2, turns 28, `summaries` **7**, `summarised` 714,
+  `summary_upto` 1674, `summary_failures` **0**, `dropped` 0.
+* Console: `http://10.0.0.44:18792/console/` → **200**.
+* `pgrep -a pytest` empty; `uv run python -c "import brain.app"` **OK**;
+  `make test` was **not** run and **no code was changed** by this pass.
+
+### F.5 Not verified by this pass
+
+1. **The two spoken items are not done.** Ryan was absent, so there are no ten
+   spoken turns and no unprompted proposal heard. The hour produced no proposal
+   to hear (F.3.4), so "one unprompted proposal heard" would have needed a
+   different hour as well as a person.
+2. **The hour was not silent.** It is an hour of the loop under ambient
+   conversation, which is more informative than the brief's "idle" and is not
+   what the brief asked for. A genuinely quiet hour would give a different
+   appraisal rate (the dedupe would be near-total), a different hold count (near
+   zero) and a lower GPU p50; none of those is measured here.
+3. **F.0 does not separate the summary's two halves** — that it replaces the
+   verbatim region, and what it says. That needs an arm with the summary
+   suppressed, which is a code change.
+4. **The straddle cost (F.3.7) is one hour of one room.** Sixteen turns is
+   enough to see the effect and not enough to bound it; nothing here says what
+   share of a normal day's turns would meet an in-flight ambient call.
+5. **The six appraiser timeouts are still unexplained**, as D.10.9 item 6 left
+   them.
+6. **The mood trajectory is four points.** Anything finer needs `mind_mood` at a
+   shorter cadence or the appraiser's own `route` rows read as a proxy, and both
+   are changes.
+7. **No console or SPA rendering was checked** — `/console/` was fetched for its
+   status code only, and the hold's surfaces were read as JSON.
+8. **HEAD moved under this pass.** The brief named `ec45a10`; the tree was
+   `c0f1c6f` when the brain was restarted, because the task 15 session committed
+   twice in between. Nothing in either commit touches `brain/` or `mind/`
+   (`bench/15/`, `docs/results/15-*.md`, `deploy/` link notes), but the restart
+   loaded whatever the tree held and that is recorded rather than assumed away.
+9. **Task 16's container build ran throughout** on the CPU. It never touched the
+   GPU (verified by `nvidia-smi --query-compute-apps` at the start), but it is a
+   CPU load of load-average 2.8-3.4 under every number here, and the STT runs on
+   the CPU.
 
 ## Acceptance
 
 | item | state |
 |---|---|
 | Part A's six engines with their rules tests; every affect rule has a test or a reason | **done** — six engines plus `common` and `vitals`; 160/164 rules tested, 4 with reasons in the coverage table |
-| Part B's self block replacing the placeholder, size recorded | not started |
-| Part C's loop running as scheduler jobs, one proposal delivered end to end | not started |
+| Part B's self block replacing the placeholder, size recorded | **done** — `brain/context/self_block.py` is §6's thirteen renderers and `blocks.render_self` keeps only the sizing (B.1, B.3); size measured on Tier A's `/tokenize`: **336 tokens fully populated, 125 as it ships** under `SELF_BUDGET_TOKENS` 130, tail 324 of 500 (B.2, `bench/14/partB/`). First seen live in Part F, where the `mind.*` rows are the ones the block reads |
+| Part C's loop running as scheduler jobs, one proposal delivered end to end | **done** — ten jobs registered at every start with the appraiser on **tier a at priority 1**, 10 s deadline, 90 max tokens (C.1, C.2, and Part F's startup log); one proposal delivered end to end **in a test** (`test_end_to_end_a_proposal_is_made_delivered_and_consumed`) and **once live** in D.9.8 (`p1a07912c939` spooled, delivered, preempted, re-delivered, consumed once, spoken out loud by the Pi). Part F's hour adds the negative case: over 26 appraisals the route returned `hold` 16 / `note` 7 / `feel` 3 and **no `act`**, so no proposal was made unprompted (F.3.4) |
 | Part D's three-arm table and the yield sentence; preempt on the wire | **done** — the three-arm table and the yield sentence in D.9.4 and D.9.9, preempt on the wire in D.9.8 (`r615745a42ef8` ABORTED `preempt`, the proposal consumed once); the two defects D.9.6 raised are fixed and re-measured in **D.10**, with a control that is not inflated (`bench/14/partD/runs/appraiser-{off,yield}-recheck/`, `bench/14/fixes/`) |
 | Part E's curve and the ceiling set | **done** — the ceiling curve in Part E (four arms plus two baselines, ceiling 4 set); Part E.2's per-turn layout measured three times and set as the default with a ceiling of eight; E.2's ceiling summary then failed 34 times of 34 on the robot (D.9.6, D-D1) and is fixed, re-sized and re-measured in **D.10** — five completions in five attempts, `dropped: 0`, the summary persisted across a restart |
-| Part F's hour recorded | not started |
+| Part F's hour recorded | **done** — one restart (F.1), ten harness turns as task 13's addendum ran them, first audio **p50 4.631 s / p90 19.717 s**, 2 of 10 replies collapsed against D.10's 9 of 10 (F.2), and **one hour** 00:44:39-01:44:39Z: **26 appraisals + 300 dedupes in 333 ticks, 6 timeouts, 0 proposals, mood `bright` throughout (valence +0.2694→+0.2707, arousal 0.6732→0.6549 over four ledger rows), GPU p50 11.98 W / 16.28 W·h, 545 ledger rows/hour with 0 from the four quiet mind jobs**, and **16 of 41 turns delayed** by an in-flight priority-1 Tier A call (TTFT p50 3,017 ms against 571 ms) (F.3). Two caveats on the record: the hour was **not idle** — the Pi's microphone heard a live conversation, 67 `turns` rows — and **Ryan was absent**, so the brief's ten spoken turns and one proposal heard are **not done** (F.5). D.10.9's reply collapse is diagnosed in **F.0**: the history region, not the microphone |
 | `make test` and `make lint` clean | **done** — `make test` **2,019 passed, 1 xfailed** and `make lint` **All checks passed** at the end of Part D.10 (`bench/14/fixes/08-make-test.txt`, `09-make-lint.txt`, 2026-09-07 00:24Z) |

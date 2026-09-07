@@ -1,0 +1,24 @@
+# store census (before)
+# store: /home/ryan/.local/share/hexapod/hexapod.db
+
+| table | rows | max id |
+|---|---|---|
+| ledger | 7153 | 7153 |
+| turns | 1590 | 1590 |
+| runs | 2371 | 2371 |
+| tool_calls | 49 | 49 |
+| state | 45 | 45 |
+| entities | 4 | 4 |
+
+| ledger source | rows, all time |
+|---|---|
+| `model_gateway` | 3542 |
+| `gateway` | 3384 |
+| `integration` | 75 |
+| `scheduler` | 54 |
+| `appraiser` | 41 |
+| `route` | 35 |
+| `memory` | 15 |
+| `mood` | 4 |
+| `console` | 2 |
+| `soma` | 1 |

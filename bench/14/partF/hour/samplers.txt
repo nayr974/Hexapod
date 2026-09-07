@@ -1,0 +1,5 @@
+# part F idle hour, started 2026-09-07T00:44:39Z, each stopped by the PID here
+presence_keepalive.sh  pid 1508335   (30 s)
+gpu_sample.sh          pid 1508336        (1 Hz)
+metrics_sample.sh      pid 1508337    (1 Hz)
+health_sample.sh       pid 1508338     (30 s)

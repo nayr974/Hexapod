@@ -1,0 +1,27 @@
+# task 14 Part F versions, 2026-09-07T00:35:53Z
+
+HEAD: c0f1c6f94710aca9c08f76d02dbdf83c003bfffe Task 15 Part D: GX10 link address 192.168.88.1/24 set on Wired connection 3, robot at .2 answers
+
+Linux gx10-1 6.17.0-1032-nvidia #32-Ubuntu SMP PREEMPT_DYNAMIC Wed Aug 19 17:40:46 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+
+Description:	Ubuntu 24.04.4 LTS
+
+name, driver_version, power.draw [W]
+NVIDIA GB10, 580.173.02, 11.88 W
+
+Cuda compilation tools, release 13.0, V13.0.88
+Build cuda_13.0.r13.0/compiler.36424714_0
+
+uv 0.12.9 (aarch64-unknown-linux-gnu)
+Python 3.12.14
+
+$ curl tier-a /v1/models
+{"object":"list","data":[{"id":"tier-a","object":"model","created":1788741353,"owned_by":"vllm","root":"unsloth/Qwen3.8-27B-NVFP4","parent":null,"max_model_len":65536,"permission":[{"id":"modelperm-9bf8a1103d133b24","object":"model_permission","created":1788741353,"allow_create_engine":false,"allow_sampling":true,"allow_logprobs":true,"allow_search_indices":false,"allow_view":true,"allow_fine_tuni
+$ curl tier-b /v1/models
+{"object":"list","data":[{"id":"tier-b","object":"model","created":1788741353,"owned_by":"vllm","root":"Qwen/Qwen3.5-4B","parent":null,"max_model_len":16384,"permission":[{"id":"modelperm-b168074a8044a0dd","object":"model_permission","created":1788741353,"allow_create_engine":false,"allow_sampling":true,"allow_logprobs":true,"allow_search_indices":false,"allow_view":true,"allow_fine_tuning":false,
+
+$ engine units
+MainPID=2306	Names=tier-a-vllm.service	ActiveState=active	ActiveEnterTimestamp=Sun 2026-09-06 05:51:50 UTC	
+MainPID=42210	Names=tier-b-vllm.service	ActiveState=active	ActiveEnterTimestamp=Sun 2026-09-06 05:54:53 UTC	
+MainPID=202095	Names=tts-qwen3-vc.service	ActiveState=active	ActiveEnterTimestamp=Sun 2026-09-06 09:10:23 UTC	
+MainPID=43533	Names=stt-nemo-speech.service	ActiveState=active	ActiveEnterTimestamp=Sun 2026-09-06 05:57:07 UTC	

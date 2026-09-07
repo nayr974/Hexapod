@@ -1,0 +1,15 @@
+# robot link check, 2026-09-07T00:36:00Z
+$ ss -tn state established sport = :18792 or sport = :18800
+Recv-Q Send-Q Local Address:Port  Peer Address:Port Process
+0      0          10.0.0.44:18800    10.0.0.43:51840       
+0      0          10.0.0.44:18792    10.0.0.43:40106       
+
+$ ping -c 3 10.0.0.43
+--- 10.0.0.43 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2004ms
+rtt min/avg/max/mdev = 1.708/3.303/4.746/1.244 ms
+
+$ ssh pollen@10.0.0.43 (read-only: uptime + unit state)
+ 01:36:03 up 2 days, 20:02,  1 user,  load average: 3.00, 3.00, 3.08
+active
+ActiveEnterTimestamp=Mon 2026-09-07 00:57:14 BST

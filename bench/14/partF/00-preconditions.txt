@@ -1,0 +1,41 @@
+# task 14 Part F preconditions, 2026-09-07T00:35:05Z
+
+$ pgrep -a pytest
+(empty)
+
+$ git log -1 --oneline
+c0f1c6f Task 15 Part D: GX10 link address 192.168.88.1/24 set on Wired connection 3, robot at .2 answers
+
+$ git status --porcelain
+ M bench/16/logs/A-docker-pull-jazzy.log
+?? base/ros2_ws/src/
+?? bench/14/partF/
+?? bench/16/logs/A-container-start.log
+?? bench/16/logs/A-image-inspect.log
+?? bench/16/logs/A-ros2-checks.log
+?? bench/16/logs/B-apt-cache-policy.log
+?? bench/16/logs/B-apt-install.log
+?? bench/16/logs/B-launch-deviceless.log
+?? bench/16/logs/B-venv-depthai-v2.log
+?? bench/16/logs/C-clone-depthai-ros.log
+?? bench/16/logs/C-container-start.log
+?? bench/16/logs/C-deps-install.log
+?? bench/16/logs/C-rosdep.log
+?? bench/16/logs/C-venv-depthai-v3.log
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp -p ActiveState
+MainPID=1449528
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Mon 2026-09-07 00:18:17 UTC
+
+$ anchor greps on ~/.config/hexapod/brain.env (names+values of the six named knobs only)
+BRAIN_HISTORY=1
+BRAIN_HISTORY_MAX_BLOCKS=8
+BRAIN_HISTORY_LAYOUT=per_turn
+BRAIN_MIND_LOOP=1
+BRAIN_MIND_YIELD=1
+
+$ stat -c "%a %U" + wc -l
+600 ryan
+106

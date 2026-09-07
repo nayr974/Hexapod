@@ -1,0 +1,49 @@
+# idle-hour after
+$ date -u -> 2026-09-07T01:44:39Z
+
+$ systemctl --user is-active brain stt-nemo-speech tier-a-vllm tier-b-vllm tts-qwen3-vc
+active
+active
+active
+active
+active
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        99Gi        15Gi       387Mi       8.3Gi        22Gi
+Swap:           15Gi       6.2Gi       9.8Gi
+
+$ ss -tn | grep -E "18792|18800"
+ESTAB      0      0                                   10.0.0.44:18792            10.0.0.43:43792       
+ESTAB      0      0                                   10.0.0.44:18800            10.0.0.43:44528       
+ESTAB      0      0                                   10.0.0.44:18800            10.0.0.43:55866       
+
+$ pgrep -af "loadgen|gpu_sample|stream_feed|mic_feed|tts_feed|fixture_keepalive"  (ambient load)
+(none)
+
+$ nvidia-smi --query-compute-apps=pid,used_memory,name --format=csv
+pid, used_gpu_memory [MiB], process_name
+4086, 55915 MiB, VLLM::EngineCore
+23407, 449 MiB, /usr/libexec/gnome-remote-desktop-daemon
+42406, 20362 MiB, VLLM::EngineCore
+43533, 1114 MiB, /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech
+202151, 5959 MiB, python3
+
+$ grep "^BRAIN_DECODE_PACING=" ~/.config/hexapod/brain.env   (the only key this script reads)
+BRAIN_DECODE_PACING=first_clause_hold
+
+$ curl -s localhost:18792/health
+{"status":"ok","prefix_warm":{"ran":true,"ok":true,"session":"reachy","max_tokens":8,"tools":7,"history_turns":20,"history_blocks":2,"prompt_tokens":19093,"cached_tokens":17248,"completion_tokens":8,"ms":5971},"version":"0.0.0","session_id":"2026-09-06","store":"/home/ryan/.local/share/hexapod/hexapod.db","schema_version":7,"prefix_tokens":15680,"prefix_tools":7,"realign":null,"prefix_block":{"tokens":1568,"source":"metrics","detail":"http://127.0.0.1:8000/metrics, vllm:cache_config_info block_size label"},"store_socket":null,"prelude":{"service_day":"2026-09-06","tokens":104,"files":[]},"rewarm":null,"history":{"enabled":true,"layout":"per_turn","max_blocks":8,"sessions":1,"reseeds":43,"session":"reachy","turns":22,"tokens":356,"blocks":3,"sealed_at":1788745476.8681662,"dropped":0,"filler_words":1498,"boundary_seq":154,"scale":0.7896,"pending":1,"sealed_entries":22,"summaries":5,"summarised":674,"summary_chars":623,"summary_head":"Ryan recites literary fragments, including \"Mother dear father\" and \"Why should I rust.\"\nRyan states he is a girl and that someone must sign all the cheques.\nRyan mentions \"three long slips\" and the b","summary_at":1788745462.7423534,"summary_in_flight":false,"summary_failures":0,"summary_upto":1634,"summary_backoff_s":0.0,"summary_retry_at":0.0,"summary_deferred":6},"history_reseed":{"ran":false,"ok":false,"session":"reachy","throttled":false,"reason":"the region is already sealed"},"history_summary":{"session_id":"reachy","turns":18,"blocks_before":8,"prompt_tokens":776,"cached_tokens":0,"completion_tokens":156,"chars":623,"ms":17708,"ok":true,"error":null,"at":1788745462.742577,"input_tokens":461,"deadline_s":63.6,"kept":18,"event":"history_summary"},"gates":{"presence":"shadow","rest":"shadow","floor":"shadow","wake_names":["Reggie","Reachy"],"silence_hold":true},"decode_pacing":{"mode":"first_clause_hold","hold_max_s":4.0,"abort":true,"request1_max_tokens":40,"release":"event"},"recall":{"enabled":true,"deadline_s":0.4,"model":"BAAI/bge-small-en-v1.5","revision":"5c38ec7c405ec4b44b94cc5a9bb96e735b38267a","available":true,"load_ms":192,"snapshot":"/home/ryan/.cache/huggingface/hub/models--BAAI--bge-small-en-v1.5/snapshots/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"},"tools":{"count":7,"families":["camera","deep_think","memory","web"],"core_families":["camera","deep_think","memory","web"],"names":["camera","deep_think","mark_moment","note_curiosity","remember_fact","web_fetch","web_search"],"max_iterations":8},"integrations":{"credentials":{"path":"/home/ryan/.config/hexapod/integrations.env","exists":false,"mode":null,"keys":{"HA_URL":false,"HA_TOKEN":false,"ROON_CORE":false,"BRIEFING_SOURCES":false}},"integrations":[{"name":"home_assistant","reachable":false,"detail":"HA_URL, HA_TOKEN missing from /home/ryan/.config/hexapod/integrations.env","since":"2026-09-07T00:36:20.873Z","last_error":"credentials absent","family":null,"registered":false,"probes":12,"failures":12,"next_probe_s":600.0},{"name":"roon","reachable":false,"detail":"ROON_CORE missing from /home/ryan/.config/hexapod/integrations.env","since":"2026-09-07T00:36:21.373Z","last_error":"core address absent","family":null,"registered":false,"probes":12,"failures":12,"next_probe_s":600.0},{"name":"briefing","reachable":false,"detail":"no sources configured","since":"2026-09-07T00:36:21.873Z","last_error":null,"family":null,"registered":false,"probes":12,"failures":12,"next_probe_s":600.0}]},"mind":{"enabled":true,"appraiser":{"tier":"a","priority":1,"timeout_s":10.0,"max_tokens":90},"last_appraisal":{"at":"2026-09-07T01:44:09.557Z","age_s":29.9,"tier":"a","route":"hold","why":"","salience":2,"drive":"calm","latency_ms":5534},"last_tick":{"at":"2026-09-07T01:44:19.559Z","state":"deduped"},"proposals":{"pending":{},"made":0,"delivered":0,"consumed":0,"declined":0},"need_lane":{"lane":null,"bands":{"connection":"low","stimulation":"low","growth":"low"}},"hold":{"enabled":true,"active":true,"held":true,"since":"2026-09-07T01:44:39.224Z","since_ts":1788745479.2246354,"held_s":0.208,"reason":"first token of r6bdca3444715","held_count":88,"held_by":{"mind_appraise":44,"mind_residents:intents":44},"holds":47,"releases":46,"expiries":0,"last_release":"terminal aborted","last_hold_s":1.183,"total_hold_s":423.125,"max_s":300.0},"counters":{"ticks":362,"absent":30,"held":0,"deduped":300,"appraised":26,"contract_failures":0,"unreachable":5,"acts":0,"proposals_made":0,"proposals_delivered":0,"proposals_consumed":0,"proposals_declined":0},"last_error":null},"views_dir":"/home/ryan/.local/share/hexapod/views","console":{"mounted":true,"token":true,"enabled":true,"events":{"ring":1000,"buffered":1000,"first_id":2886,"last_id":3885,"subscribers":0,"counts":{"job":2686,"integration":3,"frame":98,"turn":93,"assistant_delta":959,"run_state":46}}},"voice":{"path":"/v1/realtime","enabled":true,"drive_turns":false,"port":18800,"stt_url":"ws://127.0.0.1:18801/v1/realtime"}}
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp
+MainPID=1481302
+NRestarts=0
+ActiveEnterTimestamp=Mon 2026-09-07 00:36:18 UTC
+
+tier-a-vllm: MainPID=2306 ActiveEnterTimestamp=Sun 2026-09-06 05:51:50 UTC 
+tier-b-vllm: MainPID=42210 ActiveEnterTimestamp=Sun 2026-09-06 05:54:53 UTC 
+stt-nemo-speech: MainPID=43533 ActiveEnterTimestamp=Sun 2026-09-06 05:57:07 UTC 
+tts-qwen3-vc: MainPID=202095 ActiveEnterTimestamp=Sun 2026-09-06 09:10:23 UTC 
+
+ledger max id: 7698
+runs   max id: 2465

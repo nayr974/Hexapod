@@ -1,0 +1,30 @@
+=== part F ten turns (partF-ten-turns), 2026-09-07T00:37:35Z
+# state.room_now as the ten turns find it (read-only)
+row ts: 2026-09-06T13:03:52.999Z writer: bench.14.partD.presence
+payload: {"ts": "2026-09-07T00:21:18.535Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:21:18.535Z"}
+payload ts age: 977 s  (ROOM_FRESH_S=360, FLOOR_N_PRESENT_FRESH_S=90, VOICE_PRESENCE_FRESH_S=60)
+now: 2026-09-07T00:37:35.950+00:00
+mind.enabled: True
+mind.counters: {"absent": 7, "acts": 0, "appraised": 0, "contract_failures": 0, "deduped": 0, "held": 0, "proposals_consumed": 0, "proposals_declined": 0, "proposals_delivered": 0, "proposals_made": 0, "ticks": 7, "unreachable": 0}
+mind.hold: {"active": false, "enabled": true, "expiries": 0, "held": false, "held_by": {}, "held_count": 0, "held_s": null, "holds": 0, "last_hold_s": null, "last_release": "", "max_s": 300.0, "reason": "", "releases": 0, "since": null, "since_ts": null, "total_hold_s": 0.0}
+mind.last_tick: {"at": "2026-09-07T00:37:28.880Z", "state": "absent"}
+# part F ten turns samplers, started 2026-09-07T00:37:36Z, each stopped by the PID here
+gpu_sample.sh      pid 1482724
+metrics_sample.sh  pid 1482725
+mic_feed exit 0
+[7/10] 8455-210777-0054  2.52s  ...
+    final='The letter ran as follows.' run=rb0dca298c6b3 drive_row=y driven_row=y
+[8/10] 7021-85628-0005  5.01s  ...
+    final='I may as well go and visit the king.' run=rb4eb2bc99f4d drive_row=y driven_row=y
+[9/10] 4446-2273-0001  4.66s  ...
+    final='They asked him to come to see them in Chelsea, and they spoke very tenderly of Hilda' run=r1173eb94f302 drive_row=y driven_row=y
+[10/10] 1089-134686-0037  5.21s  ...
+    final='In the silence, their dark fire kindled the dusk into a tawny glow.' run=rf406e79e09ee drive_row=y driven_row=y
+
+wrote /home/ryan/Repos/Hexapod/bench/14/partF/turns/measure.md
+
+10/10 utterances produced a run. Output in /home/ryan/Repos/Hexapod/bench/14/partF/turns
+stopped pid 1482724 (gpu.pid.txt)
+stopped pid 1482725 (metrics.pid.txt)
+pi_summary exit 0
+=== part F ten turns done, 2026-09-07T00:42:43Z -> /home/ryan/Repos/Hexapod/bench/14/partF/turns

@@ -1,0 +1,5 @@
+# state.room_now as the ten turns find it (read-only)
+row ts: 2026-09-06T13:03:52.999Z writer: bench.14.partD.presence
+payload: {"ts": "2026-09-07T00:21:18.535Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:21:18.535Z"}
+payload ts age: 977 s  (ROOM_FRESH_S=360, FLOOR_N_PRESENT_FRESH_S=90, VOICE_PRESENCE_FRESH_S=60)
+now: 2026-09-07T00:37:35.950+00:00

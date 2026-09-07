@@ -1,0 +1,64 @@
+# task 14 Part F final state, 2026-09-07T01:47:06Z
+
+$ uv run python -c "import brain.app"
+OK
+
+$ pgrep -a pytest
+(empty)
+
+$ systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp -p ActiveState
+MainPID=1481302
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Mon 2026-09-07 00:36:18 UTC
+
+$ the four engine units (none restarted by this pass)
+MainPID=2306	Names=tier-a-vllm.service	ActiveEnterTimestamp=Sun 2026-09-06 05:51:50 UTC
+	MainPID=42210	Names=tier-b-vllm.service
+ActiveEnterTimestamp=Sun 2026-09-06 05:54:53 UTC		MainPID=202095
+Names=tts-qwen3-vc.service	ActiveEnterTimestamp=Sun 2026-09-06 09:10:23 UTC	
+MainPID=43533	Names=stt-nemo-speech.service	ActiveEnterTimestamp=Sun 2026-09-06 05:57:07 UTC
+
+$ anchor greps on ~/.config/hexapod/brain.env
+BRAIN_HISTORY=1
+BRAIN_HISTORY_MAX_BLOCKS=8
+BRAIN_HISTORY_LAYOUT=per_turn
+BRAIN_MIND_LOOP=1
+BRAIN_MIND_YIELD=1
+$ stat -c '%a %U' + wc -l
+600 ryan
+106
+
+$ state.room_now after the hour (the fixture was cleared)
+bench.14.partD.presence {}
+
+$ /health, the closing read
+status ok schema 7 prefix_tokens 15680
+history {"enabled": true, "layout": "per_turn", "max_blocks": 8, "sessions": 1, "reseeds": 58, "session": "reachy", "turns": 28, "tokens": 405, "blocks": 2, "sealed_at": 1788745624.3112679, "dropped": 0, "filler_words": 1503, "boundary_seq": 154, "scale": 0.8108, "pending": 0, "sealed_entries": 28, "summaries": 7, "summarised": 714, "summary_chars": 623, "summary_head": "Ryan recites literary fragments, including \"Mother dear father\" and \"Why should I rust.\"\nRyan states he is a girl and that someone must sign all the cheques.\nRyan mentions \"three long slips\" and the b", "summary_at": 1788745619.9538202, "summary_in_flight": false, "summary_failures": 0, "summary_upto": 1674, "summary_backoff_s": 0.0, "summary_retry_at": 0.0, "summary_deferred": 9}
+mind.loop_state {"at": "2026-09-07T01:46:59.584Z", "state": "absent"}
+mind.hold {"enabled": true, "active": true, "held": true, "since": "2026-09-07T01:47:02.493Z", "since_ts": 1788745622.493243, "held_s": 4.133, "reason": "audio.start", "held_count": 98, "held_by": {"mind_appraise": 49, "mind_residents:intents": 49}, "holds": 73, "releases": 72, "expiries": 0, "last_release": "terminal final", "last_hold_s": 0.919, "total_hold_s": 470.911, "max_s": 300.0}
+mind.counters {"ticks": 372, "absent": 40, "held": 0, "deduped": 300, "appraised": 26, "contract_failures": 0, "unreachable": 6, "acts": 0, "proposals_made": 0, "proposals_delivered": 0, "proposals_consumed": 0, "proposals_declined": 0}
+mind.proposals {"pending": {}, "made": 0, "delivered": 0, "consumed": 0, "declined": 0}
+mind.last_appraisal {"at": "2026-09-07T01:44:29.560Z", "age_s": 157.1, "tier": "a", "route": "hold", "why": "appraiser unreachable", "salience": 0, "drive": "calm", "latency_ms": 10004}
+
+$ console
+http://10.0.0.44:18792/console/ -> 200
+
+$ every background process this pass started, and how it was stopped
+# part F ten turns samplers, started 2026-09-07T00:37:36Z, each stopped by the PID here
+gpu_sample.sh      pid 1482724
+metrics_sample.sh  pid 1482725
+# part F idle hour, started 2026-09-07T00:44:39Z, each stopped by the PID here
+presence_keepalive.sh  pid 1508335   (30 s)
+gpu_sample.sh          pid 1508336        (1 Hz)
+metrics_sample.sh      pid 1508337    (1 Hz)
+health_sample.sh       pid 1508338     (30 s)
+
+pid 1482724: gone (stopped by pid)
+pid 1482725: gone (stopped by pid)
+pid 1508335: gone (stopped by pid)
+pid 1508336: gone (stopped by pid)
+pid 1508337: gone (stopped by pid)
+pid 1508338: gone (stopped by pid)
+pid 1482674: gone (stopped by pid)
+pid 1508274: gone (stopped by pid)

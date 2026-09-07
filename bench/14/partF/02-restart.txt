@@ -1,0 +1,21 @@
+# Part F restart, the one restart this pass makes
+$ date -u
+2026-09-07T00:36:11Z
+
+$ uv run python -c "import brain.app"
+import OK
+
+$ before:
+MainPID=1449528
+NRestarts=0
+ActiveEnterTimestamp=Mon 2026-09-07 00:18:17 UTC
+
+restart issued 2026-09-07T00:36:17.751Z
+restart returned 2026-09-07T00:36:18.018Z rc=0
+status ok after 4s at 2026-09-07T00:36:21.155Z
+
+$ after:
+MainPID=1481302
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Mon 2026-09-07 00:36:18 UTC

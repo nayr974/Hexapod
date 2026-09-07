@@ -1,0 +1,1 @@
+gpu_sample.sh: 3720s at 1s intervals -> /home/ryan/Repos/Hexapod/bench/14/partF/hour/gpu.csv

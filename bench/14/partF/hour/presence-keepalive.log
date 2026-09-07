@@ -1,0 +1,241 @@
+presence_keepalive: every 30s into /home/ryan/.local/share/hexapod/hexapod.db (pid 1508335)
+--- 2026-09-07T00:44:39Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:44:37.069Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:44:37.069Z"}
+--- 2026-09-07T00:45:09Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:45:07.179Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:45:07.179Z"}
+--- 2026-09-07T00:45:39Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:45:37.306Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:45:37.306Z"}
+--- 2026-09-07T00:46:09Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:46:07.395Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:46:07.395Z"}
+--- 2026-09-07T00:46:39Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:46:37.486Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:46:37.486Z"}
+--- 2026-09-07T00:47:09Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:47:07.575Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:47:07.575Z"}
+--- 2026-09-07T00:47:39Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:47:37.667Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:47:37.667Z"}
+--- 2026-09-07T00:48:09Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:48:07.759Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:48:07.759Z"}
+--- 2026-09-07T00:48:39Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:48:37.845Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:48:37.845Z"}
+--- 2026-09-07T00:49:09Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:49:07.925Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:49:07.925Z"}
+--- 2026-09-07T00:49:39Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:49:38.013Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:49:38.013Z"}
+--- 2026-09-07T00:50:10Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:50:08.107Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:50:08.107Z"}
+--- 2026-09-07T00:50:40Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:50:38.181Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:50:38.181Z"}
+--- 2026-09-07T00:51:10Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:51:08.265Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:51:08.265Z"}
+--- 2026-09-07T00:51:40Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:51:38.384Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:51:38.384Z"}
+--- 2026-09-07T00:52:10Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:52:08.463Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:52:08.463Z"}
+--- 2026-09-07T00:52:40Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:52:38.572Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:52:38.572Z"}
+--- 2026-09-07T00:53:10Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:53:08.655Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:53:08.655Z"}
+--- 2026-09-07T00:53:40Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:53:38.744Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:53:38.744Z"}
+--- 2026-09-07T00:54:10Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:54:08.877Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:54:08.877Z"}
+--- 2026-09-07T00:54:40Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:54:38.953Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:54:38.953Z"}
+--- 2026-09-07T00:55:11Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:55:09.029Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:55:09.029Z"}
+--- 2026-09-07T00:55:41Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:55:39.117Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:55:39.117Z"}
+--- 2026-09-07T00:56:11Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:56:09.202Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:56:09.202Z"}
+--- 2026-09-07T00:56:41Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:56:39.293Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:56:39.293Z"}
+--- 2026-09-07T00:57:11Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:57:09.395Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:57:09.395Z"}
+--- 2026-09-07T00:57:41Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:57:39.497Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:57:39.497Z"}
+--- 2026-09-07T00:58:11Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:58:09.586Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:58:09.586Z"}
+--- 2026-09-07T00:58:41Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:58:39.676Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:58:39.676Z"}
+--- 2026-09-07T00:59:11Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:59:09.780Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:59:09.780Z"}
+--- 2026-09-07T00:59:41Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:59:39.892Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:59:39.892Z"}
+--- 2026-09-07T01:00:11Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:00:09.982Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:00:09.982Z"}
+--- 2026-09-07T01:00:42Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:00:40.089Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:00:40.089Z"}
+--- 2026-09-07T01:01:12Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:01:10.195Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:01:10.195Z"}
+--- 2026-09-07T01:01:42Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:01:40.284Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:01:40.284Z"}
+--- 2026-09-07T01:02:12Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:02:10.369Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:02:10.369Z"}
+--- 2026-09-07T01:02:42Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:02:40.456Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:02:40.456Z"}
+--- 2026-09-07T01:03:12Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:03:10.588Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:03:10.588Z"}
+--- 2026-09-07T01:03:42Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:03:40.685Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:03:40.685Z"}
+--- 2026-09-07T01:04:12Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:04:10.776Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:04:10.776Z"}
+--- 2026-09-07T01:04:42Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:04:40.903Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:04:40.903Z"}
+--- 2026-09-07T01:05:12Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:05:10.983Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:05:10.983Z"}
+--- 2026-09-07T01:05:43Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:05:41.057Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:05:41.057Z"}
+--- 2026-09-07T01:06:13Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:06:11.150Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:06:11.150Z"}
+--- 2026-09-07T01:06:43Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:06:41.300Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:06:41.300Z"}
+--- 2026-09-07T01:07:13Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:07:11.427Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:07:11.427Z"}
+--- 2026-09-07T01:07:43Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:07:41.546Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:07:41.546Z"}
+--- 2026-09-07T01:08:13Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:08:11.688Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:08:11.688Z"}
+--- 2026-09-07T01:08:43Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:08:41.777Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:08:41.777Z"}
+--- 2026-09-07T01:09:13Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:09:11.887Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:09:11.887Z"}
+--- 2026-09-07T01:09:43Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:09:41.988Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:09:41.988Z"}
+--- 2026-09-07T01:10:14Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:10:12.067Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:10:12.067Z"}
+--- 2026-09-07T01:10:44Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:10:42.180Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:10:42.180Z"}
+--- 2026-09-07T01:11:14Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:11:12.305Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:11:12.305Z"}
+--- 2026-09-07T01:11:44Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:11:42.412Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:11:42.412Z"}
+--- 2026-09-07T01:12:14Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:12:12.514Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:12:12.514Z"}
+--- 2026-09-07T01:12:44Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:12:42.595Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:12:42.595Z"}
+--- 2026-09-07T01:13:14Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:13:12.671Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:13:12.671Z"}
+--- 2026-09-07T01:13:44Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:13:42.761Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:13:42.761Z"}
+--- 2026-09-07T01:14:14Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:14:12.845Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:14:12.845Z"}
+--- 2026-09-07T01:14:44Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:14:42.934Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:14:42.934Z"}
+--- 2026-09-07T01:15:14Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:15:13.018Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:15:13.018Z"}
+--- 2026-09-07T01:15:45Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:15:43.100Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:15:43.100Z"}
+--- 2026-09-07T01:16:15Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:16:13.173Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:16:13.173Z"}
+--- 2026-09-07T01:16:45Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:16:43.251Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:16:43.251Z"}
+--- 2026-09-07T01:17:15Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:17:13.342Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:17:13.342Z"}
+--- 2026-09-07T01:17:45Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:17:43.443Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:17:43.443Z"}
+--- 2026-09-07T01:18:15Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:18:13.523Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:18:13.523Z"}
+--- 2026-09-07T01:18:45Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:18:43.653Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:18:43.653Z"}
+--- 2026-09-07T01:19:15Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:19:13.757Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:19:13.757Z"}
+--- 2026-09-07T01:19:45Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:19:43.862Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:19:43.862Z"}
+--- 2026-09-07T01:20:15Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:20:13.945Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:20:13.945Z"}
+--- 2026-09-07T01:20:46Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:20:44.055Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:20:44.055Z"}
+--- 2026-09-07T01:21:16Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:21:14.162Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:21:14.162Z"}
+--- 2026-09-07T01:21:46Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:21:44.252Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:21:44.252Z"}
+--- 2026-09-07T01:22:16Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:22:14.366Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:22:14.366Z"}
+--- 2026-09-07T01:22:46Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:22:44.454Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:22:44.454Z"}
+--- 2026-09-07T01:23:16Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:23:14.600Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:23:14.600Z"}
+--- 2026-09-07T01:23:46Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:23:44.685Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:23:44.685Z"}
+--- 2026-09-07T01:24:16Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:24:14.761Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:24:14.761Z"}
+--- 2026-09-07T01:24:46Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:24:44.849Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:24:44.849Z"}
+--- 2026-09-07T01:25:16Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:25:14.936Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:25:14.936Z"}
+--- 2026-09-07T01:25:46Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:25:45.025Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:25:45.025Z"}
+--- 2026-09-07T01:26:17Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:26:15.174Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:26:15.174Z"}
+--- 2026-09-07T01:26:47Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:26:45.276Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:26:45.276Z"}
+--- 2026-09-07T01:27:17Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:27:15.382Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:27:15.382Z"}
+--- 2026-09-07T01:27:47Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:27:45.473Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:27:45.473Z"}
+--- 2026-09-07T01:28:17Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:28:15.577Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:28:15.577Z"}
+--- 2026-09-07T01:28:47Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:28:45.726Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:28:45.726Z"}
+--- 2026-09-07T01:29:17Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:29:15.831Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:29:15.831Z"}
+--- 2026-09-07T01:29:47Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:29:45.910Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:29:45.910Z"}
+--- 2026-09-07T01:30:17Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:30:15.991Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:30:15.991Z"}
+--- 2026-09-07T01:30:48Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:30:46.071Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:30:46.071Z"}
+--- 2026-09-07T01:31:18Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:31:16.171Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:31:16.171Z"}
+--- 2026-09-07T01:31:48Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:31:46.314Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:31:46.314Z"}
+--- 2026-09-07T01:32:18Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:32:16.455Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:32:16.455Z"}
+--- 2026-09-07T01:32:48Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:32:46.596Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:32:46.596Z"}
+--- 2026-09-07T01:33:18Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:33:16.710Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:33:16.710Z"}
+--- 2026-09-07T01:33:48Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:33:46.873Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:33:46.873Z"}
+--- 2026-09-07T01:34:18Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:34:16.986Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:34:16.986Z"}
+--- 2026-09-07T01:34:49Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:34:47.069Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:34:47.069Z"}
+--- 2026-09-07T01:35:19Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:35:17.175Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:35:17.175Z"}
+--- 2026-09-07T01:35:49Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:35:47.252Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:35:47.252Z"}
+--- 2026-09-07T01:36:19Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:36:17.347Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:36:17.347Z"}
+--- 2026-09-07T01:36:49Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:36:47.424Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:36:47.424Z"}
+--- 2026-09-07T01:37:19Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:37:17.549Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:37:17.549Z"}
+--- 2026-09-07T01:37:49Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:37:47.641Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:37:47.641Z"}
+--- 2026-09-07T01:38:19Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:38:17.739Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:38:17.739Z"}
+--- 2026-09-07T01:38:49Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:38:47.887Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:38:47.887Z"}
+--- 2026-09-07T01:39:19Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:39:17.973Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:39:17.973Z"}
+--- 2026-09-07T01:39:50Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:39:48.077Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:39:48.077Z"}
+--- 2026-09-07T01:40:20Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:40:18.202Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:40:18.202Z"}
+--- 2026-09-07T01:40:50Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:40:48.338Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:40:48.338Z"}
+--- 2026-09-07T01:41:20Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:41:18.425Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:41:18.425Z"}
+--- 2026-09-07T01:41:50Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:41:48.502Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:41:48.502Z"}
+--- 2026-09-07T01:42:20Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:42:18.605Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:42:18.605Z"}
+--- 2026-09-07T01:42:50Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:42:48.761Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:42:48.761Z"}
+--- 2026-09-07T01:43:20Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:43:18.920Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:43:18.920Z"}
+--- 2026-09-07T01:43:51Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:43:49.059Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:43:49.059Z"}
+--- 2026-09-07T01:44:21Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T01:44:19.189Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T01:44:19.189Z"}

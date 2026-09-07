@@ -1,0 +1,38 @@
+=== part F idle hour, 3600s, 2026-09-07T00:44:38Z
+# store census (before)
+# store: /home/ryan/.local/share/hexapod/hexapod.db
+
+| table | rows | max id |
+|---|---|---|
+| ledger | 7153 | 7153 |
+| turns | 1590 | 1590 |
+| runs | 2371 | 2371 |
+| tool_calls | 49 | 49 |
+| state | 45 | 45 |
+| entities | 4 | 4 |
+
+| ledger source | rows, all time |
+|---|---|
+| `model_gateway` | 3542 |
+| `gateway` | 3384 |
+| `integration` | 75 |
+| `scheduler` | 54 |
+| `appraiser` | 41 |
+| `route` | 35 |
+| `memory` | 15 |
+| `mood` | 4 |
+| `console` | 2 |
+| `soma` | 1 |
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:44:36.953Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:44:36.953Z"}
+# part F idle hour, started 2026-09-07T00:44:39Z, each stopped by the PID here
+presence_keepalive.sh  pid 1508335   (30 s)
+gpu_sample.sh          pid 1508336        (1 Hz)
+metrics_sample.sh      pid 1508337    (1 Hz)
+health_sample.sh       pid 1508338     (30 s)
+idle hour started 2026-09-07T00:44:39Z; nothing is fed to the robot from here
+stopped pid 1508335 (presence.pid.txt)
+stopped pid 1508336 (gpu.pid.txt)
+stopped pid 1508337 (metrics.pid.txt)
+stopped pid 1508338 (health.pid.txt)
+cleared state.room_now as writer 'bench.14.partD.presence': {}
+=== part F idle hour done, 2026-09-07T01:44:39Z -> /home/ryan/Repos/Hexapod/bench/14/partF/hour

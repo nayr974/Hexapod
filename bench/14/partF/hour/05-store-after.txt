@@ -1,0 +1,42 @@
+# store census (after)
+# store: /home/ryan/.local/share/hexapod/hexapod.db
+# window: 2026-09-07T00:44:39Z .. 2026-09-07T01:44:39Z
+
+| table | rows | max id |
+|---|---|---|
+| ledger | 7698 | 7698 |
+| turns | 1657 | 1657 |
+| runs | 2465 | 2465 |
+| tool_calls | 50 | 50 |
+| state | 46 | 46 |
+| entities | 4 | 4 |
+
+| ledger source | rows, all time |
+|---|---|
+| `model_gateway` | 3754 |
+| `gateway` | 3612 |
+| `scheduler` | 96 |
+| `integration` | 76 |
+| `appraiser` | 72 |
+| `route` | 61 |
+| `memory` | 16 |
+| `mood` | 8 |
+| `console` | 2 |
+| `soma` | 1 |
+
+| ledger source | rows in the window | rows/hour |
+|---|---|---|
+| `gateway` | 228 | 228.0 |
+| `model_gateway` | 212 | 212.0 |
+| `scheduler` | 42 | 42.0 |
+| `appraiser` | 31 | 31.0 |
+| `route` | 26 | 26.0 |
+| `mood` | 4 | 4.0 |
+| `integration` | 1 | 1.0 |
+| `memory` | 1 | 1.0 |
+| **all** | **545** | **545.0** |
+
+- `turns` rows in the window: **67**
+- `runs` rows in the window: **94**
+- `tool_calls` rows in the window: **1**
+- window length: 3600 s (1.000 h)
