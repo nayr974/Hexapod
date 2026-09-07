@@ -1,0 +1,67 @@
+# incident: robot not responding; app restart through the daemon's routes  2026-09-07T21:18:24Z
+$ daemon app routes:
+['/cache/reset-apps', '/api/apps/list-available/{source_kind}', '/api/apps/list-available', '/api/apps/install', '/api/apps/remove/{app_name}', '/api/apps/job-status/{job_id}', '/api/apps/start-app/{app_name}', '/api/apps/start-app/{app_name}/no-evict', '/api/apps/restart-current-app', '/api/apps/stop-current-app', '/api/apps/current-app-status', '/api/apps/startup-app', '/api/apps/install-private-space', '/api/apps/check-updates', '/api/apps/update/{app_name}']
+$ camera before: 503 38B
+$ POST stop-app then start-app  21:18:24Z
+{"detail":"Not Found"}
+{"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"running","error":null}
+{"detail":"An app is already running"}
+app state=running after 1x2s 21:18:27Z
+$ camera after: 503 38B  21:19:12Z
+$ brain sockets: 2
+103233:2026-09-07 21:04:15,278 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=
+103285:2026-09-07 21:05:03,856 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=
+103364:2026-09-07 21:06:23,434 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=True, vad=
+$ Pi app log after the restart (masked):
+2026-09-07T22:18:46+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 22:18:46.920 [INFO] rrrobot.audio_subprocess [audio]: mic-muted: speech onset ig
+2026-09-07T22:18:46+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 22:18:46.921 [INFO] rrrobot.audio_subprocess [audio]: transcription gated: no fa
+2026-09-07T22:18:47+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 22:18:47.706 [INFO] rrrobot.camera_worker: camera-tick: 125 ticks / 5.0s = 24.9 
+2026-09-07T22:18:48+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 22:18:48.329 [INFO] rrrobot.audio_subprocess [audio]: mic-muted: speech onset ig
+2026-09-07T22:18:48+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 22:18:48.329 [INFO] rrrobot.audio_subprocess [audio]: transcription gated: no fa
+2026-09-07T22:18:49+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 22:18:49.286 [INFO] rrrobot.audio_subprocess [audio]: mic-muted: speech onset ig
+2026-09-07T22:18:49+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 22:18:49.286 [INFO] rrrobot.audio_subprocess [audio]: transcription gated: no fa
+2026-09-07T22:18:52+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 22:18:52.741 [INFO] rrrobot.camera_worker: camera-tick: 125 ticks / 5.0s = 24.8 
+2026-09-07T22:18:57+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 22:18:57.745 [INFO] rrrobot.camera_worker: camera-tick: 124 ticks / 5.0s = 24.8 
+2026-09-07T22:19:02+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 22:19:02.753 [INFO] rrrobot.camera_worker: camera-tick: 124 ticks / 5.0s = 24.8 
+2026-09-07T22:19:05+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 22:19:05.547 [INFO] rrrobot.audio_subprocess [audio]: mic-muted: speech onset ig
+2026-09-07T22:19:05+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 22:19:05.548 [INFO] rrrobot.audio_subprocess [audio]: transcription gated: no fa
+2026-09-07T22:19:07+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 22:19:07.790 [INFO] rrrobot.camera_worker: camera-tick: 125 ticks / 5.0s = 24.8 
+2026-09-07T22:19:09+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 22:19:09.259 [INFO] rrrobot.audio_subprocess [audio]: mic-muted: speech onset ig
+2026-09-07T22:19:09+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 22:19:09.260 [INFO] rrrobot.audio_subprocess [audio]: transcription gated: no fa
+2026-09-07T22:19:12+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 22:19:12.809 [INFO] rrrobot.camera_worker: camera-tick: 124 ticks / 5.0s = 24.7 
+
+$ the daemon has no stop route and start-app refuses while running; the routine restart is the deploy's own: make robot-deploy ROBOT_FLAGS=--yes (same wheel, same env, daemon restart, start-app)  21:19:41Z
+==> Pull complete. `make robot-deploy` will now run.
+==> Starting rrrobot (the daemon restart took it down)
+  poll  GET http://10.0.0.43:8000/api/daemon/status  (every 1 s, up to 60 s)
+        daemon API answered after 14 polls (13.4 s)
+  $     POST http://10.0.0.43:8000/api/apps/start-app/rrrobot
+        HTTP 200  {"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"starting","error":null}
+           0.0 s  state=running
+        app 'rrrobot' is running after 0.0 s (1 poll)
+Done. rrrobot is running on the new wheel and the merged .env.
+deploy finished 21:20:17Z
+$ camera after the app restart: 200 168747B  21:21:32Z
+$ brain sockets: 2
+103849:INFO:     192.168.88.2:51704 - "WebSocket /robot" [accepted]
+103851:2026-09-07 21:20:24,520 INFO    brain.body.server: robot robot-f7a434cb connected to session reachy
+103865:2026-09-07 21:20:46,896 INFO    brain.gateway_voice.server: voice: socket open on session reachy (drive=False, speak=True, driven_ok=
+$ Pi app log since the restart (masked):
+2026-09-07T22:20:58+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:20:58.208 [INFO] rrrobot.wide_face_client: wide-face service recovered after 
+2026-09-07T22:20:59+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:20:59.502 [INFO] rrrobot.camera_worker: camera-tick: 119 ticks / 5.0s = 23.6 
+2026-09-07T22:21:04+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:21:04.312 [INFO] rrrobot.camera_pipeline: lores_sink: 136 frames / 10.1s = 13
+2026-09-07T22:21:04+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:21:04.454 [INFO] rrrobot.camera_pipeline: jpeg_sink: 85 frames / 10.1s = 8.4 
+2026-09-07T22:21:04+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:21:04.509 [INFO] rrrobot.camera_worker: camera-tick: 122 ticks / 5.0s = 24.4 
+2026-09-07T22:21:05+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:21:05.116 [INFO] rrrobot.camera_pipeline: hd_sink: 190 frames / 10.0s = 19.0 
+2026-09-07T22:21:09+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:21:09.521 [INFO] rrrobot.camera_worker: camera-tick: 123 ticks / 5.0s = 24.5 
+2026-09-07T22:21:11+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:21:11.607 [INFO] rrrobot.wide_attention: wide-attention: attending eb6ae7 (la
+2026-09-07T22:21:14+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:21:14.319 [INFO] rrrobot.camera_pipeline: lores_sink: 141 frames / 10.0s = 14
+2026-09-07T22:21:14+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:21:14.466 [INFO] rrrobot.camera_pipeline: jpeg_sink: 88 frames / 10.0s = 8.8 
+2026-09-07T22:21:14+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:21:14.566 [INFO] rrrobot.camera_worker: camera-tick: 124 ticks / 5.0s = 24.6 
+2026-09-07T22:21:15+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:21:15.168 [INFO] rrrobot.camera_pipeline: hd_sink: 194 frames / 10.1s = 19.3 
+2026-09-07T22:21:19+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:21:19.590 [INFO] rrrobot.camera_worker: camera-tick: 123 ticks / 5.0s = 24.5 
+2026-09-07T22:21:24+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:21:24.346 [INFO] rrrobot.camera_pipeline: lores_sink: 154 frames / 10.0s = 15
+2026-09-07T22:21:24+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:21:24.536 [INFO] rrrobot.camera_pipeline: jpeg_sink: 82 frames / 10.1s = 8.1 
+2026-09-07T22:21:24+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:21:24.594 [INFO] rrrobot.camera_worker: camera-tick: 122 ticks / 5.0s = 24.4 
+2026-09-07T22:21:25+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:21:25.241 [INFO] rrrobot.camera_pipeline: hd_sink: 255 frames / 10.1s = 25.3 
+2026-09-07T22:21:29+01:00 reachy-mini daemon_launcher.sh[803310]: reachy_mini.apps.manager.runner - WARNING - 22:21:29.615 [INFO] rrrobot.camera_worker: camera-tick: 123 ticks / 5.0s = 24.5 

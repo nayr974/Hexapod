@@ -1738,6 +1738,51 @@ Nothing in this half restarted an engine, touched `gx10-2`, or moved the robot;
 the one spoken reply was play-only with the robot silent, and the ten harness
 utterances ran with `speak=False`.
 
+## Incident addendum: the robot went silent (2026-09-07T21:07–21:21Z)
+
+Ryan reported the robot not responding at ~21:14Z. Checked in the planning
+session's order, each step read-only until the fix (`bench/21/partB/90-incident-camera-black.txt`):
+
+1. **Brain and sockets: healthy.** `/health` ok on loopback and 192.168.88.1
+   (MainPID 3639241 since 20:45:49Z, NRestarts 0); both robot sockets
+   established from 192.168.88.2 since 20:45:52Z; no error lines.
+2. **Engines: healthy.** STT session 1 open on 10.0.0.46:18801 since 20:45:51Z
+   with no drop; the brain transcribed every utterance in its own log
+   ("turn ended … 'Are you there?'" at 21:14:14Z); Tier B, TTS and Tier A calls
+   succeeding; Ryan's turns produced 18 runs until 21:06:34Z, then none —
+   turn_marks rows at 21:07:08, 21:07:11, 21:13:54, 21:14:14 and 21:14:40Z with
+   no run behind them, i.e. the Pi never sent `chat.send` over /robot.
+3. **The Pi's app log (journalctl -u reachy-mini-daemon, BST):** since 11:26
+   local, 5,556 lines of "transcription gated: no face detected", and for
+   every utterance "mic-muted: dropping transcript '…'" / "speech onset
+   ignored". The app's `TRANSCRIBE_REQUIRE_FACE` gate mutes the mic when no
+   face has been seen, so the transcripts the brain produced were dropped on
+   the Pi before submission. Why no face: the camera pipeline had stopped
+   producing frames — `GET :8765/camera/latest.jpg` returned 503 over the link
+   (the same camera served 240 KB frames at 30 ms this afternoon) while the
+   camera worker still ticked at 24.8 Hz with `cacheread avg=0`; the daemon
+   kept reporting the app `running`.
+4. **Tier A: healthy** (turn rows and warm calls through 21:06Z).
+
+**Fix (21:18–21:21Z).** The daemon exposes no stop-app route and start-app
+refuses while an app runs ("An app is already running"), so the restart went
+through the deploy's own routine path: `make robot-deploy ROBOT_FLAGS=--yes`
+(same wheel, same merged .env, daemon restart over SSH, start-app), finished
+21:20:17Z. After it: `camera/latest.jpg` 200 with 168,747 B at 21:21:32Z; the
+app's log shows lores 14 fps / jpeg 8.4 / hd 19–25 fps, "wide-face service
+recovered", the tracker attending a face at 22:21:11 local, and no gating or
+mute lines since; the brain's /robot socket back at 21:20:24Z and the voice
+socket at 21:20:46Z. No engine on gx10-2 was touched; the face gate was not
+overridden.
+
+**For Phase 5 (recorded as the planning session asked):** a black camera on
+the Pi silences the robot entirely, because the body app's transcript gate
+needs a face — a body-app dependency Phase 5 should remove. The camera
+pipeline died silently this morning while the app and the daemon reported
+running; the robot's own digest for 2026-09-06 ("I explained my camera has
+been black") noticed it before anyone did. Also: this incident's load on the
+box was one agent reading logs; no build or test ran during Ryan's session.
+
 ## Acceptance
 
 Item by item, as they stand at the pause (2026-09-07T16:15Z). Part C is the one
