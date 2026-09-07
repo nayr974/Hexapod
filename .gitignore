@@ -33,3 +33,6 @@ deploy/brain.env
 
 # task 07/09: derived runtime speaker cache, regenerated from deploy/tts-qwen3-vc/voice.wav on first TTS start
 deploy/tts-qwen3-vc/speakers/*.pt
+
+# Task 17: the reverse-transfer server's live pid, a runtime artefact.
+bench/17/reverse-transfer.pid

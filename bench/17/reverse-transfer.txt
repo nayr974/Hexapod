@@ -1,0 +1,40 @@
+# Task 17 A.2 reverse direction: a 10 MB object served from gx10-2
+# host: gx10-2  2026-09-07T03:52:43-07:00
+# Requested by the planning session for task 19 window 2. Part A.2 could not
+# measure gx10-2 -> gx10-1 because gx10-1's console mount is GET-only and stops
+# reading a POST body at 64 KiB; the clean form is gx10-1 pulling from here.
+
+$ head -c 10485760 /dev/urandom > /home/ryan/build/xfer-serve/xfer-10mb.bin
+size:   10485760 bytes
+$ sha256sum /home/ryan/build/xfer-serve/xfer-10mb.bin
+80c132e8a6f826cc7c471956ab601c32192a200421036cdfe368c772fd8087e2  /home/ryan/build/xfer-serve/xfer-10mb.bin
+
+# served read-only (http.server answers GET and HEAD only) from a directory
+# that holds NOTHING ELSE, bound to the LAN address only -- never 0.0.0.0:
+$ python3 -m http.server 8099 --bind 10.0.0.46 --directory /home/ryan/build/xfer-serve
+# contents of the served directory:
+total 10248
+drwxrwxr-x 2 ryan ryan     4096 Sep  7 03:52 .
+drwxrwxr-x 7 ryan ryan     4096 Sep  7 03:52 ..
+-rw-rw-r-- 1 ryan ryan 10485760 Sep  7 03:52 xfer-10mb.bin
+
+# --- verification, from gx10-2 against gx10-2 ---
+$ curl -sS -o /dev/null -w ... http://10.0.0.46:8099/xfer-10mb.bin
+http 200  10485760 bytes  0.010640s  985503759 B/s
+round-trip sha256: 80c132e8a6f826cc7c471956ab601c32192a200421036cdfe368c772fd8087e2
+matches source:    yes
+PUT refused (read-only):  501
+listening only on the LAN address:
+LISTEN 0      5                                     10.0.0.46:8099       0.0.0.0:*    users:(("python3",pid=239975,fd=3))        
+loopback refused: curl: (7) Failed to connect to 127.0.0.1 port 8099 after 0 ms: Couldn't connect to server
+000connection refused
+
+# stop after window 2 (13:20Z) with: kill $(cat bench/17/reverse-transfer.pid)
+# by PID only, never by pattern (CLAUDE.md)
+
+# --- on the pid file ---
+# bench/17/reverse-transfer.pid exists on the box as the planning session asked
+# and holds this run's pid (239975 at the time of writing). It is NOT committed:
+# a pid is a runtime artefact of one process on one boot, meaningless to any
+# other reader and stale the moment the server stops. It is in .gitignore for
+# that reason. The pid is recorded here too, in the one place it has context.
