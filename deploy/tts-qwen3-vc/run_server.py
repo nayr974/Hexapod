@@ -19,6 +19,7 @@ import logging
 import sys
 import os
 import json
+import secrets
 import threading
 from contextlib import asynccontextmanager
 
@@ -101,6 +102,46 @@ async def lifespan(app: FastAPI):
 
 # Attach lifespan to the existing FastAPI app
 openai_server.app.router.lifespan_context = lifespan
+
+
+# ---------------------------------------------------------------- the key
+#
+# Task 22 Part A.3. gx10-2 is the robot's speech path since task 19, and this
+# engine synthesises in Ryan's cloned voice on a LAN address that anything on
+# the home Wi-Fi can reach. The upstream package has no auth of its own, but
+# this wrapper already holds `openai_server.app` before `main()` runs it, so
+# the check goes here and no proxy is needed -- which matters, because a proxy
+# would add a hop to a path task 19 measured at 20 ms.
+#
+# The shape is deliberately vLLM's, so all three engines refuse alike:
+# `Authorization: Bearer <key>`, 401 with a JSON body, and everything outside
+# the guarded prefix left open. `/health` MUST stay open -- the STT unit's
+# ExecStartPre and gx10-1's readiness barriers both poll it without a key.
+#
+# TTS_API_KEY empty or unset means NO CHECK, so this file is inert until the
+# key is set. That is what makes it safe to land while the engine is serving
+# the robot: nothing changes until the unit is restarted with the key, and
+# that restart is scheduled by the planning session.
+
+_API_KEY = os.environ.get('TTS_API_KEY', '').strip()
+
+#: Paths that stay open. `/health` for the readiness barriers; the OPTIONS
+#: preflight is handled below rather than by prefix, as vLLM does it.
+_OPEN_PATHS = ('/health',)
+
+
+@openai_server.app.middleware('http')
+async def _require_bearer(request: Request, call_next):
+    if not _API_KEY:
+        return await call_next(request)
+    if request.method == 'OPTIONS' or request.url.path in _OPEN_PATHS:
+        return await call_next(request)
+    header = request.headers.get('authorization', '')
+    scheme, _, param = header.partition(' ')
+    if scheme.lower() != 'bearer' or not secrets.compare_digest(param, _API_KEY):
+        return JSONResponse({'error': 'Unauthorized'}, status_code=401)
+    return await call_next(request)
+
 
 # Load generated voices
 try:

@@ -25,19 +25,60 @@ since the 2026-09-06 23:30 boot, after holding `10.0.0.45` earlier the same day.
 See task 17 Part A, difference 3. The engines are bound to the LAN address and
 **never to `0.0.0.0`**, per the brief.
 
-## Network exposure — read this before starting anything
+## Network exposure, and the keys — task 22
 
-**None of the three engines authenticates.** Binding them to `10.0.0.46` puts
-an unauthenticated STT WebSocket, an unauthenticated TTS synthesis endpoint and
-an unauthenticated OpenAI-compatible LLM on Ryan's home LAN, reachable by
-anything on `10.0.0.0/24` — including the Wi-Fi, which is where this address
-lives today. That is a deliberate, recorded choice for an experiment on a home
-network (task 17 brief, Part C.1), not a design for anything exposed further.
+**Since task 19 this box is the robot's speech path.** `gx10-1`'s brain uses
+these three engines for every turn, so the exposure below is not an experiment's
+risk any more, it is the robot's.
 
-Concretely, on `10.0.0.46`: **`:18801`** STT (HTTP + WebSocket `/v1/realtime`),
-**`:8013`** TTS, **`:8004`** Tier B (OpenAI-compatible; will answer any prompt
-from any host on the LAN). Do not port-forward any of them, and do not put this
-box on an untrusted network while the units are enabled.
+Bound on `10.0.0.46` (never `0.0.0.0`), each engine now takes a key:
+
+| Port | Engine | Key comes from | Guarded | Left open |
+|---|---|---|---|---|
+| `8004` | Tier B (vLLM) | `VLLM_API_KEY` in the key file | `/v1`, `/v2`, `/inference`, `/cohere` | `/health`, `/metrics`, `OPTIONS` |
+| `8013` | TTS (our wrapper) | `TTS_API_KEY`, passed into the container | everything else | `/health`, `OPTIONS` |
+| `18801` | STT (NeMo-Speech.cpp) | `$STT_API_KEY_ARG` (`--api-key <key>`) | `/v1/*`, including `/v1/realtime` | `/health`, readiness, version, playground |
+
+All three refuse with **401**. `/health` is open on all three deliberately:
+task 19's readiness barriers and the units' own `ExecStartPre` gates poll it
+without a key, and they must keep working.
+
+### Where the keys live, and why the units still start without them
+
+`~/.config/hexapod/speech-box.env`, mode 600, outside this repository and
+gitignored by name as well. Each unit reads it with `EnvironmentFile=-` — the
+leading `-` makes it optional, so a box without the file starts **keyless**
+rather than failing, which is what keeps a fresh box bootable.
+
+Two of the three needed care to make "no key file" mean "no key" rather than
+"broken command line":
+
+- **Tier B has no `--api-key` flag in the unit at all.** vLLM reads
+  `VLLM_API_KEY` from the environment and filters an empty one out
+  (`api_server.py:285`), so both states are handled with no conditional. A
+  literal `--api-key ${VAR}` would have left a flag with no value and vLLM would
+  have eaten the next argument as its key.
+- **STT carries the whole flag in one variable**, `$STT_API_KEY_ARG`, unquoted.
+  NeMo-Speech.cpp has no environment variable for its key, only the flag.
+  systemd splits an unquoted `$VAR` on whitespace and yields **zero** arguments
+  when it is empty — verified with `systemd-run`, not assumed: key present gives
+  `argc=2`, empty and unset both give `argc=0`. `box.env` defines it empty; the
+  key file overrides it.
+
+### One caution on the STT key
+
+The brain sends it **both** as `Authorization: Bearer` and as `?api_key=` on the
+WebSocket URL, because the engine's own playground uses the query parameter on
+the socket and the docs do not say whether the upgrade honours the header. A
+query parameter would appear in an access log if anyone adds `--access-log` to
+the STT unit. It is not set today, and it should not be set while the key rides
+in the URL.
+
+### What is still not protected
+
+No TLS. The keys cross the LAN in the clear, so anyone who can already watch the
+Wi-Fi can lift them. That is Phase 5's problem and is deliberately out of task
+22's scope: the LAN is Ryan's, and the head link is a cable.
 
 ## What changed, per unit
 

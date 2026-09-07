@@ -75,6 +75,9 @@ class VoiceConfig:
     stt_language: str = ""
     stt_punctuation: bool = True
     stt_connect_timeout: float = 5.0
+    #: Task 22. The STT engine's key. Empty means send nothing, so the local
+    #: arm and any keyless engine keep working exactly as before.
+    stt_key: str = ""
 
     # -- VAD ---------------------------------------------------------------
     vad_model: str = vad.DEFAULT_MODEL_PATH
@@ -100,6 +103,8 @@ class VoiceConfig:
     tts_later_cut_chars: int = tts.LATER_CUT_MAX_CHARS
     #: Task 10 Part C.2: the first cut's word floor (`tts.FIRST_CUT_MIN_WORDS`).
     tts_first_min_words: int = tts.FIRST_CUT_MIN_WORDS
+    #: Task 22. The TTS engine's key. Empty means send no header.
+    tts_key: str = ""
 
     @classmethod
     def from_env(cls, env: dict[str, str]) -> VoiceConfig:
@@ -118,6 +123,7 @@ class VoiceConfig:
             stt_language=get("BRAIN_VOICE_STT_LANGUAGE", ""),
             stt_punctuation=_flag(get("BRAIN_VOICE_STT_PUNCTUATION"), True),
             stt_connect_timeout=float(get("BRAIN_VOICE_STT_CONNECT_TIMEOUT_S", "5.0")),
+            stt_key=get("BRAIN_VOICE_STT_KEY", ""),
             vad_model=get("BRAIN_VOICE_VAD_MODEL", vad.DEFAULT_MODEL_PATH),
             vad_threshold=float(get("BRAIN_VOICE_VAD_THRESHOLD", turn_end.VAD_THRESHOLD)),
             vad_strong_threshold=float(
@@ -140,6 +146,7 @@ class VoiceConfig:
             tts_url=get("BRAIN_VOICE_TTS_URL", "http://127.0.0.1:8013"),
             tts_voice=get("BRAIN_VOICE_TTS_VOICE", "ref_voice"),
             tts_model=get("BRAIN_VOICE_TTS_MODEL", "tts-1"),
+            tts_key=get("BRAIN_VOICE_TTS_KEY", ""),
             tts_sample_rate=int(get("BRAIN_VOICE_TTS_SAMPLE_RATE", tts.TTS_SAMPLE_RATE)),
             tts_first_cut_chars=int(
                 get("BRAIN_VOICE_TTS_FIRST_CUT_CHARS", tts.FIRST_CUT_MAX_CHARS)

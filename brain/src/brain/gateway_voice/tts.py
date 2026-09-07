@@ -657,8 +657,12 @@ class Qwen3TtsEngine:
         sample_rate: int = TTS_SAMPLE_RATE,
         timeout: float = 300.0,
         connect_timeout: float = 5.0,
+        api_key: str = "",
     ) -> None:
         self.url = url.rstrip("/")
+        #: Task 22. Empty means send no header at all, so a keyless engine --
+        #: the local arm, and this box until Part D's cutover -- is unchanged.
+        self.api_key = str(api_key or "")
         self.voice = voice
         self.model = model
         self._sample_rate = sample_rate
@@ -674,10 +678,23 @@ class Qwen3TtsEngine:
         if self._client is None:
             import httpx
 
+            # Task 22: the key rides on the client, so every route this engine
+            # calls carries it -- including `/health`, which the wrapper leaves
+            # open anyway. One place to set it beats one per call site.
             self._client = httpx.AsyncClient(
-                timeout=httpx.Timeout(self.timeout, connect=self.connect_timeout)
+                timeout=httpx.Timeout(self.timeout, connect=self.connect_timeout),
+                headers=self.auth_headers(),
             )
         return self._client
+
+    def auth_headers(self) -> dict[str, str]:
+        """`Authorization: Bearer <key>`, or nothing when there is no key.
+
+        The form task 22 Part A found in the TTS wrapper's own `_require_bearer`
+        and in vLLM's `AuthenticationMiddleware` -- all three engines refuse
+        alike, so one shape serves all of them.
+        """
+        return {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
 
     def body(self, text: str, instruct: str | None) -> dict[str, Any]:
         body: dict[str, Any] = {

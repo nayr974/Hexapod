@@ -204,6 +204,7 @@ Requires=tier-b-vllm.service
 [Service]
 Type=simple
 EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env
+EnvironmentFile=-/home/ryan/.config/hexapod/speech-box.env
 
 # For a SYSTEM unit, uncomment these two. For a user unit, leave them out.
 #User=ryan
@@ -359,6 +360,7 @@ ExecStart=/usr/bin/sg docker -c "/usr/bin/docker run --rm --name qwen3-tts-vc \
     -p 127.0.0.1:8013:8000 \
     -p ${HEXAPOD_BIND_ADDR}:8013:8000 \
     -e HOME=/tmp \
+    -e TTS_API_KEY=${TTS_API_KEY} \
     -e HF_HUB_OFFLINE=1 \
     -e TRANSFORMERS_OFFLINE=1 \
     -v /home/ryan/.cache/huggingface:/hf:ro \

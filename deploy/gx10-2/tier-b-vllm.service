@@ -115,6 +115,18 @@ WorkingDirectory=/home/ryan
 # being contacted at all. Drop it for the first run on a machine with an empty
 # cache.
 EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env
+# Task 22: the engine keys. `-` means the unit still starts if the file is
+# absent, which keeps a fresh box bootable; the engine is then keyless,
+# exactly as it is today.
+#
+# NO --api-key FLAG HERE ON PURPOSE. vLLM reads VLLM_API_KEY from the
+# environment (api_server.py:285), and its own filter drops an empty one:
+#   [key for key in (args.api_key or [envs.VLLM_API_KEY]) if key]
+# so "key file present" and "key file absent" both do the right thing with
+# no conditional in the command line. A literal `--api-key ${VAR}` would
+# expand to a flag with NO VALUE when the file is missing, and vLLM would
+# then eat the next argument as its key.
+EnvironmentFile=-/home/ryan/.config/hexapod/speech-box.env
 Environment=HF_HUB_OFFLINE=1
 Environment=HF_HOME=/home/ryan/.cache/huggingface
 # ninja and nvcc are resolved by bare name by FlashInfer's JIT. This checkpoint

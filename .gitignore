@@ -41,3 +41,9 @@ bench/17/reverse-transfer.pid
 # file under a 1 Hz writer makes the tree permanently dirty and breaks every
 # rebase; each window is committed once, after it closes.
 bench/17/task19-windows/*/.offsets
+
+# Task 22: the speech engines' keys. The real file lives at
+# ~/.config/hexapod/speech-box.env, outside this tree; this pattern makes a
+# stray copy inside it uncommittable too.
+speech-box.env
+**/speech-box.env

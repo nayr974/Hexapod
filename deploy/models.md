@@ -225,7 +225,7 @@ the clip it clones from.
 |---|---|---|---|
 | `deploy/tts-qwen3-vc/voice.wav` | 24 kHz mono 16-bit PCM, 9.68 s, 464,684 B | `3833d22d5f5ca8f6ad76bb467a94ebe42ece341973a0eba47a1f5a3b964c04ab` | byte-identical copy of `bench/05/ref/voice.wav`; hash matches `bench/05/ref/PROVENANCE.md`, verified on copy |
 | `deploy/tts-qwen3-vc/voices.json` | the whole clone configuration: `chunk_size: 8` (set by the planning session from the task 06 chunk addendum, see the note below), `seed: 1234`, sampling keys deliberately absent | `2f7e1aab547c9583686dfe6eac6ad7487d7ea4afda29fafa3172755dc0cadbef` (computed in task 07; 349 B) | `bench/06/engines/qwen3_tts_fq2/config/voices.json` plus the `seed` key; `ref_text` is byte-identical to `bench/05/ref/voice.txt` (142 B) |
-| `deploy/tts-qwen3-vc/run_server.py` | the packaging repo's own launcher, verbatim; **not baked into the image**, the image expects it on `/config` | `16a6c710481ab1bd4daefe2f194fcaee0ee839b72ea6740fed98e87f2c497610` | identical to the copies task 05 and task 06 ran, verified on copy |
+| `deploy/tts-qwen3-vc/run_server.py` | the packaging repo's own launcher **plus task 22's bearer check** (no longer verbatim: `_require_bearer`, gated on `TTS_API_KEY`, inert while that is unset); **not baked into the image**, the image expects it on `/config` | `1c9c602c35c77c745766683ab4e628d66d74f6c5735f08d229cb97fdc53b8b63` | identical to the copies task 05 and task 06 ran, verified on copy |
 | `deploy/tts-qwen3-vc/speakers/` | where the server caches the computed speaker embedding (37,045 B in task 06) | written at runtime | `bench/06/engines/qwen3_tts_fq2/BUILD.md` §4 |
 
 `voice.wav` and `voice.txt` are Ryan's owner-provided reference, copied from
@@ -471,7 +471,7 @@ other unit has because every other engine runs out of a venv or a container.
       "include": ["voice.wav", "voices.json", "run_server.py"],
       "recorded_sha256": {
         "voice.wav": "3833d22d5f5ca8f6ad76bb467a94ebe42ece341973a0eba47a1f5a3b964c04ab",
-        "run_server.py": "16a6c710481ab1bd4daefe2f194fcaee0ee839b72ea6740fed98e87f2c497610",
+        "run_server.py": "1c9c602c35c77c745766683ab4e628d66d74f6c5735f08d229cb97fdc53b8b63",
         "voices.json": "2f7e1aab547c9583686dfe6eac6ad7487d7ea4afda29fafa3172755dc0cadbef"
       }
     },

@@ -1018,12 +1018,16 @@ class Brain:
             language=voice.stt_language,
             punctuation=voice.stt_punctuation,
             connect_timeout=voice.stt_connect_timeout,
+            # Task 22: empty until the key is in brain.env, so this changes
+            # nothing until gx10-2's engines are restarted with theirs.
+            api_key=voice.stt_key,
         )
         self.tts = Qwen3TtsEngine(
             url=voice.tts_url,
             voice=voice.tts_voice,
             model=voice.tts_model,
             sample_rate=voice.tts_sample_rate,
+            api_key=voice.tts_key,
         )
         mount_voice(
             self.app,

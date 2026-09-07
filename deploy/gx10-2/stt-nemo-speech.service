@@ -290,6 +290,13 @@ Wants=network.target
 [Service]
 Type=simple
 EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env
+# Task 22. NeMo-Speech.cpp takes --api-key and has NO environment variable
+# for it, so the whole FLAG is carried in one variable rather than the key
+# alone: `$STT_API_KEY_ARG` unquoted, which systemd splits on whitespace and
+# which yields ZERO arguments when empty. box.env defines it empty; the key
+# file below overrides it. `${STT_API_KEY}` alone would leave a bare
+# `--api-key` with no value on a box with no key file.
+EnvironmentFile=-/home/ryan/.config/hexapod/speech-box.env
 
 # For a SYSTEM unit, uncomment these two. For a user unit, leave them out.
 #User=ryan
@@ -379,6 +386,7 @@ ExecStartPre=-/usr/bin/python3 /home/ryan/repos/Hexapod/deploy/drop-pagecache.py
 # ================================================================
 ExecStart=/home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech serve \
     --host ${HEXAPOD_BIND_ADDR} \
+    $STT_API_KEY_ARG \
     --port 18801 \
     --no-ui \
     --asr-model /home/ryan/build/nemo-speech/models/nvidia/nemotron-speech-streaming-en-0.6b/ebe59e5a817142986528bbbee5dba8db7b38ed50/nemotron-speech-streaming-en-0.6b.q8_0.gguf \

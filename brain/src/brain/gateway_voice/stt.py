@@ -230,8 +230,12 @@ class NemoSpeechWsEngine:
         language: str = "",
         connect_timeout: float = 5.0,
         commit_timeout: float = 15.0,
+        api_key: str = "",
     ) -> None:
         self.url = url
+        #: Task 22. Empty means send nothing, so a keyless engine -- the local
+        #: arm, and this box until Part D's cutover -- keeps working unchanged.
+        self.api_key = str(api_key or "")
         self.sample_rate = sample_rate
         self.punctuation = punctuation
         self.language = language
@@ -257,12 +261,43 @@ class NemoSpeechWsEngine:
             session["language"] = self.language
         return {"type": "session.update", "session": session}
 
+    def authorized(self) -> tuple[str, dict[str, str]]:
+        """The URL and headers this session opens with (task 22 Part B).
+
+        BOTH forms of the key, and the reason is in Part A. NeMo-Speech.cpp's
+        help says `--api-key` means "Require Authorization: Bearer KEY", and its
+        `docs/api.md` says "send `Authorization: Bearer <key>` to `/v1` routes
+        (WebSocket clients may use `?api_key=<key>`)". Its own browser
+        playground uses the QUERY PARAMETER on the websocket and the HEADER on
+        HTTP -- a browser cannot set a header on a websocket, so the query
+        parameter is the form the server certainly accepts on the upgrade, and
+        whether the header is also honoured there is not stated anywhere.
+
+        Sending one and guessing wrong fails the cutover on the robot's live
+        speech path. Sending both cannot, costs one query parameter, and is
+        the same secret over the same connection either way.
+
+        The caution, recorded in `deploy/gx10-2/README.md`: the query parameter
+        would reach an access log if anyone adds `--access-log` to the STT unit.
+        It is not set today.
+        """
+        if not self.api_key:
+            return self.url, {}
+        from urllib.parse import quote
+
+        joiner = "&" if "?" in self.url else "?"
+        url = f"{self.url}{joiner}api_key={quote(self.api_key, safe='')}"
+        return url, {"Authorization": f"Bearer {self.api_key}"}
+
     async def open(self) -> SttStream:
         import websockets
 
+        url, headers = self.authorized()
         try:
             ws = await asyncio.wait_for(
-                websockets.connect(self.url, max_size=None), timeout=self.connect_timeout
+                websockets.connect(self.url if not headers else url, max_size=None,
+                                   additional_headers=headers or None),
+                timeout=self.connect_timeout,
             )
         except Exception as exc:  # noqa: BLE001 - contract 3.1 wants one answer
             raise SttError(f"STT engine at {self.url} is not reachable: {exc}") from exc
