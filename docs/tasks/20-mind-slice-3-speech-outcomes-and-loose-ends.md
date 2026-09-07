@@ -80,7 +80,7 @@ that connects it belonged to another part. Connect them.
    `brain/src/brain/mind_loop/brief.py` (task 18 Part C.5's note).
 3. `route_effects.mark_moment` calls `mind.residents.admit_moment`, so the
    moment and curiosity writers exist once (task 18 C9).
-4. The curiosity engine: `mind-inner-voice.md` s11's rules for `add`,
+4. The curiosity engine: `mind-faculties.md` section 11's rules for `add`,
    `spike`, `progress`, `resolve`, the near-duplicate reinforce and the
    resolved-frivolous refractory, as `mind/src/mind/curiosity.py`
    registered in `ENGINE_MODULES`, with the decay commit task 18 built
