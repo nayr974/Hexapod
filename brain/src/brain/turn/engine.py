@@ -2600,6 +2600,10 @@ class RunEngine:
                 "role": "assistant",
                 "text": run.text,
                 "run_id": run.run_id,
+                # Task 20 Part B.5, migration 0010: on a delivering turn this
+                # names the proposal being spoken, which is what the writeback
+                # drain matches on. None on every ordinary turn.
+                "source_proposal_run": run.turn.source_proposal_run,
             },
             writer=self.writer,
         )

@@ -43,7 +43,6 @@ from .common import (
     epoch,
     local_date,
     local_hour,
-    nightly_stub,
     ramp,
     read_state,
     slug,
@@ -1274,6 +1273,9 @@ def history_row(state: Mapping[str, Any], now: float) -> dict[str, Any]:
     }
 
 
-def nightly(store: StoreLike, digest: Any) -> None:
-    """Task 15. Becoming's day-offset write (rule 23) runs in the nightly window."""
-    raise nightly_stub("mood", "the Becoming day offset (rule 23) and the daily digest")
+# Rule 23's day offset is NOT here, and mood has no nightly half. It runs as the
+# `mood_integrate` faculty (`becoming.nightly_mood`, ORDER 42), which asks the
+# model for the day's offsets and calls `mood.apply_day_offset` -- rule 23's own
+# source line names becoming as the caller. The daily digest is the
+# `daily_digest` faculty. The task 15 stub that stood here was removed in task 20
+# Part B.1 once both existed.

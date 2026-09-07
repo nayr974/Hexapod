@@ -27,8 +27,10 @@ State: `mind.rhythm_baseline` and `mind.rhythm_now`. The occurrence ledger is
 
 from __future__ import annotations
 
+import datetime as _dt
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import date as _date
 from typing import Any
 
 from .common import (
@@ -38,9 +40,9 @@ from .common import (
     as_float,
     as_int,
     clamp,
+    epoch,
     local_date,
     local_dt,
-    nightly_stub,
     read_state,
     write_state,
 )
@@ -581,6 +583,155 @@ def read_occurrences(store: StoreLike, limit: int = OCCURRENCE_DEDUPE) -> list[d
     return out
 
 
-def nightly(store: StoreLike, digest: Any) -> None:
-    """Task 15: rule 160's fold (catch-up capped at 3 days) and rule 159's mint."""
-    raise nightly_stub("rhythm", "the 04:45 fold (rule 160) and the curiosity mint (rule 159)")
+#: Rule 159's question text per kind. The four kinds are `compare`'s
+#: (`presence_unexpected`, `absence_unexpected`, `music_absent`,
+#: `music_unusual`); the wordings are new in task 20 Part B.1, because the port
+#: carried the kinds and the thresholds but not the prose. Each is a question
+#: the robot could actually pursue, which is what a curiosity is for.
+MINT_QUESTIONS = {
+    "presence_unexpected": "Someone is here at a time nobody usually is. What changed?",
+    "absence_unexpected": "Nobody is here at a time someone usually is. Where is everyone?",
+    "music_absent": "It is quiet at a time there is usually music. Why the change?",
+    "music_unusual": "There is music at a time there usually is not. What is the occasion?",
+}
+
+#: Rule 159's knob, off by default: "knob off by default (`rhythm_mint`)".
+MINT_KNOB = "rhythm_mint"
+
+#: s11 Triggers: "open-vocab ... `refractory_s` (default 3600)". A minted arm
+#: carries the default; nothing here narrows it.
+MINT_TRIGGER_REFRACTORY_S = 3600.0
+
+
+def _presence_samples(store: StoreLike, target_date: _date, tz: str) -> list[Sample]:
+    """The day's presence evidence, as `day_cells` wants it.
+
+    `vitals.py` records what this reads: the sampling clock "is the newest
+    `ledger` row with `source = "perception"`, which is what
+    `presence_samples.jsonl` became", and both are "absent until Phase 4". So on
+    a box with no perception writer this returns nothing and the fold is a
+    no-op, which is correct: a day with no evidence must not move a baseline.
+    """
+    try:
+        rows = store.query("ledger", where={"source": "perception"}, order="id desc", limit=4000)
+    except Exception:  # noqa: BLE001
+        return []
+    out: list[Sample] = []
+    for row in rows:
+        payload = row.get("json")
+        if not isinstance(payload, Mapping):
+            continue
+        when = epoch(payload.get("ts") or payload.get("at") or row.get("ts"))
+        if when is None or local_date(when, tz) != target_date.isoformat():
+            continue
+        present = payload.get("present")
+        out.append(Sample(
+            ts=when,
+            present=None if present is None else bool(present),
+            camera_ok=payload.get("camera_ok"),
+        ))
+    out.sort(key=lambda s: s.ts)
+    return out
+
+
+def unfolded_days(baseline: Mapping[str, Any], target_date: _date) -> list[str]:
+    """Rule 160: "fold every unfolded past day, catch-up capped at the last 3".
+
+    Past days only -- the target date itself is folded by the run that owns it,
+    and folding today from a partial day would write a cell that the evening
+    could not correct (rule 152: `days_folded` is never trimmed, so a wrong
+    fold is permanent).
+    """
+    folded = set(baseline.get("days_folded") or ())
+    days = []
+    for back in range(1, CATCHUP_DAYS + 1):
+        day = (target_date - _dt.timedelta(days=back)).isoformat()
+        if day not in folded:
+            days.append(day)
+    return sorted(days)
+
+
+def _mint_enabled(store: StoreLike) -> bool:
+    try:
+        row = store.get("knobs", MINT_KNOB)
+    except Exception:  # noqa: BLE001
+        return False
+    if not row:
+        return False
+    # A `knobs` row carries its value in a top-level `value` column, not in
+    # `json` -- that is the keyed-table shape the store contract gives knobs.
+    return bool(row.get("value"))
+
+
+def nightly(store: StoreLike, digest: Any, target_date: _date, *,
+            tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """Rule 160's fold and rule 159's mint, as one nightly pass.
+
+    Model-free. The fold is deterministic arithmetic over the day's samples and
+    the mint is a threshold over the occurrence ledger, so nothing here calls a
+    gateway and the pass is safe to run with no model at all.
+
+    Order matters: fold first, then mint. A mint reads occurrences, not the
+    baseline, so the order is not load-bearing for correctness -- but a fold
+    that fails must not stop the mint, and doing the arithmetic first keeps the
+    baseline current for whatever reads it next.
+    """
+    del digest  # deterministic: the digest is not read
+    day = target_date.isoformat()
+    baseline = read_state(store, BASELINE_STATE) or empty_baseline()
+    folded: list[str] = []
+    for older in unfolded_days(baseline, target_date):
+        try:
+            older_date = _date.fromisoformat(older)
+        except ValueError:  # pragma: no cover - a malformed stamp
+            continue
+        samples = _presence_samples(store, older_date, tz)
+        if not samples:
+            continue
+        cells = day_cells(samples, tz=tz)
+        if not cells:
+            continue
+        baseline = fold_day(baseline, older, cells)
+        folded.append(older)
+    if folded:
+        write_state(store, BASELINE_STATE, baseline, writer=WRITER)
+
+    minted: list[str] = []
+    if _mint_enabled(store):
+        from .curiosity import add as add_curiosity
+
+        history = read_occurrences(store)
+        pairs = sorted({(str(r.get("kind")), str(r.get("cell"))) for r in history})
+        for kind, cell in pairs:
+            if len(minted) >= MINT_BUDGET_PER_DAY:
+                break  # rule 159: "budget 2 per day"
+            if kind not in MINT_QUESTIONS or not mintable(history, kind, cell):
+                continue
+            arm = f"rhythm-{kind}-{cell}"
+            out = add_curiosity(
+                store, MINT_QUESTIONS[kind],
+                about=arm, resolve_via="watch over time",
+                salience=MINT_SALIENCE, origin="rhythm",
+                triggers={"refractory_s": MINT_TRIGGER_REFRACTORY_S},
+            )
+            # "mints ... once": an add that reinforced an existing question has
+            # not minted, and must not spend the budget.
+            if out.get("action") == "added":
+                minted.append(arm)
+
+    return {"ok": True, "date": day, "folded": folded, "minted": minted,
+            "mint_enabled": _mint_enabled(store)}
+
+
+def register_faculties() -> None:
+    """Rule 160's 04:45 fold, as a faculty in the pool.
+
+    ORDER 98: last. The fold reads the day's perception evidence and the mint
+    reads the occurrence ledger, so it depends on nothing the night writes, and
+    running it after the model faculties keeps it out of their way. It is
+    deterministic, so a failure costs a baseline update and nothing else.
+    """
+    from .nightly import Faculty, register
+
+    register(Faculty(name="rhythm_fold", run=nightly, timeout_s=60.0,
+                     deps=(), tier="a", priority=2, order=98))

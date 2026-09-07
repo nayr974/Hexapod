@@ -52,6 +52,7 @@ ENGINE_MODULES = (
     "episodic",
     "people",
     "intentions",
+    "curiosity",
     "predict",
     "loom",
     "reverie",
@@ -60,6 +61,8 @@ ENGINE_MODULES = (
     "belief",
     "briefing",
     "music",
+    # Task 20 Part B.1: rule 160's 04:45 fold and rule 159's mint.
+    "rhythm",
 )
 
 #: `docs/rules/mind-faculties.md` s1.2 and s4.4. Gaps in the numbering are
@@ -96,6 +99,8 @@ ORDER: dict[str, int] = {
     # Part D: the outside world, last -- reachability, then the summary.
     "briefing": 94,
     "music": 96,
+    # Task 20 Part B.1: deterministic, depends on nothing the night writes.
+    "rhythm_fold": 98,
 }
 
 

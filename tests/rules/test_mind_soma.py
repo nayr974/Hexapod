@@ -482,10 +482,14 @@ def test_read_inputs_fails_open_on_an_empty_store(store):
     assert dark is None
 
 
-def test_nightly_is_refused(store):
-    """[section 2 cadences] soma has no nightly half; the stub says so."""
-    with pytest.raises(NotImplementedError, match="task 15"):
-        soma.nightly(store, None)
+def test_soma_has_no_nightly_half(store):
+    """[section 2 cadences] soma has one cadence, `tick` every 10 min, and no
+    becoming integrator.
+
+    Task 20 Part B.1 removed the task 15 stub that raised here. A function that
+    exists only to refuse is not the shape the rules describe: the absence is.
+    """
+    assert not hasattr(soma, "nightly")
 
 
 def _iso(epoch: float) -> str:

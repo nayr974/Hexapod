@@ -654,6 +654,11 @@ def deliver_turn(picked: dict[str, Any], *, session_id: str = "reachy") -> Any:
         trigger=DELIVER_TRIGGER,
         via=None,
         system_context=f"{picked['block']}\n\n{picked['directive']}",
+        # Task 20 Part B.5: `pick` carries the proposer's run id as `run`, and
+        # this is the one place it is known at the moment the delivering turn is
+        # built. Without it the writeback drain can never say "this turn spoke
+        # that proposal" and every realization sits pending to its give-up.
+        source_proposal_run=picked.get("run"),
     )
 
 

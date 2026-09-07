@@ -437,7 +437,63 @@ def test_rotation_is_store_retention_not_a_job(store):
     assert not hasattr(rhythm, "rotate")
 
 
-def test_nightly_is_task_15(store):
-    """[rules 159, 160] the 04:45 fold and the mint are the nightly half."""
-    with pytest.raises(NotImplementedError, match="task 15"):
-        rhythm.nightly(store, None)
+def test_the_nightly_folds_only_unfolded_past_days_capped_at_three(store):
+    """[rule 160] "fold every unfolded past day, catch-up capped at the last 3".
+
+    Today is never in the list: rule 152 makes `days_folded` permanent, so a
+    fold of a partial day could not be corrected by the evening.
+    """
+    from datetime import date
+
+    baseline = rhythm.empty_baseline()
+    target = date(2026, 9, 10)
+    assert rhythm.unfolded_days(baseline, target) == ["2026-09-07", "2026-09-08", "2026-09-09"]
+    baseline["days_folded"] = ["2026-09-08"]
+    assert rhythm.unfolded_days(baseline, target) == ["2026-09-07", "2026-09-09"]
+    assert target.isoformat() not in rhythm.unfolded_days(baseline, target)
+
+
+def test_a_day_with_no_evidence_does_not_move_the_baseline(store):
+    """No perception writer is live before Phase 4 (`vitals.py`: the sampling
+    clock is "absent until Phase 4"). A day with no samples must be a no-op, not
+    a fold of nothing."""
+    from datetime import date
+
+    out = rhythm.nightly(store, None, date(2026, 9, 10))
+    assert out["folded"] == []
+    assert store.get("state", rhythm.BASELINE_STATE) is None
+
+
+def test_the_mint_is_off_by_default(store):
+    """[rule 159] "mint (knob off by default)". The shipped state."""
+    from datetime import date
+
+    out = rhythm.nightly(store, None, date(2026, 9, 10))
+    assert out["mint_enabled"] is False
+    assert out["minted"] == []
+
+
+def test_the_mint_needs_two_dates_spanning_two_days_and_spends_a_budget_of_two(store):
+    """[rule 159] ">= 2 distinct dates spanning >= 2 days ... budget 2 per day"."""
+    from datetime import date
+
+    store.set("knobs", rhythm.MINT_KNOB, {"value": True}, writer="test")
+    for kind in ("presence_unexpected", "absence_unexpected", "music_absent"):
+        for day in ("2026-09-01", "2026-09-05"):
+            store.append(
+                "ledger",
+                {"source": rhythm.LEDGER_SOURCE,
+                 "json": {"event": "deviation", "kind": kind, "cell": "wkdy:9", "date": day}},
+                writer="test",
+            )
+    out = rhythm.nightly(store, None, date(2026, 9, 10))
+    assert out["mint_enabled"] is True
+    assert len(out["minted"]) == rhythm.MINT_BUDGET_PER_DAY
+
+
+def test_every_deviation_kind_has_mint_prose(store):
+    """[rule 159] "question text per kind". The four kinds are `compare`'s."""
+    assert set(rhythm.MINT_QUESTIONS) == {
+        "presence_unexpected", "absence_unexpected", "music_absent", "music_unusual"
+    }
+    assert all(q.endswith("?") for q in rhythm.MINT_QUESTIONS.values())

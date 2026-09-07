@@ -283,20 +283,15 @@ def mark_moment(
     `session_id` null -- no run made this -- and `source` naming which effect
     admitted it (`felt_unnamed`, `rest`), which is `moments.py`'s own column.
     """
-    return append_ledger(
-        store,
-        MEMORY_SOURCE,
-        {
-            "event": "mark_moment",
-            "family": MEMORY_FAMILY,
-            "run_id": None,
-            "session_id": None,
-            "moment": truncate(moment, 2000),
-            "significance": significance,
-            "at": iso(now),
-            "source": source,
-        },
-        writer=WRITER,
+    # Task 20 Part B.3 (task 18 C9's owed wiring): the payload is shaped in
+    # `mind.residents.admit_moment` and nowhere else. This function keeps its
+    # own name, its own `significance="high"` default and its own `writer`, and
+    # hands the shaping over -- so the two processes still sign their rows
+    # differently while the row itself can no longer drift between them.
+    from mind.residents import admit_moment
+
+    return admit_moment(
+        store, moment, now=now, source=source, significance=significance, writer=WRITER
     )
 
 

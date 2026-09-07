@@ -58,13 +58,17 @@ CREATE TABLE IF NOT EXISTS turns (
     speech_outcome TEXT CHECK (speech_outcome IS NULL OR speech_outcome IN
                       ('spoken', 'cut', 'cancelled', 'silent')),
     spoken_ms     INTEGER,
-    chunks        INTEGER
+    chunks        INTEGER,
+    -- Migration 0010: the proposal this delivering turn spoke, for the
+    -- writeback drain's exact-identity gate. NULL on every ordinary turn.
+    source_proposal_run TEXT
 );
 
 CREATE INDEX IF NOT EXISTS turns_session_seq ON turns (session_id, turn_seq);
 CREATE INDEX IF NOT EXISTS turns_run         ON turns (run_id);
 CREATE INDEX IF NOT EXISTS turns_ts          ON turns (ts);
 CREATE INDEX IF NOT EXISTS turns_speech      ON turns (session_id, speech_outcome);
+CREATE INDEX IF NOT EXISTS turns_proposal    ON turns (source_proposal_run);
 
 -- Replaces the run ledger JSONL. Append-only: one row per state transition,
 -- so `run_id` repeats and the current state of a run is its newest row.

@@ -44,6 +44,13 @@ class Turn:
     #: cannot be handed an actuator. Every other turn leaves it False and the
     #: rendered list is byte-identical to the pre-slice one.
     read_only: bool = False
+    #: Task 20 Part B.5. On a delivering turn, the proposer run whose proposal
+    #: this turn speaks. It lands on the assistant row (migration 0010) and is
+    #: the exact identity `residents.writeback_drain` matches on -- "an EXACT
+    #: match, NOT a timing/supersede heuristic", so no unrelated proactive or
+    #: ritual delivery can be credited to a realization (`IV:938-948`). None on
+    #: every ordinary turn.
+    source_proposal_run: str | None = None
     #: Set by the engine when the turn lands in the depth-1 queue slot; the
     #: 30 s age cap is measured from here (`engine.py:741`, `1521`).
     enqueued_at: float = 0.0

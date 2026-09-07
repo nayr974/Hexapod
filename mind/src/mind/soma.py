@@ -44,7 +44,6 @@ from .common import (
     as_float,
     as_int,
     epoch,
-    nightly_stub,
     quiet_hours,
     read_state,
     write_state,
@@ -621,10 +620,8 @@ def body_lines(state: Mapping[str, Any] | None, now: float) -> list[str]:
     return [line for name in VITALS if (line := (vitals.get(name) or {}).get("line"))]
 
 
-def nightly(store: StoreLike, digest: Any) -> None:
-    """Soma has no nightly half; the stub exists so the shape is uniform.
-
-    `docs/rules/mind-affect.md` section 2 gives soma one cadence, `soma.py
-    tick` every 10 min (`jobs.yaml:40-44`), and no becoming integrator.
-    """
-    raise nightly_stub("soma", "soma has no nightly half; see section 2's cadences")
+# Soma has no nightly half and never will: `docs/rules/mind-affect.md` section 2
+# gives it one cadence, `soma.py tick` every 10 min (`jobs.yaml:40-44`), and no
+# becoming integrator. The task 15 stub that stood here promised a nightly the
+# rules do not describe, so task 20 Part B.1 removed it rather than inventing
+# one. A uniform shape is not worth a function that must always raise.

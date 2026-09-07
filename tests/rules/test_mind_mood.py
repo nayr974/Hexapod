@@ -702,7 +702,16 @@ def test_tick_is_alone_after_an_hour_and_bored_after_seventy_five_minutes(store)
     assert "angry" in much_later["episodes"]
 
 
-def test_nightly_is_task_15(store):
-    """[rule 23] the Becoming day offset runs in the nightly window task 15 builds."""
-    with pytest.raises(NotImplementedError, match="task 15"):
-        mood.nightly(store, None)
+def test_mood_has_no_nightly_half_the_mood_integrate_faculty_owns_rule_23(store):
+    """[rule 23] the day offset is written by `becoming.nightly_mood`.
+
+    Task 20 Part B.1: rule 23's own source line names becoming as the caller
+    ("caller becoming.py:340, 364-365"), and the `mood_integrate` faculty is
+    that call. The task 15 stub that raised here is gone; what remains is
+    `apply_day_offset`, which becoming calls.
+    """
+    from mind import faculties
+
+    assert not hasattr(mood, "nightly")
+    assert hasattr(mood, "apply_day_offset")
+    assert "mood_integrate" in faculties.ORDER

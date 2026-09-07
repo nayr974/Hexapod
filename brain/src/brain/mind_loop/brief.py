@@ -111,6 +111,9 @@ NUDGE_DECAY_S = 1800.0
 KINDS_MAX = 3
 #: `brief:704-730`: the top open question, 90 characters.
 HOOKS_CHARS = 90
+#: Rule 21: `ON MY MIND:` renders "a live preoccupation" at 120 chars
+#: (`brief:393-403`, `brief:635-639`). Task 20 Part B.2.
+ON_MY_MIND_CHARS = 120
 #: `brief:469-486`: `rest.json` fresh 90 s.
 REST_FRESH_S = 90.0
 #: `brief:597-600`: the `ME:` restlessness bands.
@@ -136,6 +139,8 @@ class BriefInputs:
     route: dict[str, Any] | None = None
     heard: list[dict[str, Any]] = field(default_factory=list)
     curiosities: list[dict[str, Any]] = field(default_factory=list)
+    #: Task 20 Part B.2: `preoccupation.alive()`'s live concerns, top first.
+    preoccupations: list[dict[str, Any]] = field(default_factory=list)
     quiet_start: int = 23
     quiet_end: int = 8
 
@@ -156,7 +161,27 @@ def read_inputs(store: Any, now: float, *, tz: str = DEFAULT_TZ) -> BriefInputs:
         route=read_state(store, "mind.route"),
         heard=heard_window(store, now),
         curiosities=read_curiosities(store),
+        preoccupations=_alive_preoccupations(store, now),
     )
+
+
+def _alive_preoccupations(store: Any, now: float) -> list[dict[str, Any]]:
+    """`preoccupation.alive()`, best-effort like every other read here.
+
+    Task 18 Part C.5 built `alive()` and left this call owed, so `ON MY MIND`
+    emitted nothing while the concerns existed. The import is local because
+    `mind` is a sibling package the brief does not otherwise need, and a brief
+    must never fail for the want of one section.
+    """
+    try:
+        from mind.preoccupation import alive
+    except Exception:  # noqa: BLE001 - the mind package may not be installed
+        return []
+    try:
+        return list(alive(store, now))
+    except Exception:  # noqa: BLE001
+        log.warning("brief: preoccupations could not be read", exc_info=True)
+        return []
 
 
 def _bare(store: Any, key: str) -> dict[str, Any] | None:
@@ -370,6 +395,21 @@ def _hooks_line(inp: BriefInputs) -> list[str]:
     return [f"{line} {suffix}".rstrip()]
 
 
+def _on_my_mind_line(inp: BriefInputs) -> list[str]:
+    """[rule 21] "`ON MY MIND:` | a live preoccupation | 120 chars".
+
+    One line, the strongest live concern. It sits below the reorder fence and
+    is stripped from the brief key (`IV:385-395`), so a standing concern
+    "never re-triggers appraisal" -- which is why this is a line and not a
+    block: it is context the appraiser reads, not an event it reacts to.
+    """
+    for concern in inp.preoccupations:
+        text = truncate(concern.get("text") or concern.get("about"), ON_MY_MIND_CHARS)
+        if text:
+            return [f"ON MY MIND: {text}"]
+    return []
+
+
 def _backdrop_block(inp: BriefInputs) -> list[str]:
     """`brief:732-751`: who is here, standing, and how it has lately been."""
     names, unknowns = present_roster(inp.room, inp.now)
@@ -420,7 +460,7 @@ SECTIONS: tuple[tuple[str, Any], ...] = (
     ("EXPECTED", _expected_block),
     ("PREDICTION", _absent),  # predict, task 15
     ("GOAL", _absent),  # goals, task 15
-    ("ON MY MIND", _absent),  # preoccupation, task 15
+    ("ON MY MIND", _on_my_mind_line),  # task 20 Part B.2
     ("RHYTHM I'VE LEARNED", _absent),  # beliefs, task 15
     ("ALREADY FELT", _already_felt_block),
     ("KINDS", _kinds_block),

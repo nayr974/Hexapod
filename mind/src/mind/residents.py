@@ -45,7 +45,6 @@ from .common import (
     append_ledger,
     as_float,
     as_int,
-    decay,
     epoch,
     half_life_scale,
     iso,
@@ -245,9 +244,27 @@ def grounded(
 
 
 def admit_moment(
-    store: StoreLike, text: str, *, now: float, source: str, significance: str = "normal"
+    store: StoreLike,
+    text: str,
+    *,
+    now: float,
+    source: str,
+    significance: str = "normal",
+    writer: str = WRITER,
 ) -> int | None:
-    """`moments.admit`, in `brain.tools.memory.mark_moment`'s payload shape."""
+    """`moments.admit`, in `brain.tools.memory.mark_moment`'s payload shape.
+
+    THE ONE PLACE A MOMENT IS SHAPED. Task 18 built this beside a byte-identical
+    copy in `brain.mind_loop.route_effects.mark_moment`, and recorded the copy as
+    owed: task 20 Part B.3 made that function call this one, so the payload
+    exists once.
+
+    `writer` is a parameter for exactly that reason. The two callers are
+    different processes -- a nightly faculty spawned with only a store, and the
+    loop inside the brain -- and the `ledger` row's `writer` column is how a
+    reader tells them apart. The PAYLOAD is what must not diverge; the
+    attribution is what must not be lost.
+    """
     return append_ledger(
         store,
         MEMORY_SOURCE,
@@ -261,7 +278,7 @@ def admit_moment(
             "at": iso(now),
             "source": source,
         },
-        writer=WRITER,
+        writer=writer,
     )
 
 
@@ -439,67 +456,20 @@ def _write(store: StoreLike, key: str, payload: Mapping[str, Any]) -> None:
 
 
 def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
-    """`curiosity.py:35,41,538-591`: the decay commit and the three budgets.
+    """The decay commit and the three budgets. MOVED to `mind.curiosity`.
 
-    One pass: decay every open row from its own `last_decay_ts` (durable by a
-    ten-day half-life toward zero, ephemeral by a 2,700 s one), abandon what
-    the staleness rules abandon, then enforce the three budgets independently,
-    each sorted by salience with the overflow abandoned.
+    Task 18 built this here, beside the row helpers. Task 20 Part B.4 built the
+    curiosity engine and moved the body there, so the decay lives beside the
+    `add`/`spike`/`progress`/`resolve` it decays. This forward stays because the
+    300 s job (`mind_curiosity_decay`) and its tests name `residents`, and a
+    rename would be churn for no gain.
 
-    "repeated commits compose EXACTLY, no double-counting" is why the stamp is
-    per row and advances here: two decays 100 s apart and one decay 200 s later
-    leave the same number.
+    The import is inside the function on purpose: `mind.curiosity` imports the
+    row helpers from this module, so a module-level import would be a cycle.
     """
-    counts = {"decayed": 0, "abandoned": 0, "over_cap": 0}
-    open_rows: list[tuple[str, dict[str, Any], float]] = []
-    for key, row in read_curiosities(store):
-        if row.get("status") in ("archived", "abandoned", "resolved"):
-            continue
-        last = as_float(row.get("last_decay_ts"), as_float(row.get("last_touched_ts"), now))
-        dt = max(0.0, now - last)
-        salience = as_float(row.get("salience"), ARM_SALIENCE)
-        if row.get("ephemeral"):
-            salience = decay(salience, 0.0, EPHEMERAL_HALFLIFE_S, dt)
-        else:
-            salience = decay(salience, 0.0, SALIENCE_HALFLIFE_D * 86400.0, dt)
-        row["salience"] = round(salience, 6)
-        row["last_decay_ts"] = now
-        counts["decayed"] += 1
-        touched = as_float(row.get("last_touched_ts"), as_float(row.get("last_decay_ts"), now))
-        stale = now - touched
-        expires = epoch(row.get("expires_at"))
-        if expires is not None and now >= expires:
-            drop_curiosity(store, key, now, "expired")
-            counts["abandoned"] += 1
-            continue
-        if row.get("ephemeral") and stale >= EPHEMERAL_ABANDON_S:
-            drop_curiosity(store, key, now, "ephemeral untouched 3 h")
-            counts["abandoned"] += 1
-            continue
-        if not row.get("ephemeral") and stale >= DURABLE_ABANDON_S:
-            drop_curiosity(store, key, now, "durable untouched 30 d")
-            counts["abandoned"] += 1
-            continue
-        _write(store, key, row)
-        open_rows.append((key, row, row["salience"]))
+    from .curiosity import decay_curiosities as _impl
 
-    budgets = {
-        "ephemeral": ([r for r in open_rows if r[1].get("ephemeral")], EPHEMERAL_CAP),
-        "reflective": (
-            [r for r in open_rows if not r[1].get("ephemeral") and is_arm(r[0])],
-            REFLECTIVE_CAP,
-        ),
-        "durable": (
-            [r for r in open_rows if not r[1].get("ephemeral") and not is_arm(r[0])],
-            ACTIVE_CAP,
-        ),
-    }
-    for name, (rows, cap) in budgets.items():
-        for key, _row, _sal in sorted(rows, key=lambda t: -t[2])[cap:]:
-            drop_curiosity(store, key, now, f"over the {name} budget ({cap})")
-            counts["over_cap"] += 1
-    write_state(store, DECAY_STATE, {"ts": now, "at": iso(now), **counts}, writer=WRITER)
-    return counts
+    return _impl(store, now)
 
 
 # --------------------------------------------------------------- rest beats
@@ -608,14 +578,28 @@ def voiced_by_run(store: StoreLike, run_id: str) -> bool | None:
     against a fixture the way belief graduation is.
     """
     try:
-        rows = store.query("turns", where={"run_id": run_id, "role": "assistant"}, limit=1)
+        rows = store.query(
+            "turns", where={"source_proposal_run": run_id, "role": "assistant"},
+            order="id desc", limit=1,
+        )
     except Exception:  # noqa: BLE001
         return None
-    for row in rows:
-        meta = row.get("meta")
-        if isinstance(meta, Mapping) and meta.get("source_proposal_run") == run_id:
-            return bool(meta.get("spoken"))
-    return None
+    if not rows:
+        # No delivering turn names this proposal. Either it has not been spoken
+        # yet or it never will be; the store cannot tell the two apart, so the
+        # drain holds the entry until its give-up rather than guessing.
+        return None
+    # Task 20: `speech_outcome` (migration 0009) is what "spoken" means now.
+    # `spoken` and `cut` both reached the speaker -- some of a cut reply WAS
+    # heard, and a realization the person heard half of has still been voiced.
+    # `cancelled` and `silent` were not heard at all. NULL is a turn the voice
+    # gateway never saw, which on a delivering turn means a text-only path: the
+    # turn exists, so the proposal was delivered, and the drain treats it as
+    # voiced rather than waiting forever for audio that is not coming.
+    outcome = rows[0].get("speech_outcome")
+    if outcome in ("cancelled", "silent"):
+        return False
+    return True
 
 
 def writeback_drain(

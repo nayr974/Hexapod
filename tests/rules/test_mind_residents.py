@@ -376,14 +376,84 @@ def test_the_pending_ledger_is_capped_at_24(store):
     assert rows[0]["run_id"] == "r6", "the oldest fall off, not the newest"
 
 
-def test_the_default_resolver_cannot_answer_yet(store):
-    """The exact-identity gate needs `source_proposal_run` on the delivering
-    assistant turn (`engine.py:1453-1470`), which `turns` has no column for.
-    Until it does the resolver says "unknown" and the entry waits."""
+def test_the_resolver_still_waits_when_no_turn_names_the_proposal(store):
+    """The exact-identity gate: "an EXACT match -- NOT a timing/supersede
+    heuristic" (`IV:938-948`).
+
+    With no delivering turn naming this proposal the store cannot tell "not yet"
+    from "never", so the entry waits for its give-up rather than being guessed
+    either way. Migration 0010 gave `turns` the column; an empty answer is still
+    an honest one.
+    """
     pending(store)
     assert residents.voiced_by_run(store, "r1") is None
     out = residents.writeback_drain(store, NOW + 30)
     assert out["pending"] == 1 and out["written"] == 0
+
+
+def _delivering_turn(store, run_id: str, outcome: str | None):
+    """An assistant turn that spoke proposal `run_id`, with an audio outcome."""
+    turn_id = store.append(
+        "turns",
+        {"session_id": "reachy", "role": "assistant", "text": "said it out loud",
+         "run_id": f"delivery-of-{run_id}", "source_proposal_run": run_id},
+        writer="brain.turn",
+    )
+    if outcome is not None:
+        store.set_speech_outcome(turn_id, outcome=outcome, writer="test")
+    return turn_id
+
+
+@pytest.mark.parametrize(
+    ("outcome", "voiced", "why"),
+    [
+        ("spoken", True, "the whole reply was heard"),
+        ("cut", True, "some of it was heard, so it was voiced"),
+        ("cancelled", False, "nobody heard any of it"),
+        ("silent", False, "there was no audio at all"),
+        (None, True, "a text-only delivery: the turn exists, so it was delivered"),
+    ],
+)
+def test_the_resolver_reads_the_delivering_turns_speech_outcome(store, outcome, voiced, why):
+    """[task 20 B.5] the gate is `source_proposal_run` + `speech_outcome`.
+
+    Part A's column is what "spoken" means now, which is why B.5 needed no
+    second one: the drain asks "which proposal was this" and "was it heard",
+    and 0010 plus 0009 answer exactly those two.
+    """
+    _delivering_turn(store, "r1", outcome)
+    assert residents.voiced_by_run(store, "r1") is voiced, why
+
+
+def test_the_drain_folds_a_voiced_realization_back_end_to_end(store):
+    """[task 20 B.5] the whole path: a pending realization, a delivering turn
+    that spoke it, and a moment in the ledger.
+
+    This is what task 18 built and could not finish -- it recorded the drain as
+    waiting on a column that did not exist. With 0010 the entry resolves on the
+    first drain after the delivery instead of expiring at 2,400 s.
+    """
+    pending(store)
+    _delivering_turn(store, "r1", "spoken")
+
+    out = residents.writeback_drain(store, NOW + 30)
+    assert out["written"] == 1, out
+    assert out["pending"] == 0
+
+    moments = [
+        row for row in store.query("ledger", where={"source": "memory"}, order="id desc", limit=20)
+        if (row.get("json") or {}).get("event") == "mark_moment"
+    ]
+    assert moments, "a voiced realization folds back as a moment"
+
+
+def test_a_realization_nobody_heard_is_not_folded_back(store):
+    """The point of the gate. A proposal whose delivery was cancelled before any
+    audio was never voiced, and must not become a memory of having said it."""
+    pending(store)
+    _delivering_turn(store, "r1", "cancelled")
+    out = residents.writeback_drain(store, NOW + 30)
+    assert out["written"] == 0
 
 
 def test_a_voiced_preoccupation_cools_its_concern(store):

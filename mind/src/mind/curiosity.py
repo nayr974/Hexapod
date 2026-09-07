@@ -1,0 +1,676 @@
+"""Curiosity: the questions the robot is holding, and what happens to them.
+
+`docs/rules/mind-faculties.md` s11, and s4.5's `curiosity` integrator. Task 20
+Part B.4 builds the engine; the decay commit task 18 built moved in here beside
+the live operations it belongs with, and `residents.decay_curiosities` is now a
+thin forward so the 300 s job and its tests keep their name.
+
+WHAT LIVES HERE. s11's four live operations -- `add`, `spike`, `progress`,
+`resolve` -- the near-duplicate reinforce and the resolved-frivolous refractory
+that guard `add`, the render that publishes `top_question`/`top_salience`, and
+the nightly faculty that runs s4.5's one model call. The row shape and its
+readers/writers stay in `residents.py`: a curiosity row is the memory tool's
+key (`curiosity.<slug>`) and more than this module writes one.
+
+WHAT IS DELIBERATELY OFF BY DEFAULT. The resolved-frivolous refractory (#31)
+has knob default 0, and s11 says what that means: "0 = OFF, default -> fully
+inert". It is built because the rule is a rule, not because it should be on.
+
+THE STANDALONE `run` IS NOT HERE. s11: "the standalone model `run` is not
+scheduled (becoming's `integrate_curiosity` replaced it)". The model call in
+this module is s4.5's integrator, which is that replacement.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections.abc import Mapping, Sequence
+from datetime import date as _date
+from typing import Any
+
+from .common import (
+    StoreLike,
+    as_float,
+    as_int,
+    decay,
+    epoch,
+    iso,
+    read_state,
+    slug,
+    truncate,
+    write_state,
+)
+from .residents import (
+    ACTIVE_CAP,
+    ARM_SALIENCE,
+    DECAY_STATE,
+    DURABLE_ABANDON_S,
+    EPHEMERAL_ABANDON_S,
+    EPHEMERAL_CAP,
+    EPHEMERAL_HALFLIFE_S,
+    REFLECTIVE_CAP,
+    SALIENCE_HALFLIFE_D,
+    curiosity_key,
+    drop_curiosity,
+    is_arm,
+    read_curiosities,
+)
+from .residents import (
+    _raw as _raw_row,
+)
+from .residents import (
+    _write as _write_row,
+)
+
+log = logging.getLogger("mind.curiosity")
+
+WRITER = "mind.curiosity"
+LEDGER_SOURCE = "memory"
+
+#: s11, Ephemeral: "spike to 0.95".
+SPIKE_SALIENCE = 0.95
+#: s11, Ephemeral: "promoted to durable at 2 spikes" -- 3 -> 2 on 2026-06-13,
+#: "so a genuinely RECURRING wondering sticks sooner".
+PROMOTE_SPIKES = 2
+#: s11, Near-dup reinforce: ">= 2 content keywords at containment >= 0.6".
+NEAR_DUP_MIN_KEYWORDS = 2
+NEAR_DUP_CONTAINMENT = 0.6
+#: s11, Progress: "log ring 4".
+PROGRESS_LOG = 4
+#: s11, Resolved-frivolous refractory: "cap 40".
+REFRACTORY_CAP = 40
+#: s11's knob, "default 0 = off". Seconds.
+REFRACTORY_KNOB = "iv_curiosity_refractory_s"
+#: s11, Triggers: "open-vocab ... `refractory_s` (default 3600)".
+TRIGGER_REFRACTORY_S = 3600.0
+#: s11, Render.
+RENDER_STATE = "mind.curiosity"
+#: s11, Resolve: "nudges mood (0.15, 0.05)", "emotes happy 0.2"; Progress: "a
+#: real step emotes curious 0.15". Carried verbatim.
+RESOLVE_MOOD = (0.15, 0.05)
+RESOLVE_EMOTE = ("happy", 0.2)
+PROGRESS_EMOTE = ("curious", 0.15)
+#: s11, Resolve: "a person-about curiosity notes into `people.py` with warm 0.05".
+RESOLVE_PERSON_WARM = 0.05
+
+OPEN_STATUSES = ("open", "pursuing")
+CLOSED_STATUSES = ("archived", "abandoned", "resolved")
+
+#: Words that carry no topic. Kept small on purpose: s11's rule is "open-vocab
+#: ... no fixed taxonomy" (the 2026-06-15 SEV-bind realignment), so this is a
+#: stopword list, not a vocabulary.
+_STOPWORDS = frozenset(
+    "a an and are as at be but by can could did do does for from has have how i if in is it "
+    "its me my of on or should that the their them then there they this to was we what when "
+    "where which who why will with would you your".split()
+)
+
+
+# ------------------------------------------------------------------ helpers
+
+
+def keywords(text: str) -> set[str]:
+    """The content words of a question, for the near-duplicate rule."""
+    return {w for w in slug(text).split() if w and w not in _STOPWORDS and len(w) > 2}
+
+
+def containment(a: set[str], b: set[str]) -> float:
+    """|a & b| / |smaller|. s11's "containment", not Jaccard: a short question
+    fully inside a longer one is a duplicate of it, and Jaccard would score
+    that pair low for the length difference alone."""
+    if not a or not b:
+        return 0.0
+    return len(a & b) / min(len(a), len(b))
+
+
+def effective_salience(row: Mapping[str, Any], now: float) -> float:
+    """Salience decayed to `now` without committing it.
+
+    The render and the budgets have to agree with what the next commit will
+    write, so both read through here rather than the stored number.
+    """
+    last = as_float(row.get("last_decay_ts"), as_float(row.get("last_touched_ts"), now))
+    dt = max(0.0, now - last)
+    salience = as_float(row.get("salience"), ARM_SALIENCE)
+    half = EPHEMERAL_HALFLIFE_S if row.get("ephemeral") else SALIENCE_HALFLIFE_D * 86400.0
+    return decay(salience, 0.0, half, dt)
+
+
+def is_open(row: Mapping[str, Any]) -> bool:
+    return str(row.get("status") or "open") in OPEN_STATUSES
+
+
+def open_rows(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
+    return [(k, r) for k, r in read_curiosities(store) if is_open(r)]
+
+
+def _refractory_s(store: StoreLike) -> float:
+    """s11's knob. Default 0, which is off, which is the shipped state."""
+    try:
+        row = store.get("knobs", REFRACTORY_KNOB)
+    except Exception:  # noqa: BLE001
+        return 0.0
+    if not row:
+        return 0.0
+    # `knobs` keeps its value in a top-level `value` column, not in `json`.
+    return max(0.0, as_float(row.get("value"), 0.0))
+
+
+# --------------------------------------------------------------------- add
+
+
+def add(
+    store: StoreLike,
+    question: str,
+    *,
+    now: float | None = None,
+    about: str = "",
+    resolve_via: str = "",
+    salience: float = ARM_SALIENCE,
+    ephemeral: bool = False,
+    origin: str = "live",
+    triggers: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """s11's `add`, with the near-duplicate reinforce and the refractory.
+
+    Returns `{action, key}` where `action` is `added`, `reinforced` or
+    `dropped`. The two guards are why this is not a bare write:
+
+    * **Near-duplicate reinforce.** "an ephemeral add sharing >= 2 content
+      keywords at containment >= 0.6 with an open question reinforces it
+      instead of adding" -- review 3.5's "4 slots = 1 question". Only an
+      ephemeral add reinforces; a durable add is a deliberate act and is
+      allowed to stand beside a similar one.
+    * **Resolved-frivolous refractory (#31).** A question resolved with nothing
+      learned should not come straight back. Off by default.
+    """
+    now = time.time() if now is None else now
+    question = truncate(str(question or "").strip(), 300)
+    if not question:
+        return {"action": "dropped", "why": "empty question", "key": ""}
+
+    words = keywords(question)
+    if ephemeral:
+        dropped = _refractory_hit(store, question, words, now)
+        if dropped:
+            return {"action": "dropped", "why": dropped, "key": ""}
+        for key, row in open_rows(store):
+            if not row.get("ephemeral"):
+                continue
+            other = keywords(str(row.get("question") or ""))
+            if len(words & other) >= NEAR_DUP_MIN_KEYWORDS and \
+                    containment(words, other) >= NEAR_DUP_CONTAINMENT:
+                spike(store, key, now=now)
+                return {"action": "reinforced", "key": key}
+
+    key = curiosity_key(question)
+    existing = _raw_row(store, key)
+    if existing is not None and is_open(existing):
+        spike(store, key, now=now)
+        return {"action": "reinforced", "key": key}
+
+    row = {
+        "question": question,
+        "about": str(about or ""),
+        "resolve_via": str(resolve_via or ""),
+        "salience": round(float(salience), 6),
+        "status": "open",
+        "ephemeral": bool(ephemeral),
+        "origin": str(origin or "live"),
+        "spikes": 0,
+        "log": [],
+        "created_at": iso(now),
+        "last_touched_ts": now,
+        "last_decay_ts": now,
+        "triggers": dict(triggers or {}),
+    }
+    _write_row(store, key, row)
+    _render(store, now)
+    return {"action": "added", "key": key}
+
+
+def _refractory_hit(store: StoreLike, question: str, words: set[str], now: float) -> str:
+    """#31: was this question resolved with nothing learned, recently enough?
+
+    Matches "by slug or the same overlap rule". Returns the reason it was
+    dropped, or "" to allow the add.
+    """
+    window = _refractory_s(store)
+    if window <= 0:
+        return ""  # knob default 0: fully inert, which is the shipped state
+    state = read_state(store, RENDER_STATE) or {}
+    entries = state.get("resolved_refractory") or {}
+    want_slug = curiosity_key(question)
+    for entry_slug, entry in entries.items():
+        at = as_float((entry or {}).get("ts"))
+        if now - at >= window:
+            continue
+        if entry_slug == want_slug:
+            return "resolved with nothing learned, inside the refractory window"
+        other = set((entry or {}).get("tokens") or ())
+        if len(words & other) >= NEAR_DUP_MIN_KEYWORDS and \
+                containment(words, other) >= NEAR_DUP_CONTAINMENT:
+            return "near a question resolved with nothing learned, inside the window"
+    return ""
+
+
+# ------------------------------------------------------------------- spike
+
+
+def spike(store: StoreLike, key: str, *, now: float | None = None) -> dict[str, Any]:
+    """s11: "spike to 0.95 ... promoted to durable at 2 spikes".
+
+    The refractory "cools a re-spike of a recently touched entry" through the
+    same window, which is why the knob is read here too.
+    """
+    now = time.time() if now is None else now
+    row = _raw_row(store, key)
+    if row is None or not is_open(row):
+        return {"ok": False, "why": "no open curiosity"}
+    window = _refractory_s(store)
+    if window > 0:
+        touched = as_float(row.get("last_touched_ts"))
+        if touched and now - touched < window and row.get("resolved_frivolous"):
+            return {"ok": False, "why": "cooled by the refractory window"}
+    spikes = as_int(row.get("spikes")) + 1
+    row["spikes"] = spikes
+    row["salience"] = SPIKE_SALIENCE
+    row["last_touched_ts"] = now
+    row["last_decay_ts"] = now
+    promoted = False
+    if row.get("ephemeral") and spikes >= PROMOTE_SPIKES:
+        row["ephemeral"] = False
+        row["promoted_at"] = iso(now)
+        promoted = True
+    _write_row(store, key, row)
+    _render(store, now)
+    return {"ok": True, "spikes": spikes, "promoted": promoted}
+
+
+# ---------------------------------------------------------------- progress
+
+
+def progress(
+    store: StoreLike,
+    key: str,
+    note: str = "",
+    *,
+    now: float | None = None,
+    salience_delta: float | None = None,
+    emote: Any = None,
+) -> dict[str, Any]:
+    """s11: "note -> status pursuing, log ring 4 ... a real step emotes curious 0.15".
+
+    `salience_delta` is s4.5's `adjust`, clamped there to -0.3..0.3 and applied
+    here without re-clamping, because the caller is the one that knows the
+    range its own contract promised.
+    """
+    now = time.time() if now is None else now
+    row = _raw_row(store, key)
+    if row is None or not is_open(row):
+        return {"ok": False, "why": "no open curiosity"}
+    note = truncate(str(note or "").strip(), 300)
+    if note:
+        ring = list(row.get("log") or [])
+        ring.append({"ts": iso(now), "note": note})
+        row["log"] = ring[-PROGRESS_LOG:]
+        row["status"] = "pursuing"
+    if salience_delta is not None:
+        row["salience"] = round(
+            max(0.0, min(1.0, as_float(row.get("salience"), ARM_SALIENCE) + float(salience_delta))),
+            6,
+        )
+    row["last_touched_ts"] = now
+    row["last_decay_ts"] = now
+    _write_row(store, key, row)
+    if note and emote is not None:
+        _emote(emote, *PROGRESS_EMOTE)
+    _render(store, now)
+    return {"ok": True, "status": row.get("status"), "logged": bool(note)}
+
+
+# ----------------------------------------------------------------- resolve
+
+
+def resolve(
+    store: StoreLike,
+    key: str,
+    answer: str = "",
+    *,
+    now: float | None = None,
+    mood: Any = None,
+    emote: Any = None,
+    people: Any = None,
+) -> dict[str, Any]:
+    """s11's `resolve`: archive, jot, nudge mood, emote, and note the person.
+
+    "a resolve with an empty pursuit log stamps a slug+tokens entry (cap 40)" --
+    that is the frivolous mark, and it is stamped whether or not the knob is on,
+    so that turning the knob on later has a history to work from.
+    """
+    now = time.time() if now is None else now
+    row = _raw_row(store, key)
+    if row is None:
+        return {"ok": False, "why": "no such curiosity"}
+    question = str(row.get("question") or "")
+    frivolous = not (row.get("log") or [])
+    row["status"] = "resolved"
+    row["answer"] = truncate(str(answer or ""), 600)
+    row["resolved_at"] = iso(now)
+    row["resolved_frivolous"] = frivolous
+    row["last_touched_ts"] = now
+    _write_row(store, key, row)
+
+    if frivolous:
+        _stamp_refractory(store, key, question, now)
+    if mood is not None:
+        _nudge(mood, *RESOLVE_MOOD, f"resolved: {truncate(question, 60)}")
+    if emote is not None:
+        _emote(emote, *RESOLVE_EMOTE)
+    about = str(row.get("about") or "")
+    if people is not None and about:
+        _warm(people, about, RESOLVE_PERSON_WARM)
+    _render(store, now)
+    return {"ok": True, "frivolous": frivolous, "learned": bool(answer)}
+
+
+def _stamp_refractory(store: StoreLike, key: str, question: str, now: float) -> None:
+    """#31's slug+tokens entry, cap 40, oldest dropped."""
+    state = dict(read_state(store, RENDER_STATE) or {})
+    entries = dict(state.get("resolved_refractory") or {})
+    entries[key] = {"ts": now, "tokens": sorted(keywords(question))}
+    if len(entries) > REFRACTORY_CAP:
+        for stale, _ in sorted(entries.items(), key=lambda kv: as_float(kv[1].get("ts")))[
+            : len(entries) - REFRACTORY_CAP
+        ]:
+            entries.pop(stale, None)
+    state["resolved_refractory"] = entries
+    write_state(store, RENDER_STATE, state, writer=WRITER)
+
+
+# ------------------------------------------------------------------ render
+
+
+def render(store: StoreLike, now: float | None = None) -> dict[str, Any]:
+    """s11: "`top_question`/`top_salience` = highest effective salience among
+    open/pursuing"."""
+    now = time.time() if now is None else now
+    best_q, best_s = "", 0.0
+    for _key, row in open_rows(store):
+        value = effective_salience(row, now)
+        if value > best_s:
+            best_q, best_s = str(row.get("question") or ""), value
+    return {"top_question": best_q, "top_salience": round(best_s, 6)}
+
+
+def _render(store: StoreLike, now: float) -> None:
+    """Publish the render, keeping whatever else the row carries."""
+    state = dict(read_state(store, RENDER_STATE) or {})
+    state.update(render(store, now))
+    state["ts"] = now
+    write_state(store, RENDER_STATE, state, writer=WRITER)
+
+
+# ------------------------------------------------- the decay commit (moved)
+
+
+def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
+    """`curiosity.py:35,41,538-591`: the decay commit and the three budgets.
+
+    One pass: decay every open row from its own `last_decay_ts` (durable by a
+    ten-day half-life toward zero, ephemeral by a 2,700 s one), abandon what
+    the staleness rules abandon, then enforce the three budgets independently,
+    each sorted by salience with the overflow abandoned.
+
+    "repeated commits compose EXACTLY, no double-counting" is why the stamp is
+    per row and advances here: two decays 100 s apart and one decay 200 s later
+    leave the same number.
+
+    Built by task 18 in `residents.py` and moved here by task 20 Part B.4, so
+    the decay sits beside the operations it decays. `residents.decay_curiosities`
+    forwards to this and keeps the 300 s job's name.
+    """
+    counts = {"decayed": 0, "abandoned": 0, "over_cap": 0}
+    live: list[tuple[str, dict[str, Any], float]] = []
+    for key, row in read_curiosities(store):
+        if row.get("status") in CLOSED_STATUSES:
+            continue
+        row["salience"] = round(effective_salience(row, now), 6)
+        row["last_decay_ts"] = now
+        counts["decayed"] += 1
+        touched = as_float(row.get("last_touched_ts"), as_float(row.get("last_decay_ts"), now))
+        stale = now - touched
+        expires = epoch(row.get("expires_at"))
+        if expires is not None and now >= expires:
+            drop_curiosity(store, key, now, "expired")
+            counts["abandoned"] += 1
+            continue
+        if row.get("ephemeral") and stale >= EPHEMERAL_ABANDON_S:
+            drop_curiosity(store, key, now, "ephemeral untouched 3 h")
+            counts["abandoned"] += 1
+            continue
+        if not row.get("ephemeral") and stale >= DURABLE_ABANDON_S:
+            drop_curiosity(store, key, now, "durable untouched 30 d")
+            counts["abandoned"] += 1
+            continue
+        _write_row(store, key, row)
+        live.append((key, row, row["salience"]))
+
+    budgets = {
+        "ephemeral": ([r for r in live if r[1].get("ephemeral")], EPHEMERAL_CAP),
+        "reflective": (
+            [r for r in live if not r[1].get("ephemeral") and is_arm(r[0])], REFLECTIVE_CAP
+        ),
+        "durable": (
+            [r for r in live if not r[1].get("ephemeral") and not is_arm(r[0])], ACTIVE_CAP
+        ),
+    }
+    for name, (rows, cap) in budgets.items():
+        for key, _row, _sal in sorted(rows, key=lambda t: -t[2])[cap:]:
+            drop_curiosity(store, key, now, f"over the {name} budget ({cap})")
+            counts["over_cap"] += 1
+    write_state(store, DECAY_STATE, {"ts": now, "at": iso(now), **counts}, writer=WRITER)
+    _render(store, now)
+    return counts
+
+
+# ---------------------------------------------------------- side effects
+
+
+def _nudge(mood: Any, v: float, a: float, reason: str) -> None:
+    try:
+        mood(v, a, reason)
+    except Exception:  # noqa: BLE001 - a nudge never fails a resolve
+        log.warning("curiosity: the mood nudge failed", exc_info=True)
+
+
+def _emote(emote: Any, tag: str, strength: float) -> None:
+    try:
+        emote(tag, strength)
+    except Exception:  # noqa: BLE001
+        log.warning("curiosity: the emote failed", exc_info=True)
+
+
+def _warm(people: Any, about: str, warm: float) -> None:
+    try:
+        people(about, warm)
+    except Exception:  # noqa: BLE001
+        log.warning("curiosity: the person note failed", exc_info=True)
+
+
+__all__ = [
+    "ACTIVE_CAP",
+    "EPHEMERAL_CAP",
+    "NEAR_DUP_CONTAINMENT",
+    "NEAR_DUP_MIN_KEYWORDS",
+    "PROGRESS_LOG",
+    "PROMOTE_SPIKES",
+    "REFLECTIVE_CAP",
+    "REFRACTORY_CAP",
+    "SPIKE_SALIENCE",
+    "TRIGGER_REFRACTORY_S",
+    "add",
+    "containment",
+    "decay_curiosities",
+    "effective_salience",
+    "keywords",
+    "open_rows",
+    "progress",
+    "render",
+    "resolve",
+    "spike",
+]
+
+
+# ---------------------------------------------------- s4.5's nightly integrator
+
+#: s4.5's `curiosity` row: "one call `{add:[1-3 {question, about, resolve_via,
+#: salience}], adjust:[{id, salience_delta -0.3..0.3}], resolve:[{id, answer}]}`".
+INTEGRATE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "add": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "question": {"type": "string"},
+                    "about": {"type": "string"},
+                    "resolve_via": {"type": "string"},
+                    "salience": {"type": "number"},
+                },
+                "required": ["question"],
+            },
+        },
+        "adjust": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "salience_delta": {"type": "number"},
+                },
+                "required": ["id", "salience_delta"],
+            },
+        },
+        "resolve": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"id": {"type": "string"}, "answer": {"type": "string"}},
+                "required": ["id"],
+            },
+        },
+    },
+    "required": [],
+}
+
+#: s4.5: "add: [1-3 ...]" and "salience_delta -0.3..0.3".
+ADD_MAX = 3
+ADJUST_CLAMP = 0.3
+
+
+def integrate_messages(digest: Any, live: Sequence[tuple[str, Mapping[str, Any]]]) -> list[dict]:
+    """The one call's messages. The live queue is named so ids can be matched."""
+    from .becoming import persona_note
+
+    questions = "\n".join(
+        f"- {key}: {truncate(str(row.get('question') or ''), 120)}" for key, row in live
+    ) or "(none open)"
+    system = "\n".join([
+        persona_note(),
+        "You are reviewing the questions the robot is holding, after a day.",
+        "Return bare JSON.",
+        f"`add`: {ADD_MAX} at most, only genuinely new questions today raised.",
+        f"`adjust`: salience_delta between {-ADJUST_CLAMP} and {ADJUST_CLAMP}, by id.",
+        "`resolve`: only a question today actually answered, with the answer.",
+        "Use only the ids listed. Never invent an id.",
+    ])
+    user = "\n".join([
+        f"Day: {getattr(digest, 'day_summary', '') or ''}",
+        "Events:",
+        *(f"- {e}" for e in (getattr(digest, "events", None) or ())[:12]),
+        "Open questions:",
+        questions,
+    ])
+    return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+def nightly(store: StoreLike, digest: Any, target_date: _date, *,
+            tz: str = "America/Vancouver") -> dict[str, Any]:
+    """s4.5's `curiosity` integrator.
+
+    The order is the rule's and is not an implementation detail: "`resolve`
+    each, `progress --salience-delta` each, `add --origin pass` each, then
+    `decay` LAST". becoming records why decay is last -- "running it before the
+    adds let the queue drift over cap" -- so a decay that ran first would let
+    tonight's additions push the queue past its budget until tomorrow.
+
+    Skipped, per the rule, when there is nothing to work from: "skipped if no
+    questions, events, or existing curiosities".
+    """
+    from .becoming import Digest, call_json, record_gap, ref_epoch
+
+    day = target_date.isoformat()
+    now = ref_epoch(target_date, tz=tz)
+    d = Digest.of(store, digest, target_date)
+    live = open_rows(store)
+    if not d.questions and not d.events and not live:
+        return {"ok": True, "date": day, "skipped": "no questions, events or curiosities"}
+
+    payload, why = call_json(
+        digest, integrate_messages(d, live), INTEGRATE_SCHEMA,
+        schema_name="curiosity", consumer="curiosity.integrate",
+    )
+    counts = {"resolved": 0, "adjusted": 0, "added": 0, "dropped_ids": 0}
+    if payload is None:
+        record_gap(store, "curiosity.integrate", why)
+    else:
+        known = {key for key, _ in live}
+        resolved_ids: set[str] = set()
+        for item in (payload.get("resolve") or []):
+            key = str((item or {}).get("id") or "")
+            if key not in known:
+                counts["dropped_ids"] += 1
+                continue
+            resolve(store, key, str((item or {}).get("answer") or ""), now=now)
+            resolved_ids.add(key)
+            counts["resolved"] += 1
+        for item in (payload.get("adjust") or []):
+            key = str((item or {}).get("id") or "")
+            # "adjusts on resolved ids dropped" -- a question closed a moment
+            # ago must not be nudged back up by the same call that closed it.
+            if key not in known or key in resolved_ids:
+                counts["dropped_ids"] += 1
+                continue
+            delta = max(-ADJUST_CLAMP, min(ADJUST_CLAMP,
+                                           as_float((item or {}).get("salience_delta"))))
+            progress(store, key, now=now, salience_delta=delta)
+            counts["adjusted"] += 1
+        for item in (payload.get("add") or [])[:ADD_MAX]:
+            question = str((item or {}).get("question") or "").strip()
+            if not question:
+                continue
+            out = add(
+                store, question, now=now, origin="pass",
+                about=str((item or {}).get("about") or ""),
+                resolve_via=str((item or {}).get("resolve_via") or ""),
+                salience=as_float((item or {}).get("salience"), ARM_SALIENCE),
+            )
+            if out.get("action") == "added":
+                counts["added"] += 1
+
+    # LAST, always -- including when the model call failed, because the decay
+    # is deterministic and the queue still needs its budgets enforced.
+    counts["decay"] = decay_curiosities(store, now)
+    return {"ok": True, "date": day, **counts}
+
+
+def register_faculties() -> None:
+    """s4.4's `curiosity` slot, ORDER 48, after goals and before people."""
+    from .becoming import FACULTY_TIMEOUT_S
+    from .nightly import Faculty, register
+
+    register(Faculty(name="curiosity", run=nightly, timeout_s=FACULTY_TIMEOUT_S,
+                     deps=("becoming",), tier="a", priority=2, order=48))

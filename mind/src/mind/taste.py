@@ -32,7 +32,6 @@ from .common import (
     as_int,
     clamp,
     half_life_scale,
-    nightly_stub,
     read_state,
     slug,
     truncate,
@@ -627,6 +626,8 @@ def tick(
     return summary
 
 
-def nightly(store: StoreLike, digest: Any) -> None:
-    """Task 15: `decay_and_prune_concepts(today)` then `moments.reconcile_refs`."""
-    raise nightly_stub("taste", "rule 118's concept decay and prune, from the becoming digest")
+# Rule 118's concept decay and prune is NOT here, and taste has no nightly half.
+# It runs as the `concepts` faculty (`becoming.nightly_concepts`, ORDER 58),
+# which calls `taste.decay_and_prune_concepts` with the target date -- the rule
+# is "nightly ... from the becoming digest", and becoming is what holds the
+# digest. The task 15 stub that stood here was removed in task 20 Part B.1.

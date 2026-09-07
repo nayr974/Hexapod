@@ -415,7 +415,16 @@ def test_store_round_trip(store):
     assert store.get("state", "mind.taste")["writer"] == "mind.taste"
 
 
-def test_nightly_is_task_15(store):
-    """[rule 118] the concept decay runs in the becoming digest task 15 builds."""
-    with pytest.raises(NotImplementedError, match="task 15"):
-        taste.nightly(store, None)
+def test_taste_has_no_nightly_half_the_concepts_faculty_owns_rule_118(store):
+    """[rule 118] the concept decay and prune runs as the `concepts` faculty.
+
+    Task 20 Part B.1: the rule is "nightly ... from the becoming digest", and
+    becoming is what holds the digest -- `becoming.nightly_concepts` calls
+    `taste.decay_and_prune_concepts` with the target date. The task 15 stub that
+    raised here is gone; the function it would have called is still taste's.
+    """
+    from mind import faculties
+
+    assert not hasattr(taste, "nightly")
+    assert hasattr(taste, "decay_and_prune_concepts")
+    assert "concepts" in faculties.ORDER

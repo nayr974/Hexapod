@@ -824,3 +824,83 @@ async def test_the_jobs_register_on_a_real_scheduler(store):
     assert scheduler.next_fire("mind_deliver") is None
     loop._arm("mind_deliver", 0.0)
     assert scheduler.next_fire("mind_deliver") is not None
+
+
+# ---------------------------------------------- task 20 Part B.2 and B.3
+
+
+def test_on_my_mind_renders_the_strongest_live_preoccupation(store):
+    """[rule 21] "`ON MY MIND:` | a live preoccupation | 120 chars".
+
+    Task 18 Part C.5 built `preoccupation.alive()` and left the call owed, so
+    the section emitted nothing while the concerns existed. Task 20 Part B.2 is
+    the one call in `brief.read_inputs`.
+    """
+    import time
+
+    from mind import preoccupation
+
+    now = time.time()
+    write_state(
+        store,
+        preoccupation.STATE,
+        {"concerns": [
+            {"text": "the quiet one", "strength": 0.3, "ts": now},
+            {"text": "whether the new voice sounds like me", "strength": 0.95, "ts": now},
+        ]},
+        writer="test",
+    )
+    lines = bf._on_my_mind_line(bf.read_inputs(store, now))
+    assert lines == ["ON MY MIND: whether the new voice sounds like me"]
+
+
+def test_on_my_mind_is_silent_with_no_live_concern(store):
+    """A section with no producer emits nothing, as it did before B.2."""
+    import time
+
+    assert bf._on_my_mind_line(bf.read_inputs(store, time.time())) == []
+
+
+def test_on_my_mind_is_capped_at_120_chars(store):
+    """[rule 21] "120 chars"."""
+    import time
+
+    from mind import preoccupation
+
+    now = time.time()
+    write_state(store, preoccupation.STATE,
+                {"concerns": [{"text": "x" * 400, "strength": 0.9, "ts": now}]}, writer="test")
+    line = bf._on_my_mind_line(bf.read_inputs(store, now))[0]
+    assert len(line) <= len("ON MY MIND: ") + bf.ON_MY_MIND_CHARS
+
+
+def test_mark_moment_and_admit_moment_write_the_same_payload(store):
+    """[task 18 C9, done in task 20 B.3] "the moment and curiosity writers exist
+    once".
+
+    The two callers are different processes -- a nightly faculty spawned with
+    only a store, and the loop inside the brain -- so they keep different
+    `writer` values on the row. What must not diverge is the payload, and it
+    cannot now: `mark_moment` calls `admit_moment`.
+    """
+    from mind.residents import admit_moment
+
+    route_effects.mark_moment(store, "a thing happened", now=1000.0, source="rest")
+    admit_moment(store, "a thing happened", now=1000.0, source="rest", significance="high")
+
+    rows = [r for r in store.query("ledger", where={"source": "memory"}, order="id")
+            if (r.get("json") or {}).get("event") == "mark_moment"]
+    assert len(rows) == 2
+    assert rows[0]["json"] == rows[1]["json"], "the payload is shaped in one place"
+    # The attribution is what tells them apart, and it is preserved.
+    assert rows[0]["writer"] == "brain.mind_loop"
+    assert rows[1]["writer"] == "mind.residents"
+
+
+def test_mark_moment_keeps_its_own_high_default(store):
+    """`mark_moment` defaults to `high`, `admit_moment` to `normal`. Delegating
+    must not quietly change what the loop records."""
+    route_effects.mark_moment(store, "a big thing", now=1000.0, source="felt_unnamed")
+    rows = store.query("ledger", where={"source": "memory"}, order="id desc", limit=1)
+    row = rows[0]
+    assert row["json"]["significance"] == "high"

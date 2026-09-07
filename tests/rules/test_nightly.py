@@ -556,6 +556,10 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     "people": (900.0, "s4.4, becoming.py:307-322"),
     "rituals": (900.0, "s4.4, becoming.py:307-322"),
     "intentions": (900.0, "s4.4, becoming.py:307-322"),
+    # Task 20 Part B.4. s4.4's `curiosity` slot is one of becoming's children in
+    # RUN_ORDER, so it takes the same per-child cap as its peers; s11's own
+    # "timeout 90" is the model call's deadline, not the faculty's kill.
+    "curiosity": (900.0, "s4.4, becoming.py:307-322"),
     "episodic": (900.0, "s4.4, becoming.py:307-322"),
     "concepts": (900.0, "s4.4, becoming.py:307-322"),
     "self_intentions": (900.0, "s4.4, becoming.py:307-322"),
@@ -567,6 +571,10 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     # with no cap at all. s10's numbers (900 / 1500 / 600 / 1800 / 900 s) are
     # refractories -- the gap between passes -- and their nightly halves here
     # are deterministic: arm expiry, a prune, a count, the 0.98 decay.
+    # Task 20 Part B.1. Rule 160 gives the fold no cap of its own; it is
+    # deterministic arithmetic over one day of samples plus a threshold over the
+    # occurrence ledger, with no model call, so it takes a short one.
+    "rhythm_fold": (60.0, "no rule (rule 160 gives the fold no cap; it is model-free)"),
     "loom": (60.0, "no rule (s10's 900 s is a refractory)"),
     "reverie": (60.0, "no rule (s10's 1500 s is a refractory)"),
     "replay": (60.0, "no rule (s10's 600 s is a refractory)"),

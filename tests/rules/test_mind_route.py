@@ -593,10 +593,19 @@ def test_bind_is_an_intent_ledger_row(store):
     assert rows[0]["writer"] == "mind.route"
 
 
-def test_nightly_is_task_15(store):
-    """[rule 147] becoming reconciles the durable ledger in the nightly window."""
-    with pytest.raises(NotImplementedError, match="task 15"):
-        route.nightly(store, None)
+def test_route_has_no_nightly_half_the_intentions_faculty_owns_rule_147(store):
+    """[rule 147] the durable ledger is reconciled by the `intentions` faculty,
+    not by route.
+
+    Task 20 Part B.1: rule 147's reconcile is `intentions.reconcile_durable`,
+    registered at ORDER 54, and s4.5 puts it in becoming because it reads the
+    digest -- which route does not. The task 15 stub that raised here is gone.
+    """
+    from mind import faculties, intentions
+
+    assert not hasattr(route, "nightly")
+    assert intentions.reconcile_durable is not None
+    assert "intentions" in faculties.ORDER
 
 
 def _iso(epoch: float) -> str:

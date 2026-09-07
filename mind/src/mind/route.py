@@ -44,7 +44,6 @@ from .common import (
     clamp,
     half_life_scale,
     local_hour,
-    nightly_stub,
     quiet_hours,
     read_state,
     slug,
@@ -828,6 +827,8 @@ def record_bind(store: StoreLike, *, now: float, intent: Mapping[str, Any], obse
     )
 
 
-def nightly(store: StoreLike, digest: Any) -> None:
-    """Task 15: becoming's `integrate_intents` reconciles the durable ledger."""
-    raise nightly_stub("route", "the durable intent reconciliation (rule 147) in becoming")
+# Rule 147's durable-intent reconciliation is NOT here, and route has no nightly
+# half. It runs as the `intentions` faculty (`intentions.reconcile_durable`,
+# registered at ORDER 54), which is where s4.5 puts it: becoming's reconcile of
+# the durable ledger reads the digest, and route does not. The task 15 stub that
+# stood here was removed in task 20 Part B.1 once the faculty existed.
