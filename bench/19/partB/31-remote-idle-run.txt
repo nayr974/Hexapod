@@ -1,0 +1,31 @@
+== START 2026-09-07T10:37:14Z : uv run python bench/19/partB/speak_trace.py --cell remote-idle --via run --runs 3 --start-run 4
+# bench/19/partB/speak_trace.py  cell remote-idle  2026-09-07T10:37:14.285Z
+  text:      /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt  278 chars, 54 words, ~21.4 s at 13.0 chars/s
+  clauses:   4 (clause)
+    0:  82 chars  The room is quiet this morning, and the light through the window is even and grey.
+    1:  74 chars  A fan turns somewhere down the hall, steady enough that nobody notices it.
+    2:  86 chars  On the table there is a cup of tea, a notebook, and a pen that has rolled to the wall.
+    3:  33 chars  Nothing here needs attention yet.
+  arm:       remote  tts=http://10.0.0.46:8013
+  trace knob:BRAIN_TTS_TRACE=1
+  via:       run  (a /robot turn, the Pi speaks)
+  busy:      False  (session busy-probe)
+  pi:        journal read over ssh pollen@10.0.0.43
+  out:       /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-idle
+  auth:      voice Bearer header (token found)   /robot Bearer header (token found)   (no token value is ever printed or written)
+
+== run 4 of 6  2026-09-07T10:37:14.285Z
+  -> /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-idle/4/run.json  (139 chunks)
+  first chunk 582.649 ms | RTF 1.2667 audio s/wall s | audio 35.6 s in 28.105 s | send lag p50 0.99 ms | LAN hop 26.449 ms
+
+== run 5 of 6  2026-09-07T10:37:55.038Z
+  -> /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-idle/5/run.json  (128 chunks)
+  first chunk 576.207 ms | RTF 1.2684 audio s/wall s | audio 36.08 s in 28.445 s | send lag p50 0.843 ms | LAN hop 20.007 ms
+
+== run 6 of 6  2026-09-07T10:38:36.139Z
+  -> /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-idle/6/run.json  (138 chunks)
+  first chunk 594.293 ms | RTF 1.2702 audio s/wall s | audio 36.08 s in 28.406 s | send lag p50 0.886 ms | LAN hop 38.093 ms
+
+# done: 3 run(s) under /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-idle
+# next: uv run python bench/19/partB/cells.py
+== END 2026-09-07T10:39:07Z rc=0

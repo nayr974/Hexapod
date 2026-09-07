@@ -1,0 +1,18 @@
+$ ssh -o BatchMode=yes pollen@10.0.0.43 "journalctl -u reachy-mini-daemon.service -o short-iso --no-pager --since '@1788777540' --until '@1788777792'"   # read-only
+3 ws-speak summary row(s) in the window
+  remote-busy/1  via=tts  None  no row
+  remote-busy/2  via=tts  None  no row
+  remote-busy/3  via=tts  None  no row
+  remote-busy/4  via=run  r7b930186d57d  matched, patched
+  remote-busy/5  via=run  r2a0b28160adf  matched, patched
+  remote-busy/6  via=run  r55cb8cd6c8c1  no row
+
+# retry for run 6 (drain had not landed at the first pull) 2026-09-07T10:43:20Z
+$ ssh -o BatchMode=yes pollen@10.0.0.43 "journalctl -u reachy-mini-daemon.service -o short-iso --no-pager --since '@1788777540' --until '@1788777800'"   # read-only
+4 ws-speak summary row(s) in the window
+  remote-busy/1  via=tts  None  no row
+  remote-busy/2  via=tts  None  no row
+  remote-busy/3  via=tts  None  no row
+  remote-busy/4  via=run  r7b930186d57d  matched
+  remote-busy/5  via=run  r2a0b28160adf  matched
+  remote-busy/6  via=run  r55cb8cd6c8c1  matched, patched

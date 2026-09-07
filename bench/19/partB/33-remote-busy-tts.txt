@@ -1,0 +1,31 @@
+== START 2026-09-07T10:39:31Z : uv run python bench/19/partB/speak_trace.py --cell remote-busy --via tts --runs 3 --busy
+# bench/19/partB/speak_trace.py  cell remote-busy  2026-09-07T10:39:31.540Z
+  text:      /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt  278 chars, 54 words, ~21.4 s at 13.0 chars/s
+  clauses:   4 (clause)
+    0:  82 chars  The room is quiet this morning, and the light through the window is even and grey.
+    1:  74 chars  A fan turns somewhere down the hall, steady enough that nobody notices it.
+    2:  86 chars  On the table there is a cup of tea, a notebook, and a pen that has rolled to the wall.
+    3:  33 chars  Nothing here needs attention yet.
+  arm:       remote  tts=http://10.0.0.46:8013
+  trace knob:BRAIN_TTS_TRACE=1
+  via:       tts  (the fixed text down the play-only tts path)
+  busy:      True  (session busy-probe)
+  pi:        journal read over ssh pollen@10.0.0.43
+  out:       /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-busy
+  auth:      voice Bearer header (token found)   /robot Bearer header (token found)   (no token value is ever printed or written)
+
+== run 1 of 3  2026-09-07T10:39:31.540Z
+  -> /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-busy/1/run.json  (71 chunks)
+  first chunk 591.071 ms | RTF 1.265 audio s/wall s | audio 18.72 s in 14.798 s | send lag p50 1.053 ms | LAN hop 34.871 ms
+
+== run 2 of 3  2026-09-07T10:40:03.376Z
+  -> /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-busy/2/run.json  (75 chunks)
+  first chunk 564.609 ms | RTF 1.1798 audio s/wall s | audio 18.72 s in 15.867 s | send lag p50 1.017 ms | LAN hop 8.409 ms
+
+== run 3 of 3  2026-09-07T10:40:33.868Z
+  -> /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-busy/3/run.json  (70 chunks)
+  first chunk 576.285 ms | RTF 1.1774 audio s/wall s | audio 18.72 s in 15.899 s | send lag p50 1.155 ms | LAN hop 20.085 ms
+
+# done: 3 run(s) under /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-busy
+# next: uv run python bench/19/partB/cells.py
+== END 2026-09-07T10:40:54Z rc=0

@@ -1,0 +1,31 @@
+== START 2026-09-07T10:40:59Z : uv run python bench/19/partB/speak_trace.py --cell remote-busy --via run --runs 3 --start-run 4 --busy
+# bench/19/partB/speak_trace.py  cell remote-busy  2026-09-07T10:40:59.973Z
+  text:      /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt  278 chars, 54 words, ~21.4 s at 13.0 chars/s
+  clauses:   4 (clause)
+    0:  82 chars  The room is quiet this morning, and the light through the window is even and grey.
+    1:  74 chars  A fan turns somewhere down the hall, steady enough that nobody notices it.
+    2:  86 chars  On the table there is a cup of tea, a notebook, and a pen that has rolled to the wall.
+    3:  33 chars  Nothing here needs attention yet.
+  arm:       remote  tts=http://10.0.0.46:8013
+  trace knob:BRAIN_TTS_TRACE=1
+  via:       run  (a /robot turn, the Pi speaks)
+  busy:      True  (session busy-probe)
+  pi:        journal read over ssh pollen@10.0.0.43
+  out:       /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-busy
+  auth:      voice Bearer header (token found)   /robot Bearer header (token found)   (no token value is ever printed or written)
+
+== run 4 of 6  2026-09-07T10:40:59.973Z
+  -> /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-busy/4/run.json  (122 chunks)
+  first chunk 575.185 ms | RTF 1.2782 audio s/wall s | audio 33.84 s in 26.474 s | send lag p50 1.008 ms | LAN hop 18.985 ms
+
+== run 5 of 6  2026-09-07T10:41:43.360Z
+  -> /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-busy/5/run.json  (114 chunks)
+  first chunk 579.059 ms | RTF 1.2436 audio s/wall s | audio 30.16 s in 24.252 s | send lag p50 0.966 ms | LAN hop 22.859 ms
+
+== run 6 of 6  2026-09-07T10:42:24.476Z
+  -> /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-busy/6/run.json  (170 chunks)
+  first chunk 565.277 ms | RTF 1.2735 audio s/wall s | audio 43.76 s in 34.361 s | send lag p50 0.988 ms | LAN hop 9.077 ms
+
+# done: 3 run(s) under /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-busy
+# next: uv run python bench/19/partB/cells.py
+== END 2026-09-07T10:43:05Z rc=0

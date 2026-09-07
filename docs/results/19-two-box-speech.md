@@ -757,9 +757,373 @@ decode costs the speech path 3.4 s of first audio and takes production from
   disk. **Confirmed**: the two journal pulls reported no unmasked hit, and
   `grep -ri 'token=' bench/19/partB` is empty.
 
+### B.2 Remote arm
+
+The other two of the brief's four cells, on `gx10-1` with **Tier A local and
+Tier B, TTS and STT on `gx10-2` (10.0.0.46)**. Taken 2026-09-07 10:35:54Z to
+10:43:05Z, one sitting, brain MainPID **2715214**
+(`ActiveEnterTimestamp` Mon 2026-09-07 10:34:01 UTC) with `BRAIN_TTS_TRACE=1`
+live, the arm read out of `~/.config/hexapod/brain.env` by the driver on every
+run: `arm: remote`, `arm_matches_cell: true`, `tts=http://10.0.0.46:8013`.
+The three local speech units were down for the whole sitting. The robot spoke
+the six `--via run` replies over the head link, as the mode requires. Nothing
+was written to `gx10-2`: the brain's own engine calls, plus one read-only
+`GET /health` and the 5 s `GET /metrics` poll on `10.0.0.46:8004`.
+
+Versions unchanged from B.1: driver 580.173.02, kernel 6.17.0-1032-nvidia,
+Tier A vLLM 0.28.0 on `127.0.0.1:8000`, `uv` 0.12.9. Remote TTS
+`http://10.0.0.46:8013/health` → `{"status":"ok","model_loaded":true}`; remote
+Tier B `http://10.0.0.46:8004/health` → 200. `gx10-2`'s own GPU and engine
+lines for this window are that box's worker's to report, under
+`bench/17/task19-windows/2026-09-07T1020Z/`; none of the numbers below are
+read from that box.
+
+The four commands, each `uv run`, in order, with their times:
+
+```
+10:35:53Z  uv run python bench/19/partB/speak_trace.py --cell remote-idle --via tts --runs 3
+10:37:14Z  uv run python bench/19/partB/speak_trace.py --cell remote-idle --via run --runs 3 --start-run 4
+10:39:24Z  uv run python bench/19/partB/pi_backfill.py --since 2026-09-07T10:35:00Z --until 2026-09-07T10:39:24Z remote-idle
+10:39:31Z  uv run python bench/19/partB/speak_trace.py --cell remote-busy --via tts --runs 3 --busy
+10:40:59Z  uv run python bench/19/partB/speak_trace.py --cell remote-busy --via run --runs 3 --start-run 4 --busy
+10:43:05Z  uv run python bench/19/partB/pi_backfill.py --since 2026-09-07T10:39:00Z --until 2026-09-07T10:43:05Z remote-busy   # run 6 not yet drained
+10:43:19Z  uv run python bench/19/partB/pi_backfill.py --since 2026-09-07T10:39:00Z --until 2026-09-07T10:43:19Z remote-busy   # run 6 patched
+10:43:35Z  uv run python bench/19/partB/cells.py --out bench/19/partB/cells.md
+```
+
+Console output in `bench/19/partB/30-…` through `36-…`; the derived tables in
+`37-b2-summary.txt`, `38-gpu-vllm-remote.txt` and the rebuilt `cells.md`.
+
+The fixed text is unchanged and produced the same **898,560 bytes = 18.720 s**
+of 24 kHz mono PCM in all six `--via tts` runs on this arm as on the local one,
+so the two arms' `--via tts` cells are the same bytes either side.
+
+#### The four cells, side by side
+
+Medians of three; the min–max is the three runs. Split by driver mode, as B.1
+split them, because `--via tts` holds the text constant with no Pi on the far
+end and `--via run` gives up the fixed text to put the Pi there. `RTF` above
+1.0 is faster than real time; the reciprocal column is the sense tasks 05, 06
+and 17 report (`gx10-2` standalone 0.734). The `local-*` rows are B.1's,
+unchanged.
+
+| cell | mode | runs | text | **first chunk** engine→brain ms, p50 (min–max) | **RTF** audio s / wall s | wall s / audio s | audio s | produce s | send lag p50 / max ms | Pi `behind` ms | Pi `behind` % of wall | Pi `slow` | Pi `max_gap` ms | Pi `first_text` ms | underruns |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `local-idle` | `--via tts` | 3 | fixed, 18.72 s | 570.3 (559.9–571.9) | 1.285 | 0.778 | 18.72 | 14.57 | 2.17 / 2.53 | — | — | — | — | — | — |
+| `local-idle` | `--via run` | 3 | model reply | 871.4 (870.8–872.0) | 0.911 | 1.098 | 35.52 | 39.11 | 1.48 / 2.47 | 36,609 | 74.6 | 333 of 1,836 (18.1 %) | 3,554 (3,542–3,557) | 9–17 | 2 per run |
+| `local-busy` | `--via tts` | 3 | fixed, 18.72 s | 3,953.4 (3,629.7–4,612.2) | 0.441 | 2.268 | 18.72 | 42.46 | 1.61 / 2.59 | — | — | — | — | — | — |
+| `local-busy` | `--via run` | 3 | model reply | 3,571.3 (3,558.8–3,573.9) | 0.755 | 1.324 | 35.84 | 47.45 | 1.47 / 2.42 | 42,324 | 75.5 | 277 of 1,862 (14.9 %) | 3,578 (3,575–3,590) | 8–19 | 2–6 per run |
+| **`remote-idle`** | `--via tts` | 3 | fixed, 18.72 s | **575.7** (566.7–653.8) | **1.268** | 0.788 | 18.72 | 14.76 | 1.12 / 1.44 | — | — | — | — | — | — |
+| **`remote-idle`** | `--via run` | 3 | model reply | **582.6** (576.2–594.3) | **1.268** | 0.788 | 36.08 | 28.41 | 0.89 / 3.19 | 25,969 (25,950–26,057) | 66.5 | 422 of 1,941 (21.6 %) | **571 (567–577)** | 9–10 | **0–1 per run** |
+| **`remote-busy`** | `--via tts` | 3 | fixed, 18.72 s | **576.3** (564.6–591.1) | **1.180** | 0.848 | 18.72 | 15.87 | 1.05 / 1.55 | — | — | — | — | — | — |
+| **`remote-busy`** | `--via run` | 3 | model reply | **575.2** (565.3–579.1) | **1.274** | 0.785 | 33.84 | 26.47 | 0.99 / 6.50 | 24,443 (22,054–31,517) | 66.5 | 380 of 1,815 (20.9 %) | **566 (557–571)** | 8–10 | **1 per run** |
+
+What the two new rows say against the two old ones:
+
+* **Contention disappears from the speech path.** On the local arm one
+  concurrent decode took the fixed text's first chunk from 570 ms to 3,953 ms
+  (×6.9) and production from 1.285 to 0.441. On the remote arm the same busy
+  probe moves the first chunk 575.7 → 576.3 ms (**0.6 ms**, inside the run
+  spread) and production 1.268 → 1.180 in `--via tts`, 1.268 → 1.274 in
+  `--via run`. The engine is on the other box's GPU and Tier A's decode no
+  longer touches it.
+* **The `--via run` cell is the one that changed character.** Locally it was
+  0.911 idle and 0.755 busy — below real time in both, which is task 15
+  D.3.3's wall. Remotely it is **1.268 idle and 1.274 busy**: the same reply
+  produced faster than it is spoken whether or not Tier A is decoding.
+* **The Pi stops starving.** `behind` falls from 74.6/75.5 % of the reply's
+  wall to **66.5 % in both remote cells**, `max_gap` from 3,554–3,590 ms to
+  **557–577 ms**, and underruns from 2 per run (idle) and 2–6 (busy) to
+  **0–1 per run** in both. `slow` as a share of chunks *rises* (18.1/14.9 % →
+  21.6/20.9 %) because the reply's wall shrank faster than its late chunks
+  did — the same arithmetic B.1 flagged in the other direction.
+* **The send to the Pi is still not the problem, and is slightly cheaper.**
+  Brain-side send lag is p50 0.89–1.12 ms on this arm against 1.47–2.17 ms on
+  the local one, on a box whose GPU is now doing a third of the work. Two
+  single-run maxima stand out — 3.19 ms (`remote-idle` 6) and 6.50 ms
+  (`remote-busy` 6) — and both are one chunk out of 138 and 170.
+
+#### Brain-side minus Pi-side, and the drain tail
+
+Same table as B.1's, for the remote runs; the local rows repeated for the
+comparison:
+
+| run | Pi `wall_s` | brain produce s | **Pi wall − brain produce** (drain tail) |
+|---|---|---|---|
+| `local-idle` 4 / 5 / 6 | 51.38 / 48.58 / 49.06 | 41.01 / 38.99 / 39.11 | 10.37 / 9.59 / 9.95 |
+| `local-busy` 4 / 5 / 6 | 56.03 / 56.05 / 47.68 | 47.45 / 47.49 / 39.67 | 8.58 / 8.57 / 8.01 |
+| `remote-idle` 4 / 5 / 6 | 38.79 / 39.16 / 39.76 | 28.11 / 28.45 / 28.41 | **10.69 / 10.72 / 11.35** |
+| `remote-busy` 4 / 5 / 6 | 36.78 / 33.18 / 47.14 | 26.47 / 24.25 / 34.36 | **10.31 / 8.93 / 12.78** |
+
+B.1's reading holds and is confirmed by the other arm: this difference is the
+Pi **playing out** what the brain has already finished sending, not the head
+link's carry. It is now *larger* on the arm where everything is faster
+(10.3–12.8 s remote against 8.0–10.4 s local), which is exactly what a drain
+tail does when production outruns playback: the brain finishes sooner, so the
+Pi has more left in hand. `cells.py`'s `brain − Pi` column is this quantity
+with the sign reversed (−10.7 s `remote-idle`, −10.3 s `remote-busy`) and is
+left as the tool's own output.
+
+#### The head link's share: the column that is actually constant
+
+The brief expected one column to be the same in all four cells. **It is not
+`max_gap`.** `max_gap` is 3,554–3,590 ms on the local arm and 557–577 ms on
+the remote one — a sixfold difference across the same head link, the same Pi
+and the same 20 ms frames. It cannot be the link: `max_gap` is the worst
+*inter-arrival* gap, and it tracks whatever stalls upstream of the socket. On
+the local arm that is a clause boundary waiting on a TTS engine sharing a GPU
+with Tier A (and 3.55 s is of the order of that arm's own first-chunk
+latency); on the remote arm the engine answers in 0.57 s and the worst gap is
+0.57 s. B.1 read it as the head link's own worst-case carry because it had one
+arm's numbers; with the second arm it reads as an upstream-production number,
+like the drain tail.
+
+**The column that is constant across all four cells is the Pi's
+`first_text_ms`: 8–19 ms in all twelve `--via run` runs, p50 ≈ 10 ms**, and it
+does not move with the arm (9–17 local, 8–10 remote) or with the GPU load. That
+is the brain's first frame leaving `send_bytes` to the Pi's daemon acting on
+it — the head link's share, and it is one hundredth of the differences the
+cells are measuring. Beside it, the brain-side send lag (p50 0.89–2.17 ms, max
+6.5 ms in twenty-four runs) bounds the brain's own contribution.
+
+The per-chunk `brain send → arrival` from the `--via tts` runs' `chunks.csv`
+is not the head link at all in either arm — the driver is the far end and it
+runs on this box — and it reads p50 −0.1 to −0.6 ms (the two clocks are the
+same clock; the sign is a read/write ordering artefact) with a max of ~42 ms
+in every cell. It is recorded, and it is a loopback number.
+
+#### What the busy probe did, and the GPU with three engines gone
+
+1 Hz GPU sampling by `bash bench/05/gpu_sample.sh 1500 bench/19/partB/gpu-remote.csv`,
+started 10:35:44Z (PID 2720275) and stopped by PID at 10:43:19Z, 455 rows; the
+5 s poller (PID 2720276), which polls **Tier A on `127.0.0.1:8000` and Tier B
+on `10.0.0.46:8004`, both read-only GETs**, stopped the same way, 89 rows. No
+throttling in any sample (`clocks_throttle_reasons.active` `0x0…0` in all 455).
+
+| cell / mode | GPU power W p50 / max | GPU util % p50 | SM MHz p50 | temp max °C | Tier A running p50 (max) | Tier A waiting p50 (max) | Tier B running p50 (max) | Tier B waiting p50 (max) |
+|---|---|---|---|---|---|---|---|---|
+| `remote-idle` `--via tts` | **10.2 / 10.5** | **0** | 2405 | 42 | 0.0 (0.0) | 0.0 (0.0) | 0.0 (0.0) | 0.0 (0.0) |
+| `remote-idle` `--via run` | **11.0 / 81.3** | **0** | 2411 | 55 | 0.0 (1.0) | 0.0 (0.0) | 0.0 (0.0) | 0.0 (0.0) |
+| `remote-busy` `--via tts` | 33.5 / 82.5 | 96 | 2522 | 63 | 1.0 (1.0) | 0.0 (0.0) | 0.0 (1.0) | 0.0 (0.0) |
+| `remote-busy` `--via run` | 34.7 / 84.6 | 96 | 2502 | 64 | 1.0 (2.0) | 0.0 (0.0) | 0.0 (1.0) | 0.0 (0.0) |
+
+Two things here that the local cells could not show. **Idle now reads idle.**
+B.1 measured 95–96 % utilisation and 32.9 W in *every* cell including the idle
+one and concluded utilisation was not the signal; with the three speech units
+stopped, `remote-idle` reads **0 % and 10.2 W**. The 95 % floor on the local
+arm was the resident speech engines, not Tier A. This box's GPU on the remote
+arm is genuinely quiet between decodes. And **Tier B answered from the other
+box** — `num_requests_running` on `10.0.0.46:8004` touched 1 during the busy
+cells, i.e. the mind loop's Tier B traffic left this box, as the arm intends.
+Neither number is `gx10-2`'s GPU; that box's worker reports its own.
+
+#### The STT path: not exercised by these cells, and why
+
+The brief asks for the `--via run` turns' STT first-partial and final latency,
+since the microphone stream crosses Wi-Fi upstream on this arm. **The rows do
+not carry them, on either arm, and not because of the arm.** Every `--via run`
+run's `turn_marks` in the ledger has `anchor: "attach"`, `transcript_chars: 0`,
+`driven: true`, and its `chain` reads:
+
+```
+eos_to_first_partial_ms: null   eos_to_commit_ms: null   eos_to_final_ms: null
+final_to_send_ms: null          send_to_first_delta_ms: null
+```
+
+in all twelve runs, six local and six remote. `speak_trace.py --via run` drives
+a `chat.send` on `/robot` — text in, no audio in — so the voice gateway's STT
+leg never runs and its marks are correctly null; the chain is anchored at
+`attach` instead of at end-of-speech. What the same rows *do* give, and it is
+the downstream half of the same chain, is `eos`(=attach)`→first clause` and
+`→first audio`:
+
+| cell | attach→first clause ms (3 runs) | **attach→first audio ms** (3 runs) |
+|---|---|---|
+| `local-idle` | 779 / 859 / 894 | 1,651 / 1,732 / 1,766 |
+| `local-busy` | 847 / 842 / 954 | **4,407 / 4,414 / 4,529** |
+| `remote-idle` | 732 / 813 / 824 | **1,315 / 1,390 / 1,419** |
+| `remote-busy` | 889 / 775 / 1,177 | **1,464 / 1,354 / 1,743** |
+
+Read across the busy row: first audio after the turn starts is **4.4 s local,
+1.5 s remote**, a 2.9–3.1 s saving, and the remote arm's busy figure is within
+0.2 s of its own idle figure. The first-clause column barely moves (0.73–1.18 s
+everywhere) because that is Tier A, which is local on both arms.
+
+A real STT number needs a turn with audio going in: Part C's harness turns and
+Part D's spoken turns are where it comes from, and on this arm that path adds
+the Wi-Fi hop upstream of the brain. **Recorded as not-measured here rather
+than substituted.**
+
+#### Not clean
+
+* **`remote-busy` run 6 needed the backfill twice.** Its reply was the longest
+  of the sitting (43.76 s of audio) and its Pi `ws-speak summary` had not been
+  written when `pi_backfill.py` first ran 3 s after the driver exited; the run
+  reported `no row`. Recorded, then re-run 14 s later with the window extended
+  — `matched, patched`, and runs 4 and 5 reported `matched` (already patched,
+  not re-written). **12 of 12 `--via run` runs across the four cells now carry
+  their Pi row.** This is B.1's drain-tail race, unchanged: the backfill has to
+  be later than the drain, which on this arm is 10–13 s, not 7–9 s.
+* The `--via tts` runs have **no Pi row** on this arm either, by design;
+  `cells.py`'s "what is missing" names runs 1–3 of both remote cells for that
+  reason, correctly.
+* `cells.py`'s per-cell row still merges the two modes into one median; the
+  table above splits them, and `cells.md` is kept unedited as the tool's output.
+* The `--via run` replies are the model's, so their length is not fixed:
+  35.60 / 36.08 / 36.08 s idle and 33.84 / 30.16 / 43.76 s busy. Their RTF,
+  `behind` and `slow` are comparable as ratios, which is what the table reports.
+* `remote-idle` run 1 is the sitting's one outlier first chunk, 653.8 ms
+  against 566.7 and 575.7 — a first-request effect on the remote engine after
+  five minutes idle; it is left in the median (575.7) and shown in the min–max.
+* Nothing on `gx10-2` was started, stopped or configured. The only traffic to
+  it was the brain's own engine calls, one `/health` GET and the 5 s
+  `/metrics` GET.
+* The Pi journal was read read-only over SSH by `bench/10/pi_summary.py`,
+  whose `fetch_journal` masks `?token=`-style query secrets before anything
+  reaches disk. **Confirmed for this sitting**: the three journal pulls
+  reported no unmasked hit, and `grep -ril 'token=' bench/19/partB bench/19/partC`
+  is empty. The driver's own auth line prints `(token found)` and never a value.
+* **B.1's 1 Hz sampler outlived its `kill`.** `bench/19/partB/gpu.csv` kept
+  growing to 10:43:04Z, i.e. the full 1,500 s B.1 asked for from 10:18:04Z; one
+  of the two PIDs B.1 recorded as "stopped by PID at 10:27:53" was not. It was
+  found already exited at the end of this sitting, so nothing was killed here.
+  The effect is that `gpu.csv` also covers this window from a second 1 Hz
+  `nvidia-smi` reader; **`gpu-remote.csv` is the file the B.2 table is built
+  from**, and two `nvidia-smi` polls a second is not a load this box notices
+  (`remote-idle` still reads 0 % and 10.2 W). Worth a check next sitting that a
+  `kill` took.
+
+#### The three local units, as found
+
+Read (not changed) at 10:35Z, after Part A's `speech-remote` had stopped them:
+
+| unit | `ActiveState` / `SubState` | `Result` | `ExecMainCode` / `ExecMainStatus` |
+|---|---|---|---|
+| `tts-qwen3-vc` | `inactive` / `dead` | `success` | 2 / 15 (exited on SIGTERM) |
+| `tier-b-vllm` | `inactive` / `dead` | `success` | 1 / 0 (exited 0) |
+| **`stt-nemo-speech`** | **`failed` / `failed`** | **`timeout`** | **2 / 9 (SIGKILL)** |
+
+`systemctl --user status stt-nemo-speech --no-pager | head -5`:
+
+```
+× stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod)
+     Loaded: loaded (/home/ryan/.config/systemd/user/stt-nemo-speech.service; enabled; preset: enabled)
+     Active: failed (Result: timeout) since Mon 2026-09-07 10:33:54 UTC; 1min 16s ago
+   Duration: 1d 4h 35min 46.733s
+```
+
+**Why it is `failed` and not `inactive`, and whose doing it is.** The journal
+is unambiguous:
+
+```
+10:32:54 Stopping stt-nemo-speech.service...
+10:33:54 stt-nemo-speech.service: State 'stop-sigterm' timed out. Killing.
+10:33:54 Killing process 43533 (nemo-speech) with signal SIGKILL.
+10:33:54 Main process exited, code=killed, status=9/KILL
+10:33:54 Failed with result 'timeout'.
+```
+
+**It is the engine's doing, not the unit's.** The unit has no `ExecStop`, the
+defaults `KillMode=control-group` / `KillSignal=SIGTERM`, `TimeoutStopSec=60`
+and no `SuccessExitStatus` — a stop that a well-behaved process would answer in
+milliseconds. `nemo-speech` (PID 43533, up 1 d 4 h 36 m, 908.9 MiB peak) did not
+exit on SIGTERM within the 60 s, so systemd escalated to SIGKILL; a stop that
+ends in the escalation is `Result=timeout`, and a unit whose result is not
+`success` is left `failed` rather than `inactive`. This is **not** task 10's
+brain case, where the unit exited *on* SIGTERM with 143 and the fix was to tell
+systemd that 143 is a success — here the process never exited on the signal at
+all, and `SuccessExitStatus=SIGKILL` would only paper over a 60 s stop. The
+honest fixes are in the unit (a `TimeoutStopSec` that matches what the engine
+needs, or an `ExecStop` that asks the server to shut down) or in the engine
+(handle SIGTERM), and both are Part A's to make, not this measurement's.
+The stop took **60 s** as a result, which is worth knowing before any arm
+switch is timed. Note also that the 2026-09-06 04:52 stop in the journal was
+instantaneous — the engine had been up 59 s and had no model resident; the
+hang appears after a long run.
+
+### B.3 The LAN hop's share
+
+The brief's B.3: on the remote arm, the gap between the engine's standalone
+first chunk on `gx10-2` (**556.2 ms**, task 17 Part C.2, that box's number) and
+what this box's brain sees is the LAN hop's share. Per cell, `--via tts` mode,
+which is the mode that holds the text constant:
+
+| cell | mode | brain-seen first chunk ms, p50 (min–max) | `gx10-2` standalone ms | **LAN hop's share** ms, p50 (min–max) |
+|---|---|---|---|---|
+| `remote-idle` | `--via tts` | 575.7 (566.7–653.8) | 556.2 | **19.5 (10.5–97.6)** |
+| `remote-busy` | `--via tts` | 576.3 (564.6–591.1) | 556.2 | **20.1 (8.4–34.9)** |
+| `remote-idle` | `--via run` | 582.6 (576.2–594.3) | 556.2 | 26.4 (20.0–38.1) |
+| `remote-busy` | `--via run` | 575.2 (565.3–579.1) | 556.2 | 19.0 (9.1–22.9) |
+
+**The LAN hop costs about 20 ms of first audio, p50, and it does not care
+whether this box's GPU is busy.** 19.5 ms idle against 20.1 ms busy in the
+constant-text mode is a 0.6 ms difference, which is noise at this scale; the
+whole twelve-run spread is 8.4–97.6 ms and every value above 40 ms is one run,
+`remote-idle` 1, the first request to an engine that had been idle five
+minutes. The p50 sits exactly where task 17 A.2's ping p50 of 6.7 ms and its
+p95 of 75 ms said a request/response round trip plus a first PCM frame would
+sit; the tail is the same Wi-Fi tail that task 17 measured, and it shows up
+here as one run in twelve, not as a floor.
+
+Set that beside what the hop buys. **20 ms of transport against 3,383 ms of
+contention**: the same fixed text's first chunk is 3,953 ms on the local arm
+with one concurrent decode and 576 ms on the remote arm with the same decode
+running. On this path, today, over Wi-Fi, the hop is 0.6 % of the number it
+removes.
+
+The per-chunk send timing says the same thing for the steady state and not
+just the first byte. Brain-side send lag — chunk out of the adapter to its last
+20 ms frame handed to `send_bytes` — is p50 **0.89–1.12 ms** on the remote arm
+against **1.47–2.17 ms** on the local one, i.e. the hop does not add measurable
+per-chunk cost on this box's side at all; what changes is that the chunks are
+bigger and more numerous (65–170 per run remote against 31–62 local, `chunk_bytes_p50`
+14,474 B) because the remote engine streams them as fast as it makes them.
+
+And the Pi's own worst gap, the column B.1 nominated as the head link's stable
+one: **3,554–3,590 ms local against 557–577 ms remote**, over the same head
+link, the same Pi and the same frames in every cell. Since the head link is
+identical in all four cells, that sixfold difference is *by construction*
+upstream of the brain — it is the TTS engine's first-chunk latency at a clause
+boundary, which is 3.5 s when the engine shares a GPU with Tier A and 0.57 s
+when it does not. The head link's actual share is the constant column named in
+B.2: the Pi's `first_text_ms`, **8–19 ms across all twelve runs and both arms**.
+So of a `--via run` turn's ~1.3 s to first audio on the remote arm, roughly
+20 ms is the LAN hop to `gx10-2`, roughly 10 ms is the head link to the Pi, and
+the rest is Tier A's first clause plus the engine's own 556 ms.
+
 ## Part C: the turns
 
-**[pending]**
+The ten-turn ABAB tables are **[pending]**.
+
+### The reverse-direction transfer (closes task 17 A.2): not measured
+
+`bash bench/19/partC/pull_from_gx10_2.sh --out bench/19/partC/01-reverse-transfer.txt`,
+2026-09-07 10:43:39Z, **exit 2, nothing pulled and nothing timed**: `gx10-2` is
+not serving a 10 MB file at any address the script knows. It probed, GET only,
+read-only, four candidates and got no content-length from any:
+`http://10.0.0.46:8099/xfer-10mb.bin`, `…:8099/xfer/xfer-10mb.bin`,
+`…:8000/xfer-10mb.bin`, `…:8080/xfer-10mb.bin`. Nothing else was sent to that
+box and nothing on it was touched; the script refuses to derive a link number
+from the three engine ports because that would put its GPU in the measurement.
+
+**What `gx10-2`'s worker must serve for this one line to exist** (its box, its
+call — passed through the planning session, per CLAUDE.md):
+
+```
+mkdir -p ~/xfer && cd ~/xfer
+head -c 10485760 /dev/urandom > xfer-10mb.bin
+sha256sum xfer-10mb.bin          # recorded in gx10-2's results
+python3 -m http.server 8099 --bind 10.0.0.46
+```
+
+Exactly 10,485,760 bytes of random (incompressible) data, the size task 17 A.2
+used in the other direction so the two numbers compare; bound to `10.0.0.46`,
+because task 17 A.1 found that box answers there and not on loopback; up for
+the length of the window and then stopped. When it is up, the one line here is
+the same command re-run. Until then **task 17 A.2 stays open**, and the only
+gx10-2→gx10-1 throughput figure on record remains task 17's own from that box's
+side (33 Mbit/s one stream, 176 on eight).
+
 
 ## Part D: Ryan's turns
 

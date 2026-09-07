@@ -1,0 +1,8 @@
+$ ssh -o BatchMode=yes pollen@10.0.0.43 "journalctl -u reachy-mini-daemon.service -o short-iso --no-pager --since '@1788777300' --until '@1788777564'"   # read-only
+3 ws-speak summary row(s) in the window
+  remote-idle/1  via=tts  None  no row
+  remote-idle/2  via=tts  None  no row
+  remote-idle/3  via=tts  None  no row
+  remote-idle/4  via=run  ra7191f5de464  matched, patched
+  remote-idle/5  via=run  r480d70e87497  matched, patched
+  remote-idle/6  via=run  rf38e1d264a42  matched, patched

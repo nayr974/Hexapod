@@ -1,0 +1,44 @@
+== per cell, split by mode ==
+cell | mode | first p50 | first min-max | RTF | wall/audio | audio s | produce s | lag p50 | lag max | behind ms | behind% | slow | slow% | max_gap | underrun | LANhop p50 | LANhop min-max
+local-idle | tts | 570.3 | 559.9-571.8 | 1.285 | 0.778 | 18.72 | 14.57 | 2.17 | 2.53 | - | - | - | - | - | - | - | -
+local-idle | run | 871.3 | 870.7-871.9 | 0.911 | 1.098 | 35.52 | 39.11 | 1.48 | 2.46 | 36609 | 74.6 | 333 | 18.1 | 3554 (3542.0-3557.0) | 2-2 | - | -
+local-busy | tts | 3953.4 | 3629.7-4612.2 | 0.441 | 2.268 | 18.72 | 42.46 | 1.61 | 2.59 | - | - | - | - | - | - | - | -
+local-busy | run | 3571.2 | 3558.8-3573.8 | 0.755 | 1.324 | 35.84 | 47.45 | 1.47 | 2.42 | 42324 | 75.5 | 277 | 14.9 | 3578 (3575.0-3590.0) | 2-6 | - | -
+remote-idle | tts | 575.7 | 566.7-653.8 | 1.268 | 0.788 | 18.72 | 14.76 | 1.12 | 1.44 | - | - | - | - | - | - | 19.5 | 10.5-97.6
+remote-idle | run | 582.6 | 576.2-594.3 | 1.268 | 0.788 | 36.08 | 28.41 | 0.89 | 3.19 | 25969 | 66.5 | 422 | 21.6 | 571 (567.0-577.0) | 0-1 | 26.4 | 20.0-38.1
+remote-busy | tts | 576.3 | 564.6-591.1 | 1.180 | 0.848 | 18.72 | 15.87 | 1.05 | 1.55 | - | - | - | - | - | - | 20.1 | 8.4-34.9
+remote-busy | run | 575.2 | 565.3-579.1 | 1.274 | 0.785 | 33.84 | 26.47 | 0.99 | 6.50 | 24443 | 66.5 | 380 | 20.9 | 566 (557.0-571.0) | 1-1 | 19.0 | 9.1-22.9
+
+== drain tail / brain last send vs Pi socket (via run) ==
+local-idle 4 pi_start 1788776366.4729998 pi_end 1788776417.853 pi_wall 51.38 produce_s 41.009 brain-pi -10.371
+local-idle 5 pi_start 1788776420.023 pi_end 1788776468.603 pi_wall 48.58 produce_s 38.994 brain-pi -9.586
+local-idle 6 pi_start 1788776471.8300002 pi_end 1788776520.89 pi_wall 49.06 produce_s 39.109 brain-pi -9.951
+local-busy 4 pi_start 1788776694.869 pi_end 1788776750.899 pi_wall 56.03 produce_s 47.448 brain-pi -8.582
+local-busy 5 pi_start 1788776759.232 pi_end 1788776815.282 pi_wall 56.05 produce_s 47.485 brain-pi -8.565
+local-busy 6 pi_start 1788776824.0479999 pi_end 1788776871.728 pi_wall 47.68 produce_s 39.674 brain-pi -8.006
+remote-idle 4 pi_start 1788777434.588 pi_end 1788777473.378 pi_wall 38.79 produce_s 28.105 brain-pi -10.685
+remote-idle 5 pi_start 1788777475.3279998 pi_end 1788777514.488 pi_wall 39.16 produce_s 28.445 brain-pi -10.715
+remote-idle 6 pi_start 1788777516.433 pi_end 1788777556.193 pi_wall 39.76 produce_s 28.406 brain-pi -11.354
+remote-busy 4 pi_start 1788777664.456 pi_end 1788777701.236 pi_wall 36.78 produce_s 26.474 brain-pi -10.306
+remote-busy 5 pi_start 1788777707.904 pi_end 1788777741.084 pi_wall 33.18 produce_s 24.252 brain-pi -8.928
+remote-busy 6 pi_start 1788777748.343 pi_end 1788777795.483 pi_wall 47.14 produce_s 34.361 brain-pi -12.779
+
+== marks chain (via run) ==
+local-idle 4 anchor attach transcript_chars 0 eos_first_partial None eos_final None eos_first_clause 779.375 eos_first_audio 1650.603
+local-idle 5 anchor attach transcript_chars 0 eos_first_partial None eos_final None eos_first_clause 859.163 eos_first_audio 1731.636
+local-idle 6 anchor attach transcript_chars 0 eos_first_partial None eos_final None eos_first_clause 894.329 eos_first_audio 1766.012
+local-busy 4 anchor attach transcript_chars 0 eos_first_partial None eos_final None eos_first_clause 846.983 eos_first_audio 4406.835
+local-busy 5 anchor attach transcript_chars 0 eos_first_partial None eos_final None eos_first_clause 842.034 eos_first_audio 4413.909
+local-busy 6 anchor attach transcript_chars 0 eos_first_partial None eos_final None eos_first_clause 954.183 eos_first_audio 4528.541
+remote-idle 4 anchor attach transcript_chars 0 eos_first_partial None eos_final None eos_first_clause 731.566 eos_first_audio 1314.778
+remote-idle 5 anchor attach transcript_chars 0 eos_first_partial None eos_final None eos_first_clause 812.895 eos_first_audio 1389.604
+remote-idle 6 anchor attach transcript_chars 0 eos_first_partial None eos_final None eos_first_clause 823.728 eos_first_audio 1418.549
+remote-busy 4 anchor attach transcript_chars 0 eos_first_partial None eos_final None eos_first_clause 888.532 eos_first_audio 1464.032
+remote-busy 5 anchor attach transcript_chars 0 eos_first_partial None eos_final None eos_first_clause 774.724 eos_first_audio 1354.298
+remote-busy 6 anchor attach transcript_chars 0 eos_first_partial None eos_final None eos_first_clause 1177.183 eos_first_audio 1742.973
+
+== per-chunk brain->driver (via tts only, driver is far end) ==
+local-idle tts n= 93 p50 -0.094 max 41.805
+local-busy tts n= 93 p50 -0.095 max 41.868
+remote-idle tts n= 201 p50 -0.601 max 42.581
+remote-busy tts n= 216 p50 -0.321 max 42.112

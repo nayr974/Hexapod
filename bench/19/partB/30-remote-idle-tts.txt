@@ -1,0 +1,31 @@
+== START 2026-09-07T10:35:53Z : uv run python bench/19/partB/speak_trace.py --cell remote-idle --via tts --runs 3
+# bench/19/partB/speak_trace.py  cell remote-idle  2026-09-07T10:35:54.083Z
+  text:      /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt  278 chars, 54 words, ~21.4 s at 13.0 chars/s
+  clauses:   4 (clause)
+    0:  82 chars  The room is quiet this morning, and the light through the window is even and grey.
+    1:  74 chars  A fan turns somewhere down the hall, steady enough that nobody notices it.
+    2:  86 chars  On the table there is a cup of tea, a notebook, and a pen that has rolled to the wall.
+    3:  33 chars  Nothing here needs attention yet.
+  arm:       remote  tts=http://10.0.0.46:8013
+  trace knob:BRAIN_TTS_TRACE=1
+  via:       tts  (the fixed text down the play-only tts path)
+  busy:      False  (session busy-probe)
+  pi:        journal read over ssh pollen@10.0.0.43
+  out:       /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-idle
+  auth:      voice Bearer header (token found)   /robot Bearer header (token found)   (no token value is ever printed or written)
+
+== run 1 of 3  2026-09-07T10:35:54.084Z
+  -> /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-idle/1/run.json  (66 chunks)
+  first chunk 653.768 ms | RTF 1.2566 audio s/wall s | audio 18.72 s in 14.897 s | send lag p50 1.14 ms | LAN hop 97.568 ms
+
+== run 2 of 3  2026-09-07T10:36:20.268Z
+  -> /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-idle/2/run.json  (70 chunks)
+  first chunk 575.694 ms | RTF 1.269 audio s/wall s | audio 18.72 s in 14.752 s | send lag p50 1.092 ms | LAN hop 19.494 ms
+
+== run 3 of 3  2026-09-07T10:36:46.290Z
+  -> /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-idle/3/run.json  (65 chunks)
+  first chunk 566.716 ms | RTF 1.2684 audio s/wall s | audio 18.72 s in 14.759 s | send lag p50 1.117 ms | LAN hop 10.516 ms
+
+# done: 3 run(s) under /home/ryan/Repos/Hexapod/bench/19/partB/runs/remote-idle
+# next: uv run python bench/19/partB/cells.py
+== END 2026-09-07T10:37:02Z rc=0
