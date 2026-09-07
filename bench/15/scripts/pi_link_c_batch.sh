@@ -1,4 +1,13 @@
 #!/bin/bash
+# bench/15/scripts/pi_link_c_batch.sh -- task 15 Part C, the robot side, head link.
+#
+#     ssh pollen@10.0.0.43 'bash -s' < bench/15/scripts/pi_link_c_batch.sh
+#
+# Runs ON THE ROBOT over the head link: Part B's TCP/HTTP retry (fired 8 s after
+# the address settled rather than 1 s, to avoid the EADDRNOTAVAIL race) and Part
+# C's three 10 MB downloads from the GX10 test server, plus the two expected
+# failures (the brain's /console/ and the debug API over the link). Writes only
+# stdout (-> partC/06). Nothing on the robot is modified.
 GX6='fe80::828c:65d4:93c6:ad3a'
 PY=$(cat <<'PYEOF'
 """Task 15 Part B: TCP connect and HTTP round trip from the robot, 20 samples each.

@@ -6,13 +6,42 @@ Raw output: `bench/15/partA/`.
 
 ## Status, one line
 
-**The cable is up and fast (1000 Mb/s, 1.6 ms p50 round trip), but it has no
-usable address.** Both ends are running a NetworkManager profile that expects
-DHCP from the LAN, both fail, and both then *remove* the IPv6 link-local
-address for a five-minute backoff. The link is addressable for about three
-minutes in every eight. **Part A.2 is blocked for Ryan**: see "What is missing".
+**The link is up, fast and permanently addressed.** GX10 `enP7s7`
+**`192.168.88.1/24`**, robot `eth1` **`192.168.88.2/24`**, 1000 Mb/s full
+duplex, **1.7 ms mean round trip, 0 % loss**, and the robot's two brain sockets
+run on it. Use `192.168.88.1` for anything on the robot that dials the brain and
+`192.168.88.2` for anything on the GX10 that dials the robot.
 
-## The GX10 end
+### The addresses, and how they got there
+
+The rest of this file records the link **as first found** (Part A, 00:00Z), when
+both ends ran a NetworkManager profile expecting DHCP from the LAN, both failed,
+and both then *removed* the IPv6 link-local address for a five-minute backoff —
+so the link was addressable for only about three minutes in every eight. That
+was Part A's headline finding and it is kept below because it is why the
+addresses are static now.
+
+**Ryan ran the two `nmcli` commands in "Option 1" below at 2026-09-07 00:34:20Z**
+(`bench/15/partD/00-gx10-link-address.txt`). Since then:
+
+| | |
+|---|---|
+| GX10 `enP7s7` | `192.168.88.1/24`, `Wired connection 3`, `ipv4.method manual`, `ipv4.never-default yes`, `ipv6.method link-local` |
+| robot `eth1` | `192.168.88.2/24`, `Wired connection 2`, the same three settings |
+| round trip | 1.90 ms mean when set; **1.67 ms mean, 0 % loss** over 20 packets after the D.3 arms; 1.76 ms at the close of the task |
+| the DHCP churn | **gone** from both journals |
+| what runs on it | the robot's `/robot` socket (`ws://192.168.88.1:18792/robot`) and its voice socket (`ws://192.168.88.1:18800/v1/realtime`), plus Part E's camera pulls from `http://192.168.88.2:8765/camera/latest.jpg` |
+| a 3.3 s cable pull | survived without either profile deactivating: the addresses never left and both WebSockets rode through on TCP retransmission (`docs/results/15-head-link-direct.md`, D.4 (b)) |
+
+**Not a link-local fallback.** These are static profiles Ryan set on the
+planning session's recommendation. Step 0's Wi-Fi fallback for the robot's URLs
+is gone **by design**: `REACHYD_URL` and `CORTEX_WS_URL` are literal strings the
+robot re-dials forever, with no candidate list, so while they name
+`192.168.88.1` a link outage makes the robot deaf and mute until the link
+returns. `10.0.0.44` is kept in `BRAIN_HOST` only so that a *redeploy* can put
+the robot back in one command.
+
+## The GX10 end — as first found, 00:00Z
 
 | | |
 |---|---|
@@ -33,7 +62,7 @@ minutes in every eight. **Part A.2 is blocked for Ryan**: see "What is missing".
 back to the ioctl path, which returns everything above; no field was actually
 withheld. `ethtool -i`, `-k` and `-S` all answered without sudo.
 
-## The robot end
+## The robot end — as first found, 00:00Z
 
 | | |
 |---|---|
@@ -53,7 +82,9 @@ withheld. `ethtool -i`, `-k` and `-S` all answered without sudo.
 The Pi's clock is UTC+1; its journal timestamps are one hour ahead of the
 GX10's for the same epoch (`1788739277` reads `01:01:17` there, `00:01:16` here).
 
-## Subnet and scope
+## Subnet and scope — as first found, 00:00Z
+
+*(Superseded: the link is `192.168.88.0/24` since 00:34:20Z. See the top.)*
 
 There is **no subnet**. Both ends have exactly one address on the link and it
 is an IPv6 link-local `fe80::/64` with a zone id, so every use of the link has
@@ -63,7 +94,7 @@ to name the interface: `fe80::828c:65d4:93c6:ad3a%eth1` from the robot,
 route, no IPv4 route, no gateway. The robot's default route stays on `wlan0`
 via `10.0.0.1`, which is correct: the link must not carry LAN traffic.
 
-## Do the two ends see each other
+## Do the two ends see each other — as first found, 00:00Z
 
 Yes, whenever the addresses exist.
 
@@ -76,7 +107,10 @@ Yes, whenever the addresses exist.
   `fe80::828c:65d4:93c6:ad3a lladdr 30:c5:99:3f:6a:d5 REACHABLE` on the robot.
 * There is no ARP, because there is no IPv4.
 
-## What is missing, and the exact commands for Ryan
+## What was missing, and the exact commands Ryan ran
+
+*(Resolved 2026-09-07 00:34:20Z with Option 1 below. Kept as the record of why
+the profiles are static.)*
 
 **Missing: an address that stays.** Both ends run `ipv4.method auto` against a
 cable with no DHCP server on it. NetworkManager tries DHCP for 45 s, fails
@@ -134,10 +168,20 @@ Either option also stops the 45-second DHCP churn in both journals.
 
 **Also missing: any IPv4-only service on the robot.** Both the Reachy daemon
 (`:8000`) and `rrrobot`'s debug API (`:8765`) bind `0.0.0.0` — IPv4 only
-(`bench/15/partC/05-pi-listeners.txt`) — so neither is reachable over the link
-at all while the link has no IPv4 address. That includes the camera JPEG route
+(`bench/15/partC/05-pi-listeners.txt`) — so neither was reachable over the link
+at all while the link had no IPv4 address. That includes the camera JPEG route
 task 15 Part E needs, and it is not something a `BRAIN_HOST` change fixes; it
-needs Option 1 or Option 2 above.
+needed Option 1 or Option 2 above. **Resolved**: with the static addresses,
+`GET http://192.168.88.2:8765/camera/latest.jpg` answers 200 `image/jpeg` over
+the link in 17.8 ms, and `:8000/api/camera/specs` answers too
+(`bench/15/partE/07-link-reachability.txt`).
+
+**One correction to the sentence above, from Part E.** The camera is **not** the
+Reachy daemon's. `/opt/reachy_overrides/daemon_launcher.sh` starts the daemon
+with `--no-media`, so it constructs no media server and owns no camera pipeline;
+`rrrobot` owns the camera in-process (`RRROBOT_OWN_CAMERA=1`,
+`camera_pipeline.py`), and the JPEG route is **`rrrobot`'s** debug API on
+`:8765`. `:8000` is the daemon's control API only. See Part E.1.
 
 **One behaviour to code around, whichever option is chosen:** for a second or
 two after the link's address is (re)added, connecting from it fails with
@@ -146,8 +190,11 @@ activation, and 20 of 20 succeeded 8 s later (`bench/15/partB/02` against
 `bench/15/partC/06`). Anything that dials over the link on link-up must retry
 rather than treat the first failure as final.
 
-**Also missing, and downstream of Part D step 1:** the brain binds only the
-addresses in `BRAIN_HOST`, today `127.0.0.1,10.0.0.44`
+**Also missing, and downstream of Part D step 1** (**resolved**: `BRAIN_HOST` is
+`127.0.0.1,10.0.0.44,192.168.88.1` since 01:55:49Z, and `/health` over the link
+answers 10/10 at 6.20 ms p50 total, 2.08 ms p50 connect from the robot)**:** at
+the time of this measurement the brain bound only the addresses in
+`BRAIN_HOST`, then `127.0.0.1,10.0.0.44`
 (`ss -tlnp`: `10.0.0.44:18792`, `10.0.0.44:18800`, `127.0.0.1:18792`,
 `127.0.0.1:18800`). Nothing of the brain answers on the link, so `/health`
 over the link returns `ECONNREFUSED` — measured, `bench/15/partB/02`. That is
@@ -171,4 +218,7 @@ Part D step 1's job and is deliberately not done here.
 | `bench/15/partA/12-robot-usb.txt` | `lsusb -t`, the AX88179 at 480 Mb/s behind two hubs beside the audio device |
 | `bench/15/partA/13-gx10-extras.txt` | `nmcli general logging`, `ethtool -S/-k`, interface counters |
 | `bench/15/partC/05-pi-listeners.txt` | the daemon and the debug API bound `0.0.0.0`, IPv4 only |
+| `bench/15/partD/00-gx10-link-address.txt` | the static addresses as Ryan set them, 00:34:20Z |
+| `bench/15/partE/07-link-reachability.txt` | the robot's camera route answering over the link |
+| `docs/results/15-head-link-direct.md` | the full task 15 record: Parts A–E, the turn latency on the link, the unplug |
 | `bench/15/scripts/` | every script that produced the numbers, with a README |

@@ -1,4 +1,12 @@
 #!/bin/bash
+# bench/15/scripts/gx10_link_pull.sh -- task 15 Part C, robot -> GX10 over the link.
+#
+#     bash bench/15/scripts/gx10_link_pull.sh
+#
+# Runs on the GX10. Pulls the robot's 10 MB test file three times over the head
+# link (the robot's IPv6 link-local, zoned to enP7s7) and prints status, bytes,
+# wall time and B/s per run. Requires pi_serve_start.sh to have been run on the
+# robot first. Writes only stdout.
 PI6='fe80::cc0:6cb1:816e:f2e5'
 F='%{http_code} %{size_download} B  %{time_total} s  %{speed_download} B/s\n'
 echo "### Part C: robot -> GX10, 10 MB pulled over the link by the GX10, 3 runs"

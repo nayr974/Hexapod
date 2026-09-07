@@ -1,4 +1,12 @@
 #!/bin/bash
+# bench/15/scripts/pi_link_batch.sh -- task 15 Part B, the robot side, head link.
+#
+#     ssh pollen@10.0.0.43 'bash -s' < bench/15/scripts/pi_link_batch.sh
+#
+# Runs ON THE ROBOT, over the head link only (the GX10's IPv6 link-local, zoned
+# to eth1): TCP connect + HTTP round trip x20 against the GX10 test server, then
+# `ping -i 0.1` for 30 s and `ping` at 1 Hz for 120 s. Writes only stdout, which
+# the caller captures into partB/02. Nothing on the robot is modified.
 GX6='fe80::828c:65d4:93c6:ad3a'
 PY=$(cat <<'PYEOF'
 """Task 15 Part B: TCP connect and HTTP round trip from the robot, 20 samples each.

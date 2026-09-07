@@ -1,3 +1,12 @@
+"""bench/15/scripts/interf.py -- task 15's interference gate.
+
+    uv run python bench/15/scripts/interf.py
+
+Prints CLEAR if the last run on session `reachy` is older than 90 s and the
+brain's /health answers, WAIT otherwise. Task 15's transfers were gated on this
+so they never fired while another agent was mid-arm. Read-only: the store is
+opened `mode=ro` through a URI and nothing is written.
+"""
 import sqlite3, os, time, sys, urllib.request, json
 p = os.path.expanduser('~/.local/share/hexapod/hexapod.db')
 c = sqlite3.connect('file:'+p+'?mode=ro', uri=True)

@@ -1,6 +1,10 @@
-"""Task 15 Part B: TCP connect and HTTP round trip from the robot, 20 samples each.
+"""bench/15/scripts/pi_tcphttp.py -- task 15 Part B, TCP connect and HTTP round
+trip from the robot, 20 samples each.
 
-Raw sockets throughout so an IPv6 link-local with a zone id is handled the same
+    ssh pollen@10.0.0.43 python3 - <<< "$(cat bench/15/scripts/pi_tcphttp.py)" \
+        <label> <host> <port> <path>
+
+Runs ON THE ROBOT (it is also inlined into the pi_*_batch.sh scripts). Raw sockets throughout so an IPv6 link-local with a zone id is handled the same
 way as an IPv4 literal, and the two paths are measured by the same code.
 """
 import socket, time, statistics, sys

@@ -6,23 +6,74 @@ longer carries the LAN. The brief asks this session to bring that link up,
 describe it, measure latency and loss and throughput against the Wi-Fi path,
 then move the robot's sockets onto it and measure the camera over it.
 
-**Written by two sessions.** The first (2026-09-07 00:00Z–00:25Z) did Part A,
-Part B and Part C, and Part D step 0, and explicitly held D.1–D.4 back because
-Part A found the link had no address that stayed. Task 14's Part F was running
-ten-turn arms on the robot over Wi-Fi throughout that hour; every transfer there
-was gated on that session not being mid-arm, and the gate results are in the
-logs. **The second session (2026-09-07 01:55Z–02:25Z) did Part D steps 1 to 4**,
-after Ryan authorised the two `nmcli` commands Part A.4 asked for and both ends
-took static IPv4 (`bench/15/partD/00-gx10-link-address.txt`). **A third session
-(2026-09-07 02:55Z-03:22Z) did Part E**, boxed to 90 minutes, with the robot
+**Status at the close of task 15** (checked 2026-09-07, after the last
+measurement): the robot is on the head link and only on it — `rrrobot 0.2.565`
+running with `REACHYD_URL=ws://192.168.88.1:18792/robot` and
+`CORTEX_WS_URL=ws://192.168.88.1:18800/v1/realtime`, both WebSockets
+`ESTABLISHED` from `192.168.88.2` (peer ports `55502` on 18792 and `53850` on
+18800, the same ones accepted at 02:54:47–48Z). The brain is
+`brain.service` `active`, **`MainPID=1921923`**, `ActiveEnterTimestamp`
+**2026-09-07 02:54:45Z**, `NRestarts=0`, with
+**`BRAIN_HOST=127.0.0.1,10.0.0.44,192.168.88.1`** — three addresses, the link
+one added in D.1 and Wi-Fi kept only as the address a redeploy can reach.
+`enP7s7` holds `192.168.88.1/24`; the link answers at 1.76 ms mean with 0 %
+loss. **The addresses are static NetworkManager profiles**, not link-local —
+Ryan ran the two `nmcli` commands the planning session recommended, at
+00:34:20Z, on both ends. **Step 0's Wi-Fi fallback for the robot is gone by
+design**: `REACHYD_URL` and `CORTEX_WS_URL` are literal strings the robot
+re-dials forever with no candidate list, so while they name `192.168.88.1` a
+link outage makes the robot deaf and mute; `10.0.0.44` stays in `BRAIN_HOST`
+only so a *redeploy* can put the robot back in one command.
+
+**No code changed anywhere in task 15.** `git diff <commit>^..<commit> --stat --
+brain mind tests` is empty for every one of the seven task-15 commits
+(`27105b9`, `69c6cbf`, `1824fa6`, `b68ae81`, `30e7db1`, `441ba7f`, `5302d84`),
+so `make test` was not run. The non-empty `6e3146b..HEAD` range diff under
+`brain/` and `tests/` belongs entirely to task 14's `baf8e15` and `14e4c31` and
+to the brain-core ruling in `1d8e530`.
+
+**Written by four agents of one session, over the night.** The first
+(2026-09-07 00:00Z–00:25Z) did Part A, Part B and Part C, and Part D step 0, and
+explicitly held D.1–D.4 back because Part A found the link had no address that
+stayed. Task 14's Part F was running ten-turn arms on the robot over Wi-Fi
+throughout that hour; every transfer there was gated on that agent not being
+mid-arm, and the gate results are in the logs. **The second agent
+(2026-09-07 01:55Z–02:35Z) did Part D steps 1 to 4**, after Ryan authorised the
+two `nmcli` commands Part A.4 asked for and both ends took static IPv4
+(`bench/15/partD/00-gx10-link-address.txt`). **A third agent
+(2026-09-07 02:55Z–03:22Z) did Part E**, boxed to 90 minutes, with the robot
 carrying live conversation throughout; it changed nothing on either machine.
+**A fourth agent (2026-09-07 03:02Z–03:30Z) closed D.3 and D.4** from Ryan's own
+spoken turns and his live unplug, read-only. Several of these ran concurrently:
+where a section says "another agent"/"a second agent was on the box", it means
+another agent of *this* session, not a separate Claude session on another
+machine.
+
+**Which numbers are the record.** For the link's turn latency the record is
+**D.3 (b)**, Ryan's 21 spoken turns at 02:59–03:05Z: `eos → first audio`
+**2.863 s p50 / 7.639 s p90**, `eos → final` **0.398 s**. The two harness arms
+in **D.3 (a)** are kept but are **contaminated** — five ambient turns each, four
+queued admissions each, a second agent's priority-1 Tier A load on the same
+engines, and a mic feed that dials loopback rather than crossing the link — so
+their `eos → first audio` figures (6.226 s and 14.756 s) are **not** the link's
+number. For the failure mode the record is **D.4 (b)**, the live unplug
+(03:00:59.966Z → 03:01:03.258Z, 3.292 s): nothing disconnected, nothing
+reconnected, and the 30 s backoff cap was never approached. **D.4 (a)** is a
+prediction read off the code and not one of its predicted events occurred,
+because the outage was too short to be noticed; its reading of the reconnect
+intervals is still confirmed, by the 02:54:45Z brain restart in the same
+journal (scribe +2.016 s, `/robot` +3.036 s).
+
+*(Commit hashes quoted below are the current ones. Two rebases and one
+`filter-branch` on 2026-09-07 rewrote the hashes the agents saw at the time;
+the messages are unchanged.)*
 
 ## Header: request, versions, times
 
 | | |
 |---|---|
-| worked | 2026-09-07 **00:00Z to 00:25Z**, on `gx10-1`, alongside the other session's task 14 Part F arms |
-| repo HEAD | `9715968` "Task 15 Part D step 0: brain rebound to loopback and Wi-Fi, robot on 10.0.0.44" |
+| worked | 2026-09-07 **00:00Z to 00:25Z**, on `gx10-1`, alongside another agent's task 14 Part F arms |
+| repo HEAD | `69c6cbf` "Task 15 Part D step 0: brain rebound to loopback and Wi-Fi, robot on 10.0.0.44" |
 | GX10 | DGX OS / Ubuntu 24.04.4 LTS aarch64, kernel `6.17.0-1032-nvidia`, NVIDIA GB10 |
 | robot | `reachy-mini`, Raspberry Pi CM4, Debian, kernel `6.12.62+rpt-rpi-v8`, clock UTC+1 |
 | NetworkManager | 1.46.0 on the GX10 (`MainPID=1702`, active since 2026-09-06 05:51:50Z); NetworkManager on the Pi too (`MainPID=746`), no systemd-networkd, no DHCP client |
@@ -30,19 +81,19 @@ carrying live conversation throughout; it changed nothing on either machine.
 | `curl` | 8.5.0 on the GX10, 8.14.1 on the Pi |
 | python | 3.12.14 under `uv` on the GX10, 3.13.5 system on the Pi |
 | `ethtool` | present on the GX10, **absent on the Pi** |
-| brain | `brain.service` (user unit); at the start of this task `MainPID=1429060`, restarted by the other session at 00:09:59Z to `MainPID=1435702`; `BRAIN_HOST=127.0.0.1,10.0.0.44`, port 18792 |
+| brain | `brain.service` (user unit); at the start of this task `MainPID=1429060`, restarted by that other agent at 00:09:59Z to `MainPID=1435702`; `BRAIN_HOST=127.0.0.1,10.0.0.44`, port 18792 |
 | raw output | `bench/15/link.md`, `bench/15/partA/`, `bench/15/partB/`, `bench/15/partC/`, `bench/15/scripts/`, `bench/15/step0/` |
 
 Every command that produced a number is in the file named beside it. Nothing
 was changed on either end: no `nmcli connection add/modify/up`, no `sudo`, no
 brain restart, no robot deploy, no `.env` edit.
 
-### Header for the Part D.1–D.4 session
+### Header for the Part D.1–D.4 agent
 
 | | |
 |---|---|
 | worked | 2026-09-07 **01:55Z to 02:35Z**, on `gx10-1` — **not alone on the box**, see the row below |
-| repo HEAD at the start | `f287ace` "Task 14 Part F: …" — **but the tree was not clean and this box was not free.** A second Claude session (pid 43442) was working here throughout and committed `ebe3a11` "Task 14 review fixes" at 02:18:20Z, inside the second ten-turn arm; see D.3.0 and `bench/15/partD/11-d3-concurrent-session.txt` |
+| repo HEAD at the start | `f287ace` "Task 14 Part F: …" — **but the tree was not clean and this box was not free.** A second agent of this session (pid 43442) was working here throughout and committed `baf8e15` "Task 14 review fixes" at 02:18:20Z, inside the second ten-turn arm; see D.3.0 and `bench/15/partD/11-d3-concurrent-session.txt` |
 | the head link | **static IPv4 on both ends**, set by the planning session on Ryan's authorisation at 00:34:20Z: GX10 `enP7s7` **192.168.88.1/24** on `Wired connection 3` (`ipv4.method manual`, `never-default yes`, `ipv6.method link-local`), robot `eth1` **192.168.88.2/24**. `ping -c 5` 1.90 ms mean at the time it was set; 1.67 ms mean and 0 % loss over 20 packets after the ten-turn arms |
 | brain | `brain.service` (user unit); `MainPID=1481302` at the start, **restarted once** at 01:55:49.881Z to `MainPID=1802041`, `NRestarts=0` after. `BRAIN_HOST` `127.0.0.1,10.0.0.44` → **`127.0.0.1,10.0.0.44,192.168.88.1`**. `LOOP=1 YIELD=1`, on before and after |
 | robot | `rrrobot` **0.2.564 → 0.2.565** (the deploy tool's own patch bump); `RRRobot` source at **`487a4db`** on `hexapod/tts-driven`, read-only apart from that bump |
@@ -203,7 +254,8 @@ sudo nmcli connection up 'Wired connection 2'
 that the GX10 is `192.168.88.1` on the link and the robot `192.168.88.2`,
 permanently, and the 45-second DHCP churn stops in both journals.
 
-**Part A.2 is therefore recorded as blocked for Ryan**, with the commands above.
+**Part A.2 was therefore recorded as blocked for Ryan**, with the commands above;
+he ran them at 00:34:20Z and Part D took the link from there.
 Everything else in Part A was completed, and Parts B and C were measured inside
 the up-windows.
 
@@ -310,7 +362,7 @@ so the SD card is not the bottleneck), started with its PID recorded and
 stopped by that PID and nothing else. Both servers and both files are gone at
 the end of this task.
 
-Every batch was preceded by the interference check the other session's arms
+Every batch was preceded by the interference check the other agent's arms
 need (no run on session `reachy` in the last 90 s and `/health` answering);
 `bench/15/partC/01-interference-checks.txt` and the `# window N interference
 gate` lines in `06` carry the results. The first link window, 00:15:55Z, came
@@ -330,7 +382,7 @@ back `WAIT` and was skipped; the batch ran in the next window at 00:23:55Z with
 
 All 10 485 760 bytes, HTTP 200, every run. Exact timestamps for every transfer
 are in `bench/15/partC/03`, `04` and `06`, to the millisecond, so the other
-session can cross-check them against its arms: the Wi-Fi batches ran
+agent can cross-check them against its arms: the Wi-Fi batches ran
 00:12:06.0–00:12:11.0Z and 00:12:23.3–00:12:33.4Z, the link batch
 00:23:57.9–00:24:00.7Z.
 
@@ -385,6 +437,12 @@ the link. Latency and determinism are: 1.83 ms p50 against 5.90, 2.36 ms p95
 against 10.0, and a wire that does not contend with the house.
 
 ## Part D: the robot's sockets on the link
+
+D.0 to D.2 ran once. D.3 and D.4 each have two passes, in the order the night
+took them: **D.3 (a)** the harness arms, **D.4 (a)** the failure mode read off
+the code, then **D.3 (b)** Ryan's spoken turns and **D.4 (b)** his live unplug.
+The (b) passes are the record; the (a) passes are kept for what they show about
+contention and about the code, and are marked where they are superseded.
 
 ### D.0 Ryan's interim, done 2026-09-06 23:56Z — **complete**
 
@@ -455,7 +513,7 @@ closed.
 to 2 s after an address is *re-added*; the static addresses had been up for
 **81 minutes** by then (set 00:34:20Z, `bench/15/partD/00-gx10-link-address.txt`),
 so there was no race to hit. The warning still stands for the unplug case and
-is carried into D.4.
+is carried into D.4 (a).
 
 ### D.2 The robot's two sockets moved onto the link — **done**
 
@@ -496,7 +554,7 @@ reports **0** unmasked `token=` occurrences).
 | the robot's journal (masked) | `02:58:09.644 rrrobot.brain_bridge: BrainTransport connected to ws://192.168.88.1:18792/robot` and `02:58:32.083 rrrobot.voice.cortex_client: cortex STT WS connected (ws://192.168.88.1:18800/v1/realtime?token=<REDACTED> sr=16000)` (Pi clock is UTC+1, so 01:58:09.644Z and 01:58:32.083Z) |
 
 `ss` sometimes shows a **third** connection on 18800: the TTS socket is opened
-per reply and closed at `audio.end` (D.4 explains). Twelve further
+per reply and closed at `audio.end` (D.4 (a) explains). Twelve further
 `192.168.88.2 - "WebSocket /v1/realtime" [accepted]` lines follow in the log,
 one per reply, all from the link peer — no frame after the deploy came from
 `10.0.0.43`.
@@ -514,7 +572,7 @@ when it went 0.2.563 → 0.2.564. Nothing else about the robot was touched.
 sockets; no `EADDRNOTAVAIL`, no IPv4 route problem, no revert. The two-minute
 revert rule the brief set was never reached.
 
-### D.3 Ten harness turns on the link — **done, twice, and both arms are contended**
+### D.3 (a) Ten harness turns on the link — **done, twice; both arms are contended, and both are superseded by D.3 (b)**
 
 Scripts and raw: **`bench/15/partD/run_turns.sh`** (task 14 Part F's
 `run_turns.sh` with the output path changed and nothing else), the arms in
@@ -527,10 +585,20 @@ Both arms are task 13 addendum check 1's procedure exactly: `bench/10/mic_feed.p
 over `bench/10/inputs.tsv` with `--drive-speak 0`, **no fixture rows**, **no
 presence keepalive**, **no restart inside the arm**, the two 1 Hz samplers
 stopped by the PID in `samplers.txt`, and `pi_summary.py --ssh` for the
-read-only masked Pi journal. **The mind loop was on and stayed on** (`LOOP=1
+read-only masked Pi journal. **One thing "on the link" does not cover in these two arms.** `bench/10/mic_feed.py`
+runs on the GX10 and dials the brain over **loopback** —
+`connect: ws://127.0.0.1:18800/v1/realtime?session=reachy&drive=1&speak=0`
+(`turns/mic_feed.stdout.txt:2`) — so the harness's *input* half never touches
+the head link at all. What crosses the link in these arms is the TTS audio out
+to the robot (D.3.3) and the robot's own two sockets. `send → first delta` and
+everything upstream of it are loopback numbers here. D.3 (b) does not have this
+problem: Ryan's speech comes up the robot's own `CortexSttClient` socket, which
+is on the link.
+
+**The mind loop was on and stayed on** (`LOOP=1
 YIELD=1`, `/health.mind.enabled true`) for the whole of both arms, exactly as
 the brief requires; its holds and the robot's own ambient turns were live
-throughout — and so, it turned out, was a second session's load on the same
+throughout — and so, it turned out, was another of this session's agents' load on the same
 engines. That, not the link, is the headline below.
 
 #### D.3.0 The room was talking and the box was shared, and that is the result
@@ -544,11 +612,11 @@ calls** — the same bypass check 1 and Part F saw, reached by the
 ticked `absent` throughout (6 and 5 ticks inside the two windows), made **0 appraisals**, and wrote
 **0 `source='appraiser'` ledger rows**.
 
-**And a second session was on the box.** Discovered after the arms, checking
-`git status`: another Claude session on `gx10-1` (pid 43442, `claude --resume`,
+**And another of this session’s agents was on the box.** Discovered after the arms, checking
+`git status`: a second agent of this session on `gx10-1` (pid 43442, `claude --resume`,
 started 2026-09-06 05:56:59) was running **task 14 Part F.6's cancellation
 probe and the live contract smoke test against the same Tier A and Tier B
-engines throughout**, and committed `ebe3a11 "Task 14 review fixes"` at
+engines throughout**, and committed `baf8e15 "Task 14 review fixes"` at
 02:18:20Z — inside arm 2's window. Full evidence:
 **`bench/15/partD/11-d3-concurrent-session.txt`**. Their own notes date the
 three probe runs at **02:02:44, 02:04:04 and 02:05:39** — all three inside arm
@@ -559,9 +627,9 @@ runs (`bench/08/live/20260907T0213…`–`0215…`) land inside arm 2. These req
 go straight to `127.0.0.1:8000` and `:8004`, so they are **invisible in the
 brain's `model_gateway` ledger** and visible only in `/metrics` — which is
 exactly where arm 1 reads `running 3, waiting 2` against 2/1 in both reference
-arms. The brief said this box was this session's alone and HEAD was `f287ace`
-with everything pushed; neither was true. **Nothing was done about it**: the
-other session was not interrupted and none of its files were touched.
+arms. This agent had started on the assumption that the box was its own and
+that HEAD was `f287ace` with a clean tree; neither was true. **Nothing was done about it**: the
+other agent was not interrupted and none of its files were touched.
 
 What was *also* not quiet is the robot's microphone. The Pi's `ws-speak summary`
 rows name **five ambient turns inside arm 1's 3.7 minutes and five inside arm
@@ -609,7 +677,7 @@ clean turn's `eos → final` is 0.426 s and its TTFT 3.786 s.
 
 #### D.3.2 The percentiles, against the two references
 
-| | **task 13 check 1** (as it will run) | **task 14 Part F** | **D.3 arm 1, link** | **D.3 arm 2, link** |
+| | **task 13 check 1** (as it will run) | **task 14 Part F** | **D.3 (a) arm 1, link** | **D.3 (a) arm 2, link** |
 |---|---|---|---|---|
 | when | 2026-09-06 20:49Z | 2026-09-07 00:37Z | 2026-09-07 02:02Z | 2026-09-07 02:12Z |
 | link to the robot | wired LAN, 3 ms | Wi-Fi, 3.3 ms | **head link, 1.67 ms mean** | **head link, 1.67 ms mean** |
@@ -620,7 +688,7 @@ clean turn's `eos → final` is 0.426 s and its TTFT 3.786 s.
 | **clean turns** (anchored on `speech_end`) | 8 | 9 | **1** | **5** |
 | ambient turns inside the window | 2 | 2 | **5** | **5** |
 | `admission:queued` turns | 2 | 1 | **4** | **4** |
-| **another session's Tier A/B requests inside the window** (invisible to the ledger) | 0 | 0 | **3** priority-1, 300-token | **4** live-smoke, 20-token × 2 tiers |
+| **another agent's Tier A/B requests inside the window** (invisible to the ledger) | 0 | 0 | **3** priority-1, 300-token | **4** live-smoke, 20-token × 2 tiers |
 | **eos → first audio p50** | **3.338 s** | **4.631 s** | 6.226 s (n=2) | **14.756 s** (n=6) |
 | eos → first audio p90 / max | 11.235 / 11.235 s | 19.717 / 19.717 s | 6.226 / 6.226 s | **22.308 / 22.308 s** |
 | eos → first audio min | 2.385 s | 3.172 s | 3.486 s | **1.832 s** |
@@ -663,9 +731,9 @@ The honest verdict for the brief's question — the link against the addendum's
 **3.338 s** and Part F's **4.631 s** — is that **this pair of arms cannot
 answer it**. Neither is like-for-like with either reference, and there are now
 three recorded reasons rather than an argument: the robot's own microphone was
-busy, the mind loop's straddle (Part F's finding) was live, and **a second
-session was putting priority-1 Tier A load on the same engines from outside the
-brain**, where the ledger cannot see it. What *can* be said cleanly:
+busy, the mind loop's straddle (Part F's finding) was live, and **a second agent
+of this session was putting priority-1 Tier A load on the same engines from
+outside the brain**, where the ledger cannot see it. What *can* be said cleanly:
 **10 of 10 turns produced a run and 9 of 10 reached FINAL on the link, in both
 arms; no Tier A or brain error; nothing over the recall deadline; the solo
 bypass held 10 of 10; and the sockets never dropped** — `ss` showed the same two
@@ -681,8 +749,8 @@ playback deadline), and `max_gap=<ms>`.
 | arm | path | joined rows | chunks | underruns/100 chunks | **behind, % of the reply's own wall** p50 / p90 | slow, % of chunks p50 | max_gap ms p50 / max |
 |---|---|---|---|---|---|---|---|
 | task 14 Part F | Wi-Fi | 9 | 3,234 | 0.49 | **46.7 / 80.5** | 3.0 | 1,457 / 3,772 |
-| D.3 arm 1 | **link** | 4 | 418 | 0.72 | **23.0 / 71.2** | 2.5 | 1,719 / 3,735 |
-| D.3 arm 2 | **link** | 7 | 4,728 | 0.27 | **66.9 / 81.4** | 4.1 | 3,726 / 5,901 |
+| D.3 (a) arm 1 | **link** | 4 | 418 | 0.72 | **23.0 / 71.2** | 2.5 | 1,719 / 3,735 |
+| D.3 (a) arm 2 | **link** | 7 | 4,728 | 0.27 | **66.9 / 81.4** | 4.1 | 3,726 / 5,901 |
 
 **This measure does not isolate the link, and the numbers say so**: `behind_ms`
 is the gateway failing to *produce* chunks at real time, not the network
@@ -715,7 +783,7 @@ with their run ids, end times, wall times and chunk counts in
 job fires in arm 1 and **74** in arm 2 (151.6 s and 351.6 s of hold), took
 16 holds in each, released every one, and **expired 0 times** in both.
 
-### D.4 The failure mode, and what Ryan's unplug should show — **written; the live unplug needs Ryan**
+### D.4 (a) The failure mode read off the code, and what Ryan's unplug should show — **a prediction, written before the unplug; superseded by D.4 (b)**
 
 Full record, with the line numbers: **`bench/15/partD/09-d4-failure-mode.md`**,
 supported by **`bench/15/partD/10-d4-outage-log-rate.txt`**. Read-only, from
@@ -783,15 +851,15 @@ turns.
 
 **Both are done now**, on 2026-09-07 between 02:59Z and 03:05Z, and the two
 sections that follow record them. The unplug did **not** reproduce the sequence
-predicted above — see D.4 (the live unplug, 2026-09-07) for why, and for what
+predicted above — see D.4 (b) for why, and for what
 the 02:54:45Z brain restart in the same journal did confirm.
 
-### D.3 (Ryan's spoken turns, 2026-09-07) — **done, and they are the best numbers on the link so far**
+### D.3 (b) Ryan's spoken turns, 2026-09-07 — **done; these are the record for the link**
 
-Worked 03:02Z–03:25Z on `gx10-1`, **read-only**: nothing was restarted, deployed,
+Worked 03:02Z–03:30Z on `gx10-1`, **read-only**: nothing was restarted, deployed,
 killed or sent to the robot; every python is `uv run` (uv 0.12.9, python 3.12.14);
 the store was opened `mode=ro`; the Pi was touched only by `ssh pollen@10.0.0.43`
-reads. Repo HEAD `1bd8bda`. Raw evidence:
+reads. Repo HEAD `1d8e530`. Raw evidence:
 **`bench/15/partD/20-d3-ryan-turns.md`** (produced by
 **`bench/15/partD/20-ryan_turns.py`**) and the masked journal
 **`bench/15/partD/21-d3-pi-journal-masked.txt`**.
@@ -799,8 +867,8 @@ reads. Repo HEAD `1bd8bda`. Raw evidence:
 | | |
 |---|---|
 | the turns | **21 of Ryan's own spoken turns**, session `reachy`, 02:59:13Z–03:04:57Z, on the head link |
-| window | 02:54:45Z (a brain restart, below) to a **03:05:00Z cutoff this session chose**; the conversation was still going at the cutoff and later turns are deliberately out of the table |
-| brain | `brain.service`, **restarted at 02:54:45.23Z by `systemctl`** (clean stop/start, not a crash), `MainPID=1921923`, `NRestarts=0`, `ActiveEnterTimestamp 02:54:45Z`. Not this session's restart; recorded because it resets every counter below |
+| window | 02:54:45Z (a brain restart, below) to a **03:05:00Z cutoff this agent chose**; the conversation was still going at the cutoff and later turns are deliberately out of the table |
+| brain | `brain.service`, **restarted at 02:54:45.23Z by `systemctl`** (clean stop/start, not a crash), `MainPID=1921923`, `NRestarts=0`, `ActiveEnterTimestamp 02:54:45Z`. Not this agent's restart; recorded because it resets every counter below |
 | robot | `rrrobot 0.2.565`, unchanged; both sockets on `192.168.88.1` |
 | Pi journal | `uv run python bench/10/pi_summary.py --ssh --since @1788749640 --until @1788750360 --journal-out bench/15/partD/21-d3-pi-journal-masked.txt`, 3,023 lines. **`mask_secrets` replaced 1 URL query secret at capture; the file's own check reports 0 unmasked `token=`** (the one occurrence reads `?token=<REDACTED>`) |
 | Part E | **another agent was pulling camera frames over the same link throughout**, and 8 of the 21 turns spoke through one of its windows. Its files were read, never written |
@@ -851,7 +919,7 @@ normalisation D.3.3 used.
 
 Turn 4 was superseded 1.9 s later by turn 5 and turns 12, 15, 16, 19, 20 the same
 way — Ryan talking over the reply, `ABORTED` at equal priority, exactly the
-mechanism D.3 arm 2's turn 5 showed. **15 of 21 reached `FINAL`.** Turns 8, 9,
+mechanism D.3 (a) arm 2's turn 5 showed. **15 of 21 reached `FINAL`.** Turns 8, 9,
 15 and 21 are anchored on **`commit`**, not `speech_end`: the brain ended those
 by `partial_stall` rather than by VAD, and `commit` is end of speech *plus* the
 ~0.35 s hold, so their `eos>final` (0.041–0.090 s) is short by it and they are
@@ -861,7 +929,7 @@ The gate was `presence:no-perception rest:awake floor:solo` on **20 of 21** and
 
 #### D.3.6 The percentiles, and the reference the brief asked for
 
-| | **task 13 check 1** | **task 14 Part F** | **D.3 arm 2 (harness, link)** | **D.3 Ryan, link** | Ryan, `speech_end` rows only |
+| | **task 13 check 1** | **task 14 Part F** | **D.3 (a) arm 2 (harness, link)** | **D.3 (b) Ryan, link** | Ryan, `speech_end` rows only |
 |---|---|---|---|---|---|
 | when | 2026-09-06 20:49Z | 2026-09-07 00:37Z | 2026-09-07 02:12Z | **2026-09-07 02:59–03:05Z** | same |
 | who spoke | `mic_feed` over `inputs.tsv` | same | same | **Ryan, live** | |
@@ -887,8 +955,8 @@ Ryan's replies are short (32–690 chunks, p50 198) and his prompt is **20,780 /
 20,384 cached** against arm 2's 23,915, so **TTFT p50 is 0.609 s against arm 2's
 9.101 s** and `first clause → first audio` is back to **0.878 s**, inside
 check 1's 0.918 s. The load that broke arm 2 — five ambient turns, four queued
-admissions, another session's priority-1 Tier A probes — is simply not here.
-So the honest reading is the mirror of D.3.2's: **the link did not make the turn
+admissions, another agent's priority-1 Tier A probes — is simply not here.
+So the honest reading is the mirror of D.3.2's (the arms'): **the link did not make the turn
 faster; the room got quiet and the replies got short, and `eos → final` proves
 the brain did not change.** Against the brief's question, `eos → first audio` on
 the head link with a live speaker is **2.863 s p50 / 7.639 s p90**, under check
@@ -922,7 +990,7 @@ ERROR/Traceback/CRITICAL** since the restart; and `ss` shows the same two peers
 on the link now as at 02:54:48Z. A 28 Mbps camera pull and a 24 kHz TTS stream
 coexisted on the link for a whole minute without either noticing the other.
 
-### D.4 (the live unplug, 2026-09-07) — **done, and it did not reach the failure mode**
+### D.4 (b) The live unplug, 2026-09-07 — **done; this is the record, and it did not reach the failure mode**
 
 Ryan pulled the cable and put it back. Full record:
 **`bench/15/partD/22-d4-outage.txt`** (both ends' carrier evidence, both sockets,
@@ -930,7 +998,7 @@ the Pi's app log and Part E's frame trace). Everything below is read-only; no
 `sudo` was used or needed — `journalctl -b -k`, `journalctl -b -u
 NetworkManager`, `dmesg -T` and `ip -s link` all answered on both machines.
 
-**The outage was 3.292 seconds, and that is short enough that nothing in D.4's
+**The outage was 3.292 seconds, and that is short enough that nothing in D.4 (a)'s
 failure mode happened at all.**
 
 | | |
@@ -953,18 +1021,18 @@ either profile**: there are **zero** `state change` lines on either end since
 `ActiveConnection/30`, and `eth1` still holds `192.168.88.2/24`. The addresses
 and routes therefore never left, and both TCP connections simply retransmitted
 across the gap and carried on. `websockets` 15.0.1's `ping_interval=20 s /
-ping_timeout=20 s` — D.4's "up to ~40 s on an idle socket" — never came near
+ping_timeout=20 s` — D.4 (a)'s "up to ~40 s on an idle socket" — never came near
 firing on a 3.3 s hole. *(Why NM rode it out without a state change is not
 verified here: NM 1.46 logged nothing at all on the down edge, on this unplug or
 on the 2026-09-06 23:51 one, so its carrier grace is inferred from the absence
 of lines, not read from a setting.)*
 
-**So D.4's written prediction is neither confirmed nor refuted by this unplug.**
+**So D.4 (a)'s written prediction is neither confirmed nor refuted by this unplug.**
 Not one item on its list — the addresses vanishing, `retrying in 1s, 2s, 4s, 8s,
 16s, 30s`, all speech lost, a new `robot robot-<newid>` — occurred, because the
 premise (an outage long enough to be noticed) did not. What the same journal
 *does* carry is a **second natural experiment on the same three sockets**: the
-02:54:45.23Z `systemctl` restart of `brain.service`, which reproduces D.4's
+02:54:45.23Z `systemctl` restart of `brain.service`, which reproduces D.4 (a)'s
 reading of the code to the millisecond —
 
 | socket | closed | first attempt | reconnected | interval logged |
@@ -974,7 +1042,7 @@ reading of the code to the millisecond —
 
 — with **62 `cortex stt send failed: CortexSttClient not started`** in the 2.0 s
 the scribe was down, i.e. every mic chunk in an outage dropped and not buffered,
-exactly as D.4 said and as the D.1 restart showed. **The cap is still
+exactly as D.4 (a) said and as the D.1 restart showed. **The cap is still
 unmeasured**, and so is the `ENETUNREACH`/`EADDRNOTAVAIL` replug race Part B
 warned about: reaching either needs an outage longer than NetworkManager's
 carrier grace, so that the profile actually deactivates and the address goes
@@ -1010,15 +1078,15 @@ the voice path nothing at all.**
 
 ## Part E: the camera over the link
 
-**Written by a third session, 2026-09-07 02:55Z to 03:22Z, on `gx10-1`, boxed to
+**Written by a third agent of this session, 2026-09-07 02:55Z to 03:22Z, on `gx10-1`, boxed to
 90 minutes.** The block the first session recorded above is gone: both ends took
-static IPv4 in Part D, and the first thing this session did was confirm that
+static IPv4 in Part D, and the first thing this agent did was confirm that
 `GET http://192.168.88.2:8765/camera/latest.jpg` answers **200 `image/jpeg`,
 252 347 B, 17.8 ms total, 1.5 ms connect** over the link, and that the daemon's
 `:8000/api/camera/specs` answers over it too (`bench/15/partE/07-link-reachability.txt`).
 Everything below is over the link at `192.168.88.2` unless it says Wi-Fi.
 
-> **The first session's placeholder, kept because it is the before-picture.**
+> **The first agent's placeholder, kept because it is the before-picture.**
 > It recorded that "neither the Reachy daemon (`:8000`) nor `rrrobot`'s debug
 > API (`:8765`) can be reached over the link at all" — both bind `0.0.0.0`,
 > IPv4 only, and the link had no IPv4 address — and, for scale, the same pull
@@ -1030,19 +1098,19 @@ Everything below is over the link at `192.168.88.2` unless it says Wi-Fi.
 > on Wi-Fi and 21.1 ms p50 on the link.
 
 
-### Header for the Part E session
+### Header for the Part E agent
 
 | | |
 |---|---|
-| worked | 2026-09-07 **02:55:50Z**, first command, to **03:22Z** — **26.5 minutes** of the brief's 90-minute box; the 75-minute stop-measuring mark was never reached, and the spare time went into the 180 s confirmation run and reading the brain's own log |
-| repo HEAD at the start | **`1bd8bda`** "brain-core §8: the summariser's silence-deferred fold…" — **not** the `14e4c31` the brief named; the planning session had committed since. Two untracked `bench/15/partD/20*`,`21*` files from another session were present and were left alone |
-| brain | `brain.service` `active`, `MainPID=1921923`, `NRestarts=0`, **`ExecMainStart 02:54:45Z`** — i.e. it was restarted 65 s before this session's first command, by something that was not this session. Not touched here |
+| worked | 2026-09-07 **02:55:50Z**, first command, to **03:22Z** — **26 minutes** of the brief's 90-minute box; the 75-minute stop-measuring mark was never reached, and the spare time went into the 180 s confirmation run and reading the brain's own log |
+| repo HEAD at the start | **`1d8e530`** "brain-core §8: the summariser's silence-deferred fold…" — **not** the `14e4c31` the brief named; the planning session had committed since. Two untracked `bench/15/partD/20*`,`21*` files from a fourth agent of this session were present and were left alone |
+| brain | `brain.service` `active`, `MainPID=1921923`, `NRestarts=0`, **`ExecMainStart 02:54:45Z`** — i.e. it was restarted 65 s before this agent's first command, by something that was not this agent. Not touched here |
 | robot | `rrrobot 0.2.565` running, `RRRobot` source `487a4db`, read-only over `ssh pollen@10.0.0.43` (Wi-Fi) throughout. **Nothing was written to the robot**: only `GET`s of the camera routes over the link, and read-only `ssh` (`ps`, `cat`, `ls`, `v4l2-ctl` queries, `gst-inspect-1.0`, `top -b`, `journalctl`) |
 | Ryan | **speaking to the robot through the whole hour** — twelve `ws-speak` replies land inside the five measurement windows, and the journal shows live STT (`commit-gate`, `transcription gated`), so every number below is under real audio load, not on an idle robot |
 | GX10 | DGX OS / Ubuntu 24.04.4 aarch64, kernel `6.17.0-1032-nvidia`, NVIDIA GB10, driver **580.173.02** |
 | Pi | Debian, kernel `6.12.62+rpt-rpi-v8`, `v4l2-ctl` present, **GStreamer 1.26.2**, clock UTC+1 |
 | tooling | `uv` 0.12.9, python 3.12.14; `Pillow` (via `uv run --with pillow`), `av` 18.1.0, `PyNvVideoCodec` 2.2.2 — all in throwaway `uv` environments, nothing installed into system Python and no system package installed |
-| raw output | `bench/15/partE/` (`01`–`16`, `pull_frames.py`, `run_window.sh`, `nvdec_probe.py`, `runs/`). Frames and the synthetic clip are **not** in the repo — see "Archived off-repo" at the end of this Part |
+| raw output | `bench/15/partE/` (`01`–`16`, `README.md`, `pull_frames.py`, `run_window.sh`, `nvdec_probe.py`, `runs/`). Frames and the synthetic clip are **not** in the repo — see "Archived off-repo" at the end of this Part |
 
 ---
 
@@ -1105,7 +1173,7 @@ at `:216`). Its fast path is `cam.get_latest_jpeg()` (`:227`) — the bytes the
 hardware encoder already produced — and the response carries
 `ETag: "<salt>-j<seq>"` where `<seq>` is that encoder's capture sequence number
 (`:230`); the software `cv2.imencode` path at `:271` is the fallback for an
-older daemon and is **not** in use (every ETag this session saw carried the `j`
+older daemon and is **not** in use (every ETag this agent saw carried the `j`
 prefix). Measured headers, `bench/15/partE/08-jpeg-headers.txt`:
 
 ```
@@ -1261,7 +1329,7 @@ way this record can prove:
 * `BrokenPipeError: [Errno 32] Broken pipe` out of `socketserver.py:845
   self._sock.sendall(b)` — **twice**, at 04:01:04 and 04:04:43 Pi time. That is
   the debug API failing to finish writing a JPEG to a client that walked away,
-  and the clients that walked away were **ours**: both follow this session's own
+  and the clients that walked away were **ours**: both follow this agent's own
   4 s `urllib` timeouts. It is our tool's footprint on the robot's log, and it is
   harmless — the handler thread dies, the next request is served.
 
@@ -1505,10 +1573,11 @@ were read instead, with `v4l2-ctl` queries that do not stream.
 
 ### Archived off-repo
 
-Per the rule issued during this session (no file over 5 MB under `bench/`), the
+Per the rule Ryan issued during this session (no file over 5 MB under `bench/`), the
 raw frames and the synthetic clip live on `gx10-1` at `~/bench-archive/15/partE/`
 and are **not** in the repo. `bench/15/partE/` holds only the derived tables, the
-per-frame JSONL (≤ 308 KB each), the masked journal window, and the scripts.
+per-frame JSONL (≤ 611 KB each), the masked journal window, the scripts and
+`README.md`. Every sha256 below was re-verified at review time.
 
 | file | bytes | sha256 |
 |---|---|---|
@@ -1516,9 +1585,10 @@ per-frame JSONL (≤ 308 KB each), the masked journal window, and the scripts.
 | `~/bench-archive/15/partE/link-10fps-sample.jpg` | 248 406 | `97b194934d002bfaeaa43d7aebbe749ce525bcf4a4b151906a9c9655f79b2d0b` |
 | `~/bench-archive/15/partE/link-15fps-sample.jpg` | 241 695 | `8d852e3e791f58dc941a25ab4aaa19bb17697ada8b66001773e85eded31fc795` |
 | `~/bench-archive/15/partE/wifi-10fps-sample.jpg` | 245 922 | `223c79879eb70ea78290aa78db2df7ce8c646c03c77435e14a688356006a9a85` |
+| `~/bench-archive/15/partE/link-10fps-repeat180-sample.jpg` | 255 663 | `990ab2fa3e236a6469563a680218d8de4c4e0457215af26f4858f80b9924f373` |
 | `~/bench-archive/15/partE/synthetic-1280x720p15-60s.h264` | 32 139 146 | `8e4f61309d349d02c1d133467e9b4aaf71d45460f1806f1c96a56e9831e88116` |
 
-One sample frame per window only; the 2 700 frames actually pulled were decoded
+One sample frame per window, the 180 s re-run included; the 2 700 frames actually pulled were decoded
 and discarded, never written to disk.
 
 ### `REWRITE-PLAN.md` 3.2's table, annotated by Part E
@@ -1542,19 +1612,22 @@ two numbers 3.2 says Phase 1 must produce.
 
 | the brief asks | state |
 |---|---|
-| `bench/15/link.md` names both ends, addresses, speed and how they came up | **done** — plus what is missing and the exact commands for Ryan |
+| `bench/15/link.md` names both ends, addresses, speed and how they came up | **done** — both ends, MAC, driver, USB topology, 1000 Mb/s full duplex, the static `192.168.88.1/24` and `.2/24` Ryan set at 00:34:20Z and the `nmcli` commands that set them, and the DHCP-cycling state they replaced |
 | Part B's table, both paths, from the robot's side | **done** — ping at 1 Hz and 10 Hz, TCP connect and HTTP, both paths; the brain's `/health` over the link is `ECONNREFUSED` by design (Part D.1) and is recorded as such |
 | Part C's transfers both ways, both paths | **done** — three runs each of four combinations, plus the camera-frame path over Wi-Fi |
 | Part D: the robot connected on the link **with the token** | **done** (D.1, D.2) — `BRAIN_HOST=127.0.0.1,10.0.0.44,192.168.88.1`, the brain restarted once and logged `serving … ws://192.168.88.1:18792, … ws://192.168.88.1:18800`, `/health` over the link answers **10/10 at 6.20 ms p50 total, 2.08 ms p50 connect** from the robot against 21.97 / 4.37 ms over Wi-Fi, and both sockets are on the link, evidenced four ways (brain accept lines with peer `192.168.88.2`, `ss -tn`, the Pi's masked journal, and the app's `Bearer` token accepted). Wheel `0.2.564 → 0.2.565`, code unchanged (`RRRobot 487a4db`) |
-| Part D: the ten-turn table | **done, with a caveat that is itself the finding** (D.3) — two arms, `bench/15/partD/turns-perturbed/` and `bench/15/partD/turns/`, 10 of 10 runs and 9 of 10 FINAL in each. **Neither is like-for-like with the addendum's 3.338 s or Part F's 4.631 s**: five ambient turns landed inside each window against two in each reference, four turns per arm were `admission:queued`, arm 2's replies were three to five times longer, **and a second Claude session on this box was running priority-1 Tier A probes on the same engines throughout** (`bench/15/partD/11-d3-concurrent-session.txt`). `eos → first audio` p50 6.226 s (n=2) and **14.756 s** (n=6). `eos → final` is unchanged at **0.421 s**. 0 Tier A errors, 0 over the recall deadline, solo bypass 10 of 10 |
-| Part D: the drop behaviour recorded or marked as needing Ryan | **done as far as it can be** (D.4) — `bench/15/partD/09-d4-failure-mode.md`: three sockets, their exact retry intervals (1 s doubling to 30 s on `/robot`; immediate-then-2 s on the scribe; one attempt per reply on TTS), **no Wi-Fi fallback — the URLs are literal**, what the brain does (nothing; it is the server), and a measured natural experiment from the D.1 restart (+2.03 s and +3.06 s). **The live unplug/replug is now done** (D.4, 2026-09-07, `bench/15/partD/22-d4-outage.txt`) — and it **did not reach the failure mode**: the carrier was down **3.292 s** (`kernel: r8127: enP7s7: link down` 03:00:59.966Z → `link up` 03:01:03.258Z; robot `eth1` back 03:01:03.951Z), NetworkManager deactivated neither profile so both static addresses stayed, and **both WebSockets rode through on TCP retransmission** — no disconnect on either side, no reconnect attempt, **the 30 s cap never approached**, and the same two peer ports are still established. The only casualty was Part E's in-flight frame GET (one timeout, one `BrokenPipeError` on the Pi, first frame back **+0.995 s** after carrier-up). The 02:54:45Z brain restart in the same journal reproduces the coded backoff exactly (**scribe +2.016 s**, **`/robot` +3.036 s**, 62 dropped mic chunks). **Still unmeasured: the 30 s cap and Part B's replug race**, which need an outage long enough for NM to drop the address |
-| Part D: ten spoken turns | **done** (D.3, 2026-09-07) — **21 turns Ryan spoke himself**, 02:59:13Z–03:04:57Z on the link, none harness-fed (the robot's own `CortexSttClient` socket `3d58db93`, `run_id` null on every mic row, no `mic_feed.py` running). 15 of 21 `FINAL`, 6 `ABORTED` by supersede. **`eos → first audio` p50 2.863 s / p90 7.639 s** — under task 13 check 1's 3.338 s and task 14 Part F's 4.631 s — with `eos → final` unchanged at **0.398 s** and TTFT p50 **0.609 s**; underruns 23 / 3,608 = 0.64 per 100 chunks; 0 brain errors, 0 STT send failures, 0 mic drops. **Not like-for-like with either reference**: unscripted speech, short replies, a quiet room, and a cutoff this session chose while the conversation was still running. Raw: `bench/15/partD/20-d3-ryan-turns.md`, `21-d3-pi-journal-masked.txt` |
+| Part D: the ten-turn table | **done, with a caveat that is itself the finding** (D.3 (a)) — two arms, `bench/15/partD/turns-perturbed/` and `bench/15/partD/turns/`, 10 of 10 runs and 9 of 10 FINAL in each. **Neither is like-for-like with the addendum's 3.338 s or Part F's 4.631 s**: five ambient turns landed inside each window against two in each reference, four turns per arm were `admission:queued`, arm 2's replies were three to five times longer, **and a second agent of this session was running priority-1 Tier A probes on the same engines throughout** (`bench/15/partD/11-d3-concurrent-session.txt`). `eos → first audio` p50 6.226 s (n=2) and **14.756 s** (n=6). `eos → final` is unchanged at **0.421 s**. 0 Tier A errors, 0 over the recall deadline, solo bypass 10 of 10 |
+| Part D: the drop behaviour recorded or marked as needing Ryan | **done** (D.4 (a) and (b)) — the code read, `bench/15/partD/09-d4-failure-mode.md`: three sockets, their exact retry intervals (1 s doubling to 30 s on `/robot`; immediate-then-2 s on the scribe; one attempt per reply on TTS), **no Wi-Fi fallback — the URLs are literal**, what the brain does (nothing; it is the server), and a measured natural experiment from the D.1 restart (+2.03 s and +3.06 s). **The live unplug/replug is now done** (D.4 (b), `bench/15/partD/22-d4-outage.txt`) — and it **did not reach the failure mode**: the carrier was down **3.292 s** (`kernel: r8127: enP7s7: link down` 03:00:59.966Z → `link up` 03:01:03.258Z; robot `eth1` back 03:01:03.951Z), NetworkManager deactivated neither profile so both static addresses stayed, and **both WebSockets rode through on TCP retransmission** — no disconnect on either side, no reconnect attempt, **the 30 s cap never approached**, and the same two peer ports are still established. The only casualty was Part E's in-flight frame GET (one timeout, one `BrokenPipeError` on the Pi, first frame back **+0.995 s** after carrier-up). The 02:54:45Z brain restart in the same journal reproduces the coded backoff exactly (**scribe +2.016 s**, **`/robot` +3.036 s**, 62 dropped mic chunks). **Still unmeasured: the 30 s cap and Part B's replug race**, which need an outage long enough for NM to drop the address |
+| Part D: ten spoken turns | **done** (D.3 (b)) — **21 turns Ryan spoke himself**, 02:59:13Z–03:04:57Z on the link, none harness-fed (the robot's own `CortexSttClient` socket `3d58db93`, `run_id` null on every mic row, no `mic_feed.py` running). 15 of 21 `FINAL`, 6 `ABORTED` by supersede. **`eos → first audio` p50 2.863 s / p90 7.639 s** — under task 13 check 1's 3.338 s and task 14 Part F's 4.631 s — with `eos → final` unchanged at **0.398 s** and TTFT p50 **0.609 s**; underruns 23 / 3,608 = 0.64 per 100 chunks; 0 brain errors, 0 STT send failures, 0 mic drops. **Not like-for-like with either reference**: unscripted speech, short replies, a quiet room, and a cutoff that agent chose while the conversation was still running. Raw: `bench/15/partD/20-d3-ryan-turns.md`, `21-d3-pi-journal-masked.txt` |
 | Part E: the scoping record | **done** (E.1) — the daemon runs `--no-media` and owns no camera; `rrrobot` owns it in-process, one `libcamerasrc` → `tee` → three `appsink`s pipeline (`camera_pipeline.py:321-358`); the JPEG route is `debug_api.py:216` serving the hardware encoder's cached bytes with the capture sequence in the ETag; **no H.264 and no RTP path exists without a patch**, established four ways (`bench/15/partE/01`,`05`,`06`,`10`,`15`) |
 | Part E: the no-patch measurements | **done** (E.2) — 5 / 10 / 15 fps over the link and 10 fps over Wi-Fi, 60 s each, 2 700 requests; **21.1 ms p50 / 29.2 ms p95** on the link against **51.7 / 69.8 ms** on Wi-Fi; 15.01 fps achieved but only **6.76 fresh frames/s**, capped by the CM4's JPEG branch; **CM4 CPU flat** (`rrrobot.main` 61.0 % baseline → 62.0 % at 15 fps); the app's own `lores`/`jpeg`/`hd` sinks unchanged; face inference +8.6 % at 15 fps; audio: `dropped_total` **0** in all 66 samples, zero STT send failures, and **one** step of 14 ALSA input overflows at the 10 fps window boundary, recorded and not attributed |
 | Part E: the H.264 number or the exact list of what it needs | **the list** (E.3), because the condition failed — no H.264 path with no patch. The list names the file (`RRRobot robot/src/rrrobot/camera_pipeline.py:344-358`, **not** Pollen's daemon), the branch string, every element verified present on the Pi, the encoder's measured limits (`/dev/video11`, H.264 to **1920x1920**, 25 kbps–25 Mbps, **no B-frames**), the expected cost with its reasoning, and the five steps Phase 5 takes. **The GX10 half was measured anyway**: NVDEC decodes 720p15 H.264 at **2.363 ms p50**, 421 fps — reachable only via `uv run --with PyNvVideoCodec`, since this box has no `ffmpeg`, no NVIDIA GStreamer plugins and a software-only `av` wheel |
 | `REWRITE-PLAN.md` 3.2's table annotated with the measured rows | **done** — the link rows in Part C, and the **camera rows plus 3.2's two Phase-1 questions** in Part E's closing table (the MJPEG row measured at 1080p, 28.0 Mbps; the H.264 rows' encoder confirmed at 1920x1920; encode-plus-decode answered as far as it can be; the wedge question re-framed, because the pipeline 3.2 feared for no longer exists) |
 
-## Housekeeping and what was not verified
+## Housekeeping and what was not verified — the Parts A–C session
+
+*(Everything in this section is as of that agent's close, 2026-09-07 00:25Z.
+The items marked **superseded** were answered later the same night.)*
 
 **Cleaned up** (`bench/15/partC/09-cleanup.txt`): the GX10 test server (pid
 1433781) and the robot test server (pid 332394) were both stopped **by PID**,
@@ -1563,31 +1636,38 @@ port 18999 is free on both ends, `/tmp/bench15` is gone from the Pi,
 entry that covered it while it existed has been removed again. `git status` is
 clean of both. Nothing else on either machine was changed: no `nmcli`
 modification, no `sudo`, no brain restart, no deploy, no `.env` edit. The
-robot's app was `running` before and after, and both its sockets are still
-established to `10.0.0.44:18792` and `10.0.0.44:18800`.
+robot's app was `running` before and after, and both its sockets were still
+established to `10.0.0.44:18792` and `10.0.0.44:18800` at 00:25Z — D.2 moved
+them to `192.168.88.1` at 01:58Z.
 
 **Not verified:**
 
-* **That the link survives a stable address.** Every number above was taken
-  inside a 181-second NetworkManager activation window. What the link does over
-  an hour, across a replug, or across a reboot is unknown until Ryan's `nmcli`
-  commands land. In particular `eth1`'s `tx_dropped` rising 4 → 36 across the
-  link transfers has no baseline to be judged against.
+* **That the link survives a stable address.** — **superseded in part.** Every
+  number above was taken inside a 181-second NetworkManager activation window.
+  Ryan's `nmcli` commands landed at 00:34:20Z; the link then held a static
+  address for the rest of the night, and D.4 (b) rode a 3.3 s cable pull without
+  either profile deactivating. A reboot is still untested. `eth1`'s `tx_dropped`
+  rising 4 → 36 across the link transfers still has no baseline.
 * **Throughput while the robot is actually working.** The link transfers ran in
-  a window where the other session was not mid-arm, by design. What a 10 MB
+  a window where the other agent was not mid-arm, by design. What a 10 MB
   burst on a USB bus shared with the Reachy's isochronous audio does to that
   audio has not been measured, and it is the obvious thing to watch in Part D.3.
 * **Latency under load.** The pings were idle-path pings. No measurement here
-  says what the link's p95 becomes while a camera stream is on it.
-* **The brain over the link, at all.** `/health`, `/robot` and `/v1/realtime`
-  were only ever measured over Wi-Fi; over the link they are `ECONNREFUSED` by
-  construction. Part D.1.
-* **The camera over the link, at all.** Blocked on IPv4, as recorded in Part E.
+  says what the link's p95 becomes while a camera stream is on it. (D.3.7 is the
+  nearest thing: 8 spoken turns overlapped a link pull with no penalty visible,
+  but that is turn latency, not the link's own p95.)
+* **The brain over the link, at all.** — **superseded by D.1 and D.2.** At this
+  agent's close `/health`, `/robot` and `/v1/realtime` had only been measured
+  over Wi-Fi and were `ECONNREFUSED` over the link by construction; D.1 added
+  the link address to `BRAIN_HOST` and D.2 moved both sockets onto it.
+* **The camera over the link, at all.** — **superseded by Part E.** Blocked on
+  IPv4 at this agent's close; the static addresses removed the block and E.2
+  measured 2 700 frame pulls over the link.
 * **`ethtool` on the Pi.** Not installed, so the adapter's own view of its
   negotiated speed, its ring sizes and its offloads is unread; sysfs was used
   instead, and its `duplex: half` is not to be believed.
 
-## Housekeeping and what was not verified — the Part D.1–D.4 session
+## Housekeeping and what was not verified — the Part D.1–D.4 agent
 
 **What changed, and it is the complete list.**
 
@@ -1600,7 +1680,7 @@ established to `10.0.0.44:18792` and `10.0.0.44:18800`.
 | the robot's wheel | `rrrobot 0.2.564` | `0.2.565` — the deploy tool's own patch bump; **the code is unchanged**, `RRRobot` still `487a4db` |
 
 **What was deliberately not changed.** No `sudo` on either end. No `nmcli` on
-either end (the static addresses were already in place before this session
+either end (the static addresses were already in place before this agent
 started). No system Python — every python here is `uv run`. No tier, TTS or STT
 unit restarted; the brain restarted **once**, for D.1, behind `uv run python -c
 "import brain.app"`, and `NRestarts` is still 0. `make robot-deploy
@@ -1615,31 +1695,38 @@ line, the deploy tool's diff is masked, and the Pi journal was masked by
 checks report **0** unmasked `token=`). Nothing was committed or pushed and
 `make test` was not run.
 
-**The state the robot is in now** (`bench/15/partD/12-final-state.txt`,
-02:32:37Z). `rrrobot 0.2.565` `running`; both sockets established on the head
+**The state the robot was in at this agent's close** (`bench/15/partD/12-final-state.txt`,
+02:32:37Z; the brain was restarted again at 02:54:45Z to `MainPID=1921923` — see
+the status block at the top of this file for the state now). `rrrobot 0.2.565` `running`; both sockets established on the head
 link (`192.168.88.1:18792 ← 192.168.88.2:54130`, `192.168.88.1:18800 ←
 192.168.88.2:39560`, plus one live per-reply TTS socket); the brain listening on
 all six address/port pairs with `NRestarts=0` and `MainPID=1802041`; `/health`
 `ok`; the mind loop on; `enP7s7` `192.168.88.1/24` with 0 % loss over 10 packets
-at 1.76 ms mean. All six background PIDs this session started are gone, each
+at 1.76 ms mean. All six background PIDs this agent started are gone, each
 stopped by the PID in its own `*.pid.txt`. **Nothing was reverted** — the
 two-minute revert rule in the brief was never triggered.
 
-**Not verified, for Part D:**
+**Not verified, as of this agent's close** (three of these were closed later the
+same night; they are marked):
 
-* **The live unplug and replug.** Ryan's step, and he was absent. D.4 is the
-  code plus a *service-restart* natural experiment, which is not the same
-  failure: a restart keeps the address and returns `ECONNREFUSED`; a cable pull
-  removes it. The number nobody has is **`/robot`'s replug-to-reconnected gap
-  against the length of the outage**, which is where the 30 s backoff cap bites.
-* **Ten spoken turns.** Also Ryan's, also not done.
+* **The live unplug and replug.** — **superseded by D.4 (b).** Ryan was absent
+  at this agent's close, so D.4 (a) is the code plus a *service-restart* natural
+  experiment, which is not the same failure: a restart keeps the address and
+  returns `ECONNREFUSED`; a cable pull removes it. Ryan pulled the cable at
+  03:00:59.966Z; the outage was 3.292 s, too short for either NetworkManager
+  profile to deactivate, so nothing disconnected and **`/robot`'s
+  replug-to-reconnected gap and the 30 s cap are still unmeasured** — they need
+  an outage long enough for the address to go away (~30 s).
+* **Ten spoken turns.** — **superseded by D.3 (b).** Ryan spoke 21 turns on the
+  link at 02:59–03:05Z.
 * **A ten-turn arm on the link that is comparable to the references.** Both D.3
   arms ran against a live room — five ambient turns each against two in check 1
-  and two in Part F — **and against a second Claude session's priority-1 Tier A
+  and two in Part F — **and against a second agent of this session's priority-1 Tier A
   probes on the same engines** (`bench/15/partD/11-d3-concurrent-session.txt`),
   so `eos → first audio` on the link is measured but not comparable. A third
-  arm, taken when the robot's microphone is quiet **and this box has one session
-  on it**, is what would answer the brief's question.
+  arm, taken when the robot's microphone is quiet **and this box has one agent
+  on it**, is what would answer the brief's question. D.3 (b) is the nearest
+  thing that exists, and it is Ryan's unscripted speech, not `inputs.tsv`.
 * **Whether the link changes TTS chunk delivery at all.** D.3.3 says the
   available measure (`behind_ms`) is decode-bound, not network-bound, and
   therefore cannot separate the paths. A per-chunk arrival trace under a fixed
@@ -1649,17 +1736,19 @@ two-minute revert rule in the brief was never triggered.
   (`tx_dropped 20` since the profile was reactivated at 00:34Z, against Part
   C's unexplained 4 → 36 with no stable address). That is better evidence than
   Part C had, and still not a day.
-* **Part E.** Untouched. The block Part A recorded is now gone — the Reachy
-  daemon (`:8000`) and `rrrobot`'s debug API (`:8765`) bind `0.0.0.0`, and the
-  link now **has** an IPv4 address, so both should be reachable at
-  `192.168.88.2`. That was not tested here.
+* **Part E.** — **superseded by Part E.** Untouched at this agent's close. The
+  block Part A recorded is gone: the link now has an IPv4 address and E.1
+  confirmed `192.168.88.2:8765` and `:8000` both answer over it. (Part E also
+  corrected the assumption behind that block: the JPEG route belongs to
+  `rrrobot`'s debug API on `:8765`; the Reachy daemon on `:8000` runs
+  `--no-media` and owns no camera at all.)
 
-## Housekeeping and what was not verified — the Part E session
+## Housekeeping and what was not verified — the Part E agent
 
 **What changed on either machine: nothing.** No `sudo` on either end, no
 `nmcli`, no brain restart (the brain's `MainPID=1921923` and `NRestarts=0` are
-the same before and after; its `ExecMainStart 02:54:45Z` predates this session's
-first command by 65 s and was not this session's doing), no `make robot-deploy`,
+the same before and after; its `ExecMainStart 02:54:45Z` predates this agent's
+first command by 65 s and was not this agent's doing), no `make robot-deploy`,
 no `.env` edit, no wheel bump, no unit touched on the Pi. The **only** traffic to
 the robot was `GET`s of `:8765/camera/latest.jpg`, three `GET`s of
 `:8000/api/camera/specs` and `:8000/openapi.json`, and read-only `ssh` — `ps`,
@@ -1668,7 +1757,7 @@ the robot was `GET`s of `:8765/camera/latest.jpg`, three `GET`s of
 `gst-inspect-1.0`, `top -b`, and `journalctl`. No `gst-launch-1.0` was run on the
 Pi, deliberately — see E.3's closing paragraph.
 
-**Process hygiene.** The only background processes this session started were the
+**Process hygiene.** The only background processes this agent started were the
 per-window `ssh … top -b -n <n>` samplers, each launched from `run_window.sh`
 with its PID captured in `$!` and `wait`ed on; each `top` exits on its own sample
 count. Nothing was killed by pattern, and no `pkill` was run. Every python ran
@@ -1680,13 +1769,14 @@ and no system package was installed on either machine.
 **before** it reached disk; the masker reported 0 substitutions and an
 independent `token=` scan of the written file finds **0**. `brain.env` was read
 only through `grep -c`-style checks that print no values. Nothing was committed
-and nothing was pushed; `git status` before this session already showed two
-untracked `bench/15/partD/20*`,`21*` files belonging to another session, which
+and nothing was pushed; `git status` before this agent already showed two
+untracked `bench/15/partD/20*`,`21*` files belonging to a fourth agent of this
+session, which
 were left alone.
 
 **One correction made outside Part E.** The file's opening paragraph said "Part E
-is still not done"; that sentence is now updated to point at this session. No
-other text written by the first two sessions was altered.
+is still not done"; that sentence is now updated to point at this agent. No
+other text written by the first two agents was altered.
 
 **Not verified, for Part E:**
 
@@ -1725,10 +1815,10 @@ other text written by the first two sessions was altered.
   sockets. What a sustained 28 Mbps camera pull does to `eos → first audio` was
   not measured.
 
-## Housekeeping and what was not verified — the D.3/D.4 read-only session
+## Housekeeping and what was not verified — the D.3/D.4 read-only agent
 
-Worked **2026-09-07 03:02Z to 03:30Z** on `gx10-1`, repo HEAD `1bd8bda`, while a
-third session was running Part E on the same box and the same link. **Nothing was
+Worked **2026-09-07 03:02Z to 03:30Z** on `gx10-1`, repo HEAD `1d8e530`, while a
+third agent of this session was running Part E on the same box and the same link. **Nothing was
 changed anywhere.** No `sudo`; no restart, deploy, `.env` edit or `nmcli`; no
 process started or killed; nothing sent to the robot but `ssh pollen@10.0.0.43`
 reads and `bench/10/pi_summary.py --ssh`'s single `journalctl` pull. The store was
@@ -1766,7 +1856,7 @@ own checks report **0** unmasked `token=` (the single occurrence in each reads
   and the reply lengths, not about the link. `eos → final` at 0.398 s is the only
   span here that is comparable to anything.
 * **The turn table's right edge.** The conversation was still running at the
-  **03:05:00Z cutoff this session chose**; turns after it exist in the store and
+  **03:05:00Z cutoff this agent chose**; turns after it exist in the store and
   are not in the table.
 * **Whether Part E's pull costs the voice path anything.** 8 turns spoke through a
   link pull and 13 did not, and the two halves' `eos → first audio` p50 (2.383 s
@@ -1778,10 +1868,15 @@ own checks report **0** unmasked `token=` (the single occurrence in each reads
 
 ### Housekeeping: the two D.3 store snapshots moved to the archive (2026-09-07T03:24Z)
 
-Under the size rule that arrived during Part E (no file over 5 MB under
+Under the size rule Ryan issued during Part E (no file over 5 MB under
 `bench/`), the two D.3 snapshots were copied to `~/bench-archive/15/partD/`
-and removed from the working tree; they remain in the pushed history of
-14e4c31 (recorded before the rule), so this is a forward move, not a rewrite.
+and removed from the working tree. They **remain as blobs in the local,
+unpushed commit `b68ae81`** ("Task 15 Part D: the robot's sockets on the head
+link"), which was made before the rule arrived, so this is a forward move in the
+working tree and not a history rewrite. **Pushing task 15 as it stands would
+put 24.9 MB of `.sqlite` under `bench/15/` into `origin`**; if the size rule is
+meant to bind the pushed history too, `b68ae81` has to be rewritten before the
+push, and that is a decision for Ryan and the planning session, not this task.
 
 ```
 d3e2b04fced68c58eb87a8f392958e83be699df7c131becb4ab9d4f0bc3fb885  ~/bench-archive/15/partD/turns-store-snapshot.sqlite            (12,615,680 B)

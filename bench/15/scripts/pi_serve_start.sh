@@ -1,3 +1,12 @@
+#!/bin/bash
+# bench/15/scripts/pi_serve_start.sh -- task 15 Part C, the robot's test server.
+#
+#     ssh pollen@10.0.0.43 'bash -s' < bench/15/scripts/pi_serve_start.sh
+#
+# Runs ON THE ROBOT. Writes 10 MB of urandom to /tmp/bench15 (tmpfs, so the SD
+# card is not the bottleneck) and starts `python3 -m http.server 18999
+# --bind ::`, printing the PID it must later be stopped by (never by pattern).
+# Both the file and the server are removed in partC/09-cleanup.txt.
 set -e
 mkdir -p /tmp/bench15
 head -c 10485760 /dev/urandom > /tmp/bench15/bench15-throughput-10MB.bin

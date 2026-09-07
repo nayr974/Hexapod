@@ -1,4 +1,12 @@
 #!/bin/bash
+# bench/15/scripts/pi_wifi_batch.sh -- task 15 Part B/C, the robot side, Wi-Fi.
+#
+#     ssh pollen@10.0.0.43 'bash -s' < bench/15/scripts/pi_wifi_batch.sh
+#
+# Runs ON THE ROBOT over wlan0 to 10.0.0.44, so the Wi-Fi arm is measured by the
+# same code as the link arm: TCP connect + HTTP round trip x20 against the
+# brain's /health and against the GX10 test server, then Part C's three 10 MB
+# downloads from each. Writes only stdout (-> partC/03). Nothing is modified.
 GX6='fe80::828c:65d4:93c6:ad3a'
 PY=$(cat <<'PYEOF'
 """Task 15 Part B: TCP connect and HTTP round trip from the robot, 20 samples each.

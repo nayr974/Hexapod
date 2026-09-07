@@ -1,3 +1,12 @@
+"""bench/15/scripts/pingstats.py -- task 15 Part B percentiles.
+
+    ping ... | tee out.txt
+    uv run python bench/15/scripts/pingstats.py <ping-output-file> [...]
+
+Parses the per-packet `time=` lines of an iputils `ping` capture and prints
+tx/rx/loss and min/p50/p95/p99/max in ms -> bench/15/partB/03, 04.
+Read-only: it takes files on argv and writes only stdout.
+"""
 import re, sys, statistics
 
 def pct(v, p):

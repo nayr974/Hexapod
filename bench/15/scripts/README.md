@@ -1,7 +1,13 @@
 # Task 15 measurement scripts
 
-Copied verbatim from the scratch directory they ran from. Paths are absolute
-and machine-specific on purpose, so a re-run reproduces the same conditions.
+Copied from the scratch directory they ran from. Every script now carries a
+usage header saying which machine it runs on and what it writes. The two window
+waiters and the test server used to hard-code `/home/ryan/...` and the scratch
+directory; they now derive the repo root and their helper directory from the
+script's own path and take `SC`, `R`/`REPO`, `SSH_KEY` and `ROBOT` from the
+environment, so they run from a checkout anywhere. Nothing else about them
+changed, and the numbers in `partA/`–`partC/` were produced by the hard-coded
+originals.
 
 | script | ran where | what |
 |---|---|---|
@@ -15,7 +21,7 @@ and machine-specific on purpose, so a re-run reproduces the same conditions.
 | `pi_wifi_batch.sh` | robot | Part B's Wi-Fi TCP/HTTP and Part C's Wi-Fi downloads |
 | `pi_link_c_batch.sh` | robot | Part B's TCP/HTTP retry and Part C's link downloads |
 | `gx10_link_pull.sh` | GX10 | Part C's robot -> GX10 pulls over the link |
-| `run_link_partB.sh`, `run_link_partC.sh` | GX10 | the window waiters: wait for NetworkManager to re-add the address, let it settle, check the interference gate, then fire inside the 181 s window |
+| `run_link_partB.sh`, `run_link_partC.sh` | GX10 | the window waiters: wait for NetworkManager to re-add the address, let it settle, check the interference gate, then fire inside the 181 s window. Only meaningful before the static addresses landed at 00:34:20Z; there is no window to wait for now |
 
 Nothing here modifies network state on either end. The only writes are the two
 test files and the two test servers, both removed in `partC/09-cleanup.txt`.
