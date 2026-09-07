@@ -49,12 +49,22 @@ CREATE TABLE IF NOT EXISTS turns (
     speaker       TEXT,
     speaker_epoch TEXT,          -- a string on the wire; migration 0002
     source        TEXT CHECK (source IS NULL OR source IN ('voice', 'web', 'overheard')),
-    run_id        TEXT
+    run_id        TEXT,
+    -- Migration 0009: what happened to this turn's audio, from what the voice
+    -- gateway itself knows at `audio.end` / `audio.cancelled`. NULL on every
+    -- turn that never reached the gateway. The Pi's `underruns` and `behind`
+    -- are deliberately absent: voice protocol v1 is frozen and carries no
+    -- frame for them, so they stay in the Pi's journal.
+    speech_outcome TEXT CHECK (speech_outcome IS NULL OR speech_outcome IN
+                      ('spoken', 'cut', 'cancelled', 'silent')),
+    spoken_ms     INTEGER,
+    chunks        INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS turns_session_seq ON turns (session_id, turn_seq);
 CREATE INDEX IF NOT EXISTS turns_run         ON turns (run_id);
 CREATE INDEX IF NOT EXISTS turns_ts          ON turns (ts);
+CREATE INDEX IF NOT EXISTS turns_speech      ON turns (session_id, speech_outcome);
 
 -- Replaces the run ledger JSONL. Append-only: one row per state transition,
 -- so `run_id` repeats and the current state of a run is its newest row.

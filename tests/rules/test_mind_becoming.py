@@ -172,13 +172,35 @@ def test_of_prefers_the_context_then_the_row_and_never_another_date(store):
 
 
 def test_the_prompt_carries_every_shaping_rule():
-    """[s4.3] the six prompt rules (`becoming.py:250-275`)."""
-    assert len(digest_mod.PROMPT_RULES) == 6
+    """[s4.3] the six prompt rules (`becoming.py:250-275`), plus task 20's
+    seventh: what the corpus's speech marks mean.
+
+    The count is asserted so that adding a rule is a deliberate act with a test
+    change beside it, which is how the seventh arrived.
+    """
+    assert len(digest_mod.PROMPT_RULES) == 7
     messages = becoming.comprehend_messages({}, DAY)
     system = messages[0]["content"]
     for rule in digest_mod.PROMPT_RULES:
         assert rule in system
     assert "never infer a visitor" in system.lower()
+
+
+def test_the_prompt_says_what_the_speech_marks_mean():
+    """[task 20 A.2] "The comprehension prompt gains one sentence saying what
+    the marks mean and that the robot's own replies may be the source of a
+    day's repetition."
+
+    Task 18's first digest read 2026-09-06 as Ryan repeating himself when it
+    was the robot being cut off (results 18, F.8.3). The prompt has to say so,
+    or a model reads the marks as noise.
+    """
+    system = becoming.comprehend_messages({}, DAY)[0]["content"]
+    assert "[not spoken:" in system
+    assert "[cut off:" in system
+    lowered = system.lower()
+    assert "never heard" in lowered
+    assert "the robot's own replies" in lowered
 
 
 # --------------------------------------------------------------- the anchor

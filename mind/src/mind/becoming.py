@@ -495,6 +495,42 @@ def _turns_for(store: StoreLike, target_date: _date, tz: str) -> list[dict[str, 
     return out
 
 
+def speech_mark(row: Mapping[str, Any]) -> str:
+    """Task 20 Part A: what became of this reply's audio, as a corpus mark.
+
+    Migration 0009 puts `speech_outcome`, `spoken_ms` and `chunks` on every
+    assistant turn. The corpus renders three of the four outcomes and leaves
+    the fourth unmarked, because the mark exists to answer one question a model
+    reading a day cannot otherwise ask: *was this reply actually heard?*
+
+    A spoken reply is unmarked -- the ordinary case carries no annotation, so
+    the marks that do appear stand out. `null` is also unmarked: it means the
+    turn never reached the voice gateway (a web turn, a user or system row),
+    which is not a fact about audio at all and must not read as one.
+
+    Why this matters, and it is not hypothetical. Task 18's first digest read
+    2026-09-06 as Ryan repeating himself and confusing identities. It was the
+    robot's own replies looping, and most of them were cancelled before anyone
+    heard them (`docs/results/18-mind-slice-2.md` F.8.3). Without these marks
+    the corpus shows a day of the robot saying the same thing twelve times;
+    with them it shows a day of the robot being cut off twelve times, which is
+    a different day.
+    """
+    outcome = row.get("speech_outcome")
+    if outcome in (None, "", "spoken"):
+        return ""
+    if outcome == "cancelled":
+        return " [not spoken: cancelled before any audio]"
+    if outcome == "silent":
+        return " [not spoken: no audio]"
+    if outcome == "cut":
+        ms = row.get("spoken_ms")
+        if isinstance(ms, int) and ms > 0:
+            return f" [cut off: only {ms / 1000:.1f}s of this was heard]"
+        return " [cut off: little or none of this was heard]"
+    return ""  # an outcome this build does not know: say nothing rather than guess
+
+
 def _render_turns(rows: Sequence[Mapping[str, Any]], tz: str, cap: int) -> str:
     lines = []
     for row in rows:
@@ -504,7 +540,7 @@ def _render_turns(rows: Sequence[Mapping[str, Any]], tz: str, cap: int) -> str:
         text = " ".join(str(row.get("text") or "").split())
         if not text:
             continue
-        lines.append(f"{stamp} {who}: {text}")
+        lines.append(f"{stamp} {who}: {text}{speech_mark(row)}")
     return "\n".join(lines)[:cap]
 
 
@@ -1172,6 +1208,8 @@ def nightly_daily_digest(store: StoreLike, digest: Any, target_date: _date, *,
         "mood": [n.get("reason") for n in (mood.get("nudges") or ())][-DIGEST_MOOD_REASONS:],
         "news": _news_lines(store),
         "objects": _objects_in_view(store),
+        # Task 20 A.3: replies spoken against replies attempted, per session.
+        "speech": _speech_lines(store, target_date, tz),
     }
     quiet = not any(rows.values())
     payload = {"date": day, "rows": rows,
@@ -1181,6 +1219,60 @@ def nightly_daily_digest(store: StoreLike, digest: Any, target_date: _date, *,
                                    "counts": {k: len(v) for k, v in rows.items()}})
     return {"ok": True, "date": day, "quiet": quiet,
             "counts": {k: len(v) for k, v in rows.items()}}
+
+
+#: Task 20 Part A.3. The outcomes that mean a reply was attempted out loud.
+#: `silent` is not among them: a tag-only reply never tried to speak, so
+#: counting it as an attempt would make every quiet day look like a failure.
+SPEECH_ATTEMPTED = ("spoken", "cut", "cancelled")
+
+
+def speech_counts(rows: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, int]]:
+    """Per session: replies spoken against replies attempted (task 20 A.3).
+
+    Reads `turns.speech_outcome`, the same column becoming's corpus marks and
+    episodic's beats read, so the three can never disagree. Turns with a NULL
+    outcome are not counted at all: NULL means the turn never reached the voice
+    gateway, and a web conversation is not a session of unspoken replies.
+
+    A `cut` reply counts as attempted AND as spoken: some of it was heard. The
+    number this feeds is "how much of what the robot tried to say landed", and
+    on the day this exists for -- 2026-09-06 -- what went wrong is that most
+    replies were `cancelled`, heard not at all.
+    """
+    out: dict[str, dict[str, int]] = {}
+    for row in rows:
+        if str(row.get("role") or "") != "assistant":
+            continue
+        outcome = row.get("speech_outcome")
+        if outcome not in SPEECH_ATTEMPTED:
+            continue
+        session = str(row.get("session_id") or "?")
+        bucket = out.setdefault(session, {"attempted": 0, "spoken": 0, "cut": 0, "cancelled": 0})
+        bucket["attempted"] += 1
+        if outcome in ("spoken", "cut"):
+            bucket["spoken"] += 1
+        if outcome in ("cut", "cancelled"):
+            bucket[outcome] += 1
+    return out
+
+
+def _speech_lines(store: StoreLike, target_date: _date, tz: str) -> list[str]:
+    """s20's grounded block gains one line per session that spoke.
+
+    Nothing is written for a day with no voice turns, so a text-only day keeps
+    the digest as quiet as it was before this row existed.
+    """
+    counts = speech_counts(_turns_for(store, target_date, tz))
+    lines = []
+    for session, c in sorted(counts.items()):
+        line = f"{session}: {c['spoken']} of {c['attempted']} replies spoken"
+        if c["cancelled"]:
+            line += f", {c['cancelled']} cancelled before any audio"
+        if c["cut"]:
+            line += f", {c['cut']} cut off part-way"
+        lines.append(line)
+    return lines
 
 
 def _news_lines(store: StoreLike) -> list[str]:

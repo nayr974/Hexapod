@@ -1,0 +1,22 @@
+# task 20 Part A: the fixture day rendered
+# four sessions, 501 replies, 190 heard -- task 18 F.8.3's shape
+
+## corpus, first six lines
+    03:22 assistant: Sorry, could you say that again?
+    03:22 assistant: I did not quite catch that.
+    03:22 assistant: Let me think about that for a moment.
+    03:22 assistant: Let me think about that for a moment. [cut off: only 0.9s of this was heard]
+    03:22 assistant: That is interesting. [cut off: only 0.9s of this was heard]
+    03:22 assistant: Sorry, could you say that again? [cut off: only 0.9s of this was heard]
+    03:22 assistant: That is interesting. [not spoken: cancelled before any audio]
+    03:22 assistant: Sorry, could you say that again? [not spoken: cancelled before any audio]
+    03:22 assistant: I did not quite catch that. [not spoken: cancelled before any audio]
+
+## daily_digest speech rows
+    s0: 48 of 126 replies spoken, 78 cancelled before any audio, 10 cut off part-way
+    s1: 48 of 125 replies spoken, 77 cancelled before any audio, 10 cut off part-way
+    s2: 47 of 125 replies spoken, 78 cancelled before any audio, 10 cut off part-way
+    s3: 47 of 125 replies spoken, 78 cancelled before any audio, 10 cut off part-way
+
+## episodic beat
+    Much of what I said was never heard: 190 of 501 replies reached the speaker across 4 sessions.

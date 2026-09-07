@@ -797,7 +797,9 @@ def test_migration_0002_a_fresh_database_declares_speaker_epoch_text(tmp_path: P
     # 0002 runs on a fresh database too -- `schema.sql` already has TEXT, and
     # the rebuild is written to be a no-op there (see the migration's header).
     assert _column_type(path, "turns", "speaker_epoch") == "TEXT"
-    assert _turns_indexes(path) == ["turns_run", "turns_session_seq", "turns_ts"]
+    assert _turns_indexes(path) == [
+        "turns_run", "turns_session_seq", "turns_speech", "turns_ts"
+    ]  # turns_speech is migration 0009's; the rest are 0001's
 
 
 def test_migration_0002_converts_a_version_1_database_and_keeps_its_rows(tmp_path: Path) -> None:
@@ -816,7 +818,9 @@ def test_migration_0002_converts_a_version_1_database_and_keeps_its_rows(tmp_pat
         assert {row["writer"] for row in rows} == {"brain.turn"}
         assert all(re.match(ISO_MS, row["ts"]) for row in rows)
     assert _column_type(path, "turns", "speaker_epoch") == "TEXT"
-    assert _turns_indexes(path) == ["turns_run", "turns_session_seq", "turns_ts"]
+    assert _turns_indexes(path) == [
+        "turns_run", "turns_session_seq", "turns_speech", "turns_ts"
+    ]  # turns_speech is migration 0009's; the rest are 0001's
 
 
 def test_migration_0002_rebuilds_the_fts_index_over_the_new_turns_table(tmp_path: Path) -> None:

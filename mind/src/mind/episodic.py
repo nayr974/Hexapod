@@ -44,7 +44,15 @@ from collections.abc import Mapping, Sequence
 from datetime import date as _date
 from typing import Any
 
-from .becoming import FACULTY_TIMEOUT_S, call_json, on_day, record_gap, ref_epoch, stamp_integrated
+from .becoming import (
+    FACULTY_TIMEOUT_S,
+    call_json,
+    on_day,
+    record_gap,
+    ref_epoch,
+    speech_counts,
+    stamp_integrated,
+)
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -71,6 +79,23 @@ STATE_VERSION = 1
 #: s6, `episodic.py:161-166`: "was 8, raised 2026-06-14, 'a rich day's digest
 #: now runs ~10 events'". Marks ride as `✦` beats.
 BEATS_MAX = 12
+
+#: Task 20 A.3. A day earns a speech beat when this share or less of the
+#: replies it attempted out loud were heard at all.
+#:
+#: NEW IN TASK 20, not carried from the rules: `mind-faculties.md` s6 predates
+#: `turns.speech_outcome`, so there is no constant to carry verbatim. 0.8 is
+#: chosen so that ordinary conversation does not produce a beat -- being talked
+#: over once or twice in a day is what talking to someone is -- while a day
+#: like 2026-09-06, where 190 of 501 replies were heard (0.38), does. Recorded
+#: in `docs/results/20-mind-slice-3.md` against the rules the way F3 was.
+SPEECH_BEAT_RATIO = 0.8
+
+#: Below this many attempts the ratio is noise, so no beat is written.
+SPEECH_BEAT_MIN_ATTEMPTS = 5
+
+#: How far back the speech beat scans `turns`. The corpus uses the same bound.
+TURN_SCAN = 4000
 MARK_BULLET = "✦"
 
 #: s6, `episodic.py:93-114`: the salience formula, term by term. "what MOVED
@@ -339,6 +364,40 @@ def beats_for(digest: Digest, *, dropped: Sequence[str],
         out.append(event)
     out += [f"{MARK_BULLET} {m.get('text')}" for m in marks]
     return out
+
+
+def _turns_on(store: StoreLike, target_date: _date, tz: str) -> list[dict[str, Any]]:
+    """The day's turns, for the speech beat. `becoming._turns_for` is private,
+    and episodic already owns a day boundary through `on_day`."""
+    try:
+        rows = store.query("turns", order="id desc", limit=TURN_SCAN)
+    except Exception:  # noqa: BLE001 - a beat is never worth failing the episode
+        return []
+    return [r for r in rows if on_day(r.get("ts"), target_date, tz=tz)]
+
+
+def speech_beat(counts: Mapping[str, Mapping[str, int]]) -> str:
+    """One beat when much of what the robot tried to say was never heard.
+
+    Task 20 A.3: episodic's beats read the same `turns.speech_outcome` the
+    daily digest counts and becoming's corpus marks, through the same
+    `speech_counts` reader, so the three cannot drift apart.
+
+    The day this exists for is 2026-09-06, where the episode said the robot
+    repeated itself and the truth was that it was cut off: 190 of 501 replies
+    were heard. An episode that does not carry that reads the day wrongly for
+    as long as it is remembered.
+    """
+    attempted = sum(c.get("attempted", 0) for c in counts.values())
+    if attempted < SPEECH_BEAT_MIN_ATTEMPTS:
+        return ""
+    spoken = sum(c.get("spoken", 0) for c in counts.values())
+    if attempted and spoken / attempted > SPEECH_BEAT_RATIO:
+        return ""
+    sessions = len(counts)
+    where = "session" if sessions == 1 else "sessions"
+    return (f"Much of what I said was never heard: {spoken} of {attempted} replies "
+            f"reached the speaker across {sessions} {where}.")
 
 
 def firsts_for(state: Mapping[str, Any], names: Sequence[str]) -> list[str]:
@@ -624,6 +683,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     kept, dropped = ground_people(d, detected=detected, had_presence=bool(detected))
     firsts = firsts_for(state, kept)
     beats = beats_for(d, dropped=dropped, marks=marks)
+    # Task 20 A.3: the same column the corpus marks and the digest counts.
+    heard = speech_beat(speech_counts(_turns_on(store, target_date, tz)))
+    if heard:
+        beats.append(heard)
     peak = mood_peak(read_state(store, "mind.mood"), day)
     score = salience(events=len(d.events), reactions=len(d.reactions), peak=peak,
                      first=bool(firsts), marks=marks)

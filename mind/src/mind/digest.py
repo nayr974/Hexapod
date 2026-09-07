@@ -137,6 +137,13 @@ PROMPT_RULES: tuple[str, ...] = (
     "Always surface an identity or self resolution as its own `events` item.",
     "Always surface news about a person or work named in goals or threads as"
     " its own `events` item.",
+    # Task 20 Part A.2. Without this the model reads a day of cancelled replies
+    # as the person repeating themselves -- which is exactly what task 18's
+    # first digest did on 2026-09-06 (results 18, F.8.3).
+    "A reply marked `[not spoken: ...]` or `[cut off: ...]` was never heard, or"
+    " was heard only in part; an unmarked reply was spoken in full. Repetition"
+    " in the record may be the robot's own replies being cut off and retried,"
+    " not the person repeating themselves.",
 )
 
 #: `becoming.py:236-245`: the model returns **bare JSON**. Caps are the port's

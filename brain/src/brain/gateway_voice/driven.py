@@ -65,6 +65,8 @@ import logging
 from collections.abc import Callable
 from typing import Any, Protocol
 
+from ..mind_loop.speech_outcome import RECORDER
+
 log = logging.getLogger(__name__)
 
 __all__ = ["RunObserver", "RunObservers", "SpeechSink"]
@@ -258,6 +260,11 @@ class RunObserver:
             self._speech(True, why or "audio.start")
         else:
             self._speech(False, why or "audio.end")
+        # Task 20 Part A, and the ONE call site that task takes in this file.
+        # What became of this reply's audio goes on its turn (migration 0009);
+        # the recorder owns the classification, the timing and the write, and
+        # never raises back into here. `brain.app` binds its store.
+        RECORDER.note_audio(self, open_, why or ("audio.start" if open_ else "audio.end"))
 
     # ------------------------------------------------------------- the pump
 

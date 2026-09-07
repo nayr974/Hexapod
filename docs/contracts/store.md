@@ -35,6 +35,17 @@ class Store:
   `entities`, `jobs`).
 - `append` is for append-only tables (`turns`, `runs`, `tool_calls`,
   `ledger`, `embeddings`) and returns the row id.
+- `set_speech_outcome(turn_id, *, outcome, spoken_ms=None, chunks=None, writer)`
+  is the **one** exception to `turns` being append-only, added by migration 0009.
+  What became of a reply's audio is not known when the turn is written: the row
+  lands as the reply is persisted and `audio.end` or `audio.cancelled` arrives
+  seconds later. It sets `speech_outcome`, `spoken_ms` and `chunks` on a row
+  that already exists, leaves `writer` alone (the turn's author is whoever
+  produced the turn; this is an annotation, not a rewrite of authorship),
+  rejects an outcome outside the four, and returns False rather than raising
+  when `turn_id` matches nothing -- a reply a gate dropped has no row to mark.
+  No other update to an append table exists or should be added without the same
+  argument.
 - `query` is read-only and never joins; a caller that needs a join writes a
   view in SQL under `brain/store/views/` and reads it through `query`.
 - `writer` is the process or module name and is stored on every write.
@@ -50,7 +61,7 @@ planned client.
 
 | table | kind | key | payload columns | replaces |
 |---|---|---|---|---|
-| `turns` | append | | `session_id`, `turn_seq`, `role` (`user`, `assistant`, `system`), `text`, `speaker`, `speaker_epoch`, `source` (`voice`, `web`, `overheard`), `run_id` | `sessions.db` messages |
+| `turns` | append | | `session_id`, `turn_seq`, `role` (`user`, `assistant`, `system`), `text`, `speaker`, `speaker_epoch`, `source` (`voice`, `web`, `overheard`), `run_id`, `speech_outcome` (`spoken`, `cut`, `cancelled`, `silent`, or null), `spoken_ms`, `chunks` | `sessions.db` messages |
 | `runs` | append | | `run_id`, `session_id`, `state` (the 6.1 machine: `PENDING`, `STREAMING`, `FINAL`, `SILENT`, `ABORTED`, `ERROR`), `admission_priority`, `gate` (which of the three gates decided, and how; see below), `ttft_ms`, `total_ms`, `prompt_tokens`, `cached_tokens`, `completion_tokens`, `error` | run ledger JSONL |
 | `tool_calls` | append | | `run_id`, `name`, `arguments` (json), `result` (json), `ms`, `error` | tool ledger |
 | `speaker_bindings` | keyed | speaker id | `name`, `face_id`, `confidence`, `bound_by` | `chat.bind` state |

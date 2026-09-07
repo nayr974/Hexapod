@@ -266,6 +266,61 @@ class Store:
         self._fire_view_hooks(table, None)
         return int(rowid)
 
+    #: Migration 0009's four outcomes. The store rejects anything else rather
+    #: than letting a typo reach a CHECK constraint as an opaque IntegrityError.
+    SPEECH_OUTCOMES = frozenset({"spoken", "cut", "cancelled", "silent"})
+
+    def set_speech_outcome(
+        self,
+        turn_id: int,
+        *,
+        outcome: str,
+        spoken_ms: int | None = None,
+        chunks: int | None = None,
+        writer: str,
+    ) -> bool:
+        """Record what happened to one assistant turn's audio. Migration 0009.
+
+        The one exception to `turns` being append-only, and it is deliberate.
+        What became of a reply's audio is not known when the turn is written:
+        the row lands as the reply is persisted, and `audio.end` or
+        `audio.cancelled` arrives seconds later. The alternatives were a second
+        table keyed by `turns.id` -- a join the contract forbids `query` from
+        doing -- or a `ledger` row the corpus would have to correlate per turn.
+        A column set once, by one writer, on a row that already exists is the
+        smaller thing.
+
+        `writer` is NOT overwritten: the turn's writer is whoever produced the
+        turn, and this call is an annotation by the gateway, not a rewrite of
+        authorship. It is passed for the log line and for symmetry with the
+        other writes.
+
+        Returns True if a row was updated, False if `turn_id` matched nothing --
+        a reply whose turn was never persisted is a real case (a gate dropped
+        it) and is not an error here.
+        """
+        if outcome not in self.SPEECH_OUTCOMES:
+            raise ValueError(
+                f"unknown speech outcome {outcome!r}; "
+                f"expected one of {sorted(self.SPEECH_OUTCOMES)}"
+            )
+        for name, value in (("spoken_ms", spoken_ms), ("chunks", chunks)):
+            if value is not None and (not isinstance(value, int) or value < 0):
+                raise ValueError(f"{name} must be a non-negative integer or None, got {value!r}")
+        with self._lock:
+            cur = self._conn.execute(
+                "UPDATE turns SET speech_outcome = ?, spoken_ms = ?, chunks = ? WHERE id = ?",
+                (outcome, spoken_ms, chunks, int(turn_id)),
+            )
+            changed = cur.rowcount
+        if changed:
+            log.debug(
+                "store: turn %s speech_outcome=%s spoken_ms=%s chunks=%s (by %s)",
+                turn_id, outcome, spoken_ms, chunks, writer,
+            )
+            self._fire_view_hooks("turns", None)
+        return bool(changed)
+
     def query(
         self,
         table: str,
