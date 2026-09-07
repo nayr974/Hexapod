@@ -1,0 +1,5 @@
+# the fold's knobs and every region this brain is holding
+layout: per_turn  max_blocks: 8  sessions: 1
+  reachy: turns=32 blocks=1 fold_silence_s=20.0 fold_backstop_blocks=4 backstop_blocks=12 summaries=0 deferred_silence=0 backstop_folds=0 summary_deferred=0 summary_failures=0
+ambient aborts: {}
+ambient exempted: {}

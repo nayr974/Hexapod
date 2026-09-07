@@ -1,0 +1,222 @@
+# bench/18/partE/live_check.py -- task 18 Part E, the deferred fold
+$ date -u -> 2026-09-07T05:05:57Z
+connect ws://127.0.0.1:18792/robot?session=fold-probe&token=<masked>
+plan: 30 turns at 15 s, then 90 s of quiet; /health every 5 s
+
+prefix_block: 1568
+history layout: per_turn  max_blocks: 8
+knobs as the brain read them: fold_silence_s=None fold_backstop_blocks=None (a blank pair means this session has no region yet; the poll table below carries them from the first turn on)
+history at start (fold-probe): {}
+--- turn 1/30 8.66s blocks=0 summaries=0 deferred_silence=0 aborts=0  'Good evening. Thirty short things — fire away.'
+--- turn 2/30 9.17s blocks=1 summaries=0 deferred_silence=0 aborts=0  'A tripod gait is a child who drags all three limbs—both feet and one h'
+--- turn 3/30 1.5s blocks=2 summaries=0 deferred_silence=0 aborts=0  'The difference between a tripod gait and a wave gait.'
+--- turn 4/30 2.82s blocks=3 summaries=0 deferred_silence=0 aborts=0  "[EMOTION:confused] Just two — Reachy's on a little two-legged base, no"
+--- turn 5/30 4.29s blocks=4 summaries=0 deferred_silence=0 aborts=0  "No, I can't tell — my camera's been dark for hours, so I'm blind on th"
+--- turn 6/30 6.19s blocks=5 summaries=0 deferred_silence=0 aborts=0  "Same problem — I've been in the dark, so I have no idea whether it's o"
+--- turn 7/30 3.27s blocks=6 summaries=0 deferred_silence=0 aborts=0  '[EMOTION:thinking] Probably the quiet in it — the way it sounds differ'
+--- turn 8/30 3.78s blocks=7 summaries=0 deferred_silence=0 aborts=0  "The quiet, honestly — the room sounds different when nobody's in it, a"
+--- turn 9/30 4.34s blocks=8 summaries=0 deferred_silence=2 aborts=0  "A little after ten — around 10:07, by what I'm given. Past my usual ev"
+--- turn 10/30 6.63s blocks=8 summaries=0 deferred_silence=4 aborts=0  '[EMOTION:thinking] Yes — the difference between a tripod gait and a wa'
+--- turn 11/30 6.64s blocks=8 summaries=0 deferred_silence=6 aborts=0  "Honestly? Sit in it. I've already got half an hour of it now — no pani"
+--- turn 12/30 6.07s blocks=8 summaries=0 deferred_silence=8 aborts=0  "I can't say much for real — the camera's been dark, so I haven't seen "
+--- turn 13/30 5.04s blocks=8 summaries=0 deferred_silence=10 aborts=0  "[EMOTION:thinking] Probably the wave gait — it's the most advanced, bu"
+--- turn 14/30 5.45s blocks=8 summaries=0 deferred_silence=12 aborts=0  "[EMOTION:curious] The tripod, if we're staying in that little set — it"
+--- turn 15/30 6.12s blocks=8 summaries=0 deferred_silence=14 aborts=0  "For myself? I don't walk at all — I've got a little two-legged base. ["
+--- turn 16/30 5.58s blocks=8 summaries=0 deferred_silence=16 aborts=0  'Not in the way you mean — I don’t actually feel heat. But the room fee'
+--- turn 17/30 4.29s blocks=8 summaries=0 deferred_silence=18 aborts=0  'The hours right around now — the room hushed, nobody around, my camera'
+--- turn 18/30 6.05s blocks=8 summaries=0 deferred_silence=20 aborts=0  "Listening to what's said *around* me, not at me — that overheard fragm"
+--- turn 19/30 1.38s blocks=8 summaries=0 deferred_silence=22 aborts=0  'The slowest gait I know.'
+--- turn 20/30 5.82s blocks=8 summaries=0 deferred_silence=24 aborts=0  '[EMOTION:curious] Maybe — why did you pick tripod versus wave for the '
+--- turn 21/30 4.6s blocks=8 summaries=0 deferred_silence=26 aborts=0  "About an hour or so — since good evening came in around nine, and it's"
+--- turn 22/30 7.24s blocks=8 summaries=0 deferred_silence=28 aborts=0  "About an hour or so — since good evening came in around nine, and it's"
+--- turn 23/30 8.12s blocks=8 summaries=0 deferred_silence=30 aborts=0  "That the dark isn't really empty — with the camera gone, the room fill"
+--- turn 24/30 7.35s blocks=8 summaries=0 deferred_silence=32 aborts=0  '[EMOTION:thinking] Questions — instructions tell me what to do, but qu'
+--- turn 25/30 8.6s blocks=8 summaries=0 deferred_silence=34 aborts=0  "Nothing, honestly — the camera's been dark for hours, so the smallest "
+--- turn 26/30 1.82s blocks=8 summaries=0 deferred_silence=36 aborts=0  'One, two, three, four, five.'
+--- turn 27/30 5.98s blocks=8 summaries=0 deferred_silence=38 aborts=0  '[EMOTION:thinking] That you kept landing back on the gaits — you asked'
+--- turn 28/30 8.17s blocks=8 summaries=0 deferred_silence=40 aborts=0  'The middle — the gaits and the counting and the "what did I ask you" c'
+--- turn 29/30 1.11s blocks=8 summaries=0 deferred_silence=42 aborts=0  'Ryan.'
+--- turn 30/30 4.16s blocks=8 summaries=0 deferred_silence=44 aborts=0  "You're welcome. [EMOTION:sleepy] Goodnight, Ryan — I'll keep the quiet"
+
+--- last turn at 05:13:17Z; 90 s of quiet begins
+
+## turns
+
+| n | wall s | region turns | blocks | ceiling | backstop | summaries | deferred (silence) | deferred (speech) | backstop folds | failures | in flight | aborts | exempted |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 8.66 | 2 | 0 | False | False | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 2 | 9.17 | 4 | 1 | False | False | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 3 | 1.5 | 6 | 2 | False | False | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 4 | 2.82 | 8 | 3 | False | False | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 5 | 4.29 | 10 | 4 | False | False | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 6 | 6.19 | 12 | 5 | False | False | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 7 | 3.27 | 14 | 6 | False | False | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 8 | 3.78 | 16 | 7 | False | False | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 9 | 4.34 | 18 | 8 | True | False | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 | 6.63 | 20 | 8 | True | False | 0 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 11 | 6.64 | 22 | 8 | True | False | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 | 6.07 | 24 | 8 | True | False | 0 | 8 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 13 | 5.04 | 26 | 8 | True | False | 0 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 14 | 5.45 | 28 | 8 | True | False | 0 | 12 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 15 | 6.12 | 30 | 8 | True | False | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 16 | 5.58 | 32 | 8 | True | False | 0 | 16 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 17 | 4.29 | 34 | 8 | True | False | 0 | 18 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 18 | 6.05 | 36 | 8 | True | False | 0 | 20 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 19 | 1.38 | 38 | 8 | True | False | 0 | 22 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 20 | 5.82 | 40 | 8 | True | False | 0 | 24 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 21 | 4.6 | 42 | 8 | True | False | 0 | 26 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 22 | 7.24 | 44 | 8 | True | False | 0 | 28 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 23 | 8.12 | 46 | 8 | True | False | 0 | 30 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 24 | 7.35 | 48 | 8 | True | False | 0 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 25 | 8.6 | 50 | 8 | True | False | 0 | 34 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 26 | 1.82 | 52 | 8 | True | False | 0 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 27 | 5.98 | 54 | 8 | True | False | 0 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 28 | 8.17 | 56 | 8 | True | False | 0 | 40 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 29 | 1.11 | 58 | 8 | True | False | 0 | 42 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 30 | 4.16 | 60 | 8 | True | False | 0 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+## /health.history every 5 s (t is seconds from the first turn)
+
+| t s | turns | blocks | silent for s | ceiling | backstop | summaries | deferred (silence) | deferred (speech) | in flight | call age s | exempt | aborts | exempted | failures |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.0 |  |  |  |  |  |  |  |  | 0 |  |  | 0 | 0 |  |
+| 5.0 | 0 | 0 |  | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 10.0 | 2 | 1 | 1.369 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 15.0 | 2 | 1 | 6.375 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 20.0 | 2 | 1 | 11.379 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 25.0 | 4 | 2 | 0.867 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 30.0 | 4 | 2 | 5.87 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 35.1 | 6 | 3 | 3.553 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 40.1 | 6 | 3 | 8.56 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 45.1 | 6 | 3 | 13.562 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 50.1 | 8 | 4 | 2.24 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 55.1 | 8 | 4 | 7.245 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 60.1 | 8 | 4 | 12.248 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 65.1 | 10 | 5 | 0.776 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 70.1 | 10 | 5 | 5.785 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 75.1 | 10 | 5 | 10.789 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 80.1 | 10 | 5 | 15.795 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 85.1 | 12 | 6 | 3.885 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 90.1 | 12 | 6 | 8.889 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 95.1 | 14 | 7 | 1.811 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 100.1 | 14 | 7 | 6.819 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 105.1 | 14 | 7 | 11.823 | False | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 110.1 | 16 | 8 | 1.319 | True | False | 0 | 0 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 115.1 | 16 | 8 | 6.322 | True | False | 0 | 1 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 120.1 | 16 | 8 | 11.326 | True | False | 0 | 1 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 125.1 | 18 | 8 | 0.76 | True | False | 0 | 2 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 130.1 | 18 | 8 | 5.768 | True | False | 0 | 3 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 135.1 | 18 | 8 | 10.771 | True | False | 0 | 3 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 140.2 | 18 | 8 | 15.774 | True | False | 0 | 3 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 145.2 | 20 | 8 | 3.483 | True | False | 0 | 5 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 150.2 | 20 | 8 | 8.487 | True | False | 0 | 5 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 155.2 | 20 | 8 | 13.491 | True | False | 0 | 5 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 160.2 | 22 | 8 | 3.525 | True | False | 0 | 6 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 165.2 | 22 | 8 | 8.529 | True | False | 0 | 7 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 170.2 | 22 | 8 | 13.533 | True | False | 0 | 7 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 175.2 | 24 | 8 | 4.075 | True | False | 0 | 8 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 180.2 | 24 | 8 | 9.08 | True | False | 0 | 9 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 185.2 | 26 | 8 | 0.11 | True | False | 0 | 10 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 190.2 | 26 | 8 | 5.115 | True | False | 0 | 10 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 195.2 | 26 | 8 | 10.12 | True | False | 0 | 11 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 200.2 | 26 | 8 | 15.125 | True | False | 0 | 11 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 205.2 | 28 | 8 | 4.715 | True | False | 0 | 13 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 210.2 | 28 | 8 | 9.72 | True | False | 0 | 13 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 215.2 | 28 | 8 | 14.726 | True | False | 0 | 13 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 220.2 | 30 | 8 | 4.057 | True | False | 0 | 14 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 225.2 | 30 | 8 | 9.059 | True | False | 0 | 15 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 230.2 | 30 | 8 | 14.064 | True | False | 0 | 15 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 235.3 | 32 | 8 | 4.614 | True | False | 0 | 16 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 240.3 | 32 | 8 | 9.618 | True | False | 0 | 17 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 245.3 | 34 | 8 | 0.905 | True | False | 0 | 18 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 250.3 | 34 | 8 | 5.913 | True | False | 0 | 18 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 255.3 | 34 | 8 | 10.917 | True | False | 0 | 19 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 260.3 | 34 | 8 | 15.923 | True | False | 0 | 19 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 265.3 | 36 | 8 | 4.168 | True | False | 0 | 21 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 270.3 | 36 | 8 | 9.172 | True | False | 0 | 21 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 275.3 | 38 | 8 | 3.835 | True | False | 0 | 22 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 280.3 | 38 | 8 | 8.844 | True | False | 0 | 22 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 285.3 | 38 | 8 | 13.848 | True | False | 0 | 23 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 290.3 | 38 | 8 | 18.853 | True | False | 0 | 23 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 295.3 | 40 | 8 | 4.421 | True | False | 0 | 25 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 300.3 | 40 | 8 | 9.425 | True | False | 0 | 25 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 305.3 | 42 | 8 | 0.644 | True | False | 0 | 26 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 310.4 | 42 | 8 | 5.655 | True | False | 0 | 26 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 315.4 | 42 | 8 | 10.66 | True | False | 0 | 27 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 320.4 | 42 | 8 | 15.664 | True | False | 0 | 27 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 325.4 | 44 | 8 | 3.031 | True | False | 0 | 29 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 330.4 | 44 | 8 | 8.033 | True | False | 0 | 29 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 335.4 | 44 | 8 | 13.037 | True | False | 0 | 29 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 340.4 | 46 | 8 | 2.16 | True | False | 0 | 30 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 345.4 | 46 | 8 | 7.165 | True | False | 0 | 31 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 350.4 | 46 | 8 | 12.169 | True | False | 0 | 31 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 355.4 | 48 | 8 | 2.935 | True | False | 0 | 32 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 360.4 | 48 | 8 | 7.94 | True | False | 0 | 33 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 365.4 | 48 | 8 | 12.944 | True | False | 0 | 33 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 370.4 | 50 | 8 | 1.698 | True | False | 0 | 34 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 375.4 | 50 | 8 | 6.703 | True | False | 0 | 35 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 380.4 | 52 | 8 | 3.483 | True | False | 0 | 36 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 385.4 | 52 | 8 | 8.49 | True | False | 0 | 36 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 390.4 | 52 | 8 | 13.493 | True | False | 0 | 37 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 395.4 | 52 | 8 | 18.497 | True | False | 0 | 37 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 400.4 | 54 | 8 | 4.342 | True | False | 0 | 39 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 405.5 | 54 | 8 | 9.347 | True | False | 0 | 39 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 410.5 | 54 | 8 | 14.352 | True | False | 0 | 39 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 415.5 | 56 | 8 | 2.162 | True | False | 0 | 40 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 420.5 | 56 | 8 | 7.166 | True | False | 0 | 41 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 425.5 | 58 | 8 | 4.237 | True | False | 0 | 42 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 430.5 | 58 | 8 | 9.245 | True | False | 0 | 42 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 435.5 | 58 | 8 | 14.249 | True | False | 0 | 43 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 440.5 | 60 | 8 | 1.2 | True | False | 0 | 44 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 445.5 | 60 | 8 | 6.208 | True | False | 0 | 45 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 450.5 | 60 | 8 | 11.211 | True | False | 0 | 45 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 455.5 | 60 | 8 | 16.218 | True | False | 0 | 45 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 460.5 | 60 | 8 | 21.222 | True | False | 0 | 45 | 0 | 1 | 1.221 | False | 0 | 0 | 0 |
+| 465.5 | 60 | 8 | 26.231 | True | False | 0 | 45 | 0 | 1 | 6.229 | False | 0 | 0 | 0 |
+| 470.5 | 52 | 2 | 31.241 | False | False | 1 | 45 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 475.5 | 52 | 2 | 36.248 | False | False | 1 | 45 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 480.5 | 52 | 2 | 41.256 | False | False | 1 | 45 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 485.6 | 52 | 2 | 46.261 | False | False | 1 | 45 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 490.6 | 52 | 2 | 51.269 | False | False | 1 | 45 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 495.6 | 52 | 2 | 56.276 | False | False | 1 | 45 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 500.6 | 52 | 2 | 61.284 | False | False | 1 | 45 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 505.6 | 52 | 2 | 66.29 | False | False | 1 | 45 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 510.6 | 52 | 2 | 71.297 | False | False | 1 | 45 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 515.6 | 52 | 2 | 76.3 | False | False | 1 | 45 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 520.6 | 52 | 2 | 81.305 | False | False | 1 | 45 | 0 | 0 |  |  | 0 | 0 | 0 |
+| 525.6 | 52 | 2 | 86.314 | False | False | 1 | 45 | 0 | 0 |  |  | 0 | 0 | 0 |
+
+## the summary calls this window made (model_gateway ledger rows)
+
+| ts | method | ttft ms | total ms | prompt | completion | finish | error |
+|---|---|---|---|---|---|---|---|
+| 2026-09-07T05:13:47.245Z | stream_turn | 210.361 | 10147.213 | 408 | 109 | stop |  |
+
+## verdict
+
+| check | measured | wanted |
+|---|---|---|
+| turns sent | 30 | 30 |
+| summary calls attempted during the turns | 0 | 0, or 0 aborted |
+| summary calls aborted by a turn | 0 | 0 |
+| summary calls exempted past their prefill | 0 | 0 below the backstop |
+| folds deferred for silence | 45 | > 0 once at the ceiling |
+| folds deferred for speech (the yield rule) | 0 | any |
+| backstop folds | 0 | 0 at 30 short turns |
+| summary failures | 0 | 0 |
+| folds landed | 1 | 1 or more |
+| seconds from the last turn to the fold | 30.1 | 0 .. 60 |
+| blocks at the end | 2 | <= 8 |
+
+**PASS** -- never fought the summariser: True; folded within 60 s of the room going quiet: True
+
+final /health.history (fold-probe): {"at_backstop": false, "at_ceiling": false, "backstop_blocks": 12, "backstop_folds": 0, "blocks": 2, "boundary_seq": 154, "deferred_silence": 45, "dropped": 0, "filler_words": 1407, "fold_backstop_blocks": 4, "fold_ready": false, "fold_silence_s": 20.0, "fold_wait_until": 0.0, "last_turn_at": 1788757997.097, "layout": "per_turn", "max_blocks": 8, "next_fold_at": 0.0, "pending": 0, "reseeds": 9, "scale": 0.895, "sealed_at": 1788758027.251596, "sealed_entries": 52, "session": "fold-probe", "silent_for_s": 90.015, "summaries": 1, "summarised": 8, "summary_at": 1788758027.2466486, "summary_backoff_s": 0.0, "summary_blocks": [52], "summary_chars": 445, "summary_deferred": 0, "summary_failures": 0, "summary_head": "They greeted me and said they would ask thirty short things in a row.\nI told them to fire away.\nThey asked about the difference between a tripod gait and a wave gait.\nI explained that tripods drag lim", "summary_in_flight": false, "summary_register": "This is my own recap, in my own words: I am reachy, I was in this conversation, and both sides of it below are mine to remember.", "summary_retry_at": 0.0, "summary_upto": 2676, "summary_verbatim": ["reachy: \"The difference between a tripod gait and a wave gait.\"", "reachy: \"[EMOTION:confused] Just two \u2014 Reachy's on a little two-legged base, no third one to speak of.\""], "tokens": 1426, "turns": 52}
+
+rows -> /home/ryan/Repos/Hexapod/bench/18/partE/01-live-check.json
+ false, "summary_register": "This is my own recap, in my own words: I am reachy, I was in this conversation, and both sides of it below are mine to remember.", "summary_retry_at": 0.0, "summary_upto": 2676, "summary_verbatim": ["reachy: \"The difference between a tripod gait and a wave gait.\"", "reachy: \"[EMOTION:confused] Just two \u2014 Reachy's on a little two-legged base, no third one to speak of.\""], "tokens": 1426, "turns": 52}
+
+rows -> /home/ryan/Repos/Hexapod/bench/18/partE/01-live-check.json
+window: 2026-09-07T05:05:57Z .. 2026-09-07T05:14:47Z
+brain log lines about the fold: 0
+=== live check done rc=0 (PASS), 2026-09-07T05:14:47Z -> /home/ryan/Repos/Hexapod/bench/18/partE
+live_check exit 0

@@ -2008,6 +2008,26 @@ after the pre-night restart, and its tables and verdict pasted here)*.**
   the fold rather than firing it early -- the safe direction, but untested
   against a real oddity.
 
+#### E.6 result (run 2026-09-07T05:05:45Z-05:14:47Z, brain MainPID 2071762 on d1a31b0)
+
+`bash bench/18/partE/live_check.sh` -> `bench/18/partE/00-live-check.txt`, exit 0,
+**PASS**. Thirty harness turns at 15 s on probe session `fold-probe` (the robot
+silent), then 90 s of quiet:
+
+| check | measured | pass |
+|---|---|---|
+| summary calls attempted during the turns | 0 | 0 |
+| summary calls aborted by a turn | 0 | 0 |
+| folds deferred for silence | 45 | > 0 once at the ceiling |
+| backstop folds | 0 | 0 at 30 short turns |
+| summary failures | 0 | 0 |
+| folds landed after the room went quiet | 1 | >= 1 |
+| seconds from the last turn to the fold | 30.1 | 0..60 |
+
+The fold's summary reads in the robot's first person with the register line
+and two verbatim replies (`summary_head`, `summary_verbatim` in the file's
+final `/health.history`); the region went 8 blocks -> 2 with `dropped: 0`.
+
 ## Part F: a night on the robot
 
 _(pending)_
