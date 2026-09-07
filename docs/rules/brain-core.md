@@ -414,6 +414,16 @@ enforced in code (task 13 E.14, defect D-E4); a `ledger` hit that carries no `se
 (a perception observation, a scheduler job) is kept, because it is something
 that happened in the room rather than something a session said.
 
+**Ruling, 2026-09-07 (task 14 close; implement in the next brain slice, not
+in task 14).** The summariser under continuous speech: the fold is deferred
+until 20 s of silence on the session (a knob), since it is background work,
+and the region may run over its ceiling meanwhile at ~45 ms a block. One
+backstop: at ceiling plus four blocks the summariser runs exempt from the
+voice abort once it is past its prefill, so a long conversation cannot grow
+the region without bound. Both branches get a test when implemented. Source:
+task 14 F.6.2.3 (summaries 0, deferrals 52, blocks 8 -> 10 under speech;
+cleared when the room went quiet).
+
 ## 9. The 04:00 reset as a boundary
 
 | Rule or constant | Value | Source | Reason (quoted, dated) | Port note |
