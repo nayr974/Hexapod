@@ -1257,7 +1257,320 @@ tested against the schema and stub replies only.
 
 ## Part D: briefing and music
 
-_(pending)_
+One sentence of `REWRITE-PLAN.md` 6.4 is the whole of this part:
+
+> Music scrobbling and the briefing fetch are scheduler jobs that consult the
+> integration's reachability first and record "skipped, unreachable" in the
+> ledger instead of failing. The briefing summarize job runs on Tier A at
+> priority 2 when there is a fresh cache and writes "no news today" otherwise.
+
+Both halves are **new behaviour**, not a port. `docs/rules/mind-faculties.md`
+s26 (*Not found*) says so outright: "Reachability checks or a 'skipped,
+unreachable' ledger entry for music-scrobble or briefing-fetch" and "A 'no news
+today' output in briefing-summarize" do not exist in RRRobot. D10 and D11 say
+what does exist instead — a missing cache exits 1 with no write, a stale one is
+used as-is, and the scrobbler "swallows every error and exits 0 silently".
+
+### D.1 What was built, and where
+
+| file | new? | what |
+|---|---|---|
+| `mind/src/mind/music.py` | new, 439 lines | s22's three rules as functions, the day's rows, the `music` faculty, and the shared digest-row merge |
+| `mind/src/mind/briefing.py` | new, 453 lines | s21's summarize half: the cache reader, the freshness rule, s21's prompt, the three branches, the `briefing` faculty |
+| `brain/src/brain/mind_loop/briefing_music.py` | new, 268 lines | `mind_music_scrobble`: consult `state.integration.roon`, read, record |
+| `brain/src/brain/integrations/briefing.py` | additive | the cache moves to `state.briefing.cache` and now carries `items`: the headlines the summary reads |
+| `brain/src/brain/integrations/roon.py` | additive | `MUSIC_ZONE`, `RoonNowPlaying` with a source seam, and `stub_now_playing` — the shipped reader, which answers nothing and says why |
+| `brain/src/brain/mind_loop/loop.py` | +11 lines | one additive call site in `attach`, beside Part C's |
+| `deploy/brain.env.example` | +37 lines | a "BRIEFING AND MUSIC" section |
+| `docs/contracts/store.md` | additive | `state.briefing.cache`, `state.mind.briefing`, `state.mind.music`, and the scrobble's `ledger` row |
+
+**No migration.** `ledger.source` is CHECK-constrained and 0008 is Part B's;
+one migration per slice is how a slice keeps its night. Both jobs write
+`source = "integration"`, which the schema already allows and which the
+briefing fetch has used since task 12: the scrobble *is* the Roon
+integration's reading of the world, taken by the job that consults its status
+row first, and `writer` says which module took it. A `music` or `briefing`
+source would be migration 0009, owned by nobody in this slice, and would buy
+one `WHERE` clause.
+
+**No change to `app.py`.** The scrobble job registers from `MindLoop.attach`,
+which `app.py` already calls (`self.mind.attach(self.scheduler)`), and the
+briefing fetch registers from `build_integrations`, which it already calls.
+Nothing was needed and nothing is offered.
+
+### D.2 The job table
+
+Both jobs, as the scheduler holds them (`bench/18/partD/smoke.txt`, generated
+by `bench/18/partD/smoke.py`):
+
+| job | schedule | misfire | quiet | cap s | consults | writes | owner |
+|---|---|---|---|---|---|---|---|
+| `briefing_fetch` | `17 */3 * * *` | skip | no | 120 | `state.integration.briefing` | `state.briefing.cache` | `integrations` |
+| `mind_music_scrobble` | `*/10 6-23 * * *` | skip | **yes** | 45 | `state.integration.roon` | `state.mind.music`, one `ledger` row per track | `mind_loop` |
+
+and the two nightly faculties, in the window's registry beside the sixteen the
+other parts registered:
+
+| order | faculty | tier | pri | timeout s | deps | model |
+|---|---|---|---|---|---|---|
+| 94 | `briefing` | a | 2 | 120 | `daily_digest` | one `complete`, deadline 60 s |
+| 96 | `music` | a | 2 | 60 | `daily_digest` | none |
+
+The scrobble's cadence is s1.1 verbatim — job `music-scrobble`, `*/10 6-23`,
+misfire `skip`, `model: false` (`jobs.yaml:46-50`) — hours included: nobody
+scrobbles the night, and the port did not widen them the way `presence-log`
+was widened in June, because a scrobble is about the household's day rather
+than the room's occupancy. The fetch's `17 */3` is task 12's own re-derivation
+and was not touched.
+
+**Why the scrobble is a `mind_loop` job and the fetch an integration one.**
+The fetch is a network call whose only consumer is its own cache. The scrobble
+is a reading of the world *the mind keeps*, in the mind's rows, read by
+becoming's corpus (s4.2 §4), the daily digest's Music row (s20), predict's
+digest ("music (scrobble within 45 min)", s9) and rhythm's music-on window.
+Task 14 put every such tick on the mind's loop and Part C registers its nine
+the same way, from the same `attach`.
+
+**Why the scrobble is `quiet` and the fetch is not.** `JobSpec.quiet` keeps the
+`jobs` row and writes no `ledger` history (task 12 Part D). The scrobble fires
+103 times a day and, on this box, refuses 103 times; `ledger` is never pruned
+(`docs/contracts/store.md` rule 2). So the refusal is written to
+`state.mind.music.last_check` **every** fire and to `ledger` only when the
+reason changes — the per-transition shape task 12 chose for the status row
+itself. D11 asks for the skip to be recorded, not for it to be recorded a
+hundred times a day. Eight fetches a day is a record rather than a flood, so
+`briefing_fetch` records every skip, as task 12 built it.
+
+**Not `mark_ambient`.** Neither job makes a model call, so 6.1's yield rule has
+nothing to protect and holding them would only lose readings while the robot
+talks. The two *faculties* are held like every other window faculty, by tier
+and priority at the gateway (Part A.5).
+
+### D.3 The digest fields written
+
+s20's daily digest is Part B's faculty (`mind/becoming.py`,
+`nightly_daily_digest`, ORDER 5) and it writes the whole block. Part D owns two
+of its five rows and writes them **after** it, by dependency:
+
+| row | writer | from |
+|---|---|---|
+| `around`, `mood`, `objects` | Part B, `daily_digest` | the corpus |
+| `music` | Part D, `music` faculty | the scrobbler's `at`-keyed `ledger` rows for the target date, `title — artist`, last 12 |
+| `news` | Part D, `briefing` faculty | `state.mind.briefing.today`, first 3 lines of the last 800 chars |
+
+`music.set_digest_row` merges one row into `state.mind.daily_digest` and
+replaces the whole payload if its `date` is not the target date — half of
+yesterday's block is worse than none of it.
+
+And the two rows of their own:
+
+* **`state.mind.briefing`** — `{date, today, status, why, fetched_at, age_s,
+  fresh_s, items, sources}`, written in **every** branch, which is D10's
+  correction. `today` is exactly one of three strings: the summary, `no news
+  today`, or s21's own sentinel `digest model unavailable`. It is the field
+  `mind/becoming.py`'s `_news_lines` already read (Part B wrote that reader
+  against a row Part D had not built yet; the handshake is asserted in
+  `test_becomings_news_reader_reads_this_faculty_s_field`).
+* **`state.mind.music`** — `{last, recent, last_check, last_skip, day}`.
+  `last_check` is written on every fire including a refusal; `last_skip` is
+  kept separately so a skip never erases what was playing.
+
+**s20's music-key bug, fixed on both sides.** The recorded bug is that the
+daily digest "filters `music_log.jsonl` rows on `ts`, but the scrobbler writes
+`at`, so the Music row is always empty", and 6.4 as corrected says it is
+"fixed in the port, not carried". The fix here is a contract rather than a
+patch: the scrobbler writes **`at`** (a local ISO stamp, `music-scrobble.py:68`)
+into a `ledger` row tagged `{"event": "scrobble"}`, and every reader reads that
+one shape. Part B's `_corpus_music` accepts `at` or `ts`; `mind/music.py`
+writes and reads only `at`. The test that holds the line runs the *scrobbler*
+and then Part B's *daily digest* and asserts the row is not empty and that both
+paths produce the same twelve strings
+(`test_the_faculty_merges_into_the_block_becoming_wrote`).
+
+### D.4 The three branches of the summary, and the freshness window
+
+| the cache is | `state.mind.briefing.today` | model call |
+|---|---|---|
+| fresh, with items | the summary: an opener, `## Highlights`, 5-7 stories | one, Tier A priority 2, deadline 60 s |
+| absent, empty, unstamped or stale | `no news today` | **none** |
+| fresh, but the call failed or was held | `digest model unavailable` | one, refused |
+
+The middle row makes no call on purpose: with no fresh cache there is nothing
+to summarise, and asking a model for a briefing anyway is asking it to invent
+one. The bottom row is s21 verbatim — "on failure writes a sentinel 'digest
+model unavailable' and records health `briefing_digest` false" — kept for its
+recorded reason, "silence is exactly what hid the system-cron keychain bug"
+(`briefing-summarize.py:20-21`). The `ledger` row carries `briefing_digest:
+false`, which is that health key.
+
+**`FRESH_S = 21600` (6 h) is new design and here is the derivation.** The
+port's fetch runs `17 */3 * * *`, so the newest cache the window can ever see
+is the 23:17 one: the window opens at 01:45, *before* that night's 02:17 fetch.
+One fetch cadence (3 h) would therefore call a perfectly normal night stale.
+Two cadences means at least one whole fetch produced nothing — the box was
+offline, or every source refused — and that is when there is no news to speak
+of. It sits far below the scheduler's own `after:` staleness bound of 26 h
+(s1, `scheduler.py:35`), so a two-day-old cache can never read as news. Knob
+`BRAIN_BRIEFING_FRESH_S`.
+
+**Why a stale cache is not summarised as if it were fresh.** s21 uses one
+as-is. That puts yesterday's headlines into today's memory, under today's date,
+in the robot's own voice, and it reaches the daily digest's News row from
+there. "no news today" is the honest line and it is the one 6.4 asks for.
+
+### D.5 The stubs, and the tests over them
+
+Nothing in this part opens a socket, and the brief's "the stub path is the
+tested path" is literal:
+
+* **A stub briefing source**: `httpx.MockTransport` answering RSS and Atom
+  bodies, exactly as task 12 Part D tested Home Assistant. `parse_items` is two
+  regexes over `<item>`/`<entry>` titles, with CDATA, entities and markup
+  cleaned twice (a feed carries markup either as a real `<b>` in CDATA or as an
+  escaped `&lt;b&gt;` in an Atom `type="html"` title; a headline is a
+  stranger's string on its way into a `state` row and then a model call).
+* **A stub Roon core**: a coroutine standing in for a transport this port does
+  not have. `brain/integrations/roon.py` ships `stub_now_playing`, which
+  answers `None`; the tests pass a queue of readings in its place.
+* **A stub gateway**: the pool's `complete` signature, as Part B's tests use.
+
+| file | tests | what they hold |
+|---|---|---|
+| `tests/rules/test_mind_briefing.py` | 32 | the three branches, the freshness table (five ages including both sides of the boundary), the sentinel and its health key, `GatewayHeld`, the prompt's 5-7 stories / opener / `## Highlights` / "do not invent" / "do not pad", the 30-item cap and dedupe, s20's News row (3 lines, last 800 chars), registration, JSON-serialisability |
+| `tests/rules/test_mind_music.py` | 25 | s22's change rule as a table (8 cases), the `at` key and its locality, the tag truncation, `skipped` recorded without a log row, the target-date filter, the `title — artist` row, the merge into Part B's block, the dependency gap, registration |
+| `tests/rules/test_integrations_briefing_music.py` | 22 | `parse_items` over RSS/Atom/junk/caps, the fetch's cache and its counts-only ledger row, the unreachable fetch leaving the cache alone, the scrobble's consult-before-read (the reader is *not called*), the one-row-per-transition rule, the shipped stub's "no transport", the change rule through the job, a reader that raises, the zone knob, the off knob, the job on a real `Scheduler`, and two end-to-end paths |
+
+The two end-to-end tests are the ones worth naming:
+`test_a_stub_feed_becomes_the_nights_summary` runs the real fetch handler over
+a stubbed feed and then the real faculty over a stubbed gateway, and asserts
+the feed's headline reached the prompt; `test_an_unreachable_night_is_no_news_
+today` runs the same path with **this box's** configuration (no
+`BRIEFING_SOURCES`) and asserts the honest line.
+
+A rule with a test or a reason, for the ones that got a reason instead:
+
+* `LOG_KEEP = 500` (s22's JSONL ring): the port's log is `ledger`, which rule 2
+  never prunes, so there is nothing to evict. The number survives as the read
+  window — how far back a day's music is looked for — which is what the ring
+  bounded in practice. s26 records that no reason for 500 exists.
+* `JACCARD_MIN 0.18`, `SINGLETON_SCORE_MIN 1.2`, `PRUNE_DAYS 7` (s21's
+  clustering and its file sweep): all three operate on a **scored**
+  `all_items.json` produced by `update-cache.py`, whose scoring the extraction
+  did not table, and on a `briefing/` directory of per-cluster markdown files
+  the port does not have (its cache is one `state` row, replaced whole). A
+  threshold without the score it thresholds would be inventing the score. The
+  port dedupes identical headlines, which is the part of clustering that
+  survives without one. Recorded in code as `briefing.NOT_CARRIED`, with a test
+  that asserts the tuple, so "every rule has a test or a reason" is checkable
+  from the code.
+* `exit 1 with no write if the file is missing` (s21 Input): deliberately not
+  carried — it *is* D10.
+
+### D.6 Live status on this box
+
+Constructed, not probed: the live probe is Part F's, and this pass reached
+nothing outside the process. From `bench/18/partD/smoke.txt`:
+
+```
+- credentials file: /home/ryan/.config/hexapod/integrations.env exists=False
+- roon: no ROON_CORE: the address-less path, family=None
+- briefing: 0 source(s) configured, family=None
+- roon now-playing reader: zone='Office' stubbed=True (transport control is not built yet)
+```
+
+**Both are unreachable, and both are an absence rather than an error.** With no
+credentials file there is no `BRIEFING_SOURCES` and no `ROON_CORE`, so:
+
+* `briefing_fetch` fires at `17 */3` and records `{"status": "skipped",
+  "reason": "no sources configured"}` — the wording task 12 chose, kept.
+* the nightly `briefing` faculty writes `no news today` every night, and the
+  daily digest's News row is that line.
+* `mind_music_scrobble` fires every ten minutes from 06:00 and records
+  `skipped, unreachable` with the detail "roon has not been probed" (or the
+  probe's own sentence once the supervisor has run), one `ledger` row on the
+  first, and `state.mind.music.last_check` on every one after.
+* the daily digest's Music row is empty, correctly: nothing played that this
+  brain can see.
+
+Even with `ROON_CORE` supplied, the scrobble would record `skipped, no
+transport` until the Roon transport slice lands: task 12 Part D stubbed the
+family to `roon_status`, and pairing an extension is the only way to ask a core
+what is playing (`roon_cli.py:36,81`). That is stated by the shipped reader
+rather than implied by silence, which is the same principle as the rest of this
+part.
+
+### D.7 Differences from the brief and the rules
+
+1. **`state.briefing.cache`, not `state.briefing`.** The brief names
+   `state.briefing.cache`; task 12 wrote `state.briefing`. The key moved
+   (`briefing.CACHE_KEY`), every reference is symbolic, and task 12's tests
+   pass unchanged.
+2. **The faculties depend on `daily_digest` rather than sorting before it.**
+   The brief says "order/deps per the rules", and by the clock s1.1 puts
+   briefing-summarize (21:01) and music-scrobble (every 10 min) *before* the
+   daily digest (23:30) precisely so the digest's News and Music rows have that
+   day's material. But Part A's `ORDER` places `briefing` at 94 and `music` at
+   96 ("the outside world, last") and Part B registers `daily_digest` at 5, and
+   at pool size 2 a faculty that merely sorted earlier would **race** it. So
+   both keep their published order, declare `deps=("daily_digest",)`, and merge
+   their row into the block afterwards. The ordering becomes a fact the pool
+   enforces instead of a number two files have to agree on, and Part A's table
+   did not have to change.
+3. **A skip is a `state` write every time and a `ledger` row per transition**
+   for the scrobble, where the brief says "records 'skipped, unreachable'".
+   The reason is rule 2 (`ledger` is never pruned) against 103 fires a day; the
+   record exists either way and the ledger keeps the transitions. The briefing
+   fetch, at eight fires a day, records every skip.
+4. **`ledger.source = "integration"` for both**, rather than a `music` or
+   `briefing` source. No migration: 0008 is Part B's and one migration per
+   slice is the rule this slice was run under. Recorded here so a later slice
+   can widen it deliberately if the `WHERE` clause is ever worth a rebuild.
+5. **The fetch parses headlines.** Task 12's cache carried per-source
+   *results* (status, bytes) and no content; a summary over that is a summary
+   of nothing. `items` is the smallest thing s21's prompt needs — titles, 20
+   per source, 100 in the row — and the `ledger` row still carries counts only.
+6. **`FRESH_S` is derived, not carried** (D.4). So is the decision to make no
+   model call when the cache is not fresh; s21 had no such branch because it
+   had no such outcome.
+7. **The summary's register is the persona's, and the persona files are still
+   placeholders.** `mind/briefing.py` asks `becoming.persona_note()` and puts
+   its sentence in the prompt, so a night that ran against placeholders says so
+   in the same place every other faculty does. Ryan's open item, not blocking.
+8. **`MUSIC_ZONE = "any"` is accepted and not implemented.** s22 says `any`
+   means "the first playing zone"; with no transport there is no zone list to
+   take a first of. The constant is carried (`roon.ZONE_ANY`) and the reader
+   passes whatever the knob says to its source; the resolution belongs with the
+   transport.
+
+### D.8 Not verified by this pass
+
+* **No live fetch and no live scrobble.** No socket was opened: the live probe
+  and the live window are Part F's, and this box has neither a feed nor a core
+  configured. Every path above is exercised against stubs.
+* **No model call.** The summary has never run against a real Tier A; the
+  gateway in every test is a stub with the pool's signature. What Part A
+  verified is that the pool forces tier and priority onto it.
+* **The `music` faculty's merge assumes Part B's `daily_digest` shape**
+  (`{date, rows: {...}}`). It is asserted against Part B's real function in
+  `test_the_faculty_merges_into_the_block_becoming_wrote`, so a change there
+  fails here rather than silently writing a row nobody reads.
+
+### D.9 Tests and lint
+
+```
+tests/rules/test_mind_briefing.py                 32 passed
+tests/rules/test_mind_music.py                    25 passed
+tests/rules/test_integrations_briefing_music.py   22 passed
+tests/rules/test_integrations.py                  71 passed   (task 12's, unchanged)
+tests/rules/test_nightly.py                       29 passed   (Part A's, unchanged)
+                                                 179 passed in 5.55 s
+```
+
+`uv run ruff check .` — all checks passed, repo-wide, at 2026-09-06 21:35
+local. `import mind` and `import brain.app` both clean. Raw output in
+`bench/18/partD/` (`pytest.txt`, `ruff.txt`, `smoke.txt` and the script that
+produced it); nothing there is over 5 MB, or over 24 KB.
+
 
 ## Part E: the deferred fold
 

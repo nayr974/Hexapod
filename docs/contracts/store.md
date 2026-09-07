@@ -341,8 +341,8 @@ or s21's own sentinel `digest model unavailable`.
 | `day` | object | no | the nightly faculty's summary of the target date: `{date, tracks, artists, rows, first, last}`. |
 
 **The scrobble itself is a `ledger` row**, `source = "integration"` (the value
-the schema already allows; migration 0008 adds the five *faculty* sources and
-no `music` or `briefing` one), `writer` naming the module, and
+the schema already allows; migration 0008 adds the *faculty* sources and no
+`music` or `briefing` one), `writer` naming the module, and
 `{"event": "scrobble", at, artist, title, album, zone}`. One row per **track
 change**, never per reading: "the scrobbler logs track CHANGES, not stops"
 (s9, 2026-06-12). Every reader of the day's music — becoming's corpus s4.2 §4,

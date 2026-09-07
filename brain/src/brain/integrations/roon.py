@@ -111,6 +111,90 @@ class RoonProbe:
         return ProbeOutcome.reachable(f"{self.address} answered")
 
 
+# ---------------------------------------------------- what is playing (18 D)
+
+#: `docs/rules/mind-faculties.md` s22: the scrobbler's zone knob, "`MUSIC_ZONE`
+#: default Office (`any` = first playing zone)". It lives in the same
+#: `integrations.env` as `ROON_CORE`, beside the address it needs.
+MUSIC_ZONE_KEY = "MUSIC_ZONE"
+ZONE_DEFAULT = "Office"
+ZONE_ANY = "any"
+
+#: s22: "subprocess timeout 30 s". There is no subprocess here; this is the cap
+#: on whatever reader the transport slice supplies.
+NOW_TIMEOUT_S = 30.0
+
+#: Why the stub reader answers nothing. The same sentence `roon_status` prints,
+#: for the same reason: an absence stated plainly beats a clean failure
+#: (`docs/rules/tools.md` s6, commit `0171643`).
+NOT_BUILT = "transport control is not built yet"
+
+
+async def stub_now_playing(zone: str) -> dict[str, Any] | None:
+    """The reader the port ships with: none, and it says so.
+
+    Task 12 Part D.2 stubbed this integration's family to `roon_status` only,
+    and pairing an extension (the only way to ask a core what is playing --
+    `roon_cli.py:36,81`) is the transport slice's problem. Until then the
+    scrobbler's source is this: `None`, which its caller records as
+    "skipped, no transport", never as a failure and never as silence.
+    """
+    del zone
+    return None
+
+
+class RoonNowPlaying:
+    """One reading of a zone, with a timeout and a reason for every refusal.
+
+    The seam is `source`: a coroutine taking the zone name and returning what
+    `roon.sh now <zone> --json` returned (`{state, title, artist, album,
+    zone}`) or `None`. The tests pass a stub core; the shipped default is
+    `stub_now_playing`, so nothing in this process ever opens a Roon socket
+    that this slice did not build.
+
+    Reachability is **not** asked here. It is `state.integration.roon`, written
+    by `IntegrationRunner`, and the job that owns the scrobble consults that row
+    before it calls this at all (`REWRITE-PLAN.md:705-707`, D11). Keeping the
+    two apart is what lets the job record "skipped, unreachable" without a
+    socket, which is the whole correction.
+    """
+
+    def __init__(self, zone: str = ZONE_DEFAULT, *, source: Any = None,
+                 timeout_s: float = NOW_TIMEOUT_S) -> None:
+        self.zone = zone or ZONE_DEFAULT
+        self.timeout_s = timeout_s
+        self._source = source or stub_now_playing
+
+    @property
+    def stubbed(self) -> bool:
+        return self._source is stub_now_playing
+
+    async def __call__(self) -> dict[str, Any]:
+        """`{ok, reason, track}`. Never raises, never blocks past the cap."""
+        try:
+            reading = await asyncio.wait_for(self._source(self.zone), self.timeout_s)
+        except TimeoutError:
+            return {"ok": False, "reason": f"no answer in {self.timeout_s:g} s",
+                    "track": None}
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - s22: "any error -> None"
+            return {"ok": False,
+                    "reason": sanitize_error(f"{type(exc).__name__}: {exc}"),
+                    "track": None}
+        if not isinstance(reading, Mapping):
+            return {"ok": False, "reason": NOT_BUILT if self.stubbed else "no reading",
+                    "track": None}
+        return {"ok": True, "reason": "", "track": dict(reading)}
+
+
+def now_playing(env: IntegrationEnv | None = None, *, source: Any = None,
+                timeout_s: float = NOW_TIMEOUT_S) -> RoonNowPlaying:
+    """The reader for the zone `MUSIC_ZONE` names, defaulting to Office."""
+    zone = (env.get(MUSIC_ZONE_KEY) if env is not None else None) or ZONE_DEFAULT
+    return RoonNowPlaying(zone, source=source, timeout_s=timeout_s)
+
+
 def build_family(status: IntegrationStatus, address: str) -> list[Tool]:
     """`roon_status`, and nothing else this slice."""
 
@@ -184,10 +268,18 @@ def build(
 __all__ = [
     "DEFAULT_PORT",
     "FAMILY",
+    "MUSIC_ZONE_KEY",
     "NAME",
+    "NOT_BUILT",
+    "NOW_TIMEOUT_S",
     "UNAVAILABLE_LINE",
+    "ZONE_ANY",
+    "ZONE_DEFAULT",
+    "RoonNowPlaying",
     "RoonProbe",
     "build",
     "build_family",
+    "now_playing",
     "split_core",
+    "stub_now_playing",
 ]

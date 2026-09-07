@@ -1,0 +1,63 @@
+# Task 18 Part D smoke, 2026-09-06T21:32:23-07:00
+
+## the registry (mind.faculties.assemble)
+| order | faculty | tier | pri | timeout s | deps |
+|---|---|---|---|---|---|
+| 5 | `daily_digest` | a | 2 | 900 | -- |
+| 10 | `opinions` | a | 2 | 900 | -- |
+| 30 | `becoming` | a | 2 | 900 | opinions, daily_digest |
+| 42 | `mood_integrate` | a | 2 | 900 | becoming |
+| 50 | `people` | a | 2 | 900 | becoming |
+| 52 | `rituals` | a | 2 | 900 | becoming, people |
+| 54 | `intentions` | a | 2 | 900 | becoming |
+| 56 | `episodic` | a | 2 | 900 | becoming, people, rituals |
+| 58 | `concepts` | a | 2 | 900 | becoming, episodic |
+| 60 | `self_intentions` | a | 2 | 900 | becoming, episodic |
+| 80 | `predict` | b | 1 | 120 | -- |
+| 82 | `loom` | b | 1 | 60 | -- |
+| 84 | `reverie` | b | 1 | 60 | -- |
+| 86 | `replay` | b | 1 | 60 | -- |
+| 88 | `preoccupation` | b | 1 | 60 | -- |
+| 90 | `belief` | a | 2 | 60 | -- |
+| 94 | `briefing` | a | 2 | 120 | daily_digest | <-- Part D
+| 96 | `music` | a | 2 | 60 | daily_digest | <-- Part D
+skipped: {}
+
+## the jobs
+| job | schedule | misfire | quiet | wall cap s | owner |
+|---|---|---|---|---|---|
+| `integration_home_assistant` | armed | skip | true | 20 | integrations |
+| `integration_roon` | armed | skip | true | 20 | integrations |
+| `integration_briefing` | armed | skip | true | 20 | integrations |
+| `briefing_fetch` | 17 */3 * * * | skip | false | 120 | integrations |
+|  |  |  |  | next fire | 2026-09-07T09:17:00-07:00 |
+| `mind_music_scrobble` | */10 6-23 * * * | skip | true | 45 | mind_loop |
+|  |  |  |  | next fire | 2026-09-07T09:10:00-07:00 |
+
+## live status on this box (constructed, not probed)
+- credentials file: /home/ryan/.config/hexapod/integrations.env exists=False
+- home_assistant: reachable=None (never probed here), n/a, family=None
+- roon: reachable=None (never probed here), no ROON_CORE: the address-less path, family=None
+- briefing: reachable=None (never probed here), 0 source(s) configured, family=None
+- roon now-playing reader: zone='Office' stubbed=True (transport control is not built yet)
+
+## the constants Part D carries
+- briefing FETCH_CRON = '17 */3 * * *'  (re-derived, task 12 D.3)
+- briefing CACHE_KEY = 'briefing.cache'  (task 18 Part D)
+- briefing ITEM_LIMIT = 30  (s21 'top 30')
+- briefing STORIES = '5-7'  (s21 '5-7 stories')
+- briefing MODEL_TIMEOUT_S = 60.0  (s21 'timeout 60')
+- briefing FRESH_S = 21600.0  (new design, two fetch cadences)
+- briefing NO_NEWS = 'no news today'  (REWRITE-PLAN 6.4)
+- briefing SENTINEL = 'digest model unavailable'  (s21, verbatim)
+- briefing NOT_CARRIED = ('JACCARD_MIN 0.18', 'SINGLETON_SCORE_MIN 1.2', 'PRUNE_DAYS 7')  (s21, with the reason)
+- music SCROBBLE_CRON = '*/10 6-23 * * *'  (s1.1 '*/10 6-23')
+- music ZONE_DEFAULT = 'Office'  (s22 'default Office')
+- music NOW_TIMEOUT_S = 30.0  (s22 '30 s')
+- music DIGEST_ROWS = 12  (s4.2 s4 'last 12')
+- music LOG_KEEP = 500  (s22 'ring 500', as a read window)
+- music LEDGER_SOURCE = 'integration'  (schema, no migration)
+
+## the faculties Part D owns
+- briefing: tier a, priority 2, order 94, deps ('daily_digest',), timeout 120s
+- music: tier a, priority 2, order 96, deps ('daily_digest',), timeout 60s

@@ -812,10 +812,12 @@ async def test_the_jobs_register_on_a_real_scheduler(store):
     )
     loop = make_loop(store, StubGateway())
     registered = loop.attach(scheduler)
-    # Ten here, plus task 18 Part C's nine (`brain/mind_loop/reflective.py`,
-    # registered from the one additive call site at the end of `attach`).
+    # Ten here, plus task 18 Part C's nine (`brain/mind_loop/reflective.py`)
+    # and Part D's one (`brain/mind_loop/briefing_music.py`, the scrobble),
+    # each registered from its own additive call site at the end of `attach`.
     assert registered[:10] == [spec.name for spec in JOB_SPECS]
-    assert len(registered) == 19
+    assert len(registered) == 20
+    assert "mind_music_scrobble" in registered
     names = {j["name"] for j in scheduler.health()["jobs"]}
     assert {"mind_appraise", "mind_deliver", "mind_loom", "mind_predict"} <= names
     # A job with no schedule is not in the due table until something arms it.

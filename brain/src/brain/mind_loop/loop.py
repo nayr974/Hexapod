@@ -714,6 +714,17 @@ class MindLoop:
             registered.extend(reflective.register_jobs(scheduler, self))
         except Exception:  # noqa: BLE001 - a missing faculty is not a dead loop
             log.warning("mind: the reflective jobs could not be registered", exc_info=True)
+        # Task 18 Part D, its one additive call site here: the music scrobbler,
+        # a tick-side job that consults `state.integration.roon` before it reads
+        # anything (`REWRITE-PLAN.md:705-707`, D11). Same import-inside-the-call
+        # reasoning as the block above; the briefing's own fetch job is not here
+        # because it belongs to its integration (`brain/integrations/briefing.py`).
+        try:
+            from . import briefing_music
+
+            registered.extend(briefing_music.register_jobs(scheduler, self))
+        except Exception:  # noqa: BLE001 - a missing scrobbler is not a dead loop
+            log.warning("mind: the music jobs could not be registered", exc_info=True)
         log.info("mind: %d job(s) registered: %s", len(registered), ", ".join(registered))
         return registered
 

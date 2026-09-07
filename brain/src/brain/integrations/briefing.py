@@ -36,7 +36,9 @@ job fills `state.briefing`, and the tool arrives with the summarize job.
 
 from __future__ import annotations
 
+import html
 import logging
+import re
 from typing import Any
 
 import httpx
@@ -54,9 +56,23 @@ UNAVAILABLE_LINE = "The news briefing is unavailable."
 #: `BRIEFING_SOURCES` is a comma-separated list of URLs. Empty this slice.
 SOURCES_KEY = "BRIEFING_SOURCES"
 
-#: The `state` row the fetch job writes. Read by the summarize job (a later
-#: slice) and by the console; never by a tool this slice.
-CACHE_KEY = "briefing"
+#: The `state` row the fetch job writes: `{fetched_at, sources, items, ok}`.
+#: Read by the nightly `briefing` faculty (task 18 Part D,
+#: `mind/briefing.py`, `CACHE_STATE`) and by the console; never by a tool.
+#: `docs/contracts/store.md`, "`state.briefing.cache`".
+CACHE_KEY = "briefing.cache"
+
+#: How many headlines are kept per source, and in the row as a whole. The
+#: summary takes the top 30 (`mind/briefing.py`, `ITEM_LIMIT`, s21's own "top
+#: 30"); the row keeps more so that a second reader is not re-fetching, and it
+#: is capped at all because a `state` row is rewritten whole on every fetch and
+#: fires the rendered-view hook when it lands.
+ITEMS_PER_SOURCE = 20
+MAX_ITEMS = 100
+
+#: The longest headline kept. A feed title is a stranger's string on its way
+#: into a `state` row and then into a model call.
+TITLE_CHARS = 300
 
 #: A source is fetched with a cap on both time and size: a briefing feed that
 #: has become a video stream must not be able to fill the store.
@@ -141,6 +157,59 @@ def _host(url: str) -> str:
     return f"{parsed.scheme}://{parsed.host}"
 
 
+# ------------------------------------------------------------ the headlines
+
+#: `<item>...</item>` (RSS) or `<entry>...</entry>` (Atom), and the `<title>`
+#: inside one. Two small regexes rather than a parser: the port has no feed
+#: dependency, the body is capped at `MAX_SOURCE_BYTES` before it is looked at,
+#: and what the summary needs from a feed is its headlines. Anything that does
+#: not match yields no items, which is the "no news today" path (D10) and not
+#: an error -- a source that stopped being a feed is exactly the case s21's
+#: `exit 1 with no write` handled badly.
+_ENTRY_RE = re.compile(r"<(item|entry)\b.*?</\1>", re.IGNORECASE | re.DOTALL)
+_TITLE_RE = re.compile(r"<title\b[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+_CDATA_RE = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
+_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def parse_items(body: bytes | str, source: str, *,
+                limit: int = ITEMS_PER_SOURCE) -> list[dict[str, str]]:
+    """The headlines in one feed body, in feed order, at most `limit`.
+
+    Titles only. The port's cache is what the nightly summary reads, and s21's
+    prompt is over headlines ("5-7 stories" from "top 30"); a body, a link and
+    a date would triple the row for nothing this slice reads.
+    """
+    if isinstance(body, bytes):
+        text = body.decode("utf-8", "replace")
+    else:
+        text = str(body or "")
+    out: list[dict[str, str]] = []
+    for match in _ENTRY_RE.finditer(text):
+        found = _TITLE_RE.search(match.group(0))
+        if not found:
+            continue
+        title = _clean(found.group(1))
+        if not title:
+            continue
+        out.append({"title": title[:TITLE_CHARS], "source": source})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _clean(raw: str) -> str:
+    """CDATA out, tags out, entities decoded, tags out again, space collapsed.
+
+    Twice, because a feed may carry markup either way -- a real `<b>` inside a
+    CDATA block, or an escaped `&lt;b&gt;` in an Atom `type="html"` title -- and
+    a headline is a stranger's string on its way into a `state` row and then
+    into a model call. Neither form should arrive as tags.
+    """
+    text = _TAG_RE.sub(" ", _CDATA_RE.sub(r"\1", raw))
+    return " ".join(_TAG_RE.sub(" ", html.unescape(text)).split())
+
+
 def build(
     env: IntegrationEnv,
     *,
@@ -215,17 +284,22 @@ def fetch_handler(
             return outcome
 
         results: list[dict[str, Any]] = []
+        collected: list[dict[str, str]] = []
         client = probe._open()  # noqa: SLF001 - one client per integration, on purpose
         for url in probe.sources:
-            row: dict[str, Any] = {"source": _host(url)}
+            host = _host(url)
+            row: dict[str, Any] = {"source": host}
             try:
                 response = await client.get(url, timeout=FETCH_TIMEOUT_S)
                 body = response.content[:MAX_SOURCE_BYTES]
+                items = parse_items(body, host) if response.status_code < 400 else []
+                collected.extend(items)
                 row.update(
                     ok=response.status_code < 400,
                     status=response.status_code,
                     bytes=len(body),
                     truncated=len(response.content) > len(body),
+                    items=len(items),
                 )
             except (httpx.HTTPError, OSError) as exc:
                 row.update(ok=False, error=sanitize_error(f"{type(exc).__name__}: {exc}"))
@@ -233,6 +307,11 @@ def fetch_handler(
         record = {
             "fetched_at": utc_iso(now()),
             "sources": results,
+            # Task 18 Part D: the headlines themselves. The nightly `briefing`
+            # faculty summarises these when the row is fresh and writes "no
+            # news today" when it is not (D10), so a fetch that reached every
+            # source and found nothing to say is a *written* fact here.
+            "items": collected[:MAX_ITEMS],
             "ok": sum(1 for r in results if r.get("ok")),
         }
         if store is not None:
@@ -240,9 +319,14 @@ def fetch_handler(
                 store.set("state", CACHE_KEY, {"json": record}, writer=writer)
             except Exception:  # noqa: BLE001
                 log.warning("briefing: state.%s could not be written", CACHE_KEY, exc_info=True)
-        _record({"job": "briefing_fetch", "status": "fetched", **record})
-        log.info("briefing fetch: %d of %d source(s) answered",
-                 record["ok"], len(results))
+        # The ledger row carries the counts, never the headlines: `ledger` is
+        # never pruned (`docs/contracts/store.md` rule 2) and eight fetches a
+        # day of a hundred titles each would be the whole news cycle, twice.
+        _record({"job": "briefing_fetch", "status": "fetched",
+                 "fetched_at": record["fetched_at"], "ok": record["ok"],
+                 "sources": len(results), "items": len(record["items"])})
+        log.info("briefing fetch: %d of %d source(s) answered, %d headline(s)",
+                 record["ok"], len(results), len(record["items"]))
         return record
 
     return run
@@ -250,6 +334,9 @@ def fetch_handler(
 
 __all__ = [
     "CACHE_KEY",
+    "ITEMS_PER_SOURCE",
+    "MAX_ITEMS",
+    "TITLE_CHARS",
     "FETCH_CRON",
     "FETCH_TIMEOUT_S",
     "FETCH_WALL_CAP_S",
@@ -261,5 +348,6 @@ __all__ = [
     "BriefingProbe",
     "build",
     "fetch_handler",
+    "parse_items",
     "split_sources",
 ]
