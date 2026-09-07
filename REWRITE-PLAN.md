@@ -415,7 +415,14 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   summary is written in the robot's own register with its last replies
   kept verbatim and the newest sealed block never folded, after a summary
   that described only the user's side collapsed the robot's replies to
-  "I hear you" for a stretch of turns.
+  "I hear you" for a stretch of turns. A third, from the audit of Ryan's
+  cut-outs on 2026-09-07: nothing the brain issues at the turn's own
+  priority may straddle a reply's audio except the turn's own request. The
+  per-turn seal's background warm had been doing exactly that on about
+  half of all replies, a Tier A prefill sharing the GPU with the speech
+  engine, invisible to the hold and the abort because it carried priority
+  0; it now runs at the held priority and waits for the last audio chunk.
+  Test traffic was ruled out as a cause by the same audit.
   **Final form (task 14 Part D.10, after D.9 measured what the job-shaped
   rule could not reach): the hold applies to every Tier A request at
   priority 1 or worse, whoever issues it — the appraiser and the intent
