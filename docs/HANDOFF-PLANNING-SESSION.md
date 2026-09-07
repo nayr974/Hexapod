@@ -22,10 +22,17 @@ agents are idle is in section 9 and the workers know it.
 
 Later the same evening: the keys cutover is done on all three engines
 (task 22 closed); the persona files are on main (3291de4, copied here
-from RRRobot 3d074cd) and gx10-1 restarts onto them with the two
-becoming tests re-pointed; task 23 is closed at 8cd78a4 (the four mind
-pages behind `/api/mind/*`, the drain gate answering "heard", the rule
-written in mind-inner-voice.md). **Phase 3's code is complete.** What
+from RRRobot 3d074cd) and gx10-1 restarted onto them at 20:45:49Z
+(68771ce, main green at 2,848 tests): the persona is live, the summary
+register reads "I am Reachy", `BRAIN_HISTORY_ROBOT_LABEL=Reachy`, the
+sealed prefix fell from 15,680 to 14,112 tokens (the three real files
+cost 1,184 tokens where the placeholders cost 4,014). That restart also
+serves task 23's four mind pages, closed at 8cd78a4 (`/api/mind/*`, the
+drain gate answering "heard", the rule written in mind-inner-voice.md).
+Task 21's B.2 re-run read all four outcomes correctly with two
+classification edge cases recorded for a later brief (a barge-in before
+the first delta reads silent, a cancel at audio.start carries the first
+chunk's 301 ms). **Phase 3's code is complete.** What
 remains of the phase is the week of clean nights (night two is tonight,
 the first with Ryan's persona and the corpus marks) and Ryan's judgment
 of the four pages once gx10-1's next restart serves them. gx10-2 holds.
