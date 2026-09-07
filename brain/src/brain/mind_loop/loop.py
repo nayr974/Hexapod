@@ -315,9 +315,19 @@ class MindLoop:
                 # holding the whole job would stop the mining cursor and the
                 # need lane for the length of a reply for no reason. What is
                 # ambient inside it is this one thing -- the intent extractor's
-                # Tier B call, up to three completions a spin
+                # Tier B call at priority 1, up to three completions a spin
                 # (`residents.INTENT_PER_SPIN`) -- so that, and only that, is
                 # what yields. It is off by default (`BRAIN_MIND_INTENT`).
+                #
+                # Task 18, the 2026-09-07 ruling: this check is now the polite
+                # half. The audit measured `mind.intent` straddling a third of
+                # the replies' audio at p50 ~2.2 s even with this check in
+                # place -- the hold goes up on the first streamed token, which
+                # is after the spin has decided -- so `HELD_TIERS` brought tier
+                # b's priority-1 calls under `_check_ambient_hold` too. The
+                # gateway refuses a call the hold catches mid-spin, and
+                # `residents.extract_intents` hands the utterance back to the
+                # next spin rather than marking it seen.
                 self._hold.note_held(RESIDENTS_JOB + ":intents")
                 intents = {"called": 0, "skipped": "held"}
             else:

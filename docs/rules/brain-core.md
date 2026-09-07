@@ -601,6 +601,68 @@ planning session: exempt `history_summary` from the abort, wait for a quiet
 window instead of 5 s, or abort only when the ambient call would actually
 delay the turn.
 
+### The yield rule's third half: the warm, and Tier B (task 18, 2026-09-07)
+
+**A 6.1 addition, ruled on the engine-contention audit.** Ryan reported TTS
+cut-outs while talking to the robot on 2026-09-07 and suspected build or test
+contention. The audit
+(`docs/results/18-mind-slice-2.md`, "Engine contention during Ryan's spoken
+sessions") found **zero** external Tier A, Tier B and `/tokenize` requests
+across the 46 minutes of session S7, including the 02:59-03:05Z window the
+planning session named, and an underrun rate (0.49 per 100 chunks) identical
+to the session that *did* have external traffic. What it found instead was two
+of the brain's own calls straddling the replies' audio, both of them outside
+the yield rule for a structural reason:
+
+| call | tier / priority | what the audit measured | why the rule missed it |
+|---|---|---|---|
+| `warm` (the per-turn seal's re-warm) | **a / 0** | straddles ~half the replies in every session, **p50 3.5-4.7 s, max 12.4 s**, 76-77 a session (S5-S8) | priority 0 is the turn's own priority: not ambient, so neither `_check_ambient_hold` nor `abort_ambient` can see it |
+| `mind.intent` | **b / 1** | straddles a third of them, **p50 ~2.2 s**, 44-72 a session | the hold was Tier A only, and Tier B was exempt *as a tier* |
+
+(For contrast, the rule was working on everything it did cover: 574 holds on a
+turn's first token, 69 on `audio.start`, 70 in-flight Tier A ambient calls
+aborted for voice, and 31 of S7's 33 `history_summary` calls aborted rather
+than left to straddle.)
+
+The planning session's ruling, 2026-09-07, verbatim:
+
+> the per-turn seal's background warm runs at the held priority (1), so the
+> speech hold defers it until the last audio chunk is out, and it is never
+> issued while a reply's audio is streaming; it still runs before the next turn
+> is likely, and if a turn arrives first the turn's own prefill does the work.
+> Same for mind.intent on Tier B if it is not already under the hold's
+> exemption rule.
+
+| | |
+|---|---|
+| the warm's priority | **1**, not 0 (`brain/app.py:181`, `WARM_PRIORITY`; the request at `app.py:1237`). Everything else about the request is unchanged -- same messages, same `tools`, same `max_tokens`, same `consumer=warm` tag, thinking off -- so it still warms the prompt the next turn sends. Priority 1 is what makes the deferral structural: even with the app-side check forgotten, the gateway refuses the call. |
+| what the hold now covers | **priority >= 1 on tiers a and b** (`brain/gateway/gateway.py:86`, `HELD_TIERS`; the check at `gateway.py:500`). Both tiers decode on the one GB10, so "Tier B is free while Tier A speaks" was true of the tier's queue and never of the GPU. |
+| what stays exempt | **the turn's own path**, named rather than inferred from a tier (`gateway.py:107`, `HOLD_EXEMPT_TAG` / `TURN_PATH_KINDS`, tested at `tests/rules/test_yield.py:861`). The floor classifier is `FLOOR_CLASSIFY_PRIORITY = 1` on tier b and is a **gate call a person is waiting on**, which is what 6.1's "the floor classifier is exempt" always meant; it keeps its exemption through the `kind=floor-classify` tag `gates.py` already stamps, and any gate call written later opts out with `tags["hold_exempt"] = "turn_path"`. Priority 0 is outside the branch as before. |
+| deferred, not skipped | a held warm is **owed**, and `SpeechHold.on_release` (`brain/scheduler/hold.py:190`) is the wake-up the valve did not have. `Brain._defer_warm` (`app.py:2275`) records it, `_on_warm_release` (`app.py:2359`) hands it back to the loop, `_run_pending_warms` (`app.py:2391`) issues it once. This is unlike the summariser's deferral, which waits on its own retry timer, because nothing else will pay the warm the seal owes. |
+| one per session, latest wins | `Brain._warm_pending` is a dict keyed by session. A talkative minute seals the region after every terminal turn and each seal owes a warm on the same prefix; ten deferrals are one entry, one re-issue (`tests/rules/test_yield.py:954`). |
+| a turn arriving first | drops it. The pending warm is registered with the gateway (`ModelGateway.defer_ambient`, `gateway.py:586`) and `abort_ambient` -- which `RunEngine.submit` already calls the moment a voice turn is admitted -- drops it with the calls it aborts (`gateway.py:609`). The ruling's reason: the person's own prompt prefills exactly the prefix the warm was going to prefill, so running it afterwards is contention for a cache that is already warm. Counted, not silent: `/health.prefix_warm_deferrals` and `gateway.ambient_dropped`. |
+| a held intent call | `mind.intent` keeps its fire-side check (`mind_loop/loop.py`, `RESIDENTS_JOB:intents`) as the polite half; the gateway is the half that cannot be forgotten. A call the gateway refuses mid-spin hands its utterance **back** (`mind_loop/residents.py:312`) instead of marking it seen, so a held tick loses no intention. |
+| the signals and the knob | unchanged: `hold()` on the first streamed token, `release()` on the last audio chunk, `HOLD_MAX_S` 300 s, `BRAIN_MIND_YIELD`. A brain with no valve at all (every gateway and every `Brain` built outside the lifespan) warms exactly as it did. |
+
+Tests: `tests/rules/test_yield.py` section 5c -- **the test the ruling names**
+(`test_nothing_but_the_turns_own_request_is_issued_while_it_speaks`, line 884:
+a real `SpeechHold`, a real `ModelGateway` over a recording transport, a
+reply's stream held open while the seal's warm and an intent call fire, and no
+priority-0 call other than the turn's own on the wire between the first
+streamed token and the release) -- plus the tier-b hold, the turn-path
+exemption, ten seals owing one warm, and the drop on a voice turn;
+`tests/rules/test_ambient_abort.py` section 5 (the deferral registry at the
+gateway); `tests/test_prefix_warm.py` (the warm's own side: deferred, resumed,
+dropped, and the two races).
+
+**Not yet measured.** Every number above is the audit's, from before the
+change. Ryan's next spoken session is the measurement: the same table
+recomputed should show `warm` and `mind.intent` gone from the "brain ambient
+straddles" column, and the underrun rate is the thing to watch beside it --
+the audit found no relation between straddles and underruns, so this change is
+made because the contention is real and unnecessary, not because the logs
+proved it caused the cut-outs.
+
 ## 11. History compaction and recall deadline
 
 | Rule or constant | Value | Source | Reason (quoted, dated) | Port note |

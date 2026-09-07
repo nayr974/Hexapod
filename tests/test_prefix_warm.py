@@ -38,7 +38,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from brain.app import WARM_TEXT, Brain, Config
+from brain.app import WARM_PRIORITY, WARM_TEXT, Brain, Config
 from brain.context import ContextAssembler
 from brain.context.align import BlockSize
 from brain.context.tokenizer import tier_a_counter
@@ -113,14 +113,25 @@ def test_health_says_warming_until_the_warm_turn_finishes():
 
 
 @pytest.mark.asyncio
-async def test_the_warm_turn_is_one_short_priority_zero_turn_on_the_prefix():
+async def test_the_warm_turn_is_one_short_ambient_turn_on_the_prefix():
+    """Task 18's 2026-09-07 ruling moved the priority from 0 to 1.
+
+    It was 0 -- the turn's own priority -- from task 10 Part A.3 until the
+    engine-contention audit measured this call straddling roughly half the
+    replies' audio in every one of Ryan's spoken sessions, at p50 3.5-4.7 s
+    and up to 12.4 s, immune to both halves of the yield rule for the one
+    reason that at priority 0 it is not ambient. Everything else about the
+    request is untouched: same messages, same tools, same tiny `max_tokens`,
+    same tag, thinking off.
+    """
     gateway = WarmGateway()
     brain = brain_with(gateway)
     result = await brain.warm_prefix()
 
     assert len(gateway.requests) == 1, "one synthetic turn, not a loop"
     req = gateway.requests[0]
-    assert req.tier == "a" and req.priority == 0 and req.thinking is False
+    assert req.tier == "a" and req.priority == WARM_PRIORITY == 1
+    assert req.thinking is False
     assert req.max_tokens == 8
     assert req.tags == {"consumer": "warm"}
     # the assembler's own messages, so the aligned prefix is what Tier A caches
@@ -551,3 +562,134 @@ def test_a_watcher_that_raises_does_not_break_the_registry():
     unsubscribe()
     registry.withdraw_family("music")
     assert seen == ["music"], "unsubscribed"
+
+
+# ==========================================================================
+# The deferred warm (task 18, the planning session's ruling of 2026-09-07)
+# ==========================================================================
+#
+# The engine-contention audit of Ryan's spoken sessions
+# (`docs/results/18-mind-slice-2.md`) measured this call -- `warm`, tier a,
+# **priority 0** -- straddling roughly half the replies' audio windows in
+# every session, p50 3.5-4.7 s and up to 12.4 s, 76-77 a session, and immune
+# to the yield rule for the reason that at the turn's own priority it is not
+# ambient. The ruling: run it at the held priority, and let the speech hold
+# DEFER it -- not skip it, not abort it -- until the last audio chunk.
+#
+# `tests/rules/test_yield.py` section 5c drives the same rule end to end
+# against a real `ModelGateway` and a real reply's stream; these are the
+# warm's own side of it.
+
+
+def held_brain(gateway, *, held: bool = True):
+    """A brain whose valve is a real `SpeechHold`, held or open."""
+    from brain.scheduler.hold import SpeechHold
+
+    hold = SpeechHold()
+    brain = brain_with(gateway)
+    brain.scheduler = SimpleNamespace(speech_hold=hold)
+    if held:
+        hold.hold("first token of r1")
+    return brain, hold
+
+
+@pytest.mark.asyncio
+async def test_a_warm_under_a_reply_is_deferred_and_not_issued():
+    gateway = WarmGateway()
+    brain, hold = held_brain(gateway)
+
+    result = await brain.warm_prefix("reachy")
+
+    assert result["deferred"] is True and result["ran"] is False
+    assert gateway.requests == [], "never issued while the audio is going out"
+    assert brain.warm_deferrals()["pending"] == ["reachy"]
+    assert brain.warm_deferrals()["deferred"] == 1
+    # A deferral is not a failure and must not leave `/health` warming for the
+    # length of a conversation.
+    assert brain.ready is True and brain.health()["status"] == "ok"
+    assert brain.health()["prefix_warm_deferrals"]["pending"] == ["reachy"]
+    assert hold.health()["release_waiters"] == 1
+
+
+@pytest.mark.asyncio
+async def test_the_deferred_warm_is_issued_once_when_the_last_chunk_is_out():
+    gateway = WarmGateway()
+    brain, hold = held_brain(gateway)
+    for _ in range(4):
+        await brain.warm_prefix("reachy")
+    assert gateway.requests == []
+
+    hold.release("audio.end")
+    for _ in range(20):
+        await asyncio.sleep(0)
+        if gateway.requests:
+            break
+
+    assert len(gateway.requests) == 1, "one warm owed, not one per seal"
+    assert gateway.requests[0].priority == WARM_PRIORITY
+    assert brain.warm_deferrals() == {**brain.warm_deferrals(), "resumed": 1,
+                                      "dropped": 0, "pending": []}
+    assert brain.warm["ok"] is True
+
+
+@pytest.mark.asyncio
+async def test_an_open_valve_warms_now_and_registers_nothing():
+    """The unheld path is byte-for-byte what it was: no pending record, no
+    release waiter, one request."""
+    gateway = WarmGateway()
+    brain, hold = held_brain(gateway, held=False)
+
+    result = await brain.warm_prefix("reachy")
+
+    assert result["ok"] is True and len(gateway.requests) == 1
+    assert brain.warm_deferrals()["deferred"] == 0
+    assert brain.warm_deferrals()["pending"] == []
+    assert hold.health()["release_waiters"] == 0
+
+
+@pytest.mark.asyncio
+async def test_a_brain_with_no_valve_at_all_warms_as_it_always_did():
+    """Every brain built outside the lifespan -- the benches, most tests --
+    has neither scheduler nor mind, and this rule cannot reach it."""
+    gateway = WarmGateway()
+    brain = brain_with(gateway)
+    assert brain._speech_hold() is None
+    assert (await brain.warm_prefix())["ok"] is True
+    assert len(gateway.requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_reply_that_starts_between_the_check_and_the_call_defers_too():
+    """The gateway's own check is the one that cannot be forgotten. A warm
+    that was issued a moment before the first token is refused there, and the
+    refusal is a deferral rather than a failed warm."""
+    from brain.gateway import AmbientHeld
+
+    gateway = WarmGateway(fail=AmbientHeld("the robot is speaking", tier="a",
+                                           priority=1, consumer="warm"))
+    brain, hold = held_brain(gateway, held=False)
+
+    hold.hold("first token of r1")
+    # the valve went up after `_defer_warm` had already said "not held"
+    brain._warm_loop = asyncio.get_running_loop()
+    result = await brain.warm_prefix("reachy", resumed=True)
+
+    assert result["deferred"] is True and "error" not in result
+    assert brain.warm_deferrals()["pending"] == ["reachy"], "owed, not lost"
+
+
+@pytest.mark.asyncio
+async def test_an_aborted_warm_is_not_a_failed_one():
+    """A person spoke while the warm was decoding: the turn path took the
+    slot back and the turn's own prefill warms the same prefix."""
+    from brain.gateway import AmbientAborted
+
+    gateway = WarmGateway(fail=AmbientAborted("aborted for voice", tier="a",
+                                              priority=1, consumer="warm"))
+    brain, _hold = held_brain(gateway, held=False)
+
+    result = await brain.warm_prefix("reachy")
+
+    assert result["aborted"] is True and "error" not in result
+    assert result["ok"] is False and brain.ready is True
+    assert brain.warm_deferrals()["pending"] == [], "nothing to retry"

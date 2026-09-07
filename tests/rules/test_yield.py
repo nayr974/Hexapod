@@ -24,8 +24,12 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import datetime as _dt
+import json
+import pathlib
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
+import httpx
 import pytest
 from brain.gateway import TextDelta
 from brain.gateway_voice.driven import RunObserver
@@ -42,6 +46,7 @@ pytestmark = pytest.mark.asyncio
 
 NOW = 1_788_000_000.0
 TZ = ZoneInfo("America/Vancouver")
+REPO = pathlib.Path(__file__).resolve().parents[2]
 
 
 def fake_time() -> FakeTime:
@@ -708,6 +713,311 @@ async def test_the_turn_path_is_never_held_by_the_gateway():
             pass
     assert hold.held_by == {}
     await gw.aclose()
+
+
+# ==========================================================================
+# 5c. task 18's 2026-09-07 ruling: tier b joins the hold, and the warm is
+#     deferred rather than issued under a reply's audio
+# ==========================================================================
+#
+# The engine-contention audit of Ryan's spoken sessions
+# (`docs/results/18-mind-slice-2.md`, "Engine contention during Ryan's spoken
+# sessions") measured what Part D.10's shape still let through:
+#
+#   * the per-turn seal's background `warm` -- **tier a at priority 0**, the
+#     same priority as the turn itself, so neither the hold nor the abort
+#     could see it -- straddling roughly half the replies' audio windows in
+#     every session, p50 3.5-4.7 s and up to 12.4 s, 76-77 a session;
+#   * `mind.intent` -- **tier b at priority 1**, exempt because the hold was
+#     Tier A only -- straddling a third of them at p50 ~2.2 s.
+#
+# The ruling, verbatim: "the per-turn seal's background warm runs at the held
+# priority (1), so the speech hold defers it until the last audio chunk is
+# out, and it is never issued while a reply's audio is streaming; it still
+# runs before the next turn is likely, and if a turn arrives first the turn's
+# own prefill does the work. Same for mind.intent on Tier B if it is not
+# already under the hold's exemption rule."
+
+
+def wire_config():
+    """Two tiers with distinguishable hosts and nothing bound to either."""
+    from brain.gateway import GatewayConfig, TierConfig
+
+    return GatewayConfig(
+        a=TierConfig(base_url="http://tier-a.invalid", served_model_name="tier-a"),
+        b=TierConfig(base_url="http://tier-b.invalid", served_model_name="tier-b"),
+    )
+
+
+class Wire:
+    """Every request that actually left the gateway, in order.
+
+    The point of a recording transport rather than a stub gateway: the hold is
+    checked inside `ModelGateway`, so "was this call issued" has to be asked of
+    the socket, not of a double that could answer either way.
+    """
+
+    def __init__(self) -> None:
+        self.sent: list[dict] = []
+        self.open_first = asyncio.Event()
+        self.finish = asyncio.Event()
+
+    def transport(self):
+        return httpx.MockTransport(self.handle)
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content or b"{}")
+        messages = body.get("messages") or [{}]
+        self.sent.append({
+            "tier": "a" if request.url.host == "tier-a.invalid" else "b",
+            "priority": body.get("priority"),
+            "text": str(messages[-1].get("content") or ""),
+            "stream": bool(body.get("stream")),
+        })
+        if body.get("stream"):
+            if len(self.sent) == 1:
+                # The turn's own reply: one token, then held open until the
+                # test says the run is over.
+                return httpx.Response(200, stream=_TurnStream(self))
+            return httpx.Response(200, stream=_ShortStream())
+        return httpx.Response(200, json={
+            "choices": [{"index": 0, "finish_reason": "stop",
+                         "message": {"content": '{"intent": "water the plant"}'}}],
+            "usage": {"prompt_tokens": 12, "completion_tokens": 4},
+        })
+
+    def issued(self, text_contains: str) -> list[dict]:
+        return [row for row in self.sent if text_contains in row["text"]]
+
+
+class _TurnStream(httpx.AsyncByteStream):
+    """The reply a person is listening to: a first token, then a long pause."""
+
+    def __init__(self, wire: Wire) -> None:
+        self.wire = wire
+
+    async def __aiter__(self):
+        await self.wire.open_first.wait()
+        yield _sse_delta("Hello, Ryan.")
+        await self.wire.finish.wait()
+        yield b"data: [DONE]\n\n"
+
+
+class _ShortStream(httpx.AsyncByteStream):
+    """Any other stream: one usage frame and done, as Tier A sends it last."""
+
+    async def __aiter__(self):
+        yield ("data: " + json.dumps({
+            "choices": [{"index": 0, "delta": {"content": "ok"}}],
+            "usage": {"prompt_tokens": 14_407, "completion_tokens": 2,
+                      "prompt_tokens_details": {"cached_tokens": 14_112}},
+        }) + "\n\n").encode()
+        yield b"data: [DONE]\n\n"
+
+
+def _sse_delta(text: str) -> bytes:
+    return ("data: " + json.dumps(
+        {"choices": [{"index": 0, "delta": {"content": text}}]}) + "\n\n").encode()
+
+
+def warming_brain(gateway, hold):
+    """A real `Brain` with a real assembler, this gateway and this valve.
+
+    `scheduler` is the one attribute `Brain._speech_hold` reads, and a
+    namespace carrying the valve is what the lifespan installs on it -- so the
+    deferral under test is the one the process runs.
+    """
+    from brain.app import Brain, Config
+    from brain.context import ContextAssembler
+
+    brain = Brain(Config(prompts_root=str(REPO / "prompts")))
+    brain.assembler = ContextAssembler(REPO / "prompts")
+    brain.gateway = gateway
+    brain.scheduler = SimpleNamespace(speech_hold=hold)
+    gateway.ambient_hold = hold
+    return brain
+
+
+async def test_a_priority_one_tier_b_call_is_held_at_the_gateway():
+    """The ruling's second half: `mind.intent` is tier b at priority 1 and was
+    exempt because the hold was Tier A only. Both tiers decode on the one
+    GB10, so the tier-shaped exemption was exempting the contention 6.1
+    exists for."""
+    from brain.gateway import AmbientHeld, JsonRequest
+
+    hold = SpeechHold(clock=Clock())
+    gw = gateway_with_hold(hold)
+    hold.hold("first token of r1")
+    with pytest.raises(AmbientHeld) as caught:
+        await gw.complete_json(JsonRequest(
+            tier="b", priority=1, deadline_s=10.0, schema={"type": "object"},
+            messages=[{"role": "user", "content": "what did she mean"}],
+            tags={"consumer": "mind.intent"}))
+    assert caught.value.consumer == "mind.intent"
+    assert hold.held_by == {"gateway:mind.intent": 1}
+    await gw.aclose()
+
+
+async def test_the_turn_paths_own_tag_is_exempt_on_the_held_tier():
+    """What replaces "tier b is exempt": the turn's own path is exempt, by the
+    tag `gates.py` already stamps and by an explicit opt-out for the gate call
+    written next week. A person waiting on a verdict is not ambient work,
+    whatever its priority field says."""
+    from brain.gateway import HOLD_EXEMPT_TAG, HOLD_EXEMPT_TURN_PATH, JsonRequest, TierUnavailable
+
+    hold = SpeechHold(clock=Clock())
+    gw = gateway_with_hold(hold)
+    hold.hold("first token of r1")
+    for tags in ({"kind": "floor-classify"},
+                 {HOLD_EXEMPT_TAG: HOLD_EXEMPT_TURN_PATH, "consumer": "gate"}):
+        with pytest.raises(TierUnavailable):
+            # It goes out and fails on the socket; a held call would have
+            # raised `AmbientHeld` before anything was sent.
+            await gw.complete_json(JsonRequest(
+                tier="b", priority=1, deadline_s=1.0, schema={"type": "object"},
+                messages=[{"role": "user", "content": "who has the floor"}],
+                tags=tags))
+    assert hold.held_by == {}
+    await gw.aclose()
+
+
+async def test_nothing_but_the_turns_own_request_is_issued_while_it_speaks():
+    """**The test the ruling names.** Between the first streamed token and the
+    last audio chunk, the only request on the wire is the turn's own.
+
+    A real `SpeechHold`, a real `ModelGateway` with its ambient check, and a
+    recording transport: the reply's stream is held open while the per-turn
+    seal's warm and an intent call both fire. Both are deferred -- the warm by
+    `Brain._defer_warm`, the intent by the gateway -- and both go out after
+    the release, which is what "deferred, not skipped" means.
+    """
+    from brain.app import WARM_PRIORITY, WARM_TEXT
+    from brain.gateway import AmbientHeld, JsonRequest, ModelGateway, TextDelta, TurnRequest
+
+    wire = Wire()
+    hold = SpeechHold(clock=Clock())
+    gw = ModelGateway(wire_config(), transport=wire.transport(), ambient_hold=hold)
+    brain = warming_brain(gw, hold)
+
+    async def drive_turn() -> None:
+        async for delta in gw.stream_turn(TurnRequest(
+                tier="a", priority=0, deadline_s=30.0,
+                messages=[{"role": "user", "content": "hello reachy"}],
+                tags={"consumer": "turn", "session": "reachy"})):
+            if isinstance(delta, TextDelta):
+                # `gateway_voice/driven.py`'s first signal, on the first token.
+                hold.hold("first token of r1")
+
+    turn = asyncio.create_task(drive_turn())
+    wire.open_first.set()
+    assert await _until_true(lambda: hold.held())
+
+    # ---- the reply's audio is going out ---------------------------------
+    warm = await brain.warm_prefix("reachy")
+    assert warm["deferred"] is True and warm["ran"] is False
+    assert brain.warm_deferrals()["pending"] == ["reachy"]
+    with pytest.raises(AmbientHeld):
+        await gw.complete_json(JsonRequest(
+            tier="b", priority=1, deadline_s=10.0, schema={"type": "object"},
+            messages=[{"role": "user", "content": "what did she mean"}],
+            tags={"consumer": "mind.intent"}))
+
+    issued = list(wire.sent)
+    assert len(issued) == 1, "only the turn's own request left the process"
+    assert issued[0] == {"tier": "a", "priority": 0, "text": "hello reachy",
+                         "stream": True}
+    assert [row for row in issued if row["priority"] == 0 and
+            row["text"] != "hello reachy"] == [], (
+        "no priority-0 call other than the turn's own is issued between the "
+        "first streamed token and the last audio chunk")
+
+    # ---- the last audio chunk -------------------------------------------
+    wire.finish.set()
+    await turn
+    hold.release("audio.end")
+    assert await _until_true(lambda: bool(wire.issued(WARM_TEXT)))
+
+    warms = wire.issued(WARM_TEXT)
+    assert len(warms) == 1, "issued once when the valve opened, not once per seal"
+    assert warms[0]["tier"] == "a" and warms[0]["priority"] == WARM_PRIORITY == 1
+    assert brain.warm_deferrals() == {**brain.warm_deferrals(), "deferred": 1,
+                                      "dropped": 0, "resumed": 1, "pending": []}
+    # and the intent call goes out on its consumer's next spin
+    await gw.complete_json(JsonRequest(
+        tier="b", priority=1, deadline_s=10.0, schema={"type": "object"},
+        messages=[{"role": "user", "content": "what did she mean"}],
+        tags={"consumer": "mind.intent"}))
+    assert wire.issued("what did she mean"), "the deferred call is not a lost one"
+    await gw.aclose()
+
+
+async def test_ten_seals_under_one_reply_owe_one_warm():
+    """"One pending warm per session, latest wins". A minute of talk seals the
+    region after every terminal turn; each seal owes a warm on the same
+    prefix, and a pile of them is what a deferral must not become."""
+    from brain.app import WARM_TEXT
+    from brain.gateway import ModelGateway
+
+    wire = Wire()
+    wire.open_first.set()
+    hold = SpeechHold(clock=Clock())
+    gw = ModelGateway(wire_config(), transport=wire.transport(), ambient_hold=hold)
+    brain = warming_brain(gw, hold)
+    hold.hold("first token of r1")
+
+    for _ in range(10):
+        assert (await brain.warm_prefix("reachy"))["deferred"] is True
+    assert brain.warm_deferrals()["pending"] == ["reachy"]
+    assert wire.sent == []
+
+    hold.release("audio.end")
+    assert await _until_true(lambda: bool(wire.issued(WARM_TEXT)))
+    assert len(wire.issued(WARM_TEXT)) == 1
+    assert brain.warm_deferrals()["resumed"] == 1
+    await gw.aclose()
+
+
+async def test_a_turn_arriving_during_the_deferral_drops_the_pending_warm():
+    """The ruling's other half: "if a turn arrives first the turn's own
+    prefill does the work". `RunEngine.submit` calls `abort_ambient` the
+    moment a voice turn is admitted; a deferred warm is dropped there with
+    the in-flight ambient calls, because the person's own prompt prefills
+    exactly the prefix the warm was going to prefill."""
+    from brain.app import WARM_TEXT
+    from brain.gateway import ModelGateway
+
+    wire = Wire()
+    wire.open_first.set()
+    hold = SpeechHold(clock=Clock())
+    gw = ModelGateway(wire_config(), transport=wire.transport(), ambient_hold=hold)
+    brain = warming_brain(gw, hold)
+    hold.hold("first token of r1")
+
+    assert (await brain.warm_prefix("reachy"))["deferred"] is True
+    assert gw.deferred_ambient() == ["warm:reachy"]
+
+    # the next person speaks: `RunEngine._abort_ambient_for`, verbatim
+    assert gw.abort_ambient(tier="a", reason="voice:reachy") == []
+    assert gw.deferred_ambient() == [], "the deferral is gone with the aborts"
+    assert gw.ambient_dropped == {"warm": 1}
+    assert brain.warm_deferrals()["pending"] == []
+    assert brain.warm_deferrals()["dropped"] == 1
+
+    hold.release("audio.end")
+    await asyncio.sleep(0.05)
+    assert wire.issued(WARM_TEXT) == [], "the turn's own prefill does the work"
+    await gw.aclose()
+
+
+async def _until_true(predicate, timeout: float = 5.0) -> bool:
+    """Let the loop turn until `predicate` holds. Nothing here sleeps a wall."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while loop.time() < deadline:
+        if predicate():
+            return True
+        await asyncio.sleep(0.01)
+    return False
 
 
 async def test_a_gateway_with_no_valve_is_the_gateway_this_class_always_was():

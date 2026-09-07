@@ -2309,6 +2309,73 @@ try to.
 | `bench/18/audit/70-turn-table.py`, `71-turns.tsv` | the joined per-turn rows behind every number above |
 | `~/bench-archive/18/20260907-pi-journal-masked.txt` | the raw masked Pi journal, 19.9 MB, out of `bench/` under the 5 MB rule |
 
+## Ruling after the audit: the warm and the intent extractor under the hold
+
+The planning session ruled on the audit the same day, 2026-09-07, verbatim:
+
+> the per-turn seal's background warm runs at the held priority (1), so the
+> speech hold defers it until the last audio chunk is out, and it is never
+> issued while a reply's audio is streaming; it still runs before the next turn
+> is likely, and if a turn arrives first the turn's own prefill does the work.
+> Same for mind.intent on Tier B if it is not already under the hold's
+> exemption rule. Record it as a 6.1 addition with the audit as its evidence
+> and a test that no priority-0 call other than the turn's own request is
+> issued between first streamed token and last audio chunk.
+
+Built here. The evidence is the two rows of "The brain's own ambient calls
+during speech" above: `warm` on tier a at **priority 0**, straddling ~half the
+replies at p50 3.5-4.7 s and up to 12.4 s (76-77 a session in S5-S8), and
+`mind.intent` on tier b at **priority 1**, straddling a third of them at p50
+~2.2 s (44-72 a session). Neither could be reached by the yield rule as it
+stood: the first because priority 0 is the turn's own priority, the second
+because the hold was Tier A only.
+
+### What changed
+
+| # | change | where |
+|---|---|---|
+| 1 | The warm's priority is **1**, not 0 -- `WARM_PRIORITY`, with the audit's numbers as its reason. Nothing else about the request moves: same messages, same `tools`, same `max_tokens`, same `consumer=warm` tag, thinking off. | `brain/src/brain/app.py:181`, request at `app.py:1237` |
+| 2 | A warm issued while the hold is up is **deferred**: one pending record per session (latest wins), a one-shot release waiter on the valve, and one re-issue when the last audio chunk is out. Not skipped, not aborted. | `app.py:2275` (`_defer_warm`), `app.py:2359` (`_on_warm_release`), `app.py:2391` (`_run_pending_warms`) |
+| 3 | The valve gained an awaitable-free wake-up: `SpeechHold.on_release(cb)`, one-shot, fired after the valve is open so a callback that asks `held()` is told the truth. Registers nothing when the valve is already open, which resolves the check-then-register race to "warm now". | `brain/src/brain/scheduler/hold.py:190`, `:210` |
+| 4 | A voice turn arriving during the deferral **drops** it: the pending warm is registered with the gateway and `abort_ambient` -- already called by `RunEngine.submit` on admission -- drops deferred work with the calls it aborts. The turn's own prefill warms the same prefix. | `brain/src/brain/gateway/gateway.py:586` (`defer_ambient`), `:609` (`drop_deferred`), called from `abort_ambient` |
+| 5 | `_check_ambient_hold` now covers **priority >= 1 on tiers a and b** (`HELD_TIERS`), which is what brings `mind.intent` under the hold. | `gateway.py:86`, check at `gateway.py:500` |
+| 6 | What replaces "Tier B is exempt": **the turn's own path is exempt**, by name. `HOLD_EXEMPT_TAG` / `TURN_PATH_KINDS` -- the floor classifier keeps its exemption through the `kind=floor-classify` tag `gates.py` already stamps (it is `FLOOR_CLASSIFY_PRIORITY = 1` on tier b, a gate call a person is waiting on), and a gate call written later opts out with `tags["hold_exempt"] = "turn_path"`. | `gateway.py:107`, `gateway.py:132` (`_is_turn_path`) |
+| 7 | An intent call the gateway refuses mid-spin hands its utterance **back** rather than marking it seen, so a held tick loses no intention. (Without this the new hold would have silently dropped up to three utterances per held spin.) | `brain/src/brain/mind_loop/residents.py:312` |
+| 8 | `/health.prefix_warm_deferrals` -- `deferred`, `dropped`, `resumed`, `pending`, `priority` -- and `hold.health().release_waiters`, so the ruling is visible from outside the process. | `app.py:2413` |
+
+### The tests
+
+| test | what it holds |
+|---|---|
+| `tests/rules/test_yield.py:884` `test_nothing_but_the_turns_own_request_is_issued_while_it_speaks` | **the test the ruling names.** A real `SpeechHold`, a real `ModelGateway` over a recording `MockTransport`, and a turn whose reply stream is held open: the hold is taken on the first streamed token, the per-turn seal's warm and an intent call both fire, and the only request on the wire is the turn's own -- asserted as "no priority-0 call other than the turn's own request". After the release the warm goes out **once** at priority 1 and the intent call goes out on its next spin. |
+| `tests/rules/test_yield.py:841`, `:861` | the tier-b priority-1 call is held at the gateway; the turn path's tag (and `kind=floor-classify`) is not |
+| `tests/rules/test_yield.py:954`, `:980` | ten seals under one reply owe **one** warm; a voice turn during the deferral drops the pending warm and nothing is issued on release |
+| `tests/rules/test_ambient_abort.py:608` (section 5) | the deferral registry at the gateway: dropped with the aborts, the other tier untouched, one entry per key, a drop that raises never costs the admission, `undefer` is idempotent |
+| `tests/test_prefix_warm.py:568` onward | the warm's own side: the request is priority 1, a warm under a reply is deferred and `/health` does not go back to `warming`, the deferred warm is issued once on release, an open valve warms now and registers nothing, a brain with no valve is unchanged, a reply that starts between the check and the call defers again rather than failing, and an aborted warm is not a failed one |
+
+Runs (this box, `uv run pytest -q -p no:randomly`, 2026-09-07): `tests/rules/test_yield.py`
+43 passed; `tests/test_prefix_warm.py` 28 passed; `tests/rules/test_ambient_abort.py`
+19 passed; and the adjacent files that touch the changed code --
+`tests/rules/test_history.py`, `tests/contract/test_model_gateway.py`,
+`tests/golden/test_gates_floor.py`, `tests/rules/test_mind_loop.py`,
+`tests/rules/test_context.py`, `tests/rules/test_mind_loop_reflective.py`,
+`tests/rules/test_nightly.py`, `tests/rules/test_scheduler.py`,
+`tests/rules/test_mind_residents.py`, `tests/rules/test_mind_loop_deliver.py` --
+all pass. `uv run ruff check` clean on every file touched.
+
+### Not measured
+
+Nothing here was measured on the robot. Every number above is the audit's, from
+**before** the change, and the brain was not restarted by this pass. **Ryan's
+next spoken session is the measurement**: the same per-session table recomputed
+should show `warm` and `mind.intent` gone from the "brain ambient straddles"
+column (`history_summary` stays, aborted as it already is), with
+`/health.prefix_warm_deferrals` showing the deferrals and drops that replaced
+them. The underrun rate is the thing to watch beside it, and honestly: the
+audit found **no** relation between ambient straddles and underruns, so this
+change is made because the contention is real and unnecessary, not because the
+logs proved it caused the cut-outs.
+
 ## Acceptance
 
 | criterion | state |

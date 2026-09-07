@@ -602,3 +602,83 @@ async def test_a_non_streaming_call_can_never_earn_the_exemption():
             await asyncio.wait_for(task, timeout=5)
     finally:
         await gw.aclose()
+
+
+# ==========================================================================
+# 5. deferred ambient work, and what a voice turn does to it
+#    (task 18, the planning session's ruling of 2026-09-07)
+# ==========================================================================
+#
+# The abort stops a call that is already out. The ruling added a third state
+# between "held" and "in flight": work the hold DEFERRED, which has spent
+# nothing and has nothing to cancel. A voice turn drops it, through the same
+# `abort_ambient` the admission path already calls, because the turn's own
+# prefill does what the deferred warm was going to do.
+
+
+def _deferring_gateway():
+    return _mock_gateway(lambda _r: httpx.Response(200, json={}))
+
+
+async def test_a_voice_turn_drops_deferred_work_with_the_calls_it_aborts():
+    gw = _deferring_gateway()
+    dropped: list[str] = []
+    gw.defer_ambient("warm:reachy", lambda reason: dropped.append(reason),
+                     tier="a", consumer="warm")
+    assert gw.deferred_ambient() == ["warm:reachy"]
+
+    # `RunEngine._abort_ambient_for`, verbatim: no in-flight call to stop.
+    assert gw.abort_ambient(tier="a", reason="voice:reachy") == []
+    assert dropped == ["voice:reachy"]
+    assert gw.deferred_ambient() == []
+    assert gw.ambient_dropped == {"warm": 1}
+    await gw.aclose()
+
+
+async def test_a_turn_on_the_other_tier_leaves_the_deferral_alone():
+    """`abort_ambient` is asked for the turn's own tier, and a deferral is
+    keyed by the tier it is waiting to call."""
+    gw = _deferring_gateway()
+    gw.defer_ambient("warm:reachy", lambda reason: None, tier="a", consumer="warm")
+    assert gw.abort_ambient(tier="b", reason="voice") == []
+    assert gw.deferred_ambient() == ["warm:reachy"]
+    assert gw.ambient_dropped == {}
+    await gw.aclose()
+
+
+async def test_one_deferral_per_key_however_often_it_is_deferred():
+    """"One pending warm per session, latest wins": ten seals under one reply
+    owe one warm, so ten deferrals are one entry and one drop."""
+    gw = _deferring_gateway()
+    drops: list[str] = []
+    for _ in range(10):
+        gw.defer_ambient("warm:reachy", lambda reason: drops.append(reason),
+                         tier="a", consumer="warm")
+    assert gw.deferred_ambient() == ["warm:reachy"]
+    gw.abort_ambient(tier="a", reason="voice")
+    assert drops == ["voice"]
+    await gw.aclose()
+
+
+async def test_a_drop_that_raises_never_costs_the_admission():
+    """The drop runs on the turn's admission path, where nothing may throw."""
+    gw = _deferring_gateway()
+
+    def angry(reason):
+        raise RuntimeError("no")
+
+    gw.defer_ambient("warm:reachy", angry, tier="a", consumer="warm")
+    assert gw.abort_ambient(tier="a", reason="voice") == []
+    assert gw.deferred_ambient() == [], "and it is still gone"
+    await gw.aclose()
+
+
+async def test_work_that_ran_undefers_itself():
+    gw = _deferring_gateway()
+    gw.defer_ambient("warm:reachy", lambda reason: None, tier="a", consumer="warm")
+    gw.undefer_ambient("warm:reachy")
+    gw.undefer_ambient("warm:reachy")  # idempotent
+    assert gw.deferred_ambient() == []
+    assert gw.abort_ambient(tier="a", reason="voice") == []
+    assert gw.ambient_dropped == {}
+    await gw.aclose()

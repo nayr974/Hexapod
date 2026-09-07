@@ -1,0 +1,8 @@
+# make lint + make test, once alone, pre-night tree  2026-09-07T05:04:10Z
+# tree: 8f6b62f + 17 uncommitted paths
+/home/ryan/.local/bin/uv run ruff check .
+All checks passed!
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2602 passed, 1 xfailed, 150 warnings in 59.38s
+# finished 2026-09-07T05:05:10Z

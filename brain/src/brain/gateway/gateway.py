@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import time
 from collections.abc import AsyncIterator, Mapping, Sequence
 from datetime import UTC, datetime
@@ -57,6 +58,8 @@ from .types import (
     count_images,
 )
 
+log = logging.getLogger("brain.gateway")
+
 #: How much of an error body the ledger and the console keep.
 BODY_SNIPPET = 2000
 
@@ -66,6 +69,44 @@ BODY_SNIPPET = 2000
 #: `ambient_hold` installed, a Tier A request at this priority or worse does
 #: not leave the process while the robot is speaking.
 AMBIENT_PRIORITY = 1
+
+#: The tiers the speech hold covers, task 18's 2026-09-07 ruling. Part D.10
+#: shipped the hold as "Tier A at `priority >= 1`", and the engine-contention
+#: audit of Ryan's spoken sessions (`docs/results/18-mind-slice-2.md`,
+#: "Engine contention during Ryan's spoken sessions") measured what that left
+#: out: a `mind.intent` call on **tier b at priority 1** straddling a third of
+#: the replies' audio windows at p50 ~2.2 s, 44 to 72 of them a session. Both
+#: tiers decode on the same GB10, so "Tier B is free while Tier A speaks" was
+#: never true of the GPU; it was only ever true of the tier's queue.
+#:
+#: What stays exempt is not a tier but the **turn's own path** -- see
+#: `HOLD_EXEMPT_TAG`. 6.1's "the floor classifier is exempt" is that exemption,
+#: and it is now stated as what it always meant: a person is waiting on that
+#: call, so it is not ambient however its priority field is set.
+HELD_TIERS: frozenset[str] = frozenset({"a", "b"})
+
+#: The turn path's opt-out from the speech hold, task 18's 2026-09-07 ruling.
+#:
+#: Every call a person is waiting on is `priority = 0` by construction and
+#: never reaches the hold's branch -- with one inherited exception. The floor
+#: classifier runs at `FLOOR_CLASSIFY_PRIORITY = 1` on tier b
+#: (`brain/turn/gates.py`, carried verbatim from RRRobot's `engine.py:644-657`)
+#: and it is a **gate call on the turn's own path**: 6.1 exempts it by name
+#: ("the floor classifier is exempt, since it runs on Tier B at 2 % duty"),
+#: and holding it would make a person wait for the robot to stop talking
+#: before it could decide whether they were talking to it.
+#:
+#: While the hold was Tier A only that exemption was structural and needed no
+#: tag. Now that tier b is held it needs a name, and this is the name: a
+#: request with `tags["hold_exempt"] = "turn_path"`, or one whose `tags["kind"]`
+#: is in `TURN_PATH_KINDS`, is on the turn's path and is never held. The second
+#: form exists so `gates.py` -- which already tags every classify call
+#: `kind=floor-classify` -- keeps its exemption without an edit, and so that
+#: the exemption is a list of two entries in one file rather than a convention
+#: spread over the callers.
+HOLD_EXEMPT_TAG = "hold_exempt"
+HOLD_EXEMPT_TURN_PATH = "turn_path"
+TURN_PATH_KINDS: frozenset[str] = frozenset({"floor-classify"})
 
 #: **The past-prefill exemption** (task 18 Part E; the ruling recorded at the
 #: close of task 14, `docs/rules/brain-core.md` section 8). A consumer sets
@@ -86,6 +127,19 @@ AMBIENT_PRIORITY = 1
 #: than done, which is exactly the case the exemption must not cover.
 AMBIENT_EXEMPT_TAG = "ambient_exempt"
 EXEMPT_PAST_PREFILL = "past_prefill"
+
+
+def _is_turn_path(req: Any) -> bool:
+    """Is this call on the turn's own path? Task 18's 2026-09-07 ruling.
+
+    See `HOLD_EXEMPT_TAG`. Two forms, both read off the request's own tags so
+    that no consumer has to register anywhere: the explicit opt-out, and the
+    `kind` the floor gate already stamps on every classify call.
+    """
+    tags = getattr(req, "tags", None) or {}
+    if str(tags.get(HOLD_EXEMPT_TAG) or "") == HOLD_EXEMPT_TURN_PATH:
+        return True
+    return str(tags.get("kind") or "") in TURN_PATH_KINDS
 
 
 def _now_iso() -> str:
@@ -391,6 +445,15 @@ class ModelGateway:
         #: of `ambient_aborts`, and the only evidence from outside the process
         #: that the backstop's exemption did anything.
         self.ambient_exempted: dict[str, int] = {}
+        #: Task 18, the 2026-09-07 ruling: ambient work that has been DEFERRED
+        #: by the hold and is waiting for the last audio chunk -- today, the
+        #: per-turn seal's prefix warm (`Brain._defer_warm`). It is not a call
+        #: and has spent nothing, so `abort_ambient` cannot cancel it; what a
+        #: voice turn does to it instead is **drop** it, because the turn's own
+        #: prefill warms the same prefix. `key -> (tier, consumer, drop)`.
+        self._deferred: dict[str, tuple[str, str, Any]] = {}
+        #: Deferred work dropped for a voice turn, by consumer, process-life.
+        self.ambient_dropped: dict[str, int] = {}
 
     # ---- lifecycle -----------------------------------------------------
 
@@ -454,8 +517,14 @@ class ModelGateway:
           construction (`RunEngine.priority`, `deep_think`, the camera tool,
           recall and the prefix warm are all 0), so the branch is not taken
           for anything a person is waiting on.
-        * **Tier B is exempt without an exception.** The floor classifier is
-          `priority=1` on tier `b`; there is no list it could be left off.
+        * **Tier B is held too, since task 18's 2026-09-07 ruling** -- it was
+          exempt as a tier until then. The audit
+          (`docs/results/18-mind-slice-2.md`) measured `mind.intent` at
+          priority 1 on tier b straddling a third of the replies' audio at p50
+          ~2.2 s: the two tiers share one GB10, so a tier-shaped exemption was
+          exempting the GPU contention 6.1 exists for. What is exempt is the
+          turn's own path (`HOLD_EXEMPT_TAG`), which is what 6.1's "the floor
+          classifier is exempt" always meant.
         * **This check is at the call, not mid-call.** A request that is
           already out when the reply starts is not this method's business:
           Part F.3.7 measured what that costs (16 of 41 turns behind an
@@ -467,7 +536,9 @@ class ModelGateway:
           per voice turn and cannot stall one.
         """
         hold = self.ambient_hold
-        if hold is None or req.tier != "a" or int(req.priority) < AMBIENT_PRIORITY:
+        if hold is None or int(req.priority) < AMBIENT_PRIORITY:
+            return
+        if str(req.tier) not in HELD_TIERS or _is_turn_path(req):
             return
         try:
             if not hold.held():
@@ -510,6 +581,49 @@ class ModelGateway:
         return [entry.as_dict() for entry in self._ambient.values()
                 if tier is None or entry.tier == tier]
 
+    # ---- deferred ambient work, task 18's 2026-09-07 ruling -------------
+
+    def defer_ambient(self, key: str, drop: Any, *, tier: str = "a",
+                      consumer: str = "ambient") -> None:
+        """Register work the hold deferred, and how to drop it. Latest wins.
+
+        The ruling on the per-turn seal's warm: "if a turn arrives first the
+        warm is dropped (the turn's own prefill does the work)". A deferral is
+        not a call -- there is nothing in flight to cancel -- so it cannot ride
+        on `_ambient`, and the drop has to reach the deferring object rather
+        than a future. One entry per `key` (the warm's key is its session), so
+        a session that seals ten times while the robot talks has one pending
+        warm and not ten.
+        """
+        self._deferred[str(key)] = (str(tier), str(consumer), drop)
+
+    def undefer_ambient(self, key: str) -> None:
+        """The deferral ran, or gave up. Idempotent."""
+        self._deferred.pop(str(key), None)
+
+    def deferred_ambient(self, tier: str | None = None) -> list[str]:
+        """The keys waiting on the hold, for `/health` and for the tests."""
+        return sorted(key for key, (t, _c, _d) in self._deferred.items()
+                      if tier is None or t == tier)
+
+    def drop_deferred(self, *, tier: str = "a", reason: str = "voice") -> list[str]:
+        """Drop every deferral on `tier`. Returns the consumers dropped.
+
+        Called by `abort_ambient`, so the turn path reaches both halves of the
+        ambient work through the one method it already calls, and a drop costs
+        the admission a dict pop and a callback that must not raise.
+        """
+        dropped: list[str] = []
+        for key, (t, consumer, drop) in list(self._deferred.items()):
+            if t != tier:
+                continue
+            self._deferred.pop(key, None)
+            dropped.append(consumer)
+            self.ambient_dropped[consumer] = self.ambient_dropped.get(consumer, 0) + 1
+            with contextlib.suppress(Exception):
+                drop(reason)
+        return dropped
+
     def abort_ambient(self, *, tier: str = "a", reason: str = "voice") -> list[str]:
         """Stop every in-flight ambient call on `tier`. Returns the consumers.
 
@@ -545,6 +659,14 @@ class ModelGateway:
             for consumer in stopped:
                 with contextlib.suppress(Exception):
                     hold.note_aborted(f"gateway:{consumer}")
+        # Task 18's 2026-09-07 ruling: and the work that never got out because
+        # the hold deferred it. The turn's own prefill does what the deferred
+        # warm was going to do, so it is dropped rather than run behind the
+        # reply. Not counted as an abort: nothing was sent and nothing failed.
+        dropped = self.drop_deferred(tier=tier, reason=reason)
+        if dropped:
+            log.info("yield: %d deferred ambient job(s) dropped for a voice turn "
+                     "(%s)", len(dropped), ", ".join(sorted(dropped)))
         return stopped
 
     # ---- the three methods ---------------------------------------------

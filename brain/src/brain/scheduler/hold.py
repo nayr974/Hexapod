@@ -111,6 +111,14 @@ class SpeechHold:
         #: Seconds of the last completed hold, for the results table.
         self.last_hold_s: float | None = None
         self.total_hold_s: float = 0.0
+        #: Task 18, the 2026-09-07 ruling on the per-turn seal's warm: work
+        #: that was DEFERRED rather than skipped, waiting for the last audio
+        #: chunk. One-shot callbacks, fired by `release()` after the valve is
+        #: open, so a callback that asks `held()` is told the truth. Nothing
+        #: here starts a task and nothing here awaits: the callback is the
+        #: caller's, and `Brain._defer_warm` hands the work back to its own
+        #: loop with `call_soon_threadsafe`.
+        self._release_waiters: list[Any] = []
 
     # ----------------------------------------------------------- the valve
 
@@ -155,6 +163,7 @@ class SpeechHold:
         self.last_hold_s = round(duration, 3)
         self.total_hold_s = round(self.total_hold_s + duration, 3)
         log.info("yield: ambient jobs resumed after %.2fs (%s)", duration, why)
+        self._fire_release_waiters(why)
         return duration
 
     def held(self, now: float | None = None) -> bool:
@@ -177,6 +186,35 @@ class SpeechHold:
             self.release(f"expired after {self.max_s:g}s")
             return False
         return True
+
+    def on_release(self, callback: Any) -> bool:
+        """Run `callback(why)` once, the next time this hold releases.
+
+        Task 18, the 2026-09-07 ruling: the per-turn seal's background warm is
+        **deferred** until the last audio chunk is out, not skipped and not
+        aborted. A deferral needs a wake-up the hold did not have -- `held()`
+        is a question, `note_held` is a counter, and neither says "and come
+        back when it is open".
+
+        Returns False and registers nothing when the valve is already open, so
+        the caller's shape is `if not hold.on_release(cb): cb("")` -- the race
+        between asking and registering resolves to "do it now" rather than to
+        "wait for a release that already happened". Callbacks are one-shot: a
+        deferral that wants the next hold too registers again.
+        """
+        if self.since is None:
+            return False
+        self._release_waiters.append(callback)
+        return True
+
+    def _fire_release_waiters(self, why: str) -> None:
+        """Called by `release()`, after the valve is open. Never raises."""
+        waiters, self._release_waiters = self._release_waiters, []
+        for callback in waiters:
+            try:
+                callback(why)
+            except Exception:  # noqa: BLE001 - a waiter never breaks a release
+                log.exception("yield: a release waiter raised")
 
     def note_held(self, name: str) -> None:
         """One fire of `name` did not happen because of this hold."""
@@ -224,6 +262,8 @@ class SpeechHold:
             "last_hold_s": self.last_hold_s,
             "total_hold_s": self.total_hold_s,
             "max_s": self.max_s,
+            #: Task 18: deferred work waiting for the last audio chunk.
+            "release_waiters": len(self._release_waiters),
         }
 
 

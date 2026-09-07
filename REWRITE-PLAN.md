@@ -465,6 +465,27 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   history region never compacts (seven summaries in the fifteen minutes before
   the change, none in the eleven after). Recorded in
   `docs/results/14-mind-slice-1.md` F.6.2.3 as the next thing to decide.
+  **Third addition (task 18, ruled 2026-09-07 on the engine-contention
+  audit): the per-turn seal's background prefix warm runs at the held
+  priority (1) and the hold DEFERS it — not skips it, not aborts it — until
+  the last audio chunk is out; and the hold now covers priority ≥ 1 on Tier B
+  as well as Tier A.** The audit of Ryan's spoken sessions
+  (`docs/results/18-mind-slice-2.md`, "Engine contention during Ryan's spoken
+  sessions") found no external engine traffic in the sessions he complained
+  about and two of the brain's own calls straddling the audio instead: the
+  `warm`, on **tier a at priority 0** — the turn's own priority, so neither
+  the hold nor the abort could see it — straddling roughly half the replies at
+  p50 3.5–4.7 s and up to 12.4 s, 76–77 a session; and `mind.intent`, on
+  **tier b at priority 1**, exempt because the hold was Tier A only,
+  straddling a third of them at p50 ~2.2 s. Both tiers decode on the one GB10,
+  so the tier-shaped exemption was exempting the contention this rule exists
+  for. What stays exempt is the turn's own path, which is what "the floor
+  classifier is exempt" always meant: it is a gate call a person is waiting
+  on, and it is now named as such (`HOLD_EXEMPT_TAG`, and the `kind` the floor
+  gate already stamps) rather than by its tier. A deferred warm is re-issued
+  once when the hold releases, one per session with the latest winning, and a
+  voice turn arriving first drops it — the turn's own prefill warms the same
+  prefix. `docs/rules/brain-core.md` section 10 has the table.
 - The three gates in order: voice-presence gate (drop when the room is fresh,
   camera ok, and empty), rest name-gate (`wake` on name, `stir` otherwise),
   floor gate (name or solo bypass, else the Tier B classifier's verdict under

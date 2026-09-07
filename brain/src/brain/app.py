@@ -156,6 +156,30 @@ RECALL_DEADLINE_S = _RECALL_DEADLINE_S
 #: cached would have cost the start time without buying the cache.
 WARM_DEADLINE_S = 120.0
 
+#: **The warm's priority, task 18's 2026-09-07 ruling.** It was 0 -- the turn's
+#: own priority -- from task 10 Part A.3 until the engine-contention audit of
+#: Ryan's spoken sessions (`docs/results/18-mind-slice-2.md`, "Engine
+#: contention during Ryan's spoken sessions"), which measured this call
+#: straddling roughly HALF the replies' audio windows in every session, at p50
+#: 3.5-4.7 s and up to 12.4 s -- 76 to 77 of them in each of the long sessions
+#: -- and immune to both halves of the yield rule for the same reason: at
+#: priority 0 it is not ambient, so `ModelGateway._check_ambient_hold` does not
+#: hold it and `abort_ambient` does not abort it.
+#:
+#: The ruling, verbatim: "the per-turn seal's background warm runs at the held
+#: priority (1), so the speech hold defers it until the last audio chunk is
+#: out, and it is never issued while a reply's audio is streaming; it still
+#: runs before the next turn is likely, and if a turn arrives first the turn's
+#: own prefill does the work."
+#:
+#: Priority 1 is what makes the deferral structural rather than polite: even if
+#: `Brain._defer_warm` below were forgotten, the gateway's own check would
+#: refuse the call. The warm is the one piece of work where being dropped costs
+#: nothing at all -- the prefix it would have cached is cached by the next real
+#: turn's own prefill, and that turn is a person's, which is why the drop is
+#: preferred to running it behind the reply.
+WARM_PRIORITY = 1
+
 
 def _flag(value: str | None, default: bool) -> bool:
     if value is None:
@@ -659,6 +683,23 @@ class Brain:
         self.ready = not config.prefix_warm
         self.warm: dict[str, Any] | None = None
         self._warm_task: Any = None
+        #: Task 18, the 2026-09-07 ruling on the per-turn seal's warm. One
+        #: pending warm per session, latest wins: a session that seals ten
+        #: times while the robot is talking owes one warm when the audio
+        #: stops, not ten. `session -> {"session", "seal_first"}`.
+        self._warm_pending: dict[str, dict[str, Any]] = {}
+        #: The loop the deferral was taken on, so a release that arrives from
+        #: anywhere hands the work back to it, and the valve the live release
+        #: waiter sits on. Both set in `_defer_warm`.
+        self._warm_loop: Any = None
+        self._warm_hold: Any = None
+        #: The task that runs the warms a release let go, and the counters
+        #: `/health.prefix_warm_deferrals` reports: deferred, dropped for a
+        #: voice turn, and resumed after the last audio chunk.
+        self._warm_resume: Any = None
+        self._warm_deferred = 0
+        self._warm_dropped = 0
+        self._warm_resumed = 0
         self._stopped = False
 
     async def start(self) -> Any:
@@ -1059,10 +1100,14 @@ class Brain:
         await self.scheduler.start()
         yield
         await self.scheduler.stop()
-        if self._warm_task is not None and not self._warm_task.done():
-            self._warm_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError, Exception):
-                await self._warm_task
+        for task in (self._warm_task, self._warm_resume):
+            # Task 18: the deferred warm's resume task is cancelled with the
+            # startup warm, and for the same reason -- a warm in flight must
+            # not hold "Waiting for application shutdown" open.
+            if task is not None and not task.done():
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await task
         await self.stop()
 
     def warm_tool_specs(self) -> list[dict[str, Any]] | None:
@@ -1092,7 +1137,8 @@ class Brain:
             return None
 
     async def warm_prefix(self, session_id: str | None = None, *,
-                          seal_first: bool = False) -> dict[str, Any]:
+                          seal_first: bool = False,
+                          resumed: bool = False) -> dict[str, Any]:
         """One synthetic turn on the aligned prefix, then `/health` is ready.
 
         Task 10 Part A.3, from task 09 finding 11: the first turn after a
@@ -1148,13 +1194,31 @@ class Brain:
         prefills the prefix the next real turn sends and `build` has nothing
         to signal.
         """
-        from .gateway import TurnRequest, UsageDelta
+        from .gateway import AmbientAborted, AmbientHeld, TurnRequest, UsageDelta
 
         session = session_id or self.config.session_id
+        if not resumed and self._defer_warm(session, seal_first=seal_first):
+            # Task 18's 2026-09-07 ruling: deferred, not skipped and not
+            # aborted. `_defer_warm` has the pending record and the wake-up;
+            # this is what the caller (`reseal_history`, and through it the
+            # per-turn seal) sees, and it is not a failure.
+            deferred: dict[str, Any] = {
+                "ran": False, "ok": False, "session": session, "deferred": True,
+                "reason": "the robot is speaking; the warm waits for the last "
+                          "audio chunk", "ms": 0,
+            }
+            self.warm = deferred
+            # A deferred warm must never leave `/health` saying `warming`, for
+            # the same reason a failed one does not: readiness is about the
+            # brain answering, and the next real turn pays what task 09
+            # measured either way.
+            self.ready = True
+            return deferred
         t0 = time.monotonic()
         result: dict[str, Any] = {
             "ran": True, "ok": False, "session": session,
             "max_tokens": self.config.prefix_warm_max_tokens,
+            "priority": WARM_PRIORITY,
         }
         try:
             if seal_first:
@@ -1172,7 +1236,7 @@ class Brain:
             result["history_blocks"] = built.history_blocks
             req = TurnRequest(
                 tier="a",
-                priority=0,
+                priority=WARM_PRIORITY,
                 deadline_s=WARM_DEADLINE_S,
                 thinking=False,
                 messages=built.messages,
@@ -1188,6 +1252,22 @@ class Brain:
             result["ok"] = True
         except asyncio.CancelledError:
             raise
+        except AmbientHeld as exc:
+            # Task 18's 2026-09-07 ruling, the structural half: a reply started
+            # between `_defer_warm` and the request leaving, and the gateway --
+            # which is asked of every call and cannot be forgotten -- refused
+            # it. Nothing was sent. Defer it again rather than count a failure.
+            result.update({"ran": False, "deferred": True, "reason": str(exc)})
+            self._defer_warm(session, seal_first=False)
+            log.info("context: the prefix warm for session %s was held (%s); "
+                     "it waits for the last audio chunk", session, exc)
+        except AmbientAborted as exc:
+            # A person spoke while the warm was decoding. The turn's own
+            # prefill warms the same prefix, so there is nothing to retry and
+            # nothing has failed.
+            result.update({"ran": False, "aborted": True, "reason": str(exc)})
+            log.info("context: the prefix warm for session %s was %s (%s)",
+                     session, AmbientAborted.REASON, exc)
         except Exception as exc:  # noqa: BLE001 - a tier that is down must not block readiness
             result["error"] = f"{type(exc).__name__}: {exc}"
             log.warning("context: prefix warm failed (%s); serving anyway", exc)
@@ -2166,14 +2246,192 @@ class Brain:
         (the pre-warm seal at start), and the mind's detached valve is the
         fallback for exactly that window, as `_on_speech` uses it.
         """
+        hold = self._speech_hold()
+        if hold is None:
+            return False
         try:
-            if self.scheduler is not None:
-                return bool(self.scheduler.speech_hold.held())
-            if self.mind is not None:
-                return bool(self.mind.held())
+            return bool(hold.held())
         except Exception:  # noqa: BLE001 - a valve that cannot be read holds nothing
             log.debug("history: the yield valve could not be read", exc_info=True)
         return False
+
+    def _speech_hold(self) -> Any:
+        """The valve itself, for the deferral that has to wait on it.
+
+        `_speech_held` asks it a question; the warm's deferral has to register
+        for its release, so it needs the object. The same lookup order and the
+        same reason: the scheduler's hold once the lifespan has built it, the
+        mind's detached one before that, `None` in a brain with neither.
+        """
+        try:
+            if self.scheduler is not None:
+                return self.scheduler.speech_hold
+            if self.mind is not None:
+                return getattr(self.mind, "_hold", None)
+        except Exception:  # noqa: BLE001 - a valve that cannot be read holds nothing
+            log.debug("history: the yield valve could not be read", exc_info=True)
+        return None
+
+    # ------------------- the deferred warm, task 18's 2026-09-07 ruling
+
+    def _defer_warm(self, session: str, *, seal_first: bool) -> bool:
+        """Hold this warm back until the last audio chunk. True if deferred.
+
+        The ruling: "the speech hold defers it until the last audio chunk is
+        out, and it is never issued while a reply's audio is streaming; it
+        still runs before the next turn is likely, and if a turn arrives first
+        the turn's own prefill does the work."
+
+        Three properties, and each is a line here:
+
+        * **Deferred, not skipped.** The pending record plus
+          `SpeechHold.on_release` is the difference between this and the
+          summariser's deferral, which waits for its own retry timer. The warm
+          is owed to the block the seal just added and nothing else will pay
+          it, so it is re-issued the moment the valve opens.
+        * **One per session, latest wins.** `_warm_pending` is a dict keyed by
+          session. A minute of talk seals the region after every turn; each
+          seal owes a warm on the same prefix, and the last one covers all of
+          them. The pile-up this prevents is the whole reason a deferral is
+          not just a task per seal.
+        * **A turn drops it.** The pending warm is registered with the gateway
+          (`ModelGateway.defer_ambient`), and `abort_ambient` -- which
+          `RunEngine.submit` already calls the moment a voice turn is admitted
+          -- drops it. That is the ruling's "if a turn arrives first the turn's
+          own prefill does the work": the person's own prompt prefills the
+          prefix the warm was going to prefill, so running it afterwards would
+          be pure contention for a cache that is already warm.
+
+        Registration is `if not on_release(...)` rather than a check-then-add:
+        the valve can open between asking `held()` and registering, and a
+        callback added after the release fires would wait for the *next* reply.
+        In that race the answer is "warm now", which is what returning False
+        does.
+        """
+        hold = self._speech_hold()
+        if hold is None:
+            return False
+        try:
+            if not hold.held():
+                return False
+        except Exception:  # noqa: BLE001 - a valve that cannot be read holds nothing
+            return False
+        pending = {"session": session, "seal_first": bool(seal_first)}
+        # `_warm_hold` is the valve the live waiter sits on. It matters at
+        # start: `_speech_hold` answers the mind's detached hold until
+        # `MindLoop.attach` adopts the scheduler's, and a waiter left on the
+        # old object would never fire. A changed valve is re-registered.
+        already = session in self._warm_pending and self._warm_hold is hold
+        self._warm_pending[session] = pending
+        self._warm_deferred += 1
+        with contextlib.suppress(RuntimeError):
+            self._warm_loop = asyncio.get_running_loop()
+        armed = False
+        try:
+            armed = bool(hold.on_release(self._on_warm_release))
+        except Exception:  # noqa: BLE001 - an old valve has no waiters
+            armed = False
+        if not armed and not already:
+            # The valve opened between the two questions (or this hold has no
+            # `on_release` at all -- a stub, an older tree). Nothing will wake
+            # the pending record, so do not pretend it is deferred.
+            self._warm_pending.pop(session, None)
+            self._warm_deferred -= 1
+            return False
+        self._warm_hold = hold
+        self._register_warm_drop(session)
+        log.info("context: the prefix warm for session %s waits for the last "
+                 "audio chunk", session)
+        return True
+
+    def _register_warm_drop(self, session: str) -> None:
+        """Tell the gateway what a voice turn should drop. Never raises."""
+        defer = getattr(self.gateway, "defer_ambient", None)
+        if not callable(defer):
+            return
+        with contextlib.suppress(Exception):
+            defer(f"warm:{session}",
+                  lambda reason="voice", s=session: self._drop_pending_warm(s, reason),
+                  tier="a", consumer="warm")
+
+    def _drop_pending_warm(self, session: str, reason: str = "") -> None:
+        """A voice turn arrived first. The turn's own prefill does the work."""
+        if self._warm_pending.pop(session, None) is None:
+            return
+        self._warm_dropped += 1
+        log.info("context: the deferred prefix warm for session %s was dropped "
+                 "(%s); the turn's own prefill warms the same prefix",
+                 session, reason or "voice")
+
+    def _on_warm_release(self, why: str = "") -> None:
+        """The last audio chunk went out. Hand the pending warms to the loop.
+
+        Called from inside `SpeechHold.release`, which is on the voice
+        gateway's path: nothing here awaits, allocates an engine call or
+        raises. `call_soon_threadsafe` because a release can also come from the
+        hold's own expiry, which is asked wherever `held()` is asked.
+        """
+        pending = list(self._warm_pending.values())
+        self._warm_pending.clear()
+        loop = self._warm_loop
+        if not pending or loop is None or self._stopped:
+            return
+        with contextlib.suppress(RuntimeError):
+            loop.call_soon_threadsafe(self._start_pending_warms, pending, why)
+
+    def _start_pending_warms(self, pending: list[dict[str, Any]], why: str = "") -> None:
+        """One task for the warms a release let go. On the loop, never nested."""
+        if self._stopped or not pending:
+            return
+        if self._warm_resume is not None and not self._warm_resume.done():
+            # A resume is already running; its own `warm_prefix` re-defers if
+            # the robot has started speaking again, so the work is not lost.
+            for spec in pending:
+                self._warm_pending.setdefault(str(spec.get("session") or ""), spec)
+            return
+        loop = self._warm_loop
+        if loop is None:
+            return
+        self._warm_resume = loop.create_task(
+            self._run_pending_warms(pending, why), name="prefix-warm-deferred")
+
+    async def _run_pending_warms(self, pending: list[dict[str, Any]],
+                                 why: str = "") -> None:
+        """Issue each deferred warm once, in order, after the hold released."""
+        for spec in pending:
+            if self._stopped:
+                return
+            session = str(spec.get("session") or self.config.session_id)
+            undefer = getattr(self.gateway, "undefer_ambient", None)
+            if callable(undefer):
+                with contextlib.suppress(Exception):
+                    undefer(f"warm:{session}")
+            self._warm_resumed += 1
+            log.info("context: the deferred prefix warm for session %s runs now "
+                     "(%s)", session, why or "the audio finished")
+            try:
+                await self.warm_prefix(session, seal_first=bool(spec.get("seal_first")),
+                                       resumed=True)
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001 - a warm never breaks the brain
+                log.debug("context: the deferred prefix warm failed", exc_info=True)
+
+    def warm_deferrals(self) -> dict[str, Any]:
+        """`/health.prefix_warm_deferrals`. Task 18's 2026-09-07 ruling.
+
+        The evidence from outside the process that the ruling did anything:
+        `deferred` counts warms the hold held back, `dropped` the ones a voice
+        turn took over, `resumed` the ones a release let go, and `pending` is
+        what is owed right now.
+        """
+        return {
+            "deferred": self._warm_deferred,
+            "dropped": self._warm_dropped,
+            "resumed": self._warm_resumed,
+            "pending": sorted(self._warm_pending),
+            "priority": WARM_PRIORITY,
+        }
 
     def _arm_summary_retry(self, session_id: str, wait: float) -> None:
         """Come back to a summary that could not be made now. Task 14 Part D.10.
@@ -2369,6 +2627,10 @@ class Brain:
         return {
             "status": "ok" if self.ready else "warming",
             "prefix_warm": self.warm,
+            # Task 18's 2026-09-07 ruling: the warm runs at the ambient
+            # priority and the speech hold defers it, so how often that
+            # happened is part of the warm's record.
+            "prefix_warm_deferrals": self.warm_deferrals(),
             "version": __version__,
             "session_id": self.store.current_session_id() if self.store else None,
             "store": str(self.store.path) if self.store else None,

@@ -56,7 +56,7 @@ from mind.common import (
 from mind import drives as drive_engine
 from mind import route as route_engine
 
-from ..gateway import JsonRequest
+from ..gateway import AmbientHeld, JsonRequest
 
 log = logging.getLogger("brain.mind_loop.residents")
 
@@ -309,6 +309,18 @@ async def extract_intents(
                     tags={"consumer": "mind.intent"},
                 )
             )
+        except AmbientHeld as exc:
+            # Task 18's 2026-09-07 ruling brought Tier B's priority-1 calls
+            # under the speech hold, so this call can now be refused by the
+            # gateway mid-spin: a reply started between the loop's own
+            # `held()` check at the fire and the request leaving. A held call
+            # is "not now", not "no": give the utterance back so the next spin
+            # extracts it, where a failure marks it seen and moves on.
+            item["seen"] = False
+            summary["called"] -= 1
+            summary["held"] = True
+            log.info("intent: extraction held (%s)", exc)
+            break
         except Exception as exc:  # noqa: BLE001 - a dead tier is not a lost tick
             log.info("intent: extraction failed (%s: %s)", type(exc).__name__, exc)
             break
