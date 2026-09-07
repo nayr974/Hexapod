@@ -41,16 +41,31 @@ def test_the_keys_default_to_empty():
 # --------------------------------------------------------------------- STT
 
 
-def test_stt_sends_the_key_both_ways():
-    """[Part A] the engine's own playground uses `?api_key=` on the websocket
-    and `Authorization: Bearer` on HTTP; the docs say the header is for `/v1`
-    routes and "WebSocket clients may use ?api_key=". Which one the upgrade
-    honours is not stated, so the client sends both — guessing wrong would fail
-    a cutover on the robot's live speech path."""
+def test_stt_sends_the_key_as_a_header_only():
+    """[task 22 Part D, measured] the header alone opens the upgrade.
+
+    This asserted BOTH forms until Part D. `docs/api.md` says only that
+    WebSocket clients *may* use `?api_key=`, and the engine's own playground
+    uses the query parameter, so until someone tested them apart the client sent
+    both rather than guess wrong on the robot's live speech path. Part D probed
+    the upgrade from both boxes and they agreed: header alone opens, query alone
+    opens, neither is 401. The query parameter is gone, and with it the key's
+    only route into an access log.
+    """
     engine = NemoSpeechWsEngine(url="ws://10.0.0.46:18801/v1/realtime", api_key=KEY)
     url, headers = engine.authorized()
-    assert url == f"ws://10.0.0.46:18801/v1/realtime?api_key={KEY}"
+    assert url == "ws://10.0.0.46:18801/v1/realtime", "the URL must be untouched"
     assert headers == {"Authorization": f"Bearer {KEY}"}
+
+
+def test_stt_never_puts_the_key_in_the_url():
+    """The point of the change: a key in a URL reaches an access log, a key in a
+    header does not."""
+    engine = NemoSpeechWsEngine(url="ws://h:1/v1/realtime?foo=1", api_key="s3cret")
+    url, headers = engine.authorized()
+    assert "s3cret" not in url
+    assert url == "ws://h:1/v1/realtime?foo=1", "an existing query string is left alone"
+    assert headers["Authorization"] == "Bearer s3cret"
 
 
 def test_stt_sends_nothing_without_a_key():
@@ -58,21 +73,6 @@ def test_stt_sends_nothing_without_a_key():
     url, headers = engine.authorized()
     assert url == "ws://127.0.0.1:18801/v1/realtime"
     assert headers == {}
-
-
-def test_stt_appends_to_an_existing_query_string():
-    engine = NemoSpeechWsEngine(url="ws://h:1/v1/realtime?foo=1", api_key=KEY)
-    url, _ = engine.authorized()
-    assert url == f"ws://h:1/v1/realtime?foo=1&api_key={KEY}"
-
-
-def test_stt_percent_encodes_the_key():
-    """A key with a URL-special character must not corrupt the query string.
-    `openssl rand -hex 32` produces none, but the client must not depend on the
-    generator's alphabet."""
-    engine = NemoSpeechWsEngine(url="ws://h:1/v1/realtime", api_key="a b&c=d")
-    url, _ = engine.authorized()
-    assert url == "ws://h:1/v1/realtime?api_key=a%20b%26c%3Dd"
 
 
 def test_stt_connects_with_the_key_and_a_stub_that_refuses_without_it():
@@ -89,8 +89,7 @@ def test_stt_connects_with_the_key_and_a_stub_that_refuses_without_it():
     async def fake_connect(url, **kw):
         headers = kw.get("additional_headers") or {}
         seen["url"], seen["headers"] = url, dict(headers)
-        bearer = headers.get("Authorization", "")
-        if f"api_key={KEY}" not in url and bearer != f"Bearer {KEY}":
+        if headers.get("Authorization") != f"Bearer {KEY}":
             raise RuntimeError("401 missing or invalid bearer token")
         return FakeWs()
 
@@ -103,8 +102,8 @@ def test_stt_connects_with_the_key_and_a_stub_that_refuses_without_it():
     try:
         engine = NemoSpeechWsEngine(url="ws://h:1/v1/realtime", api_key=KEY)
         asyncio.run(engine.open())
-        assert f"api_key={KEY}" in str(seen["url"])
         assert seen["headers"]["Authorization"] == f"Bearer {KEY}"
+        assert KEY not in str(seen["url"])
 
         keyless = NemoSpeechWsEngine(url="ws://h:1/v1/realtime")
         with pytest.raises(Exception, match="not reachable"):

@@ -65,14 +65,31 @@ Two of the three needed care to make "no key file" mean "no key" rather than
   `argc=2`, empty and unset both give `argc=0`. `box.env` defines it empty; the
   key file overrides it.
 
-### One caution on the STT key
+### The STT key is a header, and that is measured
 
-The brain sends it **both** as `Authorization: Bearer` and as `?api_key=` on the
-WebSocket URL, because the engine's own playground uses the query parameter on
-the socket and the docs do not say whether the upgrade honours the header. A
-query parameter would appear in an access log if anyone adds `--access-log` to
-the STT unit. It is not set today, and it should not be set while the key rides
-in the URL.
+The brain sends `Authorization: Bearer` and **nothing in the URL**. Task 22 Part
+D probed the upgrade four ways from this box and again across the LAN from
+`gx10-1`, agreeing: the header alone opens, the query parameter alone opens,
+neither is HTTP 401, a wrong key either way is 401.
+
+Before that was measured the client sent both, because `docs/api.md` says only
+that "WebSocket clients *may* use `?api_key=`" and the engine's own playground
+uses the query parameter — guessing wrong would have failed the cutover on the
+robot's live speech. The earlier caution here said the key would reach an access
+log if anyone added `--access-log` to the STT unit. **That caution is gone**: the
+key is no longer in the URL, so `--access-log` is now safe to add.
+
+### `/health` lags the WebSocket on this engine by about 0.7 s
+
+Also from Part D, and it cuts the other way from what you would assume. On the
+20:03:34.9Z restart the brain's session 2 opened at 20:03:46.296Z while
+`/health` did not return 200 until 20:03:47Z.
+
+So `/health` is a **conservative** readiness signal for STT: the engine is taking
+sessions before it says it is ready. A barrier that waits for `/health` is
+correct and simply waits a little longer than it must — which is the right
+direction for a barrier to be wrong in. Do not invert it: nothing here says a
+`/health` 200 can be treated as anything but ready.
 
 ### What is still not protected
 

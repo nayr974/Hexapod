@@ -262,32 +262,28 @@ class NemoSpeechWsEngine:
         return {"type": "session.update", "session": session}
 
     def authorized(self) -> tuple[str, dict[str, str]]:
-        """The URL and headers this session opens with (task 22 Part B).
+        """The URL and headers this session opens with. Header only.
 
-        BOTH forms of the key, and the reason is in Part A. NeMo-Speech.cpp's
-        help says `--api-key` means "Require Authorization: Bearer KEY", and its
-        `docs/api.md` says "send `Authorization: Bearer <key>` to `/v1` routes
-        (WebSocket clients may use `?api_key=<key>`)". Its own browser
-        playground uses the QUERY PARAMETER on the websocket and the HEADER on
-        HTTP -- a browser cannot set a header on a websocket, so the query
-        parameter is the form the server certainly accepts on the upgrade, and
-        whether the header is also honoured there is not stated anywhere.
+        MEASURED, not inferred. Task 22 Part D probed the upgrade four ways from
+        this box and again across the LAN from `gx10-1`, agreeing: the header
+        alone opens, the query parameter alone opens, neither is HTTP 401, and a
+        wrong key either way is 401. So `Authorization: Bearer` is enough.
 
-        Sending one and guessing wrong fails the cutover on the robot's live
-        speech path. Sending both cannot, costs one query parameter, and is
-        the same secret over the same connection either way.
+        This used to send BOTH. `docs/api.md` says only "WebSocket clients *may*
+        use `?api_key=<key>`" and the vendor's own playground uses the query
+        parameter on the socket, so before anyone had tested them apart, sending
+        one and guessing wrong would have failed the cutover on the robot's live
+        speech path. Both was right under uncertainty and wrong to keep once the
+        uncertainty was gone.
 
-        The caution, recorded in `deploy/gx10-2/README.md`: the query parameter
-        would reach an access log if anyone adds `--access-log` to the STT unit.
-        It is not set today.
+        Dropping the query parameter is not only tidiness: it kept the key out
+        of the URL, so the key can no longer reach an access log if anyone ever
+        adds `--access-log` to the STT unit. The URL is returned unchanged, and
+        the tuple shape stays so the caller does not care which form is used.
         """
         if not self.api_key:
             return self.url, {}
-        from urllib.parse import quote
-
-        joiner = "&" if "?" in self.url else "?"
-        url = f"{self.url}{joiner}api_key={quote(self.api_key, safe='')}"
-        return url, {"Authorization": f"Bearer {self.api_key}"}
+        return self.url, {"Authorization": f"Bearer {self.api_key}"}
 
     async def open(self) -> SttStream:
         import websockets
