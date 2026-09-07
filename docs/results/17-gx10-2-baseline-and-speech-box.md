@@ -473,16 +473,11 @@ without needing Ryan — it did not require a password on this box.
 
 #### Two failures before the first clean start. Both are results.
 
-**1. The shared units cannot bootstrap their own log directory.** All three carry
-
-```
-ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
-StandardOutput=append:%h/.local/state/hexapod/log/<unit>.log
-```
-
-and systemd applies `StandardOutput=` to the `ExecStartPre` process as well. On a
-box where `~/.local/state/hexapod/log` does not already exist, **the `mkdir` that
-would create it cannot itself start**:
+**1. The log directory had to exist first — a documented requirement this
+session failed to read.** All three units set `StandardOutput=append:` under
+`%h/.local/state/hexapod/log` and carry an `ExecStartPre` `mkdir` for it, and
+systemd opens the stdout file *before* running the first `ExecStartPre`, so on a
+box where that path does not exist the `mkdir` cannot start:
 
 ```
 (mkdir)[53692]: tier-b-vllm.service: Failed to set up standard output: No such file or directory
@@ -490,16 +485,25 @@ tier-b-vllm.service: Control process exited, code=exited, status=209/STDOUT
 ```
 
 With `Restart=on-failure` and `RestartSec=15s` this looped **60 times over
-15 minutes** before the unit was stopped. This is **not an overlay bug** — the
-`ExecStartPre`, the `StandardOutput=` and the restart policy are all inherited
-unchanged from the shared units, and the same deadlock is latent in
-`deploy/stt-nemo-speech.service`, `deploy/tts-qwen3-vc.service` and
-`deploy/tier-b-vllm.service` on any box where that directory is absent. It never
-surfaced on `gx10-1` because an earlier task had already created the path.
-Fixed here by creating the directory once, by hand; the units were left alone,
-since the `mkdir` line clearly intends to do this job and works once the path
-exists. **`gx10-1`'s worker and any future clean deploy should know this**: the
-units are not self-bootstrapping.
+15 minutes** before the unit was stopped.
+
+**None of this is new.** Task 07 measured the same `209/STDOUT` on `gx10-1`
+(`docs/results/07-phase2-box-kickoff.md`, and
+`bench/07/logs/partA/40-enable-and-logging.md`), and every one of
+`deploy/tier-a-vllm.service`, `deploy/tier-b-vllm.service`,
+`deploy/stt-nemo-speech.service` and `deploy/brain.service` states it in a
+header block — `THE DIRECTORY MUST ALREADY EXIST`, with the mechanism, the exact
+log lines, the note that the `mkdir` "is repair and documentation, not a guard",
+and the remedy: *"If `~/.local/state/hexapod/log` is ever deleted, run
+`mkdir -p ~/.local/state/hexapod/log` once before starting."*
+
+That is exactly what was needed here, and it was in the file being installed.
+**The failure was this session not reading the unit header before starting the
+unit**, and the 15 minutes of restart loop is the cost of that. Recorded as an
+operator error rather than a defect: the directory was created once by hand, as
+the units instruct, and the overlays were left unchanged. The planning session
+has since folded the `units-install` directory creation into task 19 Part A.3 so
+a clean box does not need the manual step at all.
 
 **2. An apostrophe in a single-quoted `ExecStartPre` — this one was ours.** When
 the TTS overlay's image-id guard was re-pointed at this box's image, its error

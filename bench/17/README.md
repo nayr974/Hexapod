@@ -39,9 +39,11 @@ Two notes on reproducing these:
 | `wait_health.sh` | task 09's health-wait instrument with the host as a parameter (these engines are on `10.0.0.46`, not loopback) |
 | `cold-start.txt` | the ordered cold start, both failed attempts and the clean one, with memory before/after |
 
-`cold-start.txt` keeps the two failures deliberately: the shared units' log-directory
-deadlock (`209/STDOUT`) and an apostrophe that broke a single-quoted `ExecStartPre`.
-Both are written up in the results; a failure is a result.
+`cold-start.txt` keeps the two failures deliberately, and both were this session's:
+starting the units without first creating `~/.local/state/hexapod/log`, which every
+unit header warns about and task 07 already measured (`209/STDOUT`), and an
+apostrophe that broke a single-quoted `ExecStartPre`. Both are written up in the
+results; a failure is a result.
 
 ## `bench/17/partC/` — task 17 Part C
 
