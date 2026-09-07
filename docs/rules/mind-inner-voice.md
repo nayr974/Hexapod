@@ -103,6 +103,22 @@ unrelated proactive/ritual/reworded delivery to this realization (the HIGH code-
 finding, closed)". Port note: carry the cadences as starting values; the writeback drain
 is a query over the store's runs once `source_proposal_run` is a column.
 
+**Rewrite rule, added 2026-09-07 (tasks 20, 21 and 23; not in the source).** The
+voiced gate answers "heard", not "delivered". For the delivering turn matched by
+`source_proposal_run`, `speech_outcome` decides: `spoken` and `cut` are voiced
+(some of a cut reply was heard); `cancelled` and `silent` are not; a `null`
+outcome defers the answer until the mark is written, and past
+`BRAIN_DRAIN_OUTCOME_HORIZON_S` (180 s from the delivering turn; the longest
+reply measured is 137 s of wall clock from turn row to `audio.end`, results 23
+Part B) a still-missing mark counts as **unheard** and is recorded as a defect
+(`state.mind.writeback.unheard_*`, `/health.mind.reflective.unheard`), never
+folded into `dropped`, so a broken recorder cannot look like a quiet robot. A
+proposal with no delivering turn at all keeps `VOICED_GIVEUP_S`. Reason: the
+old stack's `spoken` flag on the delivering turn confirmed retrospectively what
+was voiced and never that the audio reached the room (its own `SOUL.md` says
+so); the rewrite's recorder (task 20, fixed live in task 21) can, and a
+realization nobody heard must not become a memory of having said it.
+
 ## 2. The brief
 
 ### 2.1 Assembly and the reorder fence
