@@ -62,11 +62,6 @@ other worker's box; a brief names the box it is for.
   log line and `kill` that.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
-- When Ryan says he is about to use the robot, no live test against the
-  engines runs until he is done: harness turns, smoke tests and probes wait.
-  Builds and unit tests that touch no engine may continue. (Ruled
-  2026-09-07 after Ryan heard TTS cut-outs during a session that overlapped
-  live tests.)
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large
   raw artefacts stay on the box under `~/bench-archive/<task>/` with their
   sha256 and path recorded in the results; `bench/` keeps the derived

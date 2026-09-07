@@ -212,7 +212,9 @@ in short form.
   It is the measured single-box contention (0.64 underruns per 100 chunks
   on his 21 link turns), possibly worsened by live tests during his
   session; not to be troubleshot now, since a model switch and the
-  two-box layout are both pending. Quiet rule added to CLAUDE.md.
+  two-box layout are both pending. Ryan declined a quiet rule; tests and
+  his sessions may overlap, and the audit in task 18's results says what
+  overlapped what.
 - The second worker's session on gx10-2 ended after its first report; it
   needs a restart, a docker group and its own deploy key before task 17
   can proceed. gx10-1 reaches the LAN only over Wi-Fi now (74 ms from
