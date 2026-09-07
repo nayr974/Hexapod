@@ -48,7 +48,12 @@ from .common import (
 log = logging.getLogger("mind.loom")
 
 WRITER = "mind.loom"
-LEDGER_SOURCE = residents.LEDGER_SOURCE
+
+#: Migration 0008 gave each of the five reflective faculties its own
+#: `ledger.source`, spelled exactly as the faculty name. This module runs two
+#: of them off one `Spec` (loom here, reverie in `mind.reverie`), so the write
+#: sites take the source from `spec.name` and this constant is loom's own.
+LEDGER_SOURCE = "loom"
 
 #: `inner_voice.py:412-416,480-482,710-714` and `IV:480-482`: loom's row of
 #: the s10 table. The knob's *code* default is False (all five are, 2026-06-30);
@@ -222,7 +227,7 @@ def _record(store: StoreLike, now: float, spec: Spec, row: Mapping[str, Any]) ->
     out = {"faculty": spec.name, "ts": now, "at": iso(now), **row}
     append_ledger(
         store,
-        LEDGER_SOURCE,
+        spec.name,
         {"event": "reflective_pass", "family": spec.name, **out},
         writer=spec.writer,
     )
@@ -282,7 +287,7 @@ def nightly_for(store: StoreLike, day: date, spec: Spec) -> dict[str, Any]:
     write_state(store, f"mind.{spec.name}", state, writer=spec.writer)
     append_ledger(
         store,
-        LEDGER_SOURCE,
+        spec.name,
         {"event": "reflective_nightly", "family": spec.name, **row},
         writer=spec.writer,
     )

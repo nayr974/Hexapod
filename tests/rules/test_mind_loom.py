@@ -150,7 +150,7 @@ def test_an_empty_pass_is_recorded_not_dropped(store, name, reply, why):
     pass_ = loom.prepare(store, NOW)
     out = loom.apply(store, NOW, reply, pass_)
     assert out["why"] == why
-    row = store.query("ledger", where={"source": "appraiser"}, order="id desc", limit=1)[0]
+    row = store.query("ledger", where={"source": "loom"}, order="id desc", limit=1)[0]
     assert row["json"]["event"] == "reflective_pass"
     assert row["json"]["family"] == "loom"
 

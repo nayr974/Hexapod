@@ -61,17 +61,23 @@ WRITER = "mind.residents"
 
 # --------------------------------------------------------------- the ledger
 
-#: The mind's reflective faculties have no `ledger.source` of their own:
-#: `ledger.source` is CHECK-constrained (`brain/store/schema.sql:118-124`) to
-#: fifteen values and migration 0008 is task 18 Part B's. Until it widens, the
-#: rows go in under an existing source carrying a `family`, exactly as task 12
-#: Part C did for the memory tools ("they went in as `gateway` carrying
-#: `family: memory` in the payload", `0005_ledger_sources.sql:5-8`). The source
-#: chosen is `appraiser` -- the mind's own model-output ledger -- and NOT
-#: `memory`, because `brain/context/recall.py:136` reads `memory` and a
-#: forecast or a Beta tally must never be retrieved into a prompt as if it were
-#: something the robot was told. The needed values are listed in the results.
-LEDGER_SOURCE = "appraiser"
+#: The mind's reflective faculties now each have a `ledger.source` of their
+#: own. Migration 0008 (task 18 Part B) widened the CHECK on `ledger.source`
+#: (`brain/store/schema.sql`) from fifteen values to twenty-five, and six of
+#: the ten it added are this slice's: `predict`, `loom`, `reverie`, `replay`,
+#: `preoccupation`, `belief`. Each faculty module spells its own name in its
+#: `LEDGER_SOURCE`; the shared constant that used to stand here (`appraiser`,
+#: carrying a `family`, task 12 Part C's shape for the memory tools) is gone,
+#: because `source` is the column recall and the console filter read without a
+#: join. The `family` field stays in every payload.
+#:
+#: The residents themselves keep no source of their own: their two writers are
+#: the moment and the curiosity rows below, and those are `memory` by rule --
+#: the writeback "folds back as a moment with the faculty's source"
+#: (`docs/rules/mind-faculties.md:397`), the faculty naming the moment's inner
+#: `source` field, not the ledger column. Neither is a forecast or a Beta tally
+#: retrievable as if it were something the robot was told: none of the six new
+#: values is in `brain/context/recall.py`'s `LEDGER_SOURCES`.
 
 #: `route_effects.MEMORY_SOURCE` / `MEMORY_FAMILY`: the moment and curiosity
 #: rows keep the memory tool's own source and family, because they *are* that
@@ -792,7 +798,6 @@ __all__ = [
     "EPHEMERAL_CAP",
     "EPHEMERAL_HALFLIFE_S",
     "EPHEMERAL_PROMOTE_SPIKES",
-    "LEDGER_SOURCE",
     "MEMORY_FAMILY",
     "MEMORY_SOURCE",
     "PENDING_CAP",

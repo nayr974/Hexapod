@@ -348,7 +348,7 @@ def test_the_consumable_is_written_every_run_idle_or_not(store):
     not"."""
     predict.consumable(store, NOW)
     assert read_state(store, predict.STATE)["consumable"]["at"] == iso(NOW)
-    rows = store.query("ledger", where={"source": "appraiser"}, limit=10)
+    rows = store.query("ledger", where={"source": "predict"}, limit=10)
     assert [r["json"]["event"] for r in rows] == ["predict_consume"]
     assert rows[0]["json"]["family"] == "predict"
 
@@ -437,7 +437,7 @@ def test_a_tick_scores_forecasts_and_publishes(store):
     assert out["forecast"]["t1"] == NOW + 900.0
     assert out["consumable"]["consume"] is False
     events = [
-        r["json"]["event"] for r in store.query("ledger", where={"source": "appraiser"}, limit=10)
+        r["json"]["event"] for r in store.query("ledger", where={"source": "predict"}, limit=10)
     ]
     assert set(events) == {"predict_forecast", "predict_consume"}
 

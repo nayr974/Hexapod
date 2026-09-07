@@ -27,7 +27,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any
 
-from . import predict, residents
+from . import predict
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -44,7 +44,9 @@ log = logging.getLogger("mind.belief")
 
 WRITER = "mind.belief"
 STATE = "mind.belief"
-LEDGER_SOURCE = residents.LEDGER_SOURCE
+#: Migration 0008 gave this faculty its own `ledger.source`, spelled exactly
+#: as the faculty name; the `family` field stays in the payload.
+LEDGER_SOURCE = "belief"
 FAMILY = "belief"
 
 #: `inner_voice.py:434-438,509-510,920-924`: the refractory is one tally

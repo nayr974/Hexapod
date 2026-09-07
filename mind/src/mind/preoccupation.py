@@ -50,7 +50,9 @@ log = logging.getLogger("mind.preoccupation")
 
 WRITER = "mind.preoccupation"
 STATE = "mind.preoccupation"
-LEDGER_SOURCE = residents.LEDGER_SOURCE
+#: Migration 0008 gave this faculty its own `ledger.source`, spelled exactly
+#: as the faculty name; the `family` field stays in the payload.
+LEDGER_SOURCE = "preoccupation"
 FAMILY = "preoccupation"
 
 #: `inner_voice.py:430-433,497-506,897-900`. Code default False

@@ -62,7 +62,9 @@ log = logging.getLogger("mind.predict")
 
 WRITER = "mind.predict"
 STATE = "mind.predict"
-LEDGER_SOURCE = residents.LEDGER_SOURCE
+#: Migration 0008 gave this faculty its own `ledger.source`, spelled exactly
+#: as the faculty name; the `family` field stays in the payload.
+LEDGER_SOURCE = "predict"
 FAMILY = "predict"
 
 #: `predict.py:86-89,511-527`. `music_stop` was removed 2026-06-12 ("the

@@ -45,7 +45,9 @@ log = logging.getLogger("mind.replay")
 
 WRITER = "mind.replay"
 STATE = "mind.replay"
-LEDGER_SOURCE = residents.LEDGER_SOURCE
+#: Migration 0008 gave this faculty its own `ledger.source`, spelled exactly
+#: as the faculty name; the `family` field stays in the payload.
+LEDGER_SOURCE = "replay"
 FAMILY = "replay"
 
 #: `inner_voice.py:426-429,491-493,803-806`. Code default False

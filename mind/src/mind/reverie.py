@@ -54,6 +54,8 @@ SYSTEM = (
     "nothing opens, answer with an empty realization."
 )
 
+#: Migration 0008 gave reverie its own `ledger.source`; `mind.loom`'s shared
+#: write sites take it from `spec.name`, which is this Spec's name.
 REVERIE = Spec(
     name="reverie",
     prefix="reverie-",

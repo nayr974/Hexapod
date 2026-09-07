@@ -450,6 +450,108 @@ The target date is **not** a knob.
     unused imports, two long lines, one import block). Every file Part A owns
     passes `ruff check`.
 
+### Pre-night state
+
+Read off the code and the box at **2026-09-07 04:55 UTC (2026-09-06 21:55
+local)**, tree `fc2d6c4` (Parts A-E checkpointed) plus this pass's ledger-source
+switch in the working tree. Nothing was restarted to produce it; every line
+below is from the source, the shipped defaults, `/home/ryan/.config/hexapod/brain.env`
+and a read-only open of the live store.
+
+**What a restart at 07:20 UTC (00:20 local, Mon 7 Sep) schedules.**
+
+| fact | value | where it comes from |
+|---|---|---|
+| window job | `nightly_window`, cron `45 1 * * *`, `misfire: coalesce`, wall cap 10,800 + 600 s | `NightlyWindow.window_spec`, `mind.nightly.cron_at("01:45")` |
+| scheduler timezone | `America/Vancouver` | `scheduler/jobs.yaml:29` |
+| **next fire** | **01:45 local Mon 7 Sep = 08:45 UTC**, 85 minutes after the restart | cron, from 00:20 local |
+| **target date** | **2026-09-06** | `target_date_for(01:45 local 7 Sep)`: local hour < 4 → the previous calendar date; the service day that opened 04:00 on the 6th |
+| mid-window resume | **not armed** — 00:20 local is before the window's 01:45 begin, so `arm_resume` returns `None` and the cron owns the night | `arm_resume`, `now < begin` branch |
+| boot catch-up | not used: the brain comes up *before* the fire, so nothing is missed | `misfire: coalesce` |
+| `BRAIN_NIGHTLY_ONCE_AT` | **not needed** | see below |
+| pool | 2 in flight, gateway on, resume armed at attach | `NightlyConfig` defaults |
+
+The brief's "set the window to run once tonight" was written for a box that
+might not have a nightly cron. This one does: `BRAIN_NIGHTLY` defaults to `1`,
+the window job is a nightly cron line, and `/home/ryan/.config/hexapod/
+brain.env` carries **no `BRAIN_NIGHTLY*` key at all** (the whole night runs on
+the code defaults). So **the default schedule suffices and no knob is
+required**; `BRAIN_NIGHTLY_ONCE_AT` would add a *second* window job on top of
+the cron one, not replace it (`attach` registers both), so it should stay
+unset.
+
+**The target date is the 6th, not the 7th.** The window that fires 01:45 on the
+7th summarises the service day 04:00 Sun 6 Sep -> 04:00 Mon 7 Sep, which is the
+6th (A.3's rule, `becoming.py:62-77`'s "the day that just ENDED"). A window
+targeting 2026-09-07 is the *following* night, 01:45 on Tue 8 Sep. Stamps land
+as `nightly:<faculty>@2026-09-06`.
+
+**The registry on this box.** `uv run python -c "import mind.faculties as f;
+..."` against the working tree: **18 faculties, `skipped()` empty** — every one
+of the thirteen `ENGINE_MODULES` imported and registered.
+
+| order | faculty | timeout s | tier/pri | deps |
+|---|---|---|---|---|
+| 5 | `daily_digest` | 900 | a/2 | — |
+| 10 | `opinions` | 900 | a/2 | — |
+| 30 | `becoming` | 900 | a/2 | `opinions`, `daily_digest` |
+| 42 | `mood_integrate` | 900 | a/2 | `becoming` |
+| 50 | `people` | 900 | a/2 | `becoming` |
+| 52 | `rituals` | 900 | a/2 | `becoming`, `people` |
+| 54 | `intentions` | 900 | a/2 | `becoming` |
+| 56 | `episodic` | 900 | a/2 | `becoming`, `people`, `rituals` |
+| 58 | `concepts` | 900 | a/2 | `becoming`, `episodic` |
+| 60 | `self_intentions` | 900 | a/2 | `becoming`, `episodic` |
+| 80 | `predict` | 120 | b/1 | — |
+| 82 | `loom` | 60 | b/1 | — |
+| 84 | `reverie` | 60 | b/1 | — |
+| 86 | `replay` | 60 | b/1 | — |
+| 88 | `preoccupation` | 60 | b/1 | — |
+| 90 | `belief` | 60 | a/2 | — |
+| 94 | `briefing` | 120 | a/2 | `daily_digest` |
+| 96 | `music` | 60 | a/2 | `daily_digest` |
+
+`ORDER` also carries `things` (20), `lived` (40), `interests` (44), `goals`
+(46), `curiosity` (48) and `correspond` (70); no module registers those names
+in this slice, so they are numbers waiting for an engine, not missing
+faculties. With `BRAIN_NIGHTLY_TIMEOUTS` unset, every Part B faculty takes
+`becoming`'s 900 s default — the rules' per-faculty numbers (episodic 90,
+things 120) are *not* in force tonight.
+
+**What runs against placeholders or stubs.**
+
+| faculty | what it will hit | what it will write |
+|---|---|---|
+| `becoming`, and through it every digest reader | `prompts/SOUL.md` and `prompts/IDENTITY.md` still carry the placeholder marker: `persona_note()` returns `"persona placeholder: SOUL.md, IDENTITY.md are not Ryan's files"` | the digest's `persona` field says so, and `BECOMING.md` renders it |
+| `briefing` | `/home/ryan/.config/hexapod/integrations.env` **does not exist**, so no `BRIEFING_SOURCES` | `no news today`; the digest's News row is that line; `briefing_fetch` records `skipped, no sources configured` |
+| `music` | no `ROON_CORE`, and the now-playing reader is stubbed even with one (no transport slice) | `skipped, unreachable`; the digest's Music row stays empty |
+| the five reflective faculties | their nightly halves are deterministic (arm expiry and a count); their model passes belong to the loop jobs, not the window | one `reflective_nightly` row each, under their own new sources |
+
+Tier A, Tier B, STT and TTS units are `active`, so `BRAIN_NIGHTLY_GATEWAY=1`
+has a gateway to call.
+
+**The store must migrate first.** The live database is at `schema_version`
+**7** (`schema_migrations`: 7, `ledger_mind_sources`, 2026-09-06T21:41Z) and
+its `ledger` CHECK still holds fifteen values; migration 0008 applies on the
+next brain start, before any faculty writes. This matters more after this
+pass than before it: the five reflective faculties and `predict` now write
+`ledger.source` values (`predict`, `loom`, `reverie`, `replay`,
+`preoccupation`, `belief`) that **only exist after 0008**, so the restart that
+arms the night is also the restart that makes their rows insertable. The
+switch is per module (`LEDGER_SOURCE`, and `spec.name` at loom's two shared
+write sites, which is what gives reverie its own value); the `family` field is
+unchanged, the residents' own moment and curiosity rows stay `memory`, and
+`brain/context/recall.py`'s `LEDGER_SOURCES` is untouched — it reads
+`perception, integration, scheduler, memory`, so no forecast or Beta tally can
+be retrieved into a prompt as if the robot had been told it.
+
+Repo-wide `make lint` is clean and the full suite is **2585 passed, 1 xfailed**
+in 59.4 s (`bench/18/00-lint-test-full.txt`, 2026-09-07 04:42–04:44 UTC).
+
+**Not verified.** No window has run on this box, no faculty has made a real
+model call, and the brain still runs the pre-restart code — the first real
+window is Part F's, at 01:45 local on Mon 7 Sep for target date 2026-09-06.
+
 ---
 
 ## Part B: becoming, rituals, episodic, people, intentions
@@ -1129,6 +1231,14 @@ The moment and curiosity rows these faculties write keep `source: memory`,
 because they *are* that shape and recall is meant to find them. See "What the
 store still owes this part".
 
+> **Superseded 2026-09-07 04:55Z, before the night** (see "Pre-night state"
+> at the end of Part A): migration 0008 landed with the six values, and each
+> faculty now writes its own -- `predict`, `loom`, `reverie`, `replay`,
+> `preoccupation`, `belief` -- with the `family` field kept and the moment and
+> curiosity rows still `memory`. `mind.residents.LEDGER_SOURCE` is gone;
+> `loom`'s two shared write sites take the source from `spec.name`, which is
+> what gives reverie its own value. Recall's `LEDGER_SOURCES` is unchanged.
+
 **C3. The curiosity decay commit defaults on, where RRRobot gated it off.** In
 the daemon the commit ran "every 300 s when `INNER_VOICE_CURIOSITY_CREATE=1`
 (code default off)" -- so on the default branch salience never decayed on the
@@ -1208,6 +1318,8 @@ Messaged to Part B, which owns migration 0008, and to whoever next owns
    shared `faculty` if the CHECK is to stay short, since every row already
    carries a `family`. Until then they are `appraiser` + `family` (C2), and the
    switch is one constant, `mind.residents.LEDGER_SOURCE`.
+   **Done 2026-09-07**: 0008 added all six and the switch was thrown; the
+   constant is gone and each faculty module spells its own name.
 2. **`source_proposal_run` on the delivering assistant turn.** Either a column
    on `turns` (with `shape`, `was_silent`, `spoken` -- the meta stamp
    `engine.py:1453-1470` writes) or a `ledger` row per delivery outcome. It is

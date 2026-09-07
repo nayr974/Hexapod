@@ -190,7 +190,7 @@ def test_a_rare_cell_reads_rarely(store):
 def test_a_graduation_writes_a_ledger_row(store):
     fixture(store, alpha=40, beta=8, occ=100, tot=1000)
     belief.review(store, NOON)
-    rows = store.query("ledger", where={"source": "appraiser"}, limit=10)
+    rows = store.query("ledger", where={"source": "belief"}, limit=10)
     assert [r["json"]["event"] for r in rows] == ["belief_graduated"]
     assert rows[0]["json"]["family"] == "belief"
 
