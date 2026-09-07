@@ -1,0 +1,54 @@
+# stt stop measurement -- label=before hold_client=0
+# host gx10-1, 2026-09-07T15:16:12Z, systemd systemd 255 (255.4-1ubuntu8.17)
+
+## the installed unit text (this is what the stop will obey)
+
+$ systemctl --user show stt-nemo-speech -p FragmentPath -p ExecStop -p TimeoutStopUSec -p KillSignal -p KillMode -p Restart -p SuccessExitStatus -p ActiveState -p SubState -p Result
+Restart=on-failure
+TimeoutStopUSec=1min
+SuccessExitStatus=
+Result=timeout
+KillMode=control-group
+KillSignal=15
+ActiveState=failed
+SubState=failed
+FragmentPath=/home/ryan/.config/systemd/user/stt-nemo-speech.service
+
+## start
+start -> /health 200: 2.2 s (ready=yes)
+MainPID=3375003
+
+## stop
+STOP TOOK 0.12 s   (label=before, hold_client=0)
+
+## how it ended
+
+$ systemctl --user show stt-nemo-speech -p ActiveState -p SubState -p Result -p ExecMainCode -p ExecMainStatus -p ExecMainPID -p NRestarts -p ActiveEnterTimestamp -p InactiveEnterTimestamp
+Result=success
+NRestarts=0
+ExecMainPID=3375003
+ExecMainCode=1
+ExecMainStatus=0
+ActiveState=inactive
+SubState=dead
+ActiveEnterTimestamp=Mon 2026-09-07 15:16:12 UTC
+InactiveEnterTimestamp=Mon 2026-09-07 15:16:14 UTC
+
+$ journalctl --user -u stt-nemo-speech --since -3 min --no-pager -o short-iso
+2026-09-07T15:16:12+00:00 gx10-1 systemd[2143]: Starting stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod)...
+2026-09-07T15:16:12+00:00 gx10-1 systemd[2143]: Started stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod).
+2026-09-07T15:16:14+00:00 gx10-1 systemd[2143]: Stopping stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod)...
+2026-09-07T15:16:14+00:00 gx10-1 systemd[2143]: Stopped stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod).
+
+$ bash -c ss -ltn | grep 18801 || echo 'port 18801 free'
+port 18801 free
+
+$ bash -c grep -E 'MemFree|Cached:' /proc/meminfo
+MemFree:        11867088 kB
+Cached:         12358732 kB
+SwapCached:        89120 kB
+
+one line for the results table:
+| before | no client | 0.12 s | success | 1 / 0 |
+
+written to /home/ryan/Repos/Hexapod/bench/21/partD/before-stop.txt

@@ -1,0 +1,26 @@
+# D.1 STT stop with a client held (the hang case), installed unit = ExecStop -INT / TimeoutStopSec=10  2026-09-07T15:16:42Z
+local tier-b + tts up 15:19:07Z
+2026-09-07T15:19:20+00:00 gx10-1 systemd[2143]: stt-nemo-speech.service: Killing process 3376517 (nemo-speech) with signal SIGKILL.
+2026-09-07T15:19:20+00:00 gx10-1 systemd[2143]: stt-nemo-speech.service: Main process exited, code=killed, status=9/KILL
+2026-09-07T15:19:20+00:00 gx10-1 systemd[2143]: stt-nemo-speech.service: Failed with result 'timeout'.
+2026-09-07T15:19:20+00:00 gx10-1 systemd[2143]: Stopped stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod).
+
+$ bash -c ss -ltn | grep 18801 || echo 'port 18801 free'
+port 18801 free
+
+$ bash -c grep -E 'MemFree|Cached:' /proc/meminfo
+MemFree:        11838180 kB
+Cached:         12349940 kB
+SwapCached:        89120 kB
+
+## the unit is failed (a stop that ends in systemd's SIGKILL is Result=timeout);
+## resetting that state so the box is left as it was found
+
+$ systemctl --user reset-failed stt-nemo-speech
+
+one line for the results table:
+| after | client held | 10.17 s | success | 2 / 9 |
+
+written to /home/ryan/Repos/Hexapod/bench/21/partD/after-client-stop.txt
+active inactive inactive inactive active 
+MemFree:        47442616 kB

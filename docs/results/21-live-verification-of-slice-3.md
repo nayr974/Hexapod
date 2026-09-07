@@ -736,6 +736,26 @@ passed** (4.1 s), `tests/contract/test_console_spa.py` → **17 passed**,
 session that owns the brain runs it) and is not claimed here. Nothing under
 `bench/21/` is over 5 MB (the two files are a script and 7 lines of output).
 
+#### D.1 measured (orchestrator, 2026-09-07T15:13–15:20Z; bench/21/partD/10-*, 11-*)
+
+Local Tier B and TTS were started only so the STT unit's own barrier would
+clear; the brain stayed on the remote arm throughout.
+
+| unit text | client | stop wall | Result | ExecMainCode / Status |
+|---|---|---|---|---|
+| task 19's (no ExecStop, TimeoutStopSec=60), no client | none | 0.12 s | success | 1 / 0 |
+| this task's (ExecStop -INT, TimeoutStopSec=10), no client | none | 0.16 s | success | 1 / 0 |
+| task 19's, the gateway's WebSocket attached (task 19 Part A, 10:32:54–10:33:54Z) | held | 60.0 s | timeout | 2 / 9 (SIGKILL) |
+| this task's, a client held by the script | held | **10.17 s** | timeout | 2 / 9 (SIGKILL) |
+
+So the engine exits at once with no client and never exits while a client
+is attached, SIGINT or SIGTERM alike (the two share one handler); the
+bounded timeout is what the unit can do, and it takes the arm switch's
+stop from 60 s to 10 s. The unit still ends `failed` (Result=timeout) in
+that case; `SuccessExitStatus=SIGKILL` was deliberately not added (it would
+also bless an OOM kill). The real fix is in the engine: a stop that closes
+its open sessions.
+
 ## Acceptance
 
 *(Part C: the window table with sized deadlines, the corpus marks, the

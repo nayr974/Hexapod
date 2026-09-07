@@ -1,0 +1,68 @@
+# stt stop measurement -- label=after hold_client=1
+# host gx10-1, 2026-09-07T15:19:07Z, systemd systemd 255 (255.4-1ubuntu8.17)
+
+## the installed unit text (this is what the stop will obey)
+
+$ systemctl --user show stt-nemo-speech -p FragmentPath -p ExecStop -p TimeoutStopUSec -p KillSignal -p KillMode -p Restart -p SuccessExitStatus -p ActiveState -p SubState -p Result
+Restart=on-failure
+TimeoutStopUSec=10s
+SuccessExitStatus=
+Result=success
+ExecStop={ path=/bin/kill ; argv[]=/bin/kill -INT $MAINPID ; ignore_errors=yes ; start_time=[Mon 2026-09-07 15:16:17 UTC] ; stop_time=[Mon 2026-09-07 15:16:17 UTC] ; pid=3375193 ; code=exited ; status=0 }
+KillMode=control-group
+KillSignal=15
+ActiveState=inactive
+SubState=dead
+FragmentPath=/home/ryan/.config/systemd/user/stt-nemo-speech.service
+
+## start
+start -> /health 200: 2.2 s (ready=yes)
+MainPID=3376517
+
+## holding a client socket open
+handshake: HTTP/1.1 101 Switching Protocols
+socket is open and stays open across the stop
+
+## stop
+STOP TOOK 10.17 s   (label=after, hold_client=1)
+
+## how it ended
+
+$ systemctl --user show stt-nemo-speech -p ActiveState -p SubState -p Result -p ExecMainCode -p ExecMainStatus -p ExecMainPID -p NRestarts -p ActiveEnterTimestamp -p InactiveEnterTimestamp
+Result=timeout
+NRestarts=0
+ExecMainPID=3376517
+ExecMainCode=2
+ExecMainStatus=9
+ActiveState=failed
+SubState=failed
+ActiveEnterTimestamp=Mon 2026-09-07 15:19:08 UTC
+InactiveEnterTimestamp=Mon 2026-09-07 15:19:20 UTC
+
+$ journalctl --user -u stt-nemo-speech --since -3 min --no-pager -o short-iso
+2026-09-07T15:19:07+00:00 gx10-1 systemd[2143]: Starting stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod)...
+2026-09-07T15:19:08+00:00 gx10-1 systemd[2143]: Started stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod).
+2026-09-07T15:19:10+00:00 gx10-1 systemd[2143]: Stopping stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod)...
+2026-09-07T15:19:20+00:00 gx10-1 systemd[2143]: stt-nemo-speech.service: State 'stop-sigterm' timed out. Killing.
+2026-09-07T15:19:20+00:00 gx10-1 systemd[2143]: stt-nemo-speech.service: Killing process 3376517 (nemo-speech) with signal SIGKILL.
+2026-09-07T15:19:20+00:00 gx10-1 systemd[2143]: stt-nemo-speech.service: Main process exited, code=killed, status=9/KILL
+2026-09-07T15:19:20+00:00 gx10-1 systemd[2143]: stt-nemo-speech.service: Failed with result 'timeout'.
+2026-09-07T15:19:20+00:00 gx10-1 systemd[2143]: Stopped stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod).
+
+$ bash -c ss -ltn | grep 18801 || echo 'port 18801 free'
+port 18801 free
+
+$ bash -c grep -E 'MemFree|Cached:' /proc/meminfo
+MemFree:        11838180 kB
+Cached:         12349940 kB
+SwapCached:        89120 kB
+
+## the unit is failed (a stop that ends in systemd's SIGKILL is Result=timeout);
+## resetting that state so the box is left as it was found
+
+$ systemctl --user reset-failed stt-nemo-speech
+
+one line for the results table:
+| after | client held | 10.17 s | success | 2 / 9 |
+
+written to /home/ryan/Repos/Hexapod/bench/21/partD/after-client-stop.txt

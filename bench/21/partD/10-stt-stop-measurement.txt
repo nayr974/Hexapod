@@ -1,0 +1,71 @@
+# D.1 STT stop measurement, brain stays on the remote arm; local tier-b + tts started only for the STT unit's barrier  2026-09-07T15:13:47Z
+MemFree:        47369628 kB
+$ systemctl --user start tier-b-vllm.service; then tts-qwen3-vc.service
+tier-b health after 22x5s 15:15:32Z
+tts health after 9x5s 15:16:12Z
+MemFree:         7413184 kB
+
+== BEFORE (installed unit = task 19 text)
+ExecMainCode=1
+ExecMainStatus=0
+ActiveState=inactive
+SubState=dead
+ActiveEnterTimestamp=Mon 2026-09-07 15:16:12 UTC
+InactiveEnterTimestamp=Mon 2026-09-07 15:16:14 UTC
+
+$ journalctl --user -u stt-nemo-speech --since -3 min --no-pager -o short-iso
+2026-09-07T15:16:12+00:00 gx10-1 systemd[2143]: Starting stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod)...
+2026-09-07T15:16:12+00:00 gx10-1 systemd[2143]: Started stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod).
+2026-09-07T15:16:14+00:00 gx10-1 systemd[2143]: Stopping stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod)...
+2026-09-07T15:16:14+00:00 gx10-1 systemd[2143]: Stopped stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod).
+
+$ bash -c ss -ltn | grep 18801 || echo 'port 18801 free'
+port 18801 free
+
+$ bash -c grep -E 'MemFree|Cached:' /proc/meminfo
+MemFree:        11867088 kB
+Cached:         12358732 kB
+SwapCached:        89120 kB
+
+one line for the results table:
+| before | no client | 0.12 s | success | 1 / 0 |
+
+written to /home/ryan/Repos/Hexapod/bench/21/partD/before-stop.txt
+
+$ make units-install 15:16:15Z
+systemctl --user daemon-reload
+Units copied to /home/ryan/.config/systemd/user; their WorkingDirectory/Exec paths say /home/ryan/Repos/Hexapod. Nothing was enabled or started.
+TimeoutStopUSec=10s
+ExecStop={ path=/bin/kill ; argv[]=/bin/kill -INT $MAINPID ; ignore_errors=yes ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+
+== AFTER (ExecStop -INT, TimeoutStopSec=10)
+ActiveEnterTimestamp=Mon 2026-09-07 15:16:15 UTC
+InactiveEnterTimestamp=Mon 2026-09-07 15:16:17 UTC
+
+$ journalctl --user -u stt-nemo-speech --since -3 min --no-pager -o short-iso
+2026-09-07T15:16:12+00:00 gx10-1 systemd[2143]: Starting stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod)...
+2026-09-07T15:16:12+00:00 gx10-1 systemd[2143]: Started stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod).
+2026-09-07T15:16:14+00:00 gx10-1 systemd[2143]: Stopping stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod)...
+2026-09-07T15:16:14+00:00 gx10-1 systemd[2143]: Stopped stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod).
+2026-09-07T15:16:15+00:00 gx10-1 systemd[2143]: Starting stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod)...
+2026-09-07T15:16:15+00:00 gx10-1 systemd[2143]: Started stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod).
+2026-09-07T15:16:17+00:00 gx10-1 systemd[2143]: Stopping stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod)...
+2026-09-07T15:16:17+00:00 gx10-1 systemd[2143]: Stopped stt-nemo-speech.service - STT: NeMo-Speech.cpp streaming EN ASR on :18801 (Hexapod).
+
+$ bash -c ss -ltn | grep 18801 || echo 'port 18801 free'
+port 18801 free
+
+$ bash -c grep -E 'MemFree|Cached:' /proc/meminfo
+MemFree:        11877600 kB
+Cached:         12359220 kB
+SwapCached:        89120 kB
+
+one line for the results table:
+| after | no client | 0.16 s | success | 1 / 0 |
+
+written to /home/ryan/Repos/Hexapod/bench/21/partD/after-stop.txt
+
+$ stop the local tts and tier-b again (brain on the remote arm) 15:16:17Z
+active inactive inactive inactive active 
+MemFree:        47377020 kB
+brain ok
