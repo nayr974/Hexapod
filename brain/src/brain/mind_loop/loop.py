@@ -613,7 +613,11 @@ class MindLoop:
                 "age_s": (
                     round(now - as_float(appraisal.get("ts")), 1) if appraisal.get("ts") else None
                 ),
+                # D-D2: `tier` is the model tier the call ran on, `route` is
+                # the verdict (`hold`, `note`, `feel`, `act`). Before task 14
+                # Part D.10 this key carried the verdict under the tier's name.
                 "tier": appraisal.get("tier"),
+                "route": appraisal.get("route"),
                 "why": appraisal.get("why"),
                 "salience": (appraisal.get("appraisal") or {}).get("salience"),
                 "drive": (appraisal.get("appraisal") or {}).get("drive"),

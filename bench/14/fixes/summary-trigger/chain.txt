@@ -1,0 +1,16 @@
+$ /home/ryan/Repos/Hexapod/.venv/bin/python3 /home/ryan/Repos/Hexapod/bench/10/turn_chain.py bench/14/fixes/summary-trigger/store-snapshot.sqlite --runs bench/14/fixes/summary-trigger/run_ids.txt
+           end of speech      anchor             run     role      reason   chars   eos>final   final>send   send>delta   eos>tts req   eos>audio     audio    pcm s
+------------------------  ----------  --------------  -------  ----------  ------  ----------  -----------  -----------  ------------  ----------  --------  -------
+2026-09-07T00:11:52.732Z  speech_end   r54698fe0a8a5    drive   audio_end      64       0.365        0.000        1.616             -           -         -     0.00
+2026-09-07T00:11:54.774Z      attach   r54698fe0a8a5   driven   audio_end       0           -            -            -         0.348       1.250     9.120     6.64
+2026-09-07T00:12:16.341Z  speech_end   rc3b20958bb4a    drive   audio_end      47       0.393        0.000        0.415             -           -         -     0.00
+2026-09-07T00:12:17.214Z      attach   rc3b20958bb4a   driven   audio_end       0           -            -            -         1.557       2.465    13.217    10.24
+
+4 turn(s). Times in seconds; '-' is a mark the turn never reached.
+anchor(s): attach, speech_end
+
+span                           n       p50       p95       min       max
+eos -> final                   2     0.393     0.393     0.365     0.393
+eos -> first TTS request       2     1.557     1.557     0.348     1.557
+eos -> first audio sent        2     2.465     2.465     1.250     2.465
+first audio -> last audio      2    13.217    13.217     9.120    13.217

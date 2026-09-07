@@ -521,7 +521,19 @@ def record_appraisal(
 
     The ledger row is the thought (one per appraisal, `source = "appraiser"`);
     the `state` row is the status the console reads, overwritten each tick.
+
+    **`tier` is the model tier and `route` is the verdict** (defect D-D2,
+    `docs/results/14-mind-slice-1.md` D.9.6). The `tier` argument is the
+    routing decision -- `hold`, `note`, `feel` or `act` -- and it was written
+    into a key called `tier` in both rows. In the `ledger` row the mistake was
+    invisible, because `**telemetry` follows it and telemetry's own `tier`
+    (`a`, the tier the appraiser called) overwrote it; in the `state` row
+    telemetry is nested, so nothing overwrote it and
+    `/health.mind.last_appraisal.tier` reported `"hold"`, which is not a tier.
+    Both rows now carry both names, from the same two sources, and neither
+    depends on the order the dict is built in.
     """
+    model_tier = telemetry.get("tier")
     payload = appraisal.as_dict() if appraisal is not None else None
     append_ledger(
         store,
@@ -532,9 +544,10 @@ def record_appraisal(
             "at": iso(now),
             "present": present,
             "appraisal": payload,
-            "tier": tier,
+            "route": tier,
             "why": why,
             **{k: v for k, v in telemetry.items() if k != "reply"},
+            "tier": model_tier,
         },
         writer=WRITER,
     )
@@ -547,7 +560,8 @@ def record_appraisal(
             "brief_key_len": len(brief_key),
             "present": present,
             "appraisal": payload,
-            "tier": tier,
+            "tier": model_tier,
+            "route": tier,
             "why": why,
             "telemetry": {k: v for k, v in telemetry.items() if k != "reply"},
         },

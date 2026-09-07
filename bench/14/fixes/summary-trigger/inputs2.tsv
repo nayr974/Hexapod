@@ -1,0 +1,5 @@
+# task 10 Parts C.3 and D: the ten inputs, seed=20260906, 2.0-6.0s, from bench/04/corpus/manifest.tsv.
+# Written once and read back thereafter so both decode modes see the same ten WAVs.
+order	id	path	duration_s	reference	sha256
+5	1580-141083-0008	/home/ryan/corpora/librispeech/wav/1580-141083-0008.wav	4.305	THE PROOF WAS IN THREE LONG SLIPS I HAD LEFT THEM ALL TOGETHER	1ce77b59d43100337a67552398629b187c82ae7425992a0443ecf7e6675c06cb
+6	121-127105-0032	/home/ryan/corpora/librispeech/wav/121-127105-0032.wav	3.17	YES BUT THAT'S JUST THE BEAUTY OF HER PASSION	2fa7ceddfa8b5d1a409aea587df3521c47eb2b64a57c8fc0ba26714962a8e2f0

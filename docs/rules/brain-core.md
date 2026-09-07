@@ -296,10 +296,37 @@ is a count of *turns* (one terminal turn is one seal is one block).
   the call ran. Section 11's "no model calls **in the turn path**" holds: no
   turn waits for it, a turn that arrives while it runs is served the full
   verbatim region, and a call that fails leaves the region untouched and is
-  retried at the next terminal turn. One `ledger` row per call, success or
+  retried after a backoff (rule 5 below). One `ledger` row per call, success or
   failure. Measured: 16 turns in, 934-1,017 prompt / 241-273 completion tokens,
   1,103-1,242 chars out, 26-29 s — and the one turn that straddles it pays
   1.5 s against drop-oldest's 8.2 s.
+
+**Six rules the summary call was given after it failed 34 times out of 34 on
+the robot** (task 14 Part D.10, defect D-D1 in `docs/results/14-mind-slice-1.md`
+D.9.6; the probe numbers above are a 16-turn region, the robot's was 462 turns
+and 16,590 prompt tokens under the same 30 s deadline):
+
+1. **The deadline is sized from the call**, not a constant:
+   `BRAIN_HISTORY_SUMMARY_DEADLINE_S` is a floor, plus an allowance per input
+   token (0.6 ms, prefill) and per output token (0.13 s, decode — the term that
+   dominates, at the 9.5–10.3 tok/s every completed summary has measured).
+2. **The output is capped** at `BRAIN_HISTORY_SUMMARY_MAX_TOKENS` = 256
+   (~25 s of decode), and thinking is **off**: a thinking summary spends the
+   whole budget reasoning and returns nothing to install.
+3. **One summary folds in the OLDEST HALF of the region**
+   (`BRAIN_HISTORY_SUMMARY_FRACTION`), cut on a run boundary. The newest half
+   stays verbatim, the prompt stays bounded however long the day is, and an
+   existing summary rides at the front of the next call's text rather than
+   being dropped. The count restarts at the summary block plus what the kept
+   turns measure.
+4. **At most one call in flight in the process**, not one per region.
+5. **A failed call backs off** 60 s → 10 min (the integrations' shape), instead
+   of being re-made at the next terminal turn; a summary that lands clears it.
+   A call the yield rule refused is *deferred*, not failed: no backoff.
+6. **The summary is persisted** to `state.history.summary.<session>` (shape in
+   `docs/contracts/store.md`) and adopted at the next start, so a restart
+   neither loses it nor pays for it twice, and the turns it covers are not
+   replayed at all.
 
 **The first seal of a process honours the ceiling** (task 14 Part E.4.1, fixed
 in E.2). `seal` computed `want = sealed_blocks + 1`, which is 1 on a first seal
@@ -383,6 +410,40 @@ Per-job policy as declared (`jobs.yaml`, line of each `name:`):
 | qmd-embed | 191 | `35 4 * * *` | skip | |
 | session-reset | 197 | `0 4 * * *` | skip | |
 | log-trim | 204 | `45 4 * * 0` | coalesce | |
+
+### The yield rule in its final form (task 14 Part D, revised by D.10, 2026-09-07)
+
+`REWRITE-PLAN.md` 6.1 says "the scheduler holds the appraiser, gist and
+enrichment from the first streamed token until the last audio chunk is out,
+then resumes them. The floor classifier is exempt, since it runs on Tier B at
+2 % duty." Task 14 Part D built that as a gate on `Scheduler.run_job`
+(`brain/scheduler/hold.py`, `SpeechHold`) and measured it working: 0 of 8
+appraiser calls ran under audio with the rule on, against 12 of 15 with it off,
+and 66 ambient fires refused (D.9.4).
+
+**D.9 then measured what a job-shaped rule cannot reach.** The history
+summariser is fired by a store view hook, not by a job, so the hold did not
+apply to it: 34 Tier A calls at priority 1, all 34 under audio going out, all
+34 `DeadlineExceeded` (D.9.6, defect D-D1). The rule as stated names three
+consumers; the rule as it must be enforced is about **what a call is**, not
+about who fires it.
+
+The final form, and what is built (task 14 Part D.10):
+
+| | |
+|---|---|
+| what yields | **every Tier A request at `priority >= 1`**, whoever issues it: the appraiser and `mind_residents:intents` (scheduler jobs), the history summariser (a store view hook), the scene gist and enrichment when perception exists, and the nightly jobs at priority 2. |
+| what does not | the turn path, which is `priority = 0` by construction (`RunEngine`, `deep_think`, the camera tool, recall, the prefix warm); and **everything on Tier B**, which is where the floor classifier's `priority = 1` gate call runs. |
+| where it is enforced | two places, one of them structural. `Scheduler.run_job` still refuses a held ambient job before the handler runs (so a held fire costs nothing and is counted in `hold.held_by`). `ModelGateway._check_ambient_hold` refuses a held Tier A ambient **call** before anything is sent, from the hold the brain installs on the gateway at `Brain._lifespan`. The second is the one that cannot be forgotten: a consumer written next week is held without registering anywhere. |
+| when it is checked | at the fire and at the call, never mid-call. A request already streaming when speech starts finishes: "a hold that is never cleared is worse than a hold that is never taken" (`hold.py`), and D.9.5 measured that leak at two Tier B calls per arm and zero Tier A. |
+| what a refused call does | nothing is sent, no engine slot is spent, no `model_gateway` ledger row is written, and `hold.held_by["gateway:<consumer>"]` counts it. The caller treats it as "not now": the appraiser skips the tick, the summariser defers to its next terminal turn without counting a failure or advancing its backoff. |
+| the signals | unchanged: `hold()` on the first streamed token or the first audio chunk, `release()` on the last, `HOLD_MAX_S` = 300 s as the leak backstop (`brain/gateway_voice/driven.py`). |
+| the knob | `BRAIN_MIND_YIELD`. Off, the valve is a no-op everywhere, including at the gateway -- which is what Part D's `appraiser-on` arm is. |
+
+Tests: `tests/rules/test_yield.py` section 5b (a priority-1 Tier A call is held
+whoever issues it; the floor classifier's Tier B call is not; the turn path is
+not; a gateway with no valve is unchanged) and `tests/rules/test_history.py`
+(the summariser yields, and defers rather than failing).
 
 ## 11. History compaction and recall deadline
 

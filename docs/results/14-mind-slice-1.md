@@ -1981,6 +1981,417 @@ the reply — not the exact 1.6 s.
   call is absent from all three arms by design; the arms speak to the solo-bypass
   topology and no other.
 
+### D.10 Fixes D-D1 and D-D2, and the two re-check arms
+
+D.9's two defects, fixed and re-measured on 2026-09-07 **00:05–00:22 UTC** by
+this pass. Raw: `bench/14/fixes/`, `bench/14/partD/runs/appraiser-off-recheck/`,
+`bench/14/partD/runs/appraiser-yield-recheck/`.
+
+**The answer in one paragraph.** D-D1 was never a starvation problem: the
+summary call's wall time is **decode**, and 384 output tokens at the
+**9.5–10.5 tok/s** every completed summary on this box has measured is 37–40 s,
+which no 30 s deadline can cover — and the region it summarised had grown to
+**16,590 prompt tokens**, another ~8 s of cold prefill on top. The call now
+sizes its own deadline from its own input and output (a floor plus two measured
+per-token allowances), caps the output at 256 tokens with thinking off, folds
+in **the oldest half** of the region rather than all of it, runs one at a time
+per process, backs a failure off 60 s → 10 min instead of retrying at the next
+turn, is **persisted** so a restart adopts it, and **yields to speech** — which
+is now a property of every Tier A call at priority 1 or worse, enforced at the
+gateway rather than at the job, because the summariser is not a job. On the
+robot it went from 34 failures in 34 attempts to **three completions in three
+attempts** (23.8 s / 19.6 s / 20.2 s of 65.6 / 63.7 / 63.7 s deadlines) and the
+region collapsed 8 blocks → 3 with `dropped: 0`. D-D2 is one line: the `state`
+row now carries `tier` (the tier the call ran on) and `route` (the verdict), and
+`/health.mind.last_appraisal.tier` reads **`a`** where it read `hold`.
+
+#### D.10.1 Where, when, and on what
+
+| | |
+|---|---|
+| box | `gx10-1`, 2026-09-07 **00:05–00:22 UTC** |
+| HEAD | `9715968` "Task 15 Part D step 0: brain rebound to loopback and Wi-Fi, robot on 10.0.0.44", with this pass's working tree on top (`bench/14/fixes/00-versions.txt` has `git status`) |
+| kernel / OS | `Linux 6.17.0-1032-nvidia aarch64`, Ubuntu 24.04.4 LTS |
+| GPU / driver | NVIDIA GB10, `580.173.02` |
+| uv / python | `uv 0.12.9`, Python 3.12.14 — never the system python |
+| Tier A / B / TTS / STT | `tier-a-vllm`, `tier-b-vllm`, `tts-qwen3-vc`, `stt-nemo-speech` — **none restarted, none touched** |
+| the Pi | `10.0.0.43`, session `reachy`, spoke every reply of both re-check arms |
+| **the network** | **`10.0.0.42` was removed between D.9 and this pass.** The brain is bound `127.0.0.1,10.0.0.44` and the robot reaches it over **Wi-Fi** (`REACHYD_URL` / `CORTEX_WS_URL` on `ws://10.0.0.44`, sockets up 23:57:35Z and 23:57:57Z, `bench/15/step0/`). Tasks 07 and 09 measured 88 ms from the robot on the Wi-Fi path against 3 ms wired, so **every number in D.10.6 carries a link change D.9's numbers do not**, in the same direction for both arms. |
+
+**Three restarts, `brain.service` only**, each behind
+`uv run python -c "import brain.app"` (`bench/14/fixes/01-import-check.txt`):
+
+| # | at (UTC) | MainPID | knobs | schema | `/health` ok | why |
+|---|---|---|---|---|---|---|
+| 1 | 00:05:21Z | 1433264 | `LOOP=0 YIELD=1` | 7 | 2 s | the fix, on the control arm's knobs |
+| 2 | 00:09:59Z | 1435702 | `LOOP=0 YIELD=1` | 7 | 4 s | the summary self-retry (D.10.4, item 7) |
+| 3 | 00:18:17Z | 1449528 | `LOOP=1 YIELD=1` | 7 | 2 s | the yield re-check arm, and the state Part F inherits |
+
+`NRestarts=0` throughout. The env file was touched on its two anchor lines only
+(`BRAIN_MIND_LOOP`, `BRAIN_MIND_YIELD`), by `set_mind_knobs_and_restart.sh`, and
+is `600 ryan` after as before.
+
+**One restart in this window was not this pass's**: another session restarted
+the brain at **23:56:07Z** (MainPID 1429060) while re-binding it to the new
+address, and the tree it loaded was this pass's, mid-edit. That start therefore
+ran an intermediate form of the fix and produced the **first live completion**
+of the summary call in the robot's history (D.10.5). It is recorded as what it
+is — an uncontrolled load of a half-finished tree — and every number this pass
+claims for the fix is from restart 1 or later.
+
+#### D.10.2 D-D1 diagnosed: it is the decode, and the deadline never covered it
+
+The evidence is one row. Of the **40** `history_summary` calls between 23:10:26Z
+and 23:36:01Z (D.9's 34 are the ones inside the three arm windows), thirty-nine
+died `DeadlineExceeded` and **the fortieth, at 23:36:01.654Z, came back**:
+
+```
+{"consumer": "history_summary", "tier": "a", "priority": 1, "deadline_s": 30.0,
+ "ttft_ms": 29691.972, "total_ms": 29692.019, "prompt_tokens": 16590,
+ "cached_tokens": 15680, "completion_tokens": 306, "finish_reason": "stop"}
+```
+
+Read it term by term, against the two rates this box has measured:
+
+| term | number | where the rate comes from |
+|---|---|---|
+| prefill, **cold** | 16,590 uncached tokens × 0.48 ms = **8.0 s** | task 12's prefill rate |
+| prefill, on that row | 16,590 − 15,680 cached = 910 × 0.48 ms = **0.44 s** | the failing attempts had warmed their own prompt |
+| decode | 306 tokens / 29.25 s = **10.5 tok/s** | this row; E.2's three firings give 9.5, 9.4 and 8.5 tok/s |
+| **the output bound** | 384 tokens ÷ 10.5 tok/s = **36.6 s** | `BRAIN_HISTORY_SUMMARY_MAX_TOKENS` before this pass |
+| the deadline | **30.0 s** | `BRAIN_HISTORY_SUMMARY_DEADLINE_S` before this pass |
+
+So the call could not have finished inside its deadline **whenever the model
+used its budget**, and on a 462-turn region it did: the one that returned wrote
+306 tokens and needed 29.7 s of the 30 available, with a *warm* prefill. Cold,
+it needed 8 s more. E.2's probe fit only because a 16-turn region is summarised
+in 208–273 tokens (24.6–28.8 s) — E.2.7 wrote "twenty-six to twenty-nine
+seconds is a long call ... close enough to the 30 s default deadline to be worth
+naming", and on the robot the same call is 30 % bigger than the probe's and the
+margin was already gone.
+
+**It is not thinking, and it is not starvation.** The call has always sent
+`thinking=False`, which `_body` renders as
+`chat_template_kwargs: {"enable_thinking": false}` (`brain/gateway/gateway.py`);
+the completed row's 306 completion tokens with `finish_reason: "stop"` and no
+reasoning confirms it on the wire. And a starved request does not return 306
+tokens at the same 10 tok/s the appraiser and the turns get: what the priority-1
+queue position costs is visible in D.10.6's arms as a slower decode under load
+(4.9 tok/s under TTS against 6.9 off it), not as a request that never runs.
+
+**What the retry made of it.** The failing call was re-made at the next terminal
+turn, so the gap between attempts was the deadline plus a turn: p50 **33.3 s**,
+min 29.7 s, max 98.1 s across those 40 calls. That is **~19.7 minutes of Tier A
+queue slot inside 25.6 minutes of wall**, spent on a call that could not
+succeed, at priority 1 alongside every spoken reply — and `summary_failures`
+climbing 0 → 12 per arm was the only thing on `/health` that said so.
+
+#### D.10.3 The yield rule's final form: it is about the call, not the caller
+
+The planning session's instruction, verbatim: "the yield hold is not the
+appraiser's alone; it applies to every priority-1 model call the scheduler
+issues to Tier A ... as one scheduler-level hold from the first streamed token
+to the last audio chunk, with the floor classifier on Tier B exempt."
+
+**Built as a check at the gateway, not as a bigger registry, and the reason is
+D-D1 itself.** `Scheduler.run_job` holds the jobs the scheduler fires; the
+history summariser is fired by a `turns` **store view hook**
+(`Brain._on_turn_row`), so it is not a job, has no name in `AMBIENT_JOBS`, and
+was never going to be held by anything that gates job fires — which is exactly
+what D.9 measured, 34 times. Adding it to a registry would have fixed this one
+consumer. Keying on the two fields the contract already defines — `tier` and
+`priority` — fixes every consumer, including the ones 6.1 names that do not
+exist yet:
+
+* `ModelGateway._check_ambient_hold` (`brain/src/brain/gateway/gateway.py:299`,
+  called at `:355` for `stream_turn` and `:536` for `_post`) refuses a request
+  with `tier == "a"` and `priority >= AMBIENT_PRIORITY` (=1, `gateway.py:67`)
+  while the hold is up, raising `AmbientHeld`
+  (`brain/src/brain/gateway/errors.py:75`) **before anything is sent** — no
+  engine slot, no `model_gateway` row, and `hold.held_by["gateway:<consumer>"]`
+  counts the refusal.
+* `Brain._lifespan` installs the scheduler's own `SpeechHold` on the gateway the
+  moment the scheduler exists (`brain/src/brain/app.py:1012`), so it is one
+  object and `/health.mind.hold`, `/health.scheduler.hold` and the gateway's
+  gate are the same counters.
+* **The turn path cannot be held**: every turn-path call is `priority=0`
+  (`RunEngine`, `deep_think`, the camera tool, recall, the prefix warm).
+* **Tier B is exempt structurally**: the floor classifier is `priority=1` on
+  tier `b` (`brain/turn/gates.py:208`), so it is not on the branch. There is no
+  list it could be left off, which is the property D.1 wanted and did not have.
+* The summariser also asks the valve itself before it claims the region
+  (`Brain._speech_held`, `app.py:1974`), so a deferred summary costs nothing at
+  all; the gateway check is the backstop that catches the race.
+
+Recorded as the rule's final form in `docs/rules/brain-core.md` section 10 ("The
+yield rule in its final form") and in `REWRITE-PLAN.md` 6.1's yield bullet.
+Tests: `tests/rules/test_yield.py` section 5b — a priority-1 Tier A call is held
+whoever issues it (`history_summary` and `appraiser` both), the floor
+classifier's Tier B call is not, the turn path is not, and a gateway with no
+valve installed is the class this project has always had.
+
+#### D.10.4 The nine changes, with lines
+
+| # | what | where |
+|---|---|---|
+| 1 | the deadline is **sized from the call**: floor + 0.6 ms per input token + 0.13 s per output token, all three knobs | `brain/src/brain/context/history.py:436` (`summary_deadline_s`), constants at `:321`; used at `brain/src/brain/app.py:1762` (`summarise_history`) |
+| 2 | the output is capped at **256** tokens and the summary asks for **10** lines; `thinking=False` asserted in the test, not only in the code | `history.py:298-299`, `app.py` in the `CompletionRequest` |
+| 3 | one summary folds in **the oldest half**, cut on a run boundary, with any existing summary carried at the front of the text | `history.py:941` (`summary_split`), `:961` (`begin_summary`) |
+| 4 | **one call in flight per process**, not per region | `Brain._summary_session`, checked at the top of `summarise_history` |
+| 5 | a failure **backs off** 60 s → 10 min (×2, the integrations' shape); a deferral does not | `history.py:1042` (`fail_summary`), `:1066` (`defer_summary`), `:833` (`may_summarise`) |
+| 6 | the summary is **persisted** to `state.history.summary.<session>` and adopted at the next start, moving `last_row_id` past the turns it covers | `app.py:2029` (`_persist_summary`), `history.py:1287` (`summary_row`), `:1304` / `:1080` (`adopt_summary`); shape in `docs/contracts/store.md` |
+| 7 | a summary that was **deferred or failed comes back on its own**, and a region that is already over its ceiling at a **restart** arms one after the startup seal | `app.py:1991` (`_arm_summary_retry`), armed at `app.py:1218` (startup) and from `per_turn_seal` |
+| 8 | the call **yields to speech** — D.10.3 | `gateway.py:299`, `app.py:1974` |
+| 9 | the ledger row and `/health.history` carry `input_tokens`, `deadline_s`, `kept`, `summary_upto`, `summary_backoff_s`, `summary_retry_at`, `summary_deferred` | `history.py` (`HistorySummary`, `health`) |
+
+Item 7 was added **after** restart 1 measured the gap: at 00:07 the region hit
+its ceiling on the last turn of the trigger run, the summariser deferred twice
+because the robot was still speaking, and then nothing re-asked — `needs_summary`
+is only ever consulted after a seal, so a region that reaches its ceiling on the
+last turn of a conversation would wait for the next person to speak. That is
+`bench/14/fixes/04-health-after-trigger.txt` (`blocks: 8`, `summary_deferred: 2`,
+`summary_in_flight: false`), and restart 2 is the fix for it.
+
+#### D.10.5 The summary on the robot, live
+
+**Five attempts, five completions**, and four of them are on the final code.
+All five are in `bench/14/fixes/06-summary-live.txt`, the `model_gateway` ledger
+(the call) and the `gateway` ledger (the brain's own row).
+
+| | intermediate tree | after restart 2 | in the control arm | between the arms | in the yield arm |
+|---|---|---|---|---|---|
+| at (UTC) | 23:56:37 | **00:12:56** | **00:15:58** | 00:17:12 | **00:20:41** |
+| deadline sent | 69.2 s | **65.6 s** | 64.1 s | 63.9 s | 63.7 s |
+| wall | 25.9 s | **23.8 s** | **19.6 s** | 15.1 s | **20.2 s** |
+| prompt tokens | 9,886 | **4,624** | 1,991 | 1,669 | 1,133 |
+| completion tokens | 247 | **237** | 173 | 156 | 156 |
+| finish / error | stop / none | stop / none | stop / none | stop / none | stop / none |
+| turns folded / kept | 272 / 12 | **142 / 142** | 76 / 76 | 44 / 44 | 30 / 28 |
+| blocks before | 12 | **8** | 8 | 8 | 8 |
+| chars out | 1,066 | 1,004 | 705 | 623 | 623 |
+| `dropped` | 0 | **0** | 0 | 0 | 0 |
+
+Against D.9's 34 of 34 at `DeadlineExceeded`, that is **five attempts, five
+completions**, and the wall time is now 24–36 % of the deadline it was given
+rather than 100 % of it. The 00:12:56 call is the one to read: it was **deferred
+once** first (`summary_deferred: 1`) because the reply to the turn that filled
+the region was still being spoken, then fired between turns and took 23.8 s of
+a 65.6 s deadline. Its log line, verbatim:
+
+```
+history: session reachy summarised -- the oldest 142 of 284 turn(s) in 8
+block(s) -> one block of 1004 char(s), 4624 prompt / 237 completion token(s),
+23791 ms of a 66 s deadline; it wrote: Ryan recites literary fragments
+repeatedly, including "Mother dear father," "Why should I rust," and "He is
+supposed to sign all the cheques." | Reachy identifies the line "In the
+silence, their dark fire kindled the dusk into a tawny glow" as from Sylvia
+Plath's "The Beekeeper's Daughter." | Ryan asks...
+```
+
+**The persistence, measured twice.** At restart 1 and again at restart 2 the log
+says `history: session reachy adopted the persisted summary (272 turn(s) up to
+row 525, 1066 char(s))`, and `/health.history` came up with `summarised: 272`,
+`summary_upto: 525`, `summaries: 0` — the region was rebuilt with the summary in
+place and the 272 turns it covers were never replayed. Under E.2's code the same
+restart would have rebuilt a nine-block region and started the failing-call
+cycle again, which is what every restart in D.9 did.
+
+**The fold converges, which is the whole point of (b).** Each summary folds the
+oldest half, so the next one is cheaper rather than more expensive: the four
+calls carried **4,624 → 1,991 → 1,669 → 1,133** prompt tokens and folded
+**142 → 76 → 44 → 30** entries, against the one number D-D1 died on, 16,590.
+The region ends at 38 turns in 6 blocks with a 623-char summary block in front
+of them.
+
+#### D.10.6 The two re-check arms
+
+Both arms are ten harness turns of `bench/10/mic_feed.py` on `bench/10/inputs.tsv`
+with `--drive-speak 0` and the 30 s presence keepalive, exactly as D.9's, run by
+`bench/14/partD/run_arm.sh` (D.10 added the three `-recheck` arm names and
+`SKIP_RESTART=1`, which is how the control ran on restart 1's knobs without
+spending a restart of its own). **D.9's three arms stay as they are: they are the
+record of the defect.**
+
+| | **D.9 `appraiser-off`** | **D.10 `appraiser-off-recheck`** | **D.9 `appraiser-yield`** | **D.10 `appraiser-yield-recheck`** |
+|---|---|---|---|---|
+| knobs | `LOOP=0 YIELD=1` | `LOOP=0 YIELD=1` | `LOOP=1 YIELD=1` | `LOOP=1 YIELD=1` |
+| link to the robot | wired, 3 ms | **Wi-Fi, 88 ms** | wired | **Wi-Fi** |
+| turns / reached FINAL | 10 / 10 | 10 / 10 | 10 / 10 | 10 / 10 |
+| **eos → first audio p50** | 8.023 s | **2.254 s** | 6.412 s | **6.484 s** |
+| eos → first audio p90 | 11.942 s | 14.997 s | 10.964 s | 10.283 s |
+| eos → first audio min / max | 3.993 / 11.942 s | 1.287 / 14.997 s | 4.118 / 10.964 s | 3.625 / 10.283 s |
+| first clause → first audio p50 | 3.701 s | **1.145 s** | 3.704 s | 3.751 s |
+| eos → first TTS request p50 | 3.521 s | 1.135 s | 3.167 s | 2.935 s |
+| send → first delta (TTFT) p50 | 3.095 s | 0.424 s | 2.207 s | 1.882 s |
+| underruns / chunks | 33 / 3,794 | **8 / 1,144** | 42 / 5,296 | **12 / 742** |
+| **underruns per 100 chunks** | 0.87 | **0.70** | 0.79 | **1.62** |
+| **`history_summary` calls / failed** | **12 / 12** | **1 / 0** | **11 / 11** | **1 / 0** |
+| `history_summary` wall p50 | 30,001 ms | 19,630 ms | 30,002 ms | 20,167 ms |
+| appraiser calls / of those failed | — | — | 8 / 0 | 11 / 4 (10 s timeout) |
+| appraiser under TTS (decode span) | — | — | 0 | 2 (both straddles) |
+| `hold.holds` / `releases` / `expiries` | — | — | 11 / 11 / 0 | 24 / 24 / 0 |
+| `hold.held_count` (fires refused) | — | — | 66 | 8 |
+| `hold.held_by` | — | — | 33 + 33 | `{"mind_appraise": 4, "mind_residents:intents": 4}` |
+| `mind.intent` Tier B calls | 0 | 0 | 10 | 28 |
+| GPU power p50 / max | 35.83 / 79.99 W | 32.85 / 79.50 W | 36.54 / 78.16 W | 35.90 / 75.56 W |
+| `/metrics` running / waiting max | 2 / 1 | 2 / 0 | 3 / 0 | 3 / 1 |
+| `tier-a` journal ERROR / Traceback | 0 | 0 | 0 | 0 |
+
+**The one thing that must be said before any of those numbers is used.** In both
+re-check arms the robot answered **"I hear you."** to nine of ten turns, where in
+D.9 it answered in full sentences (2–17 s of PCM a turn against 1.2–1.5 s here;
+1,144 and 742 chunks against 3,794 and 5,296). The reply collapsed to a stock
+line partway through the trigger run and stayed there for both arms — the region
+now opens with a summary that says *"Ryan repeatedly recites literary fragments"*
+and continues with a hundred-odd verbatim turns of the same LibriSpeech
+non-sequiturs, several of which are already "I hear you", and the model settled
+into it. **So the two re-check arms are comparable with each other and are not
+like-for-like with D.9 or with task 13's addendum**: a three-word reply is one
+clause, and first audio on it is TTFT plus a very short TTS render. The control's
+**2.254 s** against task 13 addendum check 1's **3.338 s** and D.9's **8.023 s**
+should be read as "the failing summariser is gone and the reply was short", not
+as a 3.6× speed-up of the turn path. The reply collapse is D.10.8's first item;
+it is a prompt-content finding, not a latency one, and it is new here.
+
+What the arms do say, cleanly:
+
+1. **The uncontrolled priority-1 consumer is gone.** One summary call per arm
+   instead of twelve and eleven, and it **completed** in both (19.6 s and 20.2 s)
+   instead of holding a queue slot for 30 s and dying. The confound D.9.6 called
+   "a permanent second ambient Tier A consumer ... which the yield comparison
+   carries equally and cannot remove" is removed.
+2. **The yield rule still holds what it is supposed to hold**, and now holds more
+   of it: 24 holds / 24 releases / **0 expiries**, 8 ambient fires refused
+   (4 `mind_appraise`, 4 `mind_residents:intents`). `held_by` has **no
+   `gateway:` entries**, which is the interesting part: no ambient Tier A call
+   was ever *attempted* while the hold was up, so the scheduler's gate caught
+   every one of them first and the gateway's gate never had to fire. The two
+   appraiser calls that overlap audio by decode span are both **straddles** —
+   in flight when the first token of a reply took the hold — which is the
+   documented behaviour (nothing is cancelled mid-call), and with the gateway
+   gate installed a straddle is now the *only* way that row can be non-empty.
+3. **The loop still costs first audio.** Control 2.254 s against yield 6.484 s
+   at p50, on the same reply shape, same link, ten turns apiece: the inner voice
+   is not free, and D.9's finding that the yield arm was *faster* than the
+   control was an artifact of a control that was carrying twelve failing 30 s
+   calls. That is exactly why the planning session asked for "a control that is
+   not inflated".
+4. **Underruns per 100 chunks are not a clean comparison here** (1.62 in the
+   yield arm against 0.70) because the denominators are 742 and 1,144 chunks —
+   a fifth of D.9's. Twelve underruns on 742 chunks is four more events than the
+   control's eight on 1,144; on this reply length the metric is too coarse to
+   separate the arms, and no conclusion is drawn from it.
+
+Four of the eleven appraiser calls in the yield arm hit their own 10 s timeout
+(`DeadlineExceeded`, `wall p50 9,031 ms`), which is the appraiser's own knob and
+not this pass's: it is the same shape D.9 measured with the rule off (2 of 15),
+and it is worth its own look now that the summariser is not competing.
+
+#### D.10.7 D-D2: the tier is the tier
+
+`route_effects.record_appraisal` wrote the routing verdict into a key called
+`tier` on both rows. On the `ledger` row the mistake was invisible — the
+telemetry splat that follows it carries `tier: "a"` and overwrote it, which is
+why D.9 found the ledger correct — and on the `state` row telemetry is nested,
+so nothing overwrote it and `/health.mind.last_appraisal.tier` reported `hold`.
+
+Both rows now carry both names from their own sources
+(`brain/src/brain/mind_loop/route_effects.py:536,547,550,563-564`), and
+`/health.mind.last_appraisal` gained `route`
+(`brain/src/brain/mind_loop/loop.py:620`). The live value after the yield arm,
+`bench/14/fixes/07-final-health.json`:
+
+```
+"last_appraisal": {"at": "2026-09-07T00:21:48.166Z", "age_s": 46.7,
+                   "tier": "a", "route": "hold", "why": "",
+                   "salience": 2, "drive": "curiosity", "latency_ms": 5080}
+```
+
+The `route` ledger row's own `tier` (the `source='route'` rows written by
+`apply`) is **not** touched: there `tier` is the route engine's own vocabulary
+for the verdict and nothing reads it as a model tier. Test:
+`tests/rules/test_mind_loop.py`, the whole-tick test and the unreachable-appraiser
+test, which now assert `tier == "a"` and `route == "feel"` / `"hold"` on both the
+health object and the `state` row.
+
+#### D.10.8 The state the brain is left in, and the files
+
+`bench/14/fixes/07-final-health.json`, 00:22Z, **MainPID 1449528**, knobs
+`BRAIN_MIND_LOOP=1 BRAIN_MIND_YIELD=1` — Part F's, unchanged from D.9's closing
+state — schema 7, status ok:
+
+```
+history (reachy): {"blocks": 6, "max_blocks": 8, "layout": "per_turn",
+                   "turns": 38, "tokens": 510, "dropped": 0, "reseeds": 14,
+                   "summaries": 1, "summarised": 564, "summary_upto": 1524,
+                   "summary_chars": 623, "summary_failures": 0,
+                   "summary_deferred": 0, "summary_backoff_s": 0.0}
+mind.hold: 24 holds / 24 releases / 0 expiries, held_count 8, total 30.3 s
+```
+
+Files this pass wrote or changed:
+
+```
+brain/src/brain/context/history.py      the deadline, the oldest half, the backoff,
+                                        the persisted summary, the new health keys
+brain/src/brain/app.py                  the history hooks: the sized call, the hold check,
+                                        one in flight, the state row, the self-retry
+brain/src/brain/gateway/gateway.py      AMBIENT_PRIORITY and _check_ambient_hold
+brain/src/brain/gateway/errors.py       AmbientHeld
+brain/src/brain/gateway/__init__.py     the new name exported
+brain/src/brain/context/__init__.py     the new names exported
+brain/src/brain/mind_loop/route_effects.py  D-D2, both rows
+brain/src/brain/mind_loop/loop.py       D-D2, /health.mind.last_appraisal.route
+tests/rules/test_history.py             +8 tests (52 in the file)
+tests/rules/test_yield.py               +4 tests, section 5b
+tests/rules/test_mind_loop.py           D-D2's two assertions
+deploy/brain.env.example                the five summary knobs and why each number is what it is
+docs/contracts/store.md                 state.history.summary.<session>
+docs/rules/brain-core.md                section 10's yield rule in its final form; section 8's six summary rules
+REWRITE-PLAN.md                         6.1's yield bullet and history bullet
+bench/14/partD/run_arm.sh               the `-recheck` arm names and SKIP_RESTART
+bench/14/fixes/                         00-versions, 01-import-check, 02/05-restarts,
+                                        03/04-health, 06-summary-live, 07-final-health,
+                                        summary-trigger/ (the six turns that filled the region)
+bench/14/partD/runs/appraiser-off-recheck/    the control re-check, D.9's file set
+bench/14/partD/runs/appraiser-yield-recheck/  the yield re-check
+```
+
+**Tests.** `uv run pytest tests/rules/test_history.py tests/rules/test_mind_loop.py
+tests/rules/test_context.py tests/test_prefix_warm.py tests/rules/test_yield.py -q`
+→ **247 passed** (`pgrep -a pytest` empty before it). Then one `make test` alone
+at the end: **2,019 passed, 1 xfailed** in 37.6 s
+(`bench/14/fixes/08-make-test.txt`). `make lint` → **All checks passed**
+(`bench/14/fixes/09-make-lint.txt`).
+
+#### D.10.9 Not verified by this pass
+
+1. **The reply collapse to "I hear you."** It is recorded above and it is not
+   explained: whether it is the summary's framing, the hundred-odd verbatim
+   non-sequiturs under it, or the LibriSpeech corpus itself, no arm here
+   separates them. It makes both re-check arms internally consistent and
+   externally incomparable to D.9, and it is the first thing to reproduce with
+   real speech.
+2. **The Wi-Fi link.** Both arms ran on it and D.9's did not; nothing here
+   isolates its share of the first-audio numbers. No transfer-shaped
+   disturbance was seen (`/metrics waiting` max 1, `tier-a` journal clean), but
+   the other session's 10 MB transfers were not running during either arm as
+   far as this pass can tell, which is not the same as having checked.
+3. **One run per arm**, as in D.9. No drift bound.
+4. **A summary at the ceiling with a full-length reply population.** Every
+   summary this pass measured folded a region of short turns; the 16,590-token
+   case that failed 34 times is gone and cannot be re-run.
+5. **The gateway gate has never fired in production.** `held_by` has no
+   `gateway:` entry in either arm, because the scheduler's gate caught every
+   ambient job first and the summariser's own pre-check caught the rest. It is
+   proven by test, not by a live refusal.
+6. **The four appraiser calls that hit their own 10 s timeout** in the yield
+   re-check are unexplained here.
+7. **`state.history.summary.<session>` across a day boundary** is asserted in a
+   test (a row from another `boundary_seq` is not adopted) and has not happened
+   live: this session has been inside boundary 154 throughout.
+8. **The 04:00 rebuild** with the new adoption path has not run.
+
 ## Part E: the history ceiling
 
 **The question, verbatim.** "The task 13 addendum found first-token time grows
@@ -2939,7 +3350,7 @@ layout.
 | Part A's six engines with their rules tests; every affect rule has a test or a reason | **done** — six engines plus `common` and `vitals`; 160/164 rules tested, 4 with reasons in the coverage table |
 | Part B's self block replacing the placeholder, size recorded | not started |
 | Part C's loop running as scheduler jobs, one proposal delivered end to end | not started |
-| Part D's three-arm table and the yield sentence; preempt on the wire | not started |
-| Part E's curve and the ceiling set | **done** — the ceiling curve in Part E (four arms plus two baselines, ceiling 4 set); Part E.2's per-turn layout measured three times and set as the default with a ceiling of eight |
+| Part D's three-arm table and the yield sentence; preempt on the wire | **done** — the three-arm table and the yield sentence in D.9.4 and D.9.9, preempt on the wire in D.9.8 (`r615745a42ef8` ABORTED `preempt`, the proposal consumed once); the two defects D.9.6 raised are fixed and re-measured in **D.10**, with a control that is not inflated (`bench/14/partD/runs/appraiser-{off,yield}-recheck/`, `bench/14/fixes/`) |
+| Part E's curve and the ceiling set | **done** — the ceiling curve in Part E (four arms plus two baselines, ceiling 4 set); Part E.2's per-turn layout measured three times and set as the default with a ceiling of eight; E.2's ceiling summary then failed 34 times of 34 on the robot (D.9.6, D-D1) and is fixed, re-sized and re-measured in **D.10** — five completions in five attempts, `dropped: 0`, the summary persisted across a restart |
 | Part F's hour recorded | not started |
-| `make test` and `make lint` clean | `make lint` clean; `make test` not run in this session (see Tests and lint) |
+| `make test` and `make lint` clean | **done** — `make test` **2,019 passed, 1 xfailed** and `make lint` **All checks passed** at the end of Part D.10 (`bench/14/fixes/08-make-test.txt`, `09-make-lint.txt`, 2026-09-07 00:24Z) |

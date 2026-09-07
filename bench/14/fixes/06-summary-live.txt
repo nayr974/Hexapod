@@ -1,0 +1,75 @@
+# the first summary on the FINAL fix, reachy, 2026-09-07T00:13:53Z
+
+$ /health.history and /health.history_summary:
+{
+  "history": {
+    "blocks": 3,
+    "boundary_seq": 154,
+    "dropped": 0,
+    "enabled": true,
+    "filler_words": 765,
+    "layout": "per_turn",
+    "max_blocks": 8,
+    "pending": 0,
+    "reseeds": 4,
+    "scale": 1.1147,
+    "sealed_at": 1788739976.9206116,
+    "sealed_entries": 142,
+    "session": "reachy",
+    "sessions": 1,
+    "summaries": 1,
+    "summarised": 414,
+    "summary_at": 1788739976.9170942,
+    "summary_backoff_s": 0.0,
+    "summary_chars": 1004,
+    "summary_deferred": 1,
+    "summary_failures": 0,
+    "summary_head": "Ryan recites literary fragments repeatedly, including \"Mother dear father,\" \"Why should I rust,\" and \"He is supposed to sign all the cheques.\"\nReachy identifies the line \"In the silence, their dark fi",
+    "summary_in_flight": false,
+    "summary_retry_at": 0.0,
+    "summary_upto": 765,
+    "tokens": 3528,
+    "turns": 142
+  },
+  "history_summary": {
+    "at": 1788739976.9198945,
+    "blocks_before": 8,
+    "cached_tokens": 0,
+    "chars": 1004,
+    "completion_tokens": 237,
+    "deadline_s": 65.6,
+    "error": null,
+    "event": "history_summary",
+    "input_tokens": 3841,
+    "kept": 142,
+    "ms": 23791,
+    "ok": true,
+    "prompt_tokens": 4624,
+    "session_id": "reachy",
+    "turns": 142
+  }
+}
+
+$ the model_gateway ledger rows for history_summary since the fix restart:
+{"ts": "2026-09-07T00:12:56.916+00:00", "priority": 1, "deadline_s": 65.5846, "total_ms": 23787.58, "prompt_tokens": 4624, "cached_tokens": 0, "completion_tokens": 237, "finish_reason": "stop", "error": null}
+
+$ the history_summary ledger rows (the brain's own):
+Traceback (most recent call last):
+  File "<string>", line 4, in <module>
+  File "/usr/lib/python3.12/json/__init__.py", line 339, in loads
+    raise TypeError(f'the JSON object must be str, bytes or bytearray, '
+TypeError: the JSON object must be str, bytes or bytearray, not dict
+
+$ the brain log lines for the summary:
+2026-09-07 00:05:21,999 INFO    brain.app: history: session reachy adopted the persisted summary (272 turn(s) up to row 525, 1066 char(s))
+2026-09-07 00:05:22,275 INFO    brain.context.assembly: history: session reachy re-sealed (first) -- 272 turn(s), 0 block(s) -> 5, prefix 15680 -> 23520 tokens, 67 filler words
+2026-09-07 00:06:12,469 INFO    brain.context.assembly: history: session reachy re-sealed (grew) -- 274 turn(s), 5 block(s) -> 6, prefix 23520 -> 25088 tokens, 1509 filler words
+2026-09-07 00:06:46,994 INFO    brain.context.assembly: history: session reachy re-sealed (grew) -- 276 turn(s), 6 block(s) -> 7, prefix 25088 -> 26656 tokens, 1419 filler words
+2026-09-07 00:07:26,604 INFO    brain.context.assembly: history: session reachy re-sealed (grew) -- 278 turn(s), 7 block(s) -> 8, prefix 26656 -> 28224 tokens, 1443 filler words
+2026-09-07 00:10:00,194 INFO    brain.app: history: per-turn sealing armed (layout=per_turn, ceiling 8 turn(s))
+2026-09-07 00:10:00,508 INFO    brain.app: history: session reachy adopted the persisted summary (272 turn(s) up to row 525, 1066 char(s))
+2026-09-07 00:10:00,703 INFO    brain.context.assembly: history: session reachy re-sealed (first) -- 280 turn(s), 0 block(s) -> 6, prefix 15680 -> 25088 tokens, 1357 filler words
+2026-09-07 00:11:58,886 INFO    brain.context.assembly: history: session reachy re-sealed (grew) -- 282 turn(s), 6 block(s) -> 7, prefix 25088 -> 26656 tokens, 1486 filler words
+2026-09-07 00:12:25,152 INFO    brain.context.assembly: history: session reachy re-sealed (grew) -- 284 turn(s), 7 block(s) -> 8, prefix 26656 -> 28224 tokens, 1477 filler words
+2026-09-07 00:12:56,920 INFO    brain.app: history: session reachy summarised -- the oldest 142 of 284 turn(s) in 8 block(s) -> one block of 1004 char(s), 4624 prompt / 237 completion token(s), 23791 ms of a 66 s deadline; it wrote: Ryan recites literary fragments repeatedly, including "Mother dear father," "Why should I rust," and "He is supposed to sign all the cheques." | Reachy identifies the line "In the silence, their dark fire kindled the dusk into a tawny glow" as from Sylvia Plath's "The Beekeeper's Daughter." | Ryan asks 
+2026-09-07 00:12:57,138 INFO    brain.context.assembly: history: session reachy re-sealed (summary) -- 142 turn(s), 0 block(s) -> 3, prefix 15680 -> 20384 tokens, 765 filler words

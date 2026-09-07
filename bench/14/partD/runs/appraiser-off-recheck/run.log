@@ -1,0 +1,62 @@
+=== arm appraiser-off-recheck: BRAIN_MIND_LOOP=0 BRAIN_MIND_YIELD=1, 2026-09-07T00:13:58Z
+# SKIP_RESTART=1: this arm runs on the knobs already loaded.
+MainPID=1435702
+NRestarts=0
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:13:56.522Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:13:56.522Z"}
+presence_keepalive.sh pid 1437659 (30 s)
+mind.enabled: False
+mind.counters: null
+mind.hold: null
+mind.last_tick: null
+# appraiser-off-recheck samplers, started 2026-09-07T00:13:58Z, each stopped by the PID here
+gpu_sample.sh            pid 1437693
+metrics_sample.sh        pid 1437694
+presence_keepalive.sh    pid 1437659
+mic_feed exit 0
+[7/10] 8455-210777-0054  2.52s  ...
+    final='The letter ran as follows.' run=r05ab9eb55400 drive_row=y driven_row=y
+[8/10] 7021-85628-0005  5.01s  ...
+    final='I may as well go and visit the king.' run=r6c08fb6d8c04 drive_row=y driven_row=y
+[9/10] 4446-2273-0001  4.66s  ...
+    final='They asked him to come to see them in Chelsea and they spoke very tenderly of Hilda.' run=reb3de97f0dc1 drive_row=y driven_row=y
+[10/10] 1089-134686-0037  5.21s  ...
+    final='In the silence, their dark fire kindled the dusk into a tawny glow' run=r8a5c53404e46 drive_row=y driven_row=y
+
+wrote /home/ryan/Repos/Hexapod/bench/14/partD/runs/appraiser-off-recheck/measure.md
+
+10/10 utterances produced a run. Output in /home/ryan/Repos/Hexapod/bench/14/partD/runs/appraiser-off-recheck
+stopped pid 1437693 (gpu.pid.txt)
+stopped pid 1437694 (metrics.pid.txt)
+stopped pid 1437659 (presence.pid.txt)
+pi_summary exit 0
+| 29 | embed | recall | 2026-09-07T00:15:49.213+00:00 | None | 28.747 | 1 | - | no |
+| 30 | a | turn | 2026-09-07T00:15:50.335+00:00 | 674.649 | 1111.342 | 5 | 11.4 | no |
+| 31 | embed | recall.write | 2026-09-07T00:15:50.351+00:00 | None | 12.132 | 1 | - | no |
+| 32 | a | history_summary | 2026-09-07T00:15:58.642+00:00 | 19629.932 | 19629.967 | 173 | - | no |
+| 33 | a | warm | 2026-09-07T00:16:01.099+00:00 | 2002.521 | 2197.942 | 3 | 15.4 | no |
+| 34 | a | warm | 2026-09-07T00:16:02.714+00:00 | 1178.381 | 1374.875 | 3 | 15.3 | no |
+| 35 | embed | recall.write | 2026-09-07T00:16:05.830+00:00 | None | 10.967 | 1 | - | no |
+| 36 | embed | recall | 2026-09-07T00:16:05.833+00:00 | None | 13.76 | 1 | - | no |
+| 37 | a | turn | 2026-09-07T00:16:06.618+00:00 | 345.379 | 779.694 | 5 | 11.5 | no |
+| 38 | embed | recall.write | 2026-09-07T00:16:06.635+00:00 | None | 12.314 | 1 | - | no |
+| 39 | a | warm | 2026-09-07T00:16:10.269+00:00 | 3136.581 | 3334.754 | 3 | 15.1 | no |
+| 40 | embed | recall.write | 2026-09-07T00:16:19.393+00:00 | None | 12.097 | 1 | - | no |
+| 41 | embed | recall | 2026-09-07T00:16:19.394+00:00 | None | 13.216 | 1 | - | no |
+| 42 | a | turn | 2026-09-07T00:16:20.197+00:00 | 356.208 | 797.44 | 5 | 11.3 | no |
+| 43 | embed | recall.write | 2026-09-07T00:16:20.212+00:00 | None | 11.909 | 1 | - | no |
+| 44 | embed | recall.write | 2026-09-07T00:16:22.101+00:00 | None | 17.29 | 1 | - | r6c08fb6d8c04 |
+| 45 | embed | recall | 2026-09-07T00:16:22.103+00:00 | None | 19.895 | 1 | - | r6c08fb6d8c04 |
+| 46 | a | warm | 2026-09-07T00:16:24.136+00:00 | 3418.374 | 3617.419 | 3 | 15.1 | no |
+| 47 | a | turn | 2026-09-07T00:16:24.353+00:00 | 1826.009 | 2242.288 | 5 | 12.0 | no |
+| 48 | embed | recall.write | 2026-09-07T00:16:24.371+00:00 | None | 13.171 | 1 | - | no |
+| 49 | a | warm | 2026-09-07T00:16:27.988+00:00 | 3202.627 | 3294.888 | 2 | 21.7 | no |
+| 50 | embed | recall.write | 2026-09-07T00:16:35.661+00:00 | None | 21.627 | 1 | - | no |
+| 51 | embed | recall | 2026-09-07T00:16:35.662+00:00 | None | 22.933 | 1 | - | no |
+| 52 | a | turn | 2026-09-07T00:16:36.491+00:00 | 391.171 | 821.649 | 5 | 11.6 | no |
+| 53 | embed | recall.write | 2026-09-07T00:16:36.512+00:00 | None | 10.884 | 1 | - | no |
+| 54 | a | warm | 2026-09-07T00:16:40.253+00:00 | 3205.833 | 3395.792 | 3 | 15.8 | no |
+| 55 | embed | recall.write | 2026-09-07T00:16:52.375+00:00 | None | 20.682 | 1 | - | no |
+| 56 | embed | recall | 2026-09-07T00:16:52.377+00:00 | None | 22.032 | 1 | - | no |
+| 57 | a | turn | 2026-09-07T00:16:53.216+00:00 | 390.78 | 832.548 | 5 | 11.3 | no |
+| 58 | embed | recall.write | 2026-09-07T00:16:53.233+00:00 | None | 11.713 | 1 | - | no |
+=== arm appraiser-off-recheck done, 2026-09-07T00:16:56Z -> /home/ryan/Repos/Hexapod/bench/14/partD/runs/appraiser-off-recheck

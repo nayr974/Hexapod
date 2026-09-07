@@ -90,7 +90,10 @@ from .context.history import DEFAULT_MAX_BLOCKS as HISTORY_MAX_BLOCKS
 from .context.history import DEFAULT_ROBOT_LABEL as HISTORY_ROBOT_LABEL
 from .context.history import DEFAULT_SUMMARY_DEADLINE_S as HISTORY_SUMMARY_DEADLINE_S
 from .context.history import DEFAULT_SUMMARY_MAX_TOKENS as HISTORY_SUMMARY_MAX_TOKENS
-from .context.history import HISTORY_LAYOUTS, LAYOUT_PER_TURN
+from .context.history import HISTORY_LAYOUTS, LAYOUT_PER_TURN, SUMMARY_HELD_RETRY_S
+from .context.history import SUMMARY_FRACTION as HISTORY_SUMMARY_FRACTION
+from .context.history import SUMMARY_S_PER_INPUT_TOKEN as HISTORY_SUMMARY_S_PER_INPUT
+from .context.history import SUMMARY_S_PER_OUTPUT_TOKEN as HISTORY_SUMMARY_S_PER_OUTPUT
 from .context.recall import DEADLINE_S as _RECALL_DEADLINE_S
 from .gateway_voice import VoiceConfig
 from .integrations import (
@@ -335,7 +338,18 @@ class Config:
     #: the bounds on the `per_turn` ceiling's background summary call. Unused
     #: under `spend_down`, which makes no model call at all.
     history_summary_max_tokens: int = HISTORY_SUMMARY_MAX_TOKENS
+    #: A **floor**, not the deadline, since task 14 Part D.10: the deadline is
+    #: sized from the call by `context.history.summary_deadline_s`, which adds
+    #: an allowance per input token and per output token to this number.
     history_summary_deadline_s: float = HISTORY_SUMMARY_DEADLINE_S
+    #: `BRAIN_HISTORY_SUMMARY_S_PER_INPUT_TOKEN` /
+    #: `BRAIN_HISTORY_SUMMARY_S_PER_OUTPUT_TOKEN`: the two allowances, both
+    #: measured on this box (see the constants).
+    history_summary_s_per_input: float = HISTORY_SUMMARY_S_PER_INPUT
+    history_summary_s_per_output: float = HISTORY_SUMMARY_S_PER_OUTPUT
+    #: `BRAIN_HISTORY_SUMMARY_FRACTION`: how much of the region one summary
+    #: folds in. 0.5 is the oldest half; 1.0 is Part E.2's whole region.
+    history_summary_fraction: float = HISTORY_SUMMARY_FRACTION
     #: `BRAIN_HISTORY_RESEAL_MIN_S`: the throttle above.
     history_reseal_min_s: float = HISTORY_RESEAL_MIN_S
     #: `BRAIN_HISTORY_ROBOT_LABEL`: what the robot's own replayed lines are
@@ -457,6 +471,18 @@ class Config:
                 32, int(get("BRAIN_HISTORY_SUMMARY_MAX_TOKENS",
                             str(HISTORY_SUMMARY_MAX_TOKENS)))
             ),
+            history_summary_s_per_input=max(
+                0.0, float(get("BRAIN_HISTORY_SUMMARY_S_PER_INPUT_TOKEN",
+                               str(HISTORY_SUMMARY_S_PER_INPUT)))
+            ),
+            history_summary_s_per_output=max(
+                0.0, float(get("BRAIN_HISTORY_SUMMARY_S_PER_OUTPUT_TOKEN",
+                               str(HISTORY_SUMMARY_S_PER_OUTPUT)))
+            ),
+            history_summary_fraction=min(1.0, max(
+                0.05, float(get("BRAIN_HISTORY_SUMMARY_FRACTION",
+                                str(HISTORY_SUMMARY_FRACTION)))
+            )),
             history_summary_deadline_s=max(
                 1.0, float(get("BRAIN_HISTORY_SUMMARY_DEADLINE_S",
                                str(HISTORY_SUMMARY_DEADLINE_S)))
@@ -583,6 +609,18 @@ class Brain:
         self.history_summary: dict[str, Any] | None = None
         self._history_loop: Any = None
         self._history_owed: str | None = None
+        #: Task 14 Part D.10: at most one summary call in flight in this
+        #: process, whatever the sessions are doing. `SessionHistory` already
+        #: allows one per region; on a robot with a second session open (the
+        #: console's, the mind's `reachy-iv`) that would be two Tier A calls at
+        #: priority 1 at once, which is the load D-D1 was made of.
+        self._summary_session: str | None = None
+        #: The self-retry for a summary that was deferred (the robot was
+        #: speaking) or that failed (the backoff). Without it a region that
+        #: reaches its ceiling on the LAST turn of a conversation -- or that is
+        #: already over it at a restart -- waits for the next person to speak,
+        #: because `needs_summary` is only ever asked after a seal.
+        self._summary_retry: Any = None
         #: Task 12 Part D: the integration supervisor. Built in `start()`,
         #: attached to the scheduler on the lifespan.
         self.integrations: Any = None
@@ -963,6 +1001,15 @@ class Brain:
             self._warm_task = asyncio.create_task(
                 self.warm_prefix(seal_first=True), name="prefix-warm")
         self.scheduler = build_brain_scheduler(self)
+        # Task 14 Part D.10: `REWRITE-PLAN.md` 6.1's yield rule in its final
+        # form. The scheduler holds the jobs it fires; the gateway holds every
+        # ambient call to Tier A, whoever issues it -- which is what makes the
+        # history summariser (a store view hook, not a job) yield, and what
+        # will make the scene gist and enrichment yield the day they exist,
+        # with no registry to remember. The floor classifier is on tier B and
+        # is exempt by that structure rather than by an exception.
+        if self.gateway is not None:
+            self.gateway.ambient_hold = self.scheduler.speech_hold
         # Task 12 Part D: one probe job per integration, plus `briefing_fetch`,
         # registered before the loop starts. `attach` arms them and probes
         # nothing; the first probe lands a couple of seconds into the loop.
@@ -1162,6 +1209,14 @@ class Brain:
             # throttle is concerned: the next one waits its window.
             self._history_after = time.monotonic() + max(
                 0.0, self.config.history_reseal_min_s)
+            if region.needs_summary:
+                # Task 14 Part D.10: a region rebuilt from `turns` can be over
+                # its ceiling before anyone has said anything (E.2.9, "a
+                # restart now summarises the day"). Arm it here rather than
+                # leaving the robot over its ceiling until the next person
+                # speaks; the retry sleeps, so the start is not behind it.
+                out["summary_armed"] = True
+                self._arm_summary_retry(session_id, SUMMARY_HELD_RETRY_S)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - a failed seal is not a failed start
@@ -1692,7 +1747,14 @@ class Brain:
             region = (self.assembler.histories.get(session)
                       if self.assembler is not None else None)
             if region is not None and region.needs_summary:
-                result["summary"] = await self.summarise_history(session)
+                summary = await self.summarise_history(session)
+                result["summary"] = summary
+                if not summary.get("ok") and region.summary_retry_at:
+                    # Deferred (the robot is speaking) or failed (the backoff):
+                    # come back to it rather than waiting for the next turn.
+                    self._arm_summary_retry(
+                        session, max(SUMMARY_HELD_RETRY_S,
+                                     region.summary_retry_at - time.time()))
             if self._stopped or self._history_owed is None:
                 break
         return result
@@ -1722,8 +1784,14 @@ class Brain:
         `event='history_summary'` -- the same source and shape the reseal row
         uses, so no migration and no new `ledger.source` value.
         """
-        from .context.history import HistorySummary, summary_messages
-        from .gateway import CompletionRequest
+        from .context.history import (
+            HistorySummary,
+            approx_region_tokens,
+            summary_body,
+            summary_deadline_s,
+            summary_messages,
+        )
+        from .gateway import AmbientHeld, CompletionRequest
 
         result: dict[str, Any] = {"ran": False, "ok": False, "session": session_id}
         region = (self.assembler.histories.get(session_id)
@@ -1731,10 +1799,33 @@ class Brain:
         if region is None or not region.needs_summary:
             result["reason"] = "there is nothing to summarise"
             return result
-        text, upto, turns = region.begin_summary()
+        if self._summary_session is not None:
+            # D-D1 (c): one in flight in the process, not one per region.
+            result["reason"] = f"a summary of {self._summary_session} is in flight"
+            return result
+        if self._speech_held():
+            # The yield rule, asked before the region is claimed so a deferred
+            # call costs nothing at all. The gateway asks it again on the way
+            # out (`ModelGateway._check_ambient_hold`), which is the check that
+            # cannot be forgotten; this one is the polite version of it.
+            region.defer_summary()
+            result["reason"] = "the robot is speaking"
+            result["deferred"] = True
+            return result
+        text, upto, turns = region.begin_summary(self.config.history_summary_fraction)
         blocks_before = region.blocks
+        max_tokens = self.config.history_summary_max_tokens
+        input_tokens = approx_region_tokens(text, region.scale)
+        deadline = summary_deadline_s(
+            input_tokens, max_tokens,
+            floor=self.config.history_summary_deadline_s,
+            per_input_token=self.config.history_summary_s_per_input,
+            per_output_token=self.config.history_summary_s_per_output)
         result.update({"ran": True, "turns": turns, "blocks_before": blocks_before,
-                       "upto_row_id": upto, "input_chars": len(text)})
+                       "upto_row_id": upto, "input_chars": len(text),
+                       "input_tokens": input_tokens, "deadline_s": round(deadline, 1),
+                       "kept": len(region.entries) - turns})
+        self._summary_session = session_id
         t0 = time.monotonic()
         usage: Any = None
         error: str | None = None
@@ -1743,30 +1834,49 @@ class Brain:
             completion = await self.gateway.complete(CompletionRequest(
                 tier="a",
                 priority=1,
-                deadline_s=self.config.history_summary_deadline_s,
+                deadline_s=deadline,
+                # Never on. A thinking summary spends the whole `max_tokens`
+                # budget reasoning and returns nothing to install, and the
+                # decode is the term the deadline is made of.
                 thinking=False,
                 messages=summary_messages(text),
-                max_tokens=self.config.history_summary_max_tokens,
+                max_tokens=max_tokens,
                 temperature=0.0,
                 tags={"consumer": "history_summary", "session": session_id},
             ))
             usage = completion.usage
-            folded = region.install_summary(completion.text or "", upto)
+            # A reply cut at `max_tokens` ends mid-sentence; drop that line
+            # rather than put half a sentence in the system prompt.
+            body = summary_body(completion.text or "",
+                                drop_partial=completion.finish_reason == "length")
+            folded = region.install_summary(body, upto)
             if not folded:
                 raise RuntimeError("the summary came back empty")
             chars = len(region.summary)
             result.update({"ok": True, "folded": folded, "chars": chars,
                            "finish_reason": completion.finish_reason})
+            self._persist_summary(region)
         except asyncio.CancelledError:
             region.fail_summary()
             raise
+        except AmbientHeld as exc:
+            # The gateway's structural check won the race with the one above:
+            # a reply started between them. Not a failure, and no backoff.
+            region.defer_summary()
+            result["reason"] = str(exc)
+            result["deferred"] = True
+            self._summary_session = None
+            return result
         except Exception as exc:  # noqa: BLE001 - a failed summary is not a failed brain
-            region.fail_summary()
+            wait = region.fail_summary()
             error = f"{type(exc).__name__}: {exc}"
             result["error"] = error
+            result["retry_in_s"] = wait
             log.warning("history: the summary of session %s failed (%s); the region "
-                        "keeps its %d turn(s) and the next one retries",
-                        session_id, exc, turns)
+                        "keeps its %d turn(s) and the next attempt is in %.0f s",
+                        session_id, exc, turns, wait)
+        finally:
+            self._summary_session = None
         ms = int((time.monotonic() - t0) * 1000)
         result["ms"] = ms
         record = HistorySummary(
@@ -1775,15 +1885,17 @@ class Brain:
             cached_tokens=getattr(usage, "cached_tokens", None),
             completion_tokens=getattr(usage, "completion_tokens", None),
             chars=chars, ms=ms, ok=error is None, error=error, at=time.time(),
+            input_tokens=input_tokens, deadline_s=round(deadline, 1),
+            kept=len(region.entries) if error is None else 0,
         )
         self.history_summary = record.as_dict()
         self._record_history_row(record)
         if error is None:
-            log.info("history: session %s summarised -- %d turn(s) in %d block(s) -> "
-                     "one block of %d char(s), %s prompt / %s completion token(s), %d ms; "
-                     "it wrote: %s",
-                     session_id, turns, blocks_before, chars,
-                     record.prompt_tokens, record.completion_tokens, ms,
+            log.info("history: session %s summarised -- the oldest %d of %d turn(s) in "
+                     "%d block(s) -> one block of %d char(s), %s prompt / %s completion "
+                     "token(s), %d ms of a %.0f s deadline; it wrote: %s",
+                     session_id, turns, turns + len(region.entries), blocks_before, chars,
+                     record.prompt_tokens, record.completion_tokens, ms, deadline,
                      region.summary[:300].replace("\n", " | "))
             # The region's first bytes have changed, so nothing of it is cached
             # any more: re-seal and re-warm before the next turn arrives.
@@ -1858,6 +1970,96 @@ class Brain:
                     0.0, self.config.history_reseal_min_s)
             self.history_reseed = result
         return result
+
+    def _speech_held(self) -> bool:
+        """Is the yield valve shut? Task 14 Part D.10.
+
+        The scheduler's own hold, looked up per call and never captured: the
+        summariser can run before the ASGI lifespan has built the scheduler
+        (the pre-warm seal at start), and the mind's detached valve is the
+        fallback for exactly that window, as `_on_speech` uses it.
+        """
+        try:
+            if self.scheduler is not None:
+                return bool(self.scheduler.speech_hold.held())
+            if self.mind is not None:
+                return bool(self.mind.held())
+        except Exception:  # noqa: BLE001 - a valve that cannot be read holds nothing
+            log.debug("history: the yield valve could not be read", exc_info=True)
+        return False
+
+    def _arm_summary_retry(self, session_id: str, wait: float) -> None:
+        """Come back to a summary that could not be made now. Task 14 Part D.10.
+
+        One task at a time, never on the turn path, and it re-asks every
+        condition when it wakes: the region may have been summarised by a turn
+        in the meantime, the robot may still be speaking (in which case the
+        deferral arms it again, a few seconds later), and a stopped brain does
+        nothing at all.
+        """
+        if self._stopped or self._history_loop is None or self.assembler is None:
+            return
+        if self._summary_retry is not None and not self._summary_retry.done():
+            return
+
+        async def _later() -> None:
+            try:
+                await asyncio.sleep(max(1.0, float(wait)))
+                if self._stopped:
+                    return
+                region = self.assembler.histories.get(session_id) if self.assembler else None
+                if region is None or not region.needs_summary:
+                    return
+                result = await self.summarise_history(session_id)
+                if result.get("ok"):
+                    await self.reseal_history(session_id, throttle=False)
+                elif result.get("deferred") or result.get("error"):
+                    self._summary_retry = None
+                    self._arm_summary_retry(
+                        session_id,
+                        max(SUMMARY_HELD_RETRY_S, region.summary_retry_at - time.time()))
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001 - a retry is never a failed brain
+                log.debug("history: the summary retry failed", exc_info=True)
+
+        self._summary_retry = self._history_loop.create_task(
+            _later(), name="history-summary-retry")
+
+    def _persist_summary(self, region: Any) -> None:
+        """`state.history.summary.<session>`: the summary across a restart.
+
+        Task 14 Part D.10, D-D1 fix (d). Part E.2 kept the summary in memory
+        only, so a restart rebuilt the region from `turns`, found it over the
+        ceiling and paid for the condensation again -- and on `reachy`, where
+        the call never completed, it paid the failed call every ~50 s from
+        every start (E.2.12.4). `HistorySource.adopt_summary` reads this row
+        back before the first `turns` row and moves `last_row_id` past the
+        range it covers.
+
+        The row's shape is in `docs/contracts/store.md`. Never raises: a
+        summary that cannot be persisted is still installed in the region.
+        """
+        from .context.history import summary_state_key
+
+        if self.store is None or not getattr(region, "summary", ""):
+            return
+        record = {
+            "session": region.session_id,
+            "text": region.summary,
+            "upto_row_id": region.summary_upto,
+            "covered": region.summarised,
+            "boundary_seq": region.boundary_seq,
+            "chars": len(region.summary),
+            "at": region.summary_at,
+            "summaries": region.summaries,
+        }
+        try:
+            self.store.set("state", summary_state_key(region.session_id),
+                           {"json": record}, writer="brain.context.history")
+        except Exception:  # noqa: BLE001 - the region has it either way
+            log.debug("history: the summary state row could not be written",
+                      exc_info=True)
 
     def _record_history_row(self, reseed: Any) -> None:
         """One `ledger` row per reseal or summary. Failing to record is not a

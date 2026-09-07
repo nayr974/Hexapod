@@ -286,13 +286,76 @@ SUMMARY_INSTRUCTION = (
 #: inside one block (1,568 tokens on gx10-1) with room for the turns that
 #: arrive while the call is in flight, or the summary would not shrink the
 #: region it replaces.
-DEFAULT_SUMMARY_LINES = 12
-DEFAULT_SUMMARY_MAX_TOKENS = 384
+#:
+#: **256, and 10 lines, since task 14 Part D.10** (was 384 and 12). Defect
+#: D-D1: the output, not the input, is what the summary call spends its wall
+#: time on. Every measured call decodes at **9.5-10.3 tok/s** -- E.2's three
+#: firings were 273 tokens in 28,804 ms, 241 in 25,650 and 208 in 24,560, and
+#: `reachy`'s one completion (2026-09-06 23:36:01Z, `ledger`) was 306 tokens in
+#: 29,692 ms, 10.3 tok/s -- so 384 tokens is **37-40 s of decode alone**
+#: against a 30 s deadline that could never cover it. 256 tokens is ~25-27 s,
+#: and the deadline below now pays for it explicitly rather than hoping.
+DEFAULT_SUMMARY_LINES = 10
+DEFAULT_SUMMARY_MAX_TOKENS = 256
 
-#: `BRAIN_HISTORY_SUMMARY_DEADLINE_S`. The call is a background Tier A
-#: completion at priority 1 -- behind every spoken turn -- so the deadline is
-#: generous; what it bounds is a summary that never comes back, not a turn.
+#: `BRAIN_HISTORY_SUMMARY_DEADLINE_S`, and since task 14 Part D.10 it is a
+#: **floor**, not the deadline: the deadline is sized from the call
+#: (`summary_deadline_s` below). A background Tier A completion at priority 1
+#: is behind every spoken turn, so what the deadline bounds is a summary that
+#: never comes back, not a turn.
 DEFAULT_SUMMARY_DEADLINE_S = 30.0
+
+#: The two allowances the deadline is built from, both measured on gx10-1 and
+#: both knobs (`BRAIN_HISTORY_SUMMARY_S_PER_INPUT_TOKEN`,
+#: `BRAIN_HISTORY_SUMMARY_S_PER_OUTPUT_TOKEN`).
+#:
+#: * **input**: task 12 measured Tier A prefill at ~0.48 ms per uncached
+#:   token; 0.6 ms carries the 25 % margin a background call can afford.
+#: * **output**: 9.5-10.3 tok/s measured over four completed summaries (see
+#:   `DEFAULT_SUMMARY_MAX_TOKENS`) is 97-105 ms per token; 0.13 s per token
+#:   carries the same margin, and it is the term that dominates.
+#:
+#: At the shipped bounds -- ~8,000 input tokens (half of `reachy`'s region) and
+#: 256 output -- that is 30 + 4.8 + 33.3 = **68 s**, against the 30 s that
+#: failed 34 times out of 34 in Part D.9.
+SUMMARY_S_PER_INPUT_TOKEN = 0.0006
+SUMMARY_S_PER_OUTPUT_TOKEN = 0.13
+
+#: The share of the region one summary folds in: the **oldest half** of the
+#: entries, not the whole region (task 14 Part D.10, D-D1 fix (b)). Three
+#: reasons, in the order they matter:
+#:
+#: 1. the prompt stays bounded as the region grows -- `reachy` sent 16,590
+#:    tokens into a call whose deadline assumed a probe's 934;
+#: 2. the newest half stays **verbatim**, so the robot's memory of the last
+#:    few minutes is never a condensation;
+#: 3. the call gets cheaper as the ceiling gets closer, rather than more
+#:    expensive, so the failure mode is a shorter memory and not a stall.
+SUMMARY_FRACTION = 0.5
+
+#: The retry after a failed summary: 60 s, doubling to a 10-minute cap, reset
+#: by a summary that lands. The shape (and the numbers within a factor) of
+#: `brain.integrations.base.Backoff`, which task 12 Part D set for the probes,
+#: and the fix for the other half of D-D1: the failing call was re-made at the
+#: next terminal turn, so a summary that could not finish was retried every
+#: ~50 s for the life of the process -- 34 calls, 34 deadlines, 17 minutes of
+#: Tier A queue slots spent on a call that could not succeed.
+SUMMARY_RETRY_MIN_S = 60.0
+SUMMARY_RETRY_MAX_S = 600.0
+SUMMARY_RETRY_FACTOR = 2.0
+
+#: A summary deferred because the robot was speaking is not a failure: it is
+#: the yield rule working (`REWRITE-PLAN.md` 6.1). The next terminal turn is
+#: normally seconds away, so the wait is short and the backoff is untouched.
+SUMMARY_HELD_RETRY_S = 5.0
+
+#: The `state` key one session's summary is persisted under. Task 14 Part
+#: D.10, D-D1 fix (d); the row's shape is in `docs/contracts/store.md`.
+SUMMARY_STATE_PREFIX = "history.summary."
+
+
+def summary_state_key(session_id: str) -> str:
+    return SUMMARY_STATE_PREFIX + (session_id or "")
 
 #: The bound on what is sent to be summarised. The region is already bounded by
 #: `max_blocks`, so this only catches a pathological one.
@@ -370,7 +433,42 @@ def summary_messages(region_text: str, *, lines: int = DEFAULT_SUMMARY_LINES,
     ]
 
 
-def summary_body(text: str, *, limit: int = SUMMARY_OUTPUT_CHARS) -> str:
+def summary_deadline_s(input_tokens: int, max_tokens: int, *,
+                       floor: float = DEFAULT_SUMMARY_DEADLINE_S,
+                       per_input_token: float = SUMMARY_S_PER_INPUT_TOKEN,
+                       per_output_token: float = SUMMARY_S_PER_OUTPUT_TOKEN) -> float:
+    """The deadline for one summary call, sized from the call itself.
+
+    Defect D-D1 (`docs/results/14-mind-slice-1.md` D.9.6) in one line: the
+    deadline was a constant 30 s and the call is not a constant. On `reachy`
+    the input was **16,590 tokens** and the output bound 384, so the call
+    needed ~8 s of prefill (0.48 ms/token, task 12) plus ~37 s of decode
+    (9.5-10.3 tok/s, measured) and could not have finished inside 30 s under
+    any load; it failed 34 times out of 34 across Part D's three arms.
+
+    So: a floor for the fixed costs (queue, round trip, the engine's own
+    prefill of the system message), plus an allowance per input token, plus an
+    allowance per output token. Every term is a knob and every default is a
+    measurement, not a guess.
+    """
+    return (max(0.0, float(floor))
+            + max(0, int(input_tokens)) * max(0.0, float(per_input_token))
+            + max(0, int(max_tokens)) * max(0.0, float(per_output_token)))
+
+
+def approx_region_tokens(text: str, scale: float = 1.0) -> int:
+    """The cheap word-count estimate of a piece of region text, rebased.
+
+    The same arithmetic `SessionHistory.tokens` uses -- words / 0.75, times the
+    ratio the last `/tokenize` seal measured -- so the deadline is sized on the
+    counter the region already trusts and no extra `/tokenize` call is made on
+    a background path.
+    """
+    return int(round(_words(text) / WORDS_PER_TOKEN * max(0.1, float(scale))))
+
+
+def summary_body(text: str, *, limit: int = SUMMARY_OUTPUT_CHARS,
+                 drop_partial: bool = False) -> str:
     """What the model sent back, made safe to put in the system message.
 
     `_collapse` per line -- the same anti-injection guard a replayed turn gets,
@@ -379,8 +477,13 @@ def summary_body(text: str, *, limit: int = SUMMARY_OUTPUT_CHARS) -> str:
     clipped, and a reply that is nothing but markup collapses to nothing, which
     the caller reads as a failed summary.
     """
-    kept = [_collapse(line) for line in (text or "").splitlines()]
-    return _clip("\n".join(line for line in kept if line), limit)
+    kept = [line for line in map(_collapse, (text or "").splitlines()) if line]
+    if drop_partial and len(kept) > 1:
+        # `finish_reason == "length"`: the reply was cut at `max_tokens`, so
+        # the last line is half a sentence. One line of a ten-line
+        # condensation is a cheaper loss than a fragment in the system prompt.
+        kept = kept[:-1]
+    return _clip("\n".join(kept), limit)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -438,6 +541,14 @@ class HistorySummary:
     ok: bool
     error: str | None
     at: float
+    #: Task 14 Part D.10. `input_tokens` is the estimate the deadline was
+    #: sized from, `deadline_s` the deadline that estimate produced, and
+    #: `kept` how many entries stayed verbatim. Without the first two, D-D1's
+    #: "34 calls, 34 deadlines" was a row that said `deadline_s: 30` and never
+    #: said what it was 30 seconds *for*.
+    input_tokens: int = 0
+    deadline_s: float = 0.0
+    kept: int = 0
 
     def as_dict(self) -> dict[str, Any]:
         record = dataclasses.asdict(self)
@@ -506,9 +617,27 @@ class SessionHistory:
         self.summarised = 0
         self.summary_in_flight = False
         self.summary_failures = 0
-        #: What the next seal should ask for, set by `install_summary`: "the
-        #: count restarts at 1 + the turns since" the summary was requested.
-        self._restart_want: int | None = None
+        #: Task 14 Part D.10. The highest `turns.id` a summary has folded in
+        #: (0 = none), the wall-clock instant before which no new call may be
+        #: made, and the backoff that instant is computed from. All three are
+        #: on `/health.history` and the first two ride the persisted state row
+        #: `history.summary.<session>`, so a restart neither loses the summary
+        #: nor re-summarises the turns it already covers.
+        self.summary_upto = 0
+        self.summary_retry_at = 0.0
+        self.summary_backoff_s = 0.0
+        #: Calls that did not happen because the robot was speaking. Not
+        #: failures: the yield rule (`REWRITE-PLAN.md` 6.1) working.
+        self.summary_deferred = 0
+        #: True straight after `install_summary`: the next seal renders the
+        #: whole region (summary block first, then the turns kept verbatim and
+        #: whatever arrived while the call ran) and estimates the block count
+        #: from the text rather than counting turns. Task 14 Part E.2 counted
+        #: "1 + the turns since", which is right only while a summary folds in
+        #: the WHOLE region; D.10 folds in the oldest half, so the count that
+        #: restarts is one block for the summary plus however many blocks the
+        #: kept turns actually measure.
+        self._after_summary = False
         #: `per_turn` only, and the whole mechanic of it: the region exactly as
         #: the last seal left it -- header, intro, every sealed line and the
         #: filler blocks between them -- ending on a block boundary. It is
@@ -546,7 +675,11 @@ class SessionHistory:
         self.summarised = 0
         self.summary_in_flight = False
         self.summary_failures = 0
-        self._restart_want = None
+        self.summary_upto = 0
+        self.summary_retry_at = 0.0
+        self.summary_backoff_s = 0.0
+        self.summary_deferred = 0
+        self._after_summary = False
         self._sealed_text = ""
         self.sealed_entries = 0
         self._text = None
@@ -688,15 +821,34 @@ class SessionHistory:
 
     @property
     def needs_summary(self) -> bool:
-        """`per_turn` at its ceiling, with no summary call already in flight.
+        """`per_turn` at its ceiling, with no call in flight and none owed.
 
         The replacement for drop-oldest, and the reason `per_turn` has no
         drop-oldest: Part E.6 measured the turn after a drop paying 8.2 s,
         because dropping the oldest block shifts every byte above it and the
         whole region is re-prefilled.
         """
-        return (self.layout == LAYOUT_PER_TURN and bool(self.entries)
-                and not self.summary_in_flight and self.at_ceiling)
+        return self.may_summarise()
+
+    def may_summarise(self, now: float | None = None) -> bool:
+        """`needs_summary` with the clock made explicit, for the backoff.
+
+        Task 14 Part D.10, the third part of the D-D1 fix. Before it, a summary
+        that failed was re-made at the **next terminal turn** -- so on `reachy`,
+        where the call could not succeed at all, one was issued every ~50 s for
+        the life of the process. The retry is now the integrations' shape: 60 s
+        after the first failure, doubling to a 10-minute cap, cleared the
+        moment one lands.
+        """
+        if self.layout != LAYOUT_PER_TURN or not self.entries:
+            return False
+        if self.summary_in_flight or not self.at_ceiling:
+            return False
+        if self.summary_retry_at:
+            at = time.time() if now is None else float(now)
+            if at < self.summary_retry_at:
+                return False
+        return True
 
     @property
     def tokens(self) -> int:
@@ -786,7 +938,27 @@ class SessionHistory:
         return dropped
 
     # -- the summary that replaces the sealed blocks (task 14 Part E.2) ----
-    def begin_summary(self) -> tuple[str, int, int]:
+    def summary_split(self, fraction: float = SUMMARY_FRACTION) -> int:
+        """How many of the oldest entries one summary folds in.
+
+        At least one, never all of them while there is more than one, and cut
+        on a **run boundary** so a person's line and the robot's answer to it
+        are summarised together or not at all: half a run in the condensation
+        and half of it verbatim would read as two different exchanges.
+        """
+        n = len(self.entries)
+        if n <= 1:
+            return n
+        cut = max(1, min(n - 1, int(n * max(0.05, min(1.0, float(fraction))))))
+        run = self.entries[cut - 1].run_id
+        if run is not None:
+            while cut < n and self.entries[cut].run_id == run:
+                cut += 1
+            if cut >= n:  # the whole region is one run: keep it whole
+                cut = n
+        return cut
+
+    def begin_summary(self, fraction: float = SUMMARY_FRACTION) -> tuple[str, int, int]:
         """Claim the summary call. Returns (text to summarise, up to, turns).
 
         The region is left exactly as it is: it keeps serving every turn,
@@ -796,10 +968,25 @@ class SessionHistory:
 
         `up to` is the highest `turns.id` the summary covers. Turns that arrive
         while the call is in flight are past it and stay verbatim, which is
-        what "the count restarts at 1 + the turns since" means.
+        what "the count restarts at the summary plus the turns since" means.
+
+        **The oldest half, not the whole region** (task 14 Part D.10, D-D1 fix
+        (b)). Part E.2 summarised everything the region held, which is fine on
+        a 16-turn probe (934 prompt tokens) and is not fine on the robot: on
+        `reachy` the same call carried **16,590 tokens** and its 30 s deadline
+        never had a chance. Folding the oldest half keeps the prompt bounded
+        whatever the ceiling is, keeps the newest half **verbatim**, and leaves
+        a region that is the summary block plus the turns nobody has finished
+        talking about. An existing summary rides along at the front of the
+        text, so a second summary condenses the first rather than dropping it.
         """
+        cut = self.summary_split(fraction)
+        parts = [HISTORY_HEADER, "", HISTORY_INTRO]
+        if self.summary:
+            parts += ["", SUMMARY_MARKER, "", SUMMARY_NOTE, "", self.summary]
+        parts += [""] + [e.line for e in self.entries[:cut]]
         self.summary_in_flight = True
-        return self.lines_text(), self.entries[-1].row_id, len(self.entries)
+        return "\n".join(parts), self.entries[cut - 1].row_id, cut
 
     def install_summary(self, text: str, upto_row_id: int,
                         *, now: float | None = None) -> int:
@@ -831,9 +1018,15 @@ class SessionHistory:
         self.summaries += 1
         self.summarised += folded
         self.summary_in_flight = False
-        # The count restarts at one -- the summary block -- plus whatever
-        # arrived while the call was in flight.
-        self._restart_want = 1 + len(self.entries)
+        self.summary_upto = max(self.summary_upto, int(upto_row_id))
+        # One that landed clears the backoff: the next ceiling is a fresh
+        # event, not the next attempt at this one.
+        self.summary_retry_at = 0.0
+        self.summary_backoff_s = 0.0
+        # The count restarts at the summary block plus the blocks the turns
+        # that were KEPT verbatim measure -- `seal` estimates that from the
+        # text, which is the only honest count once the fold is a fraction.
+        self._after_summary = True
         # The region's first bytes have changed, so none of it is cached any
         # more and none of it may be treated as frozen: the next seal renders
         # it whole (summary block first, then the turns since) and re-warms it.
@@ -846,16 +1039,74 @@ class SessionHistory:
         self._text = None
         return folded
 
-    def fail_summary(self) -> None:
-        """The call did not come back. Keep the region and try again.
+    def fail_summary(self, *, now: float | None = None) -> float:
+        """The call did not come back. Keep the region and back off.
 
         "What if the summary call fails: keep the region at the ceiling and
-        retry at the next seal, never block a turn." The region is untouched,
-        so the robot still remembers everything it did a second ago; the next
-        terminal turn sees `needs_summary` again and the call is re-made.
+        retry, never block a turn." The region is untouched, so the robot still
+        remembers everything it did a second ago.
+
+        **When** it retries is task 14 Part D.10's change. Part E.2 retried at
+        the next terminal turn, which on `reachy` meant 34 calls that could not
+        succeed, one every ~50 s, each holding a Tier A slot for its whole 30 s
+        deadline (D.9.6, D-D1). The retry is now 60 s after the first failure,
+        doubling to a 10-minute cap -- the shape task 12 Part D set for the
+        integration probes -- and `install_summary` clears it. Returns the
+        wait, for the caller's log line.
         """
+        at = time.time() if now is None else float(now)
         self.summary_in_flight = False
         self.summary_failures += 1
+        wait = (SUMMARY_RETRY_MIN_S if self.summary_backoff_s <= 0 else
+                min(SUMMARY_RETRY_MAX_S, self.summary_backoff_s * SUMMARY_RETRY_FACTOR))
+        self.summary_backoff_s = wait
+        self.summary_retry_at = at + wait
+        return wait
+
+    def defer_summary(self, *, now: float | None = None,
+                      wait: float = SUMMARY_HELD_RETRY_S) -> None:
+        """The call did not happen: the robot was speaking. Not a failure.
+
+        `REWRITE-PLAN.md` 6.1's yield rule reaches the summariser at two
+        places -- here, before the region is even claimed, and structurally at
+        the gateway (`ModelGateway._check_ambient_hold`). Neither counts
+        against the backoff: nothing was tried and nothing failed.
+        """
+        at = time.time() if now is None else float(now)
+        self.summary_in_flight = False
+        self.summary_deferred += 1
+        self.summary_retry_at = max(self.summary_retry_at, at + max(0.0, float(wait)))
+
+    def adopt_summary(self, text: str, upto_row_id: int, *,
+                      at: float | None = None, covered: int = 0) -> bool:
+        """Install a summary this process did not write: the persisted one.
+
+        Task 14 Part D.10, D-D1 fix (d). Part E.2 left the summary in memory
+        only, so a restart rebuilt the region from `turns`, found it over the
+        ceiling and paid for the same condensation again (E.2.12.4, "the robot
+        can pay two summaries either side of a restart" -- and on `reachy`,
+        where the call never completed, it paid for it every ~50 s forever).
+        The `state` row `history.summary.<session>` carries the text and the
+        turn range; `HistorySource.refresh` adopts it before the first row is
+        read, so the turns it covers are never replayed at all.
+
+        Only ever called on an empty region (a fresh process, or a region just
+        reset by a day boundary), which is why it does not have to fold
+        anything: `last_row_id` moves up to the range's end and `refresh`
+        starts there.
+        """
+        body = summary_body(text)
+        if not body or self.entries or self.summary:
+            return False
+        self.summary = body
+        self.summary_words = _words(SUMMARY_MARKER) + _words(SUMMARY_NOTE) + _words(body)
+        self.lines_words += self.summary_words
+        self.summary_at = at
+        self.summary_upto = int(upto_row_id)
+        self.summarised += max(0, int(covered))
+        self.last_row_id = max(self.last_row_id, int(upto_row_id))
+        self._text = None
+        return True
 
     def seal(self, base_text: str, base_tokens: int, aligner: PrefixAligner,
              *, now: float | None = None) -> HistoryReseed | None:
@@ -878,11 +1129,14 @@ class SessionHistory:
         reason = "grew"
         dropped = 0
         want = before + 1
-        if self._restart_want is not None:
+        if self._after_summary:
             # Straight after `install_summary`: one block for the summary plus
-            # the turns that arrived while it was being written.
-            want = max(1, self._restart_want)
-            self._restart_want = None
+            # whatever the turns kept verbatim measure. The estimate is the
+            # same cheap word count the first seal of a process uses, and for
+            # the same reason -- the region's first bytes have just moved, so
+            # there is nothing sealed to count from.
+            want = max(1, self.estimated_blocks)
+            self._after_summary = False
             reason = "summary"
         elif before == 0:
             reason = "first"
@@ -982,6 +1236,14 @@ class SessionHistory:
             "summary_at": self.summary_at,
             "summary_in_flight": self.summary_in_flight,
             "summary_failures": self.summary_failures,
+            # Task 14 Part D.10: the turn range the summary covers, the
+            # backoff, and the calls the yield rule deferred. Without these
+            # `summary_failures: 12` was the only visible symptom of D-D1 and
+            # it said nothing about why or when the next attempt would be.
+            "summary_upto": self.summary_upto,
+            "summary_backoff_s": self.summary_backoff_s,
+            "summary_retry_at": self.summary_retry_at,
+            "summary_deferred": self.summary_deferred,
         }
 
 
@@ -1022,6 +1284,52 @@ class HistorySource:
         except (TypeError, ValueError):
             return 0
 
+    def summary_row(self, session_id: str) -> Mapping[str, Any] | None:
+        """`state.history.summary.<session>`, or None. Task 14 Part D.10.
+
+        The shape is in `docs/contracts/store.md` ("history.summary.<session>"):
+        `text`, `upto_row_id`, `covered`, `boundary_seq`, `at`, `chars`. Read
+        the same way every other state read here is -- swallowed on error,
+        because a store hiccup must cost a memory and never a turn.
+        """
+        try:
+            row = self.store.get("state", summary_state_key(session_id))
+        except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
+            self.log.debug("history: %s unreadable", summary_state_key(session_id),
+                           exc_info=True)
+            return None
+        record = (row or {}).get("json") if row else None
+        return record if isinstance(record, Mapping) else None
+
+    def adopt_summary(self, history: SessionHistory) -> bool:
+        """Put the persisted summary back on an empty region, if it fits.
+
+        "Fits" is one condition: the row was written inside the day the region
+        is scoped to (`boundary_seq`). A summary of yesterday's conversation
+        has nothing to do with a region that starts at this morning's boundary,
+        and the day boundary is exactly the line the region resets on.
+        """
+        if history.entries or history.summary:
+            return False
+        record = self.summary_row(history.session_id)
+        if not record:
+            return False
+        try:
+            upto = int(record.get("upto_row_id") or 0)
+            boundary = int(record.get("boundary_seq") or 0)
+            covered = int(record.get("covered") or 0)
+        except (TypeError, ValueError):
+            return False
+        if upto <= 0 or boundary != history.boundary_seq:
+            return False
+        adopted = history.adopt_summary(str(record.get("text") or ""), upto,
+                                        at=record.get("at"), covered=covered)
+        if adopted:
+            self.log.info("history: session %s adopted the persisted summary "
+                          "(%d turn(s) up to row %d, %d char(s))",
+                          history.session_id, covered, upto, len(history.summary))
+        return adopted
+
     def refresh(self, history: SessionHistory) -> int:
         """Bring `history` up to date. Returns the entries it gained.
 
@@ -1037,6 +1345,9 @@ class HistorySource:
         boundary = self.boundary_seq()
         if boundary != history.boundary_seq:
             history.reset(boundary)
+        # Task 14 Part D.10: the summary a previous process wrote goes back on
+        # BEFORE the rows are read, so the turns it covers are never replayed.
+        self.adopt_summary(history)
         try:
             rows = self.store.query(
                 "turns",

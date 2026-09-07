@@ -1,0 +1,50 @@
+# task 14 Part D.10: the D-D1 / D-D2 fix, versions and the state before the fix restart
+$ date -u -> 2026-09-07T00:05:11Z
+$ uname -a -> Linux gx10-1 6.17.0-1032-nvidia #32-Ubuntu SMP PREEMPT_DYNAMIC Wed Aug 19 17:40:46 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+$ uv --version -> uv 0.12.9 (aarch64-unknown-linux-gnu)
+$ uv run python -V -> Python 3.12.14
+$ nvidia-smi --query-gpu=name,driver_version --format=csv,noheader -> NVIDIA GB10, 580.173.02
+$ git log --oneline -1 -> 9715968 Task 15 Part D step 0: brain rebound to loopback and Wi-Fi, robot on 10.0.0.44
+
+$ git status --porcelain (this pass's tree):
+ M .gitignore
+ M REWRITE-PLAN.md
+ M bench/14/partD/run_arm.sh
+ M brain/src/brain/app.py
+ M brain/src/brain/context/__init__.py
+ M brain/src/brain/context/history.py
+ M brain/src/brain/gateway/__init__.py
+ M brain/src/brain/gateway/errors.py
+ M brain/src/brain/gateway/gateway.py
+ M brain/src/brain/mind_loop/loop.py
+ M brain/src/brain/mind_loop/route_effects.py
+ M deploy/brain.env.example
+ M docs/contracts/store.md
+ M docs/rules/brain-core.md
+ M tests/rules/test_history.py
+ M tests/rules/test_mind_loop.py
+ M tests/rules/test_yield.py
+?? bench/08/live/20260906T235957Z/
+?? bench/08/live/20260907T000009Z/
+?? bench/08/live/20260907T000022Z/
+?? bench/08/live/20260907T000035Z/
+?? bench/14/fixes/
+?? bench/15/partA/
+?? bench/15/partB/
+
+$ systemctl --user show brain:
+MainPID=1429060
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Sun 2026-09-06 23:56:07 UTC
+$ the engine units, none of which this pass touches:
+  tier-a-vllm: 2306 active Sun 2026-09-06 05:51:50 UTC 
+  tier-b-vllm: 42210 active Sun 2026-09-06 05:54:53 UTC 
+  tts-qwen3-vc: 202095 active Sun 2026-09-06 09:10:23 UTC 
+  stt-nemo-speech: 43533 active Sun 2026-09-06 05:57:07 UTC 
+
+$ pgrep -a pytest -> (empty)
+$ env anchors (BRAIN_MIND_* only):
+BRAIN_MIND_LOOP=1
+BRAIN_MIND_YIELD=1
+$ stat -c '%a %U' brain.env -> 600 ryan

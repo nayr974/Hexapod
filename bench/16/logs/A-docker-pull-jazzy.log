@@ -1,0 +1,28 @@
+2026-09-07T00:29:39Z
+CMD: docker pull ros:jazzy-ros-base
+jazzy-ros-base: Pulling from library/ros
+0b613318ea87: Already exists
+02772dfc3a5f: Pulling fs layer
+a9b69bcc24d3: Pulling fs layer
+c78357500e5f: Pulling fs layer
+76e1cab8e776: Pulling fs layer
+cda397495263: Pulling fs layer
+76d153a4b9db: Pulling fs layer
+7fec7af2f062: Pulling fs layer
+f1f35151bd6a: Pulling fs layer
+600c7c7a1562: Pulling fs layer
+76d153a4b9db: Waiting
+cda397495263: Waiting
+600c7c7a1562: Waiting
+f1f35151bd6a: Waiting
+7fec7af2f062: Waiting
+76e1cab8e776: Waiting
+02772dfc3a5f: Verifying Checksum
+02772dfc3a5f: Download complete
+02772dfc3a5f: Pull complete
+c78357500e5f: Download complete
+a9b69bcc24d3: Verifying Checksum
+a9b69bcc24d3: Download complete
+a9b69bcc24d3: Pull complete
+c78357500e5f: Pull complete
+cda397495263: Verifying Checksum

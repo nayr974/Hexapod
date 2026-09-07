@@ -1,0 +1,1 @@
+wrote /home/ryan/Repos/Hexapod/bench/14/partD/runs/appraiser-off-recheck/measure.md  (20 chain rows, 11 Pi summaries)

@@ -704,7 +704,13 @@ async def test_one_whole_tick_writes_an_appraiser_row_and_a_route_row(store):
     assert store.query("ledger", where={"source": "appraiser"})[0]["json"]["event"] == "appraisal"
     assert store.query("ledger", where={"source": "route"})[0]["json"]["tier"] == "feel"
     health = loop.health()
-    assert health["last_appraisal"]["tier"] == "feel"
+    # Defect D-D2 (`docs/results/14-mind-slice-1.md` D.9.6, fixed in D.10):
+    # `tier` is the tier the call ran on and `route` is the verdict. The live
+    # value was `{"tier": "hold", ...}`, and `hold` is not a tier.
+    assert health["last_appraisal"]["route"] == "feel"
+    assert health["last_appraisal"]["tier"] == "a"
+    row = store.get("state", "mind.appraisal")["json"]
+    assert row["tier"] == "a" and row["route"] == "feel"
     assert health["counters"]["appraised"] == 1
 
 
@@ -716,7 +722,10 @@ async def test_an_unreachable_appraiser_still_writes_a_status_row(store):
     assert got == {"tier": "hold", "why": "appraiser unreachable"}
     row = store.query("ledger", where={"source": "appraiser"}, order="id desc", limit=1)[0]
     assert row["json"]["appraisal"]["impulse"] == "(appraiser unreachable — holding)"
-    assert loop.health()["last_appraisal"]["tier"] == "hold"
+    # D-D2: an unreachable appraiser still ran on a tier, and the verdict is
+    # the hold. Both names, both true.
+    health = loop.health()["last_appraisal"]
+    assert health["route"] == "hold" and health["tier"] == "a"
 
 
 async def test_the_route_job_decays_pressure_with_no_bid(store):

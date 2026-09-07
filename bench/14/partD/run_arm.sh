@@ -37,12 +37,19 @@
 # empty. The Pi at 10.0.0.43 will speak all ten replies out loud in every arm.
 set -u
 ARM="${1:?usage: run_arm.sh <appraiser-on|appraiser-yield|appraiser-off>}"
+# Task 14 Part D.10 added the three `-recheck` names and SKIP_RESTART. The
+# re-check arms are the same arms, on the D-D1/D-D2 fix, written to their own
+# directories so D.9's runs stay exactly as they were measured; SKIP_RESTART=1
+# runs an arm on the knobs a previous step already loaded, which is how the
+# control re-check avoids spending a restart it does not need (the fix's own
+# restart set LOOP=0 YIELD=1 and the summary was fired under it).
 case "$ARM" in
-  appraiser-on)    LOOP=1; YIELD=0 ;;
-  appraiser-yield) LOOP=1; YIELD=1 ;;
-  appraiser-off)   LOOP=0; YIELD=1 ;;   # yield is moot with no ambient job
+  appraiser-on|appraiser-on-recheck)       LOOP=1; YIELD=0 ;;
+  appraiser-yield|appraiser-yield-recheck) LOOP=1; YIELD=1 ;;
+  appraiser-off|appraiser-off-recheck)     LOOP=0; YIELD=1 ;;  # yield is moot with no ambient job
   *) echo "unknown arm: $ARM" >&2; exit 2 ;;
 esac
+SKIP_RESTART="${SKIP_RESTART:-0}"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUT="$REPO/bench/14/partD/runs/$ARM"
@@ -56,9 +63,19 @@ cd "$REPO"
 echo "=== arm $ARM: BRAIN_MIND_LOOP=$LOOP BRAIN_MIND_YIELD=$YIELD, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 # 1 -------------------------------------------------------------- the knobs
-bash bench/14/partD/set_mind_knobs_and_restart.sh "$LOOP" "$YIELD" \
-     > "$OUT/00-restart.txt" 2>&1
-grep -E "^status:|^restart issued|^status ok|^mind\.|MainPID|NRestarts" "$OUT/00-restart.txt" | head -12
+if [ "$SKIP_RESTART" = "1" ]; then
+  {
+    echo "# SKIP_RESTART=1: this arm runs on the knobs already loaded."
+    echo "\$ date -u -> $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    grep "^BRAIN_MIND_LOOP=" "$HOME/.config/hexapod/brain.env" || echo "(absent)"
+    grep "^BRAIN_MIND_YIELD=" "$HOME/.config/hexapod/brain.env" || echo "(absent)"
+    systemctl --user show brain -p MainPID -p NRestarts -p ActiveEnterTimestamp -p ActiveState
+  } > "$OUT/00-restart.txt" 2>&1
+else
+  bash bench/14/partD/set_mind_knobs_and_restart.sh "$LOOP" "$YIELD" \
+       > "$OUT/00-restart.txt" 2>&1
+fi
+grep -E "^status:|^restart issued|^status ok|^mind\.|MainPID|NRestarts|SKIP_RESTART" "$OUT/00-restart.txt" | head -12
 
 # 2 ----------------------------------------------------------------- the box
 bash bench/12/partE/box_snapshot.sh "$ARM before" > "$OUT/box-before.txt" 2>&1

@@ -1,0 +1,8 @@
+# SKIP_RESTART=1: this arm runs on the knobs already loaded.
+$ date -u -> 2026-09-07T00:13:58Z
+BRAIN_MIND_LOOP=0
+BRAIN_MIND_YIELD=1
+MainPID=1435702
+NRestarts=0
+ActiveState=active
+ActiveEnterTimestamp=Mon 2026-09-07 00:09:59 UTC

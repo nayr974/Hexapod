@@ -29,6 +29,7 @@ import httpx
 
 from .embed import EMBED_DIM, Embedder, default_embedder
 from .errors import (
+    AmbientHeld,
     BadJson,
     DeadlineExceeded,
     EngineError,
@@ -57,6 +58,13 @@ from .types import (
 
 #: How much of an error body the ledger and the console keep.
 BODY_SNIPPET = 2000
+
+#: The priority at which a request stops being the turn's own work and starts
+#: being ambient. `docs/contracts/model-gateway.md`: "0 interactive, 1 ambient,
+#: 2 nightly". Task 14 Part D.10 makes that number structural: with an
+#: `ambient_hold` installed, a Tier A request at this priority or worse does
+#: not leave the process while the robot is speaking.
+AMBIENT_PRIORITY = 1
 
 
 def _now_iso() -> str:
@@ -231,12 +239,20 @@ class ModelGateway:
         ledger: LedgerSink | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
         embedder: Embedder | None = None,
+        ambient_hold: Any = None,
     ) -> None:
         self.config = config or GatewayConfig.default()
         self.ledger: LedgerSink = ledger if ledger is not None else InMemoryLedger()
         self._transport = transport
         self._clients: dict[str, httpx.AsyncClient] = {}
         self._embedder = embedder
+        #: Task 14 Part D.10: the scheduler's `SpeechHold`, installed by
+        #: `Brain._lifespan` the moment the scheduler exists. Duck-typed on
+        #: `held()`, `note_held(name)` and `reason` so this module imports
+        #: nothing from the scheduler and a test can pass a stub. `None` --
+        #: every gateway built outside the brain process -- is the behaviour
+        #: this class had before the hold existed.
+        self.ambient_hold: Any = ambient_hold
 
     # ---- lifecycle -----------------------------------------------------
 
@@ -278,6 +294,53 @@ class ModelGateway:
             return False
         return resp.status_code == 200
 
+    # ---- the yield valve, task 14 Part D.10 -----------------------------
+
+    def _check_ambient_hold(self, req: Any) -> None:
+        """`REWRITE-PLAN.md` 6.1: ambient consumers yield while it speaks.
+
+        The rule's final form, and the one place it is enforced. Part D shipped
+        it as a gate on `Scheduler.run_job`, which holds the jobs the scheduler
+        fires and nothing else: Part D.9 then measured a second Tier A ambient
+        consumer -- the history summariser, fired by a store view hook rather
+        than by a job -- running 34 times *under* the robot's own audio, with
+        the hold up, because it is not a job (`docs/results/14-mind-slice-1.md`
+        D.9.6, defect D-D1). A registry the summariser could join would have
+        fixed that one consumer; keying on `tier` and `priority` fixes every
+        consumer, including the ones 6.1 names that do not exist yet (the scene
+        gist, enrichment, the nightly jobs).
+
+        Three properties this shape has and a registry does not:
+
+        * **The turn path cannot be held.** A turn is `priority=0` by
+          construction (`RunEngine.priority`, `deep_think`, the camera tool,
+          recall and the prefix warm are all 0), so the branch is not taken
+          for anything a person is waiting on.
+        * **Tier B is exempt without an exception.** The floor classifier is
+          `priority=1` on tier `b`; there is no list it could be left off.
+        * **Nothing is cancelled mid-call.** The check is at the call, so a
+          request already streaming when the first token lands finishes -- the
+          same decision `SpeechHold` documents ("a hold that is never cleared
+          is worse than a hold that is never taken").
+        """
+        hold = self.ambient_hold
+        if hold is None or req.tier != "a" or int(req.priority) < AMBIENT_PRIORITY:
+            return
+        try:
+            if not hold.held():
+                return
+        except Exception:  # noqa: BLE001 - a broken valve never stops a call
+            return
+        consumer = str((req.tags or {}).get("consumer") or "ambient")
+        reason = str(getattr(hold, "reason", "") or "the robot is speaking")
+        with contextlib.suppress(Exception):
+            hold.note_held(f"gateway:{consumer}")
+        raise AmbientHeld(
+            f"tier {req.tier}: {consumer} is ambient (priority {req.priority}) and "
+            f"the robot is speaking ({reason})",
+            tier=req.tier, priority=int(req.priority), consumer=consumer, reason=reason,
+        )
+
     # ---- the three methods ---------------------------------------------
 
     async def stream_turn(self, req: TurnRequest) -> AsyncIterator[Delta]:
@@ -289,6 +352,7 @@ class ModelGateway:
         """
         cfg = self.config.for_tier(req.tier)
         _check_images(req.messages)
+        self._check_ambient_hold(req)
         call = _Call("stream_turn", req)
         budget = _Budget(req.deadline_s, call.t0, req.tier)
         body = _body(cfg, req, stream=True)
@@ -469,6 +533,7 @@ class ModelGateway:
     ) -> tuple[_Call, dict[str, Any]]:
         cfg = self.config.for_tier(req.tier)
         _check_images(req.messages)
+        self._check_ambient_hold(req)
         call = _Call(method, req)
         error: BaseException | None = None
         try:

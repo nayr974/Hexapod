@@ -1,0 +1,15 @@
+presence_keepalive: every 30s into /home/ryan/.local/share/hexapod/hexapod.db (pid 1449654)
+--- 2026-09-07T00:18:19Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:18:17.650Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:18:17.650Z"}
+--- 2026-09-07T00:18:49Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:18:47.777Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:18:47.777Z"}
+--- 2026-09-07T00:19:19Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:19:17.940Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:19:17.940Z"}
+--- 2026-09-07T00:19:50Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:19:48.109Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:19:48.109Z"}
+--- 2026-09-07T00:20:20Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:20:18.228Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:20:18.228Z"}
+--- 2026-09-07T00:20:50Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:20:48.397Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:20:48.397Z"}
+--- 2026-09-07T00:21:20Z
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:21:18.535Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:21:18.535Z"}

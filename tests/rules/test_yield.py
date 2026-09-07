@@ -600,6 +600,126 @@ async def test_a_held_scheduler_still_lets_a_turns_gate_call_run(store):
 
 
 # ==========================================================================
+# 5b. the rule's final form: EVERY ambient Tier A call yields (Part D.10)
+# ==========================================================================
+
+
+def offline_config():
+    """Both tiers pointed at a closed port. gx10-1 runs the real engines on
+    8000 and 8004; a test must never send them anything, so a call that is NOT
+    held is asserted by the `TierUnavailable` a refused socket raises."""
+    from brain.gateway import GatewayConfig, TierConfig
+
+    dead = "http://127.0.0.1:9"  # discard, and nothing is bound to it here
+    return GatewayConfig(
+        a=TierConfig(base_url=dead, served_model_name="tier-a", connect_timeout_s=0.25),
+        b=TierConfig(base_url=dead, served_model_name="tier-b", connect_timeout_s=0.25),
+    )
+
+
+def gateway_with_hold(hold):
+    """A real `ModelGateway` with the valve installed and no engine behind it."""
+    from brain.gateway import ModelGateway
+
+    return ModelGateway(offline_config(), ambient_hold=hold)
+
+
+async def test_a_priority_one_tier_a_call_is_held_whoever_issues_it(store):
+    """Task 14 Part D.10, defect D-D1(e), and the reason the rule moved.
+
+    Part D held the jobs the scheduler fires. D.9 then measured a second Tier A
+    ambient consumer -- the history summariser, fired by a store view hook --
+    making 34 priority-1 calls *under* the robot's own audio with the hold up,
+    because it is not a job. The hold is now checked where every call in the
+    process passes, keyed on the two fields the contract defines.
+    """
+    from brain.gateway import AmbientHeld, CompletionRequest, JsonRequest
+
+    clock = Clock()
+    hold = SpeechHold(clock=clock)
+    gw = gateway_with_hold(hold)
+    hold.hold("first token of r1")
+
+    # The summariser: not a job, not in any registry, held anyway.
+    with pytest.raises(AmbientHeld) as caught:
+        await gw.complete(CompletionRequest(
+            tier="a", priority=1, deadline_s=60.0,
+            messages=[{"role": "user", "content": "summarise"}],
+            tags={"consumer": "history_summary"}))
+    assert caught.value.consumer == "history_summary"
+    # The appraiser, on the same rule and the same branch.
+    with pytest.raises(AmbientHeld):
+        await gw.complete_json(JsonRequest(
+            tier="a", priority=1, deadline_s=10.0, schema={"type": "object"},
+            messages=[{"role": "user", "content": "appraise"}],
+            tags={"consumer": "appraiser"}))
+    # Both refused fires are visible where every held fire is visible, and no
+    # `model_gateway` row was written: nothing was sent.
+    assert hold.held_by == {"gateway:history_summary": 1, "gateway:appraiser": 1}
+    assert hold.held_count == 2
+    assert list(gw.ledger.rows) == [] if hasattr(gw.ledger, "rows") else True
+
+    await gw.aclose()
+
+
+async def test_the_floor_classifiers_tier_b_call_is_never_held_at_the_gateway():
+    """6.1's exemption, structurally: the floor classifier is `priority=1` on
+    tier **b** (`brain/turn/gates.py`, `FLOOR_CLASSIFY_PRIORITY`), so it is not
+    on the branch at all -- there is no list it could be left off."""
+    from brain.gateway import JsonRequest, TierUnavailable
+    from brain.turn.gates import FLOOR_CLASSIFY_PRIORITY
+
+    hold = SpeechHold(clock=Clock())
+    gw = gateway_with_hold(hold)
+    hold.hold("first token of r1")
+
+    assert FLOOR_CLASSIFY_PRIORITY == 1, "the same priority; only the tier differs"
+    with pytest.raises(TierUnavailable):
+        # It goes out -- and fails on the socket, because nothing is listening
+        # in this test. A held call would have raised `AmbientHeld` first.
+        await gw.complete_json(JsonRequest(
+            tier="b", priority=FLOOR_CLASSIFY_PRIORITY, deadline_s=1.0,
+            schema={"type": "object"},
+            messages=[{"role": "user", "content": "who has the floor"}],
+            tags={"kind": "floor-classify"}))
+    assert hold.held_by == {}, "and nothing counted it as held work"
+    await gw.aclose()
+
+
+async def test_the_turn_path_is_never_held_by_the_gateway():
+    """A turn is `priority=0` by construction, so the branch is not taken for
+    anything a person is waiting on -- the property that makes it safe to put
+    the check on the one path every call takes."""
+    from brain.gateway import TierUnavailable, TurnRequest
+
+    hold = SpeechHold(clock=Clock())
+    gw = gateway_with_hold(hold)
+    hold.hold("first token of r1")
+    with pytest.raises(TierUnavailable):
+        async for _ in gw.stream_turn(TurnRequest(
+                tier="a", priority=0, deadline_s=1.0,
+                messages=[{"role": "user", "content": "hello"}],
+                tags={"consumer": "turn"})):
+            pass
+    assert hold.held_by == {}
+    await gw.aclose()
+
+
+async def test_a_gateway_with_no_valve_is_the_gateway_this_class_always_was():
+    """Every `ModelGateway` built outside the brain process -- the benches, the
+    contract tests -- has no hold and is unchanged by this."""
+    from brain.gateway import CompletionRequest, ModelGateway, TierUnavailable
+
+    gw = ModelGateway(offline_config())
+    assert gw.ambient_hold is None
+    with pytest.raises(TierUnavailable):
+        await gw.complete(CompletionRequest(
+            tier="a", priority=1, deadline_s=1.0,
+            messages=[{"role": "user", "content": "hi"}]))
+    await gw.aclose()
+
+
+# ==========================================================================
 # 6. preempt on the wire: a voice turn against a delivery run at 15
 # ==========================================================================
 

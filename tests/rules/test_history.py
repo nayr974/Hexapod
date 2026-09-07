@@ -19,16 +19,21 @@ from __future__ import annotations
 
 import asyncio
 import pathlib
+import time
 
 import pytest
 from brain.context import (
     BLOCK_TOKENS,
     HISTORY_HEADER,
     SILENT_MARKER,
+    SUMMARY_RETRY_MAX_S,
+    SUMMARY_RETRY_MIN_S,
     ContextAssembler,
     HistorySource,
     PrefixAligner,
     SessionHistory,
+    summary_deadline_s,
+    summary_state_key,
 )
 from brain.store import Store
 
@@ -864,10 +869,13 @@ def test_the_summary_replaces_the_sealed_blocks_and_the_count_restarts(store):
     region = asm.histories[SESSION]
     assert region.needs_summary
 
+    entries = len(region.entries)
     text, upto, turns = region.begin_summary()
     assert region.summary_in_flight is True
-    assert "question 1" in text and "answer 4" in text
-    assert turns == len(region.entries)
+    # Task 14 Part D.10: the OLDEST HALF, not the whole region. On `reachy` the
+    # whole region was 16,590 tokens into a call with a 30 s deadline (D-D1).
+    assert turns == entries // 2, "half the entries, cut on a run boundary"
+    assert "question 1" in text and "answer 4" not in text
     # A turn arrives while the call is in flight: it stays verbatim.
     say(store, SESSION, "pt99", "question 99", "answer 99")
     asm.refresh_history(SESSION)
@@ -876,18 +884,20 @@ def test_the_summary_replaces_the_sealed_blocks_and_the_count_restarts(store):
     assert folded == turns
     assert region.summary_in_flight is False
     assert region.summaries == 1 and region.summarised == turns
+    assert region.summary_upto == upto
     assert region.sealed_blocks == 0, "the region is unsealed: its first bytes moved"
 
     reseed = asm.seal_history(SESSION, stub_tokens)
     assert reseed.reason == "summary"
-    # "the count restarts at 1 + the turns since": one summary block plus the
-    # two rows (user + assistant) that landed while the call was in flight.
-    assert region.blocks == 1 + 2
+    # The count restarts at the summary block plus what the kept turns measure,
+    # which is the estimate the first seal of a process uses.
+    assert 1 <= region.blocks <= region.max_blocks
     system = asm.build("x", session_id=SESSION).messages[0]["content"]
     assert SUMMARY_MARKER in system
     assert "Ryan asked four things about gaits." in system
     assert "question 1" not in system, "the summarised turns are out of the prompt"
-    assert "question 99" in system, "the turns since are still verbatim"
+    assert "question 4" in system, "the newest half is still verbatim"
+    assert "question 99" in system, "and so are the turns since"
     # Nothing was deleted: every folded turn is still a `turns` row.
     kept = store.query("turns", where={"session_id": SESSION}, order="id asc")
     assert any("question 1" in (r["text"] or "") for r in kept)
@@ -903,12 +913,24 @@ def test_a_failed_summary_keeps_the_region_and_is_retried(store):
 
     region.begin_summary()
     assert region.needs_summary is False, "one call at a time"
-    region.fail_summary()
+    now = 1_000.0
+    wait = region.fail_summary(now=now)
 
     assert region.summary_failures == 1
     assert region.summaries == 0 and region.summary == ""
     assert asm.build("x", session_id=SESSION).messages[0]["content"] == before
-    assert region.needs_summary, "and the next terminal turn tries again"
+    # Task 14 Part D.10, the third part of the D-D1 fix: not "the next terminal
+    # turn" -- 60 s, doubling to a 10-minute cap. On `reachy` the old rule made
+    # 34 calls that could not succeed, one every ~50 s.
+    assert wait == SUMMARY_RETRY_MIN_S
+    assert region.may_summarise(now + 1) is False
+    assert region.may_summarise(now + wait + 0.1) is True
+    region.begin_summary()
+    assert region.fail_summary(now=now + 100) == 2 * SUMMARY_RETRY_MIN_S
+    for n in range(10):
+        region.begin_summary()
+        region.fail_summary(now=now + 200 + n)
+    assert region.summary_backoff_s == SUMMARY_RETRY_MAX_S, "capped at ten minutes"
 
 
 def test_a_summary_that_is_only_markup_is_not_installed(store):
@@ -1013,21 +1035,43 @@ async def test_the_ceiling_fires_one_summary_at_priority_one(store, monkeypatch)
 
     req = brain.gateway.completions[-1]
     assert req.tier == "a" and req.priority == 1
-    assert req.deadline_s == brain.config.history_summary_deadline_s
-    assert req.max_tokens == brain.config.history_summary_max_tokens
+    assert req.max_tokens == brain.config.history_summary_max_tokens == 256
+    assert req.thinking is False, "a thinking summary spends the budget reasoning"
     assert req.tags["consumer"] == "history_summary"
-    assert "question 1" in req.messages[-1]["content"], "the region's text goes in"
+    first = brain.gateway.completions[0].messages[-1]["content"]
+    assert "question 1" in first, "the region's oldest text goes in"
+    if len(brain.gateway.completions) > 1:
+        # A ceiling of two summarises often, and a later call carries the
+        # earlier summary at the front of its text: a condensation is folded
+        # forward, never dropped.
+        assert "Ryan asked about gaits" in req.messages[-1]["content"]
+    # D-D1 (a): the deadline is the floor plus what the call itself costs.
+    expected = summary_deadline_s(
+        summary["input_tokens"], req.max_tokens,
+        floor=brain.config.history_summary_deadline_s,
+        per_input_token=brain.config.history_summary_s_per_input,
+        per_output_token=brain.config.history_summary_s_per_output)
+    assert req.deadline_s == pytest.approx(expected)
+    assert req.deadline_s > brain.config.history_summary_deadline_s
 
     region = brain.assembler.histories[SESSION]
-    assert region.summaries == 1 and region.dropped == 0
+    # A ceiling of two on three turns: the oldest half is folded whenever the
+    # region reaches it, and nothing is ever dropped.
+    assert region.summaries >= 1 and region.dropped == 0
     system = brain.assembler.build("x", session_id=SESSION).messages[0]["content"]
     assert SUMMARY_MARKER in system and "Ryan asked about gaits" in system
     assert stub_tokens(system) % BLOCK_TOKENS == 0, "and it was re-sealed"
 
     rows = [r for r in store.query("ledger", where={"source": "gateway"})
             if (r["json"] or {}).get("event") == "history_summary"]
-    assert len(rows) == 1
-    assert rows[0]["json"]["session_id"] == SESSION
+    assert rows and rows[0]["json"]["session_id"] == SESSION
+    # D-D1 (d): the summary is persisted, so a restart adopts it instead of
+    # paying Tier A for the same condensation again.
+    row = store.get("state", summary_state_key(SESSION))
+    assert row is not None
+    saved = row["json"]
+    assert saved["text"] == region.summary and saved["upto_row_id"] == region.summary_upto
+    assert saved["covered"] == region.summarised
 
 
 @pytest.mark.asyncio
@@ -1048,7 +1092,12 @@ async def test_a_summary_call_that_fails_never_costs_a_turn(store, monkeypatch):
     rows = [r for r in store.query("ledger", where={"source": "gateway"})
             if (r["json"] or {}).get("event") == "history_summary"]
     assert rows and rows[-1]["json"]["ok"] is False
-    assert region.needs_summary
+    # Not "at the next seal": the backoff holds the next attempt off for a
+    # minute, and one failed call is one ledger row rather than one per turn.
+    assert region.needs_summary is False
+    assert region.summary_backoff_s == SUMMARY_RETRY_MIN_S
+    assert len(rows) == 1, "one failure, one call, one row"
+    assert region.may_summarise(time.time() + SUMMARY_RETRY_MIN_S + 1) is True
 
 
 @pytest.mark.asyncio
@@ -1070,3 +1119,205 @@ async def test_the_store_hook_seals_the_session_whose_turn_landed(store, monkeyp
     await brain._history_task
     assert brain.assembler.histories[PROBE].blocks == 1
     assert SESSION not in brain.assembler.histories, "and only that session"
+
+
+# -- task 14 Part D.10: the summariser that could not finish ----------------
+def test_the_deadline_is_sized_from_the_call_and_not_a_constant():
+    """Defect D-D1's arithmetic, as an assertion.
+
+    `docs/results/14-mind-slice-1.md` D.9.6: 34 `history_summary` calls on
+    `reachy`, 34 `DeadlineExceeded` at 30 s. The one that completed (23:36:01Z)
+    carried **16,590 prompt tokens** and decoded **306 completion tokens in
+    29,692 ms** -- 10.3 tok/s -- so the old bound of 384 output tokens was
+    ~37 s of decode alone and no 30 s deadline could ever have covered it.
+    """
+    from brain.context.history import (
+        DEFAULT_SUMMARY_DEADLINE_S,
+        DEFAULT_SUMMARY_MAX_TOKENS,
+    )
+
+    # What the robot actually sent, under the deadline it actually had.
+    assert DEFAULT_SUMMARY_MAX_TOKENS * 0.097 > 0.8 * DEFAULT_SUMMARY_DEADLINE_S, (
+        "the output alone is most of the floor: the floor cannot be the deadline")
+    sized = summary_deadline_s(16_590, 384, floor=30.0)
+    assert sized > 30.0 + 384 * 0.1, "the output allowance dominates"
+    assert sized > 70.0, "and the 30 s that failed 34 times is not near it"
+    # The shipped shape: the oldest half of a robot-sized region, 256 out.
+    assert 60.0 < summary_deadline_s(8_300, 256, floor=30.0) < 90.0
+    # Every term is linear and every term is a knob.
+    assert summary_deadline_s(0, 0, floor=12.0) == 12.0
+    assert summary_deadline_s(1_000, 0, floor=0.0, per_input_token=0.001) == 1.0
+    assert summary_deadline_s(0, 100, floor=0.0, per_output_token=0.5) == 50.0
+
+
+def test_the_oldest_half_is_cut_on_a_run_boundary(store):
+    """A person's line and the robot's answer to it are folded together."""
+    asm = per_turn_assembler(store, history_max_blocks=3)
+    for n in range(1, 7):
+        turn_and_seal(asm, store, n)
+    region = asm.histories[SESSION]
+    cut = region.summary_split()
+    assert cut == len(region.entries) // 2
+    assert region.entries[cut - 1].run_id != region.entries[cut].run_id
+    text, upto, turns = region.begin_summary()
+    assert upto == region.entries[cut - 1].row_id
+    assert turns == cut
+    # And the newest half never reaches the model.
+    assert "question 6" not in text and "question 1" in text
+
+
+def test_a_reply_cut_at_max_tokens_loses_its_partial_line():
+    """`finish_reason == "length"`: the last line is half a sentence, and half
+    a sentence in the system prompt is worse than nine lines instead of ten."""
+    from brain.context.history import summary_body
+
+    text = "Ryan said hello.\nHe asked about gaits.\nThe robot began to expl"
+    assert summary_body(text).endswith("began to expl")
+    assert summary_body(text, drop_partial=True) == (
+        "Ryan said hello.\nHe asked about gaits.")
+    # One line and nothing else is kept whole: dropping it is dropping the
+    # summary, and an empty summary is a failed summary.
+    assert summary_body("one line only", drop_partial=True) == "one line only"
+
+
+def test_a_restart_adopts_the_persisted_summary_and_never_replays_its_turns(store):
+    """D-D1 (d). Part E.2 kept the summary in memory only, so a restart rebuilt
+    the region from `turns`, found it over the ceiling and paid Tier A for the
+    same condensation again -- and on `reachy`, where the call never came back,
+    it paid the failed call from every start for ever."""
+    asm = per_turn_assembler(store, history_max_blocks=3)
+    for n in range(1, 5):
+        turn_and_seal(asm, store, n)
+    region = asm.histories[SESSION]
+    _text, upto, turns = region.begin_summary()
+    region.install_summary("Ryan asked about gaits and the kitchen.", upto)
+    store.set("state", summary_state_key(SESSION), {"json": {
+        "session": SESSION, "text": region.summary, "upto_row_id": upto,
+        "covered": turns, "boundary_seq": region.boundary_seq,
+        "chars": len(region.summary), "at": region.summary_at,
+    }}, writer="test")
+
+    # The restart: a new region, the same store.
+    fresh = SessionHistory(SESSION, block=BLOCK_TOKENS, max_blocks=3,
+                           layout=LAYOUT_PER_TURN)
+    source = HistorySource(store)
+    source.refresh(fresh)
+
+    assert fresh.summary == region.summary, "the summary came back"
+    assert fresh.summary_upto == upto
+    assert fresh.turns == len(region.entries), "and only the turns it does not cover"
+    assert all(e.row_id > upto for e in fresh.entries)
+    rendered = fresh.lines_text()
+    assert "question 1" not in rendered and "Ryan asked about gaits" in rendered
+
+    # A row from another day is not adopted: the region resets on the boundary.
+    other = SessionHistory(SESSION, block=BLOCK_TOKENS, max_blocks=3,
+                           layout=LAYOUT_PER_TURN)
+    other.boundary_seq = 999_999
+    assert source.adopt_summary(other) is False
+
+
+@pytest.mark.asyncio
+async def test_the_summariser_yields_while_the_robot_is_speaking(store, monkeypatch):
+    """`REWRITE-PLAN.md` 6.1's final form: the summariser is an ambient Tier A
+    consumer like any other, so it yields to speech. D.9.6 measured all 34 of
+    its calls going out *under* the robot's own audio with the hold up, because
+    it is not a scheduler job and the Part D gate only held jobs."""
+    import types
+
+    from brain.scheduler.hold import SpeechHold
+
+    brain = _per_turn_brain(store, monkeypatch, history_max_blocks=2)
+    hold = SpeechHold()
+    brain.scheduler = types.SimpleNamespace(speech_hold=hold)
+    hold.hold("first token")
+
+    for n in range(1, 4):
+        say(store, SESSION, f"r{n}", f"question {n}", f"answer {n}")
+        await brain.per_turn_seal(SESSION)
+
+    region = brain.assembler.histories[SESSION]
+    assert brain.gateway.completions == [], "not one call while it speaks"
+    assert region.summary_deferred >= 1 and region.summary_failures == 0, (
+        "deferred is not failed: the backoff is untouched")
+    assert region.at_ceiling and region.summary == ""
+    assert "question 1" in brain.assembler.build("x", session_id=SESSION).messages[0][
+        "content"], "and the region is served verbatim in the meantime"
+
+    hold.release("audio.end")
+    # The deferral asks the caller to come back in a few seconds rather than
+    # spinning on the valve; the next terminal turn is normally sooner.
+    assert region.summary_retry_at > 0.0
+    region.summary_retry_at = 0.0
+    result = await brain.summarise_history(SESSION)
+    assert result["ok"] is True and brain.gateway.completions
+
+
+@pytest.mark.asyncio
+async def test_only_one_summary_is_in_flight_in_the_whole_process(store, monkeypatch):
+    """One per region was Part E.2's rule; on a robot with a second session
+    open that is two priority-1 Tier A calls at once, which is the load D-D1
+    was made of."""
+    brain = _per_turn_brain(store, monkeypatch, history_max_blocks=2)
+    brain._summary_session = "reachy-iv"  # one is already running elsewhere
+    for n in range(1, 4):
+        say(store, SESSION, f"r{n}", f"question {n}", f"answer {n}")
+        say(store, PROBE, f"p{n}", f"probe {n}", f"reply {n}")
+        await brain.per_turn_seal(SESSION)
+        await brain.per_turn_seal(PROBE)
+
+    assert brain.gateway.completions == [], "neither session made the second call"
+    for session in (SESSION, PROBE):
+        region = brain.assembler.histories[session]
+        assert region.at_ceiling and region.summary == ""
+        assert region.summary_in_flight is False, "and neither one claimed it"
+        assert region.summary_failures == 0
+
+    result = await brain.summarise_history(SESSION)
+    assert result["ran"] is False and "in flight" in result["reason"]
+
+    brain._summary_session = None
+    result = await brain.summarise_history(SESSION)
+    assert result["ok"] is True and len(brain.gateway.completions) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_deferred_summary_comes_back_on_its_own(store, monkeypatch):
+    """`needs_summary` is only asked after a seal, so a region that reaches its
+    ceiling on the LAST turn of a conversation -- or that is over it at a
+    restart -- would wait for the next person to speak. Task 14 Part D.10 arms
+    a retry instead, and the retry re-asks every condition when it wakes."""
+    import types
+
+    from brain.scheduler.hold import SpeechHold
+
+    brain = _per_turn_brain(store, monkeypatch, history_max_blocks=2)
+    brain._history_loop = asyncio.get_running_loop()
+    hold = SpeechHold()
+    brain.scheduler = types.SimpleNamespace(speech_hold=hold)
+    hold.hold("first token")
+    for n in range(1, 4):
+        say(store, SESSION, f"r{n}", f"question {n}", f"answer {n}")
+        await brain.per_turn_seal(SESSION)
+
+    region = brain.assembler.histories[SESSION]
+    assert region.summary_deferred >= 1 and brain.gateway.completions == []
+    assert brain._summary_retry is not None, "and it is coming back"
+
+    # The retry wakes while the robot is still speaking: it defers again
+    # rather than sending, and arms itself once more.
+    brain._summary_retry.cancel()
+    brain._summary_retry = None
+    region.summary_retry_at = 0.0
+    brain._arm_summary_retry(SESSION, 1.0)
+    await asyncio.wait_for(brain._summary_retry, timeout=5)
+    assert brain.gateway.completions == [], "still speaking, still nothing sent"
+
+    # The audio ends; the next retry sends.
+    hold.release("audio.end")
+    region.summary_retry_at = 0.0
+    brain._summary_retry = None
+    brain._arm_summary_retry(SESSION, 1.0)
+    await asyncio.wait_for(brain._summary_retry, timeout=10)
+    assert len(brain.gateway.completions) == 1
+    assert region.summaries == 1 and region.summary

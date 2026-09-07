@@ -324,6 +324,33 @@ are not frozen here.
 bubble writes the same key with the same shape, because the model's questions
 and the mind's must be one set or `HOOKS:` shows half of them.
 
+### `state.history.summary.<session>` (task 14 Part D.10)
+
+One row per session, written by `brain.app.Brain._persist_summary` (writer
+`brain.context.history`) whenever the `per_turn` history ceiling's summary
+lands, and read back by `brain.context.history.HistorySource.adopt_summary` at
+the first refresh of a fresh region. Its whole job is that a **restart does not
+re-summarise**: Part E.2 kept the summary in memory only, so every start
+rebuilt the region from `turns`, found it over the ceiling and paid Tier A for
+the same condensation again (E.2.12.4) -- and on `reachy`, where the call never
+completed, it paid a failing 30 s call every ~50 s for the life of the process
+(D.9.6, defect D-D1).
+
+| key | type | required | meaning |
+|---|---|---|---|
+| `session` | string | yes | the session the region belongs to; the same value as the key's suffix. |
+| `text` | string | yes | the summary block as it stands in the region: already collapsed one line each and clipped, so it is installed verbatim. |
+| `upto_row_id` | integer | yes | the highest `turns.id` the summary covers. On adoption the region's `last_row_id` moves to it, so those turns are never replayed. |
+| `covered` | integer | yes | how many entries have been folded in, cumulative. `/health.history.summarised`. |
+| `boundary_seq` | integer | yes | the `state.day_boundary.boundary_seq` the summary was written under. A row from another day is **not** adopted: the region resets on the boundary. |
+| `chars` | integer | yes | `len(text)`, so a reader can size it without loading it. |
+| `at` | number or null | yes | epoch seconds of the call that wrote it. |
+| `summaries` | integer | no | how many summaries this region has installed. |
+
+Nothing else reads this row, and losing it costs one summary call, not a
+memory: every turn it covers is still a `turns` row, and the region is rebuilt
+from those rows if the row is absent or from another day.
+
 ## Rules
 
 1. The 04:00 reset is a boundary, not a delete (`REWRITE-PLAN.md` 6.1): it

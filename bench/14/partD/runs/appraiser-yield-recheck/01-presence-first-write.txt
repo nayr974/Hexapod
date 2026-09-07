@@ -1,0 +1,1 @@
+wrote state.room_now as writer 'bench.14.partD.presence': {"ts": "2026-09-07T00:18:17.559Z", "camera_ok": true, "people": 1, "unknowns": 0, "names": ["Ryan"], "last_present_ts": "2026-09-07T00:18:17.559Z"}

@@ -1,0 +1,18 @@
+Task 12 Part E finding 2: where the chat template puts `tools`.
+Written by tests/rules/test_context.py::test_live_the_tools_field_is_templated_before_the_stable_prefix
+at 2026-09-07T00:00:36+00:00 on gx10-1.
+
+tier A                 http://127.0.0.1:8000/tokenize, model tier-a
+block                  1568 tokens
+prefix, no tools       12544 (= 8 x 1568)
+turn body, no tools    12576 tokens
+turn body, 1 tool      12815 tokens
+first differing index  3 -> 0 whole block(s) shared
+system message alone   12544 without tools, 12783 with one (239 over 8 block(s))
+
+The tools text is PREPENDED to the system content by this model's
+template, so a prefix warm with no `tools` field warms a prompt the
+turns do not send, and align()'s two seals are both short by the
+length of the tools text. bench/12/partE/ has the same numbers for
+the real seven-tool registry.
+

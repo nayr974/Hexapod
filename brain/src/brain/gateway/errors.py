@@ -70,3 +70,32 @@ class ImageLimitExceeded(GatewayError, ValueError):
         super().__init__(message)
         self.count = count
         self.limit = limit
+
+
+class AmbientHeld(GatewayError):
+    """A priority-1-or-worse Tier A request while the robot is speaking.
+
+    Task 14 Part D.10 and `REWRITE-PLAN.md` 6.1's yield rule in its final
+    form: *every* ambient call to Tier A yields to speech, not only the ones
+    that happen to fire as scheduler jobs. The check is structural -- it lives
+    at the one place every request in this process passes through, keyed on
+    the two fields the contract already defines (`tier` and `priority`), so a
+    consumer written next week is held without registering anywhere. Tier B is
+    exempt by the same structure: the floor classifier is a `priority=1` call
+    on tier `b` (`brain/turn/gates.py`, `FLOOR_CLASSIFY_PRIORITY`) and never
+    reaches this branch.
+
+    It is raised before anything is sent, so no engine slot is spent and no
+    `model_gateway` ledger row is written; the hold's own `held_by` counter is
+    where a refused call is visible. Ambient callers treat it as "not now":
+    the appraiser skips the tick, the history summariser defers to its next
+    terminal turn without counting a failure.
+    """
+
+    def __init__(self, message: str, *, tier: str, priority: int,
+                 consumer: str = "", reason: str = "") -> None:
+        super().__init__(message)
+        self.tier = tier
+        self.priority = priority
+        self.consumer = consumer
+        self.reason = reason

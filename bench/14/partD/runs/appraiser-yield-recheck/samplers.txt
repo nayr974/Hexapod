@@ -1,0 +1,4 @@
+# appraiser-yield-recheck samplers, started 2026-09-07T00:18:19Z, each stopped by the PID here
+gpu_sample.sh            pid 1449688
+metrics_sample.sh        pid 1449689
+presence_keepalive.sh    pid 1449654

@@ -1,0 +1,4 @@
+# appraiser-off-recheck samplers, started 2026-09-07T00:13:58Z, each stopped by the PID here
+gpu_sample.sh            pid 1437693
+metrics_sample.sh        pid 1437694
+presence_keepalive.sh    pid 1437659

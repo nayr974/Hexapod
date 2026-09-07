@@ -379,6 +379,18 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   scheduler holds the appraiser, gist and enrichment from the first
   streamed token until the last audio chunk is out, then resumes them. The
   floor classifier is exempt, since it runs on Tier B at 2 % duty.
+  **Final form (task 14 Part D.10, after D.9 measured what the job-shaped
+  rule could not reach): the hold applies to every Tier A request at
+  priority 1 or worse, whoever issues it — the appraiser and the intent
+  extractor as scheduler jobs, the history summariser as a store view hook,
+  the scene gist, enrichment and the nightly jobs when they exist — and it
+  is enforced at the gateway, on `tier` and `priority`, as well as at
+  `Scheduler.run_job`. The turn path is priority 0 and is never held; Tier B
+  is never held, which is what makes the floor classifier's exemption
+  structural rather than an entry left off a list. Held at the fire and at
+  the call, never mid-call. `docs/rules/brain-core.md` section 10 has the
+  table; the defect that forced it is D-D1 in
+  `docs/results/14-mind-slice-1.md` D.9.6.**
 - The three gates in order: voice-presence gate (drop when the room is fresh,
   camera ok, and empty), rest name-gate (`wake` on name, `stir` otherwise),
   floor gate (name or solo bypass, else the Tier B classifier's verdict under
@@ -543,6 +555,18 @@ Re-derive differently:
   turn after a drop paying 8.2 s, where the turn that straddles a summary
   pays 1.5 s. `per_turn` and a ceiling of **eight** are the defaults since
   2026-09-06 (`docs/results/14-mind-slice-1.md` Part E and E.2).
+  **That summary call is the one thing E.2 shipped that did not survive
+  contact with the robot** (Part D.9, defect D-D1: 34 calls on `reachy`, 34
+  `DeadlineExceeded` at 30 s, because a 462-turn region sends 16,590 prompt
+  tokens and 384 output tokens is 37 s of decode at the ~10 tok/s every
+  completed summary has measured). Part D.10 sizes the deadline from the call
+  (a floor plus an allowance per input and per output token), caps the output
+  at 256 tokens with thinking off, folds in **the oldest half** of the region
+  so the prompt is bounded and the newest half stays verbatim, allows one call
+  in flight per process, backs a failure off 60 s to 10 min instead of
+  retrying every turn, persists the summary so a restart adopts it rather than
+  re-paying for it, and makes the call yield to speech like every other
+  ambient Tier A call.
 - Recall is one in-process call against sqlite-vec plus FTS5 with a 0.4 s
   voice deadline; no node, no qmd daemon, no CLI fallback.
 - Emotion and look tags are parsed once, in the brain, from the assistant
