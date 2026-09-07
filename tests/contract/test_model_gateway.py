@@ -1253,3 +1253,90 @@ async def test_live_smoke(request: pytest.FixtureRequest, live_out_dir: Path) ->
     assert len(ledger) == 2
     live_out_dir.mkdir(parents=True, exist_ok=True)
     (live_out_dir / "gateway-live.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+# --------------------------------------------------------------------------
+# stream_json  (task 18 F.7.7's owed test, written in task 20 Part D.3)
+# --------------------------------------------------------------------------
+#
+# Task 18 recorded this gap in its own words: "`ModelGateway.stream_json` has no
+# test in `tests/`. The contract test file for the gateway was not this pass's
+# to edit, so its coverage is the probe under `bench/` and the pool-side tests
+# in `test_nightly.py`. A contract test belongs in the next pass."
+#
+# What stream_json promises is narrow and worth pinning: the same request and
+# the same `BadJson` as `complete_json`, the deltas consumed inside so only the
+# finished object leaves, and -- the one thing the non-streaming path cannot
+# give -- an actual stream, so the engine's first token is observable and
+# `past_prefill` can be set. The night of 2026-09-06 is why: becoming's 90 s
+# `complete_json` reported `past_prefill: false` at `age_s 87.7` after fifty
+# seconds of decode, because on that path there is no such moment to observe.
+
+
+@pytest.mark.asyncio
+async def test_stream_json_returns_the_parsed_object(stubs: Stubs) -> None:
+    stubs.b.state.script = [chunk(content=part) for part in ('{"verd', 'ict": "y', 'es"}')] + [
+        finish_chunk(), usage_chunk()
+    ]
+    async with make_gateway(stubs) as gw:
+        out = await gw.stream_json(json_request())
+    assert out == {"verdict": "yes"}
+
+
+@pytest.mark.asyncio
+async def test_stream_json_actually_streams(stubs: Stubs) -> None:
+    """The whole reason it exists. `complete_json` sends `stream` false and has
+    no first-token moment; this path must ask the engine to stream."""
+    stubs.b.state.script = [chunk(content='{"verdict": "yes"}'), finish_chunk(), usage_chunk()]
+    async with make_gateway(stubs) as gw:
+        await gw.stream_json(json_request())
+    assert stubs.b.state.requests[-1]["body"]["stream"] is True
+    assert stubs.b.state.streams_completed == 1
+
+
+@pytest.mark.asyncio
+async def test_stream_json_carries_the_same_response_format_as_complete_json(
+    stubs: Stubs,
+) -> None:
+    stubs.b.state.script = [chunk(content='{"verdict": "yes"}'), finish_chunk(), usage_chunk()]
+    async with make_gateway(stubs) as gw:
+        await gw.stream_json(json_request())
+    streamed = stubs.b.state.requests[-1]["body"]
+    stubs.b.state.completion = completion_body(text='{"verdict": "yes"}')
+    async with make_gateway(stubs) as gw:
+        await gw.complete_json(json_request())
+    completed = stubs.b.state.requests[-1]["body"]
+    assert streamed["response_format"] == completed["response_format"]
+    assert streamed["max_tokens"] == completed["max_tokens"]
+
+
+@pytest.mark.asyncio
+async def test_stream_json_raises_bad_json_on_text_that_does_not_parse(stubs: Stubs) -> None:
+    """The same failure as `complete_json`, with the same raw text on it -- a
+    caller must not have to know which path it used to handle a bad answer."""
+    stubs.b.state.script = [chunk(content="Sure! Here you go: {verdict"), finish_chunk()]
+    async with make_gateway(stubs) as gw:
+        with pytest.raises(BadJson) as caught:
+            await gw.stream_json(json_request())
+    assert caught.value.raw == "Sure! Here you go: {verdict"
+
+
+@pytest.mark.asyncio
+async def test_stream_json_rejects_json_that_is_not_an_object(stubs: Stubs) -> None:
+    stubs.b.state.script = [chunk(content="[1, 2, 3]"), finish_chunk()]
+    async with make_gateway(stubs) as gw:
+        with pytest.raises(BadJson):
+            await gw.stream_json(json_request())
+
+
+@pytest.mark.asyncio
+async def test_stream_json_does_not_leak_deltas_to_the_caller(stubs: Stubs) -> None:
+    """"the deltas are consumed here and only the finished object leaves" --
+    the return is a dict, not an iterator, and a caller cannot see a partial."""
+    stubs.b.state.script = [chunk(content=part) for part in ('{"verd', 'ict": "no"}')] + [
+        finish_chunk()
+    ]
+    async with make_gateway(stubs) as gw:
+        out = await gw.stream_json(json_request())
+    assert isinstance(out, dict)
+    assert not hasattr(out, "__aiter__")

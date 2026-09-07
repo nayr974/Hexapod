@@ -452,7 +452,8 @@ def test_the_mood_offset_is_written_against_the_target_date_not_today(store):
     assert state["day_offset_a"] == mood_engine.DAY_OFFSET_A_RANGE[1] == 0.12
     assert state["day_offset_at"] == becoming.ref_epoch(DAY)
     assert "mood" in becoming.load_row(store)["integrated"]
-    assert gateway.calls[0]["deadline_s"] == becoming.MODEL_TIMEOUT_S == 90.0
+    # Task 20 D.1: sized from this call's own input, floored at the rules' 90 s.
+    assert gateway.calls[0]["deadline_s"] >= becoming.MODEL_TIMEOUT_S == 90.0
 
 
 def test_the_mood_integrator_is_skipped_without_a_texture_or_a_summary(store):
@@ -812,11 +813,26 @@ def test_a_comprehension_that_runs_out_of_its_deadline_records_it(store):
     assert row["event"] == "comprehend_failed" and row["deadline_s"] == outcome["deadline_s"]
 
 
-def test_the_integration_prompts_still_use_the_rules_90_s(store):
-    """[F3] the ruling sizes *becoming's comprehend deadline*. The eight
-    integration prompts are a digest in and 400 tokens out; s4's 90 s stands
-    for them and is still the floor the comprehension is sized from."""
+def test_the_integration_prompts_are_sized_from_their_own_input(store):
+    """[task 20 D.1] "Size each from its input with the F.8.7 formula."
+
+    THIS TEST ASSERTED THE OPPOSITE UNTIL TASK 20, and the change is the point.
+    Task 18 F3 sized only becoming's comprehension and left the eight
+    integration prompts on s4's flat 90 s, reasoning that they are "a digest in
+    and 400 tokens out". F.8.5 then measured one of them: `episodic.curate`
+    spent 49.9 s of its 90 on the first real digest -- 55 % of a deadline that
+    was supposed to be generous for a small call.
+
+    The rules' number is not lowered and is not replaced. It becomes the FLOOR
+    of `sized_deadline_s`, so every one of these calls can only ever get a
+    longer deadline than s4 gives it, never a shorter one. That is the same
+    property that made F3 safe to apply, and it is why this needs no new rule.
+    """
     gateway = Gateway({"day_offset_v": -0.1, "day_offset_a": 0.0, "why": "quiet"})
     becoming.nightly_mood(store, ctx(gateway, DIGEST), DAY)
-    assert gateway.calls[0]["deadline_s"] == becoming.MODEL_TIMEOUT_S == 90.0
-    assert gateway.calls[0]["max_tokens"] == becoming.INTEGRATE_MAX_TOKENS == 400
+    sent = gateway.calls[0]
+    assert sent["max_tokens"] == becoming.INTEGRATE_MAX_TOKENS == 400
+    # The floor is the rules' 90 s and the deadline is above it, never below.
+    assert sent["deadline_s"] >= becoming.MODEL_TIMEOUT_S == 90.0
+    assert sent["deadline_s"] == becoming.sized_deadline_s(
+        sent["messages"], becoming.INTEGRATE_MAX_TOKENS, floor=becoming.MODEL_TIMEOUT_S)

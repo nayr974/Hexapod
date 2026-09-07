@@ -527,7 +527,9 @@ def test_the_review_authors_only_what_the_model_names(store):
     assert outcome["authored"] == ["arrival-sam"]
     row = rituals.find(rituals.load(store), "arrival-sam")
     assert row["status"] == "candidate" and row["origin"] == "nightly"
-    assert gateway.calls[0]["deadline_s"] == rituals.MODEL_TIMEOUT_S
+    # Task 20 D.1: sized from this call's own input, with the rules' 60 s as
+    # the floor -- never below it.
+    assert gateway.calls[0]["deadline_s"] >= rituals.MODEL_TIMEOUT_S == 60.0
     assert rituals.STAY_IF in gateway.calls[0]["messages"][0]["content"]
 
     # and a name the model did not return is not authored

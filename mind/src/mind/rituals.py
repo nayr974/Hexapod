@@ -42,7 +42,14 @@ from collections.abc import Mapping, Sequence
 from datetime import date as _date
 from typing import Any
 
-from .becoming import FACULTY_TIMEOUT_S, call_json, record_gap, ref_epoch, stamp_integrated
+from .becoming import (
+    FACULTY_TIMEOUT_S,
+    call_json,
+    record_gap,
+    ref_epoch,
+    sized_deadline_s,
+    stamp_integrated,
+)
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -795,17 +802,21 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     authored: list[str] = []
     candidates = author_candidates(events, state, tz=tz)
     if candidates:
+        author = [
+            {"role": "system", "content":
+             "You decide which arrivals are a real beat worth greeting. Answer"
+             " with the names to author, and nothing else. " + STAY_IF},
+            {"role": "user", "content": "\n".join(
+                f"- {c['person']}: {c['days']} arrival days, window"
+                f" {c['window_start']}-{c['window_end']}, spread {c['spread_min']} min"
+                for c in candidates)},
+        ]
         payload, why = call_json(
             digest,
-            [{"role": "system", "content":
-              "You decide which arrivals are a real beat worth greeting. Answer"
-              " with the names to author, and nothing else. " + STAY_IF},
-             {"role": "user", "content": "\n".join(
-                 f"- {c['person']}: {c['days']} arrival days, window"
-                 f" {c['window_start']}-{c['window_end']}, spread {c['spread_min']} min"
-                 for c in candidates)}],
+            author,
             AUTHOR_SCHEMA, schema_name="author",
-            deadline_s=MODEL_TIMEOUT_S, max_tokens=MODEL_MAX_TOKENS,
+            deadline_s=sized_deadline_s(author, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
+            max_tokens=MODEL_MAX_TOKENS,
             consumer="rituals.author",
         )
         if payload is None:
@@ -833,15 +844,19 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
 
     minted: list[str] = []
     for candidate in relational_candidates(state, today=day):
+        relational = [
+            {"role": "system", "content":
+             "These are lines you actually said on this beat. Confirm by index"
+             " only the ones that greeted the person, not an object or the room."},
+            {"role": "user", "content": "\n".join(
+                f"{i}: {line}" for i, line in enumerate(candidate["said"]))},
+        ]
         payload, why = call_json(
             digest,
-            [{"role": "system", "content":
-              "These are lines you actually said on this beat. Confirm by index"
-              " only the ones that greeted the person, not an object or the room."},
-             {"role": "user", "content": "\n".join(
-                 f"{i}: {line}" for i, line in enumerate(candidate["said"]))}],
+            relational,
             RELATIONAL_SCHEMA, schema_name="relational",
-            deadline_s=MODEL_TIMEOUT_S, max_tokens=MODEL_MAX_TOKENS,
+            deadline_s=sized_deadline_s(relational, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
+            max_tokens=MODEL_MAX_TOKENS,
             consumer="rituals.relational",
         )
         if payload is None:

@@ -716,14 +716,29 @@ RunnerResult = tuple[str, dict, "dict | None", "int | None"]
 
 def inline_runner(
     gateway_call: Callable[[dict], dict] | None = None,
+    *,
+    timeout: bool = True,
 ) -> Callable[[Faculty, StoreLike, Digest, date], RunnerResult]:
-    """Run a faculty in the calling thread. No process, and so no timeout.
+    """Run a faculty without spawning, honouring its timeout as far as a thread can.
 
-    Two uses, both honest about that: it is the tests' seam (a fake store and
-    a fake clock need no pickling), and it is the fallback for a box where
-    spawning is not available. A faculty that hangs under this runner hangs
-    the window, which is exactly why the shipped path is a process.
+    Two uses: the tests' seam (a fake store and a fake clock need no pickling),
+    and the fallback for a box where spawning is not available.
+
+    THE TIMEOUT IS AN ABANDONMENT, NOT A KILL, and the difference matters.
+    Task 18 A.10 item 8 recorded that this runner had no timeout at all, so a
+    faculty that hung hung the whole window. It now runs the faculty on a
+    daemon thread and stops waiting at `f.timeout_s`, which frees the window --
+    but Python cannot kill a thread, so a hung faculty keeps running, keeps its
+    store handle, and dies only with the process. The spawned runner really
+    does kill its child; this one only stops waiting for it.
+
+    That is worth having anyway: a window that records a timeout and moves on is
+    strictly better than one that never ends, and the daemon flag means a leaked
+    thread cannot keep the process alive. But it is why the shipped path spawns,
+    and `timeout=False` restores the old blocking behaviour for a caller that
+    would rather hang than leak.
     """
+    import threading
 
     def run(f: Faculty, store: StoreLike, digest: Digest, day: date) -> RunnerResult:
         proxy = None
@@ -740,10 +755,37 @@ def inline_runner(
         ctx = replace(digest, tier=f.tier, priority=f.priority, gateway=proxy,
                       data=dict(digest.data), gaps=dict(digest.gaps),
                       upstream=dict(digest.upstream))
-        try:
-            result = f.run(store, ctx, day)
-        except Exception as exc:  # noqa: BLE001 - the failure is the row
-            return (FAILED, {"error": f"{type(exc).__name__}: {exc}"}, None, None)
+        if not timeout or not f.timeout_s or f.timeout_s <= 0:
+            try:
+                result = f.run(store, ctx, day)
+            except Exception as exc:  # noqa: BLE001 - the failure is the row
+                return (FAILED, {"error": f"{type(exc).__name__}: {exc}"}, None, None)
+            outcome = dict(result) if isinstance(result, Mapping) else {"result": result}
+            return (DONE, outcome, dict(ctx.data), 0)
+
+        box: dict[str, Any] = {}
+
+        def call() -> None:
+            try:
+                box["result"] = f.run(store, ctx, day)
+            except BaseException as exc:  # noqa: BLE001 - the failure is the row
+                box["error"] = f"{type(exc).__name__}: {exc}"
+
+        worker = threading.Thread(target=call, name=f"nightly:{f.name}", daemon=True)
+        worker.start()
+        worker.join(float(f.timeout_s))
+        if worker.is_alive():
+            # Still running, and it will keep running -- see the docstring. The
+            # window stops waiting; the thread is a daemon so it cannot outlive
+            # the process.
+            log.warning("nightly: %s did not finish in %.0f s under the inline "
+                        "runner; abandoning the wait (the thread keeps running)",
+                        f.name, f.timeout_s)
+            return (TIMEOUT, {"error": f"no result in {f.timeout_s:.0f} s "
+                                       f"(inline runner: abandoned, not killed)"}, None, None)
+        if "error" in box:
+            return (FAILED, {"error": box["error"]}, None, None)
+        result = box.get("result")
         outcome = dict(result) if isinstance(result, Mapping) else {"result": result}
         return (DONE, outcome, dict(ctx.data), 0)
 

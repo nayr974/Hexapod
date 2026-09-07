@@ -47,6 +47,7 @@ from .becoming import (
     on_day,
     record_gap,
     ref_epoch,
+    sized_deadline_s,
     stamp_integrated,
 )
 from .common import (
@@ -742,12 +743,15 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         archived = decay_facts(record, date=day, taste_words=taste_words)
         note_text = d.note_for(record.get("display") or key)
         if wants_model(record, date=day) and (note_text or d.day_summary or record.get("notes")):
+            curate = curate_messages(
+                record, digest=d, note=note_text,
+                archive_rows=archive_slice(archive, key, [note_text]))
             payload, why = call_json(
                 digest,
-                curate_messages(record, digest=d, note=note_text,
-                                archive_rows=archive_slice(archive, key, [note_text])),
+                curate,
                 CURATE_SCHEMA, schema_name="person",
-                deadline_s=MODEL_TIMEOUT_S, max_tokens=MODEL_MAX_TOKENS,
+                deadline_s=sized_deadline_s(curate, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
+                max_tokens=MODEL_MAX_TOKENS,
                 consumer="people.curate",
             )
             if payload is None:

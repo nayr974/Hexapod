@@ -45,7 +45,14 @@ from datetime import date as _date
 from typing import Any
 
 from . import route as route_engine
-from .becoming import FACULTY_TIMEOUT_S, call_json, record_gap, ref_epoch, stamp_integrated
+from .becoming import (
+    FACULTY_TIMEOUT_S,
+    call_json,
+    record_gap,
+    ref_epoch,
+    sized_deadline_s,
+    stamp_integrated,
+)
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -381,9 +388,11 @@ def nightly_mint(store: StoreLike, digest: Any, target_date: _date, *,
         stamp_integrated(store, "self_intentions", now)
         return {"ok": True, "expired": expired, "minted": None, "gap": gap, "date": day}
 
+    mint = mint_messages(plans, d)
     payload, why = call_json(
-        digest, mint_messages(plans, d), MINT_SCHEMA, schema_name="intention",
-        deadline_s=MODEL_TIMEOUT_S, max_tokens=MODEL_MAX_TOKENS,
+        digest, mint, MINT_SCHEMA, schema_name="intention",
+        deadline_s=sized_deadline_s(mint, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
+        max_tokens=MODEL_MAX_TOKENS,
         consumer="intentions.mint",
     )
     if payload is None:
@@ -472,20 +481,24 @@ def reconcile_durable(store: StoreLike, digest: Any, target_date: _date, *,
         return {"ok": True, "date": day, "expired": expired, "done": [], "due": [],
                 "open": 0, "why": "nothing open"}
 
+    reconcile = [
+        {"role": "system", "content":
+         "These are things someone said they would do. From today's record"
+         " alone, say which are done and which are due now. Nothing else."},
+        {"role": "user", "content": "\n".join([
+            f"Day: {d.day_summary}",
+            "Events: " + "; ".join(d.events[:12]),
+            "",
+            *(f"- [{r.get('id')}] {r.get('speaker')}: {r.get('intent') or r.get('text')}"
+              f" ({r.get('when_hint')})" for r in open_rows),
+        ])},
+    ]
     payload, why = call_json(
         digest,
-        [{"role": "system", "content":
-          "These are things someone said they would do. From today's record"
-          " alone, say which are done and which are due now. Nothing else."},
-         {"role": "user", "content": "\n".join([
-             f"Day: {d.day_summary}",
-             "Events: " + "; ".join(d.events[:12]),
-             "",
-             *(f"- [{r.get('id')}] {r.get('speaker')}: {r.get('intent') or r.get('text')}"
-               f" ({r.get('when_hint')})" for r in open_rows),
-         ])}],
+        reconcile,
         RECONCILE_SCHEMA, schema_name="intents",
-        deadline_s=MODEL_TIMEOUT_S, max_tokens=MODEL_MAX_TOKENS,
+        deadline_s=sized_deadline_s(reconcile, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
+        max_tokens=MODEL_MAX_TOKENS,
         consumer="intents.reconcile",
     )
     if payload is None:

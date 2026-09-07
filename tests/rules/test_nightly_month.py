@@ -169,3 +169,52 @@ async def test_a_weekly_faculty_is_not_re_run_inside_its_week(store):
     ran = engines.seen.get("reflect") or []
     assert len(ran) == 1, [d.isoformat() for d in ran]
     assert ran[0] == _dt.date(2026, 9, 6)
+
+
+# ------------------------------------------------- task 20 Part D.2 and D.3
+
+
+def test_the_inline_runner_stops_waiting_at_the_timeout(store):
+    """[task 18 A.10 item 8, done in task 20 D.2] the inline runner had no
+    timeout, so a faculty that hung hung the window.
+
+    It is an ABANDONMENT, not a kill: Python cannot kill a thread, so the hung
+    faculty keeps running and dies with the process. The window moving on is
+    the whole gain, and the docstring says so rather than implying a kill.
+    """
+    import time as _t
+
+    from mind.nightly import TIMEOUT, Digest, Faculty, inline_runner
+
+    started = _t.monotonic()
+
+    def hang(store: Any, digest: Digest, target_date: _dt.date) -> dict:
+        _t.sleep(30)  # far past the faculty's own cap
+        return {"never": True}
+
+    f = Faculty(name="hangs", run=hang, timeout_s=0.3, order=10)
+    state, outcome, data, code = inline_runner()(f, store, Digest(target_date=_dt.date.today()),
+                                                 _dt.date.today())
+    assert state == TIMEOUT
+    assert "abandoned, not killed" in outcome["error"]
+    assert _t.monotonic() - started < 5.0, "the window must not wait the full 30 s"
+
+
+def test_the_inline_runner_can_still_be_asked_to_block(store):
+    """`timeout=False` restores the old behaviour for a caller that would
+    rather hang than leak a thread."""
+    from mind.nightly import DONE, Digest, Faculty, inline_runner
+
+    f = Faculty(name="quick", run=lambda s, d, t: {"ok": True}, timeout_s=0.01, order=10)
+    state, outcome, _data, _code = inline_runner(timeout=False)(
+        f, store, Digest(target_date=_dt.date.today()), _dt.date.today())
+    assert state == DONE and outcome == {"ok": True}
+
+
+def test_a_faculty_that_finishes_in_time_is_unaffected(store):
+    from mind.nightly import DONE, Digest, Faculty, inline_runner
+
+    f = Faculty(name="quick", run=lambda s, d, t: {"ok": True}, timeout_s=5.0, order=10)
+    state, outcome, _data, _code = inline_runner()(
+        f, store, Digest(target_date=_dt.date.today()), _dt.date.today())
+    assert state == DONE and outcome == {"ok": True}

@@ -309,6 +309,40 @@ def approx_tokens(text: str) -> int:
     return int(round(len(str(text or "").split()) / WORDS_PER_TOKEN))
 
 
+def sized_deadline_s(
+    messages: Sequence[Mapping[str, Any]] | str,
+    max_tokens: int,
+    *,
+    floor: float,
+    cap_s: float = FACULTY_TIMEOUT_S - COMPREHEND_CAP_MARGIN_S,
+    per_input_token: float = COMPREHEND_S_PER_INPUT_TOKEN,
+    per_output_token: float = COMPREHEND_S_PER_OUTPUT_TOKEN,
+) -> float:
+    """F.8.7's formula, for any nightly call: floor + input + output.
+
+    Task 20 Part D.1. F3 sized the comprehension's deadline from its corpus and
+    left the eight integration prompts on the rules' flat constant. This is the
+    same arithmetic with the floor as a parameter, so each call keeps the rules'
+    own number as its FLOOR and can only ever get longer, never shorter -- which
+    is the property that made F3 safe to apply without re-deriving a rule.
+
+    The two rates are not re-measured here. They are task 12's and task 14 D.10's
+    measurements of this box's Tier A, and every one of these calls runs on that
+    same tier, so the rates transfer and the inputs do not.
+
+    The clamp matters as much as the sum. The faculty's wall cap is a KILL and
+    the deadline is a give-up; if a sized deadline could reach the cap, a slow
+    night would be recorded as a killed faculty rather than a failed call, and
+    the outcome record -- the whole point of F2 -- would never be written.
+    """
+    text = messages if isinstance(messages, str) else "\n".join(
+        str(m.get("content") or "") for m in messages)
+    sized = (max(0.0, float(floor))
+             + approx_tokens(text) * max(0.0, float(per_input_token))
+             + max(0, int(max_tokens)) * max(0.0, float(per_output_token)))
+    return round(min(sized, float(cap_s)), 1)
+
+
 def comprehend_deadline_s(
     messages: Sequence[Mapping[str, Any]] | str,
     max_tokens: int = COMPREHEND_MAX_TOKENS,
@@ -1051,12 +1085,17 @@ def nightly_mood(store: StoreLike, digest: Any, target_date: _date) -> dict[str,
         f"day_offset_a in [{DAY_OFFSET_A_PROMPT[0]}, {DAY_OFFSET_A_PROMPT[1]}],",
         f"with why in at most {DAY_OFFSET_WHY_WORDS} words.",
     ]
+    messages = [
+        {"role": "system", "content": "You set tomorrow's felt baseline from today."},
+        {"role": "user", "content": "\n".join(body)},
+    ]
     payload, why = call_json(
         digest,
-        [{"role": "system", "content": "You set tomorrow's felt baseline from today."},
-         {"role": "user", "content": "\n".join(body)}],
+        messages,
         MOOD_SCHEMA,
         schema_name="day_offset",
+        # Task 20 D.1: the last of the eight integration prompts to be sized.
+        deadline_s=sized_deadline_s(messages, INTEGRATE_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
         max_tokens=INTEGRATE_MAX_TOKENS,
         consumer="becoming.mood",
     )

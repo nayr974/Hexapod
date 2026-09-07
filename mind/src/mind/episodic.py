@@ -50,6 +50,7 @@ from .becoming import (
     on_day,
     record_gap,
     ref_epoch,
+    sized_deadline_s,
     speech_counts,
     stamp_integrated,
 )
@@ -708,9 +709,14 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     state["episodes"] = sorted(state["episodes"], key=lambda e: str(e.get("date")))
 
     curated: dict[str, Any] = {}
+    curate = curate_messages(state, episode)
     payload, why = call_json(
-        digest, curate_messages(state, episode), CURATE_SCHEMA, schema_name="curation",
-        deadline_s=MODEL_TIMEOUT_S, max_tokens=MODEL_MAX_TOKENS, consumer="episodic.curate",
+        digest, curate, CURATE_SCHEMA, schema_name="curation",
+        # Task 20 D.1: sized from this call's own input (F.8.7's formula), with
+        # the rules' 90 s as the floor. On the first digest this call used 49.9 s
+        # of a flat 90 (F.8.5); the size gives it room without lowering the rule.
+        deadline_s=sized_deadline_s(curate, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
+        max_tokens=MODEL_MAX_TOKENS, consumer="episodic.curate",
     )
     if payload is None:
         record_gap(store, "episodic.curate", why)
@@ -724,9 +730,11 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         # s6: the 28-day stamp advances "regardless of outcome", so a failed
         # call does not re-ask every night.
         state["last_thread_merge"] = day
+        merge = merge_messages(state)
         payload, why = call_json(
-            digest, merge_messages(state), MERGE_SCHEMA, schema_name="merge",
-            deadline_s=MODEL_TIMEOUT_S, max_tokens=MODEL_MAX_TOKENS,
+            digest, merge, MERGE_SCHEMA, schema_name="merge",
+            deadline_s=sized_deadline_s(merge, MODEL_MAX_TOKENS, floor=MODEL_TIMEOUT_S),
+            max_tokens=MODEL_MAX_TOKENS,
             consumer="episodic.merge",
         )
         if payload is None:
