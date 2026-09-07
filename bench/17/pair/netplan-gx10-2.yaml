@@ -1,0 +1,72 @@
+# The pair fabric on gx10-2, per docs/tasks/drafts/pair-launch-plan.md section 6.
+#
+# NOT APPLIED BY THE WORKER. Addresses are Ryan's sudo step. To apply:
+#
+#   sudo install -m 600 -o root -g root \
+#     /home/ryan/repos/Hexapod/bench/17/pair/netplan-gx10-2.yaml \
+#     /etc/netplan/95-hexapod-pair.yaml
+#   sudo netplan try          # 120 s auto-revert if anything goes wrong
+#   sudo netplan apply        # once `try` is accepted
+#
+# WHY TWO INTERFACES FOR ONE CABLE. The GB10's single QSFP cage presents as two
+# virtual NICs on two PCIe domains (2 x PCIe x4), not one. Both saw the cable go
+# in at 2026-09-07T23:20:15Z and both came up at 200000 Mb/s:
+#
+#   enp1s0f0np0    0000:01:00.0  30:c5:99:3f:03:00  Link up, 200000Mb/s, DAC
+#   enP2p1s0f0np0  0002:01:00.0  30:c5:99:3f:03:04  Link up, 200000Mb/s, DAC
+#
+# The plan's reason for configuring both: ~98 Gb/s with one, 161 Gb/s (+64%
+# busbw) with both listed and NCCL_IB_MERGE_NICS=1. They must be on SEPARATE
+# subnets, which is what the two /30s below are.
+#
+# The other two functions (enp1s0f1np1, enP2p1s0f1np1 -- module 1) report
+# "Link detected: no (No cable)": that is the second, empty QSFP cage. They are
+# deliberately not configured here.
+#
+# WHY renderer: networkd. The plan's requirement is that this survive a reboot,
+# which is why it is a netplan drop-in and not `nmcli` (whose profiles live in
+# /run). networkd is chosen over NetworkManager for these two because the fabric
+# is static point-to-point with no roaming or carrier-based reordering, and
+# because netplan tells NM not to manage a device it renders with networkd, so
+# the two daemons do not contend. The box's Wi-Fi and wired profiles are
+# NetworkManager-rendered (90-NM-*.yaml) and are untouched by this file.
+#
+# WHY /30. Two usable addresses is exactly what a point-to-point link needs, and
+# 192.168.200/201 cannot collide with the house LAN on 10.0.0.0/24 that carries
+# the robot's speech today.
+#
+# MTU 9000 on BOTH ends, per the plan: a firmware capsule reboot has been seen
+# resetting one side to 1500, which surfaces as IBV_WC_RETRY_EXC_ERR(12) on
+# large transfers rather than as an MTU error. Re-check after every reboot.
+#
+# `optional: true` so a missing cable never delays boot. This box serves the
+# robot's speech on wlP9s9 and must not wait on the fabric to come up.
+
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    enp1s0f0np0:
+      addresses: [192.168.200.2/30]
+      mtu: 9000
+      dhcp4: false
+      dhcp6: false
+      accept-ra: false
+      optional: true
+    enP2p1s0f0np0:
+      addresses: [192.168.201.2/30]
+      mtu: 9000
+      dhcp4: false
+      dhcp6: false
+      accept-ra: false
+      optional: true
+
+# gx10-1 takes .1 on each of the same two subnets:
+#   enp1s0f0np0    192.168.200.1/30
+#   enP2p1s0f0np0  192.168.201.1/30
+# Its interface names must be confirmed on that box before its file is written;
+# the names above are gx10-2's and are not assumed to match.
+#
+# No gateway4/gateway6 and no nameservers: this is a private fabric between two
+# boxes and must not become a default route. The LAN and the internet stay on
+# wlP9s9.
