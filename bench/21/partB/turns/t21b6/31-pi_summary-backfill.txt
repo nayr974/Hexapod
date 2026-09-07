@@ -1,0 +1,1 @@
+wrote /home/ryan/Repos/Hexapod/bench/21/partB/turns/t21b6/measure.md  (19 chain rows, 13 Pi summaries)

@@ -1,0 +1,44 @@
+$ uv run python bench/21/partB/15-defect_signatures.py   2026-09-07T15:43:19Z
+# task 21 B.6: the three defect signatures checked directly (store mode=ro)
+# window 2026-09-07T15:33:24Z .. 2026-09-07T15:42:00Z, session reachy, 13 assistant turn(s)
+
+## signature 2 -- no `cut` on a reply whose tts_trace reason is audio_end
+tts_trace reasons over the run: audio_end 13
+rows marked `cut`: 0
+VERDICT: PASS -- no `cut` on any audio_end reply
+
+## signature 3 -- no NULL rows
+NULL `speech_outcome` rows: 2 of 13
+  turn 2940  15:34:14.797  run r56ccbcf1a035
+  turn 2956  15:37:57.653  run r6b9bf9f58d69
+VERDICT: FAIL -- 2 NULL row(s)
+
+## signature 1 -- a reply that drained past the next ack marks its OWN turn
+(from bench/21/partB/64-attribution-rerun.txt and the brain log's driven-socket
+attach lines; log grep:
+  grep -nE "15:3[4-9]:" ~/.local/state/hexapod/log/brain.log \
+    | grep -E "attached as driven|socket closed on session")
+
+Three of the thirteen replies ended their audio AFTER the next run was acked.
+
+| run | its socket attached | audio.end | next run's socket attached | next socket claimed the speaker BEFORE audio.end? | its row |
+|---|---|---|---|---|---|
+| `r56ccbcf1a035` | 15:34:03.247 (16bf4ec0) | 15:34:46.290 | 15:34:16.756 (e2c7b508) | **yes** | NULL |
+| `r8fc5ad1b399b` | 15:35:33.649 (a11e7ae1) | 15:35:35.640 | 15:35:37.334 (1d48a49f) | no | **spoken**, 3 chunks = 3 clauses, spoken_ms 2600 = pcm 2.60 s |
+| `r6b9bf9f58d69` | 15:37:41.861 (a1168ace) | 15:38:27.816 | 15:37:59.001 (eb4dd8b5) | **yes** | NULL |
+
+VERDICT: PARTIAL.
+- Where the mark was written at all it went to the RIGHT turn: `r8fc5ad1b399b`
+  was acked-past (next run acked 15:35:34.421, its own audio.end 15:35:35.640)
+  and still marked its own row -- ruling 1's binding works, and on the old code
+  this row would have been NULL and its 3 clauses credited to the next run.
+- The two NULLs are not a mis-attribution: NOTHING was written for them.
+  `Session._note_audio` (brain/src/brain/gateway_voice/session.py:421-423)
+  returns early when this socket is no longer `observer.speaker`, and the Pi
+  opens one driven socket per reply, so the NEXT reply's socket `claim()`s the
+  speaker (session.py:672, driven.py:211-218) while the previous one is still
+  draining. `_note_audio` on the draining reply's own `audio.end` then never
+  reaches `RECORDER.note_audio` -- the mark is dropped before the run-id
+  binding, the marked-once guard and the pending-mark hold can see it.
+  Ruling 1 fixed WHICH run the mark names; this is a mark that is never made.
+  A REMAINING DEFECT, recorded as a result: no code was changed.

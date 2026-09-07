@@ -602,6 +602,165 @@ is clean and `make test` on the finished tree is **2 799 passed, 1 skipped,
 subtraction.) Both commands are recorded in
 `bench/21/partB/50-lint-test-fix.txt`.
 
+### B.6 B.1 re-run on the fixed recorder (2026-09-07)
+
+The planning session's ruling: "re-run B.1's twelve replies after the fix and
+report the rows against the ws-speak lines again; that table is the Part B
+result." This is that run. **The brain was restarted once onto the fixed tree
+before it** (HEAD `3b5f2d4`, `MainPID` 3379512, `ActiveEnterTimestamp`
+15:31:36Z, `bench/21/partB/60-restart-on-the-fix.txt`); nothing was restarted,
+started or stopped for B.6 itself, no unit was touched, nothing went to
+`gx10-2` beyond the engine calls the brain makes, the store was opened
+**`mode=ro` only**, and **no code under `brain/` or `mind/` was changed** — the
+one defect that survives is recorded here as a result, not fixed.
+
+```
+bash bench/21/partB/run_turns_21.sh t21b6 90      # 15:33:24Z .. 15:41:22Z
+```
+
+Same wrapper, same trick, same verification: it printed
+`restored: … is task 15's directory again (measure.md present)`,
+`bench/15/partD/turns.task21-stash` is gone, and `git status --short bench/15/`
+is **empty**. The 90 s back-fill mattered again — 35 measure.md rows on the
+first pass, **36** after, and the row it added is the last reply's,
+`r9b8165058bff`, whose `ws-speak summary` the Pi had not written yet when
+`mic_feed` returned. **The Pi journal is masked at capture, confirmed**:
+`pi_summary.fetch_journal` masks before returning "so no caller can write an
+unmasked journal to disk", and `grep -c 'token=' pi-journal.txt` is **0** with
+no `<REDACTED>` in the file — this capture had no URL query secret to mask.
+The 23 MB `store-snapshot.sqlite` is out of `bench/` under the 5 MB rule:
+`~/bench-archive/21/partB-rerun/t21b6-store-snapshot.sqlite`, sha256
+`28bcc43f5ce4b08c976e40a4113ac82aae3033fa704d00d73ae69ac0eeab58ed`
+(`bench/21/partB/62-archived-snapshot-rerun.txt`); the kept directory is 1.3 MB.
+
+**Ten utterances produced thirteen assistant turns.** `mic_feed` again reported
+`10/10 utterances produced a run`; the STT emitted **three** extra `final`s
+inside the feed this time (`r56ccbcf1a035`, `r357756035977`, `r6b9bf9f58d69`)
+and each became a run of its own. All thirteen are in the table because all
+thirteen are replies the robot spoke: every one has a `tts_trace` row with
+`reason: audio_end` and its own `ws-speak summary` line from the Pi.
+
+`bench/21/partB/63-turn-rows-rerun.txt` (`10-turn_rows.py`, store `mode=ro`,
+window `15:33:24Z .. 15:42:00Z`, journal
+`bench/21/partB/turns/t21b6/pi-journal.txt`, 13 `ws-speak summary` rows):
+
+| # | turn (UTC) | id | run | **speech_outcome** | **spoken_ms** | **chunks** | gateway clauses | reply's PCM s | spoken_ms − PCM | Pi chunks | Pi wall s | Pi underruns |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 15:33:40.650 | 2938 | `r4c7bb4c25bbe` | **spoken** | 19 440 | **7** | 7 | 19.44 | **0 ms** | 1006 | 20.89 | 2 |
+| 2 | 15:34:14.797 | 2940 | `r56ccbcf1a035` | **NULL** | – | – | 9 | 33.28 | – | 1728 | 44.24 | 6 |
+| 3 | 15:34:24.430 | 2942 | `r713425735dcb` | **spoken** | 18 840 | **5** | 5 | 18.84 | **0 ms** | 975 | 49.64 | 1 |
+| 4 | 15:35:07.578 | 2944 | `rded199ef38ab` | **spoken** | 30 640 | **8** | 8 | 30.64 | **0 ms** | 1595 | 40.25 | 1 |
+| 5 | 15:35:34.414 | 2946 | `r8fc5ad1b399b` | **spoken** | 2 600 | **3** | 3 | 2.60 | **0 ms** | 134 | 5.99 | 1 |
+| 6 | 15:35:41.117 | 2948 | `r357756035977` | **spoken** | 12 040 | **6** | 6 | 12.04 | **0 ms** | 623 | 14.35 | 0 |
+| 7 | 15:36:04.219 | 2950 | `rca8491f2c27b` | **spoken** | 39 080 | **9** | 9 | 39.08 | **0 ms** | 2028 | 40.96 | 2 |
+| 8 | 15:36:45.528 | 2952 | `r1ab97f59c82c` | **spoken** | 27 360 | **8** | 8 | 27.36 | **0 ms** | 1420 | 28.95 | 0 |
+| 9 | 15:37:18.434 | 2954 | `reee21b623195` | **spoken** | 20 560 | **7** | 7 | 20.56 | **0 ms** | 1064 | 22.65 | 1 |
+| 10 | 15:37:57.653 | 2956 | `r6b9bf9f58d69` | **NULL** | – | – | 11 | 42.12 | – | 2195 | 46.93 | 2 |
+| 11 | 15:38:08.253 | 2958 | `r41f794515a45` | **spoken** | 24 760 | **7** | 7 | 24.76 | **0 ms** | 1285 | 54.70 | 1 |
+| 12 | 15:38:56.475 | 2960 | `r8ffbf081e171` | **spoken** | 38 120 | **9** | 9 | 38.12 | **0 ms** | 1981 | 49.51 | 1 |
+| 13 | 15:39:38.796 | 2962 | `r9b8165058bff` | **spoken** | 24 200 | **6** | 6 | 24.20 | **0 ms** | 1257 | 27.62 | 1 |
+
+**Beside the first run: 4 `spoken` / 5 `cut` / 3 NULL of twelve → 11 `spoken` /
+0 `cut` / 2 NULL of thirteen.** Three of the four things the ruling changed
+hold exactly:
+
+* **`chunks` against the gateway's clause count: 11 of 11, every one equal.**
+  The first run matched on 2 of 4 and both misses were the *inflated* ones —
+  `r04e274e95845` 25 against 21 clauses, `r83ce07dd3151` 13 against 7, the
+  draining reply's clauses credited to the next run. Nothing is inflated now,
+  and the run that would have donated its clauses (`r8fc5ad1b399b`, row 5,
+  below) kept all three.
+* **`spoken_ms` against the reply's own PCM seconds: +0 ms on all eleven** —
+  not "within one chunk", *exact*. Ruling 4 made `spoken_ms` the same
+  `_pcm_bytes` count the `turn_marks` row's `pcm_seconds` comes from
+  (`session.py:453`, `marks.py:170`), so by construction the two records cannot
+  disagree; live, they do not. The first run's four rows were +0.5 s, −14.2 s,
+  −14.3 s, −18.8 s, one of four inside a clause.
+* **Against the Pi's `ws-speak summary` wall: −1.45 s to −30.80 s, median
+  −3.39 s.** This stays out of the column and is reported as the wrong
+  comparison, as B.5 said it would: the Pi's `wall_s` is its socket's whole
+  wall, including the queueing behind the previous reply (the two biggest
+  gaps, rows 3 and 11 at −30.8 s and −29.9 s, are the two replies queued behind
+  a NULL row's 44 s and 47 s of playback). Protocol v1 carries no `behind` and
+  no `underruns` back, so the duration the robot spoke for is still not the
+  brain's to know.
+* **No row is `cut`, and 2 of 13 are NULL.**
+
+#### The three defect signatures, checked directly
+
+`bench/21/partB/64-attribution-rerun.txt` and
+`bench/21/partB/65-defect-signatures-rerun.txt`.
+
+**1. A reply that drained past the next ack marks its own turn — PARTIAL, and
+it exposes a fourth defect.** Three of the thirteen replies ended their audio
+after the next run was acked:
+
+| run | its driven socket attached | audio.end | the NEXT reply's socket attached | claimed the speaker before audio.end? | its row |
+|---|---|---|---|---|---|
+| `r56ccbcf1a035` | 15:34:03.247 (`16bf4ec0`) | 15:34:46.290 | 15:34:16.756 (`e2c7b508`) | **yes** | NULL |
+| `r8fc5ad1b399b` | 15:35:33.649 (`a11e7ae1`) | 15:35:35.640 | 15:35:37.334 (`1d48a49f`) | no | **`spoken`, 3 chunks = 3 clauses, spoken_ms 2 600 = 2.60 s PCM** |
+| `r6b9bf9f58d69` | 15:37:41.861 (`a1168ace`) | 15:38:27.816 | 15:37:59.001 (`eb4dd8b5`) | **yes** | NULL |
+
+Where a mark was written it went to the **right** turn. `r8fc5ad1b399b`'s next
+run was acked at 15:35:34.421, 1.2 s *before* its own `audio.end`, and on the
+old code that is exactly B.1's defect 1: the row would have come back NULL and
+its three clauses would have been credited to `r357756035977`. It marked its
+own turn, with its own clause count and its own PCM. **Ruling 1's binding works
+live.**
+
+The two NULLs are **not** a mis-attribution — nothing was written for them at
+all, and the reason is upstream of everything the fix touches.
+`Session._note_audio` (`brain/src/brain/gateway_voice/session.py:421-423`)
+returns early when this socket is no longer the observer's speaker:
+
+```python
+speaker = self._observer.speaker
+if speaker is not None and speaker is not self:
+    return
+```
+
+The Pi opens **one driven socket per reply**, and attaching one calls
+`self._observer.claim(self)` (`session.py:672`, "last speaker wins",
+`driven.py:211-218`). So when reply *n*'s audio is still draining and reply
+*n+1*'s socket attaches, *n*'s socket stops being the speaker; its own
+`audio.end` then never reaches `RECORDER.note_audio`, and the run-id binding,
+the marked-once guard and the pending-mark hold never see it. The count is
+kept — `note_chunk` at `session.py:820` is *not* speaker-gated, so those two
+runs' clauses were counted and then thrown away with the write that never
+happened, which is why `chunks` is NULL beside `speech_outcome` NULL.
+
+This is a **remaining defect**, and it is the same overlap ruling 1 was about,
+one layer up: ruling 1 fixed *which run* a mark names; this is a mark that is
+never made. It is the mind's and the gateway's call whether the speaker gate —
+which exists so that "a socket that is not the session's speaker does not close
+a hold the speaker still owns" (`_note_audio`'s own docstring, task 14 Part D)
+— should still gate the *recorder* call now that the recorder is keyed on the
+run rather than on the socket's session. Recorded, not fixed.
+
+**2. No `cut` on a reply whose `tts_trace` reason is `audio_end` — PASS.** All
+thirteen replies have `reason: audio_end` and **zero** rows are marked `cut`.
+The first run had five, every one of them a completed reply re-marked by
+`Session.aclose`'s unconditional `_cancel_tts`. Thirteen driven sockets attached and
+fourteen closed in the window (`attached as driven speech` and `socket closed on
+session reachy` in the brain log), and not one of those closes overwrote a
+finished row. **Ruling 2's marked-once guard
+(`speech_outcome.py:186-191`) holds live.**
+
+**3. No NULL rows — FAIL, 2 of 13**, turn 2940 (`r56ccbcf1a035`) and turn 2956
+(`r6b9bf9f58d69`), both of them the speaker-gate drop above. Ruling 3's own
+case — a mark that arrives before the turn row exists — did not arise in this
+run: every one of the thirteen rows was persisted *before* its reply's
+`audio.end` (rows 2 and 10 by 31 s and 30 s), so nothing needed holding. B.2's
+early-cancel path is what exercises ruling 3, and it was not re-run here.
+
+**What B.6 settles.** Task 20's live item 2 — `chunks` against a real clause
+stream — is now answered **yes** (11 of 11), and ruling 4's `spoken_ms` is
+answered **yes and exactly** (11 of 11 at +0 ms). Item 1 was already yes. The
+brief's B.1 expectation, "ten `spoken` rows", is met for every reply the
+harness fed: **all ten fed utterances' replies are `spoken` with matching
+chunks and exact PCM**; the two NULLs are two of the three unfed STT extras,
+and they are NULL for a reason the fix did not cover.
+
 ## Part C
 
 *(tonight's window with the sizing on: the 22-faculty table with each sized
@@ -897,14 +1056,22 @@ digest.)*
   live store's own inputs, and task 20 D.1's `intentions` rows are corrected.
   The log rate is 0.40 lines/min against F.8.8's 0.35.
 - **Part B: the marked rows beside the Pi's lines, all four outcomes seen live,
-  the drain's two ledger rows.** Met, and the answer is a defect. All four
-  outcomes were produced live and the drain folded a real proposal back for the
-  first time (`ledger` 16376) and dropped a cancelled one (nothing after 16423).
-  But **8 of the 12 replies in B.1 are marked wrongly** — 5 spurious `cut`, 3
-  NULL, none of the twelve actually cut — through three wiring defects
-  (mis-attribution to the observer's current run, a second `note_audio` on every
-  socket close, and the write racing `_persist_assistant_turn`'s row). No code
-  under `brain/` or `mind/` was changed; the evidence is in B.1 and B.2.
+  the drain's two ledger rows.** Met. All four outcomes were produced live
+  (B.2) and the drain folded a real proposal back for the first time (`ledger`
+  16376) and dropped a cancelled one (nothing after 16423, B.3). B.1's first
+  run marked **8 of 12 replies wrongly** — 5 spurious `cut`, 3 NULL, none of the
+  twelve actually cut — through three wiring defects; the planning session ruled
+  on all three plus `spoken_ms`, B.5 is the fix, and **B.6 is the re-run on it
+  and is the Part B result**: **11 `spoken`, 0 `cut`, 2 NULL of 13**, `chunks`
+  equal to the gateway's clause count on **11 of 11** rows, `spoken_ms` equal to
+  the reply's own PCM seconds on **11 of 11** at **+0 ms**, and every one of the
+  ten fed utterances' replies `spoken`. Rulings 1, 2 and 4 hold live; ruling 3's
+  case did not arise. **One defect remains and is recorded, not fixed**: when
+  the next reply's driven socket claims the speaker while this one is still
+  draining, `Session._note_audio` (`session.py:421-423`) returns before the
+  recorder is called at all, so that reply's row is never marked — the two NULLs,
+  both of them unfed STT extras. No code under `brain/` or `mind/` was changed
+  in B.6.
 - **Part B.4 not done**: Ryan was not at the robot during this pass.
 
 - **Part D: the three items measured or decided and recorded.** D.1 decided and
