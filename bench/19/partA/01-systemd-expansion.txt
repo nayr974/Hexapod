@@ -1,0 +1,57 @@
+# task 19 A.1: what systemd expands in an ExecStartPre, on this box
+# gx10-1, 2026-09-07T09:23:33+00:00
+
+$ systemctl --version | head -1
+systemd 255 (255.4-1ubuntu8.17)
+
+$ man systemd.service | col -b   # "Command lines", the expansion grammar
+       Basic environment variable substitution is supported. Use "${FOO}" as
+       part of a word, or as a word of its own, on the command line, in which
+       case it will be erased and replaced by the exact value of the
+       environment variable (if any) including all whitespace it contains,
+       always resulting in exactly a single argument. Use "$FOO" as a separate
+       word on the command line, in which case it will be replaced by the
+       value of the environment variable split at whitespace, resulting in
+       zero or more arguments. For this type of expansion, quotes are
+       respected when splitting into words, and afterwards removed.
+
+       Example:
+
+	   Environment="ONE=one" 'TWO=two two'
+	   ExecStart=echo $ONE $TWO ${TWO}
+
+       This will execute /bin/echo with four arguments: "one", "two", "two",
+       and "two two".
+
+       Example:
+
+	   Environment=ONE='one' "TWO='two two' too" THREE=
+	   ExecStart=/bin/echo ${ONE} ${TWO} ${THREE}
+	   ExecStart=/bin/echo $ONE $TWO $THREE
+
+       This results in /bin/echo being called twice, the first time with
+       arguments "'one'", "'two two' too", "", and the second time with
+       arguments "one", "two two", "too".
+
+       To pass a literal dollar sign, use "$$". Variables whose value is not
+       known at expansion time are treated as empty strings. Note that the
+       first argument (i.e. the program to execute) may not be a variable.
+
+       Variables to be used in this fashion may be defined through
+
+# The conclusion drawn from those two paragraphs:
+#   * ${VAR} and $VAR expand in an ExecStartPre command line from
+#     EnvironmentFile=, so an env-driven barrier is possible at all;
+#   * there is no ${VAR:-default} form, and an unset variable becomes the
+#     EMPTY STRING, so a defaulted URL cannot be written in the unit line;
+#   * a `:`-prefixed Exec line suppresses systemd expansion and would let
+#     /bin/sh do the defaulting (systemd.service(5), the ":echo $USER"
+#     example). That was the runner-up. It still cannot DERIVE
+#     http://host:18801/health from ws://host:18801/v1/realtime legibly,
+#     which is what brain.env actually holds.
+# Hence deploy/wait-engine.sh.
+
+$ systemd-analyze --user verify deploy/brain.service ; echo $?
+0
+# (silent, exit 0 -- as it was for this unit in task 09 Part B. Note it
+#  does NOT check that an ExecStartPre binary exists.)

@@ -1,0 +1,15 @@
+# task 19 A.1/A.4: gx10-2's three engines answer /health from gx10-1.
+# gx10-1, 2026-09-07T09:23:48+00:00. ONE read-only GET per engine; nothing on that box
+# was started, stopped or configured from here (its worker owns it).
+
+$ curl -s -m 3 -w "[http %{http_code} %{time_total}s]" http://10.0.0.46:8013/health
+{"status":"ok","model_loaded":true}[http 200 0.071446s]
+$ curl -s -m 3 -w "[http %{http_code} %{time_total}s]" http://10.0.0.46:18801/health
+{"status":"ok","version":"0.1.0"}[http 200 0.012470s]
+$ curl -s -m 3 -w "[http %{http_code} %{time_total}s]" http://10.0.0.46:8004/health
+[http 200 0.010758s]
+
+# 8013 TTS (faster-qwen3-tts), 18801 STT (NeMo-Speech.cpp), 8004 Tier B
+# (vLLM; its /health is a 200 with an empty body). Addresses from
+# bench/17/speech-box.env. The first GET carries a Wi-Fi first-hop cost;
+# task 19 Part C measures the path, this only proves they answer.

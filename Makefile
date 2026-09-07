@@ -24,7 +24,8 @@ ROBOT_FLAGS := $(if $(DRY),--dry-run,) $(if $(YES),--yes,) $(ARGS)
 
 .DEFAULT_GOAL := help
 .PHONY: help test lint models-check models-check-full units-install \
-        robot-pull-env robot-deploy robot-rollback robot-build-wheel
+        robot-pull-env robot-deploy robot-rollback robot-build-wheel \
+        speech-local speech-remote
 
 help:  ## this list
 	@echo "Hexapod make targets:"
@@ -48,7 +49,17 @@ models-check-full:  ## ... and re-hash all 35.4 GiB (~25 s)
 # does not run `loginctl enable-linger`. Read each unit's header before you
 # start it -- the start order is tier-a, tier-b, tts, each gated on the
 # previous one's /health (deploy/models.md).
+#
+# THE LOG DIRECTORY IS CREATED HERE (task 19 Part A.3, from task 17's finding
+# on the second box). Every unit in deploy/ writes StandardOutput=append: into
+# ~/.local/state/hexapod/log, and systemd OPENS THAT FILE BEFORE it runs the
+# first ExecStartPre -- so each unit's own `mkdir -p` cannot create its own log
+# directory, and on a box where the directory has never existed the first start
+# dies with status=209/STDOUT (measured in task 07 on the TTS unit; hit again
+# bringing gx10-2 up in task 17). One line here, before the copy, so a clean
+# box's first start does not need the mkdir the unit headers ask for by hand.
 units-install:  ## copy deploy/*.service to ~/.config/systemd/user and daemon-reload
+	mkdir -p $(HOME)/.local/state/hexapod/log
 	mkdir -p $(UNIT_DIR)
 	cp -v deploy/*.service $(UNIT_DIR)/
 	systemctl --user daemon-reload
@@ -67,3 +78,22 @@ robot-rollback:  ## reinstall the previous wheel and restore the previous .env
 
 robot-build-wheel:  ## uv build the Pi wheel into body/env/wheels; robot untouched
 	$(PY) $(DEPLOY_DIR)/robot_deploy.py --build-only $(if $(DRY),--dry-run,) $(ARGS)
+
+# --- task 19 Part A.4: which box serves the speech engines -------------------
+#
+# One switch, both directions, and it is the same three URLs either way:
+# BRAIN_VOICE_STT_URL, BRAIN_VOICE_TTS_URL and BRAIN_TIER_B_URL in
+# ~/.config/hexapod/brain.env (bench/17/speech-box.env holds the remote three).
+# Tier A never moves. deploy/speech-arm.sh does the edit, the units and the
+# brain restart, then prints the brain's /health, the four engines' /health at
+# the addresses the brain is now using, and this box's memory.
+#
+#   make speech-remote DRY=1     print every step, change nothing (do this first)
+#   make speech-remote           gx10-2's engines; stops the local three
+#   make speech-local            back to loopback; starts the three in order
+#   make speech-remote ARGS="--host 10.0.0.99"   when gx10-2's address moves
+speech-local:  ## point the brain at this box's speech engines and start them (DRY=1 first)
+	deploy/speech-arm.sh local $(if $(DRY),--dry-run,) $(ARGS)
+
+speech-remote:  ## point the brain at gx10-2's speech engines and stop the local three
+	deploy/speech-arm.sh remote $(if $(DRY),--dry-run,) $(ARGS)

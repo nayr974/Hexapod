@@ -1,0 +1,28 @@
+# task 19 A.4: deploy/speech-arm.sh remote --dry-run, against the live
+# ~/.config/hexapod/brain.env. gx10-1, 2026-09-07T09:23:33+00:00. Nothing was executed.
+$ deploy/speech-arm.sh remote --dry-run
+speech-arm: arm=remote host=10.0.0.46 env=/home/ryan/.config/hexapod/brain.env
+speech-arm: DRY RUN -- nothing below is executed
+
+== the three URLs in /home/ryan/.config/hexapod/brain.env
+  BRAIN_VOICE_STT_URL=ws://10.0.0.46:18801/v1/realtime
+would: sed -i s|^[[:space:]]*BRAIN_VOICE_STT_URL=.*|BRAIN_VOICE_STT_URL=ws://10.0.0.46:18801/v1/realtime| /home/ryan/.config/hexapod/brain.env
+  BRAIN_VOICE_TTS_URL=http://10.0.0.46:8013
+would: sed -i s|^[[:space:]]*BRAIN_VOICE_TTS_URL=.*|BRAIN_VOICE_TTS_URL=http://10.0.0.46:8013| /home/ryan/.config/hexapod/brain.env
+  BRAIN_TIER_B_URL=http://10.0.0.46:8004
+would: sed -i s|^[[:space:]]*BRAIN_TIER_B_URL=.*|BRAIN_TIER_B_URL=http://10.0.0.46:8004| /home/ryan/.config/hexapod/brain.env
+  (BRAIN_TIER_A_URL untouched: Tier A stays on this box)
+would: chmod 600 /home/ryan/.config/hexapod/brain.env
+
+== stop this box's speech engines (reverse chain order)
+would: systemctl --user stop stt-nemo-speech
+would: systemctl --user stop tts-qwen3-vc
+would: systemctl --user stop tier-b-vllm
+  (brain.service is not coupled to these; it stays up)
+
+== restart the brain
+would: systemctl --user restart brain.service
+would: wait for http://127.0.0.1:18792/health to report status ok
+would: print the brain /health, the four engines /health and free -g
+
+speech-arm: dry run only. Nothing was edited, stopped, started or restarted.

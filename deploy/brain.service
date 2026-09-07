@@ -76,10 +76,13 @@
 # stt (:18801), each gated on the previous one's /health (deploy/models.md).
 # The brain is FIFTH. After= gives systemd the ordering; the ExecStartPre curl
 # loops are the readiness barriers, because After= only means "started", not
-# "answering". Both are written exactly as tts-qwen3-vc.service's barrier on
-# Tier B is, with the port moved:
+# "answering". Both were written exactly as tts-qwen3-vc.service's barrier on
+# Tier B is, with the port moved, and task 19 Part A.1 moved that loop into
+# deploy/wait-engine.sh without changing any of it:
 #   * `-m 2` per probe, one probe a second, 600 tries;
-#   * nothing depends on $i surviving systemd's own expansion;
+#   * nothing depends on $i surviving systemd's own expansion (nothing is
+#     expanded in these two lines at all now -- see THE BARRIERS FOLLOW THE ENV
+#     FILE below);
 #   * a timeout is a refusal to start, not a slow start.
 #
 # WHY THE BARRIER IS ON TTS AND NOT ON TIER A. Task 08 Part F says "After= and
@@ -102,6 +105,55 @@
 # two curls. If the gateway is ever split out, drop the TTS barrier here and
 # leave the STT one, not the other way round: the brain's own turn needs a
 # recogniser, not a voice.
+#
+# THE BARRIERS FOLLOW THE ENV FILE (task 19 Part A.1). Until then both named a
+# literal loopback address, `http://127.0.0.1:8013/health` and
+# `http://127.0.0.1:18801/health`, in the line. Task 19 points this brain at
+# gx10-2's speech engines by editing three URLs in
+# ~/.config/hexapod/brain.env (bench/17/speech-box.env), and with a literal
+# loopback address here the first restart after that edit would wait 600 s on
+# an engine THIS box has deliberately stopped, and then refuse to start. Both
+# barriers now call deploy/wait-engine.sh, which resolves the health URL from
+# the same keys the brain itself reads -- BRAIN_VOICE_TTS_URL and
+# BRAIN_VOICE_STT_URL, scheme + authority + /health, ws:// becoming http:// --
+# with BRAIN_VOICE_TTS_HEALTH_URL and BRAIN_VOICE_STT_HEALTH_URL as explicit
+# overrides and loopback as the default. The loop is unchanged in every respect
+# that was tested (`-m 2` per probe, one probe a second, 600 tries, a timeout is
+# a refusal to start); it moved into the script.
+#
+# WHY A SCRIPT AND NOT `${VAR}` IN THIS LINE. systemd does expand `${VAR}` in an
+# ExecStartPre command line from EnvironmentFile= -- systemd.service(5) on this
+# box (systemd 255), "Basic environment variable substitution is supported" --
+# and that alone would carry a health URL. It will not do the other two things
+# this needs:
+#   * DEFAULT. There is no `${VAR:-default}` in systemd's expansion. The man
+#     page's whole grammar is `$VAR` and `${VAR}`, and "variables whose value is
+#     not known at expansion time are treated as empty strings", so a brain.env
+#     that does not set the key would hand curl an EMPTY url rather than
+#     loopback -- a barrier that fails on a box that is fine. (A `:`-prefixed
+#     Exec line suppresses systemd's expansion and would let /bin/sh do
+#     `${VAR:-default}` itself. That was the runner-up; it loses on the next
+#     point.)
+#   * DERIVE. The keys the arm switch edits are the SERVICE urls, not health
+#     urls: `ws://10.0.0.46:18801/v1/realtime` has to become
+#     `http://10.0.0.46:18801/health`. Neither systemd's expansion nor a legible
+#     one-line sh does that, and a separate health knob per engine would put the
+#     arm in two places that must agree -- the failure this unit's ExecStart
+#     comment already refuses ("exactly one place to change one"). The health
+#     knobs above exist for the engine that ever serves /health somewhere other
+#     than its service address; nothing needs them today.
+# The cost is one more file this unit depends on. It sits next to the unit in
+# this repository, and `systemd-analyze --user verify` does not check that an
+# ExecStartPre binary exists, so a rename breaks the start, not the verify.
+#
+# WHAT STOPPING THE SPEECH ENGINES DOES TO THIS UNIT (task 19 Part A.2, read
+# off these unit files). This unit has After= on the four engines and Wants= on
+# network.target ONLY: no Requires=, no BindsTo=, no PartOf=. `systemctl --user
+# stop tts-qwen3-vc stt-nemo-speech tier-b-vllm` therefore leaves the brain
+# RUNNING, and a later `restart brain` does not start them again (After= orders,
+# it does not pull). The one propagation in the chain is the other way round:
+# tts-qwen3-vc.service has Requires=tier-b-vllm.service, so stopping Tier B
+# stops the TTS engine with it. No drop-in is needed for the remote arm.
 #
 # WHAT THE BRAIN ITSELF DOES AT STARTUP, and why the barrier matters:
 # it opens the store, starts the store socket, reconciles non-terminal runs,
@@ -170,16 +222,23 @@ ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
 # the file lives.
 ExecStartPre=/bin/mkdir -p %h/.local/share/hexapod
 
-# READINESS BARRIER 1, the TTS engine on :8013. Same shape as the Tier B
-# barrier in tts-qwen3-vc.service; see START ORDER above for why it is here.
-ExecStartPre=/bin/sh -c 'for i in $(seq 1 600); do curl -sf -m 2 http://127.0.0.1:8013/health >/dev/null && exit 0; sleep 1; done; echo "tts on :8013 did not become healthy in 600 s; refusing to start the brain (see the start-order comment in this unit)" >&2; exit 1'
+# READINESS BARRIER 1, the TTS engine: :8013 on this box, or whatever
+# BRAIN_VOICE_TTS_URL in the EnvironmentFile below names (task 19 Part A.1 --
+# see THE BARRIERS FOLLOW THE ENV FILE above). The loop and its timings live in
+# the script, in the shape of the Tier B barrier in tts-qwen3-vc.service; it
+# logs the URL it cleared against, so brain.log says which box this start came
+# up on. See START ORDER above for why the barrier is here.
+ExecStartPre=/home/ryan/Repos/Hexapod/deploy/wait-engine.sh tts
 
-# READINESS BARRIER 2, the STT engine on :18801 (added in task 09 Part B).
-# NeMo-Speech.cpp's `serve` answers GET /health with {"status":"ok",...} and
-# GET /ready with the device and the loaded capabilities; /health is used here
-# so all five units in this chain barrier on the same path. See START ORDER
-# above for why both barriers are kept.
-ExecStartPre=/bin/sh -c 'for i in $(seq 1 600); do curl -sf -m 2 http://127.0.0.1:18801/health >/dev/null && exit 0; sleep 1; done; echo "stt on :18801 did not become healthy in 600 s; refusing to start the brain (see the start-order comment in this unit)" >&2; exit 1'
+# READINESS BARRIER 2, the STT engine: :18801 on this box, or whatever
+# BRAIN_VOICE_STT_URL names (added in task 09 Part B; env-driven since task 19
+# Part A.1). NeMo-Speech.cpp's `serve` answers GET /health with
+# {"status":"ok",...} and GET /ready with the device and the loaded
+# capabilities; /health is used here so all five units in this chain barrier on
+# the same path -- and the script derives it from the WebSocket URL the brain
+# dials: `ws://host:18801/v1/realtime` -> `http://host:18801/health`. See START
+# ORDER above for why both barriers are kept.
+ExecStartPre=/home/ryan/Repos/Hexapod/deploy/wait-engine.sh stt
 
 # ================== THE ENVIRONMENT FILE =========================
 # ~/.config/hexapod/brain.env, OUTSIDE THE REPOSITORY. Copy

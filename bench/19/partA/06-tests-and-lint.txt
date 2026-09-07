@@ -1,0 +1,16 @@
+# task 19 Part A: the tests and the lint. gx10-1, 2026-09-07T09:24:06+00:00.
+# `make test` is NOT run here (the brief's acceptance runs it at the end);
+# tests/deploy is the tree Part A adds to.
+
+$ pgrep -a pytest   # empty before starting, per the working agreement
+  (exit 1, 1 = nothing running)
+
+$ uv run pytest tests/deploy
+65 passed in 0.17s
+
+$ uv run pytest tests/deploy/test_unit_barriers.py   # the file added here
+24 passed in 0.16s
+
+$ make lint
+/home/ryan/.local/bin/uv run ruff check .
+All checks passed!
