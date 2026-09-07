@@ -42,9 +42,16 @@ Read this first; the history below is context.
   recorder fixes, now on main), plus anything results 21 leaves owed; (6)
   Ryan's spoken session on the two-box path is the measurement of the
   cut-outs; his verdict goes in results 19 Part D or 21 B.4.
-- Both workers were told to push, send a closing message and stop; their
-  final states are in the messages recorded at the end of this section
-  when they arrive, else in their last commits.
+- Both workers stopped cleanly at about 16:00Z on 2026-09-07. gx10-1:
+  results 21 at 7690c97, brain MainPID 3441684 on the remote arm, the
+  three local units inactive, schema 10, installed units identical to
+  `deploy/`, no samplers or harness processes, the final live check 13
+  of 13 replies marked correctly with exact clause counts and durations.
+  gx10-2: 1adfcb6, the three engines running on the MainPIDs they have
+  had since the morning (NRestarts 0, never reloaded), keys held in
+  `speech-box.env.pending`, the live file commented out and verified
+  keyless under systemd-run, nothing else running. Each worker's own
+  half-done list is in the front matter of its results file.
 
 ## Where things stand
 
