@@ -1,5 +1,15 @@
 # Tier A LLM (Qwen3.8-27B NVFP4) on vLLM, for gx10-1.
 #
+# THE ABSOLUTE PATHS IN THIS FILE ARE THIS BOX'S CHECKOUT (gx10-1's
+# /home/ryan/Repos/Hexapod). systemd expands no `~`, resolves no relative path
+# and offers no specifier for "where the repo is", so a unit has to spell one
+# out. `make units-install` REWRITES THAT PREFIX to the repo it is run from
+# ($(CURDIR)) on the WorkingDirectory and Exec* lines of the COPY it installs,
+# so a checkout at another path -- gx10-2's is lower-case
+# /home/ryan/repos/Hexapod -- gets a unit that points at itself. Edit the path
+# here only to move gx10-1's checkout; never edit the installed copy. Task 19
+# Part A close; pinned by tests/deploy/test_unit_barriers.py.
+#
 # ==================== TESTED 2026-09-06 ========================
 # TESTED 2026-09-06 -- cold start 178 s, log bench/07/logs/partA/11-cold-start-run3-with-fadvise.txt
 #

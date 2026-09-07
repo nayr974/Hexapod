@@ -58,12 +58,30 @@ models-check-full:  ## ... and re-hash all 35.4 GiB (~25 s)
 # dies with status=209/STDOUT (measured in task 07 on the TTS unit; hit again
 # bringing gx10-2 up in task 17). One line here, before the copy, so a clean
 # box's first start does not need the mkdir the unit headers ask for by hand.
-units-install:  ## copy deploy/*.service to ~/.config/systemd/user and daemon-reload
+#
+# THE ABSOLUTE REPO PATH IS REWRITTEN INTO THE COPY (task 19 Part A close).
+# The committed units carry ONE absolute path, gx10-1's checkout, on their
+# WorkingDirectory and Exec* lines -- systemd expands no `~`, resolves no
+# relative path, and %h only ever gets as far as the home directory, which is
+# not where a checkout necessarily lives (gx10-2's is /home/ryan/repos/Hexapod,
+# lower-case). So the units in git stay literal and readable, and the COPY that
+# lands in $(UNIT_DIR) has $(UNIT_REPO_PATH) replaced with $(CURDIR) -- the
+# repo this `make` was run from -- on those lines only. Documentation= lines
+# and comments are left as written: they are prose about this repo, and
+# systemd never opens them. Installing from a checkout at the committed path
+# (this box) is a no-op substitution. Pinned by
+# tests/deploy/test_unit_barriers.py, which installs into a temp directory from
+# a temp checkout at a DIFFERENT path and reads the result.
+UNIT_REPO_PATH ?= /home/ryan/Repos/Hexapod
+INSTALLED_UNITS := $(patsubst deploy/%,$(UNIT_DIR)/%,$(wildcard deploy/*.service))
+
+units-install:  ## copy deploy/*.service to ~/.config/systemd/user (repo path -> $(CURDIR)) and daemon-reload
 	mkdir -p $(HOME)/.local/state/hexapod/log
 	mkdir -p $(UNIT_DIR)
 	cp -v deploy/*.service $(UNIT_DIR)/
+	sed -i -E '/^(WorkingDirectory=|Exec[A-Za-z]*=|[[:space:]])/s|$(UNIT_REPO_PATH)|$(CURDIR)|g' $(INSTALLED_UNITS)
 	systemctl --user daemon-reload
-	@echo "Units copied to $(UNIT_DIR). Nothing was enabled or started."
+	@echo "Units copied to $(UNIT_DIR); their WorkingDirectory/Exec paths say $(CURDIR). Nothing was enabled or started."
 
 # --- task 09 Part A: the robot ----------------------------------------------
 

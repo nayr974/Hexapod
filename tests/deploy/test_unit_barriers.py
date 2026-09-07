@@ -17,6 +17,12 @@ edit:
     create its own log directory and a clean box's first start dies with
     `209/STDOUT` (task 07 on the TTS unit, again on `gx10-2` in task 17). The
     mkdir has to be in the Makefile, and it has to come before the copy.
+  * `make units-install` REWRITES THE REPO PATH INTO THE COPY. The committed
+    units spell out one absolute checkout, gx10-1's; the install substitutes
+    `$(CURDIR)` for it on the WorkingDirectory and Exec* lines of the installed
+    copy, so a checkout at another path (gx10-2's is lower-case `repos`) gets
+    units that point at themselves. Installed for real into a temp `UNIT_DIR`
+    from a temp checkout at a different path, and read back.
 
 `deploy/speech-arm.sh --dry-run` is exercised the same way: with a fake
 `systemctl` and a fake `curl` first on `$PATH`, so a dry run that executed
@@ -34,6 +40,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -48,6 +55,13 @@ MAKEFILE = REPO_ROOT / "Makefile"
 
 ENGINES = ("tier-a", "tier-b", "tts", "stt")
 
+# The absolute path the COMMITTED units spell out: gx10-1's checkout. Read from
+# the Makefile, because that is the string `units-install` rewrites; the two
+# have to agree, and one test below asserts they do.
+UNIT_REPO_PATH = re.search(
+    r"^UNIT_REPO_PATH\s*\?=\s*(\S+)$", MAKEFILE.read_text(), re.MULTILINE
+).group(1)
+
 
 def exec_start_pre(unit_text: str) -> list[str]:
     """The unit's `ExecStartPre=` values, in file order."""
@@ -55,6 +69,22 @@ def exec_start_pre(unit_text: str) -> list[str]:
         line.split("=", 1)[1].strip()
         for line in unit_text.splitlines()
         if line.startswith("ExecStartPre=")
+    ]
+
+
+def repo_path_lines(unit_text: str) -> list[str]:
+    """The lines `units-install`'s sed rewrites: the functional ones.
+
+    A unit directive continues onto lines that begin with whitespace (the
+    docker `-v` mounts inside tts-qwen3-vc's ExecStart are the case here), so
+    those count too. `Documentation=` lines and comments are prose about this
+    repo and are deliberately left alone.
+    """
+    return [
+        line
+        for line in unit_text.splitlines()
+        if line.startswith(("WorkingDirectory=", "Exec"))
+        or (line[:1].isspace() and line.strip())
     ]
 
 
@@ -119,27 +149,35 @@ def fake_bin(tmp_path: Path) -> Path:
 def test_the_brain_barriers_call_the_env_driven_waiter():
     """Both readiness barriers are `wait-engine.sh <engine>`, tts then stt.
 
-    The absolute prefix is deliberately NOT asserted. This test derives
-    `WAIT_ENGINE` from the checkout it is running in, while `deploy/brain.service`
-    carries the path of the box the unit was written on -- and the two boxes do
-    not agree: gx10-1 is `/home/ryan/Repos/Hexapod` (capital R) and gx10-2 is
-    `/home/ryan/repos/Hexapod`. Comparing the two makes the test pass on
-    whichever box wrote the unit and fail on the other, which says nothing about
-    the barriers. What the unit actually promises is that both barriers invoke
-    the deploy tree's `wait-engine.sh` with `tts` first and `stt` second, and
-    that is what is checked. `test_the_waiter_exists` already asserts the script
-    is present at this checkout's own path.
-
-    Loosened in task 20 on gx10-2, where the original form failed for the path
-    case alone. The hardcoded path in `deploy/brain.service` is task 19's file
-    and is recorded in `docs/results/20-mind-slice-3.md` for its owner.
+    Task 20 on gx10-2 loosened this to skip the prefix (its checkout is
+    lower-case `repos`); task 19 replaced that with the comparison below,
+    which holds on both boxes because it checks the committed string.
+    The absolute prefix is the one the committed units carry (gx10-1's
+    checkout), NOT this test run's `REPO_ROOT`: a checkout at another path
+    installs rewritten copies (see the units-install test below), and the file
+    in git keeps saying what it says.
     """
     barriers = [c for c in exec_start_pre(BRAIN_UNIT.read_text()) if "wait-engine.sh" in c]
     assert len(barriers) == 2, "the brain unit should have exactly two engine barriers"
-    for barrier, engine in zip(barriers, ("tts", "stt"), strict=True):
-        path, arg = barrier.split()
-        assert path.endswith("/deploy/wait-engine.sh"), path
-        assert arg == engine
+    assert barriers[0].split() == [f"{UNIT_REPO_PATH}/deploy/wait-engine.sh", "tts"]
+    assert barriers[1].split() == [f"{UNIT_REPO_PATH}/deploy/wait-engine.sh", "stt"]
+
+
+def test_the_units_carry_one_absolute_repo_path_and_the_makefile_knows_it():
+    """`units-install`'s substitution source is what the units actually say.
+
+    `UNIT_REPO_PATH` in the Makefile is the string the install-time `sed`
+    replaces. If a unit's WorkingDirectory or Exec* line ever spelled the repo
+    some other way, the rewrite would silently miss it and the installed unit
+    would point at another box's tree.
+    """
+    assert Path(UNIT_REPO_PATH).is_absolute()
+    assert BRAIN_UNIT.read_text().count(f"WorkingDirectory={UNIT_REPO_PATH}\n") == 1
+    for unit in sorted(DEPLOY.glob("*.service")):
+        for line in repo_path_lines(unit.read_text()):
+            assert UNIT_REPO_PATH in line or "Hexapod" not in line, (
+                f"{unit.name} names the repo some other way: {line}"
+            )
 
 
 def test_no_barrier_names_an_engine_address_in_the_unit():
@@ -189,6 +227,74 @@ def test_units_install_creates_the_log_directory_before_copying():
     assert copies, "units-install must still copy the units"
     assert min(mkdirs) < min(copies), "the log directory has to exist before the copy"
     assert recipe[min(mkdirs)].startswith("mkdir -p ")
+
+
+def test_units_install_rewrites_the_repo_path_into_the_installed_units(
+    tmp_path: Path, fake_bin: Path
+):
+    """The installed COPY points at the checkout it was installed from.
+
+    Run for real, into a temp `UNIT_DIR`, from a temp checkout at a path that
+    is NOT the committed one -- lower-case `repos`, which is what gx10-2 has --
+    with a fake `systemctl` on `$PATH` so the `daemon-reload` at the end of the
+    recipe touches nothing. Nothing of this box's own unit directory, home or
+    systemd is involved.
+    """
+    repo = tmp_path / "repos" / "Hexapod"
+    (repo / "deploy").mkdir(parents=True)
+    for unit in sorted(DEPLOY.glob("*.service")):
+        shutil.copy(unit, repo / "deploy" / unit.name)
+    shutil.copy(MAKEFILE, repo / "Makefile")
+    unit_dir = tmp_path / "units"
+    home = tmp_path / "home"
+    home.mkdir()
+
+    done = subprocess.run(
+        [
+            "make",
+            "-C",
+            str(repo),
+            "units-install",
+            f"UNIT_DIR={unit_dir}",
+            f"HOME={home}",
+        ],
+        env={"PATH": f"{fake_bin}:{os.environ.get('PATH', '')}", "HOME": str(home)},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+
+    installed = sorted(unit_dir.glob("*.service"))
+    assert [u.name for u in installed] == [u.name for u in sorted(DEPLOY.glob("*.service"))]
+
+    brain = (unit_dir / "brain.service").read_text()
+    assert f"WorkingDirectory={repo}\n" in brain
+    assert f"ExecStartPre={repo}/deploy/wait-engine.sh tts\n" in brain
+    assert f"ExecStartPre={repo}/deploy/wait-engine.sh stt\n" in brain
+
+    for unit in installed:
+        for line in repo_path_lines(unit.read_text()):
+            assert UNIT_REPO_PATH not in line, (
+                f"{unit.name} still points at the committed checkout: {line}"
+            )
+
+    # The mkdir the target exists for, done for real rather than read off the
+    # recipe: systemd opens StandardOutput=append: before the first Exec line.
+    assert (home / ".local" / "state" / "hexapod" / "log").is_dir()
+
+    # The source units are untouched: the rewrite happens on the copy.
+    assert (repo / "deploy" / "brain.service").read_text() == BRAIN_UNIT.read_text()
+
+
+def test_units_install_rewrites_after_it_copies():
+    """A sed before the `cp` would be overwritten by it."""
+    recipe = make_recipe("units-install")
+    copies = [i for i, ln in enumerate(recipe) if "deploy/*.service" in ln]
+    seds = [i for i, ln in enumerate(recipe) if ln.startswith("sed ")]
+    assert seds, "units-install must rewrite the repo path into the copy"
+    assert min(copies) < min(seds)
+    assert all("$(CURDIR)" in recipe[i] for i in seds)
 
 
 def test_the_switch_has_a_make_target_in_both_directions():

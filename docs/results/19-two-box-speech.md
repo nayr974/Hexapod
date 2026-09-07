@@ -9,12 +9,33 @@ Raw output: `bench/19/`.
 Repo state Part A was written against: `49dd3d09e87543fa28221f8d02c1ad640c8b48ea`
 ("Task 18 review fixes").
 
+**The final state, 2026-09-07 14:14:00Z.** The task is complete except Part D
+(Ryan was not at the robot; not blocking). Written against HEAD
+`2ab7ac122f1a` ("Task 19 Part C: arm B2 (remote), the end-state switch, the
+ABAB table"), with this write-up, the A.3 close item's Makefile/unit/test
+change on top of it, uncommitted. **The brain ended on the REMOTE arm**,
+because Part C's remote arm won both of the brief's two columns on both passes
+(underruns 0.25 and 0.02 per 100 chunks against 0.39 and 0.27; eos → first
+audio 1.994 s and 2.456 s against 2.959 s and 4.031 s): `brain.service` active,
+`MainPID` **3288998**, `ActiveEnterTimestamp` Mon 2026-09-07 **14:13:58 UTC**,
+`NRestarts=0`, serving `/robot` with two robot sockets on the head link. Tier A
+is local and untouched at `http://127.0.0.1:8000`; **Tier B, TTS and STT are on
+`gx10-2`** at `http://10.0.0.46:8004`, `http://10.0.0.46:8013` and
+`ws://10.0.0.46:18801/v1/realtime`. This box's three speech units are down:
+`tier-b-vllm` and `tts-qwen3-vc` `inactive (dead, success)`, `stt-nemo-speech`
+`failed (Result: timeout)` — the engine does not answer SIGTERM and systemd
+escalates at 60 s, which is the engine's doing and not the switch's (E.2; task
+21 adds the `ExecStop`). `tier-a-vllm` and `brain` active. `MemFree` 47.83 GB.
+`uv run pytest tests/deploy` → **68 passed**, `make lint` clean; `make test` was
+not run in this session and is not claimed. The flip back is `make speech-local`
+and a restart, about two and a half minutes.
+
 Engine addresses: `bench/17/speech-box.env`, committed by `gx10-2`'s worker in
 task 17 Part C.3 — `ws://10.0.0.46:18801/v1/realtime`, `http://10.0.0.46:8013`,
 `http://10.0.0.46:8004`. `BRAIN_TIER_A_URL` stays on this box in both arms.
 
-> **What is written here and what is not.** Part A below is the CODE, written
-> and tested on 2026-09-07 without switching arms: a task 18 re-run window was
+> **What Part A was when it was written (the 09:00Z sitting).** Part A below
+> is the CODE, written and tested on 2026-09-07 without switching arms: a task 18 re-run window was
 > about to occupy the brain, and the brief forbids switching inside one. Every
 > place a number from an actual switch belongs says **[verification pending]**.
 > Nothing in Part A was run against the live units: no unit was started,
@@ -22,6 +43,11 @@ task 17 Part C.3 — `ws://10.0.0.46:18801/v1/realtime`, `http://10.0.0.46:8013`
 > `~/.config/hexapod/brain.env` was read for four URL keys and otherwise
 > untouched (both switch directions were exercised with `--dry-run`, which
 > executes nothing — `bench/19/partA/03-` and `04-`).
+>
+> **Everything that paragraph calls pending has since been run**, later the same
+> day: `make units-install` at 09:48:47Z and both switch directions from
+> 10:32:54Z. See **Part A (verification)** below; the A.1–A.4 text is left as it
+> was written.
 
 ## Part A (code)
 
@@ -138,10 +164,18 @@ to start; after it, the barrier follows `brain.env` to `10.0.0.46`. Without
 A.1 the measurement would have needed a drop-in dropping both barriers; with
 it, nothing.
 
-Memory with the three units down: **[verification pending — `free -g` and
-`MemFree` from `/proc/meminfo` before and after the stop, per task 07 Part A's
-finding that CUDA's free figure on GB10 follows `MemFree` and not
-`MemAvailable`. `deploy/speech-arm.sh` prints both at the end of a switch.]**
+Memory with the three units down, measured
+(`bench/19/partA/20-speech-remote.txt`, both readings printed by
+`deploy/speech-arm.sh` itself): **`MemFree` 10,469,232 kB = 10.47 GB with all
+four engines local, 49,743,084 kB = 49.74 GB with the three stopped — 39.3 GB
+returned.** `free -g` went from 9 free / 19 available to 47 free / 57 available.
+`MemFree` is the figure that matters here and not `MemAvailable`: task 07
+Part A found CUDA's free figure on GB10 follows `MemFree`, and the ~11 GB of
+page cache between the two is not memory an engine gets. The later switches
+read 47.83–47.98 GB free rather than 49.74 (`abab/B1-switch.txt`,
+`abab/B2-switch.txt`, `partE/00-end-state-remote.txt`) — the brain and the page
+cache grew across the afternoon; the 37+ GB the three engines were holding
+stayed returned.
 
 ### A.3 `make units-install` creates the log directory
 
@@ -159,6 +193,114 @@ no unit can create its own log directory: on a box where it has never existed
 the first start dies with `status=209/STDOUT` (measured in task 07 on the TTS
 unit here, hit again bringing `gx10-2` up in task 17). The units and their
 comments are unchanged. The target still enables and starts nothing.
+
+### A.3 (the close item) `units-install` also rewrites the repo path
+
+**The question.** The units in `deploy/` spell out one absolute path,
+`/home/ryan/Repos/Hexapod`, on the lines systemd actually executes:
+`brain.service`'s `WorkingDirectory=` and its two `wait-engine.sh` barriers,
+`stt-nemo-speech`'s `check-models.sh` and `drop-pagecache.py` pre-starts,
+`tts-qwen3-vc`'s speakers `mkdir`, its `drop-pagecache.py` and the two docker
+`-v` mounts inside its `ExecStart`. That is this box's checkout. **`gx10-2`'s
+is `/home/ryan/repos/Hexapod`, lower-case**, so the same repo's units cannot be
+installed there as they stand — and task 17 already installed units on that box
+from this repo.
+
+**The decision: the file in git stays literal; `make units-install` substitutes
+the repo's own path into the copy it installs.** One line in the target, after
+the `cp`:
+
+```make
+UNIT_REPO_PATH ?= /home/ryan/Repos/Hexapod
+INSTALLED_UNITS := $(patsubst deploy/%,$(UNIT_DIR)/%,$(wildcard deploy/*.service))
+
+units-install:
+	mkdir -p $(HOME)/.local/state/hexapod/log
+	mkdir -p $(UNIT_DIR)
+	cp -v deploy/*.service $(UNIT_DIR)/
+	sed -i -E '/^(WorkingDirectory=|Exec[A-Za-z]*=|[[:space:]])/s|$(UNIT_REPO_PATH)|$(CURDIR)|g' $(INSTALLED_UNITS)
+	systemctl --user daemon-reload
+```
+
+`$(CURDIR)` is the directory `make` was run from, i.e. the checkout being
+installed. Four things about the shape of it:
+
+* **Only the functional lines.** The `sed` address is `WorkingDirectory=`, any
+  `Exec*=`, and continuation lines (a unit directive continues onto lines that
+  begin with whitespace — that is how the docker `-v` mounts inside
+  `tts-qwen3-vc`'s `ExecStart` are reached). `Documentation=` lines and the
+  units' comments keep the committed path: they are prose about *this* repo,
+  systemd never opens them, and rewriting them would make a diff of an
+  installed unit against `deploy/` noisier than it needs to be.
+* **Only the copy.** The `sed` runs on `$(INSTALLED_UNITS)`, which is exactly
+  the five files just copied, not `$(UNIT_DIR)/*.service` — the unit directory
+  may hold units this repo did not write, and this target has no business
+  editing them.
+* **On this box it is a no-op.** `$(CURDIR)` equals `$(UNIT_REPO_PATH)` here, so
+  the installed bytes are what they have always been; `10-units-install.txt`
+  from 09:48Z records `brain.service identical`, and that stays true.
+* **`UNIT_REPO_PATH` is a variable so the tests can read it**, and one test
+  asserts the units really do spell the repo that one way — if a unit ever named
+  it differently the substitution would silently miss that line.
+
+**Recorded in each unit's header**, since a reader of the file has to know
+which of its absolute paths is a fact and which is a default. All five carry:
+
+```
+# THE ABSOLUTE PATHS IN THIS FILE ARE THIS BOX'S CHECKOUT (gx10-1's
+# /home/ryan/Repos/Hexapod). systemd expands no `~`, resolves no relative path
+# and offers no specifier for "where the repo is", so a unit has to spell one
+# out. `make units-install` REWRITES THAT PREFIX to the repo it is run from
+# ($(CURDIR)) on the WorkingDirectory and Exec* lines of the COPY it installs,
+# so a checkout at another path -- gx10-2's is lower-case
+# /home/ryan/repos/Hexapod -- gets a unit that points at itself. Edit the path
+# here only to move gx10-1's checkout; never edit the installed copy. Task 19
+# Part A close; pinned by tests/deploy/test_unit_barriers.py.
+```
+
+**The alternative, and why it loses.** A `%h`-relative path —
+`%h/Repos/Hexapod/deploy/wait-engine.sh` — was the obvious other move: systemd
+expands `%h` to the user's home in unit files, this box verified that in task 07
+(`bench/07/logs/partA/40-enable-and-logging.md`), and it needs no install-time
+step at all. It is rejected because **it fixes the wrong half of the path**. The
+part that differs between the two boxes is not the home directory — both are
+`/home/ryan` — it is everything after it: `Repos` against `repos`. `%h` would
+leave a unit that is still wrong on `gx10-2`, still wrong for a checkout not
+under `$HOME`, and now *also* unreadable as a literal path when someone is
+debugging a failed start. It would also be a lie in the one place it looks most
+convincing: `tts-qwen3-vc`'s docker mounts are inside a `sg docker -c "..."`
+string, so a `%h` there is expanded by systemd before the shell ever sees it and
+happens to work — which is exactly the kind of thing that stops working quietly.
+The substitution is done once, at install, by the thing that already knows where
+the repo is.
+
+**Not run here.** `make units-install` copies live units, so it is the
+operator's to run at the close of the task; the version installed on this box
+at 09:48:47Z is the pre-close one, which differs from `deploy/` now only in the
+header comment above (the path substitution is a no-op on this box, so the
+executable lines are byte-identical either way).
+
+**The test** (`tests/deploy/test_unit_barriers.py`, three added, 65 → **68**):
+`units-install` is run **for real** from a temp checkout at a path that is not
+the committed one — `<tmp>/repos/Hexapod`, lower-case, the shape `gx10-2` has —
+into a temp `UNIT_DIR`, with a fake `systemctl` first on `$PATH` so the
+`daemon-reload` touches nothing and with `HOME` under `tmp_path`. It then asserts
+the installed `brain.service` carries `WorkingDirectory=<tmp repo>` and both
+`ExecStartPre=<tmp repo>/deploy/wait-engine.sh` barriers, that **no**
+`WorkingDirectory`/`Exec*`/continuation line in any of the five installed units
+still names the committed checkout, that the source units are unchanged, and
+that `~/.local/state/hexapod/log` was created for real rather than read off the
+recipe. Two more pin the shape: the rewrite happens *after* the `cp` (before it,
+the `cp` would undo it), and the committed units name the repo exactly the one
+way `UNIT_REPO_PATH` says.
+
+**One thing this does not fix, and it is the honest limit.** The units' paths to
+things *outside* the repo are still this box's: `/home/ryan/venvs/vllm/bin/vllm`,
+`/home/ryan/build/nemo-speech/...`, `/home/ryan/.local/bin/uv`,
+`/home/ryan/.cache/huggingface`, and `EnvironmentFile=-/home/ryan/.config/hexapod/brain.env`.
+Those are not the repo and `$(CURDIR)` says nothing about them; a second box
+running these units still needs its own answer for each. This change closes the
+one that is mechanical — the repo knows where the repo is.
 
 ### A.4 `make speech-local` / `make speech-remote`
 
@@ -201,9 +343,8 @@ Steps, in order:
 directions run against the live `brain.env`, which was byte-identical
 afterwards.
 
-Neither direction has been run for real: **[verification pending — each
-direction once, with the printed `/health` of the brain and the four engines,
-and `free -g` on the remote arm.]**
+Both directions have since been run for real, seven times across the task; the
+records and what they say are in **Part A (verification)** below.
 
 `gx10-2`'s three engines answered a single read-only GET each from this box
 while Part A was written (`bench/19/partA/05-gx10-2-health.txt`, 2026-09-07):
@@ -248,7 +389,8 @@ test instead of stopping an engine on the box the suite runs on):
   starts them in chain order with a wait between each, never prints the env
   file, and refuses a missing env file rather than creating one.
 
-`uv run pytest tests/deploy` → **65 passed** (41 before this task, 24 added).
+`uv run pytest tests/deploy` → **65 passed** (41 before this task, 24 added);
+**68** after the three the A.3 close item adds below.
 `make lint` → clean. `make test` is not run here; it is the brief's acceptance
 at the end. Output: `bench/19/partA/06-tests-and-lint.txt`.
 
@@ -266,14 +408,58 @@ at the end. Output: `bench/19/partA/06-tests-and-lint.txt`.
 
 ## Part A (verification)
 
-**[pending — run by hand outside a nightly window and outside a task 18 re-run
-window: `make speech-remote`, then `make speech-local`, each printing the
-brain's `/health`, the four engines' `/health` and `free -g`; the memory with
-the three units down; and the wall time each direction took.]**
+Run by hand on 2026-09-07, outside the nightly window (01:45–04:45 local) and
+after task 18's re-run window closed. Each direction once here, and five more
+times in Parts C and E — **seven switches in the task, all exit 0**.
+
+**`make units-install`, 09:48:47Z** (`bench/19/partA/10-units-install.txt`).
+Five units copied to `~/.config/systemd/user`, `daemon-reload`, nothing enabled
+or started; the installed `brain.service` diffs identical to `deploy/`'s;
+`~/.local/state/hexapod/log` present; all five units still active; and
+`deploy/wait-engine.sh --print-url tts` / `stt` resolving to
+`http://127.0.0.1:8013/health` and `http://127.0.0.1:18801/health` off the live
+env file, which is what the barriers would then use. This is the run that put
+the env-driven barriers on the box.
+
+**`make speech-remote`, 10:32:54Z → exit 0 at 10:34:04Z, 70 s**
+(`bench/19/partA/20-speech-remote.txt`). The three URL keys rewritten,
+`BRAIN_TIER_A_URL` untouched; `stt-nemo-speech`, `tts-qwen3-vc`, `tier-b-vllm`
+stopped in reverse chain order; the brain restarted and `/health` `ok` after
+**4 probes**. The proof it prints: `tier-a http://127.0.0.1:8000/health` 200 in
+0.85 ms, `tier-b http://10.0.0.46:8004/health` 200 in 13.2 ms,
+`tts http://10.0.0.46:8013/health` 200 in 12.8 ms,
+`stt http://10.0.0.46:18801/health` 200 in 14.9 ms. **The barriers followed the
+env file**, which is A.1's whole point, and `brain.log` says which box the start
+came up on:
+
+```
+wait-engine: tts healthy at http://10.0.0.46:8013/health (probe 1)
+wait-engine: stt healthy at http://10.0.0.46:18801/health (probe 1)
+```
+
+Two robot sockets reopened, and the voice log line names the remote engine:
+`voice: STT session 1 open on ws://10.0.0.46:18801/v1/realtime`. **Sixty of
+those 70 s were one unit's stop**: `stt-nemo-speech` does not answer SIGTERM
+and systemd escalates at `TimeoutStopSec=60` (B.2's journal, and Part E.2).
+
+**`make speech-local`, 10:49:11Z → exit 0 at 10:51:27Z, 136 s**
+(`bench/19/partA/21-speech-local.txt`). Tier A checked first, then the three
+started **one at a time, each gated on its own `/health`** — the sequential
+start this box requires: `tier-b` cleared at probe 96, `tts` at probe 36, `stt`
+at probe 3, and the brain's own `/health` at probe 3. All four engines then 200
+on loopback in under 1.1 ms each. The `~5 min` the runner's README budgets for
+this direction was 2 min 16 s in practice; it is the direction that costs
+anything, because `speech-remote` only stops things.
+
+Nothing in either direction had to be done by hand, and no drop-in was needed:
+the brain stayed up with the three units stopped, exactly as A.2 read off the
+unit files.
 
 ## Part B (tooling)
 
-> **Nothing in Part B is a measurement.** This section is the instrument: the
+> **Nothing in this section is a measurement (it was written at the 10:00Z
+> sitting; B.1, B.2 and B.3 below are the runs).** This section is the
+> instrument: the
 > trace inside the brain, the driver that takes one, the summary that builds
 > the cells table, and the fixed text. **No run was taken**: the trace was not
 > run, the brain was not restarted, no unit was started or stopped, the switch
@@ -281,7 +467,8 @@ the three units down; and the wall time each direction took.]**
 > three runs each) and B.3 (the LAN hop's share) are **[pending — no run]** at
 > the end of this section. What *was* exercised offline is recorded under
 > `bench/19/partB/`. The headings below are the pieces of the instrument, not
-> the brief's numbered steps.
+> the brief's numbered steps. **The cells were taken later the same day** and
+> are B.1 (local), B.2 (remote) and B.3 (the hop's share).
 
 ### What task 15 left, and what this instrument adds
 
@@ -546,14 +733,10 @@ make lint                                                      clean
 
 ### Part B measurements
 
-**[pending — no run. To take them: set `BRAIN_TTS_TRACE=1` in
-`~/.config/hexapod/brain.env` and restart the brain once, outside a nightly
-window (01:45–04:45) and outside a task 18 window; then, per arm,
-`speak_trace.py --cell <cell> --runs 3` for the two `--via tts` cells and
-`--via run` for the Pi's side; then `cells.py --out bench/19/partB/cells.md`.
-Four cells × 3 runs, the first chunk, the RTF of production, the Pi's
-`behind`/`slow`/`max_gap`, brain-side minus Pi-side, and the LAN hop's share
-against 556.2 ms all belong here.]**
+**Taken.** They are B.1 (the two local cells), B.2 (the two remote cells) and
+B.3 (the LAN hop's share against 556.2 ms), below — four cells, three runs in
+each of two driver modes, `BRAIN_TTS_TRACE=1` live for both sittings. The
+instrument above is what took them.
 
 ### B.1 Local arm
 
@@ -1093,53 +1276,451 @@ the rest is Tier A's first clause plus the engine's own 556 ms.
 
 ## Part C: the turns
 
-The ten-turn ABAB tables are **[pending]**.
+The ten harness turns of `bench/15/partD/run_turns.sh`, **unchanged**, on each
+arm, twice each, in ABAB order. Four slots, 2026-09-07, each about 15 minutes
+plus the switch before it; the runner is
+`bench/19/partC/abab/run_arm.sh <arm> <slot>` and everything one slot produced
+is under `bench/19/partC/abab/runs/<slot>-<arm>/`. `README.md` beside it has the
+sequence as it was run and the one thing worth knowing about the output
+directory (task 15's script hard-codes its own, so the runner symlinks it aside
+and restores it through a trap; `99-after.txt` records the restore).
 
-### The reverse-direction transfer (closes task 17 A.2): not measured
+| slot | arm | switch | the ten turns | HEAD at the run |
+|---|---|---|---|---|
+| `A1-local` | local | `make speech-local` 10:49:11Z → 10:51:27Z (`bench/19/partA/21-speech-local.txt`) | 10:54:16Z .. 11:00:00Z | `6635575c11a3` |
+| `B1-remote` | remote | `make speech-remote` 11:58:34Z → 11:59:40Z (`abab/B1-switch.txt`) | 12:00:00Z .. 12:03:22Z | `a1ca843ff9b6` |
+| `A2-local` | local | `make speech-local` 12:42:08Z → 12:44:35Z (`abab/A2-switch.txt`) | 12:44:53Z .. 12:52:50Z | `56da367a7c57` |
+| `B2-remote` | remote | `make speech-remote` 13:27:02Z → 13:28:07Z (`abab/B2-switch.txt`) | 13:28:27Z .. 13:36:03Z | `3a708daffb2b` |
 
-`bash bench/19/partC/pull_from_gx10_2.sh --out bench/19/partC/01-reverse-transfer.txt`,
-2026-09-07 10:43:39Z, **exit 2, nothing pulled and nothing timed**: `gx10-2` is
-not serving a 10 MB file at any address the script knows. It probed, GET only,
-read-only, four candidates and got no content-length from any:
-`http://10.0.0.46:8099/xfer-10mb.bin`, `…:8099/xfer/xfer-10mb.bin`,
-`…:8000/xfer-10mb.bin`, `…:8080/xfer-10mb.bin`. Nothing else was sent to that
-box and nothing on it was touched; the script refuses to derive a link number
-from the three engine ports because that would put its GPU in the measurement.
+Each slot's preflight reads the three URL keys out of
+`~/.config/hexapod/brain.env` one key at a time and refuses to run if they do
+not name the arm asked for (`runs/<slot>/00-preflight.txt`); the runner never
+switches an arm and never touches a unit. Ten turns joined to the Pi's
+playback in all four slots, 10 of 10. The inputs are `bench/10/inputs.tsv`,
+identical across the four; **the replies are the model's**, so their length is
+not fixed and the chunk counts differ by a factor of four between slots — which
+is why the underrun column is a rate per 100 chunks and `behind` is a share of
+the reply's own wall.
 
-**What `gx10-2`'s worker must serve for this one line to exist** (its box, its
-call — passed through the planning session, per CLAUDE.md):
+### C.1 The four arms, in run order
 
-```
-mkdir -p ~/xfer && cd ~/xfer
-head -c 10485760 /dev/urandom > xfer-10mb.bin
-sha256sum xfer-10mb.bin          # recorded in gx10-2's results
-python3 -m http.server 8099 --bind 10.0.0.46
-```
+Every number is read out of that arm's own artefacts: `arm-summary.md`
+(`bench/12/partE/arm_summary.py`), `arm-extras.md` (`bench/14/partD/arm_extras.py`)
+and `extras.md` / `extras.json` (`bench/19/partC/abab/extras.py`). p50 is
+nearest rank over the arm's own ten turns. The tool's own rendering of this
+table, with the drift and the pooled medians, is
+`bench/19/partC/abab/abab.md`.
 
-Exactly 10,485,760 bytes of random (incompressible) data, the size task 17 A.2
-used in the other direction so the two numbers compare; bound to `10.0.0.46`,
-because task 17 A.1 found that box answers there and not on loopback; up for
-the length of the window and then stopped. When it is up, the one line here is
-the same command re-run. Until then **task 17 A.2 stays open**, and the only
-gx10-2→gx10-1 throughput figure on record remains task 17's own from that box's
-side (33 Mbit/s one stream, 176 on eight).
+| span (p50 over the arm's turns) | `A1-local` | `B1-remote` | `A2-local` | `B2-remote` |
+|---|---|---|---|---|
+| eos → final s | 0.393 | 0.402 | 0.392 | 0.397 |
+| TTFT (send → first delta) s | 0.373 | 0.364 | 1.028 | 0.956 |
+| **eos → first audio s** | 2.959 | **1.994** | 4.031 | **2.456** |
+| first clause → first audio s | 0.927 | 0.603 | 0.926 | 0.595 |
+| total (eos → `audio.end`) s | 18.77 | 9.94 | 31.04 | 26.78 |
+| **underruns per 100 chunks** (whole arm) | 0.39 | **0.25** | 0.27 | **0.02** |
+| underruns / chunks, totals | 24 / 6,166 | 11 / 4,356 | 34 / 12,768 | 4 / 18,305 |
+| `behind` as % of the reply's wall | 65.7 | 57.7 | 73.2 | 67.3 |
+| prompt tokens | 20,811 | 22,355 | 23,954 | 23,940 |
+| cached tokens | 20,384 | 21,952 | 23,520 | 23,520 |
+| hold s | 0.810 | 0.505 | 0.806 | 0.496 |
+| **Tier A decode tok/s** (ledger, per turn) | 6.53 | 11.50 | 6.02 | 11.06 |
+| **GPU power W p50** (1 Hz, this box, whole arm) | 34.50 | 11.19 | 35.03 | 11.84 |
+| **GPU power W p90** (same) | 44.41 | 43.17 | 42.86 | 36.38 |
+| GPU power W max / samples | 79.19 / 357 | 82.71 / 214 | 80.97 / 490 | 82.80 / 468 |
+| **STT first partial s** (harness) | 0.847 | 0.777 | 0.846 | 0.777 |
+| **STT final s** (harness, eos → final) | 0.095 | 0.104 | 0.094 | 0.053 |
+| STT commit → final ms (gateway) | 41.2 | 49.7 | 40.5 | 45.2 |
+| Tier B `/metrics` round trip s p50 | 0.0050 | 0.0288 | 0.0049 | 0.0280 |
 
+Decode tok/s is `completion_tokens / ((total_ms − ttft_ms)/1000)` summed over
+the turn's Tier A `consumer: turn` calls; it is **not** `arm_summary.py`'s
+`tok/s`, which is tokens over the whole turn wall. `B2-remote`'s is over **9**
+turns, not 10: one turn's only token-reporting burst was the aborted
+first-clause burst, which reports none by construction (`runs/B2-remote/extras.md`).
+GPU power is `bench/05/gpu_sample.sh` at 1 Hz over the whole slot, wider than
+the `gpu.csv` `run_turns.sh` starts for itself; `clocks_throttle_reasons.active`
+was `0x0000000000000000` in **all 1,529 samples across the four arms**, so the
+power column is the same measurement in every one.
+
+**The STT columns: which exist, and which do not.** `extras.md` in each arm
+says it and the tables carry it:
+
+* **There is no per-request STT row anywhere.** `brain/src/brain/gateway_voice/stt.py`
+  writes nothing to the ledger, so both STT columns come from somewhere else.
+* **`STT first partial s` is the harness's**, not the gateway's:
+  `partials[0].wall − feed_start_wall` out of `feed.jsonl`
+  (`bench/10/mic_feed.py`, which holds both ends of the socket) — first
+  microphone frame out to first partial back, harness → brain → STT engine →
+  back, and **on the remote arm that round trip crosses the Wi-Fi hop**.
+* **`STT final s` is the harness's too** (`final_wall − eos_wall`), and it goes
+  **negative** on the turns whose final landed before the harness finished
+  sending: 1 turn in `A1`, 2 in `B1`, 2 in `A2`, 1 in `B2`, each named in that
+  arm's `extras.md`. Those are the turns whose `turn_marks` row is not anchored
+  on `speech_end`; read the gateway column for them.
+* **The gateway cannot produce an audio → first-partial latency at all.** Its
+  `chain.eos_to_first_partial_ms` is *negative* — partials arrive while the
+  speaker is still talking — and nothing records when the audio behind a partial
+  was sent. `extras.md` prints it sign-flipped as `eos − first partial`
+  (2.3–2.5 s p50, all four arms) and labels it not a latency.
+* **`commit → final` is the one clean engine number**: `eos_to_final_ms −
+  eos_to_commit_ms`, the STT engine's own round trip after the endpointer
+  decided, and on the remote arm it is **the leg that crosses the LAN and
+  nothing else**. It exists for 9 of 10 turns per arm (the tenth is not anchored
+  on `speech_end`). `eos → commit` is the endpointer's own hold and is
+  **351.9–352.0 ms in all 36 rows**, so it is not the engine.
+
+### C.2 Part B's four cells, beneath the same table
+
+The same two arms, measured the other way in Part B: a fixed 278-character text
+(18.720 s of PCM, byte-identical in all twelve `--via tts` runs), three runs per
+cell, with and without a second Tier A decode running. `--via tts` holds the
+text constant and has the driver on the far end; `--via run` gives up the fixed
+text to put the Pi there. Full tables in B.1 and B.2; the four cells in one
+view:
+
+| cell | mode | first chunk (engine → brain) ms p50 | RTF audio s / wall s | Pi `behind` % of wall | Pi `max_gap` ms | underruns per run |
+|---|---|---|---|---|---|---|
+| `local-idle` | `--via tts` | 570.3 | 1.285 | — | — | — |
+| `local-idle` | `--via run` | 871.4 | 0.911 | 74.6 | 3,554 | 2 |
+| `local-busy` | `--via tts` | **3,953.4** | **0.441** | — | — | — |
+| `local-busy` | `--via run` | 3,571.3 | 0.755 | 75.5 | 3,578 | 2–6 |
+| `remote-idle` | `--via tts` | 575.7 | 1.268 | — | — | — |
+| `remote-idle` | `--via run` | 582.6 | 1.268 | 66.5 | 571 | 0–1 |
+| `remote-busy` | `--via tts` | **576.3** | **1.180** | — | — | — |
+| `remote-busy` | `--via run` | 575.2 | 1.274 | 66.5 | 566 | 1 |
+
+The two views agree and they are not the same measurement. Part B holds the
+text constant and isolates one variable — a concurrent decode costs the local
+arm ×6.9 on the first chunk (570 → 3,953 ms) and takes production from 1.285 to
+0.441 audio seconds per wall second, and costs the remote arm **0.6 ms**
+(575.7 → 576.3), inside the run spread. Part C runs the real turn loop, where
+Tier A is *always* the concurrent decode because it is producing the very reply
+being spoken, and the same effect lands as **first clause → first audio 0.927 s
+local against 0.600 s remote** and **`behind` 68.1 % against 64.9 %** (C.3). The
+Part B `--via run` cells and the Part C arms bracket the same thing: the local
+arm's speech path is behind real time whenever Tier A is working, and the remote
+arm's is not.
+
+### C.3 Drift: the same arm, an hour and one switch apart
+
+A1 against A2, B1 against B2: the same ten inputs on the same arm with a switch,
+a cold start and about an hour in between. Whatever moves here is the error bar
+on the local-vs-remote comparison.
+
+| span | A1 → A2 (local) | Δ | B1 → B2 (remote) | Δ |
+|---|---|---|---|---|
+| eos → final s | 0.393 → 0.392 | −0.3 % | 0.402 → 0.397 | −1.2 % |
+| TTFT s | 0.373 → 1.028 | **+175.6 %** | 0.364 → 0.956 | **+162.6 %** |
+| eos → first audio s | 2.959 → 4.031 | +36.2 % | 1.994 → 2.456 | +23.2 % |
+| first clause → first audio s | 0.927 → 0.926 | −0.1 % | 0.603 → 0.595 | −1.3 % |
+| total s | 18.77 → 31.04 | +65.4 % | 9.94 → 26.78 | +169.4 % |
+| `behind` % of wall | 65.7 → 73.2 | +11.4 % | 57.7 → 67.3 | +16.6 % |
+| prompt / cached tokens | 20,811 → 23,954 | +15.1 % | 22,355 → 23,940 | +7.1 % |
+| hold s | 0.810 → 0.806 | −0.5 % | 0.505 → 0.496 | −1.8 % |
+| Tier A decode tok/s | 6.53 → 6.02 | −7.8 % | 11.50 → 11.06 | −3.9 % |
+| STT first partial s | 0.847 → 0.846 | −0.1 % | 0.777 → 0.777 | 0.0 % |
+| STT final s | 0.095 → 0.094 | −0.6 % | 0.104 → 0.053 | −48.6 % |
+| underruns per 100 chunks | 0.39 → 0.27 | −30.8 % | 0.25 → 0.02 | −92.0 % |
+| GPU power W p50 | 34.50 → 35.03 | +1.5 % | 11.19 → 11.84 | +5.8 % |
+
+**The one big drift moves the same way on both arms, and it is not the arm.**
+TTFT roughly triples in the second pass on the local arm (+0.655 s) and on the
+remote arm (+0.592 s) alike — Tier A is on this box in both, so an arm effect
+could not do that. Two things in the record account for it. The session grew:
+prompt tokens rose 3,143 and 1,585 and cached tokens 3,136 and 1,568, i.e. the
+same conversation carrying more history by the afternoon. And every one of the arms'
+TTFT outliers overlaps another Tier A call in the ledger, on both arms:
+
+| turn | eos | TTFT | the Tier A call it overlaps (`runs/<slot>/yield-rows.md`) |
+|---|---|---|---|
+| `A1` 5 `ra2da3f9904fc` | 10:55:54.757Z | 20.504 s | a **19.9 s** `turn` call ending 10:56:15.070Z, tagged to no run |
+| `A2` 10 `r146b140dc972` | 12:52:08.604Z | 19.167 s | **12.5 s** and **22.4 s** `history_summary` calls ending 12:52:09.039Z and 12:52:36.436Z, the second tagged to this run |
+| `B2` 6 `r7c2f4624c8ec` | 13:31:50.725Z | 15.629 s | a **14.5 s** `turn` call ending 13:32:05.643Z, tagged to no run |
+| `B2` 10 `r771554c05b1f` | 13:35:13.572Z | 14.155 s | a **15.96 s** `history_summary` ending 13:35:34.949Z, tagged to this run |
+
+Those are Tier A on the local GPU in every case, not the link — two of them
+untagged calls of the same length as the TTFT they sit under, two of them the
+history summariser — and the first-clause → first-audio column, which is the
+speech path alone, does not move at all (−0.1 % and −1.3 %). The remote arm
+gets these too, which is the point: moving the speech engines off this box does
+nothing about Tier A queueing behind its own background work.
+
+**The cold-start note (recorded, not re-run).** Both local slots began within
+three minutes of their three engines being cold-started by `make speech-local`:
+`A1` 2 min 49 s after (`speech-local` finished 10:51:27Z, turns from 10:54:16Z)
+and `A2` 18 s after (12:44:35Z → 12:44:53Z). Both remote slots began about a
+minute after `make speech-remote`, which starts nothing — `gx10-2`'s three
+engines had been resident on that box since task 17. So the A1/A2 pair is not a
+warm-versus-cold comparison, but it is not a matched one either: `A2`'s engines
+had 18 s of life behind them against `A1`'s 169 s. The planning session's ask
+was to **record that and not re-run the slot**, so it is recorded here. The two
+columns the decision turns on both moved in `A2`'s favour anyway (underruns
+0.39 → 0.27) or against it (first audio 2.959 → 4.031 s), and the remote arm
+beats both passes of the local one on both.
+
+### C.4 The arm medians: the two passes of each arm pooled
+
+| span | local (A1+A2) | remote (B1+B2) | remote − local | % of local |
+|---|---|---|---|---|
+| eos → final s | 0.393 | 0.401 | +0.008 | +2.0 |
+| TTFT s | 0.403 | 0.866 | +0.463 | +114.9 |
+| **eos → first audio s** | 3.256 | **2.210** | −1.046 | **−32.1** |
+| first clause → first audio s | 0.927 | 0.600 | −0.327 | −35.3 |
+| total s | 26.81 | 14.10 | −12.71 | −47.4 |
+| `behind` % of wall | 68.1 | 64.9 | −3.2 | −4.7 |
+| prompt / cached tokens | 22,383 / 21,952 | 23,940 / 23,520 | +1,557 / +1,568 | +7.0 |
+| hold s | 0.810 | 0.500 | −0.310 | −38.3 |
+| **Tier A decode tok/s** | 6.10 | 11.32 | +5.22 | **+85.6** |
+| STT first partial s | 0.847 | 0.777 | −0.070 | −8.3 |
+| STT final s | 0.095 | 0.104 | +0.009 | +9.7 |
+| STT commit → final ms | 40.7 | 49.3 | +8.5 | +20.9 |
+| **underruns per 100 chunks** (pooled as sums) | 0.31 | 0.07 | −0.24 | **−78.4** |
+| GPU power W p50 (mean of the two arms) | 34.77 | 11.52 | −23.25 | −66.9 |
+| Tier B `/metrics` round trip s p50 | 0.0049 | 0.0284 | +0.0235 | +476.4 |
+
+Positive is slower or larger on the remote arm. `n` is 20 turns a side except
+`eos → final`/TTFT (18: the two turns per arm not anchored on `speech_end`) and
+decode tok/s (19 remote, above).
+
+Three readings this table supports and the others do not:
+
+* **Tier A gets its GPU back.** Decode 6.10 → 11.32 tok/s, **+86 %**, on the
+  same model, the same fraction and the same box — the only change is that the
+  TTS and STT engines are no longer on it. That is the second GPU's first
+  purchase and it is bought for Tier A, not for the speech path.
+* **The speech path stops queueing behind it.** First clause → first audio
+  0.927 → 0.600 s and hold 0.810 → 0.500 s: the gateway's first-clause hold
+  releases on `audio_sent`, so the hold column *is* the engine's first-chunk
+  latency seen from the turn loop, and it falls by exactly what Part B measured
+  standing still (a 570 ms engine that is not sharing a GPU).
+* **The upstream leg costs what the hop costs, and no more.** STT first partial
+  is 70 ms *better* on the remote arm (0.847 → 0.777 s) because the engine is
+  not contending; `commit → final`, the leg that is purely the engine plus the
+  LAN, is 8.5 ms *worse* (40.7 → 49.3 ms). Those are the two halves of the same
+  trade and the net is in the first-audio row.
+
+### C.5 `gx10-2`'s own numbers for the remote windows
+
+Asked for before each remote slot and logged on that box by its own worker;
+pushed to `origin/main` and read here read-only with `git show`. **These are
+`gx10-2`'s numbers, measured on `gx10-2`, and no number above comes from that
+box.**
+
+| window | path (on `origin/main`) | covers |
+|---|---|---|
+| window 1 | `bench/17/task19-windows/2026-09-07T1020Z/SUMMARY.md` | 10:15:00Z .. 11:55:00Z — Part B's `remote-idle` / `remote-busy` cells (10:35–10:43Z) |
+| window 2 | `bench/17/task19-windows/2026-09-07T1200Z/SUMMARY.md` (+ `extension-1320Z/`, `extension-1340Z/`, folded into the `merged-*` files) | 11:55:00Z .. 13:55:00Z — **`B1-remote` (12:00–12:03Z) and `B2-remote` (13:28–13:36Z)** |
+
+**`gx10-2`, window 2, its GPU at 1 Hz, 6,841 samples:** `util.gpu` mean 6.9 %,
+peak 96 %; **power mean 11.9 W, peak 28.1 W**; temp peak 54 °C; `MemFree` min
+40.63 GiB, mean 41.29 GiB, max 41.87 GiB. Window 1: mean 4.6 % / peak 96 %,
+**power mean 11.6 W, peak 28.2 W**, temp peak 54 °C, `MemFree` min 41.01 GiB.
+Set beside this box's own p50 of 11.19 W and 11.84 W on the same two slots
+(C.1): **the whole two-box speech path, both GPUs, idles at about 11–12 W and
+peaks under 30 W on the box doing the speech** — the work moved, it did not
+grow.
+
+**`gx10-2`'s engine lines for window 2**, its worker's counts: `tier-b-vllm`
+3,822 log lines, 3,780 naming `gx10-1` (10.0.0.44); `tts-qwen3-vc` 145 lines,
+144 naming `gx10-1`; `stt-nemo-speech` **0 lines**. That last zero is a property
+of the engine's logging, not of the traffic, and that box's worker proved it
+with a socket sampler rather than leaving it ambiguous: 1 Hz samples of
+established TCP connections show **STT holding `10.0.0.44` for 4,913 samples**,
+the busiest of the three, against 277 for Tier B
+(`bench/17/task19-windows/2026-09-07T1200Z/SOCKETS.md`, and the merged files).
+Judged by its log alone the STT engine looks idle; judged by the socket it
+carried this box's microphone stream for the whole window. The four `10.0.0.46`
+socket rows in that file are that box's own health polls and one deliberate
+verification session it documents in `NOTE-verification-traffic.md`.
+
+One thing that box recorded and this one should carry: NeMo-Speech.cpp logs, at
+start, *"HTTP is listening beyond loopback; configure --api-key and TLS before
+exposing it to an untrusted network"*
+(`…/2026-09-07T1020Z/SUMMARY.md`). The engines on `10.0.0.46` are
+unauthenticated on the LAN. See Part E's standing risks.
+
+### C.6 The reverse-direction transfer, and task 17 A.2 closes
+
+`bash bench/19/partC/pull_from_gx10_2.sh`, 2026-09-07 12:45:43Z, after that
+box's worker served the file the script had asked for:
+**three sequential pulls of 10,485,760 bytes from `http://10.0.0.46:8099/xfer-10mb.bin`,
+HTTP 200 each, 0.213 / 0.192 / 0.218 s — mean 0.208 s per pull, 404.24 Mbit/s,
+0 failures** (`bench/19/partC/02-reverse-transfer.txt`; the earlier
+`01-reverse-transfer.txt` is the same script exiting 2 at 10:43:39Z when nothing
+was being served, kept as the record of why the window was asked for). GET only,
+read-only, body to `/dev/null`, its own connection each time; nothing on
+`gx10-2` was touched.
+
+**This closes task 17 A.2**, which measured the forward direction from that box
+and could not measure this one. Against the forward numbers — 33.42 Mbit/s over
+207 serialised GETs and 175.95 Mbit/s over 8 parallel streams — the reverse
+direction on **one** stream is 404 Mbit/s, i.e. the 33 Mbit/s figure was
+per-request overhead (11.95 ms a request), not the link. The link carries
+10 MiB in 0.2 s. The same run's ICMP context from this box, ten packets:
+min 4.398 / avg 47.282 / **max 191.389** ms — the Wi-Fi tail task 17 measured
+from the other side, still there, in the same sample as the 404 Mbit/s.
+Bandwidth was never the constraint (24 kHz PCM is 0.4 Mbps); the tail is, and
+Part E prices it.
 
 ## Part D: Ryan's turns
 
-**[pending — not blocking]**
+**Not done.** Ryan was not at the robot during any of the four slots (the four
+`runs/<slot>/measure.md` files record ten driven turns each and no spoken one:
+"10 spoken by the Pi's driven socket, 0 by the gateway's own drive socket").
+The brief marks this part not blocking, and it does not block: Part C's ten
+harness turns per arm carry the same table, and Part E's decision rests on the
+two columns C.1 measures. It stays open as the brief's own "Ryan's parts, none
+blocking" item — ten spoken turns on the remote arm when convenient, the table
+of task 15's `20-d3-ryan-turns.md`, and his one-line verdict on the cut-outs.
+The arm he would speak on is the one the box is on now, so nothing has to be
+switched to take it.
 
 ## Part E: end state and the answer
 
-**[pending]**
+### E.1 The rule, applied
+
+The brief: *"End on the local arm unless the remote arm is better on both
+underruns and first audio in Part C, in which case end on the remote arm and
+say so."* Both, on both passes:
+
+| the rule's two columns | `A1-local` | `A2-local` | `B1-remote` | `B2-remote` | verdict |
+|---|---|---|---|---|---|
+| underruns per 100 chunks | 0.39 | 0.27 | **0.25** | **0.02** | remote better than either local pass |
+| eos → first audio s (p50) | 2.959 | 4.031 | **1.994** | **2.456** | remote better than either local pass |
+
+Pooled, that is 0.31 → 0.07 underruns per 100 chunks (−78 %) and 3.256 →
+2.210 s to first audio (−32 %). No ambiguity and no tie-break needed: **the box
+ends on the remote arm.**
+
+`make speech-remote`, 2026-09-07, exit 0 at **14:14:00Z**
+(`bench/19/partE/00-end-state-remote.txt`; the deciding table is restated in
+`bench/19/partE/10-the-rule.md`). The state it left, read back from the box:
+
+| | |
+|---|---|
+| `brain.service` | active, `MainPID` **3288998**, `ActiveEnterTimestamp` Mon 2026-09-07 **14:13:58 UTC**, `NRestarts=0` |
+| Tier A | `tier-a-vllm` active on this box, `http://127.0.0.1:8000` — untouched all task |
+| Tier B / TTS / STT | **`gx10-2`, 10.0.0.46**: `http://10.0.0.46:8004`, `http://10.0.0.46:8013`, `ws://10.0.0.46:18801/v1/realtime` |
+| the three local engine units | `tier-b-vllm` inactive/dead, `tts-qwen3-vc` inactive/dead, `stt-nemo-speech` **failed (Result: timeout)** — see E.2 |
+| the robot | 2 sockets on the head link, open |
+| this box's memory | `MemFree` **47.83 GB** (47,830,260 kB) at the switch, 47.87 GB after; `free -g` says 45 free and 57 available (that command's GiB) |
+| the flip back | `make speech-local` — one command; measured at 2 min 16 s and 2 min 27 s (three cold engine starts, each gated on the previous one's `/health`; the runner's README budgets five minutes) |
+
+`MemFree` is the figure to read on GB10: task 07 Part A found CUDA's free
+figure follows it and not `MemAvailable`. Three engines off this box returns
+**37.4 GB** of it (10.47 GB on the local arm at 10:32:54Z → 47.83 GB now).
+
+### E.2 What this end state depends on, and the standing risks
+
+Ending here is a decision to depend on a second box for the robot's voice, and
+the dependence is worth stating plainly rather than discovering it.
+
+* **`gx10-2` is now in the robot's speech path.** Its worker owns that box and
+  may load it; anything it runs there lands on the robot's TTS and STT. That
+  worker has been told the box is in the speech path and **loads nothing
+  without the planning session's word**. Nothing in this task was started,
+  stopped or configured on that box from here.
+* **A Wi-Fi drop on either box now costs speech.** Both ends are on Wi-Fi
+  (`gx10-1`'s wired port is the robot's head link, `gx10-2`'s has no carrier
+  since the 23:30 boot on 2026-09-06). On the local arm a link drop cost the
+  brain nothing; on this one it takes the STT socket and the TTS engine with it.
+  **What the brain does when a remote STT/TTS connection drops is not measured
+  anywhere** — no arm in this task lost the link — and it is what task 21's
+  Part B will see if it happens.
+* **The three engines on `10.0.0.46` are unauthenticated on the LAN.** The STT
+  engine says so itself at start ("configure `--api-key` and TLS before exposing
+  it to an untrusted network", C.5). The LAN is Ryan's home network and this is
+  an experiment; a following brief on `gx10-2` addresses it, and it is not this
+  box's to fix.
+* **`stt-nemo-speech` on this box is left `failed (Result: timeout)`, and that
+  is the engine's doing, not the switch's.** The unit has no `ExecStop`, and the
+  defaults are `KillMode=control-group`, `KillSignal=SIGTERM`,
+  `TimeoutStopSec=60`. `nemo-speech` did not exit on SIGTERM inside the 60 s, so
+  systemd escalated to SIGKILL (`code=killed, status=9/KILL`), and a stop that
+  ends in the escalation is `Result=timeout`, which leaves the unit `failed`
+  rather than `inactive` (journal in B.2). It is **not** task 10's brain case,
+  where the process exited *on* SIGTERM with 143 and the fix was
+  `SuccessExitStatus=143`; here the signal was never answered, so that would
+  paper over a 60 s stop. **Task 21 adds the `ExecStop`** (asking the server to
+  shut down) — recorded here, not fixed here, because the honest fix is a unit
+  change and this task's job was the measurement. Practical consequence: every
+  `make speech-remote` costs 60 s of stop, and `systemctl --user is-active`
+  reports `failed` for a unit that is deliberately down.
+* Not a risk, but part of the state: the brain is **not** coupled to those three
+  units (`After=` only, no `Requires=`/`BindsTo=`/`PartOf=`/`Requisite=`, A.2 and
+  its test), so it stays up with them stopped and a later `restart brain` does
+  not start them again. The barriers follow `brain.env` to `10.0.0.46` (A.1), so
+  a restart on this arm clears in one probe each
+  (`bench/19/partA/20-speech-remote.txt`).
+
+### E.3 The answer: the second GPU, the Wi-Fi tail, and the next measurement
+
+**What the second GPU buys on this path.** It buys Tier A its own GPU and the
+speech path a real-time engine at the same time: Tier A's decode rate goes
+6.10 → 11.32 tok/s, **+86 %** (C.4, decode tok/s row), while first audio falls
+3.256 → 2.210 s and underruns 0.31 → 0.07 per 100 chunks (C.4, and the E.1
+table). Part B says the same thing with the text held constant and one variable
+moved: a single concurrent decode costs the local arm's first chunk ×6.9
+(570 → 3,953 ms) and its production 1.285 → 0.441 audio seconds per wall second,
+and costs the remote arm 0.6 ms and 1.268 → 1.180 (C.2, the `--via tts` rows) —
+so the gain is not "a faster engine", it is the removal of contention, and the
+number it removes is 3.4 s of first audio. The one thing it does **not** buy is
+the endpointer or the transcript: `eos → final` is 0.393 s local and 0.401 s
+remote, +2 % (C.4), because that is the endpointer's 352 ms hold plus an engine
+round trip either way.
+
+**What the Wi-Fi tail costs.** The hop itself is about **20 ms** of first audio:
+B.3 measured brain-seen first chunk 575.7 ms against `gx10-2`'s standalone
+556.2 ms, p50 19.5 ms idle and 20.1 ms busy, and Part C's own free reading
+agrees — the Tier B `/metrics` round trip is 0.0049 s local against 0.0284 s
+remote, **+23.5 ms** (C.1, last row), and the STT engine's `commit → final` leg
+is 40.7 ms local against 49.3 ms remote, **+8.5 ms** (C.4). Task 17 A.2's tail
+is real and still there: the ping taken in the same run as the reverse transfer
+was min 4.4 / avg 47.3 / **max 191 ms** (C.6), and the worst `/metrics` round trip
+recorded in either remote slot was 58.8 ms and 63.1 ms
+(`runs/B1-remote/extras.md`, `runs/B2-remote/extras.md`, the max over both
+polls; Tier A's is loopback at 5.6 ms p50, so those are the remote one) —
+task 17's p95 of 75 ms showing up where it was predicted. **Did any turn show it? No
+turn's audio did.** The two biggest first-audio numbers in the two remote slots
+are Tier A stalls on *this* box, not the link — `B2` turn 6 at 17.935 s and turn
+10 at 16.588 s both sit under a TTFT of 15.6 s and 14.2 s with a first-clause →
+first-audio of 0.619 s and 0.596 s, i.e. entirely upstream of TTS, and turn 10
+lands on a 15.96 s Tier A `history_summary` in `runs/B2-remote/yield-rows.md`
+(C.3). The one place the tail is visible in an audio number at all is Part B.3's
+`remote-idle` run 1, a 97.6 ms hop on the first request to an engine idle five
+minutes: **one run in twelve, and not a floor**. Against the 3,383 ms of
+contention the hop removes, 20 ms is 0.6 % of the number it buys.
+
+**What the measurement would be on the wired or 200G path.** Only the ~20 ms
+line moves, and the rows say by how much. On the wired path the hop's p50 should
+fall from 19.5 ms toward the sub-millisecond range and, more importantly, the
+tail should stop existing: the prediction is `commit → final` back to the local
+arm's 40.7 ms (C.4) and the Tier B `/metrics` round trip back toward 0.005 s
+(C.1), with first audio moving from 2.210 s to about **2.19 s** — a 20 ms
+improvement on a 1,046 ms gain, which is why the two-box case does not wait for
+the cable. What the wired path really buys is variance, not median: it removes
+the 191 ms ping max and the 63 ms `/metrics` worst case, i.e. the thing that
+would eventually be heard as a single late clause rather than as a slower
+average. 200G buys nothing this path can spend — the whole stream is 0.4 Mbps of
+PCM and the reverse transfer already reads 404 Mbit/s on one Wi-Fi stream (C.6)
+— it is for the model-parallel case, not for speech. **The measurement to
+re-run when either exists is Part C exactly as it is**, four slots ABAB, and the
+two rows to compare are `commit → final` and `eos → first audio`; the brief
+already says so, and `run_arm.sh` takes the same four commands.
 
 ## Acceptance
 
-| criterion | state |
-|---|---|
-| Part A's switch works in both directions with the barriers following the env file | code done and tested offline; **both directions unverified live** |
-| the Makefile creates the log directory | done (`units-install`, before the copy); not run — `make units-install` copies units live and is deliberately left to the operator |
-| Part B's four cells, three runs each, traces under `bench/19/` | pending |
-| Part C's ABAB tables, both boxes' power and engine lines, the reverse transfer | pending |
-| Part E written; the brain left in the state it names | pending |
-| `make test` and `make lint` clean | `make lint` clean; `make test` not run in Part A |
+| criterion | state | evidence |
+|---|---|---|
+| Part A's switch works in both directions with the barriers following the env file | **done** | `make speech-remote` 10:32:54Z → exit 0 10:34:04Z, `bench/19/partA/20-speech-remote.txt` (barriers `wait-engine: tts healthy at http://10.0.0.46:8013/health (probe 1)`, `stt … 10.0.0.46:18801 (probe 1)`; all four engines 200; `MemFree` 49.74 GB). `make speech-local` 10:49:11Z → exit 0 10:51:27Z, `bench/19/partA/21-speech-local.txt` (sequential start, tier-b at probe 96, tts at 36, stt at 3; four engines 200 on loopback). Six more switches in Part C and Part E: `abab/{B1,A2,B2}-switch.txt`, `abab/end-switch-local.txt`, `partE/00-end-state-remote.txt` — **seven switches, all exit 0** |
+| the Makefile creates the log directory | **done, and run** | `bench/19/partA/10-units-install.txt` (2026-09-07T09:48:47Z): five units copied, `daemon-reload`, `brain.service identical`, `~/.local/state/hexapod/log` present. Pinned by `test_units_install_creates_the_log_directory_before_copying` |
+| Part B's four cells, three runs each, with the three-point traces | **done** | B.1 (`local-idle`, `local-busy`) and B.2 (`remote-idle`, `remote-busy`), 3 runs × 2 modes per cell = 24 runs; `bench/19/partB/runs/<cell>/<n>/{run.json,chunks.csv}`, `cells.md`, `26-b1-summary.txt`, `37-b2-summary.txt`. B.3's LAN hop share against 556.2 ms |
+| Part C's ABAB tables | **done** | C.1, C.3, C.4; `bench/19/partC/abab/abab.md` and the four `runs/<slot>/{arm-summary.md,extras.md,measure.md,yield-rows.md,pacing-rows.md}` |
+| both boxes' power and engine lines for the remote runs | **done** | this box: C.1's GPU rows, `runs/B{1,2}-remote/gpu-arm.csv` (214 and 468 samples at 1 Hz) and `tiers.csv`. `gx10-2`: C.5, `git show origin/main:bench/17/task19-windows/2026-09-07T1200Z/SUMMARY.md` and `SOCKETS.md`, window 1 at `…/2026-09-07T1020Z/SUMMARY.md` — that box's worker's numbers, named as its |
+| the reverse transfer | **done, and task 17 A.2 closes** | C.6, `bench/19/partC/02-reverse-transfer.txt`: 3 × 10,485,760 B, 0.208 s each, **404.24 Mbit/s** |
+| Part D | **not done, not blocking** | Ryan was not at the robot; the four `measure.md` files record 10 driven turns and 0 spoken. Stays open as the brief's own non-blocking item |
+| Part E written; the brain left in the state it names | **done** | E.1–E.3. Brain active, `MainPID` 3288998 since 14:13:58 UTC, on the remote arm, `bench/19/partE/00-end-state-remote.txt` and `bench/19/partE/10-the-rule.md` |
+| `make lint` clean | **clean** | `uv run ruff check .` → `All checks passed!` |
+| `make test` clean | **not run** | The brief asks for it; this session was told to run `tests/deploy` only and not `make test`, so it is not run here and is not claimed. `uv run pytest tests/deploy` → **68 passed** (65 after Part A, 3 added by the A.3 close item). The suites Part B ran are recorded there: 228 passed across `tests/rules/test_tts_trace.py`, `tests/contract/test_voice_protocol_v1.py`, `tests/rules/test_turn_end.py` and the rest |
+| nothing over 5 MB under `bench/` | **held** | `find bench/19 -type f -size +5M` is empty; `bench/19` is 11 MB in total. The four store snapshots (23.3 MB each) are in `~/bench-archive/19/partC/` with their sha256 in `runs/<slot>/90-archived.txt` |

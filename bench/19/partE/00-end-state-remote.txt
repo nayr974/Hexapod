@@ -1,0 +1,23 @@
+# Part E end state: the remote arm (won both underruns and first audio in Part C)  2026-09-07T14:12:55Z
+
+== this box's memory (free -g, and MemFree, which is what CUDA sees)
+               total        used        free      shared  buff/cache   available
+Mem:             121          64          45           0          13          57
+Swap:             15           2          13
+MemTotal:       127535204 kB
+MemFree:        47830260 kB
+MemAvailable:   59892736 kB
+Cached:         12042696 kB
+
+(task 07 Part A: CUDA's free figure on GB10 follows MemFree; page cache
+ is not counted, so MemAvailable is not the number an engine gets.)
+
+speech-arm: the remote arm is up.
+exit 0 14:14:00Z
+64:BRAIN_TIER_A_URL=http://127.0.0.1:8000
+65:BRAIN_TIER_B_URL=http://10.0.0.46:8004
+91:BRAIN_VOICE_STT_URL=ws://10.0.0.46:18801/v1/realtime
+92:BRAIN_VOICE_TTS_URL=http://10.0.0.46:8013
+active inactive inactive failed active 
+robot sockets: 2
+MemFree:        47868016 kB

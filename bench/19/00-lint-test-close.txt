@@ -1,0 +1,8 @@
+# make lint + make test, once alone, task 19 close  2026-09-07T14:33:15Z
+# tree: 2ab7ac1 + 11 uncommitted paths; brain on the remote arm
+/home/ryan/.local/bin/uv run ruff check .
+All checks passed!
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2677 passed, 1 skipped, 1 xfailed, 150 warnings in 60.01s (0:01:00)
+# finished 2026-09-07T14:34:15Z
