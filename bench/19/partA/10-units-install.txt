@@ -1,0 +1,15 @@
+# make units-install ahead of the window (installs the env-driven barriers; no restart)  2026-09-07T09:48:47Z
+'deploy/stt-nemo-speech.service' -> '/home/ryan/.config/systemd/user/stt-nemo-speech.service'
+'deploy/tier-a-vllm.service' -> '/home/ryan/.config/systemd/user/tier-a-vllm.service'
+'deploy/tier-b-vllm.service' -> '/home/ryan/.config/systemd/user/tier-b-vllm.service'
+'deploy/tts-qwen3-vc.service' -> '/home/ryan/.config/systemd/user/tts-qwen3-vc.service'
+systemctl --user daemon-reload
+Units copied to /home/ryan/.config/systemd/user. Nothing was enabled or started.
+$ diff installed vs deploy:
+brain.service identical
+drwxrwxr-x 2 ryan ryan 4096 Sep  6 04:53 /home/ryan/.local/state/hexapod/log
+MainPID=2622080 ActiveState=active NeedDaemonReload=no 
+active active active active active 
+$ deploy/wait-engine.sh --print-url tts / stt (current env):
+http://127.0.0.1:8013/health
+http://127.0.0.1:18801/health

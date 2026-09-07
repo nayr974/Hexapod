@@ -1,0 +1,14 @@
+# watch: resume for 2026-09-06 (becoming, mood_integrate, episodic), then the 02:40 once window, then the log rate  09:34:49Z
+resume watch ended 09:34:49Z after 1 x20s
+--- model_gateway rows since 09:34:20Z (becoming's call):
+   09:34:23.939 a 1 warm prompt 17433 compl 5 ms 1417.626 ttft 1013.005 err None deadline 120.0
+--- stamps for 2026-09-06 (becoming, mood_integrate, episodic):
+--- log rate after (>=10 min since restart) 09:46:05Z:
+  mind_writeback            71 lines      6.08 lines/min
+  mind_route                71 lines      6.08 lines/min
+  mind_rest_beats           71 lines      6.08 lines/min
+  mind_residents            71 lines      6.08 lines/min
+  mind_appraise             71 lines      6.08 lines/min
+  mind_rhythm               12 lines      1.03 lines/min
+  integration_roon           8 lines      0.68 lines/min
+  integration_home_assistant       8 lines      0.68 lines/min

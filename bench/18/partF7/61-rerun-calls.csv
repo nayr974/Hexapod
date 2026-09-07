@@ -1,0 +1,5 @@
+ts_utc,consumer,method,tier,priority,deadline_s,ttft_ms,total_ms,prompt_tokens,cached_tokens,completion_tokens,finish_reason,error,ambient_exempt
+2026-09-07T09:36:57.632Z,becoming.comprehend,stream_turn,a,2,326.9,442.76,65057.614,52083,51744,649,stop,,past_prefill
+2026-09-07T09:37:02.668Z,becoming.mood,complete_json,a,2,90.0,4508.65,4508.689,222,0,43,stop,,
+2026-09-07T09:37:48.002Z,episodic.curate,complete_json,a,2,90.0,49858.427,49858.47,645,0,536,stop,,
+2026-09-07T09:37:58.843Z,episodic.merge,complete_json,a,2,90.0,10839.29,10839.344,187,0,116,stop,,

@@ -1,0 +1,27 @@
+# re-run outcome check 09:46:28Z
+71644:2026-09-07 09:35:52,334 INFO    brain.scheduler.nightly: nightly: window 01:45-04:45 for 2026-09-06 (18 faculties, pool 2)
+71720:2026-09-07 09:37:59,047 INFO    brain.scheduler.nightly: nightly: window for 2026-09-06 done: {'daily_digest': 'skipped', 'opinions': 'skipped', 'becoming': 'done', 'mood_integrate': 'done', 'people': 'skipped', 'rituals': 'skipped', 'intentions': 'skipped', 'episodic': 'do
+71721:2026-09-07 09:37:59,048 INFO    brain.scheduler: job nightly_resume success in 126713 ms (fire)
+71790:2026-09-07 09:40:00,002 INFO    brain.scheduler.nightly: nightly: window 01:45-04:45 for 2026-09-06 (18 faculties, pool 2)
+71791:2026-09-07 09:40:00,003 INFO    brain.scheduler.nightly: nightly: window for 2026-09-06 done: {'daily_digest': 'skipped', 'opinions': 'skipped', 'becoming': 'skipped', 'mood_integrate': 'skipped', 'people': 'skipped', 'rituals': 'skipped', 'intentions': 'skipped', 'episodic
+71792:2026-09-07 09:40:00,003 INFO    brain.scheduler: job nightly_once success in 2 ms (fire)
+--- model_gateway rows since 09:35:00Z:
+   09:36:57.633 a 2 becoming.comprehend prompt 52083 compl 649 ms 65057.614 ttft 442.76 err None deadline 326.9
+   09:37:02.668 a 2 becoming.mood prompt 222 compl 43 ms 4508.689 ttft 4508.65 err None deadline 90.0
+   09:37:48.002 a 2 episodic.curate prompt 645 compl 536 ms 49858.47 ttft 49858.427 err None deadline 90.0
+   09:37:58.843 a 2 episodic.merge prompt 187 compl 116 ms 10839.344 ttft 10839.29 err None deadline 90.0
+   09:43:10.455 b 1 mind.preoccupation prompt 286 compl 94 ms 4674.504 ttft 4674.449 err None deadline 20.0
+--- stamps 2026-09-06:
+   ('nightly:becoming@2026-09-06', 'success', '2026-09-07T09:35:52.335Z', '2026-09-07T09:36:57.735Z', '{"name": "becoming", "state": "done", "started": 1788773752.3354223, "ended": 1788773817.7357247, "ms": 65400.2, "outcome": {"ok": true, "action": "comprehend", "date": "2026-09-06", "deadline_s": 326.9, "persona": "persona placeholder: SOUL.md, IDENTITY.md ar')
+   ('nightly:mood_integrate@2026-09-06', 'success', '2026-09-07T09:36:57.930Z', '2026-09-07T09:37:02.819Z', '{"name": "mood_integrate", "state": "done", "started": 1788773817.9300616, "ended": 1788773822.8199823, "ms": 4889.3, "outcome": {"ok": true, "day_offset_v": -0.1, "day_offset_a": 0.05, "why": "Loop confusion lowers vitality; technical clarity sparks slight ac')
+   ('nightly:episodic@2026-09-06', 'success', '2026-09-07T09:36:57.931Z', '2026-09-07T09:37:58.935Z', '{"name": "episodic", "state": "done", "started": 1788773817.9314952, "ended": 1788773878.9353688, "ms": 61003.6, "outcome": {"ok": true, "date": "2026-09-06", "salience": 1.0, "beats": 13, "who": ["Ryan", "someone"], "dropped": [], "firsts": ["Ryan", "someone"')
+--- nightly_resume / nightly_once rows:
+   ('nightly_once', 'success', '2026-09-07T09:40:00.001Z', '2026-09-07T09:40:00.003Z')
+   ('nightly_resume', 'success', '2026-09-07T09:35:52.334Z', '2026-09-07T09:37:59.048Z')
+   ('nightly_window', 'success', '2026-09-07T08:45:00.000Z', '2026-09-07T08:46:33.250Z')
+--- mind.becoming state row (head):
+   ['{"version": 1, "date": "2026-09-06", "generated_at": 1788721200.0, "digest": {"day_summary": "A long, fragmented day for the robot, marked by repeated loops of identical phrases (including a Plath quote and a line about cheques), identity confusion with multiple names (Reggie, Rich, Richie, Ricky), a significant identity reset at 02:42, and a late-afternoon focus on robotics questions (hexapod gaits) and a new component for the robot.", "events": ["Robot underwent an identity reset at 02:42, described by Ryan as building a \'new brain\'.", "Ryan identified a new component for the robot, described as an \'Ether\' that is part of a work package.", "Robot identified a repeating phrase (\'In t
+--- mind_replay / mind_belief log lines since restart:
+15957
+2
+# BRAIN_NIGHTLY_ONCE_AT removed from the env at 09:46:45Z after the once window fired at 09:40:00Z (skipped 18/18); no restart needed, the running process keeps its already-fired job; tonight's cron window is untouched

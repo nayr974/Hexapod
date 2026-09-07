@@ -1,0 +1,34 @@
+# task 18 F.7 re-run: clear stamps, ONCE_AT, restart  2026-09-07T09:34:20Z
+$ uv run python bench/18/partF7/clear_stamp.py --yes
+store /home/ryan/.local/share/hexapod/hexapod.db
+date  2026-09-06
+mode  DELETE
+
+  nightly:becoming@2026-09-06
+    last_status success  start 2026-09-07T08:45:00.403Z  end 2026-09-07T08:46:30.747Z
+    outcome     {"ok": false, "action": "comprehend", "error": "GatewayFailed: DeadlineExceeded: tier a: deadline of 90.0 s passed (TimeoutError)", "date": "2026-09-06"}
+  nightly:mood_integrate@2026-09-06
+    last_status success  start 2026-09-07T08:46:30.833Z  end 2026-09-07T08:46:31.071Z
+    outcome     {"ok": true, "skipped": "no texture and no summary"}
+  nightly:episodic@2026-09-06
+    last_status success  start 2026-09-07T08:46:31.642Z  end 2026-09-07T08:46:32.049Z
+    outcome     {"ok": true, "skipped": "digest has no day_summary", "date": "2026-09-06"}
+
+deleted 3 row(s): nightly:becoming@2026-09-06, nightly:mood_integrate@2026-09-06, nightly:episodic@2026-09-06
+still present after the delete: none
+$ BRAIN_NIGHTLY_ONCE_AT=02:40 (local, America/Vancouver; now 02:34 local / 09:34Z)
+107:BRAIN_NIGHTLY_ONCE_AT=02:40
+600 ryan
+$ uv run python -c 'import brain.app'
+import ok
+$ systemctl --user restart brain.service  09:34:21Z
+health after 3x2s: ok  09:34:25Z
+MainPID=2622080
+NRestarts=0
+ActiveEnterTimestamp=Mon 2026-09-07 09:34:21 UTC
+71561:2026-09-07 09:34:22,332 INFO    brain.scheduler: job nightly_resume added at runtime (armed for +Nones)
+71562:2026-09-07 09:34:22,332 INFO    brain.scheduler: job nightly_once added at runtime (armed for +Nones)
+71563:2026-09-07 09:34:22,332 INFO    brain.scheduler.nightly: nightly: one window armed for 2026-09-07T02:40:00-07:00 (BRAIN_NIGHTLY_ONCE_AT)
+71564:2026-09-07 09:34:22,332 INFO    brain.scheduler.nightly: nightly: resuming nightly_resume for 2026-09-06 in 90 s (3 faculties missing: becoming, mood_integrate, episodic)
+71565:2026-09-07 09:34:22,332 INFO    brain.scheduler.nightly: nightly: 3 job(s) registered (nightly_window, nightly_resume, nightly_once)
+71566:2026-09-07 09:34:22,333 INFO    brain.scheduler: scheduler started: 29 job(s), tz=America/Vancouver, next {'integration_home_assistant': '2026-09-07T02:34-07:00', 'integration_roon': '2026-09-07T02:34-07:00', 'integration_briefing': '2026-09-07T02:34-07:00', 'briefing_fetch': '2026-09-07T03:17-07:00', 'mind_mood': '2026-09-07T02:49-07:00', 'mind_soma': '2026-09-07T02:44-07:00', 'mind_drives': '2026-09-07T02:44-07:00', 'mind_taste': '2026-09-07T06:00-07:00', 'mind_rhythm': '2026-09-07T02:35-07:00', 'mind_route': '2026-09-07T02:34-07:00', 'mind_appraise': '2026-09-07T02:34-07:00', 'mind_residents': '2026-09-07T02:34-07:00', 'mind_predict': '2026-09-07T02:39-07:00', 'mind_loom': '2026-09-07T02:34-07:00', 'mind_reverie': '2026-09-07T02:39-07:00', 'mind_replay': '2026-09-07T02:36-07:00', 'mind_preoccupation': '2026-09-07T02:41-07:00', 'mind_belief': '2026-09-07T02:44-07:00', 'mind_curiosity_decay': '2026-09-07T02:39-07:00', 'mind_rest_beats': '2026-09-07T02:34-07:00', 'mind_writeback': '2026-09-07T02:34-07:00', 'mind_music_scrobble': '2026-09-07T06:00-07:00', 'nightly_window': '2026-09-08T01:45-07:00', 'nightly_once': '2026-09-07T02:40-07:00', 'nightly_resume': '2026-09-07T02:35-07:00', 'boundary_0400': '2026-09-07T04:00-07:00'}

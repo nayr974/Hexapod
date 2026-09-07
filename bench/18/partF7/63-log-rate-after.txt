@@ -1,0 +1,15 @@
+log       /home/ryan/.local/state/hexapod/log/brain.log
+span      2026-09-07T09:34:21.704000+00:00 -> 2026-09-07T09:48:42.493000+00:00 = 14.3 min
+lines     602 in the span
+  mind_replay                3 lines      0.21 lines/min        278 bytes
+  mind_belief                2 lines      0.14 lines/min        190 bytes
+  both                       5 lines      0.35 lines/min        468 bytes  (0.8 % of the span)
+other jobs, for scale:
+  mind_writeback            87 lines      6.06 lines/min
+  mind_route                87 lines      6.06 lines/min
+  mind_rest_beats           87 lines      6.06 lines/min
+  mind_residents            87 lines      6.06 lines/min
+  mind_appraise             87 lines      6.06 lines/min
+  mind_rhythm               15 lines      1.05 lines/min
+  integration_roon           8 lines      0.56 lines/min
+  integration_home_assistant       8 lines      0.56 lines/min
