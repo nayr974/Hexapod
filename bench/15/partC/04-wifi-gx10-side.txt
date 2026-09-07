@@ -1,0 +1,13 @@
+# Part C: robot -> GX10, 10 MB pulled over Wi-Fi by the GX10, 3 runs
+# source: python3 -m http.server on the Pi, pid 332394, /tmp/bench15 (tmpfs)
+# start 2026-09-07T00:12:23Z
+## wifi -- the robot's temp static server, 10.0.0.43:18999
+  run 1  00:12:23.310Z  200 10485760 B  0.884125 s  11860042 B/s
+  run 2  00:12:24.203Z  200 10485760 B  0.902155 s  11623013 B/s
+  run 3  00:12:25.115Z  200 10485760 B  0.935830 s  11204770 B/s
+
+## wifi -- the robot's rrrobot debug API camera frames, 10.0.0.43:8765 (until >= 10 MB)
+  run 1  00:12:26.061Z  45 frames  10620252 B  2.430681065 s  4369249 B/s
+  run 2  00:12:28.499Z  45 frames  10535211 B  2.450503442 s  4299202 B/s
+  run 3  00:12:30.956Z  45 frames  10561003 B  2.505659422 s  4214859 B/s
+# end 2026-09-07T00:12:33Z

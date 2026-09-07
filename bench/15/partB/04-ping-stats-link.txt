@@ -1,0 +1,16 @@
+bench/15/partB/02-robot-link-ping.txt
+  target: fe80::828c:65d4:93c6:ad3a%eth1 (fe80::828c:65d4:93c6:ad3a%eth1) 56 data bytes
+  tx=300 rx=300 loss=0%  min=1.390 p50=1.780 p95=2.260 p99=2.500 max=6.610 ms  mean=1.839 n=300
+bench/15/partB/02-robot-link-ping.txt
+  target: fe80::828c:65d4:93c6:ad3a%eth1 (fe80::828c:65d4:93c6:ad3a%eth1) 56 data bytes
+  tx=120 rx=113 loss=5.83333%  min=1.440 p50=1.830 p95=2.364 p99=3.155 max=3.600 ms  mean=1.868 n=113
+
+# 1 Hz link run: missing icmp_seq (start 00:08:22Z, one per second): []
+
+# 1 Hz link run, start 00:08:22Z, one packet per second
+# replies received: 113
+# 'no answer yet' seqs: [10, 11, 55, 56, 100, 101, 102]
+# seqs with no reply at all: [10, 11, 55, 56, 100, 101, 102]
+   gap of 2 s at seq 10-11  ~ 00:08:31Z
+   gap of 2 s at seq 55-56  ~ 00:09:16Z
+   gap of 3 s at seq 100-102  ~ 00:10:01Z

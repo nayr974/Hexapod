@@ -1,0 +1,8 @@
+runs cols: ['id', 'ts', 'writer', 'run_id', 'session_id', 'state', 'admission_priority', 'gate', 'ttft_ms', 'total_ms', 'prompt_tokens', 'cached_tokens', 'completion_tokens', 'error']
+last 3 runs: [('reachy', '2026-09-07T00:07:56.983Z'), ('reachy', '2026-09-07T00:07:51.835Z'), ('reachy', '2026-09-07T00:07:51.430Z')]
+  session=reachy age=201.1s
+/health 200 in 4 ms
+CLEAR
+  session=reachy age=55.3s
+/health 200 in 2 ms
+WAIT

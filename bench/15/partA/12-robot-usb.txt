@@ -1,0 +1,35 @@
+=== usb device path ===
+/sys/devices/platform/scb/fe9c0000.xhci/usb1/1-1/1-1.2/1-1.2.1/1-1.2.1:2.0
+=== usb speed / product ===
+speed: 480
+idVendor: 214b
+idProduct: 7260
+product: USB2.0 HUB
+manufacturer: (n/a)
+version:  2.00
+bMaxPower: 100mA
+
+=== lsusb -t ===
+/:  Bus 001.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 480M
+    |__ Port 001: Dev 002, If 0, Class=Hub, Driver=hub/4p, 480M
+        |__ Port 001: Dev 004, If 0, Class=Audio, Driver=snd-usb-audio, 480M
+        |__ Port 001: Dev 004, If 1, Class=Audio, Driver=snd-usb-audio, 480M
+        |__ Port 001: Dev 004, If 2, Class=Audio, Driver=snd-usb-audio, 480M
+        |__ Port 001: Dev 004, If 3, Class=Vendor Specific Class, Driver=[none], 480M
+        |__ Port 001: Dev 004, If 4, Class=Application Specific Interface, Driver=[none], 480M
+        |__ Port 001: Dev 004, If 5, Class=Human Interface Device, Driver=usbhid, 480M
+        |__ Port 002: Dev 003, If 0, Class=Hub, Driver=hub/4p, 480M
+            |__ Port 001: Dev 034, If 0, Class=Communications, Driver=cdc_ncm, 480M
+            |__ Port 001: Dev 034, If 1, Class=CDC Data, Driver=cdc_ncm, 480M
+            |__ Port 002: Dev 005, If 0, Class=Vendor Specific Class, Driver=usbfs, 480M
+            |__ Port 003: Dev 006, If 0, Class=Communications, Driver=cdc_acm, 12M
+            |__ Port 003: Dev 006, If 1, Class=CDC Data, Driver=cdc_acm, 12M
+
+=== lsusb ===
+Bus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 001 Device 002: ID 1a40:0101 Terminus Technology Inc. Hub
+Bus 001 Device 003: ID 214b:7260 Huasheng Electronics USB2.0 HUB
+Bus 001 Device 004: ID 38fb:1001 Pollen Robotics Reachy Mini Audio
+Bus 001 Device 005: ID 18d1:9302 Google Inc. 
+Bus 001 Device 006: ID 2e8a:10fc Daniel Ritchie Reachy Mini Eyes
+Bus 001 Device 034: ID 0b95:1790 ASIX Electronics Corp. AX88179 Gigabit Ethernet

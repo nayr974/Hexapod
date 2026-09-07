@@ -1,0 +1,95 @@
+# Part A.1 GX10 NetworkManager journal for enP7s7  2026-09-07T00:01:50Z
+
+$ journalctl -b -u NetworkManager --no-pager | grep -iE "enP7s7|wired connection 3" | tail -60
+Sep 06 23:53:16 gx10-1 NetworkManager[1702]: <info>  [1788738796.4887] device (enP7s7): state change: ip-config -> failed (reason 'ip-config-unavailable', sys-iface-state: 'managed')
+Sep 06 23:53:16 gx10-1 NetworkManager[1702]: <warn>  [1788738796.4889] device (enP7s7): Activation: failed for connection 'Wired connection 3'
+Sep 06 23:53:16 gx10-1 NetworkManager[1702]: <info>  [1788738796.4890] device (enP7s7): state change: failed -> disconnected (reason 'none', sys-iface-state: 'managed')
+Sep 06 23:53:16 gx10-1 NetworkManager[1702]: <info>  [1788738796.5015] dhcp4 (enP7s7): canceled DHCP transaction
+Sep 06 23:53:16 gx10-1 NetworkManager[1702]: <info>  [1788738796.5015] dhcp4 (enP7s7): activation: beginning transaction (timeout in 45 seconds)
+Sep 06 23:53:16 gx10-1 NetworkManager[1702]: <info>  [1788738796.5015] dhcp4 (enP7s7): state changed no lease
+Sep 06 23:53:16 gx10-1 NetworkManager[1702]: <info>  [1788738796.5020] policy: auto-activating connection 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+Sep 06 23:53:16 gx10-1 NetworkManager[1702]: <info>  [1788738796.5022] device (enP7s7): Activation: starting connection 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+Sep 06 23:53:16 gx10-1 NetworkManager[1702]: <info>  [1788738796.5022] device (enP7s7): state change: disconnected -> prepare (reason 'none', sys-iface-state: 'managed')
+Sep 06 23:53:16 gx10-1 NetworkManager[1702]: <info>  [1788738796.5023] device (enP7s7): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+Sep 06 23:53:16 gx10-1 NetworkManager[1702]: <info>  [1788738796.5026] device (enP7s7): state change: config -> ip-config (reason 'none', sys-iface-state: 'managed')
+Sep 06 23:53:16 gx10-1 NetworkManager[1702]: <info>  [1788738796.5027] dhcp4 (enP7s7): activation: beginning transaction (timeout in 45 seconds)
+Sep 06 23:54:01 gx10-1 NetworkManager[1702]: <info>  [1788738841.4888] device (enP7s7): state change: ip-config -> failed (reason 'ip-config-unavailable', sys-iface-state: 'managed')
+Sep 06 23:54:01 gx10-1 NetworkManager[1702]: <warn>  [1788738841.4891] device (enP7s7): Activation: failed for connection 'Wired connection 3'
+Sep 06 23:54:01 gx10-1 NetworkManager[1702]: <info>  [1788738841.4892] device (enP7s7): state change: failed -> disconnected (reason 'none', sys-iface-state: 'managed')
+Sep 06 23:54:01 gx10-1 NetworkManager[1702]: <info>  [1788738841.4995] dhcp4 (enP7s7): canceled DHCP transaction
+Sep 06 23:54:01 gx10-1 NetworkManager[1702]: <info>  [1788738841.4995] dhcp4 (enP7s7): activation: beginning transaction (timeout in 45 seconds)
+Sep 06 23:54:01 gx10-1 NetworkManager[1702]: <info>  [1788738841.4995] dhcp4 (enP7s7): state changed no lease
+Sep 06 23:54:01 gx10-1 NetworkManager[1702]: <info>  [1788738841.5002] policy: auto-activating connection 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+Sep 06 23:54:01 gx10-1 NetworkManager[1702]: <info>  [1788738841.5005] device (enP7s7): Activation: starting connection 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+Sep 06 23:54:01 gx10-1 NetworkManager[1702]: <info>  [1788738841.5006] device (enP7s7): state change: disconnected -> prepare (reason 'none', sys-iface-state: 'managed')
+Sep 06 23:54:01 gx10-1 NetworkManager[1702]: <info>  [1788738841.5007] device (enP7s7): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+Sep 06 23:54:01 gx10-1 NetworkManager[1702]: <info>  [1788738841.5011] device (enP7s7): state change: config -> ip-config (reason 'none', sys-iface-state: 'managed')
+Sep 06 23:54:01 gx10-1 NetworkManager[1702]: <info>  [1788738841.5013] dhcp4 (enP7s7): activation: beginning transaction (timeout in 45 seconds)
+Sep 06 23:54:46 gx10-1 NetworkManager[1702]: <info>  [1788738886.4911] device (enP7s7): state change: ip-config -> failed (reason 'ip-config-unavailable', sys-iface-state: 'managed')
+Sep 06 23:54:46 gx10-1 NetworkManager[1702]: <warn>  [1788738886.4914] device (enP7s7): Activation: failed for connection 'Wired connection 3'
+Sep 06 23:54:46 gx10-1 NetworkManager[1702]: <info>  [1788738886.4915] device (enP7s7): state change: failed -> disconnected (reason 'none', sys-iface-state: 'managed')
+Sep 06 23:54:46 gx10-1 NetworkManager[1702]: <info>  [1788738886.5045] dhcp4 (enP7s7): canceled DHCP transaction
+Sep 06 23:54:46 gx10-1 NetworkManager[1702]: <info>  [1788738886.5045] dhcp4 (enP7s7): activation: beginning transaction (timeout in 45 seconds)
+Sep 06 23:54:46 gx10-1 NetworkManager[1702]: <info>  [1788738886.5045] dhcp4 (enP7s7): state changed no lease
+Sep 06 23:59:46 gx10-1 NetworkManager[1702]: <info>  [1788739186.4888] policy: auto-activating connection 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+Sep 06 23:59:46 gx10-1 NetworkManager[1702]: <info>  [1788739186.4891] device (enP7s7): Activation: starting connection 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+Sep 06 23:59:46 gx10-1 NetworkManager[1702]: <info>  [1788739186.4891] device (enP7s7): state change: disconnected -> prepare (reason 'none', sys-iface-state: 'managed')
+Sep 06 23:59:46 gx10-1 NetworkManager[1702]: <info>  [1788739186.4893] device (enP7s7): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+Sep 06 23:59:46 gx10-1 NetworkManager[1702]: <info>  [1788739186.4897] device (enP7s7): state change: config -> ip-config (reason 'none', sys-iface-state: 'managed')
+Sep 06 23:59:46 gx10-1 NetworkManager[1702]: <info>  [1788739186.4900] dhcp4 (enP7s7): activation: beginning transaction (timeout in 45 seconds)
+Sep 07 00:00:31 gx10-1 NetworkManager[1702]: <info>  [1788739231.4886] device (enP7s7): state change: ip-config -> failed (reason 'ip-config-unavailable', sys-iface-state: 'managed')
+Sep 07 00:00:31 gx10-1 NetworkManager[1702]: <warn>  [1788739231.4889] device (enP7s7): Activation: failed for connection 'Wired connection 3'
+Sep 07 00:00:31 gx10-1 NetworkManager[1702]: <info>  [1788739231.4890] device (enP7s7): state change: failed -> disconnected (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:00:31 gx10-1 NetworkManager[1702]: <info>  [1788739231.5035] dhcp4 (enP7s7): canceled DHCP transaction
+Sep 07 00:00:31 gx10-1 NetworkManager[1702]: <info>  [1788739231.5036] dhcp4 (enP7s7): activation: beginning transaction (timeout in 45 seconds)
+Sep 07 00:00:31 gx10-1 NetworkManager[1702]: <info>  [1788739231.5036] dhcp4 (enP7s7): state changed no lease
+Sep 07 00:00:31 gx10-1 NetworkManager[1702]: <info>  [1788739231.5043] policy: auto-activating connection 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+Sep 07 00:00:31 gx10-1 NetworkManager[1702]: <info>  [1788739231.5046] device (enP7s7): Activation: starting connection 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+Sep 07 00:00:31 gx10-1 NetworkManager[1702]: <info>  [1788739231.5047] device (enP7s7): state change: disconnected -> prepare (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:00:31 gx10-1 NetworkManager[1702]: <info>  [1788739231.5048] device (enP7s7): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:00:31 gx10-1 NetworkManager[1702]: <info>  [1788739231.5052] device (enP7s7): state change: config -> ip-config (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:00:31 gx10-1 NetworkManager[1702]: <info>  [1788739231.5054] dhcp4 (enP7s7): activation: beginning transaction (timeout in 45 seconds)
+Sep 07 00:01:16 gx10-1 NetworkManager[1702]: <info>  [1788739276.4925] device (enP7s7): state change: ip-config -> failed (reason 'ip-config-unavailable', sys-iface-state: 'managed')
+Sep 07 00:01:16 gx10-1 NetworkManager[1702]: <warn>  [1788739276.4927] device (enP7s7): Activation: failed for connection 'Wired connection 3'
+Sep 07 00:01:16 gx10-1 NetworkManager[1702]: <info>  [1788739276.4928] device (enP7s7): state change: failed -> disconnected (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:01:16 gx10-1 NetworkManager[1702]: <info>  [1788739276.5086] dhcp4 (enP7s7): canceled DHCP transaction
+Sep 07 00:01:16 gx10-1 NetworkManager[1702]: <info>  [1788739276.5086] dhcp4 (enP7s7): activation: beginning transaction (timeout in 45 seconds)
+Sep 07 00:01:16 gx10-1 NetworkManager[1702]: <info>  [1788739276.5086] dhcp4 (enP7s7): state changed no lease
+Sep 07 00:01:16 gx10-1 NetworkManager[1702]: <info>  [1788739276.5092] policy: auto-activating connection 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+Sep 07 00:01:16 gx10-1 NetworkManager[1702]: <info>  [1788739276.5094] device (enP7s7): Activation: starting connection 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+Sep 07 00:01:16 gx10-1 NetworkManager[1702]: <info>  [1788739276.5094] device (enP7s7): state change: disconnected -> prepare (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:01:16 gx10-1 NetworkManager[1702]: <info>  [1788739276.5095] device (enP7s7): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:01:16 gx10-1 NetworkManager[1702]: <info>  [1788739276.5097] device (enP7s7): state change: config -> ip-config (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:01:16 gx10-1 NetworkManager[1702]: <info>  [1788739276.5099] dhcp4 (enP7s7): activation: beginning transaction (timeout in 45 seconds)
+Sep 07 00:07:46 gx10-1 NetworkManager[1702]: <info>  [1788739666.4890] device (enP7s7): Activation: starting connection 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+Sep 07 00:07:46 gx10-1 NetworkManager[1702]: <info>  [1788739666.4891] device (enP7s7): state change: disconnected -> prepare (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:07:46 gx10-1 NetworkManager[1702]: <info>  [1788739666.4892] device (enP7s7): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:07:46 gx10-1 NetworkManager[1702]: <info>  [1788739666.4896] device (enP7s7): state change: config -> ip-config (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:08:31 gx10-1 NetworkManager[1702]: <info>  [1788739711.4881] device (enP7s7): state change: ip-config -> failed (reason 'ip-config-unavailable', sys-iface-state: 'managed')
+Sep 07 00:08:31 gx10-1 NetworkManager[1702]: <warn>  [1788739711.4883] device (enP7s7): Activation: failed for connection 'Wired connection 3'
+Sep 07 00:08:31 gx10-1 NetworkManager[1702]: <info>  [1788739711.4884] device (enP7s7): state change: failed -> disconnected (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:08:31 gx10-1 NetworkManager[1702]: <info>  [1788739711.5095] dhcp4 (enP7s7): state changed no lease
+Sep 07 00:08:31 gx10-1 NetworkManager[1702]: <info>  [1788739711.5102] device (enP7s7): Activation: starting connection 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+Sep 07 00:08:31 gx10-1 NetworkManager[1702]: <info>  [1788739711.5102] device (enP7s7): state change: disconnected -> prepare (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:08:31 gx10-1 NetworkManager[1702]: <info>  [1788739711.5103] device (enP7s7): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:08:31 gx10-1 NetworkManager[1702]: <info>  [1788739711.5105] device (enP7s7): state change: config -> ip-config (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:09:16 gx10-1 NetworkManager[1702]: <info>  [1788739756.4887] device (enP7s7): state change: ip-config -> failed (reason 'ip-config-unavailable', sys-iface-state: 'managed')
+Sep 07 00:09:16 gx10-1 NetworkManager[1702]: <warn>  [1788739756.4889] device (enP7s7): Activation: failed for connection 'Wired connection 3'
+Sep 07 00:09:16 gx10-1 NetworkManager[1702]: <info>  [1788739756.4890] device (enP7s7): state change: failed -> disconnected (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:09:16 gx10-1 NetworkManager[1702]: <info>  [1788739756.5005] dhcp4 (enP7s7): state changed no lease
+Sep 07 00:09:16 gx10-1 NetworkManager[1702]: <info>  [1788739756.5015] device (enP7s7): Activation: starting connection 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+Sep 07 00:09:16 gx10-1 NetworkManager[1702]: <info>  [1788739756.5016] device (enP7s7): state change: disconnected -> prepare (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:09:16 gx10-1 NetworkManager[1702]: <info>  [1788739756.5017] device (enP7s7): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:09:16 gx10-1 NetworkManager[1702]: <info>  [1788739756.5021] device (enP7s7): state change: config -> ip-config (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:10:01 gx10-1 NetworkManager[1702]: <info>  [1788739801.4888] device (enP7s7): state change: ip-config -> failed (reason 'ip-config-unavailable', sys-iface-state: 'managed')
+Sep 07 00:10:01 gx10-1 NetworkManager[1702]: <warn>  [1788739801.4892] device (enP7s7): Activation: failed for connection 'Wired connection 3'
+Sep 07 00:10:01 gx10-1 NetworkManager[1702]: <info>  [1788739801.4893] device (enP7s7): state change: failed -> disconnected (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:10:01 gx10-1 NetworkManager[1702]: <info>  [1788739801.5045] dhcp4 (enP7s7): state changed no lease
+Sep 07 00:10:01 gx10-1 NetworkManager[1702]: <info>  [1788739801.5068] device (enP7s7): Activation: starting connection 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+Sep 07 00:10:01 gx10-1 NetworkManager[1702]: <info>  [1788739801.5069] device (enP7s7): state change: disconnected -> prepare (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:10:01 gx10-1 NetworkManager[1702]: <info>  [1788739801.5070] device (enP7s7): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:10:01 gx10-1 NetworkManager[1702]: <info>  [1788739801.5072] device (enP7s7): state change: config -> ip-config (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:10:46 gx10-1 NetworkManager[1702]: <info>  [1788739846.4895] device (enP7s7): state change: ip-config -> failed (reason 'ip-config-unavailable', sys-iface-state: 'managed')
+Sep 07 00:10:46 gx10-1 NetworkManager[1702]: <warn>  [1788739846.4897] device (enP7s7): Activation: failed for connection 'Wired connection 3'
+Sep 07 00:10:46 gx10-1 NetworkManager[1702]: <info>  [1788739846.4898] device (enP7s7): state change: failed -> disconnected (reason 'none', sys-iface-state: 'managed')
+Sep 07 00:10:46 gx10-1 NetworkManager[1702]: <info>  [1788739846.4985] dhcp4 (enP7s7): state changed no lease

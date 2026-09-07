@@ -1,0 +1,24 @@
+=== app + daemon unit state ===
+● reachy-mini-daemon.service - Reachy Mini AP Launcher Service
+     Loaded: loaded (/etc/systemd/system/reachy-mini-daemon.service; enabled; preset: enabled)
+    Drop-In: /etc/systemd/system/reachy-mini-daemon.service.d
+             └─override.conf
+     Active: active (running) since Mon 2026-09-07 00:57:14 BST; 19min ago
+
+{"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"running","error":null}
+=== load / mem ===
+ 01:17:05 up 2 days, 19:43,  2 users,  load average: 3.02, 3.36, 3.20
+
+=== eth1 counters ===
+rx_bytes: 1193409
+tx_bytes: 159121
+rx_errors: 0
+tx_errors: 0
+rx_dropped: 52
+tx_dropped: 4
+
+=== wlan0 counters ===
+rx_bytes: 1689223494
+tx_bytes: 23145264177
+rx_dropped: 0
+tx_dropped: 0

@@ -1,0 +1,9 @@
+# Part C: start the robot's temporary static server  2026-09-07T00:11:29Z
+# python3 -m http.server 18999 --bind :: --directory /tmp/bench15 on the Pi (tmpfs, so
+# the SD card is not the bottleneck). Stopped by the PID printed below, nothing else.
+-rw-rw-r-- 1 pollen pollen 10485760 Sep  7 01:11 /tmp/bench15/bench15-throughput-10MB.bin
+89255f6c8f525fc93bd2ba0cc4464933258c7ed0004e6298c376b74a819728aa  /tmp/bench15/bench15-throughput-10MB.bin
+PI_HTTPD_PID=332394
+self test: http=200 size=10485760 time=0.069872
+LISTEN 0      5                  *:18999            *:*    users:(("python3",pid=332394,fd=3))
+2026-09-07T00:11:32Z

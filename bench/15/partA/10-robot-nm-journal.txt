@@ -1,0 +1,46 @@
+=== nmcli connection show "Wired connection 2" (ipv4/ipv6) ===
+auto
+0
+yes
+auto
+yes
+yes
+-1
+
+=== journalctl -u NetworkManager grep eth1 (tail 30) ===
+Sep 07 01:00:32 reachy-mini NetworkManager[746]: <info>  [1788739232.1228] policy: auto-activating connection 'Wired connection 2' (45fec1a0-5aa4-3f4e-b534-ac19bcff27c2)
+Sep 07 01:00:32 reachy-mini NetworkManager[746]: <info>  [1788739232.1245] device (eth1): Activation: starting connection 'Wired connection 2' (45fec1a0-5aa4-3f4e-b534-ac19bcff27c2)
+Sep 07 01:00:32 reachy-mini NetworkManager[746]: <info>  [1788739232.1247] device (eth1): state change: disconnected -> prepare (reason 'none', managed-type: 'full')
+Sep 07 01:00:32 reachy-mini NetworkManager[746]: <info>  [1788739232.1254] device (eth1): state change: prepare -> config (reason 'none', managed-type: 'full')
+Sep 07 01:00:32 reachy-mini NetworkManager[746]: <info>  [1788739232.1266] device (eth1): state change: config -> ip-config (reason 'none', managed-type: 'full')
+Sep 07 01:00:32 reachy-mini NetworkManager[746]: <info>  [1788739232.1279] dhcp4 (eth1): activation: beginning transaction (timeout in 45 seconds)
+Sep 07 01:01:17 reachy-mini NetworkManager[746]: <info>  [1788739277.0686] device (eth1): state change: ip-config -> failed (reason 'ip-config-unavailable', managed-type: 'full')
+Sep 07 01:01:17 reachy-mini NetworkManager[746]: <warn>  [1788739277.0695] device (eth1): Activation: failed for connection 'Wired connection 2'
+Sep 07 01:01:17 reachy-mini NetworkManager[746]: <info>  [1788739277.0699] device (eth1): state change: failed -> disconnected (reason 'none', managed-type: 'full')
+Sep 07 01:01:17 reachy-mini NetworkManager[746]: <info>  [1788739277.1060] dhcp4 (eth1): canceled DHCP transaction
+Sep 07 01:01:17 reachy-mini NetworkManager[746]: <info>  [1788739277.1062] dhcp4 (eth1): activation: beginning transaction (timeout in 45 seconds)
+Sep 07 01:01:17 reachy-mini NetworkManager[746]: <info>  [1788739277.1063] dhcp4 (eth1): state changed no lease
+Sep 07 01:01:17 reachy-mini NetworkManager[746]: <info>  [1788739277.1124] policy: auto-activating connection 'Wired connection 2' (45fec1a0-5aa4-3f4e-b534-ac19bcff27c2)
+Sep 07 01:01:17 reachy-mini NetworkManager[746]: <info>  [1788739277.1140] device (eth1): Activation: starting connection 'Wired connection 2' (45fec1a0-5aa4-3f4e-b534-ac19bcff27c2)
+Sep 07 01:01:17 reachy-mini NetworkManager[746]: <info>  [1788739277.1144] device (eth1): state change: disconnected -> prepare (reason 'none', managed-type: 'full')
+Sep 07 01:01:17 reachy-mini NetworkManager[746]: <info>  [1788739277.1151] device (eth1): state change: prepare -> config (reason 'none', managed-type: 'full')
+Sep 07 01:01:17 reachy-mini NetworkManager[746]: <info>  [1788739277.1167] device (eth1): state change: config -> ip-config (reason 'none', managed-type: 'full')
+Sep 07 01:01:17 reachy-mini NetworkManager[746]: <info>  [1788739277.1187] dhcp4 (eth1): activation: beginning transaction (timeout in 45 seconds)
+Sep 07 01:02:02 reachy-mini NetworkManager[746]: <info>  [1788739322.0671] device (eth1): state change: ip-config -> failed (reason 'ip-config-unavailable', managed-type: 'full')
+Sep 07 01:02:02 reachy-mini NetworkManager[746]: <warn>  [1788739322.0682] device (eth1): Activation: failed for connection 'Wired connection 2'
+Sep 07 01:02:02 reachy-mini NetworkManager[746]: <info>  [1788739322.0687] device (eth1): state change: failed -> disconnected (reason 'none', managed-type: 'full')
+Sep 07 01:02:02 reachy-mini NetworkManager[746]: <info>  [1788739322.0980] dhcp4 (eth1): canceled DHCP transaction
+Sep 07 01:02:02 reachy-mini NetworkManager[746]: <info>  [1788739322.0982] dhcp4 (eth1): activation: beginning transaction (timeout in 45 seconds)
+Sep 07 01:02:02 reachy-mini NetworkManager[746]: <info>  [1788739322.0983] dhcp4 (eth1): state changed no lease
+Sep 07 01:02:02 reachy-mini NetworkManager[746]: <info>  [1788739322.1045] policy: auto-activating connection 'Wired connection 2' (45fec1a0-5aa4-3f4e-b534-ac19bcff27c2)
+Sep 07 01:02:02 reachy-mini NetworkManager[746]: <info>  [1788739322.1066] device (eth1): Activation: starting connection 'Wired connection 2' (45fec1a0-5aa4-3f4e-b534-ac19bcff27c2)
+Sep 07 01:02:02 reachy-mini NetworkManager[746]: <info>  [1788739322.1072] device (eth1): state change: disconnected -> prepare (reason 'none', managed-type: 'full')
+Sep 07 01:02:02 reachy-mini NetworkManager[746]: <info>  [1788739322.1088] device (eth1): state change: prepare -> config (reason 'none', managed-type: 'full')
+Sep 07 01:02:02 reachy-mini NetworkManager[746]: <info>  [1788739322.1113] device (eth1): state change: config -> ip-config (reason 'none', managed-type: 'full')
+Sep 07 01:02:02 reachy-mini NetworkManager[746]: <info>  [1788739322.1129] dhcp4 (eth1): activation: beginning transaction (timeout in 45 seconds)
+
+=== networkctl status eth1 ===
+systemd-networkd is not running, output might be incomplete.
+Failed to connect to network service /run/systemd/netif/io.systemd.Network: No such file or directory
+
+=== dhcp client procs ===

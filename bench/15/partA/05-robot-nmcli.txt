@@ -1,0 +1,33 @@
+=== which nmcli/networkctl/dhcpcd ===
+/usr/bin/nmcli
+/usr/bin/networkctl
+
+=== nmcli dev status ===
+DEVICE         TYPE      STATE                                  CONNECTION         
+wlan0          wifi      connected                              Trogdor5G          
+eth1           ethernet  connecting (getting IP configuration)  Wired connection 2 
+lo             loopback  connected (externally)                 lo                 
+p2p-dev-wlan0  wifi-p2p  disconnected                           --                 
+eth0           ethernet  unavailable                            --                 
+
+=== nmcli dev show eth1 ===
+GENERAL.DEVICE:                         eth1
+GENERAL.TYPE:                           ethernet
+GENERAL.HWADDR:                         9C:69:D3:4C:CC:C1
+GENERAL.MTU:                            1500
+GENERAL.STATE:                          70 (connecting (getting IP configuration))
+GENERAL.CONNECTION:                     Wired connection 2
+GENERAL.CON-PATH:                       /org/freedesktop/NetworkManager/ActiveConnection/10
+WIRED-PROPERTIES.CARRIER:               on
+IP4.GATEWAY:                            --
+IP6.ADDRESS[1]:                         fe80::cc0:6cb1:816e:f2e5/64
+IP6.GATEWAY:                            --
+IP6.ROUTE[1]:                           dst = fe80::/64, nh = ::, mt = 1024
+
+=== nmcli connection show ===
+NAME                UUID                                  TYPE      DEVICE 
+Trogdor5G           1bbba243-0f20-4ee5-b19c-b37695e0cbc1  wifi      wlan0  
+Wired connection 2  45fec1a0-5aa4-3f4e-b534-ac19bcff27c2  ethernet  eth1   
+lo                  c1a58a21-a2df-4be5-b9a0-7985f5c5b690  loopback  lo     
+Hotspot             862eb90d-6bec-4c93-89b8-1fc4f9862f96  wifi      --     
+Wired connection 1  f47925f4-1daa-3ca3-84df-aef801278b7a  ethernet  --     

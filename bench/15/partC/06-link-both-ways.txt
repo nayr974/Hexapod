@@ -1,0 +1,55 @@
+# Part C over the head link, plus the Part B TCP/HTTP retry.
+# The link only has addresses for ~3 min in every 8 (NetworkManager's DHCP
+# backoff, see bench/15/link.md), so this waits for an activation, lets the
+# addresses settle 8 s, checks that the other session is not mid-arm, and only
+# then fires. The batch is ~25 s, shorter than the 45 s between NM's retries.
+# waiter started 2026-09-07T00:14:15Z
+# window 1: enP7s7 address back at 2026-09-07T00:15:47Z: fe80::828c:65d4:93c6:ad3a/64
+# window 1 interference gate 2026-09-07T00:15:55Z: WAIT
+# window 1 skipped, another session was mid-arm
+# window 2: enP7s7 address back at 2026-09-07T00:23:47Z: fe80::828c:65d4:93c6:ad3a/64
+# window 2 interference gate 2026-09-07T00:23:55Z: CLEAR
+# starting the batch at 2026-09-07T00:23:55Z
+
+# Part B TCP/HTTP retry + Part C link downloads, from pollen@10.0.0.43 over eth1
+# start 2026-09-07T00:23:55Z
+$ ip -br addr show eth1
+eth1             UP             fe80::cc0:6cb1:816e:f2e5/64 
+
+### Part B retry: TCP connect + HTTP round trip over the link, 20 samples
+## link -- GX10 temp static server 18999  target=[fe80::828c:65d4:93c6:ad3a%eth1]:18999/index.html  2026-09-07T00:23:55Z
+  TCP connect : n=20/20  min=1.67  p50=2.12  p95=2.43  max=3.68 ms
+  HTTP GET    : n=20/20  min=7.93  p50=8.71  p95=10.18  max=10.31 ms
+    first status line: 'HTTP/1.0 200 OK'   bytes: 50873
+
+
+### Part C: GX10 -> robot, 10 MB pulled over the link, 3 runs
+## link -- the GX10 temp static server, [fe80::828c:65d4:93c6:ad3a%eth1]:18999
+  run 1  00:23:57.934Z  200 10485760 B  0.458339 s  22877738 B/s
+  run 2  00:23:58.428Z  200 10485760 B  0.483100 s  21705154 B/s
+  run 3  00:23:58.943Z  200 10485760 B  0.472384 s  22197534 B/s
+
+### the brain's /console/ over the link (expected refused: BRAIN_HOST has no link address)
+  000 0 B  0.002572 s  0 B/s
+  curl exit=7
+
+# end 2026-09-07T00:23:59Z
+eth1             UP             fe80::cc0:6cb1:816e:f2e5/64 
+
+### Part C: robot -> GX10, 10 MB pulled over the link by the GX10, 3 runs
+## link -- the robot temp static server, [fe80::cc0:6cb1:816e:f2e5%enP7s7]:18999   (pid 332394 on the Pi)
+  run 1  00:23:59.511Z  200 10485760 B  0.573461 s  18285044 B/s
+  run 2  00:24:00.090Z  200 10485760 B  0.575635 s  18215987 B/s
+  run 3  00:24:00.673Z  200 10485760 B  0.568035 s  18459707 B/s
+
+### the rrrobot debug API over the link (expected to fail: it binds 0.0.0.0, IPv4 only,
+### and the link has no IPv4 address)
+  000 0 B  0.001578 s  0 B/s
+  curl exit=7
+
+# batch finished 2026-09-07T00:24:01Z
+$ ip -6 -br addr show enP7s7
+enP7s7           UP             fe80::828c:65d4:93c6:ad3a/64 
+$ interference re-check
+/health 200 in 3 ms
+CLEAR

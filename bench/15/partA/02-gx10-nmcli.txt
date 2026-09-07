@@ -1,0 +1,37 @@
+# Part A.1 GX10 NetworkManager view  2026-09-07T00:00:46Z
+
+$ nmcli --version
+nmcli tool, version 1.46.0
+
+$ nmcli connection show
+NAME                UUID                                  TYPE      DEVICE  
+Trogdor6G           82a79774-42ac-4c79-a1e6-edd5483ef004  wifi      wlP9s9  
+Wired connection 3  ca5b37b7-c3ee-3905-a1db-fdc5efcf4239  ethernet  enP7s7  
+docker0             dd03595c-b628-4dd9-a3b1-40b8e4c3f5de  bridge    docker0 
+lo                  434b6a69-6e91-467b-be7c-e26738bcb707  loopback  lo      
+OobeHotspot         a93a979d-6206-4007-8def-36dba55e74b2  wifi      --      
+OobeHotspot         8d5e070b-9add-40de-aa90-c56bb32c1381  wifi      --      
+OobeHotspot         840fe686-c06b-444e-a715-c30933160368  wifi      --      
+
+$ nmcli dev status
+DEVICE          TYPE      STATE                                  CONNECTION         
+wlP9s9          wifi      connected                              Trogdor6G          
+enP7s7          ethernet  connecting (getting IP configuration)  Wired connection 3 
+docker0         bridge    connected (externally)                 docker0            
+lo              loopback  connected (externally)                 lo                 
+p2p-dev-wlP9s9  wifi-p2p  disconnected                           --                 
+veth6e0efbe     ethernet  unmanaged                              --                 
+
+$ nmcli dev show enP7s7
+GENERAL.DEVICE:                         enP7s7
+GENERAL.TYPE:                           ethernet
+GENERAL.HWADDR:                         30:C5:99:3F:6A:D5
+GENERAL.MTU:                            1500
+GENERAL.STATE:                          70 (connecting (getting IP configuration))
+GENERAL.CONNECTION:                     Wired connection 3
+GENERAL.CON-PATH:                       /org/freedesktop/NetworkManager/ActiveConnection/10
+WIRED-PROPERTIES.CARRIER:               on
+IP4.GATEWAY:                            --
+IP6.ADDRESS[1]:                         fe80::828c:65d4:93c6:ad3a/64
+IP6.GATEWAY:                            --
+IP6.ROUTE[1]:                           dst = fe80::/64, nh = ::, mt = 1024

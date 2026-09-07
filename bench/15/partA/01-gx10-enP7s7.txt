@@ -1,0 +1,73 @@
+# Part A.1 GX10 enP7s7  2026-09-07T00:00:39Z
+
+$ ip -br addr
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+enP7s7           UP             fe80::828c:65d4:93c6:ad3a/64 
+wlP9s9           UP             10.0.0.44/24 2001:569:be27:5e00:7e73:1b:6768:b2d1/64 2001:569:be27:5e00:31f8:2ce0:99a1:8d10/64 fe80::f982:df93:c384:8b2b/64 
+docker0          UP             172.17.0.1/16 fe80::2087:a9ff:fe72:7438/64 
+veth6e0efbe@if2  UP             fe80::c41d:3ff:fe55:8b47/64 
+
+$ ip addr show enP7s7
+2: enP7s7: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default qlen 1000
+    link/ether 30:c5:99:3f:6a:d5 brd ff:ff:ff:ff:ff:ff
+    altname enP7p1s0
+    inet6 fe80::828c:65d4:93c6:ad3a/64 scope link noprefixroute 
+       valid_lft forever preferred_lft forever
+
+$ cat /sys/class/net/enP7s7/{carrier,speed,duplex,operstate,address}
+carrier: 1
+speed: 1000
+duplex: full
+operstate: up
+address: 30:c5:99:3f:6a:d5
+
+$ ethtool enP7s7
+netlink error: Operation not permitted
+Settings for enP7s7:
+	Supported ports: [ TP ]
+	Supported link modes:   10baseT/Half 10baseT/Full
+	                        100baseT/Half 100baseT/Full
+	                        1000baseT/Full
+	                        10000baseT/Full
+	                        2500baseT/Full
+	                        5000baseT/Full
+	Supported pause frame use: Symmetric Receive-only
+	Supports auto-negotiation: Yes
+	Supported FEC modes: Not reported
+	Advertised link modes:  10baseT/Half 10baseT/Full
+	                        100baseT/Half 100baseT/Full
+	                        1000baseT/Full
+	                        10000baseT/Full
+	                        2500baseT/Full
+	                        5000baseT/Full
+	Advertised pause frame use: Symmetric Receive-only
+	Advertised auto-negotiation: Yes
+	Advertised FEC modes: Not reported
+	Link partner advertised link modes:  10baseT/Half 10baseT/Full
+	                                     100baseT/Half 100baseT/Full
+	                                     1000baseT/Full
+	Link partner advertised pause frame use: Symmetric Receive-only
+	Link partner advertised auto-negotiation: Yes
+	Link partner advertised FEC modes: Not reported
+	Speed: 1000Mb/s
+	Duplex: Full
+	Auto-negotiation: on
+	Port: Twisted Pair
+	PHYAD: 0
+	Transceiver: internal
+	MDI-X: on
+        Current message level: 0x00000033 (51)
+                               drv probe ifdown ifup
+	Link detected: yes
+
+$ ethtool -i enP7s7
+driver: r8127
+version: 11.014.00-NAPI
+firmware-version: 
+expansion-rom-version: 
+bus-info: 0007:01:00.0
+supports-statistics: yes
+supports-test: no
+supports-eeprom-access: no
+supports-register-dump: yes
+supports-priv-flags: no

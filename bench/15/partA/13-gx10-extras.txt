@@ -1,0 +1,42 @@
+# Part A extras, GX10  2026-09-07T00:09:38Z
+
+$ nmcli general logging
+LEVEL  DOMAINS                                                                                                                                                                                                                       
+INFO   PLATFORM,RFKILL,ETHER,WIFI,BT,MB,DHCP4,DHCP6,PPP,IP4,IP6,AUTOIP4,DNS,VPN,SHARING,SUPPLICANT,AGENTS,SETTINGS,SUSPEND,CORE,DEVICE,OLPC,INFINIBAND,FIREWALL,ADSL,BOND,VLAN,BRIDGE,TEAM,CONCHECK,DCB,DISPATCH,AUDIT,SYSTEMD,PROXY 
+
+$ ethtool -S enP7s7 | head -20  (refusals recorded)
+NIC statistics:
+     tx_packets: 4405239
+     rx_packets: 4754691
+     tx_errors: 0
+     rx_errors: 0
+     rx_missed: 0
+     align_errors: 0
+     tx_single_collisions: 0
+     tx_multi_collisions: 0
+     unicast: 4337860
+     broadcast: 59526
+     multicast: 357305
+     tx_aborted: 0
+     tx_underrun: 0
+     tx_octets: 3105436232
+     rx_octets: 2447277254
+     rx_multicast64: 357305
+     tx_unicast64: 4393116
+     tx_broadcast64: 82
+     tx_multicast64: 12041
+
+$ ethtool -k enP7s7 | head -5
+Features for enP7s7:
+rx-checksumming: on
+tx-checksumming: on
+	tx-checksum-ipv4: on
+	tx-checksum-ip-generic: off [fixed]
+
+$ cat /sys/class/net/enP7s7/statistics/{rx,tx}_bytes
+rx_bytes: 2361692816
+tx_bytes: 3086124952
+
+$ NetworkManager version / systemctl
+MainPID=1702
+ActiveEnterTimestamp=Sun 2026-09-06 05:51:50 UTC

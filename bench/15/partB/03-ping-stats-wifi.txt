@@ -1,0 +1,6 @@
+bench/15/partB/01-robot-wifi-ping.txt
+  target: 10.0.0.44 (10.0.0.44) 56(84) bytes of data.
+  tx=120 rx=120 loss=0%  min=2.330 p50=5.895 p95=10.005 p99=11.262 max=13.200 ms  mean=6.203 n=120
+bench/15/partB/01-robot-wifi-ping.txt
+  target: 10.0.0.44 (10.0.0.44) 56(84) bytes of data.
+  tx=300 rx=300 loss=0%  min=2.040 p50=5.380 p95=9.972 p99=13.407 max=17.500 ms  mean=5.769 n=300

@@ -1,0 +1,29 @@
+# Part B Wi-Fi TCP/HTTP + Part C Wi-Fi downloads, from pollen@10.0.0.43 over wlan0
+# start 2026-09-07T00:12:00Z
+
+### Part B: TCP connect + HTTP round trip over Wi-Fi, 20 samples each
+## wifi -- brain /health on 10.0.0.44:18792  target=[10.0.0.44]:18792/health  2026-09-07T00:12:00Z
+  TCP connect : n=20/20  min=3.40  p50=5.97  p95=8.23  max=8.85 ms
+  HTTP GET    : n=20/20  min=12.82  p50=16.46  p95=21.10  max=21.37 ms
+    first status line: 'HTTP/1.1 200 OK'   bytes: 4015
+
+## wifi -- GX10 temp static server 10.0.0.44:18999  target=[10.0.0.44]:18999/index.html  2026-09-07T00:12:03Z
+  TCP connect : n=20/20  min=3.25  p50=5.36  p95=8.42  max=11.88 ms
+  HTTP GET    : n=20/20  min=24.08  p50=31.50  p95=39.29  max=40.92 ms
+    first status line: 'HTTP/1.0 200 OK'   bytes: 50873
+
+
+### Part C: GX10 -> robot, 10 MB pulled over Wi-Fi, 3 runs each source
+## wifi -- the brain's /console/ static mount, 10.0.0.44:18792
+   url: http://10.0.0.44:18792/console/bench15-throughput-10MB.bin
+  run 1  00:12:06.014Z  200 10485760 B  0.926742 s  11314648 B/s
+  run 2  00:12:06.978Z  200 10485760 B  0.910109 s  11521433 B/s
+  run 3  00:12:07.934Z  200 10485760 B  0.969425 s  10816473 B/s
+
+## wifi -- the GX10 temp static server, 10.0.0.44:18999
+   url: http://10.0.0.44:18999/bench15-throughput-10MB.bin
+  run 1  00:12:08.947Z  200 10485760 B  0.961331 s  10907543 B/s
+  run 2  00:12:09.948Z  200 10485760 B  0.942439 s  11126194 B/s
+  run 3  00:12:10.932Z  200 10485760 B  0.937460 s  11185287 B/s
+
+# end 2026-09-07T00:12:11Z

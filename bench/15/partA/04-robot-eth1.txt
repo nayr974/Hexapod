@@ -1,0 +1,24 @@
+=== ip addr show eth1 ===
+18: eth1: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP group default qlen 1000
+    link/ether 9c:69:d3:4c:cc:c1 brd ff:ff:ff:ff:ff:ff
+    inet6 fe80::cc0:6cb1:816e:f2e5/64 scope link noprefixroute 
+       valid_lft forever preferred_lft forever
+
+=== driver ===
+../../../../../../../../../bus/usb/drivers/cdc_ncm
+=== sysfs ===
+carrier: 1
+speed: 1000
+duplex: half
+operstate: up
+address: 9c:69:d3:4c:cc:c1
+mtu: 1500
+
+=== usb device ===
+lrwxrwxrwx 1 root root 0 Sep  7 00:51 /sys/class/net/eth1 -> ../../devices/platform/scb/fe9c0000.xhci/usb1/1-1/1-1.2/1-1.2.1/1-1.2.1:2.0/net/eth1
+
+=== ethtool eth1 ===
+bash: line 1: ethtool: command not found
+
+=== ethtool -i eth1 ===
+bash: line 1: ethtool: command not found

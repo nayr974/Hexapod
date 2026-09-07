@@ -1,0 +1,19 @@
+# Part A.3 first contact  2026-09-07T00:01:23Z
+
+$ ping -c 5 -W 2 fe80::cc0:6cb1:816e:f2e5%enP7s7   (GX10 -> robot)
+PING fe80::cc0:6cb1:816e:f2e5%enP7s7 (fe80::cc0:6cb1:816e:f2e5%enP7s7) 56 data bytes
+64 bytes from fe80::cc0:6cb1:816e:f2e5%enP7s7: icmp_seq=1 ttl=64 time=3.19 ms
+64 bytes from fe80::cc0:6cb1:816e:f2e5%enP7s7: icmp_seq=2 ttl=64 time=2.14 ms
+64 bytes from fe80::cc0:6cb1:816e:f2e5%enP7s7: icmp_seq=3 ttl=64 time=1.61 ms
+64 bytes from fe80::cc0:6cb1:816e:f2e5%enP7s7: icmp_seq=4 ttl=64 time=2.05 ms
+64 bytes from fe80::cc0:6cb1:816e:f2e5%enP7s7: icmp_seq=5 ttl=64 time=1.53 ms
+
+--- fe80::cc0:6cb1:816e:f2e5%enP7s7 ping statistics ---
+5 packets transmitted, 5 received, 0% packet loss, time 4005ms
+rtt min/avg/max/mdev = 1.533/2.104/3.186/0.591 ms
+
+$ ip -6 neigh show dev enP7s7
+fe80::cc0:6cb1:816e:f2e5 lladdr 9c:69:d3:4c:cc:c1 REACHABLE 
+
+$ ip neigh show dev enP7s7
+fe80::cc0:6cb1:816e:f2e5 lladdr 9c:69:d3:4c:cc:c1 REACHABLE 

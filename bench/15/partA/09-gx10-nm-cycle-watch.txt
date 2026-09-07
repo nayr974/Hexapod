@@ -1,0 +1,105 @@
+# enP7s7 NM cycle watch, 5 s samples, started 2026-09-07T00:02:17Z
+# columns: utc | nmcli-state | enP7s7 fe80 addr | ping1 result
+00:02:17Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=3.25 ms
+00:02:22Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.53 ms
+00:02:27Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.56 ms
+00:02:32Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.47 ms
+00:02:37Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.51 ms
+00:02:42Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.55 ms
+00:02:47Z | 30 (disconnected) | (none) | UNREACHABLE
+00:02:53Z | 30 (disconnected) | (none) | UNREACHABLE
+00:02:59Z | 30 (disconnected) | (none) | UNREACHABLE
+00:03:05Z | 30 (disconnected) | (none) | UNREACHABLE
+00:03:11Z | 30 (disconnected) | (none) | UNREACHABLE
+00:03:17Z | 30 (disconnected) | (none) | UNREACHABLE
+00:03:23Z | 30 (disconnected) | (none) | UNREACHABLE
+00:03:29Z | 30 (disconnected) | (none) | UNREACHABLE
+00:03:35Z | 30 (disconnected) | (none) | UNREACHABLE
+00:03:41Z | 30 (disconnected) | (none) | UNREACHABLE
+00:03:47Z | 30 (disconnected) | (none) | UNREACHABLE
+00:03:53Z | 30 (disconnected) | (none) | UNREACHABLE
+00:03:59Z | 30 (disconnected) | (none) | UNREACHABLE
+00:04:05Z | 30 (disconnected) | (none) | UNREACHABLE
+00:04:11Z | 30 (disconnected) | (none) | UNREACHABLE
+00:04:17Z | 30 (disconnected) | (none) | UNREACHABLE
+00:04:23Z | 30 (disconnected) | (none) | UNREACHABLE
+00:04:29Z | 30 (disconnected) | (none) | UNREACHABLE
+00:04:35Z | 30 (disconnected) | (none) | UNREACHABLE
+00:04:41Z | 30 (disconnected) | (none) | UNREACHABLE
+00:04:47Z | 30 (disconnected) | (none) | UNREACHABLE
+00:04:54Z | 30 (disconnected) | (none) | UNREACHABLE
+00:05:00Z | 30 (disconnected) | (none) | UNREACHABLE
+00:05:06Z | 30 (disconnected) | (none) | UNREACHABLE
+00:05:12Z | 30 (disconnected) | (none) | UNREACHABLE
+00:05:18Z | 30 (disconnected) | (none) | UNREACHABLE
+00:05:24Z | 30 (disconnected) | (none) | UNREACHABLE
+00:05:30Z | 30 (disconnected) | (none) | UNREACHABLE
+00:05:36Z | 30 (disconnected) | (none) | UNREACHABLE
+00:05:42Z | 30 (disconnected) | (none) | UNREACHABLE
+00:05:48Z | 30 (disconnected) | (none) | UNREACHABLE
+00:05:54Z | 30 (disconnected) | (none) | UNREACHABLE
+00:06:00Z | 30 (disconnected) | (none) | UNREACHABLE
+00:06:06Z | 30 (disconnected) | (none) | UNREACHABLE
+00:06:12Z | 30 (disconnected) | (none) | UNREACHABLE
+00:06:18Z | 30 (disconnected) | (none) | UNREACHABLE
+00:06:24Z | 30 (disconnected) | (none) | UNREACHABLE
+00:06:30Z | 30 (disconnected) | (none) | UNREACHABLE
+00:06:36Z | 30 (disconnected) | (none) | UNREACHABLE
+00:06:42Z | 30 (disconnected) | (none) | UNREACHABLE
+00:06:48Z | 30 (disconnected) | (none) | UNREACHABLE
+00:06:54Z | 30 (disconnected) | (none) | UNREACHABLE
+00:07:00Z | 30 (disconnected) | (none) | UNREACHABLE
+00:07:06Z | 30 (disconnected) | (none) | UNREACHABLE
+00:07:12Z | 30 (disconnected) | (none) | UNREACHABLE
+00:07:18Z | 30 (disconnected) | (none) | UNREACHABLE
+00:07:24Z | 30 (disconnected) | (none) | UNREACHABLE
+00:07:30Z | 30 (disconnected) | (none) | UNREACHABLE
+00:07:36Z | 30 (disconnected) | (none) | UNREACHABLE
+00:07:42Z | 30 (disconnected) | (none) | UNREACHABLE
+00:07:48Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=174 ms
+00:07:53Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.51 ms
+00:07:58Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.47 ms
+00:08:03Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.59 ms
+00:08:09Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.46 ms
+00:08:14Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.45 ms
+00:08:19Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.52 ms
+00:08:24Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.55 ms
+00:08:29Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.58 ms
+00:08:34Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.57 ms
+00:08:39Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.55 ms
+00:08:44Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.53 ms
+00:08:49Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.46 ms
+00:08:54Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.81 ms
+00:08:59Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.59 ms
+00:09:04Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.49 ms
+00:09:09Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.54 ms
+00:09:14Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.54 ms
+00:09:19Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.60 ms
+00:09:24Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.50 ms
+00:09:29Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.59 ms
+00:09:34Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.59 ms
+00:09:39Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.54 ms
+00:09:44Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.51 ms
+00:09:49Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.54 ms
+00:09:54Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.61 ms
+00:09:59Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.45 ms
+00:10:04Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=2.97 ms
+00:10:09Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.46 ms
+00:10:14Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.51 ms
+00:10:19Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.63 ms
+00:10:24Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.55 ms
+00:10:29Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.47 ms
+00:10:34Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.48 ms
+00:10:39Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.67 ms
+00:10:44Z | 70 (connecting (getting IP configuration)) | fe80::828c:65d4:93c6:ad3a/64 | time=1.63 ms
+00:10:49Z | 30 (disconnected) | (none) | UNREACHABLE
+00:10:55Z | 30 (disconnected) | (none) | UNREACHABLE
+00:11:01Z | 30 (disconnected) | (none) | UNREACHABLE
+00:11:07Z | 30 (disconnected) | (none) | UNREACHABLE
+# done 2026-09-07T00:11:13Z
+
+# transition summary (state changes only)
+#   00:02:17Z  -> 70 (connecting (getting IP configuration))   addr=fe80::828c:65d4:93c6:ad3a/64   ping=time=3.25 ms
+#   00:02:47Z  -> 30 (disconnected)   addr=absent   ping=UNREACHABLE
+#   00:07:48Z  -> 70 (connecting (getting IP configuration))   addr=fe80::828c:65d4:93c6:ad3a/64   ping=time=174 ms
+#   00:10:49Z  -> 30 (disconnected)   addr=absent   ping=UNREACHABLE
