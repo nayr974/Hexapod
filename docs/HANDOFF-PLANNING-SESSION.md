@@ -309,6 +309,18 @@ Read this first; the history below is context.
   two-box layout are both pending. Ryan declined a quiet rule; tests and
   his sessions may overlap, and the audit in task 18's results says what
   overlapped what.
+- Ryan's observation at the pause (2026-09-07, after task 19's switch):
+  when the agents are not building or working, he gets no skips or
+  underruns and speech comes through perfectly. Read with the audit,
+  that says a large share of what he heard was the workers' concurrent
+  load on gx10-1 (test suites, builds, harness turns, live checks) rather
+  than the layout alone; task 19's harness numbers were taken with the
+  worker otherwise idle, so they stand, but the field experience depends
+  on the box being left alone while he talks. No rule was added (Ryan
+  declined one); next session should weigh whether heavy work on gx10-1
+  moves to gx10-2 or to hours Ryan is not at the robot, and should have
+  the worker's `make test` and builds show in the audit table if it is
+  re-run.
 - gx10-2 is unblocked as of 2026-09-06 23:30 local: docker group, its
   own write deploy key (generated on the box at Ryan's request, recorded
   in the results), SSH origin, git-lfs installed, clone at 4b92107. Its
