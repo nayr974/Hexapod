@@ -1,0 +1,38 @@
+cell/mode  n  first_chunk_ms p50(min-max) | RTF a/w p50 | w/a | audio_s | produce_s | sendlag p50/max ms | bytes | audio_from_bytes_s
+local-busy/run n=3 first=3571.3 (3558.8-3573.9) RTF=0.755 w/a=1.324 audio=35.84 produce=47.45 bytes=1720320 chunks=60
+   run 4 send_lag p50/max 0 0 | firstchunk_to_brain 3558.8 | pi {'wall_s': 56.03, 'behind_ms': 42324, 'slow': 277, 'max_gap_ms': 3578, 'chunks': 1862, 'underrun_chunks': 6}
+   run 5 send_lag p50/max 0 0 | firstchunk_to_brain 3571.3 | pi {'wall_s': 56.05, 'behind_ms': 42391, 'slow': 277, 'max_gap_ms': 3590, 'chunks': 1862, 'underrun_chunks': 4}
+   run 6 send_lag p50/max 0 0 | firstchunk_to_brain 3573.9 | pi {'wall_s': 47.68, 'behind_ms': 34490, 'slow': 257, 'max_gap_ms': 3575, 'chunks': 1628, 'underrun_chunks': 2}
+local-busy/tts n=3 first=3953.4 (3629.7-4612.2) RTF=0.441 w/a=2.268 audio=18.72 produce=42.46 bytes=898560 chunks=31
+   run 1 send_lag p50/max 0 0 | firstchunk_to_brain 3953.4 | pi None
+   run 2 send_lag p50/max 0 0 | firstchunk_to_brain 4612.2 | pi None
+   run 3 send_lag p50/max 0 0 | firstchunk_to_brain 3629.7 | pi None
+local-idle/run n=3 first=871.4 (870.8-872.0) RTF=0.911 w/a=1.098 audio=35.52 produce=39.11 bytes=1804800 chunks=62
+   run 4 send_lag p50/max 0 0 | firstchunk_to_brain 870.8 | pi {'wall_s': 51.38, 'behind_ms': 38231, 'slow': 374, 'max_gap_ms': 3554, 'chunks': 1950, 'underrun_chunks': 2}
+   run 5 send_lag p50/max 0 0 | firstchunk_to_brain 872.0 | pi {'wall_s': 48.58, 'behind_ms': 36540, 'slow': 333, 'max_gap_ms': 3542, 'chunks': 1836, 'underrun_chunks': 2}
+   run 6 send_lag p50/max 0 0 | firstchunk_to_brain 871.4 | pi {'wall_s': 49.06, 'behind_ms': 36609, 'slow': 332, 'max_gap_ms': 3557, 'chunks': 1836, 'underrun_chunks': 2}
+local-idle/tts n=3 first=570.3 (559.9-571.9) RTF=1.285 w/a=0.778 audio=18.72 produce=14.57 bytes=898560 chunks=31
+   run 1 send_lag p50/max 0 0 | firstchunk_to_brain 571.9 | pi None
+   run 2 send_lag p50/max 0 0 | firstchunk_to_brain 570.3 | pi None
+   run 3 send_lag p50/max 0 0 | firstchunk_to_brain 559.9 | pi None
+
+summary keys: ['audio_seconds', 'chunk_bytes_p50', 'chunks', 'clauses', 'first_chunk_engine_ms', 'first_chunk_session_ms', 'first_clause_audio_seconds', 'lan_hop_ms', 'lan_hop_note', 'pi_behind_ms', 'pi_note', 'produce_audio_s_per_wall_s', 'produce_wall_s', 'produce_wall_s_per_audio_s', 'send_lag_ms_max', 'send_lag_ms_p50', 'send_lag_ms_p90']
+
+== brain-side vs Pi-side, per --via run run ==
+run | brain t0_ts | brain last send wall | Pi start_utc | Pi end_utc | end-lastsend s | Pi wall_s | brain produce s | Pi wall - brain produce s
+Traceback (most recent call last):
+  File "<stdin>", line 11, in <module>
+ValueError: Invalid isoformat string: '1788776408.351911'
+
+== brain-side vs Pi-side, per --via run run ==
+run | brain last send wall | Pi start_utc | Pi end_utc | Pi_end - brain_last_send s | Pi wall_s | brain produce s | Pi wall - brain produce s
+local-idle/4 | 2026-09-07T10:20:08.351+00:00 | 2026-09-07T10:19:26.473+00:00 | 2026-09-07T10:20:17.853+00:00 | 9.5 | 51.38 | 41.01 | 10.37
+local-idle/5 | 2026-09-07T10:20:59.967+00:00 | 2026-09-07T10:20:20.023+00:00 | 2026-09-07T10:21:08.603+00:00 | 8.64 | 48.58 | 38.99 | 9.59
+local-idle/6 | 2026-09-07T10:21:51.901+00:00 | 2026-09-07T10:21:11.830+00:00 | 2026-09-07T10:22:00.890+00:00 | 8.99 | 49.06 | 39.11 | 9.95
+local-busy/4 | 2026-09-07T10:25:43.237+00:00 | 2026-09-07T10:24:54.869+00:00 | 2026-09-07T10:25:50.899+00:00 | 7.66 | 56.03 | 47.45 | 8.58
+local-busy/5 | 2026-09-07T10:26:47.636+00:00 | 2026-09-07T10:25:59.232+00:00 | 2026-09-07T10:26:55.282+00:00 | 7.65 | 56.05 | 47.49 | 8.56
+local-busy/6 | 2026-09-07T10:27:44.753+00:00 | 2026-09-07T10:27:04.048+00:00 | 2026-09-07T10:27:51.728+00:00 | 6.97 | 47.68 | 39.67 | 8.01
+
+== fixed text audio from bytes ==
+898560 bytes /2 /24000 = 18.72 s ; audio_seconds field: 18.72 ; chars 278 -> 14.85 chars/s
+per-clause audio_seconds: [5.28, 5.12, 6.0, 2.32]

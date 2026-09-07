@@ -1,0 +1,13 @@
+# local arm: BRAIN_TTS_TRACE=1, restart brain (units all local, up)  2026-09-07T10:17:00Z
+65:BRAIN_TIER_B_URL=http://127.0.0.1:8004
+91:BRAIN_VOICE_STT_URL=ws://127.0.0.1:18801/v1/realtime
+92:BRAIN_VOICE_TTS_URL=http://127.0.0.1:8013
+107:BRAIN_TTS_TRACE=1
+import ok
+$ systemctl --user restart brain.service 10:17:00Z
+health after 2x2s: ok 10:17:03Z
+MainPID=2669539
+ActiveEnterTimestamp=Mon 2026-09-07 10:17:01 UTC
+73002:wait-engine: tts healthy at http://127.0.0.1:8013/health (probe 1)
+73003:wait-engine: stt healthy at http://127.0.0.1:18801/health (probe 1)
+robot sockets: 2

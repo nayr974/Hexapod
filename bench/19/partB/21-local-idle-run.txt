@@ -1,0 +1,31 @@
+== START 2026-09-07T10:19:25Z : uv run python bench/19/partB/speak_trace.py --cell local-idle --via run --runs 3 --start-run 4
+# bench/19/partB/speak_trace.py  cell local-idle  2026-09-07T10:19:26.176Z
+  text:      /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt  278 chars, 54 words, ~21.4 s at 13.0 chars/s
+  clauses:   4 (clause)
+    0:  82 chars  The room is quiet this morning, and the light through the window is even and grey.
+    1:  74 chars  A fan turns somewhere down the hall, steady enough that nobody notices it.
+    2:  86 chars  On the table there is a cup of tea, a notebook, and a pen that has rolled to the wall.
+    3:  33 chars  Nothing here needs attention yet.
+  arm:       local  tts=http://127.0.0.1:8013
+  trace knob:BRAIN_TTS_TRACE=1
+  via:       run  (a /robot turn, the Pi speaks)
+  busy:      False  (session busy-probe)
+  pi:        journal read over ssh pollen@10.0.0.43
+  out:       /home/ryan/Repos/Hexapod/bench/19/partB/runs/local-idle
+  auth:      voice Bearer header (token found)   /robot Bearer header (token found)   (no token value is ever printed or written)
+
+== run 4 of 6  2026-09-07T10:19:26.176Z
+  -> /home/ryan/Repos/Hexapod/bench/19/partB/runs/local-idle/4/run.json  (62 chunks)
+  first chunk 870.736 ms | RTF 0.9169 audio s/wall s | audio 37.6 s in 41.009 s | send lag p50 1.476 ms
+
+== run 5 of 6  2026-09-07T10:20:19.735Z
+  -> /home/ryan/Repos/Hexapod/bench/19/partB/runs/local-idle/5/run.json  (59 chunks)
+  first chunk 871.907 ms | RTF 0.9109 audio s/wall s | audio 35.52 s in 38.994 s | send lag p50 1.837 ms
+
+== run 6 of 6  2026-09-07T10:21:11.518Z
+  -> /home/ryan/Repos/Hexapod/bench/19/partB/runs/local-idle/6/run.json  (59 chunks)
+  first chunk 871.315 ms | RTF 0.9082 audio s/wall s | audio 35.52 s in 39.109 s | send lag p50 1.371 ms
+
+# done: 3 run(s) under /home/ryan/Repos/Hexapod/bench/19/partB/runs/local-idle
+# next: uv run python bench/19/partB/cells.py
+== END 2026-09-07T10:21:53Z rc=0

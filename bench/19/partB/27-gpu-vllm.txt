@@ -1,0 +1,12 @@
+window | n | power W p50/max | util %% p50 | SM MHz p50 | temp C max
+local-idle/tts   n=  69   32.9/  34.9    95    2515    51
+local-idle/run   n= 148   34.4/  81.6    96    2502    62
+local-busy/tts   n= 164   34.6/  82.1    96    2502    68
+local-busy/run   n= 177   36.8/  83.5    96    2502    71
+throttle reasons seen: {'0x0000000000000000'}
+
+== vLLM /metrics, running/waiting ==
+local-idle/tts   n= 14 running p50=0.0 max=0.0 waiting p50=0.0 max=0.0
+local-idle/run   n= 29 running p50=0.0 max=1.0 waiting p50=0.0 max=0.0
+local-busy/tts   n= 33 running p50=1.0 max=1.0 waiting p50=0.0 max=0.0
+local-busy/run   n= 35 running p50=1.0 max=2.0 waiting p50=0.0 max=0.0

@@ -1,0 +1,510 @@
+{
+  "schema": "bench19-speak-trace/1",
+  "cell": "local-idle",
+  "run": 1,
+  "of_runs": 3,
+  "via": "tts",
+  "fixed_text": true,
+  "started_ts": "2026-09-07T10:18:12.889Z",
+  "host": "gx10-1",
+  "arm": {
+    "BRAIN_VOICE_TTS_URL": "http://127.0.0.1:8013",
+    "BRAIN_VOICE_STT_URL": "ws://127.0.0.1:18801/v1/realtime",
+    "BRAIN_TIER_B_URL": "http://127.0.0.1:8004",
+    "BRAIN_TIER_A_URL": "http://127.0.0.1:8000",
+    "BRAIN_TTS_TRACE": "1",
+    "tts_host": "127.0.0.1",
+    "arm": "local"
+  },
+  "arm_matches_cell": true,
+  "auth": {
+    "voice": "Bearer header",
+    "robot": "Bearer header"
+  },
+  "text": {
+    "path": "/home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt",
+    "chars": 278,
+    "words": 54,
+    "sha256": "7479d59e004d8b3271ff3e8f73fbd347569253e98c4c5805ffca7908d21c3308",
+    "estimated_audio_seconds": 21.38,
+    "clauses": [
+      "The room is quiet this morning, and the light through the window is even and grey.",
+      "A fan turns somewhere down the hall, steady enough that nobody notices it.",
+      "On the table there is a cup of tea, a notebook, and a pen that has rolled to the wall.",
+      "Nothing here needs attention yet."
+    ]
+  },
+  "health": {
+    "status": "ok",
+    "version": "0.0.0",
+    "voice": {
+      "path": "/v1/realtime",
+      "enabled": true,
+      "drive_turns": false,
+      "port": 18800,
+      "stt_url": "ws://127.0.0.1:18801/v1/realtime"
+    },
+    "mind": {
+      "enabled": true,
+      "appraiser": {
+        "tier": "a",
+        "priority": 1,
+        "timeout_s": 10.0,
+        "max_tokens": 90
+      },
+      "last_appraisal": {
+        "at": "2026-09-07T01:44:29.560Z",
+        "age_s": 30823.3,
+        "tier": "a",
+        "route": "hold",
+        "why": "appraiser unreachable",
+        "salience": 0,
+        "drive": "calm",
+        "latency_ms": 10004
+      },
+      "last_tick": {
+        "at": "2026-09-07T10:18:11.879Z",
+        "state": "absent"
+      },
+      "proposals": {
+        "pending": {},
+        "made": 0,
+        "delivered": 0,
+        "consumed": 0,
+        "declined": 0
+      },
+      "need_lane": {
+        "lane": null,
+        "bands": {
+          "connection": "low",
+          "stimulation": "low",
+          "growth": "low"
+        }
+      },
+      "hold": {
+        "enabled": true,
+        "active": false,
+        "held": false,
+        "since": null,
+        "since_ts": null,
+        "held_s": null,
+        "reason": "",
+        "held_count": 0,
+        "held_by": {},
+        "aborted": 0,
+        "aborted_by": {},
+        "holds": 0,
+        "releases": 0,
+        "expiries": 0,
+        "last_release": "",
+        "last_hold_s": null,
+        "total_hold_s": 0.0,
+        "max_s": 300.0,
+        "release_waiters": 0
+      },
+      "counters": {
+        "ticks": 7,
+        "absent": 7,
+        "held": 0,
+        "deduped": 0,
+        "appraised": 0,
+        "contract_failures": 0,
+        "unreachable": 0,
+        "aborted_for_voice": 0,
+        "acts": 0,
+        "proposals_made": 0,
+        "proposals_delivered": 0,
+        "proposals_consumed": 0,
+        "proposals_declined": 0
+      },
+      "last_error": null
+    }
+  },
+  "driver": {
+    "url_without_query": "ws://127.0.0.1:18800/v1/realtime",
+    "session": "bench19-speak",
+    "clauses": 4,
+    "frames": [
+      "audio.start",
+      "audio.end",
+      "audio.start",
+      "audio.end",
+      "audio.start",
+      "audio.end",
+      "audio.start",
+      "audio.end"
+    ],
+    "binary_frames": 976,
+    "bytes": 936960,
+    "t_connect_ms": 1.064,
+    "t_connect_wall": 1788776292.8984933,
+    "t_requests_sent_ms": 1.162,
+    "t_audio_start_ms": 13268.542,
+    "sample_rate": 24000,
+    "t_first_binary_ms": 651.828,
+    "t_first_binary_wall": 1788776293.5492558,
+    "t_last_binary_ms": 14677.192,
+    "t_last_binary_wall": 1788776307.5746193,
+    "t_audio_end_ms": 14677.418,
+    "terminal": "audio.end",
+    "t_closed_ms": 14678.554,
+    "audio_seconds": 19.52,
+    "arrival_count": 976
+  },
+  "finished_ts": "2026-09-07T10:18:27.575Z",
+  "window": {
+    "since": "2026-09-07T10:18:12.893Z",
+    "until": "2026-09-07T10:18:27.575Z"
+  },
+  "trace": {
+    "event": "tts_trace",
+    "run_id": null,
+    "session_id": "bench19-speak",
+    "socket_id": "12f4a0b0",
+    "client_msg_id": null,
+    "reason": "closed",
+    "drive": false,
+    "driven": false,
+    "sample_rate": 24000,
+    "t0_ts": "2026-09-07T10:18:12.935Z",
+    "totals": {
+      "clauses": 4,
+      "chunks": 31,
+      "chunks_recorded": 31,
+      "truncated": false,
+      "bytes": 898560,
+      "audio_seconds": 18.72,
+      "t_first_request_ms": 0.03,
+      "t_engine_first_byte_ms": 571.861,
+      "t_first_chunk_ms": 571.87,
+      "t_last_chunk_ms": 14636.978,
+      "t_last_sent_ms": 14638.206,
+      "produce_ms": 14636.948,
+      "audio_s_per_wall_s": 1.279,
+      "wall_s_per_audio_s": 0.7819
+    },
+    "clauses": [
+      {
+        "index": 0,
+        "chars": 82,
+        "t_request_ms": 0.03,
+        "t_engine_first_byte_ms": 571.861,
+        "t_first_chunk_ms": 571.87,
+        "t_last_chunk_ms": 4090.353,
+        "t_end_ms": 4091.536,
+        "chunks": 9,
+        "bytes": 253440,
+        "pause_ms": 200,
+        "audio_seconds": 5.28,
+        "produce_ms": 4090.323,
+        "error": null
+      },
+      {
+        "index": 1,
+        "chars": 74,
+        "t_request_ms": 4091.649,
+        "t_engine_first_byte_ms": 4696.977,
+        "t_first_chunk_ms": 4696.989,
+        "t_last_chunk_ms": 8078.231,
+        "t_end_ms": 8081.012,
+        "chunks": 8,
+        "bytes": 245760,
+        "pause_ms": 200,
+        "audio_seconds": 5.12,
+        "produce_ms": 3986.582,
+        "error": null
+      },
+      {
+        "index": 2,
+        "chars": 86,
+        "t_request_ms": 8081.113,
+        "t_engine_first_byte_ms": 8662.259,
+        "t_first_chunk_ms": 8662.275,
+        "t_last_chunk_ms": 12673.363,
+        "t_end_ms": 12674.717,
+        "chunks": 10,
+        "bytes": 288000,
+        "pause_ms": 200,
+        "audio_seconds": 6.0,
+        "produce_ms": 4592.25,
+        "error": null
+      },
+      {
+        "index": 3,
+        "chars": 33,
+        "t_request_ms": 12674.805,
+        "t_engine_first_byte_ms": 13230.024,
+        "t_first_chunk_ms": 13230.031,
+        "t_last_chunk_ms": 14636.978,
+        "t_end_ms": 14638.939,
+        "chunks": 4,
+        "bytes": 111360,
+        "pause_ms": 200,
+        "audio_seconds": 2.32,
+        "produce_ms": 1962.173,
+        "error": null
+      }
+    ],
+    "chunk_fields": [
+      "index",
+      "bytes",
+      "t_chunk_received_ms",
+      "t_sent_to_pi_ms"
+    ],
+    "chunks": [
+      [
+        0,
+        30720,
+        571.87,
+        573.337
+      ],
+      [
+        1,
+        30720,
+        1091.72,
+        1094.074
+      ],
+      [
+        2,
+        30720,
+        1613.743,
+        1616.075
+      ],
+      [
+        3,
+        30720,
+        2149.91,
+        2152.297
+      ],
+      [
+        4,
+        30720,
+        2595.627,
+        2598.087
+      ],
+      [
+        5,
+        30720,
+        3053.297,
+        3055.613
+      ],
+      [
+        6,
+        30720,
+        3504.836,
+        3507.108
+      ],
+      [
+        7,
+        30720,
+        3960.029,
+        3962.161
+      ],
+      [
+        8,
+        7680,
+        4090.353,
+        4090.808
+      ],
+      [
+        9,
+        30720,
+        4696.989,
+        4698.705
+      ],
+      [
+        10,
+        30720,
+        5216.242,
+        5218.592
+      ],
+      [
+        11,
+        30720,
+        5734.814,
+        5737.257
+      ],
+      [
+        12,
+        30720,
+        6269.207,
+        6271.406
+      ],
+      [
+        13,
+        30720,
+        6714.528,
+        6716.924
+      ],
+      [
+        14,
+        30720,
+        7170.891,
+        7173.15
+      ],
+      [
+        15,
+        30720,
+        7623.27,
+        7625.582
+      ],
+      [
+        16,
+        30720,
+        8078.231,
+        8080.259
+      ],
+      [
+        17,
+        30720,
+        8662.275,
+        8664.095
+      ],
+      [
+        18,
+        30720,
+        9188.608,
+        9190.943
+      ],
+      [
+        19,
+        30720,
+        9706.763,
+        9708.877
+      ],
+      [
+        20,
+        30720,
+        10237.168,
+        10239.197
+      ],
+      [
+        21,
+        30720,
+        10687.365,
+        10689.55
+      ],
+      [
+        22,
+        30720,
+        11141.479,
+        11143.508
+      ],
+      [
+        23,
+        30720,
+        11587.114,
+        11589.186
+      ],
+      [
+        24,
+        30720,
+        12042.123,
+        12043.561
+      ],
+      [
+        25,
+        30720,
+        12486.539,
+        12488.849
+      ],
+      [
+        26,
+        11520,
+        12673.363,
+        12674.04
+      ],
+      [
+        27,
+        30720,
+        13230.031,
+        13231.452
+      ],
+      [
+        28,
+        30720,
+        13744.104,
+        13746.631
+      ],
+      [
+        29,
+        30720,
+        14273.326,
+        14275.566
+      ],
+      [
+        30,
+        19200,
+        14636.978,
+        14638.206
+      ]
+    ],
+    "_id": 14860,
+    "_ts": "2026-09-07T10:18:27.575Z"
+  },
+  "marks": {
+    "event": "turn_marks",
+    "run_id": null,
+    "session_id": "bench19-speak",
+    "socket_id": "12f4a0b0",
+    "client_msg_id": null,
+    "reason": "closed",
+    "drive": false,
+    "driven": false,
+    "anchor": "first_audio",
+    "anchor_ts": "2026-09-07T10:18:13.507Z",
+    "transcript_chars": 0,
+    "transcript_words": 0,
+    "pcm_bytes": 936960,
+    "pcm_seconds": 19.52,
+    "sample_rate": 24000,
+    "marks_ms": {
+      "first_audio": 0.0,
+      "last_audio": 14067.056
+    },
+    "chain": {
+      "eos_to_first_partial_ms": null,
+      "eos_to_commit_ms": null,
+      "eos_to_final_ms": null,
+      "final_to_send_ms": null,
+      "send_to_first_delta_ms": null,
+      "attach_to_first_clause_ms": null,
+      "attach_to_first_audio_ms": null,
+      "first_delta_to_first_clause_ms": null,
+      "eos_to_first_clause_ms": null,
+      "first_clause_to_first_audio_ms": null,
+      "eos_to_first_audio_ms": 0.0,
+      "audio_ms": 14067.056
+    },
+    "_id": 14859,
+    "_ts": "2026-09-07T10:18:27.575Z"
+  },
+  "ledger_rows_seen": 2,
+  "pi": {
+    "queried": true,
+    "ssh": "pollen@10.0.0.43",
+    "rows": [],
+    "note": "",
+    "command": "$ ssh -o BatchMode=yes pollen@10.0.0.43 \"journalctl -u reachy-mini-daemon.service -o short-iso --no-pager --since '@1788776262' --until '@1788776338'\"   # read-only"
+  },
+  "pi_row": null,
+  "summary": {
+    "first_chunk_engine_ms": 571.831,
+    "first_chunk_session_ms": 571.84,
+    "first_clause_audio_seconds": 5.28,
+    "produce_audio_s_per_wall_s": 1.279,
+    "produce_wall_s_per_audio_s": 0.7819,
+    "audio_seconds": 18.72,
+    "produce_wall_s": 14.637,
+    "clauses": 4,
+    "chunks": 31,
+    "chunk_bytes_p50": 30720.0,
+    "send_lag_ms_p50": 2.199,
+    "send_lag_ms_p90": 2.396,
+    "send_lag_ms_max": 2.527,
+    "lan_hop_ms": null,
+    "lan_hop_note": "local arm: no LAN hop in this number",
+    "pi_behind_ms": null,
+    "pi_note": "no ws-speak row for this reply"
+  }
+}
