@@ -1,0 +1,24 @@
+{
+  "when_utc": "2026-09-07T03:09:47Z",
+  "note": "synthetic source encoded on the GX10 with libx264; the robot has no H.264 path without a patch (E.1). Decode side only.",
+  "clip": {
+    "path": "/home/ryan/bench-archive/15/partE/synthetic-1280x720p15-60s.h264",
+    "sha256": "8e4f61309d349d02c1d133467e9b4aaf71d45460f1806f1c96a56e9831e88116",
+    "encode_wall_s": 6.1,
+    "bytes": 32139146,
+    "mbps": 4.29
+  },
+  "geometry": "1280x720@15 baseline, bf=0, g=60",
+  "nvdec": {
+    "frames": 900,
+    "wall_s": 2.138,
+    "fps": 421.0,
+    "first_frame_ms": 78.98,
+    "per_frame_ms": {
+      "p50": 2.363,
+      "p95": 3.768,
+      "max": 7.699,
+      "mean": 2.29
+    }
+  }
+}

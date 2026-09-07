@@ -1,0 +1,7 @@
+=== CameraPipeline started line ===
+=== systemd unit? ===
+  sys-devices-platform-scb-fe9c0000.xhci-usb1-1\x2d1-1\x2d1.1-1\x2d1.1:1.0-sound-card0-controlC0.device                                          loaded active plugged   Reachy_Mini_Audio
+  sys-devices-platform-scb-fe9c0000.xhci-usb1-1\x2d1-1\x2d1.2-1\x2d1.2.3-1\x2d1.2.3:1.0-tty-ttyACM0.device                                       loaded active plugged   Reachy_Mini_Eyes
+  gpio-shutdown-daemon.service                                                                                                                   loaded active running   Reachy Mini GPIO Shutdown Daemon
+  reachy-mini-bluetooth.service                                                                                                                  loaded active running   Reachy Mini Bluetooth GATT Service
+  reachy-mini-daemon.service                                                                                                                     loaded active running   Reachy Mini AP Launcher Service

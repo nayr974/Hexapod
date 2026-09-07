@@ -1,0 +1,77 @@
+=== gst-inspect targeted ===
+v4l2h264enc      PRESENT
+v4l2jpegenc      PRESENT
+v4l2convert      PRESENT
+rtph264pay       PRESENT
+rtpjpegpay       PRESENT
+v4l2src          PRESENT
+libcamerasrc     PRESENT
+appsink          PRESENT
+jpegenc          PRESENT
+x264enc          absent
+udpsink          PRESENT
+=== gst version ===
+gst-inspect-1.0 version 1.26.2
+GStreamer 1.26.2
+https://tracker.debian.org/pkg/gstreamer1.0
+=== v4l2h264enc caps ===
+Factory Details:
+  Rank                     primary + 1 (257)
+  Long-name                V4L2 H.264 Encoder
+  Klass                    Codec/Encoder/Video/Hardware
+  Description              Encode H.264 video streams via V4L2 API
+  Author                   ayaka <ayaka@soulik.info>
+  Documentation            https://gstreamer.freedesktop.org/documentation/video4linux2/v4l2h264enc.html
+
+Plugin Details:
+  Name                     video4linux2
+  Description              elements for Video 4 Linux
+  Filename                 /usr/lib/aarch64-linux-gnu/gstreamer-1.0/libgstvideo4linux2.so
+  Version                  1.26.2
+  License                  LGPL
+  Source module            gst-plugins-good
+  Documentation            https://gstreamer.freedesktop.org/documentation/video4linux2/
+  Source release date      2025-05-29
+  Binary package           GStreamer Good Plugins (Debian)
+  Origin URL               https://tracker.debian.org/pkg/gst-plugins-good1.0
+
+GObject
+ +----GInitiallyUnowned
+       +----GstObject
+             +----GstElement
+                   +----GstVideoEncoder
+                         +----GstV4l2VideoEnc
+                               +----GstV4l2H264Enc
+                                     +----v4l2h264enc
+
+Implemented Interfaces:
+  GstPreset
+
+Element Flags:
+
+Pad Templates:
+  SINK template: 'sink'
+    Availability: Always
+    Capabilities:
+      video/x-raw(memory:DMABuf)
+                 format: DMA_DRM
+             drm-format: { (string)YU12, (string)YV12, (string)NV12, (string)NV21, (string)RG16, (string)BG24, (string)RG24, (string)AB24, (string)XR24, (string)YUYV, (string)YVYU, (string)UYVY, (string)VYUY }
+                  width: [ 1, 32768 ]
+                 height: [ 1, 32768 ]
+              framerate: [ 0/1, 2147483647/1 ]
+      video/x-raw(memory:DMABuf, format:Interlaced)
+                 format: DMA_DRM
+             drm-format: { (string)YU12, (string)YV12, (string)NV12, (string)NV21, (string)RG16, (string)BG24, (string)RG24, (string)AB24, (string)XR24, (string)YUYV, (string)YVYU, (string)UYVY, (string)VYUY }
+                  width: [ 1, 32768 ]
+                 height: [ 1, 32768 ]
+              framerate: [ 0/1, 2147483647/1 ]
+         interlace-mode: alternate
+      video/x-raw
+                 format: { (string)I420, (string)YV12, (string)NV12, (string)NV21, (string)RGB16, (string)RGB, (string)BGR, (string)RGBA, (string)BGRx, (string)BGRA, (string)YUY2, (string)YVYU, (string)UYVY }
+                  width: [ 1, 32768 ]
+                 height: [ 1, 32768 ]
+              framerate: [ 0/1, 2147483647/1 ]
+      video/x-raw(format:Interlaced)
+                 format: { (string)I420, (string)YV12, (string)NV12, (string)NV21, (string)RGB16, (string)RGB, (string)BGR, (string)RGBA, (string)BGRx, (string)BGRA, (string)YUY2, (string)YVYU, (string)UYVY }
+                  width: [ 1, 32768 ]
+                 height: [ 1, 32768 ]

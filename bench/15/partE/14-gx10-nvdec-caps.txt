@@ -1,0 +1,4 @@
+PyNvVideoCodec 2.2.2
+H264 -> {'height_min': 64, 'mb_num_max': 262144, 'height_max': 8192, 'width_max': 8192, 'supported': 1, 'num_decoder_engines': 1, 'bitdepth': 8, 'chromaformat_id': 1, 'width_min': 48, 'codec_id': 4}
+HEVC -> {'height_min': 144, 'mb_num_max': 262144, 'height_max': 8192, 'width_max': 8192, 'supported': 1, 'num_decoder_engines': 1, 'bitdepth': 8, 'chromaformat_id': 1, 'width_min': 144, 'codec_id': 8}
+AV1 -> {'height_min': 128, 'mb_num_max': 262144, 'height_max': 8192, 'width_max': 8192, 'supported': 1, 'num_decoder_engines': 1, 'bitdepth': 8, 'chromaformat_id': 1, 'width_min': 128, 'codec_id': 11}

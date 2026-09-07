@@ -1,0 +1,14 @@
+=== 2026-09-07T02:57:42Z response headers ===
+HTTP/1.0 200 OK
+Server: BaseHTTP/0.6 Python/3.12.12
+Date: Mon, 07 Sep 2026 02:57:42 GMT
+Content-Type: image/jpeg
+Content-Length: 251188
+Cache-Control: no-cache
+ETag: "6a9e1a48-j28437"
+
+
+=== root json ===
+{"endpoints": ["/emotion/<name>", "/emotion/<name>?hold=<seconds>", "/emotion/clear", "/emotion/status", "/look/<direction>", "/stop", "/camera/latest.jpg", "/commanded_pose.json", "/movement/status", "/audio/events?n=<count>"]}
+=== camera specs ===
+{"name":"lite","available_resolutions":[{"name":"R1920x1080at60fps","width":1920,"height":1080,"fps":60,"crop_factor":1.115},{"name":"R3840x2592at30fps","width":3840,"height":2592,"fps":30,"crop_factor":1.0},{"name":"R3840x2160at30fps","width":3840,"height":2160,"fps":30,"crop_factor":1.109},{"name":"R3264x2448at30fps","width":3264,"height":2448,"fps":30,"crop_factor":1.115}],"default_resolution":{"name":"R1920x1080at60fps","width":1920,"height":1080,"fps":60,"crop_factor":1.115},"K":[[2001.8076426486707,0.0,1905.876059826701],[0.0,2003.0778885944105,1328.3239717935594],[0.0,0.0,1.0]],"D":[-1.4652320301298614,0.6542714131667414,0.012147809271745049,-0.002677286460143648,0.3035939941825349,-1.4300809080461876,0.570024082887235,0.3567299243352951,0.003057363348400015,0.0003357614008682464,-0.009897126394310923,-0.002050919484589521]}

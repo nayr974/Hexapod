@@ -1,0 +1,70 @@
+
+===== baseline-ish 03:00:00-03:00:31  (195 journal lines) =====
+  camera-tick Hz       n= 6 min=24.2 med=24.4 max=24.4
+  jpeg_sink Hz         n= 3 min=7.1 med=7.9 max=8.8
+  lores_sink Hz        n= 3 min=14.9 med=15.5 max=15.9
+  hd_sink Hz           n= 3 min=24.4 med=25.9 max=26.4
+  inference ms/frame   n= 6 min=56.3 med=57.8 max=59.6
+  mic-health           n=6 dropped_last5=[0, 0, 0, 0, 0, 0] overflow_last5=[0, 0, 0, 0, 0, 0] gap_max_ms=[64, 64, 64, 64, 64, 64]
+                       callback_gaps last: [78, 78, 0, 0, 0]
+  error-ish lines      2
+      2026-09-07T04:00:13+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 04:00:13.880 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=r40a74eb0d22a-stream: wal
+      2026-09-07T04:00:22+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 04:00:22.850 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=rc1824462a1a8-stream: wal
+
+===== link-5fps  03:00:31-03:01:30  (302 journal lines) =====
+  camera-tick Hz       n=12 min=24.2 med=24.5 max=24.7
+  jpeg_sink Hz         n= 6 min=7.9 med=8.3 max=9.3
+  lores_sink Hz        n= 6 min=13.8 med=15.0 max=16.0
+  hd_sink Hz           n= 5 min=8.2 med=24.4 max=26.1
+  inference ms/frame   n=12 min=52.2 med=58.8 max=59.8
+  mic-health           n=12 dropped_last5=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] overflow_last5=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] gap_max_ms=[64, 64, 64, 65, 65, 65, 64, 126, 64, 65, 64, 66]
+                       callback_gaps last: [78, 78, 0, 0, 0]
+  error-ish lines      12
+      2026-09-07T04:00:53+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 04:00:53.249 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=r842b4fdb80f5-stream: wal
+      2026-09-07T04:00:54+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - ERROR - 04:00:54.650 [ERROR] rrrobot.camera_worker: Camera worker tick error: v must be in [0, 1296], got 0.0.
+      2026-09-07T04:00:54+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - ERROR - Traceback (most recent call last):
+      2026-09-07T04:00:54+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - ERROR - AssertionError: v must be in [0, 1296], got 0.0.
+      2026-09-07T04:00:54+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - ERROR - 04:00:54.770 [ERROR] rrrobot.camera_worker: Camera worker tick error: v must be in [0, 1296], got 0.0.
+      2026-09-07T04:00:54+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - ERROR - Traceback (most recent call last):
+
+===== link-10fps 03:01:36-03:02:36  (181 journal lines) =====
+  camera-tick Hz       n=12 min=24.2 med=24.4 max=24.5
+  jpeg_sink Hz         n= 6 min=6.9 med=8.2 max=8.8
+  lores_sink Hz        n= 6 min=14.3 med=14.5 max=17.5
+  hd_sink Hz           n= 6 min=23.8 med=25.4 max=25.8
+  inference ms/frame   n=12 min=58.6 med=60.6 max=62.3
+  mic-health           n=12 dropped_last5=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] overflow_last5=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] gap_max_ms=[64, 65, 64, 65, 65, 65, 65, 65, 65, 64, 65, 65]
+                       callback_gaps last: [78, 78, 0, 0, 0]
+  error-ish lines      3
+      2026-09-07T04:02:26+01:00 reachy-mini daemon_launcher.sh[356899]: uvicorn.error - INFO - 10.0.0.14:49829 - "WebSocket /api/state/ws/full?frequency=20&with_head_pose=true&use_pose_matrix=true&with_head_joints=tr
+      2026-09-07T04:02:26+01:00 reachy-mini daemon_launcher.sh[356899]: uvicorn.error - INFO - connection open
+      2026-09-07T04:02:33+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 04:02:33.471 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=r427a7b6a1046-stream: wal
+
+===== link-15fps 03:02:42-03:03:42  (360 journal lines) =====
+  camera-tick Hz       n=12 min=24.2 med=24.5 max=24.6
+  jpeg_sink Hz         n= 6 min=7.0 med=7.9 max=9.0
+  lores_sink Hz        n= 6 min=14.5 med=16.0 max=17.0
+  hd_sink Hz           n= 5 min=12.4 med=24.5 max=25.2
+  inference ms/frame   n=12 min=59.3 med=62.8 max=63.4
+  mic-health           n=12 dropped_last5=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] overflow_last5=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] gap_max_ms=[64, 65, 64, 64, 65, 64, 64, 65, 64, 64, 64, 64]
+                       callback_gaps last: [78, 78, 0, 0, 0]
+  error-ish lines      4
+      2026-09-07T04:03:01+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 04:03:01.332 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=ra0aabbe1298d-stream: wal
+      2026-09-07T04:03:11+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 04:03:11.356 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=r886e81ec1b5a-stream: wal
+      2026-09-07T04:03:26+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 04:03:26.485 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=r530dc4fe248f-stream: wal
+      2026-09-07T04:03:31+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 04:03:31.782 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=rf380cf109331-stream: wal
+
+===== wifi-10fps 03:03:56-03:04:56  (278 journal lines) =====
+  camera-tick Hz       n=12 min=24.0 med=24.4 max=24.6
+  jpeg_sink Hz         n= 6 min=6.1 med=8.0 max=8.8
+  lores_sink Hz        n= 6 min=15.1 med=15.8 max=16.5
+  hd_sink Hz           n= 6 min=24.4 med=25.4 max=26.0
+  inference ms/frame   n=12 min=56.9 med=58.2 max=61.8
+  mic-health           n=12 dropped_last5=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] overflow_last5=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] gap_max_ms=[64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64]
+                       callback_gaps last: [78, 78, 0, 0, 0]
+  error-ish lines      5
+      2026-09-07T04:03:56+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 04:03:56.575 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=rb1eb7966687e-stream: wal
+      2026-09-07T04:03:58+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 04:03:58.780 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=rc06b97ca1285-stream: wal
+      2026-09-07T04:04:43+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - ERROR - Traceback (most recent call last):
+      2026-09-07T04:04:43+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - ERROR - BrokenPipeError: [Errno 32] Broken pipe
+      2026-09-07T04:04:43+01:00 reachy-mini daemon_launcher.sh[356899]: reachy_mini.apps.manager.runner - WARNING - 04:04:43.642 [INFO] rrrobot.audio_subprocess [audio]: ws-speak summary seq=rf211deeb8642-stream: wal

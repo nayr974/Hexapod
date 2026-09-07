@@ -1,0 +1,88 @@
+Pi local time (UTC+1) | emitted last5 | dropped tot | q | gapmax ms | input_overflow tot (last5) | adc_lat max ms
+  04:00:03.351  last5= 158  dropped=0  q=0  gapmax=  64  overflow=  0 (last5=0)  adc=64
+  04:00:08.352  last5= 156  dropped=0  q=0  gapmax=  64  overflow=  0 (last5=0)  adc=64
+  04:00:13.353  last5= 156  dropped=0  q=0  gapmax=  64  overflow=  0 (last5=0)  adc=64
+  04:00:18.355  last5= 156  dropped=0  q=0  gapmax=  64  overflow=  0 (last5=0)  adc=64
+  04:00:23.355  last5= 156  dropped=0  q=0  gapmax=  64  overflow=  0 (last5=0)  adc=64
+  04:00:28.357  last5= 156  dropped=0  q=0  gapmax=  64  overflow=  0 (last5=0)  adc=64
+  04:00:33.358  last5= 156  dropped=0  q=0  gapmax=  64  overflow=  0 (last5=0)  adc=64
+  04:00:38.360  last5= 158  dropped=0  q=0  gapmax=  64  overflow=  0 (last5=0)  adc=64
+  04:00:43.362  last5= 156  dropped=0  q=0  gapmax=  64  overflow=  0 (last5=0)  adc=64
+  04:00:48.364  last5= 156  dropped=0  q=0  gapmax=  65  overflow=  0 (last5=0)  adc=64
+  04:00:53.365  last5= 156  dropped=0  q=0  gapmax=  65  overflow=  0 (last5=0)  adc=64
+  04:00:58.366  last5= 156  dropped=0  q=0  gapmax=  65  overflow=  0 (last5=0)  adc=64
+  04:01:03.367  last5= 156  dropped=0  q=0  gapmax=  64  overflow=  0 (last5=0)  adc=64
+  04:01:08.374  last5= 158  dropped=0  q=0  gapmax= 126  overflow=  0 (last5=0)  adc=128
+  04:01:13.375  last5= 156  dropped=0  q=0  gapmax=  64  overflow=  0 (last5=0)  adc=64
+  04:01:18.378  last5= 156  dropped=0  q=0  gapmax=  65  overflow=  0 (last5=0)  adc=64
+  04:01:23.379  last5= 156  dropped=0  q=0  gapmax=  64  overflow=  0 (last5=0)  adc=64
+  04:01:28.380  last5= 156  dropped=0  q=0  gapmax=  66  overflow=  0 (last5=0)  adc=64
+  04:01:33.381  last5= 156  dropped=0  q=0  gapmax=  64  overflow=  0 (last5=0)  adc=64
+  04:01:38.382  last5= 156  dropped=0  q=0  gapmax=  64  overflow=  0 (last5=0)  adc=64
+  04:01:43.383  last5= 158  dropped=0  q=0  gapmax=  65  overflow=  0 (last5=0)  adc=64
+  04:01:48.384  last5= 156  dropped=0  q=0  gapmax=  64  overflow=  0 (last5=0)  adc=64
+  04:01:53.385  last5= 156  dropped=0  q=0  gapmax=  65  overflow=  0 (last5=0)  adc=64
+  04:01:58.386  last5= 156  dropped=0  q=0  gapmax=  65  overflow=  0 (last5=0)  adc=64
+  04:02:03.387  last5= 156  dropped=0  q=0  gapmax=  65  overflow=  0 (last5=0)  adc=64
+  04:02:08.388  last5= 156  dropped=0  q=0  gapmax=  65  overflow=  0 (last5=0)  adc=64
+  04:02:13.390  last5= 156  dropped=0  q=0  gapmax=  65  overflow=  0 (last5=0)  adc=64
+  04:02:18.391  last5= 158  dropped=0  q=0  gapmax=  65  overflow=  0 (last5=0)  adc=64
+  04:02:23.392  last5= 156  dropped=0  q=0  gapmax=  64  overflow=  0 (last5=0)  adc=64
+  04:02:28.394  last5= 156  dropped=0  q=0  gapmax=  65  overflow=  0 (last5=0)  adc=64
+  04:02:33.395  last5= 156  dropped=0  q=0  gapmax=  65  overflow=  0 (last5=0)  adc=64
+  04:02:38.397  last5= 141  dropped=0  q=0  gapmax= 130  overflow= 14 (last5=14)  adc=156
+  04:02:43.398  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:02:48.404  last5= 158  dropped=0  q=0  gapmax=  65  overflow= 14 (last5=0)  adc=92
+  04:02:53.405  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:02:58.406  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:03:03.407  last5= 156  dropped=0  q=0  gapmax=  65  overflow= 14 (last5=0)  adc=92
+  04:03:08.409  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:03:13.410  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:03:18.411  last5= 156  dropped=0  q=0  gapmax=  65  overflow= 14 (last5=0)  adc=92
+  04:03:23.413  last5= 158  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:03:28.413  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:03:33.415  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:03:38.417  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:03:43.417  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:03:48.419  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:03:53.420  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:03:58.422  last5= 158  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:04:03.423  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:04:08.424  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:04:13.425  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:04:18.426  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:04:23.428  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:04:28.434  last5= 158  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:04:33.437  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:04:38.438  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:04:43.440  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:04:48.441  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:04:53.442  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:04:58.442  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:05:03.444  last5= 158  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:05:08.445  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+  04:05:13.446  last5= 156  dropped=0  q=0  gapmax=  65  overflow= 14 (last5=0)  adc=92
+  04:05:18.446  last5= 156  dropped=0  q=0  gapmax=  64  overflow= 14 (last5=0)  adc=92
+
+ws-speak replies (TTS playback health) during the pull windows
+  04:00:13.880  wall=21.30s underrun_chunks=0 buffered_end=0 chunks=254 slow=8 max_gap=2066ms behind=8901ms
+  04:00:22.850  wall=17.37s underrun_chunks=1 buffered_end=0 chunks=446 slow=79 max_gap=418ms behind=4190ms
+  04:00:53.249  wall=22.66s underrun_chunks=2 buffered_end=0 chunks=690 slow=22 max_gap=2935ms behind=15182ms
+  04:02:33.471  wall=7.96s underrun_chunks=2 buffered_end=0 chunks=198 slow=7 max_gap=2913ms behind=5844ms
+  04:03:01.332  wall=17.10s underrun_chunks=1 buffered_end=0 chunks=154 slow=4 max_gap=2090ms behind=4998ms
+  04:03:11.356  wall=18.27s underrun_chunks=1 buffered_end=32 chunks=492 slow=107 max_gap=70ms behind=4621ms
+  04:03:26.485  wall=12.22s underrun_chunks=4 buffered_end=0 chunks=32 slow=0 max_gap=13ms behind=0ms
+  04:03:31.782  wall=3.99s underrun_chunks=1 buffered_end=0 chunks=66 slow=1 max_gap=795ms behind=775ms
+  04:03:56.575  wall=13.38s underrun_chunks=1 buffered_end=0 chunks=70 slow=1 max_gap=921ms behind=901ms
+  04:03:58.780  wall=6.69s underrun_chunks=2 buffered_end=0 chunks=110 slow=0 max_gap=0ms behind=0ms
+  04:04:43.642  wall=8.35s underrun_chunks=3 buffered_end=128 chunks=212 slow=6 max_gap=2047ms behind=6169ms
+  04:05:15.066  wall=14.83s underrun_chunks=3 buffered_end=0 chunks=448 slow=14 max_gap=2025ms behind=10576ms
+
+'transcription gated': 1
+'send fail': 0
+'STT': 0
+'stt ': 0
+'scribe': 49
+'brain: ': 0
+'reconnect': 0
+'disconnected': 0

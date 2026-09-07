@@ -1,0 +1,6 @@
+=== 2026-09-07T02:57:31Z link reachability ===
+http://192.168.88.2:8765/camera/latest.jpg -> code=200 size=252347 connect=0.001500 total=0.017817 ctype=image/jpeg
+http://192.168.88.2:8765/ -> code=200 size=228 connect=0.001670 total=0.009879 ctype=application/json
+http://192.168.88.2:8000/api/camera/specs -> code=200 size=843 connect=0.001710 total=0.014324 ctype=application/json
+--- daemon :8000 root routes ---
+openapi.json code=200 size=76066

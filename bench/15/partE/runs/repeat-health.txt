@@ -1,0 +1,9 @@
+lines 1066 masked 0 unmasked token= 0
+mic-health samples=43  input_overflow_total values=['14']  dropped_total values=['0']
+  callback gap max: min=64 max=126 ms   adc_latency_max values=['156', '92']
+  camera-tick    n=42 min=24.1 med=24.4 max=24.6
+  jpeg_sink      n=21 min=6.5 med=7.7 max=9.8
+  lores_sink     n=21 min=13.9 med=15.3 max=16.4
+  hd_sink        n=21 min=23.2 med=24.8 max=26.0
+  inference ms   n=42 min=56.8 med=60.2 max=62.3
+  error-ish lines: 0

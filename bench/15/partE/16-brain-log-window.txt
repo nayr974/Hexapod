@@ -1,0 +1,24 @@
+=== brain.service log 03:00:00Z-03:05:20Z, error-ish only ===
+matching lines: 0
+--- total lines in window ---
+1
+--- brain state now ---
+active
+MainPID=1921923
+NRestarts=0
+=== brain journal, full window, all lines ===
+-- No entries --
+=== brain journal size overall (last 30 min line count) ===
+5
+=== brain.log 03:00:00Z-03:05:20Z and 03:16-03:20, error/camera/underrun ===
+matching: 0
+--- total lines in those minutes ---
+0
+=== brain.log, Part E windows (03:00:00-03:05:20 and 03:16:20-03:19:40 UTC) ===
+lines in window: 766
+--- ERROR/WARNING ---
+0
+--- camera / underrun / disconnect / robot ---
+0
+--- turn_marks rows ---
+0

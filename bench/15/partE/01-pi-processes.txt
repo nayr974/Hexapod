@@ -1,0 +1,38 @@
+=== date ===
+2026-09-07T02:56:30Z
+=== ps daemon/app ===
+    PID    PPID     ELAPSED %CPU %MEM   RSS CMD
+ 370070  370068       00:00  100  0.0  3472 ps -eo pid,ppid,etime,pcpu,pmem,rss,cmd --sort=-pcpu
+ 356974  356899       58:26 58.2  5.0 196952 /venvs/apps_venv/bin/python -u -m rrrobot.main
+ 357020  357011       58:10 48.6  1.5 58396 /home/pollen/coral-venv/bin/python /venvs/apps_venv/lib/python3.12/site-packages/rrrobot/coral/sidecar.py --socket /tmp/rrrobot_coral.sock --model /venvs/apps_venv/lib/python3.12/site-packages/rrrobot/coral/models/yolov8n-face_320_edgetpu.tflite --score 0.4 --iou 0.5 --parent-pid 357011
+ 356899       1       58:39 39.2  4.6 181316 python -u /opt/reachy_overrides/daemon_main.py --wireless-version --no-wake-up-on-start --no-media
+ 357025  356974       58:10 15.9  5.6 218648 /venvs/apps_venv/bin/python -c from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=107, pipe_handle=119) --multiprocessing-fork
+ 370058     912       00:00 10.2  0.2 10456 sshd-session: pollen [priv]
+ 369999       1       00:07  5.7  0.3 12056 /usr/lib/systemd/systemd --user
+  25978       1  1-01:14:47  4.2  0.6 26656 python /venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/services/gpio_shutdown/shutdown_monitor.py
+ 357011  356974       58:15  3.8  3.3 131532 /venvs/apps_venv/bin/python -c from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=107, pipe_handle=113) --multiprocessing-fork
+ 367389       2       11:57  1.4  0.0     0 [kworker/u21:1-brcmf_wq/mmc1:0001:1]
+ 370026  369999       00:06  0.4  0.0  3776 /usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+ 370023  369999       00:06  0.4  0.0  3272 /usr/bin/mpris-proxy
+ 368376       2       07:14  0.4  0.0     0 [kworker/0:0-events]
+ 362349       2       34:26  0.3  0.0     0 [kworker/u21:0-hci0]
+ 367271       2       12:16  0.3  0.0     0 [kworker/0:1-events]
+ 360239       2       44:11  0.3  0.0     0 [kworker/u17:3-events_unbound]
+ 274275       2    05:54:51  0.2  0.0     0 [kworker/u17:0-events_unbound]
+     87       2  2-22:22:38  0.2  0.0     0 [vchiq-slot/0]
+    301       1  2-22:22:34  0.1  0.4 16688 /usr/lib/systemd/systemd-journald
+ 367946       2       09:18  0.1  0.0     0 [kworker/3:2-events]
+ 336443       2    02:28:08  0.1  0.0     0 [kworker/u17:2-events_unbound]
+ 364023       2       27:19  0.1  0.0     0 [kworker/2:0-events]
+    638       2  2-22:22:31  0.1  0.0     0 [brcmf_wdog/mmc1:0001:1]
+     18       2  2-22:22:40  0.0  0.0     0 [rcu_preempt]
+=== ps grep reachy/rrrobot ===
+    715       1  2-22:22:30  0.0 avahi-daemon: running [reachy-mini.local]
+    718       1  2-22:22:30  0.0 /usr/bin/dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+    724     715  2-22:22:30  0.0 avahi-daemon: chroot helper
+    746       1  2-22:22:30  0.0 /usr/sbin/NetworkManager --no-daemon
+  25978       1  1-01:14:47  4.2 python /venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/services/gpio_shutdown/shutdown_monitor.py
+ 356899       1       58:39 39.2 python -u /opt/reachy_overrides/daemon_main.py --wireless-version --no-wake-up-on-start --no-media
+ 356974  356899       58:26 58.2 /venvs/apps_venv/bin/python -u -m rrrobot.main
+ 357020  357011       58:10 48.6 /home/pollen/coral-venv/bin/python /venvs/apps_venv/lib/python3.12/site-packages/rrrobot/coral/sidecar.py --socket /tmp/rrrobot_coral.sock --model /venvs/apps_venv/lib/python3.12/site-packages/rrrobot/coral/models/yolov8n-face_320_edgetpu.tflite --score 0.4 --iou 0.5 --parent-pid 357011
+ 370026  369999       00:06  0.4 /usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only

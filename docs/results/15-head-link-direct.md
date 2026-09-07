@@ -14,7 +14,7 @@ was gated on that session not being mid-arm, and the gate results are in the
 logs. **The second session (2026-09-07 01:55Z–02:25Z) did Part D steps 1 to 4**,
 after Ryan authorised the two `nmcli` commands Part A.4 asked for and both ends
 took static IPv4 (`bench/15/partD/00-gx10-link-address.txt`). **A third session
-(2026-09-07 02:55Z-03:16Z) did Part E**, boxed to 90 minutes, with the robot
+(2026-09-07 02:55Z-03:22Z) did Part E**, boxed to 90 minutes, with the robot
 carrying live conversation throughout; it changed nothing on either machine.
 
 ## Header: request, versions, times
@@ -1010,7 +1010,7 @@ the voice path nothing at all.**
 
 ## Part E: the camera over the link
 
-**Written by a third session, 2026-09-07 02:55Z to 03:16Z, on `gx10-1`, boxed to
+**Written by a third session, 2026-09-07 02:55Z to 03:22Z, on `gx10-1`, boxed to
 90 minutes.** The block the first session recorded above is gone: both ends took
 static IPv4 in Part D, and the first thing this session did was confirm that
 `GET http://192.168.88.2:8765/camera/latest.jpg` answers **200 `image/jpeg`,
@@ -1034,7 +1034,7 @@ Everything below is over the link at `192.168.88.2` unless it says Wi-Fi.
 
 | | |
 |---|---|
-| worked | 2026-09-07 **02:55:50Z**, first command, to **03:16Z**; 90-minute box, measuring stopped at 75 minutes as the brief requires |
+| worked | 2026-09-07 **02:55:50Z**, first command, to **03:22Z** — **26.5 minutes** of the brief's 90-minute box; the 75-minute stop-measuring mark was never reached, and the spare time went into the 180 s confirmation run and reading the brain's own log |
 | repo HEAD at the start | **`1bd8bda`** "brain-core §8: the summariser's silence-deferred fold…" — **not** the `14e4c31` the brief named; the planning session had committed since. Two untracked `bench/15/partD/20*`,`21*` files from another session were present and were left alone |
 | brain | `brain.service` `active`, `MainPID=1921923`, `NRestarts=0`, **`ExecMainStart 02:54:45Z`** — i.e. it was restarted 65 s before this session's first command, by something that was not this session. Not touched here |
 | robot | `rrrobot 0.2.565` running, `RRRobot` source `487a4db`, read-only over `ssh pollen@10.0.0.43` (Wi-Fi) throughout. **Nothing was written to the robot**: only `GET`s of the camera routes over the link, and read-only `ssh` (`ps`, `cat`, `ls`, `v4l2-ctl` queries, `gst-inspect-1.0`, `top -b`, `journalctl`) |
@@ -1300,10 +1300,48 @@ samples**, `asyncio_q` 0 throughout, **zero STT send failures**, zero
 shows no trend with pull rate; the same replies show `behind` of 0–15 182 ms,
 which task 15 Part D.3.3 already established is decode-bound, not network-bound.
 
-The **brain's** side of the window is empty: `journalctl --user -u brain.service`
-for 03:00:00Z–03:05:20Z returns **no entries at all** (5 lines in the whole
-preceding 30 minutes), so there is no brain-side `turn_marks` evidence for or
-against, and none is claimed (`bench/15/partE/16-brain-log-window.txt`).
+#### The confirmation run: 10 fps for three minutes
+
+Because the overflow step above was the one loose thread, the 10 fps window was
+re-run at **three times the length** (`link-10fps-repeat180`, 03:16:28Z–03:19:28Z,
+`bench/15/partE/runs/link-10fps-repeat180.summary.json`, health in
+`repeat-health.txt`):
+
+| | 60 s run | **180 s re-run** |
+|---|---|---|
+| requests | 600 | **1 800** |
+| errors | 0 | **0** |
+| achieved fps | 10.01 | **10.00** |
+| fresh-frame fps | 6.19 | 6.06 |
+| RTT p50 / p95 | 21.06 / 31.00 ms | **20.90 / 30.52 ms** |
+| RTT max | 235.5 ms | **45.22 ms** — no outlier at all in three minutes |
+| mic `dropped_total` | 0 | **0** |
+| mic `input_overflow_total` | 0 → 14 | **14, flat across all 43 samples — not one new overflow** |
+| `jpeg_sink` / `lores_sink` / `hd_sink` Hz | 8.2 / 14.5 / 25.4 | 7.7 / 15.3 / 24.8 |
+| error-ish journal lines | 3 | **0** |
+| CM4 system busy / `rrrobot.main` | 45.9 % / 62.1 % | **46.1 % / 62.0 %** (37 samples) |
+
+**So the 14 overflows did not recur**, under a pull three times as long at the
+same rate. Combined with their absence at 15 fps, the fair reading is that they
+were not caused by the pull; they are left in the record as an observation with
+a timestamp rather than as an effect. The re-run also gives the longer-horizon
+point the 60 s windows could not: **1 800 consecutive requests, zero failures,
+a 45 ms worst case.**
+
+One GX10-side drift is worth noting because it is *not* the robot: decode rose
+from 3.88 ms p50 to **7.11 ms** and the full downscale from 15.21 ms to
+**30.06 ms** between the two runs, with the robot's own counters flat. That is
+load on this box, not on the link or the CM4, and it is a reminder that the
+camera tool's cost is measured on a shared machine.
+
+The **brain's** side is clean. `journalctl --user -u brain.service` is the wrong
+place to look — it holds 5 lines in half an hour, because the brain logs to
+`~/.local/state/hexapod/log/brain.log`. That file carries **766 lines across the
+five 60 s windows and the 180 s re-run**, and in those lines: **zero `ERROR`,
+zero `WARNING`, zero mentions of `camera`, `underrun` or `disconnect`**, and no
+`turn_mark` rows (none of Ryan's turns in this stretch went through the harness's
+ledger). So there is no brain-side sign of the pull at all
+(`bench/15/partE/16-brain-log-window.txt`).
 
 ---
 
@@ -1668,9 +1706,10 @@ other text written by the first two sessions was altered.
 * **The one audio anomaly.** 14 ALSA input overflows and a permanent 64 → 92 ms
   step in `adc_latency_max`, in one 5-second sample straddling the end of the
   10 fps window. It happened **once**, did not repeat under a 50 % heavier pull,
-  and `dropped_total` never left 0. Whether the pull caused it is **not
-  established**; a repeat of the 10 fps window with the robot silent would
-  settle it and was not run.
+  and **did not repeat under a 180 s re-run of the same 10 fps pull** (43 further
+  `mic-health` samples, not one new overflow). `dropped_total` never left 0. The
+  balance of evidence is that the pull did not cause it, but the room was never
+  quiet, so causation is **not established** either way.
 * **Anything at 720p.** Every JPEG measured is 1920x1080, because that is what
   the branch produces; 3.2's MJPEG row is 720p and this Part clears it at the
   harder resolution rather than at the stated one.

@@ -1,0 +1,44 @@
+{
+  "label": "link-10fps-repeat180",
+  "url": "http://192.168.88.2:8765/camera/latest.jpg",
+  "started_utc": "2026-09-07T03:16:28Z",
+  "ended_utc": "2026-09-07T03:19:28Z",
+  "requested_fps": 10.0,
+  "seconds": 180.0,
+  "slots": 1800,
+  "ok": 1800,
+  "errors": 0,
+  "wall_s": 179.924,
+  "achieved_fps": 10.004,
+  "unique_etags": 1090,
+  "unique_fps": 6.058,
+  "consecutive_repeats": 710,
+  "rtt_ms": {
+    "p50": 20.9,
+    "p95": 30.52,
+    "min": 13.43,
+    "max": 45.22,
+    "mean": 21.65
+  },
+  "ttfb_ms": {
+    "p50": 6.82,
+    "p95": 14.4
+  },
+  "bytes": {
+    "p50": 243370,
+    "min": 154877,
+    "max": 265903,
+    "mean": 241432
+  },
+  "decode_ms": {
+    "p50": 7.11,
+    "p95": 7.52,
+    "mean": 6.59
+  },
+  "downscale_total_ms": {
+    "p50": 30.06,
+    "p95": 31.03
+  },
+  "schedule_late_ms_p95": 0.0,
+  "mbps_on_the_wire": 19.32
+}

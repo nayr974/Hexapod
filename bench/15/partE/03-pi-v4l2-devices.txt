@@ -1,0 +1,82 @@
+=== process users ===
+    PID USER     CMD
+ 356899 pollen   python -u /opt/reachy_overrides/daemon_main.py --wireless-version --no-wake-up-on-start --no-media
+ 356974 pollen   /venvs/apps_venv/bin/python -u -m rrrobot.main
+ 357011 pollen   /venvs/apps_venv/bin/python -c from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=107, pipe_handle=113) --multiprocessing-fork
+ 357020 pollen   /home/pollen/coral-venv/bin/python /venvs/apps_venv/lib/python3.12/site-packages/rrrobot/coral/sidecar.py --socket /tmp/rrrobot_coral.sock --model /venvs/apps_venv/lib/python3.12/site-packages/rrrobot/coral/models/yolov8n-face_320_edgetpu.tflite --score 0.4 --iou 0.5 --parent-pid 357011
+ 357025 pollen   /venvs/apps_venv/bin/python -c from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=107, pipe_handle=119) --multiprocessing-fork
+=== fd listing rrrobot (errors shown) ===
+ls: cannot read symbolic link '/proc/356974/fd/0': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/1': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/2': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/3': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/4': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/5': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/6': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/7': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/8': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/9': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/10': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/11': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/12': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/13': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/14': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/15': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/16': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/17': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/18': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/19': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/20': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/21': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/22': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/23': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/24': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/25': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/26': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/27': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/28': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/29': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/30': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/31': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/32': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/33': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/34': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/35': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/36': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/37': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/38': Permission denied
+ls: cannot read symbolic link '/proc/356974/fd/39': Permission denied
+=== v4l2-ctl --list-devices ===
+bcm2835-codec-decode (platform:bcm2835-codec):
+	/dev/video10
+	/dev/video11
+	/dev/video12
+	/dev/video18
+	/dev/video31
+
+bcm2835-isp (platform:bcm2835-isp):
+	/dev/video13
+	/dev/video14
+	/dev/video15
+	/dev/video16
+	/dev/video20
+	/dev/video21
+	/dev/video22
+	/dev/video23
+	/dev/media3
+	/dev/media4
+
+unicam (platform:fe800000.csi):
+	/dev/video0
+	/dev/video1
+	/dev/media0
+
+unicam (platform:fe801000.csi):
+	/dev/media1
+
+rpi-hevc-dec (platform:rpi-hevc-dec):
+	/dev/video19
+	/dev/media2
+
+bcm2835-codec (vchiq:bcm2835-codec):
+	/dev/media5

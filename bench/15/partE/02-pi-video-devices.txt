@@ -1,0 +1,36 @@
+=== /dev/video* /dev/media* ===
+crw-rw---- 1 root video 239,  0 Sep  4 05:32 /dev/media0
+crw-rw---- 1 root video 239,  1 Sep  4 05:32 /dev/media1
+crw-rw---- 1 root video 239,  2 Sep  4 05:32 /dev/media2
+crw-rw---- 1 root video 239,  3 Sep  4 05:32 /dev/media3
+crw-rw---- 1 root video 239,  4 Sep  4 05:32 /dev/media4
+crw-rw---- 1 root video 239,  5 Sep  4 05:32 /dev/media5
+crw-rw---- 1 root video  81,  5 Sep  4 05:32 /dev/video0
+crw-rw---- 1 root video  81,  6 Sep  4 05:32 /dev/video1
+crw-rw---- 1 root video  81,  9 Sep  4 05:32 /dev/video10
+crw-rw---- 1 root video  81, 11 Sep  4 05:32 /dev/video11
+crw-rw---- 1 root video  81, 15 Sep  4 05:32 /dev/video12
+crw-rw---- 1 root video  81,  1 Sep  4 05:32 /dev/video13
+crw-rw---- 1 root video  81,  2 Sep  4 05:32 /dev/video14
+crw-rw---- 1 root video  81,  3 Sep  4 05:32 /dev/video15
+crw-rw---- 1 root video  81,  4 Sep  4 05:32 /dev/video16
+crw-rw---- 1 root video  81, 16 Sep  4 05:32 /dev/video18
+crw-rw---- 1 root video  81,  0 Sep  4 05:32 /dev/video19
+crw-rw---- 1 root video  81, 10 Sep  4 05:32 /dev/video20
+crw-rw---- 1 root video  81, 12 Sep  4 05:32 /dev/video21
+crw-rw---- 1 root video  81, 13 Sep  4 05:32 /dev/video22
+crw-rw---- 1 root video  81, 14 Sep  4 05:32 /dev/video23
+crw-rw---- 1 root video  81, 17 Sep  4 05:32 /dev/video31
+
+/dev/v4l:
+total 0
+drwxr-xr-x 2 root root 180 Sep  4 05:32 by-path
+=== v4l2-ctl? ===
+/usr/bin/v4l2-ctl
+/usr/bin/gst-inspect-1.0
+/usr/bin/gst-launch-1.0
+/usr/bin/vcgencmd
+=== who has the camera (fuser-free) ===
+--- daemon fds ---
+--- spawn 357025 fds ---
+--- spawn 357011 fds ---

@@ -1,0 +1,44 @@
+{
+  "label": "wifi-10fps",
+  "url": "http://10.0.0.43:8765/camera/latest.jpg",
+  "started_utc": "2026-09-07T03:03:56Z",
+  "ended_utc": "2026-09-07T03:04:56Z",
+  "requested_fps": 10.0,
+  "seconds": 60.0,
+  "slots": 600,
+  "ok": 596,
+  "errors": 4,
+  "wall_s": 59.941,
+  "achieved_fps": 9.943,
+  "unique_etags": 271,
+  "unique_fps": 4.521,
+  "consecutive_repeats": 325,
+  "rtt_ms": {
+    "p50": 51.72,
+    "p95": 69.8,
+    "min": 37.84,
+    "max": 2107.42,
+    "mean": 58.38
+  },
+  "ttfb_ms": {
+    "p50": 17.81,
+    "p95": 29.94
+  },
+  "bytes": {
+    "p50": 242768,
+    "min": 198738,
+    "max": 256497,
+    "mean": 240505
+  },
+  "decode_ms": {
+    "p50": 4.07,
+    "p95": 7.04,
+    "mean": 4.44
+  },
+  "downscale_total_ms": {
+    "p50": 15.66,
+    "p95": 29.89
+  },
+  "schedule_late_ms_p95": 15288.21,
+  "mbps_on_the_wire": 19.13
+}

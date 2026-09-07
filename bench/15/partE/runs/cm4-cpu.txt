@@ -1,0 +1,54 @@
+
+== baseline  (4 5-s samples, first sample dropped) ==
+   system    us  33.8%  sy  11.5%  idle  53.5%   busy  46.5% of 4 cores
+   daemon (reachy_mini, --no-media)   mean  42.1%  max  42.4%  (n=4)
+   rrrobot.main                       mean  61.0%  max  63.0%  (n=4)
+   rrrobot spawn (vision)             mean   3.7%  max   4.0%  (n=4)
+   coral sidecar                      mean  48.4%  max  48.7%  (n=4)
+   rrrobot spawn (audio)              mean  16.6%  max  18.0%  (n=4)
+   sum of the five                    mean 171.8%
+
+== link-5fps  (13 5-s samples, first sample dropped) ==
+   system    us  31.8%  sy  11.4%  idle  54.7%   busy  45.3% of 4 cores
+   daemon (reachy_mini, --no-media)   mean  41.6%  max  42.8%  (n=13)
+   rrrobot.main                       mean  58.6%  max  62.8%  (n=13)
+   rrrobot spawn (vision)             mean   3.6%  max   3.8%  (n=13)
+   coral sidecar                      mean  47.5%  max  49.0%  (n=13)
+   rrrobot spawn (audio)              mean  16.0%  max  20.2%  (n=13)
+   sum of the five                    mean 167.3%
+
+== link-10fps  (13 5-s samples, first sample dropped) ==
+   system    us  32.1%  sy  11.4%  idle  54.1%   busy  45.9% of 4 cores
+   daemon (reachy_mini, --no-media)   mean  41.1%  max  43.8%  (n=13)
+   rrrobot.main                       mean  62.1%  max  64.3%  (n=13)
+   rrrobot spawn (vision)             mean   3.7%  max   4.0%  (n=13)
+   coral sidecar                      mean  47.4%  max  49.5%  (n=13)
+   rrrobot spawn (audio)              mean  15.1%  max  16.4%  (n=13)
+   sum of the five                    mean 169.3%
+
+== link-15fps  (13 5-s samples, first sample dropped) ==
+   system    us  32.1%  sy  12.0%  idle  53.0%   busy  47.0% of 4 cores
+   daemon (reachy_mini, --no-media)   mean  42.4%  max  43.8%  (n=13)
+   rrrobot.main                       mean  62.0%  max  66.1%  (n=13)
+   rrrobot spawn (vision)             mean   3.5%  max   3.8%  (n=13)
+   coral sidecar                      mean  46.9%  max  48.3%  (n=13)
+   rrrobot spawn (audio)              mean  16.3%  max  19.2%  (n=13)
+   sum of the five                    mean 171.1%
+
+== wifi-10fps  (13 5-s samples, first sample dropped) ==
+   system    us  33.4%  sy  12.6%  idle  51.8%   busy  48.2% of 4 cores
+   daemon (reachy_mini, --no-media)   mean  42.0%  max  44.5%  (n=13)
+   rrrobot.main                       mean  61.7%  max  67.5%  (n=13)
+   rrrobot spawn (vision)             mean   3.8%  max   4.0%  (n=13)
+   coral sidecar                      mean  48.0%  max  49.5%  (n=13)
+   rrrobot spawn (audio)              mean  16.7%  max  18.6%  (n=13)
+   sum of the five                    mean 172.2%
+
+== link-10fps-repeat180  (37 5-s samples, first sample dropped) ==
+   system    us  32.3%  sy  11.5%  idle  53.9%   busy  46.1% of 4 cores
+   daemon (reachy_mini, --no-media)   mean  40.5%  max  43.1%  (n=37)
+   rrrobot.main                       mean  62.0%  max  67.6%  (n=37)
+   rrrobot spawn (vision)             mean   3.7%  max   4.0%  (n=37)
+   coral sidecar                      mean  47.4%  max  48.8%  (n=37)
+   rrrobot spawn (audio)              mean  15.9%  max  19.6%  (n=37)
+   sum of the five                    mean 169.5%

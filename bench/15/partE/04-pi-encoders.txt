@@ -1,0 +1,110 @@
+=== video11 (expected h264 encoder) ===
+Driver Info:
+	Driver name      : bcm2835-codec
+	Card type        : bcm2835-codec-encode
+	Bus info         : platform:bcm2835-codec
+	Driver version   : 6.12.62
+	Capabilities     : 0x84204000
+		Video Memory-to-Memory Multiplanar
+		Streaming
+		Extended Pix Format
+		Device Capabilities
+	Device Caps      : 0x04204000
+		Video Memory-to-Memory Multiplanar
+		Streaming
+		Extended Pix Format
+--- out fmts ---
+ioctl: VIDIOC_ENUM_FMT
+	Type: Video Output Multiplanar
+
+	[0]: 'YU12' (Planar YUV 4:2:0)
+	[1]: 'YV12' (Planar YVU 4:2:0)
+	[2]: 'NV12' (Y/UV 4:2:0)
+	[3]: 'NV21' (Y/VU 4:2:0)
+	[4]: 'RGBP' (16-bit RGB 5-6-5)
+	[5]: 'RGB3' (24-bit RGB 8-8-8)
+	[6]: 'BGR3' (24-bit BGR 8-8-8)
+	[7]: 'AB24' (32-bit RGBA 8-8-8-8)
+	[8]: 'BGR4' (32-bit BGRA/X 8-8-8-8)
+	[9]: 'YUYV' (YUYV 4:2:2)
+	[10]: 'YVYU' (YVYU 4:2:2)
+	[11]: 'UYVY' (UYVY 4:2:2)
+	[12]: 'VYUY' (VYUY 4:2:2)
+	[13]: 'NC12' (Y/CbCr 4:2:0 (128b cols))
+--- cap fmts ---
+ioctl: VIDIOC_ENUM_FMT
+	Type: Video Capture Multiplanar
+
+	[0]: 'H264' (H.264, compressed)
+	[1]: 'MJPG' (Motion-JPEG, compressed)
+=== video31 ===
+Driver Info:
+	Driver name      : bcm2835-codec
+	Card type        : bcm2835-codec-encode_image
+	Bus info         : platform:bcm2835-codec
+	Driver version   : 6.12.62
+	Capabilities     : 0x84204000
+		Video Memory-to-Memory Multiplanar
+		Streaming
+		Extended Pix Format
+		Device Capabilities
+	Device Caps      : 0x04204000
+		Video Memory-to-Memory Multiplanar
+ioctl: VIDIOC_ENUM_FMT
+	Type: Video Output Multiplanar
+
+	[0]: 'RGBP' (16-bit RGB 5-6-5)
+	[1]: 'RGB3' (24-bit RGB 8-8-8)
+	[2]: 'BGR3' (24-bit BGR 8-8-8)
+	[3]: 'AB24' (32-bit RGBA 8-8-8-8)
+	[4]: 'BGR4' (32-bit BGRA/X 8-8-8-8)
+	[5]: 'YU12' (Planar YUV 4:2:0)
+	[6]: 'YUYV' (YUYV 4:2:2)
+	[7]: 'YVYU' (YVYU 4:2:2)
+	[8]: 'VYUY' (VYUY 4:2:2)
+	[9]: 'UYVY' (UYVY 4:2:2)
+ioctl: VIDIOC_ENUM_FMT
+	Type: Video Capture Multiplanar
+
+	[0]: 'JPEG' (JFIF JPEG, compressed)
+=== gst v4l2 encoders ===
+asfmux:  rtpasfpay: RTP ASF payloader
+closedcaption:  h264ccextractor: H.264 Closed Caption Extractor
+closedcaption:  h264ccinserter: H.264 Closed Caption Inserter
+codec2json:  h2642json: H2642json
+codectimestamper:  h264timestamper: H.264 timestamper
+dtls:  dtlssrtpdec: DTLS-SRTP Decoder
+dtls:  dtlssrtpdemux: DTLS SRTP Demultiplexer
+dtls:  dtlssrtpenc: DTLS-SRTP Encoder
+dtmf:  rtpdtmfdepay: RTP DTMF packet depayloader
+dtmf:  rtpdtmfsrc: RTP DTMF packet generator
+isomp4:  rtpxqtdepay: RTP packet depayloader
+openh264:  openh264dec: OpenH264 video decoder
+openh264:  openh264enc: OpenH264 video encoder
+rist:  ristrtpdeext: RIST RTP Extension remover
+rist:  ristrtpext: RIST RTP Extension adder
+rtp:  asteriskh263: RTP Asterisk H263 depayloader
+rtp:  rtpL16depay: RTP audio depayloader
+rtp:  rtpL16pay: RTP audio payloader
+rtp:  rtpL24depay: RTP audio depayloader
+rtp:  rtpL24pay: RTP audio payloader
+rtp:  rtpL8depay: RTP audio depayloader
+rtp:  rtpL8pay: RTP audio payloader
+rtp:  rtpac3depay: RTP AC3 depayloader
+rtp:  rtpac3pay: RTP AC3 audio payloader
+rtp:  rtpamrdepay: RTP AMR depayloader
+rtp:  rtpamrpay: RTP AMR payloader
+rtp:  rtpbvdepay: RTP BroadcomVoice depayloader
+rtp:  rtpbvpay: RTP BV Payloader
+rtp:  rtpceltdepay: RTP CELT depayloader
+rtp:  rtpceltpay: RTP CELT payloader
+rtp:  rtpdvdepay: RTP DV Depayloader
+rtp:  rtpdvpay: RTP DV Payloader
+rtp:  rtpg722depay: RTP audio depayloader
+rtp:  rtpg722pay: RTP audio payloader
+rtp:  rtpg723depay: RTP G.723 depayloader
+rtp:  rtpg723pay: RTP G.723 payloader
+rtp:  rtpg726depay: RTP G.726 depayloader
+rtp:  rtpg726pay: RTP G.726 payloader
+rtp:  rtpg729depay: RTP G.729 depayloader
+rtp:  rtpg729pay: RTP G.729 payloader

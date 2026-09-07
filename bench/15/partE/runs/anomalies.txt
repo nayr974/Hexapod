@@ -1,0 +1,31 @@
+== link-5fps: n=300 errors=1 rtt>200ms=2 schedule_late>100ms=26
+   ERR 141 28.2 s TimeoutError: timed out
+   SLOW 141 28.2 s 4009.0 ms None
+   SLOW 142 32.21 s 1042.6 ms 138869
+   LATE 142 32.21 s 3809.9 ms
+   LATE 143 33.25 s 4652.6 ms
+   LATE 144 33.27 s 4470.9 ms
+   LATE 145 33.29 s 4285.5 ms
+   LATE 146 33.3 s 4098.2 ms
+   LATE 147 33.32 s 3915.6 ms
+== link-10fps: n=600 errors=0 rtt>200ms=1 schedule_late>100ms=1
+   SLOW 386 38.6 s 235.5 ms 250106
+   LATE 387 38.84 s 135.7 ms
+== link-15fps: n=900 errors=0 rtt>200ms=0 schedule_late>100ms=0
+== wifi-10fps: n=600 errors=4 rtt>200ms=6 schedule_late>100ms=401
+   ERR 189 19.9 s TimeoutError: timed out
+   ERR 190 23.91 s URLError: <urlopen error timed out>
+   ERR 191 27.92 s URLError: <urlopen error timed out>
+   ERR 192 31.92 s URLError: <urlopen error timed out>
+   SLOW 18 1.8 s 2107.4 ms 230601
+   SLOW 188 18.8 s 1102.8 ms 237596
+   SLOW 189 19.9 s 4010.5 ms None
+   SLOW 190 23.91 s 4004.4 ms None
+   SLOW 191 27.92 s 4001.7 ms None
+   SLOW 192 31.92 s 4004.8 ms None
+   LATE 19 3.91 s 2007.6 ms
+   LATE 20 3.96 s 1962.9 ms
+   LATE 21 4.01 s 1913.1 ms
+   LATE 22 4.06 s 1864.7 ms
+   LATE 23 4.12 s 1815.3 ms
+   LATE 24 4.17 s 1767.1 ms

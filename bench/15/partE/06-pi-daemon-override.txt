@@ -1,0 +1,66 @@
+=== daemon override file ===
+total 56
+-rwxr-xr-x 1 root root  2092 Jul 10 17:34 daemon_launcher.sh
+-rw-r--r-- 1 root root 51120 Jul 11 05:03 daemon_main.py
+1052 /opt/reachy_overrides/daemon_main.py
+=== grep pipeline strings in override ===
+30:  1. The SDK pipeline assembles a ``tee`` with two consumers: an IPC
+32:     WebRTC sender branch (``v4l2h264enc`` → ``webrtcsink`` → Pollen
+34:     Pi's hardware H264 encoder (``/dev/video11``) maxes out at
+35:     1920x1920. ``v4l2h264enc`` fails caps negotiation, GStreamer
+36:     propagates the error across the ``tee``, the whole pipeline tears
+86:  ``_configure_autofocus`` — wraps ``_build_libcamera_source`` to
+124:    - class GstMediaServer
+125:      * _configure_video(cam_path, pipeline, webrtcsink)
+126:          Builds: libcamerasrc → tee → [_build_ipc_branch, ipc-only-no-pre-tee-caps,
+128:      * _build_ipc_branch(tee, pipeline, *, is_rpi=False)
+133:      * _build_rpi_encoder_branch(queue_webrtc, pipeline, webrtcsink)
+134:          Builds: queue_webrtc → v4l2h264enc → capsfilter (H264 level 3.1) → webrtcsink
+156:  2. ``GstMediaServer._build_rpi_encoder_branch`` still has the
+157:     signature ``(self, queue_webrtc, pipeline, webrtcsink)`` and is
+158:     called once per pipeline construction.
+160:  3. ``GstMediaServer._build_ipc_branch`` still has the signature
+161:     ``(self, tee, pipeline, *, is_rpi=False)`` and the tee parameter
+162:     is the live ``Gst.Element`` we can hang an extra branch off.
+164:  4. The Pi's H264 encoder is still capped at ~1920x1920. Run:
+165:       v4l2-ctl --device=/dev/video11 --list-formats-ext | head
+210:# (src/rrrobot/_camera_override.py). v4l2convert/bcm2835-codec scales both branches in hardware.
+215:# Hardware-JPEG snapshot branch for the /camera/latest.jpg endpoint.
+216:# The Pi has a dedicated still-JPEG encoder (/dev/video31,
+217:# bcm2835-codec-encode_image, exposed to GStreamer as
+218:# ``v4l2video31jpegenc``) that compresses in hardware. Fed the ISP's
+220:# JPEG on this socket lets rrrobot's debug API serve the endpoint from
+227:# so face recognition is unaffected. Client: src/rrrobot/jpeg_camera.py.
+228:JPEG_SOCKET_PATH = "/tmp/reachymini_camera_jpeg_socket"
+229:JPEG_WIDTH = 1920
+230:JPEG_HEIGHT = 1080
+231:JPEG_QUALITY = 65      # matches the old cv2.imencode quality (encoder default is 80)
+232:JPEG_FPS = 6           # endpoint is polled at ~4 Hz; 6 keeps it fresh with margin
+233:# Master switch for the hardware-JPEG branch. Off → the endpoint stays on
+237:# CURRENTLY OFF: adding this branch's v4l2convert + v4l2video31jpegenc to
+238:# the daemon's live pipeline wedged the WHOLE shared pipeline (lores +
+239:# full-res + jpeg all stopped delivering — sockets bound, zero frames,
+242:# isolated software-jpegenc tests did not reproduce). Leave FALSE until the
+243:# branch is validated against the live pipeline in isolation.
+244:ENABLE_JPEG_BRANCH = False
+255:# (Was briefly lowered to 4 for the hardware-JPEG experiment; restored to
+256:# 8 with that branch disabled — see ENABLE_JPEG_BRANCH above.)
+360:    """Replace ``GstMediaServer._build_rpi_encoder_branch`` so the WebRTC
+362:    ``v4l2h264enc → capsfilter → webrtcsink``.
+364:    Hardware constraint: the Pi's ``v4l2h264enc`` (``/dev/video11``)
+365:    maxes out at 1920x1920 (``v4l2-ctl --device=/dev/video11
+368:    input, GStreamer surfaces ``gst-stream-error-quark ... reason
+370:    GStreamer's standard error propagation tears down the entire
+371:    ``tee`` parent pipeline. The IPC branch is collateral damage.
+383:        gi.require_version("Gst", "1.0")
+384:        from gi.repository import Gst  # type: ignore[import-not-found]
+391:        self, queue_webrtc, pipeline, webrtcsink,  # noqa: ANN001, ARG001
+394:        # never actually delivers. ``async=False`` so the pipeline's
+396:        fakesink = Gst.ElementFactory.make("fakesink", "webrtc_video_disabled")
+402:        pipeline.add(fakesink)
+405:    # Class is named ``GstMediaServer``. The module docstring in the
+408:    target_cls = getattr(media_server, "GstMediaServer", None) or getattr(
+413:            "Neither GstMediaServer nor MediaServer found in "
+419:        "Disabled WebRTC video encoder branch — v4l2h264enc replaced with "
+430:def _throttle_main_ipc_branch(pipeline, src_fps) -> None:  # noqa: ANN001
+446:    appsink pins ``framerate=<cam fps>/1`` (camera_gstreamer.py) and

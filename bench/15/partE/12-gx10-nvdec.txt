@@ -1,0 +1,45 @@
+=== GX10 2026-09-07T03:07:28Z ===
+--- nvidia-smi ---
+name, driver_version
+NVIDIA GB10, 580.173.02
+--- nvidia-smi decoder support ---
+        Encoder                                        : 0 %
+        Decoder                                        : 0 %
+    Encoder Stats
+--- gst on GX10 ---
+/usr/bin/gst-inspect-1.0
+/usr/bin/gst-launch-1.0
+nvv4l2decoder    absent
+nvh264dec        absent
+nvdec            absent
+vaapih264dec     absent
+avdec_h264       absent
+rtph264depay     PRESENT
+udpsrc           PRESENT
+--- ffmpeg hwaccels ---
+/bin/bash: line 14: ffmpeg: command not found
+--- ffmpeg cuvid/nvdec decoders ---
+--- libnvcuvid ---
+lrwxrwxrwx 1 root root       15 Jun 29 05:30 /usr/lib/aarch64-linux-gnu/libnvcuvid.so -> libnvcuvid.so.1
+lrwxrwxrwx 1 root root       24 Jun 29 05:30 /usr/lib/aarch64-linux-gnu/libnvcuvid.so.1 -> libnvcuvid.so.580.173.02
+-rw-r--r-- 1 root root 20652024 Jun 29 05:30 /usr/lib/aarch64-linux-gnu/libnvcuvid.so.580.173.02
+lrwxrwxrwx 1 root root       21 Jun 29 05:30 /usr/lib/aarch64-linux-gnu/libnvidia-encode.so -> libnvidia-encode.so.1
+lrwxrwxrwx 1 root root       30 Jun 29 05:30 /usr/lib/aarch64-linux-gnu/libnvidia-encode.so.1 -> libnvidia-encode.so.580.173.02
+-rw-r--r-- 1 root root   260280 Jun 29 05:30 /usr/lib/aarch64-linux-gnu/libnvidia-encode.so.580.173.02
+=== PyNvVideoCodec availability on aarch64 (uv resolve only, no install into system) ===
+error: unrecognized subcommand 'download'
+
+Usage: uv pip [OPTIONS] <COMMAND>
+
+For more information, try '--help'.
+=== gst nvidia plugin packages present on the box? ===
+libgstaudioconvert.so
+libgstvideoconvertscale.so
+=== python3 -c import PyNvVideoCodec (system) ===
+ModuleNotFoundError: No module named 'PyNvVideoCodec'
+=== PyNvVideoCodec resolve for aarch64 (uv, isolated venv) ===
+Downloading pynvvideocodec (25.1MiB)
+ Downloaded pynvvideocodec
+Installed 1 package in 3ms
+PyNvVideoCodec 2.2.2
+['CreateDecoder', 'CreateEncoder', 'CreateSimpleDecoder', 'CreateThreadedDecoder', 'DecodedFrame', 'DisplayDecodeLatencyType', 'GetDecoderCaps', 'GetEncoderCaps', 'PyNvDecoder', 'PyNvEncoder', 'SimpleDecoder', 'ThreadedDecoder']

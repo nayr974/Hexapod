@@ -1,0 +1,44 @@
+{
+  "label": "link-5fps",
+  "url": "http://192.168.88.2:8765/camera/latest.jpg",
+  "started_utc": "2026-09-07T03:00:31Z",
+  "ended_utc": "2026-09-07T03:01:30Z",
+  "requested_fps": 5.0,
+  "seconds": 60.0,
+  "slots": 300,
+  "ok": 299,
+  "errors": 1,
+  "wall_s": 59.825,
+  "achieved_fps": 4.998,
+  "unique_etags": 239,
+  "unique_fps": 3.995,
+  "consecutive_repeats": 60,
+  "rtt_ms": {
+    "p50": 20.06,
+    "p95": 31.86,
+    "min": 12.18,
+    "max": 1042.6,
+    "mean": 24.16
+  },
+  "ttfb_ms": {
+    "p50": 6.92,
+    "p95": 16.04
+  },
+  "bytes": {
+    "p50": 230485,
+    "min": 138869,
+    "max": 255728,
+    "mean": 220636
+  },
+  "decode_ms": {
+    "p50": 4.32,
+    "p95": 5.4,
+    "mean": 4.42
+  },
+  "downscale_total_ms": {
+    "p50": 15.97,
+    "p95": 17.7
+  },
+  "schedule_late_ms_p95": 2066.32,
+  "mbps_on_the_wire": 8.82
+}

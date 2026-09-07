@@ -1,0 +1,496 @@
+== link-10fps-repeat180 == 2026-09-07T03:16:28Z host=192.168.88.2 fps=10 secs=180
+top ssh pid 1955349
+top - 04:16:30 up 2 days, 22:42,  1 user,  load average: 3.85, 3.74, 3.52
+Tasks:   5 total,   2 running,   3 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 36.6 us, 14.6 sy,  0.0 ni, 46.3 id,  0.0 wa,  0.0 hi,  2.4 si,  0.0 st 
+MiB Mem :   3796.7 total,   1701.6 free,    949.4 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2847.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197384  83560 R  63.6   5.1  45:57.26 python
+ 357020 pollen    10 -10  466952  58100  31040 R  45.5   1.5  37:53.37 python
+ 356899 pollen    20   0 1694652 234228  64324 S  36.4   6.0  31:23.39 python
+ 357025 pollen   -51   0 1202160 218748  86820 S   9.1   5.6  12:28.67 python
+ 357011 pollen    20   0  704316 131532  50516 S   0.0   3.4   2:58.02 python
+
+top - 04:16:35 up 2 days, 22:42,  1 user,  load average: 3.62, 3.70, 3.51
+Tasks:   5 total,   1 running,   4 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 32.7 us, 11.1 sy,  0.0 ni, 54.5 id,  0.0 wa,  0.0 hi,  1.6 si,  0.0 st 
+MiB Mem :   3796.7 total,   1706.8 free,    944.1 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2852.5 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197384  83560 S  62.2   5.1  46:00.37 python
+ 357020 pollen    10 -10  466952  58100  31040 S  47.4   1.5  37:55.74 python
+ 356899 pollen    20   0 1694652 234236  64324 R  39.6   6.0  31:25.37 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  15.0   5.6  12:29.42 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   2:58.20 python
+
+top - 04:16:40 up 2 days, 22:42,  1 user,  load average: 3.49, 3.67, 3.50
+Tasks:   5 total,   1 running,   4 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 32.6 us, 10.8 sy,  0.0 ni, 54.6 id,  0.0 wa,  0.0 hi,  2.0 si,  0.0 st 
+MiB Mem :   3796.7 total,   1698.4 free,    952.6 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2844.1 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197384  83560 S  60.7   5.1  46:03.41 python
+ 357020 pollen    10 -10  465716  56992  31040 S  47.3   1.5  37:58.11 python
+ 356899 pollen    20   0 1694652 234240  64324 R  39.1   6.0  31:27.33 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  14.6   5.6  12:30.15 python
+ 357011 pollen    20   0  704316 131532  50516 S   4.0   3.4   2:58.40 python
+
+top - 04:16:45 up 2 days, 22:42,  1 user,  load average: 3.37, 3.64, 3.49
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 31.4 us, 11.8 sy,  0.0 ni, 54.4 id,  0.0 wa,  0.0 hi,  2.4 si,  0.0 st 
+MiB Mem :   3796.7 total,   1702.5 free,    948.5 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2848.2 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166504 197388  83560 S  60.9   5.1  46:06.46 python
+ 357020 pollen    10 -10  466052  57328  31040 S  47.9   1.5  38:00.51 python
+ 356899 pollen    20   0 1694652 234244  64324 S  39.5   6.0  31:29.31 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  15.0   5.6  12:30.90 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.8   3.4   2:58.59 python
+
+top - 04:16:50 up 2 days, 22:43,  1 user,  load average: 3.18, 3.60, 3.48
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 32.9 us, 11.8 sy,  0.0 ni, 53.3 id,  0.0 wa,  0.0 hi,  2.1 si,  0.0 st 
+MiB Mem :   3796.7 total,   1700.9 free,    950.0 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2846.6 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3168024 197388  83560 S  63.4   5.1  46:09.63 python
+ 357020 pollen    10 -10  467084  58232  31040 S  48.2   1.5  38:02.92 python
+ 356899 pollen    20   0 1694652 234252  64324 S  39.8   6.0  31:31.30 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  14.2   5.6  12:31.61 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   2:58.77 python
+
+top - 04:16:55 up 2 days, 22:43,  1 user,  load average: 3.01, 3.55, 3.47
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 31.2 us, 11.4 sy,  0.0 ni, 55.6 id,  0.0 wa,  0.0 hi,  1.8 si,  0.0 st 
+MiB Mem :   3796.7 total,   1703.5 free,    947.5 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2849.2 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197384  83560 S  59.5   5.1  46:12.61 python
+ 357020 pollen    10 -10  467252  58400  31040 S  48.3   1.5  38:05.34 python
+ 356899 pollen    20   0 1694652 234256  64324 S  38.7   6.0  31:33.24 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  15.0   5.6  12:32.36 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.4   3.4   2:58.94 python
+
+top - 04:17:00 up 2 days, 22:43,  1 user,  load average: 2.77, 3.50, 3.45
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 31.6 us, 11.4 sy,  0.0 ni, 54.9 id,  0.0 wa,  0.0 hi,  2.0 si,  0.0 st 
+MiB Mem :   3796.7 total,   1702.2 free,    948.7 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2847.9 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197388  83560 S  61.5   5.1  46:15.69 python
+ 357020 pollen    10 -10  467252  58400  31040 S  47.1   1.5  38:07.70 python
+ 356899 pollen    20   0 1694652 234264  64324 S  39.5   6.0  31:35.22 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  15.0   5.6  12:33.11 python
+ 357011 pollen    20   0  704316 131532  50516 S   4.0   3.4   2:59.14 python
+
+top - 04:17:05 up 2 days, 22:43,  1 user,  load average: 2.54, 3.44, 3.43
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 31.5 us, 11.7 sy,  0.0 ni, 54.8 id,  0.0 wa,  0.0 hi,  2.0 si,  0.0 st 
+MiB Mem :   3796.7 total,   1698.4 free,    952.6 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2844.1 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197388  83560 S  61.4   5.1  46:18.76 python
+ 357020 pollen    10 -10  467084  58232  31040 S  47.6   1.5  38:10.08 python
+ 356899 pollen    20   0 1694652 234272  64324 S  39.4   6.0  31:37.19 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  15.2   5.6  12:33.87 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.4   3.4   2:59.31 python
+
+top - 04:17:10 up 2 days, 22:43,  1 user,  load average: 2.58, 3.43, 3.43
+Tasks:   5 total,   1 running,   4 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 32.1 us, 11.7 sy,  0.0 ni, 54.1 id,  0.0 wa,  0.0 hi,  2.0 si,  0.0 st 
+MiB Mem :   3796.7 total,   1705.1 free,    945.9 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2850.8 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197388  83560 S  61.7   5.1  46:21.85 python
+ 357020 pollen    10 -10  467084  58232  31040 R  47.5   1.5  38:12.46 python
+ 356899 pollen    20   0 1694652 234276  64324 S  41.5   6.0  31:39.27 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  15.4   5.6  12:34.64 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.8   3.4   2:59.50 python
+
+top - 04:17:15 up 2 days, 22:43,  1 user,  load average: 2.78, 3.46, 3.44
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 30.2 us, 11.1 sy,  0.0 ni, 52.9 id,  0.0 wa,  0.0 hi,  5.8 si,  0.0 st 
+MiB Mem :   3796.7 total,   1704.8 free,    946.2 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2850.5 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166676 197392  83560 S  62.0   5.1  46:24.95 python
+ 357020 pollen    10 -10  467252  58400  31040 S  48.8   1.5  38:14.90 python
+ 356899 pollen    20   0 1694652 234280  64324 S  40.0   6.0  31:41.27 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  16.0   5.6  12:35.44 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   2:59.68 python
+
+top - 04:17:20 up 2 days, 22:43,  1 user,  load average: 2.79, 3.45, 3.43
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 32.8 us, 11.5 sy,  0.0 ni, 52.8 id,  0.0 wa,  0.0 hi,  2.9 si,  0.0 st 
+MiB Mem :   3796.7 total,   1706.3 free,    944.6 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2852.0 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197388  83560 S  61.9   5.1  46:28.05 python
+ 357020 pollen    10 -10  467252  58400  31040 S  48.5   1.5  38:17.33 python
+ 356899 pollen    20   0 1694652 234284  64324 S  41.3   6.0  31:43.34 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  15.4   5.6  12:36.21 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   2:59.86 python
+
+top - 04:17:25 up 2 days, 22:43,  1 user,  load average: 3.13, 3.51, 3.45
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 33.7 us, 11.1 sy,  0.0 ni, 53.3 id,  0.0 wa,  0.0 hi,  1.9 si,  0.0 st 
+MiB Mem :   3796.7 total,   1703.7 free,    947.2 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2849.5 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197388  83560 S  62.0   5.1  46:31.15 python
+ 357020 pollen    10 -10  467252  58400  31040 S  47.4   1.5  38:19.70 python
+ 356899 pollen    20   0 1694652 234292  64324 S  40.4   6.0  31:45.36 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  17.6   5.6  12:37.09 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.8   3.4   3:00.05 python
+
+top - 04:17:30 up 2 days, 22:43,  1 user,  load average: 2.96, 3.47, 3.44
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 33.0 us, 12.0 sy,  0.0 ni, 53.2 id,  0.0 wa,  0.0 hi,  1.9 si,  0.0 st 
+MiB Mem :   3796.7 total,   1697.9 free,    953.1 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2843.6 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197388  83560 S  62.9   5.1  46:34.30 python
+ 357020 pollen    10 -10  467252  58400  31040 S  48.5   1.5  38:22.13 python
+ 356899 pollen    20   0 1694652 234296  64324 S  41.9   6.0  31:47.46 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  16.2   5.6  12:37.90 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   3:00.23 python
+
+top - 04:17:35 up 2 days, 22:43,  1 user,  load average: 3.12, 3.49, 3.45
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 33.3 us, 10.1 sy,  0.0 ni, 54.7 id,  0.0 wa,  0.0 hi,  1.8 si,  0.0 st 
+MiB Mem :   3796.7 total,   1705.5 free,    945.4 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2851.2 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197388  83560 S  61.6   5.1  46:37.38 python
+ 357020 pollen    10 -10  467252  58404  31040 S  46.8   1.5  38:24.47 python
+ 356899 pollen    20   0 1694652 234300  64324 S  41.0   6.0  31:49.51 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  17.4   5.6  12:38.77 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   3:00.41 python
+
+top - 04:17:40 up 2 days, 22:43,  1 user,  load average: 2.87, 3.43, 3.43
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 31.4 us, 11.2 sy,  0.0 ni, 55.7 id,  0.0 wa,  0.0 hi,  1.7 si,  0.0 st 
+MiB Mem :   3796.7 total,   1708.5 free,    942.4 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2854.2 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197388  83560 S  58.3   5.1  46:40.30 python
+ 357020 pollen    10 -10  467252  58404  31040 S  45.9   1.5  38:26.77 python
+ 356899 pollen    20   0 1694652 234308  64324 S  39.1   6.0  31:51.47 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  15.4   5.6  12:39.54 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.8   3.4   3:00.60 python
+
+top - 04:17:45 up 2 days, 22:43,  1 user,  load average: 2.96, 3.44, 3.43
+Tasks:   5 total,   3 running,   2 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 31.4 us, 11.7 sy,  0.0 ni, 55.4 id,  0.0 wa,  0.0 hi,  1.5 si,  0.0 st 
+MiB Mem :   3796.7 total,   1708.6 free,    942.3 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2854.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3168008 197388  83560 R  61.4   5.1  46:43.37 python
+ 357020 pollen    10 -10  467252  58404  31040 R  46.0   1.5  38:29.07 python
+ 356899 pollen    20   0 1694652 234316  64324 R  38.8   6.0  31:53.41 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  15.2   5.6  12:40.30 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.8   3.4   3:00.79 python
+
+top - 04:17:50 up 2 days, 22:44,  1 user,  load average: 2.81, 3.40, 3.42
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 32.2 us, 11.4 sy,  0.0 ni, 54.4 id,  0.0 wa,  0.0 hi,  2.0 si,  0.0 st 
+MiB Mem :   3796.7 total,   1703.9 free,    947.0 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2849.6 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197388  83560 S  63.0   5.1  46:46.52 python
+ 357020 pollen    10 -10  467256  58404  31040 S  47.2   1.5  38:31.43 python
+ 356899 pollen    20   0 1694652 234320  64324 S  39.8   6.0  31:55.40 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  15.6   5.6  12:41.08 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   3:00.97 python
+
+top - 04:17:55 up 2 days, 22:44,  1 user,  load average: 2.98, 3.43, 3.43
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 33.7 us, 11.9 sy,  0.0 ni, 52.4 id,  0.0 wa,  0.0 hi,  2.1 si,  0.0 st 
+MiB Mem :   3796.7 total,   1699.3 free,    951.6 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2845.0 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197388  83560 S  65.5   5.1  46:49.80 python
+ 357020 pollen    10 -10  467252  58400  31040 S  47.5   1.5  38:33.81 python
+ 356899 pollen    20   0 1694652 234328  64324 S  41.7   6.0  31:57.49 python
+ 357025 pollen   -51   0 1202160 218748  86820 S  17.2   5.6  12:41.94 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.4   3.4   3:01.14 python
+
+top - 04:18:00 up 2 days, 22:44,  1 user,  load average: 3.22, 3.47, 3.44
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 32.2 us, 12.5 sy,  0.0 ni, 53.5 id,  0.0 wa,  0.0 hi,  1.8 si,  0.0 st 
+MiB Mem :   3796.7 total,   1703.8 free,    947.2 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2849.5 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197388  83560 S  62.4   5.1  46:52.92 python
+ 357020 pollen    10 -10  467252  58400  31040 S  47.6   1.5  38:36.19 python
+ 356899 pollen    20   0 1694652 234332  64324 S  41.0   6.0  31:59.54 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  15.4   5.6  12:42.71 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.8   3.4   3:01.33 python
+
+top - 04:18:05 up 2 days, 22:44,  1 user,  load average: 2.97, 3.41, 3.42
+Tasks:   5 total,   1 running,   4 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 34.6 us, 12.0 sy,  0.0 ni, 51.7 id,  0.0 wa,  0.0 hi,  1.7 si,  0.0 st 
+MiB Mem :   3796.7 total,   1702.5 free,    948.5 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2848.2 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197388  83560 S  65.7   5.1  46:56.21 python
+ 357020 pollen    10 -10  467252  58400  31040 S  47.3   1.5  38:38.56 python
+ 356899 pollen    20   0 1694652 234340  64324 R  43.1   6.0  32:01.70 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  18.4   5.6  12:43.63 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.8   3.4   3:01.52 python
+
+top - 04:18:10 up 2 days, 22:44,  1 user,  load average: 3.13, 3.44, 3.43
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 33.7 us, 11.2 sy,  0.0 ni, 52.9 id,  0.0 wa,  0.0 hi,  2.3 si,  0.0 st 
+MiB Mem :   3796.7 total,   1701.2 free,    949.7 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2846.9 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197388  83560 S  64.2   5.1  46:59.42 python
+ 357020 pollen    10 -10  467252  58404  31040 S  46.0   1.5  38:40.86 python
+ 356899 pollen    20   0 1694652 234344  64324 S  42.2   6.0  32:03.81 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  17.6   5.6  12:44.51 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.8   3.4   3:01.71 python
+
+top - 04:18:15 up 2 days, 22:44,  1 user,  load average: 3.52, 3.52, 3.46
+Tasks:   5 total,   1 running,   4 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 31.0 us, 10.8 sy,  0.0 ni, 53.4 id,  0.0 wa,  0.0 hi,  4.8 si,  0.0 st 
+MiB Mem :   3796.7 total,   1704.2 free,    946.8 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2849.9 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3168008 197388  83560 S  61.0   5.1  47:02.47 python
+ 357020 pollen    10 -10  466952  58100  31040 S  46.2   1.5  38:43.17 python
+ 356899 pollen    20   0 1694652 234348  64324 S  41.6   6.0  32:05.89 python
+ 357025 pollen   -51   0 1202160 218752  86820 R  15.0   5.6  12:45.26 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   3:01.89 python
+
+top - 04:18:20 up 2 days, 22:44,  1 user,  load average: 3.32, 3.47, 3.44
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 31.7 us, 11.6 sy,  0.0 ni, 53.5 id,  0.0 wa,  0.0 hi,  3.2 si,  0.0 st 
+MiB Mem :   3796.7 total,   1704.7 free,    946.3 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2850.4 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197392  83560 S  60.7   5.1  47:05.51 python
+ 357020 pollen    10 -10  467252  58400  31040 S  48.3   1.5  38:45.59 python
+ 356899 pollen    20   0 1694652 234356  64324 S  42.1   6.0  32:08.00 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  15.2   5.6  12:46.02 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   3:02.07 python
+
+top - 04:18:25 up 2 days, 22:44,  1 user,  load average: 3.45, 3.50, 3.45
+Tasks:   5 total,   1 running,   4 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 32.6 us, 11.7 sy,  0.0 ni, 53.5 id,  0.0 wa,  0.0 hi,  2.2 si,  0.0 st 
+MiB Mem :   3796.7 total,   1703.5 free,    947.5 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2849.2 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197392  83560 S  61.8   5.1  47:08.60 python
+ 357020 pollen    10 -10  467084  58232  31040 R  48.2   1.5  38:48.00 python
+ 356899 pollen    20   0 1694652 234360  64324 S  42.0   6.0  32:10.10 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  14.6   5.6  12:46.75 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   3:02.25 python
+
+top - 04:18:30 up 2 days, 22:44,  1 user,  load average: 3.66, 3.54, 3.47
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 32.2 us, 11.7 sy,  0.0 ni, 54.2 id,  0.0 wa,  0.0 hi,  1.9 si,  0.0 st 
+MiB Mem :   3796.7 total,   1704.2 free,    946.8 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2849.9 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166504 197396  83560 S  59.8   5.1  47:11.59 python
+ 357020 pollen    10 -10  467084  58232  31040 S  47.2   1.5  38:50.36 python
+ 356899 pollen    20   0 1694652 234368  64324 S  42.4   6.0  32:12.22 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  15.4   5.6  12:47.52 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.8   3.4   3:02.44 python
+
+top - 04:18:35 up 2 days, 22:44,  1 user,  load average: 3.60, 3.53, 3.46
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 32.6 us, 11.5 sy,  0.0 ni, 53.8 id,  0.0 wa,  0.0 hi,  2.1 si,  0.0 st 
+MiB Mem :   3796.7 total,   1703.5 free,    947.5 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2849.2 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166504 197396  83560 S  61.5   5.1  47:14.67 python
+ 357020 pollen    10 -10  467084  58232  31040 S  47.7   1.5  38:52.75 python
+ 356899 pollen    20   0 1694652 234372  64324 S  41.5   6.0  32:14.30 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  15.0   5.6  12:48.27 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.4   3.4   3:02.61 python
+
+top - 04:18:40 up 2 days, 22:44,  1 user,  load average: 3.72, 3.56, 3.47
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 32.4 us, 11.4 sy,  0.0 ni, 53.7 id,  0.0 wa,  0.0 hi,  2.5 si,  0.0 st 
+MiB Mem :   3796.7 total,   1697.7 free,    953.2 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2843.4 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166504 197396  83560 S  60.4   5.1  47:17.69 python
+ 357020 pollen    10 -10  467252  58400  31040 S  47.8   1.5  38:55.14 python
+ 356899 pollen    20   0 1694652 234380  64324 S  42.2   6.0  32:16.41 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  15.8   5.6  12:49.06 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.8   3.4   3:02.80 python
+
+top - 04:18:45 up 2 days, 22:44,  1 user,  load average: 3.74, 3.56, 3.48
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 34.1 us, 12.2 sy,  0.0 ni, 51.5 id,  0.0 wa,  0.0 hi,  2.2 si,  0.0 st 
+MiB Mem :   3796.7 total,   1699.3 free,    951.6 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2845.0 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3168024 197396  83560 S  67.6   5.1  47:21.07 python
+ 357020 pollen    10 -10  466952  58100  31040 S  47.2   1.5  38:57.50 python
+ 356899 pollen    20   0 1694652 234384  64324 S  41.4   6.0  32:18.48 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  16.8   5.6  12:49.90 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.8   3.4   3:02.99 python
+
+top - 04:18:50 up 2 days, 22:45,  1 user,  load average: 3.68, 3.55, 3.47
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 33.0 us, 11.7 sy,  0.0 ni, 52.9 id,  0.0 wa,  0.0 hi,  2.4 si,  0.0 st 
+MiB Mem :   3796.7 total,   1701.3 free,    949.7 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2847.0 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3168024 197396  83560 S  63.5   5.1  47:24.25 python
+ 357020 pollen    10 -10  466952  58100  31040 S  46.5   1.5  38:59.83 python
+ 356899 pollen    20   0 1694652 234388  64324 S  41.7   6.0  32:20.57 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  16.0   5.6  12:50.70 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   3:03.17 python
+
+top - 04:18:55 up 2 days, 22:45,  1 user,  load average: 3.46, 3.51, 3.46
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 31.4 us, 12.2 sy,  0.0 ni, 54.3 id,  0.0 wa,  0.0 hi,  2.0 si,  0.0 st 
+MiB Mem :   3796.7 total,   1700.9 free,    950.0 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2846.6 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197392  83560 S  63.2   5.1  47:27.41 python
+ 357020 pollen    10 -10  466952  58100  31040 S  47.0   1.5  39:02.18 python
+ 356899 pollen    20   0 1694652 234392  64324 S  39.6   6.0  32:22.55 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  16.0   5.6  12:51.50 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   3:03.35 python
+
+top - 04:19:00 up 2 days, 22:45,  1 user,  load average: 3.43, 3.50, 3.46
+Tasks:   5 total,   1 running,   4 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 33.1 us, 12.0 sy,  0.0 ni, 53.1 id,  0.0 wa,  0.0 hi,  1.8 si,  0.0 st 
+MiB Mem :   3796.7 total,   1703.6 free,    947.4 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2849.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166520 197404  83560 S  62.7   5.1  47:30.55 python
+ 357020 pollen    10 -10  467084  58232  31040 S  47.7   1.5  39:04.57 python
+ 356899 pollen    20   0 1694652 234400  64324 S  40.5   6.0  32:24.58 python
+ 357025 pollen   -51   0 1202160 218752  86820 R  18.6   5.6  12:52.43 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   3:03.53 python
+
+top - 04:19:05 up 2 days, 22:45,  1 user,  load average: 3.79, 3.58, 3.48
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 33.9 us, 11.6 sy,  0.0 ni, 52.5 id,  0.0 wa,  0.0 hi,  2.0 si,  0.0 st 
+MiB Mem :   3796.7 total,   1699.3 free,    951.6 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2845.0 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197400  83560 S  64.4   5.1  47:33.77 python
+ 357020 pollen    10 -10  467256  58404  31040 S  46.6   1.5  39:06.90 python
+ 356899 pollen    20   0 1694652 234404  64324 S  40.8   6.0  32:26.62 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  19.6   5.6  12:53.41 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   3:03.71 python
+
+top - 04:19:10 up 2 days, 22:45,  1 user,  load average: 3.81, 3.59, 3.48
+Tasks:   5 total,   2 running,   3 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 32.3 us, 11.8 sy,  0.0 ni, 53.9 id,  0.0 wa,  0.0 hi,  2.0 si,  0.0 st 
+MiB Mem :   3796.7 total,   1704.7 free,    946.3 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2850.4 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3168008 197404  83560 R  60.9   5.1  47:36.82 python
+ 357020 pollen    10 -10  466952  58100  31040 R  46.9   1.5  39:09.25 python
+ 356899 pollen    20   0 1694652 234412  64324 S  39.3   6.0  32:28.59 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  19.2   5.6  12:54.37 python
+ 357011 pollen    20   0  704316 131532  50516 S   4.0   3.4   3:03.91 python
+
+top - 04:19:15 up 2 days, 22:45,  1 user,  load average: 3.91, 3.61, 3.49
+Tasks:   5 total,   1 running,   4 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 30.0 us, 10.9 sy,  0.0 ni, 53.7 id,  0.0 wa,  0.0 hi,  5.4 si,  0.0 st 
+MiB Mem :   3796.7 total,   1702.1 free,    948.8 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2847.8 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197404  83560 S  62.3   5.1  47:39.94 python
+ 357020 pollen    10 -10  466952  58100  31040 R  46.5   1.5  39:11.58 python
+ 356899 pollen    20   0 1694652 234416  64324 S  40.5   6.0  32:30.62 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  14.6   5.6  12:55.10 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   3:04.09 python
+
+top - 04:19:20 up 2 days, 22:45,  1 user,  load average: 3.67, 3.57, 3.48
+Tasks:   5 total,   1 running,   4 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 30.7 us, 11.4 sy,  0.0 ni, 54.0 id,  0.0 wa,  0.0 hi,  4.0 si,  0.0 st 
+MiB Mem :   3796.7 total,   1703.6 free,    947.3 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2849.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3168008 197404  83560 R  63.0   5.1  47:43.09 python
+ 357020 pollen    10 -10  466952  58100  31040 S  47.0   1.5  39:13.93 python
+ 356899 pollen    20   0 1694652 234420  64324 S  39.8   6.0  32:32.61 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  14.8   5.6  12:55.84 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.8   3.4   3:04.28 python
+
+top - 04:19:25 up 2 days, 22:45,  1 user,  load average: 3.54, 3.54, 3.47
+Tasks:   5 total,   1 running,   4 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 32.3 us, 11.8 sy,  0.0 ni, 53.7 id,  0.0 wa,  0.0 hi,  2.2 si,  0.0 st 
+MiB Mem :   3796.7 total,   1703.7 free,    947.3 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2849.4 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166504 197408  83560 R  63.3   5.1  47:46.26 python
+ 357020 pollen    10 -10  466052  57328  31040 S  47.5   1.5  39:16.31 python
+ 356899 pollen    20   0 1694652 234424  64324 S  40.1   6.0  32:34.62 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  15.2   5.6  12:56.60 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   3:04.46 python
+
+top - 04:19:30 up 2 days, 22:45,  1 user,  load average: 3.49, 3.53, 3.47
+Tasks:   5 total,   2 running,   3 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 31.4 us, 11.4 sy,  0.0 ni, 55.6 id,  0.0 wa,  0.0 hi,  1.5 si,  0.0 st 
+MiB Mem :   3796.7 total,   1704.2 free,    946.7 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2849.9 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3168008 197404  83560 S  59.9   5.1  47:49.26 python
+ 357020 pollen    10 -10  467252  58400  31040 S  47.5   1.5  39:18.69 python
+ 356899 pollen    20   0 1694652 234432  64324 R  38.7   6.0  32:36.56 python
+ 357025 pollen   -51   0 1202160 218752  86820 R  14.8   5.6  12:57.34 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.8   3.4   3:04.65 python
+
+top - 04:19:35 up 2 days, 22:45,  1 user,  load average: 3.37, 3.50, 3.46
+Tasks:   5 total,   0 running,   5 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 31.5 us, 11.3 sy,  0.0 ni, 56.3 id,  0.0 wa,  0.0 hi,  0.9 si,  0.0 st 
+MiB Mem :   3796.7 total,   1704.4 free,    946.6 used,   1305.1 buff/cache     
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   2850.1 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 356974 pollen    20   0 3166488 197404  83560 S  56.6   5.1  47:52.09 python
+ 357020 pollen    10 -10  466952  58100  31040 S  48.6   1.5  39:21.12 python
+ 356899 pollen    20   0 1694652 234436  64324 S  38.2   6.0  32:38.47 python
+ 357025 pollen   -51   0 1202160 218752  86820 S  14.6   5.6  12:58.07 python
+ 357011 pollen    20   0  704316 131532  50516 S   3.6   3.4   3:04.83 python
+== end link-10fps-repeat180 2026-09-07T03:19:35Z puller rc=0 ==
