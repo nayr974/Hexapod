@@ -243,6 +243,11 @@ class VoiceSession:
         self._pcm_bytes = 0  #: bytes of PCM actually handed to `send_bytes`
         self._turn_text = ""  #: the transcript this turn submitted
         self._turn_run_id: str | None = None  #: kept because `_run_id` is cleared
+        #: The run whose audio this socket opened, kept past `_finish_turn`
+        #: (which clears `_turn_run_id`) so that a cancel arriving after the
+        #: row is written still names the reply it ended. Task 21 Part B,
+        #: ruling 1: `aclose` closes the record and THEN cancels.
+        self._audio_run_id: str | None = None
         self._run_done = False  #: the run's terminal frame has been handled
         #: Contract 3.1 moved: the STT session is opened by the first binary
         #: frame, so its failure has to reach the socket from `on_binary`.
@@ -417,7 +422,47 @@ class VoiceSession:
         speaker = self._observer.speaker
         if speaker is not None and speaker is not self:
             return
-        self._observer.note_audio(open_, why)
+        self._observer.note_audio(
+            open_, why, run_id=self._speech_run_id(), spoken_ms=self._audio_ms()
+        )
+
+    def _speech_run_id(self) -> str | None:
+        """The run this socket's audio belongs to (task 21 Part B, ruling 1).
+
+        The same binding task 19's `tts_trace` row uses and for the same
+        reason, written out in `on_run_text`: the observer's `run_id` is the
+        *session's current* run, and the Pi opens one socket per reply, so
+        reply *n*'s socket is still draining when run *n+1* is acked. Keying a
+        mark on the observer put three of twelve replies' outcomes on the wrong
+        turn (`docs/results/21-live-verification-of-slice-3.md` B.1).
+
+        `_turn_run_id` first: it is this socket's reply, and it is set at the
+        ack, so an interrupt before any audio names the run being interrupted.
+        Then `_audio_run_id`, which survives `_finish_turn` clearing the first,
+        so `aclose`'s cancel names the reply that just ended rather than
+        whatever the session is saying now. The observer's own run is the last
+        resort -- a socket that attached after the run's terminal and speaks
+        its tail has neither of the other two.
+        """
+        if self._turn_run_id:
+            return self._turn_run_id
+        if self._audio_run_id:
+            return self._audio_run_id
+        return self._observer.run_id if self._observer is not None else None
+
+    def _audio_ms(self) -> int:
+        """The PCM this socket has sent, as milliseconds of audio (ruling 4).
+
+        `spoken_ms` is audio, not wall clock: "the PCM seconds sent to the Pi
+        before `audio.end` or the cancel, at the sample rate, which is what the
+        Pi could have played". `_pcm_bytes` is what actually left through
+        `send_bytes` (16-bit mono, so two bytes a frame) and is the same count
+        the `turn_marks` row's `pcm_seconds` is computed from, so the two
+        records cannot disagree. What the Pi *played* is still not ours to
+        know: protocol v1 carries no `behind` or `underruns` back.
+        """
+        rate = int(getattr(self.tts_engine, "sample_rate", 24000) or 24000)
+        return int(self._pcm_bytes * 1000 // (rate * 2)) if rate else 0
 
     def _flush_cutter(self) -> bool:
         """`SpeechProgress.request_flush`: cut what the cutter is holding.
@@ -767,8 +812,12 @@ class VoiceSession:
         # Task 20 Part A: `chunks` on the turn. This is the only place a clause
         # boundary is visible -- everything else in the gateway counts
         # characters -- so the count cannot be derived later and is taken here.
+        # Ruling 1 again, and this is where the wrong key showed as a wrong
+        # NUMBER: a reply still draining after the next ack credited its last
+        # clauses to the next run, so one turn's `chunks` came out short and the
+        # next one's inflated (task 21 B.1).
         if self._observer is not None:
-            RECORDER.note_chunk(self._observer)
+            RECORDER.note_chunk(self._observer, run_id=self._speech_run_id())
         if started and self._cancel_epoch == epoch and not self.driven:
             # Rules 7: a TTS error must still emit `audio.end`, "without an
             # audio.end the relay's `speaking` flag stays stuck True".
@@ -813,6 +862,9 @@ class VoiceSession:
         self._utterance_open = True
         self._speaking = True
         self._drop = False
+        # Ruling 1: the run this audio belongs to, taken once, at the instant
+        # PCM starts going out and while `_turn_run_id` still names it.
+        self._audio_run_id = self._speech_run_id()
         self.marks.setdefault("first_audio", time.monotonic())
         # Task 14 Part D: PCM is going out (6.1's hold runs until the last
         # chunk is). Idempotent -- the first token of this reply normally took
@@ -1107,6 +1159,11 @@ class VoiceSession:
         pcm_bytes, self._pcm_bytes = self._pcm_bytes, 0
         text, self._turn_text = self._turn_text, ""
         run_id, self._turn_run_id = self._turn_run_id, None
+        # Ruling 1: the record is closed, but this socket can still be
+        # cancelled afterwards -- `aclose` writes the row and THEN calls
+        # `_cancel_tts` -- and that cancel names this reply, never the run the
+        # session has moved on to.
+        self._audio_run_id = self._audio_run_id or run_id
         # Task 19 Part B: the trace is per REPLY, so it is taken and cleared
         # here with everything else. `None` unless the knob is on.
         trace, self._trace = self._trace, None

@@ -2592,7 +2592,7 @@ class RunEngine:
         return seq, row_id
 
     def _persist_assistant_turn(self, run: Run) -> int:
-        return self.store.append(
+        turn_id = self.store.append(
             "turns",
             {
                 "session_id": run.session_id,
@@ -2607,6 +2607,19 @@ class RunEngine:
             },
             writer=self.writer,
         )
+        # Task 21 Part B, ruling 3: "a mark that arrives before the turn row
+        # exists is held and applied when the row is persisted, never dropped".
+        # A barge-in reaches the gateway seconds BEFORE the run terminates and
+        # this row is written -- live, that was two cancels 3 s and 6 s early,
+        # both lost (B.2) -- so the recorder holds the mark and this is where it
+        # lands. Imported here rather than at the module top because
+        # `brain.mind_loop` pulls in the mind package and the scheduler, which
+        # are this engine's peers and not its dependencies; the module itself
+        # imports nothing but the standard library and never raises out.
+        from ..mind_loop.speech_outcome import RECORDER
+
+        RECORDER.apply_pending(run.run_id, turn_id, store=self.store)
+        return turn_id
 
     def _record_stripped_cues(self, run: Run) -> None:
         """The cues this reply carried that never reach the speaker.

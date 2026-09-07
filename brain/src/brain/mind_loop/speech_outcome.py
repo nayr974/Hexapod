@@ -17,12 +17,41 @@ F.8.3). The digest could not know, because a turn did not carry what became of
 its audio.
 
 WHAT THE GATEWAY KNOWS, AND WHAT IT DOES NOT. At `audio.end` or
-`audio.cancelled` the observer knows its `run_id`, the reply text, and -- through
-the session's `SpeechProgress` -- how many characters were emitted and how many
-had their audio handed to the socket. That is enough for `spoken`, `cut` and
-`cancelled`, and for `spoken_ms` from this process's own clock. It is not enough
-for `silent` or for `chunks`; see "The two call sites this module still needs"
-at the bottom of this file.
+`audio.cancelled` the speaking socket knows which run's audio it is ending, the
+reply text, and -- through the session's `SpeechProgress` -- how many characters
+were emitted and how many had their audio handed to the socket. That is enough
+for `spoken`, `cut` and `cancelled`, and, with the PCM byte count the socket
+carries, for `spoken_ms`. It is not enough for `silent` or for `chunks`, which
+is why `note_run_end` and `note_chunk` exist.
+
+THE FOUR RULINGS OF 2026-09-07 (task 21 Part B, live: 8 of 12 replies wrongly
+marked). The planning session's words, and where each one lives:
+
+1. *"Key every mark on the run id the audio belongs to, never the observer's
+   current run; a reply still draining after the next ack writes onto its own
+   turn."* Every entry point takes `run_id=` and the caller passes the run its
+   audio belongs to (`gateway_voice/session.py:_speech_run_id`, which is task
+   19's own per-reply binding). `observer.run_id` is only the fallback for a
+   caller that does not know, because it is the *session's current* run: the Pi
+   opens one socket per reply and reply *n* is still draining when run *n+1* is
+   acked (`driven.py:_begin`).
+2. *"Session.aclose must not re-mark a reply whose audio already ended; a mark
+   is written once per run and a later cancel on a finished run is a no-op."*
+   `_Audio.marked` says the run's mark stands; a later `note_audio(False, ...)`
+   on it returns without writing. A fresh `audio.start` on the same run clears
+   the flag, because v1 (undriven) sends one `audio.start`/`audio.end` pair per
+   *clause*, and the reply's later clauses are still that reply's audio.
+3. *"A mark that arrives before the turn row exists is held and applied when the
+   row is persisted."* `_write` keeps it on `_Audio.pending` instead of dropping
+   it, and `brain/turn/engine.py:_persist_assistant_turn` calls `apply_pending`
+   with the row it just wrote. The common live case is a barge-in: the interrupt
+   lands seconds before the run terminates and the row is written.
+4. *"spoken_ms is audio, not wall clock: the PCM seconds sent to the Pi before
+   audio.end or the cancel, at the sample rate, which is what the Pi could have
+   played."* The caller measures it -- it is the socket that counts bytes -- and
+   passes `spoken_ms=`. Nothing here reads a clock any more. The Pi's actual
+   playback is still not the brain's to know (voice protocol v1 carries no
+   `behind`/`underruns` back).
 
 NOTHING HERE RAISES INTO THE GATEWAY. A reply is not worth breaking to record
 what became of it, so every entry point swallows and logs.
@@ -32,12 +61,19 @@ from __future__ import annotations
 
 import logging
 import threading
-import time
+from collections import OrderedDict
 from typing import Any, Protocol
 
 log = logging.getLogger(__name__)
 
 WRITER = "brain.mind_loop.speech_outcome"
+
+#: How many runs' audio state is kept. One entry is four small fields and it
+#: lives from `audio.start` to the write (plus the persist, for a held mark), so
+#: this is minutes of speech on a session that never stops talking. A bound
+#: rather than a lifetime because the process is long-lived and nothing else
+#: would ever evict a run whose socket died mid-reply.
+MAX_RUNS = 64
 
 #: Reasons `note_audio(False, why)` carries when the reply was ended rather than
 #: finished. `driven.py`'s docstring names `_cancel_tts` as "the barge-in and
@@ -83,21 +119,40 @@ def classify(why: str, *, audio_started: bool, spoken_chars: int, emitted_chars:
     return "cut" if spoken_chars > 0 else "cancelled"
 
 
-class SpeechOutcomeRecorder:
-    """Per-run audio timing, and the write when the run's audio ends.
+class _Audio:
+    """One run's audio, as this process saw it."""
 
-    One instance per process. It holds only what is in flight: a start time per
-    `run_id`, dropped as soon as the outcome is written, so a session that never
-    ends its audio leaks one float and not a row.
+    __slots__ = ("chunks", "marked", "opened", "pending")
+
+    def __init__(self) -> None:
+        #: An `audio.start` has been seen for this run. Sticky: it is the
+        #: classifier's `audio_started`, and a reply whose audio opened is never
+        #: `silent` afterwards.
+        self.opened = False
+        #: Clauses whose PCM went to the socket. Not popped at the write: v1
+        #: ends the audio once per clause, and the second end must still carry
+        #: the whole reply's count.
+        self.chunks = 0
+        #: This run's mark stands (ruling 2). Cleared by a new `audio.start`.
+        self.marked = False
+        #: `(outcome, spoken_ms, chunks)` waiting for the turn row (ruling 3).
+        self.pending: tuple[str, int | None, int | None] | None = None
+
+
+class SpeechOutcomeRecorder:
+    """Per-run audio state, and the write when that run's audio ends.
+
+    One instance per process, keyed by run id -- never by "the observer's
+    current run", which is the session's and moves on at the next ack while the
+    reply before it is still draining (ruling 1).
     """
 
-    __slots__ = ("_chunks", "_lock", "_started", "_store", "_writer")
+    __slots__ = ("_lock", "_runs", "_store", "_writer")
 
     def __init__(self, store: StoreLike | None = None, *, writer: str = WRITER) -> None:
         self._store = store
         self._writer = writer
-        self._started: dict[str, float] = {}
-        self._chunks: dict[str, int] = {}
+        self._runs: OrderedDict[str, _Audio] = OrderedDict()
         self._lock = threading.Lock()
 
     def bind(self, store: StoreLike | None) -> None:
@@ -106,49 +161,66 @@ class SpeechOutcomeRecorder:
 
     # -- the gateway's side ------------------------------------------------
 
-    def note_audio(self, observer: Any, open_: bool, why: str = "") -> None:
+    def note_audio(self, observer: Any, open_: bool, why: str = "", *,
+                   run_id: str | None = None, spoken_ms: int | None = None) -> None:
         """`driven.RunObserver.note_audio`'s one call. Never raises.
 
-        `open_=True` starts the clock for the observer's current run;
-        `open_=False` classifies and writes. Both halves are one call site
-        because `note_audio` is one method.
+        `run_id` is the run whose audio this is (ruling 1); with none given the
+        observer's current run is used, which is right only when the two cannot
+        have diverged. `open_=True` opens the run's audio; `open_=False`
+        classifies and writes, with `spoken_ms` the PCM already sent (ruling 4).
         """
         try:
-            run_id = getattr(observer, "run_id", None)
-            if not run_id:
-                return
-            if open_:
-                with self._lock:
-                    self._started.setdefault(str(run_id), time.monotonic())
+            rid = self._run_id(observer, run_id)
+            if not rid:
                 return
             with self._lock:
-                started = self._started.pop(str(run_id), None)
-                chunks = self._chunks.pop(str(run_id), None)
-            self._write(observer, str(run_id), why, started, chunks)
+                state = self._state(rid)
+                if open_:
+                    state.opened = True
+                    # v1 sends a pair per clause, so more audio for a run whose
+                    # mark was already written re-opens it; the end of THIS
+                    # audio writes again, with the reply's whole PCM.
+                    state.marked = False
+                    return
+                if state.marked:
+                    # Ruling 2: `Session.aclose` cancels unconditionally when
+                    # the Pi closes the per-reply socket, seconds after
+                    # `audio.end`. That is not a second outcome.
+                    return
+                state.marked = True
+                opened, chunks = state.opened, state.chunks
+            self._write(observer, rid, why, audio_started=opened, spoken_ms=spoken_ms,
+                        chunks=chunks or None)
         except Exception:  # noqa: BLE001 - recording an outcome never breaks a reply
-            log.exception(
-                "speech outcome: recording failed for run %r",
-                getattr(observer, "run_id", None),
-            )
+            log.exception("speech outcome: recording failed for run %r",
+                          run_id or getattr(observer, "run_id", None))
 
-    def note_chunk(self, observer: Any, count: int = 1) -> None:
+    def note_chunk(self, observer: Any, count: int = 1, *, run_id: str | None = None) -> None:
         """One clause's audio has been handed to the socket. Never raises.
 
         Called from `gateway_voice/session.py` beside `SpeechProgress.note_spoken`,
         which is credited per clause. The gateway counts characters everywhere
         else; this is the only place a clause boundary is visible, which is why
         `chunks` cannot be derived and has to be counted here.
+
+        `run_id` for ruling 1's reason again, and this is where it showed as a
+        wrong *number* rather than a missing row: a reply still draining after
+        the next ack credited its last clauses to the next run, so one turn's
+        `chunks` came out short and the next one's inflated (task 21 B.1,
+        `r04e274e95845`'s 25 for 21 clauses).
         """
         try:
-            run_id = getattr(observer, "run_id", None)
-            if not run_id:
+            rid = self._run_id(observer, run_id)
+            if not rid:
                 return
             with self._lock:
-                self._chunks[str(run_id)] = self._chunks.get(str(run_id), 0) + max(0, int(count))
+                self._state(rid).chunks += max(0, int(count))
         except Exception:  # noqa: BLE001 - counting a chunk never breaks a reply
             log.exception("speech outcome: counting a chunk failed")
 
-    def note_run_end(self, observer: Any, state: str | None) -> None:
+    def note_run_end(self, observer: Any, state: str | None, *,
+                     run_id: str | None = None) -> None:
         """A run ended having never opened audio. Never raises.
 
         Called from `driven.RunObserver.on_frame`'s terminal branch, inside the
@@ -158,26 +230,78 @@ class SpeechOutcomeRecorder:
         is "reached it and made no sound".
 
         A run whose audio DID open is not this method's business: `note_audio`
-        has already written it, and the `_started` entry is gone, so a late
-        terminal here is a no-op rather than a second write.
+        owns it, so this is a no-op rather than a second write.
         """
         try:
-            run_id = getattr(observer, "run_id", None)
-            if not run_id:
+            rid = self._run_id(observer, run_id)
+            if not rid:
                 return
             with self._lock:
-                if str(run_id) in self._started:
-                    return  # audio opened; note_audio owns this run
-                chunks = self._chunks.pop(str(run_id), None)
-            self._write(observer, str(run_id), f"terminal {state or ''}", None, chunks,
-                        terminal=str(state or ""))
+                audio = self._state(rid)
+                if audio.opened or audio.marked:
+                    return  # audio opened, or the mark is already written
+                audio.marked = True
+                chunks = audio.chunks
+            self._write(observer, rid, f"terminal {state or ''}", audio_started=False,
+                        spoken_ms=None, chunks=chunks or None, terminal=str(state or ""))
         except Exception:  # noqa: BLE001
             log.exception("speech outcome: recording a terminal failed")
 
+    # -- the turn row's side -----------------------------------------------
+
+    def apply_pending(self, run_id: str | None, turn_id: int | None, *,
+                      store: StoreLike | None = None) -> bool:
+        """Ruling 3: the row this run's mark was waiting for now exists.
+
+        Called by `brain/turn/engine.py:_persist_assistant_turn` with the row it
+        just appended. Returns whether a held mark was applied. Never raises:
+        a lost annotation must not cost the reply its turn row.
+        """
+        try:
+            if not run_id or not turn_id:
+                return False
+            with self._lock:
+                audio = self._runs.get(str(run_id))
+                held = audio.pending if audio is not None else None
+                if audio is not None:
+                    audio.pending = None
+            if held is None:
+                return False
+            target = store if store is not None else self._store
+            if target is None:
+                return False
+            outcome, spoken_ms, chunks = held
+            target.set_speech_outcome(int(turn_id), outcome=outcome, spoken_ms=spoken_ms,
+                                      chunks=chunks, writer=self._writer)
+            log.debug("speech outcome: held %s for run %s applied to turn %s",
+                      outcome, run_id, turn_id)
+            return True
+        except Exception:  # noqa: BLE001 - a held mark never breaks a persist
+            log.exception("speech outcome: applying a held mark for run %r failed", run_id)
+            return False
+
     # -- the write ---------------------------------------------------------
 
-    def _write(self, observer: Any, run_id: str, why: str, started: float | None,
-               chunks: int | None = None, *, terminal: str = "") -> None:
+    @staticmethod
+    def _run_id(observer: Any, run_id: str | None) -> str:
+        """The run the audio belongs to; the observer's only as a fallback."""
+        rid = run_id if run_id else getattr(observer, "run_id", None)
+        return str(rid) if rid else ""
+
+    def _state(self, run_id: str) -> _Audio:
+        """This run's audio state, newest last, oldest evicted. Under `_lock`."""
+        audio = self._runs.get(run_id)
+        if audio is None:
+            audio = _Audio()
+            self._runs[run_id] = audio
+            while len(self._runs) > MAX_RUNS:
+                self._runs.popitem(last=False)
+        else:
+            self._runs.move_to_end(run_id)
+        return audio
+
+    def _write(self, observer: Any, run_id: str, why: str, *, audio_started: bool,
+               spoken_ms: int | None, chunks: int | None = None, terminal: str = "") -> None:
         store = self._store
         if store is None:
             return
@@ -192,14 +316,20 @@ class SpeechOutcomeRecorder:
                        else "silent")
         else:
             outcome = classify(
-                why, audio_started=started is not None, spoken_chars=spoken, emitted_chars=emitted
+                why, audio_started=audio_started, spoken_chars=spoken, emitted_chars=emitted
             )
-        spoken_ms = None if started is None else max(0, int((time.monotonic() - started) * 1000))
         turn_id = self._turn_for(store, run_id)
         if turn_id is None:
-            # A reply whose turn was never persisted -- a gate dropped it, or the
-            # run never reached the store. Not an error: there is no row to mark.
-            log.debug("speech outcome: no assistant turn for run %s (%s)", run_id, outcome)
+            # Ruling 3: the row is not there YET. The reply's row is written
+            # when the run terminates and an interrupt lands before that, which
+            # is the common case in service (task 21 B.2: two barge-ins 3 s and
+            # 6 s before their rows, both dropped). Hold it; the persist applies
+            # it. A reply a gate dropped never persists a row, and its held mark
+            # falls out of `_runs` with the run.
+            with self._lock:
+                self._state(run_id).pending = (outcome, spoken_ms, chunks)
+            log.debug("speech outcome: %s held for run %s until its turn is written",
+                      outcome, run_id)
             return
         store.set_speech_outcome(
             turn_id, outcome=outcome, spoken_ms=spoken_ms, chunks=chunks, writer=self._writer
@@ -220,50 +350,7 @@ class SpeechOutcomeRecorder:
         return int(rows[0]["id"])
 
 
-#: The process-wide recorder. `driven.py` calls this; `brain.app` binds the
-#: store to it at start-up (see the note below -- that binding is task 19's
-#: file and is recorded, not made here).
+#: The process-wide recorder. `driven.py` and `gateway_voice/session.py` call
+#: it, `brain/turn/engine.py` hands it the row a held mark was waiting for, and
+#: `brain.app` binds the store at start-up.
 RECORDER = SpeechOutcomeRecorder()
-
-
-# --------------------------------------------------------------------------
-# The call sites this module still needs, for whoever owns those files.
-#
-# Task 20's brief gives this task ONE call site in `brain/gateway_voice/
-# driven.py` and nothing else under `gateway_voice/`, `deploy/`, the `Makefile`
-# or `brain/app.py`. The one taken is in `RunObserver.note_audio`, at the end of
-# the method, covering both halves:
-#
-#     from ..mind_loop.speech_outcome import RECORDER
-#     RECORDER.note_audio(self, open_, why)
-#
-# Three more are needed and are NOT made here:
-#
-# 1. `brain/app.py`, at start-up, beside the other store wiring:
-#        from .mind_loop.speech_outcome import RECORDER
-#        RECORDER.bind(store)
-#    Without it every call is a no-op and no outcome is ever written. This is
-#    the one that makes the feature live.
-#
-# 2. `silent`. A tag-only or text-only reply never calls `note_audio` at all,
-#    so this module never hears about it and the column stays NULL -- which
-#    reads as "never reached the gateway" rather than "reached it and made no
-#    sound". The fix is one call where the run's terminal frame is handled in
-#    `driven.RunObserver.on_frame`, when the run ends having never opened audio:
-#        RECORDER.note_run_end(self, self.done)
-#    `note_run_end` is deliberately not written yet: an unused entry point that
-#    nothing calls is worse than an absent one, and the classifier already
-#    returns `silent` for that state, so the method is three lines when its call
-#    site exists.
-#
-# 3. `chunks`. The gateway counts characters, not clauses: `SpeechProgress`
-#    carries `emitted_chars` and `spoken_chars` and no clause counter, and the
-#    per-clause credit happens in `gateway_voice/session.py` (`note_spoken`),
-#    which this task does not own. Until a per-clause call exists, `chunks` is
-#    written as NULL rather than guessed at from character counts. The call
-#    would be one line beside that credit:
-#        RECORDER.note_chunk(observer)
-#
-# Recorded in `docs/results/20-mind-slice-3.md` as well, so the live
-# verification on gx10-1 picks them up.
-# --------------------------------------------------------------------------

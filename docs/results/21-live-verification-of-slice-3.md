@@ -476,6 +476,132 @@ afterwards; on the evidence of B.1 the counts it would produce today would be
 wrong in the same three ways, so it is worth re-running after the defects above
 are fixed rather than before.
 
+### B.5 The recorder fixed (rulings, 2026-09-07)
+
+The planning session ruled on the three defects above and on `spoken_ms`, and
+this section is the fix as written, not a re-run: **the brain was not restarted
+and nothing was measured live for B.5.** The live re-run of B.1 is next and its
+numbers are not in this section.
+
+The rulings, verbatim, and where each one lives. All lines are HEAD `e992aa7`
+plus this change.
+
+**1. "Key every mark on the run id the audio belongs to, never the observer's
+current run; a reply still draining after the next ack writes onto its own
+turn."**
+
+Every entry point now takes `run_id=` and the caller passes the run whose audio
+it is; `observer.run_id` survives only as the fallback for a caller that has
+nothing better, which is what it always was.
+
+* `brain/src/brain/mind_loop/speech_outcome.py:164` `note_audio(..., *, run_id=None, spoken_ms=None)`, `:199` `note_chunk(..., *, run_id=None)`, `:222` `note_run_end(..., *, run_id=None)`, resolved at `:284` `_run_id`. The per-run state is keyed there and nowhere else (`_Audio`, `:132`).
+* `brain/src/brain/gateway_voice/session.py:429` `_speech_run_id()`: `_turn_run_id` first — **task 19's own per-reply binding**, the one `on_run_text` takes once from the first text this socket speaks and the one the `tts_trace` row already joins on — then `_audio_run_id` (`:250`, set at `audio.start`, `:867`, and kept past `_finish_turn`, `:1166`), then the observer.
+* Used at `session.py:425` (`_note_audio` → the observer) and `session.py:820` (`RECORDER.note_chunk`). The chunk call site is the one the recorder's author on gx10-2 flagged while this was being written: it read `observer.run_id` per clause, so a draining reply's last clauses were credited to the next run — B.1's `r04e274e95845` 25 against 21 clauses, `r83ce07dd3151` 13 against 7, the arithmetic that closed exactly.
+* `brain/src/brain/gateway_voice/driven.py:244` passes both through, `:275` to the recorder, and `:340` `note_run_end(self, self.done, run_id=str(run_id))` — the terminal's own run, which `on_frame` has already matched against the observer's.
+
+Tests: `tests/rules/test_speech_outcome.py::test_a_reply_draining_past_the_next_ack_marks_its_own_turn` — a real `RunObserver`, a real `VoiceSession` on the driven path, reply A still in the queue when run B is acked on the observer; A's turn gets `spoken` and **all three** of its clauses, B's row stays NULL. Checked by mutation both ways: with the binding reverted to the observer the outcome lands as NULL (defect 1), and with only the chunk call site reverted `chunks` lands as NULL on A (the gx10-2 note).
+
+**2. "Session.aclose must not re-mark a reply whose audio already ended; a mark
+is written once per run and a later cancel on a finished run is a no-op."**
+
+Enforced at the recorder rather than as a special case in `aclose`, because
+`aclose` is not the only caller that can arrive late:
+`speech_outcome.py:186-191` — `_Audio.marked` is set at the write and a later
+`note_audio(False, ...)` on that run returns without writing.
+`speech_outcome.py:184` is the other half: a **new** `audio.start` on the same
+run clears the flag, because v1 (undriven) sends one `audio.start`/`audio.end`
+pair per *clause* and clause two is still that reply's audio. `Session.aclose`
+(`session.py:321`) is untouched — it still finishes the record and cancels —
+and `session.py:1166` is what keeps that cancel naming the reply that just
+ended rather than the run the session has moved on to.
+
+Tests: `test_closing_the_socket_after_audio_end_does_not_re_mark_the_reply`
+(the full driven socket: speak, `audio.end`, then `aclose()`; the row stays
+`spoken` with its `spoken_ms` and `chunks`),
+`test_a_later_cancel_on_a_finished_run_is_a_no_op`, and
+`test_more_audio_on_the_same_run_writes_the_reply_again` for the v1 clause case.
+Mutation-checked: removing the guard fails the first two.
+
+**3. "A mark that arrives before the turn row exists is held and applied when
+the row is persisted (or the persist applies a pending mark), never dropped."**
+
+`speech_outcome.py:321-333`: `_turn_for` returning None is no longer a drop with
+a comment calling it a decision — the mark goes on `_Audio.pending`.
+`speech_outcome.py:252` `apply_pending(run_id, turn_id, *, store=None)` writes
+it, and `brain/src/brain/turn/engine.py:2621` calls it from
+`_persist_assistant_turn` with the row it has just appended. A reply a gate
+dropped still never gets a row, and its held mark falls out of the bounded
+`_runs` map (`MAX_RUNS = 64`, `speech_outcome.py:76`) with the run.
+
+Tests: `test_an_early_cancel_is_applied_when_the_engine_persists_the_row` — a
+real `RunEngine` whose gateway holds the run open, the barge-in recorded while
+the assistant row provably does not exist yet, then the run released and the row
+found carrying `cut` — plus
+`test_a_mark_that_arrives_before_the_row_is_held_not_dropped` and
+`test_a_run_with_no_held_mark_costs_the_persist_nothing` at the recorder.
+
+**4. "spoken_ms is audio, not wall clock: the PCM seconds sent to the Pi before
+audio.end or the cancel, at the sample rate, which is what the Pi could have
+played."**
+
+The recorder no longer reads a clock at all: `time` is gone from the module and
+`spoken_ms` is passed in by the socket that counted the bytes.
+`session.py:453` `_audio_ms()` is `_pcm_bytes * 1000 // (sample_rate * 2)` —
+16-bit mono, and `_pcm_bytes` is the same count `build_turn_marks_row` computes
+`pcm_seconds` from (`gateway_voice/marks.py:170`), so the turn row and the
+`turn_marks` row cannot disagree about how much audio went out. **The Pi's
+playback is still not the brain's to know**: protocol v1 carries no `behind` and
+no `underruns` back (task 20 A.4), so B.1's −33 s to −46.8 s against the Pi's
+`ws-speak summary` wall remains the wrong comparison and stays out of the column.
+
+Tests: `test_spoken_ms_is_the_pcm_the_socket_sent_not_the_wall_clock` asserts the
+column **against the bytes** the socket actually sent
+(`sum(len(f) for f in sends.binary) * 1000 // (24_000 * 2)`) and against the
+`turn_marks` row's own `pcm_bytes`; `test_a_cancelled_reply_carries_the_audio_it_managed_to_send`
+does the same for a `tts_cancel` mid-reply, where B.1's five `cut` rows had NULL.
+`test_the_recorder_writes_the_outcome_of_the_run_it_saw` (gx10-2's) is updated to
+pass `spoken_ms=` with the ruling cited in its docstring, and the call-site test
+`test_the_three_call_sites_are_present_in_the_files_that_own_them` now pins the
+run-id keyword and the fourth call site, the persist.
+
+**5. "The drain's voiced gate being 'delivered' rather than 'heard' is recorded,
+not fixed here."** B.3's finding stands as written and **is recorded for
+gx10-2's next slice**: `VOICED_WAIT_S = 20` fires while any reply longer than
+twenty seconds still has `speech_outcome` NULL, and `voiced_by_run` treats NULL
+on a delivering turn as voiced by design (task 20 B.5). Nothing in this fix
+changes that window or that rule — it changes only *which* turn gets the mark
+and *when* it can land, so after this fix a reply that ends inside the window
+now marks its own row instead of the next one, and the gate is more often
+answering about the right turn. Whether 20 s is the right window is the mind's
+call, not the gateway's.
+
+**What else this change touched, and what it deliberately did not.**
+
+* `docs/contracts/store.md`: the `set_speech_outcome` entry now says what
+  `spoken_ms` is — "the PCM the gateway sent to the Pi before `audio.end` or the
+  cancel, at the engine's sample rate ... it is not the time the gateway spent
+  sending it ... and it is not the Pi's playback" — and the `turns` column list
+  carries "(PCM sent, not wall clock)".
+* `bench/20/sized-deadlines.md`: the two `intentions` rows read `60 s` / `500`
+  and the code passes **90 s** / **300** (`mind/src/mind/intentions.py:106-107`,
+  used at `:394-395` and `:500-501`); A.2 above measured it live. The two rows
+  and their `sized`/`change` cells are corrected in place with a dated note that
+  says what it is: a `bench/NN/` file is a raw record, and this is the
+  documentation-defect correction the planning session asked for by name.
+  `docs/results/20-mind-slice-3.md:267-268` carries the same two wrong cells and
+  **was not touched** — it is gx10-2's results file, and a worker does not
+  rewrite the other worker's record; A.2 and the bench note both name it.
+* No unit was started, stopped or installed, nothing was sent to the robot, and
+  **the brain was not restarted**: the running process is still on `e992aa7` and
+  will not have this fix until Ryan restarts it.
+
+`uv run python -c "import brain.app"` passes after every edit. `make lint`
+is clean and `make test` on the finished tree is **2 799 passed, 1 skipped,
+1 xfailed** in 82.8 s, including this change's **ten** new tests. (A.1's
+2 783 was a different HEAD, `fd4b024`, so the two totals are not a
+subtraction.) Both commands are recorded in
+`bench/21/partB/50-lint-test-fix.txt`.
+
 ## Part C
 
 *(tonight's window with the sizing on: the 22-faculty table with each sized

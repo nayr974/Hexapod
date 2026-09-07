@@ -9,14 +9,20 @@ digest written today could not make the same mistake.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as _dt
 from datetime import date
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+from brain.gateway import TextDelta
+from brain.gateway_voice import StubSttEngine, StubTtsEngine, VoiceConfig
+from brain.gateway_voice.driven import RunObserver
+from brain.gateway_voice.session import VoiceSession
 from brain.mind_loop.speech_outcome import SpeechOutcomeRecorder, classify
 from brain.store import Store
+from brain.turn import ManualClock, RunEngine, SpeechProgress, Turn
 from mind.common import read_state
 
 from mind import becoming, episodic
@@ -259,15 +265,22 @@ class _Observer:
 
 
 def test_the_recorder_writes_the_outcome_of_the_run_it_saw(store):
+    """`spoken_ms` is passed in, not clocked here (ruling 4, 2026-09-07).
+
+    The recorder used to time `audio.start`..`audio.end` with `time.monotonic`,
+    which is the brain's send window and not audio -- live it ran 14-19 s short
+    of the reply on three of four rows (task 21 B.1). The caller counts the PCM
+    it sent and passes the milliseconds.
+    """
     turn_id = store.append("turns", {"session_id": "s", "role": "assistant",
                                      "text": "hello", "run_id": "r7"}, writer="brain.turn")
     recorder = SpeechOutcomeRecorder(store, writer="test")
     observer = _Observer("r7", spoken=30, emitted=120)
     recorder.note_audio(observer, True, "audio.start")
-    recorder.note_audio(observer, False, "audio.cancelled")
+    recorder.note_audio(observer, False, "audio.cancelled", spoken_ms=3_000)
     row = store.query("turns", where={"id": turn_id})[0]
     assert row["speech_outcome"] == "cut"
-    assert row["spoken_ms"] is not None and row["spoken_ms"] >= 0
+    assert row["spoken_ms"] == 3_000
 
 
 def test_the_recorder_never_raises_into_the_gateway(store):
@@ -360,8 +373,364 @@ def test_the_three_call_sites_are_present_in_the_files_that_own_them():
     assert "RECORDER.bind(self.store)" in app, "app.py must bind the store at start-up"
 
     driven = (root / "gateway_voice" / "driven.py").read_text()
-    assert "RECORDER.note_audio(self, open_" in driven
-    assert "RECORDER.note_run_end(self, self.done)" in driven
+    assert "RECORDER.note_audio(" in driven
+    # Ruling 1 (2026-09-07): each call names the run its audio belongs to.
+    assert "RECORDER.note_run_end(self, self.done, run_id=str(run_id))" in driven
 
     session = (root / "gateway_voice" / "session.py").read_text()
-    assert "RECORDER.note_chunk(self._observer)" in session
+    assert "RECORDER.note_chunk(self._observer, run_id=self._speech_run_id())" in session
+
+    # Ruling 3: the persist is the fourth call site, and the one that keeps a
+    # mark that arrived before the row from being dropped.
+    engine = (root / "turn" / "engine.py").read_text()
+    assert "RECORDER.apply_pending(run.run_id, turn_id, store=self.store)" in engine
+
+
+# --------------------------------------------------------------------------
+# the four rulings of 2026-09-07 (task 21 Part B: 8 of 12 live rows wrong)
+# --------------------------------------------------------------------------
+#
+# The live pass spoke twelve replies, every one of them to its `audio.end`, and
+# the column was right on four. The planning session's rulings, and the shape
+# each test reproduces:
+#
+# 1. "Key every mark on the run id the audio belongs to, never the observer's
+#    current run; a reply still draining after the next ack writes onto its own
+#    turn." Live: three replies ended their audio after the next run was acked
+#    and those three are exactly the three NULL rows, and their clauses were
+#    credited to the next reply (`r04e274e95845`'s 25 for 21 clauses).
+# 2. "Session.aclose must not re-mark a reply whose audio already ended."
+#    Live: the Pi closes its per-reply socket when the reply drains, `aclose`
+#    cancels unconditionally, and five finished replies came back `cut` with
+#    NULL `spoken_ms`.
+# 3. "A mark that arrives before the turn row exists is held and applied when
+#    the row is persisted, never dropped." Live: two barge-ins 3 s and 6 s
+#    before their rows, both lost (B.2 rows 2 and 3).
+# 4. "spoken_ms is audio, not wall clock: the PCM seconds sent to the Pi before
+#    audio.end or the cancel, at the sample rate."
+
+
+class _Sends:
+    """`send_json` / `send_bytes` for a `VoiceSession` built without a socket."""
+
+    def __init__(self) -> None:
+        self.frames: list[dict] = []
+        self.binary: list[bytes] = []
+
+    async def json(self, frame) -> None:
+        self.frames.append(frame)
+
+    async def bytes(self, data: bytes) -> None:
+        self.binary.append(data)
+
+
+def bind_recorder(monkeypatch, store) -> SpeechOutcomeRecorder:
+    """A fresh recorder in the two modules that call it, and in the engine.
+
+    `driven.py` and `session.py` bind the name at import; `turn/engine.py`
+    imports it inside `_persist_assistant_turn`, so patching the module
+    attribute reaches that one.
+    """
+    recorder = SpeechOutcomeRecorder(store, writer="test")
+    monkeypatch.setattr("brain.mind_loop.speech_outcome.RECORDER", recorder)
+    monkeypatch.setattr("brain.gateway_voice.driven.RECORDER", recorder)
+    monkeypatch.setattr("brain.gateway_voice.session.RECORDER", recorder)
+    return recorder
+
+
+def driven_socket(observer, *, tts=None):
+    """A `VoiceSession` on the driven path, with no socket under it.
+
+    The route builds this from a `{"type":"tts","driven":true}` frame; here the
+    observer is handed in and `attach_driven` does the rest, so the run binding
+    under test is the real one.
+    """
+    sends = _Sends()
+    session = VoiceSession(
+        send_json=sends.json,
+        send_bytes=sends.bytes,
+        config=VoiceConfig(),
+        stt_engine=StubSttEngine(),
+        tts_engine=tts if tts is not None else StubTtsEngine(),
+        observers=None,
+        drive=False,
+    )
+    session._observer = observer
+    session.sends = sends  # type: ignore[attr-defined]
+    return session
+
+
+async def drain(session, timeout_s: float = 10.0) -> None:
+    """Wait for the TTS queue, as a socket's own worker does."""
+    for _ in range(int(timeout_s * 1000)):
+        if session._current is None and session._queue.empty():
+            return
+        await asyncio.sleep(0.001)
+    raise AssertionError("the TTS queue never drained")
+
+
+def audio_ms(session, rate: int = 24000) -> int:
+    """The PCM the session sent, as milliseconds at 24 kHz 16-bit mono."""
+    return int(session._pcm_bytes * 1000 // (rate * 2))
+
+
+@pytest.mark.asyncio
+async def test_a_reply_draining_past_the_next_ack_marks_its_own_turn(store, monkeypatch):
+    """[ruling 1] The three NULL rows of B.1, and their stolen clause counts.
+
+    Reply A is still in the socket's queue when run B is acked on the observer.
+    Every clause of A, and A's outcome, belong to A's turn; B's row is not
+    touched by a reply it did not speak.
+    """
+    bind_recorder(monkeypatch, store)
+    turn_a = store.append("turns", {"session_id": "reachy", "role": "assistant",
+                                    "text": "a", "run_id": "rA"}, writer="brain.turn")
+    turn_b = store.append("turns", {"session_id": "reachy", "role": "assistant",
+                                    "text": "b", "run_id": "rB"}, writer="brain.turn")
+
+    observer = RunObserver(hub=None, session_id="reachy")
+    observer.progress = SpeechProgress()
+    session = driven_socket(observer, tts=StubTtsEngine(delay_s=0.01))
+    await observer.on_frame({"type": "user_message_ack", "run_id": "rA"})
+    await session.attach_driven()
+    await observer.on_frame({
+        "type": "assistant_delta", "run_id": "rA",
+        "text": "The light moves across the sill. It only ever goes one way. "
+                "I notice it once it has gone.",
+    })
+    assert session._turn_run_id == "rA", "the socket took its run from the first text"
+
+    # The next turn is acked while reply A is still going out: the shape of
+    # `driven.py:_begin`'s own comment, and of the three NULL rows.
+    await observer.on_frame({"type": "user_message_ack", "run_id": "rB"})
+    assert observer.run_id == "rB"
+    assert session._current is not None or not session._queue.empty(), (
+        "reply A must still be draining, or this test is not the live shape"
+    )
+
+    await drain(session)
+    sent_ms = audio_ms(session)
+    session._run_done = True
+    await session._maybe_finish_turn("audio_end")
+
+    row_a = store.query("turns", where={"id": turn_a})[0]
+    row_b = store.query("turns", where={"id": turn_b})[0]
+    assert row_a["speech_outcome"] == "spoken"
+    assert row_a["chunks"] == 3, "all three clauses are A's, whatever the ack did"
+    assert row_a["spoken_ms"] == sent_ms and sent_ms > 0
+    assert (row_b["speech_outcome"], row_b["chunks"], row_b["spoken_ms"]) == (None, None, None)
+
+
+@pytest.mark.asyncio
+async def test_closing_the_socket_after_audio_end_does_not_re_mark_the_reply(store, monkeypatch):
+    """[ruling 2] The five `cut` rows of B.1, with NULL `spoken_ms` and `chunks`.
+
+    The Pi opens one socket per reply and closes it when the reply drains;
+    `aclose` calls `_cancel_tts(notify=False)` with reason `tts_cancel` on a
+    reply that already ended cleanly. A mark is written once per run.
+    """
+    bind_recorder(monkeypatch, store)
+    turn_id = store.append("turns", {"session_id": "reachy", "role": "assistant",
+                                     "text": "a", "run_id": "rC"}, writer="brain.turn")
+    observer = RunObserver(hub=None, session_id="reachy")
+    observer.progress = SpeechProgress()
+    session = driven_socket(observer)
+    await observer.on_frame({"type": "user_message_ack", "run_id": "rC"})
+    await session.attach_driven()
+    await observer.on_frame({"type": "assistant_delta", "run_id": "rC",
+                             "text": "It is quiet this morning."})
+    await drain(session)
+    sent_ms = audio_ms(session)
+    session._run_done = True
+    await session._maybe_finish_turn("audio_end")
+    before = store.query("turns", where={"id": turn_id})[0]
+    assert (before["speech_outcome"], before["spoken_ms"]) == ("spoken", sent_ms)
+
+    await session.aclose()
+
+    after = store.query("turns", where={"id": turn_id})[0]
+    assert after["speech_outcome"] == "spoken", "a socket close is not a second outcome"
+    assert (after["spoken_ms"], after["chunks"]) == (before["spoken_ms"], before["chunks"])
+
+
+def test_a_later_cancel_on_a_finished_run_is_a_no_op(store):
+    """[ruling 2] The same rule at the recorder, where it is enforced.
+
+    `aclose` is not the only caller that can arrive late; the rule is "one mark
+    per run", not "one special case for one method".
+    """
+    turn_id = store.append("turns", {"session_id": "s", "role": "assistant",
+                                     "text": "x", "run_id": "rD"}, writer="brain.turn")
+    recorder = SpeechOutcomeRecorder(store, writer="test")
+    observer = _Observer("rD", spoken=200, emitted=200)
+    recorder.note_audio(observer, True, "audio.start")
+    recorder.note_audio(observer, False, "audio.end", spoken_ms=8_400)
+    recorder.note_audio(observer, False, "tts_cancel", spoken_ms=0)
+    recorder.note_run_end(observer, "final")
+    row = store.query("turns", where={"id": turn_id})[0]
+    assert (row["speech_outcome"], row["spoken_ms"]) == ("spoken", 8_400)
+
+
+def test_more_audio_on_the_same_run_writes_the_reply_again(store):
+    """The other side of ruling 2: v1 (undriven) sends one `audio.start` /
+    `audio.end` pair per CLAUSE, and clause two is still that reply's audio.
+    Only a close with no new audio is the no-op."""
+    turn_id = store.append("turns", {"session_id": "s", "role": "assistant",
+                                     "text": "x", "run_id": "rE"}, writer="brain.turn")
+    recorder = SpeechOutcomeRecorder(store, writer="test")
+    observer = _Observer("rE", spoken=10, emitted=10)
+    recorder.note_audio(observer, True, "audio.start")
+    recorder.note_chunk(observer)
+    recorder.note_audio(observer, False, "audio.end", spoken_ms=1_000)
+    recorder.note_audio(observer, True, "audio.start")
+    recorder.note_chunk(observer)
+    recorder.note_audio(observer, False, "audio.end", spoken_ms=2_500)
+    row = store.query("turns", where={"id": turn_id})[0]
+    assert (row["speech_outcome"], row["spoken_ms"], row["chunks"]) == ("spoken", 2_500, 2)
+
+
+def test_a_mark_that_arrives_before_the_row_is_held_not_dropped(store):
+    """[ruling 3] at the recorder: the write is held, and applied by the row."""
+    recorder = SpeechOutcomeRecorder(store, writer="test")
+    observer = _Observer("rF", spoken=40, emitted=300)
+    recorder.note_audio(observer, True, "audio.start")
+    recorder.note_audio(observer, False, "barge_in", spoken_ms=3_000)
+    assert store.query("turns", where={"run_id": "rF"}) == []
+
+    turn_id = store.append("turns", {"session_id": "s", "role": "assistant",
+                                     "text": "half a reply", "run_id": "rF"},
+                           writer="brain.turn")
+    assert recorder.apply_pending("rF", turn_id) is True
+    row = store.query("turns", where={"id": turn_id})[0]
+    assert (row["speech_outcome"], row["spoken_ms"]) == ("cut", 3_000)
+    # Applied once: a second persist for the same run finds nothing held.
+    assert recorder.apply_pending("rF", turn_id) is False
+
+
+def test_a_run_with_no_held_mark_costs_the_persist_nothing(store):
+    """The ordinary turn: no audio, nothing held, and no write."""
+    recorder = SpeechOutcomeRecorder(store, writer="test")
+    turn_id = store.append("turns", {"session_id": "s", "role": "assistant",
+                                     "text": "a web reply", "run_id": "rG"},
+                           writer="brain.turn")
+    assert recorder.apply_pending("rG", turn_id) is False
+    assert store.query("turns", where={"id": turn_id})[0]["speech_outcome"] is None
+
+
+class _HeldGateway:
+    """A gateway that streams one reply and holds the run open until released.
+
+    The race of B.2: the interrupt reaches the gateway while the run is still
+    streaming, and `_persist_assistant_turn` has not written the row yet.
+    """
+
+    def __init__(self) -> None:
+        self.release = asyncio.Event()
+        self.streaming = asyncio.Event()
+
+    def stream_turn(self, req):
+        return self._run()
+
+    async def _run(self):
+        yield TextDelta(text="Here is the answer you asked for.")
+        self.streaming.set()
+        await self.release.wait()
+
+
+@pytest.mark.asyncio
+async def test_an_early_cancel_is_applied_when_the_engine_persists_the_row(store, monkeypatch):
+    """[ruling 3] end to end: the barge-in lands first, the row lands second.
+
+    Live (B.2 rows 2 and 3) both of these came back NULL, and rows 4 and 5 --
+    the same interrupts with the attach deferred until after the terminal --
+    landed, which is what proved it was the race and not the classifier.
+    """
+    recorder = bind_recorder(monkeypatch, store)
+    gateway = _HeldGateway()
+    engine = RunEngine(store=store, gateway=gateway, broadcast=lambda *a: None,
+                       clock=ManualClock(1_000.0))
+    run_id, _ = await engine.submit(Turn(text="hello", session_id="reachy"))
+    await asyncio.wait_for(gateway.streaming.wait(), timeout=5.0)
+    assert store.query("turns", where={"run_id": run_id, "role": "assistant"}) == [], (
+        "the reply's row is written when the run terminates, not before"
+    )
+
+    # The barge-in, while the run is still streaming.
+    observer = _Observer(run_id, spoken=12, emitted=33)
+    recorder.note_audio(observer, True, "audio.start")
+    recorder.note_audio(observer, False, "barge_in", spoken_ms=3_000)
+
+    gateway.release.set()
+    await engine.drain()
+
+    row = store.query("turns", where={"run_id": run_id, "role": "assistant"})[0]
+    assert (row["speech_outcome"], row["spoken_ms"]) == ("cut", 3_000)
+
+
+@pytest.mark.asyncio
+async def test_spoken_ms_is_the_pcm_the_socket_sent_not_the_wall_clock(store, monkeypatch):
+    """[ruling 4] "the PCM seconds sent to the Pi before audio.end or the
+    cancel, at the sample rate, which is what the Pi could have played".
+
+    Asserted against the bytes: 24 kHz, 16-bit, mono, so two bytes a sample.
+    The `turn_marks` row's own `pcm_bytes` is the same count, so the two records
+    cannot disagree -- and neither of them is the Pi's playback, which protocol
+    v1 does not carry back.
+    """
+    bind_recorder(monkeypatch, store)
+    rows = []
+    turn_id = store.append("turns", {"session_id": "reachy", "role": "assistant",
+                                     "text": "a", "run_id": "rH"}, writer="brain.turn")
+    observer = RunObserver(hub=None, session_id="reachy")
+    observer.progress = SpeechProgress()
+    session = driven_socket(observer)
+    session.ledger = rows.append
+    await observer.on_frame({"type": "user_message_ack", "run_id": "rH"})
+    await session.attach_driven()
+    await observer.on_frame({"type": "assistant_delta", "run_id": "rH",
+                             "text": "The light moves across the sill."})
+    await drain(session)
+
+    sent_bytes = sum(len(frame) for frame in session.sends.binary)
+    assert sent_bytes == session._pcm_bytes > 0
+    session._run_done = True
+    await session._maybe_finish_turn("audio_end")
+
+    row = store.query("turns", where={"id": turn_id})[0]
+    assert row["spoken_ms"] == sent_bytes * 1000 // (24_000 * 2)
+    marks = [r for r in rows if r.get("event") == "turn_marks"]
+    assert marks and marks[0]["pcm_bytes"] == sent_bytes
+
+
+@pytest.mark.asyncio
+async def test_a_cancelled_reply_carries_the_audio_it_managed_to_send(store, monkeypatch):
+    """[ruling 4] The cancel half: `cut` keeps the PCM that went out, and
+    `spoken_ms` is that audio -- live it was NULL on all five `cut` rows,
+    because the socket-close write of ruling 2 had popped everything."""
+    bind_recorder(monkeypatch, store)
+    turn_id = store.append("turns", {"session_id": "reachy", "role": "assistant",
+                                     "text": "a", "run_id": "rI"}, writer="brain.turn")
+    observer = RunObserver(hub=None, session_id="reachy")
+    observer.progress = SpeechProgress()
+    session = driven_socket(observer, tts=StubTtsEngine(delay_s=0.01))
+    await observer.on_frame({"type": "user_message_ack", "run_id": "rI"})
+    await session.attach_driven()
+    await observer.on_frame({
+        "type": "assistant_delta", "run_id": "rI",
+        "text": "The light moves across the sill. It only ever goes one way. "
+                "I notice it once it has gone.",
+    })
+    for _ in range(10_000):  # the Pi's barge-in, once a clause has been heard
+        if observer.progress.spoken_chars > 0 and not session._queue.empty():
+            break
+        await asyncio.sleep(0.001)
+    assert observer.progress.spoken_chars > 0, "some of the reply was heard"
+    sent_bytes = session._pcm_bytes
+    assert sent_bytes > 0
+    await session.on_json({"type": "tts_cancel"})
+
+    row = store.query("turns", where={"id": turn_id})[0]
+    assert row["speech_outcome"] == "cut"
+    assert row["spoken_ms"] == sent_bytes * 1000 // (24_000 * 2)
+    await session.aclose()
+    assert store.query("turns", where={"id": turn_id})[0]["speech_outcome"] == "cut"

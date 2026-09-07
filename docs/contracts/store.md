@@ -46,6 +46,13 @@ class Store:
   when `turn_id` matches nothing -- a reply a gate dropped has no row to mark.
   No other update to an append table exists or should be added without the same
   argument.
+  **`spoken_ms` is audio, not wall clock** (ruled 2026-09-07, task 21 Part B):
+  the PCM the gateway sent to the Pi before `audio.end` or the cancel, at the
+  engine's sample rate -- what the robot *could* have played. It is not the time
+  the gateway spent sending it (TTS runs faster than real time, and that reading
+  was 14-19 s short of the reply on three of four live rows), and it is not the
+  Pi's playback: protocol v1 carries no `behind` or `underrun` back, so what was
+  actually heard is not the brain's to know. `chunks` is the reply's clauses.
 - `query` is read-only and never joins; a caller that needs a join writes a
   view in SQL under `brain/store/views/` and reads it through `query`.
 - `writer` is the process or module name and is stored on every write.
@@ -61,7 +68,7 @@ planned client.
 
 | table | kind | key | payload columns | replaces |
 |---|---|---|---|---|
-| `turns` | append | | `session_id`, `turn_seq`, `role` (`user`, `assistant`, `system`), `text`, `speaker`, `speaker_epoch`, `source` (`voice`, `web`, `overheard`), `run_id`, `speech_outcome` (`spoken`, `cut`, `cancelled`, `silent`, or null), `spoken_ms`, `chunks` | `sessions.db` messages |
+| `turns` | append | | `session_id`, `turn_seq`, `role` (`user`, `assistant`, `system`), `text`, `speaker`, `speaker_epoch`, `source` (`voice`, `web`, `overheard`), `run_id`, `speech_outcome` (`spoken`, `cut`, `cancelled`, `silent`, or null), `spoken_ms` (PCM sent, not wall clock), `chunks` | `sessions.db` messages |
 | `runs` | append | | `run_id`, `session_id`, `state` (the 6.1 machine: `PENDING`, `STREAMING`, `FINAL`, `SILENT`, `ABORTED`, `ERROR`), `admission_priority`, `gate` (which of the three gates decided, and how; see below), `ttft_ms`, `total_ms`, `prompt_tokens`, `cached_tokens`, `completion_tokens`, `error` | run ledger JSONL |
 | `tool_calls` | append | | `run_id`, `name`, `arguments` (json), `result` (json), `ms`, `error` | tool ledger |
 | `speaker_bindings` | keyed | speaker id | `name`, `face_id`, `confidence`, `bound_by` | `chat.bind` state |

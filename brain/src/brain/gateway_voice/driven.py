@@ -241,7 +241,8 @@ class RunObserver:
         except Exception:  # noqa: BLE001 - a yield valve never breaks a reply
             log.exception("voice: the speech-hold callback failed (%s)", why)
 
-    def note_audio(self, open_: bool, why: str = "") -> None:
+    def note_audio(self, open_: bool, why: str = "", *, run_id: str | None = None,
+                   spoken_ms: int | None = None) -> None:
         """The speaking socket's `audio.start` / `audio.end` (`session.py`).
 
         `open_=False` is 6.1's "the last audio chunk is out": `_end_audio`
@@ -254,6 +255,13 @@ class RunObserver:
         a run whose terminal already landed speaks a reply this observer has
         already released -- and audio going out is the robot speaking whatever
         the frame order was.
+
+        `run_id` and `spoken_ms` are the speaking socket's, and belong to the
+        reply whose audio this is -- NOT to `self.run_id`, which is the
+        *session's current* run and has already moved on when reply *n* is
+        still draining after run *n+1* was acked (see `_begin` below; task 21
+        Part B, rulings 1 and 4). The 6.1 hold above is the session's and is
+        unaffected; only the recorder's write is keyed per reply.
         """
         self.audio_open = bool(open_)
         if open_:
@@ -264,7 +272,13 @@ class RunObserver:
         # What became of this reply's audio goes on its turn (migration 0009);
         # the recorder owns the classification, the timing and the write, and
         # never raises back into here. `brain.app` binds its store.
-        RECORDER.note_audio(self, open_, why or ("audio.start" if open_ else "audio.end"))
+        RECORDER.note_audio(
+            self,
+            open_,
+            why or ("audio.start" if open_ else "audio.end"),
+            run_id=run_id or self.run_id,
+            spoken_ms=spoken_ms,
+        )
 
     # ------------------------------------------------------------- the pump
 
@@ -321,7 +335,9 @@ class RunObserver:
                 # reached the gateway" rather than "reached it and made no
                 # sound". A run whose audio opened is `note_audio`'s and this
                 # is a no-op for it.
-                RECORDER.note_run_end(self, self.done)
+                # Ruling 1: keyed on the run this terminal is for, which
+                # `on_frame` has already checked is this observer's current one.
+                RECORDER.note_run_end(self, self.done, run_id=str(run_id))
             for sink in list(self._sinks):
                 await sink.on_run_end(self.done)
 
