@@ -32,7 +32,9 @@ Read this first; the history below is context.
   three lines to `brain.env` and restarting; then a window in which gx10-2
   re-arms the file, daemon-reloads, and restarts Tier B, TTS, STT in that
   order, each verified. Order is brain first because every engine ignores
-  a key until restarted to check one.
+  a key until restarted to check one. Ryan's copy is done (2026-09-07);
+  the file on gx10-1 should be checked for mode 600 and for the three
+  `BRAIN_*` lines before use.
 - First steps next session, in order: (1) list agents, re-establish both
   workers (addresses in "The worker" below); (2) pull, read results 21 as
   pushed, write Part C's table from the store via gx10-1's worker; (3)
@@ -432,9 +434,10 @@ Ryan is ordering and the Reachy powered on the desk.
 
 ## Open items Ryan owns
 
-- Copy the speech-box key file from gx10-2 to gx10-1 (`scp -3` from the
-  laptop, then `chmod 600` on gx10-1; `bench/22/key-transfer.md`). Gates
-  task 22's cutover.
+- Done 2026-09-07: Ryan copied the speech-box key file to gx10-1
+  (`~/.config/hexapod/speech-box.env`, from gx10-2's `.pending` file).
+  Task 22's cutover no longer waits on him; next session gx10-1's worker
+  appends the three lines to `brain.env` and restarts, then the window.
 - gx10-2's wired port: no carrier since its 2026-09-06 23:30 boot; cable,
   jack or switch. Restoring it takes the speech hop off Wi-Fi (one line in
   `deploy/gx10-2/box.env` plus a scheduled restart of the three engines).
