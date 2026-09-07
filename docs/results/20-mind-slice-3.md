@@ -10,6 +10,55 @@ rebased onto `main` first, because `gx10-1` pushes to the same branch.
 
 ## Part A: the spoken outcome of every reply
 
+> ### CORRECTION, 2026-09-07: this wiring did not work. Five defects.
+>
+> Task 21's live check on `gx10-1` ran the recorder against real replies on the
+> running brain and found **five** defects in what Part A describes below. The
+> evidence and the fixes are in `docs/results/21-*.md`; this section is left as
+> written, because it is what was believed at the time, and corrected here
+> rather than quietly edited.
+>
+> Everything below about the schema, the corpus marks, the counts and the drain
+> still holds — the defects are in the **recorder**, the four call sites that
+> fill the column, not in the column or in what reads it.
+>
+> 1. **The mark keys on the wrong run.** `note_audio` re-reads
+>    `observer.run_id` at `audio.end`, and `driven._begin()` moves it on the
+>    next `user_message_ack`. A reply still draining when the next ack lands
+>    resolves its turn by the **new** run and writes onto the wrong row. The run
+>    id had to be captured at `audio.start` and carried through; it was not.
+> 2. **A finished reply is re-marked `cut`.** `_started.pop` returns None the
+>    second time, so `audio_started` is False; with `emitted > 0` `classify`
+>    takes the ended-early branch, and `"closed"` is in `CANCEL_MARKERS` to
+>    catch `aclose`'s "observer closed". A reply that already wrote `spoken` is
+>    overwritten when the Pi closes its per-reply socket. There is no
+>    "already written for this run" guard and there should be.
+> 3. **A mark that arrives before the turn row is dropped.** `_turn_for` returns
+>    None and the write is abandoned. Worse, the comment beside it calls that
+>    "not an error" — true for a reply a gate dropped, wrong for the driven
+>    path, where the audio can end before the turn is persisted. **The comment
+>    made a bug look like a decision**, which is the worst of the five.
+> 4. **`spoken_ms` is the send window, not audio.** It is the monotonic gap
+>    between `audio.start` and the end as the brain saw them. The docstring did
+>    say "the gateway's own clock, not the Pi's", so the field is not lying, but
+>    it is named as if it were audio duration.
+> 5. **`chunks` is credited to the wrong run too** — found here after the other
+>    four were reported. `note_chunk` also reads `observer.run_id` at call time
+>    and `session.py` calls it per clause while audio drains, so once the next
+>    ack lands the remaining clauses land on the next run's counter: short on
+>    the turn that spoke them, inflated on one that did not. `note_run_end`'s
+>    `if str(run_id) in self._started` guard is stale for the same reason. All
+>    three entry points share defect 1's root and have to be fixed together.
+>
+> **Why the tests missed it.** They covered a terminal arriving while audio was
+> open — the adjacent ordering hazard — and treated that as the ordering
+> question. A second run *starting* mid-audio was never tested, and every one of
+> defects 1, 2 and 5 lives in that gap.
+>
+> This is exactly the item this file's own "what is left for the live
+> verification" list put first: *nothing in this task has watched a real reply
+> go out and come back marked*. It had not, and this is what that was worth.
+
 ### A.1 Migration 0009, and the one method that writes it
 
 `speech_outcome` (`spoken`, `cut`, `cancelled`, `silent`, or NULL), `spoken_ms`
