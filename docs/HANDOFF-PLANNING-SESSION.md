@@ -8,7 +8,17 @@ in short form.
 
 ## State at pause (2026-09-07, Ryan's weekly usage cap)
 
-Read this first; the history below is context.
+Read this first; the history below is context. **Resumed the same
+evening at Ryan's word ("let's keep going through Phase 3"):** both
+workers were woken; gx10-1 runs the keys restart and the task 22 Part D
+cutover handshake with gx10-2 (the two may message each other directly
+for that step only), then B.2's re-run and tonight's window write-up;
+gx10-2 then takes task 23 (`docs/tasks/23-mind-views-and-the-drain-gate.md`,
+720b288): the mind's console views the Phase 3 gate names (affect
+history, route and intentions, nights, a day's speech), the drain gate on
+`speech_outcome`, and results 21's leftovers. Decision 20: the OAK 4 D
+Pro W is ordered. Ryan's observation that speech is perfect when the
+agents are idle is in section 9 and the workers know it.
 
 - The robot runs on the two-box path (decision 19): Tier A and the brain
   on gx10-1, STT, TTS and Tier B on gx10-2 at 10.0.0.46 over Wi-Fi at
