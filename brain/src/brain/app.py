@@ -257,6 +257,14 @@ class Config:
     tier_b_url: str = DEFAULT_TIER_B_URL
     tier_a_model: str = "tier-a"
     tier_b_model: str = "tier-b"
+    #: Task 22. Tier B's key, when Tier B is gx10-2's keyed engine. Empty means
+    #: send no Authorization header, which is every keyless engine including a
+    #: local Tier B, so the default changes nothing.
+    #:
+    #: There is deliberately no Tier A equivalent yet: Tier A runs on gx10-1
+    #: itself, on loopback, and has nothing to authenticate to. When it needs
+    #: one it is the same two lines.
+    tier_b_key: str = ""
     session_id: str = "reachy"
     token: str | None = None
     align: bool = True
@@ -447,6 +455,7 @@ class Config:
             tier_b_url=get("BRAIN_TIER_B_URL", DEFAULT_TIER_B_URL),
             tier_a_model=get("BRAIN_TIER_A_MODEL", "tier-a"),
             tier_b_model=get("BRAIN_TIER_B_MODEL", "tier-b"),
+            tier_b_key=get("BRAIN_TIER_B_KEY", ""),
             session_id=get("BRAIN_SESSION_ID", "reachy"),
             token=get("BRAIN_TOKEN") or None,
             align=_flag(get("BRAIN_ALIGN_PREFIX"), True),
@@ -740,7 +749,13 @@ class Brain:
         self.gateway = ModelGateway(
             GatewayConfig(
                 a=TierConfig(base_url=cfg.tier_a_url, served_model_name=cfg.tier_a_model),
-                b=TierConfig(base_url=cfg.tier_b_url, served_model_name=cfg.tier_b_model),
+                b=TierConfig(
+                    base_url=cfg.tier_b_url,
+                    served_model_name=cfg.tier_b_model,
+                    # Task 22: `gateway.py` sends `Authorization: Bearer` only
+                    # when this is non-empty, so an unkeyed Tier B is untouched.
+                    api_key=cfg.tier_b_key,
+                ),
             ),
             ledger=store_ledger_sink(self.store),
             # Task 11 Part C: the recall embedder, in this process and behind

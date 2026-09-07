@@ -170,3 +170,41 @@ def test_the_tts_wrapper_leaves_health_open_and_guards_the_rest():
     # constant-time comparison, the same as vLLM's middleware
     assert "secrets.compare_digest" in src
     assert "status_code=401" in src
+
+
+# ------------------------------------------------------------- Tier B's key
+
+
+def test_the_app_config_reads_the_tier_b_key():
+    """[task 22] `BRAIN_TIER_B_KEY`.
+
+    Task 22 Part B found that Tier B's key had nowhere to go: `TierConfig`
+    carried an `api_key` and the gateway sent it, but nothing populated it —
+    `GatewayConfig.from_mapping` is called only from a contract test, and
+    `app.Config` had no key field. The cutover's first step would have restarted
+    Tier B with a key and left the brain unable to send one.
+    """
+    from brain.app import Config
+
+    assert Config.from_env({"BRAIN_TIER_B_KEY": "tier-b-secret"}).tier_b_key == "tier-b-secret"
+
+
+def test_the_tier_b_key_defaults_to_empty():
+    """Empty is the shipped state: `gateway.py` sends no Authorization header
+    at all when the key is empty, so a local, unkeyed Tier B is unchanged."""
+    from brain.app import Config
+
+    assert Config.from_env({}).tier_b_key == ""
+
+
+def test_the_gateway_sends_the_tier_b_key_as_a_bearer_and_nothing_when_empty():
+    """The other end of the wire: what `TierConfig.api_key` actually produces."""
+    from brain.gateway.gateway import _headers
+    from brain.gateway.types import TierConfig
+
+    keyed = _headers(TierConfig(base_url="http://x", served_model_name="tier-b",
+                                    api_key="tier-b-secret"))
+    assert keyed.get("Authorization") == "Bearer tier-b-secret"
+
+    bare = _headers(TierConfig(base_url="http://x", served_model_name="tier-b"))
+    assert "Authorization" not in bare

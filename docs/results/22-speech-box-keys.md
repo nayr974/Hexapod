@@ -74,11 +74,22 @@ So Tier B's key can be set on the engine but the brain has no way to send it.
 Part D step 1 restarts Tier B with a key and then expects the brain's Tier B
 calls to succeed; they would fail closed until this exists.
 
-**Recommended:** `BRAIN_TIER_B_KEY` (and `BRAIN_TIER_A_KEY` for symmetry) in
-`app.Config`, passed to `TierConfig(api_key=...)`. One line each. `app.py` is not
-in this task's file list, so it is recorded here rather than done — but it is a
-prerequisite for Part D, not a nicety, and it is the one thing that would make
-the first cutover step fail.
+**Done, at the planning session's request after this was reported:**
+`Config.tier_b_key` reads `BRAIN_TIER_B_KEY` and is passed to
+`TierConfig(api_key=...)`. Empty means the gateway sends no `Authorization`
+header at all (`gateway.py:_headers`), so a local, unkeyed Tier B is unchanged.
+
+No `BRAIN_TIER_A_KEY` was added. Tier A runs on `gx10-1` itself, on loopback,
+and has nothing to authenticate to; an unused field would be a knob that has
+never been exercised. When it needs one it is the same two lines.
+
+**And it changed Part D's order.** The finding underneath it — that every engine
+ignores a key until it is configured to check one — means the brain can take its
+keys *first*, harmlessly, against engines that are still unkeyed. The planning
+session re-ordered the cutover accordingly: `gx10-1`'s brain restarts first with
+all three keys in `brain.env`, then each engine restarts with its own, verified
+before the next. The brief's original order would have spent a fail-closed
+minute on every engine.
 
 ## Part C: the keys and the overlays
 
@@ -148,6 +159,6 @@ on a window the planning session names. Before it can:
 
 | File | Change | Why |
 |---|---|---|
-| `brain/src/brain/app.py` | two `api_key=` kwargs | the clients are inert without them; task 20 set the precedent and the planning session asked for the equivalent then |
+| `brain/src/brain/app.py` | two `api_key=` kwargs for the voice clients, and `Config.tier_b_key` + the `TierConfig` kwarg for Tier B | the clients are inert without them; the Tier B half was added at the planning session's request after Part B reported it missing. One existing line was reformatted from one line to five to take the new kwarg — the only non-additive edit in this task |
 | `deploy/models.lock`, `deploy/gx10-2/models.lock`, `deploy/models.md` | `run_server.py`'s hash and size | the brief told this task to edit that file; leaving four stale records of it would be worse |
 | `.gitignore` | `speech-box.env` | so a stray copy inside the tree cannot be committed |
