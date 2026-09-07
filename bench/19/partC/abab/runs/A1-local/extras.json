@@ -1,0 +1,632 @@
+{
+ "label": "A1-local",
+ "arm_dir": "/home/ryan/Repos/Hexapod/bench/19/partC/abab/runs/A1-local",
+ "generated": "2026-09-07T11:35:37+00:00",
+ "store": "/home/ryan/Repos/Hexapod/bench/19/partC/abab/runs/A1-local/store-snapshot.sqlite",
+ "run_ids": [
+  "r46c810b7b4fb",
+  "r7f3bd0676cee",
+  "r7a67e0859d48",
+  "r21354443a7db",
+  "ra2da3f9904fc",
+  "rd88fb0ede5a6",
+  "rbf8078421a3f",
+  "r12004c5dc54d",
+  "r286c55347f45",
+  "re664f7c69df5"
+ ],
+ "turns": [
+  {
+   "n": 1,
+   "run": "r46c810b7b4fb",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 324.839,
+      "total_ms": 560.563,
+      "decode_ms": 235.724,
+      "completion_tokens": null,
+      "tok_s": null,
+      "finish_reason": null,
+      "error": "GeneratorExit"
+     },
+     {
+      "burst": "2",
+      "ttft_ms": 673.986,
+      "total_ms": 6687.037,
+      "decode_ms": 6013.051,
+      "completion_tokens": 45,
+      "tok_s": 7.483721658106674,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 45,
+    "decode_s": 6.013051000000001,
+    "aborted": 1,
+    "tok_s": 7.483721658106674
+   },
+   "feed_stt": {
+    "utterance": "5639-40744-0009",
+    "duration_s": 2.375,
+    "partials": 8,
+    "first_partial_s": 0.648,
+    "first_partial_before_eos_s": 1.7261,
+    "final_s": 0.1224,
+    "final_text_chars": 35,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -1455.152,
+    "eos_to_commit_ms": 351.982,
+    "eos_to_final_ms": 393.181,
+    "commit_to_final_ms": 41.199,
+    "final_to_send_ms": 0.272,
+    "transcript_chars": 35,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 2,
+   "run": "r7f3bd0676cee",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 323.506,
+      "total_ms": 1168.842,
+      "decode_ms": 845.3360000000001,
+      "completion_tokens": null,
+      "tok_s": null,
+      "finish_reason": null,
+      "error": "GeneratorExit"
+     },
+     {
+      "burst": "2",
+      "ttft_ms": 682.365,
+      "total_ms": 1120.817,
+      "decode_ms": 438.452,
+      "completion_tokens": 3,
+      "tok_s": 6.842254112194722,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 3,
+    "decode_s": 0.438452,
+    "aborted": 1,
+    "tok_s": 6.842254112194722
+   },
+   "feed_stt": {
+    "utterance": "4970-29095-0034",
+    "duration_s": 5.81,
+    "partials": 15,
+    "first_partial_s": 0.8693,
+    "first_partial_before_eos_s": 4.9414,
+    "final_s": 0.0434,
+    "final_text_chars": 73,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -4591.029,
+    "eos_to_commit_ms": 351.974,
+    "eos_to_final_ms": 393.875,
+    "commit_to_final_ms": 41.901,
+    "final_to_send_ms": 0.249,
+    "transcript_chars": 73,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 3,
+   "run": "r7a67e0859d48",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 328.202,
+      "total_ms": 2506.335,
+      "decode_ms": 2178.133,
+      "completion_tokens": null,
+      "tok_s": null,
+      "finish_reason": null,
+      "error": "GeneratorExit"
+     },
+     {
+      "burst": "2",
+      "ttft_ms": 717.094,
+      "total_ms": 3738.546,
+      "decode_ms": 3021.4519999999998,
+      "completion_tokens": 15,
+      "tok_s": 4.96450051167452,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 15,
+    "decode_s": 3.0214519999999996,
+    "aborted": 1,
+    "tok_s": 4.96450051167452
+   },
+   "feed_stt": {
+    "utterance": "6829-68769-0028",
+    "duration_s": 3.29,
+    "partials": 10,
+    "first_partial_s": 0.9662,
+    "first_partial_before_eos_s": 2.3234,
+    "final_s": 0.3627,
+    "final_text_chars": 53,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -2293.207,
+    "eos_to_commit_ms": 351.976,
+    "eos_to_final_ms": 392.717,
+    "commit_to_final_ms": 40.741,
+    "final_to_send_ms": 0.29,
+    "transcript_chars": 53,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 4,
+   "run": "r21354443a7db",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 351.208,
+      "total_ms": 686.96,
+      "decode_ms": 335.752,
+      "completion_tokens": null,
+      "tok_s": null,
+      "finish_reason": null,
+      "error": "GeneratorExit"
+     },
+     {
+      "burst": "2",
+      "ttft_ms": 722.476,
+      "total_ms": 1712.754,
+      "decode_ms": 990.2779999999999,
+      "completion_tokens": 9,
+      "tok_s": 9.088357006820308,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 9,
+    "decode_s": 0.9902779999999999,
+    "aborted": 1,
+    "tok_s": 9.088357006820308
+   },
+   "feed_stt": {
+    "utterance": "8455-210777-0029",
+    "duration_s": 3.085,
+    "partials": 8,
+    "first_partial_s": 0.926,
+    "first_partial_before_eos_s": 2.158,
+    "final_s": 0.0438,
+    "final_text_chars": 38,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -1807.899,
+    "eos_to_commit_ms": 351.973,
+    "eos_to_final_ms": 393.605,
+    "commit_to_final_ms": 41.632,
+    "final_to_send_ms": 0.295,
+    "transcript_chars": 38,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 5,
+   "run": "ra2da3f9904fc",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": null,
+      "total_ms": 19914.581,
+      "decode_ms": null,
+      "completion_tokens": 181,
+      "tok_s": null,
+      "finish_reason": "tool_calls",
+      "error": null
+     },
+     {
+      "burst": null,
+      "ttft_ms": 548.494,
+      "total_ms": 6197.801,
+      "decode_ms": 5649.307000000001,
+      "completion_tokens": 41,
+      "tok_s": 7.2575273391939925,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 41,
+    "decode_s": 5.649307,
+    "aborted": 1,
+    "tok_s": 7.2575273391939925
+   },
+   "feed_stt": {
+    "utterance": "1580-141083-0008",
+    "duration_s": 4.305,
+    "partials": 13,
+    "first_partial_s": 0.4477,
+    "first_partial_before_eos_s": 3.8568,
+    "final_s": 0.0945,
+    "final_text_chars": 64,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -3587.226,
+    "eos_to_commit_ms": 351.964,
+    "eos_to_final_ms": 364.161,
+    "commit_to_final_ms": 12.197,
+    "final_to_send_ms": 0.225,
+    "transcript_chars": 64,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 6,
+   "run": "rd88fb0ede5a6",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": null,
+      "total_ms": 9951.361,
+      "decode_ms": null,
+      "completion_tokens": 83,
+      "tok_s": null,
+      "finish_reason": "tool_calls",
+      "error": null
+     },
+     {
+      "burst": null,
+      "ttft_ms": 503.849,
+      "total_ms": 17343.005,
+      "decode_ms": 16839.156000000003,
+      "completion_tokens": 108,
+      "tok_s": 6.413623105576074,
+      "finish_reason": "tool_calls",
+      "error": null
+     },
+     {
+      "burst": null,
+      "ttft_ms": 594.571,
+      "total_ms": 3226.799,
+      "decode_ms": 2632.228,
+      "completion_tokens": 25,
+      "tok_s": 9.497657497754753,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 133,
+    "decode_s": 19.471384000000004,
+    "aborted": 1,
+    "tok_s": 6.830536545322098
+   },
+   "feed_stt": {
+    "utterance": "121-127105-0032",
+    "duration_s": 3.17,
+    "partials": 10,
+    "first_partial_s": 0.8471,
+    "first_partial_before_eos_s": 2.3232,
+    "final_s": 0.1761,
+    "final_text_chars": 47,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -2133.532,
+    "eos_to_commit_ms": 351.963,
+    "eos_to_final_ms": 365.448,
+    "commit_to_final_ms": 13.485,
+    "final_to_send_ms": 0.183,
+    "transcript_chars": 47,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 7,
+   "run": "rbf8078421a3f",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 328.954,
+      "total_ms": 1486.11,
+      "decode_ms": 1157.156,
+      "completion_tokens": null,
+      "tok_s": null,
+      "finish_reason": null,
+      "error": "GeneratorExit"
+     },
+     {
+      "burst": "2",
+      "ttft_ms": 760.165,
+      "total_ms": 4280.347,
+      "decode_ms": 3520.182,
+      "completion_tokens": 21,
+      "tok_s": 5.965600642239521,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 21,
+    "decode_s": 3.5201819999999997,
+    "aborted": 1,
+    "tok_s": 5.965600642239521
+   },
+   "feed_stt": {
+    "utterance": "8455-210777-0054",
+    "duration_s": 2.52,
+    "partials": 6,
+    "first_partial_s": 0.7274,
+    "first_partial_before_eos_s": 1.7925,
+    "final_s": 0.1242,
+    "final_text_chars": 26,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -1523.393,
+    "eos_to_commit_ms": 351.974,
+    "eos_to_final_ms": 393.21,
+    "commit_to_final_ms": 41.236,
+    "final_to_send_ms": 0.279,
+    "transcript_chars": 26,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 8,
+   "run": "r12004c5dc54d",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 2289.335,
+      "total_ms": 5470.895,
+      "decode_ms": 3181.5600000000004,
+      "completion_tokens": null,
+      "tok_s": null,
+      "finish_reason": null,
+      "error": "GeneratorExit"
+     },
+     {
+      "burst": "2",
+      "ttft_ms": 1282.582,
+      "total_ms": 6641.765,
+      "decode_ms": 5359.183,
+      "completion_tokens": 35,
+      "tok_s": 6.530846212939547,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 35,
+    "decode_s": 5.359183,
+    "aborted": 1,
+    "tok_s": 6.530846212939547
+   },
+   "feed_stt": {
+    "utterance": "7021-85628-0005",
+    "duration_s": 5.015,
+    "partials": 12,
+    "first_partial_s": 0.8478,
+    "first_partial_before_eos_s": 4.1668,
+    "final_s": -2.6523,
+    "final_text_chars": 36,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "first_delta",
+    "eos_to_first_partial_ms": null,
+    "eos_to_commit_ms": null,
+    "eos_to_final_ms": null,
+    "commit_to_final_ms": null,
+    "final_to_send_ms": null,
+    "transcript_chars": 0,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 9,
+   "run": "r286c55347f45",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 356.949,
+      "total_ms": 1710.557,
+      "decode_ms": 1353.608,
+      "completion_tokens": null,
+      "tok_s": null,
+      "finish_reason": null,
+      "error": "GeneratorExit"
+     },
+     {
+      "burst": "2",
+      "ttft_ms": 688.929,
+      "total_ms": 9959.296,
+      "decode_ms": 9270.367,
+      "completion_tokens": 58,
+      "tok_s": 6.256494483983212,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 58,
+    "decode_s": 9.270367,
+    "aborted": 1,
+    "tok_s": 6.256494483983212
+   },
+   "feed_stt": {
+    "utterance": "4446-2273-0001",
+    "duration_s": 4.66,
+    "partials": 20,
+    "first_partial_s": 0.7654,
+    "first_partial_before_eos_s": 3.894,
+    "final_s": 0.0432,
+    "final_text_chars": 84,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -3543.713,
+    "eos_to_commit_ms": 351.973,
+    "eos_to_final_ms": 393.409,
+    "commit_to_final_ms": 41.436,
+    "final_to_send_ms": 0.211,
+    "transcript_chars": 84,
+    "pcm_seconds": 0.0
+   }
+  },
+  {
+   "n": 10,
+   "run": "re664f7c69df5",
+   "decode": {
+    "calls": [
+     {
+      "burst": "1",
+      "ttft_ms": 344.128,
+      "total_ms": 1993.823,
+      "decode_ms": 1649.6950000000002,
+      "completion_tokens": null,
+      "tok_s": null,
+      "finish_reason": null,
+      "error": "GeneratorExit"
+     },
+     {
+      "burst": "2",
+      "ttft_ms": 717.004,
+      "total_ms": 9023.7,
+      "decode_ms": 8306.696,
+      "completion_tokens": 47,
+      "tok_s": 5.658085958604961,
+      "finish_reason": "stop",
+      "error": null
+     }
+    ],
+    "tokens": 47,
+    "decode_s": 8.306696,
+    "aborted": 1,
+    "tok_s": 5.658085958604961
+   },
+   "feed_stt": {
+    "utterance": "1089-134686-0037",
+    "duration_s": 5.21,
+    "partials": 14,
+    "first_partial_s": 0.9676,
+    "first_partial_before_eos_s": 4.242,
+    "final_s": 0.1267,
+    "final_text_chars": 67,
+    "error": null
+   },
+   "marks_stt": {
+    "anchor": "speech_end",
+    "eos_to_first_partial_ms": -3971.941,
+    "eos_to_commit_ms": 351.963,
+    "eos_to_final_ms": 396.851,
+    "commit_to_final_ms": 44.888,
+    "final_to_send_ms": 0.22,
+    "transcript_chars": 67,
+    "pcm_seconds": 0.0
+   }
+  }
+ ],
+ "summary": {
+  "**Tier A decode tok/s** (per turn, ledger)": {
+   "n": 10,
+   "p50": 6.530846212939547,
+   "p90": 7.483721658106674,
+   "min": 4.96450051167452,
+   "max": 9.088357006820308
+  },
+  "STT first partial s (harness: audio out -> partial back)": {
+   "n": 10,
+   "p50": 0.8471,
+   "p90": 0.9662,
+   "min": 0.4477,
+   "max": 0.9676
+  },
+  "STT final s (harness: end of speech -> final)": {
+   "n": 10,
+   "p50": 0.0945,
+   "p90": 0.1761,
+   "min": -2.6523,
+   "max": 0.3627
+  },
+  "gateway commit -> final ms (the STT engine's round trip)": {
+   "n": 9,
+   "p50": 41.236,
+   "p90": 44.888,
+   "min": 12.197,
+   "max": 44.888
+  },
+  "gateway eos -> final ms": {
+   "n": 9,
+   "p50": 393.21,
+   "p90": 396.851,
+   "min": 364.161,
+   "max": 396.851
+  },
+  "gateway eos -> commit ms (the endpointer's hold)": {
+   "n": 9,
+   "p50": 351.973,
+   "p90": 351.982,
+   "min": 351.963,
+   "max": 351.982
+  },
+  "eos - first partial s (positive: partials precede eos)": {
+   "n": 10,
+   "p50": 2.3234,
+   "p90": 4.242,
+   "min": 1.7261,
+   "max": 4.9414
+  }
+ },
+ "gpu": {
+  "file": "/home/ryan/Repos/Hexapod/bench/19/partC/abab/runs/A1-local/gpu-arm.csv",
+  "n": 357,
+  "first": "2026-09-07T10:54:05+00:00",
+  "last": "2026-09-07T11:00:01+00:00",
+  "power_p50": 34.5,
+  "power_p90": 44.41,
+  "power_max": 79.19,
+  "util_p50": 96.0,
+  "temp_max": 69.0,
+  "throttle_reasons": {
+   "0x0000000000000000": 357
+  }
+ },
+ "tiers": {
+  "file": "/home/ryan/Repos/Hexapod/bench/19/partC/abab/runs/A1-local/tiers.csv",
+  "n": 2300,
+  "a_running_p50": 0.0,
+  "a_running_max": 2.0,
+  "a_waiting_p50": 0.0,
+  "a_waiting_max": 0.0,
+  "a_ms_p50": 0.005635,
+  "a_ms_max": 0.013447,
+  "b_running_p50": 0.0,
+  "b_running_max": 1.0,
+  "b_waiting_p50": 0.0,
+  "b_waiting_max": 1.0,
+  "b_ms_p50": 0.004964,
+  "b_ms_max": 0.012784,
+  "na": {}
+ }
+}

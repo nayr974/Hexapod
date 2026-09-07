@@ -1,0 +1,30 @@
+=== task 15 D.3 ten turns on the head link (A1-local), 2026-09-07T10:54:10Z
+# state.room_now as the ten turns find it (read-only)
+row ts: 2026-09-06T13:03:52.999Z writer: bench.14.partD.presence
+payload: {}
+payload has no ts
+now: 2026-09-07T10:54:10.947+00:00
+mind.enabled: True
+mind.counters: {"aborted_for_voice": 0, "absent": 16, "acts": 0, "appraised": 0, "contract_failures": 0, "deduped": 0, "held": 0, "proposals_consumed": 0, "proposals_declined": 0, "proposals_delivered": 0, "proposals_made": 0, "ticks": 16, "unreachable": 0}
+mind.hold: {"aborted": 0, "aborted_by": {}, "active": false, "enabled": true, "expiries": 0, "held": false, "held_by": {}, "held_count": 0, "held_s": null, "holds": 0, "last_hold_s": null, "last_release": "", "max_s": 300.0, "reason": "", "release_waiters": 0, "releases": 0, "since": null, "since_ts": null, "total_hold_s": 0.0}
+mind.last_tick: {"at": "2026-09-07T10:54:06.050Z", "state": "absent"}
+# part F ten turns samplers, started 2026-09-07T10:54:11Z, each stopped by the PID here
+gpu_sample.sh      pid 2801540
+metrics_sample.sh  pid 2801541
+mic_feed exit 0
+[7/10] 8455-210777-0054  2.52s  ...
+    final='The letter ran as follows.' run=rbf8078421a3f drive_row=y driven_row=y
+[8/10] 7021-85628-0005  5.01s  ...
+    final='I may as well go and visit the king.' run=r12004c5dc54d drive_row=y driven_row=y
+[9/10] 4446-2273-0001  4.66s  ...
+    final='They asked him to come to see them in Chelsea and they spoke very tenderly of Hilda.' run=r286c55347f45 drive_row=y driven_row=y
+[10/10] 1089-134686-0037  5.21s  ...
+    final='In the silence, their dark fire kindled the dusk into a tawny glow.' run=re664f7c69df5 drive_row=y driven_row=y
+
+wrote /home/ryan/Repos/Hexapod/bench/15/partD/turns/measure.md
+
+10/10 utterances produced a run. Output in /home/ryan/Repos/Hexapod/bench/15/partD/turns
+stopped pid 2801540 (gpu.pid.txt)
+stopped pid 2801541 (metrics.pid.txt)
+pi_summary exit 0
+=== task 15 D.3 ten turns on the head link done, 2026-09-07T11:00:02Z -> /home/ryan/Repos/Hexapod/bench/15/partD/turns

@@ -1,0 +1,1 @@
+wrote /home/ryan/Repos/Hexapod/bench/19/partC/abab/runs/A1-local/measure.md  (20 chain rows, 11 Pi summaries)

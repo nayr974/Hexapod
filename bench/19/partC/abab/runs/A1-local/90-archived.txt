@@ -1,0 +1,4 @@
+# large artefacts moved out of bench/ for A1-local, 2026-09-07T11:35:37Z
+# CLAUDE.md: nothing over 5 MB under bench/; these are MOVED, never deleted.
+ca49ac64e5e3a792db6e726b82c0771284600e3ef286600887177b2a29b3d8c6  /home/ryan/bench-archive/19/partC/A1-local-store-snapshot.sqlite  (23310336 bytes)
+kept in bench/: /home/ryan/Repos/Hexapod/bench/19/partC/abab/runs/A1-local/pi-journal.txt (1763996 bytes)

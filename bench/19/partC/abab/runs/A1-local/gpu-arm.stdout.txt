@@ -1,0 +1,1 @@
+gpu_sample.sh: 2400s at 1s intervals -> /home/ryan/Repos/Hexapod/bench/19/partC/abab/runs/A1-local/gpu-arm.csv

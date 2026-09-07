@@ -1,0 +1,4 @@
+tier_sample.sh: 2400s at 1 s -> /home/ryan/Repos/Hexapod/bench/19/partC/abab/runs/A1-local/tiers.csv
+tier_sample.sh: tier A http://127.0.0.1:8000/metrics
+tier_sample.sh: tier B http://127.0.0.1:8004/metrics
+tier_sample.sh: done, output /home/ryan/Repos/Hexapod/bench/19/partC/abab/runs/A1-local/tiers.csv
