@@ -814,9 +814,69 @@ downloads its own copy and is blocked identically. The file is handled the
 way `speech-box.env` is: gitignored, never in a commit, a log, a results
 file or a message.
 
-**This box holds at B.2 until the planning session says the token is
-there.** Everything after it in Part B is done, so the hold costs nothing
-but the download itself.
+**This box held at B.2 until the token was in place, then resumed.**
+
+#### B.2 (resumed) — the checkpoint is down
+
+Token in place at 03:26Z, `~/.config/hexapod/hf.env`, mode 600.
+
+```
+begin 2026-09-08T03:27:16Z
+end   2026-09-08T03:55:20Z          28 min 04 s
+185 GB on disk, 32 files, 11 safetensors shards
+```
+
+**The wired uplink was the limit and was saturated.** Measured mid-download
+over a 20 s window: **121.9 MB/s on `enP7s7` = 975 Mb/s of 1000**, against
+74.7 MB/s landing on disk. Nothing was worth tuning — `hf_transfer` is not
+installed and would have bought nothing against a maxed gigabit link. This is
+the number behind Ryan's decision to have `gx10-1` take its copy from this box
+over the 200G fabric rather than compete for the same pipe.
+
+#### What `config.json` says, reported before the shards finished
+
+| field | value | why it matters |
+|---|---|---|
+| `quant_method` | **`compressed-tensors`** | **the launcher's ModelOpt guard does not fire.** No `ALLOW_MODELOPT`, no decision needed from Ryan |
+| `format` | `mixed-precision` | the visual blocks are in `ignore` — the vision tower is unquantized |
+| `config_groups.group_0.format` | `nvfp4-pack-quantized` | |
+| `weights` | 4-bit float, group 16 | |
+| `input_activations` | **4-bit float, group 16** | this is a **W4A4** build |
+| `model_type` | `glm5_next` | |
+| `architectures` | `Glm5NextForConditionalGeneration` | matches the recipe's arch exactly |
+
+**Two things follow that shape what Part E should expect.**
+
+The guard question is settled the good way. The launcher refuses
+`quant_method=modelopt` because *those* builds emit intermittent corrupted
+token IDs (vLLM #54150, 4/9/8 U+FFFD on a Hangul probe against 0/0/0). Ryan's
+abliterated build is the same quantisation family as the recipe's own
+recommended `RedHatAI/GLM-5.3-Flash-NVFP4`, so it takes the safe path on its
+merits rather than by an override.
+
+And it is **W4A4, not W4A16.** The README says of the RedHatAI default that
+it "also quantizes activations to 4-bit (W4A4) where the weight-only builds
+are W4A16, so expect a few points lower on hard reasoning — but the output is
+**correct**." That sentence applies to this checkpoint too: it behaves like
+the recommended default in both respects. Part E's numbers should be read
+against the recipe's 46.9 tok/s at 74 % acceptance without expecting a
+weight-only build's reasoning quality.
+
+The 11th shard is `model_mtp.safetensors` — the MTP head, alongside
+`model-00001..00010`.
+
+#### The chat template
+
+The launcher passes `--chat-template /models/glm-5.3-flash-nvfp4/chat_template_mm.jinja`
+by explicit path, so this is required, not decorative; the README adds that
+without it "image requests 500". Copied **alongside** the checkpoint's own
+`chat_template.jinja` and `chat_template.thinking-off.jinja`, not over them —
+they are the model author's files and this task did not create them.
+
+```
+chat_template_mm.jinja  8,907 bytes
+sha256 e5762d409477a68783c262719330ee9b72790d124c3cf1baf2398985f2596d95  (identical to the repo's)
+```
 
 **The checkpoint was not switched and will not be.** The brief is explicit
 that the switch is Ryan's, and the two ungated alternatives above make
