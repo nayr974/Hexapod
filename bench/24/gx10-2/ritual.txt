@@ -1,0 +1,26 @@
+=== gx10-2 post-ritual 2026-09-08T05:02:37Z ===
+$ free -g
+               total        used        free      shared  buff/cache   available
+Mem:             121           7         114           0           1         114
+Swap:             15           0          15
+
+$ swapon --show
+NAME      TYPE SIZE USED PRIO
+/swap.img file  16G   0B   -2
+
+$ sysctl vm.swappiness
+vm.swappiness = 0
+
+/proc/meminfo:
+MemFree:        120546692 kB
+MemAvailable:   120114776 kB
+Cached:           972516 kB
+SwapTotal:      16777212 kB
+SwapFree:       16777212 kB
+
+GPU:
+13760, 472 MiB
+
+BEFORE the ritual, for comparison (04:30:48Z):
+  MemFree 119728744 kB  Cached 1700740 kB
+  swap: /swap.img file 16G used 348K prio -2

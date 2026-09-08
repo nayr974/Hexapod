@@ -40,6 +40,70 @@ inactive since task 19. Raw: `bench/24/gx10-1/01-part-a-stop.txt`.
 
 The Pi's app keeps reconnecting to `192.168.88.1`; that is fine and left alone.
 
+### Part C.2: the pre-launch ritual, and a correction to the brief
+
+Ryan ran `drop_caches`, cycled swap and set `vm.swappiness=0` on both boxes
+at ~05:00Z. `bench/24/gx10-2/ritual.txt`.
+
+```
+                total   used   free   shared  buff/cache  available
+Mem:              121      7    114        0           1         114
+Swap:              15      0     15
+MemFree 120,546,692 kB   Cached 972,516 kB   SwapFree 16,777,212 kB
+vm.swappiness = 0
+GPU: the desktop only, 472 MiB
+```
+
+`drop_caches` found little to do, and that is expected rather than a
+surprise: `drop-pagecache.py` had already returned the served checkpoint's
+185 GB, so `Cached` went in at 1.7 GiB and came out at 0.97 GiB.
+
+**I flagged that swap was still mounted, and I was wrong.** The brief's Part
+C.2 says `sudo swapoff -a`, so I stopped short of launching and asked for it
+to be run. The planning session corrected me — the brief's line was its
+error, and `gx10-1`'s worker had read the recipe's own documents. I checked
+all three citations in this box's clone rather than take the correction on
+faith, and they say the opposite of the brief:
+
+> **README:316–318** — "**Swap on with `vm.swappiness=0`** — not off. Fully
+> disabled, the worker dies during MoE marlin repack with no valve; at
+> default swappiness the kernel pages vLLM out mid-load and triggers a UVM
+> driver livelock that freezes the shard loader."
+
+> **OPEN-PROBLEMS:110–112** — "`vm.swappiness=0` on every node, and cycle
+> swap (`swapoff -a && swapon -a`) before launching. Do **not** disable swap
+> entirely — with no swap at all the worker is killed outright during MoE
+> marlin repack, which has no valve for that spike."
+
+> **DFLASH2-SPECULATIVE-DECODING:161–165** — "on 121 GB nodes at TP2 this
+> configuration leaves very little headroom, and **swap must be enabled with
+> `vm.swappiness=0`** — not disabled."
+
+So the state Ryan left is exactly the recipe's, and **had the brief's
+`swapoff -a` been followed, the worker rank would have been killed during
+the MoE marlin repack.** My reasoning had the livelock the wrong way round:
+it is caused by swap active at *default* swappiness during shard load, which
+the cycle and the zero are what prevent — not by swap existing.
+
+Raising it was still right; the flag cost about a minute and the answer came
+with citations. What would have been wrong is launching against the brief
+without saying anything, or trusting either document over the other without
+opening it.
+
+**One thing the same page says that nobody has acted on yet, and this box
+has a specific reason to care:**
+
+> **OPEN-PROBLEMS:114–115** — "**The workaround does not survive a reboot.**
+> Put it in `/etc/sysctl.d/` rather than applying it by hand; we lost three
+> boots to exactly that omission."
+
+`vm.swappiness=0` was applied by hand here. **This box rebooted unexpectedly
+once already today** (the `mstflint` lockup at 02:43Z, results 22), so the
+gap between "applied" and "persistent" is not hypothetical on `gx10-2` — a
+second lockup would bring the box back with the default swappiness and the
+next launch would hit the UVM livelock with nothing to explain it. It wants
+a `/etc/sysctl.d/` file, which is Ryan's to write.
+
 ### Part C.1: the NCCL environment
 
 Written 2026-09-08 by the `gx10-1` worker. Everything here is read-only on this
