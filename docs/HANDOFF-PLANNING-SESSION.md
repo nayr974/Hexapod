@@ -151,7 +151,26 @@ and once after the reboot with a cold page cache. Whether that is the
 cold cache, the taint, or something the lockup left behind is the
 question; the pair bench waits on it. Also brief material: the brain's
 STT reconnect spin wrote 2,381 lines in 2.5 minutes at 65 ms with no
-backoff. gx10-1's `netplan try` first crashed on
+backoff.
+
+**Root cause of the lockup, from the archived journal (ba3ce13,
+bench/22/lockup/): `mstflint` run against the ConnectX-7 at 02:30:36Z.**
+The out-of-tree `mstflint_access` module took the card's vendor-specific
+semaphore path and called a NULL PCI config accessor (`pc: 0x0`, `lr` in
+`pci_bus_read_config_dword`); the process died inside the kernel with
+interrupts disabled and a preempt count held, so that CPU never reached
+quiescence again: RCU stalls from 02:31:46Z, five soft lockups, the
+shutdown path timing out by 02:42Z. The fault does not predate tonight
+(the box had served since 2026-09-06 23:30 with no kernel fault), but
+that is not a clean bill: **`mstflint` is not run on either GB10 until a
+brief says why it did this**, since it is the standard firmware tool the
+pair bench would reach for. Nobody in the worker's session ran it; the
+timestamp identifies the operator (Ryan, most likely, while looking at
+the new link). The TTS container's log is gone with `docker run --rm`,
+so whether the engine was independently unhealthy is unanswerable; a
+logging driver or no `--rm` is the fix. The pair bench is no longer
+gated on the box's health, only on the `mstflint` rule and the TTS
+production question above. gx10-1's `netplan try` first crashed on
 a 715-byte all-NUL NetworkManager keyfile from the 2025-09-29 install
 (`/etc/netplan/90-NM-2edf06d6-....yaml`), which NM had tolerated 79
 times and netplan cannot; Ryan moved it to /root as `.corrupt`. Open:
