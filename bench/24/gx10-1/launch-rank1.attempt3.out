@@ -1,0 +1,2 @@
+2026-09-08T07:16:15Z rank1 launched: name=vllm_glm53 id=e7b3e91389f3 rank=1 host=192.168.200.1 master=192.168.200.2:29521 image=ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2 logs_pid=187981 gpu_pid=187982 mem_pid=187983 log=/home/ryan/Repos/Hexapod/bench/24/gx10-1/rank1-docker.log
+2026-09-08T07:16:17Z vllm_glm53 is running; watch it with: ./watch-rank1.sh

@@ -1,4 +1,4 @@
-# ==== 2026-09-08T06:12:07Z  gx10-1 rank 1  (launch-rank1.sh) ====
+# ==== 2026-09-08T07:16:15Z  gx10-1 rank 1  (launch-rank1.sh) ====
 # env: bench/24/env.sh 1 ; image ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2
 docker run \
   --gpus all \
@@ -55,7 +55,7 @@ docker run \
   --moe-backend marlin \
   --speculative-config '{"method":"dflash","model":"/models/dflash2-draft","num_speculative_tokens":7}' \
   --kv-cache-dtype fp8_e4m3 \
-  --kv-cache-memory 4445864591 \
+  --kv-cache-memory 3221225472 \
   --enforce-eager \
   --max-num-batched-tokens 8192 \
   --tool-call-parser glm47 \
