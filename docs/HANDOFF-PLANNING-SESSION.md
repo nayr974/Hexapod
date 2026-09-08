@@ -6,6 +6,76 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## GLM pair bench: state and next steps (2026-09-08 05:30Z, written at Ryan's request as his credits run out)
+
+**What happened.** Task 24 (`docs/tasks/24-glm-pair-bench.md`) launched
+GLM-5.3-Flash NVFP4 with DFlash2 across the pair: rank 1 on gx10-1 at
+05:02:19Z (container `7b509d097c90`), rank 0 on gx10-2 at 05:05:48Z
+(container `9b286006ab14...`). The ranks met over the fabric at 05:07:40Z,
+weights loaded on rank 1 in 183 s, and the MoE marlin repack began at
+05:10:47Z with MemFree about 6 to 12 GB on each box (the container held
+about 118 GB of 121). Within minutes both boxes went into the recipe's own
+livelock: the kernel answered pings, SSH timed out during banner
+exchange, RDP failed, both worker sessions went offline. Ryan
+hard-powered gx10-2 off first, then gx10-1 (gx10-1 stayed starved after
+its peer died). Swap was ON, cycled, `vm.swappiness=0` on both, which is
+what the recipe's docs (README 316-318, OPEN-PROBLEMS 110-114, the DFlash2
+doc 161-165) say to do; the recipe's failure table says the opposite
+("disable swap entirely" for the UVM livelock during shard load). The
+brief's swap line was corrected mid-task to the docs' form; the outcome
+says the failure table may have been right for a 121 GiB box.
+
+**On the boxes now.** Both rebooted by hard power-off. The robot's
+services are stopped on both (task 24 Part A) and do NOT start on boot;
+the bench containers were launched with `--restart no` and do not start
+either. `deploy/gx10-2/box.env` still binds the speech engines on
+192.168.200.2 and gx10-1's `brain.env` still points there. The netplan
+drop-ins, the NAT and the nftables scoped flush are persistent. Rank
+logs are on disk: `bench/24/gx10-1/rank1-docker.log` and
+`bench/24/gx10-2/launch/rank0-docker.log` (uncommitted), plus the 1 Hz
+samplers beside them; `docker logs <id>` also works since the containers
+were not removed.
+
+**First steps next session, in order.**
+1. Re-list agents. The workers are gx10-1 `Netplan corrupt config file
+   [b39eb4]` = `bridge:session_01GFKa7mUfcKoZ53FSRgToKX` and gx10-2
+   `gx10-2-hidden-stearns [e5ac5b]` = `bridge:session_01KNtoHe3YfdyCAYqRBQWZdT`;
+   if either is gone, Ryan starts a new Remote Control session on that
+   box and the address changes.
+2. Each worker, read-only first: `journalctl -b -1 -k` for the last
+   minutes before the power-off (OOM, hung tasks, swap), the last 200
+   lines of its rank log and the sampler tail (MemFree, swap used, GPU
+   power at 1 Hz), `docker ps -a` for the container's exit state.
+   Commit the logs under `bench/24/<box>/` if under 5 MB, else to
+   `~/bench-archive/24/` with sha256. Write the boot timeline into
+   results 24 as attempt 1.
+3. Read the recipe's `docs/GB10-KV-MEMORY-LADDER.md` and
+   `OPEN-PROBLEMS.md` for the repack's memory peak and what the authors'
+   boxes had free (they had no desktop session; ours have GNOME on the
+   GPU on both). Decide the one change for attempt 2 from the evidence,
+   not from guesswork. Candidates, one at a time: swap OFF (the failure
+   table's form); log the desktop sessions out on both boxes so the GPU
+   and RAM hold only the container; `gpu_memory_utilization` below 0.85.
+4. Attempt 2 only with Ryan present, after `drop_caches` again, with a
+   free-memory watch on both boxes that stops the containers by id if
+   MemFree falls under 2 GB with swap in use for more than 60 s, so a
+   livelock is aborted by the worker instead of by the power button.
+   Two unexplained failures and it stops for good; the checkpoint choice
+   (abliterated vs `RedHatAI/GLM-5.3-Flash-NVFP4`) is Ryan's.
+5. When Ryan says, restore the robot: on gx10-2 `systemctl --user start
+   tier-b-vllm`, then `tts-qwen3-vc`, then `stt-nemo-speech` (the gates
+   sequence them); on gx10-1 `systemctl --user start tier-a-vllm`, then
+   `brain`. The restore lists at the top of results 24 say the same.
+   Speech stays on the fabric addresses.
+
+**Numbers already won tonight, in results 24 and 22:** fabric transfer
+184 GB in 192 s (8.2 Gb/s, four curl streams, a floor); wired uplink
+975 Mb/s saturated for 28 min; weights loaded in 183 s from NVMe after
+a cache drop against the recipe's 610 s; the checkpoint is
+compressed-tensors W4A4, so the launcher's ModelOpt guard does not
+apply; the recipe's `NCCL_IB_GID_INDEX=3` would have been an IPv6
+link-local GID on gx10-1 (unset is right); no `mstflint` on either box.
+
 ## State at pause (2026-09-07, Ryan's weekly usage cap)
 
 Read this first; the history below is context. **Resumed the same
