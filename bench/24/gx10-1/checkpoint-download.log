@@ -1,0 +1,79 @@
+===== B.2 checkpoint: drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock -> /var/tmp/glm-5.3-flash-nvfp4 =====
+host gx10-1  start 2026-09-08T03:27:55+00:00
+token       : loaded from ~/.config/hexapod/hf.env (never printed)
+cmd         : hf download drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock --local-dir /var/tmp/glm-5.3-flash-nvfp4 --max-workers 8
+df before   : /dev/nvme0n1p2 982819848192 297405743104 635414069248  32% /
+rx_bytes(enp1s0f0np0) before: 2170057742
+exit=143  wall=42 s  end 2026-09-08T03:28:37+00:00
+rx_bytes(enp1s0f0np0) after : 4998056529
+df after    : /dev/nvme0n1p2 982819848192 297619673088 635200139264  32% /
+du -sb dest : 213302847	/var/tmp/glm-5.3-flash-nvfp4
+
+===== STOPPED BY PLAN CHANGE =====
+Ryan's decision, relayed by the planning session at ~03:28Z: only gx10-2
+pulls the checkpoint from the Hub, so the wired uplink is not shared; this
+box's copy comes over the fabric from gx10-2. The download below was
+stopped by PID (kill 3983198, the hf process; then 3983195/3983187, its
+wrapper) -- never by pattern.
+stop time      : 2026-09-08T03:28:37+00:00
+elapsed        : 158442 s from start 2026-09-08T03:27:55+00:00
+bytes on disk  : 213302847 B at the kill, 213302847 B after
+rx_bytes before: 2170057742
+rx_bytes at kill: 4972288076   delta 2802230334 B
+rx_bytes after : 4999061160   delta 2829003418 B
+rate over the fabric-NAT path: 17686 B/s from rx_bytes
+                              1346 B/s from bytes landed
+ps at the kill:
+  3983187 bash dl_ckpt.sh (wrapper)
+  3983195 bash dl_ckpt.sh (subshell holding the token env)
+  3983198 /home/ryan/.venvs/hf24/bin/python .../hf download ... --max-workers 8
+
+--- corrected arithmetic for the stop (the T_START in the block above was a bad constant) ---
+start          : 2026-09-08T03:27:55+00:00
+stop           : 2026-09-08T03:28:37+00:00
+elapsed        : 42 s
+rx_bytes delta on enp1s0f0np0 : 2802230334 B = 2.80 GB
+  => 66.7 MB/s = 0.53 Gb/s on the wire over the fabric-NAT path (gx10-2's uplink),
+     which matches the drafter's 61.6 MB/s minutes earlier.
+bytes retained on disk        : 213302847 B = 213.3 MB (5.1 MB/s)
+  The gap between 2.80 GB on the wire and 213 MB on disk is NOT explained here.
+  The 8 hf workers had in-flight/buffered data for the 20 GB shards that SIGTERM
+  discarded; the xet cache under ~/.cache/huggingface/xet holds only 5.4 MB. The
+  wire number is the throughput measurement; the disk number is what survived.
+
+--- what was on disk at the stop ---
+  17 small files complete (config.json, the .md/.json cards, both chat templates,
+     ablit/*.pt) and 6 partial shards as hf .incomplete files under
+     .cache/huggingface/download/: 128.0 MB, 63.9 MB, 9.5 MB, 7.3 MB, 2.2 MB, 2.2 MB
+--- disposition: MOVED ASIDE, not left in place ---
+  hf's .incomplete files are resumable only by another 'hf download'. The replacement
+  fetch is aria2c/curl from gx10-2 over the fabric, writing final filenames directly,
+  which cannot resume over them. So the whole partial state was moved to
+  /var/tmp/glm-5.3-flash-nvfp4.partial-hub/ and /var/tmp/glm-5.3-flash-nvfp4/ left
+  empty for a clean fabric pull. Nothing was deleted.
+/var/tmp/glm-5.3-flash-nvfp4/:
+total 8
+drwxrwxr-x  2 ryan ryan 4096 Sep  8 03:29 .
+drwxrwxrwt 18 root root 4096 Sep  8 03:29 ..
+
+/var/tmp/glm-5.3-flash-nvfp4.partial-hub/:
+total 168
+drwxrwxr-x  4 ryan ryan  4096 Sep  8 03:29 .
+drwxrwxrwt 18 root root  4096 Sep  8 03:29 ..
+drwxrwxr-x  2 ryan ryan  4096 Sep  8 03:27 ablit
+-rw-rw-r--  1 ryan ryan 10190 Sep  8 03:27 ABLIT_META.json
+drwxrwxr-x  3 ryan ryan  4096 Sep  8 03:27 .cache
+-rw-rw-r--  1 ryan ryan 10644 Sep  8 03:27 chat_template.jinja
+-rw-rw-r--  1 ryan ryan 11326 Sep  8 03:27 chat_template.thinking-off.jinja
+-rw-rw-r--  1 ryan ryan 53876 Sep  8 03:27 config.json
+-rw-rw-r--  1 ryan ryan  2544 Sep  8 03:27 CREDITS.md
+-rw-rw-r--  1 ryan ryan   177 Sep  8 03:27 generation_config.json
+-rw-rw-r--  1 ryan ryan  1635 Sep  8 03:27 .gitattributes
+-rw-rw-r--  1 ryan ryan 10445 Sep  8 03:27 LAYER_MAP.json
+-rw-rw-r--  1 ryan ryan  1592 Sep  8 03:27 LICENSE
+-rw-rw-r--  1 ryan ryan  1592 Sep  8 03:27 LICENSE-KEYS.md
+-rw-rw-r--  1 ryan ryan  6427 Sep  8 03:27 METHOD.md
+-rw-rw-r--  1 ryan ryan 11858 Sep  8 03:27 README.md
+-rw-rw-r--  1 ryan ryan  3795 Sep  8 03:27 RESPONSIBLE_USE.md
+-rw-rw-r--  1 ryan ryan  1869 Sep  8 03:27 VARIATIONS.json
+  du partial-hub: 213302847 B

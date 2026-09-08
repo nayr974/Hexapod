@@ -253,6 +253,443 @@ in bash gives `VLLM_HOST_IP=192.168.200.1 HEADLESS=--headless
 HEAD_IP=192.168.200.2 MPORT=29521 NCCL_SOCKET_IFNAME=enp1s0f0np0
 NCCL_IB_HCA=rocep1s0f0,roceP2p1s0f0 GID=unset RANGE=192.168.200.0/22`.
 
+### Part B: the inputs
+
+Raw under `bench/24/gx10-1/`: `image-provenance.txt` (registry query, pull log,
+what landed), `hub-filelist.txt`, `hub_filelist.py`, `verify_shards.py`,
+`drafter-download.log`, `drafter-verify.txt`, `checkpoint-download.log` (the
+Hub attempt and its stop), `checkpoint-filelist.txt`, `fetch-from-gx10-2.sh`,
+`route-hub.txt`, `fabric-gx10-1.txt`, `clone-and-patch.txt`,
+`derived-launch-rank1.txt`.
+
+Disk before any of it: `/dev/nvme0n1p2  916G  246G  624G  29% /` — one
+filesystem, so `/var/tmp` and `/home` share it and no symlink was needed.
+MemFree 99 GiB, swap 15 GiB (untouched; see the swap note under B.4).
+
+#### B.1 The image
+
+| | |
+|---|---|
+| tag | `ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2` |
+| expected (brief, and the recipe's README:138) | `sha256:4def0ef644cb2e9814136dcffd5e385e21bc594f48f3b292234051904abe85a6` |
+| **registry, before the pull** | `sha256:4def0ef644cb2e9814136dcffd5e385e21bc594f48f3b292234051904abe85a6` |
+| queried with | `docker manifest inspect --verbose` (docker 29.2.1); `skopeo` is not installed on this box; `docker buildx imagetools inspect` (buildx 0.31.1) agreed |
+| manifest list or platform manifest? | **neither differs — there is no list.** The tag points straight at a single-platform manifest, `application/vnd.docker.distribution.manifest.v2+json`, `platform arm64/linux`. So the manifest-list digest and the arm64 platform digest are the same value; nothing to record twice. |
+| config digest | `sha256:35c6f70ffcba62fd67d7b9d4b4e8300ad177201792ce9cdb1ea18fd449bc23b6` |
+| layers | 48, 14,204,567,814 B compressed (13.23 GiB) |
+| pull wall | **867 s** (14 min 27 s), 03:10:45Z → 03:25:12Z, `exit=0` |
+| **landed (`docker image inspect`)** | RepoDigest `ghcr.io/tonyd2wild/vllm-glm53-flash@sha256:4def0ef644cb2e9814136dcffd5e385e21bc594f48f3b292234051904abe85a6` — **matches the registry** · image Id `sha256:35c6f70ffcba62fd67d7b9d4b4e8300ad177201792ce9cdb1ea18fd449bc23b6` · Size 31,233,908,429 B · `arm64/linux` · created 2026-08-28T02:10:48Z |
+| disk avail before / after the pull | 666,702,491,648 B → 635,415,584,768 B, a 31,286,906,880 B delta against the image's 31,233,908,429 B |
+
+Same shape as task 17's `bench/17/partD/image-provenance.txt`: registry digest
+first with the query recorded, then the pull with its wall time, then what
+`docker image inspect` says landed.
+
+#### B.2 The checkpoint — pending: fabric pull from gx10-2
+
+**Status: not on this box yet.** Two things happened in sequence.
+
+*First, it was gated.* `drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock`
+is `gated: auto` — metadata public, files not. An anonymous
+`hf_hub_download` of `config.json` at 03:09Z returned:
+
+```
+GatedRepoError 401 ... Access to model
+drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-43-mtp-l45 is restricted.
+You must have access to it and be authenticated to access it. Please log in.
+```
+
+(the error names a sibling repo, `-l15-43-mtp-l45`, which is where the gate
+actually lives). No token existed on this box at that point:
+`~/.cache/huggingface/token` absent, no `HF_*` in `~/.config/hexapod/*.env`, none
+in the environment. Ryan accepted the terms and wrote a read token to
+`~/.config/hexapod/hf.env` (mode 600, one variable, `HF_TOKEN`), which appeared
+at 03:26Z. It is read only inside a subshell — `( set -a; . ~/.config/hexapod/hf.env; set +a; … )`
+— and is never echoed, logged or committed; only the path is recorded.
+
+*Then the plan changed.* At ~03:28Z, Ryan's decision via the planning session:
+**only gx10-2 pulls the checkpoint from the Hub**, so the two boxes do not share
+the wired uplink, and gx10-1's copy comes over the fabric from gx10-2. The
+direct-from-Hub download on this box had been running 42 s and was stopped.
+
+**The stop, as a measurement.** It is worth keeping, because it is the first
+number this box has for the fabric-NAT path to the internet under a real load.
+
+| | |
+|---|---|
+| started | 2026-09-08T03:27:55Z |
+| stopped | 2026-09-08T03:28:37Z — `kill 3983198` (the `hf` process), then `kill 3983195` and `kill 3983187` (its wrapper). **By PID, never by pattern.** |
+| elapsed | 42 s |
+| `rx_bytes` on `enp1s0f0np0` | 2,170,057,742 → 4,972,288,076 = **2,802,230,334 B** |
+| **rate on the wire** | **66.7 MB/s = 0.53 Gb/s** over the fabric through gx10-2's NAT — consistent with the drafter's 61.6 MB/s minutes earlier, so gx10-2's uplink, not the fabric, is the limit |
+| bytes retained on disk | 213,302,847 B (5.1 MB/s) |
+
+The gap between 2.80 GB on the wire and 213 MB on disk is **not explained
+here**. Eight `hf` workers had in-flight and buffered data for the 20 GB shards
+that `SIGTERM` discarded; the xet cache under `~/.cache/huggingface/xet` holds
+only 5.4 MB, so it is not hiding there. The wire figure is the throughput
+measurement; the disk figure is what survived. Recorded as it is rather than
+reconciled.
+
+**Disposition of the partial: moved aside, nothing deleted.** 17 small files
+were complete and 6 shards were partial, as `hf` `.incomplete` files under
+`.cache/huggingface/download/` (128.0 / 63.9 / 9.5 / 7.3 / 2.2 / 2.2 MB). Those
+are resumable only by another `hf download`; the replacement fetch is
+curl-over-HTTP from gx10-2, writing final filenames directly, which cannot
+resume over them. So the whole partial state was moved to
+`/var/tmp/glm-5.3-flash-nvfp4.partial-hub/` (213,302,847 B) and
+`/var/tmp/glm-5.3-flash-nvfp4/` left empty for a clean pull.
+
+**One thing the aborted download did settle, and it matters.** Its
+`config.json` was fetched and read with the uv venv (never the system
+interpreter):
+
+| | |
+|---|---|
+| `architectures` | `['Glm5NextForConditionalGeneration']` |
+| `model_type` | `glm5_next` |
+| **`quantization_config.quant_method`** | **`compressed-tensors`** |
+
+So Ryan's abliterated checkpoint is **not** a ModelOpt build, and the
+launcher's `ALLOW_MODELOPT` guard will **not** fire on it. The recipe's README
+(`README.md:19`, `:24`) lists the "keys-ablit" family as ModelOpt and says a
+compressed-tensors abliteration does not exist yet; this repo, last modified
+2026-08-31, is one, and the README predates it. That also means the vLLM #54150
+token-corruption warning the brief asks us to watch for does not apply on its
+face — but the brief's instruction stands unchanged: if it corrupts tokens where
+the recipe warns, say so and stop rather than switching checkpoints. To be
+re-read from the landed `config.json` after the fabric pull, not trusted from
+this one file.
+
+**The Hub's record for the repo**, taken before any download
+(`hub_filelist.py` → `hub-filelist.txt`; the same list, machine-readable, is
+`checkpoint-filelist.txt`):
+
+| | |
+|---|---|
+| revision | `80b6d18d77e3020f2384597081d405f19893f101` (last modified 2026-08-31 17:19 UTC) |
+| files | 32 — 15 LFS with a published sha256, 17 plain |
+| shards | `model-0000{1..9}-of-00010.safetensors` at ~20.00 GB each, `model-00010-of-00010.safetensors` 10,215,657,876 B |
+| plus | `model_mtp.safetensors` 7,618,560,424 B · `model.safetensors.index.json` 17,055,736 B (LFS) · `tokenizer.json` 20,217,541 B · two `ablit/refusal_direction_*.pt` |
+| **total** | **197,881,253,306 B = 184.29 GiB = 197.88 GB** |
+| free disk here, after the image | 592 GiB — room for it three times over |
+
+**The fetcher is written and waiting**: `bench/24/gx10-1/fetch-from-gx10-2.sh`,
+one command when the orchestrator says go. It refuses to start if
+`http://192.168.200.2:8099/index.txt` does not answer, rather than firing 32
+failing curls.
+
+- **The server shape decides how the number reads.** gx10-2 serves its verified
+  `/var/tmp/glm-5.3-flash-nvfp4/` read-only with `python3 -m http.server` on
+  `:8099`: no resume, no range support, no integrity check, and it **serialises
+  concurrent connections**. So the per-file rate is the server's single-thread
+  rate, only the aggregate could benefit from parallelism, and while one 17-20
+  GiB shard is being served the other streams sit in the accept queue looking
+  stalled. **That is not a hang and the script does not treat it as one**:
+  parallelism defaults to **4**, not 8, and there is **no per-file timeout** —
+  a short `curl -m` would kill a queued stream that was about to be served. The
+  script takes one `ss -tin dst 192.168.200.2:8099` sample 90 s in, so if only
+  one stream is moving that fact is in the log rather than in someone's memory.
+  A broken stream means refetching that whole file, and the per-file hash says
+  which.
+- **Transport: parallel `curl`s under `xargs -P4`, not `aria2c -x8`.** `aria2c`
+  is not installed on this box and installing it needs sudo, which a worker does
+  not have. With no range support on the server, `-s1` per file is all `aria2c`
+  could have done anyway, so `curl 8.5.0` with `--retry 3 --create-dirs` is the
+  equivalent and needs nothing.
+- **Three-way integrity, and the sources are checked against each other.**
+  (1) `index.txt` in gx10-2's served directory — one row per file,
+  `sha256  size  name`, each hash already confirmed there against its own local
+  file. (2) `checkpoint-filelist.txt` on this box, `size<TAB>name` for all 32
+  files, recorded from the Hub's API here before any download. (3) `sha256sum`
+  of what actually lands here. **1 vs 2 is checked before a byte moves** — a
+  disagreement means gx10-2's copy is wrong, and the script stops and says so
+  rather than shifting 184 GiB (the awk was smoke-tested against a synthetic
+  index: 0 disagreements). 3 vs 1 is checked after the transfer, and
+  `verify_shards.py` then runs the separate pass of 3 against the Hub's own
+  published sha256 — the same checker that verified the drafter.
+- It records `date +%s.%N` either side, `rx_bytes` on `enp1s0f0np0` either side,
+  `df` either side, and a 10 s mid-transfer rate sample. **This is the
+  fabric-throughput number task 19 left open**, so it is measured cleanly rather
+  than inferred.
+- Then, in order: copy `chat_template_mm.jinja` in, run `verify_shards.py`, and
+  re-read `quant_method` from the landed `config.json` with the uv venv.
+
+gx10-2's worker reports the same shape for its copy — 184.3 GiB, 32 files, 11
+safetensors shards — and the same `quant_method: compressed-tensors`
+(mixed-precision, `nvfp4-pack-quantized`, visual blocks in `ignore`), reached
+independently. Two boxes, two reads, one answer.
+
+**The checker.** Task 17's is `bench/17/partD/verify_checkpoint.py`, with the
+repo and revision hardcoded and a hub-cache snapshot path. It was generalised
+into `bench/24/gx10-1/verify_shards.py` (repo + local dir on the command line,
+`--local-dir` layout), keeping both of the fixes that file carries: a
+`.safetensors` shard with **no published hash is a loud failure**, never a
+silent fall-through to a size check; and `posix_fadvise(DONTNEED)` after each
+file so hashing 184 GiB does not pull the whole checkpoint into page cache and
+collapse MemFree, which is task 04's condition and killed two of task 17's runs.
+It is already proven on this box — it is what verified the drafter, below.
+
+**`chat_template_mm.jinja`** is not copied yet, for the same reason (no weights
+for it to sit beside). When it is, it comes from the clone at commit
+`050081d`, the file itself last touched in
+`53912b4494bb04c71f381e1b0680ae4fa7747ce9` (2026-08-27), sha256
+`e5762d409477a68783c262719330ee9b72790d124c3cf1baf2398985f2596d95`. The recipe
+requires it *in the weights directory* because the launcher serves
+`--chat-template /models/glm-5.3-flash-nvfp4/chat_template_mm.jinja`
+(`launch-glm53-vllm-tp2-dflash2.sh:98`), a path inside the read-only model
+mount; the checkpoint's own `chat_template.jinja` is text-only and image
+requests 500 without the multimodal variant (`DEPLOY-REPORT.md:182-194`).
+
+#### B.2 The drafter — done and verified
+
+| | |
+|---|---|
+| repo | `incoai/GLM-5.3-Flash-DFlash2` (ungated) |
+| revision | `bf582e4eacc1810f76656d1811693ff6c6737d2a` |
+| destination | `/var/tmp/models/GLM-5.3-Flash-DFlash2/` (the recipe's path) |
+| command | `hf download incoai/GLM-5.3-Flash-DFlash2 --local-dir /var/tmp/models/GLM-5.3-Flash-DFlash2 --max-workers 8`, huggingface_hub 1.30.0 in `~/.venvs/hf24` (uv, python 3.12.14 — never the system python) |
+| bytes | 2,342,460,697 B on the Hub, 2,342,462,382 B on disk (the extra is `.cache/huggingface` bookkeeping) |
+| wall | **38 s**, 03:09:38Z → 03:10:16Z |
+| rate | **61.6 MB/s** (2.342 GB / 38 s) |
+| interface | `enp1s0f0np0` — the fabric, through gx10-2's NAT. `rx_bytes` on that NIC went 24,121,663 → 2,168,184,220, a **2,144,062,557 B** delta against 2.34 GB of payload, so effectively all of it came over the fabric and none over Wi-Fi. |
+| df before / after | avail 669,046,837,248 B → 666,702,536,704 B |
+| **verified** | **2 of 2 LFS files sha256-matched** against the Hub, 3 non-LFS size-matched, 0 missing, 0 mismatched (`drafter-verify.txt`) |
+
+`model.safetensors` sha256 `b038e1d9d1e7833fa3880c2c0135ba9b673013f03da1b29fb831931584759dac`.
+
+**The route, which is itself a finding.** `ip route` puts the IPv4 default via
+`192.168.200.2 dev enp1s0f0np0 metric 100` — the fabric, NATed by gx10-2 — and
+the IPv6 default via Wi-Fi `wlP9s9`. `huggingface.co` publishes real AAAA
+records, so *metadata* calls can leave over Wi-Fi; every CDN host that carries
+the actual bytes (`cdn-lfs-us-1.hf.co`, `cas-bridge.xethub.hf.co`,
+`transfer.xethub.hf.co`) is **IPv4-only** (their AAAA are `::ffff:` mapped
+forms), so the payload takes the fabric. The `rx_bytes` delta above confirms it
+empirically rather than by inference. Full table in `route-hub.txt`.
+
+#### B.3 The clone and the SM121 patch
+
+| | |
+|---|---|
+| repo | `https://github.com/tonyd2wild/GLM-5.3-Flash-NVFP4-DFlash2-2x-DGX-Spark` |
+| clone dir | `/home/ryan/Repos/GLM-5.3-Flash-NVFP4-DFlash2-2x-DGX-Spark` (read-only after clone) |
+| **commit** | **`050081dc41ce6edd4d3f15fa19dc3410ba4210e3`**, `main` |
+| date | 2026-09-02T13:55:35-04:00 |
+| subject | `TP2: adopt KV 6 GiB, add bench_robust.py, document the k and CUDA-graph findings (#16)` |
+| source | `docker/sparse_attn_indexer_kpool_sm121.py`, 46,355 B |
+| **sha256 (source)** | `8a3ecfb0bab2441dd7417ed00a10d142191496149f88e5fe79fcfaea4b160980` |
+| destination | `/home/ryan/patches/sparse_attn_indexer_kpool.py` |
+| **sha256 (destination)** | `8a3ecfb0bab2441dd7417ed00a10d142191496149f88e5fe79fcfaea4b160980` — identical |
+
+Without it the engine dies on any decode past ~24K context on GB10
+(`launch-glm53-vllm-tp2-dflash2.sh:11-12`), which is exactly what Part E.4's
+30k-token prompt exercises.
+
+#### B.4 What the launcher does that has to change for this fabric
+
+Read: `README.md`, `docs/DEPLOY-REPORT.md`,
+`docs/DFLASH2-SPECULATIVE-DECODING.md`, `docs/OPEN-PROBLEMS.md`,
+`docs/TP2-SPEC-DEPTH-AND-KV-2026-09-02.md`, `launch-glm53-vllm-tp2-dflash2.sh`
+(the DFlash2 launcher; `launch-glm53-vllm-tp2.sh` is the same file with the v8
+image and MTP-4 instead, `launch-glm53-vllm-tp4.sh` is out of scope),
+`probes/bench_c1c6.py`, `cache_flusher.sh`.
+
+The full derived command for both ranks, with every substitution listed line by
+line, is in `bench/24/gx10-1/derived-launch-rank1.txt`. The list:
+
+1. **`MODEL_HOST_PATH` must be set explicitly.** The shipped default is
+   `/var/tmp/models/GLM-5.3-Flash-NVFP4-redhat`
+   (`launch-glm53-vllm-tp2-dflash2.sh:31`), which is *not* the path its own
+   README (`README.md:66`) or our brief give. Ours is
+   `/var/tmp/glm-5.3-flash-nvfp4`. `bench/24/env.sh:73` already exports it.
+
+2. **The ModelOpt guard is the step to read closely — and on this checkpoint it
+   does NOT fire.** Verbatim,
+   `launch-glm53-vllm-tp2-dflash2.sh:38-46`:
+
+   ```bash
+   if [ -f "$MODEL_HOST_PATH/config.json" ] && [ "${ALLOW_MODELOPT:-0}" != "1" ]; then
+     _q=$(python3 -c "import json;print(json.load(open('$MODEL_HOST_PATH/config.json')).get('quantization_config',{}).get('quant_method',''))" 2>/dev/null || echo "")
+     if [ "$_q" = "modelopt" ]; then
+       echo "REFUSING: $MODEL_HOST_PATH is a ModelOpt build (quant_method=modelopt)." >&2
+       echo "  ModelOpt NVFP4 emits intermittent corrupted token IDs (vLLM #54150)." >&2
+       echo "  Use RedHatAI/GLM-5.3-Flash-NVFP4, or set ALLOW_MODELOPT=1 to override." >&2
+       exit 5
+     fi
+   fi
+   ```
+
+   and its comment, `launch-glm53-vllm-tp2-dflash2.sh:34-37`:
+
+   > Guard: fail loudly if the resolved checkpoint is a ModelOpt build, unless
+   > the operator opted in. This is the mismatch that shipped for weeks — the
+   > corruption is nearly invisible in English prose and only bites inside
+   > tool-call blocks, so it will not announce itself at boot.
+
+   The repo names Ryan's checkpoint *family* as a ModelOpt build: `README.md:19`
+   lists "ModelOpt NVFP4 (LibertAIDAI / **keys-ablit**)" with
+   `quant_method = modelopt` and 4 / 9 / 8 U+FFFD on a three-pass Hangul probe,
+   against 0 / 0 / 0 for RedHatAI; `README.md:24` — "Uncensored (abliterated)
+   builds remain available but carry the ModelOpt corruption until a
+   compressed-tensors abliteration exists."
+
+   **That is out of date for this repo.** The checkpoint's own `config.json`
+   reads `quant_method: compressed-tensors` (read here from the Hub with the uv
+   venv, and reached independently by gx10-2's worker from its downloaded copy).
+   The anchorstock build, last modified 2026-08-31, *is* the compressed-tensors
+   abliteration the README says does not exist. So `_q` comes out
+   `compressed-tensors`, not `modelopt`, the `if` at line 40 is false, and the
+   launcher proceeds. **`ALLOW_MODELOPT` stays absent** — nothing needs
+   overriding, `bench/24/env.sh:83-87` is right to leave it unset, and no
+   decision goes to Ryan here. To be re-confirmed from the landed `config.json`
+   after the fabric pull rather than trusted from the Hub's copy.
+
+   If it *had* fired, the rule is the brief's: stop and report the launcher's own
+   paragraph, quoted above, rather than set the override — the switch is Ryan's.
+
+   Two smaller things about the guard itself: it calls the **host's `python3`**
+   at line 39, which this box's rules forbid, so the check is made by hand with
+   the uv venv instead; and it is a no-op if `config.json` is absent, so a
+   half-downloaded weights directory sails straight past it — which is exactly
+   the state `/var/tmp/glm-5.3-flash-nvfp4/` was in an hour ago.
+
+3. **Head address and both host addresses.** `HEAD_IP=192.168.192.2`
+   (line 49) → `192.168.200.2`, gx10-2 on the fabric. Rank 0
+   `HOST_IP=192.168.192.2` (line 54) → `192.168.200.2`; rank 1
+   `HOST_IP=192.168.192.4` (line 55) → `192.168.200.1`, this box. It reaches
+   `VLLM_HOST_IP` (line 69).
+
+4. **`NCCL_IB_HCA` must name both virtual NICs.** Line 77 ships
+   `-e NCCL_IB_HCA=rocep1s0f0` — one device. `ibdev2netdev` **on this box**
+   (not assumed from gx10-2) gives `rocep1s0f0 port 1 ==> enp1s0f0np0 (Up)` and
+   `roceP2p1s0f0 port 1 ==> enP2p1s0f0np0 (Up)`, both ACTIVE at 200 Gb/s (4X
+   HDR), Ethernet link layer; `rocep1s0f1`/`roceP2p1s0f1` are DOWN. So
+   `rocep1s0f0,roceP2p1s0f0`, with `NCCL_IB_MERGE_NICS=1` (line 82 ships `0`).
+   Recorded in `fabric-gx10-1.txt`.
+
+5. **`NCCL_IB_GID_INDEX=3` must go.** Line 77 pins it; the `-e` is deleted
+   outright rather than given another value, per task 17's drift finding
+   (`bench/24/env.sh:43-47`). Each port has a 255-entry GID table here.
+
+6. **`NCCL_IB_ADDR_RANGE` must cover both /30s.** Line 79 ships
+   `192.168.192.0/24`, a single /24 that assumes one subnet. Ours is two /30s
+   on two NICs: `192.168.200.0/30` and `192.168.201.0/30`. `env.sh:54` uses
+   `192.168.200.0/22`, one CIDR spanning both and nothing else in use.
+
+7. **`NCCL_SOCKET_IFNAME` (and GLOO/TP/MN) are correct as shipped** —
+   `enp1s0f0np0`, lines 80-81 — but only because our first fabric NIC happens
+   to carry the same name. Verified here, not assumed.
+
+8. **MTU.** The recipe says 1500 is fine. Ours is 9000 on both fabric NICs and
+   stays: `ping -M do -s 8972` to `192.168.200.2` and `192.168.201.2` both pass
+   (0.46 / 0.61 ms). Nothing in NCCL needs telling.
+
+9. **The container must not be torn down before its log is captured.** Line 60
+   runs `docker rm -f "$NAME"` *before* anything, and lines 62-63 use
+   `-d --restart no` with **no `--rm`** — which already satisfies the brief's
+   "run without `--rm`". What is missing is a log to a file: the launcher never
+   redirects, so a rank that dies leaves only whatever `docker logs` still
+   holds. Part D adds `docker logs -f vllm_glm53 >> bench/24/gx10-1/rank1-docker.log 2>&1 &`
+   immediately after the run, from the first line, and the pre-launch
+   `docker rm -f` only after any existing log has been saved.
+
+10. **`CACHE_HOST_PATH=/var/tmp/glm53-vllm-cache`** (line 48) is created by the
+    launcher (line 59) and mounted at `/cache`, with `HF_HOME=/cache/huggingface`
+    and `HF_HUB_OFFLINE=1` (lines 70-71) — so nothing reaches the Hub at boot,
+    and the JIT artefacts survive a relaunch. It does not exist here yet; it is
+    a `mkdir -p`, no download.
+
+11. **The pre-launch ritual conflicts with the repo's own advice about swap, and
+    the repo wins on the evidence.** The brief's Part C.2 has
+    `sync; echo 3 | sudo tee /proc/sys/vm/drop_caches` and `sudo swapoff -a`.
+    `drop_caches` matches the recipe (`README.md:89`, `DEPLOY-REPORT.md:63`).
+    `swapoff -a` does **not**: `README.md:316-318` — "**Swap on with
+    `vm.swappiness=0`** — not off. Fully disabled, the worker dies during MoE
+    marlin repack with no valve"; `OPEN-PROBLEMS.md:110-112` — "`vm.swappiness=0`
+    on every node, and cycle swap (`swapoff -a && swapon -a`) before launching.
+    Do **not** disable swap entirely"; `DFLASH2-SPECULATIVE-DECODING.md:161-165`
+    says it a third time. This box has 15 GiB of swap enabled now. **Flagged for
+    Ryan before Part D**: the recipe's step is a *cycle* (`swapoff -a && swapon -a`)
+    plus `vm.swappiness=0`, not a permanent `swapoff`. Both are sudo, so both are
+    his. `OPEN-PROBLEMS.md:114` also notes `vm.swappiness=0` does not survive a
+    reboot and belongs in `/etc/sysctl.d/`.
+
+12. **`--kv-cache-memory 6442450944` is pinned, and the README says not to
+    pin.** Line 95 pins 6 GiB; `README.md:182` says "Let vLLM's profiler size the
+    pool. Do not pin `--kv-cache-memory`", and `OPEN-PROBLEMS.md:123-139`
+    explains why (`gpu_worker.py:475-495` never subtracts the measured
+    activation peak, so `--gpu-memory-utilization` becomes dead and the first
+    long prompt has nowhere to put its activations). The pin is the *newer*
+    decision — it is the HEAD commit's subject, from
+    `TP2-SPEC-DEPTH-AND-KV-2026-09-02.md:12-16`: 6 preemptions under load at
+    3 GiB against 0 at 6 GiB, pool 310,292 → 678,661 tokens, "adopted as the
+    default". The README section is stale relative to it. **Keep the shipped
+    flag** (the brief says shipped flags only) and treat Part E.4's 30k-token
+    prompt as the ≥28K validation `OPEN-PROBLEMS.md:139` demands of any pin.
+
+13. **`--enforce-eager` and `k=7` stay.** `num_speculative_tokens` must be
+    `block_size - 1 = 7` (`DFLASH2-SPECULATIVE-DECODING.md:52-54`); the
+    k=5 inversion above C4 (`TP2-SPEC-DEPTH-AND-KV`) is tuning and out of scope.
+
+14. **`probes/bench_c1c6.py` needs two things said about it.** It runs under
+    `python3`, so on this box it runs from the uv venv, not the system
+    interpreter. And its own request shape is **not** the brief's Part E.2
+    shape: `bench_c1c6.py:31` sends `"temperature": 1.0, "top_p": 0.95` and no
+    `chat_template_kwargs`, while Part E.2 asks for temperature 0 and the recipe
+    calls temp 0 "+13-21 % free throughput" and `enable_thinking:false` "+8 %
+    acceptance" (`README.md:230-235`). The recipe's own published C1-C6 table
+    was produced with this harness as-is, so it is the comparable run; the
+    temperature-0 numbers Part E.2 wants are a separate measurement, not this
+    script.
+
+**The rest of the launcher, unchanged, for the record.**
+
+- **Ports.** `8000` served by rank 0 only; `29521` the torch rendezvous
+  master port (lines 50-51, 101). `--network host`, so nothing is published and
+  Docker's NAT chains are not involved.
+- **Order.** Worker rank 1 first, then rank 0 about 25 s later
+  (`launch-...-dflash2.sh:14`, `:20`, `README.md:90-92`).
+- **Health.** `http://192.168.200.2:8000/health` — poll that, **never**
+  `/v1/models`, which returns 200 from config alone with a dead engine behind
+  it (`README.md:99`, `:314`). `until curl -sf http://192.168.200.2:8000/health >/dev/null; do sleep 20; done`.
+- **Smoke request** (`README.md:106-109`), with our head:
+
+  ```bash
+  curl http://192.168.200.2:8000/v1/chat/completions -H 'Content-Type: application/json' \
+    -d '{"model":"glm-5.3-flash","messages":[{"role":"user","content":"2+2=?"}],
+         "max_tokens":40,"chat_template_kwargs":{"enable_thinking":false}}'
+  ```
+
+- **Bench.** `python3 probes/bench_c1c6.py --url http://192.168.200.2:8000 --rounds 2 --max-tokens 400`
+  is the invocation behind the recipe's published table (`README.md:147`);
+  other flags are `--levels` (default `1,2,3,4,5,6`) and `--rounds` /
+  `--max-tokens` (defaults 3 / 700). Part E.3 asks for ten minutes, not the
+  full sweep, so the level list is the knob to cut.
+- **Expected boot phases.** ~15 min total, shard load dominating
+  (`README.md:98`, `:156`). The 2026-08-26 v7 receipt was `Loading weights took
+  610.43 s` + `init engine (profile, create kv cache, warmup model) took 147.74
+  s` ≈ 14 min end to end (`DEPLOY-REPORT.md:100-108`). First inference JIT-compiles
+  `_prepare_dflash_inputs_kernel` and `mhc_pre_big_fuse_with_norm_tilelang`, so a
+  cold C1 reads ~10 tok/s low — measure warm
+  (`DFLASH2-SPECULATIVE-DECODING.md:127-129`). Task 17's plan adds ~36 min of JIT
+  tuning after any NCCL topology change, which this is; the brief's 60-minute
+  watchdog patience covers both.
+- **Healthy-boot signatures to look for** (`DFLASH2-SPECULATIVE-DECODING.md:114-121`):
+  `Using Eagle3 auxiliary layers from config: (6, 15, 25, 34, 43)`,
+  `Warming up spec-decode rejection sampler kernels (vocab=154880, num_spec=7, ...)`,
+  and an acceptance ratio near 0.6-0.8 from `/metrics`. **~0.15 means the aux
+  capture or the mHC contraction is wrong and it degrades silently.**
+  `Available KV cache memory` is logged by rank 0 only but the pool is built from
+  the minimum across ranks, so read it on **this** rank too (`README.md:209-211`).
+- **The numbers to compare against.** 46.9 tok/s single-stream decode on a code
+  prompt, warm, at 74.1 % draft acceptance (420 of 567 drafted); 54-61 tok/s on
+  structured output; KV pool 581,040 tokens at 262K in the README's table, and
+  678,661 tokens at the 6 GiB pin this commit adopted; C1-C6 aggregate 35.1 /
+  41.6 / 40.6 / 47.5 / 56.2 / 47.7 tok/s. Ours will be compared against those and
+  against task 03's single-box 27B numbers for scale — all on the **RedHatAI**
+  checkpoint, not Ryan's, which is one more reason the checkpoint choice is
+  recorded rather than assumed equivalent.
+
 ---
 
 ## gx10-2 (node 0)

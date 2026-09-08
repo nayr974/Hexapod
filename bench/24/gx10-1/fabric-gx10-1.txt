@@ -1,0 +1,50 @@
+===== B.4 support: RDMA/netdev names on gx10-1 (env.sh asks these be re-read, not assumed) =====
+2026-09-08T03:22:55+00:00
+--- ibdev2netdev ---
+rocep1s0f0 port 1 ==> enp1s0f0np0 (Up)
+rocep1s0f1 port 1 ==> enp1s0f1np1 (Down)
+roceP2p1s0f0 port 1 ==> enP2p1s0f0np0 (Up)
+roceP2p1s0f1 port 1 ==> enP2p1s0f1np1 (Down)
+--- /sys/class/infiniband ---
+rocep1s0f0
+rocep1s0f1
+roceP2p1s0f0
+roceP2p1s0f1
+  rocep1s0f0 -> netdev: enp1s0f0np0  state: 4: ACTIVE rate: 200 Gb/sec (4X HDR) link_layer: Ethernet
+  rocep1s0f1 -> netdev: enp1s0f1np1  state: 1: DOWN rate: 40 Gb/sec (4X QDR) link_layer: Ethernet
+  roceP2p1s0f0 -> netdev: enP2p1s0f0np0  state: 4: ACTIVE rate: 200 Gb/sec (4X HDR) link_layer: Ethernet
+  roceP2p1s0f1 -> netdev: enP2p1s0f1np1  state: 1: DOWN rate: 40 Gb/sec (4X QDR) link_layer: Ethernet
+--- /dev/infiniband ---
+total 0
+drwxr-xr-x  4 root root      260 Sep  7 23:20 .
+drwxr-xr-x 20 root root     4520 Sep  7 23:20 ..
+drwxr-xr-x  2 root root       60 Sep  7 23:20 by-ibdev
+drwxr-xr-x  2 root root      120 Sep  7 23:20 by-path
+crw-rw-rw-  1 root root  10, 263 Sep  6 05:51 rdma_cm
+crw-------  1 root root 231,   0 Sep  7 23:20 umad0
+crw-------  1 root root 231,   1 Sep  7 23:20 umad1
+crw-------  1 root root 231,   2 Sep  7 23:20 umad2
+crw-------  1 root root 231,   3 Sep  7 23:20 umad3
+crw-rw-rw-  1 root root 231, 192 Sep  7 23:20 uverbs0
+crw-rw-rw-  1 root root 231, 193 Sep  7 23:20 uverbs1
+crw-rw-rw-  1 root root 231, 194 Sep  7 23:20 uverbs2
+crw-rw-rw-  1 root root 231, 195 Sep  7 23:20 uverbs3
+--- MTU ---
+Error: either "dev" is duplicate, or "enP2p1s0f0np0" is a garbage.
+29: enp1s0f0np0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9000 qdisc mq state UP mode DEFAULT group default qlen 1000
+31: enP2p1s0f0np0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9000 qdisc mq state UP mode DEFAULT group default qlen 1000
+--- gid table depth (informational; index left unset on purpose) ---
+  /sys/class/infiniband/rocep1s0f0/ports/1/gids: 255 entries
+  /sys/class/infiniband/rocep1s0f1/ports/1/gids: 255 entries
+  /sys/class/infiniband/roceP2p1s0f0/ports/1/gids: 255 entries
+  /sys/class/infiniband/roceP2p1s0f1/ports/1/gids: 255 entries
+--- reachability of node 0 over both /30s ---
+2 packets transmitted, 2 received, 0% packet loss, time 1002ms
+rtt min/avg/max/mdev = 0.202/0.279/0.357/0.077 ms
+2 packets transmitted, 2 received, 0% packet loss, time 1058ms
+rtt min/avg/max/mdev = 0.231/0.386/0.541/0.155 ms
+--- jumbo frame check to node 0 ---
+2 packets transmitted, 2 received, 0% packet loss, time 1022ms
+rtt min/avg/max/mdev = 0.456/0.464/0.473/0.008 ms
+2 packets transmitted, 2 received, 0% packet loss, time 1022ms
+rtt min/avg/max/mdev = 0.582/0.609/0.636/0.027 ms

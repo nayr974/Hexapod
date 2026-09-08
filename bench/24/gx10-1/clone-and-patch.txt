@@ -1,0 +1,17 @@
+===== B.3 clone + SM121 patch, gx10-1, 2026-09-08T03:21:17+00:00 =====
+clone   : https://github.com/tonyd2wild/GLM-5.3-Flash-NVFP4-DFlash2-2x-DGX-Spark -> /home/ryan/Repos/GLM-5.3-Flash-NVFP4-DFlash2-2x-DGX-Spark
+commit  : 050081dc41ce6edd4d3f15fa19dc3410ba4210e3
+date    : 2026-09-02T13:55:35-04:00
+subject : TP2: adopt KV 6 GiB, add bench_robust.py, document the k and CUDA-graph findings (#16)
+branch  : main
+
+--- patch copy ---
+src: /home/ryan/Repos/GLM-5.3-Flash-NVFP4-DFlash2-2x-DGX-Spark/docker/sparse_attn_indexer_kpool_sm121.py
+8a3ecfb0bab2441dd7417ed00a10d142191496149f88e5fe79fcfaea4b160980  /home/ryan/Repos/GLM-5.3-Flash-NVFP4-DFlash2-2x-DGX-Spark/docker/sparse_attn_indexer_kpool_sm121.py
+dst: /home/ryan/patches/sparse_attn_indexer_kpool.py
+8a3ecfb0bab2441dd7417ed00a10d142191496149f88e5fe79fcfaea4b160980  /home/ryan/patches/sparse_attn_indexer_kpool.py
+-rw-rw-r-- 1 ryan ryan 46355 Sep  8 03:21 /home/ryan/patches/sparse_attn_indexer_kpool.py
+
+--- chat_template_mm.jinja in the clone (to be copied into the weights dir) ---
+e5762d409477a68783c262719330ee9b72790d124c3cf1baf2398985f2596d95  /home/ryan/Repos/GLM-5.3-Flash-NVFP4-DFlash2-2x-DGX-Spark/chat_template_mm.jinja
+from commit 53912b4494bb04c71f381e1b0680ae4fa7747ce9 (2026-08-27T10:09:12-04:00)

@@ -1,0 +1,10 @@
+repo      : incoai/GLM-5.3-Flash-DFlash2
+revision  : bf582e4eacc1810f76656d1811693ff6c6737d2a
+local dir : /var/tmp/models/GLM-5.3-Flash-DFlash2
+  OK   assets/dflash2-figure.png  286889 B  sha256=6d8dcc9a9472bddb644c881fe83050b5343d09bf5ffb0912e5598e55fe671e99
+  OK   model.safetensors  2342169800 B  sha256=b038e1d9d1e7833fa3880c2c0135ba9b673013f03da1b29fb831931584759dac
+files listed by Hub : 5
+LFS sha256 verified : 2 ok, 0 bad
+non-LFS size checked: 3 ok, 0 bad
+missing             : 0
+bytes               : 2342460697 (2.18 GiB) in 1.1 s = 2.11 GB/s
