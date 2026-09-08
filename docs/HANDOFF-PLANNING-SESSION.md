@@ -72,9 +72,16 @@ linger and came back on both reboots**: gx10-1's worker stopped its two
 again at 05:50Z on Ryan's standing word; gx10-2's three (Tier B, TTS,
 STT on 192.168.200.2) are running and holding 27.4 GiB of GPU. Ryan's
 call: `systemctl --user disable --now` on them for a genuinely-down day,
-or leave them and restore the robot (start `tier-a-vllm` then `brain` on
-gx10-1; gx10-2's three are already up). Attempt 2 must stop all five
-first either way. The robot's
+or leave them and restore the robot. **Ryan's word at 06:10Z: "down for
+now, we're going to focus on GLM."** Both workers were told to
+`systemctl --user disable --now` all five robot units so a reboot keeps
+them off; the re-enable lines go in the restore list at the top of
+results 24. The robot stays down until Ryan says otherwise; GLM on the
+pair is the focus of the next sessions. Attempt 2's brief: the KV pin
+changed (drop it for the profiler's suggestion, or 4.14 GiB), the
+MemFree-and-GPU-idle watchdog, Ryan's ritual again, Ryan present, both
+workers, one attempt, then the smoke and the ten-minute screen if it
+boots. The robot's
 services are stopped on both (task 24 Part A) and do NOT start on boot;
 the bench containers were launched with `--restart no` and do not start
 either. `deploy/gx10-2/box.env` still binds the speech engines on
