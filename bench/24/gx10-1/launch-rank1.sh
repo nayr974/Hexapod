@@ -154,6 +154,8 @@ GUARD
 fi
 
 # ------------------------------------------------------------- the command
+# HEXAPOD: attempt 2 (2026-09-08): --kv-cache-memory 6442450944 -> 4445864591 (4.14 GiB), the ladder's 3-of-3 value;
+#   docs/GB10-KV-MEMORY-LADDER.md:10-13 (4.14 GiB WORKS 3/3; 5.5 and 6.5 GiB died, NVRM OOM), docs/tasks/24 "Attempt 2".
 CMD=(
   docker run --gpus all -d
   --name "$NAME" --restart no
@@ -190,8 +192,6 @@ CMD=(
     --max-model-len 262144
     --max-num-seqs 6 --block-size 2304 --moe-backend marlin
     --speculative-config '{"method":"dflash","model":"/models/dflash2-draft","num_speculative_tokens":7}'
-    # HEXAPOD: attempt 2 (2026-09-08): --kv-cache-memory 6442450944 -> 4445864591 (4.14 GiB), the ladder's 3-of-3 value;
-    #   docs/GB10-KV-MEMORY-LADDER.md:10-13 (4.14 GiB WORKS 3/3; 5.5 and 6.5 GiB died, NVRM OOM), docs/tasks/24 "Attempt 2".
     --kv-cache-dtype fp8_e4m3 --kv-cache-memory 4445864591
     --enforce-eager --max-num-batched-tokens 8192
     --tool-call-parser glm47 --enable-auto-tool-choice
