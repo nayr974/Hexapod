@@ -842,23 +842,55 @@ Box: `gx10-2`, `192.168.200.2` on the fabric, `10.0.0.45` wired /
 
 ### Restore list (gx10-2) — read this first
 
-The robot's speech engines on this box are **stopped**. They are **not
-started again until Ryan says so.** When he does, in this order, waiting for
-each to be healthy before the next — the units enforce it themselves with
-`ExecStartPre` health gates, but only on a cold start:
+The robot's speech engines on this box are **stopped and disabled**, on
+Ryan's word 2026-09-08: *"down for now, we're going to focus on GLM."* They
+are **not started again until Ryan says so.**
+
+**The units are no longer installed, and that changes the restore.** They
+were installed with `systemctl --user link` — symlinks from
+`~/.config/systemd/user/` into this checkout — and `disable --now` removed
+the link symlinks along with the `default.target.wants` entries:
 
 ```
-systemctl --user start tier-b-vllm        # then http://192.168.200.2:8004/health
-systemctl --user start tts-qwen3-vc       # then http://192.168.200.2:8013/health
-systemctl --user start stt-nemo-speech    # then :18801 listening
+Removed ".../default.target.wants/{tier-b-vllm,tts-qwen3-vc,stt-nemo-speech}.service"
+Removed ".../{tier-b-vllm,tts-qwen3-vc,stt-nemo-speech}.service"
 ```
 
-`HEXAPOD_BIND_ADDR` is `192.168.200.2` (the fabric) as of `bba2a6a`. If the
-fabric is down when the robot is wanted back, set it to `10.0.0.46` in
-`deploy/gx10-2/box.env` first and the same three commands apply. No firewall
-rule is involved on either address.
+All three now read `LoadState=not-found`. **`systemctl --user enable --now
+<unit>` will therefore fail with "Unit not found"** — the link has to be
+restored first. The full restore, in the chain order:
 
-`gx10-1` also has to restart its brain; that is its worker's half.
+```bash
+# 1. re-link the overlays into the user unit directory (deploy/gx10-2/README.md:241-244)
+systemctl --user link /home/ryan/repos/Hexapod/deploy/gx10-2/tier-b-vllm.service
+systemctl --user link /home/ryan/repos/Hexapod/deploy/gx10-2/tts-qwen3-vc.service
+systemctl --user link /home/ryan/repos/Hexapod/deploy/gx10-2/stt-nemo-speech.service
+systemctl --user daemon-reload
+
+# 2. enable and start, in dependency order, each waiting for the one before
+systemctl --user enable --now tier-b-vllm        # then http://192.168.200.2:8004/health
+systemctl --user enable --now tts-qwen3-vc       # then http://192.168.200.2:8013/health
+systemctl --user enable --now stt-nemo-speech    # then :18801 listening
+```
+
+The units gate each other on health at start, so `enable --now` in that order
+is self-sequencing — but only on a *cold* start. Nothing re-sequences a unit
+that is already running.
+
+`HEXAPOD_BIND_ADDR` is `192.168.200.2` (the fabric). **If the fabric is down
+when the robot is wanted back, set it to `10.0.0.46` in
+`deploy/gx10-2/box.env` first** and the same commands apply — Wi-Fi is
+reachable whenever the box is up, the fabric is one cable a person can
+unplug. No firewall rule is involved on either address.
+
+`gx10-1` restarts its brain separately; that is its worker's half.
+
+**Why disabled and not merely stopped.** They were stopped for the bench at
+03:06Z and **came back by themselves** when the box rebooted at 05:44Z,
+holding 27.4 GiB of GPU during what was supposed to be a stopped-for-the-day
+state. `stop` does not survive a reboot; `disable` does. Any future attempt
+that assumes a stopped engine stays stopped across a crash is wrong on this
+box, and this box has crashed twice in one day.
 
 ### Part A: the robot's services down
 
@@ -1295,6 +1327,39 @@ readable from the file itself. `bash -n` clean.
 MTU stays 9000 on both ends. The recipe says 1500 is fine; ours is jumbo and
 verified end to end (`ping -M do -s 8972` between the boxes), and nothing in
 NCCL needs telling.
+
+---
+
+### Part F (partial): the speech engines disabled, 2026-09-08 05:57Z
+
+Ryan: *"down for now, we're going to focus on GLM."*
+
+```
+systemctl --user disable --now tier-b-vllm tts-qwen3-vc stt-nemo-speech
+```
+
+| | before 05:57:05Z | after 05:57:29Z |
+|---|---|---|
+| `MemFree` | 79.3 GiB | **116.0 GiB** |
+| GPU processes | 4 — 21,186 + 5,605 + 1,094 + 431 MiB | **1 — the desktop's 431 MiB** |
+| listeners on 8004/8013/18801 | three | none |
+| unit state | all `active`, all enabled | all `inactive`, all `not-found` |
+
+36.7 GiB of host memory and 27.9 GiB of GPU returned. The `vllm_glm53`
+container remains `Exited (255)` and did not restart — `--restart no`.
+
+**`disable` did more than intended, and the restore list above is written
+for what it actually did.** These overlays are installed by
+`systemctl --user link`, so `disable` removed the link symlinks themselves,
+not just the `default.target.wants` entries. All three units are now
+`LoadState=not-found`, and the obvious restore line —
+`systemctl --user enable --now <unit>` — **would fail with "Unit not
+found"**. The link step has to come first. That is recorded at the top of
+this file rather than here, because that is where someone restoring the
+robot will look.
+
+Nothing else of the bench came up after the reboot, and nothing is running
+on this box now.
 
 ---
 
