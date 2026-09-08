@@ -98,7 +98,11 @@ docker rm -f "$NAME" 2>/dev/null || true
 #       and DFlash2 is the drafter, so the 7.6 GB shard was read and discarded. Ladder lists the drop as
 #       untested/future (GB10-KV-MEMORY-LADDER.md:50-52). See bench/24/gx10-1/11-attempt3-index.txt.
 #   (3) watchdog on wall clock, 180 s of MemFree < 2 GiB, GPU not required (bench/24/<box>/watchdog.sh).
-#   (4) --kv-cache-memory 4445864591 unchanged; everything else unchanged.
+#   (4) --kv-cache-memory 4445864591 -> 3221225472 (3.0 GiB) at the planning session's word ~07:15Z: the two named
+#       fixes were inert here (no instanttensor present; the MTP exclusion spares a 7.6 GB read, not resident memory),
+#       attempt 2's head starved at 0.67 GiB MemFree during API-server setup, and the ladder's "take the suggested
+#       value" cannot be read under a pin; 3.0 GiB is the recipe's own documented shipping pin
+#       (DFLASH2-SPECULATIVE-DECODING.md:133, BENCH-C1-C6-DFLASH2.md:4) and still holds one full 262k context.
 docker run --gpus all -d \
   --name "$NAME" --restart no \
   --network host --ipc host --shm-size 32g \
@@ -132,7 +136,7 @@ docker run --gpus all -d \
     --tensor-parallel-size 2 \
     --gpu-memory-utilization 0.85 \
     --max-model-len 262144 \
-    --max-num-seqs 6 --block-size 2304 --moe-backend marlin --speculative-config '{"method":"dflash","model":"/models/dflash2-draft","num_speculative_tokens":7}' --kv-cache-dtype fp8_e4m3 --kv-cache-memory 4445864591 \
+    --max-num-seqs 6 --block-size 2304 --moe-backend marlin --speculative-config '{"method":"dflash","model":"/models/dflash2-draft","num_speculative_tokens":7}' --kv-cache-dtype fp8_e4m3 --kv-cache-memory 3221225472 \
     --enforce-eager --max-num-batched-tokens 8192 \
     --tool-call-parser glm47 --enable-auto-tool-choice \
     --reasoning-parser glm45 --default-chat-template-kwargs '{"enable_thinking":false}' --chat-template /models/glm-5.3-flash-nvfp4/chat_template_mm.jinja \
