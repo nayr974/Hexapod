@@ -113,7 +113,29 @@ on the same STT stream: Wi-Fi cwnd 2 with retransmissions and
 out-of-order packets; fabric cwnd 10, none of either, RTT 0.26 ms
 against 17 ms. Open: a container that is running and one that can be
 started are different facts and only the first is monitored (next brief
-item); `forwarding-gx10-2.md` gets its ufw-superseded note. gx10-1's `netplan try` first crashed on
+item); `forwarding-gx10-2.md` gets its ufw-superseded note.
+
+**gx10-2 kernel soft lockup, 2026-09-08 02:41 to 02:44Z.** Twelve
+minutes after the move Ryan got no replies: the brain heard and answered
+in text, the TTS port accepted TCP and answered nothing, and a 47 s
+reply had already arrived 32 s late on a 0.04 ms link. Ryan could not log
+into gx10-2's desktop and the power button did not shut it down; he
+hard-powered it off. The previous boot's journal shows an RCU expedited
+grace-period kthread stuck 127 s (`Tainted: G D O L`, an earlier oops),
+logind and gnome-session timing out on shutdown. It was the box, not the
+engine; the TTS container's log died with `docker run --rm`, so there is
+no engine-side evidence. Recovery was automatic: nftables before Docker
+at boot, the three units cold-started under linger on 192.168.200.2 by
+02:46:40Z with the STT gate re-sequencing itself, the netplan drop-in and
+the fabric bind survived the reboot, gx10-1's brain reconnected on its
+own. gx10-2's worker is preserving `journalctl -b -1` under
+~/bench-archive/22/ with the kernel slice under bench/22/lockup/. **Next
+brief for gx10-2 is the lockup itself** (whether it predates tonight:
+this box already had the DGX OS lineage difference and GNOME session
+wreckage in the log; the desktop session on a box that serves the robot
+is itself a question), and **the pair bench does not start on this box
+until that brief has answered.** Also for that brief: a log driver or no
+`--rm` on the TTS container so a hang leaves evidence. gx10-1's `netplan try` first crashed on
 a 715-byte all-NUL NetworkManager keyfile from the 2025-09-29 install
 (`/etc/netplan/90-NM-2edf06d6-....yaml`), which NM had tolerated 79
 times and netplan cannot; Ryan moved it to /root as `.corrupt`. Open:
