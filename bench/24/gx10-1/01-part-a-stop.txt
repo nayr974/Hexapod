@@ -1,0 +1,38 @@
+# Task 24 Part A on gx10-1: the robot's services down for the day.
+# Ryan's word (quoted in docs/tasks/24-glm-pair-bench.md): "shut down the robot services for today".
+# Orchestrator's own commands, 2026-09-08T03:07:10Z, kernel 6.17.0-1032-nvidia, no sudo.
+
+$ grep -E 'MemFree|MemAvailable' /proc/meminfo          # before
+MemFree:        43490120 kB
+MemAvailable:   57170968 kB
+$ nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv,noheader   # before
+4086, VLLM::EngineCore, 55915 MiB              <- Tier A (Qwen3.8-27B NVFP4)
+3868424, /usr/libexec/gnome-remote-desktop-daemon, 449 MiB   <- the desktop session, noted, not killed
+$ systemctl --user list-units brain.service tier-a-vllm.service ...   # before
+brain.service       active running   (MainPID 3935738, on the fabric arm since 02:20:18Z)
+tier-a-vllm.service active running
+tier-b-vllm / tts-qwen3-vc / stt-nemo-speech: inactive (remote arm since task 19)
+
+$ systemctl --user stop brain.service        # 03:07:10Z -> stopped by 03:07:10Z
+$ systemctl --user stop tier-a-vllm.service  # 03:07:10Z -> stopped by 03:07:15Z
+
+$ systemctl --user list-units --all ...      # after
+brain.service           inactive dead
+tier-a-vllm.service     inactive dead
+tier-b-vllm.service     inactive dead
+tts-qwen3-vc.service    inactive dead
+stt-nemo-speech.service inactive dead
+$ grep -E 'MemFree|MemAvailable' /proc/meminfo          # after (+5 s)
+MemFree:       104881728 kB
+MemAvailable:  118557928 kB
+$ nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv,noheader   # after
+3868424, /usr/libexec/gnome-remote-desktop-daemon, 449 MiB
+$ nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader
+[N/A], [N/A]                                  (GB10 unified memory: nvidia-smi reports no split)
+$ df -h /
+/dev/nvme0n1p2  916G  246G  624G  29% /      (/var/tmp is on /)
+$ docker info --format '{{.ServerVersion}} root={{.DockerRootDir}}'
+29.2.1 root=/var/lib/docker
+
+# The Pi's app keeps trying ws://192.168.88.1:18792 and :18800; that is expected and left alone.
+# Nothing else disarmed: the nightly cron window (08:45Z) belongs to the brain and will find no brain; recorded, not fixed.
