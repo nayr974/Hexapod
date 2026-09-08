@@ -1,0 +1,4 @@
+LAUNCH rank 0 (attempt 2) 2026-09-08T06:13:01.070Z
+0375c1d4fa6102b31a606bb11099cd2f65dd44aa9bc435c5488fdbe197719ec3
+launched vllm_glm53 rank=0 host=192.168.200.2
+vllm_glm53 Up 2 seconds

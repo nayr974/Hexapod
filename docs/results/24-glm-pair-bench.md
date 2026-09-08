@@ -1867,3 +1867,129 @@ legitimate idle gap in attempt 1's log — the longest was the 12 s between
 `kernel_warmup` and the autotuner.
 
 This is worth building before attempt 2 rather than after it.
+
+---
+
+### Part D: attempt 2 — got further, starved in the same place. Bench stopped.
+
+**Two failures. Stopped, per the recipe's own limit and the brief.**
+
+The 4.14 GiB pin was a real improvement and not the answer. Attempt 2 passed
+every point attempt 1 died at, then starved a few minutes later at the same
+0.67 GiB of MemFree.
+
+#### Timeline, rank 0, container `0375c1d4fa61`
+
+| time | phase | MemFree | GPU held |
+|---|---|---|---|
+| 06:13:01 | launch (54 s after gx10-1's rank 1) | 115.6 GiB | 439 MiB |
+| 06:14:05 | weights begin, `Checkpoint size: 184.26 GiB`, EXT4, auto-prefetch off | 9.8 GiB | 92,752 MiB |
+| **06:20:15** | **weights loaded — "Model loading took 90.77 GiB and 374.255739 seconds"** | 1.6 GiB | 98,332 MiB |
+| 06:21:5x | NCCL 2.30.7+cuda13.3 | 1.7 GiB | |
+| **06:22:26** | **KV allocated at 4.14 GiB — 407,213 tokens, 1.55× at 262,144** | 2.7 GiB | 101,181 MiB |
+| **06:22:31** | `[Autotuner]: Autotuning process starts ...` — **attempt 1's last words** | | 102,703 MiB |
+| **06:23:58** | **`[Autotuner]: Autotuning process ends` — 87 s. Attempt 1 never reached this.** | 2.3 GiB | 103,023 MiB |
+| 06:24:00–04 | TileLang kernels compile | | |
+| 06:25:05 | API server setup: supported tasks, tool choice, chat template format | 0.85 GiB | 103,769 MiB |
+| **06:25:05** | **last line the engine ever wrote** | | |
+| 06:25:18 → 06:37:03 | GPU frozen at 103,769 MiB, 0 %, ~11.7 W, **MemFree 0.67–0.69 GiB**, swap used **0.00 GiB** | | |
+| ~06:50 | SSH timing out at banner exchange; Ryan hard-powered the box | | |
+| 06:50:54 | container `finished`, `exit=255`, **`OOMKilled=false`**, no error string | | |
+| 06:52:34 | boot | | |
+
+`docker logs` on the exited container returns the same **126 lines** the
+follower captured, so nothing was lost and nothing more was ever written. No
+NVRM, no Xid, no OOM-kill and no hung-task in `journalctl -b -1 -k`.
+
+**What attempt 2 bought:** the autotuner, which starved attempt 1 for
+twenty-two minutes, completed in **87 seconds**. The pin was a real cause.
+It was not the only one.
+
+#### Why the watchdog did not fire — and it is my design that was wrong
+
+MemFree was under 2 GiB with the GPU at 0 % continuously from **06:25:12 to
+at least 06:37:03**, twelve minutes against a 180 s hold. It should have
+fired at ~06:28:12. It did not, and the reason is in the sampler's own
+timestamps:
+
+```
+06:25:12    <- 1 Hz
+06:25:18    <- 6 s later
+06:30:33    <- 5 min 15 s later
+06:37:03    <- 6 min 30 s later
+```
+
+**The watchdog counts loop iterations and assumes one iteration is one
+second.** Under this failure that assumption is exactly backwards: the box
+was starving every userspace process including the watchdog, so its
+iterations stretched from 1 s to minutes. It needed 180 consecutive ticks
+and could only manage a handful in twenty-five minutes. Its `nvidia-smi`
+call each tick would have blocked on the same pressure.
+
+So the abort I built to replace the power button was defeated by the very
+condition it existed to catch, and the power button was the abort again.
+
+**The fix is one line of logic, not a longer hold: compare wall-clock
+timestamps, not tick counts.** Record the time the bad condition first
+became true and fire when `now - first_bad >= HOLD` regardless of how many
+iterations happened in between. That version fires at 06:28:12 on this
+exact trace, having ticked perhaps five times. A watchdog for a
+memory-starvation failure must not itself depend on being scheduled
+promptly, and mine did.
+
+Widening 60 s → 180 s mid-run was still right — it prevented a false abort
+at 06:21:50, where a healthy boot held the condition for **59 seconds**
+while TileLang compiled on the CPU — but it addressed the wrong axis. Both
+changes are needed: wall-clock accounting *and* a hold longer than the
+longest legitimate pause.
+
+#### What differs between this head and the recipe author's
+
+Ryan's question, answered as directly as the evidence allows.
+
+**The likeliest single answer is that we took their number instead of their
+method.** `4.14 GiB` is not a constant of the GB10 platform; it is what
+*their* profiler computed for *their* configuration, and the ladder's rule
+says so in the imperative — "Take vLLM's suggested `--kv-cache-memory`
+verbatim… **Use that number. It is not advisory.**" Our configuration is not
+theirs: an abliterated 184.26 GiB checkpoint carrying an extra
+`model_mtp.safetensors` head against their RedHatAI build, DFlash2 at k=7,
+262,144 context, and 90.77 GiB of weights per rank against the ~96.6 GiB
+they quote — different enough that our profiler's number would differ, and
+we never obtained it. **Our log proves we cannot obtain it while the pin is
+set:** vLLM says "reserved 4.14 GiB … **and skipped memory profiling**",
+and tells you to read the suggestion from "the previous run where
+`kv_cache_memory_bytes` is suggested" — a run without the pin. We have never
+had one.
+
+Beyond that, three named differences, in the order I would weigh them.
+**The cache flusher we did not run**: the ladder credits
+`cache_flusher.sh`, holding `Cached` under 40 GiB through the load, with
+making the previously impossible 7.5 GiB allocation succeed, and calls it
+free — we skipped it because it needs `sudo`, though our `Cached` was
+already only 3.4 GiB at the wedge, so it may buy less here than it did for
+them. **The desktop session**: 439 MiB of GPU and its host-side footprint,
+present on both our boxes and absent from a headless node; small, but at
+0.67 GiB of MemFree nothing is small. **The MTP shard**: `model_mtp.
+safetensors` is loaded alongside a DFlash2 drafter, two speculative
+mechanisms where the recipe's `Glm5NextMTPModel` note suggests one — the
+ladder observes that dropping the MTP draft head "frees ~5 GiB and its
+allocation pressure", which at our margins is the difference between 0.67
+and ~5.7 GiB free. What is *not* different is swap: **0.00 GiB used across
+all 952 samples of attempt 2**, as in attempt 1, so `vm.swappiness=0` again
+gave a valve nothing ever opened.
+
+And the ladder itself records that their own success was not clean: "in
+**all four** of our v9 TP2 boots (KV 7.5 GiB ×3 and the proven 4.14 GiB ×1)
+a rank died silently ~60–90 s after its load completed — exit code None, no
+NVRM error, no OOM-kill, nothing in dmesg." **Our rank 0 wrote its last line
+78 seconds after the KV allocation and then died silently with exit 255, no
+NVRM, no OOM-kill and nothing in dmesg.** We may not be failing differently
+from the authors at all; we may be reproducing the failure they documented
+and did not solve.
+
+#### State after the reboot
+
+The disable held: all three speech units `inactive` and `LoadState=not-found`.
+Nothing of the bench came up — the container is `Exited (255)` and did not
+restart, and the GPU holds only the desktop's 439 MiB.

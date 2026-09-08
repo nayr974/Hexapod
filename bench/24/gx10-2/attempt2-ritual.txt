@@ -1,0 +1,37 @@
+=== gx10-2 post-ritual, attempt 2 2026-09-08T06:11:47Z ===
+$ free -g
+               total        used        free      shared  buff/cache   available
+Mem:             121           6         115           0           0         115
+Swap:             15           0          15
+
+$ swapon --show
+NAME      TYPE SIZE USED PRIO
+/swap.img file  16G   0B   -2
+
+$ sysctl vm.swappiness
+vm.swappiness = 0
+
+MemFree:        121228964 kB
+MemAvailable:   120964844 kB
+Cached:           778780 kB
+SwapFree:       16777212 kB
+
+GPU:
+40378, 439 MiB
+
+watchdog pid 42556 alive=NO   <- WRONG: 42556 was the nohup parent, which exits
+sampler  pid 43050 alive=NO   <- WRONG: same, the parent not the script
+
+CORRECTION 06:12Z. The two PID files held the parent shells, not the scripts.
+`pgrep -f <pattern>` matched the transient `bash -c` wrapper as well as the
+script and I took the first hit, which was the wrapper; the wrapper then
+exited. Both processes were running the whole time -- the sampler had 206 rows
+with its last at 06:12:00Z, and the watchdog's log was intact.
+
+  watchdog  real pid 42559   (file said 42556)
+  sampler   real pid 43053   (file said 43050)
+
+Recorded because "stopped by PID after /health answers" needs the right PID,
+and because a watchdog that looks dead is as bad as one that is: the next step
+after reading alive=NO would have been to start a second one, leaving two
+watchdogs racing to stop the same container.

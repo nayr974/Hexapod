@@ -10,8 +10,21 @@
 #     sampler caught it at 0.67 GiB at 05:12:07 while the GPU was still working.
 #   - GPU at 0% alone is NORMAL between phases; the longest legitimate idle gap
 #     in attempt 1's log was 12 s, between kernel_warmup and the autotuner.
-# Only both together, for a minute, mean the driver is refusing allocations and
-# nothing will progress. 60 s is five times the longest healthy gap observed.
+# Only both together mean the driver is refusing allocations and nothing will
+# progress.
+#
+# 60 s -> 180 s, 2026-09-08 06:23Z, mid-attempt-2, on the planning session's
+# ruling. The 60 s was mine and it was calibrated on bad evidence: attempt 1's
+# longest OBSERVED healthy idle gap was 12 s, but attempt 1 starved before
+# TileLang finished, so 12 s was a floor and not a maximum. Attempt 2's
+# healthy boot produced a 59-SECOND gap -- MemFree 1.05-1.69 GiB with the GPU
+# at 0% while TileLang compiled kernels on the CPU -- and the watchdog reset
+# at 59 of 60. One more tick and it would have killed a good boot.
+#
+# 180 s still catches the real thing with an order of magnitude to spare:
+# attempt 1's wedge lasted TWENTY-TWO MINUTES. The asymmetry is what decides
+# it -- a late abort costs two extra minutes, a false abort costs the bench,
+# because two failures is the recipe's own limit.
 #
 # On fire: write the reason, capture docker logs to a file BEFORE stopping
 # anything (attempt 1's TTS lesson -- a container removed is a log gone), stop
@@ -29,7 +42,7 @@ OUT="${2:?usage: watchdog.sh <container-name> <outdir>}"
 mkdir -p "$OUT"
 CID=""
 MEMFREE_KB=2097152      # 2 GiB
-HOLD=60                 # consecutive seconds
+HOLD=180                # consecutive seconds
 LOG="$OUT/watchdog.log"
 
 say() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" | tee -a "$LOG"; }

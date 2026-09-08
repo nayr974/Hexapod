@@ -1,0 +1,17 @@
+2026-09-08T06:07:59Z watchdog armed: name=vllm_glm53 trip=MemFree<2GiB AND gpu==0% for 60s
+2026-09-08T06:13:01Z container appeared: id=0375c1d4fa61
+2026-09-08T06:19:43Z streak reset at 1s (MemFree=7573800kB gpu=66%)
+2026-09-08T06:20:18Z streak reset at 1s (MemFree=2154500kB gpu=16%)
+2026-09-08T06:20:35Z streak reset at 1s (MemFree=2099336kB gpu=0%)
+2026-09-08T06:20:39Z streak reset at 3s (MemFree=1677132kB gpu=6%)
+2026-09-08T06:20:44Z streak reset at 1s (MemFree=1872272kB gpu=96%)
+2026-09-08T06:21:50Z streak reset at 59s (MemFree=2686168kB gpu=0%)
+2026-09-08T06:22:19Z streak reset at 24s (MemFree=3623028kB gpu=0%)
+2026-09-08T06:22:34Z streak reset at 2s (MemFree=2787664kB gpu=0%)
+2026-09-08T06:22:57Z streak reset at 18s (MemFree=2392960kB gpu=0%)
+2026-09-08T06:23:16Z watchdog armed: name=vllm_glm53 trip=MemFree<2GiB AND gpu==0% for 180s
+2026-09-08T06:23:16Z container appeared: id=0375c1d4fa61
+2026-09-08T06:24:27Z streak reset at 33s (MemFree=2775748kB gpu=0%)
+2026-09-08T06:24:49Z streak reset at 3s (MemFree=1718408kB gpu=1%)
+2026-09-08T06:24:57Z streak reset at 1s (MemFree=2105200kB gpu=0%)
+2026-09-08T06:25:01Z streak reset at 3s (MemFree=1880084kB gpu=9%)

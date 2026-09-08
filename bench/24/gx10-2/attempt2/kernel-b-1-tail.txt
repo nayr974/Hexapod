@@ -1,0 +1,40 @@
+Sep 07 23:50:52.630313 gx10-2 kernel: Bluetooth: BNEP filters: protocol multicast
+Sep 07 23:50:52.630318 gx10-2 kernel: Bluetooth: BNEP socket layer initialized
+Sep 07 23:50:52.664326 gx10-2 kernel: block nvme0n1: No UUID available providing old NGUID
+Sep 07 23:50:52.710301 gx10-2 kernel: NET: Registered PF_QIPCRTR protocol family
+Sep 07 23:50:53.057326 gx10-2 kernel: mt7925e 0009:01:00.0 wlP9s9: renamed from wlan0
+Sep 07 23:50:53.296432 gx10-2 kernel: mlx5_core 0002:01:00.1 enP2p1s0f1np1: Link down
+Sep 07 23:50:53.299517 gx10-2 kernel: enP7s7: 0xffff800085b80000, 30:c5:99:3f:02:ff, IRQ 333
+Sep 07 23:50:53.624820 gx10-2 kernel: mlx5_core 0000:01:00.1 enp1s0f1np1: Link down
+Sep 07 23:50:53.704307 gx10-2 kernel: warning: `lldpd' uses wireless extensions which will stop working for Wi-Fi 7 hardware; use nl80211
+Sep 07 23:50:53.788514 gx10-2 systemd-journald[628]: /var/log/journal/2ee1ead0dd8c41a7be4998827752ba60/user-1000.journal: Journal file uses a different sequence number ID, rotating.
+Sep 07 23:50:53.858309 gx10-2 kernel: Bluetooth: hci0: Device setup in 1797462 usecs
+Sep 07 23:50:53.858328 gx10-2 kernel: Bluetooth: hci0: HCI Enhanced Setup Synchronous Connection command is advertised, but not supported.
+Sep 07 23:50:53.945301 gx10-2 kernel: Bluetooth: hci0: AOSP extensions version v1.00
+Sep 07 23:50:53.945310 gx10-2 kernel: Bluetooth: hci0: AOSP quality report is supported
+Sep 07 23:50:53.945315 gx10-2 kernel: Bluetooth: MGMT ver 1.23
+Sep 07 23:50:53.949301 gx10-2 kernel: NET: Registered PF_ALG protocol family
+Sep 07 23:50:54.165308 gx10-2 kernel: Initializing XFRM netlink socket
+Sep 07 23:50:54.177318 gx10-2 kernel: bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+Sep 07 23:50:55.044497 gx10-2 kernel: NVRM: loading NVIDIA UNIX Open Kernel Module for aarch64  580.173.02  Release Build  (dvs-builder@U22-A24-5-4)  Tue Jun 23 08:34:19 UTC 2026
+Sep 07 23:50:55.059302 gx10-2 kernel: nvidia-modeset: Loading NVIDIA UNIX Open Kernel Mode Setting Driver for aarch64  580.173.02  Release Build  (dvs-builder@U22-A24-5-4)  Tue Jun 23 08:15:40 UTC 2026
+Sep 07 23:50:56.969418 gx10-2 kernel: [drm] [nvidia-drm] [GPU ID 0x000f0100] Loading driver
+Sep 07 23:50:56.969511 gx10-2 kernel: [drm] Initialized nvidia-drm 0.0.0 for 000f:01:00.0 on minor 0
+Sep 07 23:50:57.252311 gx10-2 kernel: Bluetooth: RFCOMM TTY layer initialized
+Sep 07 23:50:57.252335 gx10-2 kernel: Bluetooth: RFCOMM socket layer initialized
+Sep 07 23:50:57.252340 gx10-2 kernel: Bluetooth: RFCOMM ver 1.11
+Sep 07 23:50:57.507325 gx10-2 kernel: r8127: enP7s7: link up
+Sep 07 23:50:58.352316 gx10-2 kernel: rfkill: input handler disabled
+Sep 07 23:51:00.571694 gx10-2 kernel: wlP9s9: authenticate with 94:18:65:d5:1b:8a (local address=50:bb:b5:a4:56:ba)
+Sep 07 23:51:00.939423 gx10-2 kernel: wlP9s9: send auth to 94:18:65:d5:1b:8a (try 1/3)
+Sep 07 23:51:00.946355 gx10-2 kernel: wlP9s9: authenticate with 94:18:65:d5:1b:8a (local address=50:bb:b5:a4:56:ba)
+Sep 07 23:51:00.946394 gx10-2 kernel: wlP9s9: send auth to 94:18:65:d5:1b:8a (try 1/3)
+Sep 07 23:51:00.950583 gx10-2 kernel: wlP9s9: authenticated
+Sep 07 23:51:00.955334 gx10-2 kernel: wlP9s9: associate with 94:18:65:d5:1b:8a (try 1/3)
+Sep 07 23:51:00.977787 gx10-2 kernel: wlP9s9: RX AssocResp from 94:18:65:d5:1b:8a (capab=0x1011 status=0 aid=33)
+Sep 07 23:51:01.025658 gx10-2 kernel: wlP9s9: associated
+Sep 07 23:51:01.029053 gx10-2 kernel: wlP9s9: Limiting TX power to 23 (23 - 0) dBm as advertised by 94:18:65:d5:1b:8a
+Sep 07 23:51:02.927310 gx10-2 kernel: kauditd_printk_skb: 152 callbacks suppressed
+Sep 07 23:51:02.927346 gx10-2 kernel: audit: type=1400 audit(1788850262.926:166): apparmor="DENIED" operation="capable" class="cap" profile="ubuntu_pro_esm_cache_systemd_detect_virt" pid=3110 comm="systemd-detect-" capability=38  capname="perfmon"
+Sep 07 23:51:02.929300 gx10-2 kernel: audit: type=1400 audit(1788850262.928:167): apparmor="DENIED" operation="capable" class="cap" profile="ubuntu_pro_esm_cache//cloud_id" pid=3105 comm="cloud-id" capability=38  capname="perfmon"
+Sep 07 23:51:31.021446 gx10-2 kernel:   MST::  : get_space_support_status 834: Device 0x1021 (0:1:0.0) doesn't support RECOVERY capability.
