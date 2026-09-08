@@ -25,7 +25,28 @@ doc 161-165) say to do; the recipe's failure table says the opposite
 brief's swap line was corrected mid-task to the docs' form; the outcome
 says the failure table may have been right for a 121 GiB box.
 
-**On the boxes now.** Both rebooted by hard power-off. The robot's
+**The finding, from gx10-2's 1 Hz sampler (05:50Z):** swap was never
+used. SwapFree stayed at 16.0 GiB on all 690 samples while MemFree
+collapsed to 3.4 GiB as the weights landed (05:07:58Z), the repack spiked
+the GPU to 72 % at 05:14Z, and then MemFree sat at 0.8 GiB for 22 minutes
+with the GPU at 0 % and 12 W: wedged, not working. The journal filled
+with "Under memory pressure, flushing caches" from 05:39Z and the box
+rebooted itself at 05:44:52Z; no oops, no OOM kill, no soft lockup. The
+container held 100.6 GiB of GPU memory (0.85 of 121.6) and the host side
+had nothing swappable left, so `vm.swappiness=0` left the valve the
+recipe relies on present and inert. That is a third failure mode the
+recipe's two (swap off, swap on at default swappiness) do not describe,
+and it is worth sending upstream. The evidence points at the memory
+budget (`gpu_memory_utilization 0.85`, `max_model_len 262144`, a pinned
+6 GiB KV pool, a desktop session on the GPU), not at the fabric or the
+checkpoint. The rank logs survived on disk this time. Attempt 2 waits on
+the recipe's `docs/GB10-KV-MEMORY-LADDER.md` arithmetic and needs a
+worker-side watchdog that aborts both containers when MemFree stays
+under 2 GiB with the GPU idle for 60 s; the one that should have fired
+at 05:14Z did not exist.
+
+**On the boxes now.** Both rebooted by hard power-off (gx10-2 had
+already rebooted itself). The robot's
 services are stopped on both (task 24 Part A) and do NOT start on boot;
 the bench containers were launched with `--restart no` and do not start
 either. `deploy/gx10-2/box.env` still binds the speech engines on
