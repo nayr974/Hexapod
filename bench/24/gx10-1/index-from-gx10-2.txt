@@ -1,0 +1,37 @@
+# drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock
+# verified on gx10-2 2026-09-08T03:58:09Z
+# sha256 is the Hub's published hash, confirmed against the local file.
+# '-' means a non-LFS file the Hub publishes no hash for; size is checked instead.
+# sha256                                                                      size  name
+-                                                                           1635  .gitattributes
+-                                                                          10190  ABLIT_META.json
+-                                                                           2544  CREDITS.md
+-                                                                          10445  LAYER_MAP.json
+-                                                                           1592  LICENSE
+-                                                                           1592  LICENSE-KEYS.md
+-                                                                           6427  METHOD.md
+-                                                                          11858  README.md
+-                                                                           3795  RESPONSIBLE_USE.md
+-                                                                           1869  VARIATIONS.json
+2f0322252b909f01a6cc24cf4bbca26a084353304bfd8f81aea7db2fb5dfcb2d           18328  ablit/refusal_direction_glm53_bf_oproj.pt
+ef297400d306f2dd83a7df9036af613ed18dbce68c7d4469b23587dc112cee2a           18356  ablit/refusal_direction_glm53_dealign_late.pt
+-                                                                          10644  chat_template.jinja
+-                                                                          11326  chat_template.thinking-off.jinja
+-                                                                          53876  config.json
+-                                                                            177  generation_config.json
+6b6846fb90f68505d54dc143c517cfb6dc5e6e0e83d1335942027a8c54369abb     20002894272  model-00001-of-00010.safetensors
+f8316bca081630a5a6b2c8cf6a2a760e9f409649d7759d3dbc9777d9d91bcca2     20002803476  model-00002-of-00010.safetensors
+d26cf1a3b639a9d57c0c0b2408d0f5bfaf9fc2e014b4260507aae7b864f1b5e3     20000726256  model-00003-of-00010.safetensors
+49aac2eac1603c0c4d94946247c2cc2c2685892b0c4144b3dafea82176001bab     20000334356  model-00004-of-00010.safetensors
+2c054fbed9c3aa34d244ac85c04921da43fe737b9dc09dcb1799ccbd7399c093     20000724512  model-00005-of-00010.safetensors
+d6705ac4e7b7f5fd0793ee412f129ee6a3f2c12a85cfcda78612e93c95c3d7e9     20000331556  model-00006-of-00010.safetensors
+93ac9987d461a8303d710c7c580df06a5fe2c5a6c0365bda7b003878329b7f6d     20000725168  model-00007-of-00010.safetensors
+7d61f4c2571edc07e42c5a090525826bfdd6726fe4a1c14bc142d3999d2917d3     20000332348  model-00008-of-00010.safetensors
+6ded1f8c734a8436a8d6d2f9559c861ddcf801f48b3e8dbe448378fecb4dff7e     20000722232  model-00009-of-00010.safetensors
+2bfd177459f4c1dbeadeded0936ce569ef72f198464dbe974c4e7cda5fb90bbd     10215657876  model-00010-of-00010.safetensors
+015faae91e8189c7553f1d48ec3d0694b8c02b282d7f58af2d7b4064a81ce4c0        17055736  model.safetensors.index.json
+378f887512bffee45555d95856fd37ca5e804e16aed1dfee18da1ff06bbe5af7      7618560424  model_mtp.safetensors
+-                                                                            909  processor_config.json
+-                                                                           1200  recipe.yaml
+0cfe2c099a7702a0921abc315ee039deb51e4a34b4818fc509bd27fa3dc4acc1        20217541  tokenizer.json
+-                                                                            790  tokenizer_config.json

@@ -67,7 +67,9 @@ fi
   echo "                (aria2c not installed; installing it needs sudo)"
   echo "                no per-file timeout: the server serialises, so a queued"
   echo "                stream sitting idle is expected, not a hang"
-  echo "index.txt     : $(wc -l < "$IDX") rows, saved to $IDX"
+  echo "index.txt     : $(wc -l < "$IDX") lines, $(awk 'NF && $1!~/^#/' "$IDX" | wc -l) data rows, saved to $IDX"
+  echo "                (comment lines start with #; sha256 of '-' means a non-LFS"
+  echo "                 file the Hub publishes no hash for -- size is checked instead)"
   echo "hub list      : $(wc -l < "$HUBLIST") rows, $(awk -F'\t' '{s+=$1} END{print s}' "$HUBLIST") B"
   echo "df before     : $(df -B1 "$DEST" | tail -1)"
   echo "rx_bytes($IF) before: $(cat /sys/class/net/$IF/statistics/rx_bytes)"
@@ -80,7 +82,7 @@ awk -F'\t' 'NR==FNR{hub[$2]=$1; next}
     else { if (hub[name]+0 != $2+0) { print "  SIZE DISAGREES " name ": index " $2 " vs hub " hub[name]; bad++ } ; seen[name]=1 } }
   END { for (n in hub) if (!(n in seen)) { print "  ONLY-ON-HUB " n; bad++ }
         print "index.txt vs the Hub list: " (bad+0) " disagreement(s)" }' \
-  "$HUBLIST" <(awk '{print $1"\t"$2"\t"$3}' "$IDX") >> "$LOG"
+  "$HUBLIST" <(awk 'NF && $1!~/^#/ {print $1"\t"$2"\t"$3}' "$IDX") >> "$LOG"
 if grep -q 'disagreement(s)' "$LOG" && ! grep -q '0 disagreement' "$LOG"; then
   echo "index.txt and the Hub list disagree -- see $LOG; stopping before the transfer." >&2
   tail -20 "$LOG" >&2
@@ -105,7 +107,7 @@ SAMPLER=$!
 SSPROBE=$!
 
 T0=$(date +%s.%N)
-awk '{name=$3; for(i=4;i<=NF;i++) name=name" "$i; print name}' "$IDX" | xargs -P "$JOBS" -I{} \
+awk 'NF && $1!~/^#/ {name=$3; for(i=4;i<=NF;i++) name=name" "$i; print name}' "$IDX" | xargs -P "$JOBS" -I{} \
   curl -fsS --retry 3 --retry-delay 2 --create-dirs -o "$DEST/{}" "$SRC/{}" \
   >> "$LOG" 2>&1
 RC=$?
@@ -127,18 +129,24 @@ DU=$(du -sb "$DEST" | cut -f1)
 # ---- 3. size + sha256 against index.txt (source 1) --------------------------
 {
   echo "--- per-row check against gx10-2's index.txt ---"
-  ok=0; bad=0
+  shaok=0; sizeok=0; bad=0
   while read -r want_sha want_size name; do
-    p="$DEST/$name"
-    if [ ! -f "$p" ]; then echo "  MISSING $name"; bad=$((bad+1)); continue; fi
-    got_size=$(stat -c %s "$p")
+    case "$want_sha" in \#*) continue;; esac
+    [ -n "${name:-}" ] || continue
+    f="$DEST/$name"
+    if [ ! -f "$f" ]; then echo "  MISSING $name"; bad=$((bad+1)); continue; fi
+    got_size=$(stat -c %s "$f")
     if [ "$got_size" != "$want_size" ]; then echo "  SIZE $name: $got_size != $want_size"; bad=$((bad+1)); continue; fi
-    got_sha=$(sha256sum "$p" | cut -d' ' -f1)
+    if [ "$want_sha" = "-" ]; then
+      echo "  OK   $name  $got_size B  (non-LFS, size only -- the Hub publishes no hash)"
+      sizeok=$((sizeok+1)); continue
+    fi
+    got_sha=$(sha256sum "$f" | cut -d" " -f1)
     if [ "$got_sha" != "$want_sha" ]; then echo "  SHA $name: $got_sha != $want_sha"; bad=$((bad+1)); continue; fi
     echo "  OK   $name  $got_size B  sha256=$got_sha"
-    ok=$((ok+1))
+    shaok=$((shaok+1))
   done < "$IDX"
-  echo "index.txt check: $ok ok, $bad bad"
+  echo "index.txt check: $shaok sha256 ok, $sizeok size-only ok, $bad bad"
 } >> "$LOG"
 
 tail -25 "$LOG"

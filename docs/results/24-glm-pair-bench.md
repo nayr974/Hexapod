@@ -285,13 +285,20 @@ Same shape as task 17's `bench/17/partD/image-provenance.txt`: registry digest
 first with the query recorded, then the pull with its wall time, then what
 `docker image inspect` says landed.
 
-#### B.2 The checkpoint — pending: fabric pull from gx10-2
+#### B.2 The checkpoint — in, over the fabric, verified three ways
 
-**Status: not on this box yet.** Two things happened in sequence.
+Ryan's checkpoint is `drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock`
+at revision `80b6d18d77e3020f2384597081d405f19893f101` (last modified 2026-08-31
+17:19 UTC), 32 files, **197,881,253,306 B = 184.29 GiB**, now at
+`/var/tmp/glm-5.3-flash-nvfp4/`. The recipe's default
+`RedHatAI/GLM-5.3-Flash-NVFP4` was **not** substituted at any point; the brief
+forbids the switch and it is Ryan's call.
 
-*First, it was gated.* `drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock`
-is `gated: auto` — metadata public, files not. An anonymous
-`hf_hub_download` of `config.json` at 03:09Z returned:
+It got here in three stages, and the two dead ends are worth as much as the
+result.
+
+**Stage 1 — gated, and stopped.** The repo is `gated: auto`: metadata public,
+files not. An anonymous `hf_hub_download` of `config.json` at 03:09Z returned
 
 ```
 GatedRepoError 401 ... Access to model
@@ -299,147 +306,142 @@ drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-43-mtp-l45 is restricted.
 You must have access to it and be authenticated to access it. Please log in.
 ```
 
-(the error names a sibling repo, `-l15-43-mtp-l45`, which is where the gate
-actually lives). No token existed on this box at that point:
-`~/.cache/huggingface/token` absent, no `HF_*` in `~/.config/hexapod/*.env`, none
-in the environment. Ryan accepted the terms and wrote a read token to
-`~/.config/hexapod/hf.env` (mode 600, one variable, `HF_TOKEN`), which appeared
-at 03:26Z. It is read only inside a subshell — `( set -a; . ~/.config/hexapod/hf.env; set +a; … )`
-— and is never echoed, logged or committed; only the path is recorded.
+— the error names a sibling repo, `-l15-43-mtp-l45`, which is where the gate
+actually lives. No token existed on this box then: `~/.cache/huggingface/token`
+absent, no `HF_*` in `~/.config/hexapod/*.env`, none in the environment. Ryan
+accepted the terms and wrote a read token to `~/.config/hexapod/hf.env` (mode
+600, one variable, `HF_TOKEN`), which appeared at 03:26Z. It is read only inside
+a subshell — `( set -a; . ~/.config/hexapod/hf.env; set +a; … )` — and is never
+echoed, logged or committed; only the path is recorded here.
 
-*Then the plan changed.* At ~03:28Z, Ryan's decision via the planning session:
-**only gx10-2 pulls the checkpoint from the Hub**, so the two boxes do not share
-the wired uplink, and gx10-1's copy comes over the fabric from gx10-2. The
-direct-from-Hub download on this box had been running 42 s and was stopped.
-
-**The stop, as a measurement.** It is worth keeping, because it is the first
-number this box has for the fabric-NAT path to the internet under a real load.
+**Stage 2 — the Hub download, started and then stopped by a change of plan, 42 s
+in.** At ~03:28Z Ryan decided that only gx10-2 pulls from the Hub, so the two
+boxes do not share the wired uplink. Stopped **by PID** — `kill 3983198` (the
+`hf` process), then 3983195 and 3983187, its wrapper; never by pattern. It is
+still a measurement, and the only one this box has for the fabric-NAT path out
+to the internet under load:
 
 | | |
 |---|---|
-| started | 2026-09-08T03:27:55Z |
-| stopped | 2026-09-08T03:28:37Z — `kill 3983198` (the `hf` process), then `kill 3983195` and `kill 3983187` (its wrapper). **By PID, never by pattern.** |
-| elapsed | 42 s |
+| 03:27:55Z → 03:28:37Z | 42 s |
 | `rx_bytes` on `enp1s0f0np0` | 2,170,057,742 → 4,972,288,076 = **2,802,230,334 B** |
-| **rate on the wire** | **66.7 MB/s = 0.53 Gb/s** over the fabric through gx10-2's NAT — consistent with the drafter's 61.6 MB/s minutes earlier, so gx10-2's uplink, not the fabric, is the limit |
-| bytes retained on disk | 213,302,847 B (5.1 MB/s) |
+| **rate on the wire** | **66.7 MB/s = 0.53 Gb/s** through gx10-2's NAT — consistent with the drafter's 61.6 MB/s minutes earlier, so gx10-2's uplink is the limit, not the fabric |
+| retained on disk | 213,302,847 B (5.1 MB/s) |
 
-The gap between 2.80 GB on the wire and 213 MB on disk is **not explained
-here**. Eight `hf` workers had in-flight and buffered data for the 20 GB shards
-that `SIGTERM` discarded; the xet cache under `~/.cache/huggingface/xet` holds
-only 5.4 MB, so it is not hiding there. The wire figure is the throughput
-measurement; the disk figure is what survived. Recorded as it is rather than
-reconciled.
+The gap between 2.80 GB on the wire and 213 MB on disk is **not explained**.
+Eight `hf` workers had in-flight and buffered data for the 20 GB shards that
+`SIGTERM` discarded; the xet cache holds only 5.4 MB, so it is not hiding there.
+Recorded as it stands rather than reconciled. The partial state — 17 complete
+small files and 6 `hf` `.incomplete` shards (128.0 / 63.9 / 9.5 / 7.3 / 2.2 /
+2.2 MB) — was **moved to `/var/tmp/glm-5.3-flash-nvfp4.partial-hub/`**, not
+deleted and not left in place: those are resumable only by another
+`hf download`, and the replacement fetch writes final filenames directly.
 
-**Disposition of the partial: moved aside, nothing deleted.** 17 small files
-were complete and 6 shards were partial, as `hf` `.incomplete` files under
-`.cache/huggingface/download/` (128.0 / 63.9 / 9.5 / 7.3 / 2.2 / 2.2 MB). Those
-are resumable only by another `hf download`; the replacement fetch is
-curl-over-HTTP from gx10-2, writing final filenames directly, which cannot
-resume over them. So the whole partial state was moved to
-`/var/tmp/glm-5.3-flash-nvfp4.partial-hub/` (213,302,847 B) and
-`/var/tmp/glm-5.3-flash-nvfp4/` left empty for a clean pull.
+**Stage 3 — the fabric pull from gx10-2. This is the number task 19 left open.**
+`bench/24/gx10-1/fetch-from-gx10-2.sh`, log in `checkpoint-fabric-fetch.log`.
 
-**One thing the aborted download did settle, and it matters.** Its
-`config.json` was fetched and read with the uv venv (never the system
-interpreter):
+| | |
+|---|---|
+| source | `http://192.168.200.2:8099/` — gx10-2's verified copy, `python3 -m http.server`, read-only, fabric address only |
+| transport | **`xargs -P4` + `curl 8.5.0`**, `--retry 3 --create-dirs`, **no per-file timeout** |
+| why not `aria2c -x8` | **not installed**, and installing it needs sudo, which a worker does not have. The server also answers range requests with 200, not 206, so `-s1` per file is all `aria2c` could have done. |
+| window | 04:00:07Z → 04:03:20Z, `exit=0` |
+| **wall** | **192.367 s (3.2 min)** |
+| bytes | 197,881,253,306 B = 184.29 GiB, all 32 files |
+| **aggregate rate** | **1,028.7 MB/s = 8.23 Gb/s** payload |
+| on the wire | `rx_bytes` 4,999,961,622 → 204,485,567,471 = 199,485,605,849 B, i.e. **1,037.0 MB/s = 8.30 Gb/s** and **0.81 % framing overhead** |
+| 10 s mid-transfer sample @ 04:01:17Z | 737,919,024 B/s = **737.9 MB/s = 5.90 Gb/s** |
+| per-stream average | ~257 MB/s across 4 streams |
+| df on `/` | avail 635,199,401,984 → 437,317,910,528 B (54 % used) |
+
+**The server does not serialise, and that is worth correcting.** The plan warned
+that `python3 -m http.server` would serve one stream at a time and that idle
+streams were not a hang. The `ss -tin` sample the script takes 90 s in shows
+**all four connections receiving simultaneously** — `lastrcv` 14 / 1 / 23 / 7 ms,
+9.5–11.5 GB delivered on each — so Python's `http.server` CLI is running
+`ThreadingHTTPServer`, as it has since 3.7. The same sample confirms jumbo
+frames are actually in use end to end: `mss:8948 pmtu:9000` on every stream, and
+`minrtt` 0.105–0.359 ms. Full socket dump in the log.
+
+8.23 Gb/s is well under the 200 Gb/s the link advertises. Nothing here was
+tuned for throughput — this is four TCP streams against a single-process Python
+file server — so read it as a floor for the fabric, not a ceiling, and as the
+transfer cost of moving a checkpoint between the boxes: **about three and a
+quarter minutes for 184 GiB.**
+
+**Verified three ways, 0 bad.**
+
+| pass | source of truth | result |
+|---|---|---|
+| before a byte moved | gx10-2's `index.txt` (32 rows, `sha256 size name`) vs `checkpoint-filelist.txt`, recorded here from the Hub's API before any download | **0 disagreements** on all 32 names and sizes |
+| after the transfer | local `sha256sum` vs `index.txt` | **15 sha256 ok, 17 size-only ok, 0 bad** (the 17 are non-LFS files the Hub publishes no hash for; `index.txt` marks them `-`) |
+| independently | local sha256 vs **the Hub's own published LFS hashes**, via `verify_shards.py` | **15 LFS sha256 ok, 0 bad; 17 non-LFS sizes ok, 0 bad; 0 missing** — 184.29 GiB rehashed in 175.4 s (1.13 GB/s), `exit=0` |
+
+The third pass is deliberately not derived from gx10-2's file at all: it asks
+the Hub directly, the same checker that verified the drafter. Two boxes, three
+independent hash sources, one answer.
+
+**`chat_template_mm.jinja` is in place.** It is not part of the checkpoint and
+is not in `index.txt` — it comes from the recipe repo — so it was verified
+against the clone rather than against gx10-2: clone copy at commit `050081d`
+(file last touched in `53912b4494bb04c71f381e1b0680ae4fa7747ce9`, 2026-08-27)
+hashes to `e5762d409477a68783c262719330ee9b72790d124c3cf1baf2398985f2596d95`,
+which is the expected value; the copy that landed at
+`/var/tmp/glm-5.3-flash-nvfp4/chat_template_mm.jinja` (8,907 B) hashes the same,
+and so does the copy gx10-2 serves — three copies, one hash. The checkpoint's
+own `chat_template.jinja` (10,644 B) and `chat_template.thinking-off.jinja`
+(11,326 B) were **not** overwritten; `cp -n` and a listing before the copy are in
+the log. It has to sit there because the launcher serves
+`--chat-template /models/glm-5.3-flash-nvfp4/chat_template_mm.jinja`
+(`launch-glm53-vllm-tp2-dflash2.sh:98`), a path inside the read-only model
+mount, and the checkpoint's own template is text-only — image requests 500
+without the multimodal variant (`DEPLOY-REPORT.md:182-194`).
+
+**What `config.json` actually says** (read from the landed file with the uv venv,
+never the system interpreter):
 
 | | |
 |---|---|
 | `architectures` | `['Glm5NextForConditionalGeneration']` |
 | `model_type` | `glm5_next` |
-| **`quantization_config.quant_method`** | **`compressed-tensors`** |
+| **`quant_method`** | **`compressed-tensors`** |
+| `format` | `mixed-precision` |
+| `ignore` | 124 entries, all `model.visual.blocks.*` — the vision tower is not quantised |
 
-So Ryan's abliterated checkpoint is **not** a ModelOpt build, and the
-launcher's `ALLOW_MODELOPT` guard will **not** fire on it. The recipe's README
-(`README.md:19`, `:24`) lists the "keys-ablit" family as ModelOpt and says a
-compressed-tensors abliteration does not exist yet; this repo, last modified
-2026-08-31, is one, and the README predates it. That also means the vLLM #54150
-token-corruption warning the brief asks us to watch for does not apply on its
-face — but the brief's instruction stands unchanged: if it corrupts tokens where
-the recipe warns, say so and stop rather than switching checkpoints. To be
-re-read from the landed `config.json` after the fabric pull, not trusted from
-this one file.
+Two quantisation groups, and the distinction matters more than a single label:
 
-**The Hub's record for the repo**, taken before any download
-(`hub_filelist.py` → `hub-filelist.txt`; the same list, machine-readable, is
-`checkpoint-filelist.txt`):
+| group | targets | weights | input activations |
+|---|---|---|---|
+| `group_0` | routed-expert `gate/up/down_proj` in **layers 3–44** | 4-bit float, `tensor_group` | **4-bit float, `tensor_group`** |
+| `group_1` | expert `gate/up/down_proj` in **layer 45** (the MTP layer) | 8-bit float, `block` | 8-bit float, `group` |
 
-| | |
-|---|---|
-| revision | `80b6d18d77e3020f2384597081d405f19893f101` (last modified 2026-08-31 17:19 UTC) |
-| files | 32 — 15 LFS with a published sha256, 17 plain |
-| shards | `model-0000{1..9}-of-00010.safetensors` at ~20.00 GB each, `model-00010-of-00010.safetensors` 10,215,657,876 B |
-| plus | `model_mtp.safetensors` 7,618,560,424 B · `model.safetensors.index.json` 17,055,736 B (LFS) · `tokenizer.json` 20,217,541 B · two `ablit/refusal_direction_*.pt` |
-| **total** | **197,881,253,306 B = 184.29 GiB = 197.88 GB** |
-| free disk here, after the image | 592 GiB — room for it three times over |
+So **the W4A4 fact holds where the bulk of the weights are** — the routed
+experts of layers 3–44 quantise activations to 4 bit, not just weights — while
+layer 45 is W8A8 and everything else (attention, KDA, shared experts, router,
+embeddings, the whole vision tower) stays BF16. The recipe prices W4A4 against a
+W4A16 weight-only build as "a few points lower on hard reasoning" in exchange
+for correct, uncorrupted output and a ~2× faster load (`README.md:22`).
 
-**The fetcher is written and waiting**: `bench/24/gx10-1/fetch-from-gx10-2.sh`,
-one command when the orchestrator says go. It refuses to start if
-`http://192.168.200.2:8099/index.txt` does not answer, rather than firing 32
-failing curls.
+**And the guard does not fire.** `quant_method` is `compressed-tensors`, not
+`modelopt`, so `_q` at `launch-glm53-vllm-tp2-dflash2.sh:39` comes out
+`compressed-tensors`, the `if` at line 40 is false, and the launcher proceeds.
+**`ALLOW_MODELOPT` stays absent** — nothing needs overriding and no decision
+goes to Ryan here. `bench/24/env.sh:83-87` is right to leave it unset. The
+README's claim that the "keys-ablit" family is a ModelOpt build (`README.md:19`,
+`:24`) is out of date: this repo, published 2026-08-31, *is* the
+compressed-tensors abliteration the README says does not exist yet. gx10-2's
+worker reached the same reading independently from its own copy.
 
-- **The server shape decides how the number reads.** gx10-2 serves its verified
-  `/var/tmp/glm-5.3-flash-nvfp4/` read-only with `python3 -m http.server` on
-  `:8099`: no resume, no range support, no integrity check, and it **serialises
-  concurrent connections**. So the per-file rate is the server's single-thread
-  rate, only the aggregate could benefit from parallelism, and while one 17-20
-  GiB shard is being served the other streams sit in the accept queue looking
-  stalled. **That is not a hang and the script does not treat it as one**:
-  parallelism defaults to **4**, not 8, and there is **no per-file timeout** —
-  a short `curl -m` would kill a queued stream that was about to be served. The
-  script takes one `ss -tin dst 192.168.200.2:8099` sample 90 s in, so if only
-  one stream is moving that fact is in the log rather than in someone's memory.
-  A broken stream means refetching that whole file, and the per-file hash says
-  which.
-- **Transport: parallel `curl`s under `xargs -P4`, not `aria2c -x8`.** `aria2c`
-  is not installed on this box and installing it needs sudo, which a worker does
-  not have. With no range support on the server, `-s1` per file is all `aria2c`
-  could have done anyway, so `curl 8.5.0` with `--retry 3 --create-dirs` is the
-  equivalent and needs nothing.
-- **Three-way integrity, and the sources are checked against each other.**
-  (1) `index.txt` in gx10-2's served directory — one row per file,
-  `sha256  size  name`, each hash already confirmed there against its own local
-  file. (2) `checkpoint-filelist.txt` on this box, `size<TAB>name` for all 32
-  files, recorded from the Hub's API here before any download. (3) `sha256sum`
-  of what actually lands here. **1 vs 2 is checked before a byte moves** — a
-  disagreement means gx10-2's copy is wrong, and the script stops and says so
-  rather than shifting 184 GiB (the awk was smoke-tested against a synthetic
-  index: 0 disagreements). 3 vs 1 is checked after the transfer, and
-  `verify_shards.py` then runs the separate pass of 3 against the Hub's own
-  published sha256 — the same checker that verified the drafter.
-- It records `date +%s.%N` either side, `rx_bytes` on `enp1s0f0np0` either side,
-  `df` either side, and a 10 s mid-transfer rate sample. **This is the
-  fabric-throughput number task 19 left open**, so it is measured cleanly rather
-  than inferred.
-- Then, in order: copy `chat_template_mm.jinja` in, run `verify_shards.py`, and
-  re-read `quant_method` from the landed `config.json` with the uv venv.
+The brief's instruction is unchanged by that: the vLLM #54150 corruption warning
+does not apply on its face, but if the model corrupts tokens where the recipe
+warns, we say so and stop rather than switching checkpoints.
 
-gx10-2's worker reports the same shape for its copy — 184.3 GiB, 32 files, 11
-safetensors shards — and the same `quant_method: compressed-tensors`
-(mixed-precision, `nvfp4-pack-quantized`, visual blocks in `ignore`), reached
-independently. Two boxes, two reads, one answer.
-
-**The checker.** Task 17's is `bench/17/partD/verify_checkpoint.py`, with the
-repo and revision hardcoded and a hub-cache snapshot path. It was generalised
-into `bench/24/gx10-1/verify_shards.py` (repo + local dir on the command line,
-`--local-dir` layout), keeping both of the fixes that file carries: a
-`.safetensors` shard with **no published hash is a loud failure**, never a
-silent fall-through to a size check; and `posix_fadvise(DONTNEED)` after each
-file so hashing 184 GiB does not pull the whole checkpoint into page cache and
-collapse MemFree, which is task 04's condition and killed two of task 17's runs.
-It is already proven on this box — it is what verified the drafter, below.
-
-**`chat_template_mm.jinja`** is not copied yet, for the same reason (no weights
-for it to sit beside). When it is, it comes from the clone at commit
-`050081d`, the file itself last touched in
-`53912b4494bb04c71f381e1b0680ae4fa7747ce9` (2026-08-27), sha256
-`e5762d409477a68783c262719330ee9b72790d124c3cf1baf2398985f2596d95`. The recipe
-requires it *in the weights directory* because the launcher serves
-`--chat-template /models/glm-5.3-flash-nvfp4/chat_template_mm.jinja`
-(`launch-glm53-vllm-tp2-dflash2.sh:98`), a path inside the read-only model
-mount; the checkpoint's own `chat_template.jinja` is text-only and image
-requests 500 without the multimodal variant (`DEPLOY-REPORT.md:182-194`).
+**State of the box after the pull.** `/` at 54 % used, 437,317,910,528 B free.
+The transfer left MemFree at 1 GiB with 113 GiB in page cache — exactly the
+condition task 04 and task 17 record — and `verify_shards.py`'s
+`posix_fadvise(DONTNEED)` walked it back during the hash pass. **Ryan's
+`drop_caches` before Part D is what clears the rest, and it waits on both boxes
+saying their inputs are in.**
 
 #### B.2 The drafter — done and verified
 
