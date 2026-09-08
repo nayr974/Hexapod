@@ -1,0 +1,273 @@
+# Task 24 Part C.1 -- fabric / RDMA probe on gx10-1 (node 1)
+# All read-only. No sudo, no systemctl, no writes outside bench/24/.
+# host: gx10-1   date: 2026-09-08T03:08:59+00:00   UTC: 2026-09-08T03:08:59+00:00
+# kernel: 6.17.0-1032-nvidia
+
+=== [1] ibdev2netdev  (t=2026-09-08T03:08:59+00:00) ===
+rocep1s0f0 port 1 ==> enp1s0f0np0 (Up)
+rocep1s0f1 port 1 ==> enp1s0f1np1 (Down)
+roceP2p1s0f0 port 1 ==> enP2p1s0f0np0 (Up)
+roceP2p1s0f1 port 1 ==> enP2p1s0f1np1 (Down)
+
+=== [2] ibdev2netdev -v  (t=2026-09-08T03:08:59+00:00) ===
+cat: /sys/class/infiniband/rocep1s0f0/device/vpd: Permission denied
+0000:01:00.0 rocep1s0f0 (MT4129 -            )                 fw 28.45.4028 port 1 (ACTIVE) ==> enp1s0f0np0 (Up)
+cat: /sys/class/infiniband/rocep1s0f1/device/vpd: Permission denied
+0000:01:00.1 rocep1s0f1 (MT4129 -            )                 fw 28.45.4028 port 1 (DOWN  ) ==> enp1s0f1np1 (Down)
+cat: /sys/class/infiniband/roceP2p1s0f0/device/vpd: Permission denied
+0002:01:00.0 roceP2p1s0f0 (MT4129 -            )                 fw 28.45.4028 port 1 (ACTIVE) ==> enP2p1s0f0np0 (Up)
+cat: /sys/class/infiniband/roceP2p1s0f1/device/vpd: Permission denied
+0002:01:00.1 roceP2p1s0f1 (MT4129 -            )                 fw 28.45.4028 port 1 (DOWN  ) ==> enP2p1s0f1np1 (Down)
+
+=== [3] ibv_devices  (t=2026-09-08T03:08:59+00:00) ===
+    device          	   node GUID
+    ------          	----------------
+    rocep1s0f0      	30c59903003f6ad6
+    rocep1s0f1      	30c59903003f6ad7
+    roceP2p1s0f0    	30c59903003f6ada
+    roceP2p1s0f1    	30c59903003f6adb
+
+=== [4] ibv_devinfo -v | filtered  (t=2026-09-08T03:09:06+00:00) ===
+$ ibv_devinfo -v 2>/dev/null | grep -E 'hca_id|port:|state|link_layer|active_mtu|max_mtu|GID|gid'
+hca_id:	rocep1s0f0
+	transport:			InfiniBand (0)
+		port:	1
+			state:			PORT_ACTIVE (4)
+			max_mtu:		4096 (5)
+			active_mtu:		4096 (5)
+			link_layer:		Ethernet
+			gid_tbl_len:		255
+			phys_state:		LINK_UP (5)
+			GID[  0]:		fe80:0000:0000:0000:32c5:99ff:fe3f:6ad6, RoCE v1
+			GID[  1]:		fe80::32c5:99ff:fe3f:6ad6, RoCE v2
+			GID[  2]:		fe80:0000:0000:0000:6ddd:3a6f:b03a:68db, RoCE v1
+			GID[  3]:		fe80::6ddd:3a6f:b03a:68db, RoCE v2
+			GID[  4]:		0000:0000:0000:0000:0000:ffff:c0a8:c801, RoCE v1
+			GID[  5]:		::ffff:192.168.200.1, RoCE v2
+hca_id:	rocep1s0f1
+	transport:			InfiniBand (0)
+		port:	1
+			state:			PORT_DOWN (1)
+			max_mtu:		4096 (5)
+			active_mtu:		1024 (3)
+			link_layer:		Ethernet
+			gid_tbl_len:		255
+			phys_state:		DISABLED (3)
+			GID[  0]:		fe80:0000:0000:0000:32c5:99ff:fe3f:6ad7, RoCE v1
+			GID[  1]:		fe80::32c5:99ff:fe3f:6ad7, RoCE v2
+hca_id:	roceP2p1s0f0
+	transport:			InfiniBand (0)
+		port:	1
+			state:			PORT_ACTIVE (4)
+			max_mtu:		4096 (5)
+			active_mtu:		4096 (5)
+			link_layer:		Ethernet
+			gid_tbl_len:		255
+			phys_state:		LINK_UP (5)
+			GID[  0]:		fe80:0000:0000:0000:32c5:99ff:fe3f:6ada, RoCE v1
+			GID[  1]:		fe80::32c5:99ff:fe3f:6ada, RoCE v2
+			GID[  2]:		fe80:0000:0000:0000:b51e:7cba:f36e:accd, RoCE v1
+			GID[  3]:		fe80::b51e:7cba:f36e:accd, RoCE v2
+			GID[  4]:		0000:0000:0000:0000:0000:ffff:c0a8:c901, RoCE v1
+			GID[  5]:		::ffff:192.168.201.1, RoCE v2
+hca_id:	roceP2p1s0f1
+	transport:			InfiniBand (0)
+		port:	1
+			state:			PORT_DOWN (1)
+			max_mtu:		4096 (5)
+			active_mtu:		1024 (3)
+			link_layer:		Ethernet
+			gid_tbl_len:		255
+			phys_state:		DISABLED (3)
+			GID[  0]:		fe80:0000:0000:0000:32c5:99ff:fe3f:6adb, RoCE v1
+			GID[  1]:		fe80::32c5:99ff:fe3f:6adb, RoCE v2
+
+=== [4b] ibv_devinfo (unfiltered, the two ACTIVE devices)  (t=2026-09-08T03:09:06+00:00) ===
+--- $ ibv_devinfo -d rocep1s0f0 ---
+hca_id:	rocep1s0f0
+	transport:			InfiniBand (0)
+	fw_ver:				28.45.4028
+	node_guid:			30c5:9903:003f:6ad6
+	sys_image_guid:			30c5:9903:003f:6ad6
+	vendor_id:			0x02c9
+	vendor_part_id:			4129
+	hw_ver:				0x0
+	board_id:			NVD0000000087
+	phys_port_cnt:			1
+		port:	1
+			state:			PORT_ACTIVE (4)
+			max_mtu:		4096 (5)
+			active_mtu:		4096 (5)
+			sm_lid:			0
+			port_lid:		0
+			port_lmc:		0x00
+			link_layer:		Ethernet
+
+--- $ ibv_devinfo -d roceP2p1s0f0 ---
+hca_id:	roceP2p1s0f0
+	transport:			InfiniBand (0)
+	fw_ver:				28.45.4028
+	node_guid:			30c5:9903:003f:6ada
+	sys_image_guid:			30c5:9903:003f:6ad6
+	vendor_id:			0x02c9
+	vendor_part_id:			4129
+	hw_ver:				0x0
+	board_id:			NVD0000000087
+	phys_port_cnt:			1
+		port:	1
+			state:			PORT_ACTIVE (4)
+			max_mtu:		4096 (5)
+			active_mtu:		4096 (5)
+			sm_lid:			0
+			port_lid:		0
+			port_lmc:		0x00
+			link_layer:		Ethernet
+
+
+=== [5] show_gids  (t=2026-09-08T03:09:15+00:00) ===
+DEV	PORT	INDEX	GID					IPv4  		VER	DEV
+---	----	-----	---					------------  	---	---
+rocep1s0f0	1	0	fe80:0000:0000:0000:32c5:99ff:fe3f:6ad6			v1	enp1s0f0np0
+rocep1s0f0	1	1	fe80:0000:0000:0000:32c5:99ff:fe3f:6ad6			v2	enp1s0f0np0
+rocep1s0f0	1	2	fe80:0000:0000:0000:6ddd:3a6f:b03a:68db			v1	enp1s0f0np0
+rocep1s0f0	1	3	fe80:0000:0000:0000:6ddd:3a6f:b03a:68db			v2	enp1s0f0np0
+rocep1s0f0	1	4	0000:0000:0000:0000:0000:ffff:c0a8:c801	192.168.200.1  	v1	enp1s0f0np0
+rocep1s0f0	1	5	0000:0000:0000:0000:0000:ffff:c0a8:c801	192.168.200.1  	v2	enp1s0f0np0
+rocep1s0f1	1	0	fe80:0000:0000:0000:32c5:99ff:fe3f:6ad7			v1	enp1s0f1np1
+rocep1s0f1	1	1	fe80:0000:0000:0000:32c5:99ff:fe3f:6ad7			v2	enp1s0f1np1
+roceP2p1s0f0	1	0	fe80:0000:0000:0000:32c5:99ff:fe3f:6ada			v1	enP2p1s0f0np0
+roceP2p1s0f0	1	1	fe80:0000:0000:0000:32c5:99ff:fe3f:6ada			v2	enP2p1s0f0np0
+roceP2p1s0f0	1	2	fe80:0000:0000:0000:b51e:7cba:f36e:accd			v1	enP2p1s0f0np0
+roceP2p1s0f0	1	3	fe80:0000:0000:0000:b51e:7cba:f36e:accd			v2	enP2p1s0f0np0
+roceP2p1s0f0	1	4	0000:0000:0000:0000:0000:ffff:c0a8:c901	192.168.201.1  	v1	enP2p1s0f0np0
+roceP2p1s0f0	1	5	0000:0000:0000:0000:0000:ffff:c0a8:c901	192.168.201.1  	v2	enP2p1s0f0np0
+roceP2p1s0f1	1	0	fe80:0000:0000:0000:32c5:99ff:fe3f:6adb			v1	enP2p1s0f1np1
+roceP2p1s0f1	1	1	fe80:0000:0000:0000:32c5:99ff:fe3f:6adb			v2	enP2p1s0f1np1
+n_gids_found=16
+
+=== [6] sysfs GID table + gid_attrs/types, per device  (t=2026-09-08T03:09:17+00:00) ===
+--- rocep1s0f0 port 1 ---
+  gids/0 = fe80:0000:0000:0000:32c5:99ff:fe3f:6ad6   type = IB/RoCE v1   ndev = enp1s0f0np0
+  gids/1 = fe80:0000:0000:0000:32c5:99ff:fe3f:6ad6   type = RoCE v2   ndev = enp1s0f0np0
+  gids/2 = fe80:0000:0000:0000:6ddd:3a6f:b03a:68db   type = IB/RoCE v1   ndev = enp1s0f0np0
+  gids/3 = fe80:0000:0000:0000:6ddd:3a6f:b03a:68db   type = RoCE v2   ndev = enp1s0f0np0
+  gids/4 = 0000:0000:0000:0000:0000:ffff:c0a8:c801   type = IB/RoCE v1   ndev = enp1s0f0np0
+  gids/5 = 0000:0000:0000:0000:0000:ffff:c0a8:c801   type = RoCE v2   ndev = enp1s0f0np0
+--- rocep1s0f1 port 1 ---
+  gids/0 = fe80:0000:0000:0000:32c5:99ff:fe3f:6ad7   type = IB/RoCE v1   ndev = enp1s0f1np1
+  gids/1 = fe80:0000:0000:0000:32c5:99ff:fe3f:6ad7   type = RoCE v2   ndev = enp1s0f1np1
+  gids/2 = 0000:0000:0000:0000:0000:0000:0000:0000   type = cat: /sys/class/infiniband/rocep1s0f1/ports/1/gid_attrs/types/2: Invalid argument   ndev = cat: /sys/class/infiniband/rocep1s0f1/ports/1/gid_attrs/ndevs/2: Invalid argument
+  gids/3 = 0000:0000:0000:0000:0000:0000:0000:0000   type = cat: /sys/class/infiniband/rocep1s0f1/ports/1/gid_attrs/types/3: Invalid argument   ndev = cat: /sys/class/infiniband/rocep1s0f1/ports/1/gid_attrs/ndevs/3: Invalid argument
+  gids/4 = 0000:0000:0000:0000:0000:0000:0000:0000   type = cat: /sys/class/infiniband/rocep1s0f1/ports/1/gid_attrs/types/4: Invalid argument   ndev = cat: /sys/class/infiniband/rocep1s0f1/ports/1/gid_attrs/ndevs/4: Invalid argument
+  gids/5 = 0000:0000:0000:0000:0000:0000:0000:0000   type = cat: /sys/class/infiniband/rocep1s0f1/ports/1/gid_attrs/types/5: Invalid argument   ndev = cat: /sys/class/infiniband/rocep1s0f1/ports/1/gid_attrs/ndevs/5: Invalid argument
+--- roceP2p1s0f0 port 1 ---
+  gids/0 = fe80:0000:0000:0000:32c5:99ff:fe3f:6ada   type = IB/RoCE v1   ndev = enP2p1s0f0np0
+  gids/1 = fe80:0000:0000:0000:32c5:99ff:fe3f:6ada   type = RoCE v2   ndev = enP2p1s0f0np0
+  gids/2 = fe80:0000:0000:0000:b51e:7cba:f36e:accd   type = IB/RoCE v1   ndev = enP2p1s0f0np0
+  gids/3 = fe80:0000:0000:0000:b51e:7cba:f36e:accd   type = RoCE v2   ndev = enP2p1s0f0np0
+  gids/4 = 0000:0000:0000:0000:0000:ffff:c0a8:c901   type = IB/RoCE v1   ndev = enP2p1s0f0np0
+  gids/5 = 0000:0000:0000:0000:0000:ffff:c0a8:c901   type = RoCE v2   ndev = enP2p1s0f0np0
+--- roceP2p1s0f1 port 1 ---
+  gids/0 = fe80:0000:0000:0000:32c5:99ff:fe3f:6adb   type = IB/RoCE v1   ndev = enP2p1s0f1np1
+  gids/1 = fe80:0000:0000:0000:32c5:99ff:fe3f:6adb   type = RoCE v2   ndev = enP2p1s0f1np1
+  gids/2 = 0000:0000:0000:0000:0000:0000:0000:0000   type = cat: /sys/class/infiniband/roceP2p1s0f1/ports/1/gid_attrs/types/2: Invalid argument   ndev = cat: /sys/class/infiniband/roceP2p1s0f1/ports/1/gid_attrs/ndevs/2: Invalid argument
+  gids/3 = 0000:0000:0000:0000:0000:0000:0000:0000   type = cat: /sys/class/infiniband/roceP2p1s0f1/ports/1/gid_attrs/types/3: Invalid argument   ndev = cat: /sys/class/infiniband/roceP2p1s0f1/ports/1/gid_attrs/ndevs/3: Invalid argument
+  gids/4 = 0000:0000:0000:0000:0000:0000:0000:0000   type = cat: /sys/class/infiniband/roceP2p1s0f1/ports/1/gid_attrs/types/4: Invalid argument   ndev = cat: /sys/class/infiniband/roceP2p1s0f1/ports/1/gid_attrs/ndevs/4: Invalid argument
+  gids/5 = 0000:0000:0000:0000:0000:0000:0000:0000   type = cat: /sys/class/infiniband/roceP2p1s0f1/ports/1/gid_attrs/types/5: Invalid argument   ndev = cat: /sys/class/infiniband/roceP2p1s0f1/ports/1/gid_attrs/ndevs/5: Invalid argument
+
+=== [7] ip -br addr, per interface (separate commands)  (t=2026-09-08T03:09:29+00:00) ===
+$ ip -br addr show enp1s0f0np0
+enp1s0f0np0      UP             192.168.200.1/30 fe80::32c5:99ff:fe3f:6ad6/64 fe80::6ddd:3a6f:b03a:68db/64 
+$ ip -br addr show enP2p1s0f0np0
+enP2p1s0f0np0    UP             192.168.201.1/30 fe80::32c5:99ff:fe3f:6ada/64 fe80::b51e:7cba:f36e:accd/64 
+
+=== [8] MTU of both fabric NICs  (t=2026-09-08T03:09:29+00:00) ===
+$ cat /sys/class/net/enp1s0f0np0/mtu   -> 9000
+$ cat /sys/class/net/enP2p1s0f0np0/mtu -> 9000
+$ ip -d link show enp1s0f0np0 | head -2
+29: enp1s0f0np0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9000 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether 30:c5:99:3f:6a:d6 brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9978 addrgenmode eui64 numtxqueues 424 numrxqueues 20 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 portname p0 switchid d66a3f000399c530 parentbus pci parentdev 0000:01:00.0 
+$ ip -d link show enP2p1s0f0np0 | head -2
+31: enP2p1s0f0np0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9000 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether 30:c5:99:3f:6a:da brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9978 addrgenmode eui64 numtxqueues 424 numrxqueues 20 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 portname p0 switchid d66a3f000399c530 parentbus pci parentdev 0002:01:00.0 
+
+=== [9] ip route show  (t=2026-09-08T03:09:29+00:00) ===
+default via 192.168.200.2 dev enp1s0f0np0 proto static metric 100 
+default via 10.0.0.1 dev wlP9s9 proto dhcp src 10.0.0.44 metric 600 
+10.0.0.0/24 dev wlP9s9 proto kernel scope link src 10.0.0.44 metric 600 
+172.17.0.0/16 dev docker0 proto kernel scope link src 172.17.0.1 linkdown 
+192.168.88.0/24 dev enP7s7 proto kernel scope link src 192.168.88.1 metric 100 
+192.168.200.0/30 dev enp1s0f0np0 proto kernel scope link src 192.168.200.1 
+192.168.201.0/30 dev enP2p1s0f0np0 proto kernel scope link src 192.168.201.1 
+
+=== [10] nvidia-smi -L  (t=2026-09-08T03:09:29+00:00) ===
+GPU 0: NVIDIA GB10 (UUID: GPU-369354c8-7716-2b74-31df-6f2762370846)
+
+=== [11] the recipe image: present locally?  (t=2026-09-08T03:09:45+00:00) ===
+$ docker image inspect ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2
+Error response from daemon: No such image: ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2  (exit 1)
+NOT PRESENT. The brief forbids pulling, so the in-image NCCL version was NOT read.
+Part B step 1 (another agent) pulls it; the NCCL version is read then.
+$ docker images (names only, for the record):
+faster-qwen3-tts-dgx-spark:local-u026
+faster-qwen3-tts-dgx-spark:local
+nvcr.io/nvidia/vllm:26.08-py3
+ros:jazzy-ros-base
+martinb78/faster-qwen3-tts-dgx-spark:latest-streaming
+alpine:3
+nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04
+
+=== [12] host-side NCCL, if any (not the image's)  (t=2026-09-08T03:09:45+00:00) ===
+ls: cannot access '/usr/lib/aarch64-linux-gnu/libnccl*': No such file or directory
+ii  libvncclient1:arm64                              0.9.14+dfsg-1ubuntu0.2                           arm64        API to write one's own VNC server - client library
+
+=== [13] NCCL library versions found on this box (uv cache, NOT the recipe image) ===
+$ find /home/ryan /var/tmp /opt -maxdepth 8 -name 'libnccl.so*' -o -maxdepth 8 -name 'nccl.h'
+/home/ryan/.cache/uv/archive-v0/hVZHNBbKxl9cMVOX/nvidia/nccl/{include/nccl.h,lib/libnccl.so.2}
+/home/ryan/.cache/uv/archive-v0/GipH6by6bYe2pICM/nvidia/nccl/{include/nccl.h,lib/libnccl.so.2}
+$ grep -E '^#define NCCL_(MAJOR|MINOR|PATCH|VERSION_CODE)' <each nccl.h>
+  hVZHNBbKxl9cMVOX -> NCCL 2.29.7  (NCCL_VERSION_CODE 22907)
+  GipH6by6bYe2pICM -> NCCL 2.30.7  (NCCL_VERSION_CODE 23007)
+These are pip wheels in the uv cache from earlier tasks' venvs. They are NOT the
+NCCL the recipe image ships and are recorded only as the nearest available
+reference for NCCL's own env-var semantics (see [14]).
+
+=== [14] NCCL env-var semantics, read from libnccl.so.2 2.30.7 strings ===
+$ strings .../GipH6by6bYe2pICM/nvidia/nccl/lib/libnccl.so.2 | grep -i 'IB_ADDR_RANGE'
+NCCL_IB_ADDR_RANGE
+NCCL_IB_ADDR_RANGE set by environment to %s
+  -> one scalar format string; no list-parsing or list-error string. Contrast the
+     genuinely list-valued var, which does carry one:
+     "NCCL_NET_FORCE_MERGE specified %s. Couldn't parse substring %s. Please
+      provide a semicolon-delimited list of comma-delimited NIC groups."
+  -> NCCL_IB_ADDR_RANGE takes ONE <address>/<prefixlen>. The brief's requested
+     "192.168.200.0/30,192.168.201.0/30" would parse as 192.168.200.0/30 and
+     silently drop the second range. bench/24/env.sh uses 192.168.200.0/23,
+     which covers 192.168.200.0-192.168.201.255 = both /30s and nothing else.
+
+$ strings ... | grep -i 'GID_INDEX'
+HINT: In many cases this error occurs when the incorrect GID index is forced by NCCL_IB_GID_INDEX
+HINT: To confirm and fix the problem, you can set NCCL_IB_GID_INDEX=-1 to enable automatic detection.
+  -> NCCL's own default is -1 = automatic. Leaving the variable unset IS the
+     automatic path, which is what pair-launch-plan.md:182 asks for.
+
+$ strings ... | grep -i 'MERGE_NICS'
+NCCL_IB_MERGE_NICS
+NET/IB : Skipping makeVDevice, NCCL_IB_MERGE_NICS=0
+NET/IB : Attempted to merge incompatible devices: [%d]%s:%d/%s and [%d]%s:%d/%s. Try selecting NICs of only one link type using NCCL_IB_HCA
+  -> "Skipping makeVDevice" in the first boot's log means the two HCAs were NOT
+     fused; that is the line to grep for to confirm MERGE_NICS=1 took effect.
+
+=== SUMMARY, gx10-1, 2026-09-08T03:09Z ===
+RDMA devices, ACTIVE, both from the one populated QSFP cage:
+  rocep1s0f0    0000:01:00.0  fw 28.45.4028  MT4129  ==> enp1s0f0np0   192.168.200.1/30  mtu 9000  active_mtu 4096
+  roceP2p1s0f0  0002:01:00.0  fw 28.45.4028  MT4129  ==> enP2p1s0f0np0 192.168.201.1/30  mtu 9000  active_mtu 4096
+RDMA devices, DOWN, the empty second cage (deliberately not used):
+  rocep1s0f1    0000:01:00.1  ==> enp1s0f1np1
+  roceP2p1s0f1  0002:01:00.1  ==> enP2p1s0f1np1
+GID table, identical shape on both ACTIVE devices, 6 entries:
+  0 v1 / 1 v2  fe80::...  link-local, EUI-64 from the MAC
+  2 v1 / 3 v2  fe80::...  link-local, kernel stable-privacy (RANDOM)  <- recipe pins index 3
+  4 v1 / 5 v2  ::ffff:<the IPv4 fabric address>                        <- the one NCCL must pick
+GPU: 1 x NVIDIA GB10, GPU-369354c8-7716-2b74-31df-6f2762370846
+Recipe image: NOT pulled on this box at probe time; in-image NCCL version NOT read.

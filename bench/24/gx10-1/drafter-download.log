@@ -1,0 +1,12 @@
+===== B.2 drafter: incoai/GLM-5.3-Flash-DFlash2 -> /var/tmp/models/GLM-5.3-Flash-DFlash2/ =====
+host gx10-1  start 2026-09-08T03:09:38+00:00
+/dev/nvme0n1p2 982819848192 263772975104 669046837248  29% /
+rx_bytes(enp1s0f0np0) before: 24121663
+cmd: hf download incoai/GLM-5.3-Flash-DFlash2 --local-dir /var/tmp/models/GLM-5.3-Flash-DFlash2 --max-workers 8
+Hint: The `hf-cli` skill is not installed. Run `hf skills add -g --claude` to teach your AI agents how to use the `hf` CLI.
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+path=/var/tmp/models/GLM-5.3-Flash-DFlash2
+exit=0  wall=38 s  end 2026-09-08T03:10:16+00:00
+rx_bytes(enp1s0f0np0) after : 2168184220
+/dev/nvme0n1p2 982819848192 266117275648 666702536704  29% /
+2342462382	/var/tmp/models/GLM-5.3-Flash-DFlash2

@@ -40,6 +40,219 @@ inactive since task 19. Raw: `bench/24/gx10-1/01-part-a-stop.txt`.
 
 The Pi's app keeps reconnecting to `192.168.88.1`; that is fine and left alone.
 
+### Part C.1: the NCCL environment
+
+Written 2026-09-08 by the `gx10-1` worker. Everything here is read-only on this
+box: no sudo, no `systemctl`, no container run, no pull. Raw:
+`bench/24/gx10-1/00-fabric-rdma-probe.txt` (probe at 03:09Z).
+Output: **`bench/24/env.sh`** and **`bench/24/env-diff.md`**.
+
+#### What the fabric actually is on this box
+
+`ibdev2netdev` (probe [1]) and `ibdev2netdev -v` (probe [2]):
+
+| RDMA device | PCI | netdev | state | IP | MTU | RoCE `active_mtu` |
+|---|---|---|---|---|---|---|
+| `rocep1s0f0` | `0000:01:00.0` | `enp1s0f0np0` | **ACTIVE** | `192.168.200.1/30` | **9000** | 4096 |
+| `roceP2p1s0f0` | `0002:01:00.0` | `enP2p1s0f0np0` | **ACTIVE** | `192.168.201.1/30` | **9000** | 4096 |
+| `rocep1s0f1` | `0000:01:00.1` | `enp1s0f1np1` | DOWN | — | — | — |
+| `roceP2p1s0f1` | `0002:01:00.1` | `enP2p1s0f1np1` | DOWN | — | — | — |
+
+All four are MT4129 (ConnectX-7), fw `28.45.4028`, `link_layer: Ethernet`. The
+two DOWN ones are the second, empty QSFP cage. MTU is 9000 on both live NICs
+(`maxmtu 9978`), as the brief requires; the RoCE `active_mtu` of 4096 is the
+largest IB MTU that fits inside it. One GPU: `NVIDIA GB10`,
+`GPU-369354c8-7716-2b74-31df-6f2762370846`.
+
+#### The GID table, and why `NCCL_IB_GID_INDEX` stays unset
+
+The drift finding, quoted, is `docs/tasks/drafts/pair-launch-plan.md:182`:
+
+> \| `NCCL_IB_GID_INDEX` \| `3` \| **leave unset** — GID indexes drift when
+> interface events reshuffle the table (3→4 within 30 min observed); a pinned
+> index hangs the TP handshake silently on one HCA \|
+
+and it is restated at `docs/results/17-gx10-2-baseline-and-speech-box.md:872-873`:
+
+> The launcher sets `NCCL_IB_GID_INDEX=3` where the dual-HCA note says leave it
+> unset (indexes drift, and a pinned one hangs the TP handshake silently)
+
+**This box confirms it independently, and shows the recipe's pinned index is
+already wrong here.** `show_gids` (probe [5]) and
+`/sys/class/infiniband/*/ports/1/gid_attrs/types/*` (probe [6]) agree; the table
+has the same shape on both ACTIVE devices:
+
+| idx | GID | kind | RoCE ver |
+|---|---|---|---|
+| 0 | `fe80::32c5:99ff:fe3f:6ad6` | IPv6 link-local, EUI-64 from the MAC | **v1** |
+| 1 | `fe80::32c5:99ff:fe3f:6ad6` | same | **v2** |
+| 2 | `fe80::6ddd:3a6f:b03a:68db` | IPv6 link-local, kernel stable-privacy | **v1** |
+| 3 | `fe80::6ddd:3a6f:b03a:68db` | same | **v2** ← the recipe pins this |
+| 4 | `::ffff:192.168.200.1` | IPv4-mapped | **v1** |
+| 5 | `::ffff:192.168.200.1` | IPv4-mapped | **v2** ← the one NCCL must pick |
+
+(`roceP2p1s0f0` is identical with `…:6ada`, `fe80::b51e:7cba:f36e:accd` and
+`::ffff:192.168.201.1`.)
+
+The launcher's `NCCL_IB_GID_INDEX=3`
+(`launch-glm53-vllm-tp2-dflash2.sh:77`) therefore selects an **IPv6 link-local**
+GID on this box, not the routable IPv4 RoCE v2 GID it means to. The index that
+is correct *today* is **5** — and it is 5 only because the kernel has given each
+fabric NIC a second, stable-privacy `fe80::` address (visible in probe [7]: two
+`fe80::` per NIC). Those extra addresses are exactly the "interface events
+reshuffle the table" the finding names. Pinning 5 would be as brittle as pinning
+3, and the failure mode is a silent hang, not an error.
+
+So `bench/24/env.sh` does `unset NCCL_IB_GID_INDEX` (explicit `unset`, not merely
+"not set", because the launcher passes `-e` through from the operator's shell)
+and selects the GID **by content** instead — stable across any reshuffle:
+
+```
+NCCL_IB_ROCE_VERSION_NUM=2   # v2, not v1        -> narrows {0..5} to {1,3,5}
+NCCL_IB_ADDR_FAMILY=AF_INET  # IPv4, not link-local IPv6 -> narrows to {5}
+NCCL_IB_ADDR_RANGE=192.168.200.0/23  # our fabric only
+```
+
+NCCL's own default for the index is `-1` = automatic; its error path prints
+*"HINT: To confirm and fix the problem, you can set `NCCL_IB_GID_INDEX=-1` to
+enable automatic detection"* (strings of `libnccl.so.2` 2.30.7, probe [14]).
+Leaving it unset **is** that automatic path.
+
+#### Two corrections to what the brief asked for
+
+1. **`NCCL_IB_ADDR_RANGE` is not a list.** The brief asked for
+   `192.168.200.0/30,192.168.201.0/30`. NCCL takes one `<address>/<prefixlen>`:
+   it finds the first `/`, terminates the address there and `strtol`s the rest.
+   Given the comma form it would parse `192.168.200.0/30` and **silently discard
+   the second range** — which excludes `192.168.201.1`, the GID on the second
+   HCA, and so quietly defeats `NCCL_IB_MERGE_NICS=1`. `libnccl.so.2` carries one
+   scalar format string for it (`NCCL_IB_ADDR_RANGE set by environment to %s`)
+   and no list-parse error, unlike genuinely list-valued vars such as
+   `NCCL_NET_FORCE_MERGE` (probe [14]).
+   **Chosen instead: `192.168.200.0/23`**, which spans
+   `192.168.200.0`–`192.168.201.255` — both `/30`s exactly and nothing else. It
+   still excludes the house LAN `10.0.0.0/24`, the robot's head link
+   `192.168.88.0/24` and `docker0` `172.17.0.0/16`, which is the whole reason for
+   setting the variable. It is also correct under the list reading, so it is safe
+   either way.
+2. **`MASTER_PORT` is 29521, not 25440.** `pair-launch-plan.md` section 5's
+   `25440` is the *DeepSeek* recipe's port. This task follows the GLM recipe,
+   whose `launch-glm53-vllm-tp2-dflash2.sh:51` sets `MPORT="29521"`. `MASTER_ADDR`
+   is `192.168.200.2` — node 0 is `gx10-2`, on the first fabric subnet, so the
+   rendezvous goes over the DAC and not over Wi-Fi. API port `8000`.
+
+#### The launcher does not read the environment
+
+Read at `~/Repos/GLM-5.3-Flash-NVFP4-DFlash2-2x-DGX-Spark`, commit
+`050081dc41ce6edd4d3f15fa19dc3410ba4210e3` (2026-09-02). Only `MODEL_HOST_PATH`
+and `ALLOW_MODELOPT` are overridable (`${VAR:-default}`). `HEAD_IP`
+(`192.168.192.2`), the per-rank `HOST_IP` (`192.168.192.2` / `192.168.192.4`),
+`MPORT`, and the whole `-e NCCL_…` block are **hardcoded**. So `bench/24/env.sh`
+is consumed by an adapted wrapper for Part D, not by the stock script; the stock
+script's fabric values are the upstream author's `192.168.192.0/24`, which does
+not exist here. That is a Part B.4 "step that needs adapting" and is flagged
+here because it is the reason Part C.1's output is an env file at all.
+
+#### `bench/24/env.sh`, what it sets and why
+
+Every line in the file carries its own reason and source; this is the summary.
+
+| variable | value | source |
+|---|---|---|
+| `NODE_RANK` | `1` | **the one line that differs**; gx10-2 sets `0` |
+| `VLLM_HOST_IP` | `192.168.200.1` | derived from `NODE_RANK` |
+| `VLLM_HEADLESS` | `--headless` | derived from `NODE_RANK` |
+| `MASTER_ADDR` / `MASTER_PORT` | `192.168.200.2` / `29521` | brief + recipe `:51` |
+| `VLLM_API_PORT` | `8000` | recipe; brief Part D polls `/health` there |
+| `NCCL_IB_HCA` | `rocep1s0f0,roceP2p1s0f0` | `ibdev2netdev`, both ACTIVE devices |
+| `NCCL_IB_MERGE_NICS` | `1` | plan §6 — the +64 % busbw setting; recipe says `0` |
+| `NCCL_SOCKET_IFNAME` | `enp1s0f0np0` | brief: "the first fabric NIC" |
+| `GLOO_SOCKET_IFNAME`, `TP_SOCKET_IFNAME`, `MN_IF_NAME` | `enp1s0f0np0` | plan §6; recipe `:80-81` |
+| `NCCL_IB_GID_INDEX` | **`unset`** | plan `:182`, the drift finding |
+| `NCCL_IB_ROCE_VERSION_NUM` / `NCCL_IB_ADDR_FAMILY` | `2` / `AF_INET` | recipe `:78`; selects GID by content |
+| `NCCL_IB_ADDR_RANGE` | `192.168.200.0/23` | both `/30`s in one CIDR — see correction 1 |
+| `NCCL_NET` / `NCCL_IB_DISABLE` | `IB` / `0` | plan §6; recipe `:76` |
+| `NCCL_CROSS_NIC`, `NCCL_NVLS_ENABLE`, `NCCL_CUMEM_ENABLE`, `NCCL_IGNORE_CPU_AFFINITY` | `0,0,0,1` | plan §6; recipe `:82-83` |
+| `NCCL_DEBUG` | `WARN` | brief Part C.1, "for the first boot" |
+| `TORCH_NCCL_ASYNC_ERROR_HANDLING` | `1` | recipe `:84` |
+| `NCCL_NET_GDR_LEVEL` | **not set** | neither plan nor recipe sets it; on GB10 the GPU memory *is* host unified memory on the same SoC as both NIC domains, so the default already permits GDR. Setting it is tuning ahead of a baseline. |
+
+Why the bare device names and not a prefix: `NCCL_IB_HCA` matches by **prefix**,
+and `rocep1s0f0` is not a prefix of `rocep1s0f1`, so this list selects exactly the
+two ACTIVE devices and cannot pick up the two DOWN ones on the empty cage. A bare
+`roce` would match all four.
+
+#### Keeping the two boxes' copies identical — `bench/24/env-diff.md`
+
+There is no SSH key between the boxes and neither worker may touch the other's
+box, so `diff <(ssh …)` is not available. The mechanism is git: `gx10-1` commits
+`bench/24/env.sh`, `gx10-2` commits `bench/24/gx10-2/env.sh`, and either worker
+or the planning session runs `diff -u bench/24/env.sh bench/24/gx10-2/env.sh`.
+**The expected output is exactly one changed line**, `export NODE_RANK=1` →
+`export NODE_RANK=0`; every other per-box value is derived from `NODE_RANK`
+inside the file so it never shows in the diff.
+
+`gx10-2`'s `ibdev2netdev` output is **not in the repo** — grepping `bench/` and
+`docs/results/` for `roce` finds it only for `gx10-1`. What is recorded for
+`gx10-2` (`bench/17/pair/netplan-gx10-2.yaml:15-16`) is the same two netdev names
+at the same two PCI addresses, `0000:01:00.0` and `0002:01:00.0`, and the
+`mlx5_core` RoCE name is derived from that same naming — so the device names must
+match. **That is a derivation, not a measurement**, and a diff of two identical
+files cannot prove it. So `env.sh` section 7 defines `hexapod_env_check`, which
+runs on source and asserts, on whichever box sourced it, that both named RDMA
+devices are present and `Up` and that both fabric NICs are at MTU 9000. It only
+warns — never exits, because the launcher runs under `set -e`. On this box:
+
+```
+$ ( set -eu; . bench/24/env.sh )
+env.sh: fabric check OK on gx10-1, NODE_RANK=1
+```
+
+The equivalent line from `gx10-2`'s launch log is the proof the diff cannot give,
+and belongs under the `gx10-2` heading.
+
+#### Not done, and why
+
+- **The image's NCCL version was not read.** `docker image inspect
+  ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2` → *"No such image"* at
+  03:09Z; the image is not pulled on this box yet and this part is forbidden to
+  pull. Read it after Part B.1 lands the image, with
+  `docker run --rm --entrypoint sh <image> -c 'python -c "import
+  torch;print(torch.cuda.nccl.version())"'`. The only NCCL on the box is in the
+  uv cache from earlier tasks' venvs (2.29.7 and 2.30.7); those are **not** the
+  image's and were used only to read NCCL's env-var semantics.
+- **Nothing was launched, tested or applied.** No NCCL test, no container, no
+  `netplan`, no change to `gx10-2`.
+- **`NCCL_IB_MERGE_NICS=1` is unverified here.** Whether the two HCAs actually
+  fuse shows up in the first boot's log; `NET/IB : Skipping makeVDevice,
+  NCCL_IB_MERGE_NICS=0` is the string that says they did not (probe [14]). Grep
+  the Part D log for it.
+
+#### Reconciliation with gx10-2's reference (03:20Z)
+
+The planning session made gx10-2's `bench/24/env.sh` (commit 9e5f2ee) the
+reference for both boxes, so the file this box sources is that one, unchanged;
+the version this box's agent wrote independently is kept as
+`bench/24/gx10-1/env.sh.proposed`. The two were written without sight of each
+other and agree on everything that matters: the same two RDMA devices
+`rocep1s0f0,roceP2p1s0f0`, `NCCL_IB_MERGE_NICS=1`, `NCCL_IB_GID_INDEX` unset
+with `ROCE_VERSION_NUM=2` and `ADDR_FAMILY=AF_INET` selecting the GID by
+content, the same port 29521, `NCCL_SOCKET_IFNAME=enp1s0f0np0`, and the same
+finding that `NCCL_IB_ADDR_RANGE` takes one prefix, not a list (gx10-2 chose
+`/22`, this box `/23`; both cover exactly the two /30s and nothing else on this
+box). The reference takes the rank as `source bench/24/env.sh <0|1>`, so the
+file is byte-identical on both boxes and the diff is empty; the rank and host
+address come from the argument. What the proposed file adds and the reference
+lacks is a self-check at source time (both RDMA devices Up, both MTUs 9000,
+GID index still unset) — worth folding in later, not now.
+
+Verified on this box, not copied: `ibdev2netdev`'s first Up device is
+`rocep1s0f0 ==> enp1s0f0np0`, `ip -br addr` shows it at 192.168.200.1/30, and
+`ip route get 192.168.200.2` leaves by it. Sourcing the reference with rank 1
+in bash gives `VLLM_HOST_IP=192.168.200.1 HEADLESS=--headless
+HEAD_IP=192.168.200.2 MPORT=29521 NCCL_SOCKET_IFNAME=enp1s0f0np0
+NCCL_IB_HCA=rocep1s0f0,roceP2p1s0f0 GID=unset RANGE=192.168.200.0/22`.
+
 ---
 
 ## gx10-2 (node 0)

@@ -1,0 +1,51 @@
+############ drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock ############
+repo     : drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock
+sha      : 80b6d18d77e3020f2384597081d405f19893f101
+lastMod  : 2026-08-31 17:19:00+00:00
+private  : False   gated: auto
+            1635  plain             .gitattributes
+           10190  plain             ABLIT_META.json
+            2544  plain             CREDITS.md
+           10445  plain             LAYER_MAP.json
+            1592  plain             LICENSE
+            1592  plain             LICENSE-KEYS.md
+            6427  plain             METHOD.md
+           11858  plain             README.md
+            3795  plain             RESPONSIBLE_USE.md
+            1869  plain             VARIATIONS.json
+           18328  lfs:2f0322252b909f01  ablit/refusal_direction_glm53_bf_oproj.pt
+           18356  lfs:ef297400d306f2dd  ablit/refusal_direction_glm53_dealign_late.pt
+           10644  plain             chat_template.jinja
+           11326  plain             chat_template.thinking-off.jinja
+           53876  plain             config.json
+             177  plain             generation_config.json
+     20002894272  lfs:6b6846fb90f68505  model-00001-of-00010.safetensors
+     20002803476  lfs:f8316bca081630a5  model-00002-of-00010.safetensors
+     20000726256  lfs:d26cf1a3b639a9d5  model-00003-of-00010.safetensors
+     20000334356  lfs:49aac2eac1603c0c  model-00004-of-00010.safetensors
+     20000724512  lfs:2c054fbed9c3aa34  model-00005-of-00010.safetensors
+     20000331556  lfs:d6705ac4e7b7f5fd  model-00006-of-00010.safetensors
+     20000725168  lfs:93ac9987d461a830  model-00007-of-00010.safetensors
+     20000332348  lfs:7d61f4c2571edc07  model-00008-of-00010.safetensors
+     20000722232  lfs:6ded1f8c734a8436  model-00009-of-00010.safetensors
+     10215657876  lfs:2bfd177459f4c1db  model-00010-of-00010.safetensors
+        17055736  lfs:015faae91e8189c7  model.safetensors.index.json
+      7618560424  lfs:378f887512bffee4  model_mtp.safetensors
+             909  plain             processor_config.json
+            1200  plain             recipe.yaml
+        20217541  lfs:0cfe2c099a7702a0  tokenizer.json
+             790  plain             tokenizer_config.json
+files    : 32   lfs-with-sha256: 15
+total    : 197881253306 B = 184.29 GiB = 197.88 GB
+############ incoai/GLM-5.3-Flash-DFlash2 ############
+repo     : incoai/GLM-5.3-Flash-DFlash2
+sha      : bf582e4eacc1810f76656d1811693ff6c6737d2a
+lastMod  : 2026-08-31 00:44:54+00:00
+private  : False   gated: False
+             116  plain             .gitattributes
+            2619  plain             README.md
+          286889  lfs:6d8dcc9a9472bddb  assets/dflash2-figure.png
+            1273  plain             config.json
+      2342169800  lfs:b038e1d9d1e7833f  model.safetensors
+files    : 5   lfs-with-sha256: 2
+total    : 2342460697 B = 2.18 GiB = 2.34 GB
