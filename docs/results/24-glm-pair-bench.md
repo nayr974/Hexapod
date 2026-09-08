@@ -883,6 +883,70 @@ that the switch is Ryan's, and the two ungated alternatives above make
 switching easy enough to be tempting — which is exactly why it is written
 down here instead of done.
 
+#### B.2 verification — clean, and the memory behaved
+
+```
+files     : 32
+LFS sha256 verified : 15 ok, 0 bad
+non-LFS size checked: 17 ok, 0 bad
+missing   : 0
+bytes     : 197,881,253,306 (184.29 GiB) in 146.3 s = 1.35 GB/s
+index     : /var/tmp/glm-5.3-flash-nvfp4/index.txt (32 rows)
+exit 0
+```
+
+`bench/24/verify_checkpoint.py`, kept deliberately close to task 17 D.2's
+including both of the things that file had to be fixed for. Both earned
+their keep here:
+
+- It accepts `lfs.sha256` **or** `lfs.oid` and **fails loudly** when a
+  `.safetensors` shard carries neither. Task 17's first run read only `oid`,
+  matched nothing, and printed `0 ok, 0 bad` with exit 0 — a verifier that
+  verifies nothing and says so quietly. The `lfs_ok == 0` guard is still in
+  this copy; 15 files were genuinely hashed, so it stayed silent.
+- `posix_fadvise(DONTNEED)` after each file. **MemFree went 21.5 GiB at the
+  start to 118.2 GiB at the end**, sawtoothing in between (19.1 → 15.7 →
+  28.7 GiB over one 16 s sample) as each shard was read and then dropped.
+  Without it, hashing 184 GiB on a box with 121 GiB of unified memory is the
+  condition that killed two task 17 runs. The download had already driven
+  MemFree to 21.5 GiB; the verification *returned* the memory rather than
+  spending more.
+
+`index.txt` is written **only** on a completely clean run. It is the artefact
+`gx10-1` verifies its own copy against, so an index describing a tree this
+box had not confirmed would be worse than no index at all. Copy kept at
+`bench/24/gx10-2/index.txt`.
+
+#### B.2 the fabric transfer to gx10-1
+
+Ryan's change of plan: this box downloads alone on the saturated wired
+uplink, and `gx10-1` takes its copy over the 200G fabric rather than
+competing for the same pipe.
+
+```
+bench/24/serve_checkpoint.sh start
+serving /var/tmp/glm-5.3-flash-nvfp4 on http://192.168.200.2:8099/  pid 82808
+LISTEN 0 5 192.168.200.2:8099
+```
+
+Bound to the fabric address **only**, and checked rather than asserted:
+`http://10.0.0.46:8099/index.txt` gets no answer at all. Part D's `0.0.0.0`
+is a ruled exception for a container that is torn down; a file server serving
+185 GB of model weights is not that, and there is no reason for it to be
+reachable from the LAN.
+
+Stopped by PID from a pid file, never by pattern — `pkill -f` has twice
+killed the wrong thing on this box (`CLAUDE.md`, tasks 02 and 10). The script
+also refuses to start without `index.txt` present, so it cannot serve an
+unverified tree by accident.
+
+One property of the server worth recording because it will look like a
+fault: `python3 -m http.server` is single-threaded, so `gx10-1`'s eight
+parallel streams serialise, and while one 17 GiB shard is served the other
+seven sit in the accept queue looking exactly like a stall. Range requests
+return `200`, not `206`, so resume is unavailable and a broken stream means
+refetching that whole file. Both were passed to `gx10-1` before it started.
+
 #### B.3 The drafter — in
 
 ```

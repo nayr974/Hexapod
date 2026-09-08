@@ -1,0 +1,8 @@
+repo      : drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock
+local dir : /var/tmp/glm-5.3-flash-nvfp4
+files     : 32
+LFS sha256 verified : 15 ok, 0 bad
+non-LFS size checked: 17 ok, 0 bad
+missing   : 0
+bytes     : 197881253306 (184.29 GiB) in 146.3 s = 1.35 GB/s
+index     : /var/tmp/glm-5.3-flash-nvfp4/index.txt (32 rows)
