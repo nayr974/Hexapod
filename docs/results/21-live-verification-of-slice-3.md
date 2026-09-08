@@ -1825,7 +1825,7 @@ reading, and retrans says "nothing yet", not anything about the long run.
 | Wi-Fi, 01:41:42Z | 3.475/0.617 | 1.463 | 19 | 19 | 0/130 | 61,447,537 | 138,904 | 1448 / 1500 |
 | fabric, 02:22:48Z (before the turn) | 0.698/0.723 | **0.042** | 10 | — | — | 4,774,618 | — | 8948 / 9000 |
 | fabric, 02:24:58Z (after the turn) | 0.853/0.694 | **0.042** | 10 | — | — | 8,943,988 | — | 8948 / 9000 |
-| after Ryan's turns | see below | | | | | | | |
+| fabric, 02:48:30Z (new socket after gx10-2's reboot, the harness turn and three of Ryan's turns) | 0.985/0.704 | **0.034** | 10 | — | — | 3,816,939 | — | 8948 / 9000 |
 
 A dash is a field `ss` does not print: no `ssthresh` and no `bytes_retrans` means
 the connection has never left slow start and has never retransmitted. Minimum round
@@ -1839,6 +1839,57 @@ with `bench/22/40-stt-socket-wifi-baseline-gx10-1.txt` (the `ss` readings verbat
 `bench/22/run_turn_22.sh`, `bench/22/inputs-1turn.tsv`, `bench/22/43-run_turn_22.log`,
 `bench/22/turn/22-fabric/` and `bench/22/44-archived-snapshot.txt` (the turn, its
 artefacts, the 24 MB snapshot kept out of `bench/`).
+
+#### Two interruptions in the first half hour (02:32 and 02:43Z)
+
+**gx10-2's TTS hung at about 02:32Z.** Ryan was at the robot: the VAD beep
+fired and no reply came. From this side every step but the audio worked, and
+the planning session got the lines at 02:36Z: STT finals arrived on the fabric
+and became turns ("Are you there?" 02:34:52, "Hello Richie." 02:35:11), Tier A
+answered (ttft 271 ms), the text streamed to the Pi (ws-speak wall 33.7 s,
+993 chars), but `turns.speech_outcome` read `silent` for the last three runs
+and the Pi's `ws_arrival` showed **0 audio chunks** where earlier runs had
+hundreds. The last TTS 200 was 02:31:39Z; after that the brain's speak path
+opened its socket but never logged the `GET /health` or `attached as driven
+speech` lines, and two of its connections to 192.168.200.2:8013 sat ESTAB
+unanswered. `/health` on 8013 accepted TCP and returned nothing in 8 s, twice.
+The Pi was innocent this time: mic `muted=0`, camera 24.5 Hz, no gating line.
+Tier A, Tier B and STT all answered within 2 ms. Nothing on this box was
+changed; the fix was gx10-2's. Raw: the lines are quoted in the 02:36Z message
+to the planning session and in `bench/22/45-gx10-2-reboot-watch-gx10-1.txt`.
+
+**gx10-2 was hard-reset at 02:43Z.** Ryan could not log into its desktop and
+powered it off. Watched read-only from here, per the planning session's
+request, with the times from this box's journal and a 2 s health poll:
+
+| event | time (UTC) |
+|---|---|
+| fabric link down on both NICs (gx10-2 off) | 02:43:25 |
+| fabric link up on both NICs (gx10-2 booting) | 02:43:42 |
+| brain begins its STT reconnect spin (`STT engine not reachable`) | 02:44:07.951 |
+| 192.168.200.2 answers ping | by 02:45:44 (first check) |
+| Tier B `/health` 200 on the fabric | 02:45:55 |
+| TTS `/health` 200 | 02:46:40 |
+| STT `/health` 200 | 02:46:42 |
+| brain: `STT session 3 open on ws://192.168.200.2:18801/v1/realtime` | 02:46:41.418 |
+| harness turn r6bccef852ea2: heard, replied, **spoken** (24,000 ms, 7 chunks) | 02:47:00–02:47:24 |
+| first Tier B call after the reboot, ledger 19736, 200, ttft 1,660 ms | 02:47:31 |
+
+The brain reconnected on its own; no restart here and no switch to Wi-Fi. The
+spin cost 2,381 warning lines in 2 m 33 s (about 15 a second, the 65 ms
+no-backoff retry task 22 recorded), which is the one thing worth a later brief.
+The fabric came back at 9000 on both sides: `ping -M do -s 8972` passed on both
+/30s after the reboot (0.183 and 0.320 ms average) and both NICs still read
+MTU 9000, so the plan's warning about a reboot resetting one side to 1500 did
+not bite. The harness reply reached the Pi with 1,226 audio chunks, 1 underrun,
+but 21 s behind on a 27 s reply (59 slow chunks); an earlier 47 s reply before
+the hang was 32 s behind. The fabric is not the cause (minrtt 0.034 ms); that
+is TTS production rate on gx10-2's GPU beside Tier B and STT, the shape task 15
+saw on one GPU, and it belongs to the next measurement, not to this cutover.
+The 24 MB store snapshot the turn took is archived as
+`~/bench-archive/22/t22d-reboot-store-snapshot.sqlite` (sha256 in
+`bench/22/44-archived-snapshot.txt`); the socket reading is
+`bench/22/46-stt-socket-fabric-after-turns-gx10-1.txt`.
 
 ## Incident addendum: the robot went silent (2026-09-07T21:07–21:21Z)
 

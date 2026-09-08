@@ -1,0 +1,12 @@
+# STT socket on the fabric after gx10-2's reboot, the harness turn and Ryan's turns. gx10-1, 2026-09-08T02:49:42Z, read-only.
+# New socket since 02:46:41Z (STT session 3); the pre-reboot socket 192.168.200.1:49752 died with gx10-2 at 02:43:25Z.
+
+$ ss -tin dst 192.168.200.2:18801
+State Recv-Q Send-Q Local Address:Port   Peer Address:Port Process
+ESTAB 0      0      192.168.200.1:46658 192.168.200.2:18801
+	 cubic wscale:10,10 rto:202 rtt:1.904/2.752 ato:40 mss:8948 pmtu:9000 rcvmss:536 advmss:8948 cwnd:10 bytes_sent:5827419 bytes_retrans:2064 bytes_acked:5825356 bytes_received:46492 segs_out:6012 segs_in:4623 data_segs_out:5666 data_segs_in:491 send 375966387bps lastsnd:24 lastrcv:665 lastack:23 pacing_rate 751587368bps delivery_rate 2237000000bps delivered:5667 app_limited busy:8848ms retrans:0/2 dsack_dups:2 rcv_space:56588 rcv_ssthresh:56588 minrtt:0.032 snd_wnd:67584
+
+$ ss -tn | grep 192.168.88.1
+ESTAB      0      0                                 192.168.88.1:18792         192.168.88.2:45198       
+ESTAB      0      0                                 192.168.88.1:18800         192.168.88.2:43424       
+ESTAB      0      0                                 192.168.88.1:18800         192.168.88.2:59304       

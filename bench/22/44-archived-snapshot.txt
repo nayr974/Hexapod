@@ -2,3 +2,4 @@
 -rw-r--r-- 1 ryan ryan 24662016 Sep  8 02:23 /home/ryan/bench-archive/22/t22d-fabric-store-snapshot.sqlite
 fc8603dfe2f7995217e89c44901e0d711a6773ae897282b1227d56d16b9c990f  /home/ryan/bench-archive/22/t22d-fabric-store-snapshot.sqlite
 # the -shm and -wal side files were empty/32K and were removed, not archived.
+b0a908dc2c2b7ad85226d1c184fb47ecbf63a96f047103af46b357ea1319cd54  /home/ryan/bench-archive/22/t22d-reboot-store-snapshot.sqlite
