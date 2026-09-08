@@ -242,3 +242,155 @@ Two things fell out of it that neither box was looking for:
 | `brain/src/brain/app.py` | two `api_key=` kwargs for the voice clients, and `Config.tier_b_key` + the `TierConfig` kwarg for Tier B | the clients are inert without them; the Tier B half was added at the planning session's request after Part B reported it missing. One existing line was reformatted from one line to five to take the new kwarg — the only non-additive edit in this task |
 | `deploy/models.lock`, `deploy/gx10-2/models.lock`, `deploy/models.md` | `run_server.py`'s hash and size | the brief told this task to edit that file; leaving four stale records of it would be worse |
 | `.gitignore` | `speech-box.env` | so a stray copy inside the tree cannot be committed |
+
+---
+
+## Incident and cutover, 2026-09-08: the engines move onto the ConnectX-7,
+## and Docker loses its NAT chains
+
+Ryan opened the window at 01:42Z and confirmed it directly at 01:47Z. The
+cutover is done — all three engines are on `192.168.200.2` and gx10-1's
+brain has reconnected over the fabric — but it cost **29 minutes of no
+voice**, for a reason that had nothing to do with the address change and
+everything to do with a firewall reload nine minutes earlier.
+
+### Timeline
+
+| time (UTC) | what |
+|---|---|
+| 2026-09-06 23:30:32 PDT | `docker.service` started. It creates its `nat`/`filter` chains here and never rebuilds them except at daemon start |
+| **01:38:10Z** | `nftables.service` started, **19 h after Docker**. `/etc/nftables.conf` began with `flush ruleset`, which wiped every table — including Docker's `nat` `DOCKER` chain |
+| 01:38–01:48Z | The TTS container keeps serving. Its published ports also traverse the userland `docker-proxy`, which a flush does not touch. **It is already un-restartable and nothing shows it** |
+| 01:42Z / 01:47Z | Window opened, then confirmed by Ryan directly |
+| 01:48:04Z | `HEXAPOD_BIND_ADDR=192.168.200.2` committed (`bba2a6a`) |
+| 01:49:20.138Z | `restart tier-b-vllm` |
+| **01:51:19.914Z** | Tier B healthy on `192.168.200.2:8004` — **119.8 s**. The half of the cutover that worked |
+| 01:51:28.655Z | `restart tts-qwen3-vc` |
+| 01:51:28–02:03Z | **45 failed starts.** Each one also ran the unit's `ExecStartPre=drop-pagecache.py`, evicting **191.2 GiB** of page cache every few seconds |
+| **02:03:17Z** | Loop stopped deliberately. `Result=signal`, `NRestarts=45` |
+| ~02:1xZ | Ryan ran `sudo systemctl restart docker`, started `tts-qwen3-vc`, and amended `/etc/nftables.conf` |
+| 02:20:16.837Z | `restart stt-nemo-speech` |
+| **02:20:19.358Z** | STT listening on `192.168.200.2:18801` — **2.5 s** |
+| 02:20:27Z | All three on the fabric, nothing on `10.0.0.46`, brain reconnected from `192.168.200.1` |
+
+### Root cause
+
+Identical on all 45 attempts:
+
+```
+docker: Error response from daemon: failed to set up container networking:
+driver failed programming external connectivity on endpoint qwen3-tts-vc:
+Unable to enable DNAT rule: (iptables failed: iptables --wait -t nat -A DOCKER
+-p tcp -d 127.0.0.1 --dport 8013 -j DNAT --to-destination 172.17.0.2:8000
+! -i docker0: iptables: No chain/target/match by that name. (exit status 1))
+```
+
+**The address in the failing rule is `-d 127.0.0.1`.** It is the *loopback*
+publish, `-p 127.0.0.1:8013:8000`, which the unit carries unconditionally.
+Docker never reached the fabric address. That single detail is what made the
+obvious recovery wrong: the planning session's fallback was to set
+`HEXAPOD_BIND_ADDR` back to `10.0.0.46` and restart, and **that would have
+failed identically** while costing another cycle of the page-cache loop. It
+was stopped for that reason.
+
+`sudo -n iptables -t nat -S DOCKER` was not available to the worker (`sudo:
+a password is required`), so the empty chain could not be shown directly;
+the daemon's own error names it, and the two service timestamps above are
+the corroboration.
+
+### What this cost, and whose action caused what
+
+The distinction matters for the fix, not for blame, and both halves are
+true. **The flush at 01:38:10Z is what broke TTS**; from that moment the
+container could not be recreated by anyone for any reason. **The restart at
+01:51:28Z is what made it visible**, by destroying the last working
+container. The box had been one restart away from silence for ten minutes
+and nothing on it said so — no unit failed, no log line appeared, `/health`
+answered 200 throughout.
+
+That is the part worth keeping: a container that is running and a container
+that can be started are different facts, and only the first one is
+monitored here.
+
+The 45-restart loop was stopped rather than left to reach systemd's limit
+because each cycle called `drop-pagecache.py` over 191.2 GiB. `MemFree` was
+**33.8 GiB** with **48.3 GiB** cached at 02:19Z, against 44.3 GiB free /
+41.5 GiB cached mid-loop; it refills on its own and needs no action.
+
+### The file change, and the standing rule
+
+Ryan replaced the blanket flush with a scoped one:
+
+```
+#!/usr/sbin/nft -f
+table ip hexapod
+flush table ip hexapod
+table ip hexapod {
+  ...
+```
+
+Declaring the table before flushing it is the idempotent form — it makes the
+flush safe on a first run when the table does not exist yet — and it now
+touches nothing outside `table ip hexapod`, so Docker's chains survive a
+reload.
+
+**The standing rule, which outlives that fix:**
+
+> **nftables on `gx10-2` is never reloaded while Docker is up without
+> restarting Docker afterwards.**
+
+The scoped flush removes the known trigger; it does not remove the class.
+Anything that reloads the whole ruleset — a distribution package
+postinstall, a `nft flush ruleset` typed by hand, a future edit that
+restores the blanket form — takes Docker's NAT with it, and the symptom
+appears later as a TTS unit that will not start, with an `iptables` error
+that looks nothing like a firewall change made hours before. The same rule
+is now in `deploy/gx10-2/README.md`.
+
+### The measurement the cutover was for
+
+The brain's STT socket, same engine and same audio, before and after.
+
+| | Wi-Fi `10.0.0.46` (01:33Z) | fabric `192.168.200.2` (02:21Z) |
+|---|---|---|
+| `pmtu` | 1500 | **9000** |
+| `cwnd` | 2 | **10** |
+| `ssthresh` | 2 | **67065** |
+| `retrans` | `0/11` (`bytes_retrans:22`) | **none reported** |
+| `dsack_dups` | 2 | none |
+| `rcv_ooopack` | 50 | none |
+| TCP `rtt` | 19.374/19.096 ms | 6.6–7.1 ms |
+| ICMP RTT | ~17 ms | **0.26 ms** |
+
+The Wi-Fi path had a congestion window of **2 segments and an ssthresh of
+2** — congestion control collapsed and staying collapsed, which is what
+retransmission on a shared radio does to a long-lived stream. On the fabric
+there are no retransmissions, no duplicate SACKs and no out-of-order
+packets at all, and `ssthresh` is back to a number that means "nothing has
+gone wrong yet".
+
+One honest caveat on those figures: the TCP `rtt` of ~6.6 ms is not the
+link's latency. It is measured from acknowledgements on a stream that is
+almost entirely one-directional — the brain sends audio, the engine rarely
+answers — so delayed acks dominate it. `ping` is the link measurement, and
+that is **0.26 ms against ~17 ms**: a 65× improvement, on a path that also
+stops competing with everything else on the radio.
+
+### Rollback
+
+`HEXAPOD_BIND_ADDR=10.0.0.46` in `deploy/gx10-2/box.env`, then restart the
+three in order. **No firewall rule is involved on either address** — ufw was
+disabled on 2026-09-07 and the nftables ruleset that replaced it does NAT
+and MSS clamping only, with no filter table.
+
+Two things about the rollback that this night established:
+
+1. **It is not free and it is not automatic.** Nothing restarts STT when TTS
+   restarts: the units gate each other on health at *start* only, so a
+   running STT stays on the old address indefinitely. All three must be
+   restarted by name. The planning session expected the chain to carry STT
+   and it did not.
+2. **The fabric remains the one link a person can unplug by moving the
+   robot**, and the engines name one address. That objection was recorded
+   before the move and is not answered by it — it is accepted, with the
+   rollback above as the answer.

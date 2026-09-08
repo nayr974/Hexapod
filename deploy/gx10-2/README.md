@@ -97,6 +97,60 @@ No TLS. The keys cross the LAN in the clear, so anyone who can already watch the
 Wi-Fi can lift them. That is Phase 5's problem and is deliberately out of task
 22's scope: the LAN is Ryan's, and the head link is a cable.
 
+## Never reload nftables while Docker is up
+
+**Reloading nftables on this box without restarting Docker afterwards takes
+the robot's voice away.** The rule, in full:
+
+> nftables on `gx10-2` is never reloaded while Docker is up without running
+> `sudo systemctl restart docker` afterwards.
+
+Docker creates its `nat` and `filter` chains when the daemon starts and
+never rebuilds them until it starts again. A `flush ruleset` deletes them.
+The TTS engine is the only containerised one of the three, and it publishes
+with `-p 127.0.0.1:8013:8000` and `-p ${HEXAPOD_BIND_ADDR}:8013:8000`, so
+without those chains it cannot start at all:
+
+```
+docker: Error response from daemon: failed to set up container networking:
+Unable to enable DNAT rule: (iptables failed: iptables --wait -t nat -A DOCKER
+-p tcp -d 127.0.0.1 --dport 8013 -j DNAT --to-destination 172.17.0.2:8000
+! -i docker0: iptables: No chain/target/match by that name.)
+```
+
+**What makes this expensive is the delay before it shows.** A running
+container keeps serving after the flush, because published ports also
+traverse the userland `docker-proxy`, which nftables does not touch. So
+nothing fails, no unit goes red and `/health` answers 200 — until the next
+restart of the TTS unit, which may be hours or days later and will look
+like a fault in the TTS engine or in whatever change prompted the restart.
+On 2026-09-08 that gap was ten minutes and it cost 29 minutes of no voice;
+the full account is the dated incident section in
+`docs/results/22-speech-box-keys.md`.
+
+`/etc/nftables.conf` was amended the same night to flush only its own table,
+which removes the known trigger:
+
+```
+#!/usr/sbin/nft -f
+table ip hexapod
+flush table ip hexapod
+table ip hexapod { ... }
+```
+
+That is the idempotent form — the table is declared before it is flushed, so
+a first run works too. **It does not remove the class of failure.** Anything
+that flushes the whole ruleset does the same damage: a package postinstall,
+a hand-typed `nft flush ruleset`, or a future edit that restores the blanket
+form. Hence the rule rather than only the fix.
+
+**The check, when the TTS unit will not start.** If the log carries `No
+chain/target/match by that name`, it is this, and the cure is
+`sudo systemctl restart docker` followed by
+`systemctl --user start tts-qwen3-vc`. Note that the failing rule names
+`127.0.0.1` — the loopback publish — so **changing `HEXAPOD_BIND_ADDR` does
+not work around it**, on any address.
+
 ## The STT engine does not release its sessions on a signal
 
 An upstream defect, measured by task 21 on `gx10-1` (results 21 Part D) and
