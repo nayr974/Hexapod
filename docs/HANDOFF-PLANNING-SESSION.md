@@ -135,7 +135,23 @@ this box already had the DGX OS lineage difference and GNOME session
 wreckage in the log; the desktop session on a box that serves the robot
 is itself a question), and **the pair bench does not start on this box
 until that brief has answered.** Also for that brief: a log driver or no
-`--rm` on the TTS container so a hang leaves evidence. gx10-1's `netplan try` first crashed on
+`--rm` on the TTS container so a hang leaves evidence.
+
+End of the night (03:00Z): both workers stopped; the brain on the fabric
+arm (MainPID 3935738), the robot's sockets up, tonight's window and the
+12:00Z Part C timer armed. gx10-1 measured after the reboot: MTU 9000
+held on both NICs; the STT socket on the cable 0.7 to 1.0 ms rtt, no
+retransmits, against Wi-Fi's 3.5 ms and 130. **One number that must be
+the first measurement of the next gx10-2 brief:** a 27 s harness reply
+arrived at the Pi 21 s behind with 59 slow chunks over a 0.03 ms link,
+and the 47 s reply before the lockup was 32 s behind. Task 19 measured
+this engine on gx10-2 at 1.27x real time with Tier A decoding elsewhere;
+tonight it produced far below real time twice, once before the lockup
+and once after the reboot with a cold page cache. Whether that is the
+cold cache, the taint, or something the lockup left behind is the
+question; the pair bench waits on it. Also brief material: the brain's
+STT reconnect spin wrote 2,381 lines in 2.5 minutes at 65 ms with no
+backoff. gx10-1's `netplan try` first crashed on
 a 715-byte all-NUL NetworkManager keyfile from the 2025-09-29 install
 (`/etc/netplan/90-NM-2edf06d6-....yaml`), which NM had tolerated 79
 times and netplan cannot; Ryan moved it to /root as `.corrupt`. Open:
