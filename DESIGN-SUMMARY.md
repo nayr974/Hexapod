@@ -359,6 +359,30 @@ cable arrives, stops those engines for its duration; which of the two
 roles the second box keeps on the robot, or whether the robot carries
 both boxes, is the base-design question sections 3 and 4 hold open.
 
+**Measured on this pair, 2026-09-08 (task 24, `docs/results/24-glm-pair-bench.md`):**
+GLM-5.3-Flash NVFP4 with the DFlash2 drafter runs across the two GX10s
+over the 200G cable, on Ryan's abliterated checkpoint
+(`drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock`, W4A4,
+177 GiB read with the MTP shard excluded, 90.8 GiB resident per rank).
+Boot 13 minutes; it needed the recipe's shipping KV pin of 3.0 GiB
+(launcher default 6.0 and the ladder's 4.14 both starved the head to a
+hard power-off) and a watchdog keyed on log staleness, not free memory.
+Single stream at temperature 0: 26 tok/s on code at 33 % draft
+acceptance, 18 tok/s on prose at 16 %, first token 0.43 s on short
+prompts; the recipe's 46.9 tok/s at 74 % is on the stock checkpoint, and
+the deficit is the drafter's acceptance on the abliterated residual
+stream, not prefill. Under the recipe's own C1 to C6 sweep the pair
+matches the recipe within a few percent from C2 up (48 tok/s aggregate
+at C4), so the acceptance loss costs single-stream latency and little
+else; the 3.0 GiB pool is 1.13x concurrency at 262k, so long contexts
+queue. A 30k-token prompt: 17.9 s to first token (1,676 tok/s prefill),
+34 tok/s decode, the needle found. Power on gx10-1: 11 to 14 W idle,
+36 W single stream, 64 W mean and 73 W peak in prefill, 73 C, no
+throttling. The fabric carried the tensor-parallel traffic on both
+virtual NICs within 0.2 % of each other, busiest window 7.3 Gb/s. The
+pair and the speech role cannot coexist on gx10-2 (above), and the
+robot was down for this.
+
 Options, in the order they are being considered:
 
 1. **One box on the robot with the 27B; the pair at home.** When docked and
