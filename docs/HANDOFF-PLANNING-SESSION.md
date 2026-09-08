@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## GLM pair bench: attempt 3 running (2026-09-08 ~07:20Z) on Ryan's decision
+
+Ryan, after the two failures: "I want GLM running, so what now". Attempt
+3 goes past the recipe's two-failure line on his word. Changes, all in
+`bench/24/launch-pair-hexapod.sh` marked `HEXAPOD:`: the InstantTensor
+load format removed if the rendered command carried it (the recipe's
+failure-table fix for "silent rank death ~1 min post-load", which is the
+head's death in attempt 2); the MTP head (`model_mtp.safetensors`)
+dropped from the load per the ladder, DFlash2 being the drafter; the
+watchdog rewritten on wall clock (first-bad timestamp, 180 s of MemFree
+under 2 GiB, GPU state not required), since attempt 2's counted ticks
+and was starved with the engine; the same 4.14 GiB pin; Ryan's ritual
+run on both boxes over SSH. If it fails the same way, the next step is
+the recipe's recommended checkpoint, `RedHatAI/GLM-5.3-Flash-NVFP4`,
+which removes the one input the authors never ran.
+
 ## GLM pair bench: attempt 2 also failed (2026-09-08 06:50Z); the bench is stopped
 
 Attempt 2 ran with the one change (KV pin 4.14 GiB, task 24 addendum)
