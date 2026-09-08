@@ -146,3 +146,43 @@ Any tuning beyond the recipe's shipped flags, the TP4 variant, the vision
 template beyond copying it where the recipe requires, DeepSeek, and any
 change to the robot's code. If something blocks a step, record it and
 continue with the rest.
+
+## Attempt 2 (added 2026-09-08 06:20Z, Ryan: "ready for attempt 2")
+
+Attempt 1 (results 24) got both ranks through the ring, the weights and
+the repack, allocated the pinned 6.0 GiB KV pool cleanly, and then
+starved both boxes inside FlashInfer autotuning: MemFree under 1 GiB for
+twenty minutes with the GPU idle and 16 GiB of swap untouched, until the
+power button. The recipe's `docs/GB10-KV-MEMORY-LADDER.md` and
+`OPEN-PROBLEMS.md:127-136` explain it: with `kv_cache_memory_bytes`
+pinned, vLLM ignores `--gpu-memory-utilization` and reserves no host
+headroom; the authors' 4.14 GiB worked 3 of 3 and every pin at or above
+5.5 GiB died 5 of 5.
+
+**One change:** the pin goes to **4,445,864,591 bytes (4.14 GiB)** on
+both boxes, in `bench/24/launch-pair-hexapod.sh`, marked `HEXAPOD:` with
+the ladder citation. Nothing else changes: same image, checkpoint,
+drafter, patch, NCCL environment, `max_model_len`, order of launch. If
+the engine prints a suggested `--kv-cache-memory` at any point, record it
+verbatim; it is the number attempt 3 would use if this one fails.
+
+**The watchdog, on each box, started before its rank:**
+`bench/24/<box>/watchdog.sh`, 1 Hz: when MemFree is under 2 GiB **and**
+GPU utilisation is 0 % for 60 consecutive seconds (either alone
+false-positives during shard load), it writes the reason and the time,
+captures `docker logs` of its rank to a file, stops its container by id,
+and messages the other worker to do the same. Its PID is recorded; it is
+stopped by PID after `/health` answers.
+
+**Preconditions, in order:** all five robot units inactive and disabled
+on both boxes (attempt 1's disable); `vllm_glm53` from attempt 1 removed
+on both boxes after its log is confirmed saved; MemFree over 110 GiB on
+both; Ryan's ritual on both boxes immediately before launch
+(`drop_caches`, swap cycle, `vm.swappiness=0`; the reboot reset
+swappiness to 60); the watchdogs running.
+
+**Launch:** as Part D, gx10-1 rank 1 first, gx10-2 rank 0 about 25 s
+later, sixty minutes of patience unless the watchdog fires. Then Part E
+as written. If attempt 2 fails, stop: two failures is the recipe's own
+limit, and the next step is the profiler's suggestion or the recipe's
+recommended checkpoint, both Ryan's decisions.
