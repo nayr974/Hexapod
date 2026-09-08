@@ -1,9 +1,40 @@
 # gx10-1's internet through gx10-2, over the ConnectX-7
 
-Written on `gx10-2` 2026-09-07. **Nothing here has been applied.** Every
-step below is Ryan's, with `sudo`. The worker changed no address, no
-firewall rule, no sysctl, no NetworkManager profile and no unit to produce
-this file.
+Written on `gx10-2` 2026-09-07. **Ryan applied this on 2026-09-08**, with
+one correction and one addition that are folded in below: ufw was not
+running (section 0), so it had to be enabled first (section 3a). Every step
+is Ryan's, with `sudo`. The worker has applied nothing and changed nothing
+on the box — not an address, a firewall rule, a sysctl, a NetworkManager
+profile or a unit — either to write this file or to verify it.
+
+**State as verified read-only at 2026-09-08T01:33Z, after Ryan's run:**
+
+```
+enp1s0f0np0    192.168.200.2/30  mtu=9000  carrier=1
+enP2p1s0f0np0  192.168.201.2/30  mtu=9000  carrier=1
+192.168.200.0/30 dev enp1s0f0np0 proto kernel scope link src 192.168.200.2
+192.168.201.0/30 dev enP2p1s0f0np0 proto kernel scope link src 192.168.201.2
+default via 10.0.0.1 dev enP7s7 metric 100      (wired, temporary)
+default via 10.0.0.1 dev wlP9s9 metric 600      (Wi-Fi, the standing fallback)
+/proc/sys/net/ipv4/ip_forward = 1
+/etc/ufw/ufw.conf: ENABLED=yes
+
+engine listeners, still on Wi-Fi (section 5 not applied):
+  10.0.0.46:8004   10.0.0.46:8013   10.0.0.46:18801   (+127.0.0.1:8013)
+STT socket:  ESTAB 10.0.0.46:18801 <- 10.0.0.44:35368   lastrcv 56 ms
+engines:  tier-b-vllm 735161, tts-qwen3-vc 736972, stt-nemo-speech 737520
+          all active, NRestarts=0
+```
+
+The netplan of `netplan-gx10-2.yaml` is applied and correct: both fabric
+NICs hold their /30 at MTU 9000. The robot is still talking.
+
+One thing to watch rather than act on: that STT socket shows
+`retrans:0/11`, `dsack_dups:2`, `rcv_ooopack:50` and a congestion window
+collapsed to `cwnd:2 ssthresh:2`. It is carrying audio fine
+(`lastrcv` 56 ms), and this is what a Wi-Fi path looks like under
+retransmission — which is the argument section 5 is making, and a number to
+compare against if the speech hop ever does move to the fabric.
 
 The design point, after the planning session's amendment: **nothing here
 names this box's uplink.** The wired port is temporary — the robot will be
@@ -45,14 +76,41 @@ Wi-Fi that the robot's speech is sharing.
 around 20:40Z, nearly three hours earlier, and the engines were serving
 normally at 21:06Z. The wired port cannot have caused it.
 
-**The box's firewall is `ufw`, active and enabled — not nftables.**
+**The box's firewall is `ufw` — but it was NOT running.**
+
+**Correction, 2026-09-08, after Ryan applied this recipe.** The first
+version of this file said "ufw, active and enabled". That was wrong, and
+section 3's `ufw reload` printed `Firewall not enabled (skipping reload)`
+to prove it: `ufw status` was **inactive**. ufw was installed and
+configured, and nothing was filtering.
+
+The mistake was reading the wrong thing. `systemctl is-enabled ufw` and
+`is-active ufw` both said `enabled` / `active`, and I took that for the
+firewall's state. It is not. ufw's systemd unit is active whenever the unit
+is installed; whether the *firewall* is up is `ENABLED=` in
+`/etc/ufw/ufw.conf`, which `ufw status` reads. The two are independent, and
+the unit says `active` over a firewall that is doing nothing.
+
+`/etc/ufw/ufw.conf` is mode **644** — world-readable. The authoritative
+source was available to a plain `grep` the whole time and I used a proxy
+for it instead. That is the lesson worth keeping from this: when a check is
+cheap and direct, a plausible indirect signal is not a substitute for it.
+
+What the state actually was, and is now:
 
 ```
-ufw           enabled / active
+before:  ufw status = inactive          ENABLED=no    nothing filtering
+after:   ufw status = active            ENABLED=yes   section 3a's rules
 nftables      disabled / inactive        (/etc/nftables.conf exists, unused)
 iptables      v1.8.10 (nf_tables backend)
 /etc/default/ufw: DEFAULT_INPUT_POLICY="DROP"  DEFAULT_FORWARD_POLICY="DROP"
 ```
+
+The choice to extend ufw rather than write an nftables ruleset still
+stands, and is in fact stronger than the reason first given: ufw was not
+merely the incumbent, it was a firewall already configured and simply never
+switched on. Turning it on is a smaller change than introducing a second
+manager of the same `nf_tables` backend.
 
 **So this file does not write an nftables ruleset.** `ufw` and a separate
 `nftables.service` are two managers of one `nf_tables` backend; enabling
@@ -211,6 +269,77 @@ reached through the masquerade either way.
 10.0.0.1        # the router, same resolver this box uses on either uplink
 1.1.1.1         # second, so a router reboot does not take name resolution with it
 ```
+
+---
+
+## 3a. Turning ufw on — the step this file originally missed
+
+Because ufw was inactive, section 3's rules had nothing to load into.
+**These come first.** They are what Ryan ran on 2026-09-08, recorded here so
+the recipe is complete and so the box can be rebuilt from this file alone.
+
+```
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow 22/tcp
+
+# the three speech engines, to the LAN and to both fabric subnets
+sudo ufw allow from 10.0.0.0/24      to any port 8004,8013,18801 proto tcp
+sudo ufw allow from 192.168.200.0/30 to any port 8004,8013,18801 proto tcp
+sudo ufw allow from 192.168.201.0/30 to any port 8004,8013,18801 proto tcp
+
+sudo ufw --force enable
+```
+
+Then section 3's route rules, then `sudo ufw reload`, which now does
+something.
+
+**Why 22/tcp first, and why it is not optional.** `default deny incoming`
+takes effect the instant `enable` runs. Without an SSH allow already in
+place, enabling ufw over SSH locks the operator out of the box mid-command.
+This box is usually reached over Remote Control rather than SSH, which
+makes it *easier* to forget, not safer to omit.
+
+**Why the fabric subnets are listed separately from the LAN.** The engines
+bind `10.0.0.46` today, so the LAN rule is the one carrying the robot's
+speech right now, and the two fabric rules are inert. They are added now
+anyway so that section 5's bind-address move is a one-line change to
+`box.env` and not a change to `box.env` *plus* a firewall rule discovered at
+the worst moment. The cost of an unused allow to a /30 that only one machine
+can be on is nothing.
+
+**The robot kept talking through the enable, and the reason is worth
+knowing.** Established connections survive `ufw enable` — conntrack matches
+them before any new rule is consulted — so the brain's live STT WebSocket
+was never cut. It has since reconnected on a new port (`10.0.0.44:35368`,
+where it was `:59238`) and been accepted, which is the actual evidence that
+the allow rules are right: a rule that only *seemed* to work would have
+failed at that reconnect, not at the enable.
+
+**From now on, any new service on this box needs its own `ufw allow`.**
+This is the standing consequence of section 3a and the thing most likely to
+cost an hour later. Until 2026-09-08 nothing was filtered and any port a
+process bound was reachable from the LAN. That is no longer true. A new
+engine, a new metrics endpoint, a debug server, a second TTS on another
+port, a `python -m http.server` to move a file between boxes — each needs
+
+```
+sudo ufw allow from <source> to any port <port> proto tcp
+```
+
+or it will bind successfully, log nothing, and simply not be reachable. The
+failure mode is a connection timeout on the *client*, on the other box, with
+a healthy-looking server here — which is exactly the shape of the two hours
+that gets spent looking at the server first. `sudo ufw status verbose` is the
+first thing to check when a service on this box is unreachable and its own
+log looks fine.
+
+Docker is the one exception, and not a welcome one: it writes its own
+`iptables` rules and a published container port bypasses ufw entirely. The
+TTS container publishes on `10.0.0.46:8013` and reaches the LAN whether ufw
+allows it or not. The allow above is still written, because the day that
+container is run without `-p` or behind a different network mode, the rule
+is what keeps it working.
 
 ---
 
