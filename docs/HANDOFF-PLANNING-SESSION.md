@@ -25,6 +25,25 @@ never held, or the watchdog itself was descheduled). Ryan hard-powered
 gx10-2 off; gx10-1 captured its log and tore down. **Two failures: the
 recipe's and the brief's limit. The bench is stopped.**
 
+gx10-2's attempt 2 evidence (d0c08b6) sharpens it: the autotune that
+starved attempt 1 for 22 minutes took 87 s with the 4.14 GiB pin; the
+head then wrote "API server setup" at 06:25:05Z, its last line, 78 s
+after the KV allocation, and sat with the GPU frozen at 103.8 GiB and
+MemFree 0.67 GiB for 25 minutes, no NVRM, no Xid, no OOM kill, swap
+0.00 used on all 952 samples. That matches the ladder's own record that
+in all four of the authors' v9 TP2 boots "a rank died silently ~60-90 s
+after its load completed, exit code None, no NVRM error, nothing in
+dmesg": we may be reproducing the failure the authors documented, not a
+new one. The recipe's failure table names the fix for that symptom as
+"disable --load-format instanttensor; use default"; whether the shipped
+v11 launcher still sets it is being checked (results 24, "attempt 3
+levers"), as is the ladder's note that dropping the MTP head
+(`model_mtp.safetensors`, loaded beside the DFlash2 drafter) "frees ~5
+GiB and its allocation pressure". The watchdog also failed by design:
+it counted loop ticks as seconds, and the starvation it exists to catch
+stopped it being scheduled (five ticks in 25 minutes); the fix is a
+wall-clock first-bad timestamp, which on the trace fires at 06:28:12Z.
+
 What the two attempts say together: the pin size is not sufficient; the
 head starves where the worker does not (the head runs the API server,
 the cross-rank KV creation and the warm-up on top of its rank), and
