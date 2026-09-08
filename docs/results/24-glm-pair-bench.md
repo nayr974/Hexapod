@@ -942,12 +942,69 @@ killed the wrong thing on this box (`CLAUDE.md`, tasks 02 and 10). The script
 also refuses to start without `index.txt` present, so it cannot serve an
 unverified tree by accident.
 
-One property of the server worth recording because it will look like a
-fault: `python3 -m http.server` is single-threaded, so `gx10-1`'s eight
-parallel streams serialise, and while one 17 GiB shard is served the other
-seven sit in the accept queue looking exactly like a stall. Range requests
-return `200`, not `206`, so resume is unavailable and a broken stream means
-refetching that whole file. Both were passed to `gx10-1` before it started.
+**A caution I gave `gx10-1` twice was wrong, and it corrected me.** I said
+`python3 -m http.server` is single-threaded, so its parallel streams would
+serialise and a busy shard would look like a stall. It is not:
+`http.server` has used `ThreadingHTTPServer` since Python 3.7, and all four
+of `gx10-1`'s streams were served at once. The number below is therefore
+four untuned TCP streams against one Python process — **a floor, not a
+ceiling**. The range-request half of the caution stands: this server answers
+`200`, not `206`, so resume is unavailable and a broken stream means
+refetching that whole file.
+
+#### The transfer, measured on both ends
+
+`gx10-1` pulled all 32 files, 197,881,253,306 B, in **192.4 s**
+(04:00:07–04:03:20Z):
+
+| | |
+|---|---|
+| payload | **1,028.7 MB/s = 8.23 Gb/s** |
+| on the wire (`rx_bytes` on its `enp1s0f0np0`) | +199.49 GB = **8.30 Gb/s** |
+| mid-transfer 10 s sample | 738 MB/s |
+
+**Against the 975 Mb/s this box measured on the wired uplink, the fabric
+carried the same 184 GiB about 8.4× faster: 192 s against my 28 minutes.**
+That is the whole of Ryan's plan change, measured. It is also well under the
+fabric's 200 Gb/s — one unthreaded-by-design Python process serving files is
+the limit here, not the link, and nothing about this number says anything
+about what NCCL will get.
+
+`gx10-1` verified three ways with 0 bad at every stage: `index.txt` against
+its own Hub list before a byte moved (32/32 names and sizes), its local
+sha256 against `index.txt` (15 hashed, 17 size-only), and its local files
+against the Hub's own LFS hashes with the task 17 checker (15/15, 17/17, 0
+missing). Its `config.json` reading matches this box's, with more detail
+than mine: `group_0` W4A4 on the routed experts of layers 3–44, `group_1`
+W8A8 on layer 45 (MTP), the rest BF16.
+
+#### Stopping the server, and what it left behind
+
+```
+04:10:25Z  stopped pid 82808   port 8099 closed
+MemFree after the stop: 1.87 GiB      Cached: 119.2 GiB
+```
+
+**Serving 185 GB pulled all of it into page cache**, because `http.server`
+does no `fadvise` — MemFree fell to **1.87 GiB**, lower than at any point in
+this task and lower than the 6.7 GiB that got two task 17 background jobs
+killed. This is why the server had to come down before Ryan's ritual rather
+than after: `drop_caches` would otherwise have been fighting the transfer's
+own cache.
+
+Recovered with the repo's own userspace tool, no sudo and nothing deleted:
+
+```
+python3 deploy/drop-pagecache.py /var/tmp/glm-5.3-flash-nvfp4 /var/tmp/models/GLM-5.3-Flash-DFlash2
+fadvise DONTNEED on 12 files, 186.4 GiB of file
+MemFree  1.8 -> 114.2 GiB      Cached  113.7 -> 1.6 GiB
+```
+
+Task 04's finding is why this mattered rather than being tidiness: **CUDA's
+idea of free memory on GB10 follows `MemFree`, not `MemAvailable`**, so the
+next CUDA context can fail with `cudaErrorMemoryAllocation` against memory
+that is merely reclaimable. Launching a 185 GB model with 1.87 GiB of
+`MemFree` would have been the first thing to blame the recipe for.
 
 #### B.3 The drafter — in
 
