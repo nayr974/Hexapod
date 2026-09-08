@@ -91,7 +91,29 @@ no filter, forward policy accept), `nftables.service` enabled; verified
 working from gx10-1. **No firewall on either box** is the standing
 state; the engines are keyed. gx10-2's `forwarding-gx10-2.md` still
 describes the ufw route and needs a note pointing at the nftables
-replacement. gx10-1's `netplan try` first crashed on
+replacement.
+
+**Speech is on the cable since 2026-09-08 02:20Z.** Ryan said "let's move
+speech onto the cable now"; gx10-2's worker needed his word in its own
+session (the planning session's relay does not unblock a permission
+there) and got it; `HEXAPOD_BIND_ADDR=192.168.200.2` (bba2a6a), the
+brain's three URLs via `make speech-remote SPEECH_HOST=192.168.200.2`
+(135f292). The move took 29 minutes instead of three because the
+nftables enable at 01:38Z had flushed Docker's nat chains, so the TTS
+container could not publish its port on any address at restart; the
+running container had kept serving through docker-proxy, so nothing
+showed until the first restart. Ryan ran `sudo systemctl restart docker`,
+started TTS, and changed `/etc/nftables.conf` to flush only
+`table ip hexapod`. Standing rules on gx10-2 (results 22, its README):
+never reload nftables while Docker is up without restarting Docker after;
+a move of the bind address restarts all three units by name, since they
+gate on each other only at start; the failing iptables rule always names
+127.0.0.1, so changing the bind address never works around it. Measured
+on the same STT stream: Wi-Fi cwnd 2 with retransmissions and
+out-of-order packets; fabric cwnd 10, none of either, RTT 0.26 ms
+against 17 ms. Open: a container that is running and one that can be
+started are different facts and only the first is monitored (next brief
+item); `forwarding-gx10-2.md` gets its ufw-superseded note. gx10-1's `netplan try` first crashed on
 a 715-byte all-NUL NetworkManager keyfile from the 2025-09-29 install
 (`/etc/netplan/90-NM-2edf06d6-....yaml`), which NM had tolerated 79
 times and netplan cannot; Ryan moved it to /root as `.corrupt`. Open:
