@@ -83,9 +83,15 @@ it; jumbo pings unfragmented on both subnets (0.2 to 0.3 ms); an HTTPS
 request from gx10-1 answered through gx10-2's NAT; the robot's two
 sockets and the engines' Wi-Fi path unchanged; both fabric NICs at MTU
 9000. gx10-2's ufw was inactive despite its worker's probe saying
-otherwise; Ryan enabled it with allows for 22/tcp and the three engine
-ports from 10.0.0.0/24 and both fabric subnets, so **any new service on
-gx10-2 now needs a ufw allow**. gx10-1's `netplan try` first crashed on
+otherwise; Ryan enabled it briefly with allows, then decided he does not
+want a firewall ("seems like headache") and replaced it: ufw disabled
+and masked from boot, `/etc/nftables.conf` holding one nat table (two
+masquerade rules for the fabric subnets, an MSS clamp on forwarded TCP,
+no filter, forward policy accept), `nftables.service` enabled; verified
+working from gx10-1. **No firewall on either box** is the standing
+state; the engines are keyed. gx10-2's `forwarding-gx10-2.md` still
+describes the ufw route and needs a note pointing at the nftables
+replacement. gx10-1's `netplan try` first crashed on
 a 715-byte all-NUL NetworkManager keyfile from the 2025-09-29 install
 (`/etc/netplan/90-NM-2edf06d6-....yaml`), which NM had tolerated 79
 times and netplan cannot; Ryan moved it to /root as `.corrupt`. Open:
