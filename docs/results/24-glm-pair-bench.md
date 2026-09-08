@@ -3047,3 +3047,113 @@ and did not solve.
 The disable held: all three speech units `inactive` and `LoadState=not-found`.
 Nothing of the bench came up — the container is `Exited (255)` and did not
 restart, and the GPU holds only the desktop's 439 MiB.
+
+---
+
+### Part D: attempt 3 — GLM-5.3-Flash is serving. Boot 11 min 50 s.
+
+Ryan's decision to go past the two-failure line, recorded as his: *"I want GLM
+running."* It runs.
+
+```
+07:17:11  launch (56 s after gx10-1's rank 1)
+07:24:08  weights, 90.77 GiB in 374.86 s -- 10 shards, checkpoint 177.16 GiB
+07:25:5x  NCCL 2.30.7+cuda13.3
+07:26:13  KV 3.0 GiB -> 295,230 tokens, 1.13x concurrency at 262,144
+07:26:18  [Autotuner]: Autotuning process starts    <- attempt 1's last line, ever
+07:27:42  [Autotuner]: Autotuning process ends, 84.3 s
+07:28:46  init engine (profile, create kv cache, warmup model) took 278.04 s
+07:29:01  Available routes / Started server process / Application startup complete
+07:29:12  GET /health 200 from 192.168.200.1 -- rank 1 confirming the head over the fabric
+07:29:29  smoke: 2 + 2 = 4
+```
+
+#### Which of the three changes was the lever, measured
+
+Two were inert and one moved it, which is worth recording precisely because
+the inert two were the ones the plan was named for.
+
+| change | effect | verdict |
+|---|---|---|
+| InstantTensor removed | it was never there — neither the v11 launcher nor either rendered command carried `--load-format`; `load_format=auto` in both attempts | **nothing to remove.** The recipe's instanttensor fix belongs to its v9 lane |
+| MTP head dropped from the load | read 184.26 → **177.16 GiB**, shards 11 → **10**; resident weights **90.77 GiB in both attempts, identical to the byte**; load 374.26 → 374.86 s | **a read, not residency.** gx10-1 established from the image's own `load_weights` that layer 45's tensors are read and discarded, and the numbers confirm it: no memory saved, no time saved |
+| KV pin 4.14 → 3.0 GiB | GPU **103,769 → 102,579 MiB**, a **1,190 MiB** return against 1.14 GiB predicted; MemFree recovered to **3.85 GiB** after warmup, the highest since the weights landed | **this was the whole of it** |
+
+**The head was about a gigabyte short, twice.** I argued before launch that
+1.1 GiB might not be a big enough lever against a shortfall the ladder blames
+on total weights per rank. That was wrong, and wrong in the good direction —
+recorded here rather than quietly dropped, because the reasoning behind it
+(that the ladder calls the wall unresolved and sidesteps it with TP4) still
+looks sound and simply did not apply at our weights.
+
+**The 4.14 GiB was never a platform constant.** It is the authors' profiler
+output for the authors' configuration, and ours differs — abliterated
+checkpoint, DFlash2 at k=7, 262,144 context, 90.77 GiB per rank against their
+~96.6. Taking their number instead of their method cost two attempts and two
+hard power-offs.
+
+#### The watchdog never fired, and the form is why
+
+Stopped by PID after `/health`, no `FIRED` marker. Its value was not in
+firing:
+
+**MemFree hit 0.7 GiB during shard loading on the boot that went on to
+serve.** The memory-only wall-clock form — which both boxes had written
+before the planning session's ruling — would have aborted attempt 3 at around
+07:21, six minutes before the autotuner it needed to clear. The staleness
+form (`MemFree < 2 GiB` **and** the rank log unwritten for 180 s) cannot fire
+on a boot that is still talking, whatever the memory does, and it would still
+have fired on both earlier failures.
+
+Three versions in three attempts, and each fixed a defect the previous one's
+failure exposed: attempt 1 had no abort at all; attempt 2's counted loop
+iterations and was defeated by the starvation that stopped it being
+scheduled; attempt 3's measures whether the engine is still speaking. The
+last was tested in both directions before arming — a log being appended once
+a second did not trip it, a stale log with a live container did, capturing
+the container's output while it still ran.
+
+#### One result that is an absence
+
+**There is no `Available KV cache memory` line in rank 0's log — count zero,
+in all three attempts — and there cannot be.** Setting `kv_cache_memory_bytes`
+skips the profiling pass that computes it; the log says so itself: *"reserved
+3.0 GiB … **and skipped memory profiling**"*, and points at "the previous run
+where `kv_cache_memory_bytes` is suggested" for the number.
+
+So **vLLM's own suggested `--kv-cache-memory` still does not exist for this
+pair**, and the ladder's rule 1 is to use precisely that suggestion. It takes
+one boot with the flag removed entirely. Not urgent now that we are serving —
+recorded so a future session does not go looking for a line that cannot be
+there.
+
+#### What Part E measured (gx10-1's run against `:8000`)
+
+Single-stream **26.4 tok/s code / 17.6 prose**, at **33 % / 16 %** draft
+acceptance, with per-position acceptance collapsing by p2 on prose — the
+DFlash2 drafter is mismatched to the abliterated checkpoint. `bench_c1c6`
+matches the recipe within 2 % on C3/C4/C6, with **C1 0.72×** and **C5 0.85×**.
+The 30k prompt with a needle at token 25,911 was answered exactly, TTFT
+**17.9 s**, **34 tok/s** decode — so the SM121 top-k patch holds past 24k.
+Both fabric NICs within 0.2 % of each other.
+
+Read those against the recipe's 46.9 tok/s at 74 % acceptance with the pool in
+mind: **1.13× concurrency at 262,144 tokens** means it holds one
+maximum-length request and 13 % of a second against `max_num_seqs 6`, so the
+single-stream figures are the honest comparison and the sweep is pool-bound
+rather than GPU-bound. The acceptance gap is the drafter, not the fabric.
+
+#### Evidence, and one hazard worth repeating
+
+`bench/24/gx10-2/attempt3/` — the boot log as a **snapshot**, the 2,603-row
+sampler, the watchdog log, the launch output.
+
+The live `rank0-docker.log` is still being written while the pair serves and
+is **gitignored on purpose**. gx10-1 lost its streams at 07:30Z when a
+stash/rebase replaced a tracked file underneath the process writing it, and
+recovered them from `/proc/<pid>/fd/1`. A file under a live writer does not
+belong in the index; committing a snapshot beside it costs nothing and
+removes the hazard instead of relying on remembering it.
+
+The pair stays serving until Ryan's word. Part F waits. The three speech
+units remain `inactive` and `not-found`.

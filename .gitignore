@@ -57,3 +57,10 @@ speech-box.env*
 # it and it is a secret like any other.
 hf.env*
 **/hf.env*
+
+# Task 24 attempt 3: the live serving log, written by a `docker logs -f`
+# follower for as long as the pair serves. A tracked file under a live writer
+# is a trap -- gx10-1 lost its streams at 07:30Z when a stash/rebase replaced
+# one underneath the writing process. The snapshot beside it (rank0-boot.log)
+# is what the results cite.
+bench/24/gx10-2/attempt3/rank0-docker.log

@@ -1,0 +1,21 @@
+2026-09-08T07:11:12Z armed (wall clock): name=vllm_glm53 log=/home/ryan/repos/Hexapod/bench/24/gx10-2/attempt3/rank0-docker.log trip=MemFree<2GiB AND log stale >180s
+2026-09-08T07:12:00Z ok: MemFree=120055876 kB, log age 0s, cid=none
+2026-09-08T07:13:00Z ok: MemFree=120051520 kB, log age 0s, cid=none
+2026-09-08T07:14:00Z ok: MemFree=120095868 kB, log age 0s, cid=none
+2026-09-08T07:15:00Z ok: MemFree=120192516 kB, log age 0s, cid=none
+2026-09-08T07:16:00Z ok: MemFree=120206052 kB, log age 0s, cid=none
+2026-09-08T07:17:00Z ok: MemFree=120138616 kB, log age 0s, cid=none
+2026-09-08T07:17:11Z container appeared: id=94f60a30a78e
+2026-09-08T07:18:00Z ok: MemFree=14791904 kB, log age 2s, cid=94f60a30a78e
+2026-09-08T07:19:00Z ok: MemFree=762112 kB, log age 37s, cid=94f60a30a78e
+2026-09-08T07:20:00Z ok: MemFree=1849888 kB, log age 8s, cid=94f60a30a78e
+2026-09-08T07:21:00Z ok: MemFree=8209912 kB, log age 1s, cid=94f60a30a78e
+2026-09-08T07:22:00Z ok: MemFree=3900200 kB, log age 18s, cid=94f60a30a78e
+2026-09-08T07:23:00Z ok: MemFree=7650220 kB, log age 7s, cid=94f60a30a78e
+2026-09-08T07:24:00Z ok: MemFree=3784896 kB, log age 23s, cid=94f60a30a78e
+2026-09-08T07:25:00Z ok: MemFree=1776924 kB, log age 20s, cid=94f60a30a78e
+2026-09-08T07:26:00Z ok: MemFree=1814040 kB, log age 51s, cid=94f60a30a78e
+2026-09-08T07:27:00Z ok: MemFree=3409712 kB, log age 16s, cid=94f60a30a78e
+2026-09-08T07:28:00Z ok: MemFree=2089540 kB, log age 11s, cid=94f60a30a78e
+2026-09-08T07:29:00Z ok: MemFree=1988428 kB, log age 4s, cid=94f60a30a78e
+2026-09-08T07:30:00Z ok: MemFree=3824064 kB, log age 19s, cid=94f60a30a78e
