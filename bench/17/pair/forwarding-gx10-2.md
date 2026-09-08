@@ -7,6 +7,14 @@ is Ryan's, with `sudo`. The worker has applied nothing and changed nothing
 on the box — not an address, a firewall rule, a sysctl, a NetworkManager
 profile or a unit — either to write this file or to verify it.
 
+> **Read section 3b before applying anything.** Sections 3 and 3a describe a
+> ufw configuration that was superseded hours after it was written: Ryan
+> decided against running a packet filter on this box and replaced it with an
+> nftables ruleset that does NAT and MSS clamping only. They are kept intact
+> because a recipe applied and then reversed is more useful whole than tidied
+> away, and because section 3b's account of what replaced them is where the
+> night's incident starts. **No service on this box needs an allow rule.**
+
 **State as verified read-only at 2026-09-08T01:33Z, after Ryan's run:**
 
 ```
@@ -340,6 +348,116 @@ TTS container publishes on `10.0.0.46:8013` and reaches the LAN whether ufw
 allows it or not. The allow above is still written, because the day that
 container is run without `-p` or behind a different network mode, the rule
 is what keeps it working.
+
+---
+
+## 3b. Superseded, 2026-09-07/08: no firewall at all
+
+**Sections 3 and 3a were superseded the same night they were written.** Ryan
+decided against running a packet filter on this box, and applied the change
+himself. Recorded here rather than by deleting sections 3 and 3a, because a
+recipe that was applied and then reversed within hours is more useful intact
+than tidied away — and because the state it left behind is what the incident
+below came out of.
+
+### What is in place
+
+```
+/etc/ufw/ufw.conf:  ENABLED=no
+ufw unit:           is-enabled=disabled   is-active=active
+nftables unit:      is-enabled=enabled    is-active=active
+/proc/sys/net/ipv4/ip_forward = 1
+```
+
+Note the ufw unit still reads `is-active=active` with the firewall disabled.
+That is the same trap section 0 corrects: the unit's state and the
+firewall's state are independent, and `ufw.conf`'s `ENABLED=` is the
+authority. It is world-readable (mode 644), which is the sudo-free check.
+
+`nft list ruleset` needs root and was not attempted. `/etc/nftables.conf` is
+world-readable and is the authoritative source, so it was read instead:
+
+```
+#!/usr/sbin/nft -f
+table ip hexapod
+flush table ip hexapod
+table ip hexapod {
+  chain postrouting {
+    type nat hook postrouting priority srcnat; policy accept;
+    ip saddr 192.168.200.0/30 ip daddr != 192.168.200.0/30 masquerade
+    ip saddr 192.168.201.0/30 ip daddr != 192.168.201.0/30 masquerade
+  }
+  chain forward {
+    type filter hook forward priority mangle; policy accept;
+    ip saddr { 192.168.200.0/30, 192.168.201.0/30 } tcp flags syn tcp option maxseg size set rt mtu
+  }
+}
+```
+
+It carries the NAT and the MSS clamp of section 2 and nothing else: **no
+filter table, no input chain, forward policy accept.** The two masquerade
+rules and the clamp are the same logic section 2 proposed in iptables
+syntax, which is what `iptables-translate` had rendered them as.
+
+### What this changes about sections 3 and 3a
+
+- **Section 3's `ufw route` rules are gone** and are not needed. Forwarding
+  is unrestricted; the `forward` chain exists only to hold the MSS clamp and
+  its policy is `accept`.
+- **Section 3a's whole premise is void. No service on this box needs an
+  allow rule, now or in future.** That paragraph was the most load-bearing
+  thing in the file — a new engine or debug server that binds and is
+  silently unreachable — and it no longer applies. Anything that binds an
+  address here is reachable from anything that can route to it.
+- **What protects the three engines is now authentication, not the
+  network.** Task 22's keys are doing that work alone: `tier-b-vllm` and
+  `tts-qwen3-vc` require a bearer token, `stt-nemo-speech` takes its key as
+  an `Authorization` header. That is a real control and it is the one that
+  was always doing most of the work — the LAN is Ryan's house network and
+  the exposure was recorded in task 17 Part C.1 — but it is worth naming
+  plainly that the belt is gone and only the braces remain.
+- **Section 3a's `allow 22/tcp` warning is moot**, and so is the ordering
+  hazard that made it matter.
+
+### The one thing this cost, and it was not small
+
+The first version of `/etc/nftables.conf` began with **`flush ruleset`**.
+`nftables.service` started at **01:38:10Z**, nineteen hours after the Docker
+daemon, and that flush deleted the `nat` `DOCKER` chain Docker creates at
+daemon start and rebuilds at no other time. The TTS engine is
+containerised and publishes with `-p`, so from that moment it could not be
+started — while the already-running container went on serving, because
+published ports also traverse the userland `docker-proxy`, which a flush
+does not touch.
+
+Nothing showed it. No unit failed, no log line appeared, `/health` answered
+200. Ten minutes later the fabric cutover restarted TTS and it failed 45
+times; the robot had no voice for 29 minutes. Ryan restored it with
+`sudo systemctl restart docker` and scoped the flush to `table ip hexapod`,
+declaring the table first so the flush is idempotent — which is the version
+quoted above.
+
+**The standing rule that came out of it**, also in `deploy/gx10-2/README.md`:
+
+> nftables on `gx10-2` is never reloaded while Docker is up without running
+> `sudo systemctl restart docker` afterwards.
+
+The scoped flush removes the known trigger, not the class. The full account
+is the dated incident section in `docs/results/22-speech-box-keys.md`.
+
+### One consequence for section 5, which has since happened
+
+Section 5 proposed moving the speech engines onto the fabric and argued
+against it. **It was done on 2026-09-08T02:20Z anyway, on Ryan's word**, and
+the numbers vindicate the move itself: `cwnd` 2 → 10, `ssthresh` 2 → 67065,
+`retrans` `0/11` → none, ICMP RTT ~17 ms → 0.26 ms. The objection recorded
+there is not answered by those numbers and still stands — the engines name
+one address, the fabric is one cable a person can unplug by moving the
+robot, and the rollback is `HEXAPOD_BIND_ADDR=10.0.0.46` plus restarting all
+three units **by name**, since nothing restarts STT when TTS restarts.
+
+With no firewall, that rollback needs no rule on either address, which is
+the one way tonight's change made it simpler.
 
 ---
 
