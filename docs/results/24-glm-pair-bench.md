@@ -692,6 +692,83 @@ line, is in `bench/24/gx10-1/derived-launch-rank1.txt`. The list:
   checkpoint, not Ryan's, which is one more reason the checkpoint choice is
   recorded rather than assumed equivalent.
 
+### Part D: the launch wrapper (prepared)
+
+**Nothing has been launched.** Five scripts are in `bench/24/gx10-1/`, plus two
+fixed prompts under `bench/24/gx10-1/prompts/`. `bash -n` is clean on all five;
+`shellcheck` is not installed on this box and needs sudo, so it was not run.
+
+| script | what it does |
+|---|---|
+| `launch-rank1.sh` | Part D. Sources `bench/24/env.sh 1`, refuses to start unless every input is there, evaluates the launcher's ModelOpt guard by hand, saves any existing container's log before removing it, runs the exact `docker run`, then starts the log follower and the samplers. `--dry-run` does every check and prints the command, changing nothing. |
+| `watch-rank1.sh` | Read-only boot watcher. Tails `rank1-docker.log` and prints, with UTC time, the first occurrence of each boot phase, every distinct error-class line, and a `/health` poll every 20 s. Exits 0 on health 200, 4 if the container is gone, 5 on timeout (default 90 min). |
+| `teardown-rank1.sh` | Part F. `docker logs` to a timestamped file **first**, then `docker stop -t 300`, a second capture, `docker rm`, then kills the log follower and both samplers **by recorded PID**, and prints MemFree, swap, the GPU's compute apps and `docker ps -a` after. Not run. |
+| `smoke.sh` | Part E.1. The README's `2+2=?` request with `enable_thinking:false`, verbatim, against `http://192.168.200.2:8000`; polls `/health` first, prints the response, the usage block and the wall time. |
+| `decode-bench.sh` | Part E.2. Single-stream decode at temperature 0 on `prompts/code.txt` and `prompts/prose.txt`, three runs each, `max_tokens 400`, one discarded warm-up first (the DFlash2 JIT). Per run: tokens/s from the server's `usage` over wall time, and the **delta** across the run of `vllm:spec_decode_num_draft_tokens_total` and `vllm:spec_decode_num_accepted_tokens_total` from `/metrics`, whose ratio is the draft acceptance. Appends `decode-bench-results.csv`, keeps every raw response. |
+
+**What `launch-rank1.sh` refuses on** (exit 3, printing what is wrong):
+`config.json` or `chat_template_mm.jinja` missing from
+`/var/tmp/glm-5.3-flash-nvfp4`; the drafter dir missing; `~/patches/sparse_attn_indexer_kpool.py`
+missing; the image absent from `docker image inspect`; either RDMA device named
+in `NCCL_IB_HCA` not `(Up)` in `ibdev2netdev`, or either of their netdevs not at
+MTU 9000; `NCCL_IB_GID_INDEX` set; or the rank/addresses from `env.sh` not the
+rank-1 ones. The HCA list and the MTU check are derived from `NCCL_IB_HCA`
+rather than hardcoded, so `env.sh` stays the only place the fabric is named.
+
+**The ModelOpt guard** (`launch-glm53-vllm-tp2-dflash2.sh:38-46`) is evaluated
+with `uv run --no-project python` — never the host `python3`, which line 39
+calls — and cross-checked with `jq`; the two must agree or the script refuses.
+Both read `quant_method = compressed-tensors` from the landed
+`/var/tmp/glm-5.3-flash-nvfp4/config.json`, so the guard does **not** fire, as
+B.4 predicted from the Hub's copy. The wrapper deliberately does **not** honour
+`ALLOW_MODELOPT`: if a checkpoint ever reads `modelopt` it exits 5 quoting the
+launcher's own paragraph and stops, because the override is Ryan's call.
+
+**The command is the derived one, verified twice.** The rendered command is
+**token-identical** to the block in `derived-launch-rank1.txt`, and against the
+shipped launcher's `docker run` (lines 62-102) the only *structural* difference
+is the deleted `-e NCCL_IB_GID_INDEX=3` pair — every other difference is a
+variable expanded to its value. Every shipped vLLM flag is kept, in order: no
+`--rm`, `-d --restart no`, `--network host --ipc host --shm-size 32g`,
+`--headless`, `--node-rank 1`, `--master-addr 192.168.200.2 --master-port 29521`.
+What is printed is what is executed — both are rendered from the same argument
+array — and it is appended verbatim to `rank1-launch-command.txt` with the UTC
+time, the container id to `rank1-container-id.txt`.
+
+**The samplers, and what GB10's `nvidia-smi` will actually report.** Checked on
+this box, 2026-09-08: `memory.used`, `memory.total` and `clocks.mem` all return
+`[N/A]` (unified memory), so they are not asked for. `power.draw`,
+`power.draw.instant`, `utilization.gpu`, `utilization.memory`,
+`temperature.gpu` and `clocks.sm` all report, and `-l 1` prints the header once.
+Because GPU memory *is* host memory here, a second 1 Hz loop records MemFree,
+MemAvailable and SwapFree from `/proc/meminfo` to `rank1-mem.csv`. Three PIDs
+are written — `rank1-logs.pid`, `rank1-gpu.pid`, `rank1-mem.pid` — and teardown
+kills those and only those.
+
+**The dry run was executed for real.** `docker ps -a` was identical before and
+after (the three exited `ros` containers, nothing else), `ls` of
+`bench/24/gx10-1/` was unchanged, and `/var/tmp/glm53-vllm-cache` still does not
+exist — the `mkdir -p` is skipped in dry-run so it changes nothing. It reported
+all pre-flight checks passed and `quant_method='compressed-tensors'`.
+
+**Three things in `derived-launch-rank1.txt` that are wrong or short**, recorded
+because the derivation is otherwise exact:
+
+1. Its header says "Ryan's `ALLOW_MODELOPT` decision is still open". It is not
+   open: the landed `config.json` reads `compressed-tensors`, the guard does not
+   fire, and nothing goes to Ryan. That line was written before the checkpoint
+   finished landing and is stale.
+2. It does not mention the launcher's `docker rm -f` at line 60, which removes a
+   pre-existing container **before** anything reads its log. That is exactly the
+   brief's tonight's-lesson failure, so the wrapper saves
+   `rank1-docker.<UTC>.prev.log` first and only then removes.
+3. It hardcodes the `-e` values rather than taking them from `env.sh`. If the
+   second attempt raises `NCCL_DEBUG` to `INFO`, the derivation would silently
+   drift from the environment; the wrapper builds every `-e` from the sourced
+   `env.sh`, so there is one source of truth. (Also minor: it records the
+   container id with a second `docker inspect`; `docker run -d` already prints
+   it.)
+
 ---
 
 ## gx10-2 (node 0)

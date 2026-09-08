@@ -1,0 +1,10 @@
+You are working on a Python service that ingests telemetry from a six-legged
+walking robot. Each leg reports a timestamp in nanoseconds, three joint angles
+in radians, a foot-contact boolean, and a motor temperature in Celsius. Samples
+arrive out of order, at about two hundred hertz per leg, and roughly one in five
+hundred is a duplicate that must be dropped. Write one Python class,
+TelemetryWindow, that buffers the last two seconds of samples per leg, drops
+duplicates by timestamp, returns the mean joint angle per leg over that window,
+and returns any leg whose motor temperature exceeded eighty degrees in the
+window. Standard library only. Include type hints and a short docstring on every
+method, then explain your choice of data structure in two sentences.
