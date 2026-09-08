@@ -36,3 +36,15 @@ $ docker info --format '{{.ServerVersion}} root={{.DockerRootDir}}'
 
 # The Pi's app keeps trying ws://192.168.88.1:18792 and :18800; that is expected and left alone.
 # Nothing else disarmed: the nightly cron window (08:45Z) belongs to the brain and will find no brain; recorded, not fixed.
+
+# After the hard reset (boot 05:44:50Z) the five enabled user units auto-started under linger: tier-a and tier-b running, tts in start-pre, stt and brain queued. Ryan's word stands (services down for the day), so they were stopped again by the orchestrator from 2026-09-08T05:50:00Z; the units remain ENABLED (disabling is not in the brief) and will start on any further boot.
+enabled enabled enabled enabled enabled
+
+# 2026-09-08T05:57:09Z Ryan's word via the planning session: "down for now, we're going to focus on GLM". All five units disabled --now so a reboot keeps them off:
+#   brain              inactive disabled
+#   tier-a-vllm        inactive disabled
+#   tier-b-vllm        inactive disabled
+#   tts-qwen3-vc       inactive disabled
+#   stt-nemo-speech    inactive disabled
+#   GPU: /usr/libexec/gnome-remote-desktop-daemon, 433 MiB
+#   MemFree: 117545316 kB MemAvailable: 120593816 kB

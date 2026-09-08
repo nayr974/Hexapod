@@ -5,9 +5,20 @@ Two workers write this file, each under its own box heading. Raw output under
 
 ## Restore list (gx10-1)
 
-The robot's services on this box are **down for the day** on Ryan's word
-("shut down the robot services for today", 2026-09-08) and are **not started
-until Ryan says**. When he does, in this order, each waiting for the one before:
+The robot's services on this box are **down** on Ryan's word ("shut down the
+robot services for today", then "down for now, we're going to focus on GLM",
+2026-09-08) and are **not started until Ryan says**. Since 05:57Z all five
+user units are `disabled --now` (after the 05:44Z hard reset had auto-started
+them under linger; stopped again at 05:50Z, then disabled). The re-enable, when
+he says, is one line on this box, then the start order below:
+
+```
+systemctl --user enable brain.service tier-a-vllm.service tier-b-vllm.service tts-qwen3-vc.service stt-nemo-speech.service
+```
+
+(tier-b, tts and stt are enabled but stay stopped on the remote arm; the
+brain's `brain.env` names gx10-2's engines at 192.168.200.2.) Then, each
+waiting for the one before:
 
 1. `systemctl --user start tier-a-vllm.service` — wait for
    `http://127.0.0.1:8000/health` 200 (prefix warm follows on its own).
@@ -832,6 +843,348 @@ because the derivation is otherwise exact:
    `env.sh`, so there is one source of truth. (Also minor: it records the
    container id with a second `docker inspect`; `docker run -d` already prints
    it.)
+
+### Part D: attempt 1 (2026-09-08 05:02-05:45Z) — livelock in the JIT/autotune phase after the marlin repack
+
+Rank 1 launched on this box at **05:02:19Z**; rank 0 joined from gx10-2 at
+05:07:38Z; the container wrote its last line at **05:16:39Z** and never wrote
+another; both boxes livelocked (kernel answering pings, SSH dead at the banner
+exchange) and Ryan hard-powered gx10-2 and then this box. Nothing was served.
+
+Raw, all in `bench/24/gx10-1/`: `rank1-launch-command.txt` (the command
+verbatim), `rank1-container-id.txt`, `rank1-docker.log` = 
+`rank1-docker.exit255.log` (63 lines, byte-identical — `06-container-inspect.txt`
+[5]), `rank1-mem.csv`, `rank1-gpu.csv`, `03-rdma-counters.txt`,
+`04-prev-boot-kernel.txt`, `05-prev-boot-journal.txt`, `06-container-inspect.txt`,
+`07-sampler-table.md`, `08-rdma-traffic.md`. The container `vllm_glm53`
+`7b509d097c90` is left exited exactly as the reboot left it; nothing was run,
+removed or restarted in it.
+
+#### The timeline
+
+MemFree/MemAvailable are read out of `rank1-mem.csv` at the same second as the
+event. `[K]` = kernel journal (`04-prev-boot-kernel.txt`), `[J]` = user journal
+(`05-prev-boot-journal.txt`), otherwise `rank1-docker.log`.
+
+| UTC | +elapsed | what | MemFree | MemAvail |
+|---|---|---|---|---|
+| 05:02:19 | 0:00 | `docker run` returns, container `7b509d097c90` up | 112.10 GiB | 112.08 GiB |
+| 05:02:39 | 0:20 | arch resolved `Glm5NextForConditionalGeneration`, max model len 262144 | 109.72 | 111.13 |
+| 05:02:55 | 0:36 | worker pid 332: `world_size=2 rank=1`, waiting on `192.168.200.2:29521` | 108.61 | 110.05 |
+| 05:07:08 | 4:49 | **[J] Ryan: `sudo sysctl vm.swappiness=0`** | 108.89 | 110.31 |
+| 05:07:38 | 5:19 | rank 0 joins; SymmMem/MNNVL unavailable (expected on 12.1) | 107.18 | 108.61 |
+| 05:07:40 | 5:21 | `Loading model from scratch...`, MARLIN NvFp4 MoE backend chosen | 103.15 | 104.60 |
+| 05:07:41-44 | 5:22-5:25 | **89.4 GiB disappears in four seconds** — the model's device reservation, before a shard is read | 103.15 → **13.74** | 104.60 → **14.82** |
+| 05:07:44 | 5:25 | `Checkpoint size: 184.26 GiB. Available RAM: 14.82 GiB` — vLLM's own number, equal to host MemAvailable to two decimals | 13.74 | 14.82 |
+| 05:08:00 | 5:41 | [`03-rdma-counters.txt`] both HCAs ~0 (348/332 units and 0/0) | 2.61 | 8.27 |
+| 05:10:47 | 8:28 | **`Loading weights took 183.50 seconds`**; marlin FP4 weight-only repack | 6.65 | 15.23 |
+| 05:10:57 | 8:38 | RDMA snapshot: still 348/332 and 0/0 | 11.59 | 12.91 |
+| 05:11:17 | 8:58 | drafter loaded (3.15 s); **`Model loading took 90.77 GiB and 218.0 s`** | 7.67 | 10.65 |
+| 05:13:53 | 11:34 | torch threads 20 → 1 | 10.13 | 13.13 |
+| 05:13:54 | 11:35 | **encoder cache budget 32,242 tokens, profiled with 1 video item of max feature size** | 9.75 | 12.78 |
+| 05:13:56 | 11:37 | **[K] first `NVRM: ... Out of memory [NV_ERR_NO_MEMORY] ... _memdescAllocInternal @ mem_desc.c:1359`** (15 in that second) | **4.62** | 7.81 |
+| 05:14:19 | 12:00 | GPU peak: **54.37 W**, 96 % util, 2496 MHz, 62 °C — the only real compute of the whole run (96 % util held 05:14:09-05:14:23, 17 samples) | 4.69 | 5.49 |
+| 05:14:23-29 | 12:04-12:10 | TileLang compiles `mhc_pre_big_fuse_with_norm_tilelang` (5 s) and `mhc_post_tilelang` (1 s) | 4.45 | 5.62 |
+| 05:14:35 | 12:16 | **MemAvailable first below 5 GiB** | 5.38 | 4.84 |
+| 05:16:10 | 13:51 | **MemAvailable first below 2 GiB** | 2.39 | 1.95 |
+| 05:16:27 | 14:08 | **`Initial free memory 106.56 GiB, reserved 6.0 GiB memory for KV Cache ... skipped memory profiling`** | **3.90** | **3.54** |
+| 05:16:28 | 14:09 | [K] **last** NVRM `NV_ERR_NO_MEMORY` (157 in total, all between 05:13:56 and here) | 2.77 | 2.45 |
+| 05:16:31 | 14:12 | spec-decode rejection sampler warm-up (vocab 154880, num_spec 7) | 2.48 | 2.00 |
+| 05:16:34 | 14:15 | `ll_bf16` router GEMM warm-up, shapes ((4096, 288),) | 2.67 | 2.13 |
+| 05:16:39 | 14:20 | **`flashinfer.jit: [Autotuner]: Autotuning process starts ...` — the last line the container ever wrote** | **2.64** | **2.09** |
+| 05:16:41 | 14:22 | RDMA snapshot (2.71e9 / 2.73e9 units); **MemAvailable first below 1 GiB** | 1.54 | **0.98** |
+| 05:16:49 | 14:30 | last dense second of the mem sampler | 1.12 | 0.60 |
+| 05:17:16 | 14:57 | **[J] last user-space journal line of the boot** — a cron PAM session that never closes | — | — |
+| 05:17:26 | 15:07 | **minimum MemAvailable of the run: 41,200 kB = 0.04 GiB** | **0.66** | **0.04** |
+| 05:18:06 | 15:47 | [J] journald begins `Under memory pressure, flushing caches`, every 10-17 s, 84 times, unbroken to the end | — | — |
+| 05:32:38 | 30:19 | mem sampler gets one line after a **15 m 12 s** gap | 0.68 | 0.06 |
+| 05:36:50 | 34:31 | mem sampler's last line ever | 0.68 | 0.06 |
+| 05:41:09-51 | 38:50-39:32 | [K] four `mlx5_core ... Link down` — gx10-2 being hard-powered, seen from this side | — | — |
+| 05:42:35 | 40:16 | last GPU sample (12.69 W, 0 % util — idle for the previous 26 min) | — | — |
+| 05:43:32 | 41:13 | [J] last journal line of the boot; Ryan hard-powers this box | — | — |
+| 05:44:57 | — | boot 0 starts | — | — |
+| 05:45:01 | — | dockerd marks `vllm_glm53` exited 255, `OOMKilled=false` | — | — |
+
+The compact sampler view (full 30 s table, gap analysis and GPU power in
+`bench/24/gx10-1/07-sampler-table.md`):
+
+| UTC | MemFree GiB | MemAvail GiB | swap used | GPU W | GPU util % | phase |
+|---|---|---|---|---|---|---|
+| 05:02:19 | 112.10 | 112.08 | 0 | 12.3 | 2 | launch |
+| 05:07:19 | 108.40 | 109.82 | 0 | 11.9 | 2 | rank 0 joins, load begins |
+| 05:07:49 | **5.86** | **12.39** | 0 | 13.2 | 2 | model reservation done |
+| 05:08:49 | 3.52 | 12.12 | 0 | 13.3 | 1 | reading shards |
+| 05:10:19 | 10.48 | 15.44 | 0 | 12.2 | 0 | weights loaded, marlin repack |
+| 05:11:19 | 9.29 | 12.28 | 0 | 12.4 | 0 | drafter in, 90.77 GiB resident |
+| 05:13:49 | 10.15 | 13.15 | 0 | 11.3 | 0 | encoder profile starts, first NVRM OOM |
+| 05:14:19 | 4.69 | 5.49 | 0 | **54.4** | **96** | TileLang JIT |
+| 05:15:19 | 3.24 | 2.67 | 0 | 12.2 | 0 | |
+| 05:16:19 | 3.58 | 3.22 | 0 | 12.1 | 0 | KV reservation, warm-ups, **autotuner starts** |
+| 05:16:49 | 1.12 | 0.60 | 0 | 12.8 | 3 | |
+| 05:17:19 | 0.66 | 0.04 | 0 | 12.5 | 0 | **the floor** |
+| 05:32:38 | 0.68 | 0.06 | 0 | 12.7 | 0 | after a 15 m 12 s sampler gap |
+| 05:36:50 | 0.68 | 0.06 | 0 | 12.9 | 0 | last mem sample |
+| 05:42:35 | — | — | — | 12.7 | 0 | last GPU sample |
+
+**The samplers are themselves the instrument.** Both loops sleep 1 s and neither
+was killed; they stopped because the box stopped scheduling them. The mem loop
+produced 869 of 2072 seconds (41.9 %) and the GPU loop 919 of 2417 (38.0 %).
+Largest gaps: **mem 15 m 12 s (05:17:26Z → 05:32:38Z)**, then 4 m 12 s; **GPU
+1 m 22 s (05:26:09Z → 05:27:32Z)**, with 48 gaps over 2 s. Before 05:16:49Z the
+mem loop had missed exactly five single seconds in fourteen minutes. That is the
+livelock, measured from inside it: a `cat /proc/meminfo` could not be scheduled
+for a quarter of an hour, while the GPU sat at 12.7 W and 0 % — the box was not
+computing, it was in reclaim.
+
+#### The kernel's verdict: not the OOM killer, the NVIDIA driver
+
+`04-prev-boot-kernel.txt`. Over the **entire** previous boot (two days,
+2182 kernel lines) there is **no** `Out of memory: Killed process`, **no** hung
+task, **no** `blocked for more than`, **no** page allocation failure, **no** RCU
+stall, **no** Xid, and no `systemd-oomd` (not installed — `05-prev-boot-journal.txt`
+[6]). Nothing was ever killed. The only kernel complaint in the whole boot is:
+
+```
+NVRM: nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051)
+      returned from _memdescAllocInternal(pMemDesc) @ mem_desc.c:1359
+```
+
+**157 times, all between 05:13:56Z and 05:16:28Z** — 15 in 05:13, 60 in 05:14,
+82 in 05:16. That is character-for-character the signature
+`docs/GB10-KV-MEMORY-LADDER.md:29-30` names as the GB10 unified-memory failure.
+The first one is 2 s after the encoder cache profile begins; the last one is 1 s
+after the KV reservation line. After 05:16:28Z the driver stops complaining and
+the box stops responding, which is consistent with the allocation no longer
+failing fast but blocking in direct reclaim.
+
+The container's own record is silence: 63 lines, nothing after 05:16:39Z, no
+traceback, no signal, no NCCL abort, and the log captured live at 05:16Z is
+byte-identical (sha256 `7c40118f8f3957a1...`, `06-container-inspect.txt` [5]) to the one
+captured from the exited container at 05:49Z. `docker inspect` says
+`OOMKilled: false`, `Error: ""`, `ExitCode: 255`, `FinishedAt`
+**05:45:01.213881584Z** — four seconds *after* the kernel of boot 0 came up at
+05:44:57Z. So exit 255 is dockerd restarting after the hard power-off and
+reaping a container whose shim was gone with the power; it is not a signal, not
+the OOM killer, and not the process exiting. `--restart no` held: `RestartCount`
+0. And there was no cgroup limit to hit: `Memory 0, MemorySwap 0,
+MemoryReservation 0, MemorySwappiness null, OomKillDisable null, PidsLimit 0`
+(`06-container-inspect.txt` [2]) — the container was entitled to the whole box,
+with `--ulimit memlock=-1:-1` and `CAP_IPC_LOCK` making what it pinned
+unevictable.
+
+#### Swap: correctly configured, and it did nothing
+
+**Correction to `02-part-c2-ritual.txt`.** That file was captured at 05:02:18Z
+and reports `/proc/sys/vm/swappiness` = 60 with no `sysctl` in the sudo journal.
+Both were true at that instant. The journal of the previous boot shows Ryan ran
+
+```
+2026-09-08T05:07:08+00:00 gx10-1 sudo[4072922]: ryan : ... COMMAND=/usr/sbin/sysctl vm.swappiness=0
+```
+
+— 4 min 50 s after the snapshot, but **6 min 48 s before the first NVRM failure
+and 9 min 19 s before the memory ran out**. So `vm.swappiness=0` *was* in force
+for the whole of the phase that failed. Full evidence in
+`05-prev-boot-journal.txt` [5].
+
+The state at failure was therefore exactly what the recipe asks for:
+`README.md:316-318` — "**Swap on with `vm.swappiness=0`** — not off. Fully
+disabled, the worker dies during MoE marlin repack with no valve; at default
+swappiness the kernel pages vLLM out mid-load and triggers a UVM driver livelock
+that freezes the shard loader" — and `README.md:217-218`, "on these 121 GiB
+unified-memory nodes, `vm.swappiness=0` is mandatory and **does not survive a
+reboot**". Ryan's `swapoff -a` at 04:59:43Z followed by `swapon -a` at 04:59:45Z
+left swap **on** (16.00 GiB, `/swap.img`, prio −2), and the `sysctl` at 05:07:08Z
+set swappiness to 0. Both halves of the recipe's rule were met. (The task brief's
+Part C.2 asks for `swapoff -a`; the recipe's README asks for swap *on* at
+swappiness 0. Ryan followed the README. Worth fixing in the brief.)
+
+And it made no difference: `SwapFree` in `rank1-mem.csv` reads **16,777,212 kB at
+05:02:19Z and 16,777,212 kB at the last sample at 05:36:50Z** — not one page was
+ever swapped. Say it plainly: **with MemAvailable down to 41 MB and 16 GiB of
+swap sitting completely untouched, swap did not act as the valve the recipe
+expects.** The docs support one reason and only one: `swappiness=0` instructs the
+kernel not to reclaim anonymous pages until the file LRU is exhausted, which is
+the whole point of the setting here (it is what stops the UVM livelock the README
+describes during shard load), so the valve is closed by design. A second reason
+is visible in `06-container-inspect.txt` but is not stated in the recipe, so it
+is offered as hypothesis only: the container ran with `--ulimit memlock=-1:-1`
+and `CAP_IPC_LOCK`, and the 90.77 GiB the driver holds is device memory mapped
+through `_memdescAllocInternal`, which the ladder doc describes as needing
+"*truly free* pages (MemFree), not 'available' ones"
+(`GB10-KV-MEMORY-LADDER.md:25-28`) — memory of that kind is not swap-eligible, so
+even swappiness 60 would have had little of the right sort to page out. We did
+not measure `Unevictable`/`Mlocked`, and a second attempt should add them to the
+sampler.
+
+#### The memory arithmetic
+
+`MemTotal` on this box is 127,535,208 kB = **121.63 GiB**; swap 16.00 GiB.
+
+| | GiB | source |
+|---|---|---|
+| MemTotal | 121.63 | `/proc/meminfo` |
+| free at launch (05:02:19Z) | 112.10 free / 112.08 avail | `rank1-mem.csv` |
+| ⇒ base OS + `gnome-remote-desktop` (433-449 MiB on the GPU) | ~9.5 | difference |
+| model reservation, taken in 4 s at 05:07:41-44 | **89.4** | `rank1-mem.csv` |
+| `Model loading took 90.77 GiB` | 90.77 | `rank1-docker.log` 05:11:17 |
+| left after the model, per vLLM itself | **14.82** | `Available RAM: 14.82 GiB`, 05:07:44 — and MemAvailable at that same second is 14.82 |
+| encoder cache profile (32,242-token budget, 1 video item) | ~5.1 in 2 s | MemFree 9.75 → 4.62 at 05:13:54-56 |
+| headroom when the KV line printed (05:16:27Z) | **3.90 free / 3.54 avail** | `rank1-mem.csv` |
+| KV asked for at that moment | **6.00** | `--kv-cache-memory 6442450944` |
+| headroom at the last log line (05:16:39Z) | **2.64 free / 2.09 avail** | `rank1-mem.csv` |
+| headroom 10 s later | 1.12 free / 0.60 avail | 05:16:49Z |
+| floor | **0.66 free / 0.04 avail** | 05:17:26Z |
+
+The centre of it is one line. At **05:16:27Z the worker announced "Initial free
+memory 106.56 GiB"**. At that same second the host had **3.90 GiB free and
+3.54 GiB available** — the worker was wrong by a factor of 27, and it then
+"reserved 6.0 GiB memory for KV Cache ... and skipped memory profiling" out of a
+pool that did not contain 6 GiB. This is not a surprise: it is the exact trap the
+recipe documents at `docs/GB10-KV-MEMORY-LADDER.md:32-36` —
+
+> A compounding trap: since vLLM PR #35356, integrated-GPU "free memory" is
+> `psutil.virtual_memory().available` — which **includes reclaimable page cache**.
+> So vLLM reports ~109 GiB free and suggests KV sizes the driver then can't
+> deliver.
+
+Their number was ~109 GiB; ours was 106.56 GiB. About 3.2 GiB of the 6 GiB ask
+went in (MemFree 3.90 → 0.66 over the next 59 s); the other ~2.8 GiB never
+existed, and the box spent the next 26 minutes in reclaim looking for it. What
+was left for the flashinfer autotuner and the DFlash2 JIT that were supposed to
+run next was **2.09 GiB of MemAvailable, falling**.
+
+#### The fabric was fine
+
+`08-rdma-traffic.md`. `port_rcv_data`/`port_xmit_data` are in **4-byte words**
+per the IBTA `PortCounters` definition, and this box's own first snapshot proves
+it: 348 units / 16 packets is 87.0 bytes per packet at ×4 and an impossible
+21.75 bytes per packet if the unit were bytes. Between 05:10:57Z and 05:16:41Z
+(344 s):
+
+| HCA | rcv | xmit |
+|---|---|---|
+| `rocep1s0f0` (192.168.200.1) | 2,709,733,176 units = **10.09 GiB** (10.84 GB) | 2,709,137,279 units = **10.09 GiB** (10.84 GB) |
+| `roceP2p1s0f0` (192.168.201.1) | 2,733,135,620 units = **10.18 GiB** (10.93 GB) | 2,708,575,434 units = **10.09 GiB** (10.83 GB) |
+| both | 20.28 GiB (21.77 GB) | 20.18 GiB (21.67 GB) |
+
+**Both HCAs carried traffic, and carried it evenly** — 0.86 % apart on receive,
+0.02 % apart on transmit. Two rails within 1 % of each other is NCCL striping one
+connection across a merged virtual device, so `NCCL_IB_MERGE_NICS=1` took effect
+and the dual-HCA fabric with `NCCL_IB_GID_INDEX` left unset worked. About
+126 MB/s aggregate across both rails and both directions — collectives, not bulk,
+and nowhere near the link.
+
+`NET/IB : Skipping makeVDevice, NCCL_IB_MERGE_NICS=0` does **not** appear in the
+log. Be careful with that: the string is real (it is in the shipped
+`libnccl.so.2`), but it is an INFO-level message and we launched at
+`NCCL_DEBUG=WARN` — the log contains *no* NCCL output at all, not one `NET/IB`,
+`Ring` or `Channel` line. Its absence is consistent with merging and proves
+nothing; the counter symmetry is the proof. If attempt 2 wants the line as well
+it costs `NCCL_DEBUG=INFO` + `NCCL_DEBUG_SUBSYS=INIT,NET` for the first boot.
+
+#### What was supposed to happen next
+
+`flashinfer.jit: [Autotuner]: Autotuning process starts ...` at 05:16:39Z is the
+last line. The recipe says two more things were due.
+
+`docs/DFLASH2-SPECULATIVE-DECODING.md:127-129`:
+
+> - First inference JIT-compiles `_prepare_dflash_inputs_kernel` and
+>   `mhc_pre_big_fuse_with_norm_tilelang`; a cold C1 measurement reads ~10 tok/s
+>   low. Measure warm.
+
+(`mhc_pre_big_fuse_with_norm_tilelang` we did get, at 05:14:23-28, five seconds;
+`_prepare_dflash_inputs_kernel` we never reached.) And
+`docs/DFLASH2-SPECULATIVE-DECODING.md:114-121` lists the healthy runtime
+signatures — `Using Eagle3 auxiliary layers from config: (6, 15, 25, 34, 43)`
+(we got that at 05:11:14) and `Warming up spec-decode rejection sampler kernels
+(vocab=154880, num_spec=7, ...)` (05:16:31). Both present. The boot was on the
+documented path right up to the KV reservation.
+
+`docs/DEPLOY-REPORT.md:100-108` is what the next few lines should have been:
+
+> ```text
+> Loading weights took 610.43 seconds
+> Available KV cache memory: 7.19 GiB
+> GPU KV cache size: 603,144 tokens
+> Maximum concurrency for 262,144 tokens per request: 2.30x
+> init engine (profile, create kv cache, warmup model) took 147.74 s
+> Application startup complete.
+> ```
+>
+> End-to-end boot: ~14 minutes (10 min weights over NVMe/NFS + ~2.5 min warmup JIT).
+
+We were 14 min 20 s in with the weights loaded in 183.50 s (their 610.43 s over
+NFS; ours off local NVMe), so we were ahead of their schedule and about
+2.5 minutes from `Application startup complete`. Nothing about the fabric, the
+GID choice, the checkpoint, the SM121 patch or the drafter had gone wrong.
+
+#### The hard reset and the aftermath
+
+Both boxes livelocked — kernel answering ICMP, `sshd` never getting far enough to
+finish a banner exchange. Ryan hard-powered gx10-2 first (visible from here as
+the four `mlx5_core ... Link down` lines at 05:41:09-05:41:51Z, 25 minutes after
+this box had already stopped scheduling userspace: an effect, not a cause), then
+this box. The previous boot's journal ends at 05:43:32Z on its 84th
+`Under memory pressure, flushing caches`; boot 0 begins 05:44:57Z.
+
+After the reboot the five enabled robot user units auto-started under linger
+(tier-a and tier-b running, tts in start-pre, stt and brain queued). Ryan's word
+"shut down the robot services for today" still stood, so the orchestrator stopped
+all five again from **05:50:00Z**; on his further word at 05:57:09Z ("down for
+now, we're going to focus on GLM") they were `disable --now`d so a reboot keeps
+them off. Recorded in `bench/24/gx10-1/01-part-a-stop.txt`. MemFree after:
+117,545,316 kB, MemAvailable 120,593,816 kB, GPU holding only
+`gnome-remote-desktop` at 433 MiB. **Nothing of the bench came back up**, and the
+exited container is untouched.
+
+#### The one change for attempt 2
+
+**Lower `--kv-cache-memory` from `6442450944` (6.00 GiB) to `3221225472`
+(3.00 GiB), and change nothing else.** The recipe contradicts itself on this
+number and we inherited the wrong side of it: the shipped launcher hardcodes
+6 GiB at `launch-glm53-vllm-tp2-dflash2.sh:95`, while its own DFlash2 document
+says "Shipping pin is **3221225472** (310,292-token pool) for headroom under
+load" (`docs/DFLASH2-SPECULATIVE-DECODING.md:133`) and the only zero-failure
+benchmark in the repo, the C1-C6 sweep, was run at `--kv-cache-memory
+3221225472` (`docs/BENCH-C1-C6-DFLASH2.md:4`, `:39-44`: "on GB10 the binding
+constraint is free-memory headroom, not the pool"). The ladder puts 6 GiB
+squarely inside the fatal band — 4.14 GiB "**WORKS — every time (3/3)**",
+5.5 GiB "allocated on head, worker died (NVRM OOM)", 6.5 GiB "died — NVRM OOM on
+head" (`docs/GB10-KV-MEMORY-LADDER.md:10-13`) — and its mechanism is exactly what
+we measured: the driver "**fails fast instead of reclaiming clean page cache** —
+it needs the request covered by *truly free* pages (MemFree)", with their own
+live sampling showing "MemFree oscillating at **0.7-4.4 GiB** through shard load"
+(`:25-28`), against our 3.90 GiB free when the 6 GiB ask went in. **Expected
+effect: 3.0 GiB.** The request at the failure point becomes 3.00 GiB against the
+3.90 GiB of MemFree we actually measured at 05:16:27Z — it fits, where 6.00 GiB
+had a 2.1 GiB deficit — and it leaves the flashinfer autotuner and the DFlash2
+first-inference JIT roughly 0.9 GiB of free pages plus whatever reclaim yields,
+instead of the 2.09 GiB-and-falling they were handed before the box wedged.
+**What would prove it:** the worker prints `reserved 3.0 GiB memory for KV Cache`
+(its "Initial free memory ~106 GiB" will still be wrong, and should still be
+ignored); `journalctl -b -k | grep NV_ERR_NO_MEMORY` shows no new failures after
+the encoder-profile burst; `rank1-mem.csv` keeps MemFree above ~0.5 GiB with no
+sampler gap over 2 s; and the log gets past the autotuner to
+`init engine (profile, create kv cache, warmup model) took ...` and
+`Application startup complete` within the ~2.5 min `docs/DEPLOY-REPORT.md:104-108`
+budgets. Deliberately **not** changed: the GID and fabric settings, which the RDMA
+counters prove worked; swappiness, which was already 0 at the failure and whose
+valve is closed on purpose; and `--max-model-len`, `--gpu-memory-utilization` and
+`--max-num-batched-tokens`, which `docs/OPEN-PROBLEMS.md:128-131` shows are dead
+letters while `--kv-cache-memory` is pinned ("`--gpu-memory-utilization` is
+ignored entirely"). The 433 MiB desktop session is a tenth of the shortfall and
+not worth the change budget. If 3 GiB still wedges at the autotuner, the next
+single change is to unpin `--kv-cache-memory` entirely and let the profiler size
+it (`README.md:182`) — but that is a bigger step, it re-arms the inflated
+psutil reading, and it is not this attempt's change.
+
+**Attempt 2 is a later session with Ryan present.** Nothing above has been
+applied; `bench/24/gx10-1/launch-rank1.sh` still renders the 6 GiB command, and
+the change must be made in `bench/24/env.sh`/the wrapper on **both** boxes
+together, since a KV pin mismatch between ranks is its own failure mode
+(`README.md:209-211`: the pool is built from the minimum across ranks).
 
 ---
 

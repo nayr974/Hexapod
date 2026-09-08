@@ -1,0 +1,168 @@
+# gx10-1: kernel journal of the previous boot (the attempt-1 boot)
+# boot -1 = 1527639d59644b8187c250591e08d9f2, 2026-09-06T05:51:46Z .. 2026-09-08T05:43:32Z
+# (05:43:32Z is the last line the journal ever wrote; Ryan hard-powered the box
+#  a few seconds later. Boot 0 = 026a0bf58d7a4d0c86b751bc128cb320 starts 05:44:57Z.)
+# Read-only. No sudo, no systemctl, nothing killed.
+# Written 2026-09-08T05:52:57Z by the gx10-1 worker.
+
+$ journalctl --list-boots --no-pager | tail -2
+   -1 1527639d59644b8187c250591e08d9f2 Sun 2026-09-06 05:51:46 UTC Tue 2026-09-08 05:43:32 UTC
+    0 026a0bf58d7a4d0c86b751bc128cb320 Tue 2026-09-08 05:44:57 UTC Tue 2026-09-08 05:52:56 UTC
+
+$ journalctl -b -1 -k --no-pager -o short-iso | wc -l
+  2182
+
+================================================================================
+VERDICT: no Linux OOM killer, no hung task, no page-allocation failure, no RCU
+stall, no Xid. The only kernel complaint in the whole boot is the NVIDIA driver
+failing its own allocations 157 times between 05:13:56Z and 05:16:28Z, followed
+by 25 minutes of journald reclaim thrash. See [2] and [3].
+================================================================================
+
+================================================================================
+[1] The last ten minutes before the power-off
+$ journalctl -b -1 -k --no-pager -o short-iso --since '2026-09-08 05:33'
+================================================================================
+2026-09-08T05:33:10+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:33:20+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:33:32+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:33:49+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:34:04+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:34:18+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:34:28+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:34:40+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:34:51+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:35:02+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:35:13+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:35:22+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:35:32+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:35:44+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:35:53+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:36:03+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:36:13+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:36:23+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:36:35+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:36:44+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:36:55+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:37:05+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:37:14+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:37:23+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:37:32+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:37:41+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:37:52+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:38:07+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:38:18+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:38:32+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:38:43+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:38:56+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:39:08+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:39:21+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:39:32+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:39:44+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:39:58+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:40:11+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:40:20+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:40:35+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:40:45+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:40:58+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:41:09+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0 enP2p1s0f0np0: Link down
+2026-09-08T05:41:24+00:00 gx10-1 kernel: mlx5_core 0000:01:00.0 enp1s0f0np0: Link down
+2026-09-08T05:41:38+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0 roceP2p1s0f0: Port: 1 Link DOWN
+2026-09-08T05:41:51+00:00 gx10-1 kernel: mlx5_core 0000:01:00.0 rocep1s0f0: Port: 1 Link DOWN
+2026-09-08T05:42:08+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:42:22+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:42:37+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:42:52+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:43:02+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:43:19+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+2026-09-08T05:43:32+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+
+  Nothing but journald reclaim, plus the four mlx5 link-downs at 05:41:09-05:41:51
+  -- those are gx10-2 going away under Ryan hard-powering it, seen from this side.
+  This box kept logging for another 1 min 41 s after the last link-down, then stopped.
+
+================================================================================
+[2] The whole launch window, filtered for the failure classes
+$ journalctl -b -1 -k --no-pager -o short-iso --since '2026-09-08 05:00' --until '2026-09-08 05:44' \
+    | grep -iE 'oom|out of memory|killed process|hung task|blocked for more than|swap|uvm|nvidia|nvgpu|mlx5|memory pressure|page allocation failure|rcu'
+================================================================================
+
+  -- match count per class, 05:00Z-05:44Z --
+  oom                          0
+  out of memory                157
+  killed process               0
+  hung task                    0
+  blocked for more than        0
+  swap                         0
+  UVM                          0
+  nvidia                       0
+  nvgpu                        0
+  mlx5                         4
+  memory pressure              84
+  page allocation failure      0
+  rcu                          0
+
+  The 157 "out of memory" are all one message, from the NVIDIA driver, not the
+  kernel OOM killer (which prints "Out of memory: Killed process" and never did):
+
+      157 NVRM: nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from _memdescAllocInternal(pMemDesc) @ mem_desc.c:1359
+
+  first  2026-09-08T05:13:56+00:00
+  last   2026-09-08T05:16:28+00:00
+
+  -- per minute --
+       15 2026-09-08T05:13
+       60 2026-09-08T05:14
+       82 2026-09-08T05:16
+
+  -- every second in which one or more fired, with the container log line that
+     phase corresponds to --
+       12 2026-09-08T05:13:56
+        3 2026-09-08T05:13:59
+       10 2026-09-08T05:14:11
+        8 2026-09-08T05:14:13
+        2 2026-09-08T05:14:21
+       15 2026-09-08T05:14:36
+       24 2026-09-08T05:14:38
+        1 2026-09-08T05:14:39
+        2 2026-09-08T05:16:25
+       45 2026-09-08T05:16:27
+       35 2026-09-08T05:16:28
+
+  Alignment with rank1-docker.log:
+    05:13:54  encoder cache profile begins (budget 32242 tokens, 1 video item)
+    05:13:56  <-- first NVRM NV_ERR_NO_MEMORY, 2 s later
+    05:14:23-05:14:29  TileLang compiles mhc_pre_big_fuse_with_norm / mhc_post
+    05:16:27  worker prints "Initial free memory 106.56 GiB, reserved 6.0 GiB ... skipped memory profiling"
+    05:16:28  <-- last NVRM NV_ERR_NO_MEMORY
+    05:16:39  flashinfer autotuner starts; nothing is ever logged again
+
+  mlx5, the only other kernel subsystem to speak in the window:
+  2026-09-08T05:41:09+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0 enP2p1s0f0np0: Link down
+  2026-09-08T05:41:24+00:00 gx10-1 kernel: mlx5_core 0000:01:00.0 enp1s0f0np0: Link down
+  2026-09-08T05:41:38+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0 roceP2p1s0f0: Port: 1 Link DOWN
+  2026-09-08T05:41:51+00:00 gx10-1 kernel: mlx5_core 0000:01:00.0 rocep1s0f0: Port: 1 Link DOWN
+
+================================================================================
+[3] Same classes over the ENTIRE previous boot (2 days), to show they never appear
+================================================================================
+  oom                                        0
+  Out of memory: Killed                      0
+  killed process                             0
+  hung task                                  0
+  blocked for more than                      0
+  page allocation failure                    0
+  rcu_sched|rcu_preempt|rcu detected|rcu.*stall 0
+  Xid                                        0
+  NV_ERR_NO_MEMORY                           157
+  nvidia|nvgpu|UVM                           26
+
+  The only "rcu" hits in the boot are the seven RCU banner lines printed at boot
+  (2026-09-06T05:51:46Z); there is no stall. There is no Xid at all. There is no
+  invocation of the kernel OOM killer, and no process was ever killed.
+
+================================================================================
+[4] First and last kernel-transport lines of the previous boot
+================================================================================
+  FIRST  2026-09-06T05:51:46+00:00 gx10-1 kernel: Booting Linux on physical CPU 0x0000000000 [0x410fd871]
+  LAST   2026-09-08T05:43:32+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.

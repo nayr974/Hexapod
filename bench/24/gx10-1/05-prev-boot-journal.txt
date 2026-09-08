@@ -1,0 +1,166 @@
+# gx10-1: NON-kernel journal of the previous boot around the attempt-1 window
+# boot -1 = 1527639d59644b8187c250591e08d9f2, ends 2026-09-08T05:43:32Z (hard power-off)
+# Read-only. No sudo, no systemctl.
+# Written 2026-09-08T05:54:08Z by the gx10-1 worker.
+
+================================================================================
+HEADLINE: after 05:17:16Z userspace stops speaking entirely. The last user-space
+line of the boot is a CRON session open at 05:17:16Z that never logs a close --
+the 5-minute sysstat cron opened a PAM session and never finished. Everything
+after it, for 26 minutes, is systemd-journald "Under memory pressure, flushing
+caches" and the four mlx5 link-downs when gx10-2 was powered off. No sshd, no
+dockerd, no containerd, no systemd-oomd (not installed on this box).
+================================================================================
+
+--------------------------------------------------------------------------------
+[1] What identifiers spoke at all, in each half of the window
+$ journalctl -b -1 --no-pager -o short-iso --since '<t0>' --until '<t1>' | sed 's/^[0-9T:+-]* gx10-1 //;s/\[[0-9]*\]//' | cut -d: -f1 | sort | uniq -c | sort -rn
+--------------------------------------------------------------------------------
+  05:00Z-05:15Z:
+         75 kernel
+         10 systemd
+          8 tracker-miner-fs-3
+          3 sudo
+          3 CRON
+          1 snapd
+          1 PackageKit
+          1 gnome-shell
+          1 gnome-session-binary
+          1 gnome-session
+          1 geoclue
+          1 dockerd
+          1 containerd
+  05:15Z-05:44Z:
+         86 kernel
+         84 systemd-journald
+          4 CRON
+          1 tracker-miner-fs-3
+
+--------------------------------------------------------------------------------
+[2] Every non-kernel line from 05:15Z to the end of the boot
+$ journalctl -b -1 --no-pager -o short-iso --since '2026-09-08 05:15' | grep -vE ' kernel: '
+    (the 84 identical systemd-journald lines are collapsed here; see [3])
+--------------------------------------------------------------------------------
+  2026-09-08T05:15:01+00:00 gx10-1 CRON[4082637]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+  2026-09-08T05:15:01+00:00 gx10-1 CRON[4082639]: (root) CMD (command -v debian-sa1 > /dev/null && debian-sa1 1 1)
+  2026-09-08T05:15:01+00:00 gx10-1 CRON[4082637]: pam_unix(cron:session): session closed for user root
+  2026-09-08T05:16:32+00:00 gx10-1 tracker-miner-fs-3[4084436]: (tracker-extract-3:4084436): GLib-GIO-WARNING **: 05:16:32.621: Error creating IO channel for /proc/self/mountinfo: Invalid argument (g-io-error-quark, 13)
+  2026-09-08T05:17:16+00:00 gx10-1 CRON[4085007]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+
+  <-- 05:17:16Z is the LAST user-space line of the entire boot. Note there is no
+      matching "session closed for user root": that cron job never returned.
+
+--------------------------------------------------------------------------------
+[3] The journald memory-pressure lines: the reclaim thrash, timed
+$ journalctl -b -1 --no-pager -o short-iso | grep 'Under memory pressure'
+--------------------------------------------------------------------------------
+  count over the whole boot : 84
+  first                     : 2026-09-08T05:18:06+00:00
+  last                      : 2026-09-08T05:43:32+00:00
+  cadence: one every 10-17 s, unbroken, for 25 min 26 s. Count per minute:
+          3 2026-09-08T05:18
+          2 2026-09-08T05:19
+          2 2026-09-08T05:20
+          2 2026-09-08T05:21
+          2 2026-09-08T05:22
+          2 2026-09-08T05:23
+          3 2026-09-08T05:24
+          2 2026-09-08T05:25
+          2 2026-09-08T05:26
+          2 2026-09-08T05:27
+          3 2026-09-08T05:28
+          2 2026-09-08T05:29
+          1 2026-09-08T05:30
+          3 2026-09-08T05:31
+          4 2026-09-08T05:32
+          4 2026-09-08T05:33
+          5 2026-09-08T05:34
+          6 2026-09-08T05:35
+          6 2026-09-08T05:36
+          6 2026-09-08T05:37
+          5 2026-09-08T05:38
+          5 2026-09-08T05:39
+          5 2026-09-08T05:40
+          4 2026-09-08T05:42
+          3 2026-09-08T05:43
+
+  journald prints this from its own PSI/available-memory check when it decides to
+  drop its caches; it is the only process on the box that kept getting scheduled.
+  First one (05:18:06Z) is 1 min 27 s after the last container log line (05:16:39Z)
+  and 40 s after the mem sampler recorded MemAvailable 41 MB (05:17:26Z).
+
+--------------------------------------------------------------------------------
+[4] Every non-kernel line 05:00Z-05:15Z, in full
+$ journalctl -b -1 --no-pager -o short-iso --since '2026-09-08 05:00' --until '2026-09-08 05:15' | grep -vE ' kernel: '
+--------------------------------------------------------------------------------
+  2026-09-08T05:00:00+00:00 gx10-1 systemd[1]: Starting sysstat-collect.service - system activity accounting tool...
+  2026-09-08T05:00:00+00:00 gx10-1 systemd[1]: sysstat-collect.service: Deactivated successfully.
+  2026-09-08T05:00:00+00:00 gx10-1 systemd[1]: Finished sysstat-collect.service - system activity accounting tool.
+  2026-09-08T05:00:01+00:00 gx10-1 geoclue[4067954]: Service not used for 60 seconds. Shutting down..
+  2026-09-08T05:00:01+00:00 gx10-1 systemd[1]: geoclue.service: Deactivated successfully.
+  2026-09-08T05:02:05+00:00 gx10-1 tracker-miner-fs-3[4068577]: (tracker-extract-3:4068577): GLib-GIO-WARNING **: 05:02:05.448: Error creating IO channel for /proc/self/mountinfo: Invalid argument (g-io-error-quark, 13)
+  2026-09-08T05:02:19+00:00 gx10-1 systemd[1]: var-lib-docker-overlay2-64dadb6ed7da74f65b7ba577cf1cf1df1e49d91979ed1439f50aff8c6dd676e6\x2dinit-merged.mount: Deactivated successfully.
+  2026-09-08T05:02:19+00:00 gx10-1 containerd[2111]: time="2026-09-08T05:02:19.354189720Z" level=info msg="connecting to shim 7b509d097c90d236558abe2c5070eeb59b2dd3f95fccd792c5ccfd585e8a248c" address="unix:///run/containerd/s/c9a0c3f84ca4c745caef9735e8728f12209fc4d915fa6689d92341a27137a7a5" namespace=moby protocol=ttrpc version=3
+  2026-09-08T05:02:19+00:00 gx10-1 systemd[1]: Started docker-7b509d097c90d236558abe2c5070eeb59b2dd3f95fccd792c5ccfd585e8a248c.scope - libcontainer container 7b509d097c90d236558abe2c5070eeb59b2dd3f95fccd792c5ccfd585e8a248c.
+  2026-09-08T05:02:19+00:00 gx10-1 dockerd[2243]: time="2026-09-08T05:02:19.726993173Z" level=info msg="sbJoin: gwep4 ''->'', gwep6 ''->''" eid=5a6ae7853c39 ep=vllm_glm53 net=host nid=65db81bb4f60
+  2026-09-08T05:04:06+00:00 gx10-1 PackageKit[4067747]: daemon quit
+  2026-09-08T05:04:06+00:00 gx10-1 systemd[1]: packagekit.service: Deactivated successfully.
+  2026-09-08T05:04:43+00:00 gx10-1 tracker-miner-fs-3[4070103]: (tracker-extract-3:4070103): GLib-GIO-WARNING **: 05:04:43.737: Error creating IO channel for /proc/self/mountinfo: Invalid argument (g-io-error-quark, 13)
+  2026-09-08T05:05:01+00:00 gx10-1 CRON[4070445]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+  2026-09-08T05:05:01+00:00 gx10-1 CRON[4070446]: (root) CMD (command -v debian-sa1 > /dev/null && debian-sa1 1 1)
+  2026-09-08T05:05:01+00:00 gx10-1 CRON[4070445]: pam_unix(cron:session): session closed for user root
+  2026-09-08T05:05:03+00:00 gx10-1 tracker-miner-fs-3[4070491]: (tracker-extract-3:4070491): GLib-GIO-WARNING **: 05:05:03.130: Error creating IO channel for /proc/self/mountinfo: Invalid argument (g-io-error-quark, 13)
+  2026-09-08T05:06:51+00:00 gx10-1 snapd[1614]: storehelpers.go:919: cannot refresh: snap has no updates available: "bare", "core22", "core24", "firefox", "firmware-updater", "gnome-42-2204", "gnome-46-2404", "gtk-common-themes", "mesa-2404", "snap-store", "snapd", "snapd-desktop-integration", "thunderbird"
+  2026-09-08T05:07:06+00:00 gx10-1 gnome-shell[22795]: Can't update stage views actor input only grab actor [ClutterInputOnlyActor] is on because it needs an allocation.
+  2026-09-08T05:07:08+00:00 gx10-1 sudo[4072922]:     ryan : TTY=pts/1 ; PWD=/home/ryan ; USER=root ; COMMAND=/usr/sbin/sysctl vm.swappiness=0
+  2026-09-08T05:07:08+00:00 gx10-1 sudo[4072922]: pam_unix(sudo:session): session opened for user root(uid=0) by ryan(uid=1000)
+  2026-09-08T05:07:08+00:00 gx10-1 sudo[4072922]: pam_unix(sudo:session): session closed for user root
+  2026-09-08T05:07:40+00:00 gx10-1 tracker-miner-fs-3[4073689]: (tracker-extract-3:4073689): GLib-GIO-WARNING **: 05:07:40.871: Error creating IO channel for /proc/self/mountinfo: Invalid argument (g-io-error-quark, 13)
+  2026-09-08T05:09:48+00:00 gx10-1 tracker-miner-fs-3[4076220]: (tracker-extract-3:4076220): GLib-GIO-WARNING **: 05:09:48.474: Error creating IO channel for /proc/self/mountinfo: Invalid argument (g-io-error-quark, 13)
+  2026-09-08T05:10:00+00:00 gx10-1 systemd[1]: Starting sysstat-collect.service - system activity accounting tool...
+  2026-09-08T05:10:00+00:00 gx10-1 systemd[1]: sysstat-collect.service: Deactivated successfully.
+  2026-09-08T05:10:00+00:00 gx10-1 systemd[1]: Finished sysstat-collect.service - system activity accounting tool.
+  2026-09-08T05:10:48+00:00 gx10-1 tracker-miner-fs-3[4077419]: (tracker-extract-3:4077419): GLib-GIO-WARNING **: 05:10:48.601: Error creating IO channel for /proc/self/mountinfo: Invalid argument (g-io-error-quark, 13)
+  2026-09-08T05:11:15+00:00 gx10-1 tracker-miner-fs-3[4077975]: (tracker-extract-3:4077975): GLib-GIO-WARNING **: 05:11:15.176: Error creating IO channel for /proc/self/mountinfo: Invalid argument (g-io-error-quark, 13)
+  2026-09-08T05:11:17+00:00 gx10-1 gnome-session[22690]: gnome-session-binary[22690]: WARNING: Unable to inhibit system: GDBus.Error:org.freedesktop.DBus.Error.AccessDenied: Permission denied
+  2026-09-08T05:11:17+00:00 gx10-1 gnome-session-binary[22690]: WARNING: Unable to inhibit system: GDBus.Error:org.freedesktop.DBus.Error.AccessDenied: Permission denied
+  2026-09-08T05:14:56+00:00 gx10-1 tracker-miner-fs-3[4082525]: (tracker-extract-3:4082525): GLib-GIO-WARNING **: 05:14:56.050: Error creating IO channel for /proc/self/mountinfo: Invalid argument (g-io-error-quark, 13)
+
+--------------------------------------------------------------------------------
+[5] CORRECTION TO 02-part-c2-ritual.txt: vm.swappiness WAS set to 0
+$ journalctl -b -1 --no-pager -o short-iso --since '2026-09-08 00:00' | grep -E 'sudo\[[0-9]+\]: *[a-z]+ :'
+--------------------------------------------------------------------------------
+  2026-09-08T04:59:21+00:00 gx10-1 sudo[4068314]:     ryan : TTY=pts/1 ; PWD=/home/ryan ; USER=root ; COMMAND=/usr/bin/tee /proc/sys/vm/drop_caches
+  2026-09-08T04:59:43+00:00 gx10-1 sudo[4068364]:     ryan : TTY=pts/1 ; PWD=/home/ryan ; USER=root ; COMMAND=/usr/sbin/swapoff -a
+  2026-09-08T04:59:45+00:00 gx10-1 sudo[4068372]:     ryan : TTY=pts/1 ; PWD=/home/ryan ; USER=root ; COMMAND=/usr/sbin/swapon -a
+  2026-09-08T05:07:08+00:00 gx10-1 sudo[4072922]:     ryan : TTY=pts/1 ; PWD=/home/ryan ; USER=root ; COMMAND=/usr/sbin/sysctl vm.swappiness=0
+
+  02-part-c2-ritual.txt was captured at 05:02:18Z and reports
+  /proc/sys/vm/swappiness = 60 and no sysctl in the sudo journal. Both were true
+  AT THAT MOMENT. Ryan ran `sudo sysctl vm.swappiness=0` at 05:07:08Z -- 4 min 50 s
+  after the ritual snapshot and 4 min 50 s after the container started, but
+  6 min 48 s BEFORE the first NVRM allocation failure at 05:13:56Z and 11 min
+  before memory ran out. So the recipe`s swappiness=0 WAS in force for the whole
+  of the phase that failed. The ritual file is not wrong, it is early; this is
+  the correction.
+  Note also that Ryan ran `swapoff -a` at 04:59:43Z and `swapon -a` two seconds
+  later at 04:59:45Z, so swap ended the ritual ON (16 GiB, /swap.img, prio -2),
+  not off as the recipe asks. With swappiness=0 the kernel then had every reason
+  never to touch it, and SwapFree in rank1-mem.csv never moves off 16777212 kB.
+
+--------------------------------------------------------------------------------
+[6] systemd-oomd
+--------------------------------------------------------------------------------
+  $ systemctl list-unit-files | grep -i oomd
+    (no output: systemd-oomd is not installed on this box, so nothing was ever
+     going to kill the container on PSI. Kernel PSI itself is available:
+     /sys/fs/cgroup/memory.pressure exists.)
+
+--------------------------------------------------------------------------------
+[7] First and last line of the previous boot (all transports)
+--------------------------------------------------------------------------------
+  FIRST  2026-09-06T05:51:46+00:00 gx10-1 kernel: Booting Linux on physical CPU 0x0000000000 [0x410fd871]
+  LAST   2026-09-08T05:43:32+00:00 gx10-1 systemd-journald[641]: Under memory pressure, flushing caches.
+
+  Last user-space (non-kernel, non-journald) line of the boot:
+    2026-09-08T05:17:16+00:00 gx10-1 CRON[4085007]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)

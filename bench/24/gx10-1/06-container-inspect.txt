@@ -1,0 +1,240 @@
+# gx10-1: `docker inspect vllm_glm53` after the hard reset. NOTHING was run, removed,
+# started or stopped: the container 7b509d097c90 is left exactly as the reboot left it.
+# Written 2026-09-08T05:54:52Z by the gx10-1 worker.
+
+$ docker ps -a --filter name=vllm_glm53 --format "{{.ID}} {{.Image}} {{.Status}} {{.Names}}"
+7b509d097c90  ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2  Exited (255) 9 minutes ago  vllm_glm53
+
+--------------------------------------------------------------------------------
+[1] State
+$ docker inspect vllm_glm53 --format "{{json .State}}" | jq .
+--------------------------------------------------------------------------------
+  {
+    "Status": "exited",
+    "Running": false,
+    "Paused": false,
+    "Restarting": false,
+    "OOMKilled": false,
+    "Dead": false,
+    "Pid": 0,
+    "ExitCode": 255,
+    "Error": "",
+    "StartedAt": "2026-09-08T05:02:19.334092515Z",
+    "FinishedAt": "2026-09-08T05:45:01.213881584Z"
+  }
+
+  Id      : 7b509d097c90d236558abe2c5070eeb59b2dd3f95fccd792c5ccfd585e8a248c
+  Created : 2026-09-08T05:02:19.232780847Z
+  Started : 2026-09-08T05:02:19.334092515Z
+  Finished: 2026-09-08T05:45:01.213881584Z
+  RestartCount: 0
+  RestartPolicy: {"Name":"no","MaximumRetryCount":0}
+
+  READ THIS: OOMKilled = false and Error = "" (empty). ExitCode 255 with
+  FinishedAt 2026-09-08T05:45:01.213881584Z. The box itself only came back at
+  05:44:57Z (journal boot 0 start). 05:45:01Z is therefore 4 s AFTER the kernel
+  came up -- it is dockerd, restarting after the hard power-off, finding a
+  container whose shim is gone and marking it exited 255. It is not a signal,
+  not the OOM killer, and not the process exiting on its own; the container was
+  alive and unkillable when the power went off. `--restart no` is honoured:
+  RestartCount 0, and nothing was restarted.
+
+--------------------------------------------------------------------------------
+[2] HostConfig: every memory / resource limit, verbatim
+$ docker inspect vllm_glm53 --format "{{json .HostConfig}}" | jq "with_entries(...)"
+--------------------------------------------------------------------------------
+  {
+    "Memory": 0,
+    "MemoryReservation": 0,
+    "MemorySwap": 0,
+    "MemorySwappiness": null,
+    "KernelMemory": null,
+    "KernelMemoryTCP": null,
+    "OomKillDisable": null,
+    "OomScoreAdj": 0,
+    "ShmSize": 34359738368,
+    "IpcMode": "host",
+    "NetworkMode": "host",
+    "Privileged": false,
+    "CapAdd": [
+      "CAP_IPC_LOCK"
+    ],
+    "Ulimits": [
+      {
+        "Name": "memlock",
+        "Hard": -1,
+        "Soft": -1
+      }
+    ],
+    "PidsLimit": null,
+    "CpuShares": 0,
+    "NanoCpus": 0,
+    "CpusetCpus": "",
+    "CpusetMems": "",
+    "DeviceRequests": [
+      {
+        "Driver": "",
+        "Count": -1,
+        "DeviceIDs": null,
+        "Capabilities": [
+          [
+            "gpu"
+          ]
+        ],
+        "Options": {}
+      }
+    ],
+    "Devices": [
+      {
+        "PathOnHost": "/dev/infiniband",
+        "PathInContainer": "/dev/infiniband",
+        "CgroupPermissions": "rwm"
+      }
+    ],
+    "RestartPolicy": {
+      "Name": "no",
+      "MaximumRetryCount": 0
+    },
+    "AutoRemove": false,
+    "Runtime": "runc"
+  }
+
+  Memory = 0, MemorySwap = 0, MemoryReservation = 0, MemorySwappiness = null,
+  OomKillDisable = null, PidsLimit = 0: NO cgroup memory limit of any kind was
+  placed on this container. It could take the whole 121 GiB of the box, and the
+  box has no systemd-oomd to stop it. ShmSize 34359738368 (32g) and
+  Ulimits memlock -1/-1 (unlimited locked memory, from --ulimit memlock=-1:-1
+  and --cap-add IPC_LOCK) mean the RDMA/UVM pinnings it makes are unevictable.
+
+--------------------------------------------------------------------------------
+[3] Mounts
+--------------------------------------------------------------------------------
+  bind  /home/ryan/patches/sparse_attn_indexer_kpool.py  ->  /usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/sparse_attn_indexer_kpool.py  ro
+  bind  /var/tmp/glm53-vllm-cache  ->  /cache  rw
+  bind  /var/tmp/models/GLM-5.3-Flash-DFlash2  ->  /models/dflash2-draft  ro
+  bind  /var/tmp/glm-5.3-flash-nvfp4  ->  /models/glm-5.3-flash-nvfp4  ro
+
+--------------------------------------------------------------------------------
+[4] Image / Config identity
+--------------------------------------------------------------------------------
+  Image      : ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2
+  Image sha  : sha256:35c6f70ffcba62fd67d7b9d4b4e8300ad177201792ce9cdb1ea18fd449bc23b6
+  Entrypoint : ["vllm","serve"]
+  Cmd        :
+    /models/glm-5.3-flash-nvfp4
+    --served-model-name
+    glm-5.3-flash
+    --host
+    0.0.0.0
+    --port
+    8000
+    --trust-remote-code
+    --tensor-parallel-size
+    2
+    --gpu-memory-utilization
+    0.85
+    --max-model-len
+    262144
+    --max-num-seqs
+    6
+    --block-size
+    2304
+    --moe-backend
+    marlin
+    --speculative-config
+    {"method":"dflash","model":"/models/dflash2-draft","num_speculative_tokens":7}
+    --kv-cache-dtype
+    fp8_e4m3
+    --kv-cache-memory
+    6442450944
+    --enforce-eager
+    --max-num-batched-tokens
+    8192
+    --tool-call-parser
+    glm47
+    --enable-auto-tool-choice
+    --reasoning-parser
+    glm45
+    --default-chat-template-kwargs
+    {"enable_thinking":false}
+    --chat-template
+    /models/glm-5.3-flash-nvfp4/chat_template_mm.jinja
+    --distributed-executor-backend
+    mp
+    --nnodes
+    2
+    --node-rank
+    1
+    --master-addr
+    192.168.200.2
+    --master-port
+    29521
+    --headless
+  Env        :
+    HF_HOME=/cache/huggingface
+    TRANSFORMERS_OFFLINE=1
+    PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+    FLASHINFER_CUDA_ARCH_LIST=12.1a
+    NCCL_IB_DISABLE=0
+    NCCL_IB_HCA=rocep1s0f0,roceP2p1s0f0
+    NCCL_IB_ROCE_VERSION_NUM=2
+    HF_HUB_OFFLINE=1
+    NCCL_NET=IB
+    NCCL_SOCKET_IFNAME=enp1s0f0np0
+    MN_IF_NAME=enp1s0f0np0
+    NCCL_NVLS_ENABLE=0
+    NCCL_CUMEM_ENABLE=0
+    TORCH_NCCL_ASYNC_ERROR_HANDLING=1
+    TORCH_CUDA_ARCH_LIST=12.1a
+    FLASHINFER_DISABLE_VERSION_CHECK=1
+    NCCL_IB_ADDR_FAMILY=AF_INET
+    GLOO_SOCKET_IFNAME=enp1s0f0np0
+    TP_SOCKET_IFNAME=enp1s0f0np0
+    NCCL_CROSS_NIC=0
+    NCCL_IGNORE_CPU_AFFINITY=1
+    NCCL_DEBUG=WARN
+    VLLM_ENGINE_READY_TIMEOUT_S=3600
+    NCCL_IB_ADDR_RANGE=192.168.200.0/22
+    NCCL_IB_MERGE_NICS=1
+    VLLM_HOST_IP=192.168.200.1
+    PATH=/usr/local/nvidia/bin:/usr/local/cuda/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    NVARCH=sbsa
+    NVIDIA_REQUIRE_CUDA=cuda>=13.0 brand=unknown,driver>=535,driver<536 brand=grid,driver>=535,driver<536 brand=tesla,driver>=535,driver<536 brand=nvidia,driver>=535,driver<536 brand=quadro,driver>=535,driver<536 brand=quadrortx,driver>=535,driver<536 brand=nvidiartx,driver>=535,driver<536 brand=vapps,driver>=535,driver<536 brand=vpc,driver>=535,driver<536 brand=vcs,driver>=535,driver<536 brand=vws,driver>=535,driver<536 brand=cloudgaming,driver>=535,driver<536 brand=unknown,driver>=550,driver<551 brand=grid,driver>=550,driver<551 brand=tesla,driver>=550,driver<551 brand=nvidia,driver>=550,driver<551 brand=quadro,driver>=550,driver<551 brand=quadrortx,driver>=550,driver<551 brand=nvidiartx,driver>=550,driver<551 brand=vapps,driver>=550,driver<551 brand=vpc,driver>=550,driver<551 brand=vcs,driver>=550,driver<551 brand=vws,driver>=550,driver<551 brand=cloudgaming,driver>=550,driver<551 brand=unknown,driver>=565,driver<566 brand=grid,driver>=565,driver<566 brand=tesla,driver>=565,driver<566 brand=nvidia,driver>=565,driver<566 brand=quadro,driver>=565,driver<566 brand=quadrortx,driver>=565,driver<566 brand=nvidiartx,driver>=565,driver<566 brand=vapps,driver>=565,driver<566 brand=vpc,driver>=565,driver<566 brand=vcs,driver>=565,driver<566 brand=vws,driver>=565,driver<566 brand=cloudgaming,driver>=565,driver<566 brand=unknown,driver>=570,driver<571 brand=grid,driver>=570,driver<571 brand=tesla,driver>=570,driver<571 brand=nvidia,driver>=570,driver<571 brand=quadro,driver>=570,driver<571 brand=quadrortx,driver>=570,driver<571 brand=nvidiartx,driver>=570,driver<571 brand=vapps,driver>=570,driver<571 brand=vpc,driver>=570,driver<571 brand=vcs,driver>=570,driver<571 brand=vws,driver>=570,driver<571 brand=cloudgaming,driver>=570,driver<571 brand=unknown,driver>=575,driver<576 brand=grid,driver>=575,driver<576 brand=tesla,driver>=575,driver<576 brand=nvidia,driver>=575,driver<576 brand=quadro,driver>=575,driver<576 brand=quadrortx,driver>=575,driver<576 brand=nvidiartx,driver>=575,driver<576 brand=vapps,driver>=575,driver<576 brand=vpc,driver>=575,driver<576 brand=vcs,driver>=575,driver<576 brand=vws,driver>=575,driver<576 brand=cloudgaming,driver>=575,driver<576
+    NV_CUDA_CUDART_VERSION=13.0.88-1
+    CUDA_VERSION=13.0.1
+    LD_LIBRARY_PATH=/usr/local/nvidia/lib64:/usr/local/cuda/lib64:/usr/local/nvidia/lib:/usr/local/nvidia/lib64:/usr/local/cuda/lib64
+    NVIDIA_VISIBLE_DEVICES=all
+    NVIDIA_DRIVER_CAPABILITIES=compute,utility
+    DEBIAN_FRONTEND=noninteractive
+    UV_HTTP_TIMEOUT=500
+    UV_INDEX_STRATEGY=unsafe-best-match
+    UV_LINK_MODE=copy
+    UV_PYTHON_INSTALL_DIR=/opt/uv/python
+    UV_CACHE_DIR=/opt/uv/cache
+    UV_OVERRIDE=/etc/uv-overrides.txt
+    VLLM_ENABLE_CUDA_COMPATIBILITY=0
+    VLLM_USAGE_SOURCE=production-docker-image
+    VLLM_BUILD_COMMIT=unknown
+    VLLM_BUILD_PIPELINE=local
+    VLLM_BUILD_URL=
+    VLLM_IMAGE_TAG=local/vllm-openai:dev
+
+--------------------------------------------------------------------------------
+[5] The log: rank1-docker.log (captured live 05:16Z) vs rank1-docker.exit255.log
+    (captured 05:49Z after the reboot, from the exited container)
+--------------------------------------------------------------------------------
+  $ diff rank1-docker.log rank1-docker.exit255.log
+    (no output: the two files are byte-identical)
+  $ sha256sum rank1-docker.log rank1-docker.exit255.log
+    7c40118f8f3957a1a113e7d21604bde7abbc60db75ea793e451a71ddf537273c  rank1-docker.log
+    7c40118f8f3957a1a113e7d21604bde7abbc60db75ea793e451a71ddf537273c  rank1-docker.exit255.log
+  $ wc -l rank1-docker.log rank1-docker.exit255.log
+       63 rank1-docker.log
+       63 rank1-docker.exit255.log
+      126 total
+
+  63 lines total, so "the last 200 lines" IS the whole file. The container never
+  wrote another byte after 05:16:39Z, and dying at 05:45:01Z added nothing --
+  no traceback, no signal notice, no NCCL abort. That silence is the finding.
+  Last line of both files:
+    (Worker_TP1 pid=332) 2026-09-08 05:16:39,177 - INFO - autotuner.py:972 - flashinfer.jit: [Autotuner]: Autotuning process starts ...

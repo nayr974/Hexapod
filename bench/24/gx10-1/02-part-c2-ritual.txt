@@ -1,0 +1,19 @@
+# Part C.2 on gx10-1: after Ryan's drop_caches, swap cycle and swappiness=0 (his sudo). 2026-09-08T05:02:18Z
+# before (04:10Z): MemFree 76 GiB, cached 37 GiB, /swap.img 16G 384M used prio -2
+$ free -g
+               total        used        free      shared  buff/cache   available
+Mem:             121           9         112           0           1         112
+Swap:             15           0          15
+$ swapon --show
+NAME      TYPE SIZE USED PRIO
+/swap.img file  16G   0B   -2
+$ cat /proc/sys/vm/swappiness
+60
+$ grep -E 'MemFree|Cached:|SwapFree' /proc/meminfo
+MemFree:        117698852 kB
+Cached:          1227400 kB
+SwapFree:       16777212 kB
+$ journalctl --no-pager -o short-iso --since '2026-09-08 04:10' | grep -E 'sudo.*COMMAND' | sed 's/.*COMMAND=/  /'
+2026-09-08T04:59:21+00:00  /usr/bin/tee /proc/sys/vm/drop_caches
+2026-09-08T04:59:43+00:00  /usr/sbin/swapoff -a
+2026-09-08T04:59:45+00:00  /usr/sbin/swapon -a

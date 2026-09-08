@@ -1,0 +1,17 @@
+# RDMA port counters on gx10-1 during the rank-1 boot (read-only), to show the TP traffic goes over IB verbs since NCCL_DEBUG=WARN prints no ring lines
+2026-09-08T05:08:00Z rocep1s0f0 port_rcv_data 348
+2026-09-08T05:08:00Z rocep1s0f0 port_xmit_data 332
+2026-09-08T05:08:00Z rocep1s0f0 port_rcv_packets 16
+2026-09-08T05:08:00Z rocep1s0f0 port_xmit_packets 15
+2026-09-08T05:08:00Z roceP2p1s0f0 port_rcv_data 0
+2026-09-08T05:08:00Z roceP2p1s0f0 port_xmit_data 0
+2026-09-08T05:08:00Z roceP2p1s0f0 port_rcv_packets 0
+2026-09-08T05:08:00Z roceP2p1s0f0 port_xmit_packets 0
+2026-09-08T05:10:57Z rocep1s0f0 port_rcv_data 348
+2026-09-08T05:10:57Z rocep1s0f0 port_xmit_data 332
+2026-09-08T05:10:57Z roceP2p1s0f0 port_rcv_data 0
+2026-09-08T05:10:57Z roceP2p1s0f0 port_xmit_data 0
+2026-09-08T05:16:41Z rocep1s0f0 port_rcv_data 2709733524
+2026-09-08T05:16:41Z rocep1s0f0 port_xmit_data 2709137611
+2026-09-08T05:16:41Z roceP2p1s0f0 port_rcv_data 2733135620
+2026-09-08T05:16:41Z roceP2p1s0f0 port_xmit_data 2708575434
