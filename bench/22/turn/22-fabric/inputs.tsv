@@ -1,0 +1,5 @@
+# bench/22/inputs-1turn.tsv -- ONE turn for task 22 Part D's fabric cutover check.
+# Row 1 of bench/10/inputs.tsv, verbatim (same WAV, same sha256), so the single turn
+# sits against turn r1 of every earlier ten-turn run.
+order	id	path	duration_s	reference	sha256
+1	5639-40744-0009	/home/ryan/corpora/librispeech/wav/5639-40744-0009.wav	2.375	MOTHER DEAR FATHER DO YOU HEAR ME	f88b22b402ca84f9f2af26d3223e875c13b7de3d130c39799e4d49dd1ed57adb

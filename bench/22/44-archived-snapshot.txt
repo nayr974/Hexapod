@@ -1,0 +1,4 @@
+# task 22 Part D (fabric cutover): the 24 MB store snapshot mic_feed.py takes, moved out of bench/ (CLAUDE.md, no file over 5 MB)  2026-09-08T02:24:37Z
+-rw-r--r-- 1 ryan ryan 24662016 Sep  8 02:23 /home/ryan/bench-archive/22/t22d-fabric-store-snapshot.sqlite
+fc8603dfe2f7995217e89c44901e0d711a6773ae897282b1227d56d16b9c990f  /home/ryan/bench-archive/22/t22d-fabric-store-snapshot.sqlite
+# the -shm and -wal side files were empty/32K and were removed, not archived.

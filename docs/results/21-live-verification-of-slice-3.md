@@ -1738,6 +1738,108 @@ Nothing in this half restarted an engine, touched `gx10-2`, or moved the robot;
 the one spoken reply was play-only with the robot silent, and the ten harness
 utterances ran with `speak=False`.
 
+### Speech onto the cable (2026-09-08)
+
+The three speech engines moved from `gx10-2`'s Wi-Fi address `10.0.0.46` to its
+200G fabric address `192.168.200.2` — Ryan's word was getting speech "onto the
+cable". The planning session's overlap plan was the shape of the night: **restart
+the brain the moment Tier B answers on the fabric**, so the robot pays one outage,
+the engines' own start time, and not two. The link is task 22 Part C's /30 —
+`enp1s0f0np0`, `192.168.200.1/30`, MTU 9000, RTT ~0.3 ms against Wi-Fi's ~3.5 ms
+(0.26 ms against ~17 ms from `gx10-2`).
+
+| time (UTC) | what |
+|---|---|
+| 01:38:10Z | `gx10-2` enables `nftables.service` — the step that broke TTS (below) |
+| 01:51:20Z | `gx10-2`'s Tier B answers `/health` on `192.168.200.2:8004` (this session's 5 s watcher) |
+| **01:51:27Z** | `make speech-remote SPEECH_HOST=192.168.200.2` on `135f292`: three URLs written, brain restarted; old `MainPID` 3639241 (up since 2026-09-07T20:45:49Z) stops |
+| 02:01:32Z | attempt 1 fails: `wait-engine: tts did not answer http://192.168.200.2:8013/health in 600 s` |
+| 02:01:37Z / 02:11:41Z / 02:11:46Z | attempt 2 starts, fails the same way, attempt 3 starts |
+| **02:20:18Z** | TTS answered on `:8013` at 02:19:14Z and STT on `:18801` at 02:20:19Z (watcher); `Started brain.service`, `MainPID` **3935738**, `/health` 200 at 02:20:22Z |
+| 02:23:40 – 02:23:51Z | one harness turn, spoken by the Pi; first Tier B call on the fabric |
+
+**The two barrier timeouts were `gx10-2`'s, and this box did nothing about them.**
+The unit's `ExecStartPre` barriers (`deploy/wait-engine.sh`, 600 probes at 1 s,
+`curl -m 2`, TTS first then STT) twice refused to start the brain because TTS was
+not there. From `gx10-2`'s worker: `nftables.service` started at 01:38:10Z, **19 h
+after the Docker daemon**, and `/etc/nftables.conf` began with `flush ruleset`,
+wiping the nat `DOCKER` chain that Docker only rebuilds at daemon start. TTS then
+failed to start **45 times**; the rule it could not insert was the loopback publish
+`-d 127.0.0.1 --dport 8013`, present regardless of the bind address — **a flip back
+to Wi-Fi would have failed identically**. The old container served only through
+`docker-proxy` until the restart destroyed it. Ryan fixed it with `sudo systemctl
+restart docker` and narrowed `nftables.conf` to flush only `table ip hexapod`; the
+standing rule there from tonight is that nftables is never reloaded while Docker is
+up without restarting Docker afterwards. Two more facts from that side: **all three
+engines must be restarted by name** — nothing restarts STT when TTS restarts, the
+units gating on health only at start, so `gx10-2`'s worker restarted STT itself
+(2.5 s to listening) — and all three now `LISTEN` on `192.168.200.2` (`:8004`,
+`:8013`, `:18801`) plus the TTS container's loopback publish `127.0.0.1:8013`, with
+**nothing left on `10.0.0.46`**.
+
+`Restart=on-failure`, `RestartUSec=5s`, carried the brain through without anyone
+touching this box: three attempts, `NRestarts=2`, the third took. The barrier lines
+carry no timestamp of their own — they are the `ExecStartPre`'s stdout — so the
+probe numbers place them: probe 445 from the 02:11:46Z start is ≈ 02:19:11, probe
+66 after that ≈ 02:20:17, both within seconds of what the watcher saw outside.
+
+Total no-brain time was **01:51:27Z → 02:20:18Z, 28 m 51 s**. The honest note: the
+robot had no voice from 01:51Z regardless, TTS being down on `gx10-2` for that
+whole window — the brain waited on the engine the robot was waiting on, and what
+the overlap plan bought was the absence of a *second* outage.
+
+Verified from this box after the start, each with its evidence. No `401` and no
+`Unauthorized` line for `:8004`, `:8013` or `:18801` appears anywhere after
+02:20:18Z: Part D's keys still fit at the new address.
+
+| # | check | time (UTC) | evidence |
+|---|---|---|---|
+| 1 | both barriers cleared at the new address | ≈02:19:11 / ≈02:20:17 | `tts healthy … (probe 445)`, `stt healthy … (probe 66)`, `brain.log:113095-6` |
+| 2 | STT session open on the fabric | 02:20:20.272Z | `voice: STT session 1 open on ws://192.168.200.2:18801/v1/realtime` |
+| 3 | prefix warm on the new process | 02:20:21.922Z | sealed reseed 14112 → 17248 tokens, 2 blocks; `prefix warm 2195 ms`, prompt 17451 / cached 14112 |
+| 4 | cortex socket re-attached, `:18800` | 02:20:20.263Z | `192.168.88.2:53606 - "WebSocket /v1/realtime?token=<masked>" [accepted]`, 0.55 s after the brain listened |
+| 5 | body-protocol socket re-attached, `:18792` | 02:20:29.061Z | `192.168.88.2:45198 - "WebSocket /robot" [accepted]`, `robot robot-b1a30a98 connected to session reachy` |
+| 6 | first Tier B call on the fabric | 02:23:51.411Z | `POST http://192.168.200.2:8004/v1/chat/completions "HTTP/1.1 200 OK"`; **ledger id 19616**, `tier "b"`, `complete_json`, consumer `mind.intent`, ttft 1630.18 ms, total 1630.205 ms, 113 prompt / 18 completion tokens, `error null` |
+| 7 | one harness turn spoken in the room | 02:23:40 – 02:23:46Z | `turns` id 3302, `speech_outcome = spoken`, `spoken_ms = 1400`, `chunks = 1` |
+
+The turn was one utterance, not ten. `bench/22/run_turn_22.sh` calls the driver the
+ten-turn wrapper calls — `bench/10/mic_feed.py` — directly, with the same arguments
+and a one-row inputs file (`bench/22/inputs-1turn.tsv`, row 1 of
+`bench/10/inputs.tsv` verbatim), so task 21's symlink stash was not needed and
+nothing under `bench/15` or `bench/21` was touched. `--drive-speak 0`: the Pi's
+driven socket was the only speaker, and the reply was played in the room.
+
+| | |
+|---|---|
+| heard / said | "Mother dear father, do you hear me?" → "I'm here." — **1 clause**, 4 TTS chunks, 57,600 bytes, 1.2 s of audio |
+| eos → final transcript / first TTS request | 393.294 ms / 1.019 s (task 09: 2.07 s) |
+| TTS engine first byte / eos → first audio sent | 685.238 ms after the request / 1.705 s (task 09: 5.03 s) |
+| the Pi | `ws-speak summary … wall=2.38s first_text_at=8ms spoken=12 chars underrun_chunks=1 buffered_at_end=0 ws_arrival[chunks=72 slow=1 max_gap=523ms behind=504ms]` |
+
+The STT socket on the fabric against the Wi-Fi one. The lifetimes are not
+comparable — Wi-Fi ~5 h and 61 MB, fabric minutes — so rtt, minrtt and MTU are the
+reading, and retrans says "nothing yet", not anything about the long run.
+
+| reading | rtt ms | minrtt ms | cwnd | ssthresh | retrans | bytes_sent | bytes_retrans | mss/pmtu |
+|---|---|---|---|---|---|---|---|---|
+| Wi-Fi, 01:41:42Z | 3.475/0.617 | 1.463 | 19 | 19 | 0/130 | 61,447,537 | 138,904 | 1448 / 1500 |
+| fabric, 02:22:48Z (before the turn) | 0.698/0.723 | **0.042** | 10 | — | — | 4,774,618 | — | 8948 / 9000 |
+| fabric, 02:24:58Z (after the turn) | 0.853/0.694 | **0.042** | 10 | — | — | 8,943,988 | — | 8948 / 9000 |
+| after Ryan's turns | see below | | | | | | | |
+
+A dash is a field `ss` does not print: no `ssthresh` and no `bytes_retrans` means
+the connection has never left slow start and has never retransmitted. Minimum round
+trip fell **1.463 ms → 0.042 ms**, a factor of 35, and the segment went from 1448 to
+8948 bytes on the 9000-byte path. The flip back is the same one line with the old
+host: `make speech-remote SPEECH_HOST=10.0.0.46`.
+
+Raw: `bench/22/41-fabric-cutover-gx10-1.txt` (timeline, journal, barrier lines and
+arithmetic, the turn, the sockets); `bench/22/42-stt-socket-fabric-early-gx10-1.txt`
+with `bench/22/40-stt-socket-wifi-baseline-gx10-1.txt` (the `ss` readings verbatim);
+`bench/22/run_turn_22.sh`, `bench/22/inputs-1turn.tsv`, `bench/22/43-run_turn_22.log`,
+`bench/22/turn/22-fabric/` and `bench/22/44-archived-snapshot.txt` (the turn, its
+artefacts, the 24 MB snapshot kept out of `bench/`).
+
 ## Incident addendum: the robot went silent (2026-09-07T21:07–21:21Z)
 
 Ryan reported the robot not responding at ~21:14Z. Checked in the planning

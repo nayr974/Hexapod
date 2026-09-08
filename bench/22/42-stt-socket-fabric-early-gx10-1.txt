@@ -1,0 +1,33 @@
+# task 22 Part D, gx10-1: the engine sockets on the 200G fabric, EARLY reading (before the harness turn)
+# 2026-09-08T02:22:48Z  host gx10-1  brain MainPID 3935738
+
+$ ss -tin dst 192.168.200.2
+State Recv-Q Send-Q Local Address:Port   Peer Address:Port Process
+ESTAB 0      0      192.168.200.1:49752 192.168.200.2:18801
+	 cubic wscale:10,10 rto:201 rtt:0.698/0.723 ato:40 mss:8948 pmtu:9000 rcvmss:536 advmss:8948 cwnd:10 bytes_sent:4774618 bytes_acked:4774619 bytes_received:482 segs_out:4649 segs_in:3875 data_segs_out:4639 data_segs_in:22 send 1025558739bps lastsnd:19 lastrcv:8149 lastack:19 pacing_rate 2050383096bps delivery_rate 1704380952bps delivered:4640 app_limited busy:5413ms rcv_space:56588 rcv_ssthresh:56588 minrtt:0.042 snd_wnd:67584
+
+$ ss -tn | grep 192.168.88.1
+ESTAB 0      0                                 192.168.88.1:18792         192.168.88.2:45198       
+ESTAB 0      0                                 192.168.88.1:18800         192.168.88.2:53606       
+
+$ ss -tnp dst 192.168.200.2 (owning process)
+State Recv-Q Send-Q Local Address:Port   Peer Address:Port Process
+ESTAB 0      0      192.168.200.1:49752 192.168.200.2:18801 users:(("brain",pid=3935741,fd=21))
+
+# ---- the same three commands again right after the one harness turn (02:23:40-02:23:46Z),
+# so the TTS and Tier B sockets the turn opened are on the record too. This is still the
+# EARLY reading; the post-Ryan-turns one is the orchestrator's.
+# 2026-09-08T02:24:58Z
+
+$ ss -tin dst 192.168.200.2
+State      Recv-Q Send-Q Local Address:Port   Peer Address:Port Process                                                                                                                                                                                                                                                                                                                                                                                                                                   
+CLOSE-WAIT 1      0      192.168.200.1:55564 192.168.200.2:8004 
+	 cubic wscale:10,10 rto:201 rtt:0.312/0.138 ato:40 mss:8948 pmtu:9000 rcvmss:936 advmss:8948 cwnd:10 bytes_sent:1450 bytes_acked:1451 bytes_received:937 segs_out:6 segs_in:5 data_segs_out:2 data_segs_in:1 send 2294358974bps lastsnd:68391 lastrcv:66771 lastack:61773 pacing_rate 4581376000bps delivery_rate 478822736bps delivered:3 app_limited busy:1ms rcv_space:56588 rcv_ssthresh:69724 minrtt:0.181 snd_wnd:73728           
+CLOSE-WAIT 1      0      192.168.200.1:51978 192.168.200.2:8013 
+	 cubic wscale:10,10 rto:201 rtt:0.798/0.376 ato:40 mss:1448 pmtu:9000 rcvmss:1448 advmss:8948 cwnd:10 bytes_sent:623 bytes_acked:624 bytes_received:57908 segs_out:18 segs_in:49 data_segs_out:3 data_segs_in:45 send 145162907bps lastsnd:73352 lastrcv:72132 lastack:67132 pacing_rate 290053208bps delivery_rate 24965512bps delivered:4 app_limited busy:1ms rcv_rtt:1 rcv_space:56588 rcv_ssthresh:77261 minrtt:0.464 snd_wnd:65536
+ESTAB      0      0      192.168.200.1:49752 192.168.200.2:18801
+	 cubic wscale:10,10 rto:201 rtt:0.853/0.694 ato:49 mss:8948 pmtu:9000 rcvmss:536 advmss:8948 cwnd:10 bytes_sent:8943988 bytes_acked:8943989 bytes_received:528 segs_out:8702 segs_in:7623 data_segs_out:8690 data_segs_in:39 send 839202814bps lastsnd:34 lastrcv:7912 lastack:34 pacing_rate 1677668080bps delivery_rate 1704380952bps delivered:8691 app_limited busy:9782ms rcv_space:56588 rcv_ssthresh:56588 minrtt:0.042 snd_wnd:67584
+
+$ ss -tn | grep 192.168.88.1
+ESTAB      0      0                                 192.168.88.1:18792         192.168.88.2:45198       
+ESTAB      0      0                                 192.168.88.1:18800         192.168.88.2:53606       

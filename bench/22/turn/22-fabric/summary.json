@@ -1,0 +1,49 @@
+{
+  "schema": "bench10-mic-summary/1",
+  "label": "22-fabric",
+  "started_iso": "2026-09-08T02:23:40.570Z",
+  "ended_iso": "2026-09-08T02:23:46.407Z",
+  "argv": [
+    "bench/10/mic_feed.py",
+    "--inputs",
+    "bench/22/inputs-1turn.tsv",
+    "--count",
+    "1",
+    "--drive-speak",
+    "0",
+    "--turn-timeout",
+    "420",
+    "--driven-grace",
+    "240",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/22/turn/22-fabric",
+    "--label",
+    "22-fabric"
+  ],
+  "host": "gx10-1",
+  "python": "3.12.14",
+  "url": "ws://127.0.0.1:18800/v1/realtime?session=reachy&drive=1&speak=0",
+  "session": "reachy",
+  "drive": true,
+  "drive_speak": false,
+  "chunk_ms": 80,
+  "tail_silence_s": 1.0,
+  "lead_silence_s": 1.0,
+  "gap_mode": "fixed",
+  "gap_s": 8.0,
+  "inputs": [
+    {
+      "id": "5639-40744-0009",
+      "duration_s": 2.375
+    }
+  ],
+  "utterances": 1,
+  "run_ids": [
+    "r498ead9a79be"
+  ],
+  "max_pacing_late_s": 0.0,
+  "store": "/home/ryan/.local/share/hexapod/hexapod.db",
+  "snapshot": "/home/ryan/Repos/Hexapod/bench/22/turn/22-fabric/store-snapshot.sqlite",
+  "chain_rows": 2,
+  "note": "drive=1 makes the gateway speak this socket too; the reply is synthesised twice while the Pi is attached as a driven speaker. See mic_feed.py's docstring."
+}
