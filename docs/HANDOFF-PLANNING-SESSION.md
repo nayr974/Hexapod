@@ -45,8 +45,36 @@ worker-side watchdog that aborts both containers when MemFree stays
 under 2 GiB with the GPU idle for 60 s; the one that should have fired
 at 05:14Z did not exist.
 
+**The cause, from the recipe's own memory ladder (gx10-2's post-mortem,
+59e20a4; gx10-1's series identical):** it was not the repack. The repack
+finished by 05:14Z and the KV pool allocated cleanly at 05:16:27Z (6.0
+GiB, 593k tokens); both boxes wedged inside FlashInfer autotuning, the
+last line either engine wrote. The launcher pins `kv_cache_memory_bytes`
+at 6.0 GiB, and `OPEN-PROBLEMS.md:127-136` says that with a pin vLLM
+never subtracts its profiled peak and **`--gpu-memory-utilization` is
+ignored entirely**, so no host headroom was reserved at all; the ladder
+records 4.14 GiB working 3 of 3 and every value at or above 5.5 GiB
+dying 5 of 5, and 12 GiB "locked the node", which is our outcome in
+their words. "Initial free memory 107.69 GiB" in the log is
+`psutil.available`, which counts reclaimable cache; MemFree was 2.5 GiB.
+**Attempt 2's one change: drop the pin and take vLLM's suggested
+`--kv-cache-memory` verbatim (the ladder's rule 1), or pin 4.14 GiB;
+the profiler's suggestion on this pair has never been seen because the
+pin suppressed it, so capturing it is attempt 2's first output.** The
+watchdog for attempt 2 is written in results 24: MemFree under 2 GiB
+and GPU at 0 % for 60 s together (either alone false-positives during
+load) stops both containers by id with logs captured; against attempt
+1 it fires at 05:17:40Z instead of the power button at 05:44Z.
+
 **On the boxes now.** Both rebooted by hard power-off (gx10-2 had
-already rebooted itself). The robot's
+already rebooted itself). **The five robot user units are enabled under
+linger and came back on both reboots**: gx10-1's worker stopped its two
+again at 05:50Z on Ryan's standing word; gx10-2's three (Tier B, TTS,
+STT on 192.168.200.2) are running and holding 27.4 GiB of GPU. Ryan's
+call: `systemctl --user disable --now` on them for a genuinely-down day,
+or leave them and restore the robot (start `tier-a-vllm` then `brain` on
+gx10-1; gx10-2's three are already up). Attempt 2 must stop all five
+first either way. The robot's
 services are stopped on both (task 24 Part A) and do NOT start on boot;
 the bench containers were launched with `--restart no` and do not start
 either. `deploy/gx10-2/box.env` still binds the speech engines on
