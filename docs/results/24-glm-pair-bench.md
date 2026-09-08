@@ -3143,6 +3143,85 @@ maximum-length request and 13 % of a second against `max_num_seqs 6`, so the
 single-stream figures are the honest comparison and the sweep is pool-bound
 rather than GPU-bound. The acceptance gap is the drafter, not the fabric.
 
+#### The head's power and memory through Part E
+
+1 Hz sampler on rank 0, 30 s resolution. Part E ran 07:31–07:46Z from gx10-1
+against `192.168.200.2:8000`; this box served it and ran nothing itself.
+`bench/24/gx10-2/attempt3/partE-power-30s.txt`.
+
+```
+ts                    gpu%   gpuMiB  MemFree_GiB  power_W
+07:30:36Z    0   102585        3.63    11.34     idle, serving
+07:31:41Z   93   102585        3.48    36.13     E.2 decode begins
+07:32:47Z   94   102585        3.55    37.45
+07:33:20Z    0   102585        3.52    12.72     between runs
+07:36:39Z   94   102615        4.52    40.28     E.3 bench_c1c6
+07:37:47Z   96   102615        4.51    41.97
+07:39:24Z   96   102717        4.20    74.22     <- E.4, the 30k prefill
+07:42:12Z   96   102717        4.25    42.12
+07:45:35Z   94   102717        4.97    42.81
+07:46:40Z    0   102717        4.89    13.24     Part E ends
+```
+
+| | head (`gx10-2`, this box) | worker (`gx10-1`) |
+|---|---|---|
+| idle while serving | **11.39 W** mean (86 samples) | — |
+| single-stream decode | 36–42 W | 36 W |
+| 30k prefill peak | **74.22 W** | 64 W |
+| Part E mean / max | **35.33 W / 74.22 W** over 810 samples | — |
+| peak GPU utilisation | **96 %** | — |
+
+The head draws about 10 W more than the worker at prefill, which is what one
+would expect of the rank that holds the API server, the tokenizer and the
+scheduler on top of its half of the model. Neither box came close to a
+thermal or power limit.
+
+**The memory story is the quiet good news.** MemFree sat at **3.5–5.0 GiB
+throughout Part E** and drifted *upward* under load, where attempts 1 and 2
+died at 0.67 GiB. Resident GPU moved only 102,585 → 102,717 MiB across the
+whole of Part E — 132 MiB of drift for a 30k-token prefill and a ten-minute
+sweep. The 1,190 MiB the KV pin returned is the entire difference between a
+box that serves and a box that has to be power-cycled.
+
+#### The standing state, and how to get back to it
+
+**The pair is serving now and stays serving until Ryan says otherwise.**
+Part F's teardown waits on his word.
+
+**It is unauthenticated on the LAN.** `192.168.200.2:8000` binds `0.0.0.0`
+inside `--network host` — the named exception to task 17 C.1 the planning
+session ruled on, recorded with its exposure. There is no key on this server
+and no packet filter on this box since 2026-09-07, so anything that can route
+to `10.0.0.0/24` can send it prompts and spend the pair's GPU. That was
+acceptable for a bench measured in hours; **it is the thing to revisit first
+if this becomes something that runs overnight**, and Part F's teardown is the
+control that currently bounds it.
+
+**Nothing restarts it.** The container runs `-d --restart no`, so a reboot of
+either box leaves the pair down and does not bring it back — which is the
+right default for a bench and the opposite of the speech engines' behaviour
+that surprised us at 05:44Z. The three speech units remain `inactive` and
+`LoadState=not-found`; a reboot leaves them down too, and the restore list at
+the top of this file is what brings the robot back.
+
+**To relaunch the pair**, from a clean state on both boxes:
+
+```
+# both boxes, Ryan: sync; echo 3 | sudo tee /proc/sys/vm/drop_caches
+#                   sudo swapoff -a && sudo swapon -a && sudo sysctl vm.swappiness=0
+#   (swap ON at swappiness 0 -- never off; see Part C.2)
+# each box: arm bench/24/<box>/watchdog.sh and the 1 Hz sampler first
+gx10-1:  bench/24/launch-pair-hexapod.sh 1     # worker FIRST
+sleep 25
+gx10-2:  bench/24/launch-pair-hexapod.sh 0     # head, serves :8000
+```
+
+`vm.swappiness` does **not** survive a reboot — it came back at 60 after
+05:44Z and the recipe's own `OPEN-PROBLEMS:114-115` says to put it in
+`/etc/sysctl.d/` rather than applying it by hand, having lost three boots to
+exactly that. That file has still not been written; it is Ryan's, and it is
+the most likely way a future relaunch fails for a reason nobody remembers.
+
 #### Evidence, and one hazard worth repeating
 
 `bench/24/gx10-2/attempt3/` — the boot log as a **snapshot**, the 2,603-row
