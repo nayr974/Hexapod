@@ -1,0 +1,77 @@
+# Post-apply checks on gx10-1 asked by the planning session, read-only, no sudo
+# Host gx10-1  kernel 6.17.0-1032-nvidia  netplan.io 1.1.2-8ubuntu1~24.04.2  collected 2026-09-08T01:33:00Z
+
+$ ip route show default
+default via 192.168.200.2 dev enp1s0f0np0 proto static metric 100 
+default via 10.0.0.1 dev wlP9s9 proto dhcp src 10.0.0.44 metric 600 
+
+$ ip route get 1.1.1.1
+1.1.1.1 via 192.168.200.2 dev enp1s0f0np0 src 192.168.200.1 uid 1000 
+    cache 
+
+$ ping -M do -s 8972 -c 3 192.168.200.2
+PING 192.168.200.2 (192.168.200.2) 8972(9000) bytes of data.
+8980 bytes from 192.168.200.2: icmp_seq=1 ttl=64 time=0.317 ms
+8980 bytes from 192.168.200.2: icmp_seq=2 ttl=64 time=5.28 ms
+8980 bytes from 192.168.200.2: icmp_seq=3 ttl=64 time=3.03 ms
+
+--- 192.168.200.2 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2064ms
+rtt min/avg/max/mdev = 0.317/2.875/5.278/2.028 ms
+
+$ ping -M do -s 8972 -c 3 192.168.201.2
+PING 192.168.201.2 (192.168.201.2) 8972(9000) bytes of data.
+8980 bytes from 192.168.201.2: icmp_seq=1 ttl=64 time=0.268 ms
+8980 bytes from 192.168.201.2: icmp_seq=2 ttl=64 time=0.241 ms
+8980 bytes from 192.168.201.2: icmp_seq=3 ttl=64 time=0.216 ms
+
+--- 192.168.201.2 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2065ms
+rtt min/avg/max/mdev = 0.216/0.241/0.268/0.021 ms
+
+$ curl -sI -m 8 https://example.com
+HTTP/2 200 
+date: Tue, 08 Sep 2026 01:33:05 GMT
+content-type: text/html
+server: cloudflare
+last-modified: Wed, 02 Sep 2026 22:14:26 GMT
+allow: GET, HEAD
+accept-ranges: bytes
+age: 1236
+cf-cache-status: HIT
+cf-ray: a37a33fb1d775e5d-YVR
+
+
+$ ss -tn | grep 192.168.88.1
+ESTAB      0      0                                 192.168.88.1:18792              192.168.88.2:51704       
+ESTAB      0      0                                 192.168.88.1:18800              192.168.88.2:52596       
+
+$ cat /sys/class/net/enp1s0f0np0/mtu
+9000
+
+$ cat /sys/class/net/enP2p1s0f0np0/mtu
+9000
+
+$ ip -br addr show dev enp1s0f0np0
+enp1s0f0np0      UP             192.168.200.1/30 fe80::32c5:99ff:fe3f:6ad6/64 fe80::6ddd:3a6f:b03a:68db/64 
+
+$ ip -br addr show dev enP2p1s0f0np0
+enP2p1s0f0np0    UP             192.168.201.1/30 fe80::32c5:99ff:fe3f:6ada/64 fe80::b51e:7cba:f36e:accd/64 
+
+$ ip route get 10.0.0.46
+10.0.0.46 dev wlP9s9 src 10.0.0.44 uid 1000 
+    cache 
+
+$ ssh -o BatchMode=yes -o ConnectTimeout=5 192.168.200.2 true   # is there a passwordless path to gx10-2 for a throughput pull?
+Host key verification failed.
+exit=255
+
+# Throughput: skipped. gx10-2 serves only the three engines (8004, 8013, 18801), none of which
+# returns a large body; ssh over the fabric fails host-key verification and this session does not
+# accept host keys or edit SSH config (standing rule). Tools on this box if the peer wants a
+# server-side pair later:
+  iperf3  not installed
+  iperf   /usr/bin/iperf
+  nc      /usr/bin/nc
+  socat   not installed
+  pv      not installed

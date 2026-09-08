@@ -2177,6 +2177,153 @@ hold a pair rank and the speech engines at the same time, which is a scheduling
 decision for the planning session. **Applying the netplan file is Ryan's sudo
 step; nothing was configured.**
 
+### The apply (2026-09-08)
+
+Ryan applied the file at **01:11–01:23 UTC on 2026-09-08**. It did not go
+straight in: the first `netplan try` crashed, and the ten minutes to the
+successful apply went on finding out that the crash had nothing to do with this
+file. Raw record — sudo timeline, every after-state command, the journal
+evidence: `bench/19/pair/01-apply-gx10-1.txt`; the diagnostic script that broke
+the crash open: `bench/19/pair/netplan_err.py`. Every privileged step was
+Ryan's; the worker's part was read-only throughout.
+
+**The crash, and what it hid.** At 01:11:37Z:
+
+```
+  File "/usr/lib/python3/dist-packages/netplan/_utils.py", line 219, in _string_realloc_call_no_error
+    return ffi.string(buf).decode('utf-8')
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xf4 in position 112: invalid continuation byte
+```
+
+The chain above it — `command_try` → `is_revertable` → `configmanager.parse` →
+`load_yaml_hierarchy` → `_checked_lib_call` — is `netplan try` reading **every**
+file in `/etc/netplan` before it looks at the one you changed. A parse error
+came back from the C library and netplan's own error *printer* then died
+decoding it. The traceback is the reporter falling over; the real error never
+reached the screen, and `95-hexapod-pair.yaml` is not implicated anywhere in it.
+
+**The diagnosis.** `bench/19/pair/netplan_err.py` re-runs the same
+`load_yaml_hierarchy()` with the error string decoded `backslashreplace` rather
+than strict. Run as root at 01:16:39Z it printed `NetplanParserException ->
+Invalid YAML: control characters are not allowed:`, then a **blank** context
+line, a lone `^`, and `[raw len 119]` — the library quotes the offending line
+back at you, and the offending line is bytes that print as nothing. `sudo od -An
+-c -N 48` on the file the journal had been naming returned one row of sixteen
+`\0` and `*`: `/etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml` is
+**715 bytes of zeros**, dated **29 Sep 2025** — this box's install day — with a
+UUID matching no NetworkManager connection loaded here. And NM has been logging
+it at every start for the whole of this journal: `journalctl | grep -F
+'90-NM-2edf06d6' | grep -i 'Invalid YAML'` returns **79 lines**, first
+`2025-09-29T12:51:34`, last `2026-09-07T00:34:55`, under all four hostnames this
+box has had. **NM parses the hierarchy, hits the file, prints, and carries on —
+which is exactly why nobody had ever noticed.** `netplan try` does not carry on,
+and it had never been run on this box before. A year-old zeroed file, tolerated
+by one daemon and fatal to the other.
+
+**The fix.** At 01:20:40Z the file was **moved, not deleted**, to
+`/root/90-NM-2edf06d6-…yaml.corrupt` — there is no `sudo rm` anywhere in the
+timeline. The whole run, nine minutes fifty-six seconds from crash to apply:
+
+| time (UTC) | step | result |
+|---|---|---|
+| 01:11:28 | `sudo install -m 600 … 95-hexapod-pair.yaml` | in place, 7153 B, mode 600 root |
+| 01:11:37 | `sudo netplan try && sudo netplan apply` | **crash**, `UnicodeDecodeError` |
+| 01:16:39 | `sudo python3 netplan_err.py` | the real error, and the file it is in |
+| 01:20:15 | `sudo od -An -c -N 48 …90-NM-2edf06d6…` | 715 bytes of `\0` |
+| 01:20:40 | `sudo mv …` → `/root/…yaml.corrupt` | kept |
+| 01:20:50 | `sudo netplan try` | **accepted** |
+| 01:21:33 | `sudo netplan apply` | applied |
+
+**The checks after** — the five `bench/19/pair/routing-gx10-1.md` listed, plus
+the MTU line it added. Ryan's at 01:21–01:22Z, the worker's fresh read-only
+collection at 01:24:31Z:
+
+| # | check | result |
+|---|---|---|
+| 1 | `ping -c 5 192.168.200.2` | **5/5**, rtt min/avg/max/mdev `0.197/0.598/0.912/0.285` ms |
+| 2 | `ip route get 1.1.1.1` | `1.1.1.1 via 192.168.200.2 dev enp1s0f0np0 src 192.168.200.1` |
+| 3 | `curl -sI https://example.com` | `HTTP/2 200` — **gx10-2's masquerade works** |
+| 4 | `ss -tn \| grep 192.168.88.1` | still **two** ESTAB to `192.168.88.2`, ports 18792 and 18800 |
+| 5 | `ip route show default` | **two**: fabric `via 192.168.200.2 … metric 100`, Wi-Fi `via 10.0.0.1 dev wlP9s9 … metric 600` |
+| + | `cat /sys/class/net/{enp1s0f0np0,enP2p1s0f0np0}/mtu` | **9000** on both (1500 on both the night before) |
+| + | `ping -c 5 192.168.201.2` | 5/5, `0.204/0.479/0.748/0.183` ms — the second subnet answers too |
+| + | `ip route get 10.0.0.46` | still `dev wlP9s9` — the LAN, and the speech engines, did not move |
+| + | `resolvectl status enp1s0f0np0` | Link 29, Current DNS Server `10.0.0.1`; TTS health on `10.0.0.46:8013` **200** |
+
+**The cost was two NetworkManager restarts** — both `netplan try` and `netplan
+apply` deactivate every managed device and bounce the daemon. From its journal
+for 01:20:45–01:22:00:
+
+| bounce | trigger | NM PID | `wlP9s9` down | `enP7s7` down |
+|---|---|---|---|---|
+| 1 | `netplan try` 01:20:50 | 1702 → 3866753 | **7.8 s** (01:20:50.82 → 01:20:58.59) | **2.8 s** |
+| 2 | `netplan apply` 01:21:33 | 3866753 → 3868105 | **6.3 s** (01:21:33.82 → 01:21:40.09) | **1.3 s** |
+
+Wi-Fi re-associated to `Trogdor6G` and took `10.0.0.44` back from DHCP both
+times; `enP7s7` auto-activated `Wired connection 3` in about a second, same
+profile, not edited. **Everything that matters rode through.** The two head-link
+sockets to the Pi were still established three minutes later; `brain.service`
+was never restarted (`MainPID` 3639241, active since 2026-09-07 20:45:49 UTC);
+and `brain.log` carries 161 lines across 01:19–01:24 with no gap — the 10-second
+scheduler beat in all thirty buckets, zero `ERROR`, zero `WARNING`. Exactly one
+line is not a beat: `POST http://10.0.0.46:8004/v1/chat/completions "HTTP/1.1
+200 OK"` at 01:23:25, Tier-B on `gx10-2`, after the apply, fine.
+
+**The NM-management question, verified before the apply.** Would `renderer:
+networkd` really take the fabric ports off NetworkManager's hands, given this
+box has an NM-rendered ethernet (`enP7s7`) in the same hierarchy? The worker ran
+`/usr/libexec/netplan/generate --root-dir` (netplan 1.1.2) into a **private**
+root in the session scratchpad, twice — `renderer: networkd` global, then
+per-device — and got byte-identical output both ways: the empty
+`/run/NetworkManager/conf.d/10-globally-managed-devices.conf` override (which
+cancels the packaged `unmanaged-devices=*,except:type:wifi,…`), an
+`NM_UNMANAGED="0"` **allow** rule for `enP7s7`, and `NM_UNMANAGED="1"` **deny**
+rules for both fabric NICs. The global line was kept. The live box agrees:
+`nmcli` now reports both fabric NICs **`unmanaged`** where the probe the night
+before had them `disconnected` — NM managing them with no profile and a
+45-second DHCP transaction on each — and the restarted daemon sees both appear
+and then does nothing with them, while `enP7s7` and `wlP9s9` get their usual
+`unmanaged -> unavailable (reason 'managed')`. The flap is gone.
+
+**What is now true.** Outbound traffic leaves over the 200G DAC and is
+masqueraded by `gx10-2`; the house LAN, the head link and DNS still go the way
+they went, because a more specific route beats a default; the fabric NICs are
+unmanaged by NM and carry MTU 9000; the Wi-Fi default stays at metric 600.
+**The caveat in `routing-gx10-1.md` still stands and nothing here tests it**: if
+`gx10-2` is powered off or stops masquerading while the DAC still shows carrier,
+the metric-100 route stays preferred and outbound blackholes — inbound is
+unaffected, so a session from the LAN can always run the revert. And none of
+Part A through Part E moves: those runs were on the Wi-Fi path.
+
+### The planning session's post-apply checks (2026-09-08 01:33Z)
+
+Asked after both boxes had applied and `gx10-2` had enabled its forwarding
+and ufw. All read-only, no sudo; raw in
+`bench/19/pair/02-peer-checks-gx10-1.txt`.
+
+| check | result |
+|---|---|
+| `ip route show default` | two: fabric via 192.168.200.2 metric 100, Wi-Fi via 10.0.0.1 metric 600 |
+| `ip route get 1.1.1.1` | `via 192.168.200.2 dev enp1s0f0np0 src 192.168.200.1` |
+| `ping -M do -s 8972 -c 3 192.168.200.2` | 3/3 unfragmented 9000-byte frames, 0.317/2.875/5.278 ms |
+| `ping -M do -s 8972 -c 3 192.168.201.2` | 3/3 unfragmented, 0.216/0.241/0.268 ms |
+| `curl -sI https://example.com` | `HTTP/2 200` (cloudflare, cf-ray YVR) |
+| `ss -tn \| grep 192.168.88.1` | both Pi sockets ESTAB (18792 from :51704, 18800 from :52596) |
+| MTU enp1s0f0np0 / enP2p1s0f0np0 | 9000 / 9000 |
+| `ip route get 10.0.0.46` | still `dev wlP9s9`, the engines' path is unchanged |
+
+The jumbo pings are the check the routing note could not make before the
+apply: a 9000-byte frame crosses both /30s without fragmentation, so the
+MTU is 9000 at both ends of both links, not just on this box's side.
+
+**Throughput: skipped.** `gx10-2` serves nothing but the three engines,
+none of which returns a large body, and the one other path over the
+fabric, ssh to 192.168.200.2, stops at host-key verification, which this
+session does not override (standing rule: no SSH key or config changes).
+For a later pair test this box has `iperf` (v2) and `nc`; not `iperf3`,
+`socat` or `pv`. A server-side counterpart on `gx10-2` is that box's
+worker's to start.
+
 ## Acceptance
 
 | criterion | state | evidence |

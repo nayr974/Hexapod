@@ -1,0 +1,771 @@
+# The 200G pair fabric APPLIED on gx10-1
+#
+# Host:      gx10-1
+# Applied:   2026-09-08T01:11:37Z (first attempt, crashed) .. 2026-09-08T01:21:33Z (netplan apply)
+# Collected: 2026-09-08T01:24:31+00:00  (this file's read-only after-state)
+# Kernel:    6.17.0-1032-nvidia
+# netplan:   netplan.io 1.1.2-8ubuntu1~24.04.2   (dpkg-query -W netplan.io)
+# User:      ryan, groups: ryan adm sudo audio dip video plugdev users lpadmin docker render
+#
+# WHO DID WHAT.
+#
+#   RYAN, WITH SUDO. Every privileged step: the `install` of the netplan file,
+#   both `netplan try` runs, `netplan apply`, the `od` of the corrupt file, the
+#   `mv` that set it aside, and the two runs of the worker's read-only
+#   diagnostic script as root. The sudo timeline in section 1 is the journal's
+#   own record of those and is the complete list.
+#
+#   THE WORKER (this session), READ-ONLY. Wrote the diagnostic script
+#   (bench/19/pair/netplan_err.py -- it parses and prints, writes nothing),
+#   read the journal, ran the after-state collection in section 6, and ran a
+#   netplan generate into a PRIVATE root under the session scratchpad to check
+#   what the file would do to NetworkManager's device management (section 8).
+#   No sudo. No service restarted or stopped by the worker. Nothing outside
+#   this repo written. Nothing sent to gx10-2 beyond a plain HTTP health GET.
+#
+# Companions: bench/19/pair/00-connectx7-probe-gx10-1.txt (the cable, before),
+#             bench/19/pair/netplan-gx10-1.yaml (the file installed),
+#             bench/19/pair/routing-gx10-1.md (what it was meant to change),
+#             bench/19/pair/netplan_err.py (the diagnostic script).
+
+############################################################
+# 1. THE SUDO TIMELINE, FROM THE JOURNAL
+############################################################
+
+$ journalctl --no-pager -o short-iso --since "2026-09-08 01:10" | grep 'sudo.*COMMAND'
+
+2026-09-08T01:10:58+00:00 gx10-1 sudo[3863735]:     ryan : TTY=pts/1 ; PWD=/home/ryan ; USER=root ; COMMAND=/usr/bin/install -m 600 -o root -g root /home/ryan/Repos/Hexapod/bench/19/pair/netplan-gx10-1.yaml
+2026-09-08T01:11:28+00:00 gx10-1 sudo[3863804]:     ryan : TTY=pts/1 ; PWD=/home/ryan ; USER=root ; COMMAND=/usr/bin/install -m 600 -o root -g root /home/ryan/Repos/Hexapod/bench/19/pair/netplan-gx10-1.yaml /etc/netplan/95-hexapod-pair.yaml
+2026-09-08T01:11:37+00:00 gx10-1 sudo[3863820]:     ryan : TTY=pts/1 ; PWD=/home/ryan ; USER=root ; COMMAND=/usr/sbin/netplan try
+2026-09-08T01:15:54+00:00 gx10-1 sudo[3865058]:     ryan : TTY=pts/1 ; PWD=/home/ryan ; USER=root ; COMMAND=/usr/bin/python3 /tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/netplan_err.py
+2026-09-08T01:16:39+00:00 gx10-1 sudo[3865811]:     ryan : TTY=pts/1 ; PWD=/home/ryan ; USER=root ; COMMAND=/usr/bin/python3 /tmp/claude-1000/-home-ryan/16d3e02e-ad1b-49a1-b79a-f2b08c6f5b2e/scratchpad/netplan_err.py
+2026-09-08T01:20:15+00:00 gx10-1 sudo[3866382]:     ryan : TTY=pts/1 ; PWD=/home/ryan ; USER=root ; COMMAND=/usr/bin/od -An -c -N 48 /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml
+2026-09-08T01:20:40+00:00 gx10-1 sudo[3866433]:     ryan : TTY=pts/1 ; PWD=/home/ryan ; USER=root ; COMMAND=/usr/bin/mv /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml /root/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml.corrupt
+2026-09-08T01:20:50+00:00 gx10-1 sudo[3866448]:     ryan : TTY=pts/1 ; PWD=/home/ryan ; USER=root ; COMMAND=/usr/sbin/netplan try
+2026-09-08T01:21:33+00:00 gx10-1 sudo[3867833]:     ryan : TTY=pts/1 ; PWD=/home/ryan ; USER=root ; COMMAND=/usr/sbin/netplan apply
+
+# The 01:15:54 line is trimmed here at "netplan_err.py": the journal repeats the
+# argument several times over, which is a shell-history artefact of how the
+# command was pasted, not extra arguments. Its TIME is kept as recorded. The
+# 01:16:39 line is the run whose output is quoted in section 3 and needed no
+# trimming.
+#
+# Note there is no `sudo rm` anywhere in this list. The corrupt file was MOVED
+# to /root, not deleted (01:20:40). Nothing was removed from this box.
+
+############################################################
+# 2. THE FIRST ATTEMPT CRASHED (Ryan's paste, verbatim)
+############################################################
+
+# 2026-09-08T01:11:28Z the file was installed; 2026-09-08T01:11:37Z:
+$ sudo netplan try && sudo netplan apply
+
+Traceback (most recent call last):
+  File "/usr/sbin/netplan", line 23, in <module>
+    netplan.main()
+  File "/usr/lib/python3/dist-packages/netplan_cli/cli/core.py", line 60, in main
+    self.run_command()
+  File "/usr/lib/python3/dist-packages/netplan_cli/cli/utils.py", line 236, in run_command
+    self.func()
+  File "/usr/lib/python3/dist-packages/netplan_cli/cli/commands/try_command.py", line 65, in command_try
+    if not self.is_revertable():
+  File "/usr/lib/python3/dist-packages/netplan_cli/cli/commands/try_command.py", line 111, in is_revertable
+    self.config_manager.parse()
+  File "/usr/lib/python3/dist-packages/netplan_cli/configmanager.py", line 116, in parse
+    parser.load_yaml_hierarchy(rootdir='/')
+  File "/usr/lib/python3/dist-packages/netplan/parser.py", line 71, in load_yaml_hierarchy
+    self._checked_lib_call(lib.netplan_parser_load_yaml_hierarchy, rootdir.encode('utf-8'))
+  File "/usr/lib/python3/dist-packages/netplan/parser.py", line 47, in _checked_lib_call
+    raise NetplanException.from_netplan_error(err)
+  File "/usr/lib/python3/dist-packages/netplan/_utils.py", line 219, in _string_realloc_call_no_error
+    return ffi.string(buf).decode('utf-8')
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xf4 in position 112: invalid continuation byte
+
+# READ THIS CAREFULLY. The crash is NOT in applying the new file. It is in
+# `netplan try`'s FIRST step -- is_revertable() -> configmanager.parse() ->
+# load_yaml_hierarchy('/') -- which reads EVERY file in /etc/netplan before it
+# looks at anything the user asked for. A parse error came back from the C
+# library, and netplan's own error-printing path (_string_realloc_call_no_error)
+# then died decoding that error message as UTF-8. So the traceback is the
+# error REPORTER falling over, and the real error never reached the screen.
+# The new file 95-hexapod-pair.yaml is not implicated by this traceback at all.
+
+############################################################
+# 3. THE DIAGNOSIS
+############################################################
+
+# The worker wrote bench/19/pair/netplan_err.py: it monkey-patches netplan's
+# _string_realloc_call_no_error to decode with errors='backslashreplace'
+# instead of strict, then runs the same load_yaml_hierarchy() the crash came
+# from. It parses and prints. It writes nothing, changes nothing, and takes an
+# optional root directory as argv[1] so it can be pointed at a private tree.
+# Ryan ran it as root at 2026-09-08T01:16:39Z (the 01:15:54 run was the same
+# command mis-pasted). Its output, verbatim:
+
+$ sudo python3 .../netplan_err.py
+NetplanParserException -> Invalid YAML: control characters are not allowed:
+
+                                                                            ^
+  [raw len 119]
+
+# The blank context line and the lone caret are the point: the library quotes
+# the offending line back at you, and the offending line is NOTHING -- bytes
+# that print as nothing. `[raw len 119]` is the length of the whole error
+# string. Those quoted bytes are what the strict UTF-8 decode choked on at
+# "position 112".
+#
+# Which file? The journal has been naming it, at every NetworkManager start,
+# for as long as this journal goes back:
+
+$ sudo od -An -c -N 48 /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml
+  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+*
+
+# Sixteen NUL bytes and `*` -- od's "the rest is identical". The file is 715
+# bytes of zeros. Its listing, from the probe taken the night before
+# (bench/19/pair/00-connectx7-probe-gx10-1.txt section 8):
+#
+#   -rw-------   1 root root   715 Sep 29  2025 90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml
+#
+# Dated 29 Sep 2025 -- the day this box was installed. Its UUID,
+# 2edf06d6-a4d8-4336-95d9-d76c293f806f, matches NO NetworkManager connection
+# loaded on this box: the live profiles are 82a79774 (Trogdor6G), ca5b37b7
+# (Wired connection 3), and the other 90-NM-*.yaml files. It is a dead
+# NetworkManager-rendered stub that was zeroed at install time and has sat
+# there ever since.
+
+# THE JOURNAL HAS BEEN LOGGING THIS AT EVERY BOOT. NetworkManager parses the
+# netplan hierarchy too, hits the same file, prints, and CARRIES ON -- which is
+# exactly why nobody had ever noticed. netplan try/apply does not carry on.
+#
+# All of it, unedited:
+
+$ journalctl --no-pager -o short-iso | grep -F '90-NM-2edf06d6' | grep -i 'Invalid YAML'
+
+2025-09-29T12:51:34+00:00 gx10-f22c NetworkManager[1825]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:51:32+00:00 gx10-4d9b NetworkManager[1816]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:51:40+00:00 gx10-4d9b NetworkManager[3427]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:51:40+00:00 gx10-4d9b NetworkManager[3546]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:51:40+00:00 gx10-4d9b NetworkManager[3705]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:51:40+00:00 gx10-4d9b NetworkManager[3886]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:51:41+00:00 gx10-4d9b NetworkManager[4094]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:51:41+00:00 gx10-4d9b NetworkManager[4259]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:51:41+00:00 gx10-4d9b NetworkManager[4378]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:51:42+00:00 gx10-4d9b NetworkManager[4497]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:51:42+00:00 gx10-4d9b NetworkManager[4616]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:51:42+00:00 gx10-4d9b NetworkManager[4736]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:51:43+00:00 gx10-4d9b NetworkManager[4854]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:51:43+00:00 gx10-4d9b NetworkManager[4972]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:51:43+00:00 gx10-4d9b NetworkManager[5090]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:51:43+00:00 gx10-4d9b NetworkManager[5208]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:33+00:00 gx10-4d9b NetworkManager[1822]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:35+00:00 gx10-4d9b NetworkManager[1550]: netplan_delete_connection: Cannot parse input: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:35+00:00 gx10-4d9b NetworkManager[2271]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:41+00:00 gx10-4d9b NetworkManager[3536]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:41+00:00 gx10-4d9b NetworkManager[3693]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:41+00:00 gx10-4d9b NetworkManager[3863]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:41+00:00 gx10-4d9b NetworkManager[4076]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:42+00:00 gx10-4d9b NetworkManager[4231]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:42+00:00 gx10-4d9b NetworkManager[4346]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:42+00:00 gx10-4d9b NetworkManager[4461]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:43+00:00 gx10-4d9b NetworkManager[4576]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:43+00:00 gx10-4d9b NetworkManager[4693]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:43+00:00 gx10-4d9b NetworkManager[4807]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:44+00:00 gx10-4d9b NetworkManager[4921]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:44+00:00 gx10-4d9b NetworkManager[5035]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:44+00:00 gx10-4d9b NetworkManager[5149]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2025-09-29T12:53:45+00:00 gx10-4d9b NetworkManager[5263]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:04:28+00:00 gx10-4d9b NetworkManager[1861]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:33+00:00 gx10-6ad5 NetworkManager[1807]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:36+00:00 gx10-6ad5 NetworkManager[1549]: netplan_delete_connection: Cannot parse input: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:36+00:00 gx10-6ad5 NetworkManager[2227]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:36+00:00 gx10-6ad5 NetworkManager[1549]: netplan_delete_connection: Cannot parse input: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:36+00:00 gx10-6ad5 NetworkManager[2471]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:41+00:00 gx10-6ad5 NetworkManager[3603]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:42+00:00 gx10-6ad5 NetworkManager[3762]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:42+00:00 gx10-6ad5 NetworkManager[3924]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:42+00:00 gx10-6ad5 NetworkManager[4137]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:43+00:00 gx10-6ad5 NetworkManager[4300]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:43+00:00 gx10-6ad5 NetworkManager[4415]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:43+00:00 gx10-6ad5 NetworkManager[4529]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:44+00:00 gx10-6ad5 NetworkManager[4643]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:44+00:00 gx10-6ad5 NetworkManager[4757]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:44+00:00 gx10-6ad5 NetworkManager[4872]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:44+00:00 gx10-6ad5 NetworkManager[4998]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:45+00:00 gx10-6ad5 NetworkManager[5113]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:45+00:00 gx10-6ad5 NetworkManager[5228]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:05:45+00:00 gx10-6ad5 NetworkManager[5343]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:21:46+00:00 gx10-6ad5 NetworkManager[85505]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:21:54+00:00 gx10-6ad5 NetworkManager[85673]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:22:39+00:00 gx10-6ad5 NetworkManager[85498]: netplan_delete_connection: Cannot parse input: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: aliases are not supported:
+2026-09-03T20:22:39+00:00 gx10-6ad5 NetworkManager[111328]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:22:39+00:00 gx10-6ad5 NetworkManager[85498]: netplan_delete_connection: Cannot parse input: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: aliases are not supported:
+2026-09-03T20:22:39+00:00 gx10-6ad5 NetworkManager[111497]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:22:40+00:00 gx10-6ad5 NetworkManager[85498]: netplan_delete_connection: Cannot parse input: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: aliases are not supported:
+2026-09-03T20:22:40+00:00 gx10-6ad5 NetworkManager[111608]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T20:32:13+00:00 gx10-6ad5 NetworkManager[2251]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T21:03:21+00:00 gx10-6ad5 NetworkManager[16284]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T21:03:32+00:00 gx10-6ad5 NetworkManager[16435]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T21:16:23+00:00 gx10-1 NetworkManager[2937]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T21:25:41+00:00 gx10-1 NetworkManager[2028]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T21:36:38+00:00 gx10-1 NetworkManager[2044]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T21:40:11+00:00 gx10-1 NetworkManager[2033]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T21:50:17+00:00 gx10-1 NetworkManager[2041]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T23:00:02+00:00 gx10-1 NetworkManager[2212]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T23:15:15+00:00 gx10-1 NetworkManager[2039]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T23:33:14+00:00 gx10-1 NetworkManager[2086]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-03T23:40:43+00:00 gx10-1 NetworkManager[1984]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-04T05:24:57+00:00 gx10-1 NetworkManager[1928]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-04T05:30:54+00:00 gx10-1 NetworkManager[2089]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-06T05:51:48+00:00 gx10-1 NetworkManager[1963]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-07T00:34:07+00:00 gx10-1 NetworkManager[1474048]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-07T00:34:26+00:00 gx10-1 NetworkManager[1474339]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+2026-09-07T00:34:55+00:00 gx10-1 NetworkManager[1477567]: /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml:1:1: Invalid YAML: control characters are not allowed:
+
+# 79 lines. First 2025-09-29T12:51:34, last 2026-09-07T00:34:55 -- i.e. from the
+# install of this box to the day before the cable went in. By date:
+#   33  2025-09-29    (install day, hostnames gx10-f22c and gx10-4d9b)
+#   40  2026-09-03    (gx10-4d9b -> gx10-6ad5 -> gx10-1, the box being renamed)
+#    2  2026-09-04
+#    1  2026-09-06    (05:51:48, the start of the boot this box is still on)
+#    3  2026-09-07    (00:34, the last NetworkManager restart before the apply)
+# By host: 1 gx10-f22c, 33 gx10-4d9b, 30 gx10-6ad5, 15 gx10-1 -- the same box
+# under the names it has had.
+#
+# The variant text on some lines is NetworkManager's own wrapper:
+#   netplan_delete_connection: Cannot parse input: ... Invalid YAML: ...
+# and on three 2026-09-03T20:22 lines the library reports "aliases are not
+# supported" rather than "control characters are not allowed" -- the same zero
+# bytes, a different guess by the YAML scanner about what it was looking at.
+
+$ journalctl --list-boots        (tail)
+ -4 d1ffe2906339425f9c82bb4afc58ce3f Thu 2026-09-03 23:33:10 UTC Thu 2026-09-03 23:40:12 UTC
+ -3 528d4fd71c1b41da854c05d44499f792 Thu 2026-09-03 23:40:41 UTC Fri 2026-09-04 05:24:29 UTC
+ -2 9f1a2c150b9c4023b6d3e79c4517bc17 Fri 2026-09-04 05:24:56 UTC Fri 2026-09-04 05:30:10 UTC
+ -1 6d09eeecb5484847918501a0c6d7c682 Fri 2026-09-04 05:30:52 UTC Sun 2026-09-06 05:50:02 UTC
+  0 1527639d59644b8187c250591e08d9f2 Sun 2026-09-06 05:51:46 UTC Tue 2026-09-08 01:25:01 UTC
+
+# The current boot started 2026-09-06 05:51:46 UTC. The file's mtime is
+# 29 Sep 2025. So: the fault is older than every boot in this journal, it is
+# older than the cable, it is older than the repo's work on this box, and it
+# has nothing to do with 95-hexapod-pair.yaml. `netplan try` had simply never
+# been run on this box before tonight.
+
+############################################################
+# 4. THE FIX AND THE APPLY
+############################################################
+
+# 2026-09-08T01:20:40Z -- MOVED, NOT DELETED:
+$ sudo mv /etc/netplan/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml \
+          /root/90-NM-2edf06d6-a4d8-4336-95d9-d76c293f806f.yaml.corrupt
+
+# 2026-09-08T01:20:50Z:
+$ sudo netplan try        # accepted
+
+# 2026-09-08T01:21:33Z:
+$ sudo netplan apply
+
+# Elapsed from the first crash (01:11:37) to the apply (01:21:33): 9 min 56 s.
+
+############################################################
+# 5. RYAN'S CHECKS IMMEDIATELY AFTER APPLY (his pastes, verbatim)
+############################################################
+
+$ ping -c 5 192.168.200.2
+5 packets transmitted, 5 received, 0% packet loss
+rtt min/avg/max/mdev = 0.197/0.598/0.912/0.285 ms
+
+$ ip route get 1.1.1.1
+1.1.1.1 via 192.168.200.2 dev enp1s0f0np0 src 192.168.200.1 uid 1000
+
+$ ss -tn | grep 192.168.88.1
+ESTAB  0  0  192.168.88.1:18792  192.168.88.2:51704
+ESTAB  0  0  192.168.88.1:18800  192.168.88.2:52596
+
+# Two established sockets to the Pi, the same two ports the routing note named
+# before the change. The head link did not blink.
+
+############################################################
+# 6. THE WORKER'S OWN AFTER-STATE, READ-ONLY, 2026-09-08T01:24:31Z
+############################################################
+#
+# Fresh collection, three minutes after the apply. Every command is shown with
+# its output. No sudo. Refusals are recorded verbatim where they happened.
+
+COLLECTED 2026-09-08T01:24:40+0000
+
+$ ip route show default
+default via 192.168.200.2 dev enp1s0f0np0 proto static metric 100 
+default via 10.0.0.1 dev wlP9s9 proto dhcp src 10.0.0.44 metric 600 
+
+$ ip -br addr show enp1s0f0np0
+enp1s0f0np0      UP             192.168.200.1/30 fe80::32c5:99ff:fe3f:6ad6/64 fe80::6ddd:3a6f:b03a:68db/64 
+
+$ ip -br addr show enP2p1s0f0np0
+enP2p1s0f0np0    UP             192.168.201.1/30 fe80::32c5:99ff:fe3f:6ada/64 fe80::b51e:7cba:f36e:accd/64 
+
+$ cat /sys/class/net/enp1s0f0np0/mtu
+9000
+
+$ cat /sys/class/net/enP2p1s0f0np0/mtu
+9000
+
+$ ping -c 5 192.168.201.2
+PING 192.168.201.2 (192.168.201.2) 56(84) bytes of data.
+64 bytes from 192.168.201.2: icmp_seq=1 ttl=64 time=0.581 ms
+64 bytes from 192.168.201.2: icmp_seq=2 ttl=64 time=0.748 ms
+64 bytes from 192.168.201.2: icmp_seq=3 ttl=64 time=0.376 ms
+64 bytes from 192.168.201.2: icmp_seq=4 ttl=64 time=0.487 ms
+64 bytes from 192.168.201.2: icmp_seq=5 ttl=64 time=0.204 ms
+
+--- 192.168.201.2 ping statistics ---
+5 packets transmitted, 5 received, 0% packet loss, time 4122ms
+rtt min/avg/max/mdev = 0.204/0.479/0.748/0.183 ms
+
+$ ip route get 1.1.1.1
+1.1.1.1 via 192.168.200.2 dev enp1s0f0np0 src 192.168.200.1 uid 1000 
+    cache 
+
+$ ip route get 10.0.0.46
+10.0.0.46 dev wlP9s9 src 10.0.0.44 uid 1000 
+    cache 
+
+$ curl -sI -m 8 https://example.com | head -1
+HTTP/2 200 
+
+$ resolvectl status enp1s0f0np0
+Link 29 (enp1s0f0np0)
+    Current Scopes: DNS
+         Protocols: +DefaultRoute -LLMNR -mDNS -DNSOverTLS DNSSEC=no/unsupported
+Current DNS Server: 10.0.0.1
+       DNS Servers: 10.0.0.1
+
+$ nmcli -t -f DEVICE,STATE,CONNECTION dev status
+wlP9s9:connected:Trogdor6G
+enP7s7:connected:Wired connection 3
+docker0:connected (externally):docker0
+lo:connected (externally):lo
+p2p-dev-wlP9s9:disconnected:
+enP2p1s0f1np1:unavailable:
+enp1s0f1np1:unavailable:
+enP2p1s0f0np0:unmanaged:
+enp1s0f0np0:unmanaged:
+
+$ ss -tn | grep 192.168.88.1
+ESTAB      0      0                                 192.168.88.1:18792         192.168.88.2:51704       
+ESTAB      0      0                                 192.168.88.1:18800         192.168.88.2:52596       
+
+$ ls -la /etc/netplan/
+total 48
+drwxr-xr-x   2 root root  4096 Sep  8 01:20 .
+drwxr-xr-x 176 root root 12288 Sep  4 16:27 ..
+-rw-------   1 root root   101 Sep 29  2025 00-installer-config.yaml
+-rw-------   1 root root   654 Sep  3 21:03 90-NM-82a79774-42ac-4c79-a1e6-edd5483ef004.yaml
+-rw-------   1 root root  1109 Sep  3 20:05 90-NM-840fe686-c06b-444e-a715-c30933160368.yaml
+-rw-------   1 root root  1109 Sep 29  2025 90-NM-8d5e070b-9add-40de-aa90-c56bb32c1381.yaml
+-rw-------   1 root root  1109 Sep 29  2025 90-NM-a93a979d-6206-4007-8def-36dba55e74b2.yaml
+-rw-------   1 root root   631 Sep  7 00:34 90-NM-ca5b37b7-c3ee-3905-a1db-fdc5efcf4239.yaml
+-rw-------   1 root root  7153 Sep  8 01:11 95-hexapod-pair.yaml
+
+$ ls -la /run/NetworkManager/conf.d/
+total 0
+drwxr-xr-x 2 root root  60 Sep  8 01:21 .
+drwxr-xr-x 5 root root 140 Sep  8 01:21 ..
+-rw-r--r-- 1 root root   0 Sep  8 01:21 10-globally-managed-devices.conf
+
+$ cat /run/NetworkManager/conf.d/10-globally-managed-devices.conf
+(exit 0; file is 0 bytes -- an empty override)
+
+$ ls /run/systemd/network/
+10-netplan-enp1s0f0np0.link
+10-netplan-enp1s0f0np0.network
+10-netplan-enP2p1s0f0np0.link
+10-netplan-enP2p1s0f0np0.network
+10-netplan-NM-ca5b37b7-c3ee-3905-a1db-fdc5efcf4239.link
+
+$ cat /run/udev/rules.d/90-netplan.rules
+cat: /run/udev/rules.d/90-netplan.rules: Permission denied
+
+$ curl -s -m 5 -o /dev/null -w %{http_code} http://10.0.0.46:8013/health
+200
+
+$ systemctl --user show brain.service -p MainPID -p ActiveState
+MainPID=3639241
+ActiveState=active
+
+# NOTES ON SECTION 6.
+#
+# * The two `ip -br addr show` calls are SEPARATE commands on purpose.
+#   `ip -br addr show enp1s0f0np0 enP2p1s0f0np0` is a syntax error -- iproute2
+#   takes one device there -- so naming both in one call gets you nothing.
+#
+# * BOTH default routes are present, which is what routing-gx10-1.md said had
+#   to be true: fabric at metric 100 wins, Wi-Fi stays in the table at 600 as
+#   the route that remains if the fabric one ever goes away.
+#
+# * MTU reads 9000 on both fabric NICs. It was 1500 on both in last night's
+#   probe. The plan wants this re-checked after every reboot: a firmware
+#   capsule reboot has been seen resetting one side to 1500, and that shows up
+#   as IBV_WC_RETRY_EXC_ERR(12) on large transfers, not as an MTU error.
+#
+# * `curl -sI https://example.com` returned `HTTP/2 200` over the fabric route.
+#   That is the check that tests gx10-2's MASQUERADE, not just the route: a
+#   route with no NAT behind it hangs here while `ip route get` still looks
+#   right. It works.
+#
+# * `ip route get 10.0.0.46` still names wlP9s9. The house LAN keeps its own
+#   link route via Wi-Fi, so the speech engines on gx10-2 are still reached the
+#   way every Part A-E measurement in results 19 reached them. The fabric moved
+#   the internet, not the LAN.
+#
+# * `resolvectl status enp1s0f0np0` shows Link 29 with Current DNS Server
+#   10.0.0.1 -- the nameserver the file sets on the first fabric NIC. 10.0.0.1
+#   is on 10.0.0.0/24, so resolver traffic does not actually traverse the
+#   fabric.
+#
+# * `nmcli` now says `unmanaged` for BOTH fabric NICs. Last night's probe said
+#   `disconnected` for both, i.e. NM was managing them with no profile and was
+#   running a 45-second DHCP transaction on each. That is over; see section 8.
+#
+# * `ss -tn | grep 192.168.88.1` still shows the same two established sockets to
+#   the Pi, ports 18792 and 18800, three minutes after the apply and after two
+#   NetworkManager restarts.
+#
+# * /etc/netplan/ now holds 95-hexapod-pair.yaml, 7153 bytes, mode 600 root --
+#   byte-identical in size to bench/19/pair/netplan-gx10-1.yaml in this repo.
+#   The corrupt 90-NM-2edf06d6-*.yaml is GONE from the listing (it is in /root).
+#   The files themselves stay unreadable to this user; only names and sizes are
+#   recorded, as in last night's probe.
+#
+# * REFUSED, verbatim, not retried with privilege:
+#     cat: /run/udev/rules.d/90-netplan.rules: Permission denied
+#   The generated udev rules are root-only on this box. What netplan generates
+#   there is instead shown in section 8, from a private root the worker could
+#   read.
+#
+# * /run/NetworkManager/conf.d/10-globally-managed-devices.conf exists and is
+#   ZERO BYTES. It is netplan's override of the packaged file of the same name
+#   (see section 8) and the empty file is the whole point of it.
+#
+# * TTS on gx10-2 answers 200. That is a plain HTTP health GET and the only
+#   thing this session sent to the other box.
+#
+# * brain.service: MainPID 3639241, active. Its ActiveEnterTimestamp is
+#   2026-09-07 20:45:49 UTC -- four and a half hours before the apply. The brain
+#   was not restarted by any of this.
+
+############################################################
+# 7. WHAT NETWORKMANAGER DID DURING THE TWO netplan RUNS
+############################################################
+
+$ journalctl --no-pager -o short-iso --since "2026-09-08 01:20:45" \
+             --until "2026-09-08 01:22:00" -u NetworkManager
+
+# 298 lines. Trimmed below to wlP9s9, enP7s7, the two fabric NICs, and the
+# service start/stop lines. Nothing else was removed from within those.
+
+2026-09-08T01:20:50+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830450.7874] device (enP7s7): state change: activated -> deactivating (reason 'user-requested', sys-iface-state: 'managed')
+2026-09-08T01:20:50+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830450.7884] audit: op="device-disconnect" interface="enP7s7" ifindex=2 pid=3866636 uid=0 result="success"
+2026-09-08T01:20:50+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830450.7987] device (enP7s7): state change: deactivating -> disconnected (reason 'user-requested', sys-iface-state: 'managed')
+2026-09-08T01:20:50+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830450.8205] device (wlP9s9): state change: activated -> deactivating (reason 'user-requested', sys-iface-state: 'managed')
+2026-09-08T01:20:50+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830450.8213] audit: op="device-disconnect" interface="wlP9s9" ifindex=7 pid=3866651 uid=0 result="success"
+2026-09-08T01:20:51+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830451.1763] device (wlP9s9): supplicant interface state: completed -> disconnected
+2026-09-08T01:20:51+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830451.1764] device (p2p-dev-wlP9s9): supplicant management interface state: completed -> disconnected
+2026-09-08T01:20:51+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830451.1765] device (wlP9s9): state change: deactivating -> disconnected (reason 'user-requested', sys-iface-state: 'managed')
+2026-09-08T01:20:51+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830451.1768] dhcp4 (wlP9s9): canceled DHCP transaction
+2026-09-08T01:20:51+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830451.1769] dhcp4 (wlP9s9): activation: beginning transaction (timeout in 45 seconds)
+2026-09-08T01:20:51+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830451.1769] dhcp4 (wlP9s9): state changed no lease
+2026-09-08T01:20:51+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830451.1770] dhcp6 (wlP9s9): canceled DHCP transaction
+2026-09-08T01:20:51+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830451.1770] dhcp6 (wlP9s9): activation: beginning transaction (timeout in 45 seconds)
+2026-09-08T01:20:51+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830451.1770] dhcp6 (wlP9s9): state changed no lease
+2026-09-08T01:20:51+00:00 gx10-1 systemd[1]: Stopping NetworkManager.service - Network Manager...
+2026-09-08T01:20:51+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830451.2541] device (wlP9s9): state change: disconnected -> unmanaged (reason 'unmanaged', sys-iface-state: 'managed')
+2026-09-08T01:20:51+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830451.3387] device (p2p-dev-wlP9s9): state change: disconnected -> unmanaged (reason 'removed', sys-iface-state: 'removed')
+2026-09-08T01:20:51+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830451.3555] dhcp4 (enp1s0f0np0): canceled DHCP transaction
+2026-09-08T01:20:51+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830451.3555] dhcp4 (enp1s0f0np0): state changed no lease
+2026-09-08T01:20:51+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830451.3965] dhcp4 (enP2p1s0f0np0): canceled DHCP transaction
+2026-09-08T01:20:51+00:00 gx10-1 NetworkManager[1702]: <info>  [1788830451.3965] dhcp4 (enP2p1s0f0np0): state changed no lease
+2026-09-08T01:20:51+00:00 gx10-1 systemd[1]: NetworkManager.service: Deactivated successfully.
+2026-09-08T01:20:51+00:00 gx10-1 systemd[1]: Stopped NetworkManager.service - Network Manager.
+2026-09-08T01:20:52+00:00 gx10-1 systemd[1]: Starting NetworkManager.service - Network Manager...
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.3490] device (enP2p1s0f0np0): carrier: link connected
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.3497] manager: (enP2p1s0f0np0): new Ethernet device (/org/freedesktop/NetworkManager/Devices/3)
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.3509] device (enP7s7): carrier: link connected
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.3511] manager: (enP7s7): new Ethernet device (/org/freedesktop/NetworkManager/Devices/5)
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.3511] device (enP7s7): state change: unmanaged -> unavailable (reason 'managed', sys-iface-state: 'external')
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.3521] device (enp1s0f0np0): carrier: link connected
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.3529] manager: (enp1s0f0np0): new Ethernet device (/org/freedesktop/NetworkManager/Devices/6)
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.3551] device (wlP9s9): driver supports Access Point (AP) mode
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.3555] manager: (wlP9s9): new 802.11 Wi-Fi device (/org/freedesktop/NetworkManager/Devices/8)
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.3558] device (wlP9s9): state change: unmanaged -> unavailable (reason 'managed', sys-iface-state: 'external')
+2026-09-08T01:20:53+00:00 gx10-1 systemd[1]: Started NetworkManager.service - Network Manager.
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.4362] device (enP7s7): state change: unavailable -> disconnected (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.4384] device (enP7s7): Activation: starting connection 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.4391] device (enP7s7): state change: disconnected -> prepare (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.4392] device (enP7s7): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.4395] device (enP7s7): state change: config -> ip-config (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.4734] device (wlP9s9): supplicant interface state: internal-starting -> disconnected
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.4734] Wi-Fi P2P device controlled by interface wlP9s9 created
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.4735] manager: (p2p-dev-wlP9s9): new 802.11 Wi-Fi P2P device (/org/freedesktop/NetworkManager/Devices/9)
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.4736] device (p2p-dev-wlP9s9): state change: unmanaged -> unavailable (reason 'managed', sys-iface-state: 'external')
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.4738] device (wlP9s9): state change: unavailable -> disconnected (reason 'supplicant-available', sys-iface-state: 'managed')
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.4740] device (p2p-dev-wlP9s9): state change: unavailable -> disconnected (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.5822] device (enP7s7): state change: ip-config -> ip-check (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.5844] device (enP7s7): state change: ip-check -> secondaries (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.5844] device (enP7s7): state change: secondaries -> activated (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:53+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830453.5847] device (enP7s7): Activation: successful, device activated.
+2026-09-08T01:20:57+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830457.1335] device (wlP9s9): Activation: starting connection 'Trogdor6G' (82a79774-42ac-4c79-a1e6-edd5483ef004)
+2026-09-08T01:20:57+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830457.1335] device (wlP9s9): state change: disconnected -> prepare (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:57+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830457.1337] device (wlP9s9): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:57+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830457.1338] device (wlP9s9): Activation: (wifi) access point 'Trogdor6G' has security, but secrets are required.
+2026-09-08T01:20:57+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830457.1338] device (wlP9s9): state change: config -> need-auth (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:57+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830457.1341] device (wlP9s9): state change: need-auth -> prepare (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:57+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830457.1342] device (wlP9s9): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:57+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830457.1343] device (wlP9s9): Activation: (wifi) connection 'Trogdor6G' has security, and secrets exist.  No new secrets needed.
+2026-09-08T01:20:57+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830457.2236] device (wlP9s9): supplicant interface state: disconnected -> authenticating
+2026-09-08T01:20:57+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830457.2236] device (p2p-dev-wlP9s9): supplicant management interface state: disconnected -> authenticating
+2026-09-08T01:20:57+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830457.2351] device (wlP9s9): supplicant interface state: authenticating -> associating
+2026-09-08T01:20:57+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830457.2351] device (p2p-dev-wlP9s9): supplicant management interface state: authenticating -> associating
+2026-09-08T01:20:57+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830457.3078] device (wlP9s9): supplicant interface state: associating -> 4way_handshake
+2026-09-08T01:20:57+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830457.3079] device (p2p-dev-wlP9s9): supplicant management interface state: associating -> 4way_handshake
+2026-09-08T01:20:58+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830458.3889] device (wlP9s9): supplicant interface state: 4way_handshake -> completed
+2026-09-08T01:20:58+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830458.3890] device (wlP9s9): Activation: (wifi) Stage 2 of 5 (Device Configure) successful. Connected to wireless network "Trogdor6G"
+2026-09-08T01:20:58+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830458.3890] device (p2p-dev-wlP9s9): supplicant management interface state: 4way_handshake -> completed
+2026-09-08T01:20:58+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830458.3891] device (wlP9s9): state change: config -> ip-config (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:58+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830458.3940] dhcp4 (wlP9s9): activation: beginning transaction (timeout in 45 seconds)
+2026-09-08T01:20:58+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830458.4107] dhcp4 (wlP9s9): state changed new lease, address=10.0.0.44, acd pending
+2026-09-08T01:20:58+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830458.5765] dhcp4 (wlP9s9): state changed new lease, address=10.0.0.44
+2026-09-08T01:20:58+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830458.5767] policy: set 'Trogdor6G' (wlP9s9) as default for IPv4 routing and DNS
+2026-09-08T01:20:58+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830458.5847] device (wlP9s9): state change: ip-config -> ip-check (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:58+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830458.5890] device (wlP9s9): state change: ip-check -> secondaries (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:58+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830458.5891] device (wlP9s9): state change: secondaries -> activated (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:20:58+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830458.5914] device (wlP9s9): Activation: successful, device activated.
+2026-09-08T01:21:00+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830460.2380] dhcp6 (wlP9s9): activation: beginning transaction (timeout in 45 seconds)
+2026-09-08T01:21:00+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830460.2383] policy: set 'Trogdor6G' (wlP9s9) as default for IPv6 routing and DNS
+2026-09-08T01:21:00+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830460.3481] dhcp6 (wlP9s9): state changed new lease
+2026-09-08T01:21:33+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830493.7833] device (enP7s7): state change: activated -> deactivating (reason 'user-requested', sys-iface-state: 'managed')
+2026-09-08T01:21:33+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830493.7839] audit: op="device-disconnect" interface="enP7s7" ifindex=2 pid=3868018 uid=0 result="success"
+2026-09-08T01:21:33+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830493.8030] device (enP7s7): state change: deactivating -> disconnected (reason 'user-requested', sys-iface-state: 'managed')
+2026-09-08T01:21:33+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830493.8190] device (wlP9s9): state change: activated -> deactivating (reason 'user-requested', sys-iface-state: 'managed')
+2026-09-08T01:21:33+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830493.8194] audit: op="device-disconnect" interface="wlP9s9" ifindex=7 pid=3868040 uid=0 result="success"
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830494.0606] device (wlP9s9): supplicant interface state: completed -> disconnected
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830494.0606] device (p2p-dev-wlP9s9): supplicant management interface state: completed -> disconnected
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830494.0607] device (wlP9s9): state change: deactivating -> disconnected (reason 'user-requested', sys-iface-state: 'managed')
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830494.0610] dhcp4 (wlP9s9): canceled DHCP transaction
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830494.0610] dhcp4 (wlP9s9): activation: beginning transaction (timeout in 45 seconds)
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830494.0610] dhcp4 (wlP9s9): state changed no lease
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830494.0611] dhcp6 (wlP9s9): canceled DHCP transaction
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830494.0611] dhcp6 (wlP9s9): activation: beginning transaction (timeout in 45 seconds)
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830494.0611] dhcp6 (wlP9s9): state changed no lease
+2026-09-08T01:21:34+00:00 gx10-1 systemd[1]: Stopping NetworkManager.service - Network Manager...
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830494.1476] device (wlP9s9): state change: disconnected -> unmanaged (reason 'unmanaged', sys-iface-state: 'managed')
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3866753]: <info>  [1788830494.2101] device (p2p-dev-wlP9s9): state change: disconnected -> unmanaged (reason 'removed', sys-iface-state: 'removed')
+2026-09-08T01:21:34+00:00 gx10-1 systemd[1]: NetworkManager.service: Deactivated successfully.
+2026-09-08T01:21:34+00:00 gx10-1 systemd[1]: Stopped NetworkManager.service - Network Manager.
+2026-09-08T01:21:34+00:00 gx10-1 systemd[1]: Starting NetworkManager.service - Network Manager...
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.8479] device (enP2p1s0f0np0): carrier: link connected
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.8494] manager: (enP2p1s0f0np0): new Ethernet device (/org/freedesktop/NetworkManager/Devices/3)
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.8512] device (enP7s7): carrier: link connected
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.8513] manager: (enP7s7): new Ethernet device (/org/freedesktop/NetworkManager/Devices/5)
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.8515] device (enP7s7): state change: unmanaged -> unavailable (reason 'managed', sys-iface-state: 'external')
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.8525] device (enp1s0f0np0): carrier: link connected
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.8531] manager: (enp1s0f0np0): new Ethernet device (/org/freedesktop/NetworkManager/Devices/6)
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.8543] device (wlP9s9): driver supports Access Point (AP) mode
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.8546] manager: (wlP9s9): new 802.11 Wi-Fi device (/org/freedesktop/NetworkManager/Devices/8)
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.8548] device (wlP9s9): state change: unmanaged -> unavailable (reason 'managed', sys-iface-state: 'external')
+2026-09-08T01:21:34+00:00 gx10-1 systemd[1]: Started NetworkManager.service - Network Manager.
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.9319] device (enP7s7): state change: unavailable -> disconnected (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.9325] device (enP7s7): Activation: starting connection 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.9325] device (enP7s7): state change: disconnected -> prepare (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.9326] device (enP7s7): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.9329] device (enP7s7): state change: config -> ip-config (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.9687] device (wlP9s9): supplicant interface state: internal-starting -> disconnected
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.9688] Wi-Fi P2P device controlled by interface wlP9s9 created
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.9689] manager: (p2p-dev-wlP9s9): new 802.11 Wi-Fi P2P device (/org/freedesktop/NetworkManager/Devices/9)
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.9690] device (p2p-dev-wlP9s9): state change: unmanaged -> unavailable (reason 'managed', sys-iface-state: 'external')
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.9691] device (wlP9s9): state change: unavailable -> disconnected (reason 'supplicant-available', sys-iface-state: 'managed')
+2026-09-08T01:21:34+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830494.9693] device (p2p-dev-wlP9s9): state change: unavailable -> disconnected (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:35+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830495.0754] device (enP7s7): state change: ip-config -> ip-check (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:35+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830495.0768] device (enP7s7): state change: ip-check -> secondaries (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:35+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830495.0768] device (enP7s7): state change: secondaries -> activated (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:35+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830495.0771] device (enP7s7): Activation: successful, device activated.
+2026-09-08T01:21:38+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830498.6374] device (wlP9s9): Activation: starting connection 'Trogdor6G' (82a79774-42ac-4c79-a1e6-edd5483ef004)
+2026-09-08T01:21:38+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830498.6374] device (wlP9s9): state change: disconnected -> prepare (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:38+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830498.6375] device (wlP9s9): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:38+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830498.6376] device (wlP9s9): Activation: (wifi) access point 'Trogdor6G' has security, but secrets are required.
+2026-09-08T01:21:38+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830498.6376] device (wlP9s9): state change: config -> need-auth (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:38+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830498.6380] device (wlP9s9): state change: need-auth -> prepare (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:38+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830498.6381] device (wlP9s9): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:38+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830498.6381] device (wlP9s9): Activation: (wifi) connection 'Trogdor6G' has security, and secrets exist.  No new secrets needed.
+2026-09-08T01:21:38+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830498.7251] device (wlP9s9): supplicant interface state: disconnected -> authenticating
+2026-09-08T01:21:38+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830498.7252] device (p2p-dev-wlP9s9): supplicant management interface state: disconnected -> authenticating
+2026-09-08T01:21:38+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830498.7363] device (wlP9s9): supplicant interface state: authenticating -> associating
+2026-09-08T01:21:38+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830498.7364] device (p2p-dev-wlP9s9): supplicant management interface state: authenticating -> associating
+2026-09-08T01:21:38+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830498.8109] device (wlP9s9): supplicant interface state: associating -> 4way_handshake
+2026-09-08T01:21:38+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830498.8109] device (p2p-dev-wlP9s9): supplicant management interface state: associating -> 4way_handshake
+2026-09-08T01:21:39+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830499.8947] device (wlP9s9): supplicant interface state: 4way_handshake -> completed
+2026-09-08T01:21:39+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830499.8947] device (wlP9s9): Activation: (wifi) Stage 2 of 5 (Device Configure) successful. Connected to wireless network "Trogdor6G"
+2026-09-08T01:21:39+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830499.8947] device (p2p-dev-wlP9s9): supplicant management interface state: 4way_handshake -> completed
+2026-09-08T01:21:39+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830499.8949] device (wlP9s9): state change: config -> ip-config (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:39+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830499.8970] dhcp4 (wlP9s9): activation: beginning transaction (timeout in 45 seconds)
+2026-09-08T01:21:39+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830499.9150] dhcp4 (wlP9s9): state changed new lease, address=10.0.0.44, acd pending
+2026-09-08T01:21:40+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830500.0785] dhcp4 (wlP9s9): state changed new lease, address=10.0.0.44
+2026-09-08T01:21:40+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830500.0788] policy: set 'Trogdor6G' (wlP9s9) as default for IPv4 routing and DNS
+2026-09-08T01:21:40+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830500.0869] device (wlP9s9): state change: ip-config -> ip-check (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:40+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830500.0900] device (wlP9s9): state change: ip-check -> secondaries (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:40+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830500.0901] device (wlP9s9): state change: secondaries -> activated (reason 'none', sys-iface-state: 'managed')
+2026-09-08T01:21:40+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830500.0924] device (wlP9s9): Activation: successful, device activated.
+2026-09-08T01:21:41+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830501.0948] dhcp6 (wlP9s9): activation: beginning transaction (timeout in 45 seconds)
+2026-09-08T01:21:41+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830501.0956] policy: set 'Trogdor6G' (wlP9s9) as default for IPv6 routing and DNS
+2026-09-08T01:21:41+00:00 gx10-1 NetworkManager[3868105]: <info>  [1788830501.1027] dhcp6 (wlP9s9): state changed new lease
+
+# READ IT AS TWO BOUNCES.
+#
+# BOUNCE 1 -- `netplan try` at 01:20:50. It deactivates every managed device and
+# restarts NetworkManager (old PID 1702 -> new PID 3866753):
+#   01:20:50.787  enP7s7  activated -> deactivating (user-requested)
+#   01:20:50.820  wlP9s9  activated -> deactivating (user-requested)
+#   01:20:51      NetworkManager.service stopped, then started
+#   01:20:53.584  enP7s7  Activation: successful       ->  2.8 s down
+#   01:20:58.589  wlP9s9  Activation: successful       ->  7.8 s down
+# Wi-Fi re-associated to Trogdor6G at 01:20:58 and took back 10.0.0.44 from
+# DHCP. The 4-way handshake is the whole of the delay.
+#
+# BOUNCE 2 -- `netplan apply` at 01:21:33. Same shape (PID 3866753 -> 3868105):
+#   01:21:33.783  enP7s7  activated -> deactivating
+#   01:21:33.819  wlP9s9  activated -> deactivating
+#   01:21:34      NetworkManager.service stopped, then started
+#   01:21:35.077  enP7s7  Activation: successful       ->  1.3 s down
+#   01:21:40.090  wlP9s9  Activation: successful       ->  6.3 s down
+# enP7s7 came back on 'Wired connection 3' (ca5b37b7-c3ee-3905-a1db-fdc5efcf4239)
+# in about a second both times, auto-activated, same profile, not edited.
+#
+# THE FABRIC NICS ARE THE INTERESTING PART. Before the restart, the OLD
+# NetworkManager was running DHCP on them and cancelled it on the way out:
+#   01:20:51.3555  dhcp4 (enp1s0f0np0):   canceled DHCP transaction
+#   01:20:51.3965  dhcp4 (enP2p1s0f0np0): canceled DHCP transaction
+# After each restart the new NetworkManager sees them appear --
+#   "manager: (enp1s0f0np0): new Ethernet device"
+#   "manager: (enP2p1s0f0np0): new Ethernet device"
+# -- and then does NOTHING with them. No state change to unavailable or
+# disconnected, no dhcp4, no activation, ever again. Compare the same instant
+# for enP7s7 and wlP9s9, which both get "state change: unmanaged -> unavailable
+# (reason 'managed')". The two fabric ports are on the deny-list now. That is
+# the udev rule from section 8 taking effect, and it is what `nmcli` reporting
+# `unmanaged` in section 6 means.
+#
+# THE BRAIN AND THE HEAD LINK RODE THROUGH BOTH. brain.service's own journal is
+# empty for the window (it logs to a file), and
+# ~/.local/state/hexapod/log/brain.log carries 161 lines across 01:19:00-01:24:00
+# with no gap: its 10-second scheduler beat fires in all 30 of the 10-second
+# buckets in that span, through both NetworkManager restarts, with zero ERROR
+# and zero WARNING. Exactly one of those 161 lines is not a scheduler beat:
+#   2026-09-08 01:23:25,423 INFO  httpx: HTTP Request: POST http://10.0.0.46:8004/v1/chat/completions "HTTP/1.1 200 OK"
+# -- a Tier-B call to gx10-2 over the house LAN, after the apply, HTTP 200.
+
+############################################################
+# 8. WHAT THE WORKER VERIFIED BEFORE RECOMMENDING THE APPLY
+############################################################
+#
+# The worry was NetworkManager management. netplan tells NM not to manage a
+# device it renders with networkd by (a) writing an EMPTY
+# /run/NetworkManager/conf.d/10-globally-managed-devices.conf that overrides the
+# packaged one, and (b) writing NM_UNMANAGED udev rules. The packaged file it
+# overrides, on this box:
+#
+#   $ cat /usr/lib/NetworkManager/conf.d/10-globally-managed-devices.conf
+#   [keyfile]
+#   unmanaged-devices=*,except:type:wifi,except:type:gsm,except:type:cdma
+#
+# That line would leave every ethernet device unmanaged. netplan's empty
+# override cancels it, and then the per-device udev rules decide. The question
+# was whether an NM-rendered ethernet in the hierarchy (this box has one:
+# enP7s7 / 'Wired connection 3') changes that, and whether `renderer: networkd`
+# being GLOBAL rather than per-device changes it.
+#
+# The worker ran, with no sudo, in a PRIVATE root under the session scratchpad
+# containing copies of 00-installer-config.yaml, one NM-rendered ethernet for
+# enP7s7, and 95-hexapod-pair.yaml -- built twice, once with `renderer:
+# networkd` as a global key and once as a per-device key:
+#
+#   $ /usr/libexec/netplan/generate --root-dir <private root>
+#
+# netplan 1.1.2. Both roots produced BYTE-IDENTICAL output (`diff -r` clean).
+# The generated udev rules, from that private root:
+#
+#   # netplan: network.ethernets.NM-head (on NetworkManager allow-list)
+#   SUBSYSTEM=="net", ACTION=="add|change|move", ENV{ID_NET_NAME}=="enP7s7", ENV{NM_UNMANAGED}="0"
+#   # netplan: network.ethernets.enp1s0f0np0 (on NetworkManager deny-list)
+#   SUBSYSTEM=="net", ACTION=="add|change|move", ENV{ID_NET_NAME}=="enp1s0f0np0", ENV{NM_UNMANAGED}="1"
+#   # netplan: network.ethernets.enP2p1s0f0np0 (on NetworkManager deny-list)
+#   SUBSYSTEM=="net", ACTION=="add|change|move", ENV{ID_NET_NAME}=="enP2p1s0f0np0", ENV{NM_UNMANAGED}="1"
+#
+# and /run/NetworkManager/conf.d/10-globally-managed-devices.conf: 0 bytes.
+# Also generated: 10-netplan-{enp1s0f0np0,enP2p1s0f0np0}.{link,network} under
+# run/systemd/network, and netplan-NM-head.nmconnection under
+# run/NetworkManager/system-connections.
+#
+# So: enP7s7 stays explicitly ALLOWED for NetworkManager, the two fabric NICs
+# are explicitly DENIED, and the global spelling of `renderer: networkd` is
+# safe. The file was applied with the global line kept.
+#
+# THE LIVE BOX AGREES WITH THE PRIVATE ROOT. From section 6, after the apply:
+#   /run/NetworkManager/conf.d/10-globally-managed-devices.conf   0 bytes
+#   /run/systemd/network/  10-netplan-enp1s0f0np0.{link,network}
+#                          10-netplan-enP2p1s0f0np0.{link,network}
+#                          10-netplan-NM-ca5b37b7-...link
+#   nmcli:  enp1s0f0np0 unmanaged, enP2p1s0f0np0 unmanaged,
+#           enP7s7 connected 'Wired connection 3', wlP9s9 connected Trogdor6G
+# The live /run/udev/rules.d/90-netplan.rules is root-only and was NOT read; the
+# rules above are the ones netplan generates from the same input, and NM's
+# behaviour in section 7 is the independent evidence that they took effect.
+
+############################################################
+# 9. WHAT THIS RECORD CONCLUDES
+############################################################
+#
+# 1. The fabric is up and carrying traffic. 192.168.200.1/30 and
+#    192.168.201.1/30 on the two fabric NICs, MTU 9000 on both, both /30 peers
+#    answer, default route via 192.168.200.2 at metric 100, and
+#    https://example.com returns HTTP/2 200 through gx10-2's masquerade.
+#
+# 2. The five checks routing-gx10-1.md asked for all pass, plus the MTU check
+#    it added. Recorded in sections 5 and 6 with the commands that produced
+#    them.
+#
+# 3. The crash was not this change. A 715-byte all-zero netplan file dated
+#    29 Sep 2025 has been failing to parse at every NetworkManager start in the
+#    whole of this journal (79 lines, 2025-09-29 to 2026-09-07). NM tolerates
+#    it; netplan try/apply does not; and netplan's error printer cannot even
+#    print the failure because it strict-decodes the zero bytes it quotes as
+#    context. That is the UnicodeDecodeError. The file is now in /root as
+#    90-NM-2edf06d6-...yaml.corrupt -- kept, not deleted, if anyone wants to
+#    look at it again.
+#
+# 4. The cost was two NetworkManager restarts: Wi-Fi down 7.8 s at 01:20:50 and
+#    6.3 s at 01:21:33; the wired head link down 2.8 s and 1.3 s. The brain kept
+#    its 10-second beat through both, the two Pi sockets survived both, and a
+#    Tier-B call to gx10-2 returned 200 two minutes later.
+#
+# 5. The blackhole caveat in routing-gx10-1.md STILL STANDS and is not tested
+#    by anything here: the metric-100 route stays preferred if gx10-2 is
+#    powered off or stops masquerading while the DAC still shows carrier, and
+#    outbound traffic would blackhole. Inbound is unaffected -- the LAN still
+#    reaches 10.0.0.44 and the Pi still reaches 192.168.88.1 -- so a session
+#    from the LAN can always run the revert.
+#
+# NOTHING IN SECTION 6 CONTRADICTS RYAN'S PASTES. Two differences from what was
+# reported to the worker earlier, both recorded here as measured:
+#   * The Invalid YAML lines run from 2025-09-29T12:51:34, not from
+#     2026-09-03T21:40. 79 lines, not the 2026-only subset. The fault is a year
+#     old, which strengthens the conclusion rather than weakening it.
+#   * The brain logged 161 lines in 01:19-01:24, not one. 160 of them are the
+#     scheduler's 10-second beat -- the continuity is the point -- and exactly
+#     one is not, the successful POST to gx10-2's Tier-B at 01:23:25.
+#
+# NOTHING WAS CONFIGURED BY THIS SESSION. No sudo, no service restarted or
+# stopped by the worker, no file outside this repo written, nothing sent to
+# gx10-2 beyond one HTTP health GET. Every privileged step was Ryan's and is in
+# section 1.
+#
+# End of record. 2026-09-08T01:28Z
