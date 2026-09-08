@@ -59,6 +59,25 @@ test -f "$MODEL_HOST_PATH/config.json"
 mkdir -p "$CACHE_HOST_PATH"
 docker rm -f "$NAME" 2>/dev/null || true
 
+# HEXAPOD (attempt 2, 2026-09-08): --kv-cache-memory 6442450944 -> 4445864591
+#   6.0 GiB -> 4.14 GiB. Attempt 1 allocated the 6.0 GiB pool cleanly and then
+#   starved both boxes inside FlashInfer autotuning -- MemFree under 1 GiB for
+#   twenty minutes, GPU idle, 16 GiB of swap untouched, until the power button.
+#   docs/GB10-KV-MEMORY-LADDER.md measures this exact ladder on the authors'
+#   own pair: 4.14 GiB / 507,041 tokens WORKS 3 of 3; 5.5 GiB, 6.5 GiB and
+#   7.5 GiB died in 5 of 5 attempts at or above 5.5. Our 6.0 GiB was inside
+#   that band.
+#   docs/OPEN-PROBLEMS.md:127-136 is why the flag next to it does not save us:
+#   with --kv-cache-memory set, vLLM still profiles but never subtracts the
+#   measured peak and --gpu-memory-utilization is IGNORED ENTIRELY, so the pool
+#   is taken verbatim with no host headroom. The authors reproduced that "at
+#   12 GiB (which locked the node)", which is attempt 1's outcome in their
+#   words.
+#   The ladder's rule 1: "Take vLLM's suggested --kv-cache-memory verbatim.
+#   Every larger value we tried died." We have never seen that suggestion,
+#   because pinning suppresses it; if this boot prints one, it is recorded
+#   verbatim and it is the number attempt 3 uses.
+#
 # HEXAPOD changes to the docker run body, all of them in the NCCL block:
 #   NCCL_IB_HCA      both HCAs -- the one QSFP cage is two virtual NICs
 #   NCCL_IB_GID_INDEX  REMOVED, not set to anything. Index 3 is the IPv4 RoCE
@@ -102,8 +121,6 @@ docker run --gpus all -d \
     --tensor-parallel-size 2 \
     --gpu-memory-utilization 0.85 \
     --max-model-len 262144 \
-    # HEXAPOD: attempt 2 (2026-09-08): --kv-cache-memory 6442450944 -> 4445864591 (4.14 GiB), the ladder's 3-of-3 value;
-    #   docs/GB10-KV-MEMORY-LADDER.md:10-13 (4.14 GiB WORKS 3/3; 5.5 and 6.5 GiB died, NVRM OOM), docs/tasks/24 "Attempt 2".
     --max-num-seqs 6 --block-size 2304 --moe-backend marlin --speculative-config '{"method":"dflash","model":"/models/dflash2-draft","num_speculative_tokens":7}' --kv-cache-dtype fp8_e4m3 --kv-cache-memory 4445864591 \
     --enforce-eager --max-num-batched-tokens 8192 \
     --tool-call-parser glm47 --enable-auto-tool-choice \
