@@ -6,6 +6,42 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## GLM pair bench: attempt 2 also failed (2026-09-08 06:50Z); the bench is stopped
+
+Attempt 2 ran with the one change (KV pin 4.14 GiB, task 24 addendum)
+and a watchdog on each box (widened from 60 s to 180 s mid-boot after a
+legitimate 59 s idle nearly fired it on both boxes). Launch 06:12:07Z
+(gx10-1, rank 1, container d87428314362) and 06:13:01Z (gx10-2, rank 0,
+0375c1d4fa61). Ranks met in 1 m 54 s, weights loaded, the KV line read
+verbatim: "Initial free memory 108.48 GiB, reserved 4.14 GiB ... skipped
+memory profiling. This does not respect the gpu_memory_utilization
+config" (407,213 tokens, 1.55x at 262,144). Rank 1 on gx10-1 cleared the
+autotune at 06:25:02Z with 2.6 to 3.1 GB free and waited for the head.
+Rank 0 on gx10-2 never bound :8000; its worker session went offline, SSH
+timed out at banner exchange at about 06:50Z, its kernel and its rank's
+sockets stayed up (267 connections from gx10-1 intact), its watchdog did
+not fire (either the GPU was busy when memory ran out, so the conjunction
+never held, or the watchdog itself was descheduled). Ryan hard-powered
+gx10-2 off; gx10-1 captured its log and tore down. **Two failures: the
+recipe's and the brief's limit. The bench is stopped.**
+
+What the two attempts say together: the pin size is not sufficient; the
+head starves where the worker does not (the head runs the API server,
+the cross-rank KV creation and the warm-up on top of its rank), and
+`gpu_memory_utilization` is inert under a pin. The suggested value vLLM
+would print cannot be obtained from a pinned run. Levers for a third
+attempt, all Ryan's to choose and none tried: an unpinned single-node
+profiling boot to read the suggestion; the desktop session logged out on
+gx10-2 (about 0.45 GiB of GPU and whatever GNOME holds in RAM); the
+recipe's `cache_flusher.sh` (sudo, a `drop_caches` loop) on the head
+through the boot; a smaller `max_num_batched_tokens` or `max_model_len`
+to cut the warm-up's peak; the recipe's recommended checkpoint; or asking
+the recipe's author what MemFree their head shows through warm-up. gx10-2
+has now taken three unrecoverable hangs in one day (mstflint, attempt 1,
+attempt 2). Evidence for attempt 2 is under bench/24/<box>/attempt2/;
+gx10-2's sampler in /var/tmp/glm24-samples2/ survives its reboot and its
+worker collects it when the session returns.
+
 ## GLM pair bench: state and next steps (2026-09-08 05:30Z, written at Ryan's request as his credits run out)
 
 **What happened.** Task 24 (`docs/tasks/24-glm-pair-bench.md`) launched
