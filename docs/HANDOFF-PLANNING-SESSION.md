@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## GLM-5.3-Flash is running on the pair (2026-09-08 07:29Z, attempt 3)
+
+`/health` 200 on gx10-2:8000 at 07:29:12Z, 12 m 57 s after gx10-1's rank
+1 launch at 07:16:15Z; smoke "2 + 2 = 4" in 1.9 s cold. What did it,
+measured: the KV pin at **3.0 GiB** (the recipe's own shipping pin for
+the DFlash2 configuration, DFLASH2 doc:133), against the launcher's 6.0
+and the ladder's 4.14. The two "fixes" in the addendum were inert: no
+InstantTensor loader was ever in our command, and excluding the MTP
+shard cut the read (184 to 177 GiB) but not resident weights (90.77 GiB
+both times). The budget move returned 1,190 MiB of GPU memory and the
+head's MemFree recovered to 3.85 GiB after warm-up; the head had been
+about a gigabyte short, twice. Pool: 295,230 tokens, 1.13x concurrency
+at 262,144, so single-stream numbers are the honest comparison to the
+recipe's 46.9 tok/s and the C1-C6 sweep is pool-bound. The watchdog's
+staleness form was load-bearing: MemFree hit 0.7 GiB during shard load
+on the boot that served, and a memory-only trip would have aborted it at
+07:21Z. vLLM's suggested `--kv-cache-memory` does not exist for any
+pinned run (three attempts confirm); an unpinned boot is the only way to
+read it, and nobody has. Part E (single-stream decode at temperature 0,
+the ten-minute C1-C6 screen, a 30k prompt, GPU power) runs from gx10-1;
+gx10-2 samples and writes attempt 3 under its heading afterwards. The
+robot's five units stay disabled. Teardown (Part F) and the robot's
+restore are Ryan's word; the restore list is at the top of results 24
+and needs the re-link on gx10-2.
+
 ## GLM pair bench: attempt 3 running (2026-09-08 ~07:20Z) on Ryan's decision
 
 Ryan, after the two failures: "I want GLM running, so what now". Attempt
