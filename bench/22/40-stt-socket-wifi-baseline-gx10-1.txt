@@ -1,0 +1,17 @@
+# The brain's sockets to gx10-2's engines over Wi-Fi, before speech moved onto the cable.
+# gx10-1, read-only, 2026-09-08T01:41:42Z. Brain MainPID 3639241, up since 2026-09-07T20:45:49Z.
+# The ESTAB one on :18801 is the STT WebSocket (one long-lived stream for the microphone);
+# the CLOSE-WAIT ones on :8004/:8013 are idle keep-alive HTTP connections the engines closed.
+
+$ ss -tin dst 10.0.0.46
+State      Recv-Q Send-Q Local Address:Port  Peer Address:Port Process                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
+CLOSE-WAIT 1      0          10.0.0.44:58446    10.0.0.46:8004 
+	 cubic wscale:10,10 rto:207 rtt:6.25/2.623 ato:40 mss:1448 pmtu:1500 rcvmss:936 advmss:1448 cwnd:10 bytes_sent:1436 bytes_acked:1437 bytes_received:937 segs_out:6 segs_in:5 data_segs_out:2 data_segs_in:1 send 18534400bps lastsnd:589310 lastrcv:588388 lastack:583389 pacing_rate 37067312bps delivery_rate 2611944bps delivered:3 app_limited busy:9ms rcv_space:14480 rcv_ssthresh:53248 minrtt:5.688 snd_wnd:64512                                                                                                  
+ESTAB      0      0          10.0.0.44:35368    10.0.0.46:18801
+	 cubic wscale:10,10 rto:204 rtt:3.737/1.471 ato:40 mss:1448 pmtu:1500 rcvmss:536 advmss:1448 cwnd:19 ssthresh:19 bytes_sent:61447537 bytes_retrans:138904 bytes_acked:60993050 bytes_received:4898 segs_out:60049 segs_in:48609 data_segs_out:59863 data_segs_in:291 send 58896441bps lastsnd:10 lastrcv:2738 lastack:8 pacing_rate 70659184bps delivery_rate 40564280bps delivered:58708 busy:273756ms rwnd_limited:1569ms(0.6%) retrans:0/130 dsack_dups:25 rcv_space:14480 rcv_ssthresh:64088 minrtt:1.463 snd_wnd:87040
+CLOSE-WAIT 1      0          10.0.0.44:54110    10.0.0.46:8013 
+	 cubic wscale:10,10 rto:206 rtt:5.654/1.834 ato:40 mss:1448 pmtu:1500 rcvmss:1448 advmss:1448 cwnd:10 bytes_sent:1523 bytes_acked:1524 bytes_received:150362 segs_out:78 segs_in:119 data_segs_out:7 data_segs_in:113 send 20488150bps lastsnd:594470 lastrcv:593431 lastack:588434 pacing_rate 40969952bps delivery_rate 6744680bps delivered:8 app_limited busy:18ms rcv_rtt:4 rcv_space:16248 rcv_ssthresh:80480 minrtt:2.707 snd_wnd:65536                                                                             
+
+$ ss -tn | grep 192.168.88.1
+ESTAB      0      0                                 192.168.88.1:18792         192.168.88.2:51704       
+ESTAB      0      0                                 192.168.88.1:18800         192.168.88.2:52596       

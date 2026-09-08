@@ -106,12 +106,27 @@ robot-build-wheel:  ## uv build the Pi wheel into body/env/wheels; robot untouch
 # brain restart, then prints the brain's /health, the four engines' /health at
 # the addresses the brain is now using, and this box's memory.
 #
+# WHICH ADDRESS gx10-2 IS REACHED AT is `SPEECH_HOST`, and it is the whole of
+# the move between the two links. The three URLs are written from it, the
+# brain's readiness barriers (deploy/wait-engine.sh) read those same three keys
+# back out of brain.env, so the barriers follow the URLs and one
+# `make speech-remote` is the entire change of link -- no unit edit, no second
+# command. Tier A never moves: BRAIN_TIER_A_URL is not touched by either arm.
+#
 #   make speech-remote DRY=1     print every step, change nothing (do this first)
-#   make speech-remote           gx10-2's engines; stops the local three
+#   make speech-remote           gx10-2's engines at $(SPEECH_HOST); stops the local three
 #   make speech-local            back to loopback; starts the three in order
-#   make speech-remote ARGS="--host 10.0.0.99"   when gx10-2's address moves
+#
+#   make speech-remote SPEECH_HOST=192.168.200.2   the 200G fabric: gx10-2's
+#                                address on the first pair NIC
+#   make speech-remote SPEECH_HOST=10.0.0.46       back to Wi-Fi/LAN (the default)
+#
+# ARGS still reaches the script, and a `--host` in it wins over SPEECH_HOST
+# (the script takes the last one it is given).
+SPEECH_HOST ?= 10.0.0.46
+
 speech-local:  ## point the brain at this box's speech engines and start them (DRY=1 first)
 	deploy/speech-arm.sh local $(if $(DRY),--dry-run,) $(ARGS)
 
-speech-remote:  ## point the brain at gx10-2's speech engines and stop the local three
-	deploy/speech-arm.sh remote $(if $(DRY),--dry-run,) $(ARGS)
+speech-remote:  ## point the brain at gx10-2's speech engines (SPEECH_HOST) and stop the local three
+	deploy/speech-arm.sh remote --host $(SPEECH_HOST) $(if $(DRY),--dry-run,) $(ARGS)

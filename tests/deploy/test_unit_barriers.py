@@ -304,6 +304,38 @@ def test_the_switch_has_a_make_target_in_both_directions():
         assert any("--dry-run" in ln for ln in recipe), f"{target} needs DRY=1"
 
 
+def _remote_command(**overrides: str) -> str:
+    """`make -n speech-remote ...`: the command the target would run."""
+    got = subprocess.run(
+        ["make", "-n", "speech-remote", *(f"{k}={v}" for k, v in overrides.items())],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert got.returncode == 0, got.stderr
+    lines = [ln for ln in got.stdout.splitlines() if "speech-arm.sh" in ln]
+    assert len(lines) == 1, got.stdout
+    return lines[0]
+
+
+def test_the_remote_arm_takes_its_address_from_speech_host():
+    """Moving speech onto the 200G fabric is one variable, not an edit.
+
+    `SPEECH_HOST=192.168.200.2` is gx10-2 on the first pair NIC;
+    `SPEECH_HOST=10.0.0.46` is the same box over Wi-Fi/LAN, and is the default
+    so that a bare `make speech-remote` keeps meaning what it meant.
+    """
+    assert "--host 10.0.0.46" in _remote_command()
+    assert "--host 192.168.200.2" in _remote_command(SPEECH_HOST="192.168.200.2")
+
+
+def test_args_still_reaches_the_switch_and_wins_over_speech_host():
+    """The script takes the last --host it is given, so ARGS is last on the line."""
+    cmd = _remote_command(SPEECH_HOST="192.168.200.2", ARGS="--host 10.0.0.99")
+    assert cmd.index("--host 192.168.200.2") < cmd.index("--host 10.0.0.99")
+
+
 # ----------------------------------------------------------- the URL resolver
 
 
@@ -444,6 +476,57 @@ def test_the_dry_run_names_the_three_keys_and_only_those(
     assert sum("BRAIN_VOICE_TTS_URL=http://10.0.0.46:8013" in ln for ln in edits) == 1
     assert sum("BRAIN_TIER_B_URL=http://10.0.0.46:8004" in ln for ln in edits) == 1
     assert not any("BRAIN_TIER_A_URL" in ln for ln in edits), "Tier A stays on this box"
+
+
+def test_speech_host_writes_the_three_urls_at_that_address(
+    tmp_path: Path, env_file: Path, fake_bin: Path
+):
+    """The fabric address reaches the script through the env, and only the
+    three keys move with it."""
+    got = run_script(
+        SPEECH_ARM,
+        "remote",
+        "--dry-run",
+        env_file=env_file,
+        home=tmp_path,
+        PATH=f"{fake_bin}:{os.environ.get('PATH', '/usr/bin:/bin')}",
+        SPEECH_HOST="192.168.200.2",
+    )
+    assert got.returncode == 0, got.stderr
+    edits = [ln for ln in got.stdout.splitlines() if ln.startswith("would: sed -i")]
+    assert len(edits) == 3
+    assert (
+        sum("BRAIN_VOICE_STT_URL=ws://192.168.200.2:18801/v1/realtime" in ln for ln in edits) == 1
+    )
+    assert sum("BRAIN_VOICE_TTS_URL=http://192.168.200.2:8013" in ln for ln in edits) == 1
+    assert sum("BRAIN_TIER_B_URL=http://192.168.200.2:8004" in ln for ln in edits) == 1
+    assert not any("BRAIN_TIER_A_URL" in ln for ln in edits), "Tier A stays on this box"
+    # The operator can read the host off the output without opening the file.
+    assert "host=192.168.200.2" in got.stdout
+
+
+def test_the_host_flag_beats_speech_host_which_beats_the_older_name(
+    tmp_path: Path, env_file: Path, fake_bin: Path
+):
+    path = f"{fake_bin}:{os.environ.get('PATH', '/usr/bin:/bin')}"
+
+    def host_of(*args: str, **env: str) -> str:
+        got = run_script(
+            SPEECH_ARM,
+            "remote",
+            "--dry-run",
+            *args,
+            env_file=env_file,
+            home=tmp_path,
+            PATH=path,
+            **env,
+        )
+        assert got.returncode == 0, got.stderr
+        return re.search(r"host=(\S+)", got.stdout).group(1)
+
+    assert host_of(SPEECH_REMOTE_HOST="10.0.0.77") == "10.0.0.77"
+    assert host_of(SPEECH_HOST="192.168.200.2", SPEECH_REMOTE_HOST="10.0.0.77") == "192.168.200.2"
+    assert host_of("--host", "10.0.0.99", SPEECH_HOST="192.168.200.2") == "10.0.0.99"
 
 
 def test_the_remote_arm_stops_the_three_engines_in_reverse_chain_order(

@@ -8,10 +8,18 @@
 # answer.
 #
 #   deploy/speech-arm.sh remote --dry-run   print every step, change nothing
-#   deploy/speech-arm.sh remote             gx10-2's engines (10.0.0.46)
 #   deploy/speech-arm.sh local              this box's engines, loopback
-#   deploy/speech-arm.sh remote --host 10.0.0.99    when gx10-2's address moves
+#   deploy/speech-arm.sh remote             gx10-2's engines at the default host
+#   deploy/speech-arm.sh remote --host 192.168.200.2    a named address
+#   SPEECH_HOST=192.168.200.2 deploy/speech-arm.sh remote   the same, from the env
 #   make speech-remote DRY=1                the same, through the Makefile
+#   make speech-remote SPEECH_HOST=192.168.200.2           ... and to the fabric
+#
+# The remote host comes from --host, else $SPEECH_HOST, else $SPEECH_REMOTE_HOST
+# (the older name, still honoured), else 10.0.0.46. Which link gx10-2 is reached
+# over -- Wi-Fi/LAN 10.0.0.46 or the 200G fabric 192.168.200.2 -- is only ever
+# this one address: the brain's readiness barriers read the three keys written
+# below, so they follow the URLs and nothing else has to change.
 #
 # Exit status: 0 the arm is up and the brain answers; 1 a step failed;
 # 2 bad usage or an unreadable env file.
@@ -24,8 +32,11 @@
 #     BRAIN_VOICE_TTS_URL   http://HOST:8013
 #     BRAIN_TIER_B_URL      http://HOST:8004
 #
-# with HOST 127.0.0.1 for `local` and 10.0.0.46 for `remote`
-# (bench/17/speech-box.env, written by gx10-2's worker in task 17 Part C.3).
+# with HOST 127.0.0.1 for `local`, and for `remote` the address resolved above
+# -- 10.0.0.46 by default (bench/17/speech-box.env, written by gx10-2's worker
+# in task 17 Part C.3), 192.168.200.2 for the 200G fabric. Each of the three is
+# printed as it is written, so the operator sees the host; no other line of the
+# file is ever printed.
 # BRAIN_TIER_A_URL IS NEVER TOUCHED: Tier A stays on this box in both arms, and
 # task 19 changes no fraction and no model. No other line of that file is read,
 # written or printed -- it is mode 600 and holds BRAIN_TOKEN.
@@ -67,14 +78,16 @@ dry=0
 host_override=""
 
 ENV_FILE="${BRAIN_ENV_FILE:-$HOME/.config/hexapod/brain.env}"
-REMOTE_HOST="${SPEECH_REMOTE_HOST:-10.0.0.46}"
+# SPEECH_HOST is the name the Makefile passes; SPEECH_REMOTE_HOST predates it
+# and still works. --host beats both.
+REMOTE_HOST="${SPEECH_HOST:-${SPEECH_REMOTE_HOST:-10.0.0.46}}"
 LOCAL_HOST="127.0.0.1"
 # The barrier for an engine that has to load weights; the brain's own start is
 # under a second once the barriers clear (task 09 Part B).
 ENGINE_TRIES="${SPEECH_ARM_ENGINE_TRIES:-600}"
 BRAIN_TRIES="${SPEECH_ARM_BRAIN_TRIES:-120}"
 
-usage () { sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage () { sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -234,10 +247,11 @@ if [ "$dry" -eq 1 ]; then
     printf 'would: print the brain /health, the four engines /health and free -g\n'
     say ""
     say "speech-arm: dry run only. Nothing was edited, stopped, started or restarted."
+    say "speech-arm: the three URLs above would name host $host."
     exit 0
 fi
 
 wait_brain "http://127.0.0.1:$(brain_port)/health" || exit 1
 report
 say ""
-say "speech-arm: the $arm arm is up."
+say "speech-arm: the $arm arm is up, on host $host."
