@@ -78,9 +78,14 @@ and that they are not started until Ryan says.
    Write the exact environment into `bench/24/env.sh`, identical on both
    boxes except the rank, and diff it.
 2. Ryan's steps, on both boxes, immediately before Part D:
-   `sync; echo 3 | sudo tee /proc/sys/vm/drop_caches` and
-   `sudo swapoff -a` (the recipe's UVM livelock finding). Record what
-   `free -g` and `swapon --show` say before and after.
+   `sync; echo 3 | sudo tee /proc/sys/vm/drop_caches`, then
+   `sudo swapoff -a && sudo swapon -a` and `sudo sysctl vm.swappiness=0`.
+   (Corrected 2026-09-08 during the task: the brief first said
+   `swapoff -a`; the recipe's own docs, README 316-318, OPEN-PROBLEMS
+   110-114 and the DFlash2 doc 161-165, say swap stays on, cycled, with
+   swappiness 0, because the worker rank dies during the MoE marlin
+   repack without it. Ryan ran the corrected form on both boxes.) Record
+   what `free -g` and `swapon --show` say before and after.
 3. A watchdog patience of 60 minutes for the first boot: the recipe says
    about 15 minutes of shard loading, and task 17's plan recorded about
    36 minutes of JIT tuning after any NCCL topology change. Nothing is
