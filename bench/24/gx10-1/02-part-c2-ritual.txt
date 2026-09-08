@@ -51,3 +51,4 @@ $ sudo journal since 06:50:
   2026-09-08T07:02:28+00:00  /usr/sbin/swapon -a
   2026-09-08T07:02:31+00:00  /usr/sbin/sysctl vm.swappiness=0
 MemFree:        119146784 kB MemAvailable:   120679620 kB 
+# 2026-09-08T07:53:29Z sampler stop: the tracked live files rank1-docker.log and rank1-gpu.csv were replaced at ~07:30Z by the orchestrator's autostash rebase (git stash/pop writes new inodes) while their writers held the old ones; both streams recovered from /proc/<pid>/fd/1 as rank1-docker.attempt3-full.log (87 lines) and rank1-gpu.attempt3-full.csv (2235 rows), mem sampler unaffected (rank1-mem.attempt3-full.csv). Samplers stopped by PID (187981 187982 187983); a fresh docker logs -f follower (pid 261804) appends to rank1-docker.serving.log while the pair serves. Live-written files are now untracked via bench/24/gx10-1/.gitignore.

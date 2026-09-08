@@ -1,0 +1,56 @@
+E.1b (warm re-run of the smoke, for comparison with the cold 07:29:29Z one)
+2026-09-08T07:46:32Z smoke test against http://192.168.200.2:8000
+2026-09-08T07:46:32Z GET http://192.168.200.2:8000/health -> 200
+2026-09-08T07:46:32Z POST http://192.168.200.2:8000/v1/chat/completions
+  -d '{"model":"glm-5.3-flash","messages":[{"role":"user","content":"2+2=?"}],
+       "max_tokens":40,"chat_template_kwargs":{"enable_thinking":false}}'
+
+--- response ---
+{
+  "id": "chatcmpl-be6311d6d1f662de",
+  "object": "chat.completion",
+  "created": 1788853592,
+  "model": "glm-5.3-flash",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "**2 + 2 = 4**",
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "reasoning": null
+      },
+      "logprobs": null,
+      "finish_reason": "stop",
+      "stop_reason": 154827,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "system_fingerprint": "vllm-0.1.dev20051+g487ecf187-tp2-ed32569e",
+  "usage": {
+    "prompt_tokens": 17,
+    "total_tokens": 27,
+    "completion_tokens": 10,
+    "prompt_tokens_details": null
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}
+--- end ---
+
+content     : '**2 + 2 = 4**'
+finish      : stop
+prompt tok  : 17
+output tok  : 10
+wall        : 0.392 s
+tokens/s    : 25.50 (output tokens / wall, includes TTFT)
+2026-09-08T07:46:33Z done

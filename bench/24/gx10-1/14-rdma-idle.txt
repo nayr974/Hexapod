@@ -1,0 +1,11 @@
+=== idle baseline: two snapshots 60 s apart with no client traffic, 2026-09-08T07:46:42Z ===
+T0 2026-09-08T07:46:42Z
+  rocep1s0f0 port_rcv_data 22443759067
+  rocep1s0f0 port_xmit_data 22443736701
+  roceP2p1s0f0 port_rcv_data 22381565663
+  roceP2p1s0f0 port_xmit_data 22381576885
+T1 2026-09-08T07:47:42Z
+  rocep1s0f0 port_rcv_data 22443759067
+  rocep1s0f0 port_xmit_data 22443736701
+  roceP2p1s0f0 port_rcv_data 22381565663
+  roceP2p1s0f0 port_xmit_data 22381576885

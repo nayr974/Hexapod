@@ -1,0 +1,5 @@
+=== RDMA counters, before E.2, 2026-09-08T07:31:02Z ===
+rocep1s0f0 port_rcv_data 6927559444
+rocep1s0f0 port_xmit_data 6927628838
+roceP2p1s0f0 port_rcv_data 6921976809
+roceP2p1s0f0 port_xmit_data 6922054882

@@ -1,0 +1,24 @@
+E.4 START 2026-09-08T07:39:07Z
+prompt: bench/24/gx10-1/prompts/long30k.txt -- 556 deterministic maintenance records,
+        116,879 chars, 29,927 tokens by the server's own /tokenize; the needle
+        (serial TQ-7734-ANVIL, record 483, leg/joint) sits at token 25,911, past the
+        24,576 mark where the SM121 top-k patch engages. max_tokens 200, temperature 0.
+
+--- MemFree/MemAvailable before (rank1-mem.csv, last line) ---
+2026/09/08 07:39:06, 3752224, 5052656, 16777212
+
+prompt          : long30k (bench/24/gx10-1/prompts/long30k.txt)
+prompt tokens   : 29940
+completion tok  : 37 (9 streamed content chunks)
+TTFT            : 17.867 s
+wall            : 18.921 s
+tok/s (wall)    : 1.96
+tok/s (decode)  : 34.14   (37-1 tokens over wall-TTFT = 1.054 s)
+drafts          : 9   draft tokens 63   accepted 28
+acceptance      : 44.4 %   accept_len 4.11 tok/step
+per-position    : p0=8 (89%)  p1=6 (67%)  p2=5 (56%)  p3=3 (33%)  p4=2 (22%)  p5=2 (22%)  p6=2 (22%)
+first 200 chars : 'The torque sensor serial number is TQ-7734-ANVIL, which appears in record 483. That record concerns leg R1, coxa joint.'
+
+--- MemFree/MemAvailable after (rank1-mem.csv, last line) ---
+2026/09/08 07:39:25, 3442760, 4743640, 16777212
+E.4 END 2026-09-08T07:39:26Z

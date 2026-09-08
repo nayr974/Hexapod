@@ -1761,6 +1761,485 @@ came for), or TP4. **All three are changes of a different size than "one flag",
 and all three are Ryan's call. Nothing here was applied, and the bench stays
 stopped.**
 
+### Part E: smoke and the ten-minute screen (attempt 3, serving since 07:29:12Z)
+
+Attempt 3 serves. Everything below was measured against it from this box between
+**07:29:29Z and 07:47:42Z**, one client at a time, over the fabric at
+`http://192.168.200.2:8000`. Nothing on either box was changed to get these
+numbers: no flag was touched, no process was signalled, and the two 1 Hz samplers
+started before rank 1 ran through the whole of Part E without a gap.
+
+**The short version. The pair serves GLM-5.3-Flash correctly and never failed
+once** — zero errors in rank 1's log, zero failed requests in 77 chat completions,
+and a 30k-token needle answered exactly right. **What it does not reach is the
+recipe's single-stream speed, and the reason is legible in one number: draft
+acceptance is about half of what the recipe records, uniformly, on every prompt
+kind.** On the recipe's own concurrency harness the aggregate throughput lands
+within a few per cent of the published table from C3 upward; on single-stream
+decode, which is what the robot would actually feel, it lands at 56 % of it.
+
+Raw, all under `bench/24/gx10-1/`: `12-decode-bench.txt`, `12-ttft-stream.txt`,
+`decode-bench-results.csv`, `decode-bench-raw/20260908T073108Z.*.json`,
+`ttft-stream.py` (E.2); `12-bench-c1c6.txt`, both passes (E.3);
+`14-long30k.txt`, `prompts/long30k.txt`, `mk-longprompt.py` (E.4);
+`12-rdma-e2-before.txt`, `13-rdma-e3-before.txt`, `13-rdma-e3-after.txt`,
+`14-rdma-idle.txt`, `14-rdma-table.md`, `14-power-table.md`, `mk-e5-table.py`,
+`14-rank1-gpu.live.csv`, `14-rank1-docker.live.log` (E.5); `14-smoke-warm.txt`
+(E.1b). `decode-bench.sh` and `smoke.sh` ran **unmodified**; `ttft-stream.py`,
+`mk-longprompt.py` and `mk-e5-table.py` are the three clients written for this
+part.
+
+#### E.1 The smoke request — passed cold, 07:29:29Z
+
+`bash bench/24/gx10-1/smoke.sh`, the recipe's request verbatim
+(`README.md:106-109`), seventeen seconds after `/health` first answered, and a
+warm re-run of the same script at 07:46:33Z for the comparison:
+
+| | cold, 07:29:29Z | warm, 07:46:33Z |
+|---|---|---|
+| request | `2+2=?`, `max_tokens` 40, `chat_template_kwargs {"enable_thinking": false}` | identical |
+| answer | `**2 + 2 = 4**` | `**2 + 2 = 4**` |
+| tokens | 17 prompt, 10 completion, finish `stop` | 17 prompt, 10 completion, finish `stop` |
+| wall | **1.907 s** | **0.392 s** |
+| tok/s over the wall | 5.24 | 25.50 |
+
+**The cold request is where the JIT tax was paid, and the log names it.** Rank 1
+compiled three Triton kernels *during* that request, at 07:29:28-07:29:29:
+`_compute_local_logits_stats_kernel`, `_rejection_kernel`, `_resample_kernel`,
+each with a `jit_monitor.py:135` warning reading "This causes a latency spike".
+Ten output tokens in 1.907 s is 5.2 tok/s, and none of that number is about the
+model — the same ten tokens warm take 0.392 s, **4.9x faster, byte-identical
+output**.
+
+#### E.2 Single-stream decode, temperature 0 — 26.4 tok/s on code, 17.6 on prose
+
+`bash bench/24/gx10-1/decode-bench.sh`, **unmodified**: the script written
+against a stub during attempt 2 worked against the real server on the first try
+and needed no fix. 07:31:08-07:33:12Z. Temperature 0, `max_tokens` 400,
+`enable_thinking: false`, `stream: false`, the code and prose prompts from
+`bench/24/gx10-1/prompts/`, three runs each, one 32-token warm-up sent and
+discarded first. Acceptance is the delta of
+`vllm:spec_decode_num_draft_tokens_total` and
+`vllm:spec_decode_num_accepted_tokens_total` across each run.
+
+| prompt | run | prompt tok | out tok | wall s | tok/s | drafted | accepted | acceptance | finish |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| code | 1 | 174 | 400 | 16.026 | 24.96 | 903 | 275 | 30.5 % | length |
+| code | 2 | 174 | 400 | 14.267 | **28.04** | 805 | 288 | 35.8 % | length |
+| code | 3 | 174 | 400 | 15.209 | 26.30 | 854 | 277 | 32.4 % | length |
+| prose | 1 | 180 | 400 | 25.002 | 16.00 | 1484 | 187 | 12.6 % | length |
+| prose | 2 | 180 | 400 | 21.549 | **18.56** | 1274 | 219 | 17.2 % | length |
+| prose | 3 | 180 | 400 | 21.950 | 18.22 | 1288 | 219 | 17.0 % | length |
+
+| | code | prose |
+|---|---|---|
+| mean tok/s (min-max) | **26.43** (24.96-28.04) | **17.59** (16.00-18.56) |
+| mean wall | 15.167 s | 22.834 s |
+| mean acceptance | **32.9 %** | **15.6 %** |
+
+**Cold and warm, stated plainly.** The genuinely cold inference was E.1's smoke.
+By the time the timed runs started, the script's own 32-token warm-up had
+absorbed the remaining compilation: the log shows
+`mhc_pre_big_fuse_with_norm_tilelang` compiling during inference at 07:31:09 and
+finishing at 07:31:14, which is exactly why that warm-up took 9 s for 32 tokens,
+and why **the six timed runs show no compilation at all**. So all six rows above
+are warm, and code run 1 sitting 3.1 tok/s under run 2 is ordinary variance, not
+the cold penalty the recipe describes (`BENCH-C1-C6-DFLASH2.md:49-50`: "A C1
+measurement taken cold reads ~10 tok/s low (36.9 vs 46.9 observed on the same
+config)"). **The cold penalty on this box was paid once, at 07:29:29Z, and it was
+paid in full.**
+
+**Against the recipe, and against task 03 for scale.**
+
+| | tok/s | acceptance | source |
+|---|---:|---:|---|
+| recipe, code prompt, warm, RedHatAI checkpoint, 6 GiB pin | **46.9** | 74.1 % (420/567) | `README.md:151`, `BENCH-C1-C6-DFLASH2.md:20` |
+| recipe, structured output, temp 0, 3 runs | 54-61 | — | `README.md:152` |
+| **this pair, code prompt, warm** | **26.43** | **32.9 %** | this table |
+| **this pair, prose prompt, warm** | **17.59** | **15.6 %** | this table |
+| task 03, Tier A 27B, one box, DFlash2 | 14.88 | — | `docs/results/03-layout-and-prefix-levers.md:1440` |
+| task 03, Tier A 27B, one box, MTP n=3 + 8192 batch | 13.59 | — | `03-layout-and-prefix-levers.md:1159` |
+| task 03, Tier A 27B, one box, MTP n=3 | 12.26 | — | `03-layout-and-prefix-levers.md:1159` |
+| task 03, Tier A 27B, one box, no speculator | 9.24 | — | `03-layout-and-prefix-levers.md:1277` |
+
+**56 % of the recipe's throughput at 44 % of its acceptance — and 1.8x the best
+single-box decode this repo has ever recorded.** A 106B-class model spread across
+two boxes decoding faster than a 27B on one is the result that survives the
+shortfall, and it is the number the plan actually needs.
+
+**TTFT, measured by streaming.** `decode-bench.sh` sends `stream: false` and so
+cannot separate prefill from decode; `ttft-stream.py` sends the same body with
+`stream: true` and `stream_options.include_usage`, once per prompt,
+07:33:48-07:34:26Z:
+
+| prompt | prompt tok | out tok | TTFT | wall | tok/s (wall) | tok/s (decode only) | acceptance | accept_len |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| code | 174 | 400 | **0.425 s** | 14.813 s | 27.00 | **27.73** | 34.0 % | 3.38 tok/step |
+| prose | 180 | 400 | **0.433 s** | 23.777 s | 16.82 | **17.09** | 14.5 % | 2.02 tok/step |
+
+Prefill on a ~175-token prompt is a 0.43 s constant, and decode-only is within
+3 % of the wall figure. **None of the gap to 46.9 tok/s is TTFT.** All of it is
+in how many tokens each verification step keeps.
+
+**The per-position counters, which say where it goes wrong.** `/metrics` carries
+`vllm:spec_decode_num_accepted_tokens_per_pos_total` at positions 0-6, so K=7 is
+confirmed live on this deployment. Deltas across the two streamed runs, as a
+share of the drafts in that window:
+
+| | p0 | p1 | p2 | p3 | p4 | p5 | p6 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| code (119 drafts) | 71 % | 60 % | 39 % | 29 % | 22 % | 12 % | 4 % |
+| prose (199 drafts) | 53 % | 28 % | 10 % | 6 % | 3 % | 2 % | 1 % |
+
+The recipe's advice is "**K=7 is optimal, don't sweep it.** Conditional
+per-position acceptance is nearly flat" (`README.md:236`). **On this checkpoint
+it is not flat — on prose it has collapsed by p2, and five of the seven draft
+slots are doing almost nothing.** That is the clearest single piece of evidence
+in Part E, and it is the one the next brief should act on.
+
+**The finding.** `DFLASH2-SPECULATIVE-DECODING.md:118-121` sets how to read
+these: acceptance "around 0.6-0.8", and "a ratio near 0.15 means the aux capture
+or the mHC contraction is wrong — it degrades silently, it does not crash." Our
+prose sits at **0.156**, exactly on that line. Our code sits at **0.329**, which
+is where the recipe puts *prose* ("freeform prose nearer 0.33",
+`README.md:175-177`). **The whole acceptance curve is shifted down by roughly
+half, uniformly, across both prompt kinds and both harnesses.** It has not failed
+a request, produced a NaN, or corrupted a token anywhere in Part E — it degrades
+silently, exactly as the document says it would.
+
+**The most economical explanation is the checkpoint, not the capture.** The
+drafter `incoai/GLM-5.3-Flash-DFlash2` was trained against the stock model; Ryan
+chose the abliterated
+`drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock`, whose abliteration
+works on **layers 15-45** — which is the part of the residual stream the mHC
+contraction reads. A drafter predicting a slightly different model agrees with it
+about half as often, and in exactly this shape: worst at the positions furthest
+from the anchor, present on every prompt kind, with no error anywhere.
+**This is a hypothesis with one clean test — the same bench against
+`RedHatAI/GLM-5.3-Flash-NVFP4`, the recipe's own checkpoint — and that test is a
+checkpoint switch, which the brief reserves for Ryan** ("if it fails to load or
+corrupts tokens where the recipe warns the stock NVFP4 does, say so and stop
+rather than switching checkpoints; the switch is Ryan's"). It did *not* fail to
+load and it does *not* corrupt tokens, so the brief's stop condition was not met
+and nothing was switched. What is recorded is the price of the choice.
+
+**One thing to record about temperature 0 here: it is not reproducible.** The
+three code runs share their first ~60 characters and then diverge — runs 1 and 2
+open `"""Ring-buffered per-leg telemetry with duplicate suppression.`, run 3
+opens `"""Buffered per-leg telemetry with a rolling two-second window.` — and the
+prose runs diverge earlier still. Greedy decoding through a rejection sampler
+over FlashInfer and TileLang kernels that are not bitwise stable across batch
+shapes will do that, and the per-run acceptance spread (30.5 / 35.8 / 32.4 %) is
+the same fact seen from the metrics side. It is not a fault, but it means **a
+single run of this bench is not a reproducible artefact, and only the three-run
+means above should be quoted.**
+
+#### E.3 The concurrency screen — two passes, eleven minutes, zero failures
+
+`probes/bench_c1c6.py` from the clone, driven with `uv run --no-project python`,
+under a `timeout 720` guard, saved verbatim to `bench/24/gx10-1/12-bench-c1c6.txt`.
+Its shape is **not** E.2's: it sends `temperature 1.0`, `top_p 0.95` and no
+`chat_template_kwargs`, with a random salt per request to defeat prefix caching
+(`bench_c1c6.py:29-31`). That is the recipe's own comparable shape, which is why
+it is the right harness for comparing against the published table and the wrong
+one for comparing against E.2.
+
+Pass 1 was the ten-minute screen the brief asked for — all six levels at
+`--rounds 1` — and finished in **3 min 12 s** (07:35:02-07:38:14Z), well inside
+budget. That left room for pass 2: **the recipe's published invocation verbatim**,
+`--rounds 2 --max-tokens 400` over all six levels (`README.md:146-147`), which ran
+07:39:47-07:46:08Z in **6 min 21 s**. Eleven minutes of screen in total, and
+**zero failed requests in the 63 the harness counted**.
+
+| | C1 | C2 | C3 | C4 | C5 | C6 |
+|---|---:|---:|---:|---:|---:|---:|
+| **recipe, aggregate tok/s** (rounds 2) | 35.1 | 41.6 | 40.6 | 47.5 | **56.2** | 47.7 |
+| **this pair, aggregate tok/s** (rounds 2) | 25.2 | 39.2 | 41.1 | 47.8 | **48.0** | 46.8 |
+| ratio to recipe | 0.72 | 0.94 | **1.01** | **1.01** | 0.85 | **0.98** |
+| this pair, aggregate tok/s (rounds 1) | 40.5 | 28.5 | 41.4 | 49.1 | 49.5 | 47.5 |
+| | | | | | | |
+| **recipe, per-stream tok/s** | 35.1 | 23.2 | 17.3 | 15.3 | 17.5 | 13.3 |
+| **this pair, per-stream tok/s** (rounds 2) | 25.5 | 22.9 | 18.8 | 15.9 | 15.8 | 13.6 |
+| | | | | | | |
+| **recipe, accepted ÷ drafted** | 0.525 | 0.447 | 0.422 | 0.401 | 0.510 | 0.398 |
+| **this pair, accepted ÷ drafted** (rounds 2) | 0.299 | 0.382 | 0.340 | 0.383 | 0.394 | 0.376 |
+| this pair, mean wall s (rounds 2) | 15.9 | 20.4 | 28.7 | 33.2 | 40.2 | 50.9 |
+| this pair, failures | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Recipe row sources: `BENCH-C1-C6-DFLASH2.md:12-17`, `README.md:160-163`.
+
+**The reading, and it is the interesting result of Part E.** *At concurrency this
+pair matches the recipe.* C3, C4 and C6 land within 2 % of the published
+aggregate; per-stream tok/s track the recipe's within about a token per second at
+every level from C2 up. **The acceptance deficit costs single-stream latency and
+almost nothing else** — once six streams are in flight the GPU has enough work
+that the verification step is no longer the thing waiting, so a drafter that
+lands half as often stops mattering to aggregate throughput. C1 is the level
+where it does matter, and C1 is exactly where we are 28 % down.
+
+**C5 is the one soft spot** (48.0 against 56.2, 0.85): the recipe's table has a
+C5 bump it attributes to acceptance recovering to 0.510 at that level
+(`BENCH-C1-C6-DFLASH2.md:31`), and our acceptance stays flat at 0.394 instead, so
+we get no bump. Same mechanism, one level up.
+
+**Pass 1 versus pass 2 is a lesson about rounds, not about the machine.** At
+`--rounds 1` each level is a single wave, and the two levels that moved most are
+the two with the fewest requests: C1 read 40.5 tok/s at ratio 0.573 on one
+request, and 25.2 at 0.299 over two; C2 read 28.5 on two requests and 39.2 over
+four. From C3 up, where a round is three to six requests, the two passes agree to
+within 3 %. **`--rounds 1` is not enough at C1 and C2; the recipe's `--rounds 2`
+is the minimum, and even that is thin at C1.**
+
+**The KV pool puts a ceiling on how far this table can be read, and it must be
+said beside it.** Rank 0's log (reported by gx10-2's worker) records
+`[kv_cache_utils.py:2274] GPU KV cache size: 295,230 tokens, Maximum concurrency
+for 262,144 tokens per request: 1.13x` — **one full-length request and 13 % of a
+second.** The recipe's C1-C6 table was taken at the 6 GiB pin with a 581,040-token
+pool (`README.md`, results table); ours ran at the shipping 3.00 GiB pin. It did
+not bind here because `bench_c1c6.py` sends ~50-token prompts, but **any real
+long-context concurrency on this deployment queues rather than runs**, and the
+C-levels above should be read as a decode-throughput screen, not as a statement
+about serving many long-context users. E.2's single-stream numbers are the honest
+comparison to the recipe's 46.9 tok/s.
+
+**On the JIT, once more, because pass 1's C1 was partly cold.** The log shows
+`_prepare_dflash_inputs_kernel` and `_topk_topp_kernel` compiling during
+inference at 07:35:02-07:35:03 — the first seconds of pass 1's warm-up request.
+Neither had ever been compiled, because every request before it ran at
+temperature 0 and never took the top-k/top-p sampling path. **A temperature-0
+warm-up does not warm a temperature-1.0 harness**, and that is worth knowing for
+anyone who benches this engine in the other order. Pass 2 shows no compilation at
+all.
+
+#### E.4 The 30k-token prompt — the top-k patch past 24k holds, and the answer is right
+
+**The prompt was built to be checkable, not merely long.**
+`bench/24/gx10-1/mk-longprompt.py` writes 556 numbered maintenance records for a
+six-legged machine, every field drawn from a fixed LCG seeded at 20260908, so the
+file is byte-identical wherever it is regenerated and the model cannot coast on
+repetition. One record carries a needle — a torque-sensor serial appearing
+nowhere else — and the question asks for the serial, its record number, the leg
+and the joint. The sizes are the server's own rather than an estimate: `POST
+/tokenize` reports **29,927 tokens** for the document and puts the needle at
+**token 25,911, 87 % of the way in and past the 24,576 mark where the SM121 top-k
+patch engages**. With the chat template applied the request billed 29,940 prompt
+tokens.
+
+07:39:07-07:39:26Z, `max_tokens` 200, temperature 0, streamed:
+
+| | |
+|---|---|
+| prompt tokens | **29,940** (needle at 25,911) |
+| TTFT | **17.867 s** — 29,940 tokens of prefill, an implied **1,676 tok/s** |
+| wall | **18.921 s** |
+| completion tokens | 37, finish `stop` |
+| tok/s over the wall | 1.96 |
+| tok/s decode only | **34.14** (36 tokens over 1.054 s) |
+| draft acceptance in the window | **44.4 %** (28 of 63), accept_len 4.11 tok/step |
+| per-position p0..p6 | 89 / 67 / 56 / 33 / 22 / 22 / 22 % of 9 drafts |
+
+**The reply is 118 characters, so quoting the first 200 quotes all of it:** `The
+torque sensor serial number is TQ-7734-ANVIL, which appears in record 483. That
+record concerns leg R1, coxa joint.`
+
+Record 483 of `prompts/long30k.txt` reads *"Record 483. Leg R1, coxa joint...
+serial number TQ-7734-ANVIL"*. **Serial, record number, leg and joint: four for
+four, retrieved from token 25,911 of a 29,940-token context.** Long-context
+retrieval past the patch boundary works on this checkpoint, and the highest
+decode-only rate in all of Part E — 34.14 tok/s at 44.4 % acceptance — came from
+this reply, because a short factual answer is the predictable kind of output the
+recipe says drafts best.
+
+**Rank 1's log during it: silent.** `14-rank1-docker.live.log` gains no line
+between 07:35:03 and the end of Part E — no JIT warning, no indexer line, no
+error. The whole of rank 1's attempt-3 log contains **zero** matches for `error`,
+`traceback` or `exception`.
+
+**Memory across it,** from `rank1-mem.csv`, the 1 Hz sampler, untouched:
+
+| | MemFree | MemAvailable | SwapFree |
+|---|---:|---:|---:|
+| 07:39:06Z, before | 3.58 GiB | 4.82 GiB | 16.00 GiB |
+| 07:39:25Z, after | 3.28 GiB | 4.52 GiB | 16.00 GiB |
+
+**A 30k prefill cost 0.30 GiB of host memory on this rank and gave it straight
+back**, and swap was never touched. Nothing came within two gigabytes of attempt
+1's starvation.
+
+#### E.5 Power, memory, and the fabric
+
+From the two 1 Hz samplers started before rank 1 and left running throughout.
+**gx10-2's power and memory are its worker's to report; every number here is rank
+1 on this box.**
+
+| window | samples | GPU power W min/mean/max | GPU util % min/mean/max | SM clock MHz mean | temp C max | MemFree GiB min/mean/max | MemAvailable GiB min/mean/max | SwapFree GiB |
+|---|---:|---|---|---:|---:|---|---|---:|
+| idle before E.2 (07:30:00-07:31:07Z) | 68 | 11.1 / 11.3 / 12.8 | 0 / 0 / 0 | 2411 | 46 | 2.58 / 2.90 / 3.08 | 4.14 / 4.20 / 4.24 | 16.00 |
+| E.2 decode-bench (07:31:08-07:33:12Z) | 125 | 11.2 / 35.6 / 41.5 | 0 / 89 / 96 | 2499 | 63 | 1.86 / 2.42 / 2.61 | 3.09 / 3.66 / 4.16 | 16.00 |
+| E.2 TTFT streams (07:33:48-07:34:26Z) | 39 | 13.2 / 36.9 / 42.2 | 0 / 92 / 96 | 2498 | 62 | 2.59 / 2.60 / 2.62 | 3.83 / 3.84 / 3.86 | 16.00 |
+| E.3 pass 1, C1-C6 rounds 1 (07:35:02-07:38:14Z) | 193 | 13.1 / 39.5 / 44.3 | 0 / 90 / 96 | 2470 | 68 | 1.84 / 3.00 / 3.58 | 3.08 / 4.24 / 4.81 | 16.00 |
+| **E.4 30k prompt (07:39:07-07:39:26Z)** | 20 | 13.6 / **63.6** / **72.7** | 0 / 86 / 96 | 2462 | 71 | 3.20 / 3.24 / 3.30 | 4.44 / 4.48 / 4.54 | 16.00 |
+| E.3 pass 2, C1-C6 rounds 2 (07:39:47-07:46:08Z) | 382 | 13.8 / 41.6 / 45.5 | 0 / 94 / 96 | 2470 | **73** | 3.41 / 3.75 / 4.10 | 4.65 / 5.03 / 5.34 | 16.00 |
+| idle after Part E (07:46:42-07:47:42Z) | 61 | 13.3 / 14.0 / 14.9 | 0 / 0 / 0 | 2405 | 61 | 3.58 / 3.68 / 3.70 | 5.20 / 5.32 / 5.34 | 16.00 |
+
+Produced by `mk-e5-table.py` from `14-rank1-gpu.live.csv` and `rank1-mem.csv`;
+the same table is saved at `14-power-table.md`.
+
+**Read it as a shape.** Idle on this box is **11-14 W** at the GPU; a single
+decoding stream costs about **36 W**; six concurrent streams cost about **42 W**.
+**Single-stream decode and six-way concurrency draw within six watts of each
+other**, which is the same story the tok/s tell from the other side: this
+configuration is not compute-bound at decode on this box. **The one thing that
+does move the power meter is prefill** — E.4's 30k-token prefill ran at 63.6 W
+mean and **72.7 W peak, 1.7x anything else in Part E**, for nineteen seconds.
+Peak temperature over the whole part was 73 C and SM clocks never dropped below
+2.40 GHz, so nothing throttled.
+
+**Host memory never became a risk.** MemFree ranged 1.84-4.10 GiB and
+MemAvailable 3.08-5.34 GiB across every window, both *rising* through the part as
+the engine settled (idle-before 2.90 GiB free, idle-after 3.68 GiB), and
+**SwapFree stayed at exactly 16,777,212 kB — one distinct value across all
+2,099 samples of `rank1-mem.csv`, so swap was never touched once.** That is the
+direct contrast with attempt 1, where MemFree sat under 1 GiB for twenty minutes
+with 16 GiB of swap unused.
+
+**The fabric.** RDMA counters from
+`/sys/class/infiniband/{rocep1s0f0,roceP2p1s0f0}/ports/1/counters/port_{rcv,xmit}_data`,
+units of 4 bytes, differenced across each phase (`14-rdma-table.md`):
+
+| window | s | NIC0 rcv GB | NIC0 xmit GB | NIC1 rcv GB | NIC1 xmit GB | total GB | mean Gb/s | NIC split |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **idle, no client traffic** (07:46:42-07:47:42Z) | 60 | 0.00 | 0.00 | 0.00 | 0.00 | **0.00** | **0.00** | n/a |
+| E.2 decode-bench + TTFT streams (07:31:02-07:34:50Z) | 228 | 10.87 | 10.87 | 10.83 | 10.83 | **43.39** | 1.52 | 50.1 / 49.9 % |
+| E.3 pass 1, rounds 1 (07:34:50-07:38:57Z) | 247 | 13.08 | 13.08 | 13.02 | 13.02 | **52.19** | 1.69 | 50.1 / 49.9 % |
+| **E.4 30k prompt** + 3 `/tokenize` calls (07:38:57-07:39:47Z) | 50 | 11.46 | 11.46 | 11.45 | 11.45 | **45.82** | **7.33** | 50.0 / 50.0 % |
+| E.3 pass 2, rounds 2 (07:39:47-07:46:08Z) | 381 | 26.62 | 26.62 | 26.51 | 26.51 | **106.26** | 2.23 | 50.1 / 49.9 % |
+
+NIC0 is `rocep1s0f0`, NIC1 is `roceP2p1s0f0`.
+
+Three things fall out of that table.
+
+- **The idle row is exactly zero.** Not "small" — the four counters did not move
+  by a single unit in sixty seconds with the engine healthy and `/health`
+  answering. Every byte on this fabric during Part E is tensor-parallel traffic
+  driven by a request, which makes the other rows clean measurements rather than
+  estimates.
+- **The merged-NIC decision is working, and this is the first proof of it under a
+  serving engine.** The two NICs carry the traffic within **0.2 %** of each other
+  in every window, and receive matches transmit to within **0.002 %** — the
+  signature of a symmetric TP2 all-reduce spread over
+  `NCCL_IB_HCA=rocep1s0f0,roceP2p1s0f0` with `NCCL_IB_MERGE_NICS=1`. Part C.1
+  argued that choice from `ib_write_bw`; this is the same choice observed under
+  GLM.
+- **The fabric is not the limit on any number in Part E.** The busiest window ran
+  at 7.33 Gb/s averaged over 50 s, and attributing essentially all of it to E.4's
+  19-second prefill gives about **19 Gb/s** at the peak — against the **161 Gb/s**
+  the task 17 plan measured for this pair with both NICs merged. **Roughly a
+  tenth of the cable, at the most fabric-hungry thing Part E did.**
+
+**NCCL bandwidth line: absent, and here is why.** `grep -inE 'busbw|bandwidth|GB/s|algbw'`
+over rank 1's full log returns nothing, and the log contains **no `NCCL` line at
+all** — the container runs at the recipe's default `NCCL_DEBUG`, and the ring and
+bandwidth banner only prints at `INFO`. Raising it means restarting a serving
+pair, which Part E does not get to do. **The RDMA counter table above is the
+substitute, and it is measured on this box rather than reported by the library.**
+
+#### An anomaly in the sampler files, found while reading them
+
+**`rank1-gpu.csv` and `rank1-docker.log` on disk stop at 07:30:44Z and 07:29:29Z
+respectively, while their writers keep running.** Both processes are alive and
+healthy — `nvidia-smi ... -l 1` at PID 187982, `docker logs -f vllm_glm53` at PID
+187981 — but `/proc/<pid>/fd/1` for each resolves to the original inode marked
+`(deleted)`, with a write offset well past the size of the file now sitting at
+that path. Something replaced both files at about 07:30Z by the
+write-a-temp-and-rename route — `sed -i`, an editor, a `python open(...,'w')`;
+they all unlink the original inode — so **the paths now hold snapshots frozen at
+that moment while the live streams go on into unlinked inodes.**
+
+**Nothing was killed, restarted or repaired.** The brief says leave the samplers
+running and both are running. The live data is fully recoverable and was
+recovered by reading `/proc/<pid>/fd/1`, which re-opens the underlying inode
+under the file's own mode: `bench/24/gx10-1/14-rank1-gpu.live.csv` (1,902
+samples, 07:16:15-07:47:42Z) and `14-rank1-docker.live.log` (87 lines) are the
+complete streams, and **every GPU number in E.5 is computed from the live
+snapshot, not from the stale path.** `rank1-mem.csv` is unaffected, because its
+writer is a shell loop that re-opens the path on every append, which is why the
+memory columns come straight from it.
+
+**Whoever next stops these two samplers should copy `/proc/<pid>/fd/1` before
+signalling them**, or seventeen minutes of GPU telemetry and the whole of rank
+1's serving log go with the process.
+
+#### What Part E says, in four lines
+
+1. **It works.** 77 requests, zero failures, zero errors in the log, correct
+   long-context retrieval, and the recipe's own harness completing every level.
+2. **Single-stream decode is at 56 % of the recipe** (26.4 vs 46.9 tok/s on code)
+   **and at 1.8x the best single-box number this repo has** (14.88 tok/s, task
+   03).
+3. **The cause is draft acceptance at roughly half the recipe's, uniformly**
+   (0.33 code / 0.16 prose against 0.74 / ~0.33), with a per-position curve that
+   collapses instead of staying flat. The abliterated checkpoint against a
+   drafter trained on the stock model is the economical explanation; the clean
+   test is a checkpoint switch, and that is Ryan's.
+4. **At concurrency it does not matter** — C3, C4 and C6 land within 2 % of the
+   published table — **but the 3.00 GiB pin means the pool holds 1.13 full-length
+   requests, so long-context concurrency queues rather than runs.**
+
+### The state left (attempt 3 serving)
+
+**Part F is not done, and that is deliberate.** Ryan's word after Part E: *"I want
+GLM running."* The pair is **left serving**; the teardown waits for his word. The
+two 1 Hz samplers on this box are the orchestrator's to stop; **the container,
+the `docker logs -f` follower and the logs stay up.** Read the note at the end of
+Part E before stopping either sampler — their on-disk files are stale and the
+live streams are only reachable through `/proc/<pid>/fd/1`.
+
+| | on this box (`gx10-1`, rank 1) |
+|---|---|
+| container | `vllm_glm53` `e7b3e91389f3`, started 07:16:15Z |
+| policy | `--restart no`, `--network host` |
+| role | `--headless` worker rank; it binds nothing, the head serves |
+| pin | `--kv-cache-memory 3221225472` (3.00 GiB), the recipe's shipping value |
+| model | `--served-model-name glm-5.3-flash`, `--max-model-len 262144`, `--speculative-config` `dflash` at 7 draft tokens |
+| robot's units | all five **stopped and disabled**; the restore list at the top of this file is unchanged and is not run until Ryan says |
+
+**The exposure, which now outlives the bench it was ruled for.** The launcher
+binds the OpenAI server to `0.0.0.0` inside `--network host`, so for as long as
+the pair runs there is an **unauthenticated GLM-5.3-Flash open to the house LAN**
+on `http://10.0.0.45:8000` (gx10-2 wired) and `http://10.0.0.46:8000` (gx10-2
+Wi-Fi), as well as on the fabric at `http://192.168.200.2:8000`. No key, no
+bearer token, no packet filter in front of it.
+
+That bind was ruled a named exception to task 17 Part C.1 by the planning session
+earlier in this file — gx10-2's Part B.4, the paragraph headed **"On #10 —
+RULED, 2026-09-08. The `0.0.0.0` bind stands, as a named exception to task 17
+Part C.1"** and its follow-on **"The exposure, stated rather than implied."** That
+ruling bounded itself on three things, and **the first and third have now
+changed**: it said the exposure "lives only as long as Part D through Part F,
+hours not days", and that "**Part F must actually tear it down.** That is now the
+security control, not a tidiness step." Part F is deferred on Ryan's word, so the
+control the ruling named is not in place. The exposure paragraph applies for as
+long as the pair runs, and the second bound — that the LAN is Ryan's house
+network — is now the only one still standing. **This is recorded, not
+re-litigated: leaving it up is Ryan's call and he has made it.**
+
+**What a reboot of either box does.** Nothing comes back on its own —
+both containers run with `--restart no`. Bringing the pair back is the full Part
+D procedure, in order:
+
+1. Ryan's ritual on both boxes immediately before launch: `drop_caches`, the swap
+   cycle, `vm.swappiness=0`. **A reboot resets swappiness to 60**, as it did
+   between attempts 1 and 2, so this is not optional.
+2. Watchdogs armed on both boxes.
+3. `bash bench/24/gx10-1/launch-rank1.sh` on this box first (rank 1).
+4. gx10-2's rank 0 about 25 s later.
+
+The index edit that attempt 3 needed — `model_mtp.safetensors` excluded from
+`model.safetensors.index.json` so the MTP head is not loaded alongside the
+DFlash2 drafter — **persists on disk on both boxes** and does not need redoing.
+`bench/24/gx10-1/11-attempt3-index.txt` records it.
+
 ---
 
 ## gx10-2 (node 0)

@@ -1,0 +1,28 @@
+E.2 TTFT START 2026-09-08T07:33:48Z
+
+--- code  2026-09-08T07:33:48Z ---
+prompt          : code (bench/24/gx10-1/prompts/code.txt)
+prompt tokens   : 174
+completion tok  : 400 (120 streamed content chunks)
+TTFT            : 0.425 s
+wall            : 14.813 s
+tok/s (wall)    : 27.00
+tok/s (decode)  : 27.73   (400-1 tokens over wall-TTFT = 14.388 s)
+drafts          : 119   draft tokens 833   accepted 283
+acceptance      : 34.0 %   accept_len 3.38 tok/step
+per-position    : p0=85 (71%)  p1=71 (60%)  p2=47 (39%)  p3=35 (29%)  p4=26 (22%)  p5=14 (12%)  p6=5 (4%)
+first 200 chars : '# TelemetryWindow\n\n```python\n"""Ring-buffered per-leg telemetry with duplicate suppression.\n\nBuffers the trailing two seconds of samples for each leg of a hexapod,\ndeduplicates by timestamp, and answe'
+
+--- prose  2026-09-08T07:34:03Z ---
+prompt          : prose (bench/24/gx10-1/prompts/prose.txt)
+prompt tokens   : 180
+completion tok  : 400 (200 streamed content chunks)
+TTFT            : 0.433 s
+wall            : 23.777 s
+tok/s (wall)    : 16.82
+tok/s (decode)  : 17.09   (400-1 tokens over wall-TTFT = 23.344 s)
+drafts          : 199   draft tokens 1393   accepted 202
+acceptance      : 14.5 %   accept_len 2.02 tok/step
+per-position    : p0=105 (53%)  p1=56 (28%)  p2=20 (10%)  p3=11 (6%)  p4=6 (3%)  p5=3 (2%)  p6=1 (1%)
+first 200 chars : 'The rain had been coming and going all day, the way it does in northern towns, and by evening it had settled in to stay. It rang on the corrugated roof like fingers on a piano, uneven, patient. Inside'
+E.2 TTFT END 2026-09-08T07:34:26Z

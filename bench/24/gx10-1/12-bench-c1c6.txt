@@ -1,0 +1,39 @@
+E.3 START 2026-09-08T07:35:02Z
+cmd: timeout 720 uv run --no-project python ~/Repos/GLM-5.3-Flash-NVFP4-DFlash2-2x-DGX-Spark/probes/bench_c1c6.py --url http://192.168.200.2:8000 --levels 1,2,3,4,5,6 --rounds 1 --max-tokens 400
+(recipe's published invocation is --rounds 2 --max-tokens 400 over all six levels; rounds halved to fit the ten-minute screen)
+
+ c reqs  agg_tok/s per_stream  mean_s fails  accept_len
+ 1    1       40.5       40.5     9.9     0  ratio=0.573
+ 2    2       28.5       15.8    28.1     0  ratio=0.363
+ 3    3       41.4       17.1    29.0     0  ratio=0.333
+ 4    4       49.1       15.4    32.6     0  ratio=0.395
+ 5    5       49.5       15.4    38.5     0  ratio=0.391
+ 6    6       47.5       14.4    50.5     0  ratio=0.388
+{"1": {"agg_toks_per_s": 40.5, "per_stream_toks_per_s": 40.5, "mean_wall_s": 9.9, "fails": 0, "accept": "ratio=0.573"}, "2": {"agg_toks_per_s": 28.5, "per_stream_toks_per_s": 15.8, "mean_wall_s": 28.1, "fails": 0, "accept": "ratio=0.363"}, "3": {"agg_toks_per_s": 41.4, "per_stream_toks_per_s": 17.1, "mean_wall_s": 29.0, "fails": 0, "accept": "ratio=0.333"}, "4": {"agg_toks_per_s": 49.1, "per_stream_toks_per_s": 15.4, "mean_wall_s": 32.6, "fails": 0, "accept": "ratio=0.395"}, "5": {"agg_toks_per_s": 49.5, "per_stream_toks_per_s": 15.4, "mean_wall_s": 38.5, "fails": 0, "accept": "ratio=0.391"}, "6": {"agg_toks_per_s": 47.5, "per_stream_toks_per_s": 14.4, "mean_wall_s": 50.5, "fails": 0, "accept": "ratio=0.388"}}
+exit=0
+E.3 END 2026-09-08T07:38:14Z
+
+--- second pass: the recipe's published invocation verbatim, --rounds 2 ---
+E.3b START 2026-09-08T07:39:47Z
+RDMA before E.3b:
+  rocep1s0f0 port_rcv_data 15778334722
+  rocep1s0f0 port_xmit_data 15778403558
+  roceP2p1s0f0 port_rcv_data 15745364774
+  roceP2p1s0f0 port_xmit_data 15745458750
+cmd: timeout 720 uv run --no-project python ~/Repos/GLM-5.3-Flash-NVFP4-DFlash2-2x-DGX-Spark/probes/bench_c1c6.py --url http://192.168.200.2:8000 --rounds 2 --max-tokens 400
+
+ c reqs  agg_tok/s per_stream  mean_s fails  accept_len
+ 1    2       25.2       25.5    15.9     0  ratio=0.299
+ 2    4       39.2       22.9    20.4     0  ratio=0.382
+ 3    6       41.1       18.8    28.7     0  ratio=0.340
+ 4    8       47.8       15.9    33.2     0  ratio=0.383
+ 5   10       48.0       15.8    40.2     0  ratio=0.394
+ 6   12       46.8       13.6    50.9     0  ratio=0.376
+{"1": {"agg_toks_per_s": 25.2, "per_stream_toks_per_s": 25.5, "mean_wall_s": 15.9, "fails": 0, "accept": "ratio=0.299"}, "2": {"agg_toks_per_s": 39.2, "per_stream_toks_per_s": 22.9, "mean_wall_s": 20.4, "fails": 0, "accept": "ratio=0.382"}, "3": {"agg_toks_per_s": 41.1, "per_stream_toks_per_s": 18.8, "mean_wall_s": 28.7, "fails": 0, "accept": "ratio=0.340"}, "4": {"agg_toks_per_s": 47.8, "per_stream_toks_per_s": 15.9, "mean_wall_s": 33.2, "fails": 0, "accept": "ratio=0.383"}, "5": {"agg_toks_per_s": 48.0, "per_stream_toks_per_s": 15.8, "mean_wall_s": 40.2, "fails": 0, "accept": "ratio=0.394"}, "6": {"agg_toks_per_s": 46.8, "per_stream_toks_per_s": 13.6, "mean_wall_s": 50.9, "fails": 0, "accept": "ratio=0.376"}}
+exit=0
+RDMA after E.3b:
+  rocep1s0f0 port_rcv_data 22433762895
+  rocep1s0f0 port_xmit_data 22433776244
+  roceP2p1s0f0 port_rcv_data 22371951187
+  roceP2p1s0f0 port_xmit_data 22371980393
+E.3b END 2026-09-08T07:46:08Z
