@@ -238,3 +238,4 @@ $ docker inspect vllm_glm53 --format "{{json .HostConfig}}" | jq "with_entries(.
   no traceback, no signal notice, no NCCL abort. That silence is the finding.
   Last line of both files:
     (Worker_TP1 pid=332) 2026-09-08 05:16:39,177 - INFO - autotuner.py:972 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-09-08T06:06:53Z docker rm vllm_glm53 (7b509d097c90, exit 255, log saved as rank1-docker.exit255.log, 63 lines identical to docker logs)
