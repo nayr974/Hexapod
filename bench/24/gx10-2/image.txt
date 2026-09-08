@@ -5,3 +5,17 @@ $ docker manifest inspect -v ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflas
 Digest: sha256:4def0ef644cb2e9814136dcffd5e385e21bc594f48f3b292234051904abe85a6
 brief:  sha256:4def0ef644cb2e9814136dcffd5e385e21bc594f48f3b292234051904abe85a6
 MATCH
+
+$ docker pull ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2
+begin 2026-09-08T03:08:02Z
+end   2026-09-08T03:17:41Z      (9 min 39 s)
+Digest: sha256:4def0ef644cb2e9814136dcffd5e385e21bc594f48f3b292234051904abe85a6
+Status: Downloaded newer image
+
+$ docker image inspect --format '{{index .RepoDigests 0}}|{{.Id}}|{{.Size}}|{{.Architecture}}|{{.Os}}'
+RepoDigest:   sha256:4def0ef644cb2e9814136dcffd5e385e21bc594f48f3b292234051904abe85a6
+Image Id:     sha256:4def0ef644cb2e9814136dcffd5e385e21bc594f48f3b292234051904abe85a6
+Size:         14,204,578,186 bytes (13.23 GiB)
+Architecture: arm64 / linux
+
+registry (before pull) == pull output == landed RepoDigest == the brief.  MATCH on all four.

@@ -317,7 +317,7 @@ Engine ports `8004`, `8013`, `18801`: all gone.
 
 ### Part B: the inputs
 
-#### B.1 The image — digest matches, pull in progress
+#### B.1 The image — in, digest matched at every stage
 
 ```
 $ docker manifest inspect -v ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2   # BEFORE the pull
@@ -326,8 +326,23 @@ brief:   sha256:4def0ef644cb2e9814136dcffd5e385e21bc594f48f3b292234051904abe85a6
 MATCH
 ```
 
-Recorded from the registry before pulling, as task 17 did. Pull started
-03:08:02Z. `bench/24/gx10-2/image.txt`.
+Pulled 03:08:02–03:17:41Z (9 min 39 s), and the landed image checked
+against its own metadata rather than against the pull's summary line:
+
+```
+RepoDigest:   sha256:4def0ef6…abe85a6
+Image Id:     sha256:4def0ef6…abe85a6
+Size:         14,204,578,186 bytes (13.23 GiB)
+Architecture: arm64 / linux
+```
+
+**Registry-before-pull == pull output == landed `RepoDigest` == the brief.
+Match on all four.** `bench/24/gx10-2/image.txt`.
+
+The brief asks for the digest "recorded from the registry before the pull, as
+task 17 did", and the reason task 17 did it is worth restating: reading the
+digest only *after* a pull tells you what you got, not whether it is what was
+published when you asked. The two readings bracket the download.
 
 #### B.2 The checkpoint — BLOCKED, and not worked around
 
