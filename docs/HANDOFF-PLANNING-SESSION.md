@@ -76,7 +76,13 @@ or leave them and restore the robot. **Ryan's word at 06:10Z: "down for
 now, we're going to focus on GLM."** Both workers were told to
 `systemctl --user disable --now` all five robot units so a reboot keeps
 them off; the re-enable lines go in the restore list at the top of
-results 24. The robot stays down until Ryan says otherwise; GLM on the
+results 24. gx10-2 done at 05:57Z (4503078): its overlays are installed
+with `systemctl --user link`, so `disable` removed the links themselves
+and the units read `not-found`; **restoring gx10-2 means re-linking the
+three overlay files and `daemon-reload` before `enable --now` in chain
+order**, and if the fabric is down at that moment `HEXAPOD_BIND_ADDR`
+goes back to 10.0.0.46 first. gx10-1's units are copies, so its
+`enable --now tier-a-vllm` then `brain` works as written. The robot stays down until Ryan says otherwise; GLM on the
 pair is the focus of the next sessions. Attempt 2's brief: the KV pin
 changed (drop it for the profiler's suggestion, or 4.14 GiB), the
 MemFree-and-GPU-idle watchdog, Ryan's ritual again, Ryan present, both
