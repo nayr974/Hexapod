@@ -15,7 +15,11 @@ while :; do
   mem=$(nvidia-smi --query-compute-apps=used_memory --format=csv,noheader,nounits 2>/dev/null \
         | awk '{s+=$1} END{print s+0}')
   read -r mf ca sf < <(awk '/^MemFree:/{a=$2}/^Cached:/{b=$2}/^SwapFree:/{c=$2}END{print a,b,c}' /proc/meminfo)
-  printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n" \
+  # EIGHT columns, eight specifiers. The first version had seven and the
+  # header's eight, so swapfree_kb spilled onto a line of its own -- the same
+  # class of instrument bug as task 19's `sort -u -k1,1`, and caught the same
+  # way: by reading the first rows rather than trusting the script.
+  printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" \
     "$ts" "$(echo "$g" | cut -d, -f1)" "$mem" "$(echo "$g" | cut -d, -f2)" \
     "$(echo "$g" | cut -d, -f3)" "$mf" "$ca" "$sf" >> "$OUT/boot-samples.tsv"
   sleep 1

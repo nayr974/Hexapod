@@ -1295,3 +1295,157 @@ readable from the file itself. `bash -n` clean.
 MTU stays 9000 on both ends. The recipe says 1500 is fine; ours is jumbo and
 verified end to end (`ping -M do -s 8972` between the boxes), and nothing in
 NCCL needs telling.
+
+---
+
+### Part D: attempt 1 — the pair locked both boxes. Not launched again.
+
+**One failure, recorded. No relaunch.** The recipe's README:315 and the brief
+both say two consecutive unexplained deaths means stop; this is one, and a
+straight retry would wedge at the same point because nothing would have
+changed. Attempt 2 is a later session with Ryan present.
+
+#### Timeline, rank 0 on `gx10-2`
+
+Container `9b286006ab14`, launched 05:05:48.047Z. Times from
+`bench/24/gx10-2/attempt1/rank0-docker.log` (115 lines, complete) and the
+1 Hz sampler (`boot-samples.tsv`, 690 rows). `SwapUsed` is **0.00 GiB on
+every single sample**.
+
+| time | phase | MemFree | GPU held | swap used |
+|---|---|---|---|---|
+| 05:05:48 | launch | 114.8 GiB | 472 MiB | 0 |
+| 05:06:54 | config resolved, eager mode | 110.3 GiB | 472 MiB | 0 |
+| 05:07:58 | **weights land** | **3.4 GiB** | 92,785 MiB | 0 |
+| 05:10–05:13 | oscillating through load | 0.67–7.34 GiB | 92,785 MiB | 0 |
+| 05:14:22 | **MoE marlin repack spike**, 72 % GPU, 35.6 W | 1.0 GiB | 98,365 MiB | 0 |
+| 05:14:23–29 | NCCL 2.30.7+cuda13.3; TileLang kernels compile | | | 0 |
+| **05:16:27** | **KV allocated** — "Initial free memory 107.69 GiB, reserved 6.0 GiB … as specified by `kv_cache_memory_bytes`"; 593,005 tokens, 2.26× concurrency at 262,144 | 2.5 GiB | 100,214 MiB | 0 |
+| 05:16:30–34 | spec-decode rejection warmup, router GEMM warmup | | | 0 |
+| **05:16:39** | **FlashInfer autotuning starts** | | 103,034 MiB | 0 |
+| 05:16:39 → 05:38:56 | **nothing. GPU 0 %, 12.0 W, MemFree 0.78–0.8 GiB, flat for 22 minutes** | 0.8 GiB | 103,034 MiB | **0** |
+| 05:18:29 → 05:40:03 | the only log output: `shm_broadcast: No available shared memory broadcast block found in 60 seconds`, ×17 | | | 0 |
+| 05:39:20 → 05:40:58 | journal fills with `Under memory pressure, flushing caches` every few seconds | | | 0 |
+| ~05:41 | box unresponsive — kernel answering pings, SSH dead at banner exchange | | | |
+| 05:44:52 | Ryan hard-powered it off; boot | | | |
+
+**It is not the marlin repack.** The repack completed at ~05:14 and the KV
+pool allocated cleanly at 05:16:27. The box wedged **after** that, inside
+**FlashInfer autotuning** — the last line the engine ever wrote was
+`[Autotuner]: Autotuning process starts ...`.
+
+`docker inspect`: `exit=255`, **`OOMKilled=false`**, finished 05:45:00Z —
+i.e. killed by the power-off, not by Docker or the kernel's OOM killer.
+There is **no OOM-kill, no hung-task, no NVRM and no UVM line anywhere in
+`journalctl -b -1 -k`**; the only NVRM entry is the module load at boot. The
+kernel never got as far as the OOM killer — it was thrashing on cache
+reclaim, and the journal stopped because it could not write.
+
+**The desktop session held GPU memory throughout on both boxes** — 472 MiB
+here. The brief says to note and not kill it, and it is noted; it is also
+0.4 % of the problem and not the cause.
+
+#### What the recipe's own documents say about exactly this
+
+`docs/GB10-KV-MEMORY-LADDER.md` is this failure, written down before we hit
+it. Its ladder, measured on the authors' own pair:
+
+| KV pool | tokens | their outcome |
+|---|---|---|
+| **4.14 GiB** (vLLM's own profiler suggestion) | 507,041 | **WORKS — every time, 3/3** |
+| 5.5 GiB | 672,606 | allocated on head, worker died (NVRM OOM) |
+| 6.5 GiB | 796,779 | died — NVRM OOM on head |
+| 7.5 GiB | 920,953 | a rank died every time |
+
+**We ran 6.0 GiB / 593,005 tokens — inside the band where 5 of their 5
+attempts at ≥5.5 GiB died, and 0 survived.** The launcher pins it:
+`kv_cache_memory_bytes: 6442450944`.
+
+The mechanism they document is precisely what the sampler recorded:
+
+> "GB10 has no VRAM: every GPU allocation is host-DRAM through the NVIDIA
+> kernel driver. The driver's allocation path **fails fast instead of
+> reclaiming clean page cache** — it needs the request covered by *truly
+> free* pages (MemFree), not 'available' ones. Live sampling during our
+> boots showed MemFree oscillating at **0.7–4.4 GiB** through shard load."
+
+Ours oscillated at **0.67–7.34 GiB** and then pinned at **0.8 GiB**. Their
+successful 4.14 GiB allocation "squeaked through riding a concurrent ~4.4 GiB
+kernel reclaim."
+
+And the trap that makes the log reassuring while this happens:
+
+> "since vLLM PR #35356, integrated-GPU 'free memory' is
+> `psutil.virtual_memory().available` — which **includes reclaimable page
+> cache**. So vLLM reports ~109 GiB free and suggests KV sizes the driver
+> then can't deliver."
+
+Our line reads **"Initial free memory 107.69 GiB"** with 2.5 GiB of MemFree
+actually free. That number is the lie the ladder's title refers to.
+
+`docs/OPEN-PROBLEMS.md:127-136` names the sharpest edge, and it is the one we
+walked into:
+
+> "when `kv_cache_memory_bytes` is set, vLLM **still runs the profile pass**
+> but never subtracts the measured peak, and **`--gpu-memory-utilization` is
+> ignored entirely**. You get exactly the pool you asked for, with no
+> headroom reserved for a real forward pass. … We reproduced it at 7.5 GiB,
+> at 300K context, at 700K context, and at **12 GiB (which locked the
+> node)**."
+
+So `gpu_memory_utilization: 0.85` did **nothing** on this boot. There was no
+host-side headroom reserved at all, which is why 0.85 of 121.6 GiB is the
+wrong arithmetic to reach for: the flag was inert. What actually governed was
+`kv_cache_memory_bytes: 6.0 GiB` taken verbatim out of ~0.8 GiB of genuinely
+free host memory, and "locked the node" is their phrase for our outcome.
+
+#### The one change for attempt 2
+
+**Remove the `kv_cache_memory_bytes` pin and let vLLM's profiler size the KV
+pool — or, if a number must be pinned, pin 4.14 GiB.** Nothing else on the
+list is the cause. A lower `gpu_memory_utilization` cannot help because the
+flag is ignored while the pin is set; a shorter `max_model_len` reduces
+concurrency rather than the allocation, since the pool is a fixed byte count;
+and the desktop's 472 MiB is noise against a 6 GiB request made from 0.8 GiB
+of free memory. The ladder's rule 1 is unambiguous — *"Take vLLM's suggested
+`--kv-cache-memory` verbatim. Every larger value we tried died"* — and its
+mechanism section says of that number, *"Use that number. It is not
+advisory."* We never even saw the suggestion, because the pin suppressed it;
+the first thing attempt 2 should capture is what the profiler actually
+proposes on this pair.
+
+Worth pairing with it, though it is a second change and needs Ryan: the
+recipe ships `cache_flusher.sh`, which holds `Cached` under 40 GiB through
+the load and "demonstrably improves the allocation's odds and costs
+nothing". It runs `echo 3 | sudo tee /proc/sys/vm/drop_caches` in a loop, so
+it is **sudo and therefore Ryan's**, not a worker's. Our `Cached` sat at
+3.4–14.9 GiB rather than saturated, so it may matter less here than it did
+for them — but it is free.
+
+#### The watchdog that should have fired at 05:14Z
+
+**Rule for attempt 2: the abort must never be the power button again.**
+
+A worker-side watchdog, running on each box beside the container:
+
+> If `MemFree` stays **below 2 GiB** while GPU utilisation is **0 %** for
+> more than **60 consecutive seconds**, declare the boot dead: capture
+> `docker logs` from both ranks to files, then stop both containers **by
+> id**, and report. Do not wait for the 60-minute patience.
+
+Against attempt 1's samples this fires at about **05:17:40Z** — one minute
+into the flat stretch that began at 05:16:39 — instead of the box dying at
+05:41 and being hard-powered at 05:44:52. **It would have saved 27 minutes,
+two hard power-offs, and both boxes' uptime**, and it would have left the
+containers stoppable so `docker logs` came from a live daemon rather than a
+post-reboot corpse.
+
+The two conditions together are what make it safe: MemFree alone is normal on
+this box during a healthy load (it dipped to 0.67 GiB at 05:12:07 while the
+GPU was still working), and GPU-idle alone is normal between phases. It is
+the **conjunction held for a minute** that means the driver is refusing
+allocations and nothing will progress. The 60 s threshold is longer than any
+legitimate idle gap in attempt 1's log — the longest was the 12 s between
+`kernel_warmup` and the autotuner.
+
+This is worth building before attempt 2 rather than after it.
