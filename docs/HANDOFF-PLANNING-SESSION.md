@@ -170,7 +170,23 @@ the new link). The TTS container's log is gone with `docker run --rm`,
 so whether the engine was independently unhealthy is unanswerable; a
 logging driver or no `--rm` is the fix. The pair bench is no longer
 gated on the box's health, only on the `mstflint` rule and the TTS
-production question above. gx10-1's `netplan try` first crashed on
+production question above.
+
+**Task 24 (2026-09-08, both boxes): GLM-5.3-Flash NVFP4 with DFlash2 on
+the pair**, `docs/tasks/24-glm-pair-bench.md` (058941d). Ryan's word:
+"Putting the robot work aside ... shut down the robot services for
+today". The robot's brain, Tier A and the three speech engines are
+stopped for the day and restored only when Ryan says; the restore list
+is at the top of results 24. gx10-2 is node 0 (serves on :8000, LAN
+10.0.0.45), gx10-1 node 1. Ryan chose the abliterated checkpoint
+`drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock` over the
+recipe's recommended `RedHatAI/GLM-5.3-Flash-NVFP4`; image
+`ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2`. Ryan's sudo
+steps before launch: `drop_caches` and `swapoff -a` on both boxes. No
+`mstflint`. Tonight's cron window will find no brain; recorded, not
+fixed. Recipe numbers to compare against: 46.9 tok/s single-stream at
+74 % draft acceptance, 15 min boot, plus task 17's ~36 min JIT tuning
+after a topology change. gx10-1's `netplan try` first crashed on
 a 715-byte all-NUL NetworkManager keyfile from the 2025-09-29 install
 (`/etc/netplan/90-NM-2edf06d6-....yaml`), which NM had tolerated 79
 times and netplan cannot; Ryan moved it to /root as `.corrupt`. Open:
