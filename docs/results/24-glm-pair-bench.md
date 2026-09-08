@@ -140,9 +140,18 @@ the message:
 `gated=auto` means the terms have to be accepted once on the model's Hub
 page, after which access is granted automatically — then a token. There is
 no `HF_TOKEN` in the environment and no `~/.cache/huggingface/token` on this
-box. **This is Ryan's step:** accept the terms on the model page with his
-Hub account, then put a read token where this box can use it (`HF_TOKEN` in
-`~/.config/hexapod/`, gitignored, never in a commit or a log).
+box.
+
+**This is Ryan's step, settled 2026-09-08:** accept the terms on the model
+page with his Hub account, and place a read token in
+`~/.config/hexapod/hf.env`, mode 600, **on both boxes** — `gx10-1`
+downloads its own copy and is blocked identically. The file is handled the
+way `speech-box.env` is: gitignored, never in a commit, a log, a results
+file or a message.
+
+**This box holds at B.2 until the planning session says the token is
+there.** Everything after it in Part B is done, so the hold costs nothing
+but the download itself.
 
 **The checkpoint was not switched and will not be.** The brief is explicit
 that the switch is Ryan's, and the two ungated alternatives above make
@@ -212,14 +221,35 @@ stop rather than switch if it corrupts tokens where the recipe warns.
 If the guard fires, that is a decision for Ryan with this paragraph in front
 of him, not a flag for a worker to add at 3am.
 
-**On #10.** The launcher binds the OpenAI server to `0.0.0.0` inside
-`--network host`. Task 17 Part C.1 set the rule that engines on this box
-bind one named interface and never `0.0.0.0`. The brief wants node 0
-reachable on `10.0.0.45`/`10.0.0.46` *and* the fabric, which is three
-addresses and is why the recipe uses `0.0.0.0`. Flagged rather than
-silently changed: it is a bench container that will be torn down in Part F,
-not a service, but it is still a deviation from a standing rule and the
-planning session should say which way it goes.
+**On #10 — RULED, 2026-09-08. The `0.0.0.0` bind stands, as a named
+exception to task 17 Part C.1.**
+
+The launcher binds the OpenAI server to `0.0.0.0` inside `--network host`.
+Task 17 C.1 set the rule that engines on this box bind one named interface
+and never `0.0.0.0`. The planning session ruled the bind stands for this
+bench container: it is torn down in Part F rather than being a service, and
+the three-address need is real — the brief wants node 0 reachable on
+`10.0.0.45`, `10.0.0.46` and the fabric at once.
+
+**The exposure, stated rather than implied.** For as long as the bench runs,
+**an unauthenticated GLM-5.3-Flash is open to the LAN on `:8000`.** No key,
+no bearer token, no filter in front of it — and since 2026-09-07 there is no
+packet filter on this box at all (ufw disabled, the nftables ruleset does
+NAT and MSS clamping only). That is a wider exposure than the three speech
+engines ever had: those were keyed in task 22, and this is not. Anything on
+`10.0.0.0/24` can send it prompts and spend the pair's GPU for the day.
+
+Three things bound it, and they are the reason the ruling is reasonable
+rather than the reason it is free:
+
+- it lives only as long as Part D through Part F, hours not days;
+- the LAN is Ryan's house network, the same judgement task 17 C.1 recorded
+  for the speech engines before they were keyed;
+- **Part F must actually tear it down.** That is now the security control,
+  not a tidiness step, and it is why teardown is an acceptance criterion.
+
+If the bench ever becomes something that outlives a session, this exception
+expires with it and the model wants a key the way the engines got one.
 
 **Two things that need no adaptation, worth recording because they were
 checked.** The launcher already runs `docker run --gpus all -d --name

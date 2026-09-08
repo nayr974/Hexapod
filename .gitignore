@@ -49,3 +49,11 @@ bench/17/task19-windows/*/.offsets
 # cutover waits. Neither file is ever committable.
 speech-box.env*
 **/speech-box.env*
+
+# Task 24: the Hugging Face read token. The real file is
+# ~/.config/hexapod/hf.env, mode 600, outside this tree; this pattern makes a
+# stray copy inside it uncommittable too, exactly as speech-box.env* above.
+# The GLM checkpoint Ryan chose is a gated repo, so the token is what fetches
+# it and it is a secret like any other.
+hf.env*
+**/hf.env*
