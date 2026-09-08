@@ -426,12 +426,49 @@ preference.
 | 2 | rank 0 `192.168.192.2`, rank 1 `192.168.192.4` | rank 0 `192.168.200.2` (gx10-2), rank 1 `192.168.200.1` (gx10-1) | our /30s |
 | 3 | `NCCL_IB_HCA=rocep1s0f0` | `rocep1s0f0,roceP2p1s0f0` | the QSFP cage is **two** virtual NICs on two PCIe domains; one cable, both up. Task 17: ~98 Gb/s with one, 161 Gb/s with both |
 | 4 | `NCCL_IB_MERGE_NICS=0` | `1` | the setting that buys that +64 % |
-| 5 | `NCCL_IB_GID_INDEX=3` | **unset** | task 17 recorded GID indexes drifting 3→4 within 30 min; a pinned index hangs the TP handshake silently on one HCA |
+| 5 | `NCCL_IB_GID_INDEX=3` | **unset** | the pin is *wrong on this pair*, not merely risky — see below |
 | 6 | `NCCL_IB_ADDR_RANGE=192.168.192.0/24` | `192.168.200.0/22` | must cover both `192.168.200.0/30` and `192.168.201.0/30` |
 | 7 | `NCCL_SOCKET_IFNAME=enp1s0f0np0` (+ GLOO/TP/MN) | correct on gx10-2; **must be re-read on gx10-1** | the recipe's own warning is that wrong NIC names fail *silently*; the task 17 plan says not to assume `rocep1s0f0`, and that applies to netdevs too |
 | 8 | `MODEL_HOST_PATH=/var/tmp/models/GLM-5.3-Flash-NVFP4-redhat` | `/var/tmp/glm-5.3-flash-nvfp4` | **the shipped default does not match the recipe's own README or our brief.** Setting it explicitly is not optional |
 | 9 | refuses a ModelOpt checkpoint unless `ALLOW_MODELOPT=1` | see below | Ryan's abliterated build may trip this |
 | 10 | `--host 0.0.0.0` for the API server | a decision, see below | this box's standing rule is never `0.0.0.0` |
+
+**On #5 — the GID pin is demonstrably wrong here, and it would have failed
+silently.** Task 17 recorded this hazard as drift (indexes moving 3→4 within
+30 minutes). On this pair it is worse than drift: **the two boxes do not
+have the same GID table**, so no single pinned value can be right at both
+ends.
+
+`gx10-2`, `rocep1s0f0` port 1, read 2026-09-08:
+
+```
+idx 0  fe80::32c5:99ff:fe3f:0300   IB/RoCE v1
+idx 1  fe80::32c5:99ff:fe3f:0300   RoCE v2
+idx 2  ::ffff:c0a8:c802            IB/RoCE v1     (= 192.168.200.2)
+idx 3  ::ffff:c0a8:c802            RoCE v2        (= 192.168.200.2)
+```
+
+`gx10-1`, same device, reported by its worker after re-reading its own box:
+**index 3 is an IPv6 link-local GID** — the kernel added a stable-privacy
+`fe80::` to each of its fabric NICs, which pushes the IPv4-mapped entries
+later, and its IPv4 RoCE v2 GID is at **index 5**.
+
+So the recipe's `NCCL_IB_GID_INDEX=3` is exactly right on this box and
+exactly wrong on the other. Pinning it would hand rank 0 its IPv4 RoCE v2
+GID and rank 1 a link-local IPv6 one, and the task 17 plan's finding is that
+this hangs the TP handshake *silently* rather than erroring — a first boot
+that looks like the recipe's documented 36 minutes of JIT tuning and never
+ends. With the watchdog patience of 60 minutes the brief sets, that is an
+hour lost to a one-line default.
+
+Left unset, NCCL picks the matching RoCE v2 GID per device on each box.
+
+**This is the concrete case for the rule the two workers followed: each box
+re-read its own names rather than copying the other's.** gx10-1 confirmed
+`ibdev2netdev` and `ip -br a` match `gx10-2`'s exactly — so `env.sh` needs no
+per-box NIC changes — and in the same pass found the one thing that is *not*
+symmetric. Had either of us assumed, the asymmetry that matters would have
+been the one nobody looked at.
 
 **On #9, and it is the one to read before launching.** The launcher refuses
 to start if the checkpoint's `quantization_config.quant_method` is

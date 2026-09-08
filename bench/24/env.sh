@@ -40,10 +40,30 @@ export NCCL_IB_DISABLE=0
 export NCCL_IB_HCA=rocep1s0f0,roceP2p1s0f0
 export NCCL_IB_MERGE_NICS=1           # CHANGED: recipe 0
 
-# CHANGED: recipe pins NCCL_IB_GID_INDEX=3. Left UNSET deliberately -- the task
-# 17 plan records GID indexes drifting (3->4 within 30 min) when interface
-# events reshuffle the table, and a pinned index hangs the TP handshake
-# silently on one HCA. `unset` rather than absent, so sourcing twice is safe.
+# CHANGED: recipe pins NCCL_IB_GID_INDEX=3. Left UNSET deliberately, and as of
+# 2026-09-08 this is no longer a precaution -- the pin is DEMONSTRABLY WRONG on
+# this pair, because THE TWO BOXES DO NOT HAVE THE SAME GID TABLE.
+#
+#   gx10-2 (this box), rocep1s0f0 port 1:
+#     idx 0  fe80::32c5:99ff:fe3f:0300      IB/RoCE v1
+#     idx 1  fe80::32c5:99ff:fe3f:0300      RoCE v2
+#     idx 2  ::ffff:c0a8:c802               IB/RoCE v1   (= 192.168.200.2)
+#     idx 3  ::ffff:c0a8:c802               RoCE v2      (= 192.168.200.2)
+#
+#   gx10-1, same device, reported by its worker:
+#     idx 3  is an IPv6 LINK-LOCAL GID -- the kernel added a stable-privacy
+#            fe80:: to each fabric NIC there, which pushes the IPv4-mapped
+#            entries later; its IPv4 RoCE v2 GID is at idx 5.
+#
+# So index 3 is the right GID here and the wrong one there. A single pinned
+# value cannot be correct on both ends at once: pinning 3 would give rank 0 its
+# IPv4 RoCE v2 GID and rank 1 a link-local IPv6 one, and per the task 17 plan
+# that hangs the TP handshake SILENTLY on one HCA rather than erroring. Task 17
+# recorded the same hazard as drift (3->4 within 30 min); this pair shows it as
+# a standing asymmetry, which is worse because it will not go away by itself.
+#
+# Unset lets NCCL pick the matching RoCE v2 GID per device on each box.
+# `unset` rather than merely absent, so sourcing twice is safe.
 unset NCCL_IB_GID_INDEX
 
 export NCCL_IB_ROCE_VERSION_NUM=2
