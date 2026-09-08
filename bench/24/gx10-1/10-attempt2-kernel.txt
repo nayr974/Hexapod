@@ -1,0 +1,115 @@
+# gx10-1 attempt 2: the kernel's record of this boot (boot 0, up since 2026-09-08 05:44:57Z)
+# Captured 2026-09-08T07:01:11Z by the gx10-1 worker session. Read-only; nothing was killed or restarted.
+
+$ uname -r; uptime -s (UTC); journalctl --list-boots | tail -3
+6.17.0-1032-nvidia
+boot start (local): 2026-09-08 05:44:50
+ -2 6d09eeecb5484847918501a0c6d7c682 Fri 2026-09-04 05:30:52 UTC Sun 2026-09-06 05:50:02 UTC
+ -1 1527639d59644b8187c250591e08d9f2 Sun 2026-09-06 05:51:46 UTC Tue 2026-09-08 05:43:32 UTC
+  0 026a0bf58d7a4d0c86b751bc128cb320 Tue 2026-09-08 05:44:57 UTC Tue 2026-09-08 07:00:00 UTC
+
+### 1. The NVRM out-of-memory lines of this boot, with timestamps
+$ journalctl -k --no-pager -o short-iso --since "2026-09-08 06:12" | grep -n NV_ERR_NO_MEMORY
+1:2026-09-08T06:23:48+00:00 gx10-1 kernel: NVRM: nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from _memdescAllocInternal(pMemDesc) @ mem_desc.c:1359
+2:2026-09-08T06:23:48+00:00 gx10-1 kernel: NVRM: nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from _memdescAllocInternal(pMemDesc) @ mem_desc.c:1359
+3:2026-09-08T06:23:48+00:00 gx10-1 kernel: NVRM: nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from _memdescAllocInternal(pMemDesc) @ mem_desc.c:1359
+4:2026-09-08T06:23:50+00:00 gx10-1 kernel: NVRM: nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from _memdescAllocInternal(pMemDesc) @ mem_desc.c:1359
+
+$ journalctl -k --no-pager -o short-iso --since "2026-09-08 06:12" | grep -c NV_ERR_NO_MEMORY
+4
+
+# and over the WHOLE boot, not just the run window:
+$ journalctl -b -k --no-pager -o short-iso | grep -c NV_ERR_NO_MEMORY
+5
+
+# per second:
+$ journalctl -b -k --no-pager -o short-iso | grep NV_ERR_NO_MEMORY | awk '{print $1}' | uniq -c
+      1 2026-09-08T05:49:32+00:00
+      3 2026-09-08T06:23:48+00:00
+      1 2026-09-08T06:23:50+00:00
+
+### 2. Everything else NVRM/NVIDIA said this boot
+$ journalctl -b -k --no-pager -o short-iso | grep -E "NVRM|nvidia|Xid" | grep -v NV_ERR_NO_MEMORY
+2026-09-08T05:44:57+00:00 gx10-1 kernel: Linux version 6.17.0-1032-nvidia (buildd@bos03-arm64-084) (aarch64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #32-Ubuntu SMP PREEMPT_DYNAMIC Wed Aug 19 17:40:46 UTC 2026 (Ubuntu 6.17.0-1032.32-nvidia 6.17.13)
+2026-09-08T05:44:57+00:00 gx10-1 kernel: Kernel command line: BOOT_IMAGE=/boot/vmlinuz-6.17.0-1032-nvidia root=UUID=27173d25-12a6-445a-bdf1-41f8f9842b59 ro init_on_alloc=0 iommu.passthrough=0 console=tty0 plymouth.ignore-serial-consoles plymouth.use-simpledrm earlycon=uart,mmio32,0x16A00000 console=tty0 console=ttyS0,921600 crashkernel=1G-:0M quiet splash initcall_blacklist=tegra234_cbb_init pci=pcie_bus_safe vt.handoff=7
+2026-09-08T05:44:57+00:00 gx10-1 kernel: usb usb1: Manufacturer: Linux 6.17.0-1032-nvidia xhci-hcd
+2026-09-08T05:44:57+00:00 gx10-1 kernel: usb usb2: Manufacturer: Linux 6.17.0-1032-nvidia xhci-hcd
+2026-09-08T05:44:57+00:00 gx10-1 kernel: usb usb3: Manufacturer: Linux 6.17.0-1032-nvidia xhci-hcd
+2026-09-08T05:44:57+00:00 gx10-1 kernel: usb usb4: Manufacturer: Linux 6.17.0-1032-nvidia xhci-hcd
+2026-09-08T05:44:57+00:00 gx10-1 kernel: usb usb5: Manufacturer: Linux 6.17.0-1032-nvidia xhci-hcd
+2026-09-08T05:44:57+00:00 gx10-1 kernel: usb usb6: Manufacturer: Linux 6.17.0-1032-nvidia xhci-hcd
+2026-09-08T05:44:57+00:00 gx10-1 kernel: usb usb7: Manufacturer: Linux 6.17.0-1032-nvidia xhci-hcd
+2026-09-08T05:44:57+00:00 gx10-1 kernel: usb usb8: Manufacturer: Linux 6.17.0-1032-nvidia xhci-hcd
+2026-09-08T05:44:57+00:00 gx10-1 kernel: usb usb9: Manufacturer: Linux 6.17.0-1032-nvidia xhci-hcd
+2026-09-08T05:44:57+00:00 gx10-1 kernel: usb usb10: Manufacturer: Linux 6.17.0-1032-nvidia xhci-hcd
+2026-09-08T05:44:57+00:00 gx10-1 kernel: usb usb11: Manufacturer: Linux 6.17.0-1032-nvidia xhci-hcd
+2026-09-08T05:44:57+00:00 gx10-1 kernel: usb usb12: Manufacturer: Linux 6.17.0-1032-nvidia xhci-hcd
+2026-09-08T05:44:58+00:00 gx10-1 kernel: nvidia-nvlink: Nvlink Core is being initialized, major device number 500
+2026-09-08T05:44:58+00:00 gx10-1 kernel: nvidia 000f:01:00.0: vgaarb: VGA decodes changed: olddecodes=io+mem,decodes=none:owns=none
+2026-09-08T05:45:01+00:00 gx10-1 kernel: NVRM: loading NVIDIA UNIX Open Kernel Module for aarch64  580.173.02  Release Build  (dvs-builder@U22-A24-5-4)  Tue Jun 23 08:34:19 UTC 2026
+2026-09-08T05:45:01+00:00 gx10-1 kernel: nvidia-modeset: Loading NVIDIA UNIX Open Kernel Mode Setting Driver for aarch64  580.173.02  Release Build  (dvs-builder@U22-A24-5-4)  Tue Jun 23 08:15:40 UTC 2026
+2026-09-08T05:45:03+00:00 gx10-1 kernel: [drm] [nvidia-drm] [GPU ID 0x000f0100] Loading driver
+2026-09-08T05:45:03+00:00 gx10-1 kernel: [drm] Initialized nvidia-drm 0.0.0 for 000f:01:00.0 on minor 0
+2026-09-08T05:45:26+00:00 gx10-1 kernel: nvidia 000f:01:00.0: Using 40-bit DMA addresses
+(exit 0; empty above means nothing else)
+
+### 3. The pressure lines that attempt 1 had, and this boot does not
+$ journalctl -b -k --no-pager -o short-iso | grep -cE "Out of memory: Killed process|oom-kill|hung_task|blocked for more than|page allocation failure|rcu_sched|rcu_preempt|INFO: task"
+0
+$ journalctl -b --no-pager -o short-iso | grep -c "Under memory pressure, flushing caches"
+0
+$ journalctl -b --no-pager -o short-iso | grep -icE "systemd-oomd|memory pressure|psi"
+1
+
+### 4. Total kernel lines this boot, and the ones in the run window
+$ journalctl -b -k --no-pager | wc -l
+1420
+$ journalctl -k --no-pager -o short-iso --since "2026-09-08 06:12" --until "2026-09-08 06:51"
+2026-09-08T06:23:48+00:00 gx10-1 kernel: NVRM: nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from _memdescAllocInternal(pMemDesc) @ mem_desc.c:1359
+2026-09-08T06:23:48+00:00 gx10-1 kernel: NVRM: nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from _memdescAllocInternal(pMemDesc) @ mem_desc.c:1359
+2026-09-08T06:23:48+00:00 gx10-1 kernel: NVRM: nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from _memdescAllocInternal(pMemDesc) @ mem_desc.c:1359
+2026-09-08T06:23:50+00:00 gx10-1 kernel: NVRM: nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from _memdescAllocInternal(pMemDesc) @ mem_desc.c:1359
+2026-09-08T06:45:00+00:00 gx10-1 kernel: audit: type=1400 audit(1788849900.940:182): apparmor="DENIED" operation="capable" class="cap" profile="ubuntu_pro_esm_cache_systemd_detect_virt" pid=133941 comm="systemd-detect-" capability=38  capname="perfmon"
+2026-09-08T06:45:00+00:00 gx10-1 kernel: audit: type=1400 audit(1788849900.942:183): apparmor="DENIED" operation="capable" class="cap" profile="ubuntu_pro_esm_cache//cloud_id" pid=133865 comm="cloud-id" capability=38  capname="perfmon"
+2026-09-08T06:50:23+00:00 gx10-1 kernel: mlx5_core 0000:01:00.0 enp1s0f0np0: Link down
+2026-09-08T06:50:23+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0 enP2p1s0f0np0: Link down
+2026-09-08T06:50:23+00:00 gx10-1 kernel: mlx5_core 0000:01:00.0 rocep1s0f0: Port: 1 Link DOWN
+2026-09-08T06:50:23+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0 roceP2p1s0f0: Port: 1 Link DOWN
+2026-09-08T06:50:37+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0 enP2p1s0f0np0: Link up
+2026-09-08T06:50:37+00:00 gx10-1 kernel: mlx5_core 0000:01:00.0 enp1s0f0np0: Link up
+2026-09-08T06:50:37+00:00 gx10-1 kernel: mlx5_core 0002:01:00.0 roceP2p1s0f0: Port: 1 Link ACTIVE
+2026-09-08T06:50:37+00:00 gx10-1 kernel: mlx5_core 0000:01:00.0 rocep1s0f0: Port: 1 Link ACTIVE
+
+### 5. Reading it
+
+- Four NVRM `NV_ERR_NO_MEMORY` lines in the run window (06:12:07Z-06:50:20Z):
+  three at 06:23:48Z and one at 06:23:50Z. Attempt 1 had **157**, all between
+  05:13:56Z and 05:16:28Z. Same signature, same call site
+  (`_memdescAllocInternal(pMemDesc) @ mem_desc.c:1359`), two orders of magnitude
+  fewer.
+- A fifth line exists earlier in this boot, at **05:49:32Z** -- 22 minutes before
+  the launch, while the desktop session was coming back after the reboot and the
+  robot units were still auto-started. It is not attributable to attempt 2. Over
+  the whole boot the count is 5; in the attempt-2 window it is 4. (The brief said
+  four; four is the run-window number, and this is the correction.)
+- Where the four sit: 06:23:48-50Z is **inside the FlashInfer autotune**
+  (06:22:31Z start, 06:23:58Z end), 82 s after the KV reservation, not at it.
+  `rank1-mem.csv` at those seconds reads MemFree 1.97 GiB / MemAvailable 3.22 GiB
+  (06:23:48) and 1.86 / 3.10 (06:23:50). The driver asked for pages it could not
+  get from MemFree, failed fast, and the autotuner carried on: it finished 8 s
+  later and the engine reached idle-ready at 06:25:02Z. In attempt 1 the same
+  failure mode did not stop, it escalated into reclaim and the box stopped
+  scheduling userspace.
+- **Nothing else complained.** No `Out of memory: Killed process`, no `oom-kill`,
+  no hung task, no `blocked for more than`, no page-allocation failure, no RCU
+  stall, no Xid: the grep in section 3 counts 0. journald printed
+  `Under memory pressure, flushing caches` **0** times this boot; in attempt 1's
+  boot it printed it 84 times, unbroken from 05:18:06Z to the power button.
+  `systemd-oomd` is still not installed.
+- The `mlx5_core ... Link down` lines at **06:50:23Z** and `Link up` at 06:50:37Z
+  are after this box's teardown finished (container removed 06:50:20Z) and are
+  recorded as observation, not conclusion: they are consistent with the peer
+  going away and the ports renegotiating. They are NOT the attempt-1 pattern,
+  where the link-down lines were 25 minutes into a wedge.
+- The AppArmor `DENIED ... perfmon` lines at 06:45:00Z are the routine
+  `ubuntu_pro_esm_cache` timer and unrelated.

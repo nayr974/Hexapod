@@ -1,0 +1,4 @@
+2026-09-08T06:12:05Z watchdog.sh pid 48159 up: 1 tick=1s, fires when MemFree<2097152kB AND util==0 for 60 ticks; csv=/home/ryan/Repos/Hexapod/bench/24/gx10-1/watchdog.csv pid=/home/ryan/Repos/Hexapod/bench/24/gx10-1/watchdog.pid stop=touch /home/ryan/Repos/Hexapod/bench/24/gx10-1/watchdog.STOP selftest=0
+2026-09-08T06:23:26Z watchdog.STOP seen; exiting 0
+2026-09-08T06:23:27Z watchdog.sh pid 78326 up: 1 tick=1s, fires when MemFree<2097152kB AND util==0 for 180 ticks; csv=/home/ryan/Repos/Hexapod/bench/24/gx10-1/watchdog.csv pid=/home/ryan/Repos/Hexapod/bench/24/gx10-1/watchdog.pid stop=touch /home/ryan/Repos/Hexapod/bench/24/gx10-1/watchdog.STOP selftest=0
+2026-09-08T06:50:23Z watchdog.STOP seen; exiting 0

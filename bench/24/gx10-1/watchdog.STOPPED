@@ -1,0 +1,3 @@
+watchdog STOPPED 2026-09-08T06:50:23Z
+reason: /home/ryan/Repos/Hexapod/bench/24/gx10-1/watchdog.STOP exists
+ticks: 1546   streak at exit: 0

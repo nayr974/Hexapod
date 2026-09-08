@@ -88,6 +88,17 @@ docker rm -f "$NAME" 2>/dev/null || true
 #   NCCL_IB_MERGE_NICS  1, the +64% busbw setting
 # The *_SOCKET_IFNAME names are unchanged: gx10-1 re-read its own and they
 # match gx10-2's exactly.
+# HEXAPOD (attempt 3, 2026-09-08 ~07:05Z, Ryan: "I want GLM running"):
+#   (1) loader: this v11 launcher carries no --load-format instanttensor (default loader already);
+#       the recipe's "disable instanttensor" fix (OPEN-PROBLEMS.md:80-82, README.md:343-345) is its v9 lane.
+#       Nothing removed.
+#   (2) MTP head dropped from the load on both boxes by excluding model_mtp.safetensors from
+#       MODEL_HOST_PATH/model.safetensors.index.json (copy kept as .with-mtp); the main model's
+#       load_weights skips spec-decode-layer weights (image: vllm/models/glm5next/nvidia/model.py:813-815)
+#       and DFlash2 is the drafter, so the 7.6 GB shard was read and discarded. Ladder lists the drop as
+#       untested/future (GB10-KV-MEMORY-LADDER.md:50-52). See bench/24/gx10-1/11-attempt3-index.txt.
+#   (3) watchdog on wall clock, 180 s of MemFree < 2 GiB, GPU not required (bench/24/<box>/watchdog.sh).
+#   (4) --kv-cache-memory 4445864591 unchanged; everything else unchanged.
 docker run --gpus all -d \
   --name "$NAME" --restart no \
   --network host --ipc host --shm-size 32g \

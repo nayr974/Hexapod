@@ -17,3 +17,20 @@ $ journalctl --no-pager -o short-iso --since '2026-09-08 04:10' | grep -E 'sudo.
 2026-09-08T04:59:21+00:00  /usr/bin/tee /proc/sys/vm/drop_caches
 2026-09-08T04:59:43+00:00  /usr/sbin/swapoff -a
 2026-09-08T04:59:45+00:00  /usr/sbin/swapon -a
+# Attempt 2, Part C.2 on gx10-1 after Ryan's ritual, 2026-09-08T06:11:15Z
+$ free -g
+               total        used        free      shared  buff/cache   available
+Mem:             121           6         115           0           0         115
+Swap:             15           0          15
+$ swapon --show
+NAME      TYPE SIZE USED PRIO
+/swap.img file  16G   0B   -2
+$ cat /proc/sys/vm/swappiness
+0
+$ sudo journal since 06:00:
+  2026-09-08T06:10:00+00:00  /usr/bin/tee /proc/sys/vm/drop_caches
+  2026-09-08T06:10:18+00:00  /usr/sbin/swapoff -a
+  2026-09-08T06:10:18+00:00  /usr/sbin/swapon -a
+  2026-09-08T06:10:34+00:00  /usr/sbin/sysctl vm.swappiness=0
+MemFree:        121074396 kB MemAvailable:   120654012 kB 
+# 2026-09-08T06:23:26Z watchdog hold widened 60 -> 180 s on the planning session's word; old PID 48159 stopped via STOP file, new PID 78326; the 60 s run's csv kept as watchdog.60s.csv (max streak 59, never fired)
