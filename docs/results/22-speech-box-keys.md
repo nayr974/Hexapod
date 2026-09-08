@@ -394,3 +394,107 @@ Two things about the rollback that this night established:
    robot**, and the engines name one address. That objection was recorded
    before the move and is not answered by it — it is accepted, with the
    rollback above as the answer.
+
+---
+
+## Second incident, 2026-09-08 02:30–02:44Z: the box locked up and the cause
+## was `mstflint`, not the speech engines
+
+Ryan spoke to the robot and got no reply. `gx10-1` traced it here:
+`192.168.200.2:8013` accepting TCP and answering nothing, two brain requests
+established and unanswered, last success 02:31:39Z, and — before that — a
+47 s reply reaching the Pi 32 s late with 487 of 2,237 chunks slow **on a
+0.04 ms link**, read at the time as the TTS engine producing below real time.
+
+**It was not a TTS fault and not a fault of the cutover.** The kernel had
+already died.
+
+```
+Sep 07 19:30:36  Internal error: Oops: 0000000086000004 [#1] SMP
+                 CPU: 9 PID: 988544 Comm: mstflint  Tainted: [O]=OOT_MODULE
+                 pc : 0x0        lr : pci_bus_read_config_dword+0x8c/0x118
+                   pci_read_config_dword
+                   _vendor_specific_sem+0xc0/0x178 [mstflint_access]
+                   mst_ioctl+0x1844/0x1cd8        [mstflint_access]
+                 note: mstflint[988544] exited with irqs disabled
+                 note: mstflint[988544] exited with preempt_count 1
+```
+
+`mstflint` was run against the ConnectX-7. Its out-of-tree
+`mstflint_access` module called through a NULL PCI config accessor
+(`pc : 0x0`) and the process was killed inside the kernel **with interrupts
+disabled and a preempt count still held**. Nothing on that CPU could reach a
+quiescent state again: RCU stalls began 70 seconds later, five soft lockups
+followed on `rcu_exp_gp_kthr` (22 s, 48 s, … 127 s), and the shutdown path
+itself timed out.
+
+**Ryan reports, from the console: the desktop login spinning, and the power
+button not shutting the box down. He hard-powered it off.** That is the same
+lockup seen from the front, and it is why the reboot at 02:43:50Z is not a
+clean one in the journal.
+
+### Timeline against the symptoms
+
+| time (UTC) | kernel | what the robot showed |
+|---|---|---|
+| 02:30:36 | `mstflint` oops, IRQs disabled, preempt held | — |
+| 02:31:39 | | last successful TTS request |
+| 02:31:46 | first RCU stall | |
+| ~02:32 | | 8013 accepts TCP, answers nothing |
+| 02:41:10–02:43:02 | five soft lockups, to 127 s | |
+| 02:42:48 | `poweroff.target` times out | Ryan hard-powers off |
+| 02:43:50 | boot | |
+| **02:46:40** | | all three engines healthy on the fabric, **unattended** |
+
+### What recovered by itself, and what that demonstrates
+
+Nothing was restarted by hand. `tier-b-vllm`, then `tts-qwen3-vc` at
+02:46:40Z, then `stt-nemo-speech` 46 s after it — the `ExecStartPre` health
+gates sequenced the whole chain with nobody driving them. Read that next to
+the previous section's finding that the gates do **not** re-sequence a
+*running* unit: they order a cold start and nothing else, and both halves of
+that are now observed rather than assumed.
+
+Two other things survived and were meant to. The netplan drop-in brought
+`192.168.200.2/30` back at MTU 9000 without help, which is what choosing
+netplan over `nmcli` was for. And `nftables.service` started at 19:43:56 PDT
+against Docker's 19:43:59 — three seconds earlier, so Docker's NAT chains
+were intact and the TTS container started normally. The standing rule from
+the first incident is about *manual* reloads, and boot is exactly the case
+it does not need to cover.
+
+### The evidence, and the piece of it that is gone
+
+Full journal of the dead boot, too large for `bench/` under `CLAUDE.md`'s
+5 MB rule:
+
+```
+~/bench-archive/22/gx10-2-lockup-20260908.journal.txt
+2,403,597 bytes, 17,885 lines
+sha256  f7b7d11c39ee6a999c55643112ae4bac58c800db67ff490fbb9ff4525185b52b
+```
+
+The kernel-only slice and the last 300 lines before the boot marker are in
+`bench/22/lockup/` (352 KB) with a README naming the oops, the taint, the
+timeline and this paragraph:
+
+**There is no TTS container log for the hang and there cannot be.** The unit
+runs `docker run --rm`, so the reboot destroyed the container and its logs;
+`docker logs --tail 200 qwen3-tts-vc` at 02:45:09Z returned `No such
+container`. Whether the engine was itself unhealthy before the kernel took
+it down is now unanswerable. Making it answerable next time means a logging
+driver that outlives the container, or dropping `--rm` — a change to
+`deploy/gx10-2/tts-qwen3-vc.service` that was not made here.
+
+### What it means for the pair bench
+
+The gating question was whether the fault predates the night's work. **On
+this evidence it does not**: the box had been up and serving since
+2026-09-06 23:30 with no kernel fault, and the oops is at the first use of
+`mstflint`.
+
+That is not a clean bill of health, and it should not be read as one.
+`mstflint` is the standard tool for exactly the firmware inspection the pair
+bench wants, and on this kernel and this card it took the machine down the
+first time it was used. **Until the lockup's own brief answers why,
+`mstflint` should not be run on this box.**

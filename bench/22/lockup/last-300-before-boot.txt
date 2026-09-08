@@ -1,0 +1,300 @@
+Sep 07 19:38:06.412000 gx10-2 kernel: x5 : 0000000000000000 x4 : 0000000000000000 x3 : 0000000000000000
+Sep 07 19:38:06.412010 gx10-2 kernel: x2 : 0000000000000000 x1 : 0000000000000000 x0 : 0000000000000000
+Sep 07 19:38:06.412019 gx10-2 kernel: Call trace:
+Sep 07 19:38:06.412025 gx10-2 kernel:  cpuidle_enter_state+0xd8/0x720 (P)
+Sep 07 19:38:06.412032 gx10-2 kernel:  cpuidle_enter+0x44/0x78
+Sep 07 19:38:06.412039 gx10-2 kernel:  cpuidle_idle_call+0x15c/0x238
+Sep 07 19:38:06.412050 gx10-2 kernel:  do_idle+0x108/0x120
+Sep 07 19:38:06.412059 gx10-2 kernel:  cpu_startup_entry+0x40/0x50
+Sep 07 19:38:06.412066 gx10-2 kernel:  secondary_start_kernel+0xe8/0x128
+Sep 07 19:38:06.412073 gx10-2 kernel:  __secondary_switched+0xc8/0xd0
+Sep 07 19:38:38.126492 gx10-2 gnome-remote-desktop-daemon[28976]: [19:38:38:126] [28976:000e3505] [WARN][com.freerdp.core.update] - [update_read_refresh_rect]: ignoring refresh rect request from client
+Sep 07 19:38:39.010037 gx10-2 dbus-daemon[1594]: [system] Activating via systemd: service name='net.reactivated.Fprint' unit='fprintd.service' requested by ':1.118' (uid=1000 pid=29147 comm="/usr/bin/gnome-shell" label="unconfined")
+Sep 07 19:39:04.021405 gx10-2 dbus-daemon[1594]: [system] Failed to activate service 'net.reactivated.Fprint': timed out (service_start_timeout=25000ms)
+Sep 07 19:39:04.056827 gx10-2 gnome-shell[29147]: Failed to interact with fprintd service: Gio.DBusError: GDBus.Error:org.freedesktop.DBus.Error.TimedOut: Failed to activate service 'net.reactivated.Fprint': timed out (service_start_timeout=25000ms)
+                                                  
+                                                  Stack trace:
+                                                    asyncCallback@resource:///org/gnome/gjs/modules/core/overrides/Gio.js:114:23
+                                                    @resource:///org/gnome/shell/ui/init.js:21:20
+                                                    
+Sep 07 19:39:18.200397 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [Gjs_ui_userWidget_UserWidget] is on because it needs an allocation.
+Sep 07 19:39:18.200404 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [Gjs_ui_userWidget_Avatar] is on because it needs an allocation.
+Sep 07 19:39:18.200406 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [StIcon] is on because it needs an allocation.
+Sep 07 19:39:18.200408 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [ClutterActor] is on because it needs an allocation.
+Sep 07 19:39:18.200410 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [StLabel] is on because it needs an allocation.
+Sep 07 19:39:18.200412 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [ClutterText] is on because it needs an allocation.
+Sep 07 19:40:00.874358 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [Gjs_ui_userWidget_UserWidget] is on because it needs an allocation.
+Sep 07 19:40:00.874366 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [Gjs_ui_userWidget_Avatar] is on because it needs an allocation.
+Sep 07 19:40:00.874368 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [StIcon] is on because it needs an allocation.
+Sep 07 19:40:00.874370 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [ClutterActor] is on because it needs an allocation.
+Sep 07 19:40:00.874372 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [StLabel] is on because it needs an allocation.
+Sep 07 19:40:00.874374 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [ClutterText] is on because it needs an allocation.
+Sep 07 19:40:02.106392 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [Gjs_ui_userWidget_UserWidget] is on because it needs an allocation.
+Sep 07 19:40:02.106400 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [Gjs_ui_userWidget_Avatar] is on because it needs an allocation.
+Sep 07 19:40:02.106402 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [StIcon] is on because it needs an allocation.
+Sep 07 19:40:02.106403 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [ClutterActor] is on because it needs an allocation.
+Sep 07 19:40:02.106406 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [StLabel] is on because it needs an allocation.
+Sep 07 19:40:02.106408 gx10-2 gnome-shell[29147]: Can't update stage views actor unnamed [ClutterText] is on because it needs an allocation.
+Sep 07 19:40:02.769528 gx10-2 dbus-daemon[1594]: [system] Activating via systemd: service name='net.reactivated.Fprint' unit='fprintd.service' requested by ':1.118' (uid=1000 pid=29147 comm="/usr/bin/gnome-shell" label="unconfined")
+Sep 07 19:40:27.776387 gx10-2 dbus-daemon[1594]: [system] Failed to activate service 'net.reactivated.Fprint': timed out (service_start_timeout=25000ms)
+Sep 07 19:40:27.796351 gx10-2 gnome-shell[29147]: Failed to interact with fprintd service: Gio.DBusError: GDBus.Error:org.freedesktop.DBus.Error.TimedOut: Failed to activate service 'net.reactivated.Fprint': timed out (service_start_timeout=25000ms)
+                                                  
+                                                  Stack trace:
+                                                    asyncCallback@resource:///org/gnome/gjs/modules/core/overrides/Gio.js:114:23
+                                                    @resource:///org/gnome/shell/ui/init.js:21:20
+                                                    
+Sep 07 19:40:27.796495 gx10-2 gnome-shell[29147]: Failed to interact with fprintd service: Gio.DBusError: GDBus.Error:org.freedesktop.DBus.Error.TimedOut: Failed to activate service 'net.reactivated.Fprint': timed out (service_start_timeout=25000ms)
+                                                  
+                                                  Stack trace:
+                                                    asyncCallback@resource:///org/gnome/gjs/modules/core/overrides/Gio.js:114:23
+                                                    @resource:///org/gnome/shell/ui/init.js:21:20
+                                                    
+Sep 07 19:40:49.843238 gx10-2 gnome-remote-desktop-daemon[28976]: [19:40:49:843] [28976:000e3505] [WARN][com.freerdp.api] - [peer_recv_data_pdu]: disconnect provider ultimatum sent to peer, closing connection
+Sep 07 19:40:49.843238 gx10-2 gnome-remote-desktop-daemon[28976]: [19:40:49:843] [28976:000e3505] [ERROR][com.freerdp.core.transport] - [transport_check_fds]: transport_check_fds: transport->ReceiveCallback() - STATE_RUN_QUIT_SESSION [-2]
+Sep 07 19:40:49.843253 gx10-2 gnome-remote-de[28976]: [RDP] Network or intentional disconnect, stopping session
+Sep 07 19:40:57.023194 gx10-2 systemd-logind[1640]: Power key pressed short.
+Sep 07 19:40:57.024708 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:5120x2160_100" could not be re-validated
+Sep 07 19:40:57.026054 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     against the current hardware configuration; removing.
+Sep 07 19:40:57.026114 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:5120x2160_85" could not be re-validated
+Sep 07 19:40:57.026114 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     against the current hardware configuration; removing.
+Sep 07 19:40:57.026114 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:5120x2160_60" could not be re-validated
+Sep 07 19:40:57.026114 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     against the current hardware configuration; removing.
+Sep 07 19:40:57.026114 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:5120x2160_30" could not be re-validated
+Sep 07 19:40:57.026114 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     against the current hardware configuration; removing.
+Sep 07 19:40:57.026233 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:3840x2160" could not be re-validated against
+Sep 07 19:40:57.026233 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     the current hardware configuration; removing.
+Sep 07 19:40:57.026233 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:3440x1440" could not be re-validated against
+Sep 07 19:40:57.026233 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     the current hardware configuration; removing.
+Sep 07 19:40:57.026233 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:1920x1080" could not be re-validated against
+Sep 07 19:40:57.026233 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     the current hardware configuration; removing.
+Sep 07 19:40:57.026233 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:1920x1080_60" could not be re-validated
+Sep 07 19:40:57.026233 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     against the current hardware configuration; removing.
+Sep 07 19:40:57.026233 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:1920x1080_60_0" could not be re-validated
+Sep 07 19:40:57.026233 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     against the current hardware configuration; removing.
+Sep 07 19:40:57.026233 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:1280x1024" could not be re-validated against
+Sep 07 19:40:57.026233 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     the current hardware configuration; removing.
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:1280x720" could not be re-validated against
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     the current hardware configuration; removing.
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:1280x720_60_0" could not be re-validated
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     against the current hardware configuration; removing.
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:1024x768" could not be re-validated against
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     the current hardware configuration; removing.
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:800x600" could not be re-validated against
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     the current hardware configuration; removing.
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:720x480" could not be re-validated against
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     the current hardware configuration; removing.
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:640x480" could not be re-validated against
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     the current hardware configuration; removing.
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode "USB-C-2:640x480_60_0" could not be re-validated
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     against the current hardware configuration; removing.
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     "USB-C-2:nvidia-auto-select{ViewPortIn=2560x1600,ViewPortOut=3456x2160+832+0}"
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     could not be re-validated against the current hardware
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     configuration; removing.
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     "USB-C-2:nvidia-auto-select{ViewPortIn=2560x1440,ViewPortOut=3840x2160+640+0}"
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     could not be re-validated against the current hardware
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     configuration; removing.
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     "USB-C-2:nvidia-auto-select{ViewPortIn=1920x1200,ViewPortOut=3456x2160+832+0}"
+Sep 07 19:40:57.026459 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     could not be re-validated against the current hardware
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     configuration; removing.
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     "USB-C-2:nvidia-auto-select{ViewPortIn=1680x1050,ViewPortOut=3456x2160+832+0}"
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     could not be re-validated against the current hardware
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     configuration; removing.
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     "USB-C-2:nvidia-auto-select{ViewPortIn=1600x1200,ViewPortOut=2880x2160+1120+0}"
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     could not be re-validated against the current hardware
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     configuration; removing.
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     "USB-C-2:nvidia-auto-select{ViewPortIn=1440x900,ViewPortOut=3456x2160+832+0}"
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     could not be re-validated against the current hardware
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     configuration; removing.
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     "USB-C-2:nvidia-auto-select{ViewPortIn=1366x768,ViewPortOut=3841x2160+639+0}"
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     could not be re-validated against the current hardware
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     configuration; removing.
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0): MetaMode
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     "USB-C-2:nvidia-auto-select{ViewPortIn=1280x800,ViewPortOut=3456x2160+832+0}"
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     could not be re-validated against the current hardware
+Sep 07 19:40:57.026866 gx10-2 /usr/libexec/gdm-x-session[2449]: (WW) NVIDIA(0):     configuration; removing.
+Sep 07 19:40:58.214217 gx10-2 dbus-daemon[1594]: [system] Activating via systemd: service name='org.freedesktop.PackageKit' unit='packagekit.service' requested by ':1.39' (uid=127 pid=2783 comm="/usr/bin/gnome-shell" label="unconfined")
+Sep 07 19:41:10.004425 gx10-2 kernel: rcu: INFO: rcu_preempt detected stalls on CPUs/tasks:
+Sep 07 19:41:10.004562 gx10-2 kernel: rcu:         15-...0: (1 GPs behind) idle=e7b4/1/0x4000000000000000 softirq=1769821/1769821 fqs=223180
+Sep 07 19:41:10.004580 gx10-2 kernel: rcu:                  hardirqs   softirqs   csw/system
+Sep 07 19:41:10.004589 gx10-2 kernel: rcu:          number:        0          0            0
+Sep 07 19:41:10.004601 gx10-2 kernel: rcu:         cputime:        0          0            0   ==> 600088(ms)
+Sep 07 19:41:10.004615 gx10-2 kernel: rcu:         (detected by 0, t=630092 jiffies, g=12016641, q=171315 ncpus=20)
+Sep 07 19:41:10.004628 gx10-2 kernel: Sending NMI from CPU 0 to CPUs 15:
+Sep 07 19:41:10.004642 gx10-2 kernel: watchdog: BUG: soft lockup - CPU#10 stuck for 22s! [rcu_exp_gp_kthr:17]
+Sep 07 19:41:10.004744 gx10-2 kernel: Modules linked in: nft_masq ip6t_REJECT nf_reject_ipv6 xt_hl ip6t_rt ipt_REJECT nf_reject_ipv4 xt_LOG nf_log_syslog xt_multiport nft_limit xt_limit xt_TCPMSS xt_recent ib_srp scsi_transport_srp xt_nat xt_tcpudp tcp_diag inet_diag nf_conntrack_netlink veth aes_ce_ccm xt_conntrack xt_MASQUERADE rfcomm bridge stp llc xfrm_user xfrm_algo xt_set ip_set nft_chain_nat nf_nat nf_conntrack nf_defrag_ipv6 nf_defrag_ipv4 snd_seq_dummy snd_hrtimer xt_addrtype nft_compat nf_tables nvidia_uvm(O) overlay nvidia_drm(O) nvidia_modeset(O) algif_hash algif_skcipher af_alg qrtr bnep binfmt_misc nls_iso8859_1 uvcvideo uvc snd_usb_audio videobuf2_vmalloc videobuf2_memops videobuf2_v4l2 videobuf2_common snd_usbmidi_lib videodev input_leds snd_ump mc cdc_acm joydev btusb btrtl btintel btbcm btmtk bluetooth rpcrdma sunrpc rdma_ucm ib_iser mt7925e libiscsi mt7925_common snd_hda_codec_tegrahdmi mt792x_lib scsi_transport_iscsi nvidia(O) snd_hda_codec_hdmi mt76_connac_lib mt76 ib_umad rdma_cm mac80211 ib_ipoib iw_cm snd_hda_acpi
+Sep 07 19:41:10.028595 gx10-2 kernel:  snd_hda_codec snd_hwdep cfg80211 ib_cm snd_hda_core snd_seq_midi video sbsa_gwdt snd_seq_midi_event drm_ttm_helper arm_spe_pmu snd_rawmidi libarc4 ttm arm_smmuv3_pmu snd_pcm snd_seq mlx5_fwctl snd_seq_device cppc_cpufreq snd_timer snd mtk_pcie_hotplug soundcore acpi_tad onboard_usb_dev sch_fq_codel mstflint_access(O) dm_multipath ipmi_devintf ipmi_msghandler efi_pstore nvme_fabrics nfnetlink dmi_sysfs ip_tables x_tables autofs4 btrfs blake2b_generic cdc_ether usbnet hid_generic usbhid hid raid10 raid456 async_raid6_recov async_memcpy async_pq async_xor async_tx xor xor_neon r8152 raid6_pq raid1 raid0 linear dm_mirror dm_region_hash dm_log mlx5_ib ib_uverbs macsec ib_core uas usb_storage polyval_ce ghash_ce sm4_ce_gcm sm4_ce_ccm sm4_ce mlx5_core sm4_ce_cipher nvme sm4 sm3_ce sha3_ce mlxfw arm_smccc_trng psample nvme_core r8127 tls nvme_keyring nvme_auth pci_hyperv_intf xhci_plat_hcd aes_neon_bs aes_neon_blk aes_ce_blk aes_ce_cipher
+Sep 07 19:41:10.028625 gx10-2 kernel: CPU: 10 UID: 0 PID: 17 Comm: rcu_exp_gp_kthr Tainted: G      D    O        6.17.0-1032-nvidia #32-Ubuntu PREEMPT(none) 
+Sep 07 19:41:10.028643 gx10-2 kernel: Tainted: [D]=DIE, [O]=OOT_MODULE
+Sep 07 19:41:10.028656 gx10-2 kernel: Hardware name: ASUSTeK COMPUTER INC. GX10/GX10, BIOS GX10DGX.0105.2026.0505.1153 05/05/2026
+Sep 07 19:41:10.028665 gx10-2 kernel: pstate: 23400009 (nzCv daif +PAN -UAO +TCO +DIT -SSBS BTYPE=--)
+Sep 07 19:41:10.028686 gx10-2 kernel: pc : smp_call_function_single+0xd4/0x218
+Sep 07 19:41:10.028705 gx10-2 kernel: lr : __sync_rcu_exp_select_node_cpus+0x244/0x440
+Sep 07 19:41:10.028716 gx10-2 kernel: sp : ffff800080193cb0
+Sep 07 19:41:10.028727 gx10-2 kernel: x29: ffff800080193cf0 x28: 0000000000000080 x27: ffff001f6936eb80
+Sep 07 19:41:10.028739 gx10-2 kernel: x26: 0000000000000011 x25: ffffaa2e984d0fc0 x24: 0000000000000000
+Sep 07 19:41:10.028751 gx10-2 kernel: x23: 00000000000002be x22: ffffaa2e97818b80 x21: ffffaa2e983a34c0
+Sep 07 19:41:10.028777 gx10-2 kernel: x20: 0000000000000141 x19: ffff800080193cc0 x18: ffff800080145030
+Sep 07 19:41:10.028809 gx10-2 kernel: x17: 0000000000000000 x16: 0000000000000000 x15: 0000000000000000
+Sep 07 19:41:10.028830 gx10-2 kernel: x14: 0000000000000000 x13: 0000000000000000 x12: 0000000000000000
+Sep 07 19:41:10.028840 gx10-2 kernel: x11: 00000000000000c0 x10: b844d8c78e70b2a4 x9 : ffffaa2e94aa178c
+Sep 07 19:41:10.028859 gx10-2 kernel: x8 : ffff0000808cea18 x7 : ffffaa2e978124c8 x6 : ffffaa2e94aaa660
+Sep 07 19:41:10.028871 gx10-2 kernel: x5 : 0000000000000000 x4 : ffff001f691dffc8 x3 : 0000000000000001
+Sep 07 19:41:10.028883 gx10-2 kernel: x2 : 0000000000000000 x1 : ffff001f691dffc0 x0 : 0000000000000011
+Sep 07 19:41:10.028894 gx10-2 kernel: Call trace:
+Sep 07 19:41:10.028914 gx10-2 kernel:  smp_call_function_single+0xd4/0x218 (P)
+Sep 07 19:41:10.028931 gx10-2 kernel:  __sync_rcu_exp_select_node_cpus+0x244/0x440
+Sep 07 19:41:10.028942 gx10-2 kernel:  sync_rcu_exp_select_cpus+0x114/0x278
+Sep 07 19:41:10.028956 gx10-2 kernel:  wait_rcu_exp_gp+0x24/0x58
+Sep 07 19:41:10.028964 gx10-2 kernel:  kthread_worker_fn+0xec/0x2b8
+Sep 07 19:41:10.028974 gx10-2 kernel:  kthread+0x114/0x130
+Sep 07 19:41:10.028984 gx10-2 kernel:  ret_from_fork+0x10/0x20
+Sep 07 19:41:12.783970 gx10-2 gdm-password][988650]: gkr-pam: unlocked login keyring
+Sep 07 19:41:16.433644 gx10-2 kernel: rcu: rcu_preempt kthread starved for 10000 jiffies! g12016641 f0x0 RCU_GP_DOING_FQS(6) ->state=0x0 ->cpu=2
+Sep 07 19:41:16.433763 gx10-2 kernel: rcu:         Unless rcu_preempt kthread gets sufficient CPU time, OOM is now expected behavior.
+Sep 07 19:41:16.433791 gx10-2 kernel: rcu: RCU grace-period kthread stack dump:
+Sep 07 19:41:16.433813 gx10-2 kernel: task:rcu_preempt     state:I stack:0     pid:15    tgid:15    ppid:2      task_flags:0x208040 flags:0x00000010
+Sep 07 19:41:16.433825 gx10-2 kernel: Call trace:
+Sep 07 19:41:16.433837 gx10-2 kernel:  __switch_to+0x16c/0x270 (T)
+Sep 07 19:41:16.433849 gx10-2 kernel:  __schedule+0x2ec/0x8c0
+Sep 07 19:41:16.433859 gx10-2 kernel:  schedule+0x40/0xd8
+Sep 07 19:41:16.433866 gx10-2 kernel:  schedule_timeout+0x90/0x150
+Sep 07 19:41:16.433876 gx10-2 kernel:  rcu_gp_fqs_loop+0x128/0x508
+Sep 07 19:41:16.433886 gx10-2 kernel:  rcu_gp_kthread+0x158/0x190
+Sep 07 19:41:16.433896 gx10-2 kernel:  kthread+0x114/0x130
+Sep 07 19:41:16.433906 gx10-2 kernel:  ret_from_fork+0x10/0x20
+Sep 07 19:41:16.433916 gx10-2 kernel: rcu: Stack dump where RCU GP kthread last ran:
+Sep 07 19:41:16.433926 gx10-2 kernel: Sending NMI from CPU 0 to CPUs 2:
+Sep 07 19:41:16.433941 gx10-2 kernel: NMI backtrace for cpu 2
+Sep 07 19:41:16.433959 gx10-2 kernel: CPU: 2 UID: 0 PID: 0 Comm: swapper/2 Tainted: G      D    O L      6.17.0-1032-nvidia #32-Ubuntu PREEMPT(none) 
+Sep 07 19:41:16.433977 gx10-2 kernel: Tainted: [D]=DIE, [O]=OOT_MODULE, [L]=SOFTLOCKUP
+Sep 07 19:41:16.433990 gx10-2 kernel: Hardware name: ASUSTeK COMPUTER INC. GX10/GX10, BIOS GX10DGX.0105.2026.0505.1153 05/05/2026
+Sep 07 19:41:16.434000 gx10-2 kernel: pstate: 63400009 (nZCv daif +PAN -UAO +TCO +DIT -SSBS BTYPE=--)
+Sep 07 19:41:16.434011 gx10-2 kernel: pc : cpuidle_enter_state+0xd8/0x720
+Sep 07 19:41:16.434021 gx10-2 kernel: lr : cpuidle_enter_state+0xcc/0x720
+Sep 07 19:41:16.434038 gx10-2 kernel: sp : ffff8000801b3d60
+Sep 07 19:41:16.434051 gx10-2 kernel: x29: ffff8000801b3d60 x28: 0000000000000000 x27: 0000000000000000
+Sep 07 19:41:16.434064 gx10-2 kernel: x26: 0000000000000000 x25: 0000421437e12fa0 x24: 0000421437e58320
+Sep 07 19:41:16.434078 gx10-2 kernel: x23: 0000000000000000 x22: ffffaa2e986d8460 x21: 0000000000000000
+Sep 07 19:41:16.434088 gx10-2 kernel: x20: ffffaa2e986d8478 x19: ffff000089d28c00 x18: ffff800080165030
+Sep 07 19:41:16.434101 gx10-2 kernel: x17: 0000000000000000 x16: 0000000000000000 x15: 0000000000000000
+Sep 07 19:41:16.434110 gx10-2 kernel: x14: 0000000000000000 x13: 0000000000000000 x12: 0000000000000000
+Sep 07 19:41:16.434132 gx10-2 kernel: x11: 00000000000000c0 x10: fea9c2cf34996bc7 x9 : ffffaa2e961ede7c
+Sep 07 19:41:16.434145 gx10-2 kernel: x8 : 0000000000000000 x7 : 0000000000000000 x6 : 0000000000000000
+Sep 07 19:41:16.434156 gx10-2 kernel: x5 : 0000000000000000 x4 : 0000000000000000 x3 : 0000000000000000
+Sep 07 19:41:16.434165 gx10-2 kernel: x2 : 0000000000000000 x1 : 0000000000000000 x0 : 0000000000000000
+Sep 07 19:41:16.434175 gx10-2 kernel: Call trace:
+Sep 07 19:41:16.434186 gx10-2 kernel:  cpuidle_enter_state+0xd8/0x720 (P)
+Sep 07 19:41:16.434204 gx10-2 kernel:  cpuidle_enter+0x44/0x78
+Sep 07 19:41:16.434211 gx10-2 kernel:  cpuidle_idle_call+0x15c/0x238
+Sep 07 19:41:16.434221 gx10-2 kernel:  do_idle+0x108/0x120
+Sep 07 19:41:16.434231 gx10-2 kernel:  cpu_startup_entry+0x40/0x50
+Sep 07 19:41:16.434241 gx10-2 kernel:  secondary_start_kernel+0xe8/0x128
+Sep 07 19:41:16.434250 gx10-2 kernel:  __secondary_switched+0xc8/0xd0
+Sep 07 19:41:22.274410 gx10-2 gsd-media-keys[2914]: Failed to call Shutdown on session manager: Timeout was reached
+Sep 07 19:41:23.232352 gx10-2 gnome-shell[2783]: Failed to get update info from PackageKit: Timeout was reached
+Sep 07 19:41:23.238382 gx10-2 dbus-daemon[1594]: [system] Failed to activate service 'org.freedesktop.PackageKit': timed out (service_start_timeout=25000ms)
+Sep 07 19:41:23.242747 gx10-2 gnome-shell[2783]: endSessionDialog: No XDG_SESSION_ID, fetched from logind: c1
+Sep 07 19:41:37.351364 gx10-2 gnome-remote-desktop-daemon[1599]: [19:41:37:351] [1599:000f1601] [WARN][com.freerdp.api] - [peer_unexpected_client_message]: Unexpected client message in state CONNECTION_STATE_FINALIZATION_FONT_LIST, missing flag FINALIZE_CS_FONT_LIST_PDU [0x00000100]
+Sep 07 19:41:38.004016 gx10-2 kernel: watchdog: BUG: soft lockup - CPU#10 stuck for 48s! [rcu_exp_gp_kthr:17]
+Sep 07 19:41:38.004209 gx10-2 kernel: Modules linked in: nft_masq ip6t_REJECT nf_reject_ipv6 xt_hl ip6t_rt ipt_REJECT nf_reject_ipv4 xt_LOG nf_log_syslog xt_multiport nft_limit xt_limit xt_TCPMSS xt_recent ib_srp scsi_transport_srp xt_nat xt_tcpudp tcp_diag inet_diag nf_conntrack_netlink veth aes_ce_ccm xt_conntrack xt_MASQUERADE rfcomm bridge stp llc xfrm_user xfrm_algo xt_set ip_set nft_chain_nat nf_nat nf_conntrack nf_defrag_ipv6 nf_defrag_ipv4 snd_seq_dummy snd_hrtimer xt_addrtype nft_compat nf_tables nvidia_uvm(O) overlay nvidia_drm(O) nvidia_modeset(O) algif_hash algif_skcipher af_alg qrtr bnep binfmt_misc nls_iso8859_1 uvcvideo uvc snd_usb_audio videobuf2_vmalloc videobuf2_memops videobuf2_v4l2 videobuf2_common snd_usbmidi_lib videodev input_leds snd_ump mc cdc_acm joydev btusb btrtl btintel btbcm btmtk bluetooth rpcrdma sunrpc rdma_ucm ib_iser mt7925e libiscsi mt7925_common snd_hda_codec_tegrahdmi mt792x_lib scsi_transport_iscsi nvidia(O) snd_hda_codec_hdmi mt76_connac_lib mt76 ib_umad rdma_cm mac80211 ib_ipoib iw_cm snd_hda_acpi
+Sep 07 19:41:38.027183 gx10-2 kernel:  snd_hda_codec snd_hwdep cfg80211 ib_cm snd_hda_core snd_seq_midi video sbsa_gwdt snd_seq_midi_event drm_ttm_helper arm_spe_pmu snd_rawmidi libarc4 ttm arm_smmuv3_pmu snd_pcm snd_seq mlx5_fwctl snd_seq_device cppc_cpufreq snd_timer snd mtk_pcie_hotplug soundcore acpi_tad onboard_usb_dev sch_fq_codel mstflint_access(O) dm_multipath ipmi_devintf ipmi_msghandler efi_pstore nvme_fabrics nfnetlink dmi_sysfs ip_tables x_tables autofs4 btrfs blake2b_generic cdc_ether usbnet hid_generic usbhid hid raid10 raid456 async_raid6_recov async_memcpy async_pq async_xor async_tx xor xor_neon r8152 raid6_pq raid1 raid0 linear dm_mirror dm_region_hash dm_log mlx5_ib ib_uverbs macsec ib_core uas usb_storage polyval_ce ghash_ce sm4_ce_gcm sm4_ce_ccm sm4_ce mlx5_core sm4_ce_cipher nvme sm4 sm3_ce sha3_ce mlxfw arm_smccc_trng psample nvme_core r8127 tls nvme_keyring nvme_auth pci_hyperv_intf xhci_plat_hcd aes_neon_bs aes_neon_blk aes_ce_blk aes_ce_cipher
+Sep 07 19:41:38.027238 gx10-2 kernel: CPU: 10 UID: 0 PID: 17 Comm: rcu_exp_gp_kthr Tainted: G      D    O L      6.17.0-1032-nvidia #32-Ubuntu PREEMPT(none) 
+Sep 07 19:41:38.027257 gx10-2 kernel: Tainted: [D]=DIE, [O]=OOT_MODULE, [L]=SOFTLOCKUP
+Sep 07 19:41:38.027275 gx10-2 kernel: Hardware name: ASUSTeK COMPUTER INC. GX10/GX10, BIOS GX10DGX.0105.2026.0505.1153 05/05/2026
+Sep 07 19:41:38.027297 gx10-2 kernel: pstate: 23400009 (nzCv daif +PAN -UAO +TCO +DIT -SSBS BTYPE=--)
+Sep 07 19:41:38.027311 gx10-2 kernel: pc : smp_call_function_single+0xd4/0x218
+Sep 07 19:41:38.027322 gx10-2 kernel: lr : __sync_rcu_exp_select_node_cpus+0x244/0x440
+Sep 07 19:41:38.027333 gx10-2 kernel: sp : ffff800080193cb0
+Sep 07 19:41:38.027363 gx10-2 kernel: x29: ffff800080193cf0 x28: 0000000000000080 x27: ffff001f6936eb80
+Sep 07 19:41:38.027370 gx10-2 kernel: x26: 0000000000000011 x25: ffffaa2e984d0fc0 x24: 0000000000000000
+Sep 07 19:41:38.027382 gx10-2 kernel: x23: 00000000000002be x22: ffffaa2e97818b80 x21: ffffaa2e983a34c0
+Sep 07 19:41:38.027393 gx10-2 kernel: x20: 0000000000000141 x19: ffff800080193cc0 x18: ffff800080145030
+Sep 07 19:41:38.027404 gx10-2 kernel: x17: 0000000000000000 x16: 0000000000000000 x15: 0000000000000000
+Sep 07 19:41:38.027420 gx10-2 kernel: x14: 0000000000000000 x13: 0000000000000000 x12: 0000000000000000
+Sep 07 19:41:38.027441 gx10-2 kernel: x11: 00000000000000c0 x10: b844d8c78e70b2a4 x9 : ffffaa2e94aa178c
+Sep 07 19:41:38.027452 gx10-2 kernel: x8 : ffff0000808cea18 x7 : ffffaa2e978124c8 x6 : ffffaa2e94aaa660
+Sep 07 19:41:38.027463 gx10-2 kernel: x5 : 0000000000000000 x4 : ffff001f691dffc8 x3 : 0000000000000001
+Sep 07 19:41:38.027476 gx10-2 kernel: x2 : 0000000000000000 x1 : ffff001f691dffc0 x0 : 0000000000000011
+Sep 07 19:41:38.027487 gx10-2 kernel: Call trace:
+Sep 07 19:41:38.027502 gx10-2 kernel:  smp_call_function_single+0xd4/0x218 (P)
+Sep 07 19:41:38.027516 gx10-2 kernel:  __sync_rcu_exp_select_node_cpus+0x244/0x440
+Sep 07 19:41:38.027526 gx10-2 kernel:  sync_rcu_exp_select_cpus+0x114/0x278
+Sep 07 19:41:38.027536 gx10-2 kernel:  wait_rcu_exp_gp+0x24/0x58
+Sep 07 19:41:38.027546 gx10-2 kernel:  kthread_worker_fn+0xec/0x2b8
+Sep 07 19:41:38.027561 gx10-2 kernel:  kthread+0x114/0x130
+Sep 07 19:41:38.027575 gx10-2 kernel:  ret_from_fork+0x10/0x20
+Sep 07 19:41:48.857556 gx10-2 gnome-remote-desktop-daemon[1599]: [19:41:48:857] [1599:000f1601] [WARN][com.freerdp.api] - [peer_recv_data_pdu]: disconnect provider ultimatum sent to peer, closing connection
+Sep 07 19:41:48.857556 gx10-2 gnome-remote-desktop-daemon[1599]: [19:41:48:857] [1599:000f1601] [ERROR][com.freerdp.core.transport] - [transport_check_fds]: transport_check_fds: transport->ReceiveCallback() - STATE_RUN_QUIT_SESSION [-2]
+Sep 07 19:41:48.857559 gx10-2 gnome-remote-de[1599]: [RDP] Network or intentional disconnect, stopping session
+Sep 07 19:41:52.115057 gx10-2 systemd-logind[1640]: Power key pressed short.
+Sep 07 19:42:06.003977 gx10-2 kernel: watchdog: BUG: soft lockup - CPU#10 stuck for 75s! [rcu_exp_gp_kthr:17]
+Sep 07 19:42:06.004141 gx10-2 kernel: Modules linked in: nft_masq ip6t_REJECT nf_reject_ipv6 xt_hl ip6t_rt ipt_REJECT nf_reject_ipv4 xt_LOG nf_log_syslog xt_multiport nft_limit xt_limit xt_TCPMSS xt_recent ib_srp scsi_transport_srp xt_nat xt_tcpudp tcp_diag inet_diag nf_conntrack_netlink veth aes_ce_ccm xt_conntrack xt_MASQUERADE rfcomm bridge stp llc xfrm_user xfrm_algo xt_set ip_set nft_chain_nat nf_nat nf_conntrack nf_defrag_ipv6 nf_defrag_ipv4 snd_seq_dummy snd_hrtimer xt_addrtype nft_compat nf_tables nvidia_uvm(O) overlay nvidia_drm(O) nvidia_modeset(O) algif_hash algif_skcipher af_alg qrtr bnep binfmt_misc nls_iso8859_1 uvcvideo uvc snd_usb_audio videobuf2_vmalloc videobuf2_memops videobuf2_v4l2 videobuf2_common snd_usbmidi_lib videodev input_leds snd_ump mc cdc_acm joydev btusb btrtl btintel btbcm btmtk bluetooth rpcrdma sunrpc rdma_ucm ib_iser mt7925e libiscsi mt7925_common snd_hda_codec_tegrahdmi mt792x_lib scsi_transport_iscsi nvidia(O) snd_hda_codec_hdmi mt76_connac_lib mt76 ib_umad rdma_cm mac80211 ib_ipoib iw_cm snd_hda_acpi
+Sep 07 19:42:06.004176 gx10-2 kernel:  snd_hda_codec snd_hwdep cfg80211 ib_cm snd_hda_core snd_seq_midi video sbsa_gwdt snd_seq_midi_event drm_ttm_helper arm_spe_pmu snd_rawmidi libarc4 ttm arm_smmuv3_pmu snd_pcm snd_seq mlx5_fwctl snd_seq_device cppc_cpufreq snd_timer snd mtk_pcie_hotplug soundcore acpi_tad onboard_usb_dev sch_fq_codel mstflint_access(O) dm_multipath ipmi_devintf ipmi_msghandler efi_pstore nvme_fabrics nfnetlink dmi_sysfs ip_tables x_tables autofs4 btrfs blake2b_generic cdc_ether usbnet hid_generic usbhid hid raid10 raid456 async_raid6_recov async_memcpy async_pq async_xor async_tx xor xor_neon r8152 raid6_pq raid1 raid0 linear dm_mirror dm_region_hash dm_log mlx5_ib ib_uverbs macsec ib_core uas usb_storage polyval_ce ghash_ce sm4_ce_gcm sm4_ce_ccm sm4_ce mlx5_core sm4_ce_cipher nvme sm4 sm3_ce sha3_ce mlxfw arm_smccc_trng psample nvme_core r8127 tls nvme_keyring nvme_auth pci_hyperv_intf xhci_plat_hcd aes_neon_bs aes_neon_blk aes_ce_blk aes_ce_cipher
+Sep 07 19:42:06.004202 gx10-2 kernel: CPU: 10 UID: 0 PID: 17 Comm: rcu_exp_gp_kthr Tainted: G      D    O L      6.17.0-1032-nvidia #32-Ubuntu PREEMPT(none) 
+Sep 07 19:42:06.004213 gx10-2 kernel: Tainted: [D]=DIE, [O]=OOT_MODULE, [L]=SOFTLOCKUP
+Sep 07 19:42:06.004224 gx10-2 kernel: Hardware name: ASUSTeK COMPUTER INC. GX10/GX10, BIOS GX10DGX.0105.2026.0505.1153 05/05/2026
+Sep 07 19:42:06.004230 gx10-2 kernel: pstate: 23400009 (nzCv daif +PAN -UAO +TCO +DIT -SSBS BTYPE=--)
+Sep 07 19:42:06.004238 gx10-2 kernel: pc : smp_call_function_single+0xd4/0x218
+Sep 07 19:42:06.004251 gx10-2 kernel: lr : __sync_rcu_exp_select_node_cpus+0x244/0x440
+Sep 07 19:42:06.004262 gx10-2 kernel: sp : ffff800080193cb0
+Sep 07 19:42:06.004270 gx10-2 kernel: x29: ffff800080193cf0 x28: 0000000000000080 x27: ffff001f6936eb80
+Sep 07 19:42:06.004288 gx10-2 kernel: x26: 0000000000000011 x25: ffffaa2e984d0fc0 x24: 0000000000000000
+Sep 07 19:42:06.004297 gx10-2 kernel: x23: 00000000000002be x22: ffffaa2e97818b80 x21: ffffaa2e983a34c0
+Sep 07 19:42:06.004306 gx10-2 kernel: x20: 0000000000000141 x19: ffff800080193cc0 x18: ffff800080145030
+Sep 07 19:42:06.004315 gx10-2 kernel: x17: 0000000000000000 x16: 0000000000000000 x15: 0000000000000000
+Sep 07 19:42:06.004323 gx10-2 kernel: x14: 0000000000000000 x13: 0000000000000000 x12: 0000000000000000
+Sep 07 19:42:06.004333 gx10-2 kernel: x11: 00000000000000c0 x10: b844d8c78e70b2a4 x9 : ffffaa2e94aa178c
+Sep 07 19:42:06.004346 gx10-2 kernel: x8 : ffff0000808cea18 x7 : ffffaa2e978124c8 x6 : ffffaa2e94aaa660
+Sep 07 19:42:06.004361 gx10-2 kernel: x5 : 0000000000000000 x4 : ffff001f691dffc8 x3 : 0000000000000001
+Sep 07 19:42:06.004370 gx10-2 kernel: x2 : 0000000000000000 x1 : ffff001f691dffc0 x0 : 0000000000000011
+Sep 07 19:42:06.004375 gx10-2 kernel: Call trace:
+Sep 07 19:42:06.004384 gx10-2 kernel:  smp_call_function_single+0xd4/0x218 (P)
+Sep 07 19:42:06.004388 gx10-2 kernel:  __sync_rcu_exp_select_node_cpus+0x244/0x440
+Sep 07 19:42:06.004397 gx10-2 kernel:  sync_rcu_exp_select_cpus+0x114/0x278
+Sep 07 19:42:06.004407 gx10-2 kernel:  wait_rcu_exp_gp+0x24/0x58
+Sep 07 19:42:06.004415 gx10-2 kernel:  kthread_worker_fn+0xec/0x2b8
+Sep 07 19:42:06.004425 gx10-2 kernel:  kthread+0x114/0x130
+Sep 07 19:42:06.004435 gx10-2 kernel:  ret_from_fork+0x10/0x20
+Sep 07 19:42:07.370384 gx10-2 gnome-remote-de[1599]: [DaemonSystem] Aborting handover, removing remote client with remote id /org/gnome/RemoteDesktop/Client/2183347982
+Sep 07 19:42:23.755390 gx10-2 systemd-logind[1640]: The system will power off now!
+Sep 07 19:42:34.003999 gx10-2 kernel: watchdog: BUG: soft lockup - CPU#10 stuck for 101s! [rcu_exp_gp_kthr:17]
+Sep 07 19:42:34.004196 gx10-2 kernel: Modules linked in: nft_masq ip6t_REJECT nf_reject_ipv6 xt_hl ip6t_rt ipt_REJECT nf_reject_ipv4 xt_LOG nf_log_syslog xt_multiport nft_limit xt_limit xt_TCPMSS xt_recent ib_srp scsi_transport_srp xt_nat xt_tcpudp tcp_diag inet_diag nf_conntrack_netlink veth aes_ce_ccm xt_conntrack xt_MASQUERADE rfcomm bridge stp llc xfrm_user xfrm_algo xt_set ip_set nft_chain_nat nf_nat nf_conntrack nf_defrag_ipv6 nf_defrag_ipv4 snd_seq_dummy snd_hrtimer xt_addrtype nft_compat nf_tables nvidia_uvm(O) overlay nvidia_drm(O) nvidia_modeset(O) algif_hash algif_skcipher af_alg qrtr bnep binfmt_misc nls_iso8859_1 uvcvideo uvc snd_usb_audio videobuf2_vmalloc videobuf2_memops videobuf2_v4l2 videobuf2_common snd_usbmidi_lib videodev input_leds snd_ump mc cdc_acm joydev btusb btrtl btintel btbcm btmtk bluetooth rpcrdma sunrpc rdma_ucm ib_iser mt7925e libiscsi mt7925_common snd_hda_codec_tegrahdmi mt792x_lib scsi_transport_iscsi nvidia(O) snd_hda_codec_hdmi mt76_connac_lib mt76 ib_umad rdma_cm mac80211 ib_ipoib iw_cm snd_hda_acpi
+Sep 07 19:42:34.004239 gx10-2 kernel:  snd_hda_codec snd_hwdep cfg80211 ib_cm snd_hda_core snd_seq_midi video sbsa_gwdt snd_seq_midi_event drm_ttm_helper arm_spe_pmu snd_rawmidi libarc4 ttm arm_smmuv3_pmu snd_pcm snd_seq mlx5_fwctl snd_seq_device cppc_cpufreq snd_timer snd mtk_pcie_hotplug soundcore acpi_tad onboard_usb_dev sch_fq_codel mstflint_access(O) dm_multipath ipmi_devintf ipmi_msghandler efi_pstore nvme_fabrics nfnetlink dmi_sysfs ip_tables x_tables autofs4 btrfs blake2b_generic cdc_ether usbnet hid_generic usbhid hid raid10 raid456 async_raid6_recov async_memcpy async_pq async_xor async_tx xor xor_neon r8152 raid6_pq raid1 raid0 linear dm_mirror dm_region_hash dm_log mlx5_ib ib_uverbs macsec ib_core uas usb_storage polyval_ce ghash_ce sm4_ce_gcm sm4_ce_ccm sm4_ce mlx5_core sm4_ce_cipher nvme sm4 sm3_ce sha3_ce mlxfw arm_smccc_trng psample nvme_core r8127 tls nvme_keyring nvme_auth pci_hyperv_intf xhci_plat_hcd aes_neon_bs aes_neon_blk aes_ce_blk aes_ce_cipher
+Sep 07 19:42:34.004255 gx10-2 kernel: CPU: 10 UID: 0 PID: 17 Comm: rcu_exp_gp_kthr Tainted: G      D    O L      6.17.0-1032-nvidia #32-Ubuntu PREEMPT(none) 
+Sep 07 19:42:34.004271 gx10-2 kernel: Tainted: [D]=DIE, [O]=OOT_MODULE, [L]=SOFTLOCKUP
+Sep 07 19:42:34.004284 gx10-2 kernel: Hardware name: ASUSTeK COMPUTER INC. GX10/GX10, BIOS GX10DGX.0105.2026.0505.1153 05/05/2026
+Sep 07 19:42:34.004291 gx10-2 kernel: pstate: 23400009 (nzCv daif +PAN -UAO +TCO +DIT -SSBS BTYPE=--)
+Sep 07 19:42:34.004302 gx10-2 kernel: pc : smp_call_function_single+0xd4/0x218
+Sep 07 19:42:34.004310 gx10-2 kernel: lr : __sync_rcu_exp_select_node_cpus+0x244/0x440
+Sep 07 19:42:34.004319 gx10-2 kernel: sp : ffff800080193cb0
+Sep 07 19:42:34.004333 gx10-2 kernel: x29: ffff800080193cf0 x28: 0000000000000080 x27: ffff001f6936eb80
+Sep 07 19:42:34.004345 gx10-2 kernel: x26: 0000000000000011 x25: ffffaa2e984d0fc0 x24: 0000000000000000
+Sep 07 19:42:34.004358 gx10-2 kernel: x23: 00000000000002be x22: ffffaa2e97818b80 x21: ffffaa2e983a34c0
+Sep 07 19:42:34.004367 gx10-2 kernel: x20: 0000000000000141 x19: ffff800080193cc0 x18: ffff800080145030
+Sep 07 19:42:34.004378 gx10-2 kernel: x17: 0000000000000000 x16: 0000000000000000 x15: 0000000000000000
+Sep 07 19:42:34.004389 gx10-2 kernel: x14: 0000000000000000 x13: 0000000000000000 x12: 0000000000000000
+Sep 07 19:42:34.004399 gx10-2 kernel: x11: 00000000000000c0 x10: b844d8c78e70b2a4 x9 : ffffaa2e94aa178c
+Sep 07 19:42:34.004413 gx10-2 kernel: x8 : ffff0000808cea18 x7 : ffffaa2e978124c8 x6 : ffffaa2e94aaa660
+Sep 07 19:42:34.004420 gx10-2 kernel: x5 : 0000000000000000 x4 : ffff001f691dffc8 x3 : 0000000000000001
+Sep 07 19:42:34.004433 gx10-2 kernel: x2 : 0000000000000000 x1 : ffff001f691dffc0 x0 : 0000000000000011
+Sep 07 19:42:34.004441 gx10-2 kernel: Call trace:
+Sep 07 19:42:34.004454 gx10-2 kernel:  smp_call_function_single+0xd4/0x218 (P)
+Sep 07 19:42:34.004459 gx10-2 kernel:  __sync_rcu_exp_select_node_cpus+0x244/0x440
+Sep 07 19:42:34.004467 gx10-2 kernel:  sync_rcu_exp_select_cpus+0x114/0x278
+Sep 07 19:42:34.004474 gx10-2 kernel:  wait_rcu_exp_gp+0x24/0x58
+Sep 07 19:42:34.004482 gx10-2 kernel:  kthread_worker_fn+0xec/0x2b8
+Sep 07 19:42:34.004489 gx10-2 kernel:  kthread+0x114/0x130
+Sep 07 19:42:34.004500 gx10-2 kernel:  ret_from_fork+0x10/0x20
+Sep 07 19:42:48.780384 gx10-2 systemd-logind[1640]: Failed to get load state of poweroff.target: Connection timed out
+Sep 07 19:42:48.780733 gx10-2 gnome-session[2759]: gnome-session-binary[2759]: WARNING: Shutdown failed: GDBus.Error:org.freedesktop.DBus.Error.Timeout: Connection timed out
+Sep 07 19:42:48.780725 gx10-2 gnome-session-binary[2759]: WARNING: Shutdown failed: GDBus.Error:org.freedesktop.DBus.Error.Timeout: Connection timed out
+Sep 07 19:42:48.780982 gx10-2 gnome-session-binary[2759]: Entering running state
+Sep 07 19:42:49.972396 gx10-2 gdm-password][23717]: Gdm: GdmCommon: process (pid:988650, command 'gdm-session-worker [pam/gdm-password]') isn't dying after 5 seconds, now ignoring it.
+Sep 07 19:43:02.004005 gx10-2 kernel: watchdog: BUG: soft lockup - CPU#10 stuck for 127s! [rcu_exp_gp_kthr:17]
