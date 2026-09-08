@@ -76,6 +76,24 @@ after the addresses exist: the speech engines' bind moves to
 off Wi-Fi; then the pair bench, which stops those engines for its
 duration.
 
+Applied by Ryan on 2026-09-08 01:20 to 01:35Z, checks passing (results 19
+"The cable" and "The apply", 164e824): both netplans in; gx10-1's
+default route via 192.168.200.2 at metric 100 with Wi-Fi at 600 behind
+it; jumbo pings unfragmented on both subnets (0.2 to 0.3 ms); an HTTPS
+request from gx10-1 answered through gx10-2's NAT; the robot's two
+sockets and the engines' Wi-Fi path unchanged; both fabric NICs at MTU
+9000. gx10-2's ufw was inactive despite its worker's probe saying
+otherwise; Ryan enabled it with allows for 22/tcp and the three engine
+ports from 10.0.0.0/24 and both fabric subnets, so **any new service on
+gx10-2 now needs a ufw allow**. gx10-1's `netplan try` first crashed on
+a 715-byte all-NUL NetworkManager keyfile from the 2025-09-29 install
+(`/etc/netplan/90-NM-2edf06d6-....yaml`), which NM had tolerated 79
+times and netplan cannot; Ryan moved it to /root as `.corrupt`. Open:
+a fabric throughput number (gx10-2 runs `iperf -s` on a fabric address
+with the port allowed; gx10-1 has iperf v2 as the client), and the
+blackhole caveat (gx10-2 up but not forwarding leaves gx10-1's outbound
+dead until the drop-in is demoted; inbound unaffected).
+
 - The robot runs on the two-box path (decision 19): Tier A and the brain
   on gx10-1, STT, TTS and Tier B on gx10-2 at 10.0.0.46 over Wi-Fi at
   both ends. `make speech-local` on gx10-1 flips back. A reboot of gx10-2
