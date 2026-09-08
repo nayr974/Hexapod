@@ -34,3 +34,20 @@ $ sudo journal since 06:00:
   2026-09-08T06:10:34+00:00  /usr/sbin/sysctl vm.swappiness=0
 MemFree:        121074396 kB MemAvailable:   120654012 kB 
 # 2026-09-08T06:23:26Z watchdog hold widened 60 -> 180 s on the planning session's word; old PID 48159 stopped via STOP file, new PID 78326; the 60 s run's csv kept as watchdog.60s.csv (max streak 59, never fired)
+
+# Attempt 3, Part C.2 on gx10-1 after Ryan's ritual, 2026-09-08T07:09:15Z
+$ free -g
+               total        used        free      shared  buff/cache   available
+Mem:             121           6         113           0           2         115
+Swap:             15           0          15
+$ swapon --show
+NAME      TYPE SIZE USED PRIO
+/swap.img file  16G   0B   -2
+$ cat /proc/sys/vm/swappiness
+0
+$ sudo journal since 06:50:
+  2026-09-08T07:02:24+00:00  /usr/bin/tee /proc/sys/vm/drop_caches
+  2026-09-08T07:02:28+00:00  /usr/sbin/swapoff -a
+  2026-09-08T07:02:28+00:00  /usr/sbin/swapon -a
+  2026-09-08T07:02:31+00:00  /usr/sbin/sysctl vm.swappiness=0
+MemFree:        119146784 kB MemAvailable:   120679620 kB 

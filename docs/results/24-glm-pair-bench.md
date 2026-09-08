@@ -1186,6 +1186,581 @@ the change must be made in `bench/24/env.sh`/the wrapper on **both** boxes
 together, since a KV pin mismatch between ranks is its own failure mode
 (`README.md:209-211`: the pool is built from the minimum across ranks).
 
+### Part D: attempt 2 (2026-09-08 06:12-06:50Z) — rank 1 cleared the autotune; the head starved
+
+Rank 1 launched on this box at **06:12:07Z**, met rank 0 at 06:14:01Z, loaded the
+weights, allocated the 4.14 GiB KV pool, **finished the FlashInfer autotuner**,
+compiled the last TileLang kernel and went idle-ready at **06:25:02Z** — twelve
+minutes 55 seconds, with 2.6-3.1 GiB free and the samplers never missing a beat.
+It then sat healthy for **twenty-five minutes** waiting on a head that never came
+back. `/health` on `192.168.200.2:8000` was polled from 06:13Z to 06:48Z and never
+answered. Ryan hard-powered gx10-2 at about 06:49Z; this box was torn down
+cleanly at 06:50:05-06:50:20Z and never needed a power button. **Nothing was
+served. This is the second failure, and the bench stops here** — two failures is
+the recipe's own limit (`docs/tasks/24-glm-pair-bench.md`, "Attempt 2": "If
+attempt 2 fails, stop").
+
+Raw, all in `bench/24/gx10-1/`: `rank1-launch-command.txt`,
+`rank1-container-id.txt` (`vllm_glm53` `d87428314362`), `launch-rank1.attempt2.out`,
+`rank1-docker.log` (83 lines; `rank1-docker.attempt2-final.20260908T065005Z.log`
+and `rank1-docker.20260908T065005Z.teardown.log` are the teardown copies),
+`rank1-mem.csv`, `rank1-gpu.csv`, `watchdog.60s.csv`, `watchdog.csv`,
+`watchdog.out`, `watchdog.STOPPED`, `02-part-c2-ritual.txt` (attempt-2 block),
+`09-attempt2-sampler-table.md`, `10-attempt2-kernel.txt`,
+`mk-sampler-table-attempt2.py`. Attempt 1's files are the `*.attempt1.*` ones and
+were not touched.
+
+#### The one change, and how it was verified
+
+The addendum asked for exactly one change: `--kv-cache-memory 6442450944` →
+`4445864591` (6.00 → 4.14 GiB), the ladder's 3-of-3 value. **The rendered command
+proves it was the only change.** `bench/24/gx10-1/launch-rank1.sh` writes the
+verbatim `docker run` to `rank1-launch-command.txt` at every launch, so attempt 1
+and attempt 2 can be diffed line for line:
+
+```
+$ diff bench/24/gx10-1/rank1-launch-command.attempt1.txt \
+       bench/24/gx10-1/rank1-launch-command.txt
+1c1
+< # ==== 2026-09-08T05:02:19Z  gx10-1 rank 1  (launch-rank1.sh) ====
+---
+> # ==== 2026-09-08T06:12:07Z  gx10-1 rank 1  (launch-rank1.sh) ====
+58c58
+<   --kv-cache-memory 6442450944 \
+---
+>   --kv-cache-memory 4445864591 \
+```
+
+Two lines: the timestamp header and the pin. Same image
+(`ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2`), same checkpoint, same
+drafter, same SM121 patch mount, same 23 NCCL/fabric environment variables, same
+`--max-model-len 262144`, same `--enforce-eager`, same order of launch.
+
+**A failure that was caught before launch, recorded because failures are results.**
+The first attempt at making the change, commit `77f0a9c` (06:07:28Z), put the
+`HEXAPOD:` citation as a `#` comment **inside** the argument list — inside the
+bash array in `bench/24/gx10-1/launch-rank1.sh`, and inside the
+backslash-continued `docker run` in `bench/24/launch-pair-hexapod.sh`:
+
+```
+-    --max-num-seqs 6 ... --kv-cache-memory 6442450944 \
++    # HEXAPOD: attempt 2 (2026-09-08): --kv-cache-memory 6442450944 -> 4445864591 ...
++    --max-num-seqs 6 ... --kv-cache-memory 4445864591 \
+```
+
+In a bash array a comment line is legal and harmless; in a backslash-continued
+command it is not — the `#` ends the command there and everything after it
+becomes separate shell words, so the pair launcher would have run a `docker run`
+truncated at `--max-model-len` and then tried to execute the rest. gx10-2's
+session caught it and fixed the pair launcher in **`53aca70`**, moving the
+citation above the `docker run` "where it cannot break a continuation line";
+gx10-1 followed with **`1f54032`** (06:10:21Z), moving the citation above the
+array for the same shape even though the array form was already safe, and
+re-verified by dry run that `--kv-cache-memory 4445864591` was present and
+`6442450944` absent before anything was created. The launcher on this box today
+carries the citation at `bench/24/launch-pair-hexapod.sh:62-79`, above the
+command, with the pin itself on `:124`.
+
+#### The timeline
+
+MemFree/MemAvailable are read out of `rank1-mem.csv` at the same second as the
+event. `[K]` = kernel journal (`10-attempt2-kernel.txt`), `[W]` = `watchdog.out`,
+otherwise `rank1-docker.log`. (The sampler's first line is 06:12:08Z, one second
+after `docker run` returned.)
+
+| UTC | +elapsed | what | MemFree | MemAvail |
+|---|---|---|---|---|
+| 06:10:00-06:10:34 | −2:07 | [J] Ryan's ritual: `drop_caches`, `swapoff -a`, `swapon -a`, `sysctl vm.swappiness=0` — `free -g` then reads 115 free, swap 0 used, swappiness **0** (`02-part-c2-ritual.txt`) | 115.46 | 115.06 |
+| 06:12:05 | −0:02 | [W] watchdog armed, **pid 48159**, 60 s hold | — | — |
+| 06:12:07 | 0:00 | `docker run` returns, container `d87428314362` up | 115.40 | 115.04 |
+| 06:12:24 | 0:17 | arch resolved `Glm5NextForConditionalGeneration`, max model len 262144 | 112.29 | 113.24 |
+| 06:12:32 | 0:25 | `DFlash2DraftModel` resolved; **enforce-eager set, torch.compile and CUDAGraphs disabled**; headless multiproc executor, head `192.168.200.2:29521` | 112.39 | 113.40 |
+| 06:12:39 | 0:32 | worker pid 331: `world_size=2 rank=1`, waiting on `192.168.200.2:29521` | 111.55 | 112.57 |
+| 06:14:00 | 1:53 | SymmMem/MNNVL unavailable (expected on 12.1) | 108.64 | 109.68 |
+| 06:14:01 | 1:54 | **the ranks meet — 1 m 54 s, against attempt 1's 5 m 21 s**; TP rank 1 assigned; MARLIN NvFp4 MoE and FLASHINFER_MLA_SPARSE_SM90 chosen; `Loading model from scratch...` | 105.58 | 106.64 |
+| 06:14:01-05 | 1:54-1:58 | **90.8 GiB disappears in four seconds** — the model's device reservation, before a shard is read (attempt 1: 89.4 GiB in the same four seconds) | 105.58 → **14.76** | 106.64 → **16.88** |
+| 06:14:05 | 1:58 | `Checkpoint size: 184.26 GiB. Available RAM: 17.68 GiB`; auto-prefetch disabled (EXT4, not a network FS) | 14.76 | 16.88 |
+| 06:15:12 | 3:05 | **minimum MemFree of the run: 696,148 kB = 0.66 GiB** — mid shard read, with MemAvailable still 10.47 GiB (page cache) | **0.66** | 10.47 |
+| 06:16:52 | 4:45 | **`Loading weights took 166.73 seconds`** (attempt 1: 183.50 s); marlin FP4 weight-only repack | 2.22 | 14.77 |
+| 06:17:19 | 5:12 | **`Using Eagle3 auxiliary layers from config: (6, 15, 25, 34, 43)`**; drafter checkpoint 2.18 GiB | 6.33 | 14.50 |
+| 06:17:23 | 5:16 | drafter loaded (3.45 s); **`Model loading took 90.77 GiB and 202.03 seconds`**; mamba and attention page sizes aligned (block 4608) | 5.81 | 15.57 |
+| 06:17:23-06:20:15 | 5:16-8:08 | **2 m 52 s of quiet** — MemFree flat at 5.8 GiB, GPU 11-12 W, nothing logged | 5.80-5.87 | ~15.6 |
+| 06:20:15 | 8:08 | torch threads 20 → 1 (first time) | 5.86 | 15.64 |
+| 06:20:17 | 8:10 | **encoder cache budget 32,242 tokens, profiled with 1 video item of max feature size** | 2.13 | 11.98 |
+| 06:20:29-31 | 8:22-8:24 | GPU peak of the whole run: **82.75 W, 96 % util, 2450 MHz, 55 °C** | ~1.9 | ~9 |
+| 06:20:34-39 | 8:27-8:32 | TileLang compiles `mhc_pre_big_fuse_with_norm_tilelang` (4 s) and `mhc_post_tilelang` (<1 s) | 1.73 → 1.34 | 8.40 → 8.04 |
+| 06:20:49-06:21:48 | 8:42-9:41 | [W] **the watchdog's 59-second streak** — MemFree 0.9-1.9 GiB *and* GPU 0 %, one second short of its 60 s hold. The engine was healthy; this is CPU-side compile | 0.91-1.90 | 4.7-8.0 |
+| 06:20:54 | 8:47 | **MemAvailable first below 5 GiB** | 1.02 | 4.73 |
+| 06:22:26 | 10:19 | **`Initial free memory 108.96 GiB, reserved 4.14 GiB memory for KV Cache as specified by kv_cache_memory_bytes config and skipped memory profiling`** | **2.86** | **5.58** |
+| 06:22:28 | 10:21 | spec-decode rejection sampler warm-up (vocab 154880, num_spec 7) | 3.01 | 5.75 |
+| 06:22:30 | 10:23 | `ll_bf16` router GEMM warm-up, shapes ((4096, 288),) | 2.87 | 5.62 |
+| 06:22:31 | 10:24 | **`flashinfer.jit: [Autotuner]: Autotuning process starts ...`** — attempt 1's last line ever | **2.81** | **5.74** |
+| 06:22:41 | 10:34 | the pinch during the autotune | 1.24 | 2.51 |
+| 06:23:26 | 11:19 | [W] watchdog hold widened **60 → 180 s**; pid 48159 stopped by STOP file (`watchdog.STOPPED.60s`), new **pid 78326**, `watchdog.csv` | 2.72 | 3.90 |
+| 06:23:48 | 11:41 | [K] **three `NVRM ... NV_ERR_NO_MEMORY ... _memdescAllocInternal @ mem_desc.c:1359`** | 1.97 | 3.22 |
+| 06:23:50 | 11:43 | [K] **the fourth and last** (attempt 1 had 157) | 1.86 | 3.10 |
+| 06:23:52 | 11:45 | FlashInfer used for draft-model non-causal attention | 1.83 | 3.08 |
+| 06:23:58 | 11:51 | **`flashinfer.jit: [Autotuner]: Autotuning process ends` — 1 m 27 s. Attempt 1 never reached this line.** | 1.42 | 2.64 |
+| 06:24:00-06:25:00 | 11:53-12:53 | TileLang compiles four more kernels (`mhc_pre_big_fuse_with_norm_tilelang` ×3, `mhc_fused_tilelang` ×2) | 0.79-2.19 | 0.98-3.44 |
+| 06:24:08 | 12:01 | **MemAvailable first below 2 GiB** | 0.79 | 1.34 |
+| 06:24:10 | 12:03 | **minimum MemAvailable of the run: 1,028,076 kB = 0.98 GiB** — the only second under 1 GiB, 52 s before rank 1 finished. Attempt 1's floor was **0.04 GiB** | 0.98 | **0.98** |
+| 06:25:01 | 12:54 | **`Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn`** | 2.16 | 2.27 |
+| 06:25:02 | 12:55 | **`Reducing Torch threads from 20 to 1 for serving` — the last line rank 1 wrote.** Loaded, allocated, compiled, idle-ready, waiting on the head | **2.19** | **2.31** |
+| 06:25:02-06:50:05 | 12:55-37:58 | **25 minutes of health**: MemFree 2.4-3.1 GiB, GPU 10.6-13.4 W at 0 % util, samplers on every second, no NVRM line, no NCCL error, no traceback | 2.43-3.05 | 2.3-3.2 |
+| ~06:47:36 | 35:29 | peer probe: gx10-2 pings **0.21 ms**, its `:22` and `:29521` accept TCP, `:8000` closed; **267 NCCL/TCP connections from this box to 192.168.200.2 still ESTABLISHED** | 2.55 | 3.12 |
+| ~06:49 | ~37 | Ryan hard-powers gx10-2 (its SSH was timing out at the banner exchange) | — | — |
+| 06:50:05 | 37:58 | teardown begins: `docker logs` captured **first**, then `docker stop -t 20` | 2.48 | 3.07 |
+| 06:50:20 | 38:13 | container removed; samplers stopped by PID (48653/48654/48655) | **114.32** | **115.13** |
+| 06:50:23 | 38:16 | [W] watchdog STOP; [K] `mlx5_core ... Link down` ×4, back up at 06:50:37 | — | — |
+
+Two notes on units and on the low point. The figures above are **GiB** (1024³);
+the run-time notes taken during the bench were in **GB** (10⁹), which is why
+"MemFree 3.1 GB at 06:16:56" and "1.28 GB / MemAvailable 2.6 GB at 06:22:41"
+appear there and read 2.97 / 1.24 / 2.51 GiB here — the same measurements. And
+06:22:41 was **not** the low point: the run's minimum MemAvailable is **0.98 GiB
+at 06:24:10Z**, inside the post-autotune TileLang recompiles, and the minimum
+MemFree is **0.66 GiB at 06:15:12Z**, in the middle of the shard read. Both are
+in `09-attempt2-sampler-table.md`.
+
+#### The samplers, which is to say: this box never wedged
+
+Attempt 1's mem sampler lost **15 m 12 s** to the scheduler and its GPU sampler
+1 m 22 s; that was the livelock measured from inside it. Attempt 2:
+
+| loop | samples | span | coverage | gaps > 2 s | largest gap |
+|---|---|---|---|---|---|
+| `rank1-mem.csv` | 2283 | 2293 s | **99.6 %** | 10 | **2.00 s** |
+| `rank1-gpu.csv` | 2291 | 2292 s | **100.0 %** | 0 | **1.02 s** |
+
+All ten mem-loop "gaps" are a single skipped second, spaced ~3.5 minutes apart
+(06:14:17, 06:17:59, 06:21:44, 06:25:26, 06:29:02, 06:32:45, 06:36:20, 06:39:59,
+06:43:43, 06:47:00) — that is 1 Hz loop drift crossing a second boundary, not
+starvation. The GPU loop has no gap over 2 s at all. **There is no sampler gap in
+this run, and that absence is itself a measurement:** a `cat /proc/meminfo` and
+an `nvidia-smi` line were scheduled on essentially every second, including the
+seconds when MemFree was under 1 GiB. Whatever killed the pair, it did not stop
+this box from running userspace.
+
+Swap: `SwapFree` **16,777,212 kB at 06:12:08Z and 16,777,212 kB at 06:50:20Z** —
+as in attempt 1, not one page moved, at `vm.swappiness=0`. The valve stayed shut,
+by design, and this time nothing needed it.
+
+#### The watchdog: 59 of 60 on both boxes, widened to 180, never fired
+
+`watchdog.sh` trips on the **conjunction** held for N consecutive seconds —
+MemFree < 2,097,152 kB **and** `utilization.gpu` == 0 — because either alone
+false-positives here.
+
+| run | pid | hold | csv | ticks | max streak | when |
+|---|---|---|---|---|---|---|
+| 06:12:05Z → 06:23:26Z | 48159 | 60 s | `watchdog.60s.csv` | 651 | **59** | 06:21:48Z |
+| 06:23:27Z → 06:50:23Z | 78326 | 180 s | `watchdog.csv` | 1546 | **10** | 06:24:27Z |
+
+The 60 s run reached **59** at 06:21:48Z and broke one second short — MemFree
+crossed back over 2 GiB at 06:21:49Z. Those 59 seconds (06:20:49-06:21:48) are
+the CPU-side TileLang and warm-up window: GPU genuinely at 0 %, MemFree genuinely
+0.9-1.9 GiB, and the engine perfectly healthy, 38 seconds away from printing its
+KV line. gx10-2's watchdog reached 59 as well, in the same phase. **A 60-second
+hold would have aborted a healthy boot on both boxes.** On the planning session's
+word the hold was widened to 180 s at 06:23:26Z (old PID stopped by STOP file,
+new PID 78326, same csv rules); under the 180 s hold the largest streak for the
+rest of the run was **10**. Neither run ever fired; both were stopped by their
+STOP file (`watchdog.STOPPED.60s`, `watchdog.STOPPED`). The rule this leaves for
+any future attempt: **the conjunction is the right trigger and 60 s is too short
+— the compile phase on a healthy GB10 holds it for a minute.**
+
+#### The kernel: four lines, not a hundred and fifty-seven
+
+`10-attempt2-kernel.txt`, with the commands. The whole of this boot's kernel
+complaint about memory is:
+
+```
+$ journalctl -k --no-pager -o short-iso --since "2026-09-08 06:12" | grep -n NV_ERR_NO_MEMORY
+1:2026-09-08T06:23:48+00:00 gx10-1 kernel: NVRM: nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from _memdescAllocInternal(pMemDesc) @ mem_desc.c:1359
+2:2026-09-08T06:23:48+00:00 gx10-1 kernel: NVRM: ... (identical)
+3:2026-09-08T06:23:48+00:00 gx10-1 kernel: NVRM: ... (identical)
+4:2026-09-08T06:23:50+00:00 gx10-1 kernel: NVRM: ... (identical)
+```
+
+**Four, against attempt 1's 157.** Same signature, same call site — the one
+`docs/GB10-KV-MEMORY-LADDER.md:29-30` names as the GB10 unified-memory failure.
+Where they sit matters: 06:23:48-50Z is **inside the FlashInfer autotune**
+(06:22:31 → 06:23:58), 82 seconds *after* the KV reservation, not at it; MemFree
+was 1.97 and 1.86 GiB. The driver failed fast four times, the autotuner finished
+eight seconds later, and the engine reached idle-ready. (A fifth line exists in
+this boot at **05:49:32Z**, 22 minutes before launch, while the desktop was
+coming back after the reboot; whole-boot count 5, run-window count 4.)
+
+Everything else is absence, and the absences are the point:
+`journalctl -b -k | grep -cE "Out of memory: Killed process|oom-kill|hung_task|blocked for more than|page allocation failure|rcu_sched|rcu_preempt|INFO: task"`
+returns **0**; `journalctl -b | grep -c "Under memory pressure, flushing caches"`
+returns **0**, where attempt 1's boot printed it **84 times**, unbroken from
+05:18:06Z to the power button; `systemd-oomd` is still not installed; no Xid, no
+hung task, 1420 kernel lines for the whole boot. The `mlx5_core ... Link down`
+lines at 06:50:23Z (back up 06:50:37Z) are *after* this box's teardown finished
+and are recorded as observation, not conclusion.
+
+#### The compact 30 s view
+
+Full table, per-minute MemFree floors, gap analysis and GPU power in
+`bench/24/gx10-1/09-attempt2-sampler-table.md` (built by
+`mk-sampler-table-attempt2.py`, attempt 1's script with attempt 2's inputs, T0
+and phase list).
+
+| UTC | MemFree GiB | MemAvail GiB | swap used | GPU W | GPU util % | phase |
+|---|---|---|---|---|---|---|
+| 06:12:07 | 115.40 | 115.04 | 0 | 11.7 | 0 | launch |
+| 06:13:37 | 111.88 | 112.90 | 0 | 11.3 | 0 | **ranks meet at 06:14:01, 1 m 54 s** |
+| 06:14:37 | **0.78** | 11.13 | 0 | 12.9 | 2 | reading shards, 90.8 GiB already reserved |
+| 06:15:37 | 1.80 | 15.88 | 0 | 12.6 | 1 | |
+| 06:16:37 | 1.49 | 13.11 | 0 | 12.7 | 2 | **weights in, 166.73 s**, marlin repack |
+| 06:17:07 | 5.08 | 13.20 | 0 | 20.9 | 0 | Eagle3 aux layers; drafter |
+| 06:18:07 | 5.82 | 15.60 | 0 | 11.9 | 0 | 90.77 GiB resident, the quiet stretch |
+| 06:19:37 | 5.87 | 15.62 | 0 | 11.4 | 0 | |
+| 06:20:07 | 5.85 | 15.63 | 0 | 11.2 | 0 | encoder profile, **GPU 82.8 W / 96 %**, TileLang |
+| 06:20:37 | 1.67 | 8.34 | 0 | 11.8 | 0 | |
+| 06:21:07 | 1.64 | 4.75 | 0 | 12.1 | 0 | *watchdog streak 14 → 59* |
+| 06:22:07 | 1.91 | 5.13 | 0 | 12.0 | 0 | **KV 4.14 GiB reserved 06:22:26; autotuner starts 06:22:31** |
+| 06:23:07 | 2.74 | 3.92 | 0 | 19.4 | 0 | watchdog widened to 180 s |
+| 06:23:37 | 2.41 | 3.64 | 0 | 17.6 | 93 | **4 NVRM lines; autotuner ENDS 06:23:58** |
+| 06:24:07 | 1.01 | **2.43** | 0 | 12.6 | 0 | TileLang recompiles; **floor 0.98 GiB at 06:24:10** |
+| 06:24:37 | 2.39 | 2.53 | 0 | 12.1 | 0 | **JIT monitor 06:25:01; last line 06:25:02** |
+| 06:25:37 | 3.02 | 3.14 | 0 | 11.9 | 0 | idle-ready |
+| 06:30:07 | 3.03 | 3.16 | 0 | 12.7 | 0 | idle-ready, waiting on the head |
+| 06:40:07 | 2.98 | 3.11 | 0 | 12.8 | 0 | idle-ready |
+| 06:47:07 | 2.55 | 3.13 | 0 | 13.1 | 0 | peer probe: 267 ESTAB, `:8000` closed |
+| 06:50:07 | 2.48 | 3.07 | 0 | 12.5 | 0 | teardown |
+| 06:50:20 | 114.32 | 115.13 | 0 | 12.4 | 0 | container removed |
+
+#### The finding
+
+**Rank 1 cleared every wall attempt 1 died on.** It allocated the 4.14 GiB pool at
+06:22:26Z, ran the FlashInfer autotuner to completion in 1 m 27 s
+(06:22:31→06:23:58) — the line attempt 1 never got past — compiled five more
+TileLang kernels after it, activated the JIT monitor, and went idle-ready at
+06:25:02Z with **2.19 GiB free and 2.31 GiB available**. It then stayed healthy,
+sampled on every second, for **twenty-five minutes**, at 2.4-3.1 GiB free and
+10.6-13.4 W. Four NVRM allocation failures in the whole run; no memory-pressure
+line; no sampler gap; a clean `docker stop`.
+
+The head did not. The planning session's reading of gx10-2 is that rank 0 wrote
+its last line **78 seconds after its own KV allocation** and died silently — no
+traceback, no NCCL abort, no OOM kill — with SSH then timing out at the banner
+exchange until Ryan powered it off at about 06:49Z. Seen from here at 06:47:36Z:
+gx10-2 still answered ICMP in 0.21 ms and still accepted TCP on `:22` and
+`:29521`, `:8000` was closed, and **267 NCCL/TCP connections from this box to
+192.168.200.2 were still ESTABLISHED** with nothing in rank 1's log to say the
+peer had gone. The kernel was alive; the process was not.
+
+So the pin was not the whole story, and the shape of the failure changed. At
+6.00 GiB both boxes wedged; at 4.14 GiB the worker cleared the phase that had
+killed it, and the head did not. **State it plainly: on this pair, at this pin,
+the head starves where the worker does not, and the head's memory budget is the
+lever.** Same image, same checkpoint, same 4.14 GiB, launched two minutes apart,
+both on local NVMe. Our worker's floor was 0.98 GiB MemAvailable and it lived; a
+floor below that does not.
+
+What the recipe actually says the head does that the worker does not — checked
+line by line, and most of it does **not** survive the check:
+
+- **The API server. Supported.** `docs/SM121-CRASH-FORENSICS-2026-08-27.md:52-54`:
+  "**Durable config: 16 GiB/rank = 2,516,582 fp8 KV tokens** … **The head rank
+  (API server + engine core + NFS export duty on top of its shard) is always the
+  binding constraint.**" That is the one line in the recipe that says the head is
+  heavier, and it is an assertion, not a measurement. Our rank 1 ran `--headless`
+  (`rank1-launch-command.txt:71`) and never bound a port; the head runs the
+  OpenAI server, the tokeniser and the front end on top of the same engine core.
+  Note their head also carried NFS export duty. **Ours did not** — both boxes
+  read the checkpoint from local EXT4 (`rank1-docker.log:33`: "Filesystem type
+  for checkpoints: EXT4"), so that third term is absent here and the API server
+  is what is left.
+- **Cross-rank KV-cache creation. NOT supported — the docs say the reverse.**
+  `docs/OPEN-PROBLEMS.md:18-19`: "vLLM builds the KV pool from `min(num_blocks)`
+  across ranks (`kv_cache_utils.py:2554`), so **the worker's number is the one
+  that counts**", and `README.md:209-211`: "**`Available KV cache memory` is
+  logged by rank 0 only, but the pool is built from the minimum across ranks** …
+  One of our boots logged 6.25 GiB and bound 2.29 GiB. Read that line on
+  **every** rank before trusting it." Rank 0 *reports* the KV line; it does not
+  own the decision. Do not write that it does.
+- **The warm-up model run. NOT supported.** `docs/DEPLOY-REPORT.md:104` gives the
+  head's line `init engine (profile, create kv cache, warmup model) took 147.74 s`
+  with no rank attribution, and every other warm-up mention in the recipe names
+  the *worker* as the rank that dies in it
+  (`docs/KV-HUNT-672K-TP2-RECORD.md:19-20`: "allocates, **worker dies in
+  warmup** (NVRM OOM)"; `docs/GB10-KV-MEMORY-LADDER.md:17`: "a rank still died in
+  warmup"). Our own logs settle it: rank 1 ran the spec-decode rejection sampler
+  warm-up (`rank1-docker.log:61`) and the `ll_bf16` router GEMM warm-up
+  (`:62`) itself. Warm-up runs on both ranks.
+- **The encoder/vision profile. NOT supported, and our logs falsify it.** The
+  string `encoder` does not appear anywhere in the recipe's `docs/` or
+  `README.md`. Our worker printed the encoder line itself, with the same budget
+  the head printed: `rank1-docker.log:49` "Encoder cache will be initialized with
+  a budget of **32242** tokens, and profiled with 1 video items of the maximum
+  feature size" at 06:20:17Z, against gx10-2's rank 0 printing the identical
+  32,242-token line. Both ranks profile the encoder.
+
+Two doc facts pull against each other here, and both belong in the record.
+
+`docs/OPEN-PROBLEMS.md:14-28` — the recipe's *only measured* head/worker
+asymmetry — runs **the other way**: "## 1. **The TP worker rank profiles 4-5 GiB
+less KV headroom than the head** … | Bluey / Asusi | 8.54 GiB | 5.54 GiB | −3.00
+| … Closing it would be worth roughly **+54 % pool**", with weights, NFS, the
+drafter, startup free memory and node identity all explicitly ruled out and the
+cause unexplained. But that asymmetry is a property of **the profiler**, and our
+boot did not run it: both ranks printed "**skipped memory profiling**"
+(`rank1-docker.log:57`) because `kv_cache_memory_bytes` was pinned. So
+OPEN-PROBLEMS §1 was not in play in attempt 2 at all — which is worth knowing,
+because it means the head's failure here is a runtime residency problem, not a
+profiling one.
+
+Against it, `docs/KV-HUNT-672K-TP2-RECORD.md:45-47` gives the ceiling per rank:
+"**Practical per-rank fp8 KV ceilings observed: head-with-NFS-duty ≈ 4.14 GiB;
+clean rank with local weights ≈ 5.5 GiB.** Need more? Go TP4." **Our head died at
+exactly 4.14 GiB, without NFS duty** — at the number their NFS-burdened head
+could hold. That is the sharpest single sentence available about attempt 2: we
+were at the recipe's own head ceiling and still lost the head.
+
+And one recipe rule is now measured backwards on this pair.
+`docs/GB10-KV-MEMORY-LADDER.md:47-48`: "NFS-loading workers are the weak node:
+NFS client memory resists reclaim harder than local page cache. **Expect the
+worker to fail first.**" Here the worker survived and the head died. Their rule's
+premise — an NFS worker — does not hold for us; both boxes read from local NVMe.
+With it removed, the head's API server process is the only doc-supported extra
+term left, and the recipe attaches no memory number to it.
+#### The teardown
+
+Clean, in the recipe's order (`docs/GB10-KV-MEMORY-LADDER.md:49`: "Capture
+`docker logs` BEFORE any teardown; NVRM failures surface minutes after the real
+event"), 06:50:05-06:50:20Z:
+
+1. `docker logs vllm_glm53` captured to
+   `rank1-docker.attempt2-final.20260908T065005Z.log` and
+   `rank1-docker.20260908T065005Z.teardown.log` **before** anything was stopped.
+2. `docker stop -t 20 vllm_glm53` — exit 0. The container's own last four lines
+   are the shutdown handshake it printed on the way out: executor waiting for the
+   worker, SIGTERM at 06:50:10, SIGKILL at 06:50:14. It exited on request; it did
+   not crash.
+3. Container removed. Samplers stopped **by PID** — 48653 (logs), 48654 (gpu),
+   48655 (mem), recorded in the `*.pid.*.done` files — never by pattern
+   (CLAUDE.md's rule, twice earned).
+4. Watchdog stopped by its STOP file at 06:50:23Z; `watchdog.STOPPED` records
+   1546 ticks, streak 0 at exit.
+
+`free -g` after: **114 GiB free, 115 available, swap 0 used** — MemFree
+119,877,888 kB, i.e. 119.9 GB, at the last sampler line. The GPU holds only the
+desktop session. `docker ps -a` no longer lists `vllm_glm53`. **Nothing of the
+bench is running, no unit was re-enabled, and the robot's five units stay
+disabled.**
+
+**This is the second failure and the bench stops here.** No relaunch was made and
+none should be made from this session: the brief's own limit is two, and the next
+step — the profiler's suggested `--kv-cache-memory`, the recipe's recommended
+checkpoint, or one of the levers below — is Ryan's decision.
+
+### Attempt 3 levers (read-only answers, 2026-09-08)
+
+Two questions the planning session asked of the recipe's own files, answered by
+reading them. **Nothing was launched, no container was run, no file on either box
+was changed to test any of this.** The recipe clone read is
+`~/Repos/GLM-5.3-Flash-NVFP4-DFlash2-2x-DGX-Spark`; line numbers are that
+clone's.
+
+#### Q1. `--load-format instanttensor`: is it in our command, and does the "disable it" fix apply to v11?
+
+**Answer: it is in neither command, it has never been in any shipped launcher,
+and the failure-table row that supposedly names it does not exist in this
+recipe. There is nothing to turn off, and the lever returns nothing.**
+
+*Our rendered command.* `grep -n 'load.format\|instanttensor'` on
+`bench/24/gx10-1/rank1-launch-command.txt` → **no match**; on
+`bench/24/launch-pair-hexapod.sh` → **no match**. The engine argument block runs
+straight from `--trust-remote-code` to `--headless` with no loader flag:
+
+```
+bench/24/gx10-1/rank1-launch-command.txt:44:  ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2 \
+:45:  /models/glm-5.3-flash-nvfp4 \
+:57:  --kv-cache-dtype fp8_e4m3 \
+:58:  --kv-cache-memory 4445864591 \
+:71:  --headless
+```
+
+And the engine itself confirms the resolved value — from our own head-rank boot,
+`bench/24/gx10-2/attempt1/rank0-docker.log:22`:
+
+> `Initializing a V1 LLM engine (v0.1.dev20051+g487ecf187) with config: … download_dir=None, `**`load_format=auto`**`, tensor_parallel_size=2, …`
+
+*The shipped v11 launcher.* `launch-glm53-vllm-tp2-dflash2.sh:24` sets
+`IMAGE="ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2"` — the image we
+run — and its argument block, lines 87-102, contains **no `--load-format` at
+all**:
+
+```
+launch-glm53-vllm-tp2-dflash2.sh:94:    --max-model-len 262144 \
+:95:    --max-num-seqs 6 --block-size 2304 --moe-backend marlin --speculative-config '{"method":"dflash",…}' --kv-cache-dtype fp8_e4m3 --kv-cache-memory 6442450944 \
+:96:    --enforce-eager --max-num-batched-tokens 8192 \
+```
+
+`grep -rn instanttensor` over the whole clone returns **five lines and no launch
+script among them**: `README.md:253`, `README.md:343`, `README.md:345`,
+`docker/Dockerfile.glm53-sm121-v9:3`, `docker/Dockerfile.glm53-sm121-v9:8`, plus
+`docs/GB10-KV-MEMORY-LADDER.md:59`, `:75` and `docs/OPEN-PROBLEMS.md:82`. It is a
+`pip install` in the **v9** Dockerfile and an opt-in flag; nothing enables it.
+
+*The failure-table row.* **It is not in this recipe.**
+`grep -rn 'disable --load-format'` over the clone returns **zero hits**. The only
+table with a `Fix` column is `docs/DEPLOY-REPORT.md:76-87`, "## 4. Every failure
+and fix (chronological)" — eight rows, and none of them mentions `--load-format`
+or instanttensor (their fixes are `gmu 0.80`, the SM90→SM121 NoPE backend patch,
+`gmu 0.85`, `--block-size 2304`, the FlashInfer 0.6.18 nightly, the NCCL 2.30.7
+pin, the cutlass-dsl 4.6.2 pin, and "Verify `IMAGE=` on BOTH nodes each
+generation"). **If a "disable `--load-format instanttensor`; use default" row is
+being cited anywhere, its provenance needs checking; it is not from these
+files.**
+
+*Was instanttensor already not the default in v11?* The docs never describe v10
+or v11 (there is no changelog, and `docker/` holds Dockerfiles v1-v9 only — what
+v10 and v11 changed is **silent**). But they are unambiguous that no shipped
+launcher ever enabled it, and that the whole finding is **v9-scoped**:
+
+> `README.md:345-349`: "The **v9** image adds the InstantTensor direct-I/O loader
+> (`--load-format instanttensor`): loads drop from ~10 minutes to 40-100 seconds
+> and the page cache stays empty. **But in all four of our v9 TP2 boots a rank
+> died silently ~1 minute after loading** (exit code None, nothing in dmesg) at
+> every KV budget — **so the shipped launchers do not enable it** and the stable
+> image remains v8."
+
+> `docs/GB10-KV-MEMORY-LADDER.md:82-91`: "### Correction (later the same night):
+> InstantTensor is not TP2-stable here … in **all four** of our v9 TP2 boots (KV
+> 7.5 GiB x3 and the proven 4.14 GiB x1) **a rank died silently ~60-90 s after
+> its load completed** — exit code None, no NVRM error, no OOM-kill, no dmesg
+> trace … The common factor is **the loader itself** … So: … **the production
+> TP2 config remains v8 + standard loader + 4.14 GiB.**"
+
+**This matters for how attempt 2 is read.** The "a rank died silently ~60-90 s
+after its load completed, exit code None, nothing in dmesg" signature is
+character-for-character what our head did — but in the recipe it is the
+*InstantTensor* signature, and the authors' stated cure for it is "standard
+loader + 4.14 GiB", which is **exactly the configuration we ran**. So the
+resemblance is real and the explanation is not transferable: we hit the same
+symptom by a different route, with the loader the authors call the safe one. The
+honest statement is that our head reproduced the v9 death signature on a v11
+standard-loader boot, which the recipe does not account for.
+
+*Memory this lever would return on the head:* **none, and the docs attach no
+memory number to it.** Its only quantified effects are load time and page-cache
+occupancy — `docs/GB10-KV-MEMORY-LADDER.md:61` "**Load time: 610 s → 40-100 s**",
+`:65-68` "because direct I/O never touches the page cache (Cached stays ~1-9 GiB
+through the whole load vs 24 GiB saturated before), the previously impossible
+**7.5 GiB / 920,953-token KV slab now ALLOCATES successfully on both ranks**",
+`docs/OPEN-PROBLEMS.md:82-83` "drops weight loading from ~10 minutes to 40-100
+seconds and leaves the page cache empty". Note the direction: turning it **on**
+is what bought headroom, and it still killed a rank every time. Turning it off
+buys nothing, and it is already off.
+
+#### Q2. Dropping the MTP head (`model_mtp.safetensors`) when DFlash2 is the drafter
+
+**Answer: the recipe is silent on all three sub-questions, and our own load
+arithmetic says the shard is already skipped, so this lever returns nothing
+either — but the arithmetic is ours, not the docs', and is flagged as derived.**
+
+*What the docs say.* `grep -rni 'model_mtp|num_nextn|nextn|layer 45|layers\.45|safetensors.index'`
+over the entire clone returns **zero hits for every one of those terms**. The
+recipe never names the shard, never mentions `model.safetensors.index.json`,
+never mentions `num_nextn_predict_layers`, and **never says whether the MTP head
+is loaded under `method=dflash`**. It gives no flag, no index edit and no
+`config.json` change for dropping it. Everything it does say is about MTP as a
+*speculative method*:
+
+> `docs/GB10-KV-MEMORY-LADDER.md:50-52`: "5. Paths to bigger pools,
+> **untested/future**: … **dropping the MTP draft head (frees ~5 GiB and its
+> allocation pressure: bf16 no-MTP hit 603K, fp8 no-MTP would exceed 1M)** …"
+
+> `docs/DEPLOY-REPORT.md:160`: "**MTP-4 alone (bf16 KV) died on its first
+> request.** … **The draft head adds ~5 GB of weights**; gmu 0.85 left no slack"
+
+> `docs/GB10-KV-MEMORY-LADDER.md:4`: "(fp8 KV + MTP-4, ~96.6 GiB weights + **~5 GB
+> draft head per rank**)"
+
+> `docs/DEPLOY-REPORT.md:143`: "MTP (`--speculative-config '{"method":"mtp",…}'`,
+> **doubles load time — draft head reloads the checkpoint**)"
+
+Read together: the ~5 GiB is what MTP costs **when you ask for `method=mtp`**,
+and the doc's own gloss is that the head *reloads the checkpoint* to get it. The
+recipe files it under "untested/future" and attaches no method to it. **On
+`method=dflash` the docs are silent.**
+
+*What our own numbers say (derived, not quoted).* The checkpoint file list
+(`bench/24/gx10-1/checkpoint-filelist.txt`) gives eleven shards: ten
+`model-0000N-of-00010.safetensors` totalling 190,225,252,052 B = **177.1611 GiB**,
+plus `model_mtp.safetensors` at 7,618,560,424 B = **7.0953 GiB** (sha256
+`378f887512bffee4…`, `index-from-gx10-2.txt:33`). Together **184.2564 GiB** —
+which is exactly the figure vLLM scans and prints,
+`rank1-docker.log:33` "Checkpoint size: **184.26 GiB**". So the MTP shard is in
+the scan. But what actually lands:
+
+| | GiB |
+|---|---|
+| ten base shards ÷ TP2 | 88.58 |
+| DFlash2 drafter, whole (`rank1-docker.log:41`: "Checkpoint size: 2.18 GiB") | 2.18 |
+| **predicted resident** | **90.76** |
+| **`Model loading took 90.77 GiB`** (`rank1-docker.log:45`, and identically on rank 0) | **90.77** |
+| all eleven shards ÷ TP2 + drafter, for comparison | 94.31 |
+
+The prediction that omits `model_mtp.safetensors` matches the logged residency to
+0.01 GiB on both ranks; the one that includes it is 3.5 GiB out. **So under
+`--speculative-config method=dflash` the ~7.1 GiB MTP shard is read past, not
+loaded — there is no MTP memory on the head to reclaim.** This is our arithmetic
+over quoted log lines, not a statement in the recipe, and it is offered as such.
+
+*What would have to be checked to make it a fact rather than an inference,*
+without guessing: the decision lives in the image, not in the recipe. Three
+places name it — `vllm/model_executor/models/`'s `Glm5NextForConditionalGeneration`
+`load_weights()`, which decides whether MTP-prefixed / layer-45 tensors are
+matched or skipped; `vllm/model_executor/model_loader/default_loader.py` (the
+module our own log line `default_loader.py:430` comes from), which decides which
+files in the index are opened; and `vllm/config`'s `SpeculativeConfig`, where
+`method='dflash'` resolves the draft model to `/models/dflash2-draft` instead of
+the target checkpoint's own MTP layer. `docs/DEPLOY-REPORT.md:23` is the
+structural hint: the image "registers `Glm5NextForConditionalGeneration` **+
+`Glm5NextMTPModel`**" — two separate registered models, so the MTP head is a
+class that only instantiates when something asks for it. **Reading any of that
+needs a shell in the image, which this session did not take** (no container was
+run); `docker image inspect` carries no loader information — its labels are the
+stock NVIDIA/vLLM set and its env has no `VLLM_LOAD_FORMAT`.
+
+*What we already had on file:* `docs/results/24-glm-pair-bench.md:1393-1394`
+records "The 11th shard is `model_mtp.safetensors` — the MTP head, alongside
+`model-00001..00010`", and `:490-491` records the quantisation — `group_1` covers
+the expert `gate/up/down_proj` in **layer 45 (the MTP layer)** at **8-bit float,
+`block` weights / `group` activations**, i.e. W8A8, while layers 3-44 are W4A4
+and everything else is BF16. `num_nextn_predict_layers` was never recorded and
+would have to be read from the checkpoint's `config.json`.
+
+#### What the docs' own numbers say each lever is worth on the head
+
+Only levers with a number in the recipe are listed; the rest are marked as having
+none.
+
+| lever | what the docs give it | citation |
+|---|---|---|
+| **disable `--load-format instanttensor`** | **no memory number, and already off** — its documented effects are load time (610 s → 40-100 s) and page-cache occupancy only | `GB10-KV-MEMORY-LADDER.md:61`, `:65-68`; `OPEN-PROBLEMS.md:82-83` |
+| **drop the MTP draft head** | "**frees ~5 GiB** and its allocation pressure: bf16 no-MTP hit 603K, fp8 no-MTP would exceed 1M" — but filed **untested/future**, and stated for `method=mtp`, not `method=dflash`. Our load arithmetic says it is already absent, so **~0 on this boot** | `GB10-KV-MEMORY-LADDER.md:50-52`; `DEPLOY-REPORT.md:160`; `:4` |
+| **drop the DFlash2 drafter** | "**The DFlash2 drafter costs ~4.8 GiB of KV headroom** — far more than its 2.2 GiB of weights … roughly **+91 % decode speed for −40 % pool**"; pool 581,040 tok with it, 965,166 without | `README.md:198-200`, `:195-196` |
+| **stop pinning `--kv-cache-memory`** | the recipe's own top-line rule: "**Let vLLM's profiler size the pool. Do not pin `--kv-cache-memory`.** That is the entire lesson, and it cost us a night of boots to learn" | `README.md:182-183` |
+| **take the profiler's suggested pin** | "Take vLLM's suggested `--kv-cache-memory` verbatim. Every larger value we tried died." — we have never seen a suggestion, because pinning suppresses it | `GB10-KV-MEMORY-LADDER.md:44` |
+| **a smaller pin than 4.14 GiB** | "at `--kv-cache-memory` **4445787956** a 3-way 20K-token prefill drove MemAvailable to **3.06 GB** and Tony's `dgx-anti-oom` watchdog (threshold 3 GB) killed the engine. **Shipping pin is 3221225472 (310,292-token pool) for headroom under load**" — their 4,445,787,956 B is our 4,445,864,591 B to within 76,635 bytes | `DFLASH2-SPECULATIVE-DECODING.md:130-133` |
+| **the head/worker profiling gap** | "Closing it would be worth roughly **+54 % pool**" — but it is a *profiler* asymmetry and our pinned boot printed "skipped memory profiling", so it was not in play | `OPEN-PROBLEMS.md:14-28`; `rank1-docker.log:57` |
+| **the observed per-rank ceiling** | "**head-with-NFS-duty ≈ 4.14 GiB; clean rank with local weights ≈ 5.5 GiB.** Need more? Go TP4 (9 GiB/rank held there … → 1.26M tokens)" | `KV-HUNT-672K-TP2-RECORD.md:45-47` |
+| **the desktop session on this box** | 433-449 MiB of `gnome-remote-desktop` on the GPU (our measurement, attempt 1) — a tenth of the gap and not worth a change budget | `docs/results/24-glm-pair-bench.md`, Part D attempt 1 |
+
+**Read together, the two levers the brief asked about are both empty**, and the
+recipe's own numbers point somewhere else: the pin itself (`README.md:182-183`
+says do not pin at all; `DFLASH2-SPECULATIVE-DECODING.md:133` ships **3.00 GiB**,
+not 4.14), the drafter (~4.8 GiB of headroom, at −91 % of the decode speed we
+came for), or TP4. **All three are changes of a different size than "one flag",
+and all three are Ryan's call. Nothing here was applied, and the bench stays
+stopped.**
+
 ---
 
 ## gx10-2 (node 0)
