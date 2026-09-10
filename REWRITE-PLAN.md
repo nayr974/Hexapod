@@ -538,6 +538,12 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   and 1.0 s TTFT. The budget for the brain is therefore: stable prefix
   padded to a block boundary, volatile tail at or under 500 tokens, and the
   tail's contents (room, self, recall, clock, user text) sized to that.
+  Recall is the vector memory (`embeddings` in the store, above), and
+  Ryan's rule for it (2026-09-10) is that it runs **before decode and
+  before TTS, as part of prompt generation**: the retrieval, and any
+  embedding call it needs, sits inside the turn's prefill budget and
+  never overlaps the reply's audio. Its cost is therefore first-token
+  time, not underruns, and it is measured there when it is built.
   Task 08 measured the budget in practice: 355 uncached tokens per turn
   and 0.57 s to first token with a `Now` block and user text as the tail,
   and about 145 tokens of tail headroom left. The daily prelude, about 700

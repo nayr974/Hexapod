@@ -6,7 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
-## Task 25 closed in measurement (2026-09-10 17:30Z): DeepSeek V4 Flash DSpark serves on the pair
+## Task 26 running (2026-09-10 18:00Z): the pair as the robot's brain, speech beside it
+
+Ryan: "is it feasible to use this model for the robot?" then "let's try
+it, with concurrent decode and TTS to see if we can handle the
+concurrency." Brief `docs/tasks/26-deepseek-as-the-brain.md` (76504f7):
+the pair relaunched at `gpu_memory_utilization` 0.72 and
+`max_model_len` 131072 to give the head headroom; TTS and STT re-linked
+and enabled beside the head on gx10-2 (Tier B stays down, its consumers
+go to the pair); the brain on gx10-1 pointed at the pair for both tiers
+(`deepseek-v4-flash-dspark`), Tier A stays down; task 19 Part B's
+per-chunk trace at pair idle, one busy reply, two busy replies; then
+ten harness turns and Ryan's spoken turns with two tool questions. The
+answer is whether TTS holds real time beside the pair's decode; if not,
+the recorded next lever is finishing the reply's text before synthesis
+(the pair decodes 200 tokens in about three seconds). Ryan also said the
+future vector memory runs before decode and TTS as part of prompt
+generation (now in 6.1's turn budget). Feasibility as assessed before
+the brief: memory works with the pool shrunk (about 30 GiB free per box
+at 0.72; speech is 7 GiB); GPU time under concurrent decode is the
+question; the pair's fragility (two unexplained hard stops on gx10-2,
+ten-minute relaunch) needs the 27B kept as fallback; mobility power is
+78 W peak per box in prefill.
+
 
 Part E complete (c622681 and gx10-1's half): single stream 80.7 / 67.2 /
 33.0 tok/s patched (97.6 / 76.9 / 26.0 % acceptance) against 65.7 /
