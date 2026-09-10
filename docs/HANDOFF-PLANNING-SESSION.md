@@ -6,6 +6,34 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## DeepSeek on the pair: patch 4 restored, single-stream numbers in, a hang at c=6 (2026-09-10 16:35Z)
+
+`check-patch4.sh` returned 0 on both ranks of the first serving boot: the
+DSpark overlay is not baked into the image, contrary to the guide. A
+two-minute before-measurement on the unpatched engine (65.7 / 38.1 / 20.9
+tok/s on count-to-100 / code / prose) was taken and labelled as not a
+Part E number; the overlay's `spec-dspark.py` is now mounted read-only on
+both boxes (override in `bench/25/`). One relaunch failed on ordering
+(rank 1 joined the old head's rendezvous; the four-step handshake is now
+the rule, in the brief). The patched pair then booted and E.2 ran clean:
+**count-to-100 80.7 tok/s at 97.6 % acceptance, code 67.2 at 76.9 %,
+prose 33.0 at 26.0 %, against the guide's 80.1 / 51.8 / 33.2 on the stock
+checkpoint** (results 25, gx10-1). The draft path being stock, verified
+byte-for-byte earlier, shows here. At 16:27:43Z, about five minutes into
+the c=6 screen (103 tok/s aggregate at 16:27:23Z), the pair wedged: six
+requests running, zero output, `shm_broadcast` heartbeats every 60 s on
+the head, GPU 96 % at 21 W (the compose's spin-wait tell), `/health` 200
+throughout. **`/health` is struck as a gate anywhere; a real completion
+is readiness.** The staleness watchdog cannot see a wedge that emits
+heartbeats; a third term is added on both boxes (zero generation
+throughput with running requests for 120 s). Plan: read rank 1 before
+stopping anything, capture both logs, tear down by the handshake, one
+relaunch, one more ten-minute c=6; if it wedges again, stop, and the
+finding is that this checkpoint on this image hangs under concurrency 6
+and single-stream is what it has (the card's own note cites "Mia issue
+#27, serialized long prefill" at c=6). gx10-2's GPU idle baseline is
+0 % at 11.4 W; working is 94 to 96 % at 43 to 47 W.
+
 ## DeepSeek V4 Flash DSpark is serving on the pair (2026-09-10 15:47Z, task 25 attempt 2)
 
 `/health` 200 on 192.168.200.2:8000 and 10.0.0.45:8000 at 15:47:38Z,
