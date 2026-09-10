@@ -383,6 +383,32 @@ virtual NICs within 0.2 % of each other, busiest window 7.3 Gb/s. The
 pair and the speech role cannot coexist on gx10-2 (above), and the
 robot was down for this.
 
+**DeepSeek V4 Flash with DSpark, measured on this pair 2026-09-10 (task
+25, `docs/results/25-deepseek-pair.md`):** Ryan's abliterated
+DSpark-merged 0731 (`drowzeys/keys-DeepSeekV4-Flash-GA-0731-Dspark-Abliterated-Anchored-Tensors`,
+FP8 block-quant attention with FP4 experts, 155 GiB, the DSpark draft
+layers verified byte-identical to the official 0731) in the tonyd2wild
+Vision-Exp recipe's text lane, vLLM 0.21.1rc1 image, KV cache
+`nvfp4_ds_mla`, `max_model_len` 1,048,576, `gpu_memory_utilization` 0.85
+unpinned. Boot under ten minutes; the profiler sized the KV pool at 16.4
+to 16.8 GiB for 2.48M tokens. The recipe's DSpark overlay (patch 4) is
+not baked into the image and must be mounted, or the draft's shared
+expert loads uninitialised: unpatched 65.7 / 38.1 / 20.9 tok/s on
+count-to-100 / code / prose, patched **80.7 / 67.2 / 33.0 tok/s at 97.6 /
+76.9 / 26.0 % draft acceptance**, against the guide's 80.1 / 51.8 / 33.2
+on the stock checkpoint. Concurrency 6 for ten minutes: 236 requests, 0
+failures, 99.5 tok/s aggregate on a flat plateau (guide 197; we run
+`max_num_seqs` 12 where the guide validated 6). A 100k-token prompt: 57 s
+to first token (1,750 tok/s TTFT-derived; the head's log reports 10,011
+tok/s during active prefill, a different measure), 18.7 tok/s decode, the
+buried constant recovered. Power on the head: 11.4 W idle, 46 to 48 W at
+c=6, **70 to 78 W in 100k prefill**, which is the ceiling any power budget
+must use; concurrency never came near it. Both fabric planes carried the
+TP traffic within 5 % of each other. Against GLM (above) on the same
+pair: three times the single-stream speed on code, twice the aggregate,
+with a 1M context. Four recipe defects found by rendering rather than
+reading are in results 25.
+
 Options, in the order they are being considered:
 
 1. **One box on the robot with the 27B; the pair at home.** When docked and

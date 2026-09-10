@@ -6,7 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
-## DeepSeek on the pair: patch 4 restored, single-stream numbers in, the c=6 "hang" was a watchdog kill (2026-09-10 16:45Z)
+## Task 25 closed in measurement (2026-09-10 17:30Z): DeepSeek V4 Flash DSpark serves on the pair
+
+Part E complete (c622681 and gx10-1's half): single stream 80.7 / 67.2 /
+33.0 tok/s patched (97.6 / 76.9 / 26.0 % acceptance) against 65.7 /
+38.1 / 20.9 unpatched and the guide's 80.1 / 51.8 / 33.2; c=6 ten
+minutes, 236 requests, 0 failures, 99.5 tok/s aggregate, flat plateau,
+so the c=6 "limit" is disproven; 100k prompt TTFT 57.2 s, decode 18.7
+tok/s, answer right; head power 11.4 W idle, 46 to 48 W at c=6, 70 to 78
+W in 100k prefill (the planning ceiling); both fabric planes within 5 %.
+Numbers are in DESIGN-SUMMARY 6.3. **The pair stays serving** on
+192.168.200.2:8000 and both LAN addresses (10.0.0.45, 10.0.0.46),
+unkeyed, no restart on reboot, relaunch by the four-step handshake;
+served model `deepseek-v4-flash-dspark`; a `</think>` tag can leak into
+content despite thinking off. Watchdogs: worker none in serving, head
+the throughput term only. Ryan's Open WebUI at `localhost:3005` points
+at `http://10.0.0.45:8000/v1`. The robot stays down. Lessons for every
+later brief: `/health` is decoration; readiness is a real completion;
+render the container and read `printenv` from the created container,
+never the file; a worker rank is silent when healthy and a head is
+silent when idle, so no staleness term fits both; check the normal case
+of every detector, not only the abnormal one.
+
 
 **Correction, 16:45Z:** the pair did not wedge. gx10-1's watchdog fired
 at 16:27:18Z on a false positive (MemFree 16 MB under the 2 GiB floor,
