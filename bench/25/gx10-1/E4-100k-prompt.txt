@@ -1,0 +1,8 @@
+  prompt tokens : 100124
+  START (UTC)   : 2026-09-10T16:58:06Z
+  END   (UTC)   : 2026-09-10T16:59:04Z
+  TTFT          : 57.22 s   -> prefill 1,750 tok/s   (guide's reference: 2,639 tok/s)
+  decode        : 6 tok in 0.32 s = 18.73 tok/s
+  total         : 57.54 s
+  answer        : '48273.</think>The calibration constant for joint seven is 48273.'
+  CORRECT?      : YES -- 48273 found

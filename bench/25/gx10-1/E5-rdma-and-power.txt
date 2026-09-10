@@ -1,0 +1,10 @@
+== Part E.5: RDMA across the c=6 screen + 100k prompt (gx10-1 rank 1) ==
+  rocep1s0f0     port_xmit_data   delta =     36348517323 B (36.34 GB)
+  rocep1s0f0     port_rcv_data    delta =     36348494383 B (36.34 GB)
+  roceP2p1s0f0   port_xmit_data   delta =     34632643603 B (34.63 GB)
+  roceP2p1s0f0   port_rcv_data    delta =     34632632675 B (34.63 GB)
+
+-- rank 1 GPU across the screen window (16:47:35-16:57:35Z), 1 Hz --
+  rows 568  util mean 94.4% max 96%  power mean 45.85 W max 47.30 W  temp max 72 C
+  MemFree mean 1.97 GiB, min 1.85, max 2.08 GiB
+  rows below the old 2 GiB floor: 537 of 596
