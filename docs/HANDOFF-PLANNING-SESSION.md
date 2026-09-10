@@ -31,6 +31,20 @@ recipe's 1.4 s being the drafter's uncached last block), task 19's trace
 cell), ten turns, Ryan's turns and verdict; Part F is the three-brain
 table (27B, pair, Qwen). Caveat to watch: the hybrid mode serves a
 48 GiB table by mmap, page cache CUDA competes with on this box.
+Part A done on both boxes by 21:30Z: the pair down with both logs,
+Tier B back beside TTS and STT on gx10-2 (three engines 27.8 GiB), the
+brain stopped on gx10-1 (left enabled for Part D), the two TTS
+couplings task 26 loosened restored. Recipe read on both boxes at
+bd60fcb: `MTP=0` omits `--speculative-config` entirely, so no drafter
+exists to hold the last prefix block, which is the mechanism the TTFT
+expectation rests on; `prepare-hybrid.sh` rewrites about 15 GiB of side
+layers to fp8 in a sibling symlink tree (about 13 GB more disk, ten
+minutes), run on gx10-1 after the transfer; the PLE table is mmapped
+with `madvise random` and gathered outside the CUDA graph. The GLM
+deletion is held on both boxes: 231 GiB free on gx10-1 against about
+139 GiB needed; Ryan's permission stands unused. Task 27 is recorded as
+not started on gx10-1. A fifth path into the page-cache trap: simply
+having served a model for two hours pulls its tree back in.
 
 ## Task 27 briefed (2026-09-10 21:15Z): decode and the voice take turns
 
