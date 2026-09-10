@@ -1,0 +1,12 @@
+== state at Part F, gx10-1 ==
+when: 2026-09-10T20:53:49Z
+  brain      : active / enabled, MainPID 909436
+  tier-a-vllm: inactive / disabled
+  rank 1     : Up 2 hours, --restart no
+  pair/TTS/STT: 200/200/200
+  rrrobot app: running
+  robot socks: 2 established from 192.168.88.2
+  MemFree:     1.88 GiB
+  MemAvailable: 19.43 GiB
+  prefix cache : hits 915968 / queries 1033731 = 88.6%  kv usage 45.8%
+  disk        : 231G free

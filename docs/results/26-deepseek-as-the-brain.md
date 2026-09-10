@@ -309,3 +309,202 @@ State at handover: pair `4be632fef9f8` up 2 h; `:8000`, `:8013`, `:18801` all
 200 on the fabric; watchdog in SERVING phase on the correct container id;
 MemFree ~2.2 GiB, which is this configuration's normal operating point and not a
 warning. `bench/27/gx10-2/` is staged with the same two instruments.
+---
+
+## gx10-1 (node 1) — Part F
+
+### The verdict is Ryan's, and both halves of it count
+
+> **"still obvious underruns sadly ... The model itself is *excellent*."**
+
+That is the answer to task 26. **The model is not the problem and the voice is.**
+Six spoken turns at the robot (`bench/26/gx10-1/partE/20-ryan-turns.md`,
+20:29:39Z–20:45:32Z), all six reaching FINAL, none aborted — and **every one of
+them underran**: p50 **2** underruns per turn, min 1, max 4, with `behind` sitting
+at **70.4 % to 73.1 %** of the reply's own wall on every turn. The Pi's journal
+agrees from the other end (`partE/21-pi-journal-masked.txt`): `behind_ms`
+**12,384 to 55,258**, `max_gap` **1,208 to 3,892 ms**. The turn that matches his
+words most exactly is #5, *"Tell me about the movie Akira"* — TTFT **3.737 s**,
+first audio **5.536 s**, **64.36 s** total, **4** underruns over **3,485** chunks.
+
+The brief asked Part F four questions. They are answered in its order.
+
+### 1. Does TTS hold real time beside the pair's decode, at one and two concurrent replies? **No, at both**
+
+`bench/26/gx10-1/partD/D-answer.txt`, medians of three runs per cell, task 19
+Part B's instrument unchanged.
+
+| cell | first chunk | RTF (audio/wall) | audio in wall |
+|---|---|---|---|
+| 1 — pair idle | **581.0 ms** | **1.2587** | 18.72 s in 14.87 s |
+| 2 — one long reply | **3,770.1 ms** | **0.4280** | 18.72 s in 43.74 s |
+| 3 — **two** long replies | **3,654.3 ms** | **0.4469** | 18.72 s in 40.84 s |
+
+**RTF below 1.0 means production is slower than playback.** At 0.43 the engine
+makes 18.7 s of audio in 44 s, so the speaker cannot be kept fed — which is
+precisely the underrun Ryan heard, arriving through a different instrument.
+
+Two things about that table matter more than the headline. **The pair is no
+better at this than the 27B was** — 581 vs 570 ms idle, 3,770 vs 3,953 ms busy,
+0.43 vs 0.44 RTF against task 19; the whole reason for trying the pair was that
+it might move these, and it does not. And **the penalty saturates at one reply**:
+cell 3 is not materially worse than cell 2 (3,654 vs 3,770 ms; 0.447 vs 0.428).
+The cost is not proportional to load — it arrives in full the moment the GPU
+decodes at all.
+
+### 2. What first audio costs against task 19's 2.21 s — **slightly worse, not better**
+
+| population | n | eos → first audio, p50 | tail |
+|---|---|---|---|
+| task 19's figure | — | 2.21 s | — |
+| ten harness turns, `partD/D-answer.txt` | 10 | **2.391 s** | p95 2.878 |
+| **Ryan's own turns**, `partE/20-ryan-turns.md` | 6 | **2.528 s** | p90/max **5.536** |
+
+So the number the whole two-box arrangement was built to protect **regressed by
+0.18 s at the harness and 0.32 s at the robot**, and its tail more than doubled.
+TTFT is where the variance lives: p50 **0.550 s** but max **3.737 s** on the
+Akira turn. Prompt tokens ran **13,026–13,963** across the six, consistent with
+the 13,312-token re-sealed prefix Part C measured; the `cached` column is
+**empty** on all six, which is the absent-field finding
+(`bench/26/gx10-1/C-brain-on-the-pair.txt`), not a cache miss — see §5.
+
+### 3. What the tool path did — **nothing. It was not exercised, and it is untested**
+
+The brief asked for two tool-bearing questions (the time, the music). **They do
+not appear in the window.** Ryan's six turns were all general: *"Ever s."*,
+*"Here we cheer."*, *"Iichi, are you there?"*, *"We're testing a different voice
+or not voice but ..."*, *"Tell me about the movie Akira."*, *"Yeah, I'm just
+testing small talk."* The brain's log carries **zero tool-call mentions across
+20:28–20:47Z**, while **7 tool specs were on every request** (the aligner counted
+them into the sealed prefix at 19:33:04Z).
+
+**So the tool path on this image is UNTESTED — not working, not broken.** Nothing
+here supports a claim in either direction, and the reader who wants one has to
+run the turn. Part C's findings about where the specs enter the prefix and how to
+disable them stand (`bench/26/gx10-1/C0-brain-recon.md` §6), and are the place to
+start when someone does.
+
+### 4. The pair's headroom with speech resident
+
+gx10-2 has already closed this from the head's side, and this box agrees with
+their numbers — see **Part A.2** and **Part B.2** above. The rank-1 half, from
+`bench/26/gx10-1/A-headroom-gx10-1.txt`:
+
+| | rank 1 (gx10-1) | rank 0 (gx10-2) |
+|---|---|---|
+| Available KV cache memory at 0.75 / 32768 | **6.42 GiB** | 5.91 GiB |
+| GPU resident | **89,566 MiB** | 89,564 MiB |
+| released vs task 25's 104,694 MiB | **14.77 GiB** | 13.13 GiB |
+
+Against that, **TTS + STT need 6.54 GiB**, and gx10-2 measured all three resident
+together at **96,704 MiB of 121 GiB**. **The memory question is comfortably
+answered and it was never the constraint.** More than half the released headroom
+is still unused, and the pair finished Part F at **45.8 % KV usage**
+(`F-state-left.txt`). Nothing in this task failed for want of GPU memory; it
+failed on the speech engine's throughput while the GPU was busy.
+
+### The next lever, recorded and **not** tried: the clause-serial schedule
+
+The brief's contingency was "the brain finishing the reply's text before
+synthesis". The stronger version — planning's wording — is **decode a clause,
+hold decode while TTS renders it at 1.26×, resume**: the first-clause hold
+generalised to every clause.
+
+The arithmetic that makes it worth proposing is entirely in the table above:
+
+- **Cell 1 shows the voice runs at RTF 1.2587 with the GPU idle** — *faster* than
+  playback. A clause rendered while decode is held comes out **ahead**, and the
+  lead accumulates instead of the deficit doing so.
+- **Cell 3 shows the penalty saturates at one concurrent reply.** That closes the
+  obvious alternative: this cannot be tuned around by capping concurrency,
+  because one reply already costs the full 3.7 s / 0.43. **Serialising is the
+  only lever that changes the shape rather than the magnitude.**
+- **The cost is a re-issue per clause.** gx10-2's head trace over these turns
+  reads prefill-heavy for a robot turn — the head peaked **71 W**, against 48 W
+  in task 25's c=6 screen — so the re-issue's price is mostly prefill, on a
+  prefix that is already 88.6 % cache-hit. **That price is exactly what task 27
+  Part A has to measure**, and until it does, this paragraph is arithmetic and a
+  proposal. **It is not a result.**
+
+### Five things from this box that belong in the record
+
+**The drafter's real acceptance is 2.27, not 6.00.** Mean accepted tokens per
+step over **99 engine-side samples** on real turns: **2.27**, min 1.5, max 4.6 —
+against the **6.00** this session saw on short ambient replies and flagged as a
+number it did not believe. **The distrust was correct.** Any decode-rate
+assumption — including the brief's "about three seconds for a 200-token reply",
+which the clause-serial proposal leans on — must come from a **measured
+200-token reply**, not from a window in which speculation happened to be nearly
+free.
+
+**The `</think>` strip was committed, tested, and not running.** The one code
+change of this task (`brain/gateway_voice/tts.py`, `session.py`, six parametrised
+tests) went in during Part C — and the brain process serving Part D had started
+**before the edit**. The file was **2 m 45 s newer than the process** it was
+supposed to be inside. Caught while verifying readiness for Part E, fixed by a
+restart at **20:21:26Z**. Part D was **not** contaminated: zero think-tags in its
+log, so nothing above needs re-running. The general shape is worth more than the
+instance: **a change that is committed, tested, and not loaded is
+indistinguishable from one that works, until something checks the process rather
+than the repo.**
+
+**The rrrobot app wedged in state `stopping`.** At **20:32:52Z** the app released
+its `RobotAppLock` and then stayed in `stopping` — which is why Ryan's start-app
+returned **400 three times**: stop refuses because it is already stopping, and
+start refuses because an app is still present. Cleared by restarting the Pi's
+daemon and re-running start-app; **running again at 20:39:10Z**, and turns 3–6
+are after it. **`make robot-deploy` was deliberately not used.** Its dry run
+showed it would rebuild the wheel through RRRobot's script — which bumps the
+patch version in Ryan's read-only repo — and rewrite an `.env` it had itself
+reported as already correct. The daemon restart is a **strict subset** that fixes
+the actual fault and touches nothing else.
+
+**Prefix caching works, is heavy, and is only visible from `/metrics`.** At Part
+F the pair stood at **915,968 hits / 1,033,731 queries = 88.6 %** cumulative
+(`F-state-left.txt`). `cached_tokens` is **unobservable on this image** —
+`prompt_tokens_details` is `None` on every completion, including a seven-token
+one — so **`/metrics` deltas are the instrument**, and any future assertion about
+cache state on this image has to read them rather than the usage block.
+
+**Ryan's six turns are the only population that matters for the verdict.** The
+ten harness turns were kinder on every span (2.391 s p50 first audio, 7 underruns
+over 9 joined turns) than the six he actually spoke. **The harness was not
+wrong** — it measured the turns it was given. But it did not contain a
+64-second Akira answer, and the voice's failure mode is length-dependent, so a
+harness pass is not evidence that the robot sounds right.
+
+### The state left on gx10-1, 2026-09-10 20:53:49Z
+
+**Per the brief, the pair, the brain and the speech engines stay up until Ryan
+says otherwise.** From `bench/26/gx10-1/F-state-left.txt`:
+
+| | |
+|---|---|
+| `brain` | **active / enabled**, MainPID **909436** (restarted 20:21:26Z for the `</think>` strip) |
+| `tier-a-vllm` | **inactive / disabled** — the 27B stays down |
+| rank 1 container | `9c0c814f3216`, **Up 2 hours**, `--restart no` |
+| pair / TTS / STT | **200 / 200 / 200** |
+| `rrrobot` | **running**; **2** sockets established from `192.168.88.2` |
+| MemFree / MemAvailable | 1.88 / **19.43 GiB** · disk **231 G** free |
+| prefix cache · KV usage | **88.6 %** hit rate · **45.8 %** |
+
+**The restore line**, when the 27B is wanted back:
+
+1. `systemctl --user enable --now tier-a-vllm`;
+2. `~/.config/hexapod/brain.env` back — `BRAIN_TIER_A_URL` to
+   `http://127.0.0.1:8000`, `BRAIN_TIER_B_URL` to `http://192.168.200.2:8004`,
+   both model names back to `tier-a` / `tier-b`, `BRAIN_TIER_B_KEY`
+   **uncommented**, `BRAIN_PREFIX_BLOCK` **removed or re-pointed** (it is pinned
+   to 256 for the pair and would be wrong for the 27B's 1,568);
+3. `make speech-remote SPEECH_HOST=192.168.200.2`.
+
+A verbatim backup of the pre-task-26 file is at
+`~/.config/hexapod/brain.env.bak-task26-20260910T193025Z` (mode 600).
+
+**Task 25's standing exposure paragraph applies unchanged** — see *"It is
+unauthenticated on the LAN, and this time it is open indefinitely"* in
+`docs/results/25-deepseek-pair.md`. The pair still has no key, this box still has
+no packet filter, and Part F's instruction that it stays up until Ryan says
+otherwise means **the exposure still has no end date**. It is restated here
+rather than assumed carried, because a second task leaving it open is how it
+stops being noticed.
