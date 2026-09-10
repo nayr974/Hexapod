@@ -1,0 +1,2 @@
+CELL 3 START 2026-09-10T20:01:40.553Z   counters: hits=115968 queries=133395 kv=13.914%
+CELL 3 STOP  2026-09-10T20:04:24.224Z   counters: hits=276992 queries=303310 kv=28.507%

@@ -1,0 +1,60 @@
+== Task 26 Part D on gx10-1: does TTS hold real time beside the pair's decode? ==
+when: 2026-09-10T20:11:19Z   instrument: bench/19/partB/speak_trace.py, UNCHANGED
+
+-- THE ANSWER: NO. Not at one concurrent reply, and not at two. --
+
+  cell                          first chunk            RTF  audio in wall
+  1: pair idle                     581.0 ms         1.2587  18.72s/14.87s
+  2: one long reply               3770.1 ms         0.4280  18.72s/43.74s
+  3: two long replies             3654.3 ms         0.4469  18.72s/40.84s
+  (medians of three runs each; audio_seconds quoted beside RTF per gx10-2's point
+   that the same fixed text does not always produce the same duration)
+
+  RTF BELOW 1.0 MEANS PRODUCTION IS SLOWER THAN PLAYBACK. At 0.43 the engine
+  produces 18.7 s of audio in 44 s, so the speaker cannot be kept fed.
+
+-- AND THE PAIR IS NO BETTER THAN THE 27B AT THIS --
+  measurement                        task 19 (27B) task 26 (pair)
+  first chunk, idle                        570 ms       581 ms
+  first chunk, busy                       3953 ms      3770 ms
+  RTF, busy                                  0.44         0.43
+  The whole point of trying the pair was that it might change this. It does not.
+  The degradation is within a few per cent of the 27B's on every axis.
+
+-- AND IT SATURATES AT ONE REPLY --
+  Cell 3 (two replies) is not materially worse than cell 2 (one): 3654 vs 3770 ms
+  first chunk, RTF 0.447 vs 0.428. The second concurrent reply costs almost
+  nothing on top of the first. So the penalty is not proportional to load -- it
+  arrives in full as soon as the GPU is decoding at all.
+
+-- THE TEN HARNESS TURNS (bench/15/partD/run_turns.sh task26), 10/10 --
+  eos -> first audio   p50 2.391 s  p95 2.878  (task 09: 5.03; task 19: 2.21)
+  eos -> first TTS req p50 1.514 s  p95 1.976  (task 09: 2.07)
+  send -> first delta  p50 0.792 s  p95 0.943   <- TTFT on the pair
+  eos -> final         p50 0.393 s
+  underruns over 9 joined turns: total 7, p50 1, max 2
+  behind_ms:  p50 9,776   p95 29,746   max 29,746
+  All ten spoken by the Pi's driven socket.
+
+-- THE PREFIX-CACHE QUESTION IS SETTLED, and my earlier claim was right for the
+   wrong reason. It caches, and it hits, heavily, across real turns. --
+  window                     hits delta queries delta   hit rate
+  cell 1 (TTS only)                   0            0        n/a
+  cell 2                        +92,928      +97,149     95.7 %
+  cell 3                       +161,024     +169,915     94.8 %
+  ten turns                    +402,432     +443,487     90.7 %
+  kv_cache_usage_perc rose 4.245 % -> 57.662 % across Part D as prefixes accumulated.
+  Cell 1 moving nothing is correct, not a fault: --via tts is the play-only path
+  and never asks the LLM for anything.
+  What I withdrew earlier was the claim that a single hits_total reading proved
+  the prefix STAYS cached. It did not. These per-window deltas do.
+
+-- windows, for gx10-2 to cut their 2 s GPU trace to --
+  CELL 1 START 2026-09-10T19:56:28.519Z   counters: hits=11520 queries=24331 kv=4.245%
+  CELL 1 STOP  2026-09-10T19:57:37.659Z   counters: hits=11520 queries=24331 kv=4.245%
+  CELL 2 START 2026-09-10T19:57:49.398Z   counters: hits=11520 queries=24331 kv=4.245%
+  CELL 2 STOP  2026-09-10T20:00:41.877Z   counters: hits=104448 queries=121480 kv=12.123%
+  CELL 3 START 2026-09-10T20:01:40.553Z   counters: hits=115968 queries=133395 kv=13.914%
+  CELL 3 STOP  2026-09-10T20:04:24.224Z   counters: hits=276992 queries=303310 kv=28.507%
+  TEN TURNS START 2026-09-10T20:04:47.670Z  counters: hits=276992 queries=304107 kv=28.723%
+  TEN TURNS STOP  2026-09-10T20:10:39.754Z  counters: hits=679424 queries=747594 kv=57.662%

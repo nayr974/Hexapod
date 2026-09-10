@@ -1,0 +1,23 @@
+store-snapshot.sqlite from the task 26 ten-turn run is 26894336 B (26 MB), over the
+5 MB bench limit ruled on 2026-09-07. Moved, not deleted:
+
+  path   : ~/bench-archive/26/store-snapshot-task26-tenturns.sqlite
+  bytes  : 26894336
+  sha256 : 5512a2163da790dc8bc99c44869c378d250df2a9fd5ef274c957c1a5bd0e9174
+
+Same disposition as task 14's snapshots. The derived tables that were computed
+from it -- measure.md and the chain -- stay here in bench/.
+
+A SECOND THING THIS RUN GOT WRONG, recorded because it nearly went unnoticed:
+run_turns.sh writes to its OWN default output directory, bench/15/partD/turns/,
+not to a task-26 path. So running it overwrote 28 of task 15's committed
+artefacts in place and left three untracked SQLite files there. CLAUDE.md says
+never to rewrite files under bench/NN/ belonging to another task.
+
+Restored: `git checkout -- bench/15/partD/turns/` and the three untracked files
+deleted, so bench/15 is byte-identical to its committed state. The task 26 copy
+under tenturns-task26/ was taken BEFORE the restore and is the record.
+
+The instrument should take an --out for a future task rather than being run from
+a directory it will overwrite; not changed here, because the brief says the
+instrument is unchanged and nothing is blocked on it.
