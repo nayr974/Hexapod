@@ -52,13 +52,24 @@ under `bench/28/<box>/`.
 1. The image: digest from the registry before the pull on both boxes,
    matched after. Record the vLLM version it carries and the author's
    patch list from the repo at a recorded commit.
-2. The checkpoint per the recipe's hybrid mode, downloaded on gx10-2
-   straight to a target directory with `--local-dir`, verified per shard
-   against the Hub's hashes with the task 17 checker, served on the
-   fabric to gx10-1 (`http.server`, four whole-file curls, verified again
-   there), then the server stopped by PID and gx10-2's copy deleted
-   (gx10-2 created it; disk there is about 190 GiB before). Path on
-   gx10-1: `/var/tmp/qwen3.8-flash-next/`. Disk before and after on both.
+2. The checkpoint, downloaded on gx10-2 **into the Hugging Face cache
+   layout, not `--local-dir`** (corrected 2026-09-10 22:30Z: the recipe's
+   `serve.sh` and `prepare-hybrid.sh` resolve the model only through
+   `hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/refs/main` and
+   `snapshots/<rev>/` and mount `$HF_CACHE:/hf`; a `--local-dir` tree
+   fails "checkpoint not found", and the hybrid step's "~13 GB more
+   disk" holds only when the snapshot is symlinks into `blobs/`, since
+   its `cp -a` on a real-file tree copies all 126 GiB and would fill
+   gx10-1. Task 25's `--local-dir` was right for a checkpoint served by
+   path; this recipe's tooling is built on the cache layout. The same
+   decision reverses sign between two tasks.) Verified per blob against
+   the Hub's hashes, served on the fabric as the whole `models--`
+   directory with `index.txt` over the real files and a separate
+   symlink map; gx10-1 receives into the `HF_CACHE` it points the
+   recipe at, rebuilds the links from the map, verifies again, and then
+   runs `prepare-hybrid.sh` (about 13 GB, ten minutes). gx10-2 stops its
+   server by PID and deletes its copy (it created it). Disk before and
+   after on both.
    Read the recipe for what the hybrid mode's "PLE table served via NVMe
    mmap" needs on disk and in page cache, and record it: 48 GiB of
    memory-mapped table is 48 GiB of page cache this box will want to
