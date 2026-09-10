@@ -680,6 +680,30 @@ scheduling jitter ever fails a 100 Hz loop; then the GX10 sends goals
 only. Rule: no control loop that can hurt the robot or itself depends on
 the GX10 answering in time, and no such loop runs on the GPU.
 
+**Ryan's direction, 2026-09-10, which reorders the three layers above:**
+"I'm not interested in a programmed classical robot gait, ideally I'm
+looking for something that can manage complex environment data that
+we'll be getting from the cameras and LIDAR in an outdoor setting. It may
+not be a hexapod in the end, but it will be some form of walking or
+balancing robot." So locomotion is a learned, perception-aware policy
+from the start: joint state, IMU and a local terrain map (an elevation
+map from the depth camera and lidar at about 10 Hz, a GPU consumer that
+must stay timely) in, joint targets out at 50 to 100 Hz, trained in
+Isaac Lab with the morphology as an input to training rather than a
+constraint on it. Layer 1's classical gait is no longer a way of walking;
+what remains beneath the policy is the microcontroller's reflex layer
+(servo limits, levelling, the deadline) and the blind proprioceptive
+mode such policies are trained with for when the map is stale. The
+morphology (hexapod, quadruped, biped, balancer) is open and is decided
+by simulation and the mass budget of two GX10s, a battery and the
+station. Consequence for the compute layout: the terrain map, tracking
+and speech must live on a GPU that is not decoding a large model (tasks
+19 and 26: decode starves any co-resident consumer to under half real
+time, and no priority exists between processes), so the walking layout
+is one box for the language model and one for everything timely; the
+pair (6.3) is what the two boxes do when docked. The single-box build of
+the chosen model is therefore the next thing to measure after task 27.
+
 Modelling rules that decide sim-to-real on this robot:
 
 - Each joint is a PD position servo with a velocity ceiling (~450°/s for
