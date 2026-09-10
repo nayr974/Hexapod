@@ -1,0 +1,33 @@
+watchdog FIRED 2026-09-10T16:27:18Z
+
+reason: BOTH, in this tick, on the wall clock --
+  (a) MemFree 2080180 kB < 2097152 kB (2 GiB)
+  (b) rank1-docker.log last written 2026-09-10T16:23:14Z -> 244 s ago,
+      more than the 180 s of silence that says rank 1 has stopped
+utilization.gpu at this tick: 95 % -- RECORDED, NOT PART OF THE TRIGGER
+  (attempt 2: the head died with the GPU busy)
+
+MemFree has been below the floor since: 2026-09-10T16:27:18Z (elapsed 0 s)
+now:   2026-09-10T16:27:18Z (epoch 1789057638)
+armed by: container_present=1, log_seen_growing=1
+tick: 721   (informational only -- nothing here counts ticks)
+container: hexapod25-vllm-dspark-1   id: attempt4
+
+last 5 rows of watchdog.csv:
+  2026-09-10T16:27:14Z,1789057634,2114384,95,1789057394,240,1,1,high,-,-,0
+  2026-09-10T16:27:15Z,1789057635,2105032,95,1789057394,241,1,1,high,-,-,0
+  2026-09-10T16:27:16Z,1789057636,2124524,95,1789057394,242,1,1,high,-,-,0
+  2026-09-10T16:27:17Z,1789057637,2098340,95,1789057394,243,1,1,high,-,-,0
+  2026-09-10T16:27:18Z,1789057638,2080180,95,1789057394,244,1,1,low-armed,2026-09-10T16:27:18Z,1789057638,0
+
+actions:
+  docker logs -> /home/ryan/Repos/Hexapod/bench/25/gx10-1/rank1-docker.watchdog-20260910T162718Z.log (11508 bytes), exit 0
+  docker stop -t 20 attempt4 -> exit 1
+  docker stop -t 20 hexapod25-vllm-dspark-1 (by name, fallback) -> exit 0
+  rank1-logs.pid: pid 627988 not running
+  rank1-gpu.pid: killed pid 627989 (comm=bash), kill exit 0
+  rank1-mem.pid: killed pid 627990 (comm=bash), kill exit 0
+
+NOT DONE BY THIS SCRIPT: gx10-2 has not been told. This process has no
+cross-session channel. The orchestrator watches for this file and
+messages the gx10-2 worker to stop rank 0.

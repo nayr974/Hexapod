@@ -1,0 +1,77 @@
+== Task 25 E.3 on gx10-1: the c=6 screen, cut short by MY OWN WATCHDOG ==
+
+-- what happened --
+  16:22:52Z  concurrency 6 screen starts, 600 s planned
+  16:27:18Z  MY WATCHDOG FIRES and runs 'docker stop -t 20' on rank 1 -> exit 0
+  16:27:18.709Z  rank 1: [multiproc_executor.py:775] Parent process exited, terminating worker
+  16:27:30.159Z  container FinishedAt, ExitCode 0
+  16:27:43Z  the HEAD reports 0.0 tok/s with 6 running -- 25 s AFTER I killed its peer
+
+  THE PAIR DID NOT WEDGE. The head's stuck requests and its 96 %/21 W spin-wait
+  are it waiting on a rank that no longer exists. Not a livelock, not a fault of
+  the patched configuration, and not a property of this stack.
+
+-- why it fired: a false positive, and the design error is mine --
+  (a) MemFree 2,080,180 kB < the 2,097,152 kB floor -- under by 16,972 kB.
+      SIXTEEN MEGABYTES, a 0.8 % margin.
+  (b) rank1-docker.log last written 16:23:14Z, 244 s > the 180 s threshold.
+
+  Term (b) is a category error carried from task 24 without re-deriving it.
+  RANK 1 IS A HEADLESS WORKER: it does not log during steady-state serving.
+  The head emits the throughput lines; the worker is silent while working.
+  Its last line was a JIT warning at 16:23:13, and for the next four minutes it
+  sat at 95 % GPU doing its job and saying nothing. Task 24's 180 s was
+  calibrated on BOOT, where a worker logs continuously through shard load and
+  compile. IN SERVING, SILENCE IS HEALTH. Term (a) then only had to graze a
+  floor this configuration legitimately hovers at under load.
+
+  The detector built to catch a livelock killed a healthy engine mid-benchmark.
+
+-- the mirror-image hole, found by gx10-2 on the same day --
+  Their staleness term CANNOT fire on the resulting wedge, because shm_broadcast
+  writes a heartbeat every 60 s and staleness never accumulates past 60. So the
+  two-term form is wrong in BOTH directions: mine fires on healthy silence,
+  theirs cannot fire on a talking wedge.
+
+-- the correct signal, and where it has to live --
+  'Avg generation throughput: 0.0 tokens/s' with Running: N > 0, for 120 s wall
+  clock, independent of memory and log age. It is a statement about WORK rather
+  than about chatter or memory. But that line is emitted by the HEAD. Rank 1
+  cannot see it. So a worker box cannot diagnose this class of fault at all, and
+  the correct change to task 24's inherited design is that THE TWO BOXES NEED
+  DIFFERENT WATCHDOGS, not the same one twice.
+
+-- the valid part of the screen, kept rather than discarded --
+  16:22:52Z to the kill at 16:27:18Z = 4 min 26 s of the 10, zero failures:
+    +  30s  reqs=   6 toks=   1536 agg=   51.2 tok/s fails=0
+    +  60s  reqs=  18 toks=   4608 agg=   76.8 tok/s fails=0
+    +  90s  reqs=  30 toks=   7680 agg=   85.3 tok/s fails=0
+    + 120s  reqs=  42 toks=  10752 agg=   89.6 tok/s fails=0
+    + 150s  reqs=  53 toks=  13568 agg=   90.5 tok/s fails=0
+    + 180s  reqs=  66 toks=  16896 agg=   93.9 tok/s fails=0
+    + 210s  reqs=  77 toks=  19712 agg=   93.9 tok/s fails=0
+    + 240s  reqs=  89 toks=  22784 agg=   94.9 tok/s fails=0
+    + 270s  reqs=  99 toks=  25344 agg=   93.9 tok/s fails=0
+  Last clean sample: 89 requests, 22,784 tokens, 0 fails, still climbing.
+  => c=6 aggregate ~95 tok/s against the guide's 197. A 4.5-MINUTE PARTIAL,
+     not a ten-minute screen. Everything from +270s is contaminated by the kill
+     and is discarded.
+
+-- client's view --
+  102 requests completed with tokens, 0 failures, through 16:27:52Z.
+  Output tokens froze at 26,112. The 6 in flight at the kill never returned a
+  token and failed on the client's own 300 s timeout (fails=3 at +570s, 6 at
+  +600s). Last token ~16:27:30Z.
+
+-- RDMA across the whole Part E window (vs E5-rdma-before.txt) --
+  rocep1s0f0     port_xmit_data   delta=13886019043 B
+  rocep1s0f0     port_rcv_data    delta=13886052882 B
+  roceP2p1s0f0   port_xmit_data   delta=13060854531 B
+  roceP2p1s0f0   port_rcv_data    delta=13060883994 B
+  Near-symmetric across both planes, so NCCL_IB_MERGE_NICS is genuinely using both.
+
+-- decision for the relaunch --
+  Rank 1 runs with NO WATCHDOG, or with the memory term alone. I am not
+  re-arming a detector that has demonstrably killed a healthy engine
+  mid-measurement. A watchdog on this box cannot observe the signal that
+  matters; if one is wanted, it belongs on rank 0.

@@ -1,0 +1,29 @@
+  start 16:22:52Z  concurrency 6, 600s
+    +  30s  reqs=   6 toks=   1536 agg=   51.2 tok/s fails=0
+    +  60s  reqs=  18 toks=   4608 agg=   76.8 tok/s fails=0
+    +  90s  reqs=  30 toks=   7680 agg=   85.3 tok/s fails=0
+    + 120s  reqs=  42 toks=  10752 agg=   89.6 tok/s fails=0
+    + 150s  reqs=  53 toks=  13568 agg=   90.5 tok/s fails=0
+    + 180s  reqs=  66 toks=  16896 agg=   93.9 tok/s fails=0
+    + 210s  reqs=  77 toks=  19712 agg=   93.9 tok/s fails=0
+    + 240s  reqs=  89 toks=  22784 agg=   94.9 tok/s fails=0
+    + 270s  reqs=  99 toks=  25344 agg=   93.9 tok/s fails=0
+    + 300s  reqs= 102 toks=  26112 agg=   87.0 tok/s fails=0
+    + 330s  reqs= 102 toks=  26112 agg=   79.1 tok/s fails=0
+    + 360s  reqs= 102 toks=  26112 agg=   72.5 tok/s fails=0
+    + 390s  reqs= 102 toks=  26112 agg=   67.0 tok/s fails=0
+    + 420s  reqs= 102 toks=  26112 agg=   62.2 tok/s fails=0
+    + 450s  reqs= 102 toks=  26112 agg=   58.0 tok/s fails=0
+    + 480s  reqs= 102 toks=  26112 agg=   54.4 tok/s fails=0
+    + 510s  reqs= 102 toks=  26112 agg=   51.2 tok/s fails=0
+    + 540s  reqs= 102 toks=  26112 agg=   48.4 tok/s fails=0
+    + 570s  reqs= 102 toks=  26112 agg=   45.8 tok/s fails=3
+    + 600s  reqs= 102 toks=  26112 agg=   43.5 tok/s fails=6
+  end   16:37:25Z
+
+  elapsed        : 872.8 s
+  requests       : 102 completed, 12 failed
+  output tokens  : 26112
+  AGGREGATE      : 29.9 tok/s   (guide's reference: 197 tok/s)
+  latency        : median 15.50 s, min 12.00, max 24.61
+  draft 43870 accepted 17927 = 40.9% acceptance
