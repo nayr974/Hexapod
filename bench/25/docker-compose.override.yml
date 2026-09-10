@@ -90,6 +90,25 @@ services:
     # decides otherwise. Task 24's containers ran --restart no for this reason.
     restart: "no"
 
+    # (4) The command list must NOT begin with `bash`. Found by gx10-1 (rank 1
+    # died in 0.8 s, exit 126, whole log: "/usr/bin/bash: /usr/bin/bash: cannot
+    # execute binary file"). Verified against this image here:
+    #
+    #     Entrypoint : ["bash"]
+    #     baked Cmd  : ["-lc", "export PATH=..."]     <- 2 elements, no bash
+    #     stock compose command: [bash, -lc, ...]     <- 3 elements, WITH bash
+    #
+    # Docker execs ENTRYPOINT + CMD, so the stock shape runs `bash bash -lc ...`.
+    # The first bash takes the second -- /usr/bin/bash, an ELF binary -- as a
+    # SCRIPT FILE and refuses it; 126 is "found but not executable", exactly that.
+    # The image's own baked Cmd shows the intended shape: start at `-lc`.
+    #
+    # THIS IS A DEFECT IN THE STOCK docker-compose.dspark.yml, not one this
+    # override introduced -- our command block restated the stock one faithfully,
+    # bug included. It means the compose lane has never been run as shipped
+    # against this image. The launchers are unaffected: they call `docker run`
+    # with an explicit image and their own `-lc`, never compose's command list.
+
     # (3) --max-cudagraph-capture-size, which the stock compose never passes.
     #
     # DEFAULT-CONFIG.md: "--max-cudagraph-capture-size MUST equal
@@ -99,7 +118,6 @@ services:
     # replaces a command, it cannot append to one. Everything below is
     # byte-identical to the stock command except that one added flag.
     command:
-      - bash
       - -lc
       - >
         unset NCCL_IB_GID_INDEX;

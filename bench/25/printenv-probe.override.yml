@@ -1,0 +1,33 @@
+# bench/25/printenv-probe.override.yml
+#
+# The acceptance check the planning session asked for: read the environment
+# from a container built EXACTLY as rank 0 is built, before any engine loads.
+#
+# Why this file exists rather than `docker exec`: a container that has been
+# `create`d but not started cannot be exec'd into, and starting the real rank 0
+# runs the engine -- there is no moment in between to look. And `docker inspect`
+# on the created container is not the answer either: it shows the env Docker
+# will HAND the container, so it still lists the image's baked
+# NCCL_IB_GID_INDEX=3, which the command's own `unset` removes a moment later.
+# Inspect cannot see past the container boundary; only something running inside
+# it can.
+#
+# So: same project, same env file, same override chain, same command prelude --
+# only the exec at the end is replaced by printenv. What this prints is what
+# vLLM would have seen.
+#
+#   docker compose -p hexapod25 --env-file bench/25/env.dspark \
+#     -f docker-compose.dspark.yml \
+#     -f bench/25/docker-compose.override.yml \
+#     -f bench/25/printenv-probe.override.yml \
+#     run --rm --no-deps vllm-dspark
+services:
+  vllm-dspark:
+    command:
+      - -lc
+      - >
+        unset NCCL_IB_GID_INDEX;
+        echo "=== printenv from inside the container, after the prelude ===";
+        printenv | sort;
+        echo "=== GID index ===";
+        if [ -n "$${NCCL_IB_GID_INDEX+set}" ]; then echo "NCCL_IB_GID_INDEX PRESENT=[$${NCCL_IB_GID_INDEX}]"; else echo "NCCL_IB_GID_INDEX ABSENT"; fi
