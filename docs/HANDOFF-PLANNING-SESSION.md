@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 28 briefed (2026-09-10 22:00Z): Qwen3.8-Flash-Next on one box, MTP off
+
+Ryan's direction (DESIGN-SUMMARY 8.1): locomotion is a learned
+perceptive policy, the morphology is open, and the walking layout is
+one box for the language model and one for everything timely; so the
+single-box brain decides the layout. He compared the two single-box
+candidates (blazux's Qwen3.8-Flash-Next hybrid NVFP4; tpurtell's EXL3
+DeepSeek V4 Flash Vision) and chose to test Qwen: "let's test it on one
+box and see if performance is acceptable with MTP off." Brief
+`docs/tasks/28-qwen-single-box.md`: the pair comes down (task 27 stops
+at Part A's arithmetic with Part B's code committed if written; its trace
+waits for this layout); gx10-2 brings Tier B back beside TTS and STT
+(task 19's layout); gx10-2 downloads the checkpoint and serves it to
+gx10-1 over the fabric, then deletes its copy; gx10-1 serves the model in
+hybrid mode with MTP off, YaRN off, 128k context, GPU_MEM from the KV
+arithmetic to leave about 30 GiB free; one image request answers the
+vision question (the model is natively multimodal; the recipe never
+exercises it); MTP off against MTP=2 measured once; the brain on it with
+the prefix block set from `/metrics`; the numbers: TTFT on the real
+cached prefix (the expectation, stated first: well under a second, the
+recipe's 1.4 s being the drafter's uncached last block), task 19's trace
+(TTS on the other box, so the expectation is 576 ms and 1.27x in every
+cell), ten turns, Ryan's turns and verdict; Part F is the three-brain
+table (27B, pair, Qwen). Caveat to watch: the hybrid mode serves a
+48 GiB table by mmap, page cache CUDA competes with on this box.
+
 ## Task 27 briefed (2026-09-10 21:15Z): decode and the voice take turns
 
 Ryan's verdict on task 26 Part E: "still obvious underruns sadly ...
