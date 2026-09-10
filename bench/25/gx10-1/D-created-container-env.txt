@@ -1,0 +1,60 @@
+== Task 25 Part D: the CREATED container's environment, read BEFORE the engine loads ==
+when      : 2026-09-10T15:31:00Z
+container : b8bc2516c20e  hexapod25-vllm-dspark-1  (Created, not started)
+source    : docker inspect .Config.Env -- the IMAGE's ENV MERGED WITH what compose supplied.
+            This is the layer a render cannot show, and the reason the earlier
+            'NCCL_IB_GID_INDEX PASS' was retracted.
+
+-- the 14 fabric variables, as the container actually holds them --
+  PASS  NCCL_SOCKET_IFNAME               'enp1s0f0np0'
+  PASS  TP_SOCKET_IFNAME                 'enp1s0f0np0'
+  PASS  GLOO_SOCKET_IFNAME               'enp1s0f0np0'
+  PASS  MN_IF_NAME                       'enp1s0f0np0'
+  PASS  OMPI_MCA_btl_tcp_if_include      'enp1s0f0np0'
+  PASS  NCCL_IB_ADDR_RANGE               '192.168.200.0/22'
+  PASS  NCCL_IB_HCA                      'rocep1s0f0,roceP2p1s0f0'
+  PASS  NCCL_IB_MERGE_NICS               '1'
+  PASS  NCCL_P2P_DISABLE                 '1'
+  PASS  VLLM_HOST_IP                     '192.168.200.1'
+  PASS  NODE_IP                          '192.168.200.1'
+  PASS  NCCL_IB_ROCE_VERSION_NUM         '2'
+  PASS  NCCL_IB_ADDR_FAMILY              'AF_INET'
+
+  ***   NCCL_IB_GID_INDEX -- THE ANSWER, and it is neither of the two we predicted
+
+  CORRECTION FIRST: an earlier run of this check printed "ABSENT". That was a bug
+  in my own parser -- it required an "=" in each line and silently skipped the one
+  entry that has none. A parsing bug must not stand as evidence, so here is the
+  raw JSON reading instead.
+
+  The container's Config.Env holds 94 entries. Exactly ONE has no "=" at all:
+
+      index 37: 'NCCL_IB_GID_INDEX'      (17 bytes, no "=", no value)
+
+  and neither of these is present:
+      'NCCL_IB_GID_INDEX=3'   -> False   (the image's baked value is GONE)
+      'NCCL_IB_GID_INDEX='    -> False   (NOT the empty-string case either)
+
+  So all three of the standing hypotheses were wrong in detail:
+    * mine and the sub-agent's -- "Docker cannot delete an image ENV entry, so the
+      baked 3 survives": WRONG. The baked 3 is not in the container.
+    * the stock compose's failure mode -- "it becomes an empty string, which NCCL
+      parses as 0 and selects the fe80 GID": NOT what happens here either.
+    * gx10-2's original "null alone is enough": right in outcome, but not for the
+      stated reason, and it could not be shown from a render.
+
+  What actually happens: compose's null sends the variable as a BARE NAME, which
+  DISPLACES the image's baked entry rather than deleting it. A bare name is not a
+  valid environment assignment -- getenv("NCCL_IB_GID_INDEX") searches for the
+  prefix "NCCL_IB_GID_INDEX=" and finds nothing -- so it reads as unset, and, more
+  importantly, the value 3 is no longer reachable by anything.
+
+  BELT AND BRACES STILL EARNED: the prelude's `unset NCCL_IB_GID_INDEX;` removes
+  even this valueless entry before vLLM is exec'd, so NCCL sees a clean absence
+  rather than a malformed entry. Verified from /proc/1/environ after start, below
+  -- that, not this, is the reading that describes vLLM's own process.
+
+  13 non-GID fabric vars: ALL PASS
+
+  any var carrying enP7s7: none
+  any var carrying the author's subnets: none

@@ -1,0 +1,59 @@
+== Task 25 Part D attempt 1 on gx10-1: FAILED IN 0.8 s. Not a starvation; a malformed command. ==
+when      : 2026-09-10T15:32:40Z start, 15:32:40.812Z dead
+container : b8bc2516c20e hexapod25-vllm-dspark-1
+exit code : 126  (found but not executable)
+
+-- the entire log, one line --
+    /usr/bin/bash: /usr/bin/bash: cannot execute binary file
+
+-- the cause, from docker inspect on the container --
+    image Entrypoint : ["bash"]
+    container Path   : bash
+    container Args   : ["bash","-lc","unset NCCL_IB_GID_INDEX; ... --headless"]
+
+  Docker execs ENTRYPOINT + CMD, so the real command line is
+      bash bash -lc "<script>"
+  The first bash takes the second -- /usr/bin/bash, an ELF binary -- as a
+  SCRIPT FILE argument and refuses it. Exit 126 is precisely that.
+
+-- the fix, one line --
+  Drop `- bash` from the override's command: list, so it starts at `- -lc`.
+  This is not a guess: the IMAGE's own baked default is
+      Cmd: ["-lc","export PATH=..."]
+  with NO leading bash, because ENTRYPOINT already supplies it
+  (B4-image-cache-env.txt). Alternative: `entrypoint: []` and keep the bash.
+
+-- scope: this is the recipe's defect, not gx10-2's override --
+  docker-compose.dspark.yml's own command block also begins `- bash` / `- -lc`.
+  So the compose lane has never been run as shipped against this image's
+  entrypoint. Recorded as a FOURTH compose defect, alongside the GID index,
+  restart: unless-stopped, and the missing --max-cudagraph-capture-size.
+
+-- what this attempt did NOT cost --
+  * no weights were read: the container died before exec'ing vLLM, so the
+    155.44 GiB checkpoint never entered page cache and RYAN'S RITUAL STILL
+    HOLDS -- MemFree 113.30 GiB, Cached 1.93 GiB, vm.swappiness 0, swap 0 used.
+    The ritual does not need redoing before attempt 2.
+  * the GPU never got a process.
+  * nothing bound :8000 or :25000.
+
+-- the watchdog behaved correctly, and correctly did NOT fire --
+    watchdog STOPPED 2026-09-10T15:34:03Z
+    reason: /home/ryan/Repos/Hexapod/bench/25/gx10-1/watchdog.STOP exists
+    ticks: 95   MemFree low since: none (elapsed 0s)
+    last rank-log age: 82 s   armed: container=1 log_grew=1
+    95 ticks, MemFree never low, never fired. This failure is an instant exit,
+    not the starvation the watchdog exists to catch, so a fire would have been
+    wrong. Armed 15:32:25Z, stopped 15:34:03Z via its own STOP file.
+
+-- samplers, stopped by PID (never pkill -f) --
+    rank1-gpu.pid 530601, rank1-mem.pid 530603, rank1-logs.pid 530600, watchdog.pid 527576
+    gpu rows 82, mem rows 84, watchdog rows 96
+
+-- frozen copies (the live files are gitignored per task 24's rule) --
+    rank1-container-inspect.attempt1.json         23151 B
+    rank1-docker.attempt1.log                        88 B
+    rank1-gpu.attempt1.csv                         3116 B
+    rank1-mem.attempt1.csv                         3276 B
+    watchdog.attempt1.csv                          7041 B
+    watchdog.attempt1.STOPPED                       213 B

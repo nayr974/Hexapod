@@ -1,0 +1,37 @@
+== Task 25 Part C.3: post-ritual state on gx10-1 (rank 1) ==
+when: 2026-09-10T15:30:25Z
+Ryan ran the three lines on both boxes; this is what this box reports after.
+
+-- free -g --
+               total        used        free      shared  buff/cache   available
+Mem:             121           7         112           0           3         113
+Swap:             15           0          15
+
+-- /proc/meminfo --
+  MemTotal:         127535208 kB  = 121.63 GiB
+  MemFree:          117883756 kB  = 112.42 GiB
+  MemAvailable:     119471796 kB  = 113.94 GiB
+  Cached:             2177076 kB  = 2.08 GiB
+  SwapTotal:         16777212 kB  = 16.00 GiB
+  SwapFree:          16777212 kB  = 16.00 GiB
+
+-- swapon --show --
+NAME      TYPE SIZE USED PRIO
+/swap.img file  16G   0B   -2
+
+-- vm.swappiness --
+  vm.swappiness = 0
+
+-- GPU --
+  0 %, 11.51 W
+  pid, process_name, used_gpu_memory [MiB]
+  399108, /usr/libexec/gnome-remote-desktop-daemon, 438 MiB
+
+-- disk --
+  /dev/nvme0n1p2  916G  639G  231G  74% /
+
+-- checkpoint intact --
+  files: 81/81  bytes: 166899479893
+
+-- nothing listening on the launch ports --
+  State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess

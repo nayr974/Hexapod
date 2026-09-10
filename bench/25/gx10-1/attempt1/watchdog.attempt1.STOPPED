@@ -1,0 +1,4 @@
+watchdog STOPPED 2026-09-10T15:34:03Z
+reason: /home/ryan/Repos/Hexapod/bench/25/gx10-1/watchdog.STOP exists
+ticks: 95   MemFree low since: none (elapsed 0s)
+last rank-log age: 82 s   armed: container=1 log_grew=1

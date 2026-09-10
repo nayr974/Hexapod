@@ -1,0 +1,370 @@
+[
+    {
+        "Id": "b8bc2516c20e233b131ae17fc8c03176f67976c49beb8ca283f6fbce916ad1b0",
+        "Created": "2026-09-10T15:30:40.105501711Z",
+        "Path": "bash",
+        "Args": [
+            "bash",
+            "-lc",
+            "unset NCCL_IB_GID_INDEX; export PATH=\"/opt/env/bin:/opt/env/nvvm/bin:/opt/env/targets/sbsa-linux/nvvm/bin:${PATH:-}\"; export CUDA_HOME=\"${CUDA_HOME:-/opt/env/targets/sbsa-linux}\"; export CUDA_PATH=\"${CUDA_PATH:-${CUDA_HOME}}\"; export CUDAToolkit_ROOT=\"${CUDAToolkit_ROOT:-${CUDA_HOME}}\"; export LD_LIBRARY_PATH=\"/opt/env/lib:/opt/env/targets/sbsa-linux/lib:${LD_LIBRARY_PATH:-}\"; SPECULATIVE_CONFIG=\"{\\\"method\\\":\\\"dspark\\\",\\\"num_speculative_tokens\\\":5,\\\"draft_sample_method\\\":\\\"probabilistic\\\"}\"; CHAT_TEMPLATE_KWARGS=\"${DEFAULT_CHAT_TEMPLATE_KWARGS:-}\"; [ -n \"${CHAT_TEMPLATE_KWARGS}\" ] || CHAT_TEMPLATE_KWARGS='{\"thinking\":false}'; echo \"serving with chat-template-kwargs=${CHAT_TEMPLATE_KWARGS}\"; exec /opt/env/bin/vllm serve /models/deepseek-v4-flash-dspark-ablit --served-model-name deepseek-v4-flash-dspark --host 0.0.0.0 --port 8000 --trust-remote-code --tensor-parallel-size 2 --pipeline-parallel-size 1 --kv-cache-dtype nvfp4_ds_mla --block-size 256 --max-model-len 1048576 --max-num-seqs 12 --max-num-batched-tokens 8192 --max-cudagraph-capture-size 12 --gpu-memory-utilization 0.85 --enable-prefix-caching --async-scheduling --enable-chunked-prefill --speculative-config \"${SPECULATIVE_CONFIG}\" --tokenizer-mode deepseek_v4 --distributed-executor-backend mp --tool-call-parser deepseek_v4 --enable-auto-tool-choice --reasoning-parser deepseek_v4 --reasoning-config '{\"reasoning_parser\":\"deepseek_v4\",\"reasoning_start_str\":\"<think>\",\"reasoning_end_str\":\"</think>\"}' --default-chat-template-kwargs \"${CHAT_TEMPLATE_KWARGS}\" --generation-config vllm --enable-flashinfer-autotune --nnodes 2 --node-rank 1 --master-addr 192.168.200.2 --master-port 25000 --headless\n"
+        ],
+        "State": {
+            "Status": "exited",
+            "Running": false,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 0,
+            "ExitCode": 126,
+            "Error": "",
+            "StartedAt": "2026-09-10T15:32:40.553134595Z",
+            "FinishedAt": "2026-09-10T15:32:40.812949582Z"
+        },
+        "Image": "sha256:349dd1c5fd24c5c127df94f3fa2331600ba1001a70a820614ec88332b455a162",
+        "ResolvConfPath": "/var/lib/docker/containers/b8bc2516c20e233b131ae17fc8c03176f67976c49beb8ca283f6fbce916ad1b0/resolv.conf",
+        "HostnamePath": "/var/lib/docker/containers/b8bc2516c20e233b131ae17fc8c03176f67976c49beb8ca283f6fbce916ad1b0/hostname",
+        "HostsPath": "/var/lib/docker/containers/b8bc2516c20e233b131ae17fc8c03176f67976c49beb8ca283f6fbce916ad1b0/hosts",
+        "LogPath": "",
+        "Name": "/hexapod25-vllm-dspark-1",
+        "RestartCount": 0,
+        "Driver": "overlay2",
+        "Platform": "linux",
+        "MountLabel": "",
+        "ProcessLabel": "",
+        "AppArmorProfile": "docker-default",
+        "ExecIDs": null,
+        "HostConfig": {
+            "Binds": [
+                "/var/tmp:/models:ro",
+                "/home/ryan/.cache/huggingface:/cache/huggingface:rw",
+                "/home/ryan/.cache/vllm-dspark:/vllm-cache:rw"
+            ],
+            "ContainerIDFile": "",
+            "LogConfig": {
+                "Type": "journald",
+                "Config": {
+                    "tag": "dspark-vllm-{{.Name}}"
+                }
+            },
+            "NetworkMode": "host",
+            "PortBindings": {},
+            "RestartPolicy": {
+                "Name": "no",
+                "MaximumRetryCount": 0
+            },
+            "AutoRemove": false,
+            "VolumeDriver": "",
+            "VolumesFrom": null,
+            "ConsoleSize": [
+                0,
+                0
+            ],
+            "CapAdd": null,
+            "CapDrop": null,
+            "CgroupnsMode": "private",
+            "Dns": null,
+            "DnsOptions": null,
+            "DnsSearch": null,
+            "ExtraHosts": [],
+            "GroupAdd": null,
+            "IpcMode": "host",
+            "Cgroup": "",
+            "Links": null,
+            "OomScoreAdj": 0,
+            "PidMode": "",
+            "Privileged": false,
+            "PublishAllPorts": false,
+            "ReadonlyRootfs": false,
+            "SecurityOpt": [
+                "label=disable"
+            ],
+            "UTSMode": "",
+            "UsernsMode": "",
+            "ShmSize": 68719476736,
+            "Runtime": "runc",
+            "Isolation": "",
+            "CpuShares": 0,
+            "Memory": 0,
+            "NanoCpus": 0,
+            "CgroupParent": "",
+            "BlkioWeight": 0,
+            "BlkioWeightDevice": null,
+            "BlkioDeviceReadBps": null,
+            "BlkioDeviceWriteBps": null,
+            "BlkioDeviceReadIOps": null,
+            "BlkioDeviceWriteIOps": null,
+            "CpuPeriod": 0,
+            "CpuQuota": 0,
+            "CpuRealtimePeriod": 0,
+            "CpuRealtimeRuntime": 0,
+            "CpusetCpus": "",
+            "CpusetMems": "",
+            "Devices": [
+                {
+                    "PathOnHost": "/dev/infiniband",
+                    "PathInContainer": "/dev/infiniband",
+                    "CgroupPermissions": "rwm"
+                }
+            ],
+            "DeviceCgroupRules": null,
+            "DeviceRequests": [
+                {
+                    "Driver": "",
+                    "Count": -1,
+                    "DeviceIDs": null,
+                    "Capabilities": [
+                        [
+                            "gpu"
+                        ]
+                    ],
+                    "Options": null
+                }
+            ],
+            "MemoryReservation": 0,
+            "MemorySwap": 0,
+            "MemorySwappiness": null,
+            "OomKillDisable": null,
+            "PidsLimit": null,
+            "Ulimits": [
+                {
+                    "Name": "stack",
+                    "Hard": 67108864,
+                    "Soft": 67108864
+                },
+                {
+                    "Name": "memlock",
+                    "Hard": -1,
+                    "Soft": -1
+                }
+            ],
+            "CpuCount": 0,
+            "CpuPercent": 0,
+            "IOMaximumIOps": 0,
+            "IOMaximumBandwidth": 0,
+            "MaskedPaths": [
+                "/proc/acpi",
+                "/proc/asound",
+                "/proc/interrupts",
+                "/proc/kcore",
+                "/proc/keys",
+                "/proc/latency_stats",
+                "/proc/sched_debug",
+                "/proc/scsi",
+                "/proc/timer_list",
+                "/proc/timer_stats",
+                "/sys/devices/virtual/powercap",
+                "/sys/firmware"
+            ],
+            "ReadonlyPaths": [
+                "/proc/bus",
+                "/proc/fs",
+                "/proc/irq",
+                "/proc/sys",
+                "/proc/sysrq-trigger"
+            ]
+        },
+        "GraphDriver": {
+            "Data": {
+                "ID": "b8bc2516c20e233b131ae17fc8c03176f67976c49beb8ca283f6fbce916ad1b0",
+                "LowerDir": "/var/lib/docker/overlay2/40bdb93806620f4cf40bb2b4446d50e6ffd598df70860ac0e06fa042c78390bd-init/diff:/var/lib/docker/overlay2/c1a1468c7da017c85f9f59966dfb84f3cd3eb609953e74ecdc30afdf7fcdf9ba/diff:/var/lib/docker/overlay2/e50227dedcae33e54fca706f3ec044a62b7c913630d8343b316e11e83c4ed038/diff:/var/lib/docker/overlay2/bae9502cfa55daa8e98ee9d6bca9b6cc6e6f78d8518f14933605a24dd0b2f2e0/diff:/var/lib/docker/overlay2/1f7696f2b4c1f56160a3c898ebd665287cb94c0b927e9c1553ffb0450e5e6ccf/diff:/var/lib/docker/overlay2/6c5d6ba553dd951ad73463a625477e03e76f8128e382a28052b381eee9466b90/diff:/var/lib/docker/overlay2/74af7d4f091ef51ed66b9bc7c4e46f9b54ddb43cbb067ddc2483dd181d432b0f/diff:/var/lib/docker/overlay2/93518e3fc9617c1befe072dd2403206cf5512c3579fdb69856127db4b451c0d2/diff:/var/lib/docker/overlay2/9d77e61330a14244fb1616e5eeb67f0f63c050bc80a64ba53f6cd535893e8d6b/diff:/var/lib/docker/overlay2/ee45d45bcae2c6feec7f13f3c3c00de7e22988a01465ec73f690c596947e6b0b/diff:/var/lib/docker/overlay2/95ff9ff76e23e05ca2e1490aa497cb2fd88df70399b3bd872ae6720e26080dbc/diff:/var/lib/docker/overlay2/7e99cd633ebbe6e36cc6d552de7be4763ae9ada19d8de1ebc60aeec39497e69e/diff:/var/lib/docker/overlay2/f587e5a97fa5bd55c217cfc655c19fd4f90f4aa3354b31bda78f949bf921132e/diff:/var/lib/docker/overlay2/3cf62783daec185b9c770f19edf93b8fc2cb49f84f73bb6dbb7b2e8923e5d47f/diff:/var/lib/docker/overlay2/c5b5eae904b1ec551fd6916ebf593f7db8cdbf1d3dbc07fe18c8cb72d6ba089d/diff:/var/lib/docker/overlay2/c5e6dab5dac2b61fef03df0ec0bc6fab7099b46e8da6d8fefa88ee108e8b9bea/diff:/var/lib/docker/overlay2/7458a0e749f307629d2c9db5ade4a0cbba010dbd1d2ae5b1628fc57a775d2f78/diff:/var/lib/docker/overlay2/5b2f8ccb8000e4455dd1c3d5548d43b2d7b024ff26d2f2b382f7a4087ed4983a/diff:/var/lib/docker/overlay2/23b43f690fdf377fdd8cf9cab2f67bfaf199f105225295aba14300f181073c9f/diff:/var/lib/docker/overlay2/58bec255e6e1e80a29f6679e6d6b3e756c71a4e8cbaafceaee11692be3f8d9b1/diff:/var/lib/docker/overlay2/12e02e69b6853fad7b0145a0d498fde50f4849d9dbd66b188ebf1d8ebe9f0acd/diff:/var/lib/docker/overlay2/f0f3b9763f7872c3e3fef61ac2675ffacecf611c2ca07d943496dd6b5464596a/diff:/var/lib/docker/overlay2/6e3963b2aaa12c1eb83d64df8138ad111fb7e7bb8d9e6f12e7702414c9ce099d/diff:/var/lib/docker/overlay2/7672b1922cee887221792902be9e796ff80d76c66db4b55420e048adbd486c78/diff:/var/lib/docker/overlay2/9109b3a9eb5732a46932922dca6a1bc3ecf6a8a1e22bbb692f6313ad3a0ed4d9/diff:/var/lib/docker/overlay2/f87ca86bfa5d8d2c9fc9b1849fe3cfb042911534ba30b9af7872f1b389c9ffe3/diff:/var/lib/docker/overlay2/ffbf2c764fd521647192e54c0ffc35cf75859d52beffec8beb779eae22b3b1a0/diff:/var/lib/docker/overlay2/dc16e951ad222fec04d7408f73db8a98017319489a8fc305374bbf42e3f22bc6/diff:/var/lib/docker/overlay2/a88fddb3e18985a8664f0438f68db20f542afcb9aa2cf6b9ae7dae98846f696f/diff:/var/lib/docker/overlay2/b4ff1843abcff98b6394aa1f35aa58a17d5ba7152fd6a4794aba94417cddd770/diff:/var/lib/docker/overlay2/0d44b5f84f5466f98f6d150c3742c98007246861a8e1a7e7c85bdd80a5e8541e/diff:/var/lib/docker/overlay2/33256338236eedaef9462aa2dafb836b7c23ed7a6dc67e6ab305772980a01c01/diff:/var/lib/docker/overlay2/ccd93eaf429d080f9998da2e3d942ed7bfb20dd857dc6e46a95eaef86668f5ca/diff:/var/lib/docker/overlay2/94a9fb144f1a8d247bca018b963cf847aa3525c00cdcb73392eeece0ba09eec7/diff:/var/lib/docker/overlay2/9904c97e0fc816d94dc0cd5301968979fa19c8b481f350c15a834ff10b74955d/diff:/var/lib/docker/overlay2/0e22b8e0985f08b7f3ee7ac16343cbc60f56d8487ab59c385aac01a2d8156f5d/diff:/var/lib/docker/overlay2/a691f887831067a85762ad17360ad89fdc39422aed2b37d5cac45033d6a768f6/diff:/var/lib/docker/overlay2/7d0cd91f9f5990488e4be85bd050875531773e4efb6b266e306c8296712fca87/diff:/var/lib/docker/overlay2/1e7e066f10dfca36431b8f156c6d328e4cb311b5529824f2a6af036e7f31dc7b/diff:/var/lib/docker/overlay2/7b26782091bbd90c642960a89376a6cb3119c7d6b0c7a1eaba7954de68c44f36/diff:/var/lib/docker/overlay2/ff9a70d3d9741e45e967eb13db97dc7b325cae21d721be9d096d6e220a4a7c87/diff:/var/lib/docker/overlay2/03e6e81b02b7cb5bb99199ebc7f58897c355498dc60310bda4380402e2d8c770/diff:/var/lib/docker/overlay2/55c3ff9bcc0f601ba35af4c4daadb72bcd7ad160ac30e4a83d34e3250791cc53/diff:/var/lib/docker/overlay2/7c1b52b1f308ac49b3325f9320e1f4fabf7381f3136dfeb51c77fe22fcb4be80/diff:/var/lib/docker/overlay2/bf70d0bf337d2e473f4693ea3cbc87e186dd22fd91f0ebf66f3ffccd93b9695d/diff:/var/lib/docker/overlay2/503b7d809e872b263c762f8faf09dbfeac46095292f5b421d6a3de22edd8728b/diff:/var/lib/docker/overlay2/f8cb69393ce01420472c718e1c28d5ddef0b63e383382b2f54e1723d9cb79426/diff",
+                "MergedDir": "/var/lib/docker/overlay2/40bdb93806620f4cf40bb2b4446d50e6ffd598df70860ac0e06fa042c78390bd/merged",
+                "UpperDir": "/var/lib/docker/overlay2/40bdb93806620f4cf40bb2b4446d50e6ffd598df70860ac0e06fa042c78390bd/diff",
+                "WorkDir": "/var/lib/docker/overlay2/40bdb93806620f4cf40bb2b4446d50e6ffd598df70860ac0e06fa042c78390bd/work"
+            },
+            "Name": "overlay2"
+        },
+        "Mounts": [
+            {
+                "Type": "bind",
+                "Source": "/var/tmp",
+                "Destination": "/models",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/home/ryan/.cache/huggingface",
+                "Destination": "/cache/huggingface",
+                "Mode": "rw",
+                "RW": true,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/home/ryan/.cache/vllm-dspark",
+                "Destination": "/vllm-cache",
+                "Mode": "rw",
+                "RW": true,
+                "Propagation": "rprivate"
+            }
+        ],
+        "Config": {
+            "Hostname": "gx10-1",
+            "Domainname": "",
+            "User": "root",
+            "AttachStdin": false,
+            "AttachStdout": true,
+            "AttachStderr": true,
+            "Tty": false,
+            "OpenStdin": false,
+            "StdinOnce": false,
+            "Env": [
+                "VLLM_USE_B12X_MOE=1",
+                "VLLM_HOST_IP=192.168.200.1",
+                "TRITON_CACHE_DIR=/vllm-cache/triton-cache",
+                "NCCL_DEBUG=WARN",
+                "FLASHINFER_WORKSPACE_BASE=/vllm-cache/flashinfer",
+                "DEFAULT_CHAT_TEMPLATE_KWARGS=",
+                "VLLM_DSPARK_REFERENCE_KV_QUANT_DEQUANT=0",
+                "HEADLESS=1",
+                "VLLM_DSV4_B12X_COMPRESSED_MLA=0",
+                "VLLM_DSPARK_CONFIDENCE_THRESHOLD=0.0",
+                "TRANSFORMERS_OFFLINE=1",
+                "VLLM_USE_FLASHINFER_SAMPLER=1",
+                "NCCL_SOCKET_IFNAME=enp1s0f0np0",
+                "DG_JIT_USE_NVRTC=0",
+                "VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0",
+                "MASTER_PORT=25000",
+                "TORCH_CUDA_ARCH_LIST=12.1a",
+                "NODE_IP=192.168.200.1",
+                "MN_IF_NAME=enp1s0f0np0",
+                "NCCL_NVLS_ENABLE=0",
+                "MTP_NUM_TOKENS=5",
+                "NODE_RANK=1",
+                "NCCL_IB_ADDR_FAMILY=AF_INET",
+                "VLLM_SKIP_INIT_MEMORY_CHECK=1",
+                "DSPARK_SLOT_CLAMP=1",
+                "VLLM_DSPARK_GPU_REJECTED_CONTEXT_MASK=1",
+                "HF_HUB_OFFLINE=1",
+                "NCCL_IB_MERGE_NICS=1",
+                "VLLM_ALLOW_LONG_MAX_MODEL_LEN=1",
+                "NCCL_IB_HCA=rocep1s0f0,roceP2p1s0f0",
+                "OMPI_MCA_btl_tcp_if_include=enp1s0f0np0",
+                "NCCL_P2P_DISABLE=1",
+                "VLLM_B12X_W4A16_FORCE_TILE_CONFIG=",
+                "FLASHINFER_DISABLE_VERSION_CHECK=1",
+                "DG_JIT_NVCC_COMPILER=/opt/env/bin/nvcc",
+                "VLLM_USE_B12X_WO_PROJECTION=1",
+                "HF_HUB_DISABLE_XET=1",
+                "NCCL_IB_GID_INDEX",
+                "TORCHINDUCTOR_CACHE_DIR=/vllm-cache/torchinductor-cache",
+                "VLLM_B12X_W4A16_FORCE_BLOCKS_PER_SM=0",
+                "VLLM_DSPARK_CONFIDENCE_SCHEDULER=off",
+                "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True",
+                "VLLM_SPARSE_INDEXER_MAX_LOGITS_MB=256",
+                "TILELANG_CACHE_DIR=/vllm-cache/tilelang",
+                "NCCL_NET=IB",
+                "HF_HOME=/cache/huggingface",
+                "VLLM_DSV4_DSPARK_DEFER_TARGET_CAPTURE_EXACT=0",
+                "DG_JIT_CACHE_DIR=/vllm-cache/deepgemm-cache",
+                "VLLM_DSPARK_REPLICATE_MARKOV_W1=1",
+                "NCCL_CROSS_NIC=1",
+                "FLASHINFER_CUDA_ARCH_LIST=12.1a",
+                "MASTER_ADDR=192.168.200.2",
+                "VLLM_DSPARK_FUSED_MARKOV_ARGMAX=0",
+                "GLOO_SOCKET_IFNAME=enp1s0f0np0",
+                "NCCL_CUMEM_ENABLE=0",
+                "VLLM_CACHE_ROOT=/vllm-cache",
+                "VLLM_ENGINE_READY_TIMEOUT_S=3600",
+                "NCCL_IB_DISABLE=0",
+                "VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=1800",
+                "VLLM_DSV4_DSPARK_DEFER_TARGET_CAPTURE=0",
+                "VLLM_DSPARK_LOCAL_ARGMAX=1",
+                "VLLM_B12X_W4A16_FORCE_BLOCKS_MAX_M=16",
+                "NCCL_IGNORE_CPU_AFFINITY=1",
+                "B12X_W4A16_TC_DECODE=0",
+                "TILELANG_CLEANUP_TEMP_FILES=1",
+                "NCCL_IB_ADDR_RANGE=192.168.200.0/22",
+                "VLLM_TRITON_MLA_SPARSE=1",
+                "NCCL_IB_ROCE_VERSION_NUM=2",
+                "VLLM_DSPARK_HARDWARE_SCHEDULER_EARLY_STOP=1",
+                "TORCH_EXTENSIONS_DIR=/vllm-cache/torch_extensions",
+                "TP_SOCKET_IFNAME=enp1s0f0np0",
+                "HOME=/tmp",
+                "OMP_NUM_THREADS=4",
+                "VLLM_ENFORCE_STRICT_TOOL_CALLING=0",
+                "VLLM_NCCL_SO_PATH=/opt/env/lib/python3.12/site-packages/nvidia/nccl/lib/libnccl.so.2",
+                "TRITON_CACHE_AUTOTUNING=1",
+                "UCX_NET_DEVICES=rocep1s0f0:1,roceP2p1s0f0:1",
+                "PATH=/opt/env/bin:/opt/env/nvvm/bin:/opt/env/targets/sbsa-linux/nvvm/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "MAMBA_USER=mambauser",
+                "MAMBA_USER_ID=57439",
+                "MAMBA_USER_GID=57439",
+                "LANG=C.UTF-8",
+                "LC_ALL=C.UTF-8",
+                "ENV_NAME=base",
+                "MAMBA_ROOT_PREFIX=/opt/conda",
+                "MAMBA_EXE=/bin/micromamba",
+                "CONDA_OVERRIDE_CUDA=",
+                "PYTHONNOUSERSITE=1",
+                "CUDA_HOME=/opt/env/targets/sbsa-linux",
+                "CUDA_PATH=/opt/env/targets/sbsa-linux",
+                "CUDAToolkit_ROOT=/opt/env/targets/sbsa-linux",
+                "LD_LIBRARY_PATH=/opt/env/lib:/opt/env/targets/sbsa-linux/lib",
+                "CUDAHOSTCXX=/opt/env/bin/aarch64-conda-linux-gnu-g++",
+                "NVCC_PREPEND_FLAGS=-ccbin /opt/env/bin/aarch64-conda-linux-gnu-g++ -I/opt/env/targets/sbsa-linux/include/cccl -I/opt/env/targets/sbsa-linux/include"
+            ],
+            "Cmd": [
+                "bash",
+                "-lc",
+                "unset NCCL_IB_GID_INDEX; export PATH=\"/opt/env/bin:/opt/env/nvvm/bin:/opt/env/targets/sbsa-linux/nvvm/bin:${PATH:-}\"; export CUDA_HOME=\"${CUDA_HOME:-/opt/env/targets/sbsa-linux}\"; export CUDA_PATH=\"${CUDA_PATH:-${CUDA_HOME}}\"; export CUDAToolkit_ROOT=\"${CUDAToolkit_ROOT:-${CUDA_HOME}}\"; export LD_LIBRARY_PATH=\"/opt/env/lib:/opt/env/targets/sbsa-linux/lib:${LD_LIBRARY_PATH:-}\"; SPECULATIVE_CONFIG=\"{\\\"method\\\":\\\"dspark\\\",\\\"num_speculative_tokens\\\":5,\\\"draft_sample_method\\\":\\\"probabilistic\\\"}\"; CHAT_TEMPLATE_KWARGS=\"${DEFAULT_CHAT_TEMPLATE_KWARGS:-}\"; [ -n \"${CHAT_TEMPLATE_KWARGS}\" ] || CHAT_TEMPLATE_KWARGS='{\"thinking\":false}'; echo \"serving with chat-template-kwargs=${CHAT_TEMPLATE_KWARGS}\"; exec /opt/env/bin/vllm serve /models/deepseek-v4-flash-dspark-ablit --served-model-name deepseek-v4-flash-dspark --host 0.0.0.0 --port 8000 --trust-remote-code --tensor-parallel-size 2 --pipeline-parallel-size 1 --kv-cache-dtype nvfp4_ds_mla --block-size 256 --max-model-len 1048576 --max-num-seqs 12 --max-num-batched-tokens 8192 --max-cudagraph-capture-size 12 --gpu-memory-utilization 0.85 --enable-prefix-caching --async-scheduling --enable-chunked-prefill --speculative-config \"${SPECULATIVE_CONFIG}\" --tokenizer-mode deepseek_v4 --distributed-executor-backend mp --tool-call-parser deepseek_v4 --enable-auto-tool-choice --reasoning-parser deepseek_v4 --reasoning-config '{\"reasoning_parser\":\"deepseek_v4\",\"reasoning_start_str\":\"<think>\",\"reasoning_end_str\":\"</think>\"}' --default-chat-template-kwargs \"${CHAT_TEMPLATE_KWARGS}\" --generation-config vllm --enable-flashinfer-autotune --nnodes 2 --node-rank 1 --master-addr 192.168.200.2 --master-port 25000 --headless\n"
+            ],
+            "Image": "ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b",
+            "Volumes": null,
+            "WorkingDir": "/tmp",
+            "Entrypoint": [
+                "bash"
+            ],
+            "Labels": {
+                "com.docker.compose.config-hash": "d6f885c4b3386e5d8b140760ea605cdcaadda74d1b772b53d8669d1c4e947186",
+                "com.docker.compose.container-number": "1",
+                "com.docker.compose.depends_on": "",
+                "com.docker.compose.image": "sha256:349dd1c5fd24c5c127df94f3fa2331600ba1001a70a820614ec88332b455a162",
+                "com.docker.compose.oneoff": "False",
+                "com.docker.compose.project": "hexapod25",
+                "com.docker.compose.project.config_files": "/home/ryan/Repos/DeepSeek-v4-Flash-Vision-Exp-DSpark-1M-NVFP4-KV-2x-DGX-Spark/docker-compose.dspark.yml,/home/ryan/Repos/Hexapod/bench/25/docker-compose.override.yml",
+                "com.docker.compose.project.environment_file": "/home/ryan/Repos/Hexapod/bench/25/gx10-1/env.dspark.rank1",
+                "com.docker.compose.project.working_dir": "/home/ryan/Repos/DeepSeek-v4-Flash-Vision-Exp-DSpark-1M-NVFP4-KV-2x-DGX-Spark",
+                "com.docker.compose.service": "vllm-dspark",
+                "com.docker.compose.version": "5.0.2",
+                "distro_id": "debian",
+                "org.bjk110.dspark.reference-kv-quant-dequant": "runtime-flag",
+                "org.bjk110.dspark.runtime": "clean-overlay",
+                "org.opencontainers.image.created": "2025-10-27T05:01:17.194Z",
+                "org.opencontainers.image.description": "Rapid builds of small Conda-based containers using micromamba.",
+                "org.opencontainers.image.licenses": "Apache-2.0",
+                "org.opencontainers.image.revision": "9a50bbf293174433084ad4527797f2f7c85dff4c",
+                "org.opencontainers.image.source": "https://github.com/mamba-org/micromamba-docker",
+                "org.opencontainers.image.title": "micromamba-docker",
+                "org.opencontainers.image.url": "https://github.com/mamba-org/micromamba-docker",
+                "org.opencontainers.image.version": "latest"
+            }
+        },
+        "NetworkSettings": {
+            "SandboxID": "",
+            "SandboxKey": "",
+            "Ports": {},
+            "Networks": {
+                "host": {
+                    "IPAMConfig": null,
+                    "Links": null,
+                    "Aliases": null,
+                    "DriverOpts": null,
+                    "GwPriority": 0,
+                    "NetworkID": "65db81bb4f6075c55a9734d3cf7e2672117f01eafea2060fd21d265e454ffd95",
+                    "EndpointID": "",
+                    "Gateway": "",
+                    "IPAddress": "",
+                    "MacAddress": "",
+                    "IPPrefixLen": 0,
+                    "IPv6Gateway": "",
+                    "GlobalIPv6Address": "",
+                    "GlobalIPv6PrefixLen": 0,
+                    "DNSNames": null
+                }
+            }
+        }
+    }
+]
