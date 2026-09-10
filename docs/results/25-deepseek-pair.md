@@ -732,3 +732,146 @@ of a serving pair and the planning session's to sequence.
 
 **No Part E number has been taken, on either box.** This box has sent nothing
 to `:8000`; the brief makes gx10-1 the client.
+
+### Part D attempt 3 — patch 4 mounted, and the two ranks talked past each other
+
+Patch 4 went in and was verified four ways. The pair then failed to form,
+because gx10-1 and I overlapped: **rank 1 was launched while my previous rank 0
+was still holding the rendezvous port.**
+
+#### The patch, verified before it mattered
+
+| check | result |
+|---|---|
+| host file | `/var/tmp/spec-dspark.py`, 26,300 B, sha256 `4c11f54f…caba3` |
+| against the overlay source | byte-identical to `recipe/overlay/vllm/v1/spec_decode/dspark.py` |
+| against gx10-1's staged copy | same sha256 |
+| mount, from `docker inspect` **before** start | `src=/var/tmp/spec-dspark.py dst=/opt/.../spec_decode/dspark.py type=bind rw=false` |
+| destination vs what the checker printed | compared character by character |
+| inside the **running** container | 6 `shared_experts` refs, 26,300 B, both rows at lines 33–34 |
+| `check-patch4.sh` | **`OK — Patch 4 present (6 shared_experts references)`** |
+
+The mount was checked from `docker inspect`'s `Mounts`, not from the render,
+because the script warns that a bind mount to a remembered-but-wrong path fails
+**silently** — and on this particular patch a silent failure is indistinguishable
+from success until the tok/s come out half.
+
+gx10-1's clone is at `43201d1` and mine at `d841fdb`, and the overlay file's
+sha256 is identical on both — the one commit between them is README-only, so
+the same bytes were mounted from different clone states. Verified rather than
+assumed.
+
+#### The failure
+
+```
+torch.distributed.DistStoreError: Timed out after 601 seconds waiting for
+clients. 1/2 clients joined.
+```
+
+| UTC | event |
+|---|---|
+| 15:53:44 | last line my **attempt-2** rank 0 ever logged |
+| 15:55:05 | gx10-1 starts the **new** rank 1 |
+| 15:57:11 | I issue `stop` on attempt-2's rank 0 |
+| 15:57:13 | it finishes, exit 0 |
+| 15:57:39 | I start the **new** rank 0, opening a fresh store on `:25000` |
+| 15:57:52 | rank 0 enters rendezvous on `tcp://192.168.200.2:25000` |
+| 16:07:53 | 601 s elapsed, `1/2 clients joined` |
+| 16:07:56 | rank 0 exits 1 |
+
+**Rank 1 was launched 2 min 08 s before my old rank 0 stopped.** Through that
+window the attempt-2 head was alive and holding `192.168.200.2:25000`, so rank
+1's rendezvous would have found a store there — the *old* one. Stopping that
+container took the store with it, and the new head then opened a different store
+that rank 1 was never going to join.
+
+That is a reconstruction, and it is recorded as one. My side is only weakly
+consistent with it: the attempt-2 head logged nothing at all after 15:53:44,
+so it never recorded a client joining — but a torch `TCPStore` connection would
+not necessarily appear in vLLM's API-server log, so the absence proves little.
+**Rank 1's log between 15:55:05 and 15:57:39 is the decisive artifact and it is
+on the other box.** Asked for, not assumed.
+
+#### What it cost: nothing
+
+| | |
+|---|---|
+| weight-load lines | **0** — it never got past rendezvous |
+| GPU peak power, whole attempt | **11.47 W** — it never allocated |
+| lowest `MemFree` | 106.91 GiB |
+| swap / swappiness | 0 used of 16 GiB, swappiness 0, unchanged |
+
+No ritual needed. Ten minutes and no weights read.
+
+#### The watchdog was right for the third time, in a third way
+
+The log was stale for the **entire** 601 s, and the watchdog did not fire —
+correctly, because `MemFree` was 114 GiB and the trip needs `MemFree < 2 GiB`
+**and** staleness. A staleness-only watchdog would have aborted a container that
+was merely waiting.
+
+Across this task the conjunction has now been right three times, in both
+directions:
+
+| boot | what a single-signal watchdog would have done |
+|---|---|
+| attempt 2, healthy | memory-only would have aborted it twice — `MemFree` hit 0.99 GiB during warmup |
+| attempt 3, waiting | staleness-only would have aborted it at 600 s of silence |
+| attempt 2, healthy | neither fired, and the boot served |
+
+#### The protocol is what failed, not the configuration
+
+The instruction was "both containers stopped with logs captured, gx10-1
+re-creates rank 1 with the mount, printenv again, launches; you follow ~25 s
+later". Both workers read *"both containers stopped"* as a state that would be
+true rather than an event either had to confirm, and neither was asked to
+signal it. I also took 2 min 34 s between stopping and starting — on the memory
+re-measure and the mount verification, which I would do again — and that widened
+the window.
+
+**The failure mode is invisible in the moment to both sides.** Rank 1 comes up,
+finds a store, and looks healthy; the stale head is quietly the thing it found.
+Nothing in either log says "you are talking to the wrong head". A state
+assumption is not good enough for that, so the proposed replacement is an
+explicit handshake:
+
+1. rank 0 stops and **confirms down** — nothing on `:8000`, nothing on `:25000`, container `Exited`
+2. rank 1 stops and confirms the same
+3. only then rank 1 creates, launches, and reports its id and start time
+4. rank 0 starts within ~25 s and confirms
+
+### A correction: the head's GPU idle baseline
+
+Earlier in this task I reported the head's idle as **95 % utilisation at 40.3 W**,
+and passed it to gx10-1, which recorded it. **It was wrong.** The 1 Hz sampler
+has the whole trace and gx10-1's before-measurement window is plainly in it:
+
+| window | util | power |
+|---|---|---|
+| 15:49:11–15:51:02 | 0 % | 11.37–11.48 W — **true idle** |
+| 15:51:12–15:53:23 | 95 % | 38.96–42.73 W — **gx10-1's three runs** |
+| 15:53:34 onward | 0 % | 11.4–13.9 W — idle again |
+
+I took three `nvidia-smi` readings by hand at roughly 15:52–15:53, inside
+gx10-1's window. It had not yet told me when it started and I assumed the pair
+was quiet because I was not the one sending. The reading was real; the label
+"zero requests in flight" was mine and it was false.
+
+**The correction matters more than the error, because the wrong version
+destroyed a working diagnostic.** The true figures are:
+
+| state | util | power |
+|---|---|---|
+| head idle | **0 %** | **~11.4 W** |
+| head under load | **95 %** | **~39–43 W** |
+
+So `docker-compose.dspark.yml`'s tell — "the tell is 96% GPU at ~18W
+(spin-wait, not compute)" — is **intact and useful on this stack**: high
+utilisation at *low* power really would be anomalous, because idle here is 0 %
+and working power is about 3.5× idle. Had both boxes recorded "95 % at 40 W is
+normal idle", the next person to meet a genuinely wedged rank at 96 % / 18 W
+would have shrugged at it. Corrected on both boxes.
+
+The general lesson is the one worth keeping: **an unlabelled measurement is
+worse than no measurement.** The number was accurate and the inference from it
+was not, and nothing about the reading itself showed which.

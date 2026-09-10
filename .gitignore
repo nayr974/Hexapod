@@ -73,3 +73,6 @@ hf.env*
 bench/25/gx10-2/attempt1/rank0-docker.log
 bench/25/gx10-2/attempt1/boot-samples.tsv
 bench/25/gx10-2/attempt1/watchdog.log
+bench/25/gx10-2/attempt3/rank0-docker.log
+bench/25/gx10-2/attempt3/boot-samples.tsv
+bench/25/gx10-2/attempt3/watchdog.log
