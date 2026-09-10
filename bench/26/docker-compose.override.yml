@@ -1,0 +1,205 @@
+# bench/26/docker-compose.override.yml
+#
+# Task 26 Part A.1: a COPY of bench/25/docker-compose.override.yml with exactly
+# two changes, so the speech engines have headroom beside the head:
+#
+#     --gpu-memory-utilization  0.85     -> 0.72
+#     --max-model-len           1048576  -> 131072
+#
+# Both are written as LITERALS here rather than left to ${GPU_MEMORY_UTILIZATION}
+# and ${MAX_MODEL_LEN}, because bench/25/env.dspark still carries 0.85 and
+# 1048576 and the brief says task 25's files stay untouched. So this file is
+# authoritative for these two flags and the env file's values are deliberately
+# ignored. THE RENDER IS THE CHECK -- confirm 0.72 and 131072 in the rendered
+# command and in printenv before launching, never by reading env.dspark.
+#
+# Everything else is byte-identical to the task 25 override that served attempt 5,
+# including the patch 4 mount, the unset of NCCL_IB_GID_INDEX, restart: no, the
+# seven baked-environment overrides, and --max-cudagraph-capture-size.
+#
+# bench/25/docker-compose.override.yml
+#
+# Three corrections to the recipe's docker-compose.dspark.yml at d841fdb, for
+# this fabric and this checkpoint. Use with:
+#   docker compose --env-file bench/25/env.dspark \
+#     -f docker-compose.dspark.yml \
+#     -f <this file> up -d
+#
+# Each is a defect or a mismatch found by RENDERING the compose file with our
+# env and reading the result (bench/25/rendered-rank0.yaml), not by guessing.
+services:
+  vllm-dspark:
+
+    # (1) NCCL_IB_GID_INDEX takes BOTH a null here AND an unset in the command.
+    # Neither alone is enough, and the render cannot show you that.
+    #
+    # Three states, all measured against THIS image, not reasoned about:
+    #   stock compose "${NCCL_IB_GID_INDEX:-}", var unset in shell
+    #                                   -> NCCL_IB_GID_INDEX="" in the container.
+    #      .env.dspark.example: an empty string "parses as 0, which selects the
+    #      fe80 link-local GID and is worse than the pin".
+    #   this null alone               -> compose does not pass the variable, so
+    #      the IMAGE's baked NCCL_IB_GID_INDEX=3 survives. Docker merges
+    #      container env ON TOP OF image env and has no way to delete an image
+    #      ENV entry, so "do not pass" is not "absent". Verified:
+    #      docker run --rm --entrypoint bash <image> -lc 'echo $NCCL_IB_GID_INDEX'
+    #      prints 3.
+    #   null + `unset` in the prelude -> absent. This is the only correct state.
+    #
+    # Caught by gx10-1 (038a093). An earlier check here concluded null alone was
+    # sufficient; that test used an alpine service, which bakes nothing, so it
+    # proved compose does not inject an empty string and nothing about the baked
+    # value. Corrected.
+    #
+    # The asymmetry is why this had to be found before launch and not after:
+    # baked 3 is the RIGHT index on gx10-2, so this head boots clean, while
+    # gx10-1 needs 5 and its TP handshake hangs silently on one HCA -- invisible
+    # from the head. That is the task 19/24 failure mode exactly.
+    #
+    # The null still earns its place: it stops compose injecting the empty
+    # string, so the unset is removing the baked value rather than an override.
+    # Any future variable we intend ABSENT rather than overridden needs the same
+    # pair. Every variable in the block below is intended OVERRIDDEN, with a
+    # value, so none of them needs an unset.
+    environment:
+      NCCL_IB_GID_INDEX: null
+
+    # (1b) Seven variables the image BAKES that the stock compose never passes,
+    # so the author's values survive into our container. Found by gx10-1 in its
+    # Part B (bench/25/gx10-1/B4-image-env-findings.md) and confirmed here by
+    # reading this image's own Config.Env. Compose only delivers the names its
+    # environment block lists -- there is no env_file -- so a value set in
+    # env.dspark that is not listed there NEVER REACHES THE CONTAINER.
+    #
+    # The launch-breaker is NCCL_IB_ADDR_RANGE. env.dspark sets 192.168.200.0/22
+    # and the image bakes 192.168.192.0/24; without this block the baked value
+    # wins, and NEITHER of our fabric addresses (192.168.200.2/30 plane A,
+    # 192.168.201.2/30 plane B) is inside it.
+    #
+    # MN_IF_NAME and OMPI_MCA_btl_tcp_if_include bake to enP7s7, the author's
+    # fabric name. On gx10-2 enP7s7 EXISTS and is UP -- it is the LAN,
+    # 10.0.0.45/24 at MTU 1500, the address Part F points Open WebUI at. A live
+    # wrong interface is worse than a dead one: it would quietly carry traffic
+    # over the 1500-MTU LAN instead of the 9000-MTU RoCE fabric rather than
+    # failing loudly.
+    #
+    # NODE_IP bakes to 192.168.50.58, an address on neither box.
+    #
+    # NCCL_IB_ROCE_VERSION_NUM and NCCL_IB_ADDR_FAMILY happen to bake to the
+    # values we want. Listed anyway: a value we depend on should be chosen, not
+    # inherited by luck.
+    #
+    # NCCL_P2P_DISABLE=1 is baked and appears in neither .env.dspark.example nor
+    # the compose file. Kept at the baked value -- one GPU per node makes it
+    # moot -- but pinned explicitly so it is a decision and not an accident.
+      MN_IF_NAME: "${NCCL_SOCKET_IFNAME}"
+      OMPI_MCA_btl_tcp_if_include: "${NCCL_SOCKET_IFNAME}"
+      NCCL_IB_ADDR_RANGE: "${NCCL_IB_ADDR_RANGE}"
+      NCCL_IB_ROCE_VERSION_NUM: "${NCCL_IB_ROCE_VERSION_NUM:-2}"
+      NCCL_IB_ADDR_FAMILY: "${NCCL_IB_ADDR_FAMILY:-AF_INET}"
+      NODE_IP: "${VLLM_HOST_IP}"
+      NCCL_P2P_DISABLE: "${NCCL_P2P_DISABLE:-1}"
+
+    # (2) restart: no, not unless-stopped.
+    #
+    # The stock compose sets restart: unless-stopped. This box has had four
+    # abrupt stops (results 25), and results 24 records that robot units
+    # auto-starting after a reboot is exactly what surprised us at 05:44Z on
+    # 2026-09-08. A bench pair must stay down after a reboot until someone
+    # decides otherwise. Task 24's containers ran --restart no for this reason.
+    restart: "no"
+
+    # (5) Patch 4 mount, added after check-patch4.sh FAILED on the booted rank 0.
+    #
+    # The guide says the DSpark patches are baked into the image from
+    # recipe/overlay/, so Part B settled on "check, do not mount". The check ran
+    # on the live container and the baked copy is NOT patched:
+    #
+    #   grep -c shared_experts <container>/vllm/v1/spec_decode/dspark.py  -> 0
+    #   _STACKED_PARAM_NAME_MAPPING has 2 rows, not 4
+    #
+    # diff against recipe/overlay/vllm/v1/spec_decode/dspark.py is 18 lines and
+    # nothing else: a comment block plus the two rows
+    #   ("shared_experts.gate_up_proj", ".shared_experts.w1", 0)
+    #   ("shared_experts.gate_up_proj", ".shared_experts.w3", 1)
+    # Without them the draft's always-on shared expert loads uninitialised and,
+    # in the overlay's own words, gives "correct output, unchanged steps/s,
+    # collapsed acceptance" -- which is why a smoke test cannot catch it.
+    #
+    # Mounted read-only to the path check-patch4.sh printed, not a remembered
+    # one: the script warns a bind mount to the wrong path fails SILENTLY.
+    volumes:
+      - /var/tmp/spec-dspark.py:/opt/env/lib/python3.12/site-packages/vllm/v1/spec_decode/dspark.py:ro
+
+    # (4) The command list must NOT begin with `bash`. Found by gx10-1 (rank 1
+    # died in 0.8 s, exit 126, whole log: "/usr/bin/bash: /usr/bin/bash: cannot
+    # execute binary file"). Verified against this image here:
+    #
+    #     Entrypoint : ["bash"]
+    #     baked Cmd  : ["-lc", "export PATH=..."]     <- 2 elements, no bash
+    #     stock compose command: [bash, -lc, ...]     <- 3 elements, WITH bash
+    #
+    # Docker execs ENTRYPOINT + CMD, so the stock shape runs `bash bash -lc ...`.
+    # The first bash takes the second -- /usr/bin/bash, an ELF binary -- as a
+    # SCRIPT FILE and refuses it; 126 is "found but not executable", exactly that.
+    # The image's own baked Cmd shows the intended shape: start at `-lc`.
+    #
+    # THIS IS A DEFECT IN THE STOCK docker-compose.dspark.yml, not one this
+    # override introduced -- our command block restated the stock one faithfully,
+    # bug included. It means the compose lane has never been run as shipped
+    # against this image. The launchers are unaffected: they call `docker run`
+    # with an explicit image and their own `-lc`, never compose's command list.
+
+    # (3) --max-cudagraph-capture-size, which the stock compose never passes.
+    #
+    # DEFAULT-CONFIG.md: "--max-cudagraph-capture-size MUST equal
+    # --max-num-seqs". Both launchers pass it; the compose path does not, and
+    # rendering confirmed it is absent. With MAX_NUM_SEQS=12 it must be 12.
+    # The command has to be restated in full to add one flag -- compose
+    # replaces a command, it cannot append to one. Everything below is
+    # byte-identical to the stock command except that one added flag.
+    command:
+      - -lc
+      - >
+        unset NCCL_IB_GID_INDEX;
+        export PATH="/opt/env/bin:/opt/env/nvvm/bin:/opt/env/targets/sbsa-linux/nvvm/bin:$${PATH:-}";
+        export CUDA_HOME="$${CUDA_HOME:-/opt/env/targets/sbsa-linux}";
+        export CUDA_PATH="$${CUDA_PATH:-$${CUDA_HOME}}";
+        export CUDAToolkit_ROOT="$${CUDAToolkit_ROOT:-$${CUDA_HOME}}";
+        export LD_LIBRARY_PATH="/opt/env/lib:/opt/env/targets/sbsa-linux/lib:$${LD_LIBRARY_PATH:-}";
+        SPECULATIVE_CONFIG="{\"method\":\"dspark\",\"num_speculative_tokens\":${MTP_NUM_TOKENS:-5},\"draft_sample_method\":\"probabilistic\"}";
+        CHAT_TEMPLATE_KWARGS="$${DEFAULT_CHAT_TEMPLATE_KWARGS:-}";
+        [ -n "$${CHAT_TEMPLATE_KWARGS}" ] || CHAT_TEMPLATE_KWARGS='{"thinking":false}';
+        echo "serving with chat-template-kwargs=$${CHAT_TEMPLATE_KWARGS}";
+        exec /opt/env/bin/vllm serve ${DSPARK_MODEL:-deepseek-ai/DeepSeek-V4-Flash-DSpark}
+        --served-model-name ${SERVED_MODEL_NAME:-deepseek-v4-flash-dspark}
+        --host ${VLLM_HOST:-127.0.0.1}
+        --port ${VLLM_PORT:-8888}
+        --trust-remote-code
+        --tensor-parallel-size 2
+        --pipeline-parallel-size 1
+        --kv-cache-dtype ${KV_CACHE_DTYPE:-nvfp4_ds_mla}
+        --block-size 256
+        --max-model-len 131072
+        --max-num-seqs ${MAX_NUM_SEQS:-6}
+        --max-num-batched-tokens ${MAX_NUM_BATCHED_TOKENS:-8192}
+        --max-cudagraph-capture-size ${MAX_NUM_SEQS:-6}
+        --gpu-memory-utilization 0.72
+        --enable-prefix-caching
+        --async-scheduling
+        --enable-chunked-prefill
+        --speculative-config "$${SPECULATIVE_CONFIG}"
+        --tokenizer-mode deepseek_v4
+        --distributed-executor-backend mp
+        --tool-call-parser deepseek_v4
+        --enable-auto-tool-choice
+        --reasoning-parser deepseek_v4
+        --reasoning-config '{"reasoning_parser":"deepseek_v4","reasoning_start_str":"<think>","reasoning_end_str":"</think>"}'
+        --default-chat-template-kwargs "$${CHAT_TEMPLATE_KWARGS}"
+        --generation-config vllm
+        --enable-flashinfer-autotune
+        --nnodes 2
+        --node-rank ${NODE_RANK}
+        --master-addr ${MASTER_ADDR}
+        --master-port ${MASTER_PORT:-25000}
+        ${HEADLESS:+--headless}
