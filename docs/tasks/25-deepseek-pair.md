@@ -107,8 +107,15 @@ units still disabled.
    155 GB total at FP8. If the head starves at load or in warm-up
    (task 24's shape), the one change for attempt 2 is
    `gpu_memory_utilization 0.80`, and the second failure stops it.
-3. Ryan's three lines on both boxes, then both workers record `free -g`,
-   `swapon --show` and `vm.swappiness` before launch.
+3. Ryan's three lines on both boxes **after both transfers are finished
+   and gx10-2's file server is stopped, never before**: a box that has
+   just written 155 GiB has about 3 GiB free with the rest in page cache
+   (gx10-2 measured 3.09 GiB after its download; the verifier's fadvise
+   pass recovered 111 GiB), which is task 24 attempts 1 and 2's starvation
+   shape exactly. Then both workers record `free -g`, `swapon --show` and
+   `vm.swappiness` before launch. Note for the fabric copy: `http.server`
+   does not honour Range, so the four curls fetch four whole files at a
+   time, never ranges, and a broken transfer restarts that file from zero.
 4. Watchdogs armed on both boxes before their rank, staleness form.
 
 ## Part D: launch
