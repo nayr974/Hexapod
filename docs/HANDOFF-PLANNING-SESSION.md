@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 27 briefed (2026-09-10 21:15Z): decode and the voice take turns
+
+Ryan's verdict on task 26 Part E: "still obvious underruns sadly ...
+The model itself is *excellent*", then "let's try pausing it, we still
+want to prioritize TTFA." Brief `docs/tasks/27-clause-serial-speech.md`
+for gx10-1: Part A measures the re-issue cost on the pair, the decode
+rate and the voice's render time per clause length, and puts both
+designs' timelines on paper; Part B builds the two-phase schedule (first
+clause under the existing hold for first audio, then the rest of the
+reply decoded in one go while that clause plays, then rendered with the
+GPU idle; one re-issue; the first clause's length is the knob); Part C,
+per-clause alternation, only if B leaves a gap; Part D is task 19's trace
+plus ten turns; Part E is Ryan's verdict, which is the acceptance. The
+road not taken is recorded: the single-box build of this model on one
+box with speech on the other (task 19's layout) at the cost of decode
+speed and unknown quality. Part F of task 26 closes with Ryan's verdict.
+The Pi app wedged in "stopping" at 20:32Z (a 400 on both stop and
+start); a daemon restart cleared it; Phase 5 material.
+
 ## Task 26 Part D answered (2026-09-10 21:00Z): TTS does not hold real time beside the pair either
 
 gx10-1's trace (86ec5e0), medians of three: pair idle, TTS first chunk
