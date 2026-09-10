@@ -1,0 +1,7 @@
+# Part B.1 — before
+2026-09-10T19:21:57Z
+MemFree:       2.39 GiB
+MemAvailable:  20.53 GiB
+Cached:        20.29 GiB
+395003, /usr/libexec/gnome-remote-desktop-daemon, 439 MiB
+753640, VLLM::Worker_TP0, 89564 MiB

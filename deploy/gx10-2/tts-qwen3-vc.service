@@ -199,7 +199,17 @@ Wants=network.target
 # tears this down with it; that is the intended coupling, but review it before
 # enabling -- and note Tier B's own unit ships its Requires=tier-a commented
 # out for the same reason.
-Requires=tier-b-vllm.service
+#
+# TASK 26 (2026-09-10): COMMENTED OUT, following the convention this repo already
+# sets -- tier-b-vllm.service ships `#Requires=tier-a-vllm.service` commented for
+# exactly this reason, with the same wording. Task 26 runs Tier B DOWN on purpose
+# and a hard Requires= makes systemd refuse the start outright with "Unit
+# tier-b-vllm.service not found", BEFORE any ExecStartPre runs -- so the
+# skippable barrier below cannot help; this is a second, independent coupling.
+# Uncomment to restore the teardown-with-Tier-B behaviour when Tier B returns.
+# After= on the line above is left as it is: ordering only, harmless when the
+# unit is absent.
+#Requires=tier-b-vllm.service
 
 [Service]
 Type=simple
@@ -267,7 +277,18 @@ ExecStartPre=/usr/bin/sg docker -c '/usr/bin/docker image inspect -f "{{.Id}}" f
 #    here can be long; 600 s is the same budget tier-b uses. The loop is
 #    written so nothing depends on `$i` surviving systemd's own expansion,
 #    which is also how tier-b's barrier is written.
-ExecStartPre=/bin/sh -c 'for i in $(seq 1 600); do curl -sf -m 2 http://${HEXAPOD_BIND_ADDR}:8004/health >/dev/null && exit 0; sleep 1; done; echo "tier-b on ${HEXAPOD_BIND_ADDR}:8004 did not become healthy in 600 s; refusing to start the TTS engine" >&2; exit 1'
+#
+#    TASK 26: the barrier is now SKIPPABLE, and skipped by default only when
+#    something says so explicitly. HEXAPOD_TIER_B_WAIT=0 in box.env turns it
+#    off; ANY other value, INCLUDING UNSET, waits exactly as before. That
+#    asymmetry is deliberate -- a box that has never heard of this variable
+#    keeps the original behaviour, so the barrier cannot be lost by omission.
+#    Task 26 runs Tier B DOWN on purpose (its two consumers go to the pair on
+#    :8000), so without this the unit would block the full 600 s and then refuse
+#    to start. It is a skip, not a deletion: `HEXAPOD_TIER_B_WAIT=1` or removing
+#    the line from box.env restores the wait, and the wait itself is unchanged
+#    below. Deleting a barrier outlives the run it was deleted for.
+ExecStartPre=/bin/sh -c 'if [ "${HEXAPOD_TIER_B_WAIT}" = "0" ]; then echo "tier-b barrier SKIPPED: HEXAPOD_TIER_B_WAIT=0 (task 26, Tier B is deliberately down)" >&2; exit 0; fi; for i in $(seq 1 600); do curl -sf -m 2 http://${HEXAPOD_BIND_ADDR}:8004/health >/dev/null && exit 0; sleep 1; done; echo "tier-b on ${HEXAPOD_BIND_ADDR}:8004 did not become healthy in 600 s; refusing to start the TTS engine" >&2; exit 1'
 
 # 5. The server writes the cached speaker embedding here on first boot.
 ExecStartPre=/bin/mkdir -p /home/ryan/repos/Hexapod/deploy/tts-qwen3-vc/speakers

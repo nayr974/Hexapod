@@ -1,0 +1,9 @@
+text: 278 chars, endpoint http://192.168.200.2:8013/v1/audio/speech
+auth: Bearer key present (64 chars)
+  run 1: first chunk   595.0 ms | wall  13.72 s | audio  19.36 s | 929,280 B | RTF(audio/wall) 1.411
+  run 2: first chunk   541.4 ms | wall  13.55 s | audio  19.36 s | 929,280 B | RTF(audio/wall) 1.429
+  run 3: first chunk   544.9 ms | wall  13.56 s | audio  19.36 s | 929,280 B | RTF(audio/wall) 1.427
+
+  median first chunk : 544.9 ms   (task 17: 556.2 ms, short sentence over Wi-Fi)
+  median RTF          : 1.427      (task 19 local-idle: 1.285)
+  audio seconds       : 19.36   (task 19 fixed text: 18.72)

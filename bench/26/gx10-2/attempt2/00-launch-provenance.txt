@@ -1,0 +1,6 @@
+# gx10-2 rank 0 provenance, task 26 attempt 2 (0.75 / 32768)
+override        : bench/26/docker-compose.override.yml
+override sha256 : 616403bca78599e39f83f5765602c4171d7f6371374cfa487fa600919d0e1082
+env file        : bench/25/env.dspark (the two flags come from the OVERRIDE)
+repo commit     : e393190ccaa8d48db79a02e63f3561c2e26553ea
+patch4 sha256   : 4c11f54f7e74d658d40d4ec091f2b9911efd41ebde9f894f87102bcd3d3caba3

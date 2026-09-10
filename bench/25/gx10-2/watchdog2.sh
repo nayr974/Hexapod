@@ -54,6 +54,13 @@ say "armed phase=BOOT: trip = MemFree<2GiB AND log stale >${BOOT_HOLD}s"
 say "will switch to phase=SERVING on 'Application startup complete', then trip on 0.0 tok/s with Running>0 for ${SERVE_HOLD}s"
 
 trip() {
+  # never stop a container that is not the one we were armed for
+  live=$(docker ps -q --filter "name=^${NAME}$" 2>/dev/null | head -1)
+  if [ -n "$live" ] && [ "$live" != "$CID" ]; then
+    say "REFUSING TO FIRE: name ${NAME} now resolves to $live, not the armed $CID."
+    say "A newer container has taken the name; this watchdog is stale. Exiting."
+    exit 0
+  fi
   say "TRIPPED ($1)"
   say "capturing docker logs BEFORE stopping anything"
   docker logs "$CID" > "$OUT/rank0-at-trip.log" 2>&1 || true
@@ -65,9 +72,32 @@ trip() {
   exit 10
 }
 
+# TASK 26 ADDITION: exit when the subject is gone.
+#
+# On 2026-09-10 an attempt-1 watchdog outlived its own container and nearly shot
+# attempt 2. Sequence: armed on the NAME, cached id adfa56f61b21; that container
+# died at 19:07:50 and its log stopped; attempt 2 started at 19:13:35 with the
+# SAME NAME and a NEW id; at 19:17:51 the stale watchdog tripped on 600 s of log
+# silence + MemFree under 2 GiB (which was attempt 2 loading weights) and ran
+# `docker stop` -- on the cached DEAD id, so it failed harmlessly with "No such
+# container", 15 s before attempt 2 finished booting.
+#
+# It survived on the accident that it cached the id at arm time. Resolving by
+# NAME at trip time would have found the LIVE pair and stopped it mid-boot.
+# Container names are reused across attempts; ids are not. So:
+#   * once a container has been seen, if it STOPS EXISTING this watchdog exits.
+#     Its subject is gone; it has nothing left to protect and can only do harm.
+#   * the id is verified against the name at trip time before anything is stopped.
+# The real fix is still procedural -- stop the previous attempt's instrumentation
+# by PID before arming the next -- but a watchdog should not depend on that.
 while :; do
   now=$(date +%s)
   [ -z "$CID" ] && CID=$(docker ps -q --filter "name=^${NAME}$" 2>/dev/null | head -1)
+
+  if [ -n "$CID" ] && ! docker inspect "$CID" >/dev/null 2>&1; then
+    say "subject container $CID no longer exists -- exiting rather than outliving it"
+    exit 0
+  fi
 
   if [ "$phase" = BOOT ] && [ -f "$RLOG" ] && grep -q 'Application startup complete' "$RLOG" 2>/dev/null; then
     phase=SERVING; first_bad=0
