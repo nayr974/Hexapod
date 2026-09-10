@@ -90,6 +90,28 @@ services:
     # decides otherwise. Task 24's containers ran --restart no for this reason.
     restart: "no"
 
+    # (5) Patch 4 mount, added after check-patch4.sh FAILED on the booted rank 0.
+    #
+    # The guide says the DSpark patches are baked into the image from
+    # recipe/overlay/, so Part B settled on "check, do not mount". The check ran
+    # on the live container and the baked copy is NOT patched:
+    #
+    #   grep -c shared_experts <container>/vllm/v1/spec_decode/dspark.py  -> 0
+    #   _STACKED_PARAM_NAME_MAPPING has 2 rows, not 4
+    #
+    # diff against recipe/overlay/vllm/v1/spec_decode/dspark.py is 18 lines and
+    # nothing else: a comment block plus the two rows
+    #   ("shared_experts.gate_up_proj", ".shared_experts.w1", 0)
+    #   ("shared_experts.gate_up_proj", ".shared_experts.w3", 1)
+    # Without them the draft's always-on shared expert loads uninitialised and,
+    # in the overlay's own words, gives "correct output, unchanged steps/s,
+    # collapsed acceptance" -- which is why a smoke test cannot catch it.
+    #
+    # Mounted read-only to the path check-patch4.sh printed, not a remembered
+    # one: the script warns a bind mount to the wrong path fails SILENTLY.
+    volumes:
+      - /var/tmp/spec-dspark.py:/opt/env/lib/python3.12/site-packages/vllm/v1/spec_decode/dspark.py:ro
+
     # (4) The command list must NOT begin with `bash`. Found by gx10-1 (rank 1
     # died in 0.8 s, exit 126, whole log: "/usr/bin/bash: /usr/bin/bash: cannot
     # execute binary file"). Verified against this image here:

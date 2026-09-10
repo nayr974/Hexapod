@@ -1,0 +1,12 @@
+./scripts/check-patch4.sh: line 74: [: 0
+0: integer expression expected
+  FAIL hexapod25-vllm-dspark-1 — PATCH 4 MISSING (0
+0 shared_experts references, expected 6).
+       The DSpark draft's shared expert loads uninitialised -> ~half decode speed, silently.
+       Fix on every node:
+         cp recipe/overlay/vllm/v1/spec_decode/dspark.py /var/tmp/spec-dspark.py
+       then add to the container run (right after the Patch 3 mount):
+         -v /var/tmp/spec-dspark.py:/opt/env/lib/python3.12/site-packages/vllm/v1/spec_decode/dspark.py:ro
+       (or rebuild as dspark-nvfp4-stage-c, which bakes Patch 4 in)
+       NOTE: mount to the path printed above, not to a remembered one —
+       a bind mount to the wrong path fails SILENTLY.

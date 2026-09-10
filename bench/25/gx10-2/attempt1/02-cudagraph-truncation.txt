@@ -1,0 +1,21 @@
+=== max_cudagraph_capture_size truncation: what it is keyed to ===
+passed:    --max-cudagraph-capture-size 12   (to match --max-num-seqs 12, per DEFAULT-CONFIG.md)
+warning:   [vllm.py:1719] Truncating max_cudagraph_capture_size to 8
+
+The engine config line names the reason:
+  'cudagraph_capture_sizes': [1, 2, 4, 8]
+  'max_cudagraph_capture_size': 8
+
+The capture buckets are POWERS OF TWO. 12 is not a bucket, and the largest
+bucket <= 12 is 8, so the request is rounded DOWN to 8.
+
+Consequence for DEFAULT-CONFIG.md's invariant -- '--max-cudagraph-capture-size
+MUST equal --max-num-seqs': on this image that is UNSATISFIABLE for
+max_num_seqs=12, because no bucket of 12 exists. It can only be satisfied when
+max_num_seqs is itself a power of two (8 or 16). Both launchers pass 12 with
+max-num-seqs 12 and would be silently truncated the same way, so the guide's
+own validated runs were very likely capturing 8 as well.
+
+Also confirmed in this line: quantization=deepseek_v4_fp8 -- the image selected
+the DeepSeek-specific FP8 path, one of the methods read from the registry in
+Part B, not the generic 'fp8'.

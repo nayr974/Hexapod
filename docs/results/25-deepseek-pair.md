@@ -544,3 +544,191 @@ own comment would otherwise send the next person down a dead end.
 **Not done, and why.** Rank 1's command is gx10-1's to render on gx10-1 — its
 copy differs in `NODE_RANK`, `HEADLESS` and `VLLM_HOST_IP`, and no worker
 touches the other's box. Nothing has been launched.
+
+---
+
+### Part D attempt 2 — the pair serves; `/health` 200 at 15:47:38Z
+
+Attempt 1 was gx10-1's rank 1 dying in 0.8 s on the duplicated `bash` (defect 4
+above). Attempt 2 is the first real boot.
+
+| | |
+|---|---|
+| rank 1 (gx10-1) started | 2026-09-10T15:37:55Z |
+| rank 0 (gx10-2) started | **2026-09-10T15:39:06.181Z**, container `cd305c5448fb` |
+| ranks met | 15:39:29Z, **23 s** after rank 0 start |
+| `/health` 200 | **15:47:38Z — 7 min 31 s** after rank 0 start, 9 min 43 s after rank 1 |
+
+Well inside the 60 minutes of patience, and the ~36-minute JIT tune the recipe
+warns about did **not** happen — the FlashInfer autotune took 38 s, because
+`/vllm-cache` is node-local and warm from nothing else, and the sparse-MLA
+autotune only had 6 profiles to run.
+
+#### The phases, from `rank0-docker.log`
+
+| UTC | phase |
+|---|---|
+| 15:39:06 | container start; `serving with chat-template-kwargs={"thinking":false}` |
+| 15:39:11 | `Detected quantization_config.scale_fmt=ue8m0; enabling UE8M0 for DeepGEMM` |
+| 15:39:16 | `Resolved architecture: DeepseekV4ForCausalLM` — native, no `--hf-overrides` |
+| 15:39:17 | `Using nvfp4_ds_mla data type to store kv cache` |
+| 15:39:21 | `Resolved architecture: DeepSeekV4DSparkModel` (the drafter) |
+| 15:39:21 | `WARNING Truncating max_cudagraph_capture_size to 8` |
+| 15:39:26 | V1 engine init, `quantization=deepseek_v4_fp8` |
+| 15:39:29 | `world_size=2 rank=0 ... tcp://192.168.200.2:25000 backend=nccl` |
+| 15:42:36 | `Loading weights took 156.11 seconds` (target) |
+| 15:43:18 | `Loading weights took 28.36 seconds` (drafter) |
+| 15:43:20 | `Model loading took 79.52 GiB memory and 202.793477 seconds` |
+| 15:43:23 | torch.compile cache at `/vllm-cache/torch_compile_cache/...` — node-local, as intended |
+| 15:43:37 | `Compiling a graph for compile range (1, 8192) takes 13.42 s` |
+| 15:43:41 | `torch.compile took 20.66 s in total` |
+| 15:45:41 | **`Available KV cache memory: 16.38 GiB`** |
+| 15:45:41 | **`GPU KV cache size: 2,481,852 tokens`** |
+| 15:46:04 | kernel warmup: sparse MLA, mixed tokens=16, prefill tokens=8192 |
+| 15:46:04–15:46:42 | FlashInfer autotune, `sparse_mla_sm120_decode_dsv4`, 6 profiles, 30 configs saved |
+| 15:46:55 | `Warming up DeepSeek V4 request preparation kernels` |
+| 15:47:34 | `Application startup complete` |
+| 15:47:38 | `/health` 200 — first request from `192.168.200.1`, i.e. gx10-1 |
+
+#### The KV line, verbatim — the one task 24 never saw
+
+```
+INFO 09-10 15:45:41 [gpu_worker.py:466] Available KV cache memory: 16.38 GiB
+INFO 09-10 15:45:41 [kv_cache_utils.py:1733] GPU KV cache size: 2,481,852 tokens
+```
+
+Task 24 pinned the KV cache and vLLM therefore skipped profiling, so this line
+never printed on that task at any attempt. Letting the profiler size the pool at
+`gpu_memory_utilization 0.85` is what makes it appear. Against the guide's
+2.79M tokens on the Vision checkpoint at the same utilisation, **2,481,852** is
+11 % lower on a different checkpoint — the same order, which is the check that
+matters. Logged immediately after, and expected: `CUDA graph memory profiling is
+disabled (VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0)`.
+
+`Model loading took 79.52 GiB` per rank, against the brief's estimate of "about
+78 GiB of the 155 GB total at FP8" — the brief was right.
+
+#### Memory through the boot, and why the watchdog's shape mattered again
+
+`MemFree` fell to **0.99 GiB** during warmup and recovered to 4.06 GiB within
+seconds, repeatedly. The watchdog never fired, correctly: its trip is
+`MemFree < 2 GiB` **and** the rank log stale for 600 s, and the log never went
+quiet for more than about 35 s. **A memory-only watchdog would have aborted this
+healthy boot at least twice in three minutes.** That is task 24's staleness
+ruling paying for itself on a different stack, and it is the second time on this
+project that the conjunction is what kept a good boot alive.
+
+The 600 s widening was, in the event, not needed — nothing went quiet for
+anywhere near 180 s either. It cost nothing and the reasoning still stands for
+the case it was written for.
+
+#### `printenv` acceptance: PASS
+
+Recorded above in Part C.1. 14 of 14 fabric variables correct inside a container
+built exactly as rank 0, `NCCL_IB_GID_INDEX` absent, no `enP7s7`,
+`192.168.192.x` or `192.168.50.x` anywhere.
+
+#### `--max-cudagraph-capture-size`: the guide's invariant is unsatisfiable here
+
+The engine config line names what the truncation is keyed to:
+
+```
+'cudagraph_capture_sizes': [1, 2, 4, 8]
+'max_cudagraph_capture_size': 8
+```
+
+The capture buckets are **powers of two**. We passed 12, to satisfy
+`DEFAULT-CONFIG.md`'s "`--max-cudagraph-capture-size` MUST equal
+`--max-num-seqs`", and 12 is not a bucket, so it rounds **down** to 8.
+
+**So that invariant cannot hold on this image at `max_num_seqs=12`.** It can
+only hold when `max_num_seqs` is itself a power of two — 8 or 16. Both of the
+recipe's launchers pass 12 alongside `--max-num-seqs 12`, so the authors' own
+validated runs were almost certainly capturing 8 as well, and the document
+states an invariant its own configuration never met. Defect 3's fix still does
+the right thing — passing the flag and being clamped is a defined state, absent
+is not — but if concurrency numbers matter later, `max_num_seqs` 8 or 16 is the
+only way to make capture size and concurrency agree.
+
+#### Three values `.env.dspark.example` ships that do nothing on this image
+
+Worth stating as one pattern rather than three separate notes:
+
+| value | what this image does |
+|---|---|
+| `VLLM_SKIP_INIT_MEMORY_CHECK=1` | `WARNING [envs.py:2194] Unknown vLLM environment variable detected` |
+| `VLLM_TRITON_MLA_SPARSE=1` | same warning |
+| `KV_CACHE_DTYPE=fp8_ds_mla` (offered as the conservative choice) | label-only for `deepseek_v4` — same 584 B/token, same kernels |
+
+The example is out of step with the image it ships beside in at least three
+places. None is harmful; all three are worth knowing before someone reaches for
+one of them as a lever.
+
+### Part D attempt 2 — `check-patch4.sh` FAILS: the image is not patched
+
+**The guide's premise is false for this image.** The compose file says the
+DSpark patches "are baked into the image from `recipe/overlay/`", and Part B
+settled on "check, do not mount" on that basis. The check, run on the booted
+container as the guide requires:
+
+```
+docker exec <rank0> grep -c shared_experts \
+  /opt/env/lib/python3.12/site-packages/vllm/v1/spec_decode/dspark.py
+-> 0                      (expected 6)
+
+_STACKED_PARAM_NAME_MAPPING in the container:
+    ("attn.fused_wqa_wkv", ".attn.wq_a", 0),
+    ("attn.fused_wqa_wkv", ".attn.wkv", 1),
+                          <- 2 rows, not 4
+```
+
+**Patch 4 is not in the image.** The brief's ordering — check before any Part E
+number — is what caught it.
+
+#### A trap inside the checker, recorded so nobody misreads their own run
+
+`scripts/check-patch4.sh:74` is
+
+```
+n=$(docker exec "$c" grep -c shared_experts "$DSPARK" 2>/dev/null || echo 0)
+```
+
+On zero matches `grep -c` **prints `0` and exits 1**, so `|| echo 0` fires too
+and `n` becomes `"0\n0"`. The script then emits
+
+```
+check-patch4.sh: line 74: [: 0
+0: integer expression expected
+  FAIL ... (0
+0 shared_experts references, expected 6).
+```
+
+which reads like a broken checker. It *is* broken — but only in its error path,
+and only in the zero case, which is exactly the case that matters. The FAIL
+underneath is real. The count was confirmed by hand rather than trusted from
+either the script or its error message.
+
+#### The fix, verified before staging
+
+`diff recipe/overlay/vllm/v1/spec_decode/dspark.py` against the container's copy
+is **18 lines, all additions, nothing else changed**: a comment block plus
+
+```python
+("shared_experts.gate_up_proj", ".shared_experts.w1", 0),
+("shared_experts.gate_up_proj", ".shared_experts.w3", 1),
+```
+
+The overlay's own comment explains why no smoke test can catch this: the draft's
+always-on shared expert loads uninitialised, giving **"correct output, unchanged
+steps/s, collapsed acceptance"**. Every tok/s and acceptance figure taken on the
+current containers would be wrong in a way nothing in the log reveals.
+
+Staged at `/var/tmp/spec-dspark.py` (26,300 B, sha256 `4c11f54f7e74d658…`,
+6 references) and the read-only mount added to
+`bench/25/docker-compose.override.yml` at the exact path the script printed —
+it warns that a mount to a remembered path fails silently. **Not applied**:
+applying it means recreating both containers, which is a coordinated relaunch
+of a serving pair and the planning session's to sequence.
+
+**No Part E number has been taken, on either box.** This box has sent nothing
+to `:8000`; the brief makes gx10-1 the client.
