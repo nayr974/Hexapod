@@ -1433,6 +1433,385 @@ name. Open WebUI on Ryan's laptop at `localhost:3005` points at
 
 **A closing `</think>` tag leaks into content.** Despite the compose's
 `thinking:false`, the 100k answer's content began:
+## gx10-1 (node 1)
+
+Box: **gx10-1**, node 1, the worker. Records under `bench/25/gx10-1/`.
+
+Everything above this line was written by gx10-2 and is theirs. This half is
+this box's own view and this box's own evidence. The shared conclusions —
+`/health`, the 2 GiB floor, the lesson of the day — are already settled above;
+where this box agrees it says so in one line and points at their section rather
+than restating it.
+
+### Part A — the ritual state, before anything was pulled
+
+Satisfied before Part B began: no GLM container running, **MemFree 113.2 GiB**,
+the GPU holding only the desktop, all five robot units inactive and disabled,
+and **408G free** on `/` (`B1-registry-digest-read.txt`).
+
+### Part B.1 — the image, read from the registry before the pull
+
+Two readings, one before and one after, as task 24 did
+(`B1-registry-digest-read.txt`, `B1-image-verified.txt`):
+
+| | |
+|---|---|
+| manifest digest, registry, **before** the pull | `sha256:c2560d5a7a5f66209689e1de33feef292e1349f6b51e411b6f2bc96414e15440` |
+| RepoDigest, local, **after** the pull | the same digest |
+| config digest / image Id | `sha256:349dd1c5fd24c5c127df94f3fa2331600ba1001a70a820614ec88332b455a162`, matching what the manifest named |
+| platform | arm64/linux, 46 layers |
+| size | 13.23 GB compressed, **22.75 GB on disk** |
+| pull | **486.62 s** (14:16:01Z → 14:24:07Z) |
+
+All three readings agree with each other and with task 17's reading on gx10-2.
+
+**The pull took 486.62 s here against gx10-2's 382 s for the same 46 layers.**
+This box's outbound traffic routes through gx10-2's masquerade, so the head
+fetches directly and this box fetches through it. Recorded as the expected
+shape of the difference, not as a measurement of the uplink.
+
+### Part B.2 — the checkpoint, verified four ways, two of them independent of gx10-2
+
+81 files, **166,899,479,893 B = 155.44 GiB** into
+`/var/tmp/deepseek-v4-flash-dspark-ablit`, pulled over the fabric from gx10-2's
+`:8099` with four whole-file `curl`s under `xargs -P4` — never ranges, because
+gx10-2 had already measured that `python3 -m http.server` ignores `Range`
+(`B2-checkpoint-in.txt`).
+
+**Mid-transfer rate, 10 s sample at 14:50:20Z: 738,331,246 B/s = 738.3 MB/s =
+5.91 Gb/s** on `enp1s0f0np0`, against task 24's 8.2 Gb/s on the same fabric with
+the same method. Recorded and unexplained; nothing in this task depended on it.
+
+The brief asked for verification against the Hub's hashes. Four checks were run,
+and two of them do not depend on gx10-2 being right:
+
+1. **This box's own Hub file list**, generated here with the token *before*
+   anything moved, cross-checked against gx10-2's `index.txt` — 81 rows,
+   166,899,479,893 B, **0 disagreements**.
+2. The fetch script against `index.txt` — **50 sha256 ok, 31 size-only ok, 0 bad**.
+3. gx10-2's `verify_checkpoint.py` re-run here **against the Hub's own hashes**:
+   50 ok / 0 bad, 31 size ok / 0 bad, **0 missing**, 155.44 GiB in 109.8 s =
+   1.52 GB/s.
+4. The index this box produced is **identical row for row** to gx10-2's, all 81
+   data rows.
+
+#### The page-cache trap, measured on this box rather than taken on warning
+
+| moment | MemFree | Cached |
+|---|---|---|
+| immediately after the 155.44 GiB transfer | **5.6 GiB** | 109.6 GiB |
+| after the verifier's `posix_fadvise(DONTNEED)` pass | **113.7 GiB** | 1.7 GiB |
+
+**Hashing the tree recovered 108 GiB rather than costing anything.** Launching
+straight off the transfer would have started the engine with about 5 GiB free —
+task 24 attempts 1 and 2's starvation shape exactly. gx10-2's addendum on the
+second mouth of the page cache (serving the tree does it too, so `drop_caches`
+must be the *last* thing before a launch) is in their Part B.2 and is confirmed
+here from the receiving end.
+
+`config.json` as landed: `DeepseekV4ForCausalLM`, `model_type deepseek_v4`,
+`quant_method fp8` (e4m3, block `[128,128]`, dynamic), `dspark_block_size 5`,
+`dspark_markov_rank 256`, `dspark_target_layer_ids [40,41,42]`, 43 layers,
+`max_position_embeddings 1048576`.
+
+#### A flag I raised and withdrew: the DSpark layer range
+
+I flagged the brief's "target layers 36 to 42" as disagreeing with
+`config.json`'s `[40,41,42]`. **The flag was wrong.** gx10-2 went to
+`DSPARK_ANCHOR_MANIFEST.json` instead of adjudicating between the two documents,
+and it carries **both** fields: `restored_target_layers [36..42]` and
+`dspark_anchor_layers [40,41,42]`. `config.json` reports the second, the brief
+quotes the first. Two close field names, two different things; the brief was
+right. Withdrawn and recorded in `B2-checkpoint-in.txt` rather than quietly
+dropped.
+
+### Part B.3/B.4 — the recipe, and an image that ships someone else's network
+
+The recipe was cloned here at commit **43201d1c**; gx10-2 cloned d841fdb
+(`B3-clone.txt`). The two commits were not assumed compatible: the sha256 of the
+overlay file that matters is **identical on both boxes**, verified before it was
+used.
+
+**The image bakes a full environment that is inherited unless explicitly
+overridden**, and its socket variables all name **`enP7s7` — this box's Ethernet
+head link to the Reachy, not the fabric** (`B4-image-cache-env.txt`,
+`B4-image-env-findings.md`):
+
+| baked | value |
+|---|---|
+| `NCCL_SOCKET_IFNAME`, `GLOO_SOCKET_IFNAME`, `TP_SOCKET_IFNAME`, `MN_IF_NAME`, `OMPI_MCA_btl_tcp_if_include` | `enP7s7` |
+| `VLLM_HOST_IP` | `192.168.192.1` |
+| `NCCL_IB_ADDR_RANGE` | `192.168.192.0/24` |
+| `NODE_IP` | `192.168.50.58` |
+| `NCCL_IB_GID_INDEX` | `3` |
+
+`enP7s7` was measured here at **carrier 0, operstate down** — expected, with the
+robot down and its five units disabled since 2026-09-08
+(`C1-rank1-fabric-14.txt`). **So a fall-through today would have failed the boot
+loudly on this box. The moment Ryan restores the robot, the link comes up and
+the same fall-through becomes silent.** That is the case the override has to
+keep closed, and it is why the check is worth keeping in the record even though
+it passed.
+
+#### The JIT cache: a wrong conclusion from the image alone, corrected in place
+
+An earlier draft of `B4-image-env-findings.md` concluded, **from the image
+only**, that one mount at `/cache` carries all seven compile caches and that
+`JIT_CACHE_DIR` is not a variable this stack reads. **Both are wrong for the
+lane we actually took**, and the file was corrected rather than superseded:
+
+- `docker-compose.dspark.yml:57` mounts `JIT_CACHE_DIR` at a **separate,
+  node-local `/vllm-cache`**;
+- `:66-73` re-point all seven caches (`VLLM_CACHE_ROOT`, `TILELANG_CACHE_DIR`,
+  `TRITON_CACHE_DIR`, `TORCHINDUCTOR_CACHE_DIR`, `DG_JIT_CACHE_DIR`,
+  `TORCH_EXTENSIONS_DIR`, `FLASHINFER_WORKSPACE_BASE`) there, **off the HF
+  tree**. Two mounts, not one.
+
+The reason is in the compose's own comment and in upstream issue #27: seven
+caches written concurrently by both ranks produce "serial and misleading"
+failures — a `torch.compile` `makedirs` race, DeepGEMM `runtime != nullptr` from
+half-written cubins, and an **ABI-mismatched FlashInfer `sampling.so` built by
+one node and silently loaded by the other**, silent because this stack runs
+`FLASHINFER_DISABLE_VERSION_CHECK=1`. None of those errors point at the cache.
+
+**Reading the image tells you what the image believes; it does not tell you what
+the compose does to it.** The correction is recorded because the wrong version
+was reasoned about carefully and was internally consistent.
+
+### Part C — the ritual, and the fabric read from the created container
+
+Post-ritual state at **15:30:25Z** (`C3-post-ritual.txt`): MemFree **112.42 GiB**,
+Cached 2.08 GiB, swap **0 of 16 GiB** used, `vm.swappiness 0` — reset here,
+because the 2026-09-10 reboot had put it back to 60. Nothing listening on `:8000`
+or `:25000`. Checkpoint 81/81 files, 166,899,479,893 B intact.
+
+The 14 fabric variables were verified twice: first in the **rendered container
+environment** as JSON (`C1-rank1-render-check.txt`, `C1-rank1-fabric-14.txt`),
+then again in the **created container** before it was allowed to start
+(`D-attempt2-created-env.txt`). Five IFNAMEs on `enp1s0f0np0`,
+`NCCL_IB_ADDR_RANGE 192.168.200.0/22`, `NCCL_IB_HCA` naming both NICs,
+`MERGE_NICS 1`, `P2P_DISABLE 1`, `ROCE_VERSION_NUM 2`, `ADDR_FAMILY AF_INET`,
+`VLLM_HOST_IP` and `NODE_IP` `192.168.200.1`. **Nothing anywhere carrying
+`enP7s7`, `192.168.192.x` or `192.168.50.x`.**
+
+**The subnet arithmetic was checked here rather than trusted.** `192.168.200.0/22`
+spans 192.168.200.0–192.168.203.255 and contains **both** fabric legs,
+192.168.200.1 and 192.168.201.1; the image's baked `192.168.192.0/24` spans
+192.168.192.0–192.168.192.255 and contains **neither**. So gx10-2's fall-through
+finding holds on both boxes: an unoverridden run fails, it does not merely
+misroute.
+
+#### The GID index, wrong twice before it was right
+
+This is the one item on this box that took three tries, and the first two
+answers were both confidently argued.
+
+1. **First answer, from the render: "it is the only null-valued key, therefore
+   genuinely not passed."** Unsound. A render can only show what compose passes;
+   it cannot show a value that comes from the image.
+2. **Second answer, a retraction of the first: "the baked `3` must survive the
+   merge, because Docker has no API to delete an image `ENV` entry."** Also
+   wrong, and wrong in the more dangerous direction — it predicted a silent
+   hang on this box, since our IPv4 RoCE v2 GID is at index 5 and gx10-2's at 3.
+3. **The created container settled it** (`D-attempt2-created-env.txt`,
+   `D-attempt3-created-checks.txt`). `Config.Env` has **94 entries, exactly one
+   of which has no `=` at all**: the bare name `NCCL_IB_GID_INDEX`, 17 bytes.
+   `NCCL_IB_GID_INDEX=3` absent. `NCCL_IB_GID_INDEX=` absent.
+
+So compose's `null` emits a **bare name that displaces the baked entry**.
+`getenv()` searches for the prefix `NCCL_IB_GID_INDEX=` and finds nothing, so it
+reads as unset and the baked `3` is unreachable. Neither of the first two
+answers describes that mechanism.
+
+**And one earlier check of mine printed the right answer for the wrong reason.**
+It reported `ABSENT` — correct — because my own parser split each entry on `=`
+and **silently skipped the only line that had none**, which was the very line
+that mattered. A convenient answer produced by a broken parser is the dangerous
+kind: it agrees with you, so nothing prompts a second look.
+
+The prelude's `unset NCCL_IB_GID_INDEX;` is kept regardless. It costs nothing
+and it clears even the malformed bare entry.
+
+### Part D — five attempts on this box
+
+`D-launch-timeline.txt`:
+
+| # | launched | container | outcome |
+|---|---|---|---|
+| 1 | 15:32:40Z | `b8bc2516c20e` | **dead in 0.8 s, exit 126** |
+| 2 | 15:37:55Z | `6b80809b965f` | `/health` 200 at 15:47:38Z — **boot 9 min 43 s, cold caches** |
+| 3 | 15:55:05Z | `46a61aa5abb0` | joined the **old** rendezvous store; never loaded a weight |
+| 4 | 16:14:41Z | `ce2e5cfddefc` | loaded 16:19:31Z — **boot 4 min 50 s, warm caches** |
+| 5 | 16:41:14Z | `7d62cf4b9b47` | loaded 16:46:47Z — **boot 5 min 33 s** |
+
+#### Attempt 1 — exit 126, and it is the recipe's defect
+
+The entire log was one line (`D-attempt1-failure.txt`):
+
+```
+/usr/bin/bash: /usr/bin/bash: cannot execute binary file
+```
+
+The image's `ENTRYPOINT` is `["bash"]` and the compose `command` list also began
+with `bash`, so Docker exec'd `bash bash -lc <script>`: the first bash took the
+second — an ELF binary — as a *script file* argument and refused it. Exit 126 is
+exactly that.
+
+**This is the recipe's defect, not gx10-2's override.** The shipped
+`docker-compose.dspark.yml` has the same shape, so the compose lane has never
+been run as shipped against this image's entrypoint. The image's own baked `Cmd`
+starts at `-lc`, with no leading `bash`, because the entrypoint already supplies
+it.
+
+**Cost: nothing.** The container died before exec'ing vLLM, so no weights were
+read and the checkpoint never entered page cache: MemFree 113.30 GiB, Cached
+1.93 GiB, swappiness 0, swap unused. **The ritual held and did not need redoing.**
+
+#### Attempt 2 — the first serving boot, cold
+
+Ranks met at 15:38:15Z. Weights **79.52 GiB in 145.771713 s**; warmup 25.58 s;
+`Available KV cache memory: 16.81 GiB`; CUDA graph capture **3 s, 0.07 GiB**;
+`/health` 200 at 15:47:38Z. gx10-2 has the KV line verbatim and the
+memory-profiler reading in their Part D attempt 2; the rank-1 copy is in
+`D-attempt2-serving.txt`.
+
+#### Attempt 3 — my sequencing error, and a log line that hides the address
+
+I launched **before** confirming gx10-2 had stopped their old head. Rank 1
+rendezvoused with the **old** store at 15:55:15Z and lost it at 15:57:11.770Z:
+
+```
+[c10d] recvValue failed on SocketImpl(fd=29, addr=[gx10-1]:39610,
+remote=[_gateway]:25000): Failed to recv, got 0 bytes
+```
+
+followed by `sendBytes failed … Broken pipe`. **"got 0 bytes" is a clean peer
+close**, and it matches gx10-2's stop to the second. Rank 1 never saw the new
+store opened at 15:57:39Z, never loaded a weight, and logged the same warning
+once a second for 13 minutes — **8,003 lines** — until it was stopped by id,
+exit 0. This is the failure that produced the brief's four-message relaunch
+handshake.
+
+**One detail that will cost someone an hour if it is not written down:** that
+socket line reads `remote=[_gateway]:25000`, **not** `192.168.200.2`. Under
+`network_mode: host` the container renders the fabric address as `_gateway`, so
+anyone grepping these logs for the peer's address misses **every** connection
+line in them.
+
+**Cost: nothing.** No weights, no GPU work, nothing bound.
+
+#### Attempts 4 and 5 — warm caches, and readiness taken from a completion
+
+| | attempt 2 (cold) | attempt 4 (warm) | attempt 5 |
+|---|---|---|---|
+| boot | 9 min 43 s | **4 min 50 s** | 5 min 33 s |
+| model loading | 145.771713 s | 138.242035 s | 134.082121 s |
+| warmup | 25.58 s | **6.88 s** | 7.16 s |
+| Available KV cache | 16.81 GiB | 18.17 GiB | 17.81 GiB |
+| graph capture | 3 s / 0.07 GiB | 2 s / 0.14 GiB | 2 s / 0.12 GiB |
+
+**A warm `/vllm-cache` halves the boot**, and it does it in warmup rather than in
+weight loading — which is what should be expected if the saving is compiled
+artefacts and not I/O. gx10-2's section on the warm boot and their hypothesis
+about the larger KV pool covers the head side.
+
+**Readiness was taken from a real completion on both**: 16:20:12Z returning
+`READY` on attempt 4, 16:47:13Z on attempt 5. `/health` was not used as a gate
+here either — gx10-2's "`/health` is struck as a gate" section states the
+finding, and this box agrees with it without qualification.
+
+The boot-only watchdog was **disarmed at 16:47:13Z** on attempt 5 and never
+fired: 346 ticks, MemFree never below the floor.
+
+### Patch 4 — the centrepiece, measured on one box with one script
+
+`check-patch4.sh` **FAILED on rank 1**: 0 `shared_experts` references against
+the expected 6. The failure was confirmed by hand first, because the script's
+zero-case is itself broken (`E0-check-patch4.txt`):
+
+```
+scripts/check-patch4.sh: line 74: [: 0
+0: integer expression expected
+  FAIL hexapod25-vllm-dspark-1 — PATCH 4 MISSING (0
+0 shared_experts references, expected 6).
+```
+
+`grep -c` prints `0` **and** exits 1, so the `|| echo 0` fires as well and the
+count becomes `"0\n0"`. **The FAIL underneath is real**; only its arithmetic is
+broken. gx10-2 records the same trap from their side.
+
+The fix: `/var/tmp/spec-dspark.py` staged here, **26,300 B, sha256
+`4c11f54f7e74d658d40d4ec091f2b9911efd41ebde9f894f87102bcd3d3caba3`** — matching
+gx10-2's copy byte for byte, **verified before it was mounted, not after** — with
+6 references. **The mount destination was read from `docker inspect` `Mounts`,
+not from the render**, because a bind to a remembered-but-wrong path fails
+*silently* on this patch and the engine then runs unpatched at half speed with
+correct-looking output. After: `OK … Patch 4 present (6 shared_experts
+references)`, with both mapping rows at lines 33–34.
+
+#### The before and after, same script, like-for-like
+
+This is the result of the day, and it is the one number in Part E that required
+running the engine twice.
+
+| prompt | unpatched | patched | Δ tok/s | Δ acceptance |
+|---|---|---|---|---|
+| count-to-100 | 65.65 tok/s, 74.8 % | **80.68 tok/s, 97.6 %** | **+22.9 %** | +22.8 pp |
+| code | 38.09 tok/s, 33.9 % | **67.21 tok/s, 76.9 %** | **+76.4 %** | +43.0 pp |
+| prose | 20.93 tok/s, 9.2 % | **33.04 tok/s, 26.0 %** | **+57.9 %** | +16.8 pp |
+
+Spreads across three runs each: count-to-100 79.58–82.05, code 63.87–68.33,
+prose 32.93–33.06 (`E2-single-stream.txt`, `E-before-patch4-three.txt`). Against
+the guide's reference 80.1 / 51.8 / 33.2, **count-to-100 lands on it almost
+exactly**, which neither box expected given the checkpoint and the hardware both
+differ.
+
+**My prediction was half wrong, and the half that was wrong is the interesting
+half.** I predicted prose would lift hardest and count-to-100 least.
+Count-to-100 did move least — but **code lifted hardest** (+76.4 % against
+prose's +57.9 %) and gained the most acceptance (+43 pp against +16.8 pp). So the
+recipe's "collapsed acceptance" is wrong as a blanket claim — 74.8 % unpatched on
+count-to-100 is no collapse — **and my replacement for it was wrong too**. What
+survives is narrower than either: the penalty is large everywhere, 23 % to 76 %
+of throughput, it varies **non-monotonically** with prompt type, and it is worst
+for code.
+
+### Part E — the client side, from this box
+
+Part E ran from here with gx10-2 as the head; the head-side power and memory are
+theirs, and their Part E covers the aggregate result, the plateau and the 100k
+prefill in full. What follows is only what this box measured or decided.
+
+**E.1, the smoke** (`E1-smoke.txt`): served model name **`deepseek-v4-flash-dspark`**
+— the name any client must select. `"2 + 2"` returned `'4'`, `finish: stop`, and
+**`reasoning_content: None`**, so thinking is genuinely off via the compose's
+`chat-template-kwargs`.
+
+**E.3, the first screen (attempt 4)** was cut at 4 min 26 s **by my own watchdog**
+— see the next section. The valid part is kept as a labelled partial: **89
+requests, 22,784 tokens, zero failures**, aggregate still climbing at 51.2, 76.8,
+85.3, 89.6, 90.5, 93.9, 93.9, 94.9 tok/s. Everything from +270 s in
+`E3-concurrency.txt` is contaminated by the kill — the file runs on to 872.8 s
+and 12 client-side timeouts, and those rows are artefacts of the stop, not of
+the engine.
+
+**E.3, the full screen (attempt 5)**, 16:47:25–16:57:33Z
+(`E3-concurrency-full.txt`): **236 requests, zero failures**, 60,416 tokens in
+607.5 s, **aggregate 99.5 tok/s** against the guide's 197, latency median 15.55 s
+(min 11.46, max 19.78), draft 99,390 / accepted 40,672 = **40.9 % acceptance**.
+The curve ramps for about four minutes and then holds flat near 98 for the
+remaining six. **That is a saturation shape, not a stall** — and it is the shape
+the truncated run could not show, which is the whole reason the screen was worth
+re-running rather than salvaging.
+
+**E.4, the 100k prompt**, 16:58:06Z–16:59:04Z (`E4-100k-prompt.txt`): 100,124
+tokens, TTFT **57.22 s = 1,750 tok/s** prefill against the guide's 2,639, decode
+18.73 tok/s, total 57.54 s.
+
+**The prompt was built to be checkable, and that was a deliberate choice.** A
+constant — `48273` — was buried mid-prompt instead of asking for a summary,
+because *a fast wrong answer over 100k of context is indistinguishable from a
+fast right one*. **It came back correct.** The oddity is in how it came back:
 
 ```
 48273.</think>The calibration constant for joint seven is 48273.
@@ -1456,3 +1835,194 @@ in Open WebUI.
 - `vm.swappiness` still has no `/etc/sysctl.d/` file. Recorded in task 24 as the
   most likely way a future relaunch fails for a reason nobody remembers; still
   true, still Ryan's.
+A closing `</think>` tag leaked into `content` despite `thinking:false`. Any
+client parsing `content` sees stray markup, so **Part F's Open WebUI note must
+mention it**.
+
+**E.5, RDMA across the screen and the 100k prompt** (`E5-rdma-and-power.txt`):
+
+| HCA | xmit | rcv |
+|---|---|---|
+| `rocep1s0f0` | 36.34 GB | 36.34 GB |
+| `roceP2p1s0f0` | 34.63 GB | 34.63 GB |
+
+Near-symmetric, after 13.89 / 13.06 GB in an earlier and smaller window. **So
+`NCCL_IB_MERGE_NICS=1` genuinely uses both planes, now confirmed at two scales**
+— a question open since task 24.
+
+**Rank 1's GPU across the screen window**, 1 Hz, 568 rows: util mean **94.4 %**,
+max 96 %; power mean **45.85 W**, max 47.30 W; temp max **72 °C**. gx10-2's head
+measured 45.80 mean / 48.37 max over the same window. **The two ranks load
+symmetrically** — which is the first direct evidence in this project that the TP
+split is even, rather than an inference from the fact that neither side stalls.
+Their thermal-ramp reading follows from it: request rate was constant and power
+rose monotonically, so a sustained-power figure must quote the tail, not the
+mean.
+
+### The watchdog: it killed a healthy rank 1
+
+**At 16:27:18Z, 4 min 26 s into the first ten-minute screen, my watchdog ran
+`docker stop -t 20` on rank 1 and it worked.** Rank 1 logged
+
+```
+[multiproc_executor.py:775] Parent process exited, terminating worker
+```
+
+at 16:27:18.709Z and exited **0** at 16:27:30.159Z. **No NCCL error, no c10d
+error, no timeout.** It did not fail; it was terminated. The head then reported
+0.0 tok/s with 6 running at 16:27:43Z — **25 s after I killed its peer**.
+`attempt4-watchdog.FIRED`, `E3-watchdog-postmortem.txt`.
+
+**The pair did not wedge.** gx10-2's section of the same name has the head-side
+timeline.
+
+#### Why it fired, and why one of the two terms was a category error
+
+Both terms went true in the same tick:
+
+- **(a)** MemFree **2,080,180 kB** against the 2,097,152 kB floor — under by
+  **16,972 kB. Sixteen megabytes. A 0.8 % margin.**
+- **(b)** `rank1-docker.log` last written 16:23:14Z — **244 s, over the 180 s
+  threshold.**
+
+**Term (b) is the category error, and it was carried from task 24 without being
+re-derived.** Rank 1 is a **headless worker**. It does not log during
+steady-state serving: the head emits the throughput lines, and the worker is
+silent *while working*. Task 24's 180 s was calibrated on **boot**, where a
+worker logs continuously through shard load and compile.
+
+**Measured afterwards on rank 1's own attempt-4 log**, which is the check that
+should have been run before the threshold was ever set:
+
+| phase | lines | max gap | mean gap | gaps over 180 s |
+|---|---|---|---|---|
+| boot | 69 | **93 s** | 4.3 s | 0 |
+| serving | **10** | **245 s** | — | — |
+
+**Seven times fewer lines and six times longer silences, in the same process, at
+the same health.** And 180 s had only a **1.9× margin even at boot**, so it was
+never safe here; gx10-2's head had a 42 s max boot gap, which is why the same
+constant was safe on that box — for a reason that does not transfer.
+
+#### The floor audit, from this rank
+
+Across the screen window on rank 1: **181 of 265 rows below the 2 GiB floor
+(68.3 %)**, MemFree min / median / max **1.20 / 1.96 / 2.28 GiB**. **The median
+sat 0.04 GiB *under* the threshold.** gx10-2's rank 0 was below it 614 of 614
+rows — 100 % — with a 1.68 GiB ceiling.
+
+And in the full attempt-5 screen the same term **inverted**: rank 0 at
+2.15–2.22 GiB, entirely above; rank 1 at 1.85–2.08 GiB, below in 537 of 596 rows
+(90 %). **Same config, same workload, same ten minutes — permanently false on
+one rank and permanently true on the other.** gx10-2's "the 2 GiB floor, closed
+from both ranks in one window" is the joint statement; this is the rank-1 half of
+its evidence.
+
+#### The two-term sentence
+
+The planning session asked for this explicitly, so it is stated plainly:
+
+> **Neither watchdog was ever really a two-term detector. Both were single-term
+> detectors on staleness, wearing a memory term as decoration** — because the
+> memory term was almost always true. The whole decision rested on staleness in
+> both cases.
+
+**And staleness is not a health signal on this stack in either role.** A
+headless worker is silent *because* it is working; an idle head is silent
+*because* it is not — task 24's attempt-3 log has a six-hour silent stretch
+proving the second half. One threshold cannot serve both, and **no value of the
+threshold fixes it. Delete the term; do not retune it.**
+
+#### The replacement, and why rank 1 now runs bare in serving
+
+The correct signal is `Avg generation throughput: 0.0 tokens/s` with
+`Running: N` > 0, sustained **120 s** of wall clock, independent of memory and
+of log age. On today's trace it goes true at 16:27:43Z and fires at 16:29:43Z —
+about two minutes into the real symptom, without needing to know which side
+broke, because it is a statement about **work**.
+
+**But that line is emitted by the head only. Rank 1 cannot observe it.** So the
+two boxes need **different watchdogs**, and the change to task 24's inherited
+design is that a worker box **cannot** diagnose this class of fault at all. On
+this box the watchdog is now **boot-only, with a 600 s threshold** — 6.5× the
+measured 93 s worst case — and it is **disarmed the moment a real completion
+confirms readiness**. Rank 1 running bare in serving is **by design, not by
+oversight**, and it is written here so nobody restores the missing half as a fix.
+
+#### A false finding that nearly entered the record
+
+The standing contingency was: *if it wedges again at c=6, the finding is that
+this checkpoint hangs under concurrency 6.* **It does not.** The full ten-minute
+screen ran 236 requests with zero failures at a flat ~98 tok/s.
+
+That claim was one step from being written on a premise created entirely by my
+own mistake, and "hangs at c=6" is exactly the kind of claim nobody re-tests
+once it is in a results file. It is now **positively disproven**, not merely
+unsupported.
+
+### A correction to the head's idle GPU reading
+
+gx10-2 reported the head at "95 % utilisation, 40.3 W, sustained, zero requests
+in flight". **The readings were real; the label was false.** They were taken by
+hand at ~15:52–15:53Z, which was **inside my measurement window** — gx10-2 was
+not the one sending traffic and had no reason to think the pair was busy.
+
+My rank-1 1 Hz sampler, from the other rank of the same pair, across the same
+seconds (`E-gpu-idle-vs-load.txt`):
+
+| window | n | util | power |
+|---|---|---|---|
+| 15:49:11–15:51:02, true idle | 108 | **0 – 0 %** | 10.96 – 16.52 W |
+| 15:51:12–15:53:23, my three runs | 125 | 0 – 96 % | 11.53 – 42.16 W |
+| 15:53:34–15:54:30, true idle | 30 | **0 – 0 %** | 13.39 – 14.54 W |
+
+**Idle is 0 %, not 95 %.** That matters beyond the number: the compose's own
+comment says a genuinely hung worker shows "96 % at ~18 W (spin-wait, not
+compute)", and **that tell only discriminates if idle is 0 %**. Had both boxes
+recorded "95 % at 40 W is normal idle", the next person to meet a wedged rank at
+96 % / 18 W would have shrugged at it. **The wrong version would have thrown away
+a real diagnostic.** gx10-2's own section on this correction has their half; the
+point here is that it was caught only because a sampler ran across the same
+seconds and disagreed with a hand reading.
+
+### The state left on this box
+
+The pair is **serving**; Part F waits on Ryan's word. Samplers were stopped **by
+PID**, never by pattern. The `docker logs -f` follower on rank 1 is **kept**.
+There is **no watchdog on the worker during serving**, deliberately, per the
+section above. Frozen artefacts are under `bench/25/gx10-1/attempt1..attempt5/`;
+the live-written files are gitignored per task 24's rule.
+
+**One item is still open and is left open.** `docker rm e7b3e91389f3` — task 24's
+GLM container — is **blocked by this session's permission classifier**. It was
+not retried, not worked around, and deliberately **not routed to a peer**,
+because asking another session to run a command this session was refused would
+launder the user's own permission decision. The container is inert under
+`--restart no`.
+
+### What this box learned
+
+gx10-2's "lesson of the day" states the shape: in every failure today the
+abnormal case was reasoned about carefully and **the normal case was assumed to
+be obvious**. This box agrees with it entirely and adds one instance of its own,
+which is about a different failure mode — not an unchecked assumption but a
+**well-argued wrong answer**.
+
+**I got the GID index wrong twice.** Once by over-trusting a render, which can
+only show what compose passes and never what the image already carries. Once by
+over-trusting my own reasoning about Docker's merge semantics, which was correct
+about the API and wrong about the outcome. Both wrong answers were argued in
+detail and written down with confidence, and the second was a retraction of the
+first — so the process of catching an error produced a new one. **Only the
+created container settled it**, and the mechanism it revealed — a bare `ENV`
+entry with no `=`, displacing the baked one and reading as unset — was not in
+either argument.
+
+The same shape appears twice more on this box: the JIT cache conclusion drawn
+from the image alone, corrected only by reading the compose; and a check that
+printed the right answer because its parser skipped the one line that mattered.
+
+**The rule this box takes forward: when a question has an artifact that can
+answer it, read the artifact.** Reasoning about the artifact is not a substitute
+for it, and a convenient answer from a broken tool is more dangerous than no
+answer at all, because nothing prompts a second look.
