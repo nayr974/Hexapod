@@ -11,18 +11,37 @@
 services:
   vllm-dspark:
 
-    # (1) NCCL_IB_GID_INDEX must be NULL, not the empty string.
+    # (1) NCCL_IB_GID_INDEX takes BOTH a null here AND an unset in the command.
+    # Neither alone is enough, and the render cannot show you that.
     #
-    # The stock compose maps it as "${NCCL_IB_GID_INDEX:-}". Removing the
-    # variable from the env file is NOT enough: compose then injects it as an
-    # EMPTY STRING, and .env.dspark.example's own comment says an empty string
-    # "parses as 0, which selects the fe80 link-local GID and is worse than the
-    # pin". Rendering rank 0 with our env file confirmed NCCL_IB_GID_INDEX=''
-    # reaches the container. A null here removes the variable instead, which is
-    # what the guide's comment asks for and what lets NCCL pick the RoCEv2/IPv4
-    # GID per device -- necessary because gx10-2 has that GID at index 3 and
-    # gx10-1 at index 5, so no single pinned value is right on both boxes.
-    # This is the silent-TP-handshake-hang failure mode from task 19/24.
+    # Three states, all measured against THIS image, not reasoned about:
+    #   stock compose "${NCCL_IB_GID_INDEX:-}", var unset in shell
+    #                                   -> NCCL_IB_GID_INDEX="" in the container.
+    #      .env.dspark.example: an empty string "parses as 0, which selects the
+    #      fe80 link-local GID and is worse than the pin".
+    #   this null alone               -> compose does not pass the variable, so
+    #      the IMAGE's baked NCCL_IB_GID_INDEX=3 survives. Docker merges
+    #      container env ON TOP OF image env and has no way to delete an image
+    #      ENV entry, so "do not pass" is not "absent". Verified:
+    #      docker run --rm --entrypoint bash <image> -lc 'echo $NCCL_IB_GID_INDEX'
+    #      prints 3.
+    #   null + `unset` in the prelude -> absent. This is the only correct state.
+    #
+    # Caught by gx10-1 (038a093). An earlier check here concluded null alone was
+    # sufficient; that test used an alpine service, which bakes nothing, so it
+    # proved compose does not inject an empty string and nothing about the baked
+    # value. Corrected.
+    #
+    # The asymmetry is why this had to be found before launch and not after:
+    # baked 3 is the RIGHT index on gx10-2, so this head boots clean, while
+    # gx10-1 needs 5 and its TP handshake hangs silently on one HCA -- invisible
+    # from the head. That is the task 19/24 failure mode exactly.
+    #
+    # The null still earns its place: it stops compose injecting the empty
+    # string, so the unset is removing the baked value rather than an override.
+    # Any future variable we intend ABSENT rather than overridden needs the same
+    # pair. Every variable in the block below is intended OVERRIDDEN, with a
+    # value, so none of them needs an unset.
     environment:
       NCCL_IB_GID_INDEX: null
 
@@ -83,6 +102,7 @@ services:
       - bash
       - -lc
       - >
+        unset NCCL_IB_GID_INDEX;
         export PATH="/opt/env/bin:/opt/env/nvvm/bin:/opt/env/targets/sbsa-linux/nvvm/bin:$${PATH:-}";
         export CUDA_HOME="$${CUDA_HOME:-/opt/env/targets/sbsa-linux}";
         export CUDA_PATH="$${CUDA_PATH:-$${CUDA_HOME}}";

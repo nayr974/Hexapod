@@ -137,12 +137,44 @@ mounts neither**, and its comment says why:
 > README "vLLM version note"); do not bind-mount a proposer copy here — a copy
 > from one vLLM version crashes another.
 
-All three target files exist inside our image. **Patch 4 is the mandatory one**
-(`DSPARK-SHARED-EXPERT-FIX.md`: without it the always-on shared expert loads
-uninitialised and the draft runs at half speed, silently). Whether the image's
-baked copy is already patched must be settled by `scripts/check-patch4.sh`
-against a running container — the guide's own preflight — **not** by mounting
-a copy. Open until Part D.
+All three target files exist inside our image. Checked what is actually
+mountable, and the answer is nothing:
+
+- **Patch 3 has no file to mount.** `patches/` contains no `0003-*`; the only
+  `patch3-scheduler.py` in the tree is under `verified-deployed-2026-07-04/`,
+  which `CURRENT.md` lists under **"Do not use"**. The real source is
+  `recipe/overlay/vllm/v1/core/sched/scheduler.py`, i.e. baked into the image.
+- **Patch 5 has no mountable source for our image.** `patches/` has
+  `0005-port-vllm-0.25-apply.py` (a port script) and
+  `0005-suppress-stops-in-reasoning.patch` (a diff) — neither is a module to
+  bind-mount, and the compose's own comment warns that a proposer copy from one
+  vLLM version crashes another.
+- **Patch 4 is the mandatory one and is checked, not mounted.**
+  `DSPARK-SHARED-EXPERT-FIX.md`: without it the draft's always-on shared expert
+  loads uninitialised, 12 tensors are dropped via a `logger.debug` invisible at
+  INFO, and decode runs at **about half speed with perfect output quality** —
+  "a warm smoke test passes on a broken deployment". Measured cost on the
+  vision port: count-to-100 50.7 → 80.1 tok/s once restored.
+
+`scripts/check-patch4.sh` takes container names and `docker exec`s into them, so
+it can only run **after** boot. Sequence: boot, run it on both containers, and
+mount `spec-dspark.py` **only if it reports FAIL**. Mount nothing pre-emptively.
+(Settled with gx10-1; the file claims above verified in this clone.)
+
+## 15. `fp8_ds_mla` is not a fallback on this tree
+
+`.env.dspark.example` offers `fp8_ds_mla` as "the conservative choice when
+4-bit KV quality under long agentic context matters more than reach", and both
+names are valid in the image. But
+`benchmarks/campaign-2026-08-20/RESULTS-BLUEY-2026-08-20.md:29` records:
+
+> ✗ KV `fp8_ds_mla` — **label-only on this tree for deepseek_v4** (same 584
+> B/token, same kernels)
+
+So it is not a lever at all here: same bytes per token, same kernels. If
+`nvfp4_ds_mla` misbehaves against these FP8 weights, the real levers are
+`gpu_memory_utilization` and `max_model_len`. Recorded because the example's own
+comment would otherwise send the next person down a dead end.
 
 ## 8. Caches on local disk
 

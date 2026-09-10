@@ -279,6 +279,79 @@ by luck (the GB10 enumerates the same device names on every box; note the image
 bakes both HCAs for UCX but only `rocep1s0f0` for NCCL), plus
 `OMP_NUM_THREADS=4` and `VLLM_ENFORCE_STRICT_TOOL_CALLING=0`.
 
+### Part C.1 (cont.) — the GID index: my earlier conclusion here was wrong
+
+gx10-1 (038a093) found that `NCCL_IB_GID_INDEX: null` is **not** sufficient, and
+it is right. Three states, all measured against this image rather than reasoned
+about:
+
+| compose form | what the container gets |
+|---|---|
+| stock `"${NCCL_IB_GID_INDEX:-}"`, var unset in shell | `NCCL_IB_GID_INDEX=""` — "worse than the pin" |
+| `null` alone | **the image's baked `NCCL_IB_GID_INDEX=3`** |
+| `null` + `unset` in the command prelude | **absent** ✓ |
+
+Docker merges container environment *on top of* the image's, and there is no way
+to delete an image `ENV` entry — so "compose does not pass it" is not the same
+as "the container does not have it". Verified directly:
+`docker run --rm --entrypoint bash <image> -lc 'echo $NCCL_IB_GID_INDEX'`
+prints `3`.
+
+**The earlier entry in this file said the null override gave absence. That test
+used a throwaway `alpine` service, which bakes nothing** — so it proved compose
+does not inject an empty string, and nothing at all about the baked value. The
+render agreed with it, because a render cannot show a value that comes from the
+image. Corrected here rather than edited away.
+
+**The asymmetry is why this mattered before launch.** Baked `3` is the *correct*
+index on gx10-2, so this head would have booted clean and served; gx10-1 needs
+`5`, and its TP handshake would have hung silently on one HCA — invisible from
+the head, which is exactly the shape of task 19 and task 24's failures. A defect
+that only breaks the other box is the kind this pair keeps producing.
+
+Fix: `unset NCCL_IB_GID_INDEX;` at the head of the override's command prelude,
+before the `exec`. The `null` stays — it stops compose injecting the empty
+string, so the `unset` is removing the baked value rather than an override.
+Any variable we intend **absent** rather than **overridden** needs both; every
+other variable in the override carries a value, so none of them needs an unset.
+
+**Acceptance changes accordingly.** In Part D the environment is read with
+`printenv` from the created container *before the engine loads*, on both boxes,
+and that — not the render — is what signs off all 14 variables. A render is
+now known to be blind to exactly the class of defect that would break us.
+
+### Part B.4 — the patches: mount none, check patch 4 after boot
+
+Settled with gx10-1, file claims verified in this clone:
+
+- **Patch 3 has no file to mount.** No `0003-*` in `patches/`; the only
+  `patch3-scheduler.py` is under `verified-deployed-2026-07-04/`, which
+  `CURRENT.md` lists under "Do not use". The live source is
+  `recipe/overlay/vllm/v1/core/sched/scheduler.py` — baked into the image.
+- **Patch 5 has no mountable source for our image**: `patches/` holds a port
+  script and a diff, not a module.
+- **Patch 4 is checked, not mounted.** `scripts/check-patch4.sh` `docker exec`s
+  into a named container, so it runs after boot. Mount `spec-dspark.py` only if
+  it reports FAIL.
+
+Why it is the one that matters, from `DSPARK-SHARED-EXPERT-FIX.md` and the
+script's own header: without patch 4 the DSpark draft's always-on shared expert
+loads **uninitialised**, 12 tensors are dropped through a `logger.debug` that is
+invisible at INFO, and decode runs at **roughly half speed with perfect output
+quality**. "A warm smoke test passes on a broken deployment." Measured cost on
+the vision port: count-to-100 50.7 → 80.1 tok/s once restored. Part E's numbers
+are meaningless until this check has passed.
+
+### Part B.5 — `fp8_ds_mla` is not a fallback on this tree
+
+`.env.dspark.example` offers it as "the conservative choice", and the image
+accepts both names. But `benchmarks/campaign-2026-08-20/RESULTS-BLUEY-2026-08-20.md:29`
+records it as **"label-only on this tree for deepseek_v4 (same 584 B/token, same
+kernels)"**. So it is not a lever: same bytes per token, same kernels. Staying on
+`nvfp4_ds_mla`, and if it misbehaves against these FP8 weights the real levers
+are `gpu_memory_utilization` and `max_model_len`. Recorded because the example's
+own comment would otherwise send the next person down a dead end.
+
 **Not done, and why.** Rank 1's command is gx10-1's to render on gx10-1 — its
 copy differs in `NODE_RANK`, `HEADLESS` and `VLLM_HOST_IP`, and no worker
 touches the other's box. Nothing has been launched.
