@@ -1,0 +1,69 @@
+== Task 26 Part C: the brain on the pair (gx10-1) ==
+when: 2026-09-10T19:35:11Z   brain enabled 19:33:02Z, active
+
+-- brain.env, the five edits (backup brain.env.bak-task26-20260910T193025Z, mode 600) --
+  BRAIN_TIER_A_URL    http://127.0.0.1:8000     -> http://192.168.200.2:8000
+  BRAIN_TIER_B_URL    http://192.168.200.2:8004 -> http://192.168.200.2:8000
+  BRAIN_TIER_A_MODEL  tier-a                    -> deepseek-v4-flash-dspark
+  BRAIN_TIER_B_MODEL  tier-b                    -> deepseek-v4-flash-dspark
+  BRAIN_TIER_B_KEY    commented out (the pair is unkeyed)
+  BRAIN_PREFIX_BLOCK  added = 256, with its reason
+  TTS/STT URLs already on 192.168.200.2 from task 22 -- unchanged, as the brief says.
+
+-- the brief's premise at C.1 was wrong, and it cost nothing because it was checked --
+  There is NO Tier A start barrier. brain.service has only wait-engine.sh tts and
+  wait-engine.sh stt, both already env-driven and already on 192.168.200.2, and NO
+  Requires= at all -- only After=, which is ordering, not dependency. So tier-a-vllm
+  being disabled does not block the start. gx10-2's Tier B unit DID have a hard
+  Requires= and theirs failed on it; ours does not, and the unit's own comment at
+  line 195 records that convention deliberately.
+
+-- THE ALIGNER: the pin took --
+  2026-09-10 19:33:03,852 INFO    brain.app: prefix block: 256 tokens (source env: BRAIN_PREFIX_BLOCK)
+  2026-09-10 19:33:04,249 INFO    brain.app: context: prefix aligned 11154 -> 11520 tokens (+366 padding, 45 block(s) of 256, block size from env, 7 tool(s) counted)
+  For contrast, the last run against the 27B on 2026-09-08:
+    2026-09-08 02:20:19,673 INFO    brain.app: context: prefix aligned 11151 -> 14112 tokens (+2961 padding, 9 block(s) of 1568, block size from metrics, 7 tool
+  So BRAIN_PREFIX_BLOCK=256 was read from env and the stale-log fallback never ran.
+
+-- THE SEALED PREFIX IS 11,520 TOKENS, NOT 14,112 --
+  The 14,112 figure app.py quotes twice is a task-12 number and is STALE. Measured
+  now: bootstrap sealed at 11,264, prelude owns 256, prefix 11,154 -> 11,520 (+366
+  padding, 45 blocks of 256). With history re-sealed for session reachy it becomes
+  13,312 (7 blocks). So a full turn is ~13.3k + 512 tail, and 32768 is ~2.4x -- MORE
+  margin than the ruling assumed, not less.
+
+-- cached_tokens: 'cached None', AND THAT IS A MISSING FIELD, NOT A CACHE MISS --
+  The ledger says: prefix warm 7598 ms (prompt 11706, cached None, 7 tool specs).
+  The naive reading is that the prefix is not caching. It is wrong. This image does
+  not populate prompt_tokens_details AT ALL -- every completion returns
+  'prompt_tokens_details': None, including a 7-token one. The field is absent, so the
+  brain can never observe cache state on this image.
+  THE ENGINE'S OWN COUNTERS PROVE THE CACHE WORKS:
+    vllm:prefix_cache_queries_total 24326
+    vllm:prefix_cache_hits_total    11520
+  11,520 is EXACTLY the sealed prefix size the aligner produced. The whole sealed
+  prefix is being cached and hit. So the prefix is cached as designed; only the
+  reporting path is missing, and any future cached_tokens assertion on this image
+  must read /metrics rather than the usage block.
+
+-- priority: the risk did not materialise --
+  The pair has no --scheduling-policy, but it ACCEPTS priority: both 0 and 1 return
+  200 (C1-priority-test.txt). Ambient jobs are hitting it live and returning 200.
+  No knob needed to be changed. Recorded because the failure mode was silent:
+  a rejection would have failed the prefix warm while ready=True was set anyway.
+
+-- the robot's sockets are up --
+  brain serving /robot and /v1/realtime on ws://192.168.88.1:18792 (and loopback/LAN)
+  the Pi is connected from 192.168.88.2, repeatedly accepted on /v1/realtime
+  enP7s7 carrier 1, robot answers on 192.168.88.2 and 10.0.0.43
+
+-- the one code change, with its reason --
+  brain/gateway_voice/tts.py: strip_reasoning_tags() + _THINK_TAG_RE
+  brain/gateway_voice/session.py: applied to the ACCUMULATED hold buffer BEFORE the
+  clause cut, because (a) safe_release runs before shape_text, so a tag left in
+  perturbs FIRST_CUT_MIN_WORDS, and (b) a streamed tag arrives split across frames
+  and is only whole once the buffer holds both halves.
+  Tests: tests/rules/test_decode_pacing.py -- 6 parametrised cases incl. the verbatim
+  task 25 leak, plus a split-across-frames case. All pass; the whole file passes;
+  import smoke passes. Full make test deferred: its live tests send turns to Tier A,
+  which is the pair under measurement.

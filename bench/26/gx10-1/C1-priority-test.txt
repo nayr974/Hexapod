@@ -1,0 +1,15 @@
+== Task 26 Part C: does the pair accept a non-zero priority? ==
+when: 2026-09-10T19:30:42Z
+why : the brain forwards "priority" on EVERY request (gateway.py:1012, pinned as an
+      invariant by docs/contracts/model-gateway.md:175). Both engines the brain has
+      ever used ran --scheduling-policy priority; THE PAIR'S COMMAND HAS NONE.
+      The prefix warm defaults to priority=1 (gateway.py:851) and its failure is
+      swallowed -- ready=True is set anyway. So a rejection here means the brain
+      comes up looking healthy with an UNCACHED prefix.
+
+-- priority=0 --
+   http=200
+   body: {"id":"chatcmpl-bc10d1b125cf1a4a","object":"chat.completion","created":1789068642,"model":"deepseek-v4-flash-dspark","choices":[{"index":0,"message":{"role":"assistant","content":"OK.","refusal":null,"annotations":null,"audio":null,"function_call":null,"tool_c
+-- priority=1 --
+   http=200
+   body: {"id":"chatcmpl-b2d9314ea6fc4315","object":"chat.completion","created":1789068643,"model":"deepseek-v4-flash-dspark","choices":[{"index":0,"message":{"role":"assistant","content":"OK.","refusal":null,"annotations":null,"audio":null,"function_call":null,"tool_c

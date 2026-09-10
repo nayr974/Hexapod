@@ -74,6 +74,7 @@ from .tts import (
     pause_ms_for,
     safe_release,
     shape_text,
+    strip_reasoning_tags,
     trace_enabled,
 )
 from .turn_end import EouVote, HallucinationFilter, TurnEndpointer
@@ -643,7 +644,12 @@ class VoiceSession:
         text = str(frame.get("text") or "")
         flush = bool(frame.get("flush", False))
         instruct = frame.get("instructions") or None
-        release, self._hold = safe_release(self._hold + text, flush)
+        # Task 26: strip the reasoning parser's leaked `</think>` on the
+        # ACCUMULATED buffer and BEFORE the cut -- a split tag is only whole
+        # here, and a tag left in perturbs the first cut's word count.
+        release, self._hold = safe_release(
+            strip_reasoning_tags(self._hold + text), flush
+        )
         if not release.strip():
             return
         await self._enqueue(release, instruct)

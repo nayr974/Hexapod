@@ -1924,3 +1924,51 @@ async def test_an_ordinary_hold_continuation_is_byte_identical(store, clock):
     assert tail == rest, "not one character of it moved"
     assert [r["json"] for r in store.query("ledger", where={"source": "gateway"})
             if (r["json"] or {}).get("event") == "echo_suppressed"] == []
+
+
+# ---------------------------------------------------------------------------
+# Task 26: the reasoning parser's leaked `</think>` must never be spoken
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        # Task 25 Part E.4, measured verbatim off the 100k prompt.
+        ("48273.</think>The calibration constant is 48273.",
+         "48273.The calibration constant is 48273."),
+        ("<think>", ""),
+        ("</think>", ""),
+        ("</THINK >", ""),
+        ("plain text, no tags", "plain text, no tags"),
+        ("", ""),
+    ],
+)
+def test_reasoning_tags_are_stripped_before_the_clause_cut(raw, expected):
+    """`--reasoning-parser deepseek_v4` leaks a bare closing tag into `content`
+    even with `chat_template_kwargs {"thinking": false}` (task 25 Part E.4).
+
+    Nothing else in the brain strips angle-bracket markup, so left in it is
+    SPOKEN -- and under `first_clause_hold` it lands in the first audio chunk,
+    which is the chunk task 26 Part D times and the one Ryan hears first.
+    """
+    from brain.gateway_voice.tts import strip_reasoning_tags
+
+    assert strip_reasoning_tags(raw) == expected
+
+
+def test_a_reasoning_tag_split_across_stream_frames_is_still_stripped():
+    """The strip runs on the ACCUMULATED hold buffer, not per frame.
+
+    A streamed tag arrives in pieces (`</thi` then `nk>`), so it is only whole
+    once the buffer holds both halves. This is why the call sits on
+    `self._hold + text` in `session.py` `on_tts` rather than inside
+    `shape_text`, which runs after the cut.
+    """
+    from brain.gateway_voice.tts import strip_reasoning_tags
+
+    held = ""
+    for frame in ("Answer is 42.", "</thi", "nk>", " Next clause."):
+        held = strip_reasoning_tags(held + frame)
+    assert "think" not in held
+    assert held == "Answer is 42. Next clause."

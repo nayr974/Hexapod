@@ -86,6 +86,7 @@ __all__ = [
     "note_engine_first_byte",
     "note_engine_request",
     "shape_text",
+    "strip_reasoning_tags",
     "trace_enabled",
     "trace_max_chunks",
 ]
@@ -502,6 +503,30 @@ def note_engine_first_byte(nbytes: int = 0) -> None:
 # --------------------------------------------------------------------------
 # text shaping
 # --------------------------------------------------------------------------
+
+
+#: Task 26: the DeepSeek V4 Flash image runs `--reasoning-parser deepseek_v4`
+#: and leaks a bare closing `</think>` into `content` even with
+#: `chat_template_kwargs {"thinking": false}` -- measured in task 25 Part E.4,
+#: where a 100k answer came back as `48273.</think>The calibration constant...`.
+#: Nothing else in the brain strips angle-bracket markup: the `[TAG]` grammar
+#: only removes bracketed action tags and `shape_text` only rewrites dashes and
+#: emoji. Left in, the tag is SPOKEN, and under `first_clause_hold` it lands in
+#: the first audio chunk -- the one task 26 Part D times.
+#:
+#: Applied to the accumulated hold buffer BEFORE the clause cut, not inside
+#: `shape_text`, for two reasons: the cut runs first (`session.py` `on_tts`
+#: calls `safe_release` before `_enqueue`), so a tag left in still perturbs
+#: `FIRST_CUT_MIN_WORDS`; and a streamed tag can arrive split across frames, so
+#: it is only whole once the buffer holds both halves.
+_THINK_TAG_RE = re.compile(r"</?think\s*>", re.IGNORECASE)
+
+
+def strip_reasoning_tags(text: str) -> str:
+    """Remove bare `<think>` / `</think>` markers the reasoning parser leaks."""
+    if not text:
+        return text
+    return _THINK_TAG_RE.sub("", text)
 
 
 def shape_text(text: str) -> str:
