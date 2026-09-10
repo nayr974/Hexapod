@@ -75,3 +75,49 @@
   re-arming a detector that has demonstrably killed a healthy engine
   mid-measurement. A watchdog on this box cannot observe the signal that
   matters; if one is wanted, it belongs on rank 0.
+
+-- THE FLOOR AUDIT, run on both ranks after the fact --
+
+gx10-2 audited their own watchdog against their 1 Hz sampler for the same
+window and found the memory term was TRUE FOR EVERY SECOND OF IT:
+  rank 0: 614 of 614 rows below the 2 GiB floor (100.0 %), highest MemFree 1.68 GiB
+
+The same audit on rank 1's trace, for the screen window 16:22:52-16:27:18Z:
+  rows                        : 265
+  rows below the 2 GiB floor  : 181  (68.3 %)
+  MemFree min / median / max  : 1.20 / 1.96 / 2.28 GiB
+
+So the median was 0.04 GiB UNDER the floor. On both boxes 2 GiB is not a safety
+margin for this configuration -- it is a line drawn through the middle of its
+normal operating point, inherited from GLM's very different memory profile in
+task 24.
+
+THE CONSEQUENCE IS SHARPER THAN EITHER FAULT: neither watchdog was ever really a
+two-term detector. Both were SINGLE-TERM detectors on staleness, wearing a
+memory term as decoration, because the memory term was almost always true. The
+entire decision rested on the staleness term in both cases.
+
+AND STALENESS IS NOT A HEALTH SIGNAL ON THIS STACK, IN EITHER ROLE:
+  * a headless WORKER is silent while serving normally  -> mine killed a busy worker
+  * an idle HEAD stops emitting throughput lines        -> theirs would kill an idle head
+    (task 24's attempt-3 log has a six-hour silent stretch proving it)
+One bug, two symptoms. Delete the term; do not retune it. If a memory floor is
+ever wanted again it must be derived from THIS stack's measured operating point
+-- 1.2-1.7 GiB on the head, 1.2-2.3 GiB on the worker under load -- and not
+carried from another model's profile.
+
+-- what the replacement would have done today --
+"Avg generation throughput: 0.0 tokens/s" with "Running: N" > 0, sustained
+120 s: goes true at 16:27:43Z, fires at 16:29:43Z. It catches the real symptom
+about two minutes in WITHOUT needing to know whether the cause was the worker or
+the stack -- it is a statement about work, so it is agnostic to which side broke.
+
+-- ONE THING THAT MUST NOT ENTER THE RESULTS --
+The contingency "if it wedges again at c=6, this checkpoint hangs under
+concurrency 6" was about to be triggered on a false premise. THERE IS NO
+EVIDENCE OF A CONCURRENCY LIMIT. The pair ran c=6 for 4 min 26 s with 89
+requests, 22,784 tokens and ZERO failures, and the aggregate was still CLIMBING
+when the watchdog shot the worker: 51.2, 76.8, 85.3, 89.6, 90.5, 93.9, 93.9,
+94.9 tok/s. A curve still rising is the opposite of saturation. "Hangs at c=6"
+would be a fabrication built on my mistake, and it is exactly the kind of claim
+nobody re-tests.

@@ -1,0 +1,79 @@
+2026-09-10T16:14:41.307752000Z serving with chat-template-kwargs={"thinking":false}
+2026-09-10T16:14:44.709632000Z WARNING 09-10 16:14:44 [envs.py:2194] Unknown vLLM environment variable detected: VLLM_SKIP_INIT_MEMORY_CHECK
+2026-09-10T16:14:44.709895000Z WARNING 09-10 16:14:44 [envs.py:2194] Unknown vLLM environment variable detected: VLLM_TRITON_MLA_SPARSE
+2026-09-10T16:14:44.712970000Z INFO 09-10 16:14:44 [config.py:801] Detected quantization_config.scale_fmt=ue8m0; enabling UE8M0 for DeepGEMM.
+2026-09-10T16:14:44.715057000Z INFO 09-10 16:14:44 [model.py:617] Resolved architecture: DeepseekV4ForCausalLM
+2026-09-10T16:14:44.715100000Z INFO 09-10 16:14:44 [model.py:1752] Using max model len 1048576
+2026-09-10T16:14:45.680566000Z INFO 09-10 16:14:45 [cache.py:262] Using nvfp4_ds_mla data type to store kv cache. It reduces the GPU memory footprint and boosts the performance. Meanwhile, it may cause accuracy drop without a proper scaling factor
+2026-09-10T16:14:45.680741000Z INFO 09-10 16:14:45 [arg_utils.py:1905] Inferred data_parallel_rank 0 from node_rank 1
+2026-09-10T16:14:45.683740000Z INFO 09-10 16:14:45 [model.py:617] Resolved architecture: DeepSeekV4DSparkModel
+2026-09-10T16:14:45.683885000Z INFO 09-10 16:14:45 [model.py:1752] Using max model len 1048576
+2026-09-10T16:14:45.684321000Z INFO 09-10 16:14:45 [scheduler.py:239] Chunked prefill is enabled with max_num_batched_tokens=8192.
+2026-09-10T16:14:45.684482000Z INFO 09-10 16:14:45 [vllm.py:977] Asynchronous scheduling is enabled.
+2026-09-10T16:14:45.684542000Z INFO 09-10 16:14:45 [kernel.py:274] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+2026-09-10T16:14:45.684613000Z WARNING 09-10 16:14:45 [vllm.py:1719] Truncating max_cudagraph_capture_size to 8
+2026-09-10T16:14:46.281702000Z INFO 09-10 16:14:46 [compilation.py:321] Enabled custom fusions: norm_quant, act_quant
+2026-09-10T16:14:46.282050000Z INFO 09-10 16:14:46 [serve.py:212] Launching vLLM (v0.21.1rc1.dev339+g1967a5627bc3) headless multiproc executor, with head node address 192.168.200.2:25000 for torch.distributed process group.
+2026-09-10T16:14:49.987985000Z (Worker pid=101) INFO 09-10 16:14:49 [parallel_state.py:1422] world_size=2 rank=1 local_rank=0 distributed_init_method=tcp://192.168.200.2:25000 backend=nccl
+2026-09-10T16:15:50.472488000Z (Worker pid=101) INFO 09-10 16:15:50 [nccl.py:24] Found nccl from environment variable VLLM_NCCL_SO_PATH=/opt/env/lib/python3.12/site-packages/nvidia/nccl/lib/libnccl.so.2
+2026-09-10T16:15:51.306277000Z (Worker pid=101) WARNING 09-10 16:15:51 [symm_mem.py:66] SymmMemCommunicator: Device capability 12.1 not supported, communicator is not available.
+2026-09-10T16:15:51.355476000Z (Worker pid=101) INFO 09-10 16:15:51 [nccl.py:24] Found nccl from environment variable VLLM_NCCL_SO_PATH=/opt/env/lib/python3.12/site-packages/nvidia/nccl/lib/libnccl.so.2
+2026-09-10T16:15:51.751277000Z (Worker pid=101) INFO 09-10 16:15:51 [parallel_state.py:1735] rank 1 in world size 2 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 1, EP rank 1, EPLB rank N/A
+2026-09-10T16:15:51.951072000Z (Worker pid=101) INFO 09-10 16:15:51 [dspark_proposer.py:159] DSpark GPU rejected-context mask enabled. Rejected target suffix rows are masked during draft main-KV cache update without synchronizing rejection counts to CPU.
+2026-09-10T16:15:51.951198000Z (Worker pid=101) INFO 09-10 16:15:51 [dspark_proposer.py:170] DSpark fast draft-output mode enabled: confidence head and returned draft logits are skipped on the hot path.
+2026-09-10T16:15:51.951246000Z (Worker pid=101) WARNING 09-10 16:15:51 [__init__.py:204] min_p and logit_bias parameters won't work with speculative decoding.
+2026-09-10T16:15:52.147347000Z (Worker_TP1 pid=101) INFO 09-10 16:15:52 [quant_config.py:73] DeepSeek V4 expert_dtype resolved to 'fp4'
+2026-09-10T16:15:52.250195000Z (Worker_TP1 pid=101) INFO 09-10 16:15:52 [deep_gemm.py:117] DeepGEMM E8M0 enabled on current platform.
+2026-09-10T16:15:52.370196000Z (Worker_TP1 pid=101) INFO 09-10 16:15:52 [attention.py:930] Using probe DeepSeek V4 nvfp4_ds_mla KV cache format.
+2026-09-10T16:15:52.380797000Z (Worker_TP1 pid=101) INFO 09-10 16:15:52 [mxfp4.py:389] Using 'B12X' Mxfp4 MoE backend.
+2026-09-10T16:15:52.557037000Z (Worker_TP1 pid=101) INFO 09-10 16:15:52 [attention.py:1051] Using FP8 indexer cache for Lightning Indexer.
+2026-09-10T16:15:55.928311000Z (Worker_TP1 pid=101) INFO 09-10 16:15:55 [weight_utils.py:922] Filesystem type for checkpoints: EXT4. Checkpoint size: 155.43 GiB. Available RAM: 34.99 GiB.
+2026-09-10T16:15:55.928681000Z (Worker_TP1 pid=101) INFO 09-10 16:15:55 [weight_utils.py:952] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre) and the checkpoint size (155.43 GiB) exceeds 90% of available RAM (34.99 GiB).
+2026-09-10T16:17:28.539739000Z (Worker_TP1 pid=101) INFO 09-10 16:17:28 [default_loader.py:397] Loading weights took 92.61 seconds
+2026-09-10T16:17:28.598243000Z (Worker_TP1 pid=101) INFO 09-10 16:17:28 [mxfp4.py:1789] Using MoEPrepareAndFinalizeNoDPEPModular
+2026-09-10T16:17:40.851781000Z (Worker_TP1 pid=101) INFO 09-10 16:17:40 [gpu_model_runner.py:5337] Loading drafter model...
+2026-09-10T16:17:40.858709000Z (Worker_TP1 pid=101) INFO 09-10 16:17:40 [vllm.py:977] Asynchronous scheduling is enabled.
+2026-09-10T16:17:40.858797000Z (Worker_TP1 pid=101) INFO 09-10 16:17:40 [kernel.py:274] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+2026-09-10T16:17:40.858994000Z (Worker_TP1 pid=101) INFO 09-10 16:17:40 [kernel.py:274] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+2026-09-10T16:17:41.315429000Z (Worker_TP1 pid=101) INFO 09-10 16:17:41 [dspark.py:494] DSpark replicated Markov W1 enabled for model.layers.45.markov_head. This removes the per-position vocab-parallel embedding all-reduce.
+2026-09-10T16:17:41.317970000Z (Worker_TP1 pid=101) INFO 09-10 16:17:41 [dspark.py:767] DSpark local vocab-parallel argmax is enabled. This is experimental and may add per-position synchronization overhead.
+2026-09-10T16:17:41.360545000Z (Worker_TP1 pid=101) WARNING 09-10 16:17:41 [vllm.py:2159] `torch.compile` is turned on, but the model /models/deepseek-v4-flash-dspark-ablit does not support it. Please open an issue on GitHub if you want it to be supported.
+2026-09-10T16:17:41.414440000Z (Worker_TP1 pid=101) INFO 09-10 16:17:41 [weight_utils.py:922] Filesystem type for checkpoints: EXT4. Checkpoint size: 155.43 GiB. Available RAM: 28.98 GiB.
+2026-09-10T16:17:41.414606000Z (Worker_TP1 pid=101) INFO 09-10 16:17:41 [weight_utils.py:952] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre) and the checkpoint size (155.43 GiB) exceeds 90% of available RAM (28.98 GiB).
+2026-09-10T16:18:09.513855000Z (Worker_TP1 pid=101) INFO 09-10 16:18:09 [default_loader.py:397] Loading weights took 28.10 seconds
+2026-09-10T16:18:10.362383000Z (Worker_TP1 pid=101) INFO 09-10 16:18:10 [llm_base_proposer.py:1334] Detected MTP model. Sharing target model embedding weights with the draft model.
+2026-09-10T16:18:10.362578000Z (Worker_TP1 pid=101) INFO 09-10 16:18:10 [llm_base_proposer.py:1390] Detected MTP model. Sharing target model lm_head weights with the draft model.
+2026-09-10T16:18:10.362645000Z (Worker_TP1 pid=101) INFO 09-10 16:18:10 [llm_base_proposer.py:1424] Detected MTP model with topk_indices_buffer. Sharing target model topk_indices_buffer with the draft model.
+2026-09-10T16:18:10.683045000Z (Worker_TP1 pid=101) INFO 09-10 16:18:10 [gpu_model_runner.py:5408] Model loading took 79.52 GiB memory and 138.242035 seconds
+2026-09-10T16:19:01.189782000Z (Worker_TP1 pid=101) INFO 09-10 16:19:01 [backends.py:1089] Using cache directory: /vllm-cache/torch_compile_cache/20dfd331c1/rank_1_0/backbone for vLLM's torch.compile
+2026-09-10T16:19:01.192436000Z (Worker_TP1 pid=101) INFO 09-10 16:19:01 [backends.py:1148] Dynamo bytecode transform time: 1.00 s
+2026-09-10T16:19:02.003725000Z (Worker_TP1 pid=101) INFO 09-10 16:19:02 [backends.py:292] Directly load the compiled graph(s) for compile range (1, 8192) from the cache, took 0.212 s
+2026-09-10T16:19:02.010327000Z (Worker_TP1 pid=101) INFO 09-10 16:19:02 [decorators.py:311] Directly load AOT compilation from path /vllm-cache/torch_compile_cache/torch_aot_compile/decb35110ca970490973248e96ecf944a0d91757196ab6aa930d642645734089/rank_1_0/model
+2026-09-10T16:19:02.010503000Z (Worker_TP1 pid=101) INFO 09-10 16:19:02 [monitor.py:53] torch.compile took 1.82 s in total
+2026-09-10T16:19:08.892543000Z (Worker_TP1 pid=101) INFO 09-10 16:19:08 [monitor.py:81] Initial profiling/warmup run took 6.88 s
+2026-09-10T16:19:09.948295000Z (Worker_TP1 pid=101) INFO 09-10 16:19:09 [gpu_model_runner.py:6568] Profiling CUDA graph memory: PIECEWISE=1 (largest=6), FULL=1 (largest=6)
+2026-09-10T16:19:13.443851000Z (Worker_TP1 pid=101) INFO 09-10 16:19:13 [gpu_model_runner.py:6654] Estimated CUDA graph memory: 0.21 GiB total
+2026-09-10T16:19:13.653765000Z (Worker_TP1 pid=101) INFO 09-10 16:19:13 [gpu_worker.py:466] Available KV cache memory: 18.17 GiB
+2026-09-10T16:19:13.653927000Z (Worker_TP1 pid=101) WARNING 09-10 16:19:13 [gpu_worker.py:498] CUDA graph memory profiling is disabled (VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0). Without it, CUDA graph memory is not accounted for during KV cache allocation, which may require lowering --gpu-memory-utilization to avoid OOM. Consider re-enabling it (the default as of v0.21.0) and increasing --gpu-memory-utilization from 0.8500 to 0.8517.
+2026-09-10T16:19:17.991578000Z (Worker_TP1 pid=101) INFO 09-10 16:19:17 [deepseek_v4_mhc_warmup.py:200] Warming up DeepSeek V4 mHC kernels for token sizes: [1, 2, 4, 6, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192]
+2026-09-10T16:19:18.354861000Z (Worker_TP1 pid=101) INFO 09-10 16:19:18 [deepseek_v4_mhc_warmup.py:209] DeepSeek V4 mHC warmup finished in 0.36 seconds.
+2026-09-10T16:19:18.355265000Z (Worker_TP1 pid=101) INFO 09-10 16:19:18 [kernel_warmup.py:624] Warming up DeepSeek V4 sparse MLA attention for mixed tokens=16 and prefill tokens=8192.
+2026-09-10T16:19:19.010153000Z (Worker_TP1 pid=101) 2026-09-10 16:19:19,009 - INFO - autotuner.py:1837 - flashinfer.jit: [Autotuner]: Loaded 30 configs from /vllm-cache/flashinfer_autotune_cache/0.6.12/121a/498618cac898f83b9ffe50c508c3c93e92600eadba1ceddd76fb51c3909dd394/autotune_configs.json
+2026-09-10T16:19:19.010470000Z (Worker_TP1 pid=101) INFO 09-10 16:19:19 [kernel_warmup.py:592] DeepSeek V4 sparse MLA decode autotune cache loaded on rank 1 from /vllm-cache/flashinfer_autotune_cache/0.6.12/121a/498618cac898f83b9ffe50c508c3c93e92600eadba1ceddd76fb51c3909dd394/autotune_configs.json.
+2026-09-10T16:19:19.016033000Z (Worker_TP1 pid=101) 2026-09-10 16:19:19,015 - INFO - autotuner.py:961 - flashinfer.jit: [Autotuner]: Config cache hit for sparse_mla_sm120_decode_dsv4 (runner=SparseMlaDecodeV3Runner, source=config file)
+2026-09-10T16:19:25.844191000Z (Worker_TP1 pid=101) INFO 09-10 16:19:25 [kernel_warmup.py:498] Warming up DeepSeek V4 request preparation kernels.
+2026-09-10T16:19:27.664759000Z (Worker_TP1 pid=101) 2026-09-10 16:19:27,663 - INFO - autotuner.py:622 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-09-10T16:19:29.515165000Z (Worker_TP1 pid=101) 2026-09-10 16:19:29,513 - INFO - autotuner.py:641 - flashinfer.jit: [Autotuner]: Autotuning process ends
+2026-09-10T16:19:31.843309000Z (Worker_TP1 pid=101) INFO 09-10 16:19:31 [gpu_model_runner.py:6745] Graph capturing finished in 2 secs, took 0.14 GiB
+2026-09-10T16:19:31.843973000Z (Worker_TP1 pid=101) INFO 09-10 16:19:31 [gpu_worker.py:619] CUDA graph pool memory: 0.14 GiB (actual), 0.21 GiB (estimated), difference: 0.07 GiB (48.4%).
+2026-09-10T16:19:31.970521000Z (Worker_TP1 pid=101) INFO 09-10 16:19:31 [jit_monitor.py:54] Kernel JIT monitor activated — Triton JIT compilations during inference will be logged as warnings.
+2026-09-10T16:22:52.969892000Z (Worker_TP1 pid=101) WARNING 09-10 16:22:52 [jit_monitor.py:103] Triton kernel JIT compilation during inference: _compute_prefill_metadata_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+2026-09-10T16:22:58.959617000Z (Worker_TP1 pid=101) 2026-09-10 16:22:53  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:133): TileLang begins to compile kernel `mhc_pre_big_fuse_with_norm_tilelang` with `out_idx=None`
+2026-09-10T16:22:58.959888000Z (Worker_TP1 pid=101) 2026-09-10 16:22:58  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:141): TileLang completes to compile kernel `mhc_pre_big_fuse_with_norm_tilelang`
+2026-09-10T16:22:58.959924000Z (Worker_TP1 pid=101) WARNING 09-10 16:22:58 [jit_monitor.py:103] Triton kernel JIT compilation during inference: _pack_topk_routes_prefix_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+2026-09-10T16:22:59.054292000Z (Worker_TP1 pid=101) WARNING 09-10 16:22:59 [jit_monitor.py:103] Triton kernel JIT compilation during inference: _pack_topk_routes_post_prefix_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+2026-09-10T16:23:13.849239000Z (Worker_TP1 pid=101) WARNING 09-10 16:23:13 [jit_monitor.py:103] Triton kernel JIT compilation during inference: _build_prefill_chunk_metadata_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+2026-09-10T16:23:13.926816000Z (Worker_TP1 pid=101) WARNING 09-10 16:23:13 [jit_monitor.py:103] Triton kernel JIT compilation during inference: _compute_global_topk_indices_and_lens_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+2026-09-10T16:27:18.709985000Z (Worker_TP1 pid=101) INFO 09-10 16:27:18 [multiproc_executor.py:775] Parent process exited, terminating worker queues
+2026-09-10T16:27:29.428646000Z /opt/env/lib/python3.12/multiprocessing/resource_tracker.py:279: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
+2026-09-10T16:27:29.428940000Z   warnings.warn('resource_tracker: There appear to be %d '
