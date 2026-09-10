@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 25 (2026-09-10): DeepSeek V4 Flash DSpark, abliterated, on the pair
+
+Ryan's word: "using this as a guide, github.com/tonyd2wild/DeepSeek-v4-Flash-Vision-Exp-DSpark-1M-NVFP4-KV-2x-DGX-Spark,
+let's try this model, huggingface.co/drowzeys/keys-DeepSeekV4-Flash-GA-0731-Dspark-Abliterated-Anchored-Tensors,
+on the two devices." Brief: `docs/tasks/25-deepseek-pair.md`. The GLM pair
+comes down first (task 24 Part F on both boxes). New worker sessions
+today: gx10-1 `gx10-1-squishy-cherny [2b4f23]`, gx10-2
+`gx10-2-composed-quokka [bbf5e3]`; address them by those names. The
+mismatch is stated in the brief: the guide is the Vision-Exp recipe and
+Ryan's checkpoint is a text-only FP8 DSpark-merged 0731 whose own card
+serves it with the MiaAI-Lab/Anemll recipe; this task runs it in the
+guide's text-only lane and stops with the exact refusal if the image
+will not take it, the fallback being the Mia recipe at Ryan's call. The
+checkpoint is gated; Ryan accepts its terms, the token on both boxes
+already exists. Same rules as task 24 (no mstflint, no sudo by a worker,
+no --rm, staleness watchdog, two failures and stop, ten-minute screen).
+
 ## GLM-5.3-Flash is running on the pair (2026-09-08 07:29Z, attempt 3)
 
 `/health` 200 on gx10-2:8000 at 07:29:12Z, 12 m 57 s after gx10-1's rank
