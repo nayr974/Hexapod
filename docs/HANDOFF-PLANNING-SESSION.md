@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 26 Part D answered (2026-09-10 21:00Z): TTS does not hold real time beside the pair either
+
+gx10-1's trace (86ec5e0), medians of three: pair idle, TTS first chunk
+581 ms and 1.26x real time; pair decoding one reply, 3,770 ms and 0.43x;
+decoding two replies, 3,654 ms and 0.45x. Task 19 on the 27B: 570 ms
+idle, 3,953 ms busy, 0.44x. Within a few percent on every axis, so the
+collapse is not the decoder's identity, and the penalty saturates at one
+reply (a second costs almost nothing more), so throttling concurrency
+would not help. Ten harness turns on the pair: first audio p50 2.39 s
+(task 19 remote 2.21 s), eos to final 0.39 s, first delta 0.79 s,
+underruns 7 over 9 turns, `behind` p50 9.8 s. The prefix-cache clause is
+closed: hits +402k over the ten turns at 90.7 % of queries, the prefix
+caches and hits. **The finding:** any GPU that is decoding starves a
+co-resident TTS engine below real time, whatever the model; the only
+configurations that have held real time are TTS on a GPU that is not
+decoding (task 19) or TTS with the decoder idle. The next lever,
+recorded not built: serialise at clause granularity in the brain, decode
+a clause, hold decode while TTS renders it (1.26x real time beside an
+idle pair renders a 2 s clause in 1.6 s while the previous one plays),
+resume; the first-clause hold is the same mechanism applied once. The
+pair's speed is what makes it plausible where the 27B's would not have
+been. Two process faults recorded: `run_turns.sh` writes into task 15's
+bench directory by default (restored byte-identical; the script wants an
+`--out`); the ten-turn store snapshot (26 MB) went to `~/bench-archive/26/`.
+Part E, Ryan's turns, is next; the state stays until he says.
+
 ## Task 26 (2026-09-10 20:00Z): the brain is on the pair; Part D running
 
 Parts A to C done (b7ee615, a20949d): the pair relaunched at 0.75 and
