@@ -236,6 +236,49 @@ serve /models/deepseek-v4-flash-dspark-ablit  --port 8000  --node-rank 0
 `NCCL_IB_GID_INDEX` absent, `VLLM_CACHE_ROOT=/vllm-cache` on node-local NVMe,
 `restart: no`, no `--hf-overrides`, no `ds4v_*` mounts.
 
+### Part C.1 (cont.) — a fourth defect class: the image's baked environment
+
+gx10-1's Part B (9c9154f) found that the image bakes a full fabric environment
+and that **`docker-compose.dspark.yml` has no `env_file`**, so it delivers only
+the variable names its `environment:` block lists. A value set in `env.dspark`
+whose name is not in that block **never reaches the container**, and the baked
+value survives. Confirmed here against this image's own `Config.Env`: 84 baked
+variables, 71 passed by compose, 23 falling through — seven of them
+fabric-relevant.
+
+**This bit my own rank 0 render.** `NCCL_IB_ADDR_RANGE` is the launch-breaker:
+`env.dspark` sets `192.168.200.0/22`, the image bakes `192.168.192.0/24`, the
+compose passes neither — so the baked value would have won, and **neither of
+our fabric addresses is inside it** (`192.168.200.2/30` plane A,
+`192.168.201.2/30` plane B). The env file looked right and the container would
+not have been.
+
+**One correction to the hand-off.** It described `enP7s7` as "the dead wired
+port on gx10-2". It is not dead here — it is the **LAN**: `10.0.0.45/24`,
+MTU 1500, UP, and it is the address Part F points Open WebUI at. `MN_IF_NAME`
+and `OMPI_MCA_btl_tcp_if_include` bake to it. A live wrong interface is worse
+than a dead one: instead of failing loudly it would quietly carry traffic over
+the 1500-MTU LAN rather than the 9000-MTU RoCE fabric. (`NCCL_SOCKET_IFNAME`,
+`GLOO_SOCKET_IFNAME` and `TP_SOCKET_IFNAME` bake to `enP7s7` too, but the
+compose lists those, so `env.dspark` had already overridden them.)
+
+Also baked and unchosen: `NODE_IP=192.168.50.58` (an address on neither box)
+and `NCCL_P2P_DISABLE=1` (in neither the example nor the compose).
+`NCCL_IB_ROCE_VERSION_NUM=2` and `NCCL_IB_ADDR_FAMILY=AF_INET` happen to bake to
+the values we want — now listed anyway, because a value we depend on should be
+chosen rather than inherited by luck.
+
+All seven added to the override; `NCCL_P2P_DISABLE` and `NODE_IP` added to
+`env.dspark` so gx10-1 takes them from the same file. Re-rendered and checked
+variable by variable: **14 of 14 correct, `NCCL_IB_GID_INDEX` absent.**
+
+Of the remaining 16 fall-throughs — toolchain and conda paths the compose
+command re-exports anyway — three are worth knowing:
+`UCX_NET_DEVICES=rocep1s0f0:1,roceP2p1s0f0:1` names **both** our HCAs correctly
+by luck (the GB10 enumerates the same device names on every box; note the image
+bakes both HCAs for UCX but only `rocep1s0f0` for NCCL), plus
+`OMP_NUM_THREADS=4` and `VLLM_ENFORCE_STRICT_TOOL_CALLING=0`.
+
 **Not done, and why.** Rank 1's command is gx10-1's to render on gx10-1 — its
 copy differs in `NODE_RANK`, `HEADLESS` and `VLLM_HOST_IP`, and no worker
 touches the other's box. Nothing has been launched.

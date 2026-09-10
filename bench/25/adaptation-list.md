@@ -192,3 +192,52 @@ that A/B ran without the Patch 4 mount, which collapses draft acceptance.
 
 This will be our first boot of this image on this topology. Task 24 lost time
 to watchdogs twice, in both directions. The brief already allows 60 minutes.
+
+## 14. The image bakes a fabric environment, and compose passes only what it lists
+
+Raised by gx10-1's Part B (`bench/25/gx10-1/B4-image-env-findings.md`),
+confirmed here against this image's own `Config.Env`. **`docker-compose.dspark.yml`
+has no `env_file`**, so it delivers only the names in its `environment:` block.
+A value set in `env.dspark` whose name is *not* in that block never reaches the
+container, and the image's baked value survives instead.
+
+Rendered rank 0 and compared all 84 baked variables against the 71 compose
+passes. Seven fabric-relevant ones fell through:
+
+| variable | baked | why it matters here |
+|---|---|---|
+| `NCCL_IB_ADDR_RANGE` | `192.168.192.0/24` | **launch-breaker.** `env.dspark` sets `192.168.200.0/22`; without an override the baked value wins and **neither** of our fabric addresses (`192.168.200.2/30`, `192.168.201.2/30`) is inside it |
+| `MN_IF_NAME` | `enP7s7` | see below |
+| `OMPI_MCA_btl_tcp_if_include` | `enP7s7` | see below |
+| `NODE_IP` | `192.168.50.58` | an address on neither box |
+| `NCCL_P2P_DISABLE` | `1` | in neither the example nor the compose; nobody chose it |
+| `NCCL_IB_ROCE_VERSION_NUM` | `2` | happens to equal ours |
+| `NCCL_IB_ADDR_FAMILY` | `AF_INET` | happens to equal ours |
+
+**`enP7s7` is not dead on gx10-2.** The hand-off described it as "the dead wired
+port on gx10-2". It is the **LAN interface**: `10.0.0.45/24`, MTU 1500, UP — the
+very address Part F points Open WebUI at. A live wrong interface is worse than a
+dead one: `MN_IF_NAME` and `OMPI_MCA_btl_tcp_if_include` left at the baked value
+would quietly carry traffic over the 1500-MTU LAN instead of the 9000-MTU RoCE
+fabric, rather than failing loudly. (`NCCL_SOCKET_IFNAME`, `GLOO_SOCKET_IFNAME`
+and `TP_SOCKET_IFNAME` also bake to `enP7s7`, but the compose *does* list those,
+so `env.dspark` already overrode them.)
+
+All seven are now in `bench/25/docker-compose.override.yml`, and the two with no
+prior line (`NCCL_P2P_DISABLE`, and `NODE_IP` which tracks `VLLM_HOST_IP`) were
+added to `env.dspark` so gx10-1 picks them up from the same file. Re-rendered:
+14 of 14 fabric variables correct, `NCCL_IB_GID_INDEX` absent.
+
+The other 16 fall-throughs are toolchain and conda paths (`CUDA_HOME`,
+`NVCC_PREPEND_FLAGS`, `MAMBA_*`, `PATH`, `HOME=/tmp`, …) which are correct as
+baked and which the compose command re-exports anyway. Three are worth knowing
+rather than changing:
+
+- **`UCX_NET_DEVICES=rocep1s0f0:1,roceP2p1s0f0:1`** — names **both** of our
+  HCAs, correctly, by luck: the GB10 enumerates the same device names on every
+  box. Note the image is internally inconsistent here, baking both HCAs for UCX
+  but only `rocep1s0f0` for NCCL.
+- **`OMP_NUM_THREADS=4`**, in neither the example nor the compose.
+- **`VLLM_ENFORCE_STRICT_TOOL_CALLING=0`** and `TRITON_CACHE_AUTOTUNING=1`.
+  The Triton autotune cache still lands node-local because the compose points
+  `TRITON_CACHE_DIR` at `/vllm-cache/triton-cache`.
