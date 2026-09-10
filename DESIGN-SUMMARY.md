@@ -715,12 +715,21 @@ As the controller it is the wrong place: it has no servo bus, so joint
 targets would add a hop and a dependency on the camera to the loop that
 must never stop; the microcontroller keeps the reflex layer and the
 deadline, the policy runs on the GX10's CPU with the camera's CPU as a
-fallback host, the map comes from the camera. Consequence: with
-perception off the brain's GPU, the walking layout's split by role
-rests on speech and the small models alone, and one box carrying the
-brain plus speech is back on the table if the clause-serial schedule
-(task 27) or a CPU voice proves out. The on-camera models are task 16's
-Part D list, for when the unit arrives.
+fallback host, the map comes from the camera. What the camera carries is decided by
+measurement when it arrives, not assumed (Ryan: "it depends, we maybe
+want some perception on both GX10 depending on what models run with
+reasonable performance on the camera, or if we want other vision
+processing"): the models that run acceptably on its NPU at the rate the
+policy needs live there; everything else, and any further vision work
+(faces and identity, the scene gist, anything a large model should look
+at) lands on a GX10, so both boxes may carry perception. The walking
+layout's default is unchanged: a brain box that may saturate its GPU,
+and a timely box for speech and whatever perception is not on the
+camera; the camera's compute widens what the timely box can afford
+rather than replacing it. One box carrying the brain plus speech comes
+back on the table only if the clause-serial schedule (task 27) or a CPU
+voice proves out. The on-camera models are task 16's Part D list, for
+when the unit arrives.
 
 Modelling rules that decide sim-to-real on this robot:
 
