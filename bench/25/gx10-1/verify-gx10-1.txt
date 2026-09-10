@@ -1,0 +1,8 @@
+repo      : drowzeys/keys-DeepSeekV4-Flash-GA-0731-Dspark-Abliterated-Anchored-Tensors
+local dir : /var/tmp/deepseek-v4-flash-dspark-ablit
+files     : 81
+LFS sha256 verified : 50 ok, 0 bad
+non-LFS size checked: 31 ok, 0 bad
+missing   : 0
+bytes     : 166899479893 (155.44 GiB) in 109.8 s = 1.52 GB/s
+index     : /home/ryan/Repos/Hexapod/bench/25/gx10-1/index-gx10-1-verified.txt (81 rows)

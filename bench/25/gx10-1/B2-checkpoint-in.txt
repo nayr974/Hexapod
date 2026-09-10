@@ -1,0 +1,49 @@
+== Task 25 B.2 on gx10-1: the checkpoint, in over the fabric and verified ==
+when: 2026-09-10T15:11:26Z
+
+-- transfer --
+  host          : gx10-1 (node 1)   start 2026-09-10T14:49:10+00:00
+  server        : gx10-2 python3 -m http.server on :8099, read-only,
+  transport     : xargs -P4 + curl 8.5.0
+  index.txt     : 86 lines, 81 data rows, saved to /home/ryan/Repos/Hexapod/bench/25/gx10-1/index-from-gx10-2.txt
+  hub list      : 81 rows, 166899479893 B
+  df before     : /dev/nvme0n1p2 982819848192 518174871552 414644940800  56% /
+  index.txt vs the Hub list: 0 disagreement(s)
+  mid-transfer 10 s sample @ 2026-09-10T14:50:20+00:00: 738331246 B/s = 738.3 MB/s = 5.91 Gb/s on enp1s0f0np0
+  index.txt check: 50 sha256 ok, 31 size-only ok, 0 bad
+
+-- integrity, TWO independent verifications --
+  1. fetch script, against gx10-2's index.txt:
+       index.txt check: 50 sha256 ok, 31 size-only ok, 0 bad
+  2. gx10-2's verify_checkpoint.py re-run here, against the HUB's own hashes:
+       files     : 81
+       LFS sha256 verified : 50 ok, 0 bad
+       non-LFS size checked: 31 ok, 0 bad
+       missing   : 0
+       bytes     : 166899479893 (155.44 GiB) in 109.8 s = 1.52 GB/s
+  3. my index vs gx10-2's index.txt: IDENTICAL row for row (81 data rows)
+  4. my independent Hub file list vs gx10-2's index.txt: 0 disagreement(s),
+     cross-checked BEFORE the transfer started (81 rows, 166899479893 B)
+
+-- the page-cache trap gx10-2 warned about, measured here --
+  MemFree immediately after the 155.44 GiB transfer : 5.6 GiB   (Cached 109.6 GiB)
+  MemFree after the verifier's fadvise(DONTNEED) pass: 113.7 GiB (Cached 1.7 GiB)
+  Hashing the tree RECOVERED 108 GiB rather than costing anything, exactly as
+  gx10-2 reported on their side. Launching straight off the transfer would have
+  started the engine with ~5 GiB free -- task 24 attempts 1 and 2's shape.
+
+-- config.json, as landed --
+  architectures      : ['DeepseekV4ForCausalLM']
+  model_type         : deepseek_v4
+  quant_method       : fp8
+  quant fmt/dtype    : e4m3 [128, 128] dynamic
+  dspark_block_size  : 5
+  dspark_markov_rank : 256
+  dspark_noise_token_id: 128799
+  dspark_target_layer_ids: [40, 41, 42]
+  num_hidden_layers  : 43
+  max_position_embed : 1048576
+
+-- disk --
+  /dev/nvme0n1p2  916G  639G  231G  74% /
+  checkpoint: 166899479893 B = 155.44 GiB

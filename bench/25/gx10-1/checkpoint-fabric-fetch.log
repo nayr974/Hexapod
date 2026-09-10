@@ -1,0 +1,115 @@
+===== B.2 checkpoint over the fabric: http://192.168.200.2:8099 -> /var/tmp/deepseek-v4-flash-dspark-ablit =====
+host          : gx10-1 (node 1)   start 2026-09-10T14:49:10+00:00
+server        : gx10-2 python3 -m http.server on :8099, read-only,
+                no resume, no integrity check, one stream per file
+transport     : xargs -P4 + curl 8.5.0
+                (aria2c not installed; installing it needs sudo)
+                no per-file timeout: the server serialises, so a queued
+                stream sitting idle is expected, not a hang
+index.txt     : 86 lines, 81 data rows, saved to /home/ryan/Repos/Hexapod/bench/25/gx10-1/index-from-gx10-2.txt
+                (comment lines start with #; sha256 of '-' means a non-LFS
+                 file the Hub publishes no hash for -- size is checked instead)
+hub list      : 81 rows, 166899479893 B
+df before     : /dev/nvme0n1p2 982819848192 518174871552 414644940800  56% /
+rx_bytes(enp1s0f0np0) before: 100572567
+index.txt vs the Hub list: 0 disagreement(s)
+mid-transfer 10 s sample @ 2026-09-10T14:50:20+00:00: 738331246 B/s = 738.3 MB/s = 5.91 Gb/s on enp1s0f0np0
+--- ss -tin dst 192.168.200.2:8099 at 2026-09-10T14:50:40+00:00 ---
+State Recv-Q  Send-Q Local Address:Port   Peer Address:PortProcess                                                                                                                                                                                                                                                                                                                                                                                                                                                       
+ESTAB 1714856 0      192.168.200.1:57240 192.168.200.2:8099
+	 cubic wscale:10,10 rto:201 rtt:0.611/0.266 ato:40 mss:8948 pmtu:9000 rcvmss:8948 advmss:8948 cwnd:10 bytes_sent:113 bytes_acked:114 bytes_received:2595641724 segs_out:18624 segs_in:293754 data_segs_out:1 data_segs_in:293752 send 1171587561bps lastsnd:14151 lastrcv:25 lastack:21 pacing_rate 2342216768bps delivery_rate 142882232bps delivered:2 app_limited busy:1ms rcv_rtt:0.048 rcv_space:876904 rcv_ssthresh:1750645 minrtt:0.501 snd_wnd:63488
+ESTAB 563104  0      192.168.200.1:57246 192.168.200.2:8099
+	 cubic wscale:10,10 rto:201 rtt:0.539/0.226 ato:40 mss:8948 pmtu:9000 rcvmss:8948 advmss:8948 cwnd:10 bytes_sent:113 bytes_acked:114 bytes_received:2600046132 segs_out:15664 segs_in:293287 data_segs_out:1 data_segs_in:293285 send 1328089054bps lastsnd:14128 pacing_rate 2653716400bps delivery_rate 111675504bps delivered:2 app_limited busy:1ms rcv_rtt:0.228 rcv_space:553000 rcv_ssthresh:1102837 minrtt:0.525 snd_wnd:63488                      
+ESTAB 2918236 0      192.168.200.1:58222 192.168.200.2:8099
+	 cubic wscale:10,10 rto:201 rtt:0.265/0.11 ato:40 mss:8948 pmtu:9000 rcvmss:8948 advmss:8948 cwnd:10 bytes_sent:113 bytes_acked:114 bytes_received:2043276312 segs_out:9385 segs_in:230304 data_segs_out:1 data_segs_in:230302 send 2701283019bps lastsnd:11075 lastrcv:9 lastack:4 pacing_rate 5397474080bps delivery_rate 308551720bps delivered:2 app_limited rcv_rtt:0.035 rcv_space:1466668 rcv_ssthresh:2930173 minrtt:0.232 snd_wnd:63488            
+ESTAB 1473880 0      192.168.200.1:58234 192.168.200.2:8099
+	 cubic wscale:10,10 rto:201 rtt:0.63/0.247 ato:40 mss:8948 pmtu:9000 rcvmss:8948 advmss:8948 cwnd:10 bytes_sent:113 bytes_acked:114 bytes_received:1583712036 segs_out:7964 segs_in:178564 data_segs_out:1 data_segs_in:178562 send 1136253968bps lastsnd:8613 lastrcv:6 lastack:2 pacing_rate 2269805784bps delivery_rate 105581120bps delivered:2 app_limited busy:1ms rcv_rtt:0.041 rcv_space:755368 rcv_ssthresh:1507572 minrtt:0.624 snd_wnd:63488     
+curl-fleet exit=0   end 2026-09-10T14:51:40+00:00
+wall          : 149.631 s (2.5 min)
+bytes on disk : 166899479893 B = 155.44 GiB
+aggregate rate: 1115.4 MB/s = 8.92 Gb/s
+rx_bytes(enp1s0f0np0) after : 168345151871
+df after      : /dev/nvme0n1p2 982819848192 685074771968 247745040384  74% /
+--- per-row check against gx10-2's index.txt ---
+  OK   .gitattributes  1519 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   ABLIT_META.json  5455 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   DSPARK_ANCHOR_MANIFEST.json  3139 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   LICENSE  1084 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   README.md  7202 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   RESPONSIBLE_USE.md  3767 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   ablit/refusal_direction_r1.pt  18372 B  sha256=6e4d8a8f3aa9e21795faab2c5b14d29b019acdf2ddbfbd8238430458a5837fe0
+  OK   ablit/refusal_direction_reablit_20260726.pt  753597 B  sha256=eaa8dc198e6f9e7e16ee8b29291b51a41679eba62b420c944de641969f44029d
+  OK   config.json  1888 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   encoding/README.md  9168 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   encoding/encoding_dsv4.py  29001 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   encoding/test_encoding_dsv4.py  3741 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   encoding/tests/test_input_1.json  2748 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   encoding/tests/test_input_2.json  526 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   encoding/tests/test_input_3.json  4546 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   encoding/tests/test_input_4.json  2730 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   encoding/tests/test_output_1.txt  2390 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   encoding/tests/test_output_2.txt  342 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   encoding/tests/test_output_3.txt  3313 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   encoding/tests/test_output_4.txt  2552 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   generation_config.json  170 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   inference/README.md  951 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   inference/config.json  1162 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   inference/convert.py  6639 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   inference/generate.py  5804 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   inference/kernel.py  22198 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   inference/model.py  45118 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   inference/requirements.txt  92 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   model-00001-of-00048.safetensors  1059061856 B  sha256=f3668ba4cccf1ca6a7eb84e888fb92c1cdc7204d472ba9db771e6fd3abf6b874
+  OK   model-00002-of-00048.safetensors  3566321192 B  sha256=77b26c939a0e25b3113c8d6bb04e1901a748bd4a7d2589e3bfdaabdf1e9bba14
+  OK   model-00003-of-00048.safetensors  3566321192 B  sha256=412abf4c906faadc221ef0cb50f90fe20bde8454a08ad4dc2364b6b79e7fda5c
+  OK   model-00004-of-00048.safetensors  3596229272 B  sha256=9610f56bc587fb0ff9a8b68a60299482ee8c433fe5b5587e4257aca98add4a2e
+  OK   model-00005-of-00048.safetensors  3568768976 B  sha256=f87a5ac7b8becc31f9c3169afd3a6f33fb82b4af9e21022e3755a10bc28f0180
+  OK   model-00006-of-00048.safetensors  3590024776 B  sha256=4a4f3764e3fc772b9fba67f0a44ef68e18f178b6f00faa80b75db549e51894cd
+  OK   model-00007-of-00048.safetensors  3568768976 B  sha256=df81bb80e27a689e01fa579eebd6499f86e0b6105f7fea18961aa5eebbbee9bc
+  OK   model-00008-of-00048.safetensors  3590024776 B  sha256=224968d2b27f8669365ec08657a768dfec40da0585f85f302a31495931f6a526
+  OK   model-00009-of-00048.safetensors  3568768976 B  sha256=04d69ef1071fff8721c62968c200a5583122b59b015e9ef9b2978bfed271b2b7
+  OK   model-00010-of-00048.safetensors  3590024776 B  sha256=627145f4ebeb1cc3f5bdd03416b8cb7370b3c96974853cbeb8e5516ad5713e49
+  OK   model-00011-of-00048.safetensors  3568768976 B  sha256=e4b8e601dcbebe902e0102e7b098b670a121cb8b9564dd719fc41d782c8416e0
+  OK   model-00012-of-00048.safetensors  3590026352 B  sha256=2030aa534315f81a838cf8e4a70cfc834c5de5f45290de72d662818702815f66
+  OK   model-00013-of-00048.safetensors  3568770544 B  sha256=93f62c612b8112057e22df27de9fa4287ddaee721def286c11ebfca970e5a1e8
+  OK   model-00014-of-00048.safetensors  3590026352 B  sha256=02d676657aec702bbea0435be244870f0a95f844959b8ede8acf2340e39836ed
+  OK   model-00015-of-00048.safetensors  3568770544 B  sha256=e19c1dba3a73f7d677254d317bbad98577ed69926e1d85d5cbe8bedbc77702dd
+  OK   model-00016-of-00048.safetensors  3590026352 B  sha256=5b7ce16064a6edf193895bb7e87eaabf231d586b8ed3d1234b3199769227690b
+  OK   model-00017-of-00048.safetensors  3568770544 B  sha256=7a4d3cfbbc667f7c7785e00da94834277f90ddad4e98627404b2a53ac3c310ce
+  OK   model-00018-of-00048.safetensors  3590026352 B  sha256=d82fe22263b16c27c46ba2cdf8272764888959b72c081dac3aadb2eac5e1d994
+  OK   model-00019-of-00048.safetensors  3568770544 B  sha256=f07be062e3f84ced778d2750e83877cb6f9e9995977613b1592373221126d215
+  OK   model-00020-of-00048.safetensors  3590026352 B  sha256=52a5f5c46b54cbbe77d98187a4ea8fecad310c59fa2d40ab689e809135c3ae44
+  OK   model-00021-of-00048.safetensors  3568770544 B  sha256=c25dbdd93371fc882434ad3959f166b0aaf02b1dffd5fb4289962df811b58eb0
+  OK   model-00022-of-00048.safetensors  3590026352 B  sha256=62c0dab2ed943894a8d93fadaa80c8656dd9995edaa31dea76a4cfac78e03781
+  OK   model-00023-of-00048.safetensors  3568770544 B  sha256=1429d6efe840138aad27e9326bd93ae542489ed5a1618e9a42f482a4e3f98936
+  OK   model-00024-of-00048.safetensors  3590026352 B  sha256=bbcb99c313bdefd48bbe02840e39ce04e3fb6d20b2fbb897df51b835b7165415
+  OK   model-00025-of-00048.safetensors  3568770544 B  sha256=3184168cd8f916d3568420f7632bddaad6d5a08ec9b4fbacf07b7bdd626dd39a
+  OK   model-00026-of-00048.safetensors  3590026352 B  sha256=60420b6617908e52900b03ab2bdda459f4bebf494d77449af845f21ead8a2e9a
+  OK   model-00027-of-00048.safetensors  3568770544 B  sha256=bc60af4fd4c4710c815aeb33d284e9211a89c488d15f748f0223dcf024f95cc5
+  OK   model-00028-of-00048.safetensors  3590026352 B  sha256=23842032ac799e14422566a2a24a1c3e917c40bc3da5eea45d89ab9517efde01
+  OK   model-00029-of-00048.safetensors  3568770544 B  sha256=59b2d43523b5ff35e01b4203f57db6b9791f0097ea41dae8bbb71f14e3fbc2aa
+  OK   model-00030-of-00048.safetensors  3590026352 B  sha256=2784471061f48075af2c03c377df37b2080b5283f0f2a3c7d88794d7748b0cbd
+  OK   model-00031-of-00048.safetensors  3568770544 B  sha256=b6b017e5bec91f064b43f0f7c78564826066143e3fb784bb5c1389bc4428627f
+  OK   model-00032-of-00048.safetensors  3590026352 B  sha256=4396e5d6f475c2b4697f723ff3fe847bc76cd5eb07fdd199e74a647750d81b36
+  OK   model-00033-of-00048.safetensors  3568770544 B  sha256=71e97cf35cee7d5a54b23b00bd7b29661073747fe0e1326c00fca97811af6125
+  OK   model-00034-of-00048.safetensors  3590026352 B  sha256=1f946526ec767fafeb1849ec5704a9e7386ffe71e7e350966260291ab1a56c43
+  OK   model-00035-of-00048.safetensors  3568770544 B  sha256=b82dc25d0f45770b6c2a3fae52d2cb0b65157e26971a9095a13f84a0d8cfe00c
+  OK   model-00036-of-00048.safetensors  3590026352 B  sha256=a7bd1df365e1cc0784ac20b6048496af5c98c3bba1e344a4df62b36b0dbfc1d9
+  OK   model-00037-of-00048.safetensors  3568770544 B  sha256=79d9a398bf5809d78fc38e96165c7e2144d69093c7b822e3b12a88d1bee4c952
+  OK   model-00038-of-00048.safetensors  3590026352 B  sha256=137fa617a74ba8e73fd76bb1010c7a85d791aaa150006cb66faa04a83e9e730f
+  OK   model-00039-of-00048.safetensors  3568770544 B  sha256=a29af1aa519d7ce726235ea2c2b38146d756290cda7a82d90c4d4438155b53e4
+  OK   model-00040-of-00048.safetensors  3590026352 B  sha256=8bc93d8a7d1987dc86b14e22b1d8f42ec31da92c56edd9f312daf43f33a6a206
+  OK   model-00041-of-00048.safetensors  3568770544 B  sha256=fd312e7fdd6cb5796df356a7f0314f124851dc149991e9fb02c5bed45cc4ba05
+  OK   model-00042-of-00048.safetensors  3590026352 B  sha256=4d19bf368083c9a183cb0849f316ec17b62f859ca824c0586e779657efb6e6a6
+  OK   model-00043-of-00048.safetensors  3568770544 B  sha256=b7103842ceb70848f9804f55c193d6a57f43174a587cba42b61b5c1bc4e1303d
+  OK   model-00044-of-00048.safetensors  3590026352 B  sha256=422d3889fa20c238b7f97464c14df0bcf3328f189c294f41a3a334421dc560c7
+  OK   model-00045-of-00048.safetensors  1059332516 B  sha256=a5be6aed7b84fc87ec42b5d24ba0b0d67f253a3906fcd99c13f4f7be5958fc00
+  OK   model-00046-of-00048.safetensors  3610455184 B  sha256=5db924ca907e0d93acd975bd5079c3662717f9ac709f23d079bd8f816d29d9dd
+  OK   model-00047-of-00048.safetensors  3560111960 B  sha256=62816173f9f6e136b20b48e3b6f16613ac9ea02b5603f636928b253244a548bd
+  OK   model-00048-of-00048.safetensors  3692775244 B  sha256=cc43742bd24ae6bcdea343a91442f6f66aed2cfebcc6b235470204851ce2f8a9
+  OK   model.safetensors.index.json  5602871 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   results/refusal32-clean-20260801T183759Z.json  15788 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   results/speed-clean-summary.json  18737 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   tokenizer.json  6367146 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   tokenizer_config.json  801 B  (non-LFS, size only -- the Hub publishes no hash)
+index.txt check: 50 sha256 ok, 31 size-only ok, 0 bad

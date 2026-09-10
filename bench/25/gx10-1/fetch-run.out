@@ -1,0 +1,35 @@
+  OK   model-00030-of-00048.safetensors  3590026352 B  sha256=2784471061f48075af2c03c377df37b2080b5283f0f2a3c7d88794d7748b0cbd
+  OK   model-00031-of-00048.safetensors  3568770544 B  sha256=b6b017e5bec91f064b43f0f7c78564826066143e3fb784bb5c1389bc4428627f
+  OK   model-00032-of-00048.safetensors  3590026352 B  sha256=4396e5d6f475c2b4697f723ff3fe847bc76cd5eb07fdd199e74a647750d81b36
+  OK   model-00033-of-00048.safetensors  3568770544 B  sha256=71e97cf35cee7d5a54b23b00bd7b29661073747fe0e1326c00fca97811af6125
+  OK   model-00034-of-00048.safetensors  3590026352 B  sha256=1f946526ec767fafeb1849ec5704a9e7386ffe71e7e350966260291ab1a56c43
+  OK   model-00035-of-00048.safetensors  3568770544 B  sha256=b82dc25d0f45770b6c2a3fae52d2cb0b65157e26971a9095a13f84a0d8cfe00c
+  OK   model-00036-of-00048.safetensors  3590026352 B  sha256=a7bd1df365e1cc0784ac20b6048496af5c98c3bba1e344a4df62b36b0dbfc1d9
+  OK   model-00037-of-00048.safetensors  3568770544 B  sha256=79d9a398bf5809d78fc38e96165c7e2144d69093c7b822e3b12a88d1bee4c952
+  OK   model-00038-of-00048.safetensors  3590026352 B  sha256=137fa617a74ba8e73fd76bb1010c7a85d791aaa150006cb66faa04a83e9e730f
+  OK   model-00039-of-00048.safetensors  3568770544 B  sha256=a29af1aa519d7ce726235ea2c2b38146d756290cda7a82d90c4d4438155b53e4
+  OK   model-00040-of-00048.safetensors  3590026352 B  sha256=8bc93d8a7d1987dc86b14e22b1d8f42ec31da92c56edd9f312daf43f33a6a206
+  OK   model-00041-of-00048.safetensors  3568770544 B  sha256=fd312e7fdd6cb5796df356a7f0314f124851dc149991e9fb02c5bed45cc4ba05
+  OK   model-00042-of-00048.safetensors  3590026352 B  sha256=4d19bf368083c9a183cb0849f316ec17b62f859ca824c0586e779657efb6e6a6
+  OK   model-00043-of-00048.safetensors  3568770544 B  sha256=b7103842ceb70848f9804f55c193d6a57f43174a587cba42b61b5c1bc4e1303d
+  OK   model-00044-of-00048.safetensors  3590026352 B  sha256=422d3889fa20c238b7f97464c14df0bcf3328f189c294f41a3a334421dc560c7
+  OK   model-00045-of-00048.safetensors  1059332516 B  sha256=a5be6aed7b84fc87ec42b5d24ba0b0d67f253a3906fcd99c13f4f7be5958fc00
+  OK   model-00046-of-00048.safetensors  3610455184 B  sha256=5db924ca907e0d93acd975bd5079c3662717f9ac709f23d079bd8f816d29d9dd
+  OK   model-00047-of-00048.safetensors  3560111960 B  sha256=62816173f9f6e136b20b48e3b6f16613ac9ea02b5603f636928b253244a548bd
+  OK   model-00048-of-00048.safetensors  3692775244 B  sha256=cc43742bd24ae6bcdea343a91442f6f66aed2cfebcc6b235470204851ce2f8a9
+  OK   model.safetensors.index.json  5602871 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   results/refusal32-clean-20260801T183759Z.json  15788 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   results/speed-clean-summary.json  18737 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   tokenizer.json  6367146 B  (non-LFS, size only -- the Hub publishes no hash)
+  OK   tokenizer_config.json  801 B  (non-LFS, size only -- the Hub publishes no hash)
+index.txt check: 50 sha256 ok, 31 size-only ok, 0 bad
+
+next, in order:
+  1. cp /home/ryan/Repos/GLM-5.3-Flash-NVFP4-DFlash2-2x-DGX-Spark/chat_template_mm.jinja /var/tmp/deepseek-v4-flash-dspark-ablit/
+  2. the second, independent verification -- the Hub's own sha256, same checker as the drafter:
+     /home/ryan/.venvs/hf24/bin/python /home/ryan/Repos/Hexapod/bench/25/gx10-1/verify_shards.py \
+       drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock /var/tmp/deepseek-v4-flash-dspark-ablit \
+       | tee /home/ryan/Repos/Hexapod/bench/25/gx10-1/checkpoint-verify.txt
+     (needs the token: run it inside ( set -a; . ~/.config/hexapod/hf.env; set +a; ... ))
+  3. quant_method from the landed config.json, with the uv venv, never system python3:
+     /home/ryan/.venvs/hf24/bin/python -c "import json;c=json.load(open('/var/tmp/deepseek-v4-flash-dspark-ablit/config.json'));print(c['architectures'],c.get('model_type'),c.get('quantization_config',{}).get('quant_method'))"
