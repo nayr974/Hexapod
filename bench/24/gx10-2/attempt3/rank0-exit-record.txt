@@ -1,0 +1,12 @@
+container: 94f60a30a78ef2ff0f2d761ca63a450a20e76a146f56189d0fb3b13e0b28cdb0 (vllm_glm53)
+image:     ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2
+image id:  sha256:4def0ef644cb2e9814136dcffd5e385e21bc594f48f3b292234051904abe85a6
+StartedAt:  2026-09-08T07:17:11.247266666Z
+FinishedAt: 2026-09-10T03:32:25.179059696Z
+ExitCode:   255
+OOMKilled:  false
+Error:      ""
+Restart:    no (count 0)
+last log line (UTC): 2026-09-09T21:34:12.468472241Z
+docker log sha256:   d13c70003a158fc4117b7f1216d33230c7f2fd19710344995da58f12e26037ef
+docker log bytes:    2387273

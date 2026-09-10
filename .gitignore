@@ -58,9 +58,10 @@ speech-box.env*
 hf.env*
 **/hf.env*
 
-# Task 24 attempt 3: the live serving log, written by a `docker logs -f`
-# follower for as long as the pair serves. A tracked file under a live writer
-# is a trap -- gx10-1 lost its streams at 07:30Z when a stash/rebase replaced
-# one underneath the writing process. The snapshot beside it (rank0-boot.log)
-# is what the results cite.
-bench/24/gx10-2/attempt3/rank0-docker.log
+# Task 24 attempt 3: the live serving log was written by a `docker logs -f`
+# follower and ignored while the pair served, because a tracked file under a
+# live writer is a trap -- gx10-1 lost its streams at 07:30Z when a
+# stash/rebase replaced one underneath the writing process. Part F ended that
+# writer (the box hard-stopped at 22:30:01Z on 2026-09-09 and the container was
+# removed on 2026-09-10). The file is final at 2,387,273 B, under the 5 MB
+# bench rule, and is now TRACKED as the attempt's serving evidence.

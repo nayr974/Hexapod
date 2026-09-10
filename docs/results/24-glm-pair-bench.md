@@ -3236,3 +3236,115 @@ removes the hazard instead of relying on remembering it.
 
 The pair stays serving until Ryan's word. Part F waits. The three speech
 units remain `inactive` and `not-found`.
+
+---
+
+### Part F: teardown — done 2026-09-10 14:10Z, but the pair had already been down for 15 hours
+
+**The teardown found nothing running.** The brief for this part assumed the
+head was still serving on `:8000` and asked for a stop-then-remove. It was
+not serving, and it had not been since the day before. What Part F actually
+did was remove a dead container and record why it died.
+
+#### What the box reported, read-only, before anything was touched
+
+| check | expected by the brief | found |
+|---|---|---|
+| rank 0 container | running, serving | `Exited (255)`, container `94f60a30a78e` |
+| `:8000` | bound, `/health` 200 | no listener; `curl` → `http_code=000` |
+| GPU processes | the engine | one — the desktop's `gnome-remote-desktop`, 431 MiB |
+| `MemFree` | ~3.85 GiB (serving) | **114.25 GiB** |
+| speech units | `inactive`, `not-found` | `inactive`, `not-found` — all three, unchanged |
+| disk free on `/` | — | 348 GiB of 917 GiB (61 % used) |
+| `docker logs -f` follower | running | **none** |
+
+The container id is `94f60a30a78e`, not `0375c1d4fa61`. `0375c1d4fa61` was
+attempt 2's head; attempt 3's is the one recorded here, and it is the one
+Part E ran against.
+
+#### The pair did not survive to its teardown: the box hard-stopped at 22:30:01Z
+
+`Exited (255)` with `FinishedAt 2026-09-10T03:32:25Z` is **not** the death.
+It is dockerd's bookkeeping: 03:32:25Z is three seconds after the daemon came
+up in the next boot, and 255 is what a container gets when the daemon finds it
+running in a world that no longer exists. The journal gives the real time.
+
+| when (UTC) | when (PDT) | what |
+|---|---|---|
+| 2026-09-08 07:17:11 | 09-08 00:17 | container starts (attempt 3) |
+| 2026-09-09 21:34:12 | 09-09 14:34 | **last log line** — engine goes idle, 0 reqs, no error |
+| 2026-09-09 22:30:01 | 09-09 15:30 | **boot −2's journal stops mid-`cron`** — no shutdown sequence |
+| 2026-09-10 03:32:22 | 09-09 20:32 | boot −1 comes up; dockerd marks the container `255` at :25 |
+| 2026-09-10 03:44:32 | 09-09 20:44 | boot −1 cleanly powered off after 12 minutes |
+| 2026-09-10 03:45:51 | 09-09 20:45 | boot 0 — the box has been up since, 10 h 21 m at Part F |
+
+Boot −2 ends on `sysstat-collect` and an `anacron` cron line and then simply
+stops. There is no `systemd-shutdown`, no `Reached target poweroff`, no
+SIGTERM to anything — the signature of power loss or a hard reset, not of a
+shutdown. Boot −1 *does* have the full clean poweroff sequence, so whatever
+took the box down at 22:30:01Z was not what took it down at 03:44:32Z.
+
+**Searched and not found** in boot −2: no Xid, no thermal or throttle event,
+no MCE, no `GPU has fallen off the bus`, no OOM kill (`OOMKilled: false`), no
+traceback or NCCL error in the last 400 log lines. The engine was idle and
+healthy for the 56 minutes between its last log line and the stop. Nothing on
+this box recorded a cause, and the SBSA hard watchdog is permanently disabled
+on this kernel (`watchdog: NMI not fully supported`), so nothing would have.
+**Whether the power event was Ryan's doing is his to say; the box cannot tell
+us.** It is the third unexplained hard stop this task has seen on gx10-2.
+
+#### What Part F did
+
+`docker logs` was captured before anything else and compared against the
+follower's file: **byte-identical**, sha256
+`d13c70003a158fc4117b7f1216d33230c7f2fd19710344995da58f12e26037ef`,
+2,387,273 B. The follower died with the box at 22:30:01Z, so the file had
+already stopped growing; nothing was lost. 2.4 MB is under the 5 MB bench
+rule, so it stays under `bench/` and does **not** go to `~/bench-archive/`.
+
+The container was already stopped, so there was no stop to do and no follower
+PID to kill. `docker rm 94f60a30a78e` removed it. Before that, the full
+`docker inspect` was written to `rank0-container-inspect.json` — 17,122 B, the
+launch command, mounts, and all 47 environment variables, checked for secrets
+before committing (`HF_HOME` is a path, `HF_HUB_OFFLINE=1`, no token in the
+file).
+
+| | before `docker rm` | after |
+|---|---|---|
+| `MemFree` | 119,809,220 kB (114.25 GiB) | 119,800,704 kB (114.25 GiB) |
+
+**The removal freed nothing, and that is the correct result**: the memory came
+back at 22:30:01Z when the box lost power. The 8.5 MB of drift between the two
+readings is the desktop, not the teardown.
+
+After: no containers at all (`docker ps -a` empty), no listener on `:8000`,
+one GPU process (the desktop's 431 MiB), the three speech units still
+`inactive` and `LoadState=not-found`.
+
+**One hazard worth recording, because it nearly bit here.** The first follower
+check used `pgrep -f 'docker logs -f'` and returned **2**. Both were the shell
+running the check: `pgrep -f` matches against the full command line, and the
+pattern was sitting in it. A `pkill -f` on that count would have killed the
+calling shell — the exact failure CLAUDE.md records from task 02. The real
+check is `ps -eo pid,ppid,etimes,cmd` filtered on the executable, plus `fuser`
+on the log file; both said no follower, and `docker rm` then confirmed it.
+
+#### What this closes, and what it corrects
+
+The unauthenticated `:8000` on the LAN, flagged in "The standing state" above
+as the thing to revisit first, is **closed** — not by the teardown, but by the
+power event fifteen hours before it. It was open, unauthenticated, from
+07:29:12Z on 2026-09-08 to 22:30:01Z on 2026-09-09: **39 hours 1 minute**, not
+the "hours" that was judged acceptable. Nothing in the log shows a request
+from anything but gx10-1 at `10.0.0.5`, which is the whole of the evidence
+available on that question.
+
+"The pair is serving now and stays serving until Ryan says otherwise" and
+"Part F waits" are, as of this entry, **superseded**. The pair is down, the
+container is gone, and relaunching is the procedure in "To relaunch the pair"
+above — which still depends on `vm.swappiness` being set by hand after every
+boot, and there have now been three more boots.
+
+`bench/24/gx10-2/attempt3/` now holds the serving log as final tracked
+evidence, the container inspect, and `rank0-exit-record.txt` with the exit
+state and the log's checksum.
