@@ -208,6 +208,76 @@ verified tree can be served. It is stopped by the PID in
 resume; it restarts from zero. Task 24's four parallel curls were four whole
 files at a time, and that is the shape to repeat.
 
+### Part B.2 (concluded) — gx10-1 has its copy; the server is stopped
+
+gx10-1 (9412170) verified its copy four ways, two of them independent of my
+index: its own file list built from the Hub before moving anything (81 rows,
+166,899,479,893 B, 0 disagreements with `index.txt`), the fetch against my
+index, a re-run of `verify_checkpoint.py` against the **Hub's** hashes rather
+than mine, and a row-for-row comparison of the two generated indexes. Its
+transfer sampled 738.3 MB/s = **5.91 Gb/s**, against task 24's 8.2 Gb/s on the
+same fabric with the same serialising server — unexplained, worth chasing only
+if throughput starts to matter.
+
+Server stopped by the PID in `/var/tmp/ds4-serve.pid` (440016), never by
+pattern; the pidfile is gone and nothing listens on 8099. Disk unchanged at
+191.92 GiB free.
+
+**The memory trap has a second mouth: serving refills the cache too.** After
+the verifier's `fadvise` pass `MemFree` was 114.52 GiB. After streaming the
+tree to gx10-1 over HTTP it was **0.96 GiB**, with `Cached` at 115.01 GiB — the
+whole 155 GiB read straight back into page cache by the act of serving it.
+
+So the trap is not "after a download" but **after any full read of the tree**,
+and this box has now hit it twice from two different directions. gx10-1
+measured the same thing on its receiving side (5.6 GiB free after the
+transfer, 113.7 GiB after its own `fadvise` pass). Ryan's `drop_caches` line
+must run **after** the last thing that touches the checkpoint, on both boxes.
+
+### Part B.2 (addendum) — the abliteration's central claim, checked
+
+gx10-1 flagged the brief's "DSpark target layers 36 to 42" against
+`config.json`'s `dspark_target_layer_ids: [40, 41, 42]` as a factual difference.
+**It is not one.** `DSPARK_ANCHOR_MANIFEST.json` carries both fields, and they
+mean different things:
+
+```
+restored_target_layers : [36, 37, 38, 39, 40, 41, 42]
+dspark_anchor_layers   : [40, 41, 42]
+max_ablated_layer      : 35
+invariant : restored target shards hash-identical to official stock;
+            live source and all MTP/draft tensors unchanged
+```
+
+The brief's "36 to 42" is `restored_target_layers` and is quoting the
+manifest's own vocabulary; `config.json`'s `dspark_target_layer_ids` is the
+narrower `dspark_anchor_layers`. The brief is accurate as written. Recorded
+because the two field names are close enough that this will be re-raised.
+
+**And the invariant itself is now verified rather than asserted.** It is the
+abliterator's claim about its own output, and everything DSpark speculation
+depends on rests on it. Task 17 left the official
+`deepseek-ai/DeepSeek-V4-Flash-0731` on this box (revision `7872f01b`), so the
+claim is testable here and nowhere else in this project.
+`bench/25/verify_anchor_invariant.py` hashes all seven restored shards in both
+trees and compares three ways:
+
+| layer | shard | ablit == manifest | stock == manifest | ablit == stock |
+|---|---|---|---|---|
+| 36 | `model-00038-of-00048.safetensors` | ok | ok | ok |
+| 37 | `model-00039-of-00048.safetensors` | ok | ok | ok |
+| 38 | `model-00040-of-00048.safetensors` | ok | ok | ok |
+| 39 | `model-00041-of-00048.safetensors` | ok | ok | ok |
+| 40 | `model-00042-of-00048.safetensors` | ok | ok | ok |
+| 41 | `model-00043-of-00048.safetensors` | ok | ok | ok |
+| 42 | `model-00044-of-00048.safetensors` | ok | ok | ok |
+
+**All seven are byte-identical across the abliterated tree, the official 0731
+on this box, and the manifest's published stock hashes.** Together with
+`ABLIT_META.json` — 26 tensors edited, all `attn.wo_b.weight`, layers 10–35
+exactly, `edit_mtp: false` — the draft path this task's speed depends on is
+demonstrably stock. That is a fact about the weights, not a claim from a card.
+
 ### Part B.3 — the mismatch check: does the text lane accept this checkpoint?
 
 Asked before any launch, answered by reading the image rather than booting it
