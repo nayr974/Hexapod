@@ -25,9 +25,18 @@ its own heading; raw output under `bench/26/<box>/`; nothing over 5 MB.
 ## Part A: the pair relaunched with memory given back (both boxes)
 
 1. In `bench/25/docker-compose.override.yml` (a copy under `bench/26/`,
-   the task 25 one untouched): `--gpu-memory-utilization 0.72`,
-   `--max-model-len 131072`, everything else as task 25 attempt 5 served
+   the task 25 one untouched): `--gpu-memory-utilization 0.75`,
+   `--max-model-len 32768`, everything else as task 25 attempt 5 served
    it. Render, `printenv` from the created container, both boxes.
+   (Corrected 2026-09-10 19:15Z: the brief first said 0.72 and 131072,
+   which contradict each other on this pair's measured KV slope, 1.16
+   GiB of pool per 0.01 of utilization: 0.72 leaves 2.79 GiB and one
+   131072-token request needs 3.79; the head died at KV sizing. The
+   rule for the robot is that `max_model_len` comes from the brain's
+   measured turn, a 14,112-token sealed prefix plus eight history blocks
+   of 1,568 plus a 500-token tail, under 27k, not from the model's
+   limit; 32768 holds it, 0.75 gives 6.27 GiB of KV, about six such
+   turns, and releases 11.6 GiB for the speech engines' 6.7 GiB.)
 2. Handshake teardown of the task 25 pair (logs captured), fadvise pass
    if the tree is cached, handshake relaunch, `check-patch4.sh` on both
    (6), readiness by a real completion. Record the new "Available KV cache

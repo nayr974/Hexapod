@@ -544,6 +544,12 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   embedding call it needs, sits inside the turn's prefill budget and
   never overlaps the reply's audio. Its cost is therefore first-token
   time, not underruns, and it is measured there when it is built.
+  On the pair (task 26), the engine's `max_model_len` is set from this
+  budget, not from the model's context limit: a 32k window holds the
+  full turn about six times over in a 6.3 GiB KV pool at 0.75 of memory,
+  where the model's own 1M ceiling at 0.85 held 17.9 GiB of pool the
+  robot never touched (task 25's c=6 used 1 % of it) and left no room
+  for the speech engines beside the head.
   Task 08 measured the budget in practice: 355 uncached tokens per turn
   and 0.57 s to first token with a `Now` block and user text as the tail,
   and about 145 tokens of tail headroom left. The daily prelude, about 700
