@@ -1,0 +1,118 @@
+== Task 25: what the IMAGE sets for JIT/compile caches (no container run) ==
+when:  2026-09-10T14:24:43Z
+image: ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b @ sha256:c2560d5a...15440
+
+-- ALL image Env, verbatim --
+VLLM_HOST_IP=192.168.192.1
+NCCL_P2P_DISABLE=1
+NCCL_IB_ADDR_RANGE=192.168.192.0/24
+NCCL_IB_GID_INDEX=3
+NCCL_NVLS_ENABLE=0
+VLLM_TRITON_MLA_SPARSE=1
+VLLM_USE_B12X_WO_PROJECTION=1
+VLLM_B12X_W4A16_FORCE_BLOCKS_MAX_M=16
+VLLM_B12X_W4A16_FORCE_TILE_CONFIG=
+VLLM_DSPARK_REPLICATE_MARKOV_W1=1
+VLLM_DSV4_DSPARK_DEFER_TARGET_CAPTURE=0
+TORCH_CUDA_ARCH_LIST=12.1a
+FLASHINFER_DISABLE_VERSION_CHECK=1
+HF_HUB_OFFLINE=1
+TRANSFORMERS_OFFLINE=1
+NCCL_NET=IB
+NCCL_IB_DISABLE=0
+NCCL_IB_HCA=rocep1s0f0
+NCCL_IB_ROCE_VERSION_NUM=2
+NCCL_IGNORE_CPU_AFFINITY=1
+NCCL_DEBUG=WARN
+HF_HOME=/cache/huggingface
+GLOO_SOCKET_IFNAME=enP7s7
+NCCL_CUMEM_ENABLE=0
+VLLM_SKIP_INIT_MEMORY_CHECK=1
+VLLM_USE_B12X_MOE=1
+VLLM_DSPARK_CONFIDENCE_THRESHOLD=0.0
+VLLM_DSPARK_GPU_REJECTED_CONTEXT_MASK=1
+VLLM_DSPARK_REFERENCE_KV_QUANT_DEQUANT=0
+NCCL_IB_ADDR_FAMILY=AF_INET
+NCCL_SOCKET_IFNAME=enP7s7
+VLLM_ALLOW_LONG_MAX_MODEL_LEN=1
+VLLM_DSPARK_HARDWARE_SCHEDULER_EARLY_STOP=1
+MTP_NUM_TOKENS=5
+DG_JIT_NVCC_COMPILER=/opt/env/bin/nvcc
+PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+TP_SOCKET_IFNAME=enP7s7
+NCCL_IB_MERGE_NICS=0
+VLLM_B12X_W4A16_FORCE_BLOCKS_PER_SM=0
+VLLM_DSV4_B12X_COMPRESSED_MLA=0
+FLASHINFER_CUDA_ARCH_LIST=12.1a
+VLLM_CACHE_ROOT=/cache/huggingface/vllm-cache
+NCCL_CROSS_NIC=0
+VLLM_SPARSE_INDEXER_MAX_LOGITS_MB=256
+B12X_W4A16_TC_DECODE=0
+VLLM_DSPARK_CONFIDENCE_SCHEDULER=off
+TILELANG_CLEANUP_TEMP_FILES=1
+DG_JIT_USE_NVRTC=0
+HF_HUB_DISABLE_XET=1
+VLLM_DSPARK_LOCAL_ARGMAX=1
+VLLM_DSPARK_FUSED_MARKOV_ARGMAX=0
+VLLM_DSV4_DSPARK_DEFER_TARGET_CAPTURE_EXACT=0
+MN_IF_NAME=enP7s7
+HOME=/tmp
+TILELANG_CACHE_DIR=/cache/huggingface/tilelang
+TORCHINDUCTOR_CACHE_DIR=/cache/huggingface/torchinductor-cache
+TRITON_CACHE_DIR=/cache/huggingface/triton-cache
+DG_JIT_CACHE_DIR=/cache/huggingface/deepgemm-cache
+OMPI_MCA_btl_tcp_if_include=enP7s7
+TORCH_EXTENSIONS_DIR=/cache/huggingface/torch_extensions
+OMP_NUM_THREADS=4
+VLLM_ENFORCE_STRICT_TOOL_CALLING=0
+VLLM_NCCL_SO_PATH=/opt/env/lib/python3.12/site-packages/nvidia/nccl/lib/libnccl.so.2
+NODE_IP=192.168.50.58
+FLASHINFER_WORKSPACE_BASE=/cache/huggingface/flashinfer
+TRITON_CACHE_AUTOTUNING=1
+UCX_NET_DEVICES=rocep1s0f0:1,roceP2p1s0f0:1
+PATH=/opt/env/bin:/opt/env/nvvm/bin:/opt/env/targets/sbsa-linux/nvvm/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+MAMBA_USER=mambauser
+MAMBA_USER_ID=57439
+MAMBA_USER_GID=57439
+LANG=C.UTF-8
+LC_ALL=C.UTF-8
+ENV_NAME=base
+MAMBA_ROOT_PREFIX=/opt/conda
+MAMBA_EXE=/bin/micromamba
+CONDA_OVERRIDE_CUDA=
+PYTHONNOUSERSITE=1
+CUDA_HOME=/opt/env/targets/sbsa-linux
+CUDA_PATH=/opt/env/targets/sbsa-linux
+CUDAToolkit_ROOT=/opt/env/targets/sbsa-linux
+LD_LIBRARY_PATH=/opt/env/lib:/opt/env/targets/sbsa-linux/lib
+CUDAHOSTCXX=/opt/env/bin/aarch64-conda-linux-gnu-g++
+NVCC_PREPEND_FLAGS=-ccbin /opt/env/bin/aarch64-conda-linux-gnu-g++ -I/opt/env/targets/sbsa-linux/include/cccl -I/opt/env/targets/sbsa-linux/include
+
+
+-- cache/JIT-relevant subset --
+VLLM_TRITON_MLA_SPARSE=1
+FLASHINFER_DISABLE_VERSION_CHECK=1
+HF_HOME=/cache/huggingface
+DG_JIT_NVCC_COMPILER=/opt/env/bin/nvcc
+FLASHINFER_CUDA_ARCH_LIST=12.1a
+VLLM_CACHE_ROOT=/cache/huggingface/vllm-cache
+TILELANG_CLEANUP_TEMP_FILES=1
+DG_JIT_USE_NVRTC=0
+HOME=/tmp
+TILELANG_CACHE_DIR=/cache/huggingface/tilelang
+TORCHINDUCTOR_CACHE_DIR=/cache/huggingface/torchinductor-cache
+TRITON_CACHE_DIR=/cache/huggingface/triton-cache
+DG_JIT_CACHE_DIR=/cache/huggingface/deepgemm-cache
+TORCH_EXTENSIONS_DIR=/cache/huggingface/torch_extensions
+FLASHINFER_WORKSPACE_BASE=/cache/huggingface/flashinfer
+TRITON_CACHE_AUTOTUNING=1
+CUDA_HOME=/opt/env/targets/sbsa-linux
+
+-- Entrypoint / Cmd / WorkingDir --
+Entrypoint: ["bash"]
+Cmd: ["-lc","export PATH=\"/opt/env/bin:/opt/env/nvvm/bin:/opt/env/targets/sbsa-linux/nvvm/bin:${PATH:-}\"; export CUDA_HOME=\"${CUDA_HOME:-/opt/env/targets/sbsa-linux}\"; export CUDA_PATH=\"${CUDA_PATH:-$CUDA_HOME}\"; export CUDAToolkit_ROOT=\"${CUDAToolkit_ROOT:-$CUDA_HOME}\"; export LD_LIBRARY_PATH=\"/opt/env/lib:/opt/env/targets/sbsa-linux/lib:${LD_LIBRARY_PATH:-}\"; exec /opt/env/bin/vllm serve /cache/huggingface/fraserprice/DeepSeek-V4-Flash-DSpark --served-model-name deepseek-v4-flash-dspark deepseek-v4-flash-spark deepseek-v4-flash --host 0.0.0.0 --port 8888 --trust-remote-code --tensor-parallel-size 2 --pipeline-parallel-size 1 --kv-cache-dtype nvfp4_ds_mla --block-size 256 --max-model-len 1048576 --max-num-seqs 6 --max-num-batched-tokens 8192 --gpu-memory-utilization 0.78 --enable-prefix-caching --speculative-config '{\"method\":\"dspark\",\"num_speculative_tokens\":5}' --tokenizer-mode deepseek_v4 --distributed-executor-backend mp --tool-call-parser deepseek_v4 --enable-auto-tool-choice --reasoning-parser deepseek_v4 --reasoning-config '{\"reasoning_parser\":\"deepseek_v4\",\"reasoning_start_str\":\"<think>\",\"reasoning_end_str\":\"</think>\"}' --default-chat-template-kwargs '{\"thinking\":false}' --override-generation-config '{\"temperature\":0.6,\"top_p\":0.95,\"top_k\":40}' --enable-flashinfer-autotune --nnodes 2 --node-rank 0 --master-addr 192.168.192.1 --master-port 29525 "]
+WorkingDir: /tmp
+User: root
+
+-- declared VOLUMEs (a VOLUME over a cache path silently discards it) --
+null

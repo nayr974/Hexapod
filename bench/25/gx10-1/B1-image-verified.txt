@@ -1,0 +1,31 @@
+== Task 25 Part B.1: reading 2 of 2 -- the local image AFTER the pull ==
+when: 2026-09-10T14:24:26Z
+
+-- pull timing --
+pull start 2026-09-10T14:16:01Z
+ELAPSED_SECONDS=486.62
+pull end   2026-09-10T14:24:07Z
+
+-- RepoDigest as pulled --
+ghcr.io/tonyd2wild/vllm-dspark-runtime@sha256:c2560d5a7a5f66209689e1de33feef292e1349f6b51e411b6f2bc96414e15440
+
+-- image id (config digest) --
+sha256:349dd1c5fd24c5c127df94f3fa2331600ba1001a70a820614ec88332b455a162
+-- arch/os --
+arm64/linux
+-- size on disk --
+22747872568 B (22.75 GB)
+-- layer count --
+46
+
+-- MATCH against the pre-pull registry read and task 17 --
+  registry, before pull : sha256:c2560d5a7a5f66209689e1de33feef292e1349f6b51e411b6f2bc96414e15440
+  local, after pull     : sha256:c2560d5a7a5f66209689e1de33feef292e1349f6b51e411b6f2bc96414e15440
+  task 17 on gx10-2     : sha256:c2560d5a...15440
+  VERDICT : ALL THREE AGREE
+
+-- config digest cross-check --
+  manifest said config  : sha256:349dd1c5fd24c5c127df94f3fa2331600ba1001a70a820614ec88332b455a162
+  local image Id        : sha256:349dd1c5fd24c5c127df94f3fa2331600ba1001a70a820614ec88332b455a162
+
+disk / after pull: 387G available (56% used)

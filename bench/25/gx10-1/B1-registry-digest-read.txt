@@ -1,0 +1,23 @@
+== Task 25 Part B.1: registry digest read BEFORE pull, gx10-1 ==
+when:  2026-09-10T14:15:48Z
+image: ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b
+cmd:   docker manifest inspect --verbose <image>   (no pull; read from the registry)
+
+-- reading 1 of 2: the registry, before any pull --
+  manifest digest : sha256:c2560d5a7a5f66209689e1de33feef292e1349f6b51e411b6f2bc96414e15440
+  mediaType       : application/vnd.oci.image.manifest.v1+json
+  platform        : arm64/linux
+  manifest size   : 10252 B
+  config digest   : sha256:349dd1c5fd24c5c127df94f3fa2331600ba1001a70a820614ec88332b455a162
+  layers          : 46, compressed total 13226767237 B (13.23 GB)
+
+-- expected, from task 17 (docs/results/17-gx10-2-baseline-and-speech-box.md:816) --
+  sha256:c2560d5a...15440, arm64/linux, 13,226,812,244 B, pulled in 382 s on gx10-2
+
+-- match --
+  read now : sha256:c2560d5a7a5f66209689e1de33feef292e1349f6b51e411b6f2bc96414e15440
+  VERDICT  : MATCHES task 17's digest (prefix c2560d5a, suffix 15440)
+
+-- local state before pull --
+  dspark-runtime images present locally: 0
+  disk / : 408G available (54% used)

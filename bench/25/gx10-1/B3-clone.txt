@@ -1,0 +1,29 @@
+== Task 25 Part B.3: the recipe clone, gx10-1 ==
+when:    2026-09-10T14:16:30Z
+repo:    https://github.com/tonyd2wild/DeepSeek-v4-Flash-Vision-Exp-DSpark-1M-NVFP4-KV-2x-DGX-Spark
+dir:     /home/ryan/Repos/DeepSeek-v4-Flash-Vision-Exp-DSpark-1M-NVFP4-KV-2x-DGX-Spark  (read/cite only after clone)
+commit:  43201d1c2f281d238b8fd65f0f7168118f83169c
+branch:  main
+date:    2026-09-10T03:51:57-04:00
+subject: README: point to the DeepSeek-V4.1-Flash four-Spark vLLM repo
+
+-- the files the brief names, with sizes and sha256 --
+  CURRENT.md                                   5306 B  9c78769652d607eb
+  VISION-EXP-DEFAULT-CONFIG.md                 9383 B  b161862ba0e19933
+  vision-exp/README.md                        16323 B  287bbb2ea06390bb
+  .env.dspark.example                          8558 B  2fc4222286d30c7f
+  docker-compose.dspark.yml                   11604 B  ef09d459291ff091
+  launchers/ds4-vision-tp2.sh                  8313 B  310e74b5a459f3ca
+  scripts/check-patch4.sh                      3818 B  0bb38e46ae53d504
+
+-- patches/ --
+  0004-dspark-shared-expert-gate-up-proj.patch      1520 B
+  0005-port-vllm-0.25-apply.py                      6267 B
+  0005-suppress-stops-in-reasoning.patch           11761 B
+  A-drafter-sizes                                   4096 B
+  keys-concurrency.patch                           24681 B
+  official-main-b12x-nvfp4-python.patch            40044 B
+
+-- launchers/ --
+  ds4-vision-tp2.sh
+  ds4-vision-tp4.sh

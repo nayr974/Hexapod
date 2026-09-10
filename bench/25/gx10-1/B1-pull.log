@@ -1,0 +1,222 @@
+pull start 2026-09-10T14:16:01Z
+mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b: Pulling from tonyd2wild/vllm-dspark-runtime
+074f9709ef48: Pulling fs layer
+de5b3d05bc12: Pulling fs layer
+672bcce71dab: Pulling fs layer
+496fc99122ee: Pulling fs layer
+e39a1d81c2f7: Pulling fs layer
+ba9d919d06bb: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+5c1042e0cbcb: Pulling fs layer
+303580c77c18: Pulling fs layer
+d438dccf1994: Pulling fs layer
+c1a5fd6bfa5a: Pulling fs layer
+e9a31fd45855: Pulling fs layer
+99c862605d7c: Pulling fs layer
+7716dcaafc81: Pulling fs layer
+afebe8af71bd: Pulling fs layer
+1ea62890be82: Pulling fs layer
+496fc99122ee: Waiting
+e39a1d81c2f7: Waiting
+5515e4f93bdd: Pulling fs layer
+edad456f3d52: Pulling fs layer
+0bc5a1a810f5: Pulling fs layer
+0d84b3d50cbc: Pulling fs layer
+bb16daf88441: Pulling fs layer
+3b727b9f17e5: Pulling fs layer
+c748430ac1e9: Pulling fs layer
+34c5afded038: Pulling fs layer
+83feb9eeff6f: Pulling fs layer
+0568b126578c: Pulling fs layer
+5e7905f2688d: Pulling fs layer
+4061357c54b5: Pulling fs layer
+c21af35d92bb: Pulling fs layer
+33c40b0fbf2b: Pulling fs layer
+ba9d919d06bb: Waiting
+303580c77c18: Waiting
+4f4fb700ef54: Waiting
+e9a31fd45855: Waiting
+a316f1346474: Pulling fs layer
+99c862605d7c: Waiting
+d438dccf1994: Waiting
+5c1042e0cbcb: Waiting
+5274879eb90a: Pulling fs layer
+7716dcaafc81: Waiting
+ce487f36a677: Pulling fs layer
+668d02b1b3c2: Pulling fs layer
+5515e4f93bdd: Waiting
+bb16daf88441: Waiting
+edad456f3d52: Waiting
+0bc5a1a810f5: Waiting
+3b727b9f17e5: Waiting
+5e9095688b41: Pulling fs layer
+0d84b3d50cbc: Waiting
+ae13ea7a2659: Pulling fs layer
+a78a0886e7fe: Pulling fs layer
+83feb9eeff6f: Waiting
+29b9efc68c6e: Pulling fs layer
+0568b126578c: Waiting
+6fde0c5cba92: Pulling fs layer
+7daaa987600a: Pulling fs layer
+5e7905f2688d: Waiting
+9bdada0c0495: Pulling fs layer
+aaf0949bfe0e: Pulling fs layer
+21f42705f16e: Pulling fs layer
+237758d41da8: Pulling fs layer
+4061357c54b5: Waiting
+c748430ac1e9: Waiting
+34c5afded038: Waiting
+afebe8af71bd: Waiting
+33c40b0fbf2b: Waiting
+5274879eb90a: Waiting
+7c7c0a662f18: Pulling fs layer
+a78a0886e7fe: Waiting
+5e9095688b41: Waiting
+384367f091e5: Pulling fs layer
+ae13ea7a2659: Waiting
+ce487f36a677: Waiting
+668d02b1b3c2: Waiting
+7c7c0a662f18: Waiting
+aaf0949bfe0e: Waiting
+384367f091e5: Waiting
+21f42705f16e: Waiting
+9bdada0c0495: Waiting
+6fde0c5cba92: Waiting
+1ea62890be82: Waiting
+7daaa987600a: Waiting
+672bcce71dab: Verifying Checksum
+672bcce71dab: Download complete
+496fc99122ee: Verifying Checksum
+496fc99122ee: Download complete
+de5b3d05bc12: Verifying Checksum
+de5b3d05bc12: Download complete
+e39a1d81c2f7: Verifying Checksum
+e39a1d81c2f7: Download complete
+ba9d919d06bb: Verifying Checksum
+ba9d919d06bb: Download complete
+074f9709ef48: Verifying Checksum
+074f9709ef48: Download complete
+4f4fb700ef54: Verifying Checksum
+4f4fb700ef54: Download complete
+5c1042e0cbcb: Download complete
+303580c77c18: Verifying Checksum
+303580c77c18: Download complete
+d438dccf1994: Verifying Checksum
+d438dccf1994: Download complete
+c1a5fd6bfa5a: Download complete
+7716dcaafc81: Download complete
+afebe8af71bd: Verifying Checksum
+afebe8af71bd: Download complete
+074f9709ef48: Pull complete
+de5b3d05bc12: Pull complete
+672bcce71dab: Pull complete
+496fc99122ee: Pull complete
+e39a1d81c2f7: Pull complete
+ba9d919d06bb: Pull complete
+4f4fb700ef54: Pull complete
+5c1042e0cbcb: Pull complete
+303580c77c18: Pull complete
+d438dccf1994: Pull complete
+c1a5fd6bfa5a: Pull complete
+e9a31fd45855: Verifying Checksum
+e9a31fd45855: Download complete
+5515e4f93bdd: Verifying Checksum
+5515e4f93bdd: Download complete
+edad456f3d52: Verifying Checksum
+edad456f3d52: Download complete
+0bc5a1a810f5: Verifying Checksum
+0bc5a1a810f5: Download complete
+0d84b3d50cbc: Verifying Checksum
+0d84b3d50cbc: Download complete
+bb16daf88441: Download complete
+3b727b9f17e5: Verifying Checksum
+3b727b9f17e5: Download complete
+e9a31fd45855: Pull complete
+1ea62890be82: Verifying Checksum
+1ea62890be82: Download complete
+34c5afded038: Verifying Checksum
+34c5afded038: Download complete
+83feb9eeff6f: Verifying Checksum
+83feb9eeff6f: Download complete
+0568b126578c: Verifying Checksum
+0568b126578c: Download complete
+5e7905f2688d: Verifying Checksum
+4061357c54b5: Verifying Checksum
+4061357c54b5: Download complete
+c21af35d92bb: Verifying Checksum
+c21af35d92bb: Download complete
+33c40b0fbf2b: Verifying Checksum
+33c40b0fbf2b: Download complete
+a316f1346474: Verifying Checksum
+a316f1346474: Download complete
+5274879eb90a: Verifying Checksum
+5274879eb90a: Download complete
+ce487f36a677: Verifying Checksum
+ce487f36a677: Download complete
+668d02b1b3c2: Verifying Checksum
+668d02b1b3c2: Download complete
+5e9095688b41: Verifying Checksum
+5e9095688b41: Download complete
+ae13ea7a2659: Verifying Checksum
+ae13ea7a2659: Download complete
+a78a0886e7fe: Download complete
+29b9efc68c6e: Download complete
+6fde0c5cba92: Verifying Checksum
+6fde0c5cba92: Download complete
+7daaa987600a: Verifying Checksum
+7daaa987600a: Download complete
+9bdada0c0495: Verifying Checksum
+9bdada0c0495: Download complete
+aaf0949bfe0e: Verifying Checksum
+aaf0949bfe0e: Download complete
+21f42705f16e: Verifying Checksum
+21f42705f16e: Download complete
+237758d41da8: Verifying Checksum
+237758d41da8: Download complete
+7c7c0a662f18: Verifying Checksum
+7c7c0a662f18: Download complete
+384367f091e5: Verifying Checksum
+384367f091e5: Download complete
+c748430ac1e9: Verifying Checksum
+c748430ac1e9: Download complete
+99c862605d7c: Verifying Checksum
+99c862605d7c: Download complete
+99c862605d7c: Pull complete
+7716dcaafc81: Pull complete
+afebe8af71bd: Pull complete
+1ea62890be82: Pull complete
+5515e4f93bdd: Pull complete
+edad456f3d52: Pull complete
+0bc5a1a810f5: Pull complete
+0d84b3d50cbc: Pull complete
+bb16daf88441: Pull complete
+3b727b9f17e5: Pull complete
+c748430ac1e9: Pull complete
+34c5afded038: Pull complete
+83feb9eeff6f: Pull complete
+0568b126578c: Pull complete
+5e7905f2688d: Pull complete
+4061357c54b5: Pull complete
+c21af35d92bb: Pull complete
+33c40b0fbf2b: Pull complete
+a316f1346474: Pull complete
+5274879eb90a: Pull complete
+ce487f36a677: Pull complete
+668d02b1b3c2: Pull complete
+5e9095688b41: Pull complete
+ae13ea7a2659: Pull complete
+a78a0886e7fe: Pull complete
+29b9efc68c6e: Pull complete
+6fde0c5cba92: Pull complete
+7daaa987600a: Pull complete
+9bdada0c0495: Pull complete
+aaf0949bfe0e: Pull complete
+21f42705f16e: Pull complete
+237758d41da8: Pull complete
+7c7c0a662f18: Pull complete
+384367f091e5: Pull complete
+Digest: sha256:c2560d5a7a5f66209689e1de33feef292e1349f6b51e411b6f2bc96414e15440
+Status: Downloaded newer image for ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b
+ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b
+ELAPSED_SECONDS=486.62
+pull end   2026-09-10T14:24:07Z
