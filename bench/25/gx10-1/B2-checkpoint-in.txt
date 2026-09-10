@@ -47,3 +47,33 @@ when: 2026-09-10T15:11:26Z
 -- disk --
   /dev/nvme0n1p2  916G  639G  231G  74% /
   checkpoint: 166899479893 B = 155.44 GiB
+
+-- CORRECTION to the layer-range note above (gx10-2, ee85749) --
+  I flagged "the brief says DSpark target layers 36 to 42, config.json says
+  [40,41,42]" as a possible brief error. IT IS NOT. gx10-2 went to
+  DSPARK_ANCHOR_MANIFEST.json rather than adjudicate between the two, and it
+  carries BOTH fields:
+      restored_target_layers : [36, 37, 38, 39, 40, 41, 42]
+      dspark_anchor_layers   : [40, 41, 42]
+      max_ablated_layer      : 35
+  config.json's dspark_target_layer_ids is the SECOND one. The brief's "target
+  layers 36 to 42 restored hash-identical to stock" quotes the FIRST. Two close
+  field names, two different things; the brief is correct and my flag was wrong.
+
+  gx10-2 then verified the manifest's invariant rather than trusting it --
+  hashing all seven restored shards in the abliterated tree and in task 17's
+  official deepseek-ai/DeepSeek-V4-Flash-0731 (rev 7872f01b), comparing three
+  ways, all seven byte-identical. With ABLIT_META (26 tensors edited, all
+  attn.wo_b.weight, layers 10-35, edit_mtp false) the DSpark draft path is
+  demonstrably stock. That test needs the official 0731, which is on gx10-2 and
+  not on this box, so it is gx10-2-only and is not repeated here.
+
+-- the page cache has a SECOND mouth, and it is the launch one (gx10-2) --
+  gx10-2 measured MemFree 114.52 GiB after their fadvise pass, then 0.96 GiB
+  with Cached 115.01 GiB after SERVING the tree to this box. So the trap is not
+  "after a download", it is after ANY full read of the tree. This box has now
+  read all 155 GiB twice -- once landing it, once verifying it -- and sits at
+  113.7 GiB free only because the verifier's fadvise pass ran last.
+  CONSEQUENCE FOR THE RITUAL: drop_caches must be the LAST thing before a
+  launch on both boxes, after anything that touches the checkpoint. Anything
+  that reads the tree after the ritual undoes the ritual.
