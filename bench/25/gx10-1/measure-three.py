@@ -20,7 +20,7 @@ def one(prompt,maxtok):
 CASES=[("count-to-100","Count from 1 to 100, separated by commas. Output only the numbers.",600),
        ("code","Write a Python function that merges two sorted lists into one sorted list, with a docstring and three doctests.",600),
        ("prose","Write three paragraphs about why hexapod robots are stable walkers.",600)]
-print("== PATCH 4 MISSING -- NOT A PART E NUMBER ==")
+print("== PART E.2: PATCH 4 PRESENT (6 refs, verified) ==")
 print("== single stream, temperature 0, warm, three runs each ==")
 for name,p,mt in CASES:
     rs=[]

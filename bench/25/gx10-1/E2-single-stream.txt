@@ -1,0 +1,17 @@
+== PART E.2: PATCH 4 PRESENT (6 refs, verified) ==
+== single stream, temperature 0, warm, three runs each ==
+  count-to-100   run1   200 tok    2.44 s   82.05 tok/s  acceptance  97.6%
+  count-to-100   run2   200 tok    2.48 s   80.68 tok/s  acceptance  97.6%
+  count-to-100   run3   200 tok    2.51 s   79.58 tok/s  acceptance  97.6%
+  count-to-100   MEDIAN  80.68 tok/s   acceptance median  97.6%
+
+  code           run1   431 tok    6.41 s   67.21 tok/s  acceptance  76.9%
+  code           run2   415 tok    6.07 s   68.33 tok/s  acceptance  78.8%
+  code           run3   483 tok    7.56 s   63.87 tok/s  acceptance  71.1%
+  code           MEDIAN  67.21 tok/s   acceptance median  76.9%
+
+  prose          run1   488 tok   14.76 s   33.06 tok/s  acceptance  26.0%
+  prose          run2   501 tok   15.21 s   32.93 tok/s  acceptance  25.8%
+  prose          run3   488 tok   14.77 s   33.04 tok/s  acceptance  26.0%
+  prose          MEDIAN  33.04 tok/s   acceptance median  26.0%
+

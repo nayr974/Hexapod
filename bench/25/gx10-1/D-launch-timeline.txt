@@ -1,3 +1,4 @@
 launch-rank1 start 2026-09-10T15:32:40Z  container b8bc2516c20e
 attempt2 launch 2026-09-10T15:37:55Z container 6b80809b965f
 attempt3 launch 2026-09-10T15:55:05Z container 46a61aa5abb0 (patch 4 mounted)
+attempt4 launch 2026-09-10T16:14:41Z container ce2e5cfddefc (patch4 mounted, handshake order)

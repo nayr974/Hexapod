@@ -1,0 +1,5 @@
+  model     : deepseek-v4-flash-dspark
+  content   : '4'
+  reasoning : None
+  usage     : {'prompt_tokens': 18, 'total_tokens': 20, 'completion_tokens': 2, 'prompt_tokens_details': None}
+  finish    : stop
