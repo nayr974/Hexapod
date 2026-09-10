@@ -6,6 +6,40 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## DeepSeek V4 Flash DSpark is serving on the pair (2026-09-10 15:47Z, task 25 attempt 2)
+
+`/health` 200 on 192.168.200.2:8000 and 10.0.0.45:8000 at 15:47:38Z,
+9 m 43 s after rank 1's launch; served model name
+`deepseek-v4-flash-dspark`, thinking off by the compose's
+chat-template-kwargs. Attempt 1 died in 0.8 s on the recipe's fourth
+compose defect (the command begins with `bash` while the image's
+ENTRYPOINT is `bash`; fixed by dropping it, c300bd7), spent nothing and
+does not count against the limit. Attempt 2: ranks met in 20 to 23 s,
+weights 79.5 GiB per rank in 146 to 156 s, the profiler-sized KV pool
+16.4 to 16.8 GiB for 2.48M tokens (the line task 24's pin suppressed),
+CUDA graph capture 3 s and 0.07 GiB, the JIT cache populated on local
+disk (119 MB, a cache hit on the first boot), neither watchdog fired.
+Settled on the way: the recipe's `null` for NCCL_IB_GID_INDEX emits a
+bare name that displaces the image's baked 3 (both earlier readings were
+wrong; the `unset` stays); the image bakes the author's rig into 84
+variables of which seven fall through the compose, NCCL_IB_ADDR_RANGE
+among them (fixed in `bench/25/docker-compose.override.yml`); the
+abliterator's claim that the DSpark draft layers are stock was verified
+byte-for-byte against the official 0731 on gx10-2; `drop_caches` must
+be the last thing before a launch because any full read of the tree
+(download, verify, serve) refills the page cache to about 1 GiB free.
+Open, not blocking: `max_cudagraph_capture_size` clamps to 8 at
+`max_num_seqs 12` (buckets are powers of two, so the recipe's "must
+equal" cannot hold at 12); three example env values are inert on this
+image; `VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0` over-reserves about
+1.5 GiB the engine offers back at 0.8629. Next: `check-patch4.sh` on
+both ranks (no Part E number counts until it passes), then Part E from
+gx10-1 against the guide's 80.1 / 51.8 / 33.2 tok/s single stream and
+197 tok/s at c=6. The pair stays serving after; Part F on Ryan's word.
+Ryan's Open WebUI on the laptop (`localhost:3005`, base
+`http://10.0.0.45:8000/v1`) picks the new model name up from the
+connection's model list.
+
 ## Task 25 (2026-09-10): DeepSeek V4 Flash DSpark, abliterated, on the pair
 
 Ryan's word: "using this as a guide, github.com/tonyd2wild/DeepSeek-v4-Flash-Vision-Exp-DSpark-1M-NVFP4-KV-2x-DGX-Spark,
