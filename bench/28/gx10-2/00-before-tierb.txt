@@ -1,0 +1,7 @@
+# Part A.2 before, 2026-09-10T21:24:14Z
+MemFree:       98.13 GiB
+MemAvailable:  105.36 GiB
+Cached:        8.02 GiB
+395003, /usr/libexec/gnome-remote-desktop-daemon, 439 MiB
+765451, python3, 5953 MiB
+766641, /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech, 1110 MiB

@@ -1,0 +1,20 @@
+# Part A.2 — the three engines resident, 2026-09-10T21:26:22Z
+
+## GPU
+pid, process_name, used_gpu_memory [MiB]
+395003, /usr/libexec/gnome-remote-desktop-daemon, 439 MiB
+765451, python3, 5953 MiB
+766641, /home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech, 1110 MiB
+1022615, VLLM::EngineCore, 21392 MiB
+
+## host memory
+MemFree:       61.56 GiB
+MemAvailable:  78.94 GiB
+Cached:        18.14 GiB
+SwapFree:      16.00 GiB
+
+## health, all on the fabric address
+192.168.200.2:8004   200
+192.168.200.2:8013   200
+192.168.200.2:18801  200
+192.168.200.2:8000   000  (pair, deliberately down)

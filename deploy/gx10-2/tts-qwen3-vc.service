@@ -206,10 +206,11 @@ Wants=network.target
 # and a hard Requires= makes systemd refuse the start outright with "Unit
 # tier-b-vllm.service not found", BEFORE any ExecStartPre runs -- so the
 # skippable barrier below cannot help; this is a second, independent coupling.
-# Uncomment to restore the teardown-with-Tier-B behaviour when Tier B returns.
-# After= on the line above is left as it is: ordering only, harmless when the
-# unit is absent.
-#Requires=tier-b-vllm.service
+# TASK 28 (2026-09-10): Tier B is back, so this is UNCOMMENTED again and the
+# intended coupling is restored -- a Tier B restart tears this unit down with it.
+# It was commented for task 26 only, and that task's own note said to uncomment
+# it when Tier B returned. This is that moment.
+Requires=tier-b-vllm.service
 
 [Service]
 Type=simple
