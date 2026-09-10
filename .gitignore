@@ -65,3 +65,11 @@ hf.env*
 # writer (the box hard-stopped at 22:30:01Z on 2026-09-09 and the container was
 # removed on 2026-09-10). The file is final at 2,387,273 B, under the 5 MB
 # bench rule, and is now TRACKED as the attempt's serving evidence.
+
+# Task 25 rank 0: files written LIVE while the pair runs -- a tracked file under
+# a live writer is the trap that cost gx10-1 its streams at 07:30Z on 2026-09-08
+# (results 24). Snapshots are committed beside them when the run ends; see
+# bench/25/gx10-2/attempt1/README.md.
+bench/25/gx10-2/attempt1/rank0-docker.log
+bench/25/gx10-2/attempt1/boot-samples.tsv
+bench/25/gx10-2/attempt1/watchdog.log
