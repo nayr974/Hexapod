@@ -1227,3 +1227,125 @@ Testing c=6 at `max_num_seqs` 12 is therefore not the configuration the guide
 validated c=6 under. Not changed — 12 is the example's own shipping value and
 nothing has gone wrong that would justify changing it mid-investigation — but
 **recorded as the first lever to try if a concurrency problem ever does appear.**
+
+---
+
+## Part E complete (attempt 5) — the pair holds, and c=6 is disproven as a limit
+
+Attempt 5 relaunched on the four-step handshake with the two-phase watchdog.
+Rank 0 started 16:42:21.333Z, ranks met in 13 s, `Application startup complete`
+16:46:48.878Z — **4 min 27 s**. `check-patch4.sh` OK with 6 references on both
+ranks. Readiness by a real completion at 16:47:13Z. Watchdog logged
+`phase -> SERVING … Boot term DISARMED` at 16:46:48Z.
+
+### E.3 — the full ten minutes, and the shape that was missing
+
+| | |
+|---|---|
+| requests completed | **236, zero failures** |
+| output tokens | 60,416 in 607.5 s |
+| **aggregate** | **99.5 tok/s** (guide: 197) |
+| latency | median 15.55 s, min 11.46, max 19.78 |
+| acceptance | 40,672 / 99,390 = **40.9 %** |
+
+Curve: 68.3, 81.1, 91.0, 89.6, 93.9, 93.9, 95.1, 96.0, 97.7, 97.3, 97.7, 98.1,
+98.5, 98.1, 97.8, 98.7, 98.9, 98.6, 98.4, 98.1 — **it ramps for ~4 minutes and
+then plateaus flat at ~98.**
+
+That plateau is exactly what the truncated run could not show. The earlier
+partial was cut while still climbing, so "still ramping" and "about to stall"
+were indistinguishable. **c=6 is now positively disproven as a limit rather
+than merely unsupported.**
+
+Head-side, independently, across the same window: `0.0 tok/s with Running > 0`
+occurrences **0**; error / traceback / `shm_broadcast` lines **0**; new
+watchdog serving-term activations **0** — it never went true. Head power
+42.67 → 48.20 W (mean 45.80, max 48.37) at 95 % util, MemFree flat 2.15–2.22 GiB.
+gx10-1's rank 1: util mean 94.4 %, power mean 45.85 W, max 47.30 W, 72 °C.
+**The two ranks load symmetrically.**
+
+**Power is thermal ramp, not load.** Request rate was constant and power rose
+monotonically for ten minutes at constant utilisation. A sustained-power figure
+must quote the **~48 W tail**, not the mean.
+
+### E.4 — the 100k prompt, and a power number nothing else reveals
+
+| | |
+|---|---|
+| prompt | 100,124 tokens |
+| TTFT | 57.22 s → **1,750 tok/s prefill** (guide: 2,639) |
+| decode | 18.73 tok/s, total 57.54 s |
+| answer | **correct** |
+
+gx10-1 buried a checkable constant mid-prompt rather than asking for a summary,
+because *a fast wrong answer over 100k of context looks identical to a fast
+right one*. It found `48273`.
+
+**The head's power during prefill is the outlier measurement of the whole task:**
+
+| state | util | power |
+|---|---|---|
+| idle | 0 % | 11.4 W |
+| c=6 screen, sustained | 95 % | 45.8–48.4 W |
+| **100k prefill** | **96 %** | **70.1 → 77.9 W** |
+
+**77.88 W peak** — 1.6× the concurrency screen's sustained draw and **6.8×
+idle**. Ten minutes of six-way concurrency never approached it. If Part F or
+any power budget cares about the ceiling, it is set by **long-prompt prefill**,
+not by concurrency, and neither the idle nor the steady-state figure predicts it.
+
+**Two prefill numbers that are both right and must not be compared.** The head's
+own log reports `Avg prompt throughput: 10011.4 tokens/s` during active prefill;
+gx10-1's 1,750 tok/s is TTFT-derived (100,124 ÷ 57.22 s) and includes queueing,
+tokenisation, transfer and TP coordination. The first is an instantaneous engine
+rate, the second is end-to-end client latency. Quoting either as "prefill
+throughput" without saying which produces a 5.7× discrepancy.
+
+**A cosmetic defect for Part F:** the answer content began
+`48273.</think>The calibration constant for joint seven is 48273.` — a closing
+`</think>` tag leaked into content despite the compose's `thinking:false`. Any
+client parsing content sees stray markup. The Open WebUI note must mention it.
+
+### E.5 — RDMA: both fabric planes, confirmed twice at two scales
+
+| HCA | xmit | rcv |
+|---|---|---|
+| `rocep1s0f0` | 36.34 GB | 36.34 GB |
+| `roceP2p1s0f0` | 34.63 GB | 34.63 GB |
+
+Near-symmetric across the screen and the 100k prompt, after the same result at
+a smaller scale in the earlier window. **`NCCL_IB_MERGE_NICS=1` is genuinely
+using both planes** — open since task 24, now answered twice.
+
+### The 2 GiB floor, closed from both ranks in one window
+
+The same ten minutes, both ranks:
+
+| rank | MemFree | vs the 2 GiB floor |
+|---|---|---|
+| 0 (this box) | 2.15–2.22 GiB | **entirely above** |
+| 1 (gx10-1) | 1.85–2.08 GiB | **below in 537 of 596 rows (90 %)** |
+
+Same config, same workload, same window: the term is permanently false on one
+rank and permanently true on the other. Add attempt 4, where this rank was below
+it 100 % of the time, and **the term has taken every possible value across runs
+and ranks without anything about health changing.**
+
+Two demonstrations from opposite directions — "a 3 % shift flips it for a whole
+run" and "it disagrees between the two halves of one pair" — and together they
+close it: **no threshold value repairs a term that is not measuring the thing.**
+
+### The lesson of the day, which is larger than watchdogs
+
+Six independent failures on this task, all one shape:
+
+1. The 180 s staleness threshold, never checked against **a healthy silent worker** — killed one.
+2. The 2 GiB memory floor, never checked against **normal operating memory** — permanently true, or false, depending on nothing.
+3. The `95 % / 40 W` GPU reading, never checked against **an idle box** — mislabelled load as idle and nearly destroyed the spin-wait diagnostic.
+4. `/health`, never checked against **a pair with no worker** — returns 200 with six requests stuck.
+5. The compose command shape, never checked against **the image's own baked `Cmd`** — duplicated the entrypoint, exit 126.
+6. `check-patch4.sh` itself, never checked against **the failure it was written to detect** — its zero-case is broken, because `grep -c` prints `0` and exits 1, so `|| echo 0` fires too and the count becomes `"0\n0"`.
+
+In every case the abnormal case was reasoned about carefully and **the normal
+case was assumed to be obvious**. Five of the six were found by one worker and
+confirmed by the other; none was found by reading the code alone.

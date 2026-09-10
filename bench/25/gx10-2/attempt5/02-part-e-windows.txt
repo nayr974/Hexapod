@@ -1,0 +1,8 @@
+Part E windows, attempt 5. Boundaries REPORTED by gx10-1 (the client), not
+inferred from the shape of the head's trace.
+
+E.3 concurrency 6, full 600 s : 16:47:35Z - ~16:57:35Z
+E.4 100k-token prompt         : gx10-1 to send the start second before firing
+readiness (real completion)   : 16:47:13Z, 'READY'
+rank 1 boot watchdog disarmed : 16:47:13Z
+rank 0 watchdog phase->SERVING: 16:46:48Z
