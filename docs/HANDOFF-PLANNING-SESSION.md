@@ -6,7 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
-## Task 26 running (2026-09-10 18:00Z): the pair as the robot's brain, speech beside it
+## Task 26 (2026-09-10 20:00Z): the brain is on the pair; Part D running
+
+Parts A to C done (b7ee615, a20949d): the pair relaunched at 0.75 and
+32768 after the first values contradicted each other (KV slope 1.16 GiB
+per 0.01); pool 5.9 to 6.4 GiB, 63,811 tokens, 3.8 brain turns; TTS and
+STT re-linked beside the head (the TTS unit had a hard `Requires=tier-b`
+as well as the barrier; both made optional in the gx10-2 overlay);
+gx10-2 memory with pair + TTS + STT + desktop resident 98.6 GiB of GPU,
+MemFree 1.9 GiB; standalone TTS beside the idle pair 545 ms first chunk,
+1.43x real time. The brain on gx10-1 is on the pair for both tiers since
+19:33Z, Tier A down, the Pi connected on the head link; the pair accepts
+the brain's priority field (no priority scheduler, no rejection); the
+prefix is 11,520 tokens at block 256 (the 14,112 in app.py is a stale
+task-12 figure) and caches fully per `/metrics`
+(`prefix_cache_hits_total` 11,520), while the image never populates
+`cached_tokens` in the usage block, so that field is absent, not a miss;
+the leaked `</think>` is stripped in the brain's sanitiser (the one code
+change, with tests). Defects recorded for later: the prefix aligner's
+silent fallback to a dead engine's log; `drop-pagecache.py` aimed at the
+HF cache while the checkpoints live under /var/tmp; only the head runs
+the max_model_len feasibility check, a worker sizes a pool it cannot
+serve and waits. Part D (task 19's trace at idle, one and two busy
+replies, then ten harness turns) is running; Ryan's turns follow.
+
 
 Ryan: "is it feasible to use this model for the robot?" then "let's try
 it, with concurrent decode and TTS to see if we can handle the
