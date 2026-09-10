@@ -6,7 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
-## DeepSeek on the pair: patch 4 restored, single-stream numbers in, a hang at c=6 (2026-09-10 16:35Z)
+## DeepSeek on the pair: patch 4 restored, single-stream numbers in, the c=6 "hang" was a watchdog kill (2026-09-10 16:45Z)
+
+**Correction, 16:45Z:** the pair did not wedge. gx10-1's watchdog fired
+at 16:27:18Z on a false positive (MemFree 16 MB under the 2 GiB floor,
+plus its rank's log stale 244 s, which is a category error: a headless
+worker does not log while serving) and stopped rank 1 cleanly; the
+head's six stuck requests, heartbeats and spin-wait were it waiting on a
+peer that no longer existed. The partial c=6 stands as labelled: about
+95 tok/s aggregate over 4.5 minutes, 102 requests served with 0 failures
+until the kill, against the guide's 197. Watchdog ruling: rank 1 arms for
+boot only and disarms at readiness (a real completion, never `/health`);
+the head keeps the boot form and adds a serving term, zero generation
+throughput with running requests for 120 s, which only the head can see.
+The two boxes get different watchdogs. The section below is the report
+as first written, kept for the record.
+
 
 `check-patch4.sh` returned 0 on both ranks of the first serving boot: the
 DSpark overlay is not baked into the image, contrary to the guide. A
