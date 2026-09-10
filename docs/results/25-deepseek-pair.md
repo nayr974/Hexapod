@@ -1,0 +1,241 @@
+# Task 25 results: DeepSeek V4 Flash with DSpark on the pair
+
+Box: **gx10-2**, node 0, the head. Started 2026-09-10.
+Brief: `docs/tasks/25-deepseek-pair.md` (08e3f7e).
+
+---
+
+## gx10-2 (node 0)
+
+### This box's power history — read before trusting any long run
+
+Task 24's teardown (results 24, Part F) found the GLM head already dead and
+traced it to a power event. Auditing every boot on this box since 2026-09-07
+turns up **four abrupt stops and one clean shutdown**. The classification is
+mechanical: an abrupt stop leaves a journal that ends mid-line with no
+`systemd-shutdown`, no `Reached target poweroff`, and no SIGTERM sweep.
+
+| boot | ran | ended (local) | ended (UTC) | shutdown markers | attributed |
+|---|---|---|---|---|---|
+| −5 | 09-07 19:43:56 → | 09-07 22:40:58 | 2026-09-08 05:40:58Z | **0 — abrupt** | Ryan, results 24 (gx10-1 saw four `mlx5_core Link down` at 05:41:09–51) |
+| −4 | 09-07 22:44:57 → | 09-07 23:49:16 | 2026-09-08 06:49:16Z | **0 — abrupt** | Ryan, results 24 ("hard-powered gx10-2 at about 06:49Z") |
+| −3 | 09-07 23:50:51 → | 09-07 23:51:59 | 2026-09-08 06:51:59Z | **0 — abrupt** | **unexplained, and not in any results file** |
+| −2 | 09-07 23:52:39 → | 09-09 15:30:01 | 2026-09-09 22:30:01Z | **0 — abrupt** | **unexplained** — this is the one that killed the GLM head |
+| −1 | 09-09 20:32:22 → | 09-09 20:44:32 | 2026-09-10 03:44:32Z | 5 — clean poweroff | deliberate |
+| 0 | 09-09 20:45:51 → | (up) | | | current |
+
+**Two of the four are Ryan's, recorded at the time. Two are not.**
+
+- **Boot −3 lasted 68 seconds.** A complete normal boot — kernel, GNOME, the
+  RDP session, 3,406 journal lines — and then it stops. Nothing in it is
+  alarming: the only warnings are ordinary desktop noise (`gsd-sharing`
+  `StopUnit`, `gsd-media-keys` accelerator grabs). It sits between two stops
+  that *are* Ryan's, one minute after the 06:49Z one, so it may well be a
+  second press. Nobody wrote it down either way.
+- **Boot −2 ran for a day and a half and died idle.** The engine's last log
+  line is 21:34:12Z, 56 minutes before the stop, with 0 requests running and
+  no error. `MemFree` was 114 GiB when the box came back. Searched and absent
+  from that boot: any Xid, any thermal or throttle event, any MCE, any
+  `GPU has fallen off the bus`, any OOM (`OOMKilled: false`), any NCCL error.
+
+The two attributed stops both show `systemd-journald: Under memory pressure,
+flushing caches` in their final lines, which fits the starvation results 24
+describes. **The two unexplained ones show no memory pressure at all** — one
+died 68 s into an idle desktop, the other died idle with 114 GiB free. Whatever
+they are, they are not the bench running the box out of memory.
+
+Nothing on this box can say more. The SBSA hard watchdog is **permanently
+disabled** on this kernel (`watchdog: NMI not fully supported`, `Hard watchdog
+permanently disabled`), so an abrupt stop leaves no trace by design. The
+planning session is asking Ryan whether the 22:30:01Z event was his hand.
+
+**What it means for task 25.** This task's Part F leaves a pair serving
+indefinitely, and the download alone is 155 GiB. If the two unexplained stops
+are hardware, a long run on this box will keep ending this way and the evidence
+will keep being absent. That is a reason to record the boot generation with
+every measurement, not a reason to stop.
+
+### The 39-hour exposure from task 24, restated because it carries forward
+
+Task 24's `:8000` was unauthenticated on the LAN from 07:29:12Z on 2026-09-08
+to 22:30:01Z on 2026-09-09 — **39 h 1 min**, not the "hours" that was judged
+acceptable when the exception was granted. It was closed by the power event,
+not by the teardown. Nothing in the serving log shows a request from anything
+but gx10-1 at `10.0.0.5`, which is the whole of the available evidence.
+
+**Task 25 Part F asks for the same thing again**, on the same port, with
+`VLLM_HOST=0.0.0.0` inside `--network host`, and this time "unless Ryan says
+otherwise" rather than for a bench measured in hours. There is still no key on
+the server and no packet filter on this box since 2026-09-07. Recorded here
+before the launch rather than after it.
+
+### Part B.1 — the image, confirmed
+
+`ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b`
+is still on this box at **`sha256:c2560d5a7a5f66209689e1de33feef292e1349f6b51e411b6f2bc96414e15440`**,
+36.4 GB, matching task 17 line 816. Read from inside it today:
+**vLLM `0.21.1rc1.dev339+g1967a5627bc3`**, exactly the version the brief names.
+
+**The text-lane image was one `docker image prune` from being lost.**
+`sha256:d8492e76…f027be` was present but **untagged** (`ghcr.io/bjk110/vllm-spark:<none>`)
+— the only dangling image on the box. Task 17 line 817 records it as
+`bjk110/vllm-spark`, not `tonyd2wild` as the task 25 hand-off called it; task 17
+line 955 explains the relationship (all 23 of bjk110's layers are inside
+tonyd2wild's 46 — tonyd2wild built on top of it). Now tagged:
+
+```
+hexapod/vllm-spark-textlane:task17-bjk110-d8492e76   -> d8492e7677cf
+```
+
+`docker images -f dangling=true` is now empty.
+
+### Part B.2 — the checkpoint
+
+`drowzeys/keys-DeepSeekV4-Flash-GA-0731-Dspark-Abliterated-Anchored-Tensors`,
+`gated: auto`, **81 files, 48 safetensors shards, 166,899,479,893 B = 155.4 GiB**
+(Hub API, unauthenticated, before Ryan accepted — the metadata is public even
+though the files are not).
+
+Disk before, `/`: **347.38 GiB free of 916.3 GiB (61 % used)**.
+
+Downloading **straight to `/var/tmp/deepseek-v4-flash-dspark-ablit/` with
+`--local-dir`**, no HF-cache copy. This matters: at 155.4 GiB a cache copy plus
+a materialised copy is 310.8 GiB against 347.4 GiB free, on a box that must also
+keep the 185 GiB GLM checkpoint and the 156 GiB official 0731 and delete
+neither. One copy leaves ~192 GiB; two would have left 36.6 GiB.
+Token sourced inside the download script from `~/.config/hexapod/hf.env`, never
+echoed and never written into any file under `bench/`.
+
+**`config.json`, read as soon as it landed:**
+
+| field | value |
+|---|---|
+| `model_type` | `deepseek_v4` |
+| `architectures` | `["DeepseekV4ForCausalLM"]` |
+| `quantization_config` | `{"activation_scheme":"dynamic","fmt":"e4m3","quant_method":"fp8","scale_fmt":"ue8m0","weight_block_size":[128,128]}` |
+| `max_position_embeddings` | `1048576` |
+| `rope_scaling` | YaRN, `factor 16`, `original_max_position_embeddings 65536` |
+| `num_hidden_layers` | 43 |
+| `vocab_size` | 129280 |
+| `torch_dtype` | `bfloat16` |
+
+DSpark fields: `dspark_block_size 5`, `dspark_markov_rank 256`,
+`dspark_noise_token_id 128799`, `dspark_target_layer_ids [40, 41, 42]`,
+`num_nextn_predict_layers 1`, `expert_dtype "fp4"`, `index_topk 512`,
+`index_n_heads 64`, `index_head_dim 128`, `n_routed_experts 256`,
+`n_shared_experts 1`.
+
+**The `quantization_config` is byte-for-byte identical to the official
+`deepseek-ai/DeepSeek-V4-Flash-0731` on disk from task 17**, as are
+`model_type`, `architectures`, `num_hidden_layers` and `vocab_size`. The
+abliteration did not change the format: `ABLIT_META.json` reports
+`method: layer-range-wo_b-projection`, `lambda_attn 3.5`, layers 10–35,
+26 tensors edited, all of them `attn.wo_b.weight`, and `edit_mtp: false` — so
+the MTP/draft path is untouched, which is the part DSpark speculation depends on.
+
+Note the mixed precision: attention weights are FP8 block-quant
+(`weight_block_size [128,128]`, `scale_fmt ue8m0`) while `expert_dtype` is
+`fp4`. "155 GiB at FP8" in the brief is the aggregate, not a uniform dtype.
+
+Per-shard verification, the rate, and the fabric transfer to gx10-1 follow when
+the download completes.
+
+### Part B.3 — the mismatch check: does the text lane accept this checkpoint?
+
+Asked before any launch, answered by reading the image rather than booting it
+(`docker run --rm` with no GPU, Python only).
+
+| question | answer |
+|---|---|
+| Is `DeepseekV4ForCausalLM` registered in this image? | **Yes** |
+| Is `DeepseekV4VForConditionalGeneration` registered? | **No** — it exists only via the vision launcher's `ds4v_registry.py` mount |
+| Is `quant_method: "fp8"` in the image's quantization registry? | **Yes** (`fp8`, and also `fp8_per_block`, `deepseek_v4_fp8`) |
+| Is `nvfp4_ds_mla` a valid `--kv-cache-dtype`? | **Yes** (`vllm/config/cache.py:27`) |
+| Is `fp8_ds_mla` also valid, as a fallback? | **Yes** (`:26`) |
+
+**As far as this image's config reader is concerned, the text lane accepts an
+FP8 DSpark-merged 0731.** The architecture class is native — no `--hf-overrides`
+and no `ds4v_*` bind mounts, which is the single biggest difference from the
+vision launcher. The KV dtype is independent of the weight dtype, so
+`nvfp4_ds_mla` is not excluded on its face by FP8 weights; that it *works* with
+these weights is unverified until a boot, and `fp8_ds_mla` is the fallback the
+example itself names.
+
+This is a config-reader check, not a load. It does not speak to whether the
+weights load, whether the DSpark shared-expert loader is patched in the baked
+image (Part D, `check-patch4.sh`), or whether the FP4 experts and the B12X MoE
+backend agree.
+
+### Part B.3 — the recipe, and what must change
+
+Cloned at **`d841fdb`** (the task 17 commit), tree clean. `origin/main` is one
+commit ahead at `43201d1`, README-only, touching none of the files this task
+reads, so the pin stands.
+
+Full line-by-line list: **`bench/25/adaptation-list.md`**. The four that are
+not bookkeeping:
+
+1. **`NCCL_IB_GID_INDEX` cannot be fixed by leaving it out of the env file.**
+   The compose maps it `"${NCCL_IB_GID_INDEX:-}"`, which is precisely the form
+   `.env.dspark.example` warns about — "an EMPTY STRING parses as 0, which
+   selects the fe80 link-local GID and is worse than the pin". Measured with a
+   throwaway compose service rather than assumed:
+
+   | compose form | var in shell | reaches container |
+   |---|---|---|
+   | stock | unset | **`NCCL_IB_GID_INDEX=` (empty)** |
+   | ours (`null`) | unset | **absent** ✓ |
+   | stock | `3` | `3` |
+   | ours | `3` | `3` |
+
+   Our pair is the case that makes this fatal rather than untidy: gx10-2's IPv4
+   RoCE v2 GID is at index 3 and gx10-1's at index 5, so any single value is
+   wrong on one box, and wrong here hangs the TP handshake *silently*.
+   `bench/25/docker-compose.override.yml` maps it to `null`. The launching
+   shell must also not have it set.
+
+2. **`restart: unless-stopped` → `no`.** The stock compose would bring the pair
+   back by itself after a reboot — on a box with four abrupt stops, and after
+   results 24 recorded that exact surprise at 05:44Z.
+
+3. **`--max-cudagraph-capture-size` is absent from the compose path** although
+   `DEFAULT-CONFIG.md` says it MUST equal `--max-num-seqs`. Both launchers pass
+   it; the compose never has. Added as `12`.
+
+4. **The brief's file list points at the vision lane.** `CURRENT.md` says this
+   repo carries two recipes and that the text checkpoint's is the compose one —
+   `DEFAULT-CONFIG.md`, not `VISION-EXP-DEFAULT-CONFIG.md`. Both were read; the
+   text-lane doc is the authority for our flags.
+
+One more worth carrying into Part D: `DEFAULT-CONFIG.md`'s dual-HCA note says
+the **first boot after any NCCL topology change re-runs JIT tuning, ~36 min
+observed**, and that "a watchdog that gives up at 20 min will 'confirm' a hang
+that isn't one". This is our first boot of this image on this topology.
+
+### Part C.1 — `bench/25/env.dspark`, rendered and checked
+
+Written from `.env.dspark.example` with every divergence marked `CHANGED:` and
+its reason on the line above — never inside a continued command, which is how
+task 24 truncated a launch command. No secret in the file.
+
+Rank 0 rendered with `docker compose config` (a render, not a launch) to
+`bench/25/rendered-rank0.yaml`, and with the override to
+`bench/25/rendered-rank0-fixed.yaml`. Confirmed in the fixed render:
+
+```
+serve /models/deepseek-v4-flash-dspark-ablit  --port 8000  --node-rank 0
+--master-addr 192.168.200.2  --master-port 25000  --tensor-parallel-size 2
+--kv-cache-dtype nvfp4_ds_mla  --max-model-len 1048576  --max-num-seqs 12
+--max-cudagraph-capture-size 12  --gpu-memory-utilization 0.85
+--speculative-config {"method":"dspark","num_speculative_tokens":5,
+                      "draft_sample_method":"probabilistic"}
+```
+
+`NCCL_IB_HCA=rocep1s0f0,roceP2p1s0f0`, `NCCL_IB_MERGE_NICS=1`,
+`NCCL_SOCKET_IFNAME=GLOO_SOCKET_IFNAME=TP_SOCKET_IFNAME=enp1s0f0np0`,
+`NCCL_IB_GID_INDEX` absent, `VLLM_CACHE_ROOT=/vllm-cache` on node-local NVMe,
+`restart: no`, no `--hf-overrides`, no `ds4v_*` mounts.
+
+**Not done, and why.** Rank 1's command is gx10-1's to render on gx10-1 — its
+copy differs in `NODE_RANK`, `HEADLESS` and `VLLM_HOST_IP`, and no worker
+touches the other's box. Nothing has been launched.

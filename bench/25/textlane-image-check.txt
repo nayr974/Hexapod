@@ -1,0 +1,38 @@
+Task 25 Part B — text-lane acceptance check, read from the image, no GPU, no load.
+Date: 2026-09-10. Box: gx10-2.
+
+Command shape:
+  docker run --rm --entrypoint bash \
+    ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b \
+    -lc '/opt/env/bin/python -c "..."'
+
+vllm version: 0.21.1rc1.dev339+g1967a5627bc3   (brief expects this exactly)
+
+ModelRegistry.get_supported_archs():
+  DeepseekV4ForCausalLM                : True    <- this checkpoint's architectures[0]
+  DeepseekV4VForConditionalGeneration  : False   <- vision-only, added by ds4v_registry.py
+  DeepseekV3ForCausalLM                : True
+
+QUANTIZATION_METHODS:
+  auto_gptq awq awq_marlin bitsandbytes compressed-tensors cpu_awq
+  deepseek_v4_fp8 experts_int8 fbgemm_fp8 fp8 fp8_per_block fp8_per_tensor
+  fp_quant gguf gpt_oss_mxfp4 gptq gptq_marlin humming inc
+  int8_per_channel_weight_only modelopt modelopt_fp4 modelopt_mixed
+  modelopt_mxfp8 moe_wna16 mxfp4 mxfp8 online quark torchao
+  -> checkpoint's quant_method "fp8": PRESENT
+
+CacheDType (vllm/config/cache.py):
+  line 26: "fp8_ds_mla"
+  line 27: "nvfp4_ds_mla"
+  -> both valid --kv-cache-dtype values on this image
+
+Patch target files present in the baked image:
+  /opt/env/lib/python3.12/site-packages/vllm/v1/spec_decode/dspark.py        exists
+  /opt/env/lib/python3.12/site-packages/vllm/v1/core/sched/scheduler.py      exists
+  /opt/env/lib/python3.12/site-packages/vllm/models/deepseek_v4/nvidia/model.py  exists
+  (whether the baked copies are PATCHED is scripts/check-patch4.sh's job,
+   against a running container, in Part D. Not answered here.)
+
+VERDICT: as far as this image's config reader is concerned, the text lane
+accepts an FP8 DSpark-merged 0731 -- native architecture class, no
+--hf-overrides needed, quant method supported. Not a load test.
