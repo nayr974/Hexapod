@@ -1,0 +1,43 @@
+== Task 28 Part A.3 on gx10-1: the brain stopped, rank 1 down ==
+when: 2026-09-10T21:22:46Z
+
+-- before --
+  MemFree:   1.79 GiB
+  Cached:    19.41 GiB
+  brain: active / enabled
+  rank1: Up 2 hours
+
+-- 1. stop the brain (Ryan has given his Part E verdict; last robot turn 37 min ago) --
+    brain now: inactive / enabled
+    NOTE: left ENABLED deliberately -- task 28 Part D brings it back on the new engine.
+
+-- 3. stop the samplers/follower by PID, then rank 1 by id --
+    killed rank1-gpu.pid pid 801341
+    killed rank1-mem.pid pid 801342
+    killed rank1-logs.pid pid 801340
+    stopped: 9c0c814f3216
+
+-- 4. CONFIRM: the box is down --
+    rank 1 container : Exited (0) Less than a second ago
+    running containers: 0
+    GPU compute apps  : 399108, 425 MiB 
+    brain             : inactive
+    :8000 / :25000    : 0 listeners
+    MemFree:   97.36 GiB
+    Cached:    18.38 GiB
+
+-- 5. fadvise pass: MemFree 97.36 is under the brief's 110 GiB bar, 18.38 GiB is cached --
+    files: 81  bytes: 155.44 GiB  in 1.6 s
+    MemFree 97.34 -> 112.93 GiB  (recovered +15.59 GiB)
+
+-- FINAL CONFIRM for gx10-2 --
+    MemFree:       112.94 GiB
+    MemAvailable:  114.64 GiB
+    Cached:        3.00 GiB
+    SwapFree:      16.00 GiB
+    vm.swappiness  : 0
+    over 110 GiB?  : YES
+    containers     : 0 running
+    GPU            : /usr/libexec/gnome-remote-desktop-daemon 
+    brain          : inactive (still enabled for Part D)
+    disk           : 231G available

@@ -1,0 +1,68 @@
+== Task 28 B.1: the image, gx10-1 ==
+when: 2026-09-10T22:24:20Z
+
+-- A CORRECTION TO THE BRIEF'S PREMISE --
+  The brief says to 'pull the recipe's image'. There is no pre-built image to pull.
+  scripts/serve.sh:46 defaults IMAGE=qwen38-flash-dgx, which is a LOCAL name; the
+  recipe BUILDS it from a Dockerfile that layers the author's ten patches onto a
+  base image. So Part B.1 is: pull the BASE by digest, then docker build.
+
+-- the base, pinned in Dockerfile:22 --
+  vllm/vllm-openai:qwen38-flash-next
+  @sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8
+
+-- registry read BEFORE the pull, and whether the pin is still current --
+  tag's index today lists : arm64 sha256:3b0e188ffceb3d07e09c3cb5215433a0020eacf02d7f882ed3a8bfd15454477e
+                            amd64 sha256:0aea30240f3e3d9ffae8526643950e170eb5fa07fc427016a9dd90892afa2aa3
+  the PINNED digest fc120ece resolves to an INDEX listing exactly those two.
+  => the pin IS the current index. The tag has NOT moved since the recipe pinned it.
+  (Checked because the pin matched neither per-platform digest, which looked like a
+   moved tag until it was tested. It was not.)
+
+-- the author's ten patches, from Dockerfile:1-22 --
+    1. PLE table served from disk via mmap            (VLLM_PLE_MMAP=1)      — the one that makes it fit
+    2. GB10 FLA fixes                                  (always on, harmless elsewhere)
+    3. Mamba state-copy race fix + bounds guard        (always on)
+    4. Prefix-caching block_size fix                   (always on; needed for --enable-prefix-caching)
+    5. Exact, deterministic QSA top-k                  (VLLM_QSA_EXACT_TOPK=1)
+    6. NVFP4 experts + fp8 side-layers "hybrid" mode   (VLLM_FP8_HYBRID=1)
+    7. fp8_e4m3 KV cache on the QSA path              (--kv-cache-dtype fp8_e4m3)
+    8. Deterministic persistent_topk kernel           (VLLM_QSA_DET_TOPK=1) — replaces 5 at no prefill cost
+    9. M%4 padding for the blockwise-fp8 GEMM         (VLLM_FP8_PAD_M4=1)   — hybrid mode with prefix caching OFF
+   10. Reduced draft vocabulary for the MTP drafter    (VLLM_MTP_DRAFT_VOCAB=<ids.npy>) — +20% decode, same tournament score
+
+-- HF_CACHE choice for task 28, recorded --
+  HF_CACHE=/var/tmp/hf-qwen28   (NOT the default ~/.cache/huggingface)
+  Why a dedicated path rather than the default:
+    ~/.cache/huggingface already holds 67 GiB of LIVE models, not stale ones —
+      22G  models--unsloth--Qwen3.8-27B-NVFP4     <- Tier A's 27B, which task 28's restore line brings back
+      3.6G models--z-lab--Qwen3.8-27B-DFlash2     <- its drafter
+      11G  models--fishaudio--s2-pro, 9.1G CosyVoice3, 4.3G Qwen3-TTS, 3.3G canary,
+      2.4G nemotron-speech, 1.6G faster-whisper   <- the speech engines' models
+    Mixing a 139 GiB task-28 tree into that makes it harder to remove later and puts
+    the recipe's scripts in the same tree as the 27B. A dedicated cache is one
+    directory to delete when task 28 is done, and cannot touch the restore path.
+  Same filesystem (/ is one 916G volume), so the choice costs no capacity.
+
+-- disk arithmetic at this point --
+  available now : 211G (after the 30.6 GB base image pull)
+  Qwen base     : 125.96 GiB
+  hybrid        : ~13 GiB (symlink layout — 126 GiB if real files, the trap gx10-2 caught)
+  after both    : ~72 GiB
+  => GLM deletion still NOT needed. Ryan's permission stays unused.
+
+-- the patched image, BUILT (not pulled) --
+  id       : sha256:92f31d96618b1f2ba9f81ca3ad98b4de88fe28ee43b26fffb5e61c4ae6849377
+  arch/os  : arm64/linux
+  size     : 20,695,524,038 B = 20.70 GB
+  base     : vllm/vllm-openai@sha256:fc120ece...05bf8 (pulled, digest matched)
+  built at : 2026-09-10T22:34:55Z from recipe commit bd60fcb1b492ca920f74df7462f05da7b6d98f73
+
+-- the vLLM version it carries --
+  vllm 0.1.dev20073+g8e685d198
+
+-- are the ten patches actually in the image? spot-check the marker strings --
+  VLLM_PLE_MMAP            /usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py
+  VLLM_FP8_HYBRID          /usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py
+  VLLM_QSA_DET_TOPK        /usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ops/qsa.py
+  VLLM_MTP_DRAFT_VOCAB     /usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/mtp.py

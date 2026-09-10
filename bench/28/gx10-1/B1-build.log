@@ -1,0 +1,143 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 12.30kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/vllm/vllm-openai:qwen38-flash-next@sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 66B done
+#3 DONE 0.0s
+
+#4 [internal] load build context
+#4 transferring context: 392.19kB done
+#4 DONE 0.0s
+
+#5 [ 1/27] FROM docker.io/vllm/vllm-openai:qwen38-flash-next@sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8
+#5 DONE 0.2s
+
+#6 [23/27] ADD --checksum=sha256:deb7b7865c84ab9921e1f8e7d5c60d366910092a7888f8f570ddf5d35d83eff8 https://raw.githubusercontent.com/jschmied/qwen38-flash-next-gb10/d9705bde5a5b294478a5baf82b888a64000a16ef/tools/main/fp8_m4pad_patch.py /tmp/fp8_m4pad_patch.py
+#6 DONE 0.2s
+
+#7 [ 2/27] COPY src/vllm_ple_mmap.py /usr/local/lib/python3.12/dist-packages/vllm_ple_mmap.py
+#7 DONE 0.0s
+
+#8 [21/27] ADD --checksum=sha256:70905073fe3fa361030bf1cb469b74610766bdfe361419cd7df50af2561322e3 https://raw.githubusercontent.com/jschmied/qwen38-flash-next-gb10/e0ef69d4f5575dad00d34e05479eaf4c6547bace/tools/determinism/qsadet_patch.py /tmp/qsadet_patch.py
+#8 DONE 0.2s
+
+#9 [19/27] ADD --checksum=sha256:16939700ae389750782ff5c0d5b9caef59aa0ff8b869b64ec94fa72c814910ee https://raw.githubusercontent.com/jschmied/qwen38-flash-next-gb10/e0ef69d4f5575dad00d34e05479eaf4c6547bace/patches/kernel-det/torch_utils.h /opt/llm/kernel-det/src/torch_utils.h
+#9 DONE 0.2s
+
+#10 [16/27] ADD --checksum=sha256:138cacfc5eb117f0922d53c88727e4d0dc26dcfb246c3d401fc280cfc726cc71 https://raw.githubusercontent.com/jschmied/qwen38-flash-next-gb10/e0ef69d4f5575dad00d34e05479eaf4c6547bace/patches/kernel-det/build_det.py /opt/llm/kernel-det/src/build_det.py
+#10 DONE 0.2s
+
+#11 [17/27] ADD --checksum=sha256:b103fbeaf7589b9468471142ad0b30012a076f93d20ba11fc5ff6dcb1ecd32a6 https://raw.githubusercontent.com/jschmied/qwen38-flash-next-gb10/e0ef69d4f5575dad00d34e05479eaf4c6547bace/patches/kernel-det/bindings_det.cpp /opt/llm/kernel-det/src/bindings_det.cpp
+#11 DONE 0.2s
+
+#12 [18/27] ADD --checksum=sha256:19e1d53425ea9a839445722fd1dac1c41727128eebdce84508c1bfb8592afecf https://raw.githubusercontent.com/jschmied/qwen38-flash-next-gb10/e0ef69d4f5575dad00d34e05479eaf4c6547bace/patches/kernel-det/topk_det.cu /opt/llm/kernel-det/src/topk_det.cu
+#12 DONE 0.3s
+
+#13 [20/27] ADD --checksum=sha256:b4ef9ce298d43d6c0e6db9fcca451df20815b2cfe33791919c1ad9c0e84f0ba7 https://raw.githubusercontent.com/jschmied/qwen38-flash-next-gb10/e0ef69d4f5575dad00d34e05479eaf4c6547bace/patches/kernel-det/persistent_topk.cuh /opt/llm/kernel-det/src/persistent_topk.cuh
+#13 DONE 0.4s
+
+#14 [ 3/27] RUN cp /usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py /usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py.orig  && printf '\n\n# --- qwen38-flash-dgx: serve the PLE n-gram table from disk (VLLM_PLE_MMAP=1) ---\nfrom vllm_ple_mmap import apply as _ple_mmap_apply\n_ple_mmap_apply(Qwen3_8FlashNextNGramEmbedding)\n' >> /usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py  && python3 -c "import ast; ast.parse(open('/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py').read()); print('ple_layer.py patched OK')"
+#14 0.222 ple_layer.py patched OK
+#14 DONE 0.2s
+
+#15 [ 4/27] RUN sed -i 's|DEFAULT = 102400|DEFAULT = 101376  # spark-fla-shmem: GB10 99KiB, big GDN tiles fit|' /usr/local/lib/python3.12/dist-packages/vllm/third_party/flash_linear_attention/ops/utils.py  && grep -q "spark-fla-shmem" /usr/local/lib/python3.12/dist-packages/vllm/third_party/flash_linear_attention/ops/utils.py && echo "fla shmem gate patched"  && sed -i 's|for num_warps in \[2, 4\]|for num_warps in [2]  # spark-fla-warps: fla#953 Blackwell tl.dot race|' /usr/local/lib/python3.12/dist-packages/vllm/third_party/flash_linear_attention/ops/chunk_delta_h.py  && grep -q "spark-fla-warps" /usr/local/lib/python3.12/dist-packages/vllm/third_party/flash_linear_attention/ops/chunk_delta_h.py && echo "fla num_warps pinned"
+#15 0.104 fla shmem gate patched
+#15 0.106 fla num_warps pinned
+#15 DONE 0.1s
+
+#16 [ 5/27] RUN cp /usr/local/lib/python3.12/dist-packages/vllm/v1/worker/mamba_utils.py /usr/local/lib/python3.12/dist-packages/vllm/v1/worker/mamba_utils.py.orig
+#16 DONE 0.2s
+
+#17 [ 6/27] COPY src/mamba_utils_guarded.py /usr/local/lib/python3.12/dist-packages/vllm/v1/worker/mamba_utils.py
+#17 DONE 0.0s
+
+#18 [ 7/27] RUN python3 -c "import ast; ast.parse(open('/usr/local/lib/python3.12/dist-packages/vllm/v1/worker/mamba_utils.py').read()); print('mamba_utils.py guarded OK')"
+#18 0.150 mamba_utils.py guarded OK
+#18 DONE 0.2s
+
+#19 [ 8/27] COPY src/patch_mamba_block_size.py /tmp/patch_mamba_block_size.py
+#19 DONE 0.0s
+
+#20 [ 9/27] RUN python3 /tmp/patch_mamba_block_size.py /usr/local/lib/python3.12/dist-packages && rm /tmp/patch_mamba_block_size.py
+#20 0.185 mamba block_size fix applied OK
+#20 DONE 0.2s
+
+#21 [10/27] COPY src/patch_qsa_exact_topk.py /tmp/patch_qsa_exact_topk.py
+#21 DONE 0.0s
+
+#22 [11/27] RUN python3 /tmp/patch_qsa_exact_topk.py /usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ops/qsa.py && rm /tmp/patch_qsa_exact_topk.py
+#22 0.184 qsa.py: top-k variants (1|fill) added OK
+#22 DONE 0.2s
+
+#23 [12/27] COPY src/vllm_fp8_hybrid_modelopt.py /usr/local/lib/python3.12/dist-packages/vllm_fp8_hybrid_modelopt.py
+#23 DONE 0.0s
+
+#24 [13/27] RUN cp /usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py /usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py.orig  && printf '\n\n# --- qwen38-flash-dgx: NVFP4 + blockwise-fp8 side layers (VLLM_FP8_HYBRID=1) ---\nfrom vllm_fp8_hybrid_modelopt import apply as _fp8_hybrid_apply\n_fp8_hybrid_apply()\n' >> /usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py  && python3 -c "import ast; ast.parse(open('/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py').read()); print('modelopt.py hooked OK')"  && cp /usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py /usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py.orig  && sed -i 's/quant_config=model\.without_modelopt_fp4(quant_config)/quant_config=_fp8_hybrid_excluded(quant_config)/' /usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py  && sed -i 's/^from \. import model$/from . import model\nfrom vllm_fp8_hybrid_modelopt import excluded_quant_config as _fp8_hybrid_excluded/' /usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py  && grep -q "_fp8_hybrid_excluded(quant_config)" /usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py && grep -q "^from vllm_fp8_hybrid_modelopt import" /usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py  && python3 -c "import ast; ast.parse(open('/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py').read()); print('qsa.py hooked OK')"
+#24 0.165 modelopt.py hooked OK
+#24 0.184 qsa.py hooked OK
+#24 DONE 0.2s
+
+#25 [14/27] COPY src/patch_qsa_fp8_kv.py /tmp/patch_qsa_fp8_kv.py
+#25 DONE 0.0s
+
+#26 [15/27] RUN python3 /tmp/patch_qsa_fp8_kv.py /usr/local/lib/python3.12/dist-packages && rm /tmp/patch_qsa_fp8_kv.py
+#26 0.138 ops/qsa.py : noyaux decode + mqa dequantifiants, gardes de dtype leves
+#26 0.138 qsa.py : fp8_e4m3 declare supporte, gardes declaratifs elargis
+#26 0.138 dequantisation : `_cast_kv_tile` de vLLM (mode 1 = fp8 per-tensor)
+#26 DONE 0.1s
+
+#27 [16/27] ADD --checksum=sha256:138cacfc5eb117f0922d53c88727e4d0dc26dcfb246c3d401fc280cfc726cc71 https://raw.githubusercontent.com/jschmied/qwen38-flash-next-gb10/e0ef69d4f5575dad00d34e05479eaf4c6547bace/patches/kernel-det/build_det.py /opt/llm/kernel-det/src/build_det.py
+#27 DONE 0.0s
+
+#28 [17/27] ADD --checksum=sha256:b103fbeaf7589b9468471142ad0b30012a076f93d20ba11fc5ff6dcb1ecd32a6 https://raw.githubusercontent.com/jschmied/qwen38-flash-next-gb10/e0ef69d4f5575dad00d34e05479eaf4c6547bace/patches/kernel-det/bindings_det.cpp /opt/llm/kernel-det/src/bindings_det.cpp
+#28 DONE 0.0s
+
+#29 [18/27] ADD --checksum=sha256:19e1d53425ea9a839445722fd1dac1c41727128eebdce84508c1bfb8592afecf https://raw.githubusercontent.com/jschmied/qwen38-flash-next-gb10/e0ef69d4f5575dad00d34e05479eaf4c6547bace/patches/kernel-det/topk_det.cu /opt/llm/kernel-det/src/topk_det.cu
+#29 DONE 0.0s
+
+#30 [19/27] ADD --checksum=sha256:16939700ae389750782ff5c0d5b9caef59aa0ff8b869b64ec94fa72c814910ee https://raw.githubusercontent.com/jschmied/qwen38-flash-next-gb10/e0ef69d4f5575dad00d34e05479eaf4c6547bace/patches/kernel-det/torch_utils.h /opt/llm/kernel-det/src/torch_utils.h
+#30 DONE 0.0s
+
+#31 [20/27] ADD --checksum=sha256:b4ef9ce298d43d6c0e6db9fcca451df20815b2cfe33791919c1ad9c0e84f0ba7 https://raw.githubusercontent.com/jschmied/qwen38-flash-next-gb10/e0ef69d4f5575dad00d34e05479eaf4c6547bace/patches/kernel-det/persistent_topk.cuh /opt/llm/kernel-det/src/persistent_topk.cuh
+#31 DONE 0.0s
+
+#32 [21/27] ADD --checksum=sha256:70905073fe3fa361030bf1cb469b74610766bdfe361419cd7df50af2561322e3 https://raw.githubusercontent.com/jschmied/qwen38-flash-next-gb10/e0ef69d4f5575dad00d34e05479eaf4c6547bace/tools/determinism/qsadet_patch.py /tmp/qsadet_patch.py
+#32 DONE 0.0s
+
+#33 [22/27] RUN cd /opt/llm/kernel-det/src && DET_BUILD_DIR=/opt/llm/kernel-det/build DET_ARCH=121a python3 build_det.py 2>&1 | tail -2  && cp /opt/llm/kernel-det/build/_C_det.so /opt/llm/kernel-det/_C_det.so  && VLLM_QSA_PY=/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ops/qsa.py python3 /tmp/qsadet_patch.py && rm /tmp/qsadet_patch.py  && python3 -c "import ast; ast.parse(open('/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ops/qsa.py').read()); print('qsadet wired OK')"
+#33 9.945 built: /opt/llm/kernel-det/build/_C_det.so
+#33 9.945 op: _C_det.persistent_topk
+#33 9.956   qsadet INSTALLED (inert unless VLLM_QSA_DET_TOPK=1)
+#33 9.973 qsadet wired OK
+#33 DONE 10.0s
+
+#34 [23/27] ADD --checksum=sha256:deb7b7865c84ab9921e1f8e7d5c60d366910092a7888f8f570ddf5d35d83eff8 https://raw.githubusercontent.com/jschmied/qwen38-flash-next-gb10/d9705bde5a5b294478a5baf82b888a64000a16ef/tools/main/fp8_m4pad_patch.py /tmp/fp8_m4pad_patch.py
+#34 DONE 0.0s
+
+#35 [24/27] RUN python3 /tmp/fp8_m4pad_patch.py && rm /tmp/fp8_m4pad_patch.py  && python3 -c "import ast; p='/usr/local/lib/python3.12/dist-packages/vllm/model_executor/kernels/linear/scaled_mm/cutlass.py'; s=open(p).read(); ast.parse(s); assert 'fp8m4pad::scaled_mm_padded' in s; print('fp8 m4pad wired OK')"
+#35 4.498   fp8m4pad INSTALLED in /usr/local/lib/python3.12/dist-packages/vllm/model_executor/kernels/linear/scaled_mm/cutlass.py
+#35 5.060 fp8 m4pad wired OK
+#35 DONE 5.1s
+
+#36 [25/27] COPY src/patch_mtp_draft_vocab.py /tmp/patch_mtp_draft_vocab.py
+#36 DONE 0.0s
+
+#37 [26/27] COPY src/draft_vocab_65536.npy /opt/llm/draft_vocab_65536.npy
+#37 DONE 0.0s
+
+#38 [27/27] RUN python3 /tmp/patch_mtp_draft_vocab.py /usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/mtp.py && rm /tmp/patch_mtp_draft_vocab.py
+#38 0.120   draft-vocab hook INSTALLED in /usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/mtp.py (inert unless VLLM_MTP_DRAFT_VOCAB is set)
+#38 DONE 0.1s
+
+#39 exporting to image
+#39 exporting layers
+#39 exporting layers 0.2s done
+#39 writing image sha256:92f31d96618b1f2ba9f81ca3ad98b4de88fe28ee43b26fffb5e61c4ae6849377 done
+#39 naming to docker.io/library/qwen38-flash-dgx done
+#39 DONE 0.2s
