@@ -1,0 +1,41 @@
+== Task 26 Part A: rank 1 launch record, gx10-1 ==
+container      : faca47d70788  hexapod26-vllm-dspark-1
+started        : 2026-09-10T19:01:31Z
+rendezvous     : 2026-09-10T19:01:41.295Z
+
+-- PROVENANCE (recorded because no log line says which file a rank came from) --
+  compose base : ~/Repos/DeepSeek-v4-Flash-Vision-Exp-DSpark-1M-NVFP4-KV-2x-DGX-Spark/docker-compose.dspark.yml
+                 recipe clone at 43201d1c2f281d238b8fd65f0f7168118f83169c
+  override     : bench/26/docker-compose.override.yml (gx10-2's, pushed at bd8bff3)
+                 sha256 2739f799e99058f0638ed211ff9314b708e64d5eac2123ac0a4441594977e6e5
+  env file     : bench/26/gx10-1/env.dspark.rank1
+                 sha256 c6cc119c9dfa14f2e3833abc6b0a4c805985864675ad4bf9d67ed0aa9a1ecde0
+  project      : hexapod26
+  NOTE: the override writes --gpu-memory-utilization and --max-model-len as
+  LITERALS, so it is authoritative for those two and the env file's values are
+  deliberately ignored. Both ranks were rendered from THIS override file.
+
+-- diff of bench/26 override vs bench/25's, full, not comment-stripped --
+  > # bench/26/docker-compose.override.yml
+  > #
+  > # Task 26 Part A.1: a COPY of bench/25/docker-compose.override.yml with exactly
+  > # two changes, so the speech engines have headroom beside the head:
+  > #
+  > #     --gpu-memory-utilization  0.85     -> 0.72
+  > #     --max-model-len           1048576  -> 131072
+  > #
+  > # Both are written as LITERALS here rather than left to ${GPU_MEMORY_UTILIZATION}
+  > # and ${MAX_MODEL_LEN}, because bench/25/env.dspark still carries 0.85 and
+  > # 1048576 and the brief says task 25's files stay untouched. So this file is
+  > # authoritative for these two flags and the env file's values are deliberately
+  > # ignored. THE RENDER IS THE CHECK -- confirm 0.72 and 131072 in the rendered
+  > # command and in printenv before launching, never by reading env.dspark.
+  > #
+  > # Everything else is byte-identical to the task 25 override that served attempt 5,
+  > # including the patch 4 mount, the unset of NCCL_IB_GID_INDEX, restart: no, the
+  > # seven baked-environment overrides, and --max-cudagraph-capture-size.
+  > #
+  <         --max-model-len ${MAX_MODEL_LEN:-1048576}
+  >         --max-model-len 131072
+  <         --gpu-memory-utilization ${GPU_MEMORY_UTILIZATION:-0.80}
+  >         --gpu-memory-utilization 0.72

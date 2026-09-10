@@ -1,0 +1,8 @@
+# live-written files: never tracked while a writer holds them (task 24's rule --
+# an autostash rebase once replaced two such files under their writers)
+rank1-docker.log
+rank1-gpu.csv
+rank1-mem.csv
+watchdog.csv
+fetch-run.out
+watchdog.out

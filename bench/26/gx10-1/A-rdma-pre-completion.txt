@@ -1,0 +1,4 @@
+  rocep1s0f0     port_xmit_data   104120870477
+  rocep1s0f0     port_rcv_data    104120795072
+  roceP2p1s0f0   port_xmit_data   100077920293
+  roceP2p1s0f0   port_rcv_data    100077815589

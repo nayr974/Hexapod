@@ -1,0 +1,1 @@
+  OK   hexapod26-vllm-dspark-1 — Patch 4 present (6 shared_experts references) at /opt/env/lib/python3.12/site-packages/vllm

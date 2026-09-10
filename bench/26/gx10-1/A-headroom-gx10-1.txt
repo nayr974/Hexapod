@@ -1,0 +1,29 @@
+== Task 26 Part A: headroom on gx10-1 (rank 1), 0.75 / 32768 ==
+when      : 2026-09-10T19:20:06Z
+container : 9c0c814f3216, started 19:12:35Z, rendezvous 19:12:50Z
+patch 4   : OK, 6 shared_experts references (direct count 6)
+readiness : a real completion at 19:19:42Z returned 'READY' — never /health
+
+-- rank 1 boot --
+  19:16:27  Model loading took 79.52 GiB memory and 150.028754 seconds
+  19:17:45  Initial profiling/warmup run took 7.51 s
+  19:17:50  Available KV cache memory: 6.42 GiB
+  19:18:05  Graph capturing finished in 2 secs, took 0.11 GiB
+
+-- THE HEADROOM, which is what Part A exists to produce --
+  metric                          task25 (0.85)  task26 (0.75)
+  Available KV (rank 1)               17.81 GiB       6.42 GiB
+  Available KV (rank 0, gx10-2)       18.09 GiB       5.91 GiB
+  GPU resident (rank 1)              104694 MiB      89566 MiB
+  GPU released on this box: 14.77 GiB
+  MemFree:                                               3.12 GiB
+  MemAvailable:                                         21.27 GiB
+  Cached:                                               20.12 GiB
+
+-- THE ROUTING PROOF: RDMA delta across the readiness completion ALONE --
+  (not across the boot — a rendezvous puts traffic on the fabric even when TP does not)
+  rocep1s0f0    xmit +6,758,700 B   rcv +6,758,669 B
+  roceP2p1s0f0  xmit +6,630,797 B   rcv +6,686,939 B
+  Both planes moved ~6.7 MB for a THREE-TOKEN completion, near-symmetric.
+  TP is genuinely on the 200G fabric and NOT on enP7s7 (the Reachy head link,
+  which is up today, so a fall-through here would have been silent).
