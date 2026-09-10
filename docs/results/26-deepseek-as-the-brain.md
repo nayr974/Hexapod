@@ -249,3 +249,63 @@ worker, and mine came fifteen seconds from killing a healthy head — and in bot
 cases the trip fired on a *true* memory reading and a *meaningless* staleness
 reading. The memory term has now been wrong in every way a term can be: always
 true, always false, and true-but-irrelevant.
+
+### Part D — the head's side, and the engine's own answer on acceptance
+
+gx10-1 ran the cells; this box sampled. 57 minutes, 19:55:43Z–20:52:11Z,
+3,314 rows at 1 Hz with the GPU at 2 s (`bench/26/gx10-2/partD/`).
+
+**GPU power on the head, 1,667 samples:**
+
+| | |
+|---|---|
+| idle-ish (≤20 W) | 1,230 samples — median 12.22 W |
+| loaded (>20 W) | 437 samples — median **38.61 W**, max **70.99 W** |
+| overall | min 11.12 W, max 70.99 W |
+
+The 70.99 W peak sits just under task 25's 77.88 W long-prompt-prefill ceiling,
+and well above the 48 W the ten-minute concurrency screen ever reached. **The
+robot's turns load the head harder than six-way concurrency did**, because a
+turn is prefill-heavy — the sealed prefix plus history — where the screen was
+decode-heavy.
+
+#### The engine's own acceptance figures settle the 6.00 question
+
+gx10-1 saw `Mean acceptance length: 6.00` early and said it would "report it as a
+number I do not believe and say why", on the grounds that task 25 measured
+97.6 % / 76.9 % / 26.0 % acceptance across prompt types four hours earlier on
+this exact checkpoint and image. It was right to distrust it. Across **all 99**
+of Part D's engine-side samples:
+
+| | acceptance length |
+|---|---|
+| min | 1.50 |
+| **median** | **2.27** |
+| mean | 2.38 |
+| max | 4.56 |
+| samples at the 6.00 ceiling | **0 of 99** |
+
+The 6.00 was a short deterministic ambient reply, not the working figure. On real
+turns the drafter accepts about 2.3 of 6 — consistent with task 25's prose-like
+range and nothing like the ceiling.
+
+**Two client-side and engine-side numbers beside each other is what made this
+cheap.** gx10-1 had one reading; the head's log had 99. Neither of us would have
+settled it alone, and the disagreement between the first reading and the
+distribution is exactly what the pairing exists to expose.
+
+### Ryan's verdict, and the state left
+
+Ryan on task 26: **still obvious underruns, the model itself excellent.** He
+wants the pause — the work moves to task 27, where gx10-1 decodes the first
+clause under the existing hold, then the rest of the reply while that clause
+plays, then renders the remainder with the GPU idle.
+
+**Nothing on this box changes for task 27.** The pair stays serving at
+0.75 / 32768, both speech engines stay up, the head's serving watchdog stays as
+it is. This box's part is to sample.
+
+State at handover: pair `4be632fef9f8` up 2 h; `:8000`, `:8013`, `:18801` all
+200 on the fabric; watchdog in SERVING phase on the correct container id;
+MemFree ~2.2 GiB, which is this configuration's normal operating point and not a
+warning. `bench/27/gx10-2/` is staged with the same two instruments.
