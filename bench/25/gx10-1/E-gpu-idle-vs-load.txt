@@ -1,0 +1,40 @@
+== Task 25: what GPU utilisation actually means on this stack (gx10-1, rank 1) ==
+
+A CORRECTION, recorded because the wrong version was briefly agreed between both
+boxes and would have destroyed a real diagnostic.
+
+gx10-2 first reported the head sitting at "95 % utilisation, 40.3 W, 60 C,
+sustained, with ZERO REQUESTS IN FLIGHT", and I said I would record it on this
+side. It was wrong. Those readings were taken by hand at ~15:52-15:53Z, which
+was INSIDE my before-measurement window; gx10-2 was not the one sending traffic
+and assumed the pair was quiet. The numbers were real; the label was false.
+
+MY RANK-1 1 Hz SAMPLER IS THE INDEPENDENT CROSS-CHECK, and it agrees with the
+corrected version, from the other rank of the same pair
+(attempt2/rank1-gpu.attempt2.csv):
+
+  window                              n    util        power
+  15:49:11-15:51:02  true idle       108   0 -  0 %    10.96 - 16.52 W
+  15:51:12-15:53:23  MY three runs   125   0 - 96 %    11.53 - 42.16 W
+  15:53:34-15:54:30  true idle        30   0 -  0 %    13.39 - 14.54 W
+
+gx10-2's corrected trace for the same windows: idle 0 % / ~11.4 W, under load
+95 % / 38.96-42.73 W. Both ranks agree.
+
+SO THE RECIPE'S TELL IS INTACT, and the wrong version would have thrown it away.
+docker-compose.dspark.yml's comment says a genuinely hung worker shows
+"96 % GPU at ~18 W (spin-wait, not compute)". On this stack:
+
+    idle       =  0 % util, ~11-16 W
+    working    = up to 96 % util, ~39-43 W
+
+so high utilisation at LOW power really is anomalous, and the tell discriminates.
+Had both boxes recorded "95 % at 40 W is normal idle", the next person to meet a
+wedged rank at 96 % / 18 W would have shrugged at it.
+
+An idle TP rank on this stack does NOT busy-wait and does NOT pin the meter --
+that was the false inference drawn from the mislabelled reading. Idle is 0 %.
+
+Kept as a worked example: an unlabelled measurement is worse than no measurement,
+because it is believed. The error was caught only because the sampler that ran
+across the same seconds disagreed with the hand reading.
