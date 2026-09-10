@@ -1,0 +1,294 @@
+serving with chat-template-kwargs={"thinking":false}
+(APIServer pid=1) INFO 09-10 19:02:57 [utils.py:344] 
+(APIServer pid=1) INFO 09-10 19:02:57 [utils.py:344]        █     █     █▄   ▄█
+(APIServer pid=1) INFO 09-10 19:02:57 [utils.py:344]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.21.1rc1.dev339+g1967a5627bc3
+(APIServer pid=1) INFO 09-10 19:02:57 [utils.py:344]   █▄█▀ █     █     █     █  model   /models/deepseek-v4-flash-dspark-ablit
+(APIServer pid=1) INFO 09-10 19:02:57 [utils.py:344]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=1) INFO 09-10 19:02:57 [utils.py:344] 
+(APIServer pid=1) INFO 09-10 19:02:57 [utils.py:278] non-default args: {'model_tag': '/models/deepseek-v4-flash-dspark-ablit', 'default_chat_template_kwargs': {'thinking': False}, 'enable_auto_tool_choice': True, 'tool_call_parser': 'deepseek_v4', 'host': '0.0.0.0', 'model': '/models/deepseek-v4-flash-dspark-ablit', 'tokenizer_mode': 'deepseek_v4', 'trust_remote_code': True, 'max_model_len': 131072, 'served_model_name': ['deepseek-v4-flash-dspark'], 'generation_config': 'vllm', 'reasoning_parser': 'deepseek_v4', 'distributed_executor_backend': 'mp', 'master_addr': '192.168.200.2', 'master_port': 25000, 'nnodes': 2, 'tensor_parallel_size': 2, 'block_size': 256, 'gpu_memory_utilization': 0.72, 'kv_cache_dtype': 'nvfp4_ds_mla', 'enable_prefix_caching': True, 'max_num_batched_tokens': 8192, 'max_num_seqs': 12, 'enable_chunked_prefill': True, 'async_scheduling': True, 'max_cudagraph_capture_size': 12, 'enable_flashinfer_autotune': True, 'speculative_config': {'method': 'dspark', 'num_speculative_tokens': 5, 'draft_sample_method': 'probabilistic'}, 'reasoning_config': ReasoningConfig(reasoning_parser='deepseek_v4', reasoning_start_str='<think>', reasoning_end_str='</think>')}
+(APIServer pid=1) WARNING 09-10 19:02:57 [envs.py:2194] Unknown vLLM environment variable detected: VLLM_SKIP_INIT_MEMORY_CHECK
+(APIServer pid=1) WARNING 09-10 19:02:57 [envs.py:2194] Unknown vLLM environment variable detected: VLLM_TRITON_MLA_SPARSE
+(APIServer pid=1) INFO 09-10 19:02:57 [config.py:801] Detected quantization_config.scale_fmt=ue8m0; enabling UE8M0 for DeepGEMM.
+(APIServer pid=1) INFO 09-10 19:02:57 [model.py:617] Resolved architecture: DeepseekV4ForCausalLM
+(APIServer pid=1) INFO 09-10 19:02:57 [model.py:1752] Using max model len 131072
+(APIServer pid=1) INFO 09-10 19:02:59 [cache.py:262] Using nvfp4_ds_mla data type to store kv cache. It reduces the GPU memory footprint and boosts the performance. Meanwhile, it may cause accuracy drop without a proper scaling factor
+(APIServer pid=1) INFO 09-10 19:02:59 [arg_utils.py:1905] Inferred data_parallel_rank 0 from node_rank 0
+(APIServer pid=1) INFO 09-10 19:02:59 [model.py:617] Resolved architecture: DeepSeekV4DSparkModel
+(APIServer pid=1) INFO 09-10 19:02:59 [model.py:1752] Using max model len 1048576
+(APIServer pid=1) INFO 09-10 19:02:59 [speculative.py:908] Overriding draft model max model len from 1048576 to 131072
+(APIServer pid=1) INFO 09-10 19:02:59 [scheduler.py:239] Chunked prefill is enabled with max_num_batched_tokens=8192.
+(APIServer pid=1) INFO 09-10 19:02:59 [vllm.py:977] Asynchronous scheduling is enabled.
+(APIServer pid=1) INFO 09-10 19:02:59 [kernel.py:274] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+(APIServer pid=1) WARNING 09-10 19:02:59 [vllm.py:1719] Truncating max_cudagraph_capture_size to 8
+(APIServer pid=1) INFO 09-10 19:02:59 [compilation.py:321] Enabled custom fusions: norm_quant, act_quant
+(EngineCore pid=103) INFO 09-10 19:03:03 [core.py:112] Initializing a V1 LLM engine (v0.21.1rc1.dev339+g1967a5627bc3) with config: model='/models/deepseek-v4-flash-dspark-ablit', speculative_config=SpeculativeConfig(method='dspark', model='/models/deepseek-v4-flash-dspark-ablit', num_spec_tokens=5), tokenizer='/models/deepseek-v4-flash-dspark-ablit', skip_tokenizer_init=False, tokenizer_mode=deepseek_v4, revision=None, tokenizer_revision=None, trust_remote_code=True, dtype=torch.bfloat16, max_seq_len=131072, download_dir=None, load_format=auto, tensor_parallel_size=2, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=True, quantization=deepseek_v4_fp8, quantization_config=None, enforce_eager=False, enable_return_routed_experts=False, kv_cache_dtype=nvfp4_ds_mla, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='deepseek_v4', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, kv_cache_metrics=False, kv_cache_metrics_sample=0.01, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False), seed=0, served_model_name=deepseek-v4-flash-dspark, enable_prefix_caching=True, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['+quant_fp8', 'none', '+quant_fp8'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::linear_attention', 'vllm::plamo2_mamba_mixer', 'vllm::qwen_gdn_attention_core', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::kda_attention', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'compile_sizes': [], 'compile_ranges_endpoints': [8192], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'size_asserts': False, 'alignment_asserts': False, 'scalar_asserts': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': True, 'fuse_act_quant': True, 'fuse_attn_quant': False, 'enable_sp': False, 'fuse_gemm_comms': False, 'fuse_allreduce_rms': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False}, 'max_cudagraph_capture_size': 8, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native']), enable_flashinfer_autotune=True, moe_backend='auto', linear_backend='auto')
+(EngineCore pid=103) INFO 09-10 19:03:03 [multiproc_executor.py:139] DP group leader: node_rank=0, node_rank_within_dp=0, master_addr=192.168.200.2, mq_connect_ip=192.168.200.2 (local), world_size=2, local_world_size=1
+(Worker pid=126) INFO 09-10 19:03:07 [parallel_state.py:1422] world_size=2 rank=0 local_rank=0 distributed_init_method=tcp://192.168.200.2:25000 backend=nccl
+(Worker pid=126) INFO 09-10 19:03:54 [nccl.py:24] Found nccl from environment variable VLLM_NCCL_SO_PATH=/opt/env/lib/python3.12/site-packages/nvidia/nccl/lib/libnccl.so.2
+(Worker pid=126) INFO 09-10 19:03:54 [pynccl.py:113] vLLM is using nccl==2.30.4
+(Worker pid=126) WARNING 09-10 19:03:55 [symm_mem.py:66] SymmMemCommunicator: Device capability 12.1 not supported, communicator is not available.
+(Worker pid=126) INFO 09-10 19:03:55 [cuda_communicator.py:233] Using ['PYNCCL'] all-reduce backends (in dispatch order) for group 'tp:0' out of potential backends: ['NCCL_SYMM_MEM', 'QUICK_REDUCE', 'FLASHINFER', 'CUSTOM', 'SYMM_MEM', 'PYNCCL'].
+(Worker pid=126) INFO 09-10 19:03:55 [nccl.py:24] Found nccl from environment variable VLLM_NCCL_SO_PATH=/opt/env/lib/python3.12/site-packages/nvidia/nccl/lib/libnccl.so.2
+(Worker pid=126) INFO 09-10 19:03:55 [cuda_communicator.py:233] Using ['PYNCCL'] all-reduce backends (in dispatch order) for group 'ep:0' out of potential backends: ['NCCL_SYMM_MEM', 'QUICK_REDUCE', 'FLASHINFER', 'CUSTOM', 'SYMM_MEM', 'PYNCCL'].
+(Worker pid=126) INFO 09-10 19:03:55 [parallel_state.py:1735] rank 0 in world size 2 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, EP rank 0, EPLB rank N/A
+(Worker pid=126) INFO 09-10 19:03:55 [topk_topp_sampler.py:45] Using FlashInfer for top-p & top-k sampling.
+(Worker pid=126) INFO 09-10 19:03:55 [dspark_proposer.py:159] DSpark GPU rejected-context mask enabled. Rejected target suffix rows are masked during draft main-KV cache update without synchronizing rejection counts to CPU.
+(Worker pid=126) INFO 09-10 19:03:55 [dspark_proposer.py:170] DSpark fast draft-output mode enabled: confidence head and returned draft logits are skipped on the hot path.
+(Worker pid=126) WARNING 09-10 19:03:55 [__init__.py:204] min_p and logit_bias parameters won't work with speculative decoding.
+(Worker_TP0 pid=126) INFO 09-10 19:03:55 [gpu_model_runner.py:5313] Starting to load model /models/deepseek-v4-flash-dspark-ablit...
+(Worker_TP0 pid=126) INFO 09-10 19:03:56 [quant_config.py:73] DeepSeek V4 expert_dtype resolved to 'fp4'
+(Worker_TP0 pid=126) INFO 09-10 19:03:56 [__init__.py:550] Selected DeepGemmFp8BlockScaledMMKernel for Fp8LinearMethod
+(Worker_TP0 pid=126) INFO 09-10 19:03:56 [deep_gemm.py:117] DeepGEMM E8M0 enabled on current platform.
+(Worker_TP0 pid=126) INFO 09-10 19:03:56 [attention.py:930] Using probe DeepSeek V4 nvfp4_ds_mla KV cache format.
+(Worker_TP0 pid=126) INFO 09-10 19:03:56 [mxfp4.py:389] Using 'B12X' Mxfp4 MoE backend.
+(Worker_TP0 pid=126) INFO 09-10 19:03:56 [attention.py:1051] Using FP8 indexer cache for Lightning Indexer.
+(Worker_TP0 pid=126) INFO 09-10 19:03:59 [weight_utils.py:922] Filesystem type for checkpoints: EXT4. Checkpoint size: 155.43 GiB. Available RAM: 35.15 GiB.
+(Worker_TP0 pid=126) INFO 09-10 19:03:59 [weight_utils.py:952] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre) and the checkpoint size (155.43 GiB) exceeds 90% of available RAM (35.15 GiB).
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:   0% Completed | 0/48 [00:00<?, ?it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:   2% Completed | 1/48 [00:03<02:38,  3.36s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:   4% Completed | 2/48 [00:06<02:19,  3.03s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:   6% Completed | 3/48 [00:08<02:06,  2.82s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:   8% Completed | 4/48 [00:11<02:06,  2.87s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  10% Completed | 5/48 [00:14<02:04,  2.91s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  12% Completed | 6/48 [00:17<02:05,  2.99s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  15% Completed | 7/48 [00:20<02:02,  2.98s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  17% Completed | 8/48 [00:23<02:02,  3.05s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  19% Completed | 9/48 [00:26<01:56,  2.98s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  21% Completed | 10/48 [00:29<01:54,  3.00s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  23% Completed | 11/48 [00:32<01:49,  2.96s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  25% Completed | 12/48 [00:35<01:49,  3.03s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  27% Completed | 13/48 [00:38<01:46,  3.05s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  29% Completed | 14/48 [00:42<01:48,  3.18s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  31% Completed | 15/48 [00:45<01:48,  3.28s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  33% Completed | 16/48 [00:49<01:46,  3.34s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  35% Completed | 17/48 [00:52<01:44,  3.38s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  38% Completed | 18/48 [00:56<01:46,  3.55s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  40% Completed | 19/48 [01:00<01:42,  3.52s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  42% Completed | 20/48 [01:03<01:39,  3.54s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  44% Completed | 21/48 [01:07<01:35,  3.53s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  46% Completed | 22/48 [01:10<01:30,  3.47s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  48% Completed | 23/48 [01:13<01:24,  3.38s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  50% Completed | 24/48 [01:17<01:22,  3.45s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  52% Completed | 25/48 [01:20<01:18,  3.40s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  54% Completed | 26/48 [01:24<01:14,  3.37s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  56% Completed | 27/48 [01:27<01:10,  3.34s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  58% Completed | 28/48 [01:30<01:07,  3.35s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  60% Completed | 29/48 [01:33<01:03,  3.32s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  62% Completed | 30/48 [01:37<00:59,  3.33s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  65% Completed | 31/48 [01:40<00:56,  3.33s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  67% Completed | 32/48 [01:44<00:53,  3.36s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  69% Completed | 33/48 [01:47<00:50,  3.38s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  71% Completed | 34/48 [01:51<00:48,  3.45s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  73% Completed | 35/48 [01:54<00:43,  3.36s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  75% Completed | 36/48 [01:57<00:40,  3.35s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  77% Completed | 37/48 [02:00<00:36,  3.29s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  79% Completed | 38/48 [02:04<00:32,  3.29s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  81% Completed | 39/48 [02:07<00:29,  3.26s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  83% Completed | 40/48 [02:10<00:26,  3.32s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  85% Completed | 41/48 [02:14<00:23,  3.37s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  88% Completed | 42/48 [02:18<00:21,  3.53s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  90% Completed | 43/48 [02:21<00:18,  3.62s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  92% Completed | 44/48 [02:25<00:14,  3.70s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  94% Completed | 45/48 [02:26<00:08,  2.71s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  96% Completed | 46/48 [02:26<00:04,  2.05s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  98% Completed | 47/48 [02:27<00:01,  1.57s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards: 100% Completed | 48/48 [02:27<00:00,  1.25s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards: 100% Completed | 48/48 [02:27<00:00,  3.08s/it]
+(Worker_TP0 pid=126) 
+(Worker_TP0 pid=126) INFO 09-10 19:06:27 [default_loader.py:397] Loading weights took 147.83 seconds
+(Worker_TP0 pid=126) INFO 09-10 19:06:27 [mxfp4.py:1789] Using MoEPrepareAndFinalizeNoDPEPModular
+(Worker_TP0 pid=126) INFO 09-10 19:06:39 [gpu_model_runner.py:5337] Loading drafter model...
+(Worker_TP0 pid=126) INFO 09-10 19:06:39 [vllm.py:977] Asynchronous scheduling is enabled.
+(Worker_TP0 pid=126) INFO 09-10 19:06:39 [kernel.py:274] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+(Worker_TP0 pid=126) INFO 09-10 19:06:39 [compilation.py:321] Enabled custom fusions: norm_quant, act_quant
+(Worker_TP0 pid=126) INFO 09-10 19:06:39 [kernel.py:274] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+(Worker_TP0 pid=126) INFO 09-10 19:06:40 [dspark.py:494] DSpark replicated Markov W1 enabled for model.layers.45.markov_head. This removes the per-position vocab-parallel embedding all-reduce.
+(Worker_TP0 pid=126) INFO 09-10 19:06:40 [dspark.py:767] DSpark local vocab-parallel argmax is enabled. This is experimental and may add per-position synchronization overhead.
+(Worker_TP0 pid=126) WARNING 09-10 19:06:40 [vllm.py:2159] `torch.compile` is turned on, but the model /models/deepseek-v4-flash-dspark-ablit does not support it. Please open an issue on GitHub if you want it to be supported.
+(Worker_TP0 pid=126) INFO 09-10 19:06:40 [weight_utils.py:922] Filesystem type for checkpoints: EXT4. Checkpoint size: 155.43 GiB. Available RAM: 28.67 GiB.
+(Worker_TP0 pid=126) INFO 09-10 19:06:40 [weight_utils.py:952] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre) and the checkpoint size (155.43 GiB) exceeds 90% of available RAM (28.67 GiB).
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:   0% Completed | 0/48 [00:00<?, ?it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:   4% Completed | 2/48 [00:00<00:11,  4.00it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:   6% Completed | 3/48 [00:01<00:17,  2.63it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:   8% Completed | 4/48 [00:01<00:19,  2.25it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  10% Completed | 5/48 [00:02<00:21,  2.04it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  12% Completed | 6/48 [00:02<00:21,  1.98it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  15% Completed | 7/48 [00:03<00:21,  1.93it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  17% Completed | 8/48 [00:03<00:21,  1.89it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  19% Completed | 9/48 [00:04<00:20,  1.92it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  21% Completed | 10/48 [00:04<00:20,  1.89it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  23% Completed | 11/48 [00:05<00:19,  1.91it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  25% Completed | 12/48 [00:05<00:19,  1.87it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  27% Completed | 13/48 [00:06<00:18,  1.85it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  29% Completed | 14/48 [00:07<00:18,  1.86it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  31% Completed | 15/48 [00:07<00:17,  1.87it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  33% Completed | 16/48 [00:08<00:17,  1.85it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  35% Completed | 17/48 [00:08<00:16,  1.87it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  38% Completed | 18/48 [00:09<00:16,  1.86it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  40% Completed | 19/48 [00:09<00:15,  1.89it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  42% Completed | 20/48 [00:10<00:14,  1.89it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  44% Completed | 21/48 [00:10<00:14,  1.89it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  46% Completed | 22/48 [00:11<00:14,  1.84it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  48% Completed | 23/48 [00:11<00:13,  1.86it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  50% Completed | 24/48 [00:12<00:12,  1.86it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  52% Completed | 25/48 [00:12<00:12,  1.84it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  54% Completed | 26/48 [00:13<00:12,  1.81it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  56% Completed | 27/48 [00:14<00:11,  1.78it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  58% Completed | 28/48 [00:14<00:11,  1.76it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  60% Completed | 29/48 [00:15<00:10,  1.76it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  62% Completed | 30/48 [00:15<00:10,  1.77it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  65% Completed | 31/48 [00:16<00:09,  1.77it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  67% Completed | 32/48 [00:16<00:09,  1.77it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  69% Completed | 33/48 [00:17<00:08,  1.75it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  71% Completed | 34/48 [00:18<00:07,  1.76it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  73% Completed | 35/48 [00:18<00:07,  1.75it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  75% Completed | 36/48 [00:19<00:06,  1.76it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  77% Completed | 37/48 [00:19<00:06,  1.75it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  79% Completed | 38/48 [00:20<00:05,  1.74it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  81% Completed | 39/48 [00:20<00:05,  1.80it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  83% Completed | 40/48 [00:21<00:03,  2.31it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  96% Completed | 46/48 [00:24<00:01,  1.91it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards:  98% Completed | 47/48 [00:26<00:00,  1.21it/s]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards: 100% Completed | 48/48 [00:30<00:00,  1.29s/it]
+(Worker_TP0 pid=126) Loading safetensors checkpoint shards: 100% Completed | 48/48 [00:30<00:00,  1.57it/s]
+(Worker_TP0 pid=126) 
+(Worker_TP0 pid=126) INFO 09-10 19:07:10 [default_loader.py:397] Loading weights took 30.56 seconds
+(Worker_TP0 pid=126) INFO 09-10 19:07:11 [llm_base_proposer.py:1334] Detected MTP model. Sharing target model embedding weights with the draft model.
+(Worker_TP0 pid=126) INFO 09-10 19:07:11 [llm_base_proposer.py:1390] Detected MTP model. Sharing target model lm_head weights with the draft model.
+(Worker_TP0 pid=126) INFO 09-10 19:07:11 [llm_base_proposer.py:1424] Detected MTP model with topk_indices_buffer. Sharing target model topk_indices_buffer with the draft model.
+(Worker_TP0 pid=126) INFO 09-10 19:07:12 [gpu_model_runner.py:5408] Model loading took 79.52 GiB memory and 195.560373 seconds
+(Worker_TP0 pid=126) INFO 09-10 19:07:15 [backends.py:1089] Using cache directory: /vllm-cache/torch_compile_cache/80e8b8066c/rank_0_0/backbone for vLLM's torch.compile
+(Worker_TP0 pid=126) INFO 09-10 19:07:15 [backends.py:1148] Dynamo bytecode transform time: 2.85 s
+(Worker_TP0 pid=126) INFO 09-10 19:07:16 [backends.py:378] Cache the graph of compile range (1, 8192) for later use
+(Worker_TP0 pid=126) INFO 09-10 19:07:28 [backends.py:393] Compiling a graph for compile range (1, 8192) takes 12.36 s
+(Worker_TP0 pid=126) INFO 09-10 19:07:32 [decorators.py:708] saved AOT compiled function to /vllm-cache/torch_compile_cache/torch_aot_compile/c55728ef08e2b492c0a43be2c780c56f44c109ebf8f807570a2bd75b316780eb/rank_0_0/model
+(Worker_TP0 pid=126) INFO 09-10 19:07:32 [monitor.py:53] torch.compile took 19.83 s in total
+(Worker_TP0 pid=126) INFO 09-10 19:07:39 [monitor.py:81] Initial profiling/warmup run took 7.60 s
+(Worker_TP0 pid=126) INFO 09-10 19:07:40 [gpu_model_runner.py:6568] Profiling CUDA graph memory: PIECEWISE=1 (largest=6), FULL=1 (largest=6)
+(Worker_TP0 pid=126) INFO 09-10 19:07:44 [gpu_model_runner.py:6654] Estimated CUDA graph memory: 0.12 GiB total
+(Worker_TP0 pid=126) INFO 09-10 19:07:44 [gpu_worker.py:466] Available KV cache memory: 2.79 GiB
+(Worker_TP0 pid=126) WARNING 09-10 19:07:44 [gpu_worker.py:498] CUDA graph memory profiling is disabled (VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0). Without it, CUDA graph memory is not accounted for during KV cache allocation, which may require lowering --gpu-memory-utilization to avoid OOM. Consider re-enabling it (the default as of v0.21.0) and increasing --gpu-memory-utilization from 0.7200 to 0.7210.
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175] EngineCore failed to start.
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175] Traceback (most recent call last):
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]   File "/opt/env/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 1149, in run_engine_core
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]     engine_core = EngineCoreProc(*args, engine_index=dp_rank, **kwargs)
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]   File "/opt/env/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]     return func(*args, **kwargs)
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]   File "/opt/env/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 915, in __init__
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]     super().__init__(
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]   File "/opt/env/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 131, in __init__
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]     kv_cache_config = self._initialize_kv_caches(vllm_config)
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]   File "/opt/env/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]     return func(*args, **kwargs)
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]   File "/opt/env/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 264, in _initialize_kv_caches
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]     kv_cache_configs = get_kv_cache_configs(
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]                        ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]   File "/opt/env/lib/python3.12/site-packages/vllm/v1/core/kv_cache_utils.py", line 2038, in get_kv_cache_configs
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]     _check_enough_kv_cache_memory(
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]   File "/opt/env/lib/python3.12/site-packages/vllm/v1/core/kv_cache_utils.py", line 718, in _check_enough_kv_cache_memory
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175]     raise ValueError(
+(EngineCore pid=103) ERROR 09-10 19:07:44 [core.py:1175] ValueError: To serve at least one request with the model's max seq len (131072), (3.79 GiB KV cache is needed, which is larger than the available KV cache memory (2.79 GiB). Based on the available memory, the estimated maximum model length is 6920. Try increasing `gpu_memory_utilization` (which also controls CPU memory on the CPU backend) or decreasing `max_model_len` when initializing the engine. See https://docs.vllm.ai/en/latest/configuration/conserving_memory/ for more details.
+(Worker_TP0 pid=126) WARNING 09-10 19:07:44 [multiproc_executor.py:884] WorkerProc was terminated
+NCCL version 2.30.4+cuda13.2
+(EngineCore pid=103) ERROR 09-10 19:07:48 [multiproc_executor.py:283] Worker proc VllmWorker-0 died unexpectedly, shutting down executor.
+(EngineCore pid=103) Process EngineCore:
+(EngineCore pid=103) Traceback (most recent call last):
+(EngineCore pid=103)   File "/opt/env/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+(EngineCore pid=103)     self.run()
+(EngineCore pid=103)   File "/opt/env/lib/python3.12/multiprocessing/process.py", line 108, in run
+(EngineCore pid=103)     self._target(*self._args, **self._kwargs)
+(EngineCore pid=103)   File "/opt/env/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 1179, in run_engine_core
+(EngineCore pid=103)     raise e
+(EngineCore pid=103)   File "/opt/env/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 1149, in run_engine_core
+(EngineCore pid=103)     engine_core = EngineCoreProc(*args, engine_index=dp_rank, **kwargs)
+(EngineCore pid=103)                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=103)   File "/opt/env/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(EngineCore pid=103)     return func(*args, **kwargs)
+(EngineCore pid=103)            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=103)   File "/opt/env/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 915, in __init__
+(EngineCore pid=103)     super().__init__(
+(EngineCore pid=103)   File "/opt/env/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 131, in __init__
+(EngineCore pid=103)     kv_cache_config = self._initialize_kv_caches(vllm_config)
+(EngineCore pid=103)                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=103)   File "/opt/env/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(EngineCore pid=103)     return func(*args, **kwargs)
+(EngineCore pid=103)            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=103)   File "/opt/env/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 264, in _initialize_kv_caches
+(EngineCore pid=103)     kv_cache_configs = get_kv_cache_configs(
+(EngineCore pid=103)                        ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=103)   File "/opt/env/lib/python3.12/site-packages/vllm/v1/core/kv_cache_utils.py", line 2038, in get_kv_cache_configs
+(EngineCore pid=103)     _check_enough_kv_cache_memory(
+(EngineCore pid=103)   File "/opt/env/lib/python3.12/site-packages/vllm/v1/core/kv_cache_utils.py", line 718, in _check_enough_kv_cache_memory
+(EngineCore pid=103)     raise ValueError(
+(EngineCore pid=103) ValueError: To serve at least one request with the model's max seq len (131072), (3.79 GiB KV cache is needed, which is larger than the available KV cache memory (2.79 GiB). Based on the available memory, the estimated maximum model length is 6920. Try increasing `gpu_memory_utilization` (which also controls CPU memory on the CPU backend) or decreasing `max_model_len` when initializing the engine. See https://docs.vllm.ai/en/latest/configuration/conserving_memory/ for more details.
+(APIServer pid=1) Traceback (most recent call last):
+(APIServer pid=1)   File "/opt/env/bin/vllm", line 8, in <module>
+(APIServer pid=1)     sys.exit(main())
+(APIServer pid=1)              ^^^^^^
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/vllm/entrypoints/cli/main.py", line 92, in main
+(APIServer pid=1)     args.dispatch_function(args)
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/vllm/entrypoints/cli/serve.py", line 148, in cmd
+(APIServer pid=1)     uvloop.run(run_server(args))
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/uvloop/__init__.py", line 96, in run
+(APIServer pid=1)     return __asyncio.run(
+(APIServer pid=1)            ^^^^^^^^^^^^^^
+(APIServer pid=1)   File "/opt/env/lib/python3.12/asyncio/runners.py", line 195, in run
+(APIServer pid=1)     return runner.run(main)
+(APIServer pid=1)            ^^^^^^^^^^^^^^^^
+(APIServer pid=1)   File "/opt/env/lib/python3.12/asyncio/runners.py", line 118, in run
+(APIServer pid=1)     return self._loop.run_until_complete(task)
+(APIServer pid=1)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1)   File "uvloop/loop.pyx", line 1518, in uvloop.loop.Loop.run_until_complete
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/uvloop/__init__.py", line 48, in wrapper
+(APIServer pid=1)     return await main
+(APIServer pid=1)            ^^^^^^^^^^
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py", line 678, in run_server
+(APIServer pid=1)     await run_server_worker(listen_address, sock, args, **uvicorn_kwargs)
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py", line 692, in run_server_worker
+(APIServer pid=1)     async with build_async_engine_client(
+(APIServer pid=1)                ^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1)   File "/opt/env/lib/python3.12/contextlib.py", line 210, in __aenter__
+(APIServer pid=1)     return await anext(self.gen)
+(APIServer pid=1)            ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py", line 100, in build_async_engine_client
+(APIServer pid=1)     async with build_async_engine_client_from_engine_args(
+(APIServer pid=1)                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1)   File "/opt/env/lib/python3.12/contextlib.py", line 210, in __aenter__
+(APIServer pid=1)     return await anext(self.gen)
+(APIServer pid=1)            ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py", line 136, in build_async_engine_client_from_engine_args
+(APIServer pid=1)     async_llm = AsyncLLM.from_vllm_config(
+(APIServer pid=1)                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py", line 217, in from_vllm_config
+(APIServer pid=1)     return cls(
+(APIServer pid=1)            ^^^^
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py", line 146, in __init__
+(APIServer pid=1)     self.engine_core = EngineCoreClient.make_async_mp_client(
+(APIServer pid=1)                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(APIServer pid=1)     return func(*args, **kwargs)
+(APIServer pid=1)            ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/vllm/v1/engine/core_client.py", line 131, in make_async_mp_client
+(APIServer pid=1)     return AsyncMPClient(*client_args)
+(APIServer pid=1)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(APIServer pid=1)     return func(*args, **kwargs)
+(APIServer pid=1)            ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/vllm/v1/engine/core_client.py", line 932, in __init__
+(APIServer pid=1)     super().__init__(
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/vllm/v1/engine/core_client.py", line 567, in __init__
+(APIServer pid=1)     with launch_core_engines(
+(APIServer pid=1)          ^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1)   File "/opt/env/lib/python3.12/contextlib.py", line 144, in __exit__
+(APIServer pid=1)     next(self.gen)
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/vllm/v1/engine/utils.py", line 1150, in launch_core_engines
+(APIServer pid=1)     wait_for_engine_startup(
+(APIServer pid=1)   File "/opt/env/lib/python3.12/site-packages/vllm/v1/engine/utils.py", line 1209, in wait_for_engine_startup
+(APIServer pid=1)     raise RuntimeError(
+(APIServer pid=1) RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}
+/opt/env/lib/python3.12/multiprocessing/resource_tracker.py:279: UserWarning: resource_tracker: There appear to be 1 leaked shared_memory objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '

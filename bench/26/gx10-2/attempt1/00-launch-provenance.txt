@@ -1,0 +1,10 @@
+# gx10-2 rank 0 launch provenance, task 26 attempt 1
+compose project : hexapod26
+base compose    : ~/build/pair-recipe/tonyd2wild/docker-compose.dspark.yml @ recipe d841fdb
+override        : bench/26/docker-compose.override.yml
+override sha256 : 2739f799e99058f0638ed211ff9314b708e64d5eac2123ac0a4441594977e6e5
+env file        : bench/25/env.dspark  (0.72 and 131072 come from the OVERRIDE, not this file)
+env sha256      : 974afad40bfdeaeab24840be701a35afa88163ebbf8f00b31f760117f0b0ce92
+repo commit     : bd8bff381beddf7f73a1e6708ab33d134a9fd85a
+patch4 host file: /var/tmp/spec-dspark.py sha256 4c11f54f7e74d658d40d4ec091f2b9911efd41ebde9f894f87102bcd3d3caba3
+gx10-1 rendered from the same override file, sha256 confirmed matching before its launch.

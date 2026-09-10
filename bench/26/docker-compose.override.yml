@@ -3,8 +3,25 @@
 # Task 26 Part A.1: a COPY of bench/25/docker-compose.override.yml with exactly
 # two changes, so the speech engines have headroom beside the head:
 #
-#     --gpu-memory-utilization  0.85     -> 0.72
-#     --max-model-len           1048576  -> 131072
+#     --gpu-memory-utilization  0.85     -> 0.75
+#     --max-model-len           1048576  -> 32768
+#
+# THE BRIEF'S ORIGINAL A.1 PAIR (0.72 / 131072) IS IMPOSSIBLE AND WAS TRIED FIRST.
+# It boots to KV sizing and dies:
+#   ValueError: To serve at least one request with the model's max seq len
+#   (131072), 3.79 GiB KV cache is needed, which is larger than the available KV
+#   cache memory (2.79 GiB). Based on the available memory, the estimated maximum
+#   model length is 6920.
+# Measured from two real boots: 0.85 -> 17.87 GiB KV, 0.72 -> 2.79 GiB, i.e.
+# 116.0 GiB of KV per 1.00 of utilization, 1.16 GiB per 0.01. Releasing 0.13 of
+# utilization frees 15.1 GiB -- more than the whole pool 131072 needs.
+#
+# 0.75 / 32768 is the planning session's ruling on those numbers. It holds because
+# the BRAIN'S TURN IS BOUNDED BY ITS OWN DESIGN, not by the model's ceiling:
+# a 14,112-token sealed prefix + a history ceiling of 8 blocks of 1,568 (task 18)
+# + a 500-token tail is under 27k, so 32768 holds a full turn with room, and
+# 6.27 GiB of KV holds about six turns at once. It releases 11.60 GiB against
+# TTS + STT's 6.7 GiB -- margin that task 25's 0.85 never had.
 #
 # Both are written as LITERALS here rather than left to ${GPU_MEMORY_UTILIZATION}
 # and ${MAX_MODEL_LEN}, because bench/25/env.dspark still carries 0.85 and
@@ -180,11 +197,11 @@ services:
         --pipeline-parallel-size 1
         --kv-cache-dtype ${KV_CACHE_DTYPE:-nvfp4_ds_mla}
         --block-size 256
-        --max-model-len 131072
+        --max-model-len 32768
         --max-num-seqs ${MAX_NUM_SEQS:-6}
         --max-num-batched-tokens ${MAX_NUM_BATCHED_TOKENS:-8192}
         --max-cudagraph-capture-size ${MAX_NUM_SEQS:-6}
-        --gpu-memory-utilization 0.72
+        --gpu-memory-utilization 0.75
         --enable-prefix-caching
         --async-scheduling
         --enable-chunked-prefill
