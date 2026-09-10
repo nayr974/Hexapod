@@ -140,6 +140,74 @@ Note the mixed precision: attention weights are FP8 block-quant
 Per-shard verification, the rate, and the fabric transfer to gx10-1 follow when
 the download completes.
 
+### Part B.2 (resumed) — the checkpoint is down, verified, and serving
+
+**Download.** Started 2026-09-10T14:17:54Z, ended 14:43:54Z — **26 min 0 s** for
+166,899,479,893 B, an average of **102 MiB/s (856 Mb/s)** on the wired uplink,
+against task 17's measured 975 Mb/s ceiling.
+
+| | |
+|---|---|
+| disk free before | **347.38 GiB** |
+| disk free after | **191.92 GiB** |
+| delta | **155.46 GiB** |
+
+The delta matches the published size to within rounding, which is the check that
+`--local-dir` did what it was asked: **no HF-cache copy exists**. Nothing was
+deleted. `.cache/huggingface/download/` inside the target holds 368 KiB of
+staging metadata and no `.incomplete` files.
+
+**Verification.** `bench/25/verify_checkpoint.py`, carried over from task 24's
+(itself from task 17's) with only `REPO` and `LOCAL` changed, keeping both
+fixes that file exists for: accept `lfs.sha256` *or* `lfs.oid` and fail loudly
+if a shard has neither, and `posix_fadvise(DONTNEED)` after each file.
+
+```
+files     : 81
+LFS sha256 verified : 50 ok, 0 bad
+non-LFS size checked: 31 ok, 0 bad
+missing   : 0
+bytes     : 166899479893 (155.44 GiB) in 101.3 s = 1.65 GB/s
+```
+
+All 48 shards hash-verified against the Hub's published sha256, plus the two
+`ablit/*.pt` refusal-direction tensors. `bench/25/index.txt`, 81 rows, written
+only because there were no problems — the script refuses to write an index of a
+bad tree.
+
+**A memory finding that is a trap for the launch.** `MemFree` immediately after
+the download was **3.09 GiB**. The 155 GiB just written was all in page cache.
+After the verifier's `fadvise(DONTNEED)` pass it was **114.52 GiB** — so hashing
+the tree *recovered* 111 GiB rather than costing any.
+
+That matters more than it looks. **Launching the engine straight after a
+download would start it with about 3 GiB free**, which is precisely the
+starvation shape that killed task 24's attempts 1 and 2. Ryan's ritual
+(`sync; echo 3 | sudo tee /proc/sys/vm/drop_caches`) is what stands between
+those two states, and Part C.3 must run *after* this download, not before it.
+Recording the two numbers so nobody has to rediscover why the ritual exists.
+
+**Serving to gx10-1.** `bench/25/serve_checkpoint.sh start` — task 24's script
+with the directory and PID/log paths changed. A plain `python3 -m http.server`,
+read-only by construction, one directory, and **bound to the fabric address
+only**:
+
+```
+LISTEN 0 5 192.168.200.2:8099 0.0.0.0:*  users:(("python3",pid=440016,fd=3))
+http://192.168.200.2:8099/index.txt  -> 200
+http://10.0.0.45:8099/index.txt      -> 000   (LAN: correctly unreachable)
+```
+
+The script refuses to start without an `index.txt` in the tree, so only a
+verified tree can be served. It is stopped by the PID in
+`/var/tmp/ds4-serve.pid`, never by pattern.
+
+**One thing gx10-1 needs to know: `python3 -m http.server` does not support
+`Range`.** A ranged request returns `200` and the whole file, not `206` — a
+1 KiB probe pulled the full 1,059,061,856 B shard. So a broken transfer cannot
+resume; it restarts from zero. Task 24's four parallel curls were four whole
+files at a time, and that is the shape to repeat.
+
 ### Part B.3 — the mismatch check: does the text lane accept this checkpoint?
 
 Asked before any launch, answered by reading the image rather than booting it
