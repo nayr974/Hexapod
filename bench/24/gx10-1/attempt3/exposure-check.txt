@@ -1,0 +1,9 @@
+== exposure check, 2026-09-10T14:09:19Z ==
+http://10.0.0.45:8000/health           http_code=000
+http://10.0.0.46:8000/health           http_code=000
+http://192.168.200.2:8000/health       http_code=000
+
+-- tcp probe 8000 on the fabric head --
+bash: connect: Connection refused
+bash: line 1: /dev/tcp/192.168.200.2/8000: Connection refused
+port closed/refused

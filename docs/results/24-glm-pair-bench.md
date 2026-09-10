@@ -2242,6 +2242,119 @@ DFlash2 drafter — **persists on disk on both boxes** and does not need redoing
 
 ---
 
+### Part F: the teardown, overtaken by a power loss
+
+Ordered by the planning session on 2026-09-10, relaying Ryan's word: bring the
+GLM pair down so DeepSeek V4 Flash can be tried on the pair as task 25. The
+steps as written were to capture the container log, stop the container by id
+once gx10-2 had stopped the head, remove it, stop the `docker logs -f` follower
+by PID, and record MemFree. Raw:
+`bench/24/gx10-1/attempt3/partF-teardown.txt`.
+
+**None of the stopping was needed, because the box lost power at 2026-09-09
+22:30:01Z.** `journalctl -b -1` ends mid-cron at that second with no shutdown
+sequence at all — the last lines are a routine sysstat-collect and an anacron
+`CRON` entry, and then nothing. `last -x` shows the boot with no matching
+`shutdown` record, which is itself the evidence of an unclean stop. The box
+stayed down about five hours and came back at **2026-09-10 03:32:15Z**
+(`uptime -s`; `journalctl --list-boots` puts boot -1's end at 2026-09-09
+22:30:01Z and boot 0's start at 2026-09-10 03:32:21Z). Docker reaped the
+container when the daemon started: `FinishedAt=2026-09-10T03:32:25Z`,
+`ExitCode=255`, `OOMKilled=false`. **The cause of the power event is not
+knowable from this box and is not guessed at here** — it is Ryan's to explain.
+
+**The engine was healthy to the end; it did not fail.** The last line of the
+captured log is 2026-09-09T17:00:54Z, a benign `jit_monitor.py:135` warning
+about Triton JIT-compiling `_gumbel_sample_kernel` during inference. There is
+no error, no traceback, no exception, no NCCL failure and no OOM anywhere in
+the log — `grep -inE 'error|fatal|traceback|exception|killed|abort|nccl.*(fail|timeout)'`
+over all 103 lines returns nothing. The engine was serving real traffic that
+afternoon: the two JIT-during-inference warnings, for
+`BuildPrefillChunkMetadataKernel` at 2026-09-08T18:10:42Z and
+`_gumbel_sample_kernel` at 2026-09-09T17:00:54Z, are prefill and sampling paths
+reached only by a request. So the pair ran, serving, for about **1 d 15 h** —
+from `/health` at 2026-09-08 07:29:12Z to the power loss — and the 5.5 hours of
+log silence before the end were an idle engine, not a dying one.
+
+**A finding worth carrying into task 25: the JIT cache mount was doing
+nothing.** `/var/tmp/glm53-vllm-cache` was bind-mounted rw at `/cache` in the
+container and is **4.0K** — empty. Meanwhile the log shows TileLang recompiling
+the *same* kernel, `mhc_pre_big_fuse_with_norm_tilelang`, over and over across
+the run — 07:35:16Z, 16:44:26Z, 16:44:46Z, 16:45:49Z, 16:48:22Z, 17:03:42Z and
+17:09:07Z on 2026-09-08 alone — at about 4-5 s each time. Nothing was being
+cached to that mount. Task 25's brief calls for "the JIT cache directory on
+local disk"; on this evidence **the mount point alone is not enough.** Whatever
+environment variable actually points TileLang and Triton at a cache was never
+set, and that is worth settling before the DeepSeek run rather than after it.
+
+**What was captured**, all frozen copies under `bench/24/gx10-1/attempt3/` and
+all far under the 5 MB rule, so they stay in `bench/`:
+
+| file | size | sha256 |
+|---|---:|---|
+| `rank1-docker.final.20260910T140600Z.log` (103 lines, full `docker logs --timestamps`) | 20,682 B | `eaeeda35dd12dcdbb119225251da406174670762061349f99ce72548c66439da` |
+| `rank1-container-inspect.final.json` | 21,919 B | `660db75d0c0fd0836ced9fec9e25da53402b5fa98fe6e6d88b3776224c2ff8eb` |
+| `partF-teardown.txt`, `exposure-check.txt`, `fabric-and-peer-reachability.txt` | — | — |
+
+**`docker rm e7b3e91389f3` was NOT done — BLOCKED by the Claude Code auto-mode
+classifier at 2026-09-10 14:07Z.** It was not retried and not worked around.
+The container is still present in `docker ps -a` as `Exited (255)` with
+`--restart no`, so it is inert and cannot come back on its own; it holds a
+385 MB writable layer (virtual 31.6 GB). Removing it is a one-line follow-up
+for whoever has the permission.
+
+**Nothing needed stopping by PID: all four processes died with the host.**
+`rank1-logs.pid` 261865 (the `docker logs -f` follower), `rank1-gpu.pid`
+187982, `rank1-mem.pid` 187983 and `watchdog.pid` 187490 all read "not
+running". The consequence matters for anyone reading the live files: the
+samplers and the follower were killed mid-write, so those files are truncated
+at whatever had been flushed — `rank1-docker.serving.log` last wrote at
+2026-09-09 17:00:54Z. They are gitignored per `bench/24/gx10-1/.gitignore` and
+stay that way; the frozen copy in `attempt3/` is the record.
+
+**The state left**, measured at 2026-09-10 14:08:50Z:
+
+| | after the power loss and reboot |
+|---|---|
+| memory | MemFree **118,738,376 kB (113.2 GiB)** of MemTotal 127,535,208 kB; MemAvailable 121,098,532 kB; swap fully free at 16,777,212 kB — against the 3.85 GiB MemFree the head recovered to during the run |
+| GPU | no vLLM process; the only compute app is `/usr/libexec/gnome-remote-desktop-daemon` at 417 MiB; utilisation 0 %, power **10.76 W** idle |
+| robot's units | all five `active=inactive enabled=disabled` — brain, tier-a-vllm, tier-b-vllm, tts-qwen3-vc, stt-nemo-speech. Unchanged: **the restore list at the top of this file is still not run and still waits on Ryan.** |
+| disk | `/` 916G total, 461G used, **408G available**, 54 % |
+| inputs | all survive, none need re-fetching: `/var/tmp/glm-5.3-flash-nvfp4` **185G**, `/var/tmp/models/GLM-5.3-Flash-DFlash2` **2.2G**, and the SM121 patch at `/home/ryan/patches/sparse_attn_indexer_kpool.py` |
+
+**The exposure is closed — and it closed by accident, not by the control.** The
+section above records that the planning session's ruling made Part F itself the
+security control for an unauthenticated GLM-5.3-Flash bound to `0.0.0.0`.
+Verified at 2026-09-10 14:09:19Z, all three addresses now refuse:
+`http://10.0.0.45:8000/health`, `http://10.0.0.46:8000/health` and
+`http://192.168.200.2:8000/health` each return curl code `000`, and a raw TCP
+probe of `192.168.200.2:8000` gets **Connection refused** — refused, not
+filtered, so gx10-2's rank 0 is down too rather than merely unreachable. The
+endpoint was open on Ryan's LAN from 2026-09-08 07:29:12Z to 2026-09-09
+22:30:01Z, about **1 d 15 h**, against the ruling's own bound of "hours not
+days". **The window shut because the power went out, not because the teardown
+ran; the ruling's named control never executed.** This is recorded, not
+re-litigated.
+
+**gx10-2 is up; only its rank 0 engine is gone.** From this box both arms
+answer — `192.168.200.2` on the fabric at 0.877 ms avg and `10.0.0.46` on
+Wi-Fi at 111 ms avg, 0 % loss on 2 packets each — and this box's default route
+via `192.168.200.2` metric 100 is working, since outbound git went through it.
+`bench/24/gx10-1/attempt3/fabric-and-peer-reachability.txt`. **Whether gx10-2
+also lost power is that box's worker's to report, not ours**, and it is left to
+them.
+
+#### What this means for task 25
+
+The box is clean and idle: 113 GiB MemFree, 408G free on `/`, a GPU at 0 % and
+10.76 W with no vLLM process on it. The GLM checkpoint and the DFlash2 drafter
+stay on disk, so a task 25 launch starts from the same inputs Part D did. The
+one open item on this box is the blocked `docker rm e7b3e91389f3`. And the JIT
+cache finding above should be settled before the DeepSeek launch, not after the
+first slow run.
+
+---
+
 ## gx10-2 (node 0)
 
 Box: `gx10-2`, `192.168.200.2` on the fabric, `10.0.0.45` wired /

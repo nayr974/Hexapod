@@ -1,0 +1,50 @@
+== Part F teardown, gx10-1 rank 1, 2026-09-10T14:08:50Z ==
+
+-- box state --
+boot(UTC): 2026-09-10 03:32:15   uptime: up 10 hours, 36 minutes
+prev boot ended: 2026-09-09 22:30:01Z (journal stops mid-cron; no shutdown sequence)
+
+-- container e7b3e91389f3 --
+running=false exitcode=255 oomkilled=false started=2026-09-08T07:16:15.350875484Z finished=2026-09-10T03:32:25.219814048Z restartpolicy=no
+NOTE: not stopped by this session - it died with the host power loss.
+NOTE: 'docker rm e7b3e91389f3' BLOCKED by the Claude Code auto-mode classifier at 14:07Z; not retried, not worked around. Container left exited (--restart no, so it stays inert).
+
+-- samplers/follower (all died with the host) --
+  rank1-logs.pid   pid=261865   not running
+  rank1-gpu.pid    pid=187982   not running
+  rank1-mem.pid    pid=187983   not running
+  watchdog.pid     pid=187490   not running
+
+-- MemFree after --
+MemTotal:       127535208 kB
+MemFree:        118738376 kB
+MemAvailable:   121098532 kB
+SwapFree:       16777212 kB
+
+               total        used        free      shared  buff/cache   available
+Mem:             121           6         113           0           3         115
+Swap:             15           0          15
+
+-- GPU compute apps after --
+pid, process_name, used_gpu_memory [MiB]
+399108, /usr/libexec/gnome-remote-desktop-daemon, 417 MiB
+-- GPU idle power --
+0 %, 10.76 W
+
+-- five robot units --
+  brain                active=inactive   enabled=disabled
+  tier-a-vllm          active=inactive   enabled=disabled
+  tier-b-vllm          active=inactive   enabled=disabled
+  tts-qwen3-vc         active=inactive   enabled=disabled
+  stt-nemo-speech      active=inactive   enabled=disabled
+
+-- disk --
+/dev/nvme0n1p2  916G  461G  408G  54% /
+-- bind mounts preserved --
+4.0K	/var/tmp/glm53-vllm-cache
+185G	/var/tmp/glm-5.3-flash-nvfp4
+2.2G	/var/tmp/models/GLM-5.3-Flash-DFlash2
+
+-- captured artefacts --
+  rank1-docker.final.20260910T140600Z.log  20682 bytes  sha256=eaeeda35dd12dcdbb119225251da406174670762061349f99ce72548c66439da
+  rank1-container-inspect.final.json  21919 bytes  sha256=660db75d0c0fd0836ced9fec9e25da53402b5fa98fe6e6d88b3776224c2ff8eb
