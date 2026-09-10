@@ -129,6 +129,33 @@ met, weights loaded, the KV line, CUDA graph capture, `/health` 200 on
 `192.168.200.2:8000` and the LAN addresses, `check-patch4.sh` on both
 containers (expect the patched count), and the served model name.
 
+### The relaunch handshake (added 2026-09-10 16:15Z after attempt 3)
+
+Any relaunch of the pair is four explicit messages between the workers,
+never an assumed state: (1) rank 0 stops with its log captured and
+confirms "rank 0 down: no container, nothing on :8000 or :25000";
+(2) rank 1 stops the same way and confirms "rank 1 down"; (3) only after
+both confirmations rank 1 creates, reads `printenv`, launches, and sends
+its id and start time; (4) rank 0 starts within 25 s and confirms.
+Attempt 3 failed because rank 1 launched two minutes before the old head
+was stopped, joined the old head's rendezvous store on :25000, and the
+new head then waited 601 s for a client that had already rendezvoused
+elsewhere; nothing in either log says "wrong head", so the state cannot
+be inferred. It cost nothing and does not count against the limit.
+
+### Patch 4 is not baked into this image (found 2026-09-10 16:00Z)
+
+`check-patch4.sh` returned 0 on both ranks of the first serving boot: the
+guide's premise that the DSpark overlay is baked in is false for this
+image, and without it the draft's shared expert loads uninitialised
+(correct output, collapsed acceptance and speed). The fix is the
+read-only mount of the overlay's `spec-dspark.py` (26,300 B, 6 refs) at
+the path the checker prints, on both boxes, in
+`bench/25/docker-compose.override.yml`. The checker's zero case is itself
+buggy (`grep -c` prints 0 and exits 1, so `|| echo 0` doubles it); the
+FAIL underneath is real. A two-minute before-measurement on the unpatched
+engine was taken and is labelled as not a Part E number.
+
 ## Part E: smoke and a ten-minute screen
 
 1. The guide's smoke request with `enable_thinking` off if the template
