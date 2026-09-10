@@ -875,3 +875,125 @@ would have shrugged at it. Corrected on both boxes.
 The general lesson is the one worth keeping: **an unlabelled measurement is
 worse than no measurement.** The number was accurate and the inference from it
 was not, and nothing about the reading itself showed which.
+
+### Part D attempt 4 — the pair is up with patch 4, in 4 min 07 s
+
+The handshake worked. Both boxes confirmed down before either came up, and
+gx10-1 verified my side independently rather than taking my word for it —
+`:25000` refused and `:8000/health` 000 from its box, immediately before it
+launched.
+
+| | |
+|---|---|
+| rank 1 (gx10-1) started | 16:14:41Z |
+| rank 0 (gx10-2) started | **16:15:25.906Z**, container `6fae0b52c2e6` |
+| ranks met | 16:15:38Z, **12 s** after rank 0 start |
+| `Application startup complete` | **16:19:32.965Z — 4 min 07 s** |
+| `check-patch4.sh`, rank 0 | **OK — Patch 4 present (6 shared_experts references)** |
+| `check-patch4.sh`, rank 1 | **OK — 6** |
+| readiness | a real completion at 16:20:12Z returned `READY`, usage 10/3/13 |
+
+| UTC | phase |
+|---|---|
+| 16:15:38 | `world_size=2 rank=0` — ranks met in 12 s (23 s on attempt 2) |
+| 16:18:19 | `Loading weights took 143.69 seconds` (target) |
+| 16:18:58 | `Loading weights took 26.85 seconds` (drafter) |
+| 16:18:59 | `Model loading took 79.52 GiB memory and 187.543979 seconds` |
+| 16:19:13 | `Available KV cache memory: 17.87 GiB` |
+| 16:19:13 | `GPU KV cache size: 2,707,893 tokens` |
+| 16:19:31 | `Graph capturing finished in 2 secs, took 0.10 GiB` |
+| 16:19:32 | `Application startup complete` |
+
+**Readiness was judged by a completion, not by `/health`.** gx10-1 has direct
+evidence for why: between ~15:54Z and 15:57:11Z the attempt-2 head returned
+`/health` 200 **and** listed the model on `/v1/models` with no worker alive
+anywhere, while a real completion returned 000. `/health` on this stack is a
+liveness check on the API server process, not a readiness check on the pair.
+The brief's "`/health` on `192.168.200.2:8000` is the line" is not sufficient
+and should be replaced with a completion.
+
+#### A warm `/vllm-cache` halves the boot — gx10-1's measurement
+
+Same image, same checkpoint, same boxes; the only difference is that attempt 4's
+JIT caches were warm from attempt 2.
+
+| phase (rank 1) | attempt 2, cold | attempt 4, warm |
+|---|---|---|
+| start → fully loaded | 9 min 43 s | **4 min 50 s** |
+| model loading | 145.77 s | 138.24 s |
+| profiling / warmup | 25.58 s | **6.88 s** |
+| graph capture | 3 s | 2 s |
+
+TileLang "begins to compile" lines this boot: **0**. FlashInfer autotune cache
+hits: **1**, loaded from `/vllm-cache`. Against task 24, where the cache mount
+sat at 4.0K and TileLang recompiled the *same* kernel seven times in one day.
+
+Almost all the saving is in warmup, not weight loading. **This is the number
+that justifies the node-local JIT cache the compose file argues for**, and it
+retroactively vindicates keeping `JIT_CACHE_DIR` a separate tree from
+`HF_CACHE` — issue #27's point, which we had taken on trust until now.
+
+#### The KV pool grew on the warm boot, on both ranks — a hypothesis, not a finding
+
+| rank | attempt 2 (cold) | attempt 4 (warm) | Δ |
+|---|---|---|---|
+| 0 (gx10-2) | 16.38 GiB → 2,481,852 tok | **17.87 GiB → 2,707,893 tok** | +1.49 GiB, +9.1 % |
+| 1 (gx10-1) | 16.81 GiB | **18.17 GiB** | +1.36 GiB |
+
+Two independent profilers on two boxes, same direction, near-identical
+magnitude. Not noise. `Model loading took 79.52 GiB` on both boots, so it is
+not the weights.
+
+**Candidate mechanism**, supported by gx10-1's warmup timings: on the cold boot
+the FlashInfer sparse-MLA autotune *ran* during startup — 6 profiles, 38 s on
+rank 0 — and warmup took 25.58 s cold against 6.88 s warm. An autotune
+allocates GPU memory transiently while it profiles. If that allocation is live
+when vLLM measures free memory to size the KV pool, the profiler sees less
+available and pins a smaller pool **for the life of the process**. Warm, the
+autotune loads 30 cached configs and never allocates.
+
+If that is right, the consequence outweighs the curiosity: **a cold-boot KV
+pool understates the steady-state pool by 8–9 % on this stack, permanently for
+that run.** It also means the guide's 2.79M-token figure is only comparable to
+a warm boot, and any future pool number must say whether `/vllm-cache` was warm.
+
+Recorded as a hypothesis. The test that would settle it — a deliberately cold
+boot with the autotune cache removed — is not worth the pair's time today.
+
+#### Two hazards of the compose lane, both found the hard way
+
+1. **Compose reuses an exited container** when the config is unchanged, and
+   `docker logs -f` replays from the beginning. gx10-1 caught this before its
+   relaunch: its new run's log would have opened with 8,003 lines of the
+   orphaned run's retry loop, with nothing in the file to say so. Forced a
+   fresh container with `up --no-start --force-recreate` and confirmed
+   `docker logs` returned 0 lines first. On this box the failed container had
+   been `docker rm`'d before `create`, so there was nothing to reuse — verified
+   at 0 lines rather than assumed.
+2. **Under `network_mode: host` the fabric address renders as `_gateway`** in
+   c10d socket errors: `remote=[_gateway]:25000`, not `192.168.200.2`. Anyone
+   grepping these logs for the IP will miss every connection line and conclude
+   a rank never connected when it plainly did.
+
+#### The `25 s` gap is the wrong rule
+
+Rank 0 started 44.6 s after rank 1 rather than 25 s, the extra time spent on
+gx10-1's stale-log check and re-verifying the patch mount. It cost nothing:
+rank 1 sat in rendezvous for 34 s and the rendezvous timeout is **601 s**, so
+the real constraint is two orders of magnitude looser than the rule. The 25 s
+figure was inherited from task 24's launcher and this stack never required it.
+Replace it with an observable condition — **start the head when the worker
+confirms it is in rendezvous** — rather than a duration.
+
+#### A note on tooling, not the box
+
+The harness killed this session's background watcher process **twice** during
+weight load, for low memory. The 1 Hz sampler, the watchdog and the log
+follower all survived — they are `nohup`ed and tiny — and `journalctl -k` shows
+**no kernel OOM kills at all**. Nothing on the box was harmed and no
+measurement was lost.
+
+It is worth one line because it is the third instance of the same trap on this
+task: `MemFree` reads as alarming while `MemAvailable` is fine, and something
+reacts to the wrong number. The ritual that did not take, the serve that
+refilled the cache, and now this.
