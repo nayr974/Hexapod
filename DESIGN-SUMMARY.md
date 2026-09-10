@@ -662,6 +662,24 @@ Plan: model and unit-test in plain MuJoCo; train in Isaac Lab on the
 workstation, or on the second GX10 with the Newton backend; deploy on the
 robot's GX10.
 
+**Where the policy executes, and what keeps the robot upright when it
+does not (added 2026-09-10 on Ryan's question).** The learned policy is
+a small network, hundreds of thousands of parameters, at 50 to 100 Hz on
+a few dozen inputs; it runs on the GX10's **CPU**, pinned to an isolated
+core under real-time scheduling, never on the GPU. Tasks 02 to 26
+established that the GB10's GPU time-slices between processes with no
+way to weight one over another, and a decoding model starves a
+co-resident consumer; a policy on the CPU is untouched by any of that.
+The Teensy keeps the reflex layer: servo position and torque limits, IMU
+levelling, the classical gait of layer 1, and a deadline: when policy
+targets stop arriving for a few ticks it holds the stance or drops to
+the classical gait by itself, so the GX10 may hang, reboot or lose the
+link and the robot stands. Below that, a Teensy 4.1 can execute a
+network of this size with the vendor's neural kernels if the GX10's
+scheduling jitter ever fails a 100 Hz loop; then the GX10 sends goals
+only. Rule: no control loop that can hurt the robot or itself depends on
+the GX10 answering in time, and no such loop runs on the GPU.
+
 Modelling rules that decide sim-to-real on this robot:
 
 - Each joint is a PD position servo with a velocity ceiling (~450°/s for
