@@ -1,0 +1,7 @@
+  files checked      : 419
+  LFS sha256 verified: 208 ok, 0 bad
+  non-LFS size ok    : 211
+  missing            : 0
+  bytes              : 135253622894 (125.96 GiB) in 89.8 s = 1.51 GB/s
+  MemFree 0.70 -> 106.46 GiB  (fadvise pass ran with the hashing)
+  VERDICT: 0 bad, 0 missing

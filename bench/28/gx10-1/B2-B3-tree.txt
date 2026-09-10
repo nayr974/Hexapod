@@ -1,0 +1,44 @@
+== Task 28 B.2/B.3 on gx10-1: the tree received, verified, and made hybrid ==
+when: 2026-09-10T23:15:30Z
+
+-- receive, into the HF CACHE LAYOUT (not --local-dir) --
+  df before: 211G
+  rx_bytes before: 168508951632
+  revision 7b719225242aacd3dbd3f9407468c2ee9a9d2594
+  blobs to fetch: 419 (unique; the snapshot's 419 names all point into these)
+  rx_bytes after : 304839553365
+  df after       : 85G
+  blobs on disk  : 419 of 419
+  symlinks made  : 419
+  fetched blobs/ ONLY. http.server follows symlinks, so fetching through
+  snapshots/ would have returned the right bytes and downloaded all 126 GiB TWICE.
+
+-- verification against gx10-2's index.txt, which carries the HUB's hashes --
+    files checked      : 419
+    LFS sha256 verified: 208 ok, 0 bad
+    non-LFS size ok    : 211
+    missing            : 0
+    bytes              : 135253622894 (125.96 GiB) in 89.8 s = 1.51 GB/s
+    MemFree 0.70 -> 106.46 GiB  (fadvise pass ran with the hashing)
+    VERDICT: 0 bad, 0 missing
+  counts match gx10-2's own verification exactly: 208 LFS / 211 non-LFS.
+  NOTE MemFree 0.70 -> 106.46 GiB: the receive had filled page cache to 0.70 GiB
+  free, and the verifier's fadvise pass recovered it while hashing. Sixth encounter.
+
+-- the symlink layout, checked rather than assumed --
+  snapshot entries : 419 symlinks, 0 real files
+  absolute targets : 0  (must be 0 — the recipe mounts the cache at /hf,
+                     so an absolute host path resolves on the host and not in the container)
+  snapshot dir du  : 872K  (link inodes only — this is what makes the hybrid step cheap)
+
+-- prepare-hybrid.sh --
+  done. worst per-tensor max rel err: 0.0354
+  >> done: 300 fp8 side-layer tensors
+  >> hybrid checkpoint ready. Serve with:  MODE=hybrid scripts/serve.sh
+  hybrid dir du    : 13G
+  its symlinks     : 418 links, 7 real files
+
+-- disk --
+  tree total (du)  : 139G
+  free now         : 73G
+  => the GLM deletion was never needed. Ryan's permission stays unused.

@@ -1,0 +1,13 @@
+===== task 28 B.2 receive: http://192.168.200.2:8099 -> /var/tmp/hf-qwen28/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4 =====
+start 2026-09-10T23:01:59+00:00   jobs 4   iface enp1s0f0np0
+df before: 211G
+rx_bytes before: 168508951632
+index.txt sha256 56f7b65be02557aaf7301ddefd8a99842410662a3365aca3b4724a9d4890c31f
+links.txt sha256 529cc2f32b8d99e7ff81a53b44fe4fe5b623e48a39bcbba8a92f905bfa41d0c2
+revision 7b719225242aacd3dbd3f9407468c2ee9a9d2594
+blobs to fetch: 419 (unique; the snapshot's 419 names all point into these)
+rx_bytes after : 304839553365
+df after       : 85G
+blobs on disk  : 419 of 419
+symlinks made  : 419
+end 2026-09-10T23:03:51+00:00
