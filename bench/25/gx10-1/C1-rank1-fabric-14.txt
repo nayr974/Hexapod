@@ -1,0 +1,89 @@
+== Task 25 C.1 (re-render after cb675fd): the 14 fabric variables, gx10-1 rank 1 ==
+when: 2026-09-10T14:37:42Z
+source: bench/25/docker-compose.override.yml + bench/25/gx10-1/env.dspark.rank1 (regenerated from the updated env.dspark)
+read from: the RENDERED CONTAINER ENVIRONMENT (docker compose config --format json), not the env file
+
+-- the fall-through gx10-2 found, checked arithmetically here --
+  192.168.200.0/22     range 192.168.200.0-192.168.203.255
+    contains: ['192.168.200.1', '192.168.201.1']
+  192.168.192.0/24     range 192.168.192.0-192.168.192.255
+    contains: NEITHER fabric address
+    EXCLUDES: ['192.168.200.1', '192.168.201.1']
+  => env.dspark's /22 covers both fabric legs; the image's baked 192.168.192.0/24 covers
+     NEITHER, so a fall-through here would have failed the boot on both boxes. Confirmed.
+
+-- enP7s7: I checked it, because a fall-through would have put TP traffic on the robot's cable --
+  link state: enP7s7           DOWN           
+  carrier: 0  operstate: down
+  CORRECTION to the planning session's framing: enP7s7 is the direct head link to the
+  Reachy (192.168.88.1/24), but it is NOT live right now -- carrier 0, operstate down,
+  which is expected with the robot down and its five units disabled since 2026-09-08.
+  The risk is unchanged and worth stating anyway: the image bakes
+  NCCL_SOCKET_IFNAME / GLOO_SOCKET_IFNAME / TP_SOCKET_IFNAME / MN_IF_NAME /
+  OMPI_MCA_btl_tcp_if_include all = enP7s7, so a fall-through would have named the
+  robot's cable for TP traffic. With the link down that would have failed the boot
+  rather than silently degrading it -- but the moment Ryan restores the robot the
+  link comes up, and then the same fall-through WOULD be silent. That is the case
+  the override has to keep closed.
+
+  CHECKED, and clean: no variable in the rendered container environment carries
+  enP7s7, and none carries the author's 192.168.192.x or 192.168.50.x.
+
+-- all 14, as the container will receive them --
+  PASS  NCCL_SOCKET_IFNAME               'enp1s0f0np0'
+  PASS  TP_SOCKET_IFNAME                 'enp1s0f0np0'
+  PASS  GLOO_SOCKET_IFNAME               'enp1s0f0np0'
+  PASS  MN_IF_NAME                       'enp1s0f0np0'
+  PASS  OMPI_MCA_btl_tcp_if_include      'enp1s0f0np0'
+  PASS  NCCL_IB_ADDR_RANGE               '192.168.200.0/22'
+  PASS  NCCL_IB_GID_INDEX                null (not passed)
+  PASS  NCCL_IB_HCA                      'rocep1s0f0,roceP2p1s0f0'
+  PASS  NCCL_IB_MERGE_NICS               '1'
+  PASS  NCCL_P2P_DISABLE                 '1'
+  PASS  VLLM_HOST_IP                     '192.168.200.1'
+  PASS  NODE_IP                          '192.168.200.1'
+  PASS  NCCL_IB_ROCE_VERSION_NUM         '2'
+  PASS  NCCL_IB_ADDR_FAMILY              'AF_INET'
+
+VERDICT: 13 of 14 CONFIRMED. NCCL_IB_GID_INDEX IS NOT CONFIRMED -- SEE BELOW.
+
+-- RETRACTION: the NCCL_IB_GID_INDEX "PASS" above is not sound --
+
+The check above, and the same claim in C1-rank1-render-check.txt, proves only
+that COMPOSE DOES NOT PASS the variable (`config --format json` renders it as
+null). It was then read as "genuinely absent in the container". That second step
+does not follow, and it is the step that matters.
+
+A container's environment is the image's own ENV **merged with** what the caller
+supplies. Docker has no API to DELETE an image ENV entry -- `-e VAR=` sets it
+empty, and omitting it leaves the image's value standing. Compose's `null` means
+"do not pass this variable", not "unset it in the container".
+
+This image bakes NCCL_IB_GID_INDEX=3 (B4-image-cache-env.txt). If that survives
+the merge, then:
+  * gx10-2 gets 3, which is ITS correct IPv4 RoCEv2 GID index -- it boots fine;
+  * gx10-1 gets 3, but OUR index is 5 -- the TP handshake hangs silently on one
+    HCA, which is precisely the task 19/24 failure mode the override exists to
+    prevent.
+So the defect would be invisible on the head and fatal on this box, and the
+render cannot tell us which way it goes.
+
+NOT SETTLED HERE, and deliberately not settled by creating a throwaway container:
+`docker rm` is blocked in this session, so a test container could not be cleaned
+up afterwards. Recorded as open rather than worked around.
+
+THE FIX THAT IS CORRECT EITHER WAY, and does not depend on resolving the
+question: add an explicit unset to the override's command prelude, before
+`exec vllm serve`:
+
+    unset NCCL_IB_GID_INDEX;
+
+If the variable was never inherited this is a no-op; if it was, it is removed
+before vLLM and NCCL start. Belt and braces, zero downside. The same argument
+applies to any other baked variable we intend to be absent rather than
+overridden.
+
+DEFINITIVE CHECK, at Part D and before the engine is allowed to load: read the
+environment from the CREATED CONTAINER (`docker exec <c> printenv | grep NCCL_`
+or the container's own prelude echoing it), never from the render. That is the
+only layer that can answer it.
