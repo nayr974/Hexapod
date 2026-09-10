@@ -704,6 +704,24 @@ is one box for the language model and one for everything timely; the
 pair (6.3) is what the two boxes do when docked. The single-box build of
 the chosen model is therefore the next thing to measure after task 27.
 
+**The OAK 4 D Pro's own compute (Ryan, 2026-09-10).** The camera's RVC4
+is a Snapdragon-class part: an eight-core ARM CPU, an Adreno GPU and a
+Hexagon NPU of about 50 TOPS, running its own Linux under DepthAI v3,
+and it takes custom models and user code. The terrain pipeline for the
+policy (stereo depth, obstacle segmentation, the elevation map) runs on
+the camera and ships the map to the GX10 at 10 Hz, so the one timely GPU
+consumer the paragraph above put on the GX10 need not be there at all.
+As the controller it is the wrong place: it has no servo bus, so joint
+targets would add a hop and a dependency on the camera to the loop that
+must never stop; the microcontroller keeps the reflex layer and the
+deadline, the policy runs on the GX10's CPU with the camera's CPU as a
+fallback host, the map comes from the camera. Consequence: with
+perception off the brain's GPU, the walking layout's split by role
+rests on speech and the small models alone, and one box carrying the
+brain plus speech is back on the table if the clause-serial schedule
+(task 27) or a CPU voice proves out. The on-camera models are task 16's
+Part D list, for when the unit arrives.
+
 Modelling rules that decide sim-to-real on this robot:
 
 - Each joint is a PD position servo with a velocity ceiling (~450°/s for
