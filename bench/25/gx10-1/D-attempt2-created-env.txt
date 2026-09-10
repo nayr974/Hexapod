@@ -1,0 +1,32 @@
+== Task 25 Part D attempt 2: created container environment, read before start ==
+when      : 2026-09-10T15:37:39Z
+container : 6b80809b965f hexapod25-vllm-dspark-1 (Created, not started)
+the command shape changed; the environment must NOT have.
+
+  PASS  NCCL_SOCKET_IFNAME               'enp1s0f0np0'
+  PASS  TP_SOCKET_IFNAME                 'enp1s0f0np0'
+  PASS  GLOO_SOCKET_IFNAME               'enp1s0f0np0'
+  PASS  MN_IF_NAME                       'enp1s0f0np0'
+  PASS  OMPI_MCA_btl_tcp_if_include      'enp1s0f0np0'
+  PASS  NCCL_IB_ADDR_RANGE               '192.168.200.0/22'
+  PASS  NCCL_IB_HCA                      'rocep1s0f0,roceP2p1s0f0'
+  PASS  NCCL_IB_MERGE_NICS               '1'
+  PASS  NCCL_P2P_DISABLE                 '1'
+  PASS  VLLM_HOST_IP                     '192.168.200.1'
+  PASS  NODE_IP                          '192.168.200.1'
+  PASS  NCCL_IB_ROCE_VERSION_NUM         '2'
+  PASS  NCCL_IB_ADDR_FAMILY              'AF_INET'
+
+  bare entries (no '='): ['NCCL_IB_GID_INDEX']
+  'NCCL_IB_GID_INDEX=3' present? False
+  'NCCL_IB_GID_INDEX='  present? False
+  getenv-visible GID value: '<not resolvable>'
+
+  13 non-GID fabric vars: ALL PASS
+  entries carrying enP7s7: 'none'
+  entries carrying author subnets: 'none'
+  total env entries: 94
+
+-- the command Docker will exec --
+Path: bash
+["-lc","unset NCCL_IB_GID_INDEX; export PATH=\"/opt/env/bin:/opt/env/nvvm/bin:/opt/env/targets/sbsa-linux/nvvm/bin:${PAT ...

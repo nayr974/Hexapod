@@ -1,1 +1,1 @@
-b8bc2516c20e  hexapod25-vllm-dspark-1  created 2026-09-10T15:32:25Z
+46a61aa5abb0  hexapod25-vllm-dspark-1  attempt3 patch4-mounted 2026-09-10T15:55:03Z

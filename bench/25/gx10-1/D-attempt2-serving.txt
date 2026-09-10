@@ -1,0 +1,65 @@
+== Task 25 Part D attempt 2 on gx10-1: THE PAIR IS SERVING. Boot 9 min 43 s. ==
+container : 6b80809b965f hexapod25-vllm-dspark-1   created 15:37:19Z, started 15:37:55Z
+/health   : 200 at 2026-09-10T15:47:38Z on 192.168.200.2:8000 and 10.0.0.45:8000
+model     : deepseek-v4-flash-dspark
+rank 0    : gx10-2, cd305c5448fb, started 15:39:06Z
+
+-- phases --
+  15:37:55  start; first line 'serving with chat-template-kwargs={"thinking":false}'
+  15:38:00  scale_fmt=ue8m0 detected, UE8M0 enabled for DeepGEMM
+  15:38:06  DeepseekV4ForCausalLM; max model len 1048576; nvfp4_ds_mla KV
+  15:38:11  DeepSeekV4DSparkModel (drafter); chunked prefill 8192; async scheduling
+  15:38:15  RANKS MET  world_size=2 rank=1 via tcp://192.168.200.2:25000 nccl
+  15:39:57  DSpark GPU rejected-context mask; probe nvfp4_ds_mla KV format
+  15:42:23  WEIGHTS LOADED  79.52 GiB, 145.771713 s
+  15:44:06  initial profiling/warmup 25.58 s
+  15:45:41  KV LINE (verbatim below)
+  15:46:42  sparse MLA decode autotune cache LOADED from /vllm-cache (hit on first boot)
+  15:47:33  CUDA GRAPH CAPTURE finished in 3 s, 0.07 GiB
+  15:47:38  /health 200
+
+-- the KV line, verbatim: the one task 24 could never see, because it pinned --
+  (Worker_TP1 pid=129) INFO 09-10 15:45:41 [gpu_worker.py:466] Available KV cache memory: 16.81 GiB
+  (Worker_TP1 pid=129) WARNING 09-10 15:45:41 [gpu_worker.py:498] CUDA graph memory profiling is 
+  disabled (VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0). Without it, CUDA graph memory is not 
+  accounted for during KV cache allocation, which may require lowering --gpu-memory-utilization 
+  to avoid OOM. Consider re-enabling it (the default as of v0.21.0) and increasing 
+  --gpu-memory-utilization from 0.8500 to 0.8629.
+
+  READING: the profiler is disabled by env.dspark's
+  VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0, and the engine itself says that costs
+  headroom -- it offers 0.8629 against our 0.8500. The capture then needed only
+  0.07 GiB against a 1.57 GiB estimate, so the disabled profiler over-reserved by
+  ~1.5 GiB. A candidate lever for a bigger pool; NOT touched during this run.
+
+-- THE TASK 24 JIT-CACHE FINDING IS CLOSED --
+  /home/ryan/.cache/vllm-dspark -> /vllm-cache, node-local NVMe:
+    total 119M	/home/ryan/.cache/vllm-dspark
+    tilelang                  56 files
+    triton-cache            1002 files
+    flashinfer                23 files
+    deepgemm-cache           122 files
+    torchinductor-cache        0 files
+  Task 24's cache mount stayed at 4.0K while TileLang recompiled the SAME kernel
+  seven times in one day. Here it is populated on the first boot, and rank 1 even
+  logged a flashinfer autotune cache HIT at 15:46:42 (the image ships that cache).
+  Still to run: the second-boot test -- no recompilation on a restart.
+
+-- two open items, neither blocking --
+  1. 'WARNING [vllm.py:1719] Truncating max_cudagraph_capture_size to 8'. We pass 12
+     to match MAX_NUM_SEQS=12 per DEFAULT-CONFIG.md's 'MUST equal --max-num-seqs',
+     and the runtime clamps to 8. It fires at 15:38:11, at CONFIG time -- before the
+     distributed init and before any memory profiling -- so it is not keyed to
+     anything measured on this box. Its neighbouring lines name no bucket list. 8 is
+     the largest power of two below 12, which is plausible but UNCONFIRMED and is
+     not asserted here.
+  2. Unknown to this build, both shipped by .env.dspark.example:
+     VLLM_SKIP_INIT_MEMORY_CHECK, VLLM_TRITON_MLA_SPARSE. With fp8_ds_mla being
+     label-only, that is three example values that do nothing on this image.
+
+-- state at 15:49:30Z --
+  MemFree:   4.05 GiB
+  Cached:    7.08 GiB
+  GPU: 0 %, 11.40 W, 46; rank1 proc holds 101584 MiB
+  watchdog pid 566140: 670 ticks, fired=no
+  MemFree 4 GiB is the SERVING steady state, comparable to task 24's head at 3.85 GiB.

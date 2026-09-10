@@ -1,8 +1,7 @@
-name: deepseek-v4-flash-vision-exp-dspark-1m-nvfp4-kv-2x-dgx-spark
+name: hexapod25
 services:
   vllm-dspark:
     command:
-      - bash
       - -lc
       - |
         unset NCCL_IB_GID_INDEX; export PATH="/opt/env/bin:/opt/env/nvvm/bin:/opt/env/targets/sbsa-linux/nvvm/bin:$${PATH:-}"; export CUDA_HOME="$${CUDA_HOME:-/opt/env/targets/sbsa-linux}"; export CUDA_PATH="$${CUDA_PATH:-$${CUDA_HOME}}"; export CUDAToolkit_ROOT="$${CUDAToolkit_ROOT:-$${CUDA_HOME}}"; export LD_LIBRARY_PATH="/opt/env/lib:/opt/env/targets/sbsa-linux/lib:$${LD_LIBRARY_PATH:-}"; SPECULATIVE_CONFIG="{\"method\":\"dspark\",\"num_speculative_tokens\":5,\"draft_sample_method\":\"probabilistic\"}"; CHAT_TEMPLATE_KWARGS="$${DEFAULT_CHAT_TEMPLATE_KWARGS:-}"; [ -n "$${CHAT_TEMPLATE_KWARGS}" ] || CHAT_TEMPLATE_KWARGS='{"thinking":false}'; echo "serving with chat-template-kwargs=$${CHAT_TEMPLATE_KWARGS}"; exec /opt/env/bin/vllm serve /models/deepseek-v4-flash-dspark-ablit --served-model-name deepseek-v4-flash-dspark --host 0.0.0.0 --port 8000 --trust-remote-code --tensor-parallel-size 2 --pipeline-parallel-size 1 --kv-cache-dtype nvfp4_ds_mla --block-size 256 --max-model-len 1048576 --max-num-seqs 12 --max-num-batched-tokens 8192 --max-cudagraph-capture-size 12 --gpu-memory-utilization 0.85 --enable-prefix-caching --async-scheduling --enable-chunked-prefill --speculative-config "$${SPECULATIVE_CONFIG}" --tokenizer-mode deepseek_v4 --distributed-executor-backend mp --tool-call-parser deepseek_v4 --enable-auto-tool-choice --reasoning-parser deepseek_v4 --reasoning-config '{"reasoning_parser":"deepseek_v4","reasoning_start_str":"<think>","reasoning_end_str":"</think>"}' --default-chat-template-kwargs "$${CHAT_TEMPLATE_KWARGS}" --generation-config vllm --enable-flashinfer-autotune --nnodes 2 --node-rank 1 --master-addr 192.168.200.2 --master-port 25000 --headless
@@ -109,4 +108,9 @@ services:
       - type: bind
         source: /home/ryan/.cache/vllm-dspark
         target: /vllm-cache
+        bind: {}
+      - type: bind
+        source: /var/tmp/spec-dspark.py
+        target: /opt/env/lib/python3.12/site-packages/vllm/v1/spec_decode/dspark.py
+        read_only: true
         bind: {}

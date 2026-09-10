@@ -1,0 +1,17 @@
+== PATCH 4 MISSING -- NOT A PART E NUMBER ==
+== single stream, temperature 0, warm, three runs each ==
+  count-to-100   run1   200 tok    3.00 s   66.67 tok/s  acceptance  74.8%
+  count-to-100   run2   200 tok    3.05 s   65.65 tok/s  acceptance  74.8%
+  count-to-100   run3   200 tok    3.17 s   63.18 tok/s  acceptance  70.5%
+  count-to-100   MEDIAN  65.65 tok/s   acceptance median  74.8%
+
+  code           run1   413 tok   10.84 s   38.09 tok/s  acceptance  33.9%
+  code           run2   413 tok   10.87 s   37.98 tok/s  acceptance  33.9%
+  code           run3   413 tok   10.71 s   38.56 tok/s  acceptance  33.9%
+  code           MEDIAN  38.09 tok/s   acceptance median  33.9%
+
+  prose          run1   504 tok   24.18 s   20.85 tok/s  acceptance   9.2%
+  prose          run2   492 tok   23.50 s   20.93 tok/s  acceptance   9.0%
+  prose          run3   487 tok   23.20 s   20.99 tok/s  acceptance   9.4%
+  prose          MEDIAN  20.93 tok/s   acceptance median   9.2%
+

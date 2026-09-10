@@ -1,0 +1,6 @@
+== single stream, temperature 0, warm ==
+  count-to-100       200 tok in    4.04 s =  49.49 tok/s | draft    210 accepted    157 =  74.8% acceptance
+  code               413 tok in   10.74 s =  38.46 tok/s | draft    765 accepted    259 =  33.9% acceptance
+
+  count-to-100 answer starts: '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,'
+  code answer starts        : "Here's a Python function that merges two sorted lists into o"

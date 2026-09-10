@@ -1,0 +1,33 @@
+== Task 25 attempt 3 (patch 4 mounted): created-container checks, before start ==
+when: 2026-09-10T15:54:51Z   container: 46a61aa5abb0
+
+-- the patch mount, from docker inspect (NOT from the render) --
+  source     : /var/tmp/spec-dspark.py
+  destination: /opt/env/lib/python3.12/site-packages/vllm/v1/spec_decode/dspark.py
+  read-only  : true
+  type       : bind
+  host file  : 26300 B, sha256 4c11f54f7e74d658d40d4ec091f2b991...
+  the destination above must match check-patch4.sh's printed path EXACTLY;
+  a bind mount to a remembered-but-wrong path fails SILENTLY on this patch.
+
+-- environment, unchanged from attempt 2? --
+  PASS  NCCL_SOCKET_IFNAME               'enp1s0f0np0'
+  PASS  TP_SOCKET_IFNAME                 'enp1s0f0np0'
+  PASS  GLOO_SOCKET_IFNAME               'enp1s0f0np0'
+  PASS  MN_IF_NAME                       'enp1s0f0np0'
+  PASS  OMPI_MCA_btl_tcp_if_include      'enp1s0f0np0'
+  PASS  NCCL_IB_ADDR_RANGE               '192.168.200.0/22'
+  PASS  NCCL_IB_HCA                      'rocep1s0f0,roceP2p1s0f0'
+  PASS  NCCL_IB_MERGE_NICS               '1'
+  PASS  NCCL_P2P_DISABLE                 '1'
+  PASS  VLLM_HOST_IP                     '192.168.200.1'
+  PASS  NODE_IP                          '192.168.200.1'
+  PASS  NCCL_IB_ROCE_VERSION_NUM         '2'
+  PASS  NCCL_IB_ADDR_FAMILY              'AF_INET'
+
+  bare (no '=') entries : ['NCCL_IB_GID_INDEX']
+  'NCCL_IB_GID_INDEX=3' : False
+  getenv-visible GID    : '<not resolvable>'
+  13 fabric vars        : ALL PASS
+  enP7s7 anywhere       : 'none'
+  total entries         : 94
