@@ -417,46 +417,97 @@ by luck (the GB10 enumerates the same device names on every box; note the image
 bakes both HCAs for UCX but only `rocep1s0f0` for NCCL), plus
 `OMP_NUM_THREADS=4` and `VLLM_ENFORCE_STRICT_TOOL_CALLING=0`.
 
-### Part C.1 (cont.) — the GID index: my earlier conclusion here was wrong
+### Part C.1 (cont.) — the GID index, settled from a created container
 
-gx10-1 (038a093) found that `NCCL_IB_GID_INDEX: null` is **not** sufficient, and
-it is right. Three states, all measured against this image rather than reasoned
-about:
+This took three readings and only the container itself could settle it. The
+final answer, read byte-exactly from `hexapod25-vllm-dspark-1`'s `Config.Env`
+on this box (94 entries):
 
-| compose form | what the container gets |
+```
+entries with no "=" at all : ['NCCL_IB_GID_INDEX']
+"NCCL_IB_GID_INDEX=3"  present? False    <- the image's baked value is displaced
+"NCCL_IB_GID_INDEX="   present? False    <- and it is NOT the empty-string case
+```
+
+**Compose's `null` emits a bare NAME with no `=`.** That entry displaces the
+image's baked `NCCL_IB_GID_INDEX=3`, and `getenv()` looks for the prefix
+`NCCL_IB_GID_INDEX=`, which no longer exists — so it reads as unset and the
+baked `3` is unreachable. Found by gx10-1, confirmed independently here.
+
+The three readings, because the wrong turn is the instructive part:
+
+| | claim | verdict |
+|---|---|---|
+| 1 | `null` alone gives absence | **right in outcome, wrong in evidence** — tested against an `alpine` service, which bakes nothing |
+| 2 | `null` alone leaves the baked `3` | **wrong** — that test was a plain `docker run` that never applied compose's null; it showed only that the image has `3` baked |
+| 3 | `null` emits a bare name that displaces the baked entry | **correct**, read from the created container |
+
+Reading 2 was the worse of the two errors: it replaced a right answer with a
+wrong one while sounding more rigorous, because "measured against the real
+image" was true of the image and false of the mechanism. The lesson is narrower
+than "test against the real image" — a test has to exercise the *path* under
+question, and both of those tests changed the path.
+
+The `unset` in the prelude **stays**. It is no longer load-bearing for the baked
+value, but it removes even the malformed bare entry before vLLM is exec'd.
+
+**So acceptance is from inside the container.** A render cannot show a value
+that arrives from the image, and `docker inspect` cannot show what the command's
+own prelude does to it. Only something running inside sees the final state.
+
+### Part C.1 (cont.) — the acceptance check, PASS
+
+`bench/25/printenv-probe.override.yml` builds a container exactly as rank 0 is
+built — same project, env file and override chain, same command prelude — and
+replaces only the final `exec` with `printenv`. What it prints is what vLLM
+would have seen. Checked by `bench/25/check_printenv.py`:
+
+| variable | value |
 |---|---|
-| stock `"${NCCL_IB_GID_INDEX:-}"`, var unset in shell | `NCCL_IB_GID_INDEX=""` — "worse than the pin" |
-| `null` alone | **the image's baked `NCCL_IB_GID_INDEX=3`** |
-| `null` + `unset` in the command prelude | **absent** ✓ |
+| `NCCL_SOCKET_IFNAME` / `GLOO_SOCKET_IFNAME` / `TP_SOCKET_IFNAME` | `enp1s0f0np0` |
+| `MN_IF_NAME` / `OMPI_MCA_btl_tcp_if_include` | `enp1s0f0np0` |
+| `NCCL_IB_HCA` | `rocep1s0f0,roceP2p1s0f0` |
+| `NCCL_IB_MERGE_NICS` | `1` |
+| `NCCL_IB_ADDR_RANGE` | `192.168.200.0/22` |
+| `NCCL_IB_ROCE_VERSION_NUM` / `NCCL_IB_ADDR_FAMILY` | `2` / `AF_INET` |
+| `NCCL_P2P_DISABLE` | `1` |
+| `NODE_IP` / `VLLM_HOST_IP` / `MASTER_ADDR` | `192.168.200.2` |
+| `NCCL_IB_GID_INDEX` | **absent** |
 
-Docker merges container environment *on top of* the image's, and there is no way
-to delete an image `ENV` entry — so "compose does not pass it" is not the same
-as "the container does not have it". Verified directly:
-`docker run --rm --entrypoint bash <image> -lc 'echo $NCCL_IB_GID_INDEX'`
-prints `3`.
+**PASS — 14 of 14, and nothing anywhere in the environment carries `enP7s7`,
+`192.168.192.x` or `192.168.50.x`.** Raw dump:
+`bench/25/gx10-2/attempt1/01-printenv-probe.txt`.
 
-**The earlier entry in this file said the null override gave absence. That test
-used a throwaway `alpine` service, which bakes nothing** — so it proved compose
-does not inject an empty string, and nothing at all about the baked value. The
-render agreed with it, because a render cannot show a value that comes from the
-image. Corrected here rather than edited away.
+### Part C.1 (cont.) — defect 4: the compose command duplicates the entrypoint
 
-**The asymmetry is why this mattered before launch.** Baked `3` is the *correct*
-index on gx10-2, so this head would have booted clean and served; gx10-1 needs
-`5`, and its TP handshake would have hung silently on one HCA — invisible from
-the head, which is exactly the shape of task 19 and task 24's failures. A defect
-that only breaks the other box is the kind this pair keeps producing.
+gx10-1's rank 1 died in 0.8 s, exit 126, whole log one line:
+`/usr/bin/bash: /usr/bin/bash: cannot execute binary file`. Confirmed against
+this image here:
 
-Fix: `unset NCCL_IB_GID_INDEX;` at the head of the override's command prelude,
-before the `exec`. The `null` stays — it stops compose injecting the empty
-string, so the `unset` is removing the baked value rather than an override.
-Any variable we intend **absent** rather than **overridden** needs both; every
-other variable in the override carries a value, so none of them needs an unset.
+```
+Entrypoint            : ["bash"]
+baked Cmd             : ["-lc", "export PATH=..."]   <- 2 elements, no bash
+stock compose command : [bash, -lc, ...]             <- 3 elements, WITH bash
+```
 
-**Acceptance changes accordingly.** In Part D the environment is read with
-`printenv` from the created container *before the engine loads*, on both boxes,
-and that — not the render — is what signs off all 14 variables. A render is
-now known to be blind to exactly the class of defect that would break us.
+Docker execs ENTRYPOINT + CMD, so the stock shape runs `bash bash -lc ...`. The
+first `bash` takes the second — `/usr/bin/bash`, an ELF binary — as a **script
+file** and refuses it; exit 126 is "found but not executable", exactly that.
+
+**This is a defect in the stock `docker-compose.dspark.yml`, not one our
+override introduced** — our command block restated the stock one faithfully,
+bug included. It means the compose lane has never been run as shipped against
+this image. The launchers are unaffected: they call `docker run` with their own
+`-lc` and never touch compose's command list. That is consistent with what the
+rest of this task has found — the vision launchers are the path the authors
+actually run, and the text-lane compose is the one they documented.
+
+Fix: the command list starts at `- -lc`. Confirmed on the created container —
+`Path: bash`, `Args: ["-lc", <script>]`, 2 args.
+
+The failure cost nothing: it exited before loading anything, no weights were
+read, page cache was untouched on both boxes, and no GPU process was created.
+Not counted against the two-failure limit, and no second ritual.
 
 ### Part B.4 — the patches: mount none, check patch 4 after boot
 
