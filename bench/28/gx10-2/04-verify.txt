@@ -1,0 +1,11 @@
+repo      : RadixArk/Qwen3.8-Flash-Next-NVFP4
+revision  : 7b719225242aacd3dbd3f9407468c2ee9a9d2594
+snapshot  : /var/tmp/qwen-hf/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b719225242aacd3dbd3f9407468c2ee9a9d2594
+files     : 419
+LFS sha256 verified : 208 ok, 0 bad
+non-LFS size checked: 211 ok, 0 bad
+missing   : 0
+bytes     : 135253622894 (125.96 GiB) in 122.1 s = 1.11 GB/s
+symlinks  : 419
+index     : /home/ryan/repos/Hexapod/bench/28/gx10-2/index.txt (419 rows)
+links     : /home/ryan/repos/Hexapod/bench/28/gx10-2/links.txt (419 rows)

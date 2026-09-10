@@ -1,0 +1,16 @@
+# Task 28 B.1 — image digests, gx10-2
+read from the registry BEFORE the pull:
+  tag        vllm/vllm-openai:qwen38-flash-next
+  INDEX      sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8
+  linux/arm64 sha256:3b0e188ffceb3d07e09c3cb5215433a0020eacf02d7f882ed3a8bfd15454477e
+  linux/amd64 sha256:0aea30240f3e3d9ffae8526643950e170eb5fa07fc427016a9dd90892afa2aa3
+
+The recipe's Dockerfile PINS THE BASE BY DIGEST:
+  FROM vllm/vllm-openai:qwen38-flash-next@sha256:fc120ece...05bf8
+That is the INDEX digest and it equals what the tag points at today, so there is no
+tag drift right now -- and because it is pinned, the build stays reproducible even if
+the tag moves later. Worth noting: this base is NOT the image the recipe serves.
+serve.sh defaults to IMAGE=qwen38-flash-dgx, which the README builds locally:
+  docker build -t qwen38-flash-dgx .   # official vLLM image + the 10 patches
+So pulling this gives both boxes a comparable BASE; the serving image must be BUILT.
+vllm/vllm-openai:qwen38-flash-next sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8 30.6GB

@@ -72,3 +72,102 @@ The list is now: a download, a verification pass, a fabric serve, a **failed**
 boot, and ordinary serving. **Nothing frees it on its own**, and the installed
 `drop-pagecache.py` does not cover the tree because it defaults to the HF cache
 (task 26, recorded as a defect for the deploy owner).
+
+### Part B — the recipe read before the download, which changed the transfer
+
+The brief's B.2 said `--local-dir` to `/var/tmp/qwen3.8-flash-next/`. **Reading
+the recipe first showed that would have failed after a successful 126 GiB
+transfer**, and the brief was corrected before any byte moved.
+
+Both scripts resolve the model identically and **neither takes a path**:
+
+```
+serve.sh:68-78          REPO_DIR="$HF_CACHE/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4"
+                        REV=$(cat "$REPO_DIR/refs/main") -> snapshots/$REV/
+                        else: "!! checkpoint not found under $REPO_DIR", exit
+prepare-hybrid.sh:23-33 identical resolution, identical failure
+```
+
+And the disk arithmetic is worse in that layout. `prepare-hybrid.sh` says it
+needs "~13 GB more disk", and its own comment says why: *"cp -a keeps the
+relative symlinks (../../blobs/<sha>) as symlinks: instant, no copy"*.
+
+| layout | gx10-1 needs |
+|---|---|
+| HF cache | 126 GiB + ~13 GB = **~139 GiB** |
+| `--local-dir` | 126 GiB + 126 GiB = **~252 GiB**, against 231 GiB free |
+
+**The `--local-dir` recommendation was mine, from task 25, and it was right
+there** — that checkpoint was served straight by path and an HF cache would have
+been a pure 155 GiB duplicate. Here the cache layout is load-bearing and the
+symlinks are exactly what makes the hybrid step nearly free. **The same decision
+reverses sign two tasks apart**, and neither answer is a general rule: the
+question is whether the consumer resolves by path or by cache.
+
+Measured afterwards on gx10-1: the hybrid step finished **in under a minute**
+against the header's ~10, producing 300 fp8 side-layer tensors, worst per-tensor
+max relative error 0.0354, and a hybrid directory of **13 GB — 418 links and 7
+real files**. The ~13 GB figure held precisely, because the layout was right.
+
+### Part B — the numbers
+
+| | |
+|---|---|
+| image | `vllm/vllm-openai:qwen38-flash-next`, INDEX `sha256:fc120ece…05bf8` read from the registry **before** the pull and identical after; arm64 `sha256:3b0e188f…`; 30.6 GB; vLLM `0.1.dev20073+g8e685d198` |
+| download | 22:30:48Z→22:51:14Z, **20.4 min**, 135,253,622,894 B = **125.96 GiB** at **110.3 MB/s (0.88 Gb/s)**, not gated |
+| verification | **208 LFS sha256 ok / 0 bad**, 211 non-LFS sizes ok, 0 missing; hashed in 122.1 s at 1.11 GB/s |
+| fabric transfer | a 354 MB blob at **1,006 MB/s = 8.05 Gb/s**, matching task 24's 8.2 |
+| gx10-1's independent verification | 208 ok / 0 bad, 211 sizes, 0 missing, **byte-for-byte the same total** |
+| disk here | 163.31 → 37.34 GiB on download, **back to 163.31 after deletion** (recovered 125.97) |
+
+The Dockerfile **pins the base by that index digest**, so the build stays
+reproducible even if the tag moves. Note the base is *not* what `serve.sh` runs:
+`IMAGE` defaults to `qwen38-flash-dgx`, built locally with the ten patches.
+
+**MTP off, verified not assumed:** `serve.sh:117` is
+`if [ "$MTP" != 0 ]; then ... --speculative-config ... fi`, so `MTP=0` omits the
+speculative config entirely — no copied-and-edited `docker run` was needed. One
+wrinkle: the `DRAFT_VOCAB` case at `:126-129` sits **outside** that conditional,
+so `VLLM_MTP_DRAFT_VOCAB` is still exported with no drafter. **Read the absence
+of `--speculative-config` as the proof, not the absence of that variable.**
+
+### A measurement trap: on an HF cache layout, a size walk reports double
+
+Reporting progress mid-download, a recursive walk using `os.path.getsize` gave
+**251.93 GiB for a 125.96 GiB tree** — exactly 2×, because `getsize` **follows
+symlinks**, counting every byte once in `blobs/` and again through its snapshot
+entry. It was caught only because the disk delta disagreed.
+
+The number is dangerous precisely because it is plausible: 252 GiB reads as "the
+download ran twice", which is a story that explains itself. gx10-1 confirmed the
+same from its side — `du -sh` on the snapshot dir is **872K** against **126G**
+for `blobs/`. **Use `du`, or the disk delta. Never a walk that follows symlinks.**
+
+### The page-cache list reaches six
+
+gx10-1's 126 GiB receive left **MemFree at 0.70 GiB** — not low, 0.70. Its
+verifier's fadvise pass took it back to 106.46 GiB while hashing, so it cost
+nothing, but a boot attempted straight off the transfer would have started with
+essentially no free memory.
+
+**Six paths, one behaviour, nothing frees it on its own:** a download, a
+verification pass, a serve-to-peer, a *failed* boot, two hours of ordinary
+serving, and a receive.
+
+### The GLM deletion: authorised, and not used
+
+Ryan authorised deleting the 185 GiB GLM tree for room. **It was never needed on
+either box.** Here: 37.34 GiB was enough for a read-only serve, and deleting the
+Qwen copy afterwards returned the box to 163.31 GiB. gx10-1 finished with 73 GB
+free holding everything task 28 requires.
+
+Recorded so it does not read as an oversight: the permission stays unused, and
+185 GiB that took a day to fetch is still on disk. `/var/tmp/glm-5.3-flash-nvfp4`
+(185G) and `/var/tmp/models/GLM-5.3-Flash-DFlash2` (2.2G).
+
+### State left on gx10-2
+
+Server stopped by the PID in `/var/tmp/qwen-serve.pid`, nothing on `:8099`, my
+copy deleted. Tier B, TTS and STT all `active` and 200 on the fabric —
+`:8004`, `:8013`, `:18801`. MemFree 63.37 GiB, disk 163.31 GiB. The pair stays
+down; gx10-1 serves Qwen from here on.

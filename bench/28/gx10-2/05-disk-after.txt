@@ -1,0 +1,8 @@
+# Task 28 B.2 — disk, gx10-2
+before the download   : 163.31 GiB
+after the download    :  37.34 GiB   (delta 125.97 = the published 125.96 GiB, one copy)
+after deleting my copy: 163.31 GiB   (recovered 125.97 GiB)
+
+GLM tree: NOT deleted. Ryan's authorisation stays unused.
+  still present: 185G	/var/tmp/glm-5.3-flash-nvfp4
+  still present: 2.2G	/var/tmp/models/GLM-5.3-Flash-DFlash2
