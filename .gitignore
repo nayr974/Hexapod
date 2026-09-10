@@ -79,3 +79,6 @@ bench/25/gx10-2/attempt3/watchdog.log
 bench/25/gx10-2/attempt4/rank0-docker.log
 bench/25/gx10-2/attempt4/boot-samples.tsv
 bench/25/gx10-2/attempt4/watchdog.log
+bench/25/gx10-2/attempt5/rank0-docker.log
+bench/25/gx10-2/attempt5/boot-samples.tsv
+bench/25/gx10-2/attempt5/watchdog2.log

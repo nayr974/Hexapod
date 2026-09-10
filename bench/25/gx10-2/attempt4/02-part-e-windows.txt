@@ -1,0 +1,9 @@
+Part E window boundaries, as reported by gx10-1 (the client). Recorded rather
+than inferred from the shape of the trace -- inferring boundaries from shape is
+exactly the mistake that produced the wrong GPU idle baseline earlier today.
+
+E.2 single stream, 3 runs each, temperature 0, warm : ~16:21:18Z - ~16:22:18Z
+   (bounded here by the head's own power trace: 0% / 11.3 W either side,
+    95% / 38.7-41.4 W across)
+E.3 concurrency 6, 600 s                            : 16:23:00Z - ~16:33:00Z   (gx10-1's stated start)
+E.4 100k-token prompt                               : gx10-1 to send the start second before firing

@@ -997,3 +997,233 @@ It is worth one line because it is the third instance of the same trap on this
 task: `MemFree` reads as alarming while `MemAvailable` is fine, and something
 reacts to the wrong number. The ritual that did not take, the serve that
 refilled the cache, and now this.
+
+---
+
+## Part E — patch 4 is worth 23–76 % of throughput, and a watchdog cost us the screen
+
+Part E ran from gx10-1 as the client; this box was the head and sent nothing to
+`:8000`. All head-side power and memory below is from this box's 1 Hz sampler,
+with the window boundaries **reported by gx10-1** rather than inferred from the
+shape of the trace — inferring boundaries from shape is what produced the wrong
+GPU idle baseline earlier today.
+
+### E.2 — single stream, temperature 0, warm, three runs each
+
+Same script as the morning's unpatched baseline, so this is like-for-like.
+
+| prompt | unpatched | patched | Δ tok/s | acceptance |
+|---|---|---|---|---|
+| count-to-100 | 65.65 tok/s, 74.8 % | **80.68 tok/s, 97.6 %** | **+22.9 %** | +22.8 pp |
+| code | 38.09 tok/s, 33.9 % | **67.21 tok/s, 76.9 %** | **+76.4 %** | +43.0 pp |
+| prose | 20.93 tok/s, 9.2 % | **33.04 tok/s, 26.0 %** | **+57.9 %** | +16.8 pp |
+
+Run-to-run spread was tight: count 79.58–82.05, code 63.87–68.33, prose
+32.93–33.06. Head power across the window: 38.71–41.39 W at 94–95 % util, with
+0 % / 11.3 W either side — which is how the window was bounded.
+
+**Count-to-100 lands on the recipe's own figure**: they quote 80.1 tok/s for the
+patched vision port; we measure 80.68 on the abliterated 0731 text lane.
+Neither of us predicted that would transfer across checkpoint and hardware, and
+it is a strong independent signal that the stack is now configured the way the
+authors ran it.
+
+#### What patch 4 actually does, against what the docs claim
+
+`DSPARK-SHARED-EXPERT-FIX.md` says an unpatched draft gives "correct output,
+unchanged steps/s, **collapsed acceptance**". That is wrong as a blanket claim —
+count-to-100 sat at 74.8 % unpatched, which is not a collapse.
+
+gx10-1's first replacement ("degrades with how unpredictable the text is") was
+also wrong, and it predicted prose would gain most. It did not: **code gained
+most**, +76.4 % and +43 pp, against prose's +57.9 % and +16.8 pp.
+
+The honest statement, which is neither the doc's nor the first guess:
+
+> The penalty is real and large everywhere — 23 % to 76 % of throughput — it
+> varies **non-monotonically** with prompt type, and it is worst for code. The
+> trivially predictable barely needs the shared expert; the hardest case is
+> still hard with it; the structured-but-not-trivial middle is where an
+> always-on FFN earns its keep.
+
+Prose remains the least-drafted case either way, at 26 % acceptance patched.
+
+### E.3 — concurrency 6: a 4.5-minute partial, zero failures, and no limit found
+
+The ten-minute screen ran clean from 16:22:52Z and was cut at 16:27:18Z when
+gx10-1's watchdog stopped rank 1. The valid part is kept and labelled:
+
+| elapsed | aggregate |
+|---|---|
+| +30 s | 51.2 tok/s |
+| +60 s | 76.8 |
+| +90 s | 85.3 |
+| +120 s | 89.6 |
+| +150 s | 90.5 |
+| +180 s | 93.9 |
+| +210 s | 93.9 |
+| +240 s | **94.9** — last clean sample: 89 requests, 22,784 tokens, **0 failures** |
+
+Against the guide's 197 tok/s aggregate. Everything from +270 s is contaminated
+and discarded.
+
+**There is no evidence of a concurrency limit and the results must not imply
+one.** The curve was still *rising* at the cut, with zero failures in 89
+requests. A rising aggregate is the opposite of saturation. This is recorded
+explicitly because the contingency in the brief — "if it wedges again at c=6,
+the finding is that this checkpoint hangs under concurrency 6" — was within one
+step of being triggered on a false premise, and "hangs at c=6" is exactly the
+kind of claim nobody re-tests once written.
+
+### The pair did not wedge: a watchdog stopped a healthy worker
+
+| UTC | event |
+|---|---|
+| 16:23:13 | rank 1's last normal log line (a Triton JIT notice) |
+| **16:27:18** | **gx10-1's watchdog fires and runs `docker stop -t 20` on rank 1** |
+| 16:27:30 | rank 1 Exited (0) |
+| 16:27:43 | the head's throughput hits 0.0 tok/s with 6 requests Running |
+| 16:28:27 | first `shm_broadcast` "No available shared memory broadcast block found in 60 seconds", repeating every 60 s |
+
+Rank 1's log has exactly two lines after 16:23:13, both teardown: `Parent
+process exited, terminating worker` and a resource-tracker warning. **No NCCL
+error, no c10d error, no timeout. It did not fail; it was terminated.** The
+head's six stuck requests, the 0.0 tok/s, the heartbeats and the 96 % at 21 W
+are all one thing: a head waiting on a peer that no longer exists.
+
+#### Why the watchdog fired — and why ours would have too
+
+gx10-1's trip needed both terms and got both in one tick:
+
+- `MemFree` 2,080,180 kB, **16,972 kB — 16 MB — under the 2 GiB floor**
+- its log stale 244 s, over its 180 s threshold, **because a headless worker
+  does not log while serving**
+
+The second is the category error. Task 24 calibrated 180 s on **boot**, where a
+worker logs continuously through shard load and compile. In serving, **silence
+is the healthy state** for a worker: rank 1 was at 95 % GPU doing exactly what
+it should and had nothing to say.
+
+**This box's watchdog was no better — it was luckier.** Audited against this
+box's own 1 Hz sampler for the same window:
+
+| | this head (rank 0) | gx10-1 (rank 1) |
+|---|---|---|
+| rows below the 2 GiB floor | **614 of 614 — 100.0 %** | 181 of 265 — 68.3 % |
+| MemFree range | max **1.68 GiB** | min 1.20 / **median 1.96** / max 2.28 GiB |
+| longest continuous stretch below floor | **1001 s** | — |
+
+The memory term was true for *every second* of the run here, and gx10-1's
+**median sat 0.04 GiB under its own threshold**. The only thing preventing this
+watchdog from killing the head was staleness never reaching 600 s — and it
+never did only because the engine kept chattering, first with throughput lines
+and then with the very heartbeats the stall produced.
+
+And an idle vLLM head emits no throughput lines at all; task 24's attempt-3 log
+has a **six-hour** silent stretch proving it. So on any idle pair, this
+watchdog kills the head at 600 s. gx10-1's killed a busy worker for being
+silent; this one would kill an idle head for the same reason.
+
+gx10-1's summary is the one to keep:
+
+> Neither watchdog was ever really a two-term detector. Both were single-term
+> detectors on staleness, wearing a memory term as decoration.
+
+**The 2 GiB floor was inherited from GLM in task 24.** This configuration's
+normal operating point is 1.2–1.7 GiB free on the head and 1.2–2.3 GiB on the
+worker under load. A threshold drawn through the middle of the operating
+distribution is not a safety margin; which side of it you are on is decided by
+noise.
+
+**And staleness cannot be retuned back in**, because on this stack silence means
+opposite things in the two roles: a headless worker is silent *because* it is
+working, a head is silent *because* it is not. No single threshold serves both
+and no value fixes it.
+
+### The replacement: `bench/25/gx10-2/watchdog2.sh`, two phases, one at a time
+
+| phase | trip | armed |
+|---|---|---|
+| BOOT | `MemFree < 2 GiB` **and** log stale > 600 s | from launch until readiness |
+| SERVING | `Avg generation throughput: 0.0 tokens/s` with `Running > 0`, sustained **120 s** wall clock, regardless of memory or log age | from readiness on |
+
+The switch is `Application startup complete`, and **the boot form disarms at
+that moment** — leaving it armed is the idle-head kill above.
+
+The boot form was kept only because it was *measured* safe there, not assumed:
+across attempt 4's boot the head's log had a **max gap of 42 s** and a mean of
+1.6 s, and the longest below-floor stretch was 151 s. During boot the head
+genuinely does talk continuously.
+
+The serving term was validated against the real log rather than reasoned about:
+
+```
+Avg generation throughput: 0.0 tokens/s, Running: 0 reqs   x2  <- idle, must NOT trip
+Avg generation throughput: 0.0 tokens/s, Running: 6 reqs   x1  <- goes true 16:27:43Z, fires 16:29:43Z
+```
+
+It is a statement about **work**, so it is agnostic to which side broke — it
+would have caught this event about two minutes in without needing to know
+whether the cause was the worker or the stack.
+
+**The watchdog belongs on the head only.** Only the head emits that line, so a
+worker cannot self-diagnose. Rank 1 now arms for boot and disarms at readiness,
+with no serving watchdog at all. That is a real change to task 24's inherited
+design.
+
+### `/health` is struck as a gate
+
+Three independent confirmations today:
+
+1. The orphaned attempt-2 head returned `/health` 200 **and** listed the model
+   on `/v1/models` with no worker alive anywhere, while a real completion
+   returned 000.
+2. During the wedge, `/health` returned **200** with six requests stuck and
+   nothing generated for six minutes.
+3. Readiness on attempt 4 was established by a real completion, and only that.
+
+`/health` is a liveness check on the API server process. It is not a readiness
+check, not a health check, and not a signal about the pair. Replaced everywhere
+in this task by a completion returning tokens.
+
+### RDMA: `NCCL_IB_MERGE_NICS=1` is genuinely using both planes
+
+gx10-1's counter diff across the whole Part E window:
+
+| HCA | xmit | rcv |
+|---|---|---|
+| `rocep1s0f0` | +13,886,019,043 | +13,886,052,882 |
+| `roceP2p1s0f0` | +13,060,854,531 | +13,060,883,994 |
+
+~13.9 GB and ~13.1 GB, near-symmetric. First direct proof that the merge is
+using both planes on this fabric rather than us inferring it from the config —
+a question open since task 24.
+
+### The recipe-doc check, before the relaunch
+
+Asked for: a documented c=6 hang or serialized-prefill note. Result: **nothing
+that names a setting**, and two citations that do not belong to this recipe.
+
+- **There is no `OPEN-PROBLEMS` file in this recipe** — not at the root, not
+  under `docs/`, nowhere. The `OPEN-PROBLEMS:114-115` cited in task 24 belongs
+  to the **GLM** recipe, a different repository. Struck from task 25.
+- **No document mentions `shm_broadcast`.**
+- There *is* a documented concurrency crash, and it is **not ours**:
+  `KAI-DS4-UPDATE-NOTE.md` (2026-07-08) describes `ValueError: DSpark currently
+  requires uniform flattened per-request inputs` killing the worker and
+  returning HTTP 500 on every subsequent call. We had no ValueError, no 500s
+  and no worker crash. That fix is already baked into our image via
+  `recipe/overlay/`, and `CURRENT.md` lists the note under "Do not use".
+- **"Mia issue #27, serialized long prefill" cannot be resolved here.** This
+  recipe's own issue #27 is the JIT-cache one quoted throughout the compose
+  comments. MiaAI-Lab is a *different* repository, referenced only in README
+  and CREDITS, and its tracker is not in this clone. Two projects each having a
+  #27 is the likely source of the confusion.
+
+**One divergence found that is not in the docs**: the guide's own concurrency
+validation (`UPSTREAM_V024_STATUS.md`) runs `MAX_NUM_SEQS=6` and validates
+"2/4/6 concurrency". We run **12**, from `.env.dspark.example`'s C12 profile.
+Testing c=6 at `max_num_seqs` 12 is therefore not the configuration the guide
+validated c=6 under. Not changed — 12 is the example's own shipping value and
+nothing has gone wrong that would justify changing it mid-investigation — but
+**recorded as the first lever to try if a concurrency problem ever does appear.**
