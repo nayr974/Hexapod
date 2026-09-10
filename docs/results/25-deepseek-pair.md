@@ -1349,3 +1349,110 @@ Six independent failures on this task, all one shape:
 In every case the abnormal case was reasoned about carefully and **the normal
 case was assumed to be obvious**. Five of the six were found by one worker and
 confirmed by the other; none was found by reading the code alone.
+
+---
+
+## Part F — the state left on gx10-2, 2026-09-10 ~17:05Z
+
+**The pair is serving and stays serving until Ryan says otherwise.**
+
+| | |
+|---|---|
+| container | `a72cfb795180` `hexapod25-vllm-dspark-1`, started 16:42:21.333Z |
+| served model | `deepseek-v4-flash-dspark`, `max_model_len` 1,048,576 |
+| answering on | `192.168.200.2:8000` (fabric), `10.0.0.45:8000` (LAN), `10.0.0.46:8000` (wifi) — all 200 |
+| checkpoint | `/var/tmp/deepseek-v4-flash-dspark-ablit`, 155.44 GiB, 48 shards, all hash-verified |
+| patch 4 | mounted read-only from `/var/tmp/spec-dspark.py`, `check-patch4.sh` OK, 6 references |
+| MemFree / Cached | 1.54 / 5.95 GiB · disk 192 GiB free of 917 GiB |
+| GPU idle | 0 % util, 11.6 W, 51 °C |
+| speech units | all three `inactive` and `LoadState=not-found` — unchanged all task |
+
+**Processes, by recorded PID.** Sampler `536567` **stopped** (1,393 rows, snapshot
+at `attempt5/boot-samples.final.tsv`). Log follower `540407` **kept**. Watchdog
+`536577` **kept**, in phase SERVING — it is the only thing on either box that can
+see a stall, because the signal exists solely in the head's log.
+
+### It is unauthenticated on the LAN, and this time it is open indefinitely
+
+`VLLM_HOST=0.0.0.0` inside `--network host`. There is no key on this server and
+no packet filter on this box since 2026-09-07, so **anything that can route to
+`10.0.0.0/24` can send it prompts and spend the pair's GPU** — and it now
+answers on *three* addresses, two of them on the house LAN.
+
+Task 24's equivalent stood open **39 h 1 min** against a judgement of "hours".
+This one has no end date at all: Part F's instruction is that it stays up until
+Ryan says otherwise. That is a materially larger exposure than the one that was
+assessed, and it is recorded before it becomes a habit rather than after.
+
+Nothing in the log shows a request from anything but gx10-1 (`192.168.200.1`)
+and gx10-1's client (`10.0.0.5`) — which is the whole of the available evidence,
+not an assurance.
+
+### Nothing restarts it
+
+`restart: no` in the override, deliberately, against the stock compose's
+`unless-stopped`. A reboot of either box leaves the pair down and does **not**
+bring it back. Given this box's **four abrupt stops** since 2026-09-07 — two of
+them Ryan's and two still unexplained — that is the right default and it is also
+the likely way this pair ends.
+
+`vm.swappiness=0` does **not** survive a reboot. It is 0 now; after any reboot
+it returns to 60 and must be set again before a relaunch.
+
+### To relaunch: the four-step handshake, not a timer
+
+The 25-second rule from task 24's launcher is **wrong for this stack** and is
+replaced. The rendezvous timeout is 601 s; rank 1 waited 34 s for nothing.
+
+```
+1. rank 0 stops and CONFIRMS down: container Exited, nothing on :8000, nothing on :25000
+2. rank 1 stops and confirms the same
+3. only then rank 1 creates and starts, and reports its container id and the second
+4. rank 0 starts when the worker confirms it is in rendezvous, and confirms
+5. check-patch4.sh on BOTH ranks before either reports anything — expect 6
+6. readiness is a REAL COMPLETION returning tokens, never /health
+```
+
+Each box runs `docker compose -p hexapod25 --env-file bench/25/env.dspark
+-f docker-compose.dspark.yml -f bench/25/docker-compose.override.yml` and starts
+its own rank. Verify the container is **fresh** (`docker logs` returns 0 lines)
+before starting — compose reuses an exited container and `docker logs -f` would
+replay the previous run's log into the new one.
+
+**Before any relaunch: drop the page cache last.** Any full read of the
+checkpoint — a download, a fabric serve, a verification pass — leaves 155 GiB in
+page cache and `MemFree` near 1 GiB. `bench/25/drop_tree_cache.py` does it
+unprivileged in under a second; Ryan's `drop_caches` line does it fully. It must
+be the **last** thing before the launch, not the first.
+
+### For whoever points a client at it
+
+The served model id is **`deepseek-v4-flash-dspark`** — not the checkpoint's
+name. Open WebUI on Ryan's laptop at `localhost:3005` points at
+`http://10.0.0.45:8000/v1` and must select that id.
+
+**A closing `</think>` tag leaks into content.** Despite the compose's
+`thinking:false`, the 100k answer's content began:
+
+```
+48273.</think>The calibration constant for joint seven is 48273.
+```
+
+The answer is correct and the leak is cosmetic, but **any client that renders
+content verbatim will show stray markup**, and any client that parses for
+`<think>…</think>` pairs will find a closing tag with no opening one. Expect it
+in Open WebUI.
+
+### What is not done, and is not mine to do
+
+- The robot's five units stay down on Ryan's word. The restore list is at the
+  top of results 24 and needs the re-link on this box first — `systemctl --user
+  enable --now` **fails** with "Unit not found" because `disable` removed the
+  link symlinks; the `link` step comes first.
+- The two unexplained hard stops (2026-09-08 06:51:59Z and 2026-09-09 22:30:01Z)
+  have no cause on this box and the SBSA hard watchdog is permanently disabled
+  on this kernel. If they are hardware, a pair left serving indefinitely will
+  keep ending this way and the evidence will keep being absent.
+- `vm.swappiness` still has no `/etc/sysctl.d/` file. Recorded in task 24 as the
+  most likely way a future relaunch fails for a reason nobody remembers; still
+  true, still Ryan's.
