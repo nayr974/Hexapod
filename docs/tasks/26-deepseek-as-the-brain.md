@@ -62,7 +62,24 @@ its own heading; raw output under `bench/26/<box>/`; nothing over 5 MB.
    with the pair idle (first chunk, real-time factor), against task 17's
    556 ms and task 19's 1.27x.
 
-## Part C: the brain on the pair (gx10-1)
+## Part C: the brain on the pair (gx10-1), after Part B
+
+Part B first: the brain's unit waits on TTS and STT health at
+192.168.200.2 (its two `wait-engine.sh` barriers, already env-driven;
+there is no Tier A barrier, the brief's earlier premise was wrong), so
+`enable --now brain` blocks for 600 s and fails unless gx10-2's engines
+answer. Rulings added 2026-09-10 19:30Z from gx10-1's read: set
+`BRAIN_PREFIX_BLOCK=256` explicitly, since the pair runs `--block-size
+256` and the aligner's fallback reads the dead 27B's log (1,568) with
+no warning; the first request in Part C is a deliberate test of whether
+the pair accepts the brain's non-zero `priority` (it runs no priority
+scheduler; the 27B did), recorded either way, with the ambient priority
+set to 0 for this run if it is rejected; the leaked `</think>` task 25
+saw is stripped in the brain's existing sanitiser before the clause cut,
+the one code change of this task, with a test, since a spoken tag would
+corrupt Part D's first chunk. `BRAIN_TOOL_FAMILIES` empty means all four
+families, so disabling needs a non-family value; leave it unless a
+tool-bearing turn breaks.
 
 1. `~/.config/hexapod/brain.env`: `BRAIN_TIER_A_URL` and `BRAIN_TIER_B_URL`
    both `http://192.168.200.2:8000`, the served model name
