@@ -150,7 +150,17 @@ select), push from both boxes.
   both boxes and the checkpoint's config reported; Part C's env rendered
   and Ryan's ritual recorded; Part D's timeline or two attempts' logs
   and a stop; Part E's numbers or how far it got; Part F's state.
-- `check-patch4.sh` passing on both containers.
+- `check-patch4.sh` passing on both containers **before any Part E
+  number is taken**: without patch 4 the draft's shared expert loads
+  uninitialised, twelve tensors are dropped at debug level, and decode
+  runs at about half speed with perfect output, so a smoke test passes
+  on a broken deployment (the script's own header). No Part E number
+  means anything until that check passes on both ranks.
+- Every fabric variable read with `printenv` from the created container
+  on both boxes before the engine loads, never from the render: Docker
+  cannot delete an image ENV entry, so the image's baked values survive
+  a compose `null`, and a render is blind to them (the GID index case,
+  right on gx10-2 and wrong on gx10-1).
 - Nothing over 5 MB; no token in any commit, log or message.
 
 ## Ryan's parts
