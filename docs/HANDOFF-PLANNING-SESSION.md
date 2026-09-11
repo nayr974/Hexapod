@@ -24,8 +24,9 @@ every run produced a valid row moments later; raise the bound above
 the longest expected reply before that arm runs again. Task 28 closed (results 28),
 task 29 closed (results 29; production check 1.8 % gaps, zero
 brackets), task 30 A and B done (results 30); **task 30 C, the queue
-with a barge clearing it, waits for one live day of heard-text rows
-and is the next code**. The acceptance for 30 A is the next morning's
+with a barge clearing it, is the next code, starting now** (Ryan at
+21:20Z: the wait for a day of heard-text rows was for a question he
+had answered and deferred; the barge is what the Pi delivers today). The acceptance for 30 A is the next morning's
 first word after the night. Open and carried, not urgent: clause-0
 audio about 1,100 ms above the affine fit with brackets gone; `forced`
 and `flush` still producing clause 0 with the floor live; the fit
