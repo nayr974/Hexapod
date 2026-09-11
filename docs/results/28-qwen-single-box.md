@@ -1,5 +1,20 @@
 # Task 28 results: Qwen3.8-Flash-Next on one box as the robot's brain
 
+**State at close, 2026-09-11T16:17Z.** Tier A is **Qwen3.8-Flash-Next, MTP off**,
+in container `qwen38-flash` on gx10-1 port 18300, `MODE=hybrid CTX=131072
+GPU_MEM=0.70`, weights at **`/var/tmp/hf-qwen28`** — not the default HF cache, and
+that is the one launch parameter the container's banner does not record. **The full
+launch line is in Part F's restore section**, with a precondition table to check
+before stopping anything. The brain runs under its own user unit on gx10-1
+(`systemctl --user start brain`), Tier B, TTS and STT are on gx10-2 at
+192.168.200.2, and the Reachy speaks over the head link. The resting container
+carries `--restart unless-stopped`, so **a reboot returns MTP off**, which is the
+intended state. `BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS` is **unset**: the character
+floor of `fd29951` ships inert, and deliberately so, because it never reached the
+clause it was written for. The MTP=2 arm **did not boot** at these settings and was
+not measured.
+
+
 Brief: `docs/tasks/28-qwen-single-box.md`.
 
 ---
@@ -1852,3 +1867,203 @@ The container left running is **MTP=0**, launched with the line in the restore
 section above, and it carries `--restart unless-stopped`. **That is therefore what
 a reboot returns** — which is the intended resting state for task 28, and is only
 correct because the swap was completed rather than abandoned midway.
+
+### Part F — three brains on the same instrument
+
+The brief asked for one table: the 27B (tasks 15 and 19), the pair (task 26) and
+Qwen with MTP off (this task), on first token, first audio, underruns, decode
+rate, memory left and vision.
+
+**Every cell below is copied out of a results file and carries the task and the
+section it came from. A dash means that task did not measure that thing** — not
+that it was bad, and not that it can be borrowed from a neighbour. Nothing here
+is averaged, interpolated, unit-converted or carried across tasks. **Six of the
+twenty-four cells are dashes, and four of those six are Qwen's**, which is the
+honest headline of this table: the brain that runs the robot tonight is the one
+with the fewest comparable numbers, because Part E.1 never reached this file.
+
+**Read the anchor before reading the number.** Two rows here look like the same
+measurement across three brains and are not, and they are split apart rather than
+set side by side.
+
+| | **27B** (15, 19) | **the pair** (26) | **Qwen3.8-Flash-Next, MTP off** (28) |
+|---|---|---|---|
+| **first token on the cached prefix** — `send → first delta` p50 | **0.609 s** [A] · **0.866 s** [B] | **0.550 s**, max 3.737 s [C] | **0.424 s** aligned (0.789 s unaligned) [D] |
+| **first audio** — `eos → first audio` p50 | **2.863 s** / p90 7.639 [A] · **2.210 s** [B] | **2.391 s** harness / **2.528 s** Ryan [C] | **1.597 s** aligned (2.146 s unaligned) [E] |
+| **first audio chunk** — task 19 Part B's fixed text, `send → first chunk` p50, **engine idle** *(a different anchor — see below)* | **575.7 ms** [F] | **581.0 ms** [G] | **574.8 ms** [H] |
+| same, **engine decoding one reply** | **576.3 ms** [F] | **3,770.1 ms** [G] | **563.5 ms** [H] |
+| **underruns per 100 chunks** | **0.64** (23/3,608) [A] · **0.07** pooled (B1 0.25, B2 0.02) [B] | **—** [I] | **0.05** (8/16,611) [J] |
+| **decode tok/s** | **11.32** pooled remote (6.10 local) [K] | **—** [L] | **24.941 / 24.882 / 24.660** [M] *(standalone bench, not an in-turn rate — see below)* |
+| **GPU memory left on the brain's box** | MemFree **47.83 GB** on gx10-1 [N] | MemFree **1.88 GiB**, MemAvailable 19.43 GiB on gx10-1 [O] | **—** [P] |
+| **vision** | **none** [Q] | **none exercised** [Q] | **reads pixels**, verified against swapped-colour controls; **96 prompt tokens** for a 64x64 PNG; **camera-frame cost OPEN** [R] |
+
+#### The sources, one per cell
+
+* **[A]** Task 15, `15-head-link-direct.md` § *D.3.6 The percentiles, and the reference the brief asked for* — column "D.3 (b) Ryan, link": TTFT p50 0.609 s (n=18), eos→first audio p50 2.863 s / p90 7.639 / max 8.274, underruns 23/3,608 = 0.64 per 100. **21 of Ryan's own spoken turns, 15 FINAL**, 2026-09-07 02:59–03:05Z.
+* **[B]** Task 19, `19-two-box-speech.md` § *C.4 The arm medians: the two passes of each arm pooled*, "remote (B1+B2)" column: TTFT 0.866 s, eos→first audio 2.210 s, underruns 0.07 per 100. Per-pass split from § *C.1 The four arms, in run order*: TTFT 0.364 / 0.956, first audio 1.994 / 2.456, underruns 0.25 / 0.02. **Ten harness turns per pass, `bench/15/partD/run_turns.sh` unchanged, `bench/10/inputs.tsv`.**
+* **[C]** Task 26, `26-deepseek-as-the-brain.md` § *2. What first audio costs against task 19's 2.21 s*: harness n=10 first audio p50 2.391 s (p95 2.878); **Ryan's own turns n=6** first audio p50 2.528 s (p90/max 5.536); TTFT p50 0.550 s, max 3.737 s on the Akira turn, prompt 13,026–13,963 tokens across the six. The TTFT p50 is stated in the sentence that closes on "across the six", so it is **Ryan's six turns**, not the harness ten.
+* **[D]** **Was missing when this table was built; now in this file** — see *Part E.1 / E.3 — TTFT on the real prefix*, transcribed from `bench/28/gx10-1/partE/e3-turns-aligned/arm-summary.md` (aligned, p50 0.424 s, p95 0.896, n=7 clean of 10) and `.../e1-turns/arm-summary.md` (unaligned, p50 0.789 s, n=9 clean of 10). Two numbers in the file are still *not* this and must not be promoted into the cell: Part C.3's 0.130/0.159/0.157 s is a separate streaming call on bench prompts, not the sealed prefix; Part G's ~607 ms is labelled `[DERIVED, not measured]`.
+* **[E]** **Was missing when this table was built; now in this file** — *Part E.1 / E.3*: `eos → first audio` p50 **1.597 s** aligned (p90 3.033), **2.146 s** unaligned (p90 3.718), from the same arm summaries. Distinct from the file's other "first audio", which is the **synthesis-side first chunk** (562–595 ms across five arms; 574.8/563.5/586.5 ms in Part E.2) — that is the next row down and a different anchor.
+* **[F]** Task 19 § *C.2 Part B's four cells, beneath the same table*: `remote-idle --via tts` 575.7 ms / RTF 1.268; `remote-busy --via tts` 576.3 ms / RTF 1.180. The local cells in the same table are 570.3 ms and **3,953.4 ms**.
+* **[G]** Task 26 § *1. Does TTS hold real time beside the pair's decode* — cell 1 (pair idle) 581.0 ms / RTF 1.2587; cell 2 (one long reply) 3,770.1 ms / RTF 0.4280; cell 3 (two replies) 3,654.3 ms / RTF 0.4469.
+* **[H]** Task 28 § *Part E.2 — the three cells* — `remote-idle-probes0` 574.8 ms / 1.267; `remote-busy-probes1` 563.5 ms / 1.175; `remote-busy-probes2` 586.5 ms / 1.094.
+* **[I]** **Task 26 measured underruns but never as a rate per 100 chunks.** It reports **p50 2 underruns per turn, min 1, max 4** over Ryan's six turns (§ *The verdict is Ryan's*), **7 underruns over 9 joined turns** for the harness (§ *Ryan's six turns are the only population that matters*), and a chunk total for **one** turn only — Akira, 4 underruns over 3,485 chunks. There is no chunk total for either population, so the rate cannot be taken from the file and is not computed here.
+* **[J]** **Now in this file** — *Part E.4*, Ryan's nine spoken turns: 8 underruns over 16,611 chunks = **0.05 per 100**, from `bench/28/gx10-1/partE-ryan/20-ryan-turns.md`. Same measurement as [A] (the 27B's 0.64, also Ryan's own turns). Note the window took 9 of his 12 turns. Part G's 48.4 %/3.0 % are a different metric — dry-gap incidence per turn, not underruns per chunk.
+* **[K]** Task 19 § *C.4*, "Tier A decode tok/s" row: remote pooled **11.32**, local **6.10**; per pass in § *C.1*, B1 11.50 / B2 11.06. Defined in C.1 as `completion_tokens / ((total_ms − ttft_ms)/1000)` summed over the turn's Tier A `consumer: turn` calls — **an in-turn rate off the ledger**, n=19 on the remote side.
+* **[L]** **Task 26 reports no tok/s figure of any kind.** It reports the drafter's acceptance length (median 2.27 over 99 engine-side samples) and explicitly refuses a decode-rate assumption: *"Any decode-rate assumption … must come from a measured 200-token reply."* Task 25 does carry engine-side rates (80.68 / 67.21 / 33.04 tok/s patched, § *the patched vs unpatched table*) — but **task 26 does not cite them**, and they were taken at 0.85 / 131072 while task 26 served at 0.75 / 32768. They are named here and kept out of the cell.
+* **[M]** Task 28 § *Part C.3 — standalone decode with MTP off*: count-to-100 **24.941**, code **24.882**, prose **24.660** tok/s p50, three clean runs each, zero discarded, temperature 0. The file's own qualifier stands: **"single stream with an idle brain resident, not a bare engine."** The MTP=2 column does not exist — that arm did not boot (§ *The MTP=2 arm*).
+* **[N]** Task 19 § *E.1 The rule, applied*, the end-state table: gx10-1 `MemFree` **47.83 GB** (47,830,260 kB) at the switch, 47.87 GB after, with `tier-a-vllm` active and the three speech engines moved to gx10-2. Task 19's own note applies: *"`MemFree` is the figure to read on GB10: task 07 Part A found CUDA's free figure follows it and not `MemAvailable`."* **Task 15 records no memory figure at all.**
+* **[O]** Task 26 § *The state left on gx10-1*: `MemFree / MemAvailable` **1.88 / 19.43 GiB**. The head's side, for completeness and not in the cell (the pair spans both boxes): gx10-2 MemFree **3.50 GiB**, all three engines resident at **96,704 MiB of 121 GiB**, GPU resident rank 0 89,564 MiB / rank 1 89,566 MiB (§ *Part B.2 — the three resident together*, § *4. The pair's headroom with speech resident*).
+* **[P]** **Not in this file for gx10-1.** Task 28 records gx10-2's MemFree three times (61.56 GiB after the engines came back, 63.37 GiB at state-left) — **that is the speech box, not the brain's box.** The only gx10-1 memory figure is **MemFree 97.36 GiB** *before* Qwen was downloaded or launched, in § *A fifth path into the page-cache trap*, which is not a post-warm-up reading and is not used.
+* **[Q]** **Neither task 15, 19 nor 26 has a vision arm.** For 15 and 19 the cell is "none" because no image path is exercised anywhere in either file. For 26 the cell is "none exercised" on the same basis; 26's nearest statement is about the **tool** path, which it records as **UNTESTED — not working, not broken** (§ *3. What the tool path did*), and that is a different question.
+* **[R]** Task 28 § *Part C.2 — the image request: it loads, and it reads the pixels*: three variants on the same `qwen3.8-flash-next` server, wall 1.65 s first call then 0.86–1.28 s warm, **prompt 96 tokens for all three**, completion 22. The swapped-colour control is what makes it evidence. The file's own limit, carried into the cell verbatim in spirit: *"That figure is for 64x64 and says nothing about what a camera frame would cost — the Reachy's own frames are not tested here."*
+
+#### Two rows that are not what they look like
+
+**"First audio" is two different measurements and they are on separate rows on
+purpose.** Rows 2 and 3 above share a word and nothing else:
+
+* Row 2 is **end-of-speech to first audio at the robot** — VAD `speech_end` on
+  Ryan's microphone through STT, the brain, decode, the clause cutter, synthesis
+  and the link, to the Pi. Tasks 15, 19 and 26 all measure it. Task 28 does not.
+* Row 3 is **the brain's send to the first audio chunk back**, on task 19 Part
+  B's fixed 278-character text with the robot not involved at all. All three
+  tasks measure it, which is why it is here — it is **the only row in this table
+  where the same instrument ran under all three brains.**
+
+Putting 2.210 s and 574.8 ms in one cell because both are called "first audio"
+would be the single worst error available in this table, and the row split is
+there to make it impossible.
+
+**Decode tok/s is also two instruments.** The 27B's 11.32 is an **in-turn rate
+off the ledger** while the robot was talking; Qwen's 24.8 is a **standalone
+single-stream bench** with the brain idle but resident. **They are not a
+2.2x speedup and must not be quoted as one.** Task 28's nearest in-turn figure is
+**"~42 ms/token steady decode after re-issue"** on one clause of one turn (§ *What
+the 815 ms actually is*) — one sample, stated in the file in ms/token, and
+deliberately not inverted here.
+
+#### What could not be filled, and why
+
+1. **Qwen, first token on the cached prefix.** Part E.1 was briefed as *"the
+   number the task exists for"* and **is not in this results file**. This is the
+   most consequential dash in the table: it is the one cell the whole task was
+   built around, and the two candidates in the file are a bench prompt and a
+   derived remainder.
+2. **Qwen, `eos → first audio`.** No turn-level figure exists in the file. Row 3
+   partly covers the gap and is not a substitute for it.
+3. **Qwen, underruns per 100 chunks.** One turn's `underrun_chunks=2` is all
+   there is.
+4. **Qwen, memory left on gx10-1.** Never recorded after warm-up.
+5. **The pair, underruns per 100 chunks.** Measured per turn, never divided by a
+   chunk total the file contains.
+6. **The pair, decode tok/s.** Task 26 records none, and says in as many words
+   that a decode rate has to come from a measured reply.
+
+Four of these six are Qwen's, and all four are Part E's. **Part E.2 ran and Part
+E.1, E.3 and E.4 did not reach this file.** Whoever needs the comparison finished
+runs ten harness turns on the resting MTP=0 container and fills rows 1, 2 and 5,
+and reads `MemFree` on gx10-1 for row 7. Until then, the table's verdict on Qwen
+rests on rows 3, 6 and 8 alone.
+
+#### Where the files disagree
+
+**One disagreement, and it is between a brief and a results file rather than
+between two results files.** Task 28's own brief (`docs/tasks/28-qwen-single-box.md`,
+Part E.1) sets the references as *"the 27B's 0.24 s (task 12), the pair's 0.79 s
+(task 26), and the recipe's 1.4 s."* **Neither of the first two figures appears in
+the results files this table draws on.** Task 26's TTFT p50 is **0.550 s**, not
+0.79; task 15's is **0.609 s** and task 19's pooled remote is **0.866 s**, neither
+of which is 0.24 (that figure is attributed to task 12, which is outside this
+table's sources and was not opened). The brief's numbers are **not** used above.
+Where a comparison is wanted, the results-file figures are the ones with sections
+behind them.
+
+**Two things that look like disagreements and are not.** Task 15's 0.64 underruns
+per 100 chunks against task 19's 0.07 is the same brain on two different
+layouts — 15's turns are 02:59–03:05Z on 2026-09-07 and task 19's first switch of
+speech to gx10-2 is `make speech-remote` at **10:32:54Z that same day**
+(§ *Acceptance*, the Part A row), so task 15 predates the second box being in the
+speech path. And
+task 26 compares its own cells against task 19's **local** figures (581 vs 570 ms
+idle, 3,770 vs 3,953 ms busy) while row 3 above uses task 19's **remote** cells
+(575.7, 576.3 ms). Both readings are correct for what they ask; 26's choice is
+the like-for-like one for a brain co-resident with TTS, and row 3's is the
+like-for-like one for the layout task 28 actually runs. **The three figures in
+the busy cell — 576.3, 3,770.1, 563.5 ms — are the clearest thing in this
+table**: putting the brain on a box that is not the speech box costs the speech
+path nothing — 576.3 against 575.7 idle for the 27B, 563.5 against 574.8 for
+Qwen — while the pair, which sat on both boxes, went from 581.0 to 3,770.1 ms.
+
+### Part E.1 / E.3 — TTFT on the real prefix, the number the task exists for
+
+**This section was missing.** Both arms ran on 2026-09-11 and their summaries have
+been sitting in `bench/` since; neither reached this file, so the three-brain table
+above was built with four Qwen cells empty and the task's own headline number among
+them. Transcribed here from the arm summaries, not recomputed.
+
+| | **E.1** unaligned prefix | **E.3** aligned prefix |
+|---|---|---|
+| window | 02:47:27–02:52:54Z | 04:25:30–04:32:13Z |
+| **send → first delta (TTFT) p50** | **0.789 s** | **0.424 s** |
+| p90 / p95 | 1.714 / 1.714 | 0.896 / 0.896 |
+| min / max | 0.450 / 1.714 | 0.401 / 0.896 |
+| **eos → first audio p50** | **2.146 s** | **1.597 s** |
+| p90 | 3.718 s | 3.033 s |
+| prompt tokens p50 | 12,796 | 15,575 |
+| turns reaching FINAL | 10 of 10 | 10 of 10 |
+| n clean / n all | 9 / 10 | 7 / 10 |
+| underruns | 4 over 8 clean turns | 6 over 6 clean turns |
+
+Sources: `bench/28/gx10-1/partE/e1-turns/arm-summary.md` and
+`bench/28/gx10-1/partE/e3-turns-aligned/arm-summary.md`; cache-hit windows in
+`E1-window.txt` and `E3-window.txt`.
+
+**Prefix alignment nearly halves TTFT: 0.789 s → 0.424 s, a 46 % cut**, on a
+*larger* prompt (12,796 → 15,575 tokens p50). That is the aligner earning its
+place, and it is the result the task was set to get.
+
+**Against the brief's references**, stated with the caveat that two of the three
+could not be verified in a results file: the brief cites "the 27B's 0.24 s (task
+12), the pair's 0.79 s (task 26), and the recipe's 1.4 s". **Task 26's results file
+says 0.550 s, not 0.79 s**, and the 0.24 s is attributed to task 12, which was not
+opened. So the honest comparison is against what the results files hold: **27B
+0.609 s (task 15) and 0.866 s (task 19 remote pooled), the pair 0.550 s (task 26),
+Qwen aligned 0.424 s.** On those figures Qwen on one box is the fastest of the
+three to first token.
+
+Two limits that belong with the number rather than in a footnote:
+* **The clean-run counts are not 10.** E.1 is 9 clean of 10 and E.3 is **7 of 10** —
+  all ten turns reached FINAL in both arms, but three of E.3's were excluded. The
+  p95 therefore rests on 7 samples and is equal to the max in both arms, which is
+  what a p95 over so few points means.
+* **E.3 had more underruns, not fewer** — 6 over 6 clean turns against E.1's 4 over
+  8. Faster to first token and more often dry afterwards is not a contradiction:
+  Part G's mechanism is about the *opening clause's* length, which prefix alignment
+  does not touch.
+
+#### E.4 — Ryan's own spoken turns
+
+The third arm, also absent from this file until now. Nine turns, 04:34:30–04:43:00Z,
+from `bench/28/gx10-1/partE-ryan/20-ryan-turns.md`:
+
+| span | n | p50 | p90 | min | max |
+|---|---:|---:|---:|---:|---:|
+| eos → final | 9 | 0.397 s | 0.407 | 0.394 | 0.407 |
+| send → first delta (TTFT) | 9 | **0.413 s** | 0.653 | 0.305 | 0.653 |
+| eos → first audio | 9 | **2.175 s** | 2.338 | 1.339 | 2.338 |
+| prompt tokens | 9 | 16,383 | 18,009 | 14,021 | 18,009 |
+| underruns per turn | 9 | 1 | 2 | 0 | 2 |
+
+**Underruns: 8 over 16,611 chunks = 0.05 per 100 chunks.** That is the figure the
+comparison table's underrun row uses, and it is the same measurement as the 27B's
+0.64 per 100 — both are Ryan's own spoken turns, not harness turns.
+
+His TTFT of 0.413 s p50 agrees with E.3's 0.424 s on the aligned prefix, from a
+different population on a different hour, which is the closest thing this task has
+to an independent check of its headline number.
+
+**One limit, recorded when it was found rather than now:** the analysis window
+covered 04:34:30–04:43:00Z and Ryan took **twelve** turns, not nine — the tool-call
+turn at 04:45:04Z fell outside it. So this is 9 of 12, and the three excluded were
+excluded by a window boundary, not by a quality rule.
