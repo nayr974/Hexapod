@@ -398,3 +398,18 @@ those earlier episodes were also overheard conversation is not answerable from t
 store — and that is the addressed-or-overheard question, which is its own brief.
 
 **93 runs sit inside the two strict-bar buckets, of 1,511 runs in the store.**
+
+
+### Deferred by Ryan (2026-09-11T21:04Z)
+
+> *"these are problems to solve at a future time when we have completed the complete
+> stack."*
+
+**The addressed-or-overheard question is deferred until perception exists**, and no
+brief is opened on it. This section stands as the record. The `solo` bypass is left
+as designed.
+
+Nothing here is a defect to be fixed later — it is a **capability that was never
+built** meeting a case nobody had written down, and the fix is perception, not a
+gateway rule. A future session finding the 76 % abort rate should read Ryan's two
+sentences above before treating it as a fault.
