@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 29 (2026-09-11 20:50Z): production confirms the fix; the alarms were the rig
+
+Ryan used the robot on reachy 20:16 to 20:42Z with the fix live (brain
+PID 1915616 since 19:59:58Z): 129 trace rows, synthesis first byte p50
+569 ms and p90 911 ms (baseline 568), dry gaps 1.8 % (2 of 110) against
+the 7.7 % baseline and the rig's 68 %, zero of 129 clause 0s with a
+bracket from `ClauseMark.text`, zero runs with more than one trace row.
+Two of his replies were the robot reporting whole delivery. The rig's
+68 % was its own two sockets (an anchor plus a rotating speaker, both
+attaching as driven speech; the driver never opens a voice socket),
+not the driver plus the stand-in. The 20:11Z revert recommendation was
+wrong on every count. Nothing to revert; no controlled run needed. Open,
+not urgent: clause-0 audio runs about 1,100 ms above the affine fit
+with brackets gone, and whether `forced` and `flush` should ever
+produce clause 0 with the floor live. Next on gx10-1: results 29 closed
+on these numbers, the post-arm config from the cleanest fit, 30 B.3's
+first live report (143 aborted runs in Ryan's 26 minutes, by `why`),
+then 30 C.
+
 ## Task 29 (2026-09-11 20:15Z): the gaps are not the tag fix; the sockets overlapped
 
 Revised within minutes: the dry gaps are entirely TTS first-byte

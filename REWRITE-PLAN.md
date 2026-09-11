@@ -590,6 +590,11 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   consumer: the speaker's clause 0 in `tts_trace`, its margin against
   clause 1's first byte, and the emitter that produced it; four times
   in one day a criterion anchored a layer short passed a failing arm.
+  Live on the robot since 2026-09-11 19:59Z with the tag hold-back (an
+  unterminated tag is held back from every cut and re-joined): Ryan's
+  own 26 minutes that evening ran 1.8 % dry gaps against 7.7 % before,
+  first byte unchanged, and no first clause carried a bracket, read from
+  the clause text the trace now stores (results 29).
   The second underrun class is not the cutter's and not the robot's
   (task 28, 2026-09-11 06:31Z): of 86 traced turns, every one of the
   multi-gap turns (several gaps, up to 20 s of dead air, openers of 44
