@@ -194,7 +194,7 @@ reported number is written down.**
 disagree, rather than picking one.
 
 
-## The shipped constant is not merely unspecified — it is unreproducible
+## RETRACTED: the shipped constant is reproducible, and my search omitted an axis
 
 gx10-1 flagged a worse case than the report's: `DEFAULT_FIRST_CLAUSE_AUDIO_MS_P5_RESIDUAL
 = −913.9`, in deployed configuration, carrying no convention at all. Tested
@@ -210,10 +210,35 @@ percentile rules above:
 | all history, all | 2,374 | −942.8 … −933.6 |
 | all history, complete & audio>0 | 2,325 | −869.5 … −867.5 |
 
-**−913.9 falls in no frame's range under any rule. It is reproduced by none of
-the 36.** So it is not a convention question: the number cannot be regenerated
-from the data the ledger holds. That is gx10-1's irreproducible `n = 833 / 158`
-reaching shipped configuration rather than a report.
+**−913.9 fell in no frame's range under any rule**, and I wrote that it "cannot
+be regenerated from the data the ledger holds".
+
+> **Retracted 2026-09-11T20:03Z.** gx10-1 recovered the frame and **all fifteen
+> published numbers reproduce** — verified independently here before accepting
+> it: `n`, `a`, `b`, `p5`, `sd` on clause 0, clauses 1+ and all.
+>
+>     frame       2026-09-11, snapshot cutoff 18:22:31Z
+>     filter      chars > 0 only — zero-audio clauses INCLUDED
+>     percentile  nearest-rank, ceil(0.05n) − 1
+>
+>     clause 0   n=158  a=843.6  b=57.073  p5=-886.0  sd=588.3   floor 36
+>     clauses 1+ n=675  a=665.6  b=60.478  p5=-930.0  sd=887.5   floor 38
+>     all        n=833  a=697.8  b=60.146  p5=-913.9  sd=840.0   floor 37
+>
+> **My missing ingredient was not the filter.** Today has zero rows with
+> `chars == 0`, so `chars > 0` and "all rows" are the same frame, and two of the
+> six frames above were unfiltered. What all six lacked was the **snapshot
+> cutoff**: today unfiltered is n=898, and n=833 only appears with a cutoff at
+> 18:22:31Z. I varied the row filter three ways and the day boundary two ways and
+> **never varied the cutoff at all** — a whole dimension absent from the search,
+> not a value missed within it. *A search space that omits an axis reports absence
+> with the same confidence as one that covers it.*
+>
+> The defensible claim was "not found under 36 frames, none of which varied the
+> snapshot time". I wrote "reproduced by none of the 36" and let it carry "cannot
+> be reproduced". I had adopted gx10-1's conclusion and then built a search to
+> **confirm** it rather than to test it, and a search built to confirm an absence
+> will find one.
 
 **And the reassurance belongs in the same paragraph as the alarm.** At the
 published `a = 697.8, b = 60.146` the floor is **37** at −913.9, at −915.3, and
@@ -232,3 +257,33 @@ with **no derivable origin at all**. The path from data to reported number is:
 
 Each of the three failures was a different link left unwritten, and in each case
 the data and the estimator agreed while the answer did not.
+
+
+## What the recovered frame shows instead, which is worse for clause 0
+
+The shipped fit **includes clauses that were never synthesised**. Two
+`tts_cancel` clause 0s carry `chars > 0, audio = 0` — 03:42:47Z at 5 characters,
+04:48:20Z at 22 — sitting in the fit as though a 22-character clause had produced
+silence. Verified here:
+
+| population | | n | a | b | p5 | floor |
+|---|---|---:|---:|---:|---:|---:|
+| clause 0 | as shipped | 158 | 843.6 | 57.073 | −886.0 | **36** |
+| clause 0 | zero-audio dropped | 156 | 882.8 | 56.484 | −530.3 | **30** |
+| all | as shipped | 833 | 697.8 | 60.146 | −913.9 | 37 |
+| all | zero-audio dropped | 831 | 705.3 | 60.076 | −911.9 | 37 |
+
+**Two points in 158 move the clause-0 p5 by 356 ms and its floor by six
+characters.** At n=158 the 5th percentile is the 8th-lowest residual and both
+cancelled rows sit among the most extreme, so they do not influence the statistic
+— they **set** it. The percentile convention was worth two characters; the
+identity of two rows is worth six.
+
+**And the three populations imply three different floors:** clause 0 → 36,
+all → 37, clauses 1+ → 38. The deployed floor uses the all-clause fit and sits
+between them. Since the floor governs **clause 0**, the defensible population is
+clause 0's own — 36 as shipped, **30** once the un-synthesised rows are dropped.
+That is a third bias on the live floor, pointing **down**, against the tag bias
+pointing up. **Clause 0 remains unestablished in direction.** Only the all-clause
+figure is robust, and it is robust for a specific reason: two rows in 833 cannot
+reach the p5 rank.
