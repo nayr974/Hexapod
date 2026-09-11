@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 30 B done (2026-09-11 17:19Z): gate and abort reasons in the ledger, and the case that motivated it was the Pi's
+
+d187242, 2,950 tests, lint clean; the gate's decisions unchanged,
+verified by a 12-outcome test against a real store and a store whose
+append raises. Every brain-side gate drop now writes gate, reason,
+transcript size, presence as seen, and the mark's id; every aborted run
+writes a `why`; the Pi's reasonless aborts map to `body_abort` ("the
+body asked and did not say why"), not to `barge_in`, because RRRobot's
+`brain_bridge.abort` omits the reason on every path. The premise
+corrected: "Hey Rich." was never seen by a brain gate. Today's 154
+null-run marks are 139 finals on non-driving microphone sockets (the
+final goes onward to the Pi, whose own rules decide whether a
+`chat.send` follows, and the run if any lands on another socket), 11
+closed, 4 audio_end; zero gate drops today. So the drop was the Pi's,
+by its echo, trust-word, name, cooldown or overhear rules, and the
+brain cannot record what it never received. No null-run row is written
+for a drive=0 final (it would assert a cause that socket cannot know);
+the report measures that hole. The next brief on it is Pi-side: the Pi
+sends its disposition of each final (submitted, or dropped by which
+rule) and a reason on every abort; gx10-1 is naming the frames in
+results 30. Restart with the three knobs going now (Ryan's standing
+word); step lines before and after.
+
 ## Task 30 A.2 done (2026-09-11 16:46Z): the STT session rotates on an audio clock
 
 Ryan, 16:50Z: "you don't need to wait for me in general, all good to
