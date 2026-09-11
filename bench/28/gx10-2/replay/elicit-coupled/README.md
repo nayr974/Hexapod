@@ -66,9 +66,31 @@ same audio. Consistent with a deterministic engine, and it establishes that the
 
 ## Series
 
-33 completions, 18:51:33.300Z .. 18:54:24.210Z, with exactly two gaps over 12 s
-(22.319 s at 18:52:40Z, 22.778 s at 18:53:43Z). Those are very likely the run
-boundaries, giving 12 / 10 / 11 — **not asserted**, for the reason recorded in
-`elicit-both-floors/README.md`: an inter-clause pause and an inter-run gap are
-the same shape from this box, and one reached 8.4 s in an earlier arm. Slice
-against `bench/30/gx10-1/t29B-affine/` when it is pushed.
+33 completions, 18:51:33.300Z .. 18:54:24.210Z. Sliced against
+`bench/30/gx10-1/t29B-affine/t29B-affine-windows.tsv`: **33 of 33 in-window,
+12 / 10 / 11**, matching gx10-1's clause counts. Clause 0 completions at
+**+2.362 / +1.145 / +1.139 s** from each run's start.
+
+### The unasserted guess was right again, and that is not evidence
+
+Before the windows were pushed, the two gaps over 12 s here suggested 12 / 10 /
+11 and it was recorded as not asserted. It was correct — as the 15 s reading was
+correct in `elicit-both-floors`. Twice right. The margin, not the hit rate, is
+what says whether the method works:
+
+| arm | largest **within**-run gap | smallest **between**-run gap | margin |
+|---|---:|---:|---:|
+| `elicit-both-floors` | 8.358 s | 20.757 s | 12.4 s |
+| `elicit-coupled` | 9.342 s | 22.319 s | 13.0 s |
+
+Separable both times, comfortably. But the **within-run maximum rose 8.358 →
+9.342 s across two arms**, and it is set by how long the model pauses mid-reply —
+a quantity nothing constrains. The between-run gap is set by gx10-1's fixed
+inter-run delay. The two distributions are being pushed together from one side
+only, so the margin is a property of the harness's loop timing, not of the data.
+
+**Two correct guesses are two draws from a distribution whose tail is the failure
+mode.** A single 20-second mid-reply pause — a long tool wait, a slow decode, a
+retry — merges two runs, and nothing on this box would indicate it happened.
+Being right twice makes that easier to forget, not harder. Boundaries come from
+whoever started the runs.
