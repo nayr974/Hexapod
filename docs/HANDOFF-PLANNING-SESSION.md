@@ -8,6 +8,18 @@ in short form.
 
 ## Task 28, aligned (2026-09-11 04:32Z): TTFT 0.42 s, first audio 1.60 s on one box
 
+Vision (06:43Z, Part C.2): the engine answers an image. A 64x64 PNG as
+a data URI in an `image_url` part, 1.65 s cold and 1.05 s warm, prompt
+96 tokens; two controls (colours swapped, all black with a white
+centre) answered with the pixels, not the question. Two caveats stand:
+a 64x64 PNG is nearly free and says nothing about a camera frame's
+prompt cost (open number), and this is the engine answering, not the
+brain's path passing an image through. Remaining after it, in order:
+standalone MTP-off rates with the brain resident and idle (every run
+marked by the overlap check), E.2's trace, the MTP=2 relaunch last (the
+one step that takes Tier A down for the weight load, the brain back on
+MTP off after), Part F's table.
+
 The aligner fix (634379e: the token-count probe appends an empty user
 turn on a 400 and subtracts the wrapper's measured overhead, 10 tokens
 on this tokenizer, two tests) landed the prefix at 13 blocks of 800
