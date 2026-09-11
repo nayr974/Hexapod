@@ -6,6 +6,20 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 28, aligned (2026-09-11 04:32Z): TTFT 0.42 s, first audio 1.60 s on one box
+
+The aligner fix (634379e: the token-count probe appends an empty user
+turn on a 400 and subtracts the wrapper's measured overhead, 10 tokens
+on this tokenizer, two tests) landed the prefix at 13 blocks of 800
+exactly. Ten aligned turns: send to first delta **p50 0.424 s, p95
+0.896 s** (n=7 with a measurable pair) against 0.789 s unaligned; eos to
+first audio **p50 1.597 s**, p95 3.28 s, 10 of 10 spoken; eos to final
+0.394 s unchanged; cache 93.9 % hits. The alignment is worth 365 ms of
+TTFT per turn on this engine. First audio 1.60 s is the best the project
+has measured: task 09 5.03 s, task 19 2.21 s, task 26's pair 2.39 s.
+Ryan's turns come next, then Part C's remainder (mmap table, image,
+standalone MTP-off numbers), E.2's trace, and the MTP=2 relaunch last.
+
 ## Task 28 headline (2026-09-11 02:53Z): Qwen on one box, MTP off, TTFT 0.79 s, first audio 2.15 s
 
 The expectation held. Qwen3.8-Flash-Next in hybrid mode with MTP off
