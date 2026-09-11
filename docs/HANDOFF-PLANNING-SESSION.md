@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 29 (2026-09-11 18:58Z): the coupled change is live; the floor holds at the engine and not yet at the speaker
+
+d764e1a and 13bacdb: spoken characters counted, the affine fit in
+config, one knob. Three elicit runs: slack −801, −1,393, −522 ms, zero
+gaps; stripped counts 94, 48, 63 against 37; but the speaker's clause
+0 was 39, 67 and **15** characters. Three layers (raw, after
+parse_tags, what the speaker received) and the check was anchored on
+the middle one; run 3's "Ryan. Eighteen." reached the voice below the
+floor by a path not yet confirmed (the deadlock-breaking
+`_flush_cutter`, which bypasses the floor by fd29951's rule, fits). It
+did not underrun because 15 characters buy 3.1 s on the fixed term,
+which is the trap, not the reassurance. Remaining task 29 work, before
+30 C: the emitter named in `tts_trace` for every clause 0, the flush
+held to the floor except at end of stream or the forced ceiling, third
+criterion speaker clause 0 ≥ floor, three runs again. The day's most
+transferable rule (gx10-2's, now in 6.1): anchor the check at the last
+consumer, not at the last thing that was easy to instrument. The fit's
+coefficients are one day's on one model; re-fit on any Tier A or TTS
+change by the script results 29 records.
+
 ## Task 29 (2026-09-11 18:26Z): one knob sets both cutters; the floor counts unspoken characters and the conversion is wrong the other way
 
 578d1f9: the driven session cutter derives its floor from the engine's

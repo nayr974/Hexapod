@@ -573,6 +573,23 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   continuation's first-token wait is the variable (495 to 1,594 ms and
   lengthening with each sample); task 29 sizes the floor from that
   distribution and the constant.
+  Task 29 (2026-09-11) built it: one knob, `BRAIN_FIRST_CLAUSE_MIN_S`,
+  sets the floor at both cutters (the engine's `cut_at_first_clause`
+  and the driven session's, which re-cuts the engine's head on the
+  same path; set by halves, each is defeated by the other's absence);
+  the floor counts spoken characters after `parse_tags`, since tags
+  buy no audio and hid a 15-character opener behind 78 raw; and the
+  conversion from seconds to characters is an affine fit of audio on
+  spoken characters with clause 0 as its own population (intercept
+  about 844 ms, later clauses 666, n=158), sized on the fit's lower
+  bound. The coefficients are one day's fit on one model and one TTS
+  engine, carried as config defaults naming results 29; they are
+  re-fitted from `tts_trace` whenever Tier A or the voice engine
+  changes, by the script results 29 records, because nothing
+  re-measures them on its own. The check is anchored at the last
+  consumer: the speaker's clause 0 in `tts_trace`, its margin against
+  clause 1's first byte, and the emitter that produced it; four times
+  in one day a criterion anchored a layer short passed a failing arm.
   The second underrun class is not the cutter's and not the robot's
   (task 28, 2026-09-11 06:31Z): of 86 traced turns, every one of the
   multi-gap turns (several gaps, up to 20 s of dead air, openers of 44
