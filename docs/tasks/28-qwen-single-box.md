@@ -112,8 +112,17 @@ under `bench/28/<box>/`.
 
 `brain.env`: Tier A at the Qwen server, its served model name; Tier B at
 gx10-2's `tier-b` on the fabric with its key; TTS and STT on
-192.168.200.2 as now; `BRAIN_PREFIX_BLOCK` set explicitly to the block
-size read in C.1; the tool parser the 27B used was `qwen3_coder`, the
+192.168.200.2 as now; `BRAIN_PREFIX_BLOCK` set explicitly to **800**
+(corrected 2026-09-11 02:10Z: this engine's `/metrics` reports
+`block_size="4"` with `_block_size_resolved="True"`, which is wrong; its
+log says "Setting attention block size to 800 tokens to ensure that
+attention page size is >= mamba page size", and a two-call cache probe
+confirms it: 1,600 of 2,218 tokens hit on the second call, two whole
+800-token blocks, the trailing partial block uncached. Following the
+brief's "from `/metrics`" would have sealed the prefix on a 4-token grid
+and it would never have cached, destroying E.1's number. Rule: the block
+size comes from the engine's log and a cache probe, never from
+`/metrics` alone); the tool parser the 27B used was `qwen3_coder`, the
 recipe's image runs its own flags, so a tool-bearing turn is tested and
 recorded as in task 26. The brain by its unit (its barriers wait on
 gx10-2's engines), the robot's sockets, readiness by a spoken harness
