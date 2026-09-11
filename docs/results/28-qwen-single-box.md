@@ -1592,9 +1592,29 @@ the two `turn_marks` and the unmute action; there is no event saying which gate
 dropped it or why. `turn_marks` carries `anchor`, `reason`, `transcript_chars`,
 `transcript_words` and the pcm counters, and nothing about the decision. So the
 store records **that** a final was dropped and never **why** — the same gap as the
-missing `trigger` field, at the other end of the turn. A mis-transcribed wake word
-failing a name gate is the most likely explanation here and it cannot be confirmed
-from the store.
+missing `trigger` field, at the other end of the turn.
+
+**Corrected 2026-09-11T17:18Z — the guess in this paragraph was wrong.** It read: *"A
+mis-transcribed wake word failing a name gate is the most likely explanation here
+and it cannot be confirmed from the store."* Task 30's implementation checked it
+against the store and **no gate dropped it. No gate saw it.**
+
+Today's 154 null-run `turn_marks` rows are **139 `reason=final, drive=False`**, 11
+`closed` and 4 `audio_end` — and **every one of today's gate decisions admitted.**
+There were **zero gate drops**. `"Hey Rich."` is one of the 139: a non-driving
+microphone socket transcribed it, the gateway ended the turn
+(`turn ended (silence:0.35): 'Hey Rich.'`) and forwarded the final onward, and
+**no turn was ever submitted to the brain's gates.** The `run_id` is null because
+this socket never learns one — the run, if any, lands on a different socket — not
+because anything rejected it.
+
+So the null run is not a decision at all on this path; it is the absence of one.
+What happened after the final left the brain is not recorded here, and the name
+gate — the thing this paragraph guessed at — was never consulted.
+
+**This matters for task 30 Part B**, which names `"Hey Rich."` as its motivating
+case: a brain-side gate-and-reason row would not have explained it, because the
+brain-side gate was never reached.
 
 #### Fault 3 — `VAD speech_end` is path-dependent, not dead
 

@@ -59,6 +59,7 @@ from typing import Any
 
 from ..context.emotion_tags import EmotionSpan, parse_tags
 from ..mind_loop.speech_outcome import RECORDER
+from ..turn import why
 from ..turn.clock import Clock
 from . import protocol
 from .config import VoiceConfig
@@ -104,6 +105,21 @@ def has_speech(text: str) -> bool:
     withheld.
     """
     return any(ch.isalnum() for ch in text or "")
+
+
+def _dropped(outcome: Any) -> bool:
+    """Did `RunEngine.submit` drop this turn at the gate?
+
+    `submit` returns `(run_id, Admission)`. The run id is None for both
+    `DROPPED` and `COALESCED` (`brain/turn/states.py`), so the admission is
+    read by NAME and never by "no run id": a coalesced turn is very much going
+    to run, as part of the one it merged into. Anything that is not a
+    recognisable `(run_id, admission)` pair -- a stub engine in a test whose
+    `submit` returns None -- is not a drop.
+    """
+    if not isinstance(outcome, tuple) or len(outcome) != 2:
+        return False
+    return getattr(outcome[1], "name", None) == "DROPPED"
 
 
 class _TtsItem:
@@ -265,6 +281,14 @@ class VoiceSession:
         #: ruling 1: `aclose` closes the record and THEN cancels.
         self._audio_run_id: str | None = None
         self._run_done = False  #: the run's terminal frame has been handled
+        #: Task 30 Part B: the `why.GateOutcome` for a turn that ended with no
+        #: run, held from the moment it is known until `_finish_turn` has the
+        #: `turn_marks` row id to join it to. `None` on every turn that got a
+        #: run, and on every turn this socket merely transcribed and forwarded
+        #: (`drive=0`, the deployed microphone socket): that turn's run is the
+        #: Pi's to submit over `/robot`, and the gate that sees it there writes
+        #: its own row (`brain/turn/why.py`, "THE JOIN").
+        self._null_run: Any = None
         #: Contract 3.1 moved: the STT session is opened by the first binary
         #: frame, so its failure has to reach the socket from `on_binary`.
         #: The server loop reads this and closes with it.
@@ -1129,6 +1153,36 @@ class VoiceSession:
             # deployed topology (contract 2.3) the reply comes back over
             # `/robot` and is spoken on another socket, so the transcript half
             # of the chain is the whole row.
+            #
+            # Task 30 Part B.1: two of the three ways in are ends of the turn,
+            # and they end it BEFORE any gate sees the text -- so they are
+            # named in `GateStack`'s own `name:verdict` shape with `gateway`
+            # as the name, and they carry the endpointer's own reason string.
+            #
+            # But only on a socket that WOULD have submitted. `has_speech` and
+            # the endpointer's rejection govern this gateway's `chat.send` and
+            # nothing else: the `final` frame has already gone out above, and
+            # on a `drive=0` socket -- the deployed microphone, 131 of
+            # 2026-09-11's 146 null-run marks rows -- it is the Pi that decides
+            # whether that transcript becomes a turn, over `/robot`. Writing
+            # "this turn produced no run" from here would be asserting a cause
+            # this socket cannot know, which is the exact defect being fixed.
+            # A turn the Pi does submit and a gate then drops is recorded by
+            # the gate, where the decision actually is.
+            if not self.drive:
+                pass
+            elif rejected:
+                self._null_run = why.GateOutcome(
+                    gate="gateway:rejected",
+                    reason=f"the endpointer rejected the final ({reason})",
+                    room=why.RoomSeen(),
+                )
+            elif not has_speech(text):
+                self._null_run = why.GateOutcome(
+                    gate="gateway:no-speech",
+                    reason=f"no alphanumeric character in the final ({reason})",
+                    room=why.RoomSeen(),
+                )
             self._finish_turn("final" if not rejected else "rejected")
             return
         await self.submit_turn(text)
@@ -1155,17 +1209,29 @@ class VoiceSession:
         if progress is not None:
             progress.reset()
         self.marks["submit"] = time.monotonic()
-        await self.engine.submit(
-            Turn(
-                text=text,
-                session_id=self.session_id,
-                speaker=None,
-                speaker_epoch=None,
-                client_msg_id=self._client_msg_id,
-                trigger="voice",
-                via="voice",
-            )
+        turn = Turn(
+            text=text,
+            session_id=self.session_id,
+            speaker=None,
+            speaker_epoch=None,
+            client_msg_id=self._client_msg_id,
+            trigger="voice",
+            via="voice",
+            # Task 30 Part B: this socket owns the turn's end, so it owns the
+            # `turn_null_run` row -- it is the only submitter that will have
+            # the `turn_marks` row id to join it to.
+            records_null_run=True,
         )
+        outcome = await self.engine.submit(turn)
+        if _dropped(outcome):
+            # A gate said no. The engine acked with `run_id: null` and there
+            # will be no terminal frame, so nothing else would ever close this
+            # turn's record -- before this the marks sat in the dict and bled
+            # into the next turn's row, and the drop itself was invisible.
+            # `GateStack` stamped the turn with the deciding gate's own name
+            # and reason on its way out.
+            self._null_run = turn.gate_outcome
+            self._finish_turn("gate_drop")
 
     # ----------------------------------------------------- the brain's side
 
@@ -1292,9 +1358,13 @@ class VoiceSession:
         # Task 19 Part B: the trace is per REPLY, so it is taken and cleared
         # here with everything else. `None` unless the knob is on.
         trace, self._trace = self._trace, None
+        # Task 30 Part B: taken with everything else, so a turn that ended
+        # with no run records that once and the next turn starts clean.
+        null_run, self._null_run = self._null_run, None
         self._run_done = False
-        if self.ledger is None or (not marks and trace is None):
+        if self.ledger is None or (not marks and trace is None and null_run is None):
             return
+        marks_id: int | None = None
         if marks:
             try:
                 row = build_turn_marks_row(
@@ -1312,7 +1382,11 @@ class VoiceSession:
                     now_monotonic=time.monotonic(),
                     now_wall=time.time(),
                 )
-                self.ledger(row)
+                written = self.ledger(row)
+                # `marks.store_marks_sink` hands back `ledger.id`; a test's
+                # list `append` hands back None, and then the join is simply
+                # absent rather than wrong.
+                marks_id = written if isinstance(written, int) else None
             except Exception:  # noqa: BLE001 - the ledger never breaks a turn
                 log.exception("voice: writing the turn_marks row failed")
         if trace is not None and trace.clauses:
@@ -1336,3 +1410,21 @@ class VoiceSession:
                 )
             except Exception:  # noqa: BLE001 - the ledger never breaks a turn
                 log.exception("voice: writing the tts_trace row failed")
+        if null_run is not None:
+            # Task 30 Part B.1: the turn ended and no run came of it. One row,
+            # written LAST, so the `turn_marks` row it names already exists and
+            # the id on it is this turn's and not the previous turn's.
+            try:
+                self.ledger(
+                    why.build_null_run_row(
+                        null_run,
+                        session_id=self.session_id,
+                        trigger="voice",
+                        via="voice",
+                        client_msg_id=self._client_msg_id,
+                        transcript=text,
+                        turn_marks_id=marks_id,
+                    )
+                )
+            except Exception:  # noqa: BLE001 - the ledger never breaks a turn
+                log.exception("voice: writing the turn_null_run row failed")

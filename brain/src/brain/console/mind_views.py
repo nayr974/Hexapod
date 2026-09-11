@@ -29,6 +29,8 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
+from ..turn import why as _why
+
 log = logging.getLogger("brain.console.mind")
 
 #: The engines whose `ledger` rows the affect page draws.
@@ -54,6 +56,18 @@ WEEKLY_PREFIX = "weekly:"
 #: Migration 0009's vocabulary, so the speech page counts an outcome it knows
 #: and ignores anything a later migration adds without being told.
 _OUTCOMES = ("spoken", "cut", "cancelled", "silent")
+
+#: Task 30 Part B.2: where a turn that produced no run is recorded. The names
+#: are imported rather than re-spelled, so the page and the writer cannot drift
+#: (`brain/turn/why.py`).
+NULL_RUN_SOURCE = _why.LEDGER_SOURCE
+NULL_RUN_EVENT = _why.NULL_RUN_EVENT
+#: How many of that day's `source='gateway'` rows the speech page reads. The
+#: source also carries `turn_marks`, `decode_pacing`, `tool_loop`, `recall`
+#: and `run_aborted`, and the day is narrowed in SQL (`ts LIKE '<day>%'`, the
+#: store's ISO-8601 stamp) rather than in Python, so this is a guard against a
+#: page becoming a log viewer and not a window.
+NULL_RUN_LIMIT = 8000
 
 
 def _rows(store: Any, table: str, **kw: Any) -> list[dict[str, Any]]:
@@ -313,12 +327,27 @@ def _in_week(day: str, sunday: str) -> bool:
 
 
 def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
-    """Every assistant turn of one day with what became of its audio.
+    """Every assistant turn of one day with what became of its audio, and
+    every turn of it that never became a run, with the gate that said so.
 
     Migration 0009's three columns beside the text, grouped by session, so Ryan
     can see what the robot said and what was actually heard. The marks are
     becoming's: a cancelled reply marked as such, a cut one with how much was
     heard, a spoken one unmarked.
+
+    Task 30 Part B.2 adds the other half of a day's speech: the turns that
+    produced no run at all. They have no `turns` row to read -- a gate drop is
+    "no run, nothing persisted" (`engine.py:239`) -- so they come from the
+    `turn_null_run` ledger rows of `brain/turn/why.py`, and every row on the
+    page now carries `gate` and `reason`: null on a turn that ran, and the
+    deciding gate's own name and reason string on one that did not. Results 28
+    found 91 such turns in a day and no way to see any of them; a view of a
+    day's speech that shows only the turns that made it is a view of the day
+    the robot had, not the day Ryan had.
+
+    The transcript itself is not shown for those turns, because it was never
+    stored: the `turn_null_run` row carries its characters and words, which is
+    what the drop left behind.
     """
     day = date or _dt.datetime.now(_dt.UTC).date().isoformat()
     missing: list[str] = []
@@ -328,15 +357,20 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
         missing.append("turns")
 
     sessions: dict[str, dict[str, Any]] = {}
+
+    def bucket_for(session: str) -> dict[str, Any]:
+        return sessions.setdefault(session, {
+            "session_id": session, "turns": [],
+            "attempted": 0, "heard": 0,
+            "spoken": 0, "cut": 0, "cancelled": 0, "silent": 0,
+            "no_run": 0,
+        })
+
     for row in reversed(rows):
         if _day_of(row.get("ts")) != day:
             continue
         session = str(row.get("session_id") or "?")
-        bucket = sessions.setdefault(session, {
-            "session_id": session, "turns": [],
-            "attempted": 0, "heard": 0,
-            "spoken": 0, "cut": 0, "cancelled": 0, "silent": 0,
-        })
+        bucket = bucket_for(session)
         outcome = row.get("speech_outcome")
         entry = {
             "id": row.get("id"),
@@ -348,6 +382,11 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
             "spoken_ms": row.get("spoken_ms"),
             "chunks": row.get("chunks"),
             "mark": _mark(row),
+            # A turn with a `turns` row is a turn that ran; the two fields are
+            # present and null, so the page never has to ask whether a row is
+            # the old shape or the new one.
+            "gate": None,
+            "reason": None,
         }
         bucket["turns"].append(entry)
         if row.get("role") == "assistant" and outcome in _OUTCOMES:
@@ -360,7 +399,15 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
                 bucket["heard"] += 1
             bucket[outcome] += 1
 
+    for entry, session in _null_run_entries(store, day):
+        bucket = bucket_for(session)
+        bucket["turns"].append(entry)
+        bucket["no_run"] += 1
+
     ordered = [sessions[k] for k in sorted(sessions)]
+    for bucket in ordered:
+        # The two sources are each in order; merged they are not.
+        bucket["turns"].sort(key=lambda t: (_epoch(t.get("at")) or 0.0, t.get("id") or 0))
     return {
         "view": "speech",
         "date": day,
@@ -372,9 +419,56 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
             "cut": sum(s["cut"] for s in ordered),
             "cancelled": sum(s["cancelled"] for s in ordered),
             "silent": sum(s["silent"] for s in ordered),
+            "no_run": sum(s["no_run"] for s in ordered),
         },
         "missing": missing,
     }
+
+
+def _null_run_entries(store: Any, day: str) -> list[tuple[dict[str, Any], str]]:
+    """One page row per `turn_null_run` ledger row of `day`, with its session.
+
+    Read under `source='gateway'`, which also carries `turn_marks`,
+    `decode_pacing` and the rest, so the event is filtered here rather than in
+    the query -- `Store.query` matches columns and the discriminator lives
+    inside `json` (`docs/contracts/store.md`).
+    """
+    out: list[tuple[dict[str, Any], str]] = []
+    rows = _rows(store, "ledger",
+                 where={"source": NULL_RUN_SOURCE, "ts": {"like": f"{day}%"}},
+                 order="id desc", limit=NULL_RUN_LIMIT)
+    for row in reversed(rows):
+        payload = row.get("json")
+        if not isinstance(payload, Mapping) or payload.get("event") != NULL_RUN_EVENT:
+            continue
+        if _day_of(row.get("ts")) != day:
+            continue  # a `ts` the LIKE matched but the day parser reads otherwise
+        chars = payload.get("transcript_chars")
+        words = payload.get("transcript_words")
+        out.append((
+            {
+                "id": row.get("id"),
+                "at": row.get("ts"),
+                "role": "user",
+                "speaker": payload.get("speaker"),
+                # Never stored: a dropped turn persists no `turns` row, so the
+                # words themselves are gone and only their count is left.
+                "text": None,
+                "speech_outcome": None,
+                "spoken_ms": None,
+                "chunks": None,
+                "mark": f" [no run: {payload.get('gate') or '?'}]",
+                "gate": payload.get("gate"),
+                "reason": payload.get("reason"),
+                "transcript_chars": chars,
+                "transcript_words": words,
+                "n_present": payload.get("n_present"),
+                "n_present_fresh": payload.get("n_present_fresh"),
+                "turn_marks_id": payload.get("turn_marks_id"),
+            },
+            str(payload.get("session_id") or "?"),
+        ))
+    return out
 
 
 def _mark(row: Mapping[str, Any]) -> str:

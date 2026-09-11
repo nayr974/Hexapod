@@ -44,6 +44,7 @@ from typing import Any
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
+from ..turn import why
 from ..turn.turns import Turn
 from . import frames
 from .hub import Hub, pump
@@ -275,10 +276,17 @@ async def dispatch(engine: Any, session_id: str, frame: Any) -> None:
     elif kind == "chat.abort":
         # `app.py:420-425`: a missing run id means the session's active run,
         # and the default reason is "user".
+        # Task 30 Part B.2: WHO asked, beside what they called it. A
+        # `chat.abort` on this socket is the body's, and RRRobot's
+        # `brain_bridge.abort` omits `reason` on every caller but the
+        # supersede merge -- so `user` here means "the body asked and did not
+        # say why", which is what `why.abort_why` records rather than guessing
+        # a barge-in.
         await engine.abort(
             session_id,
             frame.get("run_id"),
             reason=frame.get("reason") or "user",
+            origin=why.ORIGIN_BODY,
         )
     elif kind == "chat.overheard":
         engine.overheard(

@@ -294,6 +294,62 @@ def test_the_openapi_document_matches_the_contract_route_list(app) -> None:
     assert not extra, f"in the app and not in the contract: {extra}"
 
 
+def test_the_speech_rows_carry_the_gate_and_reason_the_contract_promises(
+    client, seeded: Store
+) -> None:
+    """Task 30 Part B.2: "Every row also carries `gate` and `reason`".
+
+    The OpenAPI document says nothing about a row's fields -- every console
+    handler returns a bare `dict[str, Any]` with no `response_model`, so the
+    route's schema is an untyped object and the two tests above can only prove
+    the path exists and is in the contract file. This is the half of the
+    contract line that a rename would otherwise break in silence: the sentence
+    is asserted against a real response, and against the contract file, in the
+    same test.
+    """
+    text = CONTRACT.read_text(encoding="utf-8")
+    assert "Every row also carries `gate` and `reason`" in text
+    assert "`turn_null_run`" in text, "the contract names where a dropped turn is recorded"
+
+    day = date.today().isoformat()
+    seeded.append(
+        "turns",
+        {"session_id": "s-gate", "role": "assistant", "turn_seq": 1, "text": "spoken",
+         "speech_outcome": "spoken"},
+        writer="test",
+    )
+    seeded.append(
+        "ledger",
+        {"source": "gateway", "json": {
+            "event": "turn_null_run", "session_id": "s-gate", "speaker": "ryan",
+            "gate": "floor:margin:ambient", "reason": "A=0.31 theta=0.55 margin=-0.24",
+            "transcript_chars": 9, "transcript_words": 2,
+            "n_present": 1, "n_present_fresh_s": 90.0, "n_present_fresh": False,
+            "room_age_s": None, "turn_marks_id": 4242, "trace": [], "ms": 2.0,
+        }},
+        writer="test",
+    )
+
+    body = client.get(f"/api/mind/speech?date={day}", headers=auth()).json()
+    rows = [t for s in body["sessions"] for t in s["turns"]]
+    assert rows, "the seeded day has turns"
+    assert all("gate" in t and "reason" in t for t in rows), \
+        "the two fields are on every row, present and null on a turn that ran"
+
+    ran = [t for t in rows if t["speech_outcome"] == "spoken"]
+    assert ran and all(t["gate"] is None and t["reason"] is None for t in ran)
+
+    dropped = [t for t in rows if t["gate"] == "floor:margin:ambient"]
+    assert len(dropped) == 1, "one turn produced no run"
+    row = dropped[0]
+    assert row["reason"] == "A=0.31 theta=0.55 margin=-0.24", \
+        "the gate's own reason string, not a paraphrase of it"
+    assert (row["transcript_chars"], row["transcript_words"]) == (9, 2)
+    assert row["text"] is None, "a dropped turn persists no transcript to show"
+    assert row["turn_marks_id"] == 4242, "the join back to the turn's marks row"
+    assert body["totals"]["no_run"] == 1
+
+
 @pytest.mark.parametrize(("method", "path"), CONTRACT_ROUTES)
 def test_every_route_exists_and_requires_the_token(client, method: str, path: str) -> None:
     """"Every route in the tables above exists, requires the token."

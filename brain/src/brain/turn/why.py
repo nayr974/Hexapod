@@ -1,0 +1,378 @@
+"""Why a turn produced no run, and why a run died.
+
+Task 30 Part B. Results 28 found 91 of 214 `turn_marks` rows on 2026-09-11
+carrying a null run id, 87 of them clean finals of a median four words, and
+**no row anywhere saying which gate dropped them** -- "Hey Rich." (Ryan's "Hey
+Reachy", mis-transcribed) among them. Results 29 item 7 found the same hole on
+the other end: 193 runs have ended `ABORTED` since 2026-09-06 and the store
+keeps only the *effect* -- `tts_cancel` on 55 of the `turn_marks` rows and
+nothing at all on the other 136 -- because `RunEngine.abort`'s `reason` reaches
+the `run_state` frame and stops there. `runs` has no column for it
+(`schema.sql:75-95`) and never did.
+
+Two rows, therefore, both `source='gateway'` (the existing value; the `ledger`
+`source` CHECK is a closed set and a new one would need a table rebuild, which
+is why the brief says "no migration"):
+
+``turn_null_run``
+    One per turn that ended without a run. `gate` is **the deciding gate's own
+    name** in `GateStack`'s vocabulary -- `presence:empty-room`, `rest:stir`,
+    `floor:margin:ambient`, `floor:classifier:ambient` -- and `reason` is that
+    gate's own reason string, not a paraphrase. A field that said "dropped"
+    would be the bug this fixes.
+
+``run_aborted``
+    One per run that reached the `ABORTED` terminal, with `why` (the cause,
+    from the closed vocabulary below), `reason` (the raw string it was
+    classified from, kept so the classification is auditable), the run id, and
+    `streamed` -- whether the run had begun streaming when it died. 107 of the
+    193 had, which is why it is a required field and not a nicety.
+
+THE JOIN. A `turn_null_run` row carries `turn_marks_id`, the `ledger.id` of
+this turn's `turn_marks` row (`brain/gateway_voice/marks.py`), so "the turn
+whose transcript was N words and whose end of speech was at T" and "the gate
+that dropped it" are one query and not a correlation by timestamp. The id
+exists only after the marks row is written, so **whoever ends the turn writes
+the row**: a driving `VoiceSession` sets `Turn.records_null_run` and writes it
+in `_finish_turn` with the id it just got back; every other submitter (the Pi
+over `/robot`, which is the deployed path) leaves the flag False and
+`GateStack` writes the row, resolving the id with `find_turn_marks_id` over the
+rows the mic socket has already written. Never both.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import logging
+from collections.abc import Mapping
+from typing import Any
+
+log = logging.getLogger(__name__)
+
+#: The `ledger.source` both rows are written under. Unchanged, deliberately.
+LEDGER_SOURCE = "gateway"
+#: The `json.event` discriminators, beside `turn_marks` and `decode_pacing`.
+NULL_RUN_EVENT = "turn_null_run"
+ABORTED_EVENT = "run_aborted"
+
+# ------------------------------------------------------------ why a run died
+
+#: The Pi cut the reply off for the user (`docs/rules/voice-gateway.md` 4).
+WHY_BARGE_IN = "barge_in"
+#: The body's link to this run failed: its hub client overflowed, or the
+#: driving socket crashed.
+WHY_DRIVE_SOCKET = "drive_socket"
+#: A voice turn out-ranked the run and took the slot (`engine.py` PREEMPT).
+WHY_VOICE_PREEMPT = "voice_preempt"
+#: The stall timer fired.
+WHY_WATCHDOG = "watchdog"
+#: A cancel from the console.
+WHY_CONSOLE_CANCEL = "console_cancel"
+#: The merge path: the half-reply stub is deliberately not persisted.
+WHY_SUPERSEDED = "superseded"
+#: The turn aged out of the depth-1 queue slot; it never had a `Run`.
+WHY_QUEUE_AGE_CAP = "queue_age_cap"
+#: The engine is closing.
+WHY_SHUTDOWN = "shutdown"
+#: A session reset.
+WHY_SESSION_RESET = "session_reset"
+#: The body sent `chat.abort` and did not say which of its reasons it was.
+#: RRRobot's `brain_bridge.abort` omits `reason` on every caller but the
+#: supersede merge (`robot/src/rrrobot/brain_bridge.py:472-484`, read-only
+#: citation), so the brain defaults it to `user` (contract
+#: `body-protocol-v1.md`, `run_state.reason`) and the cause is genuinely not
+#: on the wire. Recording this rather than guessing `barge_in` is the point:
+#: the count of these rows is the finding, and the fix is the Pi sending a
+#: reason.
+WHY_BODY_ABORT = "body_abort"
+#: Anything else. The raw `reason` is on the row beside it.
+WHY_UNKNOWN = "unknown"
+
+WHYS = (
+    WHY_BARGE_IN,
+    WHY_DRIVE_SOCKET,
+    WHY_VOICE_PREEMPT,
+    WHY_WATCHDOG,
+    WHY_CONSOLE_CANCEL,
+    WHY_SUPERSEDED,
+    WHY_QUEUE_AGE_CAP,
+    WHY_SHUTDOWN,
+    WHY_SESSION_RESET,
+    WHY_BODY_ABORT,
+    WHY_UNKNOWN,
+)
+
+#: Who asked for the abort. The engine's own call sites are `engine`; a
+#: `chat.abort` frame off the `/robot` socket is `body`; the console has no
+#: cancel today (there is no `engine.abort` caller under `brain/console/`) and
+#: the origin exists so that the one it grows is separable from a barge-in on
+#: the day it is wired, rather than being back-filled from a reason string.
+ORIGIN_ENGINE = "engine"
+ORIGIN_BODY = "body"
+ORIGIN_CONSOLE = "console"
+
+#: `RunEngine.abort`'s `reason` -> the cause. Only strings that *name* a cause
+#: are in here; `user` deliberately is not (see `WHY_BODY_ABORT`).
+_REASON_WHY: dict[str, str] = {
+    "barge": WHY_BARGE_IN,
+    "barge_in": WHY_BARGE_IN,
+    "barge-in": WHY_BARGE_IN,
+    "robot-overflow": WHY_DRIVE_SOCKET,
+    "drive-crash": WHY_DRIVE_SOCKET,
+    "preempt": WHY_VOICE_PREEMPT,
+    "stall-timeout": WHY_WATCHDOG,
+    "console": WHY_CONSOLE_CANCEL,
+    "console-cancel": WHY_CONSOLE_CANCEL,
+    "superseded-merge": WHY_SUPERSEDED,
+    "queue-age-cap": WHY_QUEUE_AGE_CAP,
+    "shutdown": WHY_SHUTDOWN,
+    "reset": WHY_SESSION_RESET,
+    "daily-reset": WHY_SESSION_RESET,
+}
+
+
+def abort_why(reason: str | None, *, origin: str = ORIGIN_ENGINE) -> str:
+    """The cause of one `ABORTED` terminal. Pure, and never raises.
+
+    A reason that names a cause wins, whoever sent it -- the Pi's
+    `superseded-merge` is a supersede from either end. Otherwise the origin
+    decides, and `body` becomes `body_abort` rather than `barge_in`: recording
+    the effect in place of the cause is the defect being fixed here, and
+    "the body asked and did not say why" is a true statement where "the user
+    barged in" would be a guess.
+    """
+    key = (reason or "").strip().lower()
+    mapped = _REASON_WHY.get(key)
+    if mapped is not None:
+        return mapped
+    if origin == ORIGIN_CONSOLE:
+        return WHY_CONSOLE_CANCEL
+    if origin == ORIGIN_BODY:
+        return WHY_BODY_ABORT
+    return WHY_UNKNOWN
+
+
+# ------------------------------------------------- what the gate could see
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class RoomSeen:
+    """`n_present` and its freshness, **as the gate read them**.
+
+    `n_present` is `gates.n_present_from`'s answer, which is 1 when the room
+    is unreadable -- the solo bypass, "fail-open means SOLO means respond"
+    (`engine.py:532-533`). A 1 that came from that fallback and a 1 that came
+    from a fresh snapshot of one person are the same integer and not the same
+    fact, so `fresh` says which, and `age_s` says by how much the snapshot
+    missed the window when it did.
+    """
+
+    n_present: int = 1
+    fresh_s: float = 0.0
+    fresh: bool = False
+    age_s: float | None = None
+
+    def as_json(self) -> dict[str, Any]:
+        return {
+            "n_present": int(self.n_present),
+            "n_present_fresh_s": round(float(self.fresh_s), 3),
+            "n_present_fresh": bool(self.fresh),
+            "room_age_s": None if self.age_s is None else round(float(self.age_s), 3),
+        }
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class GateOutcome:
+    """One dropped turn, as the gate that dropped it saw it.
+
+    Stamped on the `Turn` by `GateStack.decide` so the submitter that owns the
+    turn's end can write the row with the `turn_marks` id in it. `gate` and
+    `reason` are copied off the `GateDecision` unchanged -- `GateStack`'s own
+    vocabulary, not a translation of it.
+    """
+
+    gate: str
+    reason: str
+    room: RoomSeen
+    trace: tuple[str, ...] = ()
+    ms: float = 0.0
+
+
+def build_null_run_row(
+    outcome: GateOutcome,
+    *,
+    session_id: str,
+    speaker: str | None = None,
+    trigger: str = "voice",
+    via: str | None = None,
+    client_msg_id: str | None = None,
+    transcript: str = "",
+    turn_marks_id: int | None = None,
+) -> dict[str, Any]:
+    """The `json` payload of one `turn_null_run` row. Pure, so the test is cheap.
+
+    The transcript's **characters and words**, not the transcript: the text is
+    already on the `turn_marks` row this joins to, and a second copy of every
+    dropped utterance in the ledger is a corpus nobody asked for.
+    """
+    text = transcript or ""
+    row: dict[str, Any] = {
+        "event": NULL_RUN_EVENT,
+        "session_id": session_id,
+        "speaker": speaker,
+        "trigger": trigger,
+        "via": via,
+        "client_msg_id": client_msg_id,
+        "gate": outcome.gate,
+        "reason": outcome.reason,
+        "transcript_chars": len(text),
+        "transcript_words": len(text.split()),
+        "turn_marks_id": None if turn_marks_id is None else int(turn_marks_id),
+        "trace": list(outcome.trace),
+        "ms": round(float(outcome.ms), 1),
+    }
+    row.update(outcome.room.as_json())
+    return row
+
+
+def build_aborted_row(
+    *,
+    run_id: str,
+    session_id: str,
+    reason: str,
+    origin: str = ORIGIN_ENGINE,
+    streamed: bool,
+    deltas: int = 0,
+    chars: int = 0,
+    ttft_ms: int | None = None,
+    total_ms: int | None = None,
+    trigger: str | None = None,
+    via: str | None = None,
+    client_msg_id: str | None = None,
+    gate: str | None = None,
+) -> dict[str, Any]:
+    """The `json` payload of one `run_aborted` row. Pure.
+
+    `streamed` is the required field results 29 asked for: 107 of the 193
+    aborted runs had already begun streaming, and "the reply died before it
+    started" and "the reply died mid-sentence" are different faults with the
+    same terminal. `deltas` and `chars` are the evidence behind it -- how many
+    `assistant_delta` frames had left and how much text the run held -- so the
+    boolean can be checked rather than trusted.
+    """
+    return {
+        "event": ABORTED_EVENT,
+        "run_id": run_id,
+        "session_id": session_id,
+        "why": abort_why(reason, origin=origin),
+        "reason": reason or "",
+        "origin": origin,
+        "streamed": bool(streamed),
+        "deltas": int(deltas),
+        "chars": int(chars),
+        "ttft_ms": None if ttft_ms is None else int(ttft_ms),
+        "total_ms": None if total_ms is None else int(total_ms),
+        "trigger": trigger,
+        "via": via,
+        "client_msg_id": client_msg_id,
+        "gate": gate or None,
+    }
+
+
+# ------------------------------------------------------------- the join
+
+#: How many of the newest `source='gateway'` rows `find_turn_marks_id` reads
+#: before giving up. A drop is rare and the marks row it wants was written
+#: seconds earlier by the socket that transcribed the utterance; this bounds
+#: the read so a wedged or busy ledger can never make the lookup expensive.
+MARKS_LOOKBACK = 64
+
+
+def find_turn_marks_id(
+    store: Any,
+    *,
+    session_id: str,
+    transcript: str = "",
+    lookback: int = MARKS_LOOKBACK,
+) -> int | None:
+    """The `ledger.id` of the `turn_marks` row this dropped turn belongs to.
+
+    For the deployed topology only, and it is read-only. The microphone socket
+    runs with `drive=0` (`VoiceConfig.drive_turns` default False): it writes its
+    `turn_marks` row at the `final`, forwards the transcript to the Pi, and the
+    Pi submits the turn over `/robot` a moment later -- so by the time a gate
+    drops it, the row exists and is one of the newest on the session.
+
+    The match is **session and transcript shape**, newest first, never bare
+    recency: a row whose `transcript_chars` and `transcript_words` differ is
+    some other turn, and a wrong join is worse than none. Returns None rather
+    than guessing, and never raises -- a record is never worth a turn.
+    """
+    want_chars = len(transcript or "")
+    want_words = len((transcript or "").split())
+    try:
+        rows = store.query(
+            "ledger", where={"source": LEDGER_SOURCE}, order="id desc", limit=int(lookback)
+        )
+    except Exception:  # noqa: BLE001 - the lookup is a convenience, not a duty
+        log.debug("turn_marks lookup failed", exc_info=True)
+        return None
+    for row in rows:
+        payload = row.get("json")
+        if not isinstance(payload, Mapping):
+            continue
+        if payload.get("event") != "turn_marks":
+            continue
+        if payload.get("session_id") != session_id:
+            continue
+        if payload.get("run_id") is not None:
+            continue  # that turn got a run; it is not this one
+        if payload.get("transcript_chars") != want_chars:
+            continue
+        if payload.get("transcript_words") != want_words:
+            continue
+        ident = row.get("id")
+        return int(ident) if isinstance(ident, int) else None
+    return None
+
+
+def write_row(store: Any, row: Mapping[str, Any], *, writer: str) -> int | None:
+    """Append one of these rows. Never raises: a record is never worth a turn."""
+    if store is None:
+        return None
+    try:
+        return int(store.append("ledger", {"source": LEDGER_SOURCE, "json": dict(row)},
+                                writer=writer))
+    except Exception:  # noqa: BLE001 - every other `source='gateway'` writer does this
+        log.debug("the %s ledger row was not stored", row.get("event"), exc_info=True)
+        return None
+
+
+__all__ = [
+    "ABORTED_EVENT",
+    "LEDGER_SOURCE",
+    "MARKS_LOOKBACK",
+    "NULL_RUN_EVENT",
+    "ORIGIN_BODY",
+    "ORIGIN_CONSOLE",
+    "ORIGIN_ENGINE",
+    "WHYS",
+    "WHY_BARGE_IN",
+    "WHY_BODY_ABORT",
+    "WHY_CONSOLE_CANCEL",
+    "WHY_DRIVE_SOCKET",
+    "WHY_QUEUE_AGE_CAP",
+    "WHY_SESSION_RESET",
+    "WHY_SHUTDOWN",
+    "WHY_SUPERSEDED",
+    "WHY_UNKNOWN",
+    "WHY_VOICE_PREEMPT",
+    "WHY_WATCHDOG",
+    "GateOutcome",
+    "RoomSeen",
+    "abort_why",
+    "build_aborted_row",
+    "build_null_run_row",
+    "find_turn_marks_id",
+    "write_row",
+]

@@ -177,7 +177,7 @@ def build_turn_marks_row(
     return row
 
 
-def store_marks_sink(store: Any, *, writer: str = WRITER) -> Callable[[Mapping[str, Any]], None]:
+def store_marks_sink(store: Any, *, writer: str = WRITER) -> Callable[[Mapping[str, Any]], int]:
     """Adapt a store to the one call this module makes, without importing it.
 
     `store` needs the contract's ``append(table, value, *, writer) -> int``.
@@ -185,10 +185,17 @@ def store_marks_sink(store: Any, *, writer: str = WRITER) -> Callable[[Mapping[s
     (`brain/store/store.py`, `_JSON_COLUMNS`), so the payload is handed over as
     a dict and never pre-serialised -- that is what keeps `json_extract`
     working in `bench/10/turn_chain.py`.
+
+    Task 30 Part B: **the row's id comes back**. `Store.append` has always
+    returned it and this sink has always thrown it away; the `turn_null_run`
+    row of `brain/turn/why.py` joins on it, so a turn that ends with no run can
+    be read beside the transcript and the chain that produced it. Every caller
+    that ignores the return is unaffected, and a sink that returns None (every
+    test double that is a list's `append`) is handled at the call site.
     """
 
-    def write(row: Mapping[str, Any]) -> None:
-        store.append(
+    def write(row: Mapping[str, Any]) -> int:
+        return store.append(
             "ledger", {"source": LEDGER_SOURCE, "json": dict(row)}, writer=writer
         )
 

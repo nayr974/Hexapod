@@ -102,6 +102,7 @@ from .clock import Clock, LoopClock
 from .gate import GateDecision
 from .states import RunState
 from .turns import Run, Turn
+from .why import GateOutcome, RoomSeen, build_null_run_row, find_turn_marks_id, write_row
 
 log = logging.getLogger(__name__)
 
@@ -1164,19 +1165,31 @@ class GateStack:
         t0 = self.clock.now()
         trace: list[str] = []
         frames_out: list[Frame] = []
+        seen: list[RoomSeen] = []
         try:
-            decision = await self._decide(turn, trace, frames_out)
+            decision = await self._decide(turn, trace, frames_out, seen)
         except Exception:
             # Rules 3, "Gate failure mode": every gate fails OPEN on any
             # exception. This is the backstop; each gate has its own too.
             log.exception("gate stack raised; failing open and admitting the turn")
             decision = GateDecision.admitted("gates:fail-open")
         decision = dataclasses.replace(decision, frames=tuple(frames_out))
-        self._record(turn, decision, trace, (self.clock.now() - t0) * 1000.0)
+        ms = (self.clock.now() - t0) * 1000.0
+        self._record(turn, decision, trace, ms)
+        if not decision.admit:
+            # Task 30 Part B: the drop's own row. AFTER `_record`, so a
+            # failure here cannot cost the turn the `kind='gate'` row it has
+            # always had, and outside every decision path, so nothing below
+            # can change what was decided.
+            self._record_null_run(turn, decision, trace, seen, ms)
         return decision
 
     async def _decide(
-        self, turn: Turn, trace: list[str], frames_out: list[Frame]
+        self,
+        turn: Turn,
+        trace: list[str],
+        frames_out: list[Frame],
+        seen: list[RoomSeen],
     ) -> GateDecision:
         now = self.clock.now()
         wall = self.wall_clock()
@@ -1188,6 +1201,15 @@ class GateStack:
             return self._early_wake(turn, trace, frames_out)
 
         room = read_room(self.store)
+        # Task 30 Part B: `n_present` and its freshness, read from the SAME
+        # snapshot and the SAME wall clock the floor gate is about to use, so
+        # the record says what the gate saw and not what a second read found.
+        # It is pure (`n_present_from` and `_epoch` do no IO), it is in its own
+        # `except`, and nothing below reads it -- the floor gate still computes
+        # its own `n_present` inside its own fail-open, unchanged, because
+        # hoisting that call would move which handler catches a raise and that
+        # would change a verdict.
+        seen.append(self._room_seen(room, wall))
 
         ruling = self._presence(turn, room, wall)
         stands = self._apply(ruling, self.config.presence_mode, trace)
@@ -1599,6 +1621,68 @@ class GateStack:
             )
         except Exception:
             log.debug("gate ledger write failed", exc_info=True)
+
+    def _room_seen(self, room: Mapping[str, Any] | None, wall: float) -> RoomSeen:
+        """`n_present` and how fresh the snapshot behind it was. Never raises."""
+        fresh_s = self.config.floor_n_present_fresh_s
+        try:
+            n_present = n_present_from(room, wall, fresh_s=fresh_s)
+            ts = _epoch(room.get("ts")) if isinstance(room, Mapping) else None
+            age = None if ts is None else wall - ts
+            # The same comparison `n_present_from` makes: past the window and
+            # the count is the blind fallback of 1, not a reading of the room.
+            fresh = age is not None and age <= fresh_s
+            return RoomSeen(n_present=n_present, fresh_s=fresh_s, fresh=fresh, age_s=age)
+        except Exception:  # noqa: BLE001 - the record never costs a turn
+            log.debug("room snapshot could not be summarised for the record", exc_info=True)
+            return RoomSeen(fresh_s=fresh_s)
+
+    def _record_null_run(
+        self,
+        turn: Turn,
+        decision: GateDecision,
+        trace: list[str],
+        seen: list[RoomSeen],
+        ms: float,
+    ) -> None:
+        """Task 30 Part B.1: one `turn_null_run` row per turn that got no run.
+
+        The gate's own name and the gate's own reason string, `n_present` with
+        the freshness the gate read it at, the transcript's characters and
+        words, and the `turn_marks` row this turn belongs to. A drop is "no
+        run, nothing persisted" (`engine.py:239`), so this row and the
+        `turn_marks` row are the whole of what is ever known about the
+        utterance -- which is why they have to join.
+
+        `turn.records_null_run` hands the write to the submitter instead, for
+        the one submitter that already owns the turn's end (`why.py`, "THE
+        JOIN"). The turn is stamped either way, so that submitter has the
+        gate's decision without asking the store for it.
+        """
+        outcome = GateOutcome(
+            gate=decision.which,
+            reason=decision.reason,
+            room=seen[0] if seen else RoomSeen(fresh_s=self.config.floor_n_present_fresh_s),
+            trace=tuple(trace),
+            ms=ms,
+        )
+        with contextlib.suppress(Exception):
+            turn.gate_outcome = outcome
+        if self.store is None or getattr(turn, "records_null_run", False):
+            return
+        row = build_null_run_row(
+            outcome,
+            session_id=turn.session_id,
+            speaker=turn.speaker,
+            trigger=turn.trigger,
+            via=turn.via,
+            client_msg_id=turn.client_msg_id,
+            transcript=turn.text,
+            turn_marks_id=find_turn_marks_id(
+                self.store, session_id=turn.session_id, transcript=turn.text
+            ),
+        )
+        write_row(self.store, row, writer=self.writer)
 
 
 __all__ = [

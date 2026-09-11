@@ -32,7 +32,7 @@ Every store table (`docs/contracts/store.md`) is readable:
 | `GET /api/mind/affect?days=` | *(task 23 Part A, added)* mood, soma and drives over time: the last 24 h at the engines' own cadence and the last `days` (default 30, 1..365) at one point per service day, plus the events that moved them and the current `state` rows. `days` out of range is 422, not a silent clamp |
 | `GET /api/mind/route?since=&limit=` | *(task 23 Part A, added)* the route decisions with the fields `docs/rules/mind-inner-voice.md` names — floor score, route pressure, identity gates — carried under their own names, each row linked to its `run_id`/`session_id`, plus the durable intents split open/resolved/expired |
 | `GET /api/mind/night?date=` | *(task 23 Part A, added)* one target date: the window table from the `nightly:` stamps (faculty, start, end, ms, calls, tokens, outcome, gaps), any `weekly:` stamp whose week contains that date, the digest's eight fields verbatim, and the `daily_digest` including its spoken-against-attempted line per session. Defaults to today |
-| `GET /api/mind/speech?date=` | *(task 23 Part A, added)* a day's turns grouped by session, each assistant turn with `speech_outcome`, `spoken_ms`, `chunks` and becoming's own corpus mark, with per-session and whole-day totals. The totals are `attempted` (every outcome but `silent`), `heard` (`spoken` plus `cut`), and one count per outcome under its own name, so `heard` and `spoken` are never the same number by accident. Defaults to today |
+| `GET /api/mind/speech?date=` | *(task 23 Part A, added; task 30 Part B extended)* a day's turns grouped by session, each assistant turn with `speech_outcome`, `spoken_ms`, `chunks` and becoming's own corpus mark, with per-session and whole-day totals. The totals are `attempted` (every outcome but `silent`), `heard` (`spoken` plus `cut`), and one count per outcome under its own name, so `heard` and `spoken` are never the same number by accident. **Every row also carries `gate` and `reason`**: null on a turn that produced a run, and the deciding gate's own name and reason string (`GateStack`'s vocabulary -- `presence:empty-room`, `rest:stir`, `floor:margin:ambient`, `gateway:no-speech`) on a turn that produced none. Those turns have no `turns` row to read, so they are read from the `turn_null_run` ledger rows, appear with `role` `user`, a null `text` (a dropped turn persists no transcript), `transcript_chars`, `transcript_words`, `n_present`, `n_present_fresh` and `turn_marks_id`, and are counted by the `no_run` total. Defaults to today |
 | `GET /api/health` | brain, each engine's `/health`, store, perception socket, integrations' reachability, uptime, versions |
 | `GET /api/knobs` | *(task 13 Part A, added)* every declared knob with its `type`, `min`, `max`, `choices`, `restart_required` and whether a write applies live. The knobs editor's list; `GET /api/state/knobs` returns the same rows undecoded |
 
@@ -197,6 +197,14 @@ SSE event. The store holds the same truth as `state.integration.<name>`
   frame the body-protocol schema validates.
 - The OpenAPI document generated from the app matches this file's route
   list; the test fails on any route present in one and not the other.
+- *(task 30 Part B)* Every `GET /api/mind/speech` row carries `gate` and
+  `reason`, null on a turn that ran and the deciding gate's own name and
+  reason string on one that did not, with `turn_marks_id` joining it to the
+  turn's marks row. The OpenAPI document cannot check this -- the console's
+  handlers return a bare `dict[str, Any]` with no `response_model`, so the
+  generated schema for every route is an untyped object and the route-list
+  test above is the whole of what it can prove -- so the row's fields are
+  asserted against a real response, beside the sentence in this file.
 
 ## Differences recorded by task 13 Part A
 

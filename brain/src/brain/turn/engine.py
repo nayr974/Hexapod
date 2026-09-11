@@ -100,6 +100,7 @@ from ..gateway import (
     UsageDelta,
 )
 from ..tools import ToolContext, error_result, parse_arguments
+from . import why
 from .clock import Clock, LoopClock
 from .gate import AdmitEveryTurn, Gate, GateDecision, mark_queued
 from .pacing import (
@@ -732,6 +733,25 @@ class RunEngine:
                 },
                 writer=self.writer,
             )
+        # Task 30 Part B.2, the one `ABORTED` terminal that does not go through
+        # `_finalize`: the turn aged out of the queue slot and never had a
+        # `Run` at all, so `streamed` is structurally False and there are no
+        # deltas, no text and no timings to report.
+        why.write_row(
+            self.store,
+            why.build_aborted_row(
+                run_id=run_id,
+                session_id=session.session_id,
+                reason="queue-age-cap",
+                origin=why.ORIGIN_ENGINE,
+                streamed=False,
+                trigger=turn.trigger,
+                via=turn.via,
+                client_msg_id=turn.client_msg_id,
+                gate="queue-age-cap",
+            ),
+            writer=self.writer,
+        )
         self._emit_raw(
             session.session_id,
             frames.run_state(run_id, RunState.ABORTED.wire, "queue-age-cap"),
@@ -758,6 +778,7 @@ class RunEngine:
         reason: str = "user",
         *,
         promote: bool = True,
+        origin: str = why.ORIGIN_ENGINE,
     ) -> bool:
         """`chat.abort`. Authoritative, idempotent, and the only reply is the
         terminal `run_state` of the run it ended.
@@ -772,6 +793,15 @@ class RunEngine:
         is about to re-admit the preempting turn into the slot this abort
         frees, and a queued turn promoted here would take it first. Every
         other caller wants the default.
+
+        `origin` is task 30 Part B.2's: WHO asked. It is not the reason and it
+        does not replace it -- it is the half of the cause that the reason
+        string cannot carry, because RRRobot's `brain_bridge.abort` sends
+        `chat.abort` with no reason at all on every caller but the supersede
+        merge and the brain then defaults it to `user`. The engine's own call
+        sites leave it `engine`; `body/server.py`'s dispatcher passes `body`;
+        a console cancel, when one is wired, passes `console`. It reaches the
+        `run_aborted` ledger row through `_finalize` and changes nothing else.
 
         Steps 2 and 3 are swapped against the RRRobot order, and the reason is
         a language fact, not a change of rule: `stream.aclose()` on an async
@@ -801,7 +831,9 @@ class RunEngine:
         if stream is not None:
             with contextlib.suppress(Exception):
                 await stream.aclose()
-        await self._finalize(session, run, RunState.ABORTED, reason, promote=promote)
+        await self._finalize(
+            session, run, RunState.ABORTED, reason, promote=promote, origin=origin
+        )
         return True
 
     def on_robot_overflow(self, session_id: str, run_id: str | None = None) -> None:
@@ -2415,6 +2447,7 @@ class RunEngine:
         reason: str,
         *,
         promote: bool = True,
+        origin: str = why.ORIGIN_ENGINE,
     ) -> None:
         """The single terminal chokepoint. Idempotent; exactly one frame.
 
@@ -2451,6 +2484,7 @@ class RunEngine:
             self._embed_row(run, assistant_turn_id, run.text)
         self._record_pacing(run)
         self._record_recall(run)
+        self._record_aborted(run, state, reason, origin)
         self._append_run_row(run, state)
         if session.active is run:
             session.active = None
@@ -2808,6 +2842,51 @@ class RunEngine:
             )
         except Exception:
             log.exception("the decode_pacing ledger row was not stored")
+
+    def _record_aborted(
+        self, run: Run, state: RunState, reason: str, origin: str
+    ) -> None:
+        """Task 30 Part B.2: one `run_aborted` ledger row per aborted run.
+
+        Results 29 item 7: 193 runs have ended `ABORTED` since 2026-09-06 and
+        the store holds no cause for any of them. `runs` has no `reason`
+        column -- `_append_run_row` writes the six it has -- and the reason
+        string has, until now, gone only to the terminal `run_state` frame and
+        the Pi. 55 of the 193 left a `turn_marks` row saying `tts_cancel`,
+        which names what happened to the *synthesis* and not why the run died;
+        136 left nothing at all.
+
+        So: `why` (the cause, classified from the reason and the origin),
+        `reason` (the raw string, kept so the classification can be audited
+        rather than believed), the run id, and `streamed` -- 107 of the 193
+        had already begun streaming when they died.
+
+        Not on any other terminal: `FINAL`, `SILENT` and `ERROR` all leave
+        their own evidence on the `runs` row (`error` included), and a row per
+        run for a fact that is already a column would be noise.
+        """
+        if state is not RunState.ABORTED:
+            return
+        row = why.build_aborted_row(
+            run_id=run.run_id,
+            session_id=run.session_id,
+            reason=reason,
+            origin=origin,
+            # `ttft_ms` is set exactly once, with the STREAMING transition
+            # (`engine.py`, `_emit_delta`), and `_finalize` never clears it,
+            # so it is still the honest answer here. `seq` and the released
+            # text are the evidence behind the boolean.
+            streamed=run.ttft_ms is not None,
+            deltas=run.seq,
+            chars=len(run.text or ""),
+            ttft_ms=run.ttft_ms,
+            total_ms=run.total_ms,
+            trigger=run.turn.trigger,
+            via=run.turn.via,
+            client_msg_id=run.turn.client_msg_id,
+            gate=run.gate,
+        )
+        why.write_row(self.store, row, writer=self.writer)
 
     def _append_run_row(self, run: Run, state: RunState) -> None:
         """One `runs` row per state transition (`schema.sql`, `runs`).

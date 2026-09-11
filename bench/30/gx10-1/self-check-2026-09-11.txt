@@ -1,0 +1,19 @@
+UTC 2026-09-11T17:10:32Z  command: python3 bench/30/gx10-1/null_run_report.py --self-check
+
+store        /home/ryan/.local/share/hexapod/hexapod.db
+query_only   0   (pragma; mode=ro is the flag that binds)
+journal_mode wal
+table        ledger   present
+table        turns    present
+table        runs     present
+
+rows this report reads, by event (whole store, not a window):
+  ledger json.event = turn_null_run        0
+  ledger json.event = run_aborted          0
+  ledger json.event = turn_marks        2773
+  runs state = ABORTED                 464
+  turns role = user, with a run       1844
+
+write probe  refused, as it must: attempt to write a readonly database
+
+self-check ok. No report was produced and nothing was written.

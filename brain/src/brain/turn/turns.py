@@ -54,6 +54,23 @@ class Turn:
     #: Set by the engine when the turn lands in the depth-1 queue slot; the
     #: 30 s age cap is measured from here (`engine.py:741`, `1521`).
     enqueued_at: float = 0.0
+    #: Task 30 Part B. **The submitter will write this turn's `turn_null_run`
+    #: row itself, so `GateStack` must not.** Set only by a driving
+    #: `VoiceSession`, which is the one submitter that also owns the turn's
+    #: end and therefore the `turn_marks` row id the record has to join on
+    #: (`brain/turn/why.py`, "THE JOIN"). Every other submitter -- the Pi over
+    #: `/robot`, which is the deployed path, `body/server.py`'s dispatcher,
+    #: the mind's deliveries -- leaves it False and the gate writes the row.
+    #: Never both, and the False default is the pre-task behaviour exactly.
+    records_null_run: bool = False
+    #: Task 30 Part B, the other direction: set by `GateStack.decide` on a
+    #: DROP, a `why.GateOutcome` with the deciding gate's own name, its own
+    #: reason string, and `n_present` with its freshness as that gate read
+    #: them. `None` on every admitted turn and on every turn no gate stack
+    #: saw, so a submitter reads it as "was this dropped, and by what".
+    #: Set by the engine like `enqueued_at`; typed `Any` because `gates.py`
+    #: imports this module and not the other way round.
+    gate_outcome: Any = None
 
     @property
     def priority(self) -> int:
