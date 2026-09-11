@@ -518,12 +518,50 @@ config assertion.
 4. First audio sat between **562 and 595 ms across all five arms**, regardless of
    floor, opener length or reply length.
 
-**The conclusion the campaign actually supports:** a fixed character floor is
-sized against a quantity that varies 2.8× (77–217 ms/char), to cover a
-continuation cost that varies 3.1× on an identical prompt and whose observed
-maximum grows with sampling. The defensible fix is temporal — hold until buffered
-audio exceeds measured decode plus the ~560 ms synthesis floor — and both terms
-are already observable at runtime.
+#### The synthesis floor, measured properly — and it starts at two characters
+
+Cross-checking gx10-1's per-clause `synthesis_ms` against this box's TTS POST
+completions for the three controlled `elicit-floor0` runs.
+
+**First, the precondition**: completion counts match **8/8, 8/8, 6/6** per run —
+its clause counts against my POST counts, two boxes, no coordination. A log that
+silently dropped syntheses would have produced a perfectly plausible floor from a
+biased sample, so this had to be checked before quoting any number from it. It
+had not been.
+
+| | |
+|---|---|
+| clauses of 2+ chars, n=19, **5 to 176 chars (35× range)** | **560.9 – 595.1 ms**, mean **575.4**, spread 34.2 |
+| 1-character clauses only | 237.2 / 242.6 / 233.8 ms |
+
+**The floor starts at two characters, not twenty.** A 5-char clause takes
+562–595 ms; a 10-char clause 565.2 ms. Both sit squarely in the band. Earlier
+entries here said "~560 ms for anything of substance" with an implied threshold
+near 20 characters — that was wrong, and it is superseded by this.
+
+**Which gives the mechanism in one line.** A clause costs ~575 ms to synthesise
+**almost regardless of length**, while the audio it buys **scales with length**:
+
+| opener | cost | buys |
+|---|---|---|
+| 5 chars | 575 ms | 960 ms |
+| 63 chars | 575 ms | ~4,850 ms |
+
+**A short opener is not cheap and quick — it is the worst trade available**, full
+price for a fraction of the runway. That kills any version of the fix reasoning
+"short clauses are fast so the cost is small". They are the same price for less.
+
+**And it makes the temporal floor cheaper than proposed.** The two terms are
+asymmetric: synthesis is a **constant** that can be hard-coded from these 19
+samples, and the continuation wait is the **only** variable — 495–1,594 ms and
+still lengthening — which the brain already records both ends of. So the rule is
+*hold the opening until buffered audio exceeds the measured continuation wait
+plus 575 ms*: one term measured, one baked, rather than both instrumented.
+
+**The conclusion the campaign supports:** a fixed character floor is sized
+against a quantity that varies 2.8× (77–217 ms/char), to cover a continuation
+cost that varies 3.1× on an identical prompt and whose observed maximum grows
+with every arm sampled.
 ## gx10-1 (the language box)
 
 ### Part G — the 1,338 ms gap in Ryan's turn 2, and what it turned out to be
