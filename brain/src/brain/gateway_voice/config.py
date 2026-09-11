@@ -78,6 +78,18 @@ class VoiceConfig:
     #: Task 22. The STT engine's key. Empty means send nothing, so the local
     #: arm and any keyless engine keep working exactly as before.
     stt_key: str = ""
+    #: Task 30 Part A: seconds of audio one STT socket may carry before the
+    #: gateway replaces it. The STT service caps a realtime WebSocket at 512
+    #: MiB of CUMULATIVE audio (4 h 26 m 40 s at 32,000 B/s under the stricter
+    #: reading) and only a new socket resets that clock; the arithmetic is in
+    #: `stt.SttSessionClock`.
+    #:
+    #: **0.0 is off, and off is today's behaviour to the byte**: one socket
+    #: per gateway session, opened by the first binary frame, never replaced.
+    #: The knob ships off because task 30's rule is that an unset knob changes
+    #: nothing; 1800 s (57.6 MB, 11% of the cap) is the value to set on this
+    #: box, and a set value is what the live check exercises.
+    stt_max_session_s: float = 0.0
 
     # -- VAD ---------------------------------------------------------------
     vad_model: str = vad.DEFAULT_MODEL_PATH
@@ -128,6 +140,7 @@ class VoiceConfig:
             stt_punctuation=_flag(get("BRAIN_VOICE_STT_PUNCTUATION"), True),
             stt_connect_timeout=float(get("BRAIN_VOICE_STT_CONNECT_TIMEOUT_S", "5.0")),
             stt_key=get("BRAIN_VOICE_STT_KEY", ""),
+            stt_max_session_s=float(get("BRAIN_VOICE_STT_MAX_SESSION_S", "0")),
             vad_model=get("BRAIN_VOICE_VAD_MODEL", vad.DEFAULT_MODEL_PATH),
             vad_threshold=float(get("BRAIN_VOICE_VAD_THRESHOLD", turn_end.VAD_THRESHOLD)),
             vad_strong_threshold=float(

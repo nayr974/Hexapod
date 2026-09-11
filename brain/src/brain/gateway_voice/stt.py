@@ -55,16 +55,30 @@ from typing import Any, Protocol, runtime_checkable
 log = logging.getLogger(__name__)
 
 __all__ = [
+    "BYTES_PER_AUDIO_S",
     "DEFAULT_STT_URL",
+    "STT_UPLOAD_LIMIT_BYTES",
     "NemoSpeechWsEngine",
     "SttEngine",
     "SttEvent",
+    "SttSessionClock",
     "SttStream",
     "StubSttEngine",
     "StubSttStream",
 ]
 
 SAMPLE_RATE = 16000
+
+#: Task 30 Part A. The cap on ONE realtime WebSocket, read on gx10-2 from
+#: `stt-nemo-speech.service`'s code and unit environment (results 30, at
+#: c196677): 512 MiB of **cumulative** audio per socket, the service's
+#: built-in default, with no override set anywhere.
+STT_UPLOAD_LIMIT_BYTES = 512 * 1024 * 1024
+
+#: 16 kHz mono PCM16 -- the Pi's up-path byte for byte (contract 2.1, and the
+#: header above: frames are relayed and never transcoded), so the bytes
+#: counted here are the bytes the service counts. 32,000 B/s.
+BYTES_PER_AUDIO_S = SAMPLE_RATE * 2
 
 #: `bench/09/partB/STT-GATEWAY-HANDOFF.md`: the unit's socket. The path is the
 #: same string as the gateway's own, on a different port and a different
@@ -119,6 +133,119 @@ class SttEngine(Protocol):
 
 class SttError(RuntimeError):
     """The engine socket refused, died, or answered with an `error` event."""
+
+
+class SttSessionClock:
+    """One STT socket's cumulative-audio clock, and when it must be replaced.
+
+    **The arithmetic, and it is the whole of task 30 Part A.** The cap is 512
+    MiB of cumulative audio per realtime WebSocket. The up-path is 16 kHz mono
+    PCM16, which is 32,000 B/s exactly, so the cap is reached after:
+
+        512 MiB = 536,870,912 B / 32,000 B/s = 16,777.2 s = 4 h 39 m 37 s
+        512 MB  = 512,000,000 B / 32,000 B/s = 16,000.0 s = 4 h 26 m 40 s
+
+    **The stricter reading, 4 h 26 m 40 s, is the one this module uses.** The
+    two differ only in whether the service's constant is binary or decimal,
+    and only the smaller number is safe under both readings: being early by
+    13 minutes costs one extra socket open, being late costs the user's first
+    word. Task 28's morning is what late looks like -- a session opened at
+    06:35Z carried 30,734 s of audio (937.9 MiB, 1.83x the cap) when Ryan
+    spoke at 15:16Z, and the commit came back "realtime audio exceeds the
+    configured upload limit" with the utterance dropped.
+
+    **The clock is audio, and audio is not turns.** Results 30 measured 955.3
+    MiB over 31,303 s: 32,000 B/s to four decimals, i.e. the stream is
+    continuous *through silence* -- the Pi sends 20 ms of zeros as a keepalive
+    when it has nothing else (contract 2.1) -- so the cap fills at wall-clock
+    rate whether or not anybody speaks. That is why a reset keyed on turn end
+    cannot fix this fault: the fault is defined by the *absence* of turns
+    (last turn end 06:44:33Z, next 15:16:47Z, none between), so a turn-keyed
+    reset fires last at 06:44:33Z, the clock crosses the cap around 11:24Z
+    unattended, and the first word of the morning fails exactly as it did.
+    A turn-keyed reset helps only when it is not needed.
+
+    **Nothing but a new socket resets it.** `input_audio_buffer.clear` and
+    `response.cancel` discard the *buffered* audio, which is not the quantity
+    the cap measures; they would look like a fix and do nothing (results 30,
+    the named trap). Closing the socket and opening another is the only
+    reset, and it is what the vendor's own playground client does.
+
+    **Why the threshold sits well under the cap.** The value this box is
+    meant to run, `BRAIN_VOICE_STT_MAX_SESSION_S=1800`, is 1800 s = 57,600,000
+    B: 11.25% of the 512 MB reading, 10.7% of the 512 MiB one. The margin
+    absorbs any difference between what the gateway counts and what the
+    service counts -- framing overhead, a service counting samples rather
+    than bytes, a resample on the way in -- by a factor of about nine, and it
+    costs 48 socket opens a day on a path that already opens one per socket.
+
+    **`max_audio_s <= 0` disables the mechanism entirely**: `due()` is never
+    True, nothing is ever reopened, and the gateway pushes exactly the bytes
+    it pushed before, on exactly the sockets it opened before. That is the
+    default, because task 30's rule is that an unset knob is today's
+    behaviour.
+
+    Nothing here does I/O or knows what a socket is: it counts bytes and
+    answers one question, so the policy is testable without an engine.
+    """
+
+    def __init__(self, max_audio_s: float = 0.0, *, retry_after_s: float = 30.0) -> None:
+        #: Seconds of audio a single STT socket may carry. <= 0 is off.
+        self.max_audio_s = float(max_audio_s or 0.0)
+        #: After a failed reopen, this much further audio before trying again,
+        #: measured on the same clock rather than a wall clock: the Pi's
+        #: stream is the only thing that advances it, so a session that has
+        #: gone quiet does not spin on a dead engine and a test needs no
+        #: timers to reach the retry.
+        self.retry_after_s = float(retry_after_s)
+        self._bytes = 0
+        self._retry_at_s = 0.0
+
+    @property
+    def enabled(self) -> bool:
+        return self.max_audio_s > 0.0
+
+    @property
+    def audio_bytes(self) -> int:
+        """Bytes pushed to the CURRENT socket: the quantity the cap measures."""
+        return self._bytes
+
+    @property
+    def audio_s(self) -> float:
+        return self._bytes / float(BYTES_PER_AUDIO_S)
+
+    @property
+    def fraction_of_cap(self) -> float:
+        """Where the current socket stands against the 512 MiB cap, 0 to 1."""
+        return self._bytes / float(STT_UPLOAD_LIMIT_BYTES)
+
+    def note(self, n_bytes: int) -> None:
+        """Count one up-path frame that reached the engine socket."""
+        if n_bytes > 0:
+            self._bytes += int(n_bytes)
+
+    def due(self) -> bool:
+        """Has this socket carried enough audio to be replaced?"""
+        if not self.enabled:
+            return False
+        return self.audio_s >= self.max_audio_s and self.audio_s >= self._retry_at_s
+
+    def note_failure(self) -> None:
+        """A reopen was attempted and the engine refused: back off on audio."""
+        self._retry_at_s = self.audio_s + self.retry_after_s
+
+    def reset(self) -> float:
+        """Start the clock for a fresh socket; return the clock it replaced.
+
+        The return value is the log line's whole point: "reopened" asserts a
+        condition, a number demonstrates one -- 30,000 s says it fired late,
+        1,800 s says the cadence is right, and no line at all says it never
+        fired.
+        """
+        was = self.audio_s
+        self._bytes = 0
+        self._retry_at_s = 0.0
+        return was
 
 
 class NemoSpeechWsStream:
@@ -289,6 +416,7 @@ class NemoSpeechWsEngine:
         import websockets
 
         url, headers = self.authorized()
+        started = asyncio.get_running_loop().time()
         try:
             ws = await asyncio.wait_for(
                 websockets.connect(self.url if not headers else url, max_size=None,
@@ -301,7 +429,17 @@ class NemoSpeechWsEngine:
         stream.start()
         await ws.send(json.dumps(self.session_update()))
         self._sessions += 1
-        log.info("voice: STT session %d open on %s", self._sessions, self.url)
+        # Task 30 Part A: the open's own cost, appended to the line that was
+        # already here. It is the number that decides between one socket per
+        # utterance (which pays it on the first word) and a socket replaced
+        # on a clock (which pays it in the silence), so it is measured on
+        # every open rather than argued about.
+        log.info(
+            "voice: STT session %d open on %s in %.1f ms",
+            self._sessions,
+            self.url,
+            (asyncio.get_running_loop().time() - started) * 1000.0,
+        )
         return stream
 
     async def aclose(self) -> None:

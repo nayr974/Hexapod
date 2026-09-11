@@ -14,7 +14,8 @@ Layout, and where each half of the specification lands:
 * `protocol.py`  every JSON frame the contract lists, built in one place, and
                  the schema check used at the socket boundary in debug mode
 * `stt.py`       the task 09 Part B STT unit over its WebSocket, one session
-                 per socket, plus the stub the tests use
+                 per socket, plus the stub the tests use, plus task 30 Part
+                 A's cumulative-audio clock and the arithmetic behind it
 * `vad.py`       Silero v5 on CPU onnxruntime: the up-path vote
 * `turn_end.py`  the six turn-end paths, their constants, the commit watchdog,
                  the learned-EOU stub and the (off) hallucination-filter
@@ -58,7 +59,15 @@ from .protocol import (
 )
 from .server import make_vad_factory, mount_voice
 from .session import VoiceSession
-from .stt import NemoSpeechWsEngine, SttEngine, SttEvent, SttStream, StubSttEngine
+from .stt import (
+    STT_UPLOAD_LIMIT_BYTES,
+    NemoSpeechWsEngine,
+    SttEngine,
+    SttEvent,
+    SttSessionClock,
+    SttStream,
+    StubSttEngine,
+)
 from .tts import (
     FIRST_CUT_MIN_WORDS,
     ClauseCutter,
@@ -90,6 +99,7 @@ __all__ = [
     "LEDGER_SOURCE",
     "MARK_NAMES",
     "STT_SAMPLE_RATE",
+    "STT_UPLOAD_LIMIT_BYTES",
     "TTS_SAMPLE_RATE",
     "TURN_MARKS_EVENT",
     "TURN_MAX_PARTIAL_STALL_S",
@@ -110,6 +120,7 @@ __all__ = [
     "SileroVad",
     "SttEngine",
     "SttEvent",
+    "SttSessionClock",
     "SttStream",
     "StubSttEngine",
     "StubTtsEngine",

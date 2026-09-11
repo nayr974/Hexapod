@@ -272,6 +272,31 @@ class TurnEndpointer:
 
     # ------------------------------------------------------------ inputs
 
+    @property
+    def turn_in_progress(self) -> bool:
+        """Is an utterance open on this endpointer right now?
+
+        Task 30 Part A asks it, and asks it of the endpointer rather than of
+        the VAD because the VAD can be `None` (a missing model degrades it
+        off, `vad.py`'s header) and the answer still has to be right. The
+        three signs a turn is open, in the order they can appear:
+
+        * `_speech_start_at` -- the VAD called speech onset and has not
+          called its end;
+        * `latest_text` -- a `partial` has arrived for this turn, which is
+          the only sign a build with no VAD gets;
+        * `committing` -- rules 1's latch: a `commit` is in flight and its
+          one `final` has not come back.
+
+        `_reset_turn` clears all three after every emit, so between
+        utterances this is False, which is exactly the window task 30 wants:
+        the STT socket may be replaced there and nothing is lost, because
+        nothing is buffered on it and no `final` is owed.
+        """
+        return bool(
+            self.committing or self.latest_text or self._speech_start_at is not None
+        )
+
     def feed_audio(self, pcm16: bytes) -> list[VadEvent]:
         """One up-path frame: advance the audio clock, run the VAD vote."""
         if self.closed or not pcm16:

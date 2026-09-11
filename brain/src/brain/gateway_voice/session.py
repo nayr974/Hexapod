@@ -64,7 +64,13 @@ from . import protocol
 from .config import VoiceConfig
 from .driven import RunObserver
 from .marks import build_turn_marks_row
-from .stt import SttEngine, SttEvent, SttStream
+from .stt import (
+    STT_UPLOAD_LIMIT_BYTES,
+    SttEngine,
+    SttEvent,
+    SttSessionClock,
+    SttStream,
+)
 from .tts import (
     ClauseCutter,
     TtsEngine,
@@ -160,6 +166,14 @@ class VoiceSession:
         self.speak = True if speak is None else bool(speak)
 
         self.stt: SttStream | None = None
+        #: Task 30 Part A: this socket's STT session, on the clock the STT
+        #: service actually caps -- cumulative audio, not turns and not wall
+        #: time. `config.stt_max_session_s` 0.0 (the default, and the unset
+        #: env) makes it inert: nothing is counted against a threshold,
+        #: `due()` is never True, and one STT socket serves the session for
+        #: its whole life exactly as it does today. `stt.SttSessionClock` has
+        #: the arithmetic and why the reopen is the only reset that works.
+        self._stt_clock = SttSessionClock(config.stt_max_session_s)
         self.endpointer = TurnEndpointer(
             send_commit=self._request_commit,
             emit_final=self._on_final,
@@ -564,7 +578,72 @@ class VoiceSession:
         # next up-path frame. The reader awaits this, so ordering is the
         # engine socket's own.
         self.stt.on_event = self._on_stt_event
+        self._stt_clock.reset()
         return True
+
+    async def _rotate_stt(self) -> None:
+        """Task 30 Part A: replace this socket's STT session, during the quiet.
+
+        **Closing and reopening is the only reset.** The cap counts the
+        cumulative audio one realtime WebSocket has carried;
+        `input_audio_buffer.clear` and `response.cancel` discard only the
+        *buffered* audio, which is a different quantity, so sending either
+        here would look like a fix and do nothing (results 30, the named
+        trap). `stt.SttSessionClock` carries the arithmetic.
+
+        **The new socket is opened before the old one is dropped**, and the
+        caller is `server.py`'s single `while True: await websocket.receive()`
+        loop, so the frames that arrive during the open wait in the transport
+        and are pushed to the fresh session rather than lost. The old stream
+        is closed afterwards, off the up-path, because `aclose` cancels a
+        reader task and closes a socket and the microphone must not wait
+        for that.
+
+        **A failed reopen keeps the old socket.** The cap is minutes away,
+        not seconds, so an engine that is briefly unreachable is far better
+        served by the session that is already working than by
+        `_ensure_stt`'s sticky `engine_unavailable` + close 4502; the clock
+        backs off by `retry_after_s` of audio and tries again.
+        """
+        old = self.stt
+        started = time.monotonic()
+        try:
+            stream = await self.stt_engine.open()
+        except Exception as exc:  # noqa: BLE001 - the old socket still works
+            self._stt_clock.note_failure()
+            log.warning(
+                "voice: STT session reopen failed at %.1f s of audio, "
+                "keeping the current session: %s",
+                self._stt_clock.audio_s,
+                exc,
+            )
+            return
+        open_ms = (time.monotonic() - started) * 1000.0
+        stream.on_event = self._on_stt_event
+        self.stt = stream
+        was_bytes = self._stt_clock.audio_bytes
+        fraction = self._stt_clock.fraction_of_cap
+        was_s = self._stt_clock.reset()
+        # The number, not the event. A line that says "reopened" asserts a
+        # condition; this one demonstrates one -- 30,000 s says it fired far
+        # too late, 1,800 s says the cadence is the configured one, and no
+        # line at all says it never fired, which is the distinction task 28
+        # turned on. `open_ms` is the socket-open cost on this box, so the
+        # live check can read what one-socket-per-utterance would have cost
+        # the first word without running a benchmark to find out.
+        log.info(
+            "voice: STT session reopened: audio clock reset from %.1f s "
+            "(%d B, %.1f%% of the %d MiB cap), threshold %.1f s, open %.1f ms",
+            was_s,
+            was_bytes,
+            fraction * 100.0,
+            STT_UPLOAD_LIMIT_BYTES // (1024 * 1024),
+            self._stt_clock.max_audio_s,
+            open_ms,
+        )
+        if old is not None:
+            old.on_event = None
+            self._spawn(old.aclose(), "voice:stt-rotate-close")
 
     async def on_binary(self, data: bytes) -> None:
         """Contract 2.1: PCM16LE 16 kHz mono; odd trailing byte dropped, empty
@@ -591,6 +670,13 @@ class VoiceSession:
                     protocol.ERROR_STREAM_BEGIN_FAILED, f"STT stream failed: {exc}"
                 )
                 return
+            # Task 30 Part A: the bytes that reached the engine socket, which
+            # is the quantity its 512 MiB cap measures. Counted on EVERY
+            # frame, silence included, because the Pi's keepalive zeros fill
+            # the cap at 32,000 B/s whether or not anyone is speaking -- that
+            # is the fault, and a counter that only advanced on speech would
+            # miss it exactly the way a turn-keyed reset does.
+            self._stt_clock.note(len(data))
         events = self.endpointer.feed_audio(data)
         for event in events:
             if event.kind == "speech_end":
@@ -604,6 +690,14 @@ class VoiceSession:
                 )
             elif event.kind == "speech_start" and self.config.barge_in and self._speaking:
                 await self._barge_in()
+        # Task 30 Part A, last in the frame and after the VAD has had it: the
+        # session is replaced when the clock says so AND no turn is open, so
+        # the swap lands in the silence between utterances -- where the fault
+        # lives, and where nothing is buffered on the old socket to lose. A
+        # rotation mid-utterance would drop the audio the old socket holds
+        # and the `final` the commit is waiting for.
+        if self._stt_clock.due() and not self.endpointer.turn_in_progress:
+            await self._rotate_stt()
 
     async def _on_stt_event(self, event: SttEvent) -> None:
         if event.kind == "partial":
