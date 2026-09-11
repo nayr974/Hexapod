@@ -8,6 +8,21 @@ in short form.
 
 ## Task 28, aligned (2026-09-11 04:32Z): TTFT 0.42 s, first audio 1.60 s on one box
 
+**15:18Z: the robot was deaf for 8 h 12 m.** The console mute applied
+at 07:04:48Z for the trace was never lifted, because both the worker
+session and this one went idle waiting on a verification sentence, and
+my messages at what I wrote as 07:16Z were composed without reading a
+clock and sent at 15:15Z. Zero turns of any kind on reachy in those
+eight hours against 40 voice rows in the two before; Ryan found it at
+15:15Z ("the robot is not responding to me"). Unmute ordered at 15:18Z
+on his word, verified by his next spoken turn. Lessons, both mine: a
+change to the robot made for a measurement is scoped to the minutes
+the measurement runs, applied immediately before and lifted
+immediately after, never left across an idle wait; and every step line
+and every message that names a time reads the clock in the same
+command (the worker's rule from 06:54Z applies to the planning session
+too). E.2 and the MTP=2 relaunch now run only in a window Ryan names.
+
 **07:03Z, a correction that outranks the rest of this section.** There
 was no ambient speech tonight. Every "ambient turn" gx10-1 reported
 from 05:00Z on was Ryan in the room: `voice` user rows with text, many
