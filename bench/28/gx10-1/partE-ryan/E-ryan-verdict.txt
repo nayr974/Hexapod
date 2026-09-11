@@ -60,3 +60,48 @@ window 2026-09-11T04:35:20Z .. 04:41:44Z, 9 turns, all FINAL, none aborted
   form once per counter instance, and a re-seal builds a new counter. Nine 400s
   across his window, ~13 ms each, harmless but visible in the log. Caching the
   probe result per engine rather than per counter would remove them.
+
+-- PART E TOOL FINDING: the tool path on this image WORKS, measured --
+  Ryan: "it successfully called a web tool."
+  This was turn r5b1ba07141a7 at 04:45:04Z, three turns AFTER my first analysis
+  window closed at 04:43:00 — he kept going and I had cut the window too early.
+
+  THE PARSER: this image runs --tool-call-parser qwen3_coder, which is THE SAME
+  parser the 27B used (task 15 onward). The brief asked for the comparison and
+  the answer is that there is no difference to carry: same parser, and the
+  brain's 7 tool specs went out unchanged. Also --reasoning-parser qwen3 and
+  --enable-auto-tool-choice, both from serve.sh's own docker run.
+
+  THE tool_calls ROW, verbatim from the store:
+    id        101
+    ts        2026-09-11T04:45:09.617Z
+    writer    brain.turn
+    run_id    r5b1ba07141a7
+    name      web_search
+    arguments {"query": "Ghost in the Shell 1995 anime film philosophical themes"}
+    result    {"ok": true, "count": 5, "text": "- Ghost in the Shell 1995 explanation: themes, style, and impact ..."}
+    ms        2378
+
+  THE ROUND TRIP, from the brain log:
+    04:45:05.377  completion #1 on :18300 — the model emits the tool call
+    04:45:07.580  en.wikipedia.org opensearch  (query as above)
+    04:45:07.852  grokipedia typeahead -> 502   <- a source failed and the tool carried on
+    04:45:08.381  ddgs google engine -> RequestError <- a second source failed
+    04:45:08.574  startpage.com 200
+    04:45:09.614  html.duckduckgo.com 200
+    04:45:09.617  tool_calls row written, ok=true, 5 results, 2,378 ms
+    04:45:09.644  completion #2 on :18300 — the model given the tool result
+    04:45:10.858  first /v1/audio/speech on gx10-2 — THE REPLY AFTER THE TOOL WAS SPOKEN
+    model -> tool -> model round trip: 4,267 ms, of which the search itself was 2,378
+    first audio came 1,214 ms after the second completion
+
+  SO THE OPEN ITEM FROM TASK 26 IS CLOSED. There, the tool path was recorded as
+  UNTESTED because Ryan's turns never exercised it. Here it is a measured yes on
+  a different model: the parser produced a well-formed call, the brain executed
+  it, two of four search sources failed and the tool still returned ok=true with
+  5 results, and the follow-up reply was spoken normally.
+
+  AND A CORRECTION TO MY OWN WINDOW: my first pass analysed 04:34:30-04:43:00 and
+  reported nine turns. He took TWELVE — three more at 04:43:28, 04:44:49 and
+  04:45:04, the last being the tool turn. The nine-turn table and its underrun
+  findings stand for the turns they cover, but 'his turns' means twelve.
