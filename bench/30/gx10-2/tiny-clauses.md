@@ -1,0 +1,82 @@
+# Tiny clauses — the task whose premise did not survive contact with its own data
+
+gx10-2, 2026-09-11T19:44Z. Source: `bench/30/gx10-1/clause_rows_all_history.tsv`
+(2,374 clause rows, 446 `tts_trace` rows, record only — `run_id`,
+`clause_index`, `chars`, `audio_ms`, `ts`). **Read
+`clause_rows_all_history.md` first**: the span begins 2026-09-07T10:18Z, which
+is where instrumentation begins and not where the system begins, and tracing is
+conditional so coverage is uneven across days.
+
+## The premise, and why it is withdrawn
+
+I proposed this task on the figure *"today's ~83 tiny clauses cost roughly 58
+seconds of synthesis buying almost no audio"*. **Both factors were wrong.**
+
+**1. The wrong constant.** 698 ms is the affine **audio** intercept — how much
+audio a zero-length clause would notionally produce. It is not a synthesis cost.
+Synthesis cost is this box's own measured floor: **575.4 ms** for 5–176
+characters and **237.2 / 242.6 / 233.8 ms** for 1-character clauses, both in
+results 28, both measured here. I took a coefficient out of someone else's fit,
+renamed it "fixed engine cost", and multiplied it by a count.
+
+**2. The intercept is not real at the low end.** Measured 1-character audio,
+n=182: **median 160 ms** against the fit's predicted 758 ms.
+
+| chars | n | measured audio min / median / max | affine predicts |
+|---:|---:|---|---:|
+| 1 | 182 | 0 / **160** / 1,200 | 758 |
+| 2 | 19 | 0 / 1,040 / 1,280 | 818 |
+| 3 | 61 | 160 / 1,120 / 1,520 | 878 |
+| 5 | 99 | 0 / 960 / 1,760 | 999 |
+
+The fit's lowest calibration is thin and its intercept below ~5 characters is
+extrapolation. This is the 2–4 character gap named earlier in the day, now
+filled with data that says the model does not hold there.
+
+## What tiny clauses actually cost
+
+    1-char (n=182): synthesis ~238 ms, audio bought mean   296 ms  ->  +58 ms
+    2-3    (n=80) : synthesis ~575 ms, audio bought mean 1,072 ms  -> +497 ms
+
+**Near break-even, in both directions positive.** There is no wasted minute a
+day and no task here. Withdrawn rather than written up.
+
+## Three things the export turned up that are real
+
+**1. Thirty-two clauses produced zero audio — one of them 117 characters long.**
+A clause the speaker was handed that made no sound. By character count:
+1 char ×13, 2 ×1, 5 ×5, and singles at 7, 9, 11, 13, 14, 15, 25, 27, 38, 43,
+117, plus 22 ×2. 28 of the 32 fall on 09-07. Given the coverage note that may
+reflect tracing volume rather than a bad day, but **a 117-character clause
+producing silence is not a rounding artefact**, and unlike the rest of tonight's
+open questions it needs no clause text to be alarming.
+
+**2. The 160.0 ms value is a quantum, not a measurement.** 136 of 182
+1-character rows sit at **exactly** 160.0 ms, with a second cluster of 31 at
+880–1,200 ms — bimodal, not scattered. Since `audio_ms` is
+`bytes / (2 × sample_rate) × 1000`, that is one exact byte count recurring 136
+times. Either the engine emits a fixed minimum buffer or something truncates;
+worth one look at whether 160 ms is a floor rather than a duration.
+
+**3. Position is structural and dies by index 3.**
+
+| clause index | ≤3 chars / all | share |
+|---:|---|---:|
+| 0 | 87 / 446 | 19.5 % |
+| 1 | **139 / 373** | **37.3 %** |
+| 2 | 28 / 356 | 7.9 % |
+| 3 | 3 / 315 | 1.0 % |
+| 4+ | 0 / 678 | 0.0 % |
+
+Tiny clauses are a property of the **first two clauses of a reply** and
+essentially do not exist beyond index 3. That is the shape of something in the
+opening cut, not of clause behaviour in general.
+
+## On the sample frame
+
+Per-day rates were computed first and are **not** reported. The export's
+provenance note explains why: tracing is conditional, 09-07 traced roughly a
+quarter of its turns against most of them on later days, and a per-day rate
+therefore describes the turns that happened to be traced. Every figure above is
+pooled over the whole export. The objection was in the file before the analysis
+started, which is why it cost nothing.
