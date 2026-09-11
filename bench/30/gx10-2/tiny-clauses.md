@@ -161,7 +161,16 @@ On a residual vector now known to be byte-identical, gx10-1's clause-0 baseline
 | `statistics.quantiles` n=20 inclusive | −551.7 | 30 |
 
 `int(0.05n) − 1` is an off-by-one against every standard convention and is the
-one that produced the published clause-0 floor of 32. Five of six give 30 or 31.
+one that produced the clause-0 floor of 32. Five of six give 30 or 31.
+
+*Corrected 2026-09-11T19:58Z: this first read "the **published** clause-0 floor",
+which claimed more than the evidence. The 32 appeared in gx10-1's report of half
+an hour earlier, not in anything deployed. gx10-1 confirmed the line is at
+`refit_truncation.py:56`, written today, neither inherited nor deliberate — "written
+without thinking about the convention at all", which is worse than either option
+allowed for above. It is now corrected to linear interpolation, and with that
+**truncation moves no floor on either population**: the 32 → 30 in that report
+was the estimator moving, not the filter.*
 
 **Nothing shipped is wrong**: the all-clause floor is **37 under all six
 conventions**, and the clause-0 fit is not what the live floor derives from. But
@@ -183,3 +192,43 @@ reported number is written down.**
 
 `refit_check.py` therefore prints all six and flags any population where they
 disagree, rather than picking one.
+
+
+## The shipped constant is not merely unspecified — it is unreproducible
+
+gx10-1 flagged a worse case than the report's: `DEFAULT_FIRST_CLAUSE_AUDIO_MS_P5_RESIDUAL
+= −913.9`, in deployed configuration, carrying no convention at all. Tested
+against **36 frame × convention pairs** — six frames crossed with the six
+percentile rules above:
+
+| frame | n | p5 range across all six rules |
+|---|---:|---|
+| today, audio>0 | 896 | −921.4 … −915.3 |
+| today, all | 898 | −926.8 … −920.8 |
+| today, complete & audio>0 | 882 | −926.7 … −916.6 |
+| all history, audio>0 | 2,342 | −882.9 … −880.8 |
+| all history, all | 2,374 | −942.8 … −933.6 |
+| all history, complete & audio>0 | 2,325 | −869.5 … −867.5 |
+
+**−913.9 falls in no frame's range under any rule. It is reproduced by none of
+the 36.** So it is not a convention question: the number cannot be regenerated
+from the data the ledger holds. That is gx10-1's irreproducible `n = 833 / 158`
+reaching shipped configuration rather than a report.
+
+**And the reassurance belongs in the same paragraph as the alarm.** At the
+published `a = 697.8, b = 60.146` the floor is **37** at −913.9, at −915.3, and
+at −921.4 — the widest convention on today's frame. **The shipped floor is robust
+across the entire plausible range of that constant.** The problem is provenance,
+not value.
+
+## What a fit's artefact has to carry
+
+Tonight produced three separate ways for two correct computations to disagree:
+an unstated **frame** (two `tts_cancel` rows that `complete = 1` does not
+remove), an unstated **percentile rule** (worth two characters), and a constant
+with **no derivable origin at all**. The path from data to reported number is:
+
+    source -> day boundary -> snapshot time -> every filter -> estimator -> percentile rule
+
+Each of the three failures was a different link left unwritten, and in each case
+the data and the estimator agreed while the answer did not.
