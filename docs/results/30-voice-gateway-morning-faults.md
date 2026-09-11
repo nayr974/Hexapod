@@ -74,9 +74,11 @@ find out. gx10-1 answered it from its own ledger without needing either:
 
 | moment | cumulative audio | what happened |
 |---|---|---|
-| 06:44:33Z, last commit before the gap | 28.6 MiB, 0.06x the cap | fine |
+| 06:44:33Z, last commit before the gap | 17.4 MiB, 0.03x the cap | fine |
 | 11:14:41Z, 16,777 s of stream | 512 MiB, exactly the cap | **nothing** |
 | 15:16:47Z, Ryan's first utterance | 955.3 MiB, 1.87x the cap | failed immediately |
+
+*(Corrected 2026-09-11T16:37Z: this row first read 28.6 MiB. That figure was gx10-1's and it was wrong — a stray term in the expression added 369 s to the 569 s between the 06:35:04Z session open and the 06:44:33Z commit. 569 s x 32,000 B/s = 17.4 MiB. gx10-2 caught it by noticing the failure row fits 32,000 B/s exactly and this one did not. Nothing else in the table or the conclusion changes; a larger figure here would only have strengthened it.)*
 
 Zero turns of any session and zero voice-path turn-end lines between 06:44:34Z
 and 15:16:00Z. The cap was crossed at 11:14:41Z and the service said nothing,
