@@ -1,0 +1,53 @@
+$ uv run python bench/28/gx10-1/partE2/speak_trace28.py --self-check
+# bench/28/gx10-1/partE2/speak_trace28.py --self-check  2026-09-11T06:57:02.089Z
+# a synthetic run whose numbers are known, through the same summariser
+# and the same per-chunk CSV join the real runs use. Nothing is dialled.
+# plus E.2's two additions: the overlap classifier over a log and a ledger
+# written here, and --busy-count over a stub that connects to nothing.
+
+  ok    first chunk (engine - request)       got          500.0  want 500.0
+  ok    first chunk (session - request)      got          500.0  want 500.0
+  ok    audio seconds                        got            9.0  want 9.0
+  ok    production wall s                    got           10.3  want 10.3
+  ok    RTF, audio s per wall s              got         0.8738  want 0.8738
+  ok    RTF, wall s per audio s              got         1.1444  want 1.1444
+  ok    chunks                               got             90  want 90
+  ok    send lag p50 ms                      got            2.0  want 2.0
+  ok    send lag max ms                      got            2.0  want 2.0
+  ok    LAN hop ms (first byte - 556.2)      got          -56.2  want -56.2
+  ok    Pi behind ms                         got           1946  want 1946
+  ok    Pi behind %% of wall                 got           13.9  want 13.9
+  ok    Pi slow %% of chunks                 got            3.0  want 3.0
+  ok    brain - Pi s                         got           -3.7  want -3.7
+  ok    csv rows                             got             90  want 90
+  ok    csv send_lag_ms                      got            2.0  want 2.0
+  ok    csv cum_audio_s (last)               got            9.0  want 9.0
+  ok    csv brain_to_driver_ms               got            3.0  want 3.0
+  ok    overlap: log read                    got             ''  want ''
+  ok    overlap: lines in window             got              5  want 5
+  ok    overlap: the ids, never a count      got ['rother0000001']  want ['rother0000001']
+  ok    overlap: the id carries its ts       got '2025-09-04T15:33:30.000Z'  want '2025-09-04T15:33:30.000Z'
+  ok    overlap: overlapped run not clean    got          False  want False
+  ok    overlap: this run is not an overlap  got     'this run'  want 'this run'
+  ok    overlap: a known probe is not one    got "this run's busy probe: a text turn, never spoken"  want "this run's busy probe: a text turn, never spoken"
+  ok    overlap: an unspoken turn is not one got 'no gateway speech row: a text turn, not spoken'  want 'no gateway speech row: a text turn, not spoken'
+  ok    overlap: another session is not one  got 'spoken on someone-else, not reachy'  want 'spoken on someone-else, not reachy'
+  ok    overlap: outside the window is out   got          False  want False
+  ok    overlap: a quiet window is clean     got           True  want True
+  ok    overlap: a quiet window lists none   got             []  want []
+  ok    overlap: an unreadable log is not clean got          False  want False
+  ok    busy: --no-busy starts none          got             []  want []
+  ok    busy: --busy-count 0 == --no-busy    got           True  want True
+  ok    busy: N=1 session name               got ['busy-probe-1']  want ['busy-probe-1']
+  ok    busy: N=1 records kept               got ['busy-probe-1']  want ['busy-probe-1']
+  ok    busy: N=1 aborted                    got         [True]  want [True]
+  ok    busy: N=2 session names              got ['busy-probe-1', 'busy-probe-2']  want ['busy-probe-1', 'busy-probe-2']
+  ok    busy: N=2 records kept               got ['busy-probe-1', 'busy-probe-2']  want ['busy-probe-1', 'busy-probe-2']
+  ok    busy: N=2 all aborted                got   [True, True]  want [True, True]
+  ok    busy: N=2 all closed                 got   [True, True]  want [True, True]
+  ok    busy: N=2 sessions recorded          got ['busy-probe-1', 'busy-probe-2']  want ['busy-probe-1', 'busy-probe-2']
+
+  wrote /home/ryan/Repos/Hexapod/bench/28/gx10-1/partE2/runs/self-check/1/run.json and /home/ryan/Repos/Hexapod/bench/28/gx10-1/partE2/runs/self-check/1/chunks.csv
+  every path written above is under /home/ryan/Repos/Hexapod/bench/28/gx10-1/partE2/runs
+
+# 41 of 41 checks passed

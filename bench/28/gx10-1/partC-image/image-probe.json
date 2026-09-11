@@ -1,0 +1,60 @@
+{
+  "ok": true,
+  "status": 200,
+  "wall_s": 1.6543042579869507,
+  "body": {
+    "id": "chatcmpl-b003aab2831ba769",
+    "object": "chat.completion",
+    "created": 1789108950,
+    "model": "qwen3.8-flash-next",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "The image features red on the left, blue on the right, and a green square in the center.",
+          "refusal": null,
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "reasoning": null
+        },
+        "logprobs": null,
+        "finish_reason": "stop",
+        "stop_reason": null,
+        "token_ids": null,
+        "routed_experts": null
+      }
+    ],
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.1.dev20073+g8e685d198-81fad4b8",
+    "usage": {
+      "prompt_tokens": 96,
+      "total_tokens": 118,
+      "completion_tokens": 22,
+      "prompt_tokens_details": null,
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      }
+    },
+    "prompt_logprobs": null,
+    "prompt_token_ids": null,
+    "prompt_text": null,
+    "kv_transfer_params": null,
+    "ec_transfer_params": null,
+    "metrics": null
+  },
+  "question": "What colours are in this image, and where is each one? Answer in one sentence.",
+  "png_bytes": 149,
+  "expected": "red left half, blue right half, green square in the centre",
+  "answer": "The image features red on the left, blue on the right, and a green square in the center.",
+  "usage": {
+    "prompt_tokens": 96,
+    "total_tokens": 118,
+    "completion_tokens": 22,
+    "prompt_tokens_details": null,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  }
+}

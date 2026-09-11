@@ -1,0 +1,60 @@
+$ uv run python bench/28/gx10-1/partE2/speak_trace28.py --cell remote-idle --busy-count 0 --runs 3 --dry-run
+# bench/28/gx10-1/partE2/speak_trace28.py  cell remote-idle  2026-09-11T06:57:02.318Z
+  text:      /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt  278 chars, 54 words, ~21.4 s at 13.0 chars/s
+  clauses:   4 (clause)
+    0:  82 chars  The room is quiet this morning, and the light through the window is even and grey.
+    1:  74 chars  A fan turns somewhere down the hall, steady enough that nobody notices it.
+    2:  86 chars  On the table there is a cup of tea, a notebook, and a pen that has rolled to the wall.
+    3:  33 chars  Nothing here needs attention yet.
+  arm:       remote  tts=http://192.168.200.2:8013
+  trace knob:BRAIN_TTS_TRACE=1
+  via:       tts  (the fixed text down the play-only tts path)
+  busy:      False  count 0  (no probes: the engine is idle)
+             the probes are /robot TEXT turns and are never spoken
+  overlap:   /home/ryan/.local/state/hexapod/log/brain.log (read-only), spoken session reachy
+  pi:        journal read over ssh pollen@10.0.0.43
+  out:       /home/ryan/Repos/Hexapod/bench/28/gx10-1/partE2/runs/remote-idle-probes0
+  text in:   /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt (read only; nothing is written under bench/19/)
+  auth:      voice Bearer header (token found)   /robot Bearer header (token found)   (no token value is ever printed or written)
+  --dry-run: nothing was connected, submitted, read or written
+
+$ uv run python bench/28/gx10-1/partE2/speak_trace28.py --cell remote-busy --busy-count 1 --runs 3 --dry-run
+# bench/28/gx10-1/partE2/speak_trace28.py  cell remote-busy  2026-09-11T06:57:02.589Z
+  text:      /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt  278 chars, 54 words, ~21.4 s at 13.0 chars/s
+  clauses:   4 (clause)
+    0:  82 chars  The room is quiet this morning, and the light through the window is even and grey.
+    1:  74 chars  A fan turns somewhere down the hall, steady enough that nobody notices it.
+    2:  86 chars  On the table there is a cup of tea, a notebook, and a pen that has rolled to the wall.
+    3:  33 chars  Nothing here needs attention yet.
+  arm:       remote  tts=http://192.168.200.2:8013
+  trace knob:BRAIN_TTS_TRACE=1
+  via:       tts  (the fixed text down the play-only tts path)
+  busy:      True  count 1  (busy-probe-1)
+             the probes are /robot TEXT turns and are never spoken
+  overlap:   /home/ryan/.local/state/hexapod/log/brain.log (read-only), spoken session reachy
+  pi:        journal read over ssh pollen@10.0.0.43
+  out:       /home/ryan/Repos/Hexapod/bench/28/gx10-1/partE2/runs/remote-busy-probes1
+  text in:   /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt (read only; nothing is written under bench/19/)
+  auth:      voice Bearer header (token found)   /robot Bearer header (token found)   (no token value is ever printed or written)
+  --dry-run: nothing was connected, submitted, read or written
+
+$ uv run python bench/28/gx10-1/partE2/speak_trace28.py --cell remote-busy --busy-count 2 --runs 3 --dry-run
+# bench/28/gx10-1/partE2/speak_trace28.py  cell remote-busy  2026-09-11T06:57:02.804Z
+  text:      /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt  278 chars, 54 words, ~21.4 s at 13.0 chars/s
+  clauses:   4 (clause)
+    0:  82 chars  The room is quiet this morning, and the light through the window is even and grey.
+    1:  74 chars  A fan turns somewhere down the hall, steady enough that nobody notices it.
+    2:  86 chars  On the table there is a cup of tea, a notebook, and a pen that has rolled to the wall.
+    3:  33 chars  Nothing here needs attention yet.
+  arm:       remote  tts=http://192.168.200.2:8013
+  trace knob:BRAIN_TTS_TRACE=1
+  via:       tts  (the fixed text down the play-only tts path)
+  busy:      True  count 2  (busy-probe-1, busy-probe-2)
+             the probes are /robot TEXT turns and are never spoken
+  overlap:   /home/ryan/.local/state/hexapod/log/brain.log (read-only), spoken session reachy
+  pi:        journal read over ssh pollen@10.0.0.43
+  out:       /home/ryan/Repos/Hexapod/bench/28/gx10-1/partE2/runs/remote-busy-probes2
+  text in:   /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt (read only; nothing is written under bench/19/)
+  auth:      voice Bearer header (token found)   /robot Bearer header (token found)   (no token value is ever printed or written)
+  --dry-run: nothing was connected, submitted, read or written
+

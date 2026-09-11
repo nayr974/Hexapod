@@ -602,11 +602,28 @@ Three things fall out at once. **Transport is not involved**: the largest
 brain-send lag is 2.51 ms across all 90 chunks (`truncated: false`, the cap is
 4,000; the Pi's 1,736 are its own 20 ms output frames, a different granularity of
 the same audio). **Synthesis is a flat floor**, 557–571 ms on every clause
-carrying real text, including the one that failed — the 240.6 ms is the
-degenerate single-character case and should never be quoted as the low end of a
-range. **The only anomalous term is the 815.6 ms wait**, and the audible silence
-computed from the audio budget at 24 kHz/16-bit mono is 815.3 ms. The silence
-*is* the wait, to 0.4 ms.
+carrying real text in this turn, including the one that failed — the 240.6 ms is
+the degenerate single-character case and should never be quoted as the low end of
+a range.
+
+gx10-2 has since measured that floor properly, from its own TTS completion log
+across the three `elicit-floor0` runs, and it is **wider and flatter** than one
+turn showed: over 19 clauses spanning 5 to 176 characters — a 35x range —
+synthesis is **560.9–595.1 ms, mean 575.4, spread 34.2 ms**. Only the 1-character
+clauses escape it (237.2, 242.6, 233.8 ms). The floor starts at **two**
+characters, not twenty.
+
+The two instruments agree on what they were measuring: clause counts from this
+box and POST counts from gx10-2 match exactly per run, 8/8, 8/8 and 6/6, with no
+coordination — so that log captured every synthesis and missed none, which is the
+precondition for the figure above and had not been checked until now.
+
+**That flatness is the mechanism in one line.** A clause costs ~575 ms to
+synthesise almost regardless of length, while the audio it buys scales with
+length. So a 5-character opener pays full price for 960 ms of runway where a
+63-character one pays the same for about 4,850 ms. The short opener is not
+"cheap and quick" — it is the worst trade available, and any reasoning of the
+form "short clauses are fast, so the cost is small" is false on this engine.
 
 The reply opened with the vocative `"Ryan."` — a complete 5-character sentence,
 confirmed in the Pi journal. `ClauseCutter._first_boundary` returned on a
@@ -788,10 +805,51 @@ opener, Tier A waits of 495 / 499 / 1,540 ms, and `elicit-min20` then produced
 that 1,540.2 ms wait it fails by 0.2 ms. A floor sized against a tail that grows
 with every arm sampled will be wrong again.
 
-Both terms of the correct test are already observable at runtime: the brain knows
-when it requested a clause and when the first byte came back, and the synthesis
-floor is ~560 ms and flat. **Hold the opening until buffered audio exceeds
-measured decode plus one synthesis.**
+Both terms of the correct test are now **measured on real traffic rather than
+assumed**, and they are asymmetric in a way that makes the fix cheap:
+
+* **Synthesis is a constant.** 575.4 ms mean, 34.2 ms spread, essentially
+  length-independent from 2 to 176 characters (gx10-2, n=19, two instruments
+  agreeing). It can be hard-coded from tonight's samples; it does not need
+  measuring at runtime.
+* **The continuation wait is the variable**, 495–1,594 ms tonight and lengthening
+  with every arm sampled. The brain already records both ends of it — when it
+  requested a clause and when the first byte came back — so it is observable at
+  runtime with no new instrumentation.
+
+**Hold the opening clause until buffered audio exceeds the measured continuation
+wait plus 575 ms.** Only the first term needs measuring; the second is a
+constant of this engine.
+
+**But the floor is still applied to text, and that is where the residual risk
+lives.** The rule above is expressed in milliseconds of audio, while the cutter
+has to choose a cut position in a stream of characters that exists *before* any
+audio does — nothing has been synthesised at the moment the decision is made. So
+a chars-per-second conversion is unavoidable, and it is not the same quantity as
+synthesis cost: **synthesis does not scale with length, but the audio a clause
+buys does.** Those two facts are easy to conflate and they point in opposite
+directions.
+
+The conversion rate is the weak term: **77–217 ms/char, a 2.8x spread**. The
+direction is the opposite of what one might assume — the rate is *highest* at the
+short openers (192 ms/char at 5 characters, 217 at 7) and *lowest* at substantial
+clauses (about 77). Short clauses buy more audio per character, not less, because
+the audio a clause produces is **affine rather than linear**: a fixed component of
+lead-in and trailing pause plus a per-character component, so the fixed part is
+amortised over few characters at the opening and over many later.
+
+That is why "the audio a clause buys scales with its characters" is an
+approximation, true in direction and wrong in detail at exactly the lengths the
+floor operates on.
+
+The practical consequence is unchanged and the rule is still right: a floor of *N*
+milliseconds must be sized at the **low** end of the rate, **77 ms/char**, never
+the mean — not because the opener is the worst case, but because the cutter
+cannot know in advance which rate will apply to the clause it is about to cut, and
+77 is the only choice that cannot under-buy. Sizing the continuation term against
+its **p95** rather than its observed maximum is the companion choice, since that
+maximum has grown with every arm sampled and is not a stable quantity to design
+against.
 
 #### A knob is verified by a live trace, not by a config assertion
 
@@ -862,3 +920,115 @@ block-size trap — configuration asserts, behaviour demonstrates.
   socket, but **not what caused it to exist**. Answering it tonight took the log,
   then the `turns` table, then an inputs file, and the first two each produced a
   confident wrong answer. One field would have said it once.
+
+### Part C.2 — the image request: it loads, and it reads the pixels
+
+The brief allowed for a refusal and asked for the exact error if so. There is no
+error: **the image loads and is answered correctly**, on the same
+`qwen3.8-flash-next` server the brain uses, with no vision variant of the recipe
+needed.
+
+A 149-byte 64x64 PNG is generated locally (`bench/28/gx10-1/partC-image/image_probe.py`)
+rather than fetched — left half red, right half blue, a 16x16 green square in the
+centre — and sent as a `data:` URI in an `image_url` content part.
+
+    answer  "The image features red on the left, blue on the right, and a
+             green square in the center."
+    wall    1.65 s first call, 1.05 s warm
+    usage   prompt 96 tokens, completion 22
+
+**A correct-sounding answer is not evidence that the pixels were read**, so the
+same question was put to two more variants. All three track the image:
+
+| image | answer | wall |
+|---|---|---:|
+| red left, blue right, green centre | "red on the left, blue on the right, and a green square in the center" | 1.05 s |
+| blue left, red right, yellow centre | "a blue background on the left, a red background on the right, and a yellow square in the center" | 1.28 s |
+| all black, white centre | "a solid black background with a single, centered white square" | 0.86 s |
+
+The swapped-colour control is the one that matters: the model reverses left and
+right with the pixels rather than repeating the first answer, and drops the
+"left/right" framing entirely for the image that has no left/right structure.
+Vision on this engine is real, not a plausible completion of the prompt.
+
+Cost note: the prompt is **96 tokens for all three**, image included, so a small
+PNG is nearly free at this size. That figure is for 64x64 and says nothing about
+what a camera frame would cost — the Reachy's own frames are not tested here.
+
+### Unchased: three turns reported `first_clause_chars=0`
+
+In the eight turns after the 06:35:03Z restart, three carried
+`first_clause_chars=0` in `decode_pacing` — not 5 or 6, zero. It is not known
+whether that is a reply with no clause boundary before the forced cut, a turn
+that produced no speech at all, or a fourth shape. **Not investigated**, recorded
+so it is not lost; it goes to task 29 to be classified before the opening floor
+is sized, since a floor cannot be reasoned about against an opening of length
+zero without knowing what that means.
+
+### Part C.3 — standalone decode with MTP off: 24.8 tok/s, and what "standalone" had to mean
+
+**The figure is single stream with an idle brain resident, not a bare engine.** The
+brief says "standalone, before the brain"; that is no longer available, because the
+brain is live on this same engine and serving Ryan's robot, and stopping it was not
+on the table. Runs that overlapped the brain's traffic are discarded, but its warm
+prefix cache and occupied KV pool cannot be discarded away. Stated here, at the top,
+because it is the difference between this number and the one the brief asked for.
+
+| workload | clean runs | tok/s p50 | min | max | completion tokens | discarded | truncated |
+|---|---:|---:|---:|---:|---|---:|---:|
+| count to 100 | 3 | **24.941** | 24.859 | 24.972 | 292, 292, 292 | 0 | 0 |
+| code | 3 | **24.882** | 24.786 | 24.952 | 241, 241, 241 | 0 | 0 |
+| prose | 3 | **24.660** | 24.634 | 24.768 | 187, 187, 187 | 0 | 0 |
+
+Time to first token, from a separate streaming call and never derived from the
+runs above: count 0.130 s, code 0.159 s, prose 0.157 s.
+
+**Against the recipe's own figure the drafter costs more than the recipe says it
+does.** The recipe quotes about 37 tok/s with MTP and about 31 without the reduced
+vocabulary; measured here, with MTP off, it is **24.8**. That is roughly 20 % below
+the recipe's MTP-off number on an engine whose MTP-off state was verified rather
+than assumed (below). Whether the gap is the resident brain, this box, or the
+recipe's figure being optimistic is not settled by this arm alone — the MTP=2 arm
+is what makes the comparison ours, since both arms carry the identical "idle brain
+resident" qualifier and the *difference* between them stays valid even though
+neither is bare.
+
+**The spread is the striking part.** Nine runs across three workloads that differ in
+every respect that usually matters — 187 to 292 completion tokens, structured
+counting against free prose against code — land between 24.634 and 24.972 tok/s, a
+**1.4 % spread**. Decode rate on this engine is essentially independent of what is
+being decoded. Completion token counts were also identical run to run within each
+workload (292/292/292, 241/241/241, 187/187/187), which is the temperature-0
+determinism check passing without being asked for.
+
+#### The arm was verified, not asserted
+
+The bench recorded `mtp-off` as an operator assertion citing a launch-time log line
+(`C1-serve.log`: "qwen38-flash starting on :18300 ... mtp=0"). A launch-time log
+line is configuration, and by this point in the night configuration had asserted
+four things that were not true of the running path. So it was checked two ways
+before any number was labelled MTP-off:
+
+1. **The running container's own arguments** carry no `--speculative-config`, no
+   `--num-speculative-tokens`, and no draft flags of any kind.
+2. **`/metrics` carries zero spec-decode counters** — absent, not zero-valued.
+
+Both agree, so this arm needed no relaunch. It also means the MTP=2 step is a real
+relaunch that takes the robot's Tier A down for a weight load, rather than a flag
+flip.
+
+#### Contamination: the brief's test, strengthened and labelled
+
+All nine runs came back clean on the first attempt, with zero discards — but that
+was not assumed. The brief's literal test is a `yield: ambient jobs held (first
+token of <runid>)` line inside the run's window, and that has a hole: the 06:31
+turn ran 06:31:12.592 → 06:31:34.899, so a run starting at 06:31:20 would find no
+first-token row while the robot was mid-decode. The default rule therefore also
+counts overlapping turn **spans** and the brain's own `POST` traffic to `:18300`
+in the window (the 06:31 burst shows eleven such requests, including prefix warms,
+which both other tests miss). `--contamination-rule brief` restores the literal
+wording and is recorded as the weaker test.
+
+A window is judged only once the log carries a line stamped at or after the window
+end; otherwise the verdict is `unknown` and the run is discarded. **No verdict from
+emptiness** — the rule that task 25's false socket-accept count was missing.

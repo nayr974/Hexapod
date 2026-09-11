@@ -1,0 +1,41 @@
+{
+  "original  (red L, blue R, green C)": {
+    "wall_s": 1.0474972060037544,
+    "answer": "The image features red on the left, blue on the right, and a green square in the center.",
+    "usage": {
+      "prompt_tokens": 96,
+      "total_tokens": 118,
+      "completion_tokens": 22,
+      "prompt_tokens_details": null,
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      }
+    }
+  },
+  "CONTROL 1 (blue L, red R, yellow C)": {
+    "wall_s": 1.2815916779945837,
+    "answer": "The image features a blue background on the left, a red background on the right, and a yellow square in the center.",
+    "usage": {
+      "prompt_tokens": 96,
+      "total_tokens": 122,
+      "completion_tokens": 26,
+      "prompt_tokens_details": null,
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      }
+    }
+  },
+  "CONTROL 2 (all black, white C)": {
+    "wall_s": 0.8644069889996899,
+    "answer": "The image contains a solid black background with a single, centered white square.",
+    "usage": {
+      "prompt_tokens": 96,
+      "total_tokens": 112,
+      "completion_tokens": 16,
+      "prompt_tokens_details": null,
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      }
+    }
+  }
+}
