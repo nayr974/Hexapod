@@ -169,6 +169,16 @@ placement per `DESIGN-SUMMARY.md` 8.1, decided here by measurement.
    own GPU trace. The table then says where perception lives: the box
    where the timely thing it sits beside moves least.
 
+5. The three latencies Phase 5's gaze fallback needs, recorded
+   separably with their sources: perception's latency per frame (C.1),
+   the link's (the frame's Pi time against arrival on gx10-1; results
+   15 E.2 holds the RTT), and the Pi's local loop (rules 12: 25 Hz
+   tick, inference 12 to 15 Hz on 320-wide frames, locked ROI about
+   17 ms, acquiring about 53 ms), beside the served `faces.json`
+   feed's staleness at 4 Hz against the old service's 0.3 to 1 s
+   claim. The proposal in `docs/contracts/proposals/gaze-frame-v2.md`
+   takes its threshold from these.
+
 ## Part D: objects and the gist (after C, if the tick has room)
 
 Scene gist on Tier B from the decoded frame in memory (the brain's
