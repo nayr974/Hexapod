@@ -358,6 +358,46 @@ DEFAULT_FIRST_CLAUSE_AUDIO_MS_PER_CHAR = 60.146
 #: At `min_s = 2.0` it is 37 characters, against the retired constant's 30 and
 #: the fit's own mean of 21.7.
 DEFAULT_FIRST_CLAUSE_AUDIO_MS_P5_RESIDUAL = -913.9
+#:
+#: **THE FRAME, RECOVERED 2026-09-11T20:01Z, AND IT IS PART OF THE NUMBER.**
+#: The three constants above were fitted on a snapshot whose selection was not
+#: written down, and two boxes independently concluded they could not be
+#: reproduced. They can. Sweeping snapshot cutoffs against four percentile rules
+#: recovers all fifteen published figures (`n`, `a`, `b`, `p5`, `sd` on three
+#: populations) at exactly:
+#:
+#:     frame       2026-09-11, snapshot cutoff 18:22:31Z
+#:     exclusions  chars > 0 ONLY -- zero-audio clauses are INCLUDED
+#:     percentile  nearest-rank, ceil(0.05n) - 1
+#:
+#: Each of those three lines changes the floor. The percentile rule alone is
+#: worth two characters (the six common conventions span -551.7 to -676.5 ms on
+#: clause 0). The missing exclusion matters more: the fit CONTAINS two
+#: `tts_cancel` clause 0s with `chars > 0, audio = 0` -- speech that was never
+#: synthesised -- and at n=158 the 5th percentile is the 8th-lowest residual, so
+#: those two points do not influence the clause-0 statistic, they SET it.
+#: Dropping them moves clause-0 p5 by 356 ms and its floor from 36 to 30. The
+#: all-clause population, which these constants come from, is unaffected: 2
+#: points in 833 never reach the p5 rank, and the floor is 37 either way.
+#:
+#: **WHY THESE HAVE NOT BEEN REFITTED ON POST-FIX DATA.** Since the task 32 tag
+#: fix went live at 19:59:58Z the population is tag-free by construction, which
+#: is the cleanest frame this system has ever had -- and it is far too small.
+#: Filtered to `audio_end` rows with `chars > 0`, `audio > 0` and `t_end_ms`
+#: set, it holds **169 clauses and 21 clause 0s**. A 5th percentile at n=21 is
+#: not estimable: at n=163 the bootstrapped floor already spans 8 characters.
+#: The post-fix numbers, recorded so the next session need not re-derive them:
+#:
+#:     clause 0   n= 21  a=1042.1  b=65.469  p5=-1246.3  floor 34  boot p95 38
+#:     all        n=169  a= 841.0  b=58.150  p5= -889.8  floor 36  boot p95 40
+#:
+#: They sit slightly ABOVE the deployed 37 at the bootstrap p95, which is the
+#: direction the tag contamination predicted, and they are not yet worth
+#: shipping. **Refit when the post-fix `audio_end` population passes roughly 800
+#: clauses**, and state frame, exclusions and percentile rule beside the values.
+#:
+#: A conservative choice that is invisible is indistinguishable from an error,
+#: and a coefficient whose selection cannot be reproduced cannot be checked.
 #: `first_clause_hold`: the longest decode is held waiting for the first audio
 #: chunk. The hold exists to keep the opening clause's TTS off the engine, and
 #: task 10 measured the driven first chunk at 2.1 s (Part A), so 4 s is "the
