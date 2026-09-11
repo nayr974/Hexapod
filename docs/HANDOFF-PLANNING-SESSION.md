@@ -32,7 +32,25 @@ contention: the opening clause must cover the next clause's decode plus
 one synthesis. The fix is the existing first-emission minimum knob raised
 to about 1.5 s of audio (about 20 characters), replayed against the
 as-is setting for first audio and largest gap before it stays. The mmap
-table test is pushed at ca5cfeb. The robot stays on Qwen (gx10-1: Qwen MTP off, the brain;
+table test is pushed at ca5cfeb. Update 06:25Z: the existing knobs
+could not express the floor (the word floor exempts sentence marks; the
+cut-chars knob is a maximum), so it is a three-line change behind
+`BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS`, default 0 (fd29951, tests, a
+wiring bug found and fixed on the way). The 815 ms decomposes as 547 ms
+of deliberate first-clause hold plus about 607 ms of continuation TTFT
+on a 17k re-issue (task 27 Part A's re-issue number, derived not
+measured). The replay of Ryan's utterance did not reproduce the gap
+because the model opened with 28 to 31 characters, not "Ryan."; the
+evidence for the floor is observational: over all 80 turns today, 46 %
+of openers under 20 characters had a dry gap against 9 % of longer ones.
+A second, worse class exists and is open: mid-reply starvation with
+several gaps and up to 20 s of dead air on turns with 44-to-51-character
+openers, untouched by the floor; the one hypothesis on record is
+overlapping runs (the worst come in pairs seconds apart). Arms in
+progress: an elicited short-opener prompt at floor 0 and 20, the floor's
+first-audio cost, then the floor stays on for the ambient population.
+The `cached_tokens` column is null on this image; the engine's counters
+show 93.6 % hits. The robot stays on Qwen (gx10-1: Qwen MTP off, the brain;
 gx10-2: Tier B, TTS, STT on the fabric). Remaining: the one underrun
 traced in his window, Part C's remainder (mmap table, image, standalone
 MTP-off numbers), E.2's trace, the MTP=2 relaunch last with the brain
