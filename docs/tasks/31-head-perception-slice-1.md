@@ -71,10 +71,15 @@ placement per `DESIGN-SUMMARY.md` 8.1, decided here by measurement.
    twice (the old service did this, rules 10), decoded on the GPU (nvjpeg
    through whichever binding builds; CPU `cv2.imdecode` as the
    recorded fallback with its cost). A frame carries the Pi's ETag,
-   the receive time and the decode time. A dark camera (503) is a
-   fault the tick reports every 10 s to the ledger (`source`
-   `perception`, the value migration 0005 already reserves) and the
-   console shows; it is not silence. After 120 s of 503 with the
+   the receive time and the decode time. A dark camera is a fault the
+   tick reports every 10 s to the ledger (`source` `perception`, the
+   value migration 0005 already reserves) and the console shows; it is
+   not silence. Two signatures, kept apart (rules caveat 8): a 503 (no
+   frame), and a 304 streak under a healthy 200 (the same frame
+   forever), which in the old service kept everyone present
+   indefinitely because the unchanged branch never aged tracks and
+   `camera_ok` counted only fetch failures. A frozen frame ages tracks
+   exactly as no frame does. After 120 s of 503 with the
    robot idle (no run in flight, nothing speaking), the tick requests
    the daemon's `restart-current-app` once, records it, and does not
    request again for an hour; the brain's `camera_ok` reads the tick's
@@ -201,7 +206,9 @@ revision and the export command; the pull rate never above what
 results 15 measured the Pi's face inference tolerating without drift
 (15 fps moved it 8.6 %), and the Pi's own tracker rate and CPU
 watched during every cell (the Pi journal read-only); the camera
-endpoint is Ryan's robot, so a dark camera is reported, never
-restarted more than once per task without saying so; step lines with
-the clock; results `docs/results/31-head-perception-slice-1.md`, raw
+endpoint is Ryan's robot, so a dark camera is reported, and a restart
+by hand beyond the first in a task is announced in a step line before
+it happens (the automatic path in Part A.1 is the design and is gated
+off in dev and test runs, proved by a test); step lines with the
+clock; results `docs/results/31-head-perception-slice-1.md`, raw
 under `bench/31/<box>/`.
