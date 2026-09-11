@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 21:32Z: Ryan heard "that" and "'s" split; the flush, forced and head_end cuts land mid-word
+
+Ryan, 21:28Z: "is the string parser splitting on apostrophes? I heard
+a small gap between THAT and S in 'THAT'S'." From `ClauseMark.text`
+on reachy: run rd7b7413aa25b at 21:20Z has `'wood, that'` (flush)
+then `"'s the actual answer..."` (boundary). Not the apostrophe as a
+mark: the cut lands after a complete word and the apostrophe opens the
+next clause. Over 413 clauses since the 19:59Z restart, 38 pairs
+continue the same word or phrase: flush 24, forced 12, head_end 2
+(mine, from tonight), boundary never; flush's median clause is 4
+characters ('I', 'and', 'playing'). Rule going into the build with 30
+C, separate in the diff: flush, forced and head_end cut only at
+whitespace after a complete word, never inside one (an apostrophe with
+a letter after it is inside a word); if no such position exists the
+flush holds and the forced cut backs up. And the larger question: the
+flush exists to break a stall; if it fires on ordinary deltas it is
+the source of the tiny clauses (37 % at index 1) and of forced and
+flush producing clause 0, both open in results 29; gx10-1 is reading
+what triggers each flush and fixing the trigger if it fires without a
+stall. The worker's first search missed all four instances because it
+looked for a next clause beginning "s " when the text begins "'s ";
+recorded as the fourth filter-cannot-match-its-target of the day.
+
 ## State at rest, 2026-09-11 21:15Z
 
 Robot: Qwen3.8-Flash-Next hybrid NVFP4, MTP off, on gx10-1 :18300
@@ -16,11 +39,17 @@ the session cutter's knob unset, the tag hold-back, the emitter and
 clause text in `tts_trace`, gate and abort reasons in the ledger, and
 the heard-text fields on every aborted run (337aedc; no production row
 yet). Tier B, TTS, STT on gx10-2 under their units. Nothing in flight
-on either box; no bench touches reachy. Task 28 closed (results 28),
+on either box; no bench touches reachy; origin/main 532384b, both
+workers' trees clean. Last correction of the night: the elicit arm
+never reached three of three because its driver's `--row-wait` (30 s)
+expired before replies of 34 to 82 s of audio wrote their trace row;
+every run produced a valid row moments later; raise the bound above
+the longest expected reply before that arm runs again. Task 28 closed (results 28),
 task 29 closed (results 29; production check 1.8 % gaps, zero
 brackets), task 30 A and B done (results 30); **task 30 C, the queue
-with a barge clearing it, waits for one live day of heard-text rows
-and is the next code**. The acceptance for 30 A is the next morning's
+with a barge clearing it, is the next code, starting now** (Ryan at
+21:20Z: the wait for a day of heard-text rows was for a question he
+had answered and deferred; the barge is what the Pi delivers today). The acceptance for 30 A is the next morning's
 first word after the night. Open and carried, not urgent: clause-0
 audio about 1,100 ms above the affine fit with brackets gone; `forced`
 and `flush` still producing clause 0 with the floor live; the fit
