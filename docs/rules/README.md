@@ -15,7 +15,7 @@ a behaviour is changed when Ryan dislikes it (REWRITE-PLAN decision 18).
 | `mind-inner-voice.md` | 6.4 and 6.1 | 245 (plus 11 found but unlisted), 10 prompt sources mapped to `prompts/` | 12, resolved inline in 6.4 |
 | `mind-faculties.md` | 6.4 | 280, the nightly window as a table, the becoming digest field by field | 14, resolved inline in 6.4 |
 
-Still to extract when their phases start: perception (6.3), the body app's
+Perception (6.3) extracted 2026-09-11 into `perception.md` at Phase 4's start. Still to extract when their phases start:, the body app's
 motion voices and filler cadence (6.6).
 
 A constant marked "reason not recorded" has no comment or commit body

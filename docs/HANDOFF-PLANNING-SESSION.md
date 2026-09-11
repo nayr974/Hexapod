@@ -6,6 +6,36 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 31 briefed (2026-09-11 23:15Z): head perception, slice 1, on gx10-1
+
+`docs/tasks/31-head-perception-slice-1.md` with `docs/rules/perception.md`
+(extracted from RRRobot's `service` at 487a4db: every 6.3 keep item
+with its source line and value; ingest as it exists, a JPEG at quality
+65 about 6 fps with 304 conditional GETs; the models; the gaze path,
+which is the Pi pulling `faces.json` at 4 Hz from the debug server and
+hinting its own tracker; the room-model files against `store.md`; the
+drop list confirmed; fifteen caveats). Slice 1: ingest of the JPEG pull
+on gx10-1, the tick with per-stage timing, a dark-camera fault line
+and an idle-only daemon restart after 120 s of 503; SCRFD on TensorRT
+and the CUDA EP from zero, ArcFace, the tracker and persons to the
+rules' constants, `room_now` with `n_present`, `camera_ok` and
+`camera_dark_s` through the store API, wakes, render, and the
+`faces.json` feed served from the console API so the Pi's gaze keeps
+working without a contract change (pointing the Pi at it is a robot
+config change, Ryan's or the deploy path's); measurements: tick
+against 97 ms, cost beside Tier A with task 19's instrument and E.1's
+TTFT, presence and wakes on three recorded frame sequences that become
+the phase's golden tests, and the gx10-2 arm once Ryan runs the route
+scripts (`bench/31/gx10-1/head-link-forward.nft.sh`,
+`bench/31/gx10-2/head-link-route.sh`, written not run; persistence is a
+netplan routes entry Ryan adds). Objects and the gist after, if the
+tick has room. Out: gaze frame (a contract addition drafted
+separately), the H.264 branch on the Pi, depth, pose, enrolment,
+behaviour rules. The camera was restored at 23:03Z (daemon restart, 51
+s) after about fourteen hours dark, the second such incident; the
+brain knew and said so and nothing above it noticed, which the slice's
+fault line and restart close.
+
 ## Phase 4 opened (2026-09-11 22:50Z): head perception with gaze
 
 Ryan: the thirteen replay rows do not matter ("we'll probably reset
