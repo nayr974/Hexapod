@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 29 Part A done (2026-09-11 16:26Z); results 28 and the 26 addendum pushed
+
+791d951: `PacingConfig.first_clause_min_s` (`BRAIN_FIRST_CLAUSE_MIN_S`,
+default 0.0, byte-identical, proved by the default still producing the
+6-character "Ryan." opener), converted once by
+`first_clause_min_chars` (rounds up, `chars_per_s`), passed at all
+three `engine.py` sites; an AST scan test with a positive control (3 +
+3 + 1 sites) fails on any later bare `cut_at_first_clause` or
+`ClauseCutter()`; `continuation_sent` and `continuation_first_delta`
+stamped on the run so the continuation TTFT is measured. 2,883 tests
+pass, lint clean. Item 7: a zero-length opener is a reply with no
+speech, never a missing boundary; 264 of 1,239 hold rows since 09-06
+(21 %): 193 cancelled during request 1, 36 released no speakable text
+(the three post-restart turns were `[EMOTION:sleepy]` alone,
+`silent`), 35 tool calls. The floor governs the 975 non-zero rows: p50
+43, p95 89 characters, 15 % under 20. Open finding: 16 % of replies
+die before their first clause; the cause breakdown is asked for. Part
+B (live) held for Ryan's window; the brain unchanged under its unit.
+Next on gx10-1: 30 A.2 as close-and-reopen per utterance, 30 B.
+
 ## Task 28 closed (2026-09-11 16:10Z); Ryan's decisions; tasks 29 and 30 briefed
 
 Results 28 is closed at 13562bd (push held until task 29's writer
