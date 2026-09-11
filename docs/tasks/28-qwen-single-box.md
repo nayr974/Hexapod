@@ -135,6 +135,11 @@ prefix-cache delta on turns two to ten.
    delta` p50 and p95, against the 27B's 0.24 s (task 12), the pair's
    0.79 s (task 26), and the recipe's 1.4 s. This is the number the task
    exists for.
+   (Correction 2026-09-11 16:20Z, after Part F's table: neither
+   comparison figure is in a results file. Results 26's only TTFT is
+   0.550 s p50; the 0.79 s was a chat report of the ten harness turns
+   never written up; the 27B's figures in results 15 and 19 are 0.609
+   and 0.866 s. The table uses the files' numbers.)
 2. Task 19 Part B's trace, three cells (engine idle; engine decoding one
    reply for a second session; two replies), three runs each: TTS is on
    the other box, so the expectation is task 19's remote cells, first

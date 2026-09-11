@@ -8,6 +8,23 @@ in short form.
 
 ## Task 28 closed (2026-09-11 16:10Z); Ryan's decisions; tasks 29 and 30 briefed
 
+Results 28 is closed at 13562bd (push held until task 29's writer
+finishes in `brain/turn/`). Building its three-brain table found Part E
+had never been written into the file: E.1 unaligned 0.789 s, E.3 aligned
+**0.424 s** p50 send to first delta (0.896 p95 on seven points), first
+audio 2.146 to **1.597 s**, Ryan's nine turns 0.413 s, all transcribed
+from `bench/28/gx10-1/partE/`. On the results files as they stand, first
+token on the cached prefix is 27B 0.609/0.866 s, pair 0.550 s (task 26),
+Qwen aligned 0.424 s: Qwen on one box is the fastest of the three. The
+one row with the same instrument under all three brains, task 19 Part
+B's fixed text with the engine busy: 27B 576 ms, pair 3,770 ms, Qwen
+564 ms to first chunk. Two figures this session quoted were not in any
+results file and the table does not use them: "the pair's 0.79 s" (a
+chat report from task 26's ten harness turns, never written up) and
+"the 27B's 0.24 s (task 12)". Rule restated for the planning session:
+never quote a number for this box that is not in `docs/results/`, and a
+brief's expectation cites the file and line.
+
 State at rest: Qwen3.8-Flash-Next hybrid NVFP4, MTP off, on gx10-1
 :18300 (launch line with `HF_CACHE=/var/tmp/hf-qwen28` in results 28
 Part F; `--restart unless-stopped`, so a reboot returns it); the brain
@@ -435,7 +452,10 @@ idle, 3,953 ms busy, 0.44x. Within a few percent on every axis, so the
 collapse is not the decoder's identity, and the penalty saturates at one
 reply (a second costs almost nothing more), so throttling concurrency
 would not help. Ten harness turns on the pair: first audio p50 2.39 s
-(task 19 remote 2.21 s), eos to final 0.39 s, first delta 0.79 s,
+(task 19 remote 2.21 s), eos to final 0.39 s, first delta 0.79 s
+(a chat figure never written into results 26, whose only TTFT is 0.550 s
+p50 on another population; the 0.79 s does not exist as a result and
+was wrongly cited by the task 28 brief; noted 2026-09-11 16:20Z),
 underruns 7 over 9 turns, `behind` p50 9.8 s. The prefix-cache clause is
 closed: hits +402k over the ten turns at 90.7 % of queries, the prefix
 caches and hits. **The finding:** any GPU that is decoding starves a
