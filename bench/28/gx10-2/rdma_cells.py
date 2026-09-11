@@ -31,6 +31,15 @@ for cell, ph in marks.items():
     if "start" not in ph or "stop" not in ph:
         print(f"{cell:22} INCOMPLETE — have {sorted(ph)}")
         continue
+    # A reused label pairs first-start with first-stop and reports a duration
+    # spanning both runs. Seen in a dry run: a leftover mark made a 6 s cell read
+    # as 186.3 s, silently. Refuse rather than report a plausible wrong number.
+    n_start = len(ph["start"]) // 2   # two rows per mark, one per HCA
+    n_stop = len(ph["stop"]) // 2
+    if n_start != 1 or n_stop != 1:
+        print(f"{cell:22} AMBIGUOUS — {n_start} start marks and {n_stop} stop marks "
+              f"for one label; refusing to pair. Use a unique label per run.")
+        continue
     dur = ph["stop"][0]["ep"] - ph["start"][0]["ep"]
     tx = rx = 0
     for a in ph["start"]:

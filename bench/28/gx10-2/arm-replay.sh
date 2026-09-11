@@ -29,12 +29,17 @@ P="$D/$LBL"
 case "$ACT" in
 start)
   mkdir -p "$P"
-  docker logs -f -t --since 0s qwen3-tts-vc 2>&1 | grep --line-buffered -E 'POST /v1/audio/speech' > "$P/tts-posts.txt" &
+  # NO PIPELINE. `cmd | grep &` sets $! to GREP, not to cmd, so killing $! leaves
+  # `docker logs -f` running forever -- it leaked one per arm on the first dry run.
+  # Write the raw log and filter at analysis time instead; the file is small.
+  # setsid + </dev/null so nothing holds the caller's stdin/stdout open: a
+  # backgrounded job that inherits them makes the parent shell look hung.
+  setsid nohup docker logs -f -t --since 0s qwen3-tts-vc </dev/null > "$P/tts-raw.txt" 2>&1 &
   echo $! > "$P/tts.pid"
-  "$HOME/repos/Hexapod/bench/28/gx10-2/sampler-speech.sh" "$P/gpu.tsv" >/dev/null 2>&1 &
+  setsid nohup "$HOME/repos/Hexapod/bench/28/gx10-2/sampler-speech.sh" "$P/gpu.tsv" </dev/null >/dev/null 2>&1 &
   echo $! > "$P/gpu.pid"
-  ( python3 "$HOME/repos/Hexapod/bench/28/gx10-2/portbytes.py" --header > "$P/ports.tsv"
-    while :; do python3 "$HOME/repos/Hexapod/bench/28/gx10-2/portbytes.py" >> "$P/ports.tsv"; sleep 1; done ) &
+  setsid nohup bash -c 'python3 "$1/portbytes.py" --header > "$2/ports.tsv"; while :; do python3 "$1/portbytes.py" >> "$2/ports.tsv"; sleep 1; done' _ \
+      "$HOME/repos/Hexapod/bench/28/gx10-2" "$P" </dev/null >/dev/null 2>&1 &
   echo $! > "$P/ports.pid"
   "$HOME/repos/Hexapod/bench/28/gx10-2/rdma_mark.sh" "$D/rdma-marks.tsv" "$LBL:start" >/dev/null
   sleep 2
@@ -42,10 +47,17 @@ start)
   ;;
 stop)
   "$HOME/repos/Hexapod/bench/28/gx10-2/rdma_mark.sh" "$D/rdma-marks.tsv" "$LBL:stop" >/dev/null
+  # setsid made each one a process-group leader, so kill the GROUP (-PID) and the
+  # children go with it. Killing the leader alone leaves a `sleep` or a child
+  # python behind.
   for f in tts gpu ports; do
-    p=$(cat "$P/$f.pid" 2>/dev/null) && [ -n "$p" ] && kill "$p" 2>/dev/null && echo "  stopped $f $p"
+    p=$(cat "$P/$f.pid" 2>/dev/null) || continue
+    [ -n "$p" ] || continue
+    kill -TERM -"$p" 2>/dev/null || kill -TERM "$p" 2>/dev/null
+    echo "  stopped $f group $p"
   done
   sleep 1
+  grep -E 'POST /v1/audio/speech' "$P/tts-raw.txt" > "$P/tts-posts.txt" 2>/dev/null || true
   echo "$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ) STOPPED $LBL  tts_posts=$(wc -l < "$P/tts-posts.txt" 2>/dev/null || echo 0) gpu_rows=$(wc -l < "$P/gpu.tsv" 2>/dev/null || echo 0) port_rows=$(wc -l < "$P/ports.tsv" 2>/dev/null || echo 0)"
   ;;
 *) echo "usage: arm-replay.sh start|stop <label>" >&2; exit 2 ;;
