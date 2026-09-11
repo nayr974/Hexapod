@@ -640,7 +640,10 @@ controls), the brain's image path untested; speech on the other box
 holds 575 ms to first chunk whatever the language engine is doing,
 with each concurrent decode displacing one clause. The one audible
 underrun is a short opening clause, fixed in task 29 where the opening
-is cut. This is the walking layout of 8.1 measured: one box for the
+is cut. Like for like on the same ten harness inputs, the pair's first
+token is 0.792 s and Qwen's unaligned 0.789 s; Qwen aligned is 0.424 s,
+so the headline gain is the prefix aligner, not the model or the box
+count (results 26 addendum, results 28 Part F). This is the walking layout of 8.1 measured: one box for the
 language model, one for everything timely.
 
 Task 03 (`docs/results/03-layout-and-prefix-levers.md`) found the layout and

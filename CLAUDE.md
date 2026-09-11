@@ -77,7 +77,10 @@ other worker's box; a brief names the box it is for.
 
 ## Rules for the planning session
 
-- Never quote a number for this box that is not in `docs/results/`.
+- Never quote a number for this box that is not in `docs/results/`; a
+  brief's expectation cites the results file it comes from. A worker's
+  report in chat is not a result until its file holds it (task 26's
+  ten-turn arm and task 28's Part E both lived only in chat for a day).
 - Briefs are self-contained: paths, versions, expected values with their
   source, and what "done" means.
 - Review results by reading the files, then write the next brief.

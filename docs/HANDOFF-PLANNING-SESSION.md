@@ -18,12 +18,23 @@ token on the cached prefix is 27B 0.609/0.866 s, pair 0.550 s (task 26),
 Qwen aligned 0.424 s: Qwen on one box is the fastest of the three. The
 one row with the same instrument under all three brains, task 19 Part
 B's fixed text with the engine busy: 27B 576 ms, pair 3,770 ms, Qwen
-564 ms to first chunk. Two figures this session quoted were not in any
-results file and the table does not use them: "the pair's 0.79 s" (a
-chat report from task 26's ten harness turns, never written up) and
-"the 27B's 0.24 s (task 12)". Rule restated for the planning session:
-never quote a number for this box that is not in `docs/results/`, and a
-brief's expectation cites the file and line.
+564 ms to first chunk. The pair's 0.79 s the brief cited was
+right and was not in results 26 until 16:22Z: it is the ten-turn
+harness arm (`bench/26/gx10-1/partD/tenturns-task26/arm-summary.md`,
+send to first delta 0.792 s p50, first audio 2.391 s, underruns 7 over
+9), reported in chat during task 26 and never written up; results 26's
+0.550 s is Ryan's six spoken turns, a different population. Now
+appended to results 26 under a dated addendum (1b97e8e). Like for like
+on the harness arm: pair 0.792 s, Qwen unaligned 0.789 s, Qwen aligned
+0.424 s; the pair and Qwen are within 3 ms unaligned, and the whole
+headline difference is prefix alignment, not the model or the box
+count. Twice now a measurement lived only in chat until a later table
+needed it (this arm; the whole of Part E in task 28), recovered because
+`bench/` kept an arm summary. Rules restated: a figure that exists only
+in a chat message is not recorded (CLAUDE.md already says so; the
+worker writes the results file in the same step as the report), and
+the planning session quotes no number for this box that is not in
+`docs/results/`, a brief's expectation citing the file and line.
 
 State at rest: Qwen3.8-Flash-Next hybrid NVFP4, MTP off, on gx10-1
 :18300 (launch line with `HF_CACHE=/var/tmp/hf-qwen28` in results 28
