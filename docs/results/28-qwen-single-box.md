@@ -380,9 +380,21 @@ exactly as scheduled.
 | 3 | 82 | 0.1 ms | 564 ms |
 | 6 | 140 | 0.1 ms | 560 ms |
 
-This engine is a **flat ~560 ms floor on every clause including the failing one**
-— clause 2 synthesised no slower than clause 6. **TTS is the constant, not the
-variable.** The single anomalous term is 815.6 ms of Tier A decode, and the
+This engine is a **flat synthesis floor on every clause including the failing
+one** — clause 2 synthesised no slower than clause 6. **TTS is the constant, not
+the variable.**
+
+> **Superseded figure.** This paragraph originally quoted "~560 ms" from these
+> five clauses of one turn. The measured constant is **575.4 ms mean, range
+> 560.9–595.1, spread 34.2 ms** over **19 clauses spanning 5 to 176 characters**
+> — with the completeness cross-check that makes it quotable: gx10-2's POST
+> counts matched gx10-1's clause counts **8/8, 8/8, 6/6** per run, so no
+> synthesis was silently dropped from the sample. Only 1-character clauses fall
+> below it, at ~238 ms. **The floor starts at two characters, not twenty.** See
+> "The synthesis floor, measured properly" below; that figure is the primary one
+> and is what 6.1 and task 29 carry.
+
+The single anomalous term is 815.6 ms of Tier A decode, and the
 measured silence is 815 ms: they match to 0.4 ms. The clause cutter emitted 5
 characters then 1 character as the first two clauses; six characters buy 1,120 ms
 of audio and cost 1,109 ms to synthesise, so the Pi starts speaking with **zero
