@@ -1091,3 +1091,59 @@ What it does and does not touch:
 Those thirteen rows are in Ryan's store and his robot's history. **Nothing has been
 deleted or edited** — it is his data, and a silent cleanup would be a second
 uninvited change on top of the first. He should be told they are there.
+
+### gx10-2's corroboration of the ambient-speech correction
+
+gx10-1 reported at 07:03Z that there was no ambient speech tonight — the turns it
+had characterised as the mind talking to itself were **Ryan, in conversation with
+his robot**, and thirteen driven replay turns went into that conversation through
+the Pi. It traced its own error to a `grep` over `VAD speech_end` lines whose
+tail stopped at 04:50Z, turned into "no human since 04:50" without checking the
+`user` rows.
+
+**This box's TTS log corroborates the correction independently**, without any
+access to session or turn records — only which syntheses this engine served:
+
+| | |
+|---|---|
+| syntheses since 04:40Z | **267** |
+| inside the four driven arms | 72 |
+| **outside them** | **195** |
+| distinct speech bursts outside the arms | **18** |
+| last synthesis served | **06:44:37Z** |
+
+The robot was speaking in 18 separate bursts outside the driven windows,
+including 13 syntheses in the 90 seconds **after** the last arm ended
+(06:33:15–06:34:49Z) — matching gx10-1's finding that Ryan resumed 79 seconds
+after the final replay. A machine talking to itself on a 3-to-11 minute timer
+does not produce that distribution.
+
+**The engine on this box served every one of those syntheses.** It had no way to
+distinguish a driven replay from Ryan's own turn, and neither did I: my
+instruments see ports and processes, never sessions. That is the same limit I
+stated when the arms began — *my samplers cannot tell your replay from an ambient
+turn* — and it held in a direction neither of us considered, because the premise
+about what the other traffic **was** turned out to be wrong.
+
+#### What this does and does not touch
+
+**Unaffected**, and re-checked rather than assumed: the synthesis floor (575.4 ms
+mean, n=19, two instruments, counts matched 8/8, 8/8, 6/6), the completion-count
+cross-check, the GPU negative control across all four arms, and the instrument
+findings (the `grep`-PID leak, the reused-label guard, TTS bytes unobservable
+through a port-mapped container). None of these depend on who produced an
+utterance.
+
+**Affected**: the reasoning I contributed about ambient turns. I wrote that they
+would give ARM 2's improvement "a free extra check", and we agreed they had
+become the main test of the fix. **That population does not exist.** The
+short-opener comparison the knob-unset restart was preserving has nothing to
+compare against. I built on a premise I was given and did not question — the same
+class of error as every stale constant this week, except the stale value was a
+fact about the world rather than a number in a file.
+
+**Standing down**: no sampling, no arming, nothing running on this box. E.2 speaks
+through the Pi, so running it would put more synthetic text into Ryan's
+conversation. That waits on a positive reason to believe he has finished — and
+gx10-1's position that the reason should come from him rather than be inferred is
+correct, having already been wrong about one silence tonight.
