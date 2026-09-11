@@ -34,13 +34,22 @@ start)
   # Write the raw log and filter at analysis time instead; the file is small.
   # setsid + </dev/null so nothing holds the caller's stdin/stdout open: a
   # backgrounded job that inherits them makes the parent shell look hung.
-  setsid nohup docker logs -f -t --since 0s qwen3-tts-vc </dev/null > "$P/tts-raw.txt" 2>&1 &
-  echo $! > "$P/tts.pid"
-  setsid nohup "$HOME/repos/Hexapod/bench/28/gx10-2/sampler-speech.sh" "$P/gpu.tsv" </dev/null >/dev/null 2>&1 &
-  echo $! > "$P/gpu.pid"
-  setsid nohup bash -c 'python3 "$1/portbytes.py" --header > "$2/ports.tsv"; while :; do python3 "$1/portbytes.py" >> "$2/ports.tsv"; sleep 1; done' _ \
-      "$HOME/repos/Hexapod/bench/28/gx10-2" "$P" </dev/null >/dev/null 2>&1 &
-  echo $! > "$P/ports.pid"
+  # $! AFTER setsid IS THE WRONG PID. setsid forks, and the CHILD becomes the
+  # process-group leader with pgid == its own pid; $! is the short-lived setsid
+  # parent, which exits immediately. So the recorded pid names a process that is
+  # already gone, `kill -TERM -$pid` targets a group that never existed, and the
+  # real follower survives. It cost an 8-hour leaked `docker logs -f` on
+  # 2026-09-11 -- reported stopped at 07:15Z, still running at 15:20Z -- after
+  # this same class of bug had already been fixed once in this file.
+  # The fix: the started process records its OWN pid from inside, then execs.
+  # That pid is the group leader, so -$pid is a real group.
+  setsid nohup bash -c 'echo $$ > "$1"; exec docker logs -f -t --since 0s qwen3-tts-vc' \
+      _ "$P/tts.pid" </dev/null > "$P/tts-raw.txt" 2>&1 &
+  setsid nohup bash -c 'echo $$ > "$2"; exec "$1" "$3"' \
+      _ "$HOME/repos/Hexapod/bench/28/gx10-2/sampler-speech.sh" "$P/gpu.pid" "$P/gpu.tsv" </dev/null >/dev/null 2>&1 &
+  setsid nohup bash -c 'echo $$ > "$3"; python3 "$1/portbytes.py" --header > "$2/ports.tsv"; while :; do python3 "$1/portbytes.py" >> "$2/ports.tsv"; sleep 1; done' \
+      _ "$HOME/repos/Hexapod/bench/28/gx10-2" "$P" "$P/ports.pid" </dev/null >/dev/null 2>&1 &
+  sleep 1   # let each write its pidfile before we read them back
   "$HOME/repos/Hexapod/bench/28/gx10-2/rdma_mark.sh" "$D/rdma-marks.tsv" "$LBL:start" >/dev/null
   sleep 2
   echo "$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ) ARMED $LBL  tts=$(cat $P/tts.pid) gpu=$(cat $P/gpu.pid) ports=$(cat $P/ports.pid)"

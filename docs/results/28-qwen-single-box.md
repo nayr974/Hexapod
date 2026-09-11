@@ -574,6 +574,110 @@ plus 575 ms*: one term measured, one baked, rather than both instrumented.
 against a quantity that varies 2.8× (77–217 ms/char), to cover a continuation
 cost that varies 3.1× on an identical prompt and whose observed maximum grows
 with every arm sampled.
+
+### An eight-hour leak, and a claim I made that was false
+
+At 07:15Z I reported "TTS watcher stood down". **It was still running at 15:20Z.**
+
+The cause is the same class of bug this file already records fixing once:
+
+```
+setsid nohup docker logs -f ... &
+echo $! > pidfile          # <- WRONG PID
+```
+
+`setsid` **forks**. The child becomes the process-group leader with `pgid == its
+own pid`; `$!` is the short-lived `setsid` parent, which exits immediately. So
+the recorded pid named a process that was already gone, `kill -TERM -$pid`
+targeted a group that never existed, the fallback `kill $pid` "succeeded" against
+a corpse — and the real follower survived for **eight hours**.
+
+**I had already fixed this class in `arm-replay.sh` and then reproduced it by
+hand** in an ad-hoc watcher written for the mute test, minutes later. The tool
+was hardened; the reflex was not.
+
+**And the tool was not actually safe either.** It records `$!` after `setsid` in
+the same way — its dry runs passed by luck, because whether `setsid` forks
+depends on whether the caller is already a process-group leader. Fixed properly:
+the started process now writes its **own** pid from inside and then `exec`s, so
+the pidfile names the group leader and `-$pid` is a real group. Verified: the
+recorded pid, the actual pid and the pgid are now the same number for all three
+collectors, and a stop leaves nothing behind.
+
+**Cost**: a read-only `docker logs -f` and a 90-byte file. Effectively nothing —
+which is exactly why it survived eight hours unnoticed. **The damage was to the
+record, not the machine**: for eight hours the written state of this box said
+"nothing running" and that was false, and every statement I made about the box
+being quiet during that period was made without checking.
+
+The general form, which is worse than the specific bug: **"I stopped it" is a
+claim about the future of a process, and the only evidence for it is looking
+afterwards.** Every stop in this task now verifies, and the one that did not is
+the one that failed.
+
+### The mute is NOT verified — and his room was being transcribed while muted
+
+**Retracted.** An earlier version of this section said the mute was verified and
+that the constant-bitrate stream this box received was the Pi sending silence.
+**Both are wrong.** It was live microphone audio.
+
+gx10-1 checked the wrong window. Planning first reported that Ryan spoke "at
+about 07:17Z"; the real time was **15:15Z**, eight hours later. The brain's own
+log for the real window, **with the mute still on** (it ran until 15:18:39Z):
+
+```
+15:16:47,901  VAD speech_end at audio 31302.528 s (2.30 s voiced)
+15:16:47,902  WARNING STT commit failed (realtime audio exceeds the configured
+              upload limit); closing the turn
+15:17:01,788  VAD speech_end at audio 31316.416 s (0.96 s voiced)
+15:17:01,832  turn ended (silence:0.35): 'Hey Rich.'
+```
+
+Audio reached the brain, the VAD heard 2.30 s of voice, and **the STT
+transcribed him — all while muted**. So the 32,406 B/s this box was receiving was
+his room, not padding. **Option (a), the reading this section declined to choose.**
+
+**The eight hours of silence were not evidence either.** Across the whole muted
+period there are exactly **two** `VAD speech_end` lines, both from his test, and
+zero for the preceding eight hours. That is a quiet room, not a working mute.
+
+**Why he got no reply — two faults, neither of them the mute.** The first attempt
+died on *"realtime audio exceeds the configured upload limit"*, a live STT-path
+defect that swallowed an entire turn. The second transcribed cleanly but its
+`turn_marks` row carries `run_id: null`, so no run was created — 91 of today's
+214 `turn_marks` rows are null-run, so that is a routine gate outcome, most
+likely the name/floor gate deciding *"Hey Rich."* was not addressed to it.
+
+#### What this cost, and what it says about the method
+
+**Ryan believed his microphone was off for eight hours while his room was being
+transcribed.** That is the part that matters, and it is worse than the benchmark
+consequences: the E.2 gating plan assumed "mute before, unmute after" protects
+his room during a run, and **a mute that does not stop audio protects nothing.**
+
+The measurement chain worked and the inference chain did not. This box measured
+bytes and reported bytes; checked the peer address and found it was gx10-1's box
+rather than the Pi, and said so rather than letting the inference stand; and
+named both readings the data supported while **declining to choose between
+them**, because byte counts cannot distinguish live audio from silence at
+identical bitrate.
+
+That refusal was correct and it was then discarded downstream. gx10-1's account:
+*"the error entered when I converted your careful non-conclusion into a
+conclusion because a different signal appeared to agree with it."*
+
+**This is the second time in one day that a caveat was stripped from a reading
+and the result presented as a fact** — first the `speech_end` grep that became
+"no human has spoken since 04:50Z", then this. In both cases the underlying
+measurement was sound and the damage was done in the sentence that reported it.
+A measurement carries its own uncertainty; a summary of it usually does not,
+unless someone deliberately carries it across.
+
+**The mute question is open.** Nothing about it should be relied on for E.2's
+gating, and a way of protecting his room during a benchmark still has to be found
+that is verified by behaviour rather than by a state row.
+
+
 ## gx10-1 (the language box)
 
 ### Part G — the 1,338 ms gap in Ryan's turn 2, and what it turned out to be
